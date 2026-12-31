@@ -438,9 +438,11 @@ export interface TistyMethods
   "mirror.run": { args: MirrorRunArgs; value: MirrorRan };
   /**
    * Pauses the plugin's mirrors on this computer, or goes on with them. A whole mirror, one thing
-   * of it, one of its places, or that thing there. The person sees it in Settings, and may do the
-   * same there. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
-   * (critical) or `mirror.runnable` (critical). Since 1.1.
+   * of it, one of its places, or that thing there. To go on takes back the pause of that very thing
+   * and no other: one of a part of it stays. What the person paused only they let go on, and then
+   * it answers waiting. The person sees it in Settings, and may do the same there. Permission
+   * `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or
+   * `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.pause": { args: MirrorPauseArgs; value: Settled };
   /**

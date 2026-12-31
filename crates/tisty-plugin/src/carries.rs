@@ -1,10 +1,12 @@
 //! Whether a file a plugin made is of the kind it says, and brings nothing that runs. What is not known to be still is
 //! refused, inside a container too: the lists only grow.
 
-use std::io::Cursor;
+use std::collections::BTreeMap;
+use std::io::{Cursor, Write};
 
 use serde::de::IgnoredAny;
-use zip::ZipArchive;
+use zip::write::SimpleFileOptions;
+use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::archive::{self, Limits};
 use crate::calls::SaveKind;
@@ -40,9 +42,10 @@ const WORDS: &[&str] = &[
     "txt", "md", "markdown", "csv", "tsv", "json", "jsonl", "geojson", "css", "ics", "vcf", "yaml",
     "yml", "toml", "log", "tex", "bib", "srt", "vtt",
 ];
-const MARKED_UP: &[&str] = &[
-    "html", "htm", "xhtml", "svg", "xml", "opml", "opf", "ncx", "smil", "rels", "gpx", "kml", "vml",
-];
+/// What a program opens with nothing of Tisty before it.
+const MARKED_UP: &[&str] = &["xml", "opml", "gpx"];
+/// Where Tisty says what it may ask for.
+const PAGES: &[&str] = &["html", "htm"];
 /// Where a file says what it is, and how.
 type Mark = (usize, &'static [u8]);
 /// All that each kind says, since a program may hold some of those words further on.
@@ -69,21 +72,6 @@ const MARKS: &[(&[&str], &[Mark])] = &[
     (&["otf"], &[(0, b"OTTO")]),
 ];
 
-const SHEET_TYPES: &str = "[Content_Types].xml";
-const SHEET: &str = "xl/workbook.xml";
-const SHEET_RUNS: &[&str] = &["macro", "vba", "activex", "oleobject"];
-const SHEET_CALLS: &[&str] = &[
-    "ddelink",
-    "olelink",
-    "oleobject",
-    "control",
-    "connection",
-    "webextension",
-    "taskpane",
-];
-const BOOK: &str = "META-INF/container.xml";
-const BOOK_TYPE: (&str, &[u8]) = ("mimetype", b"application/epub+zip");
-
 /// Read before anything else in the page, so no later word of it can loosen it.
 const STILL: &str = "<!doctype html><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline' data:; img-src data:; font-src data:; media-src data:; base-uri 'none'; form-action 'none'\">\n";
 
@@ -106,7 +94,7 @@ pub fn settled(kind: SaveKind, bytes: Vec<u8>) -> Result<Vec<u8>, Amiss> {
                 return Err(Amiss::OtherKind);
             }
         }
-        SaveKind::Zip | SaveKind::Xlsx | SaveKind::Epub => container(kind, &bytes)?,
+        SaveKind::Zip => return container(bytes),
     }
     Ok(bytes)
 }
@@ -150,6 +138,9 @@ fn page(text: &str) -> Result<String, Amiss> {
         return Err(Amiss::OtherKind);
     }
     still(text)?;
+    if markup::is_in_other_letters(text) {
+        return Err(Amiss::OtherKind);
+    }
     if let Some(what) = markup::brings(text) {
         return Err(Amiss::Brings(what));
     }
@@ -183,38 +174,60 @@ fn rings_a_program(unfolded: &str) -> bool {
     })
 }
 
-fn container(kind: SaveKind, bytes: &[u8]) -> Result<(), Amiss> {
+fn container(bytes: Vec<u8>) -> Result<Vec<u8>, Amiss> {
     if !bytes.starts_with(ZIP) {
         return Err(Amiss::OtherKind);
     }
-    let held = archive::contents(bytes, INSIDE).map_err(|why| match why {
+    let held = archive::contents(&bytes, INSIDE).map_err(|why| match why {
         crate::Refusal::ArchiveTooBig(_) => Amiss::TooBig,
         _ => Amiss::OtherKind,
     })?;
-    if let Some(name) = bad_folder(bytes)? {
+    if let Some(name) = bad_folder(&bytes)? {
         return Err(Amiss::Holds(name));
     }
-    let whole = match kind {
-        SaveKind::Xlsx => held.contains_key(SHEET_TYPES) && held.contains_key(SHEET),
-        SaveKind::Epub => {
-            let (at, said) = BOOK_TYPE;
-            held.get(at).is_some_and(|one| one.trim_ascii() == said) && held.contains_key(BOOK)
+    let mut pages = BTreeMap::new();
+    for (name, piece) in &held {
+        let odd = || Amiss::Holds(name.clone());
+        if !named_plainly(name) || runs_by_name(name) {
+            return Err(odd());
         }
-        _ => true,
-    };
-    if !whole {
-        return Err(Amiss::OtherKind);
+        if PAGES.contains(&ending_of(name).unwrap_or_default().as_str()) {
+            let page = words(piece).and_then(page).map_err(|_| odd())?;
+            pages.insert(name.as_str(), page);
+        } else if !is_still(name, piece) {
+            return Err(odd());
+        }
     }
-    let bad = held.iter().find(|(name, piece)| {
-        !named_plainly(name)
-            || runs_by_name(name)
-            || !is_still(name, piece)
-            || (kind == SaveKind::Xlsx && sheet_runs(piece))
-    });
-    match bad {
-        Some((name, _)) => Err(Amiss::Holds(name.clone())),
-        None => Ok(()),
+    if pages.is_empty() {
+        return Ok(bytes);
     }
+    with_pages(&bytes, &pages).ok_or(Amiss::OtherKind)
+}
+
+/// The same files, with each page as Tisty leaves it.
+fn with_pages(bytes: &[u8], pages: &BTreeMap<&str, String>) -> Option<Vec<u8>> {
+    let mut from = ZipArchive::new(Cursor::new(bytes)).ok()?;
+    let mut to = ZipWriter::new(Cursor::new(Vec::new()));
+    for at in 0..from.len() {
+        let entry = from.by_index_raw(at).ok()?;
+        let name = entry.name().ok()?.into_owned();
+        let Some(page) = pages.get(name.as_str()) else {
+            to.raw_copy_file(entry).ok()?;
+            continue;
+        };
+        let options = SimpleFileOptions::default()
+            .compression_method(CompressionMethod::Deflated)
+            .last_modified_time(entry.last_modified().unwrap_or_default());
+        to.start_file(name, options).ok()?;
+        to.write_all(page.as_bytes()).ok()?;
+    }
+    Some(to.finish().ok()?.into_inner())
+}
+
+fn ending_of(name: &str) -> Option<String> {
+    let file = name.rsplit_once('/').map_or(name, |(_, file)| file);
+    file.rsplit_once('.')
+        .map(|(_, ending)| ending.to_ascii_lowercase())
 }
 
 // They hold nothing, so whoever takes the pieces out never says them, and whoever unpacks the file still makes them.
@@ -253,40 +266,24 @@ fn named_plainly(name: &str) -> bool {
 }
 
 fn is_still(name: &str, piece: &[u8]) -> bool {
-    let file = name.rsplit_once('/').map_or(name, |(_, file)| file);
-    let Some((_, ending)) = file.rsplit_once('.') else {
-        return words(piece).is_ok_and(|text| !text.starts_with("#!"));
+    let Some(ending) = ending_of(name) else {
+        // One that does not say its kind is opened by how it begins, and may be opened as a page.
+        return words(piece).is_ok_and(|text| {
+            let begins = text.trim_start_matches('\u{feff}').trim_start();
+            !text.starts_with("#!") && !begins.starts_with('<')
+        });
     };
-    let ending = ending.to_ascii_lowercase();
     if MARKED_UP.contains(&ending.as_str()) {
-        return words(piece).is_ok_and(|text| !markup::runs(text));
+        return words(piece).is_ok_and(|text| !markup::runs(text) && !markup::is_shown(text));
     }
     if WORDS.contains(&ending.as_str()) {
-        let calendar = ending == "ics";
-        return words(piece).is_ok_and(|text| !calendar || !rings_a_program(&unfolded(text)));
+        return words(piece).is_ok_and(|text| match ending.as_str() {
+            "ics" => !rings_a_program(&unfolded(text)),
+            "css" => !markup::is_in_other_letters(text),
+            _ => true,
+        });
     }
     marked(&ending, piece)
-}
-
-fn sheet_runs(piece: &[u8]) -> bool {
-    let Ok(text) = std::str::from_utf8(piece) else {
-        return false;
-    };
-    markup::any(text, |tag| {
-        let has = |attribute: &str, words: &[&str]| {
-            tag.said(attribute).is_some_and(|said| {
-                let said = said.to_ascii_lowercase();
-                words.iter().any(|one| said.contains(one))
-            })
-        };
-        // Only a link the person follows may lead out of the workbook.
-        let leaves = tag.is("relationship")
-            && has("TargetMode", &["external"])
-            && !tag
-                .said("Type")
-                .is_some_and(|said| said.ends_with("/hyperlink"));
-        leaves || has("ContentType", SHEET_RUNS) || SHEET_CALLS.iter().any(|one| tag.is(one))
-    })
 }
 
 #[cfg(test)]
