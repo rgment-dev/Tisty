@@ -14,6 +14,7 @@ use tisty_core::api::programs::held_drafts::{
 };
 use tisty_core::model::Kept;
 use tisty_markdown::diagrams::{Place, Seek, as_read, sought_in, still_sought};
+use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::drafts::{
     DraftCard, DraftFor, DraftState, DraftsDrop, DraftsGet, DraftsHold, DraftsSave, LONGEST_HELD,
     TheBlock, WhenClosed,
@@ -23,9 +24,9 @@ use tisty_plugin::calls::{Fault, Lacks, Listed, Refused, json, read};
 use tisty_plugin::record::Installed;
 
 use super::Asked;
-use crate::plugin_docs::drafted::{self, Drafted, Said, may, sayable};
+use crate::plugin_docs::drafted::{self, ADDS, Drafted, Said, may, sayable};
 use crate::plugin_docs::{self, Hand, HandAt, Written};
-use crate::plugins::door::reach::{doc_judged, doc_writable};
+use crate::plugins::door::reach::{doc_judged, doc_within};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::doc_named;
 use crate::viewing::known_block::is_doubtful;
@@ -169,6 +170,14 @@ fn untold(what: &'static str, why: Option<held_drafts::Refused>) {
             what,
             &[("why", Fact::Why(format!("{why:?}")))],
         );
+    }
+}
+
+/// What opens the document of a draft: a new entry needs only the permission to add.
+fn opening(to: &To) -> &'static [&'static str] {
+    match to.is_new() {
+        true => &ADDS,
+        false => &[DOCS],
     }
 }
 
@@ -335,36 +344,46 @@ impl Desk<'_> {
 
     /// Whether the document of a draft is still one the plugin writes, only locked, put away or in the trash.
     fn is_aside(&self, there: &Draft, to: &DraftFor) -> bool {
-        let (file, one) = match &there.to {
-            To::Doc { doc } => (doc, None),
-            To::Entry { doc, entry } => (doc, Some(entry.as_str())),
+        let of = match to {
+            DraftFor::Of {
+                of:
+                    Thing::Doc {
+                        doc,
+                        entry,
+                        version: None,
+                    },
+            } => (doc.as_str(), entry.as_ref().map(|one| one.as_str())),
+            DraftFor::Into { doc } => (doc.as_str(), None),
             _ => return false,
         };
-        let DraftFor::Of {
-            of:
-                Thing::Doc {
-                    doc,
+        let (file, same) = match (&there.to, to, of.1) {
+            (To::Doc { doc }, DraftFor::Of { .. }, None)
+            | (To::Into { doc }, DraftFor::Into { .. }, _) => (doc, true),
+            (To::Entry { doc, .. }, DraftFor::Of { .. }, Some(entry)) => {
+                let entry = entry.to_owned();
+                let said = To::Entry {
+                    doc: doc.clone(),
                     entry,
-                    version: None,
-                },
-        } = to
-        else {
-            return false;
-        };
-        let same = match (one, entry) {
-            (None, None) => true,
-            (Some(_), Some(entry)) => {
-                let (doc, entry) = (file.clone(), entry.as_str().to_owned());
-                self.is_one_entry(&there.to, &To::Entry { doc, entry })
+                };
+                (doc, self.is_one_entry(&there.to, &said))
             }
-            _ => false,
+            _ => return false,
         };
         let now = held(self.session);
-        doc.as_str() == file
+        let opens = opening(&there.to);
+        of.0 == file
             && same
-            && may(self.record, &[DOCS]).is_ok()
-            && doc_named(&now.state, file)
-                .is_none_or(|kept| doc_judged(&now.state, self.record, kept, DOCS, false))
+            && may(self.record, opens).is_ok()
+            && doc_named(&now.state, file).is_none_or(|kept| {
+                self.opened_by(opens, |one| {
+                    doc_judged(&now.state, self.record, kept, one, false)
+                })
+            })
+    }
+
+    fn opened_by(&self, opens: &[&'static str], within: impl Fn(&'static str) -> bool) -> bool {
+        let mut opens = opens.iter();
+        opens.any(|one| holds(self.record, one) && within(one))
     }
 
     /// Which of the blocks that said the same is the one of the window, while it is the one written over.
@@ -467,6 +486,11 @@ impl Desk<'_> {
                 // As the window knows it: what it says by now is weighed once it is saved.
                 Ok((to, Some(fenced.was.clone())))
             }
+            DraftFor::Into { doc } => {
+                let doc = doc.as_str().to_owned();
+                self.docs().takes_into(&doc)?;
+                Ok((To::Into { doc }, None))
+            }
             DraftFor::New { kind, title, note } => {
                 self.docs().takes(kind.as_str(), title.is_some(), *note)?;
                 let to = To::New {
@@ -484,13 +508,15 @@ impl Desk<'_> {
     fn now_of(&self, draft: &Draft) -> Result<Now, Fault> {
         let missing = || Fault::from(Refused::Missing);
         match &draft.to {
-            To::Doc { doc } | To::Entry { doc, .. } => {
-                may(self.record, &[DOCS]).map_err(|_| missing())?;
+            To::Doc { doc } | To::Entry { doc, .. } | To::Into { doc } => {
+                let opens = opening(&draft.to);
+                may(self.record, opens).map_err(|_| missing())?;
                 let now = held(self.session);
                 let Some(kept) = doc_named(&now.state, doc) else {
                     return Ok(None);
                 };
-                if !doc_writable(&now.state, self.record, kept) {
+                let within = |one| doc_within(&now.state, self.record, kept, one);
+                if !self.opened_by(opens, within) {
                     return Err(missing());
                 }
                 let root = now.paths.docs();
@@ -604,6 +630,11 @@ impl Desk<'_> {
         docs::read(&now.paths.docs(), doc).ok()
     }
 
+    fn class_of(&self, doc: &str) -> Option<&'static str> {
+        let now = held(self.session);
+        doc_named(&now.state, doc).map(|kept| policy::class_unread(&now.state, kept))
+    }
+
     fn ever_read(&self, doc: &str, print: &str) -> bool {
         let data = held(self.session).paths.data().to_owned();
         !print.is_empty() && history::read(&data, doc, print).is_some()
@@ -614,6 +645,7 @@ impl Desk<'_> {
             To::Doc { doc } => said!({ "of": { "doc": doc } }),
             To::Entry { doc, entry } => said!({ "of": { "doc": doc, "entry": entry } }),
             To::Block { .. } => said!({ "block": "open" }),
+            To::Into { doc } => said!({ "doc": doc }),
             To::New {
                 kind,
                 title: None,
@@ -709,7 +741,7 @@ impl Desk<'_> {
                     now.ok_or(Refused::Missing)?;
                     self.done_in((doc, entry), told())?
                 }
-                To::New { .. } => nothing(Outcome::Done),
+                To::Into { .. } | To::New { .. } => nothing(Outcome::Done),
             };
             return Ok(Saved { settled, did: None });
         }
@@ -727,15 +759,25 @@ impl Desk<'_> {
             To::Doc { doc } => self.in_doc(&draft, doc, now)?,
             To::Block { .. } => return self.in_block(&draft, now),
             // The rest of one that is there already goes in it, and not in another that says it all again.
-            To::New { .. } if draft.is_half_in() => {
+            To::Into { .. } | To::New { .. } if draft.is_half_in() => {
                 return Ok(Saved {
                     settled: waiting(),
                     did: None,
                 });
             }
+            To::Into { doc } => {
+                let class = self.class_of(doc).ok_or(Refused::Missing)?;
+                return self.anew(&draft, class, said!({ "doc": doc }));
+            }
             To::New {
                 kind, title, note, ..
-            } => return self.anew(&draft, kind, title.as_deref(), *note),
+            } => {
+                let mut asked = said!({ "kind": kind, "note": note });
+                if let Some(title) = title {
+                    asked["title"] = title.as_str().into();
+                }
+                return self.anew(&draft, kind, asked);
+            }
             To::Entry { doc, entry } => {
                 now.ok_or(Refused::Missing)?;
                 self.in_entry(&draft, (doc, entry))?
@@ -907,17 +949,9 @@ impl Desk<'_> {
         })
     }
 
-    fn anew(
-        &self,
-        draft: &Draft,
-        kind: &str,
-        title: Option<&str>,
-        note: bool,
-    ) -> Result<Saved, Fault> {
-        let mut asked = said!({ "kind": kind, "text": draft.text, "note": note });
-        if let Some(title) = title {
-            asked["title"] = title.into();
-        }
+    /// `asked` says where it goes, as docs.addEntry takes it.
+    fn anew(&self, draft: &Draft, kind: &str, mut asked: Value) -> Result<Saved, Fault> {
+        asked["text"] = draft.text.as_str().into();
         // The document is not known until it is written, so what tells that it was is one more time that it says them.
         let written = self
             .docs()
@@ -1139,7 +1173,12 @@ impl Desk<'_> {
             // Somebody may have written over it since: what they took out does not come back.
             return now || (sent.had == 0 && self.ever_read(&sent.doc, &sent.print));
         }
-        let To::New { kind, .. } = &sent.to else {
+        let kind = match &sent.to {
+            To::New { kind, .. } => Some(kind.as_str()),
+            To::Into { doc } => self.class_of(doc),
+            _ => None,
+        };
+        let Some(kind) = kind else {
             return false;
         };
         let now = held(self.session);

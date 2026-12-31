@@ -28,6 +28,7 @@ pub fn stands(draft: &Draft, now: Option<&str>) -> Stands {
     match (&draft.to, now) {
         (To::New { .. }, _) => Stands::Same,
         (_, None) => Stands::Lost,
+        (To::Into { .. }, Some(_)) => Stands::Same,
         (_, Some(now)) => match draft
             .base
             .as_ref()
@@ -41,12 +42,15 @@ pub fn stands(draft: &Draft, now: Option<&str>) -> Stands {
 
 pub fn landing(draft: &Draft, now: Option<&str>) -> Landing {
     let text = &draft.text;
-    if draft.to.is_new() {
+    if matches!(draft.to, To::New { .. }) {
         return Landing::Takes(text.clone());
     }
     let Some(now) = now else {
         return Landing::Lost;
     };
+    if draft.to.is_new() {
+        return Landing::Takes(text.clone());
+    }
     // A block is written back with an end to its last line, whatever the page said.
     let same = |one: &str, other: &str| match draft.to.weaves() {
         true => alike(one, other),

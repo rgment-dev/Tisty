@@ -435,3 +435,115 @@ fn an_entry_that_goes_by_another_of_its_ids_is_still_the_same_place() {
         "{body}"
     );
 }
+
+fn into(doc: &str) -> Value {
+    said!({ "doc": doc })
+}
+
+fn trash(room: &Room, doc: &str) {
+    let mut now = held(&room.session);
+    let id = now.state.papers().find(|one| one.file == doc).unwrap().id;
+    now.commit(Op::DocTrash { id, with: None }).unwrap();
+}
+
+#[test]
+fn a_new_entry_goes_into_the_document_it_names_though_another_is_of_its_type() {
+    let mut room = room();
+    let who = writes();
+    let (other, doc) = (room.doc(SHEET), room.doc(SHEET));
+    let args = said!({ "to": into(&doc), "text": "Rye", "whenClosed": "keep" });
+    let one = room.call(&who, PAGE, "drafts.hold", args).unwrap();
+    assert_eq!(one["to"], into(&doc));
+    assert_eq!(one["state"], "same");
+    room.again();
+
+    let draft = room.items(&who, PAGE)[0]["draft"].clone();
+    let saved = room.saves(&who, PAGE, draft.as_str().unwrap()).unwrap();
+
+    assert_eq!(saved["answer"], "done");
+    assert_eq!(saved["things"], said!([{ "doc": doc }]));
+    assert_eq!(room.body(&doc).matches("Rye").count(), 1);
+    assert_eq!(room.body(&other), SHEET);
+    assert!(room.texts(&who).is_empty());
+}
+
+#[test]
+fn a_new_entry_is_held_only_for_a_document_the_plugin_may_add_to() {
+    let room = room();
+    let (doc, sections) = (room.doc(SHEET), room.doc(PAGES));
+    let holds = |who: &Installed, to: Value| {
+        let args = said!({ "to": to, "text": "Rye" });
+        room.call(who, PAGE, "drafts.hold", args)
+    };
+    let mut adds = writes();
+    adds.granted.retain(|one| one.id == DOCS);
+    adds.granted[0].id = "docs.add".to_owned();
+    adds.declared.clone_from(&adds.granted);
+    assert!(holds(&adds, into(&doc)).is_ok());
+    assert_eq!(holds(&adds, into(&sections)), Err(Refused::Unfit));
+    assert_eq!(holds(&adds, into("nowhere.md")), Err(Refused::Missing));
+    let both = said!({ "doc": doc, "kind": "ideas", "title": "Ideas" });
+    assert_eq!(holds(&adds, both), Err(Refused::Invalid));
+
+    let mut far = writes();
+    for one in &mut far.granted {
+        one.reach = Reach::Folder(Ulid::generate().to_string());
+    }
+    assert_eq!(holds(&far, into(&doc)), Err(Refused::Missing));
+    let draft = room.items(&adds, PAGE)[0]["draft"].clone();
+    let saved = room.saves(&far, PAGE, draft.as_str().unwrap());
+    assert_eq!(saved, Err(Refused::Missing));
+    assert_eq!(room.body(&doc), SHEET);
+    assert_eq!(room.texts(&adds), ["Rye"]);
+}
+
+#[test]
+fn a_new_entry_waits_once_its_document_is_gone_and_goes_in_no_other() {
+    let room = room();
+    let who = writes();
+    let (doc, other) = (room.doc(SHEET), room.doc(SHEET));
+    let args = said!({ "to": into(&doc), "text": "Rye" });
+    let draft = held_name(&room, &who, args);
+    trash(&room, &doc);
+
+    assert_eq!(room.saves(&who, PAGE, &draft), Err(Refused::Missing));
+    let more = said!({ "to": into(&doc), "text": "Rye bread", "draft": draft });
+    assert_eq!(held_name(&room, &who, more), draft);
+    room.closes(&who, PAGE.name);
+    purged(&paths_of(&room.session), &doc);
+
+    let left = room.items(&who, PAGE);
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0]["text"], "Rye bread");
+    assert_eq!(left[0]["state"], "lost");
+    assert_eq!(room.body(&other), SHEET);
+}
+
+#[test]
+fn a_new_entry_cut_right_after_it_went_into_its_document_is_not_written_twice() {
+    let mut room = room();
+    let who = writes();
+    let doc = room.doc(SHEET);
+    let args = said!({ "to": into(&doc), "text": "Rye" });
+    let draft = held_name(&room, &who, args);
+    room.at(&who, Page::gone(), |desk| {
+        let (draft, _) = desk.found(&draft).unwrap();
+        let about = |doc: &str, was: &str| {
+            let had = times(was, desk.class_of(doc).unwrap(), &draft.text);
+            desk.sending(&draft, doc, docs::print_of_text(was), had)
+        };
+        let asked = read(&said!({ "doc": doc, "text": draft.text })).unwrap();
+        let added = desk.docs().added(&asked, &desk.hand_of(&draft), &about);
+        assert!(added.is_ok(), "{:?}", added.err());
+    });
+    room.again();
+    room.begins(&who);
+
+    assert_eq!(room.body(&doc).matches("Rye").count(), 1);
+    assert!(room.texts(&who).is_empty());
+}
+
+fn held_name(room: &Room, who: &Installed, args: Value) -> String {
+    let held = room.call(who, PAGE, "drafts.hold", args).unwrap();
+    held["draft"].as_str().unwrap().to_owned()
+}

@@ -1188,3 +1188,22 @@ mod attack;
 
 #[path = "held_drafts/room_test.rs"]
 mod room;
+
+#[test]
+fn words_for_a_document_that_took_none_yet_stay_once_it_is_deleted() {
+    let room = tempfile::tempdir().unwrap();
+    let to = To::Into { doc: "d1".into() };
+    for (nth, to) in [(1, doc()), (2, to.clone()), (3, new())] {
+        let held = again(room.path()).hold(PLUGIN, "page", says(None, &to, "words", None), at(nth));
+        held.unwrap();
+    }
+    let before = r#"{"in":"new","kind":"entry"}"#;
+    assert!(serde_json::from_str::<To>(before).is_ok_and(|one| one.is_new()));
+
+    again(room.path()).purged("d1").unwrap();
+
+    let left = again(room.path()).all(PLUGIN, "later").unwrap();
+    let left: Vec<To> = left.into_iter().map(|one| one.to).collect();
+    assert_eq!(left.len(), 2);
+    assert!(left.contains(&to) && left.contains(&new()));
+}
