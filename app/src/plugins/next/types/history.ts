@@ -74,7 +74,10 @@ export interface Difference {
 export type KeepWhen =
   /** Now, and no more. */
   | "now"
-  /** Each time it changes, from now on. */
+  /**
+   * Each time the document changes, from now on. Not for a file: keep one now each time
+   * places.changed tells of its folder.
+   */
   | "always"
   /** No longer each time it changes. The versions already kept stay. */
   | "never";

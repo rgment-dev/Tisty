@@ -104,9 +104,12 @@
       "since": "1.1.0",
       "does": "Keeps a version of a document or of a file of a place.",
       "notes": [
+        "`history.keep` is enough. A document of a type that is kept apart, such as the diary, also needs `docs.private` for that type. A place chosen only to bring from needs `mirror.in`, and that a mirror of the plugin keeps the file now.",
+        "Without `history.read` and without access to read the item, the response does not say which version it is, and the plugin cannot name an existing version of a document.",
         "A plugin keeps up to 64 MB, and up to 500 versions with a name of each document. Beyond that it answers `full`.",
         "With `version` in `of`, it keeps that version, or gives it a name.",
-        "The versions of a file need a place chosen for good and stay on this computer: 20 of those Tisty keeps each time it writes over the file, and 20 more with a name. For a file, `history.keep` is asked for with no folder and `history.read` beside it, and `when` can only be now."
+        "The versions of a file need a place chosen for good to read or to write, and stay on this computer: 20 of those Tisty keeps each time it writes over the file, and 20 more with a name. For a file, `history.keep` is asked for with no folder, and `when` can only be now.",
+        "To keep a version of a file each time it changes, call `history.keep` each time `places.changed` tells of its folder. That event needs `files.hear` and `files.read`."
       ],
       "params": {
         "of": "The document or the file of a place to keep a version of.",
@@ -114,7 +117,7 @@
         "when": "When to keep it. If omitted, now."
       },
       "errors": {
-        "denied": "The plugin does not have the permission `history.keep`.",
+        "denied": "The plugin does not have the permission `history.keep`, or it names a version of a document without `history.read`.",
         "invalid": "A parameter is missing, unknown or not in the right format.",
         "missing": "What the call names does not exist or is outside the plugin's reach.",
         "full": "The plugin reached the limit of what it can keep.",
@@ -131,9 +134,10 @@
       "since": "1.1.0",
       "does": "Lists the versions of a document or of a file of a place, newest first.",
       "notes": [
-        "It requires the same access as reading the item. A document of a type that is kept apart, such as the diary, also needs `docs.private` for that type.",
+        "`history.read` is enough. A document of a type that is kept apart, such as the diary, also needs `docs.private` for that type.",
+        "When `history.read` is held to a folder, or the plugin has `docs.read` held to one, only what is inside that folder is reached. In that case, if the plugin does not read the file, its versions that came from no document are left out too. Those that came from a document that no longer exists are only listed if the plugin reads the file.",
         "The version that says the same as the document now is left out, unless this plugin kept it. Versions that read the same once their passwords and keys are covered are told as one.",
-        "Of a file of a place chosen for good, it lists those Tisty kept each time it wrote over it and those kept with `history.keep`, which stay on this computer. With `mirror.in` and no `files.read`, only of a file that a mirror of the plugin keeps now."
+        "Of a file of a place chosen for good to read or to write, it lists those Tisty kept each time it wrote over it and those kept with `history.keep`, which stay on this computer. A place chosen only to bring from needs `mirror.in`, and that a mirror of the plugin keeps the file now."
       ],
       "params": {
         "of": "The document or the file whose versions are listed.",
@@ -154,7 +158,7 @@
       "since": "1.1.0",
       "does": "Reads what a document or a file of a place said in one of its versions.",
       "notes": [
-        "It requires the same access as reading the item.",
+        "`history.read` is enough. It reaches the versions that `history.list` lists.",
         "Passwords and keys come covered."
       ],
       "params": {
@@ -175,7 +179,7 @@
       "does": "Tells how two documents, files, versions or texts differ, line by line.",
       "notes": [
         "Documents, files of a place, versions of them, what is proposed and loose text can be compared, in any combination.",
-        "It requires the same access as reading each of them, and `history.read` for a version. For something proposed, the plugin must have proposed it itself or have `reviews.read`.",
+        "A version only needs `history.read`. The current content of a document or a file requires the same access as reading it, and does not need `history.read`. For something proposed, the plugin must have proposed it itself or have `reviews.read`.",
         "All but loose text is compared with passwords and keys covered, so a change to one of them does not show."
       ],
       "params": {
@@ -199,16 +203,16 @@
       "since": "1.1.0",
       "does": "Proposes going back to a version of a document or of a file of a place.",
       "notes": [
-        "It requires the same access as reading the item.",
+        "For a document, `history.restore` is enough. A document of a type that is kept apart, such as the diary, also needs `docs.private` for that type. `print` comes only if the plugin can read the document.",
         "Tisty shows the person the differences, and they decide. The current content is kept as one more version. If the document already says that, it answers `done` without asking.",
         "After the person says no, asking for that same change answers `declined` without asking. After three noes in a row, any does, until Tisty is opened again or the person runs one of the plugin's commands from a button Tisty draws.",
-        "A file also needs `history.read`, a place chosen for good to write in it, and `mirror.out`, or `mirror.obeyed` or `mirror.runnable` instead when another program obeys or runs it."
+        "A file also needs a place chosen for good to write in it, and `mirror.out`, or `mirror.obeyed` or `mirror.runnable` instead when another program obeys or runs it."
       ],
       "params": {
         "of": "The document or the file, with the version to go back to."
       },
       "errors": {
-        "denied": "The plugin does not have the permission `history.restore`, or there was no click or key press right before.",
+        "denied": "The plugin does not have the permission `history.restore`, or the one that writing the file takes, or there was no click or key press right before.",
         "invalid": "A parameter is missing, unknown or not in the right format.",
         "missing": "What the call names does not exist or is outside the plugin's reach.",
         "locked": "The item is locked, archived or closed.",
@@ -705,7 +709,7 @@
       "is": "When to keep a version.",
       "values": {
         "now": "Now, only once.",
-        "always": "Each time it changes, from now on.",
+        "always": "Each time the document changes, from now on. Not for a file.",
         "never": "No longer on each change. The versions already kept stay."
       }
     },

@@ -104,9 +104,12 @@
       "since": "1.1.0",
       "does": "Guarda una versión de un documento o de un archivo de un lugar.",
       "notes": [
+        "Basta con `history.keep`. Un documento de un tipo que se mantiene aparte, como el diario, requiere además `docs.private` para ese tipo. Un lugar elegido solo para traer requiere `mirror.in`, y que una sincronización del plugin mantenga el archivo ahora.",
+        "Sin `history.read` y sin acceso para leer el elemento, la respuesta no indica qué versión es, y el plugin no puede nombrar una versión existente de un documento.",
         "Un plugin guarda hasta 64 MB, y hasta 500 versiones con nombre de cada documento. A partir de ahí responde `full`.",
         "Con `version` en `of`, conserva esa versión o le pone un nombre.",
-        "Las versiones de un archivo requieren un lugar elegido de forma permanente y se quedan en este equipo: 20 de las que Tisty guarda cada vez que sobrescribe el archivo, y 20 más con nombre. Para un archivo, `history.keep` se pide sin carpeta y junto con `history.read`, y `when` solo puede ser ahora."
+        "Las versiones de un archivo requieren un lugar elegido de forma permanente para leer o para escribir y se quedan en este equipo: 20 de las que Tisty guarda cada vez que sobrescribe el archivo, y 20 más con nombre. Para un archivo, `history.keep` se pide sin carpeta, y `when` solo puede ser ahora.",
+        "Para guardar una versión de un archivo cada vez que cambie, llama a `history.keep` cada vez que `places.changed` avise de su carpeta. Ese aviso requiere `files.hear` y `files.read`."
       ],
       "params": {
         "of": "El documento o el archivo de un lugar del que se guarda una versión.",
@@ -114,7 +117,7 @@
         "when": "Cuándo conservarla. Si se omite, ahora."
       },
       "errors": {
-        "denied": "El plugin no tiene el permiso `history.keep`.",
+        "denied": "El plugin no tiene el permiso `history.keep`, o indica una versión de un documento sin `history.read`.",
         "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
         "full": "El plugin llegó al límite de lo que puede guardar.",
@@ -131,9 +134,10 @@
       "since": "1.1.0",
       "does": "Lista las versiones de un documento o de un archivo de un lugar, de la más nueva a la más antigua.",
       "notes": [
-        "Requiere el mismo acceso que leer el elemento. Un documento de un tipo que se mantiene aparte, como el diario, requiere además `docs.private` para ese tipo.",
+        "Basta con `history.read`. Un documento de un tipo que se mantiene aparte, como el diario, requiere además `docs.private` para ese tipo.",
+        "Si `history.read` está limitado a una carpeta, o el plugin tiene `docs.read` limitado a una, solo se alcanza lo que está dentro de esa carpeta. En ese caso, si el plugin no lee el archivo, tampoco se incluyen las versiones que no vienen de ningún documento. Las que vienen de un documento que ya no existe solo se listan si el plugin lee el archivo.",
         "No incluye la versión que dice lo mismo que el documento ahora, salvo que la haya guardado este plugin. Las versiones que se leen igual con las contraseñas y las claves tapadas cuentan como una.",
-        "De un archivo de un lugar elegido de forma permanente, lista las que Tisty guardó cada vez que lo sobrescribió y las guardadas con `history.keep`, que se quedan en este equipo. Con `mirror.in` y sin `files.read`, solo de un archivo que una sincronización del plugin mantiene ahora."
+        "De un archivo de un lugar elegido de forma permanente para leer o para escribir, lista las que Tisty guardó cada vez que lo sobrescribió y las guardadas con `history.keep`, que se quedan en este equipo. Un lugar elegido solo para traer requiere `mirror.in`, y que una sincronización del plugin mantenga el archivo ahora."
       ],
       "params": {
         "of": "El documento o el archivo cuyas versiones se listan.",
@@ -154,7 +158,7 @@
       "since": "1.1.0",
       "does": "Lee lo que decía un documento o un archivo de un lugar en una de sus versiones.",
       "notes": [
-        "Requiere el mismo acceso que leer el elemento.",
+        "Basta con `history.read`. Alcanza las versiones que lista `history.list`.",
         "Las contraseñas y las claves llegan tapadas."
       ],
       "params": {
@@ -175,7 +179,7 @@
       "does": "Indica en qué se diferencian dos documentos, archivos, versiones o textos, línea por línea.",
       "notes": [
         "Se pueden comparar documentos, archivos de un lugar, versiones de ellos, lo propuesto y textos sueltos, en cualquier combinación.",
-        "Requiere el mismo acceso que leer cada uno, y `history.read` para una versión. Para algo propuesto, el plugin debe haberlo propuesto o tener `reviews.read`.",
+        "Una versión solo requiere `history.read`. El contenido actual de un documento o de un archivo requiere el mismo acceso que leerlo, y no necesita `history.read`. Para algo propuesto, el plugin debe haberlo propuesto o tener `reviews.read`.",
         "Todo menos los textos sueltos se compara con las contraseñas y las claves tapadas, así que un cambio en una de ellas no se ve."
       ],
       "params": {
@@ -199,16 +203,16 @@
       "since": "1.1.0",
       "does": "Propone volver a una versión de un documento o de un archivo de un lugar.",
       "notes": [
-        "Requiere el mismo acceso que leer el elemento.",
+        "Para un documento basta con `history.restore`. Un documento de un tipo que se mantiene aparte, como el diario, requiere además `docs.private` para ese tipo. `print` solo llega si el plugin puede leer el documento.",
         "Tisty le muestra a la persona las diferencias, y ella decide. El contenido actual se conserva como una versión más. Si el documento ya dice eso, responde `done` sin preguntar.",
         "Cuando la persona dice que no, pedir ese mismo cambio responde `declined` sin preguntar. Tras tres negativas seguidas lo hace cualquiera, hasta que Tisty se vuelva a abrir o la persona ejecute un comando del plugin desde un botón que dibuja Tisty.",
-        "Un archivo requiere además `history.read`, un lugar elegido de forma permanente para escribir en él y `mirror.out`, o en su lugar `mirror.obeyed` o `mirror.runnable` si otro programa lo obedece o lo ejecuta."
+        "Un archivo requiere además un lugar elegido de forma permanente para escribir en él y `mirror.out`, o en su lugar `mirror.obeyed` o `mirror.runnable` si otro programa lo obedece o lo ejecuta."
       ],
       "params": {
         "of": "El documento o el archivo, con la versión a la que se vuelve."
       },
       "errors": {
-        "denied": "El plugin no tiene el permiso `history.restore`, o no hubo un clic ni una tecla justo antes.",
+        "denied": "El plugin no tiene el permiso `history.restore`, o el que requiere escribir el archivo, o no hubo un clic ni una tecla justo antes.",
         "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
         "locked": "El elemento está bloqueado, archivado o cerrado.",
@@ -705,7 +709,7 @@
       "is": "Cuándo conservar una versión.",
       "values": {
         "now": "Ahora, una sola vez.",
-        "always": "Cada vez que cambie, desde ahora.",
+        "always": "Cada vez que cambie el documento, desde ahora. No sirve para un archivo.",
         "never": "Deja de conservarse con cada cambio. Las versiones ya conservadas se mantienen."
       }
     },

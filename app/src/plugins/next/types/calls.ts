@@ -447,51 +447,61 @@ export interface TistyMethods
   "docs.removeEntries": { args: DocsRemoveEntriesArgs; value: Settled };
   /**
    * Keeps a version of a document or of a file of a place. The person sees what is kept of a
-   * document in Settings, and may delete it there. A plugin that may not read the document is not
-   * told which version it is, and names none. That of a file of a place chosen for good stays on
-   * this computer, with those Tisty keeps each time it writes over it: 20 of them, and 20 more with
-   * a name. For it, history.keep is asked for with no folder and history.read beside it, and when
-   * is only now. Permission `history.keep` (minimal). Part of it needs `history.read` (risky) and
-   * `docs.read` (minimal) and `files.read` (risky) and `mirror.in` (risky) too. Since 1.1.
+   * document in Settings, and may delete it there. history.keep is enough. Of a document of a type
+   * kept apart, docs.private for that type is asked for too. A plugin that may read neither the
+   * document nor its history is not told which version it is, and names none of a document. That of
+   * a file of a place chosen for good to read or to write stays on this computer, with those Tisty
+   * keeps each time it writes over it: 20 of them, and 20 more with a name. A place only to bring
+   * from takes mirror.in, and a mirror of the plugin that keeps the file now. For a file,
+   * history.keep is asked for with no folder and when is only now: to keep one each time it
+   * changes, call this each time places.changed tells of its folder, which takes files.hear and
+   * files.read. Permission `history.keep` (minimal). Part of it needs `docs.private` (risky) and
+   * `mirror.in` (risky) too. Since 1.1.
    */
   "history.keep": { args: HistoryKeepArgs; value: Settled };
   /**
-   * Lists the versions there are of a document or of a file of a place, the latest first. It needs
-   * what reading it needs. Of one of a type kept apart, only with docs.private for that type. Of a
-   * file of a place chosen for good, those Tisty kept each time it wrote over it, which stay on
-   * this computer. With mirror.in and no files.read, only of a file that a mirror of the plugin
-   * keeps now. None that came from a document whose history it may not see. Those left out are not
-   * told of. Versions that read the same once their passwords and keys are covered are told as one.
-   * They are given though the place does not open now; with none to give, it is refused by what
-   * keeps the place from opening. Those of a file cannot be watched. Permission `history.read`
-   * (risky). Part of it needs `docs.read` (minimal) and `files.read` (risky) and `mirror.in`
-   * (risky) too. Since 1.1.
+   * Lists the versions there are of a document or of a file of a place, the latest first.
+   * history.read is enough. Of a document of a type kept apart, docs.private for that type is asked
+   * for too. Held to a folder, or beside a docs.read held to one, it reaches no further than that
+   * folder. Of a file of a place chosen for good to read or to write, those Tisty kept each time it
+   * wrote over it, which stay on this computer. A place only to bring from takes mirror.in, and a
+   * mirror of the plugin that keeps the file now. None that came from a document whose history it
+   * may not see. When the plugin does not read the file, none that came from a document that is
+   * nowhere any more either, nor, held to a folder, from no document. Those left out are not told
+   * of. Versions that read the same once their passwords and keys are covered are told as one. They
+   * are given though the place does not open now; with none to give, it is refused by what keeps
+   * the place from opening. Those of a file cannot be watched. Permission `history.read` (risky).
+   * Part of it needs `docs.private` (risky) and `mirror.in` (risky) too. Since 1.1.
    */
   "history.list": { args: HistoryListArgs; value: ListOfVersionCard };
   /**
-   * Reads what a document or a file of a place said in one of its versions. It needs what reading
-   * it needs. Passwords and keys come covered. Permission `history.read` (risky). Part of it needs
-   * `docs.read` (minimal) and `files.read` (risky) and `mirror.in` (risky) too. Since 1.1.
+   * Reads what a document or a file of a place said in one of its versions. history.read is enough,
+   * and it reaches the versions history.list tells of. Passwords and keys come covered. Permission
+   * `history.read` (risky). Part of it needs `docs.private` (risky) and `mirror.in` (risky) too.
+   * Since 1.1.
    */
   "history.get": { args: HistoryGetArgs; value: ThingRead };
   /**
    * Tells how two documents, files, versions or texts differ, line by line. Documents, files of a
-   * place, versions of them, what is proposed or loose words, in any mix. It needs what reading
-   * each of them needs; something proposed, that the plugin proposed it itself or reviews.read. All
+   * place, versions of them, what is proposed or loose words, in any mix. A version needs
+   * history.read and no more. What a document or a file says now needs what reading it needs, and
+   * no history.read; something proposed, that the plugin proposed it itself or reviews.read. All
    * but loose words are compared with their passwords and keys covered, so one that changed is not
    * told. No permission. Part of it needs `history.read` (risky) and `docs.read` (minimal) and
-   * `files.read` (risky) and `mirror.in` (risky) and `reviews.propose` (minimal) and `reviews.read`
-   * (medium) too. Since 1.1.
+   * `docs.private` (risky) and `files.read` (risky) and `mirror.in` (risky) and `reviews.propose`
+   * (minimal) and `reviews.read` (medium) too. Since 1.1.
    */
   "history.compare": { args: HistoryCompareArgs; value: Compared };
   /**
-   * Proposes to go back to a version of a document or of a file of a place. It needs what reading
-   * it needs. Tisty shows the person how they differ, and they decide. What it says now is kept as
-   * one more version. A file needs history.read too, and has to be of a place chosen for good to
-   * write in it, and mirror.obeyed or mirror.runnable is asked for when another program obeys it or
-   * runs it. Permission `history.restore` (medium). Part of it needs `history.read` (risky) and
-   * `docs.read` (minimal) and `files.read` (risky) and `mirror.in` (risky) and `mirror.out`
-   * (critical) and `mirror.obeyed` (critical) and `mirror.runnable` (critical) too. Since 1.1.
+   * Proposes to go back to a version of a document or of a file of a place. For a document,
+   * history.restore is enough. Of a document of a type kept apart, docs.private for that type is
+   * asked for too. Tisty shows the person how they differ, and they decide. What it says now is
+   * kept as one more version. The print of what it says after comes only to who may read it. A file
+   * is written, so it has to be of a place chosen for good to write in it, with mirror.out, or with
+   * mirror.obeyed or mirror.runnable when another program obeys it or runs it. Permission
+   * `history.restore` (medium). Part of it needs `docs.private` (risky) and `mirror.in` (risky) and
+   * `mirror.out` (critical) and `mirror.obeyed` (critical) and `mirror.runnable` (critical) too.
+   * Since 1.1.
    */
   "history.restore": { args: HistoryRestoreArgs; value: Settled };
   /**
@@ -1044,14 +1054,14 @@ export interface PluginMethods
   "mirror.shape": { args: MirrorShapeArgs; value: Shaped };
   /**
    * Tells the plugin that something may have changed in a folder the person gave it. It never says
-   * what: read the place again. It is for folders given for good to be read, so it needs files.read
-   * too. With no page open, Tisty opens the one out of sight. Many changes come as one, seconds
-   * after the last, and a folder that never rests is told minutes apart. It comes once as well each
-   * time Tisty starts to listen, since it may have changed before. On a network, on another disk or
-   * in a Linux distribution it may take half a minute or more, and one that is not running is left
-   * alone. A file where a program keeps passwords or keys is never told of. On Windows the folders
-   * above one it listens to cannot be renamed meanwhile. Permission `files.hear` (minimal) and
-   * `files.read` (risky). Since 1.1.
+   * what: read the place again. files.hear is not enough: it is for folders given for good to be
+   * read, so without files.read too nothing is ever told. With no page open, Tisty opens the one
+   * out of sight. Many changes come as one, seconds after the last, and a folder that never rests
+   * is told minutes apart. It comes once as well each time Tisty starts to listen, since it may
+   * have changed before. On a network, on another disk or in a Linux distribution it may take half
+   * a minute or more, and one that is not running is left alone. A file where a program keeps
+   * passwords or keys is never told of. On Windows the folders above one it listens to cannot be
+   * renamed meanwhile. Permission `files.hear` (minimal) and `files.read` (risky). Since 1.1.
    */
   "places.changed": { args: PlacesChangedArgs; value: null };
   /**
