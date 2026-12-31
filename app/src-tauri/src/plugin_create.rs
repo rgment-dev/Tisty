@@ -92,7 +92,7 @@ pub fn plugin_start(
         (now.paths.plugins(), drawer == Some(plugin.as_str()))
     };
     #[cfg(tisty_flag = "plugin_api_next")]
-    let chosen = crate::plugin_drawers::Chosen::read(&held(&session).paths.private());
+    let chosen = crate::plugins::kept::drawers::Chosen::read(&held(&session).paths.private());
     let draws = |language: &str| {
         #[cfg(tisty_flag = "plugin_api_next")]
         if chosen.is_of(language, &plugin) {

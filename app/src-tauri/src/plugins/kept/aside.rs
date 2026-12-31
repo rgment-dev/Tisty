@@ -12,8 +12,8 @@ use tisty_plugin::calls::Refused;
 use tisty_plugin::own::{LARGEST_STORE, value_ok};
 use tisty_plugin::record::Installed;
 
-use crate::plugin_own::{aside, held_or_failed, unread};
-use crate::plugin_synced::whose;
+use crate::plugins::kept::own::{aside, held_or_failed, unread};
+use crate::plugins::kept::synced::whose;
 
 /// What hangs from something on this computer alone, and what stayed here once it no longer goes to the others. Beside
 /// the store of names, which an earlier release reads and writes whole.
@@ -227,7 +227,7 @@ pub fn joined(private: &Path, record: &Installed, state: &State) -> Result<(), R
         all.kept
             .retain(|slot, here| held.get(slot).is_none_or(|far| here.at > far.at));
         let dates = std::mem::take(&mut all.named);
-        for (key, value) in crate::plugin_own::every(private, &record.id)? {
+        for (key, value) in crate::plugins::kept::own::every(private, &record.id)? {
             let Some(at) = dates.get(&key).copied() else {
                 continue;
             };

@@ -1385,7 +1385,7 @@ fn what_one_that_ever_talked_writes_is_marked_whatever_it_may_do_now() {
     };
     assert!(!talked(&room.create(&who, "# Before", None).unwrap().said));
 
-    crate::plugin_talked::keep(&room.paths().private(), &who.id).unwrap();
+    crate::plugins::kept::talked::keep(&room.paths().private(), &who.id).unwrap();
 
     assert!(!tisty_plugin::bridge::holds(&who, "talks.open"));
     assert!(talked(&room.create(&who, "# After", None).unwrap().said));

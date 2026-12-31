@@ -25,8 +25,8 @@ use crate::answers::attaching::Keeping;
 use crate::plugin_bridge::caught_up;
 use crate::plugin_bridge::why::failed;
 use crate::plugin_next::Asked;
-use crate::plugin_synced::whose;
 use crate::plugin_undo::{Did, Done, offer};
+use crate::plugins::kept::synced::whose;
 use crate::{Answer, Session, held};
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);

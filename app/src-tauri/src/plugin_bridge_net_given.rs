@@ -7,7 +7,7 @@ use tisty_plugin::calls::network::{LOCAL, SITE};
 
 use super::*;
 use crate::afar::home;
-use crate::plugin_given_sites::{self as sites, Given};
+use crate::plugins::kept::given_sites::{self as sites, Given};
 
 /// On which side a plugin may be given sites at all.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -268,7 +268,8 @@ impl Talks {
             return Err(Refused::Busy);
         }
         // Before anything is opened, so even a Tisty that falls right after knows it talked.
-        crate::plugin_talked::keep(&places.private, &asked.plugin).map_err(|_| Refused::Failed)?;
+        crate::plugins::kept::talked::keep(&places.private, &asked.plugin)
+            .map_err(|_| Refused::Failed)?;
         let id = match &asked.earlier {
             Some(earlier) => earlier.talk,
             None => Id(ulid::Ulid::generate()),

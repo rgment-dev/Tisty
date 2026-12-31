@@ -122,8 +122,8 @@ fn a_key_of_its_own_needs_the_permission_that_keeps_it_and_something_in_it() {
     let room = Room::new();
     let record = holding(json!([whole("store.own")]));
     let private = held(&room.session).paths.private();
-    let set = crate::plugin_own::Asked::set("entry", json!("words")).unwrap();
-    crate::plugin_own::answered(&private, &record.id, set).unwrap();
+    let set = crate::plugins::kept::own::Asked::set("entry", json!("words")).unwrap();
+    crate::plugins::kept::own::answered(&private, &record.id, set).unwrap();
     let state = held(&room.session).state.clone();
     let keeps = |record: &Installed, key: &str| store::keeps(&state, &private, record, key);
     assert!(keeps(&record, "entry").unwrap());

@@ -288,7 +288,7 @@ pub fn within(hosts: &[String], url: &Url) -> bool {
 
 // Without settings.own the person no longer sees what they saved, so nothing of it is sent either.
 fn sends(record: &Installed, said: SecretSent, beside: &HeaderMap) -> Result<Sends, Fault> {
-    crate::plugin_settings::asked(record)?;
+    crate::plugins::kept::settings::asked(record)?;
     let wrong = || Fault::invalid("secret");
     let (setting, header, how) = match said {
         SecretSent::Bearer { setting } => (setting, AUTHORIZATION, How::Bearer),
@@ -367,9 +367,10 @@ fn key_of(
         })
         .filter(|host| asked.url.host_str() == Some(host))
         .ok_or_else(|| Fault::invalid("secret"))?;
-    let value = crate::plugin_secrets::told_to(private, &asked.plugin, &sends.setting, host)
-        .map_err(|_| Refused::Failed)?
-        .ok_or_else(unsaved)?;
+    let value =
+        crate::plugins::kept::secrets::told_to(private, &asked.plugin, &sends.setting, host)
+            .map_err(|_| Refused::Failed)?
+            .ok_or_else(unsaved)?;
     Ok(Key {
         header: sends.header.clone(),
         value: header_of(&sends.how, &value).ok_or(Refused::Failed)?,

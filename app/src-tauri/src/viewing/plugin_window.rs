@@ -93,7 +93,7 @@ fn open_by(session: &Mutex<Session>, id: &str, backs: Backs<'_>) -> Answer<Opene
         fences::withheld(&mut open.contributes);
     }
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_drawers::Chosen::read(&held(session).paths.private())
+    crate::plugins::kept::drawers::Chosen::read(&held(session).paths.private())
         .kept_to(id, &mut open.contributes);
     Ok(open)
 }

@@ -6,7 +6,7 @@ use super::*;
 use crate::Answer;
 use crate::plugin_next::reviews::calls::{self, CallShown, Caller};
 use crate::plugin_next::reviews::told_to;
-use crate::plugin_synced::whose;
+use crate::plugins::kept::synced::whose;
 
 const PROPOSE: &str = "reviews.propose";
 

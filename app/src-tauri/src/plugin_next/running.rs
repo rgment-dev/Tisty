@@ -19,9 +19,9 @@ use super::scripts::{WSL, given, known_secret, leads, runs_with, still_given, to
 use crate::platform::{Current, Tether};
 use crate::plugin_bridge::lacks;
 use crate::plugin_bridge::process::{self, Asked, Ran, without_the_last_word};
-use crate::plugin_placed;
-use crate::plugin_placed::standing::on_this_computer;
 use crate::plugin_sends::Works;
+use crate::plugins::kept::placed;
+use crate::plugins::kept::placed::standing::on_this_computer;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct More {
@@ -175,7 +175,7 @@ pub fn run(
         return Err(lacks::of(record, WSL));
     }
     if let Some(place) = &wanted.place {
-        let all = plugin_placed::lasting(&paths.private(), &record.id)?;
+        let all = placed::lasting(&paths.private(), &record.id)?;
         if !still_given(&all, place, wanted.distro.as_ref()) {
             return Err(Refused::Changed);
         }

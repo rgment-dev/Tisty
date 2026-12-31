@@ -22,7 +22,7 @@ pub const NO: Refused = Refused::Stopped;
 
 /// Whether the person is asked before anything of this plugin leaves. One that talked with an agent and may not ask sends nothing.
 fn asks(private: &Path, record: &Installed) -> Result<bool, Refused> {
-    let talked = crate::plugin_talked::talks(private, record);
+    let talked = crate::plugins::kept::talked::talks(private, record);
     match talked && !holds(record, CONFIRMED) {
         true => Err(lacks::of(record, CONFIRMED)),
         false => Ok(talked),

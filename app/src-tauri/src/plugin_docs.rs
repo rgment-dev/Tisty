@@ -60,7 +60,8 @@ const CONVERSES: &str = "talks.open";
 
 /// Whether what this plugin writes may be what an agent told it, now or before the person took that back.
 pub fn converses(record: &Installed) -> bool {
-    crate::plugin_talked::talked(&record.id) || tisty_plugin::bridge::holds(record, CONVERSES)
+    crate::plugins::kept::talked::talked(&record.id)
+        || tisty_plugin::bridge::holds(record, CONVERSES)
 }
 
 /// Where the person did it, as the window saw it: the type of the sheet, and the document it had in view.

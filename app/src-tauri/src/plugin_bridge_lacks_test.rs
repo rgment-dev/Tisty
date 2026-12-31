@@ -634,16 +634,38 @@ fn a_second_permission_can_still_be_asked_for_only_while_it_is_turned_off() {
     }
 }
 
+fn within(under: &Path, found: &mut Vec<std::path::PathBuf>) {
+    for entry in std::fs::read_dir(under).unwrap() {
+        let at = entry.unwrap().path();
+        if at.is_dir() {
+            within(&at, found);
+        } else {
+            found.push(at);
+        }
+    }
+}
+
 #[test]
 fn a_denial_always_comes_with_what_is_lacking() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut read = 0;
-    for entry in std::fs::read_dir(src).unwrap().map(Result::unwrap) {
-        let name = entry.file_name().into_string().unwrap();
-        if !name.starts_with("plugin_") || name.ends_with("_test.rs") {
+    let mut files: Vec<_> = std::fs::read_dir(&src)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|at| {
+            at.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("plugin_")
+        })
+        .collect();
+    within(&src.join("plugins"), &mut files);
+    for at in files {
+        let name = at.file_name().unwrap().to_string_lossy().into_owned();
+        if name.ends_with("_test.rs") {
             continue;
         }
-        let Ok(text) = std::fs::read_to_string(entry.path()) else {
+        let Ok(text) = std::fs::read_to_string(&at) else {
             continue;
         };
         read += 1;

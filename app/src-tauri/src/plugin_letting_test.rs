@@ -40,14 +40,14 @@ fn only_a_plugin_that_talked_is_held_back() {
     let private = tempfile::tempdir().unwrap();
     assert_eq!(asks(private.path(), &board("it-never-talked")), Ok(false));
 
-    crate::plugin_talked::keep(private.path(), "another-that-talked").unwrap();
+    crate::plugins::kept::talked::keep(private.path(), "another-that-talked").unwrap();
     assert_eq!(asks(private.path(), &board("it-never-talked")), Ok(false));
 }
 
 #[test]
 fn one_that_talked_and_may_not_ask_sends_nothing() {
     let private = tempfile::tempdir().unwrap();
-    crate::plugin_talked::keep(private.path(), "it-may-not-ask").unwrap();
+    crate::plugins::kept::talked::keep(private.path(), "it-may-not-ask").unwrap();
     let lacks = Refused::Lacks(Lacks {
         by: By::Person,
         permission: CONFIRMED,
@@ -216,7 +216,7 @@ fn only_one_that_talked_and_may_not_ask_is_told_what_it_lacks() {
         None
     );
 
-    crate::plugin_talked::keep(private.path(), "it-lacks-the-sends").unwrap();
+    crate::plugins::kept::talked::keep(private.path(), "it-lacks-the-sends").unwrap();
     assert_eq!(
         lacking(
             private.path(),
@@ -260,7 +260,7 @@ fn let_to_send(id: &str) -> Installed {
 fn one_that_talked_sends_only_while_the_person_lets_it_ask() {
     let private = tempfile::tempdir().unwrap();
     let id = "it-is-let-and-then-not";
-    crate::plugin_talked::keep(private.path(), id).unwrap();
+    crate::plugins::kept::talked::keep(private.path(), id).unwrap();
     let off = Lacks {
         by: By::Person,
         permission: CONFIRMED,
@@ -294,7 +294,7 @@ fn what_writes_outside_unseen_stays_shut_to_one_that_talked() {
     for method in [Method::AgentsRunSync, Method::AgentsSetSync] {
         assert_eq!(let_go(private.path(), &let_to_send(id), method), Ok(false));
     }
-    crate::plugin_talked::keep(private.path(), id).unwrap();
+    crate::plugins::kept::talked::keep(private.path(), id).unwrap();
     let record = let_to_send(id);
     for method in [Method::AgentsRunSync, Method::AgentsSetSync] {
         let lacks = lacking(private.path(), &record, method).unwrap();
@@ -324,7 +324,7 @@ impl Leaves for Note {
 #[cfg(tisty_flag = "plugin_api_next")]
 fn sent_on(word: Word, id: &str) -> Result<Pass<Note>, Fault> {
     let private = tempfile::tempdir().unwrap();
-    crate::plugin_talked::keep(private.path(), id).unwrap();
+    crate::plugins::kept::talked::keep(private.path(), id).unwrap();
     let record = let_to_send(id);
     let asked = asks(private.path(), &record).unwrap();
     let door = Door::default();

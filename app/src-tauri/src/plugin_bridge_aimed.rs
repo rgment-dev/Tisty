@@ -21,7 +21,8 @@ use crate::plugin_sends::{Answered, Door, Heard, Leaves, Leaving, Link, To};
 use crate::plugins::door::reach::doc_reached;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::doc_named;
-use crate::{Session, held, plugin_letting, plugin_sends, plugin_sites};
+use crate::plugins::kept::sites;
+use crate::{Session, held, plugin_letting, plugin_sends};
 
 const OPENS: &str = "ui.open";
 
@@ -134,7 +135,7 @@ impl Leaves for Opening {
 
     fn link(&self) -> Option<Link> {
         Some(Link {
-            site: plugin_sites::plain(&self.to).filter(|_| self.always),
+            site: sites::plain(&self.to).filter(|_| self.always),
             own_words: self.own_words,
         })
     }
@@ -144,8 +145,7 @@ impl Leaves for Opening {
 /// talked with an agent, or that wrote the words, may have made the address.
 fn let_through(private: &Path, id: &str, to: &Url, seen: bool) -> bool {
     !seen
-        && plugin_sites::plain(to)
-            .is_some_and(|site| plugin_sites::always(private, id).contains(&site))
+        && sites::plain(to).is_some_and(|site| sites::always(private, id).contains(&site))
         && !plugin_sends::holds_a_key(&To::browser(to))
 }
 
@@ -290,8 +290,8 @@ pub fn shown_first(
         };
         let always = pass.always();
         let Opening { to, .. } = pass.spent();
-        if let Some(site) = plugin_sites::plain(&to).filter(|_| always)
-            && let Err(why) = plugin_sites::keep(&private, &record.id, &site)
+        if let Some(site) = sites::plain(&to).filter(|_| always)
+            && let Err(why) = sites::keep(&private, &record.id, &site)
         {
             log::warn!("a site a plugin may always open could not be kept: {why}");
         }

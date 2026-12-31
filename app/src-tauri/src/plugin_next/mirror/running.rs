@@ -16,8 +16,8 @@ use super::here::{Ground, named};
 use super::list::Looked;
 use super::setting;
 use crate::Session;
-use crate::plugin_placed::standing::{Here as Computer, on_this_computer};
-use crate::plugin_synced::whose;
+use crate::plugins::kept::placed::standing::{Here as Computer, on_this_computer};
+use crate::plugins::kept::synced::whose;
 
 /// All there was to do, right before it was done.
 struct Before {
@@ -35,7 +35,7 @@ pub fn run(
 ) -> Result<MirrorRan, Fault> {
     let looked = Looked::of(session);
     // Its mirrors may have been set on another computer, where it talked with an agent.
-    crate::plugin_synced::heard(&looked.paths.private(), record, &looked.state)?;
+    crate::plugins::kept::synced::heard(&looked.paths.private(), record, &looked.state)?;
     let only = names(&looked, record, asked)?;
     let before = on_this_computer(|on| Before::of(on, looked, record)).ok_or(Refused::Failed)??;
     let stood = goes()?;

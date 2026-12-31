@@ -20,10 +20,10 @@ use super::mirror::here::given_for;
 use super::mirror::kept;
 use super::selected::selection;
 use crate::plugin_cards::folder_of;
-use crate::plugin_folders::Given;
 use crate::plugin_items::readers;
 use crate::plugins::door::reach::doc_reached;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::folders::Given;
 use crate::plugins::kept::found::{doc_named, folders_up};
 use crate::{Session, held};
 
@@ -115,7 +115,7 @@ impl<'a> Ground<'a> {
     }
 
     fn stand(&self, record: &Installed, under: &Under<'_>) -> Option<OfMirrors> {
-        let places = crate::plugin_placed::read(&self.paths.private(), &record.id).ok()?;
+        let places = crate::plugins::kept::placed::read(&self.paths.private(), &record.id).ok()?;
         let gives = |place: &str, ways| {
             let one = places
                 .get(place)

@@ -22,10 +22,10 @@ use super::{Asked, history, reviews};
 use crate::plugin_bridge::{Calls, answered, caught_up, lacks, patience, until_free};
 use crate::plugin_docs::HandAt;
 use crate::plugin_events::{self, Stands};
-use crate::plugin_settings::Named;
-use crate::plugin_synced::whose;
 use crate::plugins::door::reach::doc_within;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::settings::Named;
+use crate::plugins::kept::synced::whose;
 use crate::to_window::{Moved, ToWindow};
 use crate::{Session, held};
 
@@ -234,7 +234,7 @@ struct Around {
     day: jiff::civil::Date,
     sync: Option<tisty_core::config::Sync>,
     diagrams: Option<String>,
-    drawers: crate::plugin_drawers::Chosen,
+    drawers: crate::plugins::kept::drawers::Chosen,
 }
 
 #[derive(Default)]
@@ -272,7 +272,7 @@ impl Surroundings {
                 day: crate::today(),
                 sync: session.config.sync.clone(),
                 diagrams: session.config.plugins_mermaid.clone(),
-                drawers: crate::plugin_drawers::Chosen::read(&session.paths.private()),
+                drawers: crate::plugins::kept::drawers::Chosen::read(&session.paths.private()),
             }
         });
         for area in self.moved(now) {

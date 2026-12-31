@@ -1,7 +1,7 @@
 use tisty_plugin::placed::Places;
 
 use super::*;
-use crate::plugin_placed::standing::Linux;
+use crate::plugins::kept::placed::standing::Linux;
 
 fn placed(id: &str, at: &Path) -> Placed {
     Placed {
@@ -146,11 +146,11 @@ fn what_no_page_could_hear_or_nobody_answered_is_told_again() {
 #[test]
 fn what_the_person_gives_or_takes_back_is_noticed_by_its_turn() {
     let room = tempfile::tempdir().unwrap();
-    let before = plugin_placed::turns();
-    plugin_placed::forget(room.path(), "notes-reader").unwrap();
-    assert!(plugin_placed::turns() > before);
+    let before = placed::turns();
+    placed::forget(room.path(), "notes-reader").unwrap();
+    assert!(placed::turns() > before);
     assert_eq!(
-        plugin_placed::read(room.path(), "notes-reader").unwrap(),
+        placed::read(room.path(), "notes-reader").unwrap(),
         Places::default()
     );
 }

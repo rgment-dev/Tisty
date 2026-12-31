@@ -71,7 +71,7 @@ pub struct Session {
     #[cfg(tisty_flag = "plugin_api_next")]
     pub tended: tended::Tended,
     #[cfg(tisty_flag = "plugin_api_next")]
-    pub spent: crate::plugin_synced::Spent,
+    pub spent: crate::plugins::kept::synced::Spent,
     pub headed: std::sync::Arc<std::sync::Mutex<links::Headed>>,
     /// A torn tail was set aside since the window last told the person, so it tells them once.
     pub set_aside: bool,
@@ -192,7 +192,7 @@ impl Session {
             #[cfg(tisty_flag = "plugin_api_next")]
             tended: tended::Tended::default(),
             #[cfg(tisty_flag = "plugin_api_next")]
-            spent: crate::plugin_synced::Spent::default(),
+            spent: crate::plugins::kept::synced::Spent::default(),
             headed: std::sync::Arc::default(),
             set_aside,
             ground: std::sync::Arc::default(),

@@ -3,14 +3,15 @@ use tisty_plugin::calls::files::{PlacesAsk, PlacesList};
 use tisty_plugin::calls::{Fault, Refused, json, read};
 
 use super::Asked;
-use crate::{plugin_files, plugin_placed};
+use crate::plugin_files;
+use crate::plugins::kept::placed;
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     match asked.door.name {
         // What the person is shown: the window asks them with it, and the plugin is told only what they chose.
         "places.ask" => {
             let args = read::<PlacesAsk>(asked.args)?;
-            Ok(json(&plugin_placed::ask(
+            Ok(json(&placed::ask(
                 asked.app,
                 asked.label,
                 asked.record,
@@ -19,11 +20,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         }
         "places.list" => {
             read::<PlacesList>(asked.args)?;
-            Ok(json(&plugin_placed::list(
-                asked.app,
-                asked.label,
-                asked.record,
-            )?)?)
+            Ok(json(&placed::list(asked.app, asked.label, asked.record)?)?)
         }
         "files.list" => plugin_files::list(asked),
         "files.read" => plugin_files::read(asked),

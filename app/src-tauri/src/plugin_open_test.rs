@@ -465,6 +465,18 @@ fn a_plugin_with_no_event_granted_hears_nothing() {
     assert!(listed(tmp.path())[0].1.hears.is_empty());
 }
 
+fn within(under: &Path, found: &mut Vec<std::path::PathBuf>) {
+    for entry in std::fs::read_dir(under).unwrap() {
+        let at = entry.unwrap().path();
+        let name = at.file_name().unwrap().to_string_lossy().into_owned();
+        if at.is_dir() {
+            within(&at, found);
+        } else if name.ends_with(".rs") && !name.ends_with("_test.rs") {
+            found.push(at);
+        }
+    }
+}
+
 #[test]
 fn plugins_must_never_be_kept_in_the_cache_which_a_restore_empties_whole() {
     let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -477,6 +489,7 @@ fn plugins_must_never_be_kept_in_the_cache_which_a_restore_empties_whole() {
             name.starts_with("plugin_") && name.ends_with(".rs") && !name.ends_with("_test.rs")
         })
         .collect();
+    within(&src.join("plugins"), &mut sources);
     sources.push(src.join("answers").join("plugins.rs"));
     sources.push(src.join("answers").join("plugins_left.rs"));
     sources.push(src.join("answers").join("plugins_removing.rs"));

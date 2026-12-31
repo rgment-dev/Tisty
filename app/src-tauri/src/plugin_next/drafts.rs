@@ -106,7 +106,7 @@ impl Drafts {
 
 /// One installed by hand can take any id, so it never reads what the published one holds.
 fn key_of(record: &Installed) -> String {
-    match crate::plugin_synced::whose(record).loose {
+    match crate::plugins::kept::synced::whose(record).loose {
         true => loose(&record.id),
         false => record.id.clone(),
     }

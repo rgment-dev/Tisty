@@ -23,9 +23,9 @@ use super::list::{Looked, Stands, says, stands, stands_there, weight};
 use super::pausing::{self, Who};
 use super::setting::{ShownOf, of, way};
 use crate::plugin_next::live::moved;
-use crate::plugin_placed::standing::{on_this_computer, shown};
-use crate::plugin_synced::whose;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::placed::standing::{on_this_computer, shown};
+use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal, Session, held};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -362,7 +362,8 @@ fn told(session: &Mutex<Session>, id: &str) -> Answer<Vec<KeptMirror>> {
         return Ok(Vec::new());
     }
     let book = looked.book().map_err(|_| unread())?;
-    let given = crate::plugin_placed::read(&looked.paths.private(), id).map_err(|_| unread())?;
+    let given =
+        crate::plugins::kept::placed::read(&looked.paths.private(), id).map_err(|_| unread())?;
     let records = looked.wanted();
     let all = on_this_computer(|on| {
         let ground = Ground::of(on, &looked.paths, &records, named(&looked.state));

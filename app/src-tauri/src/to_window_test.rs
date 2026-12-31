@@ -412,7 +412,8 @@ fn what_a_plugin_or_a_window_of_its_own_writes_is_always_carried_too() {
         .iter()
         .filter(|path| {
             let name = path.file_name().unwrap().to_string_lossy();
-            let writes = name.starts_with("plugin_") || name == "pieces.rs";
+            let moved = path.components().any(|part| part.as_os_str() == "plugins");
+            let writes = moved || name.starts_with("plugin_") || name == "pieces.rs";
             writes && !name.ends_with("_test.rs")
         })
         .filter(|path| {

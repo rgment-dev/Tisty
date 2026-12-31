@@ -30,7 +30,10 @@ pub fn plugin_remove(
     if everywhere == Some(true) {
         // What another computer left meanwhile goes too.
         crate::session::caught_up(&session)?;
-        kept::let_go(&mut held(&session), crate::plugin_synced::whose(&record))?;
+        kept::let_go(
+            &mut held(&session),
+            crate::plugins::kept::synced::whose(&record),
+        )?;
     }
     #[cfg(not(tisty_flag = "plugin_api_next"))]
     let _ = everywhere;

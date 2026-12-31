@@ -471,5 +471,5 @@ pub fn plugin_given_site_forget(
 }
 
 #[cfg(test)]
-#[path = "plugin_given_sites_test.rs"]
+#[path = "given_sites_test.rs"]
 mod tests;

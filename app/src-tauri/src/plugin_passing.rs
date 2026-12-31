@@ -20,7 +20,7 @@ use crate::plugins::kept::approved::Approved;
 use crate::to_window::ToWindow;
 use crate::{Answer, Refusal};
 
-#[path = "plugin_passing_kept.rs"]
+#[path = "plugins/kept/passing_kept.rs"]
 pub mod kept;
 #[path = "plugin_passing_readers.rs"]
 mod readers;
@@ -657,7 +657,7 @@ pub fn plugin_passing_kept(
     id: String,
     session: tauri::State<'_, Mutex<crate::Session>>,
 ) -> Answer<Vec<KeptShown>> {
-    let private = crate::plugin_given_sites::private_of(&session, &id)?;
+    let private = crate::plugins::kept::given_sites::private_of(&session, &id)?;
     let all = kept::all(&private, &id).map_err(|_| Refusal::of("unwritable"))?;
     Ok(by_place(all))
 }
@@ -672,7 +672,7 @@ pub fn plugin_passing_forget(
     session: tauri::State<'_, Mutex<crate::Session>>,
 ) -> Answer<()> {
     crate::viewing::plugin_setup::main_or_its_own(&window, &id)?;
-    let private = crate::plugin_given_sites::private_of(&session, &id)?;
+    let private = crate::plugins::kept::given_sites::private_of(&session, &id)?;
     kept::let_go(&private, &id, &place, Some(toward)).map_err(|_| Refusal::of("unwritable"))
 }
 

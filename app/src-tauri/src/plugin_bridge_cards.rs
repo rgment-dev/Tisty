@@ -260,7 +260,7 @@ pub fn folders(state: &State, record: &Installed) -> Listed<FolderCard> {
 pub fn folders_given(
     state: &State,
     record: &Installed,
-    given: &crate::plugin_folders::Given<'_>,
+    given: &crate::plugins::kept::folders::Given<'_>,
     me: &tisty_core::DeviceId,
 ) -> Listed<FolderCard> {
     let mut all = folders(state, record);

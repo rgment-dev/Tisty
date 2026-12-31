@@ -156,5 +156,5 @@ pub fn plugin_drawer_choose(
 }
 
 #[cfg(test)]
-#[path = "plugin_drawers_test.rs"]
+#[path = "drawers_test.rs"]
 mod tests;

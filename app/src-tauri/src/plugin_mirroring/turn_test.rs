@@ -15,7 +15,7 @@ use ulid::Ulid;
 use super::*;
 use crate::housed::Housed;
 use crate::plugin_next::mirror::setting::tests::{Shows, set_by_the_person};
-use crate::plugin_placed::standing::Linux;
+use crate::plugins::kept::placed::standing::Linux;
 
 const MACHINE: &str = "dev_here";
 const HOUSE: &str = "TISTY_MIRROR_ROOM";
@@ -214,7 +214,7 @@ impl Room {
     /// The folder outside, as the round spells it.
     fn shown(&self) -> PathBuf {
         let real = self.out.canonicalize().unwrap();
-        PathBuf::from(crate::plugin_placed::standing::shown(&real))
+        PathBuf::from(crate::plugins::kept::placed::standing::shown(&real))
     }
 
     fn sets(&self, union: Option<Union>) {
@@ -240,10 +240,12 @@ impl Room {
         let now = held(&self.session);
         let private = now.paths.private();
         let grant = |one: Set<'_>| {
-            let given = crate::plugin_placed::read(&private, &one.whose.plugin).unwrap();
+            let given = crate::plugins::kept::placed::read(&private, &one.whose.plugin).unwrap();
             let leads = |place: &str| {
                 let real = &given.get(place)?.real;
-                Some(PathBuf::from(crate::plugin_placed::standing::shown(real)))
+                Some(PathBuf::from(
+                    crate::plugins::kept::placed::standing::shown(real),
+                ))
             };
             let to = one.union.iter().flat_map(|union| &union.to);
             let grant = Grant {

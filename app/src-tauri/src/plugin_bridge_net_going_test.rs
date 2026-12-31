@@ -628,7 +628,7 @@ mod to_a_site_the_person_gave {
         let args = json!({ "url": at, "after": next });
         let more = || more(&home_record(), &args, &next, &site.paths);
 
-        crate::plugin_given_sites::forget(&site.paths.private(), "home-board").unwrap();
+        crate::plugins::kept::given_sites::forget(&site.paths.private(), "home-board").unwrap();
         assert_eq!(more().unwrap_err().why, Refused::Denied);
         site.give();
         assert!(more().unwrap().next.is_none());
@@ -676,7 +676,7 @@ mod with_an_account {
     use std::net::TcpListener;
 
     use super::*;
-    use crate::plugin_accounts::{self as accounts, Account, Keys};
+    use crate::plugins::kept::accounts::{self as accounts, Account, Keys};
 
     const ID: &str = "calendar-board";
     const SERVICE: &str = "https://accounts.example.com/authorize https://accounts.example.com/token api.example.com cdn.example.com";
@@ -897,7 +897,7 @@ mod with_a_secret {
 
     use super::super::super::tests::dripping;
     use super::*;
-    use crate::plugin_secrets as secrets;
+    use crate::plugins::kept::secrets;
 
     const ID: &str = "weather-board";
     const SAVED: &str = "the-value-saved-for-it-now";

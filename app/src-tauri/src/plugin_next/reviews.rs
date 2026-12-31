@@ -37,9 +37,9 @@ use crate::plugin_bridge::words::kinds as kinds_in;
 use crate::plugin_bridge::{cards, caught_up, own_kinds};
 use crate::plugin_docs::{Ideas, body, open_to_change, refused, stays_as_it_is};
 use crate::plugin_journal::hand_named;
-use crate::plugin_synced::whose;
 use crate::plugins::door::reach::{doc_reached, doc_within};
 use crate::plugins::kept::found::{doc_named, folders_up};
+use crate::plugins::kept::synced::whose;
 use crate::{Session, held, native};
 
 pub mod calls;

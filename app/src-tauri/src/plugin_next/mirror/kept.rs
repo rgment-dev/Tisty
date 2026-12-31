@@ -13,7 +13,7 @@ use tisty_plugin::bars::OfMirrors;
 use tisty_plugin::record::Installed;
 
 use super::{needs, reached};
-use crate::plugin_synced::whose;
+use crate::plugins::kept::synced::whose;
 
 pub struct Here<'a> {
     pub state: &'a State,

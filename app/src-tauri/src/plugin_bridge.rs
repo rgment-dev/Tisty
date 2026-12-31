@@ -276,8 +276,8 @@ pub enum Planned {
     Draw(draw::Asked),
     Network(Drawn),
     Card(Sight, String),
-    Own(String, crate::plugin_own::Asked),
-    Settings(Box<Installed>, crate::plugin_settings::Named),
+    Own(String, crate::plugins::kept::own::Asked),
+    Settings(Box<Installed>, crate::plugins::kept::settings::Named),
     Distros,
     Sessions(crate::plugin_sessions::Asked),
     LinkedList(Vec<String>),
@@ -514,15 +514,15 @@ fn planned(
             if !holds(record, tisty_plugin::own::PERMISSION) {
                 return Err(lacks::of(record, tisty_plugin::own::PERMISSION).into());
             }
-            let asked = crate::plugin_own::asked(method, args)?;
+            let asked = crate::plugins::kept::own::asked(method, args)?;
             Ok(Planned::Own(record.id.clone(), asked))
         }
         Method::SettingsGet => {
-            crate::plugin_settings::asked(record)?;
+            crate::plugins::kept::settings::asked(record)?;
             tisty_plugin::calls::read::<SettingsGet>(args)?;
             Ok(Planned::Settings(
                 Box::new(record.clone()),
-                crate::plugin_settings::Named::of(state, record),
+                crate::plugins::kept::settings::Named::of(state, record),
             ))
         }
         Method::PlatformListWsl => {
@@ -698,13 +698,13 @@ fn finished(
         // Its file is read and written only here, after the state's snapshot was let go.
         Planned::Own(id, asked) => {
             let paths = brain.ok_or(Refused::Failed)?;
-            crate::plugin_own::answered(&paths.private(), &id, asked)
+            crate::plugins::kept::own::answered(&paths.private(), &id, asked)
         }
         Planned::Settings(record, named) => {
             let paths = brain.ok_or(Refused::Failed)?;
             let manifest = crate::plugin_open::approved_manifest(&paths.plugins(), &record)
                 .ok_or(Refused::Failed)?;
-            json(&crate::plugin_settings::held_for(
+            json(&crate::plugins::kept::settings::held_for(
                 &paths.private(),
                 &record.id,
                 &manifest.contributes.settings,
@@ -887,7 +887,8 @@ pub fn call_until(
     #[cfg(tisty_flag = "plugin_api_next")]
     if method == Method::DocsListFolders {
         let DocsListFolders {} = tisty_plugin::calls::read(args)?;
-        let given = crate::plugin_folders::Given::read(&state, &paths.private(), &paths.plugins());
+        let given =
+            crate::plugins::kept::folders::Given::read(&state, &paths.private(), &paths.plugins());
         let me = held(session).store.device().clone();
         let said = cards::folders_given(&state, record, &given, &me);
         return Ok(promised::to(record, method, json(&said)?));

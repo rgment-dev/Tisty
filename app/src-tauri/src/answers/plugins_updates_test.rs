@@ -105,7 +105,7 @@ const NET: &str = r#"network.fetch {"hosts":["a.com"]}"#;
 fn a_newer_version_that_asks_the_same_goes_in_on_a_yes_and_keeps_everything() {
     let mut world = World::with(&[perm("store.own", true), perm("tasks.read", false)]);
     let (cache, private) = (world.cache(), held(&world.session).paths.private());
-    let own = crate::plugin_own::file(&private, ID);
+    let own = crate::plugins::kept::own::file(&private, ID);
     std::fs::create_dir_all(own.parent().unwrap()).unwrap();
     std::fs::write(&own, "mine").unwrap();
     crate::plugin_health::marked_off(&cache, ID).unwrap();
@@ -307,9 +307,9 @@ fn a_newer_version_keeps_the_secrets_it_still_asks_for_and_lets_go_of_the_rest()
     let asked = [perm("settings.own", true), net.to_owned()];
     let mut world = World::with(&asked);
     let private = held(&world.session).paths.private();
-    crate::plugin_secrets::keep(&private, ID, "moved", "a.com", "one").unwrap();
-    crate::plugin_secrets::keep(&private, ID, "gone", "a.com", "two").unwrap();
-    crate::plugin_secrets::keep(&private, ID, "stays", "b.com", "three").unwrap();
+    crate::plugins::kept::secrets::keep(&private, ID, "moved", "a.com", "one").unwrap();
+    crate::plugins::kept::secrets::keep(&private, ID, "gone", "a.com", "two").unwrap();
+    crate::plugins::kept::secrets::keep(&private, ID, "stays", "b.com", "three").unwrap();
 
     let folder = package_at("1.1.0", "Ana", &asked);
     let at = folder.path().join("manifest.json");
@@ -324,12 +324,12 @@ fn a_newer_version_keeps_the_secrets_it_still_asks_for_and_lets_go_of_the_rest()
     world.update(&judged.unwrap(), &answers(&[], true)).unwrap();
 
     assert_eq!(world.record().version, "1.1.0");
-    let kept: Vec<_> = crate::plugin_secrets::saved(&private, ID)
+    let kept: Vec<_> = crate::plugins::kept::secrets::saved(&private, ID)
         .into_iter()
         .collect();
     assert_eq!(kept, [("stays".to_owned(), "b.com".to_owned())]);
     let told = |setting: &str| {
-        crate::plugin_secrets::told_to(&private, ID, setting, "b.com")
+        crate::plugins::kept::secrets::told_to(&private, ID, setting, "b.com")
             .unwrap()
             .map(|one| one.to_string())
     };

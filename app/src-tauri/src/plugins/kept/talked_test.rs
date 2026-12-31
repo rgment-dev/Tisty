@@ -1,5 +1,5 @@
 use super::*;
-use crate::plugin_own;
+use crate::plugins::kept::own;
 
 const ID: &str = "kanban-board";
 
@@ -18,15 +18,15 @@ fn it_is_known_of_the_one_that_talked_and_of_no_other() {
 #[test]
 fn it_goes_with_the_data_of_the_plugin_and_not_before() {
     let room = tempfile::tempdir().unwrap();
-    let store = plugin_own::file(room.path(), ID);
+    let store = own::file(room.path(), ID);
     std::fs::create_dir_all(store.join("held")).unwrap();
     keep(room.path(), ID).unwrap();
 
-    assert!(plugin_own::forget(room.path(), ID).is_err());
+    assert!(own::forget(room.path(), ID).is_err());
     assert!(ever(room.path(), ID));
 
     std::fs::remove_dir_all(&store).unwrap();
-    plugin_own::forget(room.path(), ID).unwrap();
+    own::forget(room.path(), ID).unwrap();
     assert!(!ever(room.path(), ID));
 }
 

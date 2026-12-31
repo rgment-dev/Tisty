@@ -9,7 +9,7 @@ use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::*;
-use crate::plugin_synced::whose;
+use crate::plugins::kept::synced::whose;
 
 const DRAFT: &str = "---\nstate: draft\n---\nWords.";
 const READY: &str = "---\nstate: ready\n---\nWords.";

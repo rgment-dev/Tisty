@@ -68,7 +68,7 @@ export const ALLOWED = [
   { file: "app/src-tauri/src/answers/plugins_updates.rs", has: "super::Provenance::Loose", why: "Trust: a package from a file nobody vouches for waits for the person." },
   { file: "app/src-tauri/src/lib_isolation.rs", has: 'together: id == "other"', why: "A check of the frames' isolation, on folders it makes itself." },
   { file: "app/src-tauri/src/plugins/kept/approved.rs", has: "!record.is_official()", why: "Community switch: turning it off closes all but what comes with Tisty." },
-  { file: "app/src-tauri/src/plugin_synced.rs", has: "provenance == Provenance::Loose", why: "Identity: one installed by hand under a published id never reads what that one keeps." },
+  { file: "app/src-tauri/src/plugins/kept/synced.rs", has: "provenance == Provenance::Loose", why: "Identity: one installed by hand under a published id never reads what that one keeps." },
   { file: "app/src-tauri/src/plugin_capture.rs", has: "official: record.is_official()", why: "Told to the window, which names whose mode it is for any other." },
   { file: "app/src-tauri/src/plugin_cards.rs", has: "official: record.is_official()", why: "Told to the window, which says whose card it is for any other." },
   { file: "app/src-tauri/src/plugin_frame.rs", has: "together: bool", why: "One process for the frames of what comes with Tisty; any other gets its own." },

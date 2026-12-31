@@ -813,7 +813,7 @@ fn the_question_says_when_what_is_asked_may_come_from_an_agent() {
     assert_eq!(to(&lab).get("talks"), None);
 
     let private = held(&lab.lent.session).paths.private();
-    crate::plugin_talked::keep(&private, &lab.record.id).unwrap();
+    crate::plugins::kept::talked::keep(&private, &lab.record.id).unwrap();
     assert_eq!(to(&lab)["talks"], true);
 }
 

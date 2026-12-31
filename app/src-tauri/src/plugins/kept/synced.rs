@@ -65,7 +65,7 @@ pub fn marking(
     record: &Installed,
     now: Timestamp,
 ) -> Result<Vec<Op>, plugin_data::Refused> {
-    match crate::plugin_talked::talks(&session.paths.private(), record) {
+    match crate::plugins::kept::talked::talks(&session.paths.private(), record) {
         true => {
             let by = session.store.device();
             let said = Some(by.0.clone().into());
@@ -81,8 +81,8 @@ pub fn marking(
 /// Before the plugin is told anything of it here, where it may have never talked: whoever cannot keep it hands over nothing.
 pub fn heard(private: &Path, record: &Installed, state: &State) -> Result<(), Refused> {
     let marked = state.plugin_data.drawer(&whose(record), TALKED).is_some();
-    if marked && !crate::plugin_talked::ever(private, &record.id) {
-        crate::plugin_talked::keep(private, &record.id).map_err(|_| Refused::Failed)?;
+    if marked && !crate::plugins::kept::talked::ever(private, &record.id) {
+        crate::plugins::kept::talked::keep(private, &record.id).map_err(|_| Refused::Failed)?;
     }
     Ok(())
 }
@@ -96,9 +96,9 @@ pub fn turned(session: &Session, was: &Installed, now: &Installed) -> Result<(),
     match (holds(was, SYNCED), holds(now, SYNCED) && same) {
         (true, false) => {
             heard(&private, was, &session.state)?;
-            crate::plugin_aside::copied(&private, was, &session.state)
+            crate::plugins::kept::aside::copied(&private, was, &session.state)
         }
-        (false, true) => crate::plugin_aside::joined(&private, now, &session.state),
+        (false, true) => crate::plugins::kept::aside::joined(&private, now, &session.state),
         _ => Ok(()),
     }
 }

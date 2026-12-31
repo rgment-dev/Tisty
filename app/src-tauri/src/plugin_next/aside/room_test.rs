@@ -9,8 +9,8 @@ use tisty_core::api::syncing::mirror::{
 };
 use tisty_plugin::record::Installed;
 
-use crate::plugin_placed::standing::{Here, Linux, shown};
-use crate::plugin_synced::whose;
+use crate::plugins::kept::placed::standing::{Here, Linux, shown};
+use crate::plugins::kept::synced::whose;
 
 pub const HERE: &str = "one.example";
 

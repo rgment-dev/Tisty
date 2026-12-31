@@ -74,7 +74,7 @@ fn one_of_tistys_own_removed_is_installed_again_through_the_card_with_community_
     let here = here();
     let (cache, private) = (here.cache(), here.paths().private());
     here.settle("brainsty");
-    let own = crate::plugin_own::file(&private, "brainsty");
+    let own = crate::plugins::kept::own::file(&private, "brainsty");
     std::fs::create_dir_all(own.parent().unwrap()).unwrap();
     std::fs::write(&own, "mine").unwrap();
     #[cfg(tisty_flag = "plugin_api_next")]
@@ -85,7 +85,7 @@ fn one_of_tistys_own_removed_is_installed_again_through_the_card_with_community_
     #[cfg(tisty_flag = "plugin_api_next")]
     {
         use tisty_core::api::documents::awaiting::{Calling, Shelf};
-        let by = crate::plugin_synced::whose(&record_of(&cache, "brainsty").unwrap());
+        let by = crate::plugins::kept::synced::whose(&record_of(&cache, "brainsty").unwrap());
         let asked = Calling {
             by: &by,
             method: "docs.move",

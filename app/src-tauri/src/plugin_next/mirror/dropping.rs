@@ -8,7 +8,7 @@ use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 
 use super::list::Looked;
-use crate::plugin_synced::whose;
+use crate::plugins::kept::synced::whose;
 use crate::{Session, held};
 
 pub fn drop(session: &Mutex<Session>, record: &Installed, key: &str) -> Result<(), Fault> {

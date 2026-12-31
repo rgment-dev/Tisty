@@ -1,3 +1,4 @@
+use crate::plugins::kept::{folders, settings};
 use crate::recording;
 use crate::{
     admitting, answers, command, desktop, diagramming, entering, finishing, identity, light_view,
@@ -5,9 +6,9 @@ use crate::{
 };
 use crate::{
     plugin_bridge, plugin_capture, plugin_cards, plugin_copy, plugin_create, plugin_events,
-    plugin_folders, plugin_health, plugin_items, plugin_launch, plugin_lending, plugin_media,
-    plugin_open, plugin_rounds, plugin_save, plugin_sends, plugin_settings, plugin_sheets,
-    plugin_trees, plugin_undo, plugin_went, plugin_written,
+    plugin_health, plugin_items, plugin_launch, plugin_lending, plugin_media, plugin_open,
+    plugin_rounds, plugin_save, plugin_sends, plugin_sheets, plugin_trees, plugin_undo,
+    plugin_went, plugin_written,
 };
 
 // Every command the window calls sits in one list: Tauri takes one handler and two cannot be chained.
@@ -113,16 +114,16 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::reviews::deciding::plugin_review_made,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::history_kept::plugin_history_kept,
+        crate::plugins::kept::history_kept::plugin_history_kept,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::history_kept::plugin_history_let_go,
+        crate::plugins::kept::history_kept::plugin_history_let_go,
         plugin_bridge::plugin_standing,
         plugin_bridge::plugin_knock,
         answers::plugins::plugin_folders_kept,
-        plugin_settings::plugin_settings,
-        plugin_settings::plugin_setting_set,
-        plugin_settings::plugin_setting_lists,
-        plugin_settings::plugin_secret_set,
+        settings::plugin_settings,
+        settings::plugin_setting_set,
+        settings::plugin_setting_lists,
+        settings::plugin_secret_set,
         answers::plugins::plugin_look,
         answers::plugins::plugin_install,
         answers::plugins::updates::plugin_update,
@@ -147,13 +148,13 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::plugins::sites::plugin_sites,
         answers::plugins::sites::plugin_site_withdraw,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_given_sites::plugin_site_look,
+        crate::plugins::kept::given_sites::plugin_site_look,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_given_sites::plugin_site_yes,
+        crate::plugins::kept::given_sites::plugin_site_yes,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_given_sites::plugin_given_sites,
+        crate::plugins::kept::given_sites::plugin_given_sites,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_given_sites::plugin_given_site_forget,
+        crate::plugins::kept::given_sites::plugin_given_site_forget,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_passing::plugin_passing,
         #[cfg(tisty_flag = "plugin_api_next")]
@@ -293,30 +294,30 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::mirror::yeses::waiting_let,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_placed::plugin_placed,
+        crate::plugins::kept::placed::plugin_placed,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_placed::plugin_placed_at,
+        crate::plugins::kept::placed::plugin_placed_at,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_placed::plugin_placed_forget,
+        crate::plugins::kept::placed::plugin_placed_forget,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_placed::plugin_placed_page_gone,
+        crate::plugins::kept::placed::plugin_placed_page_gone,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_placed::plugin_placed_pick,
+        crate::plugins::kept::placed::plugin_placed_pick,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_placed::plugin_placed_show,
+        crate::plugins::kept::placed::plugin_placed_show,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_placed::plugin_placed_yes,
+        crate::plugins::kept::placed::plugin_placed_yes,
         plugin_copy::plugin_copy,
         plugin_cards::plugin_card,
         plugin_cards::plugin_card_place,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_drawers::plugin_drawer_choose,
+        crate::plugins::kept::drawers::plugin_drawer_choose,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_drawers::plugin_drawers,
-        plugin_folders::plugin_folder,
-        plugin_folders::plugin_folder_choose,
-        plugin_folders::plugin_folder_follow,
-        plugin_folders::plugin_folders,
+        crate::plugins::kept::drawers::plugin_drawers,
+        folders::plugin_folder,
+        folders::plugin_folder_choose,
+        folders::plugin_folder_follow,
+        folders::plugin_folders,
         plugin_sheets::agents_kept,
         plugin_sheets::plugin_sheet,
         plugin_sheets::plugin_sheet_ways,

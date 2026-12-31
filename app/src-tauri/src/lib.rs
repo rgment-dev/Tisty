@@ -46,11 +46,7 @@ mod pdf;
 mod pieces;
 mod platform;
 mod plugged;
-#[cfg(tisty_flag = "plugin_api_next")]
-mod plugin_accounts;
 mod plugin_agents;
-#[cfg(tisty_flag = "plugin_api_next")]
-mod plugin_aside;
 mod plugin_bridge;
 mod plugin_bridge_platform;
 mod plugin_bundled;
@@ -59,15 +55,10 @@ mod plugin_cards;
 mod plugin_copy;
 mod plugin_create;
 mod plugin_docs;
-#[cfg(tisty_flag = "plugin_api_next")]
-mod plugin_drawers;
 mod plugin_events;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_files;
-mod plugin_folders;
 mod plugin_frame;
-#[cfg(tisty_flag = "plugin_api_next")]
-mod plugin_given_sites;
 mod plugin_health;
 mod plugin_items;
 mod plugin_journal;
@@ -81,30 +72,21 @@ mod plugin_mirroring;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_next;
 mod plugin_open;
-mod plugin_own;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_passing;
-#[cfg(tisty_flag = "plugin_api_next")]
-mod plugin_placed;
 mod plugin_rounds;
 #[cfg(test)]
 #[path = "plugin_samples_test.rs"]
 mod plugin_samples;
 mod plugin_save;
-mod plugin_secrets;
 // Whole, and only links go through it yet: each other way out does as it is connected.
 #[allow(dead_code)]
 mod plugin_sends;
 mod plugin_sessions;
-mod plugin_settings;
 mod plugin_sheets;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_sign_in;
-mod plugin_sites;
 mod plugin_swap;
-#[cfg(tisty_flag = "plugin_api_next")]
-mod plugin_synced;
-mod plugin_talked;
 mod plugin_tasks;
 mod plugin_trees;
 mod plugin_turns;
@@ -902,8 +884,8 @@ pub(crate) fn opened(
         plugin_swap::mended(&home);
         answers::plugins::given_again(&home);
         let (private, plugins) = (session.paths.private(), home.clone());
-        plugin_talked::remembered(&private);
-        std::thread::spawn(move || plugin_secrets::forget_removed(&private, &plugins));
+        plugins::kept::talked::remembered(&private);
+        std::thread::spawn(move || plugins::kept::secrets::forget_removed(&private, &plugins));
         let community = answers::plugins::community_waits(&session);
         app.state::<plugin_launch::Launch>().begin(&home, community);
     }
@@ -943,7 +925,7 @@ pub(crate) fn opened(
     let perched = tray::raise(app, &words).is_some();
     app.manage(Perched(perched));
     #[cfg(tisty_flag = "plugin_api_next")]
-    app.manage(plugin_placed::Placing::default());
+    app.manage(plugins::kept::placed::Placing::default());
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_files::Added::default());
     #[cfg(tisty_flag = "plugin_api_next")]
@@ -951,7 +933,7 @@ pub(crate) fn opened(
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_next::mirror::undoing::Undoing::default());
     #[cfg(tisty_flag = "plugin_api_next")]
-    app.manage(plugin_given_sites::Giving::default());
+    app.manage(plugins::kept::given_sites::Giving::default());
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_passing::Passing::default());
     #[cfg(tisty_flag = "plugin_api_next")]

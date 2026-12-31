@@ -191,8 +191,8 @@ impl Room {
     fn local_bytes(&self, id: &str) -> usize {
         let private = self.private();
         let length = |at: std::path::PathBuf| std::fs::metadata(at).map_or(0, |one| one.len());
-        let named = length(crate::plugin_own::file(&private, id));
-        let beside = length(crate::plugin_own::aside(&private, id));
+        let named = length(crate::plugins::kept::own::file(&private, id));
+        let beside = length(crate::plugins::kept::own::aside(&private, id));
         usize::try_from(named + beside).unwrap()
     }
 
@@ -200,7 +200,7 @@ impl Room {
         let all: Map<String, Value> = (0..keys)
             .map(|n| (format!("n{n:04}"), json!(value)))
             .collect();
-        let at = crate::plugin_own::file(&self.private(), "kanban-board");
+        let at = crate::plugins::kept::own::file(&self.private(), "kanban-board");
         std::fs::create_dir_all(at.parent().unwrap()).unwrap();
         std::fs::write(at, serde_json::to_vec(&all).unwrap()).unwrap();
     }
@@ -654,7 +654,7 @@ fn a_published_version_put_over_one_installed_by_hand_goes_on_with_what_it_kept_
     room.set(&loose, json!({"key": "far", "value": 1, "sync": true}))
         .unwrap();
     assert_eq!(room.get(&listed, json!({"key": "far"})), Value::Null);
-    crate::plugin_synced::turned(&held(&room.session), &loose, &listed).unwrap();
+    crate::plugins::kept::synced::turned(&held(&room.session), &loose, &listed).unwrap();
     assert_eq!(room.get(&listed, json!({"key": "far"})), 1);
     let sent = room.call(&listed, Method::StoreList, json!({"synced": true}));
     assert_eq!(sent.unwrap()["items"], json!([]));
@@ -685,7 +685,8 @@ fn what_is_written_here_with_no_leave_to_sync_outlives_a_clock_ahead() {
         };
         let theirs = Event::new(DeviceId("dev_ahead".into()), ahead, Op::OwnKept { d });
         let heard = || std::sync::Arc::make_mut(&mut held(&room.session).state).apply(&theirs);
-        let turned = |was, now| crate::plugin_synced::turned(&held(&room.session), was, now);
+        let turned =
+            |was, now| crate::plugins::kept::synced::turned(&held(&room.session), was, now);
         let zoom = |record| room.get(record, with(json!({ "key": "zoom" })));
 
         if !late {

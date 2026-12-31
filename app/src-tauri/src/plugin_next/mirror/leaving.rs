@@ -12,7 +12,7 @@ use tisty_plugin::record::Installed;
 use super::here::{Ground, named};
 use super::list::Looked;
 use super::undoing::{self, GOES, Looks};
-use crate::plugin_synced::whose;
+use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

@@ -583,7 +583,7 @@ fn a_permission_to_read_files_reads_none_until_a_place_is_chosen() {
 }
 
 /// Who may keep a place without asking the person. A call of a plugin or of the window is never one of them.
-const KEEP_USED: &[&str] = &["plugin_placed.rs"];
+const KEEP_USED: &[&str] = &["placed.rs"];
 
 #[test]
 fn no_call_of_a_plugin_nor_of_the_window_keeps_a_place_without_asking() {

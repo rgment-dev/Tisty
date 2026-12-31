@@ -24,8 +24,8 @@ use crate::plugin_next::mirror::forming::Forms;
 use crate::plugin_next::mirror::found;
 use crate::plugin_next::mirror::shape;
 use crate::plugin_next::noticed::awake;
-use crate::plugin_placed::standing::on_this_computer;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::placed::standing::on_this_computer;
 use crate::session::Aside;
 use crate::surviving::survived;
 use crate::{Session, held};
@@ -154,7 +154,7 @@ pub fn noted(app: &tauri::AppHandle) {
 
 /// A plugin changed what it keeps for itself, which only it knows when it stays on this computer.
 pub fn owned(app: &tauri::AppHandle, record: &Installed) {
-    let by = crate::plugin_synced::whose(record);
+    let by = crate::plugins::kept::synced::whose(record);
     let state = held(&app.state::<Mutex<Session>>()).state.clone();
     let takes = |union: Union| !union.own.is_empty();
     let mut its = state.mirrors().filter(|one| *one.whose == by);
@@ -625,7 +625,7 @@ fn standing(app: &tauri::AppHandle, session: &Mutex<Session>, whose: &Whose) -> 
     let record = crate::plugin_open::wanted(&cache, community, &whose.plugin)?;
     let record =
         crate::plugin_open::record_now(&cache, &whose.plugin).filter(|now| *now == record)?;
-    (crate::plugin_synced::whose(&record) == *whose).then_some(record)
+    (crate::plugins::kept::synced::whose(&record) == *whose).then_some(record)
 }
 
 #[cfg(test)]

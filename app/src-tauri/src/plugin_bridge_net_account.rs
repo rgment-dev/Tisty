@@ -6,7 +6,7 @@ use serde::Deserialize;
 use tisty_plugin::accounts::{SIGN_IN, Service};
 
 use super::*;
-use crate::plugin_accounts::{self as accounts, Account, Keyless, Keys};
+use crate::plugins::kept::accounts::{self as accounts, Account, Keyless, Keys};
 
 const MOST_SAID: usize = 64 * 1024;
 /// The person waits for it before they are shown anything.
