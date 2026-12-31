@@ -77,6 +77,7 @@ fn whole(union: Union) -> Result<Union, Fault> {
     match union.fits() {
         Ok(()) => Ok(union),
         Err(Unset::Twice | Unset::At(_)) if union.comes => Err(Fault::invalid("from")),
+        Err(Unset::Everything) if union.comes => Err(Fault::invalid("way")),
         Err(Unset::Twice) => Err(Fault::invalid("to")),
         Err(why) => Err(unset(&why)),
     }

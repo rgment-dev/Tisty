@@ -126,6 +126,21 @@ impl Pattern {
         self.parts.iter().map(|one| one.name.as_str())
     }
 
+    /// The folder that every path it says is in, or nothing when they share none.
+    pub(crate) fn folder(&self) -> &str {
+        self.opens.rsplit_once('/').map_or("", |(folder, _)| folder)
+    }
+
+    /// The value it says with these parts, or nothing when one is missing.
+    fn filled(&self, parts: &BTreeMap<String, String>) -> Option<String> {
+        let mut said = self.opens.clone();
+        for one in &self.parts {
+            said.push_str(parts.get(&one.name)?);
+            said.push_str(&one.after);
+        }
+        Some(said)
+    }
+
     /// What each part takes of a value, or nothing when the value does not say this. Each part ends at the first
     /// place it can, which finds a way whenever there is one, as none crosses a slash.
     pub fn caught<'a>(&'a self, value: &'a str) -> Option<Vec<(&'a str, &'a str)>> {
@@ -229,6 +244,18 @@ impl Wanted {
 
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.0.values().flat_map(Ways::names)
+    }
+
+    /// What a header with these parts says in each field, or the first one that lacks a part or may say several things.
+    pub(crate) fn filled(
+        &self,
+        parts: &BTreeMap<String, String>,
+    ) -> Result<Vec<(&str, String)>, &str> {
+        let said = self.0.iter().map(|(key, ways)| match ways.all() {
+            [one] => Ok((key.as_str(), one.filled(parts).ok_or(key.as_str())?)),
+            _ => Err(key.as_str()),
+        });
+        said.collect()
     }
 
     /// Whether each field says what is asked of it, be it once or several times.

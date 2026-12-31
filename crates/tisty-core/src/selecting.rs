@@ -187,8 +187,13 @@ impl Selection {
         }
     }
 
+    /// The same of one that is not kept yet, when it is in the folder and nothing but its fields is asked for.
+    pub(crate) fn caught(&self, body: &str) -> Option<BTreeMap<String, String>> {
+        self.fields.caught(&front::fields(body))
+    }
+
     /// All that is known of a document with its file closed.
-    fn near(&self, sight: &Sight<'_, '_>, kept: &Kept) -> bool {
+    pub(crate) fn near(&self, sight: &Sight<'_, '_>, kept: &Kept) -> bool {
         let up = folders_up(sight.state, kept);
         let computer = || match computer_of(sight.state, &up) {
             None => self.computers.contains(&Computer::Everyone),

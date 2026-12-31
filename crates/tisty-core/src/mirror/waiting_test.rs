@@ -285,6 +285,7 @@ fn what_only_comes_in_is_shown_as_it_would_and_an_empty_one_takes_a_yes() {
         comes: Some(crate::mirror::Comes {
             seal: &seal,
             new: false,
+            goes_back: None,
         }),
         ..room.thing(WORDS)
     };

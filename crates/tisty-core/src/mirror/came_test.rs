@@ -106,10 +106,12 @@ fn one_that_brings_only_comes_in_and_from_folders_alone() {
     use super::super::{Astray, Unset};
     assert_eq!(union(|_| ()), Ok(()));
     assert_eq!(union(|one| one["to"][0]["at"] = "a {b}/c".into()), Ok(()));
-    for ways in [(true, true), (true, false), (false, false)] {
-        let ways = serde_json::json!({ "out": ways.0, "back": ways.1 });
+    for out in [true, false] {
+        let ways = serde_json::json!({ "out": out, "back": false });
         assert_eq!(union(|one| one["ways"] = ways), Err(Unset::NoWay));
     }
+    let both = serde_json::json!({ "out": true, "back": true });
+    assert_eq!(union(|one| one["ways"] = both), Err(Unset::Everything));
     let kinds = serde_json::json!({ "kinds": ["note"] });
     assert_eq!(union(|one| one["of"] = kinds), Err(Unset::Everything));
     for at in ["..", "a/../b", "/a", "a//b", "C:/a", "a\\b"] {
