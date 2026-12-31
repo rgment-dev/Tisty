@@ -227,6 +227,7 @@ const covers = (had, asked) =>
   had.id === asked.id &&
   NARROWS.every((one) => had[one] === asked[one]) &&
   reaches(had, asked) &&
+  (asked.programs ?? []).every((one) => had.programs?.includes(one)) &&
   (asked.accounts ?? []).every((service) => (had.accounts ?? []).some((one) => isSameService(one, service)));
 
 export const asksMore = (now, before) => now.permissions.some((asked) => !before.permissions.some((had) => covers(had, asked)));
