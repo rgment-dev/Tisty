@@ -137,6 +137,13 @@ pub(super) fn meant(book: &Book, one: &Thing, emptied: usize) -> Meant {
     if away(book, one, emptied, &here) {
         return told(Act::Wait(Why::NoPlace), true);
     }
+    // Written over, it would lose a password that its document does not say.
+    let stays = match &text {
+        Some(text) => one
+            .keys_in(text)
+            .map_or_else(Some, |many| (many > 0).then_some(Why::Secret)),
+        None => there.as_ref().map(|_| Why::TooBig),
+    };
     // A long one says something, whatever it is.
     let text = text.unwrap_or_else(|| b"-".to_vec());
     let base = book
@@ -165,6 +172,7 @@ pub(super) fn meant(book: &Book, one: &Thing, emptied: usize) -> Meant {
         {
             Act::Wait(Why::Unshaped)
         }
+        Act::Write if let Some(why) = stays => Act::Wait(why),
         // Before its plugin is asked for a file that may not be written.
         Act::Write => (one.lets_out(one.words.as_bytes())).map_or_else(Act::Wait, |()| Act::Write),
         act => one.told(act),
