@@ -131,7 +131,7 @@ fn a_folder_is_listened_to_only_while_a_mirror_goes_there() {
         Folders::new(),
         &says,
     );
-    let counted = ears.0[&root].0.read().unwrap().clone();
+    let counted = ears.0[&root].0.read().unwrap().files.clone();
     assert_eq!(counted, [Path::new("b.md")]);
     ears.listen(BTreeMap::new(), Folders::new(), &says);
     assert!(ears.0.is_empty());

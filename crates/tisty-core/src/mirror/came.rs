@@ -232,7 +232,7 @@ pub(super) fn stood<D: Desk>(
 ) -> Act {
     let meant = meant(book, one, comes);
     match meant.does {
-        Does::Note { file, .. } => book.lay(row(one, one.words, &file)),
+        Does::Note { file, .. } => followed(book, one, row(one, one.words, &file)),
         Does::Bring { words, now, .. } => {
             let brought = round
                 .stands(one, &one.at)
@@ -240,7 +240,7 @@ pub(super) fn stood<D: Desk>(
             if let Err(why) = brought {
                 return Act::Wait(why);
             }
-            book.lay(row(one, &words, &now));
+            followed(book, one, row(one, &words, &now));
         }
         Does::Nothing => {}
         Does::Write { .. } => return Act::Wait(Why::Failed),
@@ -249,6 +249,21 @@ pub(super) fn stood<D: Desk>(
         book.kept_by(&one.at, one.from);
     }
     meant.act
+}
+
+/// Known by where its file is now, and by where it was no more.
+fn followed(book: &mut Book, one: &Thing, row: Row) {
+    let of_it = |row: &&Row| row.came && row.doc == one.doc && row.from == one.from;
+    let left = book.rows().filter(of_it).filter(|row| is_gone(&row.at));
+    let left: Vec<PathBuf> = left.map(|row| row.at.clone()).collect();
+    for at in left {
+        book.forget(&*at);
+    }
+    book.lay(row);
+}
+
+fn is_gone(at: &Path) -> bool {
+    std::fs::symlink_metadata(at).is_err_and(|why| why.kind() == std::io::ErrorKind::NotFound)
 }
 
 fn row(one: &Thing, words: &str, file: &[u8]) -> Row {
@@ -266,7 +281,7 @@ fn row(one: &Thing, words: &str, file: &[u8]) -> Row {
     }
 }
 
-/// Every file that comes in by a union, after all that go out: one that another keeps is not for it to take.
+/// Every file that comes in by a union, after all that go out: a new one that another keeps is not for it to take.
 pub(super) fn due(here: &Here<'_>, book: &Book, laid: &mut Laid) {
     let alive = here.state.mirrors().flat_map(|one| {
         let name = one.name();
@@ -276,6 +291,23 @@ pub(super) fn due(here: &Here<'_>, book: &Book, laid: &mut Laid) {
     let alive: BTreeSet<String> = alive.collect();
     let brought = book.rows().filter(|row| row.came);
     let brought: BTreeSet<&str> = brought.map(|row| row.doc.as_str()).collect();
+    // A file that a living document came from goes on being its own, and one that would go over it waits.
+    let own = |row: &Row| {
+        let doc = row.doc.parse().ok();
+        row.came
+            && alive.contains(&row.from)
+            && doc.is_some_and(|id| here.state.docs.contains_key(&id))
+    };
+    let over = |one: &Due| book.row(&one.at).is_some_and(own);
+    let (over, due): (Vec<_>, Vec<_>) = std::mem::take(&mut laid.due).into_iter().partition(over);
+    laid.due = due;
+    laid.held.extend(over.into_iter().map(|one| Held {
+        mirror: one.mirror,
+        place: Some(one.place),
+        doc: Some(one.id),
+        at: Some(one.at),
+        why: Why::Two,
+    }));
     let going = laid.due.iter().map(|one| path_key(one.at()));
     let pieces = book.rows().filter(|row| row.part.is_some());
     let mut taken: BTreeSet<String> = going.chain(pieces.map(|row| path_key(&row.at))).collect();
@@ -369,14 +401,19 @@ impl Bringing<'_> {
         let known: BTreeSet<String> = came.iter().map(|row| path_key(&row.at)).collect();
         let fresh = texts.files.into_iter();
         let fresh = fresh.filter(|at| lands || known.contains(&path_key(at)));
-        let all: BTreeMap<String, PathBuf> = (came.iter().map(|row| row.at.clone()).chain(fresh))
-            .map(|at| (path_key(&at), at))
-            .collect();
+        let mut all: BTreeMap<String, PathBuf> =
+            (came.iter().map(|row| row.at.clone()).chain(fresh))
+                .map(|at| (path_key(&at), at))
+                .collect();
+        let renamed = self.renamed(&root, &all);
+        for (_, was) in renamed.values() {
+            all.remove(was);
+        }
         for (key, at) in all {
             if taken.contains(&key) {
                 continue;
             }
-            match self.one(&root, at) {
+            match self.one(&root, at, renamed.get(&key).map(|(doc, _)| *doc)) {
                 Some(Ok(due)) => {
                     taken.insert(key);
                     laid.due.push(due);
@@ -387,8 +424,48 @@ impl Bringing<'_> {
         }
     }
 
+    /// The files that only have another name now, each with its document and where it was: what they say is what a file
+    /// that is gone said.
+    fn renamed(
+        &self,
+        root: &Path,
+        all: &BTreeMap<String, PathBuf>,
+    ) -> BTreeMap<String, (DocId, String)> {
+        let fresh: Vec<_> = (all.iter())
+            .filter(|(_, at)| self.book.row(at.as_path()).is_none())
+            .collect();
+        if fresh.is_empty() {
+            return BTreeMap::new();
+        }
+        let gone = self.book.rows().filter(|row| {
+            row.came && row.from == self.from && row.at.starts_with(root) && is_gone(&row.at)
+        });
+        let mut gone: Vec<&Row> = gone.collect();
+        let mut found = BTreeMap::new();
+        for (key, at) in fresh {
+            if gone.is_empty() {
+                break;
+            }
+            if escapes(root, at) || crate::holes::a_hole(at) {
+                continue;
+            }
+            let Some(now) = crate::linked::on_disk(at).ok().flatten() else {
+                continue;
+            };
+            let now = printed(&now);
+            let Some(nth) = gone.iter().position(|row| row.file == now) else {
+                continue;
+            };
+            let was = gone.remove(nth);
+            if let Ok(doc) = was.doc.parse() {
+                found.insert(key.clone(), (doc, path_key(&was.at)));
+            }
+        }
+        found
+    }
+
     /// Nothing for one that is not for it to bring: another mirror keeps the file, or the person deleted its document.
-    fn one(&self, root: &Path, at: PathBuf) -> Option<Result<Due, Held>> {
+    fn one(&self, root: &Path, at: PathBuf, renamed: Option<DocId>) -> Option<Result<Due, Held>> {
         let state = self.here.state;
         let row = self.book.row(&at);
         let of_another = |row: &&Row| row.from != self.from && self.alive.contains(&row.from);
@@ -403,9 +480,10 @@ impl Bringing<'_> {
                 ..held(self.mirror, Some(self.place), Why::Failed)
             }));
         };
-        let id = match row {
-            Some(row) => row.doc.parse::<DocId>().ok()?,
-            None => self.born(root, &at, &inside, &seal),
+        let id = match (row, renamed) {
+            (Some(row), _) => row.doc.parse::<DocId>().ok()?,
+            (None, Some(id)) => id,
+            (None, None) => self.born(root, &at, &inside, &seal),
         };
         let kept = state.docs.get(&id);
         if kept.is_none() && (state.trash.contains_key(&id) || state.is_erased(id)) {

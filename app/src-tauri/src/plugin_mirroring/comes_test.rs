@@ -644,14 +644,46 @@ fn a_mirror_that_goes_out_never_takes_a_file_that_came_in_for_its_own() {
         }),
     );
     shore.lands_of(Some(Lands::default()));
-    let told = shore.round_with(&|one| {
+    let both = |one: &Whose| {
         Some(match *one == other {
             true => every_way(one),
             false => only_in(one),
         })
-    });
-    assert_eq!(acts(told), [Act::Wait(Why::Stranger)]);
+    };
+    assert_eq!(acts(shore.round_with(&both)), [Act::Wait(Why::Stranger)]);
     assert_eq!(shore.says("Trip.md").unwrap(), "# Trip\n\nThe original.\n");
+    shore.commits(Op::DocRestore { id });
+    shore.leaves("Trip.md", "# Trip\n\nIt goes on.\n");
+    let told = shore.round_with(&both);
+    assert_eq!(whys(&told), [Why::Two], "the one that goes out");
+    assert_eq!(acts(told), [Act::Bring]);
+    assert_eq!(shore.body(id), "# Trip\n\nIt goes on.\n");
+}
+
+#[test]
+fn a_file_with_another_name_is_the_same_document_and_one_deleted_stays_so() {
+    let shore = Shore::new();
+    shore.leaves("One.md", "# One\n");
+    shore.leaves("Two.md", "# Two\n");
+    shore.goes_in();
+    let (one, two) = (shore.docs()[0].id, shore.docs()[1].id);
+    shore.commits(Op::DocTrash {
+        id: two,
+        with: None,
+    });
+    let moves = |from: &str, to: &str| {
+        std::fs::create_dir_all(shore.out.join(to).parent().unwrap()).unwrap();
+        std::fs::rename(shore.out.join(from), shore.out.join(to)).unwrap();
+    };
+    moves("One.md", "deep/Uno.md");
+    moves("Two.md", "Dos.md");
+    assert_eq!(shore.acts_in(), [Act::Note]);
+    assert_eq!(shore.acts_in(), [Act::Rest]);
+    shore.leaves("deep/Uno.md", "# One\n\nMore.\n");
+    assert_eq!(shore.acts_in(), [Act::Bring]);
+    let ids: Vec<_> = shore.docs().iter().map(|one| one.id).collect();
+    assert_eq!(ids, [one]);
+    assert_eq!(shore.body(one), "# One\n\nMore.\n");
 }
 
 #[test]
