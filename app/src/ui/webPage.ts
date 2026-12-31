@@ -25,7 +25,7 @@ import { meantDrawn, tistyDraws } from "../plugins/handed";
 import { languageOf } from "../plugins/kept/block";
 import { pages as drawersOf, pictureKey, WEB_ACROSS } from "../plugins/kept/picture";
 import { type LentPages, lentAnywhere } from "../plugins/lending";
-import { blockPictures } from "../plugins/pictures";
+import { blockPictures } from "../plugins/running/pictures";
 import { named, pictured } from "../previews";
 import { lit } from "./lit";
 import { placeSaid } from "./pagePlaces";

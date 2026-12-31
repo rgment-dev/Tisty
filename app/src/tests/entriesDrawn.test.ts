@@ -7,8 +7,8 @@ const playable = vi.hoisted(() => vi.fn());
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invoked }));
 vi.mock("../plugins/playable", () => ({ playable }));
-vi.mock("../plugins/pictures", async (real) => ({
-  ...(await real<typeof import("../plugins/pictures")>()),
+vi.mock("../plugins/running/pictures", async (real) => ({
+  ...(await real<typeof import("../plugins/running/pictures")>()),
   blockPictures,
 }));
 vi.mock("../plugins/lending", async (real) => ({

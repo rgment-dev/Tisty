@@ -5,7 +5,7 @@ import { pluginsInForce } from "./api/plugins";
 import { meantDrawn } from "./plugins/handed";
 import { type BlockSource, pages as drawersOf, WEB_ACROSS } from "./plugins/kept/picture";
 import { lentAmong } from "./plugins/lending";
-import { blockLooks, type Looks } from "./plugins/pictures";
+import { blockLooks, type Looks } from "./plugins/running/pictures";
 
 type Fenced = (block: BlockSource) => Looks | undefined;
 

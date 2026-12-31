@@ -1,12 +1,12 @@
 import { render, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { BlockReach } from "../plugins/blocks";
+import type { BlockReach } from "../plugins/running/blocks";
 import Sheet from "../ui/Sheet";
 
 const reached: (BlockReach | undefined)[] = [];
 
-vi.mock("../plugins/blocks", async (original) => ({
-  ...(await original<typeof import("../plugins/blocks")>()),
+vi.mock("../plugins/running/blocks", async (original) => ({
+  ...(await original<typeof import("../plugins/running/blocks")>()),
   pluginBlocks: (_page: Document, _plugins: unknown, reach?: BlockReach) => {
     reached.push(reach);
     return [];

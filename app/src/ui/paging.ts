@@ -10,7 +10,7 @@ import {
 } from "tisty-editor/read";
 import { t } from "../locales";
 import { addressed, DESIGN, docAimed, TASK } from "../markdown";
-import { blockShot } from "../plugins/blocks";
+import { blockShot } from "../plugins/running/blocks";
 import type { Choice } from "./Menu";
 import { placeOf } from "./pagePlaces";
 import { tableClicked } from "./tabled";

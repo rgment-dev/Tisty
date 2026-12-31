@@ -1,7 +1,7 @@
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import type { Editing } from "tisty-editor/edit";
 import { fill, t } from "../locales";
-import { BLOCK_DRAWN } from "../plugins/blocks";
+import { BLOCK_DRAWN } from "../plugins/running/blocks";
 import { SEEKER } from "./finding";
 import { pageSeeker, type Seeker, type Sought, textSeeker } from "./pageSeeking";
 import { searchField } from "./searchField";

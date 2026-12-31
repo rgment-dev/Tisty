@@ -5,8 +5,8 @@ import { DOC, docCard } from "../markdown";
 import { card, filed, inTextOrder, named, paged, pagesOf, under } from "../paging";
 import { pictureChoices, shotAt, shotsOf, went } from "../ui/paging";
 
-vi.mock("../plugins/blocks", async (original) => ({
-  ...(await original<typeof import("../plugins/blocks")>()),
+vi.mock("../plugins/running/blocks", async (original) => ({
+  ...(await original<typeof import("../plugins/running/blocks")>()),
   blockShot: (one: Element) => (one as HTMLElement).dataset.shot ?? null,
 }));
 

@@ -32,8 +32,8 @@ import { reads as readsOf } from "../plugins/door/methods";
 import { oneGesture } from "../plugins/kept/gesture";
 import type { Found, Thing } from "../plugins/kept/things";
 import { textLinks } from "../plugins/next";
-import { readsToDraw } from "../plugins/pictures";
 import { setOpener } from "../plugins/running/opening";
+import { readsToDraw } from "../plugins/running/pictures";
 
 const led = vi.mocked(pluginTextLink);
 const goes = vi.mocked(pluginTextFollow);

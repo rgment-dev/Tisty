@@ -29,7 +29,7 @@ vi.mock("../api/documents", async (real) => ({
   },
 }));
 
-vi.mock("../plugins/pictures", () => ({
+vi.mock("../plugins/running/pictures", () => ({
   blockPictures: (blocks: { language: string; source: string }[]) => {
     found.pictured.push(...blocks.map((one) => one.source));
     return Promise.resolve(

@@ -5,11 +5,11 @@ import { expect, it } from "vitest";
 const MOUNTS = [
   "BlockWindow.tsx",
   "PluginCard.tsx",
-  "PluginFolder.tsx",
+  "running/PluginFolder.tsx",
   "PluginHost.tsx",
   "running/PluginSheet.tsx",
   "running/PluginStage.tsx",
-  "blocks.ts",
+  "running/blocks.ts",
 ];
 
 it("every page of a plugin tells its writes what the person did right before", () => {

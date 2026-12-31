@@ -49,7 +49,6 @@ import { nextMethods, textLinks } from "./next";
 import { useRinging } from "./next/ringing";
 import { useShaping } from "./next/shaping";
 import { notices, onPressed, openPressed } from "./noticing";
-import { FOLDER_CHANGED } from "./PluginFolder";
 import PluginRunning from "./PluginRunning";
 import { setProviders } from "./providing";
 import { hearsFalls, reopened, stopAll } from "./running/health";
@@ -72,6 +71,7 @@ import {
   setViewOpener,
   withinReach,
 } from "./running/opening";
+import { FOLDER_CHANGED } from "./running/PluginFolder";
 import PluginShut from "./running/PluginShut";
 import PluginsHeld from "./running/PluginsHeld";
 import PluginWrote from "./running/PluginWrote";

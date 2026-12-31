@@ -11,7 +11,7 @@ import {
   pictureKey,
 } from "../plugins/kept/picture";
 import { type LentPages, lentAnywhere } from "../plugins/lending";
-import { blockPictures } from "../plugins/pictures";
+import { blockPictures } from "../plugins/running/pictures";
 
 /** A block as Word shows it, with its language only when a plugin drew it. */
 export type Drawing = { readonly language?: string; readonly source: string; readonly png: string };

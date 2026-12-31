@@ -63,8 +63,8 @@ vi.mock("../ui/widgeting", () => ({
   },
 }));
 
-vi.mock("../plugins/blocks", async (original) => ({
-  ...(await original<typeof import("../plugins/blocks")>()),
+vi.mock("../plugins/running/blocks", async (original) => ({
+  ...(await original<typeof import("../plugins/running/blocks")>()),
   blockOpens: (one: Element) => calls.opens.get(one),
   blockShot: (one: Element) => (one as HTMLElement).dataset.shot ?? null,
 }));

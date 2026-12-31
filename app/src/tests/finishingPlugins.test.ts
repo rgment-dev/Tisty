@@ -20,8 +20,8 @@ vi.mock("../api/plugins", () => ({
   pluginsInForce: () => (held.inForce ? held.inForce() : Promise.resolve([])),
   officialsWent: async () => held.went,
 }));
-vi.mock("../plugins/pictures", async (original) => ({
-  ...(await original<typeof import("../plugins/pictures")>()),
+vi.mock("../plugins/running/pictures", async (original) => ({
+  ...(await original<typeof import("../plugins/running/pictures")>()),
   blockLooks: async (asked: unknown[]) => {
     held.blocks.push(asked);
     if (held.looks) return held.looks();
@@ -114,7 +114,7 @@ describe("finishing what is asked with what the plugins draw", () => {
 
   it("asks for the width a page has on the web", async () => {
     held.asked = [{ name: "a", html: fence("mmd", "a=1") }];
-    const { blockLooks } = await import("../plugins/pictures");
+    const { blockLooks } = await import("../plugins/running/pictures");
     const { WEB_ACROSS } = await import("../plugins/kept/picture");
     expect(WEB_ACROSS).toBe(740);
     expect(blockLooks).toBeTypeOf("function");

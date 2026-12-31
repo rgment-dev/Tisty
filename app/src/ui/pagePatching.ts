@@ -1,6 +1,6 @@
 import { namesSum, type PlacedNear, summed } from "../placing";
-import { blockSourceOf, holdsPluginBlock } from "../plugins/blocks";
 import { languageOf } from "../plugins/kept/block";
+import { blockSourceOf, holdsPluginBlock } from "../plugins/running/blocks";
 import {
   keyMoved,
   placeCopied,

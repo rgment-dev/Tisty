@@ -39,7 +39,7 @@ vi.mock("../plugins/frame", () => ({
 }));
 
 import { pictured, pictureKey } from "../plugins/kept/picture";
-import { blockLooks, blockPictures } from "../plugins/pictures";
+import { blockLooks, blockPictures } from "../plugins/running/pictures";
 
 const plugin = (id: string, picture?: string, granted = ["ui.blocks"]): OpenPlugin => ({
   id,

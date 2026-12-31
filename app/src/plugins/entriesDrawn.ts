@@ -11,7 +11,7 @@ import { openPlugins } from "./kept/opened";
 import { pages, pictureKey, WEB_ACROSS } from "./kept/picture";
 import type { TextDrawn } from "./kept/types";
 import { lentAnywhere, lentIn } from "./lending";
-import { blockPictures } from "./pictures";
+import { blockPictures } from "./running/pictures";
 
 // What the window adds to the 8 million characters Rust counts, so the answer always fits in the one it may give.
 const MOST_ADDED = 8_000_000;
