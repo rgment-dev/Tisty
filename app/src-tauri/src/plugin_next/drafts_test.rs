@@ -128,6 +128,10 @@ impl Room {
     }
 
     fn at<T>(&self, who: &Installed, page: Page<'_>, run: impl FnOnce(&Desk<'_>) -> T) -> T {
+        let hand = page.hand.map(|kind| HandAt {
+            kind: kind.to_owned(),
+            doc: page.shown.map(str::to_owned),
+        });
         run(&Desk {
             session: &self.session,
             drafts: &self.drafts,
@@ -135,7 +139,7 @@ impl Room {
             record: who,
             key: key_of(who),
             writer: page.name,
-            hand: page.hand,
+            hand: hand.as_ref(),
             chosen: &|_| true,
             stopped: &|| false,
             blocks: match page.block {
@@ -223,6 +227,7 @@ impl Room {
 struct Page<'a> {
     name: &'a str,
     hand: Option<&'a str>,
+    shown: Option<&'a str>,
     block: Option<(&'a str, usize)>,
 }
 
@@ -231,6 +236,7 @@ impl<'a> Page<'a> {
         Self {
             name,
             hand: None,
+            shown: None,
             block: None,
         }
     }
@@ -441,19 +447,6 @@ fn a_document_out_of_reach_is_told_as_one_that_is_not_there() {
 }
 
 #[test]
-fn an_entry_waits_for_a_name_that_lasts() {
-    let room = room();
-    let doc = room.doc("# Ideas\n\n## one\n\nwords\n");
-    let to = said!({ "of": { "doc": doc, "entry": "0" } });
-    let args = said!({ "to": to, "text": "other", "print": room.print(&doc) });
-    let page = Page::one("page");
-    let held = room.call(&scribe(), page, "drafts.hold", args);
-
-    assert_eq!(held, Err(Refused::Unfit));
-    assert!(room.texts(&scribe()).is_empty());
-}
-
-#[test]
 fn what_cannot_be_held_is_refused_by_what_is_wrong_with_it() {
     let room = room();
     let doc = room.doc(BODY);
@@ -613,6 +606,7 @@ fn a_new_entry_cut_right_after_it_was_written_is_not_written_twice() {
                     print: None,
                     base: None,
                     closed: kept.closed,
+                    whole: false,
                     by: kept.by.clone(),
                 };
                 let at = Timestamp::now();
@@ -718,8 +712,9 @@ fn it_goes_in_as_the_persons_only_when_every_word_came_from_their_hand() {
     assert!(told_of(&room(), &who, &[("a", Some("ideas"))]));
     // Said again as it was, with no hand behind, it is still what the person typed.
     assert!(!told_of(&room(), &who, &[("a", typed), ("a", None)]));
-    // One of somebody else is told whoever typed it.
-    assert!(told_of(&room(), &scribe(), &[("a", typed)]));
+    // Whoever's plugin it is.
+    assert!(!told_of(&room(), &scribe(), &[("a", typed)]));
+    assert!(told_of(&room(), &scribe(), &[("a", None)]));
 }
 
 #[test]
@@ -739,8 +734,10 @@ fn what_an_agent_may_have_said_is_marked_even_once_the_plugin_talks_no_more() {
         print: None,
         base: None,
         closed: held_drafts::WhenClosed::Save,
+        whole: false,
         by: By {
             hand: Some("diary".to_owned()),
+            shown: Some("month".to_owned()),
             talks: true,
         },
     };
@@ -751,6 +748,40 @@ fn what_an_agent_may_have_said_is_marked_even_once_the_plugin_talks_no_more() {
     assert!(!plugin_docs::converses(&who));
     assert!(hand.talked && hand.chosen);
     assert_eq!(hand.sheet.as_deref(), Some("diary"));
+    assert_eq!(hand.doc.as_deref(), Some("month"));
+}
+
+#[test]
+fn held_in_a_sheet_the_words_are_the_persons_only_in_the_document_it_shows() {
+    const NOTED: &str = "---\nview: notes\n---\n\n# Notes\n\n> [!IDEA]\n> One\n";
+    let told = |sees: &[&str]| {
+        let room = room();
+        let docs = [room.doc(NOTED), room.doc(NOTED)];
+        let mut draft = Value::Null;
+        for (nth, seen) in sees.iter().enumerate() {
+            let page = Page {
+                hand: Some("ideas"),
+                shown: Some(if *seen == "it" { &docs[0] } else { &docs[1] }),
+                ..Page::one("page")
+            };
+            let text = NOTED.replace("One", &format!("One{}", "!".repeat(nth + 1)));
+            let mut args = said!({ "to": of(&docs[0]), "text": text });
+            match draft.is_null() {
+                true => args["print"] = said!(room.print(&docs[0])),
+                false => args["draft"] = draft,
+            }
+            draft = room.call(&official(), page, "drafts.hold", args).unwrap()["draft"].clone();
+        }
+        match room.closes(&official(), "page").as_slice() {
+            [Did::Written(written)] => written.told,
+            _ => panic!("it was not saved"),
+        }
+    };
+    assert!(!told(&["it"]));
+    assert!(!told(&["it", "it"]));
+    assert!(told(&["another"]));
+    assert!(told(&["it", "another"]));
+    assert!(told(&["another", "it"]));
 }
 
 #[test]
@@ -811,6 +842,88 @@ fn a_block_goes_in_once_its_window_is_gone_wherever_it_was_moved() {
     assert_eq!(room.closes(&who, "page").len(), 1);
     let moved = format!("```board\nzero\n```\n\n{BOARD}").replace("two", "mine");
     assert_eq!(room.body(&doc), moved);
+}
+
+/// The person says yes to these words for the block of that page.
+fn accepts(room: &Room, who: &Installed, page: Page<'_>, now: &str) {
+    let (doc, nth) = page.block.unwrap();
+    let was = room.fenced(doc, nth).was;
+    let says = room.at(who, page, |desk| {
+        desk.accepting(now, || {
+            room.else_writes(
+                doc,
+                &room.body(doc).replacen(was.trim_end(), now.trim_end(), 1),
+            );
+            Ok(None)
+        })
+    });
+    assert!(says.is_ok_and(|says| says.is_none()));
+}
+
+#[test]
+fn what_the_person_accepted_is_never_offered_again() {
+    let (all, less) = (
+        drawer(),
+        plugin("scribe", Provenance::Loose, &["ui.blocks"]),
+    );
+    // Taken away with the window open, it may hold older words than the ones it asked for.
+    for (who, held) in [(&all, "mine\n"), (&less, "mine\n"), (&less, "mi\n")] {
+        let room = room();
+        let doc = room.doc(BOARD);
+        let page = Page::over("page", &doc, 1);
+        let args = said!({ "to": { "block": "open" }, "text": held });
+        let one = room.call(&all, page, "drafts.hold", args).unwrap();
+
+        accepts(&room, who, page, "mine\n");
+        assert_eq!(room.body(&doc), BOARD.replace("two", "mine"));
+        assert!(room.items(&all, page).is_empty(), "{held}");
+        if held == "mine\n" {
+            let named = said!({ "draft": one["draft"] });
+            let done = room.call(who, page, "drafts.drop", named).unwrap();
+            assert_eq!(done["answer"], "done");
+        }
+
+        room.else_writes(&doc, &BOARD.replace("two", "theirs"));
+        assert!(room.items(&all, page).is_empty(), "{held}");
+        assert!(room.closes(&all, "page").is_empty());
+        assert_eq!(room.body(&doc), BOARD.replace("two", "theirs"));
+    }
+}
+
+#[test]
+fn accepting_a_change_keeps_what_was_typed_since_and_what_is_of_another_block() {
+    let room = room();
+    let who = drawer();
+    let doc = room.doc(BOARD);
+    let (first, second) = (Page::over("first", &doc, 0), Page::over("second", &doc, 1));
+    let hold = |page, text: &str| {
+        let args = said!({ "to": { "block": "open" }, "text": text });
+        room.call(&who, page, "drafts.hold", args).unwrap();
+    };
+    hold(first, "mine\n");
+    hold(second, "mine and more\n");
+
+    accepts(&room, &who, second, "mine\n");
+    assert_eq!(room.items(&who, first)[0]["text"], "mine\n");
+    assert_eq!(room.items(&who, second)[0]["text"], "mine and more\n");
+}
+
+#[test]
+fn a_change_that_did_not_get_in_leaves_its_words_held() {
+    let room = room();
+    let less = plugin("scribe", Provenance::Loose, &["ui.blocks"]);
+    let doc = room.doc(BOARD);
+    let page = Page::over("page", &doc, 1);
+    let args = said!({ "to": { "block": "open" }, "text": "mine\n" });
+    room.call(&drawer(), page, "drafts.hold", args).unwrap();
+
+    let theirs = || Ok(Some("theirs\n".to_owned()));
+    let says = room.at(&less, page, |desk| desk.accepting("mine\n", theirs));
+    assert_eq!(says.ok().flatten().as_deref(), Some("theirs\n"));
+    let shut = || Err(crate::Refusal::of("blockKept"));
+    let says = room.at(&less, page, |desk| desk.accepting("mine\n", shut));
+    assert!(says.is_err());
+    assert_eq!(room.items(&drawer(), page)[0]["text"], "mine\n");
 }
 
 #[test]
@@ -1082,3 +1195,7 @@ fn words_a_page_says_were_there_are_under_its_draft_only_if_the_block_says_them(
 
 #[path = "drafts_attack_test.rs"]
 mod attack;
+#[path = "drafts_entries_attack_test.rs"]
+mod entries_attack;
+#[path = "drafts_entries_test.rs"]
+mod entries_held;

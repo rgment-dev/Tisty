@@ -90,7 +90,7 @@ Some calls, such as `mirror.set` or `processes.run`, open a Tisty window for the
 - Make the call within one second of a click or a key in the view. Most of them are also accepted while a command of the plugin is running: the reference says so. In any other case, Tisty refuses it with `denied`.
 - Each click allows one question. If the person accepts, you can ask one more right away: for example, `mirror.set` after they choose a folder with `places.ask`.
 - If the person does not accept, the call answers `declined`. It is not an error. The exception is `permissions.ask`, which returns the permissions that are still not authorized.
-- If the person declines a change to a file, a change to their agents or a script, Tisty does not ask about that same one again. After three in a row, it answers `declined` without asking until Tisty restarts.
+- If the person declines a change to a file, a change to their agents or a script, Tisty does not ask about that same one again. After three in a row, it answers `declined` without asking. Both start over when the person runs one of the plugin's commands from Tisty, and when Tisty restarts.
 
 ## Handle an error
 

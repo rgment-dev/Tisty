@@ -322,10 +322,8 @@ pub(super) fn replacing(
              without `replaces`."
         )));
     }
-    if old
-        .by
-        .as_ref()
-        .is_some_and(|by| !state.assistants.contains(by))
+    if old.by.is_some()
+        && !super::resuming::not_the_person(state, old.by.as_ref(), old.via.as_deref())
     {
         return Err(Refused::Tool(format!(
             "the note of {on} on {title:?} is the person's, and taking it back is theirs; nothing \

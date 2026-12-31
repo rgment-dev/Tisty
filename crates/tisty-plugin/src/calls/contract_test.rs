@@ -689,10 +689,12 @@ fn saving_a_file_is_told_with_its_kind_required_and_its_name_optional() {
                 ("bytes", false),
                 ("kind", true),
                 ("name", false),
+                ("table", false),
                 ("text", false),
             ])
         );
         assert_eq!(save["x-tisty-limits"]["bytesCharacters"], 900_000);
+        assert_eq!(save["x-tisty-limits"]["tableCharacters"], 900_000);
     }
     assert_eq!(save["x-tisty-permissions"]["of"][0]["id"], "ui.save");
     assert_eq!(save["x-tisty-permissions"]["of"][0]["risk"], "medium");

@@ -11,11 +11,11 @@ use serde_json::{Value, json};
 use tauri::Manager;
 use tisty_core::State;
 use tisty_core::api::syncing::mirror::{
-    Act, Book, Foreseen, Grant, Laid, Thing as Kept, Union, Unset, Ways, Why, foresee,
+    Act, Book, Foreseen, Grant, Laid, Lands, Thing as Kept, Union, Unset, Ways, Why, foresee,
     named as mirror_of, signed, unsigned,
 };
 use tisty_core::event::Op;
-use tisty_core::model::DocId;
+use tisty_core::model::{DocId, FolderId};
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::files::PlaceUse;
 use tisty_plugin::calls::mirror::{MirrorChange, MirrorDoes, MirrorSet, MirrorWay, MirrorsSet};
@@ -25,6 +25,7 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 use ulid::Ulid;
 
+use super::found::takes;
 use super::here::{Ground, named};
 use super::list::{Looked, says, standing_of, thing, to};
 use crate::plugin_bridge::Approved;
@@ -65,6 +66,23 @@ struct Sheet {
     were: Vec<Option<String>>,
     /// Where each place was shown to lead.
     roots: BTreeMap<String, PathBuf>,
+    /// Where in Tisty what each one brings goes, once the person chose it.
+    lands: Landing,
+}
+
+type Landing = Vec<Option<Lands>>;
+
+impl Sheet {
+    /// With the folder the person chose for each, in their order. None at all is said for one that chose nothing.
+    fn landing(mut self, chosen: Vec<Option<FolderId>>) -> Self {
+        let chosen = chosen.into_iter().map(|folder| Some(Lands { folder }));
+        let chosen = chosen.chain(std::iter::repeat(None));
+        let all = self.all.iter().zip(chosen);
+        self.lands = all
+            .map(|((_, union), one)| one.filter(|_| union.comes))
+            .collect();
+        self
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -82,6 +100,8 @@ pub struct ShownMirror {
     pub way: MirrorWay,
     pub asks: Ways,
     pub first: bool,
+    /// Its plugin writes the files in a form of its own, and not as the documents say.
+    pub shaped: bool,
     pub of: ShownOf,
     /// How many documents it takes now, and how many files they are kept in.
     pub docs: usize,
@@ -92,6 +112,24 @@ pub struct ShownMirror {
     pub more: usize,
     /// What the person had said yes to by the same name.
     pub was: Option<ShownWas>,
+    /// The folders of Tisty it may bring to, for one that brings what is not a document yet.
+    pub lands: Option<ShownLands>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ShownLands {
+    pub folders: Vec<ShownFolder>,
+    /// Whether it may leave them in no folder.
+    pub root: bool,
+    /// The one the person chose before.
+    pub chosen: Option<Lands>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ShownFolder {
+    pub id: FolderId,
+    /// Its name after those of the folders it is in.
+    pub path: String,
 }
 
 /// Which documents, by what the person calls them.
@@ -177,14 +215,15 @@ pub struct Tried {
     more: bool,
     roots: BTreeMap<String, PathBuf>,
     were: Vec<Option<String>>,
+    lands: Landing,
     /// Whether the person already said yes on this computer to the very same.
     agreed: bool,
 }
 
 /// One change, and whether its file was there with no mirror keeping it and the plugin may not know of those: that is
 /// told only once the person said yes.
-struct Told {
-    change: MirrorChange,
+pub struct Told {
+    pub change: MirrorChange,
     hushed: bool,
 }
 
@@ -228,6 +267,7 @@ pub fn ask(
         all,
         were: tried.were,
         roots: tried.roots,
+        lands: tried.lands,
     };
     setting.sheets().insert(record.id.clone(), sheet);
     Ok(Shown {
@@ -291,14 +331,24 @@ fn tried(
     let agreed = ops.is_empty()
         && names.iter().zip(all).all(|(name, (_, union))| {
             let grant = prints.get(name).and_then(|one| before.granted(name, one));
-            grant.is_some_and(|grant| led(union, grant))
+            let chosen = |grant: &Grant| {
+                !union.comes || grant.lands.is_some_and(|one| takes(&then, record, one))
+            };
+            grant.is_some_and(|grant| led(union, grant) && chosen(grant))
         });
-    let book = granted(before.clone(), &prints, &names, (all, &roots));
+    let lands: Landing = (names.iter().zip(all))
+        .map(|(name, (_, union))| {
+            let was = before.lands_of(name).filter(|_| union.comes);
+            was.filter(|one| takes(&then, record, *one))
+        })
+        .collect();
+    let book = granted(before.clone(), &prints, &names, (all, &roots, &lands));
     let laid = ground.laid(&then, &looked.here, &book);
     let unions = all.iter().map(|(_, union)| union);
     let mine: BTreeMap<String, &Union> = names.iter().cloned().zip(unions).collect();
     let names = holds(record, super::DOCS);
-    refused(&laid, &mine, names, &|union, place| {
+    let told = |place: &str| ground.reads_all(&by, place);
+    refused(&laid, &mine, (names, &told), &|union, place| {
         ground.gives(&by, place, union.ways)
     })?;
     let things: Vec<Kept<'_>> = laid.due.iter().map(|one| one.thing()).collect();
@@ -310,7 +360,7 @@ fn tried(
     let mut mirrors = Vec::new();
     // Every document is read for it, so it is done once.
     let laid_before = std::cell::LazyCell::new(|| ground.laid(state, &looked.here, &before));
-    for (key, union) in all {
+    for ((key, union), chosen) in all.iter().zip(&lands) {
         let name = mirror_of(&by, key);
         let old = state.mirrors().find(|one| one.name() == name);
         let was = old.and_then(|one| {
@@ -326,30 +376,61 @@ fn tried(
             way: way(union.ways),
             asks: union.asks,
             first: union.first,
+            shaped: union.shaped.is_some(),
             of: of(state, union),
             docs: laid.docs_of(&name),
             files: many,
             places: places(&ground, record, union, was.as_ref()),
             some,
             more,
+            lands: (union.comes).then(|| landing(&then, record, *chosen)),
             was: was.map(|(was, _)| ShownWas {
                 docs: laid_before.docs_of(&name),
                 gone: gone(looked, record, &was, union),
             }),
         });
     }
+    // Whoever may not read there is told that there may be more, whether there is anything or not.
+    let hushed = all.iter().any(|(_, union)| {
+        let mut to = union.to.iter();
+        union.comes && to.any(|one| !told(&one.place))
+    });
     let (changes, more) = match names {
         true => changes(looked, &ground, record, &laid, &seen, (&book, &mine)),
-        false => unnamed(looked, record, &laid, &mine),
+        false => unnamed(looked, &ground, record, &laid, &mine),
     };
+    let more = more || hushed;
     Ok(Tried {
         mirrors,
         changes,
         more,
         roots,
         were,
+        lands,
         agreed,
     })
+}
+
+fn landing(state: &State, record: &Installed, chosen: Option<Lands>) -> ShownLands {
+    let path = |id: FolderId| {
+        let mut names = Vec::new();
+        let mut at = Some(id);
+        while let Some(one) = at.and_then(|id| state.folders.get(&id)) {
+            names.push(one.name.as_str());
+            at = one.parent.filter(|_| names.len() <= state.folders.len());
+        }
+        names.reverse();
+        names.join(" / ")
+    };
+    let open = |id: &FolderId| takes(state, record, Lands { folder: Some(*id) });
+    let all = state.folders.keys().copied().filter(open);
+    let mut folders: Vec<_> = (all.map(|id| ShownFolder { id, path: path(id) })).collect();
+    folders.sort_by_cached_key(|one| (one.path.to_lowercase(), one.id));
+    ShownLands {
+        folders,
+        root: takes(state, record, Lands::default()),
+        chosen,
+    }
 }
 
 fn mirroring(
@@ -381,9 +462,9 @@ fn granted(
     mut book: Book,
     prints: &BTreeMap<String, String>,
     names: &[String],
-    (all, roots): (&Asked, &BTreeMap<String, PathBuf>),
+    (all, roots, lands): (&Asked, &BTreeMap<String, PathBuf>, &Landing),
 ) -> Book {
-    for (name, (_, union)) in names.iter().zip(all) {
+    for ((name, (_, union)), lands) in names.iter().zip(all).zip(lands) {
         let Some(print) = prints.get(name) else {
             continue;
         };
@@ -396,6 +477,7 @@ fn granted(
             roots: to
                 .filter_map(|place| Some((place.clone(), roots.get(place)?.clone())))
                 .collect(),
+            lands: *lands,
         };
         book.grant(name, Some(grant));
     }
@@ -406,7 +488,7 @@ fn granted(
 fn refused(
     laid: &Laid,
     mine: &BTreeMap<String, &Union>,
-    names: bool,
+    (names, reads): (bool, &dyn Fn(&str) -> bool),
     gives: &dyn Fn(&Union, &str) -> Result<(), Why>,
 ) -> Result<(), Fault> {
     // One that the document names would tell what it says.
@@ -432,8 +514,17 @@ fn refused(
         let Some((union, place)) = mine.get(&one.mirror).zip(one.place.as_ref()) else {
             continue;
         };
+        // What there is under a name, or how much, is nobody's to find out by asking: the person sees it, and says.
+        let looked = matches!(
+            one.why,
+            Why::NoPlace | Why::Shut | Why::Barred | Why::Linked | Why::TooBig | Why::Failed
+        );
+        if union.comes && looked && one.doc.is_none() && !reads(place) {
+            continue;
+        }
         let why = match (one.why, one.doc) {
             (Why::NoPlace | Why::Moved | Why::Shut | Why::Failed, None) => Refused::Barred,
+            (Why::TooBig, None) => Refused::TooBig,
             (_, None) => Refused::Missing,
             (Why::Barred | Why::Unagreed | Why::Astray | Why::Connects, Some(_))
                 if !union.of.docs.is_empty() && told(union, place) =>
@@ -515,7 +606,7 @@ fn files(
     all
 }
 
-fn way(ways: Ways) -> MirrorWay {
+pub fn way(ways: Ways) -> MirrorWay {
     match (ways.out, ways.back) {
         (true, false) => MirrorWay::Out,
         (false, true) => MirrorWay::In,
@@ -523,7 +614,7 @@ fn way(ways: Ways) -> MirrorWay {
     }
 }
 
-fn of(state: &State, union: &Union) -> ShownOf {
+pub fn of(state: &State, union: &Union) -> ShownOf {
     let of = &union.of;
     let title = |id: &DocId| state.docs.get(id)?.title.clone();
     let folder = |id| state.folders.get(id).map(|one| one.name.clone());
@@ -614,17 +705,24 @@ fn file(looked: &Looked, doc: &str, at: &Path, act: Act, there: bool) -> ShownFi
 }
 
 /// What is told to who may not read documents: that each waits in each place, the same whatever it says.
-fn unnamed(
+pub fn unnamed(
     looked: &Looked,
+    ground: &Ground<'_>,
     record: &Installed,
     laid: &Laid,
     mine: &BTreeMap<String, &Union>,
 ) -> (Vec<Told>, bool) {
     let due = laid.due.iter();
-    let due = due.map(|one| (&one.mirror, one.id, one.place.as_str()));
+    let due = due.map(|one| {
+        (
+            &one.mirror,
+            Some(one.id).filter(|_| !one.is_new()),
+            one.place.as_str(),
+        )
+    });
     let held = laid.held.iter().filter_map(|one| {
         let (doc, place) = one.doc.zip(one.place.as_deref())?;
-        Some((&one.mirror, doc, place))
+        Some((&one.mirror, Some(doc), place))
     });
     let all: BTreeSet<_> = (due.chain(held))
         .filter(|(mirror, _, _)| mine.contains_key(*mirror))
@@ -632,12 +730,17 @@ fn unnamed(
         .collect();
     let all: Vec<_> = (all.into_iter())
         .filter_map(|(doc, place)| {
+            // A file that is no document yet is told as one more in its place.
+            let of = match doc {
+                Some(doc) => Some(thing(&looked.state, record, &doc.to_string())?),
+                None => None,
+            };
+            let hushed = of.is_none() && !ground.reads_all(&whose(record), place);
             let change = MirrorChange {
-                of: Some(thing(&looked.state, record, &doc.to_string())?),
+                of,
                 to: to(record, place, None, None)?,
                 does: MirrorDoes::Wait,
             };
-            let hushed = false;
             Some(Told { change, hushed })
         })
         .collect();
@@ -647,7 +750,7 @@ fn unnamed(
 
 /// What the plugin is told of it. What only a look at the file says is for who may read there: any other is told that it
 /// waits, whatever is there, and never which ones Tisty had written.
-fn changes(
+pub fn changes(
     looked: &Looked,
     ground: &Ground<'_>,
     record: &Installed,
@@ -657,13 +760,15 @@ fn changes(
 ) -> (Vec<Told>, bool) {
     let by = whose(record);
     let mut all = BTreeMap::new();
-    let mut put = |doc: &str, place: &str, at: &Path, does: Option<MirrorDoes>, there: bool| {
+    let mut put = |doc: &str, (place, came): (&str, bool), at: &Path, does, there: bool| {
         let does = match ground.reads(&by, place) {
             true => does,
             false => Some(MirrorDoes::Wait),
         };
         let root = ground.root(&by, place);
+        // What came may be where the plugin sees nothing, and then only its file is told.
         let of = thing(&looked.state, record, doc);
+        let of = of.map(Some).or_else(|| came.then_some(None));
         let unkept = there && book.row(at).is_none();
         let hushed = unkept && ground.reads(&by, place) && !ground.reads_all(&by, place);
         if let Some(((does, of), to)) =
@@ -674,11 +779,7 @@ fn changes(
             all.insert(
                 key,
                 Told {
-                    change: MirrorChange {
-                        of: Some(of),
-                        to,
-                        does,
-                    },
+                    change: MirrorChange { of, to, does },
                     hushed,
                 },
             );
@@ -689,9 +790,12 @@ fn changes(
         if mine.contains_key(&due.mirror) {
             put(
                 &one.doc,
-                &due.place,
+                (&due.place, due.came()),
                 &one.at,
-                does(one),
+                match does(one) {
+                    Some(MirrorDoes::Change) if due.is_new() => Some(MirrorDoes::Create),
+                    does => does,
+                },
                 one.there.is_some(),
             );
         }
@@ -699,6 +803,7 @@ fn changes(
     for one in &laid.held {
         let known = one.at.as_deref().zip(one.place.as_deref()).zip(one.doc);
         if let Some(((at, place), doc)) = known.filter(|_| mine.contains_key(&one.mirror)) {
+            let place = (place, false);
             put(&doc.to_string(), place, at, Some(MirrorDoes::Wait), false);
         }
     }
@@ -707,7 +812,7 @@ fn changes(
         if let Some((_, _, place)) = from.filter(|(of, key, place)| {
             mine.contains_key(&mirror_of(of, key)) && ground.reads(of, place)
         }) {
-            put(&one.doc, place, &one.at, does(one), false);
+            put(&one.doc, (place, false), &one.at, does(one), false);
         }
     }
     let more = all.len() > MOST_TOLD;
@@ -733,6 +838,7 @@ pub fn plugin_mirrored_yes(
     approved: tauri::State<'_, Approved>,
     id: String,
     sheet: String,
+    lands: Vec<Option<FolderId>>,
 ) -> Answer<MirrorsSet> {
     let record = || approved.record(&id).ok_or_else(|| Refusal::of("stopped"));
     let setting = app.state::<Setting>();
@@ -742,7 +848,8 @@ pub fn plugin_mirrored_yes(
         .get(&id)
         .filter(|one| one.ticket == sheet && one.window == window.label())
         .cloned()
-        .ok_or_else(|| Refusal::of("stopped"))?;
+        .ok_or_else(|| Refusal::of("stopped"))?
+        .landing(lands);
     let record = record()?;
     let still = || approved.record(&id);
     // From the yes on it writes, and closing Tisty waits for that. It never waits for the question.
@@ -801,6 +908,13 @@ fn agreed(
         if !same.eq(asked.were.iter().cloned()) {
             return Err(Refusal::of("mirrorsChanged"));
         }
+        let mut lands = asked.all.iter().zip(&asked.lands);
+        let lands = lands.all(|((_, union), one)| {
+            !union.comes || one.is_some_and(|one| takes(&session.state, record, one))
+        });
+        if !lands {
+            return Err(Refusal::of("mirrorsChanged"));
+        }
         let (at, by) = (Timestamp::now(), session.config.device_id.clone());
         mirroring(&session.state, &by, at, record, &asked.all)
             .and_then(|ops| super::super::store::keep(&mut session, record, DRAWER, at, ops))
@@ -820,7 +934,7 @@ fn agreed(
             std::mem::take(all),
             &book,
             &names,
-            (&asked.all, &asked.roots),
+            (&asked.all, &asked.roots, &asked.lands),
         );
     })
     .map_err(|_| half())?;
@@ -830,4 +944,4 @@ fn agreed(
 
 #[cfg(test)]
 #[path = "setting_test.rs"]
-mod tests;
+pub(crate) mod tests;

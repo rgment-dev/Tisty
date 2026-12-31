@@ -1,4 +1,5 @@
 import type { DocRead, DocWritten, TistyMethods } from "tisty-api";
+import type { HandAt } from "../api/plugins";
 import { draftLanded, draftSetAside, draftTyped, letDraftGo, pageWrites } from "../drafts";
 import { asideWords, letAsideGo, setAside } from "../keptAside";
 import { holds, PATIENCE, queued, within } from "../saving";
@@ -11,14 +12,14 @@ const READ = "docs.get" satisfies keyof TistyMethods;
 const WRITE = "docs.update" satisfies keyof TistyMethods;
 const TEXT_AT_MOST = 500_000;
 
-type Typing = Pick<Press, "at"> & { readonly kind: string };
+type Typing = Pick<Press, "at"> & HandAt;
 
 interface Shown {
   readonly plugin: string;
   readonly doc: string;
   readonly file: string;
   readonly writable: () => boolean;
-  // The type of the sheet, when the person was at it right now.
+  // Where the person is typing, when they were at it right now.
   readonly typed: () => Promise<Typing | undefined>;
 }
 
@@ -127,7 +128,7 @@ export function holdOn(shown: Shown, methods: Record<string, Method>): Hold {
       const on = basis ? basis.print : print;
       try {
         const args = { id: doc, print: on, text: words };
-        const asked = called(plugin, WRITE, args, undefined, typing?.kind);
+        const asked = called(plugin, WRITE, args, undefined, typing && { kind: typing.kind, doc });
         const said = (await within(asked)) as DocWritten;
         over = print;
         print = said.print;

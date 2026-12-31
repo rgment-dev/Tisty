@@ -1,5 +1,6 @@
 //! One round of every mirror of every plugin on this computer, from what stands now.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
@@ -7,18 +8,24 @@ use std::sync::Mutex;
 
 use tisty_core::State;
 use tisty_core::api::documents::docs;
+use tisty_core::api::sharing::veiled::VeilKey;
 use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{
-    self, Act, Book, Desk, Due, Held, Laid, Stood, Union, Unread, Ways, Why, unsigned,
+    self, Act, Book, Desk, Due, Held, Laid, Lands, Shaped, Side, Stood, Thing, Unformed, Union,
+    Unread, Ways, Why, unformed, unsigned,
 };
 use tisty_core::event::Whose;
 use tisty_core::model::{DocId, Kept};
+use tisty_plugin::calls::mirror::ShapeInto;
 use tisty_plugin::record::Installed;
 
-use super::bringing::brought;
+use super::bringing::{May, born, brought, ties};
+use crate::plugin_next::mirror::forming::{Ask, Forms, Wanted};
 use crate::plugin_next::mirror::here::{Ground as Judge, named};
-use crate::plugin_next::mirror::{folder_seen, needs, reached};
+use crate::plugin_next::mirror::shape::Unshaped;
+use crate::plugin_next::mirror::{folder_seen, found, keeps, needs, reached};
 use crate::plugin_placed::standing::Here as Computer;
+use crate::plugin_synced::whose;
 use crate::session::{Aside, Reads};
 use crate::viewing::Stirred;
 use crate::{Session, held};
@@ -41,6 +48,10 @@ pub struct Ground<'a> {
     pub standing: &'a dyn Fn(&Whose) -> Option<Installed>,
     /// Told of each document that took words from outside, for whoever has it open.
     pub wrote: &'a dyn Fn(Stirred),
+    /// What the plugins turned already, kept from one round to the next.
+    pub forms: &'a RefCell<Forms>,
+    /// Asks the page of a plugin for the shape of a piece.
+    pub ask: Ask<'a>,
 }
 
 impl Ground<'_> {
@@ -75,6 +86,8 @@ pub enum Ran {
 pub struct Told {
     /// The book is not as it was, so whoever shows it reads it again.
     pub noted: bool,
+    /// Its plugin turned something meanwhile, so another round has more to do right away.
+    pub again: bool,
     /// Whose mirrors could not be put in order, so they stand still.
     pub unready: BTreeSet<String>,
     pub stood: Vec<Stood>,
@@ -85,6 +98,12 @@ pub struct Told {
     pub did: BTreeSet<String>,
     /// The folders to listen to, and in each the files that count.
     pub files: BTreeMap<PathBuf, Vec<PathBuf>>,
+    /// Those where whatever file there is counts, though it is new.
+    pub open: BTreeMap<PathBuf, Vec<PathBuf>>,
+    /// Whether some file became a document.
+    pub born: bool,
+    /// Whether some file is still being written, so another look is due soon.
+    pub soon: bool,
 }
 
 pub type Waits = BTreeMap<String, BTreeSet<String>>;
@@ -93,13 +112,17 @@ struct Owner {
     whose: Whose,
     union: Union,
     print: String,
+    /// Where what it brings goes.
+    lands: Option<Lands>,
 }
 
 type Owners = BTreeMap<String, Owner>;
 
-fn owners(state: &State) -> Owners {
+fn owners(state: &State, book: &Book) -> Owners {
     let set = state.mirrors().filter_map(|one| {
+        let grant = book.granted(&one.name(), &one.print());
         let owner = Owner {
+            lands: grant.and_then(|one| one.lands),
             whose: one.whose.clone(),
             print: one.print(),
             union: one.union.clone()?,
@@ -115,7 +138,7 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         return Ran::Nothing;
     }
     let home = seen.paths().mirrors();
-    let _turn = match turn(&home) {
+    let alone = match turn(&home) {
         Ok(turn) => turn,
         Err(TryLockError::WouldBlock) => return Ran::Busy,
         Err(TryLockError::Error(_)) => return Ran::Stuck(Stuck::Unread),
@@ -132,7 +155,7 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         Err(Unread::Newer) => return Ran::Stuck(Stuck::Newer),
         Err(_) => return Ran::Stuck(Stuck::Unread),
     };
-    let owners = owners(seen.state());
+    let owners = owners(seen.state(), &book);
     let whose: BTreeSet<&Whose> = owners.values().map(|one| &one.whose).collect();
     let records: Vec<Installed> = whose.into_iter().filter_map(ground.standing).collect();
     let laid = ground.looks(|on| {
@@ -153,6 +176,20 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         .collect();
     laid.stand_still(&kept, &book);
     let things: Vec<_> = laid.due.iter().map(Due::thing).collect();
+    let lacking = unformed(&book, &things);
+    let wanted = wanted(&seen, &records, &lacking);
+    let forms = ground.forms.borrow();
+    let known = forms.of(&wanted);
+    // With what its plugin gave already, and one with nothing yet waits.
+    let things: Vec<_> = (things.iter())
+        .map(|one| Thing {
+            shaped: one.shaped.map(|shaped| Shaped {
+                formed: known.get(&(one.from, one.at.as_path())).copied(),
+                ..shaped
+            }),
+            ..one.clone()
+        })
+        .collect();
     let roots = things
         .iter()
         .map(|one| (one.from.to_owned(), one.root.to_owned()))
@@ -169,11 +206,29 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         roots,
         ways,
         last: None,
+        born: false,
     };
     let stood = mirror::round(&home, &mut book, &things, &mut table);
+    let born = table.born;
     let did = did(&owners, &laid.due, &stood);
+    let soon = laid.due.iter().zip(&stood).any(|(due, one)| {
+        due.came() && one.act == Act::Wait(Why::Moving) && mirror::settling(due.at())
+    });
     let files = heard(things.iter().map(|one| (one.root, &*one.at, one.plain)));
+    drop(known);
+    drop(forms);
+    // Asking takes long, so nobody else waits for this round meanwhile.
+    drop(alone);
+    let table = RefCell::new(table);
+    // The person may take any of them away while others are asked for.
+    let ask: Ask<'_> = &|one, piece| {
+        let still = table.borrow_mut().stands(one.from, one.id, &one.at);
+        still.map_err(|_| Unshaped::Withdrawn)?;
+        (ground.ask)(one, piece)
+    };
+    let again = ground.forms.borrow_mut().turn(&wanted, ask).again;
     Ran::Done(Told {
+        again,
         noted: before.is_ok_and(|before| before != book),
         unready: (owners.iter())
             .filter(|(name, _)| unready.contains(*name) || waits.contains(*name))
@@ -184,7 +239,63 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         stood,
         held: laid.held,
         files,
+        open: laid.open,
+        born,
+        soon,
     })
+}
+
+/// What the pages of the plugins are to be asked for. One that cannot be named to its plugin waits.
+fn wanted<'a>(
+    seen: &'a Aside,
+    records: &'a [Installed],
+    lacking: &[Unformed<'a>],
+) -> Vec<Wanted<'a>> {
+    if lacking.is_empty() {
+        return Vec::new();
+    }
+    let Ok(key) = VeilKey::here(&seen.paths().private()) else {
+        return Vec::new();
+    };
+    let all = lacking.iter().filter_map(|one| {
+        let thing = one.thing;
+        let (by, mirror, place) = unsigned(thing.from)?;
+        let record = records.iter().find(|one| whose(one) == by)?;
+        let kept = (thing.doc.parse::<DocId>().ok()).and_then(|id| seen.state().docs.get(&id));
+        let file = thing.at.strip_prefix(thing.root).ok()?;
+        let file = file.to_str()?.replace('\\', "/");
+        // Each plugin and each file have marks of their own, so none says what two of them share.
+        let about = format!("{}\0mirror\0{}\0{file}", record.id, thing.from);
+        Some(Wanted {
+            from: thing.from,
+            record,
+            mirror,
+            place,
+            file,
+            root: thing.root,
+            at: thing.at.clone(),
+            doc: match (one.from, kept) {
+                (_, Some(kept)) => &kept.file,
+                // A file that is no document yet.
+                (Side::File, None) => "",
+                (Side::Doc, None) => return None,
+            },
+            id: thing.doc,
+            words: thing.words,
+            into: match one.from {
+                Side::Doc => ShapeInto::File,
+                Side::File => ShapeInto::Markdown,
+            },
+            cut: thing.shaped?.cut,
+            seal: key.seal(about),
+        })
+    });
+    all.collect()
+}
+
+/// When the file was last written: one that waits is told again each time somebody writes in it.
+fn written(at: &Path) -> Option<std::time::SystemTime> {
+    std::fs::metadata(at).and_then(|one| one.modified()).ok()
 }
 
 fn waiting(owners: &Owners, laid: &Laid, stood: &[Stood]) -> Waits {
@@ -193,7 +304,12 @@ fn waiting(owners: &Owners, laid: &Laid, stood: &[Stood]) -> Waits {
         .collect();
     let files = laid.due.iter().zip(stood).filter_map(|(due, one)| {
         let waits = matches!(one.act, Act::Wait(_));
-        waits.then(|| (&due.mirror, format!("{}{one:?}", due.from())))
+        waits.then(|| {
+            (
+                &due.mirror,
+                format!("{}{one:?}{:?}", due.from(), written(&one.at)),
+            )
+        })
     });
     let held = laid
         .held
@@ -256,6 +372,7 @@ struct Table<'a> {
     ways: BTreeMap<(String, String, PathBuf), Ways>,
     /// The mirror and place last let go on, and the file: the words that come right after are through it.
     last: Option<(String, PathBuf)>,
+    born: bool,
 }
 
 impl Table<'_> {
@@ -267,6 +384,17 @@ impl Table<'_> {
             out: true,
             back: false,
         })
+    }
+
+    fn owner(&self, from: &str) -> Option<&Owner> {
+        let (by, key, _) = unsigned(from)?;
+        self.owners.get(&mirror::named(&by, key))
+    }
+
+    /// Where a document of that mirror comes to, when it came from its file or is to come.
+    fn comes(&self, from: &str) -> Option<Option<Lands>> {
+        let owner = self.owner(from)?;
+        owner.union.comes.then_some(owner.lands)
     }
 
     /// The plugin that keeps this file, once all that let it be laid still holds.
@@ -313,11 +441,22 @@ impl Desk for Table<'_> {
             let may = |one: &str| reached(&state, &record, kept, one);
             !state.held_away(kept) && needs(ways).all(may)
         };
-        if !kept.is_some_and(still) {
+        let goes = match (self.comes(from), kept) {
+            (None, kept) => kept.is_some_and(still),
+            (Some(_), Some(kept)) => !state.held_away(kept) && keeps(&state, &record, kept),
+            (Some(lands), None) => lands.is_some_and(|one| found::takes(&state, &record, one)),
+        };
+        if !goes {
             return Err(Why::Moving);
         }
         self.last = Some((from.to_owned(), at.to_owned()));
         Ok(())
+    }
+
+    fn named(&self, doc: &str) -> Option<String> {
+        let id = doc.parse::<DocId>().ok()?;
+        let now = held(self.ground.session);
+        now.state.docs.get(&id).map(|kept| kept.file.clone())
     }
 
     fn bring(&mut self, doc: &str, was: &str, words: &str) -> Result<(), Why> {
@@ -325,7 +464,25 @@ impl Desk for Table<'_> {
         let record = self.record(&from, &at, self.ways(&from, doc, &at))?;
         let id = doc.parse::<DocId>().map_err(|_| Why::Failed)?;
         let will = docs::settled(words);
-        let stirred = brought(self.ground.session, &record, id, &from, was, &will)?;
+        let session = self.ground.session;
+        let comes = self.comes(&from);
+        if let Some(lands) = comes
+            && !held(session).state.docs.contains_key(&id)
+        {
+            let lands = lands.ok_or(Why::Unagreed)?;
+            born(session, &record, (id, &from), lands, &will)?;
+            self.born = true;
+            return Ok(());
+        }
+        // One that only comes in is tied to nothing by its file, neither at first nor later.
+        if comes.is_some() && ties(was) != ties(&will) {
+            return Err(Why::Barred);
+        }
+        let may: May<'_> = match comes.is_some() {
+            true => &keeps,
+            false => &|state, record, kept| reached(state, record, kept, "mirror.in"),
+        };
+        let stirred = brought(session, &record, id, (&from, may), was, &will)?;
         (self.ground.wrote)(stirred);
         Ok(())
     }

@@ -5,7 +5,7 @@ use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text, Who};
 use crate::calls::things::Outcome;
 use crate::calls::things::told::{
-    BARRED, BEHIND, CHANGED, DENIED, DOC, ID, INVALID, MISSING, NEXT, NO_CLICK,
+    BARRED, BUSY, CHANGED, DENIED, DOC, FULL, ID, INVALID, MISSING, NEXT, NO_CLICK,
 };
 
 fn thing(said: serde_json::Value) -> Thing {
@@ -19,7 +19,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
     made.method::<MirrorPause>()?;
     made.method::<MirrorDrop>()?;
     made.method::<MirrorShape>()?;
-    Ok(())
+    super::aside::told::all(made)
 }
 
 impl Described for MirrorSet {
@@ -106,7 +106,7 @@ impl Described for MirrorSet {
 impl Described for MirrorList {
     const TEXT: Text = Text {
         summary: "Lists what the plugin's mirrors keep in step, and how each thing stands.",
-        description: "Each comes with the worst of its files, why, and what can be done, in the person's language. How a file stands, when it changed and what was left behind are told only where the plugin has mirror.in or files.read. A mirror with nothing to keep is told too, on its own. When two documents go to one file, neither is written until the person chooses, with reviews.open, and their choice is kept on that computer.",
+        description: "Each comes with the worst of its files, why, and what can be done, in the person's language. How a file stands, when it changed and what was left behind are told only where the plugin has mirror.in or files.read. A mirror with nothing to keep is told too, on its own. When two documents go to one file, neither is written.",
         result: "mirrors",
         refusals: &[DENIED, INVALID, MISSING],
         limits: &[],
@@ -188,9 +188,9 @@ impl Described for MirrorList {
 impl Described for MirrorRun {
     const TEXT: Text = Text {
         summary: "Looks at the mirrors and brings them up to date now.",
-        description: "Tisty already does it by itself soon after something changes.",
+        description: "Tisty already does it by itself soon after something changes, and this does what it would do and nothing else: what is paused stays paused, and what waits for the person goes on waiting and is told so. It is told of the plugin's own mirrors, or of the one and the thing it names. One round at a time, and one every two seconds.",
         result: "ran",
-        refusals: &[DENIED, INVALID, MISSING, BARRED, BEHIND],
+        refusals: &[DENIED, INVALID, MISSING, BUSY, FULL],
         limits: &[],
         ..NEXT
     };
@@ -242,10 +242,20 @@ impl Described for MirrorPause {
 
 impl Described for MirrorDrop {
     const TEXT: Text = Text {
-        summary: "Undoes a mirror, or takes away the files of one thing. They go only if the person agrees.",
+        summary: "Undoes a mirror, or takes away the files of one thing or of one place, only if the person agrees.",
         description: "What it kept in Tisty stays, and so does a file somebody changed since Tisty wrote it. With of or place, the mirror goes on for all the rest, and mirror.pause brings back what was let go.",
         result: "dropped",
-        refusals: &[DENIED, INVALID, MISSING, BARRED, CHANGED],
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            (
+                Refused::Unfit,
+                "The mirror only brings what its files say, so they are not its to take away.",
+            ),
+            CHANGED,
+            BUSY,
+        ],
         limits: &[],
         ..NEXT
     };
@@ -266,10 +276,10 @@ impl Described for MirrorDrop {
                 name: "The file of one document goes",
                 args: json!({ "mirror": "notes", "of": { "doc": DOC }, "place": "inbox", "remove": true }),
                 value: Settled {
-                    answer: Outcome::Waiting,
+                    answer: Outcome::Done,
                     things: vec![],
                     print: None,
-                    review: Some("r-41".to_owned()),
+                    review: None,
                 },
             },
         ]
@@ -289,6 +299,8 @@ impl Described for MirrorShape {
         limits: &[
             ("timeoutMs", SHAPED_WITHIN_MS),
             ("textCharacters", LONGEST_SHAPED as u64),
+            ("items", MOST_SHAPED as u64),
+            ("keyCharacters", LONGEST_SHAPED_KEY as u64),
         ],
         ..NEXT
     };

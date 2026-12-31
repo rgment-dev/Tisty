@@ -178,6 +178,11 @@ pub(crate) fn read(private: &Path, id: &str) -> Result<Places, Refused> {
     }
 }
 
+/// The places a plugin was given for good. None of those for one time alone is among them.
+pub fn lasting(private: &Path, id: &str) -> Result<Places, Refused> {
+    read(private, id)
+}
+
 fn changed<T>(
     private: &Path,
     id: &str,
@@ -201,6 +206,7 @@ fn changed<T>(
 /// A removed plugin takes with it what the person chose for it, and their yes to what it kept there: another one with its
 /// id finds nothing.
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
+    crate::plugin_passing::kept::forget(private, id)?;
     ungranted(private, id, None)?;
     let _one = locked(&WRITING);
     TURNS.fetch_add(1, Ordering::AcqRel);
@@ -608,6 +614,12 @@ fn all_of(
     Ok((read(private, id)?, once))
 }
 
+/// Whether the plugin keeps that place, and has it for more than this once.
+pub fn stays(app: &tauri::AppHandle, id: &str, place: &str) -> bool {
+    let (private, _) = session_of(app);
+    read(&private, id).is_ok_and(|all| all.get(place).is_some())
+}
+
 /// What places.ask looks up before the person is shown anything. The window asks them, and says what they chose.
 pub fn ask(
     app: &tauri::AppHandle,
@@ -642,6 +654,24 @@ pub fn list(
     Ok(Listed::whole(all.ok_or(Refused::Failed)?))
 }
 
+/// The place of that name the person chose for good, when it may do all of that in it.
+pub fn lasting(
+    private: &Path,
+    record: &Installed,
+    uses: &[PlaceUse],
+    place: &str,
+) -> Result<Placed, Refused> {
+    let one = read(private, &record.id)?
+        .get(place)
+        .cloned()
+        .ok_or(Refused::Missing)?;
+    may(record, uses, one.kind, false)?;
+    match uses.iter().all(|all| one.uses.contains(all)) {
+        true => Ok(one),
+        false => Err(Refused::Unapproved),
+    }
+}
+
 /// The place of that name the person let the plugin read, for good or for this time.
 pub fn to_read(
     app: &tauri::AppHandle,
@@ -652,6 +682,21 @@ pub fn to_read(
     let (private, _) = session_of(app);
     let (kept, for_once) = all_of(app, &private, &record.id, window)?;
     readable(record, &kept, &for_once, place)
+}
+
+/// The places the person chose for this time on that window.
+pub fn for_once(app: &tauri::AppHandle, window: &str, id: &str) -> Places {
+    app.state::<Placing>().for_once(id, window)
+}
+
+/// The same as `to_read`, for whoever has the ones chosen for this time.
+pub fn to_read_among(
+    private: &Path,
+    record: &Installed,
+    for_once: &Places,
+    place: &str,
+) -> Result<Placed, Refused> {
+    readable(record, &read(private, &record.id)?, for_once, place)
 }
 
 fn readable(
@@ -830,6 +875,9 @@ pub fn plugin_placed_yes(
     .map_err(told)?;
     // What waited for a folder goes to it now.
     crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Look);
+    if !asked.once {
+        crate::plugin_next::scripts::places_changed(&app, &id)?;
+    }
     locked(&placing.sheets).remove(&id);
     live::moved(&app, PLACES, Some(&id));
     on_this_computer(|here| {
@@ -961,6 +1009,58 @@ fn whereabouts(
     (led.starts_with(&real) && !here.barred(&led, kind)).then(|| standing::shown(&within(&one.at)))
 }
 
+/// A file as the plugin itself could name it, or nothing when it stands in no place it was given to read.
+fn named_in(
+    here: &Here<'_>,
+    record: &Installed,
+    (one, once): (&Placed, bool),
+    at: &Path,
+) -> Option<Inside> {
+    let inside = |at: &Path| -> Option<Inside> {
+        let steps = at.strip_prefix(&one.at).ok()?.components();
+        let steps: Vec<_> = steps
+            .map(|step| step.as_os_str().to_string_lossy())
+            .collect();
+        serde_json::from_value(steps.join("/").into()).ok()
+    };
+    let file = inside(at)?;
+    // One not there yet is told as the nearest folder above it that is.
+    let there = at
+        .ancestors()
+        .find(|up| std::fs::symlink_metadata(up).is_ok())?;
+    let seen = match there == one.at {
+        true => whereabouts(here, record, (one, once), None),
+        false => whereabouts(here, record, (one, once), Some(&inside(there)?)),
+    };
+    seen.map(|_| file)
+}
+
+/// Of those files, each the plugin sees, by its place and its path in it.
+pub(crate) fn seen_among(
+    app: &tauri::AppHandle,
+    window: &str,
+    record: &Installed,
+    all: &[PathBuf],
+) -> Vec<(String, Inside)> {
+    let (private, _) = session_of(app);
+    let Ok((kept, once)) = all_of(app, &private, &record.id, window) else {
+        return Vec::new();
+    };
+    let places = || {
+        let lasting = kept.iter().map(|one| (one, false));
+        lasting.chain(once.iter().map(|one| (one, true)))
+    };
+    let seen = on_this_computer(|here| {
+        let named = |at: &PathBuf| {
+            places().find_map(|(one, once)| {
+                Some((one.id.clone(), named_in(here, record, (one, once), at)?))
+            })
+        };
+        all.iter().filter_map(named).collect()
+    });
+    seen.unwrap_or_default()
+}
+
 /// In the place that lasts, or in the one of the same name for once when that one gives none.
 fn led_to(
     here: &Here<'_>,
@@ -974,6 +1074,23 @@ fn led_to(
         .find_map(|(all, once)| whereabouts(here, record, (all.get(place)?, once), file))
 }
 
+fn pointed(
+    (window, app): (&tauri::WebviewWindow, &tauri::AppHandle),
+    approved: &Approved,
+    (id, place, file): (&str, &str, Option<String>),
+) -> Answer<Option<String>> {
+    let record = approved.record(id).ok_or_else(|| Refusal::of("stopped"))?;
+    let file: Option<Inside> = file
+        .map(|one| serde_json::from_value(one.into()))
+        .transpose()
+        .map_err(|_| Refusal::of("invalid"))?;
+    let (private, _) = session_of(app);
+    let (kept, once) =
+        all_of(app, &private, id, window.label()).map_err(|_| Refusal::of("failed"))?;
+    on_this_computer(|here| led_to(here, &record, (&kept, &once), place, file.as_ref()))
+        .ok_or_else(|| Refusal::of("failed"))
+}
+
 /// The whole path of one file of a place, which Tisty's window copies and the plugin is never told.
 #[tauri::command(async)]
 pub fn plugin_placed_at(
@@ -984,16 +1101,22 @@ pub fn plugin_placed_at(
     place: String,
     file: Option<String>,
 ) -> Answer<Option<String>> {
-    let record = approved.record(&id).ok_or_else(|| Refusal::of("stopped"))?;
-    let file: Option<Inside> = file
-        .map(|one| serde_json::from_value(one.into()))
-        .transpose()
-        .map_err(|_| Refusal::of("invalid"))?;
-    let (private, _) = session_of(&app);
-    let (kept, once) =
-        all_of(&app, &private, &id, window.label()).map_err(|_| Refusal::of("failed"))?;
-    on_this_computer(|here| led_to(here, &record, (&kept, &once), &place, file.as_ref()))
-        .ok_or_else(|| Refusal::of("failed"))
+    pointed((&window, &app), &approved, (&id, &place, file))
+}
+
+/// Shows it in the folder it is in, picked out and never opened. Looked for again, since it may not be there any more.
+#[tauri::command(async)]
+pub fn plugin_placed_show(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    place: String,
+    file: Option<String>,
+) -> Answer<()> {
+    let at = pointed((&window, &app), &approved, (&id, &place, file))?;
+    let at = at.ok_or_else(|| Refusal::of("gone"))?;
+    crate::show(Path::new(&at), &at)
 }
 
 /// One place as the person sees it in Settings.
@@ -1042,7 +1165,11 @@ pub fn plugin_placed_forget(app: tauri::AppHandle, id: String, place: String) ->
     taken_away(&private, &id, &place).map_err(|_| Refusal::of("unwritable"))?;
     crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Look);
     live::moved(&app, PLACES, Some(&id));
-    Ok(())
+    // What was said of the passwords in it goes with it.
+    let place = crate::plugin_files::source_of(&place);
+    crate::plugin_passing::kept::let_go(&private, &id, &place, None)
+        .map_err(|_| Refusal::of("unwritable"))?;
+    crate::plugin_next::scripts::places_changed(&app, &id)
 }
 
 /// The page that asked is gone, and with it what was for one time alone.

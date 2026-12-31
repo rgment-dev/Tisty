@@ -1,13 +1,12 @@
-import { Fragment } from "react";
-import type { MirrorFile, MirrorOf, MirrorPlace, MirrorShown } from "../api/pluginMirrors";
+import { Fragment, useState } from "react";
+import type { MirrorFile, MirrorLands, MirrorPlace, MirrorShown } from "../api/pluginMirrors";
 import { fill, perCount, t } from "../locales";
 import type { MirrorsAsked } from "../plugins/asking";
 import { Answers, type Asking, Trouble, useAnswer } from "./AskingParts";
 import Modal from "./Modal";
+import { MIRROR_WAYS, mirrorLimits, titled } from "./mirrorWords";
 import PathSaid from "./PathSaid";
 import { plainToSee } from "./unseen";
-
-const WAYS = { out: "pluginMirrorOut", in: "pluginMirrorIn", both: "pluginMirrorBoth" } as const;
 
 const DOES = {
   makes: "pluginMirrorMakes",
@@ -21,25 +20,14 @@ const DOES = {
 
 const TAKEN = { obeyed: "pluginMirrorObeyed", runnable: "pluginMirrorRuns" } as const;
 
-const listed = (all: readonly string[]) => all.map(plainToSee).join(", ");
-
-const titled = (title: string | null) => (title ? plainToSee(title) : t("untitledDoc"));
-
-// Every limit is said, or the person would take it for more than it is.
-function limits(of: MirrorOf): string[] {
-  const all: string[] = [];
-  if (of.folder) all.push(fill("pluginMirrorFolder", titled(of.folder.title)));
-  if (of.under) all.push(fill("pluginMirrorUnder", titled(of.under.title)));
-  if (of.kinds.length > 0) all.push(fill("pluginMirrorKinds", listed(of.kinds)));
-  if (of.tags.length > 0) all.push(fill("pluginMirrorTags", listed(of.tags)));
-  for (const [name, says] of Object.entries(of.fields))
-    all.push(fill("pluginMirrorField", plainToSee(name), listed([says].flat())));
-  if (of.madeHere) all.push(t("pluginMirrorMadeHere"));
-  if (of.computers) all.push(t("pluginMirrorComputers"));
-  return all;
-}
-
 function Which({ one }: { one: MirrorShown }) {
+  if (one.lands)
+    return (
+      <>
+        <p>{perCount("pluginMirrorComes", one.docs)}</p>
+        <p className="mt-1 text-[11.5px] text-soft">{t("pluginMirrorComesWhy")}</p>
+      </>
+    );
   if (one.of.titles.length > 0)
     return (
       <p>
@@ -50,7 +38,7 @@ function Which({ one }: { one: MirrorShown }) {
     <>
       <p>{perCount("pluginMirrorEvery", one.docs)}</p>
       <ul className="mt-1 list-disc pl-5 text-soft">
-        {limits(one.of).map((said) => (
+        {mirrorLimits(one.of).map((said) => (
           <li key={said}>{said}</li>
         ))}
       </ul>
@@ -86,7 +74,12 @@ function Place({ one, mirror }: { one: MirrorPlace; mirror: MirrorShown }) {
       )}
       {one.to.map(({ path, head }) => (
         <Fragment key={path}>
-          {every && (
+          {mirror.lands && path && (
+            <span className="block text-[11.5px] text-soft">
+              {t("pluginMirrorInside")} <PathSaid at={path} />
+            </span>
+          )}
+          {every && !mirror.lands && (
             <span className="block text-[11.5px] text-soft">
               {t("pluginMirrorPath")}{" "}
               <PathSaid at={path.split("{title}").join(`{${t("pluginMirrorTitle")}}`)} />
@@ -99,24 +92,72 @@ function Place({ one, mirror }: { one: MirrorPlace; mirror: MirrorShown }) {
   );
 }
 
-function File({ one }: { one: MirrorFile }) {
+function File({ one, comes }: { one: MirrorFile; comes: boolean }) {
   return (
     <li className="py-1.5">
       <PathSaid at={one.at} />
       <span className="block text-soft">
-        {titled(one.title)} · {one.said ?? t(DOES[one.does])}
+        {!(comes && one.title === null) && `${titled(one.title)} · `}
+        {one.said ?? t(DOES[one.does])}
       </span>
       {one.taken && <span className="block text-hue-amber">{t(TAKEN[one.taken])}</span>}
     </li>
   );
 }
 
-function Mirror({ one }: { one: MirrorShown }) {
+// Chosen by the person each time it is new: what comes may be a lot, and it stays where it is put.
+const ROOT = "~root";
+const UNCHOSEN = "";
+
+const chosenIn = ({ lands }: MirrorShown): string => {
+  if (!lands?.chosen) return UNCHOSEN;
+  return lands.chosen.folder ?? ROOT;
+};
+
+interface LandsProps {
+  readonly lands: MirrorLands;
+  readonly picked: string;
+  readonly onPick: (folder: string) => void;
+}
+
+function Lands({ lands, picked, onPick }: LandsProps) {
+  if (!lands.root && lands.folders.length === 0)
+    return <p className="mt-3 text-hue-amber">{t("pluginMirrorLandsNone")}</p>;
+  return (
+    <label className="mt-3 flex items-center gap-2">
+      {t("pluginMirrorLands")}
+      <select
+        value={picked}
+        onChange={(event) => onPick(event.target.value)}
+        className="min-w-0 flex-1 rounded-md border border-line bg-bg px-1.5 py-0.5 text-[12.5px]"
+      >
+        <option value={UNCHOSEN} disabled>
+          {t("pluginScopePick")}
+        </option>
+        {lands.root && <option value={ROOT}>{t("unfiled")}</option>}
+        {lands.folders.map((folder) => (
+          <option key={folder.id} value={folder.id}>
+            {plainToSee(folder.path)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+interface MirrorProps {
+  readonly one: MirrorShown;
+  readonly picked: string;
+  readonly onPick: (folder: string) => void;
+}
+
+function Mirror({ one, picked, onPick }: MirrorProps) {
   const { was, some, more } = one;
   const asks = one.asks.out || one.asks.back;
   return (
     <section className="mt-4 border-hair text-[12.5px] leading-relaxed text-ink [&+&]:border-t [&+&]:pt-4">
-      <p>{t(WAYS[one.way])}</p>
+      <p>{t(MIRROR_WAYS[one.way])}</p>
+      {one.shaped && <p className="mt-1">{t("pluginMirrorShaped")}</p>}
       <div className="mt-2">
         <Which one={one} />
       </div>
@@ -150,11 +191,16 @@ function Mirror({ one }: { one: MirrorShown }) {
           </ul>
         </div>
       )}
+      {one.lands && <Lands lands={one.lands} picked={picked} onPick={onPick} />}
       <h3 className="mt-3 text-[11.5px] text-soft">{perCount("pluginMirrorFiles", one.files)}</h3>
       {some.length > 0 && (
         <ul className="mt-1 max-h-56 overflow-auto rounded-[10px] border border-hair px-3 py-1 text-[11.5px]">
           {some.map((file) => (
-            <File key={`${file.at} ${file.title} ${file.does}`} one={file} />
+            <File
+              key={`${file.at} ${file.title} ${file.does}`}
+              one={file}
+              comes={one.lands !== null}
+            />
           ))}
           {more > 0 && <li className="py-1.5 text-soft">{perCount("pluginMirrorMore", more)}</li>}
         </ul>
@@ -171,6 +217,10 @@ function Mirror({ one }: { one: MirrorShown }) {
 export default function MirrorsAsking({ asked, question }: Asking<MirrorsAsked>) {
   const answer = useAnswer(question);
   const { mirrors } = asked.shown;
+  const [picked, setPicked] = useState(() => mirrors.map(chosenIn));
+  const brings = mirrors.some((one) => one.lands);
+  const unpicked = mirrors.some((one, n) => one.lands && picked[n] === UNCHOSEN);
+  const marked = brings ? picked.map((folder) => (folder === ROOT ? "" : folder)) : [];
   const again = mirrors.some((one) => one.was);
   const out = mirrors.some((one) => one.way !== "in");
   return (
@@ -182,13 +232,25 @@ export default function MirrorsAsking({ asked, question }: Asking<MirrorsAsked>)
       foot={
         <>
           <Trouble said={answer.trouble} foot />
-          <Answers answer={answer} yes={t("pluginMirrorsYes")} no={t("cancel")} foot />
+          <Answers
+            answer={answer}
+            yes={t("pluginMirrorsYes")}
+            no={t("cancel")}
+            marked={marked}
+            unread={unpicked}
+            foot
+          />
         </>
       }
     >
       {mirrors.map((one, n) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: they come in the order asked and never move.
-        <Mirror key={n} one={one} />
+        <Mirror
+          // biome-ignore lint/suspicious/noArrayIndexKey: they come in the order asked and never move.
+          key={n}
+          one={one}
+          picked={picked[n] ?? UNCHOSEN}
+          onPick={(folder) => setPicked((was) => was.map((it, at) => (at === n ? folder : it)))}
+        />
       ))}
       <p className="mt-3 text-[11.5px] leading-relaxed text-faint">
         {out && `${t("pluginMirrorsYours")} `}

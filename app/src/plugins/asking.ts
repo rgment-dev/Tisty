@@ -7,13 +7,15 @@ import type {
   HookTools,
   Lacks,
 } from "tisty-api";
+import type { WaitingShown } from "../api/clashes";
 import type { AgentChange, Drafted, DraftWhom, Line } from "../api/linkedFiles";
 import type { AccountSite } from "../api/pluginAccounts";
 import type { SiteLooked } from "../api/pluginGivenSites";
-import type { MirrorsShown } from "../api/pluginMirrors";
+import type { MirrorsShown, MirrorUndone } from "../api/pluginMirrors";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { PlaceOffer, PlacesShown } from "../api/pluginPlaces";
 import type { ScriptShown } from "../api/pluginScripts";
+import type { RunWorks, WhichPermission } from "../api/plugins";
 import type { ReviewShown } from "../api/reviews";
 import { BridgeRefusal } from "./bridge";
 import type { ReviewLeaning } from "./next/types";
@@ -51,6 +53,13 @@ export interface MirrorsAsked {
   readonly kind: "mirrors";
   readonly plugin: string;
   readonly shown: MirrorsShown;
+}
+
+/** What a plugin wants Tisty to keep in step no more, and the files it would take away with it. */
+export interface MirrorUndoneAsked {
+  readonly kind: "undone";
+  readonly plugin: string;
+  readonly shown: MirrorUndone;
 }
 
 /** An address a plugin wants to connect to; `look` tells where the one the person wrote leads. */
@@ -92,7 +101,11 @@ export interface WriteAsked {
     | "keeps"
     | "theirs"
     | "strikes"
-    | "returns";
+    | "returns"
+    // A piece the person wrote goes out of its file, back where it was, or where a new one would go.
+    | "asides"
+    | "gives"
+    | "givesElsewhere";
   // Empty for what a document of Tisty would lose.
   readonly at: string;
   readonly title: string | null;
@@ -109,7 +122,7 @@ export interface WriteAsked {
 }
 
 // A script to run once on this computer, whole.
-export interface ProcessAsked {
+export interface ProcessAsked extends RunWorks {
   readonly kind: "process";
   readonly plugin: string;
   readonly name: string;
@@ -120,6 +133,9 @@ export interface ProcessAsked {
   readonly seconds: number;
   // Set for a hook the person tries: it is a script of theirs, run here or in a WSL distribution.
   readonly hook?: { readonly distro: string | null };
+  // What it reads from its standard input.
+  readonly input?: string | null;
+  readonly secretInInput?: boolean;
 }
 
 /** Scripts that other programs may run from then on, whenever they want. */
@@ -134,7 +150,10 @@ export interface TogetherAsked {
   readonly plugin: string;
   readonly files: readonly ({
     readonly ticket: string;
-    readonly does: Exclude<WriteAsked["does"], "keeps" | "theirs" | "strikes" | "returns">;
+    readonly does: Exclude<
+      WriteAsked["does"],
+      "keeps" | "theirs" | "strikes" | "returns" | "asides" | "gives" | "givesElsewhere"
+    >;
   } & Omit<WriteAsked, "kind" | "plugin" | "does">)[];
 }
 
@@ -163,7 +182,14 @@ export interface AgentsAsked {
     | "replaces"
     | "heads"
     | "retimes"
-    | "gives";
+    | "gives"
+    | "words"
+    | "goesHere"
+    | "goesAll"
+    | "goesOut"
+    | "founds"
+    | "foundsHook"
+    | "adds";
   readonly title: string | null;
   // Every skill it gives at once; none for any other change, which names its own in title.
   readonly titles: readonly string[];
@@ -176,7 +202,11 @@ export interface AgentsAsked {
   // Whether the other computers take the change too.
   readonly everywhere: boolean;
   readonly rule: Omit<WriteAsked, "kind" | "plugin"> | null;
+  // The headers of each document a call would change, as they are and as they would be.
+  readonly docs?: readonly Omit<WriteAsked, "kind" | "plugin">[];
   readonly files: readonly ({ readonly assistant: string } & Omit<WriteAsked, "kind" | "plugin">)[];
+  // It talks or talked with an agent, so what it asks may come from one.
+  readonly talks?: boolean;
 }
 
 // Why an agent the hook names does not take it.
@@ -247,6 +277,14 @@ export interface DraftAsked {
   settle(whom: DraftWhom | null): Promise<void>;
 }
 
+/** What a mirror keeps waiting: which of two stays, or a yes. */
+export interface ClashAsked {
+  readonly kind: "clash";
+  readonly plugin: string;
+  readonly clash: WaitingShown;
+  readonly leaning: ReviewLeaning | null;
+}
+
 /** What a plugin proposed, for the person to take or leave. */
 export interface ReviewAsked {
   readonly kind: "review";
@@ -284,6 +322,8 @@ export interface PermissionAsked {
   readonly kind: "permission";
   readonly plugin: string;
   readonly lacks: Lacks;
+  /** Which one, when the plugin asks for the same more than once. */
+  readonly which?: WhichPermission;
   readonly folders: readonly string[];
 }
 
@@ -297,6 +337,7 @@ export type Asked = AskedBy &
     | TargetsAsked
     | PlacesAsked
     | MirrorsAsked
+    | MirrorUndoneAsked
     | SiteAsked
     | AccountAsked
     | WriteAsked
@@ -310,6 +351,7 @@ export type Asked = AskedBy &
     | DraftAsked
     | ChangeAsked
     | ReviewAsked
+    | ClashAsked
     | ImportAsked
     | SyncAsked
   );

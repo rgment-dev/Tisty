@@ -474,7 +474,7 @@ fn cleaned(asked: Asked) -> Result<Asked, Refused> {
 }
 
 // What git itself refuses in a branch is what would let a folder pass for one.
-fn branch_named(said: &str) -> Option<String> {
+pub(crate) fn branch_named(said: &str) -> Option<String> {
     let said = said.trim();
     let fits = !said.is_empty()
         && said.len() <= 255

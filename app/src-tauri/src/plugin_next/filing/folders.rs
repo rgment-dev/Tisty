@@ -10,6 +10,7 @@ use tisty_plugin::bridge::{Kind, Target, reaches};
 use tisty_plugin::calls::filing::DocsCreateFolder;
 use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::calls::{Fault, Refused, read};
+use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 
 use super::super::Asked;
@@ -61,6 +62,18 @@ pub fn within(state: &tisty_core::State, record: &Installed, at: Option<FolderId
         kind: Kind::DOC,
     };
     at.is_none_or(|at| state.folders.contains_key(&at)) && reaches(record, OPENS, target)
+}
+
+/// The same of a folder of assistants, which only a permission given over that very place reaches.
+pub fn within_agents(state: &tisty_core::State, record: &Installed, at: FolderId) -> bool {
+    let folders = folders_up(state, Some(at));
+    let target = Target::Doc {
+        folders: &folders,
+        root: Some(Root::Agents),
+        held_back: false,
+        kind: Kind::DOC,
+    };
+    agents::holds_folder(state, at) && reaches(record, OPENS, target)
 }
 
 /// Whether a plugin may put something in it: never in one of an assistant's, nor in one put away.

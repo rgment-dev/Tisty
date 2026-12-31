@@ -48,6 +48,7 @@ pub mod package;
 pub mod permission;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod placed;
+pub mod programs;
 pub mod published;
 pub mod record;
 pub mod runs;
@@ -62,6 +63,8 @@ mod shape;
 pub mod share;
 pub mod sheets;
 pub mod stands;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod tables;
 pub mod targets;
 pub mod theme;
 pub mod trees;
@@ -99,6 +102,8 @@ pub enum Refusal {
     ArchiveUnreadable(String),
     #[error("the .zip holds a link, {0}, and a plugin carries only files")]
     ArchiveLink(String),
+    #[error("the package carries a program, {0}, and a plugin brings only what its page loads")]
+    CarriesProgram(String),
     #[error("the .zip is past the {0} limit")]
     ArchiveTooBig(&'static str),
     #[error("the package has no manifest.json, or it does not match its own entry")]
@@ -370,8 +375,13 @@ pub fn admit_on(
         return Err(Refusal::ReservedId(manifest.id));
     }
     Stated::of(&manifest).fits(here)?;
-    if fences::claims(&manifest.contributes) && !fences::may_claim(provenance) {
-        return Err(Refusal::ReviewedFence(fences::MERMAID));
+    if api::is_next(&manifest.api)
+        && let Some(name) = package.program()
+    {
+        return Err(Refusal::CarriesProgram(name.to_owned()));
+    }
+    if fences::claims(&manifest.contributes) && !fences::may_claim(provenance, &manifest.api) {
+        return Err(fences::unclaimed());
     }
     let guides = guides(&manifest, package)?;
     let locales = locale::read(&manifest, package)?;

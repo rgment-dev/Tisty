@@ -354,6 +354,15 @@ pub struct FolderCard {
         )
     )]
     pub shown: bool,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Whose computer it is for, or null when it is not one of assistants.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub computer: Option<FolderOf>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -382,6 +391,37 @@ pub struct DocWritten {
         )
     )]
     pub entry: Option<EntryNow>,
+}
+
+/// What became of a document the person may have to be shown before it is written.
+#[cfg(tisty_flag = "plugin_api_next")]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct DocAgreed {
+    /// Done when it was written, asked or not, and declined when the person said no.
+    #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
+    pub answer: crate::calls::things::Outcome,
+    /// The id of the document. Empty when none was made.
+    pub id: String,
+    /// Names what it says now, to send to docs.update. Empty when nothing was written.
+    pub print: String,
+    /// The entry that was written, or null when the call names none by an id that lasts.
+    #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
+    pub entry: Option<EntryNow>,
+}
+
+/// Whose computer what a folder of assistants holds is for.
+#[cfg(tisty_flag = "plugin_api_next")]
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum FolderOf {
+    /// This one.
+    This,
+    /// Another of the person's, which is never named. What it holds is only read here.
+    Other,
+    /// None in particular.
+    Everyone,
 }
 
 /// An entry as it is after a write.
@@ -443,6 +483,24 @@ pub struct EntryMoved {
         )
     )]
     pub title: Option<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "What the document it was on says now, in one mark, for the next call.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub print: String,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The entry in its new place, or null when it went elsewhere.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub entry: Option<EntryNow>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]

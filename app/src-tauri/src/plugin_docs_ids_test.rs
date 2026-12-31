@@ -296,3 +296,15 @@ fn every_byte_around_a_note_reaches_the_disk_as_it_was() {
         assert_eq!(left, body.replace("Bread", "Rye"));
     }
 }
+
+#[test]
+fn one_made_for_the_first_minor_is_told_its_folders_as_it_always_was() {
+    let room = room();
+    room.folder("Recipes", None);
+    let asks = |who: Installed| room.asks(&who, Method::DocsListFolders, json!({})).unwrap();
+
+    let first = asks(scribe());
+    assert_eq!(first["items"][0]["name"], "Recipes");
+    assert!(first["items"][0].get("shown").is_none(), "{first}");
+    assert_eq!(asks(newer())["items"][0]["shown"], false);
+}

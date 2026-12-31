@@ -59,11 +59,15 @@ impl Room {
     }
 
     fn folder(&self) -> Ulid {
+        self.folder_in(None)
+    }
+
+    fn folder_in(&self, parent: Option<Ulid>) -> Ulid {
         let id = Ulid::generate();
         let d = FolderAdd {
             name: "Trips".into(),
             order: "a0".into(),
-            parent: None,
+            parent,
             icon: None,
             color: None,
             computer: None,
@@ -207,6 +211,57 @@ fn what_is_out_of_reach_is_neither_told_nor_a_way_to_ask() {
         [""; 0]
     );
     assert_eq!(ids(&room.lists(pages), "items"), [page]);
+}
+
+#[test]
+fn a_folder_above_those_it_reads_is_answered_as_one_that_is_not_there() {
+    let room = room();
+    let above = room.folder();
+    let its = room.folder_in(Some(above));
+    let below = room.folder_in(Some(its));
+    let within = |folder: Ulid| DocAdd {
+        folder: Some(folder),
+        ..DocAdd::default()
+    };
+    room.made(&["# Beside\n"], within(above));
+    let mine = room.made(&["# Trip\n"], within(its)).remove(0).1;
+    let deep = room.made(&["# Trip to Lima\n"], within(below)).remove(0).1;
+    let who = plugin(
+        "kanban-board",
+        "1.1.0",
+        &json!({ "folder": its.to_string() }),
+    );
+
+    let asks = |folder: Ulid| {
+        let at = json!(folder.to_string());
+        [
+            (Method::DocsList, json!({ "folder": at })),
+            (Method::DocsList, json!({ "every": { "folder": at } })),
+            (
+                Method::DocsSearch,
+                json!({ "query": "trip", "every": { "folder": at } }),
+            ),
+            (
+                Method::DocsSearch,
+                json!({ "query": "trip", "in": "titles", "every": { "folder": at } }),
+            ),
+        ]
+        .map(|(method, args)| room.asks(&who, method, args).unwrap())
+    };
+    assert_eq!(asks(above), asks(Ulid::generate()));
+    for said in asks(above) {
+        assert_eq!(said["items"], json!([]));
+    }
+    for said in asks(its) {
+        let mut all = ids(&said, "items");
+        all.sort();
+        let mut both = [mine.clone(), deep.clone()];
+        both.sort();
+        assert_eq!(all, both);
+    }
+    for said in asks(below) {
+        assert_eq!(ids(&said, "items"), std::slice::from_ref(&deep));
+    }
 }
 
 #[test]

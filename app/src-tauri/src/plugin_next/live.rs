@@ -22,6 +22,7 @@ use super::{Asked, history, reviews};
 use crate::plugin_bridge::{
     Approved, Calls, answered, caught_up, doc_within, lacks, patience, until_free,
 };
+use crate::plugin_docs::HandAt;
 use crate::plugin_events::{self, Stands};
 use crate::plugin_settings::Named;
 use crate::plugin_synced::whose;
@@ -171,7 +172,8 @@ pub fn tells(
             areas.extend(kept_moved(states, &record).then_some(STORE));
             let papers = |permission| papers_moved(&record, permission, written, states);
             areas.extend(papers(history::READ).then_some(HISTORY));
-            let reviews = waits && holds(&record, reviews::READ) || papers(reviews::READ);
+            let reviews = waits && holds(&record, reviews::READ)
+                || reviews::OF_ITS_OWN.into_iter().any(papers);
             areas.extend(reviews.then_some(REVIEWS));
             (!areas.is_empty()).then_some((id, areas))
         })
@@ -226,12 +228,13 @@ pub fn linked(app: &AppHandle) {
     }
 }
 
-/// What some answers are made with and no event says: the day, how this computer syncs, and who draws the diagrams.
+/// What some answers are made with and no event says: the day, how this computer syncs, and who draws which blocks.
 #[derive(Clone, PartialEq)]
 struct Around {
     day: jiff::civil::Date,
     sync: Option<tisty_core::config::Sync>,
     diagrams: Option<String>,
+    drawers: crate::plugin_drawers::Chosen,
 }
 
 #[derive(Default)]
@@ -250,7 +253,9 @@ impl Surroundings {
         if differs(|was, now| was.day != now.day) {
             areas.push(TASKS);
         }
-        if differs(|was, now| was.day != now.day || was.diagrams != now.diagrams) {
+        if differs(|was, now| {
+            was.day != now.day || was.diagrams != now.diagrams || was.drawers != now.drawers
+        }) {
             areas.push(DOCS);
         }
         if differs(|was, now| was.sync != now.sync) {
@@ -267,6 +272,7 @@ impl Surroundings {
                 day: crate::today(),
                 sync: session.config.sync.clone(),
                 diagrams: session.config.plugins_mermaid.clone(),
+                drawers: crate::plugin_drawers::Chosen::read(&session.paths.private()),
             }
         });
         for area in self.moved(now) {
@@ -305,6 +311,10 @@ fn watch_of(
     };
     if args.remove("after").is_some_and(|after| !after.is_null()) {
         return Err(Fault::invalid("after"));
+    }
+    // What is outside Tisty changes without Tisty hearing of it, so the page would wait for nothing.
+    if args.get("of").is_some_and(|of| of.get("place").is_some()) {
+        return Err(Refused::Unfit.into());
     }
     let args = Value::Object(args);
     if args.to_string().len() > LONGEST_ARGS {
@@ -427,7 +437,7 @@ pub async fn plugin_watched(
 }
 
 /// Nobody pressed for it, the first time or any other: a page watches, and Tisty reads.
-fn by_itself(method: Method, args: &Value) -> (Method, &Value, Option<&str>) {
+fn by_itself(method: Method, args: &Value) -> (Method, &Value, Option<&HandAt>) {
     (method, args, None)
 }
 

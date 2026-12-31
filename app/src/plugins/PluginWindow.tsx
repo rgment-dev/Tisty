@@ -17,6 +17,8 @@ import {
   pluginRemove,
   pluginTurnOn,
 } from "../api/pluginKeeping";
+import { pluginMirrorPause } from "../api/pluginMirrors";
+import { pluginPassingForget } from "../api/pluginPassing";
 import { pluginPlacedForget } from "../api/pluginPlaces";
 import { pluginScriptForget, pluginScriptPause } from "../api/pluginScripts";
 import { pluginsResume } from "../api/pluginStart";
@@ -27,10 +29,13 @@ import { leftUnsaved } from "../saving";
 import PluginAccounts from "../ui/PluginAccounts";
 import PluginAlarms from "../ui/PluginAlarms";
 import PluginApproved from "../ui/PluginApproved";
+import PluginAsides from "../ui/PluginAsides";
 import PluginData from "../ui/PluginData";
 import PluginElsewhere from "../ui/PluginElsewhere";
 import PluginGivenSites from "../ui/PluginGivenSites";
 import PluginInstall from "../ui/PluginInstall";
+import PluginMirrorsKept from "../ui/PluginMirrorsKept";
+import PluginPassingKept from "../ui/PluginPassingKept";
 import PluginPermissions, { Allowing, type Pointed } from "../ui/PluginPermissions";
 import PluginPlaced from "../ui/PluginPlaced";
 import { useRemoving } from "../ui/PluginRemoving";
@@ -121,10 +126,13 @@ export default function PluginWindow({ id, permission }: Props) {
     return () => void heard.then((off) => off()).catch(() => undefined);
   }, []);
 
-  const doing = (work: Promise<unknown>, said = t("settingsKept")) => {
+  const doing = <T,>(
+    work: Promise<T>,
+    said: string | ((came: T) => string) = t("settingsKept"),
+  ) => {
     setWorking(true);
     void work
-      .then(() => setNote({ text: said, bad: false }))
+      .then((came) => setNote({ text: typeof said === "string" ? said : said(came), bad: false }))
       .catch(failed)
       .finally(() => {
         setWorking(false);
@@ -236,6 +244,20 @@ export default function PluginWindow({ id, permission }: Props) {
               }
             />
           )}
+          {PLUGIN_API_NEXT && <PluginAsides id={id} from={kept} />}
+          {PLUGIN_API_NEXT && (
+            <PluginMirrorsKept
+              id={id}
+              kept={kept}
+              working={working}
+              onPause={(what, paused) =>
+                doing(pluginMirrorPause(id, what, paused), (goes) => {
+                  if (paused) return t("pluginMirrorsPaused");
+                  return t(goes ? "pluginMirrorsGoing" : "pluginMirrorsStill");
+                })
+              }
+            />
+          )}
           {PLUGIN_API_NEXT && (
             <PluginGivenSites
               id={id}
@@ -243,6 +265,16 @@ export default function PluginWindow({ id, permission }: Props) {
               working={working}
               onTake={(site) =>
                 doing(pluginGivenSiteForget(id, site), fill("pluginGivenSitesTaken", site))
+              }
+            />
+          )}
+          {PLUGIN_API_NEXT && (
+            <PluginPassingKept
+              id={id}
+              kept={kept}
+              working={working}
+              onTake={(toward, place) =>
+                doing(pluginPassingForget(id, toward, place), t("pluginPassingTaken"))
               }
             />
           )}

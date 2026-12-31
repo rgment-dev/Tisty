@@ -122,7 +122,7 @@
       "notes": [
         "La persona ve el script completo y decide cada vez. Tisty no guarda la autorización para la siguiente ejecución.",
         "Requiere un clic o una tecla en la página que llama, en el último segundo, o un comando del plugin en ejecución.",
-        "Si la persona rechaza un script, Tisty no vuelve a preguntar por ese mismo. Tras tres rechazos seguidos, no pregunta por ninguno hasta que se vuelva a abrir. En ambos casos la respuesta es `declined`.",
+        "Si la persona rechaza un script, Tisty no vuelve a preguntar por ese mismo. Tras tres rechazos seguidos, no pregunta por ninguno. Las dos cosas duran hasta que la persona ejecute un comando del plugin o Tisty se vuelva a abrir. En ambos casos la respuesta es `declined`.",
         "El script se ejecuta en una carpeta propia y vacía, sin datos de entrada. La salida estándar no se conserva: para devolver un texto, escríbelo en la salida de error.",
         "Cuando el script termina, o se cierran el plugin o Tisty, también terminan los procesos que inició, excepto los que se separan de él a propósito."
       ],

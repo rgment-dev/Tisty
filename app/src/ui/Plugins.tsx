@@ -1,6 +1,7 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onTold } from "../api/events";
+import { pluginDrawerChoose } from "../api/pluginDrawers";
 import {
   type Ahead,
   type Away,
@@ -31,6 +32,7 @@ import { pluginScripts, pluginScriptsOff, type ScriptSeen } from "../api/pluginS
 import { pluginsResume } from "../api/pluginStart";
 import { COMMUNITY_PLUGINS, PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, locale, t } from "../locales";
+import BlockDrawers from "../plugins/BlockDrawers";
 import { letGo, reopened } from "../plugins/health";
 import { useHosted } from "../plugins/host";
 import { isOn, isOwn, refusedAs, safeWhy, saidOf, troubleOf } from "../plugins/keeping";
@@ -41,7 +43,9 @@ import { settingAt } from "../settingsRows";
 import { sure } from "../sure";
 import type { Word } from "./Card";
 import Modal from "./Modal";
+import PluginAsides from "./PluginAsides";
 import { CommunityCards, OfficialCards } from "./PluginCards";
+import PluginEarlier from "./PluginEarlier";
 import PluginExplorer from "./PluginExplorer";
 import PluginInstall from "./PluginInstall";
 import PluginMirrorsStuck from "./PluginMirrorsStuck";
@@ -446,11 +450,22 @@ export default function Plugins({ tell, fail }: Props) {
         <Heeded row="pluginsOfficial" />
         <Feedback which="plugins" />
       </section>
+      {PLUGIN_API_NEXT && <PluginAsides id={null} from={listed} />}
       <MermaidPicker
         plugins={opened}
         working={working}
         onPick={(id) => doing("plugins", pluginDrawsMermaid(id).then(reopened))}
       />
+      {PLUGIN_API_NEXT && (
+        <BlockDrawers
+          plugins={opened}
+          working={working}
+          onPick={(language, id) =>
+            doing("plugins", pluginDrawerChoose(language, id).then(reopened))
+          }
+        />
+      )}
+      {PLUGIN_API_NEXT && <PluginEarlier />}
       <PluginsLeft from={listed} />
     </div>
   );

@@ -1,12 +1,44 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type * as Before from "tisty-api";
+import type { Owner, Priority, TaskStatus } from "tisty-api";
+import type { SheetChangedArgs } from "./sheet";
 
-export interface Hello extends Before.Hello {
+export interface Hello extends Omit<Before.Hello, "sheet"> {
   /**
    * That the view stands beside what the person has open, under a bar of Tisty's own with its title
    * and the button that closes it. Only there.
    */
   readonly beside?: true;
+  /** The document a sheet shows. Only in a sheet. */
+  readonly sheet?: SheetChangedArgs;
+}
+
+/** Some days in a row. With neither end, any day. */
+export interface DaySpan {
+  /** The first one. */
+  readonly from?: string;
+  /** The last one, that day too. */
+  readonly to?: string;
+}
+
+/** Which tasks: those that meet all of what it says. An empty list asks for nothing. */
+export interface TaskFilter {
+  /** The day it is for. One with no day is left out. */
+  readonly day?: DaySpan;
+  /** The day it is due by. One with no deadline is left out. */
+  readonly deadline?: DaySpan;
+  /** The ids of some lists, for the tasks in any of them. */
+  readonly lists?: readonly string[];
+  /** Whose it is. */
+  readonly owner?: Owner;
+  /** The id of a task, for its parts. */
+  readonly partOf?: string;
+  /** Any of these priorities. */
+  readonly priorities?: readonly Priority[];
+  /** Whether they are still to do or done. */
+  readonly status?: TaskStatus;
+  /** The tags it wears, all of them, without #. */
+  readonly tags?: readonly string[];
 }
 
 /** How a header says whose computer its document is for. */
@@ -163,10 +195,7 @@ export interface Filter {
    * The fields that tell which document goes before the others of its group. It leaves none out.
    */
   readonly head?: Readonly<Record<string, string | readonly string[]>>;
-  /**
-   * Any of these types, as the manifest that declares each names it, or diary, ideas and doc for
-   * Tisty's own.
-   */
+  /** Any of these types, as docs.get tells each in kind. */
   readonly kinds?: readonly string[];
   /** Whether only those first kept in Tisty on this computer, wherever they are now. */
   readonly madeHere?: boolean;
@@ -243,9 +272,9 @@ export interface Settled {
 }
 
 /**
- * One thing of the person's or of the plugin's. Every call of 1.1 takes and gives things this same
- * way, and says which ones it takes. Naming one gives no right over it: a call never hands over
- * what the plugin could not read by itself.
+ * One thing of the person's or of the plugin's. A call that takes any of several kinds of thing
+ * takes them this way, and says which; one that takes a single kind asks for its id alone. Naming
+ * one gives no right over it: a call never hands over what the plugin could not read by itself.
  */
 export type Thing =
   /** A document, or one entry of it. */
@@ -379,7 +408,7 @@ export type Thing =
     }
   /** A conversation with an agent. */
   | {
-      /** The conversation, as talks.list names it. */
+      /** The conversation, by its id. */
       readonly talk: string;
       readonly doc?: never;
       readonly entry?: never;

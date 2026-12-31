@@ -1,6 +1,6 @@
 import { callToken, pluginPageGone, pluginPageRead } from "../../api/plugins";
 import type { Bridge, Method, Methods, Wiring } from "../bridge";
-import { called, HOLD_METHOD } from "../methods";
+import { called, HOLD_METHOD, handAt, triesAgain } from "../methods";
 import { wasStopped } from "../unlanded";
 import type { Family } from "./family";
 import type { DraftCard, DraftsGetArgs, DraftsHoldArgs, ListOfDraftCard, Settled } from "./types";
@@ -11,15 +11,25 @@ const SAVE = "drafts.save";
 const DROP = "drafts.drop";
 const GET = "drafts.get";
 const OF_DRAFTS = /^drafts\./;
-const READ = "docs.get";
+const READS = ["docs.get", "docs.listEntries"];
 
 type Asked = Pick<Bridge, "call" | "stopped">;
+type Read = Readonly<Record<string, unknown>>;
 
-// Only what says a whole document names it: a list of its entries has a print and no id, and one that does not fit is cut.
-const wholeOf = (value: unknown): string | undefined => {
-  const { id, print, body, next } = (value ?? {}) as Record<string, unknown>;
-  const cut = Boolean(next) || (body as { cut?: unknown } | undefined)?.cut === true;
-  return typeof id === "string" && typeof print === "string" && !cut ? print : undefined;
+const list = (value: unknown): Read[] => (Array.isArray(value) ? value : []);
+
+const cut = (one: Read): boolean =>
+  Boolean(one.next) ||
+  [one.body, one.text].some((words) => (words as Read | undefined)?.cut === true) ||
+  list(one.pieces).some(cut);
+
+// Only what names a document or an entry says all of it, unless it came cut: a list of entries has a print of its own and
+// no name.
+const printsIn = (value: unknown): string[] => {
+  const one = (value ?? {}) as Read;
+  const within = [...list(one.items), ...list(one.pieces)];
+  const named = typeof (one.id ?? one.entry) === "string" && typeof one.print === "string";
+  return [...(named && !cut(one) ? [one.print as string] : []), ...within.flatMap(printsIn)];
 };
 
 /** What a page holds for the person: each of its calls says which page it is, and Tisty hears when it is gone. */
@@ -44,20 +54,21 @@ export function holdsWords(
     return work;
   };
   const reads = async (value: unknown) => {
-    const print = wholeOf(value);
-    if (asked && print) await pluginPageRead(plugin, page, print).catch(() => undefined);
+    const prints = asked ? printsIn(value) : [];
+    if (prints.length > 0) await pluginPageRead(plugin, page, prints).catch(() => undefined);
   };
-  const { [READ]: read } = methods;
-  const given: Methods = read && {
-    [READ]: {
-      ...read,
+  const given = ([name, method]: [string, Method]): [string, Method] => [
+    name,
+    {
+      ...method,
       run: async (...all) => {
-        const value = await read.run(...all);
+        const value = await method.run(...all);
         await reads(value);
         return value;
       },
     },
-  };
+  ];
+  const read = Object.entries(methods).filter(([name]) => READS.includes(name));
   const mine = Object.entries(methods).filter(([name]) => OF_DRAFTS.test(name));
   const says = ([name, method]: [string, Method]): [string, Method] => [
     name,
@@ -65,9 +76,9 @@ export function holdsWords(
       ...method,
       run: async (args, signal, _waiting, hand) => {
         const typed = await hand;
-        const work = called(plugin, name, args, signal, typed?.kind, page);
+        const work = called(plugin, name, args, signal, typed && handAt(typed), page);
         const value = await follows(work).catch(async (error: unknown) => {
-          typed?.back();
+          if (triesAgain(error)) typed?.back();
           // With its page stopped, whoever tells the person of what was left has the words.
           if (!wasStopped(error)) await onUnheld?.(name, args);
           throw error;
@@ -78,7 +89,7 @@ export function holdsWords(
     },
   ];
   return {
-    methods: { ...given, ...Object.fromEntries(mine.map(says)) },
+    methods: Object.fromEntries([...read.map(given), ...mine.map(says)]),
     hearing: (bridge) => ({
       get stopped() {
         return bridge.stopped;

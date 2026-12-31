@@ -76,10 +76,11 @@ export const ALLOWED = [
   { file: "app/src-tauri/src/plugin_frame.rs", has: "open.together", why: "One process for the frames of what comes with Tisty; any other gets its own." },
   { file: "app/src-tauri/src/plugin_open.rs", has: "together: bool", why: "One process for the frames of what comes with Tisty; any other gets its own." },
   { file: "app/src-tauri/src/plugin_next/talks.rs", has: "one.provenance.allows(rule)", why: "Trust: a package nobody reviewed never keeps the agents given to the one before." },
+  { file: "app/src-tauri/src/plugin_lending.rs", has: "fences::reviewed(record.provenance)", why: "Trust: what the person closed goes only to one that Tisty reviewed, whoever made it." },
   { file: "app/src-tauri/src/plugin_open.rs", has: "together: one.together", why: "One process for the frames of what comes with Tisty; any other gets its own." },
   { file: "app/src-tauri/src/plugin_open.rs", has: "community || record.is_official()", why: "Community switch: what comes with Tisty opens without it." },
   { file: "app/src-tauri/src/plugin_open.rs", has: "provenance_name(record.provenance)", why: "Where it came from, told to the window, and needed to claim a block." },
-  { file: "app/src-tauri/src/plugin_open.rs", has: "fences::may_claim(record.provenance)", why: "Where it came from, told to the window, and needed to claim a block." },
+  { file: "app/src-tauri/src/plugin_open.rs", has: "fences::may_claim(record.provenance, &manifest.api)", why: "Where it came from, told to the window, and needed to claim a block." },
   { file: "app/src-tauri/src/plugin_sheets.rs", has: "official: record.is_official()", why: "Told to the window, which says whose sheet it is for any other." },
   { file: "app/src-tauri/src/plugin_sheets.rs", has: "official: one.official", why: "Told to the window, which says whose sheet it is for any other." },
   { file: "app/src-tauri/src/viewing/plugin_window.rs", has: "(!self.official).then", why: "Trust: what any other writes in a document says who wrote it." },
@@ -149,8 +150,7 @@ export const ALLOWED = [
   { file: "app/src-tauri/src/answers/plugins_updates.rs", has: "came_with_tisty(", why: "Trust: whose the installer's copy is, and no terms for its updates." },
   { file: "app/src-tauri/src/answers/plugins_rows.rs", has: "came_with_tisty(", why: "Safe start: only what comes with Tisty opens after two starts that failed." },
   { file: "app/src-tauri/src/plugin_open.rs", has: "came_with_tisty(", why: "Safe start, and the process shared by what comes with Tisty." },
-  { file: "app/src-tauri/src/plugin_docs.rs", has: "came_with_tisty(", why: "Trust: any plugin the person chose writes as them; through what comes with Tisty, with no notice." },
-  { file: "app/src-tauri/src/plugin_sheets.rs", has: "came_with_tisty(", why: "Trust: what comes with Tisty needs no choice; any other gets the same once the person chooses it." },
+  { file: "crates/tisty-plugin/src/sheets.rs", has: "OF_TISTY.contains(", why: "The types diary and ideas are Tisty's own, and their names do not say who makes them, so it is told here." },
 ];
 
 const isSource = (path) => /^(?:app\/src|app\/src-tauri\/src|crates)\/.+\.(?:rs|tsx?)$/.test(path);

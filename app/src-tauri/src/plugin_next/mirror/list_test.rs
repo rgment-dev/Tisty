@@ -396,6 +396,7 @@ fn each_way_it_may_stand_has_its_words_in_every_language() {
         Why::NotBack,
         Why::Others,
         Why::Asks,
+        Why::Unshaped,
         Why::Runs,
         Why::Both,
         Why::Gone,
@@ -429,7 +430,7 @@ fn each_way_it_may_stand_has_its_words_in_every_language() {
         .chain([Act::Rest, Act::Write]);
     let keys: BTreeSet<&str> = acts
         .map(|act| stands(act).1)
-        .chain(["goes", "nothing"])
+        .chain(["goes", "nothing", "emptied"])
         .collect();
     for lang in ["en", "es", "fr"] {
         for key in &keys {
@@ -458,6 +459,30 @@ fn the_file_a_deleted_document_left_is_told_and_so_is_its_mirror() {
     assert!(cards[0].of.is_none());
     let file = json!({ "place": "notes", "file": "Trip.md" });
     assert_eq!(json!(cards[0].ends[0].to), file);
+}
+
+#[test]
+fn a_folder_that_lost_all_it_had_is_not_told_as_one_that_is_away() {
+    let mut room = Room::new();
+    let record = holding(EVERY);
+    let docs = [room.doc("Trip"), room.doc("Diet")];
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out", "in"]);
+    let union = of_docs(&room, &[&docs[0], &docs[1]], "{title}.md", (true, false));
+    room.keeps(&record, union);
+    room.rounds(&record);
+    for one in ["Trip.md", "Diet.md"] {
+        std::fs::remove_file(at.join(one)).unwrap();
+    }
+    let said = |key| says(Looked::of(&room.session).lang, key);
+    let cards = told(&room, &record);
+    assert_eq!(stood(&cards), [MirrorState::Missing; 2]);
+    assert!(cards.iter().all(|one| one.said == said("emptied")));
+
+    std::fs::remove_dir(&at).unwrap();
+    let cards = told(&room, &record);
+    assert_eq!(stood(&cards), [MirrorState::NoPlace; 2]);
+    assert!(cards.iter().all(|one| one.said == said("noPlace")));
 }
 
 #[test]
@@ -594,4 +619,81 @@ fn a_folder_it_no_longer_sees_is_told_as_one_that_went() {
         assert_eq!(told_of(false, written), told_of(true, written));
     }
     assert!(!told_of(false, false).contains("near"));
+}
+
+fn brings(room: &mut Room, record: &Installed, uses: &[&str], files: &[&str]) {
+    let at = room.folder("notes");
+    room.gives("notes", &at, uses);
+    for name in files {
+        let at = at.join(name);
+        std::fs::write(&at, format!("# {name}\n")).unwrap();
+        let ago = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+        let file = std::fs::File::options().write(true).open(at).unwrap();
+        file.set_modified(ago).unwrap();
+    }
+    let union = json!({
+        "of": {}, "to": [{ "place": "notes", "at": "" }],
+        "ways": { "out": false, "back": true }, "comes": true,
+    });
+    room.keeps(record, union);
+}
+
+#[test]
+fn each_file_that_comes_in_is_counted_before_it_is_a_document_and_named_only_to_who_reads() {
+    let mut room = Room::new();
+    let record = holding(&["mirror.in", "docs.read"]);
+    brings(&mut room, &record, &["in"], &["One.md", "Two.md"]);
+    let cards = told(&room, &record);
+    assert_eq!(stood(&cards), [MirrorState::ToWrite; 2]);
+    assert!(
+        cards
+            .iter()
+            .all(|one| one.of.is_none() && one.way == MirrorWay::In)
+    );
+    let mut to: Vec<_> = cards.iter().map(|one| json!(one.ends[0].to)).collect();
+    to.sort_by_key(ToString::to_string);
+    let file = |name: &str| json!({ "place": "notes", "file": name });
+    assert_eq!(to, [file("One.md"), file("Two.md")]);
+
+    let cards = told(&room, &holding(&["mirror.in"]));
+    assert_eq!(cards.len(), 2);
+    let said = json!(cards).to_string();
+    assert!(!said.contains("One") && !said.contains("Two"), "{said}");
+}
+
+#[test]
+fn what_came_to_a_folder_the_plugin_does_not_read_is_told_by_its_file_alone() {
+    let mut room = Room::new();
+    let (seen, other) = (room.files(None), room.files(None));
+    let whole = holding(&["mirror.in"]);
+    brings(&mut room, &whole, &["in"], &["One.md"]);
+    let from = "one.example/notes/notes";
+    let device = held(&room.session).config.device_id.0.clone();
+    let id = tisty_core::api::syncing::mirror::born_of(from, &device, "One.md", None);
+    let body = "# One.md\n";
+    {
+        let mut now = held(&room.session);
+        let made = tisty_core::docs::create(&now.paths.docs(), &now.config.device_id, body);
+        let made = made.unwrap();
+        let d = tisty_core::event::DocAdd {
+            file: made.id.clone(),
+            order: made.id,
+            said: Some(tisty_core::event::Said::of(body)),
+            folder: Some(other),
+            ..Default::default()
+        };
+        now.commit(tisty_core::Op::DocAdd { id, d }).unwrap();
+    }
+    let reads = json!([
+        { "id": "mirror.in", "required": false, "reach": "everything" },
+        { "id": "docs.read", "required": false, "reach": { "folder": seen.to_string() } },
+    ]);
+    let mut record = json!(whole);
+    record["declared"] = reads.clone();
+    record["granted"] = reads;
+    let record = Installed::read(record.to_string().as_bytes()).unwrap();
+    let cards = told(&room, &record);
+    assert_eq!(stood(&cards), [MirrorState::InStep]);
+    assert!(cards[0].of.is_none(), "{cards:?}");
+    assert_eq!(json!(cards[0].ends[0].to)["file"], json!("One.md"));
 }

@@ -58,6 +58,20 @@ export const pluginPlacedAt = (
   file: string | null,
 ): Promise<string | null> => invoke("plugin_placed_at", { id, place, file });
 
+/** Shows it in the folder it is in, never opening it. */
+export const pluginPlacedShow = (id: string, place: string, file: string | null): Promise<void> =>
+  invoke("plugin_placed_show", { id, place, file });
+
+/** All that the mirrors of a plugin take to one place. Null where none goes. */
+export const pluginPlacedGoing = (
+  id: string,
+  place: string,
+): Promise<{ readonly title: string; readonly paused: boolean } | null> =>
+  invoke("plugin_placed_going", { id, place });
+
+export const pluginPlacedPause = (id: string, place: string, paused: boolean): Promise<void> =>
+  invoke("plugin_placed_pause", { id, place, paused });
+
 export const pluginPlacedForget = (id: string, place: string): Promise<void> =>
   invoke("plugin_placed_forget", { id, place });
 

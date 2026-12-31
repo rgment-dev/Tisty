@@ -92,6 +92,9 @@ fn open_by(session: &Mutex<Session>, id: &str, backs: Backs<'_>) -> Answer<Opene
     if drawer.as_deref() != Some(id) {
         fences::withheld(&mut open.contributes);
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_drawers::Chosen::read(&held(session).paths.private())
+        .kept_to(id, &mut open.contributes);
     Ok(open)
 }
 
@@ -263,9 +266,16 @@ pub fn plugin_block(
             let fenced = fenced_in(&views, &window)?;
             let record = may_write(granted_now(&session, &approved, &fenced), false)?;
             let hand = Hand::of(Some(&record), true);
-            write(
-                &app, &window, &session, &views, &record, fenced, &now, over, &hand,
-            )
+            let open = fenced.clone();
+            let written = || {
+                write(
+                    &app, &window, &session, &views, &record, open, &now, over, &hand,
+                )
+            };
+            #[cfg(tisty_flag = "plugin_api_next")]
+            let written =
+                || crate::plugin_next::drafts::accepting(&app, &record, fenced, &now, written);
+            written()
         }),
         BlockAsked::Unsaved { unsaved } => {
             fenced_in(&views, &window)?;

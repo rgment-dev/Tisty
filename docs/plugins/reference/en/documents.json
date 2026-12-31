@@ -107,7 +107,7 @@
       "notes": [
         "The change is saved only if the document has not changed since the plugin obtained `print`. This keeps the plugin from overwriting what someone else wrote in the meantime.",
         "Tisty keeps the previous content in the document's history.",
-        "Tisty notifies the person of each change. The exception is an entry that a plugin included with Tisty writes in their name, by the rule described in `docs.addEntry`.",
+        "Tisty notifies the person of each change. The exception is what the person writes through the plugin, by the rule described in `docs.addEntry`.",
         "The plugin cannot change a document that is also written to a file outside Tisty."
       ],
       "params": {
@@ -132,7 +132,7 @@
       "notes": [
         "It does not need `print`: the text is added even if the document has changed since it was last read.",
         "Tisty keeps the previous content in the document's history.",
-        "Tisty notifies the person of each change. The exception is an entry that a plugin included with Tisty writes in their name, by the rule described in `docs.addEntry`."
+        "Tisty notifies the person of each change. The exception is what the person writes through the plugin, by the rule described in `docs.addEntry`."
       ],
       "params": {
         "id": "Id of the document, as returned by `docs.list`.",
@@ -154,7 +154,7 @@
       "notes": [
         "In a type organized by days, such as the diary, the text is added under today. In one organized by entries, such as the ideas, a new entry is added.",
         "By default, the entry is recorded as the plugin's. In the diary, the text appears under a line with the time and the plugin's name.",
-        "The entry is recorded as the person's own if they clicked or pressed a key in the plugin's sheet in the last second and they chose the plugin for that type of document. Each click or key counts for one write. The same applies if the text is exactly what they wrote in the quick capture. The plugins included with Tisty follow the same rule.",
+        "The entry is recorded as the person's own if they clicked or pressed a key in the plugin's sheet in the last second and they chose the plugin for that type of document. Each click or key counts for one write. When the plugin changes a document that already exists, it counts only if that sheet is showing it. The same applies if the text is exactly what they wrote in the quick capture. The plugins included with Tisty follow the same rule.",
         "An idea or a sticky note holds up to 140 characters."
       ],
       "params": {
@@ -374,7 +374,7 @@
         "Tisty generates the content and shows the changes to the person. The plugin receives only the result for each file.",
         "All changes go in a single question, and the person can exclude any of them. If one cannot be written, the rest continue.",
         "If a single file is sent and the change cannot be proposed, the call is refused with an error. With several, the reason is given in the result for each file.",
-        "A change the person refused is not asked for again. After three refusals in a row, nothing is asked until Tisty is opened again. In both cases, the result is `declined`."
+        "A change the person refused is not asked for again. After three refusals in a row, nothing is asked. Both last until the person runs a command of the plugin or Tisty is opened again. In both cases, the result is `declined`."
       ],
       "params": {
         "changes": "Files to write or delete, from 1 to 50. Each one can appear only once."

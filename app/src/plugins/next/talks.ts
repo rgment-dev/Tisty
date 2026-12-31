@@ -3,6 +3,7 @@ import type { Method } from "../bridge";
 import { handless } from "../gesture";
 import { called } from "../methods";
 import type { Family } from "./family";
+import { passing } from "./passing";
 
 // What Rust knows by a word and only the window says in the person's language.
 const NOTICES: Readonly<Record<string, Word>> = {
@@ -36,10 +37,16 @@ const worded = (value: unknown, words: Readonly<Record<string, Word>>, field: st
 };
 
 export const talks: Family = (plugin, hand) => {
+  const page = crypto.randomUUID();
+  const { time, waited } = passing(plugin);
   const get: Method = {
     permission: "talks.open",
-    run: async (args, signal) =>
-      worded(await called(plugin.id, "talks.get", args, signal), NOTICES, "text"),
+    waits: true,
+    ...time,
+    run: async (args, signal, waiting) => {
+      const read = called(plugin.id, "talks.get", args, signal, undefined, page);
+      return worded(await waited(read, waiting), NOTICES, "text");
+    },
   };
   // Every agent is started to know, and that takes a while: no clock runs on what the person asked for.
   const check: Method = {

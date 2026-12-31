@@ -1,4 +1,5 @@
 import type { MountedCard } from "../api/pluginCards";
+import { fill } from "../locales";
 import { useHosted } from "../plugins/host";
 import PluginCard from "../plugins/PluginCard";
 import { saidPlainly } from "../refusal";
@@ -10,6 +11,8 @@ interface Props {
   /** None where nobody draws one, or while the document is seen another way. */
   readonly mounted: MountedCard | null;
   readonly writing: boolean;
+  /** The sheet of a plugin rolls by itself, so the card leaves it most of the room, and it stays if the card stops. */
+  readonly tight?: boolean;
   /** Another one, and the card is told to look again. */
   readonly stands: unknown;
   readonly onKept: (doc: { id: string; title: string }) => void;
@@ -18,12 +21,13 @@ interface Props {
 
 const NO_PLACES: readonly string[] = [];
 
-/** The card of the plugin the person has show a folder of theirs, over the words of a document in it. */
+/** The card of the plugin the person has show a folder of theirs, or a type, over a document of it. */
 export default function GivenCard({
   open,
   page,
   mounted,
   writing,
+  tight = false,
   stands,
   onKept,
   onFailed,
@@ -33,7 +37,7 @@ export default function GivenCard({
   const { id, file, title } = open;
   const name = plugins.find((one) => one.id === mounted.plugin)?.name ?? mounted.plugin;
   return (
-    <div className="lent-above given-above">
+    <div className={`lent-above given-above${tight ? " max-h-2/5 shrink-0 overflow-y-auto" : ""}`}>
       <PluginCard
         file={file}
         mounted={mounted}
@@ -50,7 +54,11 @@ export default function GivenCard({
             .catch((problem) => page.onError(saidPlainly(problem)));
         }}
         onMenu={() => undefined}
-        onFailed={() => onFailed(name)}
+        onTrouble={(problem) => page.onError(saidPlainly(problem))}
+        onFailed={() => {
+          onFailed(name);
+          if (tight) page.onError(fill("pluginCardStopped", name));
+        }}
       />
     </div>
   );

@@ -114,6 +114,15 @@ describe("reads", () => {
       expect(beside).toEqual(PLUGIN_API_NEXT ? ["store.synced"] : undefined);
   });
 
+  it("opens with docs.add what only adds once the next minor is on, and never before", () => {
+    const methods = reads("kanban-board");
+    for (const name of ["docs.append", "docs.addEntry", "docs.create"]) {
+      expect(methods[name].permission).toBe("docs.write");
+      expect(methods[name].beside).toEqual(PLUGIN_API_NEXT ? ["docs.add"] : undefined);
+    }
+    expect(methods["docs.update"].beside).toBeUndefined();
+  });
+
   it("opens ui.setItems with the bars or, without them, with the views or the sheets", () => {
     const { permission, beside } = reads("kanban-board")["ui.setItems"];
     expect([permission, beside]).toEqual([

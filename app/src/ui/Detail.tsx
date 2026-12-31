@@ -19,7 +19,7 @@ import { useReferences } from "../pointing";
 import { placed, said } from "../quadrants";
 import { taskLinkChoice } from "../taskMenus";
 import { useMinute } from "../today";
-import { agentNamed, clientNamed } from "../who";
+import { byAnother, clientNamed } from "../who";
 import { discardedSaid, leftOpenOf } from "./AgentWord";
 import Belongs from "./Belongs";
 import CitedBy from "./CitedBy";
@@ -307,7 +307,7 @@ export default function Detail({
   const body = (
     <>
       <Title task={task} onRename={(title) => onPatch({ title })} />
-      {task.status === "open" && agentNamed(task.created_by) && (
+      {task.status === "open" && byAnother(task.created_by, task.created_via) && (
         <p className="-mt-1.5 mb-3 text-[11.5px]">
           <Signature by={task.created_by} via={task.created_via} signing={signing} />
         </p>

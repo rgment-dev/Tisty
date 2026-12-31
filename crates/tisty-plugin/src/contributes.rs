@@ -203,6 +203,11 @@ pub(crate) fn read(
     asked(views::PERMISSION, "views", !said.views.is_empty())?;
     asked("ui.bars", "bars", !said.bars.is_empty())?;
     asked("ui.blocks", "blocks", !said.blocks.is_empty())?;
+    asked(
+        "ui.commands",
+        "create",
+        said.create.iter().any(SaidCreate::whole),
+    )?;
     asked(settings::PERMISSION, "settings", !said.settings.is_empty())?;
     asked(capture::PERMISSION, "captures", !said.captures.is_empty())?;
     asked(trees::PERMISSION, "trees", !said.trees.is_empty())?;
@@ -227,13 +232,17 @@ pub(crate) fn read(
             "its `when` waits for agents and the plugin does not ask for agents.read",
         ));
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if let Some(bar) = bars::unmirrored(&bars, permissions) {
+        return Err(bad(
+            "bars",
+            bar,
+            "its `when` waits for a mirror and the plugin asks for neither mirror.out nor mirror.in",
+        ));
+    }
     let blocks = keyed(said.blocks, "blocks", MOST_BLOCKS, |one| {
         if !language_well_formed(&one.language, plugin) {
-            return Err(bad(
-                "blocks",
-                &one.language,
-                "its language is not mermaid, nor the plugin's id, a colon and a name",
-            ));
+            return Err(bad("blocks", &one.language, NO_LANGUAGE));
         }
         let title = title(one.title, "blocks", &one.language)?;
         let window = one
@@ -268,7 +277,7 @@ pub(crate) fn read(
     }
     let create = create::read(said.create, &blocks)?;
     let trees = trees::read(said.trees, &commands)?;
-    let cards = cards::read(said.cards, permissions)?;
+    let cards = cards::read(said.cards, plugin, documents, permissions)?;
     Ok(Contributes {
         commands,
         views,
@@ -434,6 +443,11 @@ fn starter(said: String, language: &str) -> Result<String, Refusal> {
     }
 }
 
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const NO_LANGUAGE: &str = "its language is not mermaid, nor the plugin's id, a colon and a name";
+#[cfg(tisty_flag = "plugin_api_next")]
+const NO_LANGUAGE: &str = "its language is not the plugin's id, a colon and a name, nor one in lowercase that Tisty does not draw itself";
+
 // Named after the plugin, a block never takes over a language Tisty or another plugin draws; the one Tisty
 // hands over is judged by who reviewed the plugin, which a manifest does not say.
 fn language_well_formed(language: &str, plugin: &str) -> bool {
@@ -441,6 +455,14 @@ fn language_well_formed(language: &str, plugin: &str) -> bool {
         || language
             .split_once(':')
             .is_some_and(|(owner, name)| owner == plugin && key_well_formed(name))
+        || offered_to_draw(language)
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+use fences::open_to_any as offered_to_draw;
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+fn offered_to_draw(_: &str) -> bool {
+    false
 }
 
 #[cfg(test)]

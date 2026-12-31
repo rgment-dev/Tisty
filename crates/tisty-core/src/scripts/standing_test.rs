@@ -163,9 +163,13 @@ fn what_was_approved_before_is_listed_with_the_very_line_it_has_and_nothing_of_i
     hooked(data.path(), &mut there, "guard.sh", &["claude-code"]);
     let before = files(data.path());
 
-    let listed = earlier(data.path(), HERE);
+    let all = earlier(data.path(), HERE);
 
     assert_eq!(files(data.path()), before);
+    let ids: Vec<_> = all.iter().map(|one| one.distro_id.as_deref()).collect();
+    assert_eq!(ids, [None, Some(DISTRO)]);
+    assert_eq!(all[0].callers, ["codex", "copilot@work", "copilot"]);
+    let listed: Vec<Standing> = all.into_iter().map(|one| one.standing).collect();
     let told: Vec<_> = listed
         .iter()
         .map(|one| (one.name.as_str(), one.distro.as_deref(), one.state))
@@ -208,7 +212,7 @@ fn an_earlier_yes_whose_copy_changed_or_whose_distro_is_unknown_says_so() {
 
     let told: Vec<State> = earlier(data.path(), HERE)
         .iter()
-        .map(|one| one.state)
+        .map(|one| one.standing.state)
         .collect();
 
     assert_eq!(told, [State::Changed, State::DistroGone][..]);

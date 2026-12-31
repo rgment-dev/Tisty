@@ -9,22 +9,29 @@ use tisty_plugin::watching::{CLOCK, DOCS as WORDS, DRAFTS, TASKS};
 
 use crate::Session;
 use crate::plugin_bridge::{doc_reached, doc_within};
+use crate::plugin_docs::HandAt;
 
 mod activity;
+pub mod aside;
 pub mod assistants;
+pub mod bars;
 pub(crate) mod clock;
 mod device;
 pub mod drafts;
+pub mod earlier;
 mod files;
-mod filing;
+pub mod filing;
 pub mod history;
 pub mod live;
 pub mod mirror;
 mod network;
 pub(crate) mod noticed;
+pub mod one_permission;
 pub mod reviews;
+pub mod running;
 pub mod scripts;
 pub mod selected;
+pub mod selected_tasks;
 pub mod store;
 #[cfg(tisty_flag = "plugin_talks")]
 pub mod talks;
@@ -45,12 +52,14 @@ pub struct Asked<'a> {
     pub args: &'a Value,
     /// The page of that window, one from another of the same plugin.
     pub page: Option<&'a str>,
-    /// The type of the sheet the person was pressing or typing in right then, if they were.
-    pub hand: Option<&'a str>,
+    /// Where the person was pressing or typing right then, if they were.
+    pub hand: Option<&'a HandAt>,
     /// Whether the person did it right before, in a call whose family in the window asks for it. Nobody but the window says it.
     pub pressed: bool,
     /// Whether it is to end: the plugin gave it up, or the person took something back. Whoever waits or writes asks it right before.
     pub stopped: &'a dyn Fn() -> bool,
+    /// Said with `true` when it begins to wait on the person, and with `false` once it no longer does.
+    pub asking: &'a dyn Fn(bool),
 }
 
 // What it could not read by itself is not there for it, and a folder the person narrowed its reading to holds here too.
@@ -59,13 +68,20 @@ fn reached(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> 
         && (!holds(record, DOCS) || doc_reached(&now.state, record, kept))
 }
 
+// Where it learns what a document says, or said: that opens no more than reading it does.
+fn read_through(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> bool {
+    doc_within(&now.state, record, kept, permission) && doc_reached(&now.state, record, kept)
+}
+
 type Answers = fn(&Asked<'_>) -> Result<Value, Fault>;
 
 /// Each piece answers in its own file, by the first word of the call, or by the whole name when it shares that word.
 fn answers(name: &str) -> Option<Answers> {
     Some(match name {
         "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
+        "docs.removeEntries" => filing::answer,
         "tasks.update" | "tasks.close" => tending::answer,
+        "files.setAside" | "files.putBack" | "files.listAside" => aside::answer,
         "network.askSite" | "network.signIn" => network::answer,
         "processes.keep" | "processes.list" | "processes.drop" => scripts::answer,
         _ => match name.split_once('.')?.0 {
@@ -104,12 +120,15 @@ fn moves(door: &Door) -> Option<&'static str> {
     (door.does == Does::Writes && ![TASKS, WORDS, DRAFTS].contains(&area)).then_some(area)
 }
 
+fn holds_leaving(door: &Door) -> bool {
+    door.does == Does::Writes
+}
+
 /// The same, counted from end to end when it writes. One that asks waits on the person, and Tisty never waits for that to
 /// close: it counts what it writes by itself, from their yes. What something says is told only to who may still have it; what is
 /// done is told as done.
 pub fn answered(asked: &Asked<'_>) -> Result<Value, Fault> {
-    let writes = asked.door.does == Does::Writes;
-    let _asked = writes.then(|| crate::UNFINISHED.after());
+    let _asked = holds_leaving(asked.door).then(|| crate::UNFINISHED.after());
     let said = answer(asked)?;
     match asked.door.gives && (asked.stopped)() {
         true => Err(Refused::Cancelled.into()),

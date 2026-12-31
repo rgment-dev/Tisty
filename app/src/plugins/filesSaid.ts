@@ -1,6 +1,6 @@
 import { whenLabel, wholeStamp } from "../format";
 import { fill, locale, t } from "../locales";
-import type { FileCard } from "./next/types";
+import type { AsideCard, FileCard } from "./next/types";
 
 type Told = Omit<FileCard, "mediaSaid" | "sizeSaid" | "changedSaid">;
 
@@ -56,4 +56,13 @@ const said = (one: Told): FileCard => ({
 export const filesSaid = (value: unknown): unknown => {
   const list = value as { items: readonly Told[] };
   return { ...list, items: list.items.map(said) };
+};
+
+/** Each piece set aside, with its date said to the person. */
+export const asideSaid = (value: unknown): unknown => {
+  const list = value as { items: readonly AsideCard[] };
+  return {
+    ...list,
+    items: list.items.map((one) => ({ ...one, asideSaid: changedSaid(one.asideAt) })),
+  };
 };

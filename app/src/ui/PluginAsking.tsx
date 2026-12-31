@@ -15,7 +15,7 @@ import {
   useQuestion,
   type WriteAsked,
 } from "../plugins/asking";
-import { canOf } from "../plugins/keeping";
+import { canOf, canSaid } from "../plugins/keeping";
 import AccountAsking from "./AccountAsking";
 import AgentsFirst from "./AgentsFirst";
 import {
@@ -35,9 +35,11 @@ import {
   WholeChange,
 } from "./AskingParts";
 import ChangeAsking from "./ChangeAsking";
+import ClashAsking from "./ClashAsking";
 import DraftAsking from "./DraftAsking";
 import EntryAsking from "./EntryAsking";
 import MirrorsAsking from "./MirrorsAsking";
+import MirrorUndoneAsking from "./MirrorUndoneAsking";
 import Modal, { UnderTitle } from "./Modal";
 import PathSaid from "./PathSaid";
 import PlacesAsking from "./PlacesAsking";
@@ -46,6 +48,7 @@ import PluginFrom from "./PluginFrom";
 import PluginHookAsking from "./PluginHookAsking";
 import ReviewAsking from "./ReviewAsking";
 import { mild, strong } from "./Rows";
+import { RunInput, RunsIn, RunTells } from "./RunBeside";
 import { useChromeOver, useRestInert } from "./restInert";
 import ScriptsAsking from "./ScriptsAsking";
 import SiteAsking from "./SiteAsking";
@@ -64,6 +67,9 @@ const WRITE_TITLE = {
   theirs: "pluginWriteTheirsTitle",
   strikes: "pluginWriteStrikesTitle",
   returns: "pluginWriteReturnsTitle",
+  asides: "pluginWriteAsidesTitle",
+  gives: "pluginWriteGivesTitle",
+  givesElsewhere: "pluginWriteGivesTitle",
 } as const;
 
 const WRITE_YES = {
@@ -77,6 +83,9 @@ const WRITE_YES = {
   theirs: "pluginWriteYesTheirs",
   strikes: "pluginWriteYesStrikes",
   returns: "pluginWriteYesReturns",
+  asides: "pluginWriteYesAsides",
+  gives: "pluginWriteYesGives",
+  givesElsewhere: "pluginWriteYesGives",
 } as const;
 
 const titled = (one: { readonly title: string | null }) =>
@@ -103,6 +112,11 @@ function Write({ asked, question }: Asking<WriteAsked>) {
       {(asked.title || inTisty) && (
         <p className="mt-1 text-[12.5px] text-soft">
           {fill(inTisty ? "pluginWriteInto" : "pluginWriteFrom", titled(asked))}
+        </p>
+      )}
+      {(asked.does === "asides" || asked.does === "givesElsewhere") && (
+        <p className="mt-1 text-[12.5px] text-soft">
+          {t(asked.does === "asides" ? "pluginWriteAsidesWhy" : "pluginWriteGivesElsewhere")}
         </p>
       )}
       {whole ? (
@@ -159,11 +173,14 @@ function Process({ asked, question }: Asking<ProcessAsked>) {
         <dd className="text-ink">
           <PathSaid at={asked.with} />
         </dd>
+        <RunsIn {...asked} />
         <dt className="text-faint">{t("pluginRunLines")}</dt>
         <dd className="text-ink">{asked.lines}</dd>
         <dt className="text-faint">{t("pluginRunSeconds")}</dt>
         <dd className="text-ink">{asked.seconds}</dd>
       </dl>
+      <RunTells {...asked} />
+      {asked.input && <RunInput text={asked.input} secret={asked.secretInInput === true} />}
       <WholeScript text={asked.script} end={end} why={why} />
       <p id={why} role="status" className="mt-2 text-[11.5px] text-faint">
         {t(seen ? "pluginRunSeen" : "pluginRunUnseen")}
@@ -337,7 +354,9 @@ function Permission({ asked, question }: Asking<PermissionAsked>) {
           ))}
         </ul>
       ) : (
-        <p className="text-[13px] text-ink">{canOf(permission)}</p>
+        <p className="text-[13px] text-ink">
+          {asked.which ? canSaid(asked.which) : canOf(permission)}
+        </p>
       )}
       <p className="mt-3 text-[12.5px] leading-relaxed text-soft">
         {t(
@@ -477,6 +496,7 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "draft") return <DraftAsking asked={asked} question={question} />;
   if (asked.kind === "import") return <Import asked={asked} question={question} />;
   if (asked.kind === "sync") return <Sync asked={asked} question={question} />;
+  if (asked.kind === "clash") return <ClashAsking asked={asked} question={question} />;
   if (asked.kind === "review") return <ReviewAsking asked={asked} question={question} />;
   if (asked.kind === "change") return <ChangeAsking asked={asked} question={question} />;
   if (asked.kind === "scripts") return <ScriptsAsking asked={asked} question={question} />;
@@ -484,6 +504,7 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "places") return <PlacesAsking asked={asked} question={question} />;
   if (asked.kind === "account") return <AccountAsking asked={asked} question={question} />;
   if (asked.kind === "mirrors") return <MirrorsAsking asked={asked} question={question} />;
+  if (asked.kind === "undone") return <MirrorUndoneAsking asked={asked} question={question} />;
   if (asked.kind === "site") return <SiteAsking asked={asked} question={question} />;
   return <Targets asked={asked} question={question} />;
 }
@@ -492,7 +513,10 @@ function Asked({ question }: { question: Question }) {
 export default function PluginAsking() {
   const question = useQuestion();
   // What a plugin would send comes first: it covers this one, and this one never covers it.
-  useRestInert(question !== null, "[data-plugin-asking], [data-plugin-sending]");
+  useRestInert(
+    question !== null,
+    "[data-plugin-asking], [data-plugin-sending], [data-plugin-passing]",
+  );
   useNoOnClosing(question);
   useChromeOver(question !== null, "asking");
   if (!question) return null;

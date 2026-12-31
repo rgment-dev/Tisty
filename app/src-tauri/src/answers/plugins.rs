@@ -212,6 +212,7 @@ pub fn code(refused: &Refused) -> (&'static str, Option<String>) {
         Refused::BadLicense(license) => ("license", Some(license.clone())),
         Refused::UnknownLibrary(library) => ("library", Some(library.clone())),
         Refused::NotLent { library, .. } => ("libraryLent", Some((*library).to_owned())),
+        Refused::CarriesProgram(file) => ("program", Some(file.clone())),
         Refused::OwnFolder(files) => ("ownFolder", Some(files.clone())),
         Refused::NoManifest
         | Refused::BadPath(_)
@@ -1103,7 +1104,7 @@ fn waits_for_an_answer(app: &tauri::AppHandle, cache: &Path, id: &str) -> bool {
     })
 }
 
-fn record_of(cache: &Path, id: &str) -> Answer<Installed> {
+pub(crate) fn record_of(cache: &Path, id: &str) -> Answer<Installed> {
     if !tisty_plugin::manifest::id_well_formed(id) {
         return Err(Refusal::of("invalid"));
     }
@@ -1126,12 +1127,16 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     crate::plugin_next::talks::forget(&paths.private(), &record.id)?;
     crate::plugin_trees::forget(&paths.private(), &record.id);
     crate::plugin_folders::forget(&paths.private(), &record.id)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_drawers::forget(&paths.private(), &record.id)?;
     crate::plugin_bridge::proposed::disown(&paths.private(), &record.id);
     crate::plugin_agents::resolve::disown(&record.id);
     crate::plugin_agents::write::disown(&record.id);
     crate::plugin_agents::hooks::disown(&record.id);
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_next::history::left(paths, &record.id);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::aside::disown(&record.id);
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_bridge::net::forget(&record.id);
     // An official the installer carries would come back at the next start unless its removal is kept.
@@ -1148,6 +1153,15 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     let _ = crate::plugin_health::unmarked(cache, &record.id);
     let _ = std::fs::remove_dir_all(cache.join(PACKAGES).join(&record.id));
     let _ = backing::keep(cache, &record.id, None);
+    Ok(())
+}
+
+/// Or another package that comes later under the same name would draw what the person never gave it.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(super) fn mermaid_forgotten(session: &Mutex<Session>, id: &str) -> Answer<()> {
+    if held(session).config.plugins_mermaid.as_deref() == Some(id) {
+        held(session).keep(|config| config.plugins_mermaid = None)?;
+    }
     Ok(())
 }
 
@@ -1357,7 +1371,7 @@ pub fn given_again(cache: &Path) {
     }
 }
 
-fn recorded(cache: &Path, record: Installed) -> Answer<Installed> {
+pub(crate) fn recorded(cache: &Path, record: Installed) -> Answer<Installed> {
     let unwritable = || Refusal::of("unwritable");
     let said = serde_json::to_vec_pretty(&record).map_err(|_| unwritable())?;
     let at = records_at(cache).join(format!("{}.json", record.id));

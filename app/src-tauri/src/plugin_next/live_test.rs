@@ -375,19 +375,25 @@ fn a_written_document_is_told_to_who_reads_its_past_without_reading_documents() 
 
 #[test]
 fn what_no_event_says_wakes_only_what_is_made_with_it() {
-    let around = |day, diagrams: Option<&str>| {
+    let drawn = |day, diagrams: Option<&str>, languages: Value| {
         Some(Around {
             day: jiff::civil::date(2026, 12, day),
             sync: None,
             diagrams: diagrams.map(str::to_owned),
+            drawers: serde_json::from_value(json!({ "languages": languages })).unwrap(),
         })
     };
+    let around = |day, diagrams| drawn(day, diagrams, json!({}));
     let mut seen = Surroundings::default();
     assert!(seen.moved(None).is_empty());
     assert_eq!(seen.moved(around(1, None)), [TASKS, DOCS, SYNC]);
     assert!(seen.moved(around(1, None)).is_empty());
     assert_eq!(seen.moved(around(1, Some("diagrams"))), [DOCS]);
     assert_eq!(seen.moved(around(2, Some("diagrams"))), [TASKS, DOCS]);
+    let tables = || drawn(2, Some("diagrams"), json!({ "csv": "tables" }));
+    assert_eq!(seen.moved(tables()), [DOCS]);
+    assert!(seen.moved(tables()).is_empty());
+    assert_eq!(seen.moved(around(2, Some("diagrams"))), [DOCS]);
 }
 
 #[test]
@@ -399,4 +405,13 @@ fn what_is_watched_is_never_told_as_pressed_and_always_waits_as_the_read_it_is()
         assert_eq!((asked, with, hand), (method, &args, None), "{name}");
         assert!(patience(method).is_some(), "{name}");
     }
+}
+
+#[test]
+fn the_versions_of_a_file_outside_are_not_watched_and_those_of_a_document_are() {
+    let who = holding(&["history.read", "files.read"]);
+    let file = json!({ "of": { "place": "notes", "file": "a.txt" } });
+    assert_eq!(refused(&who, "history.list", file).why, Refused::Unfit);
+    let doc = json!({ "of": { "doc": "4nnctnme-0354" } });
+    assert!(watch_of(&who, "history.list", doc).is_ok());
 }

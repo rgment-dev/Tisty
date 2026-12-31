@@ -50,6 +50,11 @@ pub struct Theme {
     pub accent_soft: String,
 }
 
+const CORAL: &str = match crate::api::NEXT {
+    false => "The one Agents keep for their own.",
+    true => "One no folder nor list can be given, and any plugin may draw with, since 1.1.",
+};
+
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(description = "The colors a folder or a list can wear, each as CSS writes it.")]
 #[serde(deny_unknown_fields)]
@@ -65,7 +70,7 @@ pub struct Hues {
     pub pink: String,
     pub brown: String,
     pub gray: String,
-    #[schemars(description = "The one Agents keep for their own.")]
+    #[schemars(description = CORAL)]
     pub coral: String,
 }
 
@@ -102,6 +107,36 @@ pub struct LookChanged {
     pub size: Maybe<f64>,
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(description = "What a folder is, for a command run on it or on what it holds.")]
+#[serde(deny_unknown_fields)]
+pub struct FolderUnder {
+    #[schemars(description = "The id of the folder.")]
+    pub id: String,
+    #[schemars(description = "Its name, as the person sees it.")]
+    pub name: String,
+    #[schemars(
+        with = "super::Change<String>",
+        description = "The id of the folder it is in, or null: it is in none, or in one out of reach."
+    )]
+    pub parent: Option<String>,
+    #[schemars(
+        with = "super::Change<String>",
+        description = "The name of its icon, or null."
+    )]
+    pub icon: Option<String>,
+    #[schemars(
+        with = "super::Change<String>",
+        description = "The name of its colour, or null."
+    )]
+    pub color: Option<String>,
+    #[schemars(
+        description = "Whether the person has the plugin show this very folder. What is under it goes with it."
+    )]
+    pub shown: bool,
+}
+
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CommandRun {
@@ -122,6 +157,13 @@ pub struct CommandRun {
         description = "The id of the folder it was run on. It comes only when the plugin may read it."
     )]
     pub folder: Maybe<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[schemars(
+        description = "The folder it was run on, or the one that holds the document it was run on, as docs.listFolders tells it now. It comes only when the plugin may read it.",
+        extend("x-tisty-since" = "1.1")
+    )]
+    pub under: Maybe<FolderUnder>,
     #[serde(default)]
     #[schemars(
         description = "The id of the assistant whose folder it was run on, as agents.setSync takes it. It comes only from an option whose when says assistant in agents."

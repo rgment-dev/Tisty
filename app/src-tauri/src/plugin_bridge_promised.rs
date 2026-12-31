@@ -1,6 +1,21 @@
 use serde_json::Value;
 use tisty_plugin::bridge::Method;
+use tisty_plugin::calls::Fault;
 use tisty_plugin::record::Installed;
+
+/// A plugin made for 1.0 is refused what 1.0 did not take.
+pub fn taken(record: &Installed, method: Method, args: &Value) -> Result<(), Fault> {
+    let newer: &[&str] = match method {
+        Method::TasksCreate => &["priority", "tags", "reminders"],
+        Method::TasksList | Method::TasksSearch | Method::LinksGetNetwork => &["every"],
+        _ => &[],
+    };
+    let named = newer.iter().find(|one| args.get(one).is_some());
+    match named.filter(|_| !record.speaks_next()) {
+        Some(named) => Err(Fault::invalid(named)),
+        None => Ok(()),
+    }
+}
 
 /// What a plugin made for 1.0 is told, with nothing that came later.
 pub fn to(record: &Installed, method: Method, mut said: Value) -> Value {
@@ -23,18 +38,30 @@ pub fn to(record: &Installed, method: Method, mut said: Value) -> Value {
             }
         }
         Method::DocsDraw => without(&mut said, &["print"]),
-        Method::NetworkFetch => without(&mut said, &["content", "next"]),
+        Method::DocsListFolders => {
+            for folder in each(&mut said, "items") {
+                without(folder, &["shown", "computer"]);
+            }
+        }
+        Method::TasksGet => without(&mut said, &["reminders", "references"]),
+        Method::TasksListRecords => {
+            for one in each(&mut said, "items") {
+                without(one, &["type"]);
+            }
+        }
+        Method::LinksGetCard => without(&mut said, &["relations"]),
+        Method::NetworkFetch => without(&mut said, &["content", "next", "veiled"]),
         Method::DocsSearch => {
             for one in each(&mut said, "items") {
                 without(one, &["above"]);
             }
         }
         Method::DocsUpdate
-        | Method::DocsAppend
         | Method::DocsAddEntry
-        | Method::DocsCreate
         | Method::DocsUnflag
         | Method::DocsUpdateEntry => without(&mut said, &["entry"]),
+        Method::DocsAppend | Method::DocsCreate => without(&mut said, &["answer", "entry"]),
+        Method::DocsMoveEntry => without(&mut said, &["entry", "print"]),
         _ => {}
     }
     said

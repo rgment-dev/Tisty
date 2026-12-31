@@ -24,7 +24,7 @@ pub use builtin::{BUILTIN, Bundled, builtin, shipped, shipped_skills, skill_of, 
 pub(crate) use card::disguises;
 pub use card::{
     Card, Endings, GLOBAL, KEY, Kind, brought, card_split, claimed, doc_of, hook_doc, invisible,
-    leveled, meant_for, rendered, script_split,
+    leveled, meant_for, new_name, recarded, rendered, script_split,
 };
 pub use draft::{
     COPILOT_ENVELOPE, DRAFT_BYTES_AT_MOST, DRAFT_FILES_AT_MOST, DRAFTS_WAITING_AT_MOST, MEMORY,
@@ -35,7 +35,7 @@ pub use draft::{
 pub use found::{Found, Place, Skip, brought_in, found};
 pub(crate) use gate::placed_by_person;
 pub use gate::{Admitted, Asked, Gate, Seen, gate, gate_holding, gate_saying, unclaimed};
-pub use header::{skill_head, skill_header, with_skill_header, with_trigger};
+pub use header::{Renamed, renamed, skill_head, skill_header, with_skill_header, with_trigger};
 pub use header_fault::{HeaderFault, header_fault};
 pub use homes::{
     KNOWN, Told, assistant_folders, assistant_root, guarded_folders, home_here,

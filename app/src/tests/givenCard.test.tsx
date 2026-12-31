@@ -13,6 +13,7 @@ import Docs from "../ui/Docs";
 const ipc = vi.hoisted(() => ({
   folders: null as unknown,
   card: null as unknown,
+  sheet: null as unknown,
   asked: [] as string[],
   body: "",
   fails: () => {},
@@ -33,11 +34,13 @@ vi.mock("../plugins/frame", async (original) => ({
       onStopped: (fault: boolean) => void;
     },
   ) => {
-    ipc.fails = () => wiring.onStopped(true);
     const frame = document.createElement("iframe");
-    frame.dataset.of = plugin.card?.doc;
+    frame.dataset.of = plugin.card?.doc ?? "sheet";
     into.append(frame);
-    queueMicrotask(() => void wiring.methods["card.resize"].run({ height: 80 }));
+    if (plugin.card) {
+      ipc.fails = () => wiring.onStopped(true);
+      queueMicrotask(() => void wiring.methods["card.resize"].run({ height: 80 }));
+    }
     const bridge = { call: () => Promise.resolve(null), stop: () => {}, stopped: false };
     return { frame, bridge, stop: () => frame.remove() };
   },
@@ -49,6 +52,7 @@ vi.mock("@tauri-apps/api/core", async () => ({
       ipc.asked.push(cmd);
       return Promise.resolve(ipc.card);
     }
+    if (cmd === "plugin_sheet") return Promise.resolve(ipc.sheet);
     if (cmd === "doc_read") return Promise.resolve(ipc.body);
     return Promise.resolve(null);
   }),
@@ -102,6 +106,7 @@ const given = (next: FolderWays | null) => {
 
 beforeEach(() => {
   ipc.card = mounted("chosen");
+  ipc.sheet = null;
   ipc.asked = [];
   ipc.body = "# Notes\n\nmilk";
 });
@@ -137,6 +142,18 @@ describe("the card asked for a document of a given folder", () => {
 
     expect(ipc.asked).toEqual([]);
     expect(result.current.mounted).toBeNull();
+  });
+
+  it("is asked for with no folder chosen where a plugin has one over a type", async () => {
+    setOpen([plugin("agents", "type")]);
+    ipc.card = mounted("type");
+    const { result, rerender } = hook();
+    await waitFor(() => expect(result.current.mounted?.card).toBe("type"));
+
+    ipc.card = mounted("agents");
+    rerender("2");
+
+    await waitFor(() => expect(result.current.mounted).toBeNull());
   });
 
   it("is not the card of the folder of the agents", async () => {
@@ -195,6 +212,60 @@ describe("a common document in a folder given to a plugin", () => {
     await act(async () => again.click());
 
     await waitFor(() => expect(card()).not.toBeNull());
+  });
+
+  it("is asked for again once the document is of another type", async () => {
+    setOpen([plugin("type")]);
+    ipc.card = null;
+    const of = (...kinds: string[]) => (
+      <Docs open={FILE} known={[{ ...known[0], kinds }]} onKept={vi.fn()} onError={vi.fn()} />
+    );
+    const { rerender } = render(of());
+    await waitFor(() => expect(ipc.asked.length).toBeGreaterThan(0));
+    expect(card()).toBeNull();
+
+    ipc.card = mounted("type");
+    rerender(of("cookbook/recipe"));
+
+    await waitFor(() => expect(card()).not.toBeNull());
+  });
+
+  it("stands over the sheet of its type too, which stays once the card fails", async () => {
+    const kind = "shelf/recipe";
+    const one = plugin("type");
+    const sheets = [{ kind, title: "Recipe", entry: "sheet.html" }];
+    const contributes = { ...one.contributes, sheets } as OpenPlugin["contributes"];
+    setOpen([{ ...one, granted: [...one.granted, "ui.sheets"], contributes }]);
+    ipc.card = mounted("type");
+    ipc.sheet = {
+      plugin: "shelf",
+      kind,
+      entry: "sheet.html",
+      official: false,
+      sheet: { doc: FILE, kind, title: null, writable: true },
+    };
+    const onError = vi.fn();
+    render(
+      <Docs
+        open={FILE}
+        known={[{ ...known[0], kinds: [kind] }]}
+        onKept={vi.fn()}
+        onError={onError}
+      />,
+    );
+    const sheet = () => document.querySelector('iframe[data-of="sheet"]');
+    await waitFor(() => expect(card()).not.toBeNull());
+    await waitFor(() => expect(sheet()).not.toBeNull());
+    expect(
+      (card() as Element).compareDocumentPosition(sheet() as Element) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    act(() => ipc.fails());
+
+    await waitFor(() => expect(card()).toBeNull());
+    expect(sheet()).not.toBeNull();
+    expect(onError).toHaveBeenLastCalledWith(fill("pluginCardStopped", "Shelf"));
   });
 
   it("goes when the document is moved to a folder nobody shows", async () => {

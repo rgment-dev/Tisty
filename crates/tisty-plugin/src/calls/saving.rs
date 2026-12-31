@@ -80,6 +80,12 @@ pub enum SaveKind {
         schemars(description = "Several files, in bytes. Tisty looks into each one, and refuses it whole for one that could run or that it does not know, an svg or another zip among them. A page in it is as one alone: each carries its own style and images inside it, and shows no other file of the zip.", extend("x-tisty-since" = "1.1"))
     )]
     Zip,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "A workbook, which Tisty writes from a table.", extend("x-tisty-since" = "1.1"))
+    )]
+    Xlsx,
 }
 
 impl SaveKind {
@@ -105,6 +111,8 @@ impl SaveKind {
             Self::Html => "html",
             #[cfg(tisty_flag = "plugin_api_next")]
             Self::Zip => "zip",
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Self::Xlsx => "xlsx",
         }
     }
 }

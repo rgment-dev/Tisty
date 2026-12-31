@@ -7,11 +7,11 @@ import { deletesEntries } from "./entryDeleting";
 import { mountPlugin } from "./frame";
 import { handWhile, oneGesture } from "./gesture";
 import { PING_METHOD } from "./health";
-import { ownPlace } from "./homes";
-import { grantsOf, useHosted } from "./host";
+import { useHosted } from "./host";
 import { reads, typedIn, WRITES } from "./methods";
 import { textLinks } from "./next";
 import { copies, opens, wentBy } from "./opening";
+import { usePageHeld } from "./pageHeld";
 import { picturesBrought } from "./picturesBrought";
 import { holdOn } from "./sheetHold";
 import { keepsFocus, outOfSight } from "./sheetLeaving";
@@ -113,16 +113,7 @@ export default function PluginSheet({ file, mounted, body, saved = 0, onFailed }
   const bridge = useRef<Bridge | null>(null);
   const framed = useRef<HTMLIFrameElement | null>(null);
   const answers = useRef(false);
-  const runs =
-    owner &&
-    JSON.stringify([
-      owner.id,
-      owner.print,
-      owner.granted,
-      owner.off,
-      owner.hears,
-      ownPlace(owner.id),
-    ]);
+  const { runs, held } = usePageHeld(owner);
 
   // Before the place it stands in goes: a frame taken out of the page drops the keys it had not got to.
   // biome-ignore lint/correctness/useExhaustiveDependencies: with the frame the effect below mounts
@@ -135,7 +126,9 @@ export default function PluginSheet({ file, mounted, body, saved = 0, onFailed }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: another document is another page, though a ref tells it
   useEffect(() => {
-    if (!owner || !into.current) return;
+    const may = held.current;
+    if (!may || !into.current) return;
+    const owner = may.plugin;
     let here = true;
     const gesture = oneGesture();
     const hand = handWhile(() => here, gesture);
@@ -143,10 +136,11 @@ export default function PluginSheet({ file, mounted, body, saved = 0, onFailed }
       ...picturesBrought(reads(owner.id, hand), gesture),
     };
     const went = wentBy(methods);
-    typedIn(methods, kind, gesture);
+    const at = { kind, doc: page };
+    typedIn(methods, at, gesture);
     Object.assign(
       methods,
-      deletesEntries(owner, kind, hand),
+      deletesEntries(owner, at, hand),
       opens(owner.id, () => here, hand, went),
       textLinks(owner, hand, () => here),
       copies(owner.id, () => here, hand),
@@ -162,8 +156,8 @@ export default function PluginSheet({ file, mounted, body, saved = 0, onFailed }
               file,
               writable: () => told.current.writable,
               typed: async () => {
-                const at = await gesture.when();
-                return at === undefined ? undefined : { kind, at };
+                const when = await gesture.when();
+                return when === undefined ? undefined : { ...at, at: when };
               },
             },
             methods,
@@ -175,8 +169,9 @@ export default function PluginSheet({ file, mounted, body, saved = 0, onFailed }
       { id: owner.id, page: "sheet", entry, hears: owner.hears, sheet: told.current },
       {
         methods,
-        grants: grantsOf(owner),
-        off: owner.off,
+        grants: may.grants,
+        off: may.off,
+        onPermission: may.onPermission,
         acting: () => here && gesture.recent(),
         away: () => !here,
         hand,

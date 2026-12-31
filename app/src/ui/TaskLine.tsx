@@ -6,7 +6,7 @@ import { fill, perCount, t } from "../locales";
 import type { Companion } from "../owners";
 import { placed, said } from "../quadrants";
 import { useNoon } from "../today";
-import { agentNamed, agentTag } from "../who";
+import { agentNamed, agentTag, byAnother } from "../who";
 import Glyph from "./Glyph";
 import { paceSaid, RowPace } from "./PaceBar";
 import { Diamond } from "./RowIcons";
@@ -69,7 +69,7 @@ function Extras({ task, agents, own, held, companion, whole, signing }: Facts) {
     steps && fill("roundSteps", String(steps.steps_done ?? 0), String(steps.steps ?? 0));
   const filedBy = agentNamed(task.created_by);
   const tags = (task.tags ?? []).filter((tag) => !(filedBy && tag === agentTag()));
-  const signed = filedBy && (!agents || signing === "named");
+  const signed = byAnother(task.created_by, task.created_via) && (!agents || signing === "named");
   const tie = companion
     ? { icon: "clock", said: fill(companion.key, companion.title), shown: undefined }
     : whole

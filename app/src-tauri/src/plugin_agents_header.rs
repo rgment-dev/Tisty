@@ -50,6 +50,16 @@ impl Header {
         }
     }
 
+    /// What a skill is called and what it is for, asked by its own words and not by `agents.setHeader`.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub fn of_words(name: Option<String>, about: Option<String>) -> Self {
+        Self {
+            name,
+            about,
+            ..Self::default()
+        }
+    }
+
     fn of_a_skill(&self) -> Option<&'static str> {
         [
             ("name", self.name.is_some()),
@@ -97,8 +107,7 @@ impl Header {
             if !agent_skills::name_fits(name) {
                 return Err(Fault::invalid("name"));
             }
-            // A skill brought under one of Tisty's names keeps it, and no other takes one.
-            if own(name) && !agents::skill_of(&card.name).eq_ignore_ascii_case(name) {
+            if !name_stands(card, name) {
                 return Err(Refused::Unfit.into());
             }
         }
@@ -147,7 +156,13 @@ impl Header {
     }
 }
 
-fn of_the_main_file(card: &Card) -> bool {
+/// A skill brought under one of Tisty's names keeps it, and no other takes one.
+pub(crate) fn name_stands(card: &Card, name: &str) -> bool {
+    agent_skills::name_fits(name)
+        && (!own(name) || agents::skill_of(&card.name).eq_ignore_ascii_case(name))
+}
+
+pub(crate) fn of_the_main_file(card: &Card) -> bool {
     let leaf = card.name.rsplit('/').next().unwrap_or(&card.name);
     leaf.eq_ignore_ascii_case(SKILL_FILE)
 }

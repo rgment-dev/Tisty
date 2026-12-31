@@ -122,7 +122,7 @@
       "notes": [
         "The person sees the whole script and decides each time. Tisty does not keep the approval for the next run.",
         "It requires a click or a key press in the calling page within the last second, or a running command of the plugin.",
-        "If the person declines a script, Tisty does not ask about that same one again. After three in a row, it does not ask about any until it is opened again. In both cases the answer is `declined`.",
+        "If the person declines a script, Tisty does not ask about that same one again. After three in a row, it does not ask about any. Both last until the person runs a command of the plugin or Tisty is opened again. In both cases the answer is `declined`.",
         "The script runs in an empty folder of its own, with no input. Its standard output is not kept: to return text, write it to the error output.",
         "When the script ends, or the plugin or Tisty closes, the processes it started end too, except those that detach from it on purpose."
       ],

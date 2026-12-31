@@ -10,7 +10,8 @@ fn ask_at(home: &str, method: Method, path: &str) -> Request<Vec<u8>> {
 }
 
 fn ask(method: Method, path: &str) -> Request<Vec<u8>> {
-    let id = path.split('/').nth(1).unwrap_or_default();
+    let mut parts = path.split('/').skip(1);
+    let id = parts.find(|one| *one != "@media").unwrap_or_default();
     ask_at(&origin_at(id), method, path)
 }
 
@@ -689,7 +690,7 @@ fn the_name_of_a_film_is_drawn_at_random_and_never_twice() {
 #[test]
 fn a_film_the_system_let_go_of_is_not_served_by_the_name_it_had() {
     let (_dir, films, live, _, ticket) = filmed();
-    let path = format!("/demo/@media/{ticket}");
+    let path = format!("/@media/demo/{ticket}");
     assert_eq!(get(&live, &path).status(), StatusCode::OK);
     std::fs::write(films.path().join(".walk-0a1b2c3d.mp4.icloud"), "").unwrap();
     assert_eq!(get(&live, &path).status(), StatusCode::NOT_FOUND);
@@ -700,7 +701,7 @@ fn the_name_of_a_film_answers_the_stretch_asked_for_at_the_address_of_its_plugin
     let (dir, _films, live, _, ticket) = filmed();
     assert!(live.open("other", dir.path().to_path_buf()));
     let asked = Request::builder()
-        .uri(format!("{}/demo/@media/{ticket}", origin_at("demo")))
+        .uri(format!("{}/@media/demo/{ticket}", origin_at("demo")))
         .header("Range", "bytes=2-5")
         .body(Vec::new())
         .unwrap();
@@ -710,8 +711,8 @@ fn the_name_of_a_film_answers_the_stretch_asked_for_at_the_address_of_its_plugin
     assert_eq!(reply.status(), StatusCode::PARTIAL_CONTENT);
     assert_eq!(reply.body(), b"2345");
     for path in [
-        format!("/other/@media/{ticket}"),
-        "/demo/@media/01jzzzzzzzzzzzzzzzzzzzzzzz".to_owned(),
+        format!("/@media/other/{ticket}"),
+        "/@media/demo/01jzzzzzzzzzzzzzzzzzzzzzzz".to_owned(),
     ] {
         assert_eq!(get(&live, &path).status(), StatusCode::NOT_FOUND, "{path}");
     }
@@ -725,12 +726,12 @@ fn closing_a_plugin_forgets_its_names_and_leaves_those_of_the_others() {
     assert_ne!(theirs, ticket);
 
     live.close("demo");
-    let path = format!("/demo/@media/{ticket}");
+    let path = format!("/@media/demo/{ticket}");
     assert_eq!(get(&live, &path).status(), StatusCode::NOT_FOUND);
     assert!(live.open("demo", dir.path().to_path_buf()));
 
     assert_eq!(get(&live, &path).status(), StatusCode::NOT_FOUND);
-    let kept = format!("/other/@media/{theirs}");
+    let kept = format!("/@media/other/{theirs}");
     assert_eq!(get(&live, &kept).status(), StatusCode::OK);
     assert_ne!(live.plays("demo", at), Some(ticket));
 }
@@ -753,7 +754,7 @@ fn a_name_does_not_outlive_a_plugin_that_is_no_longer_kept_open() {
     live.keep([kept("other")]);
     live.keep([kept("demo")]);
 
-    let path = format!("/demo/@media/{ticket}");
+    let path = format!("/@media/demo/{ticket}");
     assert_eq!(get(&live, &path).status(), StatusCode::NOT_FOUND);
 }
 
@@ -781,8 +782,8 @@ fn a_film_played_in_a_frame_is_given_by_the_name_of_its_page_alone() {
     for refused in [
         format!("/other/@player/{name}"),
         format!("/demo/@player/{ticket}"),
-        format!("/demo/@media/{ticket}"),
-        format!("/demo/@media/{name}"),
+        format!("/@media/demo/{ticket}"),
+        format!("/@media/demo/{name}"),
         format!("/@played/{name}"),
     ] {
         assert_eq!(
@@ -843,23 +844,37 @@ fn a_page_may_frame_a_player_and_nothing_else_and_only_where_players_come_in_one
 }
 
 #[test]
+fn what_a_page_is_lent_it_may_show_and_play_and_ask_for_in_no_other_way() {
+    let home = origin_at("demo");
+    let lent = format!("{home}/@media/demo/");
+    let said = policy_where(&home, "demo", false);
+    let lets: Vec<&str> = said
+        .split("; ")
+        .filter(|one| one.contains(&lent))
+        .filter_map(|one| one.split(' ').next())
+        .collect();
+    assert_eq!(lets, ["img-src", "media-src"]);
+    assert!(!lent.starts_with(&format!("{home}/demo/")));
+}
+
+#[test]
 fn only_what_a_plugin_was_lent_waits_for_a_turn() {
     let (_dir, _films, live, _, ticket) = filmed();
     let waits = |path: &str| {
         let asked = Request::builder().uri(format!("{}{path}", origin_at("demo")));
         live.waits(&asked.body(Vec::new()).unwrap()).is_some()
     };
-    assert!(waits(&format!("/demo/@media/{ticket}")));
+    assert!(waits(&format!("/@media/demo/{ticket}")));
     for path in [
         "/demo/view.html",
-        "/demo/@media/made-up",
-        "/other/@media/x",
+        "/@media/demo/made-up",
+        "/@media/other/x",
         "/demo",
         "/",
     ] {
         assert!(!waits(path), "{path}");
     }
-    assert!(!waits(&format!("/other/@media/{ticket}")));
+    assert!(!waits(&format!("/@media/other/{ticket}")));
     live.close("demo");
-    assert!(!waits(&format!("/demo/@media/{ticket}")));
+    assert!(!waits(&format!("/@media/demo/{ticket}")));
 }

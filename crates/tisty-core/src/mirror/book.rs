@@ -8,7 +8,7 @@ use tisty_platform::{Current, Facts};
 use unicode_normalization::UnicodeNormalization;
 
 use super::union::{named, unsigned};
-use super::{Answer, Finish, Why};
+use super::{Answer, Finish, Lands, Why};
 use crate::event::Whose;
 use crate::linked::{Fault, on_disk, path_key, printed};
 use crate::model::Hand;
@@ -37,6 +37,13 @@ pub struct Row {
     pub words: String,
     #[serde(default)]
     pub finish: Finish,
+    /// The document came from this file, which is never for Tisty to write nor to take away. `file` is the print of what
+    /// it held, and `said` that of the words that came of it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub came: bool,
+    /// Its plugin turned one into the other, so `said` is the file's and only `words` tells of the document.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shaped: bool,
     /// Only this piece of the file is the document's, and the rest is somebody else's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<Parted>,
@@ -168,6 +175,9 @@ pub struct Grant {
     /// Where each of its places led then. To one that leads elsewhere, or was taken away since, nothing goes.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub roots: BTreeMap<String, PathBuf>,
+    /// Where in Tisty what comes goes, for a union that brings what is not a document yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lands: Option<Lands>,
 }
 
 impl Grant {
@@ -498,9 +508,10 @@ impl Book {
         self.rows.values()
     }
 
-    /// Every file known to have been there, though what it said is forgotten.
+    /// Every file Tisty is known to have left, though what it said is forgotten.
     pub(super) fn files(&self) -> impl Iterator<Item = &Path> {
-        let rows = self.rows.values().map(|row| row.at.as_path());
+        let rows = self.rows.values().filter(|row| !row.came);
+        let rows = rows.map(|row| row.at.as_path());
         rows.chain(self.were.values().map(PathBuf::as_path))
     }
 
@@ -513,8 +524,36 @@ impl Book {
             .filter(move |row| row.spot().key() != own)
     }
 
+    /// Whether a mirror has the whole of that file, or a piece of its own in it that would not be the same any more.
+    pub fn keeps(&self, at: &Path, was: &str, now: &str) -> bool {
+        self.holds(at, was, now, |_| true)
+    }
+
+    /// The same, but for what a mirror only took note of, which stays there when the mirror goes.
+    pub fn made_there(&self, at: &Path, was: &str, now: &str) -> bool {
+        self.holds(at, was, now, |left| left.made.is_some())
+    }
+
+    fn holds(&self, at: &Path, was: &str, now: &str, counts: fn(&Left) -> bool) -> bool {
+        let file = path_key(at);
+        // One that only came in is the person's, to change as they like.
+        let its = |row: &&Row| !row.came && path_key(&row.at) == file;
+        let mut all = self.rows.values().filter(its);
+        self.halfway(at)
+            || all.any(|row| {
+                row.part.as_ref().is_none_or(|part| {
+                    let left = &part.left;
+                    let says = |text| {
+                        let found = part.piece.find(&row.at, text, Some(left), &left.said);
+                        found.map(|one| (one.said, one.says))
+                    };
+                    counts(left) && says(was) != says(now)
+                })
+            })
+    }
+
     /// Only remembered: the round, or whoever goes through the files, keeps it.
-    pub(super) fn lay(&mut self, row: Row) {
+    pub(crate) fn lay(&mut self, row: Row) {
         let key = row.spot().key();
         self.answers.remove(&key);
         self.were.remove(&key);
@@ -689,6 +728,7 @@ impl Book {
                 };
                 self.rows.insert(key, row);
             }
+            None if row.came => {}
             None => drop(self.were.insert(key, row.at)),
         }
     }
@@ -716,6 +756,8 @@ impl Book {
             before: Vec::new(),
             words: String::new(),
             finish,
+            came: false,
+            shaped: false,
             part: None,
         };
         self.came_by(from, doc);
@@ -808,6 +850,11 @@ impl Book {
         self.been.retain(|from, _| !from.starts_with(&all));
     }
 
+    /// Whoever set it keeps it no more, so what they paused of it is paused no more.
+    pub fn unpause_aside(&mut self, mirror: &str) {
+        self.aside.retain(|one| one.mirror != mirror);
+    }
+
     /// The person took one place away: each union goes on in its others.
     pub fn ungrant_place(&mut self, whose: &Whose, place: &str) {
         let all = named(whose, "");
@@ -827,6 +874,11 @@ impl Book {
             });
         }
         self.been.retain(|from, _| !of_it(from));
+    }
+
+    /// The folder the person chose for what a union brings, whatever it said then.
+    pub fn lands_of(&self, mirror: &str) -> Option<Lands> {
+        self.grants.get(mirror)?.lands
     }
 
     /// The yes to what a union says now: `print` is that of its words.

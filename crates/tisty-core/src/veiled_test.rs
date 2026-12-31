@@ -1794,6 +1794,18 @@ fn a_private_key_drawn_at_random_never_shows() {
     assert!(left.is_empty(), "{}:\n{shown}", left.len());
 }
 
+#[test]
+fn a_mark_without_its_number_leaves_only_dots_and_dots_typed_by_hand_stay() {
+    let seal = Seal::new([7; 32], "one");
+    let text = format!("a {} b {} \u{2022}\u{2022} c", seal.mark(0), seal.mark(1));
+
+    assert_eq!(
+        unnumbered(&text),
+        format!("a {DOTS} b {DOTS} \u{2022}\u{2022} c")
+    );
+    assert_eq!(unnumbered("nothing"), "nothing");
+}
+
 // {T}, {M} and {P} stand for them in a text, so none is written whole beside its name.
 const PIECES_OF_ONE: [(&str, &str); 3] = [
     ("{T}", concat!("Tr0ub4", "dor3xK")),
@@ -1979,6 +1991,56 @@ fn letters_of_one_byte_and_of_two_in_one_file_hide_no_key() {
 }
 
 #[test]
+fn each_secret_has_a_name_of_its_own_that_changes_with_it_and_says_nothing_of_it() {
+    let here = tempfile::tempdir().unwrap();
+    let key = VeilKey::here(here.path()).unwrap();
+    let of = |text: &str| prints(text, Hides::Known, &key, "notes.md");
+    let (one, two) = ("password=hunter2hunter2", "TOKEN=swordfish9swordfish");
+    let both = of(&format!("{one}\n{two}\n"));
+    assert_eq!(both.len(), 2);
+    assert!(of(one).is_subset(&both) && of(two).is_subset(&both));
+    assert_eq!(of(&format!("words\n\n{two}\nmore\n{one}")), both);
+
+    let other = of("password=hunter3hunter3");
+    assert!(other.is_disjoint(&both));
+    assert!(both.iter().all(|print| !print.contains("hunter2")));
+    assert!(prints(one, Hides::Known, &key, "other.md").is_disjoint(&both));
+    assert!(of("no secret here").is_empty());
+}
+
+#[test]
+fn a_key_of_many_lines_is_one_and_changes_with_any_of_them() {
+    let here = tempfile::tempdir().unwrap();
+    let key = VeilKey::here(here.path()).unwrap();
+    let of = |text: &str| prints(text, Hides::Known, &key, "a.pem");
+    let whole = pem("PRIVATE KEY", true);
+    let last = whole.replacen("MIIEvQIB", "MIIEvQIC", 9);
+    assert_eq!(of(&whole).len(), 1);
+    assert_ne!(whole, last);
+    assert!(of(&last).is_disjoint(&of(&whole)));
+}
+
+#[test]
+fn each_line_that_holds_some_of_a_secret_is_told_with_what_is_shown_for_it() {
+    let text = pieced("port = 1\r\npassword = \"{T}\" +\r\n  \"{P}\";\r\nlast\r\n");
+    let veils = lines_veiled(&text);
+
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(veils.len(), 2, "{veils:?}");
+    assert!(veils[lines[1]].ends_with(DOTS) && veils[lines[1]].len() > DOTS.len());
+    assert_eq!(veils[lines[2]], DOTS);
+    assert!(lines_veiled("port = 1\nlast\n").is_empty());
+}
+
+#[test]
+fn a_line_that_only_returns_does_not_move_the_ones_after_it() {
+    let text = pieced("one\rtwo\rthree\nAPI_KEY={T}\nlast\n");
+    let veils = lines_veiled(&text);
+    let held: Vec<&String> = veils.keys().collect();
+    assert_eq!(held, [&pieced("API_KEY={T}")]);
+}
+
+#[test]
 fn a_text_taken_up_at_any_rest_reads_as_the_one_that_went_on() {
     let mut texts: Vec<String> = attacks().into_iter().map(|(text, _)| text).collect();
     texts.push(texts.join("\n"));
@@ -2127,5 +2189,23 @@ fn a_variable_whose_value_nothing_closed_yet_leaves_no_rest() {
         veiler.part(&first);
 
         assert_eq!(veiler.rest(), None, "{first:?}");
+    }
+}
+
+#[test]
+fn a_line_with_many_written_out_is_read_once() {
+    let start = std::time::Instant::now();
+    let blank = "\\n".repeat(400_000);
+    let said = format!("{{\"a\": \"{blank}\", \"password\": \"Tr0ub4dor3xK\"}}");
+    let shown = veiled(&said, Hides::Known, &Seal::new([0; 32], ""));
+    assert_eq!(shown.found.len(), 1);
+    assert!(!shown.text.contains("Tr0ub4dor3xK"));
+    assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
+}
+
+#[test]
+fn a_private_key_kept_in_binary_is_told_whatever_its_size_and_kind() {
+    for (head, what) in crate::agent::KEYS_IN_BINARY {
+        assert_eq!(told(head).len(), 1, "{what}");
     }
 }

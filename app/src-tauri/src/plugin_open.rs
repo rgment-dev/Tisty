@@ -13,7 +13,7 @@ use tisty_plugin::fences;
 use tisty_plugin::health::Marks;
 use tisty_plugin::locale::{self, Locales};
 use tisty_plugin::manifest::{Manifest, Reach};
-use tisty_plugin::permission::EVENTS;
+use tisty_plugin::permission::{EVENTS, told_by};
 use tisty_plugin::record::{Installed, PACKAGES, RECORDS, Standing};
 use tisty_plugin::theme::{Mode, Theme};
 
@@ -25,6 +25,15 @@ use crate::{Session, held};
 const HEAR: &str = "events.hear";
 const BLOCKS: &str = "ui.blocks";
 
+/// What it asks for that the person left off and can turn on in Settings.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct Off {
+    pub id: String,
+    // Nobody asked them yet, so it is no answer of theirs.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unasked: bool,
+}
+
 #[derive(Debug, Serialize, PartialEq)]
 pub struct Opened {
     pub id: String,
@@ -35,7 +44,7 @@ pub struct Opened {
     pub provenance: &'static str,
     pub contributes: Contributes,
     pub granted: Vec<String>,
-    pub off: Vec<String>,
+    pub off: Vec<Off>,
     // What the window shows of the plugin, by language; it falls back to `en`, then to `name` and the titles.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub locales: Locales,
@@ -104,7 +113,7 @@ pub fn record_now(cache: &Path, id: &str) -> Option<Installed> {
     record(cache, id).filter(|record| !keeps_shut(cache, &marks, record))
 }
 
-fn records(cache: &Path) -> Vec<Installed> {
+pub(crate) fn records(cache: &Path) -> Vec<Installed> {
     let Ok(entries) = std::fs::read_dir(cache.join(RECORDS)) else {
         return Vec::new();
     };
@@ -228,7 +237,14 @@ pub(crate) fn opened(cache: &Path, record: &Installed, backs: Backs<'_>) -> Opti
         provenance: crate::answers::plugins::provenance_name(record.provenance),
         contributes: manifest.contributes,
         granted,
-        off: record.off().iter().map(|one| one.id.clone()).collect(),
+        off: record
+            .off()
+            .into_iter()
+            .map(|one| Off {
+                id: one.id.clone(),
+                unasked: record.is_unasked(one),
+            })
+            .collect(),
         sleeps: !manifest.awake,
         speaks_next: record.speaks_next(),
         hears: heard(record),
@@ -240,7 +256,7 @@ pub(crate) fn opened(cache: &Path, record: &Installed, backs: Backs<'_>) -> Opti
 
 // Judged again each time it opens, by who reviewed the package approved, whatever let it in.
 fn claims_mermaid(record: &Installed, manifest: &Manifest) -> bool {
-    fences::claims(&manifest.contributes) && fences::may_claim(record.provenance)
+    fences::claims(&manifest.contributes) && fences::may_claim(record.provenance, &manifest.api)
 }
 
 /// Installed here and able to draw the mermaid fences, whether it is open now or not.
@@ -288,7 +304,14 @@ fn drawn_by_one(
 }
 
 // To hear that something changed, and nothing else of it, would still tell when the person writes.
+fn hearable(record: &Installed, kind: &str) -> bool {
+    EVENTS.contains(&kind) || (record.speaks_next() && told_by(kind).is_some())
+}
+
 fn may_read(record: &Installed, kind: &str) -> bool {
+    if let Some(door) = told_by(kind).and_then(tisty_plugin::family::door) {
+        return door.any.is_empty() || door.any.iter().any(|one| holds(record, one));
+    }
     let reads: &[&str] = match kind {
         "tasks" => &["tasks.read"],
         "docs" => &["docs.read", PRIVATE],
@@ -311,7 +334,7 @@ pub(crate) fn heard(record: &Installed) -> Vec<String> {
         .iter()
         .filter(|grant| grant.id == HEAR && record.within_ceiling(grant))
         .filter_map(|grant| match &grant.reach {
-            Reach::Event(kind) if EVENTS.contains(&kind.as_str()) && may_read(record, kind) => {
+            Reach::Event(kind) if hearable(record, kind) && may_read(record, kind) => {
                 Some(kind.clone())
             }
             _ => None,
@@ -389,16 +412,21 @@ pub fn plugins_in_force(
     session: tauri::State<'_, Mutex<Session>>,
     approved: tauri::State<'_, Approved>,
 ) -> Vec<Opened> {
-    let (cache, drawer) = {
+    let (paths, drawer) = {
         let now = held(&session);
-        (now.paths.plugins(), now.config.plugins_mermaid.clone())
+        (now.paths.clone(), now.config.plugins_mermaid.clone())
     };
-    in_force(
+    let cache = paths.plugins();
+    #[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_mut))]
+    let mut all = in_force(
         &cache,
         &approved,
         drawer.as_deref(),
         &crate::plugin_bundled::backs_at(&cache),
-    )
+    );
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_drawers::Chosen::read(&paths.private()).kept_to_all(all.iter_mut());
+    all
 }
 
 #[tauri::command(async)]
@@ -457,6 +485,9 @@ pub fn plugins_open(
         now.keep(|config| config.plugins_mermaid = Some(first.to_owned()))
             .is_ok()
     });
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_drawers::Chosen::read(&now.paths.private())
+        .kept_to_all(all.iter_mut().map(|(_, one)| one));
     approved.keep(all.iter().map(|(record, _)| record.clone()));
     approved.catch_up(|kept| as_written(&cache, kept));
     sheets.keep(all.iter().map(|(record, one)| (record, one)));
