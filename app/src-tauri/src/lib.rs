@@ -79,7 +79,6 @@ mod plugin_sheets;
 mod plugin_sign_in;
 mod plugin_tasks;
 mod plugin_trees;
-mod plugin_turns;
 mod plugin_undo;
 mod plugins;
 mod queued;

@@ -7,7 +7,7 @@ use base64::prelude::BASE64_STANDARD;
 use serde::Serialize;
 
 use super::keys::{Key, Told, told};
-use crate::plugin_bridge::proposed::plain_to_see;
+use crate::plugins::kept::plain::plain_to_see;
 
 /// The question names this many keys of one thing, and counts the rest.
 pub const KEYS_NAMED: usize = 20;

@@ -79,7 +79,7 @@ pub fn plugin_capture_written(
     text: String,
     since: i64,
 ) -> Answer<bool> {
-    crate::plugins::running::capture::only(&window, crate::plugins::running::capture::FROM)?;
+    crate::plugins::kept::from_window::only(&window, crate::plugins::running::capture::FROM)?;
     let since = Timestamp::from_millisecond(since).map_err(|_| Refusal::of("internal"))?;
     Ok(written(&session, &plugin, &text, since))
 }

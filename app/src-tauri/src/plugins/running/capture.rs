@@ -9,8 +9,9 @@ use tisty_plugin::capture::{Capture, Kept, reason, taking};
 use tisty_plugin::locale::SaidCapture;
 use tisty_plugin::record::Installed;
 
-use crate::plugin_turns::{Turns, Unanswered};
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::from_window::only;
+use crate::plugins::kept::turns::{Turns, Unanswered};
 use crate::plugins::running::open::Opened;
 use crate::to_window::ToWindow;
 use crate::{Answer, Refusal, Session, held};
@@ -225,13 +226,6 @@ impl Captures {
 
     pub fn answered(&self, ticket: &str, said: Ended) {
         self.waiting.answered(None, ticket, said);
-    }
-}
-
-pub(crate) fn only(window: &tauri::WebviewWindow, label: &str) -> Answer<()> {
-    match window.label() == label {
-        true => Ok(()),
-        false => Err(Refusal::of("notAllowed")),
     }
 }
 

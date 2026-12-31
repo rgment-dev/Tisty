@@ -34,10 +34,10 @@ use tisty_plugin::watching::PROCESSES;
 use super::{Asked, live, store};
 use crate::plugin_bridge::lacks;
 use crate::plugin_bridge::process::ends_a_line_unseen;
-use crate::plugin_bridge::proposed::plain_to_see;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::standing::{self, Here, on_this_computer};
+use crate::plugins::kept::plain::plain_to_see;
 use crate::plugins::running::setup;
 use crate::{Answer, Refusal, Session, held};
 

@@ -18,8 +18,8 @@ use tisty_plugin::record::Installed;
 use super::super::filing;
 use super::needs;
 use crate::Answer;
-use crate::plugin_turns::{Turns, Unanswered};
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::turns::{Turns, Unanswered};
 use crate::to_window::{ToShape, ToWindow};
 
 const TO: &str = "main";
@@ -234,7 +234,7 @@ pub fn plugin_shaped(
     ticket: String,
     ended: Ended,
 ) -> Answer<()> {
-    crate::plugins::running::capture::only(&window, TO)?;
+    crate::plugins::kept::from_window::only(&window, TO)?;
     shapes.0.answered(Some(&plugin), &ticket, ended);
     Ok(())
 }

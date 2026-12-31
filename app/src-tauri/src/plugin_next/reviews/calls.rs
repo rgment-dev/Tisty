@@ -29,10 +29,10 @@ use crate::plugin_bridge::admitted;
 use crate::plugins::door::reach::doc_within;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::from_window::only;
 use crate::plugins::kept::who::provenance_name;
 use crate::plugins::kept::why;
 use crate::plugins::kept::why::failed;
-use crate::plugins::running::capture::only;
 use crate::wiring::agents::Homes;
 use crate::{Answer, Refusal, Session, blamed, held};
 
