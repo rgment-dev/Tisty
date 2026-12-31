@@ -45,7 +45,9 @@ fn folder(name: &str) -> PathBuf {
 fn it_says_only_whether_each_one_is_there() {
     let asked = ["no-such-program-tisty", "cmd", "sh"];
     let args = json!({ "names": asked });
-    let all = found(&record(&asked), &args, &|| false).unwrap().items;
+    let all = found(&record(&asked), &args, &Looking::default(), &|| false)
+        .unwrap()
+        .items;
     let said: Vec<&str> = all.iter().map(|one| one.name.as_str()).collect();
     assert_eq!(said, asked);
     assert!(!all[0].found);
@@ -55,12 +57,12 @@ fn it_says_only_whether_each_one_is_there() {
 #[test]
 fn one_the_person_did_not_agree_to_is_denied_with_the_rest() {
     let args = json!({ "names": ["ffmpeg", "yt-dlp"] });
-    let refused = found(&record(&["ffmpeg"]), &args, &|| false).unwrap_err();
+    let refused = found(&record(&["ffmpeg"]), &args, &Looking::default(), &|| false).unwrap_err();
     assert_eq!(refused, Refused::Lacks(Lacks::unnamed(PROGRAMS)));
 
     let mut without = record(&["ffmpeg", "yt-dlp"]);
     without.granted.clear();
-    assert!(found(&without, &args, &|| false).is_err());
+    assert!(found(&without, &args, &Looking::default(), &|| false).is_err());
 }
 
 #[test]
@@ -68,7 +70,8 @@ fn no_name_or_too_many_is_no_question() {
     let many: Vec<&str> = vec!["ffmpeg"; 21];
     for wrong in [json!([]), json!(many)] {
         let args = json!({ "names": wrong });
-        let refused = found(&record(&["ffmpeg"]), &args, &|| false).unwrap_err();
+        let refused =
+            found(&record(&["ffmpeg"]), &args, &Looking::default(), &|| false).unwrap_err();
         assert_eq!(refused, Fault::invalid("names"));
     }
 }
@@ -85,7 +88,15 @@ fn a_folder_that_never_answers_holds_back_no_other() {
     let began = Instant::now();
     let within = Duration::from_millis(300);
     let asked = names(&["ffmpeg", "yt-dlp"]);
-    let here = there(folders, &asked, Arc::new(looks), within, &|| false).unwrap();
+    let here = there(
+        folders,
+        &asked,
+        Arc::new(looks),
+        &Looking::default(),
+        within,
+        &|| false,
+    )
+    .unwrap();
     assert_eq!(here, ["ffmpeg".to_owned()].into());
     assert!(began.elapsed() < LONG / 2);
 }
@@ -100,6 +111,7 @@ fn taken_back_while_it_looks_it_says_nothing() {
         vec![folder("gone")],
         &names(&["ffmpeg"]),
         Arc::new(looks),
+        &Looking::default(),
         LONG,
         &|| true,
     );
@@ -115,9 +127,59 @@ fn a_folder_is_looked_in_once_and_never_one_said_halfway() {
         false
     };
     let folders = vec![folder("a"), PathBuf::from("bin"), folder("a")];
-    there(folders, &names(&["ffmpeg"]), Arc::new(looks), LONG, &|| {
-        false
-    })
+    there(
+        folders,
+        &names(&["ffmpeg"]),
+        Arc::new(looks),
+        &Looking::default(),
+        LONG,
+        &|| false,
+    )
     .unwrap();
     assert_eq!(seen.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn asked_again_and_again_a_silent_folder_holds_one_look() {
+    let seen = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&seen);
+    let looks: Arc<Looks> = Arc::new(move |at: &PathBuf, _: &str| {
+        if at.ends_with("gone") {
+            counted.fetch_add(1, Ordering::SeqCst);
+            std::thread::sleep(LONG);
+        }
+        true
+    });
+    let looking = Looking::default();
+    for _ in 0..5 {
+        let folders = vec![folder("gone"), folder("here")];
+        let asked = names(&["ffmpeg"]);
+        let here = there(folders, &asked, Arc::clone(&looks), &looking, LONG, &|| {
+            false
+        });
+        assert_eq!(here.unwrap().len(), 1);
+    }
+    assert!(seen.load(Ordering::SeqCst) <= 1);
+}
+
+#[test]
+fn one_found_before_its_folder_goes_silent_is_said() {
+    let looks = |_: &PathBuf, name: &str| {
+        if name != "ffmpeg" {
+            std::thread::sleep(LONG);
+        }
+        true
+    };
+    let asked = names(&["ffmpeg", "yt-dlp"]);
+    let within = Duration::from_millis(500);
+    let looking = Looking::default();
+    let here = there(
+        vec![folder("slow")],
+        &asked,
+        Arc::new(looks),
+        &looking,
+        within,
+        &|| false,
+    );
+    assert_eq!(here.unwrap(), ["ffmpeg".to_owned()].into());
 }

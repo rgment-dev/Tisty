@@ -21,7 +21,9 @@ use crate::{Answer, Refusal, Session, held};
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     match asked.door.name {
         "device.findPrograms" => {
-            programs::found(asked.record, asked.args, asked.stopped).and_then(|all| Ok(said(&all)?))
+            let looking = asked.app.state::<programs::Looking>();
+            let all = programs::found(asked.record, asked.args, &looking, asked.stopped)?;
+            Ok(said(&all)?)
         }
         "device.record" => record(asked),
         _ => Err(Refused::Unknown.into()),

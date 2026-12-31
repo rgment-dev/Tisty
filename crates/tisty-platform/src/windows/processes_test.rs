@@ -19,6 +19,22 @@ fn powershell_runs_past_the_execution_policy() {
     assert_eq!(System::POWERSHELL_ARGS, ["-ExecutionPolicy", "Bypass"]);
 }
 
+#[test]
+fn the_python_that_only_opens_the_store_is_no_program() {
+    let tmp = tempfile::tempdir().unwrap();
+    let apps = tmp.path().join("WindowsApps");
+    let store = apps.join("PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0");
+    std::fs::create_dir_all(&store).unwrap();
+    for name in ["python.exe", "winget.exe"] {
+        std::fs::write(apps.join(name), b"").unwrap();
+    }
+    assert!(!System.runnable(&apps.join("python.exe")));
+    assert!(System.runnable(&apps.join("winget.exe")));
+
+    std::fs::write(store.join("python.exe"), b"").unwrap();
+    assert!(System.runnable(&apps.join("python.exe")));
+}
+
 fn seen(pid: u32, parent: Option<u32>, started: u64) -> Seen {
     Seen {
         pid,
