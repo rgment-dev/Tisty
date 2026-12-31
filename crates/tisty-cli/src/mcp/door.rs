@@ -1,3 +1,4 @@
+pub(super) mod calling;
 pub(super) mod handed;
 pub(super) mod handing;
 pub(super) mod jsonrpc;
@@ -8,6 +9,7 @@ pub(super) mod prompts;
 pub(super) mod relayed;
 pub(super) mod resources;
 pub(super) mod secrets_out;
+pub(super) mod serving;
 pub(super) mod surface;
 pub(super) mod tool_list;
 pub(super) mod witnessed;

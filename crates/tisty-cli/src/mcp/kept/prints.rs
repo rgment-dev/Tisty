@@ -11,6 +11,7 @@ use super::asked::text;
 use super::mistaken::named_document;
 use super::naming_tasks::task_named;
 use super::read_as;
+use super::store_opened::opened;
 
 // One server can carry several conversations, so a print is lent only while the read is fresh.
 static HELD: Mutex<BTreeMap<String, Held>> = Mutex::new(BTreeMap::new());
@@ -197,7 +198,7 @@ fn now_of(paths: &Paths, doc: &str) -> Option<String> {
 }
 
 fn body_of(paths: &Paths, doc: &str) -> Option<String> {
-    let (state, _) = super::super::opened(paths).ok()?;
+    let (state, _) = opened(paths).ok()?;
     let kept = named_document(&state, doc)?;
     docs::read(&paths.docs(), &kept.file).ok()
 }
@@ -208,7 +209,7 @@ fn digest(name: &str, args: &Value) -> bool {
 
 // A digest names the task, and the notes it replaces are on the page that task writes in.
 fn task_page(paths: &Paths, task: &str) -> Option<(String, String)> {
-    let (state, _) = super::super::opened(paths).ok()?;
+    let (state, _) = opened(paths).ok()?;
     let id = task_named(&state, task)?;
     let owner = task_docs::owner(&state, id);
     let file = task_docs::of(&state, owner)?.file.clone();
