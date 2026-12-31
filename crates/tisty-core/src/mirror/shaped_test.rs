@@ -178,21 +178,20 @@ impl Room {
 }
 
 #[test]
-fn a_document_with_a_password_is_turned_into_its_file_once_the_person_says_so() {
+fn a_document_with_a_password_waits_with_no_question_when_a_plugin_makes_its_file() {
     let mut room = room(OUT);
     room.doc = "# ghp_FAKEsecretTOKEN1234567890abcdefgh\n".into();
-    assert_eq!(room.round(), Act::Wait(Why::Keys));
+    for says in [None, Some(Err(Why::Keys)), Some(Ok(()))] {
+        room.keys = says;
+        assert_eq!(room.round(), Act::Wait(Why::Secret));
+    }
     assert!(room.asked.is_empty(), "its plugin is asked for nothing");
-    room.keys = Some(Err(Why::Secret));
-    assert_eq!(room.round(), Act::Wait(Why::Secret));
-    room.keys = Some(Ok(()));
-    assert_eq!(room.round(), Act::Write);
-    assert_eq!(room.says(), "[ghp_FAKEsecretTOKEN1234567890abcdefgh]");
 }
 
 #[test]
 fn a_password_that_only_the_plugin_put_in_the_file_stays_out() {
     let mut room = room(OUT);
+    room.keys = Some(Ok(()));
     let mut formed = room.forms().unwrap();
     formed.gives = Ok(Gives::File(
         b"[ghp_FAKEsecretTOKEN1234567890abcdefgh]".to_vec(),

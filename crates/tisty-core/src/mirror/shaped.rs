@@ -244,12 +244,8 @@ fn does<'a>(book: &Book, one: &Thing<'a>, meant: &Meant) -> Result<(Act, Does<'a
             if covered(file) {
                 return Err(Why::Covered);
             }
-            match one.lets_out(file) {
-                // It is not in the document, so nobody could show it to the person.
-                Err(Why::Keys) => Err(Why::Secret),
-                Err(why) => Err(why),
-                Ok(()) => Ok((Act::Write, Does::Write(file))),
-            }
+            one.lets_out(file)?;
+            Ok((Act::Write, Does::Write(file)))
         }
         (Gives::Words(words), Side::File) => {
             let words = settled(words);

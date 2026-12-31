@@ -44,6 +44,10 @@ impl Thing<'_> {
         if crate::veiled::told(words).is_empty() {
             return Ok(());
         }
+        // A yes is to the folder, and its plugin would read them too.
+        if self.shaped.is_some() {
+            return Err(Why::Secret);
+        }
         let what = Leaving {
             from: self.from,
             doc: self.doc,
