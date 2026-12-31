@@ -410,6 +410,27 @@ fn an_empty_folder_a_disk_left_during_the_call_takes_nothing_back() {
     }
 }
 
+/// Another mark each time it is asked, as a cloud drive may give.
+fn unsteady(at: &Path) -> Option<String> {
+    static ASKED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    let n = ASKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    at.exists().then(|| format!("1:{n:x}"))
+}
+
+#[test]
+fn a_folder_that_changes_its_mark_and_keeps_its_files_is_still_the_same() {
+    let desk = desk();
+    land_by(&desk.home, &desk.steps(), &|_| Ok(()), unsteady).unwrap();
+    assert_eq!((desk.says(), desk.turns()), (after(), 0));
+
+    let desk = self::desk();
+    let [_, b, c] = desk.steps();
+    let no = |n| if n == 1 { Err(Fault::Changed) } else { Ok(()) };
+    let stopped = land_by(&desk.home, &[c, b], &no, unsteady).unwrap_err();
+    assert!(!stopped.left);
+    assert_eq!((desk.says(), desk.turns()), (before(), 0));
+}
+
 #[test]
 fn a_new_file_is_never_made_in_the_empty_folder_a_disk_left() {
     let desk = desk();

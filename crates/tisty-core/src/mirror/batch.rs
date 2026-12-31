@@ -342,19 +342,16 @@ impl Turn {
 
     fn stands(&self, n: usize) -> Result<(), Fault> {
         let one = &self.steps[n];
-        match one.folder().is_dir() && self.same(one) != Some(false) {
+        let same = || self.same(one) != Some(false) || self.known_in(one.folder(), None);
+        match one.folder().is_dir() && same() {
             true => Ok(()),
             false => Err(Fault::Io(NOT_HERE.into())),
         }
     }
 
+    // After a restart, or in a cloud drive, the same folder may go by another mark, so what is in it tells.
     fn is_its_own(&self, one: &Was, book: Option<&Book>) -> bool {
-        match self.same(one) {
-            Some(true) => true,
-            Some(false) if book.is_none() => false,
-            // After a restart the same disk may go by another number, so what is in it tells.
-            _ => self.known_in(one.folder(), book),
-        }
+        self.same(one) == Some(true) || self.known_in(one.folder(), book)
     }
 
     // One the turn made tells nothing: it may have been made in the empty folder a disk left.
@@ -438,8 +435,9 @@ fn names_landed(folder: &Path) {
     }
 }
 
-/// Undoes every turn cut halfway, but for the files changed since. One whose folder is not here, or is empty
-/// and cannot be told to be the same, waits for it. `here` is this computer, as the book names it.
+/// Undoes every turn cut halfway, but for the files changed since. One whose folder is not here waits for it,
+/// and so does one whose folder cannot be told to be the same and has nothing left that was known in it. `here` is this
+/// computer, as the book names it.
 pub fn mended(home: &Path, here: &str) -> Mended {
     mended_by(home, here, told_apart)
 }
