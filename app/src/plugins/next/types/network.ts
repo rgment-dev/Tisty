@@ -1,6 +1,6 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type * as Before from "tisty-api";
-import type { Outcome } from "./shared";
+import type { FileContent, Outcome } from "./shared";
 
 export interface NetworkAskSiteArgs {
   /** What the plugin wants it for, on one line. The person reads it. */
@@ -16,6 +16,20 @@ export interface NetworkFetchArgs extends Before.NetworkFetchArgs {
    * never beside a secret. Any redirect is the answer.
    */
   readonly account?: string;
+  /**
+   * What next said, for the part that follows, beside the same url, account and secret and nothing
+   * else. Nothing is sent again: Tisty kept the answer.
+   */
+  readonly after?: string;
+  /**
+   * What to send in place of body, in base64, as an image or any other file. The plugin says its
+   * type in content-type.
+   */
+  readonly bytes?: string;
+  /** The form to give the answer in, as content. Left out, it comes only as body. */
+  readonly form?: AnswerForm;
+  /** How long to wait for the whole answer, for a server that takes long. Left out, answerMs. */
+  readonly waitSeconds?: number;
 }
 
 export interface NetworkSignInArgs {
@@ -25,6 +39,26 @@ export interface NetworkSignInArgs {
   readonly signInAt: string;
   /** What to ask the service for, in its own words. */
   readonly scopes?: readonly string[];
+}
+
+/** The form network.fetch gives an answer in. */
+export type AnswerForm =
+  /** Its words as they are, however many: a long one comes in parts. */
+  | "text"
+  /** Its bytes, as of an image or any other file. */
+  | "bytes";
+
+export interface Fetched extends Before.Fetched {
+  /**
+   * What it said, in the form asked for, and then body is empty. Null when no form was asked for,
+   * or when the answer does not come in it or passes answerBytes: body tells then what it said.
+   */
+  readonly content: FileContent | null;
+  /**
+   * What to send back as after for the part that follows, within five minutes of the first, or null
+   * when this is the last.
+   */
+  readonly next: string | null;
 }
 
 /** The account the person signed in to. */

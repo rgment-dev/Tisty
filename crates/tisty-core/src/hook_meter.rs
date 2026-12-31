@@ -157,7 +157,7 @@ pub struct Meter {
 }
 
 // A shut door or an agent without its yes is the person's choice, not something amiss.
-fn amiss(outcome: Outcome) -> bool {
+pub fn amiss(outcome: Outcome) -> bool {
     outcome.unchecked() && !matches!(outcome, Outcome::NotAllowed | Outcome::TurnedOff)
 }
 
@@ -181,7 +181,7 @@ fn ended_two(run: Call) -> bool {
 }
 
 // A line kept before runs said whether they acted reads an answer of 2 where it counts as acting.
-fn acted(run: Call) -> bool {
+pub fn acted(run: Call) -> bool {
     run.acted()
         .unwrap_or_else(|| ended_two(run) && heard(run.event()))
 }
@@ -190,7 +190,7 @@ fn spoke(run: Call) -> Option<bool> {
     run.spoke()
 }
 
-fn took(run: Call) -> Option<u64> {
+pub fn took(run: Call) -> Option<u64> {
     match run.outcome() {
         Outcome::Ran | Outcome::Failed => run.took_ms(),
         Outcome::TimedOut => run.took_ms().or(Some(u64::from(run.timeout_s()) * 1000)),
@@ -565,6 +565,16 @@ pub fn counted_with(
             meter(hook, runs, now, zone, declared(hook).as_ref(), counting)
         })
         .collect()
+}
+
+/// All those calls told under one name, whichever each was called by.
+pub fn measured_as_one(
+    named: &str,
+    runs: Vec<Call>,
+    now: jiff::Timestamp,
+    zone: &jiff::tz::TimeZone,
+) -> Option<Meter> {
+    meter(named, runs, now, zone, None, &Counting::default())
 }
 
 pub fn measured(runs: &[Run], now: jiff::Timestamp) -> Vec<Meter> {

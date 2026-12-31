@@ -1,46 +1,76 @@
 use serde::{Deserialize, Serialize};
 
-use super::things::{MadeBy, Thing};
-use super::{Call, Maybe, WholeDay};
+use super::things::{MOST_THINGS, MadeBy, Maker, Thing};
+use super::{Call, Day, Few, Maybe};
 use crate::family::{Family, narrowed, reads};
 use crate::permission::{Class, Narrowing};
+
+/// The most days told at once.
+pub const MOST_DAYS: i64 = 366;
+/// The most days told in one call, those of every thing it asks for.
+pub const MOST_DAYS_IN_ALL: i64 = 1_550;
+/// How many of the latest things are told of each.
+pub const MOST_LATEST: usize = 50;
+/// How many when more things than these are asked for, so the answer never outgrows what a page may be sent.
+pub const FEW_THINGS: usize = 20;
+pub const FEWER_LATEST: usize = 20;
+pub const MOST_SLOWEST: usize = 5;
+/// The most rows of a list that puts together what happened, and of the versions.
+pub const MOST_SHARES: usize = 10;
 
 const READ: &str = "activity.read";
 
 pub const FAMILY: Family = Family {
-    permissions: &[narrowed(READ, Class::Medium, Narrowing::OptionalFolder)],
-    doors: &[reads("activity.get", &[READ])],
+    permissions: &[narrowed(READ, Class::Medium, Narrowing::OptionalFolder).ready()],
+    doors: &[reads("activity.get", &[READ])
+        .may(&[
+            "docs.read",
+            "docs.private",
+            "tasks.read",
+            "tasks.journal",
+            "history.read",
+            "platform.wsl",
+        ])
+        // Nothing says when something runs or is read.
+        .outside()
+        .ready()],
 };
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ActivityGet {
-    /// What to tell the activity of: a document, a task, a folder, a file, a conversation or own data.
-    pub of: Thing,
-    /// The first day, that day too. Left out, thirty days back.
+    /// What to tell the activity of, fifty at most: documents, tasks and scripts of the plugin's own. As many things as asked for times as many days cannot be over 1550, which is fifty for the thirty days it goes back by itself and today.
+    #[cfg_attr(feature = "contract", schemars(length(min = 1)))]
+    pub of: Few<Thing, MOST_THINGS>,
+    /// From when, in the person's own time: a day, all of it, or a day and a time. Left out, thirty days back.
     #[serde(default)]
-    pub from: Maybe<WholeDay>,
-    /// The last day, that day too. Left out, today.
+    pub from: Maybe<Day>,
+    /// Until when: a day, all of it, or a day and a time, and what came at that very time is left out. Left out, now.
     #[serde(default)]
-    pub to: Maybe<WholeDay>,
+    pub to: Maybe<Day>,
 }
 
 /// What happened in one day.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
 pub struct ActivityDay {
     /// The day.
     pub day: String,
-    /// How many times it changed.
-    pub changes: u32,
-    /// How many times it was read by an agent. Zero while the person does not let Tisty look at that.
-    pub reads: u32,
-    /// How many times it was run.
-    pub runs: u32,
-    /// How many of those failed.
-    pub failed: u32,
-    /// How many words it had at the end of the day, or null when it has none to count.
+    /// How many times it changed, or null when that is not known: the day has not come, it was not there yet or was out of reach of the plugin, or it is a script. What was written in the journal of a task counts only for who holds tasks.journal.
+    pub changes: Option<u32>,
+    /// How many times it was read to be put to use, or null when that is not known: Tisty does not see who reads a thing like it, the person does not let it look, its text is not here yet, the day is before since, or something out of reach has its name, or may have had it that day, since reads are kept by name. Reads under a name count from the day after it was given that name, and that day is null. Each /name the person wrote counts, even when what ran was something else with that name. Zero is that Tisty looked and nobody did.
+    pub reads: Option<u32>,
+    /// How many times it was called to run, also while the person had it off, or null when that is not known: it is not something that runs, its text is not here yet, the day is before since, or something out of reach has its name, or may have had it that day. Calls are kept by name, and are told of the first that has it. Zero is that nothing called it.
+    pub runs: Option<u32>,
+    /// How many of those did not end well: every end but ran, not-allowed and off, and for a script a code other than zero too. Null when runs is.
+    pub failed: Option<u32>,
+    /// How many of those stopped what called it, or null when runs is and for a script: Tisty does not see how a program takes what a script answers.
+    pub stopped: Option<u32>,
+    /// How long all of them took, in milliseconds, or null when runs is.
+    pub took_ms: Option<u64>,
+    /// How many words it had at the end of the day, or null when that is not known: it was not there yet or was out of reach of the plugin, its text of then is not kept, or it is not a document.
     pub words: Option<u32>,
 }
 
@@ -57,6 +87,35 @@ pub enum DeedKind {
     Ran,
 }
 
+/// How a run ended.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq, PartialOrd, Ord)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum RunEnd {
+    /// It ran to its end. The code says what it answered.
+    Ran,
+    /// It broke while it ran.
+    Failed,
+    /// It ran out of time.
+    TimedOut,
+    /// What called it did not wait for its end.
+    Cut,
+    /// It could not start.
+    NotStarted,
+    /// What it is written for is not on this computer.
+    NoInterpreter,
+    /// The Linux distro it runs in could not be read.
+    NoDistro,
+    /// It is not set up on this computer.
+    NotSetUp,
+    /// The person has not allowed it there.
+    NotAllowed,
+    /// It is no longer what the person allowed.
+    Changed,
+    /// The person had it off.
+    Off,
+}
+
 /// One thing that happened.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -68,12 +127,45 @@ pub struct Deed {
     pub at: String,
     /// Who did it.
     pub by: MadeBy,
-    /// The version it left, as history.list names it, or null.
+    /// The version it left, as history.list names it, or null when it is not kept or the plugin may not read its history.
     pub version: Option<String>,
+    /// How it ended, when it was run, or null.
+    pub ended: Option<RunEnd>,
     /// The code it ended with, when it was run, or null.
     pub code: Option<i32>,
     /// How long it took, in milliseconds, when it was run, or null.
     pub took_ms: Option<u64>,
+    /// What it was called for, by the name the caller gives it, when it was run and that was said, or null.
+    pub about: Option<String>,
+    /// Whether it stopped what called it, when it was run, or null. Always null for a script.
+    pub stopped: Option<bool>,
+}
+
+/// What its runs or its reads that have something in common add up to.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct ActivityShare {
+    /// What they have in common, or null when nothing said it.
+    pub name: Option<String>,
+    /// What kind of hand it was, in who, or null in the other lists.
+    pub kind: Option<Maker>,
+    /// How many there were.
+    pub times: u32,
+    /// How many of them stopped what called it, or null when they are reads or the runs of a script.
+    pub stopped: Option<u32>,
+    /// How long they took in all, in milliseconds.
+    pub took_ms: u64,
+}
+
+/// How many runs ended the same way.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct EndShare {
+    /// How they ended.
+    pub ended: RunEnd,
+    /// How many did.
+    pub times: u32,
 }
 
 /// How a remark sounds.
@@ -99,27 +191,89 @@ pub struct ActivityNote {
     pub tone: NoteTone,
 }
 
+/// One of the parts the score is made of.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct ScorePart {
+    /// What it looks at, in the person's language.
+    pub name: String,
+    /// What was seen, in the person's language.
+    pub said: String,
+    /// From 1 to 5 how well this part goes, or null when it is too soon to tell or there is nothing to tell it by.
+    pub score: Option<u8>,
+    /// What could make it better, in the person's language, or null when there is nothing to do.
+    pub advice: Option<String>,
+}
+
+/// How one of its versions went.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct RunVersion {
+    /// The version, as history.list names it, or what it says now by the name it would have there.
+    pub version: String,
+    /// When it first ran, in UTC, since the person set the count back if they did, whatever days were asked for.
+    pub since: String,
+    /// How many times it ran since then.
+    pub runs: u32,
+    /// From 1 to 5, or null when it ran too little to tell.
+    pub score: Option<u8>,
+}
+
 /// What happened to one thing.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct Activity {
-    /// The thing.
-    pub of: Thing,
-    /// Each day asked for, one with nothing too.
+    /// Since when its runs and its reads are counted, in UTC: thirty days at most, never before it was there or the plugin could read it, nor before the day after something out of reach last had its name, nor before the person set the count back when no from was sent. Null when neither is known.
+    pub since: Option<String>,
+    /// The names of the programs that may use it with Tisty seeing nothing of it. While there is one, no use counted is not proof of no use.
+    pub unseen: Vec<String>,
+    /// Each day asked for, one with nothing too. The first and the last hold only what came within the time asked for.
     pub days: Vec<ActivityDay>,
-    /// The latest things that happened, the last first.
+    /// The latest things that happened in the time asked for, the last first: fifty at most, or twenty when more than twenty things were asked for.
     pub latest: Vec<Deed>,
-    /// Who is at it now.
+    /// The runs that took longest in the time asked for, five at most.
+    pub slowest: Vec<Deed>,
+    /// How many runs of the time asked for ended each way.
+    pub ends: Vec<EndShare>,
+    /// Who ran it or read it in the time asked for, whoever did it most first, ten at most.
+    pub who: Vec<ActivityShare>,
+    /// What it was called for, the same way.
+    pub about: Vec<ActivityShare>,
+    /// Where it ran, the same way: the name of each Linux distro, and null for this computer itself. Empty without platform.wsl.
+    pub places: Vec<ActivityShare>,
+    /// Which agents are at it now. Only of a task.
     pub now: Vec<MadeBy>,
-    /// What Tisty remarks of it. Facts are in the rest.
+    /// What Tisty remarks of it, whatever days were asked for: how its runs go, what is worth a look in its text, and what is left before it has a score. Facts are in the rest.
     pub notes: Vec<ActivityNote>,
-    /// From 1 to 5 how well it goes, or null when Tisty has nothing to say.
+    /// From 1 to 5 how well it has gone since it last changed, whatever days were asked for, or null when it is too soon to tell or Tisty weighs nothing of it.
     pub score: Option<u8>,
+    /// What that score is made of. They come before the score does, and empty when Tisty weighs nothing of it.
+    pub parts: Vec<ScorePart>,
+    /// How each version that ran went, the latest first, ten at most. Empty when the plugin may not read its history.
+    pub versions: Vec<RunVersion>,
+}
+
+/// What happened to one of the things asked for.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct ActivityItem {
+    /// The thing, as it was asked for.
+    pub of: Thing,
+    /// What happened to it, or null when it is not there or the plugin may not know of it. The two are never told apart.
+    pub activity: Option<Activity>,
+}
+
+/// What happened to each thing.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct Activities {
+    /// One for each thing asked for, in the same order.
+    pub items: Vec<ActivityItem>,
 }
 
 impl Call for ActivityGet {
     const NAME: &'static str = "activity.get";
-    type Value = Activity;
+    type Value = Activities;
 }
 
 #[cfg(feature = "contract")]
