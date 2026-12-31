@@ -581,8 +581,8 @@ pub(crate) fn answered(
     };
     #[cfg(tisty_flag = "plugin_api_next")]
     if let Method::Next(door) = method {
-        if plugin_letting::next_goes_beyond(door.name) {
-            plugin_letting::next_allowed(&session, pass.whole(), door.name).map_err(ended)?;
+        if door.exit.goes_beyond() {
+            plugin_letting::next_allowed(&session, pass.whole(), door.exit).map_err(ended)?;
         }
         let called = crate::plugin_next::Called {
             app,

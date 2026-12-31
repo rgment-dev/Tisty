@@ -92,7 +92,7 @@ fn every_call_that_does_more_than_read_says_whether_it_leaves_tisty() {
             .any(|one| does.starts_with(one))
     };
     for (name, method) in METHODS {
-        let leaves = goes_beyond(*method) || *method == Method::NetworkFetch;
+        let leaves = method.exit().goes_beyond() || *method == Method::NetworkFetch;
         let told = [reads(name), STAYS.contains(name), leaves];
         let times = told.iter().filter(|one| **one).count();
         assert_eq!(times, 1, "{name}: {told:?}");
@@ -143,8 +143,8 @@ fn every_call_of_the_next_minor_says_whether_it_leaves_tisty_too() {
     let does_more = |does| matches!(does, Does::Writes | Does::Asks);
     let untold: Vec<_> = doors()
         .filter(|door| does_more(door.does))
+        .filter(|door| NEXT_STAYS.contains(&door.name) == door.exit.goes_beyond())
         .map(|door| door.name)
-        .filter(|name| NEXT_STAYS.contains(name) == next_goes_beyond(name))
         .collect();
     assert!(untold.is_empty(), "{untold:?}");
 }
@@ -169,19 +169,20 @@ fn one_that_talked_makes_no_mirror_write_what_the_person_is_not_shown() {
         ("mirror.set", true),
         ("mirror.drop", true),
     ] {
-        assert!(next_goes_beyond(name), "{name}");
-        assert_eq!(unseen_or_not(&board, name, true).is_ok(), shown, "{name}");
-        assert_eq!(unseen_or_not(&board, name, false), Ok(()), "{name}");
+        let exit = tisty_plugin::family::door(name).unwrap().exit;
+        assert!(exit.goes_beyond(), "{name}");
+        assert_eq!(unseen_or_not(&board, exit, true).is_ok(), shown, "{name}");
+        assert_eq!(unseen_or_not(&board, exit, false), Ok(()), "{name}");
     }
 }
 
 #[test]
 fn what_sends_is_the_network_and_all_that_goes_beyond_tisty() {
-    assert!(sends(Method::NetworkFetch));
-    assert!(!goes_beyond(Method::NetworkFetch));
+    assert!(Method::NetworkFetch.exit().sends());
+    assert!(!Method::NetworkFetch.exit().goes_beyond());
     for (name, method) in METHODS {
-        let leaves = goes_beyond(*method) || *method == Method::NetworkFetch;
-        assert_eq!(sends(*method), leaves, "{name}");
+        let leaves = method.exit().goes_beyond() || *method == Method::NetworkFetch;
+        assert_eq!(method.exit().sends(), leaves, "{name}");
     }
 }
 
@@ -197,10 +198,10 @@ fn a_call_of_the_next_minor_sends_when_it_goes_beyond_tisty() {
         "network.signIn",
         "processes.keep",
     ] {
-        assert!(sends(next(name)), "{name}");
+        assert!(next(name).exit().sends(), "{name}");
     }
     for name in ["history.keep", "texts.openLink", "network.askSite"] {
-        assert!(!sends(next(name)), "{name}");
+        assert!(!next(name).exit().sends(), "{name}");
     }
 }
 
@@ -305,6 +306,17 @@ fn what_writes_outside_unseen_stays_shut_to_one_that_talked() {
         let_go(private.path(), &record, Method::AgentsKeep),
         Ok(true)
     );
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_mirror_asked_what_it_lacks_tells_only_a_permission_not_given() {
+    let private = tempfile::tempdir().unwrap();
+    let id = "it-asks-what-its-mirror-lacks";
+    crate::plugins::kept::talked::keep(private.path(), id).unwrap();
+    let run = Method::Next(tisty_plugin::family::door("mirror.run").unwrap());
+    assert!(lacking(private.path(), &declaring(id), run).is_some());
+    assert_eq!(lacking(private.path(), &let_to_send(id), run), None);
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
