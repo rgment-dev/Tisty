@@ -166,6 +166,11 @@ fn chosen_by_words(union: &Union) -> bool {
     header || !of.tags.is_empty() || union.to.iter().any(|one| !one.when.is_empty())
 }
 
+/// Whether all it keeps is what its plugin keeps for itself.
+fn only_own(union: &Union) -> bool {
+    !union.own.is_empty() && union.of == Default::default() && !chosen_by_words(union)
+}
+
 // What the plugin could not read by itself is not there for it, and a folder the person narrowed its reading to holds here too.
 pub(crate) fn reached(state: &State, record: &Installed, kept: &Kept, permission: &str) -> bool {
     doc_within(state, record, kept, permission)

@@ -144,14 +144,18 @@ impl Room {
     }
 
     pub fn keeps(&mut self, record: &Installed, union: Value) {
+        self.keeps_as("notes", record, union);
+    }
+
+    pub fn keeps_as(&mut self, key: &str, record: &Installed, union: Value) {
         let union = serde_json::from_value(union).unwrap();
         let by = whose(record);
         let mut now = held(&self.session);
-        let all = vec![("notes".to_owned(), Some(union))];
+        let all = vec![(key.to_owned(), Some(union))];
         let (device, at) = (&now.config.device_id, jiff::Timestamp::now());
         let ops = now.state.mirroring(device, at, &by, all);
         now.commit_all(ops.unwrap()).unwrap();
-        let set = now.state.mirrors().next().unwrap();
+        let set = now.state.mirrors().find(|set| set.key == key).unwrap();
         let (said, to) = (set.print(), set.union.unwrap().to);
         let given = crate::plugins::kept::placed::read(&now.paths.private(), HERE).unwrap();
         drop(now);
@@ -169,7 +173,14 @@ impl Room {
                 .collect(),
             ..Grant::default()
         };
-        self.book.grant(&mirror_of(&by, "notes"), Some(grant));
+        self.book.grant(&mirror_of(&by, key), Some(grant));
+    }
+
+    /// Something the plugin keeps for itself.
+    pub fn stores(&self, key: &str, words: &str) {
+        let private = held(&self.session).paths.private();
+        let set = crate::plugins::kept::own::Asked::set(key, json!(words)).unwrap();
+        crate::plugins::kept::own::answered(&private, HERE, set).unwrap();
     }
 
     pub fn on<T>(&self, look: impl FnOnce(&Computer<'_>) -> T) -> T {

@@ -836,3 +836,132 @@ fn each_piece_of_a_file_is_told_apart_with_what_else_holds_it() {
     let ends = json!(told(&room, &writes)[0].ends);
     assert!(ends.to_string().contains("Trip") && !ends.to_string().contains("foreign"));
 }
+
+const OWN_ALONE: &[&str] = &["mirror.out", "files.read", "store.own"];
+
+fn keeps_entry(room: &mut Room, record: &Installed) {
+    room.stores("entry", "words\n");
+    let mut union = to("entry.md");
+    union["of"] = json!({});
+    union["own"] = json!(["entry"]);
+    union["ways"] = json!({ "out": true, "back": false });
+    room.keeps_as("own", record, union);
+}
+
+/// The person let what the plugin keeps go out by itself.
+fn lets_entry_out(room: &mut Room, record: &Installed) {
+    use tisty_core::model::Hand;
+    let by = whose(record);
+    let (state, _) = room.now();
+    let set = state.mirrors().find(|set| set.key == "own").unwrap();
+    let mut grant = room
+        .book
+        .granted(&set.name(), &set.print())
+        .unwrap()
+        .clone();
+    grant.hands.insert(Hand::Plugin(by.plugin.clone()));
+    room.book.grant(&set.name(), Some(grant));
+}
+
+fn of_entry(room: &Room, record: &Installed) -> Value {
+    let mut cards = told(room, record);
+    cards.retain(|card| card.mirror == "own");
+    json!(cards)
+}
+
+#[test]
+fn what_a_plugin_keeps_for_itself_is_compared_without_reading_documents() {
+    let mut room = Room::new();
+    let record = holding(OWN_ALONE);
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out", "read"]);
+    keeps_entry(&mut room, &record);
+    lets_entry_out(&mut room, &record);
+    let state = |room: &Room| of_entry(room, &record)[0]["state"].clone();
+    assert_eq!(state(&room), "to-write");
+    room.rounds(&record);
+    assert_eq!(state(&room), "in-step");
+    room.stores("entry", "other words\n");
+    assert_eq!(state(&room), "to-write");
+    std::fs::write(at.join("entry.md"), "theirs\n").unwrap();
+    assert_eq!(state(&room), "changed-both");
+    room.stores("entry", "words\n");
+    assert_eq!(state(&room), "changed-outside");
+
+    room.gives("notes", &at, &["out"]);
+    let card = &of_entry(&room, &record)[0];
+    assert_eq!(card["state"], "unknown");
+    assert_eq!(
+        card["said"],
+        says(Looked::of(&room.session).lang, "noFiles")
+    );
+}
+
+#[test]
+fn a_document_that_goes_to_the_same_file_as_what_a_plugin_keeps_is_not_told_of() {
+    #[derive(Clone, Copy, PartialEq, Debug)]
+    enum Doc {
+        Elsewhere,
+        First,
+        Chosen,
+        PutAway,
+    }
+    let said = |how: Doc, found: Option<&str>| {
+        let mut room = Room::new();
+        let every = holding(&[EVERY, OWN_ALONE].concat());
+        let record = holding(OWN_ALONE);
+        let title = if how == Doc::Elsewhere {
+            "Trip"
+        } else {
+            "entry"
+        };
+        let doc = room.doc(title);
+        let at = room.folder("notes");
+        room.gives("notes", &at, &["out", "read"]);
+        let union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+        room.keeps(&every, union);
+        room.rounds(&every);
+        keeps_entry(&mut room, &every);
+        lets_entry_out(&mut room, &every);
+        let file = at.join("entry.md");
+        let spot = PathBuf::from(crate::plugins::kept::placed::standing::shown(
+            &at.canonicalize().unwrap().join("entry.md"),
+        ));
+        match how {
+            Doc::Chosen => {
+                let row = room.book.row(&*spot).unwrap().doc.clone();
+                let own = Of::own(&whose(&record), "entry").to_string();
+                room.book.choose(&*spot, &row, [own.as_str()]);
+            }
+            Doc::PutAway => room.archives(&doc, true),
+            _ => {}
+        }
+        match found {
+            Some(words) => std::fs::write(&file, words).unwrap(),
+            None => drop(std::fs::remove_file(&file)),
+        }
+        let known = of_entry(&room, &every);
+        let mut card = of_entry(&room, &record);
+        assert!(!card.to_string().contains(&doc), "{card}");
+        if found.is_some() {
+            assert!(card[0]["ends"][0]["changedAt"].take().is_string());
+        }
+        // It names the file by where it is, which is another folder each time.
+        card[0]["review"] = card[0]["review"].take().is_string().into();
+        (known[0]["state"].clone(), card)
+    };
+    for (found, state) in [
+        (None, "to-write"),
+        (Some("words\n"), "in-step"),
+        (Some("# entry\n"), "changed-outside"),
+        (Some("theirs\n"), "changed-outside"),
+    ] {
+        let (_, nothing) = said(Doc::Elsewhere, found);
+        assert_eq!(nothing[0]["state"], state);
+        for how in [Doc::First, Doc::Chosen, Doc::PutAway] {
+            let (known, card) = said(how, found);
+            assert_eq!(card, nothing, "{how:?} {found:?}");
+            assert_eq!(known, "shared", "{how:?} {found:?}");
+        }
+    }
+}
