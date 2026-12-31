@@ -1,7 +1,9 @@
 use super::{
     PIECE_ABOUT, body_of, drawn_from, far_kind, far_picture, near_picture, neighbour,
-    reaches_outside,
+    reaches_outside, undone, within,
 };
+
+use std::path::{Component, Path};
 
 fn file_of_size(room: &tempfile::TempDir, bytes: usize) -> std::path::PathBuf {
     let at = room.path().join("long.md");
@@ -111,6 +113,34 @@ fn a_picture_is_never_read_from_above_the_files_folder() {
     let whole = room.path().join("secret.png");
     assert!(near_picture(&file, &whole.display().to_string()).is_err());
     assert!(near_picture(&file, "img/../../secret.png").is_err());
+}
+
+#[test]
+fn only_a_path_within_the_folder_is_looked_for() {
+    let (_room, file) = folder_with_a_file();
+    let looked = |said: &str| within(&file, &undone(said)).is_some();
+    for said in ["img/a%20b.png", "./img/a.png", "img/../a.png"] {
+        assert!(looked(said), "{said}");
+    }
+    let own = file.with_file_name("a.png");
+    assert!(looked(&own.to_string_lossy()));
+    for said in [
+        "/a.png",
+        "../a.png",
+        "img/../../../a.png",
+        "//there/shared/a.png",
+        "%2F%2Fthere%2Fshared%2Fa.png",
+    ] {
+        assert!(!looked(said), "{said}");
+    }
+    // Where a letter names a drive, it does so in the middle of a path too.
+    let plain = matches!(
+        Path::new("Z:").components().next(),
+        Some(Component::Normal(_))
+    );
+    for said in ["Z:/a.png", "./Z:/a.png", "img/Z%3A/a.png"] {
+        assert_eq!(looked(said), plain, "{said}");
+    }
 }
 
 #[test]
