@@ -48,7 +48,10 @@ fn a_file_whose_words_were_forgotten_stays_only_where_it_was_of_those() {
     book.keep(home.path()).unwrap();
 
     let mut book = Book::open(home.path(), "dev_here").unwrap();
-    assert_eq!(files(&book.of_only(|doc| doc == "own")), [own.clone()]);
+    assert_eq!(
+        files(&book.of_only(|doc| doc == "own")),
+        std::slice::from_ref(&own)
+    );
     assert_eq!(files(&book).len(), 3);
     book.lay(row(&own, "other"));
     assert!(files(&book.of_only(|doc| doc == "own")).is_empty());
