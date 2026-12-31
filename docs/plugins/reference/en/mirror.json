@@ -1,0 +1,449 @@
+{
+  "calls": {
+    "mirror.set": {
+      "since": "1.1.0",
+      "does": "Keeps documents or data in step with files outside Tisty, one way or both.",
+      "notes": [
+        "For example, the recipes of a folder kept as Markdown files in a folder of the computer, where what changes on one side reaches the other.",
+        "Tisty asks the person once for all the mirrors: it shows both sides, the way and how many files. All of them are kept, or none. If the person says no, `answer` is `declined`.",
+        "Then Tisty watches both sides, puts the changes together and asks only about what clashes, or what has to wait for a yes.",
+        "Outwards, only what the person wrote goes by itself. The rest waits for them, unless they allowed it for that mirror.",
+        "With `part`, only that piece of the file changes: what was there and is not the mirror's is never written over, and when the piece goes the rest stays.",
+        "A document left without text empties no file, and a file left without text empties no document. When a field or the title changes the path, the new file is written and the old one is removed, with a copy kept.",
+        "In a mirror with `shaped`, a file that another program runs is not written from Tisty: it stays `cannot`, and what changes in the file still comes in.",
+        "It requires a click or a key press right before the call, except with `try`."
+      ],
+      "params": {
+        "mirrors": "The mirrors to keep.",
+        "try": "Only tells what would change: nothing is asked and nothing is written. If omitted, `false`."
+      },
+      "errors": {
+        "denied": "A permission is missing, there was no click or key press right before, or the plugin has talked with one of the person's agents and does not have `sends.confirmed`.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "barred": "The operating system does not give Tisty access to a place.",
+        "unfit": "One of them cannot be kept, and none was: a path that leaves its place, a file that needs `mirror.obeyed` or `mirror.runnable`, a file that takes no such piece, or one Tisty never touches. With a filter, such a file only waits.",
+        "too-big": "A file they would bring in is larger than Tisty takes, or they say too much to be kept.",
+        "changed": "A mirror, its place or what the plugin may do changed while the person was looking, so nothing was kept.",
+        "full": "There are too many mirrors, or one already keeps a file of these."
+      }
+    },
+    "mirror.list": {
+      "since": "1.1.0",
+      "does": "Lists what the plugin's mirrors keep in step and how each thing stands.",
+      "notes": [
+        "Each item comes with the worst state of its files, why, and what can be done, in the person's language.",
+        "How a file stands and when it changed are told only with `mirror.in` or `files.read`.",
+        "A mirror with nothing to keep is listed too. When two documents go to one file, neither is written."
+      ],
+      "params": {
+        "after": "Value of `next` from the previous response. Used to get the following page.",
+        "mirror": "The mirror, by its name. If omitted, all of the plugin's.",
+        "of": "One document, one key of the plugin's data, or a folder of Tisty for everything in it. If omitted, all."
+      },
+      "errors": {
+        "denied": "The plugin has no `mirror.*` permission.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "What the call names does not exist or is outside the plugin's reach."
+      }
+    },
+    "mirror.run": {
+      "since": "1.1.0",
+      "does": "Brings the mirrors up to date now.",
+      "waits": "Up to 1 minute for the round; then `busy`.",
+      "notes": [
+        "Tisty already does it by itself soon after something changes. The call does that and nothing else: what is paused stays paused, and what waits for the person keeps waiting."
+      ],
+      "params": {
+        "mirror": "The mirror, by its name. If omitted, all of the plugin's.",
+        "of": "One document or one key of the plugin's data alone. If omitted, all."
+      },
+      "errors": {
+        "denied": "The plugin has no `mirror.*` permission, or it has talked with one of the person's agents: then it cannot make this call.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "busy": "The round did not finish in time.",
+        "full": "Another round was asked for less than 2 seconds earlier."
+      }
+    },
+    "mirror.pause": {
+      "since": "1.1.0",
+      "does": "Pauses the plugin's mirrors on this computer, or goes on with them.",
+      "notes": [
+        "It takes a whole mirror, one thing of it, one of its places, or that thing in that place.",
+        "Going on lifts the pause of exactly what you name: a pause on a part of it stays.",
+        "What the person paused only they can resume: then `answer` is `waiting`. They see the pauses in Settings and can change them there."
+      ],
+      "params": {
+        "paused": "`true` to pause, `false` to go on.",
+        "mirror": "The mirror, by its name. If omitted, all of the plugin's.",
+        "of": "One document or one key of the plugin's data alone. If omitted, all.",
+        "place": "One of its places alone, as `places.list` names it. If omitted, all."
+      },
+      "errors": {
+        "denied": "The plugin has no `mirror.*` permission, or it has talked with one of the person's agents: then it cannot make this call.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "unfit": "It is part of something paused as a whole, so it goes on only with all of it."
+      }
+    },
+    "mirror.drop": {
+      "since": "1.1.0",
+      "does": "Undoes a mirror, or removes the files of some documents or of one place, if the person agrees.",
+      "notes": [
+        "What is in Tisty stays, and so does a file that someone changed after Tisty wrote it. If the person says no, `answer` is `declined`.",
+        "With `of` or `place` the mirror goes on for the rest, and `mirror.pause` brings back what was let go.",
+        "Several documents are one question and go all or none. If the plugin may not read those files, the person sees which one cannot go and `answer` is `declined`.",
+        "It requires a click or a key press right before the call."
+      ],
+      "params": {
+        "mirror": "The mirror, by its name.",
+        "of": "One document, or several. The mirror stays and each one is paused in every place it goes to. Only with `remove`.",
+        "place": "One of its places alone. The mirror stays and is paused there. Only with `remove`.",
+        "remove": "Whether to remove its files too. Tisty asks the person and keeps a copy. If omitted, the files stay as they are."
+      },
+      "errors": {
+        "denied": "A permission is missing (`remove` needs `mirror.out`), there was no click or key press right before, or the plugin has talked with one of the person's agents and does not have `sends.confirmed`.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "unfit": "The mirror only brings in what its files say, so they are not its to remove. Or one of several documents has a file that cannot go now, and none was removed.",
+        "changed": "Something changed while the person was looking, so nothing was done.",
+        "busy": "Someone else is writing there, and still was after Tisty waited."
+      }
+    },
+    "mirror.shape": {
+      "since": "1.1.0",
+      "does": "Asks the plugin to turn a piece of a file into Markdown, or back.",
+      "notes": [
+        "Only for a mirror with `shaped`, for a format Tisty does not know. Keep nothing between two pieces: Tisty cuts, joins and saves.",
+        "Into Markdown, items with the same `key` are put together. Into a file, answer exactly one item, with `key: null` and empty `fields`.",
+        "A piece with nothing to bring answers an empty `items`. If no piece of a file brings anything, or the answer is missing or not valid, the file waits and the others go on."
+      ],
+      "params": {
+        "into": "What to turn it into.",
+        "mirror": "Name of the mirror.",
+        "of": "What it is a piece of.",
+        "text": "The piece, cut only where the mirror said."
+      },
+      "errors": {
+        "unfit": "The plugin does not know what to do with the piece. Give the reason in `data.reason`: the person reads it."
+      }
+    }
+  },
+  "types": {
+    "MirrorSetArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `mirror.set`.",
+      "fields": {
+        "mirrors": "The mirrors to keep.",
+        "try": "Only tells what would change."
+      }
+    },
+    "MirrorAsked": {
+      "since": "1.1.0",
+      "is": "A mirror to keep.",
+      "fields": {
+        "from": "What it keeps in step.",
+        "way": "Which way it goes.",
+        "asks": "In which way to ask the person every time. If omitted, in neither, except for what always waits, such as each change to a file that another program runs.",
+        "born": "What a new file is like.",
+        "cut": "Where a long file may be cut. Only with `shaped`.",
+        "elsewhere": "Whether what the person approved on another computer waits for their yes before it first goes out on this one. What says it is for one computer waits every time.",
+        "first": "Whether each thing waits for the person's yes before it first goes out, on each computer. That yes covers all the places of the mirror.",
+        "mirror": "Name the plugin gives it: letters, digits, dots, dashes or underscores. A mirror it already keeps by that name is changed. If omitted, a new one that Tisty names.",
+        "new": "Whether a new file of the place becomes a document of the Tisty folder, and goes both ways from then on. If omitted, it does not. Only with `way: \"both\"`, one Tisty folder in `from`, alone or with `fields`, and one place in `to`. A file whose document would not go back to that same file waits, and one whose document the person removed is not brought in again.",
+        "shaped": "Whether the plugin turns the files into Markdown and back, with `mirror.shape`. If omitted, Tisty does. With `shaped`, `asks` cannot be `true` either way, the plugin's data cannot go, and there is no `born`, `part`, `head` or `takes` other than `whole`.",
+        "to": "Where, one or more. Leave it out to bring into Tisty, as documents, the places named in `from`: the person chooses the folder in the same question, and the plugin is not told which. It takes `way: \"in\"`."
+      }
+    },
+    "MirrorFrom": {
+      "since": "1.1.0",
+      "is": "What a mirror keeps in step: several things, or all that meet a filter. What meets it later joins by itself, and what no longer does leaves.",
+      "fields": {
+        "things": "Documents and the plugin's data, together if needed; or one Tisty folder, by itself; or places given as folders, with files and folders in them, to bring what is there. The plugin's data only goes out: text as it is, anything else as JSON. Versions and entries are not accepted.",
+        "every": "The filter. One that looks at types, tags or header fields needs `docs.read`."
+      }
+    },
+    "MirrorWay": {
+      "since": "1.1.0",
+      "is": "Which way a mirror goes.",
+      "values": {
+        "out": "What is in Tisty goes to the files. It needs `mirror.out`.",
+        "in": "What is in the files comes into Tisty, only after the person agrees to the mirror. It needs `mirror.in`.",
+        "both": "Each side takes what changes in the other. It needs both permissions."
+      }
+    },
+    "MirrorAsks": {
+      "since": "1.1.0",
+      "is": "Whether to ask the person every time, for each way.",
+      "fields": {
+        "out": "Before anything goes to the files.",
+        "in": "Before anything from the files comes into Tisty."
+      }
+    },
+    "MirrorBorn": {
+      "since": "1.1.0",
+      "is": "How a document says what its file is like when there is no file yet: words the plugin picks, among the values of one of its fields. Without them, a file ends its lines with `\\n` and has no byte order mark.",
+      "fields": {
+        "field": "The field.",
+        "asIs": "Word for lines that end one by one as those of the document do.",
+        "bom": "Word for a file with a byte order mark.",
+        "crlf": "Word for lines that end with `\\r\\n`.",
+        "openEnd": "Word for a file whose last line has no line break."
+      }
+    },
+    "MirrorCut": {
+      "since": "1.1.0",
+      "is": "Where a long file may be cut, so that each piece is handed over whole.",
+      "fields": {
+        "lines": "`true`: at the end of any line.",
+        "separator": "Where these words are, alone on a line."
+      }
+    },
+    "MirrorTo": {
+      "since": "1.1.0",
+      "is": "Where a mirror keeps the files.",
+      "fields": {
+        "place": "The place, as `places.list` names it.",
+        "head": "Text that opens every file, above the document's, exactly as sent: the last line needs its `\\n`. It is removed on the way back. It may not connect or run a program.",
+        "part": "The piece of the file, when it is not all of it. Only outwards, and without `head`. In a list each document has its own item; any other piece is for one thing alone.",
+        "path": "The file inside the place. It may name `{title}`, `{id}`, the parts the filter took and any field, as in `{status}/{title}.md`. A part takes no `/` unless asked as `{name...}`. A thing without that field, or with several values in it, waits. If omitted, each keeps its name.",
+        "takes": "What of each document goes to the file. If omitted, `whole`.",
+        "when": "What a thing's fields have to say for it to go here. Several values mean any of them. If omitted, all go. It needs `docs.read`."
+      }
+    },
+    "FilePart": {
+      "since": "1.1.0",
+      "is": "A piece of a file, when the rest is not the mirror's.",
+      "fields": {
+        "kind": "Which kind of piece.",
+        "at": "Where it is: the path of the key or of the list, with dots; the heading; or what the line starts with."
+      }
+    },
+    "PartKind": {
+      "since": "1.1.0",
+      "is": "Kind of piece. A file of another format, such as TOML or YAML, answers `unfit` to all of them and can only be kept whole.",
+      "values": {
+        "key": "What a key holds, in a JSON file.",
+        "line": "One line, in a Markdown or plain text file.",
+        "section": "What is under a heading, in a Markdown file.",
+        "item": "One item of a list, in a JSON file. Tisty knows its own and never touches the person's."
+      }
+    },
+    "MirrorTakes": {
+      "since": "1.1.0",
+      "is": "What of a document goes to its file.",
+      "values": {
+        "whole": "All of it, header included.",
+        "body": "All but the header.",
+        "code": "What its only code block holds.",
+        "by-extension": "The body for a Markdown file, and the code for any other."
+      }
+    },
+    "MirrorsSet": {
+      "since": "1.1.0",
+      "is": "Result of `mirror.set`.",
+      "fields": {
+        "answer": "How it ended. `done` also when it only tried.",
+        "mirrors": "Names of the mirrors, in the order they were asked for. Empty when none is kept.",
+        "changes": "What changed, or what would. Without `docs.read` each document is told once per place, as `wait`. With `try`, a file that no mirror keeps yet is told only with `files.read`, and `more` says there are others.",
+        "more": "Whether there are more changes than the ones listed."
+      }
+    },
+    "MirrorChange": {
+      "since": "1.1.0",
+      "is": "One change of a mirror.",
+      "fields": {
+        "does": "What it does.",
+        "of": "What in Tisty, or `null` if it is not there yet.",
+        "to": "The file. Without `docs.read`, only its place, since the name may tell what the document says."
+      }
+    },
+    "MirrorDoes": {
+      "since": "1.1.0",
+      "is": "What a mirror does to a file or a thing.",
+      "values": {
+        "create": "Creates it.",
+        "change": "Changes what it says.",
+        "adopt": "Takes it as it is, without writing anything.",
+        "remove": "Removes it, with a copy kept.",
+        "wait": "Leaves it for the person to decide."
+      }
+    },
+    "MirrorListArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `mirror.list`.",
+      "fields": {
+        "after": "Value of `next` from the previous response.",
+        "mirror": "The mirror, by its name. If omitted, all of the plugin's.",
+        "of": "One document, one key of the plugin's data, or a Tisty folder."
+      }
+    },
+    "ListOfMirrorCard": {
+      "since": "1.1.0",
+      "is": "Page of what the mirrors keep.",
+      "fields": {
+        "items": "Items on this page.",
+        "next": "Value to send in `after` to get the next page. It is `null` on the last one."
+      }
+    },
+    "MirrorCard": {
+      "since": "1.1.0",
+      "is": "One thing a mirror keeps in step, or the mirror itself while it has none.",
+      "fields": {
+        "ends": "Each file it is kept in. Without `docs.read`, each place once.",
+        "may": "What can be done.",
+        "mirror": "Name of the mirror.",
+        "of": "What it keeps. `null` when it is only outside, when the mirror has nothing yet, and when it chooses by what documents say and the plugin lacks `docs.read`; the last two have no `ends` either.",
+        "paused": "Each pause that holds it, or a part of it. Empty when none does.",
+        "review": "What `reviews.open` takes to show it, or `null` when nothing waits.",
+        "said": "How it stands and why, in the person's language.",
+        "state": "The worst state among its files.",
+        "way": "Which way it goes."
+      }
+    },
+    "MirrorEnd": {
+      "since": "1.1.0",
+      "is": "One of the files a thing is kept in.",
+      "fields": {
+        "against": "What else holds that piece, or `null`.",
+        "changedAt": "When the file last changed, in UTC. `null` when there is none, or when the plugin may not know.",
+        "part": "The piece of the file, or `null` when it is all of it.",
+        "rivals": "The other documents that go to the same file. Empty when it goes alone, and without `docs.read`.",
+        "said": "How it stands and why, in the person's language.",
+        "state": "How it stands.",
+        "stopped": "The way that is stopped while the other goes on, because the person took back what it needs: a permission, or what the plugin may do in that place. `null` when none is.",
+        "to": "The file. Without `docs.read`, only its place."
+      }
+    },
+    "PartAgainst": {
+      "since": "1.1.0",
+      "is": "What else holds a piece of a file.",
+      "values": {
+        "foreign": "It was already there and is not the mirror's.",
+        "repeated": "It is there more than once.",
+        "covered": "Another one takes its place.",
+        "covers": "It would take the place of another one."
+      }
+    },
+    "MirrorState": {
+      "since": "1.1.0",
+      "is": "How something stands in a mirror.",
+      "values": {
+        "in-step": "Both sides say the same.",
+        "paused": "The person or the plugin paused it, or the person archived it.",
+        "to-write": "Tisty has yet to bring it up to date.",
+        "unknown": "The plugin may not know how it stands: it lacks `docs.read`, or both `mirror.in` and `files.read` for that file. It is told this whatever is there, also when Tisty waits for the person.",
+        "waiting": "It waits for the person's yes.",
+        "changed-outside": "The file changed.",
+        "changed-both": "Both sides changed.",
+        "missing": "The file is not there, or its folder lost all it had.",
+        "blank": "One side was left without text, and Tisty does not empty the other.",
+        "shared": "Another document goes to the same file, so neither is written.",
+        "behind": "Its document now goes to another file, or left the mirror, and this file stayed.",
+        "no-place": "Its place is not available now, such as a disconnected disk.",
+        "unplaced": "The person has yet to say where its place is on this computer, or to choose it again.",
+        "cannot": "It cannot be done. `said` tells why."
+      }
+    },
+    "MirrorMay": {
+      "since": "1.1.0",
+      "is": "What can be done with something in a mirror.",
+      "values": {
+        "run": "Bring it up to date, with `mirror.run`.",
+        "pause": "Pause it or go on, with `mirror.pause`.",
+        "review": "Let the person decide, with `reviews.open`.",
+        "place": "Ask where it goes on this computer, with `places.ask`.",
+        "drop": "Undo it, with `mirror.drop`."
+      }
+    },
+    "MirrorPaused": {
+      "since": "1.1.0",
+      "is": "One pause, as `mirror.pause` takes it to lift it.",
+      "fields": {
+        "by": "Who paused it.",
+        "of": "The only thing that is paused, or `null` when it is all the mirror keeps.",
+        "place": "The only place where it is, or `null` when it is in all of them."
+      }
+    },
+    "PausedBy": {
+      "since": "1.1.0",
+      "is": "Who paused something.",
+      "values": {
+        "person": "The person, and only they can resume it.",
+        "plugin": "The plugin."
+      }
+    },
+    "MirrorRunArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `mirror.run`.",
+      "fields": {
+        "mirror": "The mirror, by its name. If omitted, all of the plugin's.",
+        "of": "One document or one key of the plugin's data alone. If omitted, all."
+      }
+    },
+    "MirrorRan": {
+      "since": "1.1.0",
+      "is": "Result of a round of the mirrors.",
+      "fields": {
+        "answer": "`waiting` when something is left for the person to decide.",
+        "changes": "What changed.",
+        "more": "Whether more changed than is listed."
+      }
+    },
+    "MirrorPauseArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `mirror.pause`.",
+      "fields": {
+        "paused": "`true` to pause, `false` to go on.",
+        "mirror": "The mirror, by its name. If omitted, all of the plugin's.",
+        "of": "One document or one key of the plugin's data alone. If omitted, all.",
+        "place": "One of its places alone."
+      }
+    },
+    "MirrorDropArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `mirror.drop`.",
+      "fields": {
+        "mirror": "The mirror, by its name.",
+        "of": "One document, or several.",
+        "place": "One of its places alone.",
+        "remove": "Whether to remove its files too."
+      }
+    },
+    "MirrorShapeArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `mirror.shape`.",
+      "fields": {
+        "into": "What to turn it into.",
+        "mirror": "Name of the mirror.",
+        "of": "What it is a piece of.",
+        "text": "The piece."
+      }
+    },
+    "ShapeInto": {
+      "since": "1.1.0",
+      "is": "What a piece is turned into.",
+      "values": {
+        "markdown": "What a file says, into Markdown.",
+        "file": "What Tisty holds, into what the file says."
+      }
+    },
+    "Shaped": {
+      "since": "1.1.0",
+      "is": "What a piece turned into.",
+      "fields": {
+        "items": "The items, in order. Empty when the piece has nothing to bring."
+      }
+    },
+    "ShapedOne": {
+      "since": "1.1.0",
+      "is": "One document a piece turns into.",
+      "fields": {
+        "fields": "What its fields say, on top of those the text writes.",
+        "key": "What tells it apart from the others of the same file, the same every time. `null` when the file is only one.",
+        "text": "What it says."
+      }
+    }
+  }
+}

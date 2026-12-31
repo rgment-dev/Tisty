@@ -150,7 +150,7 @@
         },
         {
           "since": "1.1.0",
-          "said": "`events.hear` also accepts `\"event\": \"reviews\"`, with `reviews.propose` or `reviews.read`. The notice has `kind: \"reviews\"` when what `reviews.list` returns changes: `items` comes empty and `more` is `true`, so call it again."
+          "said": "`events.hear` also accepts `\"event\": \"reviews\"`, with `reviews.propose` or `reviews.read`, and `\"event\": \"mirrors\"`, with any `mirror.*` permission. The notice has that `kind` when what `reviews.list` or `mirror.list` returns changes: `items` comes empty and `more` is `true`, so call it again."
         }
       ],
       "params": {
@@ -729,7 +729,15 @@
         "tasks": "Tasks, with their steps, notes and records, and lists.",
         "docs": "Documents and folders.",
         "links": "Links between items.",
-        "sync": "A sync brought changes, or the person allowed or blocked access to Tisty for AI agents. `agents.check` reports that access in `doorOpen`."
+        "sync": "A sync brought changes, or the person allowed or blocked access to Tisty for AI agents. `agents.check` reports that access in `doorOpen`.",
+        "mirrors": {
+          "since": "1.1.0",
+          "said": "What `mirror.list` answers the plugin."
+        },
+        "reviews": {
+          "since": "1.1.0",
+          "said": "What `reviews.list` answers the plugin."
+        }
       }
     },
     "EventsChangedArgs": {

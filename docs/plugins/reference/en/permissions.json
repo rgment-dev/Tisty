@@ -145,5 +145,21 @@
   "sends.confirmed": {
     "since": "1.1.0",
     "said": "Keep sending things out after talking with one of the person's agents. The person sees and allows each one; without this permission, such a plugin sends nothing out."
+  },
+  "mirror.in": {
+    "since": "1.1.0",
+    "said": "Keep files outside Tisty in step into Tisty: what they say comes in as documents, once the person agrees."
+  },
+  "mirror.out": {
+    "since": "1.1.0",
+    "said": "Keep files outside Tisty in step from Tisty: write and remove them, once the person agrees to the mirror."
+  },
+  "mirror.obeyed": {
+    "since": "1.1.0",
+    "said": "Keep in step files that another program reads and obeys."
+  },
+  "mirror.runnable": {
+    "since": "1.1.0",
+    "said": "Keep in step files that another program runs, and their settings."
   }
 }
