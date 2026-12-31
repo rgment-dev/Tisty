@@ -15,8 +15,8 @@ vi.mock("../api/plugins", async (original) => ({
 }));
 
 import { pluginStanding } from "../api/plugins";
+import { follows, forgetLacking, onChange } from "../plugins/kept/lacking";
 import { setOpen } from "../plugins/kept/opened";
-import { follows, forgetLacking, onChange } from "../plugins/lacking";
 import PluginHost from "../plugins/PluginHost";
 
 const OFF: Lacks = { by: "system", permission: "notifications", ask: "settings" };

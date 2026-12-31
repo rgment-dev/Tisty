@@ -5,9 +5,9 @@ import { type BarsMet, pluginBarsMet, pluginSees, type Seen } from "../api/plugi
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import type { Choice } from "../ui/Menu";
 import { countSaid, itemOf } from "./items";
+import { lackingSince } from "./kept/lacking";
 import { barOf, commandsOf, offered } from "./kept/offered";
 import { openPlugins, runCommand } from "./kept/opened";
-import { lackingSince } from "./lacking";
 import { wake } from "./onDemand";
 import { rowOf } from "./rows";
 import { notDone } from "./saying";

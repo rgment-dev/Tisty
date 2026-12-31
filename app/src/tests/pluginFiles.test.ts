@@ -8,7 +8,7 @@ vi.mock("../api/plugins", () => ({
 }));
 vi.mock("../plugins/served", async (real) => ({
   ...(await real<typeof import("../plugins/served")>()),
-  DOORS: (await import("../plugins/apiNext")).DOORS,
+  DOORS: (await import("../plugins/kept/apiNext")).DOORS,
 }));
 
 import { pluginCall } from "../api/plugins";

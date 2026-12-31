@@ -7,14 +7,14 @@ vi.mock("../plugins/kept/opened", async (real) => ({
   runCommand: run,
 }));
 
-import { BridgeRefusal } from "../plugins/kept/refusal";
 import {
   answeredLacking,
   dropsLacking,
   forgetLacking,
   type Lacking,
   tellsLacking,
-} from "../plugins/lacking";
+} from "../plugins/kept/lacking";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import { commandSaid } from "../plugins/pluginChoices";
 
 const board = { id: "board", name: "Board" };

@@ -23,7 +23,7 @@ vi.mock("../plugins/served", async (real) => ({
 }));
 
 import { fill, perCount, t } from "../locales";
-import { DOORS } from "../plugins/apiNext";
+import { DOORS } from "../plugins/kept/apiNext";
 import { reviewsChanged, settleReview } from "../reviewSettling";
 import ReviewNotice from "../ui/ReviewNotice";
 import ReviewWindow from "../ui/ReviewWindow";

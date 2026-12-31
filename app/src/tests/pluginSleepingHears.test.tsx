@@ -78,8 +78,8 @@ import { EVENT_TIMEOUT_MS } from "../plugins/events";
 import { mountPlugin } from "../plugins/frame";
 import { theHall } from "../plugins/hearing";
 import { CALL_TIMEOUT_MS } from "../plugins/kept/bridge";
+import { tellsChange } from "../plugins/kept/lacking";
 import { runCommand, setOpen } from "../plugins/kept/opened";
-import { tellsChange } from "../plugins/lacking";
 import { IDLE_MS, OPENING_MS } from "../plugins/onDemand";
 import PluginHost from "../plugins/PluginHost";
 

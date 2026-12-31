@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import rules from "../../../npm/create-plugin/template/sdk/rules.json";
 import * as template from "../../../npm/create-plugin/template/sdk/simulated.mjs";
-import { API_VERSION as OUT } from "../plugins/api";
 import { openBridge } from "../plugins/door/bridge";
 import { mountPlugin, pluginAddress } from "../plugins/frame";
+import { API_VERSION as OUT } from "../plugins/kept/api";
 import type { Methods } from "../plugins/kept/method";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 

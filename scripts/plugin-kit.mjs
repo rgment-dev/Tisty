@@ -91,7 +91,7 @@ function nextOf(contract, before) {
   const at = join(ROOT, "app", "src", "plugins");
   return {
     ...Object.fromEntries(Object.entries(gainedOf(before, contract)).map(([name, code]) => [join(at, "next", "types", name), code])),
-    [join(at, "apiNext.ts")]: numbersOf(contract).replace('"tisty-api"', '"./next/types"') + doorsOf(contract, before),
+    [join(at, "kept", "apiNext.ts")]: numbersOf(contract).replace('"tisty-api"', '"../next/types"') + doorsOf(contract, before),
   };
 }
 
@@ -133,7 +133,7 @@ function made() {
     ...Object.fromEntries(Object.entries(written).map(([name, code]) => [join(src, name), code])),
     [join(API, "patience.ts")]: waitsOf(contract),
     ...next,
-    [join(ROOT, "app", "src", "plugins", "api.ts")]: numbersOf(contract),
+    [join(ROOT, "app", "src", "plugins", "kept", "api.ts")]: numbersOf(contract),
     ...Object.fromEntries(Object.entries(kit).map(([name, text]) => [join(KIT, name), text])),
   };
 }

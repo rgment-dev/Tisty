@@ -2108,7 +2108,7 @@ export const answers: { readonly [M in keyof TistyMethods]?: TistyMethods[M]["va
       assert.ok(["reads", "writes", "asks"].includes(doesOf(name)), name);
       assert.deepEqual([isRead(name), isWrite(name)], [doesOf(name) === "reads", doesOf(name) === "writes"], name);
     }
-    const { DOORS } = await import("../app/src/plugins/apiNext.ts");
+    const { DOORS } = await import("../app/src/plugins/kept/apiNext.ts");
     for (const [name, { does }] of Object.entries(DOORS)) assert.equal(doesOf(name), does, name);
     assert.deepEqual(["store.getAll", "clock.set", "history.get", "tasks.create"].map(doesOf), ["reads", "writes", "asks", null]);
     assert.deepEqual([isRead("tasks.list"), isWrite("tasks.create"), isWrite("store.deleteEntry")], [true, true, false]);

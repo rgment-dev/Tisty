@@ -4,9 +4,9 @@ import { onTongue, tongueNow } from "../locales";
 import { hearsFor } from "./hearing";
 import { unlabel } from "./items";
 import type { Bridge } from "./kept/bridge";
+import { onChange } from "./kept/lacking";
 import { openPlugins } from "./kept/opened";
 import { BridgeRefusal } from "./kept/refusal";
-import { onChange } from "./lacking";
 import { madeOf, OPENING_MS, opensFirst, setWaker, sleeps } from "./onDemand";
 import { onSettings, SETTINGS_PERMISSION } from "./settingsTold";
 

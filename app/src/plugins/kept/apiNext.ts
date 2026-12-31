@@ -1,5 +1,5 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
-import type { Refusal } from "./next/types";
+import type { Refusal } from "../next/types";
 
 export const API_VERSION = "1.1";
 

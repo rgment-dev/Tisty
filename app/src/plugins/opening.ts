@@ -11,9 +11,9 @@ import {
   pluginSees,
 } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
-import { argued } from "./argued";
 import { declaresPage, openPage } from "./folders";
 import { type Hand, handless } from "./gesture";
+import { argued } from "./kept/argued";
 import { ungranted } from "./kept/bridge";
 import type { Method, Methods } from "./kept/method";
 import { openPlugins } from "./kept/opened";
