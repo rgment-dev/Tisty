@@ -21,7 +21,7 @@ use tisty_plugin::watching::MIRROR;
 
 use super::clashes;
 use super::here::{Ground, named};
-use super::keys;
+use super::keys::{self, KeysHere};
 use super::leeway::{self, Leeway};
 use super::list::{Looked, Stands, says, stands, stands_there, weight};
 use super::pausing::{self, Who};
@@ -52,6 +52,10 @@ pub struct KeptMirror {
     pub decides: bool,
     /// How many are not brought again, as the person took their document away.
     pub let_go: usize,
+    /// How many passwords came in covered, whose files only come in since.
+    pub covered: usize,
+    /// Those files of which the person said nothing, each by what names it to the window.
+    pub covers: Vec<String>,
     /// Who paused all of it, both when both did.
     pub paused: Vec<By>,
     /// What stands still of it apart.
@@ -126,6 +130,7 @@ pub(super) fn kept(
         laid: &laid,
         seen: &seen,
         book,
+        keys: ground.keys(),
     };
     let mine = state.mirrors().filter(|set| *set.whose == by);
     mine.map(|set| {
@@ -156,6 +161,7 @@ pub(super) fn kept(
             true => files.asked(&name),
             false => Vec::new(),
         };
+        let (covered, covers) = files.covered(&name);
         let mut said = says(looked.lang, stood.word);
         if paused.len() > 1 {
             said = format!("{said} {}", says(looked.lang, "pausedByIt"));
@@ -181,6 +187,8 @@ pub(super) fn kept(
             decides: asked.iter().any(|(_, word)| *word == stood.word),
             reviews: asked.into_iter().map(|(review, _)| review).collect(),
             let_go: laid.let_go.get(&name).copied().unwrap_or_default(),
+            covered,
+            covers,
             paused,
             parts,
             leeway: union.and_then(|union| {
@@ -335,6 +343,7 @@ struct Files<'a> {
     laid: &'a Laid,
     seen: &'a [Foreseen],
     book: &'a Book,
+    keys: &'a KeysHere,
 }
 
 impl Files<'_> {
@@ -375,6 +384,21 @@ impl Files<'_> {
             })
             .map(|(due, seen)| (clashes::name(due.from(), seen), stands_there(seen).1))
             .collect()
+    }
+
+    fn covered(&self, name: &str) -> (usize, Vec<String>) {
+        let all = self.laid.due.iter().zip(self.seen);
+        let all = all.filter(|(due, _)| due.mirror == name);
+        let (mut many, mut unsaid) = (0, Vec::new());
+        for (due, seen) in all {
+            let one = due.thing();
+            many += keys::covered(self.book, &one);
+            let name = clashes::name(due.from(), seen);
+            if keys::stands_covered(self.book, &one, seen) && self.keys.told_nothing(&name) {
+                unsaid.push(name);
+            }
+        }
+        (many, unsaid)
     }
 
     /// Each with whether it is of one file alone.

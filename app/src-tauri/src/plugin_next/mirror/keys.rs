@@ -8,7 +8,9 @@ use std::sync::Mutex;
 
 use tauri::Manager;
 use tisty_core::api::sharing::veiled::{self, Hides, Seal, VeilKey};
-use tisty_core::api::syncing::mirror::{Act, Arriving, Foreseen, Keys, Leaving, Why, unsigned};
+use tisty_core::api::syncing::mirror::{
+    Act, Arriving, Book, Foreseen, Keys, Leaving, Thing, Why, unsigned,
+};
 use tisty_core::event::Whose;
 use tisty_core::{Paths, State};
 use tisty_plugin::bridge::holds;
@@ -118,6 +120,13 @@ impl KeysHere {
         })
     }
 
+    /// Whether the person said nothing yet of the passwords that come from there.
+    pub fn told_nothing(&self, name: &str) -> bool {
+        let unsaid = self.unsaid.borrow();
+        let one = unsaid.get(name);
+        one.is_some_and(|one| one.from.toward == Toward::In)
+    }
+
     fn asks(&self, one: One) {
         let mut unsaid = self.unsaid.borrow_mut();
         unsaid.insert(one.what.about.clone(), one);
@@ -199,20 +208,39 @@ pub fn waits(seen: &Foreseen) -> bool {
     seen.act == Act::Wait(Why::Keys)
 }
 
+/// How many passwords of its file came in covered, and since then it goes no way but in.
+pub fn covered(book: &Book, one: &Thing<'_>) -> usize {
+    book.row(one.spot()).map_or(0, |row| row.hid)
+}
+
+/// Whether nothing else of it is for the person to say first.
+pub fn stands_covered(book: &Book, one: &Thing<'_>, seen: &Foreseen) -> bool {
+    let still = matches!(seen.act, Act::Rest | Act::Note | Act::Wait(Why::OnlyBack));
+    still && covered(book, one) > 0
+}
+
 impl Table<'_> {
     fn with_keys(&self) -> impl Iterator<Item = (usize, &Foreseen, String)> {
-        let all = self.seen.iter().enumerate();
-        all.filter(|(_, seen)| waits(seen))
-            .map(|(nth, seen)| (nth, seen, clashes::name(self.things[nth].from, seen)))
+        let all = self.seen.iter().zip(&self.things).enumerate();
+        let all = all.map(|(nth, (seen, one))| (nth, seen, clashes::name(one.from, seen)));
+        all.filter(|(nth, seen, name)| {
+            let came = stands_covered(self.book, &self.things[*nth], seen);
+            waits(seen) || (came && self.ground.keys().told_nothing(name))
+        })
     }
 
     pub(super) fn keys_told(&self, doc: &str) -> Vec<ClashTold> {
         let its = self.with_keys().filter(|(_, seen, _)| seen.doc == doc);
-        its.map(|(nth, _, review)| ClashTold {
-            review,
+        its.map(|(nth, seen, review)| ClashTold {
             by: self.by(nth),
             file: self.place(nth).1,
-            asks: Asks::Keys,
+            asks: match (waits(seen), self.ground.keys().told_nothing(&review)) {
+                (false, _) => Asks::Covered,
+                (true, true) => Asks::KeysIn,
+                (true, false) => Asks::Keys,
+            },
+            covered: covered(self.book, &self.things[nth]),
+            review,
         })
         .collect()
     }
@@ -221,7 +249,7 @@ impl Table<'_> {
         self.with_keys().any(|(_, _, name)| name == review)
     }
 
-    /// The one that is named, and after it all the others that wait to go to that very place, or to come from it.
+    /// The one that is named, and after it all the others that are to go to that very place, or to come from it.
     fn unsaid(&self, review: &str) -> Answer<Unsaid> {
         let gone = || Refusal::of("clashGone");
         let mut waiting: Vec<_> = self.with_keys().collect();

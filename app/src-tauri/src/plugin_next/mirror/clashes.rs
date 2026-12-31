@@ -16,6 +16,7 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
 use super::here::{Ground, named};
+use super::keys;
 use super::list::{self, Looked};
 use super::yeses::YesShown;
 use crate::answers::agent_changes::veiled_text;
@@ -111,10 +112,12 @@ pub struct ClashTold {
     pub(super) file: String,
     /// What the person is asked there.
     pub(super) asks: Asks,
+    /// Of the passwords that came in covered, how many.
+    pub(super) covered: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub enum Asks {
     /// To keep one of two that say something else.
     Choose,
@@ -124,6 +127,10 @@ pub enum Asks {
     In,
     /// Whether its passwords may leave with it.
     Keys,
+    /// How those of the file come in.
+    KeysIn,
+    /// Nothing waits: they came in covered, and the person may say something else.
+    Covered,
 }
 
 /// What the window shows of one that waits: the two sides, or what a yes would do.
@@ -238,16 +245,10 @@ impl<'a> Table<'a> {
         (title, file.to_string_lossy().replace('\\', "/"))
     }
 
-    /// How many passwords of its file came in covered, which goes no way but in since.
-    pub(super) fn covered(&self, nth: usize) -> usize {
-        let row = self.book.row(self.things[nth].spot());
-        row.map_or(0, |row| row.hid)
-    }
-
     fn kept(&self, nth: usize, seen: &Foreseen, both: &Sides, keep: Keep) -> Kept {
         let one = &self.things[nth];
         let open = match keep {
-            Keep::Doc => one.ways.out && self.covered(nth) == 0,
+            Keep::Doc => one.ways.out && keys::covered(self.book, one) == 0,
             Keep::File => one.ways.back,
         };
         if !open {
@@ -384,6 +385,7 @@ impl<'a> Table<'a> {
             by: self.by(nth),
             file: self.place(nth).1,
             asks: Asks::Choose,
+            covered: 0,
         });
         let its = torn.chain(self.yeses(&id));
         its.chain(self.keys_told(&id)).collect()

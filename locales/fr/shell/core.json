@@ -186,7 +186,7 @@
     "moved": "Son dossier mène maintenant ailleurs. Choisis-le à nouveau.",
     "shut": "Le système ne laisse pas Tisty entrer dans ce dossier.",
     "secret": "Il contient un mot de passe ou une clé, donc Tisty le laisse tel quel.",
-    "keys": "Il contient un mot de passe ou une clé. Dis s'il peut sortir.",
+    "keys": "Il contient un mot de passe ou une clé. Dis ce qu'il faut en faire.",
     "astray": "Son titre ou ses champs ne permettent pas de nommer un fichier.",
     "repeated": "La même chose est plusieurs fois dans le fichier, et Tisty ne sait pas laquelle c'est.",
     "connects": "Cela relie un autre programme à un service, et Tisty n'écrit pas cela.",

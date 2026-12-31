@@ -148,22 +148,29 @@ fn a_new_file_that_could_be_no_document_takes_no_yes() {
 
 #[test]
 fn a_yes_to_a_new_file_with_a_password_brings_it_covered() {
-    let shore = Shore::asking(BOTH, WHERE);
-    let key = format!("{}token = ghp_{}\n", said("One"), "a1B2".repeat(9));
-    shore.leaves("ana/One.md", key);
-    let before = shore.outside();
-    let shown = shore.shown();
-    assert!(!shown.to_string().contains("ghp_"), "{shown}");
-    assert!(shore.says_yes(&shown).is_ok());
-    assert!(shore.round().born);
-    let [body] = &shore.bodies()[..] else {
-        panic!()
-    };
-    assert!(
-        body.contains("token = ") && !body.contains("ghp_"),
-        "{body}"
-    );
-    assert_eq!(shore.outside(), before);
+    for (ways, at) in [(BOTH, WHERE), (IN_ALONE, "")] {
+        let shore = Shore::asking(ways, at);
+        let key = format!("{}token = ghp_{}\n", said("One"), "a1B2".repeat(9));
+        shore.leaves("ana/One.md", key);
+        let before = shore.outside();
+        let shown = shore.shown();
+        assert!(!shown.to_string().contains("ghp_"), "{shown}");
+        assert!(shore.says_yes(&shown).is_ok());
+        assert!(shore.round().born);
+        let [body] = &shore.bodies()[..] else {
+            panic!()
+        };
+        assert!(
+            body.contains("token = ") && !body.contains("ghp_"),
+            "{body}"
+        );
+        assert_eq!(shore.outside(), before);
+        for _ in 0..2 {
+            let told = shore.in_settings();
+            assert_eq!((told.covered, told.covers.len()), (1, 1));
+            assert_eq!(shore.acts(), [Act::Rest]);
+        }
+    }
 }
 
 #[test]

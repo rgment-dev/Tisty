@@ -32,7 +32,7 @@ let refusal: string | undefined;
 
 beforeEach(() => {
   served.doors["mirror.set"] = {};
-  told = [{ review: "o-1", by: "Agents", file: "all/style.md", asks: "choose" }];
+  told = [{ review: "o-1", by: "Agents", file: "all/style.md", asks: "choose", covered: 0 }];
   next = clash();
   refusal = undefined;
   tauri.invoke.mockReset().mockImplementation(async (command: string) => {
@@ -181,29 +181,53 @@ describe("the notice in the document", () => {
     },
   );
 
-  it("asks about the passwords of a document in their own window, and is gone once said", async () => {
-    told = [{ review: "o-1", by: "Agents", file: "all/style.md", asks: "keys" }];
-    let said = false;
-    const others = tauri.invoke.getMockImplementation();
-    tauri.invoke.mockImplementation(async (command: string) => {
-      if (command === "clash_shown") return { review: "o-1", asks: "keys" };
-      if (command !== "mirror_keys_ask") return others?.(command);
-      if (said) told = [];
-      return said;
-    });
+  it("tells how many passwords came in covered, once nothing waits in that document", async () => {
+    const covered = { review: "o-1", by: "Agents", file: "style.md", asks: "covered", covered: 2 };
+    told = [covered as ClashTold, { ...covered, review: "o-2", covered: 1 } as ClashTold];
     notice();
-    await screen.findByText(fill("yesToldKeys", "all/style.md"));
-    await press("pluginWroteSee");
-    expect(sent("mirror_keys_ask")).toStrictEqual([["mirror_keys_ask", { review: "o-1" }]]);
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("status")).toBeTruthy();
-    said = true;
-    await press("pluginWroteSee");
-    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    await screen.findByText(perCount("keysCovered", 2, { name: "style.md" }));
+    cleanup();
+    told = [...told, { ...covered, file: "other.md", asks: "in", covered: 0 }];
+    notice();
+    await screen.findByText(fill("yesToldIn", "other.md"));
   });
 
+  it.each([
+    ["go out", "keys", 0],
+    ["come in", "keysIn", 0],
+    ["came in covered", "covered", 1],
+  ] as const)(
+    "asks in their own window about the passwords that %s, and is gone once said",
+    async (_, asks, covered) => {
+      told = [{ review: "o-1", by: "Agents", file: "all/style.md", asks, covered }];
+      let said = false;
+      const others = tauri.invoke.getMockImplementation();
+      tauri.invoke.mockImplementation(async (command: string) => {
+        if (command === "clash_shown") return { review: "o-1", asks: "keys" };
+        if (command !== "mirror_keys_ask") return others?.(command);
+        if (said) told = [];
+        return said;
+      });
+      notice();
+      const name = "all/style.md";
+      const words = {
+        keys: fill("yesToldKeys", name),
+        keysIn: fill("yesToldKeysIn", name),
+        covered: perCount("keysCovered", 1, { name }),
+      };
+      await screen.findByText(words[asks]);
+      await press("pluginWroteSee");
+      expect(sent("mirror_keys_ask")).toStrictEqual([["mirror_keys_ask", { review: "o-1" }]]);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.getByRole("status")).toBeTruthy();
+      said = true;
+      await press("pluginWroteSee");
+      await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    },
+  );
+
   it("counts them when they are several, and asks nothing where no mirror is served", async () => {
-    told = [...told, { review: "o-2", by: "Agents", file: "other.md", asks: "choose" }];
+    told = [...told, { review: "o-2", by: "Agents", file: "other.md", asks: "choose", covered: 0 }];
     notice();
     expect(await screen.findByText(perCount("clashesTold", 2))).toBeTruthy();
     cleanup();

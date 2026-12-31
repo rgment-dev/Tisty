@@ -87,6 +87,8 @@ const mirror = (over: Partial<KeptMirror> = {}): KeptMirror => ({
   reviews: [],
   decides: false,
   letGo: 0,
+  covered: 0,
+  covers: [],
   paused: [],
   parts: [],
   leeway: null,
@@ -367,6 +369,18 @@ describe("the folders a plugin keeps up to date, in its settings", () => {
       await shown(waiting("o-1", "o-2"));
       await press(files(2));
       expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("tells how many passwords came in covered, and lets the person say something else", async () => {
+      ipc.shown = { "o-1": { review: "o-1", asks: "keys" } };
+      ipc.keys = [];
+      const words = perCount("pluginMirrorsCovered", 2);
+      await shown(mirror({ covered: 2, covers: ["o-1"] }));
+      await press(`${words} Notes`);
+      expect(ipc.keys).toEqual(["o-1"]);
+      cleanup();
+      await shown(mirror({ covered: 2 }));
+      expect(screen.getByText(words).tagName).toBe("SPAN");
     });
 
     it("begins the next time with the one not seen yet", async () => {

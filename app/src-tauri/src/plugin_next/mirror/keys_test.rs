@@ -69,7 +69,10 @@ impl Bed {
         let [told] = &self.told(nth)[..] else {
             panic!()
         };
-        assert_eq!(told.asks, Asks::Keys);
+        assert!(matches!(
+            told.asks,
+            Asks::Keys | Asks::KeysIn | Asks::Covered
+        ));
         self.on(|table| table.unsaid(&told.review)).unwrap()
     }
 
@@ -338,6 +341,72 @@ fn a_password_that_comes_is_covered_at_once_and_its_file_stays_as_the_person_has
     bed.types("# Trip\n\nno mark any more\n");
     assert_eq!(bed.rounds(), [Act::Wait(Why::OnlyBack)]);
     assert_eq!(bed.read("0.md").unwrap(), kept);
+}
+
+#[test]
+fn what_came_covered_is_told_with_how_many_until_the_person_says_something_of_it() {
+    let mut bed = comes(EVERY);
+    bed.outside(&format!("{}{OTHER}\n", with(KEY)));
+    assert!(bed.told(0).is_empty(), "it did not come in yet");
+    bed.rounds();
+    let told = |bed: &Bed| {
+        let all = bed.told(0);
+        all.iter()
+            .map(|one| (one.asks, one.covered))
+            .collect::<Vec<_>>()
+    };
+    let settings = |bed: &Bed| {
+        let all = vec![bed.record.clone()];
+        let all = in_settings::told_of(&bed.room.session, &bed.record, |_| all);
+        let one = all.unwrap().remove(0);
+        (one.covered, one.covers.len(), one.reviews.len())
+    };
+    assert_eq!(told(&bed), [(Asks::Covered, 2)]);
+    assert_eq!(settings(&bed), (2, 1, 0));
+
+    let kept = bed.doc();
+    bed.types("# Trip\n\nmine\n");
+    assert_eq!(
+        told(&bed),
+        [(Asks::Covered, 2)],
+        "though it does not go out"
+    );
+    bed.outside("# Trip\n\nno password\n");
+    assert_eq!(told(&bed), [(Asks::Choose, 0)], "one question at a time");
+    bed.types(&kept);
+    bed.outside(&format!("{}{OTHER}\n", with(KEY)));
+
+    for word in [Word::LeftOut, Word::Covered] {
+        let asked = bed.asked(0);
+        bed.says_in(word, (&asked.from, Some(&asked.all[0])));
+        assert!(told(&bed).is_empty(), "{word:?}");
+        assert_eq!(settings(&bed), (2, 0, 0));
+        assert_eq!((bed.rounds(), bed.doc()), (vec![Act::Rest], kept.clone()));
+        kept::let_go(&bed.private(), HERE, PLACE, Some(Toward::In)).unwrap();
+    }
+    assert_eq!(
+        told(&bed),
+        [(Asks::Covered, 2)],
+        "taken back, it is asked again"
+    );
+}
+
+#[test]
+fn what_a_folder_that_only_comes_in_brought_covered_is_told_too() {
+    let mut bed = bed_of(&["# Trip\n".into()], (false, true), EVERY);
+    bed.outside("# Trip\n");
+    bed.rounds();
+    bed.outside(&with(KEY));
+    assert_eq!(bed.rounds(), [Act::Bring]);
+    for _ in 0..2 {
+        let [told] = &bed.told(0)[..] else { panic!() };
+        assert_eq!((told.asks, told.covered), (Asks::Covered, 1));
+        let all = vec![bed.record.clone()];
+        let all = in_settings::told_of(&bed.room.session, &bed.record, |_| all);
+        let [one] = &all.unwrap()[..] else { panic!() };
+        assert_eq!((one.covered, one.covers.len()), (1, 1));
+        assert_eq!(bed.rounds(), [Act::Rest]);
+    }
 }
 
 #[test]
