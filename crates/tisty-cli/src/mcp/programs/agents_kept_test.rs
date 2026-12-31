@@ -388,9 +388,9 @@ fn a_tool_past_the_door_still_leaves_an_agents_document_alone() {
             json!({ "action": "attach", "doc": home.rule, "path": home.picture }),
         ),
     ] {
-        let said = super::super::answered(&home.paths, name, args.clone(), None);
+        let said = super::super::super::answered(&home.paths, name, args.clone(), None);
         match said {
-            Err(super::super::Refused::Tool(why)) => {
+            Err(super::super::super::Refused::Tool(why)) => {
                 assert!(
                     why.contains("only the person changes"),
                     "{name} {args}: {why}"

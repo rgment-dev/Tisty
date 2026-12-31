@@ -1,31 +1,33 @@
 use serde_json::Value;
 use tisty_core::{Paths, State, api::syncing::agents, model::FolderId, model::Kept};
 
-use super::Refused;
-use super::asked::text;
-use super::mistaken::{NAMES_A_DOCUMENT, NAMES_A_FOLDER};
+use super::super::Refused;
+use super::super::asked::text;
+use super::super::mistaken::{NAMES_A_DOCUMENT, NAMES_A_FOLDER};
 use tisty_core::api::documents::address;
 
-pub(super) fn proposed_or_left(
+pub(in crate::mcp) fn proposed_or_left(
     paths: &Paths,
     name: &str,
     args: &Value,
 ) -> Result<Option<Value>, Refused> {
-    if super::catalogue::only_reads(name, &serde_json::json!({ "arguments": args })) {
+    if super::super::catalogue::only_reads(name, &serde_json::json!({ "arguments": args })) {
         return Ok(None);
     }
-    let state = tisty_core::cache::project(&paths.store(), paths.cache()).map_err(super::hitch)?;
+    let state =
+        tisty_core::cache::project(&paths.store(), paths.cache()).map_err(super::super::hitch)?;
     let off = went(paths);
-    if super::drafting::asks(name, args) {
+    if super::super::drafting::asks(name, args) {
         if off {
             return Err(Refused::Tool(format!("Nothing was proposed. {OFF}")));
         }
-        return super::drafting::drafted(paths, &state, args).map(Some);
+        return super::super::drafting::drafted(paths, &state, args).map(Some);
     }
     let mut named = documents_named(args).filter_map(|said| kept_in_agents(paths, &state, said));
     if let Some((kept, exactly)) = named.next() {
-        if exactly && super::proposing::takes(name, args) && !off {
-            return super::proposing::proposed(paths, &state, name, args, &kept.file).map(Some);
+        if exactly && super::super::proposing::takes(name, args) && !off {
+            return super::super::proposing::proposed(paths, &state, name, args, &kept.file)
+                .map(Some);
         }
         return Err(document_kept(paths, kept));
     }
@@ -38,14 +40,14 @@ pub(super) fn proposed_or_left(
 }
 
 /// Nobody keeps the folder of the agents on this computer, so nothing new waits for the person to approve.
-pub(super) fn went(paths: &Paths) -> bool {
-    let community = super::plugin_guides::community_on(paths);
+pub(in crate::mcp) fn went(paths: &Paths) -> bool {
+    let community = super::super::plugin_guides::community_on(paths);
     tisty_plugin::keeping::folder_kept_by(&paths.plugins(), &paths.private(), community).is_none()
 }
 
 /// Only a document with the `agent:` key is kept so, and one holding a page that has it: any other in AGENTS is as
 /// common as in any folder.
-pub(super) fn left_out(paths: &Paths, state: &State, kept: &Kept) -> Result<(), Refused> {
+pub(in crate::mcp) fn left_out(paths: &Paths, state: &State, kept: &Kept) -> Result<(), Refused> {
     let docs = paths.docs();
     let owns = agents::owning(&docs, state);
     let own_page = || state.pages_of(kept.id).into_iter().any(&owns);
@@ -65,7 +67,11 @@ pub(super) fn left_out(paths: &Paths, state: &State, kept: &Kept) -> Result<(), 
 }
 
 /// Nothing comes into AGENTS through the tools: no page hung under a document there, no language beside one.
-pub(super) fn nothing_brought(paths: &Paths, state: &State, up: &Kept) -> Result<(), Refused> {
+pub(in crate::mcp) fn nothing_brought(
+    paths: &Paths,
+    state: &State,
+    up: &Kept,
+) -> Result<(), Refused> {
     match agents::holds(state, up) {
         true => Err(folder_kept(paths)),
         false => Ok(()),
@@ -73,7 +79,7 @@ pub(super) fn nothing_brought(paths: &Paths, state: &State, up: &Kept) -> Result
 }
 
 // An `agent:` line added or changed anywhere would make an assistant's file, which only the person makes in AGENTS.
-pub(super) fn agent_line_kept(before: &str, after: &str) -> Result<(), Refused> {
+pub(in crate::mcp) fn agent_line_kept(before: &str, after: &str) -> Result<(), Refused> {
     let address = |body: &str| agents::Card::of(body).map(|card| (card.address(), card.computer));
     let after_card = address(after);
     // The key alone makes it one, though no card reads from it.
@@ -88,7 +94,7 @@ pub(super) fn agent_line_kept(before: &str, after: &str) -> Result<(), Refused> 
     }
 }
 
-pub(super) fn folder_left_out(
+pub(in crate::mcp) fn folder_left_out(
     paths: &Paths,
     state: &State,
     at: Option<FolderId>,
@@ -189,7 +195,7 @@ fn meant_in_agents(state: &State, said: &str) -> bool {
 
 // The tools resolve a place with `folder_named` on this same value; only where it fails is a likeness enough.
 fn place_in_agents(state: &State, said: &str) -> bool {
-    match super::folder_named(state, said) {
+    match super::super::folder_named(state, said) {
         Ok(at) => agents::holds_folder(state, at),
         Err(_) => meant_in_agents(state, said),
     }
@@ -202,7 +208,7 @@ fn creating_folder(name: &str, args: &Value) -> bool {
 fn places_named(name: &str, args: &Value) -> impl Iterator<Item = String> {
     let given = NAMES_A_FOLDER.iter().filter_map(|key| text(args, key));
     let under = match creating_folder(name, args) {
-        true => super::papers::filing::folder_asked(args)
+        true => super::super::papers::filing::folder_asked(args)
             .ok()
             .and_then(|asked| asked.under),
         false => None,
@@ -213,14 +219,14 @@ fn places_named(name: &str, args: &Value) -> impl Iterator<Item = String> {
 // `create_folder` looks for a name sent alone at every depth, so that name must not be one in AGENTS.
 fn named_alone(name: &str, args: &Value) -> Option<String> {
     let asked = creating_folder(name, args)
-        .then(|| super::papers::filing::folder_asked(args).ok())
+        .then(|| super::super::papers::filing::folder_asked(args).ok())
         .flatten()?;
     (asked.under.is_none() && text(args, "folder").is_none()).then_some(asked.name)
 }
 
 fn makes_agents(name: &str, args: &Value) -> bool {
     creating_folder(name, args)
-        && super::papers::filing::folder_asked(args)
+        && super::super::papers::filing::folder_asked(args)
             .is_ok_and(|asked| loosely(&asked.name) == loosely(agents::FOLDER))
 }
 

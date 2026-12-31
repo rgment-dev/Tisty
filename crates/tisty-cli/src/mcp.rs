@@ -27,10 +27,8 @@ use documents::{
 mod links;
 use links::{both_ways, referencing};
 
-mod agents_kept;
-mod drafting;
-mod memory_reading;
-mod proposing;
+mod programs;
+use programs::{agents_kept, drafting, memory_reading, proposing};
 
 mod kept;
 

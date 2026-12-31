@@ -4,9 +4,9 @@ use tisty_core::api::syncing::agents::{self, Card, Making, Undrafted};
 use tisty_core::event::{DeviceId, Draft, DraftFile, DraftHook, DraftMade, Op};
 use tisty_core::{Paths, State};
 
-use super::asked::text;
-use super::jsonrpc::told;
-use super::{Refused, hitch};
+use super::super::asked::text;
+use super::super::jsonrpc::told;
+use super::super::{Refused, hitch};
 use tisty_core::api::documents::docs;
 
 const TAKES: &[&str] = &["body", "agent"];
@@ -16,11 +16,15 @@ const WHERE: &str = "The person sees it in Tisty, under Agents › New proposals
                      reaches any assistant's file until they approve it and then apply it on each \
                      computer, and a hook runs only once they register it there.";
 
-pub(super) fn asks(name: &str, args: &Value) -> bool {
+pub(in crate::mcp) fn asks(name: &str, args: &Value) -> bool {
     name == "doc_create" && args.get("agent").is_some()
 }
 
-pub(super) fn drafted(paths: &Paths, state: &State, args: &Value) -> Result<Value, Refused> {
+pub(in crate::mcp) fn drafted(
+    paths: &Paths,
+    state: &State,
+    args: &Value,
+) -> Result<Value, Refused> {
     let made = made_of(paths, args)?;
     if made.kind == Making::Memory.word()
         && let Some(one) = made
@@ -57,7 +61,7 @@ pub(super) fn drafted(paths: &Paths, state: &State, args: &Value) -> Result<Valu
              Agents › New proposals first; nothing was proposed."
         )));
     }
-    let mut store = super::proposing::store_of(paths, state)?;
+    let mut store = super::super::proposing::store_of(paths, state)?;
     if let Some((id, one)) = alike {
         let settled = Draft {
             made: None,
@@ -130,12 +134,12 @@ fn in_its_one_file(
         .docs
         .values()
         .find(|one| one.file == file)
-        .ok_or_else(|| Refused::Tool(super::mistaken::no_document_called(state, &file)))?;
+        .ok_or_else(|| Refused::Tool(super::super::mistaken::no_document_called(state, &file)))?;
     let base = match state.proposals.get(&kept.id) {
         Some(waiting) => waiting.body.clone(),
         None => docs::read(&paths.docs(), &file).map_err(hitch)?,
     };
-    let named = super::doc_named(state, &file);
+    let named = super::super::doc_named(state, &file);
     if agents::holds_memory(&base) {
         return Err(Refused::Tool(format!(
             "Nothing was proposed: {named} already holds Tisty's memory, between \
@@ -156,7 +160,7 @@ fn in_its_one_file(
         )));
     }
     let asked = json!({ "mode": "append", "doc": file, "content": section });
-    super::proposing::proposed(paths, state, "doc_edit", &asked, &file)
+    super::super::proposing::proposed(paths, state, "doc_edit", &asked, &file)
 }
 
 fn same_draft(one: &DraftMade, other: &DraftMade) -> bool {
@@ -285,7 +289,7 @@ fn cards(paths: &Paths, state: &State) -> Result<Vec<(String, Card)>, Refused> {
 }
 
 fn taken(state: &State, making: Making, file: &str) -> Refused {
-    let named = super::doc_named(state, file);
+    let named = super::super::doc_named(state, file);
     let then = match making {
         Making::Memory => format!(
             "That assistant's memory on this computer is already {named}: add to it with \
@@ -427,7 +431,7 @@ fn answered(made: &DraftMade, print: &str, id: Option<ulid::Ulid>, replaced: boo
     )
 }
 
-pub(super) fn read(paths: &Paths, said: &str) -> Option<Result<Value, Refused>> {
+pub(in crate::mcp) fn read(paths: &Paths, said: &str) -> Option<Result<Value, Refused>> {
     let id: ulid::Ulid = said.trim().parse().ok()?;
     let state = match tisty_core::cache::project(&paths.store(), paths.cache()) {
         Ok(state) => state,
