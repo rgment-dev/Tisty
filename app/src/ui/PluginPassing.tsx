@@ -11,8 +11,8 @@ import {
   pluginPassingAnswer,
 } from "../api/pluginPassing";
 import { fill, locale, perCount, t, type Word } from "../locales";
-import { useOnScreen } from "../plugins/onScreen";
-import { useSending } from "../plugins/sending";
+import { useOnScreen } from "../plugins/asking/onScreen";
+import { useSending } from "../plugins/asking/sending";
 import Modal, { UnderTitle } from "./Modal";
 import PluginFrom from "./PluginFrom";
 import { risky, strong } from "./Rows";

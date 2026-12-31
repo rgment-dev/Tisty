@@ -1,5 +1,5 @@
 import type { OpenPlugin } from "../../api/pluginOpened";
-import { oneAtATime } from "../asking";
+import { oneAtATime } from "../asking/asking";
 import { called } from "../kept/called";
 import type { Family } from "../kept/family";
 import { type Hand, handless } from "../kept/gesture";

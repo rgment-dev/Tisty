@@ -1,5 +1,5 @@
 import { fill, t } from "../locales";
-import type { EntryAsked } from "../plugins/asking";
+import type { EntryAsked } from "../plugins/asking/asking";
 import { entryShown } from "../userHooks";
 import { type Asking, Trouble, useAnswer } from "./AskingParts";
 import Modal from "./Modal";

@@ -1,4 +1,4 @@
-import { pluginPlacedPageGone } from "../api/pluginPlaces";
+import { pluginPlacedPageGone } from "../../api/pluginPlaces";
 
 const some = new Set<string>();
 

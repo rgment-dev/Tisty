@@ -87,7 +87,7 @@ const desk = vi.hoisted(() => ({ papersChanged: vi.fn() }));
 vi.mock("../desk", () => ({ useDesk: () => desk, useDeskActs: () => desk }));
 vi.mock("../sure", () => ({ sure: () => Promise.resolve(true) }));
 const asks = vi.hoisted(() => ({ answer: { answer: "done" } as unknown, order: [] as string[] }));
-vi.mock("../plugins/linkedProposing", () => ({
+vi.mock("../plugins/asking/linkedProposing", () => ({
   proposes: (_: unknown, hand: { claimToAsk(): Promise<unknown> }) => ({
     "agents.keep": {
       permission: "agents.resolve",
@@ -99,7 +99,7 @@ vi.mock("../plugins/linkedProposing", () => ({
     },
   }),
 }));
-vi.mock("../plugins/processAsking", () => ({
+vi.mock("../plugins/asking/processAsking", () => ({
   TRY_METHOD: "agents.runHook",
   runs: (_: unknown, hand: { claimToAsk(): Promise<unknown> }) => ({
     "agents.runHook": {

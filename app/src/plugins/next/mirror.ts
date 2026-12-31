@@ -7,7 +7,7 @@ import {
   pluginUndoneYes,
 } from "../../api/pluginMirrors";
 import type { OpenPlugin } from "../../api/pluginOpened";
-import { type Asked, askPerson, oneAtATime } from "../asking";
+import { type Asked, askPerson, oneAtATime } from "../asking/asking";
 import { called } from "../kept/called";
 import type { Family } from "../kept/family";
 import { type Hand, handless } from "../kept/gesture";

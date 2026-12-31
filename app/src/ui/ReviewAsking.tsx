@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useDeskActsIfAny } from "../desk";
-import type { ReviewAsked } from "../plugins/asking";
+import type { ReviewAsked } from "../plugins/asking/asking";
 import { saidPlainly } from "../refusal";
 import { settleReview } from "../reviewSettling";
 import { type Asking, useAnswer } from "./AskingParts";

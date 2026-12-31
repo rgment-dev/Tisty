@@ -30,7 +30,7 @@ import {
 } from "../api/plugins";
 import { weigh } from "../format";
 import { fill, t } from "../locales";
-import { askPerson } from "../plugins/asking";
+import { askPerson } from "../plugins/asking/asking";
 import PictureViewer from "../ui/PictureViewer";
 import PluginAsking from "../ui/PluginAsking";
 import PluginSending from "../ui/PluginSending";

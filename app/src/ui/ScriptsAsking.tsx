@@ -1,7 +1,7 @@
 import { useId, useRef } from "react";
 import type { ScriptLine, ScriptRow, ScriptShown, ScriptTable } from "../api/pluginScripts";
 import { fill, t } from "../locales";
-import type { ScriptsAsked } from "../plugins/asking";
+import type { ScriptsAsked } from "../plugins/asking/asking";
 import { Answers, type Asking, Trouble, useAnswer } from "./AskingParts";
 import Modal from "./Modal";
 import PathSaid from "./PathSaid";

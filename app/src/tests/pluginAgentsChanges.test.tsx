@@ -13,7 +13,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: tauri.invoke }));
 
 import { pluginCall } from "../api/plugins";
 import { t } from "../locales";
-import { CHANGE_METHOD, settlesChanges } from "../plugins/changesAsking";
+import { CHANGE_METHOD, settlesChanges } from "../plugins/asking/changesAsking";
 import { handOf } from "../plugins/kept/gesture";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/kept/noes";
 import PluginAsking from "../ui/PluginAsking";

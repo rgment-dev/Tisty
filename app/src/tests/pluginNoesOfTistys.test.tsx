@@ -16,12 +16,12 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: tauri.invoke }));
 import { pluginCall } from "../api/plugins";
 import { t } from "../locales";
 import { IMPORT_METHOD, importsAgents } from "../plugins/agentsImporting";
-import { writesAgents } from "../plugins/agentsProposing";
+import { writesAgents } from "../plugins/asking/agentsProposing";
+import { KEEP_METHOD, PROPOSE_METHOD, proposes } from "../plugins/asking/linkedProposing";
+import { RUN_METHOD, runs, TRY_METHOD } from "../plugins/asking/processAsking";
 import { oneGesture } from "../plugins/kept/gesture";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/kept/noes";
 import { runCommand, setRunner } from "../plugins/kept/opened";
-import { KEEP_METHOD, PROPOSE_METHOD, proposes } from "../plugins/linkedProposing";
-import { RUN_METHOD, runs, TRY_METHOD } from "../plugins/processAsking";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";
 

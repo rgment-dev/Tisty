@@ -1,12 +1,12 @@
 import type { AgentLeaning, AgentMade } from "tisty-api";
-import type { OpenPlugin } from "../api/pluginOpened";
-import { pluginSees } from "../api/plugins";
-import { type Drafted, type DraftWhom, draftApprove, draftDiscard } from "../draftSettling";
+import type { OpenPlugin } from "../../api/pluginOpened";
+import { pluginSees } from "../../api/plugins";
+import { type Drafted, type DraftWhom, draftApprove, draftDiscard } from "../../draftSettling";
+import { called } from "../kept/called";
+import { type Hand, handless } from "../kept/gesture";
+import type { Methods, Waiting } from "../kept/method";
+import { saidEnough, saidNo, saidYes } from "../kept/noes";
 import { askPerson, oneAtATime } from "./asking";
-import { called } from "./kept/called";
-import { type Hand, handless } from "./kept/gesture";
-import type { Methods, Waiting } from "./kept/method";
-import { saidEnough, saidNo, saidYes } from "./kept/noes";
 
 export const DRAFT_METHOD = "agents.resolveDraft";
 

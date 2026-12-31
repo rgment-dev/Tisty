@@ -1,9 +1,9 @@
 import { t, type Word } from "../../locales";
+import { passing } from "../asking/passing";
 import { called } from "../kept/called";
 import type { Family } from "../kept/family";
 import { handless } from "../kept/gesture";
 import type { Method } from "../kept/method";
-import { passing } from "./passing";
 
 // What Rust knows by a word and only the window says in the person's language.
 const NOTICES: Readonly<Record<string, Word>> = {

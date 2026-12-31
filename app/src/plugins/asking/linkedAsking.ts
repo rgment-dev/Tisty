@@ -1,11 +1,11 @@
-import type { OpenPlugin } from "../api/pluginOpened";
-import { pluginLinkedApprove } from "../api/plugins";
+import type { OpenPlugin } from "../../api/pluginOpened";
+import { pluginLinkedApprove } from "../../api/plugins";
+import { called } from "../kept/called";
+import { type Hand, handless } from "../kept/gesture";
+import { checks } from "../kept/linkedCheck";
+import type { Methods, Waiting } from "../kept/method";
+import { LINKED, linkedOf } from "../kept/methodPermissions";
 import { askPerson, oneAtATime, reached, type Target } from "./asking";
-import { called } from "./kept/called";
-import { type Hand, handless } from "./kept/gesture";
-import { checks } from "./kept/linkedCheck";
-import type { Methods, Waiting } from "./kept/method";
-import { LINKED, linkedOf } from "./kept/methodPermissions";
 
 export const ASK_METHOD = "linked.ask";
 

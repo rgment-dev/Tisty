@@ -7,6 +7,7 @@ import type {
 } from "tisty-api";
 import { platform } from "tisty-platform";
 import type { OpenPlugin } from "../api/pluginOpened";
+import { pageGone } from "./asking/placesOnce";
 import { openBridge } from "./door/bridge";
 import { brought } from "./door/methods";
 import { kindsOf } from "./events";
@@ -29,7 +30,6 @@ import { LOOK_METHOD, LOOK_TIMEOUT_MS, lookNow, onLook } from "./look";
 import { holdsWords } from "./next/drafts";
 import { WATCH_METHOD, watches } from "./next/live";
 import { asksPermissions } from "./permissions";
-import { pageGone } from "./placesOnce";
 import { hasPlayer } from "./players";
 import {
   onSettings,

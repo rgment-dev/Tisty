@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { AgentWaits, AgentHand as Hand, AgentLine as Line } from "tisty-api";
 import type { TistySkills } from "../agentsSync";
-import type { HookAsked } from "../plugins/asking";
+import type { HookAsked } from "../plugins/asking/asking";
 import type { Shadow } from "../wiredHooks";
 import type {
   AgentDoc,

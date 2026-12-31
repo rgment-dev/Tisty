@@ -1,5 +1,5 @@
 import { pluginHistoryYes } from "../../api/plugins";
-import { askPerson, oneAtATime, type WriteAsked } from "../asking";
+import { askPerson, oneAtATime, type WriteAsked } from "../asking/asking";
 import { called } from "../kept/called";
 import type { Family } from "../kept/family";
 import { handless } from "../kept/gesture";

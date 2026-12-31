@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import type { MirrorFile, MirrorLands, MirrorPlace, MirrorShown } from "../api/pluginMirrors";
 import { fill, perCount, t } from "../locales";
-import type { MirrorsAsked } from "../plugins/asking";
+import type { MirrorsAsked } from "../plugins/asking/asking";
 import { Answers, type Asking, Trouble, useAnswer } from "./AskingParts";
 import Modal from "./Modal";
 import { MIRROR_WAYS, mirrorLimits, namesEach, ownSaid, partSaid, titled } from "./mirrorWords";

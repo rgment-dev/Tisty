@@ -20,14 +20,14 @@ vi.mock("../api/events", () => ({
 
 import { pluginCall, pluginLinkedApprove } from "../api/plugins";
 import { fill, t } from "../locales";
+import { ASK_METHOD, asksTargets, forgetDeclined, takenBack } from "../plugins/asking/linkedAsking";
+import { proposes } from "../plugins/asking/linkedProposing";
 import { openBridge } from "../plugins/door/bridge";
 import { reads } from "../plugins/door/methods";
 import { handOf } from "../plugins/kept/gesture";
 import { granted } from "../plugins/kept/grants";
 import { CHECK_LINKED } from "../plugins/kept/linkedCheck";
 import { NUMBERS } from "../plugins/kept/served";
-import { ASK_METHOD, asksTargets, forgetDeclined, takenBack } from "../plugins/linkedAsking";
-import { proposes } from "../plugins/linkedProposing";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";
 

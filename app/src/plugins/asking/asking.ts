@@ -7,18 +7,18 @@ import type {
   HookTools,
   Lacks,
 } from "tisty-api";
-import type { WaitingShown } from "../api/clashes";
-import type { AgentChange, Drafted, DraftWhom, Line } from "../api/linkedFiles";
-import type { AccountSite } from "../api/pluginAccounts";
-import type { SiteLooked } from "../api/pluginGivenSites";
-import type { MirrorsShown, MirrorUndone } from "../api/pluginMirrors";
-import type { OpenPlugin } from "../api/pluginOpened";
-import type { PlaceOffer, PlacesShown } from "../api/pluginPlaces";
-import type { ScriptShown } from "../api/pluginScripts";
-import type { RunWorks, WhichPermission } from "../api/plugins";
-import type { CallShown, ReviewShown } from "../api/reviews";
-import { BridgeRefusal } from "./kept/refusal";
-import type { ReviewLeaning } from "./kept/types";
+import type { WaitingShown } from "../../api/clashes";
+import type { AgentChange, Drafted, DraftWhom, Line } from "../../api/linkedFiles";
+import type { AccountSite } from "../../api/pluginAccounts";
+import type { SiteLooked } from "../../api/pluginGivenSites";
+import type { MirrorsShown, MirrorUndone } from "../../api/pluginMirrors";
+import type { OpenPlugin } from "../../api/pluginOpened";
+import type { PlaceOffer, PlacesShown } from "../../api/pluginPlaces";
+import type { ScriptShown } from "../../api/pluginScripts";
+import type { RunWorks, WhichPermission } from "../../api/plugins";
+import type { CallShown, ReviewShown } from "../../api/reviews";
+import { BridgeRefusal } from "../kept/refusal";
+import type { ReviewLeaning } from "../kept/types";
 
 // One file or folder outside Tisty a plugin asks for: the name its manifest gives it, and where that is on this computer.
 export interface Target {

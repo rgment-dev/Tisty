@@ -12,7 +12,13 @@ import {
   type WhichPermission,
 } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
-import { type AskedBy, askPerson, isAsked, oneAtATime, type PermissionAsked } from "./asking";
+import {
+  type AskedBy,
+  askPerson,
+  isAsked,
+  oneAtATime,
+  type PermissionAsked,
+} from "./asking/asking";
 import { argued } from "./kept/argued";
 import { ungranted, type Wiring } from "./kept/bridge";
 import { handless } from "./kept/gesture";

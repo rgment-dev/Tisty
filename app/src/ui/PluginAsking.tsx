@@ -14,7 +14,7 @@ import {
   type TogetherAsked,
   useQuestion,
   type WriteAsked,
-} from "../plugins/asking";
+} from "../plugins/asking/asking";
 import { canOf, canSaid } from "../plugins/kept/keeping";
 import AccountAsking from "./AccountAsking";
 import AgentsFirst from "./AgentsFirst";

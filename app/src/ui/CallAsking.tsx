@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { leaveCall } from "../callSettling";
 import { fill, t } from "../locales";
-import type { CallAsked } from "../plugins/asking";
+import type { CallAsked } from "../plugins/asking/asking";
 import { troubleOf } from "../plugins/kept/keeping";
 import { type Asking, Trouble, useAnswer } from "./AskingParts";
 import Modal from "./Modal";

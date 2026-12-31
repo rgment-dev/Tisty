@@ -1,7 +1,7 @@
 import { type AccountShown, pluginAccountLeave, pluginAccountOpen } from "../../api/pluginAccounts";
 import { pluginSiteLook, pluginSiteYes, type SiteShown } from "../../api/pluginGivenSites";
 import type { OpenPlugin } from "../../api/pluginOpened";
-import { askPerson, oneAtATime } from "../asking";
+import { askPerson, oneAtATime } from "../asking/asking";
 import { called } from "../kept/called";
 import type { Family } from "../kept/family";
 import { type Hand, handless } from "../kept/gesture";

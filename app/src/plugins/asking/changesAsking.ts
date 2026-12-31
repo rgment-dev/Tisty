@@ -1,11 +1,16 @@
 import type { AgentLeaning, Answered } from "tisty-api";
-import type { OpenPlugin } from "../api/pluginOpened";
-import { type AgentChange, type ChangeSaid, NotRegistered, settleChange } from "../changeSettling";
+import type { OpenPlugin } from "../../api/pluginOpened";
+import {
+  type AgentChange,
+  type ChangeSaid,
+  NotRegistered,
+  settleChange,
+} from "../../changeSettling";
+import { called } from "../kept/called";
+import { type Hand, handless } from "../kept/gesture";
+import type { Methods, Waiting } from "../kept/method";
+import { saidEnough, saidNo, saidYes } from "../kept/noes";
 import { askPerson, oneAtATime } from "./asking";
-import { called } from "./kept/called";
-import { type Hand, handless } from "./kept/gesture";
-import type { Methods, Waiting } from "./kept/method";
-import { saidEnough, saidNo, saidYes } from "./kept/noes";
 
 export const CHANGE_METHOD = "agents.resolveChange";
 
