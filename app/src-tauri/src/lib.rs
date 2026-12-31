@@ -944,6 +944,8 @@ pub(crate) fn opened(
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_next::mirror::setting::Setting::default());
     #[cfg(tisty_flag = "plugin_api_next")]
+    app.manage(plugin_next::mirror::undoing::Undoing::default());
+    #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_given_sites::Giving::default());
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_sign_in::Signing::default());

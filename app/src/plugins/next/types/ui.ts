@@ -25,6 +25,11 @@ export interface UiSaveArgs extends Omit<Before.UiSaveArgs, "kind" | "text"> {
    */
   readonly bytes?: string;
   /**
+   * What the file says, as sheets of cells, for Tisty to write. An xlsx only comes so, and nothing
+   * else does.
+   */
+  readonly table?: Table;
+  /**
    * What the file says. For a png, a jpg or an svg, one SVG that says its size. Left out, bytes
    * says it.
    */
@@ -101,7 +106,9 @@ export type SaveKind =
    * or that it does not know, an svg or another zip among them. A page in it is as one alone: each
    * carries its own style and images inside it, and shows no other file of the zip.
    */
-  | "zip";
+  | "zip"
+  /** A workbook, which Tisty writes from a table. */
+  | "xlsx";
 
 /** A page of the settings of Tisty. */
 export type SettingsSection =
@@ -115,3 +122,122 @@ export type SettingsSection =
   | "writing"
   /** What Tisty keeps on this computer, and how much it weighs. Since 1.1. */
   | "storage";
+
+/**
+ * What is saved, as sheets of cells: up to 100,000 of them and 500 different formats, counting
+ * every sheet.
+ */
+export interface Table {
+  /** In order: at least one, and up to 50. */
+  readonly sheets: readonly TableSheet[];
+}
+
+/** Where the content of a cell stands. */
+export type TableAlign = "start" | "center" | "end";
+
+/** A cell with more than its value. */
+export interface TableCell {
+  /**
+   * A day, as 2026-12-30, or a time of one, as 2026-12-30T18:30, from March 1900. It takes the
+   * place of value, and is shown as the computer writes them.
+   */
+  readonly date?: string;
+  /** How it looks. */
+  readonly format?: TableFormat;
+  /**
+   * Where the cell leads when the person follows it: http, https or mailto, with no name of a user.
+   * Tisty says the address over it, and in it when there is no value or it is blank.
+   */
+  readonly link?: string;
+  /** Words, a number, or yes or no. Words are always words, whatever they begin with. */
+  readonly value?: string | number | boolean;
+}
+
+/** How a column looks. */
+export interface TableColumn {
+  /** How wide it is, in figures of the letter of the table. Left out, as wide as any. */
+  readonly width?: number;
+}
+
+/** What a number counts. */
+export type TableCounts =
+  /** Nothing but itself. */
+  | "plain"
+  /** Parts of a whole. A half is written 50 %. */
+  | "percent"
+  /** Money, with the letters of which. */
+  | "money";
+
+/** How a cell looks. */
+export interface TableFormat {
+  /** Where it stands. Left out, words at the start and numbers at the end. */
+  readonly align?: TableAlign;
+  /** Behind them, as #1a2b3c. */
+  readonly background?: string;
+  /** In bold. */
+  readonly bold?: boolean;
+  /** A thin line all around. */
+  readonly border?: boolean;
+  /** Of the words, as #1a2b3c. */
+  readonly color?: string;
+  /** In italics. */
+  readonly italic?: boolean;
+  /** How a number is written. A date has its own way and takes none. */
+  readonly number?: TableNumber;
+  /** Whether it goes on in another line when it does not fit, and shows the lines it has. */
+  readonly wrap?: boolean;
+}
+
+/** The first rows and columns of a sheet, which stay in sight. */
+export interface TableFrozen {
+  /** How many columns. */
+  readonly columns?: number;
+  /** How many rows. */
+  readonly rows?: number;
+}
+
+/** Several cells shown as one. */
+export interface TableMerged {
+  /** The first column, counted from 0. */
+  readonly column: number;
+  /** How many columns. */
+  readonly columns: number;
+  /** The first row, counted from 0. */
+  readonly row: number;
+  /** How many rows. */
+  readonly rows: number;
+}
+
+/** How a number is written. */
+export interface TableNumber {
+  /** What it counts. */
+  readonly as: TableCounts;
+  /** The three letters of the money, as EUR. Only with money, which needs it. */
+  readonly currency?: string;
+  /**
+   * How many figures after the point. Left out, those a plain number has, none in a percent and two
+   * in money.
+   */
+  readonly decimals?: number;
+  /** Whether the thousands are set apart. Money always sets them apart. */
+  readonly grouped?: boolean;
+}
+
+/** One sheet of a table. */
+export interface TableSheet {
+  /**
+   * What its tab says: up to 31 characters, none of []:*?/\ and no apostrophe at an end. No two
+   * sheets of a table have the same, whatever the case.
+   */
+  readonly name: string;
+  /** From the top, each with its cells from the first column. A null leaves a cell empty. */
+  readonly rows: readonly (readonly (string | number | boolean | null | TableCell)[])[];
+  /** How the columns look, from the first. */
+  readonly columns?: readonly TableColumn[];
+  /** What stays in sight as the rest moves. */
+  readonly frozen?: TableFrozen;
+  /**
+   * Cells shown as one, with what the first says. They do not cross, and the others say nothing.
+   */
+  readonly merged?: readonly TableMerged[];
+}

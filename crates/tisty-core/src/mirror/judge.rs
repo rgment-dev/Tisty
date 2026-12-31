@@ -189,6 +189,8 @@ pub enum Why {
     Secret,
     TooBig,
     Unfit,
+    /// Its plugin gave it no form it could take.
+    Unshaped,
     /// The document may not say what the file says.
     Barred,
     /// Something wrote it while it was being looked at.

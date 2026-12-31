@@ -35,9 +35,11 @@ import {
   WholeChange,
 } from "./AskingParts";
 import ChangeAsking from "./ChangeAsking";
+import ClashAsking from "./ClashAsking";
 import DraftAsking from "./DraftAsking";
 import EntryAsking from "./EntryAsking";
 import MirrorsAsking from "./MirrorsAsking";
+import MirrorUndoneAsking from "./MirrorUndoneAsking";
 import Modal, { UnderTitle } from "./Modal";
 import PathSaid from "./PathSaid";
 import PlacesAsking from "./PlacesAsking";
@@ -490,6 +492,7 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "draft") return <DraftAsking asked={asked} question={question} />;
   if (asked.kind === "import") return <Import asked={asked} question={question} />;
   if (asked.kind === "sync") return <Sync asked={asked} question={question} />;
+  if (asked.kind === "clash") return <ClashAsking asked={asked} question={question} />;
   if (asked.kind === "review") return <ReviewAsking asked={asked} question={question} />;
   if (asked.kind === "change") return <ChangeAsking asked={asked} question={question} />;
   if (asked.kind === "scripts") return <ScriptsAsking asked={asked} question={question} />;
@@ -497,6 +500,7 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "places") return <PlacesAsking asked={asked} question={question} />;
   if (asked.kind === "account") return <AccountAsking asked={asked} question={question} />;
   if (asked.kind === "mirrors") return <MirrorsAsking asked={asked} question={question} />;
+  if (asked.kind === "undone") return <MirrorUndoneAsking asked={asked} question={question} />;
   if (asked.kind === "site") return <SiteAsking asked={asked} question={question} />;
   return <Targets asked={asked} question={question} />;
 }

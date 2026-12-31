@@ -33,17 +33,19 @@ const BY_PIECES: &[&str] = &[OBEYED, RUNNABLE];
 
 pub const FAMILY: Family = Family {
     permissions: &[
-        narrowed(IN, Class::Risky, Narrowing::OptionalFolder),
-        narrowed(OUT, Class::Critical, Narrowing::OptionalFolder),
+        narrowed(IN, Class::Risky, Narrowing::OptionalFolder).ready(),
+        narrowed(OUT, Class::Critical, Narrowing::OptionalFolder).ready(),
         delicate(OBEYED, Class::Critical).ready(),
         delicate(RUNNABLE, Class::Critical).ready(),
     ],
     doors: &[
-        asks("mirror.set", ANY).may(&["secrets.pass", DOCS, FILES]),
-        reads("mirror.list", ANY).may(&[DOCS, FILES]),
-        asks("mirror.run", ANY),
-        writes("mirror.pause", ANY),
-        asks("mirror.drop", ANY),
+        asks("mirror.set", ANY)
+            .may(&["secrets.pass", DOCS, FILES])
+            .ready(),
+        reads("mirror.list", ANY).may(&[DOCS, FILES]).ready(),
+        writes("mirror.run", ANY).ready(),
+        writes("mirror.pause", ANY).ready(),
+        asks("mirror.drop", ANY).ready(),
         hears("mirror.shape", ANY),
         asks("files.setAside", BY_PIECES).ready(),
         asks("files.putBack", BY_PIECES).ready(),
