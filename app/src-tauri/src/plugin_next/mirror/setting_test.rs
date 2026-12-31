@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use tisty_core::plugin_data::{MOST_A_DAY, day_of};
 
-use super::super::here::tests::{EVERY, Room, holding};
+use super::super::here::tests::{EVERY, Room, holding, holding_in};
 use super::*;
 
 struct Desk {
@@ -260,16 +260,13 @@ fn to_choose_by_what_documents_say_takes_reading_them() {
     for args in [
         asks(json!({ "fields": { "mood": "sad" } }), Value::Null),
         asks(json!({ "tags": ["sad"] }), Value::Null),
+        asks(json!({ "kinds": ["doc"] }), Value::Null),
         asks(json!({ "kinds": ["doc"] }), json!({ "mood": "sad" })),
     ] {
         let why = desk.asks(&less, args.clone()).unwrap_err().why;
         assert_eq!(why, Refused::Denied, "{args}");
         assert!(desk.asks(&holding(EVERY), args).is_ok());
     }
-    assert!(
-        desk.asks(&less, asks(json!({ "kinds": ["doc"] }), Value::Null))
-            .is_ok()
-    );
 }
 
 #[test]
@@ -383,6 +380,20 @@ fn a_place_the_person_never_gave_is_not_there() {
     let doc = desk.room.doc("Trip");
     let why = desk.asks(&record, of(&[&doc], "out")).unwrap_err();
     assert_eq!(why.why, Refused::Missing);
+}
+
+#[test]
+fn what_cannot_go_both_ways_from_the_start_is_not_asked() {
+    for uses in [["out", "read"], ["in", "read"]] {
+        let mut desk = Desk::new(&uses);
+        let doc = desk.room.doc("Trip");
+        let why = desk.asks(&holding(EVERY), of(&[&doc], "both")).unwrap_err();
+        assert_eq!(why.why, Refused::Missing, "{uses:?}");
+    }
+    let mut desk = Desk::new(&["out", "in"]);
+    let doc = desk.room.doc("AGENTS");
+    let why = desk.asks(&holding(EVERY), of(&[&doc], "both")).unwrap_err();
+    assert_eq!(why.why, Refused::Unfit);
 }
 
 #[test]
@@ -505,9 +516,22 @@ fn a_yes_this_computer_cannot_write_down_is_told_by_half() {
     let doc = desk.room.doc("Trip");
     desk.shows(&record, of(&[&doc], "out"));
     let home = Looked::of(&desk.room.session).home();
-    std::fs::write(&home, "a file where the folder goes").unwrap();
+    // It is read as before and cannot be written, which a file in the way of the folder is not on every system.
+    std::fs::create_dir_all(home.join("book.lock")).unwrap();
     assert_eq!(desk.agrees(&record).unwrap_err(), "mirrorsHalf");
     assert_eq!((desk.sets(), desk.room.now().0.mirrors().count()), (1, 1));
+}
+
+#[test]
+fn a_yes_over_what_this_computer_cannot_read_is_not_told_as_a_change() {
+    let mut desk = Desk::new(&["out"]);
+    let record = holding(EVERY);
+    let doc = desk.room.doc("Trip");
+    desk.shows(&record, of(&[&doc], "out"));
+    let home = Looked::of(&desk.room.session).home();
+    std::fs::create_dir_all(home.join("book.json")).unwrap();
+    assert_eq!(desk.agrees(&record).unwrap_err(), "unwritable");
+    assert_eq!(desk.sets(), 0);
 }
 
 #[test]
@@ -541,6 +565,57 @@ fn a_file_no_mirror_keeps_yet_is_told_before_a_yes_only_to_who_may_read_the_fold
     }
     let known = told(&["files.read"], Some("# Trip\n"));
     assert_eq!(known, (vec![MirrorDoes::Adopt], false));
+}
+
+const WHOLE: &[&str] = &["mirror.out", "mirror.in", "docs.read"];
+
+#[test]
+fn a_folder_it_does_not_see_is_as_one_that_is_not_there() {
+    let mut desk = Desk::new(&["out", "in"]);
+    let above = desk.room.files(None);
+    let (mine, other) = (desk.room.files(Some(above)), desk.room.files(None));
+    let (near, far) = (desk.room.doc("Near"), desk.room.doc("Far"));
+    desk.room.moves(&near, mine);
+    desk.room.moves(&far, other);
+    let every: fn(Ulid) -> Value = |id| json!({ "every": { "folder": id.to_string() } });
+    let alone: fn(Ulid) -> Value = |id| json!({ "things": [{ "folder": id.to_string() }] });
+    let asks = |record: &Installed, from: Value, only: bool| {
+        let mut args = of(&[], "out");
+        args["mirrors"][0]["from"] = from;
+        args["try"] = only.into();
+        desk.asks(record, args)
+    };
+    for record in [holding_in(mine, WHOLE), holding_in(mine, &["mirror.out"])] {
+        for (from, only) in [every, alone].into_iter().zip([true, false]) {
+            let none = asks(&record, from(Ulid::generate()), only).unwrap_err();
+            assert_eq!(none.why, Refused::Missing);
+            for unseen in [above, other] {
+                let why = asks(&record, from(unseen), only).unwrap_err();
+                assert_eq!(format!("{why:?}"), format!("{none:?}"));
+            }
+        }
+        let shown = asks(&record, every(mine), false).unwrap();
+        assert_eq!(shown.mirrors[0].docs, 1);
+    }
+    let all = asks(&holding(WHOLE), every(above), false).unwrap();
+    assert_eq!(all.mirrors[0].docs, 1);
+}
+
+#[test]
+fn what_it_does_not_see_in_a_folder_it_does_is_not_taken() {
+    let mut desk = Desk::new(&["out"]);
+    let mine = desk.room.files(None);
+    let (one, shut) = (desk.room.doc("One"), desk.room.doc("Shut"));
+    desk.room.moves(&one, mine);
+    desk.room.moves(&shut, mine);
+    desk.room.locks(&shut);
+    let mut args = of(&[], "out");
+    args["mirrors"][0]["from"] = json!({ "every": { "folder": mine.to_string() } });
+    args["try"] = true.into();
+    let done = desk.asks(&holding_in(mine, WHOLE), args).unwrap().done;
+    let done = done.unwrap();
+    assert_eq!((done.changes.len(), done.more), (1, false));
+    assert_eq!(json!(done.changes[0].of), json!({ "doc": one }));
 }
 
 #[test]

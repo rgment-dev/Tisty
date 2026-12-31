@@ -283,7 +283,7 @@ pub struct UiSave {
     #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[schemars(
-        description = "The file as the plugin made it, in base64. Left out, text says it. A gif, a webp, a zip, an epub and an xlsx only come so.",
+        description = "The file as the plugin made it, in base64. Left out, text says it. A gif, a webp and a zip only come so.",
         length(max = LONGEST_FILE),
         extend("x-tisty-since" = "1.1")
     )]
