@@ -117,7 +117,8 @@
       "notes": [
         "Solo para un espejo con `shaped`, con un formato que Tisty no conoce. No guardes nada entre un fragmento y otro: Tisty corta, une y guarda.",
         "Hacia Markdown, los elementos con la misma `key` se juntan. Hacia el archivo, responde exactamente un elemento, con `key: null` y `fields` vacío.",
-        "Un fragmento que no tiene nada que traer responde `items` vacío. Si ningún fragmento de un archivo trae algo, o la respuesta falta o no es válida, el archivo queda en espera y los demás siguen."
+        "Un fragmento que no tiene nada que traer responde `items` vacío. Si ningún fragmento de un archivo trae algo, o la respuesta falta o no es válida, el archivo queda en espera y los demás siguen.",
+        "Con `secrets.pass`, se le puede preguntar a la persona si un documento con contraseñas o claves llega al plugin tal cual, para que haga su archivo con él, o se deja fuera. Sin él, ese documento queda en `cannot`."
       ],
       "params": {
         "into": "En qué se convierte.",

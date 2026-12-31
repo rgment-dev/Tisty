@@ -8,7 +8,7 @@ use std::rc::Rc;
 use super::book::one_name;
 use super::{Book, Piece, Row, Thing, Ways, Why};
 use crate::linked::{on_disk, printed};
-use crate::veiled::{Hides, Seal, missing, says_more, text_of, veiled};
+use crate::veiled::{Hides, Seal, missing, says_more, text_of, told, veiled};
 
 /// What would be written outside, and where.
 #[derive(Debug, Clone, Copy)]
@@ -19,6 +19,8 @@ pub struct Leaving<'a> {
     pub at: &'a Path,
     pub part: Option<&'a Piece>,
     pub words: &'a [u8],
+    /// Its plugin reads it and makes the file with it.
+    pub turned: bool,
 }
 
 /// What would be brought into a document, and from where.
@@ -77,12 +79,8 @@ impl Eq for KeysSaid {}
 
 impl Thing<'_> {
     pub(super) fn lets_out(&self, words: &[u8]) -> Result<(), Why> {
-        if crate::veiled::told(words).is_empty() {
+        if told(words).is_empty() {
             return Ok(());
-        }
-        // A yes is to the folder, and its plugin would read them too.
-        if self.shaped.is_some() {
-            return Err(Why::Secret);
         }
         let what = Leaving {
             from: self.from,
@@ -91,6 +89,7 @@ impl Thing<'_> {
             at: &self.at,
             part: self.part,
             words,
+            turned: self.shaped.is_some(),
         };
         self.keys.ok_or(Why::Keys)?.let_out(&what)
     }
@@ -189,6 +188,12 @@ impl Thing<'_> {
         let went = self.ways.out && self.lacks(now, hides) == 0;
         Ok(went && self.lets_out(self.words.as_bytes()).is_ok()
             || !self.lets_in(now, hides)?.hides())
+    }
+
+    /// Whether a file its plugin made says a password that its document does not.
+    pub(super) fn adds(&self, file: &[u8]) -> bool {
+        let known = |text: &str| missing(text, Hides::Known, self.words) == 0;
+        !told(file).is_empty() && !text_of(file).is_some_and(|text| known(&text))
     }
 
     /// How many passwords of a file its document does not say.

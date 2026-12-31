@@ -279,3 +279,16 @@ fn what_a_mirror_brings_in_is_read_by_all_that_read_documents() {
     let quiet = Readers::of(nowhere().path(), &asker, alone, (Toward::In, false, false));
     assert!(!quiet.may_send());
 }
+
+#[test]
+fn what_a_plugin_makes_a_file_with_is_read_by_that_plugin() {
+    let quiet = granted("shaper", &["mirror.out"]);
+    let sends = granted("shaper", &["mirror.out", "network.fetch"]);
+    for (record, ways) in [(quiet, BTreeSet::new()), (sends, [Way::Sites].into())] {
+        let read = Readers::of_shaper(nowhere().path(), &record);
+        assert_eq!(read.own.name, "The shaper");
+        assert_eq!(read.may_send(), !ways.is_empty());
+        assert_eq!(read.own.ways, ways);
+        assert!(read.others.is_empty() && !read.agents && !read.travels);
+    }
+}

@@ -117,7 +117,8 @@
       "notes": [
         "Only for a mirror with `shaped`, for a format Tisty does not know. Keep nothing between two pieces: Tisty cuts, joins and saves.",
         "Into Markdown, items with the same `key` are put together. Into a file, answer exactly one item, with `key: null` and empty `fields`.",
-        "A piece with nothing to bring answers an empty `items`. If no piece of a file brings anything, or the answer is missing or not valid, the file waits and the others go on."
+        "A piece with nothing to bring answers an empty `items`. If no piece of a file brings anything, or the answer is missing or not valid, the file waits and the others go on.",
+        "With `secrets.pass`, the person may be asked whether a document with passwords or keys reaches the plugin as it is, to make its file with it, or is left out. Without it, that document waits as `cannot`."
       ],
       "params": {
         "into": "What to turn it into.",

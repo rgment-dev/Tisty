@@ -100,6 +100,10 @@ impl KeysHere {
     fn leaves(&self, what: &Leaving<'_>) -> Result<One, Why> {
         let (by, _, place) = unsigned(what.from).ok_or(Why::Unread)?;
         let about = clashes::named_by(what.from, what.doc, what.at, what.part);
+        let toward = match what.turned {
+            true => Toward::Shaped,
+            false => Toward::Out,
+        };
         // Two readings of the same bytes would not show the same ones.
         let keys = match what.words.contains(&0) {
             true => Default::default(),
@@ -109,7 +113,7 @@ impl KeysHere {
             }
         };
         Ok(One {
-            from: self.from((&by, place), what.root, Toward::Out),
+            from: self.from((&by, place), what.root, toward),
             plugin: by.plugin,
             what: Holding {
                 about,
@@ -118,6 +122,23 @@ impl KeysHere {
                 keys,
             },
         })
+    }
+
+    /// What the person said of it, or that it is not theirs to say.
+    fn said_of(&self, what: &Leaving<'_>, one: &One) -> Result<Option<Word>, Why> {
+        let (private, from) = (self.paths.private(), &one.from);
+        if !what.turned {
+            let said = plugin_passing::said_going_out(&private, &one.plugin, from, &one.what);
+            return Ok(said);
+        }
+        let (by, ..) = unsigned(what.from).ok_or(Why::Unread)?;
+        let record = self.plugins.get(&by).ok_or(Why::Off)?;
+        let now = Readers::of_shaper(&private, record);
+        let said = plugin_passing::said_in_a_round(&private, record, (from, &one.what), &now);
+        match said.is_none() && !holds(record, PASS) {
+            true => Err(Why::Secret),
+            false => Ok(said),
+        }
     }
 
     /// Whether the person said nothing yet of the passwords that come from there.
@@ -144,8 +165,7 @@ impl Keys for KeysHere {
         if one.what.keys.is_empty() {
             return Err(Why::Secret);
         }
-        let private = self.paths.private();
-        match plugin_passing::said_going_out(&private, &one.plugin, &one.from, &one.what) {
+        match self.said_of(what, &one)? {
             Some(Word::AsIs) => Ok(()),
             Some(_) => Err(Why::Secret),
             None => {
@@ -187,7 +207,7 @@ impl Keys for KeysHere {
         let takes = !one.keys.is_disjoint(&had);
         let left = matches!(of_it, Some((Word::LeftOut, _)));
         let waits = holds(record, PASS) || takes || left;
-        let said = plugin_passing::said_coming_in(&private, record, (&from, &one), &now);
+        let said = plugin_passing::said_in_a_round(&private, record, (&from, &one), &now);
         let enough =
             |word: &Word| *word != Word::Covered || !takes || of_it == Some((Word::Covered, true));
         match said.filter(enough) {

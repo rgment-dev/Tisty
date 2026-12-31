@@ -89,7 +89,9 @@ pub struct Reader {
 impl Reader {
     fn of(private: &Path, record: &Installed, toward: Toward) -> Self {
         // What a mirror brought in goes out by another only once the person is asked of that too.
-        let asked = |permission: &str| toward == Toward::In && permission.starts_with("mirror.");
+        let asked = |permission: &str| {
+            matches!(toward, Toward::In | Toward::Shaped) && permission.starts_with("mirror.")
+        };
         let mut ways: BTreeSet<Way> = WAYS
             .iter()
             .filter(|(permission, _)| !asked(permission))
@@ -166,6 +168,7 @@ impl Readers {
             // In a folder of the person's anything of theirs reads it, and no plugin more than it already did.
             Toward::Out => Some(Self::default()),
             Toward::In => Self::of_documents(&paths, record, agents),
+            Toward::Shaped => Some(Self::of_shaper(&paths.private(), record)),
             Toward::Read => {
                 let all = app.state::<Approved>().records();
                 let by = (toward, agents, syncs);
@@ -182,6 +185,14 @@ impl Readers {
         let all = crate::plugins::running::open::all_wanted(&paths.plugins(), community);
         let by = (Toward::In, agents, config.sync.is_some());
         Some(Self::of(&paths.private(), record, &all, by))
+    }
+
+    /// Of a document its plugin makes a file with. Whoever else reads the document has read it there already.
+    pub fn of_shaper(private: &Path, record: &Installed) -> Self {
+        Self {
+            own: Reader::of(private, record, Toward::Shaped),
+            ..Self::default()
+        }
     }
 
     fn of(

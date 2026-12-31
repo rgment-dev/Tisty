@@ -324,6 +324,7 @@ fn a_password_that_could_not_be_shown_whole_is_never_asked_about() {
         at: &bed.room.away.path().join("a.md"),
         part: None,
         words: words.as_bytes(),
+        turned: false,
     };
     let keys = KeysHere::new(bed.room.now().1, BTreeMap::new(), BTreeMap::new());
     assert_eq!(keys.let_out(&what), Err(Why::Secret));
@@ -461,6 +462,42 @@ fn a_plugin_that_turns_a_file_gets_its_password_as_it_is_only_with_a_yes_and_the
         });
         assert_eq!(as_it_is, [bare, true]);
     }
+}
+
+#[test]
+fn a_plugin_that_makes_a_file_reads_a_password_only_with_the_permission_and_a_yes_that_names_it() {
+    let shaped = |granted: &[&str]| {
+        let mut bed = bed_of(&[with(KEY)], (true, false), granted);
+        let mut union = of_docs(&bed.room, &[&bed.docs[0]], "0.log", (true, false));
+        union["shaped"] = json!("lines");
+        let record = bed.record.clone();
+        bed.room.keeps_as("0", &record, union);
+        bed
+    };
+    let act = |bed: &Bed| bed.on(|table| table.seen[0].act);
+    let bed = shaped(EVERY);
+    assert_eq!(act(&bed), STAYS);
+    assert!(bed.told(0).is_empty());
+
+    let bed = shaped(PASSES);
+    assert_eq!(act(&bed), ASKED);
+    let asked = bed.asked(0);
+    assert_eq!(asked.from.toward, Toward::Shaped);
+    let folder = Source {
+        toward: Toward::Out,
+        ..asked.from.clone()
+    };
+    says_going_out(&bed.private(), HERE, &folder, None, Word::AsIs);
+    assert_eq!(act(&bed), ASKED, "a yes to the folder names no reader");
+
+    let its = Readers::of_shaper(&bed.private(), &bed.record);
+    let said = |word| {
+        let one = (&asked.from, Some(&asked.all[0]));
+        says(&bed.private(), HERE, one, word, &its);
+        act(&bed)
+    };
+    assert_eq!(said(Word::LeftOut), STAYS);
+    assert_eq!(said(Word::AsIs), Act::Write);
 }
 
 #[test]

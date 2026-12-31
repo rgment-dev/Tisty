@@ -55,15 +55,18 @@ pub enum Toward {
     In,
     /// To a file of the person's. Covered, its mark would be written there in place of the password.
     Out,
+    /// To the plugin, which reads it and makes a file of the person's with it.
+    Shaped,
 }
 
 impl Toward {
-    const EVERY: [Self; 3] = [Self::Read, Self::In, Self::Out];
+    const EVERY: [Self; 4] = [Self::Read, Self::In, Self::Out, Self::Shaped];
 
     /// What can be done with them, and first what is done when nobody says.
     const fn offers(self, passes: bool) -> &'static [Word] {
         match (self, passes) {
-            (Self::Out, _) => &[Word::LeftOut, Word::AsIs],
+            (Self::Out, _) | (Self::Shaped, true) => &[Word::LeftOut, Word::AsIs],
+            (Self::Shaped, false) => &[Word::LeftOut],
             (Self::In, false) => &[Word::Covered, Word::LeftOut],
             (Self::Read | Self::In, _) => &[Word::Covered, Word::LeftOut, Word::AsIs],
         }
@@ -561,14 +564,15 @@ pub fn kept_of(
     passing.on_disk(&private, &record.id, (Some(one), from), (&now, offered))
 }
 
-/// The same of what a mirror brings into a document, for a round, which asks nobody. `now` are those that read it there.
-pub fn said_coming_in(
+/// The same of what a mirror brings into a document or its plugin turns into a file, for a round, which asks nobody. `now`
+/// are those that read it there.
+pub fn said_in_a_round(
     private: &Path,
     record: &Installed,
     (from, one): (&Source, &Holding),
     now: &Readers,
 ) -> Option<Word> {
-    let offered = Toward::In.offers(holds(record, PASS));
+    let offered = from.toward.offers(holds(record, PASS));
     kept::said(private, &record.id, from, Some(one), (now, offered))
 }
 
