@@ -7,9 +7,8 @@ import type {
 } from "tisty-api";
 import { platform } from "tisty-platform";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { holdsWords } from "./calls/drafts/drafts";
 import { openBridge } from "./door/bridge";
-import { brought } from "./door/methods";
+import { brought, wordsHeld } from "./door/methods";
 import { kindsOf } from "./events";
 import { glancesOver } from "./frameGlance";
 import { theHall } from "./hearing";
@@ -104,7 +103,7 @@ export function mountPlugin(
   // Taken now: once Tisty stops it, it is in no list any more.
   const from = plugin.from ?? openPlugins().find((one) => one.id === plugin.id);
   const who = { id: plugin.id, name: from?.name ?? plugin.id };
-  const words = HOLD_METHOD in wiring.methods ? holdsWords(plugin.id, wiring) : undefined;
+  const words = wordsHeld(plugin.id, wiring);
   const live =
     WATCH_METHOD in wiring.methods
       ? watches(plugin.id, wiring, () => words?.hearing(bridge) ?? bridge, brought)

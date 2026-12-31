@@ -4,7 +4,9 @@ import { PLUGIN_API_NEXT } from "../../featureFlags";
 import { withLeft } from "../asking/leftShort";
 import { withOwn } from "../calls/agents/agentsOwn";
 import { withFresh } from "../calls/agents/agentsSeen";
+import { holdsWords } from "../calls/drafts/drafts";
 import { asideSaid, filesSaid } from "../filesSaid";
+import type { Wiring } from "../kept/bridge";
 import { called } from "../kept/called";
 import type { Hand } from "../kept/gesture";
 import { handAt, PRESSED, triesAgain } from "../kept/hand";
@@ -19,6 +21,7 @@ import {
   DRAFTS,
   DRAWS,
   DRAWS_TEXT,
+  HOLD_METHOD,
   KEEPS,
   READS,
   SENDS,
@@ -204,3 +207,7 @@ const byHand = async (
     throw error;
   }
 };
+
+/** Only a page that may hold words for the person keeps and hears of them. */
+export const wordsHeld = (plugin: string, wiring: Wiring) =>
+  HOLD_METHOD in wiring.methods ? holdsWords(plugin, wiring) : undefined;

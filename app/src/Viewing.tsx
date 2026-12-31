@@ -5,6 +5,7 @@ import { type Showing, viewShown } from "./core";
 import { adopt, t } from "./locales";
 import { pieceAnswers, pieceSave } from "./pieceWindow";
 import BlockWindow from "./plugins/BlockWindow";
+import { holdsBlock } from "./plugins/calls/drafts/drafts";
 import PluginWindow from "./plugins/running/PluginWindow";
 import { saidPlainly } from "./refusal";
 import Menu from "./ui/Menu";
@@ -50,7 +51,8 @@ export default function Viewing() {
     [],
   );
 
-  if (shown?.kind === "block") return <BlockWindow shown={shown} onAgain={look} />;
+  if (shown?.kind === "block")
+    return <BlockWindow shown={shown} onAgain={look} holdsBlock={holdsBlock} />;
   if (shown?.kind === "plugin") return <PluginWindow id={shown.id} permission={shown.permission} />;
   return <Piece shown={shown} trouble={trouble} />;
 }

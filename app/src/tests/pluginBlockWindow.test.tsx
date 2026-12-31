@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
 import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BlockShowing } from "../api/app";
 import { t } from "../locales";
-import BlockWindow, { linesBetween } from "../plugins/BlockWindow";
+import Window, { linesBetween } from "../plugins/BlockWindow";
+import { holdsBlock } from "../plugins/calls/drafts/drafts";
 import { type Bridge, CALL_TIMEOUT_MS } from "../plugins/kept/bridge";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import { NUMBERS } from "../plugins/kept/served";
@@ -21,6 +23,10 @@ import {
   reset,
   tells,
 } from "./blockWindowStubs";
+
+const BlockWindow = (props: Omit<ComponentProps<typeof Window>, "holdsBlock">) => (
+  <Window {...props} holdsBlock={holdsBlock} />
+);
 
 vi.mock("../api/plugins", async () => (await import("./blockWindowStubs")).apiPlugins);
 vi.mock("../api/events", async (original) =>
