@@ -1,7 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::files::LONGEST_BYTES;
-use super::things::{FileName, Outcome, Thing};
+use super::things::Outcome;
 use super::{Call, Few, Line, Maybe, Text};
 pub use crate::accounts::SIGN_IN;
 use crate::family::{Family, asks, delicate, narrowed, permission};
@@ -15,10 +14,6 @@ pub const MOST_SCOPES: usize = 20;
 pub const LONGEST_WAIT_SECONDS: u32 = 600;
 pub const LONGEST_NEXT: usize = 64;
 pub const LONGEST_FETCHED: usize = 20 * 1024 * 1024;
-/// All it brings in files and in the parts of a form.
-pub const LONGEST_BROUGHT: usize = 20 * 1024 * 1024;
-pub const MOST_PARTS: usize = 50;
-pub const LONGEST_PART_NAME: usize = 200;
 
 pub const SITE: &str = "network.site";
 pub const LOCAL: &str = "network.local";
@@ -50,27 +45,6 @@ pub enum AnswerForm {
     Events,
     /// Its values, from JSON, JSONL, TOML and XML: a tag of XML comes with its attributes and what is inside.
     Data,
-}
-
-/// One part of a form, with one of text, bytes and file.
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
-#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct SentPart {
-    /// What the server calls the part.
-    pub name: Line<LONGEST_PART_NAME>,
-    /// What it says, up to 500 KB of text.
-    #[serde(default)]
-    pub text: Maybe<String>,
-    /// What it holds, in base64.
-    #[serde(default)]
-    pub bytes: Maybe<Text<LONGEST_BYTES>>,
-    /// The file it holds, as files.list names it.
-    #[serde(default)]
-    pub file: Maybe<Thing>,
-    /// What the file is called, with its ending, which also tells its type. Left out, one of file keeps its own name, and text or bytes go as no file.
-    #[serde(default)]
-    pub file_name: Maybe<FileName>,
 }
 
 #[derive(Debug, Deserialize)]

@@ -201,7 +201,9 @@ impl Hidden {
         all.push(Zeroizing::new(all[1].replace('/', "\\/")));
         // And in a page.
         let paged = secret.replace('&', "&amp;").replace('<', "&lt;");
-        all.push(Zeroizing::new(paged.replace('>', "&gt;")));
+        let paged = paged.replace('>', "&gt;");
+        all.push(Zeroizing::new(paged.replace('"', "&quot;")));
+        all.push(Zeroizing::new(paged));
         if let How::Basic(user) = how {
             all.push(paired(user, secret));
         }

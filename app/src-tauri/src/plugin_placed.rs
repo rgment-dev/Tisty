@@ -3,15 +3,18 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
 use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
+use tisty_platform::{Current, FolderNotices};
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::files::{
     PlaceCard, PlaceKind, PlaceState, PlaceTitle, PlaceUse, PlacesAsk, Suggest,
 };
+use tisty_plugin::calls::noticed::HEAR;
 use tisty_plugin::calls::things::Inside;
 use tisty_plugin::calls::{Fault, Listed, Refused};
 use tisty_plugin::placed::{Distro, Leads, Placed, Places, Suggested, Told, id_of};
@@ -142,6 +145,8 @@ pub struct Shown {
     offers: Vec<Offer>,
     /// The distributions that are not running, so nobody looked in them.
     stopped: BTreeSet<String>,
+    /// Whether the folders above keep their name while it listens to these.
+    held: bool,
     /// All it asks for was given before, so there is nothing to ask. Told without a look at anything else: whether
     /// the person is asked must say nothing of what is on their disk.
     whole: bool,
@@ -153,6 +158,12 @@ fn file(private: &Path, id: &str) -> PathBuf {
 }
 
 static WRITING: Mutex<()> = Mutex::new(());
+static TURNS: AtomicU64 = AtomicU64::new(0);
+
+/// Goes up each time what the person gives or takes back changes, so whoever listens to a folder lets go at once.
+pub fn turns() -> u64 {
+    TURNS.load(Ordering::Acquire)
+}
 
 // One that is there and cannot be read is never taken for an empty one: what the person chose would be written over.
 pub(crate) fn read(private: &Path, id: &str) -> Result<Places, Refused> {
@@ -179,12 +190,14 @@ fn changed<T>(
         tisty_core::store::write_atomic(&at, &serde_json::to_vec(&all)?)
     };
     written().map_err(|_| Refused::Failed)?;
+    TURNS.fetch_add(1, Ordering::AcqRel);
     Ok(told)
 }
 
 /// A removed plugin takes with it what the person chose for it: another one with its id finds nothing.
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
     let _one = locked(&WRITING);
+    TURNS.fetch_add(1, Ordering::AcqRel);
     match std::fs::remove_file(file(private, id)) {
         Err(why) if why.kind() != std::io::ErrorKind::NotFound => Err(why),
         _ => Ok(()),
@@ -497,6 +510,8 @@ fn sheet(
         shown.push(offer);
         offers.insert(key, one);
     }
+    let heard = !once && asked.kind == PlaceKind::Folder && uses.contains(&PlaceUse::Read);
+    let held = heard && Current::HOLDS_THOSE_ABOVE && holds(record, HEAR);
     let shown = Shown {
         sheet: ticket.clone(),
         kind: asked.kind,
@@ -505,6 +520,7 @@ fn sheet(
         again: again.as_ref().map(Named::of),
         offers: shown,
         stopped,
+        held,
         whole,
         had,
     };

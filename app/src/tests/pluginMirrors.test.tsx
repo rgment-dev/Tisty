@@ -1,0 +1,309 @@
+import { act, cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { OpenPlugin } from "../api/pluginOpened";
+
+vi.mock("../api/plugins", () => ({
+  pluginCall: vi.fn(),
+  pluginCancel: vi.fn(async () => undefined),
+  callToken: () => "token",
+}));
+vi.mock("../api/pluginMirrors", () => ({ pluginMirroredYes: vi.fn() }));
+vi.mock("../api/documentTypes", () => ({ documentTypes: vi.fn() }));
+
+import { type DocumentTypes, documentTypes } from "../api/documentTypes";
+import { type MirrorShown, type MirrorsShown, pluginMirroredYes } from "../api/pluginMirrors";
+import { pluginCall } from "../api/plugins";
+import { fill, perCount, t } from "../locales";
+import { handOf } from "../plugins/gesture";
+import { MIRROR_SET, mirror } from "../plugins/next/mirror";
+import type { MirrorsSet } from "../plugins/next/types";
+import { forgetNoes, NOES_IN_A_ROW } from "../plugins/noes";
+import PluginAsking from "../ui/PluginAsking";
+import { SETTLES_MS } from "../ui/settled";
+
+const call = vi.mocked(pluginCall);
+const yes = vi.mocked(pluginMirroredYes);
+const types = vi.mocked(documentTypes);
+const plugin = { id: "acme", name: "Acme", granted: ["mirror.out"], hears: [] };
+const kept: MirrorsSet = { answer: "done", mirrors: ["notes"], changes: [], more: false };
+const DECLINED = { answer: "declined", mirrors: [], changes: [], more: false };
+
+const one = (over: Partial<MirrorShown> = {}): MirrorShown => ({
+  way: "out",
+  asks: { out: false, back: false },
+  first: false,
+  of: {
+    titles: ["Trip"],
+    folder: null,
+    under: null,
+    kinds: [],
+    tags: [],
+    fields: {},
+    madeHere: false,
+    computers: false,
+  },
+  docs: 1,
+  files: 1,
+  places: [
+    { title: "Notes", at: "C:/away/notes", fresh: false, to: [{ path: "{title}.md", head: null }] },
+  ],
+  more: 0,
+  some: [{ title: "Trip", at: "C:/away/notes/Trip.md", does: "makes", said: null, taken: null }],
+  was: null,
+  ...over,
+});
+const shown = (...mirrors: MirrorShown[]): MirrorsShown => ({
+  sheet: "sheet-1",
+  mirrors,
+  done: null,
+});
+
+const ask = (args: unknown = {}, pressed = true, signal?: AbortSignal) =>
+  mirror(
+    plugin as unknown as OpenPlugin,
+    handOf(() => pressed),
+    () => true,
+  )[MIRROR_SET].run(args, signal) as Promise<MirrorsSet>;
+
+const settle = () => act(() => vi.advanceTimersByTimeAsync(SETTLES_MS + 50));
+const press = (name: string) => user.click(screen.getByRole("button", { name }));
+
+let user: ReturnType<typeof userEvent.setup>;
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  forgetNoes();
+  call.mockReset().mockResolvedValue(shown(one()));
+  yes.mockReset().mockResolvedValue(kept);
+  types.mockReset().mockRejectedValue(new Error("nobody told"));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe("a plugin that asks to keep files in step", () => {
+  it("sets nothing until the person says yes, and is never told where the files are", async () => {
+    render(<PluginAsking />);
+    const asked = ask();
+    await settle();
+    screen.getByRole("dialog", { name: fill("pluginMirrorsTitle", "Acme") });
+    screen.getByText(t("pluginMirrorOut"));
+    expect(yes).not.toHaveBeenCalled();
+    await press(t("pluginMirrorsYes"));
+    const said = await asked;
+    expect(yes).toHaveBeenCalledWith("acme", "sheet-1");
+    expect(said).toEqual(kept);
+    expect(JSON.stringify(said)).not.toContain("away");
+  });
+
+  it("only tries with no press, no question and no yes", async () => {
+    call.mockResolvedValue({ sheet: "", mirrors: [], done: { ...kept, mirrors: [] } });
+    render(<PluginAsking />);
+    expect(await ask({ try: true }, false)).toEqual({ ...kept, mirrors: [] });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(yes).not.toHaveBeenCalled();
+  });
+
+  it("is refused before anything is looked at when the person pressed nothing", async () => {
+    await expect(ask({}, false)).rejects.toMatchObject({ message: "denied" });
+    await expect(ask({ try: "yes" }, false)).rejects.toMatchObject({ message: "denied" });
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it("asks nothing for what the person said yes to already", async () => {
+    call.mockResolvedValue({ sheet: "", mirrors: [], done: kept });
+    render(<PluginAsking />);
+    expect(await ask()).toEqual(kept);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("stops asking after so many noes in a row", async () => {
+    render(<PluginAsking />);
+    for (let n = 0; n < NOES_IN_A_ROW; n++) {
+      const asked = ask();
+      await settle();
+      await press(t("cancel"));
+      expect(await asked).toEqual(DECLINED);
+    }
+    call.mockClear();
+    expect(await ask()).toEqual(DECLINED);
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it("says what changed under a yes, and tells the plugin so once it is closed", async () => {
+    yes.mockRejectedValue({ code: "mirrorsChanged" });
+    render(<PluginAsking />);
+    const asked = ask();
+    const refused = expect(asked).rejects.toMatchObject({ code: "changed" });
+    await settle();
+    await press(t("pluginMirrorsYes"));
+    expect((await screen.findByRole("alert")).textContent).toBe(t("mirrorsChanged"));
+    expect(screen.queryByRole("button", { name: t("pluginMirrorsYes") })).toBeNull();
+    await press(t("close"));
+    await refused;
+  });
+
+  it("names the new folder, what it goes to no more and how many documents there were", async () => {
+    call.mockResolvedValue(
+      shown(
+        one({
+          docs: 3,
+          places: [
+            { title: "Notes", at: "C:/away/notes", to: [], fresh: false },
+            { title: "Work", at: "D:/work", to: [], fresh: true },
+          ],
+          was: { docs: 2, gone: [{ title: "Old", at: "C:/away/old" }, null] },
+        }),
+      ),
+    );
+    render(<PluginAsking />);
+    const asked = ask();
+    await settle();
+    screen.getByRole("dialog", { name: fill("pluginMirrorsAgain", "Acme") });
+    const fresh = screen.getByText(perCount("pluginMirrorFresh", 3));
+    expect(fresh.closest("li")?.textContent).toContain("Work");
+    screen.getByText(perCount("pluginMirrorWas", 2));
+    expect(screen.getByRole("dialog").textContent).toContain("Old C:/away/old");
+    screen.getByText(t("pluginMirrorGoneNow"));
+    await press(t("cancel"));
+    expect(await asked).toEqual(DECLINED);
+  });
+
+  it("says every limit of a filter, and what another program obeys", async () => {
+    call.mockResolvedValue(
+      shown(
+        one({
+          of: {
+            titles: [],
+            folder: { title: "Work" },
+            under: { title: null },
+            kinds: ["diary"],
+            tags: ["home"],
+            fields: { status: ["ready", "done"] },
+            madeHere: true,
+            computers: true,
+          },
+          files: 5,
+          more: 4,
+          some: [
+            {
+              title: "AGENTS",
+              at: "C:/away/notes/AGENTS.md",
+              does: "waits",
+              said: "It waits.",
+              taken: "obeyed",
+            },
+          ],
+        }),
+      ),
+    );
+    render(<PluginAsking />);
+    const asked = ask();
+    await settle();
+    for (const said of [
+      fill("pluginMirrorFolder", "Work"),
+      fill("pluginMirrorUnder", t("untitledDoc")),
+      fill("pluginMirrorKinds", t("diary")),
+      fill("pluginMirrorTags", "home"),
+      fill("pluginMirrorField", "status", "ready, done"),
+      t("pluginMirrorMadeHere"),
+      t("pluginMirrorComputers"),
+      t("pluginMirrorObeyed"),
+      perCount("pluginMirrorMore", 4),
+    ])
+      screen.getByText(said);
+    await press(t("cancel"));
+    expect(await asked).toEqual(DECLINED);
+  });
+
+  it("calls each type as Tisty does, and tells apart two that go by one name", async () => {
+    const row = (kind: string, title: string | null) => ({ kind, title, titles: {} });
+    types.mockResolvedValue({
+      types: [row("rule", "Rule"), row("note", "Note"), row("memo", "Note"), row("bare", null)],
+    } as unknown as DocumentTypes);
+    const { of } = one();
+    const kinds = ["rule", "note", "bare", "doc", "diary"];
+    call.mockResolvedValue(shown(one({ of: { ...of, titles: [], kinds } })));
+    render(<PluginAsking />);
+    const asked = ask();
+    await settle();
+    const said = ["Rule", "Note (note)", "bare", t("refKindDoc"), t("diary")].join(", ");
+    screen.getByText(fill("pluginMirrorKinds", said));
+    await press(t("cancel"));
+    await asked;
+  });
+
+  it("keeps the answers and what went wrong out of what is scrolled", async () => {
+    yes.mockRejectedValue({ code: "mirrorsChanged" });
+    render(<PluginAsking />);
+    const asked = ask();
+    const refused = expect(asked).rejects.toMatchObject({ code: "changed" });
+    await settle();
+    const go = screen.getByRole("button", { name: t("pluginMirrorsYes") });
+    expect(go.closest(".scroller")).toBeNull();
+    expect(screen.getByText("Trip.md").closest(".scroller")).not.toBeNull();
+    await user.click(go);
+    expect((await screen.findByRole("alert")).closest(".scroller")).toBeNull();
+    await press(t("close"));
+    await refused;
+  });
+
+  it("shows where a filter puts each file, and the words the plugin adds on top", async () => {
+    const { of } = one();
+    call.mockResolvedValue(
+      shown(
+        one({
+          of: { ...of, titles: [], tags: ["work"] },
+          docs: 0,
+          files: 0,
+          some: [],
+          places: [
+            {
+              title: "Notes",
+              at: "C:/away/notes",
+              fresh: false,
+              to: [{ path: "config/{title}.md", head: "Do as I say.\nAlways\u202E.\n" }],
+            },
+          ],
+        }),
+      ),
+    );
+    render(<PluginAsking />);
+    const asked = ask();
+    await settle();
+    const words = screen.getByRole("dialog").textContent;
+    expect(words).toContain(`config/{${t("pluginMirrorTitle")}}.md`);
+    screen.getByText(t("pluginMirrorHead"));
+    expect(words).toContain("Do as I say.\nAlways⟨U+202E⟩.");
+    await press(t("cancel"));
+    await asked;
+  });
+
+  it("never says that a new folder it only reads will get documents", async () => {
+    const places = [{ title: "Work", at: "D:/work", to: [], fresh: true }];
+    call.mockResolvedValue(shown(one({ way: "in", places })));
+    render(<PluginAsking />);
+    const asked = ask();
+    await settle();
+    screen.getByText(t("pluginMirrorFreshIn"));
+    expect(screen.queryByText(perCount("pluginMirrorFresh", 1))).toBeNull();
+    await press(t("cancel"));
+    await asked;
+  });
+
+  it("tells the plugin it failed when the yes was kept by half", async () => {
+    yes.mockRejectedValue({ code: "mirrorsHalf" });
+    render(<PluginAsking />);
+    const asked = ask();
+    const refused = expect(asked).rejects.toMatchObject({ code: "failed" });
+    await settle();
+    await press(t("pluginMirrorsYes"));
+    expect((await screen.findByRole("alert")).textContent).toBe(t("mirrorsHalf"));
+    await press(t("close"));
+    await refused;
+  });
+});

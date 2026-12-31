@@ -13,6 +13,8 @@ pub mod bundled;
 pub mod calls;
 pub mod capture;
 pub mod cards;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod carries;
 pub mod classified;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod closed;
@@ -30,6 +32,7 @@ pub mod given;
 pub mod going;
 pub mod guide;
 pub mod health;
+pub mod icons;
 pub mod install;
 pub mod keeping;
 pub mod keys;

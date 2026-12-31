@@ -143,10 +143,7 @@ impl Described for NetworkFetch {
             #[cfg(tisty_flag = "plugin_api_next")]
             ("answerBytes", crate::calls::network::LONGEST_FETCHED as u64),
             #[cfg(tisty_flag = "plugin_api_next")]
-            (
-                "broughtBytes",
-                crate::calls::network::LONGEST_BROUGHT as u64,
-            ),
+            ("broughtBytes", super::LONGEST_BROUGHT as u64),
         ],
     };
 

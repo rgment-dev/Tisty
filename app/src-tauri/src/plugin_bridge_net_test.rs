@@ -149,7 +149,26 @@ fn odd_arguments_are_invalid() {
 }
 
 // Answers one request and gives back what it heard.
+const PIECE: usize = 64 * 1024;
+
+/// Answers one request to whoever reads all of it: what keeps it from being written whole fails the test, with why.
 pub(super) fn serving(reply: Vec<u8>) -> (Url, std::thread::JoinHandle<String>) {
+    answers_with(reply, |gone| {
+        if let Err((at, why)) = gone {
+            panic!("the answer was cut at byte {at}: {why}");
+        }
+    })
+}
+
+/// The same to one that stops reading before its end.
+fn serving_some(reply: Vec<u8>) -> (Url, std::thread::JoinHandle<String>) {
+    answers_with(reply, |_| ())
+}
+
+fn answers_with(
+    reply: Vec<u8>,
+    written: fn(Result<(), (usize, std::io::Error)>),
+) -> (Url, std::thread::JoinHandle<String>) {
     let door = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = format!("http://{}/v1", door.local_addr().unwrap());
     let heard = std::thread::spawn(move || {
@@ -170,7 +189,11 @@ pub(super) fn serving(reply: Vec<u8>) -> (Url, std::thread::JoinHandle<String>) 
         let mut body = vec![0; length];
         reading.read_exact(&mut body).unwrap();
         said.push_str(&String::from_utf8(body).unwrap());
-        let _ = line.write_all(&reply);
+        let mut parts = reply.chunks(PIECE).enumerate();
+        written(
+            parts
+                .try_for_each(|(nth, part)| line.write_all(part).map_err(|why| (nth * PIECE, why))),
+        );
         said
     });
     (Url::parse(&at).unwrap(), heard)
@@ -229,6 +252,8 @@ fn the_answer_tells_its_status_its_text_and_only_the_headers_named() {
     let mut said = serde_json::to_value(&said).unwrap();
     let later = ["content", "next"].map(|name| said.as_object_mut().unwrap().remove(name));
     assert!(later.into_iter().flatten().all(|one| one.is_null()));
+    let veiled = said.as_object_mut().unwrap().remove("veiled");
+    assert!(veiled.is_none_or(|many| many == 0));
     assert_eq!(
         said,
         json!({
@@ -250,7 +275,7 @@ fn an_answer_past_the_limit_comes_cut() {
         "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         long.len()
     );
-    let (url, heard) = serving([head.into_bytes(), long.into_bytes()].concat());
+    let (url, heard) = serving_some([head.into_bytes(), long.into_bytes()].concat());
     let said = until(
         PATIENCE,
         &|| false,
@@ -631,7 +656,7 @@ fn answered_with(token: &str, secret: Value, body: &str) -> Fetched {
         "HTTP/1.1 400 Bad Request\r\nLink: <https://api.example.com/?k={TOKEN}>\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
-    let (url, heard) = serving(reply.into_bytes());
+    let (url, heard) = serving_some(reply.into_bytes());
     let call = asking(url, reqwest::Method::GET, None);
     let said = until(PATIENCE, &|| false, sent(plain(), call, Some(key)))
         .unwrap()
@@ -911,11 +936,9 @@ mod with_files_and_patience {
             ..asking(url, reqwest::Method::GET, None)
         };
         let patience = Duration::from_secs(120);
-        let said = until(patience, &|| false, sent(plain(), call, key))
-            .unwrap()
-            .said;
+        let said = until(patience, &|| false, sent(plain(), call, key));
         heard.join().unwrap();
-        said
+        said.unwrap().said
     }
 
     fn base64_of(said: &Fetched) -> &str {

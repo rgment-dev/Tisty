@@ -449,3 +449,20 @@ fn a_text_that_read_passes_twenty_megabytes_is_not_given() {
     let past = vec![0xf1; LONGEST_FETCHED / 2 + 1];
     assert_eq!(words(latin, &past), None);
 }
+
+#[test]
+fn a_key_with_quotes_is_hidden_however_a_page_writes_them() {
+    let hidden = Hidden::of(&How::Whole, "ab\"cd<ef>gh&ij_klmnopq");
+    for said in [
+        "ab\"cd&lt;ef&gt;gh&amp;ij_klmnopq",
+        "ab&quot;cd&lt;ef&gt;gh&amp;ij_klmnopq",
+    ] {
+        let page = format!("<p title=\"{said}\">{said}</p>");
+        let Some(FileContent::Text { text }) =
+            given(AnswerForm::Text, "text/html", Some(&hidden), &page)
+        else {
+            panic!("no text");
+        };
+        assert_eq!(text, format!("<p title=\"{HIDDEN}\">{HIDDEN}</p>"));
+    }
+}

@@ -850,6 +850,8 @@ pub(crate) fn opened(
     let _ = std::fs::create_dir_all(&drawn_at);
     drawn::swept(session.paths.cache(), &attachments);
     skill_runs::swept(session.paths.cache(), jiff::Timestamp::now());
+    #[cfg(tisty_flag = "plugin_api_next")]
+    plugin_next::reviews::swept(&session);
     app.asset_protocol_scope()
         .allow_directory(as_asked_for(&drawn_at), true)?;
     let pictured_at = answers::helping::folder(session.paths.cache());
@@ -918,6 +920,8 @@ pub(crate) fn opened(
     ));
     herald::watch(app.clone(), watched, nudge, moved, own);
     #[cfg(tisty_flag = "plugin_api_next")]
+    plugin_next::noticed::listen(app.clone());
+    #[cfg(tisty_flag = "plugin_api_next")]
     plugin_mirroring::begin(app);
     hearing::listen(app.clone());
     leaving::keep_telling(app.clone());
@@ -933,6 +937,8 @@ pub(crate) fn opened(
     app.manage(Perched(perched));
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_placed::Placing::default());
+    #[cfg(tisty_flag = "plugin_api_next")]
+    app.manage(plugin_next::mirror::setting::Setting::default());
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_given_sites::Giving::default());
     #[cfg(tisty_flag = "plugin_api_next")]
