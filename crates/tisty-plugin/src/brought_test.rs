@@ -4,6 +4,7 @@ use super::*;
 use crate::accounts::SIGN_IN;
 use crate::family;
 use crate::manifest::{self, Manifest};
+use crate::programs_here::PROGRAMS;
 
 fn read(api: &str, permissions: &[&str], contributes: Value) -> Result<Manifest, Refusal> {
     let asked: Vec<Value> = permissions
@@ -15,6 +16,9 @@ fn read(api: &str, permissions: &[&str], contributes: Value) -> Result<Manifest,
                     "signInAt": "https://id.example.com/a", "keyFrom": "https://id.example.com/t",
                     "hosts": ["api.example.com"],
                 }]);
+            }
+            if *id == PROGRAMS {
+                asked["programs"] = json!(["git"]);
             }
             asked
         })
