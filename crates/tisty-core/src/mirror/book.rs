@@ -140,6 +140,14 @@ pub struct Pause {
 }
 
 impl Pause {
+    /// Whether what stands still by the other one does by this one too.
+    fn covers(&self, other: &Self) -> bool {
+        let wide = |mine: &Option<String>, its: &Option<String>| mine.is_none() || mine == its;
+        self.mirror == other.mirror
+            && wide(&self.doc, &other.doc)
+            && wide(&self.place, &other.place)
+    }
+
     /// Whether it stops what `signed` names so.
     pub(super) fn holds(&self, from: &str, doc: &str) -> bool {
         let place = from.strip_prefix(self.mirror.as_str());
@@ -191,6 +199,9 @@ pub struct Book {
     chosen: BTreeMap<String, Choice>,
     #[serde(default)]
     paused: BTreeSet<Pause>,
+    /// Those a plugin paused, apart: it may let them go on, and never what the person paused.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    aside: BTreeSet<Pause>,
     #[serde(default)]
     grants: BTreeMap<String, Grant>,
     /// The unions that began here with a yes the person had given before. It is said once, and stays said.
@@ -435,7 +446,7 @@ impl Book {
     ) -> Option<Why> {
         let at = at.into();
         let place = |mirror: &str| from.strip_prefix(mirror)?.strip_prefix('/');
-        let paused = self.paused.iter().any(|one| one.holds(from, doc));
+        let paused = self.pauses().any(|one| one.holds(from, doc));
         let had = was
             .grants
             .iter()
@@ -791,7 +802,9 @@ impl Book {
     pub fn ungrant_all(&mut self, whose: &Whose) {
         let all = named(whose, "");
         self.grants.retain(|mirror, _| !mirror.starts_with(&all));
-        self.paused.retain(|one| !one.mirror.starts_with(&all));
+        for paused in [&mut self.paused, &mut self.aside] {
+            paused.retain(|one| !one.mirror.starts_with(&all));
+        }
         self.been.retain(|from, _| !from.starts_with(&all));
     }
 
@@ -808,8 +821,11 @@ impl Book {
         {
             grant.roots.remove(place);
         }
-        self.paused
-            .retain(|one| !(one.mirror.starts_with(&all) && one.place.as_deref() == Some(place)));
+        for paused in [&mut self.paused, &mut self.aside] {
+            paused.retain(|one| {
+                !(one.mirror.starts_with(&all) && one.place.as_deref() == Some(place))
+            });
+        }
         self.been.retain(|from, _| !of_it(from));
     }
 
@@ -818,15 +834,47 @@ impl Book {
         self.grants.get(mirror).filter(|one| one.said == print)
     }
 
+    fn pauses(&self) -> impl Iterator<Item = &Pause> {
+        self.paused.iter().chain(&self.aside)
+    }
+
+    /// The person's word, over what a plugin said of the very same. Any other pause of a part of it, or of more, stays.
     pub fn pause(&mut self, what: Pause, on: bool) {
+        self.aside.remove(&what);
         match on {
             true => self.paused.insert(what),
             false => self.paused.remove(&what),
         };
     }
 
+    pub fn pause_aside(&mut self, what: Pause, on: bool) {
+        match on {
+            true => self.aside.insert(what),
+            false => self.aside.remove(&what),
+        };
+    }
+
+    /// Whether it stands still because the person said so, of it or of all it is in.
+    pub fn paused_by_person(&self, what: &Pause) -> bool {
+        self.paused.iter().any(|one| one.covers(what))
+    }
+
+    /// Each pause of a mirror, and whether it is the person's.
+    pub fn pauses_of(&self, mirror: &str) -> impl Iterator<Item = (&Pause, bool)> {
+        let theirs = self.paused.iter().map(|one| (one, true));
+        let its = self.aside.iter().map(|one| (one, false));
+        theirs
+            .chain(its)
+            .filter(move |(one, _)| one.mirror == mirror)
+    }
+
+    /// Whether all of it stands still.
+    pub fn stands_still(&self, what: &Pause) -> bool {
+        self.pauses().any(|one| one.covers(what))
+    }
+
     pub fn paused(&self, mirror: &str, doc: &str, place: &str) -> bool {
-        self.paused.iter().any(|one| {
+        self.pauses().any(|one| {
             one.mirror == mirror
                 && one.doc.as_deref().is_none_or(|one| one == doc)
                 && one.place.as_deref().is_none_or(|one| one == place)
