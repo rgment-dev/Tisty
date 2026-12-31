@@ -42,7 +42,7 @@ function useTold(doc: string) {
   return { told, again: () => setTurn((was) => was + 1) };
 }
 
-function Opened({
+export function Opened({
   shown,
   onDone,
   onClose,

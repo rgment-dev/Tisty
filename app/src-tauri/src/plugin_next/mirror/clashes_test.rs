@@ -2,6 +2,7 @@ use serde_json::json;
 use tisty_plugin::calls::mirror::{MirrorCard, MirrorMay, MirrorState};
 
 use super::super::here::tests::{EVERY, Room, holding, of_docs};
+use super::super::in_settings;
 use super::*;
 
 const KEY: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";
@@ -123,6 +124,23 @@ fn the_person_is_shown_both_and_what_they_keep_is_done_by_the_next_round() {
     bed.room.rounds(&record);
     assert_eq!(bed.says(), "# Trip\n\nmine\n");
     assert_eq!(bed.cards()[0].review, None);
+}
+
+#[test]
+fn the_settings_name_a_choice_too_and_it_opens() {
+    let bed = both_ways();
+    bed.room.book.keep(&bed.room.now().1.mirrors()).unwrap();
+    let wanted = |_: &Looked| vec![bed.record.clone()];
+    let session = &bed.room.session;
+    let told = in_settings::told_of(session, &bed.record, wanted).unwrap();
+    assert_eq!(
+        (&told[0].reviews, told[0].decides),
+        (&vec![bed.review()], true)
+    );
+    let review = bed.review();
+    assert_eq!(whose_is(session, wanted, &review).unwrap(), "one.example");
+    let opened = shown(session, wanted, (&review, false)).unwrap();
+    assert!(matches!(opened, Shown::Clash(_)));
 }
 
 #[test]

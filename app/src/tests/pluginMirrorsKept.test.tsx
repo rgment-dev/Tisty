@@ -5,16 +5,28 @@ import type { Kept } from "../api/pluginKeeping";
 import type { KeptMirror, MirrorKeeps } from "../api/pluginMirrors";
 import { adopt, fill, perCount, t } from "../locales";
 import PluginMirrorsKept from "../ui/PluginMirrorsKept";
+import { SETTLES_MS } from "../ui/settled";
+import { shownClash, shownYes } from "./clashShown";
 
 const ipc = vi.hoisted(() => ({
   all: [] as unknown,
   stuck: null as { readonly why: string } | null,
   fails: false,
   heard: new Map<string, Set<() => void>>(),
+  shown: {} as Record<string, unknown>,
+  let: [] as string[],
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
-  invoke: (cmd: string) => {
+  invoke: (cmd: string, { review = "" }: { review?: string } = {}) => {
+    if (cmd === "clash_shown")
+      return ipc.shown[review]
+        ? Promise.resolve(ipc.shown[review])
+        : Promise.reject({ code: "clashGone" });
+    if (cmd === "waiting_let") {
+      ipc.let.push(review);
+      return Promise.resolve();
+    }
     if (cmd === "plugin_mirrors_stuck") return Promise.resolve(ipc.stuck);
     return ipc.fails ? Promise.reject({ code: "unwritable" }) : Promise.resolve(ipc.all);
   },
@@ -54,6 +66,8 @@ const mirror = (over: Partial<KeptMirror> = {}): KeptMirror => ({
   waits: false,
   like: 1,
   files: 1,
+  reviews: [],
+  decides: false,
   letGo: 0,
   paused: [],
   parts: [],
@@ -76,6 +90,8 @@ beforeEach(() => {
   ipc.stuck = null;
   ipc.fails = false;
   ipc.heard.clear();
+  ipc.shown = {};
+  ipc.let = [];
   paused.mockClear();
 });
 afterEach(cleanup);
@@ -215,5 +231,68 @@ describe("the folders a plugin keeps up to date, in its settings", () => {
       for (const then of ipc.heard.get("pluginMirrors") ?? []) then();
     });
     await waitFor(() => expect(words()).toContain("Cambió aquí y en el archivo."));
+  });
+
+  describe("what waits for the person", () => {
+    const said = "Espera tu sí.";
+    const settle = () => act(() => new Promise((done) => setTimeout(done, SETTLES_MS + 50)));
+    const waiting = (...reviews: string[]) =>
+      mirror({ said, waits: true, decides: true, files: 3, like: reviews.length, reviews });
+    const files = (count: number) => `${count} de 3 archivos: ${said} Notes`;
+    const asked = () => screen.getByRole("dialog").textContent;
+
+    it("is only words with nothing waiting", async () => {
+      await shown(mirror({ waits: true }));
+      expect(document.querySelector("[data-stands]")?.tagName).toBe("SPAN");
+    });
+
+    it("opens one after another with the keyboard, and passes over what one yes let go too", async () => {
+      ipc.shown = {
+        "o-1": shownYes({ review: "o-1", asks: "in", title: "Lisbon" }),
+        "o-3": shownClash({ review: "o-3", title: "Oslo" }),
+      };
+      await shown(waiting("o-1", "o-2", "o-3"));
+      const button = screen.getByRole("button", { name: `${said} Notes` });
+      expect(button).toBe(document.querySelector("[data-stands]"));
+      button.focus();
+      await user.keyboard("{Enter}");
+      expect(asked()).toContain("Lisbon");
+      await settle();
+      await press(t("yesBring"));
+      expect(ipc.let).toEqual(["o-1"]);
+      ipc.all = [waiting("o-3")];
+      act(() => {
+        for (const then of ipc.heard.get("pluginMirrors") ?? []) then();
+      });
+      await waitFor(() => expect(asked()).toContain("Oslo"));
+    });
+
+    it("begins the next time with the one not seen yet", async () => {
+      ipc.shown = {
+        "o-1": shownYes({ review: "o-1", title: "Lisbon" }),
+        "o-2": shownYes({ review: "o-2", title: "Oslo" }),
+      };
+      await shown(waiting("o-1", "o-2"));
+      await press(files(2));
+      await press(t("agentHookNotNow"));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await press(files(2));
+      expect(asked()).toContain("Oslo");
+    });
+
+    it("says why when none can be shown any more", async () => {
+      await shown(waiting("o-1"));
+      await press(files(1));
+      expect(screen.getByRole("alert").textContent).toBe(t("clashGone"));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("is within reach when something else stands worse", async () => {
+      ipc.shown = { "o-1": shownYes({ review: "o-1", title: "Lisbon" }) };
+      await shown(mirror({ said: "Falta la carpeta.", waits: true, reviews: ["o-1"] }));
+      expect(document.querySelector("[data-stands]")?.textContent).toBe("Falta la carpeta.");
+      await press(`${perCount("pluginMirrorsDecide", 1)} Notes`);
+      expect(asked()).toContain("Lisbon");
+    });
   });
 });

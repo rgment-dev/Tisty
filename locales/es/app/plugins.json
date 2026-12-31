@@ -448,6 +448,8 @@
   "placesFull": "Este complemento ya tiene demasiados sitios. Retira alguno en Ajustes.",
   "pluginMirrorsTitle": "{{name}} quiere mantener archivos al día con Tisty",
   "pluginMirrorsAgain": "{{name}} quiere cambiar lo que mantiene al día",
+  "pluginMirrorsDecide_one": "{{count}} archivo espera que decidas.",
+  "pluginMirrorsDecide_other": "{{count}} archivos esperan que decidas.",
   "pluginMirrorOut": "Lo que escribas en Tisty irá a los archivos, ahora y cada vez que cambie.",
   "pluginMirrorIn": "Lo que haya en los archivos vendrá a Tisty, ahora y cada vez que cambie.",
   "pluginMirrorBoth": "Lo que cambie en Tisty irá a los archivos, y lo que cambie en los archivos vendrá a Tisty.",
