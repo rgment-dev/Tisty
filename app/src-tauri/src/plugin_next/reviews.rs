@@ -68,6 +68,21 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     Ok(answer)
 }
 
+#[cfg(test)]
+pub(crate) fn told_to(
+    session: &Mutex<Session>,
+    record: &Installed,
+    name: &str,
+    args: &Value,
+) -> Result<Value, Fault> {
+    let desk = Desk {
+        session,
+        record,
+        stopped: &|| false,
+    };
+    desk.answered(name, args)
+}
+
 /// Says to every page that watches what waits that it is no longer as it was: more than one plugin may see the same.
 fn moved(app: &AppHandle) {
     super::live::moved(app, REVIEWS, None);
@@ -383,7 +398,8 @@ pub fn words(now: &Session, record: &Installed, name: &str) -> Result<String, Fa
         Name::AgentChange(id) => now.state.proposals.get(&id).map(|one| one.body.clone()),
         // It may be several files, and none of them is what waits by itself.
         Name::AgentDraft(_) => return Err(Refused::Unfit.into()),
-        Name::Other(_) => None,
+        // A call is no words, and is not among those looked at here.
+        Name::Called(_) | Name::Other(_) => None,
     };
     said.ok_or_else(|| Refused::Missing.into())
 }
@@ -392,9 +408,7 @@ pub fn words(now: &Session, record: &Installed, name: &str) -> Result<String, Fa
 #[allow(dead_code)]
 pub fn unwait(now: &Session, record: &Installed, name: &str) -> Result<bool, Fault> {
     match proposed_as(name) {
-        Some(id) => Shelf::of(&now.paths)
-            .take_back(id, &whose(record))
-            .map_err(failed),
+        Some(id) => calls::take_back(&Shelf::of(&now.paths), id, record).map_err(failed),
         None => Ok(false),
     }
 }
@@ -670,7 +684,7 @@ impl Desk<'_> {
             notes: Vec::new(),
             mine: is_own(self.record, one),
         };
-        Ok((card, Words::of(now, one, kept, lang)))
+        Ok((card, Words::of(now, self.record, one, kept, lang)))
     }
 
     /// What the window is to show. Nothing of it reaches the plugin.
@@ -746,7 +760,7 @@ impl Desk<'_> {
     fn dropped(&self, asked: &ReviewsDrop) -> Result<Settled, Fault> {
         let id = proposed_as(asked.review.as_str()).ok_or(Refused::Missing)?;
         let shelf = Shelf::of(&held(self.session).paths);
-        match shelf.take_back(id, &whose(self.record)).map_err(failed)? {
+        match calls::take_back(&shelf, id, self.record).map_err(failed)? {
             true => Ok(settled(Outcome::Done, None)),
             false => Err(Refused::Missing.into()),
         }
@@ -851,6 +865,11 @@ enum Said {
         taken: Option<Taken>,
         base: Option<String>,
     },
+    /// Whether the text it sends runs, and every document of it with what each said, only for who may read them all.
+    Called {
+        runs: bool,
+        docs: Vec<(std::path::PathBuf, String, String)>,
+    },
 }
 
 fn taken_as(takes: PlaceUse) -> Option<Taken> {
@@ -875,7 +894,13 @@ pub(super) fn taken_of(card: &awaiting::Card, text: &str) -> Option<Taken> {
 }
 
 impl Words {
-    fn of(now: &Session, one: &Waits, read: Option<&Paper>, lang: &'static str) -> Self {
+    fn of(
+        now: &Session,
+        record: &Installed,
+        one: &Waits,
+        read: Option<&Paper>,
+        lang: &'static str,
+    ) -> Self {
         let known = |runs: bool, base| Said::Known {
             taken: runs.then_some(Taken::Run),
             base,
@@ -886,12 +911,18 @@ impl Words {
                 Some(one) => known(assistants_run(&one.body), one.base.clone()),
                 None => known(false, None),
             },
-            // An assistant obeys what it writes; whether it runs is said where it is shown.
-            Name::Called(id) => Said::Known {
-                taken: Some(Taken::Obeyed),
-                base: (Shelf::of(&now.paths).call(*id))
-                    .and_then(|call| call.docs.into_values().next()),
-            },
+            Name::Called(id) => {
+                let shelf = Shelf::of(&now.paths);
+                let call = shelf.call(*id);
+                Said::Called {
+                    runs: (call.as_ref()).is_some_and(|call| {
+                        calls::sent(&shelf, call).is_some_and(|text| assistants_run(&text))
+                    }),
+                    docs: call
+                        .filter(|call| calls::reads(now, record, call))
+                        .map_or_else(Vec::new, |call| calls::files(now, &call)),
+                }
+            }
             Name::AgentDraft(id) => {
                 let draft = now.state.drafts.get(id);
                 known(
@@ -911,6 +942,7 @@ impl Words {
 
     /// Also of what type they are, by themselves.
     fn told(self, shelf: &Shelf, record: &Installed) -> (Vec<String>, String) {
+        let mut moved = false;
         let (taken, base, kind) = match self.said {
             Said::Kept(id) => match shelf.read(id) {
                 Some(one) => (
@@ -921,10 +953,20 @@ impl Words {
                 None => (None, None, "doc".to_owned()),
             },
             Said::Known { taken, base } => (taken, base, "doc".to_owned()),
+            Said::Called { mut runs, docs } => {
+                for (at, file, said) in docs {
+                    if let Ok(says) = docs::read(&at, &file) {
+                        moved |= print_of_text(&says) != said;
+                        runs |= assistants_run(&says);
+                    }
+                }
+                let taken = if runs { Taken::Run } else { Taken::Obeyed };
+                (Some(taken), None, "doc".to_owned())
+            }
         };
         let stale = self.doc.zip(base).is_some_and(|((docs, file), base)| {
             docs::read(&docs, &file).is_ok_and(|says| print_of_text(&says) != base)
-        });
+        }) || moved;
         let taken = taken.map(|taken| match taken {
             Taken::Obeyed => "reviewObeyed",
             Taken::Run => "reviewRuns",

@@ -250,7 +250,9 @@ export interface TistyMethods
    * Adds a text at the end of a document. Tisty keeps what it said before in its history, and tells
    * the person unless the entry is their own. In one an assistant obeys, only for a plugin that may
    * add in the folder of assistants itself, and the person reads it whole before it is written.
-   * Permission `docs.write` (medium) or `docs.add` (medium). Since 1.0.
+   * With no click or key of the person, a plugin with reviews.propose leaves it waiting for them,
+   * and the answer names it in review; they read it as it would be when they open it. Permission
+   * `docs.write` (medium) or `docs.add` (medium). Since 1.0.
    */
   "docs.append": { args: DocsAppendArgs; value: DocAgreed };
   /**
@@ -258,8 +260,10 @@ export interface TistyMethods
    * reaches every document: one kept to a folder has to name it. Tisty tells the person. One whose
    * header has agent is for an assistant: only a plugin that may add in the folder of assistants
    * itself makes it, once the person read it whole and said yes. Left out, its folder is the one
-   * its header asks for, and there on-{computer} stands for this computer. Permission `docs.write`
-   * (medium) or `docs.add` (medium). Since 1.0.
+   * its header asks for, and there on-{computer} stands for this computer. With no click or key of
+   * the person, a plugin with reviews.propose leaves it waiting for them, and the answer names it
+   * in review; they read it as it would be when they open it. Permission `docs.write` (medium) or
+   * `docs.add` (medium). Since 1.0.
    */
   "docs.create": { args: DocsCreateArgs; value: DocAgreed };
   /**
@@ -379,16 +383,20 @@ export interface TistyMethods
    * the header of a document written for an assistant, whom it is for among them, is shown to the
    * person first with every file it reaches, and only for a plugin let into the folder of
    * assistants itself: then nothing of the call is written before they say yes, and there is no
-   * undo. A try says nothing of a place that is already taken, only the call itself does.
-   * Permission `docs.organize` (medium). Since 1.1.
+   * undo. With no click or key of the person, a plugin with reviews.propose leaves it waiting for
+   * them, and the answer names it in review; they read it as it would be when they open it. A try
+   * says nothing of a place that is already taken, only the call itself does. Permission
+   * `docs.organize` (medium). Since 1.1.
    */
   "docs.setFields": { args: DocsSetFieldsArgs; value: Settled };
   /**
    * Moves documents to a folder, changes their order or puts them away. All of them, or none. The
    * person is told once, with a way to undo it. One an assistant obeys goes only for a plugin let
    * into the folder of assistants itself, and the person is shown first where it goes and who reads
-   * it there: then nothing of the call is done before they say yes, and there is no undo.
-   * Permission `docs.organize` (medium). Since 1.1.
+   * it there: then nothing of the call is done before they say yes, and there is no undo. With no
+   * click or key of the person, a plugin with reviews.propose leaves it waiting for them, and the
+   * answer names it in review; they read it as it would be when they open it. Permission
+   * `docs.organize` (medium). Since 1.1.
    */
   "docs.move": { args: DocsMoveArgs; value: Settled };
   /**

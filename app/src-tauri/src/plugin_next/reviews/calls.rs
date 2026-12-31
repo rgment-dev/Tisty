@@ -1,6 +1,7 @@
 //! A call over documents of assistants that waits for the person. What waits is the call: opening it judges it all again as
 //! if it were made now, the person reads what it would do now, and their yes judges it once more.
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
@@ -134,12 +135,38 @@ pub(super) fn shown(now: &Session, record: &Installed, call: &Called) -> bool {
     own || into(READ) && into(super::DOCS) && all(&|kept| read_through(now, record, kept, READ))
 }
 
+pub(super) fn reads(now: &Session, record: &Installed, call: &Called) -> bool {
+    let mut docs = call.docs.keys().map(|id| now.state.docs.get(id));
+    docs.all(|kept| kept.is_some_and(|kept| super::may_read(now, record, kept)))
+}
+
+/// Where each of its documents is, and the print of what it said when the call was left.
+pub(super) fn files(now: &Session, call: &Called) -> Vec<(PathBuf, String, String)> {
+    let docs = call.docs.iter().filter_map(|(id, said)| {
+        let kept = now.state.docs.get(id)?;
+        Some((now.paths.docs(), kept.file.clone(), said.clone()))
+    });
+    docs.collect()
+}
+
+/// The text it would make or add, as the plugin sent it.
+pub(super) fn sent(shelf: &Shelf, call: &Called) -> Option<String> {
+    let args: Value = serde_json::from_str(&shelf.args(call)?).ok()?;
+    args["text"].as_str().map(str::to_owned)
+}
+
+/// Whoever left it takes it back, unless the person's yes is writing it by now.
+pub(super) fn take_back(shelf: &Shelf, id: Ulid, record: &Installed) -> tisty_core::Result<bool> {
+    let taking = taking();
+    match taking.contains(&id) {
+        true => Ok(false),
+        false => shelf.take_back(id, &whose(record)),
+    }
+}
+
 /// As one more thing that waits. Its title is told only to who may read them all.
 pub(super) fn waits(now: &Session, record: &Installed, call: Called) -> Waits {
-    let reads = (call.docs.keys()).all(|id| {
-        let kept = now.state.docs.get(id);
-        kept.is_some_and(|kept| super::may_read(now, record, kept))
-    });
+    let reads = reads(now, record, &call);
     Waits {
         name: Name::Called(call.id),
         kind: match call.docs.is_empty() {
@@ -257,11 +284,7 @@ pub(crate) fn asked(
             says.is_none_or(|says| docs::print_of_text(&says) != *print)
         };
         let stale = call.docs.iter().any(moved);
-        let read = |id: &DocId| {
-            let kept = now.state.docs.get(id).zip(caller.record());
-            kept.is_some_and(|(kept, record)| super::may_read(&now, record, kept))
-        };
-        let reads = call.docs.keys().all(read);
+        let reads = (caller.record()).is_some_and(|record| reads(&now, record, &call));
         (shelf, call, stale, reads)
     };
     let judged = answers(caller, &call).and_then(|(record, method)| {
@@ -364,7 +387,8 @@ pub(crate) fn taken(
 
 /// Only the one the person saw.
 pub(crate) fn left(now: &Session, id: Ulid, print: &str) -> Answer<()> {
-    if taking().contains(&id) {
+    let taking = taking();
+    if taking.contains(&id) {
         return Err(gone());
     }
     let shelf = Shelf::of(&now.paths);

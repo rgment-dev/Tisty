@@ -44,6 +44,8 @@ pub fn plugin_remove(
     removed(&paths, &record).map_err(|_| Refusal::of("unwritable"))?;
     #[cfg(tisty_flag = "plugin_api_next")]
     left::called(&paths, texts, &name);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::reviews::laid(&app);
     plugin_setup::tell(&app, window.label(), Changed::of(&id));
     plugin_setup::closed(&app, &id);
     Ok(())

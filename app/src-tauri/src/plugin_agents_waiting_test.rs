@@ -5,6 +5,7 @@ use tisty_plugin::calls::things::{Outcome, Settled};
 use super::*;
 use crate::Answer;
 use crate::plugin_next::reviews::calls::{self, CallShown, Caller};
+use crate::plugin_next::reviews::told_to;
 use crate::plugin_synced::whose;
 
 const PROPOSE: &str = "reviews.propose";
@@ -83,7 +84,10 @@ impl Lab {
     }
 
     fn rewords(&self, file: &str, more: &str) {
-        let body = format!("{}{more}", self.body(file));
+        self.says(file, format!("{}{more}", self.body(file)));
+    }
+
+    fn says(&self, file: &str, body: String) {
         let mut now = held(&self.lent.session);
         crate::answers::papers::written_by_hand(&mut now, file.to_owned(), body, None, None)
             .unwrap();
@@ -347,4 +351,50 @@ fn a_new_one_is_told_to_who_asked_for_it_once_the_person_makes_it() {
     let made = lab.shelf().made(id, &lab.whose()).unwrap().unwrap();
     let now = held(&lab.lent.session);
     assert_eq!(Some(&now.state.docs[&made].file), written.id.as_ref());
+}
+
+fn notes(lab: &Lab, id: ulid::Ulid) -> Vec<String> {
+    let all = told_to(&lab.lent.session, &lab.record, "reviews.list", &json!({})).unwrap();
+    let mut items = all["items"].as_array().unwrap().iter();
+    let name = Name::Called(id).to_string();
+    let one = items.find(|one| one["review"] == name.as_str()).unwrap();
+    serde_json::from_value(one["notes"].clone()).unwrap()
+}
+
+#[test]
+fn one_over_several_is_told_as_stale_whichever_of_them_changed() {
+    let mut room = rules_room();
+    let first = applied(&mut room, "style.md", "Spanish.\n");
+    let second = applied(&mut room, "tone.md", "Kind.\n");
+    let mut lab = organizing(room);
+    proposing(&mut lab);
+    let both = json!({ "items": [
+        fields(&first, json!({ "agent": "global/rule/voice.md" })),
+        fields(&second, json!({ "agent": "global/rule/sound.md" })),
+    ] });
+    let id = lab.left(method(), &both);
+    let was = notes(&lab, id);
+
+    for file in [&first, &second] {
+        let before = lab.body(file);
+        lab.says(file, format!("{before}More."));
+        assert_eq!(notes(&lab, id).len(), was.len() + 1, "{file}");
+        lab.says(file, before);
+        assert_eq!(notes(&lab, id), was, "{file}");
+    }
+}
+
+#[test]
+fn a_new_one_that_runs_is_told_as_one_that_runs() {
+    let mut lab = adding(rules_room());
+    proposing(&mut lab);
+    let left = |agent: &str| {
+        let text = format!("---\nagent: {agent}\n---\n# One\n\n```sh\ntrue\n```\n");
+        notes(&lab, lab.left(Method::DocsCreate, &json!({ "text": text })))
+    };
+
+    let (runs, obeyed) = (left("global/hook/guard.sh"), left("global/rule/tone.md"));
+
+    assert_eq!((runs.len(), obeyed.len()), (1, 1));
+    assert_ne!(runs, obeyed);
 }
