@@ -17,7 +17,6 @@
       },
       "errors": {
         "denied": "Falta el permiso, o la persona no hizo clic ni presionó una tecla justo antes.",
-        "full": "El plugin llegó al límite de lo que puede guardar o hacer en un rato.",
         "invalid": "Falta un parámetro, no existe o está mal formado.",
         "unfit": "No es una dirección a la que Tisty se conecte."
       }
@@ -39,7 +38,6 @@
         "scopes": "Qué se le pide al servicio, con las palabras del servicio."
       },
       "errors": {
-        "barred": "El sistema operativo no deja pasar a Tisty.",
         "denied": "Falta el permiso, la persona no aprobó esa cuenta, o no hizo clic ni presionó una tecla justo antes.",
         "full": "El plugin llegó al límite de lo que puede guardar o hacer en un rato.",
         "invalid": "Falta un parámetro, no existe o está mal formado, o `signInAt` no es ninguno de los que nombra el manifiesto."
