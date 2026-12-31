@@ -24,6 +24,7 @@ struct Room {
     name: &'static str,
     doc: String,
     ways: Ways,
+    asks: Ways,
     first: bool,
     shaped: bool,
     /// What the plugin was asked for, by the side it was made from.
@@ -69,6 +70,7 @@ fn room(ways: Ways) -> Room {
         name: "talk.jsonl",
         doc: "# one\n".into(),
         ways,
+        asks: Ways::default(),
         first: false,
         shaped: true,
         asked: Vec::new(),
@@ -104,7 +106,7 @@ impl Room {
             form: &form,
             ways: self.ways,
             short: Ways::default(),
-            asks: Ways::default(),
+            asks: self.asks,
             others: false,
             elsewhere: false,
             first: self.first,
@@ -329,6 +331,35 @@ fn what_a_program_would_run_is_never_written_for_a_plugin_that_made_it() {
         assert_eq!(room.goes(Some(&formed)), Act::Wait(why), "{made}");
         assert!(!room.at().exists());
     }
+}
+
+#[test]
+fn a_file_that_asks_each_time_is_never_what_a_plugin_made_and_still_comes_in() {
+    let mut room = room(BOTH);
+    room.name = "talk.sh";
+    let formed = room.forms().unwrap();
+    room.asks = OUT;
+    for first in [false, true] {
+        room.first = first;
+        assert_eq!(room.forms(), None);
+        assert_eq!(room.goes(Some(&formed)), Act::Wait(Why::Unshaped));
+        assert!(!room.at().exists());
+    }
+
+    room.first = false;
+    room.file("[mine]\n");
+    room.answers(Side::Doc);
+    assert_eq!(room.round(), Act::Wait(Why::Unshaped));
+    assert_eq!(room.says(), "[mine]\n");
+
+    room.answers(Side::File);
+    assert_eq!(room.round(), Act::Bring);
+    assert_eq!(room.doc.trim_end(), "# mine");
+    room.file("[more]\n");
+    assert_eq!(room.round(), Act::Bring);
+    room.doc = "# else\n".into();
+    assert_eq!(room.round(), Act::Wait(Why::Unshaped));
+    assert_eq!(room.says(), "[more]\n");
 }
 
 #[test]

@@ -159,6 +159,12 @@ pub(super) fn meant(book: &Book, one: &Thing, emptied: usize) -> Meant {
     let act = match decide(&drift, &here, &case) {
         // Of what both said last there is only the print of the file, and nothing to join them by.
         Act::Weave => Act::Wait(Why::Both),
+        // A yes shows the words of the document, and what its plugin made of them would be what runs.
+        Act::Write | Act::Wait(Why::Others | Why::Elsewhere | Why::First | Why::Asks)
+            if one.asks.out =>
+        {
+            Act::Wait(Why::Unshaped)
+        }
         act => one.told(act),
     };
     told(act, false)
