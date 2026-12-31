@@ -986,7 +986,8 @@ fn others(
 ) -> bool {
     let told = kept.print.as_deref() == Some(crate::docs::print_of_text(body).as_str());
     let let_out = |one: &Hand| *one == Hand::Earlier || one == sign || grant.hands.contains(one);
-    let placed = crate::agents::placed_by_person(state, kept);
+    let lets = |plugin: &str| grant.hands.contains(&Hand::Plugin(plugin.to_owned()));
+    let placed = crate::agents::placed_by_person_or(state, kept, &lets);
     !told || !placed || !kept.hands.iter().all(let_out) || unknowing(state, of, kept, body)
 }
 

@@ -529,6 +529,17 @@ fn a_document_somebody_else_put_there_waits() {
     world.store.append(Op::DocMove { id, d }).unwrap();
     world.store.speaks_through(None);
     assert_eq!(world.others(), [true]);
+    world.agree("m", &[Hand::Plugin("three.example".into())]);
+    assert_eq!(world.others(), [true]);
+    world.agree("m", &[Hand::Sheet("two.example".into())]);
+    assert_eq!(
+        world.others(),
+        [true],
+        "where it is was not said in a sheet"
+    );
+    world.agree("m", &[Hand::Plugin("two.example".into())]);
+    assert_eq!(world.others(), [false], "the person let that plugin out");
+    world.agree("m", &[]);
     world.doc_in(NOTES, Some(folder));
     assert_eq!(world.others().iter().filter(|one| !**one).count(), 1);
 }

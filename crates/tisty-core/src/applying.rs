@@ -65,6 +65,7 @@ impl State {
                     .filter(|key| crate::model::hue::kept(key).is_some()),
                 archived: away,
                 placed_by: None,
+                placed_through: None,
                 computer,
                 made,
             },
@@ -104,8 +105,9 @@ impl State {
             return;
         }
         // A plugin writes from the person's own device, and what it places is nobody's until the person places it.
-        let by_plugin = (event.via.as_deref()).is_some_and(crate::agent::from_a_plugin);
-        let who = (!by_plugin).then(|| event.device.clone());
+        let plugin = event.via.as_deref().and_then(crate::agent::plugin_in);
+        let plugin = plugin.map(str::to_owned);
+        let who = plugin.is_none().then(|| event.device.clone());
         match &event.op {
             Op::FolderAdd { id, .. }
             | Op::FolderRename { id, .. }
@@ -114,7 +116,7 @@ impl State {
             | Op::FolderArchive { id }
             | Op::FolderUnarchive { id } => {
                 if let Some(folder) = self.folders.get_mut(id) {
-                    folder.placed_by = who;
+                    (folder.placed_by, folder.placed_through) = (who, plugin);
                 }
             }
             Op::DocAdd { id, .. }
@@ -122,7 +124,7 @@ impl State {
             | Op::DocArchive { id }
             | Op::DocUnarchive { id } => {
                 if let Some(doc) = self.docs.get_mut(id) {
-                    doc.placed_by = who;
+                    (doc.placed_by, doc.placed_through) = (who, plugin);
                 }
             }
             _ => {}
@@ -980,6 +982,7 @@ impl State {
                     && d.said.as_ref().is_some_and(|one| one.knows_computers),
                 agreed,
                 placed_by: None,
+                placed_through: None,
                 hands,
                 talked,
                 entries_led: Default::default(),
