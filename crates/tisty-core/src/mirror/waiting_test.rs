@@ -59,6 +59,7 @@ impl Room {
             paused: false,
             partly: false,
             born: Finish::default(),
+            comes: None,
             shaped: None,
             plain: false,
             part: None,
@@ -261,5 +262,56 @@ fn a_piece_is_shown_in_its_whole_file_with_only_the_lines_it_would_have_run() {
 
         assert_eq!(room.agrees(&mut book, &one, Side::Doc).0, Act::Write);
         assert_eq!(room.says(), format!("{was}{words}\n"));
+    }
+}
+
+#[test]
+fn what_only_comes_in_is_shown_as_it_would_and_an_empty_one_takes_a_yes() {
+    let (room, mut book) = room();
+    let seal = crate::veiled::Seal::new([7; 32], "here");
+    let key = format!("ghp_{}", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8");
+    let holds = |bytes: &[u8]| {
+        std::fs::write(room.at(), bytes).unwrap();
+        let file = std::fs::File::options().write(true).open(room.at());
+        let ago = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+        file.unwrap().set_modified(ago).unwrap();
+    };
+    let one = |asks| Thing {
+        ways: Ways {
+            out: false,
+            back: true,
+        },
+        asks,
+        comes: Some(crate::mirror::Comes {
+            seal: &seal,
+            new: false,
+        }),
+        ..room.thing(WORDS)
+    };
+    holds(WORDS.as_bytes());
+    assert_eq!(room.goes(&mut book, &one(Ways::default())).0, Act::Note);
+
+    holds(format!("# One\n\ntoken = {key}\n").as_bytes());
+    let asked = one(BOTH);
+    let seen = room.seen(&book, &asked);
+    assert_eq!(seen.act, Act::Wait(Why::Asks));
+    let told = waiting(&book, &asked, &seen).unwrap();
+    assert_eq!((told.keep, &told.whys[..]), (Side::File, &[Why::Asks][..]));
+    let will = String::from_utf8(told.will).unwrap();
+    assert!(
+        will.starts_with("# One\n\ntoken = ") && !will.contains(&key),
+        "{will}"
+    );
+
+    let free = [one(Ways::default())];
+    for nothing in [&b"\n"[..], &[0xff, 0xfe, b'\n', 0]] {
+        holds(nothing);
+        let seen = room.seen(&book, &free[0]);
+        assert_eq!(seen.act, Act::Wait(Why::Emptied));
+        let both = crate::mirror::sides(&book, &free[0], &seen).unwrap();
+        assert_eq!(both.brings.as_deref().map(str::trim), Some(""));
+        let would = |keep| would(&room.home, &book, &free, (0, &seen), keep);
+        assert_eq!(would(Side::File), Act::Bring);
+        assert!(matches!(would(Side::Doc), Act::Wait(_)), "nothing goes out");
     }
 }

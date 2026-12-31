@@ -12,7 +12,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tisty_core::api::sharing::shaped::{self, Seals, Unshaped};
 use tisty_core::api::sharing::veiled::{
-    Hides, Seal, Stopped, VeilKey, Veiled, veiled, veiled_while,
+    Hides, Seal, Stopped, VeilKey, Veiled, says_more, text_of, veiled, veiled_while,
 };
 use tisty_core::api::syncing::{holes, linked};
 use tisty_core::api::tasks::ics;
@@ -491,9 +491,9 @@ pub(crate) fn covered(
     seal: &Seal,
     stopped: Stopped<'_>,
 ) -> Result<(String, usize), Refused> {
-    let text = wording::read(bytes).ok_or(Refused::Unfit)?;
+    let text = text_of(bytes).ok_or(Refused::Unfit)?;
     let shown = veiled_while(&text, Hides::of(name), seal, stopped).ok_or(Refused::Cancelled)?;
-    match wording::says_more(bytes, Some(&shown.text), stopped)? {
+    match says_more(bytes, Some(&shown.text), stopped).ok_or(Refused::Cancelled)? {
         true => Err(Refused::Unfit),
         false => Ok((shown.text, shown.found.len())),
     }
@@ -611,14 +611,14 @@ fn given(
         return whole(picture::of(name, bytes)?, 0, true);
     }
     let hides = Hides::of(name);
-    let text = wording::read(bytes);
+    let text = text_of(bytes);
     let shown = text
         .as_ref()
         .map(|text| wording::covered(text, hides, &seals(0), stopped))
         .transpose()?;
     // Better no file at all than one whose other half says what this one covers.
     let covered = shown.as_ref().map(|one| one.text.as_str());
-    let more = wording::says_more(bytes, covered, stopped)?;
+    let more = says_more(bytes, covered, stopped).ok_or(Refused::Cancelled)?;
     if more || (covered.is_none() && hides == Hides::Every) {
         return Err(Refused::Unfit);
     }

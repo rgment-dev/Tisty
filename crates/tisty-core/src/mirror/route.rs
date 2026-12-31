@@ -76,6 +76,11 @@ pub fn laid(pattern: &str, parts: &BTreeMap<String, String>) -> Result<PathBuf, 
     if whole.len() > LONGEST {
         return Err(Astray::Pattern);
     }
+    literal(&whole)
+}
+
+/// The same with nothing to fill in.
+pub(super) fn literal(whole: &str) -> Result<PathBuf, Astray> {
     match whole.split('/').find(|step| !sound(step)) {
         Some(step) => Err(Astray::Step(step.to_string())),
         None => Ok(whole.split('/').collect()),

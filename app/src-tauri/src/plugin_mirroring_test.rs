@@ -69,18 +69,73 @@ fn only_the_files_of_a_mirror_and_the_way_to_them_are_heard() {
 }
 
 #[test]
+fn whatever_is_in_a_folder_files_come_from_is_heard_but_what_is_hidden_or_halfway() {
+    let open = [PathBuf::from("notes/in")];
+    let counts = Counts {
+        files: Vec::new(),
+        open: open.into(),
+    };
+    let hears = |at: &str| counts.hears(Path::new(at));
+    assert!(hears("notes") && hears("notes/in") && hears("Notes/IN/new.md"));
+    assert!(hears("notes/in/deep/new.md"));
+    assert!(!hears("other") && !hears("notes/out/new.md"));
+    assert!(!hears("notes/in/.git/HEAD") && !hears("notes/in/new.md.tmp"));
+}
+
+#[test]
+fn a_file_still_being_written_has_another_look_soon() {
+    let session = Room::new(BOTH);
+    let around = |round: &dyn Fn() -> Ran, goes: &mut dyn FnMut(&Around<'_>)| {
+        goes(&Around {
+            session: &session.session,
+            pace: &QUICK,
+            round,
+            stands: &|_| (),
+            noted: &|| (),
+            shown: &|| (),
+            asked: &Vec::new,
+            moved: &|_| (),
+        });
+    };
+    let (says, _hears) = mpsc::channel();
+    for soon in [true, false] {
+        let round = move || {
+            Ran::Done(Told {
+                soon,
+                ..Told::default()
+            })
+        };
+        around(&round, &mut |around| {
+            let mut going = Going::began(&QUICK);
+            let began = Instant::now();
+            going.turn(around, &says);
+            let left = going.due.at - began;
+            assert_eq!(left < QUICK.slowest / 2, soon, "{left:?}");
+        });
+    }
+}
+
+#[test]
 fn a_folder_is_listened_to_only_while_a_mirror_goes_there() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let (says, hears) = mpsc::channel();
     let mut ears = Ears::default();
-    ears.listen([(root.clone(), vec![root.join("a.md")])].into(), &says);
+    ears.listen(
+        [(root.clone(), vec![root.join("a.md")])].into(),
+        Folders::new(),
+        &says,
+    );
     let heard = || hears.recv_timeout(Duration::from_secs(20));
     assert_eq!(heard(), Ok(Wake::Look), "what changed before it listened");
-    ears.listen([(root.clone(), vec![root.join("b.md")])].into(), &says);
-    let counted = ears.0[&root].0.read().unwrap().clone();
+    ears.listen(
+        [(root.clone(), vec![root.join("b.md")])].into(),
+        Folders::new(),
+        &says,
+    );
+    let counted = ears.0[&root].0.read().unwrap().files.clone();
     assert_eq!(counted, [Path::new("b.md")]);
-    ears.listen(BTreeMap::new(), &says);
+    ears.listen(BTreeMap::new(), Folders::new(), &says);
     assert!(ears.0.is_empty());
 }
 
@@ -91,7 +146,11 @@ fn a_file_of_a_mirror_written_outside_is_heard_and_another_is_not() {
     let root = dir.path().canonicalize().unwrap();
     let (says, hears) = mpsc::channel();
     let mut ears = Ears::default();
-    ears.listen([(root.clone(), vec![root.join("a.md")])].into(), &says);
+    ears.listen(
+        [(root.clone(), vec![root.join("a.md")])].into(),
+        Folders::new(),
+        &says,
+    );
     let within = |seconds| hears.recv_timeout(Duration::from_secs(seconds));
     assert_eq!(
         within(20),

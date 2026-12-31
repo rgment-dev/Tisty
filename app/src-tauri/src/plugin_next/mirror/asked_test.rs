@@ -192,3 +192,48 @@ fn what_is_not_well_formed_is_told_by_its_name() {
         assert_eq!(why.data, Fault::invalid(name).data, "{at}");
     }
 }
+
+fn brings(things: Value) -> Value {
+    json!({ "from": { "things": things }, "way": "in" })
+}
+
+#[test]
+fn a_place_or_a_folder_of_it_is_where_files_come_from() {
+    let things = json!([{ "place": "inbox" }, { "place": "away", "file": "deep/er" }]);
+    let union = asks(brings(things)).unwrap();
+    let to: Vec<_> = (union.to.iter())
+        .map(|one| (one.place.as_str(), one.at.as_str()))
+        .collect();
+    assert_eq!(to, [("inbox", ""), ("away", "deep/er")]);
+    assert!(union.comes && union.of == Selection::default());
+    assert_eq!((union.ways.out, union.ways.back), (false, true));
+    let mut asked = brings(json!([{ "place": "inbox" }]));
+    asked["asks"] = json!({ "out": false, "in": true });
+    assert!(asks(asked).unwrap().asks.back);
+}
+
+#[test]
+fn what_comes_from_outside_goes_one_way_and_where_the_person_says() {
+    let with = |name: &str, value: Value| {
+        let mut one = brings(json!([{ "place": "inbox" }]));
+        one[name] = value;
+        asks(one).unwrap_err()
+    };
+    let invalid = |why: Fault, what: &str| {
+        assert_eq!(why, Fault::invalid(what));
+    };
+    invalid(with("way", json!("both")), "way");
+    invalid(with("way", json!("out")), "way");
+    invalid(with("to", json!([{ "place": "inbox" }])), "to");
+    invalid(with("cut", json!({ "lines": true })), "cut");
+    assert_eq!(with("shaped", json!(true)).why, Refused::Unfit);
+    let why = asks(brings(json!([{ "place": "inbox" }, { "place": "inbox" }])));
+    invalid(why.unwrap_err(), "from");
+    let mixed = asks(brings(json!([{ "place": "inbox" }, { "doc": DOC }])));
+    assert_eq!(mixed.unwrap_err().why, Refused::Unfit);
+    let version = asks(brings(json!([{ "place": "inbox", "version": "v1" }])));
+    assert_eq!(version.unwrap_err().why, Refused::Unfit);
+    let mut without = plain();
+    without.as_object_mut().unwrap().remove("to");
+    invalid(asks(without).unwrap_err(), "to");
+}

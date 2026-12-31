@@ -1909,6 +1909,7 @@ fn a_document_of_assistants_that_mirror_keeps_with_a_file_is_taken_back() {
         elsewhere: false,
         first: false,
         born: None,
+        comes: false,
         shaped: None,
     };
     let whose = tisty_core::event::Whose {
