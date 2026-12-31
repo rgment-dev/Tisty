@@ -1,0 +1,13 @@
+{
+  "name": "Bitácora de conversaciones",
+  "description": "Trae a Tisty las conversaciones que guarda otro programa, cada una en un documento.",
+  "keywords": ["conversaciones", "importar", "jsonl"],
+  "about": "Algunos programas guardan cada conversación en un archivo con un mensaje por línea, en JSON. Elige la carpeta donde están y cada archivo será un documento que puedes leer, buscar y enlazar.\n\nSi una conversación sigue, su documento también crece. Va en un solo sentido: no se escribe nada en esa carpeta. No se conecta a nada.",
+  "permissions": {
+    "mirror.in": "Traer las conversaciones de la carpeta que elijas.",
+    "docs.read": "Mostrar el nombre de cada conversación.",
+    "ui.open": "Abrir el documento de una conversación.",
+    "ui.views": "Mostrar las conversaciones que llegaron."
+  },
+  "views": { "log": "Conversaciones" }
+}

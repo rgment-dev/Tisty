@@ -1,0 +1,13 @@
+{
+  "name": "Journal de conversations",
+  "description": "Apporte dans Tisty les conversations qu'un autre programme garde, chacune dans un document.",
+  "keywords": ["conversations", "importer", "jsonl"],
+  "about": "Certains programmes gardent chaque conversation dans un fichier avec un message par ligne, en JSON. Choisissez le dossier où ils sont, et chaque fichier devient un document que vous pouvez lire, chercher et lier.\n\nUne conversation qui continue grandit aussi dans son document. Cela va dans un seul sens : rien n'est écrit dans ce dossier. Il ne se connecte à rien.",
+  "permissions": {
+    "mirror.in": "Apporter les conversations du dossier que vous choisissez.",
+    "docs.read": "Montrer le nom de chaque conversation.",
+    "ui.open": "Ouvrir le document d'une conversation.",
+    "ui.views": "Montrer les conversations arrivées."
+  },
+  "views": { "log": "Conversations" }
+}
