@@ -206,6 +206,8 @@ export interface AgentsAsked {
   readonly rule: Omit<WriteAsked, "kind" | "plugin"> | null;
   // The headers of each document a call would change, as they are and as they would be.
   readonly docs?: readonly Omit<WriteAsked, "kind" | "plugin">[];
+  // Whether none of those documents applies on this computer.
+  readonly elsewhere?: boolean;
   readonly files: readonly ({ readonly assistant: string } & Omit<WriteAsked, "kind" | "plugin">)[];
   // It talks or talked with an agent, so what it asks may come from one.
   readonly talks?: boolean;

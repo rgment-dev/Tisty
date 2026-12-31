@@ -1745,7 +1745,7 @@
       "is": "Qué encabezado de un documento.",
       "values": {
         "document": "El del documento. Se crea si no tiene.",
-        "words": "El que abre el texto, debajo del encabezado del documento. Nunca se crea."
+        "words": "El que abre el texto, debajo del encabezado del documento. En un documento para un agente se crea si no hay uno que se pueda leer. En cualquier otro nunca se crea."
       }
     },
     "DocsMoveArgs": {

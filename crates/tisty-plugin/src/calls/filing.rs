@@ -39,7 +39,7 @@ pub enum Header {
     /// The one of the document, which is made when it has none.
     #[default]
     Document,
-    /// The one its words begin with, under that of the document. It is never made.
+    /// The one its words begin with, under that of the document. In a document for assistants it is made when they begin with none that is read, and in any other it is never made.
     Words,
 }
 

@@ -15,7 +15,7 @@ use tisty_plugin::calls::things::FieldValue;
 use tisty_plugin::calls::{Call, Cause, Fault, read};
 use tisty_plugin::record::Installed;
 
-use super::super::header::Header;
+use super::super::header::{Header, heads_a_skill};
 use super::{
     Aside, Change, Desk, Expected, Left, Wish, Written, assistant_of, founded, is_hook, own,
     shelved, stands_here,
@@ -178,7 +178,23 @@ pub(super) fn told(
 pub(super) fn headers(body: &str) -> &str {
     let own = front::span(body).map_or(0, |at| at.end);
     let inner = front::inner(body).and_then(|at| Some(at + front::span(&body[at..])?.end));
-    &body[..inner.unwrap_or(own)]
+    let skill = Card::of(body).is_some_and(|card| heads_a_skill(&card));
+    let read = own
+        + if skill {
+            agents::skill_head(&body[own..]).len()
+        } else {
+            0
+        };
+    &body[..inner.map_or(read, |inner| inner.max(read))]
+}
+
+/// What the person reads of a change: both headers, or all of it when anything under them changes too.
+pub(super) fn sides<'a>(was: &'a str, whole: &'a str) -> (&'a str, &'a str) {
+    let (before, after) = (headers(was), headers(whole));
+    match docs::unchanged(&was[before.len()..], &whole[after.len()..]) {
+        true => (before, after),
+        false => (was, whole),
+    }
 }
 
 /// Whether words that come in would be covered on the screen, or carry a secret: nobody says yes to what they cannot read.
@@ -188,13 +204,14 @@ pub(super) fn hides(was: &str, whole: &str) -> bool {
         .any(|line| !was.lines().any(|one| one == line))
 }
 
-/// The change of each document as the person reads it: only its headers, which are all of it that changes.
-pub(super) fn looks(ticket: &str, all: &[Rewritten]) -> Vec<Looked> {
-    let changed = all
-        .iter()
-        .filter(|one| headers(&one.was) != headers(&one.whole));
+/// The change of each document as the person reads it, save one that `whole` already shows.
+pub(super) fn looks(ticket: &str, change: &Change) -> Vec<Looked> {
+    if change.beyond == Some(Beyond::Adds) {
+        return Vec::new();
+    }
+    let changed = change.docs.iter().filter(|one| one.changed());
     let looked = changed.map(|one| {
-        let sides = (headers(&one.was), headers(&one.whole));
+        let sides = sides(&one.was, &one.whole);
         let sides = (Some(sides.0.as_bytes()), Some(sides.1.as_bytes()));
         let title = Some(docs::titled(&one.was));
         asked_in_part(ticket, "changes", Path::new(""), title, sides).with_veils()
@@ -254,15 +271,19 @@ impl Desk<'_> {
             return Ok(None);
         }
         let mut cards = Cards::new();
+        let mut here = BTreeSet::new();
         let mut drafts = Drafts::over(self.session);
         for one in all.iter().filter(|one| agents::claimed(&one.was)) {
-            self.stands(&one.file)?;
+            if !self.stands_apart(&one.file) {
+                self.stands(&one.file)?;
+                here.insert(one.file.as_str());
+            }
             if hides(&one.was, &one.whole) {
                 return Err(Refused::For(Cause::Secret).into());
             }
             // They are read whole, or not asked about.
-            let long = |body: &str| too_long(headers(body).as_bytes());
-            if long(&one.was) || long(&one.whole) {
+            let (before, after) = sides(&one.was, &one.whole);
+            if too_long(before.as_bytes()) || too_long(after.as_bytes()) {
                 return Err(Refused::Unfit.into());
             }
             let card = |body: &str| Card::of(body).ok_or(Refused::Unfit);
@@ -302,7 +323,9 @@ impl Desk<'_> {
             .iter()
             .map(|at| places::shown_home(self.homes, at))
             .collect();
-        change.everywhere = cards.values().any(|(was, _)| was.computer.is_none());
+        let mut those = cards.iter().filter(|(file, _)| here.contains(*file));
+        change.everywhere = those.any(|(_, (was, _))| was.computer.is_none());
+        change.elsewhere = here.is_empty() && !cards.is_empty() && change.touched.is_empty();
         change.docs = all;
         Ok(Some(change))
     }
@@ -314,6 +337,11 @@ impl Desk<'_> {
             Some(seen) if stands_here(seen) || runs(seen) => Ok(()),
             _ => Err(Refused::Unfit),
         }
+    }
+
+    /// Whether its header names a computer that is not the one of its folder: approved, it applies on none.
+    fn stands_apart(&self, file: &str) -> bool {
+        self.gate.seen(file) == Some(Seen::Apart)
     }
 
     /// Every file of a skill goes with it, and nothing takes the place or the name of another.

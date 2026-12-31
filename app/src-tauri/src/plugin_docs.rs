@@ -28,7 +28,7 @@ use tisty_plugin::record::Installed;
 
 use crate::answers::laying::held_alone;
 use crate::answers::papers::{book_of, made_with, named_anew, unwritten, writable};
-use crate::plugin_agents::header::{name_stands, of_the_main_file};
+use crate::plugin_agents::header::{heads_a_skill, name_stands};
 use crate::plugin_bridge::{Refused, admitted, class_kept, linked_to, own_kinds};
 use crate::plugin_sheets::Sheets;
 use crate::plugins::door::reach::{doc_judged, doc_within, doc_writable};
@@ -347,8 +347,7 @@ fn taken_alike(was: &str, will: &str) -> bool {
 
 /// Whether a skill keeps its name, or takes one a skill may have and Tisty does not.
 fn may_be_called(was: &str, will: &str) -> bool {
-    let main = |card: &Card| card.kind == agents::Kind::Skill && of_the_main_file(card);
-    let Some(card) = Card::of(will).filter(main) else {
+    let Some(card) = Card::of(will).filter(heads_a_skill) else {
         return true;
     };
     match agents::renamed(was, will) {

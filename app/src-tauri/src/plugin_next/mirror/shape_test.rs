@@ -356,7 +356,7 @@ fn its_fields_are_held_to_the_rules_of_a_document() {
         let why = fielded("Hello", json!({ name: "x" }));
         assert_eq!(why, Err(Unshaped::Wrong("fields")), "{name}");
     }
-    let long = "a".repeat(1_001);
+    let long = "a".repeat(2_001);
     for odd in [
         json!({ "a:b": 1 }),
         json!({ "": 1 }),

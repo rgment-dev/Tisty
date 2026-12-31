@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use serde_json::Value;
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::tongues::TRANSLATION_KEY;
-use tisty_core::api::syncing::agents;
+use tisty_core::api::syncing::agents::{self, Card};
 use tisty_core::api::tasks::task_docs;
 use tisty_core::event::Said;
 use tisty_markdown::front::{self, Put};
@@ -15,6 +15,7 @@ use tisty_plugin::calls::{Fault, Refused, json, read};
 use tisty_plugin::record::Installed;
 
 use super::Asked;
+use crate::plugin_agents::header::heads_a_skill;
 use crate::plugin_docs::many::{self, Rewritten, Wanted};
 use crate::plugin_docs::{SHOWN_FIRST, Written, shown_first, told_to_agents};
 use crate::plugin_undo::{Did, Done, offer};
@@ -209,12 +210,17 @@ pub fn changed_with(
     asked: &FieldsOf,
     telling: Option<Telling<'_>>,
 ) -> Result<String, Fault> {
+    let for_agents = agents::claimed(was);
+    let (before_it, mended) = (was, mended(was, asked));
+    let was = mended.as_deref().unwrap_or(was);
+    let under = || front::span(was).filter(|_| for_agents).map(|own| own.end);
     let at = match asked.header.0.unwrap_or_default() {
         Header::Document => 0,
-        Header::Words => front::inner(was).ok_or_else(|| Fault::invalid("header"))?,
+        Header::Words => front::inner(was)
+            .or_else(under)
+            .ok_or_else(|| Fault::invalid("header"))?,
     };
     let (before, mut text) = (&was[..at], was[at..].to_owned());
-    let for_agents = agents::claimed(was);
     let mut tells: Vec<Tells<'_>> = Vec::new();
     for (name, said) in asked.fields.0.iter().flat_map(|all| &all.0) {
         if for_agents && told_to_agents(name) {
@@ -231,12 +237,33 @@ pub fn changed_with(
         return Err(Refused::Unfit.into());
     }
     // What another program obeys goes out only as the person wrote it or read it, whatever the field.
-    let obeyed = for_agents && (!tells.is_empty() || text != was);
+    let obeyed = for_agents && (!tells.is_empty() || text != before_it);
     match telling {
         None if obeyed => Err(shown_first()),
         Some(put) if !tells.is_empty() => put(&text, asked.header.0.unwrap_or_default(), &tells),
         _ => Ok(text),
     }
+}
+
+/// The words of a skill with nothing blank around the line that opens their header, where that would leave it unread
+/// or have another put on top.
+fn mended(was: &str, asked: &FieldsOf) -> Option<String> {
+    let mut named = asked.fields.0.iter().flat_map(|all| all.0.keys());
+    let told = named.any(|name| told_to_agents(name));
+    if asked.header.0 != Some(Header::Words) || (front::inner(was).is_some() && !told) {
+        return None;
+    }
+    Card::of(was).filter(heads_a_skill)?;
+    let (own, words) = was.split_at(front::span(was)?.end);
+    let (opens, under) = past_blank(words).split_once('\n')?;
+    let words = format!("{opens}\n{}", past_blank(under));
+    front::span(&words).map(|_| format!("{own}{words}"))
+}
+
+fn past_blank(text: &str) -> &str {
+    let blank = text.split_inclusive('\n');
+    let blank = blank.take_while(|line| line.trim().is_empty());
+    &text[blank.map(str::len).sum::<usize>()..]
 }
 
 fn put_in(

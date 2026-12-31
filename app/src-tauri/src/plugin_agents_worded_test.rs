@@ -1,7 +1,8 @@
-use super::super::worded::{OPENS, told};
+use super::super::worded::{OPENS, sides, told};
 use super::*;
 use tisty_core::api::documents::docs::print_of_text;
 use tisty_core::event::FolderAdd;
+use tisty_markdown::front;
 use ulid::Ulid;
 
 const SKILL: &str = "pdf/SKILL.md";
@@ -861,6 +862,11 @@ fn more_words_are_read_with_the_rest_and_approved_only_over_what_was() {
     let more = |text: &str| lab.asks(Method::DocsAppend, json!({ "id": file, "text": text }));
     let asked = more("And kind.").unwrap();
     assert_eq!(asked["does"], "adds");
+    assert!(!asked["rule"].is_null(), "{asked}");
+    assert!(
+        asked["docs"].as_array().is_none_or(Vec::is_empty),
+        "{asked}"
+    );
     let shown = asked["rule"].to_string();
     assert!(
         shown.contains("Spanish.") && shown.contains("And kind."),
@@ -941,6 +947,162 @@ fn a_document_goes_with_its_other_languages_and_each_is_named() {
         titles.contains("style.md") && titles.contains("tone.md"),
         "{asked}"
     );
+}
+
+fn skill_that_says(words: &str) -> (Lab, String) {
+    let mut room = room();
+    room.bring(&[CLAUDE]);
+    let file = doc_here(&mut room, "claude", Kind::Skill, SKILL, words);
+    round(&room);
+    (organizing(room), file)
+}
+
+fn lines_shown(asked: &Value) -> String {
+    asked["docs"].to_string()
+}
+
+#[test]
+fn a_header_is_put_where_the_words_have_none_once_the_person_reads_it() {
+    let (lab, file) = skill_that_says("Open it first.\n");
+    let about = "a".repeat(2_000);
+    let said = json!({ "name": "pdf", "description": about });
+    for lacks in [json!({ "name": "pdf" }), json!({ "description": "Reads" })] {
+        lab.refuses(words(&file, lacks), &Refused::Invalid);
+    }
+    let longer = json!({ "name": "pdf", "description": format!("{about}a") });
+    lab.refuses(words(&file, longer), &Refused::Invalid);
+    let before = lab.all();
+    let asked = lab.sets(&[words(&file, said)]).unwrap();
+    assert_eq!(lab.all(), before);
+    assert!(lines_shown(&asked).contains(&about), "{asked}");
+    lab.yes(&asked).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(lab.at(".claude/skills/pdf/SKILL.md")).unwrap(),
+        format!("---\nname: pdf\ndescription: {about}\n---\nOpen it first.\n")
+    );
+}
+
+#[test]
+fn a_header_nobody_reads_is_mended_and_the_person_is_shown_what_changes() {
+    for was in [
+        "---\n\nname: pdf\ndescription: Old one\n---\nOpen it.\n",
+        "\n---\nname: pdf\ndescription: Old one\n---\nOpen it.\n",
+    ] {
+        let (lab, file) = skill_that_says(was);
+        let said = json!({ "name": "pdf", "description": "New one" });
+        let asked = lab.sets(&[words(&file, said)]).unwrap();
+        assert!(lines_shown(&asked).contains("New one"), "{was}: {asked}");
+        lab.yes(&asked).unwrap();
+        let now = lab.body(&file);
+        let at = front::inner(&now).unwrap();
+        let mended = "---\nname: pdf\ndescription: New one\n---\nOpen it.\n";
+        assert_eq!(&now[at..], mended);
+    }
+}
+
+#[test]
+fn another_field_goes_in_the_header_a_skill_has_and_never_in_one_on_top() {
+    let (lab, file) = skill_that_says("---\n\nname: pdf\ndescription: Old one\n---\nOpen it.\n");
+    let asked = lab
+        .sets(&[words(&file, json!({ "model": "opus" }))])
+        .unwrap();
+    lab.yes(&asked).unwrap();
+    let now = lab.body(&file);
+    let words = &now[front::inner(&now).unwrap()..];
+    assert_eq!(words.matches("---\n").count(), 2, "{now}");
+    for line in ["name: pdf\n", "description: Old one\n", "model: opus\n"] {
+        assert!(words.contains(line), "{now}");
+    }
+}
+
+#[test]
+fn a_header_that_never_closes_stays_as_words_under_the_new_one() {
+    let was = "---\nname: pdf\ndescription: Old one\nOpen it.\n";
+    let (lab, file) = skill_that_says(was);
+    let said = json!({ "name": "pdf", "description": "New one" });
+    let asked = lab.sets(&[words(&file, said)]).unwrap();
+    lab.yes(&asked).unwrap();
+    let new = "---\nname: pdf\ndescription: New one\n---\n";
+    assert!(lab.body(&file).ends_with(&format!("{new}{was}")));
+}
+
+#[test]
+fn a_line_that_divides_the_words_of_a_rule_is_no_header() {
+    let mut room = rules_room();
+    let file = applied(&mut room, "style.md", "---\n\nWrite in Spanish.\n");
+    let lab = adding(room);
+    let more = json!({ "id": file, "text": "Be brief.\n\n---\nMore." });
+    let asked = lab.asks(Method::DocsAppend, more).unwrap();
+    assert_eq!(asked["does"], "adds");
+}
+
+#[test]
+fn only_the_headers_are_shown_when_the_last_line_just_gains_its_end() {
+    let (was, now) = ("---\na: 1\n---\n", "---\na: 2\n---\n");
+    let whole = [&format!("{was}Words."), &format!("{now}Words.\n")];
+    assert_eq!(sides(whole[0], whole[1]), (was, now));
+    let more = format!("{now}Other.\n");
+    assert_eq!(sides(whole[0], &more), (whole[0].as_str(), more.as_str()));
+}
+
+#[test]
+fn any_field_opens_a_header_in_the_words_of_a_document_for_assistants() {
+    let (lab, file) = rule_applied();
+    let asked = lab
+        .sets(&[words(&file, json!({ "paths": "src/**" }))])
+        .unwrap();
+    assert!(lines_shown(&asked).contains("src/**"), "{asked}");
+    lab.yes(&asked).unwrap();
+    let now = lab.body(&file);
+    assert!(now.ends_with("---\nSpanish.\n"), "{now}");
+    assert!(now.contains("paths:"), "{now}");
+}
+
+#[test]
+fn one_in_the_folder_of_another_computer_is_only_read_here() {
+    use crate::answers::agents_homes::tests::{as_laptop, body_for, laptop, laptops_folder};
+    let mut room = rules_room();
+    let other = laptop();
+    let folder = laptops_folder(&mut room, &other);
+    let body = body_for("claude", "theirs.md", "Theirs.\n", Some(&other));
+    let made = tisty_core::docs::create(&room.session.paths.docs(), &other, &body).unwrap();
+    let add = Op::DocAdd {
+        id: Ulid::generate(),
+        d: tisty_core::event::DocAdd {
+            file: made.id.clone(),
+            folder: Some(folder),
+            order: "b".to_owned(),
+            said: Some(tisty_core::event::Said::of(&body).agreed()),
+            ..Default::default()
+        },
+    };
+    as_laptop(&mut room, &other, vec![add]);
+    let lab = organizing(room);
+    let said = json!({ "paths": "src/**" });
+    lab.refuses(words(&made.id, said), &Refused::Unfit);
+}
+
+#[test]
+fn the_header_of_one_that_does_not_apply_here_changes_and_no_file_does() {
+    use crate::answers::agents_homes::tests::laptop;
+    let mut room = rules_room();
+    let file = applied(&mut room, "style.md", "Spanish.\n");
+    let body = std::fs::read_to_string(room.session.paths.docs().join(format!("{file}.md")));
+    let apart = agents::meant_for(&body.unwrap(), Some(&laptop())).unwrap();
+    rewritten(&mut room.session, &file, &apart).unwrap();
+    let lab = organizing(room);
+    let home = lab.home();
+    let asked = lab
+        .sets(&[words(&file, json!({ "paths": "src/**" }))])
+        .unwrap();
+    assert_eq!(asked["elsewhere"], true, "{asked}");
+    assert_eq!(asked["everywhere"], false, "{asked}");
+    lab.yes(&asked).unwrap();
+    assert!(lab.body(&file).contains("paths:"));
+    assert_eq!(lab.home(), home);
+
+    let here = json!({ "agent": ["global/rule/style.md"] });
+    lab.refuses(fields(&file, here), &Refused::Unfit);
 }
 
 #[test]
