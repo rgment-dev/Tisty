@@ -4,9 +4,9 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 
 use super::*;
-use crate::event::{DocAdd, Filed, FolderAdd, Op, Said, Way, Whence, Whose};
+use crate::event::{DocAdd, Filed, FolderAdd, Op, OwnKept, Said, Way, Whence, Whose};
 use crate::mirror::{
-    Act, Desk, Grant, Outside, Owned, Place, Side, Texts, due as all_due, foresee, round,
+    Act, Desk, FILED, Grant, Outside, Owned, Place, Side, Texts, due as all_due, foresee, round,
 };
 use crate::model::Kept;
 use crate::{Paths, State, Store, docs};
@@ -71,13 +71,17 @@ impl World {
             computer: None,
         };
         world.append(Op::FolderAdd { id: folder, d });
-        let union: Union = serde_json::from_value(union(folder)).unwrap();
-        let all = vec![("m".to_owned(), Some(union))];
-        let by = world.store.device();
-        let ops = world.state().mirroring(by, Timestamp::now(), &whose(), all);
-        world.store.append_batch(ops.unwrap()).unwrap();
-        world.agree();
+        world.sets(union(folder));
         world
+    }
+
+    fn sets(&mut self, union: Value) {
+        let union: Union = serde_json::from_value(union).unwrap();
+        let all = vec![("m".to_owned(), Some(union))];
+        let by = self.store.device();
+        let ops = self.state().mirroring(by, Timestamp::now(), &whose(), all);
+        self.store.append_batch(ops.unwrap()).unwrap();
+        self.agree();
     }
 
     fn on(tmp: TempDir, paths: Paths, out: PathBuf, by: &str, folder: FolderId) -> Self {
@@ -176,6 +180,37 @@ impl World {
         all.remove(0)
     }
 
+    /// A document the person makes in Tisty, whose id says nothing of any file.
+    fn makes(&mut self, words: &str) -> DocId {
+        let id = ulid::Ulid::generate();
+        let made = docs::create(&self.paths.docs(), self.store.device(), words).unwrap();
+        let d = DocAdd {
+            file: made.id,
+            order: "a0".into(),
+            said: Some(Said::of(words)),
+            folder: Some(self.folder),
+            ..DocAdd::default()
+        };
+        self.append(Op::DocAdd { id, d });
+        id
+    }
+
+    fn erases(&mut self, id: DocId) {
+        self.append(Op::DocTrash { id, with: None });
+        let thrown = self.state().trash[&id].at;
+        self.append(Op::DocPurge { id, thrown });
+        assert!(self.state().is_erased(id));
+    }
+
+    fn unfiles(&mut self, id: DocId) {
+        let d = Filed {
+            folder: Some(None),
+            page_of: None,
+            order: None,
+        };
+        self.append(Op::DocMove { id, d });
+    }
+
     fn says(&mut self, id: DocId, body: &str) {
         let file = self.state().docs[&id].file.clone();
         docs::write(&self.paths.docs(), &file, body).unwrap();
@@ -229,6 +264,9 @@ impl World {
             writes,
         };
         let told = round(&self.home, &mut self.book, &things, &mut desk);
+        let (state, by) = (self.state(), self.store.device());
+        let ops = state.filing(by, Timestamp::now(), &whose(), (&self.book, &laid));
+        self.store.append_batch(ops.unwrap()).unwrap();
         if writes {
             crate::mirror::round::tests::same(&seen, &told);
         }
@@ -345,6 +383,10 @@ impl Desk for Table<'_> {
         self.store.words_from(None);
         self.writes.then_some(()).ok_or(Why::Failed)
     }
+}
+
+fn plan() -> String {
+    format!("---\nwhere: work/ana\nname: Plan\n---\n{WORDS}")
 }
 
 fn said(name: &str, words: &str) -> (String, String) {
@@ -522,17 +564,7 @@ fn what_was_taken_away_on_one_computer_is_not_born_on_another() {
 fn a_document_put_away_before_this_computer_came_is_not_born_from_its_file() {
     for deleted in [false, true] {
         let mut one = World::new(union);
-        let id = ulid::Ulid::generate();
-        let words = format!("---\nwhere: work/ana\nname: Plan\n---\n{WORDS}");
-        let made = docs::create(&one.paths.docs(), one.store.device(), &words).unwrap();
-        let d = DocAdd {
-            file: made.id,
-            order: "a0".into(),
-            said: Some(Said::of(&words)),
-            folder: Some(one.folder),
-            ..DocAdd::default()
-        };
-        one.append(Op::DocAdd { id, d });
+        let id = one.makes(&plan());
         assert_eq!(one.turn(), [Act::Write]);
         let mut other = one.other();
         one.append(match deleted {
@@ -546,6 +578,63 @@ fn a_document_put_away_before_this_computer_came_is_not_born_from_its_file() {
         assert_eq!(other.docs(), before, "{deleted}");
         assert_eq!(other.let_go(), usize::from(deleted));
     }
+}
+
+#[test]
+fn a_document_of_tisty_deleted_for_good_or_filed_elsewhere_is_not_born_where_a_computer_begins() {
+    for later in [false, true] {
+        for erased in [false, true] {
+            let how = format!("later {later}, erased {erased}");
+            let mut one = World::new(union);
+            let both = union(one.folder);
+            if later {
+                let mut old = both.clone();
+                old["comes"] = false.into();
+                one.sets(old);
+            }
+            let id = one.makes(&plan());
+            assert_eq!(one.turn(), [Act::Write], "{how}");
+            if later {
+                one.sets(both);
+                assert_eq!(one.turn(), [Act::Rest], "{how}");
+            }
+            match erased {
+                true => one.erases(id),
+                false => one.unfiles(id),
+            }
+            let mut other = one.other();
+            let before = other.docs();
+            for words in [WORDS, "Other words\n"] {
+                one.file("ana/Plan.md", words);
+                assert_eq!(other.let_go(), usize::from(erased), "{how}");
+                assert_eq!(other.turn(), [], "{how}");
+                assert_eq!(other.docs(), before, "{how}");
+                assert_eq!(one.files(), [said("ana/Plan.md", words)], "{how}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_file_whose_document_is_still_to_arrive_waits_for_it() {
+    let mut one = World::new(union);
+    let mut other = one.other();
+    one.makes(&plan());
+    one.turn();
+    let all = other.state().mirrors().count();
+    let its = one.state().plugin_data.drawer(&whose(), FILED).cloned();
+    for (slot, held) in its.unwrap() {
+        let d = OwnKept {
+            whose: whose(),
+            drawer: FILED.into(),
+            of: slot.of,
+            key: slot.key,
+            value: Some(held.value),
+        };
+        other.append(Op::OwnKept { d });
+    }
+    assert_eq!((other.turn(), other.docs()), (vec![], vec![]));
+    assert_eq!(other.state().mirrors().count(), all);
 }
 
 #[test]

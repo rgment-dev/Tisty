@@ -298,6 +298,11 @@ pub(super) fn one_name(at: &Path) -> String {
     }
 }
 
+/// The same for a name that computers with other systems compare too: any that some of them takes for one is one.
+pub(super) fn one_name_anywhere(inside: &str) -> String {
+    inside.nfc().map(folded).collect()
+}
+
 fn folded(one: char) -> char {
     let only = |mut all: std::vec::IntoIter<char>| match (all.next(), all.next()) {
         (Some(one), None) => Some(one),

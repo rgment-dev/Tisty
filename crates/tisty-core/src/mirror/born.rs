@@ -8,6 +8,7 @@ use tisty_markdown::front::{self, Put};
 
 use super::book::one_name;
 use super::came::{Coming, held, is_gone};
+use super::filed;
 use super::form::{blank, fenced};
 use super::round::{covered, said};
 use super::union::{Due, Held, Here, ID, Laid, Set, Target, Union, Unset, routed, signed, words};
@@ -260,9 +261,7 @@ impl Bearing<'_> {
     }
 
     fn newborn(&self, at: PathBuf) -> Option<Fresh> {
-        let steps = at.strip_prefix(&self.root).ok()?.iter();
-        let steps: Option<Vec<&str>> = steps.map(|step| step.to_str()).collect();
-        let inside = steps?.join("/");
+        let inside = filed::inside(&self.root, &at)?;
         let parts = self.pattern.caught(&inside)?.into_iter();
         let parts = parts.map(|(name, value)| (name.to_owned(), value.to_owned()));
         let parts: BTreeMap<String, String> = parts.collect();
@@ -270,15 +269,21 @@ impl Bearing<'_> {
         let state = self.here.state;
         let born = |computer: &DeviceId| born_of(&self.from, &computer.0, &inside, None);
         let id = born(self.here.computer);
+        let went = filed::went(state, self.set.whose, &self.from, &inside);
         let been: Vec<DocId> = [id]
             .into_iter()
             .chain(state.devices.iter().map(born))
+            .chain(went.iter().copied())
             .collect();
         if been.iter().any(|id| state.docs.contains_key(id)) {
             return None;
         }
         if been.into_iter().any(|id| self.removed(id)) {
             return Some(Fresh::Removed);
+        }
+        // Its document is still to arrive here.
+        if !went.is_empty() {
+            return None;
         }
         let form = self.target.form.of(Path::new(&inside));
         let opens = opens(&self.union.of, &form, &parts, &at)?;

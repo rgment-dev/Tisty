@@ -476,7 +476,7 @@ impl<'a> Store<'a> {
 }
 
 /// Writes in the log what a plugin has every computer keep, while the day has room for it. Each drawer has its own day.
-pub(super) fn keep(
+pub fn keep(
     session: &mut Session,
     record: &Installed,
     drawer: &'static str,
