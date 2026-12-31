@@ -1276,7 +1276,6 @@
   "yesesTold_other": "{{count}} files of this document wait for you to decide",
   "reviewBoth": "Both texts",
   "reviewByNobody": "The plugin that proposed this is no longer installed, so you can only discard it.",
-  "reviewByOff": "The plugin that proposed this is turned off. Turn it on to accept it, or discard it.",
   "reviewChangeTitle": "{{name}} proposes a change",
   "reviewByOff": "The plugin that asked for this is turned off. Turn it on to accept it, or discard it.",
   "reviewChanged": "It changed since you saw it. Close it and open it again to see it as it is now.",

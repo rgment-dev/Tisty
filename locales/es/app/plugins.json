@@ -1276,7 +1276,6 @@
   "yesesTold_other": "{{count}} archivos de este documento esperan que decidas",
   "reviewBoth": "Los dos textos",
   "reviewByNobody": "El complemento que propuso esto ya no está instalado, así que solo puedes descartarlo.",
-  "reviewByOff": "El complemento que propuso esto está apagado. Enciéndelo para aceptarlo, o descártalo.",
   "reviewChangeTitle": "{{name}} propone un cambio",
   "reviewByOff": "El complemento que pidió esto está apagado. Enciéndelo para aceptarlo, o descártalo.",
   "reviewChanged": "Cambió desde que lo viste. Ciérralo y vuelve a abrirlo para verlo como está ahora.",
