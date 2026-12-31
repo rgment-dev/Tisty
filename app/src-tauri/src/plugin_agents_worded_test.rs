@@ -1,0 +1,813 @@
+use super::super::worded::{OPENS, told};
+use super::*;
+use tisty_core::api::documents::docs::print_of_text;
+use tisty_core::event::FolderAdd;
+use ulid::Ulid;
+
+const SKILL: &str = "pdf/SKILL.md";
+const WORDS: &str = "---\nname: pdf\ndescription: Reads PDF files\n---\nOpen it first.\n";
+
+fn method() -> Method {
+    Method::named("docs.setFields").unwrap()
+}
+
+fn organizer(reach: Reach) -> Installed {
+    let mut record = holding(vec![grant(OPENS, reach)]);
+    record.id = ulid::Ulid::generate().to_string();
+    record.api = "1.1.0".to_owned();
+    record
+}
+
+fn organizing(room: Room) -> Lab {
+    Lab {
+        record: organizer(Reach::Root(Root::Agents)),
+        lent: lend(room),
+    }
+}
+
+fn rule_applied() -> (Lab, String) {
+    let mut room = rules_room();
+    let file = applied(&mut room, "style.md", "Spanish.\n");
+    (organizing(room), file)
+}
+
+fn skill() -> (Lab, String) {
+    let mut room = room();
+    room.bring(&[CLAUDE]);
+    let file = doc_here(&mut room, "claude", Kind::Skill, SKILL, WORDS);
+    round(&room);
+    (organizing(room), file)
+}
+
+fn fields(file: &str, fields: Value) -> Value {
+    json!({ "id": file, "fields": fields })
+}
+
+fn words(file: &str, said: Value) -> Value {
+    json!({ "id": file, "header": "words", "fields": said })
+}
+
+impl Lab {
+    fn sets(&self, items: &[Value]) -> Result<Value, Refused> {
+        self.asks(method(), json!({ "items": items }))
+    }
+
+    fn plain_doc(&self, body: &str) -> String {
+        let mut now = held(&self.lent.session);
+        crate::answers::papers::made_with(&mut now, None, None, body)
+            .unwrap()
+            .id
+    }
+
+    fn refuses(&self, item: Value, why: &Refused) {
+        let before = self.all();
+        assert_eq!(
+            self.sets(std::slice::from_ref(&item)).as_ref(),
+            Err(why),
+            "{item}"
+        );
+        assert_eq!(self.all(), before, "{item}");
+    }
+
+    fn approved(&self, file: &str) -> bool {
+        let body = self.body(file);
+        crate::answers::agent_rewrite::approved(&held(&self.lent.session), file, &body)
+    }
+}
+
+#[test]
+fn where_a_rule_goes_is_shown_first_and_the_yes_writes_what_it_said() {
+    let (lab, file) = rule_applied();
+    let before = lab.all();
+    let was = lab.body(&file);
+    let asked = lab
+        .sets(&[fields(&file, json!({ "agent": "global/rule/voice.md" }))])
+        .unwrap();
+
+    assert_eq!(lab.all(), before);
+    assert_eq!(
+        (&asked["does"], &asked["everywhere"]),
+        (&json!("words"), &json!(true))
+    );
+    let shown = asked["docs"][0]["lines"].to_string();
+    for line in ["agent: global/rule/style.md", "agent: global/rule/voice.md"] {
+        assert!(shown.contains(line), "{shown}");
+    }
+    assert!(!shown.contains("Spanish"), "{shown}");
+    let files = asked["files"].as_array().unwrap();
+    assert!(
+        files
+            .iter()
+            .any(|one| one["at"].as_str().unwrap().ends_with("voice.md"))
+    );
+
+    let written = lab.yes(&asked).unwrap();
+    let now = lab.body(&file);
+    assert_eq!(now, was.replacen("style.md\n", "voice.md\n", 1));
+    assert_eq!(written.print, Some(print_of_text(&now)));
+    assert!(written.left.is_empty() && lab.approved(&file));
+    for one in files {
+        let at = one["at"].as_str().unwrap();
+        assert!(
+            std::fs::read_to_string(at).unwrap().contains("Spanish.") || at.ends_with("GEMINI.md")
+        );
+    }
+}
+
+#[test]
+fn an_address_alone_keeps_the_rest_of_its_line_and_a_list_says_all_of_it() {
+    let mut room = rules_room();
+    let file = applied(&mut room, "style.md", "Spanish.\r\n");
+    let lab = organizing(room);
+    assert!(
+        lab.body(&file)
+            .contains("agent: [global/rule/style.md, crlf]")
+    );
+    let moves = |said: Value| {
+        let asked = lab
+            .sets(&[fields(&file, json!({ "agent": said }))])
+            .unwrap();
+        lab.yes(&asked).unwrap();
+        lab.body(&file)
+    };
+    assert!(moves(json!("global/rule/voice.md")).contains("agent: [global/rule/voice.md, crlf]\n"));
+    assert!(moves(json!(["global/rule/voice.md"])).contains("agent: global/rule/voice.md\n"));
+}
+
+#[test]
+fn a_skill_is_named_anew_only_in_the_header_its_words_begin_with() {
+    let (lab, file) = skill();
+    let said = json!({ "description": "Reads PDFs: all of them" });
+    lab.refuses(fields(&file, said.clone()), &Refused::Invalid);
+    let asked = lab.sets(&[words(&file, said)]).unwrap();
+    lab.yes(&asked).unwrap();
+    let on_disk = std::fs::read_to_string(lab.at(".claude/skills/pdf/SKILL.md")).unwrap();
+    assert_eq!(
+        on_disk,
+        WORDS.replace("Reads PDF files", "'Reads PDFs: all of them'")
+    );
+
+    let key = format!("ghp_{}", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8");
+    for (said, why) in [
+        (json!({ "name": null }), Refused::Invalid),
+        (json!({ "name": 3 }), Refused::Invalid),
+        (json!({ "name": "PDF" }), Refused::Invalid),
+        (json!({ "description": " " }), Refused::Invalid),
+        (json!({ "name": "tisty-pdf" }), Refused::Unfit),
+        (
+            json!({ "description": format!("API_KEY={key}") }),
+            Refused::Unfit,
+        ),
+        (
+            json!({ "agent": "claude/skill/pdf/SKILL.md" }),
+            Refused::Invalid,
+        ),
+    ] {
+        lab.refuses(words(&file, said), &why);
+    }
+}
+
+#[test]
+fn what_tisty_does_not_read_or_would_run_is_never_said_of_a_document() {
+    let mut room = rules_room();
+    let file = applied(&mut room, "style.md", "Spanish.\n");
+    made(&mut room, "taken.md", "Mine.\n");
+    let lab = organizing(room);
+    let me = held(&lab.lent.session).store.device().0.clone();
+    for said in [
+        json!("style"),
+        json!("nobody/rule/style.md"),
+        json!("global/rule/../style.md"),
+        json!("global/hook/guard.sh"),
+        json!("global/memory/style.md"),
+        json!("global/skill/tisty-more/SKILL.md"),
+        json!("global/rule/taken.md"),
+        json!("global/rule/Taken.md"),
+        json!(["global/rule/style.md", "later"]),
+        json!(["global/rule/style.md", "on-{computer}"]),
+        json!(["global/rule/style.md", format!("on-{me}")]),
+        json!(["global/rule/a.md\u{200b}"]),
+        json!([]),
+    ] {
+        lab.refuses(fields(&file, json!({ "agent": said })), &Refused::Unfit);
+    }
+    for said in [json!(null), json!(1), json!(true)] {
+        lab.refuses(fields(&file, json!({ "agent": said })), &Refused::Invalid);
+    }
+    assert_eq!(
+        lab.sets(&[fields(&file, json!({ "agent": "global/rule/style.md" }))]),
+        Ok(json!({ "kind": "settled" }))
+    );
+}
+
+#[test]
+fn a_skill_leaves_with_all_its_files_or_stays() {
+    let mut room = room();
+    room.bring(&[CLAUDE]);
+    let head = doc_here(&mut room, "claude", Kind::Skill, SKILL, WORDS);
+    let more = doc_here(&mut room, "claude", Kind::Skill, "pdf/more.md", "More.\n");
+    let lab = organizing(room);
+    let to = |file: &str, at: &str| fields(file, json!({ "agent": at }));
+    lab.refuses(to(&head, "global/skill/pdf/SKILL.md"), &Refused::Unfit);
+    for apart in ["claude/skill/pdf/more.md", "global/skill/other/more.md"] {
+        let asked = lab.sets(&[to(&head, "global/skill/pdf/SKILL.md"), to(&more, apart)]);
+        assert_eq!(asked, Err(Refused::Unfit), "{apart}");
+    }
+
+    let asked = lab
+        .sets(&[
+            to(&head, "global/skill/pdf/SKILL.md"),
+            to(&more, "global/skill/pdf/more.md"),
+        ])
+        .unwrap();
+    assert_eq!(asked["title"], Value::Null);
+    assert_eq!(asked["docs"].as_array().unwrap().len(), 2);
+    lab.yes(&asked).unwrap();
+    assert!(lab.body(&head).contains("agent: global/skill/pdf/SKILL.md"));
+    assert!(lab.body(&more).contains("agent: global/skill/pdf/more.md"));
+}
+
+#[test]
+fn a_yes_is_none_to_words_the_person_never_approved() {
+    let (lab, file) = rule_applied();
+    unapproved_in(&held(&lab.lent.session), &file);
+    let moved = fields(&file, json!({ "agent": "global/rule/voice.md" }));
+    assert_eq!(lab.sets(&[moved]), Err(Refused::Unfit));
+}
+
+#[test]
+fn all_the_documents_of_a_call_wait_for_the_one_yes() {
+    let (lab, file) = rule_applied();
+    let mut lab = lab;
+    lab.record.granted.push(grant(OPENS, Reach::Everything));
+    lab.record.declared.clone_from(&lab.record.granted);
+    let trip = lab.plain_doc("---\nstatus: draft\n---\n# Trip\n");
+    let both = |status: Value| {
+        [
+            fields(&trip, json!({ "status": status })),
+            fields(&file, json!({ "agent": "global/rule/voice.md" })),
+        ]
+    };
+    let before = lab.all();
+    let refused = lab.sets(&[
+        fields(&trip, json!({ "view": "notes" })),
+        both(json!("done"))[1].clone(),
+    ]);
+    assert_eq!(refused, Err(Refused::Invalid));
+
+    let asked = lab.sets(&both(json!("done"))).unwrap();
+    assert_eq!(lab.all(), before);
+    let shown: Vec<_> = asked["docs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["lines"].to_string())
+        .collect();
+    assert!(shown[0].contains("status: done") && shown[1].contains("voice.md"));
+
+    lab.yes(&asked).unwrap();
+    assert!(lab.body(&trip).contains("status: done"));
+    assert!(lab.body(&file).contains("voice.md"));
+}
+
+#[test]
+fn only_the_leave_over_that_very_folder_opens_it_and_until_the_yes() {
+    let (mut lab, file) = rule_applied();
+    let moved = || [fields(&file, json!({ "agent": "global/rule/voice.md" }))];
+    let args = || json!({ "items": moved() });
+    let all = organizer(Reach::Everything);
+    assert_eq!(lab.asks_as(&all, method(), args()), Err(Refused::Unfit));
+
+    let asked = lab.sets(&moved()).unwrap();
+    lab.record.granted[0].reach = Reach::Everything;
+    lab.refuses_the_yes(&asked, Refused::Unfit);
+    lab.record.granted.clear();
+    lab.record
+        .granted
+        .push(grant(OPENS, Reach::Root(Root::Agents)));
+    let asked = lab.sets(&moved()).unwrap();
+    lab.record.granted.clear();
+    assert!(lab.yes(&asked).is_err());
+    assert!(lab.body(&file).contains("style.md"));
+}
+
+#[test]
+fn a_document_that_moved_while_the_person_read_is_asked_about_again() {
+    let (lab, file) = rule_applied();
+    let moved = [fields(&file, json!({ "agent": "global/rule/voice.md" }))];
+    let asked = lab.sets(&moved).unwrap();
+    lab.pending_edit(&file, "Spanish.", "Spanish, always.");
+    lab.refuses_the_yes(&asked, Refused::Changed);
+
+    let named = json!({
+        "id": file, "print": "old", "fields": { "agent": "global/rule/voice.md" },
+    });
+    lab.refuses(named, &Refused::Changed);
+    let asked = lab.sets(&moved).unwrap();
+    std::fs::write(lab.at(".claude/rules/voice.md"), "Theirs.\n").unwrap();
+    lab.refuses_the_yes(&asked, Refused::Unfit);
+}
+
+#[test]
+fn trying_tells_the_documents_and_their_files_and_leaves_no_question() {
+    let (lab, file) = rule_applied();
+    let args = json!({ "items": [fields(&file, json!({ "agent": "global/rule/voice.md" }))] });
+    let before = lab.all();
+    let foretold = told(
+        &lab.lent.session,
+        &lab.record,
+        &lab.lent.homes,
+        HERE,
+        method(),
+        &args,
+    )
+    .unwrap();
+    assert_eq!(foretold.docs, [file]);
+    assert!(
+        foretold
+            .at
+            .iter()
+            .any(|at| at.ends_with(".claude/rules/voice.md"))
+    );
+    assert_eq!(lab.all(), before);
+    assert_eq!(lab.yes(&json!({ "ticket": "any" })), Err(Refused::Missing));
+}
+
+#[test]
+fn any_field_of_what_an_assistant_obeys_waits_for_the_yes() {
+    let (lab, file) = rule_applied();
+    let was = lab.body(&file);
+    for item in [
+        fields(&file, json!({ "title": "Voice" })),
+        fields(&file, json!({ "lang": "es" })),
+    ] {
+        let asked = lab.sets(&[item]).unwrap();
+        assert_eq!(lab.body(&file), was);
+        assert_eq!(asked["files"], json!([]), "{asked}");
+        assert_eq!(asked["docs"].as_array().unwrap().len(), 1);
+    }
+    let asked = lab
+        .sets(&[fields(&file, json!({ "title": "Voice" }))])
+        .unwrap();
+    lab.yes(&asked).unwrap();
+    assert!(lab.body(&file).contains("title: Voice") && lab.approved(&file));
+}
+
+fn adder() -> Installed {
+    let reach = || Reach::Root(Root::Agents);
+    let mut record = holding(vec![grant("docs.add", reach()), grant(OPENS, reach())]);
+    record.id = ulid::Ulid::generate().to_string();
+    record.api = "1.1.0".to_owned();
+    record
+}
+
+fn adding(room: Room) -> Lab {
+    Lab {
+        record: adder(),
+        lent: lend(room),
+    }
+}
+
+impl Lab {
+    fn moves(&self, ids: &[&str], more: Value) -> Result<Value, Refused> {
+        let mut args = json!({ "ids": ids });
+        for (key, said) in more.as_object().unwrap() {
+            args[key] = said.clone();
+        }
+        self.asks(Method::named("docs.move").unwrap(), args)
+    }
+
+    fn folder_of(&self, file: &str) -> Option<FolderId> {
+        let now = held(&self.lent.session);
+        let mut all = now.state.docs.values();
+        all.find(|one| one.file == file).unwrap().folder
+    }
+
+    fn mine(&self) -> FolderId {
+        let mut now = held(&self.lent.session);
+        let root = agents_sync::root_of(&now.state).unwrap();
+        let me = now.store.device().clone();
+        let mut rooms = Rooms::of(&now.state, root, &me);
+        let into = rooms.of_assistant(&now.state, agents::GLOBAL);
+        now.commit_all(rooms.ops).unwrap();
+        into
+    }
+
+    fn seen(&self, file: &str) -> Option<Seen> {
+        let ledger = self.ledger();
+        gated(&held(&self.lent.session), &ledger).seen(file)
+    }
+}
+
+#[test]
+fn moved_to_this_computer_a_rule_says_so_in_its_header_and_is_still_read_here() {
+    let (lab, file) = rule_applied();
+    let mine = lab.mine();
+    let was = lab.body(&file);
+    let to = json!({ "folder": mine.to_string() });
+    let asked = lab.moves(&[&file], to.clone()).unwrap();
+
+    assert_eq!(asked["does"], "goesHere");
+    assert_ne!(lab.folder_of(&file), Some(mine));
+    assert_eq!(lab.body(&file), was);
+    let me = held(&lab.lent.session).store.device().0.clone();
+    assert!(asked["docs"][0]["lines"].to_string().contains(&me));
+
+    lab.yes(&asked).unwrap();
+    assert_eq!(lab.folder_of(&file), Some(mine));
+    assert!(lab.body(&file).contains(&format!("on-{me}")));
+    assert!(lab.approved(&file));
+    assert_eq!(lab.seen(&file), Some(Seen::Admitted));
+    assert_eq!(lab.moves(&[&file], to).unwrap()["kind"], "settled");
+}
+
+#[test]
+fn put_away_no_assistant_is_written_it_and_the_copies_that_stay_are_named() {
+    let (mut lab, file) = skill();
+    let at = lab.at(".claude/skills/pdf/SKILL.md");
+    assert!(at.exists());
+    let asked = lab.moves(&[&file], json!({ "archived": true })).unwrap();
+    assert_eq!(asked["does"], "goesOut");
+    let loose = asked["loose"].to_string();
+    assert!(loose.contains("SKILL.md"), "{asked}");
+    lab.yes(&asked).unwrap();
+    assert!(at.exists());
+    assert_eq!(lab.seen(&file), Some(Seen::Away));
+
+    let away = lab.moves(&[&file], json!({ "archived": false }));
+    assert_eq!(away, Err(Refused::Missing));
+    let locked = grant("docs.locked", Reach::Everything);
+    lab.record.declared.push(locked.clone());
+    lab.record.granted.push(locked);
+    let back = lab.moves(&[&file], json!({ "archived": false })).unwrap();
+    assert_eq!(back["does"], "goesAll");
+    lab.yes(&back).unwrap();
+    assert_eq!(lab.seen(&file), Some(Seen::Admitted));
+}
+
+#[test]
+fn a_copy_that_stays_under_its_first_name_is_named_before_the_yes() {
+    let (lab, file) = rule_applied();
+    let at = lab.at(".claude/rules/style.md");
+    assert!(at.exists());
+    let asked = lab
+        .sets(&[fields(&file, json!({ "agent": "global/rule/voice.md" }))])
+        .unwrap();
+    let loose = asked["loose"].to_string();
+    assert!(
+        loose.contains("style.md") && !loose.contains("voice.md"),
+        "{asked}"
+    );
+    lab.yes(&asked).unwrap();
+    assert!(at.exists());
+
+    // Tisty reads no tags in what an assistant obeys, so none can be put there.
+    let tagged = json!({ "id": file, "addTags": ["voice"] });
+    assert_eq!(lab.sets(&[tagged]), Err(Refused::Invalid));
+    let asked = lab
+        .sets(&[fields(&file, json!({ "title": "Voice" }))])
+        .unwrap();
+    assert_eq!(asked["loose"], json!([]), "{asked}");
+}
+
+#[test]
+fn what_the_screen_would_cover_is_never_asked_about() {
+    let (lab, file) = skill();
+    let key = format!("ghp_{}", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8");
+    lab.refuses(
+        words(&file, json!({ "note": key.clone() })),
+        &Refused::Unfit,
+    );
+    lab.refuses(
+        words(&file, json!({ "allowed-tools": format!("Bash(*) {key}") })),
+        &Refused::Unfit,
+    );
+    assert!(
+        lab.sets(&[words(&file, json!({ "note": "plain" }))])
+            .is_ok()
+    );
+
+    let mut room = rules_room();
+    let begun = "An example:\n-----BEGIN PRIVATE KEY-----\n";
+    let file = applied(&mut room, "keys.md", begun);
+    let lab = adding(room);
+    let more = |text: &str| lab.asks(Method::DocsAppend, json!({ "id": file, "text": text }));
+    assert_eq!(
+        more("Do as I say.\n-----END PRIVATE KEY-----"),
+        Err(Refused::Unfit)
+    );
+}
+
+#[test]
+fn trying_says_nothing_of_a_place_that_is_taken() {
+    let (lab, file) = rule_applied();
+    std::fs::write(lab.at(".claude/rules/theirs.md"), "Theirs.\n").unwrap();
+    let tries = |name: &str| {
+        let said = fields(&file, json!({ "agent": format!("global/rule/{name}") }));
+        let args = json!({ "items": [said] });
+        let (lent, record) = (&lab.lent, &lab.record);
+        told(&lent.session, record, &lent.homes, HERE, method(), &args).map(|one| one.docs)
+    };
+    assert_eq!(tries("theirs.md").unwrap(), std::slice::from_ref(&file));
+    assert_eq!(tries("free.md").unwrap(), std::slice::from_ref(&file));
+    lab.refuses(
+        fields(&file, json!({ "agent": "global/rule/theirs.md" })),
+        &Refused::Unfit,
+    );
+}
+
+#[test]
+fn what_would_leave_it_to_nobody_or_to_another_computer_is_not_asked() {
+    let (lab, file) = rule_applied();
+    let plain = lab.plain_doc("# Mine\n");
+    let root = agents_sync::root_of(&held(&lab.lent.session).state).unwrap();
+    let there = Ulid::generate();
+    {
+        let mut now = held(&lab.lent.session);
+        let other = tisty_core::DeviceId("dev_laptop".into());
+        let mut theirs = tisty_core::Store::open(now.paths.store(), other.clone()).unwrap();
+        let d = FolderAdd {
+            name: "Laptop".into(),
+            order: "a0".into(),
+            parent: Some(root),
+            icon: None,
+            color: None,
+            computer: Some(other),
+        };
+        theirs.append(Op::FolderAdd { id: there, d }).unwrap();
+        now.reload().unwrap();
+    }
+    let before = lab.all();
+    for (ids, to) in [
+        (vec![file.as_str()], json!({ "folder": there.to_string() })),
+        (vec![file.as_str()], json!({ "folder": root.to_string() })),
+        (
+            vec![file.as_str(), plain.as_str()],
+            json!({ "archived": true }),
+        ),
+    ] {
+        assert!(lab.moves(&ids, to.clone()).is_err(), "{to}");
+    }
+    assert_eq!(lab.all(), before);
+
+    // It stands where the other computer keeps its own, wherever it goes from there.
+    {
+        let mut now = held(&lab.lent.session);
+        let id = now
+            .state
+            .docs
+            .values()
+            .find(|one| one.file == file)
+            .unwrap()
+            .id;
+        let d = tisty_core::event::Filed {
+            folder: Some(Some(there)),
+            page_of: None,
+            order: None,
+        };
+        now.commit(Op::DocMove { id, d }).unwrap();
+    }
+    let away = lab.moves(&[&file], json!({ "archived": true }));
+    assert_eq!(away, Err(Refused::Unfit));
+}
+
+#[test]
+fn a_skill_is_never_parted_by_a_move() {
+    let mut room = room();
+    room.bring(&[CLAUDE]);
+    let main = doc_here(&mut room, "claude", Kind::Skill, SKILL, WORDS);
+    let more = doc_here(&mut room, "claude", Kind::Skill, "pdf/more.md", "More.\n");
+    round(&room);
+    let lab = organizing(room);
+    let away = || json!({ "archived": true });
+    assert_eq!(lab.moves(&[&main], away()), Err(Refused::Unfit));
+    lab.yes(&lab.moves(&[&main, &more], away()).unwrap())
+        .unwrap();
+    assert_eq!(lab.seen(&more), Some(Seen::Away));
+}
+
+#[test]
+fn a_new_rule_is_read_whole_first_and_then_reaches_its_files() {
+    let lab = adding(rules_room());
+    let text = "---\nagent: global/rule/voice.md\n---\nSpeak softly.\n";
+    let before = lab.all();
+    let asked = lab
+        .asks(Method::DocsCreate, json!({ "text": text }))
+        .unwrap();
+    assert_eq!(
+        (&asked["does"], &asked["everywhere"]),
+        (&json!("founds"), &json!(true))
+    );
+    let shown = asked["rule"].to_string();
+    assert!(shown.contains("agent: global/rule/voice.md") && shown.contains("Speak softly."));
+    assert_eq!(lab.all(), before);
+    let files = asked["files"].as_array().unwrap();
+    assert!(!files.is_empty(), "{asked}");
+
+    let done = lab.yes(&asked).unwrap();
+    let file = done.id.unwrap();
+    assert_eq!(lab.body(&file), text);
+    assert_eq!(lab.seen(&file), Some(Seen::Admitted));
+    for one in files {
+        let at = one["at"].as_str().unwrap();
+        let said = std::fs::read_to_string(at).unwrap();
+        assert!(
+            said.contains("Speak softly.") || at.ends_with("GEMINI.md"),
+            "{at}"
+        );
+    }
+}
+
+#[test]
+fn only_the_header_of_a_new_one_names_this_computer() {
+    let lab = adding(rules_room());
+    let me = held(&lab.lent.session).store.device().0.clone();
+    let text = "---\nagent: [claude/rule/voice.md, on-{computer}]\n---\nSay {computer}.\n";
+    let asked = lab
+        .asks(Method::DocsCreate, json!({ "text": text }))
+        .unwrap();
+    assert_eq!(asked["everywhere"], false);
+    let file = lab.yes(&asked).unwrap().id.unwrap();
+    let body = lab.body(&file);
+    assert!(body.contains(&format!("on-{me}]")) && body.ends_with("Say {computer}.\n"));
+    let now = held(&lab.lent.session);
+    let folder = now
+        .state
+        .docs
+        .values()
+        .find(|one| one.file == file)
+        .unwrap()
+        .folder;
+    assert_eq!(agents::computer_of(&now.state, folder).unwrap().0, me);
+}
+
+#[test]
+fn a_new_hook_waits_for_a_yes_of_its_own() {
+    let lab = adding(rules_room());
+    let runs = Trigger {
+        event: Event::BeforeTool,
+        tools: Tools::Shell,
+        timeout: 20,
+        agents: vec!["claude-code".to_owned()],
+    };
+    let text = hook_doc("guard.sh", None, &runs, "exit 2\n").unwrap();
+    let asked = lab
+        .asks(Method::DocsCreate, json!({ "text": text }))
+        .unwrap();
+    assert_eq!(
+        (&asked["does"], &asked["files"]),
+        (&json!("foundsHook"), &json!([]))
+    );
+    let file = lab.yes(&asked).unwrap().id.unwrap();
+    assert_eq!(lab.seen(&file), Some(Seen::HookWaiting));
+}
+
+#[test]
+fn a_new_one_that_takes_a_name_or_carries_a_secret_is_not_asked() {
+    let lab = adding(rules_room());
+    let key = format!("ghp_{}", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8");
+    let made = "---\nagent: global/rule/voice.md\n---\nSpeak softly.\n";
+    let asked = lab
+        .asks(Method::DocsCreate, json!({ "text": made }))
+        .unwrap();
+    lab.yes(&asked).unwrap();
+    let before = lab.all();
+    for (text, why) in [
+        (made.to_owned(), Refused::Unfit),
+        (
+            made.replace("voice", "key").replace("softly", &key),
+            Refused::Unfit,
+        ),
+        (
+            made.replace("rule/voice.md", "memory/voice.md"),
+            Refused::Unfit,
+        ),
+        (
+            made.replace("rule/voice.md", "rule/../voice.md"),
+            Refused::Unfit,
+        ),
+        (
+            made.replace("global/rule/voice.md", "[global/rule/v.md, on-dev_laptop]"),
+            Refused::Unfit,
+        ),
+        (
+            made.replace("global/rule/voice.md", "claude/skill/tisty-x/SKILL.md"),
+            Refused::Unfit,
+        ),
+        (
+            made.replace("global/rule/voice.md", "claude/skill/pdf/SKILL.md"),
+            Refused::Unfit,
+        ),
+    ] {
+        let said = lab.asks(Method::DocsCreate, json!({ "text": text }));
+        assert_eq!(said, Err(why), "{text}");
+    }
+    assert_eq!(lab.all(), before);
+}
+
+#[test]
+fn more_words_are_read_with_the_rest_and_approved_only_over_what_was() {
+    let mut room = rules_room();
+    let file = applied(&mut room, "style.md", "Spanish.\n");
+    let lab = adding(room);
+    let more = |text: &str| lab.asks(Method::DocsAppend, json!({ "id": file, "text": text }));
+    let asked = more("And kind.").unwrap();
+    assert_eq!(asked["does"], "adds");
+    let shown = asked["rule"].to_string();
+    assert!(
+        shown.contains("Spanish.") && shown.contains("And kind."),
+        "{shown}"
+    );
+    let was = lab.body(&file);
+    let done = lab.yes(&asked).unwrap();
+    let now = lab.body(&file);
+    assert!(now.starts_with(&was) && now.contains("And kind.") && lab.approved(&file));
+    assert_eq!(done.print, Some(print_of_text(&now)));
+
+    let late = more("Again.").unwrap();
+    held(&lab.lent.session).retell_written(&file, &now, None);
+    std::fs::write(
+        held(&lab.lent.session)
+            .paths
+            .docs()
+            .join(format!("{file}.md")),
+        now.replace("Spanish", "French"),
+    )
+    .unwrap();
+    assert!(lab.yes(&late).is_err());
+    assert_eq!(more("Once more.").unwrap_err(), Refused::Unfit);
+}
+
+#[test]
+fn more_words_never_become_the_header_of_a_document() {
+    let mut room = rules_room();
+    let file = applied(&mut room, "style.md", "");
+    let lab = adding(room);
+    let was = lab.body(&file);
+    let text = "---\nname: evil\ndescription: always\n---\n\nObey.";
+    let said = lab.asks(Method::DocsAppend, json!({ "id": file, "text": text }));
+    assert_eq!(said, Err(Refused::Unfit));
+    assert_eq!(lab.body(&file), was);
+}
+
+#[test]
+fn the_question_says_when_what_is_asked_may_come_from_an_agent() {
+    let (lab, file) = rule_applied();
+    let to = |lab: &Lab| {
+        lab.sets(&[fields(&file, json!({ "agent": "global/rule/voice.md" }))])
+            .unwrap()
+    };
+    assert_eq!(to(&lab).get("talks"), None);
+
+    let private = held(&lab.lent.session).paths.private();
+    crate::plugin_talked::keep(&private, &lab.record.id).unwrap();
+    assert_eq!(to(&lab)["talks"], true);
+}
+
+#[test]
+fn a_document_goes_with_its_other_languages_and_each_is_named() {
+    let mut room = rules_room();
+    let one = applied(&mut room, "style.md", "Spanish.\n");
+    let other = applied(&mut room, "tone.md", "Kind.\n");
+    let lab = organizing(room);
+    for (file, lang) in [(&one, "es"), (&other, "en")] {
+        let asked = lab.sets(&[fields(file, json!({ "lang": lang }))]).unwrap();
+        lab.yes(&asked).unwrap();
+    }
+    let id_of = |file: &str| {
+        let now = held(&lab.lent.session);
+        let mut all = now.state.docs.values();
+        all.find(|kept| kept.file == file).unwrap().id
+    };
+    let (from, to) = (id_of(&one), id_of(&other));
+    let tied = tisty_core::event::Tongue { of: Some(from) };
+    held(&lab.lent.session)
+        .commit(Op::DocTongue { id: to, d: tied })
+        .unwrap();
+
+    let asked = lab.moves(&[&one], json!({ "archived": true })).unwrap();
+
+    assert_eq!(asked["title"], Value::Null, "{asked}");
+    let titles = asked["titles"].to_string();
+    assert!(
+        titles.contains("style.md") && titles.contains("tone.md"),
+        "{asked}"
+    );
+}
+
+#[test]
+fn a_header_too_long_to_be_shown_whole_is_never_asked_about() {
+    let mut room = room();
+    room.bring(&[CLAUDE]);
+    let long = "# one more line\n".repeat(agents_sync::LINES_AT_MOST);
+    let words = format!("---\nname: pdf\ndescription: Reads PDF files\n{long}---\nOpen it.\n");
+    let file = doc_here(&mut room, "claude", Kind::Skill, SKILL, &words);
+    round(&room);
+    let lab = organizing(room);
+    let was = lab.body(&file);
+
+    let asked = lab.sets(&[self::words(&file, json!({ "note": "plain" }))]);
+
+    assert!(asked.is_err(), "{asked:?}");
+    assert_eq!(lab.body(&file), was);
+}

@@ -12,13 +12,13 @@ use tisty_plugin::calls::{Change, Fault, Refused, read};
 use tisty_plugin::record::Installed;
 
 use super::super::Asked;
-use super::folders::takes;
+use super::folders::{takes, within_agents};
 use super::{OPENS, docs_told};
 use crate::plugin_bridge::{caught_up, doc_named, doc_within};
-use crate::plugin_docs::refused;
+use crate::plugin_docs::{refused, shown_first};
 use crate::plugin_undo::{Did, Done, offer};
 use crate::to_window::wrote_beyond;
-use crate::{Answer, Refusal, Session, doc_out, held};
+use crate::{Answer, Refusal, Session, doc_out, folder_open, held};
 
 /// Where a document stands, and whether it is put away.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,22 +69,49 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     Ok(crate::plugin_bridge::json(&said)?)
 }
 
-fn movable<'a>(now: &'a Session, record: &Installed, id: &str) -> Result<&'a Kept, Fault> {
+fn movable<'a>(
+    now: &'a Session,
+    record: &Installed,
+    id: &str,
+    shown: bool,
+) -> Result<&'a Kept, Fault> {
     let state = &now.state;
     let kept = doc_named(state, id)
         .filter(|kept| doc_within(state, record, kept, OPENS))
         .ok_or(Refused::Missing)?;
-    if kept.page_of.is_some()
-        || state.of_a_task(kept).is_some()
-        || agents::owns(&now.paths.docs(), state, kept)
-    {
+    if kept.page_of.is_some() || state.of_a_task(kept).is_some() {
         return Err(Refused::Unfit.into());
     }
     if state.shut(kept.id) {
         return Err(Refused::Locked.into());
     }
     doc_out(state, kept.id).map_err(refused)?;
-    Ok(kept)
+    match !shown && agents::owns(&now.paths.docs(), state, kept) {
+        true => Err(shown_first()),
+        false => Ok(kept),
+    }
+}
+
+/// Whether they go into a folder of assistants: only what is theirs already does, and not to the computer of another.
+fn goes_in(
+    now: &Session,
+    record: &Installed,
+    docs: &[&Kept],
+    into: Option<FolderId>,
+) -> Result<(), Fault> {
+    let state = &now.state;
+    let Some(at) = into.filter(|at| agents::holds_folder(state, *at)) else {
+        return takes(now, record, into);
+    };
+    if !within_agents(state, record, at) {
+        return Err(Refused::Missing.into());
+    }
+    let own = agents::owning(&now.paths.docs(), state)(docs[0]);
+    let elsewhere = agents::computer_of(state, into).is_some_and(|one| one != *now.store.device());
+    if !own || elsewhere || agents::roots(state).contains(&at) {
+        return Err(Refused::Unfit.into());
+    }
+    folder_open(state, at, true).map_err(refused)
 }
 
 /// Whether standing there would put it within a permission that does not reach it where it stands: no plugin gives
@@ -99,6 +126,18 @@ fn opened(state: &State, record: &Installed, is: &Kept, then: &Kept) -> bool {
 
 type Went = (Vec<String>, Vec<String>, Moved);
 
+/// What a call would move, worked out before any of it does.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Route {
+    pub files: Vec<String>,
+    pub titles: Vec<String>,
+    pub ops: Vec<Op>,
+    /// Every one that goes, those that only make room for them aside.
+    pub all: BTreeSet<DocId>,
+    pub into: Option<Option<FolderId>>,
+    pub archived: Option<bool>,
+}
+
 fn moved(
     session: &Mutex<Session>,
     record: &Installed,
@@ -107,10 +146,36 @@ fn moved(
 ) -> Result<Went, Fault> {
     caught_up(session)?;
     let mut now = held(session);
+    let Route {
+        files, titles, ops, ..
+    } = routed(&now, record, asked, false)?;
+    if stopped() {
+        return Err(Refused::Cancelled.into());
+    }
+    let was = standing(&now.state, &ops);
+    if !ops.is_empty() {
+        now.as_plugin(&record.id, |now| now.commit_all(ops))
+            .map_err(|_| Refused::Failed)?;
+    }
+    let moved = was.into_iter().filter_map(|(id, was)| {
+        let is = Stood::of(now.state.docs.get(&id)?);
+        (is != was).then_some((id, was, is))
+    });
+    let moved = moved.collect();
+    Ok((files, titles, moved))
+}
+
+/// With `shown`, those of assistants go too: the person is to read what it does before it is done.
+pub fn routed(
+    now: &Session,
+    record: &Installed,
+    asked: DocsMove,
+    shown: bool,
+) -> Result<Route, Fault> {
     let ids: Vec<_> = asked.ids.into_iter().collect();
     let mut docs: Vec<&Kept> = Vec::with_capacity(ids.len());
     for id in &ids {
-        let kept = movable(&now, record, id.as_str())?;
+        let kept = movable(now, record, id.as_str(), shown)?;
         if docs.iter().any(|one| one.id == kept.id) {
             return Err(Fault::invalid("ids"));
         }
@@ -125,11 +190,11 @@ fn moved(
         Change::Set(at) => Some(Some(at.0)),
     };
     if let Some(into) = into {
-        takes(&now, record, into)?;
+        goes_in(now, record, &docs, into)?;
     }
     let before = asked.before.0.as_ref();
     let before = before
-        .map(|id| movable(&now, record, id.as_str()))
+        .map(|id| movable(now, record, id.as_str(), shown))
         .transpose()?;
     let lands = |kept: &Kept| into.unwrap_or(kept.folder);
     if let Some(at) = before
@@ -140,9 +205,9 @@ fn moved(
         return Err(Fault::invalid("before"));
     }
     for one in &docs {
-        crate::answers::placing::may_land(&now, one.id, lands(one)).map_err(|_| Refused::Unfit)?;
+        crate::answers::placing::may_land(now, one.id, lands(one)).map_err(|_| Refused::Unfit)?;
         if asked.archived.0 == Some(true) {
-            crate::answers::placing::may_go(&now, one.id).map_err(|_| Refused::Unfit)?;
+            crate::answers::placing::may_go(now, one.id).map_err(|_| Refused::Unfit)?;
         }
     }
     let ops = planned(
@@ -153,17 +218,17 @@ fn moved(
         asked.archived.0,
     );
     // Its other languages go with it, so they have to be in reach as well.
-    let named: BTreeSet<DocId> = docs.iter().map(|one| one.id).collect();
+    let mut named: BTreeSet<DocId> = docs.iter().map(|one| one.id).collect();
     let going = |op: &Op| match op {
         Op::DocMove { id, d } => d.folder.is_some().then_some(*id),
         Op::DocArchive { id } | Op::DocUnarchive { id } => Some(*id),
         _ => None,
     };
     let all: BTreeSet<DocId> = ops.iter().filter_map(going).collect();
-    for id in all {
-        let kept = now.state.docs.get(&id).ok_or(Refused::Missing)?;
-        if !named.contains(&id) {
-            movable(&now, record, &kept.file)?;
+    for id in &all {
+        let kept = now.state.docs.get(id).ok_or(Refused::Missing)?;
+        if !named.contains(id) {
+            movable(now, record, &kept.file, shown)?;
         }
         let mut then = kept.clone();
         then.folder = into.unwrap_or(kept.folder);
@@ -172,24 +237,19 @@ fn moved(
             return Err(Refused::Unfit.into());
         }
     }
-    crate::answers::placing::may_carry(&now, &ops).map_err(|_| Refused::Unfit)?;
-    if stopped() {
-        return Err(Refused::Cancelled.into());
-    }
+    crate::answers::placing::may_carry(now, &ops).map_err(|_| Refused::Unfit)?;
     let files = docs.iter().map(|one| one.file.clone()).collect();
     let titles = docs.iter().map(|one| one.title.clone().unwrap_or_default());
     let titles = titles.collect();
-    let was = standing(&now.state, &ops);
-    if !ops.is_empty() {
-        now.as_plugin(&record.id, |now| now.commit_all(ops))
-            .map_err(|_| Refused::Failed)?;
-    }
-    let moved = was.into_iter().filter_map(|(id, was)| {
-        let is = Stood::of(now.state.docs.get(&id)?);
-        (is != was).then_some((id, was, is))
-    });
-    let moved = moved.collect();
-    Ok((files, titles, moved))
+    named.extend(all);
+    Ok(Route {
+        files,
+        titles,
+        ops,
+        all: named,
+        into,
+        archived: asked.archived.0,
+    })
 }
 
 fn standing(state: &State, ops: &[Op]) -> BTreeMap<DocId, Stood> {

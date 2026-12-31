@@ -17,6 +17,12 @@ const rust = vi.hoisted(() => ({
   items: (): Promise<unknown> => Promise.resolve([]),
   forgot: [] as unknown[],
   sees: (_at: unknown, _id: unknown): Promise<unknown> => Promise.resolve(null),
+  met: (_args: unknown): Promise<unknown> => Promise.resolve({}),
+}));
+
+vi.mock("../featureFlags", async (real) => ({
+  ...(await real<typeof import("../featureFlags")>()),
+  PLUGIN_API_NEXT: true,
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -24,6 +30,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (cmd === "plugin_items") return rust.items();
     if (cmd === "plugin_items_forget") rust.forgot.push(args?.id);
     if (cmd === "plugin_sees") return rust.sees(args?.at, args?.id);
+    if (cmd === "plugin_bars_met") return rust.met(args);
     return Promise.resolve(null);
   },
 }));
@@ -180,6 +187,60 @@ describe("opening a menu plugins add to", () => {
     await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
     expect(rust.sees).toHaveBeenCalledWith("folder", "F1");
     expect(ids(open.mock.calls[0][0])).toEqual(["a"]);
+  });
+
+  describe("with one that waits for what the document says", () => {
+    const waits = bar("send", { when: { filter: { fields: { state: "draft" } } } as never });
+    const opened = async () => {
+      rust.sees = () => Promise.resolve(seen({ alpha: "doc", beta: "doc" }));
+      setOpen([plugin("alpha", { bars: [bar("a"), waits] }), plugin("beta", { bars: [bar("b")] })]);
+      withBars("doc", "f-1", { doc: "f-1" }, failWith, open);
+      await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+      return ids(open.mock.calls[0][0]);
+    };
+
+    it("shows it only where Rust says it goes, asked only of who has one", async () => {
+      rust.met = vi.fn(() => Promise.resolve({ alpha: ["send"] }));
+      expect(await opened()).toEqual(["a", "send", "b"]);
+      expect(rust.met).toHaveBeenCalledWith({ at: "doc", id: "f-1", plugins: ["alpha"] });
+    });
+
+    it("leaves out that one alone where it does not go, or nobody can tell", async () => {
+      rust.met = () => Promise.resolve({ alpha: [] });
+      expect(await opened()).toEqual(["a", "b"]);
+      open.mockReset();
+      rust.met = () => Promise.reject(new Error("gone"));
+      expect(await opened()).toEqual(["a", "b"]);
+    });
+
+    it("asks Rust for one that waits for how its mirror stands", async () => {
+      rust.sees = () => Promise.resolve(seen({ alpha: "doc" }));
+      rust.met = vi.fn(() => Promise.resolve({ alpha: ["resume"] }));
+      const resume = bar("resume", { when: { mirror: "paused" } as never });
+      setOpen([plugin("alpha", { bars: [resume] })]);
+      withBars("doc", "f-1", { doc: "f-1" }, failWith, open);
+      await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+      expect(rust.met).toHaveBeenCalledWith({ at: "doc", id: "f-1", plugins: ["alpha"] });
+      expect(ids(open.mock.calls[0][0])).toEqual(["resume"]);
+    });
+
+    it("opens with the others when only that answer is late", async () => {
+      vi.useFakeTimers();
+      try {
+        rust.met = () => new Promise(() => {});
+        rust.sees = () => Promise.resolve(seen({ alpha: "doc", beta: "doc" }));
+        setOpen([
+          plugin("alpha", { bars: [bar("a"), waits] }),
+          plugin("beta", { bars: [bar("b")] }),
+        ]);
+        withBars("doc", "f-1", { doc: "f-1" }, failWith, open);
+        await vi.advanceTimersByTimeAsync(SEEN_WITHIN_MS);
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(ids(open.mock.calls[0][0])).toEqual(["a", "b"]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it("still opens, without theirs, when Rust does not answer for it", async () => {

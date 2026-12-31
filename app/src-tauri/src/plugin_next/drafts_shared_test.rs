@@ -679,7 +679,7 @@ fn a_page_that_types_through_its_save_keeps_what_another_wrote_though_it_is_told
     assert!(doc_written_and_cut(&room, &who, &draft));
     let during = mine.replace("mine", "mine and more");
     hold_of(&room, PAGE, &doc, (&during, &print), Some(&draft));
-    room.at(&who, PAGE, |desk| desk.landed(&sent));
+    room.at(&who, PAGE, |desk| desk.landed(&sent, None));
     let told = room.print(&doc);
     room.drafts.read_again(&key_of(&who), PAGE.name, &told);
 

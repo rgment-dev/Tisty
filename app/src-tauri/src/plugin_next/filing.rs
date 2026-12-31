@@ -1,9 +1,11 @@
 use serde_json::Value;
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::tongues::TRANSLATION_KEY;
+use tisty_core::api::syncing::agents;
 use tisty_core::api::tasks::task_docs;
 use tisty_core::event::Said;
 use tisty_markdown::front::{self, Put};
+use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::filing::{DocsSetFields, FieldsOf, Header};
 use tisty_plugin::calls::things::{FieldValue, Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Refused, read};
@@ -11,11 +13,13 @@ use tisty_plugin::calls::{Fault, Refused, read};
 use super::Asked;
 use crate::plugin_bridge::json;
 use crate::plugin_docs::many::{self, Rewritten, Wanted};
+use crate::plugin_docs::{SHOWN_FIRST, shown_first, told_to_agents};
 use crate::plugin_undo::{Did, Done, offer};
 use crate::to_window::wrote_in;
 
+mod entries;
 mod folders;
-mod moving;
+pub mod moving;
 
 const OPENS: &str = "docs.organize";
 
@@ -44,6 +48,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         "docs.setFields" => fields(asked),
         "docs.move" => moving::answer(asked),
         "docs.createFolder" => folders::answer(asked),
+        "docs.removeEntries" => entries::answer(asked),
         _ => Err(Refused::Unknown.into()),
     }
 }
@@ -64,7 +69,18 @@ fn fields(asked: &Asked<'_>) -> Result<Value, Fault> {
     let items: Vec<FieldsOf> = items.into_iter().collect();
     let only_try = r#try.0 == Some(true);
     let session = asked.app.state::<std::sync::Mutex<crate::Session>>();
-    let all = fielded(&session, asked.record, &items, only_try, asked.stopped)?;
+    let all = match fielded(&session, asked.record, &items, only_try, asked.stopped) {
+        Err(why)
+            if only_try
+                && why
+                    .reason
+                    .as_ref()
+                    .is_some_and(|one| one.code == SHOWN_FIRST) =>
+        {
+            return tried(asked, &session);
+        }
+        all => all?,
+    };
     let changed: Vec<Rewritten> = match only_try {
         true => Vec::new(),
         false => all.iter().filter(|one| one.changed()).cloned().collect(),
@@ -83,6 +99,26 @@ fn fields(asked: &Asked<'_>) -> Result<Value, Fault> {
         Ok(())
     });
     Ok(json(&told(&all, only_try)?)?)
+}
+
+/// What the person would be asked, told to the plugin: the documents, and of the files only those in places it sees.
+fn tried(asked: &Asked<'_>, session: &std::sync::Mutex<crate::Session>) -> Result<Value, Fault> {
+    let method = Method::Next(asked.door);
+    let foretold =
+        crate::plugin_agents::write::foretold(session, asked.record, method, asked.args)?;
+    let mut things = docs_told(foretold.docs.into_iter())?;
+    let seen = crate::plugin_placed::seen_among(asked.app, asked.label, asked.record, &foretold.at);
+    for (place, file) in seen {
+        things.push(thing_of(
+            serde_json::json!({ "place": place, "file": file }),
+        )?);
+    }
+    Ok(json(&Settled {
+        answer: Outcome::Done,
+        things,
+        print: None,
+        review: None,
+    })?)
 }
 
 fn told(all: &[Rewritten], only_try: bool) -> Result<Settled, Fault> {
@@ -120,12 +156,32 @@ fn fielded(
 }
 
 fn changed_in(was: &str, asked: &FieldsOf) -> Result<String, Fault> {
+    changed_with(was, asked, None)
+}
+
+/// A field an assistant is told of, by its name, and what it is to say.
+pub type Tells<'a> = (&'a str, Option<&'a FieldValue>);
+
+/// Puts in a document for an assistant what is told to it, when the person is shown it first.
+pub type Telling<'a> = &'a dyn Fn(&str, Header, &[Tells<'_>]) -> Result<String, Fault>;
+
+pub fn changed_with(
+    was: &str,
+    asked: &FieldsOf,
+    telling: Option<Telling<'_>>,
+) -> Result<String, Fault> {
     let at = match asked.header.0.unwrap_or_default() {
         Header::Document => 0,
         Header::Words => front::inner(was).ok_or_else(|| Fault::invalid("header"))?,
     };
     let (before, mut text) = (&was[..at], was[at..].to_owned());
+    let for_agents = agents::claimed(was);
+    let mut tells: Vec<Tells<'_>> = Vec::new();
     for (name, said) in asked.fields.0.iter().flat_map(|all| &all.0) {
+        if for_agents && told_to_agents(name) {
+            tells.push((name, said.as_ref()));
+            continue;
+        }
         if not_a_plugins(name) {
             return Err(Fault::invalid(name));
         }
@@ -147,7 +203,13 @@ fn changed_in(was: &str, asked: &FieldsOf) -> Result<String, Fault> {
     if said_of_it(was) != said_of_it(&text) {
         return Err(Refused::Unfit.into());
     }
-    Ok(text)
+    // What another program obeys goes out only as the person wrote it or read it, whatever the field.
+    let obeyed = for_agents && (!tells.is_empty() || text != was);
+    match telling {
+        None if obeyed => Err(shown_first()),
+        Some(put) if !tells.is_empty() => put(&text, asked.header.0.unwrap_or_default(), &tells),
+        _ => Ok(text),
+    }
 }
 
 fn same_fields(is: Option<Vec<(String, Put)>>, mut wanted: Vec<(String, Put)>) -> bool {

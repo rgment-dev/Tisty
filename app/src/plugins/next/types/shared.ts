@@ -163,10 +163,7 @@ export interface Filter {
    * The fields that tell which document goes before the others of its group. It leaves none out.
    */
   readonly head?: Readonly<Record<string, string | readonly string[]>>;
-  /**
-   * Any of these types, as the manifest that declares each names it, or diary, ideas and doc for
-   * Tisty's own.
-   */
+  /** Any of these types, as docs.get tells each in kind. */
   readonly kinds?: readonly string[];
   /** Whether only those first kept in Tisty on this computer, wherever they are now. */
   readonly madeHere?: boolean;
@@ -243,9 +240,9 @@ export interface Settled {
 }
 
 /**
- * One thing of the person's or of the plugin's. Every call of 1.1 takes and gives things this same
- * way, and says which ones it takes. Naming one gives no right over it: a call never hands over
- * what the plugin could not read by itself.
+ * One thing of the person's or of the plugin's. A call that takes any of several kinds of thing
+ * takes them this way, and says which; one that takes a single kind asks for its id alone. Naming
+ * one gives no right over it: a call never hands over what the plugin could not read by itself.
  */
 export type Thing =
   /** A document, or one entry of it. */
@@ -379,7 +376,7 @@ export type Thing =
     }
   /** A conversation with an agent. */
   | {
-      /** The conversation, as talks.list names it. */
+      /** The conversation, by its id. */
       readonly talk: string;
       readonly doc?: never;
       readonly entry?: never;

@@ -25,6 +25,7 @@ pub mod clashes;
 mod dropping;
 pub mod here;
 pub mod in_settings;
+pub mod kept;
 pub(super) mod list;
 pub mod pausing;
 mod running;

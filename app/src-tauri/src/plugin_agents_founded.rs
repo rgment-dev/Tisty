@@ -1,0 +1,256 @@
+use std::path::PathBuf;
+
+use tisty_core::api::documents::docs;
+use tisty_core::api::mcp::agent::secret_in;
+use tisty_core::api::syncing::agents::{self, Card, Kind, Ledger};
+use tisty_core::model::FolderId;
+use tisty_markdown::front;
+use tisty_plugin::bridge::ADD;
+use tisty_plugin::calls::docs::{DocsAppend, DocsCreate};
+use tisty_plugin::calls::{Cause, Fault};
+
+use super::super::header::Header;
+use super::super::hooks::{known_agent, misread};
+use super::worded::{Beyond, THIS_COMPUTER, headers, hides, same_place, same_skill};
+use super::{Aside, Change, Desk, Left, Wish, Written, assistant_of, made_by};
+use crate::Session;
+use crate::answers::agent_docs::global_made;
+use crate::answers::agents_draft::{Drafts, UNMADE};
+use crate::answers::agents_foreseen::{self as foreseeing, Touched};
+use crate::answers::agents_homes::Rooms;
+use crate::answers::agents_sync::{bodies, root_of};
+use crate::answers::{agent_skills, papers};
+use crate::plugin_bridge::{Refused, own_kinds};
+use crate::plugin_docs::body;
+use crate::plugin_docs::many::{self, Wanted};
+use crate::wiring::agents::Homes;
+
+fn is_global_rule(card: &Card) -> bool {
+    card.level == agents::GLOBAL && card.kind == Kind::Rule
+}
+
+fn leaf_of(card: &Card) -> &str {
+    card.name.rsplit('/').next().unwrap_or(&card.name)
+}
+
+impl Desk<'_> {
+    /// A new document that an assistant obeys, told by its header: Tisty names no kind of it to the plugin.
+    pub(super) fn founded(&self, wish: Wish, asked: DocsCreate) -> Result<Option<Change>, Fault> {
+        let text = self.here_named(&docs::settled(body(&asked.text)?));
+        let card = self.new_card(&text)?;
+        let folder = asked.folder.0.map(|at| at.0);
+        let drafts = Drafts::over(self.session);
+        let drafts = match folder {
+            Some(at) => {
+                self.takes_in(at, &card)?;
+                drafts.made(&text, at)
+            }
+            None if card.computer.is_some() => {
+                let (into, ops) = self.room_here(&card.level, ADD)?;
+                drafts.told(ops).made(&text, into)
+            }
+            None => drafts.made(&text, self.globals_by(ADD)?),
+        };
+        // Their yes to a rule for all of them is also the one to apply it here.
+        let mut ledger = self.ledger.clone();
+        if is_global_rule(&card) {
+            ledger.take_rule(UNMADE, true);
+        }
+        let one = foreseeing::drafted(self.session, self.homes, &ledger, &drafts);
+        let of_it = |one: &&Aside| one.files.iter().any(|file| file == UNMADE);
+        let mut places = one.aside.iter().filter(of_it);
+        if places.any(|one| one.why == Left::Asks) {
+            return Err(Refused::Unfit.into());
+        }
+        let untouched = self.untouched(&one, &[UNMADE]);
+        let title = agents::shown(&text).map(|one| one.label);
+        let mut change = self.over_files(wish, title, whom(&card)?, one)?;
+        change.untouched = untouched;
+        change.everywhere = card.computer.is_none();
+        change.beyond = Some(Beyond::Founds { text, folder });
+        Ok(Some(change))
+    }
+
+    /// More words at the end of one the person approved: never of what runs, nor of what an assistant remembers.
+    pub(super) fn added(&self, wish: Wish, asked: &DocsAppend) -> Result<Option<Change>, Fault> {
+        let more = body(&asked.text)?;
+        let wanted = [Wanted {
+            id: asked.id.as_str(),
+            print: None,
+            make: Box::new(|was| Ok(docs::appended(was, more))),
+        }];
+        let all = many::to_show(self.session, self.record, ADD, &wanted)?;
+        let [one] = all.as_slice() else {
+            return Err(Refused::Failed.into());
+        };
+        let card = Card::of(&one.was).ok_or(Refused::Unfit)?;
+        self.stands(&one.file)?;
+        if !matches!(card.kind, Kind::Rule | Kind::Skill)
+            || headers(&one.was) != headers(&one.whole)
+        {
+            return Err(Refused::Unfit.into());
+        }
+        if secret_in(more.as_bytes()).is_some() || hides(&one.was, &one.whole) {
+            return Err(Refused::For(Cause::Secret).into());
+        }
+        agents::rendered(&one.whole).map_err(|_| Refused::Unfit)?;
+        let expected = self.expected(&Drafts::over(self.session).rewritten(&one.file, &one.whole));
+        let untouched = self.untouched(&expected, &[&one.file]);
+        let title = Some(self.called(&one.file));
+        let mut change = self.over_files(wish, title, whom(&card)?, expected)?;
+        change.untouched = untouched;
+        change.everywhere = card.computer.is_none();
+        change.docs = all;
+        change.beyond = Some(Beyond::Adds);
+        Ok(Some(change))
+    }
+
+    /// This computer by its id, where the header asks for the one it is written on. The words keep theirs.
+    fn here_named(&self, text: &str) -> String {
+        let me = &self.session.store.device().0;
+        let own = front::span(text).map_or(0, |at| at.end);
+        let (header, words) = text.split_at(own);
+        [&header.replace(THIS_COMPUTER, me), words].concat()
+    }
+
+    fn new_card(&self, text: &str) -> Result<Card, Fault> {
+        let card = Card::of(text).ok_or(Refused::Unfit)?;
+        let mine = card
+            .computer
+            .as_ref()
+            .is_none_or(|one| one == self.session.store.device());
+        let fits = mine
+            && own_kinds(text, &self.record.id)
+            && card.kind != Kind::Memory
+            && agents::new_name(&card.name);
+        if !fits {
+            return Err(Refused::Unfit.into());
+        }
+        if secret_in(text.as_bytes()).is_some() {
+            return Err(Refused::For(Cause::Secret).into());
+        }
+        let script = agents::rendered(text).map_err(|_| Refused::Unfit)?;
+        let there: Vec<Card> = bodies(self.session)
+            .iter()
+            .filter_map(|(_, body)| Card::of(body))
+            .collect();
+        if there.iter().any(|one| same_place(one, &card)) {
+            return Err(Refused::Unfit.into());
+        }
+        match card.kind {
+            Kind::Skill => self.of_a_skill(text, &card, &there)?,
+            Kind::Hook => {
+                let known = |one: &agents::Trigger| one.agents.iter().all(|id| known_agent(id));
+                let script = String::from_utf8_lossy(&script);
+                if !card.trigger.as_ref().is_some_and(known) || misread(&card.name, &script) {
+                    return Err(Refused::Unfit.into());
+                }
+            }
+            _ => {
+                assistant_of(&card.level)?;
+                self.awake(&card.level)?;
+            }
+        }
+        Ok(card)
+    }
+
+    /// The file that says what a skill is comes first, and any other only beside it.
+    fn of_a_skill(&self, text: &str, card: &Card, there: &[Card]) -> Result<(), Fault> {
+        if !agent_skills::whom_fits(&card.level) {
+            return Err(Refused::Unfit.into());
+        }
+        self.awake(&card.level)?;
+        let mut same = there.iter().filter(|one| same_skill(one, card)).peekable();
+        if !leaf_of(card).eq_ignore_ascii_case(agent_skills::SKILL_FILE) {
+            let beside = same.peek().is_some() && same.all(|one| one.level == card.level);
+            return match beside {
+                true => Ok(()),
+                false => Err(Refused::Unfit.into()),
+            };
+        }
+        let name = agents::skill_of(&card.name);
+        if same.peek().is_some() || super::own(name) || !agent_skills::name_fits(name) {
+            return Err(Refused::Unfit.into());
+        }
+        let inner = front::inner(text).map_or("", |at| &text[at..]);
+        let fields = front::fields(inner);
+        let says = |key: &str| {
+            let mut all = fields
+                .iter()
+                .filter(|one| one.key.eq_ignore_ascii_case(key));
+            all.next().and_then(|one| one.values.first()).cloned()
+        };
+        let (named, about) = (says("name"), says("description"));
+        if named.as_deref() != Some(name) || about.is_none() {
+            return Err(Refused::Unfit.into());
+        }
+        Header::of_words(named, about)
+            .over(self.record, card, text)
+            .map(|_| ())
+            .map_err(|fault| match fault.why {
+                Refused::Invalid => Refused::Unfit.into(),
+                _ => fault,
+            })
+    }
+
+    /// A folder the plugin names has to be one of assistants, for the same computer the header says.
+    fn takes_in(&self, at: FolderId, card: &Card) -> Result<(), Refused> {
+        let state = &self.session.state;
+        if !agents::holds_folder(state, at) {
+            return Err(Refused::Unfit);
+        }
+        made_by(state, self.record, at, ADD)?;
+        let same = agents::computer_of(state, Some(at)) == card.computer;
+        match same && !agents::roots(state).contains(&at) {
+            true => Ok(()),
+            false => Err(Refused::Unfit),
+        }
+    }
+}
+
+fn whom(card: &Card) -> Result<Option<String>, Refused> {
+    match card.kind {
+        Kind::Hook => Ok(None),
+        _ => assistant_of(&card.level),
+    }
+}
+
+/// It is the person who makes it, with their yes: made by a plugin, no assistant would read it.
+pub(super) fn made(
+    session: &mut Session,
+    homes: &Homes,
+    here: &str,
+    (text, folder): (&str, Option<FolderId>),
+    shown: &[Touched],
+) -> Result<Written, Refused> {
+    let card = Card::of(text).ok_or(Refused::Failed)?;
+    let folder = match folder {
+        Some(at) => at,
+        None if card.computer.is_none() => global_made(session).map_err(|_| Refused::Failed)?,
+        None => {
+            let root = root_of(&session.state).ok_or(Refused::Failed)?;
+            let mut rooms = Rooms::of(&session.state, root, session.store.device());
+            let into = rooms.of_assistant(&session.state, &card.level);
+            if !rooms.ops.is_empty() {
+                session.commit_all(rooms.ops).map_err(|_| Refused::Failed)?;
+            }
+            into
+        }
+    };
+    let made = papers::made_with(session, Some(folder), None, text).map_err(|_| Refused::Failed)?;
+    if is_global_rule(&card) {
+        let mut ledger = Ledger::open(session.paths.data(), here);
+        ledger.take_rule(&made.id, true);
+        // It is made by now, so failing here would make whoever tries again make another.
+        let _ = ledger.keep(session.paths.data());
+    }
+    let left: Vec<PathBuf> = foreseeing::caught_up(session, homes, here, shown);
+    Ok(Written {
+        id: Some(made.id),
+        left: left
+            .iter()
+            .map(|at| at.to_string_lossy().into_owned())
+            .collect(),
+        print: Some(docs::print_of_text(text)),
+    })
+}

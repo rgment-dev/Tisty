@@ -30,11 +30,16 @@ pub fn to(record: &Installed, method: Method, mut said: Value) -> Value {
             }
         }
         Method::DocsUpdate
-        | Method::DocsAppend
         | Method::DocsAddEntry
-        | Method::DocsCreate
         | Method::DocsUnflag
         | Method::DocsUpdateEntry => without(&mut said, &["entry"]),
+        Method::DocsAppend | Method::DocsCreate => without(&mut said, &["answer", "entry"]),
+        Method::DocsListFolders => {
+            for folder in each(&mut said, "items") {
+                without(folder, &["computer"]);
+            }
+        }
+        Method::DocsMoveEntry => without(&mut said, &["entry", "print"]),
         _ => {}
     }
     said

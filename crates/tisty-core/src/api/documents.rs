@@ -32,10 +32,13 @@ pub mod doubled {
 pub mod entries {
     pub use crate::entries::{By, Entry, Piece, PieceKind, bytes, entries};
     pub use crate::entries_changed::{
-        At, Changed, Unchanged, changed, corrected, shown, shown_words, without, without_words,
+        At, Changed, Unchanged, changed, corrected, put, shown, shown_words, without,
+        without_words, words, woven,
     };
+    pub use crate::entries_placed::{From, New, Placed, Unplaced, added, back, moved, taken};
     pub use crate::entry_names::{
-        Led, Named, Names, Reading, Seen, is_id, keep, named, seen, telling,
+        Known, Led, Named, Names, Reading, Seen, is_id, keep, named, place_of, print_at, seen,
+        telling, telling_known,
     };
 }
 

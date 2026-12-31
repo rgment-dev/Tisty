@@ -74,15 +74,15 @@ fn led<'a>(
     Ok(Led { to, kept, whole })
 }
 
-/// Whether nobody but the person wrote what the document says now. What nobody can tell, they did not.
+/// Whether the person typed in Tisty all the document says now. What nobody can tell, or came through a plugin, they did not.
 /// The page of a task opens with the words of the task, which anyone may have written.
-fn by_the_person(kept: &Kept, whole: &str, theirs: &dyn Fn(&Hand) -> bool) -> bool {
+fn by_the_person(kept: &Kept, whole: &str) -> bool {
     !kept.guest
         && !kept.talked
         && kept.task_of.is_none()
         && kept.step_of.is_none()
         && kept.print.as_deref() == Some(print_of_text(whole).as_str())
-        && kept.hands.iter().all(theirs)
+        && kept.hands.is_empty()
 }
 
 /// Whose words the link stands in, as far as the plugin that asks is told apart.
@@ -247,9 +247,7 @@ fn followed(
     let Aimed::To(to) = to else {
         return Err(Refused::Missing.into());
     };
-    let theirs = by_the_person(kept, &whole, &|hand| {
-        crate::plugin_docs::persons(&approved, hand)
-    });
+    let theirs = by_the_person(kept, &whole);
     if let Some(doc) = address::doc_asked(&to) {
         crate::viewing::to_doc(app, doc);
         return Ok(());
