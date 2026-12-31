@@ -106,7 +106,7 @@ fn tried(asked: &Asked<'_>, session: &std::sync::Mutex<crate::Session>) -> Resul
     let foretold =
         crate::plugin_agents::write::foretold(session, asked.record, method, asked.args)?;
     let mut things = docs_told(foretold.docs.into_iter())?;
-    let seen = crate::plugins::kept::placed::seen_among(
+    let seen = crate::plugins::kept::placed::seen::seen_among(
         asked.app,
         asked.label,
         asked.record,

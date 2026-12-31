@@ -4,9 +4,9 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
-use tisty_plugin::bridge::{LINKED, Method, holds};
+use tisty_plugin::bridge::{Fits, LINKED, Method, holds, missing, still};
 pub use tisty_plugin::calls::{Ask, By, Lacks};
-use tisty_plugin::record::{Grant, Installed};
+use tisty_plugin::record::Installed;
 use tisty_plugin::targets::{self, Bases};
 
 use super::Refused;
@@ -14,8 +14,6 @@ use crate::platform::{Current, Distros, FolderGuard, Guard};
 use crate::wiring::places::Os;
 
 const ASKED: &str = "folders-asked.json";
-
-type Fits<'a> = &'a dyn Fn(&Grant) -> bool;
 
 pub fn person(record: &Installed, method: Method) -> Option<Lacks> {
     person_of(record, method, &|_| true)
@@ -52,42 +50,14 @@ pub fn person_of(record: &Installed, method: Method, fits: Fits<'_>) -> Option<L
     })
 }
 
-/// Off for a no of the person, or because nobody has asked them yet.
-fn still(record: &Installed, permission: Option<&str>, fits: Fits<'_>) -> Ask {
-    let mut off = record.off().into_iter().filter(|one| fits(one));
-    match off.any(|one| Some(&*one.id) == permission && record.is_unasked(one)) {
-        true => Ask::Now,
-        false => Ask::Settings,
-    }
-}
-
 /// What a call that needs one more permission than its own says when that one is missing.
 pub fn of(record: &Installed, permission: &'static str) -> Refused {
     Refused::Lacks(missing(record, permission))
 }
 
-pub fn missing(record: &Installed, permission: &'static str) -> Lacks {
-    missing_of(record, permission, &|_| true)
-}
-
 pub fn gives(record: &Installed, permission: &str, fits: Fits<'_>) -> bool {
     let mut all = record.granted.iter().filter(|one| one.id == permission);
     all.any(|one| record.within_ceiling(one) && fits(one))
-}
-
-pub fn missing_of(record: &Installed, permission: &'static str, fits: Fits<'_>) -> Lacks {
-    let off = record
-        .off()
-        .iter()
-        .any(|off| off.id == permission && fits(off));
-    Lacks {
-        by: By::Person,
-        permission,
-        ask: match off {
-            true => still(record, Some(permission), fits),
-            false => Ask::Never,
-        },
-    }
 }
 
 pub fn nowhere(method: Method) -> Option<Lacks> {

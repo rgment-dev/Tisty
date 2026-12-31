@@ -141,7 +141,7 @@ fn reading_what_the_settings_sync_through_leaves_them_as_they_were() {
 fn the_storage_of_the_window_is_tistys_under_the_name_the_app_is_built_with() {
     use tisty_platform::Folders;
     let built: serde_json::Value =
-        serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        serde_json::from_str(include_str!("../../../tauri.conf.json")).unwrap();
     assert_eq!(built["identifier"], APP);
 
     let own = OwnFolders::default();

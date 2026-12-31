@@ -106,5 +106,5 @@ pub fn settled(at: &Path) -> PathBuf {
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_own_folders_test.rs"]
+#[path = "own_folders_test.rs"]
 mod tests;

@@ -4,6 +4,7 @@ use tisty_plugin::calls::{Fault, Refused, json, read};
 
 use super::Asked;
 use crate::plugin_files;
+use crate::plugins::asking;
 use crate::plugins::kept::placed;
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
@@ -11,7 +12,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         // What the person is shown: the window asks them with it, and the plugin is told only what they chose.
         "places.ask" => {
             let args = read::<PlacesAsk>(asked.args)?;
-            Ok(json(&placed::ask(
+            Ok(json(&asking::placed::ask(
                 asked.app,
                 asked.label,
                 asked.record,

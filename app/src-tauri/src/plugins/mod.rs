@@ -1,3 +1,5 @@
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod asking;
 pub(crate) mod door;
 pub(crate) mod kept;
 pub(crate) mod running;

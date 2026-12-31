@@ -148,9 +148,9 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::plugins::sites::plugin_sites,
         answers::plugins::sites::plugin_site_withdraw,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_site_sheet::plugin_site_look,
+        crate::plugins::asking::site::plugin_site_look,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_site_sheet::plugin_site_yes,
+        crate::plugins::asking::site::plugin_site_yes,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugins::running::given_sites::plugin_given_sites,
         #[cfg(tisty_flag = "plugin_api_next")]
@@ -294,19 +294,19 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::mirror::yeses::waiting_let,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugins::kept::placed::plugin_placed,
+        crate::plugins::running::placed::plugin_placed,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugins::kept::placed::plugin_placed_at,
+        crate::plugins::running::placed::plugin_placed_at,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugins::kept::placed::plugin_placed_forget,
+        crate::plugins::running::placed::plugin_placed_forget,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugins::kept::placed::plugin_placed_page_gone,
+        crate::plugins::running::placed::plugin_placed_page_gone,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugins::kept::placed::plugin_placed_pick,
+        crate::plugins::asking::placed::plugin_placed_pick,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugins::kept::placed::plugin_placed_show,
+        crate::plugins::running::placed::plugin_placed_show,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugins::kept::placed::plugin_placed_yes,
+        crate::plugins::running::placed::plugin_placed_yes,
         plugin_copy::plugin_copy,
         plugin_cards::plugin_card,
         plugin_cards::plugin_card_place,

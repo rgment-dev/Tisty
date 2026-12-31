@@ -1,3 +1,4 @@
+use crate::calls::{Ask, By, Lacks};
 use crate::family::{self, Door};
 use crate::manifest::{DIARY, Reach, Root};
 use crate::record::{Grant, Installed};
@@ -561,6 +562,37 @@ pub fn holds(record: &Installed, permission: &str) -> bool {
 /// Whether the person lets it talk with an agent.
 pub fn may_talk(record: &Installed) -> bool {
     holds(record, "talks.open")
+}
+
+/// Which of the times a manifest asks for one permission count.
+pub type Fits<'a> = &'a dyn Fn(&Grant) -> bool;
+
+pub fn missing(record: &Installed, permission: &'static str) -> Lacks {
+    missing_of(record, permission, &|_| true)
+}
+
+pub fn missing_of(record: &Installed, permission: &'static str, fits: Fits<'_>) -> Lacks {
+    let off = record
+        .off()
+        .iter()
+        .any(|off| off.id == permission && fits(off));
+    Lacks {
+        by: By::Person,
+        permission,
+        ask: match off {
+            true => still(record, Some(permission), fits),
+            false => Ask::Never,
+        },
+    }
+}
+
+/// Off for a no of the person, or because nobody has asked them yet.
+pub fn still(record: &Installed, permission: Option<&str>, fits: Fits<'_>) -> Ask {
+    let mut off = record.off().into_iter().filter(|one| fits(one));
+    match off.any(|one| Some(&*one.id) == permission && record.is_unasked(one)) {
+        true => Ask::Now,
+        false => Ask::Settings,
+    }
 }
 
 /// Whether a permission was granted with no folder to hold it to, as what is outside Tisty takes.

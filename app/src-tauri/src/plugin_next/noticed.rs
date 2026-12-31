@@ -18,8 +18,8 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::targets::inside;
 
 use crate::platform::{Current, Distros};
-use crate::plugin_bridge::own_folders::OwnFolders;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::own_folders::OwnFolders;
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::standing::{Here, on_this_computer};
 use crate::to_window::{PlacesTold, ToWindow};

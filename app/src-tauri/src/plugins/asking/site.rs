@@ -336,5 +336,5 @@ pub fn plugin_site_yes(
 }
 
 #[cfg(test)]
-#[path = "plugin_site_sheet_test.rs"]
+#[path = "site_test.rs"]
 mod tests;

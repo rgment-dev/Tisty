@@ -67,6 +67,11 @@ impl Kept {
     }
 }
 
+/// What is said of the passwords of a place is kept under this.
+pub fn source_of(place: &str) -> String {
+    format!("place {place}")
+}
+
 const fn lets_through(word: Word) -> u8 {
     match word {
         Word::LeftOut => 0,

@@ -14,7 +14,7 @@ use tisty_core::api::links::{brainsty, links};
 use tisty_core::api::sharing::veiled::Hides;
 use tisty_core::model::{DocId, Kept as Doc, Task};
 use tisty_core::state::State;
-use tisty_plugin::bridge::holds;
+use tisty_plugin::bridge::{holds, missing};
 use tisty_plugin::calls::files::FileForm;
 use tisty_plugin::calls::things::{Inside, Thing};
 use tisty_plugin::calls::{Fault, Listed, Refused};
@@ -27,7 +27,7 @@ use crate::finding::{changed_at, where_it_lies};
 use crate::plugin_bridge::cards::folder_reached;
 use crate::plugin_bridge::files::shared_shut;
 use crate::plugin_bridge::hidden::hidden;
-use crate::plugin_bridge::{Sight, caught_up, lacks, sight};
+use crate::plugin_bridge::{Sight, caught_up, sight};
 use crate::plugins::kept::found::folders_up;
 use crate::plugins::kept::synced::whose;
 use crate::{Session, held};
@@ -55,7 +55,7 @@ impl Kept<'_> {
     fn may(&self, permission: &'static str) -> Result<(), Refused> {
         match holds(self.record, permission) {
             true => Ok(()),
-            false => Err(Refused::Lacks(lacks::missing(self.record, permission))),
+            false => Err(Refused::Lacks(missing(self.record, permission))),
         }
     }
 
