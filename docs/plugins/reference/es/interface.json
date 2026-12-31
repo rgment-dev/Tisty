@@ -143,10 +143,20 @@
         "Indica el resultado final, no cada paso intermedio. Si el plugin aún no responde a un aviso, los siguientes del mismo tipo se reúnen en uno solo.",
         "Tisty abre la página `index` en segundo plano para dar el aviso. No lo hace si el plugin tiene vistas pero no tiene comandos, `trees`, `awake` ni ofrece compartir: en ese caso, solo se avisa a las vistas abiertas.",
         "Al abrirse, cada página debe leer sus datos una vez. Después basta con atender los avisos.",
-        "El plugin no recibe avisos de lo que no puede leer. Los de documentos y carpetas llegan solo si cambió alguno que puede leer."
+        "El plugin no recibe avisos de lo que no puede leer. Los de documentos y carpetas llegan solo si cambió alguno que puede leer.",
+        {
+          "since": "1.1.0",
+          "said": "Con `kind: \"docs\"`, `items` llega vacío y `more` es `true` cuando cambió una carpeta, se archivó o se recuperó algo, o cambiaron más de 200 documentos: vuelve a leer lo que muestras."
+        }
       ],
       "params": {
-        "items": "Tareas que cambiaron, entre las que el plugin puede leer. Si `kind` no es `tasks`, llega vacío; una versión posterior puede incluir ahí los cambios de otros tipos.",
+        "items": {
+          "said": "Tareas que cambiaron, entre las que el plugin puede leer. Si `kind` no es `tasks`, llega vacío; una versión posterior puede incluir ahí los cambios de otros tipos.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Con `kind: \"tasks\"`, las tareas que cambiaron; con `kind: \"docs\"`, los documentos. Solo los que el plugin puede leer. Con cualquier otro tipo llega vacío."
+          }
+        },
         "kind": "Tipo de elemento que cambió.",
         "more": "Indica si hubo más cambios de los que se nombran. Si es `true`, vuelve a leer todo lo que muestra el plugin."
       }
@@ -196,17 +206,43 @@
       "does": "Copia al portapapeles la ruta completa de un archivo del documento, para que la persona pueda abrirlo.",
       "notes": [
         "Requiere un clic o una tecla de la persona dentro de la tarjeta, como máximo un segundo antes. Cada acción permite una sola llamada.",
-        "El plugin nunca recibe la ruta completa. Donde el plugin ve `{home}`, Tisty copia la carpeta personal real."
+        "El plugin nunca recibe la ruta completa. Donde el plugin ve `{home}`, Tisty copia la carpeta personal real.",
+        {
+          "since": "1.1.0",
+          "said": "Con el tipo `place`, el plugin tiene que estar autorizado a leer ahí o a traer cosas desde ahí. Si no lo está, la respuesta es la misma que cuando no hay nada."
+        }
       ],
       "params": {
         "kind": "Tipo de elemento al que pertenece la ruta.",
-        "path": "Archivo cuya ruta se copia, tal como lo devuelve `agents.get` en `path`."
+        "path": "Archivo cuya ruta se copia, tal como lo devuelve `agents.get` en `path`.",
+        "place": {
+          "since": "1.1.0",
+          "said": "Con el tipo `place`, y solo con él: el lugar, como lo nombra `places.list`. `path` es entonces el archivo o la carpeta que está dentro, desde el lugar y con `/`, o `.` para el lugar mismo."
+        }
       },
       "errors": {
         "denied": "Falta uno de los dos permisos, la página no es una tarjeta, o no hubo un clic o una tecla reciente de la persona.",
-        "missing": "El documento no tiene ese archivo.",
-        "invalid": "`kind` no es uno de los valores admitidos, o `path` no es un texto.",
-        "failed": "No se pudo copiar al portapapeles."
+        "missing": {
+          "said": "El documento no tiene ese archivo.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El documento no tiene ese archivo o, con `place`, ahí no hay nada a lo que el plugin pueda llegar."
+          }
+        },
+        "invalid": {
+          "said": "`kind` no es uno de los valores admitidos, o `path` no es un texto.",
+          "later": {
+            "since": "1.1.0",
+            "said": "`kind` no es uno de los valores admitidos, `path` no es un texto, falta `place` con el tipo `place`, o se envió con otro tipo."
+          }
+        },
+        "failed": {
+          "said": "No se pudo copiar al portapapeles.",
+          "later": {
+            "since": "1.1.0",
+            "said": "No se pudo copiar al portapapeles, o Tisty no pudo revisar el lugar."
+          }
+        }
       }
     },
     "card.openMenu": {
@@ -214,18 +250,46 @@
       "notes": [
         "Requiere un clic o una tecla de la persona dentro de la tarjeta, como máximo un segundo antes. Cada acción permite una sola llamada.",
         "Tisty dibuja el menú, muestra el nombre del archivo y ejecuta lo que la persona elija. El menú nunca se abre fuera de la tarjeta.",
-        "La respuesta es siempre la misma: no indica qué eligió la persona ni si había opciones disponibles."
+        "La respuesta es siempre la misma: no indica qué eligió la persona ni si había opciones disponibles.",
+        {
+          "since": "1.1.0",
+          "said": "Con el tipo `place`, el plugin tiene que estar autorizado a leer ahí o a traer cosas desde ahí. Si no lo está, la respuesta es la misma que cuando no hay nada."
+        },
+        {
+          "since": "1.1.0",
+          "said": "Con `place`, el menú permite a la persona copiar la ruta y mostrarlo en su carpeta."
+        }
       ],
       "params": {
         "kind": "Tipo de elemento al que corresponde el menú.",
         "path": "Archivo al que corresponde el menú, tal como lo devuelve `agents.get` en `path`.",
         "x": "Distancia desde el borde izquierdo de la página hasta el menú, en píxeles. Por ejemplo, la posición del botón pulsado.",
-        "y": "Distancia desde el borde superior de la página hasta el menú, en píxeles."
+        "y": "Distancia desde el borde superior de la página hasta el menú, en píxeles.",
+        "place": {
+          "since": "1.1.0",
+          "said": "Con el tipo `place`, y solo con él: el lugar, como lo nombra `places.list`. `path` es entonces el archivo o la carpeta que está dentro, desde el lugar y con `/`, o `.` para el lugar mismo."
+        }
       },
       "errors": {
         "denied": "El plugin no puede mostrar una tarjeta, o no hubo un clic o una tecla reciente de la persona.",
-        "missing": "El documento no tiene ese archivo.",
-        "invalid": "`kind` no es uno de los valores admitidos, `path` no es un texto, o `x` o `y` no son números."
+        "missing": {
+          "said": "El documento no tiene ese archivo.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El documento no tiene ese archivo o, con `place`, ahí no hay nada a lo que el plugin pueda llegar."
+          }
+        },
+        "invalid": {
+          "said": "`kind` no es uno de los valores admitidos, `path` no es un texto, o `x` o `y` no son números.",
+          "later": {
+            "since": "1.1.0",
+            "said": "`kind` no es uno de los valores admitidos, `path` no es un texto, `x` o `y` no son números, falta `place` con el tipo `place`, o se envió con otro tipo."
+          }
+        },
+        "failed": {
+          "since": "1.1.0",
+          "said": "Tisty no pudo revisar el lugar."
+        }
       }
     },
     "card.resize": {
@@ -275,7 +339,11 @@
         "left": "Distancia en píxeles desde el borde izquierdo de la página hasta el botón del comando. Llega solo a la ventana de un bloque, con los botones que abren un menú.",
         "list": "Identificador de la lista sobre la que se ejecuta. Llega solo si el plugin puede leerla.",
         "task": "Identificador de la tarea sobre la que se ejecuta. Llega solo si el plugin puede leerla.",
-        "view": "Identificador de la vista del plugin, si el comando se eligió en el menú de su entrada en la barra lateral."
+        "view": "Identificador de la vista del plugin, si el comando se eligió en el menú de su entrada en la barra lateral.",
+        "under": {
+          "since": "1.1.0",
+          "said": "La carpeta sobre la que se ejecuta el comando, o la que contiene el documento sobre el que se ejecuta. Llega solo si el plugin puede leerla."
+        }
       },
       "errors": {
         "failed": "El plugin no pudo completar el comando."
@@ -373,7 +441,15 @@
         "pageOfTitle": "Título del documento al que pertenece esta página. Es `null` si no pertenece a ninguno o si el plugin no puede leerlo.",
         "title": "Título del documento, o `null` si no tiene título.",
         "today": "Fecha de hoy en el equipo de la persona, por ejemplo `2026-10-04`.",
-        "writable": "Indica si el plugin puede escribir ahora en el documento."
+        "writable": "Indica si el plugin puede escribir ahora en el documento.",
+        "current": {
+          "since": "1.1.0",
+          "said": "El día de la entrada que la persona escribiría ahora. Llega solo en la página del mes actual de un diario."
+        },
+        "parent": {
+          "since": "1.1.0",
+          "said": "El documento del que es página. No llega si no es página de ninguno que el plugin pueda leer."
+        }
       }
     },
     "sheet.hold": {
@@ -395,22 +471,54 @@
       }
     },
     "tree.show": {
-      "does": "Define las filas que muestra la carpeta de agentes en la barra lateral.",
+      "does": {
+        "said": "Define las filas que muestra la carpeta de agentes en la barra lateral.",
+        "later": {
+          "since": "1.1.0",
+          "said": "Define las filas que muestra una carpeta en la barra lateral: la de agentes o una que la persona hace que el plugin muestre."
+        }
+      },
       "notes": [
         "Tisty dibuja las filas con los textos del manifiesto. El plugin solo envía los nombres de agentes y de skills, y los de las opciones del botón +.",
         "Una fila que nombra algo que el plugin no puede leer, o que está fuera de la carpeta, se omite sin dar error. Los documentos que ninguna fila nombra aparecen al final, para que no quede ninguno oculto.",
         "Una fila `action` aparece solo mientras el plugin tiene el permiso `ui.commands`.",
         "Tisty guarda las últimas filas en este equipo y las muestra al abrirse, hasta que el plugin se desactiva, se elimina o se actualiza.",
-        "Solo un plugin muestra la carpeta a la vez: el oficial de Tisty, u otro si la persona lo eligió."
+        {
+          "said": "Solo un plugin muestra la carpeta a la vez: el oficial de Tisty, u otro si la persona lo eligió.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Solo un plugin muestra la carpeta de agentes a la vez: el oficial de Tisty, u otro si la persona lo eligió."
+          }
+        },
+        {
+          "since": "1.1.0",
+          "said": "Una fila `docs` representa los documentos de la carpeta que cumplen `where`: Tisty los lista, los agrupa según `by` y los ordena. No entran las páginas ni los archivados, y un documento que ya está en otra fila no se repite."
+        }
       ],
       "params": {
         "rows": "Todas las filas. Cada llamada reemplaza por completo las de la anterior.",
-        "tree": "Identificador que tienen estas filas en `trees` del manifiesto."
+        "tree": "Identificador que tienen estas filas en `trees` del manifiesto.",
+        "folder": {
+          "since": "1.1.0",
+          "said": "Solo para un `tree` cuya carpeta elige la persona: la carpeta donde van las filas. Tiene que ser una que la persona hace que el plugin muestre y que este pueda leer."
+        }
       },
       "errors": {
         "denied": "El plugin no tiene el permiso `ui.trees`.",
-        "missing": "El manifiesto no declara ese identificador en `trees`.",
-        "invalid": "Una fila usa algo que el manifiesto no declara, un documento o una carpeta aparece dos veces, una fila `action` se repite en un mismo nivel, o un nombre no cabe en una línea.",
+        "missing": {
+          "said": "El manifiesto no declara ese identificador en `trees`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El manifiesto no declara ese identificador en `trees`, o `folder` no es una que el plugin tenga y pueda leer."
+          }
+        },
+        "invalid": {
+          "said": "Una fila usa algo que el manifiesto no declara, un documento o una carpeta aparece dos veces, una fila `action` se repite en un mismo nivel, o un nombre no cabe en una línea.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Una fila usa algo que el manifiesto no declara, un documento o una carpeta aparece dos veces, una fila `action` se repite en un mismo nivel, un nombre no cabe en una línea, falta `folder` o ese `tree` no lo admite, o una fila `docs` no es válida: `where` con `parent` o con un filtro mal formado, o una `note` cuyo `from` no corresponde a su `{name}`."
+          }
+        },
         "too-big": "Hay demasiadas filas o niveles, o los datos ocupan demasiado.",
         "busy": "Se hicieron demasiadas llamadas en un segundo."
       }
@@ -552,20 +660,62 @@
       }
     },
     "TaskChange": {
-      "is": "Una tarea que cambió.",
+      "is": {
+        "said": "Una tarea que cambió.",
+        "later": {
+          "since": "1.1.0",
+          "said": "Una tarea o un documento que cambió."
+        }
+      },
       "fields": {
-        "change": "Cambio que tuvo la tarea.",
-        "id": "Identificador de la tarea."
+        "change": {
+          "said": "Cambio que tuvo la tarea.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Qué le pasó."
+          }
+        },
+        "id": {
+          "said": "Identificador de la tarea.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Identificador de la tarea o del documento."
+          }
+        }
       }
     },
     "Became": {
-      "is": "Cambio que tuvo una tarea, al comparar su estado anterior con el actual.",
+      "is": {
+        "said": "Cambio que tuvo una tarea, al comparar su estado anterior con el actual.",
+        "later": {
+          "since": "1.1.0",
+          "said": "Cambio que tuvo una tarea o un documento, al comparar su estado anterior con el actual."
+        }
+      },
       "values": {
-        "created": "Hay una tarea nueva que el plugin puede leer.",
-        "changed": "Cambió algún dato de la tarea. Hay que volver a leerla.",
+        "created": {
+          "said": "Hay una tarea nueva que el plugin puede leer.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Hay algo nuevo que el plugin puede leer."
+          }
+        },
+        "changed": {
+          "said": "Cambió algún dato de la tarea. Hay que volver a leerla.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Cambió algún dato. Hay que volver a leerlo."
+          }
+        },
         "closed": "La tarea se completó.",
         "reopened": "La tarea volvió a abrirse.",
-        "removed": "La tarea se eliminó, se ocultó, se descartó o quedó fuera de lo que el plugin puede leer. Tisty no indica cuál de estos casos ocurrió."
+        "removed": {
+          "said": "La tarea se eliminó, se ocultó, se descartó o quedó fuera de lo que el plugin puede leer. Tisty no indica cuál de estos casos ocurrió.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Se eliminó, se ocultó, se descartó o quedó fuera de lo que el plugin puede leer. Tisty no indica cuál de estos casos ocurrió."
+          }
+        }
       }
     },
     "EventKind": {
@@ -580,7 +730,13 @@
     "EventsChangedArgs": {
       "is": "Parámetros de `events.changed`.",
       "fields": {
-        "items": "Tareas que cambiaron, entre las que el plugin puede leer. Si `kind` no es `tasks`, llega vacío; una versión posterior puede incluir ahí los cambios de otros tipos.",
+        "items": {
+          "said": "Tareas que cambiaron, entre las que el plugin puede leer. Si `kind` no es `tasks`, llega vacío; una versión posterior puede incluir ahí los cambios de otros tipos.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Con `kind: \"tasks\"`, las tareas que cambiaron; con `kind: \"docs\"`, los documentos. Solo los que el plugin puede leer. Con cualquier otro tipo llega vacío."
+          }
+        },
         "kind": "Tipo de elemento que cambió.",
         "more": "Indica si hubo más cambios de los que se nombran. Si es `true`, vuelve a leer todo lo que muestra el plugin."
       }
@@ -618,7 +774,11 @@
       "is": "Parámetros de `card.copyPath`.",
       "fields": {
         "kind": "Tipo de elemento al que pertenece la ruta.",
-        "path": "Archivo cuya ruta se copia, tal como lo devuelve `agents.get` en `path`."
+        "path": "Archivo cuya ruta se copia, tal como lo devuelve `agents.get` en `path`.",
+        "place": {
+          "since": "1.1.0",
+          "said": "Con el tipo `place`, el lugar donde está la ruta."
+        }
       }
     },
     "CardOpenMenuArgs": {
@@ -627,7 +787,11 @@
         "kind": "Tipo de elemento al que corresponde el menú.",
         "path": "Archivo al que corresponde el menú, tal como lo devuelve `agents.get` en `path`.",
         "x": "Distancia desde el borde izquierdo de la página hasta el menú, en píxeles. Por ejemplo, la posición del botón pulsado.",
-        "y": "Distancia desde el borde superior de la página hasta el menú, en píxeles."
+        "y": "Distancia desde el borde superior de la página hasta el menú, en píxeles.",
+        "place": {
+          "since": "1.1.0",
+          "said": "Con el tipo `place`, el lugar al que corresponde el menú."
+        }
       }
     },
     "CardResizeArgs": {
@@ -659,7 +823,11 @@
         "left": "Distancia en píxeles desde el borde izquierdo de la página hasta el botón del comando. Llega solo a la ventana de un bloque, con los botones que abren un menú.",
         "list": "Identificador de la lista sobre la que se ejecuta. Llega solo si el plugin puede leerla.",
         "task": "Identificador de la tarea sobre la que se ejecuta. Llega solo si el plugin puede leerla.",
-        "view": "Identificador de la vista del plugin, si el comando se eligió en el menú de su entrada en la barra lateral."
+        "view": "Identificador de la vista del plugin, si el comando se eligió en el menú de su entrada en la barra lateral.",
+        "under": {
+          "since": "1.1.0",
+          "said": "La carpeta sobre la que se ejecuta, con su nombre, su color y su icono."
+        }
       }
     },
     "Hues": {
@@ -767,7 +935,15 @@
         "pageOfTitle": "Título del documento al que pertenece esta página. Es `null` si no pertenece a ninguno o si el plugin no puede leerlo.",
         "title": "Título del documento, o `null` si no tiene título.",
         "today": "Fecha de hoy en el equipo de la persona, por ejemplo `2026-10-04`.",
-        "writable": "Indica si el plugin puede escribir ahora en el documento."
+        "writable": "Indica si el plugin puede escribir ahora en el documento.",
+        "current": {
+          "since": "1.1.0",
+          "said": "El día de la entrada que la persona escribiría ahora. Llega solo en la página del mes actual de un diario."
+        },
+        "parent": {
+          "since": "1.1.0",
+          "said": "El documento del que es página. No llega si no es página de ninguno que el plugin pueda leer."
+        }
       }
     },
     "SheetHoldArgs": {
@@ -781,12 +957,56 @@
       "fields": {
         "add": "Botón + de la sección. Solo en filas `section`.",
         "id": "En `section`, identificador de una sección declarada en el manifiesto, sin repetirla en el mismo nivel. En `folder` y `doc`, identificador de una carpeta o un documento de la carpeta de agentes, una sola vez en todas las filas. En `action`, identificador de una acción declarada en el manifiesto, sin repetirla en el mismo nivel.",
-        "kind": "Tipo de fila: `section`, una sección del manifiesto; `folder`, una subcarpeta; `group`, varios documentos bajo el nombre de un agente o de una skill; `doc`, un documento; `action`, una fila con el título de una acción, que ejecuta su comando.",
+        "kind": {
+          "said": "Tipo de fila: `section`, una sección del manifiesto; `folder`, una subcarpeta; `group`, varios documentos bajo el nombre de un agente o de una skill; `doc`, un documento; `action`, una fila con el título de una acción, que ejecuta su comando.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Tipo de fila: `section`, una sección del manifiesto; `folder`, una subcarpeta; `group`, varios documentos bajo el nombre de un agente o de una skill; `doc`, un documento; `docs`, los documentos que cumplen un filtro; `action`, una fila con el título de una acción, que ejecuta su comando."
+          }
+        },
         "rows": "Filas que contiene. En `folder`, lo que la carpeta contiene y no se nombra aparece después, dibujado por Tisty.",
         "name": "Nombre de un agente o de una skill, en una línea. Si el grupo reúne los archivos de una sola skill, se puede plegar. Solo en filas `group`.",
-        "note": "Texto breve a la derecha. En una fila `group` con los archivos de una sola skill, reemplaza la cantidad de archivos. Solo en filas `doc`, `group` y `action`.",
-        "icon": "Icono del documento, uno de los que admite el manifiesto. Sin él, el que le da Tisty. Solo en filas `doc`.",
-        "state": "Identificador de un estado declarado en el manifiesto. En `doc`, si el documento cambia, Tisty lo muestra como no confirmado hasta la siguiente llamada a `tree.show`. Solo en filas `doc` y `action`."
+        "note": {
+          "said": "Texto breve a la derecha. En una fila `group` con los archivos de una sola skill, reemplaza la cantidad de archivos. Solo en filas `doc`, `group` y `action`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Texto breve a la derecha. En una fila `group` con los archivos de una sola skill, reemplaza la cantidad de archivos. En una fila `docs` va en cada documento. Solo en filas `doc`, `docs`, `group` y `action`."
+          }
+        },
+        "icon": {
+          "said": "Icono del documento, uno de los que admite el manifiesto. Sin él, el que le da Tisty. Solo en filas `doc`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Icono del documento, uno de los que admite el manifiesto. Sin él, el que le da Tisty. Solo en filas `doc` y `docs`."
+          }
+        },
+        "state": {
+          "said": "Identificador de un estado declarado en el manifiesto. En `doc`, si el documento cambia, Tisty lo muestra como no confirmado hasta la siguiente llamada a `tree.show`. Solo en filas `doc` y `action`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Identificador de un estado declarado en el manifiesto. En `docs`, la parte o el campo que dice qué estado tiene cada documento. En `doc`, si el documento cambia, Tisty lo muestra como no confirmado hasta la siguiente llamada a `tree.show`. Solo en filas `doc`, `docs` y `action`."
+          }
+        },
+        "where": {
+          "since": "1.1.0",
+          "said": "Qué documentos, entre los de la carpeta que el plugin puede leer. No admite `parent`. Solo en filas `docs`."
+        },
+        "by": {
+          "since": "1.1.0",
+          "said": "Hasta 3 partes o campos que dicen qué va junto, en un solo grupo que lleva el nombre del último. Un documento al que le falta uno queda fuera de los grupos. Solo en filas `docs`."
+        },
+        "first": {
+          "since": "1.1.0",
+          "said": "Hasta 100 valores de `by` que van primero. Solo en filas `docs`."
+        },
+        "names": {
+          "since": "1.1.0",
+          "said": "Hasta 100 nombres distintos para lo que dice una parte o un campo, en los nombres de los grupos y en las notas. Solo en filas `docs`."
+        },
+        "sort": {
+          "since": "1.1.0",
+          "said": "Cómo se ordenan los documentos en su grupo. Lo que diga `head` de `where` va primero. Solo en filas `docs`."
+        }
       }
     },
     "TreeAdd": {
@@ -814,7 +1034,11 @@
       "is": "Parámetros de `tree.show`.",
       "fields": {
         "rows": "Todas las filas. Cada llamada reemplaza por completo las de la anterior.",
-        "tree": "Identificador que tienen estas filas en `trees` del manifiesto."
+        "tree": "Identificador que tienen estas filas en `trees` del manifiesto.",
+        "folder": {
+          "since": "1.1.0",
+          "said": "La carpeta donde van las filas, cuando la elige la persona."
+        }
       }
     },
     "TextsDrawArgs": {
@@ -844,6 +1068,44 @@
       "is": "Parámetros de `view.changed`.",
       "fields": {
         "near": "La tarea o el documento abierto ahora, o nada."
+      }
+    },
+    "TreeNoteOf": {
+      "since": "1.1.0",
+      "is": "El texto breve a la derecha de cada documento de una fila `docs`.",
+      "fields": {
+        "id": "Identificador de una nota declarada en `trees` en el manifiesto.",
+        "from": "La parte o el campo que dice qué va donde la nota dice `{name}`. Es obligatorio cuando la nota dice `{name}`, y solo entonces. Un documento sin ese valor no tiene nota."
+      }
+    },
+    "TreeSort": {
+      "since": "1.1.0",
+      "is": "Según qué se ordenan los documentos.",
+      "values": {
+        "order": "Como los tiene la persona. Es lo que vale si se omite.",
+        "title": "Por sus títulos.",
+        "changed": "Primero los cambiados más recientemente.",
+        "made": "Primero los creados más recientemente."
+      }
+    },
+    "FolderUnder": {
+      "since": "1.1.0",
+      "is": "Qué es una carpeta, para un comando que se ejecuta sobre ella o sobre lo que contiene.",
+      "fields": {
+        "id": "Identificador de la carpeta.",
+        "name": "Su nombre, como lo ve la persona.",
+        "color": "Nombre de su color, o `null`.",
+        "icon": "Nombre de su icono, o `null`.",
+        "parent": "Identificador de la carpeta que la contiene, o `null` si no está en ninguna o esta queda fuera de su alcance.",
+        "shown": "Indica si la persona hace que el plugin muestre esta misma carpeta."
+      }
+    },
+    "SheetParent": {
+      "since": "1.1.0",
+      "is": "El documento al que pertenece una página.",
+      "fields": {
+        "id": "Identificador del documento.",
+        "title": "Su título, o `null` si no tiene."
       }
     }
   }

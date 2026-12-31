@@ -58,7 +58,8 @@
         "too-big": "The file is larger than Tisty reads in that form, or it would open into far more than it is.",
         "unapproved": "The person gave that place for something else, not to be read.",
         "unfit": "`of` does not name a file, the file does not come in that form, such as an SVG as `preview`, it is where a program keeps passwords or keys, or it is reached through a link."
-      }
+      },
+      "waits": "10 minutes; no limit with `secrets.pass`."
     },
     "files.add": {
       "since": "1.1.0",

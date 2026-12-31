@@ -97,7 +97,13 @@
       ],
       "params": {
         "id": "Id del documento, tal como lo devuelve `docs.list`.",
-        "print": "Huella que devolvió `docs.listEntries`. Si el documento cambió desde entonces, la llamada se rechaza.",
+        "print": {
+          "said": "Huella que devolvió `docs.listEntries`. Si el documento cambió desde entonces, la llamada se rechaza.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Huella que devolvió `docs.listEntries`. Si el documento cambió desde entonces, la llamada se rechaza. Si se omite, las entradas se dibujan como están ahora."
+          }
+        },
         "entries": "Hasta 200 identificadores de entradas o partes, tal como los devuelve `docs.listEntries`. Si se omite, todas las entradas.",
         "after": "Valor de `next` de la respuesta anterior. Sirve para obtener lo que falta."
       },
@@ -1641,7 +1647,13 @@
       "is": "Parámetros de `docs.draw`.",
       "fields": {
         "id": "Id del documento, tal como lo devuelve `docs.list`.",
-        "print": "Huella que devolvió `docs.listEntries`. Si el documento cambió desde entonces, la llamada se rechaza.",
+        "print": {
+          "said": "Huella que devolvió `docs.listEntries`. Si el documento cambió desde entonces, la llamada se rechaza.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Huella que devolvió `docs.listEntries`. Si el documento cambió desde entonces, la llamada se rechaza. Si se omite, las entradas se dibujan como están ahora."
+          }
+        },
         "entries": "Hasta 200 identificadores de entradas o partes, tal como los devuelve `docs.listEntries`. Si se omite, todas las entradas.",
         "after": "Valor de `next` de la respuesta anterior. Sirve para obtener lo que falta."
       }

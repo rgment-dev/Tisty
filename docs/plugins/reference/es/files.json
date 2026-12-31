@@ -58,7 +58,8 @@
         "too-big": "El archivo es más grande de lo que Tisty lee en esa forma, o al abrirlo ocuparía mucho más de lo que ocupa.",
         "unapproved": "La persona dio ese lugar para otra cosa, no para leerlo.",
         "unfit": "`of` no nombra un archivo, el archivo no se entrega en esa forma, como un SVG en `preview`, está donde un programa guarda contraseñas o claves, o se llega a él por un enlace."
-      }
+      },
+      "waits": "10 minutos; sin límite con `secrets.pass`."
     },
     "files.add": {
       "since": "1.1.0",

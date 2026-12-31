@@ -97,7 +97,13 @@
       ],
       "params": {
         "id": "Id of the document, as returned by `docs.list`.",
-        "print": "Fingerprint returned by `docs.listEntries`. If the document changed since then, the call is rejected.",
+        "print": {
+          "said": "Fingerprint returned by `docs.listEntries`. If the document changed since then, the call is rejected.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Fingerprint returned by `docs.listEntries`. If the document changed since then, the call is rejected. If left out, the entries are drawn as they are now."
+          }
+        },
         "entries": "Up to 200 identifiers of entries or parts, as returned by `docs.listEntries`. If omitted, all the entries.",
         "after": "Value of `next` from the previous response. Used to get what is left."
       },
@@ -1641,7 +1647,13 @@
       "is": "Parameters of `docs.draw`.",
       "fields": {
         "id": "Id of the document, as returned by `docs.list`.",
-        "print": "Fingerprint returned by `docs.listEntries`. If the document changed since then, the call is rejected.",
+        "print": {
+          "said": "Fingerprint returned by `docs.listEntries`. If the document changed since then, the call is rejected.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Fingerprint returned by `docs.listEntries`. If the document changed since then, the call is rejected. If left out, the entries are drawn as they are now."
+          }
+        },
         "entries": "Up to 200 identifiers of entries or parts, as returned by `docs.listEntries`. If omitted, all the entries.",
         "after": "Value of `next` from the previous response. Used to get what is left."
       }

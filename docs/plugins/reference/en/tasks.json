@@ -103,6 +103,10 @@
           "since": "1.1.0",
           "said": "The file or its place changed while it was being read."
         }
+      },
+      "waits": {
+        "since": "1.1.0",
+        "said": "The time for the site to respond, or `waitSeconds`, from when the request goes out. The time the person takes to allow it does not count."
       }
     },
     "notices.show": {
@@ -134,12 +138,22 @@
       ],
       "params": {
         "method": "Name of the call the plugin wants to use, such as `tasks.create`.",
-        "path": "Only for `linked.*` calls: a file from `items` or a name from `barred`, as returned by `linked.list`. If omitted, it is enough for one of the approved locations to be accessible."
+        "path": "Only for `linked.*` calls: a file from `items` or a name from `barred`, as returned by `linked.list`. If omitted, it is enough for one of the approved locations to be accessible.",
+        "reach": {
+          "since": "1.1.0",
+          "said": "Which one, when the manifest asks for the same permission more than once: one field, as the manifest narrows it, or `{}` for the one it does not narrow. If left out, any of them is enough."
+        }
       },
       "errors": {
         "denied": "The person did not click or press a key within the last second, and no command of the plugin is running.",
         "unknown": "The call named in `method` does not exist, or this page cannot use it.",
-        "invalid": "`method` or `path` is too long or is not text, or the path does not start in a folder Tisty recognises.",
+        "invalid": {
+          "said": "`method` or `path` is too long or is not text, or the path does not start in a folder Tisty recognises.",
+          "later": {
+            "since": "1.1.0",
+            "said": "`method` or `path` are too long or are not text, the path does not start in a folder Tisty recognises, or `reach` has more than one field."
+          }
+        },
         "unapproved": "The person has not approved the file named in `path`."
       }
     },
@@ -159,11 +173,21 @@
       ],
       "params": {
         "method": "Name of the call to check, such as `tasks.create`.",
-        "path": "Only for `linked.*` calls: a file from `items` or a name from `barred`, as returned by `linked.list`. If omitted, it is enough for one of the approved locations to be accessible."
+        "path": "Only for `linked.*` calls: a file from `items` or a name from `barred`, as returned by `linked.list`. If omitted, it is enough for one of the approved locations to be accessible.",
+        "reach": {
+          "since": "1.1.0",
+          "said": "Which one, when the manifest asks for the same permission more than once: one field, as the manifest narrows it, or `{}` for the one it does not narrow. If left out, any of them is enough."
+        }
       },
       "errors": {
         "unknown": "The call named in `method` does not exist, or this page cannot use it.",
-        "invalid": "`method` or `path` is too long or is not text, or the path does not start in a folder Tisty recognises.",
+        "invalid": {
+          "said": "`method` or `path` is too long or is not text, or the path does not start in a folder Tisty recognises.",
+          "later": {
+            "since": "1.1.0",
+            "said": "`method` or `path` are too long or are not text, the path does not start in a folder Tisty recognises, or `reach` has more than one field."
+          }
+        },
         "unapproved": "The person has not approved the file named in `path`."
       }
     },
@@ -193,20 +217,78 @@
         "The person sees the whole script and decides each time. Tisty does not keep the approval for the next run.",
         "It requires a click or a key press in the calling page within the last second, or a running command of the plugin.",
         "If the person declines a script, Tisty does not ask about that same one again. After three in a row, it does not ask about any. Both last until the person runs a command of the plugin or Tisty is opened again. In both cases the answer is `declined`.",
-        "The script runs in an empty folder of its own, with no input. Its standard output is not kept: to return text, write it to the error output.",
-        "When the script ends, or the plugin or Tisty closes, the processes it started end too, except those that detach from it on purpose."
+        {
+          "said": "The script runs in an empty folder of its own, with no input. Its standard output is not kept: to return text, write it to the error output.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Without `place`, the script runs in an empty folder of its own. It reads only what you give in `input`, and its standard output comes back only with `output`. The person sees all of this before accepting."
+          }
+        },
+        "When the script ends, or the plugin or Tisty closes, the processes it started end too, except those that detach from it on purpose.",
+        {
+          "since": "1.1.0",
+          "said": "Lines of the output that hold a password or a key Tisty recognises come covered, and `veiled` counts them. If one cannot be covered, that whole output comes empty."
+        }
       ],
       "params": {
         "name": "File name of the script. The extension determines which program runs it: `.ps1`, `.sh`, `.py` or `.js`.",
         "script": "Full content of the script. Up to 64 KB in UTF-8. The person reads it before accepting.",
-        "timeoutMs": "Maximum running time, in milliseconds: from 1,000 to 600,000. If omitted, it is 60,000."
+        "timeoutMs": "Maximum running time, in milliseconds: from 1,000 to 600,000. If omitted, it is 60,000.",
+        "input": {
+          "since": "1.1.0",
+          "said": "What the script reads from its standard input. Up to 1 MB in UTF-8, though the whole call must also fit in one message of up to 1,000,000 characters. The person can look at it before accepting. If left out, it reads nothing."
+        },
+        "output": {
+          "since": "1.1.0",
+          "said": "With `true`, what it writes to its standard output comes back. The person is told the plugin will read it."
+        },
+        "place": {
+          "since": "1.1.0",
+          "said": "A folder the person gave for good, as `places.list` names it, for the script to work in. It can write there whatever the folder was given for. If it is inside a Linux distribution of WSL, the script runs there and needs `platform.wsl`."
+        }
       },
       "errors": {
-        "denied": "The permission is missing, or the call does not come from a click, a key press or a command of the person.",
+        "denied": {
+          "said": "The permission is missing, or the call does not come from a click, a key press or a command of the person.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The permission is missing, including `platform.wsl` for a folder in WSL, or the call does not come from a click, a key press or a command of the person."
+          }
+        },
         "invalid": "The name is not valid for a script, the script is empty or the time is outside the limits.",
-        "missing": "The computer has no program that runs this type of script. This is checked before asking the person.",
-        "too-big": "The script exceeds 64 KB.",
-        "unfit": "The script contains a password or a key Tisty recognises, or line breaks the person would not see when reading it."
+        "missing": {
+          "said": "The computer has no program that runs this type of script. This is checked before asking the person.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The computer has no program that runs this type of script, or the folder of `place` is not there or was not given. It is checked before asking the person, and the folder again after they accept."
+          }
+        },
+        "too-big": {
+          "said": "The script exceeds 64 KB.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The script exceeds 64 KB, or `input` exceeds 1 MB."
+          }
+        },
+        "unfit": {
+          "said": "The script contains a password or a key Tisty recognises, or line breaks the person would not see when reading it.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The script contains a password or a key Tisty recognises, or line breaks the person would not see when reading it; or `place` is not a folder, or has no program there for that type of script."
+          }
+        },
+        "barred": {
+          "since": "1.1.0",
+          "said": "The system does not let Tisty into the folder of `place`."
+        },
+        "changed": {
+          "since": "1.1.0",
+          "said": "The folder of `place` now leads somewhere else."
+        },
+        "not-running": {
+          "since": "1.1.0",
+          "said": "The folder of `place` is in a Linux distribution that is not running."
+        }
       }
     },
     "settings.changed": {
@@ -233,31 +315,109 @@
     "store.get": {
       "does": "Reads a value saved by the plugin.",
       "notes": [
-        "Each plugin can access only its own data. It is kept on this computer and deleted when the plugin is removed."
+        {
+          "said": "Each plugin can access only its own data. It is kept on this computer and deleted when the plugin is removed.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Each plugin can access only its own data. It stays on this computer unless saved with `sync`. Removing the plugin deletes what is on this computer; what goes to the other computers is deleted only if the person chooses to delete it everywhere."
+          }
+        }
       ],
       "params": {
-        "key": "Name the value was saved under."
+        "key": "Name the value was saved under.",
+        "of": {
+          "since": "1.1.0",
+          "said": "What the value hangs from: a task, a document, one of its entries or a folder the plugin can read. If left out, it hangs from nothing."
+        }
       },
       "errors": {
-        "denied": "The plugin does not have the permission `store.own`.",
-        "invalid": "The name is missing or not valid."
+        "denied": {
+          "said": "The plugin does not have the permission `store.own`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The plugin has neither `store.own` nor `store.synced`."
+          }
+        },
+        "invalid": {
+          "said": "The name is missing or not valid.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The name is missing or not valid, or `of` is not a task, a document, an entry or a folder."
+          }
+        },
+        "missing": {
+          "since": "1.1.0",
+          "said": "What `of` names is not there or out of the plugin's reach, as a document in the trash."
+        }
       }
     },
     "store.set": {
       "does": "Saves a value for the plugin, replacing any with the same name.",
       "notes": [
-        "The data is not synced with the person's other computers. The plugin must work even if it finds nothing saved.",
-        "A plugin can save up to 1,000 names and 1 MB in total."
+        {
+          "said": "The data is not synced with the person's other computers. The plugin must work even if it finds nothing saved.",
+          "later": {
+            "since": "1.1.0",
+            "said": "A value stays on this computer unless saved with `sync: true`, which needs `store.synced` and takes it to the person's other computers. The plugin must work even if it finds nothing saved."
+          }
+        },
+        {
+          "said": "A plugin can save up to 1,000 names and 1 MB in total.",
+          "later": {
+            "since": "1.1.0",
+            "said": "On this computer, a plugin can save up to 1,000 names and 1 MB of values that hang from nothing. Synced values and values that hang from something have their own limits."
+          }
+        },
+        {
+          "since": "1.1.0",
+          "said": "The same name under different `of` is a different value. When the task, document or folder is deleted for good, its values go with it; deleting an entry does not delete them."
+        }
       ],
       "params": {
         "key": "Name of the value, chosen by the plugin. Up to 128 characters, with no control characters. It is not a file path.",
-        "value": "Any JSON value. Up to 64 KB once written."
+        "value": "Any JSON value. Up to 64 KB once written.",
+        "of": {
+          "since": "1.1.0",
+          "said": "What the value hangs from: a task, a document, one of its entries or a folder the plugin can read. If left out, it hangs from nothing."
+        },
+        "sync": {
+          "since": "1.1.0",
+          "said": "Whether it goes to the person's other computers. `true` needs `store.synced`; `false` keeps it only on this one and, if the plugin has `store.synced`, takes it from the others. If left out, it stays where it was; something new stays on this computer, or goes to the others if the plugin only has `store.synced`."
+        }
       },
       "errors": {
-        "denied": "The plugin does not have the permission `store.own`.",
-        "invalid": "The name is missing or not valid, or the value is missing.",
-        "too-big": "The value exceeds 64 KB.",
-        "full": "The plugin would exceed 1,000 names or 1 MB in total."
+        "denied": {
+          "said": "The plugin does not have the permission `store.own`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The plugin does not have the permission for where the value goes: `store.own` for this computer, `store.synced` for the others."
+          }
+        },
+        "invalid": {
+          "said": "The name is missing or not valid, or the value is missing.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The name is missing or not valid, the value is missing, or `of` is not a task, a document, an entry or a folder."
+          }
+        },
+        "too-big": {
+          "said": "The value exceeds 64 KB.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The value exceeds 64 KB, or 16 KB if it is synced."
+          }
+        },
+        "full": {
+          "said": "The plugin would exceed 1,000 names or 1 MB in total.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The plugin would exceed its names or its total size, or, synced, the amount written per day. In the latter case `data.kind` is `quota` and `data.untilAt` says when to try again."
+          }
+        },
+        "missing": {
+          "since": "1.1.0",
+          "said": "What `of` names is not there or out of the plugin's reach, as a document in the trash."
+        }
       }
     },
     "store.delete": {
@@ -266,11 +426,31 @@
         "The plugin's other data does not change."
       ],
       "params": {
-        "key": "Name the value was saved under."
+        "key": "Name the value was saved under.",
+        "of": {
+          "since": "1.1.0",
+          "said": "What the value hangs from: a task, a document, one of its entries or a folder the plugin can read. If left out, it hangs from nothing."
+        }
       },
       "errors": {
-        "denied": "The plugin does not have the permission `store.own`.",
-        "invalid": "The name is missing or not valid."
+        "denied": {
+          "said": "The plugin does not have the permission `store.own`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The plugin has neither `store.own` nor `store.synced`."
+          }
+        },
+        "invalid": {
+          "said": "The name is missing or not valid.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The name is missing or not valid, or `of` is not a task, a document, an entry or a folder."
+          }
+        },
+        "missing": {
+          "since": "1.1.0",
+          "said": "What `of` names is not there or out of the plugin's reach, as a document in the trash."
+        }
       }
     },
     "store.list": {
@@ -278,9 +458,32 @@
       "notes": [
         "The names come in alphabetical order, without their values. To read one, use `store.get`."
       ],
-      "params": {},
+      "params": {
+        "of": {
+          "since": "1.1.0",
+          "said": "Only the names that hang from it. If left out, those that hang from nothing."
+        },
+        "synced": {
+          "since": "1.1.0",
+          "said": "`true` for those that go to the person's other computers, `false` for those that stay on this one. If left out, both."
+        }
+      },
       "errors": {
-        "denied": "The plugin does not have the permission `store.own`."
+        "denied": {
+          "said": "The plugin does not have the permission `store.own`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The plugin has neither `store.own` nor `store.synced`."
+          }
+        },
+        "invalid": {
+          "since": "1.1.0",
+          "said": "`of` is not a task, a document, an entry or a folder."
+        },
+        "missing": {
+          "since": "1.1.0",
+          "said": "What `of` names is not there or out of the plugin's reach, as a document in the trash."
+        }
       }
     },
     "sync.check": {
@@ -509,21 +712,53 @@
       }
     },
     "ui.open": {
-      "does": "Opens a task, a document, its earlier versions, a tag, a file, the plugin's settings or the page of its folder in Tisty.",
+      "does": {
+        "said": "Opens a task, a document, its earlier versions, a tag, a file, the plugin's settings or the page of its folder in Tisty.",
+        "later": {
+          "since": "1.1.0",
+          "said": "Opens a task, a document, its earlier versions, a tag, a file, the settings, the page of its folder or one of the plugin's views in Tisty."
+        }
+      },
       "notes": [
         "The response is the same even if nothing was opened. This way, the plugin cannot find out whether something it cannot read exists.",
         "A file, the earlier versions of a document and the plugin's settings open only if the person clicked or pressed a key in the page within the last second. The earlier versions and the settings also open from a running command.",
-        "The page of the folder opens only while the person has that plugin showing it. Its `id` arrives once, in `folder.changed` or in `hello`."
+        "The page of the folder opens only while the person has that plugin showing it. Its `id` arrives once, in `folder.changed` or in `hello`.",
+        {
+          "since": "1.1.0",
+          "said": "A view opens under the same condition: a recent click or key press, or a running command of the plugin."
+        }
       ],
       "params": {
         "kind": "Type of item to open.",
-        "id": "Id of the task, document or file, or name of the tag without `#`. With `history`, the id of the document. Required, except with `settings`, which does not allow it, and with `page`, where it is one of the ids declared in `opens` and can be omitted.",
+        "id": {
+          "said": "Id of the task, document or file, or name of the tag without `#`. With `history`, the id of the document. Required, except with `settings`, which does not allow it, and with `page`, where it is one of the ids declared in `opens` and can be omitted.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Id of the task, document or file, or name of the tag without `#`. With `history`, the id of the document; with `view`, one of the ids in `views` of the manifest. Required, except with `settings`, which does not allow it, and with `page`, where it is one of the ids declared in `opens` and can be omitted."
+          }
+        },
         "inFolder": "With `true`, opens the folder that contains the file instead of the file. Allowed only with `file`.",
-        "section": "Page of the settings of Tisty that opens instead of the plugin's own. Allowed only with `settings`."
+        "section": "Page of the settings of Tisty that opens instead of the plugin's own. Allowed only with `settings`.",
+        "beside": {
+          "since": "1.1.0",
+          "said": "With `true`, the view stands beside what the person has open instead of replacing it, and hears of what they open with `view.changed`. One at a time, and the person closes it. Only with `view`."
+        }
       },
       "errors": {
-        "denied": "The plugin does not have the permission `ui.open`.",
-        "invalid": "`kind` is not one of the allowed values, `id` is missing or was sent with `settings`, `inFolder` was sent for something other than a file, `section` was sent without `settings`, or the manifest does not declare that page or that `id` in `opens`."
+        "denied": {
+          "said": "The plugin does not have the permission `ui.open`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The plugin does not have the permission `ui.open`, or `ui.views` for a view."
+          }
+        },
+        "invalid": {
+          "said": "`kind` is not one of the allowed values, `id` is missing or was sent with `settings`, `inFolder` was sent for something other than a file, `section` was sent without `settings`, or the manifest does not declare that page or that `id` in `opens`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "`kind` is not one of the allowed values, `id` is missing or was sent with `settings`, `inFolder` was sent for something other than a file, `section` was sent without `settings`, `beside` was sent for something other than a view, or the manifest does not declare that page, view or `id`."
+          }
+        }
       }
     },
     "ui.save": {
@@ -531,20 +766,64 @@
       "notes": [
         "It requires a click or a key press in the calling page within the last second. Each click allows saving one file.",
         "The person chooses the location in a Tisty dialog. The plugin does not receive it.",
-        "Tisty generates the `png` and the `jpg` from an SVG, at twice its size where possible. The `jpg` has a white background.",
-        "An `svg` is saved without scripts or external resources."
+        {
+          "said": "Tisty generates the `png` and the `jpg` from an SVG, at twice its size where possible. The `jpg` has a white background.",
+          "later": {
+            "since": "1.1.0",
+            "said": "A `png` or a `jpg` sent as `text` is made from that SVG, at twice its size where possible, and the `jpg` has a white background. Sent as `bytes`, it is saved as it is once Tisty checks it is that kind of image."
+          }
+        },
+        "An `svg` is saved without scripts or external resources.",
+        {
+          "since": "1.1.0",
+          "said": "Send only one of `text`, `bytes` and `table`. `gif`, `webp` and `zip` go only in `bytes`; `xlsx` only in `table`, and `table` only with `xlsx`."
+        },
+        {
+          "since": "1.1.0",
+          "said": "Tisty looks into what it is given and refuses what could run or bring something from outside. To an `html` it adds at the start what keeps the page from running or fetching anything."
+        }
       ],
       "params": {
         "kind": "Type of file. It also sets its extension.",
-        "text": "Content of the file. For `png`, `jpg` and `svg`, an SVG with its size, in `viewBox` or in `width` and `height`.",
-        "name": "Suggested name, without extension. If omitted, in a block it is the title of the document and the block's position in it; in a view, the plugin's name."
+        "text": {
+          "said": "Content of the file. For `png`, `jpg` and `svg`, an SVG with its size, in `viewBox` or in `width` and `height`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Content of the file, as text. For `png`, `jpg` and `svg`, an SVG with its size, in `viewBox` or in `width` and `height`."
+          }
+        },
+        "name": "Suggested name, without extension. If omitted, in a block it is the title of the document and the block's position in it; in a view, the plugin's name.",
+        "bytes": {
+          "since": "1.1.0",
+          "said": "The file as the plugin made it, in base64. Up to 900,000 characters."
+        },
+        "table": {
+          "since": "1.1.0",
+          "said": "What the file says, as sheets of cells, for Tisty to write. Only with `xlsx`."
+        }
       },
       "errors": {
         "denied": "The permission is missing, or there was no click or key press in the page within the last second.",
-        "invalid": "The type is not allowed, the name is too long, or `text` is not an SVG with its size when the type requires one.",
-        "too-big": "The text or the image exceeds the size allowed.",
+        "invalid": {
+          "said": "The type is not allowed, the name is too long, or `text` is not an SVG with its size when the type requires one.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The type is not allowed, the name is too long, `text`, `bytes` and `table` are not exactly one or not the one that type takes, `bytes` is not base64, `table` is not well formed, or an image to paint is not an SVG with its size."
+          }
+        },
+        "too-big": {
+          "said": "The text or the image exceeds the size allowed.",
+          "later": {
+            "since": "1.1.0",
+            "said": "What was sent, or the file made from it, exceeds the size allowed."
+          }
+        },
         "busy": "Another file is waiting for the person to choose where to save it.",
-        "failed": "The file could not be written in that location."
+        "failed": "The file could not be written in that location.",
+        "unfit": {
+          "since": "1.1.0",
+          "said": "The content is not of that kind, could run, brings something from outside, holds in a `zip` something not accepted, or is an SVG that would lose words. `data.said` says why."
+        }
       }
     },
     "ui.setItems": {
@@ -754,7 +1033,11 @@
     "Lacking": {
       "is": "Whether a call can be used.",
       "fields": {
-        "lacks": "What is missing to use the call, or `null` if nothing is."
+        "lacks": "What is missing to use the call, or `null` if nothing is.",
+        "assistants": {
+          "since": "1.1.0",
+          "said": "Whether the person lets AI assistants into Tisty, never which ones. `null` if the plugin has none of `docs.read`, `docs.private`, `activity.read` or `agents.read`."
+        }
       }
     },
     "Lacks": {
@@ -785,7 +1068,11 @@
       "is": "Parameters of `permissions.ask`.",
       "fields": {
         "method": "Name of the call the plugin wants to use, such as `tasks.create`.",
-        "path": "Only for `linked.*` calls: a file from `items` or a name from `barred`, as returned by `linked.list`. If omitted, it is enough for one of the approved locations to be accessible."
+        "path": "Only for `linked.*` calls: a file from `items` or a name from `barred`, as returned by `linked.list`. If omitted, it is enough for one of the approved locations to be accessible.",
+        "reach": {
+          "since": "1.1.0",
+          "said": "Which of the permissions asked for more than once."
+        }
       }
     },
     "PermissionsChangedArgs": {
@@ -795,7 +1082,11 @@
       "is": "Parameters of `permissions.check`.",
       "fields": {
         "method": "Name of the call to check, such as `tasks.create`.",
-        "path": "Only for `linked.*` calls: a file from `items` or a name from `barred`, as returned by `linked.list`. If omitted, it is enough for one of the approved locations to be accessible."
+        "path": "Only for `linked.*` calls: a file from `items` or a name from `barred`, as returned by `linked.list`. If omitted, it is enough for one of the approved locations to be accessible.",
+        "reach": {
+          "since": "1.1.0",
+          "said": "Which of the permissions asked for more than once."
+        }
       }
     },
     "PingArgs": {
@@ -824,9 +1115,23 @@
       "fields": {
         "answer": "`done` if the person accepted and the script ran, even if it ended with an error; `declined` if it was not approved.",
         "code": "Exit code of the script. It is `null` if the script did not run, or if the person or the time limit stopped it.",
-        "error": "Text the script wrote to the error output. Up to 64 KB. It is empty if it contains a password or a key Tisty recognises, and `null` if the script did not run.",
+        "error": {
+          "said": "Text the script wrote to the error output. Up to 64 KB. It is empty if it contains a password or a key Tisty recognises, and `null` if the script did not run.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Text the script wrote to the error output. Up to 64 KB. Lines with a password or a key Tisty recognises come covered, and it is empty if one cannot be covered. It is `null` if the script did not run."
+          }
+        },
         "timedOut": "`true` if it was stopped for exceeding the time limit.",
-        "tookMs": "Running time, in milliseconds. It is `null` if the script did not run."
+        "tookMs": "Running time, in milliseconds. It is `null` if the script did not run.",
+        "output": {
+          "since": "1.1.0",
+          "said": "What it wrote to its standard output, if you asked for it with `output`. `null` in any other case."
+        },
+        "veiled": {
+          "since": "1.1.0",
+          "said": "How many lines of what it wrote, to either output, hold a password or a key Tisty recognises. Tisty does not say which."
+        }
       }
     },
     "Answer": {
@@ -842,7 +1147,19 @@
       "fields": {
         "name": "File name of the script. The extension determines which program runs it: `.ps1`, `.sh`, `.py` or `.js`.",
         "script": "Full content of the script. Up to 64 KB in UTF-8. The person reads it before accepting.",
-        "timeoutMs": "Maximum running time, in milliseconds: from 1,000 to 600,000. If omitted, it is 60,000."
+        "timeoutMs": "Maximum running time, in milliseconds: from 1,000 to 600,000. If omitted, it is 60,000.",
+        "input": {
+          "since": "1.1.0",
+          "said": "What the script reads from its standard input."
+        },
+        "output": {
+          "since": "1.1.0",
+          "said": "Whether what it writes to its standard output comes back."
+        },
+        "place": {
+          "since": "1.1.0",
+          "said": "The folder it works in."
+        }
       }
     },
     "SettingsChangedArgs": {
@@ -860,14 +1177,26 @@
     "StoreGetArgs": {
       "is": "Parameters of `store.get`.",
       "fields": {
-        "key": "Name the value was saved under."
+        "key": "Name the value was saved under.",
+        "of": {
+          "since": "1.1.0",
+          "said": "What the value hangs from."
+        }
       }
     },
     "StoreSetArgs": {
       "is": "Parameters of `store.set`.",
       "fields": {
         "key": "Name of the value, chosen by the plugin. Up to 128 characters, with no control characters. It is not a file path.",
-        "value": "Any JSON value. Up to 64 KB once written."
+        "value": "Any JSON value. Up to 64 KB once written.",
+        "of": {
+          "since": "1.1.0",
+          "said": "What the value hangs from."
+        },
+        "sync": {
+          "since": "1.1.0",
+          "said": "Whether it goes to the person's other computers."
+        }
       }
     },
     "Deleted": {
@@ -879,7 +1208,11 @@
     "StoreDeleteArgs": {
       "is": "Parameters of `store.delete`.",
       "fields": {
-        "key": "Name the value was saved under."
+        "key": "Name the value was saved under.",
+        "of": {
+          "since": "1.1.0",
+          "said": "What the value hangs from."
+        }
       }
     },
     "ListOfKey": {
@@ -890,7 +1223,23 @@
       }
     },
     "StoreListArgs": {
-      "is": "`store.list` takes no parameters."
+      "is": {
+        "said": "`store.list` takes no parameters.",
+        "later": {
+          "since": "1.1.0",
+          "said": "Parameters of `store.list`."
+        }
+      },
+      "fields": {
+        "of": {
+          "since": "1.1.0",
+          "said": "What the value hangs from."
+        },
+        "synced": {
+          "since": "1.1.0",
+          "said": "Only the synced names, or only the others."
+        }
+      }
     },
     "SyncState": {
       "is": "Sync status of this computer.",
@@ -1241,7 +1590,11 @@
         "file": "A file, in the program that opens it on this computer.",
         "history": "The earlier versions of a document, next to the document. It requires a click or a key press in the page within the last second, or a running command of the plugin. Otherwise, nothing opens.",
         "settings": "The plugin's own settings window. It requires a click or a key press in the page within the last second, or a running command of the plugin. Otherwise, nothing opens.",
-        "page": "The page of the folder the plugin shows, declared in `trees` with `page`."
+        "page": "The page of the folder the plugin shows, declared in `trees` with `page`.",
+        "view": {
+          "since": "1.1.0",
+          "said": "One of the plugin's own views. It needs `ui.views` and a click or a key press within the last second, or a running command."
+        }
       }
     },
     "UiOpenArgs": {
@@ -1250,24 +1603,88 @@
         "id": "Id of the task, document or file, or name of the tag without `#`. With `history`, the id of the document. Required, except with `settings`, which does not allow it, and with `page`, where it is one of the ids declared in `opens` and can be omitted.",
         "inFolder": "With `true`, opens the folder that contains the file instead of the file. Allowed only with `file`.",
         "kind": "Type of item to open.",
-        "section": "Page of the settings of Tisty that opens instead of the plugin's own. Allowed only with `settings`."
+        "section": "Page of the settings of Tisty that opens instead of the plugin's own. Allowed only with `settings`.",
+        "beside": {
+          "since": "1.1.0",
+          "said": "Whether the view stands beside what is open. Only for a view."
+        }
       }
     },
     "SettingsSection": {
       "is": "Page of the settings of Tisty. It is the person's configuration, not the plugin's.",
       "values": {
-        "agents": "Settings › Agents, with what Tisty writes for each agent."
+        "agents": "Settings › Agents, with what Tisty writes for each agent.",
+        "window": {
+          "since": "1.1.0",
+          "said": "How Tisty looks, and its language."
+        },
+        "notices": {
+          "since": "1.1.0",
+          "said": "When and how Tisty tells the person of something."
+        },
+        "writing": {
+          "since": "1.1.0",
+          "said": "How documents are written and signed."
+        },
+        "storage": {
+          "since": "1.1.0",
+          "said": "What Tisty keeps on this computer, and how much it weighs."
+        }
       }
     },
     "SaveKind": {
       "is": "Type of file a plugin can save. None of them is executable.",
       "values": {
-        "png": "PNG image, generated from an SVG.",
-        "jpg": "JPG image with a white background, generated from an SVG.",
+        "png": {
+          "said": "PNG image, generated from an SVG.",
+          "later": {
+            "since": "1.1.0",
+            "said": "PNG image, made from an SVG or sent in `bytes`."
+          }
+        },
+        "jpg": {
+          "said": "JPG image with a white background, generated from an SVG.",
+          "later": {
+            "since": "1.1.0",
+            "said": "JPG image, made from an SVG with a white background or sent in `bytes`."
+          }
+        },
         "svg": "SVG image, without scripts or external resources.",
         "csv": "Table in CSV format.",
         "txt": "Plain text.",
-        "md": "Markdown document."
+        "md": "Markdown document.",
+        "gif": {
+          "since": "1.1.0",
+          "said": "GIF image, in `bytes`."
+        },
+        "webp": {
+          "since": "1.1.0",
+          "said": "WebP image, in `bytes`."
+        },
+        "json": {
+          "since": "1.1.0",
+          "said": "Data in well-formed JSON."
+        },
+        "ics": {
+          "since": "1.1.0",
+          "said": "A calendar. Alarms that run a program are not accepted."
+        },
+        "opml": {
+          "since": "1.1.0",
+          "said": "An outline, as feed readers share them."
+        },
+        "html": {
+          "since": "1.1.0",
+          "said": "A page. Its images and fonts go inside it; a link the person follows stays."
+        },
+        "zip": {
+          "since": "1.1.0",
+          "said": "Several files, in `bytes`. It is refused whole if one could run or is not known, such as an `svg` or another `zip`."
+        },
+        "xlsx": {
+          "since": "1.1.0",
+          "said": "A workbook, which Tisty writes from `table`."
+        }
       }
     },
     "Answered": {
@@ -1281,7 +1698,21 @@
       "fields": {
         "kind": "Type of file. It also sets its extension.",
         "name": "Suggested name, without extension. If omitted, in a block it is the title of the document and the block's position in it; in a view, the plugin's name.",
-        "text": "Content of the file. For `png`, `jpg` and `svg`, an SVG with its size, in `viewBox` or in `width` and `height`."
+        "text": {
+          "said": "Content of the file. For `png`, `jpg` and `svg`, an SVG with its size, in `viewBox` or in `width` and `height`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Content of the file, when it is sent as text. For `png`, `jpg` and `svg`, an SVG with its size."
+          }
+        },
+        "bytes": {
+          "since": "1.1.0",
+          "said": "The file, in base64."
+        },
+        "table": {
+          "since": "1.1.0",
+          "said": "The sheets of cells of an `xlsx`."
+        }
       }
     },
     "ItemChange": {
@@ -1364,7 +1795,11 @@
         "page": "Type of page of the plugin.",
         "permissions": "Permissions the person gave the plugin.",
         "sheet": "Document the sheet shows. Included only in a sheet.",
-        "folder": "The folder the page belongs to and what to open in it. Included only in the page of a folder."
+        "folder": "The folder the page belongs to and what to open in it. Included only in the page of a folder.",
+        "beside": {
+          "since": "1.1.0",
+          "said": "`true` in a view that was opened beside what the person has open. It does not come otherwise."
+        }
       }
     },
     "InvalidData": {
@@ -1551,6 +1986,121 @@
         "bytes": "Content of the part, in base64.",
         "file": "File of the part, named as `files.list` does.",
         "fileName": "Name of the file, with its extension, which also gives its type. If omitted, a `file` keeps its own name, and `text` or `bytes` are not sent as a file."
+      }
+    },
+    "Narrowed": {
+      "since": "1.1.0",
+      "is": "What a permission is narrowed to in the manifest. It takes at most one field.",
+      "fields": {
+        "event": "What it hears of.",
+        "folder": "The folder of the person's.",
+        "host": "One of the sites.",
+        "kind": "The type of document, such as `diary`.",
+        "list": "The list of tasks.",
+        "root": "The folder of Tisty's own."
+      }
+    },
+    "ProcessOutput": {
+      "since": "1.1.0",
+      "is": "What a script wrote to its standard output, read as UTF-8.",
+      "fields": {
+        "text": "The text, up to 1 MB.",
+        "cut": "Whether there was more than fits. It then ends at a space or at the end of a line."
+      }
+    },
+    "Table": {
+      "since": "1.1.0",
+      "is": "What is saved, as sheets of cells: up to 100,000 cells and 500 different formats, counting every sheet.",
+      "fields": {
+        "sheets": "In order: at least one and up to 50."
+      }
+    },
+    "TableSheet": {
+      "since": "1.1.0",
+      "is": "One sheet of a table.",
+      "fields": {
+        "name": "What its tab says: up to 31 characters, none of `[]:*?/\\` and no apostrophe at either end. No two sheets share one, whatever the case.",
+        "rows": "From the top, each with its cells from the first column. A `null` leaves a cell empty.",
+        "columns": "How the columns look, from the first.",
+        "frozen": "What stays in sight while the rest moves.",
+        "merged": "Cells shown as one, with what the first says. They do not overlap."
+      }
+    },
+    "TableCell": {
+      "since": "1.1.0",
+      "is": "A cell with more than its value.",
+      "fields": {
+        "value": "Text, a number or true or false. Text is always text, whatever it starts with.",
+        "date": "A day, as `2026-12-30`, or a time of one, as `2026-12-30T18:30`, from March 1900. It takes the place of `value`.",
+        "link": "Where the cell leads when followed: `http`, `https` or `mailto`, without a user name.",
+        "format": "How it looks."
+      }
+    },
+    "TableFormat": {
+      "since": "1.1.0",
+      "is": "How a cell looks.",
+      "fields": {
+        "align": "Where its content stands. If left out, text at the start and numbers at the end.",
+        "background": "Background colour, as `#1a2b3c`.",
+        "color": "Colour of the text, as `#1a2b3c`.",
+        "bold": "In bold.",
+        "italic": "In italics.",
+        "border": "A thin line all around.",
+        "number": "How a number is written. A date takes none.",
+        "wrap": "Whether it goes on in another line when it does not fit."
+      }
+    },
+    "TableAlign": {
+      "since": "1.1.0",
+      "is": "Where the content of a cell stands.",
+      "values": {
+        "start": "At the start.",
+        "center": "In the middle.",
+        "end": "At the end."
+      }
+    },
+    "TableNumber": {
+      "since": "1.1.0",
+      "is": "How a number is written.",
+      "fields": {
+        "as": "What it counts.",
+        "currency": "The three letters of the currency, such as `EUR`. Only with `money`, which needs it.",
+        "decimals": "Figures after the decimal point. If left out, those of a plain number, none in a percentage and two in money.",
+        "grouped": "Whether the thousands are separated. Money always separates them."
+      }
+    },
+    "TableCounts": {
+      "since": "1.1.0",
+      "is": "What a number counts.",
+      "values": {
+        "plain": "Nothing but itself.",
+        "percent": "Parts of a whole: a half is written 50 %.",
+        "money": "Money, in the currency given."
+      }
+    },
+    "TableColumn": {
+      "since": "1.1.0",
+      "is": "How a column looks.",
+      "fields": {
+        "width": "How wide, in digits of the table's font. If left out, as wide as any."
+      }
+    },
+    "TableFrozen": {
+      "since": "1.1.0",
+      "is": "The first rows and columns of a sheet, which stay in sight.",
+      "fields": {
+        "rows": "How many rows.",
+        "columns": "How many columns."
+      }
+    },
+    "TableMerged": {
+      "since": "1.1.0",
+      "is": "Several cells shown as one.",
+      "fields": {
+        "row": "First row, counted from 0.",
+        "column": "First column, counted from 0.",
+        "rows": "How many rows.",
+        "columns": "How many columns."
       }
     }
   }
