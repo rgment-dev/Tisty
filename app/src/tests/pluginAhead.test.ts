@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { allAhead, askedAhead } from "../plugins/ahead";
+import { allAhead, askedAhead } from "../plugins/kept/ahead";
 import type { Methods } from "../plugins/kept/method";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 

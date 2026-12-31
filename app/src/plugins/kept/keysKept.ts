@@ -1,4 +1,4 @@
-import { ON_ITS_WAY_MS } from "./kept/gesture";
+import { ON_ITS_WAY_MS } from "./gesture";
 
 const LATELY_MS = 250;
 // Chromium was seen to hand over a frame's word before the window knew that the focus had moved.

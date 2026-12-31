@@ -7,11 +7,11 @@ import { granted } from "../plugins/kept/grants";
 import { forgetLacking, useLacking } from "../plugins/kept/lacking";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import { API_VERSION } from "../plugins/kept/served";
+import { onSettings, SETTINGS_METHOD, SETTINGS_PERMISSION } from "../plugins/kept/settingsTold";
 import { answersKeys, KEYS_SAID } from "../plugins/running/keyed";
-import { onSettings, SETTINGS_METHOD, SETTINGS_PERMISSION } from "../plugins/settingsTold";
 
-vi.mock("../plugins/settingsTold", async (original) => ({
-  ...(await original<typeof import("../plugins/settingsTold")>()),
+vi.mock("../plugins/kept/settingsTold", async (original) => ({
+  ...(await original<typeof import("../plugins/kept/settingsTold")>()),
   onSettings: vi.fn(() => () => undefined),
 }));
 

@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { PluginAhead } from "tisty-api";
 import { fill, t } from "../../locales";
-import { allAhead, allowedOf } from "../ahead";
 import { reads } from "../door/methods";
 import { mountPlugin } from "../frame";
+import { allAhead, allowedOf } from "../kept/ahead";
 import { handWhile, oneGesture } from "../kept/gesture";
+import { givesTheKeys } from "../kept/keysKept";
 import { viewNames, viewOf } from "../kept/offered";
 import { official, useHosted } from "../kept/opened";
-import { givesTheKeys } from "../keysKept";
 import { pageMethods } from "../pageMethods";
 import { picturesBrought } from "../picturesBrought";
 import { escapesIn } from "./keyed";

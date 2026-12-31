@@ -21,7 +21,7 @@ import { runAdd, useTrees } from "../plugins/calls/interface/trees";
 import { type Gathered, useTyped } from "../plugins/calls/interface/typed";
 import { type FolderPlace, folderHides, folderLook, useFolderKept } from "../plugins/folders";
 import { folderWays, seeFolderWays } from "../plugins/folderWays";
-import { useItems } from "../plugins/items";
+import { useItems } from "../plugins/kept/items";
 import { official } from "../plugins/kept/opened";
 import PausedMark from "../plugins/running/PausedMark";
 import { AGENTS_FOLDER, useWaitsFor } from "../plugins/running/waiting";

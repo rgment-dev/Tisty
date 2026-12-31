@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { render, screen } from "@testing-library/react";
 import { createElement, type ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { lookNow, THEME_TOKENS } from "../plugins/look";
+import { lookNow, THEME_TOKENS } from "../plugins/kept/look";
 import Axis from "../ui/Axis";
 import { Loss } from "../ui/Banners";
 import Only from "../ui/Only";

@@ -3,10 +3,10 @@ import { callToken, pluginCancel, pluginTextFollow, pluginTextLink } from "../..
 import { addressedDoc } from "../../markdown";
 import type { Family } from "../kept/family";
 import { type Hand, handless } from "../kept/gesture";
+import { type Led, ledTo } from "../kept/leading";
 import type { Waiting } from "../kept/method";
 import { BridgeRefusal, refused } from "../kept/refusal";
 import type { Opened } from "../kept/types";
-import { type Led, ledTo } from "../leading";
 import { OPEN_METHOD, openWithin } from "../running/opening";
 
 // An address of Tisty is one more way to name a document, never one to hand to the browser.

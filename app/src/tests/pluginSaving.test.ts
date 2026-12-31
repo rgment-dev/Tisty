@@ -5,10 +5,10 @@ vi.mock("../api/plugins", () => ({ pluginSave: vi.fn() }));
 import { pluginSave } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { t } from "../locales";
-import { inert } from "../plugins/inert";
 import { handOf } from "../plugins/kept/gesture";
+import { inert } from "../plugins/kept/inert";
+import { painted } from "../plugins/kept/painting";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import { painted } from "../plugins/painting";
 import { namedAfter, SAVE_METHOD, saves } from "../plugins/saving";
 
 const save = vi.mocked(pluginSave);

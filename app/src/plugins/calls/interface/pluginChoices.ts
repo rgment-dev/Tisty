@@ -4,7 +4,7 @@ import type { OpenPlugin } from "../../../api/pluginOpened";
 import { type BarsMet, pluginBarsMet, pluginSees, type Seen } from "../../../api/plugins";
 import { PLUGIN_API_NEXT } from "../../../featureFlags";
 import type { Choice } from "../../../ui/Menu";
-import { countSaid, itemOf } from "../../items";
+import { countSaid, itemOf } from "../../kept/items";
 import { lackingSince } from "../../kept/lacking";
 import { barOf, commandsOf, offered } from "../../kept/offered";
 import { openPlugins, runCommand } from "../../kept/opened";

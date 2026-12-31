@@ -1,7 +1,7 @@
 import type { PluginTheme } from "tisty-api";
 import type { OpenPlugin } from "../../../api/pluginOpened";
 import { stored, useStored } from "../../../stored";
-import { THEME_TOKENS } from "../../look";
+import { THEME_TOKENS } from "../../kept/look";
 
 export const THEMED = "data-plugin-theme";
 const STYLE = "plugin-theme";

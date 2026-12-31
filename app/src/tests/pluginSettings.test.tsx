@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { adopt, fill, t } from "../locales";
 import { spokenAs } from "../plugins/kept/offered";
-import { onSettings } from "../plugins/settingsTold";
+import { onSettings } from "../plugins/kept/settingsTold";
 import PluginSettings from "../ui/PluginSettings";
 
 const ipc = vi.hoisted(() => ({

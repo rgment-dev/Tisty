@@ -2,7 +2,7 @@ import type { PluginView } from "tisty-api";
 import { pluginViewKey, useHidden } from "../../../hiding";
 import Glyph from "../../../ui/Glyph";
 import type { Chosen } from "../../../views";
-import { countSaid, itemOf, shownViewsOf, useItems } from "../../items";
+import { countSaid, itemOf, shownViewsOf, useItems } from "../../kept/items";
 import { aboutOf, type Shown, viewNames } from "../../kept/offered";
 import { useHosted } from "../../kept/opened";
 

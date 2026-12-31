@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { pixelsOf } = vi.hoisted(() => ({
   pixelsOf: vi.fn<(svg: string, width: number, height: number) => Promise<Uint8ClampedArray>>(),
 }));
-vi.mock("../plugins/painting", async (whole) => ({
-  ...(await whole<typeof import("../plugins/painting")>()),
+vi.mock("../plugins/kept/painting", async (whole) => ({
+  ...(await whole<typeof import("../plugins/kept/painting")>()),
   pixelsOf,
 }));
 
