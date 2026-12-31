@@ -370,6 +370,25 @@ fn what_is_marked_as_replaced_says_what_to_use_and_tisty_answers_it() {
     assert!(waits.is_none_or(|one| unanswered(one.name) == [one.name]));
 }
 
+#[cfg(feature = "contract")]
+#[test]
+fn a_permission_is_marked_as_replaced_only_with_every_call_it_opens() {
+    use crate::going::{CALLS, IN_MANIFEST};
+
+    let contract = crate::calls::contract::openrpc().unwrap();
+    for method in contract["methods"].as_array().unwrap() {
+        let name = method["name"].as_str().unwrap();
+        let asked = &method["x-tisty-permissions"];
+        let lists = [&asked["of"], &asked["also"]];
+        let each = lists.into_iter().filter_map(|one| one.as_array()).flatten();
+        let ids: Vec<&str> = each.map(|one| one["id"].as_str().unwrap()).collect();
+        let marked = CALLS.iter().any(|one| one.name == name);
+        let gone = |id: &&str| IN_MANIFEST.iter().any(|(_, one)| one.name == *id);
+        let only = !ids.is_empty() && ids.iter().any(gone);
+        assert!(marked || !only, "{name}");
+    }
+}
+
 // An agent is who does something, or whom the person talks with; `agents` is the folder of one plugin.
 #[cfg(feature = "contract")]
 #[test]
