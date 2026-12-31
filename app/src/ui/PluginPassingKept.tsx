@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { onTold } from "../api/events";
 import type { Kept } from "../api/pluginKeeping";
 import {
   type PassingKept,
@@ -40,11 +41,16 @@ export default function PluginPassingKept({ id, kept, working, onTake }: Props) 
   const [all, setAll] = useState<readonly PassingKept[] | null>([]);
   useEffect(() => {
     let here = true;
-    pluginPassingKept(id)
-      .then((said) => here && setAll(said ?? []))
-      .catch(() => here && setAll(null));
+    const look = () =>
+      void pluginPassingKept(id)
+        .then((said) => here && setAll(said ?? []))
+        .catch(() => here && setAll(null));
+    look();
+    // What waits in its mirrors is asked about in another window.
+    const heard = onTold("pluginMirrors", look);
     return () => {
       here = false;
+      void heard.then((off) => off()).catch(() => undefined);
     };
   }, [id, kept]);
 

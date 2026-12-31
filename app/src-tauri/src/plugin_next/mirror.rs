@@ -29,6 +29,7 @@ pub mod found;
 pub mod here;
 pub mod in_settings;
 pub mod kept;
+pub mod keys;
 pub mod leaving;
 pub(crate) mod list;
 pub mod pausing;

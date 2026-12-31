@@ -1,7 +1,7 @@
 //! What a document and its file say when neither goes over the other: the person sees both and chooses. Nothing of it is
 //! kept but their answer, which says yes to those very words alone.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
@@ -40,9 +40,12 @@ pub fn waits(seen: &Foreseen) -> bool {
 
 /// What names it, the same while it waits. The id of a document inside Tisty is told to no plugin, so none makes it up.
 pub fn name(from: &str, seen: &Foreseen) -> String {
-    let at = seen.at.to_string_lossy();
-    let mut said = [from, &seen.doc, &at].join("\n");
-    if let Some(part) = &seen.part {
+    named_by(from, &seen.doc, &seen.at, seen.part.as_ref())
+}
+
+pub fn named_by(from: &str, doc: &str, at: &Path, part: Option<&Piece>) -> String {
+    let mut said = [from, doc, &at.to_string_lossy()].join("\n");
+    if let Some(part) = part {
         said.push_str(&format!("\n{part:?}"));
     }
     format!(
@@ -119,6 +122,8 @@ pub enum Asks {
     Out,
     /// To bring in what the file says.
     In,
+    /// Whether its passwords may leave with it.
+    Keys,
 }
 
 /// What the window shows of one that waits: the two sides, or what a yes would do.
@@ -127,6 +132,11 @@ pub enum Asks {
 pub enum Shown {
     Clash(Box<ClashShown>),
     Yes(Box<YesShown>),
+    /// Its passwords are asked about in the main window, where no other answers.
+    Keys {
+        review: String,
+        asks: Asks,
+    },
 }
 
 /// The words the person had in front, each by its print: the window sends none back.
@@ -247,7 +257,8 @@ impl<'a> Table<'a> {
                 .map_or_else(Act::Wait, |()| Act::Bring),
             told => told,
         };
-        let shut = matches!(told, Act::Wait(_));
+        // Its passwords are asked about once it is chosen.
+        let shut = matches!(told, Act::Wait(why) if why != Why::Keys);
         Kept {
             may: !shut,
             why: shut.then(|| self.says(told)),
@@ -368,7 +379,8 @@ impl<'a> Table<'a> {
             file: self.place(nth).1,
             asks: Asks::Choose,
         });
-        torn.chain(self.yeses(&id)).collect()
+        let its = torn.chain(self.yeses(&id));
+        its.chain(self.keys_told(&id)).collect()
     }
 }
 
@@ -455,6 +467,10 @@ pub(crate) fn shown(
     (review, bared): (&str, bool),
 ) -> Answer<Shown> {
     on_table(session, wanted, |table| match table.asks(review) {
+        _ if table.asks_of_keys(review) => Ok(Shown::Keys {
+            review: review.to_owned(),
+            asks: Asks::Keys,
+        }),
         true => table
             .yes_shown(review, bared)
             .map(|one| Shown::Yes(Box::new(one))),

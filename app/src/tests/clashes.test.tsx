@@ -181,6 +181,27 @@ describe("the notice in the document", () => {
     },
   );
 
+  it("asks about the passwords of a document in their own window, and is gone once said", async () => {
+    told = [{ review: "o-1", by: "Agents", file: "all/style.md", asks: "keys" }];
+    let said = false;
+    const others = tauri.invoke.getMockImplementation();
+    tauri.invoke.mockImplementation(async (command: string) => {
+      if (command === "clash_shown") return { review: "o-1", asks: "keys" };
+      if (command !== "mirror_keys_ask") return others?.(command);
+      if (said) told = [];
+      return said;
+    });
+    notice();
+    await screen.findByText(fill("yesToldKeys", "all/style.md"));
+    await press("pluginWroteSee");
+    expect(sent("mirror_keys_ask")).toStrictEqual([["mirror_keys_ask", { review: "o-1" }]]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("status")).toBeTruthy();
+    said = true;
+    await press("pluginWroteSee");
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+  });
+
   it("counts them when they are several, and asks nothing where no mirror is served", async () => {
     told = [...told, { review: "o-2", by: "Agents", file: "other.md", asks: "choose" }];
     notice();

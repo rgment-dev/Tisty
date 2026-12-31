@@ -1,6 +1,6 @@
 import { type CSSProperties, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { type ClashTold, clashesTold, clashShown, type WaitingShown } from "../api/clashes";
+import { type ClashTold, clashesTold, type WaitingShown, waitingShown } from "../api/clashes";
 import { onTold } from "../api/events";
 import { fill, perCount, t, type Word } from "../locales";
 import { DOORS } from "../plugins/kept/served";
@@ -58,6 +58,7 @@ const TOLD: Record<ClashTold["asks"], Word> = {
   choose: "clashTold",
   out: "yesTold",
   in: "yesToldIn",
+  keys: "yesToldKeys",
 };
 
 const saidOf = (told: readonly ClashTold[], first: ClashTold): string => {
@@ -74,8 +75,8 @@ export default function ClashNotice({ doc, style, onSettle, onError }: Props) {
   if (!first && !open) return null;
   const see = (one: ClashTold) =>
     onSettle()
-      .then(() => clashShown(one.review))
-      .then(setOpen)
+      .then(() => waitingShown(one.review))
+      .then((shown) => (typeof shown === "boolean" ? again() : setOpen(shown)))
       .catch((problem) => {
         onError(saidPlainly(problem));
         again();

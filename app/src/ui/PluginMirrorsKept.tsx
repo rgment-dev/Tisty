@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { clashShown, type WaitingShown } from "../api/clashes";
+import { type WaitingShown, waitingShown } from "../api/clashes";
 import { onTold } from "../api/events";
 import type { Kept } from "../api/pluginKeeping";
 import {
@@ -80,17 +80,24 @@ function Decide({
   const [trouble, setTrouble] = useState<string>();
   const seen = useRef(new Set<string>());
   const asked = useRef(0);
+  const asking = useRef(false);
   const next = async (all: readonly string[], tells: boolean) => {
     asked.current += 1;
     const mine = asked.current;
     // The one answered goes at once: closed while the next is read, it would come back with it.
     setOpen(null);
     let problem: unknown;
+    let said = false;
     for (const [nth, review] of all.entries()) {
       try {
-        const shown = await clashShown(review);
+        const shown = await waitingShown(review);
         if (mine !== asked.current) return;
         seen.current.add(review);
+        if (shown === false) break;
+        if (shown === true) {
+          said = true;
+          continue;
+        }
         setOpen({ shown, rest: all.slice(nth + 1) });
         return;
       } catch (failed) {
@@ -98,12 +105,16 @@ function Decide({
         problem = failed;
       }
     }
-    if (tells && problem && mine === asked.current) setTrouble(saidPlainly(problem));
+    if (tells && problem && !said && mine === asked.current) setTrouble(saidPlainly(problem));
   };
   const begin = () => {
+    if (asking.current) return;
+    asking.current = true;
     setTrouble(undefined);
     const fresh = reviews.filter((one) => !seen.current.has(one));
-    void next([...fresh, ...reviews.filter((one) => seen.current.has(one))], true);
+    void next([...fresh, ...reviews.filter((one) => seen.current.has(one))], true).finally(() => {
+      asking.current = false;
+    });
   };
   return (
     <>
