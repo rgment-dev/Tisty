@@ -205,6 +205,10 @@ fn only_these_calls_ask_for_two_permissions_at_once() {
                 assert_eq!(ids, ["ui.cards", "ui.copy"], "{name}");
                 assert_eq!(asked["needs"], "all", "{name}");
             }
+            "places.changed" => {
+                assert_eq!(ids, ["files.hear", "files.read"], "{name}");
+                assert_eq!(asked["needs"], "all", "{name}");
+            }
             _ => assert!(ids.len() <= 1 || asked["needs"] == "any", "{name}"),
         }
     }
