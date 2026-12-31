@@ -12,8 +12,8 @@ use tisty_core::api::documents::docs;
 use tisty_core::api::sharing::veiled::VeilKey;
 use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{
-    self, Act, Book, Desk, Due, FILED, Held, Laid, Lands, Of, Shaped, Side, Stood, Thing, Unformed,
-    Union, Unread, Ways, Why, unformed, unsigned,
+    self, Act, Book, Desk, Due, FILED, Held, Laid, Lands, Line, Of, Shaped, Side, Stood, Thing,
+    Unformed, Union, Unread, Ways, Why, unformed, unsigned,
 };
 use tisty_core::event::Whose;
 use tisty_core::model::{DocId, Kept};
@@ -197,13 +197,15 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         .iter()
         .map(|one| (one.from.to_owned(), one.root.to_owned()))
         .collect();
-    let began = (things.iter().zip(&laid.due))
-        .map(|(one, due)| {
-            let named = (one.from.to_owned(), one.doc.to_owned(), one.at.clone());
-            let (ways, new) = (one.ways, due.is_new());
-            (named, Began { ways, new })
-        })
-        .collect();
+    let mut began: BTreeMap<_, Began> = BTreeMap::new();
+    for (one, due) in things.iter().zip(&laid.due) {
+        let named = (one.from.to_owned(), one.doc.to_owned(), one.at.clone());
+        let (ways, new) = (one.ways, due.is_new());
+        // Several pieces of one file are one here.
+        let mut lines = began.remove(&named).map_or_else(Vec::new, |one| one.lines);
+        lines.extend_from_slice(due.lines());
+        began.insert(named, Began { ways, new, lines });
+    }
     let mut table = Table {
         ground,
         owners: &owners,
@@ -388,12 +390,14 @@ fn turn(home: &Path) -> Result<File, TryLockError> {
 }
 
 /// How a document was with its file when the round began.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Began {
     /// Which ways it could go. One that lost any since waits for the next.
     ways: Ways,
     /// There was a file, and no document of it yet.
     new: bool,
+    /// The scripts it names, with the line each had.
+    lines: Vec<Line>,
 }
 
 struct Table<'a> {
@@ -412,12 +416,13 @@ impl Table<'_> {
     fn began(&self, from: &str, doc: &str, at: &Path) -> Began {
         let named = (from.to_owned(), doc.to_owned(), at.to_owned());
         let known = self.began.get(&named);
-        known.copied().unwrap_or(Began {
+        known.cloned().unwrap_or(Began {
             ways: Ways {
                 out: true,
                 back: false,
             },
             new: false,
+            lines: Vec::new(),
         })
     }
 
@@ -432,14 +437,15 @@ impl Table<'_> {
 
     /// Where the document of a file goes when there is none yet. Of a folder kept both ways it is that same folder, and
     /// only for a file that had no document when the round began: one the person took away meanwhile is not made again.
-    fn lands(&self, from: &str, began: Began) -> Option<Lands> {
+    fn lands(&self, from: &str, began: &Began) -> Option<Lands> {
         let owner = self.owner(from)?;
         let lands = owner.union.lands(owner.lands);
         lands.filter(|_| owner.union.only_comes() || began.new)
     }
 
     /// The plugin that keeps this file, once all that let it be laid still holds.
-    fn record(&self, from: &str, at: &Path, ways: Ways) -> Result<Installed, Why> {
+    fn record(&self, from: &str, at: &Path, began: &Began) -> Result<Installed, Why> {
+        let ways = began.ways;
         let (by, key, place) = unsigned(from).ok_or(Why::Unread)?;
         let record = (self.ground.standing)(&by).ok_or(Why::Off)?;
         // Another Tisty may have written since, and what it cannot read now it goes by as it was.
@@ -456,6 +462,11 @@ impl Table<'_> {
             let places = BTreeSet::from([(by.clone(), place.to_owned())]);
             let judge = Judge::of(on, seen.paths(), std::slice::from_ref(&record), places);
             judge.stands(seen.state(), from, at, ways)?;
+            for (one, line) in &began.lines {
+                if judge.line(&by, place, one)? != *line {
+                    return Err(Why::Moving);
+                }
+            }
             match judge.root(&by, place).as_ref() == self.roots.get(from) {
                 true => Ok(()),
                 false => Err(Why::Moved),
@@ -475,7 +486,7 @@ impl Desk for Table<'_> {
     fn stands(&mut self, from: &str, doc: &str, at: &Path) -> Result<(), Why> {
         self.last = None;
         let began = self.began(from, doc, at);
-        let record = self.record(from, at, began.ways)?;
+        let record = self.record(from, at, &began)?;
         let (state, private) = {
             let now = held(self.ground.session);
             (now.state.clone(), now.paths.private())
@@ -499,7 +510,9 @@ impl Desk for Table<'_> {
                 !state.held_away(kept) && keeps(&state, &record, kept)
             }
             Some(kept) => still(kept),
-            None => (self.lands(from, began)).is_some_and(|one| found::takes(&state, &record, one)),
+            None => {
+                (self.lands(from, &began)).is_some_and(|one| found::takes(&state, &record, one))
+            }
         };
         if !goes {
             return Err(Why::Moving);
@@ -517,12 +530,12 @@ impl Desk for Table<'_> {
     fn bring(&mut self, doc: &str, was: &str, words: &str) -> Result<(), Why> {
         let (from, at) = self.last.take().ok_or(Why::Failed)?;
         let began = self.began(&from, doc, &at);
-        let record = self.record(&from, &at, began.ways)?;
+        let record = self.record(&from, &at, &began)?;
         let id = doc.parse::<DocId>().map_err(|_| Why::Failed)?;
         let will = docs::settled(words);
         let session = self.ground.session;
         if !held(session).state.docs.contains_key(&id) {
-            let lands = self.lands(&from, began).ok_or(Why::Moving)?;
+            let lands = self.lands(&from, &began).ok_or(Why::Moving)?;
             born(session, &record, (id, &from), lands, &will)?;
             self.born = true;
             return Ok(());

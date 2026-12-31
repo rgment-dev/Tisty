@@ -395,6 +395,7 @@ impl Bearing<'_> {
             partly: false,
             keys: self.here.keys.clone(),
             part: None,
+            lines: Vec::new(),
             comes: Some(Coming {
                 seal,
                 new: true,

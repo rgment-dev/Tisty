@@ -160,6 +160,7 @@
     "arriving": "Su documento está en otro de tus equipos y todavía no llega a este.",
     "runs": "Otro programa ejecutaría una parte al leerlo. Espera tu sí.",
     "unagreed": "Espera tu sí en este equipo.",
+    "unapproved": "Llama a un script que no está aprobado en este equipo, o que ya no está como lo aprobaste. No se escribe hasta que lo apruebes.",
     "onlyBack": "Cambió en Tisty, y solo trae lo que hay en el archivo.",
     "notOut": "Cambió en Tisty y no sale: al complemento le falta tu permiso para escribir en esa carpeta.",
     "notBack": "El archivo cambió y no entra: al complemento le falta tu permiso para traerlo.",

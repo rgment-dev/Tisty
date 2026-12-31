@@ -136,6 +136,11 @@ fn union(looked: &list::Looked, record: &Installed, one: MirrorAsked) -> Result<
     if chosen_by_words(&union) && !holds(record, DOCS) {
         return Err(lacks::of(record, DOCS).into());
     }
+    // Whatever the file is, another program runs what goes there.
+    let runs = union.to.iter().any(|one| !one.calls.is_empty());
+    if runs && !holds(record, here::RUNNABLE) {
+        return Err(lacks::of(record, here::RUNNABLE).into());
+    }
     Ok(union)
 }
 

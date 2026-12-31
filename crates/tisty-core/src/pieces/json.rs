@@ -65,6 +65,26 @@ pub fn read(text: &str) -> Option<Node> {
     (reader.next()? == text.len()).then_some(node)
 }
 
+/// Each text it holds as a value and where it is, in its order. Names are not values.
+pub fn texts(text: &str) -> Vec<(Range<usize>, String)> {
+    let mut all = Vec::new();
+    if let Some(node) = read(text) {
+        gathered(&node, text, &mut all);
+    }
+    all
+}
+
+fn gathered(node: &Node, text: &str, all: &mut Vec<(Range<usize>, String)>) {
+    match &node.kids {
+        Kids::Object(kids) => kids.iter().for_each(|one| gathered(&one.node, text, all)),
+        Kids::List(kids) => kids.iter().for_each(|one| gathered(one, text, all)),
+        Kids::None => {
+            let said = serde_json::from_str(&text[node.span.clone()]);
+            all.extend(said.ok().map(|said| (node.span.clone(), said)));
+        }
+    }
+}
+
 /// As every program reads it, with no comments and no comma too many. One with nothing yet counts as such.
 pub fn plain(text: &str) -> bool {
     let text = text.trim_start_matches(BOM);

@@ -26,7 +26,7 @@ pub use calling::{MARKS, known_agent, marked_agent};
 pub use distro::{Distro, leads_into};
 pub use manner::{Line, Manner, may_be_given};
 pub use shells::{Written, written as written_for_shells};
-pub use standing::{Earlier, Standing, State, earlier, standing};
+pub use standing::{Earlier, Standing, State, approved_key, earlier, standing};
 
 const FOLDER: &str = "addon-scripts";
 const ROOMS: &str = "script-runs";
@@ -293,6 +293,11 @@ fn fits_owner(owner: &str) -> bool {
 // The name is a file's and nothing else: no separator, no drive, no device, and an ending Tisty knows how to run.
 fn fits_name(name: &str) -> bool {
     hook_name(name) && !crate::attach::reserved(name)
+}
+
+/// Whether a script and one of its lines could be approved by those names. None of them says whose it is.
+pub fn may_be_named(name: &str, line: Option<&str>) -> bool {
+    fits_name(name) && line.is_none_or(manner::fits_line)
 }
 
 fn folder(home: &Path, owner: &str) -> PathBuf {

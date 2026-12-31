@@ -350,6 +350,8 @@ impl World {
             sees: &|_, _, _| true,
             places: &places,
             lets: &|_, _, _, _| Ok(()),
+            may_call: &|_, _| Err(Why::Unagreed),
+            calls: &|_, _, _| Err(Why::Unapproved),
             runs: &|_| false,
             outside: &Closed,
             keys: Default::default(),

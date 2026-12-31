@@ -210,6 +210,8 @@ pub enum Why {
     Unread,
     /// The person has not said yes on this computer to what it says now.
     Unagreed,
+    /// It names a script that is not approved on this computer, or is no longer as it was approved.
+    Unapproved,
     /// Whoever set it is turned off, or is not on this computer.
     Off,
     /// What it says of itself makes no name for a file.

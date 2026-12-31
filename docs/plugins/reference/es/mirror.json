@@ -205,11 +205,31 @@
       "is": "Dónde mantiene un espejo los archivos.",
       "fields": {
         "place": "El lugar, como lo nombra `places.list`.",
+        "calls": "Scripts que aprobó la persona y que nombra el fragmento. Solo con un `part` de tipo `key` o `item`. Tisty escribe en cada equipo la línea que llama a cada uno, y a los demás equipos solo van los nombres. Mientras uno no esté aprobado en un equipo, o haya cambiado desde entonces, ahí el fragmento queda `unapproved` y no se escribe nada: el archivo sigue como estaba. Uno que la persona pausó o detuvo sigue aprobado: su línea se queda y llamarlo no ejecuta nada. Pide `mirror.runnable` y un lugar dado para eso, sea cual sea el archivo, y cada cambio espera el sí de la persona. Si se omite, no nombra ninguno.",
         "head": "Texto que abre cada archivo, encima del texto del documento, tal como se envía: la última línea necesita su `\\n`. Se quita al volver. No puede conectar ni ejecutar un programa.",
         "part": "El fragmento del archivo, cuando no es todo. Solo hacia fuera y sin `head`. En una lista cada documento tiene su propio elemento; cualquier otro fragmento es para una sola cosa.",
         "path": "El archivo dentro del lugar. Puede nombrar `{title}`, `{id}`, las partes que tomó el filtro y cualquier campo, como en `{status}/{title}.md`. Una parte no admite `/` salvo que se pida como `{name...}`. Si una cosa no tiene ese campo, o tiene varios valores, queda en espera. Si se omite, cada una conserva su nombre.",
         "takes": "Qué parte de cada documento va al archivo. Si se omite, `whole`.",
         "when": "Lo que tienen que decir los campos de una cosa para que vaya aquí. Varios valores significan cualquiera de ellos. Si se omite, van todas. Pide `docs.read`."
+      }
+    },
+    "MirrorCall": {
+      "since": "1.1.0",
+      "is": "Un script que aprobó la persona, nombrado en un fragmento de un archivo.",
+      "fields": {
+        "instead": "Un texto que eliges. Donde el fragmento tenga un valor que sea exactamente este texto, el archivo recibe la línea que llama al script.",
+        "script": "El script, con el nombre que recibió `processes.keep`. Solo uno del propio plugin.",
+        "line": "Cuál de sus líneas. Solo se puede omitir con un script cuyas líneas no tienen nombre.",
+        "windows": "Qué intérprete de comandos lee la línea en una carpeta de Windows. Si se omite, `sh`. En cualquier otra carpeta siempre es `sh`."
+      }
+    },
+    "LineFor": {
+      "since": "1.1.0",
+      "is": "Qué intérprete de comandos lee la línea que llama a un script.",
+      "values": {
+        "cmd": "`cmd`, el de Windows.",
+        "powershell": "PowerShell.",
+        "sh": "Uno como el de Linux, por ejemplo `bash`."
       }
     },
     "FilePart": {
@@ -335,6 +355,7 @@
         "to-write": "Tisty todavía tiene que ponerlo al día.",
         "unknown": "El plugin no puede saber cómo está: le falta `docs.read`, o le faltan a la vez `mirror.in` y `files.read` para ese archivo. Se le dice esto haya lo que haya, también cuando Tisty espera a la persona.",
         "waiting": "Espera el sí de la persona.",
+        "unapproved": "Nombra un script que la persona no aprobó en este equipo, o que cambió desde que lo aprobó, o al plugin le falta `processes.keep`. No se escribe nada hasta que lo apruebe.",
         "changed-outside": "Cambió el archivo.",
         "changed-both": "Cambiaron los dos lados.",
         "missing": "El archivo no está, o su carpeta perdió todo lo que tenía.",

@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use tisty_markdown::front;
 
 use super::born;
+use super::calls::{self, Called, Line};
 use super::came::{self, Coming, Outside};
 use super::owned::{Of, Owned};
 use super::route::{Astray, asked, laid, literal};
@@ -83,6 +84,9 @@ pub struct Target {
     /// Only this piece of the file, whose rest is somebody else's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<Piece>,
+    /// Scripts the person approved that the piece names, whose line each computer writes for itself.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub calls: Vec<Called>,
 }
 
 impl Target {
@@ -118,6 +122,8 @@ pub enum Unset {
     Piece(Unfit),
     /// A piece only goes out, with no fixed words above it.
     Alone,
+    /// No script goes by such a name, or the piece is of a kind that names none.
+    Calls,
     /// The plugin makes the whole of each side, so nothing else says what is in the file.
     Shaped,
     Kept(Refused),
@@ -238,6 +244,9 @@ impl Union {
                 parts.insert(name, "a".to_owned());
             }
             let sample = laid(&one.at, &parts).map_err(Unset::At)?;
+            if !calls::fit(&one.calls, one.part.as_ref()) {
+                return Err(Unset::Calls);
+            }
             if let Some(part) = &one.part {
                 if self.ways.back || one.form.head.is_some() {
                     return Err(Unset::Alone);
@@ -260,7 +269,8 @@ impl Union {
         }
         let mut seen = BTreeSet::new();
         for one in &self.to {
-            let bare = one.when.is_empty() && one.form == Shape::default() && one.part.is_none();
+            let whole = one.part.is_none() && one.calls.is_empty();
+            let bare = one.when.is_empty() && one.form == Shape::default() && whole;
             if !bare || one.place.is_empty() || one.place.len() > LONGEST_KEY {
                 return Err(Unset::Targets);
             }
@@ -393,6 +403,9 @@ impl State {
 /// Whether a file of a place, given by whose it is, the place and the whole path, may go those ways.
 pub type Lets<'a> = &'a dyn Fn(&Whose, &str, &Path, Ways) -> Result<(), Why>;
 
+/// The line of a script that a piece names for a place, by whose it is, or why it has none here.
+pub type Calls<'a> = &'a dyn Fn(&Whose, &str, &Called) -> Result<String, Why>;
+
 /// What a plugin keeps for itself under a key, or `None` when it keeps nothing there.
 pub type Owns<'a> = &'a dyn Fn(&Whose, &str) -> Result<Option<Owned>, Why>;
 
@@ -412,6 +425,9 @@ pub struct Here<'a> {
     pub places: &'a dyn Fn(&Whose, &str, Ways) -> Result<Place, Why>,
     /// Why one file of a place may not be kept, by where it ends up.
     pub lets: Lets<'a>,
+    /// Whether the person lets the files of a place call scripts, whatever a piece says today.
+    pub may_call: &'a dyn Fn(&Whose, &str) -> Result<(), Why>,
+    pub calls: Calls<'a>,
     /// Whether another program runs a file by its name. Each change of one waits for the person, asked for or not.
     pub runs: &'a dyn Fn(&Path) -> bool,
     /// What there is in the folders a union brings from.
@@ -449,6 +465,7 @@ pub struct Due {
     pub(super) paused: bool,
     pub(super) partly: bool,
     pub(super) part: Option<Piece>,
+    pub(super) lines: Vec<Line>,
     pub(super) comes: Option<Coming>,
     pub(super) shaped: Option<Cut>,
     pub(super) keys: KeysSaid,
@@ -482,6 +499,11 @@ impl Due {
     /// The only piece of the file it keeps.
     pub fn part(&self) -> Option<&Piece> {
         self.part.as_ref()
+    }
+
+    /// Each script it names, with the line that is in its words.
+    pub fn lines(&self) -> &[Line] {
+        &self.lines
     }
 
     /// The folder its place is here.
@@ -773,8 +795,17 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     Ok(ways) if ways.none() => Err(Why::Unagreed),
                     goes => goes.and_then(|ways| ways.let_go(lets)),
                 };
-                let ways = match ways {
-                    Ok(((), ways)) => ways,
+                let line = |one: &Called| (here.calls)(set.whose, place, one);
+                let calls = !target.calls.is_empty();
+                let goes = ways.and_then(|((), ways)| {
+                    if calls {
+                        (here.may_call)(set.whose, place)?;
+                    }
+                    let worded = worded(target, body, target.form.of(&at), &line)?;
+                    Ok((ways, worded))
+                });
+                let (ways, (words, form, lines)) = match goes {
+                    Ok(goes) => goes,
                     Err(why) => {
                         laid.held.push(Held {
                             at: Some(to),
@@ -792,14 +823,14 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     from: from.clone(),
                     place: place.to_owned(),
                     id: one.of.clone(),
-                    words: body.clone(),
-                    form: target.form.of(&at),
+                    words,
+                    form,
                     at: to,
                     root: root.clone(),
                     ways,
                     short: union.ways.but(ways),
                     asks: Ways {
-                        out: union.asks.out || runs,
+                        out: union.asks.out || runs || calls,
                         ..union.asks
                     },
                     // Let out here once, it goes on; what is for one computer waits each time.
@@ -818,6 +849,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     partly: false,
                     keys: here.keys.clone(),
                     part: target.part.clone(),
+                    lines,
                     comes: None,
                     shaped: union.shaped.clone(),
                     doc,
@@ -849,6 +881,24 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
         one.partly = held.contains(&(one.from.clone(), one.id.clone()));
     }
     laid
+}
+
+/// What goes to a target and how, with the line of each script it names already in it.
+fn worded(
+    target: &Target,
+    body: &Rc<str>,
+    form: Form,
+    line: &dyn Fn(&Called) -> Result<String, Why>,
+) -> Result<(Rc<str>, Form, Vec<Line>), Why> {
+    let said = match target.calls.is_empty() {
+        true => None,
+        false => form.written(body, Finish::default()).ok(),
+    };
+    let Some(said) = said.and_then(|said| String::from_utf8(said).ok()) else {
+        return Ok((body.clone(), form, Vec::new()));
+    };
+    let (words, lines) = calls::filled(&said, &target.calls, line)?;
+    Ok((words.into(), Form::default(), lines))
 }
 
 // The file is another document's, which is still there and nobody could look at now: not seen, it did not let it go.

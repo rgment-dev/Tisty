@@ -761,6 +761,7 @@ impl Bringing<'_> {
             partly: false,
             keys: self.here.keys.clone(),
             part: None,
+            lines: Vec::new(),
             comes: Some(Coming {
                 seal,
                 new: kept.is_none(),

@@ -2,8 +2,9 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 use tisty_core::Op;
+use tisty_core::api::programs::scripts;
 use tisty_core::api::syncing::mirror::{
-    Act, Desk, Grant, Stood, foresee, named as mirror_of, round, signed,
+    Act, Called, Desk, Grant, Shell, Stood, foresee, named as mirror_of, round, signed,
 };
 use tisty_core::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
 use ulid::Ulid;
@@ -23,10 +24,14 @@ pub(crate) struct Room {
 }
 
 pub(crate) fn holding(all: &[&str]) -> Installed {
+    holding_as(HERE, all)
+}
+
+pub(crate) fn holding_as(plugin: &str, all: &[&str]) -> Installed {
     let one = |id: &&str| json!({ "id": id, "required": false, "reach": "everything" });
     let granted: Vec<Value> = all.iter().map(one).collect();
     let record = json!({
-        "id": HERE, "name": "One", "version": "1.0.0", "api": "1.1.0", "print": "abc",
+        "id": plugin, "name": "One", "version": "1.0.0", "api": "1.1.0", "print": "abc",
         "provenance": "reviewed", "declared": granted, "granted": granted,
     });
     Installed::read(record.to_string().as_bytes()).unwrap()
@@ -623,4 +628,104 @@ fn a_place_is_named_only_by_the_mirrors_of_that_plugin() {
     let mut another = record;
     another.id = "another.one".to_owned();
     assert!(!names(&state, &by_hand, "notes") && !names(&state, &another, "notes"));
+}
+
+/// One whose scripts can be approved, given the places of the usual one.
+pub(crate) const RUNS: &str = "one-example";
+
+impl Room {
+    pub fn gives_as_well(&self) {
+        let kept = held(&self.session).paths.plugin_places();
+        let its = kept.join(format!("{RUNS}.json"));
+        std::fs::copy(kept.join(format!("{HERE}.json")), its).unwrap();
+    }
+}
+
+/// One a computer has something to run with, approved by the person for this plugin.
+pub(crate) fn approves(paths: &Paths, by: &str) -> &'static str {
+    use tisty_core::api::syncing::agents::{extension, hook_run};
+    let runs = |name: &&str| hook_run::interpreter(extension(name).unwrap()).is_ok();
+    let name = ["s.sh", "s.ps1"].into_iter().find(runs).unwrap();
+    let wanted = scripts::Wanted {
+        owner: by.to_owned(),
+        name: name.to_owned(),
+        script: "exit 0\n".to_owned(),
+        place: None,
+        distro: None,
+        seconds: 30,
+        manner: Default::default(),
+    };
+    scripts::approve(&paths.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
+    name
+}
+
+#[test]
+fn a_piece_gets_the_line_of_a_script_only_while_the_person_lets_this_plugin_run_it_here() {
+    let mut room = Room::new();
+    let every = [EVERY, &["mirror.runnable", "processes.keep"]].concat();
+    let record = holding_as(RUNS, &every);
+    let paths = room.now().1;
+    let name = approves(&paths, "other-example");
+    let step = crate::plugins::kept::own::Asked::set("step", json!("\"{check}\"")).unwrap();
+    crate::plugins::kept::own::answered(&paths.private(), RUNS, step).unwrap();
+    let calls = json!([{ "instead": "{check}", "script": name }]);
+    let to = json!([{
+        "place": "notes", "at": "s.json", "part": { "kind": "key", "at": "run" }, "calls": calls,
+    }]);
+    let form =
+        json!({ "own": ["step"], "of": {}, "to": to, "ways": { "out": true, "back": false } });
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out", "runnable"]);
+    room.gives_as_well();
+    room.keeps(&record, form);
+    assert_eq!(room.whys(&record), [Why::Unapproved], "it is of another");
+
+    approves(&paths, RUNS);
+    let laid = room.laid(&record);
+    let (one, line) = &laid.due[0].lines()[0];
+    assert_eq!(one.script, name);
+    let given = scripts::written_for_shells(&crate::command::calling(), &format!("{RUNS}:{name}"));
+    assert_eq!(*line, given.sh, "the very line it was given");
+    let shells = |windows| {
+        let one = Called {
+            windows,
+            ..one.clone()
+        };
+        room.asks(&record, |ground| {
+            ground.line(&whose(&record), "notes", &one)
+        })
+        .ok()
+    };
+    let there = wiring::hooks_place(None).unwrap();
+    let (cmd, powershell) = match there.os {
+        Os::Windows => (given.cmd, given.powershell),
+        _ => (Some(given.sh.clone()), given.sh),
+    };
+    assert_eq!(
+        (shells(Shell::Cmd), shells(Shell::Powershell)),
+        (cmd, Some(powershell))
+    );
+    let words: String = serde_json::from_str(laid.due[0].thing().words).unwrap();
+    assert_eq!(&words, line);
+
+    let fewer = |gone: &str| {
+        let left: Vec<_> = every.iter().copied().filter(|one| *one != gone).collect();
+        holding_as(RUNS, &left)
+    };
+    assert_eq!(room.whys(&fewer("mirror.runnable")), [Why::Unagreed]);
+    assert_eq!(room.whys(&fewer("processes.keep")), [Why::Unapproved]);
+    room.gives("notes", &at, &["out"]);
+    room.gives_as_well();
+    assert_eq!(room.whys(&record), [Why::Unagreed]);
+    room.gives("notes", &at, &["out", "runnable"]);
+    room.gives_as_well();
+    scripts::forget(&paths.plugins(), RUNS, name).unwrap();
+    assert_eq!(room.whys(&record), [Why::Unapproved]);
+    let none = crate::plugins::kept::own::Asked::set("step", json!("\"other\"")).unwrap();
+    crate::plugins::kept::own::answered(&paths.private(), RUNS, none).unwrap();
+    assert!(room.laid(&record).due[0].thing().asks.out);
+    room.gives("notes", &at, &["out"]);
+    room.gives_as_well();
+    assert_eq!(room.whys(&record), [Why::Unagreed], "it names none today");
+    assert_eq!(std::fs::read_dir(&at).unwrap().count(), 0);
 }

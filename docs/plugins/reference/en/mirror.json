@@ -205,11 +205,31 @@
       "is": "Where a mirror keeps the files.",
       "fields": {
         "place": "The place, as `places.list` names it.",
+        "calls": "Scripts the person approved that the piece names. Only with a `part` of kind `key` or `item`. Tisty writes the line that calls each one on each computer, and only the names go to the others. While one is not approved on a computer, or changed since, the piece is `unapproved` there and nothing is written: what was in the file stays. One the person paused or stopped is still approved: its line stays, and calling it runs nothing. It needs `mirror.runnable` and a place given for it, whatever the file is, and each change waits for the person's yes. If omitted, it names none.",
         "head": "Text that opens every file, above the document's, exactly as sent: the last line needs its `\\n`. It is removed on the way back. It may not connect or run a program.",
         "part": "The piece of the file, when it is not all of it. Only outwards, and without `head`. In a list each document has its own item; any other piece is for one thing alone.",
         "path": "The file inside the place. It may name `{title}`, `{id}`, the parts the filter took and any field, as in `{status}/{title}.md`. A part takes no `/` unless asked as `{name...}`. A thing without that field, or with several values in it, waits. If omitted, each keeps its name.",
         "takes": "What of each document goes to the file. If omitted, `whole`.",
         "when": "What a thing's fields have to say for it to go here. Several values mean any of them. If omitted, all go. It needs `docs.read`."
+      }
+    },
+    "MirrorCall": {
+      "since": "1.1.0",
+      "is": "A script the person approved, named in a piece of a file.",
+      "fields": {
+        "instead": "A text of your choice. Wherever the piece has a value that is exactly this text, the file gets the line that calls the script.",
+        "script": "The script, by the name given to `processes.keep`. Only the plugin's own.",
+        "line": "Which of its lines. It may be omitted only for a script whose lines have no name.",
+        "windows": "Which shell reads the line in a folder of Windows. If omitted, `sh`. In any other folder it is always `sh`."
+      }
+    },
+    "LineFor": {
+      "since": "1.1.0",
+      "is": "Which shell reads the line that calls a script.",
+      "values": {
+        "cmd": "`cmd`, that of Windows.",
+        "powershell": "PowerShell.",
+        "sh": "One like that of Linux, such as `bash`."
       }
     },
     "FilePart": {
@@ -335,6 +355,7 @@
         "to-write": "Tisty has yet to bring it up to date.",
         "unknown": "The plugin may not know how it stands: it lacks `docs.read`, or both `mirror.in` and `files.read` for that file. It is told this whatever is there, also when Tisty waits for the person.",
         "waiting": "It waits for the person's yes.",
+        "unapproved": "It names a script that the person has not approved on this computer, or that changed since they did, or the plugin lacks `processes.keep`. Nothing is written until they approve it.",
         "changed-outside": "The file changed.",
         "changed-both": "Both sides changed.",
         "missing": "The file is not there, or its folder lost all it had.",
