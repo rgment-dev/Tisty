@@ -206,6 +206,48 @@ impl<'a> Sheet<'a> {
         clean.then_some(text).ok_or(Unfit::Drifts)
     }
 
+    fn items(&self) -> &[Node] {
+        let list = self.holds().ok().flatten();
+        list.and_then(Node::list).unwrap_or_default()
+    }
+
+    pub fn many(&self) -> usize {
+        self.items().len()
+    }
+
+    /// Which items of the list say the same as those words, however they are written.
+    pub fn like(&self, says: &str) -> Vec<usize> {
+        let Some(says) = means(says.trim()) else {
+            return Vec::new();
+        };
+        let like = |one: &Node| meaning(one, self.text) == says;
+        let all = self.items().iter().enumerate();
+        all.filter(|(_, one)| like(one))
+            .map(|(nth, _)| nth)
+            .collect()
+    }
+
+    pub fn said(&self, nth: usize) -> Option<&'a str> {
+        let one = self.items().get(nth)?;
+        Some(&self.text[one.span.clone()])
+    }
+
+    /// The file without one item, and nothing else less in it.
+    pub fn out(&self, nth: usize) -> Result<String, Unfit> {
+        let span = self.items().get(nth).ok_or(Unfit::Drifts)?.span.clone();
+        let hit = Hit {
+            nth,
+            span,
+            as_left: false,
+            as_words: false,
+        };
+        let text = self.cut(self.text, self.holder, nth)?;
+        let left = self.root.clone().without(self.holder, nth, 0);
+        let same = read(&text).map(|one| one.told(&text)) == Some(left.told(self.text));
+        let clean = same && self.noted(&hit) == json::comments(&text).concat();
+        clean.then_some(text).ok_or(Unfit::Drifts)
+    }
+
     // All that the person noted, which is never taken with the piece.
     fn noted(&self, hit: &Hit) -> String {
         let (head, tail) = (&self.text[..hit.span.start], &self.text[hit.span.end..]);

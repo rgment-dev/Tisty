@@ -23,6 +23,8 @@ struct Head {
     at: Timestamp,
     #[serde(default, skip_serializing_if = "WhenClosed::saves")]
     closed: WhenClosed,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    whole: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     sent: Option<Sent>,
     #[serde(default, skip_serializing_if = "By::is_nobodys")]
@@ -165,6 +167,7 @@ fn understood(bytes: &[u8]) -> Option<Read> {
         base: head.base,
         at: head.at,
         closed: head.closed,
+        whole: head.whole,
         sent: head.sent,
         by: head.by,
     };
@@ -232,6 +235,7 @@ pub(super) fn headed(draft: &Draft) -> Result<Vec<u8>> {
         base: draft.base.clone(),
         at: draft.at,
         closed: draft.closed,
+        whole: draft.whole,
         sent: draft.sent.clone(),
         by: draft.by.clone(),
     };

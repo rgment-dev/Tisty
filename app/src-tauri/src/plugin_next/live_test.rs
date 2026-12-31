@@ -406,3 +406,12 @@ fn what_is_watched_is_never_told_as_pressed_and_always_waits_as_the_read_it_is()
         assert!(patience(method).is_some(), "{name}");
     }
 }
+
+#[test]
+fn the_versions_of_a_file_outside_are_not_watched_and_those_of_a_document_are() {
+    let who = holding(&["history.read", "files.read"]);
+    let file = json!({ "of": { "place": "notes", "file": "a.txt" } });
+    assert_eq!(refused(&who, "history.list", file).why, Refused::Unfit);
+    let doc = json!({ "of": { "doc": "4nnctnme-0354" } });
+    assert!(watch_of(&who, "history.list", doc).is_ok());
+}

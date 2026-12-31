@@ -13,7 +13,7 @@ import {
   type Typed,
   type Waiting,
 } from "./bridge";
-import { filesSaid } from "./filesSaid";
+import { asideSaid, filesSaid } from "./filesSaid";
 import type { Gesture, Hand } from "./gesture";
 import { withLeft } from "./leftShort";
 import { seen } from "./linksSeen";
@@ -134,7 +134,7 @@ const BESIDE: Readonly<Record<string, readonly string[]>> = {
   "docs.search": ["docs.private"],
   "docs.listBlocks": ["docs.private"],
   "ui.setItems": ["ui.views", "ui.sheets", "ui.sheets-others"],
-  // With only what travels, a plugin still keeps and reads that.
+  // `docs.add` touches nothing already written, and with only what travels a plugin still keeps and reads that.
   ...(PLUGIN_API_NEXT && {
     "docs.append": ["docs.add"],
     "docs.addEntry": ["docs.add"],
@@ -225,6 +225,7 @@ const finished = async (
 ): Promise<unknown> => {
   if (name === "links.getPreview") return drawnHere(value);
   if (name === "files.list") return filesSaid(value);
+  if (name === "files.listAside") return asideSaid(value);
   if (name === "files.read") return fileDrawn(value as FileRead);
   if (name === "agents.getReaders") return withLeft(value);
   if (name === "agents.getWaiting") return withFresh(value);
@@ -317,6 +318,9 @@ const opened = (plugin: string): Methods =>
         ],
       ),
   );
+
+/** One of those, for a family that does more with what Rust says of it. */
+export const doorOf = (plugin: string, name: string): Method | undefined => reads(plugin)[name];
 
 const PRESSED = "pressed";
 // The writes of the next minor that change with what the person did right before them, each of which spends it.

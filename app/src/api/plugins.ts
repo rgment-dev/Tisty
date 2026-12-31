@@ -57,9 +57,12 @@ export const pluginCall = (
 /** That page of this window asks nothing more: what Tisty held for it is saved or kept, as the page said. */
 export const pluginPageGone = (page: string): Promise<void> => invoke("plugin_page_gone", { page });
 
-/** That page was given the whole of a document, so it no longer goes on from what it saved there. */
-export const pluginPageRead = (id: string, page: string, print: string): Promise<void> =>
-  invoke("plugin_page_read", { id, page, print });
+/** That page was given all that a document or its entries say, so it no longer goes on from what it saved there. */
+export const pluginPageRead = (
+  id: string,
+  page: string,
+  prints: readonly string[],
+): Promise<void> => invoke("plugin_page_read", { id, page, prints });
 
 export interface Watched {
   readonly kind: "whole" | "more";
@@ -216,7 +219,13 @@ export const pluginAgentsYes = (id: string, ticket: string): Promise<void> =>
 export interface AgentsWritten {
   readonly id: string | null;
   readonly left: readonly string[];
+  // Names what the one document it changed says now.
+  readonly print?: string;
 }
+
+/** What the person is shown before a call over documents writes any for an assistant. The plugin was only refused. */
+export const pluginDocsShown = (id: string, method: string, args: unknown): Promise<unknown> =>
+  invoke("plugin_docs_shown", { id, method, args: args ?? null });
 
 export const pluginAgentsWrite = (id: string, ticket: string): Promise<AgentsWritten> =>
   invoke("plugin_agents_write", { id, ticket });

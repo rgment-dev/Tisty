@@ -6,6 +6,7 @@ use tisty_plugin::calls::docs::DocsAddEntry;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 
+pub use super::entries::drafted::{Make, Said, Sends, holds_none, said};
 use super::{Asked, Hand, Ideas, PERMISSION, Written, class_reached_by, plain};
 use crate::Session;
 use crate::plugin_bridge::caught_up;
@@ -27,13 +28,22 @@ impl Drafted<'_> {
 
     /// What a document says now, when the plugin may write it whole.
     pub fn open(&self, id: &str) -> Result<String, Fault> {
+        self.opened(id, Ideas::AsTheyAre)
+    }
+
+    /// Whether the plugin may change an entry of it.
+    pub fn open_in_part(&self, id: &str) -> Result<(), Fault> {
+        self.opened(id, Ideas::InPlace).map(drop)
+    }
+
+    fn opened(&self, id: &str, ideas: Ideas) -> Result<String, Fault> {
         may(self.record, &[PERMISSION])?;
         caught_up(self.session)?;
         let hand = Hand::default();
         let now = crate::held(self.session);
         let same = |was: &str| Ok(was.to_owned());
         let asked = self.asked(&hand);
-        Ok(asked.judged(&now, id, Ideas::AsTheyAre, same)?.was)
+        Ok(asked.judged(&now, id, ideas, same)?.was)
     }
 
     pub fn written(
@@ -47,6 +57,25 @@ impl Drafted<'_> {
         let written = self.asked(hand).changed(id, make)?;
         let _ = caught_up(self.session);
         Ok(written)
+    }
+
+    /// The same for one entry of it, found by its id once the document is in hand.
+    pub fn entry_written(
+        &self,
+        of: (&str, &str),
+        hand: &Hand,
+        make: &Make<'_>,
+        about: &Sends<'_>,
+    ) -> Result<Written, Fault> {
+        may(self.record, &[PERMISSION])?;
+        caught_up(self.session)?;
+        let written = self.asked(hand).put_drafted(of, make, about)?;
+        let _ = caught_up(self.session);
+        Ok(written)
+    }
+
+    pub fn entry_would_say(&self, of: (&str, &str), make: &Make<'_>) -> Option<String> {
+        self.asked(&Hand::default()).would_say(of, make)
     }
 
     /// The permission a type of document would take a new entry by, or why it takes none from this plugin.

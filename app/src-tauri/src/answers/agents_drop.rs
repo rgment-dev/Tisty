@@ -305,6 +305,38 @@ pub(crate) fn staying(
         .collect()
 }
 
+/// What was written from those documents and nobody keeps once they are no assistant's: it stays where it is.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn unkept(
+    session: &Session,
+    homes: &Homes,
+    ledger: &Ledger,
+    going: &BTreeSet<String>,
+) -> Vec<std::path::PathBuf> {
+    unplaced(homes, ledger, &gated_without(session, ledger, going), going)
+}
+
+/// What was written from those documents and nobody keeps there, with the documents as that gate reads them.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn unplaced(
+    homes: &Homes,
+    ledger: &Ledger,
+    gate: &Gate,
+    going: &BTreeSet<String>,
+) -> Vec<std::path::PathBuf> {
+    let placed = places::targets(homes, gate, ledger);
+    let kept = |at: &Path| {
+        let mut all = placed.iter();
+        all.any(|one| agents::same_file(&one.target.at, at))
+    };
+    ledger
+        .written_files()
+        .filter(|(at, _)| wrote_any(ledger, at, going) && !kept(at))
+        .filter(|(at, _)| std::fs::symlink_metadata(at).is_ok())
+        .map(|(at, _)| at.to_path_buf())
+        .collect()
+}
+
 #[tauri::command(async)]
 pub fn agents_reach(session: tauri::State<'_, Mutex<Session>>, ids: Vec<String>) -> Answer<Reach> {
     let homes = homes()?;

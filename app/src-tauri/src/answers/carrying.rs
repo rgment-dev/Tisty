@@ -265,10 +265,11 @@ pub(crate) fn read_any(from: &std::path::Path) -> Answer<(String, Option<Room>)>
         .extension()
         .map(|one| one.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_default();
+    let cannot = || Refusal::about("cannotRead", from.display().to_string());
+    let said = |page: &str| arriving::from_html_that_fits(page).ok_or_else(cannot);
     match kind.as_str() {
-        "html" | "htm" => Ok((arriving::from_html(&read_web_page(from)?), None)),
+        "html" | "htm" => Ok((said(&read_web_page(from)?)?, None)),
         "docx" => {
-            let cannot = || Refusal::about("cannotRead", from.display().to_string());
             let weighs = std::fs::metadata(from).map_err(|_| cannot())?.len();
             let most = arriving::WORD_AT_MOST;
             if weighs > most {
@@ -291,7 +292,7 @@ pub(crate) fn read_any(from: &std::path::Path) -> Answer<(String, Option<Room>)>
                     );
                 }
             }
-            Ok((arriving::from_html(&word.html), Some(room)))
+            Ok((said(&word.html)?, Some(room)))
         }
         _ => Ok((read_outside(from)?, None)),
     }

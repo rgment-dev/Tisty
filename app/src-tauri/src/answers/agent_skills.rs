@@ -17,7 +17,7 @@ use crate::wiring::shared_skills;
 use crate::{Answer, Refusal, Session, held};
 use tisty_core::api::documents::docs;
 
-const SKILL_FILE: &str = "SKILL.md";
+pub(crate) const SKILL_FILE: &str = "SKILL.md";
 const WHOM: [&str; 3] = [GLOBAL, "claude", shared_skills::LEVEL];
 const NAME_AT_MOST: usize = 64;
 
@@ -42,7 +42,7 @@ fn card_for(level: &str, name: &str) -> Card {
     }
 }
 
-fn whom_fits(level: &str) -> bool {
+pub(crate) fn whom_fits(level: &str) -> bool {
     WHOM.contains(&level) || shared_skills::LEVELS.contains(&level)
 }
 

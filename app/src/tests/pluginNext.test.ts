@@ -71,7 +71,8 @@ describe("the calls of the next minor", () => {
   });
 
   it("are not there while Tisty does not answer them, whatever their family says", async () => {
-    expect(Object.keys(asked())).toEqual(["places.ask"]);
+    const since = ["docs.create", "docs.append"];
+    expect(Object.keys(asked()).filter((name) => !since.includes(name))).toEqual(["places.ask"]);
     await expect(answerTo("files.read", ["files.read"])).resolves.toMatchObject({
       error: { message: "unknown" },
     });

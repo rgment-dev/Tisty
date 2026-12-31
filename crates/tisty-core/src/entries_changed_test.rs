@@ -593,3 +593,94 @@ fn the_id_of_a_note_outlives_every_change_made_to_it() {
     }
     assert!(lost.is_empty(), "{lost:?}");
 }
+
+#[test]
+fn the_words_of_an_entry_put_back_in_it_change_nothing() {
+    let days =
+        "# December\n\n## 3\n\nmorning\n\n\nnoon\n\n### At night\n\nmore\n\n## 4\n\n- a\n- b\n";
+    let notes = "# Ideas\n\nLoose.\n\n> [!IDEA] Groceries\n> milk\n>\n> eggs\n\n> [!IDEA] 2026-12-22 08:00 · lime\n> bread\n";
+    let pages = "# Book\n\nbefore\n\n## One\n\nfirst\n\n\n\nsecond\n\n## Two\n\nlast";
+    for (body, by) in [
+        (days, By::Days),
+        (notes, By::Notes),
+        (pages, By::Headings),
+        (&pages.replace('\n', "\r\n"), By::Headings),
+    ] {
+        for (entry, one) in entries(body, by).iter().enumerate() {
+            let pieces = (0..one.pieces.len()).map(Some);
+            for piece in pieces.chain([None]) {
+                let at = At { entry, piece };
+                let said = words(body, by, at).unwrap();
+                assert_eq!(put(by, &said), said);
+                let to = Changed {
+                    text: Some(&said),
+                    titled: true,
+                    ..Changed::default()
+                };
+                let now = changed(body, by, at, &to);
+                assert_eq!(now.as_deref(), Ok(body), "{at:?} {said:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn words_woven_in_an_entry_change_only_the_lines_that_changed() {
+    let among = "# B\r\n\r\n## One\r\n\r\n    code\r\n\r\nfirst  \r\nnext\nlast\n\n\n\n> [!IDEA] n\n>note\n\nsecond  \n\n\n## Two\n\nt";
+    let day = "# December\n\n## 3\n\nMine.\n\n> [!IDEA] 2026-12-26 10:11 · pink\n> Buy\n\n**2026-12-26 11:30** · Helper\n\nDone.\n\n## 4\n\nb\n";
+    let notes = "# Ideas\n\nLoose.\n\n> [!IDEA] Groceries\n>milk\n>\n>  eggs\n\n> [!IDEA] o\n>o\n";
+    let cases = [
+        (among, By::Headings, "0", "next", "next, mine"),
+        (among, By::Headings, "0", "second", "second, mine"),
+        (among, By::Headings, "0", "last", "last\nand\nmore"),
+        (among, By::Headings, "0", "next\n", ""),
+        (day, By::Days, "0", "Mine.", "Mine, more."),
+        (day, By::Days, "0", "Done.", "Done.\n\nAnd more."),
+        (notes, By::Notes, "1", "milk", "oat milk"),
+        (notes, By::Notes, "1", "eggs", "eggs\nbread"),
+    ];
+    for (body, by, id, from, to) in cases {
+        let was = words(body, by, at(id)).unwrap();
+        assert!(was.contains(from), "{was:?}");
+        let now = woven(body, by, at(id), &was.replacen(from, to, 1));
+        let now = now.unwrap_or_else(|why| panic!("{why:?} {from:?} {was:?}"));
+        let lines =
+            |text: &str| -> Vec<String> { text.split_inclusive('\n').map(str::to_owned).collect() };
+        let (before, after) = (lines(body), lines(&now));
+        let kept = crate::merge::shared(&before, &after).len();
+        let touched = from.trim_end().lines().count();
+        assert!(
+            kept + touched >= before.len(),
+            "{from:?}\n{body:?}\n{now:?}"
+        );
+        assert_eq!(words(&now, by, at(id)).unwrap(), was.replacen(from, to, 1));
+        // The blanks that end an entry are not in the words of a page.
+        let back = woven(&now, by, at(id), &was).unwrap();
+        let back = back.replace("second\n", "second  \n");
+        assert_eq!(back, body);
+    }
+}
+
+#[test]
+fn words_that_would_not_all_be_in_their_entry_are_refused() {
+    let body = "# B\n\n## One\n\nfirst\n\n## Two\n\nt\n";
+    for said in [
+        "first\n\n## Sub\n\nx",
+        "```\nnever closed",
+        "Top\n===\n\nfirst",
+    ] {
+        let now = woven(body, By::Headings, at("0"), said);
+        assert_eq!(now, Err(Unchanged::Breaks), "{said:?}");
+    }
+    assert_eq!(
+        woven(body, By::Headings, at("0"), " "),
+        Err(Unchanged::NotANote)
+    );
+    let with = woven(
+        "# B\n\n## One\n\n## Two\n\nt\n",
+        By::Headings,
+        at("0"),
+        "in",
+    );
+    assert_eq!(with.as_deref(), Ok("# B\n\n## One\n\nin\n\n## Two\n\nt\n"));
+}

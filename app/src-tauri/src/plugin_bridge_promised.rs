@@ -40,7 +40,7 @@ pub fn to(record: &Installed, method: Method, mut said: Value) -> Value {
         Method::DocsDraw => without(&mut said, &["print"]),
         Method::DocsListFolders => {
             for folder in each(&mut said, "items") {
-                without(folder, &["shown"]);
+                without(folder, &["shown", "computer"]);
             }
         }
         Method::TasksGet => without(&mut said, &["reminders", "references"]),
@@ -50,18 +50,17 @@ pub fn to(record: &Installed, method: Method, mut said: Value) -> Value {
             }
         }
         Method::LinksGetCard => without(&mut said, &["relations"]),
-        Method::NetworkFetch => without(&mut said, &["content", "next"]),
+        Method::NetworkFetch => without(&mut said, &["content", "next", "veiled"]),
         Method::DocsSearch => {
             for one in each(&mut said, "items") {
                 without(one, &["above"]);
             }
         }
         Method::DocsUpdate
-        | Method::DocsAppend
         | Method::DocsAddEntry
-        | Method::DocsCreate
         | Method::DocsUnflag
         | Method::DocsUpdateEntry => without(&mut said, &["entry"]),
+        Method::DocsAppend | Method::DocsCreate => without(&mut said, &["answer", "entry"]),
         Method::DocsMoveEntry => without(&mut said, &["entry", "print"]),
         _ => {}
     }

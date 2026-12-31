@@ -55,7 +55,7 @@ struct Edit {
 
 pub const CELLS_AT_MOST: usize = 16_000_000;
 
-fn shared(base: &[String], other: &[String]) -> Vec<(usize, usize)> {
+pub(crate) fn shared(base: &[String], other: &[String]) -> Vec<(usize, usize)> {
     let wide = other.len() + 1;
     let mut grid = vec![0u32; (base.len() + 1) * wide];
     for (a, one) in base.iter().enumerate() {

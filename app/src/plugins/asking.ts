@@ -93,7 +93,11 @@ export interface WriteAsked {
     | "keeps"
     | "theirs"
     | "strikes"
-    | "returns";
+    | "returns"
+    // A piece the person wrote goes out of its file, back where it was, or where a new one would go.
+    | "asides"
+    | "gives"
+    | "givesElsewhere";
   // Empty for what a document of Tisty would lose.
   readonly at: string;
   readonly title: string | null;
@@ -135,7 +139,10 @@ export interface TogetherAsked {
   readonly plugin: string;
   readonly files: readonly ({
     readonly ticket: string;
-    readonly does: Exclude<WriteAsked["does"], "keeps" | "theirs" | "strikes" | "returns">;
+    readonly does: Exclude<
+      WriteAsked["does"],
+      "keeps" | "theirs" | "strikes" | "returns" | "asides" | "gives" | "givesElsewhere"
+    >;
   } & Omit<WriteAsked, "kind" | "plugin" | "does">)[];
 }
 
@@ -164,7 +171,14 @@ export interface AgentsAsked {
     | "replaces"
     | "heads"
     | "retimes"
-    | "gives";
+    | "gives"
+    | "words"
+    | "goesHere"
+    | "goesAll"
+    | "goesOut"
+    | "founds"
+    | "foundsHook"
+    | "adds";
   readonly title: string | null;
   // Every skill it gives at once; none for any other change, which names its own in title.
   readonly titles: readonly string[];
@@ -177,7 +191,11 @@ export interface AgentsAsked {
   // Whether the other computers take the change too.
   readonly everywhere: boolean;
   readonly rule: Omit<WriteAsked, "kind" | "plugin"> | null;
+  // The headers of each document a call would change, as they are and as they would be.
+  readonly docs?: readonly Omit<WriteAsked, "kind" | "plugin">[];
   readonly files: readonly ({ readonly assistant: string } & Omit<WriteAsked, "kind" | "plugin">)[];
+  // It talks or talked with an agent, so what it asks may come from one.
+  readonly talks?: boolean;
 }
 
 // Why an agent the hook names does not take it.

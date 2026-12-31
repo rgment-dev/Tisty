@@ -10,12 +10,12 @@ pub mod entries;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod listed;
 
-#[cfg(tisty_flag = "plugin_api_next")]
-pub use cards::EntryNow;
 pub use cards::{
     Body, DocCard, DocRead, DocWritten, EntryDeleted, EntryGoes, EntryMoved, FolderCard,
     IdeaInstead, IdeaMark, IdeaReason, InsteadKind, MarkedIdea,
 };
+#[cfg(tisty_flag = "plugin_api_next")]
+pub use cards::{DocAgreed, EntryNow, FolderOf};
 pub use drawn::{DocDrawn, DrawnEntry};
 #[cfg(tisty_flag = "plugin_api_next")]
 pub use entries::NoteHue;
@@ -567,7 +567,10 @@ impl Call for DocsUpdate {
 
 impl Call for DocsAppend {
     const NAME: &'static str = "docs.append";
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
     type Value = DocWritten;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    type Value = DocAgreed;
 }
 
 impl Call for DocsAddEntry {
@@ -577,7 +580,10 @@ impl Call for DocsAddEntry {
 
 impl Call for DocsCreate {
     const NAME: &'static str = "docs.create";
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
     type Value = DocWritten;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    type Value = DocAgreed;
 }
 
 impl Call for DocsUnflag {

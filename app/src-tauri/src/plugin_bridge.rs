@@ -1256,8 +1256,9 @@ pub fn call_until(
     if method == Method::DocsListFolders {
         let DocsListFolders {} = tisty_plugin::calls::read(args)?;
         let given = crate::plugin_folders::Given::read(&state, &paths.private(), &paths.plugins());
-        let said = json(&cards::folders_given(&state, record, &given))?;
-        return Ok(promised::to(record, method, said));
+        let me = held(session).store.device().clone();
+        let said = cards::folders_given(&state, record, &given, &me);
+        return Ok(promised::to(record, method, json(&said)?));
     }
     let planned = plan_until(&state, &paths.docs(), record, method, args, stopped);
     drop(state);
@@ -1350,7 +1351,7 @@ pub(crate) fn answered(
     let apart = plugin_letting::asked_apart(&session, record, method);
     let apart = apart.map_err(|why| ended(why.into()))?;
     if method == Method::NetworkFetch {
-        return net::call(app, record, args, &stopped).map_err(ended);
+        return net::call(app, label, record, args, &stopped).map_err(ended);
     }
     if notices::answers(method) {
         return notices::call(app, record, args, &stopped).map_err(ended);

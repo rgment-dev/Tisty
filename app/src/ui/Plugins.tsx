@@ -43,6 +43,7 @@ import { settingAt } from "../settingsRows";
 import { sure } from "../sure";
 import type { Word } from "./Card";
 import Modal from "./Modal";
+import PluginAsides from "./PluginAsides";
 import { CommunityCards, OfficialCards } from "./PluginCards";
 import PluginExplorer from "./PluginExplorer";
 import PluginInstall from "./PluginInstall";
@@ -448,6 +449,7 @@ export default function Plugins({ tell, fail }: Props) {
         <Heeded row="pluginsOfficial" />
         <Feedback which="plugins" />
       </section>
+      {PLUGIN_API_NEXT && <PluginAsides id={null} from={listed} />}
       <MermaidPicker
         plugins={opened}
         working={working}

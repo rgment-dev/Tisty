@@ -17,6 +17,7 @@ fn filled(room: &Path, files: usize) -> Vec<String> {
             base: None,
             at: at(0),
             closed: WhenClosed::Save,
+            whole: false,
             sent: None,
             by: By::default(),
         };
@@ -42,7 +43,7 @@ fn a_full_house_refuses_a_new_one_and_keeps_room_for_the_words_of_one_begun() {
         assert!(held.is_ok(), "{text}");
     }
     drafts.sending(PLUGIN, id, sent("xy", doc())).unwrap();
-    drafts.landed(PLUGIN, id).unwrap();
+    drafts.landed(PLUGIN, id, None).unwrap();
     let held = drafts.hold(PLUGIN, "page", says(Some(id), &new(), "xyz", None), at(3));
     assert!(held.is_ok());
     let long = "x".repeat(MOST_CHARS + 1);

@@ -7,8 +7,19 @@ use super::docs::Body;
 use super::files::{FileContent, LONGEST_BYTES};
 #[cfg(tisty_flag = "plugin_api_next")]
 use super::network::{AnswerForm, LONGEST_NEXT};
+#[cfg(tisty_flag = "plugin_api_next")]
+use super::things::{FileName, Thing};
 use super::{Call, Listed, Maybe, Text};
+#[cfg(tisty_flag = "plugin_api_next")]
+use super::{Few, Line};
 
+#[cfg(tisty_flag = "plugin_api_next")]
+/// All a request brings in files and in the parts of a form.
+pub const LONGEST_BROUGHT: usize = 20 * 1024 * 1024;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub const MOST_PARTS: usize = 50;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub const LONGEST_PART_NAME: usize = 200;
 pub const LONGEST_URL: usize = 4_096;
 pub const LONGEST_SENT: usize = 500_000;
 pub const MOST_HEADERS: usize = 32;
@@ -205,6 +216,28 @@ pub enum SecretSent {
     },
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+/// One part of a form, with one of text, bytes and file.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct SentPart {
+    /// What the server calls the part.
+    pub name: Line<LONGEST_PART_NAME>,
+    /// What it says, up to 500 KB of text.
+    #[serde(default)]
+    pub text: Maybe<String>,
+    /// What it holds, in base64.
+    #[serde(default)]
+    pub bytes: Maybe<Text<LONGEST_BYTES>>,
+    /// The file it holds, as files.list names it.
+    #[serde(default)]
+    pub file: Maybe<Thing>,
+    /// What the file is called, with its ending, which also tells its type. Left out, one of file keeps its own name, and text or bytes go as no file.
+    #[serde(default)]
+    pub file_name: Maybe<FileName>,
+}
+
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -270,6 +303,26 @@ pub struct NetworkFetch {
         )
     )]
     pub bytes: Maybe<Text<LONGEST_BYTES>>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            extend("x-tisty-since" = "1.1"),
+            description = "A file to send in place of body, as files.list names it: of a place, or kept inside Tisty. The plugin needs what files.read needs for it. Its type goes in content-type, unless the plugin says one."
+        )
+    )]
+    pub file: Maybe<Thing>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            extend("x-tisty-since" = "1.1"),
+            description = "The parts of a form to send in place of body, as a page sends one with files. Tisty says its content-type."
+        )
+    )]
+    pub parts: Maybe<Few<SentPart, MOST_PARTS>>,
     #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default, rename = "waitSeconds")]
     #[cfg_attr(
@@ -344,6 +397,15 @@ pub struct Fetched {
         )
     )]
     pub next: Option<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            extend("x-tisty-since" = "1.1"),
+            description = "How many passwords or keys went covered in the files it sent. Tisty looks for none in a file that is no text, so that one counts none."
+        )
+    )]
+    pub veiled: u32,
 }
 
 impl Call for SyncCheck {

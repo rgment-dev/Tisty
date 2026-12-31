@@ -121,12 +121,7 @@ impl Asked<'_> {
         }
         self.changing_each(now, of.id, |was, by, kept| {
             let at = placed(now, kept, (was, by), of)?;
-            make(was, by, at).map_err(|why| match why {
-                Unchanged::Gone => Refused::Missing.into(),
-                Unchanged::Breaks => Refused::Unfit.into(),
-                Unchanged::Whole => Fault::invalid("keepNotes"),
-                Unchanged::NotANote => Fault::invalid("text"),
-            })
+            make(was, by, at).map_err(unchanged)
         })
     }
 
@@ -174,6 +169,15 @@ impl Asked<'_> {
     }
 }
 
+fn unchanged(why: Unchanged) -> Fault {
+    match why {
+        Unchanged::Gone => Refused::Missing.into(),
+        Unchanged::Breaks => Refused::Unfit.into(),
+        Unchanged::Whole => Fault::invalid("keepNotes"),
+        Unchanged::NotANote => Fault::invalid("text"),
+    }
+}
+
 // Only a whole entry has notes to stay, and an id may name a piece.
 fn without_words(was: &str, by: By, at: At) -> Result<String, Unchanged> {
     match at.piece {
@@ -213,6 +217,9 @@ pub(super) fn names_by_id(entry: &str) -> bool {
     cfg!(tisty_flag = "plugin_api_next") && entries::is_id(entry)
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_docs_entries_drafted.rs"]
+pub mod drafted;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_docs_entries_next.rs"]
 mod next;

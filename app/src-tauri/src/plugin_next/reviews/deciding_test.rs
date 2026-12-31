@@ -1,14 +1,16 @@
 use super::super::{Brought, became, heard, unwait, wait};
+use serde_json::json;
 use tisty_core::Op;
 use tisty_core::api::documents::awaiting::Became;
 use tisty_core::api::documents::docs::print_of_text;
 use tisty_core::event::{Thing, Whose};
+use tisty_plugin::calls::files::PlaceUse;
 use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::trust::Provenance;
 
 use super::super::tests::{
-    DOS, OTHER_RULE, Page, RULE, Room, TOKEN, TRES, UNO, WHO, all_of_it, id_of,
-    let_into_assistants, over, record, room,
+    DOS, OTHER_RULE, Page, RULE, Room, TOKEN, TRES, UNO, WHO, all_of_it, blind_among_assistants,
+    granted, id_of, let_into_assistants, over, record, room,
 };
 use super::*;
 
@@ -188,6 +190,26 @@ fn a_yes_over_other_words_than_shown_writes_nothing() {
     assert_eq!(room.body(&page), UNO);
     assert!(waits(&room, id));
     assert_eq!(Shelf::of(&room.paths()).read(id).unwrap().card.agreed, None);
+}
+
+#[test]
+fn a_yes_that_was_written_is_told_as_taken_though_what_waited_stayed_there() {
+    let room = room();
+    let (page, id) = changing(&room, UNO, DOS);
+    let who = all_of_it();
+    let seen = saw(&look(&room, Some(&who), id));
+    let shown = Shown {
+        text: &seen.text,
+        over: seen.over.as_deref(),
+    };
+    let shelf = Shelf::of(&room.paths());
+    shelf.agree(id, Some(UNO), &[], shown).unwrap().unwrap();
+    room.file_says(&page, DOS);
+
+    left(&crate::held(&room.session), id, &print_of_text(DOS)).unwrap();
+
+    let name = awaiting::Name::Proposed(id).to_string();
+    assert_eq!(ended(&room, &who, &name), Became::Taken);
 }
 
 #[test]
@@ -584,7 +606,7 @@ fn what_a_blind_proposal_could_not_be_is_said_to_the_person_and_never_written() 
     let room = room();
     let rule = room.page_in(RULE, Some(room.assistants()));
     let reach = tisty_plugin::manifest::Reach::Root(tisty_plugin::manifest::Root::Agents);
-    let mut who = let_into_assistants();
+    let mut who = blind_among_assistants();
     who.granted
         .retain(|one| one.reach == reach && one.id == PROPOSE);
     let moved = RULE.replace("rule/a.md", "rule/b.md");
@@ -627,6 +649,7 @@ fn brought(
         text,
         why: Some("notes/minutes.md"),
         instead,
+        taken: None,
     };
     wait(&crate::held(&room.session), &brought).map_err(|fault| fault.why)
 }
@@ -670,6 +693,76 @@ fn a_no_to_what_tisty_brought_is_told_as_one_and_leaves_the_document() {
 
     assert_eq!(room.body(&page), UNO);
     assert_eq!(ended(&room, &who, &name), Became::Left);
+}
+
+#[test]
+fn a_no_to_a_plugin_is_a_no_whatever_the_document_says_by_then() {
+    let room = room();
+    let page = room.page(UNO);
+    let name = room.lay_on(&page, UNO, DOS, 1);
+    room.file_says(&page, DOS);
+
+    left(
+        &crate::held(&room.session),
+        id_of(&name),
+        &print_of_text(DOS),
+    )
+    .unwrap();
+
+    assert_eq!(ended(&room, &all_of_it(), &name), Became::Left);
+}
+
+#[test]
+fn what_goes_to_a_file_another_program_obeys_or_runs_says_so() {
+    let room = room();
+    let who = bringing(Reach::Everything);
+    for (takes, taken) in [
+        (None, None),
+        (Some(PlaceUse::Out), None),
+        (Some(PlaceUse::Obeyed), Some(Taken::Obeyed)),
+        (Some(PlaceUse::Runnable), Some(Taken::Run)),
+    ] {
+        let page = room.page(UNO);
+        let of = Thing::Doc(page.id);
+        let brought = Brought {
+            record: &who,
+            through: BROUGHT,
+            of: Some(&of),
+            since: Some(UNO),
+            text: DOS,
+            why: None,
+            instead: None,
+            taken: takes,
+        };
+        let name = wait(&crate::held(&room.session), &brought);
+        let name = name.unwrap().unwrap();
+        assert_eq!(look(&room, Some(&who), id_of(&name)).taken, taken);
+        let card = room.card_of(&all_of_it(), &name);
+        let notes = card["notes"].as_array().unwrap();
+        assert_eq!(notes.len(), usize::from(taken.is_some()), "{card}");
+    }
+}
+
+#[test]
+fn who_proposed_a_new_document_is_told_which_one_it_became_if_it_may_read_it() {
+    let room = room();
+    let name = room.lay_new(None, DOS, 1);
+    let outcome = |who: &Installed| room.ok(who, "reviews.outcome", json!({ "review": name }));
+    assert_eq!(outcome(&all_of_it())["things"], json!([]));
+
+    let seen = saw(&look(&room, Some(&all_of_it()), id_of(&name)));
+    take(&room, Some(&all_of_it()), id_of(&name), &[], &seen).unwrap();
+
+    let told = outcome(&all_of_it());
+    assert_eq!(told["answer"], "done");
+    let is = made(&crate::held(&room.session), &all_of_it(), &name).unwrap();
+    assert_eq!(told["things"], json!(is));
+    assert_eq!(is.len(), 1);
+    let blind = outcome(&granted(&[(PROPOSE, Reach::Everything)]));
+    assert_eq!(
+        (&blind["answer"], &blind["things"]),
+        (&json!("done"), &json!([]))
+    );
 }
 
 #[test]

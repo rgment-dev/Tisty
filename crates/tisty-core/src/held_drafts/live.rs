@@ -277,6 +277,11 @@ impl Live {
         self.rests.get(&named(home, id))
     }
 
+    pub fn resting<'a>(&'a self, home: &'a Path) -> impl Iterator<Item = &'a To> {
+        let rests = self.rests.iter();
+        rests.filter_map(move |(at, rest)| at.starts_with(home).then_some(&rest.draft.to))
+    }
+
     pub fn rests(&mut self, home: &Path, draft: Draft, begun: bool) {
         self.rests
             .insert(named(home, &draft.id), Rest { draft, begun });
@@ -485,7 +490,7 @@ impl Live {
                 (Some(was), Some(now)) => was.text == now.text,
                 _ => true,
             };
-            one.to == *said.to && (one.to.weaves() || reads)
+            one.to == *said.to && ((one.weaves() && !said.whole) || reads)
         });
         let at = all.iter().position(|one| own(self, one)).unwrap_or(0);
         Ok((!all.is_empty()).then(|| all.swap_remove(at)))
@@ -537,6 +542,7 @@ impl Live {
         let same_head = was.to == now.to
             && was.base == now.base
             && was.closed == now.closed
+            && was.whole == now.whole
             && was.by == now.by;
         if same_head && was.text == now.text {
             return Ok(());

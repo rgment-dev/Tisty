@@ -252,6 +252,14 @@ pub fn leveled(body: &str, level: &str) -> Option<String> {
     ))
 }
 
+/// The same document under that card, or nothing where it would not read as that very one.
+pub fn recarded(body: &str, card: &Card) -> Option<String> {
+    Card::of(body)?;
+    let span = front::span(body)?;
+    let now = format!("{}{}", lined(&body[span.clone()], card), &body[span.end..]);
+    (Card::of(&now).as_ref() == Some(card)).then_some(now)
+}
+
 fn keyed(line: &str) -> bool {
     !line.starts_with([' ', '\t'])
         && line

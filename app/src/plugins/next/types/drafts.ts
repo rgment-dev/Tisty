@@ -23,7 +23,8 @@ export interface DraftsHoldArgs {
   readonly draft?: string;
   /**
    * The print of the last text this page took: of what was there when the person began to write, or
-   * of a draft it goes on with. Typing does not change it. Of what is not there yet, none.
+   * of a draft it goes on with. Of an entry, its own or the one of its document. Typing does not
+   * change it. Of what is not there yet, none.
    */
   readonly print?: string;
   /**
@@ -36,6 +37,13 @@ export interface DraftsHoldArgs {
    * careful of what they said.
    */
   readonly whenClosed?: WhenClosed;
+  /**
+   * True when half of these words and half of others would mean nothing, as in a drawing or a table
+   * of data: Tisty never puts them together with what somebody else wrote. They are saved while
+   * their place says what it did, and wait once it does not. Once a page says so, it holds for that
+   * draft. A block is always so.
+   */
+  readonly whole?: boolean;
 }
 
 export interface DraftsSaveArgs {
@@ -62,6 +70,8 @@ export interface DraftCard {
   readonly to: DraftFor;
   /** What Tisty does with it once its page closes. */
   readonly whenClosed: WhenClosed;
+  /** Whether Tisty never puts it together with what somebody else wrote. */
+  readonly whole: boolean;
 }
 
 /** Where a draft goes once it is saved. */
@@ -104,7 +114,10 @@ export type DraftFor =
 export type DraftState =
   /** It is, and says the same. */
   | "same"
-  /** It is, and says something else by now. Saving puts both together. */
+  /**
+   * It is, and says something else by now. Saving puts both together, or waits if the draft is
+   * whole.
+   */
   | "changed"
   /** It is not there any more. */
   | "lost";
