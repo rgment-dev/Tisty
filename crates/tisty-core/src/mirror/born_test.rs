@@ -52,6 +52,8 @@ struct World {
     folder: FolderId,
     /// Whether the app here knows how to make the documents of such a union.
     bears: bool,
+    /// One that whoever set the union may not take.
+    locked: Option<DocId>,
 }
 
 impl World {
@@ -94,6 +96,7 @@ impl World {
             out,
             folder,
             bears: true,
+            locked: None,
         };
         let d = DeviceId(by.into());
         world.append(Op::DeviceJoin {
@@ -118,6 +121,21 @@ impl World {
     fn hears(&self, other: &Self) {
         copied(&other.paths.store(), &self.paths.store());
         copied(&other.paths.docs(), &self.paths.docs());
+    }
+
+    /// Which file each document of the other went to arrives, and the documents do not.
+    fn hears_of_files(&mut self, other: &Self) {
+        let its = other.state().plugin_data.drawer(&whose(), FILED).cloned();
+        for (slot, held) in its.unwrap() {
+            let d = OwnKept {
+                whose: whose(),
+                drawer: FILED.into(),
+                of: slot.of,
+                key: slot.key,
+                value: Some(held.value),
+            };
+            self.append(Op::OwnKept { d });
+        }
     }
 
     fn append(&mut self, op: Op) {
@@ -243,7 +261,7 @@ impl World {
             root: &self.paths.docs(),
             cache: None,
             computer: self.store.device(),
-            reaches: &|_, _, _| true,
+            reaches: &|_, kept, _| Some(kept.id) != self.locked,
             owned: &|_, _| Ok(None::<Owned>),
             sees: &|_, folder, _| state.folders.contains_key(&folder),
             lets: &|_, _, _, _| Ok(()),
@@ -638,17 +656,7 @@ fn a_file_whose_document_is_still_to_arrive_waits_for_it() {
     one.makes(&plan());
     one.turn();
     let all = other.state().mirrors().count();
-    let its = one.state().plugin_data.drawer(&whose(), FILED).cloned();
-    for (slot, held) in its.unwrap() {
-        let d = OwnKept {
-            whose: whose(),
-            drawer: FILED.into(),
-            of: slot.of,
-            key: slot.key,
-            value: Some(held.value),
-        };
-        other.append(Op::OwnKept { d });
-    }
+    other.hears_of_files(&one);
     let waits = vec![Act::Wait(Why::Arriving)];
     assert_eq!((other.turn(), other.docs()), (waits, vec![]));
     assert!(other.due().due.is_empty(), "there is nothing to say yes to");
@@ -656,7 +664,28 @@ fn a_file_whose_document_is_still_to_arrive_waits_for_it() {
 }
 
 #[test]
-fn a_file_that_is_not_for_one_union_is_born_in_the_one_that_asks_for_it() {
+fn a_file_whose_document_the_plugin_may_not_take_is_not_offered_as_another() {
+    let mut one = World::new(union);
+    let id = one.makes(&plan());
+    one.turn();
+    let mut other = one.other();
+    one.file("ana/Plan.md", WORDS);
+    other.locked = Some(id);
+    assert_eq!((other.turn(), other.docs().len()), (vec![], 1));
+    other.unfiles(id);
+    assert_eq!(
+        other.turn(),
+        [Act::Wait(Why::Alike)],
+        "it is not in the union now"
+    );
+}
+
+fn of_area(area: &str) -> String {
+    format!("---\narea: {area}\n---\n# One\n")
+}
+
+/// Two unions with one folder outside, one for each area.
+fn two_areas() -> World {
     let asks = |area: &'static str| {
         move |folder: FolderId| {
             let mut one = whole(folder);
@@ -671,11 +700,29 @@ fn a_file_that_is_not_for_one_union_is_born_in_the_one_that_asks_for_it() {
     let ops = world.state().mirroring(by, Timestamp::now(), &whose(), all);
     world.store.append_batch(ops.unwrap()).unwrap();
     world.agree();
-    let words = "---\narea: home\n---\n# One\n";
-    world.file("One.md", words);
+    world
+}
+
+#[test]
+fn a_file_that_is_not_for_one_union_is_born_in_the_one_that_asks_for_it() {
+    let mut world = two_areas();
+    world.file("One.md", &of_area("home"));
     assert_eq!(world.turn(), [Act::Bring]);
     assert_eq!(world.turn(), [Act::Rest]);
-    assert_eq!(world.only().1, words);
+    assert_eq!(world.only().1, of_area("home"));
+}
+
+#[test]
+fn a_document_still_to_arrive_for_one_union_does_not_stop_a_file_of_another() {
+    let mut one = two_areas();
+    let mut other = one.other();
+    one.makes(&of_area("work"));
+    one.turn();
+    other.hears_of_files(&one);
+    assert_eq!(other.turn(), [Act::Wait(Why::Arriving)]);
+    one.file("One.md", &of_area("home"));
+    assert_eq!(other.turn(), [Act::Bring]);
+    assert_eq!(other.only().1, of_area("home"));
 }
 
 #[test]

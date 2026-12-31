@@ -17,7 +17,7 @@ use super::{born_of, settling};
 use crate::docs::BODY_AT_MOST;
 use crate::event::DeviceId;
 use crate::linked::{escapes, on_disk, printed};
-use crate::model::{DocId, FolderId};
+use crate::model::{DocId, FolderId, Kept};
 use crate::selecting::{Pattern, Selection, Sight};
 use crate::veiled::{Hides, Seal, veiled};
 
@@ -125,7 +125,7 @@ enum Fresh {
     /// Some computer made a document of it once, and the person took it away.
     Removed,
     /// Its document was said to be of it by another computer, and is still to arrive here.
-    Arriving(DocId),
+    Arriving(Newborn),
     /// Its name is not for this union, or it has its document.
     Not,
 }
@@ -228,7 +228,14 @@ impl Bearing<'_> {
                     Err(held) => laid.held.push(*held),
                 },
                 Fresh::Removed => let_go += 1,
-                Fresh::Arriving(id) => laid.held.push(self.waits(id, at, Why::Arriving)),
+                Fresh::Arriving(one) => {
+                    // Its words may be for another union that has the same folder.
+                    let why = match self.told(&one, plain) {
+                        Some(Err(Why::Astray)) => Why::Astray,
+                        _ => Why::Arriving,
+                    };
+                    laid.held.push(self.waits(one.id, one.at, why));
+                }
                 Fresh::Not => {}
             }
         }
@@ -241,19 +248,31 @@ impl Bearing<'_> {
         state.trash.contains_key(&id) || state.is_erased(id)
     }
 
-    /// The files of the documents the person put away, which a computer that never wrote them does not know, each with
-    /// whether its document was thrown away and not only archived.
-    fn away(&self) -> BTreeMap<String, bool> {
-        let (here, of) = (self.here, &self.union.of);
-        let state = here.state;
-        let sight = Sight {
-            state,
+    fn sight(&self) -> Sight<'_, '_> {
+        let here = self.here;
+        Sight {
+            state: here.state,
             root: here.root,
             cache: here.cache,
             computer: here.computer,
             plugin: &self.set.whose.plugin,
             reaches: &|_| true,
-        };
+        }
+    }
+
+    /// Whether that document may be of this union, and whoever set it may not take it, so nothing says it has no file.
+    fn unreached(&self, kept: &Kept) -> bool {
+        let whose = self.set.whose;
+        let reaches = |ways| (self.here.reaches)(whose, kept, ways).then_some(());
+        let taken = (self.union.ways).let_go(|ways| reaches(ways).ok_or(Why::Unagreed));
+        taken.is_err() && self.union.of.near(&self.sight(), kept)
+    }
+
+    /// The files of the documents the person put away, which a computer that never wrote them does not know, each with
+    /// whether its document was thrown away and not only archived.
+    fn away(&self) -> BTreeMap<String, bool> {
+        let (here, of) = (self.here, &self.union.of);
+        let (state, sight) = (here.state, self.sight());
         let archived = state.docs.values().filter(|one| state.held_away(one));
         let archived = archived.map(|one| (one, false));
         let thrown = state.trash.values().map(|one| (&one.kept, true));
@@ -294,23 +313,27 @@ impl Bearing<'_> {
             return Some(Fresh::Removed);
         }
         let kept = |id: &DocId| state.docs.get(id);
-        if let Some(id) = been.iter().find(|id| kept(id).is_none()) {
-            return Some(Fresh::Arriving(*id));
-        }
-        let shut =
-            |id: &DocId| lost.contains(id) || kept(id).is_some_and(|one| state.held_away(one));
-        if been.iter().any(shut) {
+        let arriving = been.iter().copied().find(|id| kept(id).is_none());
+        let shut = |id: &DocId| {
+            let away = |one| state.held_away(one) || self.unreached(one);
+            lost.contains(id) || kept(id).is_some_and(away)
+        };
+        if arriving.is_none() && been.iter().any(shut) {
             return None;
         }
         let form = self.target.form.of(Path::new(&inside));
         let opens = opens(&self.union.of, &form, &parts, at)?;
-        Some(Fresh::New(Newborn {
-            id,
+        let one = Newborn {
+            id: arriving.unwrap_or(id),
             at: at.to_owned(),
             form,
             opens,
             alike: !been.is_empty(),
-        }))
+        };
+        Some(match arriving {
+            Some(_) => Fresh::Arriving(one),
+            None => Fresh::New(one),
+        })
     }
 
     /// The first name that no document made here of that file took, and those that did on any computer.
@@ -340,9 +363,8 @@ impl Bearing<'_> {
         let Some(seal) = seal.seal(format!("{}\0{}", self.from, one_name(&one.at))) else {
             return Err(waits(Why::Failed));
         };
-        let shut = escapes(&self.root, &one.at) || crate::holes::a_hole(&one.at);
         // With no print it brings nothing: whoever looks at it later says why, or that somebody is at it.
-        let print = match (!shut).then(|| self.goes_back(&one, plain)) {
+        let print = match self.told(&one, plain) {
             None => String::new(),
             Some(Ok(print)) => print,
             Some(Err(_)) if settling(&one.at) => String::new(),
@@ -381,6 +403,12 @@ impl Bearing<'_> {
             shaped: None,
             doc,
         })
+    }
+
+    /// What `goes_back` says, or nothing of a file that is not to be opened.
+    fn told(&self, one: &Newborn, plain: bool) -> Option<Result<String, Why>> {
+        let shut = escapes(&self.root, &one.at) || crate::holes::a_hole(&one.at);
+        (!shut).then(|| self.goes_back(one, plain))
     }
 
     /// The print of the file, once its document is known to go to this very file and to
