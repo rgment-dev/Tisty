@@ -156,6 +156,14 @@ fn the_sites_of_the_manifest_and_those_the_person_gave_are_named() {
 }
 
 #[test]
+fn a_program_it_may_ask_about_is_no_site() {
+    let mut record = granted("films", &[PROGRAMS]);
+    record.granted[0].reach = Reach::Hosts(vec!["ffmpeg".to_owned()]);
+    let own = alone(&record).own;
+    assert!(own.sites.is_empty() && own.ways.is_empty());
+}
+
+#[test]
 fn a_site_it_opens_without_asking_is_a_way_out() {
     let private = nowhere();
     crate::plugins::kept::sites::keep(private.path(), "opens", "open.example.org").unwrap();

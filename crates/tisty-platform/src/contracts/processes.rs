@@ -21,7 +21,8 @@ pub trait Processes {
     fn felled(&self, child: &mut Child);
     /// Ends what is left of the group that a child of `alone` led, once it ended itself. Nothing where there are none.
     fn left_behind(&self, _led_by: u32) {}
-    /// Whether the system would start `at` as a program: on Unix, a file with an execute bit.
+    /// Whether the system would start `at` as a program: on Unix, a file with an execute bit; on
+    /// Windows, never the `python` that only opens the Store.
     fn runnable(&self, at: &Path) -> bool {
         at.is_file()
     }

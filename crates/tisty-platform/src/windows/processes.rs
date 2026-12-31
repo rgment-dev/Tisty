@@ -1,4 +1,5 @@
 use std::os::windows::process::CommandExt;
+use std::path::Path;
 use std::process::{Child, Command, Stdio};
 
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, UpdateKind};
@@ -7,6 +8,29 @@ use super::{NO_WINDOW, System, system32};
 use crate::{Processes, Program};
 
 const CONSOLE_HOST: &str = "conhost.exe";
+
+/// Windows leaves a `python` in this folder that opens the Store, until one from the Store takes its place.
+fn opens_the_store(at: &Path) -> bool {
+    let lower = |name: Option<&std::ffi::OsStr>| {
+        name.map(|one| one.to_string_lossy().to_lowercase())
+            .unwrap_or_default()
+    };
+    let (Some(folder), Some(name)) = (at.parent(), at.file_name()) else {
+        return false;
+    };
+    if lower(folder.file_name()) != "windowsapps"
+        || !matches!(lower(at.file_stem()).as_str(), "python" | "python3")
+    {
+        return false;
+    }
+    let real = std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|one| lower(Some(&one.file_name())).starts_with("pythonsoftwarefoundation."))
+        .any(|one| one.path().join(name).is_file());
+    !real
+}
 
 impl Processes for System {
     fn alone(&self, command: &mut Command) {
@@ -41,6 +65,10 @@ impl Processes for System {
                 .creation_flags(NO_WINDOW)
                 .status();
         }
+    }
+
+    fn runnable(&self, at: &Path) -> bool {
+        at.is_file() && !opens_the_store(at)
     }
 
     fn parent_id(&self) -> Option<u32> {

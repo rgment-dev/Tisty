@@ -49,6 +49,7 @@ pub mod permission;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod placed;
 pub mod programs;
+pub mod programs_here;
 pub mod published;
 pub mod record;
 pub mod runs;

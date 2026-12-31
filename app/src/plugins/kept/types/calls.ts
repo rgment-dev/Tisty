@@ -24,7 +24,7 @@ import type { Activities, ActivityGetArgs } from "./activity";
 import type { CardCopyPathArgs, CardOpenMenuArgs } from "./card";
 import type { ClockListArgs, ClockRangArgs, ClockSetArgs, ListOfClockAlarm } from "./clock";
 import type { CommandRunArgs } from "./command";
-import type { DeviceRecordArgs } from "./device";
+import type { DeviceFindProgramsArgs, DeviceRecordArgs, ListOfDeviceProgram } from "./device";
 import type {
   DocAgreed,
   DocDrawn,
@@ -325,6 +325,15 @@ export interface TistyMethods
    * 1.1.
    */
   "clock.list": { args: ClockListArgs; value: ListOfClockAlarm };
+  /**
+   * Tells whether some programs are on this computer. Only those its permission names in the
+   * manifest, which the person read before their yes. It never says where a program is, nor its
+   * version, nor what else is installed, and nothing is run. Tisty looks where a terminal of the
+   * person would, and in the usual folders of what installs programs. A folder that does not answer
+   * within three seconds, as one of a network that is gone, is left out. Permission
+   * `device.programs` (medium). Since 1.1.
+   */
+  "device.findPrograms": { args: DeviceFindProgramsArgs; value: ListOfDeviceProgram };
   /**
    * Records sound or takes a photo, and keeps it as a file inside Tisty. A window of Tisty records:
    * it says who asks, a sign is in sight while it goes on, and the person stops it when they want.

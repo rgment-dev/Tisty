@@ -78,6 +78,10 @@
     "since": "1.1.0",
     "said": "Programar una hora a la que Tisty active el plugin."
   },
+  "device.programs": {
+    "since": "1.1.0",
+    "said": "Saber si los programas que nombra están en este equipo."
+  },
   "device.record": {
     "since": "1.1.0",
     "said": "Grabar sonido o tomar una foto cuando la persona lo acepte."

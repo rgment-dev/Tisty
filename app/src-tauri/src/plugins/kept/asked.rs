@@ -55,6 +55,7 @@ pub(crate) fn chosen_as(id: &str, reach: &Reach) -> Option<&'static str> {
         Narrowing::Nothing
         | Narrowing::RequiredHosts
         | Narrowing::RequiredAccounts
+        | Narrowing::RequiredPrograms
         | Narrowing::RequiredEvent
         | Narrowing::RequiredType => None,
     }

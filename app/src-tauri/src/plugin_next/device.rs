@@ -12,12 +12,25 @@ use tisty_plugin::calls::{Fault, Refused, json as said, read};
 use super::Asked;
 use crate::answers::attaching::Keeping;
 use crate::answers::pasting::{Part, Uploads, taken};
+use crate::plugins::calls::device::programs;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::running::listing::name_of;
 use crate::recording::{self, Ended, Keeps, Kind, LARGEST, Taken};
 use crate::{Answer, Refusal, Session, held};
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
+    match asked.door.name {
+        "device.findPrograms" => {
+            let looking = asked.app.state::<programs::Looking>();
+            let all = programs::found(asked.record, asked.args, &looking, asked.stopped)?;
+            Ok(said(&all)?)
+        }
+        "device.record" => record(asked),
+        _ => Err(Refused::Unknown.into()),
+    }
+}
+
+fn record(asked: &Asked<'_>) -> Result<Value, Fault> {
     let DeviceRecord { kind, seconds } = read(asked.args)?;
     let kind = match kind {
         Recorded::Sound => Kind::Sound,

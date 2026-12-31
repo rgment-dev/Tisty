@@ -236,6 +236,8 @@
   "pluginCanNetworkLocal": "Se connecter à un programme de cet ordinateur ou de ton réseau domestique",
   "pluginCanNetworkSignIn": "Te demander de te connecter à ton compte sur un site. Elle ne voit pas ton mot de passe",
   "pluginCanProcessesKeep": "Exécuter quand elle veut, avec les données qu'elle veut, un script exact que tu as déjà lu. S'il change, tu le revois",
+  "pluginCanDevicePrograms": "Savoir si certains programmes sont sur cet ordinateur",
+  "pluginProgramsHere": "Savoir si ces programmes sont sur cet ordinateur : {{name}}",
   "pluginCanDeviceRecord": "Enregistrer du son ou prendre une photo quand tu le demandes",
   "pluginCanTalksOpen": "Ouvrir un de tes agents pour discuter. Elle verra ce que l'agent lit sur ton ordinateur, même hors des dossiers que tu lui as donnés. C'est toi qui envoies chaque message",
   "pluginCanTalksSend": "Envoyer des messages à ton agent sans que tu les vérifies avant. L'agent peut lire et envoyer dehors ce qu'on lui demande. Tisty cache les mots de passe qu'il reconnaît dans ses réponses, mais pas ceux écrits autrement, à l'envers par exemple",

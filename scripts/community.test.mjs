@@ -923,6 +923,7 @@ test("an update with a risky permission it already had goes in alone", () => {
 test("a permission asks for more by what it is, what narrows it and the hosts it may reach", () => {
   const fetching = (...hosts) => ({ id: "network.fetch", hosts });
   const signing = (...accounts) => ({ id: "network.signIn", accounts });
+  const finding = (...programs) => ({ id: "device.programs", programs });
   const files = (hosts, keyFrom = "https://api.files.com/token") => ({ signInAt: "https://www.files.com/authorize", keyFrom, hosts });
   const mail = (...hosts) => ({ signInAt: "https://id.mail.com/authorize", keyFrom: "https://id.mail.com/token", hosts });
   const both = signing(files(["a.com", "b.com"]), mail("c.com"));
@@ -937,6 +938,9 @@ test("a permission asks for more by what it is, what narrows it and the hosts it
     [[fetching("a.com", "b.com")], [fetching("a.com")], false],
     [[fetching("a.com")], [fetching("a.com", "b.com")], true],
     [[fetching("a.com")], [fetching("b.com")], true],
+    [[finding("ffmpeg", "yt-dlp")], [finding("yt-dlp")], false],
+    [[finding("ffmpeg")], [finding("ffmpeg", "yt-dlp")], true],
+    [[{ id: "device.programs" }], [finding("ffmpeg")], true],
     [[both], [both], false],
     [[both], [signing(mail("c.com"), files(["b.com", "a.com"]))], false],
     [[both], [signing(files(["a.com"]), mail("c.com"))], false],

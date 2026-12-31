@@ -15,6 +15,7 @@ use crate::icons;
 use crate::libraries::{self, Bundled, Library, SHARED, SaidBundled};
 use crate::license;
 use crate::permission::{Narrowing, Rule, events, rule_of};
+use crate::programs_here;
 use crate::runs::{Here, Platform, Stated};
 use crate::share;
 use crate::targets;
@@ -224,6 +225,10 @@ struct SaidPermission {
     #[serde(default)]
     #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
     accounts: Option<Vec<SaidService>>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
+    programs: Option<Vec<String>>,
     #[serde(default)]
     event: Option<String>,
     #[serde(default)]
@@ -508,11 +513,19 @@ fn reach(rule: &'static Rule, said: &SaidPermission) -> Result<Reach, Refusal> {
     );
     #[cfg(not(tisty_flag = "plugin_api_next"))]
     let accounts: (bool, &[SaidService]) = (false, &[]);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let programs = (
+        said.programs.is_some(),
+        said.programs.as_deref().unwrap_or(&[]),
+    );
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    let programs: (bool, &[String]) = (false, &[]);
     let given = [
         ("list", said.list.is_some()),
         ("folder", said.folder.is_some()),
         ("hosts", said.hosts.is_some()),
         ("accounts", accounts.0),
+        ("programs", programs.0),
         ("event", said.event.is_some()),
         ("kind", said.kind.is_some()),
     ];
@@ -572,6 +585,7 @@ fn reach(rule: &'static Rule, said: &SaidPermission) -> Result<Reach, Refusal> {
         },
         Narrowing::RequiredHosts => hosts(rule, said.hosts.as_deref().unwrap_or_default()),
         Narrowing::RequiredAccounts => accounts::reach(rule, accounts.1),
+        Narrowing::RequiredPrograms => programs_here::reach(rule, programs.1),
         Narrowing::RequiredEvent => said
             .event
             .as_deref()

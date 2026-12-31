@@ -125,6 +125,15 @@ impl Lacks {
         }
     }
 
+    /// Something its permission does not name: only a new version of the plugin may ask the person for it.
+    pub const fn unnamed(permission: &'static str) -> Self {
+        Self {
+            by: By::Person,
+            permission,
+            ask: Ask::Never,
+        }
+    }
+
     pub const fn nowhere(permission: &'static str) -> Self {
         Self {
             by: By::Nowhere,

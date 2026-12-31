@@ -1043,6 +1043,8 @@ pub fn run() {
             app.manage(plugin_next::talks::Talks::default());
             #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
             app.manage(plugin_next::talks::settling::Tries::default());
+            #[cfg(tisty_flag = "plugin_api_next")]
+            app.manage(plugins::calls::device::programs::Looking::default());
             settled(app)
         })
         .on_window_event(window_event)

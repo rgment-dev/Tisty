@@ -11,8 +11,38 @@ fn thing(said: serde_json::Value) -> Thing {
 }
 
 pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
+    made.method::<DeviceFindPrograms>()?;
     made.method::<DeviceRecord>()?;
     Ok(())
+}
+
+impl Described for DeviceFindPrograms {
+    const TEXT: Text = Text {
+        summary: "Tells whether some programs are on this computer.",
+        description: "Only those its permission names in the manifest, which the person read before their yes. It never says where a program is, nor its version, nor what else is installed, and nothing is run. Tisty looks where a terminal of the person would, and in the usual folders of what installs programs. A folder that does not answer within three seconds, as one of a network that is gone, is left out.",
+        result: "programs",
+        refusals: &[
+            (
+                Refused::Denied,
+                "The plugin lacks the permission, or it does not name one of the programs.",
+            ),
+            INVALID,
+        ],
+        limits: &[("names", MOST as u64)],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<Listed<DeviceProgram>>> {
+        let program = |name: &str, found| DeviceProgram {
+            name: name.to_owned(),
+            found,
+        };
+        vec![Example {
+            name: "One that is there, and one that is not",
+            args: json!({ "names": ["ffmpeg", "ffprobe"] }),
+            value: Listed::whole(vec![program("ffmpeg", true), program("ffprobe", false)]),
+        }]
+    }
 }
 
 impl Described for DeviceRecord {

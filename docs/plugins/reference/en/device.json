@@ -1,5 +1,22 @@
 {
   "calls": {
+    "device.findPrograms": {
+      "since": "1.1.0",
+      "does": "Tells whether some programs are on this computer.",
+      "notes": [
+        "Answers only for the programs that `programs` names in the `device.programs` permission. The person reads those names before accepting.",
+        "It does not say where a program is, nor its version, nor what else is installed. It runs nothing.",
+        "Looks where a terminal of the person would, and in the usual folders of what installs programs.",
+        "A folder that does not answer within three seconds, such as one on a network that is gone, is left out."
+      ],
+      "params": {
+        "names": "The bare names of the programs, 1 to 20."
+      },
+      "errors": {
+        "denied": "The permission is missing, or it does not name one of the programs.",
+        "invalid": "A parameter is missing, unknown or not well formed."
+      }
+    },
     "device.record": {
       "since": "1.1.0",
       "does": "Records sound or takes a photo, and keeps it as a file inside Tisty.",
@@ -24,6 +41,21 @@
     }
   },
   "types": {
+    "DeviceFindProgramsArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `device.findPrograms`.",
+      "fields": {
+        "names": "The bare names of the programs, 1 to 20."
+      }
+    },
+    "DeviceProgram": {
+      "since": "1.1.0",
+      "is": "A program the plugin asked about.",
+      "fields": {
+        "name": "Its name, as the plugin said it.",
+        "found": "Whether it is on this computer."
+      }
+    },
     "DeviceRecordArgs": {
       "since": "1.1.0",
       "is": "Parameters of `device.record`.",

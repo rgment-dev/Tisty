@@ -6,6 +6,7 @@ use crate::contributes::Contributes;
 use crate::icons;
 use crate::manifest::{Permission, Reach, at_home};
 use crate::permission::{Rule, TABLE, told_by};
+use crate::programs_here::PROGRAMS;
 use crate::stands::Stands;
 
 /// The minor that brought all this.
@@ -94,6 +95,7 @@ pub(crate) fn none_at_home(api: &Version, permissions: &[Permission]) -> Result<
     }
     let mut hosts = permissions.iter().flat_map(|one| match &one.reach {
         Reach::Hosts(lines) if one.rule.id == SIGN_IN => accounts::hosts(lines),
+        Reach::Hosts(_) if one.rule.id == PROGRAMS => Vec::new(),
         Reach::Hosts(hosts) => hosts.clone(),
         _ => Vec::new(),
     });

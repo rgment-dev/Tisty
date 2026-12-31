@@ -44,8 +44,13 @@ const IN_THE_DIARY: Readonly<Record<string, Word>> = {
   "docs.write": "pluginCanDiaryWrite",
 };
 
-/** What one that was asked for lets the plugin do; over the diary alone, said in full. */
+const PROGRAMS = "device.programs";
+
+/** What one that was asked for lets the plugin do; over the diary alone, or over some programs, said in full. */
 export const canSaid = (asked: Pick<Asked, "id" | "reach">): string => {
+  const { id, reach } = asked;
+  if (id === PROGRAMS && typeof reach === "object" && "hosts" in reach)
+    return fill("pluginProgramsHere", reach.hosts.join(", "));
   const word = diaryOnly(asked) ? IN_THE_DIARY[asked.id] : undefined;
   return word ? t(word) : canOf(asked.id);
 };
@@ -130,6 +135,7 @@ export const reachSaid = (asked: Asked): string | undefined => {
   const reach = asked.reach;
   if (reach === "everything" || reach === "diary") return undefined;
   if (diaryOnly(asked) && asked.id in IN_THE_DIARY) return undefined;
+  if (asked.id === PROGRAMS) return undefined;
   if ("root" in reach) return t("pluginReachAgents");
   if ("hosts" in reach && asked.id === "network.signIn")
     return fill("pluginAccountsOf", accountHosts(reach.hosts).join(", "));
@@ -226,8 +232,8 @@ export const kept = (asked: Asked[], within: Record<string, string>): Record<str
     asked.flatMap((one) => (one.chosen && within[one.key] ? [[one.key, within[one.key]]] : [])),
   );
 
-export const allowing = (plugin: string, permission: string): string => {
-  const can = canOf(permission);
+export const allowing = (plugin: string, asked: Pick<Asked, "id" | "reach">): string => {
+  const can = canSaid(asked);
   return fill("pluginAllowTitle", plugin, can.charAt(0).toLocaleLowerCase() + can.slice(1));
 };
 
