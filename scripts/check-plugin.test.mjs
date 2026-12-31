@@ -2578,8 +2578,15 @@ document.body.append(old, well);`;
     }
   });
 
-  await t.test("asks for no test of what only stops a watch, and for the page that hears an alarm or a folder", async () => {
+  await t.test("asks for no test of what only stops a watch, for a refusal of what no page gets to unasked, and for the page that hears an alarm or a folder", async () => {
     assert.deepEqual((await its("testing.mjs")).oneWay(calling("live.drop"), { permissions: [], methods: { "live.drop": [] } }, []), []);
+    const openers = { "reviews.open": ["reviews.propose", "reviews.read"], "tasks.list": ["tasks.read"] };
+    const undenied = Object.keys(openers).map((method) => ({ method, refused: null }));
+    const seen = [{ test: "tests/integration/a.test.ts", calls: undenied }];
+    assert.deepEqual((await its("testing.mjs")).oneWay(calling("reviews.open", "tasks.list"), { permissions: asks("reviews.read", "tasks.read"), methods: openers }, seen), [
+      'tests/integration/ never has reviews.open denied: say it in the answers of the test, as { "reviews.open": refuses("denied") }',
+      "tests/integration/ never has tasks.list denied: open the plugin without tasks.read",
+    ]);
     for (const [name, asked] of [["an alarm nobody hears", "clock.own"], ["a folder nobody hears", "files.hear"]]) {
       const built = packageOf(name, { manifest: { permissions: asks("ui.views", asked) }, without: ["index.html"] });
       assert.match((await its("reading.mjs")).read(built).refused.join("\n"), /has no index\.html, which Tisty opens/, asked);
