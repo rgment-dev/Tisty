@@ -459,7 +459,7 @@ fn question(ticket: &str, homes: &Homes, change: &Change) -> Result<Question, Re
         untouched: change.untouched.clone(),
         everywhere: change.everywhere,
         #[cfg(tisty_flag = "plugin_api_next")]
-        docs: worded::looks(ticket, &change.docs),
+        docs: worded::looks(ticket, change),
         #[cfg(tisty_flag = "plugin_api_next")]
         elsewhere: change.elsewhere,
         #[cfg(tisty_flag = "plugin_api_next")]

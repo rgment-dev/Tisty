@@ -1,7 +1,8 @@
-use super::super::worded::{OPENS, told};
+use super::super::worded::{OPENS, sides, told};
 use super::*;
 use tisty_core::api::documents::docs::print_of_text;
 use tisty_core::event::FolderAdd;
+use tisty_markdown::front;
 use ulid::Ulid;
 
 const SKILL: &str = "pdf/SKILL.md";
@@ -766,6 +767,11 @@ fn more_words_are_read_with_the_rest_and_approved_only_over_what_was() {
     let more = |text: &str| lab.asks(Method::DocsAppend, json!({ "id": file, "text": text }));
     let asked = more("And kind.").unwrap();
     assert_eq!(asked["does"], "adds");
+    assert!(!asked["rule"].is_null(), "{asked}");
+    assert!(
+        asked["docs"].as_array().is_none_or(Vec::is_empty),
+        "{asked}"
+    );
     let shown = asked["rule"].to_string();
     assert!(
         shown.contains("Spanish.") && shown.contains("And kind."),
@@ -886,7 +892,6 @@ fn a_header_nobody_reads_is_mended_and_the_person_is_shown_what_changes() {
     for was in [
         "---\n\nname: pdf\ndescription: Old one\n---\nOpen it.\n",
         "\n---\nname: pdf\ndescription: Old one\n---\nOpen it.\n",
-        "---\nname: pdf\ndescription: Old one\nOpen it.\n",
     ] {
         let (lab, file) = skill_that_says(was);
         let said = json!({ "name": "pdf", "description": "New one" });
@@ -894,9 +899,55 @@ fn a_header_nobody_reads_is_mended_and_the_person_is_shown_what_changes() {
         assert!(lines_shown(&asked).contains("New one"), "{was}: {asked}");
         lab.yes(&asked).unwrap();
         let now = lab.body(&file);
-        assert!(now.contains("description: New one"), "{now}");
-        assert!(now.ends_with("Open it.\n"), "{now}");
+        let at = front::inner(&now).unwrap();
+        let mended = "---\nname: pdf\ndescription: New one\n---\nOpen it.\n";
+        assert_eq!(&now[at..], mended);
     }
+}
+
+#[test]
+fn another_field_goes_in_the_header_a_skill_has_and_never_in_one_on_top() {
+    let (lab, file) = skill_that_says("---\n\nname: pdf\ndescription: Old one\n---\nOpen it.\n");
+    let asked = lab
+        .sets(&[words(&file, json!({ "model": "opus" }))])
+        .unwrap();
+    lab.yes(&asked).unwrap();
+    let now = lab.body(&file);
+    let words = &now[front::inner(&now).unwrap()..];
+    assert_eq!(words.matches("---\n").count(), 2, "{now}");
+    for line in ["name: pdf\n", "description: Old one\n", "model: opus\n"] {
+        assert!(words.contains(line), "{now}");
+    }
+}
+
+#[test]
+fn a_header_that_never_closes_stays_as_words_under_the_new_one() {
+    let was = "---\nname: pdf\ndescription: Old one\nOpen it.\n";
+    let (lab, file) = skill_that_says(was);
+    let said = json!({ "name": "pdf", "description": "New one" });
+    let asked = lab.sets(&[words(&file, said)]).unwrap();
+    lab.yes(&asked).unwrap();
+    let new = "---\nname: pdf\ndescription: New one\n---\n";
+    assert!(lab.body(&file).ends_with(&format!("{new}{was}")));
+}
+
+#[test]
+fn a_line_that_divides_the_words_of_a_rule_is_no_header() {
+    let mut room = rules_room();
+    let file = applied(&mut room, "style.md", "---\n\nWrite in Spanish.\n");
+    let lab = adding(room);
+    let more = json!({ "id": file, "text": "Be brief.\n\n---\nMore." });
+    let asked = lab.asks(Method::DocsAppend, more).unwrap();
+    assert_eq!(asked["does"], "adds");
+}
+
+#[test]
+fn only_the_headers_are_shown_when_the_last_line_just_gains_its_end() {
+    let (was, now) = ("---\na: 1\n---\n", "---\na: 2\n---\n");
+    let whole = [&format!("{was}Words."), &format!("{now}Words.\n")];
+    assert_eq!(sides(whole[0], whole[1]), (was, now));
+    let more = format!("{now}Other.\n");
+    assert_eq!(sides(whole[0], &more), (whole[0].as_str(), more.as_str()));
 }
 
 #[test]

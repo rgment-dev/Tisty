@@ -15,7 +15,7 @@ use tisty_plugin::calls::things::FieldValue;
 use tisty_plugin::calls::{Call, Cause, Fault, read};
 use tisty_plugin::record::Installed;
 
-use super::super::header::Header;
+use super::super::header::{Header, heads_a_skill};
 use super::{
     Change, Desk, Left, Wish, Written, assistant_of, founded, is_hook, own, shelved, stands_here,
 };
@@ -171,14 +171,20 @@ pub(super) fn told(
 pub(super) fn headers(body: &str) -> &str {
     let own = front::span(body).map_or(0, |at| at.end);
     let inner = front::inner(body).and_then(|at| Some(at + front::span(&body[at..])?.end));
-    let read = own + agents::skill_head(&body[own..]).len();
+    let skill = Card::of(body).is_some_and(|card| heads_a_skill(&card));
+    let read = own
+        + if skill {
+            agents::skill_head(&body[own..]).len()
+        } else {
+            0
+        };
     &body[..inner.map_or(read, |inner| inner.max(read))]
 }
 
 /// What the person reads of a change: both headers, or all of it when anything under them changes too.
-fn sides<'a>(was: &'a str, whole: &'a str) -> (&'a str, &'a str) {
+pub(super) fn sides<'a>(was: &'a str, whole: &'a str) -> (&'a str, &'a str) {
     let (before, after) = (headers(was), headers(whole));
-    match was[before.len()..] == whole[after.len()..] {
+    match docs::unchanged(&was[before.len()..], &whole[after.len()..]) {
         true => (before, after),
         false => (was, whole),
     }
@@ -191,9 +197,12 @@ pub(super) fn hides(was: &str, whole: &str) -> bool {
         .any(|line| !was.lines().any(|one| one == line))
 }
 
-/// The change of each document as the person reads it.
-pub(super) fn looks(ticket: &str, all: &[Rewritten]) -> Vec<Looked> {
-    let changed = all.iter().filter(|one| one.was != one.whole);
+/// The change of each document as the person reads it, save one that `whole` already shows.
+pub(super) fn looks(ticket: &str, change: &Change) -> Vec<Looked> {
+    if change.beyond == Some(Beyond::Adds) {
+        return Vec::new();
+    }
+    let changed = change.docs.iter().filter(|one| one.changed());
     let looked = changed.map(|one| {
         let sides = sides(&one.was, &one.whole);
         let sides = (Some(sides.0.as_bytes()), Some(sides.1.as_bytes()));

@@ -162,6 +162,10 @@ pub(crate) fn name_stands(card: &Card, name: &str) -> bool {
         && (!own(name) || agents::skill_of(&card.name).eq_ignore_ascii_case(name))
 }
 
+pub(crate) fn heads_a_skill(card: &Card) -> bool {
+    card.kind == Kind::Skill && of_the_main_file(card)
+}
+
 pub(crate) fn of_the_main_file(card: &Card) -> bool {
     let leaf = card.name.rsplit('/').next().unwrap_or(&card.name);
     leaf.eq_ignore_ascii_case(SKILL_FILE)
