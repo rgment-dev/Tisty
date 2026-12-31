@@ -12,6 +12,7 @@ fn row(at: &Path, words: &str) -> Row {
         words: print,
         finish: Finish::default(),
         came: false,
+        shaped: false,
         part: None,
     }
 }

@@ -1,19 +1,12 @@
 import { Fragment, useState } from "react";
-import type {
-  MirrorFile,
-  MirrorLands,
-  MirrorOf,
-  MirrorPlace,
-  MirrorShown,
-} from "../api/pluginMirrors";
+import type { MirrorFile, MirrorLands, MirrorPlace, MirrorShown } from "../api/pluginMirrors";
 import { fill, perCount, t } from "../locales";
 import type { MirrorsAsked } from "../plugins/asking";
 import { Answers, type Asking, Trouble, useAnswer } from "./AskingParts";
 import Modal from "./Modal";
+import { MIRROR_WAYS, mirrorLimits, titled } from "./mirrorWords";
 import PathSaid from "./PathSaid";
 import { plainToSee } from "./unseen";
-
-const WAYS = { out: "pluginMirrorOut", in: "pluginMirrorIn", both: "pluginMirrorBoth" } as const;
 
 const DOES = {
   makes: "pluginMirrorMakes",
@@ -26,24 +19,6 @@ const DOES = {
 } as const;
 
 const TAKEN = { obeyed: "pluginMirrorObeyed", runnable: "pluginMirrorRuns" } as const;
-
-const listed = (all: readonly string[]) => all.map(plainToSee).join(", ");
-
-const titled = (title: string | null) => (title ? plainToSee(title) : t("untitledDoc"));
-
-// Every limit is said, or the person would take it for more than it is.
-function limits(of: MirrorOf): string[] {
-  const all: string[] = [];
-  if (of.folder) all.push(fill("pluginMirrorFolder", titled(of.folder.title)));
-  if (of.under) all.push(fill("pluginMirrorUnder", titled(of.under.title)));
-  if (of.kinds.length > 0) all.push(fill("pluginMirrorKinds", listed(of.kinds)));
-  if (of.tags.length > 0) all.push(fill("pluginMirrorTags", listed(of.tags)));
-  for (const [name, says] of Object.entries(of.fields))
-    all.push(fill("pluginMirrorField", plainToSee(name), listed([says].flat())));
-  if (of.madeHere) all.push(t("pluginMirrorMadeHere"));
-  if (of.computers) all.push(t("pluginMirrorComputers"));
-  return all;
-}
 
 function Which({ one }: { one: MirrorShown }) {
   if (one.lands)
@@ -63,7 +38,7 @@ function Which({ one }: { one: MirrorShown }) {
     <>
       <p>{perCount("pluginMirrorEvery", one.docs)}</p>
       <ul className="mt-1 list-disc pl-5 text-soft">
-        {limits(one.of).map((said) => (
+        {mirrorLimits(one.of).map((said) => (
           <li key={said}>{said}</li>
         ))}
       </ul>
@@ -181,7 +156,7 @@ function Mirror({ one, picked, onPick }: MirrorProps) {
   const asks = one.asks.out || one.asks.back;
   return (
     <section className="mt-4 border-hair text-[12.5px] leading-relaxed text-ink [&+&]:border-t [&+&]:pt-4">
-      <p>{t(WAYS[one.way])}</p>
+      <p>{t(MIRROR_WAYS[one.way])}</p>
       <div className="mt-2">
         <Which one={one} />
       </div>

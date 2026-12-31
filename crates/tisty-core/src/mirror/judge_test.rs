@@ -42,6 +42,7 @@ fn row(said: &str, file: &str, before: Option<&str>) -> Row {
         words: String::new(),
         finish: Finish::default(),
         came: false,
+        shaped: false,
         part: None,
     }
 }

@@ -41,6 +41,9 @@ pub struct Row {
     /// it held, and `said` that of the words that came of it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub came: bool,
+    /// Its plugin turned one into the other, so `said` is the file's and only `words` tells of the document.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shaped: bool,
     /// Only this piece of the file is the document's, and the rest is somebody else's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<Parted>,
@@ -754,6 +757,7 @@ impl Book {
             words: String::new(),
             finish,
             came: false,
+            shaped: false,
             part: None,
         };
         self.came_by(from, doc);
@@ -844,6 +848,11 @@ impl Book {
             paused.retain(|one| !one.mirror.starts_with(&all));
         }
         self.been.retain(|from, _| !from.starts_with(&all));
+    }
+
+    /// Whoever set it keeps it no more, so what they paused of it is paused no more.
+    pub fn unpause_aside(&mut self, mirror: &str) {
+        self.aside.retain(|one| one.mirror != mirror);
     }
 
     /// The person took one place away: each union goes on in its others.

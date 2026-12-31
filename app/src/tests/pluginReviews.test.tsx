@@ -32,6 +32,7 @@ import PluginAsking from "../ui/PluginAsking";
 import { mild, strong } from "../ui/Rows";
 import { SETTLES_MS } from "../ui/settled";
 import { change } from "./agentChange";
+import { shownClash, shownYes } from "./clashShown";
 import { leaves, shownReview } from "./reviewShown";
 
 const call = vi.mocked(pluginCall);
@@ -136,6 +137,40 @@ describe("a plugin opens what waits", () => {
       expect(sent("review_take").length).toBe(word === "reviewTake" ? 1 : 0);
       expect(sent("review_leave").length).toBe(word === "agentDiscardChange" ? 1 : 0);
       expect(desk.papersChanged).toHaveBeenCalledTimes(word === "reviewTake" ? 1 : 0);
+    },
+  );
+
+  it.each(["clashKeepDoc", "clashKeepFile", "close"] as const)(
+    "opens what a mirror of its own waits for, and after %s tells nothing of the choice",
+    async (word) => {
+      render(<PluginAsking />);
+      call.mockResolvedValue({ waits: "clash", review: "o-1" });
+      answers.clash_shown = shownClash();
+      const answered = open({ review: "o-1" }, plugin({ granted: ["mirror.in"] } as never));
+
+      await press(word);
+
+      await expect(answered).resolves.toStrictEqual(DONE);
+      const kept = sent("clash_settle").map(([, args]) => args.keep);
+      const keeps = { clashKeepDoc: ["doc"], clashKeepFile: ["file"], close: [] };
+      expect(kept).toStrictEqual(keeps[word]);
+    },
+  );
+
+  it.each(["yesLet", "close"] as const)(
+    "opens what waits for a yes, and after %s tells nothing of the answer",
+    async (word) => {
+      render(<PluginAsking />);
+      call.mockResolvedValue({ waits: "clash", review: "o-1" });
+      answers.clash_shown = shownYes();
+      const answered = open({ review: "o-1" }, plugin({ granted: ["mirror.out"] } as never));
+
+      await press(word);
+
+      await expect(answered).resolves.toStrictEqual(DONE);
+      const yes = ["waiting_let", { review: "o-1", print: "print-of-it-all" }];
+      expect(sent("waiting_let")).toStrictEqual(word === "yesLet" ? [yes] : []);
+      expect(sent("clash_settle")).toStrictEqual([]);
     },
   );
 

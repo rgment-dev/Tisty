@@ -13,7 +13,7 @@ use tisty_core::api::syncing::mirror::{Lands, Why};
 use tisty_core::api::tasks::task_docs;
 use tisty_core::event::{DocAdd, Said, Way, Whence};
 use tisty_core::model::{DocId, Kept};
-use tisty_core::{Op, State};
+use tisty_core::{Op, Paths, State};
 use tisty_markdown::front;
 use tisty_plugin::record::Installed;
 
@@ -27,6 +27,33 @@ use crate::viewing::Stirred;
 
 /// Whether the plugin whose mirror it is may have words brought into that document.
 pub type May<'a> = &'a dyn Fn(&State, &Installed, &Kept) -> bool;
+
+/// Whether a document takes in these words from a file outside, which its yes does not change: `was` is what it says.
+pub fn takes_in(
+    paths: &Paths,
+    state: &State,
+    kept: &Kept,
+    (was, will): (&str, &str),
+) -> Result<(), Why> {
+    let root = paths.docs();
+    // Of another hand, being judged whole, or locked by the person: it is not for a file outside to write.
+    if agents::owns(&root, state, kept)
+        || linked_to(paths, &kept.file)
+        || kept.compacted.is_some()
+        || writable(state, &kept.file).is_err()
+    {
+        return Err(Why::Barred);
+    }
+    if will.len() as u64 > BODY_AT_MOST {
+        return Err(Why::TooBig);
+    }
+    let declared = kinds::declared(policy::class_held(&root, state, kept));
+    let another = agents::claimed(was) || agents::claimed(will) || !class_kept(was, will, false);
+    match another || declared.is_some_and(|one| one.write.rewrite == Rewrite::No) {
+        true => Err(Why::Barred),
+        false => Ok(()),
+    }
+}
 
 /// Signed as come through that mirror, which is no one's yes: they go back out there, and nowhere else by themselves.
 pub fn brought(
@@ -43,27 +70,11 @@ pub fn brought(
         .filter(|kept| may(&now.state, record, kept))
         .ok_or(Why::Moving)?;
     let file = kept.file.clone();
-    // Of another hand, being judged whole, or locked by the person: it is not for a file outside to write.
-    if agents::owns(&root, &now.state, kept)
-        || linked_to(&now.paths, &file)
-        || kept.compacted.is_some()
-        || writable(&now.state, &file).is_err()
-    {
-        return Err(Why::Barred);
-    }
-    let class = policy::class_held(&root, &now.state, kept);
     let whole = docs::read(&root, &file).map_err(|_| Why::Moving)?;
     if whole != was {
         return Err(Why::Moving);
     }
-    if will.len() as u64 > BODY_AT_MOST {
-        return Err(Why::TooBig);
-    }
-    let declared = kinds::declared(class);
-    let another = agents::claimed(was) || agents::claimed(will) || !class_kept(was, will, false);
-    if another || declared.is_some_and(|one| one.write.rewrite == Rewrite::No) {
-        return Err(Why::Barred);
-    }
+    takes_in(&now.paths, &now.state, kept, (was, will))?;
     let through = tisty_core::api::mcp::agent::through_plugin(&record.id);
     let by = history::Writer::now(now.paths.data(), Some(through));
     let made = docs::rewrite(&alone, &by, &file, will, &docs::print_of_text(was));

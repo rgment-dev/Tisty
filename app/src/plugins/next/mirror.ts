@@ -1,22 +1,34 @@
 import { namesOfTypes } from "../../anyDocumentType";
-import { type MirrorShown, type MirrorsShown, pluginMirroredYes } from "../../api/pluginMirrors";
+import {
+  type MirrorShown,
+  type MirrorsShown,
+  type MirrorUndone,
+  pluginMirroredYes,
+  pluginUndoneYes,
+} from "../../api/pluginMirrors";
 import type { OpenPlugin } from "../../api/pluginOpened";
-import { askPerson, oneAtATime } from "../asking";
+import { type Asked, askPerson, oneAtATime } from "../asking";
 import { BridgeRefusal, type Waiting } from "../bridge";
 import { type Hand, handless } from "../gesture";
 import { called } from "../methods";
 import { saidEnough, saidNo, saidYes } from "../noes";
 import { DOORS } from "../served";
 import type { Family } from "./family";
-import type { MirrorsSet } from "./types";
+import type { MirrorsSet, Settled } from "./types";
 
 export const MIRROR_SET = "mirror.set";
+export const MIRROR_DROP = "mirror.drop";
 
 const DECLINED: MirrorsSet = { answer: "declined", mirrors: [], changes: [], more: false };
 
+const KEPT: Settled = { answer: "declined", things: [], print: null, review: null };
+
 // What stopped a yes, as the plugin hears it.
 const STOPPED = {
+  mirrorsBusy: "busy",
   mirrorsChanged: "changed",
+  undoneChanged: "changed",
+  undoneHalf: "failed",
   mirrorsFull: "full",
   mirrorsHalf: "failed",
   unwritable: "failed",
@@ -34,27 +46,62 @@ const named = async (one: MirrorShown): Promise<MirrorShown> => ({
   of: { ...one.of, kinds: await namesOfTypes(one.of.kinds) },
 });
 
-async function askedOnce(
+/** One question about the mirrors of a plugin, and how it ends for whoever asked. */
+interface Asks<T, S> {
+  readonly name: string;
+  readonly declined: T;
+  /** What the plugin is told with nothing to ask. */
+  done(told: S): T | null;
+  asked(told: S): Promise<Asked>;
+  yes(told: S, marked: readonly string[]): Promise<T>;
+}
+
+const setting = (plugin: OpenPlugin): Asks<MirrorsSet, MirrorsShown> => ({
+  name: MIRROR_SET,
+  declined: DECLINED,
+  done: (told) => told.done,
+  asked: async (told) => {
+    const shown = { ...told, mirrors: await Promise.all(told.mirrors.map(named)) };
+    return { kind: "mirrors", plugin: plugin.name, from: plugin, shown };
+  },
+  yes: (told, marked) =>
+    pluginMirroredYes(
+      plugin.id,
+      told.sheet,
+      marked.map((folder) => folder || null),
+    ),
+});
+
+const undoing = (plugin: OpenPlugin): Asks<Settled, MirrorUndone> => ({
+  name: MIRROR_DROP,
+  declined: KEPT,
+  done: () => null,
+  asked: async (shown) => ({ kind: "undone", plugin: plugin.name, from: plugin, shown }),
+  yes: (told) => pluginUndoneYes(plugin.id, told.sheet),
+});
+
+async function askedOnce<T, S>(
   plugin: OpenPlugin,
   hand: Hand,
+  asks: Asks<T, S>,
   args: unknown,
   signal?: AbortSignal,
   waiting: Waiting = (asked) => asked,
-): Promise<MirrorsSet> {
+): Promise<T> {
   if (!(await hand.claimToAsk())?.()) throw handless();
-  if (saidEnough(plugin)) return DECLINED;
-  const told = (await called(plugin.id, MIRROR_SET, args, signal)) as MirrorsShown;
-  if (told.done) return told.done;
-  const shown = { ...told, mirrors: await Promise.all(told.mirrors.map(named)) };
-  let set: MirrorsSet = DECLINED;
+  if (saidEnough(plugin)) return asks.declined;
+  const told = (await called(plugin.id, asks.name, args, signal)) as S;
+  const done = asks.done(told);
+  if (done) return done;
+  const asked = await asks.asked(told);
+  let said = asks.declined;
   let stopped: keyof typeof STOPPED | undefined;
   const marked = await waiting(
     askPerson(
-      { kind: "mirrors", plugin: plugin.name, from: plugin, shown },
+      asked,
       async (marked) => {
         try {
-          const lands = marked.map((folder) => folder || null);
-          set = await pluginMirroredYes(plugin.id, shown.sheet, lands);
+          said = await asks.yes(told, marked);
         } catch (problem) {
           const code = codeOf(problem);
           if (stops(code)) stopped = code;
@@ -70,26 +117,38 @@ async function askedOnce(
       hand.refused();
     }
     if (stopped) throw new BridgeRefusal(STOPPED[stopped]);
-    return DECLINED;
+    return asks.declined;
   }
   saidYes(plugin);
   hand.agreed();
-  return set;
+  return said;
 }
 
 export const mirror: Family = (plugin, hand) => {
-  const [permission = "", ...beside] = DOORS[MIRROR_SET]?.any ?? [];
+  const opens = (name: string) => {
+    const [permission = "", ...beside] = DOORS[name]?.any ?? [];
+    return { permission, beside };
+  };
   return {
+    [MIRROR_DROP]: {
+      ...opens(MIRROR_DROP),
+      patient: true,
+      run: (args, signal, waiting) =>
+        oneAtATime(plugin.id, () =>
+          askedOnce(plugin, hand, undoing(plugin), args, signal, waiting),
+        ),
+    },
     [MIRROR_SET]: {
-      permission,
-      beside,
+      ...opens(MIRROR_SET),
       patient: true,
       run: async (args, signal, waiting) => {
         if (onlyTries(args)) {
           const shown = (await called(plugin.id, MIRROR_SET, args, signal)) as MirrorsShown;
           return shown.done;
         }
-        return oneAtATime(plugin.id, () => askedOnce(plugin, hand, args, signal, waiting));
+        return oneAtATime(plugin.id, () =>
+          askedOnce(plugin, hand, setting(plugin), args, signal, waiting),
+        );
       },
     },
   };

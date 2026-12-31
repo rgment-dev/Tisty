@@ -35,6 +35,7 @@ pub fn union_of(asked: MirrorAsked, finds: Finds<'_>) -> Result<Union, Fault> {
             first: false,
             born: None,
             comes: true,
+            shaped: None,
         });
     }
     let of = from(asked.from, finds)?;
@@ -51,6 +52,7 @@ pub fn union_of(asked: MirrorAsked, finds: Finds<'_>) -> Result<Union, Fault> {
         first: asked.first.0.unwrap_or_default(),
         born: asked.born.0.map(born),
         comes: false,
+        shaped: None,
     })
 }
 
@@ -190,6 +192,7 @@ pub fn unset(why: &Unset) -> Fault {
         Unset::Endings | Unset::Declares => Fault::invalid("head"),
         Unset::Piece(_) | Unset::Alone => Fault::invalid("part"),
         Unset::NoWay => Fault::invalid("way"),
+        Unset::Shaped => Fault::invalid("shaped"),
         Unset::Born => Fault::invalid("born"),
         Unset::At(_) => Fault::invalid("path"),
         Unset::Kept(plugin_data::Refused::TooBig) => Refused::TooBig.into(),

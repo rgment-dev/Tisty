@@ -220,8 +220,8 @@ pub struct Tried {
 
 /// One change, and whether its file was there with no mirror keeping it and the plugin may not know of those: that is
 /// told only once the person said yes.
-struct Told {
-    change: MirrorChange,
+pub struct Told {
+    pub change: MirrorChange,
     hushed: bool,
 }
 
@@ -603,7 +603,7 @@ fn files(
     all
 }
 
-fn way(ways: Ways) -> MirrorWay {
+pub fn way(ways: Ways) -> MirrorWay {
     match (ways.out, ways.back) {
         (true, false) => MirrorWay::Out,
         (false, true) => MirrorWay::In,
@@ -611,7 +611,7 @@ fn way(ways: Ways) -> MirrorWay {
     }
 }
 
-fn of(state: &State, union: &Union) -> ShownOf {
+pub fn of(state: &State, union: &Union) -> ShownOf {
     let of = &union.of;
     let title = |id: &DocId| state.docs.get(id)?.title.clone();
     let folder = |id| state.folders.get(id).map(|one| one.name.clone());
@@ -702,7 +702,7 @@ fn file(looked: &Looked, doc: &str, at: &Path, act: Act, there: bool) -> ShownFi
 }
 
 /// What is told to who may not read documents: that each waits in each place, the same whatever it says.
-fn unnamed(
+pub fn unnamed(
     looked: &Looked,
     ground: &Ground<'_>,
     record: &Installed,
@@ -747,7 +747,7 @@ fn unnamed(
 
 /// What the plugin is told of it. What only a look at the file says is for who may read there: any other is told that it
 /// waits, whatever is there, and never which ones Tisty had written.
-fn changes(
+pub fn changes(
     looked: &Looked,
     ground: &Ground<'_>,
     record: &Installed,
@@ -941,4 +941,4 @@ fn agreed(
 
 #[cfg(test)]
 #[path = "setting_test.rs"]
-mod tests;
+pub(crate) mod tests;

@@ -205,13 +205,23 @@ pub fn round(ground: &Ground<'_>) -> Ran {
     })
 }
 
+/// When the file was last written: one that waits is told again each time somebody writes in it.
+fn written(at: &Path) -> Option<std::time::SystemTime> {
+    std::fs::metadata(at).and_then(|one| one.modified()).ok()
+}
+
 fn waiting(owners: &Owners, laid: &Laid, stood: &[Stood]) -> Waits {
     let mut all: Waits = (owners.values())
         .map(|one| (one.whose.plugin.clone(), BTreeSet::new()))
         .collect();
     let files = laid.due.iter().zip(stood).filter_map(|(due, one)| {
         let waits = matches!(one.act, Act::Wait(_));
-        waits.then(|| (&due.mirror, format!("{}{one:?}", due.from())))
+        waits.then(|| {
+            (
+                &due.mirror,
+                format!("{}{one:?}{:?}", due.from(), written(&one.at)),
+            )
+        })
     });
     let held = laid
         .held
@@ -353,6 +363,12 @@ impl Desk for Table<'_> {
         }
         self.last = Some((from.to_owned(), at.to_owned()));
         Ok(())
+    }
+
+    fn named(&self, doc: &str) -> Option<String> {
+        let id = doc.parse::<DocId>().ok()?;
+        let now = held(self.ground.session);
+        now.state.docs.get(&id).map(|kept| kept.file.clone())
     }
 
     fn bring(&mut self, doc: &str, was: &str, words: &str) -> Result<(), Why> {

@@ -1,0 +1,197 @@
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Kept } from "../api/pluginKeeping";
+import type { KeptMirror, MirrorKeeps } from "../api/pluginMirrors";
+import { adopt, fill, perCount, t } from "../locales";
+import PluginMirrorsKept from "../ui/PluginMirrorsKept";
+
+const ipc = vi.hoisted(() => ({
+  all: [] as unknown,
+  stuck: null as { readonly why: string } | null,
+  fails: false,
+  heard: new Map<string, Set<() => void>>(),
+}));
+
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: (cmd: string) => {
+    if (cmd === "plugin_mirrors_stuck") return Promise.resolve(ipc.stuck);
+    return ipc.fails ? Promise.reject({ code: "unwritable" }) : Promise.resolve(ipc.all);
+  },
+}));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: (name: string, then: () => void) => {
+    const all = ipc.heard.get(name) ?? new Set();
+    ipc.heard.set(name, all.add(then));
+    return Promise.resolve(() => all.delete(then));
+  },
+}));
+
+const keeps = (over: Partial<MirrorKeeps> = {}): MirrorKeeps => ({
+  way: "both",
+  of: {
+    titles: ["Trip"],
+    folder: null,
+    under: null,
+    kinds: [],
+    tags: [],
+    fields: {},
+    madeHere: false,
+    computers: false,
+  },
+  comes: false,
+  docs: 1,
+  places: [{ place: "notes", chosen: { title: "Notes", at: "D:\\work\\out" } }],
+  ...over,
+});
+
+const mirror = (over: Partial<KeptMirror> = {}): KeptMirror => ({
+  mirror: "one",
+  what: keeps(),
+  said: "Both sides say the same.",
+  waits: false,
+  like: 1,
+  files: 1,
+  paused: [],
+  parts: [],
+  ...over,
+});
+
+const user = userEvent.setup();
+const paused = vi.fn();
+const shown = async (...all: KeptMirror[]) => {
+  ipc.all = all;
+  render(<PluginMirrorsKept id="acme" kept={{} as Kept} working={false} onPause={paused} />);
+  await act(async () => {});
+};
+const words = () => document.body.textContent ?? "";
+const press = (name: string) => user.click(screen.getByRole("button", { name }));
+
+beforeEach(() => {
+  adopt("es");
+  ipc.all = [];
+  ipc.stuck = null;
+  ipc.fails = false;
+  ipc.heard.clear();
+  paused.mockClear();
+});
+afterEach(cleanup);
+
+describe("the folders a plugin keeps up to date, in its settings", () => {
+  it("shows nothing of one that keeps none", async () => {
+    await shown();
+    expect(words()).toBe("");
+  });
+
+  it("says the folder, the way, the documents and how it stands", async () => {
+    await shown(mirror());
+    expect(words()).toContain("Notes");
+    expect(words()).toContain("D:\\work\\out");
+    expect(words()).toContain(t("pluginMirrorBoth"));
+    expect(words()).toContain(`${perCount("pluginMirrorThese", 1)} Trip`);
+    const stands = document.querySelector("[data-stands]");
+    expect(stands?.textContent).toBe("Both sides say the same.");
+    expect(stands?.className).not.toContain("amber");
+  });
+
+  it("names a few documents and counts the rest, and says every limit of a filter", async () => {
+    const titles = ["a", "b", "c", "d", "e", null, "g"];
+    const { of } = keeps();
+    await shown(
+      mirror({ what: keeps({ of: { ...of, titles } }) }),
+      mirror({
+        mirror: "two",
+        what: keeps({ of: { ...of, titles: [], kinds: ["note"], madeHere: true }, docs: 12 }),
+      }),
+    );
+    expect(words()).toContain("a, b, c, d, e y 2 más");
+    expect(words()).toContain(perCount("pluginMirrorEvery", 12));
+    expect(words()).toContain(
+      `${fill("pluginMirrorKinds", "note")} · ${t("pluginMirrorMadeHere")}`,
+    );
+  });
+
+  it("gives no number of documents while they are not looked for", async () => {
+    const { of } = keeps();
+    await shown(mirror({ what: keeps({ of: { ...of, titles: [], tags: ["work"] }, docs: null }) }));
+    expect(words()).toContain(`${t("pluginMirrorsEvery")} ${fill("pluginMirrorTags", "work")}`);
+    expect(words()).not.toMatch(/Hoy hay/);
+  });
+
+  it("says that every file of its folder comes in, for one that brings them", async () => {
+    const { of } = keeps();
+    const what = { way: "in" as const, of: { ...of, titles: [] }, comes: true };
+    await shown(mirror({ what: keeps({ ...what, docs: 3 }) }));
+    screen.getByText(perCount("pluginMirrorComes", 3));
+    expect(screen.queryByText(perCount("pluginMirrorEvery", 3))).toBeNull();
+  });
+
+  it("tells how many files stand so when not all do", async () => {
+    await shown(mirror({ waits: true, like: 3, files: 12, said: "El archivo ya no está." }));
+    const stands = document.querySelector("[data-stands]");
+    expect(stands?.textContent).toBe("3 de 12 archivos: El archivo ya no está.");
+    expect(stands?.className).toContain("amber");
+  });
+
+  it("says that a folder is still to be chosen here", async () => {
+    await shown(mirror({ what: keeps({ places: [{ place: "notes", chosen: null }] }) }));
+    expect(words()).toContain("Una carpeta que falta elegir en este equipo");
+  });
+
+  it("pauses one that goes, and lets go on one that is paused by whoever", async () => {
+    await shown(mirror());
+    await press("Pausar: Notes");
+    expect(paused).toHaveBeenLastCalledWith({ mirror: "one" }, true);
+    for (const by of ["person", "plugin"] as const) {
+      cleanup();
+      await shown(mirror({ paused: [by] }));
+      expect(screen.queryByRole("button", { name: "Pausar: Notes" })).toBeNull();
+      await press("Seguir: Notes");
+      expect(paused).toHaveBeenLastCalledWith({ mirror: "one" }, false);
+    }
+  });
+
+  it("tells what stands still apart, who said so, and lets each go on", async () => {
+    const doc = { doc: "file-1", title: "Trip" };
+    const parts = [
+      { doc, place: null, by: ["person"] },
+      { doc: null, place: "notes", by: ["plugin"] },
+    ] as const;
+    await shown(mirror({ parts }));
+    expect(words()).toContain("Lo pausaste tú: Trip");
+    expect(words()).toContain("Lo pausó el complemento: Notes");
+    await press("Seguir: Trip");
+    expect(paused).toHaveBeenLastCalledWith({ mirror: "one", doc: "file-1", place: null }, false);
+    await press("Seguir: Notes");
+    expect(paused).toHaveBeenLastCalledWith({ mirror: "one", doc: null, place: "notes" }, false);
+    cleanup();
+    await shown(mirror({ paused: ["person"], parts: [{ ...parts[0], by: ["person", "plugin"] }] }));
+    expect(words()).toContain("En pausa por ti y por el complemento: Trip");
+    expect(screen.queryByRole("button", { name: "Seguir: Trip" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Seguir: Notes" })).toBeTruthy();
+  });
+
+  it("offers nothing over one it does not understand", async () => {
+    await shown(mirror({ what: null }));
+    expect(words()).toContain(t("pluginMirrorsNewerOne"));
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("says why none moves in the same place, and that they could not be read", async () => {
+    ipc.stuck = { why: "unread" };
+    ipc.fails = true;
+    await shown();
+    const told = await screen.findByRole("status");
+    expect(within(told).getByText(t("pluginMirrorsUnread"))).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe(t("pluginMirrorsKeptTrouble"));
+  });
+
+  it("looks again when the mirrors move", async () => {
+    await shown(mirror());
+    ipc.all = [mirror({ said: "Cambió aquí y en el archivo." })];
+    act(() => {
+      for (const then of ipc.heard.get("pluginMirrors") ?? []) then();
+    });
+    await waitFor(() => expect(words()).toContain("Cambió aquí y en el archivo."));
+  });
+});

@@ -14,8 +14,8 @@ use super::book::one_name;
 use super::form::{blank, fenced};
 use super::round::{Does, Meant, Round, looked};
 use super::union::{Due, Held, Here, Laid, Set, Target, Union, signed, words};
-use super::{Act, Book, Case, Desk, Drift, Finish, Form, Grant, Row, Thing, Ways, Why};
-use super::{decide, weigh};
+use super::{Act, Book, Case, Desk, Drift, Finish, Foreseen, Form, Grant, Row, Thing, Ways, Why};
+use super::{Answer, Side, Sides, Waiting, decide, weigh};
 use crate::docs::{BODY_AT_MOST, settled};
 use crate::event::Whose;
 use crate::linked::{escapes, path_key, printed};
@@ -189,7 +189,12 @@ pub(super) fn meant(book: &Book, one: &Thing, comes: Comes<'_>) -> Meant {
     let judged = decide(&drift, &here, &case);
     let (act, does) = match (drift, now) {
         (Drift::Same | Drift::Doc | Drift::Gone, _) | (_, None) => (judged, Does::Nothing),
-        (_, Some(now)) => reads(one, comes, judged, now),
+        (_, Some(now)) => {
+            let yes =
+                |one: &Answer| one.keep == Side::File && one.here == here && one.there == there;
+            let yes = book.answered(&one.at).is_some_and(yes);
+            reads(one, comes, (judged, yes), now)
+        }
     };
     Meant {
         act,
@@ -202,9 +207,9 @@ pub(super) fn meant(book: &Book, one: &Thing, comes: Comes<'_>) -> Meant {
 }
 
 /// The file moved, or nobody knows since when it says so. With the very words of its document there is nothing to ask.
-fn reads(one: &Thing, comes: Comes<'_>, judged: Act, now: Vec<u8>) -> (Act, Does) {
+fn reads(one: &Thing, comes: Comes<'_>, (judged, yes): (Act, bool), now: Vec<u8>) -> (Act, Does) {
     let finish = Finish::default();
-    match words_of(&one.at, &now, comes.seal) {
+    match brings(one, comes, &now, yes) {
         // Noted each time, or the next change of the file would find nothing to weigh it against.
         Ok(words) if !comes.new && (judged == Act::Note || same(&words, one.words)) => {
             (Act::Note, Does::Note { file: now, finish })
@@ -222,6 +227,43 @@ fn reads(one: &Thing, comes: Comes<'_>, judged: Act, now: Vec<u8>) -> (Act, Does
         Err(why) if judged == Act::Bring => (Act::Wait(why), Does::Nothing),
         _ => (judged, Does::Nothing),
     }
+}
+
+/// What its document is to say. One left with no words empties it only with the person's `yes`.
+fn brings(one: &Thing, comes: Comes<'_>, now: &[u8], yes: bool) -> Result<String, Why> {
+    match words_of(&one.at, now, comes.seal) {
+        Err(Why::Emptied) if yes => Ok(settled("")),
+        told => told,
+    }
+}
+
+/// Both sides, for the person to choose, with the secrets of the file covered as they would come in.
+pub(super) fn sides(one: &Thing, comes: Comes<'_>, there: &[u8]) -> Option<Sides> {
+    let brings = brings(one, comes, there, true).ok()?;
+    Some(Sides {
+        here: settled(one.words).into_bytes(),
+        there: brings.clone().into_bytes(),
+        brings: Some(brings),
+        runs: false,
+    })
+}
+
+/// What a yes would bring in, or nothing when either side is no longer as it was `seen`.
+pub(super) fn waiting(
+    one: &Thing,
+    comes: Comes<'_>,
+    now: &[u8],
+    seen: &Foreseen,
+) -> Option<Waiting> {
+    let same = Some(said(one.words)) == seen.here && Some(printed(now)) == seen.there;
+    let will = brings(one, comes, now, true).ok().filter(|_| same)?;
+    Some(Waiting {
+        keep: Side::File,
+        was: Some(one.words.as_bytes().to_vec()),
+        will: will.into_bytes(),
+        runs: Vec::new(),
+        whys: vec![Why::Asks],
+    })
 }
 
 pub(super) fn stood<D: Desk>(
@@ -277,6 +319,7 @@ fn row(one: &Thing, words: &str, file: &[u8]) -> Row {
         words: String::new(),
         finish: Finish::default(),
         came: true,
+        shaped: false,
         part: None,
     }
 }
@@ -534,6 +577,7 @@ impl Bringing<'_> {
             partly: false,
             part: None,
             comes: Some((seal, kept.is_none())),
+            shaped: None,
             at,
             doc,
         }))

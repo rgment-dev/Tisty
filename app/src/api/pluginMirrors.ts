@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { MirrorsSet, MirrorWay } from "../plugins/next/types";
+import type { MirrorsSet, MirrorWay, Settled } from "../plugins/next/types";
 
 /** Why folders that a plugin keeps up to date stand still on this computer: all of them, or those of some plugins. */
 export type MirrorsStuck =
@@ -99,3 +99,94 @@ export const pluginMirroredYes = (
   sheet: string,
   lands: readonly (string | null)[],
 ): Promise<MirrorsSet> => invoke("plugin_mirrored_yes", { id, sheet, lands });
+
+/** What one mirror keeps: which documents, which way and in which folders. */
+export interface MirrorKeeps {
+  readonly way: MirrorWay;
+  readonly of: MirrorOf;
+  /** It brings the files of its places, and `of` says nothing. */
+  readonly comes: boolean;
+  /** How many it takes now, or nothing while they are not looked for. */
+  readonly docs: number | null;
+  readonly places: readonly {
+    readonly place: string;
+    /** Nothing until the person chooses it on this computer. */
+    readonly chosen: MirrorGone | null;
+  }[];
+}
+
+export type MirrorPausedBy = "person" | "plugin";
+
+/** One document or one folder of a mirror that stands still apart. */
+export interface KeptPart {
+  readonly doc: { readonly doc: string; readonly title: string | null } | null;
+  readonly place: string | null;
+  /** Both when both said it. */
+  readonly by: readonly MirrorPausedBy[];
+}
+
+export interface KeptMirror {
+  readonly mirror: string;
+  /** Nothing for one this Tisty does not read. */
+  readonly what: MirrorKeeps | null;
+  readonly said: string;
+  /** Something of it needs the person. */
+  readonly waits: boolean;
+  /** How many files stand as `said`, of all it has. */
+  readonly like: number;
+  readonly files: number;
+  /** Who paused all of it, with nobody when it goes. */
+  readonly paused: readonly MirrorPausedBy[];
+  readonly parts: readonly KeptPart[];
+}
+
+/** All of a mirror, or one document or folder of it. */
+export interface MirrorPart {
+  readonly mirror: string;
+  readonly doc?: string | null;
+  readonly place?: string | null;
+}
+
+export const pluginMirrorsKept = (id: string): Promise<readonly KeptMirror[]> =>
+  invoke("plugin_mirrors_kept", { id });
+
+/** False when it was let go and another pause still holds it. */
+export const pluginMirrorPause = (
+  id: string,
+  what: MirrorPart,
+  paused: boolean,
+): Promise<boolean> => invoke("plugin_mirror_pause", { id, what, paused });
+
+export interface MirrorUndoneFile {
+  readonly title: string | null;
+  readonly at: string;
+  /** The only piece of it that would go. */
+  readonly part: string | null;
+  /** Why it stays, or nothing for one that goes. */
+  readonly stays: string | null;
+  /** Another program obeys it, or runs it. */
+  readonly taken: "obeyed" | "runnable" | null;
+}
+
+/** A mirror to undo, or the files of one thing or one place of it. */
+export interface MirrorUndone {
+  readonly sheet: string;
+  /** The mirror goes, and not only some files. */
+  readonly whole: boolean;
+  readonly removes: boolean;
+  /** One thing alone. */
+  readonly of: MirrorLimit | null;
+  readonly docs: number;
+  readonly places: readonly MirrorGone[];
+  /** How many files go. */
+  readonly goes: number;
+  /** How many pieces go. A file with nothing else in it goes too. */
+  readonly pieces: number;
+  /** Every file that goes, and then those that stay. */
+  readonly some: readonly MirrorUndoneFile[];
+  /** How many that stay are not among those. */
+  readonly more: number;
+}
+
+export const pluginUndoneYes = (id: string, sheet: string): Promise<Settled> =>
+  invoke("plugin_undone_yes", { id, sheet });

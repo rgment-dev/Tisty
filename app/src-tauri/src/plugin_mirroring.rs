@@ -9,11 +9,12 @@ use std::time::{Duration, Instant};
 
 use tauri::Manager;
 use tisty_core::State;
-use tisty_core::api::syncing::mirror::{Act, mended};
+use tisty_core::api::syncing::mirror::{Act, Stood, mended};
 use tisty_core::event::Whose;
 use tisty_core::state::same_name;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_platform::watching::{Watch, watch};
+use tisty_plugin::calls::Refused;
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
@@ -29,6 +30,8 @@ use crate::{Session, held};
 mod bringing;
 mod turn;
 
+pub use bringing::{takes_in, ties};
+
 use crate::to_window::{ToWindow, wrote_beyond, wrote_in};
 use turn::{Ground, Ran, Stuck, Told, Waits};
 
@@ -38,11 +41,64 @@ pub enum Wake {
     Stirred,
     /// All is to be looked at: the window came to the front, a file changed or what a plugin may do did.
     Look,
+    /// All, and without waiting for calm: somebody waits for it.
+    Now,
 }
 
 pub struct Mirroring {
     says: Mutex<Sender<Wake>>,
     stands: Mutex<Option<Stands>>,
+    /// Who waits for the next round, to be told what it did.
+    asked: Mutex<Vec<Sender<Vec<Stood>>>>,
+    /// When each plugin last asked for one.
+    ran: Mutex<BTreeMap<String, Instant>>,
+}
+
+/// Between two rounds a plugin asks for. By itself one goes soon after anything changes.
+const APART: Duration = Duration::from_secs(2);
+const LONGEST_WAIT: Duration = Duration::from_secs(60);
+
+/// A round now, and what it did. It is that of every mirror, for one may take the file another goes to.
+pub fn now(
+    app: &tauri::AppHandle,
+    plugin: &str,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Vec<Stood>, Refused> {
+    let one = app.try_state::<Mirroring>().ok_or(Refused::Failed)?;
+    let since = Instant::now();
+    if !apart(&mut lock(&one.ran), plugin, since) {
+        return Err(Refused::Full);
+    }
+    let (tells, told) = mpsc::channel();
+    lock(&one.asked).push(tells);
+    wake(app, Wake::Now);
+    waited(&told, since + LONGEST_WAIT, stopped)
+}
+
+/// Whether it is time for another one of this plugin.
+fn apart(ran: &mut BTreeMap<String, Instant>, plugin: &str, now: Instant) -> bool {
+    ran.retain(|_, last| now.duration_since(*last) < APART);
+    let due = !ran.contains_key(plugin);
+    if due {
+        ran.insert(plugin.to_owned(), now);
+    }
+    due
+}
+
+fn waited(
+    told: &Receiver<Vec<Stood>>,
+    until: Instant,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Vec<Stood>, Refused> {
+    loop {
+        match told.recv_timeout(Duration::from_millis(100)) {
+            Ok(stood) => return Ok(stood),
+            Err(RecvTimeoutError::Disconnected) => return Err(Refused::Busy),
+            Err(RecvTimeoutError::Timeout) if stopped() => return Err(Refused::Cancelled),
+            Err(RecvTimeoutError::Timeout) if Instant::now() >= until => return Err(Refused::Busy),
+            Err(RecvTimeoutError::Timeout) => {}
+        }
+    }
 }
 
 /// Why folders that a plugin keeps up to date are not, for Settings to say it.
@@ -72,6 +128,10 @@ impl Stands {
             Self::Unready(_) => "unready",
         }
     }
+}
+
+fn lock<T>(one: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    one.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Said by whoever changes something. It costs nothing where no mirror is kept.
@@ -138,6 +198,8 @@ struct Due {
     first: Option<Instant>,
     at: Instant,
     whole: bool,
+    /// Somebody waits for it, so nothing that changes meanwhile puts it off.
+    soon: bool,
 }
 
 impl Due {
@@ -147,13 +209,19 @@ impl Due {
             first: None,
             at: now + pace.slowest,
             whole: false,
+            soon: false,
         }
     }
 
     fn woken(&mut self, wake: Wake, now: Instant, pace: &Pace) {
         let first = *self.first.get_or_insert(now);
-        self.at = (now + pace.calm).min(first + pace.longest);
-        self.whole |= wake == Wake::Look;
+        self.at = match wake {
+            Wake::Now => now,
+            Wake::Stirred | Wake::Look if self.soon => self.at,
+            Wake::Stirred | Wake::Look => (now + pace.calm).min(first + pace.longest),
+        };
+        self.soon |= wake == Wake::Now;
+        self.whole |= wake != Wake::Stirred;
     }
 
     fn done(&mut self, now: Instant, pace: &Pace) {
@@ -281,6 +349,8 @@ pub fn begin(app: &tauri::AppHandle) {
     let mirroring = Mirroring {
         says: Mutex::new(says.clone()),
         stands: Mutex::new(None),
+        asked: Mutex::default(),
+        ran: Mutex::default(),
     };
     if !app.manage(mirroring) {
         return;
@@ -299,6 +369,14 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
         round: &|| rounded(app, &session),
         stands: &|now| stands(app, now),
         noted: &|| noted(app),
+        shown: &|| {
+            let _ = ToWindow::PluginMirrors.everywhere(app);
+        },
+        asked: &|| {
+            let one = app.try_state::<Mirroring>();
+            let asked = one.map(|one| std::mem::take(&mut *lock(&one.asked)));
+            asked.unwrap_or_default()
+        },
         moved: &|plugin| live::moved(app, MIRROR, Some(plugin)),
     };
     let mut going = Going::began(&PACE);
@@ -312,6 +390,10 @@ struct Around<'a> {
     round: &'a dyn Fn() -> Ran,
     stands: &'a dyn Fn(Option<Stands>),
     noted: &'a dyn Fn(),
+    /// The book says nothing of what only waits, and who shows it to the person has to look again.
+    shown: &'a dyn Fn(),
+    /// Who waits for the round that begins. One that comes meanwhile waits for the next.
+    asked: &'a dyn Fn() -> Vec<Sender<Vec<Stood>>>,
     /// The files of that plugin no longer stand as they did.
     moved: &'a dyn Fn(&str),
 }
@@ -347,6 +429,13 @@ impl Going {
     }
 
     fn turn(&mut self, around: &Around<'_>, says: &Sender<Wake>) {
+        // Dropped with nothing said, they know that none could go.
+        let asked = (around.asked)();
+        let tell = |stood: &[Stood]| {
+            for one in &asked {
+                let _ = one.send(stood.to_vec());
+            }
+        };
         // A store nobody can read now is no reason to stop: the round goes by what was read last.
         let _ = crate::session::caught_up(around.session);
         let (state, home) = {
@@ -364,6 +453,7 @@ impl Going {
                 (around.stands)(None);
                 self.ears.listen(Folders::new(), Folders::new(), says);
             }
+            tell(&[]);
             self.last = now;
             self.due.done(Instant::now(), around.pace);
             return;
@@ -384,19 +474,26 @@ impl Going {
                 let still = (!told.unready.is_empty()).then(|| told.unready.clone());
                 (around.stands)(still.map(Stands::Unready));
                 logged(&told);
+                tell(&told.stood);
                 self.ears.listen(told.files, told.open, says);
                 soon = told.soon;
                 if told.noted {
                     (around.noted)();
                 }
                 let was = self.waits.take();
+                if !told.noted && was.as_ref() != Some(&told.waits) {
+                    (around.shown)();
+                }
                 for plugin in moved(was.as_ref(), &told.waits, &told.did) {
                     (around.moved)(plugin);
                 }
                 self.waits = Some(told.waits);
             }
             Some(Ran::Stuck(why)) => (around.stands)(Some(why.into())),
-            Some(Ran::Nothing) => (around.stands)(None),
+            Some(Ran::Nothing) => {
+                tell(&[]);
+                (around.stands)(None);
+            }
             None => {}
         }
         self.last = now;

@@ -76,6 +76,26 @@ export const DOORS: Readonly<Record<string, Door>> = {
   "live.drop": { any: [], does: "reads" },
   "live.watch": { any: [], does: "reads" },
   // mirror
+  "mirror.drop": {
+    any: ["mirror.in", "mirror.out", "mirror.obeyed", "mirror.runnable"],
+    does: "asks",
+  },
+  "mirror.list": {
+    any: ["mirror.in", "mirror.out", "mirror.obeyed", "mirror.runnable"],
+    does: "reads",
+  },
+  "mirror.pause": {
+    any: ["mirror.in", "mirror.out", "mirror.obeyed", "mirror.runnable"],
+    does: "writes",
+  },
+  "mirror.run": {
+    any: ["mirror.in", "mirror.out", "mirror.obeyed", "mirror.runnable"],
+    does: "writes",
+  },
+  "mirror.set": {
+    any: ["mirror.in", "mirror.out", "mirror.obeyed", "mirror.runnable"],
+    does: "asks",
+  },
   // network
   "network.askSite": { any: ["network.site", "network.local"], does: "asks" },
   "network.signIn": { any: ["network.signIn"], does: "asks" },
@@ -99,7 +119,10 @@ export const DOORS: Readonly<Record<string, Door>> = {
   // reviews
   "reviews.drop": { any: ["reviews.propose"], does: "writes" },
   "reviews.list": { any: ["reviews.propose", "reviews.read"], does: "reads" },
-  "reviews.open": { any: ["reviews.propose", "reviews.read"], does: "asks" },
+  "reviews.open": {
+    any: ["reviews.propose", "reviews.read", "mirror.in", "mirror.out"],
+    does: "asks",
+  },
   "reviews.outcome": { any: ["reviews.propose"], does: "reads" },
   "reviews.propose": { any: ["reviews.propose"], does: "writes" },
   // store
