@@ -241,7 +241,7 @@ pub async fn plugin_entry_yes(
     hand: HandAt,
 ) -> crate::Answer<Value> {
     use tauri::Manager;
-    crate::plugins::running::capture::only(&window, "main")?;
+    crate::plugins::kept::from_window::only(&window, "main")?;
     let app = window.app_handle().clone();
     let record = approved
         .record(&id)

@@ -27,12 +27,12 @@ use super::{
 use crate::answers::agent_changes::veiled_text;
 use crate::answers::agents_sync::Line;
 use crate::answers::papers::{made_as, written_by_hand};
-use crate::plugin_bridge::proposed::plain_to_see;
 use crate::plugin_next::live;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::from_window::only;
+use crate::plugins::kept::plain::plain_to_see;
 use crate::plugins::kept::talked::converses;
 use crate::plugins::kept::who::provenance_name;
-use crate::plugins::running::capture::only;
 use crate::to_window::{wrote_beyond, wrote_in};
 use crate::viewing::Stirred;
 use crate::{Answer, Refusal, Session, blamed, held};

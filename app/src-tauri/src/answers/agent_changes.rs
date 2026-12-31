@@ -14,7 +14,7 @@ use super::hook_signals;
 use super::hooks_foreseen::registering_proposed;
 use super::papers::writable;
 use crate::plugin_agents::hooks::{Shown as Registers, shown as registers};
-use crate::plugin_bridge::proposed::plain_to_see;
+use crate::plugins::kept::plain::plain_to_see;
 use crate::wiring::agents::Homes;
 use crate::wiring::places::Place;
 use crate::{Answer, Refusal, Session, held};

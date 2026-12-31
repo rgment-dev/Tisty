@@ -5,7 +5,7 @@ use std::time::Duration;
 use serde::Serialize;
 use tisty_plugin::calls::Refused;
 
-use crate::plugins::running::capture::only;
+use crate::plugins::kept::from_window::only;
 use crate::to_window::ToWindow;
 use crate::{Answer, Refusal};
 

@@ -17,7 +17,7 @@ use tisty_plugin::record::Installed;
 use crate::plugin_next::Asked;
 use crate::plugin_sends::Who;
 use crate::plugins::kept::approved::Approved;
-use crate::plugins::running::capture::only;
+use crate::plugins::kept::from_window::only;
 use crate::to_window::ToWindow;
 use crate::{Answer, Refusal};
 
