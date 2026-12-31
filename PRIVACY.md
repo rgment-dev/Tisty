@@ -1384,9 +1384,13 @@ off by default. What follows holds for Tisty's own and for theirs.
   `files.attached-content` it reads them in full. One that something you hid
   from plugins uses too is hidden with it.
   Tisty covers the passwords and keys it recognizes in what it hands over, but
-  not one written in another way. With `secrets.pass`, it asks you what to do
-  with them. What you chose stays in `private/addon-places/` on this computer,
-  never synced, and goes when you remove the plugin.
+  not one written in another way. With `secrets.pass`, it asks you whether to
+  cover them, leave them out or let them through as they are. Your answer stays
+  in `private/addon-passing/`, with a print of each one and never the password
+  itself, and the places you chose in `private/addon-places/`, both on this
+  computer, never synced, and gone when you remove the plugin.
+  With `network.fetch`, a plugin may also send one of those files to a site you
+  approved, always with what Tisty recognizes covered.
 - **Recording for a plugin.** With `device.record`, a plugin may ask you to
   record sound, for an hour at most, or to take a photo. A window of Tisty does
   it: it says which plugin asks, shows a sign while it goes on, and is the only
@@ -1421,14 +1425,24 @@ off by default. What follows holds for Tisty's own and for theirs.
   documents that appear later if you agreed to those. A file in that folder is
   like any other: any program on this computer can read it, and if a cloud
   program keeps the folder in step, so can that provider. Tisty leaves out a file
-  or a document with a password or key it recognizes. What a plugin or an
+  or a document with a password or key it recognizes; from a folder brought in
+  as new documents, those files come with them covered. What a plugin or an
   assistant wrote does not go out without your yes.
   What the plugin set up goes into the log of your store, so your other computers
   know of it and ask you there. The folder you chose stays in
   `private/addon-places/`, and your yes, what you paused, and the words both
   sides had when they last agreed, in `private/mirrors/`, on this computer and
-  never synced. Tisty keeps there a copy of what it writes over. If you pause it
-  or remove the plugin, the files stay where they are.
+  never synced. Tisty keeps there what it writes over, 20 versions of each file
+  and 20 more with a name, which a plugin with `history.read` may read with
+  passwords covered. If you pause it or remove the plugin, the files stay where
+  they are.
+- **What a plugin takes out of a file.** With `mirror.obeyed` or
+  `mirror.runnable`, a plugin may ask to take a line or an item out of a file in
+  a folder you gave it, such as the settings of another program. Tisty shows you
+  the exact change first. What is taken out stays in `private/asides/` on this
+  computer, never synced, just as you wrote it, passwords included. No plugin
+  reads it from there, and you can put it back from Settings even without the
+  plugin.
 - **What a plugin leaves waiting.** What it proposes to change in a document
   waits in `private/proposals/`, and the times it asked to be woken, in
   `private/addon-alarms/`, both on this computer and never synced. A version it
@@ -1611,15 +1625,18 @@ off by default. What follows holds for Tisty's own and for theirs.
   its end and say yes there, and a yes is for that one run and never remembered.
   While it runs, a notice names the plugin and the script, with a button that
   stops it. It runs with your own permissions, so it can reach whatever you can,
-  the network included. It reads no input, starts in an empty folder that is
-  deleted afterwards, never inside WSL, and Tisty stops it at its time limit,
+  the network included. It starts in an empty folder that is deleted afterwards,
+  or in one you gave the plugin, which may be inside WSL, and may be sent
+  something to read. The dialog shows you both, and says if there is a password
+  or key in what it is sent. Tisty stops it at its time limit,
   ten minutes at most, when you stop it, or when the plugin goes away or Tisty
   closes, with what it started. A script can still leave something running if it
   means to, such as a scheduled task or, on a Mac, a program it sets apart, and
   on a Mac it goes on if Tisty crashes. The plugin gets its exit code and what
-  it wrote to its error output, which may name your user's folder, or nothing of
-  it when Tisty knows a password or key in there, and learns whether this
-  computer has a program for that kind of script.
+  it wrote to its error output, which may name your user's folder, and also its
+  standard output if the dialog told you so. The lines with a password or key
+  Tisty knows come covered. It learns whether this computer has a program for
+  that kind of script.
 - **What changed in your agents' files.** With `agents.resolve`, a plugin reads
   what those files, and the copies Tisty keeps of them, say outside Tisty, only
   for the documents of AGENTS it may read, and never one with a password or key
