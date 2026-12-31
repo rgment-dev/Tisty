@@ -9,11 +9,13 @@ Requiere Tisty 1.62.0 o posterior, que por ahora es una candidata: [cómo probar
 - **Enterarse de lo que cambia:** `live.*` lee algo una vez y avisa al plugin cada vez que cambia. El SDK lo ofrece como [`watch`](sdk.md#livets).
 - **Tareas y documentos:** `tasks.update`, `tasks.close`, `docs.setFields`, `docs.move` y `docs.createFolder`.
 - **Borradores:** `drafts.*`, que Tisty guarda mientras la persona escribe.
+- **Entradas por su id:** `docs.addEntry` y `docs.moveEntry` en cualquier documento, y `docs.removeEntries`.
 - **Carpetas y archivos que elige la persona:** `places.*`, `files.*` y `mirror.*`, en un sentido o en ambos.
 - **Versiones y propuestas:** `history.*` y `reviews.*`. Una propuesta no escribe nada hasta que la persona decide.
 - **Datos del plugin:** `store.*` puede guardarlos en una tarea, un documento o una carpeta con `of`, y llevarlos a los otros equipos de la persona con `sync`.
 - **Conversar con un agente:** `talks.*`, que se activa aparte del resto.
 - **Alarmas:** `clock.*`, para despertar al plugin a una hora.
+- **Llamadas de la 1.0 que crecen:** `network.fetch` envía y recibe archivos y formularios, `ui.save` guarda más tipos y libros de Excel, `processes.run` admite datos, salida y carpeta, y `tasks.list` y `links.getNetwork`, filtros.
 - **Y además:** `texts.draw`, `activity.get`, `device.record`, `network.askSite`, `network.signIn` y `processes.keep`.
 
 ### Reemplazos

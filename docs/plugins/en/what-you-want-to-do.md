@@ -13,11 +13,13 @@ Several of these calls belong to API 1.1 and need Tisty 1.62. The [reference](ap
 | Show or search tasks | `tasks.list`, `tasks.search` | `tasks.read` |
 | Read a task with its steps and its page | `tasks.get` | `tasks.read`, and `docs.read` for the page |
 | Read its notes and its records | `tasks.listNotes`, `tasks.listRecords` | `tasks.read` and `tasks.journal` |
-| Create a task or add a note to it | `tasks.create`, `tasks.addNote` | `tasks.write` |
+| Create a task or add a note to it | `tasks.create`, `tasks.addNote` | `tasks.write`, and `notices.show` for a reminder |
 | Change its title, list, days, tags or steps | `tasks.update` | `tasks.change` |
 | Complete it or open it again | `tasks.close` | `tasks.close` |
 
 These are three separate permissions: `tasks.write` does not change or complete the tasks that already exist. Ask only for the one you use.
+
+With `every`, `tasks.list` and `tasks.search` filter by list, tags, priority and dates.
 
 ## Work with documents
 
@@ -28,7 +30,7 @@ These are three separate permissions: `tasks.write` does not change or complete 
 | Show the entries of a document as Tisty shows them | `docs.listEntries` and `docs.draw` | `docs.read` |
 | Show any Markdown text as a document would look | `texts.draw` | None |
 | Create a document or add text at the end | `docs.create`, `docs.append` | `docs.add` |
-| Add an entry, under a day or a heading | `docs.addEntry` | `docs.add` |
+| Add an entry, under a day or a heading | `docs.addEntry`, with `kind` for a type or `doc` for a document | `docs.add` |
 | Change an entry, or move it | `docs.updateEntry`, `docs.moveEntry` | `docs.write` |
 | Take entries out, with a way to undo it, or ask the person first | `docs.removeEntries`, `docs.deleteEntry` | `docs.write` |
 | Replace the whole text | `docs.update` | `docs.write` |
@@ -47,9 +49,12 @@ These are three separate permissions: `tasks.write` does not change or complete 
 | Compare two versions, documents or files | `history.compare` | The one that allows reading each of them |
 | Go back to a version | `history.restore` | `history.restore` |
 | Propose a change without writing it | `reviews.propose` | `reviews.propose` |
+| Know how what the plugin proposed ended | `reviews.outcome` | `reviews.propose` |
 | Show what waits for the person | `reviews.list`, `reviews.open` | `reviews.read` |
 
-The person sees the changes and decides. The plugin does not get their answer: what is already decided no longer appears in `reviews.list`.
+The person sees the changes and decides. What is already decided no longer appears in `reviews.list`. Of what it proposed, the plugin can know whether it was accepted, never what the person saw or wrote.
+
+`history.*` also works for a file of a place: Tisty keeps a version each time it writes over it.
 
 ## Work with files and folders
 
@@ -60,6 +65,7 @@ The person sees the changes and decides. The plugin does not get their answer: w
 | Know that something changed in that folder | Answer `places.changed` | `files.hear` and `files.read` |
 | Keep a file inside Tisty | `files.add` | `files.add` |
 | Save a file where the person chooses | `ui.save` | `ui.save` |
+| Take a line out of the settings of another program, and be able to give it back | `files.setAside`, `files.listAside` and `files.putBack` | `mirror.obeyed` or `mirror.runnable` |
 | Bring files into Tisty and keep them up to date | `mirror.set` with `way: "in"` | `mirror.in` |
 | Write documents in a folder and keep them up to date | `mirror.set` with `way: "out"` | `mirror.out` |
 | Bring a format Tisty does not know | `mirror.set` with `shaped`, and answer `mirror.shape` | `mirror.in` |
@@ -67,7 +73,7 @@ The person sees the changes and decides. The plugin does not get their answer: w
 
 `files.read` gives the file in the form you ask for: text, Markdown, a table or calendar events. The person chooses each folder, and the plugin never knows where it is. `places.changed` tells that something changed, not what: read the folder again.
 
-`ui.save` saves text, or any other file in base64 with `bytes`: images or `.zip`, among others. Tisty refuses those that could run something.
+`ui.save` saves text, or any other file in base64 with `bytes`: images or `.zip`, among others. Tisty refuses those that could run something. For an Excel workbook, send the sheets and the cells in `table`, and Tisty writes the `.xlsx`.
 
 With `device.record`, Tisty opens its own window and the person records, stops and accepts. The plugin gets the file only if the person accepts it, and nothing uses it until you put it in a document or a task.
 
@@ -153,8 +159,8 @@ If the plugin also sends data out of Tisty, it needs `sends.confirmed` as well: 
 
 `network.fetch` waits 8 seconds and gives text. For the rest:
 
-- Send an image or any other file with `bytes`, in base64, in place of `body`.
-- Get one with `form: "bytes"`. With `form: "text"` a long text comes whole. In both cases it comes in `content`.
+- Send an image or any other file with `bytes`, in base64, in place of `body`. With `file` you send one of a place or kept in Tisty, and with `parts`, a form with files.
+- Get the answer with `form`, and it comes in `content`: `"bytes"` for a file, `"text"` or `"markdown"` for a long text, `"events"` for a calendar and `"data"` for JSON, TOML or XML.
 - If `next` is not `null`, a part is missing: ask for it with `after`, beside the same `url` and, if you used one, the same account or secret. Tisty keeps the answer for five minutes and does not ask the site again.
 - If the site takes long, use `waitSeconds`, up to 600.
 
@@ -181,8 +187,9 @@ Tisty makes the `share.*` calls when the person shares: the plugin [receives the
 
 | To… | Use | Permission |
 | :-- | :-- | :-- |
-| Run it once | `processes.run` | `processes.run` |
+| Run it once, with input, output and a folder to work in | `processes.run` with `input`, `output` and `place` | `processes.run` |
 | Approve it so another program runs it | `processes.keep` | `processes.keep` |
+| See the approved ones or take one back | `processes.list`, `processes.drop` | `processes.keep` |
 
 The person reads the whole script before accepting.
 

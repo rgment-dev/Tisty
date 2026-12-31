@@ -13,11 +13,13 @@ Varias de estas llamadas son de la API 1.1 y necesitan Tisty 1.62. La [referenci
 | Mostrar o buscar tareas | `tasks.list`, `tasks.search` | `tasks.read` |
 | Leer una tarea con sus pasos y su página | `tasks.get` | `tasks.read`, y `docs.read` para la página |
 | Leer sus notas y sus registros | `tasks.listNotes`, `tasks.listRecords` | `tasks.read` y `tasks.journal` |
-| Crear una tarea o agregarle una nota | `tasks.create`, `tasks.addNote` | `tasks.write` |
+| Crear una tarea o agregarle una nota | `tasks.create`, `tasks.addNote` | `tasks.write`, y `notices.show` para un recordatorio |
 | Cambiar su título, lista, días, etiquetas o pasos | `tasks.update` | `tasks.change` |
 | Completarla o volver a abrirla | `tasks.close` | `tasks.close` |
 
 Son tres permisos aparte: `tasks.write` no cambia ni completa las tareas que ya existen. Pide solo el que uses.
+
+Con `every`, `tasks.list` y `tasks.search` filtran por lista, etiquetas, prioridad y fechas.
 
 ## Trabajar con documentos
 
@@ -28,7 +30,7 @@ Son tres permisos aparte: `tasks.write` no cambia ni completa las tareas que ya 
 | Mostrar las entradas de un documento con el aspecto de Tisty | `docs.listEntries` y `docs.draw` | `docs.read` |
 | Mostrar cualquier texto en Markdown como se vería en un documento | `texts.draw` | Ninguno |
 | Crear un documento o agregar texto al final | `docs.create`, `docs.append` | `docs.add` |
-| Agregar una entrada, bajo un día o un encabezado | `docs.addEntry` | `docs.add` |
+| Agregar una entrada, bajo un día o un encabezado | `docs.addEntry`, con `kind` para un tipo o `doc` para un documento | `docs.add` |
 | Cambiar una entrada o moverla | `docs.updateEntry`, `docs.moveEntry` | `docs.write` |
 | Quitar entradas y poder deshacerlo, o preguntar antes a la persona | `docs.removeEntries`, `docs.deleteEntry` | `docs.write` |
 | Reemplazar el texto completo | `docs.update` | `docs.write` |
@@ -47,9 +49,12 @@ Son tres permisos aparte: `tasks.write` no cambia ni completa las tareas que ya 
 | Comparar dos versiones, documentos o archivos | `history.compare` | El que permite leer cada uno |
 | Volver a una versión | `history.restore` | `history.restore` |
 | Proponer un cambio sin escribirlo | `reviews.propose` | `reviews.propose` |
+| Saber cómo terminó lo que propuso el plugin | `reviews.outcome` | `reviews.propose` |
 | Mostrar lo que espera a la persona | `reviews.list`, `reviews.open` | `reviews.read` |
 
-La persona ve los cambios y decide. El plugin no recibe su respuesta: lo que ya se decidió deja de aparecer en `reviews.list`.
+La persona ve los cambios y decide. Lo que ya se decidió deja de aparecer en `reviews.list`. De lo que propuso, el plugin puede saber si se aceptó o no, nunca qué vio o escribió la persona.
+
+`history.*` también sirve para un archivo de un lugar: Tisty guarda una versión cada vez que escribe encima.
 
 ## Trabajar con archivos y carpetas
 
@@ -60,6 +65,7 @@ La persona ve los cambios y decide. El plugin no recibe su respuesta: lo que ya 
 | Saber que algo cambió en esa carpeta | Responder `places.changed` | `files.hear` y `files.read` |
 | Guardar un archivo dentro de Tisty | `files.add` | `files.add` |
 | Guardar un archivo donde la persona elija | `ui.save` | `ui.save` |
+| Quitar una línea de la configuración de otro programa y poder devolverla | `files.setAside`, `files.listAside` y `files.putBack` | `mirror.obeyed` o `mirror.runnable` |
 | Traer archivos a Tisty y mantenerlos al día | `mirror.set` con `way: "in"` | `mirror.in` |
 | Escribir documentos en una carpeta y mantenerlos al día | `mirror.set` con `way: "out"` | `mirror.out` |
 | Traer un formato que Tisty no conoce | `mirror.set` con `shaped`, y responder `mirror.shape` | `mirror.in` |
@@ -67,7 +73,7 @@ La persona ve los cambios y decide. El plugin no recibe su respuesta: lo que ya 
 
 `files.read` entrega el archivo en la forma que pidas: texto, Markdown, tabla o eventos de calendario. La persona elige cada carpeta, y el plugin nunca sabe dónde está. `places.changed` avisa de que algo cambió, no de qué: vuelve a leer la carpeta.
 
-`ui.save` guarda texto, o cualquier otro archivo en base64 con `bytes`: imágenes o `.zip`, entre otros. Tisty rechaza los que podrían ejecutar algo.
+`ui.save` guarda texto, o cualquier otro archivo en base64 con `bytes`: imágenes o `.zip`, entre otros. Tisty rechaza los que podrían ejecutar algo. Para un libro de Excel, envía las hojas y las celdas en `table`, y Tisty escribe el `.xlsx`.
 
 Con `device.record`, Tisty abre su propia ventana y la persona graba, detiene y acepta. El plugin recibe el archivo solo si la persona lo acepta, y nada lo usa hasta que lo pongas en un documento o en una tarea.
 
@@ -153,8 +159,8 @@ Si el plugin también envía datos fuera de Tisty, necesita además `sends.confi
 
 `network.fetch` espera 8 segundos y entrega texto. Para lo demás:
 
-- Envía una imagen u otro archivo con `bytes`, en base64, en vez de `body`.
-- Recíbelo con `form: "bytes"`. Con `form: "text"` llega completo un texto largo. En los dos casos viene en `content`.
+- Envía una imagen u otro archivo con `bytes`, en base64, en vez de `body`. Con `file` envías uno de un lugar o guardado en Tisty, y con `parts`, un formulario con archivos.
+- Recíbelo con `form`, y viene en `content`: `"bytes"` para un archivo, `"text"` o `"markdown"` para un texto largo, `"events"` para un calendario y `"data"` para JSON, TOML o XML.
 - Si `next` no es `null`, falta una parte: pídela con `after`, junto a la misma `url` y, si la usaste, la misma cuenta o clave. Tisty guarda la respuesta cinco minutos y no la pide de nuevo al sitio.
 - Si el sitio tarda, usa `waitSeconds`, hasta 600.
 
@@ -181,8 +187,9 @@ Las llamadas `share.*` las hace Tisty cuando la persona comparte: el plugin [las
 
 | Para… | Usa | Permiso |
 | :-- | :-- | :-- |
-| Ejecutarlo una vez | `processes.run` | `processes.run` |
+| Ejecutarlo una vez, con datos de entrada, salida y una carpeta donde trabajar | `processes.run` con `input`, `output` y `place` | `processes.run` |
 | Aprobarlo para que otro programa lo ejecute | `processes.keep` | `processes.keep` |
+| Ver los aprobados o retirar uno | `processes.list`, `processes.drop` | `processes.keep` |
 
 La persona lee el script completo antes de aceptar.
 

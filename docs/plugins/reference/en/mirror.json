@@ -184,7 +184,7 @@
         "part": "Piece of the file, when the mirror does not use all of it.",
         "path": "Path of the file in the place. It can include the title of each thing and its fields, such as `{status}/{title}.md`. If omitted, each one keeps its name.",
         "when": "What the fields of a thing must say for it to go here. If omitted, all go. It needs `docs.read`.",
-        "head": "Text that opens each file, above the text of the document, exactly as sent: the last line needs its `\\n`. It is taken off on the way back. It cannot connect a program over MCP or have one run something: no hooks in the header, and no commands of the form !`command`.",
+        "head": "Text that opens each file, above the text of the document, exactly as sent: the last line needs its `\\n`. It is taken off on the way back. It cannot connect a program over MCP or have one run something: nothing in the header that runs one, and no commands of the form !`command`.",
         "takes": "What of each document goes to the file. If omitted, all of it."
       }
     },

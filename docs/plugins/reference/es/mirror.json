@@ -184,7 +184,7 @@
         "part": "Parte del archivo, cuando la sincronización no lo usa completo.",
         "path": "Ruta del archivo en el lugar. Puede incluir el título de cada cosa y sus campos, como `{status}/{title}.md`. Si se omite, cada una conserva su nombre.",
         "when": "Lo que deben decir los campos de una cosa para que vaya aquí. Si se omite, van todas. Requiere `docs.read`.",
-        "head": "Texto que abre cada archivo, encima del texto del documento, tal como se envía: la última línea necesita su `\\n`. Se quita en el camino de vuelta. No puede conectar un programa por MCP ni hacer que ejecute algo: no admite hooks en el encabezado ni comandos con la forma !`comando`.",
+        "head": "Texto que abre cada archivo, encima del texto del documento, tal como se envía: la última línea necesita su `\\n`. Se quita en el camino de vuelta. No puede conectar un programa por MCP ni hacer que ejecute algo: el encabezado no puede llevar nada que ejecute uno, ni el texto comandos con la forma !`comando`.",
         "takes": "Qué parte de cada documento va al archivo. Si se omite, todo."
       }
     },
