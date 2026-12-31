@@ -291,7 +291,7 @@ fn one_not_given_any_more_halfway_brings_the_others_back_and_stops_nothing() {
     };
     let here = (&*looked.home(), looked.machine().unwrap());
     let told = patiently(here, &plan.parts, &plan.roots, &lets);
-    assert_eq!(told.unwrap_err().code, "undoneChanged");
+    assert_eq!(refused(told.unwrap_err()).code, "undoneChanged");
     assert_eq!(desk.there(), [true, true]);
     assert!(!desk.is_paused(&desk.docs[0]) && !desk.is_paused(&desk.docs[1]));
 }

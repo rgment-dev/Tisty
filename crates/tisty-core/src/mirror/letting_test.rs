@@ -228,7 +228,31 @@ fn what_two_of_them_name_is_told_and_taken_once() {
     let roots = BTreeMap::from([("m/out".to_owned(), room.root.clone())]);
     let parts = [of("a"), every];
     let what = parts.clone().map(|(one, _)| one);
-    let seen = foresee_let_go(&room.open(), &what, &roots, NONE);
+    let seen = foresee_let_go(&room.home, &room.open(), &what, &roots, NONE);
     let told = let_go(&room.home, HERE, &parts, &roots, NONE).unwrap();
     assert_eq!((told.len(), &told), (3, &seen));
+}
+
+#[test]
+fn a_file_the_turn_never_reached_is_still_known_when_another_has_yet_to_go_back() {
+    let room = three();
+    let (root, away) = (room.root.clone(), room.root.with_file_name("away"));
+    before(1, {
+        let (root, away) = (root.clone(), away.clone());
+        move || std::fs::rename(root, away).unwrap()
+    });
+    assert!(go(&room, &["a", "b"], NONE).is_err());
+    let parts = [of("a").0];
+    let roots = BTreeMap::from([("m/out".to_owned(), room.root.clone())]);
+    std::fs::rename(&away, &root).unwrap();
+    let seen = foresee_let_go(&room.home, &room.open(), &parts, &roots, NONE);
+    assert_eq!(seen[0].act, Act::Wait(Why::Moving));
+
+    room.file("b.md", "mine\n");
+    let rows = room.open().rows().count();
+    assert!(going(&room.home, HERE).unwrap().left.is_empty());
+    assert_eq!(
+        (there(&room), room.open().rows().count()),
+        ([true; 3], rows)
+    );
 }

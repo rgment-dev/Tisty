@@ -30,15 +30,16 @@ impl From<Unread> for Halted {
 
 /// The same as `let_go` of these, with nothing written nor kept.
 pub fn foresee_let_go(
+    home: &Path,
     book: &Book,
     what: &[Pause],
     roots: &BTreeMap<String, PathBuf>,
     lets: LetsGo<'_>,
 ) -> Vec<Stood> {
-    let mut book = book.clone();
-    book.resumed(&BTreeSet::new());
+    let (mut book, held) = (book.clone(), held(home));
+    book.resumed(&held);
     let known = book.clone();
-    Going::of(book, BTreeSet::new()).over(letting(&known, what, roots), lets)
+    Going::of(book, held).over(letting(&known, what, roots), lets)
 }
 
 /// Stops what the person let go of here, and takes away the files it left, those of before too: all that may go, or
@@ -227,7 +228,7 @@ impl<'a> Going<'a> {
         if self.held.contains(&own) {
             return Err(Why::Moving);
         }
-        let key = self.known_as(at).unwrap_or_else(|| own.clone());
+        let key = self.known_as(at)?.unwrap_or_else(|| own.clone());
         if self.files.get(&key).is_some_and(Goes::whole) {
             self.book.forget(row.spot());
             return Ok(false);
@@ -261,15 +262,20 @@ impl<'a> Going<'a> {
     }
 
     /// The name by which a file is going already. Two names a disk takes for one, as an accent written in two ways, are
-    /// the same file.
-    fn known_as(&self, at: &Path) -> Option<String> {
+    /// the same file. Where the disk cannot tell, the second waits until the first is gone.
+    fn known_as(&self, at: &Path) -> Result<Option<String>, Why> {
         let own = path_key(at);
         if self.files.contains_key(&own) {
-            return Some(own);
+            return Ok(Some(own));
         }
-        let key = self.names.get(&one_name(at))?;
-        let one = self.files.get(key)?;
-        (Current.told_apart(one.at) == Current.told_apart(at)).then(|| key.clone())
+        let key = self.names.get(&one_name(at));
+        let Some((key, one)) = key.and_then(|key| Some((key, self.files.get(key)?))) else {
+            return Ok(None);
+        };
+        match (Current.told_apart(one.at), Current.told_apart(at)) {
+            (None, None) => Err(Why::Moving),
+            (one, other) => Ok((one == other).then(|| key.clone())),
+        }
     }
 
     /// Takes them all. `known` is what the book on the disk says, where each piece that leaves is noted first.

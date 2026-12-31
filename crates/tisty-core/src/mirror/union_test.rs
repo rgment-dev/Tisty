@@ -2060,7 +2060,7 @@ fn what_letting_go_would_take_is_told_ahead_and_a_file_it_may_not_take_stays() {
     };
 
     let book = Book::open(&home, HERE).unwrap();
-    let ahead = foresee_let_go(&book, std::slice::from_ref(&what), &roots, &lets);
+    let ahead = foresee_let_go(&home, &book, std::slice::from_ref(&what), &roots, &lets);
     assert!(goes.exists(), "nothing is taken yet");
     assert_eq!(Book::open(&home, HERE).unwrap(), book);
     let of = |all: &[Stood], at: &Path| all.iter().find(|one| one.at == at).unwrap().act;

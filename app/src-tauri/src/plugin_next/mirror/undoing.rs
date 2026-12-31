@@ -320,7 +320,7 @@ fn planned(
     let roots = roots(&ground, &by, &name, &places);
     let pauses: Vec<Pause> = parts.iter().map(|(one, _)| one.clone()).collect();
     let lets = |row: &Row| ground.stands(state, &row.from, &row.at, GOES);
-    let stood = foresee_let_go(&book, &pauses, &roots, &lets);
+    let stood = foresee_let_go(&looked.home(), &book, &pauses, &roots, &lets);
     let shown_now: BTreeSet<One> = stood.iter().map(of_stood).collect();
     let taken = book.rows().filter_map(|row| {
         let one = Some(of_row(row)).filter(|one| shown_now.contains(one))?;
@@ -470,7 +470,7 @@ fn taken(looked: &Looked, on: &Computer<'_>, asked: &Sheet) -> Answer<()> {
         );
         ground.stands(&looked.state, &row.from, &row.at, GOES)
     };
-    let told = patiently((&home, machine), &plan.parts, &plan.roots, &lets)?;
+    let told = patiently((&home, machine), &plan.parts, &plan.roots, &lets).map_err(refused)?;
     let half = (told.iter()).any(|one| one.act != Act::Leave && !stays.contains(&of_stood(one)));
     // The mirror stays, paused: undone, nobody would keep what could not go.
     match half {
@@ -485,7 +485,7 @@ pub(super) fn patiently(
     parts: &[(Pause, bool)],
     roots: &BTreeMap<String, PathBuf>,
     lets: LetsGo<'_>,
-) -> Answer<Vec<Stood>> {
+) -> Result<Vec<Stood>, Halted> {
     let mut told = let_go(home, machine, parts, roots, lets);
     for _ in 0..TRIES {
         if !matches!(told, Err(Halted::Unread(Unread::Busy))) {
@@ -494,14 +494,16 @@ pub(super) fn patiently(
         std::thread::sleep(BETWEEN);
         told = let_go(home, machine, parts, roots, lets);
     }
-    told.map_err(|why| {
-        Refusal::of(match why {
-            Halted::Unread(Unread::Busy) => "mirrorsBusy",
-            // Some could not go back yet, and do as soon as they can.
-            Halted::Stopped(one) if one.left => "undoneHalf",
-            Halted::Stopped(one) if one.why == linked::Fault::Changed => "undoneChanged",
-            _ => "unwritable",
-        })
+    told
+}
+
+pub(super) fn refused(why: Halted) -> Refusal {
+    Refusal::of(match why {
+        Halted::Unread(Unread::Busy) => "mirrorsBusy",
+        // Some could not go back yet, and do as soon as they can.
+        Halted::Stopped(one) if one.left => "undoneHalf",
+        Halted::Stopped(one) if one.why == linked::Fault::Changed => "undoneChanged",
+        _ => "unwritable",
     })
 }
 

@@ -101,12 +101,12 @@ pub(super) fn land_while(
             Fault::Io("a turn cut before still waits for it".into()),
         ));
     }
-    let mut turn = Turn::begun(home, steps).map_err(|why| stopped(&first.at, why))?;
+    let turn = Turn::begun(home, steps).map_err(|why| stopped(&first.at, why))?;
     for (n, step) in steps.iter().enumerate() {
         crate::cache::seam("mirror batch");
         if let Err(why) = lets(n).and_then(|()| written(home, step)) {
-            // From this one on nothing was written, so nothing there has to go back.
-            turn.steps.truncate(n);
+            // From this one on nothing was written, so nothing there has to go back, nor when it is mended later.
+            (n..steps.len()).for_each(|n| turn.settles(n));
             let left = turn.undone(&mut |_| Ok(())).is_err();
             return Err(Stopped {
                 at: step.at.clone(),
@@ -277,7 +277,7 @@ impl Turn {
                 continue;
             }
             // What becomes of this file from now on is no business of this turn, though the others still wait.
-            let _ = std::fs::File::create(self.folder.join(format!("{n}{SETTLED}")));
+            self.settles(n);
         }
         // The note stays for the one that could not go back.
         if let Some(why) = stuck {
@@ -285,6 +285,10 @@ impl Turn {
         }
         self.done();
         Ok(())
+    }
+
+    fn settles(&self, n: usize) {
+        let _ = std::fs::File::create(self.folder.join(format!("{n}{SETTLED}")));
     }
 
     // Whether the file reads now as before the turn. Asked again after a cut, it goes on from where it was.

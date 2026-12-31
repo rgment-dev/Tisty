@@ -1320,7 +1320,13 @@ fn stopped(room: &Room, doc: Option<&str>) -> Vec<Stood> {
     };
     let roots = BTreeMap::from([("m/out".to_owned(), room.root.clone())]);
     let known = room.open();
-    let ahead = foresee_let_go(&known, std::slice::from_ref(&what), &roots, &|_| Ok(()));
+    let ahead = foresee_let_go(
+        &room.home,
+        &known,
+        std::slice::from_ref(&what),
+        &roots,
+        &|_| Ok(()),
+    );
     let told = let_go(&room.home, HERE, &[(what, false)], &roots, &|_| Ok(())).unwrap();
     // One left to do from before is told only by who does it.
     if known.untold().next().is_none() {
