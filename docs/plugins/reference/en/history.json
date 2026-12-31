@@ -491,23 +491,12 @@
         "talk": "A conversation with an agent.",
         "review": "Something waiting for the person to decide, as named by `reviews.list`: what is proposed.",
         "script": "A script of the plugin that the person approved, by the name `processes.keep` took.",
-        "mirror": "Name of a mirror, to read what it would write in one of its files. Goes with `of` and `to`, and can only be read.",
-        "of": "What the mirror would write there: a document, a task or the plugin's own data.",
-        "to": "The file the mirror would write.",
         "text": "Loose text, which is not saved anywhere yet."
       }
     },
     "Inside": {
       "since": "1.1.0",
       "is": "Path from a starting point, with `/`. It cannot go up or out of it."
-    },
-    "PlacedFile": {
-      "since": "1.1.0",
-      "is": "A file in a place outside Tisty.",
-      "fields": {
-        "file": "Path of the file from the place, with `/`.",
-        "place": "The place, as named by `places.list`. It never says where it is."
-      }
     },
     "Activity": {
       "since": "1.1.0",
