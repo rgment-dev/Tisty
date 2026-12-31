@@ -433,3 +433,16 @@ fn a_plugin_told_of_alarms_or_folders_has_the_page_that_hears_them() {
     assert!(pages("clock.own") && pages("files.hear"));
     assert!(!pages("history.keep"));
 }
+
+#[test]
+#[cfg(feature = "contract")]
+fn a_folder_that_changed_is_told_with_both_permissions_it_needs() {
+    let contract = crate::calls::contract::openrpc().unwrap();
+    let mut methods = contract["methods"].as_array().unwrap().iter();
+    let told = methods.find(|one| one["name"] == "places.changed").unwrap();
+    let asked = &told["x-tisty-permissions"];
+    let each = asked["of"].as_array().unwrap().iter();
+    let ids: Vec<&str> = each.map(|one| one["id"].as_str().unwrap()).collect();
+    assert_eq!(asked["needs"], "all");
+    assert_eq!(ids, ["files.hear", "files.read"]);
+}

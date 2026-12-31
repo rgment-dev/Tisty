@@ -1,5 +1,5 @@
 diff --git a/README.md b/README.md
-index 42dad85..f57886f 100644
+index 32f198c..2d7117a 100644
 --- a/README.md
 +++ b/README.md
 @@ -43,7 +43,10 @@ Choose first where the person will find it. Each one goes in `contributes`, in
@@ -14,7 +14,7 @@ index 42dad85..f57886f 100644
  
  - **Which task or document is open is told only as a view opens or a command
    runs**, and only when your plugin may read it: a view gets it in `near`, and a
-@@ -162,7 +165,7 @@ changes with none of them open: without it, only an open view hears.
+@@ -163,7 +166,7 @@ changes with none of them open: without it, only an open view hears.
  | :-- | :-- | :-- |
  | the pages | Join the rest, and hold no work of their own | all of them, and `sdk/` |
  | `handlers/` | One file for each thing Tisty asks | `api/`, `core/`, `words/`, `sdk/` |
@@ -23,7 +23,7 @@ index 42dad85..f57886f 100644
  | `api/` | The calls to Tisty, by name, and what one needs over time, as a pause or a second try. What the person wrote waits in `unsaved.ts` until Tisty takes it | `core/`, `sdk/` |
  | `core/` | Your rules: a value in, a value out, and nothing of the screen | a library that computes |
  | `words/` | What your pages say, a file for each language | nothing |
-@@ -309,6 +312,20 @@ A shortcut asks `sdk/keys.ts`: `modKey(event)` is Command on a Mac and Ctrl
+@@ -326,6 +329,20 @@ A shortcut asks `sdk/keys.ts`: `modKey(event)` is Command on a Mac and Ctrl
  elsewhere, `letterOf(event)` is its letter on any keyboard, and `onMac()` tells
  which one to write.
  
@@ -44,7 +44,7 @@ index 42dad85..f57886f 100644
  When `place` takes out what holds the focus, Windows tells `blur` and macOS does
  not. If you save on `blur`, do nothing while `isPlacing()` is true: the person did
  not leave.
-@@ -522,6 +539,7 @@ These go in your package:
+@@ -544,6 +561,7 @@ These go in your package:
  - `words.css`: how what `docs.draw` gives looks, inside an element of class
    `tisty-words`.
  - `draw.ts`: how it draws again without losing the focus.
@@ -690,7 +690,7 @@ index f8daf17..2709d70 100644
    color: var(--tisty-urgent, currentColor);
  }
 diff --git a/reading.mjs b/reading.mjs
-index 4c75fde..01a12f3 100644
+index 4c75fde..7c34fd0 100644
 --- a/reading.mjs
 +++ b/reading.mjs
 @@ -132,6 +132,60 @@ export function unfiled({ categories = [] }, known = RULES.categories) {
@@ -843,10 +843,43 @@ index 5316d8d..ce2755e 100644
    command(id: string, on?: Omit<PluginMethods["command.run"]["args"], "command">): Promise<boolean>;
  }
 diff --git a/simulated.mjs b/simulated.mjs
-index 1414658..1d056a0 100644
+index 1414658..b2087f2 100644
 --- a/simulated.mjs
 +++ b/simulated.mjs
-@@ -61,7 +61,7 @@ export const ANSWERS = {
+@@ -28,19 +28,29 @@ export function treeFits(rows) {
+ const TASK = { id: "01K00000000000000000000000" };
+ // What Tisty gives of a setting whose manifest says no default.
+ const UNSET = { toggle: () => false, choice: (one) => one.options[0].id, text: () => "", number: (one) => one.min, folder: () => null, list: () => null, secret: () => false };
+-const WRITTEN = { ...TASK, print: "0".repeat(64) };
+-const FETCHED = { status: 200, headers: {}, body: { text: "", cut: false } };
++const WRITTEN = { ...TASK, print: "0".repeat(64), entry: null };
++const FETCHED = { status: 200, headers: {}, body: { text: "", cut: false }, content: null, next: null };
+ // Nobody has saved a secret here, and one asked for by another name, or for another host, is never sent.
+ const unsent = ({ url, secret }, settings) => {
+   const one = settings.find(({ id, kind }) => kind === "secret" && id === secret.setting);
+   const isFor = one !== undefined && URL.canParse(url) && new URL(url).hostname === one.host;
+   return isFor ? refuses("unfit", { cause: "unset" })() : refuses("invalid", { field: "secret" })();
+ };
++const NONE = { items: [], next: null };
++const SETTLED = { answer: "done", things: [], print: null, review: null };
++const TASK_OF = { task: TASK.id };
++// The one line of a script the person approved, or one for each way of calling it.
++const lineOf = (line) => ({ line, program: "tisty", args: ["script", "simulated"], written: { sh: "tisty script simulated", powershell: "tisty script simulated", cmd: "tisty script simulated" } });
++const keptAs = ({ name, lines }) => ({ script: name, lines: lines ? lines.map((one) => lineOf(one.line)) : [lineOf(null)] });
++// Something nobody has used yet.
++const quietOf = (of) => ({ of, activity: { about: [], days: [], ends: [], latest: [], notes: [], now: [], parts: [], places: [], score: null, since: null, slowest: [], unseen: [], versions: [], who: [] } });
++const changed = (of) => ({ ...SETTLED, things: [of] });
++const drafted = (asked) => ({ draft: "simulated", to: { kind: "simulated" }, text: "", whenClosed: "save", ...asked, print: WRITTEN.print, at: "2026-01-01T09:00:00Z", state: "same" });
+ export const ANSWERS = {
+   "tasks.list": { items: [], next: null },
+   "tasks.listLists": { items: [], next: null },
+   "agents.listSessions": { items: [], next: null, lead: null },
+-  "docs.list": { items: [], next: null },
++  "docs.list": { items: [], next: null, apart: [] },
+   "docs.listFolders": { items: [], next: null },
+   "tasks.search": { items: [], more: false },
+   "docs.search": { items: [], more: false },
+@@ -61,16 +71,16 @@ export const ANSWERS = {
    "tasks.addNote": { id: "01K00000000000000000000001" },
    "tasks.listNotes": { items: [], next: null },
    "tasks.listRecords": { items: [], next: null },
@@ -854,17 +887,90 @@ index 1414658..1d056a0 100644
 +  "permissions.check": { lacks: null, assistants: null },
    "docs.update": WRITTEN,
    "docs.append": WRITTEN,
-   "docs.addEntry": WRITTEN,
-@@ -70,7 +70,7 @@ export const ANSWERS = {
+-  "docs.addEntry": WRITTEN,
++  "docs.addEntry": { ...WRITTEN, entry: { entry: "simulated", print: "0".repeat(64) } },
+   "docs.create": WRITTEN,
+   "docs.unflag": WRITTEN,
    "docs.moveEntry": { id: TASK.id, removed: true, title: null },
-   "docs.updateEntry": WRITTEN,
+-  "docs.updateEntry": WRITTEN,
++  "docs.updateEntry": { ...WRITTEN, entry: { entry: "simulated", print: "0".repeat(64) } },
    "docs.deleteEntry": { answer: "done", print: "0".repeat(64) },
 -  "permissions.ask": { lacks: null },
 +  "permissions.ask": { lacks: null, assistants: null },
    "linked.list": { items: [], more: false },
    "linked.check": { items: [], next: null },
    "linked.ask": { answer: "done", approved: [] },
-@@ -430,7 +430,7 @@ export const answering = ({ told, granted, answers = {}, broken = [] }) => async
+@@ -134,19 +144,64 @@ export const ANSWERS = {
+   "card.openMenu": null,
+   "card.copyPath": null,
+   "card.setEditing": null,
++  "activity.get": (asked) => ({ items: (asked?.of ?? [TASK_OF]).map(quietOf) }),
++  "clock.set": { answer: "done" },
++  "clock.list": NONE,
++  "device.record": { ...SETTLED, answer: "declined" },
++  "docs.createFolder": changed({ folder: TASK.id }),
++  "docs.move": changed({ doc: "simulated.md" }),
++  "docs.setFields": { ...changed({ doc: "simulated.md" }), print: WRITTEN.print },
++  "drafts.hold": drafted,
++  "drafts.get": NONE,
++  "drafts.save": { ...changed({ doc: "simulated.md" }), print: WRITTEN.print },
++  "drafts.drop": SETTLED,
++  "files.list": NONE,
++  "files.add": { answer: "done", things: [{ attached: "files/simulated.txt" }], cite: "[simulated.txt](files/simulated.txt)" },
++  "history.keep": changed({ doc: "simulated.md", version: "v1" }),
++  "history.list": NONE,
++  "history.compare": { items: [], next: null, cut: false, endings: false, veiled: 0 },
++  "history.restore": { ...changed({ doc: "simulated.md" }), print: WRITTEN.print },
++  // Named in a try too, it would say that something was kept.
++  "mirror.set": (asked) => ({ answer: "done", mirrors: asked?.try ? [] : (asked?.mirrors ?? []).map((one, at) => one.mirror ?? `simulated-${at + 1}`), changes: [], more: false }),
++  "mirror.list": NONE,
++  "mirror.run": { answer: "done", changes: [], more: false },
++  "mirror.pause": SETTLED,
++  "mirror.drop": SETTLED,
++  "network.askSite": (asked) => ({ answer: "done", address: asked?.address ?? "https://example.com", local: false }),
++  "network.signIn": { answer: "done", account: "simulated" },
++  "places.ask": { answer: "declined", items: [] },
++  "places.list": NONE,
++  "processes.keep": (asked) => ({ answer: "done", items: (asked?.scripts ?? []).map(keptAs) }),
++  "processes.list": NONE,
++  "processes.drop": SETTLED,
++  "reviews.propose": { ...SETTLED, answer: "waiting", review: "simulated" },
++  "reviews.list": NONE,
++  "reviews.open": { answer: "done" },
++  "reviews.drop": SETTLED,
++  "store.getAll": NONE,
++  "tasks.update": changed(TASK_OF),
++  "tasks.close": changed(TASK_OF),
++  "texts.draw": { html: "" },
++  "texts.openLink": { answer: "done" },
+ };
+ 
+ /// What a plugin keeps under store.own, for as long as the test lasts.
+ export function kept() {
+   const store = new Map();
++  // One name may be kept under several things.
++  const at = ({ key, of = null }) => JSON.stringify([key, of]);
++  const cards = (is) => [...store.values()].filter(is).sort((a, b) => (a.key < b.key ? -1 : 1));
++  const under = ({ of = null, synced }) => (one) => at({ of }) === at({ of: one.of }) && (synced ?? one.synced) === one.synced;
+   return {
+-    "store.get": ({ key }) => ({ value: store.get(key) ?? null }),
+-    "store.set": ({ key, value }) => void store.set(key, structuredClone(value)),
+-    "store.delete": ({ key }) => ({ deleted: store.delete(key) }),
+-    "store.list": () => ({ items: [...store.keys()].sort(), next: null }),
++    "store.get": (asked) => ({ value: store.get(at(asked))?.value ?? null }),
++    "store.set": ({ key, value, of = null, sync }) =>
++      void store.set(at({ key, of }), { key, of, value: structuredClone(value), synced: sync ?? store.get(at({ key, of }))?.synced ?? false }),
++    "store.delete": (asked) => ({ deleted: store.delete(at(asked)) }),
++    "store.list": (asked) => ({ items: cards(under(asked)).map((one) => one.key), next: null }),
++    "store.getAll": ({ key }) => ({ items: cards((one) => (key ?? one.key) === one.key), next: null }),
+   };
+ }
+-export const BY_NAME = ["tasks.get", "docs.get", "docs.listEntries", "docs.draw", "links.getFile", "linked.get", "agents.getCopy", "agents.getHook"];
++export const BY_NAME = ["tasks.get", "docs.get", "docs.listEntries", "docs.draw", "links.getFile", "linked.get", "agents.getCopy", "agents.getHook", "files.read", "history.get"];
+ 
+ const TOKENS = ["bg", "panel", "rail", "desk", "sheet", "ink", "soft", "faint", "accent", "line", "hair", "hover", "active", "accent-soft"];
+ const HUES = ["red", "orange", "amber", "green", "teal", "blue", "indigo", "purple", "pink", "brown", "gray", "coral"];
+@@ -430,7 +485,7 @@ export const answering = ({ told, granted, answers = {}, broken = [] }) => async
    if (over) return { ok: false, ...over };
    if (method === "block.update" && answers["block.get"]?.asks) return { ...no("unfit"), data: COMES_WITH.unfit };
    const block = told.contributes.blocks.find((one) => [one.entry, one.window, one.picture].includes(entry));
@@ -873,7 +979,7 @@ index 1414658..1d056a0 100644
    if (answer === undefined) return no("failed");
    try {
      const value = typeof answer === "function" ? await answer(args, { language: block?.language ?? "", settings: added(told.contributes, "settings") }) : answer;
-@@ -441,6 +441,18 @@ export const answering = ({ told, granted, answers = {}, broken = [] }) => async
+@@ -441,6 +496,18 @@ export const answering = ({ told, granted, answers = {}, broken = [] }) => async
    }
  };
  
@@ -892,7 +998,7 @@ index 1414658..1d056a0 100644
  const saidOf = (error) => `What Tisty says of ${error}, in the language of the person.`;
  
  export const wired = ({ ok, value, error, data }) =>
-@@ -467,13 +479,29 @@ export async function simulated({ built, told, without = [], answers = {}, langu
+@@ -467,13 +534,29 @@ export async function simulated({ built, told, without = [], answers = {}, langu
    }
  
    const answered = answering({ told, granted, answers, broken });
@@ -923,7 +1029,7 @@ index 1414658..1d056a0 100644
    };
  
    const hearing = async (page, entry, kind) => {
-@@ -489,6 +517,7 @@ export async function simulated({ built, told, without = [], answers = {}, langu
+@@ -489,6 +572,7 @@ export async function simulated({ built, told, without = [], answers = {}, langu
      const page = await browser.newPage();
      pages.push(page);
      await page.addInitScript({ path: SEAL });
@@ -931,7 +1037,7 @@ index 1414658..1d056a0 100644
      if (measured) await page.coverage.startJSCoverage({ resetOnNavigation: false });
      const said = new Set();
      page.on("console", (one) => one.type() === "error" && said.add(one.text()));
-@@ -529,7 +558,22 @@ export async function simulated({ built, told, without = [], answers = {}, langu
+@@ -529,7 +613,22 @@ export async function simulated({ built, told, without = [], answers = {}, langu
      }
      if (broken.length > 0) throw broken[0];
    };
@@ -955,7 +1061,7 @@ index 1414658..1d056a0 100644
  }
  
  /// Looks again until it is so: what a page asks of Tisty, or draws, comes a moment after what set it off.
-@@ -594,6 +638,13 @@ export async function tisty(t, { without = [], answers = {}, language = "en", us
+@@ -594,6 +693,13 @@ export async function tisty(t, { without = [], answers = {}, language = "en", us
        return one.frame;
      },
      ask: (view, method, args = null) => reply(views.get(view), method, args),

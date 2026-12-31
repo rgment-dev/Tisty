@@ -22,6 +22,7 @@ impl Described for PlacesChanged {
         ],
         ..NEXT
     };
+    const ALSO: &'static [&'static str] = &["files.read"];
 
     fn examples() -> Vec<Example<()>> {
         vec![Example {
