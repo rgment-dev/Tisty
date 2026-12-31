@@ -3,8 +3,7 @@ use tisty_plugin::calls::network::{NetworkAskSite, NetworkSignIn};
 use tisty_plugin::calls::{Fault, Refused, json, read};
 
 use super::Asked;
-use crate::plugin_sign_in;
-use crate::plugins::kept::given_sites;
+use crate::{plugin_sign_in, plugin_site_sheet};
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     match asked.door.name {
@@ -12,7 +11,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         "network.askSite" => {
             let args = read::<NetworkAskSite>(asked.args)?;
             let shown =
-                given_sites::ask(asked.app, asked.label, asked.record, args, asked.stopped)?;
+                plugin_site_sheet::ask(asked.app, asked.label, asked.record, args, asked.stopped)?;
             Ok(json(&shown)?)
         }
         "network.signIn" => {

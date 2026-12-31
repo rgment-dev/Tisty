@@ -3,6 +3,7 @@ use tisty_plugin::package::Package;
 use tisty_plugin::record::{PACKAGES, RECORDS};
 
 use super::*;
+use crate::plugins::kept::drawers::forget;
 
 const TRUSTED: Backs<'static> = &|_, _| true;
 

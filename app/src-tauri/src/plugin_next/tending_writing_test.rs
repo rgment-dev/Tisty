@@ -189,7 +189,7 @@ fn no_words_are_marked_while_the_permission_to_talk_with_an_agent_waits() {
     let held_back = room.task("Paint the stairs", None);
     let asked =
         |task: TaskId| json!({"id": task.to_string(), "title": "New", "steps": [{"text": "Sand"}]});
-    assert!(!crate::plugin_docs::converses(&talker()));
+    assert!(!crate::plugins::kept::talked::converses(&talker()));
 
     room.change(&changer(), asked(plain)).ok().unwrap();
     room.change(&talker(), asked(held_back)).ok().unwrap();

@@ -399,7 +399,7 @@ fn write(
     hand: &Hand,
 ) -> Answer<Option<String>> {
     let was = over.map_or_else(|| fenced.was.clone(), |said| known_as(&fenced.was, said));
-    let talks = crate::plugin_docs::converses(record);
+    let talks = crate::plugins::kept::talked::converses(record);
     let put = put(
         session,
         record,

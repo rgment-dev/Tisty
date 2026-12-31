@@ -260,7 +260,7 @@ pub fn answered(
     let mut question = question(&ticket, homes, &change)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     {
-        question.talks = crate::plugin_docs::converses(record);
+        question.talks = crate::plugins::kept::talked::converses(record);
     }
     waiting().insert(record.id.clone(), (ticket, change));
     Ok(said(&question)?)
@@ -1113,7 +1113,7 @@ pub(crate) fn write(
     session.reload().map_err(|_| Refused::Failed)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     let was = Ledger::open(session.paths.data(), here);
-    let from = Whence::default().talking(crate::plugin_docs::converses(record));
+    let from = Whence::default().talking(crate::plugins::kept::talked::converses(record));
     let done = session.words_from(from, |now| done(now, record, homes, here, &shown));
     if done != Err(Refused::Failed) {
         waiting().remove(&record.id);

@@ -745,7 +745,7 @@ fn what_an_agent_may_have_said_is_marked_even_once_the_plugin_talks_no_more() {
     let kept = room.drafts.hold(&key_of(&who), "page", said, at).unwrap();
     let hand = room.at(&who, Page::gone(), |desk| desk.hand_of(&kept.draft));
 
-    assert!(!plugin_docs::converses(&who));
+    assert!(!talked::converses(&who));
     assert!(hand.talked && hand.chosen);
     assert_eq!(hand.sheet.as_deref(), Some("diary"));
     assert_eq!(hand.doc.as_deref(), Some("month"));
