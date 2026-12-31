@@ -28,7 +28,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for DraftsHold {
     const TEXT: Text = Text {
         summary: "Holds what the person is writing, so nothing is lost before it is saved.",
-        description: "For a document, an entry, the block a window has open, or an entry that is not there yet. Tisty shares it among windows: what two of them type is put together where it fits, and is two drafts where it does not. Once the page closes it does what whenClosed says. Each place needs its own permission: docs.write for a document or an entry, blocks.write for a block and docs.add for what is not there yet.",
+        description: "For a document, an entry, the block a window has open, or an entry that is not there yet. Tisty shares it among windows: what two of them type is put together where it fits, and is two drafts where it does not. Once the page closes it does what whenClosed says. Each place needs its own permission: docs.write for a document or an entry, ui.blocks or blocks.write for a block and docs.add for what is not there yet.",
         result: "draft",
         refusals: &[
             DENIED,
@@ -104,7 +104,7 @@ impl Described for DraftsHold {
 impl Described for DraftsGet {
     const TEXT: Text = Text {
         summary: "Lists what the plugin holds and has not saved.",
-        description: "The last one written goes last. What lost its place comes too. Those of a place the plugin may not write in do not.",
+        description: "The last one written goes last. What lost its place comes too. Those of a place the plugin lacks the permission for do not.",
         result: "drafts",
         refusals: &[DENIED, INVALID, MISSING],
         limits: &[],
@@ -134,7 +134,7 @@ impl Described for DraftsGet {
 impl Described for DraftsSave {
     const TEXT: Text = Text {
         summary: "Saves what is held.",
-        description: "If somebody else wrote meanwhile, Tisty puts both together and changes no byte nobody touched. When it cannot, or the draft is whole, it answers waiting and the draft stays. An entry of a type no plugin rewrites whole goes in only when the person typed all that is held.",
+        description: "If somebody else wrote meanwhile, Tisty puts both together and changes no byte nobody touched. When it cannot, or the draft is whole, it answers waiting and the draft stays. An entry of a type no plugin rewrites whole goes in only when the person typed all that is held. A block needs blocks.write: without it the draft stays.",
         result: "saved",
         refusals: &[
             DENIED,

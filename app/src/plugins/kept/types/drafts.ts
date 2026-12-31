@@ -159,7 +159,10 @@ export type TheBlock =
 
 /** What Tisty does by itself with what is held once its page closes. */
 export type WhenClosed =
-  /** It is saved when it goes in cleanly, and kept when it does not. */
+  /**
+   * It is saved when it goes in cleanly, and kept when it does not. Of a block, without
+   * blocks.write, it is as ask.
+   */
   | "save"
   /** It is kept, and nobody is asked. */
   | "keep"

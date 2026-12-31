@@ -141,10 +141,10 @@ export function holdsBlock({ holding, lacks, landed }: Block): {
   // Words Tisty would not hold: with no other copy, the window asks whatever the page wanted.
   let unheld: string | null = null;
   // Only what this asked for is let go of here: the page may hold words of its own too.
-  let asks = false;
+  let asked: string | null = null;
   const asking = async (words: string | null) => {
-    if (words === null && !asks) return;
-    asks = words !== null;
+    if (words === null && asked === null) return;
+    asked = words;
     await holding(words);
   };
   const onHeld = async (method: string, args: unknown, value: unknown) => {
@@ -188,10 +188,12 @@ export function holdsBlock({ holding, lacks, landed }: Block): {
       lacks(true);
     },
     wrote: async (words) => {
-      if (unheld !== words) return;
-      unheld = null;
-      await asking(null);
-      lacks(false);
+      const went = [...held].filter(([, text]) => text === words);
+      if (unheld !== words && went.length === 0) return;
+      for (const [draft] of went) held.delete(draft);
+      if (unheld === words) unheld = null;
+      if (asked === words) await asking(null);
+      lacks(unheld !== null);
     },
   };
 }

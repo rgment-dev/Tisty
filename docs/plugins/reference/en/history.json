@@ -25,7 +25,7 @@
       "since": "1.1.0",
       "does": "Holds what the person is writing, so that nothing is lost before it is saved.",
       "notes": [
-        "It works for a document, an entry, the block a window has open, or an entry that does not exist yet. Each place needs its own permission: `docs.write` for a document or an entry, `blocks.write` for a block, and `docs.add` or `docs.write` for what does not exist yet.",
+        "It works for a document, an entry, the block a window has open, or an entry that does not exist yet. Each place needs its own permission: `docs.write` for a document or an entry, `ui.blocks` or `blocks.write` for a block, and `docs.add` or `docs.write` for what does not exist yet.",
         "Tisty shares the draft between windows: what two of them type is put together where it fits, and is two drafts where it does not.",
         "Once the page closes, Tisty does what `whenClosed` says.",
         "It answers `unfit` for a document written for an agent, unless the plugin was given the folder of agents; for one that is also written to a file outside Tisty; and, for a whole document, for one of a type that no plugin rewrites whole."
@@ -40,7 +40,7 @@
         "whole": "`true` when half of this text and half of another would mean nothing, as in a drawing or a table of data: Tisty never merges it, and it waits if its place says something else by now. It holds for that draft from then on. A block is always so."
       },
       "errors": {
-        "denied": "The plugin does not have the permission that place needs: `docs.add`, `docs.write` or `blocks.write`.",
+        "denied": "The plugin does not have the permission that place needs: `docs.add`, `docs.write`, `blocks.write` or `ui.blocks`.",
         "invalid": "A parameter is missing, unknown or not in the right format.",
         "missing": "What the call names does not exist or is outside the plugin's reach.",
         "locked": "The item is locked, archived or closed.",
@@ -55,13 +55,13 @@
       "does": "Lists what the plugin holds and has not saved.",
       "notes": [
         "It also includes the drafts whose document or entry is no longer there.",
-        "The last one written goes last. Those of a place the plugin may no longer write in are left out, and that of a block is given only to the window that has it open."
+        "The last one written goes last. Those of a place the plugin no longer has permission for are left out, and that of a block is given only to the window that has it open."
       ],
       "params": {
         "of": "A document, to list only its drafts. If omitted, all the plugin's drafts."
       },
       "errors": {
-        "denied": "The plugin has none of `docs.add`, `docs.write` and `blocks.write`.",
+        "denied": "The plugin has none of `docs.add`, `docs.write`, `blocks.write` and `ui.blocks`.",
         "invalid": "A parameter is missing, unknown or not in the right format.",
         "missing": "What the call names does not exist or is outside the plugin's reach."
       }
@@ -71,13 +71,14 @@
       "does": "Saves a draft.",
       "notes": [
         "If someone else wrote in the meantime, Tisty merges both. When it cannot, or the draft is `whole`, it answers `waiting` and the draft stays held. Nobody asks the person and `reviews.list` does not show it.",
-        "An entry of a document that no plugin rewrites whole goes in only if the person was typing in the plugin's sheet at every hold. Otherwise it answers `denied`."
+        "An entry of a document that no plugin rewrites whole goes in only if the person was typing in the plugin's sheet at every hold. Otherwise it answers `denied`.",
+        "The draft of a block needs `blocks.write`. Without it, it answers `denied` and the draft stays held: `block.propose` asks the person for the change."
       ],
       "params": {
         "draft": "Id of the draft, as returned by `drafts.hold`."
       },
       "errors": {
-        "denied": "The plugin has none of `docs.add`, `docs.write` and `blocks.write`.",
+        "denied": "The plugin does not have the permission that place needs to be written: `docs.add`, `docs.write` or `blocks.write`.",
         "invalid": "A parameter is missing, unknown or not in the right format.",
         "missing": "What the call names does not exist or is outside the plugin's reach.",
         "locked": "The item is locked, archived or closed.",
@@ -95,7 +96,7 @@
         "draft": "Id of the draft, as returned by `drafts.hold`."
       },
       "errors": {
-        "denied": "The plugin has none of `docs.add`, `docs.write` and `blocks.write`.",
+        "denied": "The plugin has none of `docs.add`, `docs.write`, `blocks.write` and `ui.blocks`.",
         "invalid": "A parameter is missing, unknown or not in the right format.",
         "missing": "What the call names does not exist or is outside the plugin's reach."
       }
@@ -822,7 +823,7 @@
       "since": "1.1.0",
       "is": "What Tisty does by itself with what is held once its page closes.",
       "values": {
-        "save": "It is saved if it goes in cleanly, and kept if it does not.",
+        "save": "It is saved if it goes in cleanly, and kept if it does not. For a block, without `blocks.write`, it is the same as `ask`.",
         "keep": "It is kept, and nobody is asked.",
         "ask": "It is kept, and the window of a block asks the person before closing over it."
       }

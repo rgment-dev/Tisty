@@ -37,6 +37,8 @@ use crate::{Session, held};
 
 const DOCS: &str = "docs.write";
 const BLOCKS: &str = "blocks.write";
+/// What holds the draft of a block: whoever shows it keeps what is typed in it, though only the first one writes it.
+const HELD_BLOCKS: [&str; 2] = [BLOCKS, "ui.blocks"];
 /// What every call of the family moves for who watches it.
 const AREA: &str = "drafts";
 const LOOSE: &str = "~loose";
@@ -324,7 +326,7 @@ impl Desk<'_> {
             text: &text,
             print: print.or(over.as_deref()),
             base: base.as_ref(),
-            closed: closing(when_closed.0.unwrap_or_default()),
+            closed: self.closing(&to, when_closed.0.unwrap_or_default()),
             whole,
             by: By {
                 hand: self.hand.map(|at| at.kind.clone()),
@@ -341,6 +343,24 @@ impl Desk<'_> {
             now => now?,
         };
         self.card(held.draft, now.as_deref())
+    }
+
+    /// What the page said, unless Tisty could not save it for this plugin: then the person decides.
+    fn closing(&self, to: &To, said: WhenClosed) -> held_drafts::WhenClosed {
+        match said {
+            WhenClosed::Save if self.may_save(to).is_err() => held_drafts::WhenClosed::Ask,
+            WhenClosed::Save => held_drafts::WhenClosed::Save,
+            WhenClosed::Keep => held_drafts::WhenClosed::Keep,
+            WhenClosed::Ask => held_drafts::WhenClosed::Ask,
+        }
+    }
+
+    /// A block may be held by who may not write it. The rest is held only by who writes there.
+    fn may_save(&self, to: &To) -> Result<(), Fault> {
+        match to {
+            To::Block { .. } => may(self.record, &[BLOCKS]),
+            _ => Ok(()),
+        }
     }
 
     /// Whether the document of a draft is still one the plugin writes, only locked, put away or in the trash.
@@ -475,7 +495,7 @@ impl Desk<'_> {
             DraftFor::Block {
                 block: TheBlock::Open,
             } => {
-                may(self.record, &[BLOCKS])?;
+                may(self.record, &HELD_BLOCKS)?;
                 let Blocks::Open(fenced) = &self.blocks else {
                     return Err(Refused::Missing.into());
                 };
@@ -505,7 +525,7 @@ impl Desk<'_> {
         }
     }
 
-    /// What the place of a draft says now, for a plugin that may still write there. To any other it is not there.
+    /// What the place of a draft says now, for a plugin that may still hold words for it. To any other it is not there.
     fn now_of(&self, draft: &Draft) -> Result<Now, Fault> {
         let missing = || Fault::from(Refused::Missing);
         match &draft.to {
@@ -533,7 +553,7 @@ impl Desk<'_> {
                 Ok(said.map(|one| one.words))
             }
             To::Block { doc, .. } => {
-                may(self.record, &[BLOCKS]).map_err(|_| missing())?;
+                may(self.record, &HELD_BLOCKS).map_err(|_| missing())?;
                 let body = self.body(doc);
                 let at = body
                     .as_ref()
@@ -731,6 +751,7 @@ impl Desk<'_> {
         }
         if let Some(draft) = self.at_rest(name) {
             let now = self.now_of(&draft)?;
+            self.may_save(&draft.to)?;
             let told = || self.drafts.told_by(&self.key, self.writer, name);
             let settled = match &draft.to {
                 To::Doc { doc } => {
@@ -747,6 +768,7 @@ impl Desk<'_> {
             return Ok(Saved { settled, did: None });
         }
         let (draft, now) = self.found(name)?;
+        self.may_save(&draft.to)?;
         let draft = match (&draft.to, &now) {
             (To::Block { .. }, Some(now)) => {
                 let now = self.with_twin(Base::of(now));
@@ -1109,10 +1131,6 @@ impl Desk<'_> {
             if print.is_some_and(|print| self.sending(&draft, doc, print, 0).is_ok()) {
                 self.landed(&draft, None);
             }
-        } else if may(self.record, &[BLOCKS]).is_err() {
-            // It could hold nothing since the person took the permission, so what it sent is newer.
-            let gone = self.drafts.drop(&self.key, id);
-            untold("words older than an accepted change are held", gone.err());
         }
     }
 
@@ -1260,14 +1278,6 @@ fn is_of(open: &Fenced, to: &To, body: Option<&str>, at: Option<&held_drafts::Bl
         .map_or(open.place.nth, |(place, _)| place.nth);
     // In doubt it is still told to the window it was typed in, where nothing is written until it is clear.
     at.is_none_or(|one| one.nth == here || (!one.sure && *nth == open.place.nth))
-}
-
-fn closing(said: WhenClosed) -> held_drafts::WhenClosed {
-    match said {
-        WhenClosed::Save => held_drafts::WhenClosed::Save,
-        WhenClosed::Keep => held_drafts::WhenClosed::Keep,
-        WhenClosed::Ask => held_drafts::WhenClosed::Ask,
-    }
 }
 
 fn done(doc: &str, print: Option<String>) -> Result<Settled, Fault> {

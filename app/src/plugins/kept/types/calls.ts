@@ -337,28 +337,29 @@ export interface TistyMethods
    * entry, the block a window has open, or an entry that is not there yet. Tisty shares it among
    * windows: what two of them type is put together where it fits, and is two drafts where it does
    * not. Once the page closes it does what whenClosed says. Each place needs its own permission:
-   * docs.write for a document or an entry, blocks.write for a block and docs.add for what is not
-   * there yet. Permission `docs.add` (medium) or `docs.write` (medium) or `blocks.write` (medium).
-   * Since 1.1.
+   * docs.write for a document or an entry, ui.blocks or blocks.write for a block and docs.add for
+   * what is not there yet. Permission `docs.add` (medium) or `docs.write` (medium) or
+   * `blocks.write` (medium) or `ui.blocks` (minimal). Since 1.1.
    */
   "drafts.hold": { args: DraftsHoldArgs; value: DraftCard };
   /**
    * Lists what the plugin holds and has not saved. The last one written goes last. What lost its
-   * place comes too. Those of a place the plugin may not write in do not. Permission `docs.add`
-   * (medium) or `docs.write` (medium) or `blocks.write` (medium). Since 1.1.
+   * place comes too. Those of a place the plugin lacks the permission for do not. Permission
+   * `docs.add` (medium) or `docs.write` (medium) or `blocks.write` (medium) or `ui.blocks`
+   * (minimal). Since 1.1.
    */
   "drafts.get": { args: DraftsGetArgs; value: ListOfDraftCard };
   /**
    * Saves what is held. If somebody else wrote meanwhile, Tisty puts both together and changes no
    * byte nobody touched. When it cannot, or the draft is whole, it answers waiting and the draft
    * stays. An entry of a type no plugin rewrites whole goes in only when the person typed all that
-   * is held. Permission `docs.add` (medium) or `docs.write` (medium) or `blocks.write` (medium).
-   * Since 1.1.
+   * is held. A block needs blocks.write: without it the draft stays. Permission `docs.add` (medium)
+   * or `docs.write` (medium) or `blocks.write` (medium). Since 1.1.
    */
   "drafts.save": { args: DraftsSaveArgs; value: Settled };
   /**
    * Lets go of what is held, without saving it.  Permission `docs.add` (medium) or `docs.write`
-   * (medium) or `blocks.write` (medium). Since 1.1.
+   * (medium) or `blocks.write` (medium) or `ui.blocks` (minimal). Since 1.1.
    */
   "drafts.drop": { args: DraftsDropArgs; value: Settled };
   /**

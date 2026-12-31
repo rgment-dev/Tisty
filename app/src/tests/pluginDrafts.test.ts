@@ -291,6 +291,19 @@ describe("in the window of a block", () => {
     expect(holding).toHaveBeenCalledTimes(4);
   });
 
+  it("asks no more about words it holds once they are in the block, and goes on about newer ones", async () => {
+    const { holding, lacks, onHeld, wrote } = block();
+    await onHeld("drafts.hold", {}, card("a", "one", { whenClosed: "ask" }));
+    await wrote("one");
+    expect(holding.mock.calls).toEqual([["one"], [null]]);
+    expect(lacks).toHaveBeenLastCalledWith(false);
+
+    await onHeld("drafts.hold", {}, card("a", "one, and more", { whenClosed: "ask" }));
+    await wrote("one");
+    expect(holding).toHaveBeenLastCalledWith("one, and more");
+    expect(lacks).toHaveBeenLastCalledWith(true);
+  });
+
   it("goes on asking about what it would not hold though an older draft is saved", async () => {
     const { holding, lacks, onHeld, onUnheld } = block();
     await onHeld("drafts.hold", {}, card("a", "one"));
