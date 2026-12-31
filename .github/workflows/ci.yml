@@ -24,6 +24,9 @@ jobs:
     name: what the branch touched
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
       rust: ${{ steps.look.outputs.rust }}
       rust_fmt: ${{ steps.look.outputs.rust_fmt }}
@@ -41,7 +44,10 @@ jobs:
       deps_rust: ${{ steps.look.outputs.deps_rust }}
       deps_npm: ${{ steps.look.outputs.deps_npm }}
       template: ${{ steps.look.outputs.template }}
-      outside: ${{ github.event_name == 'pull_request' && github.event.pull_request.author_association != 'OWNER' }}
+      by_flags: ${{ steps.look.outputs.by_flags }}
+      desktop: ${{ steps.look.outputs.desktop }}
+      no_community: ${{ steps.look.outputs.no_community }}
+      outside: ${{ steps.look.outputs.outside }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,8 +58,15 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
-          BEFORE: ${{ github.event.before }}
-        run: python3 scripts/ci_scope.py
+          OUTSIDE: ${{ github.event_name == 'pull_request' && github.event.pull_request.author_association != 'OWNER' && github.event.pull_request.user.login != 'dependabot[bot]' }}
+          GH_TOKEN: ${{ github.token }}
+        # The runs of main that wait replace one another, so each looks at all that landed since the last one that passed.
+        run: |
+          if [ "$EVENT" = "push" ]; then
+            BEFORE=$(gh run list --workflow ci.yml --branch main --event push --status success --limit 1 --json headSha --jq '.[0].headSha // empty') || BEFORE=""
+            export BEFORE
+          fi
+          python3 scripts/ci_scope.py
 
   test:
     name: test / ${{ matrix.os }}${{ matrix.part && format(' {0}', matrix.part) || '' }}
@@ -65,16 +78,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # A Windows job builds for five minutes whatever share of the tests it then runs, so four parts take them, and clippy and each way of the flags have a job each.
+        # A Windows job builds for five minutes whatever share of the tests it then runs, so four parts take them, and clippy and the flags have a job each.
         include:
           - os: windows-latest
             part: clippy
           - os: windows-latest
             part: flags
             flags: relay,phone,community_plugins,plugin_api_next,plugin_talks
-          - os: windows-latest
-            part: no community
-            flags: -community_plugins
           - os: windows-latest
             part: 1/4
           - os: windows-latest
@@ -129,6 +139,41 @@ jobs:
       # The Dev Drive maps TEMP to a folder of this job alone: a test that left a store in it dropped its folder with a file still open.
       - name: No test left a store in the temp folder
         if: matrix.part != 'clippy'
+        shell: bash
+        run: node scripts/leftover-stores.mjs "$TEMP"
+
+  # The build as nobody ships it: it never saw a failure the others missed, so the owner's own pull requests leave it to main.
+  test-no-community:
+    name: test / windows-latest no community
+    needs: changes
+    if: needs.changes.outputs.no_community == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      TISTY_FLAGS: -community_plugins
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/dev-drive
+      - uses: ./.github/actions/toolchain
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          prefix-key: v1-rust
+          shared-key: workspace-Windows
+          save-if: false
+          workspaces: '. -> ../dev-drive/target'
+      - uses: ./.github/actions/officials
+      - uses: ./.github/actions/sidecar
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        with:
+          tool: nextest
+      - run: cargo clippy -p tisty-flags -p tisty-core -p tisty-cli -p tisty-plugin -p tisty-check-plugin -p tisty-gui --all-targets -- -D warnings
+      - run: cargo nextest run -p tisty-gui
+      - name: No test left a store in the temp folder
         shell: bash
         run: node scripts/leftover-stores.mjs "$TEMP"
 
@@ -228,7 +273,7 @@ jobs:
           TISTY_FLAGS: relay,phone,community_plugins,plugin_api_next,plugin_talks
         run: cargo nextest run -p tisty-flags -p tisty-core -p tisty-cli -p tisty-plugin -p tisty-check-plugin
       - name: Every test of the crates that read the flags passes with community plugins off
-        if: needs.changes.outputs.rust == 'true'
+        if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.no_community == 'true'
         env:
           TISTY_FLAGS: -community_plugins
         run: cargo nextest run -p tisty-flags -p tisty-core -p tisty-cli -p tisty-plugin -p tisty-check-plugin
@@ -356,7 +401,7 @@ jobs:
   tests:
     name: tests
     if: always()
-    needs: [changes, test, test-mac, crates-on-linux, crates-on-android, crates-on-ios, apk-on-android, installer, desktop]
+    needs: [changes, test, test-no-community, test-mac, crates-on-linux, crates-on-android, crates-on-ios, apk-on-android, installer, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -371,18 +416,22 @@ jobs:
           LOCALES_DATA: ${{ needs.changes.outputs.locales_data }}
           NEED_INSTALLER: ${{ needs.changes.outputs.installer }}
           RESULT: ${{ needs.test.result }}
+          NEED_NO_COMMUNITY: ${{ needs.changes.outputs.no_community }}
+          NO_COMMUNITY: ${{ needs.test-no-community.result }}
           ON_MAC: ${{ needs.test-mac.result }}
           ON_LINUX: ${{ needs.crates-on-linux.result }}
           ON_ANDROID: ${{ needs.crates-on-android.result }}
           ON_IOS: ${{ needs.crates-on-ios.result }}
           APK: ${{ needs.apk-on-android.result }}
           INSTALLER: ${{ needs.installer.result }}
-          WINDOW: ${{ needs.changes.outputs.window }}
+          NEED_DESKTOP: ${{ needs.changes.outputs.desktop }}
           DESKTOP: ${{ needs.desktop.result }}
         run: |
           [ "$LOOKED" = "success" ] || { echo "::error::what the branch touched could not be read ($LOOKED)"; exit 1; }
           [ "$RESULT" = "success" ] || { [ "$RUST_OS" = "false" ] && [ "$RESULT" = "skipped" ]; } \
             || { echo "::error::the OS tests ended as $RESULT"; exit 1; }
+          [ "$NO_COMMUNITY" = "success" ] || { [ "$NEED_NO_COMMUNITY" = "false" ] && [ "$NO_COMMUNITY" = "skipped" ]; } \
+            || { echo "::error::the tests without community plugins ended as $NO_COMMUNITY"; exit 1; }
           if [ "$EVENT" = "pull_request" ] && [ "$OUTSIDE" != "true" ]; then
             [ "$ON_MAC" = "skipped" ] || [ "$ON_MAC" = "success" ] \
               || { echo "::error::the macOS tests ended as $ON_MAC"; exit 1; }
@@ -405,7 +454,7 @@ jobs:
             || { echo "::error::the Android APK build ended as $APK"; exit 1; }
           [ "$INSTALLER" = "success" ] || { [ "$NEED_INSTALLER" = "false" ] && [ "$INSTALLER" = "skipped" ]; } \
             || { echo "::error::the installer ended as $INSTALLER"; exit 1; }
-          [ "$DESKTOP" = "success" ] || { [ "$WINDOW" = "false" ] && [ "$DESKTOP" = "skipped" ]; } \
+          [ "$DESKTOP" = "success" ] || { [ "$NEED_DESKTOP" = "false" ] && [ "$DESKTOP" = "skipped" ]; } \
             || { echo "::error::the desktop window ended as $DESKTOP"; exit 1; }
 
   lint:
@@ -475,10 +524,7 @@ jobs:
   window-by-flags:
     name: frontend with ${{ matrix.named }}
     needs: changes
-    if: >-
-      needs.changes.outputs.window == 'true'
-      || needs.changes.outputs.news_data == 'true'
-      || needs.changes.outputs.locales_data == 'true'
+    if: needs.changes.outputs.by_flags == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -919,7 +965,7 @@ jobs:
   desktop-build:
     name: the desktop window builds for the cases
     needs: changes
-    if: needs.changes.outputs.window == 'true'
+    if: needs.changes.outputs.desktop == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
     env:
@@ -969,7 +1015,7 @@ jobs:
   desktop-shards:
     name: the desktop window driven / ${{ matrix.shard || 'plugins' }}
     needs: [changes, desktop-build]
-    if: needs.changes.outputs.window == 'true'
+    if: needs.changes.outputs.desktop == 'true'
     runs-on: windows-latest
     timeout-minutes: 45
     strategy:
@@ -1053,7 +1099,7 @@ jobs:
   # One name for the build and the slices: the one the gate, the tests and the release read.
   desktop:
     name: the desktop window works when driven like a person
-    if: always() && needs.changes.outputs.window == 'true'
+    if: always() && needs.changes.outputs.desktop == 'true'
     needs: [changes, desktop-build, desktop-shards]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -1472,6 +1518,7 @@ jobs:
           AUDIT: ${{ needs.audit.result }}
           NEED_FMT: ${{ needs.changes.outputs.rust_fmt }}
           NEED_WINDOW: ${{ needs.changes.outputs.window }}
+          NEED_BY_FLAGS: ${{ needs.changes.outputs.by_flags }}
           NEED_NEWS: ${{ needs.changes.outputs.news_data }}
           NEED_LOCALES: ${{ needs.changes.outputs.locales_data }}
           NEED_NATIVE: ${{ needs.changes.outputs.window_native }}
@@ -1518,7 +1565,7 @@ jobs:
 
           check_when "fmt" "$NEED_FMT" "$LINT"
           check_when "frontend" "$need_front" "$WINDOW"
-          check_when "frontend by flags" "$need_front" "$WINDOW_BY_FLAGS"
+          check_when "frontend by flags" "$NEED_BY_FLAGS" "$WINDOW_BY_FLAGS"
           check_when "engines-edge" "$NEED_NATIVE" "$EDGE"
           check_when "pace" "$NEED_PACE" "$PACE"
           check_when "guide" "$need_guide" "$GUIDE"

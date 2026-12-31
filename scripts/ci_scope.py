@@ -28,7 +28,21 @@ FLAGS = (
     "workflows",
     "notices",
     "template",
+    "by_flags",
+    "desktop",
+    "no_community",
 )
+
+# What an own pull request leaves to main, where it runs once for all that landed. It still runs on one that changes what
+# only that check looks at.
+LEFT_TO_MAIN: dict[str, tuple[str, ...]] = {
+    "no_community": (),
+    "by_flags": (),
+    "desktop": ("app/e2e/",),
+    "installer": ("scripts/installer-", "scripts/sidecar.sh", "app/src-tauri/tauri", "app/src-tauri/nsis/", "app/src-tauri/officials.json", "app/src-tauri/build"),
+    "window_native": ("app/scripts/engines",),
+    "pace": ("crates/tisty-gauge/", "app/scripts/engines-tick", "app/scripts/engines/tick-budgets.json", "app/scripts/engines/gauged"),
+}
 
 NON_CI_WORKFLOWS = re.compile(
     r"^\.github/workflows/("
@@ -550,6 +564,8 @@ def classify(paths: list[str], event: str) -> tuple[dict[str, bool], list[str]]:
     if scope["rust"]:
         scope["rust_os"] = True
         scope["installer"] = True
+    if scope["rust_os"]:
+        scope["no_community"] = True
     if scope["engines"]:
         scope["window_native"] = True
     # What a tick, a snapshot and a sync round cost moves with the store's crates and the window alike.
@@ -557,8 +573,22 @@ def classify(paths: list[str], event: str) -> tuple[dict[str, bool], list[str]]:
         scope["pace"] = True
     if scope["window"]:
         scope["installer"] = True
+        scope["desktop"] = True
+    if scope["window"] or scope["news_data"] or scope["locales_data"]:
+        scope["by_flags"] = True
 
     return scope, unclassified
+
+
+def for_an_own_pull_request(scope: dict[str, bool], paths: list[str]) -> dict[str, bool]:
+    """The same scope without what main proves later, unless the paths are what those checks look at."""
+    if scope == full_scope():
+        return scope
+    lighter = dict(scope)
+    for flag, looked_at in LEFT_TO_MAIN.items():
+        lighter[flag] = scope[flag] and any(path.startswith(looked_at) for path in paths)
+    return lighter
+
 
 
 def _git_commit_exists(sha: str) -> bool:
@@ -599,13 +629,26 @@ def _changed_files(event: str, base: str, before: str) -> list[str] | None:
     )
     if diff.returncode != 0:
         return None
-    return [line for line in diff.stdout.split("\0") if line]
+    paths = {line for line in diff.stdout.split("\0") if line}
+    if event == "push":
+        # What one commit changed and a later one put back leaves no trace between the two ends, and a release asks for its tests.
+        each = subprocess.run(
+            ["git", "log", "--first-parent", "-m", "--format=", "--name-only", "--no-renames", "-z", f"{diff_from}..HEAD"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        if each.returncode != 0:
+            return None
+        paths |= {line for line in each.stdout.replace("\n", "\0").split("\0") if line}
+    return sorted(paths)
 
 
 def main() -> int:
     event = os.environ.get("EVENT", "")
     base = os.environ.get("BASE", "")
     before = os.environ.get("BEFORE", "")
+    outside = os.environ.get("OUTSIDE", "") == "true"
 
     paths = _changed_files(event, base, before)
     if paths is None:
@@ -613,6 +656,8 @@ def main() -> int:
         reason = f"escalated all domains (event={event or 'unknown'}, base/before unavailable)"
     else:
         scope, unclassified = classify(paths, event)
+        if event == "pull_request" and not outside:
+            scope = for_an_own_pull_request(scope, paths)
         if unclassified:
             reason = f"escalated all domains due to unclassified path(s): {', '.join(unclassified[:5])}"
         else:
@@ -621,6 +666,7 @@ def main() -> int:
 
     print(f"ci_scope: {reason}")
     lines = [f"{flag}={'true' if scope[flag] else 'false'}" for flag in FLAGS]
+    lines.append(f"outside={'true' if outside else 'false'}")
     output_path = os.environ.get("GITHUB_OUTPUT")
     if output_path:
         with Path(output_path).open("a", encoding="utf-8") as fh:

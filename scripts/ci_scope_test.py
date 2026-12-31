@@ -3,10 +3,13 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ci_scope
@@ -474,6 +477,68 @@ class ClassifyTest(unittest.TestCase):
     def test_an_unrelated_path_does_not_run_the_template_check(self) -> None:
         scope, _ = ci_scope.classify(["app/src/marking.tsx"], "pull_request")
         self.assertFalse(scope["template"])
+
+    def own(self, *paths: str) -> dict[str, bool]:
+        scope, unclassified = ci_scope.classify(list(paths), "pull_request")
+        self.assertEqual(unclassified, [])
+        return ci_scope.for_an_own_pull_request(scope, list(paths))
+
+    def test_an_own_pull_request_leaves_to_main_what_only_repeats(self) -> None:
+        scope = self.own("app/src-tauri/src/plugin_bridge.rs", "app/src/state.ts", "crates/tisty-core/src/lib.rs")
+        for flag in ("rust", "rust_fmt", "rust_os", "window", "engines"):
+            self.assertTrue(scope[flag], flag)
+        for flag in ci_scope.LEFT_TO_MAIN:
+            self.assertFalse(scope[flag], flag)
+
+    def test_an_own_pull_request_runs_the_check_whose_own_files_it_changes(self) -> None:
+        for flag, path in (
+            ("installer", "scripts/installer-smoke.ps1"),
+            ("installer", "app/src-tauri/tauri.conf.json"),
+            ("installer", "app/src-tauri/nsis/hooks.nsh"),
+            ("installer", "app/src-tauri/officials.json"),
+            ("desktop", "app/e2e/shard.test.mjs"),
+            ("pace", "crates/tisty-gauge/budgets.json"),
+            ("pace", "app/scripts/engines/gauged.mjs"),
+            ("window_native", "app/scripts/engines.mjs"),
+        ):
+            self.assertTrue(self.own(path)[flag], path)
+
+    def test_an_own_pull_request_that_changes_ci_runs_everything(self) -> None:
+        self.assertEqual(self.own(".github/workflows/ci.yml", "app/src/state.ts"), ci_scope.full_scope())
+
+    def test_main_and_a_pull_request_from_outside_run_whole(self) -> None:
+        for event in ("push", "pull_request"):
+            scope, _ = ci_scope.classify(["app/src/state.ts", "crates/tisty-core/src/lib.rs"], event)
+            for flag in ("no_community", "by_flags", "desktop", "installer", "window_native", "pace"):
+                self.assertTrue(scope[flag], (event, flag))
+
+    def test_main_sees_what_one_commit_changed_and_a_later_one_put_back(self) -> None:
+        # A git hook hands its own GIT_DIR down, and with it this would write in the repository that is being committed.
+        alone = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+        alone |= {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        with tempfile.TemporaryDirectory() as at, mock.patch.dict(os.environ, alone, clear=True):
+            def git(*args: str) -> str:
+                run = ["git", "-C", at, "-c", "user.name=a", "-c", "user.email=a@b.c", *args]
+                return subprocess.run(run, capture_output=True, text=True, check=True).stdout.strip()
+
+            def save(name: str, text: str) -> str:
+                Path(at, name).write_text(text, encoding="utf-8")
+                git("add", "-A")
+                git("commit", "-q", "-m", name)
+                return git("rev-parse", "HEAD")
+
+            git("init", "-q")
+            green = save("lib.rs", "one")
+            save("lib.rs", "two")
+            save("notes.md", "x")
+            save("lib.rs", "one")
+            here = os.getcwd()
+            os.chdir(at)
+            try:
+                self.assertEqual(ci_scope._changed_files("push", "", green), ["lib.rs", "notes.md"])
+                self.assertEqual(ci_scope._changed_files("pull_request", green, ""), ["notes.md"])
+            finally:
+                os.chdir(here)
 
     def test_every_tracked_file_in_repo_is_classified(self) -> None:
         repo_root = Path(__file__).resolve().parent.parent
