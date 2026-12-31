@@ -388,6 +388,37 @@ takes it unsigned; only `tisty-officials` asks for the signature.
 
 The tests run over small samples of the five, in `fixtures/officials/`.
 
+## The plugin API
+
+What a plugin may call is written once, in `crates/tisty-plugin/src/calls/`, one
+file per family, with its permissions. The types and the pages of the guide come
+from there and are never edited by hand.
+
+What answers those calls lives in five folders, with the same names in
+`app/src-tauri/src/plugins/` and in `app/src/plugins/`:
+
+| Folder | What goes in it | May use |
+| :-- | :-- | :-- |
+| `door/` | Where every call comes in, and what the plugin was let do | `calls`, `asking`, `kept` |
+| `asking/` | Every question to the person, and undoing what they said yes to | `kept` |
+| `calls/<family>/` | What each family does once the call is let in | `asking`, `kept` |
+| `kept/` | What is stored, and what everyone reads without asking for permission | Nothing |
+| `running/` | Installing, opening, showing and closing a plugin | `door`, `kept` |
+
+- A family never uses another. What two of them need goes in `kept/`.
+- Only `door/` looks at permissions, and only `asking/` opens a question.
+- Moving files and changing what they do go in different pull requests.
+- A call is a general piece that any plugin can use, never one made for a
+  single plugin, and it works with every other permission off.
+
+Some files are still outside these folders. CI counts them, the count only goes
+down, and a pull request that moves some lowers it:
+
+```sh
+node app/scripts/plugin-folders-rust.mjs
+node app/scripts/plugin-folders-window.mjs
+```
+
 ## The contract
 
 `contracts/` is what Tisty and whoever shows a document agree on. If what its
