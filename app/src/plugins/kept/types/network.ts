@@ -58,20 +58,24 @@ export type AnswerForm =
   | "text"
   /** Its bytes, as of an image or any other file. */
   | "bytes"
-  /** Its words as Markdown, also from a page of HTML: a long one comes in parts. */
+  /**
+   * Its words as Markdown, also from a page of HTML, when they are up to 8 MB: a long one comes in
+   * parts.
+   */
   | "markdown"
-  /** What a calendar holds. */
+  /** What a calendar of up to 8 MB holds. */
   | "events"
   /**
-   * Its values, from JSON, JSONL, TOML and XML: a tag of XML comes with its attributes and what is
-   * inside.
+   * Its values, from JSON, JSONL, TOML and XML of up to 8 MB: a tag of XML comes with its
+   * attributes and what is inside.
    */
   | "data";
 
 export interface Fetched extends Before.Fetched {
   /**
    * What it said, in the form asked for, and then body is empty. Null when no form was asked for,
-   * or when the answer does not come in it or passes answerBytes: body tells then what it said.
+   * or when the answer does not come in it, passes answerBytes, or passes the 8 MB that markdown,
+   * events and data take: body tells then what it said.
    */
   readonly content: FileContent | null;
   /**

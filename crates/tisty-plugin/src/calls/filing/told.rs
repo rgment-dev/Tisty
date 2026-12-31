@@ -6,6 +6,11 @@ use crate::calls::contract::{Described, Example, Made, Text};
 use crate::calls::things::told::{BEHIND, BUSY, DENIED, DOC, ID, INVALID, LOCKED, MISSING, NEXT};
 use crate::calls::things::{Outcome, Thing};
 
+const WAITS_FULL: (Refused, &str) = (
+    Refused::Full,
+    "Too much of the plugin waits for the person already.",
+);
+
 fn thing(said: serde_json::Value) -> Thing {
     serde_json::from_value(said).expect("the example is a thing")
 }
@@ -27,7 +32,7 @@ impl Described for DocsSetFields {
             DENIED,
             (
                 Refused::Invalid,
-                "A field is not one a plugin may change, or does not take that. data.field names it.",
+                "A field is not one a plugin may change, or does not take that, or removeTags names a tag written in the words. data.field names it.",
             ),
             MISSING,
             LOCKED,
@@ -42,6 +47,11 @@ impl Described for DocsSetFields {
             BEHIND,
             BUSY,
             (Refused::TooBig, "A document would pass 500 KB."),
+            WAITS_FULL,
+            (
+                Refused::Failed,
+                "Tisty could not write them. If it could not put back those it had written either, some did change: read them again.",
+            ),
         ],
         limits: &[("itemsAtOnce", MOST_MOVED as u64)],
         ..NEXT
@@ -64,7 +74,7 @@ impl Described for DocsSetFields {
 impl Described for DocsMove {
     const TEXT: Text = Text {
         summary: "Moves documents to a folder, changes their order or puts them away.",
-        description: "All of them, or none. The person is told once, with a way to undo it. One an assistant obeys goes only for a plugin let into the folder of assistants itself, and the person is shown first where it goes and who reads it there: then nothing of the call is done before they say yes, and there is no undo. With no click or key of the person, a plugin with reviews.propose leaves it waiting for them, and the answer names it in review; they read it as it would be when they open it.",
+        description: "All of them, or none. The person is told once, with a way to undo it. Taking one out of the archive needs docs.locked too: without it, it is out of the reach of the plugin. One an assistant obeys goes only for a plugin let into the folder of assistants itself, and the person is shown first where it goes and who reads it there: then nothing of the call is done before they say yes, and there is no undo. With no click or key of the person, a plugin with reviews.propose leaves it waiting for them, and the answer names it in review; they read it as it would be when they open it.",
         result: "moved",
         refusals: &[
             DENIED,
@@ -76,6 +86,8 @@ impl Described for DocsMove {
                 "A document does not go there, or it would come within a permission that does not reach it where it is.",
             ),
             BEHIND,
+            WAITS_FULL,
+            (Refused::Failed, "Tisty could not save it. None moved."),
         ],
         limits: &[("itemsAtOnce", MOST_MOVED as u64)],
         ..NEXT

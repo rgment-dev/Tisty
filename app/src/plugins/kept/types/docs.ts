@@ -135,11 +135,11 @@ export interface DocAbove {
 /** What became of a document the person may have to be shown before it is written. */
 export interface DocAgreed {
   /**
-   * Done when it was written, asked or not, waiting when it is left for the person, and declined
-   * when they said no.
+   * Done once it was written. Only a document for assistants may end otherwise: waiting when it is
+   * left for the person, and declined when they said no.
    */
   readonly answer: Outcome;
-  /** The entry that was written, or null when the call names none by an id that lasts. */
+  /** Always null in these two calls. */
   readonly entry: EntryNow | null;
   /** The id of the document. Empty when none was made. */
   readonly id: string;
@@ -310,7 +310,10 @@ export interface FieldsOf {
    * document says. Left out, whatever it says now.
    */
   readonly print?: string;
-  /** The tags to take off it, without #. One written in its words is not taken off. */
+  /**
+   * The tags to take off it, without #. One written in its words cannot be taken off, and naming it
+   * refuses the whole call.
+   */
   readonly removeTags?: readonly string[];
 }
 

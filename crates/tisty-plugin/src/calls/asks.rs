@@ -158,7 +158,7 @@ pub struct ProcessesRun {
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct ProcessOutput {
-    /// The words, up to 1 MB, as they were written.
+    /// The words, up to 1 MB, as they were written, but for the lines that come covered. Empty when a password or a key Tisty knows could not be covered line by line.
     pub text: String,
     /// Whether there was more than fits. Then it ends at a space or at the end of a line, never in the middle of a word.
     pub cut: bool,
@@ -225,7 +225,7 @@ pub struct ProcessEnded {
     #[cfg_attr(
         feature = "contract",
         schemars(
-            description = "How many lines of what it wrote, to either, hold a password or a key Tisty knows. They come covered. Tisty does not tell which.",
+            description = "How many lines of what it wrote, to either, hold a password or a key Tisty knows. They come covered. When that is not enough, all it wrote there comes empty and counts as one at least. Tisty does not tell which.",
             extend("x-tisty-since" = "1.1")
         )
     )]

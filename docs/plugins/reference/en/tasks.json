@@ -1972,9 +1972,9 @@
       "values": {
         "text": "The text as it is. A long one arrives in parts.",
         "bytes": "The bytes, such as those of an image.",
-        "markdown": "The text as Markdown, also from an HTML page. A long one arrives in parts.",
-        "events": "The events of a calendar.",
-        "data": "The values of a JSON, JSONL, TOML or XML response."
+        "markdown": "The text as Markdown, also from an HTML page, if the response is up to 8 MB. A long one arrives in parts.",
+        "events": "The events of a calendar of up to 8 MB.",
+        "data": "The values of a JSON, JSONL, TOML or XML response of up to 8 MB."
       }
     },
     "SentPart": {

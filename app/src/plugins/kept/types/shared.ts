@@ -195,10 +195,14 @@ export interface Filter {
   /** The id of a folder, for what is in it and in those below it. */
   readonly folder?: string;
   /**
-   * The fields that tell which document goes before the others of its group. It leaves none out.
+   * The fields that tell which document goes before the others of its group in a tree. It leaves
+   * none out, and changes nothing in docs.list, docs.search or links.getNetwork.
    */
   readonly head?: Readonly<Record<string, string | readonly string[]>>;
-  /** Any of these types, as docs.get tells each in kind. */
+  /**
+   * Any of these types: one of Tisty, one that a plugin writes, or doc for a document of none. One
+   * of another plugin's type is not taken for doc here, though docs.get tells doc as its kind.
+   */
   readonly kinds?: readonly string[];
   /** Whether only those first kept in Tisty on this computer, wherever they are now. */
   readonly madeHere?: boolean;

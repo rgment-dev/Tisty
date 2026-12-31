@@ -81,6 +81,10 @@ impl Described for ProcessesKeep {
                 "The scripts are longer than one question takes, or a file is longer than a script may be.",
             ),
             FULL,
+            (
+                Refused::Busy,
+                "The plugin is asking already, or the person has another question in front.",
+            ),
         ],
         limits: &[
             ("scripts", MOST_SCRIPTS as u64),

@@ -93,7 +93,8 @@
         "Cada respuesta trae hasta 20 entradas y 8 millones de caracteres. Para obtener lo que falta, repite la llamada con el mismo `entries` y el valor de `next` en `after`. Esta llamada puede tardar hasta 30 segundos.",
         "La página puede mostrar una imagen y reproducir un audio o un video, pero no leer sus bytes. Sí puede conocer el tamaño de lo que muestra y la duración de lo que reproduce.",
         "La página que dibuja un bloque para un documento (`picture`) no puede hacer esta llamada.",
-        "Un documento bloqueado o archivado se puede leer solo con `docs.locked`."
+        "Un documento bloqueado o archivado se puede leer solo con `docs.locked`.",
+        { "since": "1.1.0", "said": "Los 8 millones cuentan bytes, así que una letra con tilde cuenta como dos, y se miden antes de dibujar los diagramas: una respuesta puede ser más larga. Si el primer elemento ya los pasa por sí solo, llega completo." }
       ],
       "params": {
         "id": "Id del documento, tal como lo devuelve `docs.list`.",
@@ -189,7 +190,8 @@
         "too-big": "El documento superaría los 500 KB.",
         "unfit": "El documento también está escrito en un archivo fuera de Tisty, tiene una versión resumida que la persona debe aprobar, solo admite entradas o cambiaría de tipo.",
         "busy": "Otro proceso está escribiendo en el documento.",
-        "behind": "Los equipos de la persona usan versiones distintas de Tisty. No se guarda nada hasta que tengan la misma."
+        "behind": "Los equipos de la persona usan versiones distintas de Tisty. No se guarda nada hasta que tengan la misma.",
+        "full": { "since": "1.1.0", "said": "Ya hay demasiado de tu plugin esperando a la persona." }
       }
     },
     "docs.addEntry": {
@@ -278,7 +280,8 @@
         "locked": "La carpeta está bloqueada o archivada.",
         "too-big": "El documento superaría los 500 KB.",
         "unfit": "El texto declara un tipo de documento que no pertenece al plugin, o la carpeta no admite este documento.",
-        "behind": "Los equipos de la persona usan versiones distintas de Tisty. No se guarda nada hasta que tengan la misma."
+        "behind": "Los equipos de la persona usan versiones distintas de Tisty. No se guarda nada hasta que tengan la misma.",
+        "full": { "since": "1.1.0", "said": "Ya hay demasiado de tu plugin esperando a la persona." }
       }
     },
     "docs.unflag": {
@@ -712,7 +715,9 @@
         "unfit": "Un plugin no puede cambiar el encabezado de alguno de los documentos.",
         "behind": "Otro equipo puede tener algo más reciente, o todavía no se ha descargado desde él.",
         "busy": "Alguien más escribía ahí, y seguía haciéndolo después de que Tisty esperó.",
-        "too-big": "Un documento pasaría de 500 KB."
+        "too-big": "Un documento pasaría de 500 KB.",
+        "full": "Ya hay demasiado de tu plugin esperando a la persona.",
+        "failed": "Tisty no pudo escribir los documentos. Puede que alguno haya cambiado: vuelve a leerlos."
       }
     },
     "docs.move": {
@@ -736,7 +741,9 @@
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
         "locked": "Un documento está bloqueado, o la carpeta de destino está archivada.",
         "unfit": "Un documento no puede ir ahí, o quedaría dentro de un permiso que no lo alcanza donde está.",
-        "behind": "Otro equipo puede tener algo más reciente, o todavía no se ha descargado desde él."
+        "behind": "Otro equipo puede tener algo más reciente, o todavía no se ha descargado desde él.",
+        "full": "Ya hay demasiado de tu plugin esperando a la persona.",
+        "failed": "Tisty no pudo guardarlo. No se movió ninguno."
       }
     },
     "docs.createFolder": {
@@ -1759,7 +1766,7 @@
       "since": "1.1.0",
       "is": "Resultado de crear un documento o de agregarle texto.",
       "fields": {
-        "answer": "Cómo terminó.",
+        "answer": "Cómo terminó. `waiting` y `declined` solo llegan con un documento para asistentes.",
         "id": "Id del documento. Queda vacío si no se creó ninguno.",
         "print": "Huella del contenido actual, para `docs.update`. Queda vacía si no se escribió nada.",
         "entry": "En estas dos llamadas siempre es `null`.",

@@ -39,7 +39,14 @@ impl Described for LiveWatch {
                 Refused::TooBig,
                 "What it sends passes the limit, or all the pages of the answer together do.",
             ),
-            (Refused::Full, "The page watches too many things."),
+            (
+                Refused::Full,
+                "The page watches too many things, or all the pages of the plugin together do.",
+            ),
+            (
+                Refused::Busy,
+                "It kept changing while Tisty read it, or what the plugin may read changed meanwhile.",
+            ),
         ],
         limits: &[("timeoutMs", READ_WITHIN_MS)],
         ..NEXT
@@ -59,7 +66,7 @@ impl Described for LiveWatch {
 impl Described for LiveChanged {
     const TEXT: Text = Text {
         summary: "Brings what the plugin watches, the first time and each time it changes.",
-        description: "While the page has not answered one, the next ones are told together, and none is lost.",
+        description: "While the page has not answered one, the next ones are told together, and nothing is missed for being slow. One the page answers with an error is not told again, except with busy: then all of it is told again, whole, a second later. The watch ends when what there is to tell does not fit in one message.",
         who: Who::Plugin,
         result: "nothing",
         refusals: &[],

@@ -17,15 +17,17 @@
         "invalid": "Lo que envías no es lo que recibe esa llamada. `data.field` lo nombra.",
         "missing": "Lo que indica no existe o está fuera del alcance del plugin.",
         "unfit": "Esa llamada no se puede observar.",
-        "too-big": "Lo que envías pasa el límite.",
-        "full": "Hay demasiadas observaciones."
+        "too-big": "Lo que envías pasa el límite, o lo pasa la respuesta completa, con todas sus páginas.",
+        "full": "Hay demasiadas observaciones.",
+        "busy": "No dejó de cambiar mientras Tisty lo leía, o cambió lo que tu plugin puede leer. Inténtalo de nuevo en un momento."
       }
     },
     "live.changed": {
       "since": "1.1.0",
       "does": "Trae lo que tu plugin observa, la primera vez y cuando cambia.",
       "notes": [
-        "Mientras tu página no responda uno, los cambios siguientes se avisan juntos."
+        "Mientras tu página no responda uno, los cambios siguientes se avisan juntos.",
+        "Si tu página responde uno con un error, Tisty no vuelve a avisar de ese cambio. Solo con `busy` envía todo otra vez, un segundo después."
       ],
       "params": {
         "watch": "Qué observación es, con el nombre que dio `live.watch`.",

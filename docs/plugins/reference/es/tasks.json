@@ -1972,9 +1972,9 @@
       "values": {
         "text": "El texto tal cual. Si es largo, llega por partes.",
         "bytes": "Los bytes, como los de una imagen.",
-        "markdown": "El texto como Markdown, también desde una página HTML. Si es largo, llega por partes.",
-        "events": "Los eventos de un calendario.",
-        "data": "Los valores de una respuesta JSON, JSONL, TOML o XML."
+        "markdown": "El texto como Markdown, también desde una página HTML, si la respuesta tiene hasta 8 MB. Si es largo, llega por partes.",
+        "events": "Los eventos de un calendario de hasta 8 MB.",
+        "data": "Los valores de una respuesta JSON, JSONL, TOML o XML de hasta 8 MB."
       }
     },
     "SentPart": {
