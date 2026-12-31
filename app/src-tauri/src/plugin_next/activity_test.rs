@@ -217,6 +217,7 @@ impl Room {
             name: (*one).to_owned(),
             vars: BTreeMap::new(),
             answers: Vec::new(),
+            about: None,
         };
         let wanted = scripts::Wanted {
             owner: WHO.to_owned(),
