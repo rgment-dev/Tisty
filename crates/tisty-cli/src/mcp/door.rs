@@ -1,6 +1,7 @@
 pub(super) mod calling;
 pub(super) mod handed;
 pub(super) mod handing;
+pub(super) mod joined;
 pub(super) mod jsonrpc;
 pub(super) mod lenient;
 pub(super) mod masking;

@@ -12,7 +12,7 @@ use super::super::chores::propose;
 pub(in crate::mcp) use super::super::kept::merging::merge_answers;
 use super::super::looking::catch_up;
 use super::super::papers::writing::write_doc;
-use super::super::spoken::spoken;
+use super::joined::linked_writing::spoken;
 use document_calls::{doc_annotate, doc_edit, doc_edit_table, doc_organize, file_transfer};
 use task_calls::{task_edit_steps, task_note, task_resolve, task_update};
 use workspace_calls::{workspace_help, workspace_read, workspace_search};

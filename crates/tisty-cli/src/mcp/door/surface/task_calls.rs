@@ -9,10 +9,10 @@ use super::super::super::days::{DAYS, only_theirs, reschedule};
 use super::super::super::mending::{rename, reword_note, reword_step, unplan};
 use super::super::super::moving::{hung_under, list_named, move_task};
 use super::super::super::saying::{say_done, say_not_doing, say_reopen};
-use super::super::super::spoken::spoken;
 use super::super::super::{
     Refused, layered_writes, leading, opened, owning, records, step_order, task_state,
 };
+use super::super::joined::linked_writing::spoken;
 use super::super::jsonrpc::told;
 use super::arguments::{map_without, require_enum};
 use super::merge_answers;
