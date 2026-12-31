@@ -516,11 +516,11 @@ fn planned(
             Ok(Planned::Own(record.id.clone(), asked))
         }
         Method::SettingsGet => {
-            crate::plugins::kept::settings::asked(record)?;
+            crate::plugins::door::settings::asked(record)?;
             tisty_plugin::calls::read::<SettingsGet>(args)?;
             Ok(Planned::Settings(
                 Box::new(record.clone()),
-                crate::plugins::kept::settings::Named::of(state, record),
+                crate::plugins::door::settings::named(state, record),
             ))
         }
         Method::PlatformListWsl => {

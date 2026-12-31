@@ -26,19 +26,19 @@ const JUDGED: [(&str, &str); 17] = [
     ("plugins_resume", include_str!("../plugin_launch.rs")),
     (
         "plugin_settings",
-        include_str!("../plugins/kept/settings.rs"),
+        include_str!("../plugins/running/settings.rs"),
     ),
     (
         "plugin_setting_set",
-        include_str!("../plugins/kept/settings.rs"),
+        include_str!("../plugins/running/settings.rs"),
     ),
     (
         "plugin_setting_lists",
-        include_str!("../plugins/kept/settings.rs"),
+        include_str!("../plugins/running/settings.rs"),
     ),
     (
         "plugin_secret_set",
-        include_str!("../plugins/kept/settings.rs"),
+        include_str!("../plugins/running/settings.rs"),
     ),
     (
         "plugin_mirrors_kept",

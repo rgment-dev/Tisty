@@ -24,8 +24,8 @@ use crate::plugin_docs::HandAt;
 use crate::plugin_events::{self, Stands};
 use crate::plugins::door::reach::doc_within;
 use crate::plugins::kept::approved::Approved;
-use crate::plugins::kept::settings::Named;
 use crate::plugins::kept::synced::whose;
+use crate::plugins::running::settings;
 use crate::to_window::{Moved, ToWindow};
 use crate::{Session, held};
 
@@ -168,7 +168,7 @@ pub fn tells(
             let layers = plugin_events::touched(&record, written, (before, &now), states);
             let mut areas: Vec<_> = layers.into_iter().map(Layer::name).collect();
             areas.extend(judged.then_some(REACH));
-            areas.extend(Named::moved(&paths, states, &record).then_some(SETTINGS));
+            areas.extend(settings::moved(&paths, states, &record).then_some(SETTINGS));
             areas.extend(kept_moved(states, &record).then_some(STORE));
             let papers = |permission| papers_moved(&record, permission, written, states);
             areas.extend(papers(history::READ).then_some(HISTORY));
