@@ -14,13 +14,14 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
     made.method::<DocsSetFields>()?;
     made.method::<DocsMove>()?;
     made.method::<DocsCreateFolder>()?;
+    made.method::<DocsRemoveEntries>()?;
     Ok(())
 }
 
 impl Described for DocsSetFields {
     const TEXT: Text = Text {
         summary: "Changes the fields and the tags of documents, and leaves their words alone.",
-        description: "All of them, or none. The person is told once, with a way to undo it. The fields that say what a document is, such as kind, are not a plugin's to change, and tags have addTags and removeTags.",
+        description: "All of them, or none. The person is told once, with a way to undo it. The fields that say what a document is, such as kind, are not a plugin's to change, and tags have addTags and removeTags. Any change to the header of a document written for an assistant, whom it is for among them, is shown to the person first with every file it reaches, and only for a plugin let into the folder of assistants itself: then nothing of the call is written before they say yes, and there is no undo. A try says nothing of a place that is already taken, only the call itself does.",
         result: "written, or could be with try",
         refusals: &[
             DENIED,
@@ -63,7 +64,7 @@ impl Described for DocsSetFields {
 impl Described for DocsMove {
     const TEXT: Text = Text {
         summary: "Moves documents to a folder, changes their order or puts them away.",
-        description: "All of them, or none. The person is told once, with a way to undo it.",
+        description: "All of them, or none. The person is told once, with a way to undo it. One an assistant obeys goes only for a plugin let into the folder of assistants itself, and the person is shown first where it goes and who reads it there: then nothing of the call is done before they say yes, and there is no undo.",
         result: "moved",
         refusals: &[
             DENIED,
@@ -122,6 +123,54 @@ impl Described for DocsCreateFolder {
                 answer: Outcome::Done,
                 things: vec![thing(json!({ "folder": ID }))],
                 print: None,
+                review: None,
+            },
+        }]
+    }
+}
+
+impl Described for DocsRemoveEntries {
+    const TEXT: Text = Text {
+        summary: "Takes entries out of a document, one or several at once.",
+        description: "All of them, or none. Tisty asks nothing: it tells the person how many went and from which document, with a way to undo it that puts each back in its place, beside whatever was written since. A whole entry goes with its heading, and a day with the last of its pieces. No other byte of the document changes, but for the blank lines they leave behind. In a type no plugin rewrites whole, only right after a click or a key in the sheet of the plugin. docs.deleteEntry asks first.",
+        result: "removed",
+        refusals: &[
+            DENIED,
+            (
+                Refused::Invalid,
+                "One of them is not named as docs.listEntries names them, or is there twice.",
+            ),
+            (
+                Refused::Missing,
+                "There is no such document or no such entry, or it is out of the reach of the plugin.",
+            ),
+            LOCKED,
+            (
+                Refused::Changed,
+                "One of them says something else than its print names. None went.",
+            ),
+            (
+                Refused::Unfit,
+                "The document is not one whose entries a plugin may take out.",
+            ),
+            BEHIND,
+            (
+                Refused::Busy,
+                "Someone else is writing there right now, and still was after Tisty waited.",
+            ),
+        ],
+        limits: &[("itemsAtOnce", MOST_MOVED as u64)],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<Settled>> {
+        vec![Example {
+            name: "Two notes",
+            args: json!({ "id": DOC, "entries": [{ "entry": "e4k2m9x7qa", "print": "c01d" }, { "entry": "e7p1r3s5tb", "print": "a77e" }] }),
+            value: Settled {
+                answer: Outcome::Done,
+                things: vec![thing(json!({ "doc": DOC }))],
+                print: Some("b52f".to_owned()),
                 review: None,
             },
         }]

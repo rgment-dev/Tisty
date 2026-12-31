@@ -48,6 +48,7 @@ import PluginFrom from "./PluginFrom";
 import PluginHookAsking from "./PluginHookAsking";
 import ReviewAsking from "./ReviewAsking";
 import { mild, strong } from "./Rows";
+import { RunInput, RunsIn, RunTells } from "./RunBeside";
 import { useChromeOver, useRestInert } from "./restInert";
 import ScriptsAsking from "./ScriptsAsking";
 import SiteAsking from "./SiteAsking";
@@ -175,11 +176,14 @@ function Process({ asked, question }: Asking<ProcessAsked>) {
         <dd className="text-ink">
           <PathSaid at={asked.with} />
         </dd>
+        <RunsIn {...asked} />
         <dt className="text-faint">{t("pluginRunLines")}</dt>
         <dd className="text-ink">{asked.lines}</dd>
         <dt className="text-faint">{t("pluginRunSeconds")}</dt>
         <dd className="text-ink">{asked.seconds}</dd>
       </dl>
+      <RunTells {...asked} />
+      {asked.input && <RunInput text={asked.input} secret={asked.secretInInput === true} />}
       <WholeScript text={asked.script} end={end} why={why} />
       <p id={why} role="status" className="mt-2 text-[11.5px] text-faint">
         {t(seen ? "pluginRunSeen" : "pluginRunUnseen")}

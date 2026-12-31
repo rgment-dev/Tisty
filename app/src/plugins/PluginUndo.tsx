@@ -3,11 +3,11 @@ import { UNDO_FOR } from "../dropLater";
 import { fill, perCount, t } from "../locales";
 import { CornerNote, noteTitle, noteWhy } from "../ui/CornerStack";
 import { useHosted } from "./host";
-import { type Did, letGo, type Notice, undoAll, useUndoing } from "./undoing";
+import { type Did, type Done, letGo, type Notice, undoAll, useUndoing } from "./undoing";
 
 const MOST_SAID = 3;
 
-const SAID: Readonly<Record<Did, Parameters<typeof fill>[0]>> = {
+const SAID: Readonly<Record<Exclude<Did, "entries-gone">, Parameters<typeof fill>[0]>> = {
   "file-kept": "pluginDidFileKept",
   "task-changed": "pluginDidTaskChanged",
   "task-closed": "pluginDidTaskClosed",
@@ -23,6 +23,11 @@ const onSeen = (change: () => void) => {
   document.addEventListener("visibilitychange", change);
   return () => document.removeEventListener("visibilitychange", change);
 };
+
+const saidOf = ({ did, title, count = 1 }: Done) =>
+  did === "entries-gone"
+    ? perCount("pluginDidEntriesGone", count, { name: title })
+    : fill(SAID[did], title);
 
 function One({ notice, name }: Readonly<{ notice: Notice; name: string }>) {
   const { plugin, offers, at, busy, trouble } = notice;
@@ -55,8 +60,8 @@ function One({ notice, name }: Readonly<{ notice: Notice; name: string }>) {
           : perCount("pluginDidStays", all.length, { name })}
       </span>
       {trouble !== undefined && <span className={noteWhy}>{trouble}</span>}
-      {last.map(({ did, title, key }) => {
-        const said = fill(SAID[did], title);
+      {last.map(({ key, ...one }) => {
+        const said = saidOf(one);
         return (
           <span key={key} title={said} className={`${noteWhy} truncate`}>
             {said}

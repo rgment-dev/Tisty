@@ -686,6 +686,65 @@ fn a_name_let_go_leaves_no_copy_here() {
 }
 
 #[test]
+fn a_script_goes_with_what_the_store_says_was_deleted_for_good_and_with_nothing_else() {
+    use tisty_core::api::programs::scripts::{self, Manner, State as Stands, Wanted};
+    let room = Room::new();
+    let record = board(BOTH);
+    let (task, folder) = (room.task(), room.folder());
+    let ((doc, file), (free, _)) = (room.doc(), room.doc());
+    let paths = held(&room.session).paths.clone();
+    let home = paths.plugins();
+    let hung = |name: &str, of: Value| {
+        let of: Thing = serde_json::from_value(of).unwrap();
+        let wanted = Wanted {
+            owner: record.id.clone(),
+            name: format!("{name}.sh"),
+            script: "true".to_owned(),
+            place: None,
+            distro: None,
+            seconds: 30,
+            manner: Manner {
+                of: Some(hung(&held(&room.session).state, &record, &of).unwrap()),
+                ..Manner::default()
+            },
+        };
+        scripts::approve(&home, &wanted, Timestamp::now()).unwrap();
+    };
+    hung("doc", json!({ "doc": file }));
+    hung("folder", json!({ "folder": folder }));
+    hung("task", json!({ "task": task }));
+    let followed = || -> Vec<(String, bool)> {
+        let state = tisty_core::cache::summarised(&paths.store(), paths.cache()).unwrap();
+        scripts::follow(&home, &state);
+        let all = scripts::standing(&home, &record.id).into_iter();
+        all.map(|one| (one.name, one.state == Stands::Away))
+            .collect()
+    };
+    let left = |all: &[(&str, bool)]| -> Vec<(String, bool)> {
+        let named = |(name, away): &(&str, bool)| (format!("{name}.sh"), *away);
+        all.iter().map(named).collect()
+    };
+
+    let all = left(&[("doc", false), ("folder", false), ("task", false)]);
+    assert_eq!(followed(), all);
+    let trash = |id| Op::DocTrash { id, with: None };
+    room.commit(trash(free));
+    assert_eq!(followed(), all);
+    room.commit(trash(doc));
+    let away = left(&[("doc", true), ("folder", false), ("task", false)]);
+    assert_eq!(followed(), away);
+    room.commit(Op::DocRestore { id: doc });
+    assert_eq!(followed(), all);
+    room.commit(Op::TaskDelete { id: task });
+    room.commit(Op::FolderDelete { id: folder });
+    room.commit(trash(doc));
+    assert_eq!(followed(), left(&[("doc", true)]));
+    let thrown = held(&room.session).state.trash[&doc].at;
+    room.commit(Op::DocPurge { id: doc, thrown });
+    assert_eq!(followed(), []);
+}
+
+#[test]
 fn what_one_that_talked_sends_marks_whoever_reads_it_where_it_never_did() {
     let (here, there) = (Room::new(), Room::new());
     let both = plugin("board-that-talked", BOTH);

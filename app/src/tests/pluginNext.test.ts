@@ -9,7 +9,7 @@ const { call, doors } = vi.hoisted(() => ({
     "files.add": { any: ["files.add"], does: "writes" },
     "tasks.close": { any: ["tasks.close"], does: "writes" },
     "places.ask": { any: ["files.read"], does: "asks" },
-    "network.signIn": { any: ["network.accounts"], does: "asks" },
+    "nobody.asks": { any: ["nobody.asks"], does: "asks" },
   },
 }));
 vi.mock("../api/plugins", () => ({
@@ -71,14 +71,15 @@ describe("the calls of the next minor", () => {
   });
 
   it("are not there while Tisty does not answer them, whatever their family says", async () => {
-    expect(Object.keys(asked())).toEqual(["places.ask"]);
+    const since = ["docs.create", "docs.append"];
+    expect(Object.keys(asked()).filter((name) => !since.includes(name))).toEqual(["places.ask"]);
     await expect(answerTo("files.read", ["files.read"])).resolves.toMatchObject({
       error: { message: "unknown" },
     });
   });
 
   it("never reach Rust when they ask the person and no window of theirs does", async () => {
-    await expect(answerTo("network.signIn", ["network.accounts"])).resolves.toMatchObject({
+    await expect(answerTo("nobody.asks", ["nobody.asks"])).resolves.toMatchObject({
       error: { message: "unknown" },
     });
     expect(call).not.toHaveBeenCalled();
@@ -94,7 +95,7 @@ describe("the calls of the next minor", () => {
     await answerTo("tasks.close", ["tasks.close"], gesture);
     expect(call.mock.calls).toEqual([
       ["acme", "files.add", {}, "token"],
-      ["acme", "tasks.close", {}, "token", "pressed"],
+      ["acme", "tasks.close", {}, "token", { kind: "pressed" }],
       ["acme", "tasks.close", {}, "token"],
     ]);
   });
@@ -114,7 +115,7 @@ describe("the calls of the next minor", () => {
     expect(call.mock.calls).toEqual([
       ["acme", "tasks.close", {}, "token"],
       ["acme", "tasks.close", {}, "token"],
-      ["acme", "tasks.close", {}, "token", "pressed"],
+      ["acme", "tasks.close", {}, "token", { kind: "pressed" }],
     ]);
   });
 

@@ -39,6 +39,7 @@ impl Room {
             paused: false,
             partly: false,
             born: Finish::default(),
+            comes: None,
             shaped: None,
             plain: false,
             part: None,

@@ -53,6 +53,8 @@ pub mod git_reading;
 pub mod guiding;
 pub mod helping;
 pub mod hook_signals;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod hooks_earlier;
 pub mod hooks_foreseen;
 pub mod hooks_found;
 pub mod hooks_original;

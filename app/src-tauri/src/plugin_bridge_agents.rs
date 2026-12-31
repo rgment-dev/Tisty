@@ -1,5 +1,9 @@
 use std::sync::Mutex;
 
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::bridge::Method;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::calls::Fault;
 use tisty_plugin::record::Installed;
 
 use super::words::Words;
@@ -44,6 +48,32 @@ pub async fn plugin_agents_write(
         crate::plugin_agents::write::said_yes(session, record, &ticket).map(|done| (true, done))
     })
     .await
+}
+
+/// What the person is shown of a call over documents before it writes: the window alone gets it, and the plugin that
+/// made the call was only refused.
+#[cfg(tisty_flag = "plugin_api_next")]
+#[tauri::command]
+pub async fn plugin_docs_shown(
+    app: tauri::AppHandle,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    method: String,
+    args: serde_json::Value,
+) -> Result<serde_json::Value, Fault> {
+    use tauri::Manager;
+    let record = approved.record(&id).ok_or(Refused::Stopped)?;
+    let method = Method::named(&method).ok_or(Refused::Unknown)?;
+    super::admitted(&record, method)?;
+    let looked = tauri::async_runtime::spawn_blocking(move || {
+        let _asked = crate::UNFINISHED.after();
+        let session = app.state::<Mutex<Session>>();
+        crate::plugin_agents::write::shown(&session, &record, method, &args)
+    });
+    looked
+        .await
+        .map_err(|_| Refused::Failed)?
+        .map_err(super::why::told_out)
 }
 
 pub(crate) fn undone(why: Refused) -> &'static str {

@@ -4,7 +4,7 @@ use std::path::Path;
 
 use super::round::{agreed, foresee, looked};
 use super::waiting::found_late;
-use super::{Act, Answer, Book, Foreseen, Side, Thing, Why};
+use super::{Act, Answer, Book, Foreseen, Side, Thing, Why, came};
 use crate::linked::printed;
 use crate::pieces;
 
@@ -25,6 +25,11 @@ pub fn sides(book: &Book, one: &Thing, seen: &Foreseen) -> Option<Sides> {
         return None;
     }
     let there = looked(one).ok()??;
+    if let Some(comes) = one.comes {
+        let both = came::sides(one, comes, &there)?;
+        let same = Some(printed(&both.here)) == seen.here && Some(printed(&there)) == seen.there;
+        return same.then_some(both);
+    }
     let (_, finish) = agreed(book, one, Some(&there));
     let here = one.form.written(one.words, finish).ok()?;
     let same = |words: &[u8], print: &Option<String>| Some(printed(words)) == *print;

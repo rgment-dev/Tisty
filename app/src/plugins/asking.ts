@@ -15,6 +15,7 @@ import type { MirrorsShown, MirrorUndone } from "../api/pluginMirrors";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { PlaceOffer, PlacesShown } from "../api/pluginPlaces";
 import type { ScriptShown } from "../api/pluginScripts";
+import type { RunWorks } from "../api/plugins";
 import type { ReviewShown } from "../api/reviews";
 import { BridgeRefusal } from "./bridge";
 import type { ReviewLeaning } from "./next/types";
@@ -123,7 +124,7 @@ export interface WriteAsked {
 }
 
 // A script to run once on this computer, whole.
-export interface ProcessAsked {
+export interface ProcessAsked extends RunWorks {
   readonly kind: "process";
   readonly plugin: string;
   readonly name: string;
@@ -134,6 +135,9 @@ export interface ProcessAsked {
   readonly seconds: number;
   // Set for a hook the person tries: it is a script of theirs, run here or in a WSL distribution.
   readonly hook?: { readonly distro: string | null };
+  // What it reads from its standard input.
+  readonly input?: string | null;
+  readonly secretInInput?: boolean;
 }
 
 /** Scripts that other programs may run from then on, whenever they want. */
@@ -180,7 +184,14 @@ export interface AgentsAsked {
     | "replaces"
     | "heads"
     | "retimes"
-    | "gives";
+    | "gives"
+    | "words"
+    | "goesHere"
+    | "goesAll"
+    | "goesOut"
+    | "founds"
+    | "foundsHook"
+    | "adds";
   readonly title: string | null;
   // Every skill it gives at once; none for any other change, which names its own in title.
   readonly titles: readonly string[];
@@ -193,7 +204,11 @@ export interface AgentsAsked {
   // Whether the other computers take the change too.
   readonly everywhere: boolean;
   readonly rule: Omit<WriteAsked, "kind" | "plugin"> | null;
+  // The headers of each document a call would change, as they are and as they would be.
+  readonly docs?: readonly Omit<WriteAsked, "kind" | "plugin">[];
   readonly files: readonly ({ readonly assistant: string } & Omit<WriteAsked, "kind" | "plugin">)[];
+  // It talks or talked with an agent, so what it asks may come from one.
+  readonly talks?: boolean;
 }
 
 // Why an agent the hook names does not take it.

@@ -89,6 +89,7 @@ impl Room {
             },
             short: Ways::default(),
             asks: Ways::default(),
+            short: Ways::default(),
             others: false,
             elsewhere: false,
             first: false,
@@ -97,6 +98,7 @@ impl Room {
             born: Default::default(),
             plain: false,
             part: None,
+            comes: None,
             shaped: None,
         };
         let home = self.paths.mirrors();

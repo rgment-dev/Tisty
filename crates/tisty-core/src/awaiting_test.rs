@@ -1436,7 +1436,7 @@ fn a_file_whose_id_is_not_written_the_one_way_is_ignored() {
 
     assert_eq!(shelf.cards().unwrap(), Vec::new());
     assert_eq!(shelf.undecided(&by).unwrap(), 0);
-    assert_eq!(shelf.disowned(&by).unwrap(), 0);
+    assert_eq!(shelf.left_by(&by).unwrap(), 0);
     assert_eq!(shelf.swept(at(0), |_| true).unwrap(), 0);
     assert_eq!(files_in(&shelf).len(), 4);
 }

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { call, gone, read, doors } = vi.hoisted(() => ({
   call: vi.fn(),
-  read: vi.fn(async (..._: string[]) => undefined),
+  read: vi.fn(async (..._: unknown[]) => undefined),
   gone: vi.fn(async (_: string) => undefined),
   doors: {
     "drafts.hold": { any: ["docs.write"], does: "writes" },
@@ -63,7 +63,9 @@ describe("the words a page holds", () => {
     await one.methods["drafts.hold"].run({ to: TO, text: "one" });
     await other.methods["drafts.hold"].run({ to: TO, text: "one" });
 
-    expect(Object.keys(one.methods).sort()).toEqual(["docs.get", ...Object.keys(doors)].sort());
+    expect(Object.keys(one.methods).sort()).toEqual(
+      ["docs.get", "docs.listEntries", ...Object.keys(doors)].sort(),
+    );
     expect(pageOf(0)).toMatch(/^[0-9a-f]{32}$/);
     expect(pageOf(1)).toBe(pageOf(0));
     expect(pageOf(2)).not.toBe(pageOf(0));
@@ -135,7 +137,8 @@ describe("the words a page holds", () => {
   it("carry the hand of the person once for each thing they pressed in a sheet", async () => {
     const methods: Record<string, Method> = { ...reads("acme") };
     const gesture = oneGesture();
-    typedIn(methods, "acme/board", gesture);
+    const at = { kind: "acme/board", doc: "d1" };
+    typedIn(methods, at, gesture);
     const page = holdsWords("acme", { methods });
     const hold = async (method: string) => {
       const { hand, run } = page.methods[method];
@@ -147,13 +150,13 @@ describe("the words a page holds", () => {
     await hold("drafts.hold");
     await hold("drafts.hold");
     await hold("drafts.save");
-    expect(hands()).toEqual([undefined, "acme/board", undefined, undefined]);
+    expect(hands()).toEqual([undefined, at, undefined, undefined]);
 
     gesture.made();
     call.mockRejectedValueOnce({ code: 2, message: "busy" });
     await expect(hold("drafts.hold")).rejects.toMatchObject({ code: "busy" });
     await hold("drafts.hold");
-    expect(hands().slice(4)).toEqual(["acme/board", "acme/board"]);
+    expect(hands().slice(4)).toEqual([at, at]);
   });
 
   it("go on from what the page is given again, once it holds any", async () => {
@@ -177,11 +180,29 @@ describe("the words a page holds", () => {
       await bridge.call("live.changed", { watch: "w", kind: "whole", value });
 
     expect(read.mock.calls).toEqual([
-      ["acme", pageOf(1), "p"],
-      ["acme", pageOf(1), "p"],
+      ["acme", pageOf(1), ["p"]],
+      ["acme", pageOf(1), ["p"]],
     ]);
     expect(told).toHaveBeenCalledTimes(5);
     expect(told).toHaveBeenCalledWith("live.changed", expect.anything(), 5);
+  });
+
+  it("go on from the entries the page is given again, and not from the print of their list", async () => {
+    const pieces = [{ entry: "e2", print: "piece" }];
+    const cut = { entry: "e4", print: "part", text: { text: "on", cut: true } };
+    const items = [
+      { entry: "e1", print: "entry", pieces },
+      { entry: "e3", print: "some", pieces: [...pieces, cut] },
+    ];
+    const list = { items, next: null, print: "whole" };
+    call.mockImplementation(async (_, name) =>
+      name === "docs.listEntries" ? list : card("a", "one"),
+    );
+    const page = holdsWords("acme", { methods: reads("acme") });
+    await page.methods["drafts.hold"].run({ to: TO, text: "one" });
+    await page.methods["docs.listEntries"].run({ id: "d1" });
+
+    expect(read.mock.calls).toEqual([["acme", pageOf(0), ["entry", "piece", "piece"]]]);
   });
 
   it("reach the page as Rust refused them", async () => {

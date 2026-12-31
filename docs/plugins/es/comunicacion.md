@@ -70,7 +70,7 @@ Algunas llamadas, como `linked.propose` o `processes.run`, abren una ventana de 
 
 - Haz la llamada en el segundo siguiente a un clic o una tecla en la vista. La mayoría se admite también mientras se ejecuta un comando del plugin: la referencia lo indica. En cualquier otro caso, Tisty la rechaza con `denied`.
 - Si la persona no acepta, la llamada responde `declined`. No es un error. La excepción es `permissions.ask`, que devuelve los permisos que siguen sin autorizar.
-- Si la persona rechaza un cambio en un archivo, un cambio en sus agentes o un script, Tisty no vuelve a preguntar por ese mismo. Después de tres rechazos seguidos, responde `declined` sin preguntar hasta que se reinicie Tisty.
+- Si la persona rechaza un cambio en un archivo, un cambio en sus agentes o un script, Tisty no vuelve a preguntar por ese mismo. Después de tres rechazos seguidos, responde `declined` sin preguntar. Las dos cuentas empiezan de nuevo cuando la persona ejecuta un comando del plugin desde Tisty y cuando Tisty se reinicia.
 
 ## Manejar un error
 

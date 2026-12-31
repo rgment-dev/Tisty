@@ -27,12 +27,17 @@ pub enum Did {
     DocMoved,
     DocArchived,
     FolderMade,
+    /// Entries taken out of that document.
+    EntriesGone,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Done {
     pub did: Did,
     pub title: String,
+    /// How many, of what comes by several at once.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub count: Option<usize>,
 }
 
 impl Done {
@@ -44,6 +49,15 @@ impl Done {
         Self {
             did,
             title: as_seen(title),
+            count: None,
+        }
+    }
+
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub fn several(self, count: usize) -> Self {
+        Self {
+            count: Some(count),
+            ..self
         }
     }
 }

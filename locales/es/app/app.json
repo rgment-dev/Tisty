@@ -3723,6 +3723,7 @@
   "gone": "Eso ya no está aquí.",
   "denied": "Ese complemento no tiene permiso para hacerlo.",
   "stopped": "El complemento se detuvo antes de terminar.",
+  "earlierChanged": "Este script cambió desde que se mostró. No se quitó: míralo otra vez.",
   "busy": "Tisty sigue con otra petición igual. Espera a que termine.",
   "failed": "No funcionó. Inténtalo de nuevo.",
   "invalid": "Tisty no entendió esa petición.",

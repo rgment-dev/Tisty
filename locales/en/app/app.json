@@ -3723,6 +3723,7 @@
   "gone": "That is no longer here.",
   "denied": "That plugin is not allowed to do this.",
   "stopped": "The plugin closed before it finished.",
+  "earlierChanged": "This script changed since it was shown. It was not taken back: look at it again.",
   "busy": "Tisty is still on another one like it. Wait for it to end.",
   "failed": "That did not work. Try again.",
   "invalid": "Tisty could not make sense of that request.",

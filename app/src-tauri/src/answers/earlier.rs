@@ -241,11 +241,22 @@ pub fn put_back(session: &mut Session, id: &str, was: &str) -> Answer<docs::Doc>
 pub fn returned(
     session: &mut Session,
     id: &str,
+    coming: Returning,
+    kept: impl for<'a> FnOnce(history::Writer<'a>) -> history::Writer<'a>,
+) -> Answer<docs::Doc> {
+    returned_as(session, id, coming, true, kept)
+}
+
+/// `approved` says whether the person ever said yes to what comes back: a plugin may have written it.
+pub fn returned_as(
+    session: &mut Session,
+    id: &str,
     Returning {
         now,
         will: was,
         task,
     }: Returning,
+    approved: bool,
     kept: impl for<'a> FnOnce(history::Writer<'a>) -> history::Writer<'a>,
 ) -> Answer<docs::Doc> {
     let root = session.paths.docs();
@@ -275,7 +286,10 @@ pub fn returned(
     let title = docs::titled(&whole);
     let book = book_of(session, id, &title);
     let hand = signing(&session.state);
-    session.retell_written(id, &whole, hand);
+    match approved {
+        true => session.retell_written(id, &whole, hand),
+        false => session.retell(id, &whole, hand),
+    };
     let docs = session.paths.docs();
     named_anew(session, &docs, book, id, &title);
     if let Some(task) = &task {

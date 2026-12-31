@@ -41,11 +41,31 @@ impl Described for NoticesShow {
     }
 }
 
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const RUNS: &str = "They read it whole every time, and a yes is never remembered. It reads no input and runs in an empty folder of its own. When it ends, or the plugin or Tisty does, Tisty ends what it started too, but for what steps out on purpose.";
+#[cfg(tisty_flag = "plugin_api_next")]
+const RUNS: &str = "They read it whole every time, with what it is sent and the folder it works in, and a yes is never remembered. When it ends, or the plugin or Tisty does, Tisty ends what it started too, but for what steps out on purpose. A password or a key in what it is sent is told to the person, who decides, and never to the plugin.";
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const NOT_RUN: &str =
+    "This computer has nothing that runs that kind of script. It is told before anyone is asked.";
+#[cfg(tisty_flag = "plugin_api_next")]
+const NOT_RUN: &str = "This computer has nothing that runs that kind of script, or the person gave no folder under that name, or it is not there now. It is told before anyone is asked.";
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const TOO_BIG: &str = "The script passes 64 KB.";
+#[cfg(tisty_flag = "plugin_api_next")]
+const TOO_BIG: &str = "The script passes 64 KB, or what it is sent passes 1 MB.";
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const UNFIT: &str = "The script holds a password or a key Tisty knows, or ends a line in a way the person would not see.";
+#[cfg(tisty_flag = "plugin_api_next")]
+const UNFIT: &str = "The script holds a password or a key Tisty knows, or ends a line in a way the person would not see; or its place is no folder, or its Linux distribution runs no script of that kind.";
+
 impl Described for ProcessesRun {
     const ASKS_THE_PERSON: bool = true;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    const MAY: &'static [&'static str] = &["platform.wsl"];
     const TEXT: Words = Words {
         summary: "Asks the person to run a script once on this computer.",
-        description: "They read it whole every time, and a yes is never remembered. It reads no input and runs in an empty folder of its own. When it ends, or the plugin or Tisty does, Tisty ends what it started too, but for what steps out on purpose.",
+        description: RUNS,
         who: Who::Window,
         since: "1.0",
         result: "ended",
@@ -58,19 +78,32 @@ impl Described for ProcessesRun {
                 Refused::Invalid,
                 "The name is not one a script can have, the script is empty, or the time is out of its limits.",
             ),
+            (Refused::Missing, NOT_RUN),
+            (Refused::TooBig, TOO_BIG),
+            (Refused::Unfit, UNFIT),
+            #[cfg(tisty_flag = "plugin_api_next")]
             (
-                Refused::Missing,
-                "This computer has nothing that runs that kind of script. It is told before anyone is asked.",
+                Refused::Barred,
+                "The system does not let Tisty into that folder.",
             ),
-            (Refused::TooBig, "The script passes 64 KB."),
+            #[cfg(tisty_flag = "plugin_api_next")]
             (
-                Refused::Unfit,
-                "The script holds a password or a key Tisty knows, or ends a line in a way the person would not see.",
+                Refused::Changed,
+                "That folder leads somewhere else now, or the person took it back before the script began.",
+            ),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            (
+                Refused::NotRunning,
+                "That folder is inside a Linux distribution that is not running.",
             ),
         ],
         limits: &[
             ("scriptBytes", SCRIPT_AT_MOST as u64),
             ("runMs", LONGEST_RUN_MS),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            ("inputBytes", RUN_CARRIES as u64),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            ("outputBytes", RUN_CARRIES as u64),
         ],
     };
 
@@ -88,6 +121,36 @@ impl Described for ProcessesRun {
                     }),
                     timed_out: false,
                     took_ms: Some(8_412),
+                    #[cfg(tisty_flag = "plugin_api_next")]
+                    output: None,
+                    #[cfg(tisty_flag = "plugin_api_next")]
+                    veiled: 0,
+                },
+            },
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Example {
+                name: "One that is sent something in a folder of the person's, and answers",
+                args: json!({
+                    "name": "count.sh",
+                    "script": "wc -l\n",
+                    "input": "milk\nbread\n",
+                    "output": true,
+                    "place": "archive",
+                }),
+                value: ProcessEnded {
+                    answer: Answer::Done,
+                    code: Some(0),
+                    error: Some(Body {
+                        text: String::new(),
+                        cut: false,
+                    }),
+                    timed_out: false,
+                    took_ms: Some(31),
+                    output: Some(ProcessOutput {
+                        text: "2\n".to_owned(),
+                        cut: false,
+                    }),
+                    veiled: 0,
                 },
             },
             Example {
@@ -99,6 +162,10 @@ impl Described for ProcessesRun {
                     error: None,
                     timed_out: false,
                     took_ms: None,
+                    #[cfg(tisty_flag = "plugin_api_next")]
+                    output: None,
+                    #[cfg(tisty_flag = "plugin_api_next")]
+                    veiled: 0,
                 },
             },
         ]

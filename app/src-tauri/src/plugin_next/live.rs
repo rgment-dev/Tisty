@@ -22,6 +22,7 @@ use super::{Asked, history, reviews};
 use crate::plugin_bridge::{
     Approved, Calls, answered, caught_up, doc_within, lacks, patience, until_free,
 };
+use crate::plugin_docs::HandAt;
 use crate::plugin_events::{self, Stands};
 use crate::plugin_settings::Named;
 use crate::plugin_synced::whose;
@@ -432,7 +433,7 @@ pub async fn plugin_watched(
 }
 
 /// Nobody pressed for it, the first time or any other: a page watches, and Tisty reads.
-fn by_itself(method: Method, args: &Value) -> (Method, &Value, Option<&str>) {
+fn by_itself(method: Method, args: &Value) -> (Method, &Value, Option<&HandAt>) {
     (method, args, None)
 }
 

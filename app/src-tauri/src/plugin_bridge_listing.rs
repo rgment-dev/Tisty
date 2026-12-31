@@ -8,7 +8,7 @@ use std::time::Instant;
 use serde_json::Value;
 use tisty_core::api::documents::selecting::{Selected, Selection, Sight};
 use tisty_core::api::syncing::holes;
-use tisty_core::model::{DocId, Kept};
+use tisty_core::model::{DocId, FolderId, Kept};
 use tisty_core::text::{folded, terms};
 use tisty_core::{DeviceId, Paths, State};
 use tisty_plugin::bridge::Method;
@@ -18,6 +18,7 @@ use tisty_plugin::calls::things::{FieldsRead, Filter};
 use tisty_plugin::calls::{Fault, read};
 use tisty_plugin::record::Installed;
 
+use super::folders::folder_known;
 use super::{MOST_ITEMS, Refused, doc_card, doc_named, doc_reached, fields, json, search};
 use crate::plugin_next::selected::selection;
 use crate::{Session, held};
@@ -120,7 +121,15 @@ impl<'a> Desk<'a> {
             .0
             .map(|one| one.as_str().parse().map_err(|_| Fault::invalid("after")))
             .transpose()?;
-        let folder = folder.0.map(|one| one.0.to_string());
+        let folder = folder.0.map(|one| one.0);
+        if folder.is_some_and(|at| !self.sees(at)) {
+            return Ok(Planned::Ready(json(&DocsListed {
+                items: Vec::new(),
+                next: None,
+                apart: Vec::new(),
+            })?));
+        }
+        let folder = folder.map(|at| at.to_string());
         let going = |kept: &Kept| {
             after.is_none_or(|at| kept.id > at)
                 && folder
@@ -222,6 +231,10 @@ impl<'a> Desk<'a> {
             Some(kept.id)
         };
         let judges = every.is_some();
+        let within = every.as_ref().and_then(|one| one.folder.0.as_ref());
+        if within.is_some_and(|at| !self.sees(at.0)) {
+            return Ok(Selected::default());
+        }
         let wanted = match every {
             Some(every) => match selection(*every, &finds, "every") {
                 Err(fault) if fault.why == Refused::Missing => return Ok(Selected::default()),
@@ -234,9 +247,7 @@ impl<'a> Desk<'a> {
             !(self.stopped)() && (Some(kept.id) == wanted.parent || going(kept)) && reached(kept)
         };
         // Tisty's own index of the headers, asked for only when one is to be judged. Without it each is read from its file.
-        let index = judges
-            .then(|| crate::session::index_of(self.paths))
-            .flatten();
+        let index = judges.then(|| Session::index_of(self.paths)).flatten();
         Ok(wanted.over(&Sight {
             state: self.state,
             root: &self.paths.docs(),
@@ -244,6 +255,11 @@ impl<'a> Desk<'a> {
             computer: self.computer,
             reaches: &reaches,
         }))
+    }
+
+    /// Whether the plugin knows of that folder: one above those it reads is answered as one that is not there.
+    fn sees(&self, at: FolderId) -> bool {
+        folder_known(self.state, self.record, tisty_plugin::bridge::READ, at)
     }
 
     fn above(&self, kept: &Kept) -> Option<DocAbove> {

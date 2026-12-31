@@ -59,6 +59,13 @@ describe("the notice of what a plugin did", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("says how many entries went and from which document", () => {
+    render(<PluginUndo />);
+    const done = [{ did: "entries-gone", title: "Ideas", count: 3 }] as const;
+    act(() => offered({ plugin: "album", ticket: "T1", done }));
+    expect(text()).toContain(perCount("pluginDidEntriesGone", 3, { name: "Ideas" }));
+  });
+
   it("grows into one, and undoes the last thing first", async () => {
     render(<PluginUndo />);
     for (const nth of [1, 2, 3, 4, 5]) offer(`T${nth}`, `photo ${nth}`);

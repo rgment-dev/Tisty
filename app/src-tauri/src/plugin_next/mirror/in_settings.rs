@@ -52,6 +52,8 @@ pub struct KeptMirror {
 pub struct KeptWhat {
     pub way: MirrorWay,
     pub of: ShownOf,
+    /// It brings the files of its places, and `of` says nothing.
+    pub comes: bool,
     /// Nothing while none is looked for, as with the plugin off or its folder not here.
     pub docs: Option<usize>,
     pub places: Vec<KeptPlace>,
@@ -132,6 +134,7 @@ fn kept(
             what: union.map(|union| KeptWhat {
                 way: way(union.ways),
                 of: of(state, union),
+                comes: union.comes,
                 docs: looks(&laid, &name, union).then(|| laid.docs_of(&name)),
                 places: places(union, given),
             }),

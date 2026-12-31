@@ -260,6 +260,7 @@ fn a_version_only_a_name_keeps_is_compared() {
         version: None,
         at: jiff::Timestamp::from_second(1_800_000_000).unwrap(),
         room: u64::MAX,
+        blind: false,
     };
     crate::history::named::keep(&docs, data, DOC, &ask).unwrap();
     crate::docs::write(&docs, DOC, TRES).unwrap();

@@ -195,7 +195,7 @@ pub struct ReviewShown {
     /// The name of the plugin it comes from, or its id when that very one is not here.
     by: String,
     /// Which one that is and who answers for it, while it is here.
-    from: Option<From>,
+    from: Option<Origin>,
     /// What the document is called now, or what the new one would be.
     title: String,
     /// The folder something new would go in.
@@ -216,7 +216,7 @@ pub struct ReviewShown {
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
-struct From {
+struct Origin {
     id: String,
     provenance: &'static str,
 }
@@ -229,13 +229,13 @@ pub(super) enum Proposer<'a> {
     Gone,
 }
 
-impl<'a> std::convert::From<Option<&'a Installed>> for Proposer<'a> {
+impl<'a> From<Option<&'a Installed>> for Proposer<'a> {
     fn from(one: Option<&'a Installed>) -> Self {
         one.map_or(Self::Gone, Self::On)
     }
 }
 
-impl<'a> std::convert::From<Option<&'a (Installed, bool)>> for Proposer<'a> {
+impl<'a> From<Option<&'a (Installed, bool)>> for Proposer<'a> {
     fn from(one: Option<&'a (Installed, bool)>) -> Self {
         match one {
             Some((record, true)) => Self::On(record),
@@ -500,7 +500,7 @@ fn shown<'a>(
     Ok(ReviewShown {
         review: awaiting::Name::Proposed(id).to_string(),
         by: named_here(by, &proposal.card),
-        from: by.record().map(|record| From {
+        from: by.record().map(|record| Origin {
             id: record.id.clone(),
             provenance: provenance_name(record.provenance),
         }),
@@ -574,7 +574,7 @@ fn taken<'a>(
         let file = site.kept.map(|kept| kept.file.clone());
         (lands, file, site.folder, site.now)
     };
-    let from = Whence::by(Way::Approved).talking(record.is_some_and(converses));
+    let from = Whence::by(Way::Approved).talking(by.record().is_some_and(converses));
     let stirred = now.words_from(from, |now| match file {
         Some(file) => {
             let text = lands.text;

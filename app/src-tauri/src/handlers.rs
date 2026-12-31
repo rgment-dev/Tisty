@@ -155,6 +155,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_bridge::agents::plugin_linked_yes,
         plugin_bridge::agents::plugin_agents_yes,
         plugin_bridge::agents::plugin_agents_write,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        plugin_bridge::agents::plugin_docs_shown,
         plugin_bridge::agents::plugin_agents_hook,
         plugin_bridge::agents::plugin_agents_entry,
         plugin_bridge::process::plugin_agents_try,
@@ -200,6 +202,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_items::plugin_items_forget,
         plugin_items::plugin_items_unlabel,
         plugin_items::plugin_sees,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::bars::plugin_bars_met,
         plugin_media::plugin_media,
         plugin_bridge::aimed::plugin_cites,
         plugin_bridge::aimed::plugin_follow,
@@ -228,6 +232,12 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         crate::plugin_next::scripts::plugin_scripts_off,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::scripts::plugin_scripts_yes,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::earlier::plugin_earlier,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::earlier::plugin_earlier_look,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::earlier::plugin_earlier_yes,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::scripts::plugin_script_forget,
         #[cfg(tisty_flag = "plugin_api_next")]

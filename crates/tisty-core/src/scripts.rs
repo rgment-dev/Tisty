@@ -1,5 +1,6 @@
 //! Scripts the person approved once: which one, where it runs and for how long. It knows neither who wants it nor what for.
 
+use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -22,10 +23,10 @@ mod shells;
 mod standing;
 
 pub use calling::{MARKS, known_agent, marked_agent};
-pub use distro::Distro;
+pub use distro::{Distro, leads_into};
 pub use manner::{Line, Manner};
 pub use shells::{Written, written as written_for_shells};
-pub use standing::{Standing, State, earlier, standing};
+pub use standing::{Earlier, Standing, State, earlier, standing};
 
 const FOLDER: &str = "addon-scripts";
 const ROOMS: &str = "script-runs";
@@ -86,10 +87,18 @@ impl Place {
         }
     }
 
+    pub fn real(&self) -> &Path {
+        &self.real
+    }
+
     // One in a distro is looked at there as it starts: from here it would start the distro only to look.
     fn stands(&self) -> bool {
+        let link = |at: &Path| std::fs::read_link(at).ok();
+        // It was on this computer when it was approved, and a link has led into a distro since.
+        let led = || !self.on_a_distros_share() && leads_into(&self.at, &link).is_some();
         self.in_a_distro
-            || std::fs::canonicalize(&self.at).is_ok_and(|now| now == self.real && now.is_dir())
+            || !led()
+                && std::fs::canonicalize(&self.at).is_ok_and(|now| now == self.real && now.is_dir())
     }
 }
 
@@ -152,6 +161,9 @@ pub struct Approval {
     pub at: jiff::Timestamp,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rest: Option<Rest>,
+    /// What it hangs from is in the trash: it goes on once that is back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub away: bool,
     #[serde(default, skip_serializing_if = "Manner::plain")]
     pub manner: Manner,
 }
@@ -178,6 +190,7 @@ impl Approval {
                 name: String::new(),
                 vars: Default::default(),
                 answers: Vec::new(),
+                about: None,
             }),
             None => None,
             Some(name) => self
@@ -339,6 +352,7 @@ fn approved(wanted: &Wanted, at: jiff::Timestamp) -> Approval {
         seconds: wanted.seconds,
         at,
         rest: None,
+        away: false,
         manner: wanted.manner.clone(),
     }
 }
@@ -356,6 +370,7 @@ pub fn approve_all(
     at: jiff::Timestamp,
 ) -> Result<Vec<Approval>, Unfit> {
     wanted.iter().try_for_each(fits)?;
+    let _alone = alone();
     let all: Vec<Approval> = wanted.iter().map(|one| approved(one, at)).collect();
     for (one, approval) in wanted.iter().zip(&all) {
         let folder = folder(home, &one.owner);
@@ -495,13 +510,86 @@ fn leaves(folder: &Path) -> impl Iterator<Item = String> {
         .filter_map(|at| Some(at.file_name()?.to_str()?.to_ascii_lowercase()))
 }
 
+/// Takes back what hangs from something deleted for good, and stops what hangs from something in the trash while it is
+/// there. What this state knows nothing of stays as it is: the store may not be whole here yet.
+pub fn follow(home: &Path, state: &crate::state::State) {
+    for owner in owners(home) {
+        for name in names(home, &owner) {
+            let _alone = alone();
+            let Kept::Here(mut one) = kept(home, &owner, &name) else {
+                continue;
+            };
+            let Some(of) = &one.manner.of else {
+                continue;
+            };
+            let Some(id) = of.anchor() else {
+                continue;
+            };
+            let away = state.trash.contains_key(&id);
+            let known = away || state.thing_stands(of);
+            if state.is_erased(id) {
+                let _ = forgotten(home, &owner, &name);
+            } else if known && away != one.away {
+                one.away = away;
+                let _ = written(home, &one);
+            }
+        }
+    }
+}
+
+/// Stops every script of this owner whose folder is no longer one the person lets it work in. Given again, it takes a
+/// new yes.
+pub fn places_left(
+    home: &Path,
+    owner: &str,
+    given: &dyn Fn(&Place, Option<&Distro>) -> bool,
+) -> Result<(), Unfit> {
+    for name in names(home, owner) {
+        rested(home, owner, &name, Some(Rest::PlaceTaken), &|one| {
+            let left = |place: &Place| !given(place, one.distro.as_ref());
+            one.rest != Some(Rest::PlaceTaken) && one.place.as_ref().is_some_and(left)
+        })?;
+    }
+    Ok(())
+}
+
+// What reads a yes and then writes it does so with nobody else in between.
+fn alone() -> std::sync::MutexGuard<'static, ()> {
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    TURN.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 pub fn set_rest(home: &Path, owner: &str, name: &str, rest: Option<Rest>) -> Result<bool, Unfit> {
+    rested(home, owner, name, rest, &|_| true)
+}
+
+// Judged and written with nobody else in between. Whether it was one to change.
+fn rested(
+    home: &Path,
+    owner: &str,
+    name: &str,
+    rest: Option<Rest>,
+    its: &dyn Fn(&Approval) -> bool,
+) -> Result<bool, Unfit> {
+    let _alone = alone();
     let Kept::Here(mut approval) = kept(home, owner, name) else {
         return Ok(false);
     };
+    if !its(&approval) {
+        return Ok(false);
+    }
     approval.rest = rest;
     written(home, &approval)?;
     Ok(true)
+}
+
+/// Stops one, or lets it go on. One whose folder was taken back does not go on that way.
+pub fn pause(home: &Path, owner: &str, name: &str, paused: bool) -> Result<bool, Unfit> {
+    let rest = paused.then_some(Rest::Paused);
+    rested(home, owner, name, rest, &|one| {
+        one.rest != Some(Rest::PlaceTaken)
+    })
 }
 
 /// Stops with its owner every script of theirs that goes on, or lets go on those stopped that way.
@@ -511,9 +599,7 @@ pub fn off_all(home: &Path, owner: &str, off: bool) -> Result<(), Unfit> {
         false => (Some(Rest::Off), None),
     };
     for name in names(home, owner) {
-        if matches!(kept(home, owner, &name), Kept::Here(one) if one.rest == from) {
-            set_rest(home, owner, &name, to)?;
-        }
+        rested(home, owner, &name, to, &|one| one.rest == from)?;
     }
     Ok(())
 }
@@ -524,17 +610,19 @@ pub fn forget(home: &Path, owner: &str, name: &str) -> std::io::Result<bool> {
     if !fits_owner(owner) || !fits_name(name) {
         return Ok(false);
     }
+    let _alone = alone();
     gone(std::fs::remove_file(paused_mark(home, owner, name)))?;
-    let_go(home, owner, name)
+    forgotten(home, owner, name)
 }
 
 /// The same, asked for by its owner: one the person had paused is remembered, to tell them if it asks for it again.
 pub fn dropped(home: &Path, owner: &str, name: &str) -> std::io::Result<bool> {
+    let _alone = alone();
     if matches!(kept(home, owner, name), Kept::Here(one) if one.rest == Some(Rest::Paused)) {
         std::fs::write(paused_mark(home, owner, name), "")?;
     }
     match fits_owner(owner) && fits_name(name) {
-        true => let_go(home, owner, name),
+        true => forgotten(home, owner, name),
         false => Ok(false),
     }
 }
@@ -554,7 +642,7 @@ fn paused_mark(home: &Path, owner: &str, name: &str) -> PathBuf {
     folder(home, owner).join(format!("{name}.{PAUSED}"))
 }
 
-fn let_go(home: &Path, owner: &str, name: &str) -> std::io::Result<bool> {
+fn forgotten(home: &Path, owner: &str, name: &str) -> std::io::Result<bool> {
     let there_was = gone(std::fs::remove_file(record(home, owner, name)))?;
     for at in copies(home, owner, name) {
         let _ = std::fs::remove_file(at);
@@ -563,6 +651,7 @@ fn let_go(home: &Path, owner: &str, name: &str) -> std::io::Result<bool> {
 }
 
 pub fn forget_all(home: &Path, owner: &str) -> std::io::Result<bool> {
+    let _alone = alone();
     match fits_owner(owner) {
         true => gone(std::fs::remove_dir_all(folder(home, owner))),
         false => Ok(false),
@@ -621,18 +710,30 @@ struct Checked {
 
 // The one answer to whether it would run, for whoever runs it and for whoever lists it.
 fn checked(home: &Path, approval: &Approval) -> Result<Checked, NotRun> {
+    if approval.away {
+        return Err(NotRun::Paused);
+    }
     match approval.rest {
         Some(Rest::Paused | Rest::Off) => return Err(NotRun::Paused),
         Some(Rest::PlaceTaken) => return Err(NotRun::Place),
         None => {}
     }
-    if !approval.place.as_ref().is_none_or(Place::stands) {
-        return Err(NotRun::Place);
-    }
+    in_its_place(approval)?;
     let script = read_up_to(&copy(home, approval), SCRIPT_AT_MOST).map_err(|_| NotRun::Changed)?;
     if crate::attach::printed(&script) != approval.print {
         return Err(NotRun::Changed);
     }
+    runnable(approval, script)
+}
+
+fn in_its_place(approval: &Approval) -> Result<(), NotRun> {
+    match approval.place.as_ref().is_none_or(Place::stands) {
+        true => Ok(()),
+        false => Err(NotRun::Place),
+    }
+}
+
+fn runnable(approval: &Approval, script: Vec<u8>) -> Result<Checked, NotRun> {
     let ending = extension(&approval.name).ok_or(NotRun::NoInterpreter)?;
     let here = match &approval.distro {
         None => {
@@ -659,17 +760,38 @@ pub fn ready(home: &Path, cache: &Path, approval: &Approval, line: &Line) -> Res
     if above.split(' ').any(|one| one == key) {
         return Err(NotRun::Within);
     }
-    let Checked {
-        ending,
-        script,
-        here,
-    } = checked(home, approval)?;
+    let checked = checked(home, approval)?;
     let mut vars = line.vars.clone();
-    vars.insert(OWNER_VAR.to_string(), approval.owner.clone());
     vars.insert(
         WITHIN_VAR.to_string(),
         format!("{above} {key}").trim().to_string(),
     );
+    laid(cache, approval, checked, vars)
+}
+
+/// What the person lets run a single time, by the very program they were told: no yes to it is kept.
+pub fn once(cache: &Path, wanted: &Wanted, runner: Option<Runner>) -> Result<Ready, NotRun> {
+    let approval = Approval {
+        runner,
+        ..approved(wanted, jiff::Timestamp::now())
+    };
+    in_its_place(&approval)?;
+    let checked = runnable(&approval, wanted.script.clone().into_bytes())?;
+    laid(cache, &approval, checked, BTreeMap::new())
+}
+
+fn laid(
+    cache: &Path,
+    approval: &Approval,
+    checked: Checked,
+    mut vars: BTreeMap<String, String>,
+) -> Result<Ready, NotRun> {
+    let Checked {
+        ending,
+        script,
+        here,
+    } = checked;
+    vars.insert(OWNER_VAR.to_string(), approval.owner.clone());
     let Some((program, args)) = here else {
         let distro = approval.distro.as_ref().ok_or(NotRun::Distro)?;
         return Ok(Ready {
@@ -678,10 +800,10 @@ pub fn ready(home: &Path, cache: &Path, approval: &Approval, line: &Line) -> Res
         });
     };
     let room = room(cache)?;
-    let laid = room.0.join(&approval.name);
-    std::fs::write(&laid, spelled(ending, &script)).map_err(io)?;
+    let copy = room.0.join(&approval.name);
+    std::fs::write(&copy, spelled(ending, &script)).map_err(io)?;
     let mut command = Command::new(program);
-    command.args(args).arg(&laid).envs(vars);
+    command.args(args).arg(&copy).envs(vars);
     if !approval.manner.where_called {
         command.current_dir(&room.0);
     }
