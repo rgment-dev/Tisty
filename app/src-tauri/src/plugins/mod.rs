@@ -3,3 +3,5 @@ pub(crate) mod asking;
 pub(crate) mod door;
 pub(crate) mod kept;
 pub(crate) mod running;
+
+pub(crate) use door::pass::Pass;

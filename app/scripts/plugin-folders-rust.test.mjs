@@ -9,6 +9,7 @@ import {
   asksPermission,
   edgesIn,
   fromCrate,
+  handedOutIn,
   looseIn,
   pathsIn,
 } from "./plugin-folders-rust.mjs";
@@ -88,6 +89,16 @@ test("a path is read from where it is written", () => {
   assert.deepEqual(fromCrate(["self", "own"], ["plugins"]), ["plugins", "own"]);
   assert.deepEqual(fromCrate(["crate", "own"], ["plugins"]), ["own"]);
   assert.deepEqual(fromCrate(["plugins", "door"], ["plugins", "kept"]), ["plugins", "door"]);
+});
+
+test("plugins/mod.rs hands out the pass and nothing else", () => {
+  const right = "pub(crate) mod door;\npub(crate) use door::pass::Pass;\npub use self::door::pass::Pass;";
+  assert.deepEqual(handedOutIn(right), []);
+  assert.deepEqual(handedOutIn("pub(crate) use door::{pass::{Pass, let_in}, lacks};\nuse crate::plugins::door::reach::*;"), [
+    "door::pass::let_in",
+    "door::lacks",
+    "door::reach::*",
+  ]);
 });
 
 test("the breaks are found by the file a module lives in, whatever its name, and tests are exempt", () => {

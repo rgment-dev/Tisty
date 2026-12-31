@@ -97,6 +97,18 @@ export const pathsIn = (written) => {
   );
 };
 
+// The one thing of the door a family names: from `plugins/mod.rs`, where no arrow is drawn.
+const HANDED_OUT = "door::pass::Pass";
+
+export const handedOutIn = (written) => {
+  const code = withoutComments(written);
+  return [...code.matchAll(/\buse\s+(?=[\w:{*])/g)]
+    .flatMap((one) => pathsAt(code, one.index + one[0].length, []).paths)
+    .map((path) => fromCrate(["self", "crate", "super"].includes(path[0]) ? path : ["self", ...path], ["plugins"]))
+    .map((path) => (path[0] === "plugins" ? path.slice(1) : path).join("::"))
+    .filter((path) => path !== HANDED_OUT);
+};
+
 export const fromCrate = (path, own) => {
   if (path[0] === "plugins") return path;
   let base = path[0] === "crate" ? [] : own;
@@ -175,6 +187,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         "ASK_PERMISSION_OUTSIDE_DOOR",
       ),
       ...amissBreaks(breaksIn(edgesIn(src)), BREAKS_LEFT),
+      ...handedOutIn(readFileSync(join(src, "plugins/mod.rs"), "utf8")).map((path) => ({
+        says: `plugins/mod.rs hands out ${path}, and only ${HANDED_OUT} may be`,
+        fails: true,
+      })),
     ],
     `${loose} Rust files of the plugin API are left outside its folders, and ${asking} ask for a permission outside its door`,
   );

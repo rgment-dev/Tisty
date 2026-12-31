@@ -8,7 +8,8 @@ use crate::plugins::kept::approved::Approved;
 #[test]
 fn every_call_tisty_answers_has_a_file_that_answers_it_and_one_it_only_tells_has_none_to() {
     for door in doors().filter(|one| one.does != Does::Hears) {
-        assert!(answers(door.name).is_some(), "{}", door.name);
+        let answered = passed(door.name).is_some() || answers(door.name).is_some();
+        assert!(answered, "{}", door.name);
     }
     assert!(answers("tasks.list").is_none());
     assert!(answers("tasks").is_none());

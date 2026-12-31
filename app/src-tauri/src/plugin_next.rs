@@ -9,6 +9,7 @@ use tisty_plugin::watching::{CLOCK, DOCS as WORDS, DRAFTS, PROCESSES, TASKS};
 
 use crate::Session;
 use crate::plugin_docs::HandAt;
+use crate::plugins::Pass;
 use crate::plugins::door::reach::{doc_reached, doc_within};
 
 mod activity;
@@ -41,13 +42,11 @@ pub mod texts;
 const DOCS: &str = "docs.read";
 
 /// One call of the next minor, let in already: the plugin holds what opens it. What it reaches is for whoever answers to judge.
-// Until the pieces that answer are in, nothing reads all of it.
-#[allow(dead_code)]
-pub struct Asked<'a> {
+pub struct Called<'a> {
     pub app: &'a AppHandle,
     /// The window it came from.
     pub label: &'a str,
-    pub record: &'a Installed,
+    pub pass: &'a Pass,
     pub door: &'static Door,
     pub args: &'a Value,
     /// The page of that window, one from another of the same plugin.
@@ -62,6 +61,38 @@ pub struct Asked<'a> {
     pub asking: &'a dyn Fn(bool),
 }
 
+/// The same for a family that does not ask the pass yet, with all that was granted.
+#[allow(dead_code)]
+pub struct Asked<'a> {
+    pub app: &'a AppHandle,
+    pub label: &'a str,
+    pub record: &'a Installed,
+    pub door: &'static Door,
+    pub args: &'a Value,
+    pub page: Option<&'a str>,
+    pub hand: Option<&'a HandAt>,
+    pub pressed: bool,
+    pub stopped: &'a dyn Fn() -> bool,
+    pub asking: &'a dyn Fn(bool),
+}
+
+impl<'a> From<&'a Called<'a>> for Asked<'a> {
+    fn from(called: &'a Called<'a>) -> Self {
+        Self {
+            app: called.app,
+            label: called.label,
+            record: called.pass.whole(),
+            door: called.door,
+            args: called.args,
+            page: called.page,
+            hand: called.hand,
+            pressed: called.pressed,
+            stopped: called.stopped,
+            asking: called.asking,
+        }
+    }
+}
+
 // What it could not read by itself is not there for it, and a folder the person narrowed its reading to holds here too.
 fn reached(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> bool {
     doc_within(&now.state, record, kept, permission)
@@ -74,6 +105,15 @@ fn read_through(now: &Session, record: &Installed, kept: &Kept, permission: &str
 }
 
 type Answers = fn(&Asked<'_>) -> Result<Value, Fault>;
+type AnswersWithAPass = fn(&Called<'_>) -> Result<Value, Fault>;
+
+/// The families that ask the pass for each thing, and never see what was granted.
+fn passed(name: &str) -> Option<AnswersWithAPass> {
+    Some(match name.split_once('.')?.0 {
+        "clock" => clock::answer,
+        _ => return None,
+    })
+}
 
 /// Each piece answers in its own file, by the first word of the call, or by the whole name when it shares that word.
 fn answers(name: &str) -> Option<Answers> {
@@ -86,7 +126,6 @@ fn answers(name: &str) -> Option<Answers> {
         "processes.keep" | "processes.list" | "processes.drop" => scripts::answer,
         _ => match name.split_once('.')?.0 {
             "activity" => activity::answer,
-            "clock" => clock::answer,
             "device" => device::answer,
             "drafts" => drafts::answer,
             "files" | "places" => files::answer,
@@ -103,14 +142,18 @@ fn answers(name: &str) -> Option<Answers> {
     })
 }
 
-pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
-    let said = answers(asked.door.name).ok_or(Refused::Unknown)?(asked);
+pub fn answer(called: &Called<'_>) -> Result<Value, Fault> {
+    let name = called.door.name;
+    let said = match passed(name) {
+        Some(answer) => answer(called),
+        None => answers(name).ok_or(Refused::Unknown)?(&called.into()),
+    };
     // Also when it failed, for it may have written a part; and to every plugin, but for what no other may read.
-    if let Some(area) = moves(asked.door) {
+    if let Some(area) = moves(called.door) {
         let only = [CLOCK, PROCESSES]
             .contains(&area)
-            .then_some(asked.record.id.as_str());
-        live::moved(asked.app, area, only);
+            .then_some(called.pass.id());
+        live::moved(called.app, area, only);
     }
     said
 }
@@ -129,10 +172,10 @@ fn holds_leaving(door: &Door) -> bool {
 /// The same, counted from end to end when it writes. One that asks waits on the person, and Tisty never waits for that to
 /// close: it counts what it writes by itself, from their yes. What something says is told only to who may still have it; what is
 /// done is told as done.
-pub fn answered(asked: &Asked<'_>) -> Result<Value, Fault> {
-    let _asked = holds_leaving(asked.door).then(|| crate::UNFINISHED.after());
-    let said = answer(asked)?;
-    match asked.door.gives && (asked.stopped)() {
+pub fn answered(called: &Called<'_>) -> Result<Value, Fault> {
+    let _asked = holds_leaving(called.door).then(|| crate::UNFINISHED.after());
+    let said = answer(called)?;
+    match called.door.gives && (called.stopped)() {
         true => Err(Refused::Cancelled.into()),
         false => Ok(said),
     }

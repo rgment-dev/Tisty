@@ -152,20 +152,45 @@ pub(crate) fn doc_judged(
     permission: &str,
     held_back: bool,
 ) -> bool {
-    let folders = folders_up(state, kept.folder);
-    let ruled = ruled_for(state, &record.id, kept);
-    reaches(
-        record,
-        permission,
-        Target::Doc {
-            folders: &folders,
+    Place::of(state, record, kept, permission, held_back).is_reached(record, permission)
+}
+
+/// Where a document is and who the person lets see it, apart from what a plugin was granted.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Place {
+    folders: Vec<String>,
+    root: Option<Root>,
+    held_back: bool,
+    ruled: Ruled,
+}
+
+impl Place {
+    pub(super) fn of(
+        state: &State,
+        record: &Installed,
+        kept: &Kept,
+        permission: &str,
+        held_back: bool,
+    ) -> Self {
+        Self {
+            folders: folders_up(state, kept.folder),
             root: reaches_root(record, permission)
                 .then(|| own_root(state, kept))
                 .flatten(),
             held_back,
-            kind: ruled.kind(),
-        },
-    )
+            ruled: ruled_for(state, &record.id, kept),
+        }
+    }
+
+    pub(super) fn is_reached(&self, record: &Installed, permission: &str) -> bool {
+        let place = Target::Doc {
+            folders: &self.folders,
+            root: self.root,
+            held_back: self.held_back,
+            kind: self.ruled.kind(),
+        };
+        reaches(record, permission, place)
+    }
 }
 
 // Asked each time of the folders as they stand: a folder someone names AGENTS is not one, and the ids are this computer's.

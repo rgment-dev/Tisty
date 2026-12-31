@@ -21,7 +21,7 @@ use tisty_plugin::manifest::hidden_or_reordering;
 use tisty_plugin::watching::CLOCK;
 use tisty_session::alarms::{self, Book, Every, Standing, Unit, Wake};
 
-use super::{Asked, live};
+use super::{Called, live};
 use crate::plugins::kept::approved::Approved;
 use crate::to_window::{Rang, ToWindow};
 use crate::viewing::plugin_setup;
@@ -217,28 +217,28 @@ fn listed(book: &Book, plugin: &str, (now, here): (Timestamp, &TimeZone)) -> Lis
     )
 }
 
-pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
-    match asked.door.name {
-        ClockSet::NAME => sets(asked),
+pub fn answer(called: &Called<'_>) -> Result<Value, Fault> {
+    match called.door.name {
+        ClockSet::NAME => sets(called),
         ClockList::NAME => {
-            read::<ClockList>(asked.args)?;
+            read::<ClockList>(called.args)?;
             let now = (Timestamp::now(), &TimeZone::system());
-            let own = with(asked.app, |kept| listed(&kept.book, &asked.record.id, now));
+            let own = with(called.app, |kept| listed(&kept.book, called.pass.id(), now));
             Ok(json(&own)?)
         }
         _ => Err(Refused::Unknown.into()),
     }
 }
 
-fn sets(asked: &Asked<'_>) -> Result<Value, Fault> {
-    let call = read::<ClockSet>(asked.args)?;
+fn sets(called: &Called<'_>) -> Result<Value, Fault> {
+    let call = read::<ClockSet>(called.args)?;
     let now = (Timestamp::now(), &TimeZone::system());
-    let answer = with(asked.app, |kept| {
+    let answer = with(called.app, |kept| {
         // Looked at with the book in hand: one that was just removed never leaves an alarm behind.
-        if (asked.stopped)() {
+        if (called.stopped)() {
             return Err(Refused::Cancelled);
         }
-        set(&mut kept.book, &asked.record.id, &call, now)
+        set(&mut kept.book, called.pass.id(), &call, now)
     })?;
     Ok(json(&Opened { answer })?)
 }
