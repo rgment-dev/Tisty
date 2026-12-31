@@ -654,7 +654,7 @@ impl HeldDrafts {
         let left = self.folder.join(LEFT);
         for one in &all {
             file::moved(&home, &left, &one.id)?;
-            live.taken_away(&home, &one.id)?;
+            live.forgotten(&home, &one.id);
         }
         file::swept(&home);
         let _ = std::fs::remove_dir(&home);

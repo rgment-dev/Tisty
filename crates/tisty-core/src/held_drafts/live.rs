@@ -610,11 +610,16 @@ impl Live {
 
     pub fn taken_away(&mut self, home: &Path, id: &str) -> Result<()> {
         file::gone(home, id)?;
+        self.forgotten(home, id);
+        Ok(())
+    }
+
+    /// One already moved from there: a file of that name is by now what another hand wrote since.
+    pub fn forgotten(&mut self, home: &Path, id: &str) {
         let at = named(home, id);
         self.open.remove(&at);
         self.waited.remove(&at);
         self.unsure.remove(&at);
         self.rests.remove(&at);
-        Ok(())
     }
 }
