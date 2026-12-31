@@ -7,7 +7,7 @@ use tisty_plugin::placed::Placed;
 use super::readers::{Reader, Way};
 use super::*;
 use crate::plugins::kept::placed::{lasting as lasting_places, taken_away};
-use crate::plugins::running::placed::given;
+use crate::plugins::running::placed::{given, unsaid_and_stopped};
 
 const LONG: Duration = Duration::from_secs(10);
 
@@ -710,11 +710,22 @@ fn gives(lab: &Lab, uses: &[PlaceUse], at: &str) -> Result<Vec<Placed>, Refused>
         distro: None,
         endings: Vec::new(),
     };
-    given(lab.private.path(), &who().id, vec![notes], || Ok(()))
+    let kept = (lab.private.path(), &lab.passing);
+    given(kept, &who().id, vec![notes], || Ok(()))
 }
 
 fn take_back(lab: &Lab) {
     taken_away(lab.private.path(), &who().id, "notes").unwrap();
+}
+
+fn take_back_whole(lab: &Lab) {
+    take_back(lab);
+    let kept = (lab.private.path(), &lab.passing);
+    assert!(unsaid_and_stopped(kept, &who().id, "notes", || Ok(())).is_ok());
+}
+
+fn asked_again(lab: &Lab, about: &str, from: &Source) -> bool {
+    !lab.one(about, from, &says(Word::Covered)).asked.is_empty()
 }
 
 fn of_notes() -> Source {
@@ -736,17 +747,76 @@ fn a_folder_given_again_starts_with_nothing_said_about_its_passwords() {
 }
 
 #[test]
-fn a_folder_given_again_forgets_what_was_answered_once_it_was_taken_back() {
+fn a_folder_given_again_is_asked_about_again_on_the_same_page() {
+    for back in [take_back as fn(&Lab), take_back_whole] {
+        let lab = Lab::new();
+        let (another, once) = (folder("another"), source("once", false));
+        gives(&lab, &[PlaceUse::Read], "notes").unwrap();
+        lab.one("a", &of_notes(), &says(Word::AsIs));
+        lab.one("b", &another, &says(Word::LeftOut));
+        lab.one("c", &once, &lasting(Word::LeftOut));
+        back(&lab);
+        gives(&lab, &[PlaceUse::Read], "notes").unwrap();
+        assert!(!asked_again(&lab, "b", &another));
+        assert!(!asked_again(&lab, "d", &once));
+        assert!(asked_again(&lab, "a", &of_notes()));
+    }
+}
+
+#[test]
+fn what_was_said_for_this_time_ends_with_its_folder() {
     let lab = Lab::new();
-    gives(&lab, &[PlaceUse::Read], "notes").unwrap();
-    lab.one("a", &of_notes(), &|_| {
-        take_back(&lab);
-        kept::let_go(lab.private.path(), &who().id, &of_notes().place, None).unwrap();
+    let once = source(&of_notes().place, false);
+    lab.one("a", &once, &lasting(Word::LeftOut));
+    assert!(!asked_again(&lab, "b", &once));
+    take_back_whole(&lab);
+    assert!(asked_again(&lab, "b", &once));
+}
+
+#[test]
+fn an_answer_that_comes_once_its_folder_was_taken_back_is_not_kept() {
+    for again in [false, true] {
+        for (said, does) in [
+            (Word::AsIs, Word::Covered),
+            (Word::LeftOut, Word::LeftOut),
+            (Word::Covered, Word::Covered),
+        ] {
+            let lab = Lab::new();
+            gives(&lab, &[PlaceUse::Read], "notes").unwrap();
+            let heed = lab.one("a", &of_notes(), &|_| {
+                take_back_whole(&lab);
+                if again {
+                    gives(&lab, &[PlaceUse::Read], "notes").unwrap();
+                }
+                (said, true)
+            });
+            assert_eq!(heed.words, [does]);
+            assert!(lab.kept().is_empty());
+            assert!(asked_again(&lab, "a", &of_notes()));
+        }
+    }
+}
+
+#[test]
+fn an_answer_about_a_folder_is_kept_though_another_one_was_taken_back_meanwhile() {
+    let lab = Lab::new();
+    let another = folder("another");
+    lab.one("a", &another, &|_| {
+        take_back_whole(&lab);
         (Word::AsIs, true)
     });
     assert_eq!(lab.kept().len(), 1);
+    assert!(!asked_again(&lab, "a", &another));
+}
 
-    gives(&lab, &[PlaceUse::Read], "notes").unwrap();
+#[test]
+fn a_review_answered_once_its_folder_was_taken_back_keeps_nothing() {
+    let lab = Lab::new();
+    let (said, _) = lab.review(true, &[thing("a")], &of_notes(), &|_| {
+        take_back_whole(&lab);
+        (Some(Word::AsIs), true)
+    });
+    assert_eq!(said, Ok(Word::LeftOut));
     assert!(lab.kept().is_empty());
 }
 

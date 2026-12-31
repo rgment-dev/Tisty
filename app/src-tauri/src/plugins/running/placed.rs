@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use serde::Serialize;
+use tauri::Manager;
 use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::files::{PlaceCard, PlaceState, PlaceUse};
 use tisty_plugin::calls::things::Inside;
@@ -12,7 +13,7 @@ use tisty_plugin::watching::PLACES;
 use crate::plugin_mirroring::{Wake, wake};
 use crate::plugin_next::live;
 use crate::plugin_next::scripts::places_changed;
-use crate::plugin_passing::kept as passed;
+use crate::plugin_passing::{Passing, kept as passed};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::placed::asked::{Placing, asked_now};
 use crate::plugins::kept::placed::seen::led_to;
@@ -60,7 +61,7 @@ pub fn plugin_placed_yes(
         // Asked before the lock, which the window's thread takes: the answer may wait for the disk.
         still().and_then(|()| placing.keep_once(&id, &asked, chosen))
     } else {
-        given(&private, &id, chosen, still)
+        given((&private, &app.state::<Passing>()), &id, chosen, still)
     }
     .map_err(told)?;
     // What waited for a folder goes to it now.
@@ -81,7 +82,7 @@ pub fn plugin_placed_yes(
 
 /// Keeps for good the places the person said yes to, while it still stands.
 pub(crate) fn given(
-    private: &Path,
+    (private, passing): (&Path, &Passing),
     id: &str,
     chosen: Vec<Placed>,
     still: impl FnOnce() -> Result<(), Refused>,
@@ -92,7 +93,8 @@ pub(crate) fn given(
         let now = kept(all, chosen)?;
         for one in now.iter().filter(|one| !had(&before, one)) {
             // What was said when it was given another time does not come back with it.
-            passed::let_go(private, id, &passed::source_of(&one.id), None)
+            passing
+                .let_go(private, id, &passed::source_of(&one.id))
                 .map_err(|_| Refused::Failed)?;
         }
         Ok(now)
@@ -189,17 +191,19 @@ pub fn plugin_placed_forget(app: tauri::AppHandle, id: String, place: String) ->
     taken_away(&private, &id, &place).map_err(|_| Refusal::of("unwritable"))?;
     wake(&app, Wake::Look);
     live::moved(&app, PLACES, Some(&id));
-    unsaid_and_stopped(&private, &id, &place, || places_changed(&app, &id))
+    let kept = (private.as_path(), &*app.state::<Passing>());
+    unsaid_and_stopped(kept, &id, &place, || places_changed(&app, &id))
 }
 
 // The folder is already taken back: what runs in it stops even when what was said of its passwords cannot be forgotten.
-fn unsaid_and_stopped(
-    private: &Path,
+pub(crate) fn unsaid_and_stopped(
+    (private, passing): (&Path, &Passing),
     id: &str,
     place: &str,
     stop: impl FnOnce() -> Answer<()>,
 ) -> Answer<()> {
-    let unsaid = passed::let_go(private, id, &passed::source_of(place), None)
+    let unsaid = passing
+        .let_go(private, id, &passed::source_of(place))
         .map_err(|_| Refusal::of("unwritable"));
     let stopped = stop();
     unsaid.and(stopped)

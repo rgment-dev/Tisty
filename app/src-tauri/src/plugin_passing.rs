@@ -2,6 +2,7 @@
 //! Tisty's that no plugin opens, changes or answers. Whatever nobody said is covered.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::Path;
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -144,6 +145,18 @@ struct Question {
     said: Option<Said>,
 }
 
+struct OfThing {
+    word: Word,
+    readers: Readers,
+    place: String,
+}
+
+/// A place of a plugin, as it was given when the person was asked.
+struct Given {
+    place: [String; 2],
+    ended: usize,
+}
+
 #[derive(Default)]
 struct Inside {
     /// One reads at a time: whoever comes after may find it already said.
@@ -151,9 +164,21 @@ struct Inside {
     question: Option<Question>,
     noes: BTreeMap<String, usize>,
     /// What was said of each thing, for the page that asked and no other.
-    of_things: HashMap<[String; 3], (Word, Readers)>,
+    of_things: HashMap<[String; 3], OfThing>,
     /// What was said of what comes next from what is kept nowhere.
     of_places: HashMap<[String; 2], Word>,
+    /// How many times what was said of a place ended.
+    ended: HashMap<[String; 2], usize>,
+}
+
+impl Inside {
+    fn ended(&self, place: &[String; 2]) -> usize {
+        self.ended.get(place).copied().unwrap_or(0)
+    }
+
+    fn stands(&self, given: &Given) -> bool {
+        self.ended(&given.place) == given.ended
+    }
 }
 
 #[derive(Default)]
@@ -228,23 +253,41 @@ impl Passing {
     fn of_thing(&self, page: Page<'_>, about: &str, now: &Readers) -> Option<Word> {
         let key = [page.plugin, page.page, about].map(str::to_owned);
         let mut inside = self.inside();
-        let (word, then) = inside.of_things.get(&key)?;
-        if *word != Word::AsIs || now.within(then) {
-            return Some(*word);
+        let said = inside.of_things.get(&key)?;
+        if said.word != Word::AsIs || now.within(&said.readers) {
+            return Some(said.word);
         }
         inside.of_things.remove(&key);
         None
     }
 
+    /// What the person said of a folder ends with it, wherever it is held.
+    pub fn let_go(&self, private: &Path, plugin: &str, place: &str) -> std::io::Result<()> {
+        let key = [plugin, place].map(str::to_owned);
+        let mut inside = self.inside();
+        inside.of_places.remove(&key);
+        inside
+            .of_things
+            .retain(|[by, ..], one| by != plugin || one.place != place);
+        *inside.ended.entry(key).or_default() += 1;
+        kept::let_go(private, plugin, place, None)
+    }
+
+    fn given(&self, plugin: &str, place: &str) -> Given {
+        let place = [plugin, place].map(str::to_owned);
+        let ended = self.inside().ended(&place);
+        Given { place, ended }
+    }
+
     fn left_out(
         &self,
-        private: &std::path::Path,
+        private: &Path,
         plugin: &str,
         (one, from): (&Holding, &Source),
         now: &Readers,
     ) -> bool {
-        let of_it = |([by, _, about], (word, _)): (&[String; 3], &(Word, Readers))| {
-            by == plugin && *about == one.about && *word == Word::LeftOut
+        let of_it = |([by, _, about], said): (&[String; 3], &OfThing)| {
+            by == plugin && *about == one.about && said.word == Word::LeftOut
         };
         let inside = self.inside();
         if inside.of_things.iter().any(of_it) {
@@ -265,14 +308,27 @@ impl Passing {
         place.or_else(kept) == Some(Word::LeftOut)
     }
 
-    fn keep(&self, page: Page<'_>, all: &[&Holding], word: Word, readers: &Readers) {
+    fn keep(
+        &self,
+        (page, given): (Page<'_>, &Given),
+        all: &[&Holding],
+        (word, readers): (Word, &Readers),
+    ) {
         let mut inside = self.inside();
+        if !inside.stands(given) {
+            return;
+        }
         if inside.of_things.len() + all.len() > MOST_SAID {
             inside.of_things.clear();
         }
         inside.of_things.extend(all.iter().map(|one| {
             let key = [page.plugin, page.page, &one.about].map(str::to_owned);
-            (key, (word, readers.clone()))
+            let said = OfThing {
+                word,
+                readers: readers.clone(),
+                place: given.place[1].clone(),
+            };
+            (key, said)
         }));
     }
 
@@ -463,7 +519,7 @@ pub fn asked_in_a_review(
 
 struct Asking<'a> {
     passing: &'a Passing,
-    private: &'a std::path::Path,
+    private: &'a Path,
     /// Who could read it now, or nobody when the plugin may no longer have any.
     readers: &'a dyn Fn() -> Option<Readers>,
     offered: &'a dyn Fn() -> &'static [Word],
@@ -490,6 +546,7 @@ impl Asking<'_> {
             return covered();
         };
         let page = Page { plugin: &id, page };
+        let given = self.passing.given(&id, &from.place);
         let known = |readers: &Readers| -> Vec<Option<Word>> {
             let of = |one: &Holding| self.passing.of_thing(page, &one.about, readers);
             all.iter().map(of).collect()
@@ -518,11 +575,12 @@ impl Asking<'_> {
             self.passing.counted(&id, said);
             let Some(said) = said else {
                 // Given up with nobody answering, it is as closed: asked again in a loop, it would only pester them.
-                self.passing.keep(page, &unsaid, Word::Covered, &readers);
+                self.passing
+                    .keep((page, &given), &unsaid, (Word::Covered, &readers));
                 return Err(Refused::Cancelled);
             };
-            word = self.settled(&id, from, said, &readers);
-            self.passing.keep(page, &unsaid, word, &readers);
+            word = self.settled(&given, from, said, &readers);
+            self.passing.keep((page, &given), &unsaid, (word, &readers));
         }
         Ok(known.into_iter().map(|one| one.unwrap_or(word)).collect())
     }
@@ -530,6 +588,7 @@ impl Asking<'_> {
     /// The person is at it already, so it never tires the plugin. Closed, nothing moves and nothing is kept.
     fn reviewed(&self, who: Who, all: &[Holding], from: &Source) -> Result<Vec<Word>, Refused> {
         let id = who.id.clone();
+        let given = self.passing.given(&id, &from.place);
         let _turn = self.passing.turn(self.heard.stopped)?;
         let readers = (self.readers)().ok_or(Refused::Missing)?;
         let things: Vec<&Holding> = all.iter().collect();
@@ -549,7 +608,12 @@ impl Asking<'_> {
         let new = each.chain(said.lasting.then_some(None));
         let new = new.map(|one| Kept::of(from, one, word, &readers));
         let _asked = crate::UNFINISHED.after();
+        let inside = self.passing.inside();
+        if !inside.stands(&given) {
+            return Ok(vec![Word::LeftOut; all.len()]);
+        }
         kept::keep(self.private, &id, new.collect()).map_err(|_| Refused::Failed)?;
+        drop(inside);
         let rest = match said.lasting {
             true => word,
             false => Word::LeftOut,
@@ -560,23 +624,30 @@ impl Asking<'_> {
     }
 
     /// What is done with what they said. Who could read it is looked at again: they were told of those of before.
-    fn settled(&self, id: &str, from: &Source, said: Said, told: &Readers) -> Word {
+    fn settled(&self, given: &Given, from: &Source, said: Said, told: &Readers) -> Word {
         let word = said.word.unwrap_or(Word::Covered);
         if word == Word::AsIs && !(self.readers)().is_some_and(|now| now.within(told)) {
             return Word::Covered;
+        }
+        let _asked = crate::UNFINISHED.after();
+        // Held until it is kept, so that it cannot end in between.
+        let mut inside = self.passing.inside();
+        if !inside.stands(given) {
+            return match word {
+                Word::AsIs => Word::Covered,
+                word => word,
+            };
         }
         if !said.lasting {
             return word;
         }
         if !from.stays {
-            let key = [id, &from.place].map(str::to_owned);
-            self.passing.inside().of_places.insert(key, word);
+            inside.of_places.insert(given.place.clone(), word);
             return word;
         }
         let one = Kept::of(from, None, word, told);
-        let _asked = crate::UNFINISHED.after();
         // Not kept, it is asked again the next time.
-        let _ = kept::keep(self.private, id, vec![one]);
+        let _ = kept::keep(self.private, &given.place[0], vec![one]);
         word
     }
 
