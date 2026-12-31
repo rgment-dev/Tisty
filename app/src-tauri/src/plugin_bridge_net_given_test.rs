@@ -314,6 +314,15 @@ fn a_plugin_with_only_listed_hosts_is_asked_about_no_given_site() {
 }
 
 #[test]
+fn a_plugin_made_for_the_first_minor_is_told_nothing_of_accounts() {
+    let hosts = json!({"hosts": ["api.example.com"]});
+    let record = holding("1.0.0", &[("network.fetch", hosts)]);
+    let args = json!({"url": "https://api.example.com/v1", "account": "work"});
+    let said = asked(&record, &args);
+    assert_eq!(said.err(), Some(Fault::invalid("account")));
+}
+
+#[test]
 fn a_listed_host_is_reached_as_before_even_by_a_plugin_that_may_be_given_sites() {
     let record = holding(
         "1.1.0",

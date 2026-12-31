@@ -397,7 +397,10 @@ fn an_account_goes_with_no_half_of_an_answer() {
 
 #[test]
 fn an_account_is_used_only_with_the_permission_to_sign_in() {
-    let record = super::super::tests::holding(&["api.example.com"]);
+    let record = Installed {
+        api: "1.1.0".to_owned(),
+        ..super::super::tests::holding(&["api.example.com"])
+    };
     let said = asked(&record, &json!({"url": API, "account": "a-1"}));
     let lacking: Fault = lacks::of(&record, SIGN_IN).into();
     assert_eq!(lacking.why, Refused::Denied);

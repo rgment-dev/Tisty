@@ -20,7 +20,7 @@ import { saves } from "./saving";
 export const pageMethods = (owner: OpenPlugin, here: () => boolean, hand: Hand): Methods => ({
   ...opens(owner.id, here, hand),
   ...copies(owner.id, here, hand),
-  ...saves(owner.id, here, hand, () => owner.name),
+  ...saves(owner, here, hand, () => owner.name),
   ...asksTargets(owner, hand),
   ...proposes(owner, hand),
   ...settlesChanges(owner, hand),

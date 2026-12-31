@@ -36,7 +36,7 @@ const turned = async () => {
 };
 
 const check = () =>
-  asksPermissions("acme", { methods: {}, grants: new Map() })[CHECK_METHOD].run({
+  asksPermissions("acme", { methods: {}, grants: new Map() }, true)[CHECK_METHOD].run({
     method: "tasks.list",
   });
 

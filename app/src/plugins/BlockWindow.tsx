@@ -189,7 +189,7 @@ export default function BlockWindow({ shown, onAgain }: Props) {
         {
           ...copies(plugin.id, () => here, hand),
           ...saves(
-            plugin.id,
+            plugin,
             () => here,
             hand,
             async () => namedAfter(documentTitle, await pluginBlockOrder().catch(() => 0)),

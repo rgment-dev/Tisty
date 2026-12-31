@@ -11,7 +11,6 @@ import {
   pluginStanding,
   type WhichPermission,
 } from "../api/plugins";
-import { PLUGIN_API_NEXT } from "../featureFlags";
 import {
   type AskedBy,
   askPerson,
@@ -46,8 +45,8 @@ export const forgetRequests = () => {
   noes.clear();
 };
 
-function read(args: unknown): Asked {
-  const known = PLUGIN_API_NEXT ? ["method", "path", "reach"] : ["method", "path"];
+function read(args: unknown, next: boolean): Asked {
+  const known = next ? ["method", "path", "reach"] : ["method", "path"];
   const { method, path, reach } = argued(args, known);
   const short = (one: unknown): one is string => typeof one === "string" && one.length <= LONGEST;
   if (!short(method) || (path !== undefined && !short(path))) throw new BridgeRefusal("invalid");
@@ -96,8 +95,8 @@ async function standing(plugin: string, wired: Wired, asked: Asked): Promise<Sta
   return { lacks: now };
 }
 
-async function told(plugin: string, lacks: Lacks | null) {
-  if (!PLUGIN_API_NEXT) return { lacks };
+async function told(plugin: string, lacks: Lacks | null, next: boolean) {
+  if (!next) return { lacks };
   const assistants = await pluginAssistants(plugin).catch((error: unknown) => {
     throw refusalOf(error);
   });
@@ -169,12 +168,13 @@ export async function requests(
   return "no";
 }
 
-export function asksPermissions(plugin: string, wired: Wired): Methods {
+export function asksPermissions(plugin: string, wired: Wired, next = false): Methods {
   return {
     [CHECK_METHOD]: {
       permission: CHECK_METHOD,
       free: true,
-      run: async (args) => told(plugin, (await standing(plugin, wired, read(args))).lacks),
+      run: async (args) =>
+        told(plugin, (await standing(plugin, wired, read(args, next))).lacks, next),
     },
     [REQUEST_METHOD]: {
       permission: REQUEST_METHOD,
@@ -182,10 +182,10 @@ export function asksPermissions(plugin: string, wired: Wired): Methods {
       patient: true,
       run: (args, signal, waiting) =>
         oneAtATime(plugin, async () => {
-          const wanted = read(args);
+          const wanted = read(args, next);
           const claimed = wired.hand?.claimToAsk();
           const { lacks, which } = await standing(plugin, wired, wanted);
-          if (!lacks || lacks.ask === "never" || silenced(lacks)) return told(plugin, lacks);
+          if (!lacks || lacks.ask === "never" || silenced(lacks)) return told(plugin, lacks, next);
           const claim = await claimed;
           if (!claim) throw handless();
           const said = await requests(plugin, lacks, {
@@ -201,7 +201,7 @@ export function asksPermissions(plugin: string, wired: Wired): Methods {
             if (lacks.by === "person") wired.onPermission?.(lacks.permission);
           }
           if (said === "no") wired.hand?.refused();
-          return told(plugin, (await standing(plugin, wired, wanted)).lacks);
+          return told(plugin, (await standing(plugin, wired, wanted)).lacks, next);
         }),
     },
   };

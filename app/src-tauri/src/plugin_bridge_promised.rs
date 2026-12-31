@@ -8,6 +8,11 @@ pub fn taken(record: &Installed, method: Method, args: &Value) -> Result<(), Fau
     let newer: &[&str] = match method {
         Method::TasksCreate => &["priority", "tags", "reminders"],
         Method::TasksList | Method::TasksSearch | Method::LinksGetNetwork => &["every"],
+        Method::StoreGet | Method::StoreDelete => &["of"],
+        Method::StoreSet => &["of", "sync"],
+        Method::StoreList => &["of", "synced"],
+        Method::TreeShow if asks_for_docs(args) => &["folder", "rows"],
+        Method::TreeShow => &["folder"],
         _ => &[],
     };
     let named = newer.iter().find(|one| args.get(one).is_some());
@@ -67,6 +72,12 @@ pub fn to(record: &Installed, method: Method, mut said: Value) -> Value {
         _ => {}
     }
     said
+}
+
+fn asks_for_docs(holder: &Value) -> bool {
+    let rows = holder.get("rows").and_then(Value::as_array);
+    let mut rows = rows.into_iter().flatten();
+    rows.any(|row| row["kind"] == "docs" || asks_for_docs(row))
 }
 
 fn each<'a>(said: &'a mut Value, name: &str) -> impl Iterator<Item = &'a mut Value> {

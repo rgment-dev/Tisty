@@ -33,8 +33,8 @@ const lacks = { by: "person", permission: "docs.write", ask: "now" } as const;
 const which = { key: 'docs.write "diary"', id: "docs.write", reach: "diary" } as const;
 const drawing = { permission: "ui.views", run: async () => null };
 
-const wired = (hand = oneGesture()) =>
-  asksPermissions("ideas", { methods: { "ui.setCount": drawing }, grants: new Map(), hand });
+const wired = (hand = oneGesture(), next = true) =>
+  asksPermissions("ideas", { methods: { "ui.setCount": drawing }, grants: new Map(), hand }, next);
 
 beforeEach(() => {
   forgetRequests();
@@ -104,5 +104,18 @@ describe("one permission of those asked for more than once", () => {
       assistants: null,
     });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("a plugin made for the first minor", () => {
+  const first = () => wired(oneGesture(), false);
+
+  it.each([CHECK_METHOD, REQUEST_METHOD])("hears from %s only what lacks", async (method) => {
+    expect(await first()[method].run({ method: CHECK_METHOD })).toEqual({ lacks: null });
+  });
+
+  it("is refused the reach of a permission", async () => {
+    await expect(first()[CHECK_METHOD].run(diary)).rejects.toMatchObject({ code: "invalid" });
+    expect(one).not.toHaveBeenCalled();
   });
 });

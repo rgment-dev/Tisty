@@ -9,6 +9,8 @@ use tisty_core::api::syncing::agents;
 use tisty_core::model::{FolderId, Kept};
 use tisty_core::paths::Paths;
 use tisty_core::{DeviceId, State};
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::bridge::Method;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::trees::{MOST_IN_A_SECOND, TreeRow, TreeShow, fits};
 use tisty_plugin::calls::{Fault, Refused};
@@ -393,6 +395,8 @@ fn show(
     let places = given.all().filter(|(_, whose)| *whose == record.id).count();
     trees.paced(&record.id, MOST_IN_A_SECOND * places.max(1), now)?;
     let asked = TreeShow::read(args)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_bridge::promised::taken(record, Method::TreeShow, args)?;
     let manifest = crate::plugins::running::open::approved_manifest(here.cache, record)
         .ok_or(Refused::Failed)?;
     let mut all = manifest.contributes.trees.iter();

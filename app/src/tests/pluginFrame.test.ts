@@ -1,5 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { OpenPlugin } from "../api/pluginOpened";
 import { mountPlugin, PLUGIN_ORIGIN, pluginAddress } from "../plugins/frame";
 import { handless } from "../plugins/kept/gesture";
 import { granted } from "../plugins/kept/grants";
@@ -211,6 +212,35 @@ describe("mountPlugin", () => {
     mounted.stop();
     expect(mounted.frame.parentElement).toBeNull();
     expect(mounted.bridge.stopped).toBe(true);
+  });
+});
+
+describe("the version a page speaks where no list of the open ones is held", () => {
+  it.each([
+    [true, false],
+    [false, true],
+  ])("is that of the plugin it was mounted for: next %s", async (speaksNext, refuses) => {
+    const into = document.createElement("div");
+    document.body.append(into);
+    const from = { id: "abc", name: "Abc", granted: [], speaksNext } as unknown as OpenPlugin;
+    const { frame } = mountPlugin(into, { id: "abc", page: "block-window", from }, wiring());
+    const post = vi
+      .spyOn(frame.contentWindow as Window, "postMessage")
+      .mockImplementation(() => {});
+    frame.dispatchEvent(new Event("load"));
+    const [port] = (post.mock.lastCall as unknown as [unknown, string, MessagePort[]])[2];
+    const answer = new Promise<{ error?: { message: string } }>((done) => {
+      port.onmessage = ({ data }) => {
+        const said = JSON.parse(data);
+        if (said.id === 1) done(said);
+      };
+    });
+    const params = { method: "permissions.check", reach: {} };
+    port.postMessage(
+      JSON.stringify({ jsonrpc: "2.0", id: 1, method: "permissions.check", params }),
+    );
+    expect((await answer).error?.message === "invalid").toBe(refuses);
+    port.close();
   });
 });
 

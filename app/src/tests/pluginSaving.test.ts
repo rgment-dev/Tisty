@@ -92,7 +92,7 @@ afterEach(() => {
 const pressed = handOf(() => true);
 
 const run = (args: unknown, allowed: () => boolean = () => true) =>
-  saves("my-plugin", allowed, pressed, () => "Doc")[SAVE_METHOD].run(args);
+  saves({ id: "my-plugin" }, allowed, pressed, () => "Doc")[SAVE_METHOD].run(args);
 
 const refusal = async (promise: Promise<unknown>) => {
   const refused = (await promise.catch((error) => error)) as BridgeRefusal;
@@ -103,7 +103,7 @@ const refusal = async (promise: Promise<unknown>) => {
 describe("saves", () => {
   it("is guarded by ui.save and waits for the person's answer", () => {
     const method = saves(
-      "p",
+      { id: "p" },
       () => true,
       pressed,
       () => "Doc",
@@ -178,7 +178,7 @@ describe("saves", () => {
     ["a whole emoji", { name: "a😀" }, "", "a😀"],
   ])("hands over no half of a character: %s", async (_, named, title, kept) => {
     const { run: asked } = saves(
-      "probe",
+      { id: "probe" },
       () => true,
       pressed,
       () => title,
@@ -595,7 +595,7 @@ describe("inert", () => {
 describe("saves without a name", () => {
   const named = vi.fn<() => Promise<string>>();
   const runNamed = (args: unknown, allowed: () => boolean = () => true) =>
-    saves("my-plugin", allowed, pressed, named)[SAVE_METHOD].run(args);
+    saves({ id: "my-plugin" }, allowed, pressed, named)[SAVE_METHOD].run(args);
 
   beforeEach(() => named.mockReset().mockResolvedValue("Doc-2"));
 

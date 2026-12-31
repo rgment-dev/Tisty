@@ -93,6 +93,7 @@ describe("the blocks a plugin draws for where no page runs", () => {
       id: "charts",
       page: "block-picture",
       entry: "picture.html",
+      from: expect.objectContaining({ id: "charts" }),
     });
     expect(mounts[0].asked).toEqual([
       { language: "charts", source: "a", width: 640, dark: false },

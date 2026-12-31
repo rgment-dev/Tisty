@@ -76,7 +76,7 @@ export const drawer = (
   try {
     const { frame, bridge } = mountPlugin(
       room,
-      { id: plugin.id, page: "block-picture", entry: page },
+      { id: plugin.id, page: "block-picture", entry: page, from: plugin },
       {
         methods: { ...readsToDraw(plugin.id), ...checks(plugin) },
         grants: grantsOf(plugin),

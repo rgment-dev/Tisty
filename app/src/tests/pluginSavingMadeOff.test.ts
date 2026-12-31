@@ -12,7 +12,7 @@ import { SAVE_METHOD, saves } from "../plugins/saving";
 
 const run = (args: unknown) =>
   saves(
-    "my-plugin",
+    { id: "my-plugin" },
     () => true,
     handOf(() => true),
     () => "Doc",

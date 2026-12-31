@@ -44,7 +44,7 @@ const GIVEN: Record<string, Methods> = {
   rounds: rounds(plugin.id, () => true),
   runs: runs(plugin, hand),
   saves: saves(
-    plugin.id,
+    plugin,
     () => true,
     hand,
     () => "",

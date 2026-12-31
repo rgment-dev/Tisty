@@ -11,7 +11,6 @@ vi.mock("../api/plugins", () => ({
 
 import type { LeftOff } from "../api/pluginOpened";
 import { pluginCall, pluginStanding } from "../api/plugins";
-import { PLUGIN_API_NEXT } from "../featureFlags";
 import { openBridge } from "../plugins/door/bridge";
 import { reads } from "../plugins/door/methods";
 import type { Wiring } from "../plugins/kept/bridge";
@@ -117,7 +116,6 @@ describe("a call refused for a permission", () => {
 });
 
 describe("permissions.check", () => {
-  const untold = PLUGIN_API_NEXT ? { assistants: null } : {};
   const asked = (args: unknown, granted: readonly string[] = [], off?: readonly LeftOff[]) =>
     asksPermissions("p", wired({ ...reads("p"), ...inWindow }, granted, off))[CHECK_METHOD].run(
       args,
@@ -127,7 +125,7 @@ describe("permissions.check", () => {
     standing.mockResolvedValue(null);
     const methods = asksPermissions("p", wired(reads("p"), []));
     expect(await heard(wired(methods, []), CHECK_METHOD, { method: "tasks.list" })).toEqual(
-      answered({ lacks: null, ...untold }),
+      answered({ lacks: null }),
     );
   });
 
@@ -136,7 +134,6 @@ describe("permissions.check", () => {
     const path = "{home}/Documents/notes/a.md";
     expect(await asked({ method: "linked.get", path }, ["linked.read"])).toEqual({
       lacks: FOLDERS,
-      ...untold,
     });
     expect(standing).toHaveBeenCalledWith("p", "linked.get", path);
     expect(call).not.toHaveBeenCalled();
@@ -144,14 +141,12 @@ describe("permissions.check", () => {
 
   it("answers for the methods only the window knows", async () => {
     standing.mockRejectedValue({ code: -32601, message: "unknown" });
-    expect(await asked({ method: "sync.run" }, ["sync.run"])).toEqual({ lacks: null, ...untold });
+    expect(await asked({ method: "sync.run" }, ["sync.run"])).toEqual({ lacks: null });
     expect(await asked({ method: "sync.run" }, [], [{ id: "sync.run" }])).toEqual({
       lacks: { by: "person", permission: "sync.run", ask: "settings" },
-      ...untold,
     });
     expect(await asked({ method: "sync.run" }, [], [{ id: "sync.run", unasked: true }])).toEqual({
       lacks: { by: "person", permission: "sync.run", ask: "now" },
-      ...untold,
     });
   });
 
