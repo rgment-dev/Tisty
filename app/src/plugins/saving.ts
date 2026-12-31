@@ -1,11 +1,11 @@
 import type { Answered, SaveKind as KindNow } from "tisty-api";
 import { pluginSave, pluginSaveMade } from "../api/plugins";
-import { PLUGIN_API_NEXT } from "../featureFlags";
 import { t } from "../locales";
 import { inert } from "./inert";
 import { argued } from "./kept/argued";
 import { type Hand, handless } from "./kept/gesture";
 import type { Methods } from "./kept/method";
+import { speaksNext } from "./kept/opened";
 import { pictured } from "./kept/picture";
 import { BridgeRefusal } from "./kept/refusal";
 import type { SaveKind, UiSaveArgs } from "./kept/types";
@@ -20,19 +20,10 @@ const WORDS_NEXT = ["json", "ics", "opml", "html"] as const;
 const ONLY_BYTES = ["gif", "webp", "zip"] as const;
 // What Tisty writes from a table, and nobody else.
 const TABLED = ["xlsx"] as const;
-const KINDS: readonly SaveKind[] = [
-  "png",
-  "jpg",
-  "svg",
-  ...WORDS,
-  ...(PLUGIN_API_NEXT ? [...WORDS_NEXT, ...ONLY_BYTES, ...TABLED] : []),
-];
-const ASKED = [
-  "kind",
-  "name",
-  "text",
-  ...(PLUGIN_API_NEXT ? (["bytes", "table"] as const) : []),
-] as const;
+const KINDS: readonly SaveKind[] = ["png", "jpg", "svg", ...WORDS];
+const KINDS_NEXT: readonly SaveKind[] = [...KINDS, ...WORDS_NEXT, ...ONLY_BYTES, ...TABLED];
+const ASKED = ["kind", "name", "text"] as const;
+const ASKED_NEXT = [...ASKED, "bytes", "table"] as const;
 
 const HALVED = /\p{Surrogate}/gu;
 
@@ -56,12 +47,13 @@ const tabled = (table: unknown): string | undefined => {
   }
 };
 
-const askedOf = (args: unknown): Asked => {
-  const { kind, name, text, bytes, table } = argued(args, ASKED);
+const askedOf = (plugin: string, args: unknown): Asked => {
+  const next = speaksNext(plugin);
+  const { kind, name, text, bytes, table } = argued(args, next ? ASKED_NEXT : ASKED);
   const given = [text, bytes, table].filter((one) => one !== undefined).length;
   const content = text ?? bytes ?? tabled(table);
   const nameless = name === undefined;
-  if (!oneOf(KINDS, kind) || given !== 1 || typeof content !== "string")
+  if (!oneOf(next ? KINDS_NEXT : KINDS, kind) || given !== 1 || typeof content !== "string")
     throw new BridgeRefusal("invalid");
   if (oneOf(TABLED, kind) !== (table !== undefined)) throw new BridgeRefusal("invalid");
   if (text !== undefined && oneOf(ONLY_BYTES, kind)) throw new BridgeRefusal("invalid");
@@ -153,7 +145,7 @@ export const saves = (
     permission: SAVE_METHOD,
     patient: true,
     run: async (args) => {
-      const asked = askedOf(args);
+      const asked = askedOf(plugin, args);
       if (!allowed() || !(await hand.claim())?.()) throw handless();
       const [save, given] = await Promise.all([saveOf(asked), asked.name ?? named()]);
       return save(plugin, given.replace(HALVED, "")).catch((error: unknown) => {

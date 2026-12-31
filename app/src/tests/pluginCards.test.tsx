@@ -675,6 +675,19 @@ describe("the path of a place a card asks Tisty to copy", () => {
   });
 });
 
+it.each(["card.copyPath", "card.openMenu"])(
+  "a card of a plugin made for the first minor is refused a place of it by %s",
+  async (method) => {
+    setOpen([official()]);
+    ipc.sent = [];
+    await opened({ one: doc({ places: [outside] }) });
+    last().acted();
+    const args = { kind: "place", place: "notes", path: "one.md", x: 0, y: 0 };
+    await expect(last().methods[method].run(args)).rejects.toMatchObject({ code: "invalid" });
+    expect(ipc.sent.filter((one) => one.cmd === "plugin_placed_at")).toEqual([]);
+  },
+);
+
 describe.runIf(PLUGIN_API_NEXT)(
   "the path a card copies of what is in a place of its plugin",
   () => {
@@ -689,6 +702,7 @@ describe.runIf(PLUGIN_API_NEXT)(
           name: "Agents",
           provenance: "reviewedToChangeTisty",
           granted: ["ui.cards", "docs.read", "ui.copy"],
+          speaksNext: true,
         }),
       ]);
       ipc.replies = { plugin_placed_at: async () => whole };
@@ -758,7 +772,14 @@ describe.runIf(PLUGIN_API_NEXT)("the menu a card opens of what is in a place of 
     });
   beforeEach(async () => {
     // No ui.copy: it is the person who copies, in a menu of Tisty.
-    setOpen([plugin({ id: "agents", name: "Agents", granted: ["ui.cards", "docs.read"] })]);
+    setOpen([
+      plugin({
+        id: "agents",
+        name: "Agents",
+        granted: ["ui.cards", "docs.read"],
+        speaksNext: true,
+      }),
+    ]);
     ipc.replies = { plugin_placed_at: async () => whole };
     ipc.copied = [];
     ipc.sent = [];

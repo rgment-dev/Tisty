@@ -836,3 +836,34 @@ fn what_one_that_talked_sent_keeps_its_mark_once_it_may_no_longer_send() {
     assert_eq!(room.get(&own, json!({"key": "said"})), 1);
     assert!(crate::plugins::kept::talked::talks(&room.private(), &own));
 }
+
+#[test]
+fn a_plugin_made_for_the_first_minor_keeps_only_what_is_its_own() {
+    let room = Room::new();
+    let first = Installed {
+        api: "1.0.0".to_owned(),
+        ..board(&["store.own"])
+    };
+    let of = json!({ "kind": "task", "id": Ulid::generate().to_string() });
+    for (method, args, named) in [
+        (Method::StoreGet, json!({ "key": "a", "of": of }), "of"),
+        (Method::StoreDelete, json!({ "key": "a", "of": of }), "of"),
+        (Method::StoreList, json!({ "of": of }), "of"),
+        (Method::StoreList, json!({ "synced": true }), "synced"),
+        (
+            Method::StoreSet,
+            json!({ "key": "a", "value": 1, "of": of }),
+            "of",
+        ),
+        (
+            Method::StoreSet,
+            json!({ "key": "a", "value": 1, "sync": false }),
+            "sync",
+        ),
+    ] {
+        let said = room.call(&first, method, args.clone());
+        assert_eq!(said, Err(Fault::invalid(named)), "{method:?} {args}");
+    }
+    room.set(&first, json!({ "key": "a", "value": 1 })).unwrap();
+    assert_eq!(room.get(&first, json!({ "key": "a" })), json!(1));
+}

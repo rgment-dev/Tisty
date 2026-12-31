@@ -4,6 +4,7 @@ import { AGENTS_CHANGED } from "../agentsSync";
 import { copied } from "../api/app";
 import { onFocused } from "../api/events";
 import { type MountedCard, pluginCardPlace } from "../api/pluginCards";
+import type { OpenPlugin } from "../api/pluginOpened";
 import {
   pluginPlacedAt,
   pluginPlacedGoing,
@@ -11,7 +12,6 @@ import {
   pluginPlacedShow,
 } from "../api/pluginPlaces";
 import { pluginCopy } from "../api/plugins";
-import { PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, t } from "../locales";
 import type { Choice } from "../ui/Menu";
 import type { Anchor } from "../ui/menuKeys";
@@ -103,9 +103,9 @@ type Pointed = { readonly path: string } | { readonly place: string; readonly fi
 const THE_PLACE_ITSELF = ".";
 
 /** What it points at: a place of the document, or what is in one the person chose for the plugin. */
-const pointedAt = (args: unknown): Pointed => {
+const pointedAt = ({ speaksNext }: OpenPlugin, args: unknown): Pointed => {
   const { kind, path, place = null } = (args ?? {}) as Record<string, unknown>;
-  const chosen = PLUGIN_API_NEXT && kind === "place";
+  const chosen = speaksNext === true && kind === "place";
   if (!chosen && place === null) return { path: pathAsked(args) };
   if (!chosen || typeof place !== "string" || typeof path !== "string")
     throw new BridgeRefusal("invalid");
@@ -118,10 +118,10 @@ const editingAsked = (args: unknown): boolean => {
   return on;
 };
 
-const menuAsked = (args: unknown) => {
+const menuAsked = (plugin: OpenPlugin, args: unknown) => {
   const { x, y } = (args ?? {}) as { x?: unknown; y?: unknown };
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new BridgeRefusal("invalid");
-  return { asked: pointedAt(args), x: x as number, y: y as number };
+  return { asked: pointedAt(plugin, args), x: x as number, y: y as number };
 };
 
 // Kept within what is seen of the card, so a page never puts a menu of Tisty over something else, or out of sight.
@@ -240,7 +240,7 @@ export default function PluginCard(props: Props) {
     methods[CARD_COPY_PATH] = {
       permission: CARDS,
       run: async (args) => {
-        const asked = pointedAt(args);
+        const asked = pointedAt(owner, args);
         if (!grants.has(COPY_METHOD))
           throw new BridgeRefusal("denied", { data: { lacks: ungranted(COPY_METHOD, owner.off) } });
         const place = await pressed(() => whole(asked));
@@ -251,7 +251,7 @@ export default function PluginCard(props: Props) {
     methods[CARD_OPEN_MENU] = {
       permission: CARDS,
       run: async (args) => {
-        const { asked, x, y } = menuAsked(args);
+        const { asked, x, y } = menuAsked(owner, args);
         const path = await pressed(() => whole(asked));
         const at = pointIn(mount.frame, x, y);
         if ("path" in asked) {

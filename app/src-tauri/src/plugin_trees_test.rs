@@ -248,6 +248,19 @@ fn the_folder_itself_and_one_outside_it_are_no_rows_of_it() {
     );
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_plugin_made_for_the_first_minor_asks_for_no_documents_in_its_rows() {
+    let stage = stage();
+    let rule = json!({ "kind": "doc", "id": stage.rule });
+    let asks = json!({ "kind": "docs", "where": {} });
+    let group = json!({ "kind": "group", "name": "Notes", "rows": [asks] });
+    for rows in [json!([asks]), json!([rule, group])] {
+        assert_eq!(stage.show(&rows), Err(Fault::invalid("rows")), "{rows}");
+    }
+    assert_eq!(stage.show(&json!([rule])), Ok(true));
+}
+
 #[test]
 fn a_document_that_changed_is_unsure_until_the_plugin_speaks_again() {
     let mut stage = stage();

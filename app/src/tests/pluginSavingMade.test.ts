@@ -6,8 +6,10 @@ vi.mock("../featureFlags", async (real) => ({
 }));
 vi.mock("../api/plugins", () => ({ pluginSave: vi.fn(), pluginSaveMade: vi.fn() }));
 
+import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginSave, pluginSaveMade } from "../api/plugins";
 import { handOf } from "../plugins/kept/gesture";
+import { setOpen } from "../plugins/kept/opened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import { SAVE_METHOD, saves } from "../plugins/saving";
 
@@ -32,7 +34,11 @@ class Picture {
   }
 }
 
+const open = (speaksNext: boolean) =>
+  setOpen([{ id: "my-plugin", name: "Mine", granted: [], speaksNext } as unknown as OpenPlugin]);
+
 beforeEach(() => {
+  open(true);
   window.mockReset().mockResolvedValue({ answer: "done" });
   judged.mockReset().mockResolvedValue({ answer: "done" });
   vi.stubGlobal("Image", Picture);
@@ -46,6 +52,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setOpen(null);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -67,6 +74,25 @@ const nothingAsked = () => {
 };
 
 const TABLE = { sheets: [{ name: "A", rows: [["=1", 2, null]] }] };
+
+describe("saving for a plugin made for the first minor", () => {
+  beforeEach(() => open(false));
+
+  it.each([
+    { kind: "json", text: "{}" },
+    { kind: "zip", bytes: "UEs=" },
+    { kind: "png", bytes: "iVBORw==" },
+    { kind: "xlsx", table: TABLE },
+  ])("refuses what came later: %o", async (args) => {
+    expect((await refused(run({ name: "a", ...args }))).code).toBe("invalid");
+    nothingAsked();
+  });
+
+  it("still saves the words it always could", async () => {
+    await run({ kind: "md", name: "a", text: "hi" });
+    expect(window).toHaveBeenCalledOnce();
+  });
+});
 
 describe("saving a table", () => {
   it("hands it over for Tisty to write", async () => {

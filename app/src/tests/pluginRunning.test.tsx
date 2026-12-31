@@ -61,21 +61,24 @@ const written = (n: number) => ({
   onlyEndings: false,
 });
 
-const plugin = (): OpenPlugin =>
+const plugin = (over: Partial<OpenPlugin> = {}): OpenPlugin =>
   ({
     id: "acme",
     name: "Acme",
     granted: ["processes.run", "linked.write"],
     hears: [],
+    speaksNext: PLUGIN_API_NEXT,
+    ...over,
   }) as unknown as OpenPlugin;
 
 const run = (
   args: unknown = ARGS,
-  { allowed = () => true, signal = undefined } = {} as {
+  { allowed = () => true, signal = undefined, by = plugin() } = {} as {
     allowed?: () => boolean;
     signal?: AbortSignal;
+    by?: OpenPlugin;
   },
-) => runs(plugin(), handOf(allowed))[RUN_METHOD].run(args, signal);
+) => runs(by, handOf(allowed))[RUN_METHOD].run(args, signal);
 
 const propose = () =>
   proposes(
@@ -639,6 +642,15 @@ describe("the yes to a script waits for its end", () => {
     await answer("pluginRunNo");
     await answered;
   });
+});
+
+it("tells a plugin made for the first minor of a no as it always did", async () => {
+  render(<PluginAsking />);
+  call.mockResolvedValue(looked());
+  const answered = run(ARGS, { by: plugin({ speaksNext: false }) });
+  await answer("pluginRunNo");
+  const { answer: no, code, error, timedOut, tookMs } = DECLINED;
+  expect(await answered).toEqual({ answer: no, code, error, timedOut, tookMs });
 });
 
 describe("a script of a plugin that talked with an agent", () => {

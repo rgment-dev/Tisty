@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { CommandRunArgs } from "tisty-api";
 import type { OpenPlugin } from "../../api/pluginOpened";
+import { PLUGIN_API_NEXT } from "../../featureFlags";
 import { onTongue } from "../../locales";
 import { ticketsKept } from "./glanceTickets";
 import { pressedAnew } from "./noes";
@@ -45,6 +46,10 @@ export function setRunner(next: Runner | null) {
 }
 
 export const openPlugins = (): readonly OpenPlugin[] => hosted.plugins;
+
+/** Whether it was made for the next minor: one that was not is told, and may say, only what the first promised. */
+export const speaksNext = (plugin: string): boolean =>
+  PLUGIN_API_NEXT && (hosted.plugins.find((one) => one.id === plugin)?.speaksNext ?? false);
 
 export const hostedNow = (): Hosted => hosted;
 
