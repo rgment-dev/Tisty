@@ -237,6 +237,12 @@ fn twenty_entries_go_at_once_and_next_brings_the_rest() {
 }
 
 #[test]
+fn what_is_drawn_is_counted_in_characters_and_not_in_bytes() {
+    assert_eq!(room_after("<p>ñandú</p>", 12), Some(0));
+    assert_eq!(room_after("<p>ñandú</p>", 11), None);
+}
+
+#[test]
 fn a_call_given_up_draws_no_more() {
     let room = Room::with(&format!("# T\n\n![a]({PHOTO})\n"));
     let said = room.until(&reader(), json!({}), &|| true);

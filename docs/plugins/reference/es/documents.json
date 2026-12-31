@@ -94,7 +94,7 @@
         "La página puede mostrar una imagen y reproducir un audio o un video, pero no leer sus bytes. Sí puede conocer el tamaño de lo que muestra y la duración de lo que reproduce.",
         "La página que dibuja un bloque para un documento (`picture`) no puede hacer esta llamada.",
         "Un documento bloqueado o archivado se puede leer solo con `docs.locked`.",
-        { "since": "1.1.0", "said": "Los 8 millones cuentan bytes, así que una letra con tilde cuenta como dos, y se miden antes de dibujar los diagramas: una respuesta puede ser más larga. Si el primer elemento ya los pasa por sí solo, llega completo." }
+        { "since": "1.1.0", "said": "Los 8 millones de caracteres se miden antes de dibujar los diagramas: una respuesta puede ser más larga. Si el primer elemento ya los pasa por sí solo, llega completo." }
       ],
       "params": {
         "id": "Id del documento, tal como lo devuelve `docs.list`.",
@@ -1864,7 +1864,7 @@
       "fields": {
         "folder": "Identificador de una carpeta, para lo que hay en ella y en sus subcarpetas.",
         "parent": "Identificador de un documento, para sus páginas.",
-        "kinds": "Cualquiera de estos tipos, hasta 20: el tuyo, `diary`, `ideas` o `doc`. Un documento con un tipo de otro plugin no coincide con `doc`, aunque en `kind` aparezca como `doc`.",
+        "kinds": "Cualquiera de estos tipos, hasta 20: el tuyo, `diary`, `ideas` o `doc`. `doc` también trae los documentos con un tipo de otro plugin, que en `kind` aparecen como `doc`.",
         "tags": "Todas estas etiquetas, sin `#`. Hasta 50.",
         "computers": "Para qué equipo es su carpeta, cualquiera de estos. Si se omite, cualquiera.",
         "marked": "Qué campo de su encabezado dice además para qué equipo es. Un documento con ese campo entra solo si su carpeta dice lo mismo. Cuenta solo con `computers`.",

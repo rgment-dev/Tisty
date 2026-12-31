@@ -530,7 +530,7 @@
         "Devuelve el mismo HTML que `docs.draw`: ponlo en la página tal como llega, con `words.css` del SDK. Las fórmulas vienen como MathML, el código en color y los diagramas dibujados, en el modo claro u oscuro que esté en uso.",
         "No se abre nada de lo que nombra el texto: un documento, una tarea, un archivo, una imagen o un audio son un enlace con las palabras que escribiste, y un widget se ve como su código. No se pide nada a internet.",
         "Si el texto llega de a poco, envíalo completo cada vez.",
-        "Devuelve hasta 8 millones de bytes de HTML, donde una letra con tilde cuenta como dos. Se miden antes de dibujar los diagramas, así que el HTML puede ser más largo."
+        "Devuelve hasta 8 millones de caracteres de HTML. Se miden antes de dibujar los diagramas, así que el HTML puede ser más largo."
       ],
       "params": {
         "text": "El Markdown, como lo escribe un documento de Tisty."

@@ -17,7 +17,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for TextsDraw {
     const TEXT: Text = Text {
         summary: "Draws a Markdown text the plugin already has, with no document behind it.",
-        description: "The same HTML docs.draw gives, to be seen with words.css of the sdk: its formulas as MathML, its code in color and its diagrams drawn, in the light or dark Tisty wears now. What the text names is never opened, whether it is there or not: a document, a task, a file, a picture or a sound is a link with the words written in the text, a widget is its code, and nothing is asked of the internet. Put it on the page as it comes. A text said little by little is drawn whole again each time. htmlCharacters counts the bytes of the HTML before its diagrams are drawn, so what arrives may be longer.",
+        description: "The same HTML docs.draw gives, to be seen with words.css of the sdk: its formulas as MathML, its code in color and its diagrams drawn, in the light or dark Tisty wears now. What the text names is never opened, whether it is there or not: a document, a task, a file, a picture or a sound is a link with the words written in the text, a widget is its code, and nothing is asked of the internet. Put it on the page as it comes. A text said little by little is drawn whole again each time. htmlCharacters counts the characters of the HTML before its diagrams are drawn, so what arrives may be longer.",
         result: "drawn",
         refusals: &[
             INVALID,
