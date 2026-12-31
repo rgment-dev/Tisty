@@ -66,6 +66,7 @@ const shown = (over: Partial<PlacesShown> = {}): PlacesShown => ({
   endings: [],
   once: false,
   again: null,
+  alone: false,
   offers: [offer("notes"), offer("later", { there: false })],
   stopped: [],
   held: false,
@@ -175,7 +176,9 @@ describe("a plugin that asks for a place", () => {
   });
 
   it("puts one place where the person says, and only one", async () => {
-    call.mockResolvedValue(shown({ again: { title: "Claude", at: "C:/Users/me/.claude" } }));
+    call.mockResolvedValue(
+      shown({ alone: true, again: { title: "Claude", at: "C:/Users/me/.claude" } }),
+    );
     pick.mockResolvedValue([offer("mine")]);
     render(<PluginAsking />);
     const asked = ask();
@@ -190,6 +193,23 @@ describe("a plugin that asks for a place", () => {
     await user.click(allow(1));
     await asked;
     expect(yes).toHaveBeenCalledWith("acme", "sheet-1", ["ticket-mine"]);
+  });
+
+  it("puts in one folder a place this computer has yet to know", async () => {
+    call.mockResolvedValue(shown({ alone: true, offers: [] }));
+    pick.mockResolvedValueOnce([offer("first")]).mockResolvedValueOnce([offer("second")]);
+    render(<PluginAsking />);
+    const asked = ask();
+    await settle();
+    const look = screen.getByRole("button", { name: t("pluginPlacesLookFolder") });
+    await user.click(look);
+    await found("first");
+    await user.click(look);
+    expect((await found("second")).checked).toBe(true);
+    expect(box("first").checked).toBe(false);
+    await user.click(allow(1));
+    await asked;
+    expect(yes).toHaveBeenCalledWith("acme", "sheet-1", ["ticket-second"]);
   });
 
   it("says what a plugin calls a place always with where it is", async () => {
@@ -208,7 +228,9 @@ describe("a plugin that asks for a place", () => {
   it("says where the place it asks anew about is once, though it is offered below too", async () => {
     const at = "C:/Users/me/.claude";
     const claude = offer("claude", { title: "Claude", at });
-    call.mockResolvedValue(shown({ again: { title: "Claude", at }, offers: [claude] }));
+    call.mockResolvedValue(
+      shown({ alone: true, again: { title: "Claude", at }, offers: [claude] }),
+    );
     render(<PluginAsking />);
     const asked = ask();
     await settle();
@@ -225,7 +247,7 @@ describe("a plugin that asks for a place", () => {
   ])("leaves the path whole and apart under a name that is %s", async (_, title) => {
     const at = "C:/Users/me/.ssh2";
     const odd = offer("odd", { title, at });
-    call.mockResolvedValue(shown({ again: { title, at }, offers: [odd] }));
+    call.mockResolvedValue(shown({ alone: true, again: { title, at }, offers: [odd] }));
     render(<PluginAsking />);
     const asked = ask();
     await settle();

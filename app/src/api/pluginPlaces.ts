@@ -21,6 +21,8 @@ export interface PlacesShown {
   readonly once: boolean;
   /** The place it asks anew about. */
   readonly again: { readonly title: string; readonly at: string } | null;
+  /** Whether it asks for one place alone, also one this computer has yet to know. */
+  readonly alone: boolean;
   readonly offers: readonly PlaceOffer[];
   /** The Linux distributions nobody looked in, since they are not running. */
   readonly stopped: readonly string[];

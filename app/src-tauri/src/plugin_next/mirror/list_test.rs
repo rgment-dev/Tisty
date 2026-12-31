@@ -63,6 +63,41 @@ fn a_mirror_with_nothing_or_with_no_place_is_told_too() {
 }
 
 #[test]
+fn a_mirror_that_came_from_another_computer_names_the_places_it_lacks_here() {
+    for (granted, only_comes) in [(EVERY, false), (EVERY, true), (&["mirror.in"], false)] {
+        let mut room = Room::new();
+        let record = holding(granted);
+        let mut union = to("{title}.md");
+        union["of"] = json!({ "tags": ["none"] });
+        union["ways"] = json!({ "out": false, "back": true });
+        if only_comes {
+            union = json!({ "of": {}, "to": [{ "place": "notes", "at": "" }],
+                "ways": { "out": false, "back": true }, "comes": true });
+        }
+        room.keeps(&record, union);
+        room.book = Book::fresh(&tisty_core::machine::here().unwrap());
+        let cards = told(&room, &record);
+        assert_eq!(stood(&cards), [MirrorState::Unplaced], "{granted:?}");
+        assert_eq!(cards[0].may.first(), Some(&MirrorMay::Place));
+        let [end] = cards[0].ends.as_slice() else {
+            panic!("{cards:?}");
+        };
+        assert_eq!(json!(end.to), json!({ "place": "notes" }));
+        assert_eq!(end.state, MirrorState::Unplaced);
+
+        let at = room.folder("notes");
+        room.gives("notes", &at, &["in"]);
+        let cards = told(&room, &record);
+        assert_eq!(
+            stood(&cards),
+            [MirrorState::Waiting],
+            "its yes is still asked"
+        );
+        assert!(cards[0].ends.is_empty());
+    }
+}
+
+#[test]
 fn what_a_file_says_is_told_to_who_may_bring_it_or_read_it() {
     for (uses, more) in [
         (["out", "in"], "mirror.in"),

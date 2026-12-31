@@ -49,7 +49,7 @@ impl Placing {
         let mine = all
             .entry((plugin.to_owned(), asked.window.clone()))
             .or_default();
-        kept(mine, chosen)
+        kept(mine, chosen, asked.name.as_deref())
     }
 
     pub fn for_once(&self, plugin: &str, window: &str) -> Places {
@@ -95,8 +95,8 @@ pub struct Sheet {
     pub uses: Vec<PlaceUse>,
     pub once: bool,
     pub endings: Vec<String>,
-    /// The place it asks anew about.
-    pub again: Option<Placed>,
+    /// Of the one place it asks about, which keeps it wherever the person puts it.
+    pub name: Option<String>,
     pub offers: BTreeMap<String, Placed>,
 }
 

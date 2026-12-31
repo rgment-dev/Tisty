@@ -286,7 +286,7 @@ fn what_the_person_looks_for_gets_a_name_that_says_nothing_and_the_same_one_twic
         let new = lab
             .here(|here| picked(here, &sheet, vec![at.clone()], CALLED))
             .unwrap();
-        let new = kept(&mut lab.kept, new).unwrap();
+        let new = kept(&mut lab.kept, new, None).unwrap();
         assert!(!new[0].id.contains("oliday"));
         assert_eq!(new[0].title, "Holidays");
         ids.push(new[0].id.clone());
@@ -385,4 +385,69 @@ fn a_title_that_could_cover_a_path_or_pass_for_one_is_no_title() {
     for title in odd.into_iter().chain(paths) {
         assert!(!asked(title), "{title:?}");
     }
+}
+
+const HAND_PICKED: &str = "01k2zq8r7v5h3m9x4c6d8f0g1j";
+
+fn going_here(uses: &[&str]) -> serde_json::Value {
+    json!({ "kind": "folder", "uses": uses, "place": HAND_PICKED })
+}
+
+#[test]
+fn a_place_only_a_mirror_names_is_put_here_under_its_own_name() {
+    let mut lab = Lab::new();
+    let at = lab.folder("notes");
+    let record = holding(&["mirror.out", "mirror.in"]);
+    // The person had already looked for that folder, for something else.
+    let (mut before, _) = lab
+        .ask(&record, json!({ "kind": "folder", "uses": ["in"] }))
+        .unwrap();
+    let old = lab
+        .here(|here| picked(here, &before, vec![at.clone()], CALLED))
+        .unwrap()
+        .remove(0);
+    before.offers = BTreeMap::from([("one".to_owned(), old)]);
+    let old = lab.say_yes(before).remove(0);
+
+    lab.mirrored = vec![HAND_PICKED];
+    let (mut sheet, shown) = lab.ask(&record, going_here(&["out"])).unwrap();
+    assert!(shown.alone && !shown.whole && shown.again.is_none());
+    assert!(shown.offers.is_empty() && shown.had.is_empty());
+    assert!(lab.kept.get(HAND_PICKED).is_none(), "nobody said yes yet");
+    let new = lab
+        .here(|here| picked(here, &sheet, vec![at.clone()], CALLED))
+        .unwrap()
+        .remove(0);
+    sheet.offers = BTreeMap::from([("one".to_owned(), new)]);
+    let new = lab.say_yes(sheet).remove(0);
+    assert_eq!((new.id.as_str(), &new.at), (HAND_PICKED, &at));
+    assert_eq!(
+        (new.kind, new.uses),
+        (PlaceKind::Folder, vec![PlaceUse::Out])
+    );
+    assert_eq!(lab.kept.get(&old.id), Some(&old));
+}
+
+#[test]
+fn a_place_a_mirror_names_is_a_folder_for_good_and_takes_its_permission() {
+    let mut lab = Lab::new();
+    let record = holding(&["mirror.out", "files.read"]);
+    let refused = |lab: &Lab, args| lab.ask(&record, args).unwrap_err();
+    assert_eq!(refused(&lab, going_here(&["out"])), Refused::Missing);
+
+    lab.mirrored = vec![HAND_PICKED];
+    let mut other = going_here(&["out"]);
+    other["place"] = "01k2zq8r7v5h3m9x4c6d8f0g1k".into();
+    assert_eq!(refused(&lab, other), Refused::Missing);
+    let mut files = going_here(&["read"]);
+    files["kind"] = "files".into();
+    assert_eq!(refused(&lab, files), Refused::Invalid);
+    let mut suggested = going_here(&["out"]);
+    suggested["suggest"] = json!([{ "place": "notes", "at": "{home}/notes" }]);
+    assert_eq!(refused(&lab, suggested), Refused::Invalid);
+    let mut once = going_here(&["read"]);
+    once["once"] = true.into();
+    assert_eq!(refused(&lab, once), Refused::Missing);
+    let lacks = refused(&lab, going_here(&["in"]));
+    assert!(matches!(lacks, Refused::Lacks(one) if one.permission == "mirror.in"));
 }
