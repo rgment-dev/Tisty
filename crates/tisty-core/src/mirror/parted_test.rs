@@ -4,7 +4,9 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::linked::tests::linked_folder;
-use crate::mirror::{Answer, Finish, Form, Pause, Side, Spot, Stood, Ways, foresee, let_go, round};
+use crate::mirror::{
+    Answer, Finish, Form, Pause, Side, Spot, Stood, Ways, foresee, foresee_let_go, let_go, round,
+};
 use crate::pieces::Made;
 
 const HERE: &str = "dev_here";
@@ -64,6 +66,10 @@ fn files_in(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 struct Then<F: FnMut()>(Option<F>);
 
 impl<F: FnMut()> Desk for Then<F> {
+    fn named(&self, doc: &str) -> Option<String> {
+        Some(format!("the {doc}"))
+    }
+
     fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
         Err(Why::Failed)
     }
@@ -145,6 +151,7 @@ impl Room {
                 partly: false,
                 short: Ways::default(),
                 born: Finish::default(),
+                shaped: None,
                 plain: false,
                 part: one.part.as_ref(),
             })
@@ -199,7 +206,7 @@ impl Room {
             .collect();
         let told = rows
             .iter()
-            .map(|row| take_away(&self.home, &mut book, &self.root, row))
+            .map(|row| take_away(&self.home, &mut book, &self.root, row, &|_| Ok(())))
             .collect();
         if book != was {
             book.settle(&self.home, &was).unwrap();
@@ -901,6 +908,26 @@ fn a_piece_that_has_a_program_run_something_waits_alone_or_made_of_several() {
 }
 
 #[test]
+fn a_file_of_several_pieces_comes_from_all_their_documents() {
+    let from = |room: &Room| linked::said_from(&room.home, &room.root.join("n.md"));
+    let of = |docs: &[&str]| Some(Some(docs.iter().map(|one| (*one).to_owned()).collect()));
+    let mut room = room();
+    room.file("n.md", NOTES);
+    room.part("a", "n.md", RULE, "export A=1");
+    room.round();
+    assert_eq!(from(&room), of(&["the a"]));
+    room.part("b", "n.md", (Kind::Line, "export B"), "export B=1");
+    room.round();
+    assert_eq!(from(&room), of(&["the a", "the b"]));
+    assert_eq!(room.taken("b"), [Ok(true)]);
+    assert_eq!(
+        from(&room),
+        of(&["the a", "the b"]),
+        "a word of it may stay"
+    );
+}
+
+#[test]
 fn what_the_person_has_that_runs_lets_nothing_else_run_or_connect() {
     const QUOTE: (Kind, &str) = (Kind::Line, "\"");
     let hooks = "\"hooks\": {} }";
@@ -987,6 +1014,36 @@ fn a_yes_to_words_that_nothing_ran_does_not_have_them_run() {
     assert_eq!(room.round(), [Act::Wait(Why::Runs)]);
     assert_eq!(room.read("n.md"), "");
     room.agrees("a");
+    assert_eq!(room.round(), [Act::Write]);
+}
+
+#[test]
+fn a_yes_names_each_line_that_would_run_for_it_whoever_wrote_it() {
+    let mut room = room();
+    room.file("n.md", "mine\n");
+    room.part("a", "n.md", (Kind::Line, "Now:"), "Now: one");
+    assert_eq!(room.round(), [Act::Write]);
+    room.file("n.md", "mine\nNow: one\ndate\n");
+    room.says("a", "Now: ```!");
+    assert_eq!(room.round(), [Act::Wait(Why::Runs)]);
+    room.agrees("a");
+    let since = "mine\nNow: one\nwhoami\n";
+    room.file("n.md", since);
+    assert_eq!(room.round(), [Act::Wait(Why::Runs)], "nobody saw that line");
+    assert_eq!(room.read("n.md"), since);
+    room.agrees("a");
+    assert_eq!(room.round(), [Act::Write]);
+    assert_eq!(room.read("n.md"), "mine\nNow: ```!\nwhoami\n");
+}
+
+#[test]
+fn a_change_elsewhere_in_the_file_that_runs_nothing_more_keeps_the_yes() {
+    let mut room = room();
+    room.file("n.md", "Mine: !`date`\n");
+    room.part("a", "n.md", (Kind::Line, "Now:"), "Now: !`whoami`");
+    assert_eq!(room.round(), [Act::Wait(Why::Runs)]);
+    room.agrees("a");
+    room.file("n.md", "Mine: !`date`\nMore words.\n");
     assert_eq!(room.round(), [Act::Write]);
 }
 
@@ -1260,7 +1317,14 @@ fn stopped(room: &Room, doc: Option<&str>) -> Vec<Stood> {
         place: None,
     };
     let roots = BTreeMap::from([("m/out".to_owned(), room.root.clone())]);
-    let_go(&room.home, HERE, &what, false, &roots).unwrap()
+    let known = room.open();
+    let ahead = foresee_let_go(&known, std::slice::from_ref(&what), &roots, &|_| Ok(()));
+    let told = let_go(&room.home, HERE, (&what, false), &roots, &|_| Ok(())).unwrap();
+    // One left to do from before is told only by who does it.
+    if known.untold().next().is_none() {
+        assert_eq!(ahead, told, "what is shown before is what goes");
+    }
+    told
 }
 
 #[test]

@@ -35,6 +35,24 @@ pub(super) fn room() -> Room {
     Room { session }
 }
 
+fn past<'a>(session: &'a Mutex<Session>, who: &'a Installed) -> Past<'a> {
+    Past {
+        session,
+        record: who,
+        stopped: &|| false,
+        for_once: &Places::default,
+    }
+}
+
+pub(crate) fn told(
+    session: &Mutex<Session>,
+    who: &Installed,
+    name: &str,
+    args: Value,
+) -> Result<Value, Fault> {
+    past(session, who).answered(name, &args)
+}
+
 pub(super) fn grant(id: &str, reach: Reach) -> Grant {
     Grant {
         id: id.to_owned(),
@@ -276,12 +294,7 @@ impl Room {
     }
 
     pub(super) fn past<'a>(&'a self, who: &'a Installed) -> Past<'a> {
-        Past {
-            session: &self.session,
-            record: who,
-            stopped: &|| false,
-            for_once: &Places::default,
-        }
+        past(&self.session, who)
     }
 
     pub(super) fn call(&self, who: &Installed, name: &str, args: Value) -> Result<Value, Fault> {
@@ -1896,6 +1909,7 @@ fn a_document_of_assistants_that_mirror_keeps_with_a_file_is_taken_back() {
         elsewhere: false,
         first: false,
         born: None,
+        shaped: None,
     };
     let whose = tisty_core::event::Whose {
         plugin: WHO.to_owned(),
