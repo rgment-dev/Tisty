@@ -432,6 +432,7 @@ mod watched {
 
 #[cfg(tisty_flag = "plugin_api_next")]
 mod named {
+    use tisty_core::api::documents::policy::{self, Plugins, Policy};
     use tisty_core::event::{DocAdd, FolderAdd, Said};
 
     use super::*;
@@ -603,6 +604,12 @@ mod named {
             apply(&mut state, 2, Op::DocAdd { id, d });
         }
         state.docs.get_mut(&book).unwrap().brainstorm = true;
+        let kept_apart = Policy {
+            plugins: Some(Plugins::Hidden),
+            ..Policy::default()
+        };
+        let ideas = policy::IDEAS.to_owned();
+        state.policies.kinds.insert(ideas, kept_apart);
         let locked = shut(&state, book);
         let record = reads("1.1.0", Reach::Everything);
         let written = of(&[book], &[]);
