@@ -615,6 +615,34 @@ fn several_are_told_in_their_order_and_what_is_not_there_as_what_is_out_of_reach
 }
 
 #[test]
+fn what_it_may_not_read_is_told_as_nothing_unless_that_is_all_it_asked_for() {
+    let room = room();
+    let page = json!({ "doc": room.page("# A\n", None).file });
+    let task = json!({ "task": room.task(None).to_string() });
+    room.script("save.sh");
+    let script = json!({ "script": "save.sh" });
+    let there = |permissions: &[&str], of: Value| -> Result<Vec<bool>, Refused> {
+        let said = room.all(&everywhere(permissions), json!({ "of": of }))?;
+        Ok(said.iter().map(|one| one.activity.is_some()).collect())
+    };
+    let all = json!([task, page, script]);
+    assert_eq!(
+        there(&[DOCS, READ], all.clone()),
+        Ok(vec![false, true, true])
+    );
+    assert_eq!(
+        there(&[TASKS, READ], all.clone()),
+        Ok(vec![true, false, true])
+    );
+    assert_eq!(there(&[READ], all), Ok(vec![false, false, true]));
+
+    let lacking = |of: Value| there(&[READ], of).unwrap_err().word();
+    let denied = Refused::Denied.word();
+    assert_eq!(lacking(json!([task])), denied);
+    assert_eq!(lacking(json!([page, task])), denied);
+}
+
+#[test]
 fn none_or_too_many_things_are_refused() {
     let room = room();
     let who = everywhere(&[DOCS, READ]);

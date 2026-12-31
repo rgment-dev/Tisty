@@ -136,8 +136,9 @@ export interface ActivityDay {
 /** What happened to one of the things asked for. */
 export interface ActivityItem {
   /**
-   * What happened to it, or null when it is not there or the plugin may not know of it. The two are
-   * never told apart.
+   * What happened to it, or null when it is not there or the plugin may not know of it, also for
+   * want of the permission to read things like it. They are never told apart. The call is refused
+   * for what is lacking only when it is lacking for everything asked for.
    */
   readonly activity: Activity | null;
   /** The thing, as it was asked for. */

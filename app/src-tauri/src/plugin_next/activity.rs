@@ -218,6 +218,7 @@ impl Looked<'_> {
             false => MOST_LATEST,
         };
         let mut items = Vec::new();
+        let mut lacking = Vec::new();
         for of in things {
             self.going()?;
             let activity = match self.of_one(&of, &window) {
@@ -229,12 +230,19 @@ impl Looked<'_> {
                     Some(said)
                 }
                 Err(fault) if fault.why == Refused::Missing => None,
+                Err(fault) if fault.why == Refused::Denied => {
+                    lacking.push(fault);
+                    None
+                }
                 Err(fault) => return Err(fault),
             };
             items.push(ActivityItem { of, activity });
         }
         if items.is_empty() {
             return Err(Fault::invalid("of"));
+        }
+        if lacking.len() == items.len() {
+            return Err(lacking.swap_remove(0));
         }
         Ok(Activities { items })
     }

@@ -2170,6 +2170,37 @@ fn a_plugin_is_let_to_send_on_the_yes_of_the_person_only_when_it_asks_for_it() {
     assert_eq!(off, before);
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn taking_reading_back_lets_no_other_permission_reach_further() {
+    use crate::plugin_next::mirror::reached;
+    let (mut state, _, folder) = world();
+    let id = ulid::Ulid::generate();
+    let d = tisty_core::event::DocAdd {
+        file: "far".to_owned(),
+        ..Default::default()
+    };
+    state.apply(&tisty_core::Event::new(
+        tisty_core::event::DeviceId("one".to_owned()),
+        jiff::Timestamp::now(),
+        tisty_core::Op::DocAdd { id, d },
+    ));
+    let mut before = record(ID, "1.1.0", Provenance::Reviewed);
+    let reading = Grant {
+        within: Some(folder.clone()),
+        ..grant("docs.read", Reach::Everything)
+    };
+    before.granted = vec![reading, grant("mirror.out", Reach::Everything)];
+    before.declared.clone_from(&before.granted);
+    let reaches = |record: &Installed| reached(&state, record, &state.docs[&id], "mirror.out");
+    assert!(!reaches(&before));
+
+    let key = key_of("docs.read", &Reach::Everything);
+    let after = switched(before, &key, false, false, None, &state).unwrap();
+    assert!(!reaches(&after));
+    assert_eq!(after.granted[0].within, Some(folder));
+}
+
 // Bytes deflate cannot shrink, so a file of them weighs what it holds once zipped.
 fn noise(len: usize) -> Vec<u8> {
     let mut state = 0x9e37_79b9_7f4a_7c15_u64;
