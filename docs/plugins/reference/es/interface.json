@@ -147,6 +147,10 @@
         {
           "since": "1.1.0",
           "said": "Con `kind: \"docs\"`, `items` llega vacío y `more` es `true` cuando cambió una carpeta, se archivó o se recuperó algo, o cambiaron más de 200 documentos: vuelve a leer lo que muestras."
+        },
+        {
+          "since": "1.1.0",
+          "said": "`events.hear` también admite `\"event\": \"reviews\"`, con `reviews.propose` o `reviews.read`. El aviso trae `kind: \"reviews\"` cuando cambia lo que devuelve `reviews.list`: `items` llega vacío y `more` es `true`, así que vuelve a llamarla."
         }
       ],
       "params": {
@@ -768,7 +772,11 @@
     "CardThing": {
       "is": "Tipo de elemento al que se refiere una tarjeta.",
       "values": {
-        "agent-place": "Un archivo de un documento de la carpeta de agentes, identificado por el `path` que devuelve `agents.get`."
+        "agent-place": "Un archivo de un documento de la carpeta de agentes, identificado por el `path` que devuelve `agents.get`.",
+        "place": {
+          "since": "1.1.0",
+          "said": "Un archivo o una carpeta de un lugar fuera de Tisty que la persona eligió para el plugin. `place` nombra el lugar y `path` indica dónde, dentro de él."
+        }
       }
     },
     "CardCopyPathArgs": {
