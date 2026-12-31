@@ -1,8 +1,9 @@
 use serde_json::Value;
 use tisty_core::api::documents::{attach, docs};
 
-use super::super::{Refused, ideas, papers};
+use super::super::{ideas, papers};
 use super::asked::text;
+use super::refused::Refused;
 use super::sectioned;
 
 /// Long enough that reading it whole is a decision, not an accident.

@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use super::super::Refused;
+use super::refused::Refused;
 use tisty_core::api::documents::docs;
 
 const LISTED_AT_MOST: usize = 40;

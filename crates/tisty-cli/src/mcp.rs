@@ -7,6 +7,18 @@ macro_rules! left_whole {
     };
 }
 
+mod documents;
+use documents::cards::{Held, Spot, card_alone, card_moved, carried_off, line_of};
+use documents::echoed::{by_how_much, with_echo};
+use documents::listed::{A_SUMMARY_IN_A_LIST, LISTED_AT_MOST, shortened};
+use documents::loose::{left_loose, loose_words, named_twice, twice_words};
+use documents::matched::{nearest, raw};
+use documents::named::{
+    holder, link_for_the_person, named_all, named_as, up_named, written_name, written_title,
+};
+use documents::told::{UNSETTLED, reread, retold, wrote};
+use documents::wrapped::{room_for_a_notice, wrapped};
+
 mod attaching;
 mod diary;
 mod gists;
@@ -28,6 +40,9 @@ mod memory_reading;
 mod proposing;
 
 mod kept;
+
+mod tasks;
+use tasks::left_undone::unticked;
 
 mod chores;
 mod companion;
@@ -58,6 +73,11 @@ mod task_trail;
 mod tending;
 mod wholes;
 
+use kept::asked::scoped;
+use kept::doc_names::{doc_named, doc_titled, linked_task, named_doc, page_task, title_of};
+use kept::folders::{as_path, folder_found, folder_named, trail};
+use kept::refused::{Refused, moved};
+use kept::shown::{grew, said, when};
 use kept::{
     asked, each, ended, hitching, layer_refs, lists, mistaken, parting, placing, quoting, read_as,
     sectioned, unpathing, worded,
@@ -124,21 +144,16 @@ use std::io::{BufRead, Write};
 use std::process::ExitCode;
 
 use serde_json::{Value, json};
-use tisty_core::api::documents::{address, docs};
-use tisty_core::api::links::refs;
-use tisty_core::api::tasks::{task_docs, view};
 use tisty_core::{
-    Op, Paths, Pen, State, Store, Task,
+    Paths, State, Store,
     model::FOLDER_NAME_AT_MOST,
     order,
     witness::{self, Fact},
 };
-use ulid::Ulid;
 
 const VERSIONS: [&str; 3] = ["2026-07-28", "2025-11-25", "2025-06-18"];
 const TOOLS_STAY_FRESH: i64 = 3_600_000;
 const INBOX_TAG: &str = tisty_core::model::AGENT_TAG;
-const LISTED_AT_MOST: usize = 200;
 pub(crate) const ONE_OWNER: &str = "A task is yours or the person's, never both: what only they \
     can do goes in their own task.";
 
@@ -353,13 +368,6 @@ fn answer(
             fault(id, -32601, &format!("unknown method: {method}"))
         }
     })
-}
-
-enum Refused {
-    Protocol(i32, String),
-    Tool(String),
-    Unable(String),
-    Missing(String),
 }
 
 fn aside(
@@ -583,650 +591,9 @@ fn seen_by(
     Ok(state.agents.contains(&agent).then_some((state, agent)))
 }
 
-fn wrote(store: &mut Store, id: tisty_core::model::DocId) -> bool {
-    store.read_all().is_ok_and(|told| {
-        told.iter()
-            .any(|one| matches!(&one.op, Op::DocAdd { id: which, .. } if which == &id))
-    })
-}
-
-const UNSETTLED: &str = " Where its pages sit could not be settled just now — it settles by \
-                         itself the next time the document is written or opened. Do not send \
-                         this again.";
-
-fn retold(state: &State, store: &mut Store, doc: &str, body: &str) -> Result<(), Refused> {
-    told_of(state, store, doc, body, false)
-}
-
-/// The same for a body read and not written: one another computer wrote over since is not told as the last.
-fn reread(state: &State, store: &mut Store, doc: &str, body: &str) -> Result<(), Refused> {
-    told_of(state, store, doc, body, true)
-}
-
-fn told_of(
-    state: &State,
-    store: &mut Store,
-    doc: &str,
-    body: &str,
-    read: bool,
-) -> Result<(), Refused> {
-    let mut told = state.settling(doc, body);
-    if let Some(kept) = state.docs.values().find(|one| one.file == doc) {
-        let said = tisty_core::event::Said::of(body).by(state.signed.alias.clone());
-        let left =
-            |data: &std::path::Path| docs::outwritten(data, state, store.device(), kept, &said);
-        let behind = read && store.root().parent().is_some_and(left);
-        if said.news_for(kept) && !behind {
-            told.push(Op::DocSaid {
-                id: kept.id,
-                d: said,
-            });
-        }
-    }
-    if told.is_empty() {
-        return Ok(());
-    }
-    store.write_batch(told).map(|_| ()).map_err(hitch)
-}
-
-fn moved(task: &Task) -> Refused {
-    Refused::Tool(format!(
-        "{:?} moved while you were writing — the person, or another agent. `workspace_read` it \
-         again before saying anything.",
-        task.title
-    ))
-}
-
-fn when(at: jiff::Timestamp) -> String {
-    at.to_zoned_datetime(jiff::tz::TimeZone::system())
-        .strftime("%Y-%m-%d %H:%M")
-        .to_string()
-}
-
-const UNTICKED_NAMED: usize = 5;
-
-/// A mark beside an unticked checklist reads as work nobody did.
-fn unticked(task: &Task, own: bool) -> Option<Refused> {
-    let left: Vec<&str> = task
-        .steps
-        .iter()
-        .filter(|step| step.open())
-        .map(|step| step.text.trim())
-        .collect();
-    if left.is_empty() {
-        return None;
-    }
-    let mut named: Vec<String> = left
-        .iter()
-        .take(UNTICKED_NAMED)
-        .map(|one| format!("{:?}", one.chars().take(80).collect::<String>()))
-        .collect();
-    if left.len() > UNTICKED_NAMED {
-        named.push(format!("and {} more", left.len() - UNTICKED_NAMED));
-    }
-    let next = match own {
-        true => {
-            "A step only the person can do — trying it by hand, a real device, publishing, \
-             merging, deciding — is theirs: hand it over with `task_edit_steps` (`action: \"remove\"`, \
-             `to_person: true`), then `task_resolve` (`outcome: \"done\"`)."
-        }
-        false => {
-            "It is the person's task: a `task_edit_steps` (`action: \"tick\"`) of yours on a step \
-             gives your word, and the steps you did not do stay theirs, so say what you did with \
-             `task_note` instead."
-        }
-    };
-    Some(Refused::Tool(format!(
-        "{:?} still has {} step(s) unticked: {}. Tick the ones you did with `task_edit_steps`. \
-         {next} One that will not be done: `task_edit_steps` (`action: \"discard\"`, `why`); it \
-         stays in sight.{}",
-        task.title,
-        left.len(),
-        named.join(", "),
-        records_open(task)
-    )))
-}
-
 /// The task a write names by its title, as a call reads it: the one task so titled, while open.
 pub(crate) fn open_task_titled(state: &State, said: &str) -> Option<tisty_core::model::TaskId> {
     lenient::only_one_called(state, said, false)
-}
-
-/// A record handed on with no step left has no step open to say it: the task names it instead.
-pub(crate) fn records_open(task: &Task) -> String {
-    let open: Vec<String> = task
-        .records
-        .iter()
-        .filter(|one| one.stage.open())
-        .map(|one| {
-            let kind = match one.kind {
-                tisty_core::model::RecordKind::Pr if one.is_branch() => "branch",
-                tisty_core::model::RecordKind::Pr => "pull request",
-                tisty_core::model::RecordKind::Issue => "issue",
-                tisty_core::model::RecordKind::Pending => "pending item",
-            };
-            let stage = serde_json::to_value(one.stage)
-                .ok()
-                .and_then(|said| said.as_str().map(str::to_string))
-                .unwrap_or_default();
-            format!(
-                "{kind} {:?} ({stage})",
-                one.title.chars().take(80).collect::<String>()
-            )
-        })
-        .collect();
-    let all = open.len();
-    if all == 0 {
-        return String::new();
-    }
-    let mut named: Vec<String> = open.into_iter().take(UNTICKED_NAMED).collect();
-    if all > UNTICKED_NAMED {
-        named.push(format!("and {} more", all - UNTICKED_NAMED));
-    }
-    format!(" Still open on it: {}.", named.join(", "))
-}
-
-fn said<'a>(one: &'a Value, key: &str) -> &'a str {
-    one[key].as_str().unwrap_or_default()
-}
-
-fn scoped(args: &Value) -> Result<view::Scope, Refused> {
-    match text(args, "scope").as_deref() {
-        Some("open") => Ok(view::Scope::Open),
-        Some("archive") => Ok(view::Scope::Archived),
-        None | Some("either") => Ok(view::Scope::Either),
-        Some(said) => Err(Refused::Tool(format!(
-            "`scope` is open, archive or either — not {said:?}."
-        ))),
-    }
-}
-
-fn room_for_a_notice(body: &str) -> usize {
-    let bom = body.len() - body.trim_start_matches('\u{feff}').len();
-    let mut walk = bom;
-    let mut started = false;
-    for line in body[bom..].split_inclusive('\n') {
-        let flat = line.trim();
-        match (started, flat.is_empty()) {
-            (false, true) => walk += line.len(),
-            (false, false) if flat.starts_with('#') => return walk + line.len(),
-            (false, false) => {
-                started = true;
-                walk += line.len();
-            }
-            (true, true) => return walk,
-            (true, false) => walk += line.len(),
-        }
-    }
-    body.len()
-}
-
-const WRAPPED: &str = " What came in reads as though it was wrapped to a fixed width. Tisty \
-keeps one paragraph on one line, and every break inside one is kept as a break the person has to \
-take out by hand. Send each paragraph on a single line.";
-
-/// Three prose lines in a row, all about the width a formatter would pick, and none of them a
-/// list, a heading, a table, a quote or code. Warned about rather than joined up: which breaks
-/// were meant is not something this can know.
-fn looks_wrapped(body: &str) -> bool {
-    let mut run = 0usize;
-    let mut fenced = false;
-    for line in body.lines() {
-        let bare = line.trim_start();
-        if bare.starts_with("```") || bare.starts_with("~~~") {
-            fenced = !fenced;
-            run = 0;
-            continue;
-        }
-        let prose = !fenced
-            && !bare.is_empty()
-            && !bare.starts_with(['#', '|', '>', '-', '*', '+'])
-            && !line.starts_with("    ")
-            && !bare.chars().next().is_some_and(|one| one.is_ascii_digit());
-        run = match prose && (55..=90).contains(&line.chars().count()) {
-            true => run + 1,
-            false => 0,
-        };
-        if run >= 3 {
-            return true;
-        }
-    }
-    false
-}
-
-fn wrapped(body: &str) -> &'static str {
-    match looks_wrapped(body) {
-        true => WRAPPED,
-        false => "",
-    }
-}
-
-const AROUND: usize = 3;
-
-/// Where two bodies first stop agreeing. An edit is named three different ways and lands in one
-/// place, and this finds it without any of them having to say where.
-fn first_apart(was: &str, whole: &str) -> usize {
-    was.lines()
-        .zip(whole.lines())
-        .position(|(one, other)| one != other)
-        .unwrap_or_else(|| was.lines().count().min(whole.lines().count()))
-        + 1
-}
-
-const ECHO_LINE_AT_MOST: usize = 1_000;
-
-/// What the document reads like around a change, so seeing it does not cost a whole `read`.
-fn echoed(args: &Value, was: &str, whole: &str) -> Option<Value> {
-    if !args.get("echo").and_then(Value::as_bool).unwrap_or(false) {
-        return None;
-    }
-    let at = first_apart(was, whole);
-    let last = whole.lines().count().max(1);
-    let from = at.saturating_sub(AROUND).max(1);
-    let to = (at + AROUND).min(last);
-    let body: Vec<String> = docs::lines_between(whole, from, to)
-        .lines()
-        .map(|line| match line.char_indices().nth(ECHO_LINE_AT_MOST) {
-            Some((at, _)) => format!("{}…", &line[..at]),
-            None => line.to_string(),
-        })
-        .collect();
-    Some(json!({
-        "from": from,
-        "to": to,
-        "body": body.join("\n"),
-    }))
-}
-
-/// Adds the echo to an answer only when one was asked for, so nothing else grows.
-fn with_echo(mut kept: Value, args: &Value, was: &str, whole: &str) -> Value {
-    if let Some(around) = echoed(args, was, whole) {
-        kept["around"] = around;
-    }
-    kept
-}
-
-fn grew(was: &str, whole: &str) -> i64 {
-    whole.chars().count() as i64 - was.chars().count() as i64
-}
-
-/// Said out loud on every write, so a splice that quietly doubled a document cannot read like a
-/// small change to whoever asked for one.
-fn by_how_much(was: &str, whole: &str) -> String {
-    match grew(was, whole) {
-        0 => "the same length".into(),
-        by if by > 0 => format!("{by} characters longer"),
-        by => format!("{} characters shorter", -by),
-    }
-}
-
-/// `old` and `new` are matched byte for byte, so trimming them would be trimming the document.
-fn raw<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
-    args.get(key).and_then(Value::as_str)
-}
-
-/// A refusal that says only "not there" sends the agent back to read the whole document.
-fn nearest(body: &str, old: &str) -> Option<(usize, String)> {
-    let first = old.lines().find(|one| !one.trim().is_empty())?.trim();
-    if first.chars().count() < 4 {
-        return None;
-    }
-    let mut most = None;
-    for (n, line) in body.lines().enumerate() {
-        let shared = line
-            .trim()
-            .chars()
-            .zip(first.chars())
-            .take_while(|(a, b)| a.eq_ignore_ascii_case(b))
-            .count();
-        if shared >= 4 && most.as_ref().is_none_or(|(_, _, was)| shared > *was) {
-            most = Some((n + 1, line.to_string(), shared));
-        }
-    }
-    most.map(|(line, said, _)| (line, said))
-}
-
-fn left_loose(state: &State, which: &str, was: &str, whole: &str) -> Vec<String> {
-    let before = refs::papers(was);
-    let after = refs::papers(whole);
-    let Some(kept) = state.docs.values().find(|one| one.file == which) else {
-        return Vec::new();
-    };
-    state
-        .pages_of(kept.id)
-        .into_iter()
-        .map(|one| one.file.clone())
-        .filter(|file| before.contains(file) && !after.contains(file))
-        .collect()
-}
-
-fn named_twice(state: &State, which: &str, whole: &str) -> Vec<String> {
-    let Some(kept) = state.docs.values().find(|one| one.file == which) else {
-        return Vec::new();
-    };
-    let lines = refs::paper_lines(whole);
-    state
-        .pages_of(kept.id)
-        .into_iter()
-        .map(|one| one.file.clone())
-        .filter(|file| lines.iter().filter(|(one, _)| one == file).count() > 1)
-        .collect()
-}
-
-fn twice_words(state: &State, twice: &[String]) -> String {
-    if twice.is_empty() {
-        return String::new();
-    }
-    let (names, reads) = match twice.len() {
-        1 => ("the line naming", "it is read where it is named first"),
-        _ => ("the lines naming", "each is read where it is named first"),
-    };
-    format!(
-        " Now {names} {} stands in more than one place, and {reads}, so the later one draws a \
-         way in that leads nowhere new. Take it out with another `doc_edit` (`mode: \"patch\"`).",
-        named_all(state, twice)
-    )
-}
-
-fn loose_words(state: &State, loose: &[String]) -> String {
-    if loose.is_empty() {
-        return String::new();
-    }
-    let (took, still, put) = match loose.len() {
-        1 => (
-            "the line that named",
-            "it is still a page",
-            "its line where it belongs",
-        ),
-        _ => (
-            "the lines that named",
-            "they are still pages",
-            "their lines where they belong",
-        ),
-    };
-    format!(
-        " It also took out {took} {}: nothing in this document points there now, though {still} \
-         of it. If you are moving {}, write {put} with another `doc_edit` (`mode: \"patch\"`), \
-         or put {} in place with `doc_organize` (`action: \"add_page\"`) and `after`. If the cut \
-         was a mistake, `doc_edit` (`mode: \"restore\"`) puts the passage back as it was.",
-        named_all(state, loose),
-        match loose.len() {
-            1 => "it",
-            _ => "them",
-        },
-        match loose.len() {
-            1 => "it",
-            _ => "each",
-        }
-    )
-}
-
-fn trail(state: &State, at: tisty_core::model::FolderId) -> String {
-    state.trail(at).join(" / ")
-}
-
-fn as_path(said: &str) -> String {
-    said.split('/')
-        .map(str::trim)
-        .filter(|one| !one.is_empty())
-        .map(tisty_core::text::folded)
-        .collect::<Vec<_>>()
-        .join("/")
-}
-
-fn folder_named(state: &State, said: &str) -> Result<tisty_core::model::FolderId, Refused> {
-    let found = folder_found(state, said)?;
-    match state.folder_away(found) {
-        true => Err(Refused::Tool(format!(
-            "{said:?} is in the archive, so nothing new goes into it. The person brings it back from the window when it is meant to be used again."
-        ))),
-        false => Ok(found),
-    }
-}
-
-fn folder_found(state: &State, said: &str) -> Result<tisty_core::model::FolderId, Refused> {
-    if let Ok(id) = said.parse::<Ulid>()
-        && state.folders.contains_key(&id)
-    {
-        return Ok(id);
-    }
-    let wanted = tisty_core::text::folded(said);
-    let mut hit: Vec<&tisty_core::model::Folder> = state
-        .folders
-        .values()
-        .filter(|one| state.shows_folder(one.id))
-        .filter(|one| tisty_core::text::folded(&one.name) == wanted)
-        .collect();
-
-    if hit.len() != 1 {
-        let path = as_path(said);
-        let walked: Vec<&tisty_core::model::Folder> = state
-            .folders
-            .values()
-            .filter(|one| state.shows_folder(one.id))
-            .filter(|one| as_path(&trail(state, one.id)) == path)
-            .collect();
-        if walked.len() == 1 {
-            hit = walked;
-        }
-    }
-
-    match hit.as_slice() {
-        [one] => Ok(one.id),
-        [] => Err(Refused::Tool({
-            let mut all: Vec<String> = state
-                .folders
-                .keys()
-                .filter(|id| !state.folder_away(**id) && state.shows_folder(**id))
-                .map(|id| trail(state, *id))
-                .collect();
-            all.sort();
-            all.dedup();
-            match all.is_empty() {
-                true => format!(
-                    "no folder here is called {said:?}, and there are none at all yet. `doc_organize` \
-                     (`action: \"create_folder\"`) makes one."
-                ),
-                false => format!(
-                    "no folder here is called {said:?}. These exist, and each one answers to its \
-                     own name or to the whole path: {}. `doc_organize` (`action: \"create_folder\"`) \
-                     makes a new one.",
-                    all.join(", ")
-                ),
-            }
-        })),
-        many => Err(Refused::Tool(format!(
-            "{said:?} is the name of {} folders. Send the whole path, or the id, of the one you \
-             mean instead: {}.",
-            many.len(),
-            many.iter()
-                .map(|one| format!("{} ({})", one.id, trail(state, one.id)))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ))),
-    }
-}
-
-fn line_of(lines: &[String], id: &str) -> Option<usize> {
-    refs::paper_lines(&lines.join("\n"))
-        .into_iter()
-        .find(|(one, _)| one == id)
-        .map(|(_, at)| at)
-}
-
-fn card_alone(line: &str, id: &str) -> bool {
-    card_any(line) && refs::papers(line.trim()) == vec![id.to_string()]
-}
-
-fn blank(lines: &[String], at: usize) -> bool {
-    lines.get(at).is_none_or(|one| one.trim().is_empty())
-}
-
-enum Held {
-    After(String),
-    Before(String),
-    At(Spot<'static>),
-}
-
-impl Held {
-    fn spot(&self) -> Spot<'_> {
-        match self {
-            Held::After(one) => Spot::After(one),
-            Held::Before(one) => Spot::Before(one),
-            Held::At(one) => *one,
-        }
-    }
-}
-
-#[derive(Clone, Copy)]
-enum Spot<'a> {
-    After(&'a str),
-    Before(&'a str),
-    First,
-    Last,
-}
-
-impl Spot<'_> {
-    fn anchor(&self) -> Option<&str> {
-        match self {
-            Spot::After(one) | Spot::Before(one) => Some(one),
-            Spot::First | Spot::Last => None,
-        }
-    }
-
-    fn said(&self) -> &'static str {
-        match self {
-            Spot::After(_) => "after",
-            Spot::Before(_) => "before",
-            Spot::First => "first",
-            Spot::Last => "last",
-        }
-    }
-}
-
-fn cards_in(lines: &[String]) -> Vec<usize> {
-    let mut at: Vec<usize> = refs::paper_lines(&lines.join("\n"))
-        .into_iter()
-        .map(|(_, at)| at)
-        .collect();
-    at.dedup();
-    at
-}
-
-fn card_any(line: &str) -> bool {
-    let said = line.trim();
-    said.starts_with("![")
-        && said.ends_with(')')
-        && refs::extract(said).len() == 1
-        && refs::papers(said).len() == 1
-}
-
-fn card_moved(body: &str, which: &str, title: &str, spot: Spot) -> Option<String> {
-    let ending = match body.contains("\r\n") {
-        true => "\r\n",
-        false => "\n",
-    };
-    let mut lines: Vec<String> = body.lines().map(str::to_string).collect();
-    if let Some(at) = line_of(&lines, which) {
-        lines.remove(at);
-        if at > 0 && at < lines.len() && blank(&lines, at) && blank(&lines, at - 1) {
-            lines.remove(at);
-        }
-    }
-    let at = match spot {
-        Spot::After(anchor) => line_of(&lines, anchor)? + 1,
-        Spot::Before(anchor) => line_of(&lines, anchor)?,
-        Spot::First => cards_in(&lines).first().copied().unwrap_or(lines.len()),
-        Spot::Last => match cards_in(&lines).last() {
-            Some(one) => one + 1,
-            None => {
-                while lines.last().is_some_and(|one| one.trim().is_empty()) {
-                    lines.pop();
-                }
-                lines.len()
-            }
-        },
-    };
-    lines.insert(at, refs::card(which, title));
-    if !blank(&lines, at + 1) {
-        lines.insert(at + 1, String::new());
-    }
-    if at > 0 && !blank(&lines, at - 1) {
-        lines.insert(at, String::new());
-    }
-    let mut out = lines.join(ending);
-    if !out.ends_with('\n') {
-        out.push_str(ending);
-    }
-    Some(out)
-}
-
-fn carried_off(state: &State, parent: &str, which: &str, at: usize, line: &str) -> Refused {
-    Refused::Tool(format!(
-        "line {} of {} names {} and says other things besides, so moving that line would carry \
-         them off with it: {:?}. Nothing was moved. Put the line on its own with `doc_edit` \
-         (`mode: \"patch\"`) first, or move it there yourself.",
-        at + 1,
-        doc_named(state, parent),
-        doc_named(state, which),
-        line.trim()
-    ))
-}
-
-fn named_doc(state: &State, id: tisty_core::model::DocId) -> Option<String> {
-    state.docs.get(&id).map(|one| one.file.clone())
-}
-
-fn named_all(state: &State, files: &[String]) -> String {
-    files
-        .iter()
-        .map(|one| doc_named(state, one))
-        .collect::<Vec<_>>()
-        .join(", ")
-}
-
-// The id stays in brackets, for the next call, and an untitled document is still called something.
-fn doc_named(state: &State, which: &str) -> String {
-    if let Some(task) = page_task(state, which) {
-        return format!("the page of {:?} [{which}]", task.title);
-    }
-    let Some(kept) = state.docs.values().find(|one| one.file == which) else {
-        return format!("[{which}]");
-    };
-    match kept
-        .title
-        .as_deref()
-        .map(str::trim)
-        .filter(|one| !one.is_empty())
-    {
-        Some(title) => format!("{title:?} [{which}]"),
-        None => format!("an untitled document [{which}]"),
-    }
-}
-
-fn link_for_the_person(state: &State, which: &str, title: &str) -> String {
-    if let Some(task) = page_task(state, which) {
-        return linked_task(&task.title, &task.id.to_string());
-    }
-    let kept = state.docs.values().find(|one| one.file == which);
-    let shown = match title.trim() {
-        "" => kept
-            .and_then(|one| one.title.as_deref())
-            .unwrap_or_default(),
-        title => title,
-    };
-    let address = address::of_placed(
-        state,
-        kept.and_then(|one| one.folder),
-        kept.and_then(|one| one.page_of),
-        Some(shown),
-        which,
-    );
-    address::linked(shown, &address)
-}
-
-fn linked_task(title: &str, id: &str) -> String {
-    address::linked(title, &address::of_task(id))
 }
 
 /// The words to tell the person what was written: its title and where it sits, never its id.
@@ -1251,83 +618,6 @@ fn for_the_person(state: &State, which: &str, title: &str) -> String {
         (None, Some(at)) => format!("{called}, in the folder {}", trail(state, at)),
         (None, None) => format!("{called}, outside any folder"),
     }
-}
-
-// A task's page opens on a section, not a title, so it goes by its task.
-fn page_task<'a>(state: &'a State, which: &str) -> Option<&'a tisty_core::model::Task> {
-    task_docs::task_of_file(which)?;
-    state
-        .docs
-        .values()
-        .find(|one| one.file == which)
-        .filter(|one| state.doc_in_sight(one))?;
-    task_docs::behind(state)
-        .get(which)
-        .and_then(|id| state.tasks.get(id))
-}
-
-fn title_of(state: &State, which: &str, title: String) -> String {
-    page_task(state, which).map_or(title, |task| task.title.clone())
-}
-
-fn named_as(state: &State, which: &str, title: &str) -> String {
-    match page_task(state, which) {
-        Some(task) => format!("the page of {:?}", task.title),
-        None => format!("{title:?}"),
-    }
-}
-
-fn written_title(state: &State, which: &str, whole: &str) -> String {
-    title_of(state, which, docs::titled(whole))
-}
-
-fn written_name(state: &State, which: &str, whole: &str) -> String {
-    named_as(state, which, &docs::titled(whole))
-}
-
-fn doc_titled(state: &State, which: &str) -> String {
-    state
-        .docs
-        .values()
-        .find(|one| one.file == which)
-        .and_then(|kept| kept.title.as_deref())
-        .map(str::trim)
-        .filter(|one| !one.is_empty())
-        .map_or_else(|| "a document".to_string(), |title| format!("{title:?}"))
-}
-
-fn up_named(state: &State, id: tisty_core::model::DocId) -> Option<String> {
-    let which = named_doc(state, id)?;
-    Some(doc_named(state, &which))
-}
-
-fn holder(state: &State, kept: &tisty_core::model::Kept) -> String {
-    if state.closed_with_its_task(kept) {
-        return "the task it belongs to, which is closed".to_string();
-    }
-    let up = kept.page_of.and_then(|up| up_named(state, up));
-    match (kept.folder.is_some_and(|at| state.folder_away(at)), up) {
-        (false, Some(up)) => format!("the document that holds it, {up}"),
-        _ => "the folder that holds it".to_string(),
-    }
-}
-
-const A_SUMMARY_IN_A_LIST: usize = 300;
-
-/// In a list of fifty, the summary is there to choose by, not to read.
-fn shortened(said: Value) -> Value {
-    let Value::Object(mut kept) = said else {
-        return said;
-    };
-    kept.remove("notes");
-    if let Some(summary) = kept.get("summary").and_then(Value::as_str)
-        && summary.chars().count() > A_SUMMARY_IN_A_LIST
-    {
-        let cut: String = summary.chars().take(A_SUMMARY_IN_A_LIST).collect();
-        kept.insert("summary".into(), json!(format!("{cut}…")));
-        kept.insert("more".into(), json!(true));
-    }
-    Value::Object(kept)
 }
 
 #[cfg(test)]

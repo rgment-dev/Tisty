@@ -1,7 +1,9 @@
 use serde_json::Value;
+use tisty_core::api::tasks::view;
 use tisty_core::model::{DateSpec, Priority};
 
-use super::super::{Refused, tool_list};
+use super::super::tool_list;
+use super::refused::Refused;
 
 const AT_MOST: &[(&str, usize)] = &[
     ("title", 500),
@@ -433,4 +435,15 @@ pub(in crate::mcp) fn listed(args: &Value, key: &str) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+pub(in crate::mcp) fn scoped(args: &Value) -> Result<view::Scope, Refused> {
+    match text(args, "scope").as_deref() {
+        Some("open") => Ok(view::Scope::Open),
+        Some("archive") => Ok(view::Scope::Archived),
+        None | Some("either") => Ok(view::Scope::Either),
+        Some(said) => Err(Refused::Tool(format!(
+            "`scope` is open, archive or either — not {said:?}."
+        ))),
+    }
 }

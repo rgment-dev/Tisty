@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use super::super::Refused;
+use super::refused::Refused;
 
 pub(in crate::mcp) const QUOTED_UP_TO: usize = 200;
 

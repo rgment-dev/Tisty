@@ -1,7 +1,8 @@
 use serde_json::{Value, json};
 use tisty_core::State;
 
-use super::super::trail;
+use super::folders::trail;
+use super::shown::said;
 use tisty_core::api::tasks::tagging;
 use tisty_core::api::tasks::view;
 
@@ -224,7 +225,7 @@ pub(in crate::mcp) fn told_below(below: &[Value]) -> Option<String> {
             "Folders below it hold documents of their own, listed when asked for by name or path: {}.",
             below
                 .iter()
-                .map(|one| format!("{} ({})", super::super::said(one, "folder"), one["docs"]))
+                .map(|one| format!("{} ({})", said(one, "folder"), one["docs"]))
                 .collect::<Vec<_>>()
                 .join(", ")
         )
