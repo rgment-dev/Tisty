@@ -6,8 +6,9 @@ use tisty_plugin::calls::files::PlaceKind;
 use tisty_plugin::placed::Placed;
 
 use super::*;
-use crate::plugin_bridge::process::{going::Runs, look};
 use crate::plugin_sends::{Leaves, To, What};
+use crate::plugins::asking::run_once::look;
+use crate::plugins::kept::runs::Runs;
 
 const KEY: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";
 

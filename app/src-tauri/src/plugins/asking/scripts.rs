@@ -25,11 +25,10 @@ use tisty_plugin::calls::{Fault, Maybe, Refused, json};
 use tisty_plugin::record::Installed;
 
 use crate::plugin_bridge::lacks;
-use crate::plugin_bridge::process::ends_a_line_unseen;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::standing::{self, Here};
-use crate::plugins::kept::plain::plain_to_see;
+use crate::plugins::kept::plain::{ends_a_line_unseen, plain_to_see};
 use crate::plugins::kept::scripts::{
     KEEP, WSL, calls, changed, known_secret, leads, left_without, runs_with, still_given, tells,
     told_at,

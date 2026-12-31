@@ -468,7 +468,7 @@ pub fn plugins_open(
         Err(_) => Vec::new(),
     };
     let paused = paused_of(&settled);
-    crate::plugin_bridge::process::swept(&runs);
+    crate::plugins::kept::run_rooms::swept(&runs);
     {
         let now = held(&session);
         crate::plugins::kept::record::let_go_unserved(&cache);

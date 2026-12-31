@@ -16,9 +16,9 @@ use tisty_plugin::calls::things::LONGEST_PLACE;
 use tisty_plugin::calls::{Cause, Fault, Maybe, Refused, Text};
 use tisty_plugin::record::Installed;
 
+use super::{self as process, Asked, Ran, without_the_last_word};
 use crate::platform::{Current, Tether};
 use crate::plugin_bridge::lacks;
-use crate::plugin_bridge::process::{self, Asked, Ran, without_the_last_word};
 use crate::plugin_sends::Works;
 use crate::plugins::asking::scripts::given;
 use crate::plugins::kept::placed;
@@ -300,5 +300,5 @@ fn told(mut said: String, more: bool) -> (String, u32) {
 }
 
 #[cfg(test)]
-#[path = "running_test.rs"]
+#[path = "more_test.rs"]
 mod tests;

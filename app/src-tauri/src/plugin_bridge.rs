@@ -73,8 +73,6 @@ mod marks;
 mod network;
 #[path = "plugin_bridge_notices.rs"]
 mod notices;
-#[path = "plugin_bridge_process.rs"]
-pub mod process;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_promised.rs"]
 pub mod promised;
@@ -88,6 +86,7 @@ pub(crate) mod words;
 use words::Words;
 pub use words::{class_kept, own_kinds};
 
+use crate::plugins::asking::run_once;
 pub(crate) use crate::plugins::door::lacks;
 pub use crate::plugins::door::standing::{folders_kept, folders_of, knocked};
 pub use crate::plugins::kept::os_folders::FolderKept;
@@ -124,7 +123,7 @@ pub enum Planned {
     LinkedCheck(String, Vec<String>, Option<String>),
     LinkedAsk(Box<Installed>, Option<Vec<String>>),
     LinkedPropose(proposed::Asked),
-    Process(process::Asked),
+    Process(run_once::Asked),
     LinkedTogether(Vec<proposed::Asked>),
 }
 
@@ -241,7 +240,7 @@ fn planned(
         }
         Method::LinkedPropose => Ok(proposing(proposed::changes(args, proposed::asked)?)),
         Method::LinkedResolve => Ok(proposing(proposed::changes(args, proposed::resolving)?)),
-        Method::ProcessesRun => Ok(Planned::Process(process::asked(args)?)),
+        Method::ProcessesRun => Ok(Planned::Process(run_once::asked(args)?)),
         Method::LinkedAsk => {
             let LinkedAsk { patterns } = tisty_plugin::calls::read(args)?;
             Ok(Planned::LinkedAsk(
@@ -405,7 +404,7 @@ fn finished(
         }
         Planned::Process(asked) => {
             let record = words.ok_or(Refused::Failed)?.record();
-            json(&process::look_here(record, asked, brain)?)
+            json(&run_once::look_here(record, asked, brain)?)
         }
         Planned::LinkedTogether(all) => {
             let words = words.ok_or(Refused::Failed)?;

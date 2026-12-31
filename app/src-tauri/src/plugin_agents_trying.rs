@@ -16,8 +16,8 @@ use super::tickets::Tickets;
 use crate::answers::user_hooks::{self, Trial, Tried};
 use crate::platform::{Current, Tether};
 use crate::plugin_bridge::lacks;
-use crate::plugin_bridge::process::{Script, Shown as Running};
 use crate::plugin_bridge::{Refused, admitted};
+use crate::plugins::asking::run_once::{Script, Shown as Running};
 use crate::plugins::kept::why::because;
 use crate::{Refusal, Session, held};
 
@@ -207,7 +207,7 @@ fn allowed(session: &Mutex<Session>, record: &Installed, asked: &Asked) -> Resul
 fn told(tried: Tried) -> Ended {
     Ended {
         code: tried.code,
-        error: crate::plugin_bridge::process::told(tried.said, tried.said_more),
+        error: crate::plugins::asking::run_once::told(tried.said, tried.said_more),
         timed_out: tried.timed_out,
         took_ms: tried.took_ms,
         needs: tried.missing,

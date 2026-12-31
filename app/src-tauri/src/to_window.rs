@@ -99,7 +99,7 @@ pub(crate) enum ToWindow {
     /// Something waits for the person that did not, or no longer does.
     #[allow(dead_code)]
     Reviews,
-    PluginRuns(Vec<crate::plugin_bridge::process::going::Going>),
+    PluginRuns(Vec<crate::plugins::kept::runs::Going>),
     PluginSend,
     PluginSettings(String),
     PluginPermission(Option<String>),
