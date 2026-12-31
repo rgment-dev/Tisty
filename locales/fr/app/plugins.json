@@ -215,7 +215,7 @@
   "pluginCanMirrorOut": "Écrire tes documents dans le dossier que tu choisis. Tisty garde une copie de ce qui est recouvert",
   "pluginCanMirrorObeyed": "Changer des textes qu'un autre programme lit et suit. Tisty garde une copie de ce qui est remplacé",
   "pluginCanMirrorRunnable": "Changer des fichiers qu'un autre programme exécute, et ses réglages. Tu vois chaque changement avant",
-  "pluginCanHistoryRead": "Lire les versions précédentes, même ce que tu as déjà supprimé",
+  "pluginCanHistoryRead": "Lire toutes les versions, même la plus récente et ce que tu as déjà supprimé",
   "pluginCanHistoryKeep": "Garder des copies pour que tu puisses revenir en arrière",
   "pluginCanHistoryRestore": "Te proposer de revenir à une version précédente. Tu décides en voyant les changements",
   "pluginCanReviewsRead": "Voir quels changements attendent ta décision",
