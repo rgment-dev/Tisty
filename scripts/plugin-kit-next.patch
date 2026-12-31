@@ -775,7 +775,7 @@ index f8daf17..2709d70 100644
    color: var(--tisty-urgent, currentColor);
  }
 diff --git a/reading.mjs b/reading.mjs
-index 4c75fde..d77ebb8 100644
+index 4c75fde..ec78b3a 100644
 --- a/reading.mjs
 +++ b/reading.mjs
 @@ -7,6 +7,9 @@ export const ADDS = { "ui.commands": "commands", "ui.views": "views", "ui.bars":
@@ -797,7 +797,7 @@ index 4c75fde..d77ebb8 100644
      if (starts.length === 0) wrong.push(`create ${id} has nothing to start from`);
      if (starts.length > limits.starts) wrong.push(`create ${id} has ${starts.length} starts, over the ${limits.starts} it may`);
      for (const { source } of starts) {
-@@ -132,6 +135,60 @@ export function unfiled({ categories = [] }, known = RULES.categories) {
+@@ -132,6 +135,68 @@ export function unfiled({ categories = [] }, known = RULES.categories) {
      .map((one) => `manifest.json says "${one}" among its categories, which is none of Tisty's: say ${among}, and keep words of your own for keywords`);
  }
  
@@ -855,10 +855,18 @@ index 4c75fde..d77ebb8 100644
 +  return shows;
 +}
 +
++// The fences Tisty draws itself, whatever is installed.
++const ITS_OWN = ["mmd", "widget", "math"];
++const LONGEST_LANGUAGE = 32;
++
++/// Whether it is a language that is nobody's, as "csv": any plugin may offer to draw it, and the person says which one does.
++export const isOpen = (language) =>
++  typeof language === "string" && language.length <= LONGEST_LANGUAGE && /^[a-z][a-z0-9+#._-]*$/.test(language) && language !== "mermaid" && !ITS_OWN.includes(language);
++
  /// What the manifest says past what Tisty takes, and each name in it that is none of Tisty's.
  export function misfit(said) {
    const { limits, ...names } = RULES.manifest;
-@@ -142,7 +199,8 @@ export function misfit(said) {
+@@ -142,7 +207,8 @@ export function misfit(said) {
    };
    const worded = (what, text, most) => wrong.push(...over(what, text, most));
    const drawn = (what, name, list) => {
@@ -868,7 +876,7 @@ index 4c75fde..d77ebb8 100644
    };
    worded("its id", said.id, limits.idCharacters);
    worded("its name", said.name, limits.nameCharacters);
-@@ -208,6 +266,55 @@ export function tooEarly({ api, tisty }, since = RULES.since) {
+@@ -208,6 +274,56 @@ export function tooEarly({ api, tisty }, since = RULES.since) {
    return [`manifest.json says "${tisty}" as its tisty, and the first that has the API ${api} is ${first}: an older one would install the plugin and lack its calls, so say ">=${first}"`];
  }
  
@@ -893,6 +901,7 @@ index 4c75fde..d77ebb8 100644
 +    ...permissions.map(({ id }) => [id, came.get(id)]),
 +    ...(added(contributes, "trees").length > 1 ? [["a second tree", "1.1"]] : []),
 +    ...(startsWhole(contributes) ? [["a create with no block", "1.1"]] : []),
++    ...(added(contributes, "blocks").some(({ language }) => isOpen(language)) ? [["a block of a language that is nobody's", "1.1"]] : []),
 +    ...["filter", "folder", "mirror"].filter((one) => waits.has(one)).map((one) => [`an option that waits for a ${one}`, "1.1"]),
 +    ...(icons.some(isDrawn) ? [["an icon of its own", "1.1"]] : []),
 +    ...["trees", "cards"].filter(isChosen).map((kind) => [`${kind} over the folders the person chooses`, "1.1"]),
@@ -924,7 +933,7 @@ index 4c75fde..d77ebb8 100644
  export function read(built) {
    const refused = [];
    const names = filesIn(built);
-@@ -233,10 +340,10 @@ export function read(built) {
+@@ -233,10 +349,10 @@ export function read(built) {
    for (const { id, required } of said.permissions) {
      if (required && known.get(id)?.optional_only) refused.push(`${id} is one the person may always refuse: ask for it with "required": false`);
    }
@@ -937,7 +946,7 @@ index 4c75fde..d77ebb8 100644
      ...contributes.views.map((one) => one.entry),
      ...added(contributes, "sheets").map((one) => one.entry),
      ...added(contributes, "cards").map((one) => one.entry),
-@@ -246,6 +353,7 @@ export function read(built) {
+@@ -246,12 +362,14 @@ export function read(built) {
    for (const [id, kind] of Object.entries(ADDS)) {
      if (added(contributes, kind).length > 0 && !asks.has(id)) refused.push(`manifest.json contributes ${kind} and does not ask for ${id}`);
    }
@@ -945,6 +954,14 @@ index 4c75fde..d77ebb8 100644
    const hosts = said.permissions.filter((one) => one.id === "network.fetch").flatMap((one) => one.hosts ?? []);
    for (const { id, kind, host } of contributes.settings) {
      if (kind === "secret" && !hosts.includes(host)) refused.push(`setting ${id} keeps a secret for ${host ?? "no host"}, which is not among the hosts of network.fetch`);
+   }
+   for (const { language } of contributes.blocks) {
+-    if (language !== "mermaid" && !String(language).startsWith(`${said.id}:`)) refused.push(`manifest.json draws the blocks "${language}", and a plugin draws those of its own id, a colon and a name, as "${said.id}:board"`);
++    if (language === "mermaid" || isOpen(language) || String(language).startsWith(`${said.id}:`)) continue;
++    refused.push(`manifest.json draws the blocks "${language}", and a plugin draws those of its own id, a colon and a name, as "${said.id}:board", or of a language in lowercase that Tisty does not draw itself, as "csv"`);
+   }
+   for (const one of said.uses ?? []) {
+     const fence = RULES.libraries[one];
 diff --git a/simulated.d.mts b/simulated.d.mts
 index 5316d8d..ce2755e 100644
 --- a/simulated.d.mts

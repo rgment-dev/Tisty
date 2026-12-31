@@ -2198,6 +2198,18 @@ export const answers: { readonly [M in keyof TistyMethods]?: TistyMethods[M]["va
     for (const icon of ["path:M3 3", "path:M3 3h", "path:M3 3l5", "path:M99 99h1", "path:M0 0h99999", "path:M3 3\u017f1 1 1 1", `path:M0 0${"h1".repeat(512)}`]) assert.ok(!isDrawn(icon), icon);
   });
 
+  await t.test("takes the blocks of a language that is nobody's, as Tisty does, and none of those it draws itself", async () => {
+    const { read: readNext } = await its("reading.mjs");
+    const refused = (language, api = "1.1.0") => {
+      const manifest = { api, tisty: ">=1.62.0", permissions: asks("ui.blocks"), contributes: { blocks: [{ ...BLOCK, language }] } };
+      return (readNext(packageOf(`it draws a language/package`, { manifest })).refused ?? []).join("\n");
+    };
+    for (const language of ["python", "csv", "c++", "vega-lite", "kanban-board", "a".repeat(32)]) assert.equal(refused(language), "", language);
+    for (const language of ["Python", "3d", "a b", "a`b", "\u00f1", "-x", "mmd", "widget", "math", "other:board", "a".repeat(33)]) assert.match(refused(language), /manifest\.json draws the blocks/, language);
+    assert.match(refused("csv", "1.0.0"), /^the plugin uses a block of a language that is nobody's, which came with the API 1\.1/);
+    assert.equal(refused("mermaid", "1.0.0"), "");
+  });
+
   await t.test("a watch misses nothing said before its name, joins what comes after and hears no more once stopped", async () => {
     const [{ watch }, { bridge }] = await inPage("live.ts");
     const tell = (kind, value) => bridge.hear({ watch: "w-1", kind, value });
