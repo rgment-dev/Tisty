@@ -77,21 +77,9 @@ pub enum SaveKind {
     #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
-        schemars(description = "Several files, in bytes. Tisty looks into each one, and refuses it whole for one that could run or that it does not know.", extend("x-tisty-since" = "1.1"))
+        schemars(description = "Several files, in bytes. Tisty looks into each one, and refuses it whole for one that could run or that it does not know, an svg or another zip among them. A page in it is as one alone: each carries its own style and images inside it, and shows no other file of the zip.", extend("x-tisty-since" = "1.1"))
     )]
     Zip,
-    #[cfg(tisty_flag = "plugin_api_next")]
-    #[cfg_attr(
-        feature = "contract",
-        schemars(description = "A book, in bytes, looked into as a zip.", extend("x-tisty-since" = "1.1"))
-    )]
-    Epub,
-    #[cfg(tisty_flag = "plugin_api_next")]
-    #[cfg_attr(
-        feature = "contract",
-        schemars(description = "A workbook, in bytes, looked into as a zip: with no macros and nothing brought from outside.", extend("x-tisty-since" = "1.1"))
-    )]
-    Xlsx,
 }
 
 impl SaveKind {
@@ -117,10 +105,6 @@ impl SaveKind {
             Self::Html => "html",
             #[cfg(tisty_flag = "plugin_api_next")]
             Self::Zip => "zip",
-            #[cfg(tisty_flag = "plugin_api_next")]
-            Self::Epub => "epub",
-            #[cfg(tisty_flag = "plugin_api_next")]
-            Self::Xlsx => "xlsx",
         }
     }
 }
