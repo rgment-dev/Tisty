@@ -292,17 +292,22 @@ fn beside(file: &Path, said: &str) -> PathBuf {
     at
 }
 
+// Judged by its name alone: a path elsewhere, such as a network drive, is not even looked for.
+fn within(file: &Path, said: &str) -> Option<PathBuf> {
+    let at = beside(file, said);
+    at.starts_with(file.parent()?).then_some(at)
+}
+
 // A file from a stranger may name any path, so a picture is read only from its own folder or below.
 fn near_picture(file: &Path, src: &str) -> Answer<String> {
     let refused = || Refusal::of("notAllowed");
+    let at = within(file, &undone(src)).ok_or_else(refused)?;
     let root = file
         .parent()
         .ok_or_else(refused)?
         .canonicalize()
         .map_err(|_| refused())?;
-    let at = beside(file, &undone(src))
-        .canonicalize()
-        .map_err(|_| refused())?;
+    let at = at.canonicalize().map_err(|_| refused())?;
     if !at.starts_with(&root) {
         return Err(refused());
     }
