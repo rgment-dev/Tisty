@@ -459,7 +459,10 @@ export interface TistyMethods
   "mirror.list": { args: MirrorListArgs; value: ListOfMirrorCard };
   /**
    * Looks at the mirrors and brings them up to date now. Tisty already does it by itself soon after
-   * something changes. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
+   * something changes, and this does what it would do and nothing else: what is paused stays
+   * paused, and what waits for the person goes on waiting and is told so. It is told of the
+   * plugin's own mirrors, or of the one and the thing it names. One round at a time, and one every
+   * two seconds. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
    * (critical) or `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.run": { args: MirrorRunArgs; value: MirrorRan };
@@ -473,11 +476,11 @@ export interface TistyMethods
    */
   "mirror.pause": { args: MirrorPauseArgs; value: Settled };
   /**
-   * Undoes a mirror, or takes away the files of one thing. They go only if the person agrees. What
-   * it kept in Tisty stays, and so does a file somebody changed since Tisty wrote it. With of or
-   * place, the mirror goes on for all the rest, and mirror.pause brings back what was let go.
-   * Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or
-   * `mirror.runnable` (critical). Since 1.1.
+   * Undoes a mirror, or takes away the files of one thing or of one place, only if the person
+   * agrees. What it kept in Tisty stays, and so does a file somebody changed since Tisty wrote it.
+   * With of or place, the mirror goes on for all the rest, and mirror.pause brings back what was
+   * let go. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical)
+   * or `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.drop": { args: MirrorDropArgs; value: Settled };
   /**
@@ -543,8 +546,8 @@ export interface TistyMethods
    * decides. With reviews.propose alone it opens only what the plugin proposed itself. It never
    * tells what they chose, but for a new document it may read: reviews.list no longer brings it
    * once they have, and reviews.outcome tells how one of its own ended. Permission
-   * `reviews.propose` (minimal) or `reviews.read` (medium). Part of it needs `docs.read` (minimal)
-   * too. Since 1.1.
+   * `reviews.propose` (minimal) or `reviews.read` (medium) or `mirror.in` (risky) or `mirror.out`
+   * (critical). Part of it needs `docs.read` (minimal) too. Since 1.1.
    */
   "reviews.open": { args: ReviewsOpenArgs; value: ReviewOpened };
   /**
@@ -865,9 +868,9 @@ export interface TistyMethods
    * a key in the frame that asks, within a second. Given text, Tisty paints a png or a jpg from the
    * SVG, at twice its size where that fits and a jpg on white; an svg is saved without what it
    * could run or fetch. Given bytes, Tisty checks that the file is of the kind it says and brings
-   * nothing that runs before it asks the person where, and does not answer for what it says. The
-   * dialog names the plugin. The plugin is never told where it was saved. Permission `ui.save`
-   * (medium). Since 1.0.
+   * nothing that runs before it asks the person where, and does not answer for what it says. Given
+   * a table, Tisty writes the file, where no words are ever read as a formula. The dialog names the
+   * plugin. The plugin is never told where it was saved. Permission `ui.save` (medium). Since 1.0.
    */
   "ui.save": { args: UiSaveArgs; value: Answered };
 }

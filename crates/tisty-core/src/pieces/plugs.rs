@@ -56,6 +56,11 @@ fn of_servers(folder: &str) -> bool {
     ["mcpserver", "mcpservers", "contextserver", "contextservers"].contains(&said.as_str())
 }
 
+/// Whether a file is of those that hold settings, by the end of its name.
+pub fn holds_settings(at: &Path) -> bool {
+    ends_in(at, &SETTINGS)
+}
+
 /// Whether what a whole file says connects one, whatever it is called.
 pub fn said(at: &Path, file: &[u8]) -> bool {
     let settings = !(ends_in(at, &PROSE) || ends_in(at, &CODE));
@@ -70,7 +75,7 @@ pub fn said(at: &Path, file: &[u8]) -> bool {
         return in_table(&table, &connects);
     }
     // Nobody here reads it whole, and the program it is for may.
-    ends_in(at, &SETTINGS) && spelled(text, |text| words(text).any(connects))
+    holds_settings(at) && spelled(text, |text| words(text).any(connects))
 }
 
 /// What a program would do as it reads a text of prose.
@@ -102,6 +107,25 @@ fn prose_of(at: &Path, file: &[u8]) -> Option<String> {
 /// may say it in a roundabout way, and all of a block.
 pub fn runs_in(at: &Path, file: &[u8]) -> Vec<Range<usize>> {
     prose_of(at, file).map_or_else(Vec::new, |text| running(&text))
+}
+
+/// Those of `now` that `was` had not: each line counts once, as in `adds`.
+pub fn new_in(at: &Path, was: &str, now: &str) -> Vec<Range<usize>> {
+    let all = |text: &str| prose_of(at, text.as_bytes()).unwrap_or_default();
+    let (was, now) = (all(was), all(now));
+    let mut had = said_in(&was, running(&was));
+    let mut told = running(&now);
+    told.retain(|one| {
+        let lines = said_in(&now, [one.clone()]);
+        let new = any_new(had.clone(), lines.clone());
+        for line in lines {
+            if let Some(at) = had.iter().position(|one| *one == line) {
+                had.swap_remove(at);
+            }
+        }
+        new
+    });
+    told
 }
 
 /// What the file does once it says `now` that it did not when it said `was`: what somebody had in it and stays as it

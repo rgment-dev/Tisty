@@ -66,6 +66,44 @@ const nothingAsked = () => {
   expect(judged).not.toHaveBeenCalled();
 };
 
+const TABLE = { sheets: [{ name: "A", rows: [["=1", 2, null]] }] };
+
+describe("saving a table", () => {
+  it("hands it over for Tisty to write", async () => {
+    await run({ kind: "xlsx", name: "a", table: TABLE });
+    const table = JSON.stringify(TABLE);
+    expect(judged).toHaveBeenCalledWith("my-plugin", "a", "xlsx", { table });
+    expect(window).not.toHaveBeenCalled();
+  });
+
+  const round: { self?: unknown } = {};
+  round.self = round;
+  it.each<readonly [string, unknown]>([
+    ["a workbook already written", { kind: "xlsx", bytes: "eA==" }],
+    ["a workbook as text", { kind: "xlsx", text: "x" }],
+    ["a table for another kind", { kind: "csv", table: TABLE }],
+    ["a table and bytes", { kind: "xlsx", table: TABLE, bytes: "eA==" }],
+    ["a number that is none", { kind: "xlsx", table: { sheets: [{ rows: [[Number.NaN]] }] } }],
+    ["a table that holds itself", { kind: "xlsx", table: round }],
+  ])("refuses %s as invalid", async (_, args) => {
+    expect((await refused(run(args))).code).toBe("invalid");
+    nothingAsked();
+  });
+
+  it("refuses one too long as too big", async () => {
+    const table = { sheets: [{ name: "A", rows: [["a".repeat(900_000)]] }] };
+    expect((await refused(run({ kind: "xlsx", table }))).code).toBe("too-big");
+    nothingAsked();
+  });
+
+  it("says where it is not well said", async () => {
+    judged.mockRejectedValue({ code: "invalid", name: "table.sheets[0].rows[3][1]" });
+    const error = await refused(run({ kind: "xlsx", table: TABLE }));
+    expect(error.code).toBe("invalid");
+    expect(error.data).toEqual({ field: "table.sheets[0].rows[3][1]" });
+  });
+});
+
 describe("saving a file the plugin made", () => {
   it.each<readonly [string, unknown]>([
     ["both text and bytes", { kind: "txt", text: "x", bytes: "eA==" }],

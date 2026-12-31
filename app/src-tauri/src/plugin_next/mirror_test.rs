@@ -81,13 +81,18 @@ fn whole(id: &str) -> Value {
 }
 
 #[test]
-fn nothing_opens_while_its_permission_waits() {
+fn nothing_opens_without_the_permission_of_each_way() {
     let room = Room::new();
     let doc = room.doc(None);
-    let record = holding(json!([whole("mirror.out"), whole("mirror.in")]));
-    for way in ["out", "in", "both"] {
+    for (has, way) in [
+        ("mirror.in", "out"),
+        ("mirror.out", "in"),
+        ("mirror.out", "both"),
+        ("mirror.in", "both"),
+    ] {
+        let record = holding(json!([whole("docs.read"), whole(has)]));
         let why = room.sets(&record, &doc, way);
-        assert_eq!(why.why, Refused::Denied, "{way}");
+        assert_eq!(why.why, Refused::Denied, "{way} with {has}");
     }
 }
 

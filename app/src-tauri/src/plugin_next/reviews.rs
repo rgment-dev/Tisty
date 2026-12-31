@@ -29,6 +29,7 @@ use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::REVIEWS;
 
+use super::mirror::clashes::may_open;
 use super::{Asked, reached, read_through};
 use crate::answers::agent_changes::veiled_text;
 use crate::plugin_bridge::why::{failed, unread};
@@ -660,6 +661,10 @@ impl Desk<'_> {
             .as_str()
             .parse()
             .map_err(|()| Refused::Missing)?;
+        if let Name::Other(_) = name {
+            return may_open(self.session, self.record, asked)
+                .map(|review| Opening::Clash { review });
+        }
         let now = held(self.session);
         let proposed = Shelf::of(&now.paths).cards().map_err(failed)?;
         let one = with_agents(&now, proposed)
@@ -752,9 +757,21 @@ impl Only {
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "waits", rename_all = "camelCase")]
 enum Opening {
-    Proposed { review: String },
-    Change { file: String, print: String },
-    Draft { id: String, print: String },
+    Proposed {
+        review: String,
+    },
+    Change {
+        file: String,
+        print: String,
+    },
+    Draft {
+        id: String,
+        print: String,
+    },
+    /// Of a mirror of its own.
+    Clash {
+        review: String,
+    },
 }
 
 fn said<T: Serialize>(value: &T) -> Result<Value, Fault> {

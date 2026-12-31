@@ -1150,7 +1150,7 @@ fn fingerprint(bytes: &[u8]) -> String {
 }
 
 /// A file this app admits reaches the size of a film, and the answer wanted is 32 bytes long.
-fn fingerprint_of(at: &Path) -> Result<String> {
+pub(crate) fn fingerprint_of(at: &Path) -> Result<String> {
     let mut file = std::fs::File::open(at)?;
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; AT_A_TIME];
