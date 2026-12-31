@@ -12,7 +12,7 @@ use tisty_plugin::calls::{Cause, Fault};
 use super::super::header::Header;
 use super::super::hooks::{known_agent, misread};
 use super::worded::{Beyond, THIS_COMPUTER, headers, hides, same_place, same_skill};
-use super::{Aside, Change, Desk, Left, Wish, Written, assistant_of, made_by};
+use super::{Change, Desk, Wish, Written, assistant_of, made_by};
 use crate::Session;
 use crate::answers::agent_docs::global_made;
 use crate::answers::agents_draft::{Drafts, UNMADE};
@@ -57,11 +57,7 @@ impl Desk<'_> {
             ledger.take_rule(UNMADE, true);
         }
         let one = foreseeing::drafted(self.session, self.homes, &ledger, &drafts);
-        let of_it = |one: &&Aside| one.files.iter().any(|file| file == UNMADE);
-        let mut places = one.aside.iter().filter(of_it);
-        if places.any(|one| one.why == Left::Asks) {
-            return Err(Refused::Unfit.into());
-        }
+        self.left_taken(&one, &[UNMADE], asked.leave_taken.0 == Some(true))?;
         let untouched = self.untouched(&one, &[UNMADE]);
         let title = agents::shown(&text).map(|one| one.label);
         let mut change = self.over_files(wish, title, whom(&card)?, one)?;

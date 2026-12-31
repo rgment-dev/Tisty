@@ -271,7 +271,11 @@
       ],
       "params": {
         "text": "Contenido del documento, en Markdown. Su primer título es el título del documento.",
-        "folder": "Identificador de la carpeta donde se crea. Si se omite, el documento queda sin carpeta."
+        "folder": "Identificador de la carpeta donde se crea. Si se omite, el documento queda sin carpeta.",
+        "leaveTaken": {
+          "since": "1.1.0",
+          "said": "Si es `true` y un archivo al que llegaría el documento ya dice otra cosa, la llamada sigue: ese archivo no se toca y queda pendiente para que la persona decida. Si se omite, la respuesta es `unfit`. Solo cuenta en documentos para un agente."
+        }
       },
       "errors": {
         "denied": "El plugin no tiene `docs.write`.",
@@ -279,7 +283,7 @@
         "invalid": "El texto está vacío o contiene caracteres de control, o `folder` no es un identificador.",
         "locked": "La carpeta está bloqueada o archivada.",
         "too-big": "El documento superaría los 500 KB.",
-        "unfit": "El texto declara un tipo de documento que no pertenece al plugin, o la carpeta no admite este documento.",
+        "unfit": "El texto declara un tipo de documento que no pertenece al plugin, la carpeta no admite este documento, o un archivo al que llegaría ya dice otra cosa y no enviaste `leaveTaken`.",
         "behind": "Los equipos de la persona usan versiones distintas de Tisty. No se guarda nada hasta que tengan la misma.",
         "full": { "since": "1.1.0", "said": "Ya hay demasiado de tu plugin esperando a la persona." }
       }
@@ -704,7 +708,8 @@
       ],
       "params": {
         "items": "Los documentos y lo que cambia en cada uno. Hasta 50.",
-        "try": "Si es `true`, no se escribe nada."
+        "try": "Si es `true`, no se escribe nada.",
+        "leaveTaken": "Si es `true` y un archivo al que llegaría el documento ya dice otra cosa, la llamada sigue: ese archivo no se toca y queda pendiente para que la persona decida. Si se omite, la respuesta es `unfit`. Solo cuenta en documentos para un agente."
       },
       "errors": {
         "denied": "El plugin no tiene el permiso.",
@@ -712,7 +717,7 @@
         "missing": "El documento no existe o está fuera del alcance del plugin.",
         "locked": "Un documento está bloqueado o archivado.",
         "changed": "Un documento dice algo distinto de lo que nombra su `print`. No cambió nada.",
-        "unfit": "Un plugin no puede cambiar el encabezado de alguno de los documentos.",
+        "unfit": "Un plugin no puede cambiar el encabezado de alguno de los documentos, o un archivo al que llegaría ya dice otra cosa y no enviaste `leaveTaken`.",
         "behind": "Otro equipo puede tener algo más reciente, o todavía no se ha descargado desde él.",
         "busy": "Alguien más escribía ahí, y seguía haciéndolo después de que Tisty esperó.",
         "too-big": "Un documento pasaría de 500 KB.",
@@ -1012,7 +1017,11 @@
       "is": "Parámetros de `docs.create`.",
       "fields": {
         "folder": "Identificador de la carpeta donde se crea. Si se omite, el documento queda sin carpeta.",
-        "text": "Contenido del documento, en Markdown. Su primer título es el título del documento."
+        "text": "Contenido del documento, en Markdown. Su primer título es el título del documento.",
+        "leaveTaken": {
+          "since": "1.1.0",
+          "said": "Si la llamada sigue cuando un archivo al que llegaría el documento ya dice otra cosa."
+        }
       }
     },
     "DocsUnflagArgs": {
@@ -1703,7 +1712,8 @@
       "is": "Parámetros de `docs.setFields`.",
       "fields": {
         "items": "Los documentos y lo que cambia en cada uno.",
-        "try": "Si es `true`, no se escribe nada."
+        "try": "Si es `true`, no se escribe nada.",
+        "leaveTaken": "Si la llamada sigue cuando un archivo al que llegaría el documento ya dice otra cosa."
       }
     },
     "FieldsOf": {

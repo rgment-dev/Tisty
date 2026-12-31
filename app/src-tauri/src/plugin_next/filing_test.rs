@@ -67,7 +67,7 @@ impl Room {
     }
 
     fn sets(&self, who: &Installed, args: Value) -> Result<Vec<Rewritten>, Fault> {
-        let DocsSetFields { items, r#try } = read(&args).unwrap();
+        let DocsSetFields { items, r#try, .. } = read(&args).unwrap();
         let items: Vec<FieldsOf> = items.into_iter().collect();
         fielded(&self.session, who, &items, r#try.0 == Some(true), &|| false)
     }

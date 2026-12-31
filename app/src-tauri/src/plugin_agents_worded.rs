@@ -17,7 +17,7 @@ use tisty_plugin::record::Installed;
 
 use super::super::header::Header;
 use super::{
-    Change, Desk, Left, Wish, Written, assistant_of, founded, is_hook, own, shelved, stands_here,
+    Change, Desk, Wish, Written, assistant_of, founded, is_hook, own, shelved, stands_here,
 };
 use crate::answers::agent_skills;
 use crate::answers::agents_draft::Drafts;
@@ -225,7 +225,9 @@ impl Desk<'_> {
             }
             _ => {}
         }
-        let DocsSetFields { items, .. } = read(&asked.args)?;
+        let DocsSetFields {
+            items, leave_taken, ..
+        } = read(&asked.args)?;
         let items: Vec<FieldsOf> = items.into_iter().collect();
         if items.is_empty() {
             return Err(Fault::invalid("items"));
@@ -265,15 +267,10 @@ impl Desk<'_> {
             self.goes_whole(&cards)?;
         }
         let one = self.expected(&drafts);
-        let moved = |file: &String| {
-            cards
-                .get(file.as_str())
-                .is_some_and(|(was, now)| was != now)
-        };
-        // Where other words stand in the place it goes to, they would stay and it would start apart from them.
-        let taken = |one: &super::Aside| one.why == Left::Asks && one.files.iter().any(moved);
-        if !asked.tries && one.aside.iter().any(taken) {
-            return Err(Refused::Unfit.into());
+        if !asked.tries {
+            let moved = cards.iter().filter(|(_, (was, now))| was != now);
+            let moved: Vec<&str> = moved.map(|(file, _)| *file).collect();
+            self.left_taken(&one, &moved, leave_taken.0 == Some(true))?;
         }
         let docs: Vec<&str> = cards.keys().copied().collect();
         let untouched = self.untouched(&one, &docs);

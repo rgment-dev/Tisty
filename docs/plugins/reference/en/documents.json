@@ -271,7 +271,11 @@
       ],
       "params": {
         "text": "Content of the document, in Markdown. Its first heading is the title of the document.",
-        "folder": "Id of the folder to create it in. If omitted, the document is not placed in any folder."
+        "folder": "Id of the folder to create it in. If omitted, the document is not placed in any folder.",
+        "leaveTaken": {
+          "since": "1.1.0",
+          "said": "If it is `true` and a file the document would reach already says something else, the call goes on: that file is not touched and waits for the person to decide. If omitted, the response is `unfit`. It only counts in documents for an agent."
+        }
       },
       "errors": {
         "denied": "The plugin does not have `docs.write`.",
@@ -279,7 +283,7 @@
         "invalid": "The text is empty or contains control characters, or `folder` is not an id.",
         "locked": "The folder is locked or archived.",
         "too-big": "The document would exceed 500 KB.",
-        "unfit": "The text declares a document type that does not belong to the plugin, or the folder does not accept this document.",
+        "unfit": "The text declares a document type that does not belong to the plugin, the folder does not accept this document, or a file it would reach already says something else and you did not send `leaveTaken`.",
         "behind": "The person's computers run different versions of Tisty. Nothing is saved until they all run the same one.",
         "full": { "since": "1.1.0", "said": "Too much of your plugin already waits for the person." }
       }
@@ -704,7 +708,8 @@
       ],
       "params": {
         "items": "The documents and what changes in each one. Up to 50.",
-        "try": "If it is `true`, nothing is written."
+        "try": "If it is `true`, nothing is written.",
+        "leaveTaken": "If it is `true` and a file the document would reach already says something else, the call goes on: that file is not touched and waits for the person to decide. If omitted, the response is `unfit`. It only counts in documents for an agent."
       },
       "errors": {
         "denied": "The plugin lacks the permission.",
@@ -712,7 +717,7 @@
         "missing": "The document doesn't exist or is out of the plugin's reach.",
         "locked": "A document is locked or archived.",
         "changed": "A document says something different from what its `print` names. Nothing changed.",
-        "unfit": "A plugin can't change the header of one of the documents.",
+        "unfit": "A plugin can't change the header of one of the documents, or a file it would reach already says something else and you did not send `leaveTaken`.",
         "behind": "Another computer may have something newer, or it has not been downloaded from it yet.",
         "busy": "Someone else was writing there, and still was after Tisty waited.",
         "too-big": "A document would pass 500 KB.",
@@ -1012,7 +1017,11 @@
       "is": "Parameters of `docs.create`.",
       "fields": {
         "folder": "Id of the folder to create it in. If omitted, the document is not placed in any folder.",
-        "text": "Content of the document, in Markdown. Its first heading is the title of the document."
+        "text": "Content of the document, in Markdown. Its first heading is the title of the document.",
+        "leaveTaken": {
+          "since": "1.1.0",
+          "said": "Whether the call goes on when a file the document would reach already says something else."
+        }
       }
     },
     "DocsUnflagArgs": {
@@ -1703,7 +1712,8 @@
       "is": "Parameters of `docs.setFields`.",
       "fields": {
         "items": "The documents and what changes in each one.",
-        "try": "If it is `true`, nothing is written."
+        "try": "If it is `true`, nothing is written.",
+        "leaveTaken": "Whether the call goes on when a file the document would reach already says something else."
       }
     },
     "FieldsOf": {

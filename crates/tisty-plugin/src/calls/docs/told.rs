@@ -649,7 +649,10 @@ impl Described for DocsCreate {
             ),
             (
                 Refused::Unfit,
-                "The text claims a type that is not the plugin's own, or the folder takes no such document.",
+                asks!(
+                    "The text claims a type that is not the plugin's own, or the folder takes no such document.",
+                    " Or a file a document for assistants would reach already says something else, and leaveTaken was not sent."
+                ),
             ),
             (
                 Refused::Behind,

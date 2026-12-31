@@ -25,6 +25,15 @@ export interface DocsAddEntryArgs extends Omit<Before.DocsAddEntryArgs, "kind"> 
   readonly kind?: string;
 }
 
+export interface DocsCreateArgs extends Before.DocsCreateArgs {
+  /**
+   * For a document for assistants, whether to go on where a file it would reach already says
+   * something else. That file is left as it is and waits for the person. Left out, the call answers
+   * unfit.
+   */
+  readonly leaveTaken?: boolean;
+}
+
 export interface DocsCreateFolderArgs {
   /** What it is called. */
   readonly name: string;
@@ -99,6 +108,12 @@ export interface DocsSearchArgs extends Before.DocsSearchArgs {
 export interface DocsSetFieldsArgs {
   /** The documents and what changes in each. All of them change, or none. */
   readonly items: readonly FieldsOf[];
+  /**
+   * For a document for assistants, whether to go on where a file it would reach already says
+   * something else. That file is left as it is and waits for the person. Left out, the call answers
+   * unfit. A try does not tell.
+   */
+  readonly leaveTaken?: boolean;
   /** Whether only to tell if it can be done, with nothing written. */
   readonly try?: boolean;
 }
