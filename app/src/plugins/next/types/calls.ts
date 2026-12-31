@@ -866,9 +866,9 @@ export interface TistyMethods
    * a key in the frame that asks, within a second. Given text, Tisty paints a png or a jpg from the
    * SVG, at twice its size where that fits and a jpg on white; an svg is saved without what it
    * could run or fetch. Given bytes, Tisty checks that the file is of the kind it says and brings
-   * nothing that runs before it asks the person where, and does not answer for what it says. The
-   * dialog names the plugin. The plugin is never told where it was saved. Permission `ui.save`
-   * (medium). Since 1.0.
+   * nothing that runs before it asks the person where, and does not answer for what it says. Given
+   * a table, Tisty writes the file, where no words are ever read as a formula. The dialog names the
+   * plugin. The plugin is never told where it was saved. Permission `ui.save` (medium). Since 1.0.
    */
   "ui.save": { args: UiSaveArgs; value: Answered };
 }

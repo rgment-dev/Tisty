@@ -95,6 +95,8 @@ pub fn settled(kind: SaveKind, bytes: Vec<u8>) -> Result<Vec<u8>, Amiss> {
             }
         }
         SaveKind::Zip => return container(bytes),
+        // Tisty writes it, and takes none already written.
+        SaveKind::Xlsx => return Err(Amiss::OtherKind),
     }
     Ok(bytes)
 }
