@@ -71,6 +71,8 @@ impl Described for ActivityGet {
                                 stopped: None,
                             }],
                             slowest: vec![],
+                            typical_ms: None,
+                            slow_ms: None,
                             ends: vec![],
                             who: vec![],
                             about: vec![],
@@ -127,6 +129,8 @@ fn one_that_runs() -> Example<Activities> {
         }],
         latest: vec![run.clone()],
         slowest: vec![run],
+        typical_ms: None,
+        slow_ms: None,
         ends: vec![EndShare {
             ended: RunEnd::Ran,
             times: 1,

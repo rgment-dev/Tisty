@@ -212,7 +212,7 @@ fn answered(
             skills.retain(|one| named.skills.contains(&one.skill));
             json(&AgentsMeters {
                 hooks: told::hook_meters(&hooks_told(
-                    user_hooks::hook_meters(session, marking::period(period.0)),
+                    user_hooks::hook_meters(session, marking::period(period.0), None),
                     record,
                     &named,
                 ))?,

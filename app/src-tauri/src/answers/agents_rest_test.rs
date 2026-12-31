@@ -79,7 +79,7 @@ fn what_only_looks_at_the_agents_reads_them_with_the_session_free() {
         super::super::skill_meter::skill_meters(&set.session, &set.homes, HERE);
     });
     each("agent_hook_meters", &|| {
-        super::super::user_hooks::hook_meters(&set.session, Period::Change);
+        super::super::user_hooks::hook_meters(&set.session, Period::Change, None);
     });
     each("agent_doc", &|| {
         let seen = Aside::of(&crate::held(&set.session));

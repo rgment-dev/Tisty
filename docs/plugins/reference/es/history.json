@@ -12,7 +12,8 @@
       "params": {
         "of": "Los elementos de los que se informa: documentos, tareas y scripts propios del plugin.",
         "from": "Desde cuándo, en la hora de la persona: un día completo, o un día y una hora. Si se omite, treinta días antes de `to`.",
-        "to": "Hasta cuándo: un día completo, o un día y una hora, sin incluir lo que pasó justo a esa hora. Si se omite, ahora."
+        "to": "Hasta cuándo: un día completo, o un día y una hora, sin incluir lo que pasó justo a esa hora. Si se omite, ahora.",
+        "countFrom": "Desde cuándo se cuentan las ejecuciones, la puntuación con sus partes, las observaciones y las versiones, con el mismo formato que `from`. Si se omite, desde que la persona reinició la cuenta en Tisty."
       },
       "errors": {
         "denied": "El plugin no tiene el permiso `activity.read`, o el que hace falta para leer uno de los elementos.",
@@ -329,7 +330,8 @@
       "fields": {
         "of": "Los elementos de los que se informa, cincuenta como máximo: documentos, tareas y scripts propios del plugin.",
         "from": "Desde cuándo, en la hora de la persona: un día completo, o un día y una hora. Si se omite, treinta días antes de `to`.",
-        "to": "Hasta cuándo: un día completo, o un día y una hora, sin incluir lo que pasó justo a esa hora. Si se omite, ahora."
+        "to": "Hasta cuándo: un día completo, o un día y una hora, sin incluir lo que pasó justo a esa hora. Si se omite, ahora.",
+        "countFrom": "Desde cuándo se cuentan las ejecuciones, la puntuación con sus partes, las observaciones y las versiones, con el mismo formato que `from`. Los días siguen siendo los de `from` y `to`, y lo que la persona fijó en Tisty no cambia. Una fecha anterior a lo que se puede saber cuenta como lo que se puede saber, y una que no ha llegado cuenta como ahora. Si se omite, desde que la persona reinició la cuenta en Tisty."
       }
     },
     "Activities": {
@@ -519,6 +521,8 @@
         "places": "Dónde se ejecutó: el nombre de cada distribución de Linux, y `null` para este equipo. Vacía sin `platform.wsl`.",
         "since": "Desde cuándo se cuentan sus ejecuciones y lecturas, en UTC: treinta días como máximo. `null` si no se sabe.",
         "slowest": "Las ejecuciones que más tardaron en el tiempo pedido, cinco como máximo.",
+        "typicalMs": "Cuánto tarda como máximo la mitad de sus ejecuciones, en milisegundos. Considera las del tiempo pedido, de la última versión que se ejecutó en él, y las más recientes pesan más. `null` con menos de cinco medidas.",
+        "slowMs": "Cuánto tardan las lentas, en milisegundos: nueve de cada diez tardan eso como máximo. Se calcula como `typicalMs`. `null` con menos de diez medidas.",
         "unseen": "Programas que pueden usarlo sin que Tisty lo vea. Mientras haya alguno, que no se cuente ningún uso no prueba que no lo haya.",
         "versions": "Cómo fue cada versión que se ejecutó, de la más nueva a la más antigua, diez como máximo. Vacía si el plugin no puede leer su historial.",
         "who": "Quién lo ejecutó o leyó en el tiempo pedido, primero quien más lo hizo, diez como máximo."
@@ -530,7 +534,7 @@
       "fields": {
         "kind": "Tipo de autor, en `who`; `null` en las demás listas.",
         "name": "Lo que tienen en común, o `null` cuando nada lo indicó.",
-        "stopped": "Cuántas detuvieron a quien lo llamó, o `null` cuando son lecturas o ejecuciones de un script.",
+        "stopped": "Cuántas detuvieron a quien lo llamó, o `null` cuando son lecturas o ninguna lo dice.",
         "times": "Cuántas hubo.",
         "tookMs": "Cuánto tardaron en total, en milisegundos."
       }
@@ -590,7 +594,7 @@
         "reads": "Cuántas veces se leyó para usarlo, o `null` cuando no se sabe. Cero significa que Tisty revisó y nadie lo leyó.",
         "runs": "Cuántas veces se pidió ejecutarlo, o `null` cuando no se sabe. Cero significa que nada lo llamó.",
         "words": "Cuántas palabras tenía al final del día, o `null` si no hay palabras que contar.",
-        "stopped": "Cuántas de esas ejecuciones detuvieron a quien lo llamó, o `null` cuando `runs` lo es y en un script.",
+        "stopped": "Cuántas de esas ejecuciones detuvieron a quien lo llamó, o `null` cuando `runs` lo es o ninguna lo dice. Un script lo dice solo cuando da una respuesta que escribió su autor.",
         "tookMs": "Cuánto tardaron entre todas, en milisegundos, o `null` cuando `runs` lo es."
       }
     },
@@ -606,7 +610,7 @@
         "version": "La versión que dejó, como la nombra `history.list`, o `null`.",
         "about": "Para qué se lo llamó, con el nombre que le dio quien lo llamó, o `null`.",
         "ended": "Cómo terminó, si se ejecutó; si no, `null`.",
-        "stopped": "Si detuvo a quien lo llamó, cuando se ejecutó; si no, `null`. En un script siempre es `null`."
+        "stopped": "Si detuvo a quien lo llamó, cuando se ejecutó; si no, `null`. Un script lo dice solo cuando da una respuesta que escribió su autor; sin ella, `null`."
       }
     },
     "MadeBy": {

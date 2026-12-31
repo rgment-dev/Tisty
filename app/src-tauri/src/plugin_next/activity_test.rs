@@ -773,6 +773,95 @@ fn the_runs_of_all_the_lines_of_a_script_are_told_as_its_own() {
 }
 
 #[test]
+fn how_long_it_takes_is_told_of_the_time_asked_for_once_enough_were_timed() {
+    let room = room();
+    let who = everywhere(&[READ]);
+    room.script("save.sh");
+    room.ran(9, "scribe:save.sh", Outcome::Ran, Some(0), 9_000);
+    let from = room.ago(5).to_string();
+    let args = json!({ "of": { "script": "save.sh" }, "from": from[..10] });
+    let mut timed = 0;
+    let mut speed_after = |many: u64| {
+        while timed < many {
+            timed += 1;
+            room.ran(
+                2,
+                "scribe:save.sh",
+                Outcome::Ran,
+                Some(0),
+                timed.min(9) * 100,
+            );
+        }
+        let said = room.asked(&who, args.clone()).unwrap();
+        (said.typical_ms, said.slow_ms)
+    };
+    assert_eq!(speed_after(0), (None, None));
+    assert_eq!(speed_after(4), (None, None));
+    assert_eq!(speed_after(5), (Some(300), None));
+    assert_eq!(speed_after(10), (Some(500), Some(900)));
+}
+
+#[test]
+fn a_script_says_it_stopped_its_caller_only_where_its_author_wrote_so() {
+    let room = room();
+    let who = everywhere(&[READ]);
+    room.script("save.sh");
+    let cache = held(&room.session).paths.cache().join(scripts::CALLS);
+    for (days, stops) in [(1, Some(true)), (1, Some(false)), (1, None), (2, None)] {
+        let mut run = hook_runs::Run::asked(room.ago(days), "scribe:save.sh", "program", "");
+        run.outcome = Outcome::Ran;
+        run.code = Some(2);
+        run.acted = stops;
+        assert!(hook_runs::kept(&cache, &run));
+    }
+    let args = json!({ "of": { "script": "save.sh" } });
+    let said = room.asked(&who, args).unwrap();
+    let days: Vec<_> = said.days.iter().rev().take(3).collect();
+    let told = |day: &ActivityDay| (day.runs, day.stopped);
+    assert_eq!(told(days[1]), (Some(3), Some(1)));
+    assert_eq!(told(days[2]), (Some(1), None));
+    assert_eq!(said.who[0].stopped, Some(1));
+    let mut each: Vec<_> = said.latest.iter().map(|one| one.stopped).collect();
+    each.sort();
+    assert_eq!(each, [None, None, Some(false), Some(true)]);
+}
+
+#[test]
+fn a_script_is_counted_from_the_moment_its_plugin_kept_whatever_days_are_shown() {
+    let room = room();
+    let who = everywhere(&[READ]);
+    room.script("save.sh");
+    for day in 1..=20 {
+        let code = if day > 10 { 1 } else { 0 };
+        for _ in 0..3 {
+            room.ran(day, "scribe:save.sh", Outcome::Ran, Some(code), 6_000);
+        }
+    }
+    let day = |ago: i64| room.ago(ago).to_string()[..10].to_owned();
+    let told = |from: i64, count: Option<String>| {
+        let mut args = json!({ "of": { "script": "save.sh" }, "from": day(from) });
+        if let Some(count) = count {
+            args["countFrom"] = json!(count);
+        }
+        let said = room.asked(&who, args).unwrap();
+        let runs: u32 = said.days.iter().filter_map(|day| day.runs).sum();
+        (runs, (said.score, said.parts, said.notes), said.since)
+    };
+    let (all, before, _) = told(25, None);
+    assert_eq!((all, before.0), (60, Some(2)));
+    let (month, counted, _) = told(25, Some(day(10)));
+    let (week, same, _) = told(7, Some(day(10)));
+    assert_eq!((month, week, counted.0), (30, 21, Some(5)));
+    assert_eq!(counted, same);
+    assert_eq!(told(25, Some("2020-01-01".to_owned())), told(25, None));
+    let (none, nothing, since) = told(25, Some("2999-01-01".to_owned()));
+    assert_eq!((none, nothing), (0, (None, vec![], vec![])));
+    assert_eq!(since, Some(room.now.to_string()));
+    let wrong = json!({ "of": { "script": "save.sh" }, "countFrom": "yesterday" });
+    assert_eq!(room.asked(&who, wrong).unwrap_err(), Refused::Invalid);
+}
+
+#[test]
 fn a_script_is_counted_since_it_was_approved_or_ran_first() {
     let room = room();
     let who = everywhere(&[READ]);
@@ -898,7 +987,7 @@ mod of_agents {
             call(&desk, 1 + n * 900, outcome);
         }
         let said = desk.room.of(&in_agents(), &page).unwrap();
-        let meter = user_hooks::hook_meters(&desk.room.session, Period::Month)
+        let meter = user_hooks::hook_meters(&desk.room.session, Period::Month, None)
             .remove(0)
             .meter;
         assert_eq!(meter.times.calls, 40);
@@ -1707,6 +1796,92 @@ mod of_agents {
         let from = desk.room.ago(3).to_string();
         let args = json!({ "of": { "doc": page.file }, "from": from[..10] });
         assert_eq!(runs(&desk.room.asked(&in_agents(), args).unwrap()), Some(2));
+    }
+
+    #[test]
+    fn the_moment_a_plugin_kept_goes_before_the_mark_of_the_person_and_leaves_it_alone() {
+        let mut desk = desk(|_| {});
+        let page = hook(&desk, None);
+        later(&mut desk, 10);
+        let body = desk.room.body(&page);
+        let (yes, _) = tisty_core::agents::yes_of(&body).unwrap();
+        let paths = held(&desk.room.session).paths.clone();
+        let mut ledger = Ledger::open(paths.data(), &crate::answers::agents_sync::here());
+        ledger.register_hook(&page.file, yes);
+        ledger.keep(paths.data()).unwrap();
+        let print = print_of_text(&body);
+        for n in 0..120 {
+            let version = hook_runs::version_of(&print);
+            called_as(&desk, 1 + n * 60, Outcome::Ran, version);
+        }
+        let cache = held(&desk.room.session).paths.cache().to_path_buf();
+        hook_meter::mark(&cache, "guard.sh", true, desk.room.ago(2)).unwrap();
+        let person = || user_hooks::hook_meters(&desk.room.session, Period::Month, None);
+        let before = (hook_meter::marks(&cache, desk.room.now), person());
+        let day = |ago: i64| desk.room.ago(ago).to_string()[..10].to_owned();
+        let told = |from: i64, count: i64| {
+            let of = json!({ "doc": page.file });
+            let args = json!({ "of": of, "from": day(from), "countFrom": day(count) });
+            desk.room.asked(&in_agents(), args).unwrap()
+        };
+        let (month, week) = (told(15, 8), told(3, 8));
+        let marked = desk.room.of(&in_agents(), &page).unwrap();
+        assert!(runs(&marked) < runs(&week));
+        assert_eq!(runs(&month), Some(120));
+        assert!(runs(&week) < runs(&month));
+        assert!(month.score.is_some());
+        assert_eq!((month.score, &month.parts), (week.score, &week.parts));
+        let few = told(15, 1);
+        assert!(runs(&few) < runs(&week) && few.score.is_none());
+        assert_ne!(few.notes, month.notes);
+        let after = (hook_meter::marks(&cache, desk.room.now), person());
+        assert_eq!(before, after);
+    }
+
+    #[test]
+    fn a_moment_a_plugin_picks_weighs_nothing_of_a_namesake_out_of_reach() {
+        let mut desk = desk(|_| {});
+        let mine = folder_in_agents(&desk, "Mine");
+        let page = hook(&desk, Some(mine));
+        let hidden = hook(&desk, None);
+        later(&mut desk, 0);
+        desk.room.now = Timestamp::now();
+        for _ in 0..3 {
+            call(&desk, 0, Outcome::TimedOut);
+        }
+        desk.room.commit(Op::DocArchive { id: hidden.id });
+        desk.room.now = Timestamp::now();
+        later(&mut desk, 3);
+        call(&desk, 5, Outcome::Ran);
+        let who = within(mine, &[DOCS, READ]);
+        let told = |count: Option<&str>| {
+            let mut args = json!({ "of": { "doc": page.file } });
+            if let Some(count) = count {
+                args["countFrom"] = json!(count);
+            }
+            desk.room.asked(&who, args).unwrap()
+        };
+        assert!(told(None).notes.is_empty());
+        let said = told(Some("2020-01-01"));
+        assert_eq!(
+            (runs(&said), said.since.clone()),
+            (Some(1), told(None).since)
+        );
+        assert_eq!(said.notes[0].said, "It ended well 1 of 1 time.");
+
+        // One of a version that is not its own, after its name was its alone.
+        called_as(
+            &desk,
+            9,
+            Outcome::Ran,
+            hook_runs::version_of("0123456789abcdef"),
+        );
+        let today = desk.room.now.to_string();
+        for count in ["2020-01-01", &today[..10], &today[..16]] {
+            let said = told(Some(count));
+            assert!(said.notes.is_empty() && said.parts.is_empty(), "{count}");
+            assert_eq!(said.score, None, "{count}");
+        }
     }
 
     #[test]

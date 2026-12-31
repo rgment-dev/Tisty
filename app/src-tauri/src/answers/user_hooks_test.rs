@@ -773,6 +773,7 @@ fn measured_here(
         at_days_ago(0),
         &jiff::tz::TimeZone::UTC,
         Period::Month,
+        None,
     )
 }
 
@@ -897,6 +898,7 @@ fn meters_with(cache: &std::path::Path, here: &Ledger, distros: &[Ledger]) -> Ve
         at_days_ago(0),
         &jiff::tz::TimeZone::UTC,
         Period::Month,
+        None,
     )
 }
 
@@ -1127,8 +1129,17 @@ fn since_the_change_what_an_earlier_version_left_unchecked_warns_no_more() {
     kept(&registered, tisty_core::hook_runs::Outcome::Ran, 1);
     let files = vec![("guard.sh".to_string(), "guard-file".to_string())];
     let zone = jiff::tz::TimeZone::UTC;
-    let of = |period| meters_of(&at, &files, at_days_ago(0), &zone, period).remove(0);
+    let of = |period| meters_of(&at, &files, at_days_ago(0), &zone, period, None).remove(0);
 
     assert!(of(Period::Change).meter.warning.is_none());
     assert!(of(Period::Month).meter.warning.is_some());
+
+    let from = |from| {
+        let meters = meters_of(&at, &files, at_days_ago(0), &zone, Period::Month, from);
+        meters.first().map_or(0, |one| one.meter.times.calls)
+    };
+    assert_eq!((from(None), from(Some(at_days_ago(2)))), (7, 1));
+    hook_meter::mark(cache.path(), "guard.sh", true, at_days_ago(2)).unwrap();
+    assert_eq!((from(None), from(Some(at_days_ago(4)))), (1, 7));
+    assert_eq!(from(None), 1);
 }
