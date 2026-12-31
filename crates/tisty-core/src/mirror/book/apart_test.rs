@@ -25,6 +25,7 @@ fn begun(at: &Path, row: Option<Row>) -> Begun {
     Begun {
         at: at.to_path_buf(),
         key: path_key(at),
+        also: Vec::new(),
         row,
         file: None,
         bare: None,
@@ -76,4 +77,20 @@ fn what_was_cut_halfway_stays_only_where_it_is_of_those() {
     let halfway = [&own, &other, &leaves, &left].map(|at| only.halfway(at));
     assert_eq!(halfway, [true, false, true, false]);
     assert_eq!(files(&only), [leaves]);
+}
+
+#[test]
+fn a_file_of_several_cut_halfway_stays_while_one_of_them_is_of_those() {
+    let [first, second] = ["a.md", "b.md"].map(PathBuf::from);
+    let mut book = Book::fresh("dev_here");
+    book.lay(row(&first, "other"));
+    book.lay(row(&second, "own"));
+    let both = Begun {
+        also: vec![path_key(&second)],
+        ..begun(&first, None)
+    };
+    book.begun.insert(path_key(&first), both);
+
+    assert!(book.of_only(|doc| doc == "own").halfway(&first));
+    assert!(!book.of_only(|doc| doc == "nobody").halfway(&first));
 }

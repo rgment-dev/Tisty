@@ -12,7 +12,9 @@ impl Book {
         let rows = &bare.rows;
         bare.begun.retain(|_, one| match &one.row {
             Some(row) => its(&row.doc),
-            None => rows.contains_key(&one.key),
+            None => std::iter::once(&one.key)
+                .chain(&one.also)
+                .any(|key| rows.contains_key(key)),
         });
         let was_of = &bare.were_of;
         bare.were
