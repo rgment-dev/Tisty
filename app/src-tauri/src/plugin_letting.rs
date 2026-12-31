@@ -8,7 +8,7 @@ use tisty_plugin::calls::{Fault, Lacks, Refused};
 use tisty_plugin::record::Installed;
 
 use crate::plugin_bridge::lacks;
-use crate::plugin_sends::{self, Answered, Door, Heard, Leaves, Pass};
+use crate::plugin_sends::{self, Answered, Door, Heard, Leaves, Yes};
 use crate::plugins::kept::approved::Approved;
 use crate::{Session, held};
 
@@ -188,7 +188,7 @@ impl<'a> Letting<'a> {
         }
     }
 
-    pub fn out<T: Leaves>(&self, what: T) -> Result<Pass<T>, Fault> {
+    pub fn out<T: Leaves>(&self, what: T) -> Result<Yes<T>, Fault> {
         let approved = self.app.state::<Approved>();
         let may_ask = || {
             let now = approved.record(&self.record.id);
@@ -205,9 +205,9 @@ impl<'a> Letting<'a> {
 }
 
 /// A no is told as one, so the plugin does not take it for a site that is down and send it again.
-pub fn allowed<T>(said: Answered<T>) -> Result<Pass<T>, Fault> {
+pub fn allowed<T>(said: Answered<T>) -> Result<Yes<T>, Fault> {
     match said {
-        Answered::Let(pass) => Ok(pass),
+        Answered::Let(yes) => Ok(yes),
         Answered::Declined => Err(NO.into()),
     }
 }

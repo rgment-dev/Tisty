@@ -201,9 +201,9 @@ pub enum Word {
 
 /// The person let this very thing out, once. Only this door makes one.
 #[derive(Debug)]
-pub struct Pass<T>(T, Word);
+pub struct Yes<T>(T, Word);
 
-impl<T> Pass<T> {
+impl<T> Yes<T> {
     pub fn always(&self) -> bool {
         self.1 == Word::Always
     }
@@ -215,7 +215,7 @@ impl<T> Pass<T> {
 
 #[derive(Debug)]
 pub enum Answered<T> {
-    Let(Pass<T>),
+    Let(Yes<T>),
     Declined,
 }
 
@@ -331,7 +331,7 @@ impl Door {
         heard: Heard<'_>,
     ) -> Result<Answered<T>, Refused> {
         if !talked {
-            return Ok(Answered::Let(Pass(what, Word::Yes)));
+            return Ok(Answered::Let(Yes(what, Word::Yes)));
         }
         let link = what.link();
         let preparing = {
@@ -359,7 +359,7 @@ impl Door {
         (heard.tell)();
         match self.waited(&ticket, heard)? {
             Word::No => Ok(Answered::Declined),
-            word => Ok(Answered::Let(Pass(what, word))),
+            word => Ok(Answered::Let(Yes(what, word))),
         }
     }
 
