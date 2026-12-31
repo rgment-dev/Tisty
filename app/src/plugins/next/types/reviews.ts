@@ -120,7 +120,8 @@ export interface ReviewOpened {
   /** Done once it was opened, whatever they chose there. */
   readonly answer: Outcome;
   /**
-   * The document made there, when it was a new one some plugin proposed and this one may read it.
+   * The document made there, when it was a new one some plugin or agent proposed and this one may
+   * read it.
    */
   readonly things: readonly Thing[];
 }

@@ -32,6 +32,8 @@ const LEANS = { take: "approve", leave: "discard", merge: null } as const;
 interface Question {
   readonly asked: Asked;
   act(marked: readonly string[]): Promise<void>;
+  /** The document that came out of the draft of an agent, which only its yes tells. */
+  made?(): string | null;
 }
 
 const nothing = async () => undefined;
@@ -72,6 +74,7 @@ async function questionOf(
   }
   const draft = (await agentsDrafts()).find((one) => one.id === opening.id);
   if (draft?.print !== opening.print) throw moved();
+  let made: string | null = null;
   return {
     asked: {
       ...by,
@@ -79,10 +82,12 @@ async function questionOf(
       draft,
       leaning,
       settle: async (whom) => {
-        await (whom ? draftApprove(draft, whom) : draftDiscard(draft));
+        if (whom) made = (await draftApprove(draft, whom)).id;
+        else await draftDiscard(draft);
       },
     },
     act: nothing,
+    made: () => made,
   };
 }
 
@@ -111,7 +116,9 @@ export const reviews: Family = (plugin, hand) => {
       hand.refused();
     }
     // Nothing of it stops the plugin from knowing that it was opened.
-    const things = await pluginReviewMade(plugin.id, review).catch(() => []);
+    const things = await pluginReviewMade(plugin.id, review, question.made?.() ?? null).catch(
+      () => [],
+    );
     return { answer: "done", things };
   };
   const told =

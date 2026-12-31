@@ -21,7 +21,7 @@ use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::deciding::{named_here, refusal};
-use super::{PROPOSE, READ, folder_reached, laid, read_through, settled, whose};
+use super::{PROPOSE, READ, folder_reached, laid, read_through, reads_once_made, settled, whose};
 use crate::answers::agent_changes::veiled_text;
 use crate::answers::agents_sync;
 use crate::answers::plugins::provenance_name;
@@ -135,7 +135,16 @@ pub(super) fn shown(now: &Session, record: &Installed, call: &Called) -> bool {
         && holds(record, PROPOSE)
         && into(through)
         && all(&|kept| doc_within(&now.state, record, kept, through));
-    own || into(READ) && into(super::DOCS) && all(&|kept| read_through(now, record, kept, READ))
+    let once_made = || {
+        let text = || sent(&Shelf::of(&now.paths), call);
+        !call.docs.is_empty()
+            || text()
+                .is_some_and(|text| reads_once_made(now, record, (call.id, call.folder), &text))
+    };
+    own || into(READ)
+        && into(super::DOCS)
+        && all(&|kept| read_through(now, record, kept, READ))
+        && once_made()
 }
 
 pub(super) fn reads(now: &Session, record: &Installed, call: &Called) -> bool {

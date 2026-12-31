@@ -169,8 +169,16 @@ fn would_read(now: &Session, record: &Installed, one: &Waits, folder: Option<Fol
         return true;
     };
     let proposal = Shelf::of(&now.paths).read(id);
-    let made = proposal.and_then(|one| would_be(now, id, folder, &one.text));
-    made.is_some_and(|made| read_through(now, record, &made, READ))
+    proposal.is_some_and(|one| reads_once_made(now, record, (id, folder), &one.text))
+}
+
+fn reads_once_made(
+    now: &Session,
+    record: &Installed,
+    (id, folder): (ulid::Ulid, Option<FolderId>),
+    text: &str,
+) -> bool {
+    would_be(now, id, folder, text).is_some_and(|made| read_through(now, record, &made, READ))
 }
 
 fn would_be(now: &Session, id: ulid::Ulid, folder: Option<FolderId>, text: &str) -> Option<Paper> {
@@ -431,7 +439,27 @@ fn made(now: &Session, record: &Installed, name: &str) -> Result<Vec<Thing>, Fau
             .map_err(failed)?,
         _ => proposed_as(name),
     };
-    let kept = id.and_then(|id| now.state.docs.get(&id));
+    told_if_read(now, record, id.and_then(|id| now.state.docs.get(&id)))
+}
+
+/// Nothing here keeps which document came out of the draft of an agent, so whoever settled it says which.
+fn made_of_draft(
+    now: &Session,
+    record: &Installed,
+    name: &str,
+    file: &str,
+) -> Result<Vec<Thing>, Fault> {
+    match name.parse() {
+        Ok(Name::AgentDraft(_)) => told_if_read(now, record, doc_named(&now.state, file)),
+        _ => Err(Refused::Missing.into()),
+    }
+}
+
+fn told_if_read(
+    now: &Session,
+    record: &Installed,
+    kept: Option<&Paper>,
+) -> Result<Vec<Thing>, Fault> {
     let kept = kept.filter(|kept| doc_reached(&now.state, record, kept));
     kept.map(|kept| {
         let said = serde_json::json!({ "doc": kept.file });
@@ -894,9 +922,11 @@ enum Said {
         taken: Option<Taken>,
         base: Option<String>,
     },
-    /// Whether the text it sends runs, and every document of it with what each said, only for who may read them all.
+    /// Whether the text it sends runs and the type that gives, and every document of it with what each said, only for who
+    /// may read them all.
     Called {
         runs: bool,
+        kind: String,
         docs: Vec<(std::path::PathBuf, String, String)>,
     },
 }
@@ -943,10 +973,11 @@ impl Words {
             Name::Called(id) => {
                 let shelf = Shelf::of(&now.paths);
                 let call = shelf.call(*id);
+                let sent = (call.as_ref()).and_then(|call| calls::sent(&shelf, call));
+                let sent = sent.unwrap_or_default();
                 Said::Called {
-                    runs: (call.as_ref()).is_some_and(|call| {
-                        calls::sent(&shelf, call).is_some_and(|text| assistants_run(&text))
-                    }),
+                    runs: assistants_run(&sent),
+                    kind: kind_of(record, &sent),
                     docs: call
                         .filter(|call| calls::reads(now, record, call))
                         .map_or_else(Vec::new, |call| calls::files(now, &call)),
@@ -981,8 +1012,13 @@ impl Words {
                 ),
                 None => (None, None, "doc".to_owned()),
             },
+            // The header Tisty writes in what an agent drafts gives it no other type.
             Said::Known { taken, base } => (taken, base, "doc".to_owned()),
-            Said::Called { mut runs, docs } => {
+            Said::Called {
+                mut runs,
+                kind,
+                docs,
+            } => {
                 for (at, file, said) in docs {
                     if let Ok(says) = docs::read(&at, &file) {
                         moved |= print_of_text(&says) != said;
@@ -990,7 +1026,7 @@ impl Words {
                     }
                 }
                 let taken = if runs { Taken::Run } else { Taken::Obeyed };
-                (Some(taken), None, "doc".to_owned())
+                (Some(taken), None, kind)
             }
         };
         let stale = self.doc.zip(base).is_some_and(|((docs, file), base)| {

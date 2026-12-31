@@ -173,7 +173,7 @@ pub struct ReviewOutcome {
 pub struct ReviewOpened {
     /// Done once it was opened, whatever they chose there.
     pub answer: Outcome,
-    /// The document made there, when it was a new one some plugin proposed and this one may read it.
+    /// The document made there, when it was a new one some plugin or agent proposed and this one may read it.
     pub things: Vec<Thing>,
 }
 

@@ -21,7 +21,8 @@ use tisty_plugin::watching::REVIEWS;
 use ulid::Ulid;
 
 use super::{
-    PROPOSE, Place, calls, fits_a_change, fits_something_new, made, taken_of, whose, within,
+    PROPOSE, Place, calls, fits_a_change, fits_something_new, made, made_of_draft, taken_of, whose,
+    within,
 };
 use crate::answers::agent_changes::veiled_text;
 use crate::answers::agents_sync::Line;
@@ -778,7 +779,7 @@ pub fn review_leave(
     Ok(())
 }
 
-/// What a plugin is told of it once the window where the person decides is closed.
+/// What a plugin is told of it once the window where the person decides is closed. `doc` is what came out of a draft.
 #[tauri::command(async)]
 pub fn plugin_review_made(
     window: tauri::WebviewWindow,
@@ -786,10 +787,16 @@ pub fn plugin_review_made(
     approved: tauri::State<'_, Approved>,
     id: String,
     review: String,
+    doc: Option<String>,
 ) -> Answer<Vec<tisty_plugin::calls::things::Thing>> {
     only(&window, "main")?;
     let record = approved.record(&id).ok_or_else(gone)?;
-    made(&held(&session), &record, &review).map_err(refusal)
+    let now = held(&session);
+    let things = match doc {
+        Some(file) => made_of_draft(&now, &record, &review, &file),
+        None => made(&now, &record, &review),
+    };
+    things.map_err(refusal)
 }
 
 #[tauri::command(async)]
