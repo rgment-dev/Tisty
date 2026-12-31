@@ -449,7 +449,7 @@ export function watches(
     return null;
   };
 
-  const free = { permission: "", free: true as const };
+  const free = { permission: "", free: true as const, waits: true as const };
   return {
     methods: {
       [WATCH_METHOD]: { ...free, within: READ_WITHIN_MS, run: watch },

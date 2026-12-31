@@ -93,6 +93,14 @@ describe("what a page watches", () => {
     expect(one.call).toHaveBeenCalledTimes(2);
   });
 
+  it("waits for room in a crowded page, as whatever only reads, and is never refused as busy", () => {
+    const { methods: own } = opened().live;
+    expect(Object.entries(own).map(([name, { waits }]) => [name, waits])).toEqual([
+      ["live.watch", true],
+      ["live.drop", true],
+    ]);
+  });
+
   it("never says that somebody pressed for it, the first time or any other", async () => {
     const one = opened();
     await begun(one);
