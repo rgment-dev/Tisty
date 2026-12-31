@@ -9,14 +9,14 @@ use tisty_core::Paths;
 use tisty_core::State;
 use tisty_core::api::syncing::mirror::{self, Book, Laid, Place, Ways, Why, unsigned};
 use tisty_core::event::{DeviceId, Whose};
-use tisty_core::model::Kept;
+use tisty_core::model::{FolderId, Kept};
 use tisty_plugin::bridge::{holds, unlocks};
 use tisty_plugin::calls::files::{PlaceKind, PlaceState, PlaceUse};
 use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::placed::Placed;
 use tisty_plugin::record::Installed;
 
-use super::{asked, reached_when};
+use super::{asked, folder_seen, reached_when};
 use crate::plugin_placed::standing::{self, Here as Computer};
 use crate::plugin_synced::whose;
 
@@ -94,22 +94,24 @@ impl<'a> Ground<'a> {
             cache: None,
             computer,
             reaches: &|by, kept, ways| self.reaches(state, by, kept, ways),
+            sees: &|by, folder, ways| self.sees(state, by, folder, ways),
             places: &|by, place, ways| self.place(by, place, ways),
             lets: &|by, place, at, ways| self.lets(by, place, at, ways),
+            runs: &runs,
         };
         mirror::due(&here, book)
     }
 
     /// Asked again right before a file is written, taken away or brought, of a `Ground` made then: this one tells of the
-    /// places as they were when it was made. `from` is what signs the file.
-    pub fn stands(&self, state: &State, from: &str, at: &Path) -> Result<(), Why> {
+    /// places as they were when it was made. `from` is what signs the file, and `ways` those it was to go.
+    pub fn stands(&self, state: &State, from: &str, at: &Path, ways: Ways) -> Result<(), Why> {
         let (by, key, place) = unsigned(from).ok_or(Why::Unread)?;
         let mut all = state.mirrors();
         let set = all.find(|one| *one.whose == by && one.key == key);
-        let union = set.and_then(|one| one.union).ok_or(Why::Unagreed)?;
-        let lent = self.place(&by, place, union.ways)?;
+        set.and_then(|one| one.union).ok_or(Why::Unagreed)?;
+        let lent = self.place(&by, place, ways)?;
         match at.starts_with(&lent.root) {
-            true => self.lets(&by, place, at, union.ways),
+            true => self.lets(&by, place, at, ways),
             false => Err(Why::Moved),
         }
     }
@@ -121,6 +123,34 @@ impl<'a> Ground<'a> {
         // What the person put away stays in its mirror, and there it waits.
         let shut = !unlocks(record) && state.shut(kept.id);
         asked::needs(ways).all(|one| reached_when(state, record, kept, one, shut))
+    }
+
+    fn sees(&self, state: &State, by: &Whose, folder: FolderId, ways: Ways) -> bool {
+        self.record(by).is_some_and(|record| {
+            asked::needs(ways).all(|one| folder_seen(state, record, folder, one))
+        })
+    }
+
+    /// Whether the plugin may go all of these ways in a place, and why not.
+    pub fn gives(&self, by: &Whose, place: &str, ways: Ways) -> Result<(), Why> {
+        self.place(by, place, ways).map(|_| ())
+    }
+
+    /// Which of these ways it may not go in a place while it may go the other.
+    pub fn short(&self, by: &Whose, place: &str, ways: Ways) -> Ways {
+        let lacks = |one: Ways| self.gives(by, place, one).is_err();
+        let short = Ways {
+            out: ways.out
+                && lacks(Ways {
+                    back: false,
+                    ..ways
+                }),
+            back: ways.back && lacks(Ways { out: false, ..ways }),
+        };
+        match short == ways {
+            true => Ways::default(),
+            false => short,
+        }
     }
 
     fn place(&self, by: &Whose, place: &str, ways: Ways) -> Result<Place, Why> {
@@ -216,6 +246,11 @@ impl<'a> Ground<'a> {
             .entry(folder.to_owned())
             .or_insert_with(|| self.on.barred(folder, PlaceKind::Folder))
     }
+}
+
+/// Whether another program runs a file by its name, which the person was told they would see before each change.
+pub fn runs(at: &Path) -> bool {
+    closed::path(at, false) == Some(Shut::Runs)
 }
 
 fn lent(on: &Computer<'_>, private: &Path, id: &str, place: &str) -> Result<Lent, Why> {

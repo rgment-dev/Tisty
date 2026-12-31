@@ -10,6 +10,7 @@ mod round;
 mod route;
 mod union;
 
+pub use crate::pieces::{Does, does, runs_in};
 pub use batch::{Left, Mended, Step, Stopped, land, mended};
 pub(crate) use book::kept_files;
 pub use book::{Book, Grant, Parted, Pause, Row, Spot, Unread};

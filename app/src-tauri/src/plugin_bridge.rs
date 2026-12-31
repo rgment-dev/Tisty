@@ -57,6 +57,9 @@ mod fields;
 #[path = "plugin_bridge_files.rs"]
 pub mod files;
 #[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_folders.rs"]
+pub mod folders;
+#[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_hidden.rs"]
 pub mod hidden;
 #[path = "plugin_bridge_lacks.rs"]
