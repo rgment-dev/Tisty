@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::things::{MadeBy, Outcome, Settled, Thing};
+use super::things::{FieldsRead, MadeBy, Outcome, Settled, Thing};
 use super::{Call, Few, Line, Listed, Maybe, Text, Words};
 use crate::family::{Family, asks, narrowed, reads, writes};
 use crate::permission::{Class, Narrowing};
@@ -69,7 +69,7 @@ pub enum ReviewKind {
 }
 
 /// One thing that waits for the person to decide.
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewCard {
@@ -97,6 +97,10 @@ pub struct ReviewCard {
     pub notes: Vec<String>,
     /// Whether the plugin itself proposed it, so it may take it back.
     pub mine: bool,
+    /// What docs.get would give as fields of the words that wait. Null when they have none, when it was not asked for, when the plugin may not read those words, or when what waits is not a whole document.
+    pub fields: Option<FieldsRead>,
+    /// What docs.get would give as wordsFields of the words that wait, or null.
+    pub words_fields: Option<FieldsRead>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -109,6 +113,9 @@ pub struct ReviewsList {
     /// Only these. Left out, all.
     #[serde(default)]
     pub kinds: Maybe<Few<ReviewKind, MOST_REVIEW_KINDS>>,
+    /// Whether each comes with what the headers of the words that wait say. Left out, without it.
+    #[serde(default)]
+    pub fields: Maybe<bool>,
     /// What next said, for the page that follows.
     #[serde(default)]
     pub after: Maybe<Text<LONGEST_AFTER>>,

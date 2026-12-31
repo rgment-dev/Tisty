@@ -54,7 +54,7 @@ mod draw;
 mod entries;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_fields.rs"]
-mod fields;
+pub mod fields;
 #[path = "plugin_bridge_files.rs"]
 pub mod files;
 #[cfg(tisty_flag = "plugin_api_next")]

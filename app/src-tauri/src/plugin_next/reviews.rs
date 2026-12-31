@@ -22,7 +22,7 @@ use tisty_plugin::calls::reviews::{
     ReviewCard, ReviewKind, ReviewOutcome, ReviewsDrop, ReviewsList, ReviewsOpen, ReviewsOutcome,
     ReviewsPropose,
 };
-use tisty_plugin::calls::things::{MadeBy, Maker, Outcome, Settled, Thing};
+use tisty_plugin::calls::things::{FieldsRead, MadeBy, Maker, Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Listed, Refused, read};
 use tisty_plugin::family::Does;
 use tisty_plugin::manifest::Root;
@@ -34,7 +34,7 @@ use super::{Asked, reached, read_through};
 use crate::answers::agent_changes::veiled_text;
 use crate::plugin_bridge::why::{failed, unread};
 use crate::plugin_bridge::words::kinds as kinds_in;
-use crate::plugin_bridge::{cards, caught_up, own_kinds};
+use crate::plugin_bridge::{cards, caught_up, fields, own_kinds};
 use crate::plugin_docs::{Ideas, body, open_to_change, refused, stays_as_it_is};
 use crate::plugin_journal::hand_named;
 use crate::plugins::door::reach::{doc_reached, doc_within};
@@ -411,15 +411,80 @@ pub fn words(now: &Session, record: &Installed, name: &str) -> Result<String, Fa
     if !all.any(|one| shown(now, record, one)) {
         return Err(Refused::Missing.into());
     }
-    let said = match name {
-        Name::Proposed(id) => shelf.read(id).map(|one| one.text),
-        Name::AgentChange(id) => now.state.proposals.get(&id).map(|one| one.body.clone()),
-        // It may be several files, and none of them is what waits by itself.
-        Name::AgentDraft(_) => return Err(Refused::Unfit.into()),
-        // A call is no words, and is not among those looked at here.
-        Name::Called(_) | Name::Other(_) => None,
+    // It may be several files, and none of them is what waits by itself.
+    if let Name::AgentDraft(_) = name {
+        return Err(Refused::Unfit.into());
+    }
+    words_of(now, &name).ok_or_else(|| Refused::Missing.into())
+}
+
+/// Of a proposal alone: a draft may be several files, and a call is no words.
+fn words_of(now: &Session, name: &Name) -> Option<String> {
+    match name {
+        Name::Proposed(id) => Shelf::of(&now.paths).read(*id).map(|one| one.text),
+        Name::AgentChange(id) => now.state.proposals.get(id).map(|one| one.body.clone()),
+        Name::AgentDraft(_) | Name::Called(_) | Name::Other(_) => None,
+    }
+}
+
+/// What the headers of the words that wait say: those of the document, and those its words begin with.
+fn headers_told(
+    session: &Mutex<Session>,
+    record: &Installed,
+    one: &Waits,
+) -> (Option<FieldsRead>, Option<FieldsRead>) {
+    let text = readable(&held(session), record, one);
+    let Some(text) = text.as_deref().map(fields::covered) else {
+        return (None, None);
     };
-    said.ok_or_else(|| Refused::Missing.into())
+    let said = |all: Option<FieldsRead>| all.filter(|all| !all.0.is_empty());
+    (said(fields::of(&text)), said(fields::in_the_words(&text)))
+}
+
+/// Whoever may be shown those words may be told their headers, unless a yes would leave a type kept from the plugin.
+fn readable(now: &Session, record: &Installed, one: &Waits) -> Option<String> {
+    if !shown(now, record, one) {
+        return None;
+    }
+    let (id, folder, page_of) = match place_of(now, one)? {
+        Place::In(kept) => (kept.id, kept.folder, kept.page_of),
+        Place::Into(folder) => (ulid::Ulid::generate(), folder, None),
+    };
+    let text = whole(now, one)?;
+    let made = Paper {
+        page_of,
+        ..would_be(now, id, folder, &text)?
+    };
+    let told = match one.name {
+        // No call shows a plugin the words of one that waits, so they are told as those of a document are.
+        Name::Called(_) => may_read(now, record, &made),
+        _ => follows(now, record, Place::In(&made)),
+    };
+    told.then_some(text)
+}
+
+/// None when what waits is no whole document, or is no longer what was listed.
+fn whole(now: &Session, one: &Waits) -> Option<String> {
+    match one.name {
+        Name::AgentDraft(id) => {
+            let draft = now.state.drafts.get(&id);
+            let made = &draft.filter(|draft| draft.print == one.print)?.made;
+            let whom = agents::suggested(made)?;
+            let docs = agents::documents(made, &whom, &now.config.device_id).ok()?;
+            docs.into_iter().next().map(|(_, body)| body)
+        }
+        Name::Called(id) => {
+            let shelf = Shelf::of(&now.paths);
+            let call = shelf.call(id).filter(|call| call.docs.is_empty())?;
+            calls::sent(&shelf, &call)
+        }
+        Name::AgentChange(id) => {
+            let change = now.state.proposals.get(&id);
+            change.filter(|change| change.print == one.print)?;
+            words_of(now, &one.name)
+        }
+        Name::Proposed(_) | Name::Other(_) => words_of(now, &one.name),
+    }
 }
 
 /// It takes back what it left, as when both sides came to say the same.
@@ -599,6 +664,7 @@ impl Desk<'_> {
             ),
             None => None,
         };
+        let with_fields = asked.fields.0 == Some(true);
         let kinds: Option<Vec<ReviewKind>> = asked.kinds.0.map(|all| all.into_iter().collect());
         let shelf = Shelf::of(&held(self.session).paths);
         let proposed = shelf.cards().map_err(failed)?;
@@ -646,12 +712,15 @@ impl Desk<'_> {
                 return Err(Refused::Missing.into());
             }
             let page = awaiting::listed(&now.state, all, may_see, after.as_ref(), A_PAGE);
-            let cards = page.waits.iter().map(|one| self.card(&now, one));
+            let cards = page.waits.into_iter().map(|one| {
+                let (card, words) = self.card(&now, &one)?;
+                Ok((card, words, one))
+            });
             (cards.collect::<Result<Vec<_>, Fault>>()?, page.next)
         };
         // The words are read with nothing held: many long ones take a while.
         let mut items = Vec::new();
-        for (mut card, words) in cards {
+        for (mut card, words, one) in cards {
             if (self.stopped)() {
                 return Err(Refused::Cancelled.into());
             }
@@ -659,6 +728,9 @@ impl Desk<'_> {
             card.notes = notes;
             if card.kind == ReviewKind::New {
                 card.doc_kind = Some(kind);
+            }
+            if with_fields {
+                (card.fields, card.words_fields) = headers_told(self.session, self.record, &one);
             }
             items.push(card);
         }
@@ -721,6 +793,8 @@ impl Desk<'_> {
             why: one.why.as_deref().map(veiled_text),
             notes: Vec::new(),
             mine: is_own(self.record, one),
+            fields: None,
+            words_fields: None,
         };
         Ok((card, Words::of(now, self.record, one, kept, lang)))
     }

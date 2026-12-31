@@ -320,6 +320,10 @@ impl Room {
             }],
             hook: None,
         };
+        self.agent_drafts_that(made)
+    }
+
+    fn agent_drafts_that(&self, made: DraftMade) -> String {
         let id = DraftId::generate();
         let d = Draft {
             made: Some(made),
@@ -1168,6 +1172,196 @@ fn what_waits_says_what_its_document_is_as_a_list_of_documents_does() {
     assert_eq!(kind(&all, &plain), "doc");
     let blind = granted(&[(PROPOSE, Reach::Everything)]);
     assert_eq!(kind(&blind, &change), Value::Null);
+}
+
+fn headers_of(room: &Room, who: &Installed, review: &str) -> Value {
+    let said = room.listed(who, json!({ "fields": true }));
+    let mut items = said["items"].as_array().unwrap().iter();
+    let one = items.find(|one| one["review"] == review).unwrap();
+    json!([one["fields"], one["wordsFields"]])
+}
+
+#[test]
+fn what_waits_comes_with_what_its_headers_say_when_they_are_asked_for() {
+    let room = room();
+    let robots = room.assistants();
+    let skill = room.page_in(SKILL, Some(robots));
+    let other = SKILL.replace("Opens PRs", "Closes PRs");
+    let who = let_into_assistants();
+    let own = room.proposes(&who, change(&skill, SKILL, &other));
+    let of_agent = room.agent_changes(&skill, &other);
+    let file = |path: &str, text: &str| DraftFile {
+        path: path.into(),
+        text: text.into(),
+    };
+    let drafted = room.agent_drafts_that(DraftMade {
+        kind: "skill".into(),
+        name: "notes".into(),
+        whom: "global".into(),
+        assistant: Some("claude".into()),
+        computer: room.here(),
+        files: vec![
+            file(
+                "SKILL.md",
+                "---\nname: notes\ndescription: Takes notes\n---\nDo it.\n",
+            ),
+            file("more.md", "---\nname: other\n---\nMore.\n"),
+        ],
+        hook: None,
+    });
+    let board = room.lay_new(
+        None,
+        "---\nkind: scribe/board\nwidth: 3\n---\n\n# Board\n",
+        1,
+    );
+    let plain = room.lay_new(None, DOS, 2);
+
+    let changed = json!([
+        { "agent": "global/skill/pr/SKILL.md" },
+        { "name": "pr", "description": "Closes PRs" },
+    ]);
+    assert_eq!(headers_of(&room, &who, &own), changed);
+    assert_eq!(headers_of(&room, &who, &of_agent), changed);
+    assert_eq!(
+        headers_of(&room, &who, &drafted),
+        json!([
+            { "agent": "claude/skill/notes/SKILL.md", "title": "claude · notes/SKILL.md" },
+            { "name": "notes", "description": "Takes notes" },
+        ])
+    );
+    let all = all_of_it();
+    assert_eq!(
+        headers_of(&room, &all, &board),
+        json!([{ "kind": "scribe/board", "width": 3.0 }, null])
+    );
+    assert_eq!(headers_of(&room, &all, &plain), json!([null, null]));
+    let unasked = room.card_of(&all, &board);
+    assert_eq!(unasked["fields"], Value::Null);
+}
+
+#[test]
+fn the_headers_of_what_waits_are_told_to_who_may_be_shown_its_words() {
+    let room = room();
+    let page = room.page(UNO);
+    let headed = "---\nmood: calm\n---\n\n# Acta\n";
+    let change = room.lay_on(&page, UNO, headed, 1);
+    let new = room.lay_new(None, headed, 2);
+    let mut reader = reading(Reach::Everything, Reach::Everything);
+    reader.id = "another-one".to_owned();
+
+    for review in [&change, &new] {
+        for who in [all_of_it(), reader.clone(), blind()] {
+            assert!(words(&crate::held(&room.session), &who, review).is_ok());
+            let told = json!([{ "mood": "calm" }, null]);
+            assert_eq!(headers_of(&room, &who, review), told);
+        }
+    }
+}
+
+#[test]
+fn a_type_kept_from_a_plugin_keeps_the_headers_of_its_own_words_too() {
+    let room = room();
+    let diary = "---\ndiary: on\n---\n\n# Dear\n";
+    let page = room.page(UNO);
+    let own = [
+        room.lay_new(None, diary, 1),
+        room.lay_on(&page, UNO, diary, 2),
+    ];
+
+    for review in own {
+        assert_eq!(headers_of(&room, &blind(), &review), json!([null, null]));
+    }
+}
+
+#[test]
+fn a_draft_of_an_agent_says_whether_it_is_a_rule_a_skill_or_a_hook() {
+    use tisty_core::event::DraftHook;
+    let room = room();
+    room.assistants();
+    let hook = DraftHook {
+        event: "before-tool".into(),
+        tools: "shell".into(),
+        timeout: 30,
+        agents: vec!["claude".into()],
+    };
+    for (kind, name, whom, assistant, path, hook, agent) in [
+        (
+            "rule",
+            "notes",
+            "here",
+            Some("claude"),
+            "notes",
+            None,
+            "claude/rule/rules/notes.md",
+        ),
+        (
+            "skill",
+            "notes",
+            "global",
+            Some("claude"),
+            "SKILL.md",
+            None,
+            "claude/skill/notes/SKILL.md",
+        ),
+        (
+            "hook",
+            "guard.sh",
+            "global",
+            None,
+            "guard.sh",
+            Some(hook),
+            "global/hook/guard.sh",
+        ),
+    ] {
+        let drafted = room.agent_drafts_that(DraftMade {
+            kind: kind.into(),
+            name: name.into(),
+            whom: whom.into(),
+            assistant: assistant.map(str::to_owned),
+            computer: room.here(),
+            files: vec![DraftFile {
+                path: path.into(),
+                text: "echo hi\n".into(),
+            }],
+            hook,
+        });
+        let told = headers_of(&room, &let_into_assistants(), &drafted);
+        // One for this computer alone names it beside.
+        let said = &told[0]["agent"];
+        assert_eq!(said.get(0).unwrap_or(said), agent);
+    }
+}
+
+#[test]
+fn a_secret_in_the_headers_of_what_waits_comes_covered() {
+    let room = room();
+    let head = format!("mood: calm\ntoken: {TOKEN}\n  more: x\nkeys:\n  - one\n  - {TOKEN}");
+    let review = room.lay_new(None, &format!("---\n{head}\n---\n\n# Acta\n"), 1);
+
+    let told = headers_of(&room, &all_of_it(), &review);
+
+    assert!(!told.to_string().contains(TOKEN), "{told}");
+    assert_eq!(told[0]["mood"], "calm");
+    assert!(told[0]["token"].as_str().unwrap().starts_with('•'));
+    assert_eq!(told[0]["keys"], json!(["one", "••••••••"]));
+}
+
+#[test]
+fn a_page_that_says_it_is_a_diary_is_judged_as_the_page_it_is() {
+    let room = room();
+    let (up, page) = (room.page("# Up\n"), room.page(UNO));
+    room.commit(Op::DocMove {
+        id: page.id,
+        d: tisty_core::event::Filed {
+            page_of: Some(Some(up.id)),
+            ..Default::default()
+        },
+    });
+    let review = room.lay_on(&page, UNO, "---\ndiary: on\n---\n\n# Dear\n", 1);
+
+    let told = headers_of(&room, &all_of_it(), &review);
+
+    assert_eq!(told[0]["diary"], "on");
 }
 
 fn chooses(room: &Room, kind: &str, plugins: &str) {

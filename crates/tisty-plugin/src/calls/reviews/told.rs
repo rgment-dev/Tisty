@@ -99,6 +99,8 @@ impl Described for ReviewsList {
                 why: Some("The map was missing.".to_owned()),
                 notes: vec!["The document changed after this was proposed.".to_owned()],
                 mine: false,
+                fields: None,
+                words_fields: None,
             }]),
         }]
     }
