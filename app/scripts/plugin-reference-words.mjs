@@ -62,7 +62,7 @@ export const TOPICS = [
   },
   {
     page: { en: "api-system", es: "api-sistema" },
-    areas: ["network", "permissions", "processes", "platform"],
+    areas: ["network", "permissions", "processes", "platform", "device"],
     title: { en: "Network, permissions and system", es: "Red, permisos y sistema" },
     is: { en: "Calls to connect to a site, check a permission and run a script on the computer.", es: "Llamadas para conectarse a un sitio, comprobar un permiso y ejecutar un script en el equipo." }
   },
@@ -149,6 +149,7 @@ export const LIMITS = {
   alarmsMost: { en: "Alarms at most", es: "Máximo de alarmas" },
   minutesApart: { en: "Minimum minutes between two rings of an alarm", es: "Minutos mínimos entre dos avisos de una alarma" },
   ringsADay: { en: "Rings a day, of all the alarms", es: "Avisos al día, entre todas las alarmas" },
+  secondsMost: { en: "Seconds of sound at most", es: "Máximo de segundos de sonido" },
   runningAtOnce: { en: "Calls of the plugin running at the same time, of any kind", es: "Llamadas del plugin en curso al mismo tiempo, de cualquier tipo" },
   timeoutMs: { en: "Time to respond", es: "Tiempo para responder" },
   callsAtOnce: { en: "Calls of this kind at the same time", es: "Llamadas de este tipo al mismo tiempo" },
