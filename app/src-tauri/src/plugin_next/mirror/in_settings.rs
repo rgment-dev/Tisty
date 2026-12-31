@@ -2,12 +2,13 @@
 //! back as it is from the plugin.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 use std::sync::Mutex;
 
 use serde::Serialize;
 use serde_json::json;
 use tisty_core::api::syncing::mirror::{
-    Act, Book, Due, Foreseen, Laid, Of, Pause, Set, Thing as Kept, Union, Ways, Why, foresee,
+    Act, Book, Foreseen, Laid, Of, Pause, Set, Thing as Kept, Union, Ways, Why, foresee,
     named as mirror_of, unsigned,
 };
 use tisty_core::event::Whose;
@@ -122,12 +123,12 @@ fn kept(
         let mut pauses = pauses(looked, &set, (book, &new));
         let paused = pauses.remove(&(None, None)).unwrap_or_default();
         let title = |doc: &str, place: &Option<String>| {
-            let due = new(&Pause {
+            let at = new(&Pause {
                 mirror: name.clone(),
                 doc: Some(doc.to_owned()),
                 place: place.clone(),
             })?;
-            Some(unborn::called(ground, record, due))
+            Some(unborn::called(ground, record, place.as_deref()?, at))
         };
         let parts = parts(looked, union, (pauses, &title));
         let stood = match (union, paused.as_slice()) {
@@ -215,7 +216,7 @@ fn short(ground: &Ground<'_>, by: &Whose, union: &Union) -> Vec<(&'static str, &
 type Pauses = BTreeMap<(Option<String>, Option<String>), Vec<By>>;
 
 /// The new file a pause is of, if it is of one.
-type NewOf<'a, 'b> = &'b dyn Fn(&Pause) -> Option<&'a Due>;
+type NewOf<'a, 'b> = &'b dyn Fn(&Pause) -> Option<&'a Path>;
 
 /// Each with all who said it, as the person lets go on what both paused at once.
 fn pauses(looked: &Looked, set: &Set<'_>, (book, new): (&Book, NewOf<'_, '_>)) -> Pauses {

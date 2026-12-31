@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 use serde::Serialize;
 use tisty_core::api::documents::docs;
-use tisty_core::api::syncing::mirror::{Book, Due, Laid, Lands, Pause, Thing, Why, unsigned};
+use tisty_core::api::syncing::mirror::{Book, Due, Laid, Lands, Of, Pause, Thing, Why, unsigned};
 use tisty_core::model::DocId;
 use tisty_plugin::record::Installed;
 
@@ -92,20 +92,25 @@ pub(super) fn left(looked: &Looked, record: &Installed, what: &Part) -> Option<P
     })
 }
 
-/// The file it is of, while it is there and has no document.
-pub(super) fn found<'a>(laid: &'a Laid, one: &Pause) -> Option<&'a Due> {
-    let mut new = laid.due.iter().filter(|due| due.is_new());
-    new.find(|due| {
-        due.mirror == one.mirror
-            && one.doc.as_deref() == Some(due.thing().doc)
-            && one.place.as_deref() == Some(due.place.as_str())
-    })
+/// The file it is of, while it is there and has no document. One that stopped being fit for a document is held instead.
+pub(super) fn found<'a>(laid: &'a Laid, one: &Pause) -> Option<&'a Path> {
+    let is = |mirror: &str, doc: &str, place: Option<&str>| {
+        one.mirror == mirror && one.doc.as_deref() == Some(doc) && one.place.as_deref() == place
+    };
+    let new = laid.due.iter().filter(|due| due.is_new());
+    let mut new = new.filter(|due| is(&due.mirror, due.thing().doc, Some(&due.place)));
+    let mut held = laid.held.iter().filter(|held| {
+        let doc = held.doc.as_ref().map(Of::to_string);
+        doc.is_some_and(|doc| is(&held.mirror, &doc, held.place.as_deref()))
+    });
+    new.next()
+        .map(Due::at)
+        .or_else(|| held.find_map(|held| held.at.as_deref()))
 }
 
 /// The file in its folder, as the person knows it by.
-pub(super) fn called(ground: &Ground<'_>, record: &Installed, due: &Due) -> String {
-    let root = ground.root(&whose(record), &due.place);
-    let at = due.at();
+pub(super) fn called(ground: &Ground<'_>, record: &Installed, place: &str, at: &Path) -> String {
+    let root = ground.root(&whose(record), place);
     let file = root.and_then(|root| at.strip_prefix(root).ok());
     file.unwrap_or(Path::new(at.file_name().unwrap_or_default()))
         .to_string_lossy()
@@ -127,7 +132,7 @@ pub(super) fn leave(
     let at = on_this_computer(|on| {
         let ground = Ground::of(on, &looked.paths, &records, named(&looked.state));
         let laid = ground.laid(&looked.state, &looked.here, &book);
-        found(&laid, &one).map(|due| due.at().to_owned())
+        found(&laid, &one).map(Path::to_owned)
     });
     let at = at.ok_or_else(failed)?.ok_or_else(gone)?;
     Book::change(&looked.home(), machine, |book| {

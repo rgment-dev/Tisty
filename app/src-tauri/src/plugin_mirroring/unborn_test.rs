@@ -201,6 +201,21 @@ fn a_new_file_left_out_stays_out_until_the_person_lets_it_be_asked_again() {
 }
 
 #[test]
+fn a_new_file_left_out_is_still_listed_once_it_could_be_no_document() {
+    let shore = Shore::asking(BOTH, WHERE);
+    shore.leaves("ana/One.md", said("One"));
+    let shown = shore.shown();
+    assert_eq!(shore.leaves_out(&shown, true), Ok(true));
+    for unfit in [&b" \n"[..], &b"\xff\xfe\xfa"[..]] {
+        shore.leaves("ana/One.md", unfit);
+        assert_eq!(shore.left_out(), [Some("ana/One.md".to_owned())]);
+        assert_eq!(shore.leaves_out(&shown, false), Ok(true));
+        assert!(shore.left_out().is_empty());
+        assert_eq!(shore.leaves_out(&shown, true), Ok(true));
+    }
+}
+
+#[test]
 fn only_the_person_leaves_out_a_new_file_and_only_one_of_that_mirror() {
     let shore = Shore::asking(BOTH, WHERE);
     shore.leaves("ana/One.md", said("One"));
