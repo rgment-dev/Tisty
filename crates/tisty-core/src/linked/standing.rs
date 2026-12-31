@@ -64,7 +64,7 @@ pub fn escapes(root: &Path, at: &Path) -> bool {
 pub fn on_disk(at: &Path) -> Result<Option<Vec<u8>>, Fault> {
     let meta = match std::fs::metadata(at) {
         Ok(meta) => meta,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound && !under_a_file(at) => return Ok(None),
         Err(e) => return Err(e.into()),
     };
     // A pipe would keep whoever reads it waiting for good.
@@ -75,6 +75,12 @@ pub fn on_disk(at: &Path) -> Result<Option<Vec<u8>>, Fault> {
         return Err(Fault::TooBig);
     }
     Ok(Some(std::fs::read(at)?))
+}
+
+fn under_a_file(at: &Path) -> bool {
+    let mut up = at.ancestors().skip(1);
+    up.find_map(|one| std::fs::metadata(one).ok())
+        .is_some_and(|one| !one.is_dir())
 }
 
 /// Writes over the file, keeping what it covered under `base` first. With `seen`, the file must
