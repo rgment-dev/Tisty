@@ -48,9 +48,18 @@ fn a_folder_is_the_same_by_its_index_and_date_whatever_its_disk_goes_by() {
 fn a_date_the_system_does_not_keep_is_no_date() {
     use std::time::{Duration, UNIX_EPOCH};
     let day = Duration::from_secs(86_400);
-    assert_eq!(super::nanos(UNIX_EPOCH), None);
-    assert_eq!(super::nanos(UNIX_EPOCH - day), None);
-    assert_eq!(super::nanos(UNIX_EPOCH + day), Some(86_400_000_000_000));
+    let fat = UNIX_EPOCH + 3_652 * day;
+    for none in [
+        UNIX_EPOCH,
+        UNIX_EPOCH - day,
+        fat,
+        fat + day / 2,
+        fat - day / 2,
+    ] {
+        assert_eq!(super::nanos(none), None);
+    }
+    let made = UNIX_EPOCH + 20_000 * day;
+    assert_eq!(super::nanos(made), Some(1_728_000_000_000_000_000));
 }
 
 #[test]

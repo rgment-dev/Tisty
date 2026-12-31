@@ -2,7 +2,7 @@ use std::fs::Metadata;
 use std::hash::Hash;
 use std::io;
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Whether two paths are one file. It compares no content and sees no change.
 pub trait FileIdentity {
@@ -47,10 +47,14 @@ impl FolderMark {
     }
 }
 
-// A disk that keeps no date says 1970, or 1601 on Windows.
+/// The third day of 1980: the first one is what a FAT disk says of its root, in local time.
+const FIRST_DATE: Duration = Duration::from_secs(3_654 * 86_400);
+
+// A disk that keeps no date says 1601, 1970 or 1980, the same as any other such disk.
 fn nanos(made: SystemTime) -> Option<u64> {
-    let since = made.duration_since(UNIX_EPOCH).ok()?.as_nanos();
-    u64::try_from(since).ok().filter(|since| *since != 0)
+    let since = made.duration_since(UNIX_EPOCH).ok()?;
+    let since = Some(since).filter(|since| *since >= FIRST_DATE)?;
+    u64::try_from(since.as_nanos()).ok()
 }
 
 /// The one form `told_apart` writes, or nothing when the system gives no index.
