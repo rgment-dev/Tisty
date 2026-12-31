@@ -20,9 +20,9 @@ export const TOPICS = [
   },
   {
     page: { en: "api-linked-files", es: "api-archivos-externos" },
-    areas: ["linked", "places"],
-    title: { en: "Files outside Tisty", es: "Archivos fuera de Tisty" },
-    is: { en: "Calls to read and write the files outside Tisty that the person approves.", es: "Llamadas para leer y escribir los archivos fuera de Tisty que la persona autoriza." }
+    areas: ["linked", "places", "files"],
+    title: { en: "Files", es: "Archivos" },
+    is: { en: "Calls to read and write the files that the person approves.", es: "Llamadas para leer y escribir los archivos que la persona autoriza." }
   },
   {
     page: { en: "api-history", es: "api-historial" },
@@ -196,9 +196,14 @@ export const LIMITS = {
   keys: { en: "Names kept", es: "Nombres guardados" },
   storeBytes: { en: "Total size of the data", es: "Tamaño total de los datos" },
   valueBytes: { en: "Size of each value", es: "Tamaño de cada valor" },
+  bytesCharacters: { en: "Characters of the `bytes` parameter", es: "Caracteres del parámetro `bytes`" },
+  filesADay: { en: "New files kept per day", es: "Archivos nuevos guardados por día" },
+  bytesADay: { en: "Bytes of new files per day", es: "Bytes de archivos nuevos por día" },
+  aside: { en: "Pieces set aside at once", es: "Fragmentos apartados a la vez" },
+  saysCharacters: { en: "Characters of `says`", es: "Caracteres de `says`" },
   pageCharacters: { en: "Characters of the task's page", es: "Caracteres de la página de la tarea" },
   noteCharacters: { en: "Characters of each note", es: "Caracteres de cada nota" },
-  bytes: { en: "Size of the rows", es: "Tamaño de las filas" },
+  bytes: { en: "Maximum size", es: "Tamaño máximo" },
   levels: { en: "Levels", es: "Niveles" },
   rows: { en: "Rows", es: "Filas" },
   suggestedMost: { en: "Places suggested at once", es: "Lugares sugeridos a la vez" },

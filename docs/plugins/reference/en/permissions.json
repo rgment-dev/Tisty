@@ -93,5 +93,17 @@
   "docs.organize": {
     "since": "1.1.0",
     "said": "Organize documents: move them, order them, archive them, change their fields and tags, and create folders."
+  },
+  "files.attached": {
+    "since": "1.1.0",
+    "said": "See the files kept inside Tisty that its documents and tasks use: their name, size and a small preview."
+  },
+  "files.attached-content": {
+    "since": "1.1.0",
+    "said": "Read what is inside the files kept in Tisty."
+  },
+  "files.add": {
+    "since": "1.1.0",
+    "said": "Keep files inside Tisty."
   }
 }
