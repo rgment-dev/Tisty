@@ -445,6 +445,21 @@ describe("inert", () => {
     }
   });
 
+  it("keeps the namespace declarations and no other attribute named like one", () => {
+    const declared = 'xmlns:xmlnsa="http://www.w3.org/1999/xlink"';
+    for (const name of ["xmlnsa:href", "xmlnsa:src", "xmlnsa:base", "xmlnshref:href"]) {
+      const prefix = name.slice(0, name.indexOf(":"));
+      const spaces = `${declared} xmlns:${prefix}="http://www.w3.org/1999/xlink"`;
+      const given = prefix === "xmlnsa" ? declared : spaces;
+      const out = inert(svg(`<g ${given}><image ${name}="http://e/a.png" width="1"/></g>`));
+      expect(out, name).not.toContain("http://e/");
+      expect(out, name).toContain('width="1"');
+      expect(out, name).toContain(declared);
+    }
+    const own = svg('<image xlink:href="#a" width="1"/>');
+    expect(inert(own)).toBe(own);
+  });
+
   it("removes a style that imports or fetches, and keeps one that does not", () => {
     for (const css of [
       "@import url(http://e/a.css);",

@@ -240,3 +240,27 @@ fn what_was_let_out_and_taken_back_during_a_round_stays_back() {
     book.settle(home.path(), &was).unwrap();
     assert!(!book.been("one/m", "old") && book.been("one/m", "new"));
 }
+
+#[test]
+fn what_a_plugin_paused_goes_with_it_and_with_its_place() {
+    let by = Whose {
+        plugin: "one".into(),
+        loose: false,
+    };
+    let there = Pause {
+        mirror: "one/m".into(),
+        doc: None,
+        place: Some("a".into()),
+    };
+    let takes: [fn(&mut Book, &Whose); 2] = [
+        |book, by| book.ungrant_place(by, "a"),
+        |book, by| book.ungrant_all(by),
+    ];
+    for take in takes {
+        let mut book = Book::fresh("dev_here");
+        book.pause_aside(there.clone(), true);
+        assert!(book.paused("one/m", "d", "a"));
+        take(&mut book, &by);
+        assert!(!book.paused("one/m", "d", "a"));
+    }
+}

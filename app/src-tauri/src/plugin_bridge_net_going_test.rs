@@ -35,6 +35,10 @@ fn said(status: u16) -> Fetched {
         status,
         headers: BTreeMap::new(),
         body: cut(String::new()),
+        #[cfg(tisty_flag = "plugin_api_next")]
+        content: None,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        next: None,
     }
 }
 
@@ -244,7 +248,7 @@ fn what_goes_on_is_what_a_browser_would_send() {
     }
     let next = on(308, "https://cdn.example.com/a");
     assert_eq!(next.verb, reqwest::Method::POST);
-    assert_eq!(next.body.as_deref(), Some("hola"));
+    assert_eq!(next.body, Some(Load::text("hola")));
     assert!(next.headers.contains_key("content-type"));
     assert!(!next.headers.contains_key(AUTHORIZATION));
 
@@ -252,14 +256,17 @@ fn what_goes_on_is_what_a_browser_would_send() {
     put.verb = reqwest::Method::PUT;
     let next = sent_on(&put, 302, "/v2").unwrap();
     assert_eq!(next.verb, reqwest::Method::PUT);
-    assert_eq!(next.body.as_deref(), Some("hola"));
+    assert_eq!(next.body, Some(Load::text("hola")));
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
 mod to_a_site_the_person_gave {
-    use std::io::{BufRead, BufReader, Write};
+    use std::io::{BufRead, BufReader, Read, Write};
     use std::net::TcpListener;
     use std::sync::Arc;
+    use std::time::{Duration, Instant};
+
+    use base64::Engine;
 
     use super::*;
 
@@ -402,6 +409,264 @@ mod to_a_site_the_person_gave {
         assert_eq!((said, shown.len()), (Ok(200), 1));
         assert_eq!(site.heard(), ["/a", "/b"]);
     }
+
+    type Met = Arc<Mutex<Vec<Vec<u8>>>>;
+
+    /// A site at home that answers each request as told by how many came before, and hangs up where told nothing.
+    fn answering(reply: impl Fn(usize) -> &'static [u8] + Send + 'static) -> (Site, Met) {
+        crate::tls::secure_connections();
+        let door = TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = format!("http://{}", door.local_addr().unwrap());
+        let met = Met::default();
+        let meets = Arc::clone(&met);
+        std::thread::spawn(move || {
+            for (before, line) in door.incoming().enumerate() {
+                let mut line = line.unwrap();
+                let mut reading = BufReader::new(line.try_clone().unwrap());
+                let mut length = 0;
+                loop {
+                    let mut one = String::new();
+                    reading.read_line(&mut one).unwrap();
+                    if let Some(size) = one.to_lowercase().strip_prefix("content-length:") {
+                        length = size.trim().parse().unwrap();
+                    }
+                    if one == "\r\n" || one.is_empty() {
+                        break;
+                    }
+                }
+                let mut body = vec![0; length];
+                reading.read_exact(&mut body).unwrap();
+                meets.lock().unwrap().push(body);
+                let _ = line.write_all(reply(before));
+            }
+        });
+        let room = tempfile::tempdir().unwrap();
+        let paths = Paths::new(room.path().join("data"), room.path().join("config"));
+        let site = Site {
+            at,
+            paths,
+            heard: Arc::default(),
+            _room: room,
+        };
+        site.give();
+        (site, met)
+    }
+
+    const FINE: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nfine";
+    const HANGS_UP: &[u8] = b"";
+    const HALF: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\nabc";
+    const BROKEN: &[u8] =
+        b"HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+
+    fn gone(
+        site: &Site,
+        verb: reqwest::Method,
+        patience: Duration,
+        asks: bool,
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<u16, Refused> {
+        let mut asked = asked_there(&format!("{}/a", site.at));
+        asked.verb = verb;
+        asked.patience = patience;
+        let said = let_go(asked, asks, &site.paths, &let_out, stopped);
+        said.map(|said| said.status).map_err(|fault| fault.why)
+    }
+
+    fn read_of(site: &Site, verb: reqwest::Method) -> Result<u16, Refused> {
+        gone(site, verb, PATIENCE, false, &|| false)
+    }
+
+    fn times(met: &Met) -> usize {
+        met.lock().unwrap().len()
+    }
+
+    #[test]
+    fn a_reading_that_gets_no_answer_twice_is_answered_the_third_time() {
+        for verb in [reqwest::Method::GET, reqwest::Method::HEAD] {
+            let (site, met) = answering(|before| match before {
+                0 | 1 => HANGS_UP,
+                _ => FINE,
+            });
+            let started = Instant::now();
+            assert_eq!(read_of(&site, verb.clone()), Ok(200), "{verb}");
+            assert_eq!(times(&met), 3, "{verb}");
+            assert!(started.elapsed() >= Duration::from_millis(1250), "{verb}");
+        }
+    }
+
+    #[test]
+    fn a_reading_that_never_gets_an_answer_goes_three_times_and_fails() {
+        for reply in [HANGS_UP, HALF] {
+            let (site, met) = answering(move |_| reply);
+            assert_eq!(read_of(&site, reqwest::Method::GET), Err(Refused::Failed));
+            assert_eq!(times(&met), 3);
+        }
+    }
+
+    #[test]
+    fn what_is_no_reading_goes_once() {
+        for verb in [
+            reqwest::Method::POST,
+            reqwest::Method::PUT,
+            reqwest::Method::PATCH,
+            reqwest::Method::DELETE,
+        ] {
+            let (site, met) = answering(|_| HANGS_UP);
+            assert_eq!(read_of(&site, verb.clone()), Err(Refused::Failed), "{verb}");
+            assert_eq!(times(&met), 1, "{verb}");
+        }
+    }
+
+    #[test]
+    fn an_answer_that_says_something_went_wrong_is_an_answer() {
+        let (site, met) = answering(|_| BROKEN);
+        assert_eq!(read_of(&site, reqwest::Method::GET), Ok(500));
+        assert_eq!(times(&met), 1);
+    }
+
+    #[test]
+    fn what_the_person_was_asked_about_goes_once_for_their_one_yes() {
+        let (site, met) = answering(|_| HANGS_UP);
+        let said = gone(&site, reqwest::Method::GET, PATIENCE, true, &|| false);
+        assert_eq!(said, Err(Refused::Failed));
+        assert_eq!(times(&met), 1);
+    }
+
+    #[test]
+    fn it_goes_again_only_within_the_patience_of_the_whole_call() {
+        for (patience, most) in [(200, 1), (1100, 2)] {
+            let (site, met) = answering(|_| HANGS_UP);
+            let patience = Duration::from_millis(patience);
+            let said = gone(&site, reqwest::Method::GET, patience, false, &|| false);
+            assert_eq!(said, Err(Refused::Failed));
+            assert_eq!(times(&met), most, "{patience:?}");
+        }
+    }
+
+    #[test]
+    fn stopped_while_it_rests_it_goes_no_more() {
+        let (site, met) = answering(|_| HANGS_UP);
+        let since = std::cell::Cell::new(None::<Instant>);
+        let stopped = || {
+            if times(&met) == 0 {
+                return false;
+            }
+            let from = since.get().unwrap_or_else(Instant::now);
+            since.set(Some(from));
+            from.elapsed() > Duration::from_millis(60)
+        };
+        let said = gone(&site, reqwest::Method::GET, PATIENCE, false, &stopped);
+        assert_eq!(said, Err(Refused::Cancelled));
+        std::thread::sleep(Duration::from_millis(1500));
+        assert_eq!(times(&met), 1);
+    }
+
+    #[test]
+    fn one_that_says_it_waits_long_is_waited_for_past_eight_seconds() {
+        let (site, met) = answering(|_| {
+            std::thread::sleep(Duration::from_millis(8_500));
+            FINE
+        });
+        let patience = Duration::from_secs(60);
+        let said = gone(&site, reqwest::Method::GET, patience, false, &|| false);
+        assert_eq!(said, Ok(200));
+        assert_eq!(times(&met), 1);
+    }
+
+    fn home_record() -> Installed {
+        let held = json!([
+            { "id": "network.local", "required": false, "reach": "everything" },
+        ]);
+        let record = json!({
+            "id": "home-board", "name": "Home", "version": "1.0.0", "api": "1.1.0",
+            "print": "abc", "provenance": "reviewed", "declared": held, "granted": held,
+        });
+        Installed::read(record.to_string().as_bytes()).unwrap()
+    }
+
+    #[test]
+    fn what_the_person_sees_of_the_bytes_is_the_very_bytes_that_arrive() {
+        let raw = [0_u8, 255, 13, 10, 128, 0];
+        let (site, met) = answering(|_| FINE);
+        let args = json!({
+            "url": format!("{}/a", site.at),
+            "method": "POST",
+            "bytes": base64::engine::general_purpose::STANDARD.encode(raw),
+        });
+        let asked = asked(&home_record(), &args).unwrap_or_else(|_| panic!());
+        let shown = RefCell::new(Vec::new());
+        let out = |going: Going| {
+            shown.borrow_mut().extend(going.leaving().items);
+            let_out(going)
+        };
+
+        let said = let_go(asked, true, &site.paths, &out, &|| false);
+
+        assert_eq!(said.map(|one| one.status).ok(), Some(200));
+        let shown = shown.into_inner();
+        let [item] = &shown[..] else {
+            panic!("{shown:?}");
+        };
+        assert_eq!(item.what, What::File);
+        assert_eq!(&*item.bytes, &raw);
+        assert_eq!(*met.lock().unwrap(), [raw.to_vec()]);
+    }
+
+    #[test]
+    fn a_kept_part_is_given_only_while_the_site_is_still_given() {
+        let (site, met) = answering(|_| HANGS_UP);
+        let at = format!("{}/long", site.at);
+        let asked = asked(&home_record(), &json!({ "url": at })).unwrap_or_else(|_| panic!());
+        let text = "a".repeat(5_000_001);
+        let long = Fetched {
+            content: Some(tisty_plugin::calls::files::FileContent::Text { text }),
+            ..said(200)
+        };
+        let next = kept::first(kept::Whose::of(&asked), long).next.unwrap();
+        let args = json!({ "url": at, "after": next });
+        let more = || more(&home_record(), &args, &next, &site.paths);
+
+        crate::plugin_given_sites::forget(&site.paths.private(), "home-board").unwrap();
+        assert_eq!(more().unwrap_err().why, Refused::Denied);
+        site.give();
+        assert!(more().unwrap().next.is_none());
+        assert_eq!(more().unwrap_err().why, Refused::Missing);
+        assert_eq!(times(&met), 0);
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+mod asking_for_what_follows {
+    use super::*;
+
+    const AT: &str = "https://api.example.com/v1";
+
+    #[test]
+    fn after_goes_beside_the_address_and_the_account_and_nothing_else() {
+        assert_eq!(after(&json!({"url": AT})), Ok(None));
+        assert_eq!(after(&json!({"url": AT, "method": "POST"})), Ok(None));
+        for args in [
+            json!({"url": AT, "after": "a.1"}),
+            json!({"url": AT, "after": "a.1", "account": "a-1"}),
+            json!({"url": AT, "after": "a.1", "secret": {"as": "bearer", "setting": "token"}}),
+        ] {
+            assert_eq!(after(&args), Ok(Some("a.1".to_owned())), "{args}");
+        }
+        for (name, value) in [
+            ("method", json!("GET")),
+            ("headers", json!({})),
+            ("body", json!("x")),
+            ("bytes", json!("aG9sYQ==")),
+            ("form", json!("text")),
+            ("waitSeconds", json!(5)),
+        ] {
+            let mut args = json!({"url": AT, "after": "a.1"});
+            args[name] = value;
+            assert_eq!(after(&args), Err(Fault::invalid("after")), "{name}");
+        }
+        let long = json!({"url": AT, "after": "a".repeat(65)});
+        assert_eq!(after(&long), Err(Fault::invalid("after")));
+    }
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -521,6 +786,91 @@ mod with_an_account {
     }
 
     #[test]
+    fn a_kept_part_is_given_only_while_the_account_still_is() {
+        let kept = kept();
+        let url = "https://api.example.com/long";
+        let text = "a".repeat(5_000_001);
+        let long = Fetched {
+            content: Some(tisty_plugin::calls::files::FileContent::Text { text }),
+            ..said(200)
+        };
+        let held = json!([
+            { "id": "network.signIn", "required": false, "reach": { "hosts": [SERVICE] } },
+        ]);
+        let record = json!({
+            "id": ID, "name": "Calendar", "version": "1.0.0", "api": "1.1.0",
+            "print": "abc", "provenance": "reviewed", "declared": held, "granted": held,
+        });
+        let record = Installed::read(record.to_string().as_bytes()).unwrap();
+        let first = asked(&record, &json!({ "url": url, "account": kept.name }))
+            .unwrap_or_else(|_| panic!());
+        let next = super::super::kept::first(super::super::kept::Whose::of(&first), long)
+            .next
+            .unwrap();
+        let other = Account {
+            at: Url::parse("https://accounts.example.com/authorize").unwrap(),
+            client: "calendar".to_owned(),
+            key_from: "https://accounts.example.com/token".parse().unwrap(),
+            sites: vec!["api.example.com".to_owned()],
+        };
+        let keys = Keys {
+            access: "another-access".to_owned(),
+            refresh: None,
+            until: None,
+        };
+        let other = accounts::keep(&kept.paths.private(), ID, other, &keys).unwrap();
+        let args = json!({ "url": url, "account": other, "after": next });
+        let said = more(&record, &args, &next, &kept.paths);
+        assert_eq!(said.unwrap_err().why, Refused::Missing);
+
+        let args = json!({ "url": url, "account": kept.name, "after": next });
+        let more = || more(&record, &args, &next, &kept.paths);
+
+        accounts::forget(&kept.paths.private(), ID).unwrap();
+        assert_eq!(more().unwrap_err().why, Refused::Unfit);
+        assert!(kept.key_from.accept().is_err());
+    }
+
+    // An address nothing answers at, so the request is still under way when the account goes.
+    #[test]
+    fn an_account_taken_back_while_it_waits_ends_the_call() {
+        let kept = kept();
+        let private = kept.paths.private();
+        let account = Account {
+            at: Url::parse("https://accounts.example.com/authorize").unwrap(),
+            client: "calendar".to_owned(),
+            key_from: "https://accounts.example.com/token".parse().unwrap(),
+            sites: vec!["192.0.2.1".to_owned()],
+        };
+        let keys = Keys {
+            access: "access-of-the-silent-one".to_owned(),
+            refresh: None,
+            until: None,
+        };
+        let name = accounts::keep(&private, ID, account, &keys).unwrap();
+        let mut asked = asked_with("https://api.example.com/v1", &name);
+        asked.url = Url::parse("https://192.0.2.1/").unwrap();
+        asked.account.as_mut().unwrap().given[0].hosts = vec!["192.0.2.1".to_owned()];
+        asked.patience = std::time::Duration::from_secs(30);
+        let key = Key {
+            header: AUTHORIZATION,
+            value: HeaderValue::from_static("Bearer access-of-the-silent-one"),
+            host: "192.0.2.1".to_owned(),
+            hidden: Hidden::of(&How::Bearer, "access-of-the-silent-one"),
+        };
+        let folder = private.clone();
+        let taking = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            accounts::let_go(&folder, ID, &name).unwrap();
+        });
+
+        let said = reached(asked, Some(key), &kept.paths, true, &|| false);
+
+        assert_eq!(said.err(), Some(Refused::Cancelled));
+        taking.join().unwrap();
+    }
+
+    #[test]
     fn no_redirect_takes_its_key_anywhere() {
         let asked = asked_with("https://api.example.com/v1", "a-1");
         for to in [
@@ -530,5 +880,172 @@ mod with_an_account {
         ] {
             assert!(sent_on(&asked, 307, to).is_none(), "{to}");
         }
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+mod with_a_secret {
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::TcpListener;
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+
+    use tisty_plugin::calls::files::FileContent;
+    use tisty_plugin::record::Grant;
+
+    use super::super::super::tests::dripping;
+    use super::*;
+    use crate::plugin_secrets as secrets;
+
+    const ID: &str = "weather-board";
+    const SAVED: &str = "the-value-saved-for-it-now";
+    const HANDED: &str = "Bearer the-value-read-before";
+
+    fn room(host: &str) -> (Paths, tempfile::TempDir) {
+        let room = tempfile::tempdir().unwrap();
+        let paths = Paths::new(room.path().join("data"), room.path().join("config"));
+        secrets::keep(&paths.private(), ID, "token", host, SAVED).unwrap();
+        (paths, room)
+    }
+
+    fn sending(url: Url) -> (Asked, Key) {
+        crate::tls::secure_connections();
+        let mut asked = post();
+        asked.verb = reqwest::Method::GET;
+        asked.body = None;
+        asked.url = url;
+        asked.headers.clear();
+        asked.secret = Some(Sends {
+            record: Box::new(holding(&["api.example.com"])),
+            setting: "token".to_owned(),
+            header: AUTHORIZATION,
+            how: How::Bearer,
+        });
+        let key = Key {
+            header: AUTHORIZATION,
+            value: HeaderValue::from_static(HANDED),
+            host: "127.0.0.1".to_owned(),
+            hidden: Hidden::of(&How::Bearer, "the-value-read-before"),
+        };
+        (asked, key)
+    }
+
+    /// Hangs up on every request, and tells what each one said.
+    fn silent(then: impl Fn() + Send + 'static) -> (Url, Arc<Mutex<Vec<String>>>) {
+        let door = TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = format!("http://{}/", door.local_addr().unwrap());
+        let heard = Arc::<Mutex<Vec<String>>>::default();
+        let hears = Arc::clone(&heard);
+        std::thread::spawn(move || {
+            for line in door.incoming() {
+                let mut line = line.unwrap();
+                let mut reading = BufReader::new(line.try_clone().unwrap());
+                let mut said = String::new();
+                while !said.ends_with("\r\n\r\n") {
+                    if reading.read_line(&mut said).unwrap() == 0 {
+                        break;
+                    }
+                }
+                hears.lock().unwrap().push(said.to_lowercase());
+                then();
+                let _ = line.flush();
+            }
+        });
+        (Url::parse(&at).unwrap(), heard)
+    }
+
+    #[test]
+    fn a_reading_goes_again_with_the_key_it_had_without_reading_it_anew() {
+        let (paths, _room) = room("127.0.0.1");
+        let (url, heard) = silent(|| ());
+        let (asked, key) = sending(url);
+
+        let said = at_last(asked, Some(key), &paths, &|| false);
+
+        assert_eq!(said.err().map(|fault| fault.why), Some(Refused::Failed));
+        let heard = heard.lock().unwrap();
+        assert_eq!(heard.len(), 3);
+        let with = format!("authorization: {}", HANDED.to_lowercase());
+        assert!(heard.iter().all(|one| one.contains(&with)), "{heard:?}");
+    }
+
+    #[test]
+    fn a_secret_taken_back_between_two_tries_sends_it_no_more() {
+        let (paths, _room) = room("127.0.0.1");
+        let private = paths.private();
+        let (url, heard) = silent(move || secrets::let_go(&private, ID, "token").unwrap());
+        let (asked, key) = sending(url);
+
+        let said = at_last(asked, Some(key), &paths, &|| false);
+
+        let why = said.err().map(|fault| fault.why);
+        assert!(
+            matches!(why, Some(Refused::Unfit | Refused::Cancelled)),
+            "{why:?}"
+        );
+        assert_eq!(heard.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_secret_taken_back_while_its_answer_comes_ends_the_call() {
+        let (paths, _room) = room("127.0.0.1");
+        let private = paths.private();
+        let (url, heard) = dripping();
+        let (mut asked, key) = sending(url);
+        asked.patience = Duration::from_secs(30);
+        let taking = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(500));
+            secrets::let_go(&private, ID, "token").unwrap();
+        });
+        let started = Instant::now();
+
+        let said = reached(asked, Some(key), &paths, true, &|| false);
+
+        assert_eq!(said.err(), Some(Refused::Cancelled));
+        assert!(started.elapsed() < Duration::from_secs(10));
+        taking.join().unwrap();
+        heard.join().unwrap();
+    }
+
+    #[test]
+    fn a_kept_part_is_given_only_with_the_secret_it_was_asked_with_and_while_it_is_saved() {
+        let (paths, _room) = room("api.example.com");
+        let private = paths.private();
+        secrets::keep(&private, ID, "other", "api.example.com", SAVED).unwrap();
+        let mut record = holding(&["api.example.com"]);
+        record.api = "1.1.0".to_owned();
+        record.granted.push(Grant {
+            id: "settings.own".to_owned(),
+            required: false,
+            reach: tisty_plugin::manifest::Reach::Everything,
+            within: None,
+        });
+        let url = "https://api.example.com/secret-long";
+        let secret = |setting: &str| json!({ "as": "bearer", "setting": setting });
+        let args = json!({ "url": url, "secret": secret("token") });
+        let first = asked(&record, &args).unwrap_or_else(|_| panic!());
+        let long = Fetched {
+            content: Some(FileContent::Text {
+                text: "a".repeat(5_000_001),
+            }),
+            ..said(200)
+        };
+        let next = kept::first(kept::Whose::of(&first), long).next.unwrap();
+        let with = |secret: Value| {
+            let mut args = json!({ "url": url, "after": next });
+            if !secret.is_null() {
+                args["secret"] = secret;
+            }
+            more(&record, &args, &next, &paths)
+        };
+
+        for other in [secret("other"), Value::Null] {
+            let why = with(other.clone()).unwrap_err().why;
+            assert_eq!(why, Refused::Missing, "{other}");
+        }
+        secrets::let_go(&private, ID, "token").unwrap();
+        assert_eq!(with(secret("token")).unwrap_err().why, Refused::Unfit);
+        secrets::keep(&private, ID, "token", "api.example.com", SAVED).unwrap();
+        assert!(with(secret("token")).unwrap().next.is_none());
     }
 }
