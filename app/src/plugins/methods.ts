@@ -13,7 +13,7 @@ import {
   type Typed,
   type Waiting,
 } from "./bridge";
-import { filesSaid } from "./filesSaid";
+import { asideSaid, filesSaid } from "./filesSaid";
 import type { Gesture, Hand } from "./gesture";
 import { withLeft } from "./leftShort";
 import { seen } from "./linksSeen";
@@ -107,7 +107,7 @@ const BESIDE: Readonly<Record<string, readonly string[]>> = {
     "store.set": ["store.synced"],
     "store.delete": ["store.synced"],
     "store.list": ["store.synced"],
-    "network.fetch": ["network.site", "network.local"],
+    "network.fetch": ["network.site", "network.local", "network.signIn"],
   }),
 };
 
@@ -189,6 +189,7 @@ const finished = async (
 ): Promise<unknown> => {
   if (name === "links.getPreview") return drawnHere(value);
   if (name === "files.list") return filesSaid(value);
+  if (name === "files.listAside") return asideSaid(value);
   if (name === "files.read") return fileDrawn(value as FileRead);
   if (name === "agents.getReaders") return withLeft(value);
   if (name === "agents.getWaiting") return withFresh(value);

@@ -198,6 +198,8 @@ fn asking(url: Url, verb: reqwest::Method, body: Option<&str>) -> Asked {
         secret: None,
         #[cfg(tisty_flag = "plugin_api_next")]
         given: None,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        account: None,
     }
 }
 

@@ -1,6 +1,7 @@
 import { PLUGIN_TALKS } from "../../featureFlags";
 import { DOORS } from "../served";
 import { activity } from "./activity";
+import { aside } from "./aside";
 import { clock } from "./clock";
 import { device } from "./device";
 import { drafts } from "./drafts";
@@ -20,6 +21,7 @@ import { texts } from "./texts";
 
 const FAMILIES: readonly Family[] = [
   activity,
+  aside,
   clock,
   device,
   drafts,

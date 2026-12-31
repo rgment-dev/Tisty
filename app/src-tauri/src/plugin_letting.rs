@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
 use tisty_plugin::bridge::{Method, holds};
-use tisty_plugin::calls::{Fault, Refused};
+use tisty_plugin::calls::{Fault, Lacks, Refused};
 use tisty_plugin::record::Installed;
 
 use crate::plugin_bridge::{Approved, lacks};
@@ -25,6 +25,26 @@ fn asks(private: &Path, record: &Installed) -> Result<bool, Refused> {
     match talked && !holds(record, CONFIRMED) {
         true => Err(lacks::of(record, CONFIRMED)),
         false => Ok(talked),
+    }
+}
+
+// They write outside with nobody shown what, so one that talked with an agent never makes them.
+fn goes_unseen(method: Method) -> bool {
+    matches!(method, Method::AgentsRunSync | Method::AgentsSetSync)
+}
+
+fn let_go(private: &Path, record: &Installed, method: Method) -> Result<bool, Refused> {
+    match asks(private, record)? {
+        true if goes_unseen(method) => Err(lacks::of(record, CONFIRMED)),
+        asked => Ok(asked),
+    }
+}
+
+/// What is still missing for what `method` sends to leave, for whoever asks why it is refused.
+pub fn lacking(private: &Path, record: &Installed, method: Method) -> Option<Lacks> {
+    match let_go(private, record, method) {
+        Err(Refused::Lacks(lacks)) if sends(method) => Some(lacks),
+        _ => None,
     }
 }
 
@@ -55,12 +75,22 @@ pub fn goes_beyond(method: Method) -> bool {
     )
 }
 
-/// The same among the calls of the next minor.
+fn sends(method: Method) -> bool {
+    match method {
+        #[cfg(tisty_flag = "plugin_api_next")]
+        Method::Next(door) => next_goes_beyond(door.name),
+        _ => method == Method::NetworkFetch || goes_beyond(method),
+    }
+}
+
+/// The same as `goes_beyond` among the calls of the next minor.
 #[cfg(tisty_flag = "plugin_api_next")]
 pub fn next_goes_beyond(name: &str) -> bool {
     matches!(
         name,
-        "mirror.set"
+        "files.putBack"
+            | "files.setAside"
+            | "mirror.set"
             | "mirror.run"
             | "mirror.pause"
             | "mirror.drop"
@@ -75,8 +105,12 @@ pub fn asked_apart(
     record: &Installed,
     method: Method,
 ) -> Result<bool, Refused> {
+    if !goes_beyond(method) {
+        return Ok(false);
+    }
+    let private = held(session).paths.private();
     let runs = matches!(method, Method::ProcessesRun | Method::AgentsRunHook);
-    Ok(goes_beyond(method) && allowed_now(session, record)? && runs)
+    Ok(let_go(&private, record, method)? && runs)
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]

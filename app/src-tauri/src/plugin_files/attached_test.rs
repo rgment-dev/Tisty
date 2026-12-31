@@ -490,6 +490,27 @@ fn a_file_that_something_hidden_uses_too_is_hidden_with_it() {
 }
 
 #[test]
+fn a_file_stays_hidden_while_the_hidden_page_of_its_task_cannot_be_read() {
+    let room = Room::new();
+    let folder = room.folder(None);
+    let file = room.file("paged.txt", b"p");
+    room.doc(&file, Some(folder));
+    let task = room.task(&file);
+    let (page, body) = room.page(task, &file);
+    room.commit(Op::DocLock { id: page });
+    room.indexed();
+    let docs = held(&room.session).paths.docs();
+    std::fs::remove_file(docs.join(format!("{body}.md"))).unwrap();
+    let one = plugin(ALL);
+    let of = json!({ "attached": file });
+    assert_eq!(room.listed(&one, of), Err(Refused::Missing));
+    let read = room.read(&one, &file, FileForm::Text);
+    assert_eq!(read, Err(Refused::Missing));
+    let opens = plugin(&[ATTACHED, CONTENT, "docs.read", "tasks.read", "docs.locked"]);
+    assert!(room.read(&opens, &file, FileForm::Text).is_ok());
+}
+
+#[test]
 fn a_file_used_too_in_a_folder_the_plugin_was_not_given_or_put_away_is_still_seen() {
     let room = Room::new();
     let (mine, other) = (room.folder(None), room.folder(None));

@@ -90,13 +90,75 @@ pub fn plugin_save(
     if bytes.len() > LARGEST {
         return Err(Refusal::of("too-big"));
     }
+    ask(&window, &approved, &id, &name, kind, &bytes)
+}
+
+/// A file as the plugin made it, in base64 when it is not words.
+#[cfg(tisty_flag = "plugin_api_next")]
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Made {
+    Text(String),
+    Bytes(String),
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+impl Made {
+    fn judged(self, kind: SaveKind) -> Answer<Vec<u8>> {
+        use base64::Engine;
+        use tisty_plugin::carries::{Amiss, settled};
+        let bytes = match self {
+            Self::Text(text) => text.into_bytes(),
+            Self::Bytes(said) => base64::engine::general_purpose::STANDARD
+                .decode(said)
+                .map_err(|_| Refusal::of("invalid"))?,
+        };
+        let bytes = settled(kind, bytes).map_err(|why| match why {
+            Amiss::OtherKind => Refusal::about("saveOtherKind", kind.ending()),
+            Amiss::Runs => Refusal::of("saveRuns"),
+            Amiss::Holds(name) => Refusal::about("saveHolds", tisty_core::text::title_said(&name)),
+            Amiss::Brings(what) => {
+                Refusal::about("saveBrings", tisty_core::text::title_said(&what))
+            }
+            Amiss::TooBig => Refusal::of("too-big"),
+        })?;
+        match bytes.len() > LARGEST {
+            true => Err(Refusal::of("too-big")),
+            false => Ok(bytes),
+        }
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[tauri::command(async)]
+pub fn plugin_save_made(
+    window: tauri::WebviewWindow,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    name: String,
+    kind: SaveKind,
+    made: Made,
+) -> Answer<Answered> {
+    may_save(&approved, &id)?;
+    let bytes = made.judged(kind)?;
+    ask(&window, &approved, &id, &name, kind, &bytes)
+}
+
+fn ask(
+    window: &tauri::WebviewWindow,
+    approved: &Approved,
+    id: &str,
+    name: &str,
+    kind: SaveKind,
+    bytes: &[u8],
+) -> Answer<Answered> {
     let _alone = Alone::now().ok_or_else(|| Refusal::of("busy"))?;
     let ending = kind.ending();
-    let chosen = window
-        .dialog()
-        .file()
-        .set_parent(&window)
-        .set_file_name(named(&name, kind))
+    let dialog = window.dialog().file().set_parent(window);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let dialog = dialog.set_title(whose(window, approved, id)?);
+    let chosen = dialog
+        .set_file_name(named(name, kind))
         .add_filter(ending.to_uppercase(), &[ending])
         .blocking_save_file();
     let Some(at) = chosen.and_then(|at| at.into_path().ok()) else {
@@ -104,9 +166,18 @@ pub fn plugin_save(
             answer: Said::Declined,
         });
     };
-    may_save(&approved, &id)?;
-    written(at, kind, &bytes).map_err(|_| Refusal::of("unwritable"))?;
+    may_save(approved, id)?;
+    written(at, kind, bytes).map_err(|_| Refusal::of("unwritable"))?;
     Ok(Answered { answer: Said::Done })
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn whose(window: &tauri::WebviewWindow, approved: &Approved, id: &str) -> Answer<String> {
+    use tauri::Manager;
+    let record = approved.record(id).ok_or_else(|| Refusal::of("stopped"))?;
+    let lang = crate::viewing::lang_of(window.app_handle());
+    let name = tisty_core::text::title_said(&record.name);
+    Ok(crate::native::with(lang, "pluginSaves", &[("name", &name)]))
 }
 
 #[cfg(test)]

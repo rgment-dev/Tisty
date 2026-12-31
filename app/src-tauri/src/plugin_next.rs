@@ -11,6 +11,7 @@ use crate::Session;
 use crate::plugin_bridge::{doc_reached, doc_within};
 
 mod activity;
+pub mod aside;
 pub mod assistants;
 pub(crate) mod clock;
 mod device;
@@ -23,7 +24,7 @@ pub mod mirror;
 mod network;
 pub(crate) mod noticed;
 pub mod reviews;
-mod scripts;
+pub mod scripts;
 pub mod selected;
 pub mod store;
 #[cfg(tisty_flag = "plugin_talks")]
@@ -71,8 +72,9 @@ fn answers(name: &str) -> Option<Answers> {
     Some(match name {
         "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
         "tasks.update" | "tasks.close" => tending::answer,
+        "files.setAside" | "files.putBack" | "files.listAside" => aside::answer,
         "network.askSite" | "network.signIn" => network::answer,
-        "processes.keep" => scripts::answer,
+        "processes.keep" | "processes.list" | "processes.drop" => scripts::answer,
         _ => match name.split_once('.')?.0 {
             "activity" => activity::answer,
             "clock" => clock::answer,
@@ -109,11 +111,16 @@ fn moves(door: &Door) -> Option<&'static str> {
     (door.does == Does::Writes && ![TASKS, WORDS, DRAFTS].contains(&area)).then_some(area)
 }
 
+/// Whether leaving waits for it. What only hands over what something says leaves nothing half done, though it may ask the
+/// person first.
+fn holds_leaving(door: &Door) -> bool {
+    !door.gives
+}
+
 /// The same, counted from end to end when it writes. What something says is told only to who may still have it; what is
 /// done is told as done.
 pub fn answered(asked: &Asked<'_>) -> Result<Value, Fault> {
-    let writes = asked.door.does != Does::Reads;
-    let _asked = writes.then(|| crate::UNFINISHED.after());
+    let _asked = holds_leaving(asked.door).then(|| crate::UNFINISHED.after());
     let said = answer(asked)?;
     match asked.door.gives && (asked.stopped)() {
         true => Err(Refused::Cancelled.into()),

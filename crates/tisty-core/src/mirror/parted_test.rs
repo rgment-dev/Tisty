@@ -1016,6 +1016,36 @@ fn a_yes_to_words_that_nothing_ran_does_not_have_them_run() {
 }
 
 #[test]
+fn a_yes_names_each_line_that_would_run_for_it_whoever_wrote_it() {
+    let mut room = room();
+    room.file("n.md", "mine\n");
+    room.part("a", "n.md", (Kind::Line, "Now:"), "Now: one");
+    assert_eq!(room.round(), [Act::Write]);
+    room.file("n.md", "mine\nNow: one\ndate\n");
+    room.says("a", "Now: ```!");
+    assert_eq!(room.round(), [Act::Wait(Why::Runs)]);
+    room.agrees("a");
+    let since = "mine\nNow: one\nwhoami\n";
+    room.file("n.md", since);
+    assert_eq!(room.round(), [Act::Wait(Why::Runs)], "nobody saw that line");
+    assert_eq!(room.read("n.md"), since);
+    room.agrees("a");
+    assert_eq!(room.round(), [Act::Write]);
+    assert_eq!(room.read("n.md"), "mine\nNow: ```!\nwhoami\n");
+}
+
+#[test]
+fn a_change_elsewhere_in_the_file_that_runs_nothing_more_keeps_the_yes() {
+    let mut room = room();
+    room.file("n.md", "Mine: !`date`\n");
+    room.part("a", "n.md", (Kind::Line, "Now:"), "Now: !`whoami`");
+    assert_eq!(room.round(), [Act::Wait(Why::Runs)]);
+    room.agrees("a");
+    room.file("n.md", "Mine: !`date`\nMore words.\n");
+    assert_eq!(room.round(), [Act::Write]);
+}
+
+#[test]
 fn a_yes_over_what_somebody_edited_says_too_that_it_would_run() {
     let mut room = room();
     room.file("n.md", "mine\n");

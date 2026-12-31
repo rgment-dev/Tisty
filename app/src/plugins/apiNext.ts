@@ -57,10 +57,13 @@ export const DOORS: Readonly<Record<string, Door>> = {
   "drafts.save": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
   // files
   "files.list": { any: ["files.pick", "files.attached", "files.read"], does: "reads" },
+  "files.listAside": { any: ["mirror.obeyed", "mirror.runnable"], does: "reads" },
+  "files.putBack": { any: ["mirror.obeyed", "mirror.runnable"], does: "asks" },
   "files.read": {
     any: ["files.pick", "files.attached", "files.read", "files.attached-content"],
     does: "asks",
   },
+  "files.setAside": { any: ["mirror.obeyed", "mirror.runnable"], does: "asks" },
   // history
   "history.compare": { any: [], does: "asks" },
   "history.get": { any: ["history.read"], does: "asks" },
@@ -89,6 +92,7 @@ export const DOORS: Readonly<Record<string, Door>> = {
   },
   // network
   "network.askSite": { any: ["network.site", "network.local"], does: "asks" },
+  "network.signIn": { any: ["network.signIn"], does: "asks" },
   // places
   "places.ask": {
     any: [
@@ -103,6 +107,9 @@ export const DOORS: Readonly<Record<string, Door>> = {
   },
   "places.list": { any: [], does: "reads" },
   // processes
+  "processes.drop": { any: ["processes.keep"], does: "writes" },
+  "processes.keep": { any: ["processes.keep"], does: "asks" },
+  "processes.list": { any: ["processes.keep"], does: "reads" },
   // reviews
   "reviews.drop": { any: ["reviews.propose"], does: "writes" },
   "reviews.list": { any: ["reviews.propose", "reviews.read"], does: "reads" },

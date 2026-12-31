@@ -122,6 +122,8 @@ emojis = "0.9"
 # What a document carries as html reaches the reader cleaned of anything that could run.
 ammonia = "4"
 htmd = "0.8"
+# The parser htmd reads a page with, to weigh one before it is made.
+html5ever = "0.40"
 roxmltree = "0.21"
 strsim = "0.11"
 tempfile = "3"
