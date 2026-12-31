@@ -1,5 +1,6 @@
 import { PLUGIN_TALKS } from "../../featureFlags";
 import { doorOf } from "../door/methods";
+import type { Family } from "../kept/family";
 import { DOORS } from "../kept/served";
 import { fileDrawn } from "../pictured";
 import { activity } from "./activity";
@@ -7,7 +8,6 @@ import { aside } from "./aside";
 import { clock } from "./clock";
 import { device } from "./device";
 import { drafts } from "./drafts";
-import type { Family } from "./family";
 import { files } from "./files";
 import { filing } from "./filing";
 import { history } from "./history";

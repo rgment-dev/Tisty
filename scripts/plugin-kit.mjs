@@ -90,8 +90,8 @@ const plain = (at) => readFileSync(at, "utf8").replaceAll("\r\n", "\n");
 function nextOf(contract, before) {
   const at = join(ROOT, "app", "src", "plugins");
   return {
-    ...Object.fromEntries(Object.entries(gainedOf(before, contract)).map(([name, code]) => [join(at, "next", "types", name), code])),
-    [join(at, "kept", "apiNext.ts")]: numbersOf(contract).replace('"tisty-api"', '"../next/types"') + doorsOf(contract, before),
+    ...Object.fromEntries(Object.entries(gainedOf(before, contract)).map(([name, code]) => [join(at, "kept", "types", name), code])),
+    [join(at, "kept", "apiNext.ts")]: numbersOf(contract).replace('"tisty-api"', '"./types"') + doorsOf(contract, before),
   };
 }
 

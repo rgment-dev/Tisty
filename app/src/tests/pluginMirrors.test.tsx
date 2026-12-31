@@ -16,9 +16,9 @@ import { type MirrorShown, type MirrorsShown, pluginMirroredYes } from "../api/p
 import { pluginCall } from "../api/plugins";
 import { fill, perCount, t } from "../locales";
 import { handOf } from "../plugins/kept/gesture";
+import { forgetNoes, NOES_IN_A_ROW } from "../plugins/kept/noes";
+import type { MirrorsSet } from "../plugins/kept/types";
 import { MIRROR_SET, mirror } from "../plugins/next/mirror";
-import type { MirrorsSet } from "../plugins/next/types";
-import { forgetNoes, NOES_IN_A_ROW } from "../plugins/noes";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";
 

@@ -8,7 +8,7 @@ import {
 } from "../api/pluginAside";
 import { fill, t } from "../locales";
 import { changedSaid } from "../plugins/filesSaid";
-import { troubleOf } from "../plugins/keeping";
+import { troubleOf } from "../plugins/kept/keeping";
 import { Changes, Trouble } from "./AskingParts";
 import Modal from "./Modal";
 import PathSaid from "./PathSaid";

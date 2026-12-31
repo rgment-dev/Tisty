@@ -8,7 +8,7 @@ import {
   pluginEarlierYes,
 } from "../api/pluginEarlier";
 import { fill, t } from "../locales";
-import { troubleOf } from "../plugins/keeping";
+import { troubleOf } from "../plugins/kept/keeping";
 import { LeftUndone, Trouble } from "./AskingParts";
 import Modal from "./Modal";
 import PathSaid from "./PathSaid";

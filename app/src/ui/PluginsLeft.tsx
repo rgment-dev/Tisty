@@ -4,7 +4,7 @@ import { type LeftText, pluginsLeft, pluginsLeftLetGo } from "../api/pluginKeepi
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { stamped } from "../format";
 import { fill, perCount, t } from "../locales";
-import { troubleOf } from "../plugins/keeping";
+import { troubleOf } from "../plugins/kept/keeping";
 import { sure } from "../sure";
 import { Band, mild } from "./Rows";
 

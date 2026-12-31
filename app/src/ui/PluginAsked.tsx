@@ -1,6 +1,13 @@
 import type { Asked, Places, Warning } from "../api/pluginKeeping";
 import { fill, inTongue, t, type Word } from "../locales";
-import { CLASS_WORD, canSaid, mustPick, reachSaid, riskSaid, warnSaid } from "../plugins/keeping";
+import {
+  CLASS_WORD,
+  canSaid,
+  mustPick,
+  reachSaid,
+  riskSaid,
+  warnSaid,
+} from "../plugins/kept/keeping";
 
 const TONE: Record<Asked["class"], string> = {
   minimal: "text-faint",

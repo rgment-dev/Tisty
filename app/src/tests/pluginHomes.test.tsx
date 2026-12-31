@@ -69,6 +69,7 @@ const on = async (system: keyof typeof SYSTEMS) => {
       host: await import("../plugins/kept/opened"),
       health: await import("../plugins/health"),
       onDemand: await import("../plugins/onDemand"),
+      waking: await import("../plugins/kept/waking"),
       frame: await import("../plugins/frame"),
       blocks: await import("../plugins/blocks"),
       saving: await import("../saving"),
@@ -600,7 +601,7 @@ describe("a page that sleeps while Tisty's own are parted", () => {
     render(<tisty.PluginHost load={() => Promise.resolve(list)} />);
     await waitFor(() => expect(srcs()).toEqual([BRAIN]), { timeout: 20_000 });
     await act(() => vi.advanceTimersByTimeAsync(2_000));
-    await act(async () => tisty.onDemand.wake("ideas"));
+    await act(async () => tisty.waking.wake("ideas"));
     await waitFor(() => expect(srcs()).toEqual([BRAIN, `${SHARED}/ideas/index.html`]));
     return tisty;
   };
@@ -639,12 +640,12 @@ describe("a page that sleeps while Tisty's own are parted", () => {
   });
 
   it("finds its entries as it left them when it opens at its own place", async () => {
-    const { health, onDemand } = await asleep();
+    const { health, waking } = await asleep();
     const forgotten = () => ipc.forgot.mock.calls.filter((one) => String(one) === "ideas");
     expect(forgotten()).toHaveLength(1);
 
     await act(() => health.failed("brainsty", "silent"));
-    await act(async () => onDemand.wake("ideas"));
+    await act(async () => waking.wake("ideas"));
 
     await waitFor(() => expect(srcs()).toContain(`${alone("ideas")}/ideas/index.html`));
     expect(forgotten()).toHaveLength(1);

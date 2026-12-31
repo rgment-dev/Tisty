@@ -21,12 +21,12 @@ import { pluginCall, pluginFollow, pluginLink, pluginSees } from "../api/plugins
 import { handOf, oneGesture } from "../plugins/kept/gesture";
 import type { Method } from "../plugins/kept/method";
 import { BridgeRefusal } from "../plugins/kept/refusal";
+import type { Found, Thing } from "../plugins/kept/things";
 import {
   askedOf,
   COPY_METHOD,
   copies,
   copyAskedOf,
-  type Found,
   LEAVE_METHOD,
   LINK_METHOD,
   leaves,
@@ -34,7 +34,6 @@ import {
   opens,
   setOpener,
   setSectionOpener,
-  type Thing,
   wentBy,
   withinReach,
 } from "../plugins/opening";

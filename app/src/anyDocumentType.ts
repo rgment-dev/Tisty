@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { type DocumentTypes, documentTypes, type TypeRow } from "./api/documentTypes";
 import { inTongue, t } from "./locales";
-import { typeSaid } from "./plugins/keeping";
+import { typeSaid } from "./plugins/kept/keeping";
 
 // Whether any plugin declares a type: Settings draws no section for none, and its search offers none either.
 let any = false;

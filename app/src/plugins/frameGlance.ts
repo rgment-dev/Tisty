@@ -3,7 +3,7 @@ import { docGlance } from "../citing";
 import { covered } from "../ui/finding";
 import type { Place } from "../ui/glanceDrawn";
 import { GLANCE_AFTER, GLANCE_STAYS } from "../ui/restTime";
-import { aimOf } from "./glanceTickets";
+import { aimOf } from "./kept/glanceTickets";
 
 const placed = (said: readonly unknown[]): Place | null => {
   const [left, top, bottom] = said.map((one) =>

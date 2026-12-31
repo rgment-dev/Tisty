@@ -13,8 +13,8 @@ vi.mock("../plugins/kept/served", async (real) => ({
 
 import { fill, t } from "../locales";
 import { handOf } from "../plugins/kept/gesture";
+import { forgetNoes } from "../plugins/kept/noes";
 import { nextMethods } from "../plugins/next";
-import { forgetNoes } from "../plugins/noes";
 import PluginAsking from "../ui/PluginAsking";
 import ReviewNotice from "../ui/ReviewNotice";
 import { SETTLES_MS } from "../ui/settled";

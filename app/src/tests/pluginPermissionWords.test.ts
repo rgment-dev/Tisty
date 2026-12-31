@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { adopt, spokenTongues } from "../locales";
-import { canOf } from "../plugins/keeping";
+import { canOf } from "../plugins/kept/keeping";
 import { above } from "./above";
 
 // Tisty's table of permissions, as Rust writes it: every id a manifest may ask for.

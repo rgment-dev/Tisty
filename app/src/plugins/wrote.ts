@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { Thing } from "./opening";
+import type { Thing } from "./kept/things";
 
 export interface Wrote {
   readonly plugin: string;

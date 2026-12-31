@@ -1,6 +1,6 @@
-import type { Refusal } from "../next/types";
-import type { Reason } from "../saying";
+import type { Reason } from "./saying";
 import { NUMBERS } from "./served";
+import type { Refusal } from "./types";
 
 export interface Theirs {
   readonly message: string;
@@ -50,3 +50,7 @@ export function refusalOf(error: unknown): BridgeRefusal {
 export function refused(error: unknown): never {
   throw refusalOf(error);
 }
+
+export const codeOf = (why: unknown) => (why as { code?: unknown } | null)?.code;
+
+export const wasStopped = (why: unknown): boolean => codeOf(why) === "stopped";

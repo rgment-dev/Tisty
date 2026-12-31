@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { AgentsAsked } from "../plugins/asking";
-import type { Settled, Thing } from "../plugins/next/types";
+import type { Settled, Thing } from "../plugins/kept/types";
 import type { Refusal } from "../refusal";
 import type { Line } from "./linkedFiles";
 import type { Provenance } from "./pluginKeeping";

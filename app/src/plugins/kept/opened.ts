@@ -2,8 +2,8 @@ import { useSyncExternalStore } from "react";
 import type { CommandRunArgs } from "tisty-api";
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { onTongue } from "../../locales";
-import { ticketsKept } from "../glanceTickets";
-import { pressedAnew } from "../noes";
+import { ticketsKept } from "./glanceTickets";
+import { pressedAnew } from "./noes";
 import { spokenAs } from "./offered";
 
 export const COMMAND_METHOD = "command.run";

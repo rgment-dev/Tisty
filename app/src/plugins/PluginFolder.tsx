@@ -15,9 +15,10 @@ import {
   useOpenAsked,
 } from "./folders";
 import { useFolderWays } from "./folderWays";
-import { mountPlugin, type PluginFrame } from "./frame";
+import { mountPlugin } from "./frame";
 import { PING_METHOD } from "./health";
 import type { Bridge } from "./kept/bridge";
+import type { PluginFrame } from "./kept/frame";
 import { handWhile, oneGesture } from "./kept/gesture";
 import { official } from "./kept/opened";
 import { BridgeRefusal } from "./kept/refusal";

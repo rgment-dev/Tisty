@@ -18,7 +18,7 @@ import type { ScriptShown } from "../api/pluginScripts";
 import type { RunWorks, WhichPermission } from "../api/plugins";
 import type { CallShown, ReviewShown } from "../api/reviews";
 import { BridgeRefusal } from "./kept/refusal";
-import type { ReviewLeaning } from "./next/types";
+import type { ReviewLeaning } from "./kept/types";
 
 // One file or folder outside Tisty a plugin asks for: the name its manifest gives it, and where that is on this computer.
 export interface Target {

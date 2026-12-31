@@ -1,7 +1,6 @@
-import type { PluginFrame } from "./frame";
+import type { PluginFrame } from "./kept/frame";
+import { STARTS_WITHIN_MS } from "./kept/waits";
 
-// Short of what Rust takes for a window held by a plugin, so a slow one is never taken for a crash.
-export const STARTS_WITHIN_MS = 5_000;
 // A plugin that never talks to Tisty has nothing to say it is there: its page loaded, this long without trouble will do.
 export const QUIET_FOR_MS = 1_000;
 const EVERY_MS = 50;

@@ -14,7 +14,7 @@ import {
   troubleOf,
   typeSaid,
   warningFor,
-} from "../plugins/keeping";
+} from "../plugins/kept/keeping";
 import { saidPlainly } from "../refusal";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: () => Promise.resolve(null) }));

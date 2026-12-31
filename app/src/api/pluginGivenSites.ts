@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { SiteGiven } from "../plugins/next/types";
+import type { SiteGiven } from "../plugins/kept/types";
 
 /** What the person is asked: the address a plugin proposes, or none, and what it says it wants it for. */
 export interface SiteShown {

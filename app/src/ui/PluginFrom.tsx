@@ -1,6 +1,6 @@
 import type { OpenPlugin } from "../api/pluginOpened";
 import { t } from "../locales";
-import { FROM_WORD } from "../plugins/keeping";
+import { FROM_WORD } from "../plugins/kept/keeping";
 
 // A name can be any other's: the id is one alone, and who answers for it is said as where it was installed.
 export default function PluginFrom({

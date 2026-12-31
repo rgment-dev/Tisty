@@ -1,6 +1,6 @@
 import { type Card, type Marked, pluginUpdate } from "../api/pluginKeeping";
 import { letGo, reopened } from "./health";
-import { markable } from "./keeping";
+import { markable } from "./kept/keeping";
 
 // No permission covers what a type of document holds agents to, so a new one is told as it is when installing.
 // One with no signature is always told: nobody can say it comes from the author of the one it takes the place of.

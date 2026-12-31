@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { ScriptCalls, ScriptState } from "../plugins/next/types";
+import type { ScriptCalls, ScriptState } from "../plugins/kept/types";
 
 export interface ScriptWhen {
   readonly of: { readonly field: string } | { readonly var: string };

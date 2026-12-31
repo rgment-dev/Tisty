@@ -19,6 +19,7 @@ import type { Method, Methods } from "./kept/method";
 import { openPlugins } from "./kept/opened";
 import { pictured } from "./kept/picture";
 import { BridgeRefusal, refusalOf, refused } from "./kept/refusal";
+import { type Found, THINGS, type Thing } from "./kept/things";
 import { ledTo } from "./leading";
 import { LONGEST_TEXT, painted, saidBy } from "./painting";
 
@@ -29,13 +30,6 @@ export const LEAVE_METHOD = "ui.leave";
 const VIEWS = "ui.views";
 const MOVE = "docs.moveEntry" satisfies keyof TistyMethods;
 const LONGEST_ID = 200;
-
-// What the window found for an id: the read Rust judges it by, how to open it and, for a task or a document, its link.
-export interface Found {
-  readonly read: readonly [method: string, id: string];
-  open(): void;
-  address?(): Promise<string>;
-}
 
 type Finder = (asked: Thing) => Found | undefined;
 
@@ -67,16 +61,8 @@ export function setViewOpener(next: ViewOpener | null) {
 
 const SECTIONS: readonly Section[] = ["agents", ...(PLUGIN_API_NEXT ? LATER_SECTIONS : [])];
 
-const THINGS = ["task", "doc", "tag", "file", "history"] as const;
-
 // A file leaves Tisty for an app of the computer, and earlier versions cover what is in front: only right after a press.
 const PRESSED: readonly string[] = ["file", "history"] satisfies Thing["kind"][];
-
-export interface Thing {
-  readonly kind: (typeof THINGS)[number];
-  readonly id: string;
-  readonly inFolder?: boolean;
-}
 
 const isId = (said: unknown): said is string =>
   typeof said === "string" && said.length > 0 && said.length <= LONGEST_ID;

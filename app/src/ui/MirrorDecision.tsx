@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { asksYes, clashSettle, type WaitingShown, waitingLet } from "../api/clashes";
-import type { ReviewLeaning } from "../plugins/next/types";
+import type { ReviewLeaning } from "../plugins/kept/types";
 import { saidPlainly } from "../refusal";
 import ClashWindow from "./ClashWindow";
 import YesWindow from "./YesWindow";

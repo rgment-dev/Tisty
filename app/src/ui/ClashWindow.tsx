@@ -1,6 +1,6 @@
 import type { ClashShown, ClashSide } from "../api/clashes";
 import { fill, t, type Word } from "../locales";
-import type { ReviewLeaning } from "../plugins/next/types";
+import type { ReviewLeaning } from "../plugins/kept/types";
 import { Trouble } from "./AskingParts";
 import Modal from "./Modal";
 import { mild, strong } from "./Rows";

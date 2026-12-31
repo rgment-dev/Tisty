@@ -17,8 +17,8 @@ import { callFinished } from "../plugins/door/methods";
 import { changedSaid, mediaSaid, sizeSaid } from "../plugins/filesSaid";
 import { handOf } from "../plugins/kept/gesture";
 import { SENT_WITHIN_MS } from "../plugins/kept/shown";
+import type { FileCard } from "../plugins/kept/types";
 import { FILES_READ, files } from "../plugins/next/files";
-import type { FileCard } from "../plugins/next/types";
 import { fileDrawn } from "../plugins/pictured";
 
 const call = vi.mocked(pluginCall);

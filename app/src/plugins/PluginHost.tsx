@@ -26,15 +26,19 @@ import { reads } from "./door/methods";
 import { settlesDrafts } from "./draftsAsking";
 import { type FolderPlace, setPageOpener } from "./folders";
 import { seeFolderWays, setFoldersTeller } from "./folderWays";
-import { mountPlugin, type PluginFrame } from "./frame";
+import { mountPlugin } from "./frame";
 import { hearsFalls, reopened, stopAll } from "./health";
 import { ownPlace } from "./homes";
 import { forgetItems, readItems } from "./items";
 import { CALL_TIMEOUT_MS } from "./kept/bridge";
+import type { PluginFrame } from "./kept/frame";
 import { type Gesture, handOf, oneGesture } from "./kept/gesture";
 import { lookAgain, tellsChange } from "./kept/lacking";
 import { COMMAND_METHOD, openPlugins, setOpen, setRunner, useHosted } from "./kept/opened";
 import { BridgeRefusal } from "./kept/refusal";
+import type { Found, Thing } from "./kept/things";
+import { OPENING_MS } from "./kept/waits";
+import { wake } from "./kept/waking";
 import { answersKeys } from "./keyed";
 import { asksTargets, takenBack } from "./linkedAsking";
 import { proposes } from "./linkedProposing";
@@ -47,22 +51,18 @@ import { notices, onPressed, openPressed } from "./noticing";
 import {
   inTheBack,
   madeOf,
-  OPENING_MS,
   opensFirst,
   opensWhenAsked,
   sleeps,
   usedAtOf,
   useOnDemand,
-  wake,
 } from "./onDemand";
 import {
-  type Found,
   opens,
   type Section,
   setOpener,
   setSectionOpener,
   setViewOpener,
-  type Thing,
   withinReach,
 } from "./opening";
 import { FOLDER_CHANGED } from "./PluginFolder";

@@ -1,5 +1,5 @@
 import { fill } from "../locales";
-import { shutFor } from "./keeping";
+import { shutFor } from "./kept/keeping";
 import { type Undrawn, useMissing } from "./missing";
 import { AwayLine } from "./PluginAway";
 import { useGoingBack, wayBack } from "./whereabouts";

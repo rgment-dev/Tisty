@@ -12,8 +12,8 @@ import {
 import { called } from "./kept/called";
 import { type Claim, type Hand, handless } from "./kept/gesture";
 import type { Methods, Waiting } from "./kept/method";
+import { saidEnough, saidNo, saidNoTo, saidYes, turnedDown } from "./kept/noes";
 import { BridgeRefusal } from "./kept/refusal";
-import { saidEnough, saidNo, saidNoTo, saidYes, turnedDown } from "./noes";
 
 export const PROPOSE_METHOD = "linked.propose";
 export const RESOLVE_METHOD = "linked.resolve";

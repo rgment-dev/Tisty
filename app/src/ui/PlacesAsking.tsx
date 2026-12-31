@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { PlaceOffer } from "../api/pluginPlaces";
 import { fill, t } from "../locales";
 import type { PlacesAsked } from "../plugins/asking";
-import { troubleOf } from "../plugins/keeping";
+import { troubleOf } from "../plugins/kept/keeping";
 import { type Asking, Trouble, useAnswer } from "./AskingParts";
 import Modal from "./Modal";
 import PathSaid from "./PathSaid";

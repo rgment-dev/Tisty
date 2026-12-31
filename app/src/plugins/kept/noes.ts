@@ -1,4 +1,4 @@
-import type { OpenPlugin } from "../api/pluginOpened";
+import type { OpenPlugin } from "../../api/pluginOpened";
 
 // So many noes in a row say it all: past them the plugin asks for nothing more until Tisty opens again.
 export const NOES_IN_A_ROW = 3;

@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { SignedIn } from "../plugins/next/types";
+import type { SignedIn } from "../plugins/kept/types";
 
 /** A site the key goes to. */
 export interface AccountSite {

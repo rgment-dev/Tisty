@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { ScriptState } from "../plugins/next/types";
+import type { ScriptState } from "../plugins/kept/types";
 
 /** A script approved before each kept which plugin asked for it. */
 export interface EarlierSeen {

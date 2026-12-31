@@ -28,9 +28,9 @@ import { DRAFTS, KEEPS, READS, SENDS, SHOWS, WRITES } from "../plugins/kept/meth
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import { DOORS, NUMBERS } from "../plugins/kept/served";
 import { SENT_WITHIN_MS } from "../plugins/kept/shown";
+import type { Refusal } from "../plugins/kept/types";
 import { setGroups } from "../plugins/linksSeen";
 import { nextMethods } from "../plugins/next";
-import type { Refusal } from "../plugins/next/types";
 import { drawnHere, fileDrawn } from "../plugins/pictured";
 import { dismissed, useWrote, type Wrote } from "../plugins/wrote";
 import { above } from "./above";

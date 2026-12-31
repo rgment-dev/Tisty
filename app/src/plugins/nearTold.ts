@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { type Beside, useBeside } from "./besideOf";
-import type { PluginFrame } from "./frame";
+import type { PluginFrame } from "./kept/frame";
 
 export const VIEW_CHANGED = "view.changed";
 const TOLD_TIMEOUT_MS = 2_000;

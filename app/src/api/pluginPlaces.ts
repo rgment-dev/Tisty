@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { PlaceCard, PlaceKind, PlaceState, PlaceUse } from "../plugins/next/types";
+import type { PlaceCard, PlaceKind, PlaceState, PlaceUse } from "../plugins/kept/types";
 
 /** A place Tisty found for what a plugin suggested, or the person looked for. Its ticket is what a yes names. */
 export interface PlaceOffer {

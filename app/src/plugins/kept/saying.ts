@@ -1,9 +1,9 @@
 import type { Lacks } from "tisty-api";
-import { fill, t } from "../locales";
-import { plainly, saidForPeople, saidPlainly } from "../refusal";
+import { fill, t } from "../../locales";
+import { plainly, saidForPeople, saidPlainly } from "../../refusal";
 import { canOf } from "./keeping";
-import { GESTURE, HOSTS, silenced } from "./kept/lacking";
-import type { Refusal } from "./next/types";
+import { GESTURE, HOSTS, silenced } from "./lacking";
+import type { Refusal } from "./types";
 
 export interface Reason {
   readonly code: string;

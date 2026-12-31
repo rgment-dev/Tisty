@@ -3,12 +3,12 @@ import { pluginSiteLook, pluginSiteYes, type SiteShown } from "../../api/pluginG
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { askPerson, oneAtATime } from "../asking";
 import { called } from "../kept/called";
+import type { Family } from "../kept/family";
 import { type Hand, handless } from "../kept/gesture";
 import type { Waiting } from "../kept/method";
+import { saidEnough, saidNo, saidYes } from "../kept/noes";
 import { DOORS } from "../kept/served";
-import { saidEnough, saidNo, saidYes } from "../noes";
-import type { Family } from "./family";
-import type { SignedIn, SiteGiven } from "./types";
+import type { SignedIn, SiteGiven } from "../kept/types";
 
 export const ASK_SITE = "network.askSite";
 export const SIGN_IN = "network.signIn";

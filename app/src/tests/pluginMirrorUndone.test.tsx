@@ -14,9 +14,9 @@ import { type MirrorUndone, pluginUndoneYes } from "../api/pluginMirrors";
 import { pluginCall } from "../api/plugins";
 import { fill, perCount, t } from "../locales";
 import { handOf } from "../plugins/kept/gesture";
+import { forgetNoes } from "../plugins/kept/noes";
+import type { Settled } from "../plugins/kept/types";
 import { MIRROR_DROP, mirror } from "../plugins/next/mirror";
-import type { Settled } from "../plugins/next/types";
-import { forgetNoes } from "../plugins/noes";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";
 

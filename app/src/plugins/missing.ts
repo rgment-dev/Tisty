@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { type Asked, type Kept, pluginKept, pluginsListed } from "../api/pluginKeeping";
 import type { FolderPlace } from "./folders";
-import { shutFor } from "./keeping";
+import { shutFor } from "./kept/keeping";
 import { MERMAID } from "./kept/offered";
 import { openPlugins, useHosted } from "./kept/opened";
 

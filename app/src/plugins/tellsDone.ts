@@ -1,7 +1,7 @@
 import type { Answered } from "tisty-api";
 import { t } from "../locales";
 import type { Method, Methods } from "./kept/method";
-import type { UiSaveArgs } from "./next/types";
+import type { UiSaveArgs } from "./kept/types";
 import { COPY_METHOD } from "./opening";
 import { SAVE_METHOD } from "./saving";
 

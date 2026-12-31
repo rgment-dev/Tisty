@@ -7,7 +7,9 @@ import type { Bridge } from "./kept/bridge";
 import { onChange } from "./kept/lacking";
 import { openPlugins } from "./kept/opened";
 import { BridgeRefusal } from "./kept/refusal";
-import { madeOf, OPENING_MS, opensFirst, setWaker, sleeps } from "./onDemand";
+import { OPENING_MS } from "./kept/waits";
+import { setWaker } from "./kept/waking";
+import { madeOf, opensFirst, sleeps } from "./onDemand";
 import { onSettings, SETTINGS_PERMISSION } from "./settingsTold";
 
 interface Pages {

@@ -25,8 +25,8 @@ vi.mock("../plugins/kept/served", async (real) => ({
 import { pluginCall } from "../api/plugins";
 import { t } from "../locales";
 import { handOf } from "../plugins/kept/gesture";
+import { forgetNoes, NOES_IN_A_ROW, pressedAnew } from "../plugins/kept/noes";
 import { nextMethods } from "../plugins/next";
-import { forgetNoes, NOES_IN_A_ROW, pressedAnew } from "../plugins/noes";
 import { REVIEWS_CHANGED } from "../reviewSettling";
 import PluginAsking from "../ui/PluginAsking";
 import { mild, strong } from "../ui/Rows";

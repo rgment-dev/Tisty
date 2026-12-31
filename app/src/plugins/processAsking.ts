@@ -13,8 +13,8 @@ import { askPerson, oneAtATime, type ProcessAsked } from "./asking";
 import { called } from "./kept/called";
 import { type Hand, handless } from "./kept/gesture";
 import type { Methods, Waiting } from "./kept/method";
+import { saidEnough, saidNo, saidNoTo, saidYes } from "./kept/noes";
 import { BridgeRefusal, refused } from "./kept/refusal";
-import { saidEnough, saidNo, saidNoTo, saidYes } from "./noes";
 
 export const RUN_METHOD = "processes.run";
 export const TRY_METHOD = "agents.runHook";

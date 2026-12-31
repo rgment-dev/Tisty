@@ -8,11 +8,11 @@ import { countSaid, itemOf } from "./items";
 import { lackingSince } from "./kept/lacking";
 import { barOf, commandsOf, offered } from "./kept/offered";
 import { openPlugins, runCommand } from "./kept/opened";
-import { wake } from "./onDemand";
+import { notDone } from "./kept/saying";
+import { soon } from "./kept/soon";
+import { wake } from "./kept/waking";
 import { rowOf } from "./rows";
-import { notDone } from "./saying";
 import { holderOf } from "./sheets";
-import { soon } from "./soon";
 
 type Context = Omit<CommandRunArgs, "command">;
 type FailWith = (text: string) => void;

@@ -42,7 +42,7 @@ vi.mock("../plugins/frame", async (original) => {
 
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { runCommand, setOpen } from "../plugins/kept/opened";
-import type { Thing } from "../plugins/opening";
+import type { Thing } from "../plugins/kept/things";
 import PluginHost from "../plugins/PluginHost";
 import { providerOf } from "../plugins/providing";
 

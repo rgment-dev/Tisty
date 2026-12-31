@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Thing } from "../plugins/opening";
+import type { Thing } from "../plugins/kept/things";
 import PluginWrote, { LINGERS } from "../plugins/PluginWrote";
 import { dismissed, told, toldDoc, useWrote } from "../plugins/wrote";
 

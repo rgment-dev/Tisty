@@ -10,8 +10,8 @@ import { type Grant, granted } from "../plugins/kept/grants";
 import type { Methods } from "../plugins/kept/method";
 import { COMMAND_METHOD } from "../plugins/kept/opened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
+import { wordsOf } from "../plugins/kept/saying";
 import { SHAPE_METHOD } from "../plugins/next/shaping";
-import { wordsOf } from "../plugins/saying";
 
 const nap = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const open: { close(): void }[] = [];

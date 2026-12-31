@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { kindsOf } from "./events";
-import { type Bridge, CALL_TIMEOUT_MS } from "./kept/bridge";
-import { commandsOf, offered } from "./kept/offered";
-import { openPlugins } from "./kept/opened";
+import type { Bridge } from "./kept/bridge";
+import { offered } from "./kept/offered";
 import { mayShare } from "./providing";
-import { STARTS_WITHIN_MS } from "./starting";
 import { writesOf } from "./writing";
 
 export const IDLE_MS = 60_000;
-// Short of what Rust waits, or its answer would come to nobody.
-export const OPENING_MS = STARTS_WITHIN_MS + CALL_TIMEOUT_MS;
 
 export const takesCaptures = (plugin: OpenPlugin): boolean =>
   (offered(plugin).captures ?? []).length > 0;
@@ -53,19 +49,6 @@ export const madeOf = (plugin: OpenPlugin): string =>
     plugin.hears ?? [],
     plugin.sleeps ?? false,
   ]);
-
-let waker: ((plugin: string) => void) | null = null;
-
-export function setWaker(next: ((plugin: string) => void) | null) {
-  waker = next;
-}
-
-/** Opens the page of a plugin that sleeps before it is asked for anything, or keeps it a while longer. */
-export const wake = (plugin: string): void => waker?.(plugin);
-
-export const wakeCommands = (): void => {
-  for (const id of new Set(commandsOf(openPlugins()).map(({ plugin }) => plugin.id))) wake(id);
-};
 
 /** When the page of a plugin was last at work, as `performance.now()` says it: now, while something of it is pending. */
 export type UsedAt = (plugin: string) => number;

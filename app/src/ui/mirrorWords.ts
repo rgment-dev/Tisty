@@ -1,6 +1,6 @@
 import type { MirrorOf } from "../api/pluginMirrors";
 import { fill, t } from "../locales";
-import type { FilePart } from "../plugins/next/types";
+import type { FilePart } from "../plugins/kept/types";
 import { plainToSee } from "./unseen";
 
 export const MIRROR_WAYS = {

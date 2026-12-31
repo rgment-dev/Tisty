@@ -25,11 +25,11 @@ import {
 } from "../api/pluginAccounts";
 import { pluginCall } from "../api/plugins";
 import { fill, perCount, t } from "../locales";
-import { reachSaid } from "../plugins/keeping";
 import { handOf } from "../plugins/kept/gesture";
+import { reachSaid } from "../plugins/kept/keeping";
+import { forgetNoes } from "../plugins/kept/noes";
+import type { SignedIn } from "../plugins/kept/types";
 import { network, SIGN_IN } from "../plugins/next/network";
-import type { SignedIn } from "../plugins/next/types";
-import { forgetNoes } from "../plugins/noes";
 import PluginAccounts from "../ui/PluginAccounts";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";

@@ -1,7 +1,7 @@
 import type { Grants } from "./kept/grants";
 import type { Method, Methods } from "./kept/method";
 import { BridgeRefusal } from "./kept/refusal";
-import type { Refusal } from "./next/types";
+import type { Refusal } from "./kept/types";
 
 // Asked again after these; any other refusal is an answer, and whoever asked gets it as it came.
 const PASSING: ReadonlySet<Refusal> = new Set<Refusal>(["busy", "failed", "stopped", "timeout"]);

@@ -1,5 +1,5 @@
 import { fill, t } from "../locales";
-import type { PlaceKind, PlaceState, PlaceUse } from "../plugins/next/types";
+import type { PlaceKind, PlaceState, PlaceUse } from "../plugins/kept/types";
 import { plainToSee } from "./unseen";
 
 const IN_A_FOLDER = {
