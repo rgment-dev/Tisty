@@ -378,12 +378,21 @@ fn what_the_window_is_told_has_exactly_these_fields() {
         .collect();
     keys.sort_unstable();
 
-    assert_eq!(
-        keys,
-        [
-            "lines", "name", "print", "script", "seconds", "ticket", "with"
-        ]
-    );
+    let mut expected = vec![
+        "lines", "name", "print", "script", "seconds", "ticket", "with",
+    ];
+    #[cfg(tisty_flag = "plugin_api_next")]
+    expected.extend([
+        "at",
+        "distro",
+        "input",
+        "leads",
+        "output",
+        "secretInInput",
+        "user",
+    ]);
+    expected.sort_unstable();
+    assert_eq!(keys, expected);
     let ran = Ran {
         code: Some(0),
         error: Body {

@@ -771,7 +771,8 @@ fn it_is_refused_with_no_leave_to_bring_or_a_place_not_given_for_it() {
     desk.leaves("One.md");
     let every_other = ["mirror.out", "docs.read", "files.read", "store.own"];
     let why = desk.asks(&holding(&every_other), brings(None)).unwrap_err();
-    assert!(matches!(why.why, Refused::Lacks(_)), "{why:?}");
+    assert_eq!(why.why, Refused::Denied);
+    assert_eq!(why.data.unwrap()["lacks"]["permission"], "mirror.in");
     let away = desk.asks(&holding(ONLY_IN), {
         let mut asked = brings(None);
         asked["mirrors"][0]["from"]["things"][0]["place"] = "another".into();
@@ -897,7 +898,8 @@ fn to_try_tells_no_file_to_who_may_not_read_there() {
         assert_eq!((done.changes.len(), done.more), (0, true), "{done:?}");
     }
     let done = tried(&["mirror.in", "docs.read", "files.read"], &["in", "read"]);
-    let told: Vec<_> = done.changes.iter().map(|one| json!(one)).collect();
+    let mut told: Vec<_> = done.changes.iter().map(|one| json!(one)).collect();
+    told.sort_by_key(|one| one["to"]["file"].to_string());
     let made = |file: &str| json!({ "of": null, "to": { "place": "notes", "file": file }, "does": "create" });
     assert_eq!(told, [made("Hers.md"), made("Theirs.md")]);
 }

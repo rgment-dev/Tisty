@@ -151,7 +151,13 @@ fn a_permission_only_part_of_a_call_needs_is_told_apart_from_what_it_always_need
     assert_eq!(said.may["docs.moveEntry"], ["tasks.write"]);
     assert_eq!(said.may["agents.getHook"], ["platform.wsl"]);
     assert!(!said.also.contains_key("docs.moveEntry"));
-    assert!(!said.may.contains_key("tasks.create"));
+    assert!(!said.may.contains_key("tasks.addNote"));
+
+    let rings = family::doors()
+        .next()
+        .map(|_| vec!["notices.show".to_owned()]);
+    assert_eq!(said.may.get("tasks.create"), rings.as_ref());
+    assert!(!said.also.contains_key("tasks.create"));
 }
 
 #[test]

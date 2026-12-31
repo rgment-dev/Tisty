@@ -274,11 +274,12 @@ fn a_move_nobody_pressed_for_tells_nothing_of_what_the_plugin_cannot_see() {
     assert_eq!(lab.leaves(moves(), &away(&other)), Err(Refused::Missing));
 
     let into = |at: ulid::Ulid| json!({ "ids": [one], "folder": at.to_string() });
-    let folder = lab.folder_of(&one).unwrap();
+    let folder = lab.mine();
     assert_eq!(lab.leaves(moves(), &into(folder)).unwrap().answer, alone.0);
     held(&lab.lent.session)
         .commit(Op::FolderArchive { id: folder })
         .unwrap();
+    assert!(held(&lab.lent.session).state.folder_away(folder));
     for at in [folder, ulid::Ulid::generate()] {
         assert_eq!(lab.leaves(moves(), &into(at)), Err(Refused::Missing));
     }
@@ -342,7 +343,7 @@ fn what_waits_goes_with_the_plugin_that_asked_for_it() {
 fn a_new_one_is_told_to_who_asked_for_it_once_the_person_makes_it() {
     let mut lab = adding(rules_room());
     proposing(&mut lab);
-    let text = "---\nagent: global/rule/tone.md\n---\n# Tone\n\nKind.\n";
+    let text = "---\nagent: global/rule/voice.md\n---\n# Voice\n\nKind.\n";
     let id = lab.left(Method::DocsCreate, &json!({ "text": text }));
     assert_eq!(lab.told(), 1);
 
@@ -368,6 +369,8 @@ fn one_over_several_is_told_as_stale_whichever_of_them_changed() {
     let second = applied(&mut room, "tone.md", "Kind.\n");
     let mut lab = organizing(room);
     proposing(&mut lab);
+    let docs = grant("docs.read", Reach::Root(Root::Agents));
+    lab.record.granted.push(docs);
     let both = json!({ "items": [
         fields(&first, json!({ "agent": "global/rule/voice.md" })),
         fields(&second, json!({ "agent": "global/rule/sound.md" })),
@@ -388,12 +391,17 @@ fn one_over_several_is_told_as_stale_whichever_of_them_changed() {
 fn a_new_one_that_runs_is_told_as_one_that_runs() {
     let mut lab = adding(rules_room());
     proposing(&mut lab);
-    let left = |agent: &str| {
-        let text = format!("---\nagent: {agent}\n---\n# One\n\n```sh\ntrue\n```\n");
-        notes(&lab, lab.left(Method::DocsCreate, &json!({ "text": text })))
+    let left = |text: &str| notes(&lab, lab.left(Method::DocsCreate, &json!({ "text": text })));
+    let when = Trigger {
+        event: Event::BeforeTool,
+        tools: Tools::Shell,
+        timeout: 20,
+        agents: vec!["claude-code".to_owned()],
     };
+    let hook = hook_doc("guard.sh", None, &when, "true\n").unwrap();
+    let rule = "---\nagent: global/rule/voice.md\n---\n```sh\ntrue\n```\n";
 
-    let (runs, obeyed) = (left("global/hook/guard.sh"), left("global/rule/tone.md"));
+    let (runs, obeyed) = (left(&hook), left(rule));
 
     assert_eq!((runs.len(), obeyed.len()), (1, 1));
     assert_ne!(runs, obeyed);

@@ -568,3 +568,13 @@ fn a_highest_number_nobody_can_read_never_stops_a_backup() {
 
     assert_eq!(numbers(&p), vec![6, 5, 4, 3, 2, 1]);
 }
+
+#[test]
+fn a_file_where_its_folder_should_be_is_not_taken_for_one_not_there_yet() {
+    let p = Place::new();
+    std::fs::write(p.root.path().join("trips"), "mine").unwrap();
+
+    assert!(on_disk(&p.root.path().join("trips/Trip.md")).is_err());
+    assert!(on_disk(&p.root.path().join("trips/2026/Trip.md")).is_err());
+    assert_eq!(on_disk(&p.root.path().join("none/Trip.md")).unwrap(), None);
+}

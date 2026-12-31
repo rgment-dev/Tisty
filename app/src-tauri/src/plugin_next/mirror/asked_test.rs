@@ -162,12 +162,14 @@ fn what_tisty_does_not_do_yet_is_never_taken_in_part() {
     assert_eq!(of("/cut", json!({ "lines": true })), Refused::Invalid);
     for one in [
         json!({ "own": "entry", "version": "v" }),
-        json!({ "place": "a", "file": "b.md" }),
+        json!({ "place": "a", "version": "v" }),
         json!({ "doc": DOC, "version": "v" }),
     ] {
         let from = json!({ "things": [one] });
         assert_eq!(of("/from", from), Refused::Unfit);
     }
+    let outside = json!({ "things": [{ "place": "a", "file": "b.md" }] });
+    assert_eq!(of("/from", outside), Refused::Invalid);
     let mut nowhere = plain();
     nowhere.as_object_mut().unwrap().remove("to");
     assert_eq!(asks(nowhere).unwrap_err().why, Refused::Invalid);
@@ -225,17 +227,17 @@ fn its_plugin_turns_the_files_and_says_where_a_long_one_is_cut() {
     assert_eq!(with(json!({ "lines": true })).unwrap(), Some(Cut::Lines));
     let at = Some(Cut::At("---".into()));
     assert_eq!(with(json!({ "separator": "---" })).unwrap(), at);
-    for odd in [
-        json!({ "lines": false }),
-        json!({ "separator": " " }),
-        json!({ "separator": "a\nb" }),
-    ] {
+    for odd in [json!({ "lines": false }), json!({ "separator": "a\nb" })] {
         assert_eq!(
             with(odd.clone()).unwrap_err().why,
             Refused::Invalid,
             "{odd}"
         );
     }
+    let mut blank = plain();
+    blank["shaped"] = json!(true);
+    blank["cut"] = json!({ "separator": " " });
+    assert!(serde_json::from_value::<MirrorAsked>(blank).is_err());
     let mut outside = json!({ "from": { "things": [{ "place": "chats" }] }, "way": "in" });
     outside["shaped"] = json!(true);
     outside["cut"] = json!({ "lines": true });
@@ -244,7 +246,7 @@ fn its_plugin_turns_the_files_and_says_where_a_long_one_is_cut() {
     for way in ["out", "in"] {
         let mut asking = plain();
         asking["shaped"] = json!(true);
-        asking["asks"] = json!({ way: true });
+        asking["asks"] = json!({ "out": way == "out", "in": way == "in" });
         assert_eq!(asks(asking).unwrap_err().why, Refused::Unfit);
     }
     let mut headed = plain();
@@ -318,7 +320,10 @@ fn what_comes_from_outside_goes_one_way_and_where_the_person_says() {
     invalid(with("way", json!("out")), "way");
     invalid(with("to", json!([{ "place": "inbox" }])), "to");
     invalid(with("cut", json!({ "lines": true })), "cut");
-    assert_eq!(with("shaped", json!(true)).why, Refused::Unfit);
+    let mut shaped = brings(json!([{ "place": "inbox" }]));
+    shaped["shaped"] = json!(true);
+    let shaped = asks(shaped).unwrap();
+    assert!(shaped.comes && !shaped.ways.out && shaped.shaped == Some(Cut::Nowhere));
     let why = asks(brings(json!([{ "place": "inbox" }, { "place": "inbox" }])));
     invalid(why.unwrap_err(), "from");
     let mixed = asks(brings(json!([{ "place": "inbox" }, { "doc": DOC }])));

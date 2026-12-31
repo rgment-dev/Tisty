@@ -481,8 +481,8 @@ fn a_folder_that_lost_all_it_had_is_not_told_as_one_that_is_away() {
 
     std::fs::remove_dir(&at).unwrap();
     let cards = told(&room, &record);
-    assert_eq!(stood(&cards), [MirrorState::NoPlace; 2]);
-    assert!(cards.iter().all(|one| one.said == said("noPlace")));
+    assert_eq!(stood(&cards), [MirrorState::NoPlace], "all of it at once");
+    assert_eq!(cards[0].said, said("noPlace"));
 }
 
 #[test]

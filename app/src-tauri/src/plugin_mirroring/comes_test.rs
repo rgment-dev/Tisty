@@ -314,10 +314,10 @@ fn a_key_comes_in_hidden_and_its_file_stays_as_it_is() {
 #[test]
 fn a_text_of_another_kind_is_a_block_under_its_name() {
     let shore = Shore::new();
-    shore.leaves("Data.json", "{ \"a\": \"```\" }\n");
+    shore.leaves("Data.json", "[\n```\n]\n");
     shore.goes_in();
     let body = &shore.bodies()[0];
-    assert_eq!(body, "# Data.json\n\n````json\n{ \"a\": \"```\" }\n````\n");
+    assert_eq!(body, "# Data.json\n\n````json\n[\n```\n]\n````\n");
     assert_eq!(shore.docs()[0].title.as_deref(), Some("Data.json"));
 }
 
@@ -426,8 +426,8 @@ fn a_header_that_makes_it_something_else_keeps_it_out() {
     let headed = |name: &str, said: &str| shore.leaves(name, format!("---\n{said}\n---\n\n# It\n"));
     headed("Day.md", "diary: on");
     headed("Ideas.md", "brainstorm: on");
-    headed("Mine.md", "kind: one.example/board");
-    headed("Theirs.md", "kind: other.example/board");
+    headed("Mine.md", "kind: one-example/board");
+    headed("Theirs.md", "kind: other-example/board");
     headed("Tied.md", &format!("with_task: {}", Ulid::generate()));
     headed("Twin.md", "translationKey: guide");
     assert_eq!(shore.acts_in(), [Act::Wait(Why::Barred); 6]);
@@ -642,7 +642,8 @@ fn letting_it_go_takes_none_of_its_files() {
     let told = mirror::let_go(&shore.home(), MACHINE, (&what, true), &roots, &|_| Ok(())).unwrap();
     assert_eq!(told, []);
     shore.sets(None);
-    shore.goes_in();
+    let ran = shore.ran(&|one| Some(only_in(one)), &|_, _| BTreeSet::new(), &|_| ());
+    assert!(matches!(ran, Ran::Nothing));
     assert_eq!(shore.outside(), before);
     assert_eq!(shore.bodies(), ["# One\n"]);
 }
@@ -729,7 +730,9 @@ fn a_mirror_that_goes_out_never_takes_a_file_that_came_in_for_its_own() {
     shore.commits(Op::DocRestore { id });
     shore.leaves("Trip.md", "# Trip\n\nIt goes on.\n");
     let told = shore.round_with(&both);
-    assert_eq!(whys(&told), [Why::Two], "the one that goes out");
+    let out = mirror_of(&other, "notes");
+    assert!(told.held.iter().all(|one| one.mirror == out));
+    assert_eq!(whys(&told), [Why::Two; 2], "both of the one that goes out");
     assert_eq!(acts(told), [Act::Bring]);
     assert_eq!(shore.body(id), "# Trip\n\nIt goes on.\n");
 }
