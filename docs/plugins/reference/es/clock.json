@@ -1,0 +1,125 @@
+{
+  "calls": {
+    "clock.set": {
+      "since": "1.1.0",
+      "does": "Pide a Tisty que despierte al plugin a una hora, una vez o de forma repetida, o que deje de hacerlo.",
+      "notes": [
+        "Cuando llega la hora, Tisty llama a `clock.rang`.",
+        "La persona ve la alarma en Configuración y puede apagarla ahí. Desde entonces, pedirla con ese nombre responde `declined`, y solo la persona puede volver a encenderla.",
+        "Solo una página abierta puede poner la primera alarma. Un plugin cuya página no se abre por otro motivo necesita `\"awake\": true` en su manifiesto.",
+        "Entre todas, las alarmas de un plugin lo despiertan una cantidad limitada de veces al día. Lo que no entra llega una sola vez al día siguiente."
+      ],
+      "params": {
+        "alarm": "Nombre que el plugin le da a la alarma, como la persona lo lee en Configuración. Si se repite, reemplaza a la anterior.",
+        "when": "Cuándo despertar al plugin, o `null` para detenerla."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `clock.own`.",
+        "invalid": "La hora ya pasó y no se repite, o un parámetro falta, sobra o no está bien formado.",
+        "unfit": "Se repite con más frecuencia que cada 15 minutos.",
+        "full": "El plugin tiene demasiadas alarmas."
+      }
+    },
+    "clock.list": {
+      "since": "1.1.0",
+      "does": "Lista las alarmas que pidió el plugin.",
+      "notes": [
+        "Solo las suyas. No incluye una que ya sonó y no se repite. Sí incluye la que la persona apagó."
+      ],
+      "params": {},
+      "errors": {
+        "denied": "El plugin no tiene el permiso `clock.own`.",
+        "invalid": "Un parámetro falta, sobra o no está bien formado."
+      }
+    },
+    "clock.rang": {
+      "since": "1.1.0",
+      "does": "Avisa al plugin que llegó una hora que pidió.",
+      "notes": [
+        "Si no hay ninguna página abierta, Tisty abre la página en segundo plano.",
+        "Lo que venció con Tisty cerrado llega al abrirlo.",
+        "Si ninguna página pudo recibirla, Tisty vuelve a llamar en unos minutos."
+      ],
+      "params": {
+        "alarm": "Nombre de la alarma, como se indicó en `clock.set`.",
+        "at": "Hora para la que estaba programada, en la hora local de la persona.",
+        "late": "`true` si llega más de un minuto después de su hora, porque Tisty estaba cerrado o el equipo suspendido. Aunque hayan pasado varias, llega una sola vez."
+      }
+    }
+  },
+  "types": {
+    "ClockSetArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `clock.set`.",
+      "fields": {
+        "alarm": "Nombre que el plugin le da a la alarma.",
+        "when": "Cuándo despertar al plugin, o `null` para detenerla."
+      }
+    },
+    "ClockListArgs": {
+      "since": "1.1.0",
+      "is": "`clock.list` no lleva parámetros."
+    },
+    "ClockRangArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `clock.rang`.",
+      "fields": {
+        "alarm": "Nombre de la alarma, como se indicó en `clock.set`.",
+        "at": "Hora para la que estaba programada, en la hora local de la persona.",
+        "late": "`true` si llega más de un minuto después de su hora."
+      }
+    },
+    "ClockWhen": {
+      "since": "1.1.0",
+      "is": "Cuándo despertar al plugin.",
+      "fields": {
+        "at": "Hora local de la persona, como `2026-12-21T09:30`. Un día sin hora es su primer minuto.",
+        "every": "Cada cuánto se repite a partir de entonces. Si se omite, ocurre una sola vez."
+      }
+    },
+    "ClockEvery": {
+      "since": "1.1.0",
+      "is": "Cada cuánto despertar al plugin.",
+      "fields": {
+        "count": "Cantidad de unidades entre una vez y la siguiente.",
+        "unit": "Unidad de tiempo."
+      }
+    },
+    "ClockUnit": {
+      "since": "1.1.0",
+      "is": "Una duración.",
+      "values": {
+        "minute": "Un minuto.",
+        "hour": "Una hora.",
+        "day": "Un día, aunque esa noche cambie la hora.",
+        "week": "Una semana.",
+        "month": "Un mes. Si un mes no tiene ese día, se usa el último."
+      }
+    },
+    "ClockAlarm": {
+      "since": "1.1.0",
+      "is": "Una alarma del plugin.",
+      "fields": {
+        "alarm": "Nombre de la alarma, como se indicó en `clock.set`.",
+        "every": "Cada cuánto despierta al plugin, o `null` si es una sola vez.",
+        "next": "Cuándo despierta al plugin la próxima vez, como `2026-12-21T09:30`, en la hora local de la persona. Es `null` mientras está apagada.",
+        "off": "`true` si la persona la apagó en Configuración. Solo ella puede volver a encenderla."
+      }
+    },
+    "ListOfClockAlarm": {
+      "since": "1.1.0",
+      "is": "Las alarmas del plugin.",
+      "fields": {
+        "items": "Sus alarmas.",
+        "next": "Siempre es `null`: la llamada devuelve todas las alarmas."
+      }
+    },
+    "Opened": {
+      "since": "1.1.0",
+      "is": "Resultado de una llamada que solo indica cómo terminó. Nunca dice qué vio la persona.",
+      "fields": {
+        "answer": "Cómo terminó."
+      }
+    }
+  }
+}

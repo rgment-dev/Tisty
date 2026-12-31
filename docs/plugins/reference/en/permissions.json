@@ -49,5 +49,9 @@
   "tasks.close": {
     "since": "1.1.0",
     "said": "Complete tasks and open them again."
+  },
+  "clock.own": {
+    "since": "1.1.0",
+    "said": "Set a time at which Tisty wakes the plugin up."
   }
 }

@@ -50,7 +50,7 @@ export const TOPICS = [
   },
   {
     page: { en: "api-events", es: "api-eventos" },
-    areas: ["command", "capture", "events", "look", "ping"],
+    areas: ["command", "capture", "events", "clock", "look", "ping"],
     title: { en: "Commands and events", es: "Comandos y eventos" },
     is: { en: "Calls Tisty makes to the plugin when the person runs a command, captures a text or something changes.", es: "Llamadas que Tisty hace al plugin cuando la persona ejecuta un comando, captura un texto o algo cambia." }
   },
@@ -146,6 +146,9 @@ export const LABELS = {
 };
 
 export const LIMITS = {
+  alarmsMost: { en: "Alarms at most", es: "Máximo de alarmas" },
+  minutesApart: { en: "Minimum minutes between two rings of an alarm", es: "Minutos mínimos entre dos avisos de una alarma" },
+  ringsADay: { en: "Rings a day, of all the alarms", es: "Avisos al día, entre todas las alarmas" },
   runningAtOnce: { en: "Calls of the plugin running at the same time, of any kind", es: "Llamadas del plugin en curso al mismo tiempo, de cualquier tipo" },
   timeoutMs: { en: "Time to respond", es: "Tiempo para responder" },
   callsAtOnce: { en: "Calls of this kind at the same time", es: "Llamadas de este tipo al mismo tiempo" },
