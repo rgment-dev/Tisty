@@ -568,7 +568,7 @@ fn letting_it_go_takes_none_of_its_files() {
         place: None,
     };
     let roots = BTreeMap::from([(FROM.to_owned(), shore.shown())]);
-    let told = mirror::let_go(&shore.home(), MACHINE, &what, true, &roots).unwrap();
+    let told = mirror::let_go(&shore.home(), MACHINE, (&what, true), &roots, &|_| Ok(())).unwrap();
     assert_eq!(told, []);
     shore.sets(None);
     shore.goes_in();
