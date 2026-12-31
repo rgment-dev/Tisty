@@ -425,7 +425,10 @@ export type ShapeInto =
 
 /** What a piece turned into. */
 export interface Shaped {
-  /** Each one, in order. Those with the same key are put together. Into a file, one alone. */
+  /**
+   * Each one, in order. Those with the same key are put together. Into a file, one alone, with no
+   * key and no fields.
+   */
   readonly items: readonly ShapedOne[];
 }
 

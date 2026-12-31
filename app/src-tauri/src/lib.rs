@@ -102,6 +102,7 @@ mod plugin_synced;
 mod plugin_talked;
 mod plugin_tasks;
 mod plugin_trees;
+mod plugin_turns;
 mod plugin_undo;
 mod plugin_watch;
 mod plugin_went;

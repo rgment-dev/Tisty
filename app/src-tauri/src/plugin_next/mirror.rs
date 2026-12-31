@@ -20,6 +20,7 @@ pub mod here;
 pub mod kept;
 mod list;
 pub mod setting;
+pub mod shape;
 
 pub(crate) use asked::needs;
 

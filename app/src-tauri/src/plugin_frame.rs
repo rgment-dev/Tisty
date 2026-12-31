@@ -523,6 +523,7 @@ pub fn hearing(building: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wr
     let building = building
         .manage(crate::plugin_next::clock::Clock::default())
         .manage(crate::plugin_next::live::Watches::default())
+        .manage(crate::plugin_next::mirror::shape::Shapes::default())
         // A window that loads again left behind every page that watched from it.
         .on_page_load(|webview, load| {
             if load.event() == tauri::webview::PageLoadEvent::Started {

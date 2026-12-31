@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, HashMap};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -12,6 +11,7 @@ use tisty_plugin::record::Installed;
 
 use crate::plugin_bridge::Approved;
 use crate::plugin_open::Opened;
+use crate::plugin_turns::{Turns, Unanswered};
 use crate::to_window::ToWindow;
 use crate::{Answer, Refusal, Session, held};
 
@@ -89,7 +89,7 @@ pub struct Handed {
 pub struct Captures {
     // None until the plugins are read for the first time.
     modes: Mutex<Option<Vec<Modes>>>,
-    waiting: Mutex<HashMap<String, Sender<Ended>>>,
+    waiting: Turns<Ended>,
     // By plugin, the last words handed to it and not seen written yet.
     last: Mutex<HashMap<String, String>>,
 }
@@ -173,23 +173,6 @@ impl Captures {
             })
     }
 
-    fn began(&self) -> (String, Receiver<Ended>) {
-        let ticket = ulid::Ulid::generate().to_string();
-        let (told, ended) = channel();
-        self.waiting
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(ticket.clone(), told);
-        (ticket, ended)
-    }
-
-    fn done(&self, ticket: &str) -> Option<Sender<Ended>> {
-        self.waiting
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(ticket)
-    }
-
     /// Hands the words over and waits for them to be kept: whatever else happens, whoever wrote them still has them.
     pub fn deliver(
         &self,
@@ -201,33 +184,27 @@ impl Captures {
         hand: impl FnOnce(Handed) -> bool,
     ) -> Answer<()> {
         self.admitted(approved, plugin, mode, text)?;
-        let (ticket, ended) = self.began();
         self.last
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .insert(plugin.to_owned(), text.to_owned());
-        let sent = hand(Handed {
-            ticket: ticket.clone(),
-            plugin: plugin.to_owned(),
-            mode: mode.to_owned(),
-            text: text.to_owned(),
+        let said = self.waiting.wait(plugin, within, |ticket| {
+            hand(Handed {
+                ticket,
+                plugin: plugin.to_owned(),
+                mode: mode.to_owned(),
+                text: text.to_owned(),
+            })
         });
-        let said = match sent {
-            true => ended.recv_timeout(within),
-            false => Ok(Ended::Off),
-        };
-        self.done(&ticket);
         match said {
             Ok(Ended::Kept) => Ok(()),
             Ok(Ended::Refused(why)) => Err(match reason(&why) {
                 Some(why) => Refusal::about("captureSaid", why.to_owned()),
                 None => Refusal::of("captureFailed"),
             }),
-            Ok(Ended::Off) => Err(Refusal::of("captureOff")),
-            Ok(Ended::Failed) | Err(RecvTimeoutError::Disconnected) => {
-                Err(Refusal::of("captureFailed"))
-            }
-            Ok(Ended::Slow) | Err(RecvTimeoutError::Timeout) => Err(Refusal::of("captureSlow")),
+            Ok(Ended::Off) | Err(Unanswered::Away) => Err(Refusal::of("captureOff")),
+            Ok(Ended::Failed) => Err(Refusal::of("captureFailed")),
+            Ok(Ended::Slow) | Err(Unanswered::Late) => Err(Refusal::of("captureSlow")),
         }
     }
 
@@ -247,9 +224,7 @@ impl Captures {
     }
 
     pub fn answered(&self, ticket: &str, said: Ended) {
-        if let Some(waiting) = self.done(ticket) {
-            let _ = waiting.send(said);
-        }
+        self.waiting.answered(None, ticket, said);
     }
 }
 
