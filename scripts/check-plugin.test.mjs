@@ -2266,6 +2266,23 @@ test("the kit of the next minor", async (t) => {
     ]);
   });
 
+  await t.test("what is typed right after letting go of a draft, with its last words still on their way, is held in another", async () => {
+    const [{ draftFor }, { bridge }] = await inPage("draft.ts");
+    let drafts = 0;
+    bridge.answer = async (method, { draft }) => {
+      await new Promise((done) => setTimeout(done, 5));
+      return method === "drafts.hold" ? { draft: draft ?? `d${++drafts}` } : { answer: "done" };
+    };
+    const draft = draftFor({ kind: "demo/note" });
+    const typed = [draft.hold("a")];
+    await eventually(() => bridge.calls.length === 1, "the first is on its way");
+    const dropping = draft.drop();
+    typed.push(draft.hold("b"));
+    await Promise.all([dropping, ...typed]);
+    const to = { kind: "demo/note" };
+    assert.deepEqual(bridge.calls.slice(-2), [["drafts.drop", { draft: "d1" }], ["drafts.hold", { to, text: "b" }]]);
+  });
+
   await t.test("a draft that is gone already is let go of, and what is typed meanwhile goes in another", async () => {
     const [{ draftFor }, { bridge, Refused }] = await inPage("draft.ts");
     let why = "missing";
