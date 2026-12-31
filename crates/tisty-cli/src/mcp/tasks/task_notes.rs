@@ -2,27 +2,14 @@ use serde_json::{Value, json};
 use tisty_core::model::{Task, TaskId};
 use tisty_core::{Paths, State, Store};
 
-use super::super::jsonrpc::{speaking_through, told};
+use super::super::jsonrpc::told;
+pub(in crate::mcp) use super::super::kept::hands::assistant;
+pub(in crate::mcp) use super::super::kept::naming_tasks::task_named;
 use super::super::{Refused, hitch};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
-use tisty_core::api::mcp::agent;
 use tisty_core::api::tasks::assistant_notes;
 use tisty_core::api::tasks::task_docs;
-
-// The door turns a task's file away before any tool runs, so its page is named here by the task's id.
-pub(in crate::mcp) fn task_named(state: &State, which: &str) -> Option<TaskId> {
-    which
-        .parse::<TaskId>()
-        .ok()
-        .filter(|id| state.tasks.get(id).is_some_and(|one| !one.hidden))
-}
-
-pub(in crate::mcp) fn assistant() -> String {
-    speaking_through()
-        .map(|client| agent::client_named(&client))
-        .unwrap_or_else(|| "assistant".to_string())
-}
 
 pub(in crate::mcp) fn noted_on_page(
     paths: &Paths,

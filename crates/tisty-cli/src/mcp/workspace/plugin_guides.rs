@@ -12,18 +12,8 @@ use tisty_plugin::package::{Package, sha256};
 use tisty_plugin::record::{Installed, RECORDS};
 
 use super::super::jsonrpc::said_alone;
+pub(crate) use super::super::kept::community::{community_on, community_said};
 use super::catalogue::{SECTIONED_PAST, size};
-
-// Off unless the person turned on community plugins on this computer, in Settings › Plugins.
-pub(crate) fn community_on(paths: &Paths) -> bool {
-    community_said(paths) == Some(true)
-}
-
-/// The same, or none when the settings do not read now.
-pub(crate) fn community_said(paths: &Paths) -> Option<bool> {
-    let config = tisty_core::Config::load(&paths.config_file()).ok()?;
-    Some(config.is_some_and(|config| config.community_plugins()))
-}
 
 // What the window opens offers a guide: a plugin removed, let in by no switch, turned off, stopped for failing, withdrawn, or
 // waiting for the person to answer its new version offers none. Marks that do not read could hide any of these, so then none does.

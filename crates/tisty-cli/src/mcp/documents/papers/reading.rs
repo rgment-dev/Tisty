@@ -7,6 +7,7 @@ use tisty_core::{Paths, State, Store};
 use super::super::super::asked::strings;
 use super::super::super::asked::text;
 use super::super::super::jsonrpc::{mirrored, told};
+pub(in crate::mcp) use super::super::super::kept::sights::in_sight;
 use super::super::super::mistaken::{no_document_by_that_id, no_document_called};
 use super::super::super::{
     A_GIST_IN_A_LINE, A_SUMMARY_IN_A_LIST, NEWEST_SHOWN, Part, Refused, Spot, card_alone,
@@ -21,18 +22,6 @@ use tisty_core::api::syncing::agents;
 use tisty_core::api::tasks::stages;
 use tisty_core::api::tasks::task_docs;
 use tisty_core::api::tasks::task_front;
-
-// A task the person put out of sight keeps its words out of sight too, as `read` does.
-pub(in crate::mcp) fn in_sight(
-    state: &State,
-    kept: &tisty_core::model::Kept,
-    which: &str,
-) -> Result<(), Refused> {
-    match state.doc_in_sight(kept) {
-        true => Ok(()),
-        false => Err(Refused::Missing(no_document_called(state, which))),
-    }
-}
 
 pub(in crate::mcp) fn export_doc(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     if let Some(task) = text(args, "task") {

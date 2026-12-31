@@ -21,6 +21,7 @@ use tisty_core::{Paths, State, Store};
 
 use super::super::Refused;
 use super::super::asked::text;
+pub(in crate::mcp) use super::super::kept::prints::same_print;
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::links::links;
@@ -29,17 +30,6 @@ use tisty_core::api::mcp::agent;
 use tisty_core::api::tasks::task_docs;
 
 pub(in crate::mcp) const FOLDERS_AT_MOST: usize = 64;
-
-pub(in crate::mcp) const PRINT_SHORTEST: usize = 12;
-
-pub(in crate::mcp) fn same_print(said: &str, now: &str) -> bool {
-    let said = said.trim();
-    said == now
-        || (said.len() >= PRINT_SHORTEST
-            && said.len() < now.len()
-            && said.bytes().all(|one| one.is_ascii_hexdigit())
-            && now.starts_with(&said.to_ascii_lowercase()))
-}
 
 pub(in crate::mcp) fn widened_print(paths: &Paths, which: &str, said: &str) -> String {
     let said = said.trim();

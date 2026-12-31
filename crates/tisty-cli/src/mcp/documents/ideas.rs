@@ -7,41 +7,19 @@ use tisty_core::{Op, Paths, State, Store};
 
 use super::super::asked::text;
 use super::super::jsonrpc::{speaking_through, told};
+use super::super::kept::sights::{KEPT_FROM_AGENTS, NO_SHEET_YET, RESERVED, kept_from_agents};
+pub(in crate::mcp) use super::super::kept::sights::{
+    is_sheet, no_ideas_in_sight as none_in_sight, reserved,
+};
 use super::super::{Refused, UNSETTLED, doc_named, hitch, opened, retold, wrote};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::history;
-use tisty_core::api::documents::policy::{self, Sight};
 
 const IDEAS_AT_ONCE: usize = 50;
 
 pub(in crate::mcp) fn sheet<'a>(paths: &Paths, state: &'a State) -> Option<(&'a Kept, String)> {
     brainstorm::said_sheet(&paths.docs(), state)
-}
-
-/// `doc: "Ideas"` names the person's sheet whatever title it carries, never a document titled so.
-pub(in crate::mcp) const RESERVED: &str = "Ideas";
-
-pub(in crate::mcp) fn reserved(said: &str) -> bool {
-    tisty_core::text::folded(said.trim()) == tisty_core::text::folded(RESERVED)
-}
-
-pub(in crate::mcp) const NO_SHEET_YET: &str = "The person has no Ideas sheet yet: the first `doc_edit` \
-    (`mode: \"append\"`, `doc: \"Ideas\"`) makes it, in no folder, and jots the ideas on it.";
-
-const KEPT_FROM_AGENTS: &str = "The person keeps Ideas from agents: none reads it, adds to it or \
-    makes another. Tell them the ideas here, and they jot the ones they want.";
-
-/// Said whether there is a sheet or not, so a sheet out of sight is neither given away nor made twice.
-fn kept_from_agents(state: &State) -> bool {
-    policy::agents_see(state, policy::IDEAS) != Sight::Shown
-}
-
-pub(in crate::mcp) fn none_in_sight(state: &State) -> &'static str {
-    match kept_from_agents(state) {
-        true => KEPT_FROM_AGENTS,
-        false => NO_SHEET_YET,
-    }
 }
 
 fn may_be_made(state: &State) -> Result<(), Refused> {
@@ -217,10 +195,6 @@ pub(in crate::mcp) fn nothing_but_ideas(state: &State, file: &str) -> Refused {
          subject belongs to. Nothing was copied.",
         doc_named(state, file)
     ))
-}
-
-pub(in crate::mcp) fn is_sheet(body: &str) -> bool {
-    tisty_markdown::front::brainstorm(body)
 }
 
 pub(in crate::mcp) fn glance(paths: &Paths, state: &State) -> Option<(String, Value)> {

@@ -3,11 +3,14 @@ use std::sync::Mutex;
 
 use serde_json::{Value, json};
 use tisty_core::Paths;
-
-use super::super::asked::text;
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::tasks::task_docs;
+
+use super::asked::text;
+use super::mistaken::named_document;
+use super::naming_tasks::task_named;
+use super::read_as;
 
 // One server can carry several conversations, so a print is lent only while the read is fresh.
 static HELD: Mutex<BTreeMap<String, Held>> = Mutex::new(BTreeMap::new());
@@ -61,7 +64,7 @@ pub(in crate::mcp) fn filled(paths: &Paths, name: &str, mut args: Value) -> Valu
             })
         {
             args["print"] = json!(print);
-            super::super::read_as::note(
+            read_as::note(
                 "no `print` as the one of your last whole read of the task's page, untouched since"
                     .into(),
             );
@@ -79,7 +82,7 @@ pub(in crate::mcp) fn filled(paths: &Paths, name: &str, mut args: Value) -> Valu
     }
     if now_of(paths, &doc).as_deref() == Some(held.print.as_str()) {
         args["print"] = json!(held.print);
-        super::super::read_as::note(
+        read_as::note(
             "no `print` as the one of your last whole read or write, untouched since".into(),
         );
     }
@@ -145,7 +148,7 @@ fn moved_before(doc: &str) -> bool {
 pub(in crate::mcp) fn moved_under(doc: &str, print: &str) -> bool {
     HELD.lock().ok().is_some_and(|all| {
         all.get(doc)
-            .is_some_and(|held| held.moved && super::super::papers::same_print(print, &held.print))
+            .is_some_and(|held| held.moved && same_print(print, &held.print))
     })
 }
 
@@ -195,7 +198,7 @@ fn now_of(paths: &Paths, doc: &str) -> Option<String> {
 
 fn body_of(paths: &Paths, doc: &str) -> Option<String> {
     let (state, _) = super::super::opened(paths).ok()?;
-    let kept = super::super::mistaken::named_document(&state, doc)?;
+    let kept = named_document(&state, doc)?;
     docs::read(&paths.docs(), &kept.file).ok()
 }
 
@@ -206,7 +209,7 @@ fn digest(name: &str, args: &Value) -> bool {
 // A digest names the task, and the notes it replaces are on the page that task writes in.
 fn task_page(paths: &Paths, task: &str) -> Option<(String, String)> {
     let (state, _) = super::super::opened(paths).ok()?;
-    let id = super::super::task_notes::task_named(&state, task)?;
+    let id = task_named(&state, task)?;
     let owner = task_docs::owner(&state, id);
     let file = task_docs::of(&state, owner)?.file.clone();
     let body = docs::read(&paths.docs(), &file).ok()?;
@@ -310,4 +313,15 @@ fn unread(spans: &[(usize, usize)], lines: usize) -> Vec<(usize, usize)> {
     gaps.retain(|(from, _)| *from <= lines);
     gaps.iter_mut().for_each(|gap| gap.1 = gap.1.min(lines));
     gaps
+}
+
+const PRINT_SHORTEST: usize = 12;
+
+pub(in crate::mcp) fn same_print(said: &str, now: &str) -> bool {
+    let said = said.trim();
+    said == now
+        || (said.len() >= PRINT_SHORTEST
+            && said.len() < now.len()
+            && said.bytes().all(|one| one.is_ascii_hexdigit())
+            && now.starts_with(&said.to_ascii_lowercase()))
 }

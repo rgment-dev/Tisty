@@ -96,9 +96,7 @@ use std::process::ExitCode;
 
 use serde_json::{Value, json};
 use tisty_core::{
-    Paths, State, Store,
-    model::FOLDER_NAME_AT_MOST,
-    order,
+    Paths, State, Store, order,
     witness::{self, Fact},
 };
 

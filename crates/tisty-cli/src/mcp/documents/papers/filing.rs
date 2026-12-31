@@ -7,10 +7,11 @@ use ulid::Ulid;
 
 use super::super::super::asked::text;
 use super::super::super::jsonrpc::told;
+pub(in crate::mcp) use super::super::super::kept::sights::{FolderAsked, folder_asked};
 use super::super::super::mistaken::no_document_called;
 use super::super::super::{
-    FOLDER_NAME_AT_MOST, Refused, as_path, doc_named, doc_titled, folder_named, hitch, holder,
-    named_all, named_doc, opened, trail, up_named,
+    Refused, as_path, doc_named, doc_titled, folder_named, hitch, holder, named_all, named_doc,
+    opened, trail, up_named,
 };
 use tisty_core::api::documents::places;
 
@@ -349,43 +350,6 @@ pub(in crate::mcp) fn file_doc(paths: &Paths, args: &Value) -> Result<Value, Ref
             "left": already,
         }),
     ))
-}
-
-pub(in crate::mcp) struct FolderAsked {
-    pub(in crate::mcp) under: Option<String>,
-    pub(in crate::mcp) name: String,
-}
-
-// The door reads `name` through this same function, so it judges the folder the tool will touch.
-pub(in crate::mcp) fn folder_asked(args: &Value) -> Result<FolderAsked, Refused> {
-    let Some(said) = text(args, "name") else {
-        return Err(Refused::Tool("a folder needs a `name`.".into()));
-    };
-    let steps: Vec<&str> = said
-        .split('/')
-        .map(str::trim)
-        .filter(|one| !one.is_empty())
-        .collect();
-    let under = match steps.len() > 1 {
-        true => Some(steps[..steps.len() - 1].join(" / ")),
-        false => None,
-    };
-    let Some(said) = steps.last().map(|one| (*one).to_string()) else {
-        return Err(Refused::Tool(
-            "a folder needs a `name` with something in it.".into(),
-        ));
-    };
-    let name = tisty_core::text::plainly(&said);
-    if name.chars().count() > FOLDER_NAME_AT_MOST {
-        return Err(Refused::Tool(format!(
-            "a folder name is at most {FOLDER_NAME_AT_MOST} characters, and {name:?} is longer. \
-             It has to fit a rail on screen: name it in a word or two."
-        )));
-    }
-    if name.is_empty() {
-        return Err(Refused::Tool("a folder needs a `name`.".into()));
-    }
-    Ok(FolderAsked { under, name })
 }
 
 pub(in crate::mcp) fn folder(paths: &Paths, args: &Value) -> Result<Value, Refused> {
