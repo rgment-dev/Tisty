@@ -48,9 +48,14 @@ import type {
 import type {
   FileAdded,
   FileRead,
+  FileSetAside,
   FilesAddArgs,
   FilesListArgs,
+  FilesListAsideArgs,
+  FilesPutBackArgs,
   FilesReadArgs,
+  FilesSetAsideArgs,
+  ListOfAsideCard,
   ListOfFileCard,
 } from "./files";
 import type {
@@ -101,9 +106,12 @@ import type {
 } from "./processes";
 import type {
   ListOfReviewCard,
+  ReviewOpened,
+  ReviewOutcome,
   ReviewsDropArgs,
   ReviewsListArgs,
   ReviewsOpenArgs,
+  ReviewsOutcomeArgs,
   ReviewsProposeArgs,
 } from "./reviews";
 import type { Opened, Settled } from "./shared";
@@ -359,33 +367,53 @@ export interface TistyMethods
    */
   "docs.createFolder": { args: DocsCreateFolderArgs; value: Settled };
   /**
-   * Keeps a version of a document. The person sees what is kept in Settings, and may delete it
-   * there. Permission `history.keep` (minimal). Since 1.1.
+   * Keeps a version of a document or of a file of a place. The person sees what is kept of a
+   * document in Settings, and may delete it there. A plugin that may not read the document is not
+   * told which version it is, and names none. That of a file of a place chosen for good stays on
+   * this computer, with those Tisty keeps each time it writes over it: 20 of them, and 20 more with
+   * a name. For it, history.keep is asked for with no folder and history.read beside it, and when
+   * is only now. Permission `history.keep` (minimal). Part of it needs `history.read` (risky) and
+   * `docs.read` (minimal) and `files.read` (risky) and `mirror.in` (risky) too. Since 1.1.
    */
   "history.keep": { args: HistoryKeepArgs; value: Settled };
   /**
-   * Lists the versions there are of a document, the latest first. It needs what reading the
-   * document needs. Of one of a type kept apart, as the diary, only with docs.private for it.
-   * Permission `history.read` (risky). Since 1.1.
+   * Lists the versions there are of a document or of a file of a place, the latest first. It needs
+   * what reading it needs. Of one of a type kept apart, only with docs.private for that type. Of a
+   * file of a place chosen for good, those Tisty kept each time it wrote over it, which stay on
+   * this computer. With mirror.in and no files.read, only of a file that a mirror of the plugin
+   * keeps now. None that came from a document whose history it may not see. Those left out are not
+   * told of. Versions that read the same once their passwords and keys are covered are told as one.
+   * They are given though the place does not open now; with none to give, it is refused by what
+   * keeps the place from opening. Those of a file cannot be watched. Permission `history.read`
+   * (risky). Part of it needs `docs.read` (minimal) and `files.read` (risky) and `mirror.in`
+   * (risky) too. Since 1.1.
    */
   "history.list": { args: HistoryListArgs; value: ListOfVersionCard };
   /**
-   * Reads what a document said in one of its versions. It needs what reading the document needs.
-   * Passwords and keys come covered. Permission `history.read` (risky). Part of it needs
-   * `secrets.pass` (critical) too. Since 1.1.
+   * Reads what a document or a file of a place said in one of its versions. It needs what reading
+   * it needs. Passwords and keys come covered. Permission `history.read` (risky). Part of it needs
+   * `docs.read` (minimal) and `files.read` (risky) and `mirror.in` (risky) and `secrets.pass`
+   * (critical) too. Since 1.1.
    */
   "history.get": { args: HistoryGetArgs; value: ThingRead };
   /**
-   * Tells how two documents, versions or texts differ, line by line. Documents, versions of them or
-   * loose words, in any mix. It needs what reading each of them needs. No permission. Part of it
-   * needs `history.read` (risky) and `docs.read` (minimal) and `secrets.pass` (critical) too. Since
-   * 1.1.
+   * Tells how two documents, files, versions or texts differ, line by line. Documents, files of a
+   * place, versions of them, what is proposed or loose words, in any mix. It needs what reading
+   * each of them needs; something proposed, that the plugin proposed it itself or reviews.read. All
+   * but loose words are compared with their passwords and keys covered, so one that changed is not
+   * told. No permission. Part of it needs `history.read` (risky) and `docs.read` (minimal) and
+   * `files.read` (risky) and `mirror.in` (risky) and `reviews.propose` (minimal) and `reviews.read`
+   * (medium) and `secrets.pass` (critical) too. Since 1.1.
    */
   "history.compare": { args: HistoryCompareArgs; value: Compared };
   /**
-   * Proposes to go back to a version of a document. It needs what reading the document needs. Tisty
-   * shows the person how they differ, and they decide. What it says now is kept as one more
-   * version. Permission `history.restore` (medium). Since 1.1.
+   * Proposes to go back to a version of a document or of a file of a place. It needs what reading
+   * it needs. Tisty shows the person how they differ, and they decide. What it says now is kept as
+   * one more version. A file needs history.read too, and has to be of a place chosen for good to
+   * write in it, and mirror.obeyed or mirror.runnable is asked for when another program obeys it or
+   * runs it. Permission `history.restore` (medium). Part of it needs `history.read` (risky) and
+   * `docs.read` (minimal) and `files.read` (risky) and `mirror.in` (risky) and `mirror.out`
+   * (critical) and `mirror.obeyed` (critical) and `mirror.runnable` (critical) too. Since 1.1.
    */
   "history.restore": { args: HistoryRestoreArgs; value: Settled };
   /**
@@ -451,6 +479,32 @@ export interface TistyMethods
    */
   "mirror.drop": { args: MirrorDropArgs; value: Settled };
   /**
+   * Takes out of a file a line or an item of a list the person wrote, and keeps it to give it back.
+   * The person is always asked first, over the exact change. Nothing else in the file changes, its
+   * comments included. The piece is kept on this computer alone, where no plugin reads it, and the
+   * person can give it back in Settings even without the plugin. It needs mirror.runnable for a
+   * file another program runs and for its settings, or mirror.obeyed for a text it obeys. What a
+   * mirror of Tisty put there is taken away with mirror.drop. Permission `mirror.obeyed` (critical)
+   * or `mirror.runnable` (critical). Since 1.1.
+   */
+  "files.setAside": { args: FilesSetAsideArgs; value: FileSetAside };
+  /**
+   * Gives back to its file a piece that files.setAside took out. The person is always asked first,
+   * over the exact change. When nothing else wrote in the file, it is left byte by byte as it was.
+   * When its place changed, they see where the piece would go now. When the file says it again
+   * already, nobody is asked, nothing is written, and it is set aside no more. It needs the
+   * permission setting it aside needed. Permission `mirror.obeyed` (critical) or `mirror.runnable`
+   * (critical). Since 1.1.
+   */
+  "files.putBack": { args: FilesPutBackArgs; value: Settled };
+  /**
+   * Lists the pieces the plugin set aside on this computer that are not back yet. Only its own, the
+   * oldest first, in pages. What each one says comes only with files.read and in a place the person
+   * lets the plugin read. Permission `mirror.obeyed` (critical) or `mirror.runnable` (critical).
+   * Part of it needs `files.read` (risky) too. Since 1.1.
+   */
+  "files.listAside": { args: FilesListAsideArgs; value: ListOfAsideCard };
+  /**
    * Asks the person for an address the plugin may connect to. They write it, or take the one
    * proposed, and see it whole. Out on the internet it is https and needs network.site. This
    * computer or their own network needs network.local, and may be http. Where it leads is looked at
@@ -476,17 +530,28 @@ export interface TistyMethods
    */
   "reviews.propose": { args: ReviewsProposeArgs; value: Settled };
   /**
-   * Lists what waits for the person to decide. Only of what the plugin may read, the newest first.
-   * What it proposed itself comes too, and what is out of its reach is neither told nor counted.
-   * Permission `reviews.read` (medium). Since 1.1.
+   * Lists what waits for the person to decide. The newest first. With reviews.read, of all that the
+   * plugin may read; with reviews.propose alone, only what it proposed itself. What is out of its
+   * reach is neither told nor counted. Permission `reviews.propose` (minimal) or `reviews.read`
+   * (medium). Part of it needs `docs.read` (minimal) too. Since 1.1.
    */
   "reviews.list": { args: ReviewsListArgs; value: ListOfReviewCard };
   /**
    * Opens the window where the person decides. It may mark an answer to begin with, and the person
-   * decides. It never tells what they chose: reviews.list no longer brings it once they have.
-   * Permission `reviews.read` (medium). Since 1.1.
+   * decides. With reviews.propose alone it opens only what the plugin proposed itself. It never
+   * tells what they chose, but for a new document it may read: reviews.list no longer brings it
+   * once they have, and reviews.outcome tells how one of its own ended. Permission
+   * `reviews.propose` (minimal) or `reviews.read` (medium). Part of it needs `docs.read` (minimal)
+   * too. Since 1.1.
    */
-  "reviews.open": { args: ReviewsOpenArgs; value: Opened };
+  "reviews.open": { args: ReviewsOpenArgs; value: ReviewOpened };
+  /**
+   * Tells how something the plugin itself proposed ended. It answers waiting until the person
+   * decides, then done or declined, with the new document if they took one the plugin may read, and
+   * nothing of what they saw or wrote. It answers only of what the plugin itself proposed. It can
+   * be asked for 90 days after they decide. Permission `reviews.propose` (minimal). Since 1.1.
+   */
+  "reviews.outcome": { args: ReviewsOutcomeArgs; value: ReviewOutcome };
   /**
    * Takes back something the plugin itself proposed.  Permission `reviews.propose` (minimal). Since
    * 1.1.
@@ -727,10 +792,11 @@ export interface TistyMethods
    * own: to any other, the answer is the redirect itself, with its location. A GET or a HEAD that
    * gets no whole answer goes again by itself, twice at most and within the same time. Anything
    * else goes once, and may have reached the host though it fails, so think before sending it
-   * again. Once a plugin has talked with an agent, the person sees each request whole and lets it
-   * out, and so with each place it is sent on to, however long they take, and none goes again by
-   * itself. A no to one of those leaves the redirect as the answer, since the request before it did
-   * go. Permission `network.fetch` (risky) or `network.site` (risky) or `network.local` (risky) or
+   * again. A file goes as files.read would give its bytes, with passwords and keys covered. Once a
+   * plugin has talked with an agent, the person sees each request whole and lets it out, and so
+   * with each place it is sent on to, however long they take, and none goes again by itself. A no
+   * to one of those leaves the redirect as the answer, since the request before it did go.
+   * Permission `network.fetch` (risky) or `network.site` (risky) or `network.local` (risky) or
    * `network.signIn` (risky). Since 1.0.
    */
   "network.fetch": { args: NetworkFetchArgs; value: Fetched };

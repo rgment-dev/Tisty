@@ -642,6 +642,24 @@ pub fn list(
     Ok(Listed::whole(all.ok_or(Refused::Failed)?))
 }
 
+/// The place of that name the person chose for good, when it may do all of that in it.
+pub fn lasting(
+    private: &Path,
+    record: &Installed,
+    uses: &[PlaceUse],
+    place: &str,
+) -> Result<Placed, Refused> {
+    let one = read(private, &record.id)?
+        .get(place)
+        .cloned()
+        .ok_or(Refused::Missing)?;
+    may(record, uses, one.kind, false)?;
+    match uses.iter().all(|all| one.uses.contains(all)) {
+        true => Ok(one),
+        false => Err(Refused::Unapproved),
+    }
+}
+
 /// The place of that name the person let the plugin read, for good or for this time.
 pub fn to_read(
     app: &tauri::AppHandle,
@@ -652,6 +670,21 @@ pub fn to_read(
     let (private, _) = session_of(app);
     let (kept, for_once) = all_of(app, &private, &record.id, window)?;
     readable(record, &kept, &for_once, place)
+}
+
+/// The places the person chose for this time on that window.
+pub fn for_once(app: &tauri::AppHandle, window: &str, id: &str) -> Places {
+    app.state::<Placing>().for_once(id, window)
+}
+
+/// The same as `to_read`, for whoever has the ones chosen for this time.
+pub fn to_read_among(
+    private: &Path,
+    record: &Installed,
+    for_once: &Places,
+    place: &str,
+) -> Result<Placed, Refused> {
+    readable(record, &read(private, &record.id)?, for_once, place)
 }
 
 fn readable(

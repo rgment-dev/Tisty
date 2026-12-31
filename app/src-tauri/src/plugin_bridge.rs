@@ -1287,7 +1287,7 @@ pub(crate) fn answered(
     let apart = plugin_letting::asked_apart(&session, record, method);
     let apart = apart.map_err(|why| ended(why.into()))?;
     if method == Method::NetworkFetch {
-        return net::call(app, record, args, &stopped).map_err(ended);
+        return net::call(app, label, record, args, &stopped).map_err(ended);
     }
     if notices::answers(method) {
         return notices::call(app, record, args, &stopped).map_err(ended);

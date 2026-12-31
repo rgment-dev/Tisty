@@ -226,6 +226,8 @@ fn asking(url: Url, verb: reqwest::Method, body: Option<&str>) -> Asked {
         account: None,
         #[cfg(tisty_flag = "plugin_api_next")]
         form: None,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        brings: None,
     }
 }
 
@@ -250,6 +252,8 @@ fn the_answer_tells_its_status_its_text_and_only_the_headers_named() {
     let mut said = serde_json::to_value(&said).unwrap();
     let later = ["content", "next"].map(|name| said.as_object_mut().unwrap().remove(name));
     assert!(later.into_iter().flatten().all(|one| one.is_null()));
+    let veiled = said.as_object_mut().unwrap().remove("veiled");
+    assert!(veiled.is_none_or(|many| many == 0));
     assert_eq!(
         said,
         json!({
@@ -790,11 +794,11 @@ mod with_files_and_patience {
         for method in ["POST", "PUT", "PATCH", "DELETE"] {
             let one = with(method, json!({"bytes": BASE64_STANDARD.encode(raw)})).unwrap();
             let load = one.body.unwrap();
-            assert_eq!(load.what, What::File, "{method}");
+            assert_eq!(load.shown[0].what, What::File, "{method}");
             assert_eq!(&*load.bytes, &raw, "{method}");
         }
         let text = with("POST", json!({"body": "hola"})).unwrap();
-        assert_eq!(text.body.unwrap().what, What::Text);
+        assert_eq!(text.body.unwrap().shown[0].what, What::Text);
     }
 
     #[test]

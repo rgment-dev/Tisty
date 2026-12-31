@@ -198,7 +198,7 @@ fn gone(session: &Session, record: &Installed, file: &str) -> bool {
 }
 
 // A page is locked or archived with the document it belongs to, whichever of the two is in the trash.
-fn bolted(state: &State, kept: &Kept) -> bool {
+pub(crate) fn bolted(state: &State, kept: &Kept) -> bool {
     let mother = kept.page_of.and_then(|up| {
         let thrown = || state.trash.get(&up).map(|one| &one.kept);
         state.docs.get(&up).or_else(thrown)
