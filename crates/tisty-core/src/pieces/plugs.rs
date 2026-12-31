@@ -109,6 +109,25 @@ pub fn runs_in(at: &Path, file: &[u8]) -> Vec<Range<usize>> {
     prose_of(at, file).map_or_else(Vec::new, |text| running(&text))
 }
 
+/// Those of `now` that `was` had not: each line counts once, as in `adds`.
+pub fn new_in(at: &Path, was: &str, now: &str) -> Vec<Range<usize>> {
+    let all = |text: &str| prose_of(at, text.as_bytes()).unwrap_or_default();
+    let (was, now) = (all(was), all(now));
+    let mut had = said_in(&was, running(&was));
+    let mut told = running(&now);
+    told.retain(|one| {
+        let lines = said_in(&now, [one.clone()]);
+        let new = any_new(had.clone(), lines.clone());
+        for line in lines {
+            if let Some(at) = had.iter().position(|one| *one == line) {
+                had.swap_remove(at);
+            }
+        }
+        new
+    });
+    told
+}
+
 /// What the file does once it says `now` that it did not when it said `was`: what somebody had in it and stays as it
 /// was is not of who writes the rest.
 pub fn adds(at: &Path, was: &str, now: &str) -> Option<Does> {

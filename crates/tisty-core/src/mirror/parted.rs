@@ -2,6 +2,7 @@
 //! away the file whole: a way that means to has to come by `round`, which sends a piece here first.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 use std::path::Path;
 
 use super::book::{Bare, Begun, Parted, one_name, text_of};
@@ -19,7 +20,7 @@ struct Look<'a> {
     words: String,
     /// Whether a program would run something once the piece is there that it did not before.
     runs: Result<bool, Why>,
-    /// What a yes to it names. One to words nothing ran is none to have them run.
+    /// What a yes to it names: its words, and each line that would run for them, whoever wrote it.
     yes: String,
 }
 
@@ -133,9 +134,12 @@ fn seen<'a>(
         runs: Ok(false),
         yes: printed(words.as_bytes()),
     };
-    look.runs = has_run(one, &look, book.row(one.spot()).and_then(left_of));
+    let left = book.row(one.spot()).and_then(left_of);
+    look.runs = has_run(one, &look, left);
     if look.runs == Ok(true) {
-        look.yes = printed(format!("runs\n{words}").as_bytes());
+        let will = once_said(one, &look, left).unwrap_or_default();
+        let lines = said_at(&will, pieces::new_in(&one.at, &look.text, &will));
+        look.yes = printed(format!("runs\n{lines}\n\n{words}").as_bytes());
     }
     Ok(look)
 }
@@ -214,6 +218,14 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<J
 }
 
 fn has_run(one: &Thing, look: &Look<'_>, left: Option<&Left>) -> Result<bool, Why> {
+    match once_said(one, look, left) {
+        Some(text) => new_runs(&one.at, &look.text, &text),
+        // Whatever stops it from being put is told by who judges it.
+        None => Ok(false),
+    }
+}
+
+fn once_said(one: &Thing, look: &Look<'_>, left: Option<&Left>) -> Option<String> {
     // As a yes over what somebody made of it, or took away, would put it.
     let over = || {
         let found = (look.piece).find(&one.at, &look.text, left, &look.words);
@@ -223,11 +235,18 @@ fn has_run(one: &Thing, look: &Look<'_>, left: Option<&Left>) -> Result<bool, Wh
         });
         put(one, look, left.as_ref()).ok()
     };
-    match put(one, look, left).ok().or_else(over) {
-        Some((text, _)) => new_runs(&one.at, &look.text, &text),
-        // Whatever stops it from being put is told by who judges it.
-        None => Ok(false),
-    }
+    let put = put(one, look, left).ok().or_else(over);
+    put.map(|(text, _)| text)
+}
+
+fn said_at(text: &str, lines: Vec<Range<usize>>) -> String {
+    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let all: Vec<&str> = text.split('\n').collect();
+    let said: Vec<&str> = (lines.into_iter().flatten())
+        .map(|nth| all[nth])
+        .filter(|line| !line.trim().is_empty())
+        .collect();
+    said.join("\n")
 }
 
 fn new_runs(file: &Path, was: &str, now: &str) -> Result<bool, Why> {
