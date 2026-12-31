@@ -6,14 +6,18 @@ use tisty_core::State;
 use tisty_core::api::documents::docs::print_of_text;
 use tisty_core::api::documents::entries::{self, At, By, Entry, Piece, Reading};
 use tisty_core::api::documents::{diary, policy};
+use tisty_core::api::links::brainstorm;
 use tisty_core::model::Kept;
 use tisty_plugin::calls::docs::{
-    DocEntries, DocEntry, DocPiece, DocsListEntries, LONGEST_BODY, MOST_ENTRIES, PieceKind, cut_at,
+    DocCard, DocEntries, DocEntry, DocPiece, DocRead, DocsGet, DocsListEntries, LONGEST_BODY,
+    MOST_ENTRIES, MarkedIdea, PieceKind, cut_at, cut_from,
 };
 use tisty_plugin::calls::{Fault, Mark, json};
 use tisty_plugin::record::Installed;
 
-use super::{Refused, Words, read_whole};
+use super::cards::doc_card;
+use super::words::read_whole;
+use super::{Refused, Words};
 use crate::plugins::door::reach::doc_reached;
 use crate::plugins::kept::found::doc_named;
 
@@ -25,7 +29,7 @@ pub struct Asked {
     from: usize,
     lasting: bool,
     #[cfg(tisty_flag = "plugin_api_next")]
-    marks: Vec<tisty_plugin::calls::docs::MarkedIdea>,
+    marks: Vec<MarkedIdea>,
 }
 
 /// How entries are named to a plugin: by ids that last, or by their place to one made for 1.0.
@@ -72,6 +76,56 @@ pub fn reached<'a>(
         .filter(|kept| doc_reached(state, record, kept))
         .ok_or(Refused::Missing)?;
     Ok((kept, policy::class_unread(state, kept)))
+}
+
+/// A document asked for whole, before any of it is read.
+#[derive(Debug)]
+pub struct Whole {
+    card: DocCard,
+    file: String,
+    from: usize,
+    marks: Vec<MarkedIdea>,
+}
+
+pub fn whole_asked(state: &State, record: &Installed, args: &Value) -> Result<Whole, Fault> {
+    let DocsGet { id, after } = tisty_plugin::calls::read(args)?;
+    let (kept, _) = reached(state, record, id.as_str())?;
+    Ok(Whole {
+        card: doc_card(state, record, kept),
+        file: kept.file.clone(),
+        from: after.0.map_or(0, |after| after.0),
+        marks: super::marks::all(state, record, kept),
+    })
+}
+
+pub fn whole_found(asked: Whole, docs: &Path, words: Option<&Words<'_>>) -> Result<DocRead, Fault> {
+    let Whole {
+        card,
+        file,
+        from,
+        marks,
+    } = asked;
+    let whole = read_whole(docs, &file, words)?;
+    let (body, next) = cut_from(&whole, from);
+    let on = match marks.is_empty() {
+        true => Vec::new(),
+        false => brainstorm::ideas_on(&whole),
+    };
+    let still = |one: &MarkedIdea| {
+        on.iter()
+            .any(|idea| idea.heading == one.heading && idea.text == one.text)
+    };
+    Ok(DocRead {
+        card,
+        print: (from == 0 && !body.cut).then(|| print_of_text(&whole)),
+        body,
+        next,
+        ideas_flagged: marks.into_iter().filter(still).collect(),
+        #[cfg(tisty_flag = "plugin_api_next")]
+        fields: super::fields::of(&whole),
+        #[cfg(tisty_flag = "plugin_api_next")]
+        words_fields: super::fields::in_the_words(&whole),
+    })
 }
 
 pub fn asked(state: &State, record: &Installed, args: &Value) -> Result<Asked, Fault> {

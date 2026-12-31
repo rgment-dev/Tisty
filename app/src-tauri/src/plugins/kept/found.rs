@@ -1,9 +1,19 @@
+use std::sync::Mutex;
+
 use tisty_core::model::{FolderId, Kept};
 use tisty_core::{State, Task};
-use tisty_plugin::calls::Listed;
+use tisty_plugin::calls::{Fault, Listed};
+
+use super::why;
+use crate::Session;
 
 // In one answer; what is left out is said with `next`, never dropped in silence.
 pub(crate) const MOST_ITEMS: usize = 500;
+
+/// The state brought up to what others wrote, before anything is looked for in it.
+pub(crate) fn caught_up(session: &Mutex<Session>) -> Result<(), Fault> {
+    crate::session::caught_up(session).map_err(why::unread)
+}
 
 pub(crate) fn listed<T, C>(
     mut found: impl Iterator<Item = T>,

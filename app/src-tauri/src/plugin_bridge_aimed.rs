@@ -15,13 +15,13 @@ use url::Url;
 
 use super::calls::Calls;
 use super::entries::reached;
-use super::words::Words;
-use super::{admitted, caught_up, lacks, read_whole, why};
+use super::words::{Words, read_whole};
+use super::{admitted, lacks};
 use crate::plugin_sends::{Answered, Door, Heard, Leaves, Leaving, Link, To};
 use crate::plugins::door::reach::doc_reached;
 use crate::plugins::kept::approved::Approved;
-use crate::plugins::kept::found::doc_named;
-use crate::plugins::kept::sites;
+use crate::plugins::kept::found::{caught_up, doc_named};
+use crate::plugins::kept::{sites, why};
 use crate::{Session, held, plugin_letting, plugin_sends};
 
 const OPENS: &str = "ui.open";

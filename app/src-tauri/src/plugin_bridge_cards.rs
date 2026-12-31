@@ -1,31 +1,47 @@
 use std::collections::HashSet;
+use std::path::Path;
+#[cfg(tisty_flag = "plugin_api_next")]
+use std::sync::Mutex;
 
 use jiff::civil::{Date, DateTime};
+use serde_json::Value;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_core::Paths;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::api::sharing::secrets_out::all_cut;
 use tisty_core::api::syncing::agents;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::api::tasks::references::{lets_out, repo_out};
+use tisty_core::api::tasks::task_docs;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::model::RefKind;
 use tisty_core::model::{DateSpec, Folder, FolderId, Kept, ListId, Priority};
 use tisty_core::{State, Status, Task};
 use tisty_plugin::bridge::{Kind, PRIVATE, Seen, Target, holds, reaches, reaches_root};
-use tisty_plugin::calls::Fault;
-use tisty_plugin::calls::docs::FolderCard;
+use tisty_plugin::calls::docs::{DocCard, DocsList, FolderCard, cut};
 #[cfg(tisty_flag = "plugin_api_next")]
-use tisty_plugin::calls::docs::FolderOf;
+use tisty_plugin::calls::docs::{DocsListFolders, FolderOf};
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::tasks::TaskReference;
-use tisty_plugin::calls::tasks::{self, ListCard, Owner, TaskCard, TaskStatus, TasksList};
+use tisty_plugin::calls::tasks::{
+    self, ListCard, Owner, StepCard, TaskCard, TaskRead, TaskStatus, TasksGet, TasksList,
+};
+use tisty_plugin::calls::{Fault, read};
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 
-use super::Listed;
-use crate::plugins::door::reach::{doc_judged, doc_reached, task_reached};
+use super::words::{Words, read_whole};
+use super::{Listed, Refused};
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugin_next::selected_tasks::Wanted;
+use crate::plugins::door::reach::{doc_reached, page_reached, task_reached, task_within};
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::kept::folders::Given;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::found::doc_named;
-use crate::plugins::kept::found::folders_up;
+use crate::plugins::kept::found::{folders_up, listed};
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::{Session, held};
 
 pub fn task_card(state: &State, record: &Installed, task: &Task) -> TaskCard {
     let above = task.part_of.and_then(|up| state.tasks.get(&up));
@@ -182,6 +198,148 @@ impl Standing {
     }
 }
 
+/// The tasks a plugin asks for, as far as one answer goes.
+pub fn tasks_listed(
+    state: &State,
+    record: &Installed,
+    args: &Value,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Listed<TaskCard>, Fault> {
+    #[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_mut))]
+    let mut asked: TasksList = read(args)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let every = narrowed(&mut asked)?;
+    let standing = standing(&asked)?;
+    let zone = jiff::tz::TimeZone::system();
+    let after = asked.after.0.map(|after| after.0);
+    let list = asked.list.0.map(|list| list.0);
+    let found = state
+        .tasks
+        .values()
+        .take_while(|_| !stopped())
+        .filter(|task| after.is_none_or(|at| task.id > at))
+        .filter(|task| task_reached(record, task) && standing.holds(task, &zone))
+        .filter(|task| list.is_none_or(|asked| task.list == Some(asked)));
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let found = found.filter(|task| every.holds(state, record, task));
+    Ok(listed(
+        found,
+        |task| task.id.to_string(),
+        |task| task_card(state, record, task),
+    ))
+}
+
+/// What `every` asks of each task, with the status it may say put where the rest of the call looks for it.
+#[cfg(tisty_flag = "plugin_api_next")]
+fn narrowed(asked: &mut TasksList) -> Result<Wanted, Fault> {
+    let Some(every) = asked.every.0.take() else {
+        return Ok(Wanted::default());
+    };
+    let every = *every;
+    if every.status.0.is_some() {
+        if asked.status.0.is_some() {
+            return Err(Fault::invalid("status"));
+        }
+        asked.status = every.status;
+    }
+    Wanted::of(every, "every")
+}
+
+/// The task it names, and the file of its page when the plugin reads it.
+pub fn task_asked(
+    state: &State,
+    record: &Installed,
+    args: &Value,
+) -> Result<(TaskRead, Option<String>), Fault> {
+    let TasksGet { id } = read(args)?;
+    let id = id.0;
+    let task = state
+        .tasks
+        .get(&id)
+        .filter(|task| task_within(record, task))
+        .ok_or(Refused::Missing)?;
+    let page = task_docs::of(state, id)
+        .filter(|kept| page_reached(state, record, kept, id))
+        .map(|kept| kept.file.clone());
+    let said = TaskRead {
+        card: task_card(state, record, task),
+        description: task.description.clone(),
+        steps: task
+            .steps
+            .iter()
+            .map(|step| StepCard {
+                id: step.id.to_string(),
+                text: step.text.clone(),
+                done: step.done,
+            })
+            .collect(),
+        page: None,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        reminders: rings(task),
+        #[cfg(tisty_flag = "plugin_api_next")]
+        references: references(state, record, task),
+    };
+    Ok((said, page))
+}
+
+pub fn task_found(
+    mut said: TaskRead,
+    page: Option<String>,
+    docs: &Path,
+    words: Option<&Words<'_>>,
+) -> TaskRead {
+    said.page = page.and_then(|file| read_whole(docs, &file, words).ok().map(cut));
+    said
+}
+
+pub fn doc_card(state: &State, record: &Installed, kept: &Kept) -> DocCard {
+    let above = kept.page_of.and_then(|up| state.docs.get(&up));
+    let reached = above.filter(|up| doc_reached(state, record, up));
+    DocCard {
+        id: kept.file.clone(),
+        title: kept.title.clone(),
+        folder: kept.folder.map(|folder| folder.to_string()),
+        page_of: reached.map(|up| up.file.clone()),
+        kind: kind(state, record, kept),
+        tags: kept.tags.iter().map(ToString::to_string).collect(),
+        language: kept.lang.clone(),
+        created_at: kept.made.map(|at| at.to_string()),
+        changed_at: kept.wrote.map(|at| at.to_string()),
+        locked: state.shut(kept.id),
+        archived: state.held_away(kept),
+        flagged: kept.flagged.is_some(),
+    }
+}
+
+pub fn docs_listed(
+    state: &State,
+    record: &Installed,
+    args: &Value,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Listed<DocCard>, Fault> {
+    let DocsList { folder, after, .. } = read(args)?;
+    let folder = folder.0.map(|one| one.0.to_string());
+    let after = after
+        .0
+        .map(|one| one.as_str().parse().map_err(|_| Fault::invalid("after")))
+        .transpose()?;
+    let found = state
+        .papers()
+        .take_while(|_| !stopped())
+        .filter(|kept| after.is_none_or(|at| kept.id > at))
+        .filter(|kept| doc_reached(state, record, kept))
+        .filter(|kept| {
+            folder
+                .as_ref()
+                .is_none_or(|asked| folders_up(state, kept.folder).contains(asked))
+        });
+    Ok(listed(
+        found,
+        |kept| kept.id.to_string(),
+        |kept| doc_card(state, record, kept),
+    ))
+}
+
 fn in_diary(state: &State, kept: &Kept) -> bool {
     let book = match kept.page_of {
         Some(up) => state.docs.get(&up),
@@ -255,12 +413,25 @@ pub fn folders(state: &State, record: &Installed) -> Listed<FolderCard> {
     Listed::whole(cards.collect())
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+pub fn folders_asked(
+    session: &Mutex<Session>,
+    (state, paths): (&State, &Paths),
+    record: &Installed,
+    args: &Value,
+) -> Result<Listed<FolderCard>, Fault> {
+    let DocsListFolders {} = read(args)?;
+    let given = Given::read(state, &paths.private(), &paths.plugins());
+    let me = held(session).store.device().clone();
+    Ok(folders_given(state, record, &given, &me))
+}
+
 /// The same, each with whether the person has the plugin show it, and whose computer one of assistants is for.
 #[cfg(tisty_flag = "plugin_api_next")]
 pub fn folders_given(
     state: &State,
     record: &Installed,
-    given: &crate::plugins::kept::folders::Given<'_>,
+    given: &Given<'_>,
     me: &tisty_core::DeviceId,
 ) -> Listed<FolderCard> {
     let mut all = folders(state, record);
@@ -298,33 +469,6 @@ pub fn folder_reached(state: &State, record: &Installed, id: FolderId) -> bool {
         kind: common,
     };
     reaches(record, "docs.read", within)
-}
-
-pub fn tag_reached(state: &State, record: &Installed, tag: &str) -> bool {
-    let wears = |tags: &[tisty_core::Tag]| tags.iter().any(|one| one.as_str() == tag);
-    let on_a_task = |task: &Task| wears(&task.tags) && task_reached(record, task);
-    let on_a_doc = |kept: &Kept| {
-        wears(&kept.tags)
-            && state.doc_in_sight(kept)
-            && match state.of_a_task(kept) {
-                Some(task) => page_reached(state, record, kept, task),
-                None => doc_reached(state, record, kept),
-            }
-    };
-    state.tasks.values().any(on_a_task) || state.docs.values().any(on_a_doc)
-}
-
-pub fn page_reached(
-    state: &State,
-    record: &Installed,
-    kept: &Kept,
-    task: tisty_core::TaskId,
-) -> bool {
-    state
-        .tasks
-        .get(&task)
-        .is_some_and(|task| task_reached(record, task))
-        && doc_judged(state, record, kept, "docs.read", state.shut(kept.id))
 }
 
 #[cfg(test)]

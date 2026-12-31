@@ -18,8 +18,9 @@ use tisty_plugin::calls::things::{FieldsRead, Filter};
 use tisty_plugin::calls::{Fault, json, read};
 use tisty_plugin::record::Installed;
 
+use super::cards::doc_card;
 use super::folders::folder_known;
-use super::{Refused, doc_card, fields, search};
+use super::{Refused, fields, search};
 use crate::plugin_next::selected::selection;
 use crate::plugins::door::reach::doc_reached;
 use crate::plugins::kept::found::{MOST_ITEMS, doc_named, folders_up};

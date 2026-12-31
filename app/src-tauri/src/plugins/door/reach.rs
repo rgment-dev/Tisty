@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use tisty_core::api::documents::policy::{self, Plugins};
 use tisty_core::model::Kept;
 use tisty_core::{State, Task};
@@ -169,4 +171,36 @@ pub(crate) fn doc_judged(
 // Asked each time of the folders as they stand: a folder someone names AGENTS is not one, and the ids are this computer's.
 fn own_root(state: &State, kept: &Kept) -> Option<Root> {
     tisty_core::api::syncing::agents::holds(state, kept).then_some(Root::Agents)
+}
+
+pub(crate) fn kept_from_plugins(root: &Path, state: &State, plugin: &str, kept: &Kept) -> bool {
+    shut_to_plugins(state, plugin, kept)
+        || tisty_core::api::syncing::agents::owns(root, state, kept)
+}
+
+pub(crate) fn tag_reached(state: &State, record: &Installed, tag: &str) -> bool {
+    let wears = |tags: &[tisty_core::Tag]| tags.iter().any(|one| one.as_str() == tag);
+    let on_a_task = |task: &Task| wears(&task.tags) && task_reached(record, task);
+    let on_a_doc = |kept: &Kept| {
+        wears(&kept.tags)
+            && state.doc_in_sight(kept)
+            && match state.of_a_task(kept) {
+                Some(task) => page_reached(state, record, kept, task),
+                None => doc_reached(state, record, kept),
+            }
+    };
+    state.tasks.values().any(on_a_task) || state.docs.values().any(on_a_doc)
+}
+
+pub(crate) fn page_reached(
+    state: &State,
+    record: &Installed,
+    kept: &Kept,
+    task: tisty_core::TaskId,
+) -> bool {
+    state
+        .tasks
+        .get(&task)
+        .is_some_and(|task| task_reached(record, task))
+        && doc_judged(state, record, kept, "docs.read", state.shut(kept.id))
 }

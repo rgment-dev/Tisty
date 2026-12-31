@@ -65,7 +65,7 @@ impl Tending<'_> {
         let (id, reopen) = (asked.id.0, asked.reopen.0 == Some(true));
         self.paced()?;
         for _ in 0..TRIES {
-            crate::plugin_bridge::caught_up(self.session)?;
+            crate::plugins::kept::found::caught_up(self.session)?;
             let mut now = crate::held(self.session);
             let task = self.task(&now.state, id)?;
             if task.is_open() == reopen {

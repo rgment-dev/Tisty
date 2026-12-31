@@ -22,7 +22,7 @@ impl Tending<'_> {
         let id = tisty_plugin::calls::read::<TasksUpdate>(args)?.id.0;
         self.paced()?;
         for _ in 0..TRIES {
-            crate::plugin_bridge::caught_up(self.session)?;
+            crate::plugins::kept::found::caught_up(self.session)?;
             let mut now = crate::held(self.session);
             let was = self.open(&now.state, id)?.clone();
             let ops = self.planned(&now.state, &was, tisty_plugin::calls::read(args)?)?;

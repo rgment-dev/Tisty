@@ -540,7 +540,7 @@ fn a_type_kept_to_its_own_plugin_takes_words_from_that_plugin_and_from_no_other(
 
 #[test]
 fn what_is_kept_from_plugins_for_sharing_is_what_the_window_shuts_and_what_agents_owns() {
-    use crate::plugin_bridge::kept_from_plugins;
+    use crate::plugins::door::reach::kept_from_plugins;
     let mut state = State::default();
     let plain = doc_under(&mut state, None, None, false);
     let book = doc_under(&mut state, None, None, true);

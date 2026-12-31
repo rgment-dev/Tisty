@@ -425,7 +425,7 @@ fn undone(
     now: &dyn Fn() -> Option<Installed>,
     looks: Looks<'_>,
 ) -> Answer<Settled> {
-    crate::plugin_bridge::caught_up(session).map_err(|_| Refusal::of("unwritable"))?;
+    crate::plugins::kept::found::caught_up(session).map_err(|_| Refusal::of("unwritable"))?;
     let looked = Looked::of(session);
     let (record, what) = (&asked.record, &asked.what);
     let gone = over(looks, |on| {

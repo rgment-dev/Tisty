@@ -8,7 +8,8 @@ use tisty_plugin::calls::docs::cut;
 use tisty_plugin::calls::{Fault, Partly, Text, json};
 use tisty_plugin::record::Installed;
 
-use super::{Body, DocCard, Refused, admitted, doc_card, lacks};
+use super::cards::doc_card;
+use super::{Body, DocCard, Refused, admitted, lacks};
 use crate::diagramming::section_over;
 use crate::plugins::door::reach::doc_reached;
 

@@ -13,9 +13,10 @@ use tisty_plugin::calls::{Fault, json, read};
 use tisty_plugin::record::Installed;
 
 use super::lacks::Doors;
-use super::{Refused, admitted, sight};
+use super::{Refused, admitted};
 use crate::answers::sharing::turned;
 use crate::finding::{changed_at, where_it_lies};
+use crate::plugins::door::sight::sight;
 use crate::{Session, held};
 
 pub const THUMB_LONGEST: u32 = 640;

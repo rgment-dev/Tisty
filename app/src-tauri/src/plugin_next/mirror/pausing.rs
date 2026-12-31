@@ -162,7 +162,7 @@ pub fn plugin_placed_going(
     place: String,
 ) -> Answer<Option<Going>> {
     let record = approved.record(&id).ok_or_else(|| Refusal::of("stopped"))?;
-    crate::plugin_bridge::caught_up(&session).map_err(|_| Refusal::of("unreadable"))?;
+    crate::plugins::kept::found::caught_up(&session).map_err(|_| Refusal::of("unreadable"))?;
     Ok(going(&session, &record, &place))
 }
 
@@ -177,7 +177,7 @@ pub fn plugin_placed_pause(
     paused: bool,
 ) -> Answer<()> {
     let record = approved.record(&id).ok_or_else(|| Refusal::of("stopped"))?;
-    crate::plugin_bridge::caught_up(&session).map_err(|_| Refusal::of("unreadable"))?;
+    crate::plugins::kept::found::caught_up(&session).map_err(|_| Refusal::of("unreadable"))?;
     let told = turned(&session, &record, &place, paused);
     moved(&app, MIRROR, Some(&id));
     crate::plugin_mirroring::noted(&app);

@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use serde_json::Value;
-use tisty_core::api::tasks::seats::Standing;
+use tisty_core::Paths;
+use tisty_core::api::tasks::seats::{Standing, standing_here};
 use tisty_core::model::{Task, TaskId};
 use tisty_core::state::State;
 use tisty_plugin::calls::agents::AgentsListSessions;
@@ -39,6 +40,11 @@ impl Asked {
     pub fn task(&self) -> String {
         self.task.to_string()
     }
+}
+
+pub fn found(asked: Asked, paths: &Paths) -> AgentSessions {
+    let standing = standing_here(paths, &asked.task(), Timestamp::now());
+    told(asked, standing)
 }
 
 pub fn told(asked: Asked, standing: Option<Standing>) -> AgentSessions {

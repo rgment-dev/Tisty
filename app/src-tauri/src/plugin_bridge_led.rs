@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use tisty_core::Paths;
 use tisty_core::api::syncing::linked::{self, Fault, Stand};
 use tisty_plugin::calls::linked::{
     LinkedBackup as Backup, LinkedState as Said, LinkedStatus as Status, LinkedWhy as Why,
@@ -10,8 +11,9 @@ use tisty_plugin::targets::{self, Bases};
 
 use super::Refused;
 use super::lacks::Doors;
-use super::linked::linked_on_the_way;
+use super::linked::{linked_on_the_way, with_bases_here};
 use super::proposed::ended_alike;
+use super::words::Words;
 
 // Beside the plugin's own store, so it never travels with the data: what was written here says nothing elsewhere.
 const FOLDER: &str = "addon-linked";
@@ -43,6 +45,11 @@ pub fn names(private: &Path, here: &str, doc: &str) -> bool {
         let book = Book::open(&one.path(), here);
         book.files.values().any(|led| led.doc == doc)
     })
+}
+
+pub(crate) fn linked_to(paths: &Paths, doc: &str) -> bool {
+    let here = tisty_core::machine::here().unwrap_or_default();
+    names(&paths.private(), &here, doc)
 }
 
 pub fn disown(private: &Path, plugin: &str) {
@@ -148,6 +155,26 @@ pub fn status(
         .collect();
     told.sort_by(|one, other| one.path.cmp(&other.path));
     Ok(told)
+}
+
+/// The same of the files a plugin wrote from this computer.
+pub fn status_here(
+    private: &Path,
+    (plugin, approved): (&str, &[String]),
+    said: Option<&str>,
+    words: Option<&Words<'_>>,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Vec<Status>, Refused> {
+    let folder = folder(private, plugin);
+    let here = tisty_core::machine::here().unwrap_or_default();
+    let book = Book::open(&folder, &here);
+    let asked = Asked {
+        approved,
+        said,
+        want: &|doc, at| words?.wanted(doc, at).ok(),
+        doors: &Doors::here(private),
+    };
+    with_bases_here(|bases| status(&folder, &book, &asked, bases, stopped))
 }
 
 // A name the person no longer approves is left out, as any other the plugin may not reach.

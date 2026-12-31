@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::Value;
+use tisty_core::Paths;
 use tisty_core::api::documents::attach::reserved;
 use tisty_core::api::mcp::agent::secret_in;
 use tisty_core::api::syncing::agents::{hook_name, hook_run};
@@ -214,6 +215,17 @@ pub fn look(record: &Installed, asked: Asked) -> Result<Looked, Refused> {
     };
     waiting().insert(record.id.clone(), (looked.ticket.clone(), asked));
     Ok(looked)
+}
+
+/// The same once what it names of this computer is found.
+#[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_variables))]
+pub fn look_here(record: &Installed, asked: Asked, paths: Option<&Paths>) -> Result<Looked, Fault> {
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let asked = {
+        let paths = paths.ok_or(Refused::Failed)?;
+        running::placed(asked, record, &paths.private())?
+    };
+    Ok(look(record, asked)?)
 }
 
 fn runs_with(asked: &Asked) -> Result<String, Refused> {

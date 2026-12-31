@@ -11,10 +11,12 @@ use tisty_plugin::calls::changes::{Became, MOST_CHANGES, TaskChange};
 use tisty_plugin::record::Installed;
 
 use crate::Session;
-use crate::plugin_bridge::cards::{folder_reached, page_reached};
-use crate::plugin_bridge::{Fault, caught_up};
+use crate::plugin_bridge::Fault;
+use crate::plugin_bridge::cards::folder_reached;
 use crate::plugins::door::reach::doc_reached;
+use crate::plugins::door::reach::page_reached;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::found::caught_up;
 use crate::to_window::{Saved, ToWindow};
 
 #[cfg(tisty_flag = "plugin_api_next")]

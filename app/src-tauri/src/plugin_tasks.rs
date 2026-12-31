@@ -20,9 +20,10 @@ use tisty_plugin::calls::{Day, Fault, Id, Line};
 use tisty_plugin::record::Installed;
 use ulid::Ulid;
 
-use crate::plugin_bridge::why::{because, told as failed};
-use crate::plugin_bridge::{Refused, admitted, caught_up, lacks};
+use crate::plugin_bridge::{Refused, admitted, lacks};
 use crate::plugin_docs::Made;
+use crate::plugins::kept::found::caught_up;
+use crate::plugins::kept::why::{because, told as failed};
 use crate::to_window::ToWindow;
 use crate::{Refusal, Session, held};
 
