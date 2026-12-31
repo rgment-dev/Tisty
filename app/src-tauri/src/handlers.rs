@@ -148,13 +148,13 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::plugins::sites::plugin_sites,
         answers::plugins::sites::plugin_site_withdraw,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugins::kept::given_sites::plugin_site_look,
+        crate::plugin_site_sheet::plugin_site_look,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugins::kept::given_sites::plugin_site_yes,
+        crate::plugin_site_sheet::plugin_site_yes,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugins::kept::given_sites::plugin_given_sites,
+        crate::plugins::running::given_sites::plugin_given_sites,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugins::kept::given_sites::plugin_given_site_forget,
+        crate::plugins::running::given_sites::plugin_given_site_forget,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_passing::plugin_passing,
         #[cfg(tisty_flag = "plugin_api_next")]
@@ -311,9 +311,9 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_cards::plugin_card,
         plugin_cards::plugin_card_place,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugins::kept::drawers::plugin_drawer_choose,
+        crate::plugins::running::drawers::plugin_drawer_choose,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugins::kept::drawers::plugin_drawers,
+        crate::plugins::running::drawers::plugin_drawers,
         folders::plugin_folder,
         folders::plugin_folder_choose,
         folders::plugin_folder_follow,

@@ -558,6 +558,11 @@ pub fn holds(record: &Installed, permission: &str) -> bool {
         .any(|grant| grant.id == permission && record.within_ceiling(grant))
 }
 
+/// Whether the person lets it talk with an agent.
+pub fn may_talk(record: &Installed) -> bool {
+    holds(record, "talks.open")
+}
+
 /// Whether a permission was granted with no folder to hold it to, as what is outside Tisty takes.
 pub fn holds_whole(record: &Installed, permission: &str) -> bool {
     record.granted.iter().any(|grant| {

@@ -64,7 +64,7 @@ const COUNTS_FROM_THE_YES: &[(&str, &str)] = &[
     ("history.restore", "plugin_next/history"),
     ("mirror.drop", "plugin_next/mirror/undoing"),
     ("mirror.set", "plugin_next/mirror/setting"),
-    ("network.askSite", "plugins/kept/given_sites"),
+    ("network.askSite", "plugin_site_sheet"),
     ("network.signIn", "plugin_sign_in"),
     ("processes.keep", "plugin_next/scripts"),
 ];

@@ -60,10 +60,7 @@ fn one_talks_while_it_may_and_for_good_once_it_did() {
         tisty_plugin::record::Installed::read(record.to_string().as_bytes()).unwrap()
     };
     let may = holding(&["talks.open"]);
-    assert_eq!(
-        talks(room.path(), &may),
-        crate::plugin_docs::converses(&may)
-    );
+    assert_eq!(talks(room.path(), &may), converses(&may));
     assert!(!talks(room.path(), &holding(&["network.local"])));
 
     keep(room.path(), one).unwrap();

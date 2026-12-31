@@ -123,7 +123,7 @@ impl Tending<'_> {
     fn signing<T>(&self, now: &mut Session, run: impl FnOnce(&mut Session) -> T) -> T {
         let whence = Whence {
             way: None,
-            talks: crate::plugin_docs::converses(self.record),
+            talks: crate::plugins::kept::talked::converses(self.record),
         };
         now.words_from(whence, |now| now.as_plugin(&self.record.id, run))
     }

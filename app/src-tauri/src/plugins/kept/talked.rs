@@ -3,6 +3,9 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
+use tisty_plugin::bridge::may_talk;
+use tisty_plugin::record::Installed;
+
 const TALKED: &str = "addon-talked";
 
 /// Apart from the record of the plugin, which an older Tisty writes anew without what it does not know.
@@ -24,9 +27,14 @@ pub fn ever(private: &Path, id: &str) -> bool {
     mark(private, id).try_exists().unwrap_or(true)
 }
 
+/// Whether what this plugin writes may be what an agent told it, now or before the person took that back.
+pub fn converses(record: &Installed) -> bool {
+    talked(&record.id) || may_talk(record)
+}
+
 /// Whether what it sends may be what an agent told it: it may talk with one now, or it did once.
-pub fn talks(private: &Path, record: &tisty_plugin::record::Installed) -> bool {
-    crate::plugin_docs::converses(record) || ever(private, &record.id)
+pub fn talks(private: &Path, record: &Installed) -> bool {
+    converses(record) || ever(private, &record.id)
 }
 
 /// Goes only after the data of the plugin, which may hold what the agent said.

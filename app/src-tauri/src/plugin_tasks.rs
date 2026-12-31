@@ -542,7 +542,7 @@ fn written_here(now: &mut Session, record: &Installed, planned: Planned) -> Resu
     } = planned;
     let whence = Whence {
         way: None,
-        talks: crate::plugin_docs::converses(record),
+        talks: crate::plugins::kept::talked::converses(record),
     };
     let mut there = None;
     let mut why = None;
@@ -589,7 +589,7 @@ pub fn written(
         .speaking_through(Some(through_plugin(&record.id)));
     store.words_from(Some(Whence {
         way: None,
-        talks: crate::plugin_docs::converses(record),
+        talks: crate::plugins::kept::talked::converses(record),
     }));
     store.telling(planned.telling);
     match planned.from {

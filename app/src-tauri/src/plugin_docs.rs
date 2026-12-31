@@ -36,6 +36,7 @@ use crate::plugin_sheets::Sheets;
 use crate::plugins::door::reach::{doc_judged, doc_within, doc_writable};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::{doc_named, folders_up};
+use crate::plugins::kept::talked::converses;
 use crate::to_window::{ToWindow, wrote_beyond, wrote_in};
 use crate::viewing::Stirred;
 use crate::{Refusal, Session};
@@ -55,14 +56,6 @@ pub mod placed;
 pub use entries::leaving;
 
 pub const PERMISSION: &str = "docs.write";
-
-const CONVERSES: &str = "talks.open";
-
-/// Whether what this plugin writes may be what an agent told it, now or before the person took that back.
-pub fn converses(record: &Installed) -> bool {
-    crate::plugins::kept::talked::talked(&record.id)
-        || tisty_plugin::bridge::holds(record, CONVERSES)
-}
 
 /// Where the person did it, as the window saw it: the type of the sheet, and the document it had in view.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]

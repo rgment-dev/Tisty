@@ -29,6 +29,7 @@ use crate::plugin_docs::{self, Hand, HandAt, Written};
 use crate::plugins::door::reach::{doc_judged, doc_within};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::talked;
 use crate::viewing::known_block::is_doubtful;
 use crate::viewing::plugin_window::{self, Put};
 use crate::viewing::{Fenced, Paper, Views};
@@ -328,7 +329,7 @@ impl Desk<'_> {
             by: By {
                 hand: self.hand.map(|at| at.kind.clone()),
                 shown: self.hand.and_then(|at| at.doc.clone()),
-                talks: plugin_docs::converses(self.record),
+                talks: talked::converses(self.record),
             },
         };
         let held = self
@@ -1010,7 +1011,7 @@ impl Desk<'_> {
             self.record,
             fenced,
             &words,
-            draft.by.talks || plugin_docs::converses(self.record),
+            draft.by.talks || talked::converses(self.record),
             &about,
         );
         if let Some(fault) = unsent.take() {
