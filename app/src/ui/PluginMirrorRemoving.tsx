@@ -32,8 +32,7 @@ function Removing({ id, kept: { row }, mirror, first, onClose, onRemoved }: Prop
       .finally(() => setLooking(false));
   };
 
-  const from = { id, provenance: row.provenance };
-  const asked = { kind: "undone", plugin: row.name, from, shown } as const;
+  const asked = { kind: "undone", plugin: row.name, from: row, shown } as const;
   const question: Question = {
     asked,
     no: () => {
