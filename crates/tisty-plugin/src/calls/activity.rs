@@ -130,7 +130,7 @@ pub struct Deed {
     pub at: String,
     /// Who did it.
     pub by: MadeBy,
-    /// The version it left, as history.list names it, or null when it is not kept or the plugin may not read its history.
+    /// The version it left, as history.list names it, or null when it is not kept, something of it is covered or the plugin may not read its history.
     pub version: Option<String>,
     /// How it ended, when it was run, or null.
     pub ended: Option<RunEnd>,

@@ -31,7 +31,7 @@ use tisty_plugin::calls::things::{MadeBy, Maker, Thing};
 use tisty_plugin::calls::{Day, Fault, Refused, read};
 use tisty_plugin::record::Installed;
 
-use super::Asked;
+use super::{Asked, history as past};
 use crate::answers::agents_sync::here;
 use crate::answers::papers::still_coming;
 use crate::answers::skill_meter::{self, Skills};
@@ -208,6 +208,29 @@ struct Doc<'a> {
     prints: &'a BTreeSet<String>,
     writes: &'a [history::Logged],
     since: Option<Timestamp>,
+    /// How its history names its versions, or `None` where the plugin may not read it or what it says now.
+    past: Option<past::Doc>,
+}
+
+impl Doc<'_> {
+    /// Its history tells neither who made nor when each of those it covers something of.
+    fn left(&self, print: &str) -> Option<String> {
+        let called = self.past.as_ref()?.called(print, self.says?)?;
+        (!called.hides).then_some(called.version)
+    }
+
+    /// The version whose name starts so, by the name its history has for it.
+    fn ran(&self, short: &str) -> Option<String> {
+        let (past, now) = (self.past.as_ref()?, self.says?);
+        let mut prints = self.writes.iter().map(|one| &one.print);
+        let print = prints.find(|one| hook_runs::version_of(one).as_deref() == Some(short))?;
+        // What it says now is kept nowhere apart, and is a version all the same.
+        let called = match *print == print_of_text(now) {
+            true => past.called_now(now),
+            false => past.called(print, now)?,
+        };
+        Some(called.version)
+    }
 }
 
 impl Looked<'_> {
@@ -378,12 +401,22 @@ impl Looked<'_> {
         let named = writes.iter().map(|one| one.print.clone());
         let prints = named.chain(says.as_deref().map(print_of_text)).collect();
         writes.retain(|one| told_from(since, one.wrote));
+        let past = match self.reads_history(kept)? {
+            true => Some(past::Doc::of(
+                &held(self.session),
+                self.record,
+                kept,
+                HISTORY,
+            )?),
+            false => None,
+        };
         let doc = Doc {
             kept,
             says: says.as_deref(),
             prints: &prints,
             writes: &writes,
             since,
+            past,
         };
         let mut facts = self.written(&doc, window)?;
         let me = held(self.session).config.device_id.clone();
@@ -460,7 +493,6 @@ impl Looked<'_> {
             ..
         } = *doc;
         let state = &self.whole()?.state;
-        let versions = self.reads_history(kept)?;
         let print = says.map(print_of_text);
         let mut counted: BTreeMap<&str, Option<u32>> = BTreeMap::new();
         if let (Some(print), Some(says)) = (&print, says) {
@@ -502,11 +534,9 @@ impl Looked<'_> {
                     Some(_) => outside(),
                     None => self.made_by(state, Some(&one.device), one.via.as_deref()),
                 };
-                let shown = versions && before < MOST_LATEST;
-                let version =
-                    (shown && self.text_of(kept, &one.print).is_some()).then(|| one.print.clone());
+                let shown = (before < MOST_LATEST).then_some(&one.print);
                 Fact {
-                    version,
+                    version: shown.and_then(|print| doc.left(print)),
                     ..Fact::of(one.wrote, DeedKind::Changed, Hand::Of(by))
                 }
             })
@@ -682,19 +712,8 @@ impl Looked<'_> {
             facts.parts = weighed::parts(lang, meter, score);
             facts.notes.extend(weighed::remarks(lang, score));
         }
-        if self.reads_history(doc.kept)? {
-            let then: BTreeSet<String> = doc.writes.iter().map(|one| one.print.clone()).collect();
-            // What it says now is kept nowhere apart, and is a version all the same.
-            let now = doc.says.map(print_of_text);
-            facts.versions = weighed::versions(&weighed, &then, score)
-                .into_iter()
-                .filter(|one| {
-                    now.as_ref() == Some(&one.version)
-                        || self.text_of(doc.kept, &one.version).is_some()
-                })
-                .take(MOST_SHARES)
-                .collect();
-        }
+        facts.versions = weighed::versions(&weighed, |short| doc.ran(short), score);
+        facts.versions.truncate(MOST_SHARES);
         Ok(())
     }
 

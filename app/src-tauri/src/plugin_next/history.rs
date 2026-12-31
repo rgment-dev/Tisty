@@ -137,7 +137,7 @@ fn strayed(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> 
     })
 }
 
-struct Doc {
+pub(super) struct Doc {
     file: String,
     title: Option<String>,
     paths: Paths,
@@ -157,11 +157,44 @@ struct Names {
 }
 
 /// Words as a plugin is told of them.
-struct Called {
-    version: String,
+pub(super) struct Called {
+    pub version: String,
     /// What it weighs, with what is covered as short as its mark.
     weighs: u64,
-    hides: bool,
+    pub hides: bool,
+}
+
+impl Doc {
+    pub(super) fn of(
+        now: &Session,
+        record: &Installed,
+        kept: &Kept,
+        permission: &str,
+    ) -> Result<Self, Fault> {
+        let reads = doc_reached(&now.state, record, kept);
+        Ok(Self {
+            file: kept.file.clone(),
+            title: kept.title.clone(),
+            paths: now.paths.clone(),
+            strayed: strayed(now, record, kept, permission),
+            reads,
+            knows: reads || reached(now, record, kept, READ),
+            names: Names {
+                key: VeilKey::here(&now.paths.private()).map_err(|_| Refused::Failed)?,
+                of: format!("{}\0{}", record.id, kept.file),
+            },
+        })
+    }
+
+    /// What a version is called, or `None` when it is not kept or was of something the plugin may not read.
+    pub(super) fn called(&self, print: &str, now: &str) -> Option<Called> {
+        seen(self, print, now).map(|then| self.names.call(&then))
+    }
+
+    /// What it says now is called so, kept or not.
+    pub(super) fn called_now(&self, now: &str) -> Called {
+        self.names.call(now)
+    }
 }
 
 impl Names {
@@ -246,19 +279,7 @@ impl Past<'_> {
         let kept = doc_named(&now.state, id)
             .filter(|kept| reached(&now, self.record, kept, permission))
             .ok_or(Refused::Missing)?;
-        let reads = doc_reached(&now.state, self.record, kept);
-        Ok(Doc {
-            file: kept.file.clone(),
-            title: kept.title.clone(),
-            paths: now.paths.clone(),
-            strayed: strayed(&now, self.record, kept, permission),
-            reads,
-            knows: reads || reached(&now, self.record, kept, READ),
-            names: Names {
-                key: VeilKey::here(&now.paths.private()).map_err(|_| Refused::Failed)?,
-                of: format!("{}\0{}", self.record.id, kept.file),
-            },
-        })
+        Doc::of(&now, self.record, kept, permission)
     }
 
     fn says(&self, doc: &Doc) -> Result<String, Fault> {
@@ -440,15 +461,14 @@ impl Past<'_> {
         let rows = earlier::listed(&of, &log, &doc.file, jiff::Timestamp::now()).map_err(told)?;
         let rows: BTreeMap<&str, &history::Row> =
             rows.iter().map(|one| (one.print.as_str(), one)).collect();
-        let (me, says) = (&self.record.id, doc.names.call(&now).version);
+        let (me, says) = (&self.record.id, doc.called_now(&now).version);
         // Those that read the same once covered are told as one, and nothing of it tells how many or which they are.
         let mut all: BTreeMap<String, Grouped> = BTreeMap::new();
         for one in named::all(doc.paths.data(), &doc.file).map_err(failed)? {
             self.going()?;
-            let Some(then) = seen(&doc, &one.print, &now) else {
+            let Some(called) = doc.called(&one.print, &now) else {
                 continue;
             };
-            let called = doc.names.call(&then);
             let own = one.keeps.iter().find(|keep| keep.by == *me).cloned();
             let by = rows.get(one.print.as_str()).filter(|_| !called.hides);
             let at = match called.hides {

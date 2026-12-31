@@ -213,8 +213,8 @@ export interface Deed {
   /** How long it took, in milliseconds, when it was run, or null. */
   readonly tookMs: number | null;
   /**
-   * The version it left, as history.list names it, or null when it is not kept or the plugin may
-   * not read its history.
+   * The version it left, as history.list names it, or null when it is not kept, something of it is
+   * covered or the plugin may not read its history.
    */
   readonly version: string | null;
 }

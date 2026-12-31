@@ -1,10 +1,10 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use tisty_core::api::mcp::hook_meter::{
     Advice, Meter, Score, ScoreKind, ScorePart as Part, SignalKind, Why, amiss,
 };
-use tisty_core::api::mcp::hook_runs::{Call as Run, Outcome, version_of};
+use tisty_core::api::mcp::hook_runs::{Call as Run, Outcome};
 use tisty_core::i18n::{t, t_count, t_with};
 use tisty_plugin::calls::activity::{ActivityNote, NoteTone, RunEnd, RunVersion, ScorePart};
 
@@ -300,10 +300,10 @@ fn advice(lang: &str, part: &Part) -> Option<String> {
     Some(t(lang, key).to_owned())
 }
 
-/// Each version that ran, the latest first, as its history names it. A call keeps only the start of that name, and one whose history says nothing is left out.
+/// Each version that ran, the latest first, as its history names it. A call keeps only the start of that name, one whose history says nothing is left out, and those it names the same are told as one.
 pub(super) fn versions(
     own: &[Run<'_>],
-    prints: &BTreeSet<String>,
+    name_of: impl Fn(&str) -> Option<String>,
     score: Option<&Score>,
 ) -> Vec<RunVersion> {
     struct Ran {
@@ -334,16 +334,24 @@ pub(super) fn versions(
     };
     let mut all: Vec<(&str, Ran)> = by.into_iter().collect();
     all.sort_by_key(|(_, ran)| std::cmp::Reverse(ran.last));
-    let named = all.into_iter().filter_map(|(short, ran)| {
-        let print = prints
-            .iter()
-            .find(|print| version_of(print).as_deref() == Some(short))?;
-        Some(RunVersion {
-            version: print.clone(),
-            since: ran.first.to_string(),
-            runs: ran.runs,
-            score: graded(short),
-        })
+    let mut named: Vec<(String, Ran, Option<u8>)> = Vec::new();
+    for (short, ran) in all {
+        let Some(name) = name_of(short) else {
+            continue;
+        };
+        match named.iter_mut().find(|(one, ..)| *one == name) {
+            Some((_, whole, _)) => {
+                whole.first = whole.first.min(ran.first);
+                whole.runs += ran.runs;
+            }
+            None => named.push((name, ran, graded(short))),
+        }
+    }
+    let told = named.into_iter().map(|(version, ran, score)| RunVersion {
+        version,
+        since: ran.first.to_string(),
+        runs: ran.runs,
+        score,
     });
-    named.collect()
+    told.collect()
 }
