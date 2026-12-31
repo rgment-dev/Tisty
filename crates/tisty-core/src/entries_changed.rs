@@ -6,6 +6,10 @@ use crate::diary::{blank_free, trailed};
 use crate::diary_day::kept_in_the_day;
 use crate::entries::{By, Entry, Piece, PieceKind, entries};
 
+#[path = "entries_woven.rs"]
+mod woven;
+pub use woven::woven;
+
 /// An entry of a document, or one of its pieces, by its place among them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct At {
@@ -74,12 +78,10 @@ pub fn changed(body: &str, by: By, at: At, to: &Changed<'_>) -> Result<String, U
     let all = entries(body, by);
     let (entry, piece) = found(&all, at)?;
     let lines = Lines::of(body);
-    let said = to
-        .text
-        .map(|said| said.replace("\r\n", "\n").replace('\r', "\n"));
-    let said = said.map(|said| match by {
-        By::Days => kept_in_the_day(said.trim()),
-        By::Notes | By::Headings => said.trim_end().trim_matches(['\r', '\n']).to_owned(),
+    // A day takes its first line with no blanks before it.
+    let said = to.text.map(|said| match by {
+        By::Days => put(by, said.trim()),
+        By::Notes | By::Headings => put(by, said),
     });
     if let Some(note) = piece.filter(|one| one.kind == PieceKind::Note) {
         let will = noted_as(&lines, note, said.as_deref(), to)?;
@@ -102,6 +104,38 @@ pub fn changed(body: &str, by: By, at: At, to: &Changed<'_>) -> Result<String, U
     let notes = piece.map_or_else(|| its_notes(entry, &lines, ending), |_| String::new());
     let will = ended(&said, ending);
     lines.with((by, false), place, entry.words, &will, &notes)
+}
+
+/// Words as an entry has them once they are written in it.
+pub fn put(by: By, said: &str) -> String {
+    let said = said.replace("\r\n", "\n").replace('\r', "\n");
+    let said = said.trim_end().trim_matches('\n');
+    match by {
+        By::Days => kept_in_the_day(said),
+        By::Notes | By::Headings => said.to_owned(),
+    }
+}
+
+/// What an entry says, as `changed` takes it: a whole one with no heading and none of its notes, and a note with no
+/// title.
+pub fn words(body: &str, by: By, at: At) -> Result<String, Unchanged> {
+    let all = entries(body, by);
+    let (entry, piece) = found(&all, at)?;
+    if let Some(piece) = piece {
+        return Ok(put(by, piece.apart().1));
+    }
+    if entry.pieces.iter().all(|one| one.kind != PieceKind::Note) {
+        return Ok(put(
+            by,
+            Lines::of(body).said(&(entry.words..entry.lines.end)),
+        ));
+    }
+    let words = entry
+        .pieces
+        .iter()
+        .filter(|one| one.kind != PieceKind::Note);
+    let words: Vec<&str> = words.map(|one| one.text.as_str()).collect();
+    Ok(put(by, &words.join("\n\n")))
 }
 
 // The blocks that follow, by the line of the rest where each begins: words left open take them in.

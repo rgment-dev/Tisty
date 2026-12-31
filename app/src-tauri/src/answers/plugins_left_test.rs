@@ -57,6 +57,7 @@ impl Room {
             print: None,
             base: (!to.is_new()).then_some(&base),
             closed: WhenClosed::Save,
+            whole: false,
             by: By::default(),
         };
         let held = HeldDrafts::at(&self.session.paths);
