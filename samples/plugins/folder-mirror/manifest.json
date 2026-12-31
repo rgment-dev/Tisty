@@ -1,0 +1,78 @@
+{
+  "id": "folder-mirror",
+  "name": "Folder mirror",
+  "version": "0.1.0",
+  "api": "1.1.0",
+  "description": "Keeps one of your folders and a folder of this computer the same, as Markdown files.",
+  "categories": ["integrations"],
+  "keywords": ["markdown", "files", "sync"],
+  "about": "Choose a folder of Tisty and a folder of this computer. From then on each document is also a Markdown file there, and what you change on either side changes on the other. A new file there becomes a document too.\n\nIf both sides change the same words, Tisty asks you. Pause it, bring it up to date or stop it from its view. It connects to nothing. Showing the name of each file, showing its earlier versions and going back to one are three permissions apart, and you can say no to any.",
+  "author": {
+    "name": "Your name",
+    "url": "https://example.com"
+  },
+  "repository": "https://example.com/folder-mirror",
+  "license": "MIT",
+  "tisty": ">=1.62.0",
+  "platforms": ["windows", "macos"],
+  "permissions": [
+    {
+      "id": "mirror.in",
+      "required": true,
+      "why": "Bring what changes in the files of the folder you choose."
+    },
+    {
+      "id": "mirror.out",
+      "required": true,
+      "why": "Write the documents of the folder you choose as files."
+    },
+    {
+      "id": "docs.read",
+      "required": false,
+      "why": "Show the name of each file."
+    },
+    {
+      "id": "history.read",
+      "required": false,
+      "why": "Show the earlier versions of a document."
+    },
+    {
+      "id": "history.restore",
+      "required": false,
+      "why": "Propose to go back to one of them. You decide."
+    },
+    {
+      "id": "settings.own",
+      "required": true,
+      "why": "Know which of your folders to keep in step."
+    },
+    {
+      "id": "ui.open",
+      "required": false,
+      "why": "Open the settings, to choose the folder."
+    },
+    {
+      "id": "ui.views",
+      "required": true,
+      "why": "Show how each file stands."
+    }
+  ],
+  "contributes": {
+    "views": [
+      {
+        "id": "mirror",
+        "title": "Folder mirror",
+        "icon": "refresh",
+        "entry": "view.html"
+      }
+    ],
+    "settings": [
+      {
+        "id": "folder",
+        "kind": "folder",
+        "title": "Folder of Tisty",
+        "hint": "Its documents are kept as files, and new files become documents in it. To keep another one, stop the mirror and start it again."
+      }
+    ]
+  }
+}
