@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { asksYes, clashSettle, type WaitingShown, waitingLet } from "../api/clashes";
+import { asksYes, clashSettle, newFileLeave, type WaitingShown, waitingLet } from "../api/clashes";
 import type { ReviewLeaning } from "../plugins/kept/types";
 import { saidPlainly } from "../refusal";
 import ClashWindow from "./ClashWindow";
@@ -31,7 +31,12 @@ export default function MirrorDecision({
   };
   const common = { ready: ready && !busy, busy, trouble, onClose };
   return asksYes(shown) ? (
-    <YesWindow {...common} shown={shown} onYes={(seen) => settle(waitingLet(seen))} />
+    <YesWindow
+      {...common}
+      shown={shown}
+      onYes={(seen) => settle(waitingLet(seen))}
+      onLeave={(file) => settle(newFileLeave(file))}
+    />
   ) : (
     <ClashWindow
       {...common}

@@ -50,9 +50,19 @@ afterEach(() => {
 
 function drawn(more: Partial<YesShown> = {}) {
   const onYes = vi.fn();
+  const onLeave = vi.fn();
   const shown = shownYes(more);
-  render(<YesWindow shown={shown} ready busy={false} onYes={onYes} onClose={vi.fn()} />);
-  return { onYes, shown };
+  render(
+    <YesWindow
+      shown={shown}
+      ready
+      busy={false}
+      onYes={onYes}
+      onLeave={onLeave}
+      onClose={vi.fn()}
+    />,
+  );
+  return { onYes, onLeave, shown };
 }
 
 function watched() {
@@ -123,16 +133,20 @@ describe("what waits for a yes", () => {
     expect(button("yesLet")).toBeNull();
   });
 
-  it("asks to bring a file in as a new document, and says where it will be", () => {
+  it("asks to bring a file in as a new document, and lets it be left out", async () => {
+    const leaves = { plugin: "agents", mirror: "notes", doc: "01A", place: "rules" };
     const inside = { asks: "in", whys: ["asks"], new: false } as const;
-    drawn({ ...inside, becomes: { folder: "Notes" } });
+    const { onLeave } = drawn({ ...inside, becomes: { folder: "Notes", leaves } });
     expect(said()).toContain(t("yesNewTitle"));
     expect(said()).toContain(fill("yesNewIn", "Notes"));
     expect(said()).toContain(fill("yesWhyAsksNew", "Agents"));
     expect(said()).not.toContain(t("pluginWriteNow"));
     expect(button("yesBring")).not.toBeNull();
+    expect(said()).toContain(fill("yesLeaveOutSaid", "Agents"));
+    await press("yesLeaveOut");
+    expect(onLeave).toHaveBeenCalledWith(leaves);
     cleanup();
-    drawn({ ...inside, becomes: { folder: null } });
+    drawn({ ...inside, becomes: { folder: null, leaves } });
     expect(said()).toContain(t("yesNewLoose"));
   });
 

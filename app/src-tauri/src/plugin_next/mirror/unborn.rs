@@ -1,12 +1,24 @@
-//! A file outside that waits to be a document: where it would be one, and whether it can.
+//! A file outside with no document yet: where it would be one, whether it can, and the pause of the person that leaves it
+//! out, by the document it would be.
+
+use std::path::Path;
+use std::sync::Mutex;
 
 use serde::Serialize;
 use tisty_core::api::documents::docs;
-use tisty_core::api::syncing::mirror::{Lands, Thing, Why, unsigned};
+use tisty_core::api::syncing::mirror::{Book, Due, Laid, Lands, Pause, Thing, Why, unsigned};
+use tisty_core::model::DocId;
+use tisty_plugin::record::Installed;
 
 use super::clashes::Table;
+use super::here::{Ground, named};
+use super::in_settings::Part;
+use super::list::Looked;
 use crate::answers::agent_changes::veiled_text;
 use crate::plugin_mirroring::takes_new;
+use crate::plugins::kept::placed::standing::on_this_computer;
+use crate::plugins::kept::synced::whose;
+use crate::{Answer, Refusal, Session};
 
 /// The document that a yes makes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -15,6 +27,16 @@ pub(super) struct Becomes {
     pub(super) title: String,
     /// The folder of Tisty it goes to, or nothing when it goes to none.
     folder: Option<String>,
+    /// What names its file, for the person to leave it out.
+    leaves: Leaves,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct Leaves {
+    plugin: String,
+    mirror: String,
+    doc: String,
+    place: String,
 }
 
 impl Table<'_> {
@@ -42,9 +64,77 @@ impl Table<'_> {
         let folder = lands
             .folder
             .and_then(|id| self.looked.state.folders.get(&id));
+        let (by, key, place) = unsigned(one.from)?;
         Some(Becomes {
             title: veiled_text(&docs::titled(&String::from_utf8_lossy(will))),
             folder: folder.map(|one| one.name.clone()),
+            leaves: Leaves {
+                plugin: by.plugin,
+                mirror: key.to_owned(),
+                doc: one.doc.to_owned(),
+                place: place.to_owned(),
+            },
         })
     }
+}
+
+/// What to pause, when they name a document that is not here in one place of a mirror of that plugin.
+pub(super) fn left(looked: &Looked, record: &Installed, what: &Part) -> Option<Pause> {
+    let doc = what.doc.as_deref()?.parse::<DocId>().ok()?;
+    let by = whose(record);
+    let mut sets = looked.state.mirrors();
+    let set = sets.find(|set| *set.whose == by && set.key == what.mirror)?;
+    let place = what.place.clone()?;
+    (!looked.state.docs.contains_key(&doc)).then(|| Pause {
+        mirror: set.name(),
+        doc: Some(doc.to_string()),
+        place: Some(place),
+    })
+}
+
+/// The file it is of, while it is there and has no document.
+pub(super) fn found<'a>(laid: &'a Laid, one: &Pause) -> Option<&'a Due> {
+    let mut new = laid.due.iter().filter(|due| due.is_new());
+    new.find(|due| {
+        due.mirror == one.mirror
+            && one.doc.as_deref() == Some(due.thing().doc)
+            && one.place.as_deref() == Some(due.place.as_str())
+    })
+}
+
+/// The file in its folder, as the person knows it by.
+pub(super) fn called(ground: &Ground<'_>, record: &Installed, due: &Due) -> String {
+    let root = ground.root(&whose(record), &due.place);
+    let at = due.at();
+    let file = root.and_then(|root| at.strip_prefix(root).ok());
+    file.unwrap_or(Path::new(at.file_name().unwrap_or_default()))
+        .to_string_lossy()
+        .replace('\\', "/")
+}
+
+/// Leaves it out, or lets it be asked again. Whether no other pause holds it still.
+pub(super) fn leave(
+    session: &Mutex<Session>,
+    record: &Installed,
+    (one, paused): (Pause, bool),
+) -> Answer<bool> {
+    let gone = || Refusal::of("gone");
+    let failed = || Refusal::of("unwritable");
+    let looked = Looked::of(session);
+    let machine = looked.machine().ok_or_else(failed)?;
+    let book = looked.book().map_err(|_| failed())?;
+    let records = [record.clone()];
+    let at = on_this_computer(|on| {
+        let ground = Ground::of(on, &looked.paths, &records, named(&looked.state));
+        let laid = ground.laid(&looked.state, &looked.here, &book);
+        found(&laid, &one).map(|due| due.at().to_owned())
+    });
+    let at = at.ok_or_else(failed)?.ok_or_else(gone)?;
+    Book::change(&looked.home(), machine, |book| {
+        book.pause(one.clone(), paused);
+        book.unanswer(at.as_path());
+        !paused && book.stands_still(&one)
+    })
+    .map(|held| !held)
+    .map_err(|_| failed())
 }

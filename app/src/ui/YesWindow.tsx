@@ -1,4 +1,5 @@
-import type { YesRun, YesShown } from "../api/clashes";
+import { useId } from "react";
+import type { LeftOut, YesRun, YesShown } from "../api/clashes";
 import { fill, t, type Word } from "../locales";
 import { Trouble } from "./AskingParts";
 import Modal from "./Modal";
@@ -12,6 +13,7 @@ interface Props {
   readonly busy: boolean;
   readonly trouble?: string | undefined;
   readonly onYes: (shown: YesShown) => void;
+  readonly onLeave: (file: LeftOut) => void;
   readonly onClose: () => void;
 }
 
@@ -56,11 +58,12 @@ function Runs({ runs }: Readonly<{ runs: readonly YesRun[] }>) {
 
 /** What goes out of a document, or comes into it, once the person says yes: all of it, and why it waits. */
 export default function YesWindow(props: Props) {
-  const { ready, busy, trouble, onYes, onClose } = props;
+  const { ready, busy, trouble, onYes, onLeave, onClose } = props;
   const whole = useWhole(props.shown);
   const { shown } = whole;
   const out = shown.asks === "out";
   const { becomes } = shown;
+  const leaving = useId();
   const by = plainToSee(shown.by);
   const said = trouble ?? whole.unread;
   const foot = (
@@ -75,6 +78,17 @@ export default function YesWindow(props: Props) {
         <button type="button" className={mild} disabled={busy} onClick={onClose}>
           {t("agentHookNotNow")}
         </button>
+        {becomes && (
+          <button
+            type="button"
+            className={mild}
+            disabled={!ready}
+            aria-describedby={leaving}
+            onClick={() => onLeave(becomes.leaves)}
+          >
+            {t("yesLeaveOut")}
+          </button>
+        )}
         {shown.yes.may && (
           <button
             type="button"
@@ -130,6 +144,11 @@ export default function YesWindow(props: Props) {
         {shown.yes.may && (
           <p className="mt-2 text-[11.5px] text-faint">
             {shown.after ? fill("yesAfter", by) : t("yesOnly")}
+          </p>
+        )}
+        {becomes && (
+          <p id={leaving} className="mt-1 text-[11.5px] text-faint">
+            {fill("yesLeaveOutSaid", by)}
           </p>
         )}
       </div>

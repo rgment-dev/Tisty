@@ -1259,6 +1259,8 @@
   "yesBring": "Bring it in",
   "yesFiles": "It goes to these files, with the same text:",
   "yesInTitle": "Bring in what the file says?",
+  "yesLeaveOut": "Leave it out",
+  "yesLeaveOutSaid": "If you leave it out, it stays paused: {{name}} does not ask about it again until you choose “Resume” in its settings.",
   "yesLet": "Let it out",
   "yesLongSeen": "You reached the end: you can say yes now.",
   "yesLongUnseen": "Scroll to the end to be able to say yes.",

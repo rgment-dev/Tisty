@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { pluginMirrorPause } from "./pluginMirrors";
 import type { ReviewLeaves } from "./reviews";
 
 export type ClashSide = "doc" | "file";
@@ -38,6 +39,14 @@ export interface YesRun {
   readonly lines: readonly string[];
 }
 
+/** What names a new file, for the person to leave it out of its mirror. */
+export interface LeftOut {
+  readonly plugin: string;
+  readonly mirror: string;
+  readonly doc: string;
+  readonly place: string;
+}
+
 /** What a mirror keeps waiting for a yes: one question for every file of a document that would say the same. */
 export interface YesShown {
   readonly review: string;
@@ -55,7 +64,7 @@ export interface YesShown {
   readonly veiled: boolean;
   readonly new: boolean;
   /** Where the document will be, when the file has none yet. */
-  readonly becomes: { readonly folder: string | null } | null;
+  readonly becomes: { readonly folder: string | null; readonly leaves: LeftOut } | null;
   /** The file says so already. */
   readonly same: boolean;
   readonly yes: Kept;
@@ -82,5 +91,10 @@ export const clashSettle = ({ review, here, there }: ClashShown, keep: ClashSide
 
 export const waitingLet = ({ review, print }: YesShown): Promise<void> =>
   invoke("waiting_let", { review, print });
+
+/** The person's own pause of that file, which Settings lists and takes back. */
+export const newFileLeave = async ({ plugin, ...what }: LeftOut): Promise<void> => {
+  await pluginMirrorPause(plugin, what, true);
+};
 
 export const clashesTold = (doc: string): Promise<ClashTold[]> => invoke("clashes_told", { doc });

@@ -1259,6 +1259,8 @@
   "yesBring": "Traerlo",
   "yesFiles": "Va a estos archivos, con el mismo texto:",
   "yesInTitle": "¿Traes lo que dice el archivo?",
+  "yesLeaveOut": "Dejarlo fuera",
+  "yesLeaveOutSaid": "Si lo dejas fuera, queda en pausa: {{name}} no te vuelve a preguntar por él hasta que pulses «Seguir» en sus ajustes.",
   "yesLet": "Dejar que salga",
   "yesLongSeen": "Ya llegaste al final: puedes decir que sí.",
   "yesLongUnseen": "Baja hasta el final para poder decir que sí.",
