@@ -1,8 +1,10 @@
 import { onTold } from "../api/events";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginsHear } from "../api/plugins";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import type { Bridge } from "./bridge";
-import { type EventKind, type Hall, kindsOf, openHall, UNSAID } from "./events";
+import { type EventKind, type Hall, kindsOf, openHall } from "./events";
+import { watching } from "./quietly";
 
 type Unlisten = () => void;
 
@@ -10,7 +12,7 @@ let shared: Hall | null = null;
 
 // One hall for the window: every plugin frame that hears joins it, and the core is heard once for all of them.
 export function theHall(): Hall {
-  shared ??= hearTheCore();
+  shared ??= PLUGIN_API_NEXT ? watching(hearTheCore()) : hearTheCore();
   return shared;
 }
 
@@ -64,8 +66,8 @@ export function hearTheCore(timeoutMs?: number): Hall {
 const heardFrom = (hall: Hall): Promise<Unlisten[]> =>
   Promise.all([
     onTold("saved", (said) => {
-      const { kinds = [], tasks = {}, docs = [] } = said.payload ?? {};
-      const reached = { tasks, docs: Object.fromEntries(docs.map((id) => [id, UNSAID])) };
+      const { kinds = [], tasks = {}, docs = {} } = said.payload ?? {};
+      const reached = { tasks, docs };
       for (const kind of kinds)
         if (kind === "tasks" || kind === "docs") hall.tell(kind, reached[kind]);
     }),

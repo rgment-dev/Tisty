@@ -5,6 +5,8 @@ use serde_json::json;
 use super::contract::{Described, Example, Text, Who};
 use super::{Answer, Answered, Call, Maybe, Refused, SaveKind};
 use crate::api;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::tables::{self, Table};
 
 const LONGEST_ID: usize = 200;
 const LONGEST_NAME: usize = 200;
@@ -60,6 +62,20 @@ pub enum SettingsSection {
         description = "What Tisty writes for the agents of this computer, and in whose folders."
     )]
     Agents,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[schemars(description = "How Tisty looks, and its language. Since 1.1.")]
+    Window,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[schemars(description = "When and how Tisty tells the person of something. Since 1.1.")]
+    Notices,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[schemars(description = "How documents are written and signed. Since 1.1.")]
+    Writing,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[schemars(
+        description = "What Tisty keeps on this computer, and how much it weighs. Since 1.1."
+    )]
+    Storage,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -288,6 +304,13 @@ pub struct UiSave {
         extend("x-tisty-since" = "1.1")
     )]
     pub bytes: Maybe<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[schemars(
+        description = "What the file says, as sheets of cells, for Tisty to write. An xlsx only comes so, and nothing else does.",
+        extend("x-tisty-since" = "1.1")
+    )]
+    pub table: Maybe<Table>,
 }
 
 const SAVE_REFUSED: &[(Refused, &str)] = &[
@@ -314,7 +337,7 @@ const SAVE_REFUSED_NEXT: &[(Refused, &str)] = &[
     SAVE_REFUSED[0],
     (
         Refused::Invalid,
-        "The kind is not one of these, the name is too long, the text is not one SVG that says its size where the kind asks for it, both text and bytes were given or neither, or the kind only comes in bytes.",
+        "The kind is not one of these, the name is too long, the text is not one SVG that says its size where the kind asks for it, one of text, bytes and table was not given alone, or the kind comes in another of them. For a table that is not well said, data.field names where, as table.sheets[0].rows[3][1].",
     ),
     (
         Refused::Unfit,
@@ -328,6 +351,15 @@ const SAVE_REFUSED_NEXT: &[(Refused, &str)] = &[
     SAVE_REFUSED[4],
 ];
 
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const SAVE_LIMITS: &[(&str, u64)] = &[("textCharacters", LONGEST_FILE as u64)];
+#[cfg(tisty_flag = "plugin_api_next")]
+const SAVE_LIMITS: &[(&str, u64)] = &[
+    ("textCharacters", LONGEST_FILE as u64),
+    ("bytesCharacters", LONGEST_FILE as u64),
+    ("tableCharacters", tables::LONGEST as u64),
+];
+
 impl Call for UiSave {
     const NAME: &'static str = "ui.save";
     type Value = Answered;
@@ -339,7 +371,7 @@ impl Described for UiSave {
         summary: "Saves a file the plugin made where the person says, in Tisty's own dialog.",
         description: now_or_next(
             "Once for a click or a key in the frame that asks, within a second. Tisty paints a png or a jpg from the SVG, at twice its size where that fits and a jpg on white; an svg is saved without what it could run or fetch. The plugin is never told where it was saved.",
-            "Once for a click or a key in the frame that asks, within a second. Given text, Tisty paints a png or a jpg from the SVG, at twice its size where that fits and a jpg on white; an svg is saved without what it could run or fetch. Given bytes, Tisty checks that the file is of the kind it says and brings nothing that runs before it asks the person where, and does not answer for what it says. The dialog names the plugin. The plugin is never told where it was saved.",
+            "Once for a click or a key in the frame that asks, within a second. Given text, Tisty paints a png or a jpg from the SVG, at twice its size where that fits and a jpg on white; an svg is saved without what it could run or fetch. Given bytes, Tisty checks that the file is of the kind it says and brings nothing that runs before it asks the person where, and does not answer for what it says. Given a table, Tisty writes the file, where no words are ever read as a formula. The dialog names the plugin. The plugin is never told where it was saved.",
         ),
         who: Who::Window,
         since: "1.0",
@@ -349,14 +381,7 @@ impl Described for UiSave {
         } else {
             SAVE_REFUSED
         },
-        limits: if api::NEXT {
-            &[
-                ("textCharacters", LONGEST_FILE as u64),
-                ("bytesCharacters", LONGEST_FILE as u64),
-            ]
-        } else {
-            &[("textCharacters", LONGEST_FILE as u64)]
-        },
+        limits: SAVE_LIMITS,
     };
 
     fn examples() -> Vec<Example<Answered>> {
@@ -365,6 +390,22 @@ impl Described for UiSave {
             Example {
                 name: "A note in a zip",
                 args: json!({ "kind": "zip", "name": "Notes", "bytes": "UEsDBBQAAAAAAABIJVwSmNzgBwAAAAcAAAAEAAAAYS5tZCMgVHJpcApQSwECFAAUAAAAAAAASCVcEpjc4AcAAAAHAAAABAAAAAAAAAAAAAAAgAEAAAAAYS5tZFBLBQYAAAAAAQABADIAAAApAAAAAAA=" }),
+                value: Answered {
+                    answer: Answer::Done,
+                },
+            },
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Example {
+                name: "A workbook with a bold head that stays in sight",
+                args: json!({ "kind": "xlsx", "name": "Trips", "table": { "sheets": [{
+                    "name": "2026",
+                    "frozen": { "rows": 1 },
+                    "columns": [{ "width": 24 }],
+                    "rows": [
+                        [{ "value": "City", "format": { "bold": true } }, { "value": "Day", "format": { "bold": true } }, { "value": "Cost", "format": { "bold": true } }],
+                        [{ "value": "Lima", "link": "https://example.com/lima" }, { "date": "2026-12-30" }, { "value": 1250.5, "format": { "number": { "as": "money", "currency": "EUR" } } }],
+                    ],
+                }] } }),
                 value: Answered {
                     answer: Answer::Done,
                 },

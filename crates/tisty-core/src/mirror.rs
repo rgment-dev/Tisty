@@ -3,6 +3,7 @@
 
 mod batch;
 mod book;
+mod came;
 mod form;
 mod judge;
 mod parted;
@@ -17,6 +18,7 @@ pub use crate::pieces::{Does, Kind, Piece, does, runs_in};
 pub use batch::{Left, Mended, Step, Stopped, land, mended};
 pub(crate) use book::kept_files;
 pub use book::{Book, Grant, Parted, Pause, Row, Spot, Unread};
+pub use came::{Comes, Lands, Outside, Texts, born_of, settling, words_of};
 pub use form::{Born, Endings, Finish, Form, Part, Shape, Taken, Unfit};
 pub(crate) use form::{fenced, unfenced};
 pub use judge::{Act, Answer, Case, Drift, Side, Ways, Why, decide, weigh};

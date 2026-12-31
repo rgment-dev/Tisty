@@ -1,6 +1,7 @@
 //! Keeps the mirrors of every plugin going while Tisty is open, whether any page of a plugin is or not.
 
 use std::borrow::Cow;
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
@@ -20,6 +21,9 @@ use tisty_plugin::watching::MIRROR;
 
 use crate::plugin_bridge::Approved;
 use crate::plugin_next::live;
+use crate::plugin_next::mirror::forming::Forms;
+use crate::plugin_next::mirror::found;
+use crate::plugin_next::mirror::shape;
 use crate::plugin_next::noticed::awake;
 use crate::plugin_placed::standing::on_this_computer;
 use crate::session::Aside;
@@ -29,9 +33,9 @@ use crate::{Session, held};
 mod bringing;
 mod turn;
 
-pub use bringing::takes_in;
+pub use bringing::{takes_in, ties};
 
-use crate::to_window::{ToWindow, wrote_in};
+use crate::to_window::{ToWindow, wrote_beyond, wrote_in};
 use turn::{Ground, Ran, Stuck, Told, Waits};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -250,31 +254,53 @@ fn print(state: &State, book: Option<Vec<u8>>) -> Option<String> {
     Some(tisty_core::api::syncing::linked::printed(said.as_bytes()))
 }
 
-type Counted = Arc<RwLock<Vec<PathBuf>>>;
+type Folders = BTreeMap<PathBuf, Vec<PathBuf>>;
+
+/// What counts in a folder, by its way from there: some files, and all that is below some folders.
+#[derive(Default)]
+struct Counts {
+    files: Vec<PathBuf>,
+    open: Vec<PathBuf>,
+}
+
+impl Counts {
+    fn hears(&self, at: &Path) -> bool {
+        leads(at, &self.files) || self.open.iter().any(|folder| below(at, folder))
+    }
+}
+
+type Counted = Arc<RwLock<Counts>>;
 
 /// The folders listened to. Only the files of a mirror count there: whose folder it is may write in it without rest.
 #[derive(Default)]
 struct Ears(BTreeMap<PathBuf, (Counted, Watch)>);
 
 impl Ears {
-    fn listen(&mut self, files: BTreeMap<PathBuf, Vec<PathBuf>>, says: &Sender<Wake>) {
+    fn listen(&mut self, mut files: Folders, mut open: Folders, says: &Sender<Wake>) {
+        for root in open.keys() {
+            files.entry(root.clone()).or_default();
+        }
         self.0.retain(|root, _| files.contains_key(root));
         for (root, files) in files {
+            let counts = Counts {
+                files: inside(&root, files),
+                open: inside(&root, open.remove(&root).unwrap_or_default()),
+            };
             if let Some((counted, _)) = self.0.get(&root) {
-                *counted.write().unwrap_or_else(PoisonError::into_inner) = inside(&root, files);
+                *counted.write().unwrap_or_else(PoisonError::into_inner) = counts;
                 continue;
             }
             let Some(may) = awake(&root) else {
                 continue;
             };
-            let counted: Counted = Arc::new(RwLock::new(inside(&root, files)));
+            let counted: Counted = Arc::new(RwLock::new(counts));
             let (counts, says) = (counted.clone(), says.clone());
             let heard = watch(
                 &root,
                 may,
                 move |at| {
-                    let files = counts.read().unwrap_or_else(PoisonError::into_inner);
-                    leads(at, &files)
+                    let counts = counts.read().unwrap_or_else(PoisonError::into_inner);
+                    counts.hears(at)
                 },
                 move |_| {
                     let _ = says.send(Wake::Look);
@@ -304,6 +330,19 @@ fn leads(at: &Path, files: &[PathBuf]) -> bool {
     files.iter().any(goes)
 }
 
+/// Whether it is in that folder, or on the way to it, and none of what a program hides or has not ended.
+fn below(at: &Path, folder: &Path) -> bool {
+    let mut parts = at.components();
+    for step in folder.components() {
+        match parts.next() {
+            None => return true,
+            Some(part) if same_name(&said(part), &said(step)) => {}
+            Some(_) => return false,
+        }
+    }
+    parts.all(|part| found::counts(&said(part)))
+}
+
 fn said(part: Component<'_>) -> Cow<'_, str> {
     part.as_os_str().to_string_lossy()
 }
@@ -327,10 +366,11 @@ pub fn begin(app: &tauri::AppHandle) {
 
 fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
     let session = app.state::<Mutex<Session>>();
+    let forms = RefCell::new(Forms::default());
     let around = Around {
         session: &session,
         pace: &PACE,
-        round: &|| rounded(app, &session),
+        round: &|| rounded(app, &session, &forms),
         stands: &|now| stands(app, now),
         noted: &|| noted(app),
         shown: &|| {
@@ -369,6 +409,10 @@ struct Going {
     last: Option<String>,
     /// What waited of each plugin the last time, or nothing before the first.
     waits: Option<Waits>,
+    /// Who still waits, for the round that takes what a plugin turned after the one they asked for.
+    asking: Vec<Sender<Vec<Stood>>>,
+    /// The next round only takes what was turned after the last one.
+    follows: bool,
 }
 
 impl Going {
@@ -378,6 +422,8 @@ impl Going {
             ears: Ears::default(),
             last: None,
             waits: None,
+            asking: Vec::new(),
+            follows: false,
         }
     }
 
@@ -394,11 +440,11 @@ impl Going {
 
     fn turn(&mut self, around: &Around<'_>, says: &Sender<Wake>) {
         // Dropped with nothing said, they know that none could go.
+        let waited = std::mem::take(&mut self.asking);
         let asked = (around.asked)();
         let tell = |stood: &[Stood]| {
-            for one in &asked {
-                let _ = one.send(stood.to_vec());
-            }
+            sent(&waited, stood);
+            sent(&asked, stood);
         };
         // A store nobody can read now is no reason to stop: the round goes by what was read last.
         let _ = crate::session::caught_up(around.session);
@@ -415,13 +461,15 @@ impl Going {
                     mended(&home, &here);
                 }
                 (around.stands)(None);
-                self.ears.listen(BTreeMap::new(), says);
+                self.ears.listen(Folders::new(), Folders::new(), says);
             }
             tell(&[]);
             self.last = now;
             self.due.done(Instant::now(), around.pace);
             return;
         }
+        let mut again = false;
+        let mut soon = false;
         let ran = survived(
             || (around.round)(),
             channel::CLOUD,
@@ -437,8 +485,14 @@ impl Going {
                 let still = (!told.unready.is_empty()).then(|| told.unready.clone());
                 (around.stands)(still.map(Stands::Unready));
                 logged(&told);
-                tell(&told.stood);
-                self.ears.listen(told.files, says);
+                again = told.again;
+                // Put off only once: a file somebody writes in without rest would keep them waiting for good.
+                match again {
+                    true => sent(&waited, &told.stood),
+                    false => tell(&told.stood),
+                }
+                self.ears.listen(told.files, told.open, says);
+                soon = told.soon;
                 if told.noted {
                     (around.noted)();
                 }
@@ -460,6 +514,24 @@ impl Going {
         }
         self.last = now;
         self.due.done(Instant::now(), around.pace);
+        let followed = std::mem::replace(&mut self.follows, again);
+        if again {
+            // At once, before anybody writes in the file again. One that is written without rest gets no more than that.
+            let wake = match followed && asked.is_empty() {
+                true => Wake::Look,
+                false => Wake::Now,
+            };
+            self.asking = asked;
+            self.due.woken(wake, Instant::now(), around.pace);
+        } else if soon {
+            self.due.put_off(Instant::now(), around.pace);
+        }
+    }
+}
+
+fn sent(to: &[Sender<Vec<Stood>>], stood: &[Stood]) {
+    for one in to {
+        let _ = one.send(stood.to_vec());
     }
 }
 
@@ -502,11 +574,11 @@ fn unready(seen: &Aside, home: &Path) -> BTreeSet<String> {
     BEFORE.iter().flat_map(|one| one(seen, home)).collect()
 }
 
-fn rounded(app: &tauri::AppHandle, session: &Mutex<Session>) -> Ran {
+fn rounded(app: &tauri::AppHandle, session: &Mutex<Session>, forms: &RefCell<Forms>) -> Ran {
     let Some(machine) = tisty_core::machine::here() else {
         return Ran::Nothing;
     };
-    turn::round(&Ground {
+    let ran = turn::round(&Ground {
         session,
         machine: &machine,
         on: &|look| {
@@ -515,7 +587,13 @@ fn rounded(app: &tauri::AppHandle, session: &Mutex<Session>) -> Ran {
         standing: &|whose| standing(app, session, whose),
         before: &unready,
         wrote: &|stirred| wrote_in(app, stirred),
-    })
+        forms,
+        ask: &|one, piece| shape::ask(app, one.record, piece),
+    });
+    if matches!(&ran, Ran::Done(told) if told.born) {
+        wrote_beyond(app);
+    }
+    ran
 }
 
 /// Open in this window, and still wanted by what is on the disk: another Tisty may have turned it off.

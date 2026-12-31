@@ -380,6 +380,11 @@ fn bump(seen: &mut Seen, event: &Event) {
         .or_insert(now);
 }
 
+/// Whether anyone but the person wrote it. A plugin is no person, though their computer may sign for it.
+pub(super) fn not_the_person(state: &State, by: Option<&DeviceId>, via: Option<&str>) -> bool {
+    via.is_some_and(agent::from_a_plugin) || by.is_some_and(|by| state.assistants.contains(by))
+}
+
 /// `None` is "you", what this connection wrote; the same client elsewhere is "another session".
 pub(super) fn whose(
     state: &State,
@@ -391,7 +396,7 @@ pub(super) fn whose(
     if by == me && tisty_core::store::written_here(by, at) {
         return None;
     }
-    if by != me && !state.assistants.contains(by) {
+    if by != me && !not_the_person(state, Some(by), via) {
         return Some("the person".to_string());
     }
     let named = via.map_or_else(|| "an assistant".to_string(), agent::client_named);

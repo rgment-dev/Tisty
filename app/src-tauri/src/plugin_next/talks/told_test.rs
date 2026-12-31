@@ -64,7 +64,8 @@ fn working() -> Talk {
 }
 
 fn told(talk: &Talk, then: u64, keys: bool) -> Told {
-    Part::since(talk, then).told(&Cover::new(keys, ulid::Ulid::nil()))
+    let word = if keys { Word::AsIs } else { Word::Covered };
+    Part::since(talk, then).told(&Cover::new(ulid::Ulid::nil()), &|_| word)
 }
 
 fn all(told: &Told) -> String {
@@ -248,8 +249,13 @@ fn a_password_is_covered_wherever_the_agent_says_it() {
     let offered: Vec<&str> = covered.options.iter().map(|one| &*one.option).collect();
     assert_eq!(offered, ["model"]);
     let whole = told(&talk, 0, true);
-    assert_eq!(whole.veiled, 0);
-    assert!(all(&whole).matches("hunter2hunter2").count() >= 15);
+    assert_eq!(
+        whole.veiled, 3,
+        "what a command does, an option and its value"
+    );
+    let said = |told: &[TalkPiece]| format!("{told:?}").matches("hunter2hunter2").count();
+    assert_eq!(said(&whole.items), 9);
+    assert_eq!(format!("{:?}", whole.options).matches("hunter2").count(), 0);
 }
 
 #[test]
@@ -604,6 +610,130 @@ proptest! {
     }
 }
 
+const FIRST: &str = "password=hunter2hunter2";
+const SECOND: &str = "password=swordfish9swordfish";
+
+fn told_by(talk: &Talk, said: &dyn Fn(At) -> Word) -> Told {
+    Part::since(talk, 0).told(&Cover::new(ulid::Ulid::nil()), said)
+}
+
+fn says_apart(talk: &mut Talk, id: &str, words: &str) {
+    let content = json!({ "type": "text", "text": words });
+    update(
+        talk,
+        json!({ "sessionUpdate": "agent_message_chunk", "messageId": id, "content": content }),
+    );
+}
+
+fn two_pieces() -> Talk {
+    let mut talk = working();
+    says_apart(&mut talk, "a", &format!("{FIRST}\n"));
+    says_apart(&mut talk, "b", &format!("{SECOND}\n"));
+    turn_ends(&mut talk, "end_turn");
+    talk
+}
+
+#[test]
+fn as_it_is_passes_only_the_piece_it_was_said_of() {
+    let talk = two_pieces();
+    let covered = told_by(&talk, &|_| Word::Covered);
+    assert_eq!(covered.holding.len(), 2);
+    assert!(!all(&covered).contains("hunter2") && !all(&covered).contains("swordfish"));
+
+    let first = covered.holding[0].at;
+    let one = told_by(&talk, &|at| {
+        if at == first {
+            Word::AsIs
+        } else {
+            Word::Covered
+        }
+    });
+    assert!(all(&one).contains(FIRST) && !all(&one).contains("swordfish"));
+    assert_eq!(one.veiled, 1);
+}
+
+#[test]
+fn a_piece_that_changed_since_it_was_passed_is_covered_again() {
+    let mut talk = working();
+    update(&mut talk, tool("completed", "run", FIRST));
+    let before = told_by(&talk, &|_| Word::Covered).holding[0].at;
+    let passed = |at: At| {
+        if at == before {
+            Word::AsIs
+        } else {
+            Word::Covered
+        }
+    };
+    assert!(all(&told_by(&talk, &passed)).contains(FIRST));
+
+    update(&mut talk, tool("completed", "run", SECOND));
+    let after = told_by(&talk, &passed);
+    assert!(!all(&after).contains("swordfish") && !all(&after).contains("hunter2"));
+    assert_ne!(after.holding[0].at, before);
+}
+
+#[test]
+fn one_left_out_says_nothing_of_the_piece() {
+    let talk = two_pieces();
+    let first = told_by(&talk, &|_| Word::Covered).holding[0].at;
+    let one = told_by(&talk, &|at| {
+        if at == first {
+            Word::LeftOut
+        } else {
+            Word::Covered
+        }
+    });
+    let texts: Vec<&str> = one
+        .items
+        .iter()
+        .filter_map(|one| match one {
+            TalkPiece::Said { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(texts[0], HALF_A_LINE);
+    assert!(texts[1].starts_with("password="));
+}
+
+#[test]
+fn what_still_arrives_is_covered_and_asked_of_nobody() {
+    let mut open = working();
+    says(&mut open, &format!("{FIRST}\n"));
+    let mut runs = working();
+    update(&mut runs, tool("in_progress", "run", &format!("{FIRST}\n")));
+    for talk in [open, runs] {
+        let told = told_by(&talk, &|_| Word::AsIs);
+        assert!(told.holding.is_empty());
+        assert!(!all(&told).contains("hunter2"));
+        assert!(told.veiled > 0);
+    }
+}
+
+#[test]
+fn the_names_of_commands_and_options_are_never_passed() {
+    let mut talk = working();
+    let commands = json!([{ "name": "run", "description": FIRST }, { "name": SECOND }]);
+    let commands =
+        json!({ "sessionUpdate": "available_commands_update", "availableCommands": commands });
+    update(&mut talk, commands);
+    let options = json!([
+        { "id": "model", "currentValue": "a", "options": [{ "value": "a" }, { "value": SECOND }] },
+        { "id": SECOND, "currentValue": "a", "options": [{ "value": "a" }] },
+        { "id": "other", "currentValue": SECOND, "options": [{ "value": SECOND }] },
+    ]);
+    update(
+        &mut talk,
+        json!({ "sessionUpdate": "config_option_update", "configOptions": options }),
+    );
+    turn_ends(&mut talk, "end_turn");
+
+    let told = told_by(&talk, &|_| Word::AsIs);
+    let offered: Vec<&str> = told.options.iter().map(|one| &*one.option).collect();
+    assert_eq!(offered, ["model"]);
+    assert!(!all(&told).contains("swordfish") && !all(&told).contains("hunter2"));
+    assert!(told.holding.is_empty());
+}
+
 const SAID_BARE: &str = "zorro-lila-42";
 
 fn heard_of(tool: Value) -> String {
@@ -782,5 +912,10 @@ fn a_call_with_more_names_than_are_kept_is_covered_whole() {
         .map(|nth| format!("a.env{nth}x "))
         .collect::<String>();
     runs["rawInput"] = json!({ "command": format!("ls {many}; cat .env") });
-    assert!(!heard_of(runs).contains(SAID_BARE));
+    let mut talk = working();
+    update(&mut talk, runs);
+    turn_ends(&mut talk, "end_turn");
+    let told = told_by(&talk, &|_| Word::AsIs);
+    assert!(!all(&told).contains(SAID_BARE));
+    assert!(told.holding.is_empty());
 }

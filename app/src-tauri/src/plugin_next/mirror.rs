@@ -23,13 +23,17 @@ use crate::plugin_bridge::{
 mod asked;
 pub mod clashes;
 mod dropping;
+pub mod forming;
+pub mod found;
 pub mod here;
 pub mod in_settings;
+pub mod kept;
 pub mod leaving;
 pub(crate) mod list;
 pub mod pausing;
 mod running;
 pub mod setting;
+pub mod shape;
 pub mod undoing;
 pub mod yeses;
 
@@ -131,6 +135,12 @@ fn chosen_by_words(union: &Union) -> bool {
 pub(crate) fn reached(state: &State, record: &Installed, kept: &Kept, permission: &str) -> bool {
     doc_within(state, record, kept, permission)
         && (!holds(record, DOCS) || doc_reached(state, record, kept))
+}
+
+/// Whether a mirror goes on with a document that came by it. That takes no permission to read it, and gives none.
+pub(crate) fn keeps(state: &State, record: &Installed, kept: &Kept) -> bool {
+    let shut = !unlocks(record) && state.shut(kept.id);
+    doc_judged(state, record, kept, "mirror.in", shut)
 }
 
 /// The same, for whoever says by itself what is held back.

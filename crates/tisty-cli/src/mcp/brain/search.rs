@@ -21,6 +21,7 @@ use super::tally::{Tally, what_to_try};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::links::search;
+use tisty_core::api::mcp::agent;
 use tisty_core::api::tasks::standing;
 use tisty_core::api::tasks::view;
 
@@ -1109,7 +1110,11 @@ impl Sifted {
                 .created_by
                 .as_ref()
                 .is_some_and(|who| state.assistants.contains(who));
-            if by != want {
+            let through_a_plugin = task
+                .created_via
+                .as_deref()
+                .is_some_and(agent::from_a_plugin);
+            if by != want || (!want && through_a_plugin) {
                 return false;
             }
         }

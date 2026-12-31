@@ -1,6 +1,6 @@
 import type { DocDrawn } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { callToken, pluginCall, pluginCancel, pluginSend } from "../api/plugins";
+import { callToken, type HandAt, pluginCall, pluginCancel, pluginSend } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { withOwn } from "./agentsOwn";
 import { withFresh } from "./agentsSeen";
@@ -90,7 +90,7 @@ export const SENT_WITHIN_MS = 9_000;
 
 const LOOKS_AGAIN_MS = 1_000;
 
-const shown = <T>(asked: Promise<T>, waiting: Waiting): Promise<T> => {
+export const shown = <T>(asked: Promise<T>, waiting: Waiting): Promise<T> => {
   const late = setTimeout(() => void waiting(asked).catch(() => undefined), SENT_WITHIN_MS);
   return asked.finally(() => clearTimeout(late));
 };
@@ -134,8 +134,11 @@ const BESIDE: Readonly<Record<string, readonly string[]>> = {
   "docs.search": ["docs.private"],
   "docs.listBlocks": ["docs.private"],
   "ui.setItems": ["ui.views", "ui.sheets", "ui.sheets-others"],
-  // With only what travels, a plugin still keeps and reads that.
+  // `docs.add` touches nothing already written, and with only what travels a plugin still keeps and reads that.
   ...(PLUGIN_API_NEXT && {
+    "docs.append": ["docs.add"],
+    "docs.addEntry": ["docs.add"],
+    "docs.create": ["docs.add"],
     "store.get": ["store.synced"],
     "store.set": ["store.synced"],
     "store.delete": ["store.synced"],
@@ -163,11 +166,11 @@ export const WRITES = {
   "tasks.addNote": "tasks.write",
 } as const;
 
-const LINKED = ["linked.status", "linked.read", "linked.write", "linked.resolve"] as const;
+export const LINKED = ["linked.status", "linked.read", "linked.write", "linked.resolve"] as const;
 
 export const linkedOf = ({ granted, off }: Pick<OpenPlugin, "granted" | "off">) =>
   LINKED.find((one) => granted.includes(one)) ??
-  LINKED.find((one) => off?.includes(one)) ??
+  LINKED.find((one) => off?.some(({ id }) => id === one)) ??
   LINKED[0];
 
 export const DRAFTS = {
@@ -244,7 +247,7 @@ export function called(
   name: string,
   args: unknown,
   signal?: AbortSignal,
-  sheet?: string,
+  hand?: HandAt,
   page?: string,
 ) {
   const call = callToken();
@@ -254,7 +257,7 @@ export function called(
     void pluginCancel(plugin, call).catch(() => undefined);
   };
   signal?.addEventListener("abort", stop, { once: true });
-  const from = page ? [sheet, page] : sheet ? [sheet] : [];
+  const from: [hand?: HandAt, page?: string] = page ? [hand, page] : hand ? [hand] : [];
   return pluginCall(plugin, name, args, call, ...from)
     .then((value) => brought(plugin, name, value, args), refused)
     .finally(() => signal?.removeEventListener("abort", stop));
@@ -298,7 +301,7 @@ const opened = (plugin: string): Methods =>
             any: [permission = "", ...beside],
             does,
           },
-        ]) => [
+        ]): [string, Method] => [
           name,
           {
             permission,
@@ -315,6 +318,9 @@ const opened = (plugin: string): Methods =>
         ],
       ),
   );
+
+/** One of those, for a family that does more with what Rust says of it. */
+export const doorOf = (plugin: string, name: string): Method | undefined => reads(plugin)[name];
 
 const PRESSED = "pressed";
 // The writes of the next minor that change with what the person did right before them, each of which spends it.
@@ -333,6 +339,14 @@ const pressed = (methods: Methods, hand: Hand): Methods => {
   );
 };
 
+/** Whether the same write is to come again: Tisty was busy, or the document they type in moved on under their words. */
+export const triesAgain = (error: unknown, kind?: string): boolean =>
+  error instanceof BridgeRefusal &&
+  (error.code === "busy" || (kind !== PRESSED && error.code === "changed"));
+
+export const handAt = ({ kind, doc }: HandAt): HandAt =>
+  doc === undefined ? { kind } : { kind, doc };
+
 const byHand = async (
   plugin: string,
   name: string,
@@ -342,21 +356,21 @@ const byHand = async (
 ) => {
   const press = await hand;
   try {
-    return await called(plugin, name, args, signal, press?.kind);
+    return await called(plugin, name, args, signal, press && handAt(press));
   } catch (error) {
-    press?.back();
+    if (triesAgain(error, press?.kind)) press?.back();
     throw error;
   }
 };
 
 /** In a sheet, the writes of its page say what the person did there right before each. */
-export function typedIn(methods: Record<string, Method>, kind: string, gesture: Gesture): void {
+export function typedIn(methods: Record<string, Method>, at: HandAt, gesture: Gesture): void {
   const hand = async () => {
     const press = await gesture.press();
-    return press && { ...press, kind };
+    return press && { ...press, ...at };
   };
   // What is held is saved with no other press, so each hold spends the one it stands for.
-  for (const name of [...Object.keys(DRAFTS), HOLD_METHOD])
+  for (const name of [...Object.keys(DRAFTS), HOLD_METHOD, "docs.removeEntries"])
     if (name in methods) methods[name] = { ...methods[name], hand };
 }
 
@@ -365,6 +379,7 @@ export const CHECK_LINKED = "linked.check";
 export const checks = (plugin: Pick<OpenPlugin, "id" | "granted" | "off">): Methods => ({
   [CHECK_LINKED]: {
     permission: linkedOf(plugin),
+    beside: LINKED,
     run: (args, signal) => called(plugin.id, CHECK_LINKED, args, signal),
   },
 });

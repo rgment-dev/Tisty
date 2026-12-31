@@ -31,6 +31,15 @@ const ROWS: &str = "rows";
 const MOST_BY: usize = 3;
 #[cfg(tisty_flag = "plugin_api_next")]
 const MOST_NAMED: usize = 100;
+#[cfg(all(feature = "contract", not(tisty_flag = "plugin_api_next")))]
+const GATHERS: &str = "The name of an agent or a skill, on one line. Over the files of one skill it folds, as a skill does.";
+#[cfg(all(feature = "contract", tisty_flag = "plugin_api_next"))]
+const GATHERS: &str = "What it gathers, in the plugin's own words, on one line. Over the files kept with one document it folds.";
+#[cfg(all(feature = "contract", not(tisty_flag = "plugin_api_next")))]
+const AT_ITS_RIGHT: &str =
+    "The few words at its right, over the files of one skill: without them, how many files it has.";
+#[cfg(all(feature = "contract", tisty_flag = "plugin_api_next"))]
+const AT_ITS_RIGHT: &str = "The few words at its right, over the files kept with one document: without them, how many there are.";
 /// So many rows of a tree may ask for documents: each is looked for again when one changes.
 #[cfg(tisty_flag = "plugin_api_next")]
 pub const MOST_ASKED: usize = 50;
@@ -220,7 +229,7 @@ pub enum TreeRow {
         #[cfg_attr(
             feature = "contract",
             schemars(
-                description = "The name of an agent or a skill, on one line. Over the files of one skill it folds, as a skill does.",
+                description = GATHERS,
                 length(min = 1, max = LONGEST_NAME)
             )
         )]
@@ -230,7 +239,7 @@ pub enum TreeRow {
             feature = "contract",
             schemars(
                 with = "Maybe<TreeNote>",
-                description = "The few words at its right, over the files of one skill: without them, how many files it has."
+                description = AT_ITS_RIGHT
             )
         )]
         note: Option<TreeNote>,
@@ -563,15 +572,136 @@ mod told {
     use crate::calls::contract::{Described, Example, Text, Who};
 
     #[cfg(not(tisty_flag = "plugin_api_next"))]
+    const SUMMARY: &str = "Says which rows a folder of Tisty's own shows in the sidebar.";
+    #[cfg(tisty_flag = "plugin_api_next")]
+    const SUMMARY: &str = "Says which rows a folder shows in the sidebar: one of Tisty's own, or one the person has the plugin show.";
+
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    fn given() -> Vec<Example<()>> {
+        Vec::new()
+    }
+
+    #[cfg(tisty_flag = "plugin_api_next")]
+    fn given() -> Vec<Example<()>> {
+        vec![Example {
+            name: "An invoice under the name of its client, in a folder the person has the plugin show",
+            args: json!({
+                "tree": "clients",
+                "folder": "01JH2Z8Q4W3N7RV5KX0M9TCDEF",
+                "rows": [{
+                    "kind": "group", "name": "Acme",
+                    "rows": [{ "kind": "doc", "id": "2026-01-03-invoice.md" }]
+                }]
+            }),
+            value: (),
+        }]
+    }
+
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
     const NOWHERE: &str = "The manifest declares no such tree.";
     #[cfg(tisty_flag = "plugin_api_next")]
     const NOWHERE: &str = "The manifest declares no such tree, or the folder is not one the person has the plugin show and it may read.";
 
+    macro_rules! shows {
+        ($free:literal) => {
+            concat!(
+                "Tisty draws them. The words come from the manifest: only ",
+                $free,
+                " are free. A row that names what the plugin may not read, or what is not under the root, is left out without a word, and a document of the folder that no row names goes at the end, so none is hidden. Tisty keeps the last tree on this computer and shows it when it opens, until the plugin is turned off, removed or updated. One plugin draws a folder at a time: Tisty's own first, and otherwise the first by its id."
+            )
+        };
+    }
+
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    const SHOWS: &str = shows!("the names of agents and skills");
+    #[cfg(tisty_flag = "plugin_api_next")]
+    const SHOWS: &str = shows!("the names of its groups and notes");
+
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    fn shown() -> Vec<Example<()>> {
+        vec![
+            Example {
+                name: "A section with a skill only Claude reads",
+                args: json!({
+                    "tree": "agents",
+                    "rows": [{
+                        "kind": "section", "id": "skills",
+                        "add": { "action": "new-skill" },
+                        "rows": [{
+                            "kind": "doc", "id": "2026-01-01-review.md",
+                            "state": "synced",
+                            "note": { "id": "only", "name": "Claude" }
+                        }]
+                    }]
+                }),
+                value: (),
+            },
+            Example {
+                name: "A rule under the name of its agent, and a + that asks for whom",
+                args: json!({
+                    "tree": "agents",
+                    "rows": [{
+                        "kind": "section", "id": "rules",
+                        "add": {
+                            "action": "new-rule",
+                            "choices": [
+                                { "name": "All agents", "value": "global" },
+                                { "name": "Claude", "value": "claude" }
+                            ]
+                        },
+                        "rows": [{ "kind": "group", "name": "Claude", "rows": [{ "kind": "doc", "id": "2026-01-02-tests.md" }] }]
+                    }]
+                }),
+                value: (),
+            },
+        ]
+    }
+
+    #[cfg(tisty_flag = "plugin_api_next")]
+    fn shown() -> Vec<Example<()>> {
+        vec![
+            Example {
+                name: "A section with a trip that only one computer holds",
+                args: json!({
+                    "tree": "trips",
+                    "rows": [{
+                        "kind": "section", "id": "next",
+                        "add": { "action": "new-trip" },
+                        "rows": [{
+                            "kind": "doc", "id": "2026-01-01-lisbon.md",
+                            "state": "synced",
+                            "note": { "id": "only", "name": "Laptop" }
+                        }]
+                    }]
+                }),
+                value: (),
+            },
+            Example {
+                name: "A trip under who goes, and a + that asks with whom",
+                args: json!({
+                    "tree": "trips",
+                    "rows": [{
+                        "kind": "section", "id": "past",
+                        "add": {
+                            "action": "new-trip",
+                            "choices": [
+                                { "name": "Everyone", "value": "all" },
+                                { "name": "Ana", "value": "ana" }
+                            ]
+                        },
+                        "rows": [{ "kind": "group", "name": "Ana", "rows": [{ "kind": "doc", "id": "2026-01-02-porto.md" }] }]
+                    }]
+                }),
+                value: (),
+            },
+        ]
+    }
+
     impl Described for TreeShow {
         const MAY: &'static [&'static str] = &["ui.commands"];
         const TEXT: Text = Text {
-            summary: "Says which rows a folder of Tisty's own shows in the sidebar.",
-            description: "Tisty draws them. The words come from the manifest: only the names of agents and skills are free. A row that names what the plugin may not read, or what is not under the root, is left out without a word, and a document of the folder that no row names goes at the end, so none is hidden. Tisty keeps the last tree on this computer and shows it when it opens, until the plugin is turned off, removed or updated. One plugin draws a folder at a time: Tisty's own first, and otherwise the first by its id.",
+            summary: SUMMARY,
+            description: SHOWS,
             who: Who::Tisty,
             since: "1.0",
             result: "nothing",
@@ -598,42 +728,9 @@ mod told {
         };
 
         fn examples() -> Vec<Example<()>> {
-            vec![
-                Example {
-                    name: "A section with a skill only Claude reads",
-                    args: json!({
-                        "tree": "agents",
-                        "rows": [{
-                            "kind": "section", "id": "skills",
-                            "add": { "action": "new-skill" },
-                            "rows": [{
-                                "kind": "doc", "id": "2026-01-01-review.md",
-                                "state": "synced",
-                                "note": { "id": "only", "name": "Claude" }
-                            }]
-                        }]
-                    }),
-                    value: (),
-                },
-                Example {
-                    name: "A rule under the name of its agent, and a + that asks for whom",
-                    args: json!({
-                        "tree": "agents",
-                        "rows": [{
-                            "kind": "section", "id": "rules",
-                            "add": {
-                                "action": "new-rule",
-                                "choices": [
-                                    { "name": "All agents", "value": "global" },
-                                    { "name": "Claude", "value": "claude" }
-                                ]
-                            },
-                            "rows": [{ "kind": "group", "name": "Claude", "rows": [{ "kind": "doc", "id": "2026-01-02-tests.md" }] }]
-                        }]
-                    }),
-                    value: (),
-                },
-            ]
+            let mut all = given();
+            all.extend(shown());
+            all
         }
     }
 }

@@ -15,7 +15,7 @@ import {
   useQuestion,
   type WriteAsked,
 } from "../plugins/asking";
-import { canOf } from "../plugins/keeping";
+import { canOf, canSaid } from "../plugins/keeping";
 import AccountAsking from "./AccountAsking";
 import AgentsFirst from "./AgentsFirst";
 import {
@@ -48,6 +48,7 @@ import PluginFrom from "./PluginFrom";
 import PluginHookAsking from "./PluginHookAsking";
 import ReviewAsking from "./ReviewAsking";
 import { mild, strong } from "./Rows";
+import { RunInput, RunsIn, RunTells } from "./RunBeside";
 import { useChromeOver, useRestInert } from "./restInert";
 import ScriptsAsking from "./ScriptsAsking";
 import SiteAsking from "./SiteAsking";
@@ -172,11 +173,14 @@ function Process({ asked, question }: Asking<ProcessAsked>) {
         <dd className="text-ink">
           <PathSaid at={asked.with} />
         </dd>
+        <RunsIn {...asked} />
         <dt className="text-faint">{t("pluginRunLines")}</dt>
         <dd className="text-ink">{asked.lines}</dd>
         <dt className="text-faint">{t("pluginRunSeconds")}</dt>
         <dd className="text-ink">{asked.seconds}</dd>
       </dl>
+      <RunTells {...asked} />
+      {asked.input && <RunInput text={asked.input} secret={asked.secretInInput === true} />}
       <WholeScript text={asked.script} end={end} why={why} />
       <p id={why} role="status" className="mt-2 text-[11.5px] text-faint">
         {t(seen ? "pluginRunSeen" : "pluginRunUnseen")}
@@ -350,7 +354,9 @@ function Permission({ asked, question }: Asking<PermissionAsked>) {
           ))}
         </ul>
       ) : (
-        <p className="text-[13px] text-ink">{canOf(permission)}</p>
+        <p className="text-[13px] text-ink">
+          {asked.which ? canSaid(asked.which) : canOf(permission)}
+        </p>
       )}
       <p className="mt-3 text-[12.5px] leading-relaxed text-soft">
         {t(
@@ -507,7 +513,10 @@ function Asked({ question }: { question: Question }) {
 export default function PluginAsking() {
   const question = useQuestion();
   // What a plugin would send comes first: it covers this one, and this one never covers it.
-  useRestInert(question !== null, "[data-plugin-asking], [data-plugin-sending]");
+  useRestInert(
+    question !== null,
+    "[data-plugin-asking], [data-plugin-sending], [data-plugin-passing]",
+  );
   useNoOnClosing(question);
   useChromeOver(question !== null, "asking");
   if (!question) return null;

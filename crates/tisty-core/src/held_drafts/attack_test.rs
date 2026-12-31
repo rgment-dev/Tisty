@@ -174,7 +174,7 @@ fn a_block_whose_words_went_in_without_their_last_line_end_is_still_known() {
         .sending(PLUGIN, &first.id, sent("mine", block(0)))
         .unwrap();
     hold(Some(&first.id), "mine and more", 2);
-    let left = drafts.landed(PLUGIN, &first.id).unwrap().unwrap();
+    let left = drafts.landed(PLUGIN, &first.id, None).unwrap().unwrap();
     // As a block is written: its last line always ends.
     let now = block_now(&left, "```board\nmine\n```\n");
     assert_eq!(
@@ -253,6 +253,7 @@ fn a_hand_never_comes_back_through_joins_landings_or_going_apart() {
                 by: match hand {
                     true => By {
                         hand: Some("diary".into()),
+                        shown: None,
                         talks: false,
                     },
                     false => By::default(),
@@ -327,7 +328,7 @@ fn a_page_that_takes_another_draft_by_its_print_goes_on_from_it() {
         if lands {
             let sent = sent("one line of b\n", doc());
             drafts.sending(PLUGIN, &mine.id, sent).unwrap();
-            drafts.landed(PLUGIN, &mine.id).unwrap();
+            drafts.landed(PLUGIN, &mine.id, None).unwrap();
         }
         drafts.all(PLUGIN, "b").unwrap();
         let print = theirs.print();

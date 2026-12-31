@@ -1991,6 +1991,36 @@ fn letters_of_one_byte_and_of_two_in_one_file_hide_no_key() {
 }
 
 #[test]
+fn each_secret_has_a_name_of_its_own_that_changes_with_it_and_says_nothing_of_it() {
+    let here = tempfile::tempdir().unwrap();
+    let key = VeilKey::here(here.path()).unwrap();
+    let of = |text: &str| prints(text, Hides::Known, &key, "notes.md");
+    let (one, two) = ("password=hunter2hunter2", "TOKEN=swordfish9swordfish");
+    let both = of(&format!("{one}\n{two}\n"));
+    assert_eq!(both.len(), 2);
+    assert!(of(one).is_subset(&both) && of(two).is_subset(&both));
+    assert_eq!(of(&format!("words\n\n{two}\nmore\n{one}")), both);
+
+    let other = of("password=hunter3hunter3");
+    assert!(other.is_disjoint(&both));
+    assert!(both.iter().all(|print| !print.contains("hunter2")));
+    assert!(prints(one, Hides::Known, &key, "other.md").is_disjoint(&both));
+    assert!(of("no secret here").is_empty());
+}
+
+#[test]
+fn a_key_of_many_lines_is_one_and_changes_with_any_of_them() {
+    let here = tempfile::tempdir().unwrap();
+    let key = VeilKey::here(here.path()).unwrap();
+    let of = |text: &str| prints(text, Hides::Known, &key, "a.pem");
+    let whole = pem("PRIVATE KEY", true);
+    let last = whole.replacen("MIIEvQIB", "MIIEvQIC", 9);
+    assert_eq!(of(&whole).len(), 1);
+    assert_ne!(whole, last);
+    assert!(of(&last).is_disjoint(&of(&whole)));
+}
+
+#[test]
 fn each_line_that_holds_some_of_a_secret_is_told_with_what_is_shown_for_it() {
     let text = pieced("port = 1\r\npassword = \"{T}\" +\r\n  \"{P}\";\r\nlast\r\n");
     let veils = lines_veiled(&text);

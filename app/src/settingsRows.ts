@@ -1,4 +1,3 @@
-import type { SettingsSection } from "tisty-api";
 import { anyDocumentType } from "./anyDocumentType";
 import { materialHere } from "./backing";
 import { COMMUNITY_PLUGINS, PICK_UP_AND_RELAY, PLUGIN_TALKS } from "./featureFlags";
@@ -7,6 +6,7 @@ import { agentsWork } from "./plugins/agentsWork";
 import { anyShortcut } from "./plugins/captures";
 import { anyFolderWay } from "./plugins/folderWays";
 import { openPlugins } from "./plugins/host";
+import type { Section } from "./plugins/opening";
 import { anySheetWay } from "./plugins/sheets";
 import { GROUPS, pageOf } from "./settingsPages";
 import type { Chosen, Tab } from "./views";
@@ -163,8 +163,12 @@ export interface Spot {
 }
 
 /** Where each page a plugin may open is. The names are of the API, and outlast the pages. */
-export const SECTIONS: Record<SettingsSection, Spot> = {
+export const SECTIONS: Record<Section, Spot> = {
   agents: { page: "agents", shelf: "folder" },
+  window: { page: "window" },
+  notices: { page: "notices" },
+  writing: { page: "writing" },
+  storage: { page: "storage" },
 };
 
 export const landedOn = (spot: Spot): Chosen => ({

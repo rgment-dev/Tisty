@@ -1,13 +1,35 @@
 use super::*;
 use crate::agents::{Asked, GLOBAL, Kind, Standing, doc_of, gate, holds as in_agents, round};
 use crate::event::{DeviceId, DocAdd, Event, FolderAdd, Op, Said};
-use crate::mirror::{self, Act, Desk, Grant, Here, Place, Ways, Why, due};
+use crate::mirror::{self, Act, Desk, Grant, Here, Lands, Outside, Place, Texts, Ways, Why, due};
 use crate::model::FolderId;
+use crate::veiled::Seal;
 use ulid::Ulid;
 
 pub(crate) const HERE: &str = "dev_here";
 pub(crate) const THERE: &str = "dev_there";
 pub(crate) const AGENT: &str = "dev_agent";
+/// The mirrors of Agents bring nothing that is not a document yet.
+struct Closed;
+
+impl Outside for Closed {
+    fn texts(&self, _: &Path, _: &str) -> Result<Texts, Why> {
+        Err(Why::Shut)
+    }
+
+    fn takes(&self, _: &Whose, _: Lands) -> bool {
+        false
+    }
+
+    fn keeps(&self, _: &Whose, _: &Kept) -> bool {
+        false
+    }
+
+    fn seal(&self, _: String) -> Option<Seal> {
+        None
+    }
+}
+
 const APPLIES: &str = "---\napplyTo: \"**\"\n---\n";
 const ALWAYS: &str = "---\ntrigger: always_on\n---\n";
 
@@ -328,6 +350,7 @@ impl World {
             places: &places,
             lets: &|_, _, _, _| Ok(()),
             runs: &|_| false,
+            outside: &Closed,
         };
         due(&here, book)
     }

@@ -677,6 +677,125 @@ fn a_file_of_variables_shows_no_value() {
     assert!(!words_of(&one).contains("blue") && one.veiled == 1);
 }
 
+const PASSED: &str = "hunter2hunter2";
+
+fn in_each_form() -> Vec<(&'static str, FileForm, String)> {
+    let ics = format!(
+        "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART:20260101T100000Z\r\nSUMMARY:Door\r\n\
+         DESCRIPTION:password: {PASSED}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+    );
+    vec![
+        (
+            "a.log",
+            FileForm::Text,
+            format!("password = {PASSED}\nok\n"),
+        ),
+        ("a.md", FileForm::Markdown, format!("password: {PASSED}\n")),
+        (
+            "a.html",
+            FileForm::Markdown,
+            format!("<p>password: {PASSED}</p>"),
+        ),
+        (
+            "a.csv",
+            FileForm::Table,
+            format!("user,password\nana,{PASSED}\n"),
+        ),
+        (
+            "a.json",
+            FileForm::Data,
+            format!("{{\"password\":\"{PASSED}\"}}"),
+        ),
+        (
+            "a.jsonl",
+            FileForm::Data,
+            format!("{{\"password\":\"{PASSED}\"}}\n"),
+        ),
+        (
+            "a.toml",
+            FileForm::Data,
+            format!("password = \"{PASSED}\"\n"),
+        ),
+        (
+            "a.xml",
+            FileForm::Data,
+            format!("<password>{PASSED}</password>"),
+        ),
+        ("a.ics", FileForm::Events, ics),
+        ("a.log", FileForm::Bytes, format!("password = {PASSED}\n")),
+    ]
+}
+
+fn said_by(one: &Given) -> String {
+    match &one.content {
+        FileContent::Bytes { bytes } => String::from_utf8(STANDARD.decode(bytes).unwrap()).unwrap(),
+        other => serde_json::to_string(other).unwrap(),
+    }
+}
+
+#[test]
+fn every_form_covers_a_password_and_as_it_is_gives_what_the_file_says() {
+    for (name, form, says) in in_each_form() {
+        let read = |seals: Seals<'_>| {
+            given(name, says.as_bytes(), form, None, "p1", seals, &|| false)
+                .unwrap_or_else(|why| panic!("{name}: {why:?}"))
+        };
+        let covered = read(&seals);
+        let hidden = said_by(&covered);
+        assert!(covered.veiled > 0, "{name}");
+        assert!(!hidden.contains(PASSED), "{name}: {hidden}");
+
+        let open = read(&|_| Seal::open());
+        let bare = said_by(&open);
+        assert_eq!(open.veiled, 0, "{name}");
+        assert!(
+            bare.contains(PASSED) && !bare.contains('•'),
+            "{name}: {bare}"
+        );
+        match &open.content {
+            FileContent::Text { text } => assert_eq!(text, &says),
+            FileContent::Markdown { text } if name == "a.md" => assert_eq!(text, &says),
+            FileContent::Bytes { .. } => assert_eq!(bare, says),
+            FileContent::Table { rows } => {
+                assert_eq!(rows, &[["user", "password"], ["ana", PASSED]]);
+            }
+            FileContent::Data { value } => {
+                let one = json!({ "password": PASSED });
+                let expected = match name {
+                    "a.jsonl" => json!([one]),
+                    "a.xml" => {
+                        json!({ "tag": "password", "attributes": {}, "inside": [PASSED] })
+                    }
+                    _ => one,
+                };
+                assert_eq!(value, &expected, "{name}");
+            }
+            FileContent::Events { items } => {
+                assert_eq!(items[0].text, Some(format!("password: {PASSED}")));
+            }
+            _ => {}
+        }
+    }
+}
+
+#[test]
+fn a_script_is_read_as_text_from_where_the_plugin_may_read_and_nowhere_else() {
+    let lab = Lab::new();
+    lab.put("save.sh", "\u{feff}exit 0\r\n");
+    lab.put("raw.sh", [0xff, 0xfe, 0x00]);
+    lab.put("long.sh", " ".repeat(SCRIPTS_AT_MOST + 1));
+    lab.put("tisty/own.sh", "exit 0");
+    let reads = |inside| lab.here(|here| script_in(here, &lab.place, Some(inside), &|_| None));
+
+    let (said, at) = reads("save.sh").unwrap();
+    assert_eq!(said, "exit 0\r\n");
+    assert!(same(&at, &lab.place.real.join("save.sh")));
+    assert_eq!(reads("raw.sh").unwrap_err(), Refused::Unfit);
+    assert_eq!(reads("long.sh").unwrap_err(), Refused::TooBig);
+    assert_eq!(reads("tisty/own.sh").unwrap_err(), Refused::Unfit);
+    assert_eq!(reads("none.sh").unwrap_err(), Refused::Missing);
+}
+
 #[test]
 fn a_read_nobody_waits_for_ends_in_the_middle_in_every_form() {
     use std::cell::Cell;
@@ -702,6 +821,38 @@ fn a_read_nobody_waits_for_ends_in_the_middle_in_every_form() {
         assert_eq!(got.err(), Some(Refused::Cancelled), "{name}");
         assert_eq!(looks.get(), 4, "{name}");
     }
+}
+
+#[test]
+fn a_part_of_one_covered_and_of_one_as_it_is_never_go_on_with_each_other() {
+    let says = format!("password = {PASSED}\n") + &"a line of words\n".repeat(PART / 16 + 1);
+    let open = format!("p1{OPEN}");
+    let bare = |_: usize| Seal::open();
+    let read = |after: Option<&str>, print: &str, seals: Seals<'_>| {
+        given(
+            "a.log",
+            says.as_bytes(),
+            FileForm::Text,
+            after,
+            print,
+            seals,
+            &|| false,
+        )
+    };
+    let covered = read(None, "p1", &seals).unwrap();
+    let as_is = read(None, &open, &bare).unwrap();
+    let (hidden_next, bare_next) = (covered.next.unwrap(), as_is.next.unwrap());
+    assert!(bare_next.ends_with(OPEN) && !hidden_next.ends_with(OPEN));
+
+    assert_eq!(
+        read(Some(&bare_next), "p1", &seals).err(),
+        Some(Refused::Changed)
+    );
+    assert_eq!(
+        read(Some(&hidden_next), &open, &bare).err(),
+        Some(Refused::Changed)
+    );
+    assert!(read(Some(&bare_next), &open, &bare).is_ok());
 }
 
 #[test]

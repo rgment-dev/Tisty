@@ -18,6 +18,8 @@ pub const LONGEST_AFTER: usize = 200;
 pub const LONGEST_HEAD: usize = 4_000;
 pub const LONGEST_MARK: usize = 40;
 pub const LONGEST_SHAPED: usize = 900_000;
+pub const MOST_SHAPED: usize = 500;
+pub const LONGEST_SHAPED_KEY: usize = 200;
 pub const SHAPED_WITHIN_MS: u64 = 10_000;
 
 const IN: &str = "mirror.in";
@@ -37,9 +39,7 @@ pub const FAMILY: Family = Family {
         delicate(RUNNABLE, Class::Critical).ready(),
     ],
     doors: &[
-        asks("mirror.set", ANY)
-            .may(&["secrets.pass", DOCS, FILES])
-            .ready(),
+        asks("mirror.set", ANY).may(&[DOCS, FILES]).ready(),
         reads("mirror.list", ANY).may(&[DOCS, FILES]).ready(),
         writes("mirror.run", ANY).ready(),
         writes("mirror.pause", ANY).ready(),
@@ -149,7 +149,7 @@ pub struct MirrorTo {
     /// What of each document goes to the file. Left out, all of it.
     #[serde(default)]
     pub takes: Maybe<MirrorTakes>,
-    /// Words that open every file, above those of the document, just as they are sent: the last line needs its \n. They are taken off on the way back. They may not connect a program over MCP nor have one run something: no hooks in a header, and no !`command`.
+    /// Words that open every file, above those of the document, just as they are sent: the last line needs its \n. They are taken off on the way back. They may not connect a program over MCP nor have one run something: nothing in a header that runs one, and no !`command`.
     #[serde(default)]
     pub head: Maybe<Sought<LONGEST_HEAD>>,
 }
@@ -309,11 +309,11 @@ pub enum MirrorState {
     ChangedOutside,
     /// Both sides changed.
     ChangedBoth,
-    /// The file is not there.
+    /// The file is not there, or its folder lost all it had.
     Missing,
     /// One side was left with no words, and Tisty does not empty the other.
     Blank,
-    /// Another document goes to the same file, and the person has not chosen which.
+    /// Another document goes to the same file, so neither is written.
     Shared,
     /// Its document goes to another file now, or left the mirror, and this one stayed.
     Behind,
@@ -518,7 +518,7 @@ pub enum ShapeInto {
     File,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct MirrorShape {
@@ -548,7 +548,8 @@ pub struct ShapedOne {
 #[derive(Debug, Serialize, PartialEq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct Shaped {
-    /// Each one, in order. Those with the same key are put together. Into a file, one alone.
+    /// Each one, in order. Those with the same key are put together. Into a file, one alone, with no key and no fields.
+    /// Empty when the piece has nothing to bring. A file with none in any piece waits.
     pub items: Vec<ShapedOne>,
 }
 

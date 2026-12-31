@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -28,13 +28,20 @@ type Key = (String, String);
 #[derive(Default)]
 struct Places {
     running: HashMap<Key, Arc<AtomicBool>>,
+    // Those of them that wait on the person, who may take a day: they take no place from the rest.
+    aside: HashSet<Key>,
     // The writes that found no place, first come first served: the next place is theirs, and no read takes it.
     lined: VecDeque<Key>,
 }
 
 impl Places {
     fn of(&self, plugin: &str) -> usize {
-        self.running.keys().filter(|(one, _)| one == plugin).count()
+        let taking = self.running.keys().filter(|one| !self.aside.contains(*one));
+        taking.filter(|(one, _)| one == plugin).count()
+    }
+
+    fn taken(&self) -> usize {
+        self.running.len() - self.aside.len()
     }
 
     fn free_for(&self, key: &Key) -> bool {
@@ -49,7 +56,7 @@ impl Places {
             .iter()
             .filter(|one| self.of(one) < MOST_RUNNING_EACH)
             .count();
-        self.of(&key.0) + its < MOST_RUNNING_EACH && self.running.len() + others < MOST_RUNNING
+        self.of(&key.0) + its < MOST_RUNNING_EACH && self.taken() + others < MOST_RUNNING
     }
 }
 
@@ -136,11 +143,23 @@ impl Ticket {
     pub fn stopped(&self) -> bool {
         self.stop.load(Ordering::Relaxed)
     }
+
+    /// While it waits on the person it leaves its place to others, and takes it again after, even if one more is running.
+    #[cfg_attr(not(tisty_flag = "plugin_api_next"), allow(dead_code))]
+    pub fn waits_on_the_person(&self, now: bool) {
+        let mut places = open(&self.places);
+        match now {
+            true => drop(places.aside.insert(self.key.clone())),
+            false => drop(places.aside.remove(&self.key)),
+        }
+    }
 }
 
 impl Drop for Ticket {
     fn drop(&mut self) {
-        open(&self.places).running.remove(&self.key);
+        let mut places = open(&self.places);
+        places.running.remove(&self.key);
+        places.aside.remove(&self.key);
     }
 }
 

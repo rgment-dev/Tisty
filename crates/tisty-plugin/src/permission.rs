@@ -149,10 +149,37 @@ pub const TABLE: &[Rule] = &[
 ];
 
 pub const EVENTS: &[&str] = &["tasks", "docs", "links", "sync"];
+/// Those the next minor brings, each with the call whose answer it says is no longer the same.
+pub const LATER_EVENTS: &[(&str, &str)] =
+    &[("mirrors", "mirror.list"), ("reviews", "reviews.list")];
+
+/// The call a kind of the next minor is told by, or nothing for one the first minor had.
+pub fn told_by(kind: &str) -> Option<&'static str> {
+    let of = |one: &&(&str, &str)| one.0 == kind;
+    LATER_EVENTS
+        .iter()
+        .find(of)
+        .map(|one| one.1)
+        .filter(|_| crate::api::NEXT)
+}
+
+/// Every kind this build tells of.
+pub fn events() -> Vec<&'static str> {
+    let later = LATER_EVENTS
+        .iter()
+        .map(|one| one.0)
+        .filter(|_| crate::api::NEXT);
+    EVENTS.iter().copied().chain(later).collect()
+}
 
 /// Every permission this build knows: those of the table, and those of the next minor where it is served.
 pub fn all() -> impl Iterator<Item = &'static Rule> {
     TABLE.iter().chain(family::rules())
+}
+
+/// One told apart, and given in Settings once the plugin uses it: the window that installs never asks for it.
+pub fn is_delicate(id: &str) -> bool {
+    family::rules().any(|one| one.id == id && one.optional_only)
 }
 
 pub fn rule_of(id: &str) -> Option<&'static Rule> {

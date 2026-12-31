@@ -154,6 +154,7 @@ impl Room {
                 shaped: None,
                 plain: false,
                 part: one.part.as_ref(),
+                comes: None,
             })
             .collect()
     }

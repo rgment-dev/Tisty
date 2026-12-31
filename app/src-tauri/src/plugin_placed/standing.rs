@@ -3,8 +3,9 @@
 
 use std::cell::OnceCell;
 use std::io::ErrorKind;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
+use tisty_core::api::programs::scripts::leads_into;
 use tisty_plugin::calls::files::{PlaceKind, PlaceState};
 use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::placed::{Distro, Placed};
@@ -167,38 +168,6 @@ impl<'a> Here<'a> {
     pub fn home_in(&self, distro: &Registered) -> Option<PathBuf> {
         (self.linux.inside)(distro)
     }
-}
-
-const MOST_LINKS: usize = 40;
-
-fn leads_into(at: &Path, link: &dyn Fn(&Path) -> Option<PathBuf>) -> Option<String> {
-    let mut at = at.to_owned();
-    for _ in 0..MOST_LINKS {
-        if let Some(name) = named_in(&at) {
-            return Some(name);
-        }
-        let mut here = PathBuf::new();
-        let mut parts = at.components();
-        let next = parts.by_ref().find_map(|part| {
-            here.push(part);
-            let to = matches!(part, Component::Normal(_)).then(|| link(&here))??;
-            Some(match (to.is_absolute(), here.parent()) {
-                (false, Some(folder)) => folder.join(to),
-                _ => to,
-            })
-        });
-        at = next?.join(parts.as_path());
-    }
-    None
-}
-
-// \\wsl.localhost\Ubuntu\home, however it is written.
-fn named_in(at: &Path) -> Option<String> {
-    let said = shown(at).replace('/', "\\").to_lowercase();
-    let rest = [r"\\wsl.localhost\", r"\\wsl$\"]
-        .iter()
-        .find_map(|root| said.strip_prefix(root))?;
-    rest.split('\\').next().map(str::to_owned)
 }
 
 // A folder that was not there yet may come with another case where the system sets none apart.

@@ -275,7 +275,7 @@ pub fn cards(
         let of_it: Vec<_> = of_it.take_while(|((key, _), _)| key == set.key).collect();
         let before = cards.len();
         for ((_, doc), ends) in of_it {
-            cards.extend(teller.card(set.key, doc.as_deref(), way, ends));
+            cards.extend(teller.card(set.key, doc.as_deref(), (way, union.comes), ends));
         }
         if cards.len() == before {
             let act = whole.map_or(Act::Rest, |one| Act::Wait(one.why));
@@ -352,7 +352,7 @@ fn gathered(
     let (now, left) = seen.split_at(laid.due.len());
     for (due, seen) in laid.due.iter().zip(now) {
         let told = match reads(due.from()) {
-            true => stands(seen.act),
+            true => stands_there(seen),
             false => unseen(due.thing().paused, Some(&seen.at), &seen.doc),
         };
         let asks = clashes::waits(seen) || mirror::waits(seen);
@@ -454,12 +454,15 @@ impl Teller<'_> {
         &self,
         mirror: &str,
         doc: Option<&str>,
-        way: MirrorWay,
+        (way, comes): (MirrorWay, bool),
         ends: &[End],
     ) -> Option<MirrorCard> {
         let of = match doc {
             // A document that is gone may have left its file, and one the plugin does not reach is not told of.
-            Some(doc) if !self.gone(doc) => Some(self.thing(doc)?),
+            Some(doc) if !self.gone(doc) => match self.thing(doc) {
+                None if comes => None,
+                of => Some(of?),
+            },
             _ => None,
         };
         // One at a time: once the person chose in one of its files, the next one is named.
@@ -596,6 +599,14 @@ pub fn standing_of(act: Act) -> &'static str {
 /// The same words whatever the file says, and whether there is one or not: told apart in any way, also by what comes
 /// later, a plugin that only writes there could guess at it.
 const GOES: Stands = (MirrorState::ToWrite, "goes");
+
+/// A folder that is there and lost all it had is not one that is away.
+pub fn stands_there(seen: &Foreseen) -> Stands {
+    match seen.act {
+        Act::Wait(Why::NoPlace) if seen.lost => (MirrorState::Missing, "emptied"),
+        act => stands(act),
+    }
+}
 
 pub fn stands(act: Act) -> Stands {
     use MirrorState as State;

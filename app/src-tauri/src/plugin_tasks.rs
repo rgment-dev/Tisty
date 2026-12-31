@@ -8,6 +8,8 @@ use tisty_core::api::tasks::capture::Plan;
 use tisty_core::api::tasks::sourced;
 use tisty_core::event::{Event, LogAdd, StepAdd, TaskAdd, Telling, Whence};
 use tisty_core::model::{DateSpec, ListId};
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_core::model::{Priority, Tag};
 use tisty_core::{DeviceId, Op, Paths, Pen, State, Store, Task, TaskId};
 use tisty_plugin::bridge::{Method, Target, reaches};
 use tisty_plugin::calls::items::{A_WHILE_MS, MOST_AT_A_TIME};
@@ -139,6 +141,8 @@ pub fn call(
     stopped: &dyn Fn() -> bool,
 ) -> Result<Written, Fault> {
     admitted(record, method)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_bridge::promised::taken(record, method, args)?;
     caught_up(session)?;
     let at = Instant::now();
     let (state, paths, agent) = {
@@ -254,7 +258,7 @@ pub fn from_an_entry(
         crate::answers::tasks::planned_from_an_idea(&now.state, text, &spoken, there, born, false)
             .map_err(unmade)?;
     let (planned, title) = signed_by_a_plugin(plan)?;
-    let planned = let_in(&now.state, agent.as_ref(), planned)?;
+    let planned = let_in(&now.state, record, agent.as_ref(), planned)?;
     let made = Made {
         id: planned.about,
         title,
@@ -331,12 +335,24 @@ fn created(state: &State, record: &Installed, args: &Value) -> Result<Planned, F
         day,
         deadline,
         source,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        priority,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        tags,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        reminders,
     } = tisty_plugin::calls::read(args)?;
     let list = list_for(state, record, list.0)?;
     let from = source
         .0
         .map(|one| sourced::page(one.as_str()).ok_or_else(|| Fault::invalid("source")))
         .transpose()?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let reminders = rings(reminders.0.into_iter().flatten())?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if !reminders.is_empty() {
+        may_ring(record)?;
+    }
     let task = Ulid::generate();
     let mut ops = vec![Op::TaskAdd {
         id: task,
@@ -347,6 +363,12 @@ fn created(state: &State, record: &Installed, args: &Value) -> Result<Planned, F
             // A plugin is no assistant: what it adds is for whoever uses it, as if they had written it down.
             for_person: true,
             source: from.clone(),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            priority: priority.0.map(priority_of),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            tags: worn(tags.0)?,
+            #[cfg(tisty_flag = "plugin_api_next")]
+            reminders,
             ..TaskAdd::new(title.as_str(), state.next_task_order())
         },
     }];
@@ -355,6 +377,44 @@ fn created(state: &State, record: &Installed, args: &Value) -> Result<Planned, F
         from,
         ..Planned::on(task, ops)
     })
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn worn<const N: usize>(
+    said: Option<impl IntoIterator<Item = Line<N>>>,
+) -> Result<Vec<Tag>, Fault> {
+    let mut tags = Vec::new();
+    for one in said.into_iter().flatten() {
+        let tag = Tag::written(one.as_str()).map_err(|_| Fault::invalid("tags"))?;
+        if !tags.contains(&tag) {
+            tags.push(tag);
+        }
+    }
+    Ok(tags)
+}
+
+/// Each once and in order. One with no hour would ring at midnight, which nobody means.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn rings(all: impl Iterator<Item = Day>) -> Result<Vec<DateSpec>, Fault> {
+    let all = all.map(|at| match at {
+        Day::At(_) => Ok(spec(at)),
+        Day::Whole(_) => Err(Fault::invalid("reminders")),
+    });
+    let mut all = all.collect::<Result<Vec<_>, _>>()?;
+    all.sort_by_key(|one| one.at);
+    all.dedup_by_key(|one| one.at);
+    Ok(all)
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) const fn priority_of(one: tisty_plugin::calls::tasks::Priority) -> Priority {
+    use tisty_plugin::calls::tasks::Priority as Asked;
+    match one {
+        Asked::Do => Priority::Do,
+        Asked::Decide => Priority::Decide,
+        Asked::Delegate => Priority::Delegate,
+        Asked::Minor => Priority::Minor,
+    }
 }
 
 /// What a page answers that made a task already, of those the plugin reaches: its id, or none where the person let it go.
@@ -423,21 +483,36 @@ pub fn planned(
         Method::TasksAddNote => noted(state, record, args)?,
         _ => return Err(Refused::Unknown.into()),
     };
-    let_in(state, agent, planned)
+    let_in(state, record, agent, planned)
 }
 
 // The same door the MCP is held to decides, so a plugin never has more than an assistant. With none turned on, the next
 // minor signs with the person's computer, which has no door: what a plugin may write here is a task or a note, no more.
-fn let_in(state: &State, agent: Option<&DeviceId>, mut planned: Planned) -> Result<Planned, Fault> {
+fn let_in(
+    state: &State,
+    record: &Installed,
+    agent: Option<&DeviceId>,
+    mut planned: Planned,
+) -> Result<Planned, Fault> {
     match agent {
         Some(agent) if !planned.ops.iter().all(|op| state.door_lets(agent, op)) => {
             return Err(Refused::Unfit.into());
         }
-        None if cfg!(not(tisty_flag = "plugin_api_next")) => return Err(Refused::AgentsOff.into()),
+        None if !record.speaks_next() => return Err(Refused::AgentsOff.into()),
         _ => {}
     }
     planned.telling = state.telling(&planned.ops);
     Ok(planned)
+}
+
+/// What it leaves to ring shows as a notice of the system, so it asks for the same yes as one of its own.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub fn may_ring(record: &Installed) -> Result<(), Refused> {
+    use tisty_plugin::calls::tending::RINGS;
+    match tisty_plugin::bridge::holds(record, RINGS) {
+        true => Ok(()),
+        false => Err(lacks::of(record, RINGS)),
+    }
 }
 
 fn unwritten(error: tisty_core::Error) -> Fault {

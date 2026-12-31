@@ -97,6 +97,7 @@ impl Room {
             born: Default::default(),
             plain: false,
             part: None,
+            comes: None,
             shaped: None,
         };
         let home = self.paths.mirrors();

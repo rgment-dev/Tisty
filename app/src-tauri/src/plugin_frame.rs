@@ -225,12 +225,15 @@ impl Live {
         if first == plugin_media::PLAYED_AT {
             return self.served(&self.kept_at(rest)?.whose);
         }
+        if first == plugin_media::SEGMENT {
+            return self.served(rest.split_once('/')?.0);
+        }
         self.served(first)
     }
 
     fn waits(&self, request: &Request<Vec<u8>>) -> Option<&'static Semaphore> {
         let mut said = request.uri().path().strip_prefix('/')?.splitn(3, '/');
-        let (id, segment, ticket) = (said.next()?, said.next()?, said.next()?);
+        let (segment, id, ticket) = (said.next()?, said.next()?, said.next()?);
         (segment == plugin_media::SEGMENT)
             .then(|| self.played(id, ticket))
             .flatten()?
@@ -281,8 +284,9 @@ pub fn policy(home: &str, id: &str) -> String {
 
 fn policy_where(home: &str, id: &str, framed: bool) -> String {
     let own = format!("{home}/{id}/");
+    let lent = format!("{home}/{}/{id}/", plugin_media::SEGMENT);
     let players = framed.then(|| format!("{own}{}/", plugin_media::PLAYER));
-    frame::policy(&own, players.as_deref())
+    frame::policy(&own, Some(&lent), players.as_deref())
 }
 
 fn inner(path: &str) -> Option<(String, Vec<String>)> {
@@ -370,6 +374,14 @@ pub fn serve(live: &Live, shelf: &Shelf, request: &Request<Vec<u8>>) -> Response
             .and_then(|one| one.file.lent(request))
             .unwrap_or_else(|| refused(StatusCode::NOT_FOUND));
     }
+    if id == plugin_media::SEGMENT {
+        let lent = || {
+            let (whose, ticket) = rest.split_once('/')?;
+            live.served(whose)?.home(whose, request)?;
+            live.played(whose, ticket)?.lent(request)
+        };
+        return lent().unwrap_or_else(|| refused(StatusCode::NOT_FOUND));
+    }
     let Some(open) = live.served(id) else {
         return refused(StatusCode::NOT_FOUND);
     };
@@ -383,12 +395,6 @@ pub fn serve(live: &Live, shelf: &Shelf, request: &Request<Vec<u8>>) -> Response
             .and_then(|(ticket, file)| {
                 file.player(&format!("{home}/{}/{ticket}", plugin_media::PLAYED_AT))
             })
-            .unwrap_or_else(|| refused(StatusCode::NOT_FOUND));
-    }
-    if let Some(ticket) = under(plugin_media::SEGMENT) {
-        return live
-            .played(id, ticket)
-            .and_then(|file| file.lent(request))
             .unwrap_or_else(|| refused(StatusCode::NOT_FOUND));
     }
     let found = shared(&open, shelf, rest).or_else(|| {
@@ -523,6 +529,7 @@ pub fn hearing(building: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wr
     let building = building
         .manage(crate::plugin_next::clock::Clock::default())
         .manage(crate::plugin_next::live::Watches::default())
+        .manage(crate::plugin_next::mirror::shape::Shapes::default())
         // A window that loads again left behind every page that watched from it.
         .on_page_load(|webview, load| {
             if load.event() == tauri::webview::PageLoadEvent::Started {

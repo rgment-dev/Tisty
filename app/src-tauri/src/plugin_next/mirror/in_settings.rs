@@ -20,7 +20,7 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
 use super::here::{Ground, named};
-use super::list::{Looked, Stands, says, stands, weight};
+use super::list::{Looked, Stands, says, stands, stands_there, weight};
 use super::pausing::{self, Who};
 use super::setting::{ShownOf, of, way};
 use crate::plugin_bridge::doc_named;
@@ -52,6 +52,8 @@ pub struct KeptMirror {
 pub struct KeptWhat {
     pub way: MirrorWay,
     pub of: ShownOf,
+    /// It brings the files of its places, and `of` says nothing.
+    pub comes: bool,
     /// Nothing while none is looked for, as with the plugin off or its folder not here.
     pub docs: Option<usize>,
     pub places: Vec<KeptPlace>,
@@ -132,6 +134,7 @@ fn kept(
             what: union.map(|union| KeptWhat {
                 way: way(union.ways),
                 of: of(state, union),
+                comes: union.comes,
                 docs: looks(&laid, &name, union).then(|| laid.docs_of(&name)),
                 places: places(union, given),
             }),
@@ -309,26 +312,24 @@ impl Files<'_> {
             let of = unsigned(&row.from).map(|(by, key, _)| mirror_of(&by, key));
             of.as_deref() == Some(name) && once.insert(path_key(&row.at))
         });
-        let whose = |act, doc: Option<String>, place: Option<&str>| {
+        let whose = |(told, word): Stands, doc: Option<String>, place: Option<&str>| {
             let one = Pause {
                 mirror: name.to_owned(),
                 doc,
                 place: place.map(str::to_owned),
             };
-            match act {
-                Act::Wait(Why::Paused) if !book.paused_by_person(&one) => {
-                    (MirrorState::Paused, "pausedByIt")
-                }
-                act => stands(act),
+            match word {
+                "paused" if !book.paused_by_person(&one) => (told, "pausedByIt"),
+                _ => (told, word),
             }
         };
         let due = due.map(|(due, seen)| {
             let doc = Some(seen.doc.clone());
-            (whose(seen.act, doc, Some(&due.place)), true)
+            (whose(stands_there(seen), doc, Some(&due.place)), true)
         });
         let held = held.map(|one| {
             let doc = one.doc.map(|id| id.to_string());
-            let stands = whose(Act::Wait(one.why), doc, one.place.as_deref());
+            let stands = whose(stands(Act::Wait(one.why)), doc, one.place.as_deref());
             (stands, one.doc.is_some())
         });
         let left = left.map(|_| (stands(Act::Wait(Why::Behind)), true));

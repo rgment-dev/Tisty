@@ -204,6 +204,19 @@ fn marked(
 }
 
 // Put back as it was taken out: at whatever indent it lands, it says the same and can be offered once more.
+/// Whether all that was taken out for this hook could go back now.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(super) fn may_return(ledger: &Ledger, file: &str) -> bool {
+    let all = ledger.brought(file).into_iter().flat_map(|all| &all.from);
+    all.filter_map(|from| Some((from, from.taken.as_ref()?)))
+        .all(|(from, raw)| {
+            Kind::named(&from.agent).is_some_and(|kind| {
+                let at = Path::new(&from.at);
+                found_hooks::coming_back(kind, at, &entry_of(from), raw).is_ok()
+            })
+        })
+}
+
 fn back(place: &Place, from: &mut BroughtFrom) -> Result<(), wiring::Stuck> {
     let Some(raw) = from.taken.clone() else {
         return Ok(());

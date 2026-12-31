@@ -60,10 +60,20 @@ export interface MirrorFile {
   readonly taken: "obeyed" | "runnable" | null;
 }
 
+export interface MirrorLands {
+  readonly folders: readonly { readonly id: string; readonly path: string }[];
+  /** It may leave them in no folder. */
+  readonly root: boolean;
+  /** The one the person chose before. */
+  readonly chosen: { readonly folder?: string } | null;
+}
+
 export interface MirrorShown {
   readonly way: MirrorWay;
   readonly asks: { readonly out: boolean; readonly back: boolean };
   readonly first: boolean;
+  /** Its plugin writes the files in a form of its own, and not as the documents say. */
+  readonly shaped: boolean;
   readonly of: MirrorOf;
   readonly docs: number;
   readonly files: number;
@@ -74,6 +84,8 @@ export interface MirrorShown {
   readonly more: number;
   /** What the person had said yes to by the same name: how many documents, and the places it goes to no more. */
   readonly was: { readonly docs: number; readonly gone: readonly (MirrorGone | null)[] } | null;
+  /** Where in Tisty it may leave what it brings, for one that brings what is not a document yet. */
+  readonly lands: MirrorLands | null;
 }
 
 export interface MirrorsShown {
@@ -83,13 +95,19 @@ export interface MirrorsShown {
   readonly done: MirrorsSet | null;
 }
 
-export const pluginMirroredYes = (id: string, sheet: string): Promise<MirrorsSet> =>
-  invoke("plugin_mirrored_yes", { id, sheet });
+/** `lands` is the folder chosen for each mirror, in their order; nothing is no folder. */
+export const pluginMirroredYes = (
+  id: string,
+  sheet: string,
+  lands: readonly (string | null)[],
+): Promise<MirrorsSet> => invoke("plugin_mirrored_yes", { id, sheet, lands });
 
 /** What one mirror keeps: which documents, which way and in which folders. */
 export interface MirrorKeeps {
   readonly way: MirrorWay;
   readonly of: MirrorOf;
+  /** It brings the files of its places, and `of` says nothing. */
+  readonly comes: boolean;
   /** How many it takes now, or nothing while they are not looked for. */
   readonly docs: number | null;
   readonly places: readonly {

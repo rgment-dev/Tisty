@@ -116,6 +116,24 @@ fn one_somebody_changed_or_that_was_not_shown_stays() {
 }
 
 #[test]
+fn a_document_that_could_not_be_deleted_keeps_its_file() {
+    let record = holding(EVERY);
+    let desk = Desk::new(&record, &["Trip", "Plan"]);
+    let docs = desk.ids(&[&desk.docs[0], &desk.docs[1]]);
+    let stays = desk.ids(&[&desk.docs[1]]);
+    let leaving = desk.foreseen(&record, &docs).but(&stays).for_good();
+    assert_eq!(named_in(leaving.goes()), in_notes("Trip.md"));
+    desk.room.drops(&desk.docs[0]);
+    desk.takes(&record, &leaving, &|_| true);
+    assert!(!desk.there("Trip") && desk.there("Plan"));
+    assert_eq!(
+        desk.pauses(&record),
+        0,
+        "one that comes back goes there again"
+    );
+}
+
+#[test]
 fn one_changed_after_the_question_is_not_taken_away() {
     let record = holding(EVERY);
     let desk = Desk::new(&record, &["Trip"]);

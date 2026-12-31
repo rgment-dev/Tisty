@@ -15,6 +15,7 @@ use crate::plugin_bridge::files::{ends_in_heic, lies_here};
 use crate::plugin_frame::Live;
 use crate::{Session, held};
 
+/// Outside the folder of every plugin, so what a page may only show is no script, no sheet and nothing to fetch.
 pub const SEGMENT: &str = "@media";
 /// Under a plugin's address, the page of Tisty's that plays one file and that the plugin may only put in a frame.
 pub const PLAYER: &str = "@player";
@@ -92,7 +93,7 @@ fn lent_to(live: &Live, plugin: &str, at: PathBuf, cache: &Path) -> Option<Lent>
     let src = if framed {
         format!("/{plugin}/{PLAYER}/{}", live.plays_framed(plugin, shown)?)
     } else {
-        format!("/{plugin}/{SEGMENT}/{}", live.plays(plugin, shown)?)
+        format!("/{SEGMENT}/{plugin}/{}", live.plays(plugin, shown)?)
     };
     Some(Lent {
         src,

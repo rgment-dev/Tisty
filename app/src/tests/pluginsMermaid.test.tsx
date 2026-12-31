@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import { adopt, fill, t } from "../locales";
 import { setOpen } from "../plugins/host";
 import { refusedAs } from "../plugins/keeping";
@@ -10,11 +11,13 @@ import Plugins from "../ui/Plugins";
 const ipc = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: Record<string, unknown> }[],
   open: [] as unknown,
+  drawers: [] as unknown,
 }));
 
 vi.mock("../featureFlags", async (real) => ({
   ...(await real<typeof import("../featureFlags")>()),
   COMMUNITY_PLUGINS: true,
+  PLUGIN_API_NEXT: true,
 }));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string, args?: Record<string, unknown>) => {
@@ -23,6 +26,7 @@ vi.mock("@tauri-apps/api/core", () => ({
       return Promise.resolve({ community: true, safe: null, plugins: [] });
     if (cmd === "plugin_places") return Promise.resolve({ lists: [], folders: [] });
     if (cmd === "plugins_away") return Promise.resolve([]);
+    if (cmd === "plugin_drawers") return Promise.resolve(ipc.drawers);
     if (cmd === "plugins_open") return Promise.resolve(ipc.open);
     return Promise.resolve(null);
   },
@@ -64,6 +68,7 @@ beforeEach(() => {
   adopt("en");
   ipc.calls = [];
   ipc.open = [];
+  ipc.drawers = [];
 });
 
 afterEach(() => {
@@ -145,6 +150,18 @@ describe("the mermaid picker in Settings > Plugins", () => {
     expect(order.indexOf("plugin_draws_mermaid")).toBeLessThan(order.indexOf("plugins_open"));
   });
 
+  it("says that a closed document stays as code, and only of one that draws and not everywhere", async () => {
+    const said = () => screen.queryByText(t("pluginMermaidClosed")) !== null;
+    await mount([drawing("acme-a", {}, ["mermaid", "mmd"])]);
+    expect(said()).toBe(PLUGIN_API_NEXT);
+    cleanup();
+    await mount([drawing("acme-a")]);
+    expect(said()).toBe(false);
+    cleanup();
+    await mount([drawing("acme-a", { lentEverywhere: true }, ["mermaid", "mmd"])]);
+    expect(said()).toBe(false);
+  });
+
   it("follows the plugins opened again: once the pick carries the block it stays shown with that one", async () => {
     await mount([drawing("acme-a"), drawing("acme-b")]);
     ipc.open = [drawing("acme-a"), drawing("acme-b", {}, ["mermaid", "mmd"])];
@@ -179,5 +196,46 @@ describe("the refusal of a plugin that wants the mermaid fence unreviewed", () =
     adopt("fr");
     expect(refusedAs("reviewedFence", "mermaid")).toContain("mermaid");
     expect(refusedAs("reviewedFence", "mermaid")).not.toContain("pluginNo");
+  });
+});
+
+describe("who draws the blocks of a language that is nobody's", () => {
+  const box = (language: string) =>
+    screen.findByRole<HTMLSelectElement>("combobox", { name: fill("pluginBlocksOf", language) });
+  const plain = (id: string) => drawing(id, { drawsMermaid: false });
+
+  it("is nobody until the person says so, among those that offer it", async () => {
+    ipc.drawers = [{ language: "csv", plugin: null, offered: ["acme-a", "acme-b"] }];
+    await mount([plain("acme-a"), plain("acme-b")]);
+
+    const select = await box("csv");
+    expect(select.value).toBe("");
+    expect(Array.from(select.options).map((one) => one.textContent)).toEqual([
+      t("pluginMermaidOwn"),
+      "Name acme-a",
+      "Name acme-b",
+    ]);
+    const read = called("plugin_drawers").length;
+    await userEvent.selectOptions(select, "acme-b");
+    await waitFor(() => expect(called("plugin_drawer_choose")).toHaveLength(1));
+    expect(called("plugin_drawer_choose")[0].args).toEqual({ language: "csv", plugin: "acme-b" });
+    await waitFor(() => expect(called("plugin_drawers").length).toBeGreaterThan(read));
+  });
+
+  it("goes back to nobody, each language apart", async () => {
+    ipc.drawers = [
+      { language: "csv", plugin: "acme-a", offered: ["acme-a"] },
+      { language: "dot", plugin: null, offered: ["acme-a"] },
+    ];
+    await mount([plain("acme-a")]);
+
+    expect((await box("dot")).value).toBe("");
+    // Only of the one that is drawn: nobody leaves nothing more as code.
+    expect(screen.getAllByText(t("pluginMermaidClosed"))).toHaveLength(1);
+    const select = await box("csv");
+    expect(select.value).toBe("acme-a");
+    await userEvent.selectOptions(select, "");
+    await waitFor(() => expect(called("plugin_drawer_choose")).toHaveLength(1));
+    expect(called("plugin_drawer_choose")[0].args).toEqual({ language: "csv", plugin: null });
   });
 });

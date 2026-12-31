@@ -296,3 +296,32 @@ fn what_was_answered_before_an_older_tisty_took_it_away_is_asked_again() {
         assert_eq!(answers(), Some(Answers::default()), "{ahead}");
     }
 }
+
+#[test]
+fn what_nobody_asked_for_is_told_of_that_package_and_is_no_answer() {
+    let cache = tempfile::tempdir().unwrap();
+    let cache = cache.path();
+    for api in ["1.0.0", "1.1.0"] {
+        let mut now = record(&["tasks.read"]);
+        now.api = api.to_owned();
+        now.stated.unasked = vec![grant("tasks.close")];
+        keep(cache, &now).unwrap();
+
+        let mut read = now.clone();
+        read.stated.unasked.clear();
+        let same = told(cache, read.clone());
+        assert!(same.is_unasked(&grant("tasks.close")), "{api}");
+        assert!(!same.is_unasked(&grant("tasks.change")), "{api}: a no");
+
+        let said = Answers::to(&now);
+        assert_eq!(said.of(&now, "abc", &grant("tasks.close")), None, "{api}");
+        let no = said.of(&now, "abc", &grant("tasks.change"));
+        assert_eq!(no, Some(None), "{api}");
+
+        read.print = "another".to_owned();
+        assert!(
+            !told(cache, read).is_unasked(&grant("tasks.close")),
+            "{api}"
+        );
+    }
+}

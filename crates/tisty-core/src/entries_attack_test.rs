@@ -5,7 +5,7 @@ use crate::entries::bytes;
 
 type Said = (Option<String>, Option<u8>, Vec<String>);
 
-fn at(said: &str) -> At {
+pub(crate) fn at(said: &str) -> At {
     At::read(said).unwrap()
 }
 
@@ -20,7 +20,7 @@ fn others(body: &str, by: By, but: usize) -> Vec<Said> {
     all.map(|(_, one)| said(one)).collect()
 }
 
-fn rolls(mut seed: u64) -> impl FnMut(usize) -> usize {
+pub(crate) fn rolls(mut seed: u64) -> impl FnMut(usize) -> usize {
     move |most| {
         seed ^= seed << 13;
         seed ^= seed >> 7;
@@ -90,7 +90,7 @@ const HEADS: &[&str] = &[
 const TAILS: &[&str] = &["", "\n", "\n\n\n", "\r\n", "\n\u{a0}", "\n\u{a0}\n"];
 
 // One in two has nothing but common blank lines, so what breaks only by an odd one is told apart.
-fn made_up(roll: &mut impl FnMut(usize) -> usize) -> (&'static str, String) {
+pub(crate) fn made_up(roll: &mut impl FnMut(usize) -> usize) -> (&'static str, String) {
     let odd = roll(2) == 1;
     let mut body = HEADS[roll(HEADS.len())].to_owned();
     let many = 1 + roll(5);
@@ -136,7 +136,7 @@ impl Broken {
 
 const BYS: [By; 3] = [By::Days, By::Notes, By::Headings];
 
-fn places(all: &[Entry]) -> Vec<At> {
+pub(crate) fn places(all: &[Entry]) -> Vec<At> {
     let each = all.iter().enumerate();
     each.flat_map(|(entry, one)| {
         let pieces = (0..one.pieces.len()).map(Some);

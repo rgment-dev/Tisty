@@ -17,7 +17,7 @@ fn reply(shown: &Shown, range: Option<&str>) -> Response<Vec<u8>> {
 }
 
 fn asked(range: Option<&str>) -> Request<Vec<u8>> {
-    let asked = Request::builder().uri("http://localhost/diary/@media/x");
+    let asked = Request::builder().uri("http://localhost/@media/diary/x");
     range
         .into_iter()
         .fold(asked, |asked, said| asked.header(header::RANGE, said))
@@ -123,7 +123,7 @@ fn a_photo(room: &Path, name: &str) -> PathBuf {
 
 /// What the window lets stay in the page as an address of Tisty's, as `entriesDrawn.ts` says it.
 fn window_keeps(src: &str, framed: bool) -> bool {
-    const PLAYS: &str = r"const PLAYS = /^\/[a-z0-9-]+\/@media\/[\w-]+$/;";
+    const PLAYS: &str = r"const PLAYS = /^\/@media\/[a-z0-9-]+\/[\w-]+$/;";
     const FRAMED: &str = r"const FRAMED = /^\/([a-z0-9-]+)\/@player\/[\w-]+$/;";
     for shape in [PLAYS, FRAMED] {
         assert!(
@@ -132,8 +132,12 @@ fn window_keeps(src: &str, framed: bool) -> bool {
         );
     }
     let parts: Vec<_> = src.split('/').collect();
-    let ["", plugin, segment, ticket] = parts[..] else {
+    let ["", first, second, ticket] = parts[..] else {
         return false;
+    };
+    let (segment, plugin) = match framed {
+        true => (second, first),
+        false => (first, second),
     };
     let named = |one: char| one.is_ascii_lowercase() || one.is_ascii_digit() || one == '-';
     let drawn = |one: char| one.is_ascii_alphanumeric() || one == '_' || one == '-';

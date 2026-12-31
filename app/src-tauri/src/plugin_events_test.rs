@@ -429,3 +429,215 @@ mod watched {
         assert_eq!(said, [Layer::Docs]);
     }
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+mod named {
+    use tisty_core::api::documents::policy::{self, Plugins, Policy};
+    use tisty_core::event::{DocAdd, FolderAdd, Said};
+
+    use super::*;
+
+    fn reads(api: &str, reach: Reach) -> Installed {
+        let grant = Grant {
+            id: READS_DOCS.to_owned(),
+            required: true,
+            reach,
+            within: None,
+        };
+        Installed {
+            api: api.to_owned(),
+            ..holding(vec![grant])
+        }
+    }
+
+    fn folder(state: &mut State) -> FolderId {
+        let id = Ulid::generate();
+        let d = FolderAdd {
+            name: "Recipes".into(),
+            order: "a0".into(),
+            parent: None,
+            icon: None,
+            color: None,
+            computer: None,
+        };
+        apply(state, 1, Op::FolderAdd { id, d });
+        id
+    }
+
+    fn doc(state: &mut State, folder: Option<FolderId>) -> DocId {
+        let id = Ulid::generate();
+        let d = DocAdd {
+            file: format!("dev_a-{id}"),
+            order: "a0".into(),
+            folder,
+            said: Some(Said::of("Words\n")),
+            ..DocAdd::default()
+        };
+        apply(state, 2, Op::DocAdd { id, d });
+        id
+    }
+
+    fn of(docs: &[DocId], folders: &[FolderId]) -> Written {
+        Written {
+            layers: [Layer::Docs].into_iter().collect(),
+            docs: docs.iter().copied().collect(),
+            folders: folders.iter().copied().collect(),
+            ..Written::default()
+        }
+    }
+
+    fn shut(state: &State, id: DocId) -> State {
+        let mut now = state.clone();
+        apply(&mut now, 3, Op::DocLock { id });
+        now
+    }
+
+    fn named(id: DocId, change: Became) -> Option<Partly<TaskChange>> {
+        let items = vec![TaskChange {
+            id: format!("dev_a-{id}"),
+            change,
+        }];
+        Some(Partly { items, more: false })
+    }
+
+    #[test]
+    fn a_document_is_named_by_how_it_stood_and_how_it_stands_for_the_plugin() {
+        let before = State::default();
+        let mut state = before.clone();
+        let id = doc(&mut state, None);
+        let record = reads("1.1.0", Reach::Everything);
+        let told = |was: &State, now: &State| docs_told(&record, &of(&[id], &[]), was, now);
+
+        assert_eq!(told(&before, &state), named(id, Became::Created));
+        assert_eq!(told(&state, &state), named(id, Became::Changed));
+        let locked = shut(&state, id);
+        assert_eq!(told(&state, &locked), named(id, Became::Removed));
+        assert_eq!(told(&locked, &state), named(id, Became::Created));
+        assert_eq!(told(&locked, &locked), None);
+    }
+
+    #[test]
+    fn one_out_of_reach_that_changed_too_is_neither_named_nor_counted() {
+        let mut state = State::default();
+        let (mine, other) = (folder(&mut state), folder(&mut state));
+        let near = doc(&mut state, Some(mine));
+        let far = doc(&mut state, Some(other));
+        let record = reads("1.1.0", Reach::Folder(mine.to_string()));
+
+        let both = docs_told(&record, &of(&[near, far], &[]), &state, &state);
+        assert_eq!(both, named(near, Became::Changed));
+        let alone = docs_told(&record, &of(&[far], &[]), &state, &state);
+        assert_eq!(alone, None);
+        let beside = docs_told(&record, &of(&[near], &[other]), &state, &state);
+        assert_eq!(beside, named(near, Became::Changed));
+        let holding = docs_told(&record, &of(&[near], &[mine]), &state, &state);
+        assert_eq!(holding, unsaid());
+    }
+
+    #[test]
+    fn the_pages_that_go_or_come_with_a_document_are_named_with_it() {
+        let mut state = State::default();
+        let book = doc(&mut state, None);
+        let page = Ulid::generate();
+        let d = DocAdd {
+            file: format!("dev_a-{page}"),
+            order: "a0".into(),
+            page_of: Some(book),
+            said: Some(Said::of("Words\n")),
+            ..DocAdd::default()
+        };
+        apply(&mut state, 2, Op::DocAdd { id: page, d });
+        let locked = shut(&state, book);
+        let record = reads("1.1.0", Reach::Everything);
+        let told = |was: &State, now: &State| {
+            let said = docs_told(&record, &of(&[book], &[]), was, now).unwrap();
+            assert!(!said.more);
+            let mut all: Vec<_> = said
+                .items
+                .into_iter()
+                .map(|one| (one.id, one.change))
+                .collect();
+            all.sort_by(|one, other| one.0.cmp(&other.0));
+            all
+        };
+        let both = |change: Became| {
+            let mut all = [book, page].map(|id| (format!("dev_a-{id}"), change));
+            all.sort_by(|one, other| one.0.cmp(&other.0));
+            all.to_vec()
+        };
+
+        assert_eq!(told(&state, &locked), both(Became::Removed));
+        assert_eq!(told(&locked, &state), both(Became::Created));
+        let alone = vec![(format!("dev_a-{book}"), Became::Changed)];
+        assert_eq!(told(&state, &state), alone);
+
+        let mut holding = record.clone();
+        holding.granted.push(Grant {
+            id: "docs.locked".to_owned(),
+            required: true,
+            reach: Reach::Everything,
+            within: None,
+        });
+        holding.declared = holding.granted.clone();
+        let said = docs_told(&holding, &of(&[book], &[]), &state, &locked).unwrap();
+        let mut all: Vec<_> = said
+            .items
+            .into_iter()
+            .map(|one| (one.id, one.change))
+            .collect();
+        all.sort_by(|one, other| one.0.cmp(&other.0));
+        assert_eq!(all, both(Became::Changed));
+    }
+
+    #[test]
+    fn who_watches_is_woken_by_a_page_that_goes_with_a_document_it_never_read() {
+        let mut state = State::default();
+        let (book, page) = (Ulid::generate(), Ulid::generate());
+        for (id, page_of) in [(book, None), (page, Some(book))] {
+            let d = DocAdd {
+                file: format!("dev_a-{id}"),
+                order: "a0".into(),
+                page_of,
+                said: Some(Said::of("Words\n")),
+                ..DocAdd::default()
+            };
+            apply(&mut state, 2, Op::DocAdd { id, d });
+        }
+        state.docs.get_mut(&book).unwrap().brainstorm = true;
+        let kept_apart = Policy {
+            plugins: Some(Plugins::Hidden),
+            ..Policy::default()
+        };
+        let ideas = policy::IDEAS.to_owned();
+        state.policies.kinds.insert(ideas, kept_apart);
+        let locked = shut(&state, book);
+        let record = reads("1.1.0", Reach::Everything);
+        let written = of(&[book], &[]);
+
+        let told = docs_told(&record, &written, &state, &locked);
+        assert_eq!(told, named(page, Became::Removed));
+        let before = (&stands(&state), &stands(&locked));
+        let woken = touched(&record, &written, before, (&state, &locked));
+        assert_eq!(woken, [Layer::Docs]);
+        assert_eq!(docs_told(&record, &written, &state, &state), None);
+    }
+
+    #[test]
+    fn one_made_for_the_first_minor_is_told_only_that_some_changed() {
+        let mut state = State::default();
+        let id = doc(&mut state, None);
+        let record = reads("1.0.0", Reach::Everything);
+        let told = docs_told(&record, &of(&[id], &[]), &state, &state);
+        assert_eq!(told, unsaid());
+    }
+
+    #[test]
+    fn past_the_most_it_names_it_says_only_that_there_is_more() {
+        let mut state = State::default();
+        let all: Vec<DocId> = (0..=MOST_CHANGES).map(|_| doc(&mut state, None)).collect();
+        let record = reads("1.1.0", Reach::Everything);
+        let told = |docs: &[DocId]| docs_told(&record, &of(docs, &[]), &state, &state).unwrap();
+        assert_eq!(told(&all[1..]).items.len(), MOST_CHANGES);
+        assert_eq!(Some(told(&all)), unsaid());
+    }
+}

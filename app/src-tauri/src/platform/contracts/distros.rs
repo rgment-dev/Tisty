@@ -10,4 +10,6 @@ pub trait Distros {
     fn running(&self) -> Vec<String>;
     /// Whether the home belongs to the user Tisty writes as there, asked of the distro itself.
     fn owned_by(&self, name: &str, home: &DistroHome) -> bool;
+    /// Starts one, since reading its files does not on every computer. Whether it answered.
+    fn starts(&self, name: &str) -> bool;
 }

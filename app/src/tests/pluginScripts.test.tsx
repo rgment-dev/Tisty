@@ -43,6 +43,7 @@ const script = (over: Partial<ScriptShown> = {}): ScriptShown => ({
   script: "tar czf notes.tgz .",
   with: "/bin/bash",
   at: null,
+  leads: null,
   caller: false,
   distro: null,
   user: null,
@@ -52,6 +53,8 @@ const script = (over: Partial<ScriptShown> = {}): ScriptShown => ({
   again: false,
   paused: false,
   used: null,
+  hangs: null,
+  from: null,
   changesLineEnds: false,
   secret: false,
   secretInLines: false,
@@ -150,6 +153,7 @@ describe("scripts a plugin asks the person to approve", () => {
     const lines = [
       {
         name: "nightly",
+        about: "tool_name",
         vars: { A: "1\nB=2", STYLE: "sh\u202eort" },
         answers: [
           { when: [{ of: { var: "HOLIDAY" }, there: true }], rows: null },
@@ -161,6 +165,7 @@ describe("scripts a plugin asks the person to approve", () => {
                 output: { text: { text: "stop: {{errors}}", silent: "no\nreason", trim: true } },
                 errors: "nothing",
                 code: 0,
+                stops: true,
                 repeat: { times: "once", by: ["session", "turn"], told: "again" },
               },
               { on: "late", output: "as-is", errors: "as-is" },
@@ -177,6 +182,8 @@ describe("scripts a plugin asks the person to approve", () => {
       again: true,
       used: "The editor, on saving\u202e",
       changesLineEnds: true,
+      hangs: "Weekly plan",
+      from: "/home/ana/tools/check.py",
       secret: true,
       secretInLines: true,
       lines,
@@ -205,6 +212,10 @@ describe("scripts a plugin asks the person to approve", () => {
       t("pluginScriptErrorsNone"),
       `${t("pluginScriptOnce")} ${fill("pluginScriptRounds", "session, turn")} ${t("pluginScriptOnceBlind")}`,
       t("pluginScriptTrim"),
+      t("pluginScriptStops"),
+      fill("pluginScriptAbout", "tool_name"),
+      fill("pluginScriptHangs", "Weekly plan"),
+      t("pluginScriptFromWhy"),
       t("pluginScriptWaits"),
       fill("pluginScriptUsed", "Acme", "The editor, on saving⟨U+202E⟩"),
       t("pluginScriptSecret"),
@@ -219,6 +230,9 @@ describe("scripts a plugin asks the person to approve", () => {
       t("pluginScriptAsIs"),
     ])
       expect(screen.getByText(said)).toBeTruthy();
+    const files = [...document.querySelectorAll("dd")].map((one) => one.textContent);
+    const from = `/home/ana/tools/check.py${t("pluginScriptFromWhy")}`;
+    expect(files.filter((one) => one === from)).toHaveLength(1);
     // Once before the script and once with the line that carries it.
     for (const said of ["A=1⟨U+000A⟩B=2", "STYLE=sh⟨U+202E⟩ort"])
       expect(screen.getAllByText(said)).toHaveLength(2);
@@ -241,6 +255,20 @@ describe("scripts a plugin asks the person to approve", () => {
     expect(yes).not.toHaveBeenCalled();
     expect(await keep()).toEqual({ answer: "declined", items: [] });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("say the folder they work in, and where it leads when it is a link", async () => {
+    const [at, leads] = ["/home/ana/archive", "/mnt/disk/archive"];
+    const scripts = [script({ name: "a.sh", at }), script({ name: "b.sh", at, leads })];
+    call.mockResolvedValue(sheet({ scripts }));
+    render(<PluginAsking />);
+    const asked = keep();
+    await settle();
+    const said = document.body.textContent ?? "";
+    expect(said.split(at)).toHaveLength(3);
+    expect(said.split(`${t("pluginPlacesLeads")} ${leads}`)).toHaveLength(2);
+    await userEvent.click(button("pluginScriptsNo"));
+    await asked;
   });
 
   it("remind the person that they had one paused", async () => {
@@ -291,7 +319,7 @@ describe("scripts a plugin asks the person to approve", () => {
     const nine = Array.from({ length: 9 }, (_, at) =>
       line(`way-${at}`, { answers: [{ rows: [says("{}")] }] }),
     );
-    const quiet: ScriptRow = { on: "late", output: "nothing", errors: "as-is" };
+    const quiet: ScriptRow = { on: "late", output: "nothing", errors: "as-is", stops: true };
     const all = line("all", {
       vars: { STYLE: "short" },
       answers: [{ when: [{ of: { var: "X" }, there: true }], rows: null }, { rows: [quiet] }],
@@ -317,6 +345,7 @@ describe("scripts a plugin asks the person to approve", () => {
           answers: [{ rows: [{ ...says("It took too long."), on: "late", code: 1 }] }],
         }),
       ],
+      [line("about", { about: "tool_name" })],
     ];
     const named = lines.map((one, at) => script({ name: `${at}.sh`, lines: one }));
     call.mockResolvedValue(sheet({ scripts: named }));
@@ -331,6 +360,7 @@ describe("scripts a plugin asks the person to approve", () => {
       [
         t("pluginScriptWay"),
         t("pluginScriptMaySkip"),
+        t("pluginScriptMayStop"),
         t("pluginScriptMayQuiet"),
         t("pluginScriptMayHush"),
         t("pluginScriptMayVars"),
@@ -339,8 +369,10 @@ describe("scripts a plugin asks the person to approve", () => {
       [t("pluginScriptWay"), t("pluginScriptPlain")].join(" · "),
       [t("pluginScriptWay"), t("pluginScriptMayCode"), t("pluginScriptMayQuiet")].join(" · "),
       [t("pluginScriptWay"), t("pluginScriptMaySay"), t("pluginScriptMayCode")].join(" · "),
+      [t("pluginScriptWay"), t("pluginScriptMayAbout")].join(" · "),
     ]);
-    expect(folds.map((one) => one.open)).toEqual([false, false, false, true, true, false, false]);
+    const open = folds.map((one, at) => (one.open ? at : -1)).filter((at) => at >= 0);
+    expect(open).toEqual([3, 4]);
     expect(screen.getAllByText(t("pluginScriptHides"))).toHaveLength(2);
     await userEvent.click(button("pluginScriptsNo"));
   });

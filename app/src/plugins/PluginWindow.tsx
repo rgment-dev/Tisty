@@ -18,6 +18,7 @@ import {
   pluginTurnOn,
 } from "../api/pluginKeeping";
 import { pluginMirrorPause } from "../api/pluginMirrors";
+import { pluginPassingForget } from "../api/pluginPassing";
 import { pluginPlacedForget } from "../api/pluginPlaces";
 import { pluginScriptForget, pluginScriptPause } from "../api/pluginScripts";
 import { pluginsResume } from "../api/pluginStart";
@@ -34,6 +35,7 @@ import PluginElsewhere from "../ui/PluginElsewhere";
 import PluginGivenSites from "../ui/PluginGivenSites";
 import PluginInstall from "../ui/PluginInstall";
 import PluginMirrorsKept from "../ui/PluginMirrorsKept";
+import PluginPassingKept from "../ui/PluginPassingKept";
 import PluginPermissions, { Allowing, type Pointed } from "../ui/PluginPermissions";
 import PluginPlaced from "../ui/PluginPlaced";
 import { useRemoving } from "../ui/PluginRemoving";
@@ -263,6 +265,16 @@ export default function PluginWindow({ id, permission }: Props) {
               working={working}
               onTake={(site) =>
                 doing(pluginGivenSiteForget(id, site), fill("pluginGivenSitesTaken", site))
+              }
+            />
+          )}
+          {PLUGIN_API_NEXT && (
+            <PluginPassingKept
+              id={id}
+              kept={kept}
+              working={working}
+              onTake={(toward, place) =>
+                doing(pluginPassingForget(id, toward, place), t("pluginPassingTaken"))
               }
             />
           )}

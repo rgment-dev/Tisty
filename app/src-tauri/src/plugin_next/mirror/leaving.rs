@@ -36,6 +36,23 @@ impl Leaving {
         self.told(Act::Wait(Why::Behind))
     }
 
+    /// Without those documents, which stay in Tisty after all.
+    pub fn but(mut self, kept: &BTreeSet<DocId>) -> Self {
+        let kept: BTreeSet<String> = kept.iter().map(ToString::to_string).collect();
+        self.parts
+            .retain(|(one, _)| one.doc.as_ref().is_none_or(|doc| !kept.contains(doc)));
+        self.files.retain(|(one, _)| !kept.contains(&one.doc));
+        self
+    }
+
+    /// Of documents that are no more: nothing writes them again, and one that comes back goes there as before.
+    pub fn for_good(mut self) -> Self {
+        for (_, still) in &mut self.parts {
+            *still = false;
+        }
+        self
+    }
+
     fn told(&self, act: Act) -> impl Iterator<Item = (&Stood, &str)> {
         let all = self.files.iter().filter(move |(one, _)| one.act == act);
         all.map(|(one, place)| (one, place.as_str()))
@@ -68,7 +85,8 @@ pub fn foreseen(
                     .due
                     .iter()
                     .any(|one| one.mirror == name && one.id == *doc && one.place == *place);
-                let wrote = book.rows().any(|row| row.from == from && row.doc == said);
+                let wrote =
+                    (book.rows()).any(|row| !row.came && row.from == from && row.doc == said);
                 // No document has an empty name, so only a pause of the whole place answers to one.
                 if book.paused(&name, "", place) {
                     if wrote {

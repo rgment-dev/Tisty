@@ -73,6 +73,12 @@ impl Mirrored {
         }
     }
 
+    /// Those of its documents that are still in Tisty.
+    pub fn still_in(&self, session: &Session) -> BTreeSet<DocId> {
+        let there = |one: &&DocId| session.state.docs.contains_key(one);
+        self.docs.iter().filter(there).copied().collect()
+    }
+
     pub fn back(&self) -> Answer<()> {
         match &self.record {
             Some(record) => leaving::back(&self.looked, record, &self.docs),
@@ -105,7 +111,7 @@ pub fn reach(homes: &Homes, leaving: &Leaving) -> Reach {
 /// Only what the question showed goes, once the documents are gone.
 pub fn taken(
     kept: &Mirrored,
-    leaving: &Leaving,
+    (leaving, stays): (Leaving, &BTreeSet<DocId>),
     answer: &Answered,
     done: &mut Dropped,
     looks: Looks<'_>,
@@ -113,9 +119,10 @@ pub fn taken(
     if !answer.away || done.gone.is_empty() {
         return;
     }
+    let leaving = leaving.but(stays).for_good();
     let shown = |one: &Stood| answer.at.contains(&one.at.to_string_lossy().into_owned());
     let not_taken = |at: String, refusal: Refusal| NotTaken { at, refusal };
-    match kept.gone(leaving, &shown, looks) {
+    match kept.gone(&leaving, &shown, looks) {
         Ok(stayed) => done
             .untaken
             .extend((stayed.iter().filter(|one| shown(one))).map(|one| {

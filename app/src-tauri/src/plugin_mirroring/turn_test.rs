@@ -4,10 +4,12 @@ use std::process::{Command, Stdio};
 use serde_json::json;
 use tisty_core::api::syncing::linked::printed;
 use tisty_core::api::syncing::mirror::{Act, Grant, Pause, Set, Shape, Target, Ways};
+use tisty_core::api::syncing::shaping::Cut;
 use tisty_core::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
 use tisty_core::model::FolderId;
 use tisty_core::selecting::Selection;
 use tisty_core::{Op, Paths};
+use tisty_plugin::calls::mirror::{MirrorShape, Shaped as Given, ShapedOne};
 use ulid::Ulid;
 
 use super::*;
@@ -39,6 +41,11 @@ pub(crate) struct Room {
     machine: String,
     /// How many times what is outside Tisty was looked at.
     looks: Cell<usize>,
+    forms: RefCell<Forms>,
+    /// What the page of the plugin was asked to turn.
+    shapes: RefCell<Vec<String>>,
+    /// Whether that page is there to be asked.
+    awake: Cell<bool>,
 }
 
 fn whose() -> Whose {
@@ -92,6 +99,9 @@ impl Room {
             _away: None,
             machine: MACHINE.to_owned(),
             looks: Cell::new(0),
+            forms: RefCell::default(),
+            shapes: RefCell::default(),
+            awake: Cell::new(true),
         }
     }
 
@@ -114,17 +124,44 @@ impl Room {
 
     /// One whose mirror was asked for by its plugin, with `mirror.set`, and let by the person as the window does it.
     pub fn asked(ways: Ways) -> Housed<Self> {
+        Self::asked_so(
+            ways,
+            json!({ "to": [{ "place": "notes", "path": "{title}.md" }] }),
+        )
+    }
+
+    /// One whose files only its plugin can read.
+    pub fn asked_shaped() -> Housed<Self> {
+        let to = json!([{ "place": "notes", "path": "{title}.log" }]);
+        let so = json!({ "to": to, "shaped": true, "cut": { "lines": true } });
+        Self::asked_so(BOTH, so)
+    }
+
+    fn asked_so(ways: Ways, so: serde_json::Value) -> Housed<Self> {
         Housed::new(|at| {
             let mut room = Self::given_a_place(at, ways);
             room.machine = tisty_core::machine::here().unwrap();
-            let args = json!({ "mirrors": [{
+            let mut one = json!({
                 "mirror": "notes", "way": "both", "from": { "every": { "folder": room.folder } },
-                "to": [{ "place": "notes", "path": "{title}.md" }],
-            }] });
+            });
+            let more = so.as_object().unwrap().clone();
+            one.as_object_mut().unwrap().extend(more);
+            let args = json!({ "mirrors": [one] });
             let on: Shows<'_> = &|look| room.on(look);
             set_by_the_person(&room.session, &every_way(&whose()), args, on);
             room
         })
+    }
+
+    /// One whose plugin puts a mark before each line of its files.
+    fn shaped(ways: Ways) -> Housed<Self> {
+        let room = Self::new(ways);
+        let mut union = room.union();
+        union.to[0].at = "{title}.log".into();
+        union.shaped = Some(Cut::Lines);
+        room.sets(Some(union));
+        room.agree();
+        room
     }
 
     fn union(&self) -> Union {
@@ -145,6 +182,7 @@ impl Room {
             elsewhere: false,
             first: false,
             born: None,
+            comes: false,
             shaped: None,
         }
     }
@@ -320,6 +358,14 @@ impl Room {
             standing,
             before,
             wrote,
+            forms: &self.forms,
+            ask: &|_, piece| match self.awake.get() {
+                true => {
+                    self.shapes.borrow_mut().push(piece.text.clone());
+                    quoted(piece)
+                }
+                false => Err(Unshaped::Shut),
+            },
         })
     }
 
@@ -358,6 +404,35 @@ impl Room {
     }
 }
 
+/// Each line of the file is one of the document after a mark.
+fn quoted(piece: &MirrorShape) -> Result<Given, Unshaped> {
+    let text = match piece.into {
+        ShapeInto::File => in_file(&piece.text),
+        ShapeInto::Markdown => {
+            let lines = piece.text.lines().filter(|one| !one.starts_with("tool "));
+            let lines = lines.map(|one| one.strip_prefix("> "));
+            let Some(lines) = lines.collect::<Option<Vec<_>>>() else {
+                return Err(Unshaped::Refused("Not one of mine".into()));
+            };
+            if lines.is_empty() {
+                return Err(Unshaped::Empty);
+            }
+            lines.join("\n") + "\n"
+        }
+    };
+    let fields = serde_json::from_value(json!({})).unwrap();
+    let one = ShapedOne {
+        key: None,
+        text,
+        fields,
+    };
+    Ok(Given { items: vec![one] })
+}
+
+pub(crate) fn in_file(words: &str) -> String {
+    words.lines().map(|one| format!("> {one}\n")).collect()
+}
+
 fn done(ran: Ran) -> Told {
     match ran {
         Ran::Done(told) => told,
@@ -386,6 +461,126 @@ fn what_is_written_on_either_side_is_on_the_other_after_a_round() {
     assert_eq!(room.acts(), [Act::Bring]);
     assert_eq!(room.body(id), "# One\n\nThird.\n");
     assert_eq!(room.acts(), [Act::Rest]);
+}
+
+const BACK_ALONE: Ways = Ways {
+    out: false,
+    back: true,
+};
+
+/// What a round did, and whether another has more to do right away.
+fn went(room: &Room) -> (Vec<Act>, bool) {
+    let told = room.round();
+    let again = told.again;
+    (acts(told), again)
+}
+
+#[test]
+fn a_file_only_its_plugin_reads_comes_into_its_document_and_nothing_is_written_in_it() {
+    let room = Room::shaped(BACK_ALONE);
+    let (first, second) = ("# One\n\nFirst.\n", "# One\n\nSecond.\n");
+    let id = room.doc(first);
+    room.writes("One.log", &in_file(first));
+    assert_eq!(went(&room), (vec![Act::Wait(Why::Stranger)], true));
+    assert_eq!(went(&room), (vec![Act::Note], false), "it says the same");
+
+    room.writes("One.log", &in_file(second));
+    assert_eq!(went(&room), (vec![Act::Wait(Why::Moving)], true));
+    assert_eq!(room.body(id), first);
+    assert_eq!(went(&room), (vec![Act::Bring], false));
+    assert_eq!(room.body(id), second);
+    assert_eq!(went(&room), (vec![Act::Rest], false));
+    assert_eq!(room.shapes.borrow().len(), 2);
+
+    room.types(id, "# One\n\nMine.\n");
+    went(&room);
+    went(&room);
+    assert_eq!(room.says("One.log").unwrap(), in_file(second));
+}
+
+#[test]
+fn a_document_goes_to_a_file_as_its_plugin_writes_it_and_comes_back() {
+    let room = Room::shaped(BOTH);
+    let id = room.doc("# One\n\nFirst.\n");
+    assert_eq!(went(&room), (vec![Act::Wait(Why::Moving)], true));
+    assert_eq!(room.says("One.log"), None);
+    assert_eq!(went(&room), (vec![Act::Write], false));
+    assert_eq!(room.says("One.log").unwrap(), in_file("# One\n\nFirst.\n"));
+    room.writes("One.log", &in_file("# One\n\nTheirs.\n"));
+    went(&room);
+    assert_eq!(went(&room), (vec![Act::Bring], false));
+    assert_eq!(room.body(id), "# One\n\nTheirs.\n");
+}
+
+#[test]
+fn a_file_its_plugin_cannot_turn_waits_alone_and_is_not_asked_about_again() {
+    let room = Room::shaped(BOTH);
+    let ids = ["One", "Two"].map(|one| room.doc(&format!("# {one}\n\nFirst.\n")));
+    went(&room);
+    went(&room);
+    room.writes("One.log", "nobody knows this\n");
+    room.writes("Two.log", &in_file("# Two\n\nSecond.\n"));
+    went(&room);
+    let asked = room.shapes.borrow().len();
+    let acts = |room: &Room| -> BTreeMap<String, Act> {
+        let stood = room.round().stood.into_iter();
+        let named = |at: &Path| at.file_name().unwrap().to_string_lossy().into_owned();
+        stood.map(|one| (named(&one.at), one.act)).collect()
+    };
+    let now = acts(&room);
+    assert_eq!(now["One.log"], Act::Wait(Why::Unshaped));
+    assert_eq!(now["Two.log"], Act::Bring);
+    assert_eq!(acts(&room)["One.log"], Act::Wait(Why::Unshaped));
+    assert_eq!(room.shapes.borrow().len(), asked);
+    assert_eq!(room.body(ids[0]), "# One\n\nFirst.\n");
+    assert_eq!(room.body(ids[1]), "# Two\n\nSecond.\n");
+}
+
+#[test]
+fn what_is_taken_away_while_others_are_asked_for_is_not_handed_over() {
+    let put_away = |room: &Room, id: DocId| {
+        held(&room.session).commit(Op::DocArchive { id }).unwrap();
+    };
+    let no_folder = |room: &Room, _: DocId| std::fs::remove_file(room.given(&whose())).unwrap();
+    let ways: [&dyn Fn(&Room, DocId); 2] = [&put_away, &no_folder];
+    for taken in ways {
+        let room = Room::shaped(BOTH);
+        room.doc("# One\n\nFirst.\n");
+        let two = room.doc("# Two\n\nFirst.\n");
+        // The first look is before anything, and each one asked for is one more.
+        room.round_as(3, || taken(&room, two));
+        let asked = room.shapes.borrow();
+        assert_eq!(asked.len(), 1);
+        assert!(asked[0].contains("One"));
+    }
+}
+
+#[test]
+fn with_its_page_shut_its_files_wait_and_no_round_follows_another() {
+    let room = Room::shaped(BOTH);
+    room.doc("# One\n\nFirst.\n");
+    room.awake.set(false);
+    for _ in 0..3 {
+        assert_eq!(went(&room), (vec![Act::Wait(Why::Moving)], false));
+    }
+    room.awake.set(true);
+    assert!(went(&room).1);
+    assert_eq!(went(&room), (vec![Act::Write], false));
+}
+
+#[test]
+fn a_file_written_after_it_was_turned_waits_for_what_it_says_now() {
+    let room = Room::shaped(BOTH);
+    let id = room.doc("# One\n\nFirst.\n");
+    went(&room);
+    went(&room);
+    room.writes("One.log", &in_file("# One\n\nSecond.\n"));
+    went(&room);
+    room.writes("One.log", &in_file("# One\n\nThird.\n"));
+    assert_eq!(went(&room), (vec![Act::Wait(Why::Moving)], true));
+    assert_eq!(room.body(id), "# One\n\nFirst.\n");
+    assert_eq!(went(&room), (vec![Act::Bring], false));
+    assert_eq!(room.body(id), "# One\n\nThird.\n");
 }
 
 #[test]
@@ -975,3 +1170,6 @@ fn two_at_once_never_go_and_one_that_ends_halfway_is_picked_up() {
     assert_eq!(written(), 3);
     assert_eq!(room.acts(), [Act::Rest, Act::Rest, Act::Rest]);
 }
+
+#[path = "comes_test.rs"]
+mod comes;

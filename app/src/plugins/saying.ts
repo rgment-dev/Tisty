@@ -55,7 +55,7 @@ export function wordsOf(code: Refusal, lacks?: Lacks, reason?: Reason): string {
   if (lacks?.permission === GESTURE) return t("pluginSaidGesture");
   if (lacks?.by === "person")
     return fill(
-      lacks.ask === "settings" ? "pluginSaidUngiven" : "pluginSaidUnasked",
+      lacks.ask === "never" ? "pluginSaidUnasked" : "pluginSaidUngiven",
       canOf(lacks.permission),
     );
   return t(SAID[code]);

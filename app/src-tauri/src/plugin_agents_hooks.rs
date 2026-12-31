@@ -847,9 +847,12 @@ fn done(
     }
     let made = |id| Written {
         id: Some(id),
-        left: Vec::new(),
+        ..Written::default()
     };
-    let turned = |left| Written { id: None, left };
+    let turned = |left| Written {
+        left,
+        ..Written::default()
+    };
     Ok(match &shown.wish {
         Wish::New(asked) => made(user_hooks::made(session, asked).map_err(failed)?.id),
         Wish::Bring(key) => {

@@ -617,13 +617,24 @@ pub fn put_back(
     wanted: &Entry,
     raw: &str,
 ) -> Result<(), Stuck> {
+    let (was, now) = coming_back(kind, at, wanted, raw)?;
+    files::Writes::default().change(at, &was, &now, place.moved_aside(at))
+}
+
+/// The file as it is, and as it would be with the entry back.
+pub fn coming_back(
+    kind: Kind,
+    at: &Path,
+    wanted: &Entry,
+    raw: &str,
+) -> Result<(String, String), Stuck> {
     if linked(at) {
         return Err(Stuck::Linked(at.display().to_string()));
     }
     let was = files::text(at)?;
     let now = with_back(kind, &was, wanted, raw)
         .ok_or_else(|| Stuck::HooksPuzzling(at.display().to_string()))?;
-    files::Writes::default().change(at, &was, &now, place.moved_aside(at))
+    Ok((was, now))
 }
 
 /// What an entry says, whatever its indent: Tisty's own writes around it may lay the same entry out anew.

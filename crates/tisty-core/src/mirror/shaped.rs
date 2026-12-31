@@ -5,7 +5,7 @@ use std::io::ErrorKind;
 
 use super::form::blank;
 use super::round::{Meant, Round, away, covered, reached, row, said, turns, went};
-use super::{Act, Book, Case, Desk, Drift, Finish, Row, Side, Thing, Why, decide};
+use super::{Act, Book, Case, Desk, Drift, Finish, Row, Side, Thing, Why, came, decide};
 use crate::docs::{BODY_AT_MOST, READ_AT_MOST, settled};
 use crate::linked::printed;
 use crate::pieces::{self, connects_by_name, connects_by_words, holds_settings};
@@ -57,10 +57,22 @@ pub fn unformed<'a>(book: &Book, things: &'a [Thing<'a>]) -> Vec<Unformed<'a>> {
     turns
         .filter_map(|(thing, turn)| {
             thing.shaped?;
-            let meant = meant(book, thing, turn?);
+            let emptied = turn?;
+            let (meant, act) = match thing.comes {
+                Some(comes) => {
+                    let meant = came::meant(book, thing, comes);
+                    let act = meant.judged;
+                    (meant, act)
+                }
+                None => {
+                    let meant = meant(book, thing, emptied);
+                    let act = meant.act;
+                    (meant, act)
+                }
+            };
             Some(Unformed {
                 thing,
-                from: source(thing, meant.act)?,
+                from: source(thing, act)?,
                 here: meant.here?,
                 there: meant.there,
             })
@@ -79,9 +91,9 @@ fn source(one: &Thing, act: Act) -> Option<Side> {
 }
 
 /// The print of a file, and all it says unless it is a long one.
-type Seen = (String, Option<Vec<u8>>);
+pub(super) type Seen = (String, Option<Vec<u8>>);
 
-fn on_disk(one: &Thing) -> Result<Option<Seen>, Why> {
+pub(super) fn on_disk(one: &Thing) -> Result<Option<Seen>, Why> {
     let long = match std::fs::metadata(&one.at) {
         // A pipe would keep whoever reads it waiting for good.
         Ok(meta) if !meta.is_file() => return Err(Why::Failed),
@@ -129,6 +141,7 @@ pub(super) fn meant(book: &Book, one: &Thing, emptied: usize) -> Meant {
     let text = text.unwrap_or_else(|| b"-".to_vec());
     let base = book
         .row(&one.at)
+        .filter(|row| !row.came)
         .filter(|row| row.doc == one.doc || there.as_ref() == Some(&row.file))
         .map(|row| anew(row, one, &here));
     let drift = drift(base.as_ref(), &here, there.as_deref(), text);

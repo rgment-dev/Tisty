@@ -416,7 +416,7 @@ fn the_rules_serve_each_file_as_a_package_is_told_to_be() {
         "e.unknown",
         "f.woff2",
     ];
-    let policy = frame::policy(OWN, None);
+    let policy = frame::policy(OWN, None, None);
     let said = rules().unwrap();
 
     for name in names {
@@ -580,5 +580,20 @@ fn the_rules_tell_which_version_brought_each_permission_and_lends_a_library_to_a
     match api::NEXT {
         true => assert_eq!(lent[named]["draws"], "mermaid"),
         false => assert_eq!(lent, serde_json::json!({})),
+    }
+}
+
+#[test]
+fn the_rules_tell_a_program_apart_only_from_the_api_that_refuses_it() {
+    let said = serde_json::to_value(rules().unwrap()).unwrap();
+    let told = &said["programs"];
+    assert_eq!(told.is_null(), !api::NEXT);
+    if api::NEXT {
+        assert_eq!(told["since"], "1.1");
+        assert_eq!(
+            told["starts"][0],
+            serde_json::json!({ "hex": "4d5a", "zero_within": 64 })
+        );
+        assert_eq!(told["starts"][1], serde_json::json!({ "hex": "7f454c46" }));
     }
 }

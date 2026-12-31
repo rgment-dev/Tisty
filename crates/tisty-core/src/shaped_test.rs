@@ -298,6 +298,25 @@ fn the_words_around_a_secret_stay_and_no_two_have_the_same_mark() {
 }
 
 #[test]
+fn an_open_seal_hides_nothing_in_any_shape() {
+    let open = |_: usize| Seal::open();
+    assert!(!Seal::open().hides() && seals(0).hides());
+
+    let said = format!("password = {TOKEN}\nPIN=4821\n");
+    for hides in [Hides::Known, Hides::Every] {
+        let one = veiled(&said, hides, &Seal::open());
+        assert_eq!((one.text.as_str(), one.found.len()), (said.as_str(), 0));
+    }
+    let rows = table(&format!("who,password\nana,{TOKEN}\n"), "a.csv", &open).unwrap();
+    assert_eq!((rows.given[1][1].as_str(), rows.veiled), (TOKEN, 0));
+    let value = data(&format!("password = \"{TOKEN}\"\n"), "a.toml", &open).unwrap();
+    assert_eq!(
+        (value.given, value.veiled),
+        (json!({ "password": TOKEN }), 0)
+    );
+}
+
+#[test]
 fn bare_values_are_those_of_data_when_there_is_nothing_to_cover() {
     for (text, ending) in [
         ("{\"name\":\"Ana\",\"tags\":[\"a\"],\"size\":3}", "json"),

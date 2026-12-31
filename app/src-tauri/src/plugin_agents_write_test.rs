@@ -24,6 +24,9 @@ use tisty_plugin::trust::Provenance;
 
 #[path = "plugin_agents_header_test.rs"]
 mod header_tests;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_agents_worded_test.rs"]
+mod worded_tests;
 
 const CLAUDE: &str = ".claude/CLAUDE.md";
 const CODEX: &str = ".codex/AGENTS.md";
