@@ -166,17 +166,20 @@ describe("the notice in the document", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("stays open and says it when it changed meanwhile", async () => {
-    refusal = "reviewChanged";
-    notice();
-    await screen.findByText(fill("clashTold", "all/style.md"));
-    await press("clashSee");
-    await screen.findByRole("dialog");
-    await settle();
-    await press("clashKeepFile");
-    expect((await screen.findByRole("alert")).textContent).toBe(t("reviewChanged"));
-    expect(screen.getByRole("dialog")).toBeTruthy();
-  });
+  it.each(["reviewChanged", "clashGone", "clashNotThat", "clashUnread"] as const)(
+    "stays open and says it when it cannot be done: %s",
+    async (why) => {
+      refusal = why;
+      notice();
+      await screen.findByText(fill("clashTold", "all/style.md"));
+      await press("clashSee");
+      await screen.findByRole("dialog");
+      await settle();
+      await press("clashKeepFile");
+      expect((await screen.findByRole("alert")).textContent).toBe(t(why));
+      expect(screen.getByRole("dialog")).toBeTruthy();
+    },
+  );
 
   it("counts them when they are several, and asks nothing where no mirror is served", async () => {
     told = [...told, { review: "o-2", by: "Agents", file: "other.md", asks: "choose" }];
