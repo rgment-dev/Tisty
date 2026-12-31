@@ -6,6 +6,7 @@ use tisty_core::model::Kept;
 use tisty_core::{Paths, State, Store, api::documents::diary};
 
 use super::super::jsonrpc::told;
+pub(in crate::mcp) use super::super::kept::sights::no_diary_in_sight as none_in_sight;
 use super::super::{Refused, UNSETTLED, doc_named, hitch, retold};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
@@ -26,21 +27,6 @@ pub(in crate::mcp) fn in_the_diary(paths: &Paths, state: &State, file: &str) -> 
         .values()
         .find(|one| one.file == file)
         .is_some_and(|kept| diary::holds(&paths.docs(), state, kept))
-}
-
-const NONE_IN_REACH: &str = "No diary is within your reach: the person has not begun one, or it is \
-    not open to agents. Tell them so: they begin it from Diary, in Tisty's Library, and open it to \
-    agents there or in Settings › Agents › Door.";
-
-const OPEN_NOT_BEGUN: &str = "The person's diary is open to agents, but they have not begun it, and \
-    only they do: tell them to open Diary, in Tisty's Library, once.";
-
-/// The same answer for a diary kept from agents as for none, so neither is given away.
-pub(in crate::mcp) fn none_in_sight(state: &State) -> &'static str {
-    match policy::agents_see(state, policy::DIARY) {
-        Sight::Shown => OPEN_NOT_BEGUN,
-        Sight::Asks | Sight::Hidden => NONE_IN_REACH,
-    }
 }
 
 /// The book the diary's own name stands for; a document titled so is that document.

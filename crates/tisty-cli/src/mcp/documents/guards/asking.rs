@@ -3,14 +3,15 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 use tisty_core::api::documents::policy::asks::{self, Asking, Reach, Step};
-use tisty_core::api::documents::policy::{self, Classes, Sight, marked};
+use tisty_core::api::documents::policy::{Classes, Sight, marked};
 use tisty_core::model::{DocId, Kept};
-use tisty_core::{DeviceId, Op, Paths, Pen, State, Store};
+use tisty_core::{Op, Paths, Pen, State, Store};
 
+pub(in crate::mcp) use crate::mcp::kept::sights::out_of_sight;
+use crate::mcp::kept::sights::{SPENT_NOW, agent_here};
 use crate::mcp::{Refused, hitch};
 
 thread_local! {
-    static SPENT_NOW: RefCell<BTreeSet<DocId>> = const { RefCell::new(BTreeSet::new()) };
     static UNSPENT: RefCell<Option<Refused>> = const { RefCell::new(None) };
 }
 
@@ -25,17 +26,6 @@ pub(in crate::mcp) fn noted(paths: &Paths, name: &str, args: &Value) {
     if let Err(failed) = steps_written(paths, name, args) {
         UNSPENT.with(|unspent| *unspent.borrow_mut() = Some(failed));
     }
-}
-
-fn agent_here(paths: &Paths) -> Option<DeviceId> {
-    tisty_core::Config::load_or_init(paths).ok()?.agent_id
-}
-
-pub(in crate::mcp) fn out_of_sight(paths: &Paths, state: &mut State, agent: Option<&DeviceId>) {
-    let here = agent.cloned().or_else(|| agent_here(paths));
-    SPENT_NOW.with(|spent| {
-        policy::out_of_sight_for(&paths.docs(), state, here.as_ref(), &spent.borrow());
-    });
 }
 
 pub(super) fn seen_here(paths: &Paths, state: &State, kept: &Kept, class: &str) -> bool {
