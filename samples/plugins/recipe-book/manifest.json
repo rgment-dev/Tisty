@@ -1,0 +1,51 @@
+{
+  "id": "recipe-book",
+  "name": "Recipe book",
+  "version": "0.1.0",
+  "api": "1.1.0",
+  "description": "Keeps your recipes as documents, with their ingredients at the side.",
+  "categories": ["writing"],
+  "keywords": ["recipes", "cooking", "shopping"],
+  "about": "Lists your recipes and shows each one with its ingredients at the side. Bring one from a Word, HTML or text file, add a photo, note the day you cooked it, go back to an earlier version, or add what it takes to your tasks.\n\nEach recipe is a document of yours: without the plugin it opens as any other. It connects to nothing.",
+  "author": { "name": "Your name", "url": "https://example.com" },
+  "repository": "https://example.com/recipe-book",
+  "license": "MIT",
+  "tisty": ">=1.62.0",
+  "platforms": ["windows", "macos"],
+  "documents": [
+    {
+      "kind": "recipe-book/recipe",
+      "title": "Recipe",
+      "marker": { "field": "kind", "value": "recipe-book/recipe" },
+      "madeBy": "person",
+      "write": { "mode": "free", "rewrite": "yes", "attach": true }
+    }
+  ],
+  "permissions": [
+    { "id": "docs.read", "required": true, "why": "List your recipes and show them." },
+    { "id": "docs.write", "required": false, "why": "Make a recipe and save what you change." },
+    {
+      "id": "docs.organize",
+      "required": false,
+      "why": "Make the folder of your recipes and note the day you cook one."
+    },
+    { "id": "files.pick", "required": false, "why": "Read the recipe or the photo you choose." },
+    { "id": "files.add", "required": false, "why": "Keep the photo of a recipe in Tisty." },
+    { "id": "history.read", "required": false, "why": "List the versions of a recipe." },
+    { "id": "history.keep", "required": false, "why": "Keep a version when you ask for it." },
+    { "id": "history.restore", "required": false, "why": "Propose to go back to a version." },
+    { "id": "tasks.write", "required": false, "why": "Add the ingredients to your tasks." },
+    { "id": "ui.open", "required": false, "why": "Open the recipe you press." },
+    {
+      "id": "ui.sheets",
+      "required": true,
+      "kind": "recipe-book/recipe",
+      "why": "Show a recipe with its ingredients at the side."
+    },
+    { "id": "ui.views", "required": true, "why": "Add the view of your recipes." }
+  ],
+  "contributes": {
+    "sheets": [{ "kind": "recipe-book/recipe", "entry": "sheet.html" }],
+    "views": [{ "id": "recipes", "title": "Recipes", "icon": "book", "entry": "view.html" }]
+  }
+}
