@@ -1,5 +1,5 @@
 diff --git a/README.md b/README.md
-index 42dad85..3578f2f 100644
+index 42dad85..c8227e0 100644
 --- a/README.md
 +++ b/README.md
 @@ -36,14 +36,17 @@ Choose first where the person will find it. Each one goes in `contributes`, in
@@ -66,7 +66,19 @@ index 42dad85..3578f2f 100644
  - `npm run update` brings the last published version of this folder, whole or not
    at all, and never an older one. It works from the first version of the API that
    is published; until then it says so and changes nothing.
-@@ -522,6 +540,7 @@ These go in your package:
+@@ -468,6 +486,11 @@ every Tisty 1 from then on: nothing is taken out or made narrower before Tisty
+ - The update stops at a file of Tisty's that you changed, since your changes would
+   be lost, and `npm run update -- --anyway` goes over them. A file you added stays
+   until you move it.
++- `api.d.ts` leads to the types of the API your manifest asks for, since Tisty
++  gives your plugin that one and nothing later. An update leaves a plugin of 1.0
++  with the types of 1.0, and says that 1.1 is out. To move to it, change `api` and
++  `tisty` and run `npm run update` again: the types of 1.1 arrive, and their errors
++  are the list of what to fill in.
+ - Look at what it changed and run `npm run check` before you commit it.
+ 
+ ## Offer it to others
+@@ -522,11 +545,13 @@ These go in your package:
  - `words.css`: how what `docs.draw` gives looks, inside an element of class
    `tisty-words`.
  - `draw.ts`: how it draws again without losing the focus.
@@ -74,57 +86,13 @@ index 42dad85..3578f2f 100644
  - `keys.ts`: which key was pressed, on a Mac and on any keyboard.
  
  These only help you write it:
-diff --git a/api.d.ts b/api.d.ts
-index e2381cf..ba02e08 100644
---- a/api.d.ts
-+++ b/api.d.ts
-@@ -4115,6 +4115,13 @@ export interface BarWhen {
-   readonly archived?: boolean;
-   readonly agents?: "root" | "assistant";
-   readonly syncs?: boolean;
-+  // Only on a document: what it has to be.
-+  readonly filter?: Omit<Filter, "folder" | "parent" | "head">;
-+  // Only on a document or a folder: that it is in a folder the person has the plugin show.
-+  readonly folder?: "chosen";
-+  // Only on a document or a folder, for a plugin that asks for mirror.out or mirror.in: "kept" when some of what it keeps
-+  // in step there is not paused, and "paused" when all of it is.
-+  readonly mirror?: "kept" | "paused";
- }
  
- export interface PluginCommand {
-@@ -4295,7 +4302,8 @@ export type PluginFolderOption = "new-doc" | "new-folder" | "import" | "rename"
- export interface PluginCreate {
-   readonly id: string;
-   readonly title: string;
--  readonly language: string;
-+  // Left out, each of its starts is the text of a whole document, under ui.commands.
-+  readonly language?: string;
-   // The icon and the hue are Tisty's own; the contract lists them as folderIcons and folderHues.
-   readonly folder?: PluginFolder;
-   readonly starts: readonly PluginStart[];
-@@ -4308,7 +4316,8 @@ export interface PluginCreate {
- // yours is the plugin the person chose to show the folder.
- export interface PluginTree {
-   readonly id: string;
--  readonly root: "agents";
-+  // With "chosen", each folder the person has the plugin show.
-+  readonly root: "agents" | "chosen";
-   // The name, the icon and the hue of the folder, in place of Tisty's own. The contract lists them as folderIcons and
-   // folderHues, and what is left out stays as Tisty has it. The hue shows while the folder syncs.
-   readonly folder?: PluginFolder;
-@@ -4355,7 +4364,11 @@ export interface PluginCardAhead {
- export interface PluginCard extends PluginAround {
-   readonly id: string;
-   readonly title: string;
--  readonly root: "agents";
-+  // With "chosen", over what is in each folder the person has the plugin show. With "type", over each document of `kind`:
-+  // of a type of the plugin's own by itself, and of any other once the person chooses it.
-+  readonly root: "agents" | "chosen" | "type";
-+  // The type it is over, with "type" alone, and then always.
-+  readonly kind?: string;
-   readonly entry: string;
-   // Up to three, each method once.
-   readonly ahead?: readonly PluginCardAhead[];
+-- `api.d.ts`: the types of what a plugin may call and what Tisty answers.
++- `api.d.ts`: the types of what a plugin may call and what Tisty answers, taken
++  from `types/`, which has those of each API.
+ - `rules.json`: the permissions, the calls each one opens, the categories, the
+   licenses and the limits.
+ - `simulated.mjs` and `seal.js`: the Tisty your tests open the plugin in.
 diff --git a/base.mjs b/base.mjs
 index 38a9064..2de7e24 100644
 --- a/base.mjs
@@ -139,12 +107,15 @@ index 38a9064..2de7e24 100644
  const TAKES = {
    handlers: ["handlers", "api", "core", "words", "sdk"],
 diff --git a/check.mjs b/check.mjs
-index 26eb6b1..e3c6b01 100644
+index 26eb6b1..e57a383 100644
 --- a/check.mjs
 +++ b/check.mjs
-@@ -10,7 +10,8 @@ import { amissIn, sourcesOf, unsaid } from "./deps.mjs";
+@@ -8,9 +8,10 @@ import { untold } from "./changes.mjs";
+ import { mapsOf } from "./coverage.mjs";
+ import { amissIn, sourcesOf, unsaid } from "./deps.mjs";
  import { dead, formsIn } from "./forms.mjs";
- import { touched } from "./kit.mjs";
+-import { touched } from "./kit.mjs";
++import { askedBy, misled, offered, touched, typesFor } from "./kit.mjs";
  import { opened } from "./pages.mjs";
 -import { ADDS, added, misnamed, read, real, tooEarly, unfiled } from "./reading.mjs";
 +import { partly } from "./parts.mjs";
@@ -185,7 +156,81 @@ index 26eb6b1..e3c6b01 100644
    ];
  }
  
-@@ -236,6 +238,7 @@ export async function checked(folder, { judge = null, official = false } = {}) {
+@@ -152,9 +154,9 @@ export const judgedBy = (command, args = [], cwd = undefined) => (built) =>
+   });
+ 
+ export const untyped = (folder, manifest) =>
+-  mistyped(folder, "manifest", (types) => `import type { PluginManifest } from ${types};\nexport const manifest: PluginManifest = ${JSON.stringify(manifest, null, 2)};\n`).map((one) => `manifest.json: ${one}`);
++  mistyped(folder, "manifest", (types) => `import type { PluginManifest } from ${types};\nexport const manifest: PluginManifest = ${JSON.stringify(manifest, null, 2)};\n`, manifest.api).map((one) => `manifest.json: ${one}`);
+ 
+-export function mistyped(folder, name, code) {
++export function mistyped(folder, name, code, api = RULES.api) {
+   let compiler;
+   try {
+     compiler = join(dirname(createRequire(join(resolve(folder), "package.json")).resolve("typescript/package.json")), "bin", "tsc");
+@@ -163,7 +165,7 @@ export function mistyped(folder, name, code) {
+   }
+   const at = join(folder, "node_modules", ".tisty");
+   mkdirSync(at, { recursive: true });
+-  const types = relative(at, join(HERE, "api")).replaceAll("\\", "/");
++  const types = relative(at, join(HERE, typesFor(HERE, api))).replaceAll("\\", "/");
+   writeFileSync(join(at, `${name}.ts`), code(JSON.stringify(types)));
+   const compilerOptions = { target: "ES2022", module: "ESNext", moduleResolution: "bundler", strict: true, noEmit: true, types: [] };
+   writeFileSync(join(at, "tsconfig.json"), JSON.stringify({ compilerOptions, files: [`${name}.ts`] }));
+@@ -184,6 +186,28 @@ export const rewritten = (folder) =>
+     ? touched(join(folder, "sdk")).map((one) => `${one}. What is yours goes in src/: take it there, and npm run update -- --anyway brings back the files of Tisty`)
+     : [];
+ 
++/// The way to the types of the API it asks for, where sdk/ has those of another.
++export const misledIn = (folder) =>
++  misled(join(folder, "sdk")) ? [`sdk/api.d.ts does not have the types of the API ${askedBy(join(folder, "sdk"))}, which manifest.json asks for: run npm run update`] : [];
++
++/// What it uses that came after the API it asks for, which the types of that one only call unknown.
++export function newer(folder, manifest) {
++  const codes = filesIn(join(folder, "src")).filter((name) => /\.[mc]?[jt]sx?$/.test(name)).map((name) => readFileSync(join(folder, "src", name), "utf8"));
++  try {
++    return behind(manifest, named(codes, RULES.methods));
++  } catch {
++    // A manifest of another shape is told by its types.
++    return [];
++  }
++}
++
++/// Why its types may not hold, which the compiler does not say.
++export function grown(folder, manifest) {
++  const late = newer(folder, manifest);
++  if (late.length > 0 || isOlder(manifest.api, "1.1") || misled(join(folder, "sdk"))) return late;
++  return [`if this began as manifest.json went to the API ${manifest.api}: what Tisty answers has more fields since then, and an answer you write yourself, as in a test, needs them too. The errors above name them`];
++}
++
+ /// Tisty asks for a copy of the manifest with the same bytes, and there every line ends with LF.
+ export function endedApart(folder) {
+   const { stdout } = spawnSync("git", ["ls-files", "--eol", "--", "manifest.json"], { cwd: folder, encoding: "utf8" });
+@@ -210,16 +234,19 @@ export async function checked(folder, { judge = null, official = false } = {}) {
+   step("its licence is whole", lacking(folder, manifest));
+   warned.push(...untold(folder, String(manifest.version)), ...endedApart(folder));
+   step("each part is in its place, and takes only from where it may", disordered(folder, manifest));
+-  step("sdk/ is as Tisty left it", rewritten(folder));
++  step("sdk/ is as Tisty left it", [...rewritten(folder), ...misledIn(folder)]);
++  const more = offered(join(folder, "sdk"));
++  if (more) console.log(`     ${more}`);
+   step("it takes only what package.json names, under licences that fit, and declares what it bundles", [
+     ...unsaid(id, manifest, readdirSync(folder), lock),
+     ...amissIn(id, npm, lock, sourcesOf(folder, id), manifest.uses),
+   ]);
+ 
+-  const passes = (name, args, env) => step(name, run(folder, "npm", args, env) ? [] : [`npm ${args.join(" ")} failed`]);
++  const passes = (name, args, env, why = () => []) => step(name, run(folder, "npm", args, env) ? [] : [`npm ${args.join(" ")} failed`, ...why()]);
+   if (!passes("it installs, with no install script run", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"])) return { failed, unchecked, warned };
+-  if (!passes("its types hold", ["run", "types"])) return { failed, unchecked, warned };
+-  if (!step("manifest.json has every field it must, and none Tisty does not know", untyped(folder, manifest))) return { failed, unchecked, warned };
++  if (!passes("its types hold", ["run", "types"], {}, () => grown(folder, manifest))) return { failed, unchecked, warned };
++  const unknown = untyped(folder, manifest);
++  if (!step("manifest.json has every field it must, and none Tisty does not know", [...unknown, ...(unknown.length > 0 ? newer(folder, manifest) : [])])) return { failed, unchecked, warned };
+   step("the first Tisty it runs on has the API it is written for", tooEarly(manifest));
+   step("it says what it is filed under", unfiled(manifest));
+   const { done, left } = rebuilt(folder, () => passes("it builds", ["run", "build"], { TISTY_MAPS: "1" }));
+@@ -236,6 +263,7 @@ export async function checked(folder, { judge = null, official = false } = {}) {
    const { told, refused } = judge ? await judge(built) : read(built);
    const taken = judge ? "Tisty takes the package" : "it weighs what it may, and its permissions and pages are there";
    if (!step(taken, [...(judge ? [] : misnamed(id, official)), ...(refused ?? [])])) return { failed, unchecked, warned };
@@ -193,7 +238,7 @@ index 26eb6b1..e3c6b01 100644
    if (!judge) {
      unchecked.push(UNREAD);
      console.log(`-- not checked: ${UNREAD}`);
-@@ -253,12 +256,15 @@ export async function checked(folder, { judge = null, official = false } = {}) {
+@@ -253,12 +281,15 @@ export async function checked(folder, { judge = null, official = false } = {}) {
    const pages = Object.keys(told.headers).filter((path) => path.endsWith(".html"));
    warned.push(...dead(formsIn(folder, built, pages, maps)));
  
@@ -216,12 +261,15 @@ index 26eb6b1..e3c6b01 100644
    warned.push(...besideKinds(folder));
 diff --git a/draft.ts b/draft.ts
 new file mode 100644
-index 0000000..b5b2c09
+index 0000000..2b9bc67
 --- /dev/null
 +++ b/draft.ts
-@@ -0,0 +1,120 @@
-+import type { DraftCard, DraftFor, Settled, WhenClosed } from "tisty-api";
-+import { call, Refused } from "./bridge.ts";
+@@ -0,0 +1,123 @@
++import { call as ask, Refused } from "./bridge.ts";
++import type { DraftCard, DraftFor, Settled, TistyCall, WhenClosed } from "./types/1.1.d.ts";
++
++// A plugin of the API 1.0 has this file too, and the types it checks with lack these calls.
++const call = ask as TistyCall;
 +
 +export interface Draft {
 +  /** What was left without saving the last time, to go on with it, or null. Who may hold nothing there left nothing. */
@@ -682,6 +730,92 @@ index 0000000..a0e94c5
 +    },
 +  };
 +}
+diff --git a/kit.mjs b/kit.mjs
+index df39747..9064cbe 100644
+--- a/kit.mjs
++++ b/kit.mjs
+@@ -1,7 +1,7 @@
+ import { createHash } from "node:crypto";
+-import { lstatSync, readFileSync } from "node:fs";
++import { lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+ import { join } from "node:path";
+-import { filesIn } from "./reading.mjs";
++import { filesIn, isOlder } from "./reading.mjs";
+ 
+ export const KIT = "kit.json";
+ 
+@@ -32,6 +32,63 @@ export function leftIn(kit) {
+   }
+ }
+ 
++const saidIn = (path) => {
++  try {
++    return readFileSync(path, "utf8");
++  } catch {
++    return undefined;
++  }
++};
++const readIn = (path) => {
++  try {
++    return JSON.parse(saidIn(path));
++  } catch {
++    return undefined;
++  }
++};
++
++// What a plugin takes as tisty-api: it leads to the types of the API manifest.json asks for, since Tisty gives the plugin nothing later.
++const LEADS = "api.d.ts";
++const leadTo = (types) => `// The types of the API manifest.json asks for: npm run update leads here to them.
++// SPDX-License-Identifier: MIT
++export type * from "./${types}";
++`;
++
++function typesIn(kit) {
++  if (!saidIn(join(kit, "types", "1.0.d.ts"))) return [];
++  return readdirSync(join(kit, "types")).sort((one, other) => one.localeCompare(other, "en", { numeric: true })).map((name) => `types/${name}`);
++}
++
++/// The API the plugin of this sdk/ asks for.
++export const askedBy = (kit) => readIn(join(kit, "..", "manifest.json"))?.api;
++
++/// The types that go with an API: the last ones no later than it. A kit from before 1.1 has one file of them.
++export const typesFor = (kit, api = "1.0") => typesIn(kit).findLast((one) => !isOlder(api, one.slice("types/".length))) ?? LEADS;
++
++const isLead = (kit, print) => typesIn(kit).some((one) => printOf(leadTo(one)) === print);
++
++/// Whether sdk/api.d.ts leads to the types of another API than the one the plugin asks for.
++export function misled(kit, api = askedBy(kit)) {
++  const print = printOf(saidIn(join(kit, LEADS)) ?? "");
++  return isLead(kit, print) && print !== printOf(leadTo(typesFor(kit, api)));
++}
++
++/// Leads sdk/api.d.ts to the types of the API the plugin asks for.
++export function lay(kit, api = askedBy(kit)) {
++  const types = typesFor(kit, api);
++  if (types !== LEADS) writeFileSync(join(kit, LEADS), leadTo(types));
++}
++
++/// The later API this sdk/ has and the plugin does not ask for, with how to ask for it.
++export function offered(kit) {
++  const [asked, { api, since } = {}] = [askedBy(kit), readIn(join(kit, "rules.json"))];
++  if (!asked || !api || !isOlder(asked, api)) return undefined;
++  return `manifest.json asks for the API ${asked}, so the plugin has the calls and the types of that one. ${api} is out: to use it, say "api": "${api}" and "tisty": ">=${since[api.split(".", 2).join(".")]}", and run npm run update`;
++}
++
++/// Whether the author wrote in a file of Tisty.
++export const isEdited = (kit, name, now, left) => now !== left && !(name === LEADS && isLead(kit, now));
++
+ /// Which files of sdk/ are not as Tisty left them.
+ export function touched(kit) {
+   const files = leftIn(kit);
+@@ -39,6 +96,6 @@ export function touched(kit) {
+   const now = printsOf(kit);
+   const names = [...new Set([...Object.keys(files), ...Object.keys(now)])].sort();
+   return names
+-    .filter((name) => files[name] !== now[name])
++    .filter((name) => isEdited(kit, name, now[name], files[name]))
+     .map((name) => `sdk/${name} ${now[name] === undefined ? "is missing" : files[name] === undefined ? "is not Tisty's" : "was changed"}`);
+ }
 diff --git a/line.ts b/line.ts
 index 152e038..013964c 100644
 --- a/line.ts
@@ -746,20 +880,24 @@ index 152e038..013964c 100644
    };
 diff --git a/live.ts b/live.ts
 new file mode 100644
-index 0000000..bf1eb81
+index 0000000..db60d7f
 --- /dev/null
 +++ b/live.ts
-@@ -0,0 +1,51 @@
-+import type { LiveChangedArgs, TistyMethods } from "tisty-api";
-+import { call, onAsked, unminded } from "./bridge.ts";
+@@ -0,0 +1,55 @@
++import { call as ask, onAsked, unminded } from "./bridge.ts";
++import type { LiveChangedArgs, TistyCall, TistyMethods } from "./types/1.1.d.ts";
 +
 +type Hear = (args: LiveChangedArgs) => void;
++
++// A plugin of the API 1.0 has this file too, and the types it checks with lack these calls.
++const call = ask as TistyCall;
++const onChanged = onAsked as (method: "live.changed", run: Hear) => void;
 +
 +const hearing = new Map<string, Hear>();
 +// What Tisty tells of a watch before the page knows its name.
 +const early = new Map<string, LiveChangedArgs[]>();
 +
-+onAsked("live.changed", (args) => {
++onChanged("live.changed", (args) => {
 +  const hear = hearing.get(args.watch);
 +  if (hear) hear(args);
 +  else early.set(args.watch, [...(early.get(args.watch) ?? []), args]);
@@ -1124,18 +1262,18 @@ index 4c75fde..5473d18 100644
    for (const one of said.uses ?? []) {
      const fence = RULES.libraries[one];
 diff --git a/simulated.d.mts b/simulated.d.mts
-index 5316d8d..ce2755e 100644
+index 5316d8d..3d47435 100644
 --- a/simulated.d.mts
 +++ b/simulated.d.mts
-@@ -1,6 +1,6 @@
+@@ -1,6 +1,7 @@
  import type { TestContext } from "node:test";
  import type { Frame } from "playwright-core";
--import type { Hello, Look, PluginMethods, Refusal, TistyMethods } from "tisty-api";
-+import type { Hello, LiveKind, Look, PluginMethods, Refusal, TistyMethods } from "tisty-api";
+ import type { Hello, Look, PluginMethods, Refusal, TistyMethods } from "tisty-api";
++import type { LiveKind } from "./types/1.1.d.ts";
  
  type Refuses = () => never;
  type Answer<M extends keyof TistyMethods> =
-@@ -53,6 +53,16 @@ export interface Mine {
+@@ -53,6 +54,16 @@ export interface Mine {
      method: M,
      args: PluginMethods[M]["args"],
    ): Promise<Told>;
@@ -1449,3 +1587,107 @@ index 74352f9..44f9b07 100644
    ]);
  }
  
+diff --git a/types/1.1.d.ts b/types/1.1.d.ts
+index e2381cf..ba02e08 100644
+--- a/types/1.1.d.ts
++++ b/types/1.1.d.ts
+@@ -4115,6 +4115,13 @@ export interface BarWhen {
+   readonly archived?: boolean;
+   readonly agents?: "root" | "assistant";
+   readonly syncs?: boolean;
++  // Only on a document: what it has to be.
++  readonly filter?: Omit<Filter, "folder" | "parent" | "head">;
++  // Only on a document or a folder: that it is in a folder the person has the plugin show.
++  readonly folder?: "chosen";
++  // Only on a document or a folder, for a plugin that asks for mirror.out or mirror.in: "kept" when some of what it keeps
++  // in step there is not paused, and "paused" when all of it is.
++  readonly mirror?: "kept" | "paused";
+ }
+ 
+ export interface PluginCommand {
+@@ -4295,7 +4302,8 @@ export type PluginFolderOption = "new-doc" | "new-folder" | "import" | "rename"
+ export interface PluginCreate {
+   readonly id: string;
+   readonly title: string;
+-  readonly language: string;
++  // Left out, each of its starts is the text of a whole document, under ui.commands.
++  readonly language?: string;
+   // The icon and the hue are Tisty's own; the contract lists them as folderIcons and folderHues.
+   readonly folder?: PluginFolder;
+   readonly starts: readonly PluginStart[];
+@@ -4308,7 +4316,8 @@ export interface PluginCreate {
+ // yours is the plugin the person chose to show the folder.
+ export interface PluginTree {
+   readonly id: string;
+-  readonly root: "agents";
++  // With "chosen", each folder the person has the plugin show.
++  readonly root: "agents" | "chosen";
+   // The name, the icon and the hue of the folder, in place of Tisty's own. The contract lists them as folderIcons and
+   // folderHues, and what is left out stays as Tisty has it. The hue shows while the folder syncs.
+   readonly folder?: PluginFolder;
+@@ -4355,7 +4364,11 @@ export interface PluginCardAhead {
+ export interface PluginCard extends PluginAround {
+   readonly id: string;
+   readonly title: string;
+-  readonly root: "agents";
++  // With "chosen", over what is in each folder the person has the plugin show. With "type", over each document of `kind`:
++  // of a type of the plugin's own by itself, and of any other once the person chooses it.
++  readonly root: "agents" | "chosen" | "type";
++  // The type it is over, with "type" alone, and then always.
++  readonly kind?: string;
+   readonly entry: string;
+   // Up to three, each method once.
+   readonly ahead?: readonly PluginCardAhead[];
+diff --git a/update.mjs b/update.mjs
+index 71e4d25..62e83b2 100644
+--- a/update.mjs
++++ b/update.mjs
+@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync
+ import { tmpdir } from "node:os";
+ import { dirname, join, resolve } from "node:path";
+ import { fileURLToPath } from "node:url";
+-import { KIT, leftIn, printOf, printsOf, touched } from "./kit.mjs";
++import { askedBy, isEdited, KIT, lay, leftIn, misled, offered, printOf, printsOf, touched } from "./kit.mjs";
+ import { real } from "./reading.mjs";
+ 
+ const REPOSITORY = "https://github.com/rgment-dev/Tisty";
+@@ -47,7 +47,7 @@ const withList = (kit) => ({ ...printsOf(kit), ...(existsSync(join(kit, KIT)) &&
+ function apart(kit, theirs) {
+   const [left, mine, next] = [leftIn(kit), withList(kit), withList(theirs)];
+   const changed = [...new Set([...Object.keys(left), ...Object.keys(next)])].filter((name) => mine[name] !== next[name]).sort();
+-  return { changed, edited: changed.filter((name) => name !== KIT && mine[name] !== undefined && mine[name] !== left[name]) };
++  return { changed, edited: changed.filter((name) => name !== KIT && mine[name] !== undefined && isEdited(kit, name, mine[name], left[name])) };
+ }
+ 
+ function put(from, to) {
+@@ -88,11 +88,14 @@ export function replaced(kit, theirs, names) {
+ export function updated(kit, { from = REPOSITORY, only = "bring", anyway = false } = {}) {
+   const api = apiOf(kit);
+   const ref = newest(git("ls-remote", "--tags", "--refs", from), Number(api.split(".")[0]));
+-  if (!ref) return { is: "unpublished", api };
+-  if (isAhead(api, ref)) return { is: "ahead", ref };
++  const isLast = !ref || isAhead(api, ref);
++  const led = isLast && only !== "look" && misled(kit);
++  if (led) lay(kit);
++  if (isLast) return { ...(ref ? { is: "ahead", ref } : { is: "unpublished", api }), ...(led && { led }) };
+   const room = mkdtempSync(join(tmpdir(), "tisty-sdk-"));
+   try {
+     const theirs = brought(from, ref, room);
++    lay(theirs, askedBy(kit));
+     const { changed, edited } = apart(kit, theirs);
+     if (changed.length === 0) return { is: "current", ref };
+     if (only === "look") return { is: "behind", ref, changed };
+@@ -121,8 +124,12 @@ if (process.argv[1] && real(process.argv[1]) === real(fileURLToPath(import.meta.
+   const at = args.indexOf("--from");
+   const how = { only: args.includes("--check") ? "look" : "bring", anyway: args.includes("--anyway"), ...(at >= 0 && { from: args[at + 1] }) };
+   try {
+-    const found = updated(resolve(import.meta.dirname), how);
++    const kit = resolve(import.meta.dirname);
++    const found = updated(kit, how);
+     console.log(TOLD[found.is](found));
++    if (found.led) console.log("ok sdk/api.d.ts now has the types of the API manifest.json asks for");
++    const more = offered(kit);
++    if (more) console.log(`   ${more}`);
+     if (found.is === "edited") process.exitCode = 1;
+   } catch (why) {
+     console.error(`x  ${why.message}`);
