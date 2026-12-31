@@ -45,7 +45,7 @@ export default function ComparedLines({ lines, gone, came, tall, jumps, marks, e
             // biome-ignore lint/suspicious/noArrayIndexKey: a compared line is told once and never moves
             key={`${n}-${line.side}`}
             ref={n === firstMoved ? first : undefined}
-            className={`block ${TONE[line.side]} ${marks?.includes(n) ? "bg-hue-amber/15" : ""}`}
+            className={`block ${TONE[line.side]} ${marks?.includes(n) ? "bg-hue-amber/10" : ""}`}
           >
             {MARK[line.side]} {line.text}
           </span>
