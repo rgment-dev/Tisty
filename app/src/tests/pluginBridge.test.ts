@@ -140,9 +140,9 @@ describe("the bridge answering the plugin", () => {
     expect(await connect(methods, { grants: given }).call(1, "docs.read")).toEqual(result(1, 1));
 
     const none = granted([], []);
-    const lacking = async (off: string[]) =>
+    const lacking = async (off: { id: string }[]) =>
       connect(methods, { grants: none, off }).call(1, "docs.read");
-    expect(await lacking(["docs.private"])).toEqual(
+    expect(await lacking([{ id: "docs.private" }])).toEqual(
       error(1, 1, "denied", {
         lacks: { by: "person", permission: "docs.private", ask: "settings" },
       }),

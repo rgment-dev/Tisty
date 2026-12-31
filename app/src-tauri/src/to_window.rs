@@ -18,8 +18,8 @@ use crate::viewing::Stirred;
 pub(crate) struct Saved {
     pub kinds: Vec<&'static str>,
     pub tasks: BTreeMap<String, Partly<TaskChange>>,
-    /// The plugins that reach a document or a folder of those saved.
-    pub docs: Vec<String>,
+    /// By plugin, and only those that reach a document or a folder of those saved.
+    pub docs: BTreeMap<String, Partly<TaskChange>>,
 }
 
 /// The folders in which something changed, on their way to the one plugin that listens to them.

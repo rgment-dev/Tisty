@@ -30,6 +30,7 @@ mod herald;
 #[cfg(test)]
 mod housed;
 mod identity;
+mod kept_choice;
 mod keying;
 mod leaving;
 mod light_view;
@@ -58,6 +59,8 @@ mod plugin_cards;
 mod plugin_copy;
 mod plugin_create;
 mod plugin_docs;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_drawers;
 mod plugin_events;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_files;

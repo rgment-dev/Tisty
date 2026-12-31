@@ -1293,3 +1293,72 @@ fn the_first_time_is_not_spent_when_the_copy_cannot_be_put_in_place() {
     assert!(matches!(settled, Settled::Updated(_)), "{settled:?}");
     assert!(gives_asked(cache.path()));
 }
+
+/// The next version of a package, asking for one permission more that it can do without.
+#[cfg(tisty_flag = "plugin_api_next")]
+fn offering_more(from: &Path, to: &Path, more: &str) -> String {
+    let mut contents = BTreeMap::new();
+    read(from, "", &mut contents).unwrap();
+    let mut manifest: serde_json::Value =
+        serde_json::from_slice(&contents["manifest.json"]).unwrap();
+    manifest["version"] = "99.0.0".into();
+    let asked = manifest["permissions"].as_array_mut().unwrap();
+    assert!(asked.iter().all(|one| one["id"] != more));
+    asked.push(serde_json::json!({ "id": more, "why": "Try it once.", "required": false }));
+    contents.insert(
+        "manifest.json".to_owned(),
+        manifest.to_string().into_bytes(),
+    );
+    for (name, bytes) in &contents {
+        let file = to.join(name);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, bytes).unwrap();
+    }
+    Package::from_contents(contents).unwrap().print()
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn the_five_stay_open_when_a_new_version_offers_one_more_and_it_is_asked_as_it_is_used() {
+    use crate::plugin_bridge::lacks::{Ask, person};
+    use tisty_plugin::bridge::Method;
+
+    // The very packages an installer carries, where the build brought them.
+    let laid = laid_by_the_build();
+    let from = match OFFICIALS.iter().all(|id| laid.join(id).is_dir()) {
+        true => laid,
+        false => samples(),
+    };
+    let (next, cache) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let cache = cache.path();
+    for id in OFFICIALS {
+        let print = approved::laid(&from.join(id)).unwrap().print();
+        let first = settled_and_told(&from, cache, id, &[(id, &print)]).unwrap();
+        assert!(matches!(first, Settled::Installed(_)), "{id}: {first:?}");
+        let was = record_in(cache, id).unwrap();
+
+        let print = offering_more(&from.join(id), &next.path().join(id), "processes.run");
+        let prints = [(id, &*print)];
+        let settled = settled_and_told(next.path(), cache, id, &prints).unwrap();
+
+        assert!(matches!(settled, Settled::Updated(_)), "{id}: {settled:?}");
+        assert!(!crate::plugin_health::marks(cache).is_paused(id), "{id}");
+        assert!(
+            paused_one(next.path(), cache, id, &prints).is_none(),
+            "{id}"
+        );
+        let backs = backing::judging(cache, &prints);
+        assert!(
+            tisty_plugin::approved::let_in(cache, id, SERVED, false, backs).is_some(),
+            "{id} opens"
+        );
+        // A later start finds it as it was left.
+        let again = settled_and_told(next.path(), cache, id, &prints).unwrap();
+        assert_eq!(again, Settled::Current, "{id}");
+        let now = record_in(cache, id).unwrap();
+        assert_eq!(now.version, "99.0.0");
+        assert_eq!(now.granted, was.granted, "{id}: nothing is given by itself");
+        let lacks = person(&now, Method::ProcessesRun).unwrap();
+        assert_eq!((lacks.permission, lacks.ask), ("processes.run", Ask::Now));
+    }
+}

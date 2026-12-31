@@ -179,12 +179,11 @@ export function mountPlugin(
     frames += 1;
     deaf = theHall().join(`${plugin.id}#${frames}`, { plugin: plugin.id, bridge, hears });
   }
-  if (wiring.grants.has(SETTINGS_PERMISSION)) {
-    unsettled = onSettings(plugin.id, () => {
-      if (!bridge.stopped)
-        void bridge.call(SETTINGS_METHOD, {}, SETTINGS_TIMEOUT_MS).catch(() => {});
-    });
-  }
+  // Looked at as each change comes: a page may be given it while it goes on.
+  unsettled = onSettings(plugin.id, () => {
+    if (!bridge.stopped && wiring.grants.has(SETTINGS_PERMISSION))
+      void bridge.call(SETTINGS_METHOD, {}, SETTINGS_TIMEOUT_MS).catch(() => {});
+  });
   unfollowed = onChange(plugin.id, () => {
     if (!bridge.stopped) void bridge.call(CHANGED_METHOD, {}, CHANGED_TIMEOUT_MS).catch(() => {});
   });

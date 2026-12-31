@@ -276,6 +276,14 @@ fn nothing_said_is_told_apart_from_something_wrong() {
 }
 
 #[test]
+fn what_an_agent_is_told_by_is_no_field_of_a_plugin() {
+    let named = |text: &str| markdown(said([one(Value::Null, text, json!({ "name": "Ana" }))]));
+    assert!(named("# Trip\n").is_ok());
+    let for_agents = "---\nagent: skill\n---\n# Trip\n";
+    assert_eq!(named(for_agents), Err(Unshaped::Wrong("fields")));
+}
+
+#[test]
 fn what_comes_back_is_held_to_the_most_all_together() {
     let half = "é".repeat(LONGEST_SHAPED / 2);
     let two = |more: &str| {

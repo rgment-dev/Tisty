@@ -115,6 +115,12 @@ impl<T, const MOST: usize> Default for Few<T, MOST> {
     }
 }
 
+impl<T, const MOST: usize> Few<T, MOST> {
+    pub fn iter(&self) -> std::slice::Iter<'_, T> {
+        self.0.iter()
+    }
+}
+
 impl<T, const MOST: usize> IntoIterator for Few<T, MOST> {
     type Item = T;
     type IntoIter = std::vec::IntoIter<T>;

@@ -1,5 +1,4 @@
 import { MERMAID, useHosted } from "./host";
-import { lentAnywhere } from "./lending";
 import PluginMissing from "./PluginMissing";
 import { pages } from "./pictures";
 
@@ -12,6 +11,7 @@ export default function DiagramsAway({
   readonly className?: string;
 }) {
   const { plugins, loaded } = useHosted();
-  const drawn = !loaded || pages(lentAnywhere(plugins)).has(MERMAID);
+  // Whoever draws them, though in a closed document it leaves them as code.
+  const drawn = !loaded || pages(plugins).has(MERMAID);
   return <PluginMissing undrawn={drawn || !holds() ? null : "diagrams"} className={className} />;
 }

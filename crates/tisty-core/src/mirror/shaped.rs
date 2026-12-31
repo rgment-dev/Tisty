@@ -57,6 +57,7 @@ pub fn unformed<'a>(book: &Book, things: &'a [Thing<'a>]) -> Vec<Unformed<'a>> {
     turns
         .filter_map(|(thing, turn)| {
             thing.shaped?;
+            let emptied = turn?;
             let (meant, act) = match thing.comes {
                 Some(comes) => {
                     let meant = came::meant(book, thing, comes);
@@ -64,7 +65,7 @@ pub fn unformed<'a>(book: &Book, things: &'a [Thing<'a>]) -> Vec<Unformed<'a>> {
                     (meant, act)
                 }
                 None => {
-                    let meant = meant(book, thing, turn?);
+                    let meant = meant(book, thing, emptied);
                     let act = meant.act;
                     (meant, act)
                 }

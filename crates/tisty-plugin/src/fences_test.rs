@@ -43,10 +43,15 @@ fn a_plugin_claims_the_fence_by_a_block_named_mermaid() {
 }
 
 #[test]
-fn only_a_reviewed_plugin_or_above_may_claim_it() {
-    assert!(!may_claim(Provenance::Loose));
-    assert!(!may_claim(Provenance::Listed));
-    assert!(may_claim(Provenance::Reviewed));
+fn one_tisty_did_not_review_may_claim_it_only_from_the_api_that_lets_it() {
+    let (first, next) = (Version::new(1, 0, 0), Version::new(1, 1, 0));
+    for provenance in [Provenance::Loose, Provenance::Listed] {
+        assert!(!may_claim(provenance, &first), "{provenance:?}");
+        assert_eq!(may_claim(provenance, &next), NEXT, "{provenance:?}");
+        assert!(!reviewed(provenance), "{provenance:?}");
+    }
+    assert!(may_claim(Provenance::Reviewed, &first));
+    assert!(reviewed(Provenance::Reviewed));
 }
 
 #[test]
@@ -147,4 +152,25 @@ fn withheld_takes_what_would_write_either_name_of_the_fence() {
         .filter_map(|one| one.language.as_deref())
         .collect();
     assert_eq!(left, ["kanban-board", "kanban-board:chart"]);
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn what_starts_a_whole_document_stays_whoever_draws_its_blocks() {
+    let writes = |language: Option<&str>| crate::create::Create {
+        id: language.unwrap_or("letter").to_owned(),
+        title: "New".to_owned(),
+        language: language.map(str::to_owned),
+        folder: None,
+        starts: Vec::new(),
+    };
+    let mut all = Contributes {
+        create: [None, Some("csv"), Some("dot")].map(writes).into(),
+        ..Contributes::default()
+    };
+
+    left_to_chosen(&mut all, |language| language == "dot");
+
+    let left: Vec<&str> = all.create.iter().map(|one| one.id.as_str()).collect();
+    assert_eq!(left, ["letter", "dot"]);
 }

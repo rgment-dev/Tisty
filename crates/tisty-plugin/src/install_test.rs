@@ -321,3 +321,28 @@ fn a_permission_the_manifest_does_not_ask_for_cannot_be_marked() {
         Err(Refusal::NotOffered("tasks.read".to_owned()))
     );
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_delicate_one_left_out_is_no_answer_and_any_other_is() {
+    let _early = crate::family::testing::early();
+    let asks = ["mirror.obeyed", "network.local", "tasks.write"];
+    let asked = asks.map(|id| perm(id, false));
+    let of_the_next = contents("kanban-board", "1.0.0", &asked.join(","));
+    let next = of_the_next.into_iter().map(|(file, bytes)| {
+        let text = String::from_utf8(bytes).unwrap();
+        let text = text.replace(r#""api":"1.0.0""#, r#""api":"1.1.0""#);
+        (file, text.into_bytes())
+    });
+    let package = Package::from_contents(next.collect()).unwrap();
+    let admission = admit(&package, Provenance::Listed).unwrap();
+
+    let record = choose_each(&admission, &[], &[], &[]).unwrap();
+
+    assert!(record.granted.is_empty());
+    let unasked = |id: &str| {
+        let mut all = record.declared.iter();
+        all.any(|one| one.id == id && record.is_unasked(one))
+    };
+    assert_eq!(asks.map(unasked), [true, true, false]);
+}

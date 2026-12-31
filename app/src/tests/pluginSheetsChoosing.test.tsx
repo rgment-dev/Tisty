@@ -132,6 +132,24 @@ describe("what the window learns of who shows the diary and Ideas", () => {
   });
 });
 
+describe("the question about a card over the type of another", () => {
+  it("says nobody puts one now, and leaves it out with no word on whose type it is", async () => {
+    const kind = "card:cookbook/recipe";
+    await showing([way({ kind, plugin: undefined, others: ["other"], fresh: ["other"] })]);
+    render(<PluginSheetAsk />);
+
+    const dialog = screen.getByRole("dialog", {
+      name: fill("pluginCardAskTitle", "cookbook/recipe"),
+    });
+    expect(within(dialog).getByText(t("pluginSheetAskNobody"))).toBeTruthy();
+    expect(within(dialog).getByText(t("pluginCardAskWhy"))).toBeTruthy();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: t("pluginSheetAskLater") }));
+    expect(called("plugin_sheet_told").map((one) => one.args)).toEqual([{ kind }]);
+    expect(called("plugin_sheet_choose")).toHaveLength(0);
+  });
+});
+
 describe("the sheets card in Settings", () => {
   it("draws nothing while no plugin offers a sheet", async () => {
     const { container } = render(<PluginSheets fail={vi.fn()} />);
@@ -173,6 +191,26 @@ describe("the sheets card in Settings", () => {
         .getAllByRole("option")
         .map((one) => one.textContent),
     ).toEqual(["Name of scribe", "Name of other"]);
+  });
+
+  it("names the card over a type apart from its sheet, and says the one of a folder goes first", async () => {
+    const ways = [way(), way({ kind: "card:diary", plugin: undefined, others: ["other"] })];
+    await showing(ways);
+    ipc.answer = (cmd) => Promise.resolve(cmd === "plugin_sheet_choose" ? ways : []);
+    render(<PluginSheets fail={vi.fn()} />);
+
+    const card = screen.getByLabelText(fill("pluginCardOver", t("diary"))) as HTMLSelectElement;
+    const options = within(card).getAllByRole("option");
+    expect(options.map((one) => one.textContent)).toEqual([
+      t("pluginSheetNobody"),
+      "Name of other",
+    ]);
+    expect(screen.getByText(new RegExp(t("pluginCardsWhy")))).toBeTruthy();
+
+    await userEvent.selectOptions(card, "other");
+    expect(called("plugin_sheet_choose").map((one) => one.args)).toEqual([
+      { kind: "card:diary", plugin: "other" },
+    ]);
   });
 
   it.each([

@@ -105,7 +105,7 @@ fn outside(asked: &MirrorFrom) -> Result<Option<Vec<Target>>, Fault> {
         return Ok(None);
     };
     let a_place = |one: &Thing| matches!(one, Thing::Place { .. });
-    if !things.0.iter().any(a_place) {
+    if !things.iter().any(a_place) {
         return Ok(None);
     }
     if joined.0 == Some(true) {
@@ -127,12 +127,7 @@ fn outside(asked: &MirrorFrom) -> Result<Option<Vec<Target>>, Fault> {
         }),
         _ => Err(Refused::Unfit.into()),
     };
-    things
-        .0
-        .iter()
-        .map(from)
-        .collect::<Result<_, _>>()
-        .map(Some)
+    things.iter().map(from).collect::<Result<_, _>>().map(Some)
 }
 
 fn from(asked: MirrorFrom, finds: Finds<'_>) -> Result<Selection, Fault> {

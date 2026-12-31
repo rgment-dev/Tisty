@@ -85,6 +85,15 @@ fn holding(permission: &str, reach: Reach) -> Installed {
 }
 
 fn changer() -> Installed {
+    let mut record = quiet();
+    let shows = grant("notices.show", Reach::Everything);
+    record.declared.push(shows.clone());
+    record.granted.push(shows);
+    record
+}
+
+/// One the person lets change tasks and show nothing.
+fn quiet() -> Installed {
     holding(CHANGE, Reach::Everything)
 }
 
@@ -451,4 +460,31 @@ fn nothing_but_the_id_asks_for_nothing() {
 
     assert!(said.told.is_none());
     assert_eq!(room.written(), before);
+}
+
+#[test]
+fn a_reminder_that_was_not_there_needs_the_permission_to_show_notices() {
+    let room = room();
+    let task = room.task("Paint the wall", None);
+    let id = task.to_string();
+    let first = json!({"reminders": ["2031-04-01T08:00", "2031-04-02T08:00"]});
+    room.changed(task, first);
+    let was = room.now(task);
+
+    let moved = json!({"title": "Mine", "reminders": ["2031-04-01T09:00"]});
+    let fault = room.refused_change(&quiet(), task, moved);
+    let lacks = crate::plugin_bridge::lacks::of(&quiet(), "notices.show");
+    assert_eq!(fault, lacks);
+    assert_eq!(room.now(task), was);
+
+    for asked in [
+        json!({"id": id, "title": "Paint the stairs"}),
+        json!({"id": id, "reminders": ["2031-04-02T08:00"]}),
+        json!({"id": id, "reminders": []}),
+    ] {
+        assert!(room.change(&quiet(), asked.clone()).is_ok(), "{asked}");
+    }
+    let is = room.now(task);
+    assert_eq!(is.title, "Paint the stairs");
+    assert!(is.reminders.is_empty());
 }

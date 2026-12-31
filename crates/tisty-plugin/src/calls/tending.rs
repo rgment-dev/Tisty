@@ -11,6 +11,8 @@ pub const MOST_REMINDERS: usize = 10;
 
 const CHANGE: &str = "tasks.change";
 const CLOSE: &str = "tasks.close";
+/// A reminder rings as a notice of the system, with words the plugin may have written.
+pub const RINGS: &str = "notices.show";
 
 pub const FAMILY: Family = Family {
     permissions: &[
@@ -18,7 +20,7 @@ pub const FAMILY: Family = Family {
         narrowed(CLOSE, Class::Medium, Narrowing::OptionalList).ready(),
     ],
     doors: &[
-        writes("tasks.update", &[CHANGE]).ready(),
+        writes("tasks.update", &[CHANGE]).may(&[RINGS]).ready(),
         writes("tasks.close", &[CLOSE]).ready(),
     ],
 };
@@ -48,7 +50,7 @@ pub struct StepChange {
 pub struct TasksUpdate {
     /// The id of the task, as tasks.list gives it. What is left out stays as it is.
     pub id: Id,
-    /// What it is called.
+    /// What it is called. The reminders it has ring with this name, which needs no other permission.
     #[serde(default)]
     pub title: Maybe<Line<LONGEST_TITLE>>,
     /// The id of the list it goes in, or null for none.
@@ -63,7 +65,7 @@ pub struct TasksUpdate {
     /// How it is put first, or null for no way.
     #[serde(default)]
     pub priority: Change<Priority>,
-    /// When it is to ring, each with its hour, in the person's own time. These take the place of those it had.
+    /// When it is to ring, each with its hour, in the person's own time. These take the place of those it had. A new one needs notices.show too.
     #[serde(default)]
     pub reminders: Maybe<Few<Day, MOST_REMINDERS>>,
     /// The tags to put on it, without #.

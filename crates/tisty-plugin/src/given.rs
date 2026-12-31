@@ -25,6 +25,8 @@ pub struct Answers {
     granted: Vec<Grant>,
     #[serde(default)]
     refused: Vec<Grant>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    unasked: Vec<Grant>,
 }
 
 fn is_newer(one: &Grant) -> bool {
@@ -33,11 +35,16 @@ fn is_newer(one: &Grant) -> bool {
 
 impl Answers {
     fn to(record: &Installed) -> Self {
-        let refused = |one: &&Grant| !record.has_granted(one);
+        let off = record
+            .declared
+            .iter()
+            .filter(|one| !record.has_granted(one));
+        let (unasked, refused) = off.cloned().partition(|one| record.is_unasked(one));
         Self {
             print: record.print.clone(),
             granted: record.granted.clone(),
-            refused: record.declared.iter().filter(refused).cloned().collect(),
+            refused,
+            unasked,
         }
     }
 
@@ -46,7 +53,11 @@ impl Answers {
         let taken = |id: &str| {
             let mut declared = now.declared.iter().filter(|one| one.id == id);
             declared.any(|one| !now.has_granted(one))
-                && !self.refused.iter().any(|one| one.id == id)
+                && !self
+                    .refused
+                    .iter()
+                    .chain(&self.unasked)
+                    .any(|one| one.id == id)
         };
         // What came from several stays while one of them is still on.
         let still = |id: &str| now.granted.iter().any(|one| one.id == id);
@@ -141,7 +152,10 @@ fn keep(cache: &Path, record: &Installed) -> io::Result<()> {
     }
     let last = answers(record);
     let (went_over, tried) = (last.is_some(), record.stated.tried);
-    let own = covering::of_the_next(record) || record.granted.iter().any(is_newer) || tried;
+    // What was answered to a version of 1.1 is never given up for what is unasked in one of 1.0 put after it.
+    let unasked = last.is_none() && !record.stated.unasked.is_empty();
+    let own =
+        covering::of_the_next(record) || record.granted.iter().any(is_newer) || tried || unasked;
     let answers = match (own, last) {
         (true, _) => Answers::to(record),
         (false, Some(last)) => last,
@@ -200,6 +214,9 @@ pub(crate) fn told(cache: &Path, mut record: Installed) -> Installed {
     if NEXT && let Some(given) = read(cache, &record) {
         let same = given.answers.print == record.print;
         record.stated.tried = given.tried && same && record.provenance == Provenance::Loose;
+        if same {
+            record.stated.unasked.clone_from(&given.answers.unasked);
+        }
         let removed_since = given.last_removal != last_removal(cache);
         record.stated.answers = given.went_over.then(|| match removed_since {
             true => Answers::default(),

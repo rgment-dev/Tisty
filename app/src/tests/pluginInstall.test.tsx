@@ -286,6 +286,31 @@ describe("the install dialog", () => {
     expect(blocked()).toBe(false);
   });
 
+  it("tells the delicate ones with nothing to tick, and takes every one but those", async () => {
+    mount(
+      card({
+        optional: [
+          asking("docs.read", { required: false }),
+          asking("tasks.close", { required: false }),
+          asking("mirror.runnable", { required: false, class: "critical", delicate: true }),
+        ],
+      }),
+    );
+
+    const said = document.querySelector("ul[data-delicate]") as HTMLElement;
+    expect(within(said).queryByRole("checkbox")).toBeNull();
+    expect(said.querySelector("[data-risk]")?.textContent).toBe(t("pluginRiskMirrorRunnable"));
+    expect(screen.getByText(t("pluginDelicateLater"))).toBeTruthy();
+
+    await every();
+    expect(screen.queryByRole("alert")).toBeNull();
+    await goesOn();
+    await waitFor(() => expect(installs()).toHaveLength(1));
+    const { taken } = installs()[0].args.marked as { taken: string[] };
+    expect(taken).toHaveLength(2);
+    expect(taken.join()).not.toContain("mirror.runnable");
+  });
+
   it("asks to accept a risky one on its own, also when they take every one", async () => {
     mount();
     expect(screen.queryByRole("alert")).toBeNull();

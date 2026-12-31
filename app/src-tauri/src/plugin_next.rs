@@ -26,10 +26,12 @@ pub mod live;
 pub mod mirror;
 mod network;
 pub(crate) mod noticed;
+pub mod one_permission;
 pub mod reviews;
 pub mod running;
 pub mod scripts;
 pub mod selected;
+pub mod selected_tasks;
 pub mod store;
 #[cfg(tisty_flag = "plugin_talks")]
 pub mod talks;

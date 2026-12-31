@@ -64,6 +64,8 @@ pub mod live;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod mirror;
 #[cfg(tisty_flag = "plugin_api_next")]
+pub mod narrowed;
+#[cfg(tisty_flag = "plugin_api_next")]
 pub mod network;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod noticed;

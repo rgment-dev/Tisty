@@ -182,7 +182,7 @@ pub fn changed_with(
             tells.push((name, said.as_ref()));
             continue;
         }
-        text = put_in(&text, name, said.as_ref())?;
+        text = put_in(&text, name, said.as_ref(), for_agents)?;
     }
     let text = tagged(format!("{before}{text}"), asked)?;
     if !unread(was) && unread(&text) {
@@ -200,8 +200,13 @@ pub fn changed_with(
     }
 }
 
-fn put_in(was: &str, name: &str, said: Option<&FieldValue>) -> Result<String, Fault> {
-    if not_a_plugins(name) {
+fn put_in(
+    was: &str,
+    name: &str,
+    said: Option<&FieldValue>,
+    for_agents: bool,
+) -> Result<String, Fault> {
+    if not_a_plugins(name) || (for_agents && told_to_agents(name)) {
         return Err(Fault::invalid(name));
     }
     let put = said.map(put_of);
@@ -220,8 +225,9 @@ fn put_in(was: &str, name: &str, said: Option<&FieldValue>) -> Result<String, Fa
 /// What a document that says this says with them all, as docs.setFields would put them, or nothing when it does not take
 /// one of them.
 pub(super) fn with_fields(text: &str, fields: &Fields) -> Option<String> {
+    let for_agents = agents::claimed(text);
     let put = (fields.0.iter()).try_fold(text.to_owned(), |text, (name, said)| {
-        put_in(&text, name, Some(said))
+        put_in(&text, name, Some(said), for_agents)
     });
     put.ok().filter(|text| fields.0.is_empty() || !unread(text))
 }

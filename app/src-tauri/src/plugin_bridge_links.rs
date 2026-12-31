@@ -7,6 +7,8 @@ use tisty_plugin::calls::links::cards::{
 };
 
 use super::cards::priority;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::calls::links::{Relation, RelationName, RelationWay};
 
 const THOUSANDTHS: f64 = 1_000.0;
 
@@ -128,6 +130,8 @@ pub fn card(read: links::Card) -> Option<LinkCard> {
             method: guessed_by(&one.method),
         })
     });
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let relations = related(&around);
     let bare = LinkCard::bare(read.id, kind(&read.kind)?, read.title, state(&read.state)?);
     let whole = LinkCard {
         place: read.folder.or(read.list),
@@ -165,12 +169,67 @@ pub fn card(read: links::Card) -> Option<LinkCard> {
         cited_by: nears(around.cited_by),
         mentioned_by: nears(around.mentioned_by),
         guessed: guessed.collect(),
+        #[cfg(tisty_flag = "plugin_api_next")]
+        relations,
         ..bare
     };
     Some(match read.facts {
         Facts::Doc(facts) => of_a_doc(whole, facts),
         Facts::Task(facts) => of_a_task(whole, facts),
     })
+}
+
+/// The same as each list of the card says, with the name and the way of what ties them.
+#[cfg(tisty_flag = "plugin_api_next")]
+fn related(around: &links::Around) -> Vec<Relation> {
+    use RelationName::{
+        Cites, MadeFrom, Mentions, PageOf, PartOf, Tagged, TakenFrom, Translation, Uses,
+    };
+    use RelationWay::{Both, In, Out};
+    let one = |one: &Option<links::Near>| Vec::from_iter(one.clone());
+    let nodes = [
+        (PartOf, Out, one(&around.part_of)),
+        (PartOf, In, around.parts.clone()),
+        (PageOf, Out, one(&around.book)),
+        (PageOf, In, around.pages.clone()),
+        (MadeFrom, Out, one(&around.origin)),
+        (MadeFrom, In, around.born.clone()),
+        (TakenFrom, Out, one(&around.ideas_from)),
+        (TakenFrom, In, around.ideas.clone()),
+        (Cites, Out, around.cites.clone()),
+        (Cites, In, around.cited_by.clone()),
+        (Mentions, Out, around.mentions.clone()),
+        (Mentions, In, around.mentioned_by.clone()),
+    ];
+    let nodes = nodes.into_iter().flat_map(|(name, way, all)| {
+        nears(all).into_iter().map(move |one| Relation {
+            name,
+            way,
+            id: one.id,
+            kind: one.kind,
+            title: Some(one.title),
+            state: one.state,
+        })
+    });
+    let bare = |name, way, id: String, kind, title| Relation {
+        name,
+        way,
+        id,
+        kind,
+        title,
+        state: None,
+    };
+    let tongues = around.languages.iter();
+    let tongues = tongues.map(|one| bare(Translation, Both, one.doc.clone(), NodeKind::Doc, None));
+    let files = around.files.iter().map(|one| {
+        let name = one.file.rsplit('/').next().unwrap_or_default().to_owned();
+        bare(Uses, Out, one.file.clone(), NodeKind::File, Some(name))
+    });
+    let tags = around.tags.iter().map(|tag| {
+        let id = format!("#{tag}");
+        bare(Tagged, Out, id, NodeKind::Tag, Some(tag.clone()))
+    });
+    nodes.chain(tongues).chain(files).chain(tags).collect()
 }
 
 fn of_a_doc(card: LinkCard, facts: DocFacts) -> LinkCard {

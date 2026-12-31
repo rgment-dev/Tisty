@@ -1,5 +1,5 @@
 use crate::manifest::Permission;
-use crate::permission::Class;
+use crate::permission::{Class, is_delicate};
 use crate::record::{Grant, Installed};
 use crate::runs::Stated;
 use crate::{Admission, Refusal};
@@ -66,10 +66,11 @@ pub fn choose_each(
     if let Some(strange) = marked.iter().find(|one| !among(&offered, one)) {
         return Err(Refusal::NotOffered(strange.id.clone()));
     }
-    let granted: Vec<Grant> = offered
+    let (granted, left): (Vec<Grant>, Vec<Grant>) = offered
         .into_iter()
-        .filter(|one| one.required || among(marked, one))
-        .collect();
+        .partition(|one| one.required || among(marked, one));
+    // Nobody was asked for these, so leaving them off is no answer.
+    let unasked = left.into_iter().filter(|one| is_delicate(&one.id));
     let unread = granted.iter().filter(|one| !among(accepted, one));
     if let Some(grant) = warned_about(admission.came_with_tisty(), unread) {
         return Err(Refusal::WarningUnread(grant.id.clone()));
@@ -87,7 +88,10 @@ pub fn choose_each(
         granted,
         guides: admission.guides().clone(),
         linked: Vec::new(),
-        stated: Stated::of(manifest),
+        stated: Stated {
+            unasked: unasked.collect(),
+            ..Stated::of(manifest)
+        },
     })
 }
 
