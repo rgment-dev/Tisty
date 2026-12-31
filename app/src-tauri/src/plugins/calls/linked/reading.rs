@@ -4,49 +4,16 @@ use std::path::{Path, PathBuf};
 
 use tisty_core::api::documents::docs::BODY_AT_MOST;
 use tisty_core::api::mcp::agent::secret_in;
-use tisty_platform::{Current, Facts, Folders};
-use tisty_plugin::calls::Cause;
+use tisty_plugin::calls::docs::Body;
 use tisty_plugin::calls::linked::{LinkedFile, LinkedList, LinkedText, MOST_FILES};
-use tisty_plugin::targets::{self, Bases, Case};
+use tisty_plugin::calls::{Cause, Refused};
+use tisty_plugin::targets::{self, Bases};
 
-use super::lacks::Lacks;
-use super::{Body, Refused};
+use crate::plugins::kept::bases::{linked_on_the_way, with_bases_here};
 use crate::plugins::kept::os_folders::Doors;
-use crate::plugins::kept::own_folders::OwnFolders;
+use tisty_plugin::calls::Lacks;
 
 const DEEPEST: usize = 8;
-
-// No distribution: its home is known only by starting it, and its names keep their case.
-pub fn with_bases_here<T>(run: impl FnOnce(&Bases<'_>) -> T) -> T {
-    let home = Current.home();
-    let env = |name: &str| std::env::var_os(name).map(PathBuf::from);
-    let own = OwnFolders::default();
-    run(&Bases {
-        home: home.as_deref(),
-        wsl: &[],
-        env: &env,
-        own: &|at| own.hold(at),
-        case: match Current::NAMES_FOLD_CASE {
-            true => Case::Folded,
-            false => Case::Kept,
-        },
-    })
-}
-
-fn is_link(at: &Path) -> bool {
-    std::fs::symlink_metadata(at).is_ok_and(|meta| meta.file_type().is_symlink())
-}
-
-// The one rule on links every linked method keeps: none is followed from the base down to the file.
-// The home folder may itself be a link; a folder a variable names is an app's own, so it may not.
-pub fn linked_on_the_way(root: &Path, at: &Path, bases: &Bases<'_>) -> bool {
-    let home = bases.home == Some(root);
-    !at.starts_with(root)
-        || at
-            .ancestors()
-            .take_while(|step| step.starts_with(root) && !(home && *step == root))
-            .any(is_link)
-}
 
 pub fn listed(
     approved: &[String],
@@ -242,5 +209,5 @@ fn read_unswapped(
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_linked_test.rs"]
+#[path = "reading_test.rs"]
 mod tests;

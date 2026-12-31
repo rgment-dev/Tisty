@@ -3,6 +3,8 @@ use crate::making_links::link;
 use crate::plugins::kept::os_folders::testing::{
     Shut, barring, in_tisty, letting, open, untouched,
 };
+use tisty_platform::{Current, Folders};
+use tisty_plugin::targets::Case;
 
 const SKILLS: &str = "{home}/.claude/skills/**";
 

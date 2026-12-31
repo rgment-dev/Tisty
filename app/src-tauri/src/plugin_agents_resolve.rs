@@ -24,8 +24,8 @@ use crate::answers::agents_readers::{TheirsForeseen, theirs_chosen, theirs_fores
 use crate::answers::agents_sync::{self, Line, compared, too_long};
 use crate::answers::papers::writable;
 use crate::plugin_bridge::lacks;
-use crate::plugin_bridge::proposed::{Looked, asked_for, asked_in_part, asked_whole, refused};
 use crate::plugin_bridge::{Refused, admitted};
+use crate::plugins::asking::changed::{Looked, asked_for, asked_in_part, asked_whole, refused};
 use crate::plugins::door::reach::doc_reached;
 use crate::wiring::agents::Homes;
 use crate::{Refusal, Session, held};

@@ -4,22 +4,20 @@ use std::sync::{Mutex, PoisonError};
 
 use serde::Serialize;
 use serde_json::Value;
-use tisty_core::api::syncing::linked::{self as files, Fault};
+use tisty_core::api::syncing::linked as files;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::linked::{MOST_CHANGES, MOST_THERE_BYTES, MOST_TOGETHER_BYTES};
-use tisty_plugin::calls::{Cause, text_arg};
+use tisty_plugin::calls::{Refused, text_arg};
 use tisty_plugin::record::Installed;
 use tisty_plugin::targets::{self, Bases};
 
-use super::Refused;
-use super::lacks;
-use super::led::{self, Book};
-use super::linked::{linked_on_the_way, with_bases_here};
-use super::words::Words;
-use crate::answers::agent_changes;
-use crate::answers::agents_sync::{Line, compared, too_long};
+use crate::answers::agents_sync::too_long;
+use crate::plugin_bridge::lacks;
+use crate::plugin_bridge::words::Words;
+use crate::plugins::asking::changed::{Looked, asked_for, refused};
+use crate::plugins::kept::bases::{linked_on_the_way, with_bases_here};
+use crate::plugins::kept::linked_book::{self, Book};
 use crate::plugins::kept::os_folders::Doors;
-use crate::plugins::kept::plain::plain_to_see;
 
 /// What a plugin asks for, of one file. Never the bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,57 +84,6 @@ impl Change {
             Wish::Write { .. } => (long(&self.will), there),
             _ => (0, there.max(long(&self.will))),
         }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase",
-    tag = "kind"
-)]
-pub enum Looked {
-    /// Nothing on disk would change, so there is nothing to ask.
-    Settled,
-    Ask {
-        ticket: String,
-        print: String,
-        at: String,
-        title: Option<String>,
-        does: &'static str,
-        lines: Vec<Line>,
-        only_endings: bool,
-        /// The lines end another way too, beside what changes in them.
-        endings: bool,
-        /// A side is longer than the lines shown of it.
-        cut: bool,
-        /// All that would come in, where the comparison could not show it.
-        #[serde(skip_serializing_if = "Option::is_none")]
-        whole: Option<String>,
-        /// A line that carries a secret is shown with a veil over it.
-        #[serde(skip_serializing_if = "std::ops::Not::not")]
-        veiled: bool,
-    },
-}
-
-impl Looked {
-    /// The same question, with a veil over each line that carries a secret.
-    pub fn with_veils(mut self) -> Self {
-        if let Self::Ask {
-            lines,
-            whole,
-            veiled,
-            ..
-        } = &mut self
-        {
-            (*lines, *veiled) = agent_changes::veiled(std::mem::take(lines));
-            if let Some(text) = whole {
-                let shown = agent_changes::veiled_text(text);
-                *veiled |= shown != *text;
-                *text = shown;
-            }
-        }
-        self
     }
 }
 
@@ -326,72 +273,6 @@ fn looked_at(
     Ok((looked, Some((ticket, change))))
 }
 
-pub fn asked_for(
-    ticket: &str,
-    does: &'static str,
-    at: &Path,
-    title: Option<String>,
-    sides: (Option<&[u8]>, Option<&[u8]>),
-) -> Result<Looked, Refused> {
-    match asked_in_part(ticket, does, at, title, sides) {
-        Looked::Ask { cut: true, .. } => Err(Refused::Unfit),
-        looked => Ok(looked),
-    }
-}
-
-/// The same question where Tisty holds or keeps all that is written over: a side too long to show is cut, and says so.
-pub fn asked_in_part(
-    ticket: &str,
-    does: &'static str,
-    at: &Path,
-    title: Option<String>,
-    (was, will): (Option<&[u8]>, Option<&[u8]>),
-) -> Looked {
-    let removed = will.is_none();
-    let at = at.to_string_lossy();
-    let print = printed(does, &at, was, will);
-    let (was, will) = (was.unwrap_or_default(), will.unwrap_or_default());
-    Looked::Ask {
-        ticket: ticket.to_owned(),
-        print,
-        at: at.into_owned(),
-        title,
-        does,
-        only_endings: !removed && was != will && ended_alike(was) == ended_alike(will),
-        endings: ends_of(was)
-            .zip(ends_of(will))
-            .is_some_and(|(was, will)| was != will),
-        lines: compared(&plain_to_see(was), &plain_to_see(will)),
-        cut: too_long(was) || too_long(will),
-        whole: None,
-        veiled: false,
-    }
-}
-
-/// The same question, but what would come in is shown whole, one line after another, when it is too long to compare.
-pub fn asked_whole(
-    ticket: &str,
-    does: &'static str,
-    at: &Path,
-    title: Option<String>,
-    sides: (Option<&[u8]>, Option<&[u8]>),
-) -> Looked {
-    let will = sides.1.unwrap_or_default();
-    let mut looked = asked_in_part(ticket, does, at, title, sides);
-    if let Looked::Ask { lines, whole, .. } = &mut looked
-        && too_long(will)
-    {
-        lines.clear();
-        *whole = Some(String::from_utf8_lossy(&plain_to_see(will)).into_owned());
-    }
-    looked
-}
-
-fn printed(does: &str, at: &str, was: Option<&[u8]>, will: Option<&[u8]>) -> String {
-    let side = |bytes: Option<&[u8]>| bytes.map(files::printed).unwrap_or_default();
-    files::printed([does, at, &side(was), &side(will)].join("\0").as_bytes())
-}
-
 /// The person said yes to what that ticket showed. Everything is judged again, and anything that moved refuses.
 /// Whether a document changed, for the window to read it again.
 pub fn write(words: &Words<'_>, ticket: &str) -> Result<bool, Refused> {
@@ -430,7 +311,7 @@ pub fn disown(private: &Path, plugin: &str) {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .remove(plugin);
-    led::disown(private, plugin);
+    linked_book::disown(private, plugin);
 }
 
 // `hushed` for the look, which the plugin hears of: whatever is wrong with the file there is told in one same word.
@@ -543,7 +424,7 @@ fn app_folder(base: PathBuf, at: &Path, bases: &Bases<'_>) -> PathBuf {
 }
 
 fn book(words: &Words<'_>) -> Result<(PathBuf, Book), Refused> {
-    let folder = led::folder(&words.paths().private(), &words.record().id);
+    let folder = linked_book::folder(&words.paths().private(), &words.record().id);
     // Without a name for this computer its book could never be told from another's.
     let here = tisty_core::machine::here().ok_or(Refused::Failed)?;
     let book = Book::open(&folder, &here);
@@ -604,52 +485,14 @@ fn put(words: &Words<'_>, change: &Change) -> Result<(), Refused> {
     Ok(())
 }
 
-pub fn refused(why: Fault) -> Refused {
-    match why {
-        Fault::TooBig => Refused::TooBig,
-        Fault::Linked => Refused::For(Cause::Link),
-        Fault::Changed => Refused::Changed,
-        Fault::NoSuchBackup => Refused::Missing,
-        Fault::Io(_) => Refused::Failed,
-    }
-}
-
-// Whether some line ends in CRLF, and some in LF alone; None for one with no line ended.
-fn ends_of(bytes: &[u8]) -> Option<(bool, bool)> {
-    let before = |at: usize| at.checked_sub(1).and_then(|one| bytes.get(one));
-    let mut ends = (false, false);
-    for (at, _) in bytes.iter().enumerate().filter(|(_, byte)| **byte == b'\n') {
-        match before(at) {
-            Some(b'\r') => ends.0 = true,
-            _ => ends.1 = true,
-        }
-    }
-    (ends.0 || ends.1).then_some(ends)
-}
-
-// The same words whatever ends their lines, the last one included.
-pub fn ended_alike(bytes: &[u8]) -> Vec<u8> {
-    let mut out: Vec<u8> = Vec::with_capacity(bytes.len() + 1);
-    for &byte in bytes {
-        if byte == b'\n' && out.last() == Some(&b'\r') {
-            out.pop();
-        }
-        out.push(byte);
-    }
-    if !out.is_empty() && out.last() != Some(&b'\n') {
-        out.push(b'\n');
-    }
-    out
-}
-
 #[cfg(test)]
-#[path = "plugin_bridge_proposed_test.rs"]
+#[path = "linked_test.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "plugin_bridge_resolved_test.rs"]
+#[path = "linked_resolved_test.rs"]
 mod resolving;
 
 #[cfg(test)]
-#[path = "plugin_bridge_together_test.rs"]
+#[path = "linked_together_test.rs"]
 mod several;

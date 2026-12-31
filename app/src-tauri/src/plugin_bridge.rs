@@ -33,8 +33,6 @@ use crate::{Session, held};
 pub mod agents;
 #[path = "plugin_bridge_aimed.rs"]
 pub mod aimed;
-#[path = "plugin_bridge_asked.rs"]
-mod asked;
 #[path = "plugin_bridge_blocks.rs"]
 mod blocks;
 #[path = "plugin_bridge_calls.rs"]
@@ -56,10 +54,6 @@ pub mod folders;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_hidden.rs"]
 pub mod hidden;
-#[path = "plugin_bridge_led.rs"]
-mod led;
-#[path = "plugin_bridge_linked.rs"]
-pub(crate) mod linked;
 #[path = "plugin_bridge_links.rs"]
 mod links;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -76,8 +70,6 @@ mod notices;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_promised.rs"]
 pub mod promised;
-#[path = "plugin_bridge_proposed.rs"]
-pub mod proposed;
 #[path = "plugin_bridge_search.rs"]
 mod search;
 #[path = "plugin_bridge_words.rs"]
@@ -86,19 +78,19 @@ pub(crate) mod words;
 use words::Words;
 pub use words::{class_kept, own_kinds};
 
-use crate::plugins::asking::run_once;
+use crate::plugins::asking::{linked, linked_places, run_once};
+use crate::plugins::calls::linked::{reading, stands};
 pub(crate) use crate::plugins::door::lacks;
 pub use crate::plugins::door::standing::{folders_kept, folders_of, knocked};
+use crate::plugins::kept::bases::with_bases_here;
 pub use crate::plugins::kept::os_folders::FolderKept;
 pub(crate) use agents::undone;
-pub use asked::{Approval, linked_approved, only_own};
 pub use calls::{Calls, Ticket};
 #[cfg(test)]
 pub use calls::{MOST_EARLY, MOST_RUNNING};
 #[cfg(any(test, tisty_flag = "plugin_api_next"))]
 pub use calls::{patience, until_free};
 use lacks::Lacks;
-pub(crate) use led::linked_to;
 #[allow(unused_imports, reason = "Windows brings a press back by an address")]
 pub use notices::pressed as notice_pressed;
 pub use notices::{Pressed as NoticePressed, gone as notices_gone, told as notices_told};
@@ -122,9 +114,9 @@ pub enum Planned {
     LinkedGet(Vec<String>, String),
     LinkedCheck(String, Vec<String>, Option<String>),
     LinkedAsk(Box<Installed>, Option<Vec<String>>),
-    LinkedPropose(proposed::Asked),
+    LinkedPropose(linked::Asked),
     Process(run_once::Asked),
-    LinkedTogether(Vec<proposed::Asked>),
+    LinkedTogether(Vec<linked::Asked>),
 }
 
 #[cfg(test)]
@@ -159,7 +151,7 @@ pub fn plan_until(
     Ok(planned)
 }
 
-fn proposing(mut all: Vec<proposed::Asked>) -> Planned {
+fn proposing(mut all: Vec<linked::Asked>) -> Planned {
     match all.len() {
         1 => Planned::LinkedPropose(all.remove(0)),
         _ => Planned::LinkedTogether(all),
@@ -238,8 +230,8 @@ fn planned(
                 path.0,
             ))
         }
-        Method::LinkedPropose => Ok(proposing(proposed::changes(args, proposed::asked)?)),
-        Method::LinkedResolve => Ok(proposing(proposed::changes(args, proposed::resolving)?)),
+        Method::LinkedPropose => Ok(proposing(linked::changes(args, linked::asked)?)),
+        Method::LinkedResolve => Ok(proposing(linked::changes(args, linked::resolving)?)),
         Method::ProcessesRun => Ok(Planned::Process(run_once::asked(args)?)),
         Method::LinkedAsk => {
             let LinkedAsk { patterns } = tisty_plugin::calls::read(args)?;
@@ -387,34 +379,36 @@ fn finished(
         Planned::Distros => json(&crate::plugin_bridge_platform::distros()),
         Planned::LinkedList(approved) => {
             let private = brain.ok_or(Refused::Failed)?.private();
-            json(&linked::listed_here(&approved, &private, stopped)?)
+            json(&reading::listed_here(&approved, &private, stopped)?)
         }
         Planned::LinkedGet(approved, path) => {
             let private = brain.ok_or(Refused::Failed)?.private();
-            json(&linked::read_here(&approved, &path, &private)?)
+            json(&reading::read_here(&approved, &path, &private)?)
         }
         // The window alone gets this answer: it shows the places to the person and tells the plugin only the names.
         Planned::LinkedAsk(record, patterns) => {
             let paths = brain.ok_or(Refused::Failed)?;
-            json(&asked::targets_here(paths, &record, patterns.as_deref())?)
+            json(&linked_places::targets_here(
+                paths,
+                &record,
+                patterns.as_deref(),
+            )?)
         }
         // The window alone gets this too: the plugin learns how it ended, never what the file held.
-        Planned::LinkedPropose(asked) => {
-            json(&proposed::look(words.ok_or(Refused::Failed)?, asked)?)
-        }
+        Planned::LinkedPropose(asked) => json(&linked::look(words.ok_or(Refused::Failed)?, asked)?),
         Planned::Process(asked) => {
             let record = words.ok_or(Refused::Failed)?.record();
             json(&run_once::look_here(record, asked, brain)?)
         }
         Planned::LinkedTogether(all) => {
             let words = words.ok_or(Refused::Failed)?;
-            let files = proposed::look_together(words, all, stopped)?;
+            let files = linked::look_together(words, all, stopped)?;
             json(&serde_json::json!({ "kind": "together", "files": files }))
         }
         Planned::LinkedCheck(id, approved, path) => {
             let private = brain.ok_or(Refused::Failed)?.private();
             let whose = (id.as_str(), approved.as_slice());
-            let items = led::status_here(&private, whose, path.as_deref(), words, stopped)?;
+            let items = stands::status_here(&private, whose, path.as_deref(), words, stopped)?;
             json(&Listed::whole(items))
         }
     };
@@ -664,7 +658,7 @@ pub async fn plugin_standing(
         let _place = ticket;
         let (private, shared) = folders_of(&held(&app.state::<Mutex<Session>>()));
         let doors = Doors::here(&private);
-        let said = linked::with_bases_here(|bases| {
+        let said = with_bases_here(|bases| {
             standing::standing(&record, method, path.as_deref(), &doors, bases)
         })?;
         Ok::<_, Refused>(said.or_else(|| match method {
@@ -685,7 +679,7 @@ pub async fn plugin_knock(
 ) -> Result<(), Fault> {
     use tauri::Manager;
     let record = approved.record(&id).ok_or(Refused::Stopped)?;
-    let names = linked::with_bases_here(|bases| standing::named(&record, path.as_deref(), bases))?;
+    let names = with_bases_here(|bases| standing::named(&record, path.as_deref(), bases))?;
     tauri::async_runtime::spawn_blocking(move || {
         let private = held(&app.state::<Mutex<Session>>()).paths.private();
         knocked(&private, &names);

@@ -212,7 +212,9 @@ fn several_resolutions_are_read_as_each_would_be_alone() {
 
 #[test]
 fn one_change_is_planned_the_way_of_a_lone_file_and_two_as_a_group() {
-    use super::super::{Method, Planned, State, plan};
+    use crate::plugin_bridge::{Planned, plan};
+    use tisty_core::State;
+    use tisty_plugin::bridge::Method;
     let state = State::default();
     let who = resolver("t-planned");
     for (method, first, second) in [
@@ -248,7 +250,9 @@ fn a_file_past_256_kb_asked_alone_is_not_held_to_the_limit_of_a_group() {
 
 #[test]
 fn the_check_opens_to_each_linked_permission_alone_and_to_no_other() {
-    use super::super::{Method, Planned, State, plan};
+    use crate::plugin_bridge::{Planned, plan};
+    use tisty_core::State;
+    use tisty_plugin::bridge::Method;
     let state = State::default();
     let mut who = plugin("t-check");
     for id in [
@@ -282,8 +286,8 @@ fn the_check_answers_its_items_with_no_next_page() {
     let paths = crate::held(&room.session).paths.clone();
     let words = Words::of(&room.session, &who);
 
-    let said = super::super::finish_until(
-        super::super::Planned::LinkedCheck(who.id.clone(), who.linked.clone(), None),
+    let said = crate::plugin_bridge::finish_until(
+        crate::plugin_bridge::Planned::LinkedCheck(who.id.clone(), who.linked.clone(), None),
         &paths,
         Some(&words),
         &|| false,
@@ -590,8 +594,8 @@ fn the_answer_of_a_call_for_several_files_is_a_together_with_its_files() {
     let paths = crate::held(&room.session).paths.clone();
     let words = Words::of(&room.session, &who);
 
-    let said = super::super::finish_until(
-        super::super::Planned::LinkedTogether(all),
+    let said = crate::plugin_bridge::finish_until(
+        crate::plugin_bridge::Planned::LinkedTogether(all),
         &paths,
         Some(&words),
         &|| false,
@@ -796,8 +800,8 @@ fn two_takes_into_the_same_document_leave_the_second_changed() {
 
 #[test]
 fn withdrawing_any_linked_grant_ends_a_check_under_way_and_withdrawing_another_does_not() {
-    use super::super::Method;
     use crate::plugins::kept::approved::Approved;
+    use tisty_plugin::bridge::Method;
     let linked = [
         "linked.status",
         "linked.read",

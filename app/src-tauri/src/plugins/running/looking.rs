@@ -395,7 +395,7 @@ pub fn judged_from(
     {
         return spoken("notThatOne");
     }
-    if let Some(own) = crate::plugin_bridge::only_own(&manifest.linked) {
+    if let Some(own) = crate::plugins::kept::linked_approved::only_own(&manifest.linked) {
         return refused(&Refused::OwnFolder(own));
     }
     if !admission.is_official() && !at.community {

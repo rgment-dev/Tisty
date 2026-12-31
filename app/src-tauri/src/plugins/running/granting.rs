@@ -169,11 +169,11 @@ pub fn plugin_linked_approve(
 pub fn plugin_linked_approved(
     id: String,
     session: tauri::State<'_, Mutex<Session>>,
-) -> Answer<Vec<crate::plugin_bridge::Approval>> {
+) -> Answer<Vec<crate::plugins::kept::linked_approved::Approval>> {
     let cache = held(&session).paths.plugins();
-    Ok(crate::plugin_bridge::linked_approved(&record_of(
-        &cache, &id,
-    )?))
+    Ok(crate::plugins::kept::linked_approved::linked_approved(
+        &record_of(&cache, &id)?,
+    ))
 }
 
 #[tauri::command(async)]
