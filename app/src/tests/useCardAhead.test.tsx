@@ -7,7 +7,7 @@ import {
   useKeysBack,
   useOverWords,
   WORDS_WITHIN_MS,
-} from "../plugins/useCardAhead";
+} from "../plugins/calls/interface/useCardAhead";
 import { agentAhead, leftBehind } from "../ui/cardAhead";
 import type { CardShown } from "../ui/useProposal";
 

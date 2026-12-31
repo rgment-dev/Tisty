@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Papers } from "../core";
 import { type Hands, hereChoices } from "../docMenus";
-import { makesDiagrams } from "../plugins/handed";
+import { makesDiagrams } from "../plugins/calls/blocks/handed";
 import { setOpen } from "../plugins/kept/opened";
 import { type Official, tellWent } from "../plugins/running/went";
 import { useSlashAsks } from "../ui/slashAsks";

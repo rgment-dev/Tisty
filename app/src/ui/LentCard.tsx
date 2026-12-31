@@ -3,7 +3,7 @@ import type { Place } from "../agentDocs";
 import { AGENTS_CHANGED, agentsTurn } from "../agentsSync";
 import { useDeskActs } from "../desk";
 import { fill } from "../locales";
-import { useCardHere } from "../plugins/cards";
+import { useCardHere } from "../plugins/calls/interface/cards";
 import { useHosted } from "../plugins/kept/opened";
 import PluginCard from "../plugins/PluginCard";
 import { saidPlainly } from "../refusal";

@@ -13,13 +13,13 @@ vi.mock("../plugins/kept/served", async (real) => ({
 
 import { pluginCall } from "../api/plugins";
 import { adopt } from "../locales";
+import { fileDrawn } from "../plugins/calls/blocks/pictured";
+import { FILES_READ, files } from "../plugins/calls/files/files";
+import { changedSaid, mediaSaid, sizeSaid } from "../plugins/calls/files/filesSaid";
 import { callFinished } from "../plugins/door/methods";
-import { changedSaid, mediaSaid, sizeSaid } from "../plugins/filesSaid";
 import { handOf } from "../plugins/kept/gesture";
 import { SENT_WITHIN_MS } from "../plugins/kept/shown";
 import type { FileCard } from "../plugins/kept/types";
-import { FILES_READ, files } from "../plugins/next/files";
-import { fileDrawn } from "../plugins/pictured";
 
 const call = vi.mocked(pluginCall);
 const plugin = { id: "acme", name: "Acme", granted: ["files.read"] } as unknown as OpenPlugin;

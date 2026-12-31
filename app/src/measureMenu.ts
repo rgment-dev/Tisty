@@ -2,7 +2,7 @@ import { MEASURES, measureFor, measureNow } from "./breadth";
 import type { Filed } from "./core";
 import { t } from "./locales";
 import type { Place } from "./places";
-import { carriedNow } from "./plugins/carried";
+import { carriedNow } from "./plugins/calls/blocks/carried";
 import type { Choice } from "./ui/Menu";
 
 export const MEASURE_WORDS = {

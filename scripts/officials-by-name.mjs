@@ -47,7 +47,7 @@ export const ALLOWED = [
   { file: "crates/tisty-plugin/src/lib.rs", has: "RESERVED_IDS", why: "Trust: no other plugin may carry the id of an official." },
   { file: "app/src/ui/WelcomePlugins.tsx", has: "const FIVE", why: "Welcome: the officials it introduces, each with its own words." },
   { file: "app/src/plugins/kept/offered.ts", has: 'DIAGRAMS_PLUGIN = "diagrams"', why: "Choice: names the official that the picker puts first." },
-  { file: "app/src/plugins/MermaidPicker.tsx", has: "one.id === DIAGRAMS_PLUGIN", why: "Choice: names the official first among those that draw the same block." },
+  { file: "app/src/plugins/calls/blocks/MermaidPicker.tsx", has: "one.id === DIAGRAMS_PLUGIN", why: "Choice: names the official first among those that draw the same block." },
   { file: "app/src-tauri/src/answers/directory.rs", has: "sort_by_key(|one| !one.official)", why: "Debt: the directory is read with Tisty's own ahead; the window then orders it by name." },
   { file: "app/src-tauri/src/answers/directory.rs", has: "!found.opens || !found.official", why: "Trust: an entry of another account never replaces the copy that came with Tisty." },
   { file: "app/src-tauri/src/answers/directory.rs", has: "community || record.is_official()", why: "Community switch: what comes with Tisty stays on without it." },

@@ -9,8 +9,8 @@ vi.mock("../plugins/painting", async (whole) => ({
 }));
 
 import { addressOf } from "../plugins/blockPicture";
+import { AT_ONCE, colourOf } from "../plugins/calls/blocks/wordPlaces";
 import { FOUND, forgetDrawnWords, HERE, marksOn, type Spot } from "../plugins/drawnWords";
-import { AT_ONCE, colourOf } from "../plugins/wordPlaces";
 
 type Rect = { x: number; y: number; width: number; height: number };
 type Pen = (rect: Rect, colour: readonly number[]) => void;

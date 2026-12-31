@@ -14,8 +14,8 @@ vi.mock("../featureFlags", async (real) => ({
 }));
 
 import { t } from "../locales";
+import { chooseTheme } from "../plugins/calls/interface/theming";
 import { setOpen } from "../plugins/kept/opened";
-import { chooseTheme } from "../plugins/theming";
 import type { Run } from "../ui/Card";
 import Translucent from "../ui/Translucent";
 import { IDLE, type Working } from "../ui/working";

@@ -6,7 +6,7 @@ vi.mock("../inUse", () => ({ serve }));
 vi.mock("../api/attachments", () => ({ keptHere }));
 vi.mock("@tauri-apps/api/core", () => ({ convertFileSrc: (at: string) => `asset:${at}` }));
 
-const { playable } = await import("../plugins/playable");
+const { playable } = await import("../plugins/calls/files/playable");
 
 let films: HTMLVideoElement[] = [];
 const learns = async (wide: number, tall: number) => {

@@ -1,8 +1,8 @@
 import type { Theme } from "../core";
 import { COMMUNITY_PLUGINS } from "../featureFlags";
 import { t, type Word } from "../locales";
+import { themedOf, useThemeChosen } from "../plugins/calls/interface/theming";
 import { useHosted } from "../plugins/kept/opened";
-import { themedOf, useThemeChosen } from "../plugins/theming";
 import {
   chooseLook,
   chooseRightBar,

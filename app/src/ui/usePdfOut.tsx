@@ -5,7 +5,7 @@ import { writtenAcrossOf } from "tisty-editor/read";
 import { docDrawn, docRead, type Filed, keepFile, type Paper } from "../core";
 import { t } from "../locales";
 import { inTextOrder } from "../paging";
-import { type LentPages, lentIn } from "../plugins/lending";
+import { type LentPages, lentIn } from "../plugins/calls/blocks/lending";
 import { saidPlainly } from "../refusal";
 import Modal from "./Modal";
 import PdfTicks from "./PdfTicks";

@@ -20,6 +20,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { type PluginSend, pluginCall, pluginCancel, pluginSend } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { t } from "../locales";
+import { drawnHere, fileDrawn } from "../plugins/calls/blocks/pictured";
 import { openBridge } from "../plugins/door/bridge";
 import { reads } from "../plugins/door/methods";
 import { handOf } from "../plugins/kept/gesture";
@@ -31,7 +32,6 @@ import { SENT_WITHIN_MS } from "../plugins/kept/shown";
 import type { Refusal } from "../plugins/kept/types";
 import { setGroups } from "../plugins/linksSeen";
 import { nextMethods } from "../plugins/next";
-import { drawnHere, fileDrawn } from "../plugins/pictured";
 import { dismissed, useWrote, type Wrote } from "../plugins/running/wrote";
 import { above } from "./above";
 

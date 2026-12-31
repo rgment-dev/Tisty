@@ -14,7 +14,7 @@ import {
 } from "tisty-editor/read";
 import { docDrawn, type Mend, mendsIn } from "../core";
 import { t } from "../locales";
-import { useLending } from "../plugins/lending";
+import { useLending } from "../plugins/calls/blocks/lending";
 import { plainly } from "../refusal";
 import { useTextSize } from "../textSize";
 import { datedSteps, type Reaching } from "./dressing";

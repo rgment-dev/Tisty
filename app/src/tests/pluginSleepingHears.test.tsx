@@ -34,7 +34,7 @@ vi.mock("../api/events", async (original) => ({
     });
   },
 }));
-vi.mock("../plugins/PluginRunning", async () => {
+vi.mock("../plugins/calls/scripts/PluginRunning", async () => {
   const { useLayoutEffect } = await import("react");
   return {
     default: function Drawn() {

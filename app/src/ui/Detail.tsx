@@ -14,7 +14,7 @@ import { WROTE } from "../detailing";
 import { cadence, daysFrom, stamped, whenLabel, wroteAt } from "../format";
 import { readsInLayers, written } from "../layered";
 import { fill, perCount, t } from "../locales";
-import type { AsksBars } from "../plugins/pluginChoices";
+import type { AsksBars } from "../plugins/calls/interface/pluginChoices";
 import { useReferences } from "../pointing";
 import { placed, said } from "../quadrants";
 import { taskLinkChoice } from "../taskMenus";

@@ -4,13 +4,13 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { locale, t } from "../locales";
 import { pictureFigure } from "../ui/pictureFigure";
 import { darkNow } from "../ui/theming";
+import { lentAnywhere, lentIn } from "./calls/blocks/lending";
 import { entriesCarded } from "./entriesCarded";
 import { languageOf } from "./kept/block";
 import { glanceTicket } from "./kept/glanceTickets";
 import { openPlugins } from "./kept/opened";
 import { pages, pictureKey, WEB_ACROSS } from "./kept/picture";
 import type { TextDrawn } from "./kept/types";
-import { lentAnywhere, lentIn } from "./lending";
 import { blockPictures } from "./running/pictures";
 
 // What the window adds to the 8 million characters Rust counts, so the answer always fits in the one it may give.

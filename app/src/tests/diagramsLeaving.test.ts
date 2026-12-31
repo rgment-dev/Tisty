@@ -42,7 +42,7 @@ vi.mock("../plugins/frame", () => ({
 
 import type { OpenPlugin } from "../api/pluginOpened";
 import { finishWhatIsAsked } from "../finishing";
-import { guideFiles } from "../plugins/handed";
+import { guideFiles } from "../plugins/calls/blocks/handed";
 import { setOpen } from "../plugins/kept/opened";
 import { tellWent } from "../plugins/running/went";
 import { webPage } from "../ui/webPage";

@@ -2,7 +2,7 @@ import { docNewDiagram } from "./api/documents";
 import type { PluginStarted } from "./api/plugins";
 import { docNew, docWrite } from "./core";
 import { docCard } from "./markdown";
-import { type Creating, startedAs } from "./plugins/creating";
+import { type Creating, startedAs } from "./plugins/calls/documents/creating";
 
 export interface Born {
   id: string;

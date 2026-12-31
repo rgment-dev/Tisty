@@ -2,8 +2,8 @@ import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { adopt } from "../locales";
-import { aroundCard, aroundSheet, hiddenIn, useCardFell } from "../plugins/around";
-import { useCardHere } from "../plugins/cards";
+import { aroundCard, aroundSheet, hiddenIn, useCardFell } from "../plugins/calls/interface/around";
+import { useCardHere } from "../plugins/calls/interface/cards";
 import { setOpen } from "../plugins/kept/opened";
 import { useSheetHere } from "../plugins/sheets";
 

@@ -7,10 +7,10 @@ import type {
 } from "tisty-api";
 import { platform } from "tisty-platform";
 import type { OpenPlugin } from "../api/pluginOpened";
+import { glancesOver } from "./calls/links/frameGlance";
 import { openBridge } from "./door/bridge";
 import { brought, wordsHeld } from "./door/methods";
 import { kindsOf } from "./events";
-import { glancesOver } from "./frameGlance";
 import { theHall } from "./hearing";
 import type { Bridge, Wiring } from "./kept/bridge";
 import type { PluginFrame } from "./kept/frame";

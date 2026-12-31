@@ -21,9 +21,18 @@ const RUST = new Set(
 const SENT = new Set(["block.changed", "block.decided", "block.draw"]);
 
 // What API 1.1 adds is answered by Rust, so only the families of 1.0 are read.
-const families = ["agents", "live", "sharing", "syncing"].map((family) =>
-  resolve(FOLDER, "calls", family),
-);
+const families = [
+  "agents",
+  "blocks",
+  "documents",
+  "files",
+  "interface",
+  "links",
+  "live",
+  "scripts",
+  "sharing",
+  "syncing",
+].map((family) => resolve(FOLDER, "calls", family));
 
 const sources = [FOLDER, resolve(FOLDER, "running"), ...families].flatMap((folder) =>
   readdirSync(folder)

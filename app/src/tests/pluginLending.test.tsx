@@ -40,14 +40,14 @@ vi.mock("../plugins/frame", async (original) => ({
   },
 }));
 
-import { setOpen } from "../plugins/kept/opened";
 import {
   ANSWERS_WITHIN_MS,
   LENDING_CHANGED,
   lentAnywhere,
   lentIn,
   useLending,
-} from "../plugins/lending";
+} from "../plugins/calls/blocks/lending";
+import { setOpen } from "../plugins/kept/opened";
 import { pluginBlocks, pluginBlocksAgain } from "../plugins/running/blocks";
 import { type Reaching, worn } from "../ui/dressing";
 

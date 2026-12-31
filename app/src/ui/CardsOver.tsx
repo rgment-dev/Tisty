@@ -1,4 +1,4 @@
-import LaidCards from "../plugins/LaidCards";
+import LaidCards from "../plugins/calls/interface/LaidCards";
 import { CardComing, CardLate } from "./CardComing";
 import { fileOfCard } from "./cardAhead";
 import LentCard from "./LentCard";

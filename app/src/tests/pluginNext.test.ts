@@ -21,7 +21,7 @@ vi.mock("../plugins/kept/served", async (real) => ({
   ...(await real<typeof import("../plugins/kept/served")>()),
   DOORS: doors,
 }));
-vi.mock("../plugins/next/files", () => ({
+vi.mock("../plugins/calls/files/files", () => ({
   files: () => () => ({
     "places.ask": { permission: "files.read", patient: true, run: async () => "asked" },
     "files.read": { permission: "files.read", run: async () => "too soon" },

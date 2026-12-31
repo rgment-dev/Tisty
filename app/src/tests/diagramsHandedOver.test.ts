@@ -15,7 +15,7 @@ vi.mock("../plugins/frame", () => ({
 }));
 
 import { guideFences } from "../../scripts/guideFences";
-import { guideFiles } from "../plugins/handed";
+import { guideFiles } from "../plugins/calls/blocks/handed";
 import { setOpen } from "../plugins/kept/opened";
 import { holdsPluginBlock, pluginBlocks, pluginBlocksAgain } from "../plugins/running/blocks";
 import { tellWent } from "../plugins/running/went";

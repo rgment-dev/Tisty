@@ -34,7 +34,7 @@ vi.mock("../plugins/running/pictures", async (original) => ({
 // Any diagram counts as one the guide brings drawn.
 vi.mock("../guide/pictured", () => ({ PICTURED: { has: () => true, draw: async () => null } }));
 
-import { guideFiles } from "../plugins/handed";
+import { guideFiles } from "../plugins/calls/blocks/handed";
 import { setOpen } from "../plugins/kept/opened";
 import { webPage } from "../ui/webPage";
 import { type Drawing, drawingsForWord } from "../ui/wordDrawings";

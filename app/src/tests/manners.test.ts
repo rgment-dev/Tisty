@@ -11,6 +11,7 @@ const looked = [
   "src/plugins",
   "src/plugins/asking",
   "src/plugins/running",
+  ...readdirSync("src/plugins/calls").map((family) => `src/plugins/calls/${family}`),
   "src",
 ];
 

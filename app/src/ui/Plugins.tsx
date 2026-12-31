@@ -32,10 +32,10 @@ import { pluginScripts, pluginScriptsOff, type ScriptSeen } from "../api/pluginS
 import { pluginsResume } from "../api/pluginStart";
 import { COMMUNITY_PLUGINS, PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, locale, t } from "../locales";
-import BlockDrawers from "../plugins/BlockDrawers";
+import BlockDrawers from "../plugins/calls/blocks/BlockDrawers";
+import MermaidPicker from "../plugins/calls/blocks/MermaidPicker";
 import { isOn, isOwn, refusedAs, safeWhy, saidOf, troubleOf } from "../plugins/kept/keeping";
 import { useHosted } from "../plugins/kept/opened";
-import MermaidPicker from "../plugins/MermaidPicker";
 import { letGo, reopened } from "../plugins/running/health";
 import { NOTHING_NEW, nothingToTell, updated } from "../plugins/running/updating";
 import { seeAgentsWork } from "../plugins/seeingAgentsWork";

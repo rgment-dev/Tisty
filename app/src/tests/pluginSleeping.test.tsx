@@ -39,11 +39,11 @@ vi.mock("../plugins/frame", async (original) => {
 });
 
 import { pluginItemsForget } from "../api/plugins";
+import { withBars } from "../plugins/calls/interface/pluginChoices";
 import { runCommand, setOpen } from "../plugins/kept/opened";
 import { OPENING_MS } from "../plugins/kept/waits";
 import { wake, wakeCommands } from "../plugins/kept/waking";
 import PluginHost from "../plugins/PluginHost";
-import { withBars } from "../plugins/pluginChoices";
 import { IDLE_MS, opensFirst, sleeps } from "../plugins/running/onDemand";
 
 const plugin = (id: string, over: Partial<OpenPlugin> = {}): OpenPlugin => ({
