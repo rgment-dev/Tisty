@@ -7,6 +7,7 @@ use tisty_core::{Op, Paths, State, Store};
 
 use super::super::asked::text;
 use super::super::jsonrpc::{speaking_through, told};
+pub(in crate::mcp) use super::super::kept::filed_ideas::Filed;
 use super::super::kept::sights::{KEPT_FROM_AGENTS, NO_SHEET_YET, RESERVED, kept_from_agents};
 pub(in crate::mcp) use super::super::kept::sights::{
     is_sheet, no_ideas_in_sight as none_in_sight, reserved,
@@ -474,11 +475,6 @@ fn taken_off(
     .ok()??;
     let _ = retold(state, store, &kept.file, &whole);
     Some(())
-}
-
-pub(in crate::mcp) struct Filed {
-    pub(in crate::mcp) said: String,
-    pub(in crate::mcp) off: bool,
 }
 
 fn still_waits(named: &str, idea: &Idea, into: &str) -> Filed {
