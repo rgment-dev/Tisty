@@ -387,10 +387,10 @@ fn what_the_pass_hands_back_is_what_was_shown_read_only_once() {
         let held = door.held(&shown.ticket).unwrap();
         let rows = held[0].piece(0).unwrap().rows;
         assert!(door.answer(&shown.ticket, Word::Yes));
-        let Ok(Answered::Let(pass)) = call.join().unwrap() else {
+        let Ok(Answered::Let(yes)) = call.join().unwrap() else {
             panic!("not let out");
         };
-        let gone = pass.spent();
+        let gone = yes.spent();
 
         assert_eq!(read.load(Ordering::SeqCst), 1);
         assert_eq!(shown.to, gone.leaving.to);
@@ -687,7 +687,7 @@ fn a_link_says_the_site_it_may_always_open_and_hears_which_yes_it_was() {
     let door = Door::default();
     let plain = || link_to("https://a.example/page", Some("a.example"));
     let always = |outcome: Outcome| match outcome.unwrap() {
-        Answered::Let(pass) => pass.always(),
+        Answered::Let(yes) => yes.always(),
         Answered::Declined => panic!("it was declined"),
     };
 
@@ -713,7 +713,7 @@ fn an_address_with_a_key_is_never_let_through_for_good() {
 
     assert_eq!(shown.keys.len(), 1);
     assert_eq!(shown.site, None);
-    assert!(matches!(outcome, Ok(Answered::Let(pass)) if !pass.always()));
+    assert!(matches!(outcome, Ok(Answered::Let(yes)) if !yes.always()));
     let to = |address: &str| To::browser(&url::Url::parse(address).unwrap());
     assert!(holds_a_key(&to(&address)));
     assert!(!holds_a_key(&to("https://a.example/page")));

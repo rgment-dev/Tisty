@@ -322,7 +322,7 @@ impl Leaves for Note {
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
-fn sent_on(word: Word, id: &str) -> Result<Pass<Note>, Fault> {
+fn sent_on(word: Word, id: &str) -> Result<Yes<Note>, Fault> {
     let private = tempfile::tempdir().unwrap();
     crate::plugins::kept::talked::keep(private.path(), id).unwrap();
     let record = let_to_send(id);

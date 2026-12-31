@@ -2,7 +2,7 @@ use reqwest::header::{CONTENT_ENCODING, CONTENT_LANGUAGE, CONTENT_LOCATION, CONT
 
 use super::*;
 use crate::plugin_letting::{Letting, NO};
-use crate::plugin_sends::{Item, Leaves, Leaving, Pass, To, What};
+use crate::plugin_sends::{Item, Leaves, Leaving, To, What, Yes};
 
 const OF_THE_BODY: [HeaderName; 4] = [
     CONTENT_TYPE,
@@ -81,10 +81,10 @@ pub fn call(
     #[cfg(tisty_flag = "plugin_api_next")]
     let (asked, veiled) = carried::brought(asked, &|of| reader.read(of, stopped))?;
     let out = |going| {
-        let pass = letting.out(going)?;
+        let yes = letting.out(going)?;
         #[cfg(tisty_flag = "plugin_api_next")]
         reader.still(stopped)?;
-        Ok(pass)
+        Ok(yes)
     };
     #[cfg(tisty_flag = "plugin_api_next")]
     let whose = kept::Whose::of(&asked);
@@ -150,7 +150,7 @@ fn let_go(
     asked: Asked,
     asks: bool,
     paths: &Paths,
-    out: &dyn Fn(Going) -> Result<Pass<Going>, Fault>,
+    out: &dyn Fn(Going) -> Result<Yes<Going>, Fault>,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Fetched, Fault> {
     #[cfg(tisty_flag = "plugin_api_next")]
@@ -189,8 +189,8 @@ fn let_go(
         from: None,
         with_key,
     };
-    let send = |pass: Pass<Going>| {
-        let Going { asked, .. } = pass.spent();
+    let send = |yes: Yes<Going>| {
+        let Going { asked, .. } = yes.spent();
         let key = keyed(&asked, Some(paths))?;
         let Reached { said, to } = reached(asked.clone(), key, paths, false, stopped)?;
         let next = to.and_then(|to| sent_on(&asked, said.status, &to));
@@ -282,8 +282,8 @@ type Sent = (Fetched, Option<Asked>);
 // go out, so without one the answer is what sent it on, as with a host that is not approved.
 fn one_by_one(
     first: Going,
-    out: &dyn Fn(Going) -> Result<Pass<Going>, Fault>,
-    send: &dyn Fn(Pass<Going>) -> Result<Sent, Fault>,
+    out: &dyn Fn(Going) -> Result<Yes<Going>, Fault>,
+    send: &dyn Fn(Yes<Going>) -> Result<Sent, Fault>,
 ) -> Result<Fetched, Fault> {
     let mut from = first.asked.url.host_str().map(str::to_owned);
     let with_key = first.with_key.clone();
@@ -297,11 +297,11 @@ fn one_by_one(
             with_key: with_key.clone(),
         };
         from = host;
-        let pass = match out(going) {
+        let yes = match out(going) {
             Err(fault) if matches!(fault.why, NO | Refused::Busy) => break,
-            pass => pass?,
+            yes => yes?,
         };
-        (said, next) = send(pass)?;
+        (said, next) = send(yes)?;
     }
     Ok(said)
 }

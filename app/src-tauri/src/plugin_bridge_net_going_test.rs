@@ -44,8 +44,8 @@ fn said(status: u16) -> Fetched {
     }
 }
 
-// The only thing that makes a pass is the door, so the tests go through it too: here nobody is asked.
-fn let_out(going: Going) -> Result<Pass<Going>, Fault> {
+// The only thing that makes a yes is the door, so the tests go through it too: here nobody is asked.
+fn let_out(going: Going) -> Result<Yes<Going>, Fault> {
     let who = Who {
         id: "weather-board".to_owned(),
         name: "Weather".to_owned(),
@@ -140,8 +140,8 @@ fn each_place_it_is_sent_on_to_is_asked_about() {
         shown.borrow_mut().push((address, from));
         let_out(going)
     };
-    let send = |pass: Pass<Going>| {
-        let asked = pass.spent().asked;
+    let send = |yes: Yes<Going>| {
+        let asked = yes.spent().asked;
         let next = match asked.url.host_str() {
             Some("api.example.com") => sent_on(&asked, 307, "https://cdn.example.com/a"),
             _ => None,
@@ -167,7 +167,7 @@ fn each_place_it_is_sent_on_to_is_asked_about() {
 #[test]
 fn a_no_to_the_first_sends_nothing() {
     let out = |_: Going| allowed(Answered::Declined);
-    let send = |_: Pass<Going>| panic!("it went out");
+    let send = |_: Yes<Going>| panic!("it went out");
     let fault = one_by_one(going(post()), &out, &send).unwrap_err();
     assert_eq!(fault.why, NO);
 }
@@ -179,8 +179,8 @@ fn a_no_to_where_it_is_sent_on_sends_nothing_there_and_tells_what_did_go() {
         true => allowed(Answered::Declined),
         false => let_out(going),
     };
-    let send = |pass: Pass<Going>| {
-        let asked = pass.spent().asked;
+    let send = |yes: Yes<Going>| {
+        let asked = yes.spent().asked;
         sent.borrow_mut().push(asked.url.to_string());
         Ok((said(307), sent_on(&asked, 307, "https://cdn.example.com/a")))
     };
@@ -194,9 +194,9 @@ fn a_no_to_where_it_is_sent_on_sends_nothing_there_and_tells_what_did_go() {
 #[test]
 fn a_site_that_never_stops_sending_it_on_is_left() {
     let times = RefCell::new(0);
-    let send = |pass: Pass<Going>| {
+    let send = |yes: Yes<Going>| {
         *times.borrow_mut() += 1;
-        let next = sent_on(&pass.spent().asked, 307, "/again");
+        let next = sent_on(&yes.spent().asked, 307, "/again");
         Ok((said(307), next))
     };
 
@@ -742,7 +742,7 @@ mod with_an_account {
         [true, false]
             .into_iter()
             .map(|asks| {
-                let out = |_: Going| -> Result<Pass<Going>, Fault> { panic!("asked about it") };
+                let out = |_: Going| -> Result<Yes<Going>, Fault> { panic!("asked about it") };
                 let asked = asked_of(kept, url, name);
                 let_go(asked, asks, &kept.paths, &out, &|| false)
                     .unwrap_err()
