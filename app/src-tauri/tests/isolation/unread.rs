@@ -27,7 +27,7 @@ pub fn lay(live: &Live, plugin: &str, at: &Path, films: bool) {
         let file = at.join(name);
         std::fs::write(&file, bytes).unwrap();
         let ticket = live.plays(plugin, Shown::new(file, at)).unwrap();
-        format!("/{plugin}/@media/{ticket}")
+        format!("/@media/{plugin}/{ticket}")
     };
     let told = json!({
         "picture": lent("photo.png", SEEN),

@@ -18,10 +18,10 @@ import { useFolderWays } from "./folderWays";
 import { mountPlugin, type PluginFrame } from "./frame";
 import { handWhile, oneGesture } from "./gesture";
 import { PING_METHOD } from "./health";
-import { ownPlace } from "./homes";
-import { grantsOf, official } from "./host";
+import { official } from "./host";
 import { reads } from "./methods";
 import { OPENS_WITHIN_MS } from "./PluginStage";
+import { usePageHeld } from "./pageHeld";
 import { pageMethods } from "./pageMethods";
 import { picturesBrought } from "./picturesBrought";
 import { settling } from "./settling";
@@ -61,25 +61,17 @@ export default function PluginFolder({ root, kept, folder, onFailed }: Props) {
   const named = toldAs(root, folder, useFolderWays().chosen);
   const at = useRef(named);
   at.current = named;
-  const owner = useRef(plugin);
-  owner.current = plugin;
   const fails = useRef(onFailed);
   fails.current = onFailed;
   const entry = tree.page;
-  const runsAs = JSON.stringify([
-    plugin.id,
-    plugin.print,
-    plugin.granted,
-    plugin.off,
-    plugin.hears,
-    ownPlace(plugin.id),
-  ]);
+  const { runs: runsAs, held } = usePageHeld(plugin);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the plugin that only changed its words keeps its page
   useEffect(() => {
     const room = into.current;
-    if (!entry || !room) return;
-    const mine = owner.current;
+    const may = held.current;
+    if (!entry || !room || !may) return;
+    const mine = may.plugin;
     const page = pageOf({ plugin: mine, tree });
     let here = true;
     const gesture = oneGesture();
@@ -110,8 +102,9 @@ export default function PluginFolder({ root, kept, folder, onFailed }: Props) {
       },
       {
         methods: { ...settled.methods, ...pageMethods(mine, () => here, hand) },
-        grants: grantsOf(mine),
-        off: mine.off,
+        grants: may.grants,
+        off: may.off,
+        onPermission: may.onPermission,
         acting: () => here && gesture.recent(),
         hand,
         onActed: gesture.made,

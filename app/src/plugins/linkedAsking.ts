@@ -3,7 +3,7 @@ import { pluginLinkedApprove } from "../api/plugins";
 import { askPerson, oneAtATime, reached, type Target } from "./asking";
 import type { Methods, Waiting } from "./bridge";
 import { type Hand, handless } from "./gesture";
-import { called, checks, linkedOf } from "./methods";
+import { called, checks, LINKED, linkedOf } from "./methods";
 
 export const ASK_METHOD = "linked.ask";
 
@@ -89,7 +89,7 @@ export function asksTargets(plugin: OpenPlugin, hand: Hand): Methods {
   const run = (args: unknown, signal?: AbortSignal, waiting?: Waiting) =>
     oneAtATime(plugin.id, () => askedOnce(plugin, hand, args, signal, waiting));
   return {
-    [ASK_METHOD]: { permission: linkedOf(plugin), patient: true, run },
+    [ASK_METHOD]: { permission: linkedOf(plugin), beside: LINKED, patient: true, run },
     ...checks(plugin),
   };
 }

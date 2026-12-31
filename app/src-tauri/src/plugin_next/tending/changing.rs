@@ -5,7 +5,6 @@ use tisty_core::api::tasks::{stages, task_docs};
 use tisty_core::event::{StepAdd, StepRef, StepText, TaskMove, TaskPatch};
 use tisty_core::model::{ListId, Priority, Step, StepId, Tag, TaskId};
 use tisty_core::{Op, State, Task};
-use tisty_plugin::calls::tasks::Priority as Asked;
 use tisty_plugin::calls::tending::{StepChange, TasksUpdate};
 use tisty_plugin::calls::{Change, Day, Fault, Id, Line, Refused};
 use tisty_session::Desk;
@@ -15,6 +14,7 @@ use super::closing::later;
 use super::undoing::Back;
 use super::{TRIES, Tended, Tending, persons_to_answer, unwritten};
 use crate::Session;
+use crate::plugin_tasks::{priority_of, rings};
 use crate::plugin_undo::Did;
 
 impl Tending<'_> {
@@ -73,6 +73,25 @@ impl Tending<'_> {
     fn planned(&self, state: &State, task: &Task, asked: TasksUpdate) -> Result<Vec<Op>, Fault> {
         let id = task.id;
         let mut ops = Vec::new();
+        let reminders = asked
+            .reminders
+            .0
+            .map(|all| rings(all.into_iter()))
+            .transpose()?
+            .map(|mut all| {
+                // One that stays is kept as it was written, with the zone it rings in.
+                for one in &mut all {
+                    if let Some(had) = task.reminders.iter().find(|had| had.at == one.at) {
+                        *one = had.clone();
+                    }
+                }
+                all
+            })
+            .filter(|all| *all != task.reminders);
+        let new = |one| !task.reminders.contains(one);
+        if reminders.iter().flatten().any(new) {
+            crate::plugin_tasks::may_ring(self.record)?;
+        }
         let patch = TaskPatch {
             title: asked
                 .title
@@ -84,21 +103,11 @@ impl Tending<'_> {
             priority: match asked.priority {
                 Change::Keep => None,
                 Change::Clear => Some(Priority::Unset),
-                Change::Set(one) => Some(priority(one)),
+                Change::Set(one) => Some(priority_of(one)),
             }
             .filter(|one| *one != task.priority),
             tags: tagged(task, asked.add_tags.0, asked.remove_tags.0)?,
-            reminders: asked
-                .reminders
-                .0
-                .map(|all| all.into_iter().map(rings).collect::<Result<Vec<_>, _>>())
-                .transpose()?
-                .map(|mut all| {
-                    all.sort_by_key(|one| one.at);
-                    all.dedup_by_key(|one| one.at);
-                    all
-                })
-                .filter(|all| *all != task.reminders),
+            reminders,
             ..TaskPatch::default()
         };
         if patch != TaskPatch::default() {
@@ -141,6 +150,7 @@ fn same(was: &Task, is: &Task) -> bool {
         && was.put_away() == is.put_away()
         && was.resolved.is_some() == is.resolved.is_some()
         && was.tags == is.tags
+        && was.reminders == is.reminders
         && was.steps == is.steps
 }
 
@@ -160,23 +170,6 @@ fn day(to: Change<Day>) -> Option<Option<tisty_core::DateSpec>> {
         Change::Keep => None,
         Change::Clear => Some(None),
         Change::Set(day) => Some(Some(crate::plugin_tasks::spec(day))),
-    }
-}
-
-/// A reminder with no hour would ring at midnight, which nobody means.
-fn rings(at: Day) -> Result<tisty_core::DateSpec, Fault> {
-    match at {
-        Day::At(_) => Ok(crate::plugin_tasks::spec(at)),
-        Day::Whole(_) => Err(Fault::invalid("reminders")),
-    }
-}
-
-const fn priority(one: Asked) -> Priority {
-    match one {
-        Asked::Do => Priority::Do,
-        Asked::Decide => Priority::Decide,
-        Asked::Delegate => Priority::Delegate,
-        Asked::Minor => Priority::Minor,
     }
 }
 

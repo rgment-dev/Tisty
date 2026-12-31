@@ -72,7 +72,7 @@ const leads = (name: string) =>
     name,
   );
 
-const PLAYS = /^\/[a-z0-9-]+\/@media\/[\w-]+$/;
+const PLAYS = /^\/@media\/[a-z0-9-]+\/[\w-]+$/;
 const FRAMED = /^\/([a-z0-9-]+)\/@player\/[\w-]+$/;
 
 // CSS says an address in url() or between quotes, and may spell either with escapes.

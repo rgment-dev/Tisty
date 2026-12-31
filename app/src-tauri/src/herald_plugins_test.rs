@@ -222,7 +222,7 @@ fn a_plugin_that_hears_of_a_task_and_a_document_just_made_beside_the_window_may_
 
     let saved = desk.told().unwrap();
     assert_eq!(saved.kinds, ["tasks", "docs"]);
-    assert_eq!(saved.docs, [desk.record.id.clone()]);
+    assert!(saved.docs.keys().eq([&desk.record.id]));
     assert_eq!(desk.changes(&saved), [(task.to_string(), Became::Created)]);
     let task = desk.read(Method::TasksGet, &task.to_string());
     let doc = desk.read(Method::DocsGet, &file);

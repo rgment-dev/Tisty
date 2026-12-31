@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { LinkGroup, SettingsSection } from "tisty-api";
+import type { LinkGroup } from "tisty-api";
 import { onFocused, onTold, tellWindows } from "../api/events";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginLoaded, pluginLoading, pluginsOpened } from "../api/pluginStart";
@@ -28,10 +28,10 @@ import { mountPlugin, type PluginFrame } from "./frame";
 import { type Gesture, handOf, oneGesture } from "./gesture";
 import { hearsFalls, reopened, stopAll } from "./health";
 import { ownPlace } from "./homes";
-import { COMMAND_METHOD, grantsOf, openPlugins, setOpen, setRunner, useHosted } from "./host";
+import { COMMAND_METHOD, openPlugins, setOpen, setRunner, useHosted } from "./host";
 import { forgetItems, readItems } from "./items";
 import { answersKeys } from "./keyed";
-import { lookAgain } from "./lacking";
+import { lookAgain, tellsChange } from "./lacking";
 import { asksTargets, takenBack } from "./linkedAsking";
 import { proposes } from "./linkedProposing";
 import { groupsDrawn, setGroups } from "./linksSeen";
@@ -39,6 +39,7 @@ import { reads } from "./methods";
 import { nextMethods, textLinks } from "./next";
 import { useNoticing } from "./next/noticing";
 import { useRinging } from "./next/ringing";
+import { useShaping } from "./next/shaping";
 import { notices, onPressed, openPressed } from "./noticing";
 import {
   inTheBack,
@@ -54,6 +55,7 @@ import {
 import {
   type Found,
   opens,
+  type Section,
   setOpener,
   setSectionOpener,
   setViewOpener,
@@ -66,6 +68,7 @@ import PluginShut from "./PluginShut";
 import PluginsHeld from "./PluginsHeld";
 import PluginUndo from "./PluginUndo";
 import PluginWrote from "./PluginWrote";
+import { type PageHeld, pageHeld } from "./pageHeld";
 import { runs } from "./processAsking";
 import { setProviders } from "./providing";
 import { rounds } from "./rounds";
@@ -89,7 +92,7 @@ interface Props {
   readonly onOpen?: (asked: Thing) => Found | undefined;
   readonly onView?: (plugin: string, view: string, beside?: boolean) => void;
   readonly onFolder?: (root: FolderPlace) => void;
-  readonly onSettings?: (section: SettingsSection) => void;
+  readonly onSettings?: (section: Section) => void;
   readonly groups?: () => readonly LinkGroup[];
 }
 
@@ -98,10 +101,11 @@ const noted = <T,>(work: Promise<T>): Promise<T | undefined> => work.catch(() =>
 
 interface Kept {
   readonly frame: PluginFrame;
-  // What its frame was made with, and where it loaded: the same, and the frame stays.
-  readonly made: string;
+  // What its frame goes on with, and where it loaded: the same, and the frame stays.
+  made: string;
   readonly place: string | undefined;
   readonly gesture: Gesture;
+  readonly held: PageHeld;
 }
 
 // Cut off without an answer: the plugin may have done what it was asked, so nobody says it did not.
@@ -284,6 +288,7 @@ export default function PluginHost({
   }, [hold, placed]);
 
   useRinging({ hold, placed });
+  useShaping({ hold, placed });
   useNoticing({ hold, placed });
 
   useEffect(() => {
@@ -400,8 +405,12 @@ export default function PluginHost({
       const made = madeOf(plugin);
       const place = ownPlace(plugin.id);
       const before = frames.current.get(plugin.id);
-      const same = before?.made === made && before.place === place;
-      if (same && !before.frame.bridge.stopped) continue;
+      const had = before?.held.given;
+      if (before?.place === place && before?.held.takes(plugin) && !before.frame.bridge.stopped) {
+        before.made = made;
+        if (before.held.given !== had) tellsChange(plugin.id);
+        continue;
+      }
       before?.frame.stop();
       if (!keep.current) return;
       const commanded = () => (running.current.get(plugin.id) ?? 0) > 0;
@@ -410,6 +419,7 @@ export default function PluginHost({
       asleep.current.delete(plugin.id);
       const hand = handOf(commanded);
       const gesture = oneGesture(Number.POSITIVE_INFINITY);
+      const held = pageHeld(plugin);
       const frame = mountPlugin(
         keep.current,
         { id: plugin.id, page: "main", hears: sleeps(plugin) ? undefined : plugin.hears },
@@ -418,29 +428,30 @@ export default function PluginHost({
           methods: {
             ...reads(plugin.id, hand),
             ...opens(plugin.id, commanded, gesture),
-            ...asksTargets(plugin, hand),
-            ...proposes(plugin, hand),
-            ...settlesChanges(plugin, hand),
-            ...writesAgents(plugin, hand),
-            ...writesHooks(plugin, hand),
-            ...marksHooks(plugin, hand),
-            ...settlesDrafts(plugin, hand),
-            ...importsAgents(plugin, hand),
-            ...syncsAgents(plugin, hand),
-            ...runs(plugin, hand),
+            ...asksTargets(held.plugin, hand),
+            ...proposes(held.plugin, hand),
+            ...settlesChanges(held.plugin, hand),
+            ...writesAgents(held.plugin, hand),
+            ...writesHooks(held.plugin, hand),
+            ...marksHooks(held.plugin, hand),
+            ...settlesDrafts(held.plugin, hand),
+            ...importsAgents(held.plugin, hand),
+            ...syncsAgents(held.plugin, hand),
+            ...runs(held.plugin, hand),
             ...rounds(plugin.id, commanded),
             ...notices(plugin.id),
-            ...nextMethods(plugin, hand, commanded),
+            ...nextMethods(held.plugin, hand, commanded),
             // One for each command, as any link: the plugin chose where these lead.
-            ...textLinks(plugin, gesture, commanded),
+            ...textLinks(held.plugin, gesture, commanded),
           },
-          grants: grantsOf(plugin),
-          off: plugin.off,
+          grants: held.grants,
+          off: held.off,
+          onPermission: held.onPermission,
           acting: commanded,
           hand,
         },
       );
-      frames.current.set(plugin.id, { frame, made, place, gesture });
+      frames.current.set(plugin.id, { frame, made, place, gesture, held });
     }
     for (const [id, waiting] of [...placing.current]) {
       const gone = !plugins.some((one) => one.id === id && onDemand(one));

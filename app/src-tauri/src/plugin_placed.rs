@@ -1067,6 +1067,23 @@ fn led_to(
         .find_map(|(all, once)| whereabouts(here, record, (all.get(place)?, once), file))
 }
 
+fn pointed(
+    (window, app): (&tauri::WebviewWindow, &tauri::AppHandle),
+    approved: &Approved,
+    (id, place, file): (&str, &str, Option<String>),
+) -> Answer<Option<String>> {
+    let record = approved.record(id).ok_or_else(|| Refusal::of("stopped"))?;
+    let file: Option<Inside> = file
+        .map(|one| serde_json::from_value(one.into()))
+        .transpose()
+        .map_err(|_| Refusal::of("invalid"))?;
+    let (private, _) = session_of(app);
+    let (kept, once) =
+        all_of(app, &private, id, window.label()).map_err(|_| Refusal::of("failed"))?;
+    on_this_computer(|here| led_to(here, &record, (&kept, &once), place, file.as_ref()))
+        .ok_or_else(|| Refusal::of("failed"))
+}
+
 /// The whole path of one file of a place, which Tisty's window copies and the plugin is never told.
 #[tauri::command(async)]
 pub fn plugin_placed_at(
@@ -1077,16 +1094,22 @@ pub fn plugin_placed_at(
     place: String,
     file: Option<String>,
 ) -> Answer<Option<String>> {
-    let record = approved.record(&id).ok_or_else(|| Refusal::of("stopped"))?;
-    let file: Option<Inside> = file
-        .map(|one| serde_json::from_value(one.into()))
-        .transpose()
-        .map_err(|_| Refusal::of("invalid"))?;
-    let (private, _) = session_of(&app);
-    let (kept, once) =
-        all_of(&app, &private, &id, window.label()).map_err(|_| Refusal::of("failed"))?;
-    on_this_computer(|here| led_to(here, &record, (&kept, &once), &place, file.as_ref()))
-        .ok_or_else(|| Refusal::of("failed"))
+    pointed((&window, &app), &approved, (&id, &place, file))
+}
+
+/// Shows it in the folder it is in, picked out and never opened. Looked for again, since it may not be there any more.
+#[tauri::command(async)]
+pub fn plugin_placed_show(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    place: String,
+    file: Option<String>,
+) -> Answer<()> {
+    let at = pointed((&window, &app), &approved, (&id, &place, file))?;
+    let at = at.ok_or_else(|| Refusal::of("gone"))?;
+    crate::show(Path::new(&at), &at)
 }
 
 /// One place as the person sees it in Settings.

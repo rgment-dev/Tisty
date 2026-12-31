@@ -70,11 +70,16 @@ mod told {
     use crate::calls::docs::DocCard;
     use crate::calls::{Partly, Refused};
 
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    const ABOUT: &str = "The mermaid and mmd blocks are the plugin's own only while it draws them. An archived document is never looked at, and a locked one only with docs.locked.";
+    #[cfg(tisty_flag = "plugin_api_next")]
+    const ABOUT: &str = "The mermaid and mmd blocks are the plugin's own only while it draws them, and so are those of a language that is nobody's, such as csv: the person says who draws each. An archived document is never looked at, and a locked one only with docs.locked.";
+
     impl Described for DocsListBlocks {
         const MAY: &'static [&'static str] = &["docs.locked"];
         const TEXT: Text = Text {
             summary: "Finds the plugin's own blocks in the documents it reads.",
-            description: "The mermaid and mmd blocks are the plugin's own only while it draws them. An archived document is never looked at, and a locked one only with docs.locked.",
+            description: ABOUT,
             who: Who::Tisty,
             since: "1.0",
             result: "blocks",

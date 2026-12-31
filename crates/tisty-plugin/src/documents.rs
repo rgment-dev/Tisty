@@ -1,10 +1,12 @@
 use std::collections::BTreeSet;
 
+use semver::Version;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 
-use crate::Refusal;
+use crate::brought::BY;
 use crate::contributes::{bad, key_well_formed, keyed, title};
+use crate::{Refusal, api};
 
 // The only line a plugin marks a document with, always under its own id: `kind: <id>/<name>`.
 pub const FIELD: &str = "kind";
@@ -131,6 +133,16 @@ pub enum Plugins {
 /// What may count a document, by the names a person's own word on a policy uses in the log.
 pub const INDICES: [&str; 4] = ["brain", "alike", "review", "forgotten"];
 
+/// The first of them, by what it is and not by who draws it. Kept under its first name.
+const MAP: &str = "map";
+
+#[cfg(feature = "contract")]
+/// The names a manifest may give them.
+pub(crate) fn said_indices() -> Vec<&'static str> {
+    let map = api::NEXT.then_some(MAP);
+    INDICES.into_iter().chain(map).collect()
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -174,8 +186,13 @@ pub(crate) struct SaidDocument {
     texts: Option<IgnoredAny>,
 }
 
-pub(crate) fn read(said: Vec<SaidDocument>, plugin: &str) -> Result<Vec<DocumentType>, Refusal> {
-    keyed(said, KIND, MOST, |one| {
+pub(crate) fn read(
+    said: Vec<SaidDocument>,
+    plugin: &str,
+    asked: &Version,
+) -> Result<Vec<DocumentType>, Refusal> {
+    keyed(said, KIND, MOST, |mut one| {
+        mapped(&mut one.policy, asked)?;
         if let Some(why) = unfit(&one, plugin) {
             return Err(bad(KIND, &one.kind, why));
         }
@@ -196,6 +213,18 @@ pub(crate) fn read(said: Vec<SaidDocument>, plugin: &str) -> Result<Vec<Document
             },
         ))
     })
+}
+
+fn mapped(policy: &mut Proposal, asked: &Version) -> Result<(), Refusal> {
+    let all = policy.indices.iter_mut().flatten();
+    for one in all.filter(|one| api::NEXT && *one == MAP) {
+        if *asked < BY {
+            let what = "the index map";
+            return Err(Refusal::ApiBehind { what, api: BY });
+        }
+        *one = INDICES[0].to_owned();
+    }
+    Ok(())
 }
 
 // Only what Tisty applies to a plugin's type is taken: taking more later breaks no plugin, taking it back would.

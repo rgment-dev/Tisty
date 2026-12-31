@@ -1,5 +1,5 @@
 import type { Signing } from "../crediting";
-import { agentNamed, hostedOn, signedBy, signedByAnAgent, wroteWhere } from "../who";
+import { byAnother, byPlugin, hostedOn, signedBy, signedByAnAgent, wroteWhere } from "../who";
 
 interface Props {
   by: string | undefined;
@@ -18,16 +18,19 @@ export default function Signature({
   className = "",
   tone = "text-hue-teal",
 }: Props) {
-  if (!agentNamed(by)) return null;
+  if (!byAnother(by, via)) return null;
   const where = wroteWhere(by, via);
   return (
-    <span className={`${tone} ${className}`} title={signing === "named" ? hostedOn(by) : where}>
+    <span
+      className={`${tone} ${className}`}
+      title={signing === "named" ? hostedOn(by, via) : where}
+    >
       {lead}
       {signing === "mark" ? (
         <span role="img" aria-label={where}>
           ◆
         </span>
-      ) : signing === "named" ? (
+      ) : signing === "named" || byPlugin(via) ? (
         signedBy(by, via)
       ) : (
         signedByAnAgent(by)

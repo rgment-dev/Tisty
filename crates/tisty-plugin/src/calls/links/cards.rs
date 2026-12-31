@@ -1,8 +1,8 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::calls::tasks::Priority;
 
-#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 #[cfg_attr(
     feature = "contract",
@@ -181,6 +181,15 @@ pub struct LinkGroup {
         schemars(description = "Whether it holds what assistants read of themselves.")
     )]
     pub agents: bool,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Whether Tisty keeps it for something of its own, so what is in it is not the person's everyday notes.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub reserved: bool,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -629,6 +638,74 @@ pub struct LinkCard {
         schemars(description = "What Tisty guesses goes with it.")
     )]
     pub guessed: Vec<Guessed>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "All that ties it to something else, each with its name and its way. What Tisty only guesses is not here.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub relations: Vec<Relation>,
+}
+
+/// What ties two things.
+#[cfg(tisty_flag = "plugin_api_next")]
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum RelationName {
+    /// The one it leaves from is a part of the other, both tasks.
+    PartOf,
+    /// The one it leaves from is a page of the other, both documents.
+    PageOf,
+    /// The one it leaves from is a task made from the other.
+    MadeFrom,
+    /// The one it leaves from came out of a note of the other.
+    TakenFrom,
+    /// Both are the same document, each in its language.
+    Translation,
+    /// The one it leaves from cites the other with a link.
+    Cites,
+    /// The one it leaves from says the other's name.
+    Mentions,
+    /// The one it leaves from shows or links the other, a file.
+    Uses,
+    /// The one it leaves from wears the other, a tag.
+    Tagged,
+}
+
+/// Which way a relation goes.
+#[cfg(tisty_flag = "plugin_api_next")]
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum RelationWay {
+    /// It leaves from what was asked for.
+    Out,
+    /// It comes to what was asked for.
+    In,
+    /// Both ways alike.
+    Both,
+}
+
+/// Something tied to a task or a document.
+#[cfg(tisty_flag = "plugin_api_next")]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct Relation {
+    /// What ties them.
+    pub name: RelationName,
+    /// Which way it goes.
+    pub way: RelationWay,
+    /// The id of the node at the other end.
+    pub id: String,
+    /// What it is.
+    pub kind: NodeKind,
+    /// Its title, or its name for a tag or a file. Null for a translation.
+    pub title: Option<String>,
+    /// How it stands, or null for a tag, a file or a translation.
+    pub state: Option<NodeState>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -705,6 +782,8 @@ impl LinkCard {
             cited_by: Vec::new(),
             mentioned_by: Vec::new(),
             guessed: Vec::new(),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            relations: Vec::new(),
         }
     }
 }

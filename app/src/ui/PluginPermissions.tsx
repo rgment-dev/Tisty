@@ -8,6 +8,7 @@ import PluginTerms from "./PluginTerms";
 import { Group, Knob, mild, strong } from "./Rows";
 
 export interface Pointed {
+  /** Its id, or its key when the plugin asks for the same more than once. */
   readonly permission: string;
 }
 
@@ -21,7 +22,12 @@ interface Props {
 
 export default function PluginPermissions({ row, places, working, pointed, onTurn }: Props) {
   const box = useRef<HTMLDivElement>(null);
-  const marked = pointed && row.off.find((one) => one.id === pointed.permission)?.key;
+  const marked =
+    pointed && row.off.find((one) => [one.key, one.id].includes(pointed.permission))?.key;
+  const granted = row.granted.filter((one) => !one.delicate);
+  const delicate = [row.granted, row.off].flatMap((all) =>
+    all.filter((one) => one.delicate).map((asked) => ({ asked, on: all === row.granted })),
+  );
   useEffect(() => {
     if (!pointed || !marked) return;
     const at = box.current?.querySelector<HTMLElement>("[data-pointed]");
@@ -37,31 +43,49 @@ export default function PluginPermissions({ row, places, working, pointed, onTur
         marked={marked}
         onTurn={onTurn}
       />
-      {row.granted.length > 0 && (
+      {granted.length > 0 && (
         <>
           <Group as="h4" label={t("pluginGranted")} />
           <ul>
-            {row.granted.map((asked) => (
-              <PluginAsked key={asked.key} asked={asked} places={places}>
-                <Needed asked={asked} />
-                <Knob
-                  on
-                  label={canSaid(asked)}
-                  disabled={working}
-                  onPress={() => onTurn(asked, false)}
-                />
-              </PluginAsked>
+            {granted.map((asked) => (
+              <Turned
+                key={asked.key}
+                asked={asked}
+                on
+                places={places}
+                working={working}
+                onTurn={onTurn}
+              />
             ))}
           </ul>
         </>
       )}
       <TurnedOff
         title={t("pluginOffered")}
-        all={row.off.filter((one) => !one.required)}
+        all={row.off.filter((one) => !one.required && !one.delicate)}
         working={working}
         marked={marked}
         onTurn={onTurn}
       />
+      {delicate.length > 0 && (
+        <>
+          <Group as="h4" label={t("pluginDelicate")} />
+          <p className="text-[11.5px] text-faint">{t("pluginDelicateWhy")}</p>
+          <ul data-delicate>
+            {delicate.map(({ asked, on }) => (
+              <Turned
+                key={asked.key}
+                asked={asked}
+                on={on}
+                places={places}
+                working={working}
+                pointed={asked.key === marked}
+                onTurn={onTurn}
+              />
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   );
 }
@@ -81,24 +105,45 @@ function TurnedOff({ title, all, working, marked, onTurn }: TurnedOffProps) {
       <Group as="h4" label={title} />
       <ul>
         {all.map((asked) => (
-          <PluginAsked key={asked.key} asked={asked} pointed={asked.key === marked}>
-            <Needed asked={asked} />
-            <Knob
-              on={false}
-              label={canSaid(asked)}
-              disabled={working}
-              onPress={() => onTurn(asked, true)}
-            />
-          </PluginAsked>
+          <Turned
+            key={asked.key}
+            asked={asked}
+            on={false}
+            working={working}
+            pointed={asked.key === marked}
+            onTurn={onTurn}
+          />
         ))}
       </ul>
     </>
   );
 }
 
+interface TurnedProps {
+  asked: Asked;
+  on: boolean;
+  places?: Places | null;
+  working: boolean;
+  pointed?: boolean;
+  onTurn: (asked: Asked, on: boolean) => void;
+}
+
+function Turned({ asked, on, places, working, pointed, onTurn }: TurnedProps) {
+  return (
+    <PluginAsked asked={asked} places={places} pointed={pointed}>
+      <Needed asked={asked} />
+      <Knob on={on} label={canSaid(asked)} disabled={working} onPress={() => onTurn(asked, !on)} />
+    </PluginAsked>
+  );
+}
+
 function Needed({ asked }: { asked: Asked }) {
-  if (!asked.required) return null;
-  return <span className="shrink-0 text-[11.5px] text-faint">{t("pluginRequired")}</span>;
+  if (!asked.required && !asked.unasked) return null;
+  return (
+    <span className="shrink-0 text-[11.5px] text-faint">
+      {t(asked.required ? "pluginRequired" : "pluginUnasked")}
+    </span>
+  );
 }
 
 interface AllowingProps {

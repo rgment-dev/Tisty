@@ -14,11 +14,19 @@ export const OPENING_MS = STARTS_WITHIN_MS + CALL_TIMEOUT_MS;
 export const takesCaptures = (plugin: OpenPlugin): boolean =>
   (offered(plugin).captures ?? []).length > 0;
 
-const TOLD = ["clock.own", "files.hear"];
+// What Tisty calls it for by itself: a time it asked for, a folder that changed, and a piece of a file to turn.
+const CALLED_FOR: ReadonlySet<string> = new Set([
+  "clock.own",
+  "files.hear",
+  "mirror.in",
+  "mirror.out",
+  "mirror.obeyed",
+  "mirror.runnable",
+]);
 
-/** Its page opens out of sight for what is captured, a time it asked for or a folder that changed, and closes once idle. */
+/** Its page opens out of sight for what is captured or for what Tisty calls it for, and closes once idle. */
 export const opensWhenAsked = (plugin: OpenPlugin): boolean =>
-  takesCaptures(plugin) || TOLD.some((one) => plugin.granted.includes(one));
+  takesCaptures(plugin) || plugin.granted.some((one) => CALLED_FOR.has(one));
 
 // One with views hears through those the person has open, and what is captured opens its page on demand.
 export function inTheBack(plugin: OpenPlugin): boolean {
@@ -39,7 +47,8 @@ export const madeOf = (plugin: OpenPlugin): string =>
   JSON.stringify([
     plugin.print,
     plugin.granted,
-    plugin.off ?? [],
+    // Which are off, and not why: a no of the person leaves the page they are on as it is.
+    plugin.off?.map(({ id }) => id) ?? [],
     plugin.hears ?? [],
     plugin.sleeps ?? false,
   ]);

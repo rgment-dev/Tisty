@@ -22,16 +22,25 @@ pub enum EventKind {
         description = "A round of the sync brought something, or the person let AI assistants in Tisty or shut them out, as doorOpen tells in agents.check."
     )]
     Sync,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[schemars(description = "What mirror.list answers the plugin. Since 1.1.")]
+    Mirrors,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[schemars(description = "What reviews.list answers the plugin. Since 1.1.")]
+    Reviews,
 }
+
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const NAMED: &str = "What changed, of what the plugin may read. With kind tasks they are tasks; with any other kind it comes empty, and a later version may name there what changed of that kind.";
+#[cfg(tisty_flag = "plugin_api_next")]
+const NAMED: &str = "What changed, of what the plugin may read. With kind tasks they are tasks, and with kind docs, documents, for a plugin made for 1.1; with any other kind it comes empty, and a later version may name there what changed of that kind.";
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EventsChanged {
     #[schemars(description = "What kind of thing changed.")]
     pub kind: EventKind,
-    #[schemars(
-        description = "What changed, of what the plugin may read. With kind tasks they are tasks; with any other kind it comes empty, and a later version may name there what changed of that kind."
-    )]
+    #[schemars(description = NAMED)]
     pub items: Vec<TaskChange>,
     #[schemars(description = "Whether more changed than is named: read again what you show.")]
     pub more: bool,

@@ -100,6 +100,20 @@ describe("the calls of the next minor", () => {
     ]);
   });
 
+  it("give back what the person pressed only when Tisty was busy", async () => {
+    const said = async (code: string) => {
+      call.mockReset().mockRejectedValueOnce(code).mockResolvedValue(null);
+      const gesture = oneGesture();
+      gesture.made();
+      await answerTo("tasks.close", ["tasks.close"], gesture);
+      await answerTo("tasks.close", ["tasks.close"], gesture);
+      return call.mock.calls.map((all) => all[4]?.kind);
+    };
+    expect(await said("busy")).toEqual(["pressed", "pressed"]);
+    for (const code of ["changed", "missing", "unfit", "denied"])
+      expect(await said(code)).toEqual(["pressed", undefined]);
+  });
+
   it("never say that the person pressed for what a command of the plugin does as it runs", async () => {
     call.mockResolvedValue(null);
     const gesture = oneGesture();
