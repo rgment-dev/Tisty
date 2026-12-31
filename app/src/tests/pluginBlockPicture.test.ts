@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { addressOf, grounded, shownIn, wordsIn } from "../plugins/blockPicture";
-import type { Picture } from "../plugins/pictures";
+import type { Picture } from "../plugins/kept/picture";
 
 const svg = (inside = "", said = 'viewBox="0 0 40 20"') =>
   `<svg xmlns="http://www.w3.org/2000/svg" ${said}>${inside}</svg>`;

@@ -1,5 +1,5 @@
 import type { HandAt } from "../../api/plugins";
-import type { Gesture } from "../gesture";
+import type { Gesture } from "./gesture";
 import type { Method } from "./method";
 import { DRAFTS, HOLD_METHOD } from "./methodPermissions";
 import { BridgeRefusal } from "./refusal";

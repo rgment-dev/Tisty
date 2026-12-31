@@ -17,7 +17,7 @@ vi.mock("../api/plugins", () => ({
 
 import { pluginLacksOne, pluginSaidNo, pluginStanding } from "../api/plugins";
 import { t } from "../locales";
-import { oneGesture } from "../plugins/gesture";
+import { oneGesture } from "../plugins/kept/gesture";
 import {
   asksPermissions,
   CHECK_METHOD,

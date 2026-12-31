@@ -1,4 +1,4 @@
-import type { Picture } from "../plugins/pictures";
+import type { Picture } from "../plugins/kept/picture";
 
 // An image keeps its words to itself, so whoever cannot see it is told them.
 const wordsOf = (svg: string): string[] => {

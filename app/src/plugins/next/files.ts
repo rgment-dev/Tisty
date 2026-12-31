@@ -1,12 +1,12 @@
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { type PlacesShown, pluginPlacedPick, pluginPlacedYes } from "../../api/pluginPlaces";
 import { askPerson, oneAtATime } from "../asking";
-import { type Hand, handless } from "../gesture";
 import { called } from "../kept/called";
+import { type Hand, handless } from "../kept/gesture";
 import { LONGEST_BOUNDED_IN_RUST, type Waiting } from "../kept/method";
+import { DOORS } from "../kept/served";
 import { saidEnough, saidNo, saidYes } from "../noes";
 import { askedForOnce } from "../placesOnce";
-import { DOORS } from "../served";
 import type { Family } from "./family";
 import { passing } from "./passing";
 import type { FileRead, PlaceCard, PlacesChosen } from "./types";

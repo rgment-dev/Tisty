@@ -3,14 +3,9 @@ import { finishingAnswered, finishingAsked, type Unfinished } from "./api/app";
 import type { OpenPlugin } from "./api/pluginOpened";
 import { pluginsInForce } from "./api/plugins";
 import { meantDrawn } from "./plugins/handed";
+import { type BlockSource, pages as drawersOf, WEB_ACROSS } from "./plugins/kept/picture";
 import { lentAmong } from "./plugins/lending";
-import {
-  type BlockSource,
-  blockLooks,
-  pages as drawersOf,
-  type Looks,
-  WEB_ACROSS,
-} from "./plugins/pictures";
+import { blockLooks, type Looks } from "./plugins/pictures";
 
 type Fenced = (block: BlockSource) => Looks | undefined;
 

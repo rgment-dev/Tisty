@@ -2,15 +2,9 @@ import { zoomOf } from "tisty-editor/read";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { inert } from "./inert";
 import { onChange } from "./kept/lacking";
+import type { BlockSource, Picture, Pictured } from "./kept/picture";
 import { lookNow, onLook } from "./look";
-import {
-  type BlockSource,
-  type Drawer,
-  drawer,
-  PICTURE_WITHIN_MS,
-  type Picture,
-  type Pictured,
-} from "./pictures";
+import { type Drawer, drawer, PICTURE_WITHIN_MS } from "./pictures";
 import { onSettings } from "./settingsTold";
 
 // The next words of a block being written come soon after, and starting the page again costs more than waiting.

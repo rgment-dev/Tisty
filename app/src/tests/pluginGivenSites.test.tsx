@@ -25,7 +25,7 @@ import {
 } from "../api/pluginGivenSites";
 import { pluginCall } from "../api/plugins";
 import { fill, t } from "../locales";
-import { handOf } from "../plugins/gesture";
+import { handOf } from "../plugins/kept/gesture";
 import { ASK_SITE, network } from "../plugins/next/network";
 import type { SiteGiven } from "../plugins/next/types";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/noes";

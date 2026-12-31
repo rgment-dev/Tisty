@@ -7,8 +7,9 @@ import { firstWords, kindName, titleOf } from "../diagrams";
 import { t } from "../locales";
 import type { CreatingBlock } from "../plugins/creating";
 import { MERMAID } from "../plugins/kept/offered";
+import { pictureKey } from "../plugins/kept/picture";
 import { type LentIn, lentAnywhere, lentIn } from "../plugins/lending";
-import { blockPictures, pictureKey } from "../plugins/pictures";
+import { blockPictures } from "../plugins/pictures";
 import { searchField } from "./searchField";
 import { darkNow } from "./theming";
 

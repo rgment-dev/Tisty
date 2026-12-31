@@ -1,5 +1,5 @@
 import type { HandAt } from "../../api/plugins";
-import type { Press } from "../gesture";
+import type { Press } from "./gesture";
 
 // Why a call is let go when its page is, against one that took too long.
 export const PAGE_GONE = "page gone";

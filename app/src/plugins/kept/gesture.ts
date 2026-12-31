@@ -1,5 +1,5 @@
-import { GESTURE } from "./kept/lacking";
-import { BridgeRefusal } from "./kept/refusal";
+import { GESTURE } from "./lacking";
+import { BridgeRefusal } from "./refusal";
 
 /** Said to a call that needed the person's hand behind it and had none left. */
 export const handless = () =>

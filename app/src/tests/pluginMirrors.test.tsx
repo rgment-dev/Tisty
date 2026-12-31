@@ -15,7 +15,7 @@ import { type DocumentTypes, documentTypes } from "../api/documentTypes";
 import { type MirrorShown, type MirrorsShown, pluginMirroredYes } from "../api/pluginMirrors";
 import { pluginCall } from "../api/plugins";
 import { fill, perCount, t } from "../locales";
-import { handOf } from "../plugins/gesture";
+import { handOf } from "../plugins/kept/gesture";
 import { MIRROR_SET, mirror } from "../plugins/next/mirror";
 import type { MirrorsSet } from "../plugins/next/types";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/noes";

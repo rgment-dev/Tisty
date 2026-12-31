@@ -17,7 +17,7 @@ import { pluginAgentsWrite, pluginAgentsYes, pluginCall, pluginLinkedYes } from 
 import { fill, t } from "../locales";
 import { type AGENTS_WRITES, writesAgents } from "../plugins/agentsProposing";
 import { callFinished } from "../plugins/door/methods";
-import { handOf } from "../plugins/gesture";
+import { handOf } from "../plugins/kept/gesture";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/noes";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";

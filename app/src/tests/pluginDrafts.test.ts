@@ -18,15 +18,15 @@ vi.mock("../api/plugins", async (real) => ({
   pluginPageRead: read,
   pluginCancel: vi.fn(async () => undefined),
 }));
-vi.mock("../plugins/served", async (real) => ({
-  ...(await real<typeof import("../plugins/served")>()),
+vi.mock("../plugins/kept/served", async (real) => ({
+  ...(await real<typeof import("../plugins/kept/served")>()),
   DOORS: doors,
 }));
 
 import { openBridge } from "../plugins/door/bridge";
 import { reads } from "../plugins/door/methods";
 import { mountPlugin } from "../plugins/frame";
-import { oneGesture } from "../plugins/gesture";
+import { oneGesture } from "../plugins/kept/gesture";
 import { typedIn } from "../plugins/kept/hand";
 import type { Method } from "../plugins/kept/method";
 import { BridgeRefusal } from "../plugins/kept/refusal";

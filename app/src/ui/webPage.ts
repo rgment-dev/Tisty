@@ -21,10 +21,11 @@ import {
 import { attached, docDrawn, type Paper } from "../core";
 import { PICTURED } from "../guide/pictured";
 import { t } from "../locales";
-import { languageOf } from "../plugins/blocks";
 import { meantDrawn, tistyDraws } from "../plugins/handed";
+import { languageOf } from "../plugins/kept/block";
+import { pages as drawersOf, pictureKey, WEB_ACROSS } from "../plugins/kept/picture";
 import { type LentPages, lentAnywhere } from "../plugins/lending";
-import { blockPictures, pages as drawersOf, pictureKey, WEB_ACROSS } from "../plugins/pictures";
+import { blockPictures } from "../plugins/pictures";
 import { named, pictured } from "../previews";
 import { lit } from "./lit";
 import { placeSaid } from "./pagePlaces";

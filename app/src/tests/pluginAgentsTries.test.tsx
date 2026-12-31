@@ -24,7 +24,7 @@ import {
 } from "../api/plugins";
 import { fill, t } from "../locales";
 import { writesHooks } from "../plugins/agentsProposing";
-import { handOf } from "../plugins/gesture";
+import { handOf } from "../plugins/kept/gesture";
 import { forgetNoes } from "../plugins/noes";
 import { runs, TRY_METHOD } from "../plugins/processAsking";
 import PluginAsking from "../ui/PluginAsking";

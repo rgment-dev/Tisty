@@ -1,11 +1,11 @@
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { pluginScriptsYes, type ScriptsSheet } from "../../api/pluginScripts";
 import { askPerson, oneAtATime } from "../asking";
-import { type Hand, handless } from "../gesture";
 import { called } from "../kept/called";
+import { type Hand, handless } from "../kept/gesture";
 import type { Waiting } from "../kept/method";
+import { DOORS } from "../kept/served";
 import { saidEnough, saidNo, saidNoTo, saidYes } from "../noes";
-import { DOORS } from "../served";
 import type { Family } from "./family";
 import type { ScriptCalls, ScriptsKept } from "./types";
 

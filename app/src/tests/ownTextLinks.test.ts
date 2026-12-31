@@ -13,8 +13,8 @@ vi.mock("../api/plugins", () => ({
   pluginTextLink: vi.fn(),
 }));
 vi.mock("../api/app", () => ({ copied: vi.fn() }));
-vi.mock("../plugins/served", async (real) => ({
-  ...(await real<typeof import("../plugins/served")>()),
+vi.mock("../plugins/kept/served", async (real) => ({
+  ...(await real<typeof import("../plugins/kept/served")>()),
   DOORS: {
     "texts.draw": { any: [], does: "reads" },
     "texts.openLink": { any: ["ui.open"], does: "asks" },
@@ -29,7 +29,7 @@ import {
   pluginTextLink,
 } from "../api/plugins";
 import { reads as readsOf } from "../plugins/door/methods";
-import { oneGesture } from "../plugins/gesture";
+import { oneGesture } from "../plugins/kept/gesture";
 import { textLinks } from "../plugins/next";
 import { type Found, setOpener, type Thing } from "../plugins/opening";
 import { readsToDraw } from "../plugins/pictures";

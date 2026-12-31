@@ -10,8 +10,8 @@ import {
 } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { askPerson, oneAtATime, type ProcessAsked } from "./asking";
-import { type Hand, handless } from "./gesture";
 import { called } from "./kept/called";
+import { type Hand, handless } from "./kept/gesture";
 import type { Methods, Waiting } from "./kept/method";
 import { BridgeRefusal, refused } from "./kept/refusal";
 import { saidEnough, saidNo, saidNoTo, saidYes } from "./noes";

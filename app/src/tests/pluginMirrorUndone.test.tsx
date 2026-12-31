@@ -13,7 +13,7 @@ vi.mock("../api/pluginMirrors", () => ({ pluginMirroredYes: vi.fn(), pluginUndon
 import { type MirrorUndone, pluginUndoneYes } from "../api/pluginMirrors";
 import { pluginCall } from "../api/plugins";
 import { fill, perCount, t } from "../locales";
-import { handOf } from "../plugins/gesture";
+import { handOf } from "../plugins/kept/gesture";
 import { MIRROR_DROP, mirror } from "../plugins/next/mirror";
 import type { Settled } from "../plugins/next/types";
 import { forgetNoes } from "../plugins/noes";

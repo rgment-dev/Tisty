@@ -4,7 +4,7 @@ import { fill, t } from "../locales";
 import { allAhead, allowedOf } from "./ahead";
 import { reads } from "./door/methods";
 import { mountPlugin } from "./frame";
-import { handWhile, oneGesture } from "./gesture";
+import { handWhile, oneGesture } from "./kept/gesture";
 import { viewNames, viewOf } from "./kept/offered";
 import { official, useHosted } from "./kept/opened";
 import { escapesIn } from "./keyed";

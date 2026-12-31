@@ -19,6 +19,7 @@ import type { Bridge, Wiring } from "./kept/bridge";
 import { follows, GESTURE, onChange, tellsLacking } from "./kept/lacking";
 import { HOLD_METHOD, writes } from "./kept/methodPermissions";
 import { openPlugins } from "./kept/opened";
+import { API_VERSION } from "./kept/served";
 import { hearsKeys } from "./keyed";
 import { keysKept, walks } from "./keysKept";
 import { LOOK_METHOD, LOOK_TIMEOUT_MS, lookNow, onLook } from "./look";
@@ -28,7 +29,6 @@ import type { Hello as NextHello } from "./next/types";
 import { asksPermissions } from "./permissions";
 import { pageGone } from "./placesOnce";
 import { hasPlayer } from "./players";
-import { API_VERSION } from "./served";
 import {
   onSettings,
   SETTINGS_METHOD,

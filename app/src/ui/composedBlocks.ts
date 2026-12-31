@@ -1,6 +1,7 @@
 import type { OpenPlugin } from "../api/pluginOpened";
-import { languageOf } from "../plugins/blocks";
-import { blockPictures, type Picture, pages, pictureKey, WEB_ACROSS } from "../plugins/pictures";
+import { languageOf } from "../plugins/kept/block";
+import { type Picture, pages, pictureKey, WEB_ACROSS } from "../plugins/kept/picture";
+import { blockPictures } from "../plugins/pictures";
 import { pictureFigure } from "./pictureFigure";
 
 const FENCES = "figure.code > pre > code[class*='language-']";

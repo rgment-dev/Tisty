@@ -16,9 +16,9 @@ import {
 } from "./folders";
 import { useFolderWays } from "./folderWays";
 import { mountPlugin, type PluginFrame } from "./frame";
-import { handWhile, oneGesture } from "./gesture";
 import { PING_METHOD } from "./health";
 import type { Bridge } from "./kept/bridge";
+import { handWhile, oneGesture } from "./kept/gesture";
 import { official } from "./kept/opened";
 import { BridgeRefusal } from "./kept/refusal";
 import { OPENS_WITHIN_MS } from "./PluginStage";

@@ -11,8 +11,8 @@ import {
 } from "../agentsSync";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { askPerson, oneAtATime } from "./asking";
-import { type Hand, handless } from "./gesture";
 import { called } from "./kept/called";
+import { type Hand, handless } from "./kept/gesture";
 import type { Methods, Waiting } from "./kept/method";
 import { BridgeRefusal } from "./kept/refusal";
 import { saidEnough, saidNo, saidYes } from "./noes";

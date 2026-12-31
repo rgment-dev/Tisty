@@ -1,5 +1,5 @@
 import type { OpenPlugin } from "../../api/pluginOpened";
-import { DOORS } from "../served";
+import { DOORS } from "./served";
 
 export const READS = {
   "tasks.list": "tasks.read",

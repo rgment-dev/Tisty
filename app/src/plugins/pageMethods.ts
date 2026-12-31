@@ -5,7 +5,7 @@ import { writesAgents, writesHooks } from "./agentsProposing";
 import { syncsAgents } from "./agentsSyncing";
 import { settlesChanges } from "./changesAsking";
 import { settlesDrafts } from "./draftsAsking";
-import type { Hand } from "./gesture";
+import type { Hand } from "./kept/gesture";
 import type { Methods } from "./kept/method";
 import { asksTargets } from "./linkedAsking";
 import { proposes } from "./linkedProposing";

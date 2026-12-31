@@ -13,9 +13,9 @@ import {
 } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { type AskedBy, askPerson, isAsked, oneAtATime, type PermissionAsked } from "./asking";
-import { handless } from "./gesture";
 import { argued } from "./kept/argued";
 import { ungranted, type Wiring } from "./kept/bridge";
+import { handless } from "./kept/gesture";
 import { answeredLacking, dropsLacking, follows, lookAgain, silenced } from "./kept/lacking";
 import type { Methods, Waiting } from "./kept/method";
 import { openPlugins } from "./kept/opened";

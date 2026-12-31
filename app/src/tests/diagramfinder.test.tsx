@@ -20,11 +20,11 @@ vi.mock("../api/documents", async (real) => ({
 }));
 
 vi.mock("../plugins/pictures", () => ({
-  pages: () => new Map(),
-  pictureKey: ({ source }: { source: string }) => source,
-  blockPictures: (blocks: { source: string }[]) => {
+  blockPictures: (blocks: { language: string; source: string }[]) => {
     found.drawn.push(...blocks.map((one) => one.source));
-    return Promise.resolve(new Map(blocks.map((one) => [one.source, { svg: "<svg/>" }])));
+    return Promise.resolve(
+      new Map(blocks.map((one) => [`${one.language}\n${one.source}`, { svg: "<svg/>" }])),
+    );
   },
 }));
 

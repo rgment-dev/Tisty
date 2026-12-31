@@ -25,8 +25,8 @@ import {
 } from "../api/pluginAccounts";
 import { pluginCall } from "../api/plugins";
 import { fill, perCount, t } from "../locales";
-import { handOf } from "../plugins/gesture";
 import { reachSaid } from "../plugins/keeping";
+import { handOf } from "../plugins/kept/gesture";
 import { network, SIGN_IN } from "../plugins/next/network";
 import type { SignedIn } from "../plugins/next/types";
 import { forgetNoes } from "../plugins/noes";

@@ -10,15 +10,15 @@ vi.mock("../api/plugins", () => ({
   pluginAgentsWrite: vi.fn(),
   callToken: () => "token",
 }));
-vi.mock("../plugins/served", async (real) => ({
-  ...(await real<typeof import("../plugins/served")>()),
+vi.mock("../plugins/kept/served", async (real) => ({
+  ...(await real<typeof import("../plugins/kept/served")>()),
   DOORS: (await import("../plugins/kept/apiNext")).DOORS,
 }));
 
 import { pluginAgentsWrite, pluginCall, pluginDocsShown } from "../api/plugins";
 import { fill, t } from "../locales";
 import { reads } from "../plugins/door/methods";
-import { handOf, oneGesture } from "../plugins/gesture";
+import { handOf, oneGesture } from "../plugins/kept/gesture";
 import { nextMethods } from "../plugins/next";
 import { forgetNoes } from "../plugins/noes";
 import PluginAsking from "../ui/PluginAsking";

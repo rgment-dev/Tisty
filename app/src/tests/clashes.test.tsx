@@ -6,8 +6,8 @@ import type { ClashShown, ClashTold } from "../api/clashes";
 const tauri = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: tauri.invoke }));
 const served = vi.hoisted(() => ({ doors: {} as Record<string, unknown> }));
-vi.mock("../plugins/served", async (real) => ({
-  ...(await real<typeof import("../plugins/served")>()),
+vi.mock("../plugins/kept/served", async (real) => ({
+  ...(await real<typeof import("../plugins/kept/served")>()),
   DOORS: served.doors,
 }));
 

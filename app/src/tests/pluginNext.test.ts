@@ -17,8 +17,8 @@ vi.mock("../api/plugins", () => ({
   pluginCancel: vi.fn(async () => undefined),
   callToken: () => "token",
 }));
-vi.mock("../plugins/served", async (real) => ({
-  ...(await real<typeof import("../plugins/served")>()),
+vi.mock("../plugins/kept/served", async (real) => ({
+  ...(await real<typeof import("../plugins/kept/served")>()),
   DOORS: doors,
 }));
 vi.mock("../plugins/next/files", () => ({
@@ -30,7 +30,7 @@ vi.mock("../plugins/next/files", () => ({
 
 import { openBridge } from "../plugins/door/bridge";
 import { reads } from "../plugins/door/methods";
-import { commanded, type Hand, handOf, oneGesture } from "../plugins/gesture";
+import { commanded, type Hand, handOf, oneGesture } from "../plugins/kept/gesture";
 import { writes } from "../plugins/kept/methodPermissions";
 import { nextMethods } from "../plugins/next";
 

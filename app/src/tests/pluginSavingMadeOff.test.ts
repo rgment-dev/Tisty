@@ -7,7 +7,7 @@ vi.mock("../featureFlags", async (real) => ({
 vi.mock("../api/plugins", () => ({ pluginSave: vi.fn(), pluginSaveMade: vi.fn() }));
 
 import { pluginSave, pluginSaveMade } from "../api/plugins";
-import { handOf } from "../plugins/gesture";
+import { handOf } from "../plugins/kept/gesture";
 import { SAVE_METHOD, saves } from "../plugins/saving";
 
 const run = (args: unknown) =>

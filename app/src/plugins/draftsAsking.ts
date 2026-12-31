@@ -3,8 +3,8 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginSees } from "../api/plugins";
 import { type Drafted, type DraftWhom, draftApprove, draftDiscard } from "../draftSettling";
 import { askPerson, oneAtATime } from "./asking";
-import { type Hand, handless } from "./gesture";
 import { called } from "./kept/called";
+import { type Hand, handless } from "./kept/gesture";
 import type { Methods, Waiting } from "./kept/method";
 import { saidEnough, saidNo, saidYes } from "./noes";
 
