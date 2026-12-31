@@ -22,5 +22,5 @@ pub const PERMISSIONS: &str = "permissions";
 #[cfg(not(tisty_flag = "plugin_api_next"))]
 pub const CALLS: &[Going] = &[];
 
-/// What a manifest may no longer say then: a permission by its id, or a word by the list it is in.
+/// What a manifest says that something newer takes the place of: a permission by its id, or a word by the list it is in.
 pub const IN_MANIFEST: &[(&str, Going)] = &[];
