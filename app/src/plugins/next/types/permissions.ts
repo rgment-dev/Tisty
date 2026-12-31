@@ -4,8 +4,8 @@ import type * as Before from "tisty-api";
 export interface PermissionsAskArgs extends Before.PermissionsAskArgs {
   /**
    * Which of them, when the manifest asks for the same permission more than once, as the manifest
-   * narrows it: the diary alone is { "kind": "diary" }, and one it does not narrow is {}. Left out,
-   * any of them is enough.
+   * narrows it: one type alone is { "kind": "helpers/recipe" }, and one it does not narrow is {}.
+   * Left out, any of them is enough.
    */
   readonly reach?: Narrowed;
 }
@@ -13,8 +13,8 @@ export interface PermissionsAskArgs extends Before.PermissionsAskArgs {
 export interface PermissionsCheckArgs extends Before.PermissionsCheckArgs {
   /**
    * Which of them, when the manifest asks for the same permission more than once, as the manifest
-   * narrows it: the diary alone is { "kind": "diary" }, and one it does not narrow is {}. Left out,
-   * any of them is enough.
+   * narrows it: one type alone is { "kind": "helpers/recipe" }, and one it does not narrow is {}.
+   * Left out, any of them is enough.
    */
   readonly reach?: Narrowed;
 }
