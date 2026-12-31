@@ -21,7 +21,6 @@ fn every_thing_is_told_as_it_was_given() {
         json!({ "text": "Loose" }),
         json!({ "review": "r-1" }),
         json!({ "script": "tidy.ps1" }),
-        json!({ "mirror": "m-1", "of": { "doc": "d1" }, "to": { "place": "inbox", "file": "a.md" } }),
     ] {
         let read: Thing = from_value(one.clone()).unwrap_or_else(|why| panic!("{one}: {why}"));
         assert_eq!(to_value(&read).unwrap(), one);
@@ -44,10 +43,7 @@ fn a_thing_that_is_two_at_once_none_or_half_of_one_is_refused() {
         json!({ "task": ID, "version": "v2" }),
         json!({ "review": "r-1", "version": "v2" }),
         json!({ "script": "../tidy.ps1" }),
-        json!({ "mirror": "m-1" }),
-        json!({ "mirror": "m-1", "of": { "text": "Loose" }, "to": { "place": "inbox", "file": "a" } }),
-        json!({ "mirror": "m-1", "of": { "mirror": "m-1", "of": { "doc": "d1" }, "to": { "place": "inbox", "file": "a" } }, "to": { "place": "inbox", "file": "a" } }),
-        json!({ "mirror": "m-1", "of": { "doc": "d1" }, "to": { "place": "inbox", "file": "../a" } }),
+        json!({ "mirror": "m-1", "of": { "doc": "d1" }, "to": { "place": "inbox", "file": "a.md" } }),
     ] {
         assert!(from_value::<Thing>(one.clone()).is_err(), "{one}");
     }

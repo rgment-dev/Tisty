@@ -31,8 +31,14 @@ impl Described for LiveWatch {
                 Refused::Missing,
                 "What it names is not there, or is out of the reach of the plugin.",
             ),
-            (Refused::Unfit, "That call cannot be watched."),
-            (Refused::TooBig, "What it sends passes the limit."),
+            (
+                Refused::Unfit,
+                "That call cannot be watched, or what it names is in a place outside Tisty.",
+            ),
+            (
+                Refused::TooBig,
+                "What it sends passes the limit, or all the pages of the answer together do.",
+            ),
             (Refused::Full, "The page watches too many things."),
         ],
         limits: &[("timeoutMs", READ_WITHIN_MS)],

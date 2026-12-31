@@ -306,7 +306,6 @@ fn lent(on: &Computer<'_>, private: &Path, id: &str, place: &str) -> Result<Lent
         PlaceState::Moved => Some(Why::Moved),
         PlaceState::Missing | PlaceState::Stopped => Some(Why::NoPlace),
         PlaceState::Unset => Some(Why::Unchosen),
-        PlaceState::NotHere => Some(Why::NotHere),
         PlaceState::Barred => Some(Why::Shut),
     };
     match (why, stood.real) {

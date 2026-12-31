@@ -41,7 +41,7 @@ pub struct ReviewsPropose {
     pub of: Maybe<Thing>,
     /// What it is to say, whole, in Markdown.
     pub text: Words<LONGEST_PROPOSED>,
-    /// The print of what it said when the plugin read it. To change something it is needed. Only a plugin that may read it is told when it says something else by now.
+    /// The print of what it said when the plugin read it. To change something it is needed, and for something new it is refused. Only a plugin that may read it is told when it says something else by now.
     #[serde(default)]
     pub print: Maybe<String>,
     /// Why, on one line. The person reads it.
@@ -136,7 +136,7 @@ pub struct ReviewsOpen {
     /// The print of the words the plugin saw waiting. When others wait there by now, it is refused and not opened.
     #[serde(default)]
     pub print: Maybe<String>,
-    /// What to mark to begin with. Left out, nothing.
+    /// What to mark to begin with. Left out, nothing, and so it is where what waits gives no such choice.
     #[serde(default)]
     pub suggest: Maybe<ReviewLeaning>,
 }
@@ -145,7 +145,7 @@ pub struct ReviewsOpen {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ReviewsDrop {
-    /// Which one, as reviews.propose named it.
+    /// Which one, as reviews.propose named it, or a write of the plugin that waits.
     pub review: Text<LONGEST_REVIEW>,
 }
 
@@ -153,7 +153,7 @@ pub struct ReviewsDrop {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ReviewsOutcome {
-    /// Which one, as reviews.propose named it.
+    /// Which one, as reviews.propose named it, or a write of the plugin that waits.
     pub review: Text<LONGEST_REVIEW>,
 }
 

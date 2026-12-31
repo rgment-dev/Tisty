@@ -495,23 +495,12 @@
         "talk": "Una conversación con un agente.",
         "review": "Algo que espera una decisión de la persona, como lo nombra `reviews.list`: lo propuesto.",
         "script": "Un script del plugin que la persona autorizó, con el nombre que recibió `processes.keep`.",
-        "mirror": "Nombre de una sincronización, para leer lo que escribiría en uno de sus archivos. Va con `of` y `to`, y solo se puede leer.",
-        "of": "Lo que la sincronización escribiría ahí: un documento, una tarea o datos propios del plugin.",
-        "to": "El archivo que escribiría la sincronización.",
         "text": "Texto suelto, que todavía no está guardado en ningún lugar."
       }
     },
     "Inside": {
       "since": "1.1.0",
       "is": "Ruta desde un punto de partida, con `/`. No puede subir ni salir de él."
-    },
-    "PlacedFile": {
-      "since": "1.1.0",
-      "is": "Un archivo de un lugar externo a Tisty.",
-      "fields": {
-        "file": "Ruta del archivo desde el lugar, con `/`.",
-        "place": "El lugar, como lo nombra `places.list`. Nunca indica dónde está."
-      }
     },
     "Activity": {
       "since": "1.1.0",

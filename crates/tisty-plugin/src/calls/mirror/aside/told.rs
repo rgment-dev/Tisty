@@ -3,7 +3,7 @@ use serde_json::json;
 use super::*;
 use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text};
-use crate::calls::things::told::{AT, BARRED, DENIED, FULL, INVALID, MISSING, NEXT};
+use crate::calls::things::told::{AT, BARRED, DENIED, FULL, INVALID, MISSING, NEXT, NO_CLICK};
 
 const ASIDE: &str = "01JH2Z8Q4W3N7RV5KX0M9TCDEF";
 const SAYS: &str = "{ \"run\": \"lint --token [covered 1]\" }";
@@ -44,7 +44,7 @@ impl Described for FilesSetAside {
         description: "The person is always asked first, over the exact change. Nothing else in the file changes, its comments included. The piece is kept on this computer alone, where no plugin reads it, and the person can give it back in Settings even without the plugin. It needs mirror.runnable for a file another program runs and for its settings, or mirror.obeyed for a text it obeys. What a mirror of Tisty put there is taken away with mirror.drop.",
         result: "aside",
         refusals: &[
-            DENIED,
+            NO_CLICK,
             INVALID,
             UNAPPROVED,
             MISSING,
@@ -77,16 +77,14 @@ impl Described for FilesSetAside {
                 value: FileSetAside {
                     answer: Outcome::Done,
                     aside: Some(ASIDE.to_owned()),
-                    review: None,
                 },
             },
             Example {
-                name: "The person has not decided yet",
+                name: "The person said no",
                 args,
                 value: FileSetAside {
-                    answer: Outcome::Waiting,
+                    answer: Outcome::Declined,
                     aside: None,
-                    review: Some("r-42".to_owned()),
                 },
             },
         ]
@@ -99,7 +97,7 @@ impl Described for FilesPutBack {
         description: "The person is always asked first, over the exact change. When nothing else wrote in the file, it is left byte by byte as it was. When its place changed, they see where the piece would go now. When the file says it again already, nobody is asked, nothing is written, and it is set aside no more. It needs the permission setting it aside needed.",
         result: "back",
         refusals: &[
-            DENIED,
+            NO_CLICK,
             INVALID,
             UNAPPROVED,
             MISSING,

@@ -248,14 +248,6 @@ export type Outcome =
   /** The person said no. */
   | "declined";
 
-/** A file of a place outside Tisty. */
-export interface PlacedFile {
-  /** The file, by its path from the place, with /. */
-  readonly file: Inside;
-  /** The place, as places.list names it. Never where it is. */
-  readonly place: string;
-}
-
 /** How a write ended. */
 export interface Settled {
   /** How it ended. */
@@ -294,9 +286,6 @@ export type Thing =
       readonly talk?: never;
       readonly review?: never;
       readonly script?: never;
-      readonly mirror?: never;
-      readonly of?: never;
-      readonly to?: never;
       readonly text?: never;
     }
   /** A task. */
@@ -314,9 +303,6 @@ export type Thing =
       readonly talk?: never;
       readonly review?: never;
       readonly script?: never;
-      readonly mirror?: never;
-      readonly of?: never;
-      readonly to?: never;
       readonly text?: never;
     }
   /** A folder of Tisty. */
@@ -334,9 +320,6 @@ export type Thing =
       readonly talk?: never;
       readonly review?: never;
       readonly script?: never;
-      readonly mirror?: never;
-      readonly of?: never;
-      readonly to?: never;
       readonly text?: never;
     }
   /** A place outside Tisty the person chose, or a file or a folder in it. */
@@ -359,9 +342,6 @@ export type Thing =
       readonly talk?: never;
       readonly review?: never;
       readonly script?: never;
-      readonly mirror?: never;
-      readonly of?: never;
-      readonly to?: never;
       readonly text?: never;
     }
   /** A file kept inside Tisty. */
@@ -380,9 +360,6 @@ export type Thing =
       readonly talk?: never;
       readonly review?: never;
       readonly script?: never;
-      readonly mirror?: never;
-      readonly of?: never;
-      readonly to?: never;
       readonly text?: never;
     }
   /** What the plugin keeps for itself. */
@@ -401,9 +378,6 @@ export type Thing =
       readonly talk?: never;
       readonly review?: never;
       readonly script?: never;
-      readonly mirror?: never;
-      readonly of?: never;
-      readonly to?: never;
       readonly text?: never;
     }
   /** A conversation with an agent. */
@@ -421,9 +395,6 @@ export type Thing =
       readonly own?: never;
       readonly review?: never;
       readonly script?: never;
-      readonly mirror?: never;
-      readonly of?: never;
-      readonly to?: never;
       readonly text?: never;
     }
   /** What waits for the person to decide: what is proposed. */
@@ -441,9 +412,6 @@ export type Thing =
       readonly own?: never;
       readonly talk?: never;
       readonly script?: never;
-      readonly mirror?: never;
-      readonly of?: never;
-      readonly to?: never;
       readonly text?: never;
     }
   /** A script of the plugin's own that the person approved. */
@@ -461,31 +429,6 @@ export type Thing =
       readonly own?: never;
       readonly talk?: never;
       readonly review?: never;
-      readonly mirror?: never;
-      readonly of?: never;
-      readonly to?: never;
-      readonly text?: never;
-    }
-  /** What a mirror would write in one of its files. Only to be read. */
-  | {
-      /** The mirror, by its name. */
-      readonly mirror: string;
-      /** What it would write there: a document, a task or own data. */
-      readonly of: Thing;
-      /** The file. */
-      readonly to: PlacedFile;
-      readonly doc?: never;
-      readonly entry?: never;
-      readonly version?: never;
-      readonly task?: never;
-      readonly folder?: never;
-      readonly file?: never;
-      readonly place?: never;
-      readonly attached?: never;
-      readonly own?: never;
-      readonly talk?: never;
-      readonly review?: never;
-      readonly script?: never;
       readonly text?: never;
     }
   /** Loose words, which are nowhere yet. */
@@ -504,7 +447,4 @@ export type Thing =
       readonly talk?: never;
       readonly review?: never;
       readonly script?: never;
-      readonly mirror?: never;
-      readonly of?: never;
-      readonly to?: never;
     };

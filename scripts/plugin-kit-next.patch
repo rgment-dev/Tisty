@@ -1060,7 +1060,7 @@ index 1414658..99e7f5c 100644
 +  "drafts.drop": SETTLED,
 +  "files.list": NONE,
 +  "files.add": { answer: "done", things: [{ attached: "files/simulated.txt" }], cite: "[simulated.txt](files/simulated.txt)" },
-+  "files.setAside": { answer: "done", aside: "simulated", review: null },
++  "files.setAside": { answer: "done", aside: "simulated" },
 +  "files.putBack": SETTLED,
 +  "files.listAside": NONE,
 +  "history.keep": changed({ doc: "simulated.md", version: "v1" }),

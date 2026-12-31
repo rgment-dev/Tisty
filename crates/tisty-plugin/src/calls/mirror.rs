@@ -44,7 +44,7 @@ pub const FAMILY: Family = Family {
         writes("mirror.run", ANY).ready(),
         writes("mirror.pause", ANY).ready(),
         asks("mirror.drop", ANY).ready(),
-        hears("mirror.shape", ANY),
+        hears("mirror.shape", ANY).ready(),
         asks("files.setAside", BY_PIECES).ready(),
         asks("files.putBack", BY_PIECES).ready(),
         reads("files.listAside", BY_PIECES)
@@ -73,7 +73,7 @@ pub enum MirrorWay {
 pub enum MirrorFrom {
     /// These things.
     Things {
-        /// Each document, folder, file, own data or conversation. A conversation only comes in, and own data only goes out: words as they are, anything else as JSON.
+        /// Documents and own data, together if need be; or one folder of Tisty, by itself; or places given as folders, with files and folders in them, to bring what is there. Own data only goes out: words as they are, anything else as JSON. Any other thing is refused, and so is a version or an entry of one.
         things: Few<Thing, MOST_THINGS>,
     },
     /// Whatever meets a filter.
@@ -207,7 +207,7 @@ pub struct MirrorAsked {
     pub mirror: Maybe<Text<LONGEST_MIRROR>>,
     /// What it keeps in step.
     pub from: MirrorFrom,
-    /// Where, one or several. Left out, what is not a document yet comes to Tisty as one, in the folder the person chooses in the same question. That takes mirror.in alone, and the plugin is not told the folder.
+    /// Where, one or several. Left out, what is not a document yet comes to Tisty as one, in the folder the person chooses in the same question. That takes mirror.in alone, and the plugin is not told the folder. Of the rest only asks.in counts then, with shaped and cut.
     #[serde(default)]
     pub to: Maybe<Few<MirrorTo, MOST_TO>>,
     /// Which way it goes.
@@ -224,7 +224,7 @@ pub struct MirrorAsked {
     /// How a new file is.
     #[serde(default)]
     pub born: Maybe<MirrorBorn>,
-    /// Whether the plugin turns the files into Markdown and back, with mirror.shape. Left out, Tisty does.
+    /// Whether the plugin turns the files into Markdown and back, with mirror.shape. Left out, Tisty does. One that is shaped asks in no way each time, keeps no own data, and says no born, no part, no head and no takes but whole.
     #[serde(default)]
     pub shaped: Maybe<bool>,
     /// Where a long file may be cut. Only with shaped.
@@ -293,7 +293,7 @@ pub struct MirrorsSet {
 pub enum MirrorState {
     /// Both sides say the same.
     InStep,
-    /// The person paused it.
+    /// The person or the plugin paused it, or the person put it away.
     Paused,
     /// Tisty has not written it yet, or the plugin may not know: without docs.read, or with neither mirror.in nor files.read in that place, it is told this whatever is there.
     ToWrite,
@@ -428,7 +428,7 @@ pub struct MirrorList {
     /// One mirror, by its name. Left out, all the plugin keeps.
     #[serde(default)]
     pub mirror: Maybe<Text<LONGEST_MIRROR>>,
-    /// One thing, or a folder for all in it. Left out, all.
+    /// One document, one key of its own data, or a folder of Tisty for all in it. Left out, all.
     #[serde(default)]
     pub of: Maybe<Thing>,
     /// What next said, for the page that follows.
@@ -443,7 +443,7 @@ pub struct MirrorRun {
     /// One mirror, by its name. Left out, all the plugin keeps.
     #[serde(default)]
     pub mirror: Maybe<Text<LONGEST_MIRROR>>,
-    /// One thing alone. Left out, all.
+    /// One document or one key of its own data alone. Left out, all.
     #[serde(default)]
     pub of: Maybe<Thing>,
 }
@@ -467,7 +467,7 @@ pub struct MirrorPause {
     /// One mirror, by its name. Left out, all the plugin keeps.
     #[serde(default)]
     pub mirror: Maybe<Text<LONGEST_MIRROR>>,
-    /// One thing alone. Left out, all.
+    /// One document or one key of its own data alone. Left out, all.
     #[serde(default)]
     pub of: Maybe<Thing>,
     /// One of its places alone. Left out, all.
@@ -486,7 +486,7 @@ pub struct MirrorDrop {
     /// Whether to take its files away too, which Tisty asks the person and keeps a copy of. Left out, they stay as they are.
     #[serde(default)]
     pub remove: Maybe<bool>,
-    /// One thing alone, with the files it left behind. The mirror stays, and that thing is paused in each place it still goes to. Only with remove.
+    /// One document alone, with the files it left behind. The mirror stays, and that thing is paused in each place it still goes to. Only with remove.
     #[serde(default)]
     pub of: Maybe<Thing>,
     /// One of its places alone. The mirror stays, and is paused there. Only with remove.

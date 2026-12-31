@@ -13,7 +13,7 @@ import type { FileSetAside, Settled } from "./types";
 export const FILES_SET_ASIDE = "files.setAside";
 export const FILES_PUT_BACK = "files.putBack";
 
-const KEPT: FileSetAside = { answer: "declined", aside: null, review: null };
+const KEPT: FileSetAside = { answer: "declined", aside: null };
 const LEFT: Settled = { answer: "declined", things: [], print: null, review: null };
 
 const DECLINED = { [FILES_SET_ASIDE]: KEPT, [FILES_PUT_BACK]: LEFT } as const;

@@ -34,7 +34,7 @@ pub struct AsidePart {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct FilesSetAside {
-    /// The file, in a place the person lets the plugin write in.
+    /// The file, in a folder the person gave for good to write in.
     pub of: Thing,
     /// Where the piece is looked for.
     pub part: AsidePart,
@@ -48,10 +48,8 @@ pub struct FilesSetAside {
 pub struct FileSetAside {
     /// How it ended.
     pub answer: Outcome,
-    /// What files.putBack takes to give it back, once done. Null otherwise: when it waits, files.listAside gives it once the person says yes.
+    /// What files.putBack takes to give it back, or null when they said no.
     pub aside: Option<String>,
-    /// What reviews.open takes to show it, while it waits. Null otherwise.
-    pub review: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

@@ -37,6 +37,10 @@ impl Described for MirrorSet {
                 "One of them cannot be kept, and nothing was: a path that leaves its place, a file that would need mirror.obeyed or mirror.runnable, one that takes no such piece, or one Tisty never touches. With a filter, such a file only waits.",
             ),
             (
+                Refused::TooBig,
+                "A file they would bring is larger than Tisty takes, or they say too much to be kept.",
+            ),
+            (
                 Refused::Changed,
                 "One of the mirrors, its place or what the plugin may do changed while the person looked, so nothing was kept.",
             ),
@@ -219,7 +223,7 @@ impl Described for MirrorDrop {
         description: "What it kept in Tisty stays, and so does a file somebody changed since Tisty wrote it. With of or place, the mirror goes on for all the rest, and mirror.pause brings back what was let go.",
         result: "dropped",
         refusals: &[
-            DENIED,
+            NO_CLICK,
             INVALID,
             MISSING,
             (

@@ -42,7 +42,6 @@ const STATES = {
   ready: null,
   missing: "pluginPlacedMissing",
   unset: "pluginPlacedUnset",
-  "not-here": "pluginPlacedNotHere",
   barred: "pluginPlacedBarred",
   moved: "pluginPlacedMoved",
   stopped: "pluginPlacedStopped",
