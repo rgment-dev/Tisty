@@ -266,3 +266,7 @@ pub fn allow(
 #[cfg(test)]
 #[path = "update_test.rs"]
 mod tests;
+
+#[cfg(all(test, tisty_flag = "plugin_api_next"))]
+#[path = "update_agents_test.rs"]
+mod agents_tests;
