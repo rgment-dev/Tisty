@@ -1,5 +1,37 @@
 use super::*;
 
+/// How each kind of private key begins once written, with nothing of the key.
+pub(crate) const KEYS_IN_BINARY: &[(&[u8], &str)] = &[
+    (b"\x30\x77\x02\x01\x01\x04\x20", "EC of 256"),
+    (b"\x30\x81\xa4\x02\x01\x01\x04\x30", "EC of 384"),
+    (b"\x30\x81\xdc\x02\x01\x01\x04\x42", "EC of 521"),
+    (
+        b"\x30\x2e\x02\x01\x00\x30\x05\x06\x03\x2b\x65\x70",
+        "Ed25519",
+    ),
+    (
+        b"\x30\x81\x87\x02\x01\x00\x30\x13\x06\x07\x2a\x86\x48\xce\x3d\x02\x01",
+        "EC in PKCS#8",
+    ),
+    (
+        b"\x30\x82\x04\xbe\x02\x01\x00\x30\x0d\x06\x09\x2a\x86\x48",
+        "RSA in PKCS#8",
+    ),
+    (b"\x30\x82\x01\x3a\x02\x01\x00\x02\x41\x00", "RSA"),
+    (
+        b"\x30\x80\x02\x01\x03\x30\x80\x06\x09",
+        "PKCS#12 with no length told",
+    ),
+    (
+        b"\x30\x82\x05\x35\x30\x5f\x06\x09\x2a\x86\x48\x86\xf7\x0d\x01\x05\x0d\x30",
+        "RSA under a password",
+    ),
+    (
+        b"\x30\x81\xf4\x30\x5f\x06\x09\x2a\x86\x48\x86\xf7\x0d\x01\x05\x0d\x30",
+        "EC under a password",
+    ),
+];
+
 fn wrote(at: &std::path::Path, name: &str, bytes: &[u8]) -> std::path::PathBuf {
     let one = at.join(name);
     std::fs::write(&one, bytes).unwrap();
@@ -443,6 +475,38 @@ fn what_reads_as_a_credential_is_told() {
         1
     );
     assert!(secrets_in(&[0x30, 0x82, 0x0A, 0x00, 0x30, 0x82, 0x09]).is_empty());
+}
+
+#[test]
+fn a_private_key_in_binary_is_told_and_what_is_public_is_not() {
+    for (head, what) in KEYS_IN_BINARY {
+        assert!(a_key_itself(head).is_some(), "{what}");
+        assert_eq!(secrets_in(head).len(), 1, "{what}");
+    }
+    let public: &[(&[u8], &str)] = &[
+        (
+            b"\x30\x82\x01\x22\x30\x0d\x06\x09\x2a\x86\x48\x86\xf7\x0d\x01\x01\x01\x05\x00",
+            "RSA public key",
+        ),
+        (
+            b"\x30\x59\x30\x13\x06\x07\x2a\x86\x48\xce\x3d\x02\x01\x06\x08",
+            "EC public key",
+        ),
+        (
+            b"\x30\x82\x02\xf9\x30\x82\x01\xe1\xa0\x03\x02\x01\x02",
+            "certificate",
+        ),
+        (b"\x30\x45\x02\x20\x2b\xa0\x48\x72\x0e", "signature"),
+        (b"\x30\x81", "cut short"),
+        (b"\x30", "one letter"),
+    ];
+    for (head, what) in public {
+        assert!(a_key_itself(head).is_none(), "{what}");
+    }
+    // A text may begin with the same letters as a key does.
+    let said =
+        secrets_in(b"0w\n0.\nAWS_SECRET_ACCESS_KEY=wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEY\n");
+    assert_eq!(said.len(), 1);
 }
 
 #[test]
