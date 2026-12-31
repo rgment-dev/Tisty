@@ -2,9 +2,9 @@ use serde_json::{Value, json};
 use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::mirror::{MirrorCard, MirrorMay, MirrorState};
 
-use super::super::clashes::may_open;
+use super::super::clashes::{may_open, shown, whose_is};
 use super::super::here::tests::{EVERY, Room, holding, of_docs};
-use super::super::list;
+use super::super::{in_settings, list};
 use super::*;
 
 const KEY: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";
@@ -325,6 +325,22 @@ fn a_plugin_opens_what_its_list_told_it_of_and_a_document_tells_only_its_own() {
     let other = bed.room.doc("Other");
     assert_eq!(bed.on(|table| table.told(&bed.doc)).len(), 1);
     assert_eq!(bed.on(|table| table.told(&other)), []);
+}
+
+#[test]
+fn the_settings_name_every_file_that_waits_and_whose_it_is_and_each_opens() {
+    let bed = first(TWO);
+    bed.room.book.keep(&bed.room.now().1.mirrors()).unwrap();
+    let session = &bed.room.session;
+    let wanted = |_: &Looked| vec![bed.record.clone()];
+    let told = in_settings::told_of(session, &bed.record, wanted).unwrap();
+    assert_eq!((told[0].reviews.len(), told[0].decides), (2, true));
+    for review in &told[0].reviews {
+        assert_eq!(whose_is(session, wanted, review).unwrap(), HERE);
+        assert!(shown(session, wanted, (review, false)).is_ok());
+    }
+    let gone = whose_is(session, wanted, "o-another").unwrap_err();
+    assert_eq!(gone.code, "clashGone");
 }
 
 #[test]

@@ -448,6 +448,8 @@
   "placesFull": "Cette extension a déjà trop d'endroits. Retires-en un dans les Réglages.",
   "pluginMirrorsTitle": "{{name}} veut garder des fichiers à jour avec Tisty",
   "pluginMirrorsAgain": "{{name}} veut changer ce qu'elle garde à jour",
+  "pluginMirrorsDecide_one": "{{count}} fichier attend ta décision.",
+  "pluginMirrorsDecide_other": "{{count}} fichiers attendent ta décision.",
   "pluginMirrorOut": "Ce que tu écris dans Tisty ira dans les fichiers, maintenant et à chaque changement.",
   "pluginMirrorIn": "Ce qu'il y a dans les fichiers viendra dans Tisty, maintenant et à chaque changement.",
   "pluginMirrorBoth": "Ce qui change dans Tisty ira dans les fichiers, et ce qui change dans les fichiers viendra dans Tisty.",

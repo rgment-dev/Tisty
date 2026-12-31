@@ -24,6 +24,7 @@ use crate::plugin_next::live;
 use crate::plugin_next::reviews::deciding::{Looked as Compared, looked as compared};
 use crate::plugins::kept::from_window::only;
 use crate::plugins::kept::placed::standing::on_this_computer;
+use crate::plugins::running::setup::main_or_its_own;
 use crate::{Answer, Refusal, Session};
 
 const NAMED: &str = "o-";
@@ -412,6 +413,31 @@ pub fn may_open(
     }
 }
 
+/// Besides the main window, the one Tisty has for a plugin, and there what waits in a mirror of that plugin alone.
+pub(super) fn may_answer(
+    window: &tauri::WebviewWindow,
+    session: &Mutex<Session>,
+    review: &str,
+) -> Answer<()> {
+    only(window, "main")
+        .or_else(|_| main_or_its_own(window, &whose_is(session, Looked::wanted, review)?))
+}
+
+/// The plugin that keeps the mirror it waits in.
+pub(super) fn whose_is(
+    session: &Mutex<Session>,
+    wanted: impl FnOnce(&Looked) -> Vec<Installed>,
+    review: &str,
+) -> Answer<String> {
+    on_table(session, wanted, |table| {
+        let mut all = table.seen.iter().zip(&table.things);
+        all.find(|(seen, one)| name(one.from, seen) == review)
+            .and_then(|(_, one)| unsigned(one.from))
+            .map(|(by, _, _)| by.plugin)
+            .ok_or_else(|| Refusal::of("clashGone"))
+    })
+}
+
 #[tauri::command(async)]
 pub fn clash_shown(
     window: tauri::WebviewWindow,
@@ -419,7 +445,7 @@ pub fn clash_shown(
     review: String,
     bared: bool,
 ) -> Answer<Shown> {
-    only(&window, "main")?;
+    may_answer(&window, &session, &review)?;
     shown(&session, Looked::wanted, (&review, bared))
 }
 
@@ -447,7 +473,7 @@ pub fn clash_settle(
     seen: Seen,
 ) -> Answer<()> {
     use tauri::Manager;
-    only(&window, "main")?;
+    may_answer(&window, &session, &review)?;
     let tells = settled(&session, Looked::wanted, (&review, keep, &seen))?;
     heard(window.app_handle(), tells);
     Ok(())

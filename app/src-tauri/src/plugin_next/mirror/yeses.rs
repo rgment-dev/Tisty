@@ -14,13 +14,12 @@ use tisty_plugin::package::sha256;
 use tisty_plugin::record::Installed;
 
 use super::clashes::{
-    Asks, Chosen, ClashTold, Kept, Spotted, Table, heard, name, on_table, written,
+    Asks, Chosen, ClashTold, Kept, Spotted, Table, heard, may_answer, name, on_table, written,
 };
 use super::here;
 use super::list::Looked;
 use super::unborn::Becomes;
 use crate::plugin_next::reviews::deciding::{Looked as Compared, lines_seen, looked as compared};
-use crate::plugins::kept::from_window::only;
 use crate::{Answer, Refusal, Session};
 
 /// Every reason, in the order they are told.
@@ -382,7 +381,7 @@ pub fn waiting_let(
     print: String,
 ) -> Answer<()> {
     use tauri::Manager;
-    only(&window, "main")?;
+    may_answer(&window, &session, &review)?;
     let tells = settled(&session, Looked::wanted, (&review, &print))?;
     heard(window.app_handle(), tells);
     Ok(())

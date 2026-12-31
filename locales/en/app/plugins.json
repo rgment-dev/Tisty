@@ -448,6 +448,8 @@
   "placesFull": "This plugin already has too many places. Take one back in Settings.",
   "pluginMirrorsTitle": "{{name}} wants to keep files in step with Tisty",
   "pluginMirrorsAgain": "{{name}} wants to change what it keeps in step",
+  "pluginMirrorsDecide_one": "{{count}} file waits for you to decide.",
+  "pluginMirrorsDecide_other": "{{count}} files wait for you to decide.",
   "pluginMirrorOut": "What you write in Tisty goes to the files, now and each time it changes.",
   "pluginMirrorIn": "What is in the files comes to Tisty, now and each time it changes.",
   "pluginMirrorBoth": "What changes in Tisty goes to the files, and what changes in the files comes to Tisty.",

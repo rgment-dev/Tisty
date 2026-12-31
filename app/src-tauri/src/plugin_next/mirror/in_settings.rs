@@ -8,7 +8,7 @@ use std::sync::Mutex;
 use serde::Serialize;
 use serde_json::json;
 use tisty_core::api::syncing::mirror::{
-    Act, Book, Foreseen, Laid, Of, Pause, Set, Thing as Kept, Union, Ways, Why, foresee,
+    self, Act, Book, Foreseen, Laid, Of, Pause, Set, Thing as Kept, Union, Ways, Why, foresee,
     named as mirror_of, unsigned,
 };
 use tisty_core::event::Whose;
@@ -19,6 +19,7 @@ use tisty_plugin::placed::Places;
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
+use super::clashes;
 use super::here::{Ground, named};
 use super::list::{Looked, Stands, says, stands, stands_there, weight};
 use super::pausing::{self, Who};
@@ -43,6 +44,10 @@ pub struct KeptMirror {
     /// How many of its files stand so, and how many it has.
     pub like: usize,
     pub files: usize,
+    /// What waits for the person to decide, each by what names it to the window.
+    pub reviews: Vec<String>,
+    /// Whether how it stands is told of those.
+    pub decides: bool,
     /// How many are not brought again, as the person took their document away.
     pub let_go: usize,
     /// Who paused all of it, both when both did.
@@ -137,6 +142,10 @@ fn kept(
             (_, [By::Plugin, ..]) => Stood::word("pausedByIt"),
             _ => files.stood(&name),
         };
+        let asked = match paused.is_empty() {
+            true => files.asked(&name),
+            false => Vec::new(),
+        };
         let mut said = says(looked.lang, stood.word);
         if paused.len() > 1 {
             said = format!("{said} {}", says(looked.lang, "pausedByIt"));
@@ -159,6 +168,8 @@ fn kept(
             waits: stood.waits,
             like: stood.like,
             files: stood.files,
+            decides: asked.iter().any(|(_, word)| *word == stood.word),
+            reviews: asked.into_iter().map(|(review, _)| review).collect(),
             let_go: laid.let_go.get(&name).copied().unwrap_or_default(),
             paused,
             parts,
@@ -338,6 +349,15 @@ impl Files<'_> {
             like,
             files: all,
         }
+    }
+
+    /// What waits for the person to decide, by what names it, and the word it stands by.
+    fn asked(&self, name: &str) -> Vec<(String, &'static str)> {
+        let all = self.laid.due.iter().zip(self.seen);
+        all.filter(|(due, _)| due.mirror == name)
+            .filter(|(due, seen)| mirror::waits(seen) || (!due.is_new() && clashes::waits(seen)))
+            .map(|(due, seen)| (clashes::name(due.from(), seen), stands_there(seen).1))
+            .collect()
     }
 
     /// Each with whether it is of one file alone.

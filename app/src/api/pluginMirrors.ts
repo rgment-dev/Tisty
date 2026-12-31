@@ -148,6 +148,10 @@ export interface KeptMirror {
   /** How many files stand as `said`, of all it has. */
   readonly like: number;
   readonly files: number;
+  /** What waits for the person to decide, each by the name its window is asked for with. */
+  readonly reviews: readonly string[];
+  /** `said` is of those. */
+  readonly decides: boolean;
   /** How many are not brought again, as the person took their document away. */
   readonly letGo: number;
   /** Who paused all of it, with nobody when it goes. */

@@ -59,13 +59,15 @@ impl Shore {
             .map_err(|refusal| refusal.code)
     }
 
-    /// What Settings says is paused apart: the name of each.
-    fn left_out(&self) -> Vec<Option<String>> {
+    fn in_settings(&self) -> in_settings::KeptMirror {
         let record = every_way(&whose());
         let told = in_settings::told_of(&self.session, &record, |_| vec![record.clone()]);
-        let [mirror] = &told.unwrap()[..] else {
-            panic!()
-        };
+        told.unwrap().remove(0)
+    }
+
+    /// What Settings says is paused apart: the name of each.
+    fn left_out(&self) -> Vec<Option<String>> {
+        let mirror = self.in_settings();
         let parts = mirror.parts.iter();
         parts
             .map(|one| one.doc.as_ref().unwrap().title.clone())
@@ -91,6 +93,9 @@ fn a_new_file_that_waits_is_shown_whole_and_a_yes_brings_those_very_words() {
         };
         assert_eq!((&card.of, card.state), (&None, MirrorState::Waiting));
         assert!(card.may.contains(&MirrorMay::Review));
+
+        let told = shore.in_settings();
+        assert_eq!((told.reviews, told.decides), (vec![shore.review()], true));
 
         let shown = shore.shown();
         assert_eq!(
@@ -179,6 +184,7 @@ fn a_new_file_left_out_stays_out_until_the_person_lets_it_be_asked_again() {
         }
         assert_eq!(shore.left_out(), [Some("ana/One.md".to_owned())]);
         assert_eq!(shore.cards(EVERY)[0].review, None);
+        assert!(shore.in_settings().reviews.is_empty());
 
         let file = shore.out.join("ana/One.md");
         std::fs::remove_file(&file).unwrap();

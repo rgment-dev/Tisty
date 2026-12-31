@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { clashShown, type WaitingShown } from "../api/clashes";
 import { onTold } from "../api/events";
 import type { Kept } from "../api/pluginKeeping";
 import {
@@ -9,6 +10,8 @@ import {
   pluginMirrorsKept,
 } from "../api/pluginMirrors";
 import { fill, perCount, t } from "../locales";
+import { saidPlainly } from "../refusal";
+import { Opened } from "./ClashNotice";
 import { MIRROR_WAYS, mirrorLimits, namesEach, ownSaid, titled } from "./mirrorWords";
 import PlaceSaid from "./PlaceSaid";
 import PluginMirrorsStuck from "./PluginMirrorsStuck";
@@ -58,13 +61,118 @@ const pausedSaid = (by: KeptPart["by"]) => {
   return by[0] === "person" ? "pluginMirrorsPartMine" : "pluginMirrorsPartIts";
 };
 
+/** The way to what waits for the person, one window after another. Those not seen yet go first the next time. */
+function Decide({
+  reviews,
+  label,
+  className,
+  stands,
+  children,
+}: Readonly<{
+  reviews: readonly string[];
+  label: string;
+  className: string;
+  /** It says how the mirror stands. */
+  stands: boolean;
+  children: ReactNode;
+}>) {
+  const [open, setOpen] = useState<{ shown: WaitingShown; rest: readonly string[] } | null>(null);
+  const [trouble, setTrouble] = useState<string>();
+  const seen = useRef(new Set<string>());
+  const asked = useRef(0);
+  const next = async (all: readonly string[], tells: boolean) => {
+    asked.current += 1;
+    const mine = asked.current;
+    // The one answered goes at once: closed while the next is read, it would come back with it.
+    setOpen(null);
+    let problem: unknown;
+    for (const [nth, review] of all.entries()) {
+      try {
+        const shown = await clashShown(review);
+        if (mine !== asked.current) return;
+        seen.current.add(review);
+        setOpen({ shown, rest: all.slice(nth + 1) });
+        return;
+      } catch (failed) {
+        // One yes may have been for several of them.
+        problem = failed;
+      }
+    }
+    if (tells && problem && mine === asked.current) setTrouble(saidPlainly(problem));
+  };
+  const begin = () => {
+    setTrouble(undefined);
+    const fresh = reviews.filter((one) => !seen.current.has(one));
+    void next([...fresh, ...reviews.filter((one) => seen.current.has(one))], true);
+  };
+  return (
+    <>
+      {reviews.length > 0 ? (
+        <button
+          type="button"
+          aria-label={label}
+          onClick={begin}
+          className={`${className} underline`}
+          data-stands={stands || undefined}
+        >
+          {children}
+        </button>
+      ) : (
+        <span className={className} data-stands={stands || undefined}>
+          {children}
+        </span>
+      )}
+      {trouble && (
+        <span role="alert" className="block text-urgent">
+          {trouble}
+        </span>
+      )}
+      {open && (
+        <Opened
+          key={open.shown.review}
+          shown={open.shown}
+          onDone={() => void next(open.rest, false)}
+          onClose={() => setOpen(null)}
+        />
+      )}
+    </>
+  );
+}
+
+function Stands({ one, names }: Readonly<{ one: KeptMirror; names: string }>) {
+  const { said, waits, like, files, reviews, decides } = one;
+  const some = like < files ? `${fill("pluginMirrorsSome", String(like), String(files))} ` : "";
+  const stands = `${some}${said}`;
+  const colour = waits ? "text-hue-amber" : "text-ink";
+  // What stands worse is told, and what waits is still within reach.
+  const apart = reviews.length > 0 && !decides;
+  const words = apart ? perCount("pluginMirrorsDecide", reviews.length) : stands;
+  return (
+    <>
+      {apart && (
+        <span className={`block ${colour}`} data-stands>
+          {stands}
+        </span>
+      )}
+      <Decide
+        reviews={reviews}
+        label={`${words} ${names}`}
+        className={`block text-left ${apart ? "text-hue-amber" : colour}`}
+        stands={!apart}
+      >
+        {words}
+      </Decide>
+    </>
+  );
+}
+
 interface Acts {
   readonly working: boolean;
   readonly onPause: (what: MirrorPart, paused: boolean) => void;
 }
 
 function Mirror({ one, working, onPause }: Acts & { readonly one: KeptMirror }) {
-  const { mirror, what, said, waits, like, files, letGo, parts } = one;
+  const { mirror, what, letGo, parts } = one;
   const paused = one.paused.length > 0;
   if (!what)
     return (
@@ -92,10 +200,7 @@ function Mirror({ one, working, onPause }: Acts & { readonly one: KeptMirror }) 
           ))}
           <span className="block text-soft">{t(MIRROR_WAYS[what.way])}</span>
           <Which what={what} />
-          <span className={`block ${waits ? "text-hue-amber" : "text-ink"}`} data-stands>
-            {like < files && `${fill("pluginMirrorsSome", String(like), String(files))} `}
-            {said}
-          </span>
+          <Stands one={one} names={names} />
           {letGo > 0 && (
             <span className="block text-soft">{perCount("pluginMirrorsLetGo", letGo)}</span>
           )}
@@ -145,9 +250,18 @@ interface Props extends Acts {
   readonly kept: Kept;
 }
 
+/** The mirrors of one plugin as they were last read, and whether the last look failed. */
+interface Told {
+  readonly of: string;
+  readonly all: readonly KeptMirror[];
+  readonly trouble: boolean;
+}
+
+const none = (of: string): Told => ({ of, all: [], trouble: false });
+
 /** The folders one plugin keeps in step with Tisty, how each stands on this computer, and the person's word over it. */
 export default function PluginMirrorsKept({ id, kept, working, onPause }: Props) {
-  const [all, setAll] = useState<readonly KeptMirror[] | null>([]);
+  const [{ of, all, trouble }, setTold] = useState<Told>(() => none(id));
   useEffect(() => {
     let here = true;
     let asked = 0;
@@ -156,8 +270,12 @@ export default function PluginMirrorsKept({ id, kept, working, onPause }: Props)
       const mine = asked;
       const last = () => here && mine === asked;
       pluginMirrorsKept(id)
-        .then((said) => last() && setAll(said ?? []))
-        .catch(() => last() && setAll(null));
+        .then((said) => last() && setTold({ ...none(id), all: said ?? [] }))
+        // The rows stay, as the person may be deciding in the window of one.
+        .catch(
+          () =>
+            last() && setTold((was) => ({ ...(was.of === id ? was : none(id)), trouble: true })),
+        );
     };
     look();
     const heard = onTold("pluginMirrors", look);
@@ -167,19 +285,20 @@ export default function PluginMirrorsKept({ id, kept, working, onPause }: Props)
     };
   }, [id, kept]);
 
-  if (all?.length === 0) return null;
+  if (all.length === 0 && !trouble) return null;
   return (
     <>
       <Group as="h4" label={t("pluginMirrorsKept")} />
       <PluginMirrorsStuck of={id} />
-      {all === null ? (
+      {trouble && (
         <p role="alert" className="mt-3 text-[11.5px] text-urgent">
           {t("pluginMirrorsKeptTrouble")}
         </p>
-      ) : (
+      )}
+      {all.length > 0 && (
         <ul data-mirrors-kept>
           {all.map((one) => (
-            <Mirror key={one.mirror} one={one} working={working} onPause={onPause} />
+            <Mirror key={`${of} ${one.mirror}`} one={one} working={working} onPause={onPause} />
           ))}
         </ul>
       )}
