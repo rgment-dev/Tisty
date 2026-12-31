@@ -1,5 +1,5 @@
 diff --git a/README.md b/README.md
-index 32f198c..7353343 100644
+index 42dad85..39fa1be 100644
 --- a/README.md
 +++ b/README.md
 @@ -36,14 +36,17 @@ Choose first where the person will find it. Each one goes in `contributes`, in
@@ -24,7 +24,7 @@ index 32f198c..7353343 100644
  
  - **Which task or document is open is told only as a view opens or a command
    runs**, and only when your plugin may read it: a view gets it in `near`, and a
-@@ -163,7 +166,7 @@ changes with none of them open: without it, only an open view hears.
+@@ -162,7 +165,7 @@ changes with none of them open: without it, only an open view hears.
  | :-- | :-- | :-- |
  | the pages | Join the rest, and hold no work of their own | all of them, and `sdk/` |
  | `handlers/` | One file for each thing Tisty asks | `api/`, `core/`, `words/`, `sdk/` |
@@ -33,7 +33,7 @@ index 32f198c..7353343 100644
  | `api/` | The calls to Tisty, by name, and what one needs over time, as a pause or a second try. What the person wrote waits in `unsaved.ts` until Tisty takes it | `core/`, `sdk/` |
  | `core/` | Your rules: a value in, a value out, and nothing of the screen | a library that computes |
  | `words/` | What your pages say, a file for each language | nothing |
-@@ -326,6 +329,20 @@ A shortcut asks `sdk/keys.ts`: `modKey(event)` is Command on a Mac and Ctrl
+@@ -309,6 +312,20 @@ A shortcut asks `sdk/keys.ts`: `modKey(event)` is Command on a Mac and Ctrl
  elsewhere, `letterOf(event)` is its letter on any keyboard, and `onMac()` tells
  which one to write.
  
@@ -54,7 +54,18 @@ index 32f198c..7353343 100644
  When `place` takes out what holds the focus, Windows tells `blur` and macOS does
  not. If you save on `blur`, do nothing while `isPlacing()` is true: the person did
  not leave.
-@@ -544,6 +561,7 @@ These go in your package:
+@@ -458,8 +475,8 @@ every Tisty 1 from then on: nothing is taken out or made narrower before Tisty
+ - `api`, in the manifest, is the version you wrote it for.
+ - `tisty` is the first Tisty it runs on: `>=1.61.0`, with no upper bound. No older
+   one has the API 1.0, and `npm run check` refuses a plugin that asks for one.
+-- What the next major version lets go of keeps working until then. `npm run check`
+-  names what you use of it and what to use instead, and fails nothing for it.
++- A call that a newer one takes the place of keeps working. Once your `api` has the
++  newer one, `npm run check` says which to use instead, and fails nothing for it.
+ - `npm run update` brings the last published version of this folder, whole or not
+   at all, and never an older one. It works from the first version of the API that
+   is published; until then it says so and changes nothing.
+@@ -522,6 +539,7 @@ These go in your package:
  - `words.css`: how what `docs.draw` gives looks, inside an element of class
    `tisty-words`.
  - `draw.ts`: how it draws again without losing the focus.
@@ -127,7 +138,7 @@ index 38a9064..2de7e24 100644
  const TAKES = {
    handlers: ["handlers", "api", "core", "words", "sdk"],
 diff --git a/check.mjs b/check.mjs
-index 26eb6b1..e60d088 100644
+index 26eb6b1..ce169a3 100644
 --- a/check.mjs
 +++ b/check.mjs
 @@ -10,7 +10,8 @@ import { amissIn, sourcesOf, unsaid } from "./deps.mjs";
@@ -136,7 +147,7 @@ index 26eb6b1..e60d088 100644
  import { opened } from "./pages.mjs";
 -import { ADDS, added, misnamed, read, real, tooEarly, unfiled } from "./reading.mjs";
 +import { partly } from "./parts.mjs";
-+import { ADDS, added, behind, carried, filesIn, misnamed, read, real, startsWhole, tooEarly, unfiled } from "./reading.mjs";
++import { ADDS, added, behind, carried, filesIn, isOlder, misnamed, read, real, startsWhole, tooEarly, unfiled } from "./reading.mjs";
  import { RULES } from "./rules.mjs";
  import { besideKinds, idle, KINDS, leftOut, oneWay, tested, testsIn, thin } from "./testing.mjs";
  
@@ -154,7 +165,26 @@ index 26eb6b1..e60d088 100644
      if (Object.hasOwn(SHEETS, id)) {
        const shown = added(told.contributes, "sheets").some((one) => isOwn(told.id, one) === SHEETS[id]);
        if (!shown) spare(`contributes no sheet for a type of ${SHEETS[id] ? "its own" : "another"}: add one to contributes, or take the permission out`);
-@@ -236,6 +237,7 @@ export async function checked(folder, { judge = null, official = false } = {}) {
+@@ -105,12 +106,13 @@ export function unmatched(told, calls) {
+   return wrong;
+ }
+ 
+-/// What the plugin uses that the next major version of Tisty lets go of. It works until then, so it fails nothing.
+-export function leaving(told, calls, { calls: gone = {}, permissions = {} } = RULES.deprecated ?? {}) {
+-  const said = (name, { since, instead }, how) => `${how} ${name}, which goes away in the next major version of Tisty, said since ${since}: use ${instead}`;
++/// What the plugin uses that something newer takes the place of, only where the version it asks for has it. It keeps working, so it fails nothing.
++export function leaving({ api = RULES.api, permissions: asked }, calls, { calls: gone = {}, permissions = {} } = RULES.deprecated ?? {}) {
++  const said = (name, { since, instead }, how) => `${how} ${name}, which keeps working: from the API ${since} on, use ${instead}`;
++  const isReplaced = (all, name) => Object.hasOwn(all, name) && !isOlder(api, all[name].since);
+   return [
+-    ...[...calls].filter((one) => Object.hasOwn(gone, one)).map((one) => said(one, gone[one], "the package calls")),
+-    ...told.permissions.filter(({ id }) => Object.hasOwn(permissions, id)).map(({ id }) => said(id, permissions[id], "manifest.json asks for")),
++    ...[...calls].filter((one) => isReplaced(gone, one)).map((one) => said(one, gone[one], "the package calls")),
++    ...asked.filter(({ id }) => isReplaced(permissions, id)).map(({ id }) => said(id, permissions[id], "manifest.json asks for")),
+   ];
+ }
+ 
+@@ -236,6 +238,7 @@ export async function checked(folder, { judge = null, official = false } = {}) {
    const { told, refused } = judge ? await judge(built) : read(built);
    const taken = judge ? "Tisty takes the package" : "it weighs what it may, and its permissions and pages are there";
    if (!step(taken, [...(judge ? [] : misnamed(id, official)), ...(refused ?? [])])) return { failed, unchecked, warned };
@@ -162,7 +192,7 @@ index 26eb6b1..e60d088 100644
    if (!judge) {
      unchecked.push(UNREAD);
      console.log(`-- not checked: ${UNREAD}`);
-@@ -253,12 +255,15 @@ export async function checked(folder, { judge = null, official = false } = {}) {
+@@ -253,12 +256,15 @@ export async function checked(folder, { judge = null, official = false } = {}) {
    const pages = Object.keys(told.headers).filter((path) => path.endsWith(".html"));
    warned.push(...dead(formsIn(folder, built, pages, maps)));
  
@@ -179,7 +209,7 @@ index 26eb6b1..e60d088 100644
 +  step("it asks for the API that has what it calls", behind({ api: manifest.api }, calls));
    step("it asks for what it uses, and uses what it asks for", unmatched(told, calls));
 -  warned.push(...leaving(told, calls));
-+  warned.push(...leaving(told, calls), ...partly({ ...told, awake: manifest.awake === true }, files, named));
++  warned.push(...leaving({ ...told, api: manifest.api }, calls), ...partly({ ...told, awake: manifest.awake === true }, files, named));
    console.log("     A method whose name is put together while it runs is not seen here. This checks quality; what protects a person is Tisty, which refuses every call without its permission.");
  
    warned.push(...besideKinds(folder));
@@ -905,7 +935,7 @@ index 0000000..94734c9
 +  return { pages, strays };
 +}
 diff --git a/reading.mjs b/reading.mjs
-index 4c75fde..ec78b3a 100644
+index 4c75fde..5473d18 100644
 --- a/reading.mjs
 +++ b/reading.mjs
 @@ -7,6 +7,9 @@ export const ADDS = { "ui.commands": "commands", "ui.views": "views", "ui.bars":
@@ -1010,7 +1040,7 @@ index 4c75fde..ec78b3a 100644
    return [`manifest.json says "${tisty}" as its tisty, and the first that has the API ${api} is ${first}: an older one would install the plugin and lack its calls, so say ">=${first}"`];
  }
  
-+const isOlder = (api, since) => {
++export const isOlder = (api, since) => {
 +  const [asked, first] = [api, since].map((one) => String(one).split(".").map(Number));
 +  return asked[0] < first[0] || (asked[0] === first[0] && asked[1] < first[1]);
 +};
