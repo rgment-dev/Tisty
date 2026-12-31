@@ -147,6 +147,10 @@
         {
           "since": "1.1.0",
           "said": "With `kind: \"docs\"`, `items` comes empty and `more` is `true` when a folder changed, something was archived or restored, or more than 200 documents changed: read again what you show."
+        },
+        {
+          "since": "1.1.0",
+          "said": "`events.hear` also accepts `\"event\": \"reviews\"`, with `reviews.propose` or `reviews.read`. The notice has `kind: \"reviews\"` when what `reviews.list` returns changes: `items` comes empty and `more` is `true`, so call it again."
         }
       ],
       "params": {
@@ -768,7 +772,11 @@
     "CardThing": {
       "is": "Kind of item a card refers to.",
       "values": {
-        "agent-place": "A file of a document in the agents folder, identified by the `path` that `agents.get` returns."
+        "agent-place": "A file of a document in the agents folder, identified by the `path` that `agents.get` returns.",
+        "place": {
+          "since": "1.1.0",
+          "said": "A file or a folder in a place outside Tisty that the person chose for the plugin. `place` names the place, and `path` says where in it."
+        }
       }
     },
     "CardCopyPathArgs": {

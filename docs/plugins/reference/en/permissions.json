@@ -109,5 +109,37 @@
   "files.add": {
     "since": "1.1.0",
     "said": "Keep files inside Tisty."
+  },
+  "activity.read": {
+    "since": "1.1.0",
+    "said": "Know how often documents, tasks and the plugin's scripts were changed, read or run, and by whom. It reaches only what the plugin can already read."
+  },
+  "history.read": {
+    "since": "1.1.0",
+    "said": "Read the versions of documents, including what was deleted from them, and the versions Tisty keeps of files in the folders the person chose."
+  },
+  "history.keep": {
+    "since": "1.1.0",
+    "said": "Keep a version of a document or of a file in a chosen folder, to go back to it later."
+  },
+  "history.restore": {
+    "since": "1.1.0",
+    "said": "Propose going back to an earlier version. The person sees the differences and decides."
+  },
+  "reviews.read": {
+    "since": "1.1.0",
+    "said": "See and open what waits for the person's decision, within what the plugin can read."
+  },
+  "reviews.propose": {
+    "since": "1.1.0",
+    "said": "Propose changes to documents, and new documents. Nothing is written unless the person accepts."
+  },
+  "secrets.pass": {
+    "since": "1.1.0",
+    "said": "Let the person decide whether the passwords and keys in the files the plugin reads arrive covered, are left out or arrive as they are. By itself it uncovers none."
+  },
+  "sends.confirmed": {
+    "since": "1.1.0",
+    "said": "Keep sending things out after talking with one of the person's agents. The person sees and allows each one; without this permission, such a plugin sends nothing out."
   }
 }

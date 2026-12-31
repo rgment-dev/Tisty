@@ -109,5 +109,37 @@
   "files.add": {
     "since": "1.1.0",
     "said": "Guardar archivos dentro de Tisty."
+  },
+  "activity.read": {
+    "since": "1.1.0",
+    "said": "Saber cuántas veces se cambiaron, leyeron o ejecutaron los documentos, las tareas y los scripts del plugin, y quién lo hizo. Solo llega a lo que el plugin ya puede leer."
+  },
+  "history.read": {
+    "since": "1.1.0",
+    "said": "Leer las versiones de los documentos, incluido lo que se borró de ellos, y las versiones que Tisty guarda de los archivos de las carpetas que eligió la persona."
+  },
+  "history.keep": {
+    "since": "1.1.0",
+    "said": "Guardar una versión de un documento o de un archivo de una carpeta elegida, para volver a ella más adelante."
+  },
+  "history.restore": {
+    "since": "1.1.0",
+    "said": "Proponer volver a una versión anterior. La persona ve las diferencias y decide."
+  },
+  "reviews.read": {
+    "since": "1.1.0",
+    "said": "Ver y abrir lo que espera una decisión de la persona, dentro de lo que el plugin puede leer."
+  },
+  "reviews.propose": {
+    "since": "1.1.0",
+    "said": "Proponer cambios en documentos, y documentos nuevos. No se escribe nada si la persona no lo acepta."
+  },
+  "secrets.pass": {
+    "since": "1.1.0",
+    "said": "Dejar que la persona decida si las contraseñas y claves de los archivos que lee el plugin llegan tapadas, se dejan fuera o llegan tal cual. Por sí solo no descubre ninguna."
+  },
+  "sends.confirmed": {
+    "since": "1.1.0",
+    "said": "Seguir enviando cosas fuera después de hablar con un agente de la persona. La persona ve y autoriza cada envío; sin este permiso, un plugin así no envía nada fuera."
   }
 }
