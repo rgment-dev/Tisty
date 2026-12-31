@@ -30,6 +30,7 @@ impl<'a> Drafts<'a> {
         }
     }
 
+    #[cfg(tisty_flag = "plugin_api_next")]
     pub const fn state(&self) -> &State {
         &self.state
     }
