@@ -1,8 +1,13 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
+use tisty_plugin::calls::files::{PlaceKind, PlaceUse};
+use tisty_plugin::placed::Placed;
+
 use super::readers::{Reader, Way};
 use super::*;
+use crate::plugins::kept::placed::{lasting as lasting_places, taken_away};
+use crate::plugins::running::placed::given;
 
 const LONG: Duration = Duration::from_secs(10);
 
@@ -691,4 +696,89 @@ fn a_review_says_nothing_of_what_it_did_not_list_unless_it_is_of_the_whole_place
         assert_eq!(files, THINGS_SHOWN);
         assert_eq!(kept.len() > files, lasts);
     }
+}
+
+fn gives(lab: &Lab, uses: &[PlaceUse], at: &str) -> Result<Vec<Placed>, Refused> {
+    let notes = Placed {
+        id: "notes".to_owned(),
+        title: "Notes".to_owned(),
+        kind: PlaceKind::Folder,
+        uses: uses.to_vec(),
+        at: at.into(),
+        real: at.into(),
+        suggested: None,
+        distro: None,
+        endings: Vec::new(),
+    };
+    given(lab.private.path(), &who().id, vec![notes], || Ok(()))
+}
+
+fn take_back(lab: &Lab) {
+    taken_away(lab.private.path(), &who().id, "notes").unwrap();
+}
+
+fn of_notes() -> Source {
+    folder(&kept::source_of("notes"))
+}
+
+#[test]
+fn a_folder_given_again_starts_with_nothing_said_about_its_passwords() {
+    let lab = Lab::new();
+    gives(&lab, &[PlaceUse::Read], "notes").unwrap();
+    lab.one("a", &folder("another"), &lasting(Word::LeftOut));
+    lab.one("a b", &of_notes(), &lasting(Word::AsIs));
+    assert_eq!(lab.kept().len(), 2);
+    take_back(&lab);
+
+    gives(&lab, &[PlaceUse::Read], "notes").unwrap();
+    let left: Vec<_> = lab.kept().into_iter().map(|one| one.place).collect();
+    assert_eq!(left, ["another"]);
+}
+
+#[test]
+fn a_folder_given_again_forgets_what_was_answered_once_it_was_taken_back() {
+    let lab = Lab::new();
+    gives(&lab, &[PlaceUse::Read], "notes").unwrap();
+    lab.one("a", &of_notes(), &|_| {
+        take_back(&lab);
+        kept::let_go(lab.private.path(), &who().id, &of_notes().place, None).unwrap();
+        (Word::AsIs, true)
+    });
+    assert_eq!(lab.kept().len(), 1);
+
+    gives(&lab, &[PlaceUse::Read], "notes").unwrap();
+    assert!(lab.kept().is_empty());
+}
+
+#[test]
+fn another_folder_under_the_same_name_starts_with_nothing_said_about_its_passwords() {
+    let lab = Lab::new();
+    gives(&lab, &[PlaceUse::Read], "notes").unwrap();
+    lab.one("a", &of_notes(), &lasting(Word::AsIs));
+    gives(&lab, &[PlaceUse::Read], "elsewhere").unwrap();
+    assert!(lab.kept().is_empty());
+}
+
+#[test]
+fn a_folder_that_may_do_more_keeps_what_was_said_about_its_passwords() {
+    let lab = Lab::new();
+    gives(&lab, &[PlaceUse::Read], "notes").unwrap();
+    lab.one("a", &of_notes(), &lasting(Word::AsIs));
+    let now = gives(&lab, &[PlaceUse::Out], "notes").unwrap();
+    assert_eq!(now[0].uses, [PlaceUse::Out, PlaceUse::Read]);
+    assert_eq!(lab.kept().len(), 1);
+}
+
+#[test]
+fn a_folder_is_not_given_when_what_was_said_about_its_passwords_cannot_be_cleared() {
+    let lab = Lab::new();
+    let paths = tisty_core::Paths::new("data", "config");
+    let private = paths.private();
+    let said = paths.plugin_passing();
+    let said = lab.private.path().join(said.strip_prefix(private).unwrap());
+    std::fs::create_dir_all(said.join(format!("{}.json", who().id))).unwrap();
+    let refused = gives(&lab, &[PlaceUse::Read], "notes");
+    assert_eq!(refused.unwrap_err(), Refused::Failed);
+    let places = lasting_places(lab.private.path(), &who().id).unwrap();
+    assert!(places.get("notes").is_none());
 }

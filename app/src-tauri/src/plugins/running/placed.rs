@@ -6,7 +6,7 @@ use serde::Serialize;
 use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::files::{PlaceCard, PlaceState, PlaceUse};
 use tisty_plugin::calls::things::Inside;
-use tisty_plugin::placed::Placed;
+use tisty_plugin::placed::{Placed, Places};
 use tisty_plugin::watching::PLACES;
 
 use crate::plugin_mirroring::{Wake, wake};
@@ -60,9 +60,7 @@ pub fn plugin_placed_yes(
         // Asked before the lock, which the window's thread takes: the answer may wait for the disk.
         still().and_then(|()| placing.keep_once(&id, &asked, chosen))
     } else {
-        changed(&private, &id, |all| {
-            still().and_then(|()| kept(all, chosen))
-        })
+        given(&private, &id, chosen, still)
     }
     .map_err(told)?;
     // What waited for a folder goes to it now.
@@ -79,6 +77,32 @@ pub fn plugin_placed_yes(
             .collect()
     })
     .ok_or_else(|| Refusal::of("unwritable"))
+}
+
+/// Keeps for good the places the person said yes to, while it still stands.
+pub(crate) fn given(
+    private: &Path,
+    id: &str,
+    chosen: Vec<Placed>,
+    still: impl FnOnce() -> Result<(), Refused>,
+) -> Result<Vec<Placed>, Refused> {
+    changed(private, id, |all| {
+        still()?;
+        let before = all.clone();
+        let now = kept(all, chosen)?;
+        for one in now.iter().filter(|one| !had(&before, one)) {
+            // What was said when it was given another time does not come back with it.
+            passed::let_go(private, id, &passed::source_of(&one.id), None)
+                .map_err(|_| Refused::Failed)?;
+        }
+        Ok(now)
+    })
+}
+
+fn had(before: &Places, one: &Placed) -> bool {
+    before
+        .get(&one.id)
+        .is_some_and(|old| old.real == one.real && old.distro == one.distro && old.kind == one.kind)
 }
 
 fn pointed(
