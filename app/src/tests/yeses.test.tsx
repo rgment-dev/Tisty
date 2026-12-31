@@ -153,7 +153,7 @@ describe("what waits for a yes", () => {
     ])
       expect(said()).toContain(words);
     const compared = [...dialog().querySelectorAll("pre > span.block")];
-    expect(compared.map((line) => line.classList.contains("bg-hue-amber/15"))).toStrictEqual([
+    expect(compared.map((line) => line.classList.contains("bg-hue-amber/10"))).toStrictEqual([
       false,
       true,
       true,
