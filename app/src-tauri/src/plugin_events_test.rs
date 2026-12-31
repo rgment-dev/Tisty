@@ -592,24 +592,17 @@ mod named {
     fn who_watches_is_woken_by_a_page_that_goes_with_a_document_it_never_read() {
         let mut state = State::default();
         let (book, page) = (Ulid::generate(), Ulid::generate());
-        let private = Said {
-            title: "Diary".into(),
-            kinds: Some(vec!["diary".to_owned()]),
-            ..Said::default()
-        };
-        for (id, page_of, said) in [
-            (book, None, private),
-            (page, Some(book), Said::of("Words\n")),
-        ] {
+        for (id, page_of) in [(book, None), (page, Some(book))] {
             let d = DocAdd {
                 file: format!("dev_a-{id}"),
                 order: "a0".into(),
                 page_of,
-                said: Some(said),
+                said: Some(Said::of("Words\n")),
                 ..DocAdd::default()
             };
             apply(&mut state, 2, Op::DocAdd { id, d });
         }
+        state.docs.get_mut(&book).unwrap().brainstorm = true;
         let locked = shut(&state, book);
         let record = reads("1.1.0", Reach::Everything);
         let written = of(&[book], &[]);
