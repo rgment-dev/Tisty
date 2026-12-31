@@ -112,6 +112,8 @@ pub(super) fn answered(
     };
     narrowed(&mut new, &marked.within, state)?;
     record.granted.append(&mut new.granted);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let record = crate::plugins::door::taken_back::widening_nothing(state, &was, record);
     Ok(record)
 }
 

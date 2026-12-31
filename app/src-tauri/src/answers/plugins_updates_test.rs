@@ -493,3 +493,37 @@ fn another_package_with_no_signature_begins_with_none_of_the_agents() {
         assert_eq!(has(), left, "{was:?} {by:?}");
     }
 }
+
+#[cfg(all(tisty_flag = "community_plugins", tisty_flag = "plugin_api_next"))]
+#[test]
+fn a_version_that_no_longer_reads_reaches_no_further_than_when_it_did() {
+    let next = |version: &str, permissions: &[String]| {
+        let folder = package_at(version, "Ana", permissions);
+        let at = folder.path().join("manifest.json");
+        let text = std::fs::read_to_string(&at).unwrap();
+        let text = text.replace(r#""api":"1.0.0""#, r#""api":"1.1.0""#);
+        std::fs::write(at, text).unwrap();
+        folder
+    };
+    let world = World::with(&[perm("docs.read", false)]);
+    let work = ulid::Ulid::generate();
+    let mut record = world.record();
+    record.granted[0].within = Some(work.to_string());
+    recorded(&world.cache(), record).unwrap();
+    let goes = |folder: &tempfile::TempDir, taken: &[&str]| {
+        let (_, judged) = looked_at(folder.path(), true, &world.cache());
+        world
+            .update(&judged.unwrap(), &answers(taken, true))
+            .unwrap();
+        world.record().granted
+    };
+    let propose = perm("reviews.propose", false);
+    let both = next("1.1.0", &[perm("docs.read", false), propose.clone()]);
+    let key = key_of("reviews.propose", &Reach::Everything);
+    let given = goes(&both, &[&key]);
+    assert_eq!((given.len(), &given[1].within), (2, &None));
+
+    let left = goes(&next("1.2.0", &[propose]), &[]);
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].within, Some(work.to_string()));
+}

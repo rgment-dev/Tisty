@@ -1192,14 +1192,16 @@ fn switched(
         }
         return Ok(record);
     }
-    let before = record.granted.len();
+    let before = record.clone();
     record
         .granted
         .retain(|one| key_of(&one.id, &one.reach) != key);
-    match record.granted.len() == before {
-        true => Err(Refusal::of("notOffered")),
-        false => Ok(record),
+    if record.granted.len() == before.granted.len() {
+        return Err(Refusal::of("notOffered"));
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let record = crate::plugins::door::taken_back::widening_nothing(state, &before, record);
+    Ok(record)
 }
 
 #[tauri::command(async)]
