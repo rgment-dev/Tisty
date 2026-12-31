@@ -71,7 +71,7 @@
   "pluginRemoveProposed_other": "Elle a {{count}} propositions qui attendent ta décision. Elles ne sont pas supprimées, mais ensuite tu pourras seulement les écarter : si tu en veux une, décide avant de supprimer.",
   "pluginRemoveByHand": "Ce qu'elle a enregistré quand tu l'as installée depuis un fichier ({{name}}) n'est pas supprimé. Tu peux le supprimer avant, dans « Ce qu'elle a enregistré ».",
   "pluginLeft": "Textes des extensions que tu as désinstallées",
-  "pluginLeftWhy": "Ils n'ont jamais été enregistrés dans un document. Ils restent sur cet ordinateur jusqu'à ce que tu les supprimes.",
+  "pluginLeftWhy": "Ils n'ont jamais été enregistrés dans un document. Ils restent sur cet ordinateur jusqu'à ce que tu les supprimes ou que leur document soit supprimé pour de bon.",
   "pluginLeftNew": "Une nouvelle entrée",
   "pluginLeftNoDoc": "Un document qui n'est plus là",
   "pluginLeftSee": "Afficher",

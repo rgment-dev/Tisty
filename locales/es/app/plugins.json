@@ -71,7 +71,7 @@
   "pluginRemoveProposed_other": "Tiene {{count}} propuestas que no has decidido. No se borran, pero después solo podrás descartarlas: si quieres alguna, decide antes de eliminar.",
   "pluginRemoveByHand": "Lo que guardó cuando lo instalaste desde un archivo ({{name}}) no se borra. Puedes borrarlo antes, en «Lo que guardó».",
   "pluginLeft": "Textos de complementos que eliminaste",
-  "pluginLeftWhy": "No llegaron a guardarse en un documento. Se quedan en este equipo hasta que los borres.",
+  "pluginLeftWhy": "No llegaron a guardarse en un documento. Se quedan en este equipo hasta que los borres o su documento se borre para siempre.",
   "pluginLeftNew": "Una entrada nueva",
   "pluginLeftNoDoc": "Un documento que ya no está",
   "pluginLeftSee": "Ver",
