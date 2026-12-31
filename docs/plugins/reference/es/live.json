@@ -1,0 +1,92 @@
+{
+  "calls": {
+    "live.watch": {
+      "since": "1.1.0",
+      "does": "Pide algo que Tisty tiene y avisa cuando cambia.",
+      "notes": [
+        "Sirve con llamadas que leen lo que Tisty ya conoce, como `tasks.list`, `docs.list` o `store.getAll`, y requiere el permiso de esa llamada. Una llamada que no se puede observar responde `unfit`: ni la red ni un programa se pueden.",
+        "`live.changed` trae la respuesta la primera vez y después de cada cambio, con todas las páginas juntas. Si sigue igual, no llega nada.",
+        "La observación termina cuando se cierra la página. Una página observa hasta 16 cosas, y el plugin completo hasta 64."
+      ],
+      "params": {
+        "method": "Nombre de la llamada que se observa, como `tasks.list`.",
+        "args": "Lo que le enviarías a esa llamada, sin `after`."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso de esa llamada.",
+        "invalid": "Lo que envías no es lo que recibe esa llamada. `data.field` lo nombra.",
+        "missing": "Lo que indica no existe o está fuera del alcance del plugin.",
+        "unfit": "Esa llamada no se puede observar.",
+        "too-big": "Lo que envías pasa el límite.",
+        "full": "Hay demasiadas observaciones."
+      }
+    },
+    "live.changed": {
+      "since": "1.1.0",
+      "does": "Trae lo que tu plugin observa, la primera vez y cuando cambia.",
+      "notes": [
+        "Mientras tu página no responda uno, los cambios siguientes se avisan juntos."
+      ],
+      "params": {
+        "watch": "Qué observación es, con el nombre que dio `live.watch`.",
+        "kind": "Qué viene con el aviso.",
+        "value": "Lo que responde ahora la llamada, con todas las páginas. Con `more`, solo los elementos nuevos o cambiados. Con `over`, `null`."
+      }
+    },
+    "live.drop": {
+      "since": "1.1.0",
+      "does": "Deja de observar.",
+      "notes": [
+        "Soltar una observación que ya terminó no es un error."
+      ],
+      "params": {
+        "watch": "La observación, con el nombre que dio `live.watch`."
+      },
+      "errors": {
+        "invalid": "Un parámetro falta, sobra o no está bien formado."
+      }
+    }
+  },
+  "types": {
+    "LiveWatchArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `live.watch`.",
+      "fields": {
+        "method": "Nombre de la llamada que se observa.",
+        "args": "Lo que se le envía."
+      }
+    },
+    "Watching": {
+      "since": "1.1.0",
+      "is": "Lo que tu plugin observa desde ahora.",
+      "fields": {
+        "watch": "Su nombre, que `live.changed` dice cada vez."
+      }
+    },
+    "LiveChangedArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `live.changed`.",
+      "fields": {
+        "watch": "Qué observación es.",
+        "kind": "Qué viene con el aviso.",
+        "value": "Lo que responde la llamada."
+      }
+    },
+    "LiveKind": {
+      "since": "1.1.0",
+      "is": "Qué viene con un cambio.",
+      "values": {
+        "whole": "La respuesta completa, en lugar de la anterior.",
+        "more": "Solo los elementos nuevos o cambiados, de algo que nunca pierde ni mueve uno. El que tiene un identificador que ya tienes ocupa su lugar.",
+        "over": "Nada más: ya no se puede leer. No hace falta que la sueltes."
+      }
+    },
+    "LiveDropArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `live.drop`.",
+      "fields": {
+        "watch": "La observación que se termina."
+      }
+    }
+  }
+}

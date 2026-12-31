@@ -1,0 +1,49 @@
+{
+  "calls": {
+    "store.getAll": {
+      "since": "1.1.0",
+      "does": "Lee lo que tu plugin guarda, con aquello de lo que cuelga cada cosa.",
+      "notes": [
+        "Un mismo nombre en todas las tareas donde se guardó, o todo lo que haya, por páginas.",
+        "Lo que cuelga de algo que tu plugin no puede leer, o que está en la papelera, se omite como si no estuviera.",
+        "Con solo `store.synced`, recibes solo lo que se sincroniza."
+      ],
+      "params": {
+        "key": "Solo lo guardado con este nombre, cuelgue de lo que cuelgue. Si lo omites, todo.",
+        "after": "Valor de `next` de la página anterior. Si lo omites, empieza por el principio."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso.",
+        "invalid": "Un parámetro falta, sobra o no está bien formado."
+      }
+    }
+  },
+  "types": {
+    "StoreGetAllArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `store.getAll`.",
+      "fields": {
+        "key": "Nombre que se lee.",
+        "after": "Valor de `next` de la página anterior."
+      }
+    },
+    "ListOfStoreCard": {
+      "since": "1.1.0",
+      "is": "Una página de lo que guarda tu plugin.",
+      "fields": {
+        "items": "Lo que guarda.",
+        "next": "Valor para la página siguiente, o `null` al final."
+      }
+    },
+    "StoreCard": {
+      "since": "1.1.0",
+      "is": "Algo que tu plugin guarda, con su nombre y su lugar.",
+      "fields": {
+        "key": "Nombre con que se guardó.",
+        "of": "De qué cuelga, o `null` cuando no cuelga de nada.",
+        "value": "Lo que se guardó.",
+        "synced": "Si va a los demás equipos de la persona."
+      }
+    }
+  }
+}

@@ -10,6 +10,10 @@
   "links.read": "Leer cómo se conectan las tareas, los documentos, las etiquetas y los archivos.",
   "events.hear": "Recibir un aviso cuando cambian las tareas, los documentos, los enlaces o la sincronización.",
   "store.own": "Guardar datos propios en el equipo.",
+  "store.synced": {
+    "since": "1.1.0",
+    "said": "Guardar los datos del plugin también en los demás equipos de la persona."
+  },
   "settings.own": "Mostrar ajustes en Tisty y leer lo que eligió la persona.",
   "libraries.bundled": "Incluir librerías de terceros en el paquete.",
   "ui.commands": "Agregar comandos a la paleta de acciones.",
@@ -41,6 +45,10 @@
   "agents.import": "Abrir la ventana donde la persona elige qué archivos de sus agentes incorpora a Tisty.",
   "agents.sessions": "Saber qué agentes trabajaron en una tarea.",
   "processes.run": "Ejecutar un script en el equipo. La persona lo lee y lo confirma cada vez.",
+  "processes.keep": {
+    "since": "1.1.0",
+    "said": "Dejar scripts aprobados que otros programas pueden ejecutar. La persona los lee antes de aprobarlos."
+  },
   "platform.wsl": "Usar las distribuciones de Linux instaladas en WSL.",
   "tasks.change": {
     "since": "1.1.0",
