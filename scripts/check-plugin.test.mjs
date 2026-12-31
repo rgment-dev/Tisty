@@ -2553,6 +2553,49 @@ document.body.append(old, well);`;
       assert.deepEqual(await told(), ["ended"]);
     }));
 
+  await t.test("warns of a required permission that only a part uses, and only where it is sure", async () => {
+    const { ended: endedNext, partly } = await its("check.mjs");
+    const opening = { "tasks.list": ["tasks.read"], "docs.get": ["docs.read", "docs.private"], "store.get": ["store.own"] };
+    const loads = (script) => `<!doctype html><script type="module" src="./${script}"></script>`;
+    const parts = { "index.html": loads("index.js"), "index.js": 'import"./shared.js";', "view.html": loads("view.js"), "view.js": 'import{call as c}from"./shared.js";c("tasks.list");', "shared.js": "export const call = (name) => name;" };
+    const said = (files, { required = ["ui.commands", "tasks.read"], optional = ["ui.views"], contributes = {} } = {}) => {
+      const permissions = [...required.map((id) => ({ id, required: true })), ...optional.map((id) => ({ id, required: false }))];
+      const all = { ...parts, ...files };
+      const shows = { ...NONE, commands: [COMMAND], views: [{ id: "open", entry: "view.html" }], ...contributes };
+      return partly({ id: "demo-plugin", entries: Object.keys(all).filter((one) => one.endsWith(".html")), permissions, methods: opening, contributes: shows }, new Map(Object.entries(all)));
+    };
+    const warning = 'manifest.json requires tasks.read, and only view.html uses it: with "required": false, who says no loses that part and nothing more';
+    assert.deepEqual(said({}), [warning]);
+    assert.equal(endedNext({ failed: [], unchecked: [], warned: said({}) }).code, 0);
+
+    const unsaid = {
+      "every page uses it": { "index.js": 'call("tasks.list");' },
+      "a shared script uses it": { "shared.js": 'export const call = () => ask("tasks.list");' },
+      "another page loads a script later": { "index.js": "import(name);" },
+      "another page names a script it does not load": { "index.js": 'add("later.js");', "later.js": "" },
+      "another page loads what is not there": { "index.js": 'import"./gone.js";' },
+      "another page puts a name together": { "index.js": "call(`tasks.${what}`);" },
+      "a script of no page uses it": { "worker.js": 'call("tasks.list");' },
+    };
+    for (const [why, files] of Object.entries(unsaid)) assert.deepEqual(said(files), [], why);
+    assert.deepEqual(said({}, { required: ["tasks.read"], optional: ["ui.views", "links.read"] }), [], "it opens other than by its calls");
+    assert.deepEqual(said({}, { required: ["ui.views", "tasks.read"], optional: ["ui.commands"] }), [], "the part is required itself");
+    assert.deepEqual(said({ "view.js": 'call("docs.get");' }, { required: ["docs.private"], optional: ["ui.views", "docs.read"] }), [], "another permission opens the same call");
+    assert.deepEqual(said({ "index.html": "", "view.js": 'call("tasks.list"); import(name);' }), [warning], "what it loads later takes nothing from what it already uses");
+  });
+
+  await t.test("warns of two required permissions that each only show their own part", async () => {
+    const { partly } = await its("check.mjs");
+    const said = (required, optional = [], contributes = {}) =>
+      partly({ id: "demo-plugin", entries: ["view.html"], permissions: [...required.map((id) => ({ id, required: true })), ...optional.map((id) => ({ id, required: false }))], methods: {}, contributes: { ...NONE, ...contributes } }, new Map([["view.html", ""]]));
+    const [warned, ...rest] = said(["ui.views", "ui.trees"]);
+    assert.match(warned, /^manifest\.json requires ui\.views and ui\.trees, and each only shows its own part: with "required": false/);
+    assert.deepEqual(rest, []);
+    assert.deepEqual(said(["ui.views"], ["ui.trees"]), []);
+    assert.deepEqual(said(["ui.blocks", "ui.bars"]), []);
+    assert.deepEqual(said(["ui.views", "ui.commands"], [], { bars: [{ id: "add", where: "doc", command: "add" }] }), []);
+  });
+
   await t.test("takes a reminder for a notice, and any other change of a task for none", async () => {
     const { answering: asked } = await its("simulated.mjs");
     const told = { ...FULL, methods: { "tasks.update": ["tasks.change"] }, permissions: ["tasks.change", "notices.show"].map((id) => ({ id })) };
