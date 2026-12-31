@@ -296,20 +296,10 @@ impl Setting {
 }
 
 // What no longer fits the schema, or names a folder or a list gone since, reads as its default.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Chosen(BTreeMap<String, Value>);
 
 impl Chosen {
-    pub fn read(bytes: &[u8]) -> Self {
-        serde_json::from_slice::<BTreeMap<String, Value>>(bytes)
-            .map(Self)
-            .unwrap_or_default()
-    }
-
-    pub fn written(&self) -> Vec<u8> {
-        serde_json::to_vec(&self.0).unwrap_or_default()
-    }
-
     pub fn held(&self, settings: &[Setting], here: &Here<'_>) -> Map<String, Value> {
         settings
             .iter()
