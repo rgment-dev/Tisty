@@ -1122,10 +1122,15 @@ fn finished(
         Planned::LinkedPropose(asked) => {
             json(&proposed::look(words.ok_or(Refused::Failed)?, asked)?)
         }
-        Planned::Process(asked) => json(&process::look(
-            words.ok_or(Refused::Failed)?.record(),
-            asked,
-        )?),
+        Planned::Process(asked) => {
+            let record = words.ok_or(Refused::Failed)?.record();
+            #[cfg(tisty_flag = "plugin_api_next")]
+            let asked = {
+                let paths = brain.ok_or(Refused::Failed)?;
+                crate::plugin_next::running::placed(asked, record, &paths.private())?
+            };
+            json(&process::look(record, asked)?)
+        }
         Planned::LinkedTogether(all) => {
             let words = words.ok_or(Refused::Failed)?;
             let files = proposed::look_together(words, all, stopped)?;

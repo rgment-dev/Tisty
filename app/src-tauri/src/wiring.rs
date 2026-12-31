@@ -4,6 +4,8 @@ mod copilot_homes;
 mod files;
 pub(crate) mod found_hooks;
 mod gemini_extension;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod hook_calls;
 mod hook_clients;
 mod hooked;
 pub(crate) mod hooks;
@@ -256,6 +258,12 @@ pub fn distro_home(name: &str) -> Option<DistroHome> {
 
 pub fn running_distros() -> Vec<String> {
     Current.running()
+}
+
+/// Starts a distro, for what the person said yes to in it.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn distro_starts(name: &str) -> bool {
+    Current.starts(name)
 }
 
 pub fn hooks_place(named: Option<&str>) -> Result<Place, Stuck> {

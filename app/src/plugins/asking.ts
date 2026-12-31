@@ -15,7 +15,7 @@ import type { MirrorsShown, MirrorUndone } from "../api/pluginMirrors";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { PlaceOffer, PlacesShown } from "../api/pluginPlaces";
 import type { ScriptShown } from "../api/pluginScripts";
-import type { WhichPermission } from "../api/plugins";
+import type { RunWorks, WhichPermission } from "../api/plugins";
 import type { ReviewShown } from "../api/reviews";
 import { BridgeRefusal } from "./bridge";
 import type { ReviewLeaning } from "./next/types";
@@ -122,7 +122,7 @@ export interface WriteAsked {
 }
 
 // A script to run once on this computer, whole.
-export interface ProcessAsked {
+export interface ProcessAsked extends RunWorks {
   readonly kind: "process";
   readonly plugin: string;
   readonly name: string;
@@ -133,6 +133,9 @@ export interface ProcessAsked {
   readonly seconds: number;
   // Set for a hook the person tries: it is a script of theirs, run here or in a WSL distribution.
   readonly hook?: { readonly distro: string | null };
+  // What it reads from its standard input.
+  readonly input?: string | null;
+  readonly secretInInput?: boolean;
 }
 
 /** Scripts that other programs may run from then on, whenever they want. */

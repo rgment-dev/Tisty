@@ -4,6 +4,7 @@ use std::time::Instant;
 use tisty_platform::{Current, Facts, Tether};
 
 use super::*;
+use crate::event::Thing;
 
 struct Home {
     home: tempfile::TempDir,
@@ -255,6 +256,155 @@ fn what_stops_with_its_owner_goes_on_with_it_and_what_the_person_paused_does_not
 
     off_all(home.home(), "caller", false).unwrap();
     assert_eq!(rests(), [Some(Rest::Paused), None]);
+}
+
+#[test]
+fn a_script_waits_with_what_it_hangs_from_in_the_trash_and_goes_with_it_for_good() {
+    use crate::event::{DeviceId, DocAdd, Event, Op};
+    let home = Home::new();
+    let mut state = crate::State::default();
+    let doc = ulid::Ulid::generate();
+    let tell = |state: &mut crate::State, op| {
+        let device = DeviceId("here".into());
+        state.apply(&Event::new(device, jiff::Timestamp::now(), op));
+    };
+    let d = DocAdd {
+        step_of: None,
+        wrote: None,
+        guest: false,
+        sown: false,
+        made: None,
+        by: None,
+        said: None,
+        file: "plan".into(),
+        order: "a0".into(),
+        folder: None,
+        page_of: None,
+        task_of: None,
+        edited: None,
+        born_open: false,
+    };
+    tell(&mut state, Op::DocAdd { id: doc, d });
+    let (leaf, script) = pick("true", "exit 0");
+    let named = |one: &str| leaf.replacen('s', one, 1);
+    let hung = |name: &str, of: Option<Thing>| {
+        let mut one = wanted("caller", &named(name), &script);
+        one.manner.of = of;
+        home.approves(&one)
+    };
+    let approval = hung("doc", Some(Thing::Doc(doc)));
+    hung("entry", Some(Thing::Entry(doc, "one".into())));
+    hung("later", Some(Thing::Unknown("star:1".into())));
+    hung("free", None);
+    let left = || -> Vec<String> {
+        let all = standing(home.home(), "caller");
+        all.into_iter().map(|one| one.name).collect()
+    };
+
+    let stands = |name: &str| {
+        let all = standing(home.home(), "caller");
+        all.into_iter()
+            .find(|one| one.name == named(name))
+            .unwrap()
+            .state
+    };
+
+    follow(home.home(), &crate::State::default());
+    follow(home.home(), &state);
+    assert_eq!(left().len(), 4);
+    assert_eq!(stands("doc"), State::Runs);
+    let mut elsewhere = wanted("caller", &named("doc"), &script);
+    assert!(!approval.covers(&elsewhere));
+    elsewhere.manner.of = Some(Thing::Doc(doc));
+    assert!(approval.covers(&elsewhere));
+
+    set_rest(home.home(), "caller", &named("entry"), Some(Rest::Paused)).unwrap();
+    let trash = Op::DocTrash {
+        id: doc,
+        with: None,
+    };
+    tell(&mut state, trash);
+    follow(home.home(), &state);
+    follow(home.home(), &crate::State::default());
+    assert_eq!(left().len(), 4);
+    assert_eq!(stands("doc"), State::Away);
+    assert_eq!(stands("entry"), State::Away);
+    assert_eq!(stands("free"), State::Runs);
+    let Kept::Here(now) = kept(home.home(), "caller", &named("doc")) else {
+        panic!("it was lost in the trash");
+    };
+    assert_eq!(home.refused(&now), NotRun::Paused);
+
+    tell(&mut state, Op::DocRestore { id: doc });
+    follow(home.home(), &state);
+    assert_eq!(stands("doc"), State::Runs);
+    assert_eq!(stands("entry"), State::Paused);
+
+    tell(&mut state, Op::DocDelete { id: doc });
+    follow(home.home(), &state);
+    assert_eq!(left(), ["free", "later"].map(named));
+    assert_eq!(kept(home.home(), "caller", &named("doc")), Kept::Absent);
+}
+
+#[test]
+fn a_script_of_a_folder_no_longer_given_stops_and_no_other_does() {
+    let home = Home::new();
+    let folder = tempfile::tempdir().unwrap();
+    let (leaf, script) = pick("true", "exit 0");
+    let named = |one: &str| leaf.replacen('s', one, 1);
+    let mut one = wanted("caller", &named("in"), &script);
+    one.place = Some(Place::of("archive", folder.path()).unwrap());
+    let approval = home.approves(&one);
+    home.approves(&wanted("caller", &named("free"), &script));
+    set_rest(home.home(), "caller", &named("in"), Some(Rest::Paused)).unwrap();
+
+    let at = |given: &Path| {
+        let given = given.to_owned();
+        places_left(home.home(), "caller", &|place, _| place.at == given).unwrap();
+        standing(home.home(), "caller")
+            .into_iter()
+            .map(|one| one.state)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(at(folder.path()), [State::Runs, State::Paused]);
+    assert_eq!(at(home.home()), [State::Runs, State::PlaceTaken]);
+    assert_eq!(at(folder.path()), [State::Runs, State::PlaceTaken]);
+    let Kept::Here(now) = kept(home.home(), "caller", &approval.name) else {
+        panic!("the yes went with its folder");
+    };
+    assert_eq!(home.refused(&now), NotRun::Place);
+    for paused in [true, false] {
+        assert_eq!(
+            pause(home.home(), "caller", &approval.name, paused),
+            Ok(false)
+        );
+    }
+    off_all(home.home(), "caller", true).unwrap();
+    off_all(home.home(), "caller", false).unwrap();
+    assert_eq!(at(folder.path()), [State::Runs, State::PlaceTaken]);
+}
+
+#[test]
+fn a_folder_of_a_distro_is_known_by_the_way_this_computer_reaches_it() {
+    let place = Place {
+        id: "far".into(),
+        at: "/home/ana/notes".into(),
+        real: "/srv/notes".into(),
+        in_a_distro: true,
+    };
+    for (at, its) in [
+        (r"\\wsl.localhost\Ubuntu\home\ana\notes", true),
+        (r"\\?\UNC\wsl.localhost\Ubuntu\home\ana\notes", true),
+        // Its distro is told by the id: the person may call it something else by now.
+        (r"\\WSL$\renamed\home\ana\notes", true),
+        (r"\\wsl.localhost\Ubuntu\srv\notes", false),
+        ("/home/ana/notes", false),
+    ] {
+        assert_eq!(place.is_reached_at(Path::new(at)), its, "{at}");
+    }
+    let here = tempfile::tempdir().unwrap();
+    let place = Place::of("near", here.path()).unwrap();
+    assert!(!place.is_reached_at(here.path()));
 }
 
 #[test]
@@ -524,6 +674,7 @@ fn one_line(name: &str, vars: &[(&str, &str)]) -> Line {
         name: name.to_string(),
         vars: vars.collect(),
         answers: Vec::new(),
+        about: None,
     }
 }
 

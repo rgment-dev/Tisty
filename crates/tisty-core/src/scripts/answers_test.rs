@@ -9,6 +9,7 @@ fn row(on: On, output: Answer) -> Row {
         errors: Answer::Nothing,
         code: Some(0),
         repeat: None,
+        stops: false,
     }
 }
 
@@ -101,6 +102,23 @@ fn one_cut_short_never_ends_well_unless_its_row_says_so() {
         (ends(None, On::Late), ends(None, On::NotRun)),
         (Some(0), Some(0))
     );
+}
+
+#[test]
+fn a_row_that_stops_the_caller_says_so_but_not_while_it_is_held_back() {
+    let cache = tempfile::tempdir().unwrap();
+    let asked = asked(cache.path(), json!({ "round": 1 }));
+    let mut stops = row(On::Code(2), text("no"));
+    stops.stops = true;
+    stops.repeat = Some(Repeat {
+        times: Times::Once,
+        by: vec!["round".to_string()],
+        told: None,
+    });
+    let rows = [stops, row(On::AnyOther, text("other"))];
+    let said = |on| asked.reply(&rows, on, b"", b"").unwrap().stops;
+    assert!(said(On::Code(2)));
+    assert!(!said(On::Code(2)) && !said(On::Code(5)));
 }
 
 #[test]

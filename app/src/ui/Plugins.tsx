@@ -45,6 +45,7 @@ import type { Word } from "./Card";
 import Modal from "./Modal";
 import PluginAsides from "./PluginAsides";
 import { CommunityCards, OfficialCards } from "./PluginCards";
+import PluginEarlier from "./PluginEarlier";
 import PluginExplorer from "./PluginExplorer";
 import PluginInstall from "./PluginInstall";
 import PluginMirrorsStuck from "./PluginMirrorsStuck";
@@ -464,6 +465,7 @@ export default function Plugins({ tell, fail }: Props) {
           }
         />
       )}
+      {PLUGIN_API_NEXT && <PluginEarlier />}
       <PluginsLeft from={listed} />
     </div>
   );

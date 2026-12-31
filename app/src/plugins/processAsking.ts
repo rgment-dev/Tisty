@@ -8,6 +8,7 @@ import {
   pluginCancel,
   pluginProcessYes,
 } from "../api/plugins";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import { askPerson, oneAtATime, type ProcessAsked } from "./asking";
 import { BridgeRefusal, type Methods, type Waiting } from "./bridge";
 import { type Hand, handless } from "./gesture";
@@ -24,6 +25,11 @@ const DECLINED = {
   timedOut: false,
   tookMs: null,
 } as const;
+
+const NOT_RUN = PLUGIN_API_NEXT ? { ...DECLINED, output: null, veiled: 0 } : DECLINED;
+
+// All it may write, to both, with each character of it escaped.
+const LONGEST_RUN = PLUGIN_API_NEXT ? 7_000_000 : undefined;
 
 type Shown = Omit<ProcessAsked, "kind" | "plugin" | "hook">;
 type Looked<T> = {
@@ -44,7 +50,7 @@ interface Kind<T extends Shown, R extends ProcessRan, E> {
 
 const SCRIPT: Kind<Shown, ProcessRan, ProcessEnded> = {
   method: RUN_METHOD,
-  declined: DECLINED,
+  declined: NOT_RUN,
   asked: (shown) => shown,
   yes: (...said) => pluginProcessYes(...said),
   ended: (ran) => ({ answer: "done", ...ran }),
@@ -122,6 +128,7 @@ export const runs = (plugin: OpenPlugin, hand: Hand): Methods => ({
   [RUN_METHOD]: {
     permission: "processes.run",
     patient: true,
+    longestAnswer: LONGEST_RUN,
     run: (args, signal, waiting) =>
       oneAtATime(plugin.id, () => askedToRun(SCRIPT, plugin, hand, args, signal, waiting)),
   },

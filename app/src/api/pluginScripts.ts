@@ -25,6 +25,8 @@ export interface ScriptRow {
     /** Where the caller itself says whether it had this answer just before. */
     readonly told?: string;
   };
+  /** As its plugin says, it stops what the caller was about to do. */
+  readonly stops?: boolean;
 }
 
 /** What a line answers while some conditions hold. With no rows the script does not run. */
@@ -37,6 +39,8 @@ export interface ScriptLine {
   readonly name: string;
   readonly vars: Readonly<Record<string, string>>;
   readonly answers: readonly ScriptTable[];
+  /** The field of what the caller sends in that is kept with each run. */
+  readonly about?: string;
 }
 
 /** A script as Tisty would keep it, for the person to read before they say yes. */
@@ -47,6 +51,8 @@ export interface ScriptShown {
   readonly with: string;
   /** The folder it works in, when it is one of the person's. */
   readonly at: string | null;
+  /** Where that leads, when a link is on the way. */
+  readonly leads: string | null;
   /** It works in the folder of whoever calls it. */
   readonly caller: boolean;
   readonly distro: string | null;
@@ -62,6 +68,10 @@ export interface ScriptShown {
   readonly paused: boolean;
   /** Where and when it will be used, in the words of its plugin, which nobody checked. */
   readonly used: string | null;
+  /** The name of what it hangs from, and is taken back with. */
+  readonly hangs: string | null;
+  /** The file it was read from, when its plugin named one. */
+  readonly from: string | null;
   /** Its lines end as in Windows, and Tisty changes that to run it. */
   readonly changesLineEnds: boolean;
   /** It holds a password or a key Tisty knows. */
@@ -89,6 +99,8 @@ export interface ScriptSeen {
   readonly at: string | null;
   readonly distro: string | null;
   readonly state: ScriptState;
+  /** The person took back the folder it works in. */
+  readonly taken: boolean;
   /** Whether the plugin still has the permission. Without it none runs. */
   readonly allowed: boolean;
 }
