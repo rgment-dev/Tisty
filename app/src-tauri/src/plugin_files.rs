@@ -11,7 +11,7 @@ use base64::engine::general_purpose::STANDARD;
 use serde::Serialize;
 use serde_json::{Value, json};
 use tisty_core::api::sharing::shaped::{self, Seals, Unshaped};
-use tisty_core::api::sharing::veiled::{Hides, VeilKey, Veiled, veiled};
+use tisty_core::api::sharing::veiled::{Hides, VeilKey, Veiled, says_more, text_of, veiled};
 use tisty_core::api::syncing::holes;
 use tisty_core::api::tasks::ics;
 use tisty_plugin::calls::files::{
@@ -457,11 +457,11 @@ fn given(
         return whole(picture::of(name, bytes)?, 0, true);
     }
     let hides = Hides::of(name);
-    let text = wording::read(bytes);
+    let text = text_of(bytes);
     let shown = text.as_ref().map(|text| veiled(text, hides, &seals(0)));
     // Better no file at all than one whose other half says what this one covers.
     let covered = shown.as_ref().map(|one| one.text.as_str());
-    if wording::says_more(bytes, covered) || (covered.is_none() && hides == Hides::Every) {
+    if says_more(bytes, covered) || (covered.is_none() && hides == Hides::Every) {
         return Err(Refused::Unfit);
     }
     let veiled = shown.as_ref().map_or(0, |one| one.found.len());

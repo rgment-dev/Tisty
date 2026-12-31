@@ -8,7 +8,7 @@ use tisty_platform::{Current, Facts};
 use unicode_normalization::UnicodeNormalization;
 
 use super::union::{named, unsigned};
-use super::{Answer, Finish, Why};
+use super::{Answer, Finish, Lands, Why};
 use crate::event::Whose;
 use crate::linked::{Fault, on_disk, path_key, printed};
 use crate::model::Hand;
@@ -37,6 +37,10 @@ pub struct Row {
     pub words: String,
     #[serde(default)]
     pub finish: Finish,
+    /// The document came from this file, which is never for Tisty to write nor to take away. `file` is the print of what
+    /// it held, and `said` that of the words that came of it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub came: bool,
     /// Only this piece of the file is the document's, and the rest is somebody else's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<Parted>,
@@ -168,6 +172,9 @@ pub struct Grant {
     /// Where each of its places led then. To one that leads elsewhere, or was taken away since, nothing goes.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub roots: BTreeMap<String, PathBuf>,
+    /// Where in Tisty what comes goes, for a union that brings what is not a document yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lands: Option<Lands>,
 }
 
 impl Grant {
@@ -498,9 +505,10 @@ impl Book {
         self.rows.values()
     }
 
-    /// Every file known to have been there, though what it said is forgotten.
+    /// Every file Tisty is known to have left, though what it said is forgotten.
     pub(super) fn files(&self) -> impl Iterator<Item = &Path> {
-        let rows = self.rows.values().map(|row| row.at.as_path());
+        let rows = self.rows.values().filter(|row| !row.came);
+        let rows = rows.map(|row| row.at.as_path());
         rows.chain(self.were.values().map(PathBuf::as_path))
     }
 
@@ -689,6 +697,7 @@ impl Book {
                 };
                 self.rows.insert(key, row);
             }
+            None if row.came => {}
             None => drop(self.were.insert(key, row.at)),
         }
     }
@@ -716,6 +725,7 @@ impl Book {
             before: Vec::new(),
             words: String::new(),
             finish,
+            came: false,
             part: None,
         };
         self.came_by(from, doc);
@@ -827,6 +837,11 @@ impl Book {
             });
         }
         self.been.retain(|from, _| !of_it(from));
+    }
+
+    /// The folder the person chose for what a union brings, whatever it said then.
+    pub fn lands_of(&self, mirror: &str) -> Option<Lands> {
+        self.grants.get(mirror)?.lands
     }
 
     /// The yes to what a union says now: `print` is that of its words.

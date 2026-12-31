@@ -14,10 +14,13 @@ mod open;
 mod pairs;
 mod pieces;
 mod private_key;
+mod reading;
 mod table;
 mod value;
 mod variables;
 mod view;
+
+pub use reading::{says_more, text_of};
 
 use open::Left;
 use view::View;
@@ -29,10 +32,17 @@ const CHECK: usize = 6;
 const LETTERS: &[u8; 32] = b"0123456789abcdefghjkmnpqrstvwxyz";
 
 /// What gives each mark its number: a key of this computer and where the text comes from, never what it hides.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Seal {
     key: [u8; 32],
     about: String,
+}
+
+// Its key is never told, nor written where somebody looks for what broke.
+impl std::fmt::Debug for Seal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Seal")
+    }
 }
 
 impl Seal {
@@ -96,6 +106,17 @@ fn marks_in(text: &str) -> impl Iterator<Item = Range<usize>> {
             && check.eq_ignore_ascii_case(&check_of(&number.to_ascii_lowercase())))
         .then_some(at..ends)
     })
+}
+
+/// The same text with every mark alike. Each computer numbers its own, so what two of them hid reads another way.
+pub fn unnumbered(text: &str) -> String {
+    let (mut whole, mut from) = (String::new(), 0);
+    for mark in marks_in(text) {
+        whole.push_str(&text[from..mark.start]);
+        whole.push_str(DOTS);
+        from = mark.end;
+    }
+    whole + &text[from..]
 }
 
 /// Whether the text holds a mark Tisty gave, its dots escaped or not. Dots typed by hand are only dots.

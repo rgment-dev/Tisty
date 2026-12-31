@@ -16,6 +16,7 @@ use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::placed::Placed;
 use tisty_plugin::record::Installed;
 
+use super::found::Found;
 use super::{asked, folder_seen, reached_when};
 use crate::plugin_placed::standing::{self, Here as Computer};
 use crate::plugin_synced::whose;
@@ -81,13 +82,22 @@ impl<'a> Ground<'a> {
         }
     }
 
-    fn record(&self, by: &Whose) -> Option<&'a Installed> {
+    pub fn computer(&self) -> &'a Computer<'a> {
+        self.on
+    }
+
+    pub fn private(&self) -> PathBuf {
+        self.paths.private()
+    }
+
+    pub fn record(&self, by: &Whose) -> Option<&'a Installed> {
         let one = self.plugins.iter().find(|(one, _)| one == by);
         one.map(|(_, record)| *record)
     }
 
     /// What each mirror has to keep now, and what it cannot even look at.
     pub fn laid(&self, state: &State, computer: &DeviceId, book: &Book) -> Laid {
+        let found = Found::of(self, state);
         let here = mirror::Here {
             state,
             root: &self.paths.docs(),
@@ -98,6 +108,7 @@ impl<'a> Ground<'a> {
             places: &|by, place, ways| self.place(by, place, ways),
             lets: &|by, place, at, ways| self.lets(by, place, at, ways),
             runs: &runs,
+            outside: &found,
         };
         mirror::due(&here, book)
     }

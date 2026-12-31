@@ -51,9 +51,10 @@ async function askedOnce(
   const marked = await waiting(
     askPerson(
       { kind: "mirrors", plugin: plugin.name, from: plugin, shown },
-      async () => {
+      async (marked) => {
         try {
-          set = await pluginMirroredYes(plugin.id, shown.sheet);
+          const lands = marked.map((folder) => folder || null);
+          set = await pluginMirroredYes(plugin.id, shown.sheet, lands);
         } catch (problem) {
           const code = codeOf(problem);
           if (stops(code)) stopped = code;

@@ -5,11 +5,11 @@ use std::path::{Path, PathBuf};
 
 use super::book::{going, one_name};
 use super::form::{blank, found, markdown};
-use super::parted;
 use super::{
     Act, Answer, Book, Case, Drift, Endings, Finish, Form, Pause, Row, Spot, Unread, Ways, Why,
     decide, weigh,
 };
+use super::{Comes, came, parted};
 use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
 use crate::pieces::{self, Piece, connects_by_name, connects_by_words};
 
@@ -39,6 +39,8 @@ pub struct Thing<'a> {
     pub plain: bool,
     /// Only this piece of the file, whose rest stays as it is. It only goes out.
     pub part: Option<&'a Piece>,
+    /// It has no other way than in, and may be no document yet.
+    pub comes: Option<Comes<'a>>,
 }
 
 impl Thing<'_> {
@@ -156,7 +158,10 @@ pub fn foresee(home: &Path, book: &Book, things: &[Thing]) -> Vec<Foreseen> {
                         Ok(now) => parted::meant(&mut ahead, &mut book, one, piece, now, emptied),
                         Err(why) => Meant::waits(why),
                     },
-                    None => meant(home, &book, one, emptied),
+                    None => match one.comes {
+                        Some(comes) => came::meant(&book, one, comes),
+                        None => meant(home, &book, one, emptied),
+                    },
                 },
                 None => Meant::waits(Why::Two),
             };
@@ -278,6 +283,10 @@ impl<D: Desk> Round<'_, D> {
         }
     }
 
+    pub(super) fn bring(&mut self, one: &Thing, words: &str) -> Result<(), Why> {
+        self.desk.bring(one.doc, one.words, words)
+    }
+
     /// The last look before a file is written, once every word it takes is known.
     fn put(&mut self, one: &Thing, file: &[u8], seen: &Option<String>) -> Result<(), Why> {
         if covered(file) {
@@ -370,7 +379,7 @@ impl Meant {
 }
 
 /// What its file says now, once it may be looked at.
-fn looked(one: &Thing) -> Result<Option<Vec<u8>>, Why> {
+pub(super) fn looked(one: &Thing) -> Result<Option<Vec<u8>>, Why> {
     if one.paused {
         return Err(Why::Paused);
     }
@@ -395,7 +404,8 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
     // Written from another document, the file is only what Tisty left there while nobody touched it since.
     let base = book
         .row(&one.at)
-        .filter(|row| row.doc == one.doc || seen.as_ref() == Some(&row.file));
+        // What came from a file is no word of Tisty's in it, so another document finds a stranger there.
+        .filter(|row| !row.came && (row.doc == one.doc || seen.as_ref() == Some(&row.file)));
     let finish = match (base, &now) {
         (Some(row), _) => row.finish,
         (None, Some(now)) => found(one.form, now),
@@ -474,6 +484,9 @@ fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptie
             Err(why) => Act::Wait(why),
         };
     }
+    if let Some(comes) = one.comes {
+        return came::stood(round, book, one, comes);
+    }
     let home = round.home;
     let meant = meant(home, book, one, emptied);
     let done = match (meant.act, meant.does) {
@@ -549,7 +562,7 @@ fn behind<'t>(
         }
     };
     book.rows()
-        .filter(|row| !row.from.is_empty() && !in_use(row))
+        .filter(|row| !row.came && !row.from.is_empty() && !in_use(row))
         .filter_map(|row| {
             let files = now.get(&(row.from.as_str(), row.doc.as_str()))?;
             let settled = |(one, act): &(&Thing, Act)| {
@@ -665,7 +678,7 @@ fn letting<'a>(
         .map(|root| (root.as_path(), emptied(book, root)))
         .collect();
     book.rows()
-        .filter(|row| what.holds(&row.from, &row.doc))
+        .filter(|row| !row.came && what.holds(&row.from, &row.doc))
         .map(|row| {
             let root = roots.get(&row.from).map(PathBuf::as_path);
             Letting {
@@ -847,6 +860,7 @@ fn row(
         file: print,
         words: printed(words.as_bytes()),
         finish,
+        came: false,
         part: None,
     }
 }

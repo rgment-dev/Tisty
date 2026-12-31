@@ -126,6 +126,7 @@ impl Room {
             elsewhere: false,
             first: false,
             born: None,
+            comes: false,
         }
     }
 
@@ -930,3 +931,6 @@ fn two_at_once_never_go_and_one_that_ends_halfway_is_picked_up() {
     assert_eq!(written(), 3);
     assert_eq!(room.acts(), [Act::Rest, Act::Rest, Act::Rest]);
 }
+
+#[path = "comes_test.rs"]
+mod comes;

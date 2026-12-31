@@ -51,6 +51,7 @@ const one = (over: Partial<MirrorShown> = {}): MirrorShown => ({
   more: 0,
   some: [{ title: "Trip", at: "C:/away/notes/Trip.md", does: "makes", said: null, taken: null }],
   was: null,
+  lands: null,
   ...over,
 });
 const shown = (...mirrors: MirrorShown[]): MirrorsShown => ({
@@ -95,7 +96,7 @@ describe("a plugin that asks to keep files in step", () => {
     expect(yes).not.toHaveBeenCalled();
     await press(t("pluginMirrorsYes"));
     const said = await asked;
-    expect(yes).toHaveBeenCalledWith("acme", "sheet-1");
+    expect(yes).toHaveBeenCalledWith("acme", "sheet-1", []);
     expect(said).toEqual(kept);
     expect(JSON.stringify(said)).not.toContain("away");
   });
@@ -293,6 +294,67 @@ describe("a plugin that asks to keep files in step", () => {
     expect(screen.queryByText(perCount("pluginMirrorFresh", 1))).toBeNull();
     await press(t("cancel"));
     await asked;
+  });
+
+  const folders = [
+    { id: "f1", path: "Work" },
+    { id: "f2", path: "Work / Notes" },
+  ];
+  const brings = (over: Partial<MirrorShown> = {}) => {
+    const file = { title: null, at: "C:/away/notes/a.md", does: "brings" as const };
+    const places = [
+      { title: "Away", at: "C:/away", fresh: false, to: [{ path: "notes", head: null }] },
+    ];
+    return one({
+      way: "in",
+      of: { ...one().of, titles: [] },
+      places,
+      some: [{ ...file, said: null, taken: null }],
+      lands: { folders, root: true, chosen: null },
+      ...over,
+    });
+  };
+
+  it("brings nothing until the person chose a folder, and never tells the plugin which", async () => {
+    call.mockResolvedValue(shown(one(), brings()));
+    render(<PluginAsking />);
+    const asked = ask();
+    await settle();
+    screen.getByText(perCount("pluginMirrorComes", 1));
+    screen.getByText(t("pluginMirrorComesWhy"));
+    expect(screen.queryByText(perCount("pluginMirrorEvery", 1))).toBeNull();
+    const go = screen.getByRole<HTMLButtonElement>("button", { name: t("pluginMirrorsYes") });
+    expect(go.disabled).toBe(true);
+    await user.selectOptions(screen.getByRole("combobox"), "f2");
+    await user.click(go);
+    expect(yes).toHaveBeenCalledWith("acme", "sheet-1", [null, "f2"]);
+    expect(JSON.stringify(await asked)).not.toContain("f2");
+  });
+
+  it("starts from the folder chosen before, and takes none at all as a choice", async () => {
+    const chosen = { folder: "f1" };
+    call.mockResolvedValue(shown(brings({ lands: { folders, root: true, chosen } })));
+    render(<PluginAsking />);
+    const asked = ask();
+    await settle();
+    const box = screen.getByRole<HTMLSelectElement>("combobox");
+    expect(box.value).toBe("f1");
+    await user.selectOptions(box, t("unfiled"));
+    await press(t("pluginMirrorsYes"));
+    expect(yes).toHaveBeenCalledWith("acme", "sheet-1", [null]);
+    await asked;
+  });
+
+  it("says so when it may bring to no folder, and leaves no way to say yes", async () => {
+    call.mockResolvedValue(shown(brings({ lands: { folders: [], root: false, chosen: null } })));
+    render(<PluginAsking />);
+    const asked = ask();
+    await settle();
+    screen.getByText(t("pluginMirrorLandsNone"));
+    const go = screen.getByRole<HTMLButtonElement>("button", { name: t("pluginMirrorsYes") });
+    expect(go.disabled).toBe(true);
+    await press(t("cancel"));
+    expect(await asked).toEqual(DECLINED);
   });
 
   it("tells the plugin it failed when the yes was kept by half", async () => {

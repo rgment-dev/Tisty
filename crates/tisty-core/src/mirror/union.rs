@@ -9,7 +9,8 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use tisty_markdown::front;
 
-use super::route::{Astray, asked, laid};
+use super::came::{self, Comes, Outside};
+use super::route::{Astray, asked, laid, literal};
 use super::{Book, Born, Finish, Form, Grant, Row, Shape, Thing, Ways, Why};
 use crate::cache::Cache;
 use crate::event::{DeviceId, Op, Whose};
@@ -18,6 +19,7 @@ use crate::model::{DocId, FolderId, Hand, Kept};
 use crate::pieces::{Piece, Unfit, connects_by_name, declared};
 use crate::plugin_data::{Gone, Refused, Slot};
 use crate::selecting::{Selected, Selection, Sight, Wanted};
+use crate::veiled::Seal;
 use crate::{Error, State};
 
 pub const DRAWER: &str = "mirror";
@@ -49,6 +51,9 @@ pub struct Union {
     pub first: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub born: Option<Born>,
+    /// It brings what is not a document yet: `of` asks for nothing, and each of `to` is a folder that files come from.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub comes: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -104,6 +109,9 @@ pub enum Unset {
 
 impl Union {
     pub fn fits(&self) -> Result<(), Unset> {
+        if self.comes {
+            return self.brings();
+        }
         let of = &self.of;
         if of.docs.is_empty()
             && of.folder.is_none()
@@ -170,6 +178,32 @@ impl Union {
                     return Err(Unset::Alone);
                 }
                 part.fits(&sample).map_err(Unset::Piece)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn brings(&self) -> Result<(), Unset> {
+        if self.of != Selection::default() {
+            return Err(Unset::Everything);
+        }
+        if self.ways.out || !self.ways.back {
+            return Err(Unset::NoWay);
+        }
+        if !(1..=MOST_TARGETS).contains(&self.to.len()) {
+            return Err(Unset::Targets);
+        }
+        let mut seen = BTreeSet::new();
+        for one in &self.to {
+            let bare = one.when.is_empty() && one.form == Shape::default() && one.part.is_none();
+            if !bare || one.place.is_empty() || one.place.len() > LONGEST_KEY {
+                return Err(Unset::Targets);
+            }
+            if !one.at.is_empty() {
+                literal(&one.at).map_err(Unset::At)?;
+            }
+            if !seen.insert((&one.place, one.at.to_lowercase())) {
+                return Err(Unset::Twice);
             }
         }
         Ok(())
@@ -311,6 +345,8 @@ pub struct Here<'a> {
     pub lets: Lets<'a>,
     /// Whether another program runs a file by its name. Each change of one waits for the person, asked for or not.
     pub runs: &'a dyn Fn(&Path) -> bool,
+    /// What there is in the folders a union brings from.
+    pub outside: &'a dyn Outside,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -324,25 +360,27 @@ pub struct Place {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Due {
     pub mirror: String,
-    from: String,
+    pub(super) from: String,
     pub place: String,
     pub id: DocId,
-    doc: String,
-    words: Rc<str>,
-    root: PathBuf,
-    at: PathBuf,
-    form: Form,
-    ways: Ways,
-    short: Ways,
-    asks: Ways,
-    others: bool,
-    elsewhere: bool,
-    first: bool,
-    born: Finish,
-    plain: bool,
-    paused: bool,
-    partly: bool,
-    part: Option<Piece>,
+    pub(super) doc: String,
+    pub(super) words: Rc<str>,
+    pub(super) root: PathBuf,
+    pub(super) at: PathBuf,
+    pub(super) form: Form,
+    pub(super) ways: Ways,
+    pub(super) short: Ways,
+    pub(super) asks: Ways,
+    pub(super) others: bool,
+    pub(super) elsewhere: bool,
+    pub(super) first: bool,
+    pub(super) born: Finish,
+    pub(super) plain: bool,
+    pub(super) paused: bool,
+    pub(super) partly: bool,
+    pub(super) part: Option<Piece>,
+    /// What hides its secrets when it only comes in, and whether there is no document of it yet.
+    pub(super) comes: Option<(Seal, bool)>,
 }
 
 impl Due {
@@ -358,6 +396,16 @@ impl Due {
     /// The ways its mirror goes and whoever set it may not, by their permissions or by what they may do in the place.
     pub fn short(&self) -> Ways {
         self.short
+    }
+
+    /// Whether it is a file with no document yet.
+    pub fn is_new(&self) -> bool {
+        self.comes.as_ref().is_some_and(|(_, new)| *new)
+    }
+
+    /// Whether its document came from its file.
+    pub fn came(&self) -> bool {
+        self.comes.is_some()
     }
 
     /// The folder its place is here.
@@ -384,6 +432,7 @@ impl Due {
             paused: self.paused,
             partly: self.partly,
             part: self.part.as_ref(),
+            comes: (self.comes.as_ref()).map(|(seal, new)| Comes { seal, new: *new }),
         }
     }
 }
@@ -405,7 +454,9 @@ pub struct Laid {
     /// None of these left its selection: what is known of their files stays as it is.
     pub held: Vec<Held>,
     /// The folder each place led to, for those that could be looked at.
-    looked: BTreeMap<String, PathBuf>,
+    pub(super) looked: BTreeMap<String, PathBuf>,
+    /// The folders that files come from, by the one of their place: what is new in them counts too.
+    pub open: BTreeMap<PathBuf, Vec<PathBuf>>,
 }
 
 impl Laid {
@@ -456,6 +507,8 @@ impl Laid {
             }
         }
         book.rows()
+            // What came is not Tisty's to leave: its file is the person's, whatever became of the document.
+            .filter(|row| !row.came)
             .filter(|row| {
                 self.looked.get(&row.from).is_some_and(|root| {
                     !known.contains(&(row.from.clone(), row.doc.clone())) || !within(root, &row.at)
@@ -491,6 +544,9 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
             laid.held.push(held(None, None, Why::Unread));
             continue;
         };
+        if union.comes {
+            continue;
+        }
         let Some(grant) = book.granted(&mirror, &set.print()) else {
             laid.held.push(held(None, None, Why::Unagreed));
             continue;
@@ -626,6 +682,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     paused: book.paused(&mirror, &doc, place),
                     partly: false,
                     part: target.part.clone(),
+                    comes: None,
                     doc,
                 });
             }
@@ -643,6 +700,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
         why: Why::Two,
     }));
     laid.due = due;
+    came::due(here, book, &mut laid);
     let held = laid.held.iter().filter_map(|one| {
         let from = signed(&one.mirror, one.place.as_deref()?);
         Some((from, one.doc?))
@@ -669,7 +727,7 @@ fn of_another(state: &State, book: &Book, seen: &BTreeSet<DocId>, one: &Due) -> 
 }
 
 // One that does not open waits: taken for empty, it would empty its file.
-fn words(root: &Path, file: &str) -> Result<Rc<str>, Why> {
+pub(super) fn words(root: &Path, file: &str) -> Result<Rc<str>, Why> {
     let at = crate::docs::resolve(root, file).map_err(|_| Why::Failed)?;
     if crate::holes::a_hole(&at) {
         return Err(Why::Away);

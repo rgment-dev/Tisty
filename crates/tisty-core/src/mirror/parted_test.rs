@@ -147,6 +147,7 @@ impl Room {
                 born: Finish::default(),
                 plain: false,
                 part: one.part.as_ref(),
+                comes: None,
             })
             .collect()
     }

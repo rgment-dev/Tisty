@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::Op;
 use tisty_core::plugin_data::{MOST_A_DAY, day_of};
 
 use super::super::here::tests::{EVERY, Room, holding, holding_in};
@@ -643,4 +644,165 @@ fn the_same_mirror_is_asked_again_once_its_place_leads_elsewhere_or_was_taken_aw
     })
     .unwrap();
     assert!(desk.shows(&record, asked()).mirrors[0].places[0].fresh);
+}
+
+fn brings(file: Option<&str>) -> Value {
+    let from = match file {
+        Some(file) => json!({ "place": "notes", "file": file }),
+        None => json!({ "place": "notes" }),
+    };
+    json!({ "mirrors": [{ "mirror": "notes", "from": { "things": [from] }, "way": "in" }] })
+}
+
+const ONLY_IN: &[&str] = &["mirror.in"];
+
+impl Desk {
+    fn leaves(&self, name: &str) {
+        let at = self.room.folder("notes").join(name);
+        std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+        std::fs::write(&at, format!("# {name}\n")).unwrap();
+        let ago = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+        let file = std::fs::File::options().write(true).open(at).unwrap();
+        file.set_modified(ago).unwrap();
+    }
+
+    fn chooses(&self, record: &Installed, folder: Option<FolderId>) -> Result<MirrorsSet, String> {
+        for sheet in self.setting.sheets().values_mut() {
+            *sheet = sheet.clone().landing(vec![folder]);
+        }
+        self.agrees(record)
+    }
+}
+
+#[test]
+fn with_leave_to_bring_alone_the_person_chooses_where_it_goes_and_the_plugin_is_not_told() {
+    let desk = Desk::new(&["in"]);
+    let record = holding(ONLY_IN);
+    desk.leaves("One.md");
+    desk.leaves("deep/Two.md");
+    let work = desk.room.files(None);
+    let inner = desk.room.files(Some(work));
+    let shown = desk.shows(&record, brings(None));
+    let one = &shown.mirrors[0];
+    assert_eq!((one.way, one.docs, one.files), (MirrorWay::In, 2, 2));
+    assert_eq!(does(&shown), [ShownDoes::Brings; 2]);
+    let lands = one.lands.as_ref().unwrap();
+    let paths: Vec<_> = lands.folders.iter().map(|one| one.path.as_str()).collect();
+    assert!(
+        paths.contains(&"Work") && paths.contains(&"Work / Work"),
+        "{paths:?}"
+    );
+    assert_eq!((lands.root, lands.chosen), (true, None));
+
+    assert_eq!(desk.agrees(&record).unwrap_err(), "mirrorsChanged");
+    assert_eq!(desk.sets(), 0, "no folder was chosen");
+    let told = desk.chooses(&record, Some(inner)).unwrap();
+    assert!(desk.stands(&record));
+    let said = json!(told).to_string();
+    assert!(
+        !said.contains(&inner.to_string()) && !said.contains("One.md"),
+        "{said}"
+    );
+    let name = mirror_of(&whose(&record), "notes");
+    assert_eq!(
+        desk.book().lands_of(&name),
+        Some(Lands {
+            folder: Some(inner)
+        })
+    );
+
+    let again = desk.asks(&record, brings(None)).unwrap().done;
+    assert_eq!(
+        again.expect("the same is not asked twice").mirrors,
+        ["notes"]
+    );
+    held(&desk.room.session)
+        .commit(Op::FolderDelete { id: inner })
+        .unwrap();
+    let shown = desk.shows(&record, brings(None));
+    assert_eq!(
+        shown.mirrors[0].lands.as_ref().unwrap().chosen,
+        None,
+        "it is gone"
+    );
+}
+
+#[test]
+fn it_is_refused_with_no_leave_to_bring_or_a_place_not_given_for_it() {
+    let desk = Desk::new(&["in"]);
+    desk.leaves("One.md");
+    let every_other = ["mirror.out", "docs.read", "files.read", "store.own"];
+    let why = desk.asks(&holding(&every_other), brings(None)).unwrap_err();
+    assert!(matches!(why.why, Refused::Lacks(_)), "{why:?}");
+    let away = desk.asks(&holding(ONLY_IN), {
+        let mut asked = brings(None);
+        asked["mirrors"][0]["from"]["things"][0]["place"] = "another".into();
+        asked
+    });
+    assert_eq!(away.unwrap_err().why, Refused::Missing);
+    for uses in [["out"], ["read"]] {
+        let desk = Desk::new(&uses);
+        desk.leaves("One.md");
+        let why = desk.asks(&holding(EVERY), brings(None)).unwrap_err();
+        assert_eq!(why.why, Refused::Missing, "{uses:?}");
+    }
+    let desk = Desk::new(&["in", "read"]);
+    let reads = holding(&["mirror.in", "files.read"]);
+    let none = desk.asks(&reads, brings(Some("nowhere")));
+    assert_eq!(none.unwrap_err().why, Refused::Barred);
+}
+
+#[test]
+fn only_the_folders_it_may_bring_to_are_offered_and_no_other_is_taken() {
+    let desk = Desk::new(&["in"]);
+    desk.leaves("One.md");
+    let (work, other) = (desk.room.files(None), desk.room.files(None));
+    let record = holding_in(work, ONLY_IN);
+    let shown = desk.shows(&record, brings(None));
+    let lands = shown.mirrors[0].lands.as_ref().unwrap();
+    let ids: Vec<_> = lands.folders.iter().map(|one| one.id).collect();
+    assert_eq!((ids, lands.root), (vec![work], false));
+    for folder in [Some(other), None] {
+        let why = desk.chooses(&record, folder).unwrap_err();
+        assert_eq!(why, "mirrorsChanged", "{folder:?}");
+    }
+    desk.chooses(&record, Some(work)).unwrap();
+}
+
+#[test]
+fn to_try_answers_the_same_whatever_is_under_a_name() {
+    let desk = Desk::new(&["in"]);
+    desk.leaves("there/One.md");
+    std::fs::create_dir(desk.room.folder("notes").join("empty")).unwrap();
+    for may in [ONLY_IN, &["mirror.in", "docs.read"]] {
+        let tried = |file: &str| {
+            let mut asked = brings(Some(file));
+            asked["try"] = true.into();
+            json!(desk.asks(&holding(may), asked).unwrap().done.unwrap())
+        };
+        let nothing = tried("nowhere");
+        for file in ["there", "there/One.md", "empty", "there/Two.md"] {
+            assert_eq!(tried(file), nothing, "{file} {may:?}");
+        }
+    }
+}
+
+#[test]
+fn to_try_tells_no_file_to_who_may_not_read_there() {
+    let tried = |may: &[&str], uses: &[&str]| {
+        let desk = Desk::new(uses);
+        desk.leaves("Hers.md");
+        desk.leaves("Theirs.md");
+        let mut asked = brings(None);
+        asked["try"] = true.into();
+        desk.asks(&holding(may), asked).unwrap().done.unwrap()
+    };
+    for may in [&["mirror.in"][..], &["mirror.in", "docs.read"]] {
+        let done = tried(may, &["in"]);
+        assert_eq!((done.changes.len(), done.more), (0, true), "{done:?}");
+    }
+    let done = tried(&["mirror.in", "docs.read", "files.read"], &["in", "read"]);
+    let told: Vec<_> = done.changes.iter().map(|one| json!(one)).collect();
+    let made = |file: &str| json!({ "of": null, "to": { "place": "notes", "file": file }, "does": "create" });
+    assert_eq!(told, [made("Hers.md"), made("Theirs.md")]);
 }
