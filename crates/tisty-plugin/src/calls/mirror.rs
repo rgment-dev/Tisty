@@ -73,19 +73,13 @@ pub enum MirrorWay {
 pub enum MirrorFrom {
     /// These things.
     Things {
-        /// Each document, folder, file, own data or conversation. A conversation only comes in.
+        /// Each document, folder, file, own data or conversation. A conversation only comes in, and own data only goes out: words as they are, anything else as JSON.
         things: Few<Thing, MOST_THINGS>,
-        /// Whether they all go in one file, one after another. Only outwards.
-        #[serde(default)]
-        joined: Maybe<bool>,
     },
     /// Whatever meets a filter.
     Every {
         /// The filter. One that looks at types, at tags or at what a header says needs docs.read.
         every: Box<Filter>,
-        /// Whether they all go in one file, one after another. Only outwards.
-        #[serde(default)]
-        joined: Maybe<bool>,
     },
 }
 
@@ -140,7 +134,7 @@ pub struct MirrorTo {
     /// The file in it. It may name {title}, {id}, the parts the filter took and any field, as {status}/{title}.md. A part takes no /, unless it is asked for as {name...}. A thing that does not say that field, or says several things in it, waits. One that connects a program to an agent over MCP, by its name or by what it says, is never kept, whatever the permission. Left out, each keeps its name.
     #[serde(default)]
     pub path: Maybe<Inside>,
-    /// The piece of that file, when it is not all of it.
+    /// The piece of that file, when it is not all of it. Only outwards, and with no head. Each document has an item of its own in a list, and any other piece is of one alone.
     #[serde(default)]
     pub part: Maybe<FilePart>,
     /// What the fields of a thing say for it to go here. Several values are any of them. Left out, all go. It needs docs.read.
@@ -317,8 +311,6 @@ pub enum MirrorState {
     Shared,
     /// Its document goes to another file now, or left the mirror, and this one stayed.
     Behind,
-    /// It is in the place and no mirror keeps it.
-    Unjoined,
     /// Its place is not here now, as a disk that is away.
     NoPlace,
     /// The person has yet to say where its place is on this computer, or to choose it again.
@@ -427,8 +419,6 @@ pub struct MirrorCard {
     pub review: Option<String>,
     /// Each file it is kept in. Without docs.read, each place once.
     pub ends: Vec<MirrorEnd>,
-    /// Whether it is a file no mirror keeps that came since the last time they were asked for.
-    pub new: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -441,9 +431,6 @@ pub struct MirrorList {
     /// One thing, or a folder for all in it. Left out, all.
     #[serde(default)]
     pub of: Maybe<Thing>,
-    /// Whether to tell too the files of its places that no mirror keeps. It needs mirror.in and files.read.
-    #[serde(default)]
-    pub unjoined: Maybe<bool>,
     /// What next said, for the page that follows.
     #[serde(default)]
     pub after: Maybe<Text<LONGEST_AFTER>>,

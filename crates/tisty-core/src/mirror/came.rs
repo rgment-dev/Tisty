@@ -349,6 +349,7 @@ pub(super) fn due(here: &Here<'_>, book: &Book, laid: &mut Laid) {
         place: Some(one.place),
         doc: Some(one.id),
         at: Some(one.at),
+        part: one.part,
         why: Why::Two,
     }));
     let going = laid.due.iter().map(|one| path_key(one.at()));
@@ -386,6 +387,7 @@ fn held(mirror: &str, place: Option<&str>, why: Why) -> Held {
         place: place.map(str::to_owned),
         doc: None,
         at: None,
+        part: None,
         why,
     }
 }
@@ -534,7 +536,7 @@ impl Bringing<'_> {
         }
         let waits = |why| {
             Some(Err(Held {
-                doc: Some(id),
+                doc: Some(id.into()),
                 at: Some(at.clone()),
                 ..held(self.mirror, Some(self.place), why)
             }))
@@ -561,7 +563,7 @@ impl Bringing<'_> {
             mirror: self.mirror.to_owned(),
             from: self.from.clone(),
             place: self.place.to_owned(),
-            id,
+            id: id.into(),
             words: body,
             root: root.to_owned(),
             form: Form::default(),

@@ -31,6 +31,7 @@ const keeps = (over: Partial<MirrorKeeps> = {}): MirrorKeeps => ({
   way: "both",
   of: {
     titles: ["Trip"],
+    own: [],
     folder: null,
     under: null,
     kinds: [],

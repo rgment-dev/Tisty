@@ -11,23 +11,26 @@ use serde_json::{Value, json};
 use tauri::Manager;
 use tisty_core::State;
 use tisty_core::api::syncing::mirror::{
-    Act, Book, Foreseen, Grant, Laid, Lands, Thing as Kept, Union, Unset, Ways, Why, foresee,
-    named as mirror_of, signed, unsigned,
+    Act, Book, Due, Foreseen, Grant, Laid, Lands, Of, Piece, Spot, Thing as Kept, Union, Unset,
+    Ways, Why, foresee, named as mirror_of, signed, unsigned,
 };
 use tisty_core::event::Op;
 use tisty_core::model::{DocId, FolderId};
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::files::PlaceUse;
-use tisty_plugin::calls::mirror::{MirrorChange, MirrorDoes, MirrorSet, MirrorWay, MirrorsSet};
+use tisty_plugin::calls::mirror::{
+    FilePart, MirrorChange, MirrorDoes, MirrorSet, MirrorWay, MirrorsSet,
+};
 use tisty_plugin::calls::things::Outcome;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 use ulid::Ulid;
 
+use super::asked::part_of;
 use super::found::takes;
 use super::here::{Ground, named};
-use super::list::{Looked, says, standing_of, thing, to};
+use super::list::{Looked, says, thing, to, word_of};
 use crate::plugin_bridge::Approved;
 use crate::plugin_next::live::moved;
 use crate::plugin_placed::standing::{Here as Computer, on_this_computer, shown};
@@ -136,6 +139,8 @@ pub struct ShownFolder {
 pub struct ShownOf {
     /// Nothing for one with no title.
     pub titles: Vec<Option<String>>,
+    /// What the plugin keeps for itself, by its own names.
+    pub own: Vec<String>,
     pub folder: Option<Called>,
     pub under: Option<Called>,
     pub kinds: Vec<String>,
@@ -158,6 +163,8 @@ pub struct ShownTarget {
     pub path: String,
     /// The words the plugin puts on top of every file.
     pub head: Option<String>,
+    /// The only piece of the file it keeps.
+    pub part: Option<FilePart>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -174,6 +181,7 @@ pub struct ShownPlace {
 pub struct ShownFile {
     pub title: Option<String>,
     pub at: String,
+    pub part: Option<FilePart>,
     pub does: ShownDoes,
     /// Why it waits, in the person's words.
     pub said: Option<String>,
@@ -241,7 +249,7 @@ pub fn ask(
         .map(|one| {
             let given = one.mirror.0.as_ref().map(|key| key.as_str().to_owned());
             let key = given.unwrap_or_else(|| Ulid::generate().to_string().to_lowercase());
-            Ok((key, super::union(&looked.state, record, one)?))
+            Ok((key, super::union(&looked, record, one)?))
         })
         .collect::<Result<_, Fault>>()?;
     let tried = tries(&looked, record, &all)?;
@@ -367,7 +375,7 @@ fn tried(
         });
         let mut some = files(looked, &ground, &laid, &seen, (&book, &name));
         let there = some.iter().filter(|one| one.does != ShownDoes::Removes);
-        let many = there.count();
+        let many = there.map(|one| &one.at).collect::<BTreeSet<_>>().len();
         let more = some.len().saturating_sub(MOST_TOLD);
         some.truncate(MOST_TOLD);
         mirrors.push(ShownMirror {
@@ -503,7 +511,7 @@ fn refused(
         let union = mine
             .get(&one.mirror)
             .filter(|_| one.short() != Ways::default());
-        if union.is_some_and(|union| !union.of.docs.is_empty() && told(union, &one.place)) {
+        if union.is_some_and(|union| names_each(union) && told(union, &one.place)) {
             return Err(Refused::Unfit.into());
         }
     }
@@ -519,12 +527,12 @@ fn refused(
         if union.comes && looked && one.doc.is_none() && !reads(place) {
             continue;
         }
-        let why = match (one.why, one.doc) {
+        let why = match (one.why, one.doc.as_ref()) {
             (Why::NoPlace | Why::Moved | Why::Shut | Why::Failed, None) => Refused::Barred,
             (Why::TooBig, None) => Refused::TooBig,
             (_, None) => Refused::Missing,
             (Why::Barred | Why::Unagreed | Why::Astray | Why::Connects, Some(_))
-                if !union.of.docs.is_empty() && told(union, place) =>
+                if names_each(union) && told(union, place) =>
             {
                 Refused::Unfit
             }
@@ -535,16 +543,29 @@ fn refused(
     Ok(())
 }
 
-/// Whether some other mirror already takes a document to one of its files. By the names alone, whatever is there.
+/// Whether it says each thing it takes by its name.
+fn names_each(union: &Union) -> bool {
+    !(union.of.docs.is_empty() && union.own.is_empty())
+}
+
+/// Whether some other mirror already takes a document to one of its files, or to the same piece of it. By the names
+/// alone, whatever is there.
 fn shares(laid: &Laid, mine: &BTreeMap<String, &Union>) -> bool {
-    use tisty_core::api::syncing::linked::path_key;
-    let others: BTreeSet<String> = (laid.due.iter())
-        .filter(|one| !mine.contains_key(&one.mirror))
-        .map(|one| path_key(one.at()))
-        .collect();
-    (laid.due.iter())
-        .filter(|one| mine.contains_key(&one.mirror))
-        .any(|one| others.contains(&path_key(one.at())))
+    let (its, others): (Vec<&Due>, Vec<&Due>) =
+        (laid.due.iter()).partition(|one| mine.contains_key(&one.mirror));
+    let file = |one: &Due| Spot::from(one.at()).name();
+    let (mut any, mut whole, mut spots) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
+    for one in others {
+        any.insert(file(one));
+        match one.part() {
+            Some(_) => spots.insert(one.thing().spot().name()),
+            None => whole.insert(file(one)),
+        };
+    }
+    its.into_iter().any(|one| match one.part() {
+        Some(_) => whole.contains(&file(one)) || spots.contains(&one.thing().spot().name()),
+        None => any.contains(&file(one)),
+    })
 }
 
 /// Every file of one mirror as the person is shown it: first what another program obeys or runs, then what goes away and
@@ -561,7 +582,7 @@ fn files(
     let due = due.filter(|(due, _)| due.mirror == name);
     let due = due.map(|(due, one)| (due.from().to_owned(), one));
     let left = left.iter().filter_map(|one| {
-        let from = &book.row(&one.at)?.from;
+        let from = &book.row(one.spot())?.from;
         let (by, key, _) = unsigned(from)?;
         (mirror_of(&by, key) == name).then(|| (from.clone(), one))
     });
@@ -572,15 +593,17 @@ fn files(
     let mut all: Vec<_> = (due.chain(left))
         .map(|(from, one)| {
             let there = one.there.is_some();
-            let shown = file(looked, &one.doc, &one.at, one.act, there);
+            let spot = (one.at.as_path(), one.part.as_ref());
+            let shown = file(looked, &one.doc, spot, one.act, there);
             (taken(&from, &one.at), shown)
         })
         .collect();
     let held = laid.held.iter().filter(|one| one.mirror == name);
     all.extend(held.filter_map(|one| {
-        let (at, doc) = one.at.as_deref().zip(one.doc)?;
+        let (at, doc) = one.at.as_deref().zip(one.doc.as_ref())?;
         let from = signed(&one.mirror, one.place.as_deref()?);
-        let shown = file(looked, &doc.to_string(), at, Act::Wait(one.why), false);
+        let spot = (at, one.part.as_ref());
+        let shown = file(looked, &doc.to_string(), spot, Act::Wait(one.why), false);
         // Nothing is written there, so nobody obeys it.
         let taken = taken(&from, at).filter(|_| one.why == Why::Two);
         Some((taken, shown))
@@ -617,6 +640,7 @@ pub fn of(state: &State, union: &Union) -> ShownOf {
     let folder = |id| state.folders.get(id).map(|one| one.name.clone());
     ShownOf {
         titles: of.docs.iter().map(title).collect(),
+        own: union.own.iter().cloned().collect(),
         folder: of.folder.as_ref().map(|id| Called { title: folder(id) }),
         under: of.parent.as_ref().map(|id| Called { title: title(id) }),
         kinds: of.kinds.iter().cloned().collect(),
@@ -655,6 +679,7 @@ fn targets(union: &Union, place: &str) -> Vec<ShownTarget> {
     all.map(|one| ShownTarget {
         path: one.at.clone(),
         head: one.form.head.clone(),
+        part: one.part.as_ref().and_then(part_of),
     })
     .collect()
 }
@@ -676,9 +701,13 @@ fn gone(looked: &Looked, record: &Installed, was: &Union, now: &Union) -> Vec<Op
     left.into_iter().map(named).collect()
 }
 
-fn file(looked: &Looked, doc: &str, at: &Path, act: Act, there: bool) -> ShownFile {
-    let kept = doc.parse::<DocId>().ok();
-    let kept = kept.and_then(|id| looked.state.docs.get(&id));
+fn file(
+    looked: &Looked,
+    doc: &str,
+    (at, part): (&Path, Option<&Piece>),
+    act: Act,
+    there: bool,
+) -> ShownFile {
     let does = match act {
         Act::Write if !there => ShownDoes::Makes,
         Act::Write => ShownDoes::Changes,
@@ -690,11 +719,12 @@ fn file(looked: &Looked, doc: &str, at: &Path, act: Act, there: bool) -> ShownFi
     };
     let word = match act {
         Act::Wait(Why::Unagreed) => "notGiven",
-        _ => standing_of(act),
+        _ => word_of(act, part),
     };
     ShownFile {
-        title: kept.and_then(|one| one.title.clone()),
+        title: looked.titled(doc),
         at: shown(at),
+        part: part.and_then(part_of),
         does,
         said: (does == ShownDoes::Waits).then(|| says(looked.lang, word)),
         taken: None,
@@ -713,15 +743,15 @@ pub fn unnamed(
     let due = due.map(|one| {
         (
             &one.mirror,
-            Some(one.id).filter(|_| !one.is_new()),
+            Some(&one.id).filter(|_| !one.is_new()),
             one.place.as_str(),
         )
     });
     let held = laid.held.iter().filter_map(|one| {
-        let (doc, place) = one.doc.zip(one.place.as_deref())?;
+        let (doc, place) = one.doc.as_ref().zip(one.place.as_deref())?;
         Some((&one.mirror, Some(doc), place))
     });
-    let all: BTreeSet<_> = (due.chain(held))
+    let all: BTreeSet<(Option<&Of>, &str)> = (due.chain(held))
         .filter(|(mirror, _, _)| mine.contains_key(*mirror))
         .map(|(_, doc, place)| (doc, place))
         .collect();
@@ -757,59 +787,65 @@ pub fn changes(
 ) -> (Vec<Told>, bool) {
     let by = whose(record);
     let mut all = BTreeMap::new();
-    let mut put = |doc: &str, (place, came): (&str, bool), at: &Path, does, there: bool| {
-        let does = match ground.reads(&by, place) {
-            true => does,
-            false => Some(MirrorDoes::Wait),
+    let mut put =
+        |spot: (&str, &Path, Option<&Piece>), (place, came): (&str, bool), does, there| {
+            let (doc, at, part) = spot;
+            let does = match ground.reads(&by, place) {
+                true => does,
+                false => Some(MirrorDoes::Wait),
+            };
+            let root = ground.root(&by, place);
+            // What came may be where the plugin sees nothing, and then only its file is told.
+            let of = thing(&looked.state, record, doc);
+            let of = of.map(Some).or_else(|| came.then_some(None));
+            let unkept = there && book.row(Spot::of(at, part, doc)).is_none();
+            let hushed = unkept && ground.reads(&by, place) && !ground.reads_all(&by, place);
+            if let Some(((does, of), to)) =
+                does.zip(of)
+                    .zip(to(record, place, root.as_deref(), Some(at)))
+            {
+                let key = (
+                    doc.to_owned(),
+                    place.to_owned(),
+                    at.to_owned(),
+                    part.cloned(),
+                );
+                all.insert(
+                    key,
+                    Told {
+                        change: MirrorChange { of, to, does },
+                        hushed,
+                    },
+                );
+            }
         };
-        let root = ground.root(&by, place);
-        // What came may be where the plugin sees nothing, and then only its file is told.
-        let of = thing(&looked.state, record, doc);
-        let of = of.map(Some).or_else(|| came.then_some(None));
-        let unkept = there && book.row(at).is_none();
-        let hushed = unkept && ground.reads(&by, place) && !ground.reads_all(&by, place);
-        if let Some(((does, of), to)) =
-            does.zip(of)
-                .zip(to(record, place, root.as_deref(), Some(at)))
-        {
-            let key = (doc.to_owned(), place.to_owned(), at.to_owned());
-            all.insert(
-                key,
-                Told {
-                    change: MirrorChange { of, to, does },
-                    hushed,
-                },
-            );
-        }
-    };
     let (now, left) = seen.split_at(laid.due.len());
     for (due, one) in laid.due.iter().zip(now) {
         if mine.contains_key(&due.mirror) {
-            put(
-                &one.doc,
-                (&due.place, due.came()),
-                &one.at,
-                match does(one) {
-                    Some(MirrorDoes::Change) if due.is_new() => Some(MirrorDoes::Create),
-                    does => does,
-                },
-                one.there.is_some(),
-            );
+            let spot = (one.doc.as_str(), one.at.as_path(), one.part.as_ref());
+            let does = match does(one) {
+                Some(MirrorDoes::Change) if due.is_new() => Some(MirrorDoes::Create),
+                does => does,
+            };
+            put(spot, (&due.place, due.came()), does, one.there.is_some());
         }
     }
     for one in &laid.held {
-        let known = one.at.as_deref().zip(one.place.as_deref()).zip(one.doc);
+        let known = one.at.as_deref().zip(one.place.as_deref());
+        let known = known.zip(one.doc.as_ref());
         if let Some(((at, place), doc)) = known.filter(|_| mine.contains_key(&one.mirror)) {
-            let place = (place, false);
-            put(&doc.to_string(), place, at, Some(MirrorDoes::Wait), false);
+            let doc = doc.to_string();
+            let spot = (doc.as_str(), at, one.part.as_ref());
+            put(spot, (place, false), Some(MirrorDoes::Wait), false);
         }
     }
     for one in left {
-        let from = book.row(&one.at).and_then(|row| unsigned(&row.from));
+        let from = book.row(one.spot()).and_then(|row| unsigned(&row.from));
         if let Some((_, _, place)) = from.filter(|(of, key, place)| {
             mine.contains_key(&mirror_of(of, key)) && ground.reads(of, place)
         }) {
-            put(&one.doc, (place, false), &one.at, does(one), false);
+            let spot = (one.doc.as_str(), one.at.as_path(), one.part.as_ref());
+            put(spot, (place, false), does(one), false);
         }
     }
     let more = all.len() > MOST_TOLD;

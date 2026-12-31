@@ -2,6 +2,7 @@ use serde_json::{Value, json};
 
 use super::super::here::tests::{EVERY, Room, holding, of_docs};
 use super::*;
+use crate::plugin_bridge::doc_named;
 
 fn asked(said: Value) -> MirrorPause {
     serde_json::from_value(said).unwrap()

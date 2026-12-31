@@ -18,6 +18,7 @@ use tisty_plugin::record::Installed;
 
 use super::found::Found;
 use super::{asked, folder_seen, reached_when};
+use crate::plugin_next::store;
 use crate::plugin_placed::standing::{self, Here as Computer};
 use crate::plugin_synced::whose;
 
@@ -104,6 +105,10 @@ impl<'a> Ground<'a> {
             cache: None,
             computer,
             reaches: &|by, kept, ways| self.reaches(state, by, kept, ways),
+            owned: &|by, key| {
+                let record = self.record(by).ok_or(Why::Off)?;
+                store::owned(state, &self.paths.private(), record, key)
+            },
             sees: &|by, folder, ways| self.sees(state, by, folder, ways),
             places: &|by, place, ways| self.place(by, place, ways),
             lets: &|by, place, at, ways| self.lets(by, place, at, ways),

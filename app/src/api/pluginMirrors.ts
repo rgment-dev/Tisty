@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { MirrorsSet, MirrorWay, Settled } from "../plugins/next/types";
+import type { FilePart, MirrorsSet, MirrorWay, Settled } from "../plugins/next/types";
 
 /** Why folders that a plugin keeps up to date stand still on this computer: all of them, or those of some plugins. */
 export type MirrorsStuck =
@@ -17,6 +17,8 @@ export interface MirrorLimit {
 export interface MirrorOf {
   /** Nothing for one with no title. */
   readonly titles: readonly (string | null)[];
+  /** What the plugin keeps for itself, by its own names. */
+  readonly own: readonly string[];
   /** A limit, with no name when what it says has none. */
   readonly folder: MirrorLimit | null;
   readonly under: MirrorLimit | null;
@@ -38,6 +40,8 @@ export interface MirrorTarget {
   readonly path: string;
   /** The words the plugin puts on top of every file. */
   readonly head: string | null;
+  /** The only piece of the file it keeps. */
+  readonly part: FilePart | null;
 }
 
 export interface MirrorPlace {
@@ -53,6 +57,7 @@ export type MirrorDone = "makes" | "changes" | "adopts" | "brings" | "joins" | "
 export interface MirrorFile {
   readonly title: string | null;
   readonly at: string;
+  readonly part: FilePart | null;
   readonly does: MirrorDone;
   /** Why it waits. */
   readonly said: string | null;

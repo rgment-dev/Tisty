@@ -80,12 +80,13 @@ impl<'a> Spot<'a> {
         }
     }
 
-    pub(super) fn key(&self) -> String {
+    /// What tells it from any other, by the way to its file as it is spelled.
+    pub fn key(&self) -> String {
         self.named(path_key(self.at))
     }
 
     /// Whatever way the name of its file is spelled.
-    pub(super) fn name(&self) -> String {
+    pub fn name(&self) -> String {
         self.named(one_name(self.at))
     }
 

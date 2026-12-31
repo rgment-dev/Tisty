@@ -318,12 +318,7 @@ impl<'a> Table<'a> {
     }
 
     pub(super) fn title(&self, doc: &str) -> String {
-        let kept = doc.parse::<DocId>().ok();
-        let kept = kept.and_then(|id| self.looked.state.docs.get(&id));
-        veiled_text(
-            kept.and_then(|one| one.title.as_deref())
-                .unwrap_or_default(),
-        )
+        veiled_text(&self.looked.titled(doc).unwrap_or_default())
     }
 
     /// Who hears that it was decided: nobody who was not told that it waited.

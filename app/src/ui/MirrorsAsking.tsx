@@ -4,7 +4,7 @@ import { fill, perCount, t } from "../locales";
 import type { MirrorsAsked } from "../plugins/asking";
 import { Answers, type Asking, Trouble, useAnswer } from "./AskingParts";
 import Modal from "./Modal";
-import { MIRROR_WAYS, mirrorLimits, titled } from "./mirrorWords";
+import { MIRROR_WAYS, mirrorLimits, namesEach, ownSaid, partSaid, titled } from "./mirrorWords";
 import PathSaid from "./PathSaid";
 import { plainToSee } from "./unseen";
 
@@ -28,11 +28,17 @@ function Which({ one }: { one: MirrorShown }) {
         <p className="mt-1 text-[11.5px] text-soft">{t("pluginMirrorComesWhy")}</p>
       </>
     );
-  if (one.of.titles.length > 0)
+  const { titles } = one.of;
+  if (namesEach(one.of))
     return (
-      <p>
-        {perCount("pluginMirrorThese", one.of.titles.length)} {one.of.titles.map(titled).join(", ")}
-      </p>
+      <>
+        {titles.length > 0 && (
+          <p>
+            {perCount("pluginMirrorThese", titles.length)} {titles.map(titled).join(", ")}
+          </p>
+        )}
+        {one.of.own.length > 0 && <p>{ownSaid(one.of)}</p>}
+      </>
     );
   return (
     <>
@@ -58,7 +64,7 @@ function Head({ said }: { said: string }) {
 }
 
 function Place({ one, mirror }: { one: MirrorPlace; mirror: MirrorShown }) {
-  const every = mirror.of.titles.length === 0;
+  const every = !namesEach(mirror.of);
   return (
     <li className="py-1">
       <span className="font-semibold">{plainToSee(one.title)}</span>
@@ -72,19 +78,20 @@ function Place({ one, mirror }: { one: MirrorPlace; mirror: MirrorShown }) {
             : perCount("pluginMirrorFresh", mirror.docs)}
         </span>
       )}
-      {one.to.map(({ path, head }) => (
-        <Fragment key={path}>
+      {one.to.map(({ path, head, part }) => (
+        <Fragment key={`${path} ${part?.kind} ${part?.at}`}>
           {mirror.lands && path && (
             <span className="block text-[11.5px] text-soft">
               {t("pluginMirrorInside")} <PathSaid at={path} />
             </span>
           )}
-          {every && !mirror.lands && (
+          {(every || part) && !mirror.lands && (
             <span className="block text-[11.5px] text-soft">
               {t("pluginMirrorPath")}{" "}
               <PathSaid at={path.split("{title}").join(`{${t("pluginMirrorTitle")}}`)} />
             </span>
           )}
+          {part && <span className="block text-[11.5px] text-ink">{partSaid(part)}</span>}
           {head && <Head said={head} />}
         </Fragment>
       ))}
@@ -100,6 +107,7 @@ function File({ one, comes }: { one: MirrorFile; comes: boolean }) {
         {!(comes && one.title === null) && `${titled(one.title)} · `}
         {one.said ?? t(DOES[one.does])}
       </span>
+      {one.part && <span className="block text-soft">{partSaid(one.part)}</span>}
       {one.taken && <span className="block text-hue-amber">{t(TAKEN[one.taken])}</span>}
     </li>
   );
@@ -196,7 +204,7 @@ function Mirror({ one, picked, onPick }: MirrorProps) {
         <ul className="mt-1 max-h-56 overflow-auto rounded-[10px] border border-hair px-3 py-1 text-[11.5px]">
           {some.map((file) => (
             <File
-              key={`${file.at} ${file.title} ${file.does}`}
+              key={`${file.at} ${file.part?.kind} ${file.part?.at} ${file.title} ${file.does}`}
               one={file}
               comes={one.lands !== null}
             />

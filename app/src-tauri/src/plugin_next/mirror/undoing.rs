@@ -277,13 +277,18 @@ fn planned(
     let ground = ground(looked, on, &records, &by, &places);
     let laid = ground.laid(state, &looked.here, &book);
     let due = laid.due.iter().filter(|one| one.mirror == name);
-    let docs = due.clone().map(|one| one.id).collect::<BTreeSet<_>>().len();
+    let docs = due
+        .clone()
+        .map(|one| &one.id)
+        .collect::<BTreeSet<_>>()
+        .len();
 
     let still = |doc: DocId, place: &str| {
         let mut held = laid.held.iter().filter(|one| one.mirror == name);
         due.clone().any(|one| one.id == doc && one.place == place)
             || held.any(|one| {
-                one.doc == Some(doc) && one.place.as_deref().is_none_or(|one| one == place)
+                one.doc.as_ref().is_some_and(|one| *one == doc)
+                    && one.place.as_deref().is_none_or(|one| one == place)
             })
     };
     let goes_to = |place: &str| {
@@ -343,13 +348,6 @@ fn roots(
 }
 
 fn told(looked: &Looked, sheet: String, what: &What, plan: &Plan) -> Shown {
-    let titled = |doc: DocId| {
-        looked
-            .state
-            .docs
-            .get(&doc)
-            .and_then(|one| one.title.clone())
-    };
     let stays = |act: Act| {
         let word = match act {
             Act::Wait(Why::Behind) => "changedSince",
@@ -363,7 +361,7 @@ fn told(looked: &Looked, sheet: String, what: &What, plan: &Plan) -> Shown {
     let (goes, left): (Vec<_>, Vec<_>) = plan.stood.iter().partition(leaves);
     let some = goes.iter().chain(left.iter().take(MOST_STAY));
     let some = some.map(|one| ShownFile {
-        title: one.doc.parse().ok().and_then(titled),
+        title: looked.titled(&one.doc),
         at: shown(&one.at),
         part: one.part.as_ref().map(|part| part.at.clone()),
         stays: stays(one.act),
@@ -373,7 +371,9 @@ fn told(looked: &Looked, sheet: String, what: &What, plan: &Plan) -> Shown {
         sheet,
         whole: what.is_whole(),
         removes: what.remove,
-        of: what.doc.map(|doc| Titled { title: titled(doc) }),
+        of: what.doc.map(|doc| Titled {
+            title: looked.titled(&doc.to_string()),
+        }),
         docs: plan.docs,
         places: plan.places.clone(),
         some: some.collect(),

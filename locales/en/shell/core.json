@@ -159,6 +159,7 @@
     "outside": "The file changed outside Tisty.",
     "older": "The file went back to something it said before.",
     "stranger": "There is already a file with other words: it is not touched until you choose which one stays.",
+    "strangerPiece": "There are already other words in that part of the file, and Tisty does not change them.",
     "both": "It changed here and in the file.",
     "gone": "The file is not there any more.",
     "blank": "One side was left with no words, and Tisty does not empty the other.",

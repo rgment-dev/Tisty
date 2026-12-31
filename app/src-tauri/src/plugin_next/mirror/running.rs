@@ -4,12 +4,11 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use tisty_core::api::syncing::mirror::{
-    Act, Book, Foreseen, Laid, Stood, Union, Why, foresee, named as mirror_of,
+    Act, Book, Foreseen, Laid, Of, Stood, Union, Why, foresee, named as mirror_of,
 };
-use tisty_core::model::DocId;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::mirror::{MirrorDoes, MirrorRan, MirrorRun};
-use tisty_plugin::calls::things::{Outcome, Thing};
+use tisty_plugin::calls::things::Outcome;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 
@@ -17,7 +16,6 @@ use super::here::{Ground, named};
 use super::list::Looked;
 use super::setting;
 use crate::Session;
-use crate::plugin_bridge::doc_named;
 use crate::plugin_placed::standing::{Here as Computer, on_this_computer};
 use crate::plugin_synced::whose;
 
@@ -45,8 +43,8 @@ pub fn run(
         .ok_or(Refused::Failed.into())
 }
 
-/// The document it names alone, once all it names is there.
-fn names(looked: &Looked, record: &Installed, asked: &MirrorRun) -> Result<Option<DocId>, Fault> {
+/// The thing it names alone, once all it names is there.
+fn names(looked: &Looked, record: &Installed, asked: &MirrorRun) -> Result<Option<Of>, Fault> {
     let state = &looked.state;
     if let Some(key) = &asked.mirror.0 {
         let by = whose(record);
@@ -55,19 +53,10 @@ fn names(looked: &Looked, record: &Installed, asked: &MirrorRun) -> Result<Optio
             return Err(Refused::Missing.into());
         }
     }
-    match &asked.of.0 {
-        None => Ok(None),
-        Some(Thing::Doc {
-            doc,
-            entry: None,
-            version: None,
-        }) => {
-            let kept = doc_named(state, doc.as_str());
-            let kept = kept.filter(|kept| super::seen_by(state, record, kept));
-            Ok(Some(kept.ok_or(Refused::Missing)?.id))
-        }
-        Some(_) => Err(Fault::invalid("of")),
-    }
+    let seen = |kept: &_| super::seen_by(state, record, kept);
+    let of = asked.of.0.as_ref();
+    of.map(|of| super::one_of(looked, record, of, &seen))
+        .transpose()
 }
 
 impl Before {
@@ -91,7 +80,7 @@ impl Before {
         mut self,
         on: &Computer<'_>,
         record: &Installed,
-        (asked, only): (&MirrorRun, Option<DocId>),
+        (asked, only): (&MirrorRun, Option<Of>),
         stood: &[Stood],
     ) -> MirrorRan {
         let reads = holds(record, super::DOCS);
@@ -112,7 +101,7 @@ impl Before {
         if let Some(id) = only {
             let doc = id.to_string();
             self.laid.due.retain(|one| one.id == id);
-            self.laid.held.retain(|one| one.doc == Some(id));
+            self.laid.held.retain(|one| one.doc.as_ref() == Some(&id));
             self.seen.retain(|one| one.doc == doc);
         }
         for one in &mut self.seen {

@@ -159,6 +159,7 @@
     "outside": "El archivo cambió fuera de Tisty.",
     "older": "El archivo volvió a algo que decía antes.",
     "stranger": "Ya hay un archivo con otro texto: no se toca hasta que elijas cuál queda.",
+    "strangerPiece": "En esa parte del archivo ya hay otro texto, y Tisty no lo cambia.",
     "both": "Cambió aquí y en el archivo.",
     "gone": "El archivo ya no está.",
     "blank": "Un lado quedó sin texto, y Tisty no vacía el otro.",

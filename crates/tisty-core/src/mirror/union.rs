@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use tisty_markdown::front;
 
 use super::came::{self, Comes, Outside};
+use super::owned::{Of, Owned};
 use super::route::{Astray, asked, laid, literal};
 use super::{Book, Born, Finish, Form, Grant, Part, Row, Shape, Shaped, Taken, Thing, Ways, Why};
 use crate::cache::Cache;
@@ -17,7 +18,7 @@ use crate::event::{DeviceId, Op, Whose};
 use crate::linked::{path_key, printed};
 use crate::model::{DocId, FolderId, Hand, Kept};
 use crate::pieces::{Piece, Unfit, connects_by_name, declared};
-use crate::plugin_data::{Gone, Refused, Slot};
+use crate::plugin_data::{self, Gone, Refused, Slot};
 use crate::selecting::{Selected, Selection, Sight, Wanted};
 use crate::shaping::Cut;
 use crate::veiled::Seal;
@@ -32,13 +33,16 @@ const LONGEST_FIELD: usize = 64;
 const LONGEST_TITLE: usize = 160;
 const TITLE: &str = "title";
 const ID: &str = "id";
-const LOOSE: &str = "loose:";
+pub(super) const LOOSE: &str = "loose:";
 
 /// One written by a later Tisty that asks for more is not read at all: read in part, it would write something else.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Union {
     pub of: Selection,
+    /// Keys of what the plugin that set it keeps for itself. They only go out.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub own: BTreeSet<String>,
     pub to: Vec<Target>,
     pub ways: Ways,
     /// The ways in which the person is asked each time.
@@ -101,6 +105,8 @@ pub enum Unset {
     /// They would connect a program over MCP, or have one run something.
     Declares,
     NoWay,
+    /// What a plugin keeps for itself takes nothing back.
+    OnlyOut,
     /// Nothing says how a new file is, or two words say it.
     Born,
     At(Astray),
@@ -114,12 +120,24 @@ pub enum Unset {
 }
 
 impl Union {
+    // One that says nothing takes every document, so with keys of its own alone nobody looks for any.
+    fn picks(&self) -> bool {
+        self.own.is_empty() || self.of != Selection::default()
+    }
+
     pub fn fits(&self) -> Result<(), Unset> {
         if self.comes {
             return self.brings();
         }
         let of = &self.of;
-        if of.docs.is_empty()
+        if !(self.own.iter()).all(|key| plugin_data::key_ok(key)) {
+            return Err(Unset::Key);
+        }
+        if !self.own.is_empty() && self.ways.back {
+            return Err(Unset::OnlyOut);
+        }
+        if self.picks()
+            && of.docs.is_empty()
             && of.folder.is_none()
             && of.parent.is_none()
             && of.kinds.is_empty()
@@ -198,7 +216,7 @@ impl Union {
     }
 
     fn brings(&self) -> Result<(), Unset> {
-        if self.of != Selection::default() {
+        if self.of != Selection::default() || !self.own.is_empty() {
             return Err(Unset::Everything);
         }
         if self.ways.out || !self.ways.back {
@@ -342,6 +360,9 @@ impl State {
 /// Whether a file of a place, given by whose it is, the place and the whole path, may go those ways.
 pub type Lets<'a> = &'a dyn Fn(&Whose, &str, &Path, Ways) -> Result<(), Why>;
 
+/// What a plugin keeps for itself under a key, or `None` when it keeps nothing there.
+pub type Owns<'a> = &'a dyn Fn(&Whose, &str) -> Result<Option<Owned>, Why>;
+
 /// This computer as it is now, never as it was when a union was set.
 pub struct Here<'a> {
     pub state: &'a State,
@@ -350,6 +371,7 @@ pub struct Here<'a> {
     pub computer: &'a DeviceId,
     /// Which documents whoever set the union may take, in the ways it goes.
     pub reaches: &'a dyn Fn(&Whose, &Kept, Ways) -> bool,
+    pub owned: Owns<'a>,
     /// Whether whoever set the union sees the folder it chooses from, in the ways it goes. What is in one it does not see
     /// is not taken, though it may take that document by itself.
     pub sees: &'a dyn Fn(&Whose, FolderId, Ways) -> bool,
@@ -376,7 +398,7 @@ pub struct Due {
     pub mirror: String,
     pub(super) from: String,
     pub place: String,
-    pub id: DocId,
+    pub id: Of,
     pub(super) doc: String,
     pub(super) words: Rc<str>,
     pub(super) root: PathBuf,
@@ -423,6 +445,11 @@ impl Due {
         self.comes.is_some()
     }
 
+    /// The only piece of the file it keeps.
+    pub fn part(&self) -> Option<&Piece> {
+        self.part.as_ref()
+    }
+
     /// The folder its place is here.
     pub fn root(&self) -> &Path {
         &self.root
@@ -453,14 +480,15 @@ impl Due {
     }
 }
 
-/// What cannot even be looked at: a whole union, one of its places, or one document.
+/// What cannot even be looked at: a whole union, one of its places, or one of the things it takes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Held {
     pub mirror: String,
     pub place: Option<String>,
-    pub doc: Option<DocId>,
-    /// The file it would go to, once that is known.
+    pub doc: Option<Of>,
+    /// The file it would go to, once that is known, and which piece of it.
     pub at: Option<PathBuf>,
+    pub part: Option<Piece>,
     pub why: Why,
 }
 
@@ -481,7 +509,9 @@ impl Laid {
         let due = self.due.iter().filter(|one| one.mirror == mirror);
         let held = self.held.iter().filter(|one| one.mirror == mirror);
         let held = held.filter(|one| one.why != Why::Archived);
-        let all = due.map(|one| one.id).chain(held.filter_map(|one| one.doc));
+        let all = due
+            .map(|one| &one.id)
+            .chain(held.filter_map(|one| one.doc.as_ref()));
         all.collect::<BTreeSet<_>>().len()
     }
 
@@ -512,7 +542,7 @@ impl Laid {
             known.insert((one.from.clone(), one.doc.clone()));
         }
         for one in &self.held {
-            let Some(doc) = one.doc else { continue };
+            let Some(doc) = &one.doc else { continue };
             for from in self.looked.keys() {
                 let place = from
                     .strip_prefix(&one.mirror)
@@ -554,6 +584,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
             place: place.map(str::to_owned),
             doc,
             at: None,
+            part: None,
             why,
         };
         let Some(union) = &set.union else {
@@ -579,22 +610,22 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
             seen.and_then(|ways| may(ways, &|ways| (here.reaches)(set.whose, kept, ways)))
         };
         let selected = match seen {
-            Ok(_) => union.of.over(&Sight {
+            Ok(_) if union.picks() => union.of.over(&Sight {
                 state: here.state,
                 root: here.root,
                 cache: here.cache,
                 computer: here.computer,
                 reaches: &|kept| reached(kept).is_ok(),
             }),
-            Err(_) => Selected::default(),
+            _ => Selected::default(),
         };
         let unread = selected.unread.iter();
         laid.held
-            .extend(unread.map(|kept| held(None, Some(kept.id), Why::Away)));
+            .extend(unread.map(|kept| held(None, Some(kept.id.into()), Why::Away)));
         let strange = selected.strange.iter();
         laid.held
-            .extend(strange.map(|kept| held(None, Some(kept.id), Why::Unread)));
-        let mut docs = Vec::new();
+            .extend(strange.map(|kept| held(None, Some(kept.id.into()), Why::Unread)));
+        let mut taken = Vec::new();
         let filed: BTreeSet<&str> = book
             .rows()
             .filter(|row| within_union(&row.from, &mirror))
@@ -603,7 +634,8 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
         for one in &selected.picked {
             if here.state.held_away(one.kept) {
                 if filed.contains(one.kept.id.to_string().as_str()) {
-                    laid.held.push(held(None, Some(one.kept.id), Why::Archived));
+                    let of = Some(one.kept.id.into());
+                    laid.held.push(held(None, of, Why::Archived));
                 }
                 continue;
             }
@@ -619,8 +651,29 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                 Ok((body, parts))
             });
             match parts {
-                Ok((body, parts)) => docs.push((one.kept, body, parts)),
-                Err(why) => laid.held.push(held(None, Some(one.kept.id), why)),
+                Ok((words, parts)) => taken.push(Taking {
+                    of: one.kept.id.into(),
+                    words,
+                    parts,
+                    by: By::Doc(one.kept),
+                }),
+                Err(why) => laid.held.push(held(None, Some(one.kept.id.into()), why)),
+            }
+        }
+        for key in &union.own {
+            let of = Of::own(set.whose, key);
+            match (here.owned)(set.whose, key) {
+                Ok(Some(one)) => taken.push(Taking {
+                    of,
+                    words: one.words().into(),
+                    parts: BTreeMap::new(),
+                    by: By::Plugin {
+                        hand: Hand::Plugin(set.whose.plugin.clone()),
+                        here: one.by.as_ref().is_none_or(|by| by == here.computer),
+                    },
+                }),
+                Ok(None) => {}
+                Err(why) => laid.held.push(held(None, Some(of), why)),
             }
         }
         for target in &union.to {
@@ -640,18 +693,25 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
             let from = signed(&mirror, place);
             let sign = Hand::Mirror(from.clone());
             laid.looked.insert(from.clone(), root.clone());
-            for (kept, body, parts) in &docs {
+            for one in &taken {
+                let body = &one.words;
                 if !target.takes(body) {
                     continue;
                 }
-                let Ok(at) = routed(target, kept, body, parts) else {
-                    laid.held
-                        .push(held(Some(place), Some(kept.id), Why::Astray));
+                let Ok(at) = routed(target, one) else {
+                    laid.held.push(Held {
+                        part: target.part.clone(),
+                        ..held(Some(place), Some(one.of.clone()), Why::Astray)
+                    });
                     continue;
                 };
                 let to = root.join(&at);
                 let connects = target.part.is_none() && connects_by_name(&root, &to);
-                let goes = reached(kept).map(|ways| ways.both(given));
+                let may = match &one.by {
+                    By::Doc(kept) => reached(kept),
+                    By::Plugin { .. } => seen,
+                };
+                let goes = may.map(|ways| ways.both(given));
                 let lets = |ways| (here.lets)(set.whose, place, &to, ways);
                 let ways = match goes {
                     _ if connects => Err(Why::Connects),
@@ -663,19 +723,20 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     Err(why) => {
                         laid.held.push(Held {
                             at: Some(to),
-                            ..held(Some(place), Some(kept.id), why)
+                            part: target.part.clone(),
+                            ..held(Some(place), Some(one.of.clone()), why)
                         });
                         continue;
                     }
                 };
-                let doc = kept.id.to_string();
+                let doc = one.of.to_string();
                 let been = book.been(&mirror, &doc);
                 let runs = (here.runs)(&to);
                 laid.due.push(Due {
                     mirror: mirror.clone(),
                     from: from.clone(),
                     place: place.to_owned(),
-                    id: kept.id,
+                    id: one.of.clone(),
                     words: body.clone(),
                     form: target.form.of(&at),
                     at: to,
@@ -688,13 +749,16 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     },
                     // Let out here once, it goes on; what is for one computer waits each time.
                     elsewhere: union.elsewhere
-                        && !words_here(kept, here.computer)
-                        && (!been || union.of.for_one_computer(here.state, kept, body)),
+                        && !one.by.here(here.computer)
+                        && (!been || one.by.for_one_computer(&union.of, here.state, body)),
                     first: union.first && !been,
                     born: (union.born.as_ref())
                         .map_or_else(Finish::default, |one| one.finish(body)),
                     plain,
-                    others: others(here.state, &union.of, kept, body, &sign, grant),
+                    others: match &one.by {
+                        By::Doc(kept) => others(here.state, &union.of, kept, body, &sign, grant),
+                        By::Plugin { hand, .. } => !grant.hands.contains(hand),
+                    },
                     paused: book.paused(&mirror, &doc, place),
                     partly: false,
                     part: target.part.clone(),
@@ -705,32 +769,33 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
             }
         }
     }
-    let seen: BTreeSet<DocId> = laid.due.iter().map(|one| one.id).collect();
+    let seen: BTreeSet<String> = laid.due.iter().map(|one| one.doc.clone()).collect();
     let (taken, due): (Vec<_>, Vec<_>) = std::mem::take(&mut laid.due)
         .into_iter()
-        .partition(|one| of_another(here.state, book, &seen, one));
+        .partition(|one| of_another(here, book, &seen, one));
     laid.held.extend(taken.into_iter().map(|one| Held {
         mirror: one.mirror,
         place: Some(one.place),
         doc: Some(one.id),
         at: Some(one.at),
+        part: one.part,
         why: Why::Two,
     }));
     laid.due = due;
     came::due(here, book, &mut laid);
     let held = laid.held.iter().filter_map(|one| {
         let from = signed(&one.mirror, one.place.as_deref()?);
-        Some((from, one.doc?))
+        Some((from, one.doc.clone()?))
     });
-    let held: BTreeSet<(String, DocId)> = held.collect();
+    let held: BTreeSet<(String, Of)> = held.collect();
     for one in &mut laid.due {
-        one.partly = held.contains(&(one.from.clone(), one.id));
+        one.partly = held.contains(&(one.from.clone(), one.id.clone()));
     }
     laid
 }
 
 // The file is another document's, which is still there and nobody could look at now: not seen, it did not let it go.
-fn of_another(state: &State, book: &Book, seen: &BTreeSet<DocId>, one: &Due) -> bool {
+fn of_another(here: &Here<'_>, book: &Book, seen: &BTreeSet<String>, one: &Due) -> bool {
     let thing = one.thing();
     let chosen = book.chosen(thing.spot(), []);
     let wrote = book.row(thing.spot()).map(|row| row.doc.as_str());
@@ -738,9 +803,49 @@ fn of_another(state: &State, book: &Book, seen: &BTreeSet<DocId>, one: &Due) -> 
         && [chosen, wrote]
             .into_iter()
             .flatten()
-            .filter(|whose| *whose != one.doc)
-            .filter_map(|whose| whose.parse::<DocId>().ok())
-            .any(|whose| state.docs.contains_key(&whose) && !seen.contains(&whose))
+            .filter(|other| *other != one.doc && !seen.contains(*other))
+            .any(|other| match other.parse::<DocId>() {
+                Ok(id) => here.state.docs.contains_key(&id),
+                Err(_) => still_owned(here, other),
+            })
+}
+
+fn still_owned(here: &Here<'_>, said: &str) -> bool {
+    let kept = |set: Set<'_>| {
+        let key = Of::key_in(said, set.whose);
+        key.is_some_and(|key| !matches!((here.owned)(set.whose, key), Ok(None)))
+    };
+    here.state.mirrors().any(kept)
+}
+
+/// One thing a union takes, with its words as they are now.
+struct Taking<'a> {
+    of: Of,
+    words: Rc<str>,
+    parts: BTreeMap<String, String>,
+    by: By<'a>,
+}
+
+/// Whose words they are.
+enum By<'a> {
+    Doc(&'a Kept),
+    Plugin { hand: Hand, here: bool },
+}
+
+impl By<'_> {
+    fn here(&self, computer: &DeviceId) -> bool {
+        match self {
+            Self::Doc(kept) => words_here(kept, computer),
+            Self::Plugin { here, .. } => *here,
+        }
+    }
+
+    fn for_one_computer(&self, of: &Selection, state: &State, body: &str) -> bool {
+        match self {
+            Self::Doc(kept) => of.for_one_computer(state, kept, body),
+            Self::Plugin { .. } => false,
+        }
+    }
 }
 
 // One that does not open waits: taken for empty, it would empty its file.
@@ -756,15 +861,15 @@ pub(super) fn words(root: &Path, file: &str) -> Result<Rc<str>, Why> {
     }
 }
 
-fn routed(
-    target: &Target,
-    kept: &Kept,
-    body: &str,
-    parts: &BTreeMap<String, String>,
-) -> Result<PathBuf, Astray> {
-    let mut parts = parts.clone();
-    parts.insert(TITLE.to_owned(), as_a_name(&crate::docs::titled(body)));
-    parts.insert(ID.to_owned(), kept.id.to_string());
+fn routed(target: &Target, one: &Taking<'_>) -> Result<PathBuf, Astray> {
+    let body = &one.words;
+    let mut parts = one.parts.clone();
+    let (title, id) = match &one.of {
+        Of::Doc(id) => (as_a_name(&crate::docs::titled(body)), id.to_string()),
+        Of::Own { key, .. } => (as_a_name(key), as_a_name(key)),
+    };
+    parts.insert(TITLE.to_owned(), title);
+    parts.insert(ID.to_owned(), id);
     let missing = asked(&target.at)?;
     for name in missing
         .iter()

@@ -6,24 +6,26 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::json;
 use tisty_core::State;
-use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{
-    self, Act, Book, Foreseen, Laid, Pause, Ways, Why, foresee,
+    self, Act, Against, Book, Foreseen, Laid, Of, Pause, Piece, Spot, Ways, Why, foresee,
 };
 use tisty_core::api::syncing::mirror::{Thing as Kept, named as mirror_of, unsigned};
 use tisty_core::event::{DeviceId, Whose};
 use tisty_core::model::{DocId, FolderId};
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::mirror::{
-    MirrorCard, MirrorEnd, MirrorList, MirrorMay, MirrorPaused, MirrorState, MirrorWay, PausedBy,
+    MirrorCard, MirrorEnd, MirrorList, MirrorMay, MirrorPaused, MirrorState, MirrorWay,
+    PartAgainst, PausedBy,
 };
 use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Fault, Listed, Refused};
 use tisty_plugin::record::Installed;
 
+use super::asked::part_of;
 use super::clashes;
 use super::here::{Ground, named};
 use crate::plugin_bridge::{doc_named, folders_up};
+use crate::plugin_next::store;
 use crate::plugin_placed::standing::on_this_computer;
 use crate::plugin_synced::whose;
 use crate::{Session, held};
@@ -80,6 +82,14 @@ impl Looked {
         all.push(record.clone());
         all
     }
+
+    /// What the person calls a thing, or the name its plugin gave it.
+    pub fn titled(&self, doc: &str) -> Option<String> {
+        match doc.parse::<DocId>() {
+            Ok(id) => self.state.docs.get(&id)?.title.clone(),
+            Err(_) => Of::key_of(doc).map(str::to_owned),
+        }
+    }
 }
 
 pub fn list(
@@ -113,10 +123,6 @@ fn page(
     mut cards: Vec<MirrorCard>,
     asked: MirrorList,
 ) -> Result<Listed<MirrorCard>, Fault> {
-    // The files nobody keeps come with what brings a file that has no document.
-    if asked.unjoined.0 == Some(true) {
-        return Err(Refused::Unfit.into());
-    }
     if let Some(one) = &asked.mirror.0 {
         cards.retain(|card| card.mirror == one.as_str());
         if cards.is_empty() {
@@ -192,12 +198,15 @@ fn inside(state: &State, one: &Thing, of: &Thing) -> bool {
 struct End {
     place: String,
     at: Option<PathBuf>,
+    part: Option<Piece>,
     root: Option<PathBuf>,
     /// Whether the plugin may know what the file says.
     reads: bool,
     stands: Stands,
     /// The ways that stand still while the other goes.
     short: Ways,
+    /// What else holds the piece.
+    against: Option<Against>,
     /// What names it to the person, when it waits for them to choose or to say yes.
     clash: Option<String>,
 }
@@ -218,14 +227,14 @@ pub fn cards(
     // What a document says names its files, so how they stand would tell it to who may not read documents.
     let names = holds(record, super::DOCS);
     let rivals = match names {
-        true => rivals(&laid),
-        false => Rivals::new(),
+        true => Rivals::of(&laid),
+        false => Rivals::default(),
     };
     let mut all = gathered(state, &laid, &seen, book, &rivals, &mine, (ground, names));
     if !names {
         for ends in all.values_mut() {
-            ends.sort_by(|a, b| a.place.cmp(&b.place));
-            ends.dedup_by(|a, b| a.place == b.place);
+            ends.sort_by(|a, b| (&a.place, &a.part).cmp(&(&b.place, &b.part)));
+            ends.dedup_by(|a, b| (&a.place, &a.part) == (&b.place, &b.part));
         }
     }
     if !names {
@@ -284,7 +293,38 @@ pub fn cards(
 
 type Gathered = BTreeMap<(String, Option<String>), Vec<End>>;
 
-type Rivals = BTreeMap<String, BTreeSet<String>>;
+/// What goes to each file, whoever's the mirror is: which piece of it, or none for all of it, and which thing.
+#[derive(Default)]
+struct Rivals(BTreeMap<String, Vec<(Option<String>, String)>>);
+
+impl Rivals {
+    fn of(laid: &Laid) -> Self {
+        let due = laid.due.iter();
+        let due = due.map(|one| (one.at(), one.part(), one.id.to_string()));
+        let held = laid.held.iter().filter(|one| one.why == Why::Two);
+        let held = held.filter_map(|one| {
+            let doc = one.doc.as_ref()?.to_string();
+            Some((one.at.as_deref()?, one.part.as_ref(), doc))
+        });
+        let mut all = Self::default();
+        for (at, part, doc) in due.chain(held) {
+            let piece = part.map(|_| Spot::of(at, part, &doc).name());
+            let there = all.0.entry(Spot::from(at).name()).or_default();
+            there.push((piece, doc));
+        }
+        all
+    }
+
+    /// Those that want the same words of that file: the same piece, or all of it.
+    fn at(&self, at: &Path, part: Option<&Piece>, doc: &str) -> BTreeSet<&str> {
+        let piece = part.map(|_| Spot::of(at, part, doc).name());
+        let there = self.0.get(&Spot::from(at).name());
+        let there = there.into_iter().flatten();
+        let same =
+            |one: &&(Option<String>, String)| piece.is_none() || one.0.is_none() || one.0 == piece;
+        there.filter(same).map(|(_, doc)| doc.as_str()).collect()
+    }
+}
 
 fn gathered(
     state: &State,
@@ -305,14 +345,21 @@ fn gathered(
         })
     };
     let mut all = Gathered::new();
-    type Of<'a> = (&'a str, Option<&'a str>, Option<&'a Path>);
-    let mut put = |(from, doc, at): Of<'_>, told: Stands, short: Ways, clash: Option<String>| {
+    type What<'a> = (
+        &'a str,
+        Option<&'a str>,
+        Option<&'a Path>,
+        Option<&'a Piece>,
+    );
+    type Held = (Option<Against>, Option<String>);
+    let mut put = |(from, doc, at, part): What<'_>, told: Stands, short: Ways, held: Held| {
         let Some((by, key, place)) = unsigned(from).filter(|(by, _, _)| by == mine) else {
             return;
         };
         let end = End {
             place: place.to_owned(),
             at: at.map(Path::to_owned),
+            part: part.cloned(),
             root: ground.root(&by, place),
             reads: may_read(&by, place),
             stands: match told {
@@ -322,7 +369,8 @@ fn gathered(
                 told => told,
             },
             short,
-            clash,
+            against: held.0,
+            clash: held.1,
         };
         let ends = all.entry((key.to_owned(), doc.map(str::to_owned)));
         ends.or_default().push(end);
@@ -332,13 +380,10 @@ fn gathered(
         whose.is_some_and(|(by, _, place)| may_read(&by, place))
     };
     // Which document has a file may come from what was in it before, so here it is by the names and the person's word.
-    let unseen = |paused: bool, at: Option<&Path>, doc: &str| {
+    let unseen = |paused: bool, (at, part): (Option<&Path>, Option<&Piece>), doc: &str| {
         let shared = at.is_some_and(|at| {
-            let others = rivals.get(&path_key(at)).filter(|all| all.len() > 1);
-            others.is_some_and(|all| {
-                let all = all.iter().map(String::as_str);
-                book.chosen(at, all) != Some(doc)
-            })
+            let all = rivals.at(at, part, doc);
+            all.len() > 1 && book.chosen(Spot::of(at, part, doc), all) != Some(doc)
         });
         match (shared, paused) {
             (true, _) => stands(Act::Wait(Why::Two)),
@@ -349,26 +394,32 @@ fn gathered(
     let (now, left) = seen.split_at(laid.due.len());
     for (due, seen) in laid.due.iter().zip(now) {
         let told = match reads(due.from()) {
-            true => stands(seen.act),
-            false => unseen(due.thing().paused, Some(&seen.at), &seen.doc),
+            true => (stands(seen.act).0, word_of(seen.act, seen.part.as_ref())),
+            false => {
+                let spot = (Some(seen.at.as_path()), seen.part.as_ref());
+                unseen(due.thing().paused, spot, &seen.doc)
+            }
         };
         let asks = clashes::waits(seen) || mirror::waits(seen);
         let clash = (reads(due.from()) && asks).then(|| clashes::name(due.from(), seen));
-        let of = (due.from(), Some(seen.doc.as_str()), Some(seen.at.as_path()));
-        put(of, told, due.short(), clash);
+        let against = seen.against.filter(|_| reads(due.from()));
+        let (doc, at) = (Some(seen.doc.as_str()), Some(seen.at.as_path()));
+        let of = (due.from(), doc, at, seen.part.as_ref());
+        put(of, told, due.short(), (against, clash));
     }
     let mut told = BTreeSet::new();
-    let left = left.iter().filter_map(|one| book.row(&one.at));
+    let left = left.iter().filter_map(|one| book.row(one.spot()));
     for row in left.chain(laid.left(book)) {
         // That Tisty left it there tells what was in it before.
-        if reads(&row.from) && told.insert(path_key(&row.at)) {
+        if reads(&row.from) && told.insert(row.spot().key()) {
             let behind = stands(Act::Wait(Why::Behind));
             let of = (
                 row.from.as_str(),
                 Some(row.doc.as_str()),
                 Some(row.at.as_path()),
+                row.part.as_ref().map(|part| &part.piece),
             );
-            put(of, behind, Ways::default(), None);
+            put(of, behind, Ways::default(), (None, None));
         }
     }
     // Only of a document whose file Tisty left is it known that it was put away.
@@ -378,7 +429,7 @@ fn gathered(
         to.into_iter().flatten().any(|to| may_read(mine, &to.place))
     };
     for one in &laid.held {
-        let doc = one.doc.map(|doc| doc.to_string());
+        let doc = one.doc.as_ref().map(|doc| doc.to_string());
         if one.why == Why::Archived && !read_somewhere(&one.mirror) {
             continue;
         }
@@ -388,30 +439,24 @@ fn gathered(
             let told = match &doc {
                 Some(doc) if two || !names => {
                     let paused = book.paused(&one.mirror, doc, place);
-                    unseen(paused, one.at.as_deref(), doc)
+                    unseen(paused, (one.at.as_deref(), one.part.as_ref()), doc)
                 }
                 _ => stands(Act::Wait(one.why)),
             };
-            let of = (from.as_str(), doc.as_deref(), one.at.as_deref());
-            put(of, told, Ways::default(), None);
+            let (doc, at) = (doc.as_deref(), one.at.as_deref());
+            let of = (from.as_str(), doc, at, one.part.as_ref());
+            put(of, told, Ways::default(), (None, None));
         } else if doc.is_some() {
             // It is of all its places at once.
             let from = format!("{}/", one.mirror);
-            let of = (from.as_str(), doc.as_deref(), None);
-            put(of, stands(Act::Wait(one.why)), Ways::default(), None);
+            let of = (from.as_str(), doc.as_deref(), None, None);
+            put(
+                of,
+                stands(Act::Wait(one.why)),
+                Ways::default(),
+                (None, None),
+            );
         }
-    }
-    all
-}
-
-/// The things that go to each file, whoever's the mirror is.
-fn rivals(laid: &Laid) -> Rivals {
-    let due = laid.due.iter().map(|one| (one.at(), one.id));
-    let held = laid.held.iter().filter(|one| one.why == Why::Two);
-    let held = held.filter_map(|one| Some((one.at.as_deref()?, one.doc?)));
-    let mut all = Rivals::new();
-    for (at, doc) in due.chain(held) {
-        all.entry(path_key(at)).or_default().insert(doc.to_string());
     }
     all
 }
@@ -443,7 +488,6 @@ impl Teller<'_> {
             paused: self.paused(mirror, None),
             review: None,
             ends: Vec::new(),
-            new: false,
         }
     }
 
@@ -478,7 +522,6 @@ impl Teller<'_> {
             paused: self.paused(mirror, doc),
             review,
             ends,
-            new: false,
         })
     }
 
@@ -506,8 +549,17 @@ impl Teller<'_> {
     }
 
     fn gone(&self, doc: &str) -> bool {
-        let id = doc.parse::<DocId>();
-        id.is_ok_and(|id| !self.looked.state.docs.contains_key(&id))
+        let looked = self.looked;
+        match doc.parse::<DocId>() {
+            Ok(id) => !looked.state.docs.contains_key(&id),
+            Err(_) => Of::key_in(doc, &whose(self.record)).is_some_and(|key| {
+                let private = looked.paths.private();
+                matches!(
+                    store::owned(&looked.state, &private, self.record, key),
+                    Ok(None)
+                )
+            }),
+        }
     }
 
     fn end(&self, one: &End, doc: Option<&str>) -> Option<MirrorEnd> {
@@ -522,20 +574,21 @@ impl Teller<'_> {
             let told = std::fs::metadata(at).ok()?.modified().ok()?;
             jiff::Timestamp::try_from(told).ok()
         });
-        let others = at.and_then(|at| self.rivals.get(&path_key(at)));
+        let part = one.part.as_ref();
+        let others = at.map(|at| self.rivals.at(at, part, doc.unwrap_or_default()));
         let rivals = others.into_iter().flatten();
         Some(MirrorEnd {
             to: to(self.record, &one.place, root, at)?,
-            part: None,
+            part: part.and_then(part_of),
             state,
             stopped: match (one.short.out, one.short.back) {
                 (true, _) => Some(MirrorWay::Out),
                 (_, true) => Some(MirrorWay::In),
                 _ => None,
             },
-            against: None,
+            against: one.against.map(against),
             rivals: rivals
-                .filter(|other| Some(other.as_str()) != doc)
+                .filter(|other| Some(*other) != doc)
                 .filter_map(|other| self.thing(other))
                 .collect(),
             changed_at: changed.map(|at| at.to_string()),
@@ -560,8 +613,20 @@ pub fn says(lang: &str, key: &str) -> String {
     tisty_core::i18n::t(lang, &format!("core.mirror.{key}")).to_owned()
 }
 
-/// A document as a plugin names it, or nothing when it does not reach it.
+fn against(one: Against) -> PartAgainst {
+    match one {
+        Against::Foreign => PartAgainst::Foreign,
+        Against::Repeated => PartAgainst::Repeated,
+        Against::Covered => PartAgainst::Covered,
+        Against::Covers => PartAgainst::Covers,
+    }
+}
+
+/// A thing as a plugin names it, or nothing when it does not reach it or another one keeps it.
 pub fn thing(state: &State, record: &Installed, doc: &str) -> Option<Thing> {
+    if let Some(key) = Of::key_in(doc, &whose(record)) {
+        return serde_json::from_value(json!({ "own": key })).ok();
+    }
     let id: DocId = doc.parse().ok()?;
     let kept = state.docs.get(&id)?;
     super::seen_by(state, record, kept)
@@ -591,6 +656,14 @@ pub fn to(
 /// The word for how a file stands.
 pub fn standing_of(act: Act) -> &'static str {
     stands(act).1
+}
+
+/// The same for what may be only a piece of it: over the words of somebody else the person is not asked to choose.
+pub fn word_of(act: Act, part: Option<&Piece>) -> &'static str {
+    match (act, part) {
+        (Act::Wait(Why::Stranger), Some(_)) => "strangerPiece",
+        _ => standing_of(act),
+    }
 }
 
 /// The same words whatever the file says, and whether there is one or not: told apart in any way, also by what comes
@@ -646,7 +719,7 @@ pub fn stands(act: Act) -> Stands {
 pub fn weight(state: MirrorState) -> usize {
     use MirrorState as State;
     match state {
-        State::InStep | State::Unjoined => 0,
+        State::InStep => 0,
         State::Paused => 1,
         State::ToWrite => 2,
         State::Behind => 3,

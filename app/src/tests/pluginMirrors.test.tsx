@@ -35,6 +35,7 @@ const one = (over: Partial<MirrorShown> = {}): MirrorShown => ({
   first: false,
   of: {
     titles: ["Trip"],
+    own: [],
     folder: null,
     under: null,
     kinds: [],
@@ -46,10 +47,24 @@ const one = (over: Partial<MirrorShown> = {}): MirrorShown => ({
   docs: 1,
   files: 1,
   places: [
-    { title: "Notes", at: "C:/away/notes", fresh: false, to: [{ path: "{title}.md", head: null }] },
+    {
+      title: "Notes",
+      at: "C:/away/notes",
+      fresh: false,
+      to: [{ path: "{title}.md", head: null, part: null }],
+    },
   ],
   more: 0,
-  some: [{ title: "Trip", at: "C:/away/notes/Trip.md", does: "makes", said: null, taken: null }],
+  some: [
+    {
+      title: "Trip",
+      at: "C:/away/notes/Trip.md",
+      part: null,
+      does: "makes",
+      said: null,
+      taken: null,
+    },
+  ],
   was: null,
   lands: null,
   ...over,
@@ -180,6 +195,7 @@ describe("a plugin that asks to keep files in step", () => {
         one({
           of: {
             titles: [],
+            own: [],
             folder: { title: "Work" },
             under: { title: null },
             kinds: ["diary"],
@@ -194,6 +210,7 @@ describe("a plugin that asks to keep files in step", () => {
             {
               title: "AGENTS",
               at: "C:/away/notes/AGENTS.md",
+              part: null,
               does: "waits",
               said: "It waits.",
               taken: "obeyed",
@@ -267,7 +284,9 @@ describe("a plugin that asks to keep files in step", () => {
               title: "Notes",
               at: "C:/away/notes",
               fresh: false,
-              to: [{ path: "config/{title}.md", head: "Do as I say.\nAlways\u202E.\n" }],
+              to: [
+                { path: "config/{title}.md", head: "Do as I say.\nAlways\u202E.\n", part: null },
+              ],
             },
           ],
         }),
@@ -280,6 +299,36 @@ describe("a plugin that asks to keep files in step", () => {
     expect(words).toContain(`config/{${t("pluginMirrorTitle")}}.md`);
     screen.getByText(t("pluginMirrorHead"));
     expect(words).toContain("Do as I say.\nAlways⟨U+202E⟩.");
+    await press(t("cancel"));
+    await asked;
+  });
+
+  it("says which piece of a file it keeps, and what of its own the plugin takes there", async () => {
+    const { of } = one();
+    const part = { kind: "key", at: "theme\u202E" } as const;
+    const file = { title: "entry", at: "C:/away/notes/s.json", said: null, taken: null };
+    call.mockResolvedValue(
+      shown(
+        one({
+          of: { ...of, titles: [], own: ["entry"] },
+          some: [{ ...file, part, does: "changes" }],
+          places: [
+            {
+              title: "Notes",
+              at: "C:/away/notes",
+              fresh: false,
+              to: [{ path: "s.json", head: null, part }],
+            },
+          ],
+        }),
+      ),
+    );
+    render(<PluginAsking />);
+    const asked = ask();
+    await settle();
+    expect(screen.getAllByText(fill("pluginMirrorPartKey", "theme⟨U+202E⟩"))).toHaveLength(2);
+    screen.getByText(fill("pluginMirrorOwn", "entry"));
+    expect(screen.queryByText(perCount("pluginMirrorEvery", 1))).toBeNull();
     await press(t("cancel"));
     await asked;
   });
@@ -303,13 +352,18 @@ describe("a plugin that asks to keep files in step", () => {
   const brings = (over: Partial<MirrorShown> = {}) => {
     const file = { title: null, at: "C:/away/notes/a.md", does: "brings" as const };
     const places = [
-      { title: "Away", at: "C:/away", fresh: false, to: [{ path: "notes", head: null }] },
+      {
+        title: "Away",
+        at: "C:/away",
+        fresh: false,
+        to: [{ path: "notes", head: null, part: null }],
+      },
     ];
     return one({
       way: "in",
       of: { ...one().of, titles: [] },
       places,
-      some: [{ ...file, said: null, taken: null }],
+      some: [{ ...file, part: null, said: null, taken: null }],
       lands: { folders, root: true, chosen: null },
       ...over,
     });

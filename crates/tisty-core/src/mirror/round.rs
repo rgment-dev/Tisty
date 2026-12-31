@@ -11,7 +11,7 @@ use super::{
 };
 use super::{Comes, came, parted, shaped};
 use crate::linked::{self, Fault, Origin, escapes, on_disk, path_key, printed, write_over};
-use crate::pieces::{self, Piece, connects_by_name, connects_by_words};
+use crate::pieces::{self, Against, Piece, connects_by_name, connects_by_words};
 
 /// One document with the file it goes to.
 #[derive(Debug, Clone)]
@@ -148,6 +148,14 @@ pub struct Foreseen {
     pub there: Option<String>,
     /// Its folder lost all it had, so a yes to it has to say `anew`.
     pub lost: bool,
+    /// What else holds the piece.
+    pub against: Option<Against>,
+}
+
+impl Foreseen {
+    pub fn spot(&self) -> Spot<'_> {
+        Spot::of(&self.at, self.part.as_ref(), &self.doc)
+    }
 }
 
 /// The same as `round`, with nothing written nor kept. Whether each may be done is for whoever asks to say.
@@ -181,6 +189,7 @@ pub fn foresee(home: &Path, book: &Book, things: &[Thing]) -> Vec<Foreseen> {
                 here: meant.here,
                 there: meant.there,
                 lost: meant.lost,
+                against: meant.against,
             }
         })
         .collect();
@@ -205,6 +214,7 @@ pub fn foresee(home: &Path, book: &Book, things: &[Thing]) -> Vec<Foreseen> {
             here: None,
             there: there.ok().flatten(),
             lost: false,
+            against: None,
         })
     }));
     seen
@@ -382,6 +392,7 @@ pub(super) struct Meant {
     pub(super) here: Option<String>,
     pub(super) there: Option<String>,
     pub(super) lost: bool,
+    pub(super) against: Option<Against>,
 }
 
 pub(super) enum Does {
@@ -417,6 +428,7 @@ impl Meant {
             here: None,
             there: None,
             lost: false,
+            against: None,
         }
     }
 }
@@ -534,6 +546,7 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
         here: Some(print),
         there: seen,
         lost: false,
+        against: None,
     }
 }
 
