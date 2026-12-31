@@ -393,8 +393,8 @@ fn show(
     let places = given.all().filter(|(_, whose)| *whose == record.id).count();
     trees.paced(&record.id, MOST_IN_A_SECOND * places.max(1), now)?;
     let asked = TreeShow::read(args)?;
-    let manifest =
-        crate::plugin_open::approved_manifest(here.cache, record).ok_or(Refused::Failed)?;
+    let manifest = crate::plugins::running::open::approved_manifest(here.cache, record)
+        .ok_or(Refused::Failed)?;
     let mut all = manifest.contributes.trees.iter();
     let tree = all
         .find(|one| one.id == asked.tree.as_str())

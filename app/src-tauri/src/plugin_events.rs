@@ -410,7 +410,7 @@ pub(crate) fn news(
 
 fn hearing_of(approved: &Approved, kind: &str) -> Vec<Installed> {
     let hears = |record: &Installed| {
-        crate::plugin_open::heard(record)
+        crate::plugins::running::open::heard(record)
             .iter()
             .any(|one| one == kind)
     };

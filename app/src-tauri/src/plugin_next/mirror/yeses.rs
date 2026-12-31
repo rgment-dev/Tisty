@@ -18,8 +18,8 @@ use super::clashes::{
 };
 use super::here;
 use super::list::Looked;
-use crate::plugin_capture::only;
 use crate::plugin_next::reviews::deciding::{Looked as Compared, lines_seen, looked as compared};
+use crate::plugins::running::capture::only;
 use crate::{Answer, Refusal, Session};
 
 /// Every reason, in the order they are told.

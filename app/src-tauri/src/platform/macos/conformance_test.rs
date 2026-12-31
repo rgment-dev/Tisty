@@ -55,7 +55,7 @@ fn plugin_frames_keep_their_contract() {
     conformance::plugin_frames(&Current);
     assert!(Current.frames_ask_the_window());
     assert!(Current.players_come_in_a_frame());
-    let scheme = crate::plugin_frame::SCHEME;
+    let scheme = crate::plugins::running::frame::SCHEME;
     assert_eq!(
         Current.scheme_origin_at(scheme, "demo"),
         Current.scheme_origin(scheme)

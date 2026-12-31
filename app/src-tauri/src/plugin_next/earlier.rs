@@ -10,7 +10,7 @@ use tisty_plugin::calls::scripts::ScriptState;
 use super::scripts::state_of;
 use crate::answers::agents_sync;
 use crate::answers::hooks_earlier::{self as hooks, Earlier, Stays, Which};
-use crate::plugin_capture::only;
+use crate::plugins::running::capture::only;
 use crate::wiring::hook_calls::Calls;
 use crate::wiring::{self, places::Place};
 use crate::{Answer, Refusal, Session, held};

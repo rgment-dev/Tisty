@@ -12,7 +12,7 @@ use tisty_envelope::pictures;
 use crate::drawn;
 use crate::platform::{Current, PluginFrames};
 use crate::plugin_bridge::files::{ends_in_heic, lies_here};
-use crate::plugin_frame::Live;
+use crate::plugins::running::frame::Live;
 use crate::{Session, held};
 
 /// Outside the folder of every plugin, so what a page may only show is no script, no sheet and nothing to fetch.
@@ -264,5 +264,5 @@ fn stretch(at: &Path, mime: &str, request: &Request<Vec<u8>>) -> Option<Response
 }
 
 #[cfg(test)]
-#[path = "plugin_media_test.rs"]
+#[path = "media_test.rs"]
 mod tests;

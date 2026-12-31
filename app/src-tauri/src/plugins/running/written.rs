@@ -79,11 +79,11 @@ pub fn plugin_capture_written(
     text: String,
     since: i64,
 ) -> Answer<bool> {
-    crate::plugin_capture::only(&window, crate::plugin_capture::FROM)?;
+    crate::plugins::running::capture::only(&window, crate::plugins::running::capture::FROM)?;
     let since = Timestamp::from_millisecond(since).map_err(|_| Refusal::of("internal"))?;
     Ok(written(&session, &plugin, &text, since))
 }
 
 #[cfg(test)]
-#[path = "plugin_written_test.rs"]
+#[path = "written_test.rs"]
 mod tests;

@@ -259,7 +259,7 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
             .to_string(),
     );
     here.push(
-        ToWindow::PluginCapture(crate::plugin_capture::Handed {
+        ToWindow::PluginCapture(crate::plugins::running::capture::Handed {
             ticket: String::new(),
             plugin: String::new(),
             mode: String::new(),
@@ -372,7 +372,7 @@ fn no_file_but_to_window_emits_to_the_window_itself() {
 
 #[test]
 fn the_words_for_a_plugin_are_sent_as_plugin_capture_with_their_ticket_mode_and_text() {
-    let word = ToWindow::PluginCapture(crate::plugin_capture::Handed {
+    let word = ToWindow::PluginCapture(crate::plugins::running::capture::Handed {
         ticket: "t".into(),
         plugin: "alpha".into(),
         mode: "note".into(),

@@ -25,7 +25,6 @@ pub use tisty_plugin::calls::{Fault, Listed, Refused};
 use tisty_plugin::calls::{Text, json};
 use tisty_plugin::record::Installed;
 
-use crate::plugin_capture::Captures;
 use crate::plugin_docs::HandAt;
 use crate::plugin_journal::hand_named;
 use crate::plugin_letting;
@@ -34,6 +33,7 @@ use crate::plugins::door::reach::{
 };
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::{doc_named, folders_up, listed};
+use crate::plugins::running::capture::Captures;
 use crate::{Session, held};
 
 #[path = "plugin_bridge_agents.rs"]
@@ -700,8 +700,9 @@ fn finished(
         }
         Planned::Settings(record, named) => {
             let paths = brain.ok_or(Refused::Failed)?;
-            let manifest = crate::plugin_open::approved_manifest(&paths.plugins(), &record)
-                .ok_or(Refused::Failed)?;
+            let manifest =
+                crate::plugins::running::open::approved_manifest(&paths.plugins(), &record)
+                    .ok_or(Refused::Failed)?;
             json(&crate::plugins::kept::settings::held_for(
                 &paths.private(),
                 &record.id,
@@ -731,8 +732,9 @@ fn finished(
         // The window alone gets this answer: it shows the places to the person and tells the plugin only the names.
         Planned::LinkedAsk(record, patterns) => {
             let paths = brain.ok_or(Refused::Failed)?;
-            let manifest = crate::plugin_open::approved_manifest(&paths.plugins(), &record)
-                .ok_or(Refused::Failed)?;
+            let manifest =
+                crate::plugins::running::open::approved_manifest(&paths.plugins(), &record)
+                    .ok_or(Refused::Failed)?;
             json(&linked::with_bases_here(|bases| {
                 asked::targets(
                     &manifest.linked,

@@ -234,7 +234,7 @@ pub fn plugin_shaped(
     ticket: String,
     ended: Ended,
 ) -> Answer<()> {
-    crate::plugin_capture::only(&window, TO)?;
+    crate::plugins::running::capture::only(&window, TO)?;
     shapes.0.answered(Some(&plugin), &ticket, ended);
     Ok(())
 }

@@ -311,14 +311,14 @@ fn crc32(bytes: &[u8]) -> u32 {
 
 // Each plugin's policy names the scheme where the engine serves it, and only under that plugin's own path.
 pub fn plugin_frames(frames: &dyn PluginFrames) {
-    let scheme = crate::plugin_frame::SCHEME;
+    let scheme = crate::plugins::running::frame::SCHEME;
     let origin = frames.scheme_origin(scheme);
     assert!(
         origin == format!("http://{scheme}.localhost") || origin == format!("{scheme}://localhost"),
         "{origin} is neither form Tauri serves a scheme at"
     );
     assert!(
-        crate::plugin_frame::policy(&origin, "demo")
+        crate::plugins::running::frame::policy(&origin, "demo")
             .contains(&format!("script-src {origin}/demo/ "))
     );
 }

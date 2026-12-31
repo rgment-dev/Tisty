@@ -735,15 +735,15 @@ fn updating_the_directory_pauses_an_installed_one_withdrawn_for_security_once_an
     let installed = || super::super::plugins::installed(cache.path()).remove(0);
 
     shelf("ready", Some(&directory), true, cache.path(), "en");
-    assert!(!crate::plugin_health::marks(cache.path()).keeps_out(&installed()));
+    assert!(!crate::plugins::running::health::marks(cache.path()).keeps_out(&installed()));
 
     assert_eq!(names(), ["Kanban"]);
-    assert!(crate::plugin_health::marks(cache.path()).keeps_out(&installed()));
+    assert!(crate::plugins::running::health::marks(cache.path()).keeps_out(&installed()));
     assert!(names().is_empty());
 
-    assert!(crate::plugin_health::cleared(cache.path(), "kanban-board").unwrap());
+    assert!(crate::plugins::running::health::cleared(cache.path(), "kanban-board").unwrap());
     assert!(names().is_empty());
-    assert!(!crate::plugin_health::marks(cache.path()).keeps_out(&installed()));
+    assert!(!crate::plugins::running::health::marks(cache.path()).keeps_out(&installed()));
 }
 
 fn laid_here(cache: &Path, version: &str, author: &str) {
@@ -862,7 +862,7 @@ fn one_sealed_with_another_key_or_by_another_author_takes_nobodys_place() {
 
 #[test]
 fn tistys_own_are_offered_with_no_directory_in_the_language_of_the_person() {
-    use crate::plugin_bundled::{CARRIED, backed_by, settle_one, tests::carried};
+    use crate::plugins::running::bundled::{CARRIED, backed_by, settle_one, tests::carried};
 
     let (resources, cache) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     std::fs::rename(carried(), resources.path().join(CARRIED)).unwrap();
@@ -1077,18 +1077,18 @@ fn one_of_tistys_own_withdrawn_from_the_index_waits_for_the_person_and_is_paused
 
     let keeps_out = || {
         let record = super::super::plugins::installed(cache.path()).remove(0);
-        crate::plugin_health::marks(cache.path()).keeps_out(&record)
+        crate::plugins::running::health::marks(cache.path()).keeps_out(&record)
     };
     assert_eq!(withdrawn(cache.path(), &made).unwrap().len(), 1);
     assert!(keeps_out());
-    assert!(crate::plugin_health::cleared(cache.path(), "brainsty").unwrap());
+    assert!(crate::plugins::running::health::cleared(cache.path(), "brainsty").unwrap());
     assert!(!keeps_out());
     assert!(withdrawn(cache.path(), &made).unwrap().is_empty());
 }
 
 #[test]
 fn the_long_text_of_one_of_tistys_own_is_the_one_of_the_version_shown() {
-    use crate::plugin_bundled::tests::{carried, resources_with};
+    use crate::plugins::running::bundled::tests::{carried, resources_with};
     let resources = resources_with(carried());
     let long = || serde_json::from_str(r#"{"brainsty":{"about":"Of the index."}}"#).ok();
     let offered = |version: &str| {
@@ -1120,7 +1120,8 @@ fn the_long_text_of_one_of_tistys_own_is_the_one_of_the_version_shown() {
 }
 
 fn own_about(resources: &Path) -> String {
-    let (manifest, locales) = crate::plugin_bundled::carried(resources, "brainsty").unwrap();
+    let (manifest, locales) =
+        crate::plugins::running::bundled::carried(resources, "brainsty").unwrap();
     let said = locale::about(&locales, manifest.about.as_deref(), "en");
     said.unwrap().to_owned()
 }

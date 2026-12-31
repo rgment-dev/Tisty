@@ -91,15 +91,15 @@ const PACKAGED_FILES: [(&str, &[u8]); 11] = [
 ];
 
 // The plugins Tisty itself would serve: the real handler, the real policy, from a package on disk. `other` is one of its own.
-fn packaged(at: &std::path::Path) -> crate::plugin_frame::Live {
-    let live = crate::plugin_frame::Live::default();
+fn packaged(at: &std::path::Path) -> crate::plugins::running::frame::Live {
+    let live = crate::plugins::running::frame::Live::default();
     live.keep(["packaged", "busy", "other"].map(|id| {
         let folder = at.join(id);
         std::fs::create_dir_all(&folder).unwrap();
         for (file, bytes) in PACKAGED_FILES {
             std::fs::write(folder.join(file), bytes).unwrap();
         }
-        let served = crate::plugin_frame::Served {
+        let served = crate::plugins::running::frame::Served {
             folder,
             together: id == "other",
             ..Default::default()
@@ -111,7 +111,7 @@ fn packaged(at: &std::path::Path) -> crate::plugin_frame::Live {
 }
 
 fn served(
-    live: &crate::plugin_frame::Live,
+    live: &crate::plugins::running::frame::Live,
     request: &tauri::http::Request<Vec<u8>>,
 ) -> tauri::http::Response<Vec<u8>> {
     let path = request.uri().path().trim_start_matches('/');
@@ -119,7 +119,11 @@ fn served(
         Some(("strict", file)) => (STRICT, file),
         Some(("open", file)) => (OPEN, file),
         _ => {
-            return crate::plugin_frame::serve(live, &crate::plugin_frame::Shelf::EMPTY, request);
+            return crate::plugins::running::frame::serve(
+                live,
+                &crate::plugins::running::frame::Shelf::EMPTY,
+                request,
+            );
         }
     };
     let (body, kind): (&[u8], &str) = match file {
@@ -375,9 +379,9 @@ fn a_sandboxed_frame_never_reaches_a_command() {
     let app = tauri::Builder::default()
         .any_thread()
         .plugin(kept_home)
-        .plugin(crate::plugin_frame::sealing(&crate::engine::origin(
-            context.config(),
-        )))
+        .plugin(crate::plugins::running::frame::sealing(
+            &crate::engine::origin(context.config()),
+        ))
         .manage(heard.clone())
         .register_uri_scheme_protocol("tisty-plugin", move |_, request| served(&live, &request))
         .invoke_handler(tauri::generate_handler![probe_hit, probe_done])

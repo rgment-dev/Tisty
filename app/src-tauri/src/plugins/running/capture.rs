@@ -9,9 +9,9 @@ use tisty_plugin::capture::{Capture, Kept, reason, taking};
 use tisty_plugin::locale::SaidCapture;
 use tisty_plugin::record::Installed;
 
-use crate::plugin_open::Opened;
 use crate::plugin_turns::{Turns, Unanswered};
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::running::open::Opened;
 use crate::to_window::ToWindow;
 use crate::{Answer, Refusal, Session, held};
 
@@ -259,14 +259,17 @@ pub fn plugin_captures(
             crate::answers::plugins::community_on(&now),
         )
     };
-    if app.try_state::<crate::plugin_frame::Live>().is_some() {
+    if app
+        .try_state::<crate::plugins::running::frame::Live>()
+        .is_some()
+    {
         captures.begin(|| {
-            let backs = crate::plugin_bundled::backs_at(&cache);
-            crate::plugin_open::capturing(&cache, community, &backs, &[])
+            let backs = crate::plugins::running::bundled::backs_at(&cache);
+            crate::plugins::running::open::capturing(&cache, community, &backs, &[])
         });
     }
     captures.offered(&approved, |id| {
-        crate::plugin_open::wanted(&cache, community, id)
+        crate::plugins::running::open::wanted(&cache, community, id)
     })
 }
 
@@ -305,5 +308,5 @@ pub fn plugin_captured(
 }
 
 #[cfg(test)]
-#[path = "plugin_capture_test.rs"]
+#[path = "capture_test.rs"]
 mod tests;

@@ -165,7 +165,7 @@ pub fn plugin_loaded(launch: tauri::State<'_, Launch>) -> Answer<()> {
 /// The window finished opening its plugins, or found none to open. Says whether this start left every one of them out.
 #[tauri::command]
 pub fn plugins_opened(app: tauri::AppHandle, launch: tauri::State<'_, Launch>) -> Answer<bool> {
-    crate::plugin_watch::begin(&app);
+    crate::plugins::running::watch::begin(&app);
     launch.opened().map_err(|_| Refusal::of("unwritable"))?;
     Ok(launch.spared().leaves_all_out())
 }
@@ -184,5 +184,5 @@ pub fn plugins_resume(
 }
 
 #[cfg(test)]
-#[path = "plugin_launch_test.rs"]
+#[path = "launch_test.rs"]
 mod tests;

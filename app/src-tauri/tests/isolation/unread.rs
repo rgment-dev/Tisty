@@ -4,8 +4,8 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use crate::plugin_frame::Live;
-use crate::plugin_media::Shown;
+use crate::plugins::running::frame::Live;
+use crate::plugins::running::media::Shown;
 
 const SEEN: &[u8] = include_bytes!("page/seen.png");
 const FILM: &[u8] = include_bytes!("page/seen.webm");

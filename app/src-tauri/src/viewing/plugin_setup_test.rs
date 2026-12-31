@@ -21,9 +21,18 @@ const JUDGED: [(&str, &str); 17] = [
         "plugin_linked_withdraw",
         include_str!("../answers/plugins.rs"),
     ),
-    ("plugin_turn_on", include_str!("../plugin_health.rs")),
-    ("plugin_turn_off", include_str!("../plugin_health.rs")),
-    ("plugins_resume", include_str!("../plugin_launch.rs")),
+    (
+        "plugin_turn_on",
+        include_str!("../plugins/running/health.rs"),
+    ),
+    (
+        "plugin_turn_off",
+        include_str!("../plugins/running/health.rs"),
+    ),
+    (
+        "plugins_resume",
+        include_str!("../plugins/running/launch.rs"),
+    ),
     (
         "plugin_settings",
         include_str!("../plugins/running/settings.rs"),
@@ -185,7 +194,10 @@ fn what_changed_says_whether_the_plugin_stopped() {
 #[test]
 fn what_takes_a_plugin_out_tells_the_windows_of_its_blocks_too() {
     for (command, source) in [
-        ("plugin_failed", include_str!("../plugin_health.rs")),
+        (
+            "plugin_failed",
+            include_str!("../plugins/running/health.rs"),
+        ),
         ("directory_refresh", include_str!("../answers/directory.rs")),
     ] {
         assert!(
@@ -197,7 +209,10 @@ fn what_takes_a_plugin_out_tells_the_windows_of_its_blocks_too() {
 
 #[test]
 fn a_plugin_put_back_from_the_installer_lets_no_healthy_window_go() {
-    let body = body_of("plugin_failed", include_str!("../plugin_health.rs"));
+    let body = body_of(
+        "plugin_failed",
+        include_str!("../plugins/running/health.rs"),
+    );
     assert!(
         body.contains(
             "Told::Restored => plugin_setup::tell(&app, window.label(), Changed::of(&id))"

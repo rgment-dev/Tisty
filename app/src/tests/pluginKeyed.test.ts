@@ -24,7 +24,7 @@ import { findAsked, textSizeAsked } from "../ui/wholeKeys";
 import { inTheRepo } from "./repo";
 
 const WINDOW = "http://tauri.localhost";
-const SCRIPT = readFileSync(inTheRepo("app/src-tauri/src/plugin_keys.js"), "utf8").replace(
+const SCRIPT = readFileSync(inTheRepo("app/src-tauri/src/plugins/running/keys.js"), "utf8").replace(
   "{{window}}",
   WINDOW,
 );

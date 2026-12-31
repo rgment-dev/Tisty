@@ -106,7 +106,7 @@ function kitOf(contract, rules) {
     "api.d.ts": typesIn({ ...files, ...typesOf(contract) }, license),
     "patience.ts": waitsOf(contract),
     "rules.json": rules,
-    "seal.js": readFileSync(join(ROOT, "app/src-tauri/src/plugin_seal.js"), "utf8").replaceAll("\r\n", "\n"),
+    "seal.js": readFileSync(join(ROOT, "app/src-tauri/src/plugins/running/seal.js"), "utf8").replaceAll("\r\n", "\n"),
     "words.css": wordsIn(ROOT),
   };
   const doing = doingOf(contract);

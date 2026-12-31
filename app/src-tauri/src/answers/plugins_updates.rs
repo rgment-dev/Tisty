@@ -13,12 +13,13 @@ use super::{
     Card, Judged, Looked, Looking, Marked, UNBACKED, asked, card_of, community_on, copied,
     grants_of, narrowed, record_of, refused, spoken, taken_back, told, typed, warning,
 };
-use crate::plugin_bundled::{backs_at, opens};
-use crate::plugin_frame::Live;
-use crate::plugin_keys::Keyring;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::running::bundled::{backs_at, opens};
+use crate::plugins::running::frame::Live;
+use crate::plugins::running::keys::Keyring;
+use crate::plugins::running::swap;
 use crate::viewing::plugin_setup;
-use crate::{Answer, Refusal, Session, elsewhere, held, plugin_swap};
+use crate::{Answer, Refusal, Session, elsewhere, held};
 
 fn weighed(cache: &Path, was: &Installed, admission: &Admission) -> Result<Incoming, Looked> {
     // The copy of the installer is Tisty's whatever became of the one here, so a damaged one never keeps it out.
@@ -199,7 +200,7 @@ fn put_in_place(
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::synced::turned(now, &was, record)
         .map_err(|_| Refusal::of("unwritable"))?;
-    let swapped = plugin_swap::swapped(cache, record, judged.backing.as_ref());
+    let swapped = swap::swapped(cache, record, judged.backing.as_ref());
     #[cfg(tisty_flag = "plugin_api_next")]
     if swapped.is_err() {
         let _ = crate::plugins::kept::synced::turned(now, record, &was);
@@ -216,10 +217,10 @@ fn replaced(
     judged: &Judged,
     marked: &Marked,
 ) -> Answer<()> {
-    let _alone = crate::plugin_bundled::alone();
+    let _alone = crate::plugins::running::bundled::alone();
     let cache = held(session).paths.plugins();
     let id = &judged.admission.manifest().id;
-    let part = plugin_swap::part(&cache, id).map_err(|why| failed(&why))?;
+    let part = swap::part(&cache, id).map_err(|why| failed(&why))?;
     let done = copied(&part, judged)
         .map_err(|why| failed(&why))
         .and_then(|()| {
@@ -249,7 +250,7 @@ fn replaced(
                 crate::plugin_next::talks::stayed(&now.paths.private(), id, &had);
             }
             went?;
-            let _ = crate::plugin_health::paused(&cache, id, false);
+            let _ = crate::plugins::running::health::paused(&cache, id, false);
             Ok(())
         });
     let _ = std::fs::remove_dir_all(&part);

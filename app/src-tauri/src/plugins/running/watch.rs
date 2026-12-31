@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 use tauri::Manager;
 
 use crate::platform::{Current, PluginFrames};
-use crate::plugin_launch::{LOADS_WITHIN, Launch};
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::running::launch::{LOADS_WITHIN, Launch};
 
 const LOOKS_EVERY: Duration = Duration::from_secs(1);
 const ASKS_EVERY: Duration = Duration::from_secs(3);
@@ -137,5 +137,5 @@ fn looked(app: &tauri::AppHandle, watch: &Arc<Mutex<Watch>>) {
 }
 
 #[cfg(test)]
-#[path = "plugin_watch_test.rs"]
+#[path = "watch_test.rs"]
 mod tests;

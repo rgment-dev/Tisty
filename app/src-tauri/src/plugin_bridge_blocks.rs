@@ -54,8 +54,9 @@ pub fn found(
     drawer: Option<&str>,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Value, Refused> {
-    let mut languages = crate::plugin_open::languages_of(&paths.plugins(), &asked.record, drawer)
-        .ok_or(Refused::Failed)?;
+    let mut languages =
+        crate::plugins::running::open::languages_of(&paths.plugins(), &asked.record, drawer)
+            .ok_or(Refused::Failed)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     {
         let chosen = crate::plugins::kept::drawers::Chosen::read(&paths.private());

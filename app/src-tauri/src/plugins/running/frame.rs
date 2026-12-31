@@ -9,15 +9,12 @@ pub use tisty_plugin::manifest::id_well_formed;
 use tisty_plugin::package::sha256;
 use tokio::sync::Semaphore;
 
-use crate::plugin_media::{self, Shown};
+use crate::plugins::running::media::{self, Shown};
 
 pub const SCHEME: &str = "tisty-plugin";
-const SEAL: &str = concat!(
-    include_str!("plugin_seal.js"),
-    include_str!("plugin_keys.js")
-);
+const SEAL: &str = concat!(include_str!("seal.js"), include_str!("keys.js"));
 // Where a hint to connect ahead asks no rule, no words a frame writes into its page may carry one.
-const HINTLESS: &str = include_str!("plugin_hints.js");
+const HINTLESS: &str = include_str!("hints.js");
 // Where the script names the origin of Tisty's window, the only page its port may go to.
 const WINDOW: &str = "{{window}}";
 const LONGEST_PATH: usize = 512;
@@ -222,10 +219,10 @@ impl Live {
     // Whose address was asked for: that of the file a player plays names no plugin.
     fn asked_of(&self, path: &str) -> Option<Served> {
         let (first, rest) = path.strip_prefix('/')?.split_once('/')?;
-        if first == plugin_media::PLAYED_AT {
+        if first == media::PLAYED_AT {
             return self.served(&self.kept_at(rest)?.whose);
         }
-        if first == plugin_media::SEGMENT {
+        if first == media::SEGMENT {
             return self.served(rest.split_once('/')?.0);
         }
         self.served(first)
@@ -234,7 +231,7 @@ impl Live {
     fn waits(&self, request: &Request<Vec<u8>>) -> Option<&'static Semaphore> {
         let mut said = request.uri().path().strip_prefix('/')?.splitn(3, '/');
         let (segment, id, ticket) = (said.next()?, said.next()?, said.next()?);
-        (segment == plugin_media::SEGMENT)
+        (segment == media::SEGMENT)
             .then(|| self.played(id, ticket))
             .flatten()?
             .waits(request)
@@ -284,8 +281,8 @@ pub fn policy(home: &str, id: &str) -> String {
 
 fn policy_where(home: &str, id: &str, framed: bool) -> String {
     let own = format!("{home}/{id}/");
-    let lent = format!("{home}/{}/{id}/", plugin_media::SEGMENT);
-    let players = framed.then(|| format!("{own}{}/", plugin_media::PLAYER));
+    let lent = format!("{home}/{}/{id}/", media::SEGMENT);
+    let players = framed.then(|| format!("{own}{}/", media::PLAYER));
     frame::policy(&own, Some(&lent), players.as_deref())
 }
 
@@ -367,14 +364,14 @@ pub fn serve(live: &Live, shelf: &Shelf, request: &Request<Vec<u8>>) -> Response
     let Some((id, rest)) = asked else {
         return refused(StatusCode::NOT_FOUND);
     };
-    if id == plugin_media::PLAYED_AT {
+    if id == media::PLAYED_AT {
         return live
             .kept_at(rest)
             .filter(|one| one.player.is_some())
             .and_then(|one| one.file.lent(request))
             .unwrap_or_else(|| refused(StatusCode::NOT_FOUND));
     }
-    if id == plugin_media::SEGMENT {
+    if id == media::SEGMENT {
         let lent = || {
             let (whose, ticket) = rest.split_once('/')?;
             live.served(whose)?.home(whose, request)?;
@@ -389,11 +386,11 @@ pub fn serve(live: &Live, shelf: &Shelf, request: &Request<Vec<u8>>) -> Response
         return refused(StatusCode::NOT_FOUND);
     };
     let under = |segment: &str| rest.strip_prefix(segment)?.strip_prefix('/');
-    if let Some(name) = under(plugin_media::PLAYER) {
+    if let Some(name) = under(media::PLAYER) {
         return live
             .player(id, name)
             .and_then(|(ticket, file)| {
-                file.player(&format!("{home}/{}/{ticket}", plugin_media::PLAYED_AT))
+                file.player(&format!("{home}/{}/{ticket}", media::PLAYED_AT))
             })
             .unwrap_or_else(|| refused(StatusCode::NOT_FOUND));
     }
@@ -491,7 +488,7 @@ fn guarding<R: tauri::Runtime>(webview: &tauri::Webview<R>) {
 
 pub fn served<R: tauri::Runtime>(building: tauri::Builder<R>, window: &str) -> tauri::Builder<R> {
     use tauri::Manager;
-    if !crate::plugin_went::plugins_run_here() {
+    if !crate::plugins::running::went::plugins_run_here() {
         return building;
     }
     building
@@ -542,20 +539,20 @@ pub fn hearing(building: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wr
         .manage(crate::plugins::kept::approved::Approved::default())
         .manage(crate::plugin_bridge::Calls::default())
         .manage(crate::plugin_bridge::process::going::Runs::default())
-        .manage(crate::plugin_capture::Captures::default())
+        .manage(crate::plugins::running::capture::Captures::default())
         .manage(crate::plugin_sheets::Sheets::default())
         .manage(crate::plugins::running::folders::Folders::default())
-        .manage(crate::plugin_cards::Cards::default())
-        .manage(crate::plugin_health::Warding::default())
+        .manage(crate::plugins::running::cards::Cards::default())
+        .manage(crate::plugins::running::health::Warding::default())
         .manage(crate::plugin_items::Items::default())
         .manage(crate::plugin_trees::Trees::default())
         .manage(crate::plugin_undo::Undoing::default())
         .manage(crate::plugin_rounds::Rounds::default())
-        .manage(crate::plugin_launch::Launch::default())
+        .manage(crate::plugins::running::launch::Launch::default())
         .manage(crate::answers::plugins::Looking::default())
         .manage(crate::answers::directory::Browsing::default())
 }
 
 #[cfg(test)]
-#[path = "plugin_frame_test.rs"]
+#[path = "frame_test.rs"]
 mod tests;

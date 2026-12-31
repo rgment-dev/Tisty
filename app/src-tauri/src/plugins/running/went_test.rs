@@ -68,7 +68,7 @@ fn the_window_is_told_each_official_that_went_and_never_one_that_tisty_stopped()
 fn each_official_goes_only_by_the_hand_of_the_person_and_never_where_it_cannot_run() {
     use tisty_plugin::health::{Fault, HEALTH, Marks};
 
-    for id in crate::plugin_bundled::OFFICIALS {
+    for id in crate::plugins::running::bundled::OFFICIALS {
         let plugins = tempfile::tempdir().unwrap();
         assert!(!went_where(true, plugins.path(), id), "{id} running");
 
@@ -102,7 +102,7 @@ fn an_id_no_plugin_can_have_never_went_whatever_lies_where_it_points() {
 
 #[test]
 fn only_what_this_copy_carries_and_the_person_kept_on_is_told_as_carried() {
-    let all = crate::plugin_bundled::OFFICIALS;
+    let all = crate::plugins::running::bundled::OFFICIALS;
     let five = all.map(|id| (id, "print"));
     let plugins = tempfile::tempdir().unwrap();
 

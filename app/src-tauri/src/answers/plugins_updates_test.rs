@@ -108,7 +108,7 @@ fn a_newer_version_that_asks_the_same_goes_in_on_a_yes_and_keeps_everything() {
     let own = crate::plugins::kept::own::file(&private, ID);
     std::fs::create_dir_all(own.parent().unwrap()).unwrap();
     std::fs::write(&own, "mine").unwrap();
-    crate::plugin_health::marked_off(&cache, ID).unwrap();
+    crate::plugins::running::health::marked_off(&cache, ID).unwrap();
 
     let (looked, judged) = world.look(
         "1.1.0",

@@ -622,9 +622,9 @@ fn standing(app: &tauri::AppHandle, session: &Mutex<Session>, whose: &Whose) -> 
         let community = crate::answers::plugins::community_on(&now);
         (now.paths.plugins(), community)
     };
-    let record = crate::plugin_open::wanted(&cache, community, &whose.plugin)?;
-    let record =
-        crate::plugin_open::record_now(&cache, &whose.plugin).filter(|now| *now == record)?;
+    let record = crate::plugins::running::open::wanted(&cache, community, &whose.plugin)?;
+    let record = crate::plugins::running::open::record_now(&cache, &whose.plugin)
+        .filter(|now| *now == record)?;
     (crate::plugins::kept::synced::whose(&record) == *whose).then_some(record)
 }
 

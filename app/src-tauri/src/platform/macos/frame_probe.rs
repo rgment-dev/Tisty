@@ -88,8 +88,8 @@ const PACKAGED_FILES: [(&str, &[u8]); 9] = [
     ),
 ];
 
-fn packaged(at: &std::path::Path) -> crate::plugin_frame::Live {
-    let live = crate::plugin_frame::Live::default();
+fn packaged(at: &std::path::Path) -> crate::plugins::running::frame::Live {
+    let live = crate::plugins::running::frame::Live::default();
     for id in ["packaged", "busy", "other"] {
         let folder = at.join(id);
         std::fs::create_dir_all(&folder).unwrap();
@@ -100,7 +100,7 @@ fn packaged(at: &std::path::Path) -> crate::plugin_frame::Live {
     }
     let film = at.join("walk.mp4");
     std::fs::write(&film, [0u8; 64]).unwrap();
-    let shown = crate::plugin_media::Shown::new(film, at);
+    let shown = crate::plugins::running::media::Shown::new(film, at);
     let name = live.plays_framed("packaged", shown).unwrap();
     let (file, _) = live.player("packaged", &name).unwrap();
     let told = serde_json::json!({
@@ -113,7 +113,7 @@ fn packaged(at: &std::path::Path) -> crate::plugin_frame::Live {
 }
 
 fn served(
-    live: &crate::plugin_frame::Live,
+    live: &crate::plugins::running::frame::Live,
     request: &tauri::http::Request<Vec<u8>>,
 ) -> tauri::http::Response<Vec<u8>> {
     let path = request.uri().path().trim_start_matches('/');
@@ -121,9 +121,9 @@ fn served(
         Some(("strict", file)) => (STRICT, file),
         Some(("open", file)) => (OPEN, file),
         _ => {
-            return crate::plugin_frame::serve(
+            return crate::plugins::running::frame::serve(
                 live,
-                &crate::plugin_frame::Shelf {
+                &crate::plugins::running::frame::Shelf {
                     read: &|_| None,
                     shared: &[],
                 },
@@ -342,7 +342,7 @@ fn run(trial: Trial) -> Ran {
     let kept_home = tauri::plugin::Builder::<tauri::Wry, ()>::new("kept-home")
         .on_navigation(move |webview, url| {
             let stays = crate::engine::stays_home(url, webview.label(), None)
-                || (trial.scheme_let_in && url.scheme() == crate::plugin_frame::SCHEME);
+                || (trial.scheme_let_in && url.scheme() == crate::plugins::running::frame::SCHEME);
             noting.lock().unwrap().push(format!("{stays} {url}"));
             stays
         })
@@ -355,9 +355,9 @@ fn run(trial: Trial) -> Ran {
     let context = tauri::generate_context!("tests/isolation/tauri.conf.json", test = true);
     let app = tauri::Builder::default()
         .plugin(kept_home)
-        .plugin(crate::plugin_frame::sealing(&crate::engine::origin(
-            context.config(),
-        )))
+        .plugin(crate::plugins::running::frame::sealing(
+            &crate::engine::origin(context.config()),
+        ))
         .manage(heard.clone())
         .register_uri_scheme_protocol("tisty-plugin", move |_, request| {
             asking.lock().unwrap().push(request.uri().path().to_owned());

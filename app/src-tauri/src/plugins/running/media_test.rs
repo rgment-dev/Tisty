@@ -127,7 +127,7 @@ fn window_keeps(src: &str, framed: bool) -> bool {
     const FRAMED: &str = r"const FRAMED = /^\/([a-z0-9-]+)\/@player\/[\w-]+$/;";
     for shape in [PLAYS, FRAMED] {
         assert!(
-            include_str!("../../src/plugins/entriesDrawn.ts").contains(shape),
+            include_str!("../../../../src/plugins/entriesDrawn.ts").contains(shape),
             "the window knows the address of a file by another shape: say it here too"
         );
     }
@@ -162,12 +162,16 @@ fn a_photo_lent_to_a_plugin_is_kept_by_the_window_and_comes_whole_at_its_address
         let asked = Request::builder()
             .uri(format!(
                 "{}{}",
-                crate::plugin_frame::origin_at("diary"),
+                crate::plugins::running::frame::origin_at("diary"),
                 lent.src
             ))
             .body(Vec::new())
             .unwrap();
-        let reply = crate::plugin_frame::serve(&live, &crate::plugin_frame::Shelf::EMPTY, &asked);
+        let reply = crate::plugins::running::frame::serve(
+            &live,
+            &crate::plugins::running::frame::Shelf::EMPTY,
+            &asked,
+        );
 
         assert_eq!(reply.status(), StatusCode::OK);
         assert_eq!(told(&reply, "content-type"), "image/png");

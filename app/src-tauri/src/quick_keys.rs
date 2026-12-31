@@ -5,7 +5,7 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 use tisty_core::witness::{self, channel};
 
 use crate::platform::{Current, GlobalShortcut};
-use crate::plugin_capture::Captures;
+use crate::plugins::running::capture::Captures;
 use crate::{Answer, Refusal, Session, held};
 
 pub(crate) const OFF: &str = "off";

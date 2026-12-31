@@ -172,7 +172,7 @@ fn weighed_by(
 // An installer copy that did not read tells nothing of the pause, so the mark stays as it was.
 fn pause_told(cache: &Path, id: &str, settled: &Settled) {
     let waits = matches!(settled, Settled::Paused(_));
-    let _ = crate::plugin_health::paused(cache, id, waits);
+    let _ = crate::plugins::running::health::paused(cache, id, waits);
 }
 
 fn settled_and_told(
@@ -431,5 +431,5 @@ pub fn settle_officials(
 }
 
 #[cfg(test)]
-#[path = "plugin_bundled_test.rs"]
+#[path = "bundled_test.rs"]
 pub(crate) mod tests;

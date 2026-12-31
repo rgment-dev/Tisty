@@ -72,7 +72,7 @@ pub(crate) enum ToWindow {
     BlockWritten(crate::viewing::plugin_window::BlockWritten),
     BlockLeaving(u64),
     CaptureFiled(String),
-    PluginCapture(crate::plugin_capture::Handed),
+    PluginCapture(crate::plugins::running::capture::Handed),
     // Said only behind the flag of the next plugin API.
     #[allow(dead_code)]
     PluginRang(Rang),

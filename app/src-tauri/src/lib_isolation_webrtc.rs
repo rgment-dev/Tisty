@@ -5,7 +5,7 @@ use serde_json::Value;
 use tauri::{AppHandle, State, WebviewUrl};
 
 use super::{OPEN, asked, listening};
-use crate::plugin_frame::{self, Live, SCHEME};
+use crate::plugins::running::frame::{self, Live, SCHEME};
 
 // The engine as Tisty starts it, less its two locks on WebRTC. Nothing but this computer is ever named.
 const LET_OUT: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --allow-loopback-in-peer-connection --host-resolver-rules=\"MAP * ~NOTFOUND, EXCLUDE 127.0.0.1\"";
@@ -95,15 +95,13 @@ fn a_plugins_frame_reaches_no_turn_nor_stun_even_where_another_frame_does() {
     let context = tauri::generate_context!("tests/isolation/tauri.conf.json");
     let app = tauri::Builder::default()
         .any_thread()
-        .plugin(plugin_frame::sealing(&crate::engine::origin(
-            context.config(),
-        )))
+        .plugin(frame::sealing(&crate::engine::origin(context.config())))
         .manage(reports.clone())
         .register_uri_scheme_protocol(SCHEME, move |_, request| {
             let (body, kind) = match request.uri().path() {
                 "/free/peer.html" => (HTML, "text/html"),
                 "/free/peer.js" => (JS, "text/javascript"),
-                _ => return plugin_frame::serve(&live, &plugin_frame::Shelf::EMPTY, &request),
+                _ => return frame::serve(&live, &frame::Shelf::EMPTY, &request),
             };
             tauri::http::Response::builder()
                 .header("Content-Type", kind)

@@ -121,5 +121,5 @@ fn mended_one(cache: &Path, id: &str) {
 }
 
 #[cfg(test)]
-#[path = "plugin_swap_test.rs"]
+#[path = "swap_test.rs"]
 mod tests;

@@ -14,10 +14,10 @@ use tisty_plugin::{cards, trees};
 
 use crate::answers::plugins::{name_of, path_of};
 use crate::plugin_bridge::cards::folder_reached;
-use crate::plugin_open::Opened;
 use crate::plugin_sheets::only_main;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::folders::{Given, assignable, choose, folder_of, follow};
+use crate::plugins::running::open::Opened;
 use crate::{Answer, Session, held};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

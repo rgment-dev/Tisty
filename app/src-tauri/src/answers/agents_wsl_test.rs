@@ -468,7 +468,7 @@ fn a_distro_keeps_its_rules_as_they_are_and_still_gets_tistys_skills_while_agent
 
     let now = distro.files();
     assert!(now.len() > rules.len());
-    if crate::plugin_went::plugins_run_here() {
+    if crate::plugins::running::went::plugins_run_here() {
         assert!(rules.iter().all(|one| now.contains(one)));
         assert!(told.loose.is_empty());
         assert!(told.told.iter().all(|one| one.standing == "wrote"));

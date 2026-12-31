@@ -603,7 +603,7 @@ fn a_plugin_stopped_for_failing_or_kept_under_another_name_has_nothing_approved(
     write_record(tmp.path(), "kanban-other", &record);
     assert_eq!(record_now(tmp.path(), "kanban-other"), None);
 
-    let mut marks = crate::plugin_health::marks(tmp.path());
+    let mut marks = crate::plugins::running::health::marks(tmp.path());
     marks.stop("kanban-board", tisty_plugin::health::Fault::Silent);
     std::fs::write(
         tmp.path().join(tisty_plugin::health::HEALTH),
@@ -1230,7 +1230,7 @@ fn a_level_raised_by_hand_in_the_record_opens_nothing_and_the_rest_open_the_same
     install_as(tmp.path(), "agents", Provenance::ReviewedToChangeTisty);
     install_as(tmp.path(), "brainsty", Provenance::Loose);
     install_drawing(tmp.path(), "diagrams-one", Provenance::Reviewed);
-    let backs = crate::plugin_bundled::backs_at(tmp.path());
+    let backs = crate::plugins::running::bundled::backs_at(tmp.path());
 
     let open = ids_of(super::listed(tmp.path(), &backs));
 
@@ -1283,12 +1283,13 @@ fn a_plugin_the_directory_withdrew_stays_out_until_turned_on_again() {
     let installed = vec![kanban];
 
     let paused =
-        crate::plugin_health::withdrawn(tmp.path(), installed.clone(), &directory).unwrap();
+        crate::plugins::running::health::withdrawn(tmp.path(), installed.clone(), &directory)
+            .unwrap();
 
     assert_eq!(paused, installed);
     assert_eq!(ids(tmp.path()), ["calendar-view"]);
     assert!(record_now(tmp.path(), "kanban-board").is_none());
-    assert!(crate::plugin_health::cleared(tmp.path(), "kanban-board").unwrap());
+    assert!(crate::plugins::running::health::cleared(tmp.path(), "kanban-board").unwrap());
     assert_eq!(ids(tmp.path()), ["calendar-view", "kanban-board"]);
     assert!(record_now(tmp.path(), "kanban-board").is_some());
 }
@@ -1339,7 +1340,7 @@ fn withdraw(cache: &Path, record: &Installed) {
         }]
     }))
     .unwrap();
-    crate::plugin_health::withdrawn(cache, vec![record.clone()], &directory).unwrap();
+    crate::plugins::running::health::withdrawn(cache, vec![record.clone()], &directory).unwrap();
 }
 
 fn taking(cache: &Path, community: bool, known: &[(Installed, Opened)]) -> Vec<String> {

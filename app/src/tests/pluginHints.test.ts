@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { inTheRepo } from "./repo";
 
-const SCRIPT = readFileSync(inTheRepo("app/src-tauri/src/plugin_hints.js"), "utf8");
+const SCRIPT = readFileSync(inTheRepo("app/src-tauri/src/plugins/running/hints.js"), "utf8");
 
 type Win = Window & typeof globalThis;
 

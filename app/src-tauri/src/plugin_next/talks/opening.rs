@@ -18,8 +18,8 @@ use super::held::{Asked, Rights};
 use super::kept::{self, Earlier};
 use super::{Talks, judge, places};
 use crate::platform::{Current, Lead};
-use crate::plugin_capture::only;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::running::capture::only;
 use crate::{Session, held};
 
 const TOLD_IN: &str = "main";

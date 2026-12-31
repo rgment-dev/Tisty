@@ -10,7 +10,7 @@ use tisty_plugin::calls::{Fault, Refused, plain};
 use super::added::{self, Added, Limits, Tried, Works};
 use super::{Seen, places};
 use crate::platform::{Current, Lead};
-use crate::plugin_capture::only;
+use crate::plugins::running::capture::only;
 use crate::wiring::talkers::found;
 use crate::{Session, held};
 

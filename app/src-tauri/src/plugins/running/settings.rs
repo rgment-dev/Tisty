@@ -10,12 +10,12 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::settings::Setting;
 use zeroize::Zeroizing;
 
-use crate::plugin_open::approved_manifest;
 use crate::plugins::door::settings::{asked, lists_of, named};
 use crate::plugins::kept::secrets::keep_declared;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::settings::Named;
 use crate::plugins::kept::settings::{held_for, secret_set, set, still_there};
+use crate::plugins::running::open::approved_manifest;
 use crate::to_window::ToWindow;
 use crate::viewing::plugin_setup;
 use crate::{Answer, Refusal, Session, held};

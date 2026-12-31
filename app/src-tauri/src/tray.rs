@@ -172,7 +172,7 @@ pub fn quick_asked(asked: tauri::State<'_, Asked>) -> Option<Opening> {
 
 pub fn quicken<R: Runtime>(app: &AppHandle<R>, door: &Door) {
     if let Door::Mode(mode) = door
-        && !crate::plugin_capture::may_take(app, mode)
+        && !crate::plugins::running::capture::may_take(app, mode)
     {
         return;
     }

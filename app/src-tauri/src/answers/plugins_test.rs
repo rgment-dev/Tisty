@@ -1454,7 +1454,7 @@ fn a_removal_that_cannot_take_the_record_leaves_the_package_and_the_mark_that_st
 
     assert!(paths.plugins().join(PACKAGES).join(ID).exists());
     assert!(
-        crate::plugin_health::marks(&paths.plugins())
+        crate::plugins::running::health::marks(&paths.plugins())
             .stopped(ID)
             .is_some()
     );
@@ -1499,14 +1499,14 @@ fn a_removed_plugin_loses_the_mark_that_stopped_it_and_not_the_mark_of_another()
     laid(&paths, "calendar-view");
     stopped_for_failing(&paths, &[ID, "calendar-view"]);
     assert!(
-        crate::plugin_health::marks(&paths.plugins())
+        crate::plugins::running::health::marks(&paths.plugins())
             .stopped(ID)
             .is_some()
     );
 
     removed(&paths, &gone).unwrap();
 
-    let marks = crate::plugin_health::marks(&paths.plugins());
+    let marks = crate::plugins::running::health::marks(&paths.plugins());
     assert_eq!(marks.stopped(ID), None);
     assert_eq!(
         marks.stopped("calendar-view"),
@@ -1901,13 +1901,13 @@ fn opened_both() -> (
     tempfile::TempDir,
     Mutex<Session>,
     crate::plugins::kept::approved::Approved,
-    crate::plugin_frame::Live,
+    crate::plugins::running::frame::Live,
 ) {
     let room = tempfile::tempdir().unwrap();
     let paths = tisty_core::Paths::new(room.path().join("data"), room.path().join("config"));
     let session = Mutex::new(Session::at(paths).unwrap());
     let approved = crate::plugins::kept::approved::Approved::default();
-    let live = crate::plugin_frame::Live::default();
+    let live = crate::plugins::running::frame::Live::default();
     for (id, provenance) in [
         ("acme-tidy", Provenance::Loose),
         ("agents", Provenance::ReviewedToChangeTisty),
@@ -1940,9 +1940,10 @@ fn turning_an_official_off_and_on_again_and_again_leaves_the_community_as_the_pe
         let home = held(&session).paths.plugins();
 
         for _ in 0..5 {
-            crate::plugin_health::turned_off(&home, &approved, Some(&live), "agents").unwrap();
+            crate::plugins::running::health::turned_off(&home, &approved, Some(&live), "agents")
+                .unwrap();
             assert!(tisty_plugin::approved::is_turned_off(&home, "agents"));
-            crate::plugin_health::cleared(&home, "agents").unwrap();
+            crate::plugins::running::health::cleared(&home, "agents").unwrap();
             assert!(!tisty_plugin::approved::is_turned_off(&home, "agents"));
         }
 
@@ -1983,7 +1984,7 @@ fn a_community_plugin_turned_off_is_no_reason_for_a_start_that_fails() {
     recorded(&home, record("acme-tidy", "1.0.0", Provenance::Reviewed)).unwrap();
     assert!(community_waits(&held(&session)));
 
-    crate::plugin_health::turned_off(&home, &approved, None, "acme-tidy").unwrap();
+    crate::plugins::running::health::turned_off(&home, &approved, None, "acme-tidy").unwrap();
 
     assert!(!community_waits(&held(&session)));
 }

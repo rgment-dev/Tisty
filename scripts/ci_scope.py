@@ -141,7 +141,7 @@ TEMPLATE_PREFIXES = (
     "crates/tisty-check-plugin/",
     "packages/tisty-api/",
     "scripts/plugin-deps",
-    "app/src-tauri/src/plugin_seal.js",
+    "app/src-tauri/src/plugins/running/seal.js",
 )
 
 PACE_CRATES = ("crates/tisty-gauge/",)
