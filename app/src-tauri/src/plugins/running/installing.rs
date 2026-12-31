@@ -20,37 +20,21 @@ use crate::plugins::running::keys::Keyring;
 use crate::plugins::running::listing::{Row, judged_now, name_of, row_of};
 use crate::plugins::running::looking::{Judged, Looking, Source};
 use crate::plugins::running::open::locales_of;
+use crate::plugins::running::places::{Places, places_in};
 use crate::plugins::running::refusals::told;
 use crate::plugins::running::setup;
 use crate::{Answer, Refusal, Session, elsewhere, held};
 
-#[path = "plugins_places.rs"]
-mod places;
-pub use places::Places;
-pub(crate) use places::{path_of, places_in};
-#[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugins_kept.rs"]
-pub mod kept;
-#[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugins_left.rs"]
-pub mod left;
-#[path = "plugins_removing.rs"]
-pub mod removing;
-#[path = "plugins_sites.rs"]
-pub mod sites;
-#[path = "plugins_updates.rs"]
-pub mod updates;
-
 #[derive(Default, Deserialize)]
 pub struct Marked {
-    taken: Vec<String>,
-    accepted: Vec<String>,
-    within: BTreeMap<String, String>,
+    pub(super) taken: Vec<String>,
+    pub(super) accepted: Vec<String>,
+    pub(super) within: BTreeMap<String, String>,
     #[serde(default)]
-    unverified: bool,
+    pub(super) unverified: bool,
 }
 
-fn grants_of(admission: &Admission, keys: &[String]) -> Answer<Vec<Grant>> {
+pub(super) fn grants_of(admission: &Admission, keys: &[String]) -> Answer<Vec<Grant>> {
     let offered: Vec<Grant> = admission.offered().iter().map(Grant::of).collect();
     keys.iter()
         .map(|key| {
@@ -60,7 +44,7 @@ fn grants_of(admission: &Admission, keys: &[String]) -> Answer<Vec<Grant>> {
         .collect()
 }
 
-fn narrowed(
+pub(super) fn narrowed(
     record: &mut Installed,
     within: &BTreeMap<String, String>,
     state: &tisty_core::State,
@@ -79,7 +63,7 @@ fn changed() -> std::io::Error {
 }
 
 // Each file is read again and held to the hash the dialog judged, so a folder changed since installs nothing.
-fn copied(part: &Path, judged: &Judged) -> std::io::Result<()> {
+pub(super) fn copied(part: &Path, judged: &Judged) -> std::io::Result<()> {
     for (file, hash) in judged.package.files() {
         let bytes = match &judged.source {
             Source::Folder(folder) => std::fs::read(folder.join(file)).map_err(|why| {
@@ -127,7 +111,7 @@ fn laid_down(
     Ok(())
 }
 
-fn taken_back(record: &Installed, judged: &Judged, keyring: &Keyring) -> bool {
+pub(super) fn taken_back(record: &Installed, judged: &Judged, keyring: &Keyring) -> bool {
     let held = keyring.held();
     let against = Against {
         roots: held.roots,
@@ -398,5 +382,5 @@ pub fn plugins_met(session: tauri::State<'_, Mutex<Session>>) -> Answer<()> {
 }
 
 #[cfg(test)]
-#[path = "plugins_test.rs"]
+#[path = "installing_test.rs"]
 pub(crate) mod tests;

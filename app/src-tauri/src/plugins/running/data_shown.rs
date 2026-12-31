@@ -128,5 +128,5 @@ pub fn plugin_data_clear(
 }
 
 #[cfg(test)]
-#[path = "plugins_kept_test.rs"]
+#[path = "data_shown_test.rs"]
 mod tests;

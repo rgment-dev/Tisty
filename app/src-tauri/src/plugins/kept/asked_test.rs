@@ -3,8 +3,8 @@ use tisty_plugin::record::PACKAGES;
 use tisty_plugin::trust::Provenance;
 
 use super::*;
-use crate::answers::plugins::tests::{ID, chosen, grant, loose, perm, record, said};
-use crate::answers::plugins::written;
+use crate::plugins::running::installing::tests::{ID, chosen, grant, loose, perm, record, said};
+use crate::plugins::running::installing::written;
 use crate::plugins::running::listing::row_of;
 use crate::plugins::running::looking::looked_at;
 use crate::plugins::running::open::locales_of;

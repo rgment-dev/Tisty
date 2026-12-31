@@ -937,7 +937,7 @@ fn a_yes_that_comes_after_its_plugin_is_removed_writes_nothing() {
     let ticket = desk.ticket("tisty");
     let paths = held(&desk.lent.session).paths.clone();
 
-    crate::answers::plugins::tests::installed_and_removed(&paths, &desk.record);
+    crate::plugins::running::installing::tests::installed_and_removed(&paths, &desk.record);
 
     assert_eq!(desk.yes(&ticket), Err(Refused::Missing));
     assert_eq!(desk.file_now(), THEIRS);

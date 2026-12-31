@@ -4,20 +4,11 @@ use super::*;
 use crate::viewing::{Fenced, Paper};
 
 const JUDGED: [(&str, &str); 17] = [
-    ("plugin_kept", include_str!("../../answers/plugins.rs")),
-    (
-        "plugin_remove",
-        include_str!("../../answers/plugins_removing.rs"),
-    ),
-    (
-        "plugin_staying",
-        include_str!("../../answers/plugins_left.rs"),
-    ),
-    ("plugin_data", include_str!("../../answers/plugins_kept.rs")),
-    (
-        "plugin_data_clear",
-        include_str!("../../answers/plugins_kept.rs"),
-    ),
+    ("plugin_kept", include_str!("installing.rs")),
+    ("plugin_remove", include_str!("removing.rs")),
+    ("plugin_staying", include_str!("left.rs")),
+    ("plugin_data", include_str!("data_shown.rs")),
+    ("plugin_data_clear", include_str!("data_shown.rs")),
     ("plugin_grant", include_str!("granting.rs")),
     ("plugin_look_own", include_str!("looking.rs")),
     ("plugin_linked_withdraw", include_str!("granting.rs")),
@@ -205,7 +196,7 @@ fn every_command_that_keeps_a_plugin_asks_first_which_window_calls_it() {
 
 #[test]
 fn what_removed_plugins_left_is_told_and_let_go_of_in_the_main_window_alone() {
-    let source = include_str!("../../answers/plugins_left.rs");
+    let source = include_str!("left.rs");
     for command in ["plugins_left", "plugins_left_let_go"] {
         assert!(
             body_of(command, source).contains("plugin_sheets::only_main(&window)?"),

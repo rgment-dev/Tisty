@@ -2,7 +2,9 @@ use tisty_core::model::List;
 use tisty_plugin::trust::Provenance;
 
 use super::*;
-use crate::answers::plugins::tests::{ID, grant, granted_ids, linked_cache, record, world};
+use crate::plugins::running::installing::tests::{
+    ID, grant, granted_ids, linked_cache, record, world,
+};
 
 #[test]
 fn a_picked_list_that_exists_is_kept_in_the_grant() {

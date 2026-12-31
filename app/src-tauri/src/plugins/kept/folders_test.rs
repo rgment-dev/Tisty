@@ -10,7 +10,7 @@ fn a_plugin_taken_away_is_forgotten_and_only_that_one() {
     room.choose(kitchen, Some("recipes")).unwrap();
     room.choose(work, Some("clients")).unwrap();
 
-    crate::answers::plugins::removed(&room.paths, &record("recipes")).unwrap();
+    crate::plugins::running::installing::removed(&room.paths, &record("recipes")).unwrap();
 
     let chosen = Chosen::read(&room.paths.private());
     assert_eq!(

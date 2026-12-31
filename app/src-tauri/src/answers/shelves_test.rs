@@ -101,7 +101,7 @@ fn a_plugin_is_offered_the_diagrams_folder_only_while_it_holds_something() {
     for keeps_it in [false, true] {
         let (_tmp, session, _) = with_diagrams(keeps_it);
 
-        let places = crate::answers::plugins::places_in(&session);
+        let places = crate::plugins::running::places::places_in(&session);
 
         let told = serde_json::to_string(&places).unwrap();
         assert_eq!(told.contains("Diagramas"), keeps_it, "{told}");
