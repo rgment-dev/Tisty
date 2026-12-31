@@ -72,6 +72,7 @@ pub struct Script {
     pub said: String,
     pub seconds: u64,
     pub works: Works,
+    #[cfg_attr(not(tisty_flag = "plugin_api_next"), allow(dead_code))]
     pub input: Option<String>,
 }
 

@@ -132,6 +132,11 @@ fn all_who_paused_it_are_told_and_the_plugin_again_when_it_pauses_after() {
 
     says_so(&room.session, &record, part(None, None), true).unwrap();
     let shown = shows(&room, &record);
+    assert_eq!(shown.paused, [By::Person], "their word is over its own");
+    assert_eq!(shown.said, word(&room, "paused"));
+
+    plugin_pauses(&room, &record, json!({ "mirror": "notes", "paused": true }));
+    let shown = shows(&room, &record);
     assert_eq!(shown.paused, [By::Person, By::Plugin]);
     let both = format!("{} {}", word(&room, "paused"), word(&room, "pausedByIt"));
     assert_eq!(shown.said, both);
@@ -155,8 +160,8 @@ fn to_go_on_takes_back_what_the_plugin_paused_of_it_and_not_what_the_person_did_
     plugin_pauses(&room, &record, json!({ "mirror": "notes", "paused": true }));
     plugin_pauses(&room, &record, json!({ "place": "notes", "paused": true }));
     plugin_pauses(&room, &record, one(&second));
-    plugin_pauses(&room, &record, one(&doc));
     says_so(&room.session, &record, part(Some(&doc), None), true).unwrap();
+    plugin_pauses(&room, &record, one(&doc));
     let told = shows(&room, &record).parts;
     let mut by: Vec<_> = told.iter().map(|one| one.by.as_slice()).collect();
     by.sort_by_key(|one| one.len());
@@ -205,10 +210,12 @@ fn a_part_the_plugin_paused_goes_on_by_itself() {
 fn how_many_documents_is_told_only_when_they_are_looked_for() {
     let mut room = Room::new();
     let record = holding(EVERY);
-    room.doc("Trip");
+    let (doc, folder) = (room.doc("Trip"), room.files(None));
+    room.moves(&doc, folder);
     let at = room.folder("notes");
     room.gives("notes", &at, &["out"]);
     let mut union = to("{title}.md");
+    union["of"] = json!({ "folder": folder });
     union["ways"] = json!({ "out": true, "back": false });
     room.keeps(&record, union);
     let docs = |room: &Room| shows(room, &record).what.unwrap().docs;

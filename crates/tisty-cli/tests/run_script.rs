@@ -15,6 +15,7 @@ use tisty_platform::{Current, Facts};
 use tisty_plugin::health::{Fault, Marks};
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::{Grant, Installed, RECORDS, TURNED_OFF};
+use tisty_plugin::runs::Here;
 use tisty_plugin::trust::Provenance;
 
 use crate::person;
@@ -1249,6 +1250,11 @@ fn a_distro_that_is_gone_is_told_and_its_script_never_runs_here() {
         user: "x".to_string(),
     };
     home.approves_there(&gone, MARKS_THAT_IT_RAN, 30, None);
+    if !Here::now().means("platform.wsl") {
+        quiet(&home.call());
+        assert!(!home.ran());
+        return;
+    }
 
     loud(&home.call(), "is gone or did not answer");
 

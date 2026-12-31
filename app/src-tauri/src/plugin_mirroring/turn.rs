@@ -227,6 +227,12 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         still.map_err(|_| Unshaped::Withdrawn)?;
         (ground.ask)(one, piece)
     };
+    let settled: BTreeSet<_> = (laid.due.iter().zip(&stood))
+        .filter(|(_, one)| !matches!(one.act, Act::Wait(_)))
+        .map(|(due, one)| (due.from(), one.doc.as_str(), one.at.as_path()))
+        .collect();
+    let mut wanted = wanted;
+    wanted.retain(|one| !settled.contains(&(one.from, one.id, one.at.as_path())));
     let again = ground.forms.borrow_mut().turn(&wanted, ask).again;
     Ran::Done(Told {
         again,

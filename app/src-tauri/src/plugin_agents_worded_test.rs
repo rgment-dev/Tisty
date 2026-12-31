@@ -668,32 +668,49 @@ fn when_a_hook_runs_is_changed_with_a_yes_and_then_it_waits_for_its_own_again() 
     let at = hooks("runs-later");
     at.registered();
     let was = at.agents_file();
-    let lab = Lab {
-        record: organizer(Reach::Root(Root::Agents)),
+    let mut lab = Lab {
+        record: at.record,
         lent: at.lent,
     };
+    let writes = grant("agents.write", Reach::Root(Root::Agents));
+    lab.record.granted.push(writes);
     let file = at.file.clone();
-    assert_eq!(lab.seen(&file), Some(Seen::HookRegistered));
+    let here = agents_sync::here();
+    let mut ledger = Ledger::open(&lab.data_folder(), &here);
+    ledger.consent(true);
+    ledger.keep(&lab.data_folder()).unwrap();
+    let seen = || {
+        let ledger = Ledger::open(&lab.data_folder(), &here);
+        gated(&held(&lab.lent.session), &ledger).seen(&file)
+    };
+    assert_eq!(seen(), Some(Seen::HookRegistered));
     let runs = |lab: &Lab| Card::of(&lab.body(&file)).unwrap().trigger.unwrap();
     let before = runs(&lab);
 
-    let asked = lab
-        .sets(&[fields(
-            &file,
-            json!({ "hook-event": "stop", "hook-timeout": 40 }),
-        )])
-        .unwrap();
-    assert_eq!(asked["does"], "words");
-    let shown = asked["docs"].to_string();
-    assert!(
-        shown.contains("hook-event") && shown.contains("40"),
-        "{asked}"
+    let (session, homes) = (&lab.lent.session, &lab.lent.homes);
+    let changes = fields(
+        &file,
+        json!({ "hook-event": "stop", "hook-tools": "any", "hook-timeout": 40 }),
     );
+    let args = json!({ "items": [changes] });
+    let organizer = organizer(Reach::Root(Root::Agents));
+    let refused = answered(session, &organizer, homes, &here, method(), &args);
+    assert!(refused.is_err(), "what runs needs its own permission");
     assert_eq!(runs(&lab), before);
-    lab.yes(&asked).unwrap();
+
+    let print = print_of_text(&lab.body(&file));
+    let args = json!({ "id": file, "print": print, "event": "stop", "timeoutSeconds": 40 });
+    let header = Method::AgentsSetHeader;
+    let asked = answered(session, &lab.record, homes, &here, header, &args).unwrap();
+    assert_eq!(asked["does"], "retimes");
+    let shown = asked["rule"].to_string();
+    assert!(shown.contains("stop") && shown.contains("40"), "{asked}");
+    assert_eq!(runs(&lab), before);
+    let ticket = asked["ticket"].as_str().unwrap();
+    write(session, &lab.record, homes, &here, ticket).unwrap();
 
     assert_eq!((runs(&lab).event, runs(&lab).timeout), (Event::Stop, 40));
-    assert_eq!(lab.seen(&file), Some(Seen::HookWaiting));
+    assert_eq!(seen(), Some(Seen::HookWaiting));
     let now = std::fs::read_to_string(&at.settings).unwrap();
     assert_eq!(now, was, "the agent keeps what was approved");
 }
