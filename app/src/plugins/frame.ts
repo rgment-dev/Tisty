@@ -113,7 +113,7 @@ export function mountPlugin(
     ...wiring,
     methods: {
       ...wiring.methods,
-      ...asksPermissions(plugin.id, wiring),
+      ...asksPermissions(plugin.id, wiring, from?.speaksNext),
       ...live?.methods,
       ...words?.methods,
     },

@@ -1,11 +1,11 @@
 import type { Answered, SaveKind as KindNow } from "tisty-api";
+import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginSave, pluginSaveMade } from "../api/plugins";
 import { t } from "../locales";
 import { inert } from "./inert";
 import { argued } from "./kept/argued";
 import { type Hand, handless } from "./kept/gesture";
 import type { Methods } from "./kept/method";
-import { speaksNext } from "./kept/opened";
 import { pictured } from "./kept/picture";
 import { BridgeRefusal } from "./kept/refusal";
 import type { SaveKind, UiSaveArgs } from "./kept/types";
@@ -47,8 +47,7 @@ const tabled = (table: unknown): string | undefined => {
   }
 };
 
-const askedOf = (plugin: string, args: unknown): Asked => {
-  const next = speaksNext(plugin);
+const askedOf = (args: unknown, next = false): Asked => {
   const { kind, name, text, bytes, table } = argued(args, next ? ASKED_NEXT : ASKED);
   const given = [text, bytes, table].filter((one) => one !== undefined).length;
   const content = text ?? bytes ?? tabled(table);
@@ -136,7 +135,7 @@ export const namedAfter = (title: string, nth: number): string => {
 };
 
 export const saves = (
-  plugin: string,
+  { id, speaksNext }: Pick<OpenPlugin, "id" | "speaksNext">,
   allowed: () => boolean,
   hand: Hand,
   named: () => string | Promise<string>,
@@ -145,10 +144,10 @@ export const saves = (
     permission: SAVE_METHOD,
     patient: true,
     run: async (args) => {
-      const asked = askedOf(plugin, args);
+      const asked = askedOf(args, speaksNext);
       if (!allowed() || !(await hand.claim())?.()) throw handless();
       const [save, given] = await Promise.all([saveOf(asked), asked.name ?? named()]);
-      return save(plugin, given.replace(HALVED, "")).catch((error: unknown) => {
+      return save(id, given.replace(HALVED, "")).catch((error: unknown) => {
         throw whyNot(error);
       });
     },

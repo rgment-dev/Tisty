@@ -16,7 +16,7 @@ import { argued } from "./kept/argued";
 import { ungranted } from "./kept/bridge";
 import { type Hand, handless } from "./kept/gesture";
 import type { Method, Methods } from "./kept/method";
-import { openPlugins, speaksNext } from "./kept/opened";
+import { openPlugins } from "./kept/opened";
 import { pictured } from "./kept/picture";
 import { BridgeRefusal, refusalOf, refused } from "./kept/refusal";
 import { type Found, THINGS, type Thing } from "./kept/things";
@@ -182,7 +182,7 @@ export async function withinReach(plugin: string, asked: CommandRunArgs): Promis
   ]);
   const holding = (seenDoc || {}) as Partial<TistyMethods["docs.get"]["value"]>;
   const over = seenFolder ? folder : holding.folder;
-  const next = speaksNext(plugin);
+  const next = PLUGIN_API_NEXT && speaksNext(plugin);
   const under = next && over ? await folderUnder(plugin, over) : undefined;
   return {
     command,
@@ -214,6 +214,9 @@ export function wentBy(methods: Record<string, Method>): ReadonlySet<string> {
   };
   return went;
 }
+
+const speaksNext = (plugin: string): boolean =>
+  openPlugins().find((one) => one.id === plugin)?.speaksNext ?? false;
 
 async function showsView(
   plugin: string,

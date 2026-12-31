@@ -15,11 +15,9 @@ vi.mock("../api/plugins", () => ({
   pluginStanding: vi.fn(async () => null),
 }));
 
-import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginLacksOne, pluginSaidNo, pluginStanding } from "../api/plugins";
 import { t } from "../locales";
 import { oneGesture } from "../plugins/kept/gesture";
-import { setOpen } from "../plugins/kept/opened";
 import {
   asksPermissions,
   CHECK_METHOD,
@@ -35,24 +33,17 @@ const lacks = { by: "person", permission: "docs.write", ask: "now" } as const;
 const which = { key: 'docs.write "diary"', id: "docs.write", reach: "diary" } as const;
 const drawing = { permission: "ui.views", run: async () => null };
 
-const wired = (hand = oneGesture()) =>
-  asksPermissions("ideas", { methods: { "ui.setCount": drawing }, grants: new Map(), hand });
-
-const open = (speaksNext: boolean) =>
-  setOpen([{ id: "ideas", name: "Ideas", granted: [], speaksNext } as unknown as OpenPlugin]);
+const wired = (hand = oneGesture(), next = true) =>
+  asksPermissions("ideas", { methods: { "ui.setCount": drawing }, grants: new Map(), hand }, next);
 
 beforeEach(() => {
-  open(true);
   forgetRequests();
   configure.mockClear();
   vi.mocked(pluginSaidNo).mockClear();
   one.mockReset();
   vi.mocked(pluginStanding).mockClear();
 });
-afterEach(() => {
-  cleanup();
-  setOpen(null);
-});
+afterEach(cleanup);
 
 describe("one permission of those asked for more than once", () => {
   it("is told apart, and the plugin hears only what lacks", async () => {
@@ -117,14 +108,14 @@ describe("one permission of those asked for more than once", () => {
 });
 
 describe("a plugin made for the first minor", () => {
-  beforeEach(() => open(false));
+  const first = () => wired(oneGesture(), false);
 
   it.each([CHECK_METHOD, REQUEST_METHOD])("hears from %s only what lacks", async (method) => {
-    expect(await wired()[method].run({ method: CHECK_METHOD })).toEqual({ lacks: null });
+    expect(await first()[method].run({ method: CHECK_METHOD })).toEqual({ lacks: null });
   });
 
   it("is refused the reach of a permission", async () => {
-    await expect(wired()[CHECK_METHOD].run(diary)).rejects.toMatchObject({ code: "invalid" });
+    await expect(first()[CHECK_METHOD].run(diary)).rejects.toMatchObject({ code: "invalid" });
     expect(one).not.toHaveBeenCalled();
   });
 });

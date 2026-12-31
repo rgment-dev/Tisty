@@ -17,10 +17,8 @@ vi.mock("../api/events", () => ({
   },
 }));
 
-import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginAssistants, pluginStanding } from "../api/plugins";
 import { onChange } from "../plugins/kept/lacking";
-import { setOpen } from "../plugins/kept/opened";
 import { asksPermissions, CHECK_METHOD } from "../plugins/permissions";
 
 const assistants = vi.mocked(pluginAssistants);
@@ -38,18 +36,16 @@ const turned = async () => {
 };
 
 const check = () =>
-  asksPermissions("acme", { methods: {}, grants: new Map() })[CHECK_METHOD].run({
+  asksPermissions("acme", { methods: {}, grants: new Map() }, true)[CHECK_METHOD].run({
     method: "tasks.list",
   });
 
 beforeEach(() => {
-  setOpen([{ id: "acme", name: "Acme", granted: [], speaksNext: true } as unknown as OpenPlugin]);
   assistants.mockReset();
   vi.mocked(pluginStanding).mockResolvedValue(null);
 });
 
 afterEach(() => {
-  setOpen(null);
   for (const off of offs.splice(0)) off();
 });
 

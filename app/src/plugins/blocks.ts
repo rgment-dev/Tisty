@@ -240,7 +240,7 @@ export function pluginBlocks(
         ...textLinks(plugin, hand, () => here),
         ...copies(plugin.id, () => here, hand),
         ...saves(
-          plugin.id,
+          plugin,
           () => here,
           hand,
           () => namedAfter(title?.() ?? "", orderOf()),

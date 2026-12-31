@@ -202,6 +202,17 @@ describe("BlockWindow", () => {
     expect([...mounts[0].wiring.grants.keys()]).toEqual(["ui.blocks", "blocks.write"]);
   });
 
+  it("saves for a plugin of the next minor though this window holds no list of the open ones", async () => {
+    const next = shown();
+    render(<BlockWindow shown={{ ...next, plugin: { ...next.plugin, speaksNext: true } }} />);
+    const bytes = btoa('<svg xmlns="http://www.w3.org/2000/svg"/>');
+    const refusal = await mounts[0].wiring.methods["ui.save"].run({ kind: "svg", bytes }).then(
+      () => null,
+      (error: unknown) => (error as BridgeRefusal).code,
+    );
+    expect(refusal).not.toBe("invalid");
+  });
+
   it("names the plugin's frame after the block, with no title to hover over", () => {
     const { container } = render(<BlockWindow shown={shown()} />);
     const frame = container.querySelector("iframe") as HTMLIFrameElement;

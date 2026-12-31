@@ -41,7 +41,7 @@ const tables: Methods[] = [
   asksPermissions(plugin.id, { methods: {} } as unknown as Wiring),
   runs(plugin, hand),
   saves(
-    plugin.id,
+    plugin,
     () => true,
     hand,
     () => "name",
