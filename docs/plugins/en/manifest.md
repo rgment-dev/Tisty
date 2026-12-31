@@ -176,6 +176,33 @@ With `page`, the folder appears in the sidebar even before it is created. The pa
 
 No plugin can hide the options to hide, archive or delete the folder.
 
+## accounts
+
+Since API 1.1. The `network.signIn` permission, inside `permissions`, names in `accounts` the services where the person can sign in with [`network.signIn`](api.md). It takes 1 to 5 services.
+
+```json
+{
+  "id": "network.signIn",
+  "required": false,
+  "accounts": [
+    {
+      "signInAt": "https://example.com/oauth/authorize",
+      "keyFrom": "https://example.com/oauth/token",
+      "hosts": ["api.example.com"]
+    }
+  ],
+  "why": "Show what you have in your account."
+}
+```
+
+| Field | Description |
+| :-- | :-- |
+| `signInAt` | Address where the person signs in. No two services share it. |
+| `keyFrom` | Address the key comes from. |
+| `hosts` | 1 to 5 hosts, without repeats, that the key goes to. |
+
+Both addresses start with `https://` and have no port, user, `?` or `#`. Every host, in the addresses and in `hosts`, is a domain name, not an IP address or `localhost`, and in `hosts` it is written in lowercase. A service with a name of the person's own network, such as one ending in `.local`, is never given to the plugin.
+
 ## Icons
 
 `puzzle`, `grid`, `list`, `chart`, `calendar`, `star`, `bolt`, `book`, `layout`, `code`, `table`, `kanban`, `flag`, `tag`, `clock`, `map`, `bell`, `pencil`, `leaf`, `network`, `robot`, `idea`, `book-heart`, `graph`, `wand`, `hook`, `list-check`, `brain`, `shapes`, `pause`, `refresh` and `download`.

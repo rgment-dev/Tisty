@@ -37,6 +37,8 @@ Declare each permission in `permissions`, inside `manifest.json`:
 
 `docs.locked`, `notices.show` and `agents.sessions` can only be asked for as optional.
 
+Since API 1.1, `device.record`, `network.local`, `mirror.obeyed`, `mirror.runnable`, `secrets.pass` and `sends.confirmed` can also only be asked for as optional. They are not given at installation: the person turns each one on in the plugin's settings, once the plugin uses it.
+
 If a new version asks for another permission, the plugin is paused until the person answers, even if the permission is optional.
 
 ## Risk levels
@@ -59,12 +61,14 @@ Some permissions carry a field that sets their scope. In some it is optional and
 | `list` | One task list | `tasks.read`, `tasks.write`, `tasks.journal` | No |
 | `folder` | One folder of documents | `docs.read`, `docs.write` | No |
 | `hosts` | The sites listed | `network.fetch` | Yes |
-| `event` | One kind of change: `tasks`, `docs`, `links` or `sync` | `events.hear` | Yes |
+| `event` | One kind of change: `tasks`, `docs`, `links` or `sync`. Since API 1.1, also `mirrors` or `reviews` | `events.hear` | Yes |
 | `kind` | One type of document | `docs.private`, `ui.sheets`, `ui.sheets-others` | Yes |
 
 In `list` and `folder` you write a suggested name, such as `"folder": "Recipes"`, and the person chooses the real list or folder. A smaller scope gives more confidence to whoever installs the plugin.
 
 To use two scopes of the same permission, declare the permission twice. For example, `events.hear` with `"event": "tasks"` and again with `"event": "docs"`.
+
+Since API 1.1, `"event": "mirrors"` also needs `mirror.in`, `mirror.out`, `mirror.obeyed` or `mirror.runnable`, and tells when what `mirror.list` returns changes. `"event": "reviews"` needs `reviews.propose` or `reviews.read`, and tells when what `reviews.list` returns changes.
 
 ## Recommendations
 
