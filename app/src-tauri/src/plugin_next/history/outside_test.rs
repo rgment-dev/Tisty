@@ -1018,12 +1018,16 @@ fn the_versions_of_a_file_with_a_name_are_so_many() {
     assert_eq!(keeps(linked::KEPT_AT_MOST).unwrap_err().why, Refused::Full);
 }
 
+/// Neither fits inside an id, which is made of hexadecimal digits.
+const RIGHT: &str = "zq-4821";
+const WRONG: &str = "zq-4822";
+
 /// All that a plugin is told once it writes a file with a guess of the key it had, and has it kept.
 fn told_after_guessing(guess: &str) -> String {
     let lab = Lab::with(PlaceKind::Folder, &[PlaceUse::Read, PlaceUse::Out]);
     let says = |pin: &str| format!("uno\npassword: {pin}\ndos\n");
     lab.writes(FILE, "first\n");
-    lab.writes(FILE, &says("4821"));
+    lab.writes(FILE, &says(RIGHT));
     lab.writes(FILE, "between\n");
     let had = lab.copies()[0]["of"].clone();
     std::fs::write(lab.root_of(FILE), says(guess)).unwrap();
@@ -1050,7 +1054,7 @@ fn told_after_guessing(guess: &str) -> String {
     let last = later["items"].as_array().unwrap().last().unwrap();
     assert_eq!(later["items"][1]["at"], at);
     let said = json!([named, listed, got, compared, last["bytes"], later["next"]]).to_string();
-    assert!(!said.contains("4821") && !said.contains(guess), "{said}");
+    assert!(!said.contains(RIGHT) && !said.contains(guess), "{said}");
     let key = |of: &Value| of["version"].as_str().unwrap().to_owned();
     let mut said = said.replace(&key(&had), "had");
     said = said.replace(&key(&last["of"]), "first");
@@ -1059,5 +1063,5 @@ fn told_after_guessing(guess: &str) -> String {
 
 #[test]
 fn nothing_of_a_file_tells_whether_its_key_was_guessed() {
-    assert_eq!(told_after_guessing("4821"), told_after_guessing("4822"));
+    assert_eq!(told_after_guessing(RIGHT), told_after_guessing(WRONG));
 }
