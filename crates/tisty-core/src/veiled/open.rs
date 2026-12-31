@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use super::commands::Going;
 use super::pairs::{beside_a_name, is_quote};
-use super::table::Table;
+use super::table::{Rows, Table};
 use super::value::{self, Name, Written};
 use super::view::View;
 use super::{HIDDEN, Hidden, names};
@@ -49,6 +49,8 @@ pub(super) struct Left {
     pub commands: Vec<Going>,
     /// The three quotes something else opened, which the next ones close.
     pub quotes: Option<&'static str>,
+    /// What came right before, which tells a row from the names of a table.
+    pub rows: Rows,
 }
 
 impl Left {
@@ -90,6 +92,13 @@ impl Left {
         }
     }
 
+    pub fn after(quotes: Option<&'static str>, rows: Rows) -> Self {
+        Self {
+            rows,
+            ..Self::within(quotes)
+        }
+    }
+
     pub fn is_open(&self) -> bool {
         self.pair.is_some() || !self.tables.is_empty()
     }
@@ -114,6 +123,7 @@ impl Left {
             before.nth.extend(table.nth);
             before.nth.sort_unstable();
             before.nth.dedup();
+            before.doubted &= table.doubted;
             return;
         }
         if self.tables.len() == MOST_TABLES {
