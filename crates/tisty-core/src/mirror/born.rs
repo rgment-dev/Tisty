@@ -159,7 +159,10 @@ impl Bearing<'_> {
         if laid.held.iter().any(unseen) || (self.root.is_dir() && is_gone(&within)) {
             return;
         }
-        let texts = match here.outside.texts(&self.root, inside) {
+        let texts = match here
+            .outside
+            .texts(whose, &self.target.place, &self.root, inside)
+        {
             Ok(texts) => texts,
             Err(why) => return laid.held.push(waits(why)),
         };
@@ -181,7 +184,7 @@ impl Bearing<'_> {
         for at in new.into_iter().filter(|at| !away.contains(&one_name(at))) {
             match self.fresh(at).map(|one| self.one(one, plain)) {
                 Some(Ok(due)) => laid.due.push(due),
-                Some(Err(held)) => laid.held.push(held),
+                Some(Err(held)) => laid.held.push(*held),
                 None => {}
             }
         }
@@ -238,11 +241,13 @@ impl Bearing<'_> {
         })
     }
 
-    fn one(&self, one: Fresh, plain: bool) -> Result<Due, Held> {
-        let waits = |why| Held {
-            doc: Some(one.id.into()),
-            at: Some(one.at.clone()),
-            ..held(&self.mirror, Some(&self.target.place), why)
+    fn one(&self, one: Fresh, plain: bool) -> Result<Due, Box<Held>> {
+        let waits = |why| {
+            Box::new(Held {
+                doc: Some(one.id.into()),
+                at: Some(one.at.clone()),
+                ..held(&self.mirror, Some(&self.target.place), why)
+            })
         };
         let seal = self.here.outside;
         let Some(seal) = seal.seal(format!("{}\0{}", self.from, one_name(&one.at))) else {

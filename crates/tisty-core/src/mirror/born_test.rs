@@ -262,7 +262,7 @@ fn below(folder: &Path) -> Vec<PathBuf> {
 struct Disk(bool);
 
 impl Outside for Disk {
-    fn texts(&self, root: &Path, inside: &str) -> Result<Texts, Why> {
+    fn texts(&self, _: &Whose, _: &str, root: &Path, inside: &str) -> Result<Texts, Why> {
         let folder = root.join(inside);
         match folder.is_dir() {
             true => Ok(Texts {
@@ -498,7 +498,7 @@ fn what_was_taken_away_on_one_computer_is_not_born_on_another() {
         let (id, _) = one.only();
         one.append(Op::DocTrash { id, with: None });
         if erased {
-            let thrown = one.state().trash[&id].at.clone();
+            let thrown = one.state().trash[&id].at;
             one.append(Op::DocPurge { id, thrown });
             assert!(one.state().is_erased(id));
         }
