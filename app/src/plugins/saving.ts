@@ -16,7 +16,7 @@ const LONGEST_KEPT = 120;
 const PICTURES = { png: "image/png", jpg: "image/jpeg", svg: null } as const;
 const WORDS = ["csv", "txt", "md"] as const;
 const WORDS_NEXT = ["json", "ics", "opml", "html"] as const;
-const ONLY_BYTES = ["gif", "webp", "zip", "epub", "xlsx"] as const;
+const ONLY_BYTES = ["gif", "webp", "zip"] as const;
 const KINDS: readonly SaveKind[] = [
   "png",
   "jpg",

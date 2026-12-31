@@ -17,7 +17,7 @@ const judged = vi.mocked(pluginSaveMade);
 const NS = 'xmlns="http://www.w3.org/2000/svg"';
 const HOSTILE = `<svg ${NS} width="10" height="10" onload="x()"><script>x()</script><rect width="1"/></svg>`;
 const PAINTED = [137, 80, 78, 71];
-const ONLY_BYTES = ["gif", "webp", "zip", "epub", "xlsx"];
+const ONLY_BYTES = ["gif", "webp", "zip"];
 
 const base64 = (bytes: Iterable<number>) => btoa(String.fromCharCode(...bytes));
 const utf8 = (text: string) => base64(new TextEncoder().encode(text));

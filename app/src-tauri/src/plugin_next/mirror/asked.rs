@@ -130,7 +130,7 @@ pub fn unset(why: &Unset) -> Fault {
         Unset::TooMany => Fault::invalid("mirrors"),
         Unset::Everything | Unset::Head | Unset::Part(_) => Fault::invalid("from"),
         Unset::Targets => Fault::invalid("to"),
-        Unset::Endings => Fault::invalid("head"),
+        Unset::Endings | Unset::Declares => Fault::invalid("head"),
         Unset::Piece(_) | Unset::Alone => Fault::invalid("part"),
         Unset::NoWay => Fault::invalid("way"),
         Unset::Born => Fault::invalid("born"),
