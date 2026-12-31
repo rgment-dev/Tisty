@@ -126,3 +126,7 @@ fn kept(
 #[cfg(test)]
 #[path = "device_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "device_alone_test.rs"]
+mod alone;
