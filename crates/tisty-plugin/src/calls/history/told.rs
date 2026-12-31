@@ -36,7 +36,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for HistoryKeep {
     const TEXT: Text = Text {
         summary: "Keeps a version of a document or of a file of a place.",
-        description: "The person sees what is kept of a document in Settings, and may delete it there. history.keep is enough. Of a document of a type kept apart, docs.private for that type is asked for too. A plugin that may read neither the document nor its history is not told which version it is nor whether it had another name, which stays, and names none of a document. With history.read too, it may read the version it kept, which says what the item said then. That of a file of a place chosen for good to read or to write stays on this computer, with those Tisty keeps each time it writes over it: 20 of them, and 20 more with a name. A place only to bring from takes mirror.in, and a mirror of the plugin that keeps the file now. For a file, history.keep is asked for with no folder and when is only now: to keep one each time it changes, call this each time places.changed tells of its folder, which takes files.hear and files.read.",
+        description: "The person sees what is kept of a document in Settings, and may delete it there. history.keep is enough. Of a document of a type kept apart, docs.private for that type is asked for too. A plugin that may read neither the document nor its history is not told which version it is nor whether it had another name, which stays. Nor may it name a version of a document. With history.read too, it may read the version it kept, which says what the item said then. That of a file of a place chosen for good to read or to write stays on this computer, with those Tisty keeps each time it writes over it: 20 of them, and 20 more with a name. A place only to bring from takes mirror.in, and a mirror of the plugin that keeps the file now. For a file, history.keep is asked for with no folder and when is only now: to keep one each time it changes, call this each time places.changed tells of its folder, which takes files.hear and files.read.",
         result: "kept",
         refusals: &[
             DENIED,
@@ -116,7 +116,7 @@ impl Described for HistoryList {
 impl Described for HistoryGet {
     const TEXT: Text = Text {
         summary: "Reads what a document or a file of a place said in one of its versions.",
-        description: "history.read is enough. A version that says what the document says now is missing for a plugin that may not read it, unless it kept it. Passwords and keys come covered.",
+        description: "history.read is enough. Of a document of a type kept apart, docs.private for that type is asked for too. A version that says what the document says now is missing for a plugin that may not read it, unless it kept it. Passwords and keys come covered.",
         result: "version",
         refusals: &[
             DENIED,
@@ -151,7 +151,7 @@ impl Described for HistoryGet {
 impl Described for HistoryCompare {
     const TEXT: Text = Text {
         summary: "Tells how two documents, files, versions or texts differ, line by line.",
-        description: "Documents, files of a place, versions of them, what is proposed or loose words, in any mix. A version needs history.read and no more. What a document or a file says now needs what reading it needs, and no history.read; something proposed, that the plugin proposed it itself or reviews.read. All but loose words are compared with their passwords and keys covered, so one that changed is not told.",
+        description: "Documents, files of a place, versions of them, what is proposed or loose words, in any mix. A version needs history.read, and not what reading the item now takes; of a document of a type kept apart, docs.private for that type too. What a document or a file says now needs what reading it needs, and no history.read; something proposed, that the plugin proposed it itself or reviews.read. All but loose words are compared with their passwords and keys covered, so a password or key that changed is not told.",
         result: "differences",
         refusals: &[
             (Refused::Denied, "The plugin may not read one of them."),

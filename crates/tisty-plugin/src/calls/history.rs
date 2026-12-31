@@ -98,7 +98,7 @@ pub struct HistoryList {
 pub struct VersionCard {
     /// The document or the file with that version, to name it in the other calls.
     pub of: Thing,
-    /// What it was called, or null.
+    /// The name this plugin gave it, or null. Always null for a file.
     pub name: Option<String>,
     /// When it was kept, in UTC.
     pub at: String,
@@ -106,7 +106,7 @@ pub struct VersionCard {
     pub bytes: u64,
     /// Whether it is the first one of a file, which stays however many come after. False for a document.
     pub first: bool,
-    /// Who wrote it, or null when Tisty does not know or something of it is covered.
+    /// Who wrote it, or null when Tisty does not know or something of it is covered. Always null for a file.
     pub by: Option<MadeBy>,
 }
 

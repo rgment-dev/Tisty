@@ -133,7 +133,7 @@ struct Shape {
     panels: Value,
 }
 
-/// What the next major version lets go of, since when, and what to use instead.
+/// What keeps working in every Tisty 1, since which version of the API something takes its place, and what.
 #[derive(Serialize)]
 struct Deprecated {
     calls: BTreeMap<&'static str, Going>,

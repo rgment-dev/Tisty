@@ -222,7 +222,7 @@ function callOf(going) {
     const [args, value] = [refName(one["x-tisty-args"].$ref), typeOf(one.result.schema, one.name)];
     return `${comment("", "  ", one)}  (method: ${JSON.stringify(one.name)}, args: ${args}): Promise<${value}>;\n`;
   });
-  return `/** How a plugin calls Tisty: what goes away in the next major version is marked, with what to use. */
+  return `/** How a plugin calls Tisty: a call with a newer one to use instead is marked, and keeps working in every Tisty 1. */
 export interface TistyCall {
 ${each.join("")}  <M extends keyof TistyMethods>(
     method: M,
@@ -253,7 +253,7 @@ function answered(schema, contract, before = "") {
     const at = `${before}${name}`;
     const inner = answered(one, contract, `${at}.`);
     const type = inner.length > 0 ? "object" : typeOf(one, at);
-    return [[`\`${at}\``, `\`${type}\``, [goingIn(one) && `**It goes away.** ${goingIn(one)}`, one.description].filter(Boolean).join(" ")], ...inner];
+    return [[`\`${at}\``, `\`${type}\``, [goingIn(one) && `**It keeps working in every Tisty 1.** ${goingIn(one)}`, one.description].filter(Boolean).join(" ")], ...inner];
   });
 }
 
@@ -524,7 +524,7 @@ export function pageOf(method, contract, words) {
       `\`${typeOf(one, name)}\``,
       needed ? "yes" : "no",
       limitOf(one),
-      [goingIn(one) && `**It goes away.** ${goingIn(one)}`, one.description].filter(Boolean).join(" "),
+      [goingIn(one) && `**It keeps working in every Tisty 1.** ${goingIn(one)}`, one.description].filter(Boolean).join(" "),
     ]),
   );
   const asks = method["x-tisty-asks-the-person"] === true;
@@ -537,7 +537,7 @@ export function pageOf(method, contract, words) {
     `# ${method.name}`,
     wrapped(`${method.summary} ${method.description}`, LONGEST_PROSE).join("\n"),
     `${permissionsOf(method)} Since API ${method["x-tisty-since"]}.`,
-    ...(goingIn(method) ? [`**It goes away in the next major version.** ${goingIn(method)}`] : []),
+    ...(goingIn(method) ? [`**It keeps working in every Tisty 1.** ${goingIn(method)}`] : []),
     table(["Permission", "Language", "What the person reads", "Risk"], permissions),
     "## Arguments",
     ...(shapes.length > 1 ? ["One of these shapes, never two at once."] : []),

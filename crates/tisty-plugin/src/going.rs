@@ -5,7 +5,7 @@ mod next;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub use next::CALLS;
 
-/// What the next major version lets go of. Every version of this one keeps it, and says what to use instead.
+/// What something newer takes the place of. It keeps working in every Tisty 1, and since a version of the API there is something to use instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Going {
     #[serde(skip)]

@@ -1057,7 +1057,7 @@ export interface PluginMethods {
   "sheet.changed": { args: SheetChangedArgs; value: null };
 }
 
-/** How a plugin calls Tisty: what goes away in the next major version is marked, with what to use. */
+/** How a plugin calls Tisty: a call with a newer one to use instead is marked, and keeps working in every Tisty 1. */
 export interface TistyCall {
   <M extends keyof TistyMethods>(
     method: M,
