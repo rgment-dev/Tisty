@@ -121,7 +121,7 @@ impl Desk<'_> {
         };
         let reaches = |kept: &Kept| !(self.stopped)() && sees(kept);
         // Without it each header is read from its file.
-        let cache = crate::session::index_of(self.paths);
+        let cache = crate::Session::index_of(self.paths);
         let selected = wanted.over(&selecting::Sight {
             state: self.state,
             root: &self.paths.docs(),
