@@ -298,8 +298,9 @@ export interface TistyMethods
    * needs what reading each thing needs. Day by day, with no gaps. They are facts, and what Tisty
    * thinks of them comes apart in notes, score and parts. Runs and reads are kept for thirty days,
    * and only those of this computer. Nothing is told of the time the plugin could not have read a
-   * thing, and what is not known is null, never zero. One that is not there or is out of reach
-   * comes with a null activity, and any other refusal is of the whole call. Permission
+   * thing, and what is not known is null, never zero. One that is not there, is out of reach or is
+   * of a kind the plugin lacks the permission to read comes with a null activity. Any other refusal
+   * is of the whole call, and so is lacking the permission for everything asked for. Permission
    * `activity.read` (medium). Part of it needs `docs.read` (minimal) and `docs.private` (risky) and
    * `tasks.read` (minimal) and `tasks.journal` (medium) and `history.read` (risky) and
    * `platform.wsl` (critical) too. Since 1.1.
