@@ -43,35 +43,11 @@ mod kept;
 
 mod tasks;
 use tasks::left_undone::unticked;
-
-mod chores;
-mod companion;
-mod days;
-mod dropped;
-mod filed_said;
-mod layered_reading;
-mod layered_writes;
-mod leading;
-mod left_open;
-mod mending;
-mod moving;
-mod new_lists;
-mod note_files;
-mod owning;
-mod records;
-mod reference_items;
-mod reference_reading;
-mod referred;
-mod routines;
-mod saying;
-mod step_named;
-mod step_order;
-mod task_notes;
-mod task_reading;
-mod task_state;
-mod task_trail;
-mod tending;
-mod wholes;
+use tasks::{
+    chores, days, dropped, layered_reading, layered_writes, leading, left_open, mending, moving,
+    note_files, owning, records, reference_items, reference_reading, saying, step_order,
+    task_notes, task_reading, task_state, task_trail, tending,
+};
 
 use kept::asked::scoped;
 use kept::doc_names::{doc_named, doc_titled, linked_task, named_doc, page_task, title_of};
