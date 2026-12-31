@@ -139,7 +139,7 @@ index 26eb6b1..c338996 100644
  import { RULES } from "./rules.mjs";
  import { besideKinds, idle, KINDS, leftOut, oneWay, tested, testsIn, thin } from "./testing.mjs";
  
-@@ -88,7 +88,7 @@ export function unmatched(told, calls) {
+@@ -88,11 +88,11 @@ export function unmatched(told, calls) {
      }
    }
    for (const { id } of told.permissions) {
@@ -148,6 +148,11 @@ index 26eb6b1..c338996 100644
      const spare = (why) => wrong.push(`manifest.json asks for ${id} and ${why}`);
      const kind = ADDS[id];
      const own = Object.keys(told.methods).filter((name) => told.methods[name][0] === id);
+-    const needed = [...calls].some((name) => [told.also, told.may].some((all) => all?.[name]?.includes(id)));
++    const needed = [...calls].some((name) => [told.methods, told.also, told.may].some((all) => all?.[name]?.includes(id)));
+     if (Object.hasOwn(SHEETS, id)) {
+       const shown = added(told.contributes, "sheets").some((one) => isOwn(told.id, one) === SHEETS[id]);
+       if (!shown) spare(`contributes no sheet for a type of ${SHEETS[id] ? "its own" : "another"}: add one to contributes, or take the permission out`);
 @@ -236,6 +236,7 @@ export async function checked(folder, { judge = null, official = false } = {}) {
    const { told, refused } = judge ? await judge(built) : read(built);
    const taken = judge ? "Tisty takes the package" : "it weighs what it may, and its permissions and pages are there";

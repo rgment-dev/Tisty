@@ -2006,6 +2006,16 @@ test("the kit of the next minor", async (t) => {
     }
   });
 
+  await t.test("takes a permission as used by any call it opens, though another opens it first", async () => {
+    const [{ unmatched: judges }, { RULES: rules }] = await Promise.all(["check.mjs", "rules.mjs"].map(its));
+    const judged = (id, ...calls) => judges({ ...told([id]), methods: rules.methods, also: rules.also, may: rules.may }, calling(...calls));
+    for (const method of ["docs.create", "docs.append", "docs.addEntry"]) {
+      assert.deepEqual(rules.methods[method], ["docs.write", "docs.add"], method);
+      for (const id of rules.methods[method]) assert.deepEqual(judged(id, method), [], `${method} with ${id}`);
+    }
+    assert.match(judged("docs.add", "tasks.list").join("\n"), /asks for docs\.add and the package calls none of/);
+  });
+
   await t.test("answers every call of 1.1 but those of live.watch, each as its types say", async () => {
     const [{ ANSWERS: said, BY_NAME: byName }, { mistyped: against }, { RULES: rules }] = await Promise.all(["simulated.mjs", "check.mjs", "rules.mjs"].map(its));
     const left = Object.keys(rules.methods).filter((one) => !Object.hasOwn(said, one) && !byName.includes(one) && !one.startsWith("live."));
