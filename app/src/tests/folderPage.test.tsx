@@ -76,7 +76,7 @@ import {
 import { spokenAs } from "../plugins/kept/offered";
 import { setOpen } from "../plugins/kept/opened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import { askedOf, opens } from "../plugins/opening";
+import { askedOf, opens } from "../plugins/running/opening";
 import { seeWays } from "../plugins/sheets";
 
 const TREE = {

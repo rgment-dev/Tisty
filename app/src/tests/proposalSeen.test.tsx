@@ -5,7 +5,7 @@ import type { Filed } from "../core";
 import { t } from "../locales";
 import { tellAgentsWork } from "../plugins/agentsWork";
 import { setOpen } from "../plugins/kept/opened";
-import { tellWent } from "../plugins/went";
+import { tellWent } from "../plugins/running/went";
 import Docs from "../ui/Docs";
 import { SETTLES_MS } from "../ui/settled";
 import { change } from "./agentChange";

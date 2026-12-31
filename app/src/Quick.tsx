@@ -19,7 +19,7 @@ import {
   unkept,
   withUnkept,
 } from "./plugins/captures";
-import { openedFor } from "./plugins/wanting";
+import { openedFor } from "./plugins/running/wanting";
 import { said } from "./quadrants";
 import { type Refusal, saidPlainly } from "./refusal";
 import { useStored } from "./stored";

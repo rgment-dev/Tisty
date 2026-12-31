@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Kept } from "../api/pluginKeeping";
 import { setOpen } from "../plugins/kept/opened";
-import { missingFor } from "../plugins/missing";
+import { missingFor } from "../plugins/running/missing";
 import { askedFor, diaryOpen, keptStopped, sheetsOpen } from "./carriedOpen";
 import { diagramsOpen } from "./diagramsOpen";
 

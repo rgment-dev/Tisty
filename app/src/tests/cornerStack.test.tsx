@@ -11,8 +11,8 @@ vi.mock("../api/events", async (original) => ({
   },
 }));
 
-import PluginWrote from "../plugins/PluginWrote";
-import { dismissed, told } from "../plugins/wrote";
+import PluginWrote from "../plugins/running/PluginWrote";
+import { dismissed, told } from "../plugins/running/wrote";
 import CornerStack, { InCorner } from "../ui/CornerStack";
 import GuideReady from "../ui/GuideReady";
 

@@ -2,7 +2,7 @@ import { useCompanionRoom } from "../breadth";
 import { useDesk } from "../desk";
 import { viewNames, viewOf } from "../plugins/kept/offered";
 import { useHosted } from "../plugins/kept/opened";
-import PluginStage from "../plugins/PluginStage";
+import PluginStage from "../plugins/running/PluginStage";
 import SideTurn from "./SideTurn";
 import { clearOfChrome } from "./WindowChrome";
 

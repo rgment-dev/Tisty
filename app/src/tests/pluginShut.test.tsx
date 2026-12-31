@@ -27,9 +27,9 @@ vi.mock("../plugins/frame", async (real) => ({
 }));
 
 import { setOpen } from "../plugins/kept/opened";
-import PluginShut from "../plugins/PluginShut";
-import PluginStage from "../plugins/PluginStage";
-import { dismissShut } from "../plugins/shut";
+import PluginShut from "../plugins/running/PluginShut";
+import PluginStage from "../plugins/running/PluginStage";
+import { dismissShut } from "../plugins/running/shut";
 
 const board: OpenPlugin = {
   id: "board",

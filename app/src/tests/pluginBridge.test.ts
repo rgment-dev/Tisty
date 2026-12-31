@@ -4,7 +4,6 @@ import { t } from "../locales";
 import { CAPTURE_METHOD } from "../plugins/captures";
 import { openBridge } from "../plugins/door/bridge";
 import { EVENTS_METHOD } from "../plugins/events";
-import { PING_METHOD } from "../plugins/health";
 import type { Bridge, Wiring } from "../plugins/kept/bridge";
 import { type Grant, granted } from "../plugins/kept/grants";
 import type { Methods } from "../plugins/kept/method";
@@ -12,6 +11,7 @@ import { COMMAND_METHOD } from "../plugins/kept/opened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import { wordsOf } from "../plugins/kept/saying";
 import { SHAPE_METHOD } from "../plugins/next/shaping";
+import { PING_METHOD } from "../plugins/running/health";
 
 const nap = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const open: { close(): void }[] = [];

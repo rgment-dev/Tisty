@@ -7,7 +7,7 @@ import type { Waiting } from "../kept/method";
 import { BridgeRefusal, refused } from "../kept/refusal";
 import type { Opened } from "../kept/types";
 import { type Led, ledTo } from "../leading";
-import { OPEN_METHOD, openWithin } from "../opening";
+import { OPEN_METHOD, openWithin } from "../running/opening";
 
 // An address of Tisty is one more way to name a document, never one to hand to the browser.
 const leadsTo = (link: string): Led | undefined => {

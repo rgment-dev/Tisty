@@ -9,12 +9,12 @@ vi.mock("../api/pluginKeeping", async (real) => ({
   },
   pluginTurnOn: async (id: string) => void asked.did.push(`on ${id}`),
 }));
-vi.mock("../plugins/health", async (real) => ({
-  ...(await real<typeof import("../plugins/health")>()),
+vi.mock("../plugins/running/health", async (real) => ({
+  ...(await real<typeof import("../plugins/running/health")>()),
   reopened: async () => void asked.did.push("reopened"),
 }));
 
-import { backAgain } from "../plugins/whereabouts";
+import { backAgain } from "../plugins/running/whereabouts";
 
 const row = (over: Record<string, unknown>) => ({
   id: "ideas",

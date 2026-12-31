@@ -5,7 +5,7 @@ import type { Papers } from "../core";
 import { type Hands, hereChoices } from "../docMenus";
 import { makesDiagrams } from "../plugins/handed";
 import { setOpen } from "../plugins/kept/opened";
-import { type Official, tellWent } from "../plugins/went";
+import { type Official, tellWent } from "../plugins/running/went";
 import { useSlashAsks } from "../ui/slashAsks";
 
 const drawer = {

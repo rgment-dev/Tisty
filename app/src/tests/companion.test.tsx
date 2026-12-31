@@ -8,7 +8,7 @@ vi.mock("../desk", async (real) => ({
   ...(await real<typeof import("../desk")>()),
   useDesk: () => desk.now,
 }));
-vi.mock("../plugins/PluginStage", () => ({
+vi.mock("../plugins/running/PluginStage", () => ({
   default: ({
     plugin,
     view,

@@ -16,7 +16,7 @@ import {
 import { useDesk } from "../desk";
 import { type Fleeting, useFleeting } from "../fleeting";
 import { fill, locale, t } from "../locales";
-import PluginsWaiting from "../plugins/PluginsWaiting";
+import PluginsWaiting from "../plugins/running/PluginsWaiting";
 import { offerMoved, saidPlainly } from "../refusal";
 import type { ShapeChoice } from "../reshaping";
 import type { Buttons } from "../sure";

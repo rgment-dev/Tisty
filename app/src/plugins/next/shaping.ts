@@ -4,7 +4,7 @@ import { type PluginShape, pluginShaped, type ShapeEnded } from "../../api/plugi
 import { notKept } from "../captures";
 import { BridgeRefusal } from "../kept/refusal";
 import { STARTS_WITHIN_MS } from "../kept/waits";
-import { tended } from "../tended";
+import { tended } from "../running/tended";
 import { onPage, type Pages } from "./telling";
 
 export const SHAPE_METHOD = "mirror.shape";

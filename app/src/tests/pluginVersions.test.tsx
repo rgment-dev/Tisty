@@ -8,7 +8,7 @@ import type { Kept, Row } from "../api/pluginKeeping";
 import type { VersionsKept, VersionsOf } from "../api/plugins";
 import { weigh } from "../format";
 import { adopt, fill, perCount, t } from "../locales";
-import PluginWindow from "../plugins/PluginWindow";
+import PluginWindow from "../plugins/running/PluginWindow";
 import { asksSure } from "../sure";
 
 const flags = vi.hoisted(() => ({ next: true }));

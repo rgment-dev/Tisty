@@ -32,8 +32,8 @@ import { reads as readsOf } from "../plugins/door/methods";
 import { oneGesture } from "../plugins/kept/gesture";
 import type { Found, Thing } from "../plugins/kept/things";
 import { textLinks } from "../plugins/next";
-import { setOpener } from "../plugins/opening";
 import { readsToDraw } from "../plugins/pictures";
+import { setOpener } from "../plugins/running/opening";
 
 const led = vi.mocked(pluginTextLink);
 const goes = vi.mocked(pluginTextFollow);
@@ -129,9 +129,12 @@ describe("where a text of the plugin is drawn", () => {
 
   it("opens its links wherever a plugin opens anything", () => {
     const folder = resolve(process.cwd(), "src/plugins");
-    const opening = readdirSync(folder)
-      .filter((name) => /\.tsx?$/.test(name) && name !== "opening.ts")
-      .map((name) => ({ name, code: readFileSync(resolve(folder, name), "utf8") }))
+    const opening = [folder, resolve(folder, "running")]
+      .flatMap((at) =>
+        readdirSync(at)
+          .filter((name) => /\.tsx?$/.test(name) && name !== "opening.ts")
+          .map((name) => ({ name, code: readFileSync(resolve(at, name), "utf8") })),
+      )
       .filter(({ code }) => /\bopens\(\w+\.id,/.test(code));
     expect(opening.length).toBeGreaterThan(3);
     for (const { name, code } of opening)

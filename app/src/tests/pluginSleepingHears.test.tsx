@@ -81,8 +81,8 @@ import { CALL_TIMEOUT_MS } from "../plugins/kept/bridge";
 import { tellsChange } from "../plugins/kept/lacking";
 import { runCommand, setOpen } from "../plugins/kept/opened";
 import { OPENING_MS } from "../plugins/kept/waits";
-import { IDLE_MS } from "../plugins/onDemand";
 import PluginHost from "../plugins/PluginHost";
+import { IDLE_MS } from "../plugins/running/onDemand";
 
 const plugin = (id: string, over: Partial<OpenPlugin> = {}): OpenPlugin => ({
   id,

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { fill, t, type Word } from "../locales";
-import { CATEGORY_WORD, type Category, type Order, type Sought } from "../plugins/sifting";
+import { CATEGORY_WORD, type Category, type Order, type Sought } from "../plugins/running/sifting";
 import Glyph from "./Glyph";
 import Menu, { type Choice } from "./Menu";
 import type { Anchor } from "./menuKeys";

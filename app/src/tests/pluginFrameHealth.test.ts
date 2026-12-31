@@ -11,6 +11,9 @@ vi.mock("../api/plugins", () => ({
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginFailed, pluginsHear } from "../api/plugins";
 import { mountPlugin } from "../plugins/frame";
+import type { Fault } from "../plugins/kept/bridge";
+import type { PluginFrame } from "../plugins/kept/frame";
+import { setOpen } from "../plugins/kept/opened";
 import {
   FELL_WITHIN_MS,
   fell,
@@ -18,11 +21,8 @@ import {
   PING_METHOD,
   PING_WITHIN_MS,
   stopAll,
-} from "../plugins/health";
-import type { Fault } from "../plugins/kept/bridge";
-import type { PluginFrame } from "../plugins/kept/frame";
-import { setOpen } from "../plugins/kept/opened";
-import { ACTED, KEYS_SAID, PRESSED, STEPPED, TURNED } from "../plugins/keyed";
+} from "../plugins/running/health";
+import { ACTED, KEYS_SAID, PRESSED, STEPPED, TURNED } from "../plugins/running/keyed";
 
 const mounted: PluginFrame[] = [];
 const told = vi.mocked(pluginFailed);

@@ -24,10 +24,10 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 import { ASK_METHOD, asksTargets, forgetDeclined } from "../plugins/asking/linkedAsking";
-import { held } from "../plugins/health";
 import { handOf } from "../plugins/kept/gesture";
 import { openPlugins, setOpen } from "../plugins/kept/opened";
 import PluginHost from "../plugins/PluginHost";
+import { held } from "../plugins/running/health";
 
 const plugin = (id: string): OpenPlugin => ({
   id,

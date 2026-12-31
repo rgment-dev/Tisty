@@ -23,7 +23,7 @@ vi.mock("../api/events", async (original) => ({
 }));
 
 import PluginHost from "../plugins/PluginHost";
-import { dismissed, useWrote } from "../plugins/wrote";
+import { dismissed, useWrote } from "../plugins/running/wrote";
 
 function noticed() {
   const shown = renderHook(() => useWrote());

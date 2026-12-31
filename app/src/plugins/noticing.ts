@@ -6,7 +6,7 @@ import { handOf } from "./kept/gesture";
 import type { Methods } from "./kept/method";
 import { viewOf } from "./kept/offered";
 import { openPlugins } from "./kept/opened";
-import { OPEN_METHOD, opens } from "./opening";
+import { OPEN_METHOD, opens } from "./running/opening";
 
 export const NOTICE_METHOD = "notices.show";
 

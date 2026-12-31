@@ -11,7 +11,7 @@ import {
 } from "../api/pluginKeeping";
 import { fill, t, type Word } from "../locales";
 import { CLASS_WORD, canOf, refusedAs, troubleOf } from "../plugins/kept/keeping";
-import { filedUnder, NOTHING_SOUGHT, shelvedFor } from "../plugins/sifting";
+import { filedUnder, NOTHING_SOUGHT, shelvedFor } from "../plugins/running/sifting";
 import { dateSaid, stamp } from "../spreadDays";
 import Modal from "./Modal";
 import PluginMark from "./PluginMark";

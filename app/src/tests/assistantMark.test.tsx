@@ -1,7 +1,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { setOpen } from "../plugins/kept/opened";
-import { tellWent } from "../plugins/went";
+import { tellWent } from "../plugins/running/went";
 import { AssistantMark, FolderMark, levelOf } from "../ui/AssistantMark";
 import Glyph from "../ui/Glyph";
 import { keeperPlugin } from "./agentsHosted";

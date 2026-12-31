@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { type Card, type Places, pluginForget, pluginPlaces } from "../api/pluginKeeping";
 import { fill } from "../locales";
-import { reopened } from "../plugins/health";
 import { troubleOf } from "../plugins/kept/keeping";
+import { reopened } from "../plugins/running/health";
 import PluginExplorer from "./PluginExplorer";
 import PluginInstall from "./PluginInstall";
 

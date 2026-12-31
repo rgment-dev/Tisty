@@ -5,7 +5,14 @@ const TYPE = ["27", "21", "14.5", "13", "12.5", "11.5", "10.5", "9"];
 const CORNERS = ["md", "full", "[10px]"];
 const VEILS = ["10", "40", "70"];
 
-const looked = ["src/ui", "src/ui/viewer", "src/plugins", "src"];
+const looked = [
+  "src/ui",
+  "src/ui/viewer",
+  "src/plugins",
+  "src/plugins/asking",
+  "src/plugins/running",
+  "src",
+];
 
 const sources = (): { name: string; body: string }[] =>
   looked.flatMap((where) =>

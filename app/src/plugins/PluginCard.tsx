@@ -36,10 +36,10 @@ import { offered } from "./kept/offered";
 import { useHosted } from "./kept/opened";
 import { BridgeRefusal } from "./kept/refusal";
 import { textLinks } from "./next";
-import { COPY_METHOD, copies, opens } from "./opening";
-import { usePageHeld } from "./pageHeld";
 import { saidBy } from "./painting";
 import { picturesBrought } from "./picturesBrought";
+import { COPY_METHOD, copies, opens } from "./running/opening";
+import { usePageHeld } from "./running/pageHeld";
 
 export const CARD_CHANGED = "card.changed";
 export const CARD_RESIZE = "card.resize";

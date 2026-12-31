@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { amissBreaks, amissCount, breaksIn, placeOf, tell } from "./plugin-folders.mjs";
 
 // These counts only go down: whoever moves a file into its folder lowers them here.
-const LOOSE_FILES = 139;
+const LOOSE_FILES = 99;
 const ASK_THE_PERSON_OUTSIDE_ASKING = 11;
 const BREAKS_LEFT = {};
 

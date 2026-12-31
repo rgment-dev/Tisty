@@ -57,19 +57,20 @@ import { filed, type Moved, namesIn, pagesOf, under } from "../paging";
 import { placeOf } from "../places";
 import { useAgentsWork } from "../plugins/agentsWork";
 import { aroundCard, aroundSheet, useCardFell } from "../plugins/around";
+import { deletesEntries } from "../plugins/asking/entryDeleting";
 import { opensReading, useCardHere, useGivenCard } from "../plugins/cards";
 import { useCarried } from "../plugins/carried";
 import { type Creating, openedIn } from "../plugins/creating";
 import { useHosted } from "../plugins/kept/opened";
-import { PluginOpening } from "../plugins/PluginAway";
-import PluginMissing from "../plugins/PluginMissing";
-import PluginSheet, { SheetBorder } from "../plugins/PluginSheet";
 import { type AsksBars, withBars } from "../plugins/pluginChoices";
+import { PluginOpening } from "../plugins/running/PluginAway";
+import PluginMissing from "../plugins/running/PluginMissing";
+import PluginSheet, { SheetBorder } from "../plugins/running/PluginSheet";
+import { AGENTS_FOLDER } from "../plugins/running/waiting";
+import { writesIn } from "../plugins/running/writing";
 import { FOLDER, keepersOf, useSheetHere, useSheetWays } from "../plugins/sheets";
 import { useCardAhead, useKeysBack, useOverWords } from "../plugins/useCardAhead";
 import { useCardsDrawn, useCardsKept, useCardWaited } from "../plugins/useCardStanding";
-import { AGENTS_FOLDER } from "../plugins/waiting";
-import { writesIn } from "../plugins/writing";
 import { crowd } from "../previews";
 import { saidPlainly } from "../refusal";
 import { busy, cut, holds, stalledOn, turned, unansweredWords } from "../saving";
@@ -1170,6 +1171,7 @@ export default function Docs({
                   body={body}
                   saved={saved}
                   onFailed={sheetFailed}
+                  deletesEntries={deletesEntries}
                 />
               </>
             ) : (

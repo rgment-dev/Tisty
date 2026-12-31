@@ -1,4 +1,5 @@
 import { act, cleanup, render, waitFor } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MountedCard } from "../api/pluginCards";
 import type { Contributes, OpenPlugin } from "../api/pluginOpened";
@@ -59,6 +60,14 @@ const fakeFrames = async (original: <T>() => Promise<T>) => {
   };
 };
 
+const sheetAsMounted = async () => {
+  const Sheet = (await import("../plugins/running/PluginSheet")).default;
+  const { deletesEntries } = await import("../plugins/asking/entryDeleting");
+  return (props: Omit<ComponentProps<typeof Sheet>, "deletesEntries">) => (
+    <Sheet {...props} deletesEntries={deletesEntries} />
+  );
+};
+
 // The system is read and the homes are kept as the modules load, so each test loads its own.
 const on = async (system: keyof typeof SYSTEMS) => {
   vi.resetModules();
@@ -67,13 +76,13 @@ const on = async (system: keyof typeof SYSTEMS) => {
   try {
     return {
       host: await import("../plugins/kept/opened"),
-      health: await import("../plugins/health"),
-      onDemand: await import("../plugins/onDemand"),
+      health: await import("../plugins/running/health"),
+      onDemand: await import("../plugins/running/onDemand"),
       waking: await import("../plugins/kept/waking"),
       frame: await import("../plugins/frame"),
       blocks: await import("../plugins/blocks"),
       saving: await import("../saving"),
-      PluginSheet: (await import("../plugins/PluginSheet")).default,
+      PluginSheet: await sheetAsMounted(),
       PluginCard: (await import("../plugins/PluginCard")).default,
       PluginHost: (await import("../plugins/PluginHost")).default,
     };
@@ -567,7 +576,7 @@ describe("whether a plugin is one of Tisty's own", () => {
     ["none", undefined, false],
   ])("is told by that word alone: %s", async (_which, plugin, ours) => {
     await on("windows");
-    const { isTistys } = await import("../plugins/homes");
+    const { isTistys } = await import("../plugins/running/homes");
 
     expect(isTistys(plugin)).toBe(ours);
   });

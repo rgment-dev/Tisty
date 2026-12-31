@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
-import type { Official } from "../plugins/went";
+import type { Official } from "../plugins/running/went";
 
 // Typed by every id, so one added or renamed on either side does not pass unseen.
 const known: Record<Official, true> = {

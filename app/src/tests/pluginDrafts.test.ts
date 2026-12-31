@@ -348,7 +348,7 @@ describe("in the window of a block", () => {
 
 describe("what could not be held once its page was gone", () => {
   it("is told, unless Tisty still has it or it was held after", async () => {
-    const { landed, unlanded } = await import("../plugins/unlanded");
+    const { landed, unlanded } = await import("../plugins/running/unlanded");
     const kept = () => JSON.parse(localStorage.getItem("tisty.unlanded") ?? '{"all":[]}').all;
     const who = { id: "acme", name: "Acme" };
     const why = new BridgeRefusal("failed");

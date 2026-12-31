@@ -19,10 +19,10 @@ import { checks } from "../plugins/kept/linkedCheck";
 import type { Methods } from "../plugins/kept/method";
 import { DOORS } from "../plugins/kept/served";
 import { notices } from "../plugins/noticing";
-import { copies, leaves, opens } from "../plugins/opening";
 import { pageMethods } from "../plugins/pageMethods";
 import { readsToDraw } from "../plugins/pictures";
 import { rounds } from "../plugins/rounds";
+import { copies, leaves, opens } from "../plugins/running/opening";
 import { saves } from "../plugins/saving";
 
 const { PAGES } = template as unknown as { PAGES: Record<string, readonly string[]> };
@@ -57,21 +57,22 @@ const GIVEN: Record<string, Methods> = {
 };
 const FILES: Record<string, string> = {
   main: "PluginHost.tsx",
-  view: "PluginStage.tsx",
+  view: "running/PluginStage.tsx",
   block: "blocks.ts",
   "block-window": "BlockWindow.tsx",
   "block-picture": "pictures.ts",
-  sheet: "PluginSheet.tsx",
+  sheet: "running/PluginSheet.tsx",
   card: "PluginCard.tsx",
   folder: "PluginFolder.tsx",
 };
 
 const read = (name: string) => readFileSync(resolve(process.cwd(), "src/plugins", name), "utf8");
 const constants = new Map(
-  ["blocks.ts", "sheetHold.ts", "sheets.ts", "cards.ts", ...Object.values(FILES)].flatMap((name) =>
-    [...read(name).matchAll(/const ([A-Z_]+) = "((?:block|sheet|card)\.[a-zA-Z]+)"/g)].map(
-      ([, constant, said]) => [constant, said] as const,
-    ),
+  ["blocks.ts", "running/sheetHold.ts", "sheets.ts", "cards.ts", ...Object.values(FILES)].flatMap(
+    (name) =>
+      [...read(name).matchAll(/const ([A-Z_]+) = "((?:block|sheet|card)\.[a-zA-Z]+)"/g)].map(
+        ([, constant, said]) => [constant, said] as const,
+      ),
   ),
 );
 

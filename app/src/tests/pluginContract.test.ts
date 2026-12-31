@@ -6,7 +6,7 @@ import { CALL_TIMEOUT_MS } from "../plugins/kept/bridge";
 import { writes } from "../plugins/kept/methodPermissions";
 import { BridgeRefusal, refused } from "../plugins/kept/refusal";
 import { NUMBERS } from "../plugins/kept/served";
-import { askedOf } from "../plugins/opening";
+import { askedOf } from "../plugins/running/opening";
 import { above } from "./above";
 
 vi.mock("../api/plugins", () => ({

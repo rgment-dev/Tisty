@@ -23,7 +23,7 @@ import {
   setSectionOpener,
   setViewOpener,
   withinReach,
-} from "../plugins/opening";
+} from "../plugins/running/opening";
 
 const view = (id: string) => ({ id, title: id, icon: "puzzle", entry: "ui/view.html" });
 

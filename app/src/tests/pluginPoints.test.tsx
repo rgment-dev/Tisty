@@ -33,19 +33,19 @@ vi.mock("../featureFlags", async (real) => ({
   ...(await real<typeof import("../featureFlags")>()),
   PICK_UP_AND_RELAY: true,
 }));
-vi.mock("../plugins/health", async (original) => ({
-  ...(await original<typeof import("../plugins/health")>()),
+vi.mock("../plugins/running/health", async (original) => ({
+  ...(await original<typeof import("../plugins/running/health")>()),
   failed: vi.fn(async () => undefined),
   worked: vi.fn(),
 }));
 
 import { pluginCall } from "../api/plugins";
 import { actions } from "../commanding";
-import { failed, worked } from "../plugins/health";
 import { runCommand, setOpen } from "../plugins/kept/opened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import PluginHost from "../plugins/PluginHost";
-import PluginStage from "../plugins/PluginStage";
+import { failed, worked } from "../plugins/running/health";
+import PluginStage from "../plugins/running/PluginStage";
 import SidePluginViews from "../plugins/SidePluginViews";
 
 const contributes = (id: string): Contributes => ({

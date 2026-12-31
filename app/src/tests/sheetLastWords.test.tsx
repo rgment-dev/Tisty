@@ -1,4 +1,5 @@
 import { act, cleanup, render } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Mounted } from "../api/pluginSheets";
@@ -41,11 +42,16 @@ vi.mock("../plugins/frame", async (original) => {
 });
 
 import { asideWords, letAsideGo, setAside } from "../keptAside";
+import { deletesEntries } from "../plugins/asking/entryDeleting";
 import { ON_ITS_WAY_MS } from "../plugins/kept/gesture";
 import { setOpen } from "../plugins/kept/opened";
-import { setOpener } from "../plugins/opening";
-import PluginSheet from "../plugins/PluginSheet";
+import { setOpener } from "../plugins/running/opening";
+import Sheet from "../plugins/running/PluginSheet";
 import { queued, settled } from "../saving";
+
+const PluginSheet = (props: Omit<ComponentProps<typeof Sheet>, "deletesEntries">) => (
+  <Sheet {...props} deletesEntries={deletesEntries} />
+);
 
 const FILE = "ideas.md";
 const DOC = "doc-1";

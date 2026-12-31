@@ -7,7 +7,7 @@ import {
   NOTHING_SOUGHT,
   type Sought,
   shelvedFor,
-} from "../plugins/sifting";
+} from "../plugins/running/sifting";
 
 const entry = (id: string, over: Partial<Shelved> = {}): Shelved => ({
   id,

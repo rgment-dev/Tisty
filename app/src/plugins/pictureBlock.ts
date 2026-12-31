@@ -3,8 +3,8 @@ import { type Layer, layerOver, shownIn } from "./blockPicture";
 import type { Marks } from "./drawnWords";
 import { galleryOf } from "./gallery";
 import type { Picture, Pictured } from "./kept/picture";
-import { pointsAt } from "./keyed";
 import { givesTheKeys } from "./keysKept";
+import { pointsAt } from "./running/keyed";
 
 /** The block's own frame, opened inside it. */
 export interface Live {

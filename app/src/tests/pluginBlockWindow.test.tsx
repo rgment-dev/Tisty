@@ -5,11 +5,11 @@ import type { BlockShowing } from "../api/app";
 import { t } from "../locales";
 import BlockWindow, { linesBetween } from "../plugins/BlockWindow";
 import { pluginBlocks } from "../plugins/blocks";
-import { held } from "../plugins/health";
 import { type Bridge, CALL_TIMEOUT_MS } from "../plugins/kept/bridge";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import { NUMBERS } from "../plugins/kept/served";
-import { letUnlandedGo, useUnlanded } from "../plugins/unlanded";
+import { held } from "../plugins/running/health";
+import { letUnlandedGo, useUnlanded } from "../plugins/running/unlanded";
 import {
   framing,
   mounts,

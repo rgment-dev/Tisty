@@ -32,8 +32,6 @@ import { reads } from "./door/methods";
 import { type FolderPlace, setPageOpener } from "./folders";
 import { seeFolderWays, setFoldersTeller } from "./folderWays";
 import { mountPlugin } from "./frame";
-import { hearsFalls, reopened, stopAll } from "./health";
-import { ownPlace } from "./homes";
 import { forgetItems, readItems } from "./items";
 import { CALL_TIMEOUT_MS } from "./kept/bridge";
 import type { PluginFrame } from "./kept/frame";
@@ -44,13 +42,19 @@ import { BridgeRefusal } from "./kept/refusal";
 import type { Found, Thing } from "./kept/things";
 import { OPENING_MS } from "./kept/waits";
 import { wake } from "./kept/waking";
-import { answersKeys } from "./keyed";
 import { groupsDrawn, setGroups } from "./linksSeen";
 import { nextMethods, textLinks } from "./next";
 import { useNoticing } from "./next/noticing";
 import { useRinging } from "./next/ringing";
 import { useShaping } from "./next/shaping";
 import { notices, onPressed, openPressed } from "./noticing";
+import { FOLDER_CHANGED } from "./PluginFolder";
+import PluginRunning from "./PluginRunning";
+import { setProviders } from "./providing";
+import { rounds } from "./rounds";
+import { hearsFalls, reopened, stopAll } from "./running/health";
+import { ownPlace } from "./running/homes";
+import { answersKeys } from "./running/keyed";
 import {
   inTheBack,
   madeOf,
@@ -59,7 +63,7 @@ import {
   sleeps,
   usedAtOf,
   useOnDemand,
-} from "./onDemand";
+} from "./running/onDemand";
 import {
   opens,
   type Section,
@@ -67,26 +71,22 @@ import {
   setSectionOpener,
   setViewOpener,
   withinReach,
-} from "./opening";
-import { FOLDER_CHANGED } from "./PluginFolder";
-import PluginRunning from "./PluginRunning";
-import PluginShut from "./PluginShut";
-import PluginsHeld from "./PluginsHeld";
-import PluginWrote from "./PluginWrote";
-import { type PageHeld, pageHeld } from "./pageHeld";
-import { setProviders } from "./providing";
-import { rounds } from "./rounds";
+} from "./running/opening";
+import PluginShut from "./running/PluginShut";
+import PluginsHeld from "./running/PluginsHeld";
+import PluginWrote from "./running/PluginWrote";
+import { type PageHeld, pageHeld } from "./running/pageHeld";
+import { started } from "./running/starting";
+import { tended } from "./running/tended";
+import { useSleepers } from "./running/useSleepers";
+import { wentSeen } from "./running/went";
+import { backAgain } from "./running/whereabouts";
+import { told, toldDoc } from "./running/wrote";
 import { seeAgentsWork } from "./seeingAgentsWork";
 import { seeWays } from "./sheets";
 import { CHOSEN, isOf } from "./stands";
-import { started } from "./starting";
-import { tended } from "./tended";
 import { useThemeChosen, wearTheme } from "./theming";
 import { readTrees } from "./trees";
-import { useSleepers } from "./useSleepers";
-import { wentSeen } from "./went";
-import { backAgain } from "./whereabouts";
-import { told, toldDoc } from "./wrote";
 
 const FOLDER_TOLD_TIMEOUT_MS = 2_000;
 

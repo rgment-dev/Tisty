@@ -11,7 +11,7 @@ import { pluginCall } from "../api/plugins";
 import { focusTo } from "../focusing";
 import { setOpen } from "../plugins/kept/opened";
 import { NOTICE_METHOD, notices, openPressed } from "../plugins/noticing";
-import { setOpener } from "../plugins/opening";
+import { setOpener } from "../plugins/running/opening";
 
 const call = vi.mocked(pluginCall);
 const show = vi.fn();

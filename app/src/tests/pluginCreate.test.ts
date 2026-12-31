@@ -10,7 +10,7 @@ import { draftedBy } from "../making";
 import { askedAs, createAsked, openedIn } from "../plugins/creating";
 import { createsOf, DIAGRAMS_PLUGIN, isDiagram, offered, spokenAs } from "../plugins/kept/offered";
 import { setOpen } from "../plugins/kept/opened";
-import { type Official, tellWent } from "../plugins/went";
+import { type Official, tellWent } from "../plugins/running/went";
 import { type InsertAsked, insertChoices } from "../ui/InsertMenu";
 import type { Choice } from "../ui/Menu";
 import { useSlashAsks } from "../ui/slashAsks";

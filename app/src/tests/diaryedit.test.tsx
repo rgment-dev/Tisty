@@ -28,8 +28,8 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 vi.mock("../ui/Sheet", () => ({ default: () => <div data-testid="sheet" /> }));
-vi.mock("../plugins/PluginSheet", async (load) => ({
-  ...(await load<typeof import("../plugins/PluginSheet")>()),
+vi.mock("../plugins/running/PluginSheet", async (load) => ({
+  ...(await load<typeof import("../plugins/running/PluginSheet")>()),
   default: () => <div data-testid="days" />,
 }));
 

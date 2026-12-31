@@ -16,7 +16,7 @@ vi.mock("../plugins/frame", () => ({
 
 import { guideFences } from "../../scripts/guideFences";
 import { setOpen } from "../plugins/kept/opened";
-import { tellWent } from "../plugins/went";
+import { tellWent } from "../plugins/running/went";
 import Page from "../ui/Page";
 
 const official = {

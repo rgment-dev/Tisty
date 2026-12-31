@@ -36,7 +36,7 @@ import {
   setSectionOpener,
   wentBy,
   withinReach,
-} from "../plugins/opening";
+} from "../plugins/running/opening";
 
 const call = vi.mocked(pluginCall);
 const copy = vi.mocked(copied);

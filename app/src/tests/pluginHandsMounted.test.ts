@@ -7,8 +7,8 @@ const MOUNTS = [
   "PluginCard.tsx",
   "PluginFolder.tsx",
   "PluginHost.tsx",
-  "PluginSheet.tsx",
-  "PluginStage.tsx",
+  "running/PluginSheet.tsx",
+  "running/PluginStage.tsx",
   "blocks.ts",
 ];
 

@@ -24,7 +24,6 @@ import { handOf } from "../plugins/kept/gesture";
 import { canOf } from "../plugins/kept/keeping";
 import { follows, forgetLacking, lookAgain, onChange, tellsLacking } from "../plugins/kept/lacking";
 import { setOpen } from "../plugins/kept/opened";
-import PluginWrote from "../plugins/PluginWrote";
 import {
   asksPermissions,
   CHECK_METHOD,
@@ -33,6 +32,7 @@ import {
   REQUEST_METHOD,
   requests,
 } from "../plugins/permissions";
+import PluginWrote from "../plugins/running/PluginWrote";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bridge } from "../plugins/kept/bridge";
-import { usedAtOf } from "../plugins/onDemand";
-import { writesOf, writing } from "../plugins/writing";
+import { usedAtOf } from "../plugins/running/onDemand";
+import { writesOf, writing } from "../plugins/running/writing";
 
 const lands: (() => void)[] = [];
 const inLine = (plugin: string) => {
