@@ -11,12 +11,14 @@ use crate::linked::{
     Fault, emptied_up, escapes, on_disk, path_key, printed, remove, said_from, write_from,
     write_over,
 };
+use crate::paths::told_apart;
 
 const NOTED: u32 = 1;
 const TURN: &str = "turn-";
 const NOTE: &str = "note.json";
 const SETTLED: &str = ".settled";
 const ALONE: &str = "turns.lock";
+const NOT_HERE: &str = "its folder is not here";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Step {
@@ -52,7 +54,22 @@ struct Was {
     at: PathBuf,
     was: Option<String>,
     will: Option<String>,
+    /// Where its disk begins, when that is further in than `root`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    disk: Option<PathBuf>,
+    /// What told that folder apart; `None` when the system cannot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mark: Option<String>,
 }
+
+impl Was {
+    fn folder(&self) -> &Path {
+        self.disk.as_deref().unwrap_or(&self.root)
+    }
+}
+
+/// What tells a folder apart, as `volume:index`.
+type Marks = fn(&Path) -> Option<String>;
 
 /// What became of the turns that were cut.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -70,6 +87,7 @@ struct Turn {
     folder: PathBuf,
     note: std::fs::File,
     steps: Vec<Was>,
+    marks: Marks,
 }
 
 /// Every file is looked at before the first is written, and what each held is on the disk before that too.
@@ -82,6 +100,15 @@ pub(super) fn land_while(
     home: &Path,
     steps: &[Step],
     lets: &dyn Fn(usize) -> Result<(), Fault>,
+) -> Result<(), Stopped> {
+    land_by(home, steps, lets, told_apart)
+}
+
+fn land_by(
+    home: &Path,
+    steps: &[Step],
+    lets: &dyn Fn(usize) -> Result<(), Fault>,
+    marks: Marks,
 ) -> Result<(), Stopped> {
     let stopped = |at: &Path, why: Fault| Stopped {
         at: at.to_path_buf(),
@@ -101,13 +128,16 @@ pub(super) fn land_while(
             Fault::Io("a turn cut before still waits for it".into()),
         ));
     }
-    let turn = Turn::begun(home, steps).map_err(|why| stopped(&first.at, why))?;
+    let turn = Turn::begun(home, steps, marks).map_err(|why| stopped(&first.at, why))?;
     for (n, step) in steps.iter().enumerate() {
         crate::cache::seam("mirror batch");
-        if let Err(why) = lets(n).and_then(|()| written(home, step)) {
+        if let Err(why) = lets(n)
+            .and_then(|()| turn.stands(n))
+            .and_then(|()| written(home, step))
+        {
             // From this one on nothing was written, so nothing there has to go back, nor when it is mended later.
             (n..steps.len()).for_each(|n| turn.settles(n));
-            let left = turn.undone(&mut |_| Ok(())).is_err();
+            let left = turn.undone(None, &mut |_| Ok(())).is_err();
             return Err(Stopped {
                 at: step.at.clone(),
                 why,
@@ -178,7 +208,7 @@ fn looked(step: &Step) -> Result<Option<Vec<u8>>, Fault> {
         return Err(Fault::Linked);
     }
     if !step.root.is_dir() {
-        return Err(Fault::Io("its folder is not here".into()));
+        return Err(Fault::Io(NOT_HERE.into()));
     }
     if crate::holes::a_hole(&step.at) {
         return Err(Fault::Io("it is in the cloud and not here".into()));
@@ -207,12 +237,12 @@ fn written(home: &Path, step: &Step) -> Result<(), Fault> {
 }
 
 impl Turn {
-    fn begun(home: &Path, steps: &[Step]) -> Result<Self, Fault> {
+    fn begun(home: &Path, steps: &[Step], marks: Marks) -> Result<Self, Fault> {
         let folder = home.join(format!("{TURN}{}", ulid::Ulid::generate()));
         std::fs::create_dir_all(&folder)?;
         let _ = crate::paths::ours_alone(&folder);
         let mut note = std::fs::File::create(folder.join(NOTE))?;
-        let told = Self::told(&folder, &mut note, steps);
+        let told = Self::told(&folder, &mut note, steps, marks);
         let steps = told.inspect_err(|_| {
             let _ = std::fs::remove_dir_all(&folder);
         })?;
@@ -223,10 +253,16 @@ impl Turn {
             folder,
             note,
             steps,
+            marks,
         })
     }
 
-    fn told(folder: &Path, note: &mut std::fs::File, steps: &[Step]) -> Result<Vec<Was>, Fault> {
+    fn told(
+        folder: &Path,
+        note: &mut std::fs::File,
+        steps: &[Step],
+        marks: Marks,
+    ) -> Result<Vec<Was>, Fault> {
         let mut all = Vec::with_capacity(steps.len());
         for (n, step) in steps.iter().enumerate() {
             if let Some(was) = looked(step)? {
@@ -239,7 +275,10 @@ impl Turn {
                     let _ = kept.set_permissions(may);
                 }
             }
+            let disk = begins(&step.root, &step.at, marks);
             all.push(Was {
+                mark: marks(&disk),
+                disk: Some(disk).filter(|disk| *disk != step.root),
                 root: step.root.clone(),
                 at: step.at.clone(),
                 was: step.seen.clone(),
@@ -264,13 +303,18 @@ impl Turn {
     }
 
     /// `left` is told of each file changed since, before the turn lets go of it: not heard, it is told again.
-    fn undone(self, left: &mut dyn FnMut(&Path) -> Result<(), Fault>) -> Result<(), Fault> {
+    /// `book` is what was known before a cut, and `None` while the call that took the files goes on.
+    fn undone(
+        self,
+        book: Option<&Book>,
+        left: &mut dyn FnMut(&Path) -> Result<(), Fault>,
+    ) -> Result<(), Fault> {
         let mut stuck = None;
         for (n, one) in self.steps.iter().enumerate().rev() {
             if settled(&self.folder, n) {
                 continue;
             }
-            let back = self.back(n, one);
+            let back = self.back(n, one, book);
             let heard = back.and_then(|back| if back { Ok(()) } else { left(&one.at) });
             if let Err(why) = heard {
                 stuck = Some(why);
@@ -291,15 +335,58 @@ impl Turn {
         let _ = std::fs::File::create(self.folder.join(format!("{n}{SETTLED}")));
     }
 
-    // Whether the file reads now as before the turn. Asked again after a cut, it goes on from where it was.
-    fn back(&self, n: usize, one: &Was) -> Result<bool, Fault> {
-        if !one.root.is_dir() {
-            return Err(Fault::Io("its folder is not here".into()));
+    /// Whether the folder of a step is the one it was when the turn began, or `None` when the system cannot tell.
+    fn same(&self, one: &Was) -> Option<bool> {
+        Some(*one.mark.as_ref()? == (self.marks)(one.folder())?)
+    }
+
+    fn stands(&self, n: usize) -> Result<(), Fault> {
+        let one = &self.steps[n];
+        match one.folder().is_dir() && self.same(one) != Some(false) {
+            true => Ok(()),
+            false => Err(Fault::Io(NOT_HERE.into())),
         }
-        if escapes(&one.root, &one.at) {
+    }
+
+    fn is_its_own(&self, one: &Was, book: Option<&Book>) -> bool {
+        match self.same(one) {
+            Some(true) => true,
+            Some(false) if book.is_none() => false,
+            // After a restart the same disk may go by another number, so what is in it tells.
+            _ => self.known_in(one.folder(), book),
+        }
+    }
+
+    // One the turn made tells nothing: it may have been made in the empty folder a disk left.
+    fn known_in(&self, folder: &Path, book: Option<&Book>) -> bool {
+        let (had, made): (Vec<&Was>, Vec<&Was>) =
+            self.steps.iter().partition(|one| one.was.is_some());
+        let made: BTreeSet<String> = made.iter().map(|one| path_key(&one.at)).collect();
+        let known = book.into_iter().flat_map(Book::files);
+        had.iter()
+            .map(|one| one.at.as_path())
+            .chain(known.filter(|at| !made.contains(&path_key(at))))
+            .any(|at| at.starts_with(folder) && at.exists())
+    }
+
+    // Whether the file reads now as before the turn. Asked again after a cut, it goes on from where it was.
+    fn back(&self, n: usize, one: &Was, book: Option<&Book>) -> Result<bool, Fault> {
+        if !one.folder().is_dir() {
+            return Err(Fault::Io(NOT_HERE.into()));
+        }
+        let out = escapes(&one.root, &one.at);
+        let now = match out {
+            true => None,
+            false => on_disk(&one.at)?.as_deref().map(printed),
+        };
+        // What the turn made is where it made it, so from there it may go.
+        let made = one.was.is_none() && now.is_some() && now == one.will;
+        if !made && !self.is_its_own(one, book) {
+            return Err(Fault::Io(NOT_HERE.into()));
+        }
+        if out {
             return Ok(false);
         }
-        let now = on_disk(&one.at)?.as_deref().map(printed);
         if now == one.was {
             return Ok(true);
         }
@@ -329,6 +416,21 @@ impl Turn {
     }
 }
 
+/// The folder where the disk `at` is on begins, or `root` when that one is on it too.
+fn begins(root: &Path, at: &Path, marks: Marks) -> PathBuf {
+    let volume = |one: &Path| marks(one).and_then(|mark| Some(mark.split_once(':')?.0.to_owned()));
+    let inside = at.ancestors().skip(1).take_while(|up| up.starts_with(root));
+    let mut there = inside.skip_while(|up| !up.is_dir());
+    let Some(mut folder) = there.next() else {
+        return root.to_path_buf();
+    };
+    let on = volume(folder);
+    for up in there.take_while(|up| volume(up) == on) {
+        folder = up;
+    }
+    folder.to_path_buf()
+}
+
 // A power cut may keep a file and lose its name. Windows opens no folder as a file, and keeps the order.
 fn names_landed(folder: &Path) {
     if let Ok(folder) = std::fs::File::open(folder) {
@@ -336,9 +438,13 @@ fn names_landed(folder: &Path) {
     }
 }
 
-/// Undoes every turn cut halfway, but for the files changed since. One whose folder is not here waits for it. `here` is
-/// this computer, as the book names it.
+/// Undoes every turn cut halfway, but for the files changed since. One whose folder is not here, or is empty
+/// and cannot be told to be the same, waits for it. `here` is this computer, as the book names it.
 pub fn mended(home: &Path, here: &str) -> Mended {
+    mended_by(home, here, told_apart)
+}
+
+fn mended_by(home: &Path, here: &str, marks: Marks) -> Mended {
     let mut told = Mended::default();
     if !home.is_dir() {
         return told;
@@ -362,9 +468,10 @@ pub fn mended(home: &Path, here: &str) -> Mended {
         if !one.file_name().to_string_lossy().starts_with(TURN) {
             continue;
         }
-        match cut(home, &one.path()) {
+        match cut(home, &one.path(), marks) {
             Ok(Some(turn)) => {
-                if let Err(why) = turn.undone(&mut forgotten) {
+                let book = Book::open(home, here).unwrap_or_else(|_| Book::fresh(here));
+                if let Err(why) = turn.undone(Some(&book), &mut forgotten) {
                     told.stuck = Some(why);
                 }
             }
@@ -377,7 +484,7 @@ pub fn mended(home: &Path, here: &str) -> Mended {
     told
 }
 
-fn cut(home: &Path, folder: &Path) -> Result<Option<Turn>, Fault> {
+fn cut(home: &Path, folder: &Path, marks: Marks) -> Result<Option<Turn>, Fault> {
     let note = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
@@ -407,6 +514,7 @@ fn cut(home: &Path, folder: &Path) -> Result<Option<Turn>, Fault> {
         folder: folder.to_path_buf(),
         note,
         steps: noted.steps,
+        marks,
     }))
 }
 
