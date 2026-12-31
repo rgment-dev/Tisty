@@ -376,6 +376,7 @@ fn who_asks_for_a_round_is_told_of_the_one_that_takes_what_its_plugin_turned() {
         },
         stands: &|now| assert_eq!(now, None),
         noted: &|| (),
+        shown: &|| (),
         asked: &|| asked.take(),
         moved: &|_| (),
     };

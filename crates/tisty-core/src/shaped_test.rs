@@ -307,9 +307,21 @@ fn an_open_seal_hides_nothing_in_any_shape() {
         let one = veiled(&said, hides, &Seal::open());
         assert_eq!((one.text.as_str(), one.found.len()), (said.as_str(), 0));
     }
-    let rows = table(&format!("who,password\nana,{TOKEN}\n"), "a.csv", &open).unwrap();
+    let rows = table(
+        &format!("who,password\nana,{TOKEN}\n"),
+        "a.csv",
+        &open,
+        &|| false,
+    )
+    .unwrap();
     assert_eq!((rows.given[1][1].as_str(), rows.veiled), (TOKEN, 0));
-    let value = data(&format!("password = \"{TOKEN}\"\n"), "a.toml", &open).unwrap();
+    let value = data(
+        &format!("password = \"{TOKEN}\"\n"),
+        "a.toml",
+        &open,
+        &|| false,
+    )
+    .unwrap();
     assert_eq!(
         (value.given, value.veiled),
         (json!({ "password": TOKEN }), 0)

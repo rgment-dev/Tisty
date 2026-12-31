@@ -139,7 +139,7 @@ fn going<'a>(old: &Old<'a>, links: &'a Links, state: &'a State, laid: &'a Laid) 
             Some(Goes {
                 due,
                 key: ours.get(&due.mirror)?,
-                file: &state.docs.get(&due.id)?.file,
+                file: &state.docs.get(&due.id.doc()?)?.file,
                 target: targets.iter().find(|one| super::same_file(&one.at, &at)),
                 at,
                 two: many.get(&path_key(&thing.at)).is_some_and(|many| *many > 1),
@@ -177,8 +177,11 @@ fn taken(
     goes: &[Goes<'_>],
 ) -> BTreeSet<(String, String)> {
     let mut by: BTreeMap<DocId, BTreeSet<&str>> = BTreeMap::new();
-    for one in goes {
-        by.entry(one.due.id).or_default().insert(one.key);
+    for (id, key) in goes
+        .iter()
+        .filter_map(|one| Some((one.due.id.doc()?, one.key)))
+    {
+        by.entry(id).or_default().insert(key);
     }
     let every: BTreeSet<&str> = links.mirrors.keys().map(String::as_str).collect();
     let ours = super::holding(state);
@@ -237,7 +240,7 @@ impl Carried {
 
     // In the cloud, archived or for an assistant that is not here yet, a document goes nowhere today and may tomorrow.
     fn pause_unseen(&mut self, old: &Old<'_>, links: &Links, state: &State, goes: &[Goes<'_>]) {
-        let seen: BTreeSet<_> = goes.iter().map(|one| one.due.id).collect();
+        let seen: BTreeSet<_> = goes.iter().filter_map(|one| one.due.id.doc()).collect();
         let pause = |key: &str, doc: String| Pause {
             mirror: named(old.whose, key),
             doc: Some(doc),
@@ -391,7 +394,7 @@ fn behind(
 ) -> Vec<PathBuf> {
     let to: BTreeSet<String> = goes.iter().map(|one| path_key(&one.at)).collect();
     let untold: BTreeSet<&str> = (laid.held.iter())
-        .filter_map(|one| Some(state.docs.get(&one.doc?)?.file.as_str()))
+        .filter_map(|one| Some(state.docs.get(&one.doc.as_ref()?.doc()?)?.file.as_str()))
         .collect();
     let untold_places = unlooked(old, links, state, laid);
     let looked = |at: &Path| {
