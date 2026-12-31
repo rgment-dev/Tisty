@@ -13,7 +13,8 @@ use tisty_plugin::calls::{Fault, Mark, Text, json};
 use tisty_plugin::record::Installed;
 
 use super::entries::{Names, reached};
-use super::{Refused, Words, read_whole};
+use super::words::read_whole;
+use super::{Refused, Words};
 
 // Of the 30 seconds the call may last, what is left is the window's, for what only it can draw.
 const NEW_ENTRIES_WITHIN: Duration = Duration::from_secs(6);

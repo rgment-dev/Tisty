@@ -12,7 +12,7 @@ use tisty_plugin::record::Installed;
 pub use super::entries::drafted::{Make, Said, Sends, holds_none, said};
 use super::{Asked, Hand, Ideas, PERMISSION, Written, class_reached_by, placed, plain};
 use crate::Session;
-use crate::plugin_bridge::caught_up;
+use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::doc_named;
 
 /// Those that open what is not there yet, the least first.

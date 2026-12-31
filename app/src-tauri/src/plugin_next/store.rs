@@ -38,7 +38,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
     let session = asked.app.state::<Mutex<Session>>();
     if held(&session).behind() {
-        let _ = crate::plugin_bridge::caught_up(&session);
+        let _ = crate::plugins::kept::found::caught_up(&session);
     }
     all(&session, asked.record, asked.args)
 }

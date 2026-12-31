@@ -22,11 +22,11 @@ use tisty_plugin::calls::{Fault, Refused};
 use super::attached::Kept;
 use super::{in_a_place, kept_in, place_of, said, taken};
 use crate::answers::attaching::Keeping;
-use crate::plugin_bridge::caught_up;
-use crate::plugin_bridge::why::failed;
 use crate::plugin_next::Asked;
 use crate::plugin_undo::{Did, Done, offer};
+use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::synced::whose;
+use crate::plugins::kept::why::failed;
 use crate::{Answer, Session, held};
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);

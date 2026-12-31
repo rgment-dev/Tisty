@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use super::*;
-use crate::plugin_bridge::{Planned, Refused, answer, plan, search, sight};
+use crate::plugin_bridge::{Planned, Refused, answer, plan, search};
+use crate::plugins::door::sight::sight;
 use serde_json::{Value, json};
 use tisty_core::Op;
 use tisty_core::event::{DeviceId, DeviceKind, DocAdd, Event, FolderAdd, ListAdd, Said, TaskAdd};

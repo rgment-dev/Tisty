@@ -12,7 +12,7 @@ use tisty_core::event::Whence;
 use tisty_core::model::Kept;
 use tisty_core::{Paths, State};
 use tisty_markdown::front;
-use tisty_plugin::calls::Cause;
+use tisty_plugin::calls::{Cause, Fault};
 use tisty_plugin::record::Installed;
 
 use super::Refused;
@@ -21,8 +21,14 @@ use crate::answers::papers::{book_of, named_anew, writable};
 use crate::answers::weaving::ended_as;
 use crate::plugins::door::reach::{doc_reached, doc_writable};
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::why;
 use crate::wiring::agents::{Homes, Placed, targets};
 use crate::{Session, held, signing};
+
+pub fn read_whole(docs: &Path, file: &str, words: Option<&Words<'_>>) -> Result<String, Fault> {
+    let coming = || words.is_some_and(|words| words.coming(file));
+    tisty_session::reading::doc(docs, file, coming).map_err(why::told)
+}
 
 /// The bytes a document becomes in a file outside Tisty. Tisty works them out: a plugin names the document alone.
 pub struct Words<'a> {

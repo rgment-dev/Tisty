@@ -75,7 +75,7 @@ fn handed_over(root: &Path, state: &State, file: &str, plugin: &str) -> Answer<(
         return Err(Refusal::of("documentsStayHere"));
     }
     // Without plugins there is none to hand it to, and their bridge is not built.
-    if crate::plugin_bridge::kept_from_plugins(root, state, plugin, kept) {
+    if crate::plugins::door::reach::kept_from_plugins(root, state, plugin, kept) {
         return Err(Refusal::of(KEPT_FROM_PLUGINS));
     }
     Ok(())

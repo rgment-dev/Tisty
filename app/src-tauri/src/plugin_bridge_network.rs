@@ -15,9 +15,11 @@ use tisty_plugin::calls::things::Filter;
 use tisty_plugin::calls::{Fault, Id, Text};
 use tisty_plugin::record::Installed;
 
-use super::{Drawn, Planned, Refused, Sight, cards, finish_until, sight};
+use super::links::Drawn;
+use super::{Refused, cards};
 use crate::plugin_next::selected::selection;
 use crate::plugin_next::selected_tasks::Wanted;
+use crate::plugins::door::sight::{Sight, sight};
 use crate::plugins::kept::found::doc_named;
 use crate::{Session, held};
 
@@ -25,12 +27,12 @@ pub fn answers(method: Method, args: &Value) -> bool {
     method == Method::LinksGetNetwork && args.get("every").is_some()
 }
 
-pub fn answered(
+pub fn asked(
     session: &Mutex<Session>,
     record: &Installed,
     args: &Value,
     stopped: &dyn Fn() -> bool,
-) -> Result<Value, Fault> {
+) -> Result<(Drawn, Paths), Fault> {
     let LinksGetNetwork { near, every } = tisty_plugin::calls::read(args)?;
     let (state, paths, computer) = {
         let now = held(session);
@@ -49,8 +51,7 @@ pub fn answered(
         desk.narrow(&mut seen, *every)?;
     }
     let drawn = Drawn::of(&state, record, seen, near.0.map(Text::into_string));
-    drop(state);
-    finish_until(Planned::Network(drawn), &paths, None, stopped)
+    Ok((drawn, paths))
 }
 
 struct Desk<'a> {
@@ -76,7 +77,7 @@ impl Desk<'_> {
             None => None,
         };
         let meets = |task: &Task| {
-            sight.shown.contains(&task.id.to_string()) && tasks.holds(state, self.record, task)
+            sight.holds_node(&task.id.to_string()) && tasks.holds(state, self.record, task)
         };
         let of_kind = |kept: &Kept| match kept.page_of {
             Some(_) => NodeKind::Page,
@@ -94,13 +95,11 @@ impl Desk<'_> {
         let of_docs = state
             .docs
             .values()
-            .filter(|kept| sight.shown.contains(&kept.file) && wants(of_kind(kept)) && comes(kept))
+            .filter(|kept| sight.holds_node(&kept.file) && wants(of_kind(kept)) && comes(kept))
             .map(|kept| kept.file.clone());
         let shown = of_tasks.chain(of_docs).collect();
-        let (without_tags, without_files) = (!wants(NodeKind::Tag), !wants(NodeKind::File));
-        sight.shown = shown;
-        sight.without_tags = without_tags;
-        sight.without_files = without_files;
+        let (tags, files) = (wants(NodeKind::Tag), wants(NodeKind::File));
+        sight.narrow_to(shown, tags, files);
         Ok(())
     }
 
@@ -111,7 +110,7 @@ impl Desk<'_> {
         if asked.folder.0.as_ref().is_some_and(hidden) {
             return Ok(BTreeSet::new());
         }
-        let sees = |kept: &Kept| sight.shown.contains(&kept.file);
+        let sees = |kept: &Kept| sight.holds_node(&kept.file);
         let finds = |id: &str| {
             let kept = doc_named(self.state, id).filter(|kept| sees(kept))?;
             Some(kept.id)

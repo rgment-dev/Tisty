@@ -1,12 +1,24 @@
+use std::collections::HashMap;
+use std::path::Path;
+
+use serde_json::Value;
 use tisty_core::api::links::brainsty;
 use tisty_core::api::links::links::{self, DocFacts, Facts, TaskFacts};
 use tisty_core::api::tasks::standing::Standing;
+use tisty_core::{Paths, State};
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::calls::links::cards::LinkGroup;
 use tisty_plugin::calls::links::cards::{
     Decision, Due, Guess, Guessed, GuessedBy, LeftOut, LinkCard, Near, Network, Node, NodeKind,
     NodeState, Section, Span, StepsCount, Tongue, UsedFile,
 };
 
+use tisty_plugin::calls::links::{LinksGetCard, LinksGetNetwork};
+use tisty_plugin::calls::{Fault, Refused, Text, json, read};
+use tisty_plugin::record::Installed;
+
 use super::cards::priority;
+use crate::plugins::door::sight::{Sight, sight, sight_of};
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::links::{Relation, RelationName, RelationWay};
 
@@ -70,6 +82,96 @@ fn nears(all: Vec<links::Near>) -> Vec<Near> {
 
 fn span([from, to]: [usize; 2]) -> Span {
     Span { from, to }
+}
+
+#[derive(Debug)]
+pub struct Drawn {
+    sight: Sight,
+    near: Vec<String>,
+    dates: HashMap<String, String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    groups: HashMap<String, LinkGroup>,
+}
+
+impl Drawn {
+    pub fn of(state: &State, record: &Installed, sight: Sight, near: Option<String>) -> Self {
+        // As the person's own view does, it starts beside what was touched last, among what the plugin sees.
+        let touched = brainsty::touched_last(state, &sight.unseen());
+        #[cfg(not(tisty_flag = "plugin_api_next"))]
+        let _ = record;
+        Self {
+            sight,
+            near: near.into_iter().chain(touched).collect(),
+            dates: brainsty::dates(state),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            groups: super::network::groups(state, record),
+        }
+    }
+}
+
+/// What the plugin sees of the brain, near what it names.
+pub fn network_asked(
+    state: &State,
+    docs: &Path,
+    record: &Installed,
+    args: &Value,
+) -> Result<Drawn, Fault> {
+    let LinksGetNetwork { near, .. } = read(args)?;
+    let sight = sight(state, record).in_the_brain(docs, state);
+    Ok(Drawn::of(
+        state,
+        record,
+        sight,
+        near.0.map(Text::into_string),
+    ))
+}
+
+// The index is read in one query that cannot be broken off; a stop only cuts the walk over what it found.
+pub fn drawn(
+    asked: Drawn,
+    brain: Option<&Paths>,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Value, Refused> {
+    let Drawn {
+        sight,
+        near,
+        dates,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        groups,
+    } = asked;
+    let network =
+        brain.and_then(|paths| brainsty::network(paths, |id| !stopped() && sight.shows(id), &near));
+    let network = network.and_then(|mut network| {
+        network.dated(&dates);
+        self::network(network)
+    });
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let network = network.map(|one| super::network::grouped(one, groups));
+    json(&network)
+}
+
+pub fn card_asked(
+    state: &State,
+    docs: &Path,
+    record: &Installed,
+    args: &Value,
+) -> Result<(Sight, String), Fault> {
+    let LinksGetCard { id } = read(args)?;
+    let id = id.into_string();
+    let sight = sight_of(state, docs, record, &id).ok_or(Refused::Missing)?;
+    Ok((sight, id))
+}
+
+pub fn card_found(
+    (sight, id): (Sight, String),
+    brain: Option<&Paths>,
+    stopped: &dyn Fn() -> bool,
+) -> Option<LinkCard> {
+    let today = jiff::ZonedDateTime::now().date();
+    let shows = |one: &str| !stopped() && sight.shows(one);
+    brain
+        .and_then(|paths| brainsty::card_of(paths, &id, today, shows))
+        .and_then(card)
 }
 
 pub fn network(read: brainsty::Network) -> Option<Network> {

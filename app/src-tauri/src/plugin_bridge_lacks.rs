@@ -9,7 +9,9 @@ pub use tisty_plugin::calls::{Ask, By, Lacks};
 use tisty_plugin::record::Installed;
 use tisty_plugin::targets::{self, Bases};
 
-use super::Refused;
+use super::linked::with_bases_here;
+use super::{Refused, files};
+use crate::Session;
 use crate::platform::{Current, Distros, FolderGuard, Guard};
 use crate::wiring::places::Os;
 
@@ -321,6 +323,39 @@ pub fn named(
         true => Ok(vec![said.to_owned()]),
         false => Err(Refused::Unapproved),
     }
+}
+
+pub fn folders_of(session: &Session) -> (PathBuf, Option<PathBuf>) {
+    (session.paths.private(), session.shared_now())
+}
+
+pub fn knocked(private: &Path, patterns: &[String]) {
+    with_bases_here(|bases| {
+        let places = targets::starts(patterns, bases);
+        Doors::here(private).knock(bases.home, places.into_iter().map(|(_, at)| at));
+    });
+}
+
+pub fn folders_kept(
+    (private, shared): (&Path, Option<&Path>),
+    record: &Installed,
+    method: Option<&str>,
+    path: Option<&str>,
+) -> Result<Vec<FolderKept>, Refused> {
+    if method.and_then(Method::named) == Some(Method::LinksGetPreview) {
+        let shut = files::shared_shut(private, shared).zip(shared);
+        return Ok(shut
+            .map(|(lacks, at)| FolderKept {
+                folder: at.to_string_lossy().into_owned(),
+                ask: Some(lacks.ask),
+            })
+            .into_iter()
+            .collect());
+    }
+    with_bases_here(|bases| {
+        let names = named(record, path, bases)?;
+        Ok(kept(&names, &Doors::here(private), bases))
+    })
 }
 
 pub fn standing(

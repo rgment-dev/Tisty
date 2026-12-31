@@ -16,8 +16,9 @@ use tisty_plugin::watching::MIRROR;
 use super::{Asked, store};
 use crate::Session;
 use crate::plugin_bridge::folders::{folder_judged, folder_known};
-use crate::plugin_bridge::{caught_up, lacks};
+use crate::plugin_bridge::lacks;
 use crate::plugins::door::reach::{doc_judged, doc_reached, doc_within};
+use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::doc_named;
 
 mod asked;

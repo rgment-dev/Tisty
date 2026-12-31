@@ -104,6 +104,15 @@ pub fn listed(
     })
 }
 
+pub fn listed_here(
+    approved: &[String],
+    private: &Path,
+    stopped: &dyn Fn() -> bool,
+) -> Result<LinkedList, Refused> {
+    let doors = Doors::here(private);
+    with_bases_here(|bases| listed(approved, bases, &doors, stopped))
+}
+
 struct Walk<'a> {
     approved: &'a [String],
     bases: &'a Bases<'a>,
@@ -197,6 +206,11 @@ pub fn read(
         path,
         body: Body { text, cut: false },
     })
+}
+
+pub fn read_here(approved: &[String], said: &str, private: &Path) -> Result<LinkedText, Refused> {
+    let doors = Doors::here(private);
+    with_bases_here(|bases| read(approved, said, bases, &doors))
 }
 
 // Read through one handle; the path must then still be that plain file, so a link swapped in meanwhile is refused.

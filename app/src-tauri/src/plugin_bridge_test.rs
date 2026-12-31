@@ -3,8 +3,10 @@ use std::collections::BTreeMap;
 use super::*;
 use serde_json::json;
 use tisty_core::Op;
+use tisty_core::api::documents::policy;
+use tisty_core::api::links::brainsty;
 use tisty_core::event::{DeviceId, DocAdd, Event, FolderAdd, ListAdd, TaskAdd};
-use tisty_core::model::TaskId;
+use tisty_core::model::{Kept, TaskId};
 use tisty_platform::{Current, Folders};
 use tisty_plugin::calls::MOST_RUNNING_EACH;
 use tisty_plugin::calls::docs::{IdeaInstead, InsteadKind};
@@ -14,7 +16,9 @@ use tisty_plugin::record::Grant;
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
-use crate::plugins::kept::found::MOST_ITEMS;
+use crate::plugins::door::reach::{doc_judged, kept_from_plugins, page_reached, put_away};
+use crate::plugins::door::sight::{Sight, sight, sight_telling};
+use crate::plugins::kept::found::{MOST_ITEMS, folders_up};
 
 fn apply(state: &mut State, op: Op) {
     state.apply(&Event::new(
@@ -1012,7 +1016,7 @@ fn sight_shows_the_same_whether_or_not_it_asks_what_is_put_away() {
     let mut state = State::default();
     let each = one_of_each(&mut state, tmp.path());
     let asking_always = |record: &Installed, kept: &Kept| match state.of_a_task(kept) {
-        Some(task) => cards::page_reached(&state, record, kept, task),
+        Some(task) => page_reached(&state, record, kept, task),
         None => doc_judged(&state, record, kept, "docs.read", put_away(&state, kept)),
     };
 

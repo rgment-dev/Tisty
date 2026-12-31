@@ -21,3 +21,4 @@ pub(crate) mod sites;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod synced;
 pub(crate) mod talked;
+pub(crate) mod why;

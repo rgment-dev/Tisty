@@ -7,11 +7,11 @@ use tisty_plugin::record::Grant;
 use tisty_plugin::targets::Case;
 use tisty_plugin::trust::Provenance;
 
-use super::super::why::{because, failed, told as told_as, told_out};
 use super::testing::{
     MAC, barring, in_tisty, letting, missing, open, refusal, shut_inside, shut_on_top, untouched,
 };
 use super::*;
+use crate::plugins::kept::why::{because, failed, told as told_as, told_out};
 
 const NOTES: &str = "{home}/Documents/notes/**";
 const SKILLS: &str = "{home}/.claude/skills/**";

@@ -937,7 +937,7 @@ fn agreed(
     tries: Tries<'_>,
 ) -> Answer<MirrorsSet> {
     let _asked = unfinished.after();
-    crate::plugin_bridge::caught_up(session).map_err(|_| Refusal::of("unwritable"))?;
+    crate::plugins::kept::found::caught_up(session).map_err(|_| Refusal::of("unwritable"))?;
     let looked = Looked::of(session);
     if *record != asked.record {
         return Err(Refusal::of("stopped"));

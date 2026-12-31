@@ -1,9 +1,11 @@
 use serde::Serialize;
+use tisty_core::Paths;
 use tisty_plugin::record::Installed;
 use tisty_plugin::targets::{self, Bases};
 
 use super::Refused;
 use super::lacks::Doors;
+use super::linked::with_bases_here;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Target {
@@ -60,6 +62,30 @@ pub fn targets(
             })
         })
         .collect())
+}
+
+/// The same of what its installed package names, on this computer.
+pub fn targets_here(
+    paths: &Paths,
+    record: &Installed,
+    asked: Option<&[String]>,
+) -> Result<Vec<Target>, Refused> {
+    let manifest = crate::plugins::running::open::approved_manifest(&paths.plugins(), record)
+        .ok_or(Refused::Failed)?;
+    let doors = Doors::here(&paths.private());
+    with_bases_here(|bases| targets(&manifest.linked, &record.linked, asked, bases, &doors))
+}
+
+/// The first of these patterns that names nothing on this computer but Tisty's own folders.
+pub fn only_own(named: &[String]) -> Option<String> {
+    with_bases_here(|bases| {
+        let own = |one: &&String| targets::only_own(one, bases);
+        named.iter().find(own).cloned()
+    })
+}
+
+pub fn linked_approved(record: &Installed) -> Vec<Approval> {
+    with_bases_here(|bases| approved(record, bases))
 }
 
 /// Where each approved pattern is on this computer, for the person to see and take back.

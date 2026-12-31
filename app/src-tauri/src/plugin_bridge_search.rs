@@ -16,11 +16,11 @@ use tisty_plugin::calls::search::{DocFound, DocsSearch, FOUND, TaskFound, TasksS
 use tisty_plugin::calls::{Fault, Partly, json, read};
 use tisty_plugin::record::Installed;
 
-use super::cards::page_reached;
-use super::{DocCard, Refused, TaskCard, doc_card, task_card};
+use super::cards::{doc_card, task_card};
+use super::{DocCard, Refused, TaskCard};
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugin_next::selected_tasks::Wanted;
-use crate::plugins::door::reach::{doc_reached, task_reached};
+use crate::plugins::door::reach::{doc_reached, page_reached, task_reached};
 
 // Enough to search as someone types, far too few to learn anything by timing one call after another.
 const MOST_AT_A_TIME: usize = 20;

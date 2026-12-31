@@ -19,11 +19,12 @@ use tisty_plugin::watching::{
 };
 
 use super::{Asked, history, reviews};
-use crate::plugin_bridge::{Calls, answered, caught_up, lacks, patience, until_free};
+use crate::plugin_bridge::{Calls, answered, lacks, patience, until_free};
 use crate::plugin_docs::HandAt;
 use crate::plugin_events::{self, Stands};
 use crate::plugins::door::reach::doc_within;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::synced::whose;
 use crate::plugins::running::settings;
 use crate::to_window::{Moved, ToWindow};

@@ -74,7 +74,7 @@ pub async fn plugin_docs_shown(
     looked
         .await
         .map_err(|_| Refused::Failed)?
-        .map_err(super::why::told_out)
+        .map_err(crate::plugins::kept::why::told_out)
 }
 
 pub(crate) fn undone(why: Refused) -> &'static str {
