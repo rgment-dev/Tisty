@@ -34,8 +34,6 @@ pub const FAMILY: Family = Family {
                 READ,
                 "docs.read",
                 "files.read",
-                "files.attached-content",
-                "store.own",
                 "mirror.in",
                 "reviews.propose",
                 "reviews.read",

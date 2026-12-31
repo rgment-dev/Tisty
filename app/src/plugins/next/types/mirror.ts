@@ -456,6 +456,8 @@ export interface Shaped {
   /**
    * Each one, in order. Those with the same key are put together. Into a file, one alone, with no
    * key and no fields.
+Empty when the piece has nothing to bring. A file with none in any piece
+   * waits.
    */
   readonly items: readonly ShapedOne[];
 }

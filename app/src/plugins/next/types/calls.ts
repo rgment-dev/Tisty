@@ -394,8 +394,7 @@ export interface TistyMethods
   /**
    * Reads what a document or a file of a place said in one of its versions. It needs what reading
    * it needs. Passwords and keys come covered. Permission `history.read` (risky). Part of it needs
-   * `docs.read` (minimal) and `files.read` (risky) and `mirror.in` (risky) and `secrets.pass`
-   * (critical) too. Since 1.1.
+   * `docs.read` (minimal) and `files.read` (risky) and `mirror.in` (risky) too. Since 1.1.
    */
   "history.get": { args: HistoryGetArgs; value: ThingRead };
   /**
@@ -405,7 +404,7 @@ export interface TistyMethods
    * but loose words are compared with their passwords and keys covered, so one that changed is not
    * told. No permission. Part of it needs `history.read` (risky) and `docs.read` (minimal) and
    * `files.read` (risky) and `mirror.in` (risky) and `reviews.propose` (minimal) and `reviews.read`
-   * (medium) and `secrets.pass` (critical) too. Since 1.1.
+   * (medium) too. Since 1.1.
    */
   "history.compare": { args: HistoryCompareArgs; value: Compared };
   /**
@@ -545,8 +544,8 @@ export interface TistyMethods
    * decides. With reviews.propose alone it opens only what the plugin proposed itself. It never
    * tells what they chose, but for a new document it may read: reviews.list no longer brings it
    * once they have, and reviews.outcome tells how one of its own ended. Permission
-   * `reviews.propose` (minimal) or `reviews.read` (medium). Part of it needs `docs.read` (minimal)
-   * too. Since 1.1.
+   * `reviews.propose` (minimal) or `reviews.read` (medium) or `mirror.in` (risky) or `mirror.out`
+   * (critical). Part of it needs `docs.read` (minimal) too. Since 1.1.
    */
   "reviews.open": { args: ReviewsOpenArgs; value: ReviewOpened };
   /**
@@ -799,10 +798,11 @@ export interface TistyMethods
    * own: to any other, the answer is the redirect itself, with its location. A GET or a HEAD that
    * gets no whole answer goes again by itself, twice at most and within the same time. Anything
    * else goes once, and may have reached the host though it fails, so think before sending it
-   * again. A file goes as files.read would give its bytes, with passwords and keys covered. Once a
-   * plugin has talked with an agent, the person sees each request whole and lets it out, and so
-   * with each place it is sent on to, however long they take, and none goes again by itself. A no
-   * to one of those leaves the redirect as the answer, since the request before it did go.
+   * again. A file goes as files.read would give its bytes, with passwords and keys always covered,
+   * even those the person let the plugin read as they are. One they said to leave out is refused.
+   * Once a plugin has talked with an agent, the person sees each request whole and lets it out, and
+   * so with each place it is sent on to, however long they take, and none goes again by itself. A
+   * no to one of those leaves the redirect as the answer, since the request before it did go.
    * Permission `network.fetch` (risky) or `network.site` (risky) or `network.local` (risky) or
    * `network.signIn` (risky). Since 1.0.
    */
