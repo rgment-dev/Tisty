@@ -422,6 +422,23 @@ fn a_place_the_person_never_gave_is_not_there() {
 }
 
 #[test]
+fn of_two_mirrors_with_one_that_cannot_be_neither_is_kept_nor_asked() {
+    let mut desk = Desk::new(&["out"]);
+    let docs = [desk.room.doc("Trip"), desk.room.doc("Voyage")];
+    for bad in [0, 1] {
+        let mut args = of(&[&docs[0]], "out");
+        let mut second = of(&[&docs[1]], "out")["mirrors"][0].take();
+        second["mirror"] = "second".into();
+        args["mirrors"].as_array_mut().unwrap().push(second);
+        args["mirrors"][bad]["to"][0]["place"] = "nowhere".into();
+        let why = desk.asks(&holding(EVERY), args).unwrap_err();
+        assert_eq!(why.why, Refused::Missing, "{bad}");
+        assert!(desk.setting.sheets().is_empty(), "{bad}");
+        assert_eq!(desk.sets(), 0, "{bad}");
+    }
+}
+
+#[test]
 fn what_cannot_go_both_ways_from_the_start_is_not_asked() {
     for uses in [["out", "read"], ["in", "read"]] {
         let mut desk = Desk::new(&uses);
