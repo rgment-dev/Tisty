@@ -19,7 +19,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
     made.method::<MirrorPause>()?;
     made.method::<MirrorDrop>()?;
     made.method::<MirrorShape>()?;
-    Ok(())
+    super::aside::told::all(made)
 }
 
 impl Described for MirrorSet {

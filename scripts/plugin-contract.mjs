@@ -322,7 +322,14 @@ function changedIn(was, is) {
 const mentions = (code, names) => [...wordsIn(bare(code))].some((one) => names.has(one));
 
 // As the formatter sorts what is imported.
-const byName = (a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1);
+// As Biome sorts what is imported: by letter, and a capital before its small one.
+const byName = (a, b) => {
+  const at = [...a].findIndex((letter, n) => letter !== b[n]);
+  if (at < 0) return -1;
+  const [one = "", other = ""] = [a[at], b[at]];
+  const [small, less] = [one.toLowerCase(), other.toLowerCase()];
+  return (small === less ? one < other : small < less) ? -1 : 1;
+};
 
 // Laid out as the window's formatter would, which reads these files too.
 function overBefore(name, but) {

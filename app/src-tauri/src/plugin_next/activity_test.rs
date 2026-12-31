@@ -353,6 +353,7 @@ fn a_version_is_named_only_to_who_reads_the_history() {
         version: None,
         at: room.now,
         room: u64::MAX,
+        blind: false,
     };
     named::keep(&paths.docs(), paths.data(), &page.file, &ask).unwrap();
     room.says(&page, "# B\n");
@@ -1217,6 +1218,7 @@ mod of_agents {
                 version: None,
                 at: self.desk.room.now,
                 room: u64::MAX,
+                blind: false,
             };
             named::keep(&paths.docs(), paths.data(), &page.file, &ask).unwrap();
             self.desk.room.says(page, body);
@@ -1489,6 +1491,7 @@ mod of_agents {
             version: None,
             at: desk.room.now,
             room: u64::MAX,
+            blind: false,
         };
         named::keep(&paths.docs(), paths.data(), &page.file, &ask).unwrap();
         let now = before.replace("exit 2", "exit 0");

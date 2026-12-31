@@ -4,6 +4,7 @@ use std::path::Path;
 use std::time::Instant;
 
 use serde::Serialize;
+use tisty_core::api::mcp::agent::veils_in;
 use tisty_core::api::programs::scripts::{self, Distro, Manner, NotRun, Place, Runner, Wanted};
 use tisty_core::paths::Paths;
 use tisty_core::processes::{self, Held, Output};
@@ -14,7 +15,6 @@ use tisty_plugin::calls::things::LONGEST_PLACE;
 use tisty_plugin::calls::{Fault, Maybe, Refused, Text};
 use tisty_plugin::record::Installed;
 
-use super::history::covered;
 use super::scripts::{WSL, given, known_secret, leads, runs_with, still_given, told_at};
 use crate::platform::{Current, Tether};
 use crate::plugin_bridge::lacks;
@@ -236,6 +236,20 @@ pub fn ended(ran: processes::Ran, output: Option<Output>) -> Ran {
             veiled,
         }),
     }
+}
+
+fn covered(text: &str) -> (String, u32) {
+    let veils = veils_in(text);
+    let mut many = 0;
+    let lines = text.split('\n').map(|line| {
+        let bare = line.strip_suffix('\r').unwrap_or(line);
+        veils.get(bare).map_or(line, |veil| {
+            many += 1;
+            veil.as_str()
+        })
+    });
+    let whole = lines.collect::<Vec<_>>().join("\n");
+    (whole, many)
 }
 
 fn told(mut said: String, more: bool) -> (String, u32) {

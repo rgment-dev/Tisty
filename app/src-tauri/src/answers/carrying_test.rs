@@ -88,3 +88,13 @@ fn a_page_with_the_shorter_extension_is_read_too_and_markdown_still_is() {
     assert!(read_any(&page).unwrap().0.contains("Texto"));
     assert_eq!(read_any(&plain).unwrap().0, "# Nota");
 }
+
+#[test]
+fn a_page_that_opens_into_too_much_is_refused_and_not_brought_in_empty() {
+    let tmp = tempfile::tempdir().unwrap();
+    let page = tmp.path().join("nota.html");
+    let opened: String = (0..200).map(|nth| format!("<b id=x{nth}>")).collect();
+    let says = format!("<p>{opened}start{}", "<p>line".repeat(5_000));
+    std::fs::write(&page, says).unwrap();
+    assert_eq!(read_any(&page).err().unwrap().code, "cannotRead");
+}

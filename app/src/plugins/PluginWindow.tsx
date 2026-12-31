@@ -27,6 +27,7 @@ import { leftUnsaved } from "../saving";
 import PluginAccounts from "../ui/PluginAccounts";
 import PluginAlarms from "../ui/PluginAlarms";
 import PluginApproved from "../ui/PluginApproved";
+import PluginAsides from "../ui/PluginAsides";
 import PluginData from "../ui/PluginData";
 import PluginElsewhere from "../ui/PluginElsewhere";
 import PluginGivenSites from "../ui/PluginGivenSites";
@@ -236,6 +237,7 @@ export default function PluginWindow({ id, permission }: Props) {
               }
             />
           )}
+          {PLUGIN_API_NEXT && <PluginAsides id={id} from={kept} />}
           {PLUGIN_API_NEXT && (
             <PluginGivenSites
               id={id}

@@ -39,6 +39,12 @@ pub enum AnswerForm {
     Text,
     /// Its bytes, as of an image or any other file.
     Bytes,
+    /// Its words as Markdown, also from a page of HTML: a long one comes in parts.
+    Markdown,
+    /// What a calendar holds.
+    Events,
+    /// Its values, from JSON, JSONL, TOML and XML: a tag of XML comes with its attributes and what is inside.
+    Data,
 }
 
 #[derive(Debug, Deserialize)]

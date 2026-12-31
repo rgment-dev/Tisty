@@ -553,6 +553,16 @@ pub fn holds(record: &Installed, permission: &str) -> bool {
         .any(|grant| grant.id == permission && record.within_ceiling(grant))
 }
 
+/// Whether a permission was granted with no folder to hold it to, as what is outside Tisty takes.
+pub fn holds_whole(record: &Installed, permission: &str) -> bool {
+    record.granted.iter().any(|grant| {
+        grant.id == permission
+            && grant.reach == Reach::Everything
+            && grant.within.is_none()
+            && record.within_ceiling(grant)
+    })
+}
+
 /// Whether a permission was granted over a folder of Tisty's own, so only then is one looked for.
 pub fn reaches_root(record: &Installed, permission: &str) -> bool {
     record

@@ -709,9 +709,44 @@ pub(crate) fn written_with(line: &str, mark: char) -> Option<(bool, &str, &'stat
     Some((value.len() >= SHORTEST_ALONE, name, A_CREDENTIAL, value))
 }
 
+// What a password makes a key of, in PKCS#5 and in PKCS#12, as a certificate and a public key never begin.
+const UNDER_A_PASSWORD: [&[u8]; 2] = [
+    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x05],
+    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x0c],
+];
+
+// Where a sequence begins to say what it holds, past how long it is, which 0x80 leaves untold.
+fn in_a_sequence(head: &[u8]) -> Option<&[u8]> {
+    match head {
+        [0x30, 0x81, _, said @ ..]
+        | [0x30, 0x82, _, _, said @ ..]
+        | [0x30, 0x83, _, _, _, said @ ..] => Some(said),
+        [0x30, long, said @ ..] if *long <= 0x80 => Some(said),
+        _ => None,
+    }
+}
+
 // A key or a PKCS#12 opens its sequence with a version number; a certificate opens it with another sequence, and is public.
 fn der_key(head: &[u8]) -> bool {
-    head.starts_with(&[0x30, 0x82]) && head.get(4) == Some(&0x02)
+    let Some(said) = in_a_sequence(head) else {
+        return false;
+    };
+    match said {
+        [0x02, 0x01, 0 | 1 | 3, 0x02 | 0x04 | 0x30, ..] => true,
+        // One this long is taken for a key by its first number alone.
+        [0x02, ..] => head[1] == 0x82,
+        _ => in_a_sequence(said).is_some_and(|how| {
+            matches!(how, [0x06, _, name @ ..] if UNDER_A_PASSWORD.iter().any(|one| name.starts_with(one)))
+        }),
+    }
+}
+
+pub(crate) fn a_key_in_binary(head: &[u8]) -> Option<Telling> {
+    der_key(head).then(|| Telling {
+        line: 1,
+        named: String::new(),
+        why: "a DER-encoded key",
+    })
 }
 
 // Only the line that opens a private key: a certificate is public, and words about keys are only words.
@@ -720,23 +755,20 @@ pub(crate) fn opens_a_private_key(line: &str) -> bool {
 }
 
 pub fn a_key_itself(head: &[u8]) -> Option<Telling> {
-    let told = |line: usize, why| Telling {
-        line,
-        named: String::new(),
-        why,
-    };
-    if der_key(head) {
-        return Some(told(1, "a DER-encoded key"));
+    if let Some(key) = a_key_in_binary(head) {
+        return Some(key);
     }
     let text = String::from_utf8_lossy(head);
-    if let Some(at) = text.lines().position(opens_a_private_key) {
-        return Some(told(at + 1, "a PEM private key"));
-    }
-    None
+    let at = text.lines().position(opens_a_private_key)?;
+    Some(Telling {
+        line: at + 1,
+        named: String::new(),
+        why: "a PEM private key",
+    })
 }
 
 pub fn secrets_in(head: &[u8]) -> Vec<Telling> {
-    if head.starts_with(&[0x30, 0x82]) {
+    if head.starts_with(&[0x30, 0x82]) || der_key(head) {
         return a_key_itself(head).into_iter().collect();
     }
     let text = String::from_utf8_lossy(head);
@@ -786,34 +818,44 @@ pub fn veiled_text(text: &str) -> String {
     lines.collect::<Vec<_>>().join("\n")
 }
 
-/// Each line of a text that carries a secret, with what may be shown in its place. A private key goes to its last line.
+/// Each line of a text that carries a secret, with what may be shown in its place.
 pub fn veils_in(text: &str) -> BTreeMap<String, String> {
+    let mut veils = crate::veiled::lines_veiled(text);
+    // What an assistant is refused for is never shown either.
     let lines: Vec<&str> = text.lines().collect();
-    let mut veils = BTreeMap::new();
     for told in secrets_in(text.as_bytes()) {
-        let first = told.line - 1;
-        let Some(line) = lines.get(first) else {
+        let Some((line, rest)) = lines.get(told.line - 1..).and_then(<[_]>::split_first) else {
             continue;
         };
-        veils.insert((*line).to_string(), format!("{}{VEIL}", told.named));
+        let veil = || format!("{}{VEIL}", told.named);
+        veils.entry((*line).to_string()).or_insert_with(veil);
         if opens_a_private_key(line) {
-            let rest = &lines[first + 1..];
-            let next = rest.iter().position(|one| opens_a_private_key(one));
-            let own = &rest[..next.unwrap_or(rest.len())];
-            // Some keys leave a blank line after their header, so only one with no end stops at it.
-            let last = match own.iter().position(|one| one.contains("-----END")) {
-                Some(end) => end + 1,
-                None => {
-                    let blank = own.iter().position(|one| one.trim().is_empty());
-                    blank.unwrap_or(own.len())
-                }
-            };
-            for one in own[..last].iter().filter(|one| !one.trim().is_empty()) {
-                veils.insert((*one).to_string(), VEIL.to_string());
+            for one in key_goes_on(rest)
+                .iter()
+                .filter(|one| !one.trim().is_empty())
+            {
+                veils
+                    .entry((*one).to_string())
+                    .or_insert_with(|| VEIL.to_string());
             }
         }
     }
     veils
+}
+
+/// The lines of a private key after the one that opens it, to its last.
+fn key_goes_on<'a, 'b>(rest: &'b [&'a str]) -> &'b [&'a str] {
+    let next = rest.iter().position(|one| opens_a_private_key(one));
+    let own = &rest[..next.unwrap_or(rest.len())];
+    // Some keys leave a blank line after their header, so only one with no end stops at it.
+    let last = match own.iter().position(|one| one.contains("-----END")) {
+        Some(end) => end + 1,
+        None => {
+            let blank = own.iter().position(|one| one.trim().is_empty());
+            blank.unwrap_or(own.len())
+        }
+    };
+    &own[..last]
 }
 
 /// Whether the file itself, not its name, is something an assistant is allowed to copy.
@@ -874,6 +916,9 @@ pub fn reachable() -> Vec<std::path::PathBuf> {
 #[cfg(test)]
 #[path = "agent_test.rs"]
 mod tests;
+
+#[cfg(test)]
+pub(crate) use tests::KEYS_IN_BINARY;
 
 #[cfg(test)]
 #[path = "agent_naming.rs"]

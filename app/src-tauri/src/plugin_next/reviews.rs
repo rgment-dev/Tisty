@@ -4,20 +4,23 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::AppHandle;
 use tisty_core::api::documents::awaiting::{
-    self, After, Asked as Proposing, Became, By, Kind, Name, Proposed, Shelf, Waits,
+    self, After, Asked as Proposing, Became, By, Kind, Name, Proposed, Shelf, Taken, Waits,
 };
 use tisty_core::api::documents::docs::{self, print_of_text};
 use tisty_core::api::documents::places::Making;
 use tisty_core::api::documents::policy;
 use tisty_core::api::mcp::agent::through_plugin;
 use tisty_core::api::syncing::agents::{self, Card, Kind as Written};
-use tisty_core::event::Thing as Kept;
-use tisty_core::i18n;
+use tisty_core::event::{DocAdd, Event, Said as Told, Thing as Kept};
 use tisty_core::model::{FolderId, Kept as Paper};
 use tisty_core::witness::{self, Fact, channel};
+use tisty_core::{Op, State};
+use tisty_markdown::front;
 use tisty_plugin::bridge::{Kind as Types, Target, holds, holds_root, reaches};
+use tisty_plugin::calls::files::PlaceUse;
 use tisty_plugin::calls::reviews::{
-    ReviewCard, ReviewKind, ReviewsDrop, ReviewsList, ReviewsOpen, ReviewsPropose,
+    ReviewCard, ReviewKind, ReviewOutcome, ReviewsDrop, ReviewsList, ReviewsOpen, ReviewsOutcome,
+    ReviewsPropose,
 };
 use tisty_plugin::calls::things::{MadeBy, Maker, Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Listed, Refused, read};
@@ -26,10 +29,13 @@ use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::REVIEWS;
 
-use super::{Asked, reached};
+use super::{Asked, reached, read_through};
 use crate::answers::agent_changes::veiled_text;
 use crate::plugin_bridge::why::{failed, unread};
-use crate::plugin_bridge::{caught_up, doc_named, folders_up, own_kinds};
+use crate::plugin_bridge::words::kinds as kinds_in;
+use crate::plugin_bridge::{
+    cards, caught_up, doc_named, doc_reached, doc_within, folders_up, own_kinds,
+};
 use crate::plugin_docs::{Ideas, body, open_to_change, refused, stays_as_it_is};
 use crate::plugin_journal::hand_named;
 use crate::plugin_synced::whose;
@@ -40,6 +46,8 @@ pub mod deciding;
 pub(super) const READ: &str = "reviews.read";
 const PROPOSE: &str = "reviews.propose";
 const DOCS: &str = "docs.read";
+/// Either of them lets a plugin follow what it proposed itself.
+pub(super) const OF_ITS_OWN: [&str; 2] = [READ, PROPOSE];
 
 const A_PAGE: usize = 50;
 
@@ -120,6 +128,79 @@ fn within(now: &Session, record: &Installed, permission: &str, place: Place<'_>)
     }
 }
 
+/// Whether it may be told of what waits, which takes what reading it takes, or would take once it was made.
+fn told_of(now: &Session, record: &Installed, one: &Waits, place: Place<'_>) -> bool {
+    let would = match place {
+        Place::In(_) => true,
+        Place::Into(folder) => would_read(now, record, one, folder),
+    };
+    would && told_there(now, record, place)
+}
+
+fn told_there(now: &Session, record: &Installed, place: Place<'_>) -> bool {
+    match place {
+        Place::In(kept) => read_through(now, record, kept, READ),
+        Place::Into(folder) => {
+            let into = |one: &str| folder_reached(now, record, one, folder);
+            into(READ) && into(DOCS)
+        }
+    }
+}
+
+/// A type the person keeps from a plugin is kept from it before there is a document too.
+fn would_read(now: &Session, record: &Installed, one: &Waits, folder: Option<FolderId>) -> bool {
+    let Name::Proposed(id) = one.name else {
+        return true;
+    };
+    let proposal = Shelf::of(&now.paths).read(id);
+    let made = proposal.and_then(|one| would_be(now, id, folder, &one.text));
+    made.is_some_and(|made| read_through(now, record, &made, READ))
+}
+
+fn would_be(now: &Session, id: ulid::Ulid, folder: Option<FolderId>, text: &str) -> Option<Paper> {
+    let d = DocAdd {
+        file: id.to_string(),
+        order: id.to_string(),
+        said: Some(Told::of(text)),
+        folder,
+        ..DocAdd::default()
+    };
+    let by = now.config.device_id.clone();
+    let mut then = State::default();
+    then.apply(&Event::new(
+        by,
+        jiff::Timestamp::now(),
+        Op::DocAdd { id, d },
+    ));
+    let made = then.docs.remove(&id)?;
+    Some(Paper { folder, ..made })
+}
+
+/// Whether it may follow there what it proposed itself, with no reading of what is there.
+fn follows(now: &Session, record: &Installed, place: Place<'_>) -> bool {
+    OF_ITS_OWN.iter().any(|permission| match place {
+        Place::In(kept) => doc_within(&now.state, record, kept, permission),
+        Place::Into(folder) => folder_reached(now, record, permission, folder),
+    })
+}
+
+fn may_read(now: &Session, record: &Installed, kept: &Paper) -> bool {
+    OF_ITS_OWN
+        .iter()
+        .any(|permission| read_through(now, record, kept, permission))
+}
+
+/// What a plugin is shown of what waits. What it proposed itself says only its own words to who may not read the rest.
+fn shown(now: &Session, record: &Installed, one: &Waits) -> bool {
+    place_of(now, one).is_some_and(|place| {
+        told_of(now, record, one, place) || is_own(record, one) && follows(now, record, place)
+    })
+}
+
+fn is_own(record: &Installed, one: &Waits) -> bool {
+    matches!(&one.by, By::Plugin(by) if *by == whose(record))
+}
+
 fn folder_reached(
     now: &Session,
     record: &Installed,
@@ -196,6 +277,8 @@ pub struct Brought<'a> {
     pub why: Option<&'a str>,
     /// The name of an earlier one of the same plugin that these replace.
     pub instead: Option<&'a str>,
+    /// What another program does with the file a yes would write them in, for the person to be told.
+    pub taken: Option<PlaceUse>,
 }
 
 /// Leaves them waiting and gives their name; none when both sides say the same. `laid` tells the window.
@@ -241,6 +324,7 @@ pub fn wait(now: &Session, brought: &Brought<'_>) -> Result<Option<String>, Faul
         why: why.as_deref(),
         at: jiff::Timestamp::now(),
         through: Some(through),
+        taken: brought.taken.and_then(taken_as),
         instead: brought.instead.and_then(proposed_as),
     };
     match Shelf::of(&now.paths).propose(&asking).map_err(failed)? {
@@ -260,8 +344,7 @@ fn agreed(now: &Session, brought: &Brought<'_>) -> Result<Option<String>, Fault>
     Ok(None)
 }
 
-/// How what `wait` left ended, even with Tisty closed in between. What cannot be read now is asked again later.
-#[allow(dead_code)]
+/// How what it left waiting ended, even with Tisty closed in between. What cannot be read now is asked again later.
 pub fn became(now: &Session, record: &Installed, name: &str) -> Result<Became, Fault> {
     match proposed_as(name) {
         Some(id) => Shelf::of(&now.paths)
@@ -282,6 +365,25 @@ pub fn heard(now: &Session, record: &Installed, name: &str) -> Result<(), Fault>
     }
 }
 
+/// What something that waits says, for who may be shown it. To be covered by whoever hands it on.
+pub fn words(now: &Session, record: &Installed, name: &str) -> Result<String, Fault> {
+    let name: Name = name.parse().map_err(|()| Refused::Missing)?;
+    let shelf = Shelf::of(&now.paths);
+    let all = with_agents(now, shelf.cards().map_err(failed)?);
+    let mut all = all.iter().filter(|one| one.name == name);
+    if !all.any(|one| shown(now, record, one)) {
+        return Err(Refused::Missing.into());
+    }
+    let said = match name {
+        Name::Proposed(id) => shelf.read(id).map(|one| one.text),
+        Name::AgentChange(id) => now.state.proposals.get(&id).map(|one| one.body.clone()),
+        // It may be several files, and none of them is what waits by itself.
+        Name::AgentDraft(_) => return Err(Refused::Unfit.into()),
+        Name::Other(_) => None,
+    };
+    said.ok_or_else(|| Refused::Missing.into())
+}
+
 /// It takes back what it left, as when both sides came to say the same.
 #[allow(dead_code)]
 pub fn unwait(now: &Session, record: &Installed, name: &str) -> Result<bool, Fault> {
@@ -291,6 +393,18 @@ pub fn unwait(now: &Session, record: &Installed, name: &str) -> Result<bool, Fau
             .map_err(failed),
         None => Ok(false),
     }
+}
+
+/// The document made from it, for who may read it: a new one takes the id of its proposal.
+fn made(now: &Session, record: &Installed, name: &str) -> Result<Vec<Thing>, Fault> {
+    let kept = proposed_as(name).and_then(|id| now.state.docs.get(&id));
+    let kept = kept.filter(|kept| doc_reached(&now.state, record, kept));
+    kept.map(|kept| {
+        let said = serde_json::json!({ "doc": kept.file });
+        serde_json::from_value(said).map_err(|_| Refused::Failed.into())
+    })
+    .into_iter()
+    .collect()
 }
 
 fn proposed_as(name: &str) -> Option<ulid::Ulid> {
@@ -307,6 +421,7 @@ impl Desk<'_> {
             "reviews.list" => said(&self.listed(read(args)?)?),
             "reviews.open" => said(&self.opened(&read(args)?)?),
             "reviews.drop" => said(&self.dropped(&read(args)?)?),
+            "reviews.outcome" => said(&self.ended(&read(args)?)?),
             _ => Err(Refused::Unknown.into()),
         }
     }
@@ -346,6 +461,7 @@ impl Desk<'_> {
             why: why.as_deref(),
             at: jiff::Timestamp::now(),
             through: None,
+            taken: None,
             instead: None,
         };
         let (answer, review) = match shelf.propose(&asking).map_err(failed)? {
@@ -426,9 +542,9 @@ impl Desk<'_> {
         let proposed = shelf.cards().map_err(failed)?;
         let (cards, next) = {
             let now = held(self.session);
-            let only = match &asked.of.0 {
-                Some(of) => Some(self.only(&now, of)?),
-                None => None,
+            let (only, told) = match &asked.of.0 {
+                Some(of) => self.only(&now, of).map(|(only, told)| (Some(only), told))?,
+                None => (None, true),
             };
             let may_see = |one: &Waits| {
                 place_of(&now, one).is_some_and(|place| {
@@ -436,10 +552,18 @@ impl Desk<'_> {
                         .as_ref()
                         .is_none_or(|all| all.contains(&kind_said(one.kind)))
                         && only.as_ref().is_none_or(|only| only.holds(&now, place))
-                        && within(&now, self.record, READ, place)
-                })
+                }) && shown(&now, self.record, one)
             };
             let all = with_agents(&now, proposed);
+            // With no reading, whether that is there is told only of what it proposed something for.
+            let unread = only.as_ref().filter(|_| !told);
+            let there = |only: &Only, one: &Waits| {
+                place_of(&now, one).is_some_and(|place| only.holds(&now, place))
+                    && shown(&now, self.record, one)
+            };
+            if unread.is_some_and(|only| !all.iter().any(|one| there(only, one))) {
+                return Err(Refused::Missing.into());
+            }
             let page = awaiting::listed(&now.state, all, may_see, after.as_ref(), A_PAGE);
             let cards = page.waits.iter().map(|one| self.card(&now, one));
             (cards.collect::<Result<Vec<_>, Fault>>()?, page.next)
@@ -450,7 +574,11 @@ impl Desk<'_> {
             if (self.stopped)() {
                 return Err(Refused::Cancelled.into());
             }
-            card.notes = words.notes(&shelf);
+            let (notes, kind) = words.told(&shelf, self.record);
+            card.notes = notes;
+            if card.kind == ReviewKind::New {
+                card.doc_kind = Some(kind);
+            }
             items.push(card);
         }
         Ok(Listed {
@@ -459,23 +587,27 @@ impl Desk<'_> {
         })
     }
 
-    fn only(&self, now: &Session, of: &Thing) -> Result<Only, Fault> {
-        match of {
+    /// Also whether it is told of all that waits there, and not only of its own.
+    fn only(&self, now: &Session, of: &Thing) -> Result<(Only, bool), Fault> {
+        let (only, place) = match of {
             Thing::Doc {
                 doc,
                 entry: None,
                 version: None,
-            } => doc_named(&now.state, doc.as_str())
-                .filter(|kept| within(now, self.record, READ, Place::In(kept)))
-                .map(|kept| Only::Doc(kept.id))
-                .ok_or_else(|| Refused::Missing.into()),
-            Thing::Folder { folder } => {
-                match within(now, self.record, READ, Place::Into(Some(folder.0))) {
-                    true => Ok(Only::Folder(folder.0.to_string())),
-                    false => Err(Refused::Missing.into()),
-                }
+            } => {
+                let kept = doc_named(&now.state, doc.as_str()).ok_or(Refused::Missing)?;
+                (Only::Doc(kept.id), Place::In(kept))
             }
-            _ => Err(Refused::Unfit.into()),
+            Thing::Folder { folder } => (
+                Only::Folder(folder.0.to_string()),
+                Place::Into(Some(folder.0)),
+            ),
+            _ => return Err(Refused::Unfit.into()),
+        };
+        let told = told_there(now, self.record, place);
+        match told || follows(now, self.record, place) {
+            true => Ok((only, told)),
+            false => Err(Refused::Missing.into()),
         }
     }
 
@@ -484,29 +616,32 @@ impl Desk<'_> {
         let lang = native::lang(now.locale.as_deref());
         let place = place_of(now, one);
         let title = Some(veiled_text(&one.title)).filter(|title| !title.trim().is_empty());
-        let called = match place {
-            Some(Place::In(kept)) => kept.title.as_deref().map(veiled_text).or(title.clone()),
-            _ => title.clone(),
+        let kept = match place {
+            Some(Place::In(kept)) => Some(kept).filter(|kept| may_read(now, self.record, kept)),
+            _ => None,
         };
-        let called = called.unwrap_or_else(|| i18n::t(lang, "native.reviewUntitled").to_owned());
+        let called = kept.and_then(|kept| kept.title.as_deref().map(veiled_text));
+        let called = called.or_else(|| title.clone());
+        let called = called.unwrap_or_else(|| native::text(lang, "reviewUntitled").to_owned());
         let key = match one.kind {
-            Kind::New => "native.reviewNew",
-            Kind::Change | Kind::Clash | Kind::Leaving => "native.reviewChange",
+            Kind::New => "reviewNew",
+            Kind::Change | Kind::Clash | Kind::Leaving => "reviewChange",
         };
         let card = ReviewCard {
             review: one.name.to_string(),
             kind: kind_said(one.kind),
+            doc_kind: kept.map(|kept| cards::kind(&now.state, self.record, kept)),
             of: place.map(thing).transpose()?.flatten(),
             by: made_by(&one.by),
             at: one.at.to_string(),
-            said: i18n::t_with(lang, key, &[("name", &called)]),
+            said: native::with(lang, key, &[("name", &called)]),
             title,
             print: one.print.clone(),
             why: one.why.as_deref().map(veiled_text),
             notes: Vec::new(),
-            mine: matches!(&one.by, By::Plugin(by) if *by == whose(self.record)),
+            mine: is_own(self.record, one),
         };
-        Ok((card, Words::of(now, one, self.reads(), lang)))
+        Ok((card, Words::of(now, one, kept, lang)))
     }
 
     /// What the window is to show. Nothing of it reaches the plugin.
@@ -522,9 +657,7 @@ impl Desk<'_> {
             .into_iter()
             .filter(|one| one.of.as_ref().is_none_or(|of| now.state.thing_stands(of)))
             .find(|one| one.name == name)
-            .filter(|one| {
-                place_of(&now, one).is_some_and(|place| within(&now, self.record, READ, place))
-            })
+            .filter(|one| shown(&now, self.record, one))
             .ok_or(Refused::Missing)?;
         if asked
             .print
@@ -554,6 +687,23 @@ impl Desk<'_> {
             },
             Name::Other(_) => return Err(Refused::Missing.into()),
         })
+    }
+
+    /// How what it proposed itself ended, and nothing of what the person saw or wrote.
+    fn ended(&self, asked: &ReviewsOutcome) -> Result<ReviewOutcome, Fault> {
+        let name = asked.review.as_str();
+        let now = held(self.session);
+        let answer = match became(&now, self.record, name)? {
+            Became::Waits => Outcome::Waiting,
+            Became::Taken => Outcome::Done,
+            Became::Left => Outcome::Declined,
+            Became::Gone => return Err(Refused::Missing.into()),
+        };
+        let things = match answer {
+            Outcome::Done => made(&now, self.record, name)?,
+            _ => Vec::new(),
+        };
+        Ok(ReviewOutcome { answer, things })
     }
 
     fn dropped(&self, asked: &ReviewsDrop) -> Result<Settled, Fault> {
@@ -653,22 +803,42 @@ enum Said {
     /// Its own files tell it.
     Kept(ulid::Ulid),
     Known {
-        runs: bool,
+        taken: Option<Taken>,
         base: Option<String>,
     },
 }
 
-pub(super) fn a_hook(text: &str) -> bool {
+fn taken_as(takes: PlaceUse) -> Option<Taken> {
+    match takes {
+        PlaceUse::Obeyed => Some(Taken::Obeyed),
+        PlaceUse::Runnable => Some(Taken::Run),
+        PlaceUse::Read | PlaceUse::In | PlaceUse::Out => None,
+    }
+}
+
+// The folder of assistants has its own round, which writes these in a file that an assistant runs.
+fn assistants_run(text: &str) -> bool {
     Card::of(text).is_some_and(|card| card.kind == Written::Hook)
 }
 
+/// What another program would do with what a yes leaves.
+pub(super) fn taken_of(card: &awaiting::Card, text: &str) -> Option<Taken> {
+    match assistants_run(text) {
+        true => Some(Taken::Run),
+        false => card.taken,
+    }
+}
+
 impl Words {
-    fn of(now: &Session, one: &Waits, reads: bool, lang: &'static str) -> Self {
-        let known = |runs, base| Said::Known { runs, base };
+    fn of(now: &Session, one: &Waits, read: Option<&Paper>, lang: &'static str) -> Self {
+        let known = |runs: bool, base| Said::Known {
+            taken: runs.then_some(Taken::Run),
+            base,
+        };
         let said = match &one.name {
             Name::Proposed(id) => Said::Kept(*id),
             Name::AgentChange(id) => match now.state.proposals.get(id) {
-                Some(one) => known(a_hook(&one.body), one.base.clone()),
+                Some(one) => known(assistants_run(&one.body), one.base.clone()),
                 None => known(false, None),
             },
             Name::AgentDraft(id) => {
@@ -680,10 +850,7 @@ impl Words {
             }
             Name::Other(_) => known(false, None),
         };
-        let doc = match &one.of {
-            Some(Kept::Doc(id)) if reads && one.kind == Kind::Change => now.state.docs.get(id),
-            _ => None,
-        };
+        let doc = read.filter(|_| one.kind == Kind::Change);
         Self {
             said,
             doc: doc.map(|kept| (now.paths.docs(), kept.file.clone())),
@@ -691,21 +858,44 @@ impl Words {
         }
     }
 
-    fn notes(self, shelf: &Shelf) -> Vec<String> {
-        let (runs, base) = match self.said {
-            Said::Kept(id) => shelf
-                .read(id)
-                .map_or((false, None), |one| (a_hook(&one.text), one.card.base)),
-            Said::Known { runs, base } => (runs, base),
+    /// Also of what type they are, by themselves.
+    fn told(self, shelf: &Shelf, record: &Installed) -> (Vec<String>, String) {
+        let (taken, base, kind) = match self.said {
+            Said::Kept(id) => match shelf.read(id) {
+                Some(one) => (
+                    taken_of(&one.card, &one.text),
+                    one.card.base,
+                    kind_of(record, &one.text),
+                ),
+                None => (None, None, "doc".to_owned()),
+            },
+            Said::Known { taken, base } => (taken, base, "doc".to_owned()),
         };
         let stale = self.doc.zip(base).is_some_and(|((docs, file), base)| {
             docs::read(&docs, &file).is_ok_and(|says| print_of_text(&says) != base)
         });
-        [(stale, "native.reviewStale"), (runs, "native.reviewRuns")]
+        let taken = taken.map(|taken| match taken {
+            Taken::Obeyed => "reviewObeyed",
+            Taken::Run => "reviewRuns",
+        });
+        let keys = stale.then_some("reviewStale").into_iter().chain(taken);
+        let notes = keys.map(|key| native::text(self.lang, key).to_owned());
+        (notes.collect(), kind)
+    }
+}
+
+/// As a list of documents would say it of one that says that.
+fn kind_of(record: &Installed, text: &str) -> String {
+    let mark = format!("{}/", record.id);
+    let own = || {
+        kinds_in(text)
             .into_iter()
-            .filter(|(so, _)| *so)
-            .map(|(_, key)| i18n::t(self.lang, key).to_owned())
-            .collect()
+            .find(|one| one.starts_with(&mark))
+    };
+    match (front::diary(text), front::brainstorm(text)) {
+        (true, _) => "diary".to_owned(),
+        (false, true) => "ideas".to_owned(),
+        (false, false) => own().unwrap_or_else(|| "doc".to_owned()),
     }
 }
 
