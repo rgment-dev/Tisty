@@ -2,9 +2,11 @@
 //! says what would go before they answer, and takes away nothing they were not shown.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use tisty_core::api::syncing::mirror::{Act, Pause, Row, Stood, Why, foresee_let_go, unsigned};
+use tisty_core::api::syncing::mirror::{
+    Act, Book, Halted, LetsGo, Pause, Row, Stood, Why, foresee_let_go, unsigned,
+};
 use tisty_core::model::DocId;
 use tisty_plugin::calls::Refused;
 use tisty_plugin::record::Installed;
@@ -51,6 +53,13 @@ impl Leaving {
             *still = false;
         }
         self
+    }
+
+    fn of(&self, part: &Pause) -> impl Iterator<Item = &Stood> {
+        let its = self.goes().filter(|(one, place)| {
+            part.doc.as_ref() == Some(&one.doc) && part.place.as_deref() == Some(*place)
+        });
+        its.map(|(one, _)| one)
     }
 
     fn told(&self, act: Act) -> impl Iterator<Item = (&Stood, &str)> {
@@ -109,7 +118,7 @@ pub fn foreseen(
         let places: BTreeMap<undoing::One, String> = (book.rows())
             .filter_map(|row| Some((undoing::of_row(row), unsigned(&row.from)?.2.to_owned())))
             .collect();
-        let all = foresee_let_go(&book, &parts, &told.roots, &lets);
+        let all = foresee_let_go(&looked.home(), &book, &parts, &told.roots, &lets);
         let place_of = |one: &Stood| places.get(&undoing::of_stood(one)).cloned();
         told.files = (all.into_iter())
             .map(|one| {
@@ -147,14 +156,35 @@ pub fn gone(
             let ground = Ground::of(on, &looked.paths, &records, places);
             ground.stands(&looked.state, &row.from, &row.at, GOES)
         };
-        let mut stayed = Vec::new();
-        for (what, still) in &leaving.parts {
-            let told = undoing::patiently((&home, machine), (what, *still), &leaving.roots, &lets)?;
-            stayed.extend(told.into_iter().filter(|one| one.act != Act::Leave));
-        }
-        Ok(stayed)
+        each((&home, machine), leaving, &lets)
     });
     told.map_err(|_| unwritable())?
+}
+
+/// The documents went already and nobody could ask for these again, so one that cannot go stops no other.
+fn each(here: (&Path, &str), leaving: &Leaving, lets: LetsGo<'_>) -> Answer<Vec<Stood>> {
+    let mut stayed = Vec::new();
+    for part in leaving.parts.chunks(1) {
+        match undoing::patiently(here, part, &leaving.roots, lets) {
+            Ok(told) => stayed.extend(told.into_iter().filter(|one| one.act != Act::Leave)),
+            Err(Halted::Stopped(_)) => {
+                stops(here, part)?;
+                stayed.extend(part.iter().flat_map(|(one, _)| leaving.of(one)).cloned());
+            }
+            Err(why) => return Err(undoing::refused(why)),
+        }
+    }
+    Ok(stayed)
+}
+
+/// Still taken out here, though its files stayed.
+fn stops((home, machine): (&Path, &str), parts: &[(Pause, bool)]) -> Answer<()> {
+    let done = Book::change(home, machine, |book| {
+        for (one, _) in parts.iter().filter(|(_, still)| *still) {
+            book.pause_aside(one.clone(), true);
+        }
+    });
+    done.map_err(|_| Refusal::of("unwritable"))
 }
 
 /// Lets go on what was stopped when it was taken out here. What the person paused in Settings stays so.
@@ -167,7 +197,7 @@ pub fn back(looked: &Looked, record: &Installed, docs: &BTreeSet<DocId>) -> Answ
         .filter(|one| *one.whose == by)
         .map(|one| one.name())
         .collect();
-    let done = tisty_core::api::syncing::mirror::Book::change(&looked.home(), machine, |book| {
+    let done = Book::change(&looked.home(), machine, |book| {
         for name in &names {
             let its: Vec<Pause> = book
                 .pauses_of(name)

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use super::*;
 use crate::linked::tests::linked_folder;
-use crate::mirror::{Answer, Endings, Side};
+use crate::mirror::{Answer, Endings, Halted, Pause, Side, Unread, let_go};
 
 const BOTH: Ways = Ways {
     out: true,
@@ -96,14 +96,14 @@ impl Room {
         std::fs::read_to_string(self.root.join(name)).ok()
     }
 
-    fn lets_go(&self) -> Result<Vec<Stood>, Unread> {
+    fn lets_go(&self) -> Result<Vec<Stood>, Halted> {
         let all = Pause {
             mirror: "m".into(),
             doc: None,
             place: None,
         };
         let roots = BTreeMap::from([("m/out".to_owned(), self.root.clone())]);
-        let_go(&self.home, "dev_here", (&all, true), &roots, &|_| Ok(()))
+        let_go(&self.home, "dev_here", &[(all, true)], &roots, &|_| Ok(()))
     }
 
     // Each document goes to the file of its name; `a+b` goes where `a` does.
@@ -806,7 +806,7 @@ fn a_file_the_disk_has_under_two_names_is_put_back_whichever_it_was() {
     book.agree(&room.home, row, "two\n").unwrap();
     let row = book.row(&two).cloned().unwrap();
     let now = [one.as_path(), two.as_path()];
-    let took = take_away(&room.home, &mut book, &room.root, &row, &now, &|_| Ok(()));
+    let took = take_away(&room.home, &mut book, &room.root, &row, &now);
     assert_eq!(took, Ok(true));
     assert_eq!(room.says("two.txt").unwrap(), "two\n");
     assert_eq!(room.says("one.md").unwrap(), "one\n");
@@ -1562,36 +1562,6 @@ fn a_disk_that_goes_away_while_a_round_goes_on_takes_no_new_file() {
     assert_eq!(room.says("c.md"), None, "{acts:?}");
 }
 
-#[test]
-fn a_disk_that_goes_away_while_files_are_let_go_keeps_those_left_known() {
-    let mut room = room(OUT);
-    room.doc("a.md", "one\n");
-    room.doc("b.md", "two\n");
-    room.round();
-    let was = Book::open(&room.home, "dev_here").unwrap();
-    let mut book = was.clone();
-    let from = was.rows().next().unwrap().from.clone();
-    let (mirror, _) = from.rsplit_once('/').unwrap();
-    let what = Pause {
-        mirror: mirror.to_owned(),
-        doc: None,
-        place: None,
-    };
-    let roots = [(from.clone(), room.root.clone())].into();
-    let all = letting(&was, &what, &roots);
-    let [first, second] = all.as_slice() else {
-        panic!("both files are let go");
-    };
-    let mut went = BTreeSet::new();
-    let told = first.taken(&room.home, &mut book, &mut went, ANY).unwrap();
-    assert_eq!(told.act, Act::Leave);
-    std::fs::rename(&room.root, room.root.with_file_name("away")).unwrap();
-    std::fs::create_dir_all(&room.root).unwrap();
-    let told = second.taken(&room.home, &mut book, &mut went, ANY).unwrap();
-    assert_eq!(told.act, Act::Wait(Why::NoPlace));
-    assert!(book.row(&second.row.at).is_some() && book.row(&first.row.at).is_none());
-}
-
 fn things<'a>(room: &'a Room, form: &'a Form) -> Vec<Thing<'a>> {
     let all = room.docs.iter().map(|(doc, words)| Thing {
         from: "m/out",
@@ -1716,7 +1686,7 @@ fn what_lets_a_file_be_written_is_told_which_one_it_is() {
 // Whoever calls the round holds a lock of its own all along, as the app does.
 #[test]
 fn nothing_is_let_go_while_a_round_writes_and_nothing_is_left_halfway() {
-    struct LetsGo<'a>(&'a Room, Vec<Unread>);
+    struct LetsGo<'a>(&'a Room, Vec<Halted>);
     impl Desk for LetsGo<'_> {
         fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
             Err(Why::Failed)
@@ -1743,7 +1713,7 @@ fn nothing_is_let_go_while_a_round_writes_and_nothing_is_left_halfway() {
     let told = round(&room.home, &mut book, &things, &mut desk);
     let told: Vec<Act> = told.iter().map(|one| one.act).collect();
     assert_eq!(told, [Act::Write; 2]);
-    assert_eq!(desk.1, [Unread::Busy, Unread::Busy]);
+    assert_eq!(desk.1, [Unread::Busy, Unread::Busy].map(Halted::from));
     assert_eq!(
         (room.says("a.md"), room.says("b.md")),
         (Some("one\n".into()), Some("two\n".into()))

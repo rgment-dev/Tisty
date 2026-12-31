@@ -1,4 +1,4 @@
-use tisty_core::api::syncing::mirror::{Book, named as mirror_of};
+use tisty_core::api::syncing::mirror::named as mirror_of;
 
 use super::super::here::tests::{EVERY, Room, holding, of_docs};
 use super::*;
@@ -141,6 +141,28 @@ fn one_changed_after_the_question_is_not_taken_away() {
     std::fs::write(desk.at.join("Trip.md"), "mine\n").unwrap();
     assert_eq!(desk.takes(&record, &leaving, &|_| true), 1);
     assert!(desk.there("Trip"));
+}
+
+#[test]
+fn one_that_cannot_go_stops_no_other_and_is_not_written_again() {
+    let record = holding(EVERY);
+    let desk = Desk::new(&record, &["Trip", "Plan"]);
+    let docs = desk.ids(&[&desk.docs[0], &desk.docs[1]]);
+    let leaving = desk.foreseen(&record, &docs);
+    let asked = std::cell::Cell::new(0);
+    // Each is asked for once before it goes, and then again as its turn comes.
+    let lets = |_: &Row| {
+        asked.set(asked.get() + 1);
+        match asked.get() {
+            2 => Err(Why::Unagreed),
+            _ => Ok(()),
+        }
+    };
+    let looked = desk.looked();
+    let here = (&*looked.home(), looked.machine().unwrap());
+    assert_eq!(each(here, &leaving, &lets).unwrap().len(), 1);
+    assert_ne!(desk.there("Trip"), desk.there("Plan"));
+    assert_eq!(desk.pauses(&record), 2);
 }
 
 #[test]

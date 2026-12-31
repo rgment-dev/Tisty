@@ -7,7 +7,8 @@ use std::path::Path;
 
 use super::book::{Bare, Begun, Parted, one_name, text_of};
 use super::form::blank;
-use super::round::{LetsGo, Meant, Round, Unnoted, away, covered, nobody_tells, said, went};
+use super::letting::LetsGo;
+use super::round::{Meant, Round, Unnoted, away, covered, nobody_tells, said, went};
 use super::{Act, Book, Case, Desk, Drift, Finish, Row, Thing, Why, decide};
 use crate::linked::{self, Fault, escapes, on_disk, path_key, printed};
 use crate::pieces::{self, Against, Found, Kind, Left, Piece, Refused, Says, Unfit, wordless};
@@ -40,6 +41,11 @@ struct Judged {
 pub(super) struct Ahead(BTreeMap<String, Vec<u8>>);
 
 impl Ahead {
+    pub(super) fn text(&self, file: &Path) -> Option<String> {
+        let text = self.0.get(&path_key(file))?;
+        String::from_utf8(text.clone()).ok()
+    }
+
     fn read(&self, file: &Path, now: Option<Vec<u8>>) -> Option<Vec<u8>> {
         self.0.get(&path_key(file)).cloned().or(now)
     }
@@ -392,6 +398,7 @@ fn write<D: Desk>(
     let begun = Begun {
         at: one.at.clone(),
         key: one.spot().key(),
+        also: Vec::new(),
         row: Some(row),
         file: Some(file),
         bare: Some(bare),
@@ -469,7 +476,8 @@ fn taking(book: &Book, root: &Path, row: &Row, ahead: &Ahead) -> Result<Taking, 
     }
 }
 
-/// What `take_away` would take, by its print, done only to `ahead` and to a book nobody keeps.
+/// Takes the piece out only in `ahead` and in a book that is not kept yet. The print of what its file read before it,
+/// or nothing where there was none to take.
 pub(super) fn leaves(
     ahead: &mut Ahead,
     book: &mut Book,
@@ -484,24 +492,58 @@ pub(super) fn leaves(
     match taking(book, root, &row, ahead)? {
         Taking::Nothing => book.gone(&key),
         Taking::Handed(heir) => book.handed(&key, &heir),
-        Taking::Out { now, .. } => {
+        Taking::Out { was, now } => {
             lets(&row)?;
             ahead.0.insert(path_key(&row.at), now.into_bytes());
             book.gone(&key);
-            return Ok(Some(row.file));
+            return Ok(Some(printed(was.as_bytes())));
         }
     }
     Ok(None)
 }
 
-/// Takes the piece out of its file, which keeps all the rest, and forgets it. Whether there was one to take.
-pub(super) fn take_away(
+/// Whether Tisty put it there.
+pub(super) fn ours(row: &Row) -> bool {
+    left_of(row).is_some_and(|left| left.made.is_some())
+}
+
+/// How a file ends without the pieces of `keys`, which leave `now` in it, and what to note before that. `last` when no
+/// other is left there that Tisty put.
+pub(super) fn ending(
     home: &Path,
-    book: &mut Book,
-    root: &Path,
-    row: &Row,
-    lets: LetsGo<'_>,
-) -> Result<bool, Why> {
+    book: &Book,
+    (file, print): (&Path, &str),
+    (key, also): (String, Vec<String>),
+    now: String,
+    last: bool,
+) -> (Option<String>, Begun) {
+    let bare = book.bare(file).cloned();
+    let untouched = bare.as_ref().is_some_and(|bare| bare.now == print);
+    let will = match &bare {
+        Some(Bare { was: None, .. }) if last && (untouched || wordless(file, &now)) => None,
+        // Nobody else wrote it since the first piece, so it goes back to what it was.
+        Some(Bare { was: Some(was), .. }) if last && untouched => {
+            Some(text_of(home, was).unwrap_or(now))
+        }
+        _ => Some(now),
+    };
+    let after = will.as_ref().map(|now| printed(now.as_bytes()));
+    let begun = Begun {
+        at: file.to_path_buf(),
+        key,
+        also,
+        row: None,
+        file: after.clone(),
+        bare: bare.filter(|_| !last).map(|bare| Bare {
+            now: after.filter(|_| untouched).unwrap_or_default(),
+            ..bare
+        }),
+    };
+    (will, begun)
+}
+
+/// Takes the piece out of its file, which keeps all the rest, and forgets it. Whether there was one to take.
+pub(super) fn take_away(home: &Path, book: &mut Book, root: &Path, row: &Row) -> Result<bool, Why> {
     let (file, key) = (row.at.as_path(), row.spot().key());
     // Another piece of the file may have left it something to undo since.
     let Some(row) = book.row(row.spot()).cloned() else {
@@ -517,35 +559,11 @@ pub(super) fn take_away(
             book.handed(&key, &heir);
             return Ok(false);
         }
-        Taking::Out { was, now } => {
-            lets(&row)?;
-            (was, now)
-        }
+        Taking::Out { was, now } => (was, now),
     };
     let print = printed(text.as_bytes());
-    let ours = |row: &Row| left_of(row).is_some_and(|left| left.made.is_some());
     let last = !book.beside(&row).any(ours);
-    let bare = book.bare(file).cloned();
-    let untouched = bare.as_ref().is_some_and(|bare| bare.now == print);
-    let will = match &bare {
-        Some(Bare { was: None, .. }) if last && (untouched || wordless(file, &now)) => None,
-        // Nobody else wrote it since the first piece, so it goes back to what it was.
-        Some(Bare { was: Some(was), .. }) if last && untouched => {
-            Some(text_of(home, was).unwrap_or(now))
-        }
-        _ => Some(now),
-    };
-    let after = will.as_ref().map(|now| printed(now.as_bytes()));
-    let begun = Begun {
-        at: file.to_path_buf(),
-        key,
-        row: None,
-        file: after.clone(),
-        bare: bare.filter(|_| !last).map(|bare| Bare {
-            now: after.filter(|_| untouched).unwrap_or_default(),
-            ..bare
-        }),
-    };
+    let (will, begun) = ending(home, book, (file, &print), (key, Vec::new()), now, last);
     book.begin(home, begun, &text).map_err(|_| Why::Failed)?;
     let seen = Some(print);
     let took = match &will {
@@ -600,4 +618,4 @@ pub(super) fn in_use(things: &[Thing], row: &Row) -> bool {
 
 #[cfg(test)]
 #[path = "parted_test.rs"]
-mod tests;
+pub(super) mod tests;
