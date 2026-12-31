@@ -807,6 +807,7 @@
   "pluginRunUnseen": "Llega al final del script para poder aceptar.",
   "pluginRunSeen": "Llegaste al final del script: ya puedes aceptar.",
   "pluginRunOutput": "El complemento también leerá todo lo que escriba el script.",
+  "pluginRunVars": "El complemento le da estas variables, que el script puede usar como quiera:",
   "pluginRunInput": "Lo que recibe el script",
   "pluginRunInputWhy": "Lo escribió el complemento. El script puede usarlo como quiera, también ejecutarlo.",
   "pluginRunInputSecret": "Tisty reconoció una clave en lo que recibe el script, y no puede saber a dónde la envía.",

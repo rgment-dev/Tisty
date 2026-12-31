@@ -221,6 +221,8 @@ fn what_it_is_sent_has_a_limit_and_one_made_for_1_0_asks_for_none_of_this() {
         ("input", json!({ "input": "a" })),
         ("output", json!({ "output": true })),
         ("place", json!({ "place": "archive" })),
+        ("vars", json!({ "vars": { "TISTY_HOOK_EVENT": "Stop" } })),
+        ("vars", json!({ "vars": {} })),
     ] {
         let asked = process::asked(&asking("cat", "exit", &more)).unwrap();
         assert_eq!(
@@ -247,6 +249,9 @@ fn another_input_folder_or_answer_is_another_question() {
         json!({ "input": "b" }),
         json!({ "output": true }),
         json!({ "place": "archive" }),
+        json!({ "vars": { "TISTY_HOOK_EVENT": "Stop" } }),
+        json!({ "vars": { "TISTY_HOOK_EVENT": "Start" } }),
+        json!({ "vars": { "TISTY_HOOK_AGENT": "Stop" } }),
     ];
     let prints: std::collections::BTreeSet<String> = all
         .iter()
@@ -261,7 +266,8 @@ fn one_that_talked_shows_all_it_would_run_with_before_it_leaves() {
     let lab = Lab::new("shown-as-it-leaves");
     let archive = lab.folder("archive");
     lab.gives(&[("archive", &archive)]);
-    let more = json!({ "input": "milk\n", "output": true, "place": "archive" });
+    let vars = json!({ "TISTY_HOOK_EVENT": "Stop" });
+    let more = json!({ "input": "milk\n", "output": true, "place": "archive", "vars": vars });
     let asked = lab.asks(&asking("cat", "exit", &more)).unwrap();
     let ticket = json(&look(&lab.who, asked).unwrap())["ticket"].clone();
 
@@ -269,6 +275,7 @@ fn one_that_talked_shows_all_it_would_run_with_before_it_leaves() {
         .unwrap()
         .leaving();
 
+    assert_eq!(json(&leaving.to)["vars"], vars);
     let To::Script { works, .. } = &leaving.to else {
         panic!("{:?}", leaving.to)
     };
@@ -276,4 +283,120 @@ fn one_that_talked_shows_all_it_would_run_with_before_it_leaves() {
     assert!(works.output);
     let input = leaving.items.iter().find(|one| one.what == What::Input);
     assert_eq!(&*input.unwrap().bytes, b"milk\n");
+}
+
+fn refused(lab: &Lab, vars: &Value) -> Option<Fault> {
+    let args = asking("exit 0", "exit 0", &json!({ "vars": vars }));
+    lab.asks(&args).err()
+}
+
+#[test]
+fn a_script_gets_the_values_it_is_given_and_the_person_sees_each() {
+    let lab = Lab::new("given-values");
+    let vars =
+        json!({ "TISTY_HOOK_EVENT": "$(exit 3) `a` \"b\" %PATH%", "TISTY_HOOK_AGENT": "codex" });
+    let args = |more: &Value| {
+        asking(
+            "[ -n \"$TISTY_HOOK_EVENT\" ] || exit 4; printf '%s|%s|%s' \"$TISTY_HOOK_EVENT\" \"$TISTY_HOOK_AGENT\" \"$TISTY_PLUGIN\"",
+            "if (-not $env:TISTY_HOOK_EVENT) { exit 4 }; [Console]::Out.Write($env:TISTY_HOOK_EVENT + '|' + $env:TISTY_HOOK_AGENT + '|' + $env:TISTY_PLUGIN)",
+            more,
+        )
+    };
+
+    let asked = lab
+        .asks(&args(&json!({ "vars": vars, "output": true })))
+        .unwrap();
+    assert_eq!(json(&look(&lab.who, asked.clone()).unwrap())["vars"], vars);
+    let told = json(&lab.runs(asked).unwrap());
+    assert_eq!(
+        told["output"]["text"],
+        "$(exit 3) `a` \"b\" %PATH%|codex|given-values"
+    );
+
+    assert_eq!(lab.told(&args(&json!({ "vars": vars })))["code"], 0);
+    assert_eq!(lab.told(&args(&json!({ "vars": {} })))["code"], 4);
+    let without = look(&lab.who, lab.asks(&args(&json!({}))).unwrap()).unwrap();
+    assert!(json(&without).get("vars").is_none());
+}
+
+#[test]
+fn a_value_has_a_name_of_tistys_that_no_program_of_its_own_reads() {
+    let lab = Lab::new("names-of-values");
+    let named = |name: &str| refused(&lab, &json!({ name: "x" }));
+    let longest = format!("TISTY_{}", "A".repeat(58));
+    for name in ["TISTY_HOOK_EVENT", "TISTY_2_A", longest.as_str()] {
+        assert_eq!(named(name), None, "{name}");
+    }
+    let longer = format!("{longest}A");
+    for name in [
+        "PATH",
+        "NODE_OPTIONS",
+        "LD_PRELOAD",
+        "PYTHONPATH",
+        "APP_EVENT",
+        "TISTY",
+        "TISTY_",
+        "tisty_hook_event",
+        "TISTY_Hook",
+        "TISTY_A=B",
+        "TISTY_A-B",
+        "TISTY_Ñ",
+        " TISTY_A",
+        "TISTY_DATA",
+        "TISTY_PLUGIN",
+        "TISTY_SCRIPTS",
+        longer.as_str(),
+    ] {
+        assert_eq!(named(name), Some(Fault::invalid("vars")), "{name}");
+    }
+}
+
+#[test]
+fn a_value_is_a_short_text_on_one_line_seen_whole() {
+    let lab = Lab::new("text-of-values");
+    let said = |said: &str| refused(&lab, &json!({ "TISTY_A": said }));
+    for one in ["x", "ñandú  y más", &*"ñ".repeat(500)] {
+        assert_eq!(said(one), None, "{one}");
+    }
+    for one in [
+        "",
+        " ",
+        " x",
+        "x\u{a0}",
+        "a\nb",
+        "a\rb",
+        "a\tb",
+        "a\0b",
+        "a\u{85}b",
+        "a\u{2028}b",
+        "a\u{2029}b",
+        &*"x".repeat(501),
+    ] {
+        assert_eq!(said(one), Some(Fault::invalid("vars")), "{one:?}");
+    }
+}
+
+#[test]
+fn it_is_given_ten_values_at_most() {
+    let lab = Lab::new("many-values");
+    let many = |many: usize| {
+        let all = (0..many).map(|at| (format!("TISTY_A{at}"), json!("x")));
+        refused(&lab, &Value::Object(all.collect()))
+    };
+    assert_eq!(many(10), None);
+    assert_eq!(many(11), Some(Fault::invalid("vars")));
+}
+
+#[test]
+fn a_value_with_a_key_is_refused_as_the_script_is() {
+    let lab = Lab::new("keys-in-values");
+    let script = pick("exit 0", "exit 0").0;
+    let held = json!({ "name": script, "script": format!("echo {KEY}") });
+    let as_the_script = lab.asks(&held).unwrap_err();
+    for said in [KEY.to_owned(), format!("the {KEY} one")] {
+        assert_eq!(
+            refused(&lab, &json!({ "TISTY_A": said })),
+            Some(as_the_script.clone())
+        );
+    }
 }

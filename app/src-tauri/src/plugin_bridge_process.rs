@@ -135,6 +135,8 @@ pub fn asked(args: &Value) -> Result<Asked, Fault> {
         output,
         #[cfg(tisty_flag = "plugin_api_next")]
         place,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        vars,
     } = read(args)?;
     let within = timeout_ms.0.unwrap_or(RUN_MS);
     // The name is a file's and nothing else: no separator, no drive, no device, and an ending this knows how to run.
@@ -161,7 +163,7 @@ pub fn asked(args: &Value) -> Result<Asked, Fault> {
         script,
         seconds: within.div_ceil(1_000),
         #[cfg(tisty_flag = "plugin_api_next")]
-        more: running::More::of(input, output, place)?,
+        more: running::More::of(input, output, place, vars)?,
     })
 }
 

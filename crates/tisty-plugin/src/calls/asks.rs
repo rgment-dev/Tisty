@@ -1,8 +1,10 @@
 use serde::{Deserialize, Serialize};
 
+#[cfg(tisty_flag = "plugin_api_next")]
+use super::Sought;
 use super::docs::Body;
 #[cfg(tisty_flag = "plugin_api_next")]
-use super::things::LONGEST_PLACE;
+use super::things::{LONGEST_PLACE, Named};
 use super::{Answer, Call, Maybe, Text};
 
 pub const LONGEST_NOTICE: usize = 120;
@@ -13,6 +15,12 @@ pub const LONGEST_RUN_MS: u64 = 600_000;
 pub const RUN_MS: u64 = 60_000;
 /// What a script is sent, and as much again of what it writes.
 pub const RUN_CARRIES: usize = 1024 * 1024;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub const MOST_RUN_VARS: usize = 10;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub const LONGEST_RUN_VAR: usize = 500;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub type RunVars = Named<Sought<LONGEST_RUN_VAR>, MOST_RUN_VARS>;
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
 #[cfg_attr(
@@ -151,6 +159,16 @@ pub struct ProcessesRun {
         )
     )]
     pub place: Maybe<Text<LONGEST_PLACE>>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The variables the script finds in its environment, up to 10, each a name and its text. A name is TISTY_ and then capital letters, digits and underscores, 64 characters at most, and never one that Tisty's own programs read, such as TISTY_DATA. A text is one line of 1 to 500 characters, with no control character and no space at either end. The person reads each name and text before they say yes. Left out, it gets none.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub vars: Maybe<RunVars>,
 }
 
 /// What a script wrote to its standard output, read as UTF-8.

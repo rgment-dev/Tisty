@@ -807,6 +807,7 @@
   "pluginRunUnseen": "Va à la fin du script pour pouvoir accepter.",
   "pluginRunSeen": "Tu es à la fin du script : tu peux accepter.",
   "pluginRunOutput": "L'extension lira aussi tout ce que le script écrit.",
+  "pluginRunVars": "L'extension lui donne ces variables, dont le script peut se servir comme il veut :",
   "pluginRunInput": "Ce que le script reçoit",
   "pluginRunInputWhy": "C'est l'extension qui l'a écrit. Le script peut s'en servir comme il veut, et même l'exécuter.",
   "pluginRunInputSecret": "Tisty a reconnu une clé dans ce que le script reçoit, et ne peut pas savoir où il l'envoie.",

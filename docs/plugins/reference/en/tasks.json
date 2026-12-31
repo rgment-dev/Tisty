@@ -221,7 +221,7 @@
           "said": "The script runs in an empty folder of its own, with no input. Its standard output is not kept: to return text, write it to the error output.",
           "later": {
             "since": "1.1.0",
-            "said": "Without `place`, the script runs in an empty folder of its own. It reads only what you give in `input`, and its standard output comes back only with `output`. The person sees all of this before accepting."
+            "said": "Without `place`, the script runs in an empty folder of its own. It reads only what you give in `input`, and its standard output comes back only with `output`. It also gets the variables you give in `vars`. The person sees all of this before accepting."
           }
         },
         "When the script ends, or the plugin or Tisty closes, the processes it started end too, except those that detach from it on purpose.",
@@ -245,6 +245,10 @@
         "place": {
           "since": "1.1.0",
           "said": "A folder the person gave for good, as `places.list` names it, for the script to work in. It can write there whatever the folder was given for. If it is inside a Linux distribution of WSL, the script runs there and needs `platform.wsl`."
+        },
+        "vars": {
+          "since": "1.1.0",
+          "said": "The variables the script finds in its environment, up to 10. Each name is `TISTY_` followed by capital letters, digits or `_`, up to 64 characters in total. Names that Tisty's own programs read, such as `TISTY_DATA`, are not accepted. Each text is one line of 1 to 500 characters, with no control characters and no space at either end. The person reads every name and text before accepting."
         }
       },
       "errors": {
@@ -255,7 +259,13 @@
             "said": "The permission is missing, including `platform.wsl` for a folder in WSL, or the call does not come from a click, a key press or a command of the person."
           }
         },
-        "invalid": "The name is not valid for a script, the script is empty or the time is outside the limits.",
+        "invalid": {
+          "said": "The name is not valid for a script, the script is empty or the time is outside the limits.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The name is not valid for a script, the script is empty, the time is outside the limits, or `vars` has a name or a text that is not accepted."
+          }
+        },
         "missing": {
           "said": "The computer has no program that runs this type of script. This is checked before asking the person.",
           "later": {
@@ -274,7 +284,7 @@
           "said": "The script contains a password or a key Tisty recognises, or line breaks the person would not see when reading it.",
           "later": {
             "since": "1.1.0",
-            "said": "The script contains a password or a key Tisty recognises, or line breaks the person would not see when reading it; or `place` is not a folder, or has no program there for that type of script."
+            "said": "The script or a text of `vars` contains a password or a key Tisty recognises, or the script has line breaks the person would not see when reading it; or `place` is not a folder, or has no program there for that type of script."
           }
         },
         "barred": {
@@ -1159,6 +1169,10 @@
         "place": {
           "since": "1.1.0",
           "said": "The folder it works in."
+        },
+        "vars": {
+          "since": "1.1.0",
+          "said": "The variables the script finds in its environment, each name with its text."
         }
       }
     },

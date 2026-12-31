@@ -35,6 +35,14 @@ export interface ProcessesRunArgs extends Before.ProcessesRunArgs {
    * of its own.
    */
   readonly place?: string;
+  /**
+   * The variables the script finds in its environment, up to 10, each a name and its text. A name
+   * is TISTY_ and then capital letters, digits and underscores, 64 characters at most, and never
+   * one that Tisty's own programs read, such as TISTY_DATA. A text is one line of 1 to 500
+   * characters, with no control character and no space at either end. The person reads each name
+   * and text before they say yes. Left out, it gets none.
+   */
+  readonly vars?: Readonly<Record<string, string>>;
 }
 
 /** One page of a list that can be read to its end. */

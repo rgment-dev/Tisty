@@ -37,9 +37,23 @@ export function RunsIn({ at, leads, distro, user }: RunWorks) {
   );
 }
 
-export function RunTells({ user, output }: RunWorks) {
+export function RunTells({ user, output, vars }: RunWorks) {
+  const given = Object.entries(vars ?? {});
   return (
     <>
+      {given.length > 0 && (
+        <div className="mt-2 text-[12.5px] text-soft">
+          <p>{t("pluginRunVars")}</p>
+          {given.map(([name, said]) => (
+            <pre
+              key={name}
+              className="mt-1 whitespace-pre-wrap font-mono text-[12.5px] leading-relaxed text-ink [overflow-wrap:anywhere]"
+            >
+              {plainToSee(`${name}=${said}`)}
+            </pre>
+          ))}
+        </div>
+      )}
       {output && <p className="mt-2 text-[12.5px] text-ink">{t("pluginRunOutput")}</p>}
       {user === "root" && (
         <p className="mt-2 text-[12.5px] text-hue-amber">{t("pluginScriptRoot")}</p>
