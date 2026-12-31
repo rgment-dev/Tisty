@@ -328,15 +328,14 @@ export interface TistyMethods
   "history.list": { args: HistoryListArgs; value: ListOfVersionCard };
   /**
    * Reads what a document said in one of its versions. It needs what reading the document needs.
-   * Passwords and keys come covered. Permission `history.read` (risky). Part of it needs
-   * `secrets.pass` (critical) too. Since 1.1.
+   * Passwords and keys come covered. Permission `history.read` (risky). Since 1.1.
    */
   "history.get": { args: HistoryGetArgs; value: ThingRead };
   /**
    * Tells how two documents, versions or texts differ, line by line. Documents, versions of them or
    * loose words, in any mix. It needs what reading each of them needs. No permission. Part of it
-   * needs `history.read` (risky) and `docs.read` (minimal) and `secrets.pass` (critical) too. Since
-   * 1.1.
+   * needs `history.read` (risky) and `docs.read` (minimal) and `files.read` (risky) and
+   * `files.attached-content` (risky) and `store.own` (minimal) too. Since 1.1.
    */
   "history.compare": { args: HistoryCompareArgs; value: Compared };
   /**
@@ -369,7 +368,7 @@ export interface TistyMethods
    * runs and its settings. Tisty tells those by where each file ends up, every time it writes. It
    * cannot know them all, so the question always shows the files. Permission `mirror.in` (risky) or
    * `mirror.out` (critical) or `mirror.obeyed` (critical) or `mirror.runnable` (critical). Part of
-   * it needs `secrets.pass` (critical) and `files.read` (risky) too. Since 1.1.
+   * it needs `files.read` (risky) too. Since 1.1.
    */
   "mirror.set": { args: MirrorSetArgs; value: MirrorsSet };
   /**
