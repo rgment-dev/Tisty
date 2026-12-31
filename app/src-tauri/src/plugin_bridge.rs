@@ -18,6 +18,8 @@ use tisty_plugin::record::Installed;
 use crate::plugin_docs::HandAt;
 use crate::plugin_journal::hand_named;
 use crate::plugin_letting;
+use crate::plugins::Pass;
+use crate::plugins::door::pass;
 use crate::plugins::door::sight::Sight;
 use crate::plugins::door::standing;
 use crate::plugins::kept::approved::Approved;
@@ -532,15 +534,13 @@ pub async fn plugin_call(
         .record(&id)
         .ok_or(Refused::Stopped)?;
     let method = Method::named(&method).ok_or(Refused::Unknown)?;
-    if let Some(lacks) = lacks::nowhere(method).or_else(|| lacks::person(&record, method)) {
-        return Err(Refused::Lacks(lacks).into());
-    }
+    let pass = pass::let_in(record, method)?;
     let until = calls::patience(method);
     let (app, calls) = (window.app_handle(), window.state::<Calls>());
-    let (record, asked) = (Arc::new(record), Arc::new((args, hand, page)));
+    let (pass, asked) = (Arc::new(pass), Arc::new((args, hand, page)));
     calls::until_free(&calls, (&id, &call), until, |ticket| {
         let (app, label) = (app.clone(), window.label().to_owned());
-        let (record, asked) = (Arc::clone(&record), Arc::clone(&asked));
+        let (pass, asked) = (Arc::clone(&pass), Arc::clone(&asked));
         // Off the async runtime: a plugin keeping its calls busy never holds a thread the window needs.
         let work = tauri::async_runtime::spawn_blocking(move || {
             let (args, hand, page) = &*asked;
@@ -548,7 +548,7 @@ pub async fn plugin_call(
                 answered(
                     &app,
                     &label,
-                    &record,
+                    &pass,
                     (method, args, hand.as_ref()),
                     page.as_deref(),
                     &ticket,
@@ -563,7 +563,7 @@ pub async fn plugin_call(
 pub(crate) fn answered(
     app: &tauri::AppHandle,
     label: &str,
-    record: &Installed,
+    pass: &Pass,
     (method, args, hand): (Method, &Value, Option<&HandAt>),
     _page: Option<&str>,
     ticket: &Ticket,
@@ -572,20 +572,22 @@ pub(crate) fn answered(
     let session = app.state::<Mutex<Session>>();
     let approved = app.state::<Approved>();
     // Taken back while it runs, a permission ends the call it let in.
-    let stopped = || ticket.stopped() || !approved.stands(record, method);
+    let stopped = || ticket.stopped() || !pass.stands(&approved);
     let ended = |fault: Fault| match fault.why {
         Refused::Cancelled if !ticket.stopped() => {
-            lacks::taken_back(approved.record(&record.id).as_ref(), method).into()
+            lacks::taken_back(approved.record(pass.id()).as_ref(), method).into()
         }
         _ => why::told_out(fault),
     };
     #[cfg(tisty_flag = "plugin_api_next")]
     if let Method::Next(door) = method {
-        plugin_letting::next_allowed(&session, record, door.name).map_err(ended)?;
-        let asked = crate::plugin_next::Asked {
+        if plugin_letting::next_goes_beyond(door.name) {
+            plugin_letting::next_allowed(&session, pass.whole(), door.name).map_err(ended)?;
+        }
+        let called = crate::plugin_next::Called {
             app,
             label,
-            record,
+            pass,
             door,
             args,
             page: _page,
@@ -594,8 +596,9 @@ pub(crate) fn answered(
             stopped: &stopped,
             asking: &|now| ticket.waits_on_the_person(now),
         };
-        return crate::plugin_next::answered(&asked).map_err(ended);
+        return crate::plugin_next::answered(&called).map_err(ended);
     }
+    let record = pass.whole();
     let apart = plugin_letting::asked_apart(&session, record, method);
     let apart = apart.map_err(|why| ended(why.into()))?;
     if method == Method::NetworkFetch {

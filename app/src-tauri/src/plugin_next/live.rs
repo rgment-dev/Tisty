@@ -22,6 +22,7 @@ use super::{Asked, history, reviews};
 use crate::plugin_bridge::{Calls, answered, lacks, patience, until_free};
 use crate::plugin_docs::HandAt;
 use crate::plugin_events::{self, Stands};
+use crate::plugins::door::pass;
 use crate::plugins::door::reach::doc_within;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::caught_up;
@@ -410,14 +411,8 @@ pub async fn plugin_watched(
         let (record, kept) = (Arc::clone(&record), Arc::clone(&kept));
         let work = tauri::async_runtime::spawn_blocking(move || {
             let one = |method: Method, args: &Value| {
-                answered(
-                    &app,
-                    &label,
-                    &record,
-                    by_itself(method, args),
-                    None,
-                    &ticket,
-                )
+                let pass = pass::let_in(Installed::clone(&record), method)?;
+                answered(&app, &label, &pass, by_itself(method, args), None, &ticket)
             };
             let session = app.state::<Mutex<Session>>();
             let now = || Arc::clone(&held(&session).state);
