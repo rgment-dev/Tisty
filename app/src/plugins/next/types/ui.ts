@@ -15,8 +15,8 @@ export interface UiOpenArgs extends Omit<Before.UiOpenArgs, "kind"> {
 
 export interface UiSaveArgs extends Omit<Before.UiSaveArgs, "kind" | "text"> {
   /**
-   * The file as the plugin made it, in base64. Left out, text says it. A gif, a webp and a zip only
-   * come so.
+   * The file as the plugin made it, in base64. Left out, text says it. A gif, a webp, a zip, an
+   * epub and an xlsx only come so.
    */
   readonly bytes?: string;
   /**
@@ -93,7 +93,12 @@ export type SaveKind =
   | "html"
   /**
    * Several files, in bytes. Tisty looks into each one, and refuses it whole for one that could run
-   * or that it does not know, an svg or another zip among them. A page in it is as one alone: each
-   * carries its own style and images inside it, and shows no other file of the zip.
+   * or that it does not know.
    */
-  | "zip";
+  | "zip"
+  /** A book, in bytes, looked into as a zip. */
+  | "epub"
+  /**
+   * A workbook, in bytes, looked into as a zip: with no macros and nothing brought from outside.
+   */
+  | "xlsx";

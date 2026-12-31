@@ -97,10 +97,7 @@ export interface MirrorAsked {
   readonly from: MirrorFrom;
   /** Which way it goes. */
   readonly way: MirrorWay;
-  /**
-   * In which way to ask the person every time. Left out, in none, but for what always waits, as
-   * each change of a file that another program runs.
-   */
+  /** In which way to ask the person every time. Left out, in none, but for what always waits. */
   readonly asks?: MirrorAsks;
   /** How a new file is. */
   readonly born?: MirrorBorn;
@@ -176,8 +173,6 @@ export interface MirrorCard {
    * it chooses by what they say and the plugin has no docs.read. Those two have no ends either.
    */
   readonly of: Thing | null;
-  /** Each pause that holds it, or a part of it. Empty when none does. */
-  readonly paused: readonly MirrorPaused[];
   /** What reviews.open takes to show it, or null when nothing waits. */
   readonly review: string | null;
   /** How it stands and why, in the person's language. */
@@ -244,11 +239,6 @@ export interface MirrorEnd {
   readonly said: string;
   /** How it stands. */
   readonly state: MirrorState;
-  /**
-   * The way that is stopped while the other goes on, as the person took back what it needs: a
-   * permission, or what the plugin may do in that place. Null when none is.
-   */
-  readonly stopped: MirrorWay | null;
   /** The file. Without docs.read only its place, as the name may say what is in the document. */
   readonly to: Thing;
 }
@@ -268,7 +258,7 @@ export type MirrorFrom =
     }
   /** Whatever meets a filter. */
   | {
-      /** The filter. One that looks at types, at tags or at what a header says needs docs.read. */
+      /** The filter. One that looks at tags or at what a header says needs docs.read. */
       readonly every: Filter;
       /** Whether they all go in one file, one after another. Only outwards. */
       readonly joined?: boolean;
@@ -287,16 +277,6 @@ export type MirrorMay =
   | "place"
   /** Undo it, with mirror.drop. */
   | "drop";
-
-/** One pause, as mirror.pause takes it to let it go on. */
-export interface MirrorPaused {
-  /** Who said it. */
-  readonly by: PausedBy;
-  /** The thing alone that stands still, or null when it is all the mirror keeps. */
-  readonly of: Thing | null;
-  /** The place alone where it does, or null when it is in all of them. */
-  readonly place: string | null;
-}
 
 /** What a round of the mirrors did. */
 export interface MirrorRan {
@@ -359,8 +339,7 @@ export interface MirrorTo {
   readonly place: string;
   /**
    * Words that open every file, above those of the document, just as they are sent: the last line
-   * needs its \n. They are taken off on the way back. They may not connect a program over MCP nor
-   * have one run something: no hooks in a header, and no !`command`.
+   * needs its \n. They are taken off on the way back.
    */
   readonly head?: string;
   /** The piece of that file, when it is not all of it. */
@@ -436,13 +415,6 @@ export type PartKind =
    * One item of a list, in a JSON file. Tisty knows its own, and never touches those of the person.
    */
   | "item";
-
-/** Who said that something stands still. */
-export type PausedBy =
-  /** The person, and only they let it go on. */
-  | "person"
-  /** The plugin. */
-  | "plugin";
 
 /** What a piece is to be turned into. */
 export type ShapeInto =
