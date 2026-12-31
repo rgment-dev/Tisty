@@ -49,8 +49,8 @@ pub(super) fn went(state: &State, whose: &Whose, from: &str, inside: &str) -> Ve
 }
 
 impl State {
-    /// What leaves said where the documents of the book went, by the unions of that plugin that take new files. What
-    /// there is no room for is not said.
+    /// What leaves said where the documents of the book went, by the unions of that plugin that take new files or may
+    /// be told to on another computer. What there is no room for is not said.
     pub fn filing(
         &self,
         by: &DeviceId,
@@ -59,12 +59,15 @@ impl State {
         (book, laid): (&Book, &Laid),
     ) -> Result<Vec<Op>, Refused> {
         let mut asked = Vec::new();
-        for set in self.mirrors().filter(|one| one.whose == whose) {
-            let union = set.union.as_ref().filter(|one| one.bears());
-            let Some(target) = union.and_then(|one| one.to.first()) else {
+        let sets = self.mirrors().filter(|one| one.whose == whose);
+        let sets = sets.filter_map(|one| Some((one.name(), one.union?)));
+        let mut sets: Vec<_> = sets.filter(|(_, one)| one.may_bear()).collect();
+        sets.sort_by_key(|(_, one)| !one.bears());
+        for (name, union) in sets {
+            let Some(target) = union.to.first() else {
                 continue;
             };
-            let from = signed(&set.name(), &target.place);
+            let from = signed(&name, &target.place);
             let Some(root) = laid.looked.get(&from) else {
                 continue;
             };

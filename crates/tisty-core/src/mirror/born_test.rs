@@ -594,15 +594,14 @@ fn a_document_of_tisty_deleted_for_good_or_filed_elsewhere_is_not_born_where_a_c
             }
             let id = one.makes(&plan());
             assert_eq!(one.turn(), [Act::Write], "{how}");
-            if later {
-                one.sets(both);
-                assert_eq!(one.turn(), [Act::Rest], "{how}");
-            }
             match erased {
                 true => one.erases(id),
                 false => one.unfiles(id),
             }
             let mut other = one.other();
+            if later {
+                other.sets(both);
+            }
             let before = other.docs();
             for words in [WORDS, "Other words\n"] {
                 one.file("ana/Plan.md", words);
