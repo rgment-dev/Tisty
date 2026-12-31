@@ -16,7 +16,7 @@ export interface ReviewsListArgs {
 }
 
 export interface ReviewsOpenArgs {
-  /** Which one, as reviews.list or a write names it. */
+  /** Which one, as reviews.list, mirror.list or a write names it. */
   readonly review: string;
   /**
    * The print of the words the plugin saw waiting. When others wait there by now, it is refused and

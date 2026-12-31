@@ -42,10 +42,12 @@ export interface Door {
 
 export const DOORS: Readonly<Record<string, Door>> = {
   // activity
+  "activity.get": { any: ["activity.read"], does: "reads" },
   // clock
   "clock.list": { any: ["clock.own"], does: "reads" },
   "clock.set": { any: ["clock.own"], does: "writes" },
   // device
+  "device.record": { any: ["device.record"], does: "asks" },
   // docs
   "docs.createFolder": { any: ["docs.organize"], does: "writes" },
   "docs.move": { any: ["docs.organize"], does: "writes" },
@@ -74,6 +76,10 @@ export const DOORS: Readonly<Record<string, Door>> = {
   "live.drop": { any: [], does: "reads" },
   "live.watch": { any: [], does: "reads" },
   // mirror
+  "mirror.drop": {
+    any: ["mirror.in", "mirror.out", "mirror.obeyed", "mirror.runnable"],
+    does: "asks",
+  },
   "mirror.list": {
     any: ["mirror.in", "mirror.out", "mirror.obeyed", "mirror.runnable"],
     does: "reads",
@@ -113,7 +119,10 @@ export const DOORS: Readonly<Record<string, Door>> = {
   // reviews
   "reviews.drop": { any: ["reviews.propose"], does: "writes" },
   "reviews.list": { any: ["reviews.propose", "reviews.read"], does: "reads" },
-  "reviews.open": { any: ["reviews.propose", "reviews.read"], does: "asks" },
+  "reviews.open": {
+    any: ["reviews.propose", "reviews.read", "mirror.in", "mirror.out"],
+    does: "asks",
+  },
   "reviews.outcome": { any: ["reviews.propose"], does: "reads" },
   "reviews.propose": { any: ["reviews.propose"], does: "writes" },
   // store

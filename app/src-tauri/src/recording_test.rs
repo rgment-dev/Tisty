@@ -12,9 +12,14 @@ fn asked(kind: Kind) -> Asked {
     }
 }
 
+/// Says where by what it was and how much of it there is.
+fn keeps() -> Keeps {
+    Arc::new(|what| Ok(format!("{}.{}", what.bytes.len(), what.form.ending())))
+}
+
 fn going(kind: Kind) -> (Recorder, String, Receiver<Ended>) {
     let recorder = Recorder::default();
-    let (label, waits) = recorder.starts(asked(kind)).unwrap();
+    let (label, waits) = recorder.starts(asked(kind), keeps()).unwrap();
     (recorder, label, waits)
 }
 
@@ -57,9 +62,9 @@ fn what_is_no_device_is_left_to_the_engine() {
 #[test]
 fn one_at_a_time_and_the_next_has_a_window_of_its_own() {
     let (recorder, label, _waits) = going(Kind::Sound);
-    assert!(recorder.starts(asked(Kind::Photo)).is_none());
+    assert!(recorder.starts(asked(Kind::Photo), keeps()).is_none());
     assert!(recorder.ends(&label, Ended::Declined));
-    let (next, _waits) = recorder.starts(asked(Kind::Photo)).unwrap();
+    let (next, _waits) = recorder.starts(asked(Kind::Photo), keeps()).unwrap();
     assert_ne!(next, label);
     assert!(recorder.asked(&label).is_none());
     assert!(!recorder.ends(&label, Ended::Failed));
@@ -67,7 +72,7 @@ fn one_at_a_time_and_the_next_has_a_window_of_its_own() {
 }
 
 #[test]
-fn what_is_accepted_is_handed_over_whole_and_closing_after_takes_nothing_back() {
+fn what_is_accepted_is_kept_whole_and_closing_after_takes_nothing_back() {
     for (kind, bytes, form) in [
         (Kind::Sound, WEBM, Form::Webm),
         (Kind::Sound, MP4, Form::Mp4),
@@ -76,8 +81,8 @@ fn what_is_accepted_is_handed_over_whole_and_closing_after_takes_nothing_back() 
         let (recorder, label, waits) = going(kind);
         accepted(&recorder, &label, bytes).unwrap();
         recorder.ends(&label, Ended::Declined);
-        let bytes = bytes.to_vec();
-        assert_eq!(waits.try_recv(), Ok(Ended::Taken(Taken { bytes, form })));
+        let at = format!("{}.{}", bytes.len(), form.ending());
+        assert_eq!(waits.try_recv(), Ok(Ended::Kept(at)));
         assert!(waits.try_recv().is_err());
     }
 }
@@ -111,4 +116,45 @@ fn one_too_large_or_from_another_window_is_refused() {
         accepted(&recorder, "main", JPEG).unwrap_err().code,
         "notAllowed"
     );
+}
+
+#[test]
+fn what_cannot_be_kept_stays_in_the_window_and_the_person_can_try_again() {
+    let recorder = Recorder::default();
+    let full = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let is_full = Arc::clone(&full);
+    let keeps: Keeps = Arc::new(move |_| match is_full.load(Ordering::Relaxed) {
+        true => Err(Refusal::of("cannotWrite")),
+        false => Ok("attachments/recording.webm".into()),
+    });
+    let (label, waits) = recorder.starts(asked(Kind::Sound), keeps).unwrap();
+    assert_eq!(
+        accepted(&recorder, &label, WEBM).unwrap_err().code,
+        "cannotWrite"
+    );
+    assert!(waits.try_recv().is_err());
+
+    full.store(false, Ordering::Relaxed);
+    accepted(&recorder, &label, WEBM).unwrap();
+    assert!(matches!(waits.try_recv(), Ok(Ended::Kept(_))));
+}
+
+#[test]
+fn leaving_tisty_stops_once_at_each_window_with_something_to_lose() {
+    let (recorder, label, _waits) = going(Kind::Sound);
+    assert_eq!(recorder.stays(), None);
+    recorder.holds("recorder-9", true);
+    assert_eq!(recorder.stays(), None);
+    recorder.holds(&label, true);
+    recorder.holds(&label, false);
+    assert_eq!(recorder.stays(), None);
+    recorder.holds(&label, true);
+    assert_eq!(recorder.stays(), Some(label.clone()));
+    assert_eq!(recorder.stays(), None);
+    recorder.ends(&label, Ended::Declined);
+    assert_eq!(recorder.stays(), None);
+    let (next, _waits) = recorder.starts(asked(Kind::Sound), keeps()).unwrap();
+    assert_eq!(recorder.stays(), None);
+    recorder.holds(&next, true);
+    assert_eq!(recorder.stays(), Some(next));
 }

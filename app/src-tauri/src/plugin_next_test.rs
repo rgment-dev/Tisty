@@ -45,6 +45,47 @@ fn a_call_said_to_be_answered_is_not_left_to_a_file_with_nothing_in_it() {
     }
 }
 
+/// They ask, and what is written after is not theirs to count.
+const ONLY_ASKS: &[&str] = &[
+    "files.read",
+    "history.compare",
+    "history.get",
+    "places.ask",
+    "reviews.open",
+    "texts.openLink",
+];
+
+/// They write once the person says yes, each in the file that counts it.
+const COUNTS_FROM_THE_YES: &[(&str, &str)] = &[
+    ("device.record", "plugin_next/device"),
+    ("history.restore", "plugin_next/history"),
+    ("mirror.set", "plugin_next/mirror/setting"),
+    ("network.askSite", "plugin_given_sites"),
+    ("network.signIn", "plugin_sign_in"),
+    ("processes.keep", "plugin_next/scripts"),
+];
+
+#[test]
+fn whatever_asks_and_then_writes_counts_it_from_the_yes() {
+    let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    for door in doors().filter(|one| one.ready && one.does == Does::Asks) {
+        let mut counts = COUNTS_FROM_THE_YES.iter();
+        let Some((_, file)) = counts.find(|(name, _)| *name == door.name) else {
+            assert!(
+                ONLY_ASKS.contains(&door.name),
+                "{} asks and nobody said whether it writes: closing Tisty does not wait for it, so hold UNFINISHED.after() \
+                 from the yes and name it in COUNTS_FROM_THE_YES, or name it in ONLY_ASKS",
+                door.name
+            );
+            continue;
+        };
+        let said = std::fs::read_to_string(here.join(format!("{file}.rs"))).unwrap();
+        // Held where the yes comes in, or handed from there to who writes.
+        let held = said.contains("UNFINISHED") && said.contains(".after()");
+        assert!(held, "{}", door.name);
+    }
+}
+
 /// What also changes with no call that writes it, and is said to have moved where it does.
 const MOVED_APART: &[&str] = &[
     tisty_plugin::watching::FILES,
@@ -95,10 +136,16 @@ fn only_what_writes_says_by_itself_that_something_changed() {
 #[test]
 fn leaving_waits_for_what_writes_and_never_for_what_is_only_read() {
     let door = |name| tisty_plugin::family::door(name).unwrap();
-    for name in ["files.list", "files.read", "history.get", "history.compare"] {
+    for name in [
+        "files.list",
+        "files.read",
+        "history.get",
+        "history.compare",
+        "history.restore",
+    ] {
         assert!(!holds_leaving(door(name)), "{name}");
     }
-    for name in ["files.add", "docs.move", "tasks.update", "history.restore"] {
+    for name in ["files.add", "docs.move", "tasks.update", "history.keep"] {
         assert!(holds_leaving(door(name)), "{name}");
     }
 }

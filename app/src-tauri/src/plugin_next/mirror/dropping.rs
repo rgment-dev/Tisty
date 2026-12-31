@@ -11,8 +11,6 @@ use super::list::Looked;
 use crate::plugin_synced::whose;
 use crate::{Session, held};
 
-// Until mirror.drop asks the person, nobody calls it.
-#[cfg_attr(not(test), expect(dead_code))]
 pub fn drop(session: &Mutex<Session>, record: &Installed, key: &str) -> Result<(), Fault> {
     let looked = Looked::of(session);
     let by = whose(record);

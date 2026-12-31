@@ -7,7 +7,7 @@ use std::path::Path;
 
 use super::book::{Bare, Begun, Parted, one_name, text_of};
 use super::form::blank;
-use super::round::{Meant, Round, Unnoted, away, covered, nobody_tells, said, went};
+use super::round::{LetsGo, Meant, Round, Unnoted, away, covered, nobody_tells, said, went};
 use super::{Act, Book, Case, Desk, Drift, Finish, Row, Thing, Why, decide};
 use crate::linked::{self, Fault, escapes, on_disk, path_key, printed};
 use crate::pieces::{self, Against, Found, Kind, Left, Piece, Refused, Says, Unfit, wordless};
@@ -214,6 +214,43 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<J
         will: Some((text, kept(one, look, left))),
         heir,
         there,
+    })
+}
+
+/// A file as it is and as it would be with the piece in it.
+pub(super) struct Whole {
+    pub was: Option<String>,
+    pub will: String,
+    /// The lines a program would run that it does not run now.
+    pub runs: Vec<Range<usize>>,
+    /// The prints `foresee` gives of the piece.
+    pub here: String,
+    pub there: Option<String>,
+}
+
+/// For the person to see it before they say yes to it, with nothing written.
+pub(super) fn whole(
+    book: &Book,
+    one: &Thing,
+    piece: &Piece,
+    now: Option<Vec<u8>>,
+) -> Option<Whole> {
+    let look = seen(book, one, piece, now).ok()?;
+    let left = book.row(one.spot()).and_then(left_of);
+    let found = (look.piece)
+        .find(&one.at, &look.text, left, &look.words)
+        .ok()?;
+    let will = once_said(one, &look, left)?;
+    let runs = match look.runs {
+        Ok(true) => pieces::new_in(&one.at, &look.text, &will),
+        _ => Vec::new(),
+    };
+    Some(Whole {
+        was: look.file.is_some().then_some(look.text),
+        will,
+        runs,
+        here: look.yes,
+        there: found.said.map(|one| printed(one.as_bytes())),
     })
 }
 
@@ -433,6 +470,7 @@ pub(super) fn leaves(
     book: &mut Book,
     root: &Path,
     row: &Row,
+    lets: LetsGo<'_>,
 ) -> Result<Option<String>, Why> {
     let key = row.spot().key();
     let Some(row) = book.row(row.spot()).cloned() else {
@@ -442,6 +480,7 @@ pub(super) fn leaves(
         Taking::Nothing => book.gone(&key),
         Taking::Handed(heir) => book.handed(&key, &heir),
         Taking::Out { now, .. } => {
+            lets(&row)?;
             ahead.0.insert(path_key(&row.at), now.into_bytes());
             book.gone(&key);
             return Ok(Some(row.file));
@@ -451,7 +490,13 @@ pub(super) fn leaves(
 }
 
 /// Takes the piece out of its file, which keeps all the rest, and forgets it. Whether there was one to take.
-pub(super) fn take_away(home: &Path, book: &mut Book, root: &Path, row: &Row) -> Result<bool, Why> {
+pub(super) fn take_away(
+    home: &Path,
+    book: &mut Book,
+    root: &Path,
+    row: &Row,
+    lets: LetsGo<'_>,
+) -> Result<bool, Why> {
     let (file, key) = (row.at.as_path(), row.spot().key());
     // Another piece of the file may have left it something to undo since.
     let Some(row) = book.row(row.spot()).cloned() else {
@@ -467,7 +512,10 @@ pub(super) fn take_away(home: &Path, book: &mut Book, root: &Path, row: &Row) ->
             book.handed(&key, &heir);
             return Ok(false);
         }
-        Taking::Out { was, now } => (was, now),
+        Taking::Out { was, now } => {
+            lets(&row)?;
+            (was, now)
+        }
     };
     let print = printed(text.as_bytes());
     let ours = |row: &Row| left_of(row).is_some_and(|left| left.made.is_some());
