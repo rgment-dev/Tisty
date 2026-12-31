@@ -303,7 +303,7 @@ fn who_may_know_what_the_file_says_is_told_that_it_waits_and_nobody_else() {
         json!({ "first": true }),
     );
     let [card] = &blind.cards()[..] else { panic!() };
-    assert_eq!((card.state, &card.review), (MirrorState::ToWrite, &None));
+    assert_eq!((card.state, &card.review), (MirrorState::Unknown, &None));
     assert!(!card.may.contains(&MirrorMay::Review));
     let shown = blind.shown();
     assert_eq!(blind.says_yes(&shown).unwrap().tells, None);
