@@ -1,5 +1,6 @@
 //! What a plugin is told of its mirrors: each thing with its files, how they stand and why, in the person's words.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -212,6 +213,8 @@ struct End {
     against: Option<Against>,
     /// What names it to the person, when it waits for them to choose or to say yes.
     clash: Option<String>,
+    /// What else goes to the same file.
+    rivals: Vec<String>,
 }
 
 pub type Stands = (MirrorState, &'static str);
@@ -235,9 +238,22 @@ pub fn cards(
     };
     let mut all = gathered(&laid, &seen, book, &rivals, &mine, (ground, names));
     if !names {
+        let own = own_alone(state, &mine);
+        if !own.is_empty() {
+            all.retain(|(key, _), _| !own.contains(key));
+            all.extend(by_themselves(looked, ground, (book, &laid), &mine, &own));
+        }
         for ends in all.values_mut() {
-            ends.sort_by(|a, b| (&a.place, &a.part).cmp(&(&b.place, &b.part)));
-            ends.dedup_by(|a, b| (&a.place, &a.part) == (&b.place, &b.part));
+            // Only one is told of each place, so it is the one that asks for more.
+            let order = |one: &End| Reverse(weight(one.stands.0));
+            ends.sort_by(|a, b| (&a.place, &a.part, order(a)).cmp(&(&b.place, &b.part, order(b))));
+            ends.dedup_by(|gone, stays| {
+                let same = (&gone.place, &gone.part) == (&stays.place, &stays.part);
+                if same && stays.clash.is_none() {
+                    stays.clash = gone.clash.take();
+                }
+                same
+            });
         }
     }
     if !names {
@@ -258,7 +274,6 @@ pub fn cards(
         looked,
         book,
         record,
-        rivals,
     };
     let mut cards = Vec::new();
     for set in state.mirrors().filter(|set| *set.whose == mine) {
@@ -294,6 +309,64 @@ pub fn cards(
         }
     }
     Ok(cards)
+}
+
+/// The mirrors of a plugin that keep nothing but what is its own, which it may know with no permission to read documents.
+fn own_alone(state: &State, mine: &Whose) -> BTreeSet<String> {
+    let its = state.mirrors().filter(|set| set.whose == mine);
+    its.filter(|set| set.union.as_ref().is_some_and(super::only_own))
+        .map(|set| set.key.to_owned())
+        .collect()
+}
+
+/// How those stand by what is in their files alone, as if no document went there: told of one in any way, also by a
+/// state of its own, the plugin could guess at titles by naming its files after them.
+fn by_themselves(
+    looked: &Looked,
+    ground: &Ground<'_>,
+    (book, laid): (&Book, &Laid),
+    mine: &Whose,
+    own: &BTreeSet<String>,
+) -> Gathered {
+    let book = without_others(book, laid, mine);
+    let mut laid = ground.laid(&looked.state, &looked.here, &book);
+    // Also those of its other mirrors: what it keeps itself may go to one file twice, and that it may know.
+    laid.due.retain(|one| is_own(&one.id, mine));
+    (laid.held).retain(|one| one.doc.as_ref().is_none_or(|of| is_own(of, mine)));
+    let things: Vec<Kept<'_>> = laid.due.iter().map(|one| one.thing()).collect();
+    let seen = foresee(&looked.home(), &book, &things);
+    let rivals = Rivals::of(&laid);
+    let mut all = gathered(&laid, &seen, &book, &rivals, mine, (ground, true));
+    all.retain(|(key, _), _| own.contains(key));
+    all
+}
+
+fn is_own(of: &Of, mine: &Whose) -> bool {
+    Of::key_in(&of.to_string(), mine).is_some()
+}
+
+/// The book with no word of what others left in a file, nor of a choice for them over what the plugin keeps.
+fn without_others(book: &Book, laid: &Laid, mine: &Whose) -> Book {
+    let of_others = |doc: &str| Of::key_in(doc, mine).is_none();
+    let mut bare = book.clone();
+    for row in book.rows().filter(|row| of_others(&row.doc)) {
+        bare.forget(row.spot());
+    }
+    let due = laid.due.iter();
+    let due = due.map(|one| (Some(one.at()), one.part(), Some(&one.id)));
+    let held = laid.held.iter();
+    let held = held.map(|one| (one.at.as_deref(), one.part.as_ref(), one.doc.as_ref()));
+    for (at, part, of) in due.chain(held) {
+        let Some((at, of)) = at.zip(of).filter(|(_, of)| is_own(of, mine)) else {
+            continue;
+        };
+        let doc = of.to_string();
+        let spot = || Spot::of(at, part, &doc);
+        if book.chosen(spot(), []).is_some_and(of_others) {
+            bare.choose(spot(), &doc, []);
+        }
+    }
+    bare
 }
 
 type Gathered = BTreeMap<(String, Option<String>), Vec<End>>;
@@ -375,6 +448,11 @@ fn gathered(
             short,
             against: held.0,
             clash: held.1,
+            rivals: (at.into_iter())
+                .flat_map(|at| rivals.at(at, part, doc.unwrap_or_default()))
+                .filter(|other| Some(*other) != doc)
+                .map(str::to_owned)
+                .collect(),
         };
         let ends = all.entry((key.to_owned(), doc.map(str::to_owned)));
         ends.or_default().push(end);
@@ -470,7 +548,6 @@ struct Teller<'a> {
     looked: &'a Looked,
     book: &'a Book,
     record: &'a Installed,
-    rivals: Rivals,
 }
 
 impl Teller<'_> {
@@ -512,7 +589,7 @@ impl Teller<'_> {
         let review = clash.filter(|_| of.is_some());
         let stands = ends.iter().map(|one| one.stands);
         let (state, key) = stands.max_by_key(|(state, _)| weight(*state))?;
-        let ends = ends.iter().filter_map(|one| self.end(one, doc)).collect();
+        let ends = ends.iter().filter_map(|one| self.end(one)).collect();
         Some(MirrorCard {
             mirror: mirror.to_owned(),
             of,
@@ -563,7 +640,7 @@ impl Teller<'_> {
         }
     }
 
-    fn end(&self, one: &End, doc: Option<&str>) -> Option<MirrorEnd> {
+    fn end(&self, one: &End) -> Option<MirrorEnd> {
         let (state, key) = one.stands;
         let (at, root) = (one.at.as_deref(), one.root.as_deref());
         let inside = at
@@ -576,8 +653,6 @@ impl Teller<'_> {
             jiff::Timestamp::try_from(told).ok()
         });
         let part = one.part.as_ref();
-        let others = at.map(|at| self.rivals.at(at, part, doc.unwrap_or_default()));
-        let rivals = others.into_iter().flatten();
         Some(MirrorEnd {
             to: to(self.record, &one.place, root, at)?,
             part: part.and_then(part_of),
@@ -588,8 +663,7 @@ impl Teller<'_> {
                 _ => None,
             },
             against: one.against.map(against),
-            rivals: rivals
-                .filter(|other| Some(*other) != doc)
+            rivals: (one.rivals.iter())
                 .filter_map(|other| self.thing(other))
                 .collect(),
             changed_at: changed.map(|at| at.to_string()),
