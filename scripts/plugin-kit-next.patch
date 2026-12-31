@@ -179,7 +179,7 @@ index 0000000..b5b2c09
 +import { call, Refused } from "./bridge.ts";
 +
 +export interface Draft {
-+  /** What was left without saving the last time, to go on with it, or null. Who may not write left nothing. */
++  /** What was left without saving the last time, to go on with it, or null. Who may hold nothing there left nothing. */
 +  left(): Promise<string | null>;
 +  /** Gives Tisty all that is written so far. `print` names what was there when the person began, if anything was. */
 +  hold(text: string, print?: string | null): Promise<void>;

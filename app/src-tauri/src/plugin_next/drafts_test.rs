@@ -79,6 +79,11 @@ fn drawer() -> Installed {
     plugin("scribe", Provenance::Loose, &["ui.blocks", BLOCKS])
 }
 
+/// Shows blocks and was never let write them by itself.
+fn shower() -> Installed {
+    plugin("scribe", Provenance::Loose, &["ui.blocks"])
+}
+
 type Answer = Result<Value, Refused>;
 
 impl Room {
@@ -389,9 +394,11 @@ fn each_place_needs_its_own_permission_in_all_four_calls() {
     for (needs, to, print) in &places {
         let args = holding(to.clone(), print.as_deref());
         let one = room.call(&all, page, "drafts.hold", args.clone()).unwrap();
-        for granted in [DOCS, BLOCKS, "docs.add"] {
-            let who = plugin("scribe", Provenance::Loose, &["ui.blocks", granted]);
-            let opens = granted == *needs || (*needs == "docs.add" && granted == DOCS);
+        for granted in [DOCS, BLOCKS, "docs.add", "ui.blocks"] {
+            let who = plugin("scribe", Provenance::Loose, &[granted]);
+            let opens = granted == *needs
+                || (*needs == "docs.add" && granted == DOCS)
+                || (*needs == BLOCKS && granted == "ui.blocks");
             // One that waits for its piece opens nothing yet, whoever holds it.
             let may = opens && tisty_plugin::bridge::holds(&who, granted);
             let got = room.items(&who, page);
@@ -812,6 +819,94 @@ fn a_block_is_held_for_its_own_window_and_goes_in_alone() {
 }
 
 #[test]
+fn a_block_is_held_and_let_go_of_by_who_may_only_show_it_and_never_written() {
+    let room = room();
+    let who = shower();
+    let doc = room.doc(BOARD);
+    let (first, second) = (Page::over("first", &doc, 0), Page::over("second", &doc, 1));
+    let args = said!({ "to": { "block": "open" }, "text": "mine\n" });
+    let one = room
+        .call(&who, second, "drafts.hold", args.clone())
+        .unwrap();
+    assert_eq!(room.items(&who, second)[0]["text"], "mine\n");
+    let named = said!({ "draft": one["draft"] });
+    for page in [first, Page::one("view")] {
+        assert!(room.items(&who, page).is_empty());
+        for name in ["drafts.save", "drafts.drop"] {
+            let done = room.call(&who, page, name, named.clone());
+            assert_eq!(done, Err(Refused::Missing), "{name}");
+        }
+    }
+
+    let saved = room.call(&who, second, "drafts.save", named.clone());
+    assert_eq!(saved, Err(Refused::Denied));
+    assert_eq!(room.items(&who, second)[0]["text"], "mine\n");
+    assert!(room.closes(&who, "second").is_empty());
+    room.begins(&who);
+    assert_eq!(room.body(&doc), BOARD);
+    assert_eq!(room.items(&who, second)[0]["text"], "mine\n");
+
+    room.call(&who, second, "drafts.drop", named).unwrap();
+    assert!(room.items(&who, second).is_empty());
+}
+
+#[test]
+fn the_person_is_asked_about_a_block_its_plugin_may_not_write() {
+    for (who, said, does) in [
+        (shower(), None, "ask"),
+        (shower(), Some("save"), "ask"),
+        (shower(), Some("ask"), "ask"),
+        (shower(), Some("keep"), "keep"),
+        (drawer(), None, "save"),
+    ] {
+        let room = room();
+        let doc = room.doc(BOARD);
+        let page = Page::over("page", &doc, 1);
+        let mut args = said!({ "to": { "block": "open" }, "text": "mine\n" });
+        if let Some(said) = said {
+            args["whenClosed"] = said.into();
+        }
+        let one = room.call(&who, page, "drafts.hold", args).unwrap();
+        assert_eq!(one["whenClosed"], does, "{said:?}");
+
+        // Closed without saving, once asked: what they were asked about goes, and nothing else.
+        room.drafts.unwanted(|one| one == "page").unwrap();
+        let left = room.items(&who, page).len();
+        assert_eq!(left, usize::from(does != "ask"), "{said:?}");
+        assert_eq!(room.body(&doc), BOARD);
+    }
+}
+
+#[test]
+fn a_permission_that_comes_or_goes_loses_nothing_held_of_a_block() {
+    let room = room();
+    let (all, less) = (drawer(), shower());
+    let doc = room.doc(BOARD);
+    let page = Page::over("page", &doc, 1);
+    let hold = |who: &Installed, text: &str, from: Option<&Value>| {
+        let mut args = said!({ "to": { "block": "open" }, "text": text });
+        if let Some(from) = from {
+            args["draft"] = from["draft"].clone();
+            args["print"] = from["print"].clone();
+        }
+        room.call(who, page, "drafts.hold", args).unwrap()
+    };
+    let one = hold(&all, "mi\n", None);
+    assert!(room.closes(&less, "page").is_empty());
+    let left = &room.items(&less, page)[0];
+    assert_eq!(left["text"], "mi\n");
+
+    let more = hold(&less, "mine\n", Some(left));
+    assert_eq!(more["draft"], one["draft"]);
+    assert_eq!(more["whenClosed"], "ask");
+    assert_eq!(room.items(&all, page)[0]["text"], "mine\n");
+    let again = hold(&all, "mine\n", Some(left));
+    assert_eq!(again["whenClosed"], "save");
+    assert_eq!(room.closes(&all, "page").len(), 1);
+    assert_eq!(room.body(&doc), BOARD.replace("two", "mine"));
+}
+
+#[test]
 fn a_block_somebody_else_changed_waits_whole() {
     let room = room();
     let who = drawer();
@@ -862,56 +957,50 @@ fn accepts(room: &Room, who: &Installed, page: Page<'_>, now: &str) {
 
 #[test]
 fn what_the_person_accepted_is_never_offered_again() {
-    let (all, less) = (
-        drawer(),
-        plugin("scribe", Provenance::Loose, &["ui.blocks"]),
-    );
-    // Taken away with the window open, it may hold older words than the ones it asked for.
-    for (who, held) in [(&all, "mine\n"), (&less, "mine\n"), (&less, "mi\n")] {
+    for who in [&drawer(), &shower()] {
         let room = room();
         let doc = room.doc(BOARD);
         let page = Page::over("page", &doc, 1);
-        let args = said!({ "to": { "block": "open" }, "text": held });
-        let one = room.call(&all, page, "drafts.hold", args).unwrap();
+        let args = said!({ "to": { "block": "open" }, "text": "mine\n" });
+        let one = room.call(who, page, "drafts.hold", args).unwrap();
 
         accepts(&room, who, page, "mine\n");
         assert_eq!(room.body(&doc), BOARD.replace("two", "mine"));
-        assert!(room.items(&all, page).is_empty(), "{held}");
-        if held == "mine\n" {
-            let named = said!({ "draft": one["draft"] });
-            let done = room.call(who, page, "drafts.drop", named).unwrap();
-            assert_eq!(done["answer"], "done");
-        }
+        assert!(room.items(who, page).is_empty());
+        let named = said!({ "draft": one["draft"] });
+        let done = room.call(who, page, "drafts.drop", named).unwrap();
+        assert_eq!(done["answer"], "done");
 
         room.else_writes(&doc, &BOARD.replace("two", "theirs"));
-        assert!(room.items(&all, page).is_empty(), "{held}");
-        assert!(room.closes(&all, "page").is_empty());
+        assert!(room.items(who, page).is_empty());
+        assert!(room.closes(who, "page").is_empty());
         assert_eq!(room.body(&doc), BOARD.replace("two", "theirs"));
     }
 }
 
 #[test]
 fn accepting_a_change_keeps_what_was_typed_since_and_what_is_of_another_block() {
-    let room = room();
-    let who = drawer();
-    let doc = room.doc(BOARD);
-    let (first, second) = (Page::over("first", &doc, 0), Page::over("second", &doc, 1));
-    let hold = |page, text: &str| {
-        let args = said!({ "to": { "block": "open" }, "text": text });
-        room.call(&who, page, "drafts.hold", args).unwrap();
-    };
-    hold(first, "mine\n");
-    hold(second, "mine and more\n");
+    for who in [&drawer(), &shower()] {
+        let room = room();
+        let doc = room.doc(BOARD);
+        let (first, second) = (Page::over("first", &doc, 0), Page::over("second", &doc, 1));
+        let hold = |page, text: &str| {
+            let args = said!({ "to": { "block": "open" }, "text": text });
+            room.call(who, page, "drafts.hold", args).unwrap();
+        };
+        hold(first, "mine\n");
+        hold(second, "mine and more\n");
 
-    accepts(&room, &who, second, "mine\n");
-    assert_eq!(room.items(&who, first)[0]["text"], "mine\n");
-    assert_eq!(room.items(&who, second)[0]["text"], "mine and more\n");
+        accepts(&room, who, second, "mine\n");
+        assert_eq!(room.items(who, first)[0]["text"], "mine\n");
+        assert_eq!(room.items(who, second)[0]["text"], "mine and more\n");
+    }
 }
 
 #[test]
 fn a_change_that_did_not_get_in_leaves_its_words_held() {
     let room = room();
-    let less = plugin("scribe", Provenance::Loose, &["ui.blocks"]);
+    let less = shower();
     let doc = room.doc(BOARD);
     let page = Page::over("page", &doc, 1);
     let args = said!({ "to": { "block": "open" }, "text": "mine\n" });

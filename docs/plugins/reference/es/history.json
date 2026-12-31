@@ -25,7 +25,7 @@
       "since": "1.1.0",
       "does": "Retiene lo que la persona está escribiendo, para que nada se pierda antes de guardarlo.",
       "notes": [
-        "Sirve para un documento, una entrada, el bloque que una ventana tiene abierto o una entrada que todavía no existe. Cada lugar requiere su permiso: `docs.write` para un documento o una entrada, `blocks.write` para un bloque, y `docs.add` o `docs.write` para lo que todavía no existe.",
+        "Sirve para un documento, una entrada, el bloque que una ventana tiene abierto o una entrada que todavía no existe. Cada lugar requiere su permiso: `docs.write` para un documento o una entrada, `ui.blocks` o `blocks.write` para un bloque, y `docs.add` o `docs.write` para lo que todavía no existe.",
         "Tisty comparte el borrador entre ventanas: lo que escriben dos de ellas se junta donde encaja y queda en dos borradores donde no.",
         "Cuando la página se cierra, Tisty hace lo que dice `whenClosed`.",
         "Responde `unfit` con un documento escrito para un agente, salvo que el plugin tenga la carpeta de agentes; con uno que también se escribe en un archivo fuera de Tisty; y, para un documento entero, con uno de un tipo que ningún plugin reescribe entero."
@@ -40,7 +40,7 @@
         "whole": "`true` cuando la mitad de este texto y la mitad de otro no significarían nada, como en un dibujo o una tabla de datos: Tisty nunca lo combina, y queda a la espera si su lugar ya dice otra cosa. Desde entonces vale para ese borrador. Un bloque siempre es así."
       },
       "errors": {
-        "denied": "El plugin no tiene el permiso que requiere ese lugar: `docs.add`, `docs.write` o `blocks.write`.",
+        "denied": "El plugin no tiene el permiso que requiere ese lugar: `docs.add`, `docs.write`, `blocks.write` o `ui.blocks`.",
         "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
         "locked": "El elemento está bloqueado, archivado o cerrado.",
@@ -55,13 +55,13 @@
       "does": "Lista lo que el plugin retiene y no ha guardado.",
       "notes": [
         "Incluye también los borradores cuyo documento o entrada ya no está.",
-        "El último que se escribió va al final. No incluye los de un lugar donde el plugin ya no puede escribir, y el de un bloque solo lo recibe la ventana que lo tiene abierto."
+        "El último que se escribió va al final. No incluye los de un lugar para el que el plugin ya no tiene permiso, y el de un bloque solo lo recibe la ventana que lo tiene abierto."
       ],
       "params": {
         "of": "Un documento, para listar solo sus borradores. Si se omite, todos los del plugin."
       },
       "errors": {
-        "denied": "El plugin no tiene ninguno de `docs.add`, `docs.write` y `blocks.write`.",
+        "denied": "El plugin no tiene ninguno de `docs.add`, `docs.write`, `blocks.write` y `ui.blocks`.",
         "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin."
       }
@@ -71,13 +71,14 @@
       "does": "Guarda un borrador.",
       "notes": [
         "Si otro escribió mientras tanto, Tisty combina ambos. Cuando no puede, o el borrador es `whole`, responde `waiting` y el borrador sigue retenido. Nadie le pregunta a la persona y `reviews.list` no lo muestra.",
-        "Una entrada de un documento que ningún plugin reescribe entero solo entra si la persona estaba escribiendo en la hoja del plugin cada vez que se retuvo. Si no, responde `denied`."
+        "Una entrada de un documento que ningún plugin reescribe entero solo entra si la persona estaba escribiendo en la hoja del plugin cada vez que se retuvo. Si no, responde `denied`.",
+        "El borrador de un bloque requiere `blocks.write`. Sin él, responde `denied` y el borrador sigue retenido: `block.propose` le pide el cambio a la persona."
       ],
       "params": {
         "draft": "Identificador del borrador, como lo devuelve `drafts.hold`."
       },
       "errors": {
-        "denied": "El plugin no tiene ninguno de `docs.add`, `docs.write` y `blocks.write`.",
+        "denied": "El plugin no tiene el permiso que requiere escribir en ese lugar: `docs.add`, `docs.write` o `blocks.write`.",
         "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
         "locked": "El elemento está bloqueado, archivado o cerrado.",
@@ -95,7 +96,7 @@
         "draft": "Identificador del borrador, como lo devuelve `drafts.hold`."
       },
       "errors": {
-        "denied": "El plugin no tiene ninguno de `docs.add`, `docs.write` y `blocks.write`.",
+        "denied": "El plugin no tiene ninguno de `docs.add`, `docs.write`, `blocks.write` y `ui.blocks`.",
         "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin."
       }
@@ -822,7 +823,7 @@
       "since": "1.1.0",
       "is": "Lo que Tisty hace por su cuenta con lo retenido cuando su página se cierra.",
       "values": {
-        "save": "Se guarda si entra sin conflictos y, si no, se conserva.",
+        "save": "Se guarda si entra sin conflictos y, si no, se conserva. En un bloque, sin `blocks.write`, equivale a `ask`.",
         "keep": "Se conserva, sin preguntar a nadie.",
         "ask": "Se conserva, y la ventana de un bloque pregunta a la persona antes de cerrarse sobre él."
       }

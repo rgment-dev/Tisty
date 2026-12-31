@@ -13,14 +13,16 @@ pub const LONGEST_KIND: usize = 200;
 // Any of them opens the call. Whoever answers looks at the one of that place: `docs.add` for what is not there yet,
 // `blocks.write` for a block and `docs.write` for the rest.
 const WRITES: &[&str] = &["docs.add", "docs.write", "blocks.write"];
+// What is typed in a block is kept for whoever may only show it.
+const HOLDS: &[&str] = &["docs.add", "docs.write", "blocks.write", "ui.blocks"];
 
 pub const FAMILY: Family = Family {
     permissions: &[],
     doors: &[
-        writes("drafts.hold", WRITES).ready(),
-        reads("drafts.get", WRITES).ready(),
+        writes("drafts.hold", HOLDS).ready(),
+        reads("drafts.get", HOLDS).ready(),
         writes("drafts.save", WRITES).ready(),
-        writes("drafts.drop", WRITES).ready(),
+        writes("drafts.drop", HOLDS).ready(),
     ],
 };
 
@@ -81,7 +83,7 @@ fn said<'de, D: Deserializer<'de>, T: Deserialize<'de>>(from: D) -> Result<Optio
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum WhenClosed {
-    /// It is saved when it goes in cleanly, and kept when it does not.
+    /// It is saved when it goes in cleanly, and kept when it does not. Of a block, without blocks.write, it is as ask.
     #[default]
     Save,
     /// It is kept, and nobody is asked.
