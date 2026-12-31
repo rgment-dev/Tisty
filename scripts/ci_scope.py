@@ -463,7 +463,12 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
         _mark(scope, "window")
         return True
 
-    if path in ("app/scripts/core-layers.mjs", "app/scripts/core-layers.test.mjs"):
+    if path in (
+        "app/scripts/core-layers.mjs",
+        "app/scripts/core-layers.test.mjs",
+        "app/scripts/mcp-folders.mjs",
+        "app/scripts/mcp-folders.test.mjs",
+    ):
         _mark(scope, "rust_fmt")
         return True
 
