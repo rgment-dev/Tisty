@@ -5,6 +5,7 @@ use tisty_core::{Paths, State};
 use super::super::super::asked::{how_many, text};
 use super::super::super::chores::seen_task;
 use super::super::super::jsonrpc::mirrored;
+pub(in crate::mcp) use super::super::super::kept::step_words::{set_aside, word_waiting};
 use super::super::super::{Refused, opened};
 use super::SIFTS;
 use tisty_core::api::tasks::mother;
@@ -180,20 +181,6 @@ fn counted(into: &mut Value, count: StepCount) {
     }
     if count.said > 0 {
         into["steps_said"] = json!(count.said);
-    }
-}
-
-pub(in crate::mcp) fn word_waiting(said: usize) -> String {
-    match said {
-        0 => String::new(),
-        said => format!(", {said} said done and waiting on the person"),
-    }
-}
-
-pub(in crate::mcp) fn set_aside(discarded: usize) -> String {
-    match discarded {
-        0 => String::new(),
-        discarded => format!(", {discarded} discarded"),
     }
 }
 
