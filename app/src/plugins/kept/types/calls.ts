@@ -283,7 +283,8 @@ export interface TistyMethods
    * add in the folder of assistants itself, and the person reads it whole before it is written.
    * With no click or key of the person, a plugin with reviews.propose leaves it waiting for them,
    * and the answer names it in review; they read it as it would be when they open it. Permission
-   * `docs.write` (medium) or `docs.add` (medium). Since 1.0.
+   * `docs.write` (medium) or `docs.add` (medium). Part of it needs `reviews.propose` (minimal) too.
+   * Since 1.0.
    */
   "docs.append": { args: DocsAppendArgs; value: DocAgreed };
   /**
@@ -294,7 +295,7 @@ export interface TistyMethods
    * its header asks for, and there on-{computer} stands for this computer. With no click or key of
    * the person, a plugin with reviews.propose leaves it waiting for them, and the answer names it
    * in review; they read it as it would be when they open it. Permission `docs.write` (medium) or
-   * `docs.add` (medium). Since 1.0.
+   * `docs.add` (medium). Part of it needs `reviews.propose` (minimal) too. Since 1.0.
    */
   "docs.create": { args: DocsCreateArgs; value: DocAgreed };
   /**
@@ -425,7 +426,7 @@ export interface TistyMethods
    * undo. With no click or key of the person, a plugin with reviews.propose leaves it waiting for
    * them, and the answer names it in review; they read it as it would be when they open it. A try
    * says nothing of a place that is already taken, only the call itself does. Permission
-   * `docs.organize` (medium). Since 1.1.
+   * `docs.organize` (medium). Part of it needs `reviews.propose` (minimal) too. Since 1.1.
    */
   "docs.setFields": { args: DocsSetFieldsArgs; value: Settled };
   /**
@@ -436,7 +437,8 @@ export interface TistyMethods
    * and who reads it there: then nothing of the call is done before they say yes, and there is no
    * undo. With no click or key of the person, a plugin with reviews.propose leaves it waiting for
    * them, and the answer names it in review; they read it as it would be when they open it.
-   * Permission `docs.organize` (medium). Part of it needs `docs.locked` (medium) too. Since 1.1.
+   * Permission `docs.organize` (medium). Part of it needs `docs.locked` (medium) and
+   * `reviews.propose` (minimal) too. Since 1.1.
    */
   "docs.move": { args: DocsMoveArgs; value: Settled };
   /**
@@ -466,7 +468,7 @@ export interface TistyMethods
    * that keeps the file now. For a file, history.keep is asked for with no folder and when is only
    * now: to keep one each time it changes, call this each time places.changed tells of its folder,
    * which takes files.hear and files.read. Permission `history.keep` (minimal). Part of it needs
-   * `docs.private` (risky) and `mirror.in` (risky) too. Since 1.1.
+   * `history.read` (risky) and `docs.private` (risky) and `mirror.in` (risky) too. Since 1.1.
    */
   "history.keep": { args: HistoryKeepArgs; value: Settled };
   /**
@@ -510,9 +512,9 @@ export interface TistyMethods
    * going back to what it says already is missing for who may not, unless it kept that version and
    * has history.read. A file is written, so it has to be of a place chosen for good to write in it,
    * with mirror.out, or with mirror.obeyed or mirror.runnable when another program obeys it or runs
-   * it. Permission `history.restore` (medium). Part of it needs `docs.private` (risky) and
-   * `mirror.in` (risky) and `mirror.out` (critical) and `mirror.obeyed` (critical) and
-   * `mirror.runnable` (critical) too. Since 1.1.
+   * it. Permission `history.restore` (medium). Part of it needs `history.read` (risky) and
+   * `docs.private` (risky) and `mirror.in` (risky) and `mirror.out` (critical) and `mirror.obeyed`
+   * (critical) and `mirror.runnable` (critical) too. Since 1.1.
    */
   "history.restore": { args: HistoryRestoreArgs; value: Settled };
   /**
@@ -560,7 +562,8 @@ export interface TistyMethods
    * paused, and what waits for the person goes on waiting and is told so. It is told of the
    * plugin's own mirrors, or of the one and the thing it names. One round at a time, and one every
    * two seconds. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
-   * (critical) or `mirror.runnable` (critical). Since 1.1.
+   * (critical) or `mirror.runnable` (critical). Part of it needs `docs.read` (minimal) too. Since
+   * 1.1.
    */
   "mirror.run": { args: MirrorRunArgs; value: MirrorRan };
   /**
@@ -633,7 +636,7 @@ export interface TistyMethods
    * takes it or leaves it, on the computer where it was proposed. It answers done, and nothing
    * waits, when the document says so already. Without docs.read it always answers waiting, so it
    * tells nothing of the document, and one that cannot be taken the person can only leave.
-   * Permission `reviews.propose` (minimal). Since 1.1.
+   * Permission `reviews.propose` (minimal). Part of it needs `docs.read` (minimal) too. Since 1.1.
    */
   "reviews.propose": { args: ReviewsProposeArgs; value: Settled };
   /**

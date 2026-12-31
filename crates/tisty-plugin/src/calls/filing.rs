@@ -20,9 +20,11 @@ pub const FAMILY: Family = Family {
         narrowed(ORGANIZE, Class::Medium, Narrowing::OptionalFolder).ready(),
     ],
     doors: &[
-        writes("docs.setFields", &[ORGANIZE]).ready(),
+        writes("docs.setFields", &[ORGANIZE])
+            .may(&["reviews.propose"])
+            .ready(),
         writes("docs.move", &[ORGANIZE])
-            .may(&["docs.locked"])
+            .may(&["docs.locked", "reviews.propose"])
             .ready(),
         writes("docs.createFolder", &[ORGANIZE]).ready(),
         writes("docs.removeEntries", &[WRITE]).ready(),

@@ -3,6 +3,7 @@ use serde_json::json;
 use super::*;
 use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text, Who};
+use crate::calls::docs::DRAWN_WITHIN_MS;
 use crate::calls::things::Outcome;
 use crate::calls::things::told::{INVALID, NEXT, NO_CLICK};
 
@@ -29,6 +30,7 @@ impl Described for TextsDraw {
         limits: &[
             ("textCharacters", LONGEST_LOOSE as u64),
             ("htmlCharacters", MOST_DRAWN_CHARACTERS as u64),
+            ("timeoutMs", DRAWN_WITHIN_MS),
         ],
         ..NEXT
     };

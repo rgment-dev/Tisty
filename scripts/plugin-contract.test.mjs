@@ -67,8 +67,34 @@ test("a permission only part of a method needs is said apart, in its type and on
   assert.ok(page.includes("| `tasks.write` | English |"));
 });
 
+// Another call needs it, or the plugin holds it for something else: asked for with this call alone, it is still spare.
+const SPOKEN_OF = {
+  "files.add": ["files.attached"],
+  "history.keep": ["files.hear", "files.read"],
+  "history.list": ["docs.read"],
+  "permissions.ask": ["docs.read", "docs.private", "activity.read", "agents.read"],
+  "permissions.check": ["docs.read", "docs.private", "activity.read", "agents.read"],
+  "places.list": ["files.read", "files.pick", "mirror.in", "mirror.out", "mirror.obeyed", "mirror.runnable"],
+};
+
+/** The permissions a text names. One that is also the name of a call is it only where the text says it is held. */
+const permissionsIn = (text, ids, calls) => {
+  const holds = String.raw`\b(?:with|without|has|holds|holding|lacks|needs|takes)\s+(?:none of\s+)?(?:[a-z]+\.[a-z-]+(?:,|\s+and|\s+or|, and|, or)\s+)*`;
+  return ids.filter((id) => new RegExp(`${calls.has(id) ? holds : String.raw`\b`}${id.replace(".", String.raw`\.`)}(?![\\w-])`, "i").test(text));
+};
+
+test("a permission named as a call is told from the call by whether the text says it is held", () => {
+  const [ids, calls] = [["docs.read", "files.read", "reviews.propose"], new Set(["files.read", "reviews.propose"])];
+  const named = (text) => permissionsIn(text, ids, calls);
+  assert.deepEqual(named("Which one, as reviews.propose named it, given as files.read gives it."), []);
+  assert.deepEqual(named("A plugin with reviews.propose leaves it waiting."), ["reviews.propose"]);
+  assert.deepEqual(named("It takes docs.read and files.read."), ["docs.read", "files.read"]);
+  assert.deepEqual(named("As docs.read reaches it."), ["docs.read"]);
+});
+
 test("a call whose words name another permission declares it, so the check of a plugin counts it as used", () => {
   const ids = rules.permissions.map(({ id }) => id);
+  const calls = new Set(contract.methods.map(({ name }) => name));
   const said = (one, seen) => {
     if (typeof one === "string") return [one];
     if (one === null || typeof one !== "object") return [];
@@ -83,7 +109,7 @@ test("a call whose words name another permission declares it, so the check of a 
     const { of, also = [], may = [] } = rest["x-tisty-permissions"];
     const declared = new Set([...of, ...also, ...may].map(({ id }) => id));
     const text = said([summary, description, rest["x-tisty-errors"], rest["x-tisty-args"], result.schema], new Set()).join("\n");
-    const named = ids.filter((id) => new RegExp(`\\b${id.replace(".", "\\.")}\\b`).test(text));
+    const named = permissionsIn(text, ids, calls).filter((id) => !SPOKEN_OF[name]?.includes(id));
     assert.deepEqual(named.filter((id) => !declared.has(id)), [], name);
   }
 });
