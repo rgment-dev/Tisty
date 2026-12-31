@@ -18,10 +18,11 @@ use crate::plugin_lending::{Drawn, opens_window};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::running::bundled::backs_at;
 use crate::plugins::running::open::{Opened, listed, record_now};
+use crate::plugins::running::unsaved;
 use crate::to_window::{ToWindow, wrote_in};
 use crate::viewing::brought;
 use crate::viewing::known_block::{is_doubtful, known_again};
-use crate::viewing::{self, Fenced, Paper, Shown, Views, plugin_unsaved};
+use crate::viewing::{self, Fenced, Paper, Shown, Views};
 use crate::{Answer, Refusal, Session, UNFINISHED, held, unfinished};
 
 pub const WRITE: &str = "blocks.write";
@@ -284,12 +285,12 @@ pub fn plugin_block(
         }
         BlockAsked::Answers => {
             fenced_in(&views, &window)?;
-            plugin_unsaved::answers(&views, window.label());
+            unsaved::answers(&views, window.label());
             Ok(None)
         }
         BlockAsked::Heard { round } => {
             fenced_in(&views, &window)?;
-            plugin_unsaved::heard(&app, window.label(), round, true);
+            unsaved::heard(&app, window.label(), round, true);
             Ok(None)
         }
     }
@@ -558,5 +559,5 @@ pub(crate) fn put_drafted(
 }
 
 #[cfg(test)]
-#[path = "plugin_window_test.rs"]
+#[path = "window_test.rs"]
 mod tests;

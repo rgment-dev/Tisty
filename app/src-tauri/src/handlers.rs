@@ -129,7 +129,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::plugins::updates::plugin_update,
         crate::plugins::running::listing::plugins_listed,
         answers::plugins::plugin_kept,
-        viewing::plugin_setup::plugin_configure,
+        crate::plugins::running::setup::plugin_configure,
         answers::plugins::removing::plugin_remove,
         #[cfg(tisty_flag = "plugin_api_next")]
         answers::plugins::kept::plugin_data,
@@ -326,8 +326,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_sheets::plugin_sheet_choose,
         plugin_sheets::plugin_sheet_told,
         plugin_trees::plugin_trees,
-        viewing::plugin_window::plugin_block,
-        viewing::plugin_window::plugin_block_order,
+        crate::plugins::running::window::plugin_block,
+        crate::plugins::running::window::plugin_block_order,
         plugin_lending::plugin_blocks_lent,
         #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
         crate::plugin_next::talks::opening::plugin_talk_look,

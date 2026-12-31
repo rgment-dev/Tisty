@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::sync::Mutex;
 
 use crate::plugins::kept::record::record_of;
-use crate::viewing::plugin_setup::{self, Changed};
+use crate::plugins::running::setup::{self, Changed};
 use crate::{Answer, Session, held};
 
 /// The sites the person lets that plugin open without asking.
@@ -24,9 +24,9 @@ pub fn plugin_site_withdraw(
     window: tauri::WebviewWindow,
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<()> {
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     let private = held(&session).paths.private();
     crate::plugins::kept::sites::withdraw(&private, &id, &site)?;
-    plugin_setup::tell(&app, window.label(), Changed::of(&id));
+    setup::tell(&app, window.label(), Changed::of(&id));
     Ok(())
 }

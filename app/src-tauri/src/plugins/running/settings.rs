@@ -16,8 +16,8 @@ use crate::plugins::kept::secrets::keep_declared;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::settings::Named;
 use crate::plugins::kept::settings::{held_for, secret_set, set, still_there};
+use crate::plugins::running::setup;
 use crate::to_window::ToWindow;
-use crate::viewing::plugin_setup;
 use crate::{Answer, Refusal, Session, held};
 
 /// Whether what the settings of a plugin say is no longer as it was.
@@ -53,7 +53,7 @@ pub fn plugin_settings(
     session: tauri::State<'_, Mutex<Session>>,
     id: String,
 ) -> Answer<Map<String, Value>> {
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     let (private, settings, named) = {
         let session = held(&session);
         let record = installed(&session.paths.plugins(), &id)?;
@@ -73,7 +73,7 @@ pub fn plugin_setting_lists(
     session: tauri::State<'_, Mutex<Session>>,
     id: String,
 ) -> Answer<Vec<String>> {
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     let session = held(&session);
     let record = installed(&session.paths.plugins(), &id)?;
     Ok(lists_of(&session.state, &record))
@@ -88,7 +88,7 @@ pub fn plugin_setting_set(
     setting: String,
     value: Value,
 ) -> Answer<Map<String, Value>> {
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     let now = {
         let session = held(&session);
         let record = installed(&session.paths.plugins(), &id)?;
@@ -118,7 +118,7 @@ pub fn plugin_secret_set(
     value: Option<String>,
 ) -> Answer<Map<String, Value>> {
     let value = value.map(Zeroizing::new);
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     let (paths, settings, named) = {
         let session = held(&session);
         let record = installed(&session.paths.plugins(), &id)?;

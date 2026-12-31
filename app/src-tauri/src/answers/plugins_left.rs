@@ -13,7 +13,7 @@ use tisty_core::state::State;
 
 use crate::plugin_next::drafts;
 use crate::plugins::kept::synced;
-use crate::viewing::plugin_setup;
+use crate::plugins::running::setup;
 use crate::{Answer, Refusal, Session, held};
 
 /// What outlives a plugin.
@@ -140,7 +140,7 @@ pub fn plugin_staying(
     window: tauri::WebviewWindow,
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<Staying> {
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     let paths = held(&session).paths.clone();
     let record = crate::plugins::kept::record::record_of(&paths.plugins(), &id)?;
     staying(&paths, &synced::whose(&record))

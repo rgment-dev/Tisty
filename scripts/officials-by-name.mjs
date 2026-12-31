@@ -88,7 +88,7 @@ export const ALLOWED = [
   { file: "app/src-tauri/src/plugins/running/open.rs", has: "fences::may_claim(record.provenance, &manifest.api)", why: "Where it came from, told to the window, and needed to claim a block." },
   { file: "app/src-tauri/src/plugin_sheets.rs", has: "official: record.is_official()", why: "Told to the window, which says whose sheet it is for any other." },
   { file: "app/src-tauri/src/plugin_sheets.rs", has: "official: one.official", why: "Told to the window, which says whose sheet it is for any other." },
-  { file: "app/src-tauri/src/viewing/plugin_window.rs", has: "(!self.official).then", why: "Trust: what any other writes in a document says who wrote it." },
+  { file: "app/src-tauri/src/plugins/running/window.rs", has: "(!self.official).then", why: "Trust: what any other writes in a document says who wrote it." },
   { file: "app/src/Quick.tsx", has: "!added.official", why: "Identity: the capture says whose mode it is and where it writes, unless it comes with Tisty." },
   { file: "app/src/Quick.tsx", has: "mode.official)", why: "Identity: the capture says whose mode it is and where it writes, unless it comes with Tisty." },
   { file: "app/src/Quick.tsx", has: "!chosen.official", why: "Identity: the capture says whose mode it is and where it writes, unless it comes with Tisty." },

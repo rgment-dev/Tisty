@@ -21,7 +21,7 @@ use crate::plugins::running::listing::{Row, judged_now, name_of, row_of};
 use crate::plugins::running::looking::{Judged, Looking, Source};
 use crate::plugins::running::open::locales_of;
 use crate::plugins::running::refusals::told;
-use crate::viewing::plugin_setup;
+use crate::plugins::running::setup;
 use crate::{Answer, Refusal, Session, elsewhere, held};
 
 #[path = "plugins_places.rs"]
@@ -302,7 +302,7 @@ pub fn plugin_kept(
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<Kept> {
     use tauri::Manager;
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     let (cache, community) = {
         let now = held(&session);
         (now.paths.plugins(), community_on(&now))

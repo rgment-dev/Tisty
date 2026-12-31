@@ -19,7 +19,7 @@ use crate::plugin_files::covered_as_read;
 use crate::plugin_next::live::moved;
 use crate::plugins::kept::placed::standing::shown as written;
 use crate::plugins::kept::synced::whose;
-use crate::viewing::plugin_setup::{main_or_any_setup, main_or_its_own};
+use crate::plugins::running::setup::{main_or_any_setup, main_or_its_own};
 use crate::{Answer, Refusal, Session};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

@@ -223,7 +223,7 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
     ];
     here.extend(others.iter().map(|word| word.name().to_string()));
     here.push(
-        ToWindow::BlockWritten(crate::viewing::plugin_window::BlockWritten {
+        ToWindow::BlockWritten(crate::plugins::running::window::BlockWritten {
             via: String::new(),
             title: String::new(),
         })
@@ -254,7 +254,7 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
         .to_string(),
     );
     here.push(
-        ToWindow::PluginsChanged(crate::viewing::plugin_setup::Changed::default())
+        ToWindow::PluginsChanged(crate::plugins::running::setup::Changed::default())
             .name()
             .to_string(),
     );

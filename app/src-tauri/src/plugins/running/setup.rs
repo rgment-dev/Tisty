@@ -197,5 +197,5 @@ pub fn plugin_configure(
 }
 
 #[cfg(test)]
-#[path = "plugin_setup_test.rs"]
+#[path = "setup_test.rs"]
 mod tests;

@@ -815,7 +815,7 @@ pub fn plugin_passing_forget(
     place: String,
     session: tauri::State<'_, Mutex<crate::Session>>,
 ) -> Answer<()> {
-    crate::viewing::plugin_setup::main_or_its_own(&window, &id)?;
+    crate::plugins::running::setup::main_or_its_own(&window, &id)?;
     let private = crate::plugins::kept::given_sites::private_of(&session, &id)?;
     passing
         .let_go(&private, (&id, &place), Some(toward))

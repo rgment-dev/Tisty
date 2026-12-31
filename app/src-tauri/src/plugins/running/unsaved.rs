@@ -431,5 +431,5 @@ fn answered<R: Runtime>(app: &AppHandle<R>, label: &str, leaves: bool, silent: b
 }
 
 #[cfg(test)]
-#[path = "plugin_unsaved_test.rs"]
+#[path = "unsaved_test.rs"]
 mod tests;

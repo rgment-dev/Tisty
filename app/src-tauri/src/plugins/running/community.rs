@@ -3,7 +3,7 @@ use std::sync::Mutex;
 use tisty_core::config::COMMUNITY_PLUGINS;
 
 use crate::platform::{Current, PluginFrames};
-use crate::viewing::plugin_setup::{self, Changed};
+use crate::plugins::running::setup::{self, Changed};
 use crate::{Answer, Refusal, Session, held};
 
 #[tauri::command]
@@ -17,7 +17,7 @@ pub fn plugins_community(
     use tauri::Manager;
     let live = app.try_state::<crate::plugins::running::frame::Live>();
     let closed = community_turned(on, &session, &approved, live.as_deref())?;
-    plugin_setup::tell(&app, window.label(), Changed::all());
+    setup::tell(&app, window.label(), Changed::all());
     Ok(closed)
 }
 

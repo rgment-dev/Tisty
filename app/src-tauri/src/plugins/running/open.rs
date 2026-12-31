@@ -525,7 +525,10 @@ pub fn plugins_open(
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_next::drafts::all_begun(&app);
     crate::quick_keys::follow(&app, &captures);
-    crate::viewing::plugin_setup::tell_open(&app, all.iter().map(|(record, _)| record.id.as_str()));
+    crate::plugins::running::setup::tell_open(
+        &app,
+        all.iter().map(|(record, _)| record.id.as_str()),
+    );
     all.into_iter().map(|(_, one)| one).collect()
 }
 

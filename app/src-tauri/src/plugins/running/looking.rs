@@ -25,7 +25,7 @@ use crate::plugins::running::bundled::{backed_by, copy_of};
 use crate::plugins::running::keys::Keyring;
 use crate::plugins::running::news;
 use crate::plugins::running::refusals::code;
-use crate::viewing::plugin_setup;
+use crate::plugins::running::setup;
 use crate::{Answer, Refusal, Session, elsewhere, held};
 
 pub(crate) const MOST_FILES: usize = 2_000;
@@ -467,7 +467,7 @@ pub async fn plugin_look_own(
     looking: tauri::State<'_, Looking>,
 ) -> Answer<Looked> {
     use tauri::Manager;
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     let resources = app
         .path()
         .resource_dir()

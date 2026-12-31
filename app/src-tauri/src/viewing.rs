@@ -11,15 +11,13 @@ use tisty_markdown::diagrams::Held;
 use crate::answers::carrying::Left;
 use crate::answers::papers::{cannot_read, unreadable};
 use crate::platform::{Current, Sight};
+use crate::plugins::running::{unsaved, window};
 use crate::to_window::ToWindow;
 use crate::{Answer, Refusal, Session, held};
 use tisty_core::api::documents::address;
 use tisty_core::api::documents::docs;
 
 pub(crate) mod known_block;
-pub(crate) mod plugin_setup;
-pub(crate) mod plugin_unsaved;
-pub(crate) mod plugin_window;
 
 // How the label of every window of this module begins.
 pub(crate) const VIEWER: &str = "view-";
@@ -93,7 +91,7 @@ pub enum Showing {
         code: bool,
         writable: bool,
     },
-    Block(Box<plugin_window::BlockShown>),
+    Block(Box<window::BlockShown>),
     Plugin {
         id: String,
         permission: Option<String>,
@@ -108,22 +106,22 @@ struct Imported {
 
 #[derive(Default)]
 pub struct Views {
-    shown: Mutex<HashMap<String, Shown>>,
+    pub(crate) shown: Mutex<HashMap<String, Shown>>,
     kept: Mutex<HashMap<PathBuf, Imported>>,
     importing: Mutex<()>,
-    made: AtomicU64,
+    pub(crate) made: AtomicU64,
     pub(crate) ready: std::sync::atomic::AtomicBool,
     pub(crate) early: Mutex<Vec<PathBuf>>,
     calendars: Mutex<Vec<PathBuf>>,
     task_owed: Mutex<Option<String>>,
     unsaved: Mutex<std::collections::HashSet<String>>,
-    asking: Mutex<HashMap<String, plugin_unsaved::Leaving>>,
-    last_words: Mutex<HashMap<String, plugin_unsaved::LastWords>>,
+    pub(crate) asking: Mutex<HashMap<String, unsaved::Leaving>>,
+    pub(crate) last_words: Mutex<HashMap<String, unsaved::LastWords>>,
     pub(crate) waiting_pieces: Mutex<HashMap<String, Vec<String>>>,
     edits_owed: Mutex<Vec<String>>,
     docs_owed: Mutex<Vec<String>>,
     docs_opening: Mutex<()>,
-    setups_opening: Mutex<()>,
+    pub(crate) setups_opening: Mutex<()>,
     links_owed: Mutex<Vec<url::Url>>,
     links_arriving: Mutex<LinksArriving>,
     link_asking: Mutex<Option<LinkAsking>>,
@@ -756,7 +754,7 @@ pub(crate) fn open(app: &AppHandle, shown: Shown) {
             let named = label.clone();
             window.on_window_event(move |event| {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event
-                    && plugin_unsaved::holds_back(&gone, &named, plugin_unsaved::Leaving::Window)
+                    && unsaved::holds_back(&gone, &named, unsaved::Leaving::Window)
                 {
                     api.prevent_close();
                 }
@@ -768,7 +766,7 @@ pub(crate) fn open(app: &AppHandle, shown: Shown) {
                     held.remove(&named);
                 }
                 mark_unsaved(&views, &named, false);
-                let awaited = plugin_unsaved::forgotten(&views, &named);
+                let awaited = unsaved::forgotten(&views, &named);
                 gone.state::<crate::plugin_items::Items>().closed(&named);
                 #[cfg(tisty_flag = "plugin_api_next")]
                 gone.state::<crate::plugins::kept::placed::asked::Placing>()
@@ -862,7 +860,7 @@ pub(crate) fn mark_unsaved(views: &Views, label: &str, unsaved: bool) {
     }
 }
 
-fn is_unsaved(views: &Views, label: &str) -> bool {
+pub(crate) fn is_unsaved(views: &Views, label: &str) -> bool {
     views.unsaved.lock().is_ok_and(|held| held.contains(label))
 }
 
@@ -912,7 +910,7 @@ pub async fn view_shown(app: AppHandle, window: tauri::WebviewWindow) -> Answer<
             code,
             writable: place.is_some(),
         },
-        Shown::Block(fenced) => Showing::Block(Box::new(plugin_window::showing(&app, fenced)?)),
+        Shown::Block(fenced) => Showing::Block(Box::new(window::showing(&app, fenced)?)),
         Shown::Plugin { id, permission, .. } => Showing::Plugin { id, permission },
     })
 }

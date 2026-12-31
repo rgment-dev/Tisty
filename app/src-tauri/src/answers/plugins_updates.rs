@@ -12,8 +12,8 @@ use crate::plugins::running::keys::Keyring;
 use crate::plugins::running::looking::{Judged, Looked, Looking};
 use crate::plugins::running::news::weighed;
 use crate::plugins::running::refusals::told;
+use crate::plugins::running::setup;
 use crate::plugins::running::swap;
-use crate::viewing::plugin_setup;
 use crate::{Answer, Refusal, Session, elsewhere, held};
 
 // Worked out again from the record as it is now: what the person changed since they were asked holds.
@@ -84,7 +84,7 @@ pub async fn plugin_update(
         .filter(|kept| kept.admission.print() == print && kept.replaces.is_some())
         .ok_or_else(|| Refusal::of("lookAgain"))?;
     let id = judged.admission.manifest().id.clone();
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     let within = app.clone();
     let (done, judged) = elsewhere(move || {
         let session = within.state::<Mutex<Session>>();
@@ -100,7 +100,7 @@ pub async fn plugin_update(
         looking.give_back(judged);
         return Err(refusal);
     }
-    plugin_setup::tell_replaced(&app, window.label(), &id);
+    setup::tell_replaced(&app, window.label(), &id);
     Ok(())
 }
 

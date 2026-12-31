@@ -47,7 +47,7 @@ pub(crate) fn parting<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     use tauri::Manager;
 
     crate::unfiled::leaves();
-    if crate::viewing::plugin_unsaved::any_holds_back(app) {
+    if crate::plugins::running::unsaved::any_holds_back(app) {
         return;
     }
     if app

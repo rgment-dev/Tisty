@@ -8,8 +8,8 @@ use tisty_plugin::record::Installed;
 
 use crate::plugins::kept::record::record_of;
 use crate::plugins::kept::synced::{by_hand, whose};
+use crate::plugins::running::setup::{self, Changed};
 use crate::session::caught_up;
-use crate::viewing::plugin_setup::{self, Changed};
 use crate::{Answer, Refusal, Session, held};
 
 #[derive(Debug, Default, Serialize, PartialEq, Eq)]
@@ -90,7 +90,7 @@ pub fn plugin_data(
     window: tauri::WebviewWindow,
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<DataKept> {
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     caught_up(&session)?;
     let now = held(&session);
     let record = record_of(&now.paths.plugins(), &id)?;
@@ -106,7 +106,7 @@ pub fn plugin_data_clear(
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<()> {
     use tauri::Manager;
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     caught_up(&session)?;
     let mut now = held(&session);
     let record = record_of(&now.paths.plugins(), &id)?;
@@ -123,7 +123,7 @@ pub fn plugin_data_clear(
         tisty_plugin::watching::STORE,
         Some(&id),
     );
-    plugin_setup::tell(window.app_handle(), window.label(), Changed::of(&id));
+    setup::tell(window.app_handle(), window.label(), Changed::of(&id));
     Ok(())
 }
 

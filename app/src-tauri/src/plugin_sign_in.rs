@@ -396,13 +396,13 @@ pub fn plugin_account_forget(
     name: String,
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<()> {
-    crate::viewing::plugin_setup::main_or_its_own(&window, &id)?;
+    crate::plugins::running::setup::main_or_its_own(&window, &id)?;
     let private = crate::plugins::kept::given_sites::private_of(&session, &id)?;
     accounts::let_go(&private, &id, &name).map_err(|_| Refusal::of("unwritable"))?;
-    crate::viewing::plugin_setup::tell(
+    crate::plugins::running::setup::tell(
         &app,
         window.label(),
-        crate::viewing::plugin_setup::Changed::of(&id),
+        crate::plugins::running::setup::Changed::of(&id),
     );
     Ok(())
 }

@@ -418,7 +418,7 @@ pub fn plugin_mirrors_kept(
     id: String,
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<Vec<KeptMirror>> {
-    crate::viewing::plugin_setup::main_or_its_own(&window, &id)?;
+    crate::plugins::running::setup::main_or_its_own(&window, &id)?;
     told(&session, &id)
 }
 
@@ -470,7 +470,7 @@ pub fn plugin_mirror_pause(
     paused: bool,
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<bool> {
-    crate::viewing::plugin_setup::main_or_its_own(&window, &id)?;
+    crate::plugins::running::setup::main_or_its_own(&window, &id)?;
     let record = record_of(&session, &id)?;
     crate::session::caught_up(&session).map_err(|_| Refusal::of("unwritable"))?;
     let so = says_so(&session, &record, what, paused)?;
