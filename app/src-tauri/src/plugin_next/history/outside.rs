@@ -1,10 +1,11 @@
-//! A file of a place the person chose, as something with versions. It takes what reading it takes.
+//! A file of a place the person chose, as something with versions. What it says now takes what reading it takes.
 
+use std::cell::LazyCell;
 use std::path::{Path, PathBuf};
 
 use tisty_core::api::sharing::veiled::{Stopped, VeilKey, unnumbered};
 use tisty_core::api::syncing::linked::{self, Origin};
-use tisty_plugin::bridge::holds;
+use tisty_plugin::bridge::{holds, holds_whole};
 use tisty_plugin::calls::files::PlaceUse;
 use tisty_plugin::calls::things::{Inside, Thing};
 use tisty_plugin::calls::{Cause, Fault, Refused};
@@ -12,8 +13,8 @@ use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::placed::{Placed, Places};
 use tisty_plugin::record::Installed;
 
-use super::Told;
 use super::filed::{Coming, Filed};
+use super::{DOCS, READ, RESTORE, Told};
 use crate::plugin_bridge::lacks;
 use crate::plugin_files;
 use crate::plugins::kept::placed;
@@ -43,8 +44,8 @@ pub(super) fn named(of: &Thing) -> Option<Named<'_>> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Wants {
-    /// What Tisty kept of it, which only a place chosen for good has.
-    Copies,
+    /// What Tisty kept of it, which only a place chosen for good has, with that permission of the history.
+    Copies(&'static str),
     /// What it says now, as any reading of it.
     Now,
 }
@@ -52,7 +53,7 @@ pub(super) enum Wants {
 /// Which of the copies of a file a plugin is told of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Which {
-    /// But for those that came from a document it may not see so.
+    /// But for those that came from a document whose history it may not see so.
     OfDocs,
     /// The same, and only of a file that a mirror of its own keeps.
     OfItsMirrors,
@@ -73,8 +74,8 @@ pub(super) struct Outside<'a> {
     pub record: &'a Installed,
     pub for_once: &'a dyn Fn() -> Places,
     pub stopped: &'a dyn Fn() -> bool,
-    /// Whether a document is one it may see so, or none when it is nowhere any more.
-    pub reads: &'a dyn Fn(&str) -> Option<bool>,
+    /// Whether that permission reaches a document, or none when it is nowhere any more.
+    pub reaches: &'a dyn Fn(&str, &str) -> Option<bool>,
     /// The documents its own mirrors keep in a file of that place.
     pub keeps: &'a dyn Fn(&str, &Path) -> Vec<String>,
 }
@@ -100,7 +101,7 @@ impl Outside<'_> {
         version: &str,
         over: Option<&str>,
     ) -> Result<Coming, Fault> {
-        self.found(named, Wants::Copies, |found| {
+        self.found(named, Wants::Copies(RESTORE), |found| {
             let at = found.file.at;
             self.may_write(found.place, at)?;
             let coming = found.file.returning(version)?;
@@ -146,17 +147,22 @@ impl Outside<'_> {
         look: impl FnOnce(&Found<'_>) -> Result<T, Fault>,
     ) -> Result<T, Fault> {
         let (private, record) = (self.private, self.record);
+        let permission = match wants {
+            Wants::Copies(permission) if !holds(record, permission) => {
+                return Err(lacks::of(record, permission).into());
+            }
+            Wants::Copies(permission) => Some(permission),
+            Wants::Now => None,
+        };
         let lasting = |one| placed::chosen_for(private, record, &[one], named.place);
         let given = || match wants {
-            Wants::Copies => match lasting(PlaceUse::Read) {
-                Ok(place) => Ok((place, Which::OfDocs)),
+            Wants::Copies(_) => match placed::lasting(private, &record.id)?.get(named.place) {
+                // The person chose it to be read or written, and the history asks for nothing else.
+                Some(place) if place.uses.iter().any(|one| *one != PlaceUse::In) => {
+                    Ok((place.clone(), Which::OfDocs))
+                }
                 // A mirror that brings what a file says already shows it.
-                Err(why) => lasting(PlaceUse::In)
-                    .map(|place| (place, Which::OfItsMirrors))
-                    .map_err(|other| match holds(record, "files.read") {
-                        false if holds(record, "mirror.in") => other,
-                        _ => why,
-                    }),
+                _ => lasting(PlaceUse::In).map(|place| (place, Which::OfItsMirrors)),
             },
             Wants::Now => placed::to_read_among(private, record, &(self.for_once)(), named.place)
                 .map(|place| (place, Which::OfDocs)),
@@ -181,15 +187,24 @@ impl Outside<'_> {
                 true => Ok(one.judged()?),
                 false => Err(Refused::Changed.into()),
             };
-            let kept = || {
-                let docs = (self.keeps)(named.place, &at);
-                docs.iter().any(|doc| (self.reads)(doc) == Some(true))
-            };
-            // Every copy was once what that file said, so who may know what it says is told of the ones of nobody knows whom.
-            let told = wants == Wants::Copies && (which == &Which::OfDocs || kept());
+            let reaches =
+                |doc: &str| permission.map_or(Some(false), |one| (self.reaches)(one, doc));
+            let brought = LazyCell::new(|| {
+                lasting(PlaceUse::In).is_ok()
+                    && (self.keeps)(named.place, &at)
+                        .iter()
+                        .any(|doc| reaches(doc) == Some(true))
+            });
+            let reads = lasting(PlaceUse::Read).is_ok();
+            // Every copy was once what that file said, so who may know what it says is told of those of a document that is
+            // nowhere any more, which may have been one kept apart.
+            let of_the_gone = permission.is_some() && (reads || *brought);
+            let of_nobody = of_the_gone || permission.is_some_and(|one| self.unbound(one));
+            let told = which == &Which::OfDocs || *brought;
             let given = |from: &Origin| {
-                let mut docs = from.iter().flatten();
-                told && docs.all(|doc| (self.reads)(doc).unwrap_or(true))
+                let docs: Vec<_> = from.iter().flatten().collect();
+                told && (of_nobody || !docs.is_empty())
+                    && docs.iter().all(|doc| reaches(doc).unwrap_or(of_the_gone))
             };
             let file = Filed {
                 home: self.mirrors,
@@ -197,6 +212,7 @@ impl Outside<'_> {
                 place: named.place,
                 file: named.file,
                 given: &given,
+                knows: reads || self.unbound(READ) || *brought,
                 called: &called,
                 away: one.away(),
                 words: &words,
@@ -209,6 +225,12 @@ impl Outside<'_> {
                 still: &still,
             })
         })?
+    }
+
+    /// Whether nothing holds that permission to a folder, nor the reading of documents that goes with it.
+    fn unbound(&self, permission: &str) -> bool {
+        holds_whole(self.record, permission)
+            && (!holds(self.record, DOCS) || holds_whole(self.record, DOCS))
     }
 
     /// The path as whoever wrote there said it, which may have other capitals where the system tells none apart.

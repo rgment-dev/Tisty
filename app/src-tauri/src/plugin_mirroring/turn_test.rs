@@ -715,12 +715,8 @@ fn the_history_gives_who_brings_a_file_what_a_round_wrote_over() {
     let says: Vec<_> = all.iter().map(says).collect();
     assert_eq!(says, ["# One\n\nSecond.\n", "# One\n\nFirst.\n"]);
 
-    let blind = past(&["history.read", "mirror.in"], "history.list", of).unwrap();
-    assert_eq!(
-        blind["items"],
-        json!([]),
-        "it may read none of its documents"
-    );
+    let alone = past(&["history.read", "mirror.in"], "history.list", of).unwrap();
+    assert_eq!(alone["items"], said["items"], "docs.read adds nothing");
 }
 
 #[test]

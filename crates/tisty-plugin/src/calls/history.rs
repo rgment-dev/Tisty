@@ -20,19 +20,20 @@ pub const FAMILY: Family = Family {
     ],
     doors: &[
         writes("history.keep", &[KEEP])
-            .may(&[READ, "docs.read", "files.read", "mirror.in"])
+            .may(&["docs.private", "mirror.in"])
             .ready(),
         reads("history.list", &[READ])
-            .may(&["docs.read", "files.read", "mirror.in"])
+            .may(&["docs.private", "mirror.in"])
             .ready(),
         asks("history.get", &[READ])
-            .may(&["docs.read", "files.read", "mirror.in"])
+            .may(&["docs.private", "mirror.in"])
             .gives()
             .ready(),
         asks("history.compare", &[])
             .may(&[
                 READ,
                 "docs.read",
+                "docs.private",
                 "files.read",
                 "mirror.in",
                 "reviews.propose",
@@ -42,9 +43,7 @@ pub const FAMILY: Family = Family {
             .ready(),
         asks("history.restore", &[RESTORE])
             .may(&[
-                READ,
-                "docs.read",
-                "files.read",
+                "docs.private",
                 "mirror.in",
                 "mirror.out",
                 "mirror.obeyed",
@@ -61,7 +60,7 @@ pub const FAMILY: Family = Family {
 pub enum KeepWhen {
     /// Now, and no more.
     Now,
-    /// Each time it changes, from now on.
+    /// Each time the document changes, from now on. Not for a file: keep one now each time places.changed tells of its folder.
     Always,
     /// No longer each time it changes. The versions already kept stay.
     Never,
