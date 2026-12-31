@@ -17,7 +17,8 @@ use tisty_core::api::sharing::veiled::{
 use tisty_core::api::syncing::{holes, linked};
 use tisty_core::api::tasks::ics;
 use tisty_plugin::calls::files::{
-    FileContent, FileEvent, FileForm, FileRead, FilesList, FilesRead, PlaceKind, PlaceState,
+    FileContent, FileEvent, FileForm, FileRead, FilesList, FilesRead, MOST_LISTED, PlaceKind,
+    PlaceState,
 };
 use tisty_plugin::calls::scripts::SCRIPTS_AT_MOST;
 use tisty_plugin::calls::things::{Inside, LONGEST_PATH, Thing};
@@ -42,7 +43,6 @@ mod wording;
 
 pub use adding::{Added, add};
 
-const MOST_LISTED: usize = 500;
 /// How much one call goes through before it hands back what it has, with where to go on.
 const MOST_LOOKED: usize = 20_000;
 const DEEPEST: usize = 32;
