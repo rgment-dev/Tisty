@@ -476,15 +476,16 @@ export interface TistyMethods
    * sides, puts them together and asks the person only for what clashes. All the mirrors are kept,
    * or none, after one question that says both sides, the way and how many files. Outwards, only
    * what the person wrote goes by itself: the rest waits for their yes, unless they loosened it for
-   * that mirror. A document left with no words empties no file, and a file left with none empties
-   * no document. When a field or the title changes, the document goes to its new file and the old
-   * one is taken away, with a copy kept. Inwards it needs mirror.in, outwards mirror.out,
-   * mirror.obeyed too for texts another program reads and obeys, and mirror.runnable for what it
-   * runs and its settings. Tisty tells those by where each file ends up, every time it writes. It
-   * cannot know them all, so the question always shows the files. Permission `mirror.in` (risky) or
-   * `mirror.out` (critical) or `mirror.obeyed` (critical) or `mirror.runnable` (critical). Part of
-   * it needs `secrets.pass` (critical) and `docs.read` (minimal) and `files.read` (risky) too.
-   * Since 1.1.
+   * that mirror. Of a piece only its own words change: what was there and is not the mirror's is
+   * never written over, and once the piece goes all the rest stays. A document left with no words
+   * empties no file, and a file left with none empties no document. When a field or the title
+   * changes, the document goes to its new file and the old one is taken away, with a copy kept.
+   * Inwards it needs mirror.in, outwards mirror.out, mirror.obeyed too for texts another program
+   * reads and obeys, and mirror.runnable for what it runs and its settings. Tisty tells those by
+   * where each file ends up, every time it writes. It cannot know them all, so the question always
+   * shows the files. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
+   * (critical) or `mirror.runnable` (critical). Part of it needs `secrets.pass` (critical) and
+   * `docs.read` (minimal) and `files.read` (risky) too. Since 1.1.
    */
   "mirror.set": { args: MirrorSetArgs; value: MirrorsSet };
   /**

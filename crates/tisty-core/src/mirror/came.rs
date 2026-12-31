@@ -203,6 +203,7 @@ pub(super) fn meant(book: &Book, one: &Thing, comes: Comes<'_>) -> Meant {
         here: Some(here),
         there,
         lost: false,
+        against: None,
     }
 }
 

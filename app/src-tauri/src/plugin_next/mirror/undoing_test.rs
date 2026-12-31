@@ -3,6 +3,7 @@ use tisty_core::api::syncing::mirror::named as mirror_of;
 
 use super::super::here::tests::{EVERY, Room, holding, of_docs};
 use super::*;
+use crate::held;
 
 struct Desk {
     room: Room,

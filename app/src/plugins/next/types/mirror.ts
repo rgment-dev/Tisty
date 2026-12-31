@@ -25,11 +25,6 @@ export interface MirrorListArgs {
   readonly mirror?: string;
   /** One thing, or a folder for all in it. Left out, all. */
   readonly of?: Thing;
-  /**
-   * Whether to tell too the files of its places that no mirror keeps. It needs mirror.in and
-   * files.read.
-   */
-  readonly unjoined?: boolean;
 }
 
 export interface MirrorPauseArgs {
@@ -169,8 +164,6 @@ export interface MirrorCard {
   readonly may: readonly MirrorMay[];
   /** The name of the mirror. */
   readonly mirror: string;
-  /** Whether it is a file no mirror keeps that came since the last time they were asked for. */
-  readonly new: boolean;
   /**
    * What it keeps. Null when it is only outside, when the mirror has nothing to keep yet, and when
    * it chooses by what they say and the plugin has no docs.read. Those two have no ends either.
@@ -265,16 +258,12 @@ export type MirrorFrom =
        * own data only goes out: words as they are, anything else as JSON.
        */
       readonly things: readonly Thing[];
-      /** Whether they all go in one file, one after another. Only outwards. */
-      readonly joined?: boolean;
       readonly every?: never;
     }
   /** Whatever meets a filter. */
   | {
       /** The filter. One that looks at types, at tags or at what a header says needs docs.read. */
       readonly every: Filter;
-      /** Whether they all go in one file, one after another. Only outwards. */
-      readonly joined?: boolean;
       readonly things?: never;
     };
 
@@ -336,8 +325,6 @@ export type MirrorState =
   | "shared"
   /** Its document goes to another file now, or left the mirror, and this one stayed. */
   | "behind"
-  /** It is in the place and no mirror keeps it. */
-  | "unjoined"
   /** Its place is not here now, as a disk that is away. */
   | "no-place"
   /** The person has yet to say where its place is on this computer, or to choose it again. */
@@ -366,7 +353,10 @@ export interface MirrorTo {
    * have one run something: nothing in a header that runs one, and no !`command`.
    */
   readonly head?: string;
-  /** The piece of that file, when it is not all of it. */
+  /**
+   * The piece of that file, when it is not all of it. Only outwards, and with no head. Each
+   * document has an item of its own in a list, and any other piece is of one alone.
+   */
   readonly part?: FilePart;
   /**
    * The file in it. It may name {title}, {id}, the parts the filter took and any field, as
