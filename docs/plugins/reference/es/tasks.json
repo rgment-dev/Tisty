@@ -103,6 +103,10 @@
           "since": "1.1.0",
           "said": "El archivo o su lugar cambió mientras se leía."
         }
+      },
+      "waits": {
+        "since": "1.1.0",
+        "said": "El tiempo para que el sitio responda, o `waitSeconds`, desde que la solicitud sale. Lo que tarde la persona en permitirla no cuenta."
       }
     },
     "notices.show": {
@@ -134,12 +138,22 @@
       ],
       "params": {
         "method": "Nombre de la llamada que el plugin quiere usar, como `tasks.create`.",
-        "path": "Solo para las llamadas `linked.*`: un archivo de `items` o un nombre de `barred`, como los devuelve `linked.list`. Si se omite, basta con que una de las ubicaciones autorizadas sea accesible."
+        "path": "Solo para las llamadas `linked.*`: un archivo de `items` o un nombre de `barred`, como los devuelve `linked.list`. Si se omite, basta con que una de las ubicaciones autorizadas sea accesible.",
+        "reach": {
+          "since": "1.1.0",
+          "said": "Cuál, cuando el manifiesto pide el mismo permiso más de una vez: un solo campo, como lo acota el manifiesto, o `{}` para el que no acota. Si se omite, basta con cualquiera."
+        }
       },
       "errors": {
         "denied": "La persona no hizo clic ni presionó una tecla en el último segundo, y no hay un comando del plugin en ejecución.",
         "unknown": "La llamada indicada en `method` no existe, o esta página no puede usarla.",
-        "invalid": "`method` o `path` son demasiado largos o no son texto, o la ruta no empieza en una carpeta que Tisty reconozca.",
+        "invalid": {
+          "said": "`method` o `path` son demasiado largos o no son texto, o la ruta no empieza en una carpeta que Tisty reconozca.",
+          "later": {
+            "since": "1.1.0",
+            "said": "`method` o `path` son demasiado largos o no son texto, la ruta no empieza en una carpeta que Tisty reconozca, o `reach` tiene más de un campo."
+          }
+        },
         "unapproved": "La persona no ha autorizado el archivo indicado en `path`."
       }
     },
@@ -159,11 +173,21 @@
       ],
       "params": {
         "method": "Nombre de la llamada que se comprueba, como `tasks.create`.",
-        "path": "Solo para las llamadas `linked.*`: un archivo de `items` o un nombre de `barred`, como los devuelve `linked.list`. Si se omite, basta con que una de las ubicaciones autorizadas sea accesible."
+        "path": "Solo para las llamadas `linked.*`: un archivo de `items` o un nombre de `barred`, como los devuelve `linked.list`. Si se omite, basta con que una de las ubicaciones autorizadas sea accesible.",
+        "reach": {
+          "since": "1.1.0",
+          "said": "Cuál, cuando el manifiesto pide el mismo permiso más de una vez: un solo campo, como lo acota el manifiesto, o `{}` para el que no acota. Si se omite, basta con cualquiera."
+        }
       },
       "errors": {
         "unknown": "La llamada indicada en `method` no existe, o esta página no puede usarla.",
-        "invalid": "`method` o `path` son demasiado largos o no son texto, o la ruta no empieza en una carpeta que Tisty reconozca.",
+        "invalid": {
+          "said": "`method` o `path` son demasiado largos o no son texto, o la ruta no empieza en una carpeta que Tisty reconozca.",
+          "later": {
+            "since": "1.1.0",
+            "said": "`method` o `path` son demasiado largos o no son texto, la ruta no empieza en una carpeta que Tisty reconozca, o `reach` tiene más de un campo."
+          }
+        },
         "unapproved": "La persona no ha autorizado el archivo indicado en `path`."
       }
     },
@@ -193,20 +217,78 @@
         "La persona ve el script completo y decide cada vez. Tisty no guarda la autorización para la siguiente ejecución.",
         "Requiere un clic o una tecla en la página que llama, en el último segundo, o un comando del plugin en ejecución.",
         "Si la persona rechaza un script, Tisty no vuelve a preguntar por ese mismo. Tras tres rechazos seguidos, no pregunta por ninguno. Las dos cosas duran hasta que la persona ejecute un comando del plugin o Tisty se vuelva a abrir. En ambos casos la respuesta es `declined`.",
-        "El script se ejecuta en una carpeta propia y vacía, sin datos de entrada. La salida estándar no se conserva: para devolver un texto, escríbelo en la salida de error.",
-        "Cuando el script termina, o se cierran el plugin o Tisty, también terminan los procesos que inició, excepto los que se separan de él a propósito."
+        {
+          "said": "El script se ejecuta en una carpeta propia y vacía, sin datos de entrada. La salida estándar no se conserva: para devolver un texto, escríbelo en la salida de error.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Sin `place`, el script se ejecuta en una carpeta propia y vacía. Lee solo lo que le des en `input`, y su salida estándar vuelve solo con `output`. La persona ve todo esto antes de aceptar."
+          }
+        },
+        "Cuando el script termina, o se cierran el plugin o Tisty, también terminan los procesos que inició, excepto los que se separan de él a propósito.",
+        {
+          "since": "1.1.0",
+          "said": "Las líneas de la salida que contienen una contraseña o una clave que Tisty reconoce llegan tapadas, y `veiled` las cuenta. Si alguna no se puede tapar, esa salida llega vacía entera."
+        }
       ],
       "params": {
         "name": "Nombre del archivo del script. La extensión define el programa que lo ejecuta: `.ps1`, `.sh`, `.py` o `.js`.",
         "script": "Contenido completo del script. Máximo 64 KB en UTF-8. La persona lo lee antes de aceptar.",
-        "timeoutMs": "Tiempo máximo de ejecución, en milisegundos: de 1000 a 600 000. Si se omite, es 60 000."
+        "timeoutMs": "Tiempo máximo de ejecución, en milisegundos: de 1000 a 600 000. Si se omite, es 60 000.",
+        "input": {
+          "since": "1.1.0",
+          "said": "Lo que el script lee de su entrada estándar. Máximo 1 MB en UTF-8, aunque la llamada completa también tiene que caber en un mensaje de hasta 1 000 000 de caracteres. La persona puede verlo antes de aceptar. Si se omite, no lee nada."
+        },
+        "output": {
+          "since": "1.1.0",
+          "said": "Con `true`, lo que escribe en su salida estándar vuelve al plugin. A la persona se le avisa de que el plugin lo leerá."
+        },
+        "place": {
+          "since": "1.1.0",
+          "said": "Una carpeta que la persona dio de forma permanente, como la nombra `places.list`, para que el script trabaje en ella. Puede escribir ahí, sin importar para qué se dio la carpeta. Si está dentro de una distribución de Linux de WSL, el script se ejecuta en ella y necesita `platform.wsl`."
+        }
       },
       "errors": {
-        "denied": "Falta el permiso, o la llamada no viene de un clic, una tecla o un comando de la persona.",
+        "denied": {
+          "said": "Falta el permiso, o la llamada no viene de un clic, una tecla o un comando de la persona.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Falta el permiso, incluido `platform.wsl` para una carpeta de WSL, o la llamada no viene de un clic, una tecla o un comando de la persona."
+          }
+        },
         "invalid": "El nombre no es válido para un script, el script está vacío o el tiempo está fuera de los límites.",
-        "missing": "El equipo no tiene un programa que ejecute ese tipo de script. Se comprueba antes de preguntar a la persona.",
-        "too-big": "El script supera los 64 KB.",
-        "unfit": "El script contiene una contraseña o una clave que Tisty reconoce, o saltos de línea que la persona no vería al leerlo."
+        "missing": {
+          "said": "El equipo no tiene un programa que ejecute ese tipo de script. Se comprueba antes de preguntar a la persona.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El equipo no tiene un programa que ejecute ese tipo de script, o la carpeta de `place` no existe o no se dio. Se comprueba antes de preguntar a la persona, y la carpeta otra vez después de que acepte."
+          }
+        },
+        "too-big": {
+          "said": "El script supera los 64 KB.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El script supera los 64 KB, o `input` supera 1 MB."
+          }
+        },
+        "unfit": {
+          "said": "El script contiene una contraseña o una clave que Tisty reconoce, o saltos de línea que la persona no vería al leerlo.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El script contiene una contraseña o una clave que Tisty reconoce, o saltos de línea que la persona no vería al leerlo; o `place` no es una carpeta, o ahí no hay un programa para ese tipo de script."
+          }
+        },
+        "barred": {
+          "since": "1.1.0",
+          "said": "El sistema no deja que Tisty entre en la carpeta de `place`."
+        },
+        "changed": {
+          "since": "1.1.0",
+          "said": "La carpeta de `place` ahora lleva a otro sitio."
+        },
+        "not-running": {
+          "since": "1.1.0",
+          "said": "La carpeta de `place` está en una distribución de Linux que no está en ejecución."
+        }
       }
     },
     "settings.changed": {
@@ -233,31 +315,109 @@
     "store.get": {
       "does": "Lee un dato guardado por el plugin.",
       "notes": [
-        "Cada plugin accede solo a sus propios datos. Se guardan en este equipo y se borran al eliminar el plugin."
+        {
+          "said": "Cada plugin accede solo a sus propios datos. Se guardan en este equipo y se borran al eliminar el plugin.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Cada plugin accede solo a sus propios datos. Se quedan en este equipo, salvo que se guarden con `sync`. Al eliminar el plugin se borra lo de este equipo; lo que va a los demás equipos se borra solo si la persona elige borrarlo en todos."
+          }
+        }
       ],
       "params": {
-        "key": "Nombre con el que se guardó el dato."
+        "key": "Nombre con el que se guardó el dato.",
+        "of": {
+          "since": "1.1.0",
+          "said": "De qué cuelga el dato: una tarea, un documento, una de sus entradas o una carpeta que el plugin puede leer. Si se omite, no cuelga de nada."
+        }
       },
       "errors": {
-        "denied": "El plugin no tiene el permiso `store.own`.",
-        "invalid": "El nombre falta o no es válido."
+        "denied": {
+          "said": "El plugin no tiene el permiso `store.own`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El plugin no tiene `store.own` ni `store.synced`."
+          }
+        },
+        "invalid": {
+          "said": "El nombre falta o no es válido.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El nombre falta o no es válido, o `of` no es una tarea, un documento, una entrada ni una carpeta."
+          }
+        },
+        "missing": {
+          "since": "1.1.0",
+          "said": "Lo que nombra `of` no existe o está fuera del alcance del plugin, como un documento en la papelera."
+        }
       }
     },
     "store.set": {
       "does": "Guarda un dato del plugin y reemplaza el que tenía el mismo nombre.",
       "notes": [
-        "Los datos no se sincronizan con los demás equipos de la persona. El plugin debe funcionar aunque no encuentre nada guardado.",
-        "Un plugin puede guardar hasta 1000 nombres y 1 MB en total."
+        {
+          "said": "Los datos no se sincronizan con los demás equipos de la persona. El plugin debe funcionar aunque no encuentre nada guardado.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Un dato se queda en este equipo, salvo que se guarde con `sync: true`, que requiere `store.synced` y lo lleva a los demás equipos de la persona. El plugin debe funcionar aunque no encuentre nada guardado."
+          }
+        },
+        {
+          "said": "Un plugin puede guardar hasta 1000 nombres y 1 MB en total.",
+          "later": {
+            "since": "1.1.0",
+            "said": "En este equipo, un plugin puede guardar hasta 1000 nombres y 1 MB en datos que no cuelgan de nada. Los sincronizados y los que cuelgan de algo tienen sus propios límites."
+          }
+        },
+        {
+          "since": "1.1.0",
+          "said": "El mismo nombre con distinto `of` es otro dato. Cuando la tarea, el documento o la carpeta se borra definitivamente, sus datos se van con ella; borrar una entrada no los borra."
+        }
       ],
       "params": {
         "key": "Nombre del dato, que elige el plugin. Máximo 128 caracteres, sin caracteres de control. No es una ruta de archivo.",
-        "value": "Cualquier valor JSON. Máximo 64 KB una vez escrito."
+        "value": "Cualquier valor JSON. Máximo 64 KB una vez escrito.",
+        "of": {
+          "since": "1.1.0",
+          "said": "De qué cuelga el dato: una tarea, un documento, una de sus entradas o una carpeta que el plugin puede leer. Si se omite, no cuelga de nada."
+        },
+        "sync": {
+          "since": "1.1.0",
+          "said": "Si va a los demás equipos de la persona. `true` requiere `store.synced`; `false` lo deja solo en este y, si el plugin tiene `store.synced`, lo quita de los demás. Si se omite, se queda donde estaba; lo nuevo se queda en este equipo, o va a los demás si el plugin solo tiene `store.synced`."
+        }
       },
       "errors": {
-        "denied": "El plugin no tiene el permiso `store.own`.",
-        "invalid": "El nombre falta o no es válido, o falta el valor.",
-        "too-big": "El valor supera los 64 KB.",
-        "full": "El plugin superaría los 1000 nombres o 1 MB en total."
+        "denied": {
+          "said": "El plugin no tiene el permiso `store.own`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El plugin no tiene el permiso del lugar al que va el dato: `store.own` para este equipo, `store.synced` para los demás."
+          }
+        },
+        "invalid": {
+          "said": "El nombre falta o no es válido, o falta el valor.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El nombre falta o no es válido, falta el valor, o `of` no es una tarea, un documento, una entrada ni una carpeta."
+          }
+        },
+        "too-big": {
+          "said": "El valor supera los 64 KB.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El valor supera los 64 KB, o 16 KB si se sincroniza."
+          }
+        },
+        "full": {
+          "said": "El plugin superaría los 1000 nombres o 1 MB en total.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El plugin superaría su número de nombres o su tamaño total o, si sincroniza, lo que puede escribir en un día. En este último caso `data.kind` es `quota` y `data.untilAt` dice cuándo volver a intentarlo."
+          }
+        },
+        "missing": {
+          "since": "1.1.0",
+          "said": "Lo que nombra `of` no existe o está fuera del alcance del plugin, como un documento en la papelera."
+        }
       }
     },
     "store.delete": {
@@ -266,11 +426,31 @@
         "Los demás datos del plugin no cambian."
       ],
       "params": {
-        "key": "Nombre con el que se guardó el dato."
+        "key": "Nombre con el que se guardó el dato.",
+        "of": {
+          "since": "1.1.0",
+          "said": "De qué cuelga el dato: una tarea, un documento, una de sus entradas o una carpeta que el plugin puede leer. Si se omite, no cuelga de nada."
+        }
       },
       "errors": {
-        "denied": "El plugin no tiene el permiso `store.own`.",
-        "invalid": "El nombre falta o no es válido."
+        "denied": {
+          "said": "El plugin no tiene el permiso `store.own`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El plugin no tiene `store.own` ni `store.synced`."
+          }
+        },
+        "invalid": {
+          "said": "El nombre falta o no es válido.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El nombre falta o no es válido, o `of` no es una tarea, un documento, una entrada ni una carpeta."
+          }
+        },
+        "missing": {
+          "since": "1.1.0",
+          "said": "Lo que nombra `of` no existe o está fuera del alcance del plugin, como un documento en la papelera."
+        }
       }
     },
     "store.list": {
@@ -278,9 +458,32 @@
       "notes": [
         "Los nombres llegan en orden alfabético, sin sus valores. Para leer uno, usa `store.get`."
       ],
-      "params": {},
+      "params": {
+        "of": {
+          "since": "1.1.0",
+          "said": "Solo los nombres que cuelgan de ello. Si se omite, los que no cuelgan de nada."
+        },
+        "synced": {
+          "since": "1.1.0",
+          "said": "`true` para los que van a los demás equipos de la persona, `false` para los que se quedan en este. Si se omite, ambos."
+        }
+      },
       "errors": {
-        "denied": "El plugin no tiene el permiso `store.own`."
+        "denied": {
+          "said": "El plugin no tiene el permiso `store.own`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El plugin no tiene `store.own` ni `store.synced`."
+          }
+        },
+        "invalid": {
+          "since": "1.1.0",
+          "said": "`of` no es una tarea, un documento, una entrada ni una carpeta."
+        },
+        "missing": {
+          "since": "1.1.0",
+          "said": "Lo que nombra `of` no existe o está fuera del alcance del plugin, como un documento en la papelera."
+        }
       }
     },
     "sync.check": {
@@ -509,21 +712,53 @@
       }
     },
     "ui.open": {
-      "does": "Abre en Tisty una tarea, un documento, sus versiones anteriores, una etiqueta, un archivo, la configuración del plugin o la página de su carpeta.",
+      "does": {
+        "said": "Abre en Tisty una tarea, un documento, sus versiones anteriores, una etiqueta, un archivo, la configuración del plugin o la página de su carpeta.",
+        "later": {
+          "since": "1.1.0",
+          "said": "Abre en Tisty una tarea, un documento, sus versiones anteriores, una etiqueta, un archivo, la configuración, la página de su carpeta o una vista del plugin."
+        }
+      },
       "notes": [
         "La respuesta es la misma aunque no se haya abierto nada. Así, el plugin no puede averiguar si existe algo que no puede leer.",
         "Un archivo, las versiones anteriores de un documento y la configuración del plugin se abren solo si la persona hizo clic o presionó una tecla en la página en el último segundo. Las versiones anteriores y la configuración también se abren desde un comando en ejecución.",
-        "La página de la carpeta se abre solo mientras la persona tenga ese plugin para mostrarla. Su `id` llega una vez, en `folder.changed` o en `hello`."
+        "La página de la carpeta se abre solo mientras la persona tenga ese plugin para mostrarla. Su `id` llega una vez, en `folder.changed` o en `hello`.",
+        {
+          "since": "1.1.0",
+          "said": "Una vista se abre con la misma condición: un clic o una tecla reciente, o un comando del plugin en ejecución."
+        }
       ],
       "params": {
         "kind": "Tipo de elemento que se abre.",
-        "id": "Identificador de la tarea, del documento o del archivo, o nombre de la etiqueta sin `#`. Con `history`, el identificador del documento. Es obligatorio, excepto con `settings`, que no lo admite, y con `page`, donde es uno de los declarados en `opens` y se puede omitir.",
+        "id": {
+          "said": "Identificador de la tarea, del documento o del archivo, o nombre de la etiqueta sin `#`. Con `history`, el identificador del documento. Es obligatorio, excepto con `settings`, que no lo admite, y con `page`, donde es uno de los declarados en `opens` y se puede omitir.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Identificador de la tarea, del documento o del archivo, o nombre de la etiqueta sin `#`. Con `history`, el identificador del documento; con `view`, uno de los de `views` en el manifiesto. Es obligatorio, excepto con `settings`, que no lo admite, y con `page`, donde es uno de los declarados en `opens` y se puede omitir."
+          }
+        },
         "inFolder": "Con `true`, abre la carpeta que contiene el archivo en lugar del archivo. Solo se admite con `file`.",
-        "section": "Página de la configuración de Tisty que se abre en lugar de la del plugin. Solo se admite con `settings`."
+        "section": "Página de la configuración de Tisty que se abre en lugar de la del plugin. Solo se admite con `settings`.",
+        "beside": {
+          "since": "1.1.0",
+          "said": "Con `true`, la vista se pone al lado de lo que la persona tiene abierto en lugar de reemplazarlo, y se entera de lo que abre con `view.changed`. Solo puede haber una, y la cierra la persona. Solo se admite con `view`."
+        }
       },
       "errors": {
-        "denied": "El plugin no tiene el permiso `ui.open`.",
-        "invalid": "`kind` no es uno de los valores admitidos, falta `id` o se envió con `settings`, se envió `inFolder` sin que sea un archivo, se envió `section` sin `settings`, o el manifiesto no declara esa página o ese `id` en `opens`."
+        "denied": {
+          "said": "El plugin no tiene el permiso `ui.open`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El plugin no tiene el permiso `ui.open`, o `ui.views` para una vista."
+          }
+        },
+        "invalid": {
+          "said": "`kind` no es uno de los valores admitidos, falta `id` o se envió con `settings`, se envió `inFolder` sin que sea un archivo, se envió `section` sin `settings`, o el manifiesto no declara esa página o ese `id` en `opens`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "`kind` no es uno de los valores admitidos, falta `id` o se envió con `settings`, se envió `inFolder` sin que sea un archivo, se envió `section` sin `settings`, se envió `beside` sin que sea una vista, o el manifiesto no declara esa página, esa vista o ese `id`."
+          }
+        }
       }
     },
     "ui.save": {
@@ -531,20 +766,64 @@
       "notes": [
         "Requiere un clic o una tecla en la página que llama, en el último segundo. Cada clic permite guardar un archivo.",
         "La persona elige la ubicación en un diálogo de Tisty. El plugin no la recibe.",
-        "Tisty genera el `png` y el `jpg` a partir de un SVG, al doble de su tamaño si es posible. El `jpg` lleva fondo blanco.",
-        "Un `svg` se guarda sin scripts ni recursos externos."
+        {
+          "said": "Tisty genera el `png` y el `jpg` a partir de un SVG, al doble de su tamaño si es posible. El `jpg` lleva fondo blanco.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Un `png` o un `jpg` enviado en `text` se genera a partir de ese SVG, al doble de su tamaño si es posible, y el `jpg` lleva fondo blanco. Enviado en `bytes`, se guarda tal cual después de que Tisty compruebe que es esa clase de imagen."
+          }
+        },
+        "Un `svg` se guarda sin scripts ni recursos externos.",
+        {
+          "since": "1.1.0",
+          "said": "Envía solo uno de `text`, `bytes` y `table`. `gif`, `webp` y `zip` van solo en `bytes`; `xlsx` solo en `table`, y `table` solo con `xlsx`."
+        },
+        {
+          "since": "1.1.0",
+          "said": "Tisty revisa lo que recibe y rechaza lo que podría ejecutarse o traer algo de fuera. A un `html` le añade al principio lo que impide que la página ejecute o descargue nada."
+        }
       ],
       "params": {
         "kind": "Tipo de archivo. También define su extensión.",
-        "text": "Contenido del archivo. Para `png`, `jpg` y `svg`, un SVG con su tamaño, en `viewBox` o en `width` y `height`.",
-        "name": "Nombre propuesto, sin extensión. Si se omite, en un bloque es el título del documento y el número de orden del bloque; en una vista, el nombre del plugin."
+        "text": {
+          "said": "Contenido del archivo. Para `png`, `jpg` y `svg`, un SVG con su tamaño, en `viewBox` o en `width` y `height`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Contenido del archivo, como texto. Para `png`, `jpg` y `svg`, un SVG con su tamaño, en `viewBox` o en `width` y `height`."
+          }
+        },
+        "name": "Nombre propuesto, sin extensión. Si se omite, en un bloque es el título del documento y el número de orden del bloque; en una vista, el nombre del plugin.",
+        "bytes": {
+          "since": "1.1.0",
+          "said": "El archivo tal como lo hizo el plugin, en base64. Máximo 900 000 caracteres."
+        },
+        "table": {
+          "since": "1.1.0",
+          "said": "Lo que dice el archivo, como hojas de celdas, para que Tisty lo escriba. Solo con `xlsx`."
+        }
       },
       "errors": {
         "denied": "Falta el permiso, o no hubo un clic o una tecla en la página en el último segundo.",
-        "invalid": "El tipo no se admite, el nombre es demasiado largo, o `text` no es un SVG con su tamaño cuando el tipo lo requiere.",
-        "too-big": "El texto o la imagen superan el tamaño admitido.",
+        "invalid": {
+          "said": "El tipo no se admite, el nombre es demasiado largo, o `text` no es un SVG con su tamaño cuando el tipo lo requiere.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El tipo no se admite, el nombre es demasiado largo, no hay exactamente uno entre `text`, `bytes` y `table` o no es el que admite ese tipo, `bytes` no es base64, `table` está mal formada, o la imagen que hay que generar no es un SVG con su tamaño."
+          }
+        },
+        "too-big": {
+          "said": "El texto o la imagen superan el tamaño admitido.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Lo enviado, o el archivo que sale de ello, supera el tamaño admitido."
+          }
+        },
         "busy": "Hay otro archivo a la espera de que la persona elija dónde guardarlo.",
-        "failed": "No se pudo escribir el archivo en esa ubicación."
+        "failed": "No se pudo escribir el archivo en esa ubicación.",
+        "unfit": {
+          "since": "1.1.0",
+          "said": "El contenido no es de ese tipo, podría ejecutarse, trae algo de fuera, lleva dentro de un `zip` algo que no se admite, o es un SVG que perdería palabras. `data.said` dice por qué."
+        }
       }
     },
     "ui.setItems": {
@@ -754,7 +1033,11 @@
     "Lacking": {
       "is": "Indica si una llamada se puede usar.",
       "fields": {
-        "lacks": "Lo que falta para usar la llamada, o `null` si no falta nada."
+        "lacks": "Lo que falta para usar la llamada, o `null` si no falta nada.",
+        "assistants": {
+          "since": "1.1.0",
+          "said": "Indica si la persona deja que los agentes de IA entren en Tisty, nunca cuáles. Es `null` si el plugin no tiene ninguno de `docs.read`, `docs.private`, `activity.read` ni `agents.read`."
+        }
       }
     },
     "Lacks": {
@@ -785,7 +1068,11 @@
       "is": "Parámetros de `permissions.ask`.",
       "fields": {
         "method": "Nombre de la llamada que el plugin quiere usar, como `tasks.create`.",
-        "path": "Solo para las llamadas `linked.*`: un archivo de `items` o un nombre de `barred`, como los devuelve `linked.list`. Si se omite, basta con que una de las ubicaciones autorizadas sea accesible."
+        "path": "Solo para las llamadas `linked.*`: un archivo de `items` o un nombre de `barred`, como los devuelve `linked.list`. Si se omite, basta con que una de las ubicaciones autorizadas sea accesible.",
+        "reach": {
+          "since": "1.1.0",
+          "said": "Cuál de los permisos pedidos más de una vez."
+        }
       }
     },
     "PermissionsChangedArgs": {
@@ -795,7 +1082,11 @@
       "is": "Parámetros de `permissions.check`.",
       "fields": {
         "method": "Nombre de la llamada que se comprueba, como `tasks.create`.",
-        "path": "Solo para las llamadas `linked.*`: un archivo de `items` o un nombre de `barred`, como los devuelve `linked.list`. Si se omite, basta con que una de las ubicaciones autorizadas sea accesible."
+        "path": "Solo para las llamadas `linked.*`: un archivo de `items` o un nombre de `barred`, como los devuelve `linked.list`. Si se omite, basta con que una de las ubicaciones autorizadas sea accesible.",
+        "reach": {
+          "since": "1.1.0",
+          "said": "Cuál de los permisos pedidos más de una vez."
+        }
       }
     },
     "PingArgs": {
@@ -824,9 +1115,23 @@
       "fields": {
         "answer": "`done` si la persona aceptó y el script se ejecutó, aunque haya terminado con un error; `declined` si no se autorizó.",
         "code": "Código de salida del script. Es `null` si no se ejecutó, o si lo detuvo la persona o el límite de tiempo.",
-        "error": "Texto que el script escribió en la salida de error. Máximo 64 KB. Llega vacío si contiene una contraseña o una clave que Tisty reconoce. Es `null` si el script no se ejecutó.",
+        "error": {
+          "said": "Texto que el script escribió en la salida de error. Máximo 64 KB. Llega vacío si contiene una contraseña o una clave que Tisty reconoce. Es `null` si el script no se ejecutó.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Texto que el script escribió en la salida de error. Máximo 64 KB. Las líneas con una contraseña o una clave que Tisty reconoce llegan tapadas, y llega vacío si alguna no se puede tapar. Es `null` si el script no se ejecutó."
+          }
+        },
         "timedOut": "`true` si se detuvo por superar el límite de tiempo.",
-        "tookMs": "Duración de la ejecución, en milisegundos. Es `null` si no se ejecutó."
+        "tookMs": "Duración de la ejecución, en milisegundos. Es `null` si no se ejecutó.",
+        "output": {
+          "since": "1.1.0",
+          "said": "Lo que escribió en su salida estándar, si lo pediste con `output`. Es `null` en cualquier otro caso."
+        },
+        "veiled": {
+          "since": "1.1.0",
+          "said": "Cuántas líneas de lo que escribió, en cualquiera de las dos salidas, contienen una contraseña o una clave que Tisty reconoce. Tisty no dice cuáles."
+        }
       }
     },
     "Answer": {
@@ -842,7 +1147,19 @@
       "fields": {
         "name": "Nombre del archivo del script. La extensión define el programa que lo ejecuta: `.ps1`, `.sh`, `.py` o `.js`.",
         "script": "Contenido completo del script. Máximo 64 KB en UTF-8. La persona lo lee antes de aceptar.",
-        "timeoutMs": "Tiempo máximo de ejecución, en milisegundos: de 1000 a 600 000. Si se omite, es 60 000."
+        "timeoutMs": "Tiempo máximo de ejecución, en milisegundos: de 1000 a 600 000. Si se omite, es 60 000.",
+        "input": {
+          "since": "1.1.0",
+          "said": "Lo que el script lee de su entrada estándar."
+        },
+        "output": {
+          "since": "1.1.0",
+          "said": "Si lo que escribe en su salida estándar vuelve al plugin."
+        },
+        "place": {
+          "since": "1.1.0",
+          "said": "La carpeta en la que trabaja."
+        }
       }
     },
     "SettingsChangedArgs": {
@@ -860,14 +1177,26 @@
     "StoreGetArgs": {
       "is": "Parámetros de `store.get`.",
       "fields": {
-        "key": "Nombre con el que se guardó el dato."
+        "key": "Nombre con el que se guardó el dato.",
+        "of": {
+          "since": "1.1.0",
+          "said": "De qué cuelga el dato."
+        }
       }
     },
     "StoreSetArgs": {
       "is": "Parámetros de `store.set`.",
       "fields": {
         "key": "Nombre del dato, que elige el plugin. Máximo 128 caracteres, sin caracteres de control. No es una ruta de archivo.",
-        "value": "Cualquier valor JSON. Máximo 64 KB una vez escrito."
+        "value": "Cualquier valor JSON. Máximo 64 KB una vez escrito.",
+        "of": {
+          "since": "1.1.0",
+          "said": "De qué cuelga el dato."
+        },
+        "sync": {
+          "since": "1.1.0",
+          "said": "Si va a los demás equipos de la persona."
+        }
       }
     },
     "Deleted": {
@@ -879,7 +1208,11 @@
     "StoreDeleteArgs": {
       "is": "Parámetros de `store.delete`.",
       "fields": {
-        "key": "Nombre con el que se guardó el dato."
+        "key": "Nombre con el que se guardó el dato.",
+        "of": {
+          "since": "1.1.0",
+          "said": "De qué cuelga el dato."
+        }
       }
     },
     "ListOfKey": {
@@ -890,7 +1223,23 @@
       }
     },
     "StoreListArgs": {
-      "is": "`store.list` no lleva parámetros."
+      "is": {
+        "said": "`store.list` no lleva parámetros.",
+        "later": {
+          "since": "1.1.0",
+          "said": "Parámetros de `store.list`."
+        }
+      },
+      "fields": {
+        "of": {
+          "since": "1.1.0",
+          "said": "De qué cuelga el dato."
+        },
+        "synced": {
+          "since": "1.1.0",
+          "said": "Solo los nombres sincronizados, o solo los demás."
+        }
+      }
     },
     "SyncState": {
       "is": "Estado de la sincronización de este equipo.",
@@ -1241,7 +1590,11 @@
         "file": "Un archivo, con el programa que lo abre en este equipo.",
         "history": "Las versiones anteriores de un documento, junto al documento. Requiere un clic o una tecla en la página en el último segundo, o un comando del plugin en ejecución. En otro caso, no se abre nada.",
         "settings": "La ventana de configuración del propio plugin. Requiere un clic o una tecla en la página en el último segundo, o un comando del plugin en ejecución. En otro caso, no se abre nada.",
-        "page": "La página de la carpeta que muestra el plugin, declarada en `trees` con `page`."
+        "page": "La página de la carpeta que muestra el plugin, declarada en `trees` con `page`.",
+        "view": {
+          "since": "1.1.0",
+          "said": "Una de las vistas del propio plugin. Requiere `ui.views` y un clic o una tecla en el último segundo, o un comando en ejecución."
+        }
       }
     },
     "UiOpenArgs": {
@@ -1250,24 +1603,88 @@
         "id": "Identificador de la tarea, del documento o del archivo, o nombre de la etiqueta sin `#`. Con `history`, el identificador del documento. Es obligatorio, excepto con `settings`, que no lo admite, y con `page`, donde es uno de los declarados en `opens` y se puede omitir.",
         "inFolder": "Con `true`, abre la carpeta que contiene el archivo en lugar del archivo. Solo se admite con `file`.",
         "kind": "Tipo de elemento que se abre.",
-        "section": "Página de la configuración de Tisty que se abre en lugar de la del plugin. Solo se admite con `settings`."
+        "section": "Página de la configuración de Tisty que se abre en lugar de la del plugin. Solo se admite con `settings`.",
+        "beside": {
+          "since": "1.1.0",
+          "said": "Si la vista se pone al lado de lo abierto. Solo para una vista."
+        }
       }
     },
     "SettingsSection": {
       "is": "Página de la configuración de Tisty. Es la configuración de la persona, no la del plugin.",
       "values": {
-        "agents": "Configuración › Agentes, con lo que Tisty escribe para cada agente."
+        "agents": "Configuración › Agentes, con lo que Tisty escribe para cada agente.",
+        "window": {
+          "since": "1.1.0",
+          "said": "El aspecto de Tisty y su idioma."
+        },
+        "notices": {
+          "since": "1.1.0",
+          "said": "Cuándo y cómo avisa Tisty a la persona."
+        },
+        "writing": {
+          "since": "1.1.0",
+          "said": "Cómo se escriben y se firman los documentos."
+        },
+        "storage": {
+          "since": "1.1.0",
+          "said": "Lo que Tisty guarda en este equipo y cuánto pesa."
+        }
       }
     },
     "SaveKind": {
       "is": "Tipo de archivo que un plugin puede guardar. Ninguno es ejecutable.",
       "values": {
-        "png": "Imagen PNG, generada a partir de un SVG.",
-        "jpg": "Imagen JPG con fondo blanco, generada a partir de un SVG.",
+        "png": {
+          "said": "Imagen PNG, generada a partir de un SVG.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Imagen PNG, generada a partir de un SVG o enviada en `bytes`."
+          }
+        },
+        "jpg": {
+          "said": "Imagen JPG con fondo blanco, generada a partir de un SVG.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Imagen JPG, generada a partir de un SVG con fondo blanco o enviada en `bytes`."
+          }
+        },
         "svg": "Imagen SVG, sin scripts ni recursos externos.",
         "csv": "Tabla en formato CSV.",
         "txt": "Texto sin formato.",
-        "md": "Documento en Markdown."
+        "md": "Documento en Markdown.",
+        "gif": {
+          "since": "1.1.0",
+          "said": "Imagen GIF, en `bytes`."
+        },
+        "webp": {
+          "since": "1.1.0",
+          "said": "Imagen WebP, en `bytes`."
+        },
+        "json": {
+          "since": "1.1.0",
+          "said": "Datos en JSON bien formado."
+        },
+        "ics": {
+          "since": "1.1.0",
+          "said": "Un calendario. No se admiten las alarmas que ejecutan un programa."
+        },
+        "opml": {
+          "since": "1.1.0",
+          "said": "Un esquema, como el que comparten los lectores de fuentes."
+        },
+        "html": {
+          "since": "1.1.0",
+          "said": "Una página. Sus imágenes y tipografías van dentro; un enlace que la persona sigue se conserva."
+        },
+        "zip": {
+          "since": "1.1.0",
+          "said": "Varios archivos, en `bytes`. Se rechaza entero si alguno podría ejecutarse o no se conoce, como un `svg` u otro `zip`."
+        },
+        "xlsx": {
+          "since": "1.1.0",
+          "said": "Un libro de cálculo, que Tisty escribe a partir de `table`."
+        }
       }
     },
     "Answered": {
@@ -1281,7 +1698,21 @@
       "fields": {
         "kind": "Tipo de archivo. También define su extensión.",
         "name": "Nombre propuesto, sin extensión. Si se omite, en un bloque es el título del documento y el número de orden del bloque; en una vista, el nombre del plugin.",
-        "text": "Contenido del archivo. Para `png`, `jpg` y `svg`, un SVG con su tamaño, en `viewBox` o en `width` y `height`."
+        "text": {
+          "said": "Contenido del archivo. Para `png`, `jpg` y `svg`, un SVG con su tamaño, en `viewBox` o en `width` y `height`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Contenido del archivo, cuando se envía como texto. Para `png`, `jpg` y `svg`, un SVG con su tamaño."
+          }
+        },
+        "bytes": {
+          "since": "1.1.0",
+          "said": "El archivo, en base64."
+        },
+        "table": {
+          "since": "1.1.0",
+          "said": "Las hojas de celdas de un `xlsx`."
+        }
       }
     },
     "ItemChange": {
@@ -1364,7 +1795,11 @@
         "page": "Tipo de página del plugin.",
         "permissions": "Permisos que la persona le dio al plugin.",
         "sheet": "Documento que muestra la hoja. Solo se incluye en una hoja.",
-        "folder": "Carpeta a la que corresponde la página y qué abrir en ella. Solo se incluye en la página de una carpeta."
+        "folder": "Carpeta a la que corresponde la página y qué abrir en ella. Solo se incluye en la página de una carpeta.",
+        "beside": {
+          "since": "1.1.0",
+          "said": "Es `true` en una vista abierta al lado de lo que la persona tiene abierto. En los demás casos no llega."
+        }
       }
     },
     "InvalidData": {
@@ -1551,6 +1986,121 @@
         "bytes": "Contenido de la parte, en base64.",
         "file": "Archivo de la parte, nombrado como lo hace `files.list`.",
         "fileName": "Nombre del archivo, con su extensión, que además indica su tipo. Si se omite, un `file` conserva su nombre, y `text` o `bytes` no se envían como archivo."
+      }
+    },
+    "Narrowed": {
+      "since": "1.1.0",
+      "is": "A qué está acotado un permiso en el manifiesto. Admite como máximo un campo.",
+      "fields": {
+        "event": "De qué recibe avisos.",
+        "folder": "La carpeta de la persona.",
+        "host": "Uno de los sitios.",
+        "kind": "El tipo de documento, como `diary`.",
+        "list": "La lista de tareas.",
+        "root": "La carpeta propia de Tisty."
+      }
+    },
+    "ProcessOutput": {
+      "since": "1.1.0",
+      "is": "Lo que un script escribió en su salida estándar, leído como UTF-8.",
+      "fields": {
+        "text": "El texto, hasta 1 MB.",
+        "cut": "Indica si había más de lo que cabe. En ese caso termina en un espacio o al final de una línea."
+      }
+    },
+    "Table": {
+      "since": "1.1.0",
+      "is": "Lo que se guarda, como hojas de celdas: hasta 100 000 celdas y 500 formatos distintos, contando todas las hojas.",
+      "fields": {
+        "sheets": "En orden: al menos una y hasta 50."
+      }
+    },
+    "TableSheet": {
+      "since": "1.1.0",
+      "is": "Una hoja de la tabla.",
+      "fields": {
+        "name": "Lo que dice su pestaña: hasta 31 caracteres, sin `[]:*?/\\` ni apóstrofo al principio o al final. Dos hojas no pueden compartirlo, sin importar las mayúsculas.",
+        "rows": "De arriba abajo, cada una con sus celdas desde la primera columna. Un `null` deja la celda vacía.",
+        "columns": "Cómo se ven las columnas, desde la primera.",
+        "frozen": "Lo que queda a la vista mientras el resto se desplaza.",
+        "merged": "Celdas que se ven como una sola, con lo que dice la primera. No se cruzan entre sí."
+      }
+    },
+    "TableCell": {
+      "since": "1.1.0",
+      "is": "Una celda con algo más que su valor.",
+      "fields": {
+        "value": "Texto, un número o verdadero o falso. El texto es siempre texto, empiece como empiece.",
+        "date": "Un día, como `2026-12-30`, o una hora de un día, como `2026-12-30T18:30`, desde marzo de 1900. Ocupa el lugar de `value`.",
+        "link": "Adónde lleva la celda al seguirla: `http`, `https` o `mailto`, sin nombre de usuario.",
+        "format": "Cómo se ve."
+      }
+    },
+    "TableFormat": {
+      "since": "1.1.0",
+      "is": "Cómo se ve una celda.",
+      "fields": {
+        "align": "Dónde va su contenido. Si se omite, el texto al principio y los números al final.",
+        "background": "Color de fondo, como `#1a2b3c`.",
+        "color": "Color del texto, como `#1a2b3c`.",
+        "bold": "En negrita.",
+        "italic": "En cursiva.",
+        "border": "Una línea fina alrededor.",
+        "number": "Cómo se escribe un número. Una fecha no lo admite.",
+        "wrap": "Si continúa en otra línea cuando no cabe."
+      }
+    },
+    "TableAlign": {
+      "since": "1.1.0",
+      "is": "Dónde va el contenido de una celda.",
+      "values": {
+        "start": "Al principio.",
+        "center": "En el centro.",
+        "end": "Al final."
+      }
+    },
+    "TableNumber": {
+      "since": "1.1.0",
+      "is": "Cómo se escribe un número.",
+      "fields": {
+        "as": "Qué cuenta.",
+        "currency": "Las tres letras de la moneda, como `EUR`. Solo con `money`, que las exige.",
+        "decimals": "Cifras decimales. Si se omite, las de un número normal, ninguna en un porcentaje y dos en dinero.",
+        "grouped": "Si se separan los miles. El dinero siempre los separa."
+      }
+    },
+    "TableCounts": {
+      "since": "1.1.0",
+      "is": "Qué cuenta un número.",
+      "values": {
+        "plain": "Nada más que a sí mismo.",
+        "percent": "Partes de un total: la mitad se escribe 50 %.",
+        "money": "Dinero, en la moneda indicada."
+      }
+    },
+    "TableColumn": {
+      "since": "1.1.0",
+      "is": "Cómo se ve una columna.",
+      "fields": {
+        "width": "Su ancho, en cifras de la letra de la tabla. Si se omite, el normal."
+      }
+    },
+    "TableFrozen": {
+      "since": "1.1.0",
+      "is": "Las primeras filas y columnas de una hoja, que quedan a la vista.",
+      "fields": {
+        "rows": "Cuántas filas.",
+        "columns": "Cuántas columnas."
+      }
+    },
+    "TableMerged": {
+      "since": "1.1.0",
+      "is": "Varias celdas que se ven como una.",
+      "fields": {
+        "row": "Primera fila, contando desde 0.",
+        "column": "Primera columna, contando desde 0.",
+        "rows": "Cuántas filas.",
+        "columns": "Cuántas columnas."
       }
     }
   }

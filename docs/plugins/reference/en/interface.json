@@ -143,10 +143,20 @@
         "It reports the final result, not each step in between. While the plugin has not answered one notice, the next ones of the same kind are combined into one.",
         "Tisty opens the `index` page in the background to deliver the notice. It does not do so for a plugin that has views but no commands, `trees`, `awake` or sharing: in that case, only open views are told.",
         "Each page should read its data once when it opens. After that, following the notices is enough.",
-        "The plugin is not told about anything it cannot read. Notices about documents and folders come only if one it can read has changed."
+        "The plugin is not told about anything it cannot read. Notices about documents and folders come only if one it can read has changed.",
+        {
+          "since": "1.1.0",
+          "said": "With `kind: \"docs\"`, `items` comes empty and `more` is `true` when a folder changed, something was archived or restored, or more than 200 documents changed: read again what you show."
+        }
       ],
       "params": {
-        "items": "Tasks that changed, among those the plugin can read. It is empty if `kind` is not `tasks`; a later version may list changes of other kinds there.",
+        "items": {
+          "said": "Tasks that changed, among those the plugin can read. It is empty if `kind` is not `tasks`; a later version may list changes of other kinds there.",
+          "later": {
+            "since": "1.1.0",
+            "said": "With `kind: \"tasks\"`, the tasks that changed; with `kind: \"docs\"`, the documents. Only those the plugin can read. With any other kind it comes empty."
+          }
+        },
         "kind": "Kind of item that changed.",
         "more": "Whether there were more changes than the ones listed. If `true`, read again everything the plugin shows."
       }
@@ -196,17 +206,43 @@
       "does": "Copies the full path of one of the document's files to the clipboard, so the person can open it.",
       "notes": [
         "Requires a click or a key press by the person inside the card, at most one second earlier. Each one allows a single call.",
-        "The plugin never receives the full path. Where the plugin sees `{home}`, Tisty copies the person's actual home folder."
+        "The plugin never receives the full path. Where the plugin sees `{home}`, Tisty copies the person's actual home folder.",
+        {
+          "since": "1.1.0",
+          "said": "With the kind `place`, the plugin must be allowed to read there or to bring things in from there. If it is not, the answer is the same as when nothing is there."
+        }
       ],
       "params": {
         "kind": "Kind of item the path belongs to.",
-        "path": "File whose path is copied, as returned by `agents.get` in `path`."
+        "path": "File whose path is copied, as returned by `agents.get` in `path`.",
+        "place": {
+          "since": "1.1.0",
+          "said": "With the kind `place`, and only with it: the place, as `places.list` names it. `path` is then the file or the folder in it, from the place and with `/`, or `.` for the place itself."
+        }
       },
       "errors": {
         "denied": "One of the two permissions is missing, the page is not a card, or there was no recent click or key press by the person.",
-        "missing": "The document has no such file.",
-        "invalid": "`kind` is not one of the accepted values, or `path` is not text.",
-        "failed": "It could not be copied to the clipboard."
+        "missing": {
+          "said": "The document has no such file.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The document has no such file, or, with `place`, there is nothing there that the plugin may reach."
+          }
+        },
+        "invalid": {
+          "said": "`kind` is not one of the accepted values, or `path` is not text.",
+          "later": {
+            "since": "1.1.0",
+            "said": "`kind` is not one of the accepted values, `path` is not text, `place` is missing with the kind `place`, or it was sent with another kind."
+          }
+        },
+        "failed": {
+          "said": "It could not be copied to the clipboard.",
+          "later": {
+            "since": "1.1.0",
+            "said": "It could not be copied to the clipboard, or Tisty could not look at the place."
+          }
+        }
       }
     },
     "card.openMenu": {
@@ -214,18 +250,46 @@
       "notes": [
         "Requires a click or a key press by the person inside the card, at most one second earlier. Each one allows a single call.",
         "Tisty draws the menu, shows the name of the file and carries out what the person chooses. The menu never opens outside the card.",
-        "The answer is always the same: it does not say what the person chose or whether there were any options."
+        "The answer is always the same: it does not say what the person chose or whether there were any options.",
+        {
+          "since": "1.1.0",
+          "said": "With the kind `place`, the plugin must be allowed to read there or to bring things in from there. If it is not, the answer is the same as when nothing is there."
+        },
+        {
+          "since": "1.1.0",
+          "said": "With `place`, the menu lets the person copy the path and show it in its folder."
+        }
       ],
       "params": {
         "kind": "Kind of item the menu is for.",
         "path": "File the menu is for, as returned by `agents.get` in `path`.",
         "x": "Distance from the left edge of the page to the menu, in pixels. For example, the position of the button that was clicked.",
-        "y": "Distance from the top edge of the page to the menu, in pixels."
+        "y": "Distance from the top edge of the page to the menu, in pixels.",
+        "place": {
+          "since": "1.1.0",
+          "said": "With the kind `place`, and only with it: the place, as `places.list` names it. `path` is then the file or the folder in it, from the place and with `/`, or `.` for the place itself."
+        }
       },
       "errors": {
         "denied": "The plugin cannot show a card, or there was no recent click or key press by the person.",
-        "missing": "The document has no such file.",
-        "invalid": "`kind` is not one of the accepted values, `path` is not text, or `x` or `y` is not a number."
+        "missing": {
+          "said": "The document has no such file.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The document has no such file, or, with `place`, there is nothing there that the plugin may reach."
+          }
+        },
+        "invalid": {
+          "said": "`kind` is not one of the accepted values, `path` is not text, or `x` or `y` is not a number.",
+          "later": {
+            "since": "1.1.0",
+            "said": "`kind` is not one of the accepted values, `path` is not text, `x` or `y` is not a number, `place` is missing with the kind `place`, or it was sent with another kind."
+          }
+        },
+        "failed": {
+          "since": "1.1.0",
+          "said": "Tisty could not look at the place."
+        }
       }
     },
     "card.resize": {
@@ -275,7 +339,11 @@
         "left": "Distance in pixels from the left edge of the page to the command's button. Sent only to a block's window, for buttons that open a menu.",
         "list": "Id of the list the command runs on. Sent only if the plugin can read it.",
         "task": "Id of the task the command runs on. Sent only if the plugin can read it.",
-        "view": "Id of the plugin's view, if the command was chosen in the menu of its sidebar entry."
+        "view": "Id of the plugin's view, if the command was chosen in the menu of its sidebar entry.",
+        "under": {
+          "since": "1.1.0",
+          "said": "The folder the command runs on, or the one holding the document it runs on. Sent only if the plugin can read it."
+        }
       },
       "errors": {
         "failed": "The plugin could not complete the command."
@@ -373,7 +441,15 @@
         "pageOfTitle": "Title of the document this page belongs to. It is `null` if it belongs to none or if the plugin cannot read it.",
         "title": "Title of the document, or `null` if it has no title.",
         "today": "Today's date on the person's computer, such as `2026-10-04`.",
-        "writable": "Whether the plugin can write in the document now."
+        "writable": "Whether the plugin can write in the document now.",
+        "current": {
+          "since": "1.1.0",
+          "said": "The day of the entry the person would write now. It comes only on this month's page of a diary."
+        },
+        "parent": {
+          "since": "1.1.0",
+          "said": "The document it is a page of. It does not come if it is a page of none the plugin reads."
+        }
       }
     },
     "sheet.hold": {
@@ -395,22 +471,54 @@
       }
     },
     "tree.show": {
-      "does": "Sets the rows that the agents folder shows in the sidebar.",
+      "does": {
+        "said": "Sets the rows that the agents folder shows in the sidebar.",
+        "later": {
+          "since": "1.1.0",
+          "said": "Sets the rows a folder shows in the sidebar: the agents one, or one the person has the plugin show."
+        }
+      },
       "notes": [
         "Tisty draws the rows with the texts from the manifest. The plugin only sends the names of agents and skills, and those of the options of the + button.",
         "A row that names something the plugin cannot read, or something outside the folder, is left out without an error. Documents that no row names appear at the end, so that none is hidden.",
         "An `action` row appears only while the plugin has the permission `ui.commands`.",
         "Tisty keeps the last rows on this computer and shows them when it opens, until the plugin is turned off, removed or updated.",
-        "Only one plugin shows the folder at a time: Tisty's official one, or another if the person chose it."
+        {
+          "said": "Only one plugin shows the folder at a time: Tisty's official one, or another if the person chose it.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Only one plugin shows the agents folder at a time: Tisty's official one, or another if the person chose it."
+          }
+        },
+        {
+          "since": "1.1.0",
+          "said": "A `docs` row stands for the documents of the folder that meet `where`: Tisty lists them, groups them by `by` and orders them. Pages and archived documents are left out, and a document already told by another row is not repeated."
+        }
       ],
       "params": {
         "rows": "All the rows. Each call completely replaces those of the previous one.",
-        "tree": "Id given to these rows under `trees` in the manifest."
+        "tree": "Id given to these rows under `trees` in the manifest.",
+        "folder": {
+          "since": "1.1.0",
+          "said": "For a tree whose folder the person chooses, and only for one: the folder the rows go in. It must be one the person has the plugin show and that it can read."
+        }
       },
       "errors": {
         "denied": "The plugin does not have the `ui.trees` permission.",
-        "missing": "The manifest does not declare that id under `trees`.",
-        "invalid": "A row uses something the manifest does not declare, a document or a folder appears twice, an `action` row is repeated within the same level, or a name does not fit on one line.",
+        "missing": {
+          "said": "The manifest does not declare that id under `trees`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The manifest does not declare that id under `trees`, or `folder` is not one the plugin has and can read."
+          }
+        },
+        "invalid": {
+          "said": "A row uses something the manifest does not declare, a document or a folder appears twice, an `action` row is repeated within the same level, or a name does not fit on one line.",
+          "later": {
+            "since": "1.1.0",
+            "said": "A row uses something the manifest does not declare, a document or a folder appears twice, an `action` row is repeated within the same level, a name does not fit on one line, `folder` is missing or not wanted by that tree, or a `docs` row is not valid: `where` with `parent` or a bad filter, or a `note` whose `from` does not match its `{name}`."
+          }
+        },
         "too-big": "There are too many rows or levels, or the data is too large.",
         "busy": "Too many calls were made in one second."
       }
@@ -552,20 +660,62 @@
       }
     },
     "TaskChange": {
-      "is": "A task that changed.",
+      "is": {
+        "said": "A task that changed.",
+        "later": {
+          "since": "1.1.0",
+          "said": "A task or a document that changed."
+        }
+      },
       "fields": {
-        "change": "What happened to the task.",
-        "id": "Id of the task."
+        "change": {
+          "said": "What happened to the task.",
+          "later": {
+            "since": "1.1.0",
+            "said": "What happened to it."
+          }
+        },
+        "id": {
+          "said": "Id of the task.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Id of the task or the document."
+          }
+        }
       }
     },
     "Became": {
-      "is": "What happened to a task, comparing its previous state with the current one.",
+      "is": {
+        "said": "What happened to a task, comparing its previous state with the current one.",
+        "later": {
+          "since": "1.1.0",
+          "said": "What happened to a task or a document, comparing its previous state with the current one."
+        }
+      },
       "values": {
-        "created": "There is a new task that the plugin can read.",
-        "changed": "Some detail of the task changed. It needs to be read again.",
+        "created": {
+          "said": "There is a new task that the plugin can read.",
+          "later": {
+            "since": "1.1.0",
+            "said": "There is a new one that the plugin can read."
+          }
+        },
+        "changed": {
+          "said": "Some detail of the task changed. It needs to be read again.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Some detail changed. It needs to be read again."
+          }
+        },
         "closed": "The task was completed.",
         "reopened": "The task was opened again.",
-        "removed": "The task was deleted, hidden or discarded, or is no longer among those the plugin can read. Tisty does not say which of these happened."
+        "removed": {
+          "said": "The task was deleted, hidden or discarded, or is no longer among those the plugin can read. Tisty does not say which of these happened.",
+          "later": {
+            "since": "1.1.0",
+            "said": "It was deleted, hidden or discarded, or is no longer among what the plugin can read. Tisty does not say which of these happened."
+          }
+        }
       }
     },
     "EventKind": {
@@ -580,7 +730,13 @@
     "EventsChangedArgs": {
       "is": "Parameters of `events.changed`.",
       "fields": {
-        "items": "Tasks that changed, among those the plugin can read. It is empty if `kind` is not `tasks`; a later version may list changes of other kinds there.",
+        "items": {
+          "said": "Tasks that changed, among those the plugin can read. It is empty if `kind` is not `tasks`; a later version may list changes of other kinds there.",
+          "later": {
+            "since": "1.1.0",
+            "said": "With `kind: \"tasks\"`, the tasks that changed; with `kind: \"docs\"`, the documents. Only those the plugin can read. With any other kind it comes empty."
+          }
+        },
         "kind": "Kind of item that changed.",
         "more": "Whether there were more changes than the ones listed. If `true`, read again everything the plugin shows."
       }
@@ -618,7 +774,11 @@
       "is": "Parameters of `card.copyPath`.",
       "fields": {
         "kind": "Kind of item the path belongs to.",
-        "path": "File whose path is copied, as returned by `agents.get` in `path`."
+        "path": "File whose path is copied, as returned by `agents.get` in `path`.",
+        "place": {
+          "since": "1.1.0",
+          "said": "With the kind `place`, the place the path is in."
+        }
       }
     },
     "CardOpenMenuArgs": {
@@ -627,7 +787,11 @@
         "kind": "Kind of item the menu is for.",
         "path": "File the menu is for, as returned by `agents.get` in `path`.",
         "x": "Distance from the left edge of the page to the menu, in pixels. For example, the position of the button that was clicked.",
-        "y": "Distance from the top edge of the page to the menu, in pixels."
+        "y": "Distance from the top edge of the page to the menu, in pixels.",
+        "place": {
+          "since": "1.1.0",
+          "said": "With the kind `place`, the place the menu is of."
+        }
       }
     },
     "CardResizeArgs": {
@@ -659,7 +823,11 @@
         "left": "Distance in pixels from the left edge of the page to the command's button. Sent only to a block's window, for buttons that open a menu.",
         "list": "Id of the list the command runs on. Sent only if the plugin can read it.",
         "task": "Id of the task the command runs on. Sent only if the plugin can read it.",
-        "view": "Id of the plugin's view, if the command was chosen in the menu of its sidebar entry."
+        "view": "Id of the plugin's view, if the command was chosen in the menu of its sidebar entry.",
+        "under": {
+          "since": "1.1.0",
+          "said": "The folder it runs on, with its name, its colour and its icon."
+        }
       }
     },
     "Hues": {
@@ -767,7 +935,15 @@
         "pageOfTitle": "Title of the document this page belongs to. It is `null` if it belongs to none or if the plugin cannot read it.",
         "title": "Title of the document, or `null` if it has no title.",
         "today": "Today's date on the person's computer, such as `2026-10-04`.",
-        "writable": "Whether the plugin can write in the document now."
+        "writable": "Whether the plugin can write in the document now.",
+        "current": {
+          "since": "1.1.0",
+          "said": "The day of the entry the person would write now. It comes only on this month's page of a diary."
+        },
+        "parent": {
+          "since": "1.1.0",
+          "said": "The document it is a page of. It does not come if it is a page of none the plugin reads."
+        }
       }
     },
     "SheetHoldArgs": {
@@ -781,12 +957,56 @@
       "fields": {
         "add": "The + button of the section. Only in `section` rows.",
         "id": "In `section`, id of a section declared in the manifest, not repeated at the same level. In `folder` and `doc`, id of a folder or a document inside the agents folder, used only once across all the rows. In `action`, id of an action declared in the manifest, not repeated at the same level.",
-        "kind": "Type of row: `section`, a section from the manifest; `folder`, a subfolder; `group`, several documents under the name of an agent or a skill; `doc`, a document; `action`, a row with the title of an action that runs its command.",
+        "kind": {
+          "said": "Type of row: `section`, a section from the manifest; `folder`, a subfolder; `group`, several documents under the name of an agent or a skill; `doc`, a document; `action`, a row with the title of an action that runs its command.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Type of row: `section`, a section from the manifest; `folder`, a subfolder; `group`, several documents under the name of an agent or a skill; `doc`, a document; `docs`, the documents that meet a filter; `action`, a row with the title of an action that runs its command."
+          }
+        },
         "rows": "Rows it contains. In `folder`, anything in the folder that is not named appears afterwards, drawn by Tisty.",
         "name": "Name of an agent or a skill, on one line. If the group holds the files of a single skill, it can be collapsed. Only in `group` rows.",
-        "note": "Short text to the right. In a `group` row over the files of a single skill, it takes the place of the number of files. Only in `doc`, `group` and `action` rows.",
-        "icon": "Icon of the document, one of those the manifest accepts. Without it, the one Tisty gives it. Only in `doc` rows.",
-        "state": "Id of a state declared in the manifest. In `doc`, if the document changes, Tisty shows the state as unconfirmed until the next call to `tree.show`. Only in `doc` and `action` rows."
+        "note": {
+          "said": "Short text to the right. In a `group` row over the files of a single skill, it takes the place of the number of files. Only in `doc`, `group` and `action` rows.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Short text to the right. In a `group` row over the files of a single skill, it takes the place of the number of files. In a `docs` row it goes on each document. Only in `doc`, `docs`, `group` and `action` rows."
+          }
+        },
+        "icon": {
+          "said": "Icon of the document, one of those the manifest accepts. Without it, the one Tisty gives it. Only in `doc` rows.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Icon of the document, one of those the manifest accepts. Without it, the one Tisty gives it. Only in `doc` and `docs` rows."
+          }
+        },
+        "state": {
+          "said": "Id of a state declared in the manifest. In `doc`, if the document changes, Tisty shows the state as unconfirmed until the next call to `tree.show`. Only in `doc` and `action` rows.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Id of a state declared in the manifest. In `docs`, the part or the field that says which state each document has. In `doc`, if the document changes, Tisty shows the state as unconfirmed until the next call to `tree.show`. Only in `doc`, `docs` and `action` rows."
+          }
+        },
+        "where": {
+          "since": "1.1.0",
+          "said": "Which documents, among those of the folder that the plugin can read. `parent` is not accepted. Only in `docs` rows."
+        },
+        "by": {
+          "since": "1.1.0",
+          "said": "Up to 3 parts or fields that say what goes together, in one group named by the last one. A document that lacks one stays out of the groups. Only in `docs` rows."
+        },
+        "first": {
+          "since": "1.1.0",
+          "said": "Up to 100 values of `by` that go first. Only in `docs` rows."
+        },
+        "names": {
+          "since": "1.1.0",
+          "said": "Up to 100 other names for what a part or a field says, in the names of the groups and in the notes. Only in `docs` rows."
+        },
+        "sort": {
+          "since": "1.1.0",
+          "said": "How the documents go in their group. `head` of `where` goes first. Only in `docs` rows."
+        }
       }
     },
     "TreeAdd": {
@@ -814,7 +1034,11 @@
       "is": "Parameters of `tree.show`.",
       "fields": {
         "rows": "All the rows. Each call completely replaces those of the previous one.",
-        "tree": "Id given to these rows under `trees` in the manifest."
+        "tree": "Id given to these rows under `trees` in the manifest.",
+        "folder": {
+          "since": "1.1.0",
+          "said": "The folder the rows go in, when the person chooses it."
+        }
       }
     },
     "TextsDrawArgs": {
@@ -844,6 +1068,44 @@
       "is": "Parameters of `view.changed`.",
       "fields": {
         "near": "The task or document open now, or nothing."
+      }
+    },
+    "TreeNoteOf": {
+      "since": "1.1.0",
+      "is": "The short text to the right of each document of a `docs` row.",
+      "fields": {
+        "id": "Id of a note declared under `trees` in the manifest.",
+        "from": "The part or the field that says what goes where the note says `{name}`. Required when it says `{name}`, and only then. A document without that value has no note."
+      }
+    },
+    "TreeSort": {
+      "since": "1.1.0",
+      "is": "What documents go by.",
+      "values": {
+        "order": "As the person has them. This is what applies if left out.",
+        "title": "By their titles.",
+        "changed": "The last changed first.",
+        "made": "The last made first."
+      }
+    },
+    "FolderUnder": {
+      "since": "1.1.0",
+      "is": "What a folder is, for a command run on it or on what it holds.",
+      "fields": {
+        "id": "Id of the folder.",
+        "name": "Its name, as the person sees it.",
+        "color": "Name of its colour, or `null`.",
+        "icon": "Name of its icon, or `null`.",
+        "parent": "Id of the folder it is in, or `null` if it is in none, or in one out of reach.",
+        "shown": "Whether the person has the plugin show this very folder."
+      }
+    },
+    "SheetParent": {
+      "since": "1.1.0",
+      "is": "The document a page belongs to.",
+      "fields": {
+        "id": "Id of the document.",
+        "title": "Its title, or `null` if it has none."
       }
     }
   }
