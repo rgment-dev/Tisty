@@ -28,6 +28,13 @@ impl Of {
         }
     }
 
+    pub fn doc(&self) -> Option<DocId> {
+        match self {
+            Self::Doc(id) => Some(*id),
+            Self::Own { .. } => None,
+        }
+    }
+
     /// The key that says so in the book, whoever's it is.
     pub fn key_of(said: &str) -> Option<&str> {
         let whose = said.strip_prefix(OWN)?;

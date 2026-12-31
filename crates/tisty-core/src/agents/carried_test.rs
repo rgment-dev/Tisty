@@ -346,6 +346,7 @@ impl World {
             cache: None,
             computer: &self.me(),
             reaches: &|_, kept, _| in_agents(&self.state, kept),
+            owned: &|_, _| Ok(None),
             sees: &|_, _, _| true,
             places: &places,
             lets: &|_, _, _, _| Ok(()),
