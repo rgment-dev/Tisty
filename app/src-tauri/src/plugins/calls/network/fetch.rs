@@ -12,7 +12,7 @@ use reqwest::header::CONTENT_TYPE;
 use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderName, HeaderValue, LOCATION};
 use serde_json::Value;
 use tisty_core::Paths;
-use tisty_plugin::bridge::Method;
+use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::computer::{
     Fetched, LONGEST_SENT, MOST_HEADERS, NetworkFetch, SecretSent, Verb,
 };
@@ -21,13 +21,16 @@ use tisty_plugin::calls::docs::cut;
 use tisty_plugin::calls::network::{AnswerForm, LONGEST_FETCHED, LONGEST_WAIT_SECONDS};
 use tisty_plugin::calls::{Cause, Fault, Reason, read};
 use tisty_plugin::record::Installed;
-use tisty_plugin::settings::{Kind, LONGEST_SECRET, Setting};
+use tisty_plugin::settings::{Kind, PERMISSION, Setting};
 use tisty_plugin::share;
 use zeroize::Zeroizing;
 
-use crate::afar;
+use crate::afar::{self, Ended, GLANCE};
 use crate::plugin_bridge::{LONGEST_BODY, Refused, admitted, lacks};
 use crate::plugin_sends::{Item, What};
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::kept::parts;
+use crate::plugins::kept::secrets::{LONGEST_HIDDEN, SHORTEST_HIDDEN};
 
 mod going;
 pub use going::call;
@@ -38,11 +41,7 @@ mod carried;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod given;
 #[cfg(tisty_flag = "plugin_api_next")]
-mod parts;
-#[cfg(tisty_flag = "plugin_api_next")]
 mod shaped;
-#[cfg(tisty_flag = "plugin_api_next")]
-pub use parts::forget;
 
 // For the whole call, its answer read included, and under the window's own limit: the plugin hears what happened.
 const PATIENCE: Duration = Duration::from_secs(8);
@@ -51,8 +50,6 @@ const AGAIN: &[Duration] = match cfg!(tisty_flag = "plugin_api_next") {
     true => &[Duration::from_millis(250), Duration::from_secs(1)],
     false => &[],
 };
-// How often a call under way looks whether it was stopped or its permission taken back.
-const GLANCE: Duration = Duration::from_millis(100);
 const LONGEST_HEADER: usize = 4096;
 // A character takes four bytes at most, so this never cuts what the body's own limit would keep.
 const MOST_READ: usize = LONGEST_BODY * 4;
@@ -173,10 +170,6 @@ pub struct Key {
 }
 
 const HIDDEN: &str = "[secret]";
-// Hiding a shorter one would tell it: a plugin could ask for a page of common passwords and see which is missing.
-const SHORTEST_HIDDEN: usize = 20;
-// Past the longest way a secret can be written: with the longest user, in base64.
-const LONGEST_HIDDEN: usize = LONGEST_SECRET * 6;
 
 /// Each way a server could repeat the secret as it got it, longest first.
 #[derive(Clone)]
@@ -282,7 +275,9 @@ pub fn within(hosts: &[String], url: &Url) -> bool {
 
 // Without settings.own the person no longer sees what they saved, so nothing of it is sent either.
 fn sends(record: &Installed, said: SecretSent, beside: &HeaderMap) -> Result<Sends, Fault> {
-    crate::plugins::door::settings::asked(record)?;
+    if !holds(record, PERMISSION) {
+        return Err(lacks::of(record, PERMISSION).into());
+    }
     let wrong = || Fault::invalid("secret");
     let (setting, header, how) = match said {
         SecretSent::Bearer { setting } => (setting, AUTHORIZATION, How::Bearer),
@@ -602,36 +597,16 @@ struct Reached {
     to: Option<String>,
 }
 
-// Dropping the work is what ends it, wherever it was: greeting, sending, following a redirect or reading the answer.
 fn until<T>(
     patience: Duration,
     stopped: &dyn Fn() -> bool,
     work: impl Future<Output = Result<T, Refused>>,
 ) -> Result<T, Refused> {
-    let started = Instant::now();
-    // Of its own, so nothing a far server does holds a thread the window or the cloud works on.
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .map_err(|_| Refused::Failed)?;
-    let said = runtime.block_on(async {
-        let mut work = std::pin::pin!(work);
-        loop {
-            if stopped() {
-                return Err(Refused::Cancelled);
-            }
-            let left = patience.saturating_sub(started.elapsed());
-            if left.is_zero() {
-                return Err(Refused::Failed);
-            }
-            if let Ok(said) = tokio::time::timeout(left.min(GLANCE), &mut work).await {
-                return said;
-            }
-        }
-    });
-    // A lookup under way cannot be ended, and is not waited for either.
-    runtime.shutdown_background();
-    said
+    let work = async { Ok(work.await) };
+    afar::until(patience, stopped, work).map_err(|why| match why {
+        Ended::Stopped => Refused::Cancelled,
+        Ended::Failed => Refused::Failed,
+    })?
 }
 
 async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result<Reached, Refused> {

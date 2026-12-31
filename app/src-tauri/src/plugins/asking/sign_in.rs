@@ -21,9 +21,9 @@ use url::Url;
 use crate::plugin_bridge::lacks;
 use crate::plugin_letting::Letting;
 use crate::plugin_sends::{Leaves, Leaving, To};
-use crate::plugins::calls::network::fetch::account as trade;
 use crate::plugins::kept::accounts::{self as accounts, Account, Keyless};
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::trade;
 use crate::{Answer, Refusal, Session, held};
 
 const FINISHED_WITHIN: Duration = Duration::from_secs(5 * 60);
@@ -366,48 +366,6 @@ pub fn plugin_account_leave(
     Ok(())
 }
 
-#[derive(Debug, Serialize)]
-pub struct Told {
-    name: String,
-    service: String,
-    sites: Vec<String>,
-}
-
-/// The accounts the person signed in to for that plugin, for its settings.
-#[tauri::command(async)]
-pub fn plugin_accounts(id: String, session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<Told>> {
-    let private = crate::plugins::kept::given_sites::private_of(&session, &id)?;
-    let all = accounts::all(&private, &id).map_err(|_| Refusal::of("unwritable"))?;
-    Ok(all
-        .into_iter()
-        .map(|(name, one)| Told {
-            name,
-            service: one.service(),
-            sites: one.sites,
-        })
-        .collect())
-}
-
-/// Its key is erased from this computer, and from then on nothing goes with it.
-#[tauri::command(async)]
-pub fn plugin_account_forget(
-    window: tauri::WebviewWindow,
-    app: tauri::AppHandle,
-    id: String,
-    name: String,
-    session: tauri::State<'_, Mutex<Session>>,
-) -> Answer<()> {
-    crate::plugins::running::setup::main_or_its_own(&window, &id)?;
-    let private = crate::plugins::kept::given_sites::private_of(&session, &id)?;
-    accounts::let_go(&private, &id, &name).map_err(|_| Refusal::of("unwritable"))?;
-    crate::plugins::running::setup::tell(
-        &app,
-        window.label(),
-        crate::plugins::running::setup::Changed::of(&id),
-    );
-    Ok(())
-}
-
 #[cfg(test)]
-#[path = "plugin_sign_in_test.rs"]
+#[path = "sign_in_test.rs"]
 mod tests;

@@ -5,6 +5,7 @@ use std::net::TcpListener;
 use serde_json::json;
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::Grant;
+use tisty_plugin::settings::LONGEST_SECRET;
 use tisty_plugin::trust::Provenance;
 
 use super::*;

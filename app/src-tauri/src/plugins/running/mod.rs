@@ -1,3 +1,5 @@
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod accounts;
 pub(crate) mod bundled;
 pub(crate) mod capture;
 pub(crate) mod cards;

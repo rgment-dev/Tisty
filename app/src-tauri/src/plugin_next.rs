@@ -10,6 +10,7 @@ use tisty_plugin::watching::{CLOCK, DOCS as WORDS, DRAFTS, PROCESSES, TASKS};
 use crate::Session;
 use crate::plugin_docs::HandAt;
 use crate::plugins::Pass;
+use crate::plugins::calls::network;
 use crate::plugins::door::reach::{doc_reached, doc_within};
 
 mod activity;
@@ -121,7 +122,7 @@ fn answers(name: &str) -> Option<Answers> {
         "docs.removeEntries" => filing::answer,
         "tasks.update" | "tasks.close" => tending::answer,
         "files.setAside" | "files.putBack" | "files.listAside" => aside::answer,
-        "network.askSite" | "network.signIn" => crate::plugins::calls::network::answer,
+        "network.askSite" | "network.signIn" => network::answer,
         "processes.keep" | "processes.list" | "processes.drop" => scripts::answer,
         _ => match name.split_once('.')?.0 {
             "activity" => activity::answer,

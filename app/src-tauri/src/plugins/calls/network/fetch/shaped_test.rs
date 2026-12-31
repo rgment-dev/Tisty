@@ -1,6 +1,5 @@
 use serde_json::json;
 
-use super::super::parts;
 use super::super::tests::holding;
 use super::*;
 
@@ -322,7 +321,7 @@ fn a_long_markdown_comes_in_parts_that_are_markdown_too() {
         ..holding(&["api.example.com"])
     };
     let asking = asked(&record, &json!({"url": AT})).unwrap();
-    let whose = parts::Whose::of(&asking);
+    let whose = super::super::going::whose(&asking);
     let long = Fetched {
         status: 200,
         headers: BTreeMap::new(),

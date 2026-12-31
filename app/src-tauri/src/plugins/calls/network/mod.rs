@@ -1,6 +1,6 @@
 #[cfg(tisty_flag = "plugin_api_next")]
-mod asking;
+mod answer;
 pub(crate) mod fetch;
 
 #[cfg(tisty_flag = "plugin_api_next")]
-pub(crate) use asking::answer;
+pub(crate) use answer::answer;
