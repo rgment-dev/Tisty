@@ -47,6 +47,12 @@ impl Session {
         })
     }
 
+    /// What Tisty keeps read of its own documents, for whoever only looks them up in it. It holds nothing of a plugin's.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub(crate) fn index_of(paths: &tisty_core::Paths) -> Option<tisty_core::cache::Cache> {
+        tisty_core::cache::Cache::open(paths.cache()).ok().flatten()
+    }
+
     pub fn print_here(&self, file: &str) -> String {
         docs::read(&self.paths.docs(), file)
             .map(|body| docs::print_of_text(&body))

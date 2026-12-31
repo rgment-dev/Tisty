@@ -272,7 +272,7 @@ pub fn cards(
         let of_it: Vec<_> = of_it.take_while(|((key, _), _)| key == set.key).collect();
         let before = cards.len();
         for ((_, doc), ends) in of_it {
-            cards.extend(teller.card(set.key, doc.as_deref(), way, ends));
+            cards.extend(teller.card(set.key, doc.as_deref(), (way, union.comes), ends));
         }
         if cards.len() == before {
             let act = whole.map_or(Act::Rest, |one| Act::Wait(one.why));
@@ -451,12 +451,15 @@ impl Teller<'_> {
         &self,
         mirror: &str,
         doc: Option<&str>,
-        way: MirrorWay,
+        (way, comes): (MirrorWay, bool),
         ends: &[End],
     ) -> Option<MirrorCard> {
         let of = match doc {
             // A document that is gone may have left its file, and one the plugin does not reach is not told of.
-            Some(doc) if !self.gone(doc) => Some(self.thing(doc)?),
+            Some(doc) if !self.gone(doc) => match self.thing(doc) {
+                None if comes => None,
+                of => Some(of?),
+            },
             _ => None,
         };
         // One at a time: once the person chose in one of its files, the next one is named.

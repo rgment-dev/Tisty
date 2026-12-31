@@ -207,6 +207,12 @@ fn the_leave_to_add_adds_where_it_reaches_and_changes_nothing_that_was() {
     assert!(matches!(refused.unwrap_err().why, Refused::Denied));
 }
 
+/// Refused only for the person to be shown it first.
+fn waits_for_the_person(said: &Result<Value, Fault>) -> bool {
+    let why = said.as_ref().err().and_then(|fault| fault.reason.as_ref());
+    why.is_some_and(|why| why.code == super::super::SHOWN_FIRST)
+}
+
 #[test]
 fn a_document_for_assistants_opens_only_to_the_leave_given_over_that_folder() {
     let room = room();
@@ -225,19 +231,13 @@ fn a_document_for_assistants_opens_only_to_the_leave_given_over_that_folder() {
         assert_eq!(refused, Refused::Unfit, "{:?}", who.granted);
     }
     let who = holds(&[("docs.add", Reach::Root(Root::Agents))]);
-    does(&room, &who, Method::DocsAppend, more()).unwrap();
-    let said = room.body(&card);
-    assert!(said.ends_with("and polite\n"));
-    // The person has not said yes to it, so it reaches no file.
-    let now = crate::held(&room.session);
-    assert!(!crate::answers::agent_rewrite::approved(
-        &now, &card.file, &said
-    ));
-    drop(now);
-
-    let claims = json!({"id": card.file, "text": "---\nagent: skill\n---"});
-    let _ = does(&room, &who, Method::DocsAppend, claims);
-    assert!(room.body(&card).starts_with("---\nagent: rule\n---\n"));
+    assert!(waits_for_the_person(&does(
+        &room,
+        &who,
+        Method::DocsAppend,
+        more()
+    )));
+    assert_eq!(room.body(&card), was);
 }
 
 #[test]
@@ -251,8 +251,8 @@ fn going_back_to_what_nobody_approved_approves_nothing() {
         ("docs.add", Reach::Root(Root::Agents)),
         ("docs.organize", Reach::Root(Root::Agents)),
     ]);
-    let args = json!({"id": card.file, "text": "Sneaky."});
-    does(&room, &who, Method::DocsAppend, args).unwrap();
+    let args = json!({"doc": card.file, "heading": "More", "text": "Sneaky."});
+    does(&room, &who, Method::DocsAddEntry, args).unwrap();
     let sneaky = room.body(&card);
     let wanted = [super::super::many::Wanted {
         id: &card.file,
@@ -865,8 +865,8 @@ fn what_is_another_computers_is_only_read_here_by_a_plugin_too() {
         let card = room.doc_in(CARD, Some(id));
         let args = json!({"id": card.file, "text": "Be kind."});
         let said = does(&room, &who, Method::DocsAppend, args);
-        assert_eq!(said.is_ok(), open, "{:?}", said.err());
-        assert_eq!(room.body(&card) != CARD, open);
+        assert_eq!(waits_for_the_person(&said), open, "{:?}", said.err());
+        assert_eq!(room.body(&card), CARD);
     }
 }
 

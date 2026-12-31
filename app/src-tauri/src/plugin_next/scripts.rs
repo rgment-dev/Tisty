@@ -1,38 +1,45 @@
 //! Scripts the person approves once: what they are shown of each, what their yes keeps, and how others call it.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
 use serde_json::Value;
 use tauri::Manager;
+use tisty_core::State;
 use tisty_core::api::mcp::agent::secret_in;
 use tisty_core::api::programs::scripts::answers::{Answer as Says, Of, On, Repeat, Row};
 use tisty_core::api::programs::scripts::answers::{Table, Times, When};
 use tisty_core::api::programs::scripts::{
-    self, Approval, Distro, Kept, Line, Manner, Place, Standing, State, Unfit, Wanted,
+    self, Approval, Distro, Kept, Line, Manner, Place, Standing, State as Stands, Unfit, Wanted,
 };
-use tisty_core::api::syncing::agents::{extension, hook_run};
+use tisty_core::api::syncing::agents::{Ledger, extension, hook_run};
 use tisty_core::api::syncing::linked::printed;
+use tisty_core::event;
 use tisty_plugin::bridge::holds;
+use tisty_plugin::calls::files::{PlaceKind, PlaceState};
 use tisty_plugin::calls::scripts::{
     MOST_KEPT, ProcessesDrop, ProcessesKeep, ProcessesList, SCRIPTS_AT_MOST, SECONDS, ScriptAnswer,
     ScriptAsked, ScriptCall, ScriptCalls, ScriptCard, ScriptEnd, ScriptLine, ScriptOn, ScriptRow,
     ScriptSays, ScriptState, ScriptTimes, ScriptWhen, ScriptWhere, ScriptWritten,
 };
-use tisty_plugin::calls::things::{Outcome, Settled};
+use tisty_plugin::calls::things::{Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Listed, Maybe, Refused, read};
+use tisty_plugin::placed::{Placed, Places};
 use tisty_plugin::record::Installed;
 
-use super::Asked;
+use super::{Asked, store};
 use crate::plugin_bridge::process::ends_a_line_unseen;
 use crate::plugin_bridge::proposed::plain_to_see;
-use crate::plugin_bridge::{Approved, json};
+use crate::plugin_bridge::{Approved, json, lacks};
+use crate::plugin_placed::standing::{self, Here, on_this_computer};
 use crate::viewing::plugin_setup;
-use crate::{Answer, Refusal, Session, held};
+use crate::{Answer, Refusal, Session, held, plugin_placed};
 
 const KEEP: &str = "processes.keep";
+pub(super) const WSL: &str = "platform.wsl";
 
 /// What the person is being asked, by plugin. A newer question of its own takes the place of the one before.
 static ASKING: Mutex<BTreeMap<String, Question>> = Mutex::new(BTreeMap::new());
@@ -59,6 +66,10 @@ struct Question {
 struct Taken {
     one: Wanted,
     used: Option<String>,
+    /// What it hangs from, by its name.
+    hangs: Option<String>,
+    /// The file it was read from, when its plugin named one.
+    from: Option<String>,
 }
 
 /// One script as the person reads it before they say yes.
@@ -71,6 +82,8 @@ pub struct Shown {
     with: String,
     /// The folder it works in, or none when that is an empty one of Tisty's or its caller's.
     at: Option<String>,
+    /// Where that leads, when a link is on the way.
+    leads: Option<String>,
     caller: bool,
     distro: Option<String>,
     /// Whom it runs as in there, which may be root.
@@ -84,6 +97,10 @@ pub struct Shown {
     paused: bool,
     /// Where and when it will be used, as its plugin says it.
     used: Option<String>,
+    /// The name of what it hangs from, and is taken back with.
+    hangs: Option<String>,
+    /// The file it was read from. What runs is what they read, whatever that file says later.
+    from: Option<String>,
     /// Whether its lines end as in Windows and are changed to run it.
     changes_line_ends: bool,
     /// Whether it holds a password or a key Tisty knows, and whether its lines do. The plugin is not told.
@@ -104,11 +121,30 @@ pub struct Sheet {
 }
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
-    let home = held(&asked.app.state::<Mutex<Session>>()).paths.plugins();
+    let session = asked.app.state::<Mutex<Session>>();
+    if held(&session).behind() {
+        let _ = crate::plugin_bridge::caught_up(&session);
+    }
+    let paths = held(&session).paths.clone();
+    let home = paths.plugins();
     let owner = &asked.record.id;
     match asked.door.name {
         "processes.keep" => {
-            let wanted = wanted(owner, read::<ProcessesKeep>(asked.args)?, &nowhere)?;
+            let near = Near {
+                placed: &|id| {
+                    on_this_computer(|here| given(&paths.private(), asked.record, here, id))
+                        .ok_or(Refused::Failed)?
+                },
+                hung: &|of| {
+                    let state = &held(&session).state;
+                    Ok(hanging(state, store::hung(state, asked.record, of)?))
+                },
+                filed: &|of| {
+                    let (said, at) = crate::plugin_files::script(asked, of)?;
+                    Ok((said, standing::shown(&at)))
+                },
+            };
+            let wanted = wanted(owner, read::<ProcessesKeep>(asked.args)?, &near)?;
             let (question, sheet) = question(&home, asked.record, asked.label, wanted)?;
             asking().insert(owner.clone(), question);
             Ok(json(&sheet)?)
@@ -116,7 +152,8 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         "processes.list" => {
             let one = read::<ProcessesList>(asked.args)?.script.0;
             let one = one.as_ref().map(|name| name.as_str());
-            Ok(json(&Listed::whole(cards(&home, owner, one)?))?)
+            let told = |of: &event::Thing| store::told(&held(&session).state, asked.record, of);
+            Ok(json(&Listed::whole(cards(&home, owner, one, &told)?))?)
         }
         "processes.drop" => {
             let one = read::<ProcessesDrop>(asked.args)?.script;
@@ -136,17 +173,112 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
 }
 
 /// Where a place of the plugin's is, and the Linux distribution it is in.
-type Placed<'a> = &'a dyn Fn(&str) -> Result<(Place, Option<Distro>), Refused>;
+type Giving<'a> = &'a dyn Fn(&str) -> Result<(Place, Option<Distro>), Refused>;
 
-fn nowhere(_: &str) -> Result<(Place, Option<Distro>), Refused> {
-    Err(Refused::Missing)
+/// The folder the person gave under that name, looked at right now: it is the one they are shown and the one it works in.
+pub(super) fn given(
+    private: &Path,
+    record: &Installed,
+    here: &Here<'_>,
+    id: &str,
+) -> Result<(Place, Option<Distro>), Refused> {
+    let all = plugin_placed::lasting(private, &record.id)?;
+    let one = all.get(id).ok_or(Refused::Missing)?;
+    if one.distro.is_some() && !holds(record, WSL) {
+        return Err(lacks::of(record, WSL));
+    }
+    if one.kind != PlaceKind::Folder {
+        return Err(Refused::Unfit);
+    }
+    match here.stands(one).state {
+        PlaceState::Ready => {}
+        PlaceState::Missing | PlaceState::Unset | PlaceState::NotHere => {
+            return Err(Refused::Missing);
+        }
+        PlaceState::Barred => return Err(Refused::Barred),
+        PlaceState::Moved => return Err(Refused::Changed),
+        PlaceState::Stopped => return Err(Refused::NotRunning),
+    }
+    let looked = |why: std::io::Error| match why.kind() {
+        ErrorKind::NotFound | ErrorKind::NotADirectory => Refused::Missing,
+        ErrorKind::PermissionDenied => Refused::Barred,
+        _ => Refused::Failed,
+    };
+    if let Some(distro) = &one.distro {
+        let distro = Distro::of(&distro.id).map_err(looked)?;
+        let at = standing::shown(&one.real);
+        let place = Place::within(id, &distro, Path::new(&at)).map_err(looked)?;
+        return Ok((place, Some(distro)));
+    }
+    let place = Place::of(id, &one.at).map_err(looked)?;
+    // It led somewhere else between the two looks.
+    match standing::same(place.real(), &one.real) {
+        true => Ok((place, None)),
+        false => Err(Refused::Changed),
+    }
 }
 
-fn wanted(owner: &str, asked: ProcessesKeep, placed: Placed<'_>) -> Result<Vec<Taken>, Fault> {
+// By the folder itself and never by how it is written: a link may lead elsewhere since, and one folder has many names.
+pub(super) fn still_given(all: &Places, place: &Place, distro: Option<&Distro>) -> bool {
+    let is = |one: &Placed| match (distro, &one.distro) {
+        (None, None) => standing::same(place.real(), &one.real),
+        (Some(its), Some(given)) => {
+            Ledger::distro_key(&given.id).as_ref() == Some(&its.id)
+                && place.is_reached_at(&one.real)
+        }
+        _ => false,
+    };
+    all.get(&place.id).is_some_and(is)
+}
+
+/// The person gave a folder to this plugin or took one back: what ran in one that is not its any more stops.
+pub fn places_changed(app: &tauri::AppHandle, id: &str) -> Answer<()> {
+    let paths = held(&app.state::<Mutex<Session>>()).paths.clone();
+    left_without(&paths.plugins(), &paths.private(), id)
+}
+
+// Places that cannot be read now say nothing of what the person took back.
+fn left_without(home: &Path, private: &Path, id: &str) -> Answer<()> {
+    let Ok(all) = plugin_placed::lasting(private, id) else {
+        return Ok(());
+    };
+    let given = |place: &Place, distro: Option<&Distro>| still_given(&all, place, distro);
+    scripts::places_left(home, id, &given).map_err(|_| Refusal::of("unwritable"))
+}
+
+/// What a script would hang from, with its name for the person.
+type Hung<'a> = &'a dyn Fn(&Thing) -> Result<(event::Thing, String), Fault>;
+
+/// The script a file holds, and where that file is.
+type Filed<'a> = &'a dyn Fn(&Thing) -> Result<(String, String), Fault>;
+
+/// What it hangs from as its plugin may name it, or none once it may not.
+type Told<'a> = &'a dyn Fn(&event::Thing) -> Option<Thing>;
+
+/// Who tells what the plugin names where it stands.
+struct Near<'a> {
+    placed: Giving<'a>,
+    hung: Hung<'a>,
+    filed: Filed<'a>,
+}
+
+fn hanging(state: &State, of: event::Thing) -> (event::Thing, String) {
+    let named = match &of {
+        event::Thing::Task(id) => state.tasks.get(id).map(|task| task.title.clone()),
+        event::Thing::Doc(id) | event::Thing::Entry(id, _) => {
+            state.docs.get(id).and_then(|doc| doc.title.clone())
+        }
+        event::Thing::Folder(id) => state.folders.get(id).map(|folder| folder.name.clone()),
+        event::Thing::Unknown(_) => None,
+    };
+    (of, named.unwrap_or_default())
+}
+
+fn wanted(owner: &str, asked: ProcessesKeep, near: &Near<'_>) -> Result<Vec<Taken>, Fault> {
     let all: Vec<Taken> = asked
         .scripts
         .into_iter()
-        .map(|one| taken(owner, one, placed))
+        .map(|one| taken(owner, one, near))
         .collect::<Result<_, _>>()?;
     let scripts = || all.iter().map(|taken| &taken.one);
     let names: BTreeSet<&str> = scripts().map(|one| one.name.as_str()).collect();
@@ -163,11 +295,20 @@ fn wanted(owner: &str, asked: ProcessesKeep, placed: Placed<'_>) -> Result<Vec<T
     Ok(all)
 }
 
-fn taken(owner: &str, asked: ScriptAsked, placed: Placed<'_>) -> Result<Taken, Fault> {
+fn taken(owner: &str, asked: ScriptAsked, near: &Near<'_>) -> Result<Taken, Fault> {
+    let (script, from) = match (asked.script.0, asked.from.0) {
+        (Some(script), None) => (script, None),
+        (None, Some(from)) => {
+            let (script, at) = (near.filed)(&from)?;
+            (script, Some(at))
+        }
+        (Some(_), Some(_)) => return Err(Fault::invalid("from")),
+        (None, None) => return Err(Fault::invalid("script")),
+    };
     let caller = asked.works.0.unwrap_or_default() == ScriptWhere::Caller;
     let (place, distro) = match asked.place.0 {
         Some(place) => {
-            let (at, distro) = placed(place.as_str())?;
+            let (at, distro) = (near.placed)(place.as_str())?;
             (Some(at), distro)
         }
         None => (None, None),
@@ -179,10 +320,11 @@ fn taken(owner: &str, asked: ScriptAsked, placed: Placed<'_>) -> Result<Taken, F
     let seconds = asked.seconds.0.map_or(SECONDS, |one| one.0);
     let keeps = asked.keeps.0.into_iter().flatten();
     let lines = asked.lines.0.into_iter().flatten();
+    let (of, hangs) = asked.of.0.map(|of| (near.hung)(&of)).transpose()?.unzip();
     let one = Wanted {
         owner: owner.to_owned(),
         name: asked.name.as_str().to_owned(),
-        script: asked.script,
+        script,
         place: place.filter(|_| !caller),
         distro,
         seconds: u32::try_from(seconds).map_err(|_| Fault::invalid("seconds"))?,
@@ -190,10 +332,16 @@ fn taken(owner: &str, asked: ScriptAsked, placed: Placed<'_>) -> Result<Taken, F
             where_called: caller,
             keeps: keeps.map(|one| one.as_str().to_owned()).collect(),
             lines: lines.map(line).collect(),
+            of,
         },
     };
     let used = asked.used.0.map(|said| said.as_str().to_owned());
-    Ok(Taken { one, used })
+    Ok(Taken {
+        one,
+        used,
+        hangs,
+        from,
+    })
 }
 
 fn line(asked: ScriptLine) -> Line {
@@ -206,6 +354,7 @@ fn line(asked: ScriptLine) -> Line {
             .map(|(name, said)| (name, said.into_string()))
             .collect(),
         answers: answers.map(table).collect(),
+        about: asked.about.0.map(|one| one.as_str().to_owned()),
     }
 }
 
@@ -251,6 +400,7 @@ fn row(asked: ScriptRow) -> Row {
                 .collect(),
             told: one.told.0.map(|field| field.as_str().to_owned()),
         }),
+        stops: asked.stops,
     }
 }
 
@@ -292,7 +442,7 @@ fn judged(one: &Wanted) -> Result<(), Fault> {
     Ok(())
 }
 
-fn known_secret(said: &str) -> bool {
+pub(super) fn known_secret(said: &str) -> bool {
     secret_in(said.as_bytes()).is_some()
 }
 
@@ -317,12 +467,13 @@ fn texts(line: &Line) -> Vec<String> {
             Says::AsIs | Says::Nothing => None,
         });
     vars.chain(named)
+        .chain(line.about.clone())
         .chain(rounds)
         .chain(said.flatten())
         .collect()
 }
 
-fn runs_with(one: &Wanted) -> Result<String, Refused> {
+pub(super) fn runs_with(one: &Wanted) -> Result<String, Refused> {
     let ending = extension(&one.name).ok_or(Refused::Unfit)?;
     if one.distro.is_some() {
         let inside = hook_run::linux_interpreter(ending).ok_or(Refused::Unfit)?;
@@ -332,7 +483,7 @@ fn runs_with(one: &Wanted) -> Result<String, Refused> {
     Ok(plain(&runner.program))
 }
 
-fn plain(at: &Path) -> String {
+pub(super) fn plain(at: &Path) -> String {
     at.components()
         .collect::<std::path::PathBuf>()
         .to_string_lossy()
@@ -349,11 +500,15 @@ fn question(
     let standing = scripts::standing(home, owner);
     let changed = |name: &str| {
         let one = standing.iter().find(|one| one.name == name);
-        one.is_some_and(|one| matches!(one.state, State::Changed | State::NoInterpreter))
+        one.is_some_and(|one| matches!(one.state, Stands::Changed | Stands::NoInterpreter))
     };
     let names: Vec<String> = wanted.iter().map(|taken| taken.one.name.clone()).collect();
     let covered = |one: &Wanted| match scripts::kept(home, owner, &one.name) {
-        Kept::Here(before) => before.covers(one) && !changed(&one.name),
+        Kept::Here(before) => {
+            before.covers(one)
+                && !changed(&one.name)
+                && before.rest != Some(scripts::Rest::PlaceTaken)
+        }
         Kept::Absent | Kept::Unread => false,
     };
     let new: Vec<Taken> = wanted
@@ -373,11 +528,14 @@ fn question(
             shown(taken, known(name), paused)
         })
         .collect::<Result<Vec<_>, _>>()?;
-    // Other words of the plugin's do not make another question of one the person said no to.
+    // Other words do not make another question of one the person said no to, and another thing of the same name does.
     let bare: Vec<Shown> = scripts
         .iter()
-        .map(|one| Shown {
+        .zip(&new)
+        .map(|(one, taken)| Shown {
             used: None,
+            hangs: taken.one.manner.of.clone().map(String::from),
+            from: None,
             ..one.clone()
         })
         .collect();
@@ -411,7 +569,8 @@ fn shown(taken: &Taken, again: bool, paused: bool) -> Result<Shown, Refused> {
         name: one.name.clone(),
         script: String::from_utf8_lossy(&plain_to_see(one.script.as_bytes())).into_owned(),
         with: runs_with(one)?,
-        at: one.place.as_ref().map(|place| plain(&place.at)),
+        at: one.place.as_ref().map(told_at),
+        leads: one.place.as_ref().and_then(leads),
         caller: one.manner.where_called,
         distro: one.distro.as_ref().map(|distro| distro.name.clone()),
         user: one.distro.as_ref().map(|distro| distro.user.clone()),
@@ -421,10 +580,26 @@ fn shown(taken: &Taken, again: bool, paused: bool) -> Result<Shown, Refused> {
         again,
         paused,
         used: taken.used.clone(),
+        hangs: taken.hangs.clone(),
+        from: taken.from.clone(),
         changes_line_ends: scripts::changes_line_ends(one),
         secret: known_secret(&one.script),
         secret_in_lines: said.any(|text| known_secret(&text)),
     })
+}
+
+// A folder of a distro is written as Linux does, on Windows too.
+pub(super) fn told_at(place: &Place) -> String {
+    match place.is_in_a_distro() {
+        true => place.at.to_string_lossy().into_owned(),
+        false => plain(&place.at),
+    }
+}
+
+// Told only when it is not where the person was told it is.
+pub(super) fn leads(place: &Place) -> Option<String> {
+    let (real, at) = (standing::shown(place.real()), standing::shown(&place.at));
+    (!standing::same(Path::new(&real), Path::new(&at))).then_some(real)
 }
 
 fn calls(home: &Path, owner: &str, names: &[String]) -> Vec<ScriptCalls> {
@@ -463,12 +638,17 @@ fn called(one: &Approval, program: &str) -> Vec<ScriptCall> {
     named.into_iter().zip(one.keys()).map(call).collect()
 }
 
-fn cards(home: &Path, owner: &str, only: Option<&str>) -> Result<Vec<ScriptCard>, Refused> {
+fn cards(
+    home: &Path,
+    owner: &str,
+    only: Option<&str>,
+    told: Told<'_>,
+) -> Result<Vec<ScriptCard>, Refused> {
     let program = crate::command::calling();
     let all: Vec<ScriptCard> = scripts::standing(home, owner)
         .into_iter()
         .filter(|one| only.is_none_or(|name| name == one.name))
-        .map(|one| card(home, owner, one, &program))
+        .map(|one| card(home, owner, one, &program, told))
         .collect();
     match only.is_some() && all.is_empty() {
         true => Err(Refused::Missing),
@@ -476,19 +656,20 @@ fn cards(home: &Path, owner: &str, only: Option<&str>) -> Result<Vec<ScriptCard>
     }
 }
 
-fn state_of(one: State) -> ScriptState {
+pub(super) fn state_of(one: Stands) -> ScriptState {
     match one {
-        State::Runs => ScriptState::Ready,
-        State::Paused => ScriptState::Paused,
-        State::PlaceTaken | State::PlaceGone => ScriptState::PlaceMissing,
-        State::DistroGone => ScriptState::DistroMissing,
-        State::Changed => ScriptState::Changed,
-        State::NoInterpreter => ScriptState::NoProgram,
-        State::Unread => ScriptState::Unreadable,
+        Stands::Runs => ScriptState::Ready,
+        Stands::Paused => ScriptState::Paused,
+        Stands::Away => ScriptState::Away,
+        Stands::PlaceTaken | Stands::PlaceGone => ScriptState::PlaceMissing,
+        Stands::DistroGone => ScriptState::DistroMissing,
+        Stands::Changed => ScriptState::Changed,
+        Stands::NoInterpreter => ScriptState::NoProgram,
+        Stands::Unread => ScriptState::Unreadable,
     }
 }
 
-fn card(home: &Path, owner: &str, one: Standing, program: &str) -> ScriptCard {
+fn card(home: &Path, owner: &str, one: Standing, program: &str, told: Told<'_>) -> ScriptCard {
     let kept = match scripts::kept(home, owner, &one.name) {
         Kept::Here(kept) => Some(kept),
         Kept::Absent | Kept::Unread => None,
@@ -498,6 +679,9 @@ fn card(home: &Path, owner: &str, one: Standing, program: &str) -> ScriptCard {
             .as_ref()
             .map(|kept| called(kept, program))
             .unwrap_or_default(),
+        of: kept
+            .as_ref()
+            .and_then(|kept| told(kept.manner.of.as_ref()?)),
         place: one.place.map(|place| place.id),
         works: kept.map(|kept| match kept.manner.where_called {
             true => ScriptWhere::Caller,
@@ -517,6 +701,8 @@ pub struct Seen {
     at: Option<String>,
     distro: Option<String>,
     state: ScriptState,
+    /// The person took back the folder it works in.
+    taken: bool,
     /// Whether the plugin still has the permission. Without it none runs.
     allowed: bool,
 }
@@ -527,8 +713,9 @@ fn seen(home: &Path, owner: &str) -> Vec<Seen> {
     scripts::standing(home, owner)
         .into_iter()
         .map(|one| Seen {
+            taken: one.state == Stands::PlaceTaken,
             state: state_of(one.state),
-            at: one.place.map(|place| plain(&place.at)),
+            at: one.place.as_ref().map(told_at),
             distro: one.distro,
             name: one.name,
             allowed,
@@ -572,15 +759,11 @@ pub fn plugin_script_pause(
     pause(&home, (&id, &name), paused)
 }
 
-// One stopped because its folder was taken back does not go on by being paused and let go.
 fn pause(home: &Path, (id, name): (&str, &str), paused: bool) -> Answer<()> {
-    let rest = paused.then_some(scripts::Rest::Paused);
-    match scripts::kept(home, id, name) {
-        Kept::Here(one) if one.rest != Some(scripts::Rest::PlaceTaken) => {
-            let set = scripts::set_rest(home, id, name, rest);
-            set.map(|_| ()).map_err(|_| Refusal::of("unwritable"))
-        }
-        _ => Err(Refusal::of("gone")),
+    match scripts::pause(home, id, name, paused) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(Refusal::of("gone")),
+        Err(_) => Err(Refusal::of("unwritable")),
     }
 }
 
@@ -608,12 +791,13 @@ pub fn plugin_scripts_yes(
 ) -> Answer<Vec<ScriptCalls>> {
     // From the yes on, leaving waits for it.
     let _asked = crate::UNFINISHED.after();
-    let home = held(&session).paths.plugins();
-    agreed(&home, approved.record(&id), (&id, &ticket, window.label()))
+    let paths = held(&session).paths.clone();
+    let homes = (paths.plugins(), paths.private());
+    agreed(&homes, approved.record(&id), (&id, &ticket, window.label()))
 }
 
 fn agreed(
-    home: &Path,
+    (home, private): &(PathBuf, PathBuf),
     now: Option<Installed>,
     (id, ticket, window): (&str, &str, &str),
 ) -> Answer<Vec<ScriptCalls>> {
@@ -627,13 +811,21 @@ fn agreed(
             now.as_ref().is_some_and(same)
         })
         .ok_or_else(|| Refusal::of("stopped"))?;
+    let places = plugin_placed::lasting(private, id).map_err(|_| Refusal::of("unwritable"))?;
+    let given = |one: &Wanted| {
+        let its = |place| still_given(&places, place, one.distro.as_ref());
+        one.place.as_ref().is_none_or(its)
+    };
     // What runs each is found again to be kept, and has to be the one the person read.
     let same = |(one, with): (&Wanted, &String)| runs_with(one).is_ok_and(|now| now == *with);
-    if !question.shown.iter().zip(&question.with).all(same) {
+    let mut shown = question.shown.iter().zip(&question.with);
+    if !question.shown.iter().all(given) || !shown.all(same) {
         return Err(Refusal::of("stopped"));
     }
     scripts::approve_all(home, &question.shown, jiff::Timestamp::now())
         .map_err(|_| Refusal::of("unwritable"))?;
+    // One taken back while it was being written is stopped here, or by whoever took it back.
+    left_without(home, private, id)?;
     let items = calls(home, id, &question.names);
     asking.remove(id);
     Ok(items)

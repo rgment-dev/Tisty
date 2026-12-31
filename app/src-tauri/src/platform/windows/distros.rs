@@ -1,10 +1,14 @@
 use std::os::windows::process::CommandExt;
+use std::process::{Child, ExitStatus};
+use std::time::{Duration, Instant};
 
 use crate::platform::plain::distros::running_in;
 use crate::platform::{Current, Distros};
 use crate::wiring::places::{DistroHome, Os, Registered};
 
 const DOCKER_ENGINE_ONLY: &str = "docker-desktop";
+const ANSWERS_WITHIN: Duration = Duration::from_secs(5);
+const STARTS_WITHIN: Duration = Duration::from_secs(60);
 
 impl Distros for Current {
     const OS: Os = Os::Windows;
@@ -64,17 +68,38 @@ impl Distros for Current {
             .and_then(|said| String::from_utf8_lossy(&said).trim().parse::<u32>().ok())
             == Some(home.uid)
     }
+
+    fn starts(&self, name: &str) -> bool {
+        let child = std::process::Command::new("wsl.exe")
+            .args(["-d", name, "--exec", "true"])
+            .creation_flags(0x0800_0000)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
+        child
+            .ok()
+            .and_then(|child| ended(child, STARTS_WITHIN))
+            .is_some_and(|(_, how)| how.success())
+    }
+}
+
+fn answered(child: Child) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let (mut child, _) = ended(child, ANSWERS_WITHIN)?;
+    let mut said = Vec::new();
+    child.stdout.take()?.read_to_end(&mut said).ok()?;
+    Some(said)
 }
 
 // A WSL service that is stuck or updating never answers, and the look goes on without it.
-fn answered(mut child: std::process::Child) -> Option<Vec<u8>> {
-    use std::io::Read;
-    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+fn ended(mut child: Child, within: Duration) -> Option<(Child, ExitStatus)> {
+    let until = Instant::now() + within;
     loop {
         match child.try_wait() {
-            Ok(Some(_)) => break,
-            Ok(None) if std::time::Instant::now() <= until => {
-                std::thread::sleep(std::time::Duration::from_millis(25));
+            Ok(Some(how)) => return Some((child, how)),
+            Ok(None) if Instant::now() <= until => {
+                std::thread::sleep(Duration::from_millis(25));
             }
             _ => {
                 let _ = child.kill();
@@ -83,9 +108,6 @@ fn answered(mut child: std::process::Child) -> Option<Vec<u8>> {
             }
         }
     }
-    let mut said = Vec::new();
-    child.stdout.take()?.read_to_end(&mut said).ok()?;
-    Some(said)
 }
 
 #[cfg(test)]

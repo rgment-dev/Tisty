@@ -1,4 +1,4 @@
-use tisty_core::api::documents::selecting::Selection;
+use tisty_core::api::documents::selecting::{Selection, Wanted};
 use tisty_core::api::programs::plugin_data;
 use tisty_core::api::syncing::mirror::{Born, Part, Shape, Taken, Target, Union, Unset, Ways};
 use tisty_plugin::calls::mirror::{
@@ -21,9 +21,26 @@ pub fn union_of(asked: MirrorAsked, finds: Finds<'_>) -> Result<Union, Fault> {
         return Err(Fault::invalid("cut"));
     }
     let ways = ways(asked.way);
+    if let Some(to) = outside(&asked.from)? {
+        if asked.to.0.is_some() {
+            return Err(Fault::invalid("to"));
+        }
+        let back = asked.asks.0.is_some_and(|one| one.r#in);
+        return whole(Union {
+            of: Selection::default(),
+            to,
+            ways,
+            asks: Ways { out: false, back },
+            elsewhere: false,
+            first: false,
+            born: None,
+            comes: true,
+            shaped: None,
+        });
+    }
     let of = from(asked.from, finds)?;
     let to = asked.to.0.ok_or_else(|| Fault::invalid("to"))?;
-    let union = Union {
+    whole(Union {
         of,
         to: to.into_iter().map(target).collect::<Result<_, _>>()?,
         ways,
@@ -34,10 +51,15 @@ pub fn union_of(asked: MirrorAsked, finds: Finds<'_>) -> Result<Union, Fault> {
         elsewhere: asked.elsewhere.0.unwrap_or_default(),
         first: asked.first.0.unwrap_or_default(),
         born: asked.born.0.map(born),
+        comes: false,
         shaped: None,
-    };
+    })
+}
+
+fn whole(union: Union) -> Result<Union, Fault> {
     match union.fits() {
         Ok(()) => Ok(union),
+        Err(Unset::Twice | Unset::At(_)) if union.comes => Err(Fault::invalid("from")),
         Err(Unset::Twice) => Err(Fault::invalid("to")),
         Err(why) => Err(unset(&why)),
     }
@@ -54,6 +76,37 @@ pub fn ways(way: MirrorWay) -> Ways {
 pub fn needs(ways: Ways) -> impl Iterator<Item = &'static str> {
     let out = ways.out.then_some("mirror.out");
     out.into_iter().chain(ways.back.then_some("mirror.in"))
+}
+
+/// The folders outside it brings from, or nothing when it is of what Tisty already has.
+fn outside(asked: &MirrorFrom) -> Result<Option<Vec<Target>>, Fault> {
+    let MirrorFrom::Things { things, joined } = asked else {
+        return Ok(None);
+    };
+    let a_place = |one: &Thing| matches!(one, Thing::Place { .. });
+    if !things.iter().any(a_place) {
+        return Ok(None);
+    }
+    if joined.0 == Some(true) {
+        return Err(Refused::Unfit.into());
+    }
+    let from = |one: &Thing| match one {
+        Thing::Place {
+            place,
+            file,
+            version: None,
+        } => Ok(Target {
+            place: place.as_str().to_owned(),
+            at: file
+                .as_ref()
+                .map_or_else(String::new, |one| one.as_str().to_owned()),
+            when: Wanted::default(),
+            form: Shape::default(),
+            part: None,
+        }),
+        _ => Err(Refused::Unfit.into()),
+    };
+    things.iter().map(from).collect::<Result<_, _>>().map(Some)
 }
 
 fn from(asked: MirrorFrom, finds: Finds<'_>) -> Result<Selection, Fault> {

@@ -325,11 +325,11 @@ export type MirrorState =
   | "changed-outside"
   /** Both sides changed. */
   | "changed-both"
-  /** The file is not there. */
+  /** The file is not there, or its folder lost all it had. */
   | "missing"
   /** One side was left with no words, and Tisty does not empty the other. */
   | "blank"
-  /** Another document goes to the same file, and the person has not chosen which. */
+  /** Another document goes to the same file, so neither is written. */
   | "shared"
   /** Its document goes to another file now, or left the mirror, and this one stayed. */
   | "behind"
@@ -360,7 +360,7 @@ export interface MirrorTo {
   /**
    * Words that open every file, above those of the document, just as they are sent: the last line
    * needs its \n. They are taken off on the way back. They may not connect a program over MCP nor
-   * have one run something: no hooks in a header, and no !`command`.
+   * have one run something: nothing in a header that runs one, and no !`command`.
    */
   readonly head?: string;
   /** The piece of that file, when it is not all of it. */

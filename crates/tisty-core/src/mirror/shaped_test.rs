@@ -113,6 +113,7 @@ impl Room {
             born: Finish::default(),
             plain: false,
             part: None,
+            comes: None,
             shaped: self.shaped.then_some(Shaped { cut: &cut, formed }),
         };
         let home = self.home.clone();

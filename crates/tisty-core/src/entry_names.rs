@@ -203,6 +203,21 @@ impl Led {
 }
 
 /// Names one text cut in one way: cut in another, the same keys lead to other entries.
+/// Names what the entry there says in those words, as asking for it by its id does.
+pub fn print_at(body: &str, by: By, at: At) -> Option<String> {
+    let lines: Vec<&str> = body.lines().collect();
+    let all = marked(&entries(body, by), &lines, by);
+    let one = all.into_iter().find(|one| one.at == at)?;
+    Some(one.print)
+}
+
+/// Where the entry that print names is in those words.
+pub fn place_of(body: &str, by: By, print: &str) -> Option<At> {
+    let lines: Vec<&str> = body.lines().collect();
+    let all = marked(&entries(body, by), &lines, by);
+    Some(all.into_iter().find(|one| one.print == print)?.at)
+}
+
 fn cut(print: &str, by: By) -> String {
     short(&format!("{print}|{by:?}"))
 }

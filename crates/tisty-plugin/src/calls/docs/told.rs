@@ -59,6 +59,34 @@ fn written() -> DocWritten {
     }
 }
 
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+fn agreed() -> DocWritten {
+    written()
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn agreed() -> DocAgreed {
+    DocAgreed {
+        answer: crate::calls::things::Outcome::Done,
+        id: DOC.to_owned(),
+        print: PRINT.to_owned(),
+        entry: None,
+    }
+}
+
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+macro_rules! asks {
+    ($said:literal, $_next:literal) => {
+        $said
+    };
+}
+#[cfg(tisty_flag = "plugin_api_next")]
+macro_rules! asks {
+    ($said:literal, $next:literal) => {
+        concat!($said, $next)
+    };
+}
+
 macro_rules! lists {
     () => {
         "A day in the diary, a note in the sheet of ideas or in a document seen as notes, and in any other what goes from a heading to the next one. The title and the fields at the top are left out. Up to 200 at a time, in the order of the document, and an answer always holds one at least. A locked or archived document is read only with docs.locked."
@@ -385,6 +413,8 @@ impl Described for DocsListFolders {
                 color: Some("green".to_owned()),
                 #[cfg(tisty_flag = "plugin_api_next")]
                 shown: false,
+                #[cfg(tisty_flag = "plugin_api_next")]
+                computer: None,
             }]),
         }]
     }
@@ -490,7 +520,10 @@ impl Described for DocsUpdate {
 impl Described for DocsAppend {
     const TEXT: Text = Text {
         summary: "Adds a text at the end of a document.",
-        description: "Tisty keeps what it said before in its history, and tells the person unless the entry is their own.",
+        description: asks!(
+            "Tisty keeps what it said before in its history, and tells the person unless the entry is their own.",
+            " In one an assistant obeys, only for a plugin that may add in the folder of assistants itself, and the person reads it whole before it is written."
+        ),
         who: Who::Tisty,
         since: "1.0",
         result: "written",
@@ -529,7 +562,7 @@ impl Described for DocsAppend {
         vec![Example {
             name: "One more line",
             args: json!({ "id": DOC, "text": "Take the blue bag." }),
-            value: written(),
+            value: agreed(),
         }]
     }
 }
@@ -584,7 +617,10 @@ impl Described for DocsAddEntry {
 impl Described for DocsCreate {
     const TEXT: Text = Text {
         summary: "Creates a document in a folder the plugin reaches, or loose.",
-        description: "Loose is only for a plugin that reaches every document: one kept to a folder has to name it. Tisty tells the person.",
+        description: asks!(
+            "Loose is only for a plugin that reaches every document: one kept to a folder has to name it. Tisty tells the person.",
+            " One whose header has agent is for an assistant: only a plugin that may add in the folder of assistants itself makes it, once the person read it whole and said yes. Left out, its folder is the one its header asks for, and there on-{computer} stands for this computer."
+        ),
         who: Who::Tisty,
         since: "1.0",
         result: "written",
@@ -616,7 +652,7 @@ impl Described for DocsCreate {
         vec![Example {
             name: "A loose document",
             args: json!({ "text": "# Trip to Valdivia\n" }),
-            value: written(),
+            value: agreed(),
         }]
     }
 }

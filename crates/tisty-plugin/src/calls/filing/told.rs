@@ -21,7 +21,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for DocsSetFields {
     const TEXT: Text = Text {
         summary: "Changes the fields and the tags of documents, and leaves their words alone.",
-        description: "All of them, or none. The person is told once, with a way to undo it. The fields that say what a document is, such as kind, are not a plugin's to change, and tags have addTags and removeTags.",
+        description: "All of them, or none. The person is told once, with a way to undo it. The fields that say what a document is, such as kind, are not a plugin's to change, and tags have addTags and removeTags. Any change to the header of a document written for an assistant, whom it is for among them, is shown to the person first with every file it reaches, and only for a plugin let into the folder of assistants itself: then nothing of the call is written before they say yes, and there is no undo. A try says nothing of a place that is already taken, only the call itself does.",
         result: "written, or could be with try",
         refusals: &[
             DENIED,
@@ -64,7 +64,7 @@ impl Described for DocsSetFields {
 impl Described for DocsMove {
     const TEXT: Text = Text {
         summary: "Moves documents to a folder, changes their order or puts them away.",
-        description: "All of them, or none. The person is told once, with a way to undo it.",
+        description: "All of them, or none. The person is told once, with a way to undo it. One an assistant obeys goes only for a plugin let into the folder of assistants itself, and the person is shown first where it goes and who reads it there: then nothing of the call is done before they say yes, and there is no undo.",
         result: "moved",
         refusals: &[
             DENIED,

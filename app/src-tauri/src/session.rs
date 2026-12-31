@@ -94,12 +94,6 @@ impl tisty_carrier::Reach for InUse<'_> {
     }
 }
 
-/// What Tisty keeps read of its own documents, for whoever only looks them up in it. It holds nothing of a plugin's.
-#[cfg(tisty_flag = "plugin_api_next")]
-pub(crate) fn index_of(paths: &Paths) -> Option<tisty_core::cache::Cache> {
-    tisty_core::cache::Cache::open(paths.cache()).ok().flatten()
-}
-
 impl Session {
     pub fn open() -> tisty_core::Result<Self> {
         let settled = tisty_core::paths::settle_home();

@@ -1046,7 +1046,7 @@ fn what_is_typed_during_a_save_and_after_it_does_not_take_out_what_another_wrote
     assert!(doc_written_and_cut(&room, &who, &draft));
     let during = mine.replace("mine", "mine and more");
     hold(&during, &print, Some(&draft));
-    room.at(&who, PAGE, |desk| desk.landed(&sent));
+    room.at(&who, PAGE, |desk| desk.landed(&sent, None));
 
     let after = mine.replace("mine", "mine and more yet");
     hold(&after, &room.print(&doc), Some(&draft));

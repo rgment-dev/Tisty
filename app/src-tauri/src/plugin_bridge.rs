@@ -1067,10 +1067,15 @@ fn finished(
         Planned::LinkedPropose(asked) => {
             json(&proposed::look(words.ok_or(Refused::Failed)?, asked)?)
         }
-        Planned::Process(asked) => json(&process::look(
-            words.ok_or(Refused::Failed)?.record(),
-            asked,
-        )?),
+        Planned::Process(asked) => {
+            let record = words.ok_or(Refused::Failed)?.record();
+            #[cfg(tisty_flag = "plugin_api_next")]
+            let asked = {
+                let paths = brain.ok_or(Refused::Failed)?;
+                crate::plugin_next::running::placed(asked, record, &paths.private())?
+            };
+            json(&process::look(record, asked)?)
+        }
         Planned::LinkedTogether(all) => {
             let words = words.ok_or(Refused::Failed)?;
             let files = proposed::look_together(words, all, stopped)?;
@@ -1195,7 +1200,9 @@ pub fn call_until(
     if method == Method::DocsListFolders {
         let DocsListFolders {} = tisty_plugin::calls::read(args)?;
         let given = crate::plugin_folders::Given::read(&state, &paths.private(), &paths.plugins());
-        return Ok(json(&cards::folders_given(&state, record, &given))?);
+        let me = held(session).store.device().clone();
+        let said = cards::folders_given(&state, record, &given, &me);
+        return Ok(promised::to(record, method, json(&said)?));
     }
     let planned = plan_until(&state, &paths.docs(), record, method, args, stopped);
     drop(state);

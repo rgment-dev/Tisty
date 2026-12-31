@@ -20,7 +20,7 @@ use super::list::{self, Looked};
 use super::yeses::YesShown;
 use crate::answers::agent_changes::veiled_text;
 use crate::plugin_capture::only;
-use crate::plugin_mirroring::takes_in;
+use crate::plugin_mirroring::{takes_in, ties};
 use crate::plugin_next::live;
 use crate::plugin_next::reviews::deciding::{Looked as Compared, looked as compared};
 use crate::plugin_placed::standing::on_this_computer;
@@ -262,6 +262,9 @@ impl<'a> Table<'a> {
         let kept = one.doc.parse::<DocId>().ok();
         let kept = kept.and_then(|id| self.looked.state.docs.get(&id));
         let (kept, will) = kept.zip(brings).ok_or(Why::Unfit)?;
+        if one.comes.is_some() && ties(one.words) != ties(will) {
+            return Err(Why::Barred);
+        }
         let (paths, state) = (&self.looked.paths, &self.looked.state);
         takes_in(paths, state, kept, (one.words, will))
     }

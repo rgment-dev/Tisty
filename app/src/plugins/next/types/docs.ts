@@ -1,7 +1,7 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type * as Before from "tisty-api";
 import type { EntryGoes } from "tisty-api";
-import type { Filter } from "./shared";
+import type { Filter, Outcome } from "./shared";
 
 export interface DocsAddEntryArgs extends Omit<Before.DocsAddEntryArgs, "kind"> {
   /**
@@ -130,6 +130,18 @@ export interface DocAbove {
   readonly language: string | null;
   /** Its title, or null when it has none. */
   readonly title: string | null;
+}
+
+/** What became of a document the person may have to be shown before it is written. */
+export interface DocAgreed {
+  /** Done when it was written, asked or not, and declined when the person said no. */
+  readonly answer: Outcome;
+  /** The entry that was written, or null when the call names none by an id that lasts. */
+  readonly entry: EntryNow | null;
+  /** The id of the document. Empty when none was made. */
+  readonly id: string;
+  /** Names what it says now, to send to docs.update. Empty when nothing was written. */
+  readonly print: string;
 }
 
 /** A document that may meet the filter, or may not. */
@@ -301,9 +313,20 @@ export interface FieldsOf {
 export type FieldsRead = Readonly<Record<string, string | number | boolean | readonly string[]>>;
 
 export interface FolderCard extends Before.FolderCard {
+  /** Whose computer it is for, or null when it is not one of assistants. */
+  readonly computer: FolderOf | null;
   /** Whether the person has the plugin show this very folder. What is under it goes with it. */
   readonly shown: boolean;
 }
+
+/** Whose computer what a folder of assistants holds is for. */
+export type FolderOf =
+  /** This one. */
+  | "this"
+  /** Another of the person's, which is never named. What it holds is only read here. */
+  | "other"
+  /** None in particular. */
+  | "everyone";
 
 /** Which header of a document. */
 export type Header =

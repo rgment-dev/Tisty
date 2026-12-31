@@ -448,12 +448,26 @@ fn undoing_goes_on_with_the_rest_when_one_is_back_already() {
 #[test]
 fn what_an_assistant_reads_first_of_a_document_is_not_a_plugins_to_change() {
     let card = "---\nagent: claude/skill/tidy\ndescription: Tidies\n---\n# Tidy\n";
-    for name in ["description", "Name", "agent"] {
-        let asked = json!({"id": "x", "fields": {name: "other"}});
+    for asked in [
+        json!({"id": "x", "fields": {"description": "other"}}),
+        json!({"id": "x", "fields": {"Name": "other"}}),
+        json!({"id": "x", "fields": {"agent": "other"}}),
+        json!({"id": "x", "fields": {"title": "Tidier"}}),
+    ] {
         let asked: FieldsOf = serde_json::from_value(asked).unwrap();
         let refused = changed_in(card, &asked).unwrap_err();
-        assert_eq!(refused.data.unwrap()["field"], json!(name));
+        assert_eq!(refused.why, Refused::Unfit);
+        assert_eq!(refused.reason.unwrap().code, SHOWN_FIRST);
     }
+    let same = json!({"id": "x", "removeTags": ["home"]});
+    let same: FieldsOf = serde_json::from_value(same).unwrap();
+    assert_eq!(changed_in(card, &same).unwrap(), card);
+    let asked = json!({"id": "x", "fields": {"agent": "claude/rule/CLAUDE.md"}});
+    let asked: FieldsOf = serde_json::from_value(asked).unwrap();
+    assert_eq!(
+        wrong(&changed_in("# Mine\n", &asked).unwrap_err()),
+        Some("agent".to_owned())
+    );
     let asked = json!({"id": "x", "fields": {"description": "other"}});
     let asked: FieldsOf = serde_json::from_value(asked).unwrap();
     assert!(

@@ -21,6 +21,7 @@ import type { CardCopyPathArgs, CardOpenMenuArgs } from "./card";
 import type { ClockListArgs, ClockRangArgs, ClockSetArgs, ListOfClockAlarm } from "./clock";
 import type { DeviceRecordArgs } from "./device";
 import type {
+  DocAgreed,
   DocDrawn,
   DocEntries,
   DocRead,
@@ -102,9 +103,11 @@ import type {
 } from "./places";
 import type {
   ListOfScriptCard,
+  ProcessEnded,
   ProcessesDropArgs,
   ProcessesKeepArgs,
   ProcessesListArgs,
+  ProcessesRunArgs,
   ScriptsKept,
 } from "./processes";
 import type {
@@ -229,6 +232,7 @@ export interface TistyMethods
     | "network.fetch"
     | "permissions.ask"
     | "permissions.check"
+    | "processes.run"
     | "store.delete"
     | "store.get"
     | "store.list"
@@ -245,6 +249,22 @@ export interface TistyMethods
    * (minimal) or `docs.private` (risky). Part of it needs `docs.locked` (medium) too. Since 1.0.
    */
   "docs.list": { args: DocsListArgs; value: DocsListed };
+  /**
+   * Adds a text at the end of a document. Tisty keeps what it said before in its history, and tells
+   * the person unless the entry is their own. In one an assistant obeys, only for a plugin that may
+   * add in the folder of assistants itself, and the person reads it whole before it is written.
+   * Permission `docs.write` (medium) or `docs.add` (medium). Since 1.0.
+   */
+  "docs.append": { args: DocsAppendArgs; value: DocAgreed };
+  /**
+   * Creates a document in a folder the plugin reaches, or loose. Loose is only for a plugin that
+   * reaches every document: one kept to a folder has to name it. Tisty tells the person. One whose
+   * header has agent is for an assistant: only a plugin that may add in the folder of assistants
+   * itself makes it, once the person read it whole and said yes. Left out, its folder is the one
+   * its header asks for, and there on-{computer} stands for this computer. Permission `docs.write`
+   * (medium) or `docs.add` (medium). Since 1.0.
+   */
+  "docs.create": { args: DocsCreateArgs; value: DocAgreed };
   /**
    * Tells what happened to some things: how often each changed, was read or run, and by whom. It
    * needs what reading each thing needs. Day by day, with no gaps. They are facts, and what Tisty
@@ -298,8 +318,10 @@ export interface TistyMethods
   "drafts.get": { args: DraftsGetArgs; value: ListOfDraftCard };
   /**
    * Saves what is held. If somebody else wrote meanwhile, Tisty puts both together and changes no
-   * byte nobody touched. When it cannot, it answers waiting and the draft stays. Permission
-   * `docs.add` (medium) or `docs.write` (medium) or `blocks.write` (medium). Since 1.1.
+   * byte nobody touched. When it cannot, or the draft is whole, it answers waiting and the draft
+   * stays. An entry of a type no plugin rewrites whole goes in only when the person typed all that
+   * is held. Permission `docs.add` (medium) or `docs.write` (medium) or `blocks.write` (medium).
+   * Since 1.1.
    */
   "drafts.save": { args: DraftsSaveArgs; value: Settled };
   /**
@@ -356,13 +378,20 @@ export interface TistyMethods
   /**
    * Changes the fields and the tags of documents, and leaves their words alone. All of them, or
    * none. The person is told once, with a way to undo it. The fields that say what a document is,
-   * such as kind, are not a plugin's to change, and tags have addTags and removeTags. Permission
-   * `docs.organize` (medium). Since 1.1.
+   * such as kind, are not a plugin's to change, and tags have addTags and removeTags. Any change to
+   * the header of a document written for an assistant, whom it is for among them, is shown to the
+   * person first with every file it reaches, and only for a plugin let into the folder of
+   * assistants itself: then nothing of the call is written before they say yes, and there is no
+   * undo. A try says nothing of a place that is already taken, only the call itself does.
+   * Permission `docs.organize` (medium). Since 1.1.
    */
   "docs.setFields": { args: DocsSetFieldsArgs; value: Settled };
   /**
    * Moves documents to a folder, changes their order or puts them away. All of them, or none. The
-   * person is told once, with a way to undo it. Permission `docs.organize` (medium). Since 1.1.
+   * person is told once, with a way to undo it. One an assistant obeys goes only for a plugin let
+   * into the folder of assistants itself, and the person is shown first where it goes and who reads
+   * it there: then nothing of the call is done before they say yes, and there is no undo.
+   * Permission `docs.organize` (medium). Since 1.1.
    */
   "docs.move": { args: DocsMoveArgs; value: Settled };
   /**
@@ -463,10 +492,9 @@ export interface TistyMethods
    * worst of its files, why, and what can be done, in the person's language. How a file stands,
    * when it changed and what was left behind are told only where the plugin has mirror.in or
    * files.read. A mirror with nothing to keep is told too, on its own. When two documents go to one
-   * file, neither is written until the person chooses, with reviews.open, and their choice is kept
-   * on that computer. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
-   * (critical) or `mirror.runnable` (critical). Part of it needs `docs.read` (minimal) and
-   * `files.read` (risky) too. Since 1.1.
+   * file, neither is written. Permission `mirror.in` (risky) or `mirror.out` (critical) or
+   * `mirror.obeyed` (critical) or `mirror.runnable` (critical). Part of it needs `docs.read`
+   * (minimal) and `files.read` (risky) too. Since 1.1.
    */
   "mirror.list": { args: MirrorListArgs; value: ListOfMirrorCard };
   /**
@@ -581,7 +609,8 @@ export interface TistyMethods
    * asked again. Any program of the computer may use the lines it gives. They go on working while
    * the plugin is off, unless the person stops them too. Without the permission, or once the plugin
    * is removed, a line does nothing and ends well. Permission `processes.keep` (critical). Part of
-   * it needs `platform.wsl` (critical) too. Since 1.1.
+   * it needs `platform.wsl` (critical) and `files.pick` (medium) and `files.read` (risky) too.
+   * Since 1.1.
    */
   "processes.keep": { args: ProcessesKeepArgs; value: ScriptsKept };
   /**
@@ -746,12 +775,6 @@ export interface TistyMethods
    */
   "docs.update": { args: DocsUpdateArgs; value: DocWritten };
   /**
-   * Adds a text at the end of a document. Tisty keeps what it said before in its history, and tells
-   * the person unless the entry is their own. Permission `docs.write` (medium) or `docs.add`
-   * (medium). Since 1.0.
-   */
-  "docs.append": { args: DocsAppendArgs; value: DocWritten };
-  /**
    * Adds an entry to a type, the way that type is written. Under today for a type written by days,
    * or one more for a type written by entries. It is the person's own word when they pressed or
    * typed in the sheet of the plugin they chose for that type right before, once for each write, or
@@ -765,12 +788,6 @@ export interface TistyMethods
    * `docs.write` (medium) or `docs.add` (medium). Since 1.0.
    */
   "docs.addEntry": { args: DocsAddEntryArgs; value: DocWritten };
-  /**
-   * Creates a document in a folder the plugin reaches, or loose. Loose is only for a plugin that
-   * reaches every document: one kept to a folder has to name it. Tisty tells the person. Permission
-   * `docs.write` (medium) or `docs.add` (medium). Since 1.0.
-   */
-  "docs.create": { args: DocsCreateArgs; value: DocWritten };
   /**
    * Lifts the mark an assistant left on an idea. The words stay as they are. Permission
    * `docs.write` (medium). Since 1.0.
@@ -851,6 +868,15 @@ export interface TistyMethods
    * explained before it is offered. It brings up no question. No permission. Since 1.0.
    */
   "permissions.check": { args: PermissionsCheckArgs; value: Lacking };
+  /**
+   * Asks the person to run a script once on this computer. They read it whole every time, with what
+   * it is sent and the folder it works in, and a yes is never remembered. When it ends, or the
+   * plugin or Tisty does, Tisty ends what it started too, but for what steps out on purpose. A
+   * password or a key in what it is sent is told to the person, who decides, and never to the
+   * plugin. Permission `processes.run` (critical). Part of it needs `platform.wsl` (critical) too.
+   * Since 1.0.
+   */
+  "processes.run": { args: ProcessesRunArgs; value: ProcessEnded };
   /**
    * Reads what the plugin kept under a name. What a plugin keeps is its own and stays on this
    * computer, or goes to the person's others when it was kept with sync. A name is one for each

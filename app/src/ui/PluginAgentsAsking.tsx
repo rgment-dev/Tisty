@@ -32,6 +32,13 @@ const TITLE = {
   heads: "pluginAgentsHeadsTitle",
   retimes: "pluginAgentsRetimesTitle",
   gives: "pluginAgentsGivesTitle",
+  words: "pluginAgentsWordsTitle",
+  goesHere: "pluginAgentsGoesTitle",
+  goesAll: "pluginAgentsGoesTitle",
+  goesOut: "pluginAgentsGoesTitle",
+  founds: "pluginAgentsFoundsTitle",
+  foundsHook: "pluginAgentsFoundsTitle",
+  adds: "pluginAgentsAddsTitle",
 } as const;
 
 const MEANS = {
@@ -47,6 +54,13 @@ const MEANS = {
   heads: "skillHeadSaid",
   retimes: "agentHookWhenRunsSaid",
   gives: "pluginAgentsGives",
+  words: "pluginAgentsWords",
+  goesHere: "pluginAgentsGoesHere",
+  goesAll: "pluginAgentsGoesAll",
+  goesOut: "pluginAgentsGoesOut",
+  founds: "pluginAgentsFounds",
+  foundsHook: "pluginAgentsFoundsHook",
+  adds: "pluginAgentsAdds",
 } as const;
 
 const YES = {
@@ -62,7 +76,18 @@ const YES = {
   heads: "skillHeadKeep",
   retimes: "agentHookWhenRunsKeep",
   gives: "pluginAgentsGivesYes",
+  words: "pluginAgentsWordsYes",
+  goesHere: "pluginAgentsGoesYes",
+  goesAll: "pluginAgentsGoesYes",
+  goesOut: "pluginAgentsGoesYes",
+  founds: "pluginAgentsFoundsYes",
+  foundsHook: "pluginAgentsFoundsYes",
+  adds: "pluginAgentsAddsYes",
 } as const;
+
+const GOES: ReadonlySet<AgentsAsked["does"]> = new Set(["goesHere", "goesAll", "goesOut"]);
+
+const MADE: ReadonlySet<AgentsAsked["does"]> = new Set(["starts", "founds", "foundsHook"]);
 
 const LEFT_FOR = [
   ["asks", "pluginAgentsLeftAsks"],
@@ -164,7 +189,10 @@ export default function PluginAgentsAsking({ asked, question }: Asking<AgentsAsk
   const onSeen = useCallback((one: Change) => setSeen((all) => new Set([...all, one])), []);
   const why = useId();
   const whom = asked.to ?? t("pluginAgentsAll");
-  const compares = asked.rule !== null || asked.files.length > 0;
+  const docs = asked.docs ?? [];
+  const compares = asked.rule !== null || asked.files.length > 0 || docs.length > 0;
+  const goes = GOES.has(asked.does);
+  const several = (asked.does === "words" || goes) && asked.title === null;
   // A file that says what the rule above it says is read there.
   const asAbove = (one: OneFile) => asked.rule !== null && saysOf(asked.rule) === saysOf(one);
   const folded = changes.flatMap(([one], n) =>
@@ -180,21 +208,35 @@ export default function PluginAgentsAsking({ asked, question }: Asking<AgentsAsk
   const waits = [...toRead.map((one) => one.why), ...(folded.length > 0 ? [`${why}-folded`] : [])];
   return (
     <Modal
-      title={fill(TITLE[asked.does], asked.plugin, asked.does === "makes" ? whom : named)}
+      title={
+        several
+          ? fill(
+              goes ? "pluginAgentsGoesTitleSeveral" : "pluginAgentsWordsTitleSeveral",
+              asked.plugin,
+            )
+          : fill(TITLE[asked.does], asked.plugin, asked.does === "makes" ? whom : named)
+      }
       wide={compares ? "page" : true}
       uncalled
       onClose={no}
     >
       <p className="text-[13px] leading-relaxed text-soft">
+        {goes && asked.to && `${fill("pluginAgentsGoesTo", plainToSee(asked.to))} `}
         {fill(MEANS[asked.does], whom)}
         {asked.everywhere && ` ${t("pluginAgentsEverywhere")}`}
-        {asked.does === "starts" && !asked.everywhere && ` ${t("skillNewHere")}`}
+        {MADE.has(asked.does) && !asked.everywhere && ` ${t("skillNewHere")}`}
       </p>
+      {asked.talks && (
+        <p className="mt-1.5 text-[11.5px] text-hue-amber">{t("pluginAgentsTalks")}</p>
+      )}
       {asked.does === "copies" && (
         <p className="mt-1.5 text-[11.5px] text-soft">{t("agentCopyAgainNote")}</p>
       )}
       <div className="max-h-[60vh] overflow-auto">
-        <Named why={t("pluginAgentsGivesThese")} all={asked.titles} />
+        <Named
+          why={t(goes ? "pluginAgentsGoesThese" : "pluginAgentsGivesThese")}
+          all={asked.titles.map((one) => one || t("untitledDoc"))}
+        />
         <Named why={t("pluginAgentsLoses")} all={asked.loses} />
         {LEFT_FOR.map(([why, word]) => (
           <Named
@@ -211,6 +253,17 @@ export default function PluginAgentsAsking({ asked, question }: Asking<AgentsAsk
           ) : (
             <WholeChange flat asked={asked.rule} why={`${why}-0`} onSeen={onSeen} />
           ))}
+        {docs.map((one, n) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: two may be called the same, and none comes or goes
+          <section key={n}>
+            {several && (
+              <h3 className="mt-3 text-[12.5px] text-ink">
+                {one.title ? plainToSee(one.title) : t("untitledDoc")}
+              </h3>
+            )}
+            <Changes asked={one} brief />
+          </section>
+        ))}
         {changes.length > 0 ? (
           <>
             <p className="mt-3 text-[12.5px] text-soft">
