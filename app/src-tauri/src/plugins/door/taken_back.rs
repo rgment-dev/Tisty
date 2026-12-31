@@ -88,14 +88,14 @@ pub fn widening_nothing(
 }
 
 /// The same for what changed with no person asking, as a version Tisty brings.
-pub fn settled(state: &State, before: &[Installed], cache: &Path) {
+pub fn settled(state: &State, before: &[Installed], cache: &Path, record: impl Fn(Installed)) {
     for now in tisty_plugin::approved::installed(cache) {
         let Some(was) = before.iter().find(|was| was.id == now.id) else {
             continue;
         };
         let held = widening_nothing(state, was, now.clone(), &[]);
         if held != now {
-            let _ = crate::answers::plugins::recorded(cache, held);
+            record(held);
         }
     }
 }

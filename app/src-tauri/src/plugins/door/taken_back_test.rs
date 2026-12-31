@@ -176,7 +176,9 @@ fn a_version_tisty_brings_without_the_reading_is_written_down_held() {
     now.declared.remove(0);
     now.granted.remove(0);
     crate::answers::plugins::recorded(cache.path(), now).unwrap();
-    settled(&tree.state, &[before], cache.path());
+    settled(&tree.state, &[before], cache.path(), |held| {
+        crate::answers::plugins::recorded(cache.path(), held).unwrap();
+    });
     let kept = tisty_plugin::approved::record(cache.path(), "one").unwrap();
     assert_eq!(kept.granted, [within("mirror.out", &tree.work)]);
 }

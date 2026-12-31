@@ -485,7 +485,7 @@ fn writing_over_theirs_is_refused_while_agents_is_gone_and_leaves_their_files() 
 
     let refused = theirs_chosen(&room.session, &room.homes, HERE, Path::new(&at), false);
 
-    if crate::plugin_went::plugins_run_here() {
+    if crate::plugins::running::went::plugins_run_here() {
         assert_eq!(refused.unwrap_err().code, "pluginWentAgents");
         untouched_by_hand(&room);
     }

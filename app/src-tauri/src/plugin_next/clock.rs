@@ -276,7 +276,7 @@ pub fn plugin_rang(
     ticket: String,
     heard: bool,
 ) -> Answer<()> {
-    crate::plugin_capture::only(&window, TO)?;
+    crate::plugins::running::capture::only(&window, TO)?;
     let owner = with(&app, |kept| {
         let owner = kept
             .waiting

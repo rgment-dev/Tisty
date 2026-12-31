@@ -1628,7 +1628,7 @@ fn lacking(permission: &'static str, ask: tisty_plugin::calls::Ask) -> Refused {
 
 #[test]
 fn with_nobody_keeping_the_folder_no_side_is_written_over_the_other() {
-    if !crate::plugin_went::plugins_run_here() {
+    if !crate::plugins::running::went::plugins_run_here() {
         return;
     }
     let desk = both("resolve-nobody-keeps");

@@ -36,7 +36,7 @@ pub fn officials_went(
 }
 
 fn all_that_went(plugins: &Path) -> Vec<&'static str> {
-    crate::plugin_bundled::OFFICIALS
+    crate::plugins::running::bundled::OFFICIALS
         .into_iter()
         .filter(|id| went(plugins, id))
         .collect()
@@ -49,11 +49,11 @@ pub fn officials_carried(
     session: tauri::State<'_, std::sync::Mutex<crate::Session>>,
 ) -> Vec<&'static str> {
     let plugins = crate::held(&session).paths.plugins();
-    carried_and_kept(crate::plugin_bundled::backed_by(), &plugins)
+    carried_and_kept(crate::plugins::running::bundled::backed_by(), &plugins)
 }
 
 fn carried_and_kept(prints: Prints<'_>, plugins: &Path) -> Vec<&'static str> {
-    crate::plugin_bundled::OFFICIALS
+    crate::plugins::running::bundled::OFFICIALS
         .into_iter()
         .filter(|id| prints.iter().any(|(carried, _)| carried == id))
         .filter(|id| !approved::went(plugins, id))
@@ -61,5 +61,5 @@ fn carried_and_kept(prints: Prints<'_>, plugins: &Path) -> Vec<&'static str> {
 }
 
 #[cfg(test)]
-#[path = "plugin_went_test.rs"]
+#[path = "went_test.rs"]
 mod tests;

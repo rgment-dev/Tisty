@@ -5,10 +5,10 @@ use tisty_plugin::keys::Keys;
 use tisty_plugin::record::Grant;
 
 use super::*;
-use crate::plugin_open::Opened;
+use crate::plugins::running::open::Opened;
 
 fn listed(cache: &Path) -> Vec<(Installed, Opened)> {
-    crate::plugin_open::listed(cache, &backs_at(cache))
+    crate::plugins::running::open::listed(cache, &backs_at(cache))
 }
 
 fn samples() -> PathBuf {
@@ -249,7 +249,8 @@ fn nothing_carried_leaves_the_cache_as_it_was() {
 
 #[test]
 fn the_installer_carries_the_package_where_the_app_reads_it() {
-    let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+    let conf: serde_json::Value =
+        serde_json::from_str(include_str!("../../../tauri.conf.json")).unwrap();
     let resources = &conf["bundle"]["resources"];
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let laid = manifest.join("officials");
@@ -1008,7 +1009,7 @@ fn one_whose_files_another_program_holds_for_a_moment_stays() {
 }
 
 pub(crate) fn waits(cache: &Path) -> bool {
-    crate::plugin_health::marks(cache).is_paused("brainsty")
+    crate::plugins::running::health::marks(cache).is_paused("brainsty")
 }
 
 #[test]
@@ -1048,7 +1049,7 @@ fn an_official_a_later_tisty_brought_opens_again_after_going_back_with_its_permi
 fn an_official_that_no_longer_waits_loses_its_mark_at_the_next_start() {
     let (carried, cache) = (carried(), tempfile::tempdir().unwrap());
     settle_one(&carried, cache.path(), "brainsty", backed_by()).unwrap();
-    crate::plugin_health::paused(cache.path(), "brainsty", true).unwrap();
+    crate::plugins::running::health::paused(cache.path(), "brainsty", true).unwrap();
 
     settled_and_told(&carried, cache.path(), "brainsty", backed_by()).unwrap();
 
@@ -1058,7 +1059,7 @@ fn an_official_that_no_longer_waits_loses_its_mark_at_the_next_start() {
 #[test]
 fn an_installer_copy_that_does_not_read_leaves_the_mark_as_it_was() {
     let (nothing, cache) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    crate::plugin_health::paused(cache.path(), "brainsty", true).unwrap();
+    crate::plugins::running::health::paused(cache.path(), "brainsty", true).unwrap();
 
     settled_and_told(nothing.path(), cache.path(), "brainsty", backed_by()).unwrap_err();
 
@@ -1151,7 +1152,7 @@ fn of_many_installed_only_those_turned_on_open_at_each_start_and_an_update_turns
     settle_officials(&resources, &home);
     let approved = crate::plugins::kept::approved::Approved::default();
     for id in ["agents", "brainsty", "diagrams"] {
-        crate::plugin_health::turned_off(&home, &approved, None, id).unwrap();
+        crate::plugins::running::health::turned_off(&home, &approved, None, id).unwrap();
     }
 
     for _ in 0..2 {
@@ -1165,7 +1166,7 @@ fn of_many_installed_only_those_turned_on_open_at_each_start_and_an_update_turns
     assert!(!let_in("agents") && let_in("diary"));
     assert!(home.join(PACKAGES).join("agents").is_dir());
 
-    crate::plugin_health::cleared(&home, "agents").unwrap();
+    crate::plugins::running::health::cleared(&home, "agents").unwrap();
     assert_eq!(ids_open(&home), ["agents", "diary", "ideas"]);
 }
 
@@ -1188,7 +1189,7 @@ fn gives_asked(cache: &Path) -> bool {
 fn the_first_time_an_installer_brings_one_already_here_it_opens_with_what_is_new_given() {
     let (carried, cache) = (carried(), tempfile::tempdir().unwrap());
     kept_from_before(&carried, cache.path());
-    crate::plugin_health::paused(cache.path(), "brainsty", true).unwrap();
+    crate::plugins::running::health::paused(cache.path(), "brainsty", true).unwrap();
     assert!(waits(cache.path()));
     assert!(paused_one(&carried, cache.path(), "brainsty", backed_by()).is_none());
 
@@ -1223,7 +1224,7 @@ fn one_the_person_turned_off_is_updated_the_first_time_and_stays_off_as_does_wha
     kept_from_before(&carried, cache.path());
     locked_turned_off(cache.path());
     let approved = crate::plugins::kept::approved::Approved::default();
-    crate::plugin_health::turned_off(cache.path(), &approved, None, "brainsty").unwrap();
+    crate::plugins::running::health::turned_off(cache.path(), &approved, None, "brainsty").unwrap();
 
     let settled = settled_and_told(&carried, cache.path(), "brainsty", backed_by()).unwrap();
 
@@ -1342,7 +1343,10 @@ fn the_five_stay_open_when_a_new_version_offers_one_more_and_it_is_asked_as_it_i
         let settled = settled_and_told(next.path(), cache, id, &prints).unwrap();
 
         assert!(matches!(settled, Settled::Updated(_)), "{id}: {settled:?}");
-        assert!(!crate::plugin_health::marks(cache).is_paused(id), "{id}");
+        assert!(
+            !crate::plugins::running::health::marks(cache).is_paused(id),
+            "{id}"
+        );
         assert!(
             paused_one(next.path(), cache, id, &prints).is_none(),
             "{id}"

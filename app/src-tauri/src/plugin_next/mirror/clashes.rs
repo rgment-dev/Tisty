@@ -19,11 +19,11 @@ use super::here::{Ground, named};
 use super::list::{self, Looked};
 use super::yeses::YesShown;
 use crate::answers::agent_changes::veiled_text;
-use crate::plugin_capture::only;
 use crate::plugin_mirroring::{takes_in, ties};
 use crate::plugin_next::live;
 use crate::plugin_next::reviews::deciding::{Looked as Compared, looked as compared};
 use crate::plugins::kept::placed::standing::on_this_computer;
+use crate::plugins::running::capture::only;
 use crate::{Answer, Refusal, Session};
 
 const NAMED: &str = "o-";

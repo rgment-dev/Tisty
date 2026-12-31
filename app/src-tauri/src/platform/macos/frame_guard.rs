@@ -18,8 +18,8 @@ use objc2_web_kit::{
 };
 use tisty_core::witness::{self, channel};
 
-use crate::plugin_frame::{SCHEME, id_well_formed};
-use crate::plugin_media::PLAYER;
+use crate::plugins::running::frame::{SCHEME, id_well_formed};
+use crate::plugins::running::media::PLAYER;
 
 type Any = NonNull<AnyObject>;
 type Decide = DynBlock<dyn Fn(WKNavigationActionPolicy)>;

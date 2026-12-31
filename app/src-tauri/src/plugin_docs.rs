@@ -31,12 +31,12 @@ use crate::answers::papers::{book_of, made_with, named_anew, unwritten, writable
 use crate::plugin_agents::header::{name_stands, of_the_main_file};
 use crate::plugin_bridge::why::{because, told, unread};
 use crate::plugin_bridge::{Refused, admitted, caught_up, class_kept, linked_to, own_kinds};
-use crate::plugin_capture::Captures;
 use crate::plugin_sheets::Sheets;
 use crate::plugins::door::reach::{doc_judged, doc_within, doc_writable};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::{doc_named, folders_up};
 use crate::plugins::kept::talked::converses;
+use crate::plugins::running::capture::Captures;
 use crate::to_window::{ToWindow, wrote_beyond, wrote_in};
 use crate::viewing::Stirred;
 use crate::{Refusal, Session};
@@ -220,7 +220,7 @@ pub async fn plugin_entry_yes(
     hand: HandAt,
 ) -> crate::Answer<Value> {
     use tauri::Manager;
-    crate::plugin_capture::only(&window, "main")?;
+    crate::plugins::running::capture::only(&window, "main")?;
     let app = window.app_handle().clone();
     let record = approved
         .record(&id)

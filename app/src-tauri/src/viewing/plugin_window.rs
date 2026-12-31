@@ -14,10 +14,10 @@ use tisty_plugin::fences;
 use tisty_plugin::record::Installed;
 
 use crate::answers::papers::{unwritten, writable};
-use crate::plugin_bundled::backs_at;
 use crate::plugin_lending::{Drawn, opens_window};
-use crate::plugin_open::{Opened, listed, record_now};
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::running::bundled::backs_at;
+use crate::plugins::running::open::{Opened, listed, record_now};
 use crate::to_window::{ToWindow, wrote_in};
 use crate::viewing::brought;
 use crate::viewing::known_block::{is_doubtful, known_again};

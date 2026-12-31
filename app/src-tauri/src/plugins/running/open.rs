@@ -17,9 +17,9 @@ use tisty_plugin::permission::{EVENTS, told_by};
 use tisty_plugin::record::{Installed, PACKAGES, RECORDS, Standing};
 use tisty_plugin::theme::{Mode, Theme};
 
-use crate::plugin_frame::{Live, Served};
-use crate::plugin_launch::{Launch, Spared};
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::running::frame::{Live, Served};
+use crate::plugins::running::launch::{Launch, Spared};
 use crate::{Session, held};
 
 const HEAR: &str = "events.hear";
@@ -109,7 +109,7 @@ fn record(cache: &Path, id: &str) -> Option<Installed> {
 
 // What the person approves at this moment, for a plugin still on and that nothing keeps out.
 pub fn record_now(cache: &Path, id: &str) -> Option<Installed> {
-    let marks = crate::plugin_health::marks(cache);
+    let marks = crate::plugins::running::health::marks(cache);
     record(cache, id).filter(|record| !keeps_shut(cache, &marks, record))
 }
 
@@ -145,14 +145,14 @@ fn still_wanted(cache: &Path, marks: &Marks, community: bool, record: &Installed
 
 /// What the person approves of a plugin they want on, whether it is open, opening or shut.
 pub(crate) fn wanted(cache: &Path, community: bool, id: &str) -> Option<Installed> {
-    let marks = crate::plugin_health::marks(cache);
+    let marks = crate::plugins::running::health::marks(cache);
     record(cache, id).filter(|record| still_wanted(cache, &marks, community, record))
 }
 
 /// Every plugin the person wants on, as they approved it.
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn all_wanted(cache: &Path, community: bool) -> Vec<Installed> {
-    let marks = crate::plugin_health::marks(cache);
+    let marks = crate::plugins::running::health::marks(cache);
     let mut all = records(cache);
     all.retain(|record| still_wanted(cache, &marks, community, record));
     all
@@ -181,10 +181,10 @@ pub(crate) fn capturing(
     backs: Backs<'_>,
     known: &[(Installed, Opened)],
 ) -> Vec<(Installed, Opened)> {
-    let marks = crate::plugin_health::marks(cache);
+    let marks = crate::plugins::running::health::marks(cache);
     records(cache)
         .into_iter()
-        .filter(|record| holds(record, crate::plugin_capture::PERMISSION))
+        .filter(|record| holds(record, crate::plugins::running::capture::PERMISSION))
         .filter(|record| !known.iter().any(|(one, _)| one.id == record.id))
         .filter(|record| still_wanted(cache, &marks, community, record))
         .filter_map(|record| opened(cache, &record, backs).map(|one| (record, one)))
@@ -347,7 +347,7 @@ pub(crate) fn heard(record: &Installed) -> Vec<String> {
 
 pub fn listed(cache: &Path, backs: Backs<'_>) -> Vec<(Installed, Opened)> {
     // One that stopped for failing, that the directory withdrew or that the person turned off stays out until they turn it on again.
-    let marks = crate::plugin_health::marks(cache);
+    let marks = crate::plugins::running::health::marks(cache);
     records(cache)
         .into_iter()
         .filter(|record| !keeps_shut(cache, &marks, record))
@@ -422,7 +422,7 @@ pub fn plugins_in_force(
         &cache,
         &approved,
         drawer.as_deref(),
-        &crate::plugin_bundled::backs_at(&cache),
+        &crate::plugins::running::bundled::backs_at(&cache),
     );
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::drawers::Chosen::read(&paths.private()).kept_to_all(all.iter_mut());
@@ -435,9 +435,9 @@ pub fn plugins_open(
     session: tauri::State<'_, Mutex<Session>>,
     approved: tauri::State<'_, Approved>,
     launch: tauri::State<'_, Launch>,
-    captures: tauri::State<'_, crate::plugin_capture::Captures>,
+    captures: tauri::State<'_, crate::plugins::running::capture::Captures>,
     sheets: tauri::State<'_, crate::plugin_sheets::Sheets>,
-    cards: tauri::State<'_, crate::plugin_cards::Cards>,
+    cards: tauri::State<'_, crate::plugins::running::cards::Cards>,
 ) -> Vec<Opened> {
     use tauri::Manager;
     // Where no frame is held apart from the window, none is served, so no plugin opens.
@@ -454,7 +454,7 @@ pub fn plugins_open(
     let before = tisty_plugin::approved::installed(&cache);
     // What the person sees of a refused copy is its absence: their own plugins open the same.
     let settled = match app.path().resource_dir() {
-        Ok(resources) => crate::plugin_bundled::settle_officials(&resources, &cache),
+        Ok(resources) => crate::plugins::running::bundled::settle_officials(&resources, &cache),
         Err(_) => Vec::new(),
     };
     let paused = paused_of(&settled);
@@ -463,21 +463,24 @@ pub fn plugins_open(
         let now = held(&session);
         crate::answers::plugins::let_go_unserved(&cache);
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugins::door::taken_back::settled(&now.state, &before, &cache);
+        crate::plugins::door::taken_back::settled(&now.state, &before, &cache, |held| {
+            let _ = crate::answers::plugins::recorded(&cache, held);
+        });
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugins::kept::synced::settled(&now, &before, &cache);
         drop(now);
     }
-    let backs = crate::plugin_bundled::backs_at(&cache);
+    let backs = crate::plugins::running::bundled::backs_at(&cache);
     let all = listed(&cache, &backs);
     let shut = capturing(&cache, true, &backs, &all);
     // Read and kept under one hold, so a switch turned off while the packages were read still counts.
     let mut now = held(&session);
     let community = crate::answers::plugins::community_on(&now);
-    let marks = crate::plugin_health::marks(&cache);
+    let marks = crate::plugins::running::health::marks(&cache);
     let left_on = |record: &Installed| still_wanted(&cache, &marks, community, record);
-    let asked =
-        |record: &Installed| holds(record, crate::plugin_capture::PERMISSION) && left_on(record);
+    let asked = |record: &Installed| {
+        holds(record, crate::plugins::running::capture::PERMISSION) && left_on(record)
+    };
     let both = all.iter().chain(&shut).filter(|(record, _)| asked(record));
     captures.keep(both.map(|(record, one)| (record, one)));
     let mut all = let_open(all, community, &launch.spared(), &paused);
@@ -517,5 +520,5 @@ pub fn plugins_open(
 }
 
 #[cfg(test)]
-#[path = "plugin_open_test.rs"]
+#[path = "open_test.rs"]
 mod tests;

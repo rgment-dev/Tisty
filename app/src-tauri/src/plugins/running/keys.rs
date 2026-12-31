@@ -130,5 +130,5 @@ fn taken_from(home: &Path, said: &str, keyring: &mut Keyring) -> bool {
 }
 
 #[cfg(test)]
-#[path = "plugin_keys_test.rs"]
+#[path = "keys_test.rs"]
 mod tests;

@@ -8,7 +8,7 @@ use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Event, Op};
 
 use crate::Session;
-use crate::plugin_capture::FROM as QUICK;
+use crate::plugins::running::capture::FROM as QUICK;
 use crate::to_window::ToWindow;
 
 const KEPT: &str = "captures-unfiled";

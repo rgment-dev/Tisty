@@ -72,8 +72,8 @@ measures the release installer of this tree: `pnpm exec tauri build --bundles
 nsis` from `app/`, with no `TISTY_FLAGS`. Never a debug build in either.
 
 The official plugins need no signature: a build knows each of those in
-`OFFICIALS` (`app/src-tauri/src/plugin_bundled.rs`) by the print it was compiled
-with, and installs it on the first launch.
+`OFFICIALS` (`app/src-tauri/src/plugins/running/bundled.rs`) by the print it was
+compiled with, and installs it on the first launch.
 
 ## The workspace
 

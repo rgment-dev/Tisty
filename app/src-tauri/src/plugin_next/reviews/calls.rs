@@ -28,10 +28,10 @@ use crate::answers::plugins::provenance_name;
 use crate::plugin_agents::write::{self, Weighed, Written};
 use crate::plugin_bridge::why::failed;
 use crate::plugin_bridge::{admitted, why};
-use crate::plugin_capture::only;
 use crate::plugins::door::reach::doc_within;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::running::capture::only;
 use crate::wiring::agents::Homes;
 use crate::{Answer, Refusal, Session, blamed, held};
 

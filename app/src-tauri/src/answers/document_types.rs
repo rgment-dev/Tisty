@@ -16,7 +16,7 @@ use tisty_plugin::locale;
 use tisty_plugin::record::RECORDS;
 
 use super::policies::{behind, may_choose};
-use crate::plugin_bundled::backs_at;
+use crate::plugins::running::bundled::backs_at;
 use crate::session::chosen;
 use crate::{Answer, Refusal, Session, held};
 

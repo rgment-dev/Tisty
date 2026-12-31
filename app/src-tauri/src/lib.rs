@@ -49,29 +49,20 @@ mod plugged;
 mod plugin_agents;
 mod plugin_bridge;
 mod plugin_bridge_platform;
-mod plugin_bundled;
-mod plugin_capture;
-mod plugin_cards;
 mod plugin_copy;
 mod plugin_create;
 mod plugin_docs;
 mod plugin_events;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_files;
-mod plugin_frame;
-mod plugin_health;
 mod plugin_items;
 mod plugin_journal;
-mod plugin_keys;
-mod plugin_launch;
 mod plugin_lending;
 mod plugin_letting;
-mod plugin_media;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_mirroring;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_next;
-mod plugin_open;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_passing;
 mod plugin_rounds;
@@ -86,14 +77,10 @@ mod plugin_sessions;
 mod plugin_sheets;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_sign_in;
-mod plugin_swap;
 mod plugin_tasks;
 mod plugin_trees;
 mod plugin_turns;
 mod plugin_undo;
-mod plugin_watch;
-mod plugin_went;
-mod plugin_written;
 mod plugins;
 mod queued;
 mod quick_keys;
@@ -869,7 +856,7 @@ pub(crate) fn opened(
     let quiet = session.config.muted().to_vec();
     let urgent = session.config.urgent == Some(true);
     let session_keys = session.config.quick_keys.clone();
-    let mode_keys = plugin_open::left_on(&session, session.config.mode_keys());
+    let mode_keys = plugins::running::open::left_on(&session, session.config.mode_keys());
     let came_back = back_from_an_update(&mut session);
     app.state::<Landed>()
         .0
@@ -880,14 +867,15 @@ pub(crate) fn opened(
     app.manage(plugin_next::drafts::Drafts::of(app.clone(), &session.paths));
     {
         let home = session.paths.plugins();
-        plugin_bundled::moved_home(session.paths.cache(), &home);
-        plugin_swap::mended(&home);
+        plugins::running::bundled::moved_home(session.paths.cache(), &home);
+        plugins::running::swap::mended(&home);
         answers::plugins::given_again(&home);
         let (private, plugins) = (session.paths.private(), home.clone());
         plugins::kept::talked::remembered(&private);
         std::thread::spawn(move || plugins::kept::secrets::forget_removed(&private, &plugins));
         let community = answers::plugins::community_waits(&session);
-        app.state::<plugin_launch::Launch>().begin(&home, community);
+        app.state::<plugins::running::launch::Launch>()
+            .begin(&home, community);
     }
     // Read before anything else can hold the session: from here on the window's thread never waits for it.
     let translucent = session.config.translucent();
@@ -1046,7 +1034,7 @@ pub fn run() {
     tls::secure_connections();
     let context = context();
     let window = engine::origin(context.config());
-    plugin_frame::hearing(plugin_frame::served(plugged::plugged(), &window))
+    plugins::running::frame::hearing(plugins::running::frame::served(plugged::plugged(), &window))
         .setup(|app| {
             #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
             app.manage(plugin_next::talks::Talks::default());
@@ -1088,7 +1076,7 @@ pub fn run() {
                 runs::ended();
                 Current.let_go_of_all();
                 {
-                    app.state::<plugin_launch::Launch>().left();
+                    app.state::<plugins::running::launch::Launch>().left();
                     plugin_bridge::notices_gone();
                 }
             }

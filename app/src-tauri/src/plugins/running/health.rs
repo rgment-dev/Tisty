@@ -9,8 +9,8 @@ use tisty_plugin::directory::Directory;
 use tisty_plugin::health::{Failed, Fault, HEALTH, Marks, Ward};
 use tisty_plugin::record::{Installed, TURNED_OFF};
 
-use crate::plugin_frame::Live;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::running::frame::Live;
 use crate::viewing::plugin_setup::{self, Changed};
 use crate::{Answer, Refusal, Session, held};
 
@@ -170,7 +170,7 @@ pub fn told(
 
 // A window that missed the stop still counts what its old frame does: it is told to let it go.
 fn not_open(cache: &Path, id: &str) -> Result<Told, String> {
-    match crate::plugin_open::record_now(cache, id) {
+    match crate::plugins::running::open::record_now(cache, id) {
         Some(_) => Err("denied".to_owned()),
         None => Ok(Told::Stopped),
     }
@@ -317,5 +317,5 @@ pub fn plugin_answered(warding: tauri::State<'_, Warding>, id: String, missed: u
 }
 
 #[cfg(test)]
-#[path = "plugin_health_test.rs"]
+#[path = "health_test.rs"]
 mod tests;

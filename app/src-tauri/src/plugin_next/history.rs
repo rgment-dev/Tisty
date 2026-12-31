@@ -931,7 +931,7 @@ pub async fn plugin_history_yes(
     over: String,
 ) -> crate::Answer<Settled> {
     use tauri::Manager;
-    crate::plugin_capture::only(&window, "main")?;
+    crate::plugins::running::capture::only(&window, "main")?;
     let app = window.app_handle().clone();
     let record = approved
         .record(&id)

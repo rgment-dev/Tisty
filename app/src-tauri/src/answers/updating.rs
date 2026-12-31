@@ -158,7 +158,7 @@ async fn looked_now(
 
 fn keys_heard(session: &Mutex<Session>, one: &update::Accepted) {
     let home = held(session).paths.plugins();
-    if crate::plugin_keys::from_feed(&home, &one.said) {
+    if crate::plugins::running::keys::from_feed(&home, &one.said) {
         witness::note(
             channel::UPDATE,
             "a newer list of plugin keys was taken",

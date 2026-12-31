@@ -115,7 +115,7 @@ pub fn plugin_asides(
         None => main_or_any_setup(&window)?,
     }
     let paths = crate::held(&app.state::<Mutex<Session>>()).paths.clone();
-    let records = crate::plugin_open::records(&paths.plugins());
+    let records = crate::plugins::running::open::records(&paths.plugins());
     of(&paths, &records, id.as_deref()).map_err(|_| Refusal::of("unwritable"))
 }
 

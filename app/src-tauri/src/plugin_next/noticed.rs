@@ -411,7 +411,7 @@ pub fn plugin_places_heard(
     heard: Vec<String>,
     silent: Option<String>,
 ) -> Answer<()> {
-    crate::plugin_capture::only(&window, TO)?;
+    crate::plugins::running::capture::only(&window, TO)?;
     noticed.held().ended(&ticket, &heard, silent.as_deref());
     Ok(())
 }

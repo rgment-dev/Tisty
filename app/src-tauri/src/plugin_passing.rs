@@ -13,10 +13,10 @@ use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::secrets::PASS;
 use tisty_plugin::record::Installed;
 
-use crate::plugin_capture::only;
 use crate::plugin_next::Asked;
 use crate::plugin_sends::Who;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::running::capture::only;
 use crate::to_window::ToWindow;
 use crate::{Answer, Refusal};
 

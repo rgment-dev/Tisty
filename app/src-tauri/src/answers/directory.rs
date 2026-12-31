@@ -21,10 +21,10 @@ use tisty_plugin::trust::SEAL_AT_MOST;
 use tisty_plugin::update;
 
 use super::plugins::{Card, Looked, Looking, LookingAt, judged_from};
-use crate::plugin_bundled::OFFICIALS;
-use crate::plugin_frame::Live;
-use crate::plugin_keys::Keyring;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::running::bundled::OFFICIALS;
+use crate::plugins::running::frame::Live;
+use crate::plugins::running::keys::Keyring;
 use crate::viewing::plugin_setup;
 use crate::{Answer, Refusal, Session, afar, elsewhere, held};
 
@@ -193,7 +193,7 @@ fn own(resources: &Path, tongue: &str, cache: &Path) -> Vec<Shelved> {
     let installed = super::plugins::installed_versions(cache);
     let here = Here::now();
     let one = |id: &'static str| {
-        let (manifest, locales) = crate::plugin_bundled::carried(resources, id)?;
+        let (manifest, locales) = crate::plugins::running::bundled::carried(resources, id)?;
         let described = [tongue, locale::FALLBACK]
             .into_iter()
             .find_map(|one| locales.get(one)?.description.clone());
@@ -247,7 +247,7 @@ fn about_of(
     let of_index = || long().and_then(|all| all.of(id, tongue).map(str::to_owned));
     let own = resources
         .filter(|_| OFFICIALS.contains(&id))
-        .and_then(|resources| crate::plugin_bundled::carried(resources, id));
+        .and_then(|resources| crate::plugins::running::bundled::carried(resources, id));
     let Some((manifest, locales)) = own else {
         return of_index();
     };
@@ -499,7 +499,7 @@ fn taken(bytes: &[u8], cache: &Path, keyring: &mut Keyring) -> Result<Directory,
 }
 
 fn withdrawn(cache: &Path, directory: &Directory) -> Result<Vec<Installed>, &'static str> {
-    crate::plugin_health::withdrawn(cache, super::plugins::installed(cache), directory)
+    crate::plugins::running::health::withdrawn(cache, super::plugins::installed(cache), directory)
         .map_err(|_| "unwritable")
 }
 

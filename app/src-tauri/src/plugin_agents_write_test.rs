@@ -12,7 +12,7 @@ use crate::answers::agents_sync::tests::{
     nobody_shows_the_folder, put, room, shows_the_folder, snapshot,
 };
 use crate::plugin_agents::tests::{Lent, grant, hide_from_plugins, holding, lend};
-use crate::plugin_went::plugins_run_here;
+use crate::plugins::running::went::plugins_run_here;
 use tisty_core::Op;
 use tisty_core::agents::{Event, GLOBAL, Tools, Trigger, hook_doc};
 use tisty_core::config::COMMUNITY_PLUGINS;
@@ -1210,7 +1210,7 @@ impl Lab {
     }
 
     fn turned_off_whole(&self) {
-        crate::plugin_health::turned_off(
+        crate::plugins::running::health::turned_off(
             &self.plugins(),
             &crate::plugins::kept::approved::Approved::default(),
             None,
@@ -1220,7 +1220,7 @@ impl Lab {
     }
 
     fn turned_on_again(&self) {
-        crate::plugin_health::cleared(&self.plugins(), &self.record.id).unwrap();
+        crate::plugins::running::health::cleared(&self.plugins(), &self.record.id).unwrap();
     }
 
     fn install(&self, id: &str, provenance: Provenance) {
@@ -1315,7 +1315,8 @@ fn the_files_stay_as_they_are_once_the_one_chosen_is_turned_off_removed_or_not_l
     let leaves: [Leaving; 3] = [
         ("off", |lab| {
             let approved = crate::plugins::kept::approved::Approved::default();
-            crate::plugin_health::turned_off(&lab.plugins(), &approved, None, "board").unwrap();
+            crate::plugins::running::health::turned_off(&lab.plugins(), &approved, None, "board")
+                .unwrap();
         }),
         ("removed", |lab| {
             let paths = held(&lab.lent.session).paths.clone();
@@ -1423,7 +1424,7 @@ fn taking_agents_away_leaves_what_it_wrote_outside_and_tisty_stops_writing_it() 
     assert!(told.told.is_empty() && told.loose.is_empty());
     assert_eq!(lab.all(), edited);
 
-    crate::plugin_bundled::unmark_removed(&lab.plugins(), "agents").unwrap();
+    crate::plugins::running::bundled::unmark_removed(&lab.plugins(), "agents").unwrap();
     lab.install("agents", Provenance::ReviewedToChangeTisty);
     lab.round();
     let resumed = changed(&before.0, &lab.home());

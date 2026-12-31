@@ -22,7 +22,7 @@ pub fn plugin_remove(
     let record = record_of(&paths.plugins(), &id)?;
     // Still open in a frame, it could write its store again after the removal emptied it.
     approved.close(&record.id);
-    if let Some(live) = app.try_state::<crate::plugin_frame::Live>() {
+    if let Some(live) = app.try_state::<crate::plugins::running::frame::Live>() {
         live.close(&record.id);
     }
     // First, so one that cannot be told to the other computers changes nothing here.

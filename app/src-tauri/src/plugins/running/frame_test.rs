@@ -1,5 +1,5 @@
 use super::*;
-use crate::plugin_media::Shown;
+use crate::plugins::running::media::Shown;
 
 fn ask_at(home: &str, method: Method, path: &str) -> Request<Vec<u8>> {
     Request::builder()

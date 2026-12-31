@@ -11,10 +11,10 @@ use tisty_plugin::bridge::holds;
 use tisty_plugin::fences::open_to_any;
 use tisty_plugin::record::Installed;
 
-use crate::plugin_open::Opened;
 use crate::plugin_sheets::only_main;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::drawers::{Chosen, set};
+use crate::plugins::running::open::Opened;
 use crate::{Answer, Refusal, Session, held};
 
 const DRAWS: &str = "ui.blocks";
@@ -90,7 +90,7 @@ pub fn plugin_drawers(
 ) -> Vec<Way> {
     let paths = held(&session).paths.clone();
     let cache = paths.plugins();
-    let backs = crate::plugin_bundled::backs_at(&cache);
+    let backs = crate::plugins::running::bundled::backs_at(&cache);
     ways(&cache, &paths.private(), &approved.records(), &backs)
 }
 
@@ -105,7 +105,7 @@ pub fn plugin_drawer_choose(
     only_main(&window)?;
     let paths = held(&session).paths.clone();
     let cache = paths.plugins();
-    let backs = crate::plugin_bundled::backs_at(&cache);
+    let backs = crate::plugins::running::bundled::backs_at(&cache);
     choose((&cache, &paths.private()), language, plugin, &backs)
 }
 

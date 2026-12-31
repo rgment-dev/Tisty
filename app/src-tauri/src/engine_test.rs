@@ -194,8 +194,8 @@ fn only_the_plugin_frame_names_the_plugin_scheme() {
     let rust: Vec<_> = holding("src", "tisty-plugin")
         .into_iter()
         .filter(|path| {
-            !path.ends_with("plugin_frame.rs")
-                && !path.ends_with("plugin_frame_test.rs")
+            !path.ends_with("plugins/running/frame.rs")
+                && !path.ends_with("plugins/running/frame_test.rs")
                 && !path.ends_with("lib_isolation.rs")
                 && !path.ends_with("frame_probe.rs")
                 && !path.ends_with("frame_guard_test.rs")

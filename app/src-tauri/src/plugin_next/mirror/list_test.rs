@@ -647,7 +647,7 @@ fn a_plugin_that_is_off_keeps_nothing() {
     std::fs::create_dir_all(&at).unwrap();
     std::fs::write(at.join("kanban-board.json"), json!(other).to_string()).unwrap();
     let ids = |community| {
-        let all = crate::plugin_open::all_wanted(&cache, community);
+        let all = crate::plugins::running::open::all_wanted(&cache, community);
         all.into_iter().map(|one| one.id).collect::<Vec<_>>()
     };
     assert_eq!(ids(true), ["kanban-board"]);

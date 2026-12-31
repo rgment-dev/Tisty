@@ -1,8 +1,8 @@
 use super::updates::{Open, updated};
 use super::*;
-use crate::plugin_bundled::tests::{carried as carried_all, kept_back, waits};
-use crate::plugin_bundled::{away, mark_removed, settle_one, unmark_removed};
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::running::bundled::tests::{carried as carried_all, kept_back, waits};
+use crate::plugins::running::bundled::{away, mark_removed, settle_one, unmark_removed};
 
 // Its folder goes last: Windows deletes none that still holds an open store.
 struct Here {
@@ -22,7 +22,7 @@ fn here() -> Here {
     std::fs::create_dir_all(&resources).unwrap();
     std::fs::rename(
         carried_all(),
-        resources.join(crate::plugin_bundled::CARRIED),
+        resources.join(crate::plugins::running::bundled::CARRIED),
     )
     .unwrap();
     Here {
@@ -42,7 +42,8 @@ impl Here {
     }
 
     fn carried(&self) -> PathBuf {
-        self.resources.join(crate::plugin_bundled::CARRIED)
+        self.resources
+            .join(crate::plugins::running::bundled::CARRIED)
     }
 
     fn look(&self, id: &str) -> (serde_json::Value, Option<Judged>) {
@@ -140,7 +141,7 @@ fn one_whose_new_version_asks_more_waits_and_is_answered_in_the_same_card() {
     let here = here();
     let cache = here.cache();
     kept_back(&here.carried(), &cache);
-    crate::plugin_health::paused(&cache, "brainsty", true).unwrap();
+    crate::plugins::running::health::paused(&cache, "brainsty", true).unwrap();
     let open = Open {
         approved: &Approved::default(),
         live: None,
@@ -183,7 +184,7 @@ fn one_whose_update_was_cut_short_is_whole_at_the_next_start_and_can_be_answered
     .unwrap();
     std::fs::create_dir_all(packages.join(".brainsty.incoming")).unwrap();
 
-    crate::plugin_swap::mended(&cache);
+    crate::plugins::running::swap::mended(&cache);
     assert!(matches!(
         here.settle("brainsty"),
         tisty_plugin::bundled::Settled::Paused(_)

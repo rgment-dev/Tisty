@@ -331,8 +331,9 @@ fn keyed(asked: &Asked, paths: Option<&Paths>) -> Result<Option<Key>, Fault> {
         return Ok(None);
     };
     let paths = paths.ok_or(Refused::Failed)?;
-    let manifest = crate::plugin_open::approved_manifest(&paths.plugins(), &sends.record)
-        .ok_or(Refused::Failed)?;
+    let manifest =
+        crate::plugins::running::open::approved_manifest(&paths.plugins(), &sends.record)
+            .ok_or(Refused::Failed)?;
     key_of(
         asked,
         sends,
