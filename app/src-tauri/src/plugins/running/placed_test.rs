@@ -17,12 +17,12 @@ fn told(private: &Path, stop: Answer<()>) -> (bool, Result<(), String>) {
 fn what_runs_in_a_folder_taken_back_stops_though_its_passwords_cannot_be_forgotten() {
     let room = tempfile::tempdir().unwrap();
     let private = room.path();
-    let stuck = || Err(Refusal::of("stuck"));
+    let busy = || Err(Refusal::of("busy"));
     assert_eq!(told(private, Ok(())), (true, Ok(())));
-    assert_eq!(told(private, stuck()), (true, Err("stuck".to_owned())));
+    assert_eq!(told(private, busy()), (true, Err("busy".to_owned())));
 
     std::fs::create_dir_all(private.join("addon-passing").join(format!("{ID}.json"))).unwrap();
     let unwritable = || Err("unwritable".to_owned());
     assert_eq!(told(private, Ok(())), (true, unwritable()));
-    assert_eq!(told(private, stuck()), (true, unwritable()));
+    assert_eq!(told(private, busy()), (true, unwritable()));
 }
