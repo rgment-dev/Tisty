@@ -129,7 +129,19 @@
       "notes": [
         "It does not need `print`: the text is added even if the document has changed since it was last read.",
         "Tisty keeps the previous content in the document's history.",
-        "Tisty notifies the person of each change. The exception is what the person writes through the plugin, by the rule described in `docs.addEntry`."
+        "Tisty notifies the person of each change. The exception is what the person writes through the plugin, by the rule described in `docs.addEntry`.",
+        {
+          "since": "1.1.0",
+          "said": "`docs.add` is enough in place of `docs.write`. It reaches only what was given with it."
+        },
+        {
+          "since": "1.1.0",
+          "said": "The response says how it ended, in `answer`."
+        },
+        {
+          "since": "1.1.0",
+          "said": "A document an agent obeys needs `docs.add` over the Agents folder, and the person reads it whole before it is written. If the plugin holds `reviews.propose` and there was no click or key press just before, it is left waiting for them and `answer` is `waiting`. With neither, the call is refused as `denied`."
+        }
       ],
       "params": {
         "id": "Id of the document, as returned by `docs.list`.",
@@ -152,13 +164,45 @@
         "In a type organized by days, such as the diary, the text is added under today. In one organized by entries, such as the ideas, a new entry is added.",
         "By default, the entry is recorded as the plugin's. In the diary, the text appears under a line with the time and the plugin's name.",
         "The entry is recorded as the person's own if they clicked or pressed a key in the plugin's sheet in the last second and they chose the plugin for that type of document. Each click or key counts for one write. When the plugin changes a document that already exists, it counts only if that sheet is showing it. The same applies if the text is exactly what they wrote in the quick capture. The plugins included with Tisty follow the same rule.",
-        "An idea or a sticky note holds up to 140 characters."
+        "An idea or a sticky note holds up to 140 characters.",
+        {
+          "since": "1.1.0",
+          "said": "`docs.add` is enough in place of `docs.write`. It reaches only what was given with it."
+        },
+        {
+          "since": "1.1.0",
+          "said": "It also adds to any document that `docs.listEntries` reads: send `doc` in place of `kind`, never both. Where the document is shown as notes, a note is added; anywhere else, a section. A document organized by days takes entries only by `kind`."
+        },
+        {
+          "since": "1.1.0",
+          "said": "`heading`, `hue` and `before` go only with `doc`, and `note` and `title` only with `kind`."
+        },
+        {
+          "since": "1.1.0",
+          "said": "With `doc`, a section without `heading` is refused as `invalid`, and a document organized by days as `unfit`."
+        }
       ],
       "params": {
         "kind": "Type of document that receives the entry: `diary` for the diary or `ideas` for the ideas.",
         "text": "Text of the entry.",
         "note": "With `true`, the text is added as a sticky note beside the day, not as part of its text. Accepted only in a type organized by days.",
-        "title": "Title of the document that is created if there is none of that type yet. Required in a type organized by entries, even if the document already exists."
+        "title": "Title of the document that is created if there is none of that type yet. Required in a type organized by entries, even if the document already exists.",
+        "doc": {
+          "since": "1.1.0",
+          "said": "Id of the document that takes the entry, as returned by `docs.list`. Send it in place of `kind`."
+        },
+        "heading": {
+          "since": "1.1.0",
+          "said": "Heading of the section, required for a section, or title of the note."
+        },
+        "hue": {
+          "since": "1.1.0",
+          "said": "Color of the note. If omitted on a note with no `heading`, Tisty picks one. Not accepted for a section."
+        },
+        "before": {
+          "since": "1.1.0",
+          "said": "Entry it goes right before, by its identifier from `docs.listEntries`. With `null`, or if omitted, it goes at the end."
+        }
       },
       "errors": {
         "denied": "The plugin does not have `docs.write`.",
@@ -175,7 +219,19 @@
       "does": "Creates a document, inside a folder or without one.",
       "notes": [
         "To create a document without a folder, the plugin needs reach over all documents. If its permission is limited to one folder, it must provide `folder`.",
-        "Tisty notifies the person that the plugin created a document."
+        "Tisty notifies the person that the plugin created a document.",
+        {
+          "since": "1.1.0",
+          "said": "`docs.add` is enough in place of `docs.write`. It reaches only what was given with it."
+        },
+        {
+          "since": "1.1.0",
+          "said": "The response says how it ended, in `answer`."
+        },
+        {
+          "since": "1.1.0",
+          "said": "A document for an agent, with `agent` in its header, needs `docs.add` over the Agents folder, and the person reads it whole before it is created. If the plugin holds `reviews.propose` and there was no click or key press just before, it is left waiting for them and `answer` is `waiting`. With neither, the call is refused as `denied`."
+        }
       ],
       "params": {
         "text": "Content of the document, in Markdown. Its first heading is the title of the document.",
@@ -217,7 +273,15 @@
         "Tisty writes the entry in its destination and then removes it from the source. If it cannot remove it, the entry stays in both places and `removed` is `false`. In that case, do not repeat the call.",
         "To turn the entry into a task, the plugin also needs `tasks.write`. The task belongs to the person.",
         "When creating the task, Tisty reads the text as in quick capture: it recognizes dates, tags and list names.",
-        "Tisty notifies the person that the plugin moved the entry. Whose name the change is recorded under follows the same rule as `docs.addEntry`."
+        "Tisty notifies the person that the plugin moved the entry. Whose name the change is recorded under follows the same rule as `docs.addEntry`.",
+        {
+          "since": "1.1.0",
+          "said": "Without `kind`, the entry stays in its document and changes its place: send `entry` and, if it does not go at the end, `before`. This takes no `heading`, `text` or `to`. A section moves with the ones under it, and a day stays where its date puts it."
+        },
+        {
+          "since": "1.1.0",
+          "said": "With `kind`, name the entry with `heading` or with `entry`, never both. `before` is not accepted, and neither is `text` next to `entry`."
+        }
       ],
       "params": {
         "doc": "Id of the document that contains the entry, as returned by `docs.list`.",
@@ -225,7 +289,15 @@
         "kind": "Destination of the entry: a task, another document or the diary.",
         "print": "Fingerprint of the document's current content. It is returned by `docs.get` and by every call that writes to it. If the document has changed, the entry is not moved.",
         "text": "Text of the entry. Needed only if several entries have the same heading.",
-        "to": "With `doc`, the id of the destination document (required). With `task`, the id of the list. With `diary`, a day such as `2026-12-21`, never in the future; if omitted, it is today."
+        "to": "With `doc`, the id of the destination document (required). With `task`, the id of the list. With `diary`, a day such as `2026-12-21`, never in the future; if omitted, it is today.",
+        "entry": {
+          "since": "1.1.0",
+          "said": "Identifier of the entry, as returned by `docs.listEntries`, in place of `heading`."
+        },
+        "before": {
+          "since": "1.1.0",
+          "said": "Without `kind`, the entry it goes right before. With `null`, or if omitted, it goes at the end."
+        }
       },
       "errors": {
         "denied": "The plugin does not have `docs.write`, or lacks `tasks.write` to create the task.",
@@ -474,13 +546,29 @@
         "A sticky note keeps its date, its color and its side.",
         "It requires a click or a key in the plugin's sheet in the last second. Each one counts for one write.",
         "Tisty keeps the previous content in the document's history.",
-        "Whose name the change is recorded under follows the same rule as `docs.addEntry`."
+        "Whose name the change is recorded under follows the same rule as `docs.addEntry`.",
+        {
+          "since": "1.1.0",
+          "said": "The words, the color and the mark change separately: send at least one of `text`, `hue` and `mark`, and what you leave out stays. A note also keeps its title."
+        },
+        {
+          "since": "1.1.0",
+          "said": "The click or key press is required only in the types that no plugin can rewrite whole, such as the diary. In any other document, the ideas included, it is not needed."
+        }
       ],
       "params": {
         "id": "Id of the document, as returned by `docs.list`.",
         "print": "Fingerprint of the document's current content. It is returned by `docs.listEntries` and by every call that writes to it.",
         "entry": "Identifier of the entry or part, as returned by `docs.listEntries`.",
-        "text": "New text, in Markdown, without its heading. For a sticky note, without its first line."
+        "text": "New text, in Markdown, without its heading. For a sticky note, without its first line.",
+        "hue": {
+          "since": "1.1.0",
+          "said": "Color of a note, or `null` for none. If omitted, it stays."
+        },
+        "mark": {
+          "since": "1.1.0",
+          "said": "`null` removes the mark an agent left on a note. If omitted, it stays."
+        }
       },
       "errors": {
         "denied": "The plugin does not have `docs.write`, or the person did not click or press a key in the plugin's sheet in the last second.",
@@ -744,7 +832,11 @@
       "is": "The document that was written to.",
       "fields": {
         "id": "Id of the document.",
-        "print": "Fingerprint of the current content. It allows calling `docs.update` without reading the document again."
+        "print": "Fingerprint of the current content. It allows calling `docs.update` without reading the document again.",
+        "entry": {
+          "since": "1.1.0",
+          "said": "The entry that was written, or `null` if the call does not name it by an identifier."
+        }
       }
     },
     "DocsUpdateArgs": {
@@ -776,7 +868,23 @@
         "kind": "Type of document that receives the entry: `diary` for the diary or `ideas` for the ideas.",
         "note": "With `true`, the text is added as a sticky note beside the day, not as part of its text. Accepted only in a type organized by days.",
         "text": "Text of the entry.",
-        "title": "Title of the document that is created if there is none of that type yet. Required in a type organized by entries, even if the document already exists."
+        "title": "Title of the document that is created if there is none of that type yet. Required in a type organized by entries, even if the document already exists.",
+        "doc": {
+          "since": "1.1.0",
+          "said": "Id of the document that takes the entry, in place of `kind`."
+        },
+        "heading": {
+          "since": "1.1.0",
+          "said": "Heading of the section or title of the note."
+        },
+        "hue": {
+          "since": "1.1.0",
+          "said": "Color of the note."
+        },
+        "before": {
+          "since": "1.1.0",
+          "said": "Entry it goes right before."
+        }
       }
     },
     "DocsCreateArgs": {
@@ -807,7 +915,15 @@
       "fields": {
         "id": "Id of the task or document that now holds the entry.",
         "removed": "Whether the entry was removed from the source document. If `false`, that document changed in the meantime and the entry is in both places: do not move it again.",
-        "title": "Title of the task created, without the dates and tags Tisty recognized in the text. It is `null` if the entry went to a document or the diary."
+        "title": "Title of the task created, without the dates and tags Tisty recognized in the text. It is `null` if the entry went to a document or the diary.",
+        "print": {
+          "since": "1.1.0",
+          "said": "Fingerprint of the current content of the source document, for the next call."
+        },
+        "entry": {
+          "since": "1.1.0",
+          "said": "The entry in its new place within the same document, or `null` if it went elsewhere."
+        }
       }
     },
     "DocsMoveEntryArgs": {
@@ -818,7 +934,15 @@
         "kind": "Destination of the entry: a task, another document or the diary.",
         "print": "Fingerprint of the document's current content. It is returned by `docs.get` and by every call that writes to it. If the document has changed, the entry is not moved.",
         "text": "Text of the entry. Needed only if several entries have the same heading.",
-        "to": "With `doc`, the id of the destination document (required). With `task`, the id of the list. With `diary`, a day such as `2026-12-21`, never in the future; if omitted, it is today."
+        "to": "With `doc`, the id of the destination document (required). With `task`, the id of the list. With `diary`, a day such as `2026-12-21`, never in the future; if omitted, it is today.",
+        "entry": {
+          "since": "1.1.0",
+          "said": "Identifier of the entry, in place of `heading`."
+        },
+        "before": {
+          "since": "1.1.0",
+          "said": "Entry it goes right before, when there is no `kind`."
+        }
       }
     },
     "SomeOfDocFound": {
@@ -1354,7 +1478,15 @@
         "entry": "Identifier of the entry or part, as returned by `docs.listEntries`.",
         "id": "Id of the document, as returned by `docs.list`.",
         "print": "Fingerprint of the document's current content. It is returned by `docs.listEntries` and by every call that writes to it.",
-        "text": "New text, in Markdown, without its heading. For a sticky note, without its first line."
+        "text": "New text, in Markdown, without its heading. For a sticky note, without its first line.",
+        "hue": {
+          "since": "1.1.0",
+          "said": "Color of a note, or `null` for none."
+        },
+        "mark": {
+          "since": "1.1.0",
+          "said": "`null` removes the mark an agent left."
+        }
       }
     },
     "DocsDeleteEntryArgs": {
@@ -1435,6 +1567,43 @@
       "fields": {
         "entry": "The entry or the piece, as `docs.listEntries` names it.",
         "print": "Its fingerprint, or the one of the document, as `docs.listEntries` or the last write returned it. It is removed only if it still says that."
+      }
+    },
+    "DocAgreed": {
+      "since": "1.1.0",
+      "is": "Result of creating a document or adding to one.",
+      "fields": {
+        "answer": "How it ended.",
+        "id": "Id of the document. It is empty if none was created.",
+        "print": "Fingerprint of the current content, for `docs.update`. It is empty if nothing was written.",
+        "entry": "In these two calls it is always `null`.",
+        "review": "Name of what was left waiting for the person, or `null` if nothing was."
+      }
+    },
+    "EntryNow": {
+      "since": "1.1.0",
+      "is": "An entry as it is after a write.",
+      "fields": {
+        "entry": "Identifier of the entry, as `docs.listEntries` gives it.",
+        "print": "Fingerprint of its current content."
+      }
+    },
+    "NoteHue": {
+      "since": "1.1.0",
+      "is": "Color of a note.",
+      "values": {
+        "pink": "Pink.",
+        "coral": "Coral.",
+        "orange": "Orange.",
+        "yellow": "Yellow.",
+        "lime": "Lime.",
+        "green": "Green.",
+        "teal": "Teal.",
+        "cyan": "Cyan.",
+        "blue": "Blue.",
+        "lavender": "Lavender.",
+        "violet": "Violet.",
+        "magenta": "Magenta."
       }
     }
   }

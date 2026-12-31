@@ -129,7 +129,19 @@
       "notes": [
         "No requiere `print`: el texto se agrega aunque el documento haya cambiado desde la última lectura.",
         "Tisty conserva el contenido anterior en el historial del documento.",
-        "Tisty avisa a la persona de cada cambio. La excepción es lo que la persona escribe por medio del plugin, según la regla descrita en `docs.addEntry`."
+        "Tisty avisa a la persona de cada cambio. La excepción es lo que la persona escribe por medio del plugin, según la regla descrita en `docs.addEntry`.",
+        {
+          "since": "1.1.0",
+          "said": "`docs.add` basta en lugar de `docs.write`. Alcanza solo lo que se entregó con ese permiso."
+        },
+        {
+          "since": "1.1.0",
+          "said": "La respuesta dice cómo terminó, en `answer`."
+        },
+        {
+          "since": "1.1.0",
+          "said": "Un documento que obedece un agente necesita `docs.add` sobre la carpeta Agentes, y la persona lo lee completo antes de que se escriba. Si el plugin tiene `reviews.propose` y no hubo un clic ni una tecla justo antes, queda esperando a la persona y `answer` es `waiting`. Sin ninguna de las dos cosas, la llamada se rechaza con `denied`."
+        }
       ],
       "params": {
         "id": "Identificador del documento, como lo devuelve `docs.list`.",
@@ -152,13 +164,45 @@
         "En un tipo organizado por días, como el diario, el texto se agrega en el día de hoy. En uno organizado por entradas, como las ideas, se agrega una entrada nueva.",
         "Por defecto, la entrada queda a nombre del plugin. En el diario, el texto aparece bajo una línea con la hora y el nombre del plugin.",
         "La entrada queda a nombre de la persona si hizo clic o presionó una tecla en la hoja del plugin en el último segundo y eligió ese plugin para ese tipo de documento. Cada clic o tecla vale para una escritura. Si el plugin cambia un documento que ya existe, cuenta solo cuando es el que esa hoja muestra. También si el texto es exactamente el que escribió en la captura rápida. Los plugins incluidos con Tisty siguen la misma regla.",
-        "Una idea o una nota adhesiva admite hasta 140 caracteres."
+        "Una idea o una nota adhesiva admite hasta 140 caracteres.",
+        {
+          "since": "1.1.0",
+          "said": "`docs.add` basta en lugar de `docs.write`. Alcanza solo lo que se entregó con ese permiso."
+        },
+        {
+          "since": "1.1.0",
+          "said": "También agrega a cualquier documento que `docs.listEntries` lea: envía `doc` en lugar de `kind`, nunca los dos. Si el documento se muestra como notas, se agrega una nota; en los demás, una sección. Un documento organizado por días recibe entradas solo con `kind`."
+        },
+        {
+          "since": "1.1.0",
+          "said": "`heading`, `hue` y `before` van solo con `doc`, y `note` y `title` solo con `kind`."
+        },
+        {
+          "since": "1.1.0",
+          "said": "Con `doc`, una sección sin `heading` se rechaza con `invalid`, y un documento organizado por días, con `unfit`."
+        }
       ],
       "params": {
         "kind": "Tipo de documento que recibe la entrada: `diary` para el diario o `ideas` para las ideas.",
         "text": "Texto de la entrada.",
         "note": "Con `true`, el texto se agrega como una nota adhesiva junto al día y no como parte de su texto. Solo se admite en un tipo organizado por días.",
-        "title": "Título del documento que se crea si todavía no hay uno de ese tipo. Es obligatorio en un tipo organizado por entradas, aunque el documento ya exista."
+        "title": "Título del documento que se crea si todavía no hay uno de ese tipo. Es obligatorio en un tipo organizado por entradas, aunque el documento ya exista.",
+        "doc": {
+          "since": "1.1.0",
+          "said": "Id del documento que recibe la entrada, como lo devuelve `docs.list`. Se envía en lugar de `kind`."
+        },
+        "heading": {
+          "since": "1.1.0",
+          "said": "Encabezado de la sección, obligatorio para una sección, o título de la nota."
+        },
+        "hue": {
+          "since": "1.1.0",
+          "said": "Color de la nota. Si se omite en una nota sin `heading`, Tisty elige uno. Una sección no lo admite."
+        },
+        "before": {
+          "since": "1.1.0",
+          "said": "Entrada antes de la cual queda, por su identificador de `docs.listEntries`. Con `null`, o si se omite, va al final."
+        }
       },
       "errors": {
         "denied": "El plugin no tiene `docs.write`.",
@@ -175,7 +219,19 @@
       "does": "Crea un documento, dentro de una carpeta o sin carpeta.",
       "notes": [
         "Para crear un documento sin carpeta, el plugin necesita alcance sobre todos los documentos. Si su permiso se limita a una carpeta, debe indicar `folder`.",
-        "Tisty avisa a la persona de que el plugin creó un documento."
+        "Tisty avisa a la persona de que el plugin creó un documento.",
+        {
+          "since": "1.1.0",
+          "said": "`docs.add` basta en lugar de `docs.write`. Alcanza solo lo que se entregó con ese permiso."
+        },
+        {
+          "since": "1.1.0",
+          "said": "La respuesta dice cómo terminó, en `answer`."
+        },
+        {
+          "since": "1.1.0",
+          "said": "Un documento para un agente, con `agent` en su encabezado, necesita `docs.add` sobre la carpeta Agentes, y la persona lo lee completo antes de que se cree. Si el plugin tiene `reviews.propose` y no hubo un clic ni una tecla justo antes, queda esperando a la persona y `answer` es `waiting`. Sin ninguna de las dos cosas, la llamada se rechaza con `denied`."
+        }
       ],
       "params": {
         "text": "Contenido del documento, en Markdown. Su primer título es el título del documento.",
@@ -217,7 +273,15 @@
         "Tisty escribe la entrada en su destino y después la quita del origen. Si no puede quitarla, queda en ambos lugares y `removed` es `false`. En ese caso, no repitas la llamada.",
         "Para convertirla en tarea, el plugin también necesita `tasks.write`. La tarea queda a nombre de la persona.",
         "Al crear la tarea, Tisty interpreta el texto como en la captura rápida: reconoce fechas, etiquetas y nombres de listas.",
-        "Tisty avisa a la persona de que el plugin movió la entrada. A nombre de quién queda el cambio sigue la misma regla que `docs.addEntry`."
+        "Tisty avisa a la persona de que el plugin movió la entrada. A nombre de quién queda el cambio sigue la misma regla que `docs.addEntry`.",
+        {
+          "since": "1.1.0",
+          "said": "Sin `kind`, la entrada se queda en su documento y cambia de lugar: envía `entry` y, si no va al final, `before`. No admite `heading`, `text` ni `to`. Una sección se mueve con las que tiene debajo, y un día queda donde lo pone su fecha."
+        },
+        {
+          "since": "1.1.0",
+          "said": "Con `kind`, nombra la entrada con `heading` o con `entry`, nunca los dos. No admite `before`, ni `text` junto a `entry`."
+        }
       ],
       "params": {
         "doc": "Identificador del documento que contiene la entrada, como lo devuelve `docs.list`.",
@@ -225,7 +289,15 @@
         "kind": "Destino de la entrada: una tarea, otro documento o el diario.",
         "print": "Huella del contenido actual del documento. La devuelven `docs.get` y cada llamada que escribe en él. Si el documento cambió, la entrada no se mueve.",
         "text": "Texto de la entrada. Es necesario solo si varias entradas tienen el mismo título.",
-        "to": "Con `doc`, identificador del documento de destino (obligatorio). Con `task`, identificador de la lista. Con `diary`, día como `2026-12-21`, sin fechas futuras; si se omite, es hoy."
+        "to": "Con `doc`, identificador del documento de destino (obligatorio). Con `task`, identificador de la lista. Con `diary`, día como `2026-12-21`, sin fechas futuras; si se omite, es hoy.",
+        "entry": {
+          "since": "1.1.0",
+          "said": "Identificador de la entrada, como lo devuelve `docs.listEntries`, en lugar de `heading`."
+        },
+        "before": {
+          "since": "1.1.0",
+          "said": "Sin `kind`, la entrada antes de la cual queda. Con `null`, o si se omite, va al final."
+        }
       },
       "errors": {
         "denied": "El plugin no tiene `docs.write`, o le falta `tasks.write` para crear la tarea.",
@@ -474,13 +546,29 @@
         "Una nota adhesiva conserva su fecha, su color y su lado.",
         "Requiere un clic o una tecla en la hoja del plugin en el último segundo. Cada uno vale para una escritura.",
         "Tisty conserva el contenido anterior en el historial del documento.",
-        "A nombre de quién queda el cambio sigue la misma regla que `docs.addEntry`."
+        "A nombre de quién queda el cambio sigue la misma regla que `docs.addEntry`.",
+        {
+          "since": "1.1.0",
+          "said": "El texto, el color y la marca se cambian por separado: envía al menos uno de `text`, `hue` y `mark`, y lo que omitas se conserva. Una nota conserva además su título."
+        },
+        {
+          "since": "1.1.0",
+          "said": "El clic o la tecla solo se exigen en los tipos que ningún plugin puede reescribir completos, como el diario. En los demás documentos, las ideas incluidas, no hacen falta."
+        }
       ],
       "params": {
         "id": "Identificador del documento, como lo devuelve `docs.list`.",
         "print": "Huella del contenido actual del documento. La devuelven `docs.listEntries` y cada llamada que escribe en él.",
         "entry": "Identificador de la entrada o de la parte, como lo devuelve `docs.listEntries`.",
-        "text": "Texto nuevo, en Markdown, sin su encabezado. En una nota adhesiva, sin su primera línea."
+        "text": "Texto nuevo, en Markdown, sin su encabezado. En una nota adhesiva, sin su primera línea.",
+        "hue": {
+          "since": "1.1.0",
+          "said": "Color de una nota, o `null` para quitarlo. Si se omite, se conserva."
+        },
+        "mark": {
+          "since": "1.1.0",
+          "said": "`null` quita la marca que un agente dejó en una nota. Si se omite, se conserva."
+        }
       },
       "errors": {
         "denied": "El plugin no tiene `docs.write`, o la persona no hizo clic ni presionó una tecla en la hoja del plugin en el último segundo.",
@@ -744,7 +832,11 @@
       "is": "Documento en el que se escribió.",
       "fields": {
         "id": "Identificador del documento.",
-        "print": "Huella del contenido actual. Permite llamar a `docs.update` sin volver a leer el documento."
+        "print": "Huella del contenido actual. Permite llamar a `docs.update` sin volver a leer el documento.",
+        "entry": {
+          "since": "1.1.0",
+          "said": "La entrada que se escribió, o `null` si la llamada no la nombra por un identificador."
+        }
       }
     },
     "DocsUpdateArgs": {
@@ -776,7 +868,23 @@
         "kind": "Tipo de documento que recibe la entrada: `diary` para el diario o `ideas` para las ideas.",
         "note": "Con `true`, el texto se agrega como una nota adhesiva junto al día y no como parte de su texto. Solo se admite en un tipo organizado por días.",
         "text": "Texto de la entrada.",
-        "title": "Título del documento que se crea si todavía no hay uno de ese tipo. Es obligatorio en un tipo organizado por entradas, aunque el documento ya exista."
+        "title": "Título del documento que se crea si todavía no hay uno de ese tipo. Es obligatorio en un tipo organizado por entradas, aunque el documento ya exista.",
+        "doc": {
+          "since": "1.1.0",
+          "said": "Id del documento que recibe la entrada, en lugar de `kind`."
+        },
+        "heading": {
+          "since": "1.1.0",
+          "said": "Encabezado de la sección o título de la nota."
+        },
+        "hue": {
+          "since": "1.1.0",
+          "said": "Color de la nota."
+        },
+        "before": {
+          "since": "1.1.0",
+          "said": "Entrada antes de la cual queda."
+        }
       }
     },
     "DocsCreateArgs": {
@@ -807,7 +915,15 @@
       "fields": {
         "id": "Identificador de la tarea o del documento que contiene ahora la entrada.",
         "removed": "Indica si la entrada se quitó del documento de origen. Si es `false`, ese documento cambió mientras tanto y la entrada está en ambos lugares: no la muevas otra vez.",
-        "title": "Título de la tarea creada, sin las fechas ni las etiquetas que Tisty reconoció en el texto. Es `null` si la entrada pasó a un documento o al diario."
+        "title": "Título de la tarea creada, sin las fechas ni las etiquetas que Tisty reconoció en el texto. Es `null` si la entrada pasó a un documento o al diario.",
+        "print": {
+          "since": "1.1.0",
+          "said": "Huella del contenido actual del documento de origen, para la llamada siguiente."
+        },
+        "entry": {
+          "since": "1.1.0",
+          "said": "La entrada en su nuevo lugar dentro del mismo documento, o `null` si se fue a otra parte."
+        }
       }
     },
     "DocsMoveEntryArgs": {
@@ -818,7 +934,15 @@
         "kind": "Destino de la entrada: una tarea, otro documento o el diario.",
         "print": "Huella del contenido actual del documento. La devuelven `docs.get` y cada llamada que escribe en él. Si el documento cambió, la entrada no se mueve.",
         "text": "Texto de la entrada. Es necesario solo si varias entradas tienen el mismo título.",
-        "to": "Con `doc`, identificador del documento de destino (obligatorio). Con `task`, identificador de la lista. Con `diary`, día como `2026-12-21`, sin fechas futuras; si se omite, es hoy."
+        "to": "Con `doc`, identificador del documento de destino (obligatorio). Con `task`, identificador de la lista. Con `diary`, día como `2026-12-21`, sin fechas futuras; si se omite, es hoy.",
+        "entry": {
+          "since": "1.1.0",
+          "said": "Identificador de la entrada, en lugar de `heading`."
+        },
+        "before": {
+          "since": "1.1.0",
+          "said": "Entrada antes de la cual queda, cuando no hay `kind`."
+        }
       }
     },
     "SomeOfDocFound": {
@@ -1354,7 +1478,15 @@
         "entry": "Identificador de la entrada o de la parte, como lo devuelve `docs.listEntries`.",
         "id": "Identificador del documento, como lo devuelve `docs.list`.",
         "print": "Huella del contenido actual del documento. La devuelven `docs.listEntries` y cada llamada que escribe en él.",
-        "text": "Texto nuevo, en Markdown, sin su encabezado. En una nota adhesiva, sin su primera línea."
+        "text": "Texto nuevo, en Markdown, sin su encabezado. En una nota adhesiva, sin su primera línea.",
+        "hue": {
+          "since": "1.1.0",
+          "said": "Color de una nota, o `null` para quitarlo."
+        },
+        "mark": {
+          "since": "1.1.0",
+          "said": "`null` quita la marca que dejó un agente."
+        }
       }
     },
     "DocsDeleteEntryArgs": {
@@ -1435,6 +1567,43 @@
       "fields": {
         "entry": "La entrada o el trozo, como la nombra `docs.listEntries`.",
         "print": "Su huella, o la del documento, como la devolvió `docs.listEntries` o la última escritura. Sale solo si sigue diciendo eso."
+      }
+    },
+    "DocAgreed": {
+      "since": "1.1.0",
+      "is": "Resultado de crear un documento o de agregarle texto.",
+      "fields": {
+        "answer": "Cómo terminó.",
+        "id": "Id del documento. Queda vacío si no se creó ninguno.",
+        "print": "Huella del contenido actual, para `docs.update`. Queda vacía si no se escribió nada.",
+        "entry": "En estas dos llamadas siempre es `null`.",
+        "review": "Nombre de lo que quedó esperando a la persona, o `null` si no quedó nada."
+      }
+    },
+    "EntryNow": {
+      "since": "1.1.0",
+      "is": "Una entrada como queda después de escribir.",
+      "fields": {
+        "entry": "Identificador de la entrada, como lo da `docs.listEntries`.",
+        "print": "Huella de su contenido actual."
+      }
+    },
+    "NoteHue": {
+      "since": "1.1.0",
+      "is": "Color de una nota.",
+      "values": {
+        "pink": "Rosa.",
+        "coral": "Coral.",
+        "orange": "Naranja.",
+        "yellow": "Amarillo.",
+        "lime": "Lima.",
+        "green": "Verde.",
+        "teal": "Verde azulado.",
+        "cyan": "Cian.",
+        "blue": "Azul.",
+        "lavender": "Lavanda.",
+        "violet": "Violeta.",
+        "magenta": "Magenta."
       }
     }
   }

@@ -19,5 +19,7 @@
   "failed": { "is": "Tisty no pudo completar la operación.", "do": "Permite que la persona lo intente otra vez." },
   "unknown": { "is": "La llamada no existe en esta versión de Tisty o no está disponible en esta parte del plugin.", "do": "Revisa el nombre y el campo `tisty` del manifiesto." },
   "malformed": { "is": "El mensaje no tiene el formato de una llamada. No ocurre si usas el SDK.", "do": "Usa `call` para hacer las llamadas." },
-  "unreadable": { "is": "El mensaje no es JSON válido, y Tisty cierra la interfaz. No ocurre si usas el SDK.", "do": "Usa `call` para hacer las llamadas." }
+  "unreadable": { "is": "El mensaje no es JSON válido, y Tisty cierra la interfaz. No ocurre si usas el SDK.", "do": "Usa `call` para hacer las llamadas." },
+  "off": { "since": "1.1.0", "is": "La persona desactivó en Ajustes lo que esta llamada necesita.", "do": "Muestra el motivo a la persona." },
+  "declined": { "since": "1.1.0", "is": "La persona dijo que no, así que no se hizo nada.", "do": "No vuelvas a pedirlo por tu cuenta." }
 }
