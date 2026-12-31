@@ -364,8 +364,7 @@ fn methods() -> BTreeMap<&'static str, Vec<&'static str>> {
         sheets::OWN => (*name, vec![sheets::OWN, sheets::OTHERS]),
         READ => (*name, vec![READ, PRIVATE]),
         // For the earlier versions of a document alone.
-        #[cfg(tisty_flag = "plugin_api_next")]
-        "ui.open" => (*name, vec!["ui.open", "history.restore"]),
+        "ui.open" if api::NEXT => (*name, vec!["ui.open", "history.restore"]),
         own => (*name, vec![own]),
     });
     let free = FREE.iter().map(|name| (*name, vec![]));
