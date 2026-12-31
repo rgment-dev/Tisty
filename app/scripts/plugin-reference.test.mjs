@@ -182,6 +182,8 @@ test("what waits for a later version is left out until that version, then told a
   };
   assert.deepEqual(wordsAsOf(words, "1.0.0"), { calls: { "a.old": { notes: [], params: { since: "Since when." } } }, errors: {} });
   assert.deepEqual(wordsAsOf(words, "1.1.0"), { calls: { "a.old": { notes: ["Noted."], params: { since: "Since when.", more: "More." } }, "a.new": { since: "1.1.0", does: "New." } }, errors: {} });
+  assert.deepEqual(wordsAsOf({ notes: [{ since: "1.1", said: "Short." }] }, "1.0.0"), { notes: [] });
+  assert.deepEqual(wordsAsOf({ notes: [{ since: "1.1", said: "Short." }] }, "1.1.0"), { notes: ["Short."] });
   assert.deepEqual([waitsFor(words, "1.0.0"), waitsFor(words, "1.2.0"), waitsFor(words, "1.10.0")], [true, true, false]);
 });
 

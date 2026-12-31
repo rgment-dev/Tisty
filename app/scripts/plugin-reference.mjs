@@ -79,7 +79,7 @@ export const declaredIn = (text) => {
 
 const difference = (some, others) => some.filter((one) => !others.includes(one));
 
-const isMark = (since) => /^\d+\.\d+\.\d+$/.test(since);
+const isMark = (since) => /^\d+\.\d+(\.\d+)?$/.test(since);
 const isLater = (since, version) => since.localeCompare(version, "en", { numeric: true }) > 0;
 const isHeld = (value) => value !== null && typeof value === "object";
 const marksIn = (value) => (isHeld(value) ? [...(isMark(value.since) ? [value.since] : []), ...Object.values(value).flatMap(marksIn)] : []);
