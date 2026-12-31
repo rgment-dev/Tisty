@@ -104,6 +104,30 @@ fn a_stream_of_a_file_of_keys_is_as_shut_as_the_file() {
 }
 
 #[test]
+fn a_web_page_is_obeyed_in_any_folder_unless_it_is_shut_for_more() {
+    for one in [
+        "/home/me/site/index.html",
+        "/home/me/site/INDEX.HTM",
+        "/home/me/site/a.xhtml",
+        "/home/me/site/a.xht",
+        "/home/me/site/a.mhtml",
+        "/home/me/site/a.Mht",
+        "/home/me/site/a.shtml",
+        "/home/me/site/logo.SVG",
+        "/home/me/.config/app/index.html",
+    ] {
+        assert_eq!(at(one, false), Some(Shut::Obeys), "{one}");
+    }
+    for one in ["html", "a.html.md", "ahtml", "a.htmlx"] {
+        assert_eq!(file(one), None, "{one}");
+    }
+    assert_eq!(at("/home/me/site/index.html", true), None);
+    assert_eq!(file(".env.html"), Some(Shut::Keys));
+    assert_eq!(at("/home/me/.ssh/index.html", false), Some(Shut::Keys));
+    assert_eq!(at("/home/me/.git/index.html", false), Some(Shut::Runs));
+}
+
+#[test]
 fn what_is_obeyed_is_told_by_its_name_or_by_a_folder_under_a_dot() {
     for one in [
         "/home/me/code/AGENTS.md",
