@@ -22,11 +22,11 @@ use tisty_core::{Paths, State, Store};
 use super::super::Refused;
 use super::super::asked::text;
 pub(in crate::mcp) use super::super::kept::prints::same_print;
+pub(in crate::mcp) use super::super::kept::reachable::{nothing_there, reachable_or};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::links::links;
 use tisty_core::api::links::refs;
-use tisty_core::api::mcp::agent;
 use tisty_core::api::tasks::task_docs;
 
 pub(in crate::mcp) const FOLDERS_AT_MOST: usize = 64;
@@ -40,20 +40,6 @@ pub(in crate::mcp) fn widened_print(paths: &Paths, which: &str, said: &str) -> S
         true => now,
         false => said.to_string(),
     }
-}
-
-// Saying nothing is there outside the reachable folders would tell what exists anywhere on the disk.
-pub(in crate::mcp) fn nothing_there(asked: &std::path::Path) -> bool {
-    if asked.exists() {
-        return false;
-    }
-    let roots = agent::reachable();
-    asked
-        .ancestors()
-        .skip(1)
-        .filter(|up| !up.as_os_str().is_empty())
-        .find_map(|up| up.canonicalize().ok())
-        .is_some_and(|up| roots.iter().any(|root| up.starts_with(root)))
 }
 
 pub(in crate::mcp) fn plain_path(at: &std::path::Path) -> String {
@@ -117,34 +103,6 @@ pub(in crate::mcp) fn still_arriving(state: &State, which: &str) -> Refused {
          arriving from another one.",
         super::super::doc_named(state, which)
     ))
-}
-
-pub(in crate::mcp) fn reachable_or(
-    paths: &Paths,
-    said: &str,
-    asked: &std::path::Path,
-    doing: &str,
-) -> Result<std::path::PathBuf, Refused> {
-    agent::may_reach(asked, paths).map_err(|_| {
-        if nothing_there(asked) {
-            return Refused::Tool(format!(
-                "nothing is at {said:?}, so nothing was done. Check the name and the folder: \
-                 the folder it would be in is one an assistant may reach."
-            ));
-        }
-        Refused::Tool(format!(
-            "{said:?} is not somewhere an assistant may {doing}. Those are the person's {} \
-             folders, and the temporary folder.",
-            agent::reachable()
-                .iter()
-                .skip(1)
-                .filter_map(|one| one
-                    .file_name()
-                    .map(|name| name.to_string_lossy().into_owned()))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ))
-    })
 }
 
 pub(in crate::mcp) fn pointed_at(paths: &Paths, state: &State, which: &str) -> Vec<String> {
