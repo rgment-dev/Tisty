@@ -88,7 +88,7 @@ const marksIn = (value) => (isHeld(value) ? [...(isMark(value.since) ? [value.si
 export const waitsFor = (words, version) => marksIn(words).some((since) => isLater(since, version));
 
 const changeOf = ({ said, later }) => {
-  if (!isMark(later.since) || !later.said) throw new Error(`what "${said}" becomes later needs its since and its said`);
+  if (!isMark(later?.since) || typeof later.said !== "string" || !later.said) throw new Error(`what "${said}" becomes later needs its since and its said`);
   return later;
 };
 
@@ -97,8 +97,9 @@ const changeOf = ({ said, later }) => {
 export const wordsAsOf = (value, version) => {
   if (!isHeld(value)) return value;
   if (Array.isArray(value)) return value.map((one) => wordsAsOf(one, version)).filter((one) => one !== undefined);
+  const change = "said" in value && "later" in value ? changeOf(value) : undefined;
   if (isMark(value.since) && isLater(value.since, version)) return undefined;
-  if ("said" in value && isHeld(value.later)) return wordsAsOf(changeOf(value), version) ?? value.said;
+  if (change) return wordsAsOf(change, version) ?? value.said;
   if (isMark(value.since) && "said" in value) return value.said;
   return Object.fromEntries(Object.entries(value).flatMap(([name, one]) => (wordsAsOf(one, version) === undefined ? [] : [[name, wordsAsOf(one, version)]])));
 };
