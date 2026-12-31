@@ -77,7 +77,11 @@ fn named_docs(args: &Value) -> Vec<&str> {
 }
 
 // It never answers: a document an agent may only ask about reads as one that is not there, asked or not; only a spend it could not write refuses.
-pub(super) fn asked(_paths: &Paths, _name: &str, _args: &Value) -> Result<Option<Value>, Refused> {
+pub(in crate::mcp) fn asked(
+    _paths: &Paths,
+    _name: &str,
+    _args: &Value,
+) -> Result<Option<Value>, Refused> {
     match UNSPENT.with(|unspent| unspent.borrow_mut().take()) {
         Some(failed) => Err(failed),
         None => Ok(None),

@@ -179,7 +179,7 @@ pub(in crate::mcp) fn not_shut(paths: &Paths, state: &State, file: &str) -> Resu
 }
 
 /// Keeps a document to what its type lets agents write. Tisty's own types are ruled before, and win.
-pub(super) fn kept_to_its_type(
+pub(in crate::mcp) fn kept_to_its_type(
     paths: &Paths,
     name: &str,
     args: &Value,
