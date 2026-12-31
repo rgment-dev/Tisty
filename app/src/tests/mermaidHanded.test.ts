@@ -4,7 +4,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import type { Papers } from "../core";
 import { type Hands, hereChoices } from "../docMenus";
 import { makesDiagrams } from "../plugins/handed";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { type Official, tellWent } from "../plugins/went";
 import { useSlashAsks } from "../ui/slashAsks";
 

@@ -9,7 +9,7 @@ import { focused, focusTo } from "../focusing";
 import { asideWords, letAsideGo, setAside } from "../keptAside";
 import { fill, t } from "../locales";
 import { heardStirred } from "../ownWrites";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { WORDS_WITHIN_MS } from "../plugins/useCardAhead";
 import { CARD_WITHIN_MS, CARDS_KEPT } from "../plugins/useCardStanding";
 import { tellWent } from "../plugins/went";

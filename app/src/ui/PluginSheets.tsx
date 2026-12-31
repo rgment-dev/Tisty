@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { SheetWay } from "../api/pluginSheets";
 import { fill, t, type Word } from "../locales";
-import { useHosted } from "../plugins/host";
+import { useHosted } from "../plugins/kept/opened";
 import {
   chooseSheet,
   FOLDER,

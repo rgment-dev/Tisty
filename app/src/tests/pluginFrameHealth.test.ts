@@ -20,7 +20,7 @@ import {
   PING_WITHIN_MS,
   stopAll,
 } from "../plugins/health";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { ACTED, KEYS_SAID, PRESSED, STEPPED, TURNED } from "../plugins/keyed";
 
 const mounted: PluginFrame[] = [];

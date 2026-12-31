@@ -19,7 +19,7 @@ import { AGENTS_FIRST } from "../agentsSync";
 import { folderChoices, type Hands, hereChoices, newDocAt } from "../docMenus";
 import { adopt } from "../locales";
 import { pageStands } from "../plugins/folders";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { seeWays } from "../plugins/sheets";
 import { tellWent } from "../plugins/went";
 import SideRail from "../ui/SideRail";

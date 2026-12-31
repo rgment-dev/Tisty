@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Kept } from "../api/pluginKeeping";
 import { fill, t } from "../locales";
 import { guideFiles } from "../plugins/handed";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import Composed from "../ui/Composed";
 import Sheet from "../ui/Sheet";
 import { askedFor, keptStopped } from "./carriedOpen";

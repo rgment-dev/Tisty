@@ -49,7 +49,6 @@ import { mild, risky, strong } from "../ui/Rows";
 import TitleBar from "../ui/viewer/TitleBar";
 import WindowChrome from "../ui/WindowChrome";
 import { Zone } from "../ui/Zone";
-import { spokenAs } from "./host";
 import {
   FROM_WORD,
   leavingWith,
@@ -62,6 +61,7 @@ import {
   warningFor,
   withdrawnNow,
 } from "./keeping";
+import { spokenAs } from "./kept/offered";
 
 interface Note {
   readonly text: string;

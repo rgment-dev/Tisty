@@ -36,8 +36,8 @@ const ipc = vi.hoisted(() => ({
   plugins: [] as { id: string; name: string }[],
 }));
 
-vi.mock("../plugins/host", async (real) => ({
-  ...(await real<typeof import("../plugins/host")>()),
+vi.mock("../plugins/kept/opened", async (real) => ({
+  ...(await real<typeof import("../plugins/kept/opened")>()),
   openPlugins: () => ipc.plugins,
 }));
 

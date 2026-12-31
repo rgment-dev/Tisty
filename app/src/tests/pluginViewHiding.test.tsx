@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Folded, Papers } from "../core";
 import { BRAINSTORM, DIARY, hide, isHidden, pluginViewKey, show, showAll } from "../hiding";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { rowsOf } from "../plugins/rows";
 import SidePluginViews from "../plugins/SidePluginViews";
 import HiddenFolders, { hiddenRows } from "../ui/HiddenFolders";

@@ -43,7 +43,7 @@ vi.mock("../api/plugins", () => ({
 import { fill, t } from "../locales";
 import { reads } from "../plugins/door/methods";
 import { mountPlugin } from "../plugins/frame";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import PluginWrote from "../plugins/PluginWrote";
 import { letUnlandedGo } from "../plugins/unlanded";
 import { keepsWords } from "../plugins/writing";

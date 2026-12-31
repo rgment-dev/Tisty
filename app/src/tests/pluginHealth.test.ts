@@ -28,7 +28,7 @@ import {
   watched,
   worked,
 } from "../plugins/health";
-import { openPlugins, setOpen } from "../plugins/host";
+import { openPlugins, setOpen } from "../plugins/kept/opened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import { tellWent, useAllWent } from "../plugins/went";
 

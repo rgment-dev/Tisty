@@ -25,7 +25,7 @@ import { docPlace, placeOf } from "./places";
 import { hiddenIn } from "./plugins/around";
 import type { FolderPlace } from "./plugins/folders";
 import { withFolderHere } from "./plugins/folderWays";
-import { type Shown, viewNames } from "./plugins/host";
+import { type Shown, viewNames } from "./plugins/kept/offered";
 import { dropWaiting, sheetChoices, viewChoices, withBars } from "./plugins/pluginChoices";
 import { rowsNow, type TypeRow } from "./plugins/rows";
 import { AGENTS_AT } from "./plugins/stands";

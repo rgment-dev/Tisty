@@ -40,7 +40,7 @@ vi.mock("../plugins/frame", async (original) => ({
 
 import { type PluginShape, pluginShaped } from "../api/pluginShapes";
 import { pluginFailed } from "../api/plugins";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import PluginHost from "../plugins/PluginHost";
 import { STARTS_WITHIN_MS } from "../plugins/starting";

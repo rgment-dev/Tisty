@@ -13,7 +13,7 @@ import type { Filed } from "../core";
 import { t } from "../locales";
 import { MEASURE_WORDS, measureChoice, widens } from "../measureMenu";
 import type { Place } from "../places";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { LivelyBelow } from "../ui/liveSheet";
 import { openCarriers } from "./carriedOpen";
 import { inTheRepo } from "./repo";

@@ -1,5 +1,6 @@
 import type { OpenPlugin } from "../api/pluginOpened";
-import { blocksOf, isDiagram, offered, openPlugins, useHosted } from "./host";
+import { blocksOf, isDiagram, offered } from "./kept/offered";
+import { openPlugins, useHosted } from "./kept/opened";
 
 /** Whether one of these draws the documents of this type; with none, they are documents like any other. */
 export const carries = (plugins: readonly OpenPlugin[], kind: string): boolean =>

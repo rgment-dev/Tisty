@@ -2,7 +2,8 @@ import type { Viewed } from "../api/app";
 import type { PluginCreate } from "../api/pluginOpened";
 import { pluginBlock, pluginStart } from "../api/plugins";
 import { locale } from "../locales";
-import { blocksOf, createsOf, isDiagram, openPlugins, type Shown } from "./host";
+import { blocksOf, createsOf, isDiagram, type Shown } from "./kept/offered";
+import { openPlugins } from "./kept/opened";
 
 const ASKS = "create:";
 

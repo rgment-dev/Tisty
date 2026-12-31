@@ -2,7 +2,7 @@ import type { Asked } from "tisty-editor/edit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { t } from "../locales";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { type InsertAsked, insertChoices } from "../ui/InsertMenu";
 import type { Choice } from "../ui/Menu";
 import { openDiagrams } from "./carriedOpen";

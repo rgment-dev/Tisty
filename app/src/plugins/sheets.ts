@@ -9,7 +9,8 @@ import {
   type SheetWay,
 } from "../api/pluginSheets";
 import { t, type Word } from "../locales";
-import { offered, official, openPlugins, useHosted } from "./host";
+import { offered } from "./kept/offered";
+import { official, openPlugins, useHosted } from "./kept/opened";
 import { readRows } from "./rows";
 import { seeAgentsWork } from "./seeingAgentsWork";
 import { readTrees } from "./trees";

@@ -6,7 +6,7 @@ import { useAttended } from "../attended";
 import { firstWords, kindName, titleOf } from "../diagrams";
 import { t } from "../locales";
 import type { CreatingBlock } from "../plugins/creating";
-import { MERMAID } from "../plugins/host";
+import { MERMAID } from "../plugins/kept/offered";
 import { type LentIn, lentAnywhere, lentIn } from "../plugins/lending";
 import { blockPictures, pictureKey } from "../plugins/pictures";
 import { searchField } from "./searchField";

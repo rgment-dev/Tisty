@@ -150,7 +150,7 @@ import type { PluginCardAhead } from "tisty-api";
 import { AGENTS_CHANGED } from "../agentsSync";
 import { adopt, fill, t } from "../locales";
 import { heightOf, keepHeight } from "../plugins/cards";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import LaidCards from "../plugins/LaidCards";
 import { seeWays } from "../plugins/sheets";
 import LentCard from "../ui/LentCard";

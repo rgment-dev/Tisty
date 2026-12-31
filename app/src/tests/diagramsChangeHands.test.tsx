@@ -15,7 +15,7 @@ vi.mock("../plugins/frame", () => ({
 }));
 
 import { guideFences } from "../../scripts/guideFences";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { tellWent } from "../plugins/went";
 import Page from "../ui/Page";
 

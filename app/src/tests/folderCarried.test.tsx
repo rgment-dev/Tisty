@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Filed } from "../core";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import Folder from "../ui/Folder";
 import { openCarriers } from "./carriedOpen";
 

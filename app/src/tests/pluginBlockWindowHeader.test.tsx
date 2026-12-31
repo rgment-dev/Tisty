@@ -5,7 +5,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { fill, t } from "../locales";
 import BlockWindow from "../plugins/BlockWindow";
 import { mountPlugin } from "../plugins/frame";
-import { COMMAND_METHOD } from "../plugins/host";
+import { COMMAND_METHOD } from "../plugins/kept/opened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import {
   mounts,

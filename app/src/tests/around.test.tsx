@@ -4,7 +4,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { adopt } from "../locales";
 import { aroundCard, aroundSheet, hiddenIn, useCardFell } from "../plugins/around";
 import { useCardHere } from "../plugins/cards";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { useSheetHere } from "../plugins/sheets";
 
 const rust = vi.hoisted(() => ({

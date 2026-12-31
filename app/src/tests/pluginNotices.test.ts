@@ -9,7 +9,7 @@ vi.mock("../api/plugins", () => ({
 
 import { pluginCall } from "../api/plugins";
 import { focusTo } from "../focusing";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { NOTICE_METHOD, notices, openPressed } from "../plugins/noticing";
 import { setOpener } from "../plugins/opening";
 

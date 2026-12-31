@@ -3,7 +3,8 @@ import { onTold } from "../api/events";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginBlocksLent } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
-import { blocksOf, isMermaid, openPlugins, useHosted } from "./host";
+import { blocksOf, isMermaid } from "./kept/offered";
+import { openPlugins, useHosted } from "./kept/opened";
 
 export const LENDING_CHANGED = "tisty:lending-changed";
 // A page waits this long for the answer before it is shown; past it, its blocks read as code.

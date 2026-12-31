@@ -43,7 +43,7 @@ vi.mock("../plugins/frame", async (original) => {
   };
 });
 
-import { runCommand, setOpen } from "../plugins/host";
+import { runCommand, setOpen } from "../plugins/kept/opened";
 import { inTheBack } from "../plugins/onDemand";
 import PluginHost from "../plugins/PluginHost";
 

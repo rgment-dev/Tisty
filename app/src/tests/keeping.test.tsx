@@ -8,7 +8,7 @@ import { credit } from "../crediting";
 import { COMMUNITY_PLUGINS, PICK_UP_AND_RELAY } from "../featureFlags";
 import { done, settled } from "../knocking";
 import { adopt, fill, perCount, t } from "../locales";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { seeWays } from "../plugins/sheets";
 import {
   offered,

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { type PluginRun, pluginRunStop } from "../api/plugins";
 import { fill, t } from "../locales";
 import PathSaid from "../ui/PathSaid";
-import { useHosted } from "./host";
+import { useHosted } from "./kept/opened";
 import { useRunning } from "./running";
 
 function One({ going, name }: { going: PluginRun; name: string }) {

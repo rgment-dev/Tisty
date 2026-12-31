@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import type { Filed, List, Snapshot, Task } from "../core";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import type { Reviewing } from "../reviewing";
 import { diaryOpen, ideasOpen } from "./carriedOpen";
 

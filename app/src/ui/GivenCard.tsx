@@ -1,6 +1,6 @@
 import type { MountedCard } from "../api/pluginCards";
 import { fill } from "../locales";
-import { useHosted } from "../plugins/host";
+import { useHosted } from "../plugins/kept/opened";
 import PluginCard from "../plugins/PluginCard";
 import { saidPlainly } from "../refusal";
 import { type Page, settledOn } from "./useProposal";

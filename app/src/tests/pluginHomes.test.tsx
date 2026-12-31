@@ -66,7 +66,7 @@ const on = async (system: keyof typeof SYSTEMS) => {
   const told = vi.spyOn(navigator, "userAgent", "get").mockReturnValue(SYSTEMS[system]);
   try {
     return {
-      host: await import("../plugins/host"),
+      host: await import("../plugins/kept/opened"),
       health: await import("../plugins/health"),
       onDemand: await import("../plugins/onDemand"),
       frame: await import("../plugins/frame"),

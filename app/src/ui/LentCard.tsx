@@ -4,7 +4,7 @@ import { AGENTS_CHANGED, agentsTurn } from "../agentsSync";
 import { useDeskActs } from "../desk";
 import { fill } from "../locales";
 import { useCardHere } from "../plugins/cards";
-import { useHosted } from "../plugins/host";
+import { useHosted } from "../plugins/kept/opened";
 import PluginCard from "../plugins/PluginCard";
 import { saidPlainly } from "../refusal";
 import type { Choice } from "./Menu";

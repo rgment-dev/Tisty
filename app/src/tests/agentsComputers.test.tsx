@@ -11,7 +11,7 @@ import {
 import type { Filed, Folded, Papers } from "../core";
 import { showAll } from "../hiding";
 import { adopt } from "../locales";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { FolderMark, levelOf } from "../ui/AssistantMark";
 import Folder from "../ui/Folder";
 import Glyph from "../ui/Glyph";

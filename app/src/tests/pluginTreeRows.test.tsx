@@ -7,7 +7,7 @@ import type { TreeStanding } from "../api/pluginTrees";
 import type { Filed, Folded, Papers } from "../core";
 import { hide, showAll } from "../hiding";
 import { adopt, fill } from "../locales";
-import { setOpen, setRunner } from "../plugins/host";
+import { setOpen, setRunner } from "../plugins/kept/opened";
 import { readTrees } from "../plugins/trees";
 import { markup } from "../ui/Glyph";
 import Tree from "../ui/Tree";

@@ -17,7 +17,7 @@ vi.mock("../plugins/frame", async (original) => {
 });
 
 import { pluginBlocks } from "../plugins/blocks";
-import { openPlugins, setOpen } from "../plugins/host";
+import { openPlugins, setOpen } from "../plugins/kept/opened";
 import { lookNow, onLook } from "../plugins/look";
 import { chosenWhole, copiedAs } from "../ui/copying";
 import { matched, patched } from "../ui/pagePatching";

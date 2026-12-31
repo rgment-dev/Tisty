@@ -13,10 +13,13 @@ vi.mock("../api/events", () => ({
   }),
 }));
 vi.mock("../api/pluginPlaces", () => ({ pluginPlacesHeard: vi.fn(async () => undefined) }));
-vi.mock("../plugins/host", async (real) => ({
-  ...(await real<typeof import("../plugins/host")>()),
+vi.mock("../plugins/kept/opened", async (real) => ({
+  ...(await real<typeof import("../plugins/kept/opened")>()),
 
   openPlugins: vi.fn(() => [{ id: "notes" }]),
+}));
+vi.mock("../plugins/kept/offered", async (real) => ({
+  ...(await real<typeof import("../plugins/kept/offered")>()),
   offered: () => ({}),
 }));
 vi.mock("../plugins/health", async (real) => ({

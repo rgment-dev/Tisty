@@ -2,7 +2,8 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { adopt } from "../locales";
-import { offered, openPlugins, setOpen, spokenAs, useHosted } from "../plugins/host";
+import { offered, spokenAs } from "../plugins/kept/offered";
+import { openPlugins, setOpen, useHosted } from "../plugins/kept/opened";
 
 const plugin: OpenPlugin = {
   id: "p",

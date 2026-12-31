@@ -5,7 +5,7 @@ import type { Filed, Folded, Papers } from "../core";
 import { showAll } from "../hiding";
 import { fill, t } from "../locales";
 import { placesRules } from "../places";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import Tree from "../ui/Tree";
 import { openCarriers } from "./carriedOpen";
 

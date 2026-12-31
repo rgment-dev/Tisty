@@ -73,7 +73,8 @@ import {
   takeOpen,
   usePapersKept,
 } from "../plugins/folders";
-import { setOpen, spokenAs } from "../plugins/host";
+import { spokenAs } from "../plugins/kept/offered";
+import { setOpen } from "../plugins/kept/opened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import { askedOf, opens } from "../plugins/opening";
 import { seeWays } from "../plugins/sheets";

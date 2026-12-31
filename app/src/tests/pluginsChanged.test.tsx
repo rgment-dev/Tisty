@@ -25,7 +25,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 import { handOf } from "../plugins/gesture";
 import { held } from "../plugins/health";
-import { openPlugins, setOpen } from "../plugins/host";
+import { openPlugins, setOpen } from "../plugins/kept/opened";
 import { ASK_METHOD, asksTargets, forgetDeclined } from "../plugins/linkedAsking";
 import PluginHost from "../plugins/PluginHost";
 

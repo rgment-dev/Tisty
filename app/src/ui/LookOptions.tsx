@@ -1,7 +1,7 @@
 import type { Theme } from "../core";
 import { COMMUNITY_PLUGINS } from "../featureFlags";
 import { t, type Word } from "../locales";
-import { useHosted } from "../plugins/host";
+import { useHosted } from "../plugins/kept/opened";
 import { themedOf, useThemeChosen } from "../plugins/theming";
 import {
   chooseLook,

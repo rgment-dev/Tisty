@@ -2,8 +2,9 @@ import type { PluginView } from "tisty-api";
 import { pluginViewKey, useHidden } from "../hiding";
 import Glyph from "../ui/Glyph";
 import type { Chosen } from "../views";
-import { aboutOf, type Shown, useHosted, viewNames } from "./host";
 import { countSaid, itemOf, shownViewsOf, useItems } from "./items";
+import { aboutOf, type Shown, viewNames } from "./kept/offered";
+import { useHosted } from "./kept/opened";
 
 type At = { x: number; y: number };
 

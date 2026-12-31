@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import type { TableWent } from "../ui/paging";
 import { rowsShown, tabled } from "../ui/tabled";
 import { useTables } from "../ui/tableSheet";

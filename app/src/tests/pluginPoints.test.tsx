@@ -42,7 +42,7 @@ vi.mock("../plugins/health", async (original) => ({
 import { pluginCall } from "../api/plugins";
 import { actions } from "../commanding";
 import { failed, worked } from "../plugins/health";
-import { runCommand, setOpen } from "../plugins/host";
+import { runCommand, setOpen } from "../plugins/kept/opened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import PluginHost from "../plugins/PluginHost";
 import PluginStage from "../plugins/PluginStage";
@@ -119,7 +119,7 @@ describe("PluginHost", () => {
   });
 
   it("stores what it loaded", async () => {
-    const { openPlugins, useHosted } = await import("../plugins/host");
+    const { openPlugins, useHosted } = await import("../plugins/kept/opened");
     render(<PluginHost load={() => Promise.resolve([withCommands])} />);
     await waitFor(() => expect(openPlugins()).toEqual([withCommands]));
     expect(useHosted).toBeTypeOf("function");
@@ -127,7 +127,7 @@ describe("PluginHost", () => {
 
   it("stores an empty, loaded list when loading fails", async () => {
     const { renderHook } = await import("@testing-library/react");
-    const { useHosted } = await import("../plugins/host");
+    const { useHosted } = await import("../plugins/kept/opened");
     const seen = renderHook(() => useHosted());
     render(<PluginHost load={() => Promise.reject(new Error("no"))} />);
     await waitFor(() => expect(seen.result.current.loaded).toBe(true));
@@ -198,7 +198,7 @@ describe("PluginHost", () => {
   });
 
   it("stops its frames, resets the store and drops the runner on unmount", async () => {
-    const { openPlugins } = await import("../plugins/host");
+    const { openPlugins } = await import("../plugins/kept/opened");
     const view = render(<PluginHost load={() => Promise.resolve([withCommands, both])} />);
     await waitFor(() => expect(mounted).toHaveLength(2));
     view.unmount();
@@ -385,7 +385,7 @@ describe("the palette", () => {
   it("runs a plugin command from the palette", () => {
     setOpen([withCommands]);
     const runner = vi.fn().mockResolvedValue(undefined);
-    return import("../plugins/host").then(({ setRunner }) => {
+    return import("../plugins/kept/opened").then(({ setRunner }) => {
       setRunner(runner);
       actions(acting())
         .find((one) => one.key === "plugin:with-commands:with-commands-cmd")

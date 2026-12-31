@@ -19,7 +19,7 @@ import { useFolderWays } from "./folderWays";
 import { mountPlugin, type PluginFrame } from "./frame";
 import { handWhile, oneGesture } from "./gesture";
 import { PING_METHOD } from "./health";
-import { official } from "./host";
+import { official } from "./kept/opened";
 import { BridgeRefusal } from "./kept/refusal";
 import { OPENS_WITHIN_MS } from "./PluginStage";
 import { usePageHeld } from "./pageHeld";

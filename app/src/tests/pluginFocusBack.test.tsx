@@ -15,7 +15,7 @@ vi.mock("../api/plugins", async (original) => ({
 }));
 
 import { pluginStanding } from "../api/plugins";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { follows, forgetLacking, onChange } from "../plugins/lacking";
 import PluginHost from "../plugins/PluginHost";
 

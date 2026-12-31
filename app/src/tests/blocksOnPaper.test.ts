@@ -35,7 +35,7 @@ vi.mock("../plugins/pictures", async (original) => ({
 vi.mock("../guide/pictured", () => ({ PICTURED: { has: () => true, draw: async () => null } }));
 
 import { guideFiles } from "../plugins/handed";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { webPage } from "../ui/webPage";
 import { type Drawing, drawingsForWord } from "../ui/wordDrawings";
 

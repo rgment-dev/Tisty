@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Filed } from "../core";
 import { t } from "../locales";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import Docs from "../ui/Docs";
 
 const ipc = vi.hoisted(() => ({ writes: [] as string[], drawn: true }));

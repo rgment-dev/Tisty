@@ -4,7 +4,7 @@ import type { PluginCreate } from "tisty-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { t } from "../locales";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import DiagramFinder from "../ui/DiagramFinder";
 import DiagramMaking from "../ui/DiagramMaking";
 import Picking, { type Picked } from "../ui/Picking";

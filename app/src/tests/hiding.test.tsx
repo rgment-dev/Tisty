@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Folded, Papers } from "../core";
 import { BRAINSTORM, DIARY, hide, hideChoice, isHidden, show, showAll } from "../hiding";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import SideRail from "../ui/SideRail";
 import Tree from "../ui/Tree";
 import { openCarriers } from "./carriedOpen";

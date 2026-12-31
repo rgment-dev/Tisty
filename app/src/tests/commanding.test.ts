@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { type Acting, actions, sifted } from "../commanding";
 import type { Hands } from "../docMenus";
 import { t } from "../locales";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { TRASH_OPEN } from "../trashing";
 import { useDocReach } from "../ui/editorReach";
 import { WHOLE_ASKED } from "../ui/wholeKeys";

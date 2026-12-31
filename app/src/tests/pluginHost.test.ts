@@ -1,18 +1,9 @@
 import type { CommandRunArgs } from "tisty-api";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import type { Contributes, OpenPlugin } from "../api/pluginOpened";
-import {
-  barOf,
-  commandsOf,
-  offered,
-  openPlugins,
-  runCommand,
-  setOpen,
-  setRunner,
-  viewOf,
-  viewsOf,
-} from "../plugins/host";
 import { grantsOf } from "../plugins/kept/grants";
+import { barOf, commandsOf, offered, viewOf, viewsOf } from "../plugins/kept/offered";
+import { openPlugins, runCommand, setOpen, setRunner } from "../plugins/kept/opened";
 import { barChoices, commandChoices } from "../plugins/pluginChoices";
 
 const contributes: Contributes = {
@@ -223,7 +214,7 @@ describe("the store", () => {
 
   it("an empty load is still loaded, null is not", async () => {
     const { renderHook, act } = await import("@testing-library/react");
-    const { useHosted } = await import("../plugins/host");
+    const { useHosted } = await import("../plugins/kept/opened");
     const seen = renderHook(() => useHosted());
     expect(seen.result.current).toEqual({ plugins: [], loaded: false });
     act(() => setOpen([]));

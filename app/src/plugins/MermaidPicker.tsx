@@ -1,7 +1,7 @@
 import type { OpenPlugin } from "../api/pluginOpened";
 import { t } from "../locales";
 import DrawerRow from "./DrawerRow";
-import { blocksOf, DIAGRAMS_PLUGIN, MERMAID } from "./host";
+import { blocksOf, DIAGRAMS_PLUGIN, MERMAID } from "./kept/offered";
 import { leavesCode } from "./lending";
 
 interface Props {

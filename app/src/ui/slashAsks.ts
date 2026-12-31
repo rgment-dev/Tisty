@@ -6,7 +6,7 @@ import { keptAll, pastedKept } from "../kept";
 import { t } from "../locales";
 import { drawsDiagrams } from "../plugins/carried";
 import { makesDiagrams } from "../plugins/handed";
-import { useHosted } from "../plugins/host";
+import { useHosted } from "../plugins/kept/opened";
 import { saidPlainly } from "../refusal";
 import { attachedPicked } from "../reshaping";
 import type { Picked } from "./Picking";

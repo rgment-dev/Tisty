@@ -71,8 +71,8 @@ vi.mock("../plugins/frame", async (original) => {
 
 import * as pluginsApi from "../api/plugins";
 import { adopt, fill, t } from "../locales";
-import { setOpen } from "../plugins/host";
 import { DRAFTS, WRITES } from "../plugins/kept/methodPermissions";
+import { setOpen } from "../plugins/kept/opened";
 import PluginSheet, { SheetBorder } from "../plugins/PluginSheet";
 import { useSheetHere } from "../plugins/sheets";
 import { busy, leftUnsaved, unsettled } from "../saving";

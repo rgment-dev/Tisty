@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { fill, t } from "../locales";
 import { CornerNote, noteTitle, noteWhy } from "../ui/CornerStack";
-import { useHosted } from "./host";
 import { shutFor, troubleOf } from "./keeping";
+import { useHosted } from "./kept/opened";
 import { dismissShut, looksAgain, type ShutNow, useShut } from "./shut";
 import { wayBack } from "./whereabouts";
 

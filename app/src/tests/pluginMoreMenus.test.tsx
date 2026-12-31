@@ -5,7 +5,7 @@ import type { Seen } from "../api/plugins";
 import type { Task } from "../core";
 import { detailOf, type Hands } from "../detailing";
 import { t } from "../locales";
-import { setOpen, setRunner } from "../plugins/host";
+import { setOpen, setRunner } from "../plugins/kept/opened";
 import Detail from "../ui/Detail";
 import Docs from "../ui/Docs";
 
