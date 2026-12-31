@@ -105,9 +105,10 @@ fn read_through(now: &Session, record: &Installed, kept: &Kept, permission: &str
 }
 
 type Answers = fn(&Asked<'_>) -> Result<Value, Fault>;
+type AnswersWithAPass = fn(&Called<'_>) -> Result<Value, Fault>;
 
 /// The families that ask the pass for each thing, and never see what was granted.
-fn passed(name: &str) -> Option<fn(&Called<'_>) -> Result<Value, Fault>> {
+fn passed(name: &str) -> Option<AnswersWithAPass> {
     Some(match name.split_once('.')?.0 {
         "clock" => clock::answer,
         _ => return None,
