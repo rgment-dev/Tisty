@@ -236,6 +236,35 @@ impl Passing {
         None
     }
 
+    fn left_out(
+        &self,
+        private: &std::path::Path,
+        plugin: &str,
+        (one, from): (&Holding, &Source),
+        now: &Readers,
+    ) -> bool {
+        let of_it = |([by, _, about], (word, _)): (&[String; 3], &(Word, Readers))| {
+            by == plugin && *about == one.about && *word == Word::LeftOut
+        };
+        let inside = self.inside();
+        if inside.of_things.iter().any(of_it) {
+            return true;
+        }
+        let place = [plugin, &from.place].map(str::to_owned);
+        let place = inside.of_places.get(&place).copied();
+        drop(inside);
+        let kept = || {
+            kept::said(
+                private,
+                plugin,
+                from,
+                Some(one),
+                (now, from.toward.offers(true)),
+            )
+        };
+        place.or_else(kept) == Some(Word::LeftOut)
+    }
+
     fn keep(&self, page: Page<'_>, all: &[&Holding], word: Word, readers: &Readers) {
         let mut inside = self.inside();
         if inside.of_things.len() + all.len() > MOST_SAID {
@@ -367,6 +396,18 @@ pub fn said_of(asked: &Asked<'_>, all: &[Holding], from: &Source) -> Result<Vec<
         },
     };
     door.said_of(who, asked.page, all, from)
+}
+
+/// Whether the person said to leave it out of what the plugin reads, on any of its pages. Nobody is asked.
+pub fn left_out(asked: &Asked<'_>, one: &Holding, from: &Source) -> bool {
+    if !holds(asked.record, PASS) {
+        return false;
+    }
+    let session = asked.app.state::<Mutex<crate::Session>>();
+    let private = crate::held(&session).paths.private();
+    let now = Readers::now(asked.app, asked.record, from.toward);
+    let passing = asked.app.state::<Passing>();
+    passing.left_out(&private, &asked.record.id, (one, from), &now)
 }
 
 fn standing(app: &tauri::AppHandle, record: &Installed) -> Option<Installed> {

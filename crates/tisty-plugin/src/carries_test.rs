@@ -25,8 +25,6 @@ const EVERY_KIND: &[SaveKind] = &[
     SaveKind::Opml,
     SaveKind::Html,
     SaveKind::Zip,
-    SaveKind::Epub,
-    SaveKind::Xlsx,
 ];
 
 fn packed(entries: &[(&str, &[u8])], method: CompressionMethod) -> Vec<u8> {
@@ -75,33 +73,6 @@ fn holds(name: &str) -> Result<(), Amiss> {
     Err(Amiss::Holds(name.to_owned()))
 }
 
-fn workbook(extra: &[(&str, &[u8])]) -> Vec<u8> {
-    let types: &[u8] = br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>"#;
-    let root: &[u8] = br#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#;
-    let book: &[u8] = br#"<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Notes" sheetId="1" r:id="rId1"/></sheets></workbook>"#;
-    let links: &[u8] = br#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#;
-    let sheet: &[u8] = br#"<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetData><row r="1"><c r="A1" t="s" s="1"><v>0</v></c><c r="B1"><f>SUM(1,2)</f><v>3</v></c></row></sheetData><hyperlinks><hyperlink ref="A1" r:id="rId1"/></hyperlinks></worksheet>"#;
-    let out: &[u8] = br#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.com/a?b=1&amp;c=2" TargetMode="External"/></Relationships>"#;
-    let styles: &[u8] = br#"<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><cellXfs count="1"><xf numFmtId="0" fontId="0"/></cellXfs></styleSheet>"#;
-    let strings: &[u8] = br#"<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="1" uniqueCount="1"><si><t xml:space="preserve">on = 1 &lt;script&gt; </t></si></sst>"#;
-    let mut all: Vec<(&str, &[u8])> = vec![
-        ("[Content_Types].xml", types),
-        ("_rels/.rels", root),
-        ("xl/workbook.xml", book),
-        ("xl/_rels/workbook.xml.rels", links),
-        ("xl/worksheets/sheet1.xml", sheet),
-        ("xl/worksheets/_rels/sheet1.xml.rels", out),
-        ("xl/styles.xml", styles),
-        ("xl/sharedStrings.xml", strings),
-    ];
-    for (name, body) in extra {
-        all.retain(|(held, _)| held != name);
-        all.push((*name, *body));
-    }
-    zipped(&all)
-}
-
 #[test]
 fn a_zip_of_notes_with_folders_accents_pictures_and_data_is_accepted() {
     let bytes = zipped(&[
@@ -122,62 +93,6 @@ fn a_zip_of_notes_with_folders_accents_pictures_and_data_is_accepted() {
     ]);
 
     kept_as_it_is(SaveKind::Zip, &bytes);
-}
-
-#[test]
-fn a_workbook_with_notes_on_its_cells_is_accepted() {
-    let shape: &[u8] = br##"<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><v:shapetype id="_x0000_t202" o:spt="202" path="m,l,21600r21600,xe"/><v:shape id="_x0000_s1025" type="#_x0000_t202" fillcolor="#ffffe1"><v:textbox><div style="text-align:left"></div></v:textbox></v:shape></xml>"##;
-    let notes: &[u8] =
-        br#"<comments><authors><author/></authors><commentList><comment ref="A1" authorId="0"><text><t>Why?</t></text></comment></commentList></comments>"#;
-
-    kept_as_it_is(
-        SaveKind::Xlsx,
-        &workbook(&[
-            ("xl/drawings/vmlDrawing1.vml", shape),
-            ("xl/comments1.xml", notes),
-        ]),
-    );
-}
-
-#[test]
-fn a_workbook_with_a_link_the_person_follows_is_accepted() {
-    kept_as_it_is(SaveKind::Xlsx, &workbook(&[]));
-}
-
-#[test]
-fn a_book_as_its_makers_write_it_is_accepted() {
-    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
-    let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
-    let entries: &[(&str, &[u8])] = &[
-        ("mimetype", b"application/epub+zip"),
-        (
-            "META-INF/container.xml",
-            br#"<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"#,
-        ),
-        (
-            "OEBPS/content.opf",
-            br#"<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:uuid:1</dc:identifier><dc:title>JavaScript: The Good Parts</dc:title></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="one" href="one.xhtml" media-type="application/xhtml+xml" properties="svg"/></manifest><spine toc="ncx"><itemref idref="one"/></spine></package>"#,
-        ),
-        (
-            "OEBPS/nav.xhtml",
-            br#"<?xml version="1.0"?><!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><ol><li><a href="one.xhtml#a">One</a></li></ol></nav></body></html>"#,
-        ),
-        (
-            "OEBPS/one.xhtml",
-            br##"<?xml version="1.0"?><!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml"><head><title>One</title><link rel="stylesheet" type="text/css" href="style.css"/></head><body><h1 id="a">One</h1><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><path d="M0 0L4 4" stroke="#000"/></svg><p>&lt;script&gt; once = 5</p></body></html>"##,
-        ),
-        ("OEBPS/style.css", b"body > p { margin: 0 }\n"),
-        (
-            "OEBPS/toc.ncx",
-            br#"<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE ncx PUBLIC "-//NISO//DTD ncx 2005-1//EN" "http://www.daisy.org/z3986/2005/ncx-2005-1.dtd"><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><navMap><navPoint id="n1" playOrder="1"><navLabel><text>One</text></navLabel><content src="one.xhtml"/></navPoint></navMap></ncx>"#,
-        ),
-    ];
-    for (name, body) in entries {
-        writer.start_file(*name, stored).unwrap();
-        writer.write_all(body).unwrap();
-    }
-
-    kept_as_it_is(SaveKind::Epub, &writer.finish().unwrap().into_inner());
 }
 
 #[test]
@@ -266,8 +181,24 @@ fn a_zip_is_refused_whole_for_one_entry_that_could_run_or_is_not_known() {
         ("binary", ELF),
         ("zeros.txt", b"a\0b"),
         ("page.html", b"<script>alert(1)</script>"),
-        ("page.XHTML", b"<x:script>alert(1)</x:script>"),
-        ("draw.svg", b"<svg onload=\"a()\"/>"),
+        ("page.XHTML", b"<p>a</p>"),
+        ("draw.svg", b"<svg/>"),
+        ("book.opf", b"<package/>"),
+        ("map.kml", b"<kml/>"),
+        ("toc.ncx", b"<ncx/>"),
+        ("a.smil", b"<smil/>"),
+        ("book.epub", &inner),
+        ("sheet.rels", b"<Relationships/>"),
+        (
+            "shown.xml",
+            b"<a xmlns:h=\"http://www.w3.org/1999/xhtml\"><h:img/></a>",
+        ),
+        ("shown.gpx", b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>"),
+        ("page", b"\n <p>a</p>"),
+        ("words.html", b"only words"),
+        ("latin.html", b"<meta charset=latin1><p>a</p>"),
+        ("latin.htm", b"<p>\xe9</p>"),
+        ("look.css", b"@charset \"gbk\"; a {}"),
         (".vscode/tasks.json", b"{}"),
         ("clip.mp4", b"MZ\x90\0ftypisom"),
         ("clip.wav", b"MZ\x90\0\0\0\0\0WAVEfmt "),
@@ -316,61 +247,12 @@ fn a_container_that_is_not_what_it_says_is_of_another_kind() {
     let plain = zipped(&[("a.md", b"a")]);
     let mut behind = EXE.to_vec();
     behind.extend_from_slice(&plain);
-    let without_mimetype = zipped(&[("META-INF/container.xml", b"<container/>")]);
-    let other_mimetype = zipped(&[
-        ("mimetype", b"application/zip"),
-        ("META-INF/container.xml", b"<container/>"),
-    ]);
 
     assert_eq!(judged(SaveKind::Zip, &behind), Err(Amiss::OtherKind));
     assert_eq!(
         judged(SaveKind::Zip, b"PK\x03\x04cut"),
         Err(Amiss::OtherKind)
     );
-    assert_eq!(judged(SaveKind::Xlsx, &plain), Err(Amiss::OtherKind));
-    assert_eq!(
-        judged(SaveKind::Epub, &without_mimetype),
-        Err(Amiss::OtherKind)
-    );
-    assert_eq!(
-        judged(SaveKind::Epub, &other_mimetype),
-        Err(Amiss::OtherKind)
-    );
-}
-
-#[test]
-fn a_workbook_with_macros_or_that_brings_from_outside_is_refused() {
-    let cases: &[(&str, &[u8])] = &[
-        (
-            "[Content_Types].xml",
-            br#"<Types><Override PartName="/xl/workbook.xml" ContentType="application/vnd.ms-excel.sheet.macroEnabled.main+xml"/></Types>"#,
-        ),
-        (
-            "xl/drawings/_rels/drawing1.xml.rels",
-            br#"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="https://example.com/a.png" TargetMode="External"/></Relationships>"#,
-        ),
-        (
-            "xl/_rels/workbook.xml.rels",
-            br#"<Relationships><Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/attachedTemplate" Target="https://example.com/t.xltm" TargetMode="&#69;xternal"/></Relationships>"#,
-        ),
-        (
-            "xl/externalLinks/externalLink1.xml",
-            br#"<externalLink><ddeLink ddeService="cmd" ddeTopic="/c calc"/></externalLink>"#,
-        ),
-        (
-            "xl/connections.xml",
-            br#"<connections><connection id="1" refreshOnLoad="1"><webPr url="https://example.com"/></connection></connections>"#,
-        ),
-        (
-            "xl/webextensions/webextension1.xml",
-            br#"<we:webextension id="{a}"><we:reference id="b"/></we:webextension>"#,
-        ),
-    ];
-
-    for &(name, body) in cases {
-        let bytes = workbook(&[(name, body)]);
-        assert_eq!(judged(SaveKind::Xlsx, &bytes), holds(name), "{name}");
-    }
 }
 
 #[test]
@@ -532,8 +414,108 @@ fn a_page_alone_that_would_bring_something_from_outside_is_refused_with_its_addr
             "{said:?}"
         );
         let bytes = zipped(&[("a.html", said.as_bytes())]);
-        assert_eq!(judged(SaveKind::Zip, &bytes), Ok(()), "{said:?}");
+        assert_eq!(judged(SaveKind::Zip, &bytes), holds("a.html"), "{said:?}");
     }
+}
+
+#[test]
+fn a_page_that_says_it_is_in_other_letters_is_of_another_kind() {
+    for said in [
+        "<p>a</p><meta charset=\"utf-7\">",
+        "<meta charset=gbk>",
+        "<meta charset=\"\">",
+        "<meta http-equiv=content-type content=\"text/html; charset=latin1\">",
+        "<META CONTENT='text/html;charset = \"shift_jis\"' HTTP-EQUIV=content-type>",
+    ] {
+        let judged = judged(SaveKind::Html, said.as_bytes());
+        assert_eq!(judged, Err(Amiss::OtherKind), "{said}");
+    }
+}
+
+#[test]
+fn each_address_of_a_list_by_size_is_looked_at() {
+    for said in [
+        "data:, 1x, https://example.com/a.png 2x",
+        "data:, https://example.com/a.png 2x",
+        "data:,\t1x,https://example.com/a.png",
+        ",https://example.com/a.png",
+        "data:, 1x, a.png 2x",
+        "&#104;ttps://example.com/a.png",
+    ] {
+        for page in [
+            format!("<img srcset=\"{said}\">"),
+            format!("<picture><source srcset='{said}'></picture>"),
+            format!("<link rel=x imagesrcset=\"{said}\">"),
+        ] {
+            let judged = judged(SaveKind::Html, page.as_bytes());
+            assert!(matches!(judged, Err(Amiss::Brings(_))), "{page} {judged:?}");
+        }
+    }
+}
+
+#[test]
+fn a_link_that_may_be_asked_for_ahead_is_refused_and_one_that_only_tells_is_not() {
+    for (rel, refused) in [
+        ("next", true),
+        ("prev", true),
+        ("canonical next", true),
+        ("", true),
+        ("manifest", true),
+        ("alternate stylesheet", true),
+        ("alternate", false),
+        ("Canonical", false),
+    ] {
+        for to in [
+            "https://example.com/a",
+            "//example.com/a",
+            "\\\\example.com/a",
+            "/\\example.com/a",
+            "https:example.com/a",
+            "&sol;&sol;example.com/a",
+            "&#1; //example.com/a",
+            "&#9;/&Tab;/example.com/a",
+        ] {
+            let page = format!("<link rel=\"{rel}\" href=\"{to}\">");
+            let judged = judged(SaveKind::Html, page.as_bytes());
+            assert_eq!(judged.is_err(), refused, "{page} {judged:?}");
+        }
+    }
+}
+
+#[test]
+fn a_page_of_a_zip_leaves_with_the_policy_of_one_alone_and_the_rest_as_it_came() {
+    let page = "\u{feff}<!doctype html><style>p { background: url(https://example.com/a.png) }</style><p>a</p>";
+    let bytes = zipped(&[
+        ("site/", b""),
+        ("site/index.html", page.as_bytes()),
+        ("site/OLD.HTM", b"<p>b</p>"),
+        (
+            "site/look.css",
+            b"p { background: url(https://example.com/a.png) }",
+        ),
+        ("site/a.png", PNG),
+    ]);
+    let kept = settled(SaveKind::Zip, bytes.clone()).unwrap();
+    let (before, after) = (
+        archive::contents(&bytes, INSIDE).unwrap(),
+        archive::contents(&kept, INSIDE).unwrap(),
+    );
+
+    assert_eq!(
+        before.keys().collect::<Vec<_>>(),
+        after.keys().collect::<Vec<_>>()
+    );
+    assert_eq!(bad_folder(&kept), Ok(None));
+    for (name, body) in &before {
+        let expected = match ending_of(name).as_deref() {
+            Some("html" | "htm") => settled(SaveKind::Html, body.clone()).unwrap(),
+            _ => body.clone(),
+        };
+        assert_eq!(after[name], expected, "{name}");
+    }
+    assert!(after["site/index.html"].starts_with(STILL.as_bytes()));
+    assert!(!STILL.contains("'self'"));
+    assert_eq!(settled(SaveKind::Zip, kept).map(|_| ()), Ok(()));
 }
 
 #[test]
@@ -544,6 +526,11 @@ fn what_a_page_holds_inside_or_only_links_to_is_not_brought() {
         "<svg><use href=\"#a\"/><image href=\"data:image/png;base64,AAAA\"/></svg>",
         "<a href=\"https://example.com\">a</a>",
         "<link rel=canonical href=\"https://example.com\">",
+        "<link rel=index href=\"all.html\"><link rel=next href=b.html>",
+        "<link rel=stylesheet href=\"data:text/css,a{}\">",
+        "<img srcset=\"data:image/png;base64,AAAA 1x, data:image/png;base64,BBBB 1.5x\">",
+        "<meta charset=UTF-8><meta http-equiv=content-type content=\"text/html; charset=utf-8\">",
+        "<meta http-equiv=content-security-policy content=\"img-src https: data:\">",
     ] {
         assert_eq!(judged(SaveKind::Html, said.as_bytes()), Ok(()), "{said:?}");
     }
@@ -556,7 +543,6 @@ fn a_page_is_written_with_the_policy_before_all_it_says() {
         "<!DOCTYPE html><html><head><title>t</title></head></html>",
         "\u{feff}<!doctype html><p>a</p>",
         "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src *\"><p>a</p>",
-        "<p>a</p><meta charset=\"utf-7\">",
     ] {
         let written = settled(SaveKind::Html, said.as_bytes().to_vec()).unwrap();
         let written = String::from_utf8(written).unwrap();
@@ -569,14 +555,28 @@ fn a_page_is_written_with_the_policy_before_all_it_says() {
     }
 }
 
+/// Eight times as long takes some eight times more, and one read over and over would take sixty-four.
 #[test]
 fn a_page_made_to_keep_its_reader_busy_is_judged_in_little_time() {
+    let taken = |kind: SaveKind, piece: &str, long: usize| {
+        let said = piece.repeat(long / piece.len()).into_bytes();
+        let started = Instant::now();
+        let _ = settled(kind, said);
+        started.elapsed()
+    };
     for piece in ["<a \"", "<", "<a b='"] {
-        let said = piece.repeat(900_000 / piece.len()).into_bytes();
         for kind in [SaveKind::Html, SaveKind::Svg, SaveKind::Opml] {
-            let started = Instant::now();
-            let _ = settled(kind, said.clone());
-            assert!(started.elapsed() < Duration::from_secs(2), "{piece:?}");
+            // Whatever else the computer does only adds to it, so one good turn is enough.
+            let grows_with_it = (0..3).any(|_| {
+                let short = (0..3).map(|_| taken(kind, piece, 112_500)).min();
+                let long = taken(kind, piece, 900_000);
+                assert!(
+                    long < Duration::from_secs(10),
+                    "{piece:?} {kind:?} {long:?}"
+                );
+                short.is_some_and(|short| long < short * 24 + Duration::from_millis(20))
+            });
+            assert!(grows_with_it, "{piece:?} {kind:?}");
         }
     }
 }

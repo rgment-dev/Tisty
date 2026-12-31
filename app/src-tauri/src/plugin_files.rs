@@ -20,7 +20,7 @@ use tisty_plugin::calls::files::{
     FileContent, FileEvent, FileForm, FileRead, FilesList, FilesRead, PlaceKind, PlaceState,
 };
 use tisty_plugin::calls::things::{Inside, LONGEST_PATH, Thing};
-use tisty_plugin::calls::{Cause, Fault, Lacks, Listed, Refused};
+use tisty_plugin::calls::{Cause, Fault, Lacks, Listed, Maybe, Refused};
 use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::media;
 use tisty_plugin::placed::Placed;
@@ -683,7 +683,7 @@ fn unshaped(why: Unshaped) -> Refused {
     }
 }
 
-fn event(day: ics::Day) -> FileEvent {
+pub fn event(day: ics::Day) -> FileEvent {
     let some = |said: String| (!said.is_empty()).then_some(said);
     FileEvent {
         id: day.id,
@@ -746,6 +746,75 @@ fn kept_in<'a>(asked: &Asked<'a>, session: &'a Mutex<crate::Session>) -> attache
 
 pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {
     let args = tisty_plugin::calls::read::<FilesRead>(asked.args)?;
+    let Opened { given, print, .. } = opened(asked, &args, Goes::ToThePlugin)?;
+    Ok(said(&FileRead {
+        of: args.of,
+        content: given.content,
+        print,
+        veiled: count(given.veiled),
+        unchecked: given.unchecked,
+        next: given.next,
+    })?)
+}
+
+/// A file on its way out for a plugin: what the plugin itself would be given and no more, its keys always covered.
+pub struct Leaving {
+    pub name: String,
+    pub bytes: Vec<u8>,
+    pub veiled: u32,
+}
+
+pub fn to_send(asked: &Asked<'_>, of: &Thing) -> Result<Leaving, Fault> {
+    let args = FilesRead {
+        of: of.clone(),
+        form: FileForm::Bytes,
+        after: Maybe(None),
+    };
+    let Opened { given, name, .. } = opened(asked, &args, Goes::Away)?;
+    let FileContent::Bytes { bytes } = given.content else {
+        return Err(Refused::Failed.into());
+    };
+    Ok(Leaving {
+        name,
+        bytes: STANDARD.decode(bytes).map_err(|_| Refused::Failed)?,
+        veiled: count(given.veiled),
+    })
+}
+
+/// Whether the plugin would be given that file now. Nothing of it is read.
+pub fn still_given(asked: &Asked<'_>, of: &Thing) -> Result<(), Fault> {
+    let Thing::Attached {
+        attached,
+        version: None,
+    } = of
+    else {
+        let (named, _) = place_of(of)?;
+        plugin_placed::to_read(asked.app, asked.label, asked.record, named)?;
+        return Ok(());
+    };
+    let session = tauri::Manager::state::<Mutex<crate::Session>>(asked.app);
+    kept_in(asked, &session).given(attached)
+}
+
+fn count(veiled: usize) -> u32 {
+    u32::try_from(veiled).unwrap_or(u32::MAX)
+}
+
+struct Opened {
+    name: String,
+    given: Given,
+    print: String,
+}
+
+/// Whom a file is read for.
+#[derive(Clone, Copy)]
+enum Goes {
+    ToThePlugin,
+    /// To a site. Its yes was to be read, and none was asked for this, so it goes covered whatever was said.
+    Away,
+}
+
+fn opened(asked: &Asked<'_>, args: &FilesRead, goes: Goes) -> Result<Opened, Fault> {
     let most = match args.form {
         FileForm::Bytes => BYTES_AT_MOST,
         FileForm::Preview => picture::AT_MOST,
@@ -753,7 +822,7 @@ pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {
         _ => TEXT_AT_MOST,
     };
     let key = VeilKey::here(&private_of(asked)).map_err(|_| Refused::Failed)?;
-    let read = match &args.of {
+    match &args.of {
         Thing::Attached {
             attached,
             version: None,
@@ -769,13 +838,19 @@ pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {
                     kind: SourceKind::Attached,
                     stays: true,
                 };
-                shown(asked, &args, (name, bytes, name), (&key, &about), &from)
-            })?
+                shown(
+                    asked,
+                    args,
+                    (name, bytes, name),
+                    (&key, &about),
+                    (&from, goes),
+                )
+            })
         }
         _ => {
             let (named, inside) = place_of(&args.of)?;
             let about = about(&asked.record.id, named, inside.unwrap_or(""));
-            in_a_place(asked, named, |here, place, unasked| {
+            Ok(in_a_place(asked, named, |here, place, unasked| {
                 let (at, bytes) = taken(here, place, inside, most, unasked)?;
                 let name = at.file_name().unwrap_or_default().to_string_lossy();
                 let from = Source {
@@ -787,19 +862,16 @@ pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {
                     stays: plugin_placed::stays(asked.app, &asked.record.id, named),
                 };
                 let title = inside.unwrap_or(&name);
-                shown(asked, &args, (&name, &bytes, title), (&key, &about), &from)
-            })?
+                shown(
+                    asked,
+                    args,
+                    (&name, &bytes, title),
+                    (&key, &about),
+                    (&from, goes),
+                )
+            })?)
         }
-    };
-    let (given, print) = read;
-    Ok(said(&FileRead {
-        of: args.of,
-        content: given.content,
-        print,
-        veiled: u32::try_from(given.veiled).unwrap_or(u32::MAX),
-        unchecked: given.unchecked,
-        next: given.next,
-    })?)
+    }
 }
 
 /// Each plugin and each file, by `about`, have marks and prints of their own, so neither says what two of them share.
@@ -808,8 +880,8 @@ fn shown(
     args: &FilesRead,
     (name, bytes, title): (&str, &[u8], &str),
     (key, about): (&VeilKey, &str),
-    from: &Source,
-) -> Result<(Given, String), Refused> {
+    (from, goes): (&Source, Goes),
+) -> Result<Opened, Refused> {
     let print = key.print(about, bytes);
     let after = args.after.0.as_ref().map(|one| one.as_str());
     // What goes on with one given as it is has no place in the same one covered.
@@ -834,14 +906,25 @@ fn shown(
                 found: covered.found.clone(),
                 keys: Default::default(),
             };
-            let said = plugin_passing::said_of(asked, &[holding], from)?;
-            said.first().copied().unwrap_or(Word::Covered)
+            match goes {
+                Goes::ToThePlugin => {
+                    let said = plugin_passing::said_of(asked, &[holding], from)?;
+                    said.first().copied().unwrap_or(Word::Covered)
+                }
+                Goes::Away if plugin_passing::left_out(asked, &holding, from) => Word::LeftOut,
+                Goes::Away => Word::Covered,
+            }
         }
+    };
+    let opened = |given| Opened {
+        name: name.to_owned(),
+        given,
+        print: print.clone(),
     };
     match word {
         Word::LeftOut => Err(Refused::Declined),
         Word::Covered if went_open => Err(Refused::Changed),
-        Word::Covered => Ok((covered, print)),
+        Word::Covered => Ok(opened(covered)),
         Word::AsIs => {
             let bare = one(asked, args.form, bytes, || {
                 given(
@@ -854,7 +937,7 @@ fn shown(
                     asked.stopped,
                 )
             })?;
-            Ok((bare, print))
+            Ok(opened(bare))
         }
     }
 }

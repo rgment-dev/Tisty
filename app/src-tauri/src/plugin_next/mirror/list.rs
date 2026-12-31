@@ -7,7 +7,9 @@ use std::sync::{Arc, Mutex};
 use serde_json::json;
 use tisty_core::State;
 use tisty_core::api::syncing::linked::path_key;
-use tisty_core::api::syncing::mirror::{Act, Book, Foreseen, Laid, Pause, Ways, Why, foresee};
+use tisty_core::api::syncing::mirror::{
+    self, Act, Book, Foreseen, Laid, Pause, Ways, Why, foresee,
+};
 use tisty_core::api::syncing::mirror::{Thing as Kept, named as mirror_of, unsigned};
 use tisty_core::event::{DeviceId, Whose};
 use tisty_core::model::{DocId, FolderId};
@@ -19,6 +21,7 @@ use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Fault, Listed, Refused};
 use tisty_plugin::record::Installed;
 
+use super::clashes;
 use super::here::{Ground, named};
 use crate::plugin_bridge::{doc_named, folders_up};
 use crate::plugin_placed::standing::on_this_computer;
@@ -65,10 +68,14 @@ impl Looked {
         Book::open(&self.home(), machine).map_err(|_| Refused::Failed)
     }
 
+    pub fn wanted(&self) -> Vec<Installed> {
+        crate::plugin_open::all_wanted(&self.paths.plugins(), self.community)
+    }
+
     /// Every plugin the person wants on, since two of them may name one file. The one that asks counts as it is let in
     /// now.
     pub fn records(&self, record: &Installed) -> Vec<Installed> {
-        let mut all = crate::plugin_open::all_wanted(&self.paths.plugins(), self.community);
+        let mut all = self.wanted();
         all.retain(|one| one.id != record.id);
         all.push(record.clone());
         all
@@ -81,14 +88,23 @@ pub fn list(
     asked: MirrorList,
 ) -> Result<Listed<MirrorCard>, Fault> {
     let looked = Looked::of(session);
+    page(&looked.state, record, told(&looked, record)?, asked)
+}
+
+/// All a plugin is told of its mirrors.
+pub fn all(session: &Mutex<Session>, record: &Installed) -> Result<Vec<MirrorCard>, Fault> {
+    told(&Looked::of(session), record)
+}
+
+fn told(looked: &Looked, record: &Installed) -> Result<Vec<MirrorCard>, Fault> {
     // Its mirrors may have been set on another computer, where it talked with an agent.
     crate::plugin_synced::heard(&looked.paths.private(), record, &looked.state)?;
     let records = looked.records(record);
     let cards = on_this_computer(|on| {
         let ground = Ground::of(on, &looked.paths, &records, named(&looked.state));
-        cards(&looked, &ground, record, &looked.book()?)
+        cards(looked, &ground, record, &looked.book()?)
     });
-    page(&looked.state, record, cards.ok_or(Refused::Failed)??, asked)
+    Ok(cards.ok_or(Refused::Failed)??)
 }
 
 fn page(
@@ -182,9 +198,11 @@ struct End {
     stands: Stands,
     /// The ways that stand still while the other goes.
     short: Ways,
+    /// What names it to the person, when it waits for them to choose or to say yes.
+    clash: Option<String>,
 }
 
-type Stands = (MirrorState, &'static str);
+pub type Stands = (MirrorState, &'static str);
 
 pub fn cards(
     looked: &Looked,
@@ -287,7 +305,8 @@ fn gathered(
         })
     };
     let mut all = Gathered::new();
-    let mut put = |from: &str, doc: Option<&str>, at: Option<&Path>, told: Stands, short: Ways| {
+    type Of<'a> = (&'a str, Option<&'a str>, Option<&'a Path>);
+    let mut put = |(from, doc, at): Of<'_>, told: Stands, short: Ways, clash: Option<String>| {
         let Some((by, key, place)) = unsigned(from).filter(|(by, _, _)| by == mine) else {
             return;
         };
@@ -303,6 +322,7 @@ fn gathered(
                 told => told,
             },
             short,
+            clash,
         };
         let ends = all.entry((key.to_owned(), doc.map(str::to_owned)));
         ends.or_default().push(end);
@@ -332,13 +352,10 @@ fn gathered(
             true => stands(seen.act),
             false => unseen(due.thing().paused, Some(&seen.at), &seen.doc),
         };
-        put(
-            due.from(),
-            Some(&seen.doc),
-            Some(&seen.at),
-            told,
-            due.short(),
-        );
+        let asks = clashes::waits(seen) || mirror::waits(seen);
+        let clash = (reads(due.from()) && asks).then(|| clashes::name(due.from(), seen));
+        let of = (due.from(), Some(seen.doc.as_str()), Some(seen.at.as_path()));
+        put(of, told, due.short(), clash);
     }
     let mut told = BTreeSet::new();
     let left = left.iter().filter_map(|one| book.row(&one.at));
@@ -346,13 +363,12 @@ fn gathered(
         // That Tisty left it there tells what was in it before.
         if reads(&row.from) && told.insert(path_key(&row.at)) {
             let behind = stands(Act::Wait(Why::Behind));
-            put(
-                &row.from,
-                Some(&row.doc),
-                Some(&row.at),
-                behind,
-                Ways::default(),
+            let of = (
+                row.from.as_str(),
+                Some(row.doc.as_str()),
+                Some(row.at.as_path()),
             );
+            put(of, behind, Ways::default(), None);
         }
     }
     // Only of a document whose file Tisty left is it known that it was put away.
@@ -376,22 +392,13 @@ fn gathered(
                 }
                 _ => stands(Act::Wait(one.why)),
             };
-            put(
-                &from,
-                doc.as_deref(),
-                one.at.as_deref(),
-                told,
-                Ways::default(),
-            );
+            let of = (from.as_str(), doc.as_deref(), one.at.as_deref());
+            put(of, told, Ways::default(), None);
         } else if doc.is_some() {
             // It is of all its places at once.
-            put(
-                &format!("{}/", one.mirror),
-                doc.as_deref(),
-                None,
-                stands(Act::Wait(one.why)),
-                Ways::default(),
-            );
+            let from = format!("{}/", one.mirror);
+            let of = (from.as_str(), doc.as_deref(), None);
+            put(of, stands(Act::Wait(one.why)), Ways::default(), None);
         }
     }
     all
@@ -432,7 +439,7 @@ impl Teller<'_> {
             way,
             state,
             said: self.says(key),
-            may: may(state),
+            may: may(state, false),
             paused: self.paused(mirror, None),
             review: None,
             ends: Vec::new(),
@@ -452,6 +459,9 @@ impl Teller<'_> {
             Some(doc) if !self.gone(doc) => Some(self.thing(doc)?),
             _ => None,
         };
+        // One at a time: once the person chose in one of its files, the next one is named.
+        let clash = ends.iter().find_map(|one| one.clash.clone());
+        let review = clash.filter(|_| of.is_some());
         let stands = ends.iter().map(|one| one.stands);
         let (state, key) = stands.max_by_key(|(state, _)| weight(*state))?;
         let ends = ends.iter().filter_map(|one| self.end(one, doc)).collect();
@@ -461,9 +471,9 @@ impl Teller<'_> {
             way,
             state,
             said: self.says(key),
-            may: may(state),
+            may: may(state, review.is_some()),
             paused: self.paused(mirror, doc),
-            review: None,
+            review,
             ends,
             new: false,
         })
@@ -584,7 +594,7 @@ pub fn standing_of(act: Act) -> &'static str {
 /// later, a plugin that only writes there could guess at it.
 const GOES: Stands = (MirrorState::ToWrite, "goes");
 
-fn stands(act: Act) -> Stands {
+pub fn stands(act: Act) -> Stands {
     use MirrorState as State;
     let why = match act {
         Act::Rest | Act::Note => return (State::InStep, "inStep"),
@@ -630,7 +640,7 @@ fn stands(act: Act) -> Stands {
 }
 
 /// Which one is told of a thing with several files.
-fn weight(state: MirrorState) -> usize {
+pub fn weight(state: MirrorState) -> usize {
     use MirrorState as State;
     match state {
         State::InStep | State::Unjoined => 0,
@@ -649,11 +659,11 @@ fn weight(state: MirrorState) -> usize {
     }
 }
 
-fn may(state: MirrorState) -> Vec<MirrorMay> {
+fn may(state: MirrorState, chooses: bool) -> Vec<MirrorMay> {
     let first = match state {
         MirrorState::ToWrite => Some(MirrorMay::Run),
         MirrorState::Unplaced => Some(MirrorMay::Place),
-        _ => None,
+        _ => chooses.then_some(MirrorMay::Review),
     };
     let always = [MirrorMay::Pause, MirrorMay::Drop];
     first.into_iter().chain(always).collect()

@@ -515,7 +515,7 @@ fn files(
     all
 }
 
-fn way(ways: Ways) -> MirrorWay {
+pub fn way(ways: Ways) -> MirrorWay {
     match (ways.out, ways.back) {
         (true, false) => MirrorWay::Out,
         (false, true) => MirrorWay::In,
@@ -523,7 +523,7 @@ fn way(ways: Ways) -> MirrorWay {
     }
 }
 
-fn of(state: &State, union: &Union) -> ShownOf {
+pub fn of(state: &State, union: &Union) -> ShownOf {
     let of = &union.of;
     let title = |id: &DocId| state.docs.get(id)?.title.clone();
     let folder = |id| state.folders.get(id).map(|one| one.name.clone());

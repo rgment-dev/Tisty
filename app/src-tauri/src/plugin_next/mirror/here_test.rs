@@ -142,10 +142,11 @@ impl Room {
         let (said, to) = (set.print(), set.union.unwrap().to);
         let given = crate::plugin_placed::read(&now.paths.private(), HERE).unwrap();
         drop(now);
-        // One not given yet is in the folder of its name.
+        // One not given yet is in the folder of its name, not made yet: what holds it may be led to by a link.
+        let away = self.away.path().canonicalize().unwrap();
         let leads = |place: &str| {
             let given = given.get(place).map(|one| one.real.clone());
-            let at = given.unwrap_or_else(|| self.away.path().join(place));
+            let at = given.unwrap_or_else(|| away.join(place));
             PathBuf::from(standing::shown(&at.canonicalize().unwrap_or(at)))
         };
         let grant = Grant {

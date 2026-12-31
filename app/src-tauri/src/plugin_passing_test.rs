@@ -248,6 +248,30 @@ fn each_word_comes_back_and_a_page_is_asked_once_of_the_same_thing() {
 }
 
 #[test]
+fn what_is_left_out_of_a_read_is_left_out_of_all_that_is_sent_and_nobody_is_asked() {
+    let from = folder("notes");
+    let out = |lab: &Lab, plugin: &str, about: &str| {
+        let now = Readers::default();
+        let private = lab.private.path();
+        lab.passing
+            .left_out(private, plugin, (&thing(about), &from), &now)
+    };
+    for (word, left) in [
+        (Word::LeftOut, true),
+        (Word::Covered, false),
+        (Word::AsIs, false),
+    ] {
+        let lab = Lab::new();
+        assert!(!out(&lab, "home-board", "a"), "nothing was said");
+        lab.one("a", &from, &says(word));
+        assert_eq!(out(&lab, "home-board", "a"), left);
+        assert!(!out(&lab, "home-board", "b") && !out(&lab, "other", "a"));
+        lab.one("c", &from, &lasting(word));
+        assert_eq!(out(&lab, "home-board", "d"), left, "the whole place");
+    }
+}
+
+#[test]
 fn its_place_is_left_to_others_only_while_the_person_is_asked() {
     let lab = Lab::new();
     let from = folder("notes");

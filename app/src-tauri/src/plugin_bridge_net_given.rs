@@ -52,6 +52,7 @@ pub fn reached(
     let turn = std::cell::Cell::new(sites::turn());
     let given = open_to(private, &asked, may)?;
     let (plugin, at) = (asked.plugin.clone(), asked.url.clone());
+    let patience = asked.patience;
     let taken_back = || {
         let now = sites::turn();
         turn.replace(now) != now && sites::given(private, &plugin, &at).as_ref() != Some(&given)
@@ -66,7 +67,7 @@ pub fn reached(
     if !given.local {
         let client = afar::client_kept_to(same).map_err(|_| Refused::Failed)?;
         // Why it was not reached stays untold: it would say which names of the person's network there are.
-        return until(PATIENCE, &stopped, sent(client, asked, None)).map_err(|why| match why {
+        return until(patience, &stopped, sent(client, asked, None)).map_err(|why| match why {
             Refused::Unfit => Refused::Failed,
             why => why,
         });
@@ -74,7 +75,7 @@ pub fn reached(
     let (client, turning) =
         home::client_kept_to(same, given.certificate.as_deref(), given.only.clone())
             .ok_or(Refused::Failed)?;
-    match until(PATIENCE, &stopped, sent(client, asked, None)) {
+    match until(patience, &stopped, sent(client, asked, None)) {
         Err(Refused::Failed) if turning.turned_down() => Err(Refused::Unfit),
         said => said,
     }

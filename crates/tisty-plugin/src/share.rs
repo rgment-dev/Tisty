@@ -1,4 +1,4 @@
-use crate::manifest::{Reach, host_well_formed};
+use crate::manifest::{Reach, at_home, host_well_formed};
 use crate::record::{Grant, Installed, Standing};
 
 pub const PROVIDER: &str = "share.provider";
@@ -43,7 +43,7 @@ pub fn provider(installed: &Installed, served: &[(u64, u64)]) -> Result<Provider
 pub fn hosts(installed: &Installed) -> Vec<String> {
     let mut hosts: Vec<String> = held(installed, NETWORK)
         .flat_map(hosts_of)
-        .filter(|host| host_well_formed(host))
+        .filter(|host| host_well_formed(host) && !(installed.speaks_next() && at_home(host)))
         .cloned()
         .collect();
     hosts.sort();

@@ -118,7 +118,7 @@ export interface ThingRead {
 export interface VersionCard {
   /** When it was kept, in UTC. */
   readonly at: string;
-  /** Who wrote it, or null when Tisty does not know. */
+  /** Who wrote it, or null when Tisty does not know or something of it is covered. */
   readonly by: MadeBy | null;
   /** How many bytes it holds, with each password and key as short as its mark. */
   readonly bytes: number;

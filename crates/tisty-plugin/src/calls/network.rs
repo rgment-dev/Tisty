@@ -11,6 +11,9 @@ pub const LONGEST_WHY: usize = 200;
 pub const LONGEST_CLIENT: usize = 300;
 pub const LONGEST_SCOPE: usize = 300;
 pub const MOST_SCOPES: usize = 20;
+pub const LONGEST_WAIT_SECONDS: u32 = 600;
+pub const LONGEST_NEXT: usize = 64;
+pub const LONGEST_FETCHED: usize = 20 * 1024 * 1024;
 
 pub const SITE: &str = "network.site";
 pub const LOCAL: &str = "network.local";
@@ -26,6 +29,23 @@ pub const FAMILY: Family = Family {
         asks("network.signIn", &[SIGN_IN]).ready(),
     ],
 };
+
+/// The form network.fetch gives an answer in.
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum AnswerForm {
+    /// Its words as they are, however many: a long one comes in parts.
+    Text,
+    /// Its bytes, as of an image or any other file.
+    Bytes,
+    /// Its words as Markdown, also from a page of HTML: a long one comes in parts.
+    Markdown,
+    /// What a calendar holds.
+    Events,
+    /// Its values, from JSON, JSONL, TOML and XML: a tag of XML comes with its attributes and what is inside.
+    Data,
+}
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]

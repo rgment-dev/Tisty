@@ -108,7 +108,7 @@ pub struct VersionCard {
     pub bytes: u64,
     /// Whether it is the first one of a file, which stays however many come after. False for a document.
     pub first: bool,
-    /// Who wrote it, or null when Tisty does not know.
+    /// Who wrote it, or null when Tisty does not know or something of it is covered.
     pub by: Option<MadeBy>,
 }
 
