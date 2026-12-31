@@ -929,13 +929,18 @@ fn opening_a_place_writes_nothing_even_beside_words_that_do_not_fit() {
 }
 
 #[test]
-fn a_document_deleted_for_good_takes_its_words_but_those_a_removed_plugin_left() {
+fn a_document_deleted_for_good_takes_its_words_and_those_a_removed_plugin_left() {
     let room = tempfile::tempdir().unwrap();
     let drafts = again(room.path());
     drafts.purged("d1").unwrap();
     let was = base("x");
+    let other = To::Doc { doc: "d2".into() };
+    let gone = "app.example.gone";
     for (plugin, to) in [
-        ("app.example.gone", doc()),
+        (gone, doc()),
+        (gone, block(0)),
+        (gone, other.clone()),
+        (gone, new()),
         (PLUGIN, block(0)),
         (PLUGIN, new()),
     ] {
@@ -943,14 +948,38 @@ fn a_document_deleted_for_good_takes_its_words_but_those_a_removed_plugin_left()
             .hold(plugin, "page", says(None, &to, "words", Some(&was)), at(1))
             .unwrap();
     }
-    drafts.left_behind("app.example.gone").unwrap();
+    drafts.left_behind(gone).unwrap();
+    let garbled = format!("{}.draft", Ulid::generate());
+    let garbled = room.path().join(LEFT).join(garbled);
+    std::fs::write(&garbled, "nobody reads this").unwrap();
+
     drafts.purged("d1").unwrap();
-    let gone = drafts.left().unwrap();
-    assert_eq!(gone.len(), 1);
-    assert_eq!(gone[0].plugin, "app.example.gone");
+
+    let apart = again(room.path()).left().unwrap();
+    let apart: Vec<To> = apart.into_iter().map(|one| one.to).collect();
+    assert_eq!(apart.len(), 2);
+    assert!(apart.contains(&other) && apart.contains(&new()));
+    assert_eq!(std::fs::read(&garbled).unwrap(), b"nobody reads this");
     let left = again(room.path()).all(PLUGIN, "later").unwrap();
     assert_eq!(left.len(), 1);
     assert!(left[0].to.is_new());
+}
+
+#[test]
+fn what_a_removed_plugin_left_and_will_not_go_keeps_no_other_words_of_a_deleted_document() {
+    let room = tempfile::tempdir().unwrap();
+    let drafts = again(room.path());
+    drafts
+        .hold(PLUGIN, "page", says(None, &doc(), "words", None), at(1))
+        .unwrap();
+    let stuck = format!("{}.draft", Ulid::generate());
+    let stuck = room.path().join(LEFT).join(stuck);
+    std::fs::create_dir_all(&stuck).unwrap();
+
+    assert!(drafts.purged("d1").is_err());
+
+    assert!(stuck.exists());
+    assert!(texts(room.path()).is_empty());
 }
 
 #[test]

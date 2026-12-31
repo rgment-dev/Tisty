@@ -18,7 +18,7 @@ interface Props {
   readonly from: unknown;
 }
 
-/** What the person wrote in plugins that are gone and was never saved. Only they let go of it. */
+/** What the person wrote in plugins that are gone and was never saved. It goes when they say so, or with its document. */
 export default function PluginsLeft({ from }: Props) {
   const [all, setAll] = useState<readonly LeftText[]>([]);
   const [open, setOpen] = useState<string | null>(null);

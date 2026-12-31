@@ -586,15 +586,15 @@ impl HeldDrafts {
         Ok(left)
     }
 
-    /// A document deleted for good takes its words from every plugin's drafts, but not those it never had. Those a
-    /// removed plugin left are the person's, and only they let go of them.
+    /// A document deleted for good takes its words from every plugin's drafts, those a removed plugin left included, but
+    /// not those it never had.
     pub fn purged(&self, doc: &str) -> Answer<()> {
         let live = &mut *self.turn();
         let left = self.folder.join(LEFT);
-        for home in file::homes(&self.folder)?
-            .into_iter()
-            .filter(|one| *one != left)
-        {
+        let mut homes = file::homes(&self.folder)?;
+        // Last, so one of those that will not go keeps none of the others.
+        homes.sort_by_key(|one| *one == left);
+        for home in homes {
             for one in live.every(&home)? {
                 if one.to.doc() == Some(doc) && !one.to.is_new() {
                     live.taken_away(&home, &one.id)?;

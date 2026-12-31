@@ -71,7 +71,7 @@
   "pluginRemoveProposed_other": "It has {{count}} proposals you have not decided. They are not deleted, but afterwards you can only discard them: if you want any, decide before you remove the plugin.",
   "pluginRemoveByHand": "What it saved when you installed it from a file ({{name}}) is not deleted. You can delete it first, in “What it saved”.",
   "pluginLeft": "Texts from plugins you removed",
-  "pluginLeftWhy": "They were never saved to a document. They stay on this computer until you delete them.",
+  "pluginLeftWhy": "They were never saved to a document. They stay on this computer until you delete them or their document is deleted for good.",
   "pluginLeftNew": "A new entry",
   "pluginLeftNoDoc": "A document that is no longer there",
   "pluginLeftSee": "Show",
