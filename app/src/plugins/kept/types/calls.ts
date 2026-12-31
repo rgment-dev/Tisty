@@ -1035,8 +1035,9 @@ export interface TistyMethods
    * page of its folder or one of its views in Tisty. It answers the same whether or not there is
    * such a thing, so a plugin learns nothing it could not read. A file, the earlier versions of a
    * document, the plugin's own settings and its views open only right after the person presses
-   * something in the page. Permission `ui.open` (minimal). Part of it needs `ui.views` (minimal)
-   * too. Since 1.0.
+   * something in the page. The earlier versions of a document the plugin does not read open too
+   * where it has history.restore, which is enough by itself for them. Permission `ui.open`
+   * (minimal) or `history.restore` (medium). Part of it needs `ui.views` (minimal) too. Since 1.0.
    */
   "ui.open": { args: UiOpenArgs; value: null };
   /**

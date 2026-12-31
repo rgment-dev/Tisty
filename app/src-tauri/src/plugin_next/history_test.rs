@@ -459,6 +459,34 @@ fn a_history_held_to_a_folder_stays_in_it_with_no_other_permission() {
 }
 
 #[test]
+fn the_versions_open_where_it_may_ask_to_go_back_and_nowhere_else() {
+    let room = room();
+    let (mine, other) = (room.folder("mine"), room.folder("other"));
+    let inside = room.page_in(DOS, Some(mine));
+    let outside = room.page_in(DOS, Some(other));
+    let diary = room.page(DIARY_UNO);
+    let opens = |who: &Installed, page: &Page| {
+        let now = crate::held(&room.session);
+        returns(&now, who, &page.file)
+    };
+
+    let back = holding(&[RESTORE]);
+    assert!(opens(&back, &inside) && opens(&back, &outside));
+    assert!(!opens(&back, &diary));
+    assert!(opens(&with_the_diary(), &diary));
+
+    let held_to_one = narrowed(&[(RESTORE, mine)]);
+    assert!(opens(&held_to_one, &inside) && !opens(&held_to_one, &outside));
+    assert!(!opens(&holding(&[DOCS, READ, KEEP]), &inside));
+
+    room.lock(&inside);
+    assert!(!opens(&back, &inside));
+    room.throw_out(&outside);
+    assert!(!opens(&back, &outside));
+    assert!(!returns(&crate::held(&room.session), &back, "nowhere"));
+}
+
+#[test]
 fn a_version_already_there_is_kept_under_a_name() {
     let room = room();
     let who = all_of_it();

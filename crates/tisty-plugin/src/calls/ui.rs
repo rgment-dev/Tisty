@@ -121,13 +121,19 @@ impl Described for UiOpen {
         ),
         description: now_or_next(
             "It answers the same whether or not there is such a thing, so a plugin learns nothing it could not read. A file, the earlier versions of a document and the plugin's own settings open only right after the person presses something in the page.",
-            "It answers the same whether or not there is such a thing, so a plugin learns nothing it could not read. A file, the earlier versions of a document, the plugin's own settings and its views open only right after the person presses something in the page.",
+            "It answers the same whether or not there is such a thing, so a plugin learns nothing it could not read. A file, the earlier versions of a document, the plugin's own settings and its views open only right after the person presses something in the page. The earlier versions of a document the plugin does not read open too where it has history.restore, which is enough by itself for them.",
         ),
         who: Who::Window,
         since: "1.0",
         result: "nothing",
         refusals: &[
-            (Refused::Denied, "The plugin lacks the permission."),
+            (
+                Refused::Denied,
+                now_or_next(
+                    "The plugin lacks the permission.",
+                    "The plugin lacks the permission: ui.open, with ui.views too for a view. For the earlier versions of a document, history.restore is enough.",
+                ),
+            ),
             (
                 Refused::Invalid,
                 now_or_next(
@@ -138,6 +144,7 @@ impl Described for UiOpen {
         ],
         limits: &[],
     };
+    const OR: &'static [&'static str] = if api::NEXT { &["history.restore"] } else { &[] };
     const MAY: &'static [&'static str] = if api::NEXT { &["ui.views"] } else { &[] };
 
     fn examples() -> Vec<Example<()>> {

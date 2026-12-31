@@ -736,6 +736,10 @@
         {
           "since": "1.1.0",
           "said": "A view opens under the same condition: a recent click or key press, or a running command of the plugin."
+        },
+        {
+          "since": "1.1.0",
+          "said": "The earlier versions of a document open if the plugin can read it, or if it has `history.restore` over it. With `history.restore`, `ui.open` is not needed. The plugin receives nothing of what the person sees there."
         }
       ],
       "params": {
@@ -759,7 +763,7 @@
           "said": "The plugin does not have the permission `ui.open`.",
           "later": {
             "since": "1.1.0",
-            "said": "The plugin does not have the permission `ui.open`, or `ui.views` for a view."
+            "said": "The plugin does not have the permission `ui.open`, or `ui.views` for a view. For the earlier versions of a document, `history.restore` is enough."
           }
         },
         "invalid": {

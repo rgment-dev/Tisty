@@ -98,6 +98,9 @@ export const pluginEntryYes = (id: string, args: unknown, hand: HandAt): Promise
 /** The person said yes to the version they were shown; `over` names what the document said then. */
 export const pluginHistoryYes = (id: string, args: unknown, over: string): Promise<Settled> =>
   invoke("plugin_history_yes", { id, args, over });
+/** Whether it may ask to go back on that document. */
+export const pluginHistoryReturns = (id: string, doc: string): Promise<boolean> =>
+  invoke("plugin_history_returns", { id, doc });
 
 export interface VersionsOf {
   readonly id: string;
