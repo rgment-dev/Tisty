@@ -1143,7 +1143,7 @@ fn a_yes_that_comes_after_its_plugin_is_removed_writes_nothing() {
     let waiting = ticket(room.look(&who, &writes(&doc, A)));
     let paths = crate::held(&room.session).paths.clone();
 
-    crate::answers::plugins::tests::installed_and_removed(&paths, &who);
+    crate::plugins::running::installing::tests::installed_and_removed(&paths, &who);
 
     assert_eq!(room.write(&who, &waiting), Err(Refused::Missing));
     assert!(!room.at("a.md").exists());

@@ -1593,7 +1593,7 @@ fn a_list_of_versions_that_cannot_be_read_does_not_stop_a_removal() {
     let record = records.join(format!("{}.json", who.id));
     std::fs::write(&record, "{}").unwrap();
 
-    crate::answers::plugins::removed(&paths, &who).unwrap();
+    crate::plugins::running::installing::removed(&paths, &who).unwrap();
 
     assert!(!record.exists());
     assert_eq!(std::fs::read_to_string(keeps).unwrap(), "torn");

@@ -304,7 +304,7 @@ fn a_plugin_installed_again_takes_nothing_of_what_it_proposed_before() {
     let who = all_of_it();
     let seen = saw(&look(&room, Some(&who), id));
 
-    crate::answers::plugins::tests::installed_and_removed(&room.paths(), &who);
+    crate::plugins::running::installing::tests::installed_and_removed(&room.paths(), &who);
 
     refused(&room, Some(&who), id, &seen, "reviewByNobody");
     let shown = look(&room, Some(&who), id);

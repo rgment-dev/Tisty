@@ -27,7 +27,9 @@ use crate::plugins::running::looking::{
 use crate::plugins::running::mermaid::mermaid_chosen;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::running::mermaid::mermaid_forgotten;
+use crate::plugins::running::places::path_of;
 use crate::plugins::running::refusals::code;
+use crate::plugins::running::updates;
 use tisty_core::State;
 use tisty_core::model::{Folder, List};
 use tisty_core::scripts;
@@ -36,7 +38,7 @@ use tisty_plugin::package::sha256;
 use tisty_plugin::permission::rule_of;
 use tisty_plugin::runs::Stated;
 
-#[path = "plugins_unserved_test.rs"]
+#[path = "installing_unserved_test.rs"]
 mod unserved;
 
 pub(crate) const ID: &str = "kanban-board";
@@ -2124,11 +2126,11 @@ fn what_a_row_has_off_carries_the_why_and_what_it_was_granted_does_not() {
     assert!(serde_json::to_value(granted(&one, &kept)).unwrap()["why"].is_null());
 }
 
-#[path = "plugins_mermaid_test.rs"]
+#[path = "installing_mermaid_test.rs"]
 mod mermaid;
 
-#[path = "plugins_own_test.rs"]
+#[path = "installing_own_test.rs"]
 mod own;
 
-#[path = "plugins_updates_test.rs"]
+#[path = "installing_updates_test.rs"]
 mod updates_over;

@@ -1167,7 +1167,7 @@ fn a_yes_that_comes_after_its_plugin_is_removed_writes_nothing() {
     let before = lab.all();
     let paths = held(&lab.lent.session).paths.clone();
 
-    crate::answers::plugins::tests::installed_and_removed(&paths, &lab.record);
+    crate::plugins::running::installing::tests::installed_and_removed(&paths, &lab.record);
 
     assert_eq!(lab.yes(&asked), Err(Refused::Missing));
     assert_eq!(lab.all(), before);
@@ -1206,7 +1206,7 @@ impl Lab {
 
     fn taken_away(&self) {
         let paths = held(&self.lent.session).paths.clone();
-        crate::answers::plugins::tests::installed_and_removed(&paths, &self.record);
+        crate::plugins::running::installing::tests::installed_and_removed(&paths, &self.record);
     }
 
     fn turned_off_whole(&self) {
@@ -1321,7 +1321,7 @@ fn the_files_stay_as_they_are_once_the_one_chosen_is_turned_off_removed_or_not_l
         ("removed", |lab| {
             let paths = held(&lab.lent.session).paths.clone();
             let board = plugin("board");
-            crate::answers::plugins::tests::installed_and_removed(&paths, &board);
+            crate::plugins::running::installing::tests::installed_and_removed(&paths, &board);
         }),
         ("community off", |lab| {
             held(&lab.lent.session).config.plugins_community = Some(false);

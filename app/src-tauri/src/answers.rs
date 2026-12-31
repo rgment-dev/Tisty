@@ -71,7 +71,6 @@ pub mod papers_word;
 pub mod parts;
 pub mod pasting;
 pub mod placing;
-pub mod plugins;
 pub mod policies;
 pub mod printing;
 pub mod references;

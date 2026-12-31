@@ -2,9 +2,9 @@ use std::sync::Mutex;
 
 use tauri::Manager;
 
-use super::removed;
+use super::installing::removed;
 #[cfg(tisty_flag = "plugin_api_next")]
-use super::{kept, left};
+use super::{data_shown, left};
 use crate::plugins::kept::record::record_of;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::running::listing::name_of;
@@ -35,7 +35,7 @@ pub fn plugin_remove(
     if everywhere == Some(true) {
         // What another computer left meanwhile goes too.
         crate::session::caught_up(&session)?;
-        kept::let_go(
+        data_shown::let_go(
             &mut held(&session),
             crate::plugins::kept::synced::whose(&record),
         )?;

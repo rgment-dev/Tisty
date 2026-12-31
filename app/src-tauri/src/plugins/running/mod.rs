@@ -3,6 +3,8 @@ pub(crate) mod capture;
 pub(crate) mod cards;
 pub(crate) mod community;
 #[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod data_shown;
+#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod drawers;
 pub(crate) mod folders;
 pub(crate) mod frame;
@@ -12,8 +14,11 @@ pub(crate) mod granting;
 pub(crate) mod health;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod history_kept;
+pub(crate) mod installing;
 pub(crate) mod keys;
 pub(crate) mod launch;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod left;
 pub(crate) mod listing;
 pub(crate) mod looking;
 pub(crate) mod media;
@@ -22,11 +27,15 @@ pub(crate) mod news;
 pub(crate) mod open;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod placed;
+pub(crate) mod places;
 pub(crate) mod refusals;
+pub(crate) mod removing;
 pub(crate) mod settings;
 pub(crate) mod setup;
+pub(crate) mod sites;
 pub(crate) mod swap;
 pub(crate) mod unsaved;
+pub(crate) mod updates;
 pub(crate) mod watch;
 pub(crate) mod went;
 pub(crate) mod window;

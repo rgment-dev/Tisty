@@ -490,9 +490,6 @@ fn plugins_must_never_be_kept_in_the_cache_which_a_restore_empties_whole() {
         })
         .collect();
     within(&src.join("plugins"), &mut sources);
-    sources.push(src.join("answers").join("plugins.rs"));
-    sources.push(src.join("answers").join("plugins_left.rs"));
-    sources.push(src.join("answers").join("plugins_removing.rs"));
     sources.push(src.join("answers").join("directory.rs"));
     sources.push(src.join("answers").join("document_types.rs"));
     sources.push(

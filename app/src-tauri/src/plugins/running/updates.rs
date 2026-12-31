@@ -2,8 +2,9 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use tisty_plugin::record::Installed;
+use tisty_plugin::trust::Provenance;
 
-use super::{Marked, copied, grants_of, narrowed, taken_back};
+use super::installing::{Marked, copied, grants_of, narrowed, taken_back};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::community::community_on;
 use crate::plugins::kept::record::record_of;
@@ -37,7 +38,7 @@ pub(super) fn answered(
         Looked::Card(_) => Refusal::of("lookAgain"),
     })?;
     // Without a signature its author is only a name anyone can write, so it never takes the place of another unseen.
-    if admission.provenance() == super::Provenance::Loose && !marked.unverified {
+    if admission.provenance() == Provenance::Loose && !marked.unverified {
         return Err(Refusal::of("unverified"));
     }
     let kept = news.record.granted.len();

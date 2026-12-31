@@ -189,7 +189,7 @@ fn taking_agents_away_leaves_the_hook_it_registered_and_its_script_as_they_were(
     let before = lab.everything();
     let paths = held(&lab.lent.session).paths.clone();
 
-    crate::answers::plugins::tests::installed_and_removed(&paths, &lab.record);
+    crate::plugins::running::installing::tests::installed_and_removed(&paths, &lab.record);
 
     assert_eq!(lab.everything(), before);
     assert_eq!(lab.look()["state"], "registered");

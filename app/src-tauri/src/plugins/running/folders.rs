@@ -12,13 +12,13 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::stands::Stands;
 use tisty_plugin::{cards, trees};
 
-use crate::answers::plugins::path_of;
 use crate::plugin_bridge::cards::folder_reached;
 use crate::plugin_sheets::only_main;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::folders::{Given, assignable, choose, folder_of, follow};
 use crate::plugins::running::listing::name_of;
 use crate::plugins::running::open::Opened;
+use crate::plugins::running::places::path_of;
 use crate::{Answer, Session, held};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

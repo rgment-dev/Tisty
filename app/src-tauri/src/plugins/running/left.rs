@@ -172,5 +172,5 @@ pub fn plugins_left_let_go(
 }
 
 #[cfg(test)]
-#[path = "plugins_left_test.rs"]
+#[path = "left_test.rs"]
 mod tests;
