@@ -218,6 +218,19 @@ impl World {
         self.append(Op::DocSaid { id, d });
     }
 
+    /// The person's, to the first that waits.
+    fn yes(&mut self) {
+        let laid = self.due();
+        let seen = foresee(&self.home, &self.book, &[laid.due[0].thing()]).remove(0);
+        let answer = crate::mirror::Answer {
+            keep: Side::File,
+            here: seen.here.unwrap(),
+            there: seen.there,
+            anew: false,
+        };
+        self.book.answer(laid.due[0].at(), answer);
+    }
+
     /// How many files are told as not brought again.
     fn let_go(&self) -> usize {
         self.due().let_go.into_values().sum()
@@ -606,7 +619,11 @@ fn a_document_of_tisty_deleted_for_good_or_filed_elsewhere_is_not_born_where_a_c
             for words in [WORDS, "Other words\n"] {
                 one.file("ana/Plan.md", words);
                 assert_eq!(other.let_go(), usize::from(erased), "{how}");
-                assert_eq!(other.turn(), [], "{how}");
+                let waits = match erased {
+                    true => vec![],
+                    false => vec![Act::Wait(Why::Alike)],
+                };
+                assert_eq!(other.turn(), waits, "{how}");
                 assert_eq!(other.docs(), before, "{how}");
                 assert_eq!(one.files(), [said("ana/Plan.md", words)], "{how}");
             }
@@ -632,7 +649,9 @@ fn a_file_whose_document_is_still_to_arrive_waits_for_it() {
         };
         other.append(Op::OwnKept { d });
     }
-    assert_eq!((other.turn(), other.docs()), (vec![], vec![]));
+    let waits = vec![Act::Wait(Why::Arriving)];
+    assert_eq!((other.turn(), other.docs()), (waits, vec![]));
+    assert!(other.due().due.is_empty(), "there is nothing to say yes to");
     assert_eq!(other.state().mirrors().count(), all);
 }
 
@@ -843,19 +862,59 @@ fn each_new_one_waits_for_the_person_when_asked() {
     world.file("ana/Plan.md", WORDS);
     assert_eq!(world.turn(), [Act::Wait(Why::Asks)]);
     assert_eq!(world.docs(), []);
-    let laid = world.due();
-    let thing = laid.due[0].thing();
-    let seen = foresee(&world.home, &world.book, &[thing]).remove(0);
-    let answer = crate::mirror::Answer {
-        keep: Side::File,
-        here: seen.here.unwrap(),
-        there: seen.there,
-        anew: false,
-    };
-    let at = laid.due[0].at().to_owned();
-    world.book.answer(&*at, answer);
+    world.yes();
     assert_eq!(world.turn(), [Act::Bring]);
     assert!(world.only().1.ends_with(WORDS));
+}
+
+#[test]
+fn one_with_the_name_of_an_earlier_one_is_another_document_and_only_with_a_yes() {
+    let mut one = World::new(union);
+    one.file("ana/Plan.md", WORDS);
+    assert_eq!(one.turn(), [Act::Bring]);
+    let mut earlier = vec![one.only()];
+    for again in ["Second\n", "Third\n"] {
+        one.unfiles(earlier.last().unwrap().0);
+        let at = one.out.join("ana/Plan.md");
+        std::fs::remove_file(&at).unwrap();
+        one.book.forget(&*at);
+        one.file("ana/Plan.md", again);
+        assert_eq!(one.turn(), [Act::Wait(Why::Alike)]);
+        assert_eq!(one.docs().len(), earlier.len());
+
+        one.yes();
+        one.file("ana/Plan.md", &format!("{again}More\n"));
+        assert_eq!(
+            one.turn(),
+            [Act::Wait(Why::Alike)],
+            "it was for other words"
+        );
+        one.file("ana/Plan.md", again);
+        one.yes();
+        assert_eq!(one.turn(), [Act::Bring]);
+        assert_eq!(one.turn(), [Act::Rest]);
+        let docs = one.docs();
+        assert!(
+            earlier.iter().all(|one| docs.contains(one)),
+            "left as it was"
+        );
+        let new = docs.into_iter().find(|one| !earlier.contains(one)).unwrap();
+        assert!(new.1.ends_with(again));
+        earlier.push(new);
+    }
+
+    let mut other = one.other();
+    assert_eq!(other.turn(), [Act::Note], "it is that document there too");
+    assert_eq!(other.docs().len(), 3);
+    other.append(Op::DocTrash {
+        id: earlier[2].0,
+        with: None,
+    });
+    assert_eq!(
+        (other.turn(), other.let_go()),
+        (vec![], 1),
+        "deleted, it stays out"
+    );
 }
 
 #[test]

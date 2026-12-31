@@ -811,6 +811,8 @@ pub fn stands(act: Act) -> Stands {
         Why::Elsewhere => (State::Waiting, "elsewhere"),
         Why::First => (State::Waiting, "first"),
         Why::Asks => (State::Waiting, "asks"),
+        Why::Alike => (State::Waiting, "alike"),
+        Why::Arriving => (State::ToWrite, "arriving"),
         Why::Runs => (State::Waiting, "runs"),
         Why::Unagreed => (State::Waiting, "unagreed"),
         Why::Off => (State::Waiting, "off"),

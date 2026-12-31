@@ -156,6 +156,8 @@
     "elsewhere": "Lo cambiaste en otro equipo. Espera tu sí en este.",
     "first": "Todavía no ha salido. Espera tu sí.",
     "asks": "Te pregunta cada vez.",
+    "alike": "Tiene el nombre de un documento anterior. Espera tu sí para ser uno nuevo.",
+    "arriving": "Su documento está en otro de tus equipos y todavía no llega a este.",
     "runs": "Otro programa ejecutaría una parte al leerlo. Espera tu sí.",
     "unagreed": "Espera tu sí en este equipo.",
     "onlyBack": "Cambió en Tisty, y solo trae lo que hay en el archivo.",

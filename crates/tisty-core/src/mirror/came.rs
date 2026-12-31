@@ -68,6 +68,8 @@ pub struct Comes<'a> {
     pub seal: &'a Seal,
     /// There is no document of it yet.
     pub new: bool,
+    /// It has the name of what another document was made of.
+    pub alike: bool,
     /// The print of a file whose document goes back to it, as it was when that was told. None when it only comes in.
     pub goes_back: Option<&'a str>,
 }
@@ -77,6 +79,7 @@ pub struct Comes<'a> {
 pub(super) struct Coming {
     pub(super) seal: Seal,
     pub(super) new: bool,
+    pub(super) alike: bool,
     pub(super) goes_back: Option<String>,
 }
 
@@ -85,6 +88,7 @@ impl Coming {
         Comes {
             seal: &self.seal,
             new: self.new,
+            alike: self.alike,
             goes_back: self.goes_back.as_deref(),
         }
     }
@@ -383,6 +387,9 @@ fn reads(
         Err(why) if judged == Act::Bring || (comes.new && judged == Act::Wait(Why::Asks)) => {
             (Act::Wait(why), Does::Nothing)
         }
+        _ if comes.alike && judged == Act::Wait(Why::Asks) => {
+            (Act::Wait(Why::Alike), Does::Nothing)
+        }
         _ => (judged, Does::Nothing),
     }
 }
@@ -426,7 +433,7 @@ pub(super) fn waiting(
         was: Some(was.as_bytes().to_vec()),
         will: will.into_bytes(),
         runs: Vec::new(),
-        whys: vec![Why::Asks],
+        whys: vec![if comes.alike { Why::Alike } else { Why::Asks }],
     })
 }
 
@@ -756,6 +763,7 @@ impl Bringing<'_> {
             comes: Some(Coming {
                 seal,
                 new: kept.is_none(),
+                alike: false,
                 goes_back: None,
             }),
             shaped: self.union.shaped.clone(),

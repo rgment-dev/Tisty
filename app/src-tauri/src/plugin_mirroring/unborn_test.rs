@@ -234,3 +234,51 @@ fn only_the_person_leaves_out_a_new_file_and_only_one_of_that_mirror() {
     assert_eq!(shore.leaves_out(&other, true), Err("gone"));
     assert_eq!(shore.acts(), [Act::Wait(Why::Asks)]);
 }
+
+#[test]
+fn a_new_file_with_the_name_of_an_earlier_document_makes_another_and_leaves_that_one() {
+    let shore = Shore::asking(BOTH, WHERE);
+    shore.leaves("ana/One.md", said("One"));
+    assert!(shore.says_yes(&shore.shown()).is_ok());
+    assert!(shore.round().born);
+    let earlier = shore.docs().remove(0);
+    let d = Filed {
+        folder: Some(None),
+        page_of: None,
+        order: None,
+    };
+    shore.commits(Op::DocMove { id: earlier.id, d });
+    shore.round();
+    // Taken out, as the plugin or the person may.
+    let at = shore.out.join("ana/One.md");
+    std::fs::remove_file(&at).unwrap();
+    Book::change(&shore.home(), &shore.machine, |book| book.forget(&*at)).unwrap();
+
+    let words = said("One") + "Another.\n";
+    shore.leaves("ana/One.md", &words);
+    for _ in 0..2 {
+        assert_eq!(shore.acts(), [Act::Wait(Why::Alike)]);
+    }
+    let [card] = &shore.cards(EVERY)[..] else {
+        panic!()
+    };
+    assert_eq!((&card.of, card.state), (&None, MirrorState::Waiting));
+    let blind = &shore.cards(&["mirror.out", "mirror.in"])[0];
+    assert_eq!((blind.state, &blind.review), (MirrorState::Unknown, &None));
+
+    let shown = shore.shown();
+    assert_eq!(shown["whys"], json!(["alike"]));
+    assert_eq!(lines(&shown), words);
+    let was = shore.body(earlier.id);
+    assert!(shore.says_yes(&shown).is_ok());
+    assert!(shore.round().born);
+    let docs = shore.docs();
+    assert_eq!(docs.len(), 2);
+    let kept = docs.iter().find(|one| one.id == earlier.id).unwrap();
+    assert_eq!((kept.folder, &kept.title), (None, &earlier.title));
+    assert_eq!(shore.body(earlier.id), was);
+    let new = docs.iter().find(|one| one.id != earlier.id).unwrap();
+    assert_eq!(new.folder, Some(shore.folder));
+    assert_eq!(shore.body(new.id), words);
+    quiet(&shore);
+}

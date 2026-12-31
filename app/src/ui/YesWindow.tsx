@@ -23,6 +23,7 @@ const WHY: Record<YesShown["whys"][number], Word> = {
   first: "yesWhyFirst",
   runs: "yesRuns",
   file: "yesWhyFile",
+  alike: "yesWhyAlike",
   asks: "yesWhyAsks",
 };
 

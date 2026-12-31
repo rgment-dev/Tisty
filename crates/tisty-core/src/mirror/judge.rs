@@ -164,6 +164,10 @@ pub enum Why {
     NotBack,
     Others,
     Asks,
+    /// A new file has the name of what another document was made of, and may be no part of it.
+    Alike,
+    /// The document of a new file was told of by another computer, and is not here yet.
+    Arriving,
     /// A program would run part of it as it reads it, and the person has to see which.
     Runs,
     Both,

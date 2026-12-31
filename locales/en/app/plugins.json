@@ -1281,6 +1281,7 @@
   "yesTold": "This document waits for your yes to go out to “{{name}}”",
   "yesToldIn": "“{{name}}” changed and waits for your yes to come into this document",
   "yesVeiled": "Passwords and keys are covered. Show them to be able to say yes.",
+  "yesWhyAlike": "A document was made before from a file with this name, and it is somewhere else now. A yes makes a new one and leaves that one as it is.",
   "yesWhyAsks": "{{name}} asks you each time before it writes this file.",
   "yesWhyAsksIn": "{{name}} asks you each time before it brings in what changes in the file.",
   "yesWhyAsksNew": "{{name}} asks you each time before it brings in a new file.",

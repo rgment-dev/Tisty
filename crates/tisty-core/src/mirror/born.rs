@@ -124,6 +124,8 @@ enum Fresh {
     New(Newborn),
     /// Some computer made a document of it once, and the person took it away.
     Removed,
+    /// Its document was said to be of it by another computer, and is still to arrive here.
+    Arriving(DocId),
     /// Its name is not for this union, or it has its document.
     Not,
 }
@@ -135,6 +137,8 @@ struct Newborn {
     form: Form,
     /// What its document says before any word of the file.
     opens: String,
+    /// The document that had its name before is still here, and is in another file or in none.
+    alike: bool,
 }
 
 impl Bearing<'_> {
@@ -206,18 +210,25 @@ impl Bearing<'_> {
             return 0;
         }
         let away = self.away();
+        // These say already why they have no file, which may be any of the new ones.
+        let lost = laid.held.iter().filter(|one| one.mirror == self.mirror);
+        let lost: BTreeSet<DocId> = lost
+            .filter(|one| one.at.is_none())
+            .filter_map(|one| one.doc.as_ref()?.to_string().parse().ok())
+            .collect();
         let mut let_go = 0;
         for at in new {
             if let Some(thrown) = away.get(&one_name(&at)) {
                 let_go += usize::from(*thrown);
                 continue;
             }
-            match self.fresh(at) {
+            match self.fresh(&at, &lost) {
                 Fresh::New(one) => match self.one(one, plain) {
                     Ok(due) => laid.due.push(due),
                     Err(held) => laid.held.push(*held),
                 },
                 Fresh::Removed => let_go += 1,
+                Fresh::Arriving(id) => laid.held.push(self.waits(id, at, Why::Arriving)),
                 Fresh::Not => {}
             }
         }
@@ -257,53 +268,74 @@ impl Bearing<'_> {
         files.collect()
     }
 
-    fn fresh(&self, at: PathBuf) -> Fresh {
-        self.newborn(at).unwrap_or(Fresh::Not)
+    fn waits(&self, id: DocId, at: PathBuf, why: Why) -> Held {
+        Held {
+            doc: Some(id.into()),
+            at: Some(at),
+            ..held(&self.mirror, Some(&self.target.place), why)
+        }
     }
 
-    fn newborn(&self, at: PathBuf) -> Option<Fresh> {
-        let inside = filed::inside(&self.root, &at)?;
+    fn fresh(&self, at: &Path, lost: &BTreeSet<DocId>) -> Fresh {
+        self.newborn(at, lost).unwrap_or(Fresh::Not)
+    }
+
+    fn newborn(&self, at: &Path, lost: &BTreeSet<DocId>) -> Option<Fresh> {
+        let inside = filed::inside(&self.root, at)?;
         let parts = self.pattern.caught(&inside)?.into_iter();
         let parts = parts.map(|(name, value)| (name.to_owned(), value.to_owned()));
         let parts: BTreeMap<String, String> = parts.collect();
-        (self.here.lets)(self.set.whose, &self.target.place, &at, BACK).ok()?;
+        (self.here.lets)(self.set.whose, &self.target.place, at, BACK).ok()?;
         let state = self.here.state;
-        let born = |computer: &DeviceId| born_of(&self.from, &computer.0, &inside, None);
-        let id = born(self.here.computer);
         let went = filed::went(state, self.set.whose, &self.from, &inside);
-        let been: Vec<DocId> = [id]
-            .into_iter()
-            .chain(state.devices.iter().map(born))
-            .chain(went.iter().copied())
-            .collect();
-        if been.iter().any(|id| state.docs.contains_key(id)) {
-            return None;
-        }
-        if been.into_iter().any(|id| self.removed(id)) {
+        let (id, mut been) = self.unused(&inside);
+        been.extend(went);
+        if been.iter().any(|id| self.removed(*id)) {
             return Some(Fresh::Removed);
         }
-        // Its document is still to arrive here.
-        if !went.is_empty() {
+        let kept = |id: &DocId| state.docs.get(id);
+        if let Some(id) = been.iter().find(|id| kept(id).is_none()) {
+            return Some(Fresh::Arriving(*id));
+        }
+        let shut =
+            |id: &DocId| lost.contains(id) || kept(id).is_some_and(|one| state.held_away(one));
+        if been.iter().any(shut) {
             return None;
         }
         let form = self.target.form.of(Path::new(&inside));
-        let opens = opens(&self.union.of, &form, &parts, &at)?;
+        let opens = opens(&self.union.of, &form, &parts, at)?;
         Some(Fresh::New(Newborn {
             id,
-            at,
+            at: at.to_owned(),
             form,
             opens,
+            alike: !been.is_empty(),
         }))
     }
 
+    /// The first name that no document made here of that file took, and those that did on any computer.
+    fn unused(&self, inside: &str) -> (DocId, Vec<DocId>) {
+        let state = self.here.state;
+        let known = |id: &DocId| state.docs.contains_key(id) || self.removed(*id);
+        let mut been = Vec::new();
+        let mut again: Option<usize> = None;
+        loop {
+            let key = again.map(|nth| nth.to_string());
+            let born =
+                |computer: &DeviceId| born_of(&self.from, &computer.0, inside, key.as_deref());
+            let id = born(self.here.computer);
+            let all = state.devices.iter().map(born).chain([id]);
+            let before = been.len();
+            been.extend(all.filter(known));
+            if been.len() == before {
+                return (id, been);
+            }
+            again = Some(again.unwrap_or_default() + 1);
+        }
+    }
+
     fn one(&self, one: Newborn, plain: bool) -> Result<Due, Box<Held>> {
-        let waits = |why| {
-            Box::new(Held {
-                doc: Some(one.id.into()),
-                at: Some(one.at.clone()),
-                ..held(&self.mirror, Some(&self.target.place), why)
-            })
-        };
+        let waits = |why| Box::new(self.waits(one.id, one.at.clone(), why));
         let seal = self.here.outside;
         let Some(seal) = seal.seal(format!("{}\0{}", self.from, one_name(&one.at))) else {
             return Err(waits(Why::Failed));
@@ -328,7 +360,10 @@ impl Bearing<'_> {
             form: one.form,
             ways: BACK,
             short: Ways::default(),
-            asks: self.union.asks,
+            asks: Ways {
+                back: self.union.asks.back || one.alike,
+                ..self.union.asks
+            },
             others: false,
             elsewhere: false,
             first: false,
@@ -340,6 +375,7 @@ impl Bearing<'_> {
             comes: Some(Coming {
                 seal,
                 new: true,
+                alike: one.alike,
                 goes_back: Some(print),
             }),
             shaped: None,

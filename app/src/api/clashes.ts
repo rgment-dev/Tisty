@@ -54,7 +54,7 @@ export interface YesShown {
   readonly title: string;
   readonly asks: "out" | "in";
   readonly files: readonly { readonly place: string; readonly file: string }[];
-  readonly whys: readonly ("others" | "elsewhere" | "first" | "runs" | "file" | "asks")[];
+  readonly whys: readonly ("others" | "elsewhere" | "first" | "runs" | "file" | "alike" | "asks")[];
   readonly runs: readonly YesRun[];
   /** Which of the lines compared a program would run. */
   readonly marks: readonly number[];
