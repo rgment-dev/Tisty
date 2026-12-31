@@ -142,6 +142,8 @@ pub fn call(
     stopped: &dyn Fn() -> bool,
 ) -> Result<Written, Fault> {
     admitted(record, method)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_bridge::promised::taken(record, method, args)?;
     caught_up(session)?;
     let said = Asked {
         #[cfg(tisty_flag = "plugin_api_next")]

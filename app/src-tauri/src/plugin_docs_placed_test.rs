@@ -195,14 +195,15 @@ fn trying_a_new_document_makes_none_tells_nobody_and_keeps_its_refusals() {
 
 #[test]
 fn a_plugin_made_for_the_first_minor_is_refused_what_a_new_document_takes_now() {
+    let room = room();
+    let made = |who: &Installed, args: Value| does(&room, who, Method::DocsCreate, args);
     for name in ["leaveTaken", "try"] {
         let mut args = json!({"text": "# New"});
         args[name] = json!(true);
-        let taken =
-            |who: &Installed| crate::plugin_bridge::promised::taken(who, Method::DocsCreate, &args);
-        assert_eq!(taken(&scribe()), Err(Fault::invalid(name)));
-        assert_eq!(taken(&next(scribe())), Ok(()));
+        assert_eq!(why(made(&scribe(), args.clone())), invalid(name));
+        made(&next(scribe()), args).unwrap();
     }
+    made(&scribe(), json!({"text": "# New"})).unwrap();
 }
 
 #[test]
