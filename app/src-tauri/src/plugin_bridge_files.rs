@@ -12,11 +12,11 @@ use tisty_plugin::calls::links::{FileFacts, LinksGetFile, LinksGetPreview, Previ
 use tisty_plugin::calls::{Fault, json, read};
 use tisty_plugin::record::Installed;
 
-use super::lacks::Doors;
 use super::{Refused, admitted};
 use crate::answers::sharing::turned;
 use crate::finding::{changed_at, where_it_lies};
 use crate::plugins::door::sight::sight;
+use crate::plugins::kept::os_folders::Doors;
 use crate::{Session, held};
 
 pub const THUMB_LONGEST: u32 = 640;

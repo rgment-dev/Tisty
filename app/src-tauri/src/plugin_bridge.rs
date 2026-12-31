@@ -21,6 +21,7 @@ use crate::plugin_letting;
 use crate::plugins::door::sight::Sight;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::caught_up;
+use crate::plugins::kept::os_folders::Doors;
 use crate::plugins::kept::why;
 use crate::plugins::running::capture::Captures;
 use crate::{Session, held};
@@ -88,6 +89,7 @@ pub(crate) mod words;
 use words::Words;
 pub use words::{class_kept, own_kinds};
 
+pub use crate::plugins::kept::os_folders::FolderKept;
 pub(crate) use agents::undone;
 pub use asked::{Approval, linked_approved, only_own};
 pub use calls::{Calls, Ticket};
@@ -95,8 +97,8 @@ pub use calls::{Calls, Ticket};
 pub use calls::{MOST_EARLY, MOST_RUNNING};
 #[cfg(any(test, tisty_flag = "plugin_api_next"))]
 pub use calls::{patience, until_free};
-use lacks::{Doors, Lacks};
-pub use lacks::{FolderKept, folders_kept, folders_of, knocked};
+use lacks::Lacks;
+pub use lacks::{folders_kept, folders_of, knocked};
 pub(crate) use led::linked_to;
 #[allow(unused_imports, reason = "Windows brings a press back by an address")]
 pub use notices::pressed as notice_pressed;

@@ -2,7 +2,7 @@ use std::cell::Cell;
 
 use super::*;
 use crate::making_links::link;
-use crate::plugin_bridge::lacks::testing::{barring, in_tisty, open};
+use crate::plugins::kept::os_folders::testing::{barring, in_tisty, open};
 use tisty_platform::{Current, Facts};
 use tisty_plugin::targets::Case;
 

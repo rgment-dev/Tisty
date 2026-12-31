@@ -11,6 +11,7 @@ pub(crate) mod found;
 pub(crate) mod given_sites;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod history_kept;
+pub(crate) mod os_folders;
 pub(crate) mod own;
 pub(crate) mod own_folders;
 #[cfg(tisty_flag = "plugin_api_next")]

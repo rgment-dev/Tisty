@@ -14,12 +14,13 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::targets::{self, Bases};
 
 use super::Refused;
-use super::lacks::{self, Doors};
+use super::lacks;
 use super::led::{self, Book};
 use super::linked::{linked_on_the_way, with_bases_here};
 use super::words::Words;
 use crate::answers::agent_changes;
 use crate::answers::agents_sync::{Line, compared, too_long};
+use crate::plugins::kept::os_folders::Doors;
 
 /// What a plugin asks for, of one file. Never the bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
