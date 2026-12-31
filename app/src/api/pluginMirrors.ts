@@ -72,6 +72,8 @@ export interface MirrorShown {
   readonly way: MirrorWay;
   readonly asks: { readonly out: boolean; readonly back: boolean };
   readonly first: boolean;
+  /** Its plugin writes the files in a form of its own, and not as the documents say. */
+  readonly shaped: boolean;
   readonly of: MirrorOf;
   readonly docs: number;
   readonly files: number;

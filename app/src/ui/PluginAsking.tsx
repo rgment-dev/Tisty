@@ -515,7 +515,10 @@ function Asked({ question }: { question: Question }) {
 export default function PluginAsking() {
   const question = useQuestion();
   // What a plugin would send comes first: it covers this one, and this one never covers it.
-  useRestInert(question !== null, "[data-plugin-asking], [data-plugin-sending]");
+  useRestInert(
+    question !== null,
+    "[data-plugin-asking], [data-plugin-sending], [data-plugin-passing]",
+  );
   useNoOnClosing(question);
   useChromeOver(question !== null, "asking");
   if (!question) return null;

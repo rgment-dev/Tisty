@@ -102,6 +102,12 @@ pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
     gone
 }
 
+/// The names of those sites. With a list nobody can read there is none to name.
+pub fn sites(private: &Path, id: &str) -> Vec<String> {
+    let all = read(private, id).unwrap_or_default();
+    all.into_iter().map(|one| one.site).collect()
+}
+
 pub fn site_of(address: &Url) -> String {
     address.origin().ascii_serialization()
 }

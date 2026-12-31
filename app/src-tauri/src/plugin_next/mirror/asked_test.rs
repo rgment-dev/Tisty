@@ -143,7 +143,6 @@ fn a_target_says_what_it_takes_and_which_documents_go_there() {
 #[test]
 fn what_tisty_does_not_do_yet_is_never_taken_in_part() {
     let of = |at: &str, value| but(at, value).unwrap_err().why;
-    assert_eq!(of("/shaped", json!(true)), Refused::Unfit);
     assert_eq!(of("/cut", json!({ "lines": true })), Refused::Invalid);
     assert_eq!(of("/from/joined", json!(true)), Refused::Unfit);
     let part = json!([{ "place": "a", "part": { "kind": "key", "at": "a.b" } }]);
@@ -159,6 +158,49 @@ fn what_tisty_does_not_do_yet_is_never_taken_in_part() {
     let mut nowhere = plain();
     nowhere.as_object_mut().unwrap().remove("to");
     assert_eq!(asks(nowhere).unwrap_err().why, Refused::Invalid);
+}
+
+#[test]
+fn its_plugin_turns_the_files_and_says_where_a_long_one_is_cut() {
+    let with = |cut: Value| {
+        let mut said = plain();
+        said["shaped"] = json!(true);
+        if !cut.is_null() {
+            said["cut"] = cut;
+        }
+        asks(said).map(|one| one.shaped)
+    };
+    assert_eq!(asks(plain()).unwrap().shaped, None);
+    assert_eq!(with(Value::Null).unwrap(), Some(Cut::Nowhere));
+    assert_eq!(with(json!({ "lines": true })).unwrap(), Some(Cut::Lines));
+    let at = Some(Cut::At("---".into()));
+    assert_eq!(with(json!({ "separator": "---" })).unwrap(), at);
+    for odd in [
+        json!({ "lines": false }),
+        json!({ "separator": " " }),
+        json!({ "separator": "a\nb" }),
+    ] {
+        assert_eq!(
+            with(odd.clone()).unwrap_err().why,
+            Refused::Invalid,
+            "{odd}"
+        );
+    }
+    let mut outside = json!({ "from": { "things": [{ "place": "chats" }] }, "way": "in" });
+    outside["shaped"] = json!(true);
+    outside["cut"] = json!({ "lines": true });
+    let of = asks(outside).unwrap();
+    assert!(of.comes && of.shaped == Some(Cut::Lines));
+    for way in ["out", "in"] {
+        let mut asking = plain();
+        asking["shaped"] = json!(true);
+        asking["asks"] = json!({ way: true });
+        assert_eq!(asks(asking).unwrap_err().why, Refused::Unfit);
+    }
+    let mut headed = plain();
+    headed["shaped"] = json!(true);
+    headed["to"] = json!([{ "place": "a", "head": "x\n" }]);
+    assert_eq!(asks(headed).unwrap_err().why, Refused::Invalid);
 }
 
 #[test]

@@ -325,11 +325,11 @@ export type MirrorState =
   | "changed-outside"
   /** Both sides changed. */
   | "changed-both"
-  /** The file is not there. */
+  /** The file is not there, or its folder lost all it had. */
   | "missing"
   /** One side was left with no words, and Tisty does not empty the other. */
   | "blank"
-  /** Another document goes to the same file, and the person has not chosen which. */
+  /** Another document goes to the same file, so neither is written. */
   | "shared"
   /** Its document goes to another file now, or left the mirror, and this one stayed. */
   | "behind"
@@ -456,6 +456,8 @@ export interface Shaped {
   /**
    * Each one, in order. Those with the same key are put together. Into a file, one alone, with no
    * key and no fields.
+Empty when the piece has nothing to bring. A file with none in any piece
+   * waits.
    */
   readonly items: readonly ShapedOne[];
 }

@@ -90,7 +90,7 @@ export const SENT_WITHIN_MS = 9_000;
 
 const LOOKS_AGAIN_MS = 1_000;
 
-const shown = <T>(asked: Promise<T>, waiting: Waiting): Promise<T> => {
+export const shown = <T>(asked: Promise<T>, waiting: Waiting): Promise<T> => {
   const late = setTimeout(() => void waiting(asked).catch(() => undefined), SENT_WITHIN_MS);
   return asked.finally(() => clearTimeout(late));
 };

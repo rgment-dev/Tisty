@@ -387,14 +387,16 @@ export interface TistyMethods
    * A file of a place needs files.read, or files.pick when it was chosen for once; one kept inside
    * Tisty needs files.attached for a preview and files.attached-content for the rest, and is hidden
    * with anything that uses it and the person hid from plugins. Passwords and keys come covered,
-   * and veiled counts them: with secrets.pass, the person is asked what to do with them. It covers
-   * what it knows, and a password made of common words may still show. The name of a file kept
-   * inside Tisty holds a short print of all it says, so a very weak password that is the only thing
-   * covered could be guessed from it. The print tells whether that file changed on this computer,
-   * and serves for nothing else. Bytes that read as text come covered too, and a file that mixes
-   * two ways to write letters is refused when one of them would uncover something. Permission
-   * `files.pick` (medium) or `files.attached` (medium) or `files.read` (risky) or
-   * `files.attached-content` (risky). Part of it needs `secrets.pass` (critical) too. Since 1.1.
+   * and veiled counts them. With secrets.pass the person is asked, however long they take, whether
+   * they come covered, are left out or come as they are, and what they say holds until the file
+   * changes: once they come as they are, veiled no longer counts them. It covers what it knows, and
+   * a password made of common words may still show. The name of a file kept inside Tisty holds a
+   * short print of all it says, so a very weak password that is the only thing covered could be
+   * guessed from it. The print tells whether that file changed on this computer, and serves for
+   * nothing else. Bytes that read as text come covered too, and a file that mixes two ways to write
+   * letters is refused when one of them would uncover something. Permission `files.pick` (medium)
+   * or `files.attached` (medium) or `files.read` (risky) or `files.attached-content` (risky). Part
+   * of it needs `secrets.pass` (critical) too. Since 1.1.
    */
   "files.read": { args: FilesReadArgs; value: FileRead };
   /**
@@ -467,8 +469,7 @@ export interface TistyMethods
   /**
    * Reads what a document or a file of a place said in one of its versions. It needs what reading
    * it needs. Passwords and keys come covered. Permission `history.read` (risky). Part of it needs
-   * `docs.read` (minimal) and `files.read` (risky) and `mirror.in` (risky) and `secrets.pass`
-   * (critical) too. Since 1.1.
+   * `docs.read` (minimal) and `files.read` (risky) and `mirror.in` (risky) too. Since 1.1.
    */
   "history.get": { args: HistoryGetArgs; value: ThingRead };
   /**
@@ -478,7 +479,7 @@ export interface TistyMethods
    * but loose words are compared with their passwords and keys covered, so one that changed is not
    * told. No permission. Part of it needs `history.read` (risky) and `docs.read` (minimal) and
    * `files.read` (risky) and `mirror.in` (risky) and `reviews.propose` (minimal) and `reviews.read`
-   * (medium) and `secrets.pass` (critical) too. Since 1.1.
+   * (medium) too. Since 1.1.
    */
   "history.compare": { args: HistoryCompareArgs; value: Compared };
   /**
@@ -515,8 +516,7 @@ export interface TistyMethods
    * runs and its settings. Tisty tells those by where each file ends up, every time it writes. It
    * cannot know them all, so the question always shows the files. Permission `mirror.in` (risky) or
    * `mirror.out` (critical) or `mirror.obeyed` (critical) or `mirror.runnable` (critical). Part of
-   * it needs `secrets.pass` (critical) and `docs.read` (minimal) and `files.read` (risky) too.
-   * Since 1.1.
+   * it needs `docs.read` (minimal) and `files.read` (risky) too. Since 1.1.
    */
   "mirror.set": { args: MirrorSetArgs; value: MirrorsSet };
   /**
@@ -524,10 +524,9 @@ export interface TistyMethods
    * worst of its files, why, and what can be done, in the person's language. How a file stands,
    * when it changed and what was left behind are told only where the plugin has mirror.in or
    * files.read. A mirror with nothing to keep is told too, on its own. When two documents go to one
-   * file, neither is written until the person chooses, with reviews.open, and their choice is kept
-   * on that computer. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
-   * (critical) or `mirror.runnable` (critical). Part of it needs `docs.read` (minimal) and
-   * `files.read` (risky) too. Since 1.1.
+   * file, neither is written. Permission `mirror.in` (risky) or `mirror.out` (critical) or
+   * `mirror.obeyed` (critical) or `mirror.runnable` (critical). Part of it needs `docs.read`
+   * (minimal) and `files.read` (risky) too. Since 1.1.
    */
   "mirror.list": { args: MirrorListArgs; value: ListOfMirrorCard };
   /**
@@ -699,8 +698,11 @@ export interface TistyMethods
   "talks.send": { args: TalksSendArgs; value: Opened };
   /**
    * Reads what was said in a conversation, in pieces that do not depend on the agent. With
-   * live.watch it comes as the agent answers. Passwords and keys come covered without secrets.pass.
-   * Permission `talks.open` (critical). Part of it needs `secrets.pass` (critical) too. Since 1.1.
+   * live.watch it comes as the agent answers. Passwords and keys come covered, and veiled counts
+   * them. With secrets.pass the person is asked, however long they take, about the pieces that are
+   * over: those they leave out come as ••••••••. Watched, nobody is asked and what the person let
+   * through by itself is covered. Permission `talks.open` (critical). Part of it needs
+   * `secrets.pass` (critical) too. Since 1.1.
    */
   "talks.get": { args: TalksGetArgs; value: TalkRead };
   /**
@@ -881,10 +883,10 @@ export interface TistyMethods
   "card.copyPath": { args: CardCopyPathArgs; value: null };
   /**
    * Opens Tisty's own menu of one place: of the document, to pause or resume it, or of the plugin,
-   * to copy its path or show it in its folder. It opens once for a click or a key in the card,
-   * within a second, and never out of the card. Tisty draws it, names the place and does what the
-   * person chooses. It answers the same whatever they choose, or if there is nothing to choose
-   * there. Permission `ui.cards` (minimal). Since 1.0.
+   * to copy its path, show it in its folder or pause what its mirrors take there. It opens once for
+   * a click or a key in the card, within a second, and never out of the card. Tisty draws it, names
+   * the place and does what the person chooses. It answers the same whatever they choose, or if
+   * there is nothing to choose there. Permission `ui.cards` (minimal). Since 1.0.
    */
   "card.openMenu": { args: CardOpenMenuArgs; value: null };
   /**
@@ -893,10 +895,11 @@ export interface TistyMethods
    * own: to any other, the answer is the redirect itself, with its location. A GET or a HEAD that
    * gets no whole answer goes again by itself, twice at most and within the same time. Anything
    * else goes once, and may have reached the host though it fails, so think before sending it
-   * again. A file goes as files.read would give its bytes, with passwords and keys covered. Once a
-   * plugin has talked with an agent, the person sees each request whole and lets it out, and so
-   * with each place it is sent on to, however long they take, and none goes again by itself. A no
-   * to one of those leaves the redirect as the answer, since the request before it did go.
+   * again. A file goes as files.read would give its bytes, with passwords and keys always covered,
+   * even those the person let the plugin read as they are. One they said to leave out is refused.
+   * Once a plugin has talked with an agent, the person sees each request whole and lets it out, and
+   * so with each place it is sent on to, however long they take, and none goes again by itself. A
+   * no to one of those leaves the redirect as the answer, since the request before it did go.
    * Permission `network.fetch` (risky) or `network.site` (risky) or `network.local` (risky) or
    * `network.signIn` (risky). Since 1.0.
    */

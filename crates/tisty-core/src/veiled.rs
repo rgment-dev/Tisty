@@ -2,11 +2,13 @@
 //! is told apart from any other on every computer, and nothing of the secret can be worked out from it.
 
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+
+use crate::veil_key::VeilKey;
 
 mod commands;
 mod links;
@@ -37,6 +39,7 @@ const LETTERS: &[u8; 32] = b"0123456789abcdefghjkmnpqrstvwxyz";
 pub struct Seal {
     key: [u8; 32],
     about: String,
+    hides: bool,
 }
 
 // Its key is never told, nor written where somebody looks for what broke.
@@ -51,7 +54,20 @@ impl Seal {
         Self {
             key,
             about: about.into(),
+            hides: true,
         }
+    }
+
+    /// Hides nothing: only for what the person said may go as it is.
+    pub fn open() -> Self {
+        Self {
+            hides: false,
+            ..Self::new([0; 32], "")
+        }
+    }
+
+    pub fn hides(&self) -> bool {
+        self.hides
     }
 
     /// A print to go on with, which says nothing to whoever has not the key.
@@ -189,6 +205,20 @@ pub struct Veiled {
 /// The text with each secret under a mark.
 pub fn veiled(text: &str, hides: Hides, seal: &Seal) -> Veiled {
     Veiler::new(hides, seal.clone()).part(text)
+}
+
+/// Each secret of a text by a name only this computer gives it: the same while it says the same in that very thing, and
+/// nobody learns from it what it says.
+pub fn prints(text: &str, hides: Hides, key: &VeilKey, about: &str) -> BTreeSet<String> {
+    let mut veiler = Veiler {
+        said: Some(Vec::new()),
+        ..Veiler::new(hides, Seal::new([0; 32], ""))
+    };
+    veiler.part(text);
+    let said = veiler.said.unwrap_or_default();
+    said.iter()
+        .map(|one| key.print(about, one.as_bytes()))
+        .collect()
 }
 
 /// Each line that holds some of a secret, with what is shown in its place: how it is called where it begins, and only
@@ -343,6 +373,8 @@ pub struct Veiler {
     given: usize,
     line: usize,
     holds: Vec<usize>,
+    /// What each one says, for whoever has to tell one from another.
+    said: Option<Vec<String>>,
 }
 
 /// Where a text can be taken up later as if all before had been read: how many marks it gave, and in how many lines.
@@ -376,6 +408,7 @@ impl Veiler {
             given: rest.given,
             line: rest.line,
             holds: Vec::new(),
+            said: None,
         }
     }
 
@@ -415,6 +448,12 @@ impl Veiler {
 
     /// The next lines, whole ones: a secret cut in the middle of a line would not read as one.
     pub fn part(&mut self, lines: &str) -> Veiled {
+        if !self.seal.hides {
+            return Veiled {
+                text: lines.to_owned(),
+                found: Vec::new(),
+            };
+        }
         let mut said = Veiled {
             text: String::with_capacity(lines.len()),
             found: Vec::new(),
@@ -501,6 +540,15 @@ impl Veiler {
         for one in hidden {
             said.text.push_str(&body[from..one.at.start]);
             from = one.at.end;
+            if let Some(all) = &mut self.said {
+                match all.last_mut().filter(|_| one.more) {
+                    Some(last) => last.push('\n'),
+                    None => all.push(String::new()),
+                }
+                if let Some(last) = all.last_mut() {
+                    last.push_str(&body[one.at.clone()]);
+                }
+            }
             if one.more {
                 continue;
             }

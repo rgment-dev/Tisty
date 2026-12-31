@@ -23,6 +23,7 @@ use crate::plugin_bridge::{
 mod asked;
 pub mod clashes;
 mod dropping;
+pub mod forming;
 pub mod found;
 pub mod here;
 pub mod in_settings;

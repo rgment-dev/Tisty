@@ -15,7 +15,7 @@ import { pluginCall } from "../api/plugins";
 import { adopt } from "../locales";
 import { changedSaid, mediaSaid, sizeSaid } from "../plugins/filesSaid";
 import { handOf } from "../plugins/gesture";
-import { called } from "../plugins/methods";
+import { called, SENT_WITHIN_MS } from "../plugins/methods";
 import { FILES_READ, files } from "../plugins/next/files";
 import type { FileCard } from "../plugins/next/types";
 
@@ -76,12 +76,53 @@ describe("a file a plugin reads", () => {
     const said = { content: { form: "text", text: "hello" }, veiled: 0 };
     call.mockResolvedValue(said);
     expect(await read.run({ of: { place: "notes" }, form: "text" })).toEqual(said);
-    expect(read.within).toBeGreaterThanOrEqual(600_000);
+    expect(read.within).toBe(600_000);
     expect(read.longestAnswer).toBeGreaterThan(30_000_000);
     expect(read).toMatchObject({
       waits: true,
       permission: "files.pick",
       beside: ["files.attached", "files.read", "files.attached-content"],
     });
+  });
+
+  it("says which page reads it, and is waited for while the person is asked about a password in it", async () => {
+    vi.useFakeTimers();
+    const page = () => call.mock.lastCall?.[5];
+    const held = vi.fn(async (asked: Promise<unknown>) => asked);
+    const said = { content: { form: "text", text: "hello" }, veiled: 1 };
+    let answer: (said: unknown) => void = () => undefined;
+    call.mockImplementation(() => new Promise((done) => (answer = done)));
+    const passes = files(
+      { ...plugin, granted: ["files.read", "secrets.pass"] },
+      handOf(() => false),
+      () => true,
+    )[FILES_READ];
+    expect(passes).toMatchObject({ patient: true });
+    const asked = { of: { place: "notes" }, form: "text" };
+    const alone = read.run(asked, undefined, held as never);
+    await vi.advanceTimersByTimeAsync(SENT_WITHIN_MS);
+    expect(held).not.toHaveBeenCalled();
+    answer(said);
+    await alone;
+    const reading = passes.run(asked, undefined, held as never);
+    await vi.advanceTimersByTimeAsync(SENT_WITHIN_MS);
+    expect(held).toHaveBeenCalledOnce();
+    answer(said);
+    expect(await reading).toEqual(said);
+    vi.useRealTimers();
+
+    call.mockReset().mockResolvedValue(said);
+    await read.run({ of: { place: "notes" }, form: "text" });
+    const mine = page();
+    await read.run({ of: { place: "notes" }, form: "text" });
+    expect(page()).toBe(mine);
+    const another = files(
+      plugin,
+      handOf(() => false),
+      () => true,
+    )[FILES_READ];
+    await another.run({ of: { place: "notes" }, form: "text" });
+    expect(page()).toBeTruthy();
+    expect(page()).not.toBe(mine);
   });
 });

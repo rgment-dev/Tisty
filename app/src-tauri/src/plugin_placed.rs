@@ -206,6 +206,7 @@ fn changed<T>(
 /// A removed plugin takes with it what the person chose for it, and their yes to what it kept there: another one with its
 /// id finds nothing.
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
+    crate::plugin_passing::kept::forget(private, id)?;
     ungranted(private, id, None)?;
     let _one = locked(&WRITING);
     TURNS.fetch_add(1, Ordering::AcqRel);
@@ -611,6 +612,12 @@ fn all_of(
 ) -> Result<(Places, Places), Refused> {
     let once = app.state::<Placing>().for_once(id, window);
     Ok((read(private, id)?, once))
+}
+
+/// Whether the plugin keeps that place, and has it for more than this once.
+pub fn stays(app: &tauri::AppHandle, id: &str, place: &str) -> bool {
+    let (private, _) = session_of(app);
+    read(&private, id).is_ok_and(|all| all.get(place).is_some())
 }
 
 /// What places.ask looks up before the person is shown anything. The window asks them, and says what they chose.
@@ -1158,6 +1165,10 @@ pub fn plugin_placed_forget(app: tauri::AppHandle, id: String, place: String) ->
     taken_away(&private, &id, &place).map_err(|_| Refusal::of("unwritable"))?;
     crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Look);
     live::moved(&app, PLACES, Some(&id));
+    // What was said of the passwords in it goes with it.
+    let place = crate::plugin_files::source_of(&place);
+    crate::plugin_passing::kept::let_go(&private, &id, &place, None)
+        .map_err(|_| Refusal::of("unwritable"))?;
     crate::plugin_next::scripts::places_changed(&app, &id)
 }
 
