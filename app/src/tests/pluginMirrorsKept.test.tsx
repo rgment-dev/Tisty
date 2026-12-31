@@ -15,6 +15,8 @@ const ipc = vi.hoisted(() => ({
   heard: new Map<string, Set<() => void>>(),
   shown: {} as Record<string, unknown>,
   let: [] as string[],
+  keys: [] as string[],
+  says: true,
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -23,6 +25,10 @@ vi.mock("@tauri-apps/api/core", () => ({
       return ipc.shown[review]
         ? Promise.resolve(ipc.shown[review])
         : Promise.reject({ code: "clashGone" });
+    if (cmd === "mirror_keys_ask") {
+      ipc.keys.push(review);
+      return Promise.resolve(ipc.says);
+    }
     if (cmd === "waiting_let") {
       ipc.let.push(review);
       return Promise.resolve();
@@ -266,6 +272,28 @@ describe("the folders a plugin keeps up to date, in its settings", () => {
         for (const then of ipc.heard.get("pluginMirrors") ?? []) then();
       });
       await waitFor(() => expect(asked()).toContain("Oslo"));
+    });
+
+    it("goes on after the passwords the person decides on, and stops at the ones they close", async () => {
+      ipc.shown = {
+        "o-1": { review: "o-1", asks: "keys" },
+        "o-3": shownYes({ review: "o-3", title: "Oslo" }),
+      };
+      await shown(waiting("o-1", "o-2", "o-3"));
+      ipc.says = false;
+      await press(files(3).replace("3 de 3 archivos: ", ""));
+      expect(ipc.keys).toEqual(["o-1"]);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+      cleanup();
+      ipc.says = true;
+      await shown(waiting("o-1", "o-2", "o-3"));
+      await press(files(3).replace("3 de 3 archivos: ", ""));
+      await waitFor(() => expect(asked()).toContain("Oslo"));
+      cleanup();
+      await shown(waiting("o-1", "o-2"));
+      await press(files(2));
+      expect(screen.queryByRole("alert")).toBeNull();
     });
 
     it("begins the next time with the one not seen yet", async () => {

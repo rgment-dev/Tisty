@@ -300,6 +300,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::mirror::yeses::waiting_let,
         #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::mirror::keys::mirror_keys_ask,
+        #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugins::running::placed::plugin_placed,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugins::running::placed::plugin_placed_at,

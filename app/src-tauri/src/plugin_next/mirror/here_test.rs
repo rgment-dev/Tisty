@@ -264,13 +264,17 @@ impl Room {
     }
 
     pub fn titles(&self, file: &str, title: &str) {
+        self.types(file, &format!("# {title}\n"));
+    }
+
+    /// The person writes that in it.
+    pub fn types(&self, file: &str, body: &str) {
         let id = self.known(file);
         let mut now = held(&self.session);
-        let body = format!("# {title}\n");
         let at = tisty_core::docs::resolve(&now.paths.docs(), file).unwrap();
-        std::fs::write(at, &body).unwrap();
+        std::fs::write(at, body).unwrap();
         now.store.words_from(Some(Whence::by(Way::Typed)));
-        let d = Said::of(&body);
+        let d = Said::of(body);
         now.commit(Op::DocSaid { id, d }).unwrap();
     }
 

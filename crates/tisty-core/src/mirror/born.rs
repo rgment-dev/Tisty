@@ -393,6 +393,7 @@ impl Bearing<'_> {
             plain,
             paused: self.book.paused(&self.mirror, &doc, &self.target.place),
             partly: false,
+            keys: self.here.keys.clone(),
             part: None,
             comes: Some(Coming {
                 seal,

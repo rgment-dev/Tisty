@@ -4,10 +4,11 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use tisty_core::Paths;
 use tisty_core::State;
-use tisty_core::api::syncing::mirror::{self, Book, Laid, Place, Ways, Why, unsigned};
+use tisty_core::api::syncing::mirror::{self, Book, KeysSaid, Laid, Place, Ways, Why, unsigned};
 use tisty_core::event::{DeviceId, Whose};
 use tisty_core::model::{FolderId, Kept};
 use tisty_plugin::bridge::{holds, unlocks};
@@ -17,6 +18,7 @@ use tisty_plugin::placed::{Placed, ends_in};
 use tisty_plugin::record::Installed;
 
 use super::found::Found;
+use super::keys::KeysOut;
 use super::{asked, folder_seen, reached_when};
 use crate::plugin_next::store;
 use crate::plugins::kept::placed::standing::{self, Here as Computer};
@@ -45,6 +47,7 @@ pub struct Ground<'a> {
     places: BTreeMap<(Whose, String), Result<Lent, Why>>,
     /// Which folders are Tisty's own or keep passwords. A mirror asks it of each of its files.
     barred: RefCell<BTreeMap<PathBuf, bool>>,
+    keys: Rc<KeysOut>,
 }
 
 /// The places the mirrors name, and whose.
@@ -80,13 +83,19 @@ impl<'a> Ground<'a> {
             };
             ((by, place), lent)
         };
-        let places = named.into_iter().map(look).collect();
+        let places: BTreeMap<_, _> = named.into_iter().map(look).collect();
+        let title = |(at, lent): (&(Whose, String), &Result<Lent, Why>)| {
+            let lent = lent.as_ref().ok()?;
+            Some((at.clone(), lent.title.clone()))
+        };
+        let titles = places.iter().filter_map(title).collect();
         Self {
             on,
             paths,
             plugins,
             places,
             barred: RefCell::default(),
+            keys: Rc::new(KeysOut::new(private, titles)),
         }
     }
 
@@ -96,6 +105,10 @@ impl<'a> Ground<'a> {
 
     pub fn private(&self) -> PathBuf {
         self.paths.private()
+    }
+
+    pub fn keys(&self) -> &KeysOut {
+        &self.keys
     }
 
     pub fn record(&self, by: &Whose) -> Option<&'a Installed> {
@@ -121,6 +134,7 @@ impl<'a> Ground<'a> {
             lets: &|by, place, at, ways| self.lets(by, place, at, ways),
             runs: &runs,
             outside: &found,
+            keys: KeysSaid(Some(self.keys.clone())),
         };
         mirror::due(&here, book)
     }

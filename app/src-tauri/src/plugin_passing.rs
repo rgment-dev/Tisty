@@ -542,10 +542,21 @@ pub fn kept_of(
     passing.on_disk(&private, &record.id, (Some(one), from), (&now, offered))
 }
 
+/// The same of what goes to a folder of the person's. Anything of theirs reads there, so nobody new ever does.
+pub fn said_going_out(private: &Path, id: &str, from: &Source, one: &Holding) -> Option<Word> {
+    let offered = Toward::Out.offers(false);
+    kept::said(private, id, from, Some(one), (&Readers::default(), offered))
+}
+
+#[cfg(test)]
+pub fn says_going_out(private: &Path, id: &str, from: &Source, one: Option<&Holding>, word: Word) {
+    let said = Kept::of(from, one, word, &Readers::default());
+    kept::keep(private, id, vec![said]).unwrap();
+}
+
 /// Asked from a window of Tisty's where the person decides, with no call of the plugin. What they say is kept of each of
 /// those, for the rounds that come after Tisty opens again. Past the ones listed, the rest is left out until the next
 /// review lists it, unless they said it of the whole place.
-#[allow(dead_code)]
 pub fn asked_in_a_review(
     app: &tauri::AppHandle,
     record: &Installed,
@@ -815,11 +826,16 @@ pub fn plugin_passing_forget(
     place: String,
     session: tauri::State<'_, Mutex<crate::Session>>,
 ) -> Answer<()> {
+    use crate::plugin_mirroring::{Wake, noted, wake};
     crate::plugins::running::setup::main_or_its_own(&window, &id)?;
     let private = crate::plugins::kept::given_sites::private_of(&session, &id)?;
     passing
         .let_go(&private, (&id, &place), Some(toward))
-        .map_err(|_| Refusal::of("unwritable"))
+        .map_err(|_| Refusal::of("unwritable"))?;
+    // What was to stay in for it waits to be asked again.
+    noted(window.app_handle());
+    wake(window.app_handle(), Wake::Look);
+    Ok(())
 }
 
 #[cfg(test)]

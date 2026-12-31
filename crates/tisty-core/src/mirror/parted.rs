@@ -68,12 +68,14 @@ pub(super) fn meant(
     let left = book.row(one.spot()).and_then(left_of);
     let found = piece.find(&one.at, &look.text, left, &look.words);
     let against = found.ok().and_then(|found| found.against);
-    let (act, there) = match judged(book, one, &look, emptied) {
-        // Only the piece: a mark the person has elsewhere in the file is theirs.
-        Ok(one) if one.act == Act::Write && covered(look.words.as_bytes()) => {
-            (Act::Wait(Why::Covered), one.there)
-        }
-        Ok(judged) => {
+    let judged = judged(book, one, &look, emptied);
+    let stays = match &judged {
+        Ok(judged) if judged.act == Act::Write => goes(one, &look).err(),
+        _ => None,
+    };
+    let (act, there) = match (judged, stays) {
+        (Ok(judged), Some(why)) => (Act::Wait(why), judged.there),
+        (Ok(judged), None) => {
             if let Some(heir) = &judged.heir {
                 book.handed(&one.spot().key(), heir);
             }
@@ -85,7 +87,7 @@ pub(super) fn meant(
             }
             (judged.act, judged.there)
         }
-        Err(why) => (Act::Wait(why), None),
+        (Err(why), _) => (Act::Wait(why), None),
     };
     Meant {
         here: Some(look.yes),
@@ -366,6 +368,14 @@ fn kept(one: &Thing, look: &Look<'_>, left: Left) -> Row {
     }
 }
 
+/// Only the piece is looked at: a mark or a password the person has elsewhere in the file is theirs.
+fn goes(one: &Thing, look: &Look<'_>) -> Result<(), Why> {
+    match covered(look.words.as_bytes()) {
+        true => Err(Why::Covered),
+        false => one.lets_out(look.words.as_bytes()),
+    }
+}
+
 fn write<D: Desk>(
     round: &mut Round<'_, D>,
     book: &mut Book,
@@ -375,10 +385,7 @@ fn write<D: Desk>(
     row: Row,
     heir: Option<String>,
 ) -> Result<(), Why> {
-    // Only the piece: a mark the person has elsewhere in the file is theirs.
-    if covered(look.words.as_bytes()) {
-        return Err(Why::Covered);
-    }
+    goes(one, look)?;
     round.stands(one, &one.at)?;
     if let Some(heir) = heir {
         book.handed(&one.spot().key(), &heir);

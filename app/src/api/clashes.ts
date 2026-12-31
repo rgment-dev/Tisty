@@ -72,6 +72,12 @@ export interface YesShown {
   readonly after: boolean;
 }
 
+/** Its passwords wait for the person: they are asked in the main window, whatever window this is. */
+export interface KeysShown {
+  readonly review: string;
+  readonly asks: "keys";
+}
+
 export type WaitingShown = ClashShown | YesShown;
 
 export const asksYes = (shown: WaitingShown): shown is YesShown => "asks" in shown;
@@ -80,11 +86,23 @@ export interface ClashTold {
   readonly review: string;
   readonly by: string;
   readonly file: string;
-  readonly asks: "choose" | YesShown["asks"];
+  readonly asks: "choose" | YesShown["asks"] | KeysShown["asks"];
 }
 
-export const clashShown = (review: string, bared = false): Promise<WaitingShown> =>
-  invoke("clash_shown", { review, bared });
+const asksKeys = (shown: WaitingShown | KeysShown): shown is KeysShown =>
+  "asks" in shown && shown.asks === "keys";
+
+/** What to show of one, or, when it was asked of its passwords already, whether the person said something. */
+export const waitingShown = async (review: string): Promise<WaitingShown | boolean> => {
+  const shown: WaitingShown | KeysShown = await invoke("clash_shown", { review, bared: false });
+  return asksKeys(shown) ? invoke("mirror_keys_ask", { review }) : shown;
+};
+
+export const clashShown = async (review: string, bared = false): Promise<WaitingShown> => {
+  const shown: WaitingShown | KeysShown = await invoke("clash_shown", { review, bared });
+  if (asksKeys(shown)) throw { code: "reviewChanged" };
+  return shown;
+};
 
 export const clashSettle = ({ review, here, there }: ClashShown, keep: ClashSide): Promise<void> =>
   invoke("clash_settle", { review, keep, seen: { here, there } });

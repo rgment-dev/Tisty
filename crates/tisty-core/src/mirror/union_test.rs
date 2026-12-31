@@ -173,6 +173,7 @@ impl World {
                     }),
                 },
                 outside: &Closed,
+                keys: Default::default(),
             },
             &self.book,
         )

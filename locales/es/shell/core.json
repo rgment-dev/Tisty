@@ -184,6 +184,7 @@
     "moved": "Su carpeta ahora lleva a otro sitio. Elígela otra vez.",
     "shut": "El sistema no deja que Tisty entre en esa carpeta.",
     "secret": "Contiene una contraseña o una clave, así que Tisty lo deja como está.",
+    "keys": "Contiene una contraseña o una clave. Espera que digas si puede salir.",
     "astray": "Su título o sus campos no sirven para nombrar un archivo.",
     "repeated": "Lo mismo está más de una vez en el archivo, y Tisty no sabe cuál es.",
     "connects": "Conecta otro programa con un servicio, y eso Tisty no lo escribe.",

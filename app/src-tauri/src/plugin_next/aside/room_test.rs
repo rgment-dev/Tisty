@@ -95,6 +95,7 @@ impl Room {
             first: false,
             paused: false,
             partly: false,
+            keys: None,
             born: Default::default(),
             plain: false,
             part: None,

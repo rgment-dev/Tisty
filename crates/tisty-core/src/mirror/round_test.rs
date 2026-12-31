@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use super::*;
 use crate::linked::tests::linked_folder;
+use crate::mirror::keys::tests::Says;
 use crate::mirror::{Answer, Endings, Halted, Pause, Side, Unread, let_go};
 
 const BOTH: Ways = Ways {
@@ -30,6 +31,8 @@ struct Room {
     first: bool,
     plain: bool,
     form: Form,
+    /// What the person said of the passwords that would leave.
+    keys: Option<Says>,
 }
 
 struct Docs<'a>(&'a mut BTreeMap<String, String>);
@@ -80,6 +83,7 @@ fn room(ways: Ways) -> Room {
         first: false,
         plain: false,
         form: Form::default(),
+        keys: None,
     }
 }
 
@@ -128,6 +132,7 @@ impl Room {
                 others: self.others || self.waits.contains(doc.as_str()),
                 paused: self.paused.contains(doc.as_str()),
                 partly: false,
+                keys: self.keys.as_ref().map(|one| one as &dyn Keys),
                 short: Ways::default(),
                 part: None,
                 comes: None,
@@ -691,6 +696,7 @@ fn a_document_written_meanwhile_is_not_covered_by_what_comes_back() {
         others: false,
         paused: false,
         partly: false,
+        keys: None,
         short: Ways::default(),
         part: None,
         comes: None,
@@ -969,6 +975,7 @@ fn a_pause_said_while_a_round_goes_on_stands_after_it() {
         others: false,
         paused: false,
         partly: false,
+        keys: None,
         short: Ways::default(),
         part: None,
         comes: None,
@@ -1073,6 +1080,7 @@ fn a_folder_that_becomes_a_link_while_it_is_brought_is_not_written_through() {
         others: false,
         paused: false,
         partly: false,
+        keys: None,
         short: Ways::default(),
         part: None,
         comes: None,
@@ -1086,12 +1094,83 @@ fn a_folder_that_becomes_a_link_while_it_is_brought_is_not_written_through() {
     assert_eq!(said, theirs);
 }
 
+const WITH_A_KEY: &str = "one\n\nAPI_TOKEN=ghp_FAKEsecretTOKEN1234567890abcdefgh\n";
+
+#[test]
+fn a_document_with_a_password_goes_out_only_once_the_person_says_so() {
+    let mut room = room(OUT);
+    room.doc("a.md", "one\n");
+    assert_eq!(room.round(), [Act::Write]);
+    room.doc("a.md", WITH_A_KEY);
+    room.doc("b.md", WITH_A_KEY);
+    for (said, why) in [
+        (None, Why::Keys),
+        (Some(Says(Err(Why::Secret))), Why::Secret),
+    ] {
+        room.keys = said;
+        assert_eq!(room.round(), [Act::Wait(why), Act::Wait(why)]);
+        assert_eq!(
+            room.says("a.md").unwrap(),
+            "one\n",
+            "the file stays as it was"
+        );
+        assert_eq!(room.says("b.md"), None);
+    }
+    room.keys = Some(Says(Ok(())));
+    assert_eq!(room.round(), [Act::Write, Act::Write]);
+    assert_eq!(room.says("a.md").unwrap(), WITH_A_KEY);
+    room.keys = None;
+    assert_eq!(
+        room.round(),
+        [Act::Rest, Act::Rest],
+        "what is there already is not asked about"
+    );
+}
+
+#[test]
+fn a_join_that_would_take_a_password_out_waits_with_nothing_brought_either() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n\ntwo\n\nthree\n");
+    room.round();
+    let mine = "one\n\ntwo\n\nthree\n\nAPI_TOKEN=ghp_FAKEsecretTOKEN1234567890abcdefgh\n";
+    room.doc("a.md", mine);
+    room.file("a.md", "ONE\n\ntwo\n\nthree\n");
+    assert_eq!(room.round(), [Act::Wait(Why::Keys)]);
+    assert_eq!(room.docs["a.md"], mine);
+    assert_eq!(room.says("a.md").unwrap(), "ONE\n\ntwo\n\nthree\n");
+    room.keys = Some(Says(Ok(())));
+    assert_eq!(room.round(), [Act::Weave]);
+    assert_eq!(room.says("a.md").unwrap(), mine.replace("one", "ONE"));
+}
+
+#[test]
+fn a_yes_to_the_words_does_not_answer_for_their_password_and_is_not_lost_by_it() {
+    let mut room = room(OUT);
+    room.first = true;
+    room.doc("a.md", WITH_A_KEY);
+    assert_eq!(room.round(), [Act::Wait(Why::First)]);
+    room.book(|book, root| {
+        let yes = Answer {
+            keep: Side::Doc,
+            here: printed(WITH_A_KEY.as_bytes()),
+            there: None,
+            anew: false,
+        };
+        book.answer(&root.join("a.md"), yes);
+    });
+    assert_eq!(room.round(), [Act::Wait(Why::Keys)]);
+    assert_eq!(room.round(), [Act::Wait(Why::Keys)]);
+    room.keys = Some(Says(Ok(())));
+    assert_eq!(room.round(), [Act::Write]);
+}
+
 #[test]
 fn words_with_a_covered_secret_never_take_the_place_of_the_secret() {
     use crate::veiled::{Hides, Seal, holds_a_mark, veiled};
     let mut room = room(OUT);
     let whole = "API_TOKEN=ghp_FAKEsecretTOKEN1234567890abcdefgh\n";
     room.doc("a.md", whole);
+    room.keys = Some(Says(Ok(())));
     assert_eq!(room.round(), [Act::Write]);
     let covered = veiled(whole, Hides::Known, &Seal::new([0; 32], "x")).text;
     assert!(holds_a_mark(&covered));
@@ -1142,6 +1221,7 @@ fn two_with(room: &mut Room, does: impl FnMut() -> Result<(), Why>) -> Vec<Act> 
             others: false,
             paused: false,
             partly: false,
+            keys: None,
             short: Ways::default(),
             part: None,
             comes: None,
@@ -1233,6 +1313,7 @@ fn a_file_with_a_covered_secret_never_takes_the_place_of_the_secret_in_its_docum
     ] {
         let mut room = room(BOTH);
         room.doc("a.md", &whole);
+        room.keys = Some(Says(Ok(())));
         assert_eq!(room.round(), [Act::Write]);
         let covered = veiled(&whole, Hides::Known, &Seal::new([0; 32], "x")).text;
         assert!(holds_a_mark(&covered), "{covered}");
@@ -1284,6 +1365,7 @@ fn a_file_whose_accents_are_written_another_way_leaves_no_old_one_behind() {
             others: false,
             paused: false,
             partly: false,
+            keys: None,
             short: Ways::default(),
             part: None,
             comes: None,
@@ -1505,6 +1587,7 @@ fn meddled(room: &mut Room, meddles: impl Fn(&mut Book, &Path)) -> Vec<Act> {
             others: false,
             paused: false,
             partly: false,
+            keys: None,
             short: Ways::default(),
             part: None,
             comes: None,
@@ -1580,6 +1663,7 @@ fn things<'a>(room: &'a Room, form: &'a Form) -> Vec<Thing<'a>> {
         others: false,
         paused: false,
         partly: false,
+        keys: None,
         short: Ways::default(),
         part: None,
         comes: None,

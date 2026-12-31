@@ -21,6 +21,7 @@ use tisty_plugin::watching::MIRROR;
 
 use super::clashes;
 use super::here::{Ground, named};
+use super::keys;
 use super::list::{Looked, Stands, says, stands, stands_there, weight};
 use super::pausing::{self, Who};
 use super::setting::{ShownOf, of, way};
@@ -104,7 +105,7 @@ pub struct KeptDoc {
     pub title: Option<String>,
 }
 
-fn kept(
+pub(super) fn kept(
     looked: &Looked,
     ground: &Ground<'_>,
     record: &Installed,
@@ -355,7 +356,9 @@ impl Files<'_> {
     fn asked(&self, name: &str) -> Vec<(String, &'static str)> {
         let all = self.laid.due.iter().zip(self.seen);
         all.filter(|(due, _)| due.mirror == name)
-            .filter(|(due, seen)| mirror::waits(seen) || (!due.is_new() && clashes::waits(seen)))
+            .filter(|(due, seen)| {
+                mirror::waits(seen) || keys::waits(seen) || (!due.is_new() && clashes::waits(seen))
+            })
             .map(|(due, seen)| (clashes::name(due.from(), seen), stands_there(seen).1))
             .collect()
     }
