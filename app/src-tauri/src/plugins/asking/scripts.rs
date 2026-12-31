@@ -6,44 +6,35 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
-use serde_json::Value;
 use tauri::Manager;
-use tisty_core::State;
-use tisty_core::api::mcp::agent::secret_in;
 use tisty_core::api::programs::scripts::answers::{Answer as Says, Of, On, Repeat, Row};
 use tisty_core::api::programs::scripts::answers::{Table, Times, When};
 use tisty_core::api::programs::scripts::{
-    self, Approval, Distro, Kept, Line, Manner, Place, Standing, State as Stands, Unfit, Wanted,
+    self, Distro, Kept, Line, Manner, Place, State as Stands, Unfit, Wanted,
 };
-use tisty_core::api::syncing::agents::{Ledger, extension, hook_run};
 use tisty_core::api::syncing::linked::printed;
 use tisty_core::event;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::files::{PlaceKind, PlaceState};
 use tisty_plugin::calls::scripts::{
-    MOST_KEPT, ProcessesDrop, ProcessesKeep, ProcessesList, SCRIPTS_AT_MOST, SECONDS, ScriptAnswer,
-    ScriptAsked, ScriptCall, ScriptCalls, ScriptCard, ScriptEnd, ScriptLine, ScriptOn, ScriptRow,
-    ScriptSays, ScriptState, ScriptTimes, ScriptWhen, ScriptWhere, ScriptWritten,
+    MOST_KEPT, ProcessesKeep, SCRIPTS_AT_MOST, SECONDS, ScriptAnswer, ScriptAsked, ScriptCalls,
+    ScriptEnd, ScriptLine, ScriptOn, ScriptRow, ScriptSays, ScriptTimes, ScriptWhen, ScriptWhere,
 };
-use tisty_plugin::calls::things::{Outcome, Settled, Thing};
-use tisty_plugin::calls::{Fault, Listed, Maybe, Refused, json, read};
-use tisty_plugin::placed::{Placed, Places};
+use tisty_plugin::calls::things::Thing;
+use tisty_plugin::calls::{Fault, Maybe, Refused, json};
 use tisty_plugin::record::Installed;
-use tisty_plugin::watching::PROCESSES;
 
-use super::{Asked, live, store};
 use crate::plugin_bridge::lacks;
 use crate::plugin_bridge::process::ends_a_line_unseen;
-use crate::plugin_mirroring;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::placed;
-use crate::plugins::kept::placed::standing::{self, Here, on_this_computer};
+use crate::plugins::kept::placed::standing::{self, Here};
 use crate::plugins::kept::plain::plain_to_see;
-use crate::plugins::running::setup;
+use crate::plugins::kept::scripts::{
+    KEEP, WSL, calls, changed, known_secret, leads, left_without, runs_with, still_given, tells,
+    told_at,
+};
 use crate::{Answer, Refusal, Session, held};
-
-const KEEP: &str = "processes.keep";
-pub(super) const WSL: &str = "platform.wsl";
 
 /// What the person is being asked, by plugin. A newer question of its own takes the place of the one before.
 static ASKING: Mutex<BTreeMap<String, Question>> = Mutex::new(BTreeMap::new());
@@ -124,63 +115,11 @@ pub struct Sheet {
     items: Vec<ScriptCalls>,
 }
 
-pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
-    let session = asked.app.state::<Mutex<Session>>();
-    if held(&session).behind() {
-        let _ = crate::plugins::kept::found::caught_up(&session);
-    }
-    let paths = held(&session).paths.clone();
-    let home = paths.plugins();
-    let owner = &asked.record.id;
-    match asked.door.name {
-        "processes.keep" => {
-            let near = Near {
-                placed: &|id| {
-                    on_this_computer(|here| given(&paths.private(), asked.record, here, id))
-                        .ok_or(Refused::Failed)?
-                },
-                hung: &|of| {
-                    let state = &held(&session).state;
-                    Ok(hanging(state, store::hung(state, asked.record, of)?))
-                },
-                filed: &|of| {
-                    let (said, at) = crate::plugin_files::script(asked, of)?;
-                    Ok((said, standing::shown(&at)))
-                },
-            };
-            let wanted = wanted(owner, read::<ProcessesKeep>(asked.args)?, &near)?;
-            let (question, sheet) = question(&home, asked.record, asked.label, wanted)?;
-            asking().insert(owner.clone(), question);
-            Ok(json(&sheet)?)
-        }
-        "processes.list" => {
-            let one = read::<ProcessesList>(asked.args)?.script.0;
-            let one = one.as_ref().map(|name| name.as_str());
-            let told = |of: &event::Thing| store::told(&held(&session).state, asked.record, of);
-            Ok(json(&Listed::whole(cards(&home, owner, one, &told)?))?)
-        }
-        "processes.drop" => {
-            let one = read::<ProcessesDrop>(asked.args)?.script;
-            match scripts::dropped(&home, owner, one.as_str()) {
-                Ok(true) => Ok(json(&Settled {
-                    answer: Outcome::Done,
-                    things: Vec::new(),
-                    print: None,
-                    review: None,
-                })?),
-                Ok(false) => Err(Refused::Missing.into()),
-                Err(_) => Err(Refused::Failed.into()),
-            }
-        }
-        _ => Err(Refused::Unknown.into()),
-    }
-}
-
 /// Where a place of the plugin's is, and the Linux distribution it is in.
-type Giving<'a> = &'a dyn Fn(&str) -> Result<(Place, Option<Distro>), Refused>;
+pub type Giving<'a> = &'a dyn Fn(&str) -> Result<(Place, Option<Distro>), Refused>;
 
 /// The folder the person gave under that name, looked at right now: it is the one they are shown and the one it works in.
-pub(super) fn given(
+pub fn given(
     private: &Path,
     record: &Installed,
     here: &Here<'_>,
@@ -220,78 +159,31 @@ pub(super) fn given(
     }
 }
 
-// By the folder itself and never by how it is written: a link may lead elsewhere since, and one folder has many names.
-pub(super) fn still_given(all: &Places, place: &Place, distro: Option<&Distro>) -> bool {
-    let is = |one: &Placed| match (distro, &one.distro) {
-        (None, None) => standing::same(place.real(), &one.real),
-        (Some(its), Some(given)) => {
-            Ledger::distro_key(&given.id).as_ref() == Some(&its.id)
-                && place.is_reached_at(&one.real)
-        }
-        _ => false,
-    };
-    all.get(&place.id).is_some_and(is)
-}
-
-/// Every change to what `processes.list` answers that no call of its plugin made goes through here: that plugin alone is
-/// told, also when it failed, for it may have written a part.
-fn changed<T>(tells: &dyn Fn(&str), id: &str, change: impl FnOnce() -> Answer<T>) -> Answer<T> {
-    let done = change();
-    tells(id);
-    done
-}
-
-fn tells(app: &tauri::AppHandle) -> impl Fn(&str) + '_ {
-    |id| {
-        live::moved(app, PROCESSES, Some(id));
-        // A mirror may name one, and goes or waits by the yes it has.
-        plugin_mirroring::wake(app, plugin_mirroring::Wake::Look);
-    }
-}
-
-/// The person gave a folder to this plugin or took one back: what ran in one that is not its any more stops.
-pub fn places_changed(app: &tauri::AppHandle, id: &str) -> Answer<()> {
-    let paths = held(&app.state::<Mutex<Session>>()).paths.clone();
-    changed(&tells(app), id, || {
-        left_without(&paths.plugins(), &paths.private(), id)
-    })
-}
-
-// Places that cannot be read now say nothing of what the person took back.
-fn left_without(home: &Path, private: &Path, id: &str) -> Answer<()> {
-    let Ok(all) = placed::lasting(private, id) else {
-        return Ok(());
-    };
-    let given = |place: &Place, distro: Option<&Distro>| still_given(&all, place, distro);
-    scripts::places_left(home, id, &given).map_err(|_| Refusal::of("unwritable"))
-}
-
 /// What a script would hang from, with its name for the person.
-type Hung<'a> = &'a dyn Fn(&Thing) -> Result<(event::Thing, String), Fault>;
+pub type Hung<'a> = &'a dyn Fn(&Thing) -> Result<(event::Thing, String), Fault>;
 
 /// The script a file holds, and where that file is.
-type Filed<'a> = &'a dyn Fn(&Thing) -> Result<(String, String), Fault>;
-
-/// What it hangs from as its plugin may name it, or none once it may not.
-type Told<'a> = &'a dyn Fn(&event::Thing) -> Option<Thing>;
+pub type Filed<'a> = &'a dyn Fn(&Thing) -> Result<(String, String), Fault>;
 
 /// Who tells what the plugin names where it stands.
-struct Near<'a> {
-    placed: Giving<'a>,
-    hung: Hung<'a>,
-    filed: Filed<'a>,
+pub struct Near<'a> {
+    pub placed: Giving<'a>,
+    pub hung: Hung<'a>,
+    pub filed: Filed<'a>,
 }
 
-fn hanging(state: &State, of: event::Thing) -> (event::Thing, String) {
-    let named = match &of {
-        event::Thing::Task(id) => state.tasks.get(id).map(|task| task.title.clone()),
-        event::Thing::Doc(id) | event::Thing::Entry(id, _) => {
-            state.docs.get(id).and_then(|doc| doc.title.clone())
-        }
-        event::Thing::Folder(id) => state.folders.get(id).map(|folder| folder.name.clone()),
-        event::Thing::Unknown(_) => None,
-    };
-    (of, named.unwrap_or_default())
+/// What the person is shown, which waits for their yes.
+pub fn ask(
+    home: &Path,
+    record: &Installed,
+    window: &str,
+    asked: ProcessesKeep,
+    near: &Near<'_>,
+) -> Result<Sheet, Fault> {
+    let wanted = wanted(&record.id, asked, near)?;
+    let (question, sheet) = question(home, record, window, wanted)?;
+    asking().insert(record.id.clone(), question);
+    Ok(sheet)
 }
 
 fn wanted(owner: &str, asked: ProcessesKeep, near: &Near<'_>) -> Result<Vec<Taken>, Fault> {
@@ -462,10 +354,6 @@ fn judged(one: &Wanted) -> Result<(), Fault> {
     Ok(())
 }
 
-pub(super) fn known_secret(said: &str) -> bool {
-    secret_in(said.as_bytes()).is_some()
-}
-
 // Each by itself: among others, a secret is not in the shape it is known by.
 fn texts(line: &Line) -> Vec<String> {
     let vars = line
@@ -491,23 +379,6 @@ fn texts(line: &Line) -> Vec<String> {
         .chain(rounds)
         .chain(said.flatten())
         .collect()
-}
-
-pub(super) fn runs_with(one: &Wanted) -> Result<String, Refused> {
-    let ending = extension(&one.name).ok_or(Refused::Unfit)?;
-    if one.distro.is_some() {
-        let inside = hook_run::linux_interpreter(ending).ok_or(Refused::Unfit)?;
-        return Ok(inside.0.to_owned());
-    }
-    let runner = scripts::Runner::of(&one.name, None).ok_or(Refused::Unfit)?;
-    Ok(plain(&runner.program))
-}
-
-pub(super) fn plain(at: &Path) -> String {
-    at.components()
-        .collect::<std::path::PathBuf>()
-        .to_string_lossy()
-        .into_owned()
 }
 
 fn question(
@@ -605,204 +476,6 @@ fn shown(taken: &Taken, again: bool, paused: bool) -> Result<Shown, Refused> {
         changes_line_ends: scripts::changes_line_ends(one),
         secret: known_secret(&one.script),
         secret_in_lines: said.any(|text| known_secret(&text)),
-    })
-}
-
-// A folder of a distro is written as Linux does, on Windows too.
-pub(super) fn told_at(place: &Place) -> String {
-    match place.is_in_a_distro() {
-        true => place.at.to_string_lossy().into_owned(),
-        false => plain(&place.at),
-    }
-}
-
-// Told only when it is not where the person was told it is.
-pub(super) fn leads(place: &Place) -> Option<String> {
-    let (real, at) = (standing::shown(place.real()), standing::shown(&place.at));
-    (!standing::same(Path::new(&real), Path::new(&at))).then_some(real)
-}
-
-fn calls(home: &Path, owner: &str, names: &[String]) -> Vec<ScriptCalls> {
-    let program = crate::command::calling();
-    names
-        .iter()
-        .filter_map(|name| match scripts::kept(home, owner, name) {
-            Kept::Here(one) => Some(ScriptCalls {
-                script: name.clone(),
-                lines: called(&one, &program),
-            }),
-            Kept::Absent | Kept::Unread => None,
-        })
-        .collect()
-}
-
-fn called(one: &Approval, program: &str) -> Vec<ScriptCall> {
-    let named = one.manner.lines.iter().map(|line| Some(line.name.clone()));
-    let named: Vec<Option<String>> = match one.manner.lines.is_empty() {
-        true => vec![None],
-        false => named.collect(),
-    };
-    let call = |(line, key): (Option<String>, String)| {
-        let written = scripts::written_for_shells(program, &key);
-        ScriptCall {
-            line,
-            program: program.to_owned(),
-            args: vec![scripts::RUNS.to_owned(), "--name".to_owned(), key],
-            written: ScriptWritten {
-                cmd: written.cmd,
-                powershell: written.powershell,
-                sh: written.sh,
-            },
-        }
-    };
-    named.into_iter().zip(one.keys()).map(call).collect()
-}
-
-fn cards(
-    home: &Path,
-    owner: &str,
-    only: Option<&str>,
-    told: Told<'_>,
-) -> Result<Vec<ScriptCard>, Refused> {
-    let program = crate::command::calling();
-    let all: Vec<ScriptCard> = scripts::standing(home, owner)
-        .into_iter()
-        .filter(|one| only.is_none_or(|name| name == one.name))
-        .map(|one| card(home, owner, one, &program, told))
-        .collect();
-    match only.is_some() && all.is_empty() {
-        true => Err(Refused::Missing),
-        false => Ok(all),
-    }
-}
-
-pub(super) fn state_of(one: Stands) -> ScriptState {
-    match one {
-        Stands::Runs => ScriptState::Ready,
-        Stands::Paused => ScriptState::Paused,
-        Stands::Away => ScriptState::Away,
-        Stands::PlaceTaken | Stands::PlaceGone => ScriptState::PlaceMissing,
-        Stands::DistroGone => ScriptState::DistroMissing,
-        Stands::Changed => ScriptState::Changed,
-        Stands::NoInterpreter => ScriptState::NoProgram,
-        Stands::Unread => ScriptState::Unreadable,
-    }
-}
-
-fn card(home: &Path, owner: &str, one: Standing, program: &str, told: Told<'_>) -> ScriptCard {
-    let kept = match scripts::kept(home, owner, &one.name) {
-        Kept::Here(kept) => Some(kept),
-        Kept::Absent | Kept::Unread => None,
-    };
-    ScriptCard {
-        lines: kept
-            .as_ref()
-            .map(|kept| called(kept, program))
-            .unwrap_or_default(),
-        of: kept
-            .as_ref()
-            .and_then(|kept| told(kept.manner.of.as_ref()?)),
-        place: one.place.map(|place| place.id),
-        works: kept.map(|kept| match kept.manner.where_called {
-            true => ScriptWhere::Caller,
-            false => ScriptWhere::Place,
-        }),
-        seconds: one.seconds,
-        at: one.at.map(|at| at.to_string()),
-        state: state_of(one.state),
-        script: one.name,
-    }
-}
-
-/// A script the person approved, as they see it in Settings.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Seen {
-    name: String,
-    at: Option<String>,
-    distro: Option<String>,
-    state: ScriptState,
-    /// The person took back the folder it works in.
-    taken: bool,
-    /// Whether the plugin still has the permission. Without it none runs.
-    allowed: bool,
-}
-
-fn seen(home: &Path, owner: &str) -> Vec<Seen> {
-    let record = tisty_plugin::approved::record(home, owner);
-    let allowed = record.is_some_and(|one| holds(&one, KEEP));
-    scripts::standing(home, owner)
-        .into_iter()
-        .map(|one| Seen {
-            taken: one.state == Stands::PlaceTaken,
-            state: state_of(one.state),
-            at: one.place.as_ref().map(told_at),
-            distro: one.distro,
-            name: one.name,
-            allowed,
-        })
-        .collect()
-}
-
-#[tauri::command(async)]
-pub fn plugin_scripts(
-    window: tauri::WebviewWindow,
-    session: tauri::State<'_, Mutex<Session>>,
-    id: String,
-) -> Answer<Vec<Seen>> {
-    setup::main_or_its_own(&window, &id)?;
-    let home = held(&session).paths.plugins();
-    Ok(seen(&home, &id))
-}
-
-/// The person stops with the plugin they turned off all that would go on without it.
-#[tauri::command(async)]
-pub fn plugin_scripts_off(
-    window: tauri::WebviewWindow,
-    session: tauri::State<'_, Mutex<Session>>,
-    id: String,
-) -> Answer<()> {
-    setup::main_or_its_own(&window, &id)?;
-    let home = held(&session).paths.plugins();
-    changed(&tells(window.app_handle()), &id, || {
-        scripts::off_all(&home, &id, true).map_err(|_| Refusal::of("unwritable"))
-    })
-}
-
-#[tauri::command(async)]
-pub fn plugin_script_pause(
-    window: tauri::WebviewWindow,
-    session: tauri::State<'_, Mutex<Session>>,
-    id: String,
-    name: String,
-    paused: bool,
-) -> Answer<()> {
-    setup::main_or_its_own(&window, &id)?;
-    let home = held(&session).paths.plugins();
-    changed(&tells(window.app_handle()), &id, || {
-        pause(&home, (&id, &name), paused)
-    })
-}
-
-fn pause(home: &Path, (id, name): (&str, &str), paused: bool) -> Answer<()> {
-    match scripts::pause(home, id, name, paused) {
-        Ok(true) => Ok(()),
-        Ok(false) => Err(Refusal::of("gone")),
-        Err(_) => Err(Refusal::of("unwritable")),
-    }
-}
-
-#[tauri::command(async)]
-pub fn plugin_script_forget(
-    window: tauri::WebviewWindow,
-    session: tauri::State<'_, Mutex<Session>>,
-    id: String,
-    name: String,
-) -> Answer<()> {
-    setup::main_or_its_own(&window, &id)?;
-    let home = held(&session).paths.plugins();
-    changed(&tells(window.app_handle()), &id, || {
-        let gone = scripts::forget(&home, &id, &name);
-        gone.map(|_| ()).map_err(|_| Refusal::of("unwritable"))
     })
 }
 

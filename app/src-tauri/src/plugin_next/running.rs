@@ -16,13 +16,14 @@ use tisty_plugin::calls::things::LONGEST_PLACE;
 use tisty_plugin::calls::{Cause, Fault, Maybe, Refused, Text};
 use tisty_plugin::record::Installed;
 
-use super::scripts::{WSL, given, known_secret, leads, runs_with, still_given, told_at};
 use crate::platform::{Current, Tether};
 use crate::plugin_bridge::lacks;
 use crate::plugin_bridge::process::{self, Asked, Ran, without_the_last_word};
 use crate::plugin_sends::Works;
+use crate::plugins::asking::scripts::given;
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::standing::on_this_computer;
+use crate::plugins::kept::scripts::{WSL, known_secret, leads, runs_with, still_given, told_at};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct More {

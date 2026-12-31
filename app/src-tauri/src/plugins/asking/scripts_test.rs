@@ -1,9 +1,16 @@
-use serde_json::json;
+use serde_json::{Value, json};
+use tisty_core::api::mcp::agent::secret_in;
 use tisty_core::api::programs::scripts::manner;
-use tisty_plugin::calls::scripts as told;
+use tisty_core::api::syncing::agents::hook_run;
+use tisty_plugin::calls::read;
+use tisty_plugin::calls::scripts::{self as told, ScriptState};
+use tisty_plugin::placed::{Placed, Places};
 
 use super::*;
-use crate::plugins::kept::placed::standing::Linux;
+use crate::plugins::calls::scripts::cards;
+use crate::plugins::kept::placed::standing::{Linux, on_this_computer};
+use crate::plugins::kept::scripts::plain;
+use crate::plugins::running::scripts::{Seen, pause, seen};
 use crate::wiring::places::Registered;
 
 const ID: &str = "kanban-board";
@@ -851,8 +858,10 @@ fn a_script_may_come_from_a_file_which_is_shown_and_is_read_only_when_it_is_aske
 
 #[test]
 fn whatever_the_person_does_to_a_script_is_said_to_the_plugin_that_watches_them() {
-    let at = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/plugin_next/scripts.rs");
-    let whole = std::fs::read_to_string(at).unwrap();
+    let here = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/plugins");
+    let said =
+        |folder: &str| std::fs::read_to_string(here.join(folder).join("scripts.rs")).unwrap();
+    let whole = ["kept", "running", "asking"].map(said).concat();
     for name in [
         "places_changed",
         "plugin_scripts_off",

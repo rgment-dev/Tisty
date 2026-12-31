@@ -250,21 +250,21 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         #[cfg(tisty_flag = "plugin_api_next")]
         plugin_save::plugin_save_made,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::scripts::plugin_scripts,
+        crate::plugins::running::scripts::plugin_scripts,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::scripts::plugin_scripts_off,
+        crate::plugins::running::scripts::plugin_scripts_off,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::scripts::plugin_scripts_yes,
+        crate::plugins::asking::scripts::plugin_scripts_yes,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::earlier::plugin_earlier,
+        crate::plugins::running::earlier::plugin_earlier,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::earlier::plugin_earlier_look,
+        crate::plugins::running::earlier::plugin_earlier_look,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::earlier::plugin_earlier_yes,
+        crate::plugins::running::earlier::plugin_earlier_yes,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::scripts::plugin_script_forget,
+        crate::plugins::running::scripts::plugin_script_forget,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::scripts::plugin_script_pause,
+        crate::plugins::running::scripts::plugin_script_pause,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::aside::plugin_aside_yes,
         #[cfg(tisty_flag = "plugin_api_next")]

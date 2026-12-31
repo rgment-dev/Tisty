@@ -138,7 +138,7 @@ fn slot(state: &State, record: &Installed, key: Key, of: Option<Thing>) -> Resul
 }
 
 /// What it would hang from, as the log names it. Out of the plugin's reach it is as if it were not there.
-pub(super) fn hung(state: &State, record: &Installed, of: &Thing) -> Result<event::Thing, Fault> {
+pub fn hung(state: &State, record: &Installed, of: &Thing) -> Result<event::Thing, Fault> {
     let missing = || Fault::from(Refused::Missing);
     match of {
         Thing::Task { task } => state
@@ -171,7 +171,7 @@ pub(super) fn hung(state: &State, record: &Installed, of: &Thing) -> Result<even
 }
 
 /// The same thing as a plugin names it, or nothing when it is out of its reach by now.
-pub(super) fn told(state: &State, record: &Installed, of: &event::Thing) -> Option<Thing> {
+pub fn told(state: &State, record: &Installed, of: &event::Thing) -> Option<Thing> {
     let named = match of {
         event::Thing::Task(id) => said!({ "task": id }),
         event::Thing::Folder(id) => said!({ "folder": id }),

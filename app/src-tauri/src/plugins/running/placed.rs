@@ -12,7 +12,6 @@ use tisty_plugin::watching::PLACES;
 
 use crate::plugin_mirroring::{Wake, wake};
 use crate::plugin_next::live;
-use crate::plugin_next::scripts::places_changed;
 use crate::plugin_passing::{Passing, kept as passed};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::placed::asked::{Placing, asked_now};
@@ -21,6 +20,7 @@ use crate::plugins::kept::placed::standing::{self, on_this_computer};
 use crate::plugins::kept::placed::{
     self, all_of, card, changed, kept, private_of, read, taken_away,
 };
+use crate::plugins::kept::scripts::places_changed;
 use crate::{Answer, Refusal};
 
 /// The person's yes: only to what this sheet showed them.
