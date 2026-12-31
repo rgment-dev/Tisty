@@ -156,6 +156,8 @@
     "elsewhere": "You changed it on another computer. It waits for your yes on this one.",
     "first": "It has not gone out yet. It waits for your yes.",
     "asks": "It asks you each time.",
+    "alike": "It has the name of an earlier document. It waits for your yes to be a new one.",
+    "arriving": "Its document is on another of your computers and has yet to arrive here.",
     "runs": "Another program would run part of it as it reads it. It waits for your yes.",
     "unagreed": "It waits for your yes on this computer.",
     "onlyBack": "It changed in Tisty, and it only brings what is in the file.",

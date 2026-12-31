@@ -156,6 +156,8 @@
     "elsewhere": "Tu l'as modifié sur un autre ordinateur. Il attend ton accord sur celui-ci.",
     "first": "Il n'est pas encore sorti. Il attend ton accord.",
     "asks": "Il te demande à chaque fois.",
+    "alike": "Il porte le nom d'un document précédent. Il attend ton accord pour en devenir un nouveau.",
+    "arriving": "Son document est sur un autre de tes ordinateurs et n'est pas encore arrivé ici.",
     "runs": "Un autre programme en exécuterait une partie en le lisant. Il attend ton accord.",
     "unagreed": "Il attend ton accord sur cet ordinateur.",
     "onlyBack": "Il a changé dans Tisty, et il n'apporte que ce qui est dans le fichier.",

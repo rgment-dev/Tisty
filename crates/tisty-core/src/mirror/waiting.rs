@@ -25,7 +25,7 @@ pub struct Waiting {
 pub fn waits(seen: &Foreseen) -> bool {
     let for_a_yes = matches!(
         seen.act,
-        Act::Wait(Why::Others | Why::Elsewhere | Why::First | Why::Runs | Why::Asks)
+        Act::Wait(Why::Others | Why::Elsewhere | Why::First | Why::Runs | Why::Asks | Why::Alike)
     );
     for_a_yes && seen.here.is_some()
 }

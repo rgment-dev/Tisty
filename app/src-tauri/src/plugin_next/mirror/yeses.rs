@@ -24,7 +24,15 @@ use crate::plugins::kept::from_window::only;
 use crate::{Answer, Refusal, Session};
 
 /// Every reason, in the order they are told.
-const WHYS: [&str; 6] = ["others", "elsewhere", "first", "runs", "file", "asks"];
+const WHYS: [&str; 7] = [
+    "others",
+    "elsewhere",
+    "first",
+    "runs",
+    "file",
+    "alike",
+    "asks",
+];
 /// Those that a yes ends for the document, and not only for what it says now.
 const ONCE: [&str; 2] = ["elsewhere", "first"];
 
@@ -149,6 +157,7 @@ fn why_of(why: Why, file: bool) -> &'static str {
         Why::Elsewhere => "elsewhere",
         Why::First => "first",
         Why::Runs => "runs",
+        Why::Alike => "alike",
         _ if file => "file",
         _ => "asks",
     }

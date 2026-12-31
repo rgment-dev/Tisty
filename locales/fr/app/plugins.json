@@ -1283,6 +1283,7 @@
   "yesTold": "Ce document attend ton accord pour sortir vers « {{name}} »",
   "yesToldIn": "« {{name}} » a changé et attend ton accord pour entrer dans ce document",
   "yesVeiled": "Les mots de passe et les clés sont masqués. Affiche-les pour pouvoir dire oui.",
+  "yesWhyAlike": "Un document a déjà été créé à partir d'un fichier de ce nom, et il est ailleurs maintenant. Si tu acceptes, un nouveau est créé et l'autre reste tel quel.",
   "yesWhyAsks": "{{name}} te demande à chaque fois avant d'écrire ce fichier.",
   "yesWhyAsksIn": "{{name}} te demande à chaque fois avant de faire entrer ce qui change dans le fichier.",
   "yesWhyAsksNew": "{{name}} te demande à chaque fois avant de faire entrer un nouveau fichier.",

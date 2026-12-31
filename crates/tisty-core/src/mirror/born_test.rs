@@ -52,6 +52,8 @@ struct World {
     folder: FolderId,
     /// Whether the app here knows how to make the documents of such a union.
     bears: bool,
+    /// One that whoever set the union may not take.
+    locked: Option<DocId>,
 }
 
 impl World {
@@ -94,6 +96,7 @@ impl World {
             out,
             folder,
             bears: true,
+            locked: None,
         };
         let d = DeviceId(by.into());
         world.append(Op::DeviceJoin {
@@ -118,6 +121,21 @@ impl World {
     fn hears(&self, other: &Self) {
         copied(&other.paths.store(), &self.paths.store());
         copied(&other.paths.docs(), &self.paths.docs());
+    }
+
+    /// Which file each document of the other went to arrives, and the documents do not.
+    fn hears_of_files(&mut self, other: &Self) {
+        let its = other.state().plugin_data.drawer(&whose(), FILED).cloned();
+        for (slot, held) in its.unwrap() {
+            let d = OwnKept {
+                whose: whose(),
+                drawer: FILED.into(),
+                of: slot.of,
+                key: slot.key,
+                value: Some(held.value),
+            };
+            self.append(Op::OwnKept { d });
+        }
     }
 
     fn append(&mut self, op: Op) {
@@ -218,6 +236,19 @@ impl World {
         self.append(Op::DocSaid { id, d });
     }
 
+    /// The person's, to the first that waits.
+    fn yes(&mut self) {
+        let laid = self.due();
+        let seen = foresee(&self.home, &self.book, &[laid.due[0].thing()]).remove(0);
+        let answer = crate::mirror::Answer {
+            keep: Side::File,
+            here: seen.here.unwrap(),
+            there: seen.there,
+            anew: false,
+        };
+        self.book.answer(laid.due[0].at(), answer);
+    }
+
     /// How many files are told as not brought again.
     fn let_go(&self) -> usize {
         self.due().let_go.into_values().sum()
@@ -230,7 +261,7 @@ impl World {
             root: &self.paths.docs(),
             cache: None,
             computer: self.store.device(),
-            reaches: &|_, _, _| true,
+            reaches: &|_, kept, _| Some(kept.id) != self.locked,
             owned: &|_, _| Ok(None::<Owned>),
             sees: &|_, folder, _| state.folders.contains_key(&folder),
             lets: &|_, _, _, _| Ok(()),
@@ -606,7 +637,11 @@ fn a_document_of_tisty_deleted_for_good_or_filed_elsewhere_is_not_born_where_a_c
             for words in [WORDS, "Other words\n"] {
                 one.file("ana/Plan.md", words);
                 assert_eq!(other.let_go(), usize::from(erased), "{how}");
-                assert_eq!(other.turn(), [], "{how}");
+                let waits = match erased {
+                    true => vec![],
+                    false => vec![Act::Wait(Why::Alike)],
+                };
+                assert_eq!(other.turn(), waits, "{how}");
                 assert_eq!(other.docs(), before, "{how}");
                 assert_eq!(one.files(), [said("ana/Plan.md", words)], "{how}");
             }
@@ -621,23 +656,36 @@ fn a_file_whose_document_is_still_to_arrive_waits_for_it() {
     one.makes(&plan());
     one.turn();
     let all = other.state().mirrors().count();
-    let its = one.state().plugin_data.drawer(&whose(), FILED).cloned();
-    for (slot, held) in its.unwrap() {
-        let d = OwnKept {
-            whose: whose(),
-            drawer: FILED.into(),
-            of: slot.of,
-            key: slot.key,
-            value: Some(held.value),
-        };
-        other.append(Op::OwnKept { d });
-    }
-    assert_eq!((other.turn(), other.docs()), (vec![], vec![]));
+    other.hears_of_files(&one);
+    let waits = vec![Act::Wait(Why::Arriving)];
+    assert_eq!((other.turn(), other.docs()), (waits, vec![]));
+    assert!(other.due().due.is_empty(), "there is nothing to say yes to");
     assert_eq!(other.state().mirrors().count(), all);
 }
 
 #[test]
-fn a_file_that_is_not_for_one_union_is_born_in_the_one_that_asks_for_it() {
+fn a_file_whose_document_the_plugin_may_not_take_is_not_offered_as_another() {
+    let mut one = World::new(union);
+    let id = one.makes(&plan());
+    one.turn();
+    let mut other = one.other();
+    one.file("ana/Plan.md", WORDS);
+    other.locked = Some(id);
+    assert_eq!((other.turn(), other.docs().len()), (vec![], 1));
+    other.unfiles(id);
+    assert_eq!(
+        other.turn(),
+        [Act::Wait(Why::Alike)],
+        "it is not in the union now"
+    );
+}
+
+fn of_area(area: &str) -> String {
+    format!("---\narea: {area}\n---\n# One\n")
+}
+
+/// Two unions with one folder outside, one for each area.
+fn two_areas() -> World {
     let asks = |area: &'static str| {
         move |folder: FolderId| {
             let mut one = whole(folder);
@@ -652,11 +700,29 @@ fn a_file_that_is_not_for_one_union_is_born_in_the_one_that_asks_for_it() {
     let ops = world.state().mirroring(by, Timestamp::now(), &whose(), all);
     world.store.append_batch(ops.unwrap()).unwrap();
     world.agree();
-    let words = "---\narea: home\n---\n# One\n";
-    world.file("One.md", words);
+    world
+}
+
+#[test]
+fn a_file_that_is_not_for_one_union_is_born_in_the_one_that_asks_for_it() {
+    let mut world = two_areas();
+    world.file("One.md", &of_area("home"));
     assert_eq!(world.turn(), [Act::Bring]);
     assert_eq!(world.turn(), [Act::Rest]);
-    assert_eq!(world.only().1, words);
+    assert_eq!(world.only().1, of_area("home"));
+}
+
+#[test]
+fn a_document_still_to_arrive_for_one_union_does_not_stop_a_file_of_another() {
+    let mut one = two_areas();
+    let mut other = one.other();
+    one.makes(&of_area("work"));
+    one.turn();
+    other.hears_of_files(&one);
+    assert_eq!(other.turn(), [Act::Wait(Why::Arriving)]);
+    one.file("One.md", &of_area("home"));
+    assert_eq!(other.turn(), [Act::Bring]);
+    assert_eq!(other.only().1, of_area("home"));
 }
 
 #[test]
@@ -843,19 +909,59 @@ fn each_new_one_waits_for_the_person_when_asked() {
     world.file("ana/Plan.md", WORDS);
     assert_eq!(world.turn(), [Act::Wait(Why::Asks)]);
     assert_eq!(world.docs(), []);
-    let laid = world.due();
-    let thing = laid.due[0].thing();
-    let seen = foresee(&world.home, &world.book, &[thing]).remove(0);
-    let answer = crate::mirror::Answer {
-        keep: Side::File,
-        here: seen.here.unwrap(),
-        there: seen.there,
-        anew: false,
-    };
-    let at = laid.due[0].at().to_owned();
-    world.book.answer(&*at, answer);
+    world.yes();
     assert_eq!(world.turn(), [Act::Bring]);
     assert!(world.only().1.ends_with(WORDS));
+}
+
+#[test]
+fn one_with_the_name_of_an_earlier_one_is_another_document_and_only_with_a_yes() {
+    let mut one = World::new(union);
+    one.file("ana/Plan.md", WORDS);
+    assert_eq!(one.turn(), [Act::Bring]);
+    let mut earlier = vec![one.only()];
+    for again in ["Second\n", "Third\n"] {
+        one.unfiles(earlier.last().unwrap().0);
+        let at = one.out.join("ana/Plan.md");
+        std::fs::remove_file(&at).unwrap();
+        one.book.forget(&*at);
+        one.file("ana/Plan.md", again);
+        assert_eq!(one.turn(), [Act::Wait(Why::Alike)]);
+        assert_eq!(one.docs().len(), earlier.len());
+
+        one.yes();
+        one.file("ana/Plan.md", &format!("{again}More\n"));
+        assert_eq!(
+            one.turn(),
+            [Act::Wait(Why::Alike)],
+            "it was for other words"
+        );
+        one.file("ana/Plan.md", again);
+        one.yes();
+        assert_eq!(one.turn(), [Act::Bring]);
+        assert_eq!(one.turn(), [Act::Rest]);
+        let docs = one.docs();
+        assert!(
+            earlier.iter().all(|one| docs.contains(one)),
+            "left as it was"
+        );
+        let new = docs.into_iter().find(|one| !earlier.contains(one)).unwrap();
+        assert!(new.1.ends_with(again));
+        earlier.push(new);
+    }
+
+    let mut other = one.other();
+    assert_eq!(other.turn(), [Act::Note], "it is that document there too");
+    assert_eq!(other.docs().len(), 3);
+    other.append(Op::DocTrash {
+        id: earlier[2].0,
+        with: None,
+    });
+    assert_eq!(
+        (other.turn(), other.let_go()),
+        (vec![], 1),
+        "deleted, it stays out"
+    );
 }
 
 #[test]
