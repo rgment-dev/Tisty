@@ -1,4 +1,5 @@
 pub(super) mod asked;
+pub(super) mod community;
 pub(super) mod doc_names;
 pub(super) mod dropped_tasks;
 pub(super) mod each;
@@ -11,6 +12,7 @@ pub(super) mod lists;
 pub(super) mod masked;
 pub(super) mod mistaken;
 pub(super) mod naming_tasks;
+pub(super) mod out_of_bounds;
 pub(super) mod parting;
 pub(super) mod placing;
 pub(super) mod quoting;
