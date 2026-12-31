@@ -59,6 +59,9 @@ pub(super) fn meant(
         Err(why) => return Meant::waits(why),
     };
     let lost = away(book, one, emptied, &look.yes);
+    let left = book.row(one.spot()).and_then(left_of);
+    let found = piece.find(&one.at, &look.text, left, &look.words);
+    let against = found.ok().and_then(|found| found.against);
     let (act, there) = match judged(book, one, &look, emptied) {
         // Only the piece: a mark the person has elsewhere in the file is theirs.
         Ok(one) if one.act == Act::Write && covered(look.words.as_bytes()) => {
@@ -82,6 +85,7 @@ pub(super) fn meant(
         here: Some(look.yes),
         there,
         lost,
+        against,
         ..Meant::only(act)
     }
 }

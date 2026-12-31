@@ -25,7 +25,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for MirrorSet {
     const TEXT: Text = Text {
         summary: "Keeps things of Tisty and files outside it in step, in one way or both.",
-        description: "Tisty watches both sides, puts them together and asks the person only for what clashes. All the mirrors are kept, or none, after one question that says both sides, the way and how many files. Outwards, only what the person wrote goes by itself: the rest waits for their yes, unless they loosened it for that mirror. A document left with no words empties no file, and a file left with none empties no document. When a field or the title changes, the document goes to its new file and the old one is taken away, with a copy kept. Inwards it needs mirror.in, outwards mirror.out, mirror.obeyed too for texts another program reads and obeys, and mirror.runnable for what it runs and its settings. Tisty tells those by where each file ends up, every time it writes. It cannot know them all, so the question always shows the files.",
+        description: "Tisty watches both sides, puts them together and asks the person only for what clashes. All the mirrors are kept, or none, after one question that says both sides, the way and how many files. Outwards, only what the person wrote goes by itself: the rest waits for their yes, unless they loosened it for that mirror. Of a piece only its own words change: what was there and is not the mirror's is never written over, and once the piece goes all the rest stays. A document left with no words empties no file, and a file left with none empties no document. When a field or the title changes, the document goes to its new file and the old one is taken away, with a copy kept. Inwards it needs mirror.in, outwards mirror.out, mirror.obeyed too for texts another program reads and obeys, and mirror.runnable for what it runs and its settings. Tisty tells those by where each file ends up, every time it writes. It cannot know them all, so the question always shows the files.",
         result: "set",
         refusals: &[
             NO_CLICK,
@@ -34,7 +34,7 @@ impl Described for MirrorSet {
             BARRED,
             (
                 Refused::Unfit,
-                "One of them cannot be kept, and nothing was: a path that leaves its place, a file that would need mirror.obeyed or mirror.runnable, or one Tisty never touches. With a filter, such a file only waits.",
+                "One of them cannot be kept, and nothing was: a path that leaves its place, a file that would need mirror.obeyed or mirror.runnable, one that takes no such piece, or one Tisty never touches. With a filter, such a file only waits.",
             ),
             (
                 Refused::Changed,
@@ -67,13 +67,13 @@ impl Described for MirrorSet {
             },
             Example {
                 name: "What would change, with nothing written",
-                args: json!({ "mirrors": [{ "from": { "things": [{ "doc": DOC }] }, "to": [{ "place": "inbox", "path": "settings.json", "part": { "kind": "key", "at": "notes.trip" } }], "way": "both" }], "try": true }),
+                args: json!({ "mirrors": [{ "from": { "things": [{ "doc": DOC }] }, "to": [{ "place": "inbox", "path": "settings.json", "part": { "kind": "key", "at": "notes.trip" } }], "way": "out" }], "try": true }),
                 value: MirrorsSet {
                     answer: Outcome::Done,
                     mirrors: vec![],
                     changes: vec![MirrorChange {
                         of: Some(thing(json!({ "doc": DOC }))),
-                        to: thing(json!({ "place": "inbox", "file": "trip.md" })),
+                        to: thing(json!({ "place": "inbox", "file": "settings.json" })),
                         does: MirrorDoes::Create,
                     }],
                     more: false,
@@ -137,32 +137,6 @@ impl Described for MirrorList {
                         changed_at: Some("2027-01-10T09:30:00Z".to_owned()),
                         said: "It changed here and in the file.".to_owned(),
                     }],
-                    new: false,
-                }]),
-            },
-            Example {
-                name: "A file nobody keeps yet",
-                args: json!({ "unjoined": true }),
-                value: Listed::whole(vec![MirrorCard {
-                    mirror: "notes".to_owned(),
-                    of: None,
-                    way: MirrorWay::Both,
-                    state: MirrorState::Unjoined,
-                    said: "It is in the folder and is not joined to any document.".to_owned(),
-                    may: vec![],
-                    paused: vec![],
-                    review: None,
-                    ends: vec![MirrorEnd {
-                        to: thing(json!({ "place": "inbox", "file": "loose.md" })),
-                        part: None,
-                        state: MirrorState::Unjoined,
-                        stopped: None,
-                        against: None,
-                        rivals: vec![],
-                        changed_at: Some("2027-01-10T09:30:00Z".to_owned()),
-                        said: "It is in the folder and is not joined to any document.".to_owned(),
-                    }],
-                    new: true,
                 }]),
             },
             Example {
@@ -178,7 +152,6 @@ impl Described for MirrorList {
                     paused: vec![],
                     review: None,
                     ends: vec![],
-                    new: false,
                 }]),
             },
         ]

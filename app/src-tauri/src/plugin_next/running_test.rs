@@ -145,7 +145,7 @@ fn it_does_not_run_in_a_folder_taken_back_or_changed_while_the_person_was_asked(
     let (archive, other) = (lab.folder("archive"), lab.folder("other"));
     let args = asking("exit 0", "exit 0", &json!({ "place": "archive" }));
     lab.gives(&[]);
-    assert_eq!(lab.asks(&args).unwrap_err(), Refused::Missing.into());
+    assert_eq!(lab.asks(&args).unwrap_err(), Refused::Missing);
 
     for now in [vec![], vec![("archive", &*other)]] {
         lab.gives(&[("archive", &archive)]);
@@ -211,7 +211,7 @@ fn what_it_is_sent_has_a_limit_and_one_made_for_1_0_asks_for_none_of_this() {
     assert_eq!(
         lab.asks(&asking("cat", "exit", &long(RUN_CARRIES + 1)))
             .unwrap_err(),
-        Refused::TooBig.into()
+        Refused::TooBig
     );
 
     let old = plugin("limits-of-a-run-old", "1.0.0");

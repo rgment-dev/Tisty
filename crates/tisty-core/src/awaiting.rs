@@ -1,5 +1,6 @@
 //! What somebody proposes and waits for the person to decide, kept on this computer alone. Nothing here writes a document:
 //! it says what a yes would leave there, and only of what the person was shown.
+mod calls;
 mod landing;
 mod listed;
 
@@ -10,14 +11,17 @@ use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 use ulid::Ulid;
 
+pub use calls::{Called, Calling};
 pub use landing::{Landing, Lands, NotLanded, Shown, landing, lands};
 pub use listed::{After, By, Kind, Name, Page, Waits, listed, of_agents};
 
+use calls::{ARGS, CALL};
 use landing::agreed;
 
 use crate::docs::print_of_text;
 use crate::event::{Thing, Whose};
 use crate::merge::Pick;
+use crate::model::DocId;
 use crate::paths::Paths;
 use crate::store::write_atomic;
 use crate::text::TITLE_AT_MOST;
@@ -99,6 +103,9 @@ struct Ended {
     by: Whose,
     took: bool,
     at: Timestamp,
+    /// The document its yes made, when that is not named after what waited.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    made: Option<DocId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -227,9 +234,14 @@ impl Shelf {
         }
         let goes = |one: &Card| broken.iter().chain(&instead).any(|gone| gone.id == one.id);
         let left = mine.iter().filter(|one| !goes(one));
-        let (many, weighs) = left.fold((0, 0_u64), |(many, weighs), one| {
-            (many + 1, weighs.saturating_add(one.bytes))
-        });
+        let calls = self.calls()?;
+        let calls = calls.iter().filter(|one| one.by == card.by);
+        let (many, weighs) = left
+            .map(|one| one.bytes)
+            .chain(calls.map(|one| one.bytes))
+            .fold((0, 0_u64), |(many, weighs), one| {
+                (many + 1, weighs.saturating_add(one))
+            });
         if many >= MOST || weighs.saturating_add(card.bytes) > ROOM {
             return Ok(Proposed::Full);
         }
@@ -331,21 +343,30 @@ impl Shelf {
     /// Whoever proposed it takes it back; nobody else's is touched.
     pub fn take_back(&self, id: Ulid, by: &Whose) -> Result<bool> {
         let _turn = turn();
-        match card_at(id, &self.at(id, CARD)) {
-            Some(card) if card.is_of(by) => self.taken_out(id),
+        match self.whose(id)? {
+            Some(whose) if whose == *by => self.taken_out(id),
             _ => Ok(false),
         }
     }
 
     /// The person decided it. It says how it ended for whoever laid it, until they have heard or nobody asked for long.
     pub fn settle(&self, id: Ulid, took: bool) -> Result<bool> {
+        self.settled(id, took, None)
+    }
+
+    /// The same of a yes that made that document.
+    pub fn settle_made(&self, id: Ulid, made: DocId) -> Result<bool> {
+        self.settled(id, true, Some(made))
+    }
+
+    fn settled(&self, id: Ulid, took: bool, made: Option<DocId>) -> Result<bool> {
         let _turn = turn();
-        let card: Option<Card> = there(&self.at(id, CARD))?;
-        if let Some(card) = card.filter(|one| !one.left) {
+        if let Some(by) = self.whose(id)? {
             let ended = Ended {
-                by: card.by,
+                by,
                 took,
                 at: Timestamp::now(),
+                made,
             };
             let said =
                 serde_json::to_vec(&ended).map_err(|e| Error::Io(std::io::Error::other(e)))?;
@@ -357,8 +378,7 @@ impl Shelf {
     /// How it ended, asked by whoever laid it.
     pub fn became(&self, id: Ulid, by: &Whose) -> Result<Became> {
         let _turn = turn();
-        let card: Option<Card> = there(&self.at(id, CARD))?;
-        if card.is_some_and(|one| one.is_of(by)) {
+        if self.whose(id)?.is_some_and(|whose| whose == *by) {
             return Ok(Became::Waits);
         }
         let ended = self.ended(id)?.filter(|one| one.by == *by);
@@ -369,12 +389,28 @@ impl Shelf {
         })
     }
 
+    /// The document its yes made, asked by whoever laid it.
+    pub fn made(&self, id: Ulid, by: &Whose) -> Result<Option<DocId>> {
+        let _turn = turn();
+        let ended = self.ended(id)?.filter(|one| one.by == *by && one.took);
+        Ok(ended.and_then(|one| one.made))
+    }
+
     /// Whoever laid it knows by now how it ended.
     pub fn heard(&self, id: Ulid, by: &Whose) -> Result<()> {
         let _turn = turn();
         match self.ended(id)?.filter(|one| one.by == *by) {
             Some(_) => Ok(std::fs::remove_file(self.at(id, ENDED))?),
             None => Ok(()),
+        }
+    }
+
+    /// Whose it is, words or a call.
+    fn whose(&self, id: Ulid) -> Result<Option<Whose>> {
+        let card: Option<Card> = there(&self.at(id, CARD))?;
+        match card {
+            Some(card) => Ok((!card.left).then_some(card.by)),
+            None => Ok(there::<Called>(&self.at(id, CALL))?.map(|one| one.by)),
         }
     }
 
@@ -400,7 +436,9 @@ impl Shelf {
             self.carded(&Card { left: true, ..card })?;
             many += 1;
         }
-        Ok(many)
+        // A call is made by whoever left it, so with nobody to make it nothing waits.
+        let calls = self.calls()?.into_iter().filter(|one| one.by == *by);
+        Ok(many + self.all_out(calls.map(|one| one.id).collect())?)
     }
 
     /// Takes out what is about something deleted for good, what lost the words it proposed, and words no card claims.
@@ -409,7 +447,7 @@ impl Shelf {
         let files = self.files()?;
         let claimed: Vec<Ulid> = files
             .iter()
-            .filter(|(_, part, _)| part == CARD)
+            .filter(|(_, part, _)| part == CARD || part == CALL)
             .map(|(id, _, _)| *id)
             .collect();
         let over = |id: Ulid, part: &str| match part {
@@ -435,7 +473,11 @@ impl Shelf {
             .cards()?
             .into_iter()
             .filter(|one| over(one) || self.wordless(one));
-        self.all_out(gone.map(|one| one.id).collect())
+        let gone: Vec<Ulid> = gone.map(|one| one.id).collect();
+        // It is all or nothing, so one of its documents gone for good leaves nothing to decide.
+        let lost = |one: &Called| one.docs.keys().chain(&one.folder).any(|id| erased(*id));
+        let calls = self.calls()?.into_iter().filter(lost).map(|one| one.id);
+        self.all_out(gone.into_iter().chain(calls).collect())
     }
 
     // Words that cannot be read now may be read later; only those surely gone or altered count.
@@ -454,17 +496,22 @@ impl Shelf {
 
     // The card goes first: words left without one wait for nobody, and the next walk takes them.
     fn taken_out(&self, id: Ulid) -> Result<bool> {
-        match std::fs::remove_file(self.at(id, CARD)) {
-            Ok(()) => {}
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-            Err(e) => return Err(e.into()),
+        let mut out = false;
+        for part in [CARD, CALL] {
+            match std::fs::remove_file(self.at(id, part)) {
+                Ok(()) => out = true,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e.into()),
+            }
         }
-        self.emptied(id);
-        Ok(true)
+        if out {
+            self.emptied(id);
+        }
+        Ok(out)
     }
 
     fn emptied(&self, id: Ulid) {
-        for part in [WORDS, BASE] {
+        for part in [WORDS, BASE, ARGS] {
             let _ = std::fs::remove_file(self.at(id, part));
         }
     }

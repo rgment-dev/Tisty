@@ -1,8 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Thing } from "../plugins/next/types";
+import type { AgentsAsked } from "../plugins/asking";
+import type { Settled, Thing } from "../plugins/next/types";
 import type { Refusal } from "../refusal";
 import type { Line } from "./linkedFiles";
+import type { Provenance } from "./pluginKeeping";
 import type { OpenPlugin } from "./pluginOpened";
+import type { AgentsWritten } from "./plugins";
 
 export type ReviewPick = "mine" | "theirs" | "both";
 
@@ -78,3 +81,35 @@ export const reviewsTold = (at: { doc?: string; folder?: string }): Promise<Revi
 /** The document made from it, for a plugin that may read it. */
 export const pluginReviewMade = (id: string, review: string): Promise<readonly Thing[]> =>
   invoke("plugin_review_made", { id, review });
+
+/** A call of a plugin that waits, judged anew over what is there now. */
+export interface CallShown {
+  readonly review: string;
+  /** The id of the plugin it comes from. */
+  readonly plugin: string;
+  /** Its name, or its id when it is not here. */
+  readonly by: string;
+  readonly provenance: Provenance;
+  readonly title: string;
+  readonly at: string;
+  readonly print: string;
+  /** What the person is asked, with the ticket their yes hands back. None when it can only be left. */
+  readonly question:
+    | ({ readonly ticket: string; readonly print: string } & Omit<AgentsAsked, "plugin">)
+    | null;
+  /** Some document of it changed since it was left. */
+  readonly stale: boolean;
+  /** Why it can only be left. */
+  readonly shut: Refusal | null;
+}
+
+/** None when there is nothing left to do: Tisty takes it out as done. */
+export const callShown = (review: string): Promise<CallShown | null> =>
+  invoke("call_shown", { review });
+
+export const callTake = (review: string, ticket: string): Promise<AgentsWritten> =>
+  invoke("call_take", { review, ticket });
+
+/** Leaves a call waiting for the person, who pressed nothing. */
+export const pluginCallLeft = (id: string, method: string, args: unknown): Promise<Settled> =>
+  invoke("plugin_call_left", { id, method, args: args ?? null });

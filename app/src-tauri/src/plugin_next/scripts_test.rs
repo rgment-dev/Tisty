@@ -844,6 +844,6 @@ fn a_script_may_come_from_a_file_which_is_shown_and_is_read_only_when_it_is_aske
     }
     assert_eq!(
         why(json!({ "scripts": [{ "name": name, "from": from }] })),
-        Refused::Missing.into()
+        Refused::Missing
     );
 }

@@ -295,6 +295,56 @@ pub fn shelved(base: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+/// Copies all that is kept of a file to another base, where the same file may be said another way: each with its number,
+/// its time, its name and where it came from. Where some is kept already, only what came after it goes. Nothing is taken
+/// from here.
+pub fn shelved_too((base, at): (&Path, &Path), (into, said): (&Path, &Path)) -> Result<(), Fault> {
+    let (from, to) = (shelf(base, at), shelf(into, said));
+    let all = numbered(&from);
+    if all.is_empty() {
+        return Ok(());
+    }
+    if to.exists() {
+        let last = highest(&to).max(numbered(&to).last().copied().unwrap_or_default());
+        for n in all.into_iter().filter(|n| *n > last) {
+            // The note goes first: with no copy it speaks of nothing, and a copy without it has nobody to tell.
+            let note = note_of(&from, n);
+            if note.is_file() {
+                copied(&note, &note_of(&to, n))?;
+            }
+            copied(&copy_of(&from, n), &copy_of(&to, n))?;
+        }
+        return Ok(());
+    }
+    // Whole or not at all: a shelf cut halfway would pass for all there was.
+    let making = to.with_extension("making");
+    if making.exists() {
+        std::fs::remove_dir_all(&making)?;
+    }
+    std::fs::create_dir_all(&making)?;
+    let _ = crate::paths::ours_alone(&making);
+    for one in std::fs::read_dir(&from)? {
+        let one = one?;
+        if one.metadata()?.is_file() {
+            copied(&one.path(), &making.join(one.file_name()))?;
+        }
+    }
+    crate::store::write_atomic(&making.join(WHERE), said.to_string_lossy().as_bytes())?;
+    std::fs::rename(&making, &to)?;
+    Ok(())
+}
+
+// When it was kept is the time of its file, and nowhere else.
+fn copied(from: &Path, to: &Path) -> Result<(), Fault> {
+    crate::store::write_atomic(to, &std::fs::read(from)?)?;
+    let _ = crate::paths::ours_alone(to);
+    if let Ok(when) = std::fs::metadata(from)?.modified() {
+        let one = std::fs::File::options().write(true).open(to)?;
+        one.set_modified(when)?;
+    }
+    Ok(())
+}
+
 pub fn kept(base: &Path, at: &Path) -> Vec<Kept> {
     let shelf = shelf(base, at);
     numbered(&shelf)

@@ -71,6 +71,7 @@ fn agreed() -> DocAgreed {
         id: DOC.to_owned(),
         print: PRINT.to_owned(),
         entry: None,
+        review: None,
     }
 }
 
@@ -522,7 +523,7 @@ impl Described for DocsAppend {
         summary: "Adds a text at the end of a document.",
         description: asks!(
             "Tisty keeps what it said before in its history, and tells the person unless the entry is their own.",
-            " In one an assistant obeys, only for a plugin that may add in the folder of assistants itself, and the person reads it whole before it is written."
+            " In one an assistant obeys, only for a plugin that may add in the folder of assistants itself, and the person reads it whole before it is written. With no click or key of the person, a plugin with reviews.propose leaves it waiting for them, and the answer names it in review; they read it as it would be when they open it."
         ),
         who: Who::Tisty,
         since: "1.0",
@@ -619,7 +620,7 @@ impl Described for DocsCreate {
         summary: "Creates a document in a folder the plugin reaches, or loose.",
         description: asks!(
             "Loose is only for a plugin that reaches every document: one kept to a folder has to name it. Tisty tells the person.",
-            " One whose header has agent is for an assistant: only a plugin that may add in the folder of assistants itself makes it, once the person read it whole and said yes. Left out, its folder is the one its header asks for, and there on-{computer} stands for this computer."
+            " One whose header has agent is for an assistant: only a plugin that may add in the folder of assistants itself makes it, once the person read it whole and said yes. Left out, its folder is the one its header asks for, and there on-{computer} stands for this computer. With no click or key of the person, a plugin with reviews.propose leaves it waiting for them, and the answer names it in review; they read it as it would be when they open it."
         ),
         who: Who::Tisty,
         since: "1.0",

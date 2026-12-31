@@ -564,15 +564,17 @@ fn one_that_may_not_go_to_the_file_shares_it_with_nobody() {
     let one = |why| tisty_core::api::syncing::mirror::Held {
         mirror: "one.example/notes".into(),
         place: Some("notes".into()),
-        doc: Some(ulid::Ulid::generate()),
+        doc: Some(Of::Doc(ulid::Ulid::generate())),
         at: Some("AGENTS.md".into()),
+        part: None,
         why,
     };
     let mut laid = Laid::default();
     laid.held = vec![one(Why::Unagreed), one(Why::Barred)];
-    assert!(rivals(&laid).is_empty());
+    let there = |laid: &Laid| Rivals::of(laid).at(Path::new("AGENTS.md"), None, "").len();
+    assert_eq!(there(&laid), 0);
     laid.held = vec![one(Why::Two), one(Why::Two)];
-    assert_eq!(rivals(&laid)[&path_key(Path::new("AGENTS.md"))].len(), 2);
+    assert_eq!(there(&laid), 2);
 }
 
 #[test]
@@ -696,4 +698,42 @@ fn what_came_to_a_folder_the_plugin_does_not_read_is_told_by_its_file_alone() {
     assert_eq!(stood(&cards), [MirrorState::InStep]);
     assert!(cards[0].of.is_none(), "{cards:?}");
     assert_eq!(json!(cards[0].ends[0].to)["file"], json!("One.md"));
+}
+
+#[test]
+fn each_piece_of_a_file_is_told_apart_with_what_else_holds_it() {
+    let mut room = Room::new();
+    let record = holding(&["mirror.out", "docs.read", "files.read"]);
+    let doc = room.writes("Say hello.\n");
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out", "read"]);
+    std::fs::write(at.join("list.md"), "# Trip\n\nold\n").unwrap();
+    let mut union = of_docs(&room, &[&doc], "list.md", (true, false));
+    let to = |title: &str| {
+        let part = json!({ "kind": "section", "at": title });
+        json!({ "place": "notes", "at": "list.md", "part": part })
+    };
+    union["to"] = json!([to("Plan"), to("Trip")]);
+    room.keeps(&record, union);
+    room.rounds(&record);
+    let cards = told(&room, &record);
+    let [card] = cards.as_slice() else {
+        panic!("{cards:?}");
+    };
+    let ends: Vec<_> = (card.ends.iter())
+        .map(|one| json!([one.part, one.state, one.against, one.rivals]))
+        .collect();
+    let part = |at: &str| json!({ "kind": "section", "at": at });
+    assert_eq!(
+        json!(ends),
+        json!([
+            [part("Plan"), "in-step", null, []],
+            [part("Trip"), "changed-outside", "foreign", []],
+        ])
+    );
+    assert!(card.review.is_none(), "there is nothing to choose");
+
+    let writes = holding(&["mirror.out", "docs.read"]);
+    let ends = json!(told(&room, &writes)[0].ends);
+    assert!(ends.to_string().contains("Trip") && !ends.to_string().contains("foreign"));
 }

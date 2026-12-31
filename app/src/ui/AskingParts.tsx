@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { NotRegistered } from "../changeSettling";
 import { fill, t } from "../locales";
 import { LeftOut, type Question, type WriteAsked } from "../plugins/asking";
@@ -23,6 +23,7 @@ const ONE_CHANGE: readonly Question["asked"]["kind"][] = [
   "agents",
   "change",
   "mirrors",
+  "call",
   "undone",
 ];
 
@@ -76,9 +77,19 @@ interface Answering {
   readonly unread?: boolean;
   /** What was chosen along with the yes. */
   readonly marked?: readonly string[];
+  readonly beside?: ReactNode;
 }
 
-export function Answers({ answer, yes, no: refusal, foot, reads, unread, marked = [] }: Answering) {
+export function Answers({
+  answer,
+  yes,
+  no: refusal,
+  foot,
+  reads,
+  unread,
+  marked = [],
+  beside,
+}: Answering) {
   const { ready, busy, spent, no, yes: said } = answer;
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -86,6 +97,7 @@ export function Answers({ answer, yes, no: refusal, foot, reads, unread, marked 
   }, [spent, busy]);
   return (
     <div className={`${foot ? "" : "mt-5 "}flex flex-wrap justify-end gap-2`}>
+      {beside}
       <button
         ref={first}
         type="button"

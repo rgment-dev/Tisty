@@ -16,7 +16,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import type { PlaceOffer, PlacesShown } from "../api/pluginPlaces";
 import type { ScriptShown } from "../api/pluginScripts";
 import type { RunWorks, WhichPermission } from "../api/plugins";
-import type { ReviewShown } from "../api/reviews";
+import type { CallShown, ReviewShown } from "../api/reviews";
 import { BridgeRefusal } from "./bridge";
 import type { ReviewLeaning } from "./next/types";
 
@@ -279,6 +279,13 @@ export interface DraftAsked {
   settle(whom: DraftWhom | null): Promise<void>;
 }
 
+/** A call that waited, opened by the person. */
+export interface CallAsked {
+  readonly kind: "call";
+  readonly plugin: string;
+  readonly call: CallShown;
+}
+
 /** What a mirror keeps waiting: which of two stays, or a yes. */
 export interface ClashAsked {
   readonly kind: "clash";
@@ -353,6 +360,7 @@ export type Asked = AskedBy &
     | DraftAsked
     | ChangeAsked
     | ReviewAsked
+    | CallAsked
     | ClashAsked
     | ImportAsked
     | SyncAsked
