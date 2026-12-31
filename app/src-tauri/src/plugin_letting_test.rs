@@ -310,13 +310,23 @@ fn what_writes_outside_unseen_stays_shut_to_one_that_talked() {
 
 #[cfg(tisty_flag = "plugin_api_next")]
 #[test]
-fn a_mirror_asked_what_it_lacks_tells_only_a_permission_not_given() {
+fn a_mirror_that_would_write_unseen_is_told_what_it_lacks_before_it_is_called() {
     let private = tempfile::tempdir().unwrap();
     let id = "it-asks-what-its-mirror-lacks";
     crate::plugins::kept::talked::keep(private.path(), id).unwrap();
-    let run = Method::Next(tisty_plugin::family::door("mirror.run").unwrap());
-    assert!(lacking(private.path(), &declaring(id), run).is_some());
-    assert_eq!(lacking(private.path(), &let_to_send(id), run), None);
+    let named = |name| Method::Next(tisty_plugin::family::door(name).unwrap());
+    let record = let_to_send(id);
+    for name in ["mirror.run", "mirror.pause"] {
+        let lacks = lacking(private.path(), &record, named(name)).unwrap();
+        assert_eq!((lacks.permission, lacks.ask), (CONFIRMED, Ask::Never));
+        assert_eq!(
+            let_go(private.path(), &record, named(name)),
+            Err(Refused::Lacks(lacks))
+        );
+    }
+    let set = named("mirror.set");
+    assert!(lacking(private.path(), &declaring(id), set).is_some());
+    assert_eq!(lacking(private.path(), &record, set), None);
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]

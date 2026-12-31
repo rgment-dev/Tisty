@@ -39,12 +39,7 @@ fn let_go(private: &Path, record: &Installed, method: Method) -> Result<bool, Re
 
 /// What is still missing for what `method` sends to leave, for whoever asks why it is refused.
 pub fn lacking(private: &Path, record: &Installed, method: Method) -> Option<Lacks> {
-    let lets = match method {
-        // One that would write unseen is told so when it is called.
-        Method::Next(_) => asks(private, record),
-        _ => let_go(private, record, method),
-    };
-    match lets {
+    match let_go(private, record, method) {
         Err(Refused::Lacks(lacks)) if method.exit().sends() => Some(lacks),
         _ => None,
     }
