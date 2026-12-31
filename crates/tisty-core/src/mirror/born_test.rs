@@ -183,6 +183,11 @@ impl World {
         self.append(Op::DocSaid { id, d });
     }
 
+    /// How many files are told as not brought again.
+    fn let_go(&self) -> usize {
+        self.due().let_go.into_values().sum()
+    }
+
     fn due(&self) -> Laid {
         let state = self.state();
         let here = Here {
@@ -432,12 +437,14 @@ fn a_file_of_code_is_born_inside_a_fence_and_stays_code() {
 #[test]
 fn what_the_person_took_away_is_not_born_again() {
     type Takes = fn(&mut World, DocId);
-    let ways: [(&str, Takes); 3] = [
-        ("deleted", |world, id| {
+    let ways: [(&str, usize, Takes); 3] = [
+        ("deleted", 1, |world, id| {
             world.append(Op::DocTrash { id, with: None })
         }),
-        ("archived", |world, id| world.append(Op::DocArchive { id })),
-        ("filed elsewhere", |world, id| {
+        ("archived", 0, |world, id| {
+            world.append(Op::DocArchive { id })
+        }),
+        ("filed elsewhere", 0, |world, id| {
             let d = Filed {
                 folder: Some(None),
                 page_of: None,
@@ -446,12 +453,14 @@ fn what_the_person_took_away_is_not_born_again() {
             world.append(Op::DocMove { id, d });
         }),
     ];
-    for (how, takes) in ways {
+    for (how, let_go, takes) in ways {
         let mut world = World::new(union);
         world.file("ana/Plan.md", WORDS);
         world.turn();
         let (id, _) = world.only();
+        assert_eq!(world.let_go(), 0, "{how}");
         takes(&mut world, id);
+        assert_eq!(world.let_go(), let_go, "{how}");
         for _ in 0..2 {
             assert!(!world.turn().contains(&Act::Bring), "{how}");
             assert!(world.docs().iter().all(|(one, _)| *one == id), "{how}");
@@ -472,7 +481,7 @@ fn a_file_forgotten_by_the_book_is_not_born_again_once_deleted() {
     world.append(Op::DocDelete { id });
     world.book = Book::fresh(HERE);
     world.agree();
-    assert_eq!(world.turn(), []);
+    assert_eq!((world.turn(), world.let_go()), (vec![], 1));
     assert_eq!(world.docs(), []);
 }
 
@@ -535,6 +544,7 @@ fn a_document_put_away_before_this_computer_came_is_not_born_from_its_file() {
         let before = other.docs();
         assert_eq!(other.turn(), [], "{deleted}");
         assert_eq!(other.docs(), before, "{deleted}");
+        assert_eq!(other.let_go(), usize::from(deleted));
     }
 }
 

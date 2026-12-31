@@ -127,12 +127,12 @@ impl Union {
     }
 
     /// Whether what it brings goes nowhere again.
-    pub(super) fn only_comes(&self) -> bool {
+    pub fn only_comes(&self) -> bool {
         self.comes && !self.bears()
     }
 
     /// Whether new files are born in the folder that it keeps both ways.
-    pub(super) fn bears(&self) -> bool {
+    pub fn bears(&self) -> bool {
         self.comes && self.ways.out && self.ways.back
     }
 
@@ -515,6 +515,8 @@ pub struct Laid {
     pub(super) looked: BTreeMap<String, PathBuf>,
     /// The folders that files come from, by the one of their place: what is new in them counts too.
     pub open: BTreeMap<PathBuf, Vec<PathBuf>>,
+    /// How many files of each mirror are not brought again, as the person took their document away.
+    pub let_go: BTreeMap<String, usize>,
 }
 
 impl Laid {
