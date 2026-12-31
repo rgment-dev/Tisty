@@ -125,7 +125,7 @@ impl Outside<'_> {
     /// What another program runs or obeys takes a yes of its own when its place is chosen, and so does any writing.
     fn may_write(&self, place: &Placed, at: &Path) -> Result<(), Fault> {
         let given = |one: PlaceUse| place.uses.contains(&one);
-        let (permission, takes) = match closed::path(at, false) {
+        let (permission, takes) = match closed::written(at) {
             Some(Shut::Runs) => ("mirror.runnable", PlaceUse::Runnable),
             Some(Shut::Obeys) => ("mirror.obeyed", PlaceUse::Obeyed),
             _ if given(PlaceUse::Obeyed) => ("mirror.obeyed", PlaceUse::Obeyed),

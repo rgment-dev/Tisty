@@ -257,7 +257,7 @@ impl<'a> Ground<'a> {
     /// What another program does with a file there, when it obeys it or runs it.
     pub fn taken(&self, by: &Whose, place: &str, at: &Path) -> Option<PlaceUse> {
         let obeyed = |lent: &Lent| lent.uses.contains(&PlaceUse::Obeyed);
-        match closed::path(at, false) {
+        match closed::written(at) {
             Some(Shut::Runs) => Some(PlaceUse::Runnable),
             Some(Shut::Obeys) => Some(PlaceUse::Obeyed),
             // The person said that what is there is obeyed, whatever its name.
@@ -286,7 +286,7 @@ pub fn given_for(uses: &[PlaceUse], ways: Ways) -> bool {
 
 /// Whether another program runs a file by its name, which the person was told they would see before each change.
 pub fn runs(at: &Path) -> bool {
-    closed::path(at, false) == Some(Shut::Runs)
+    closed::written(at) == Some(Shut::Runs)
 }
 
 fn brought(lent: &Lent, at: &Path) -> bool {

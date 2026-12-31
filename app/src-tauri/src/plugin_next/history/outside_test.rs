@@ -934,6 +934,7 @@ fn what_another_program_obeys_or_runs_takes_a_yes_of_its_own() {
             "mirror.runnable",
             PlaceUse::Runnable,
         ),
+        ("pom.xml", "mirror.runnable", PlaceUse::Runnable),
     ] {
         let lab = |uses: &[PlaceUse]| {
             let lab = Lab::with(PlaceKind::Folder, uses);
