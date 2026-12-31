@@ -1143,6 +1143,16 @@ pub fn readers_of(homes: &Homes, at: &Path, owner: &str) -> Vec<&'static str> {
     ids
 }
 
+/// Who reads what is in a place of the mirrors of Agents.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub fn readers_in(homes: &Homes, place: &str) -> Vec<&'static str> {
+    match place {
+        "agents" => readers_of(homes, &homes.shared().join(place), ""),
+        "antigravity-skills" | "antigravity-own" => readers_of(homes, Path::new(""), "antigravity"),
+        own => readers_of(homes, Path::new(""), own),
+    }
+}
+
 pub fn copies(homes: &Homes, readers: &Readers, card: &Card) -> Vec<(PathBuf, Vec<&'static str>)> {
     landings(homes, readers, card)
         .iter()

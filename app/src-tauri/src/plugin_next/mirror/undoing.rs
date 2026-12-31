@@ -2,14 +2,14 @@
 //! shown to the person, and nothing moves unless they say yes to that very thing.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde::Serialize;
 use tauri::Manager;
 use tisty_core::api::syncing::mirror::{
-    Act, Pause, Row, Stood, Unread, Ways, Why, foresee_let_go, let_go, signed, unsigned,
+    Act, LetsGo, Pause, Row, Stood, Unread, Ways, Why, foresee_let_go, let_go, signed, unsigned,
 };
 use tisty_core::api::syncing::pieces::Piece;
 use tisty_core::event::Whose;
@@ -32,7 +32,7 @@ use crate::plugin_synced::whose;
 use crate::{Answer, Refusal, Session};
 
 const OUT: &str = "mirror.out";
-const GOES: Ways = Ways {
+pub(super) const GOES: Ways = Ways {
     out: true,
     back: false,
 };
@@ -94,14 +94,14 @@ struct Plan {
 }
 
 /// One file or one piece of it, by its document, where it is and what the piece is.
-type One = (String, PathBuf, Option<Piece>);
+pub(super) type One = (String, PathBuf, Option<Piece>);
 
-fn of_row(row: &Row) -> One {
+pub(super) fn of_row(row: &Row) -> One {
     let part = row.part.as_ref().map(|one| one.piece.clone());
     (row.doc.clone(), row.at.clone(), part)
 }
 
-fn of_stood(one: &Stood) -> One {
+pub(super) fn of_stood(one: &Stood) -> One {
     (one.doc.clone(), one.at.clone(), one.part.clone())
 }
 
@@ -146,13 +146,16 @@ pub struct ShownFile {
 }
 
 /// Looks at the places as they are now, apart so a test can say what is on the computer.
-type Looks<'a> = &'a dyn Fn(&mut dyn FnMut(&Computer<'_>)) -> bool;
+pub type Looks<'a> = &'a dyn Fn(&mut dyn FnMut(&Computer<'_>)) -> bool;
 
 pub fn on_this_one(look: &mut dyn FnMut(&Computer<'_>)) -> bool {
     on_this_computer(|on| look(on)).is_some()
 }
 
-fn over<T>(looks: Looks<'_>, look: impl FnOnce(&Computer<'_>) -> T) -> Result<T, Refused> {
+pub(super) fn over<T>(
+    looks: Looks<'_>,
+    look: impl FnOnce(&Computer<'_>) -> T,
+) -> Result<T, Refused> {
     let (mut look, mut told) = (Some(look), None);
     looks(&mut |on| told = look.take().map(|look| look(on)));
     told.ok_or(Refused::Failed)
@@ -337,7 +340,7 @@ fn planned(
 }
 
 /// The folders that are here. Whether it may take anything away from one is asked for each file.
-fn roots(
+pub(super) fn roots(
     ground: &Ground<'_>,
     by: &Whose,
     mirror: &str,
@@ -465,20 +468,7 @@ fn taken(looked: &Looked, on: &Computer<'_>, asked: &Sheet) -> Answer<()> {
     };
     let mut half = false;
     for (what, still) in &plan.parts {
-        let mut told = let_go(&home, machine, (what, *still), &plan.roots, &lets);
-        for _ in 0..TRIES {
-            if !matches!(told, Err(Unread::Busy)) {
-                break;
-            }
-            std::thread::sleep(BETWEEN);
-            told = let_go(&home, machine, (what, *still), &plan.roots, &lets);
-        }
-        let told = told.map_err(|why| {
-            Refusal::of(match why {
-                Unread::Busy => "mirrorsBusy",
-                _ => "unwritable",
-            })
-        })?;
+        let told = patiently((&home, machine), (what, *still), &plan.roots, &lets)?;
         half |= (told.iter()).any(|one| one.act != Act::Leave && !stays.contains(&of_stood(one)));
     }
     // The mirror stays, paused: undone, nobody would keep what could not go.
@@ -486,6 +476,29 @@ fn taken(looked: &Looked, on: &Computer<'_>, asked: &Sheet) -> Answer<()> {
         true => Err(Refusal::of("undoneHalf")),
         false => Ok(()),
     }
+}
+
+/// Waits a little for a round that is going through the files.
+pub(super) fn patiently(
+    (home, machine): (&Path, &str),
+    part: (&Pause, bool),
+    roots: &BTreeMap<String, PathBuf>,
+    lets: LetsGo<'_>,
+) -> Answer<Vec<Stood>> {
+    let mut told = let_go(home, machine, part, roots, lets);
+    for _ in 0..TRIES {
+        if !matches!(told, Err(Unread::Busy)) {
+            break;
+        }
+        std::thread::sleep(BETWEEN);
+        told = let_go(home, machine, part, roots, lets);
+    }
+    told.map_err(|why| {
+        Refusal::of(match why {
+            Unread::Busy => "mirrorsBusy",
+            _ => "unwritable",
+        })
+    })
 }
 
 #[cfg(test)]

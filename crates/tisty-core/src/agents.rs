@@ -1,6 +1,7 @@
 mod agreeing;
 mod builtin;
 mod card;
+mod carried;
 mod draft;
 mod found;
 mod gate;
@@ -12,12 +13,14 @@ mod hook_yes;
 mod joined;
 mod kept;
 mod ledger;
+mod lent;
 mod proposal;
 mod rooted;
 mod shown;
 mod standing;
 mod subs;
 mod trigger;
+mod went;
 
 pub use agreeing::{Agreeing, Approved, Hand, agreeing, hand};
 pub use builtin::{BUILTIN, Bundled, builtin, shipped, shipped_skills, skill_of, taught};
@@ -26,6 +29,7 @@ pub use card::{
     Card, Endings, GLOBAL, KEY, Kind, brought, card_split, claimed, doc_of, hook_doc, invisible,
     leveled, meant_for, new_name, recarded, rendered, script_split,
 };
+pub use carried::{Carried, Links, Old, Room, carried, links};
 pub use draft::{
     COPILOT_ENVELOPE, DRAFT_BYTES_AT_MOST, DRAFT_FILES_AT_MOST, DRAFTS_WAITING_AT_MOST, MEMORY,
     Making, ONE_FILE_AT_MOST, ONE_FILE_MEMORY, SKILL_FILE, Undrafted, Whom, documents, draft_print,
@@ -48,6 +52,7 @@ pub use hook_yes::{
 pub use joined::joined;
 pub use kept::{KEPT_AT_MOST, Kept, Origin, from_now, kept, kept_from, read_kept};
 pub use ledger::{Brought, BroughtFrom, HookYes, Ledger, Reach};
+pub use lent::gate_of_distro;
 pub use proposal::{
     HOOK_LINES_AT_MOST, PROPOSAL_AT_MOST, PROPOSAL_LINES_AT_MOST, Unfit, proposable,
 };
@@ -63,6 +68,7 @@ pub use standing::{
 };
 pub use subs::{computer_folder, room, sub_folders, sub_id};
 pub use trigger::{EXTENSIONS, Event, TIMEOUT_AT_MOST, Tools, Trigger, extension, hook_name};
+pub use went::{Went, arrive, go_over, not_yet, spent, unset};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refused {

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use tisty_platform::{Current, Facts};
 use unicode_normalization::UnicodeNormalization;
 
-use super::union::{named, unsigned};
+use super::union::{named, signed, unsigned};
 use super::{Answer, Finish, Lands, Why};
 use crate::event::Whose;
 use crate::linked::{Fault, on_disk, path_key, printed};
@@ -831,6 +831,27 @@ impl Book {
             self.grants.insert(mirror.to_owned(), grant);
         }
         first
+    }
+
+    /// Where a place led when the person gave that yes, once for each: one they took back stays so.
+    pub fn began_at(&mut self, mirror: &str, place: &str, root: PathBuf) {
+        let Some(grant) = self.grants.get_mut(mirror) else {
+            return;
+        };
+        if self.began.insert(signed(mirror, place)) {
+            grant.roots.entry(place.to_owned()).or_insert(root);
+        }
+    }
+
+    /// A yes from before that counts no more, whole or in one place, whether or not it was ever said here.
+    pub fn never_began(&mut self, mirror: &str, place: Option<&str>) {
+        let name = place.map_or_else(|| mirror.to_owned(), |one| signed(mirror, one));
+        self.began.insert(name);
+    }
+
+    /// Whether that yes was said, or could have been, and is no more.
+    pub fn is_spent(&self, mirror: &str) -> bool {
+        self.began.contains(mirror) && !self.grants.contains_key(mirror)
     }
 
     pub fn grant(&mut self, mirror: &str, grant: Option<Grant>) {

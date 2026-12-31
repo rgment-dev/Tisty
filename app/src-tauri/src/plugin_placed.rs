@@ -9,6 +9,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use serde::Serialize;
 use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
+use tisty_core::api::syncing::agents;
 use tisty_core::api::syncing::mirror::Book;
 use tisty_core::event::Whose;
 use tisty_platform::{Current, FolderNotices};
@@ -37,6 +38,7 @@ use standing::{Here, on_this_computer};
 const KEPT: &str = "addon-places";
 /// As `Paths::mirrors` has it.
 const MIRRORS: &str = "mirrors";
+const OF_THE_OLD_ROUND: &str = "agents";
 const WSL: &str = "platform.wsl";
 /// How many folders one suggestion with a wildcard may offer.
 const MOST_FOUND: usize = 50;
@@ -233,6 +235,11 @@ fn ungranted(private: &Path, id: &str, place: Option<&str>) -> std::io::Result<(
                 None => book.ungrant_all(&whose),
             }
         }
+    })
+    .and_then(|()| match id == OF_THE_OLD_ROUND {
+        // Theirs may be in the old book alone, from before there were mirrors.
+        true => agents::spent(&private.join(MIRRORS), &here, &of(false), place),
+        false => Ok(()),
     })
     .map_err(|why| std::io::Error::other(format!("{why:?}")))
 }

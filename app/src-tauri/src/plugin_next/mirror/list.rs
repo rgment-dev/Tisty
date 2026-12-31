@@ -45,14 +45,17 @@ pub struct Looked {
 
 impl Looked {
     pub fn of(session: &Mutex<Session>) -> Self {
-        let now = held(session);
+        Self::now(&held(session))
+    }
+
+    pub fn now(now: &Session) -> Self {
         Self {
             state: Arc::clone(&now.state),
             paths: now.paths.clone(),
             here: now.config.device_id.clone(),
             lang: crate::native::lang(now.locale.as_deref()),
             machine: tisty_core::machine::here(),
-            community: crate::answers::plugins::community_on(&now),
+            community: crate::answers::plugins::community_on(now),
         }
     }
 
