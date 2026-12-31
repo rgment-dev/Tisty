@@ -9,13 +9,25 @@ const TOKEN: &str = "ghp_FAKEsecretTOKEN1234567890abcdefgh";
 
 struct Ground {
     room: tempfile::TempDir,
+    record: Installed,
+    updated: Installed,
     asked: RefCell<Vec<(String, String)>>,
+}
+
+fn record(print: &str) -> Installed {
+    let said = json!({
+        "id": "logs", "name": "Logs", "version": "1.0.0", "api": "1.1.0", "print": print,
+        "provenance": "reviewed", "declared": [], "granted": [],
+    });
+    Installed::read(said.to_string().as_bytes()).unwrap()
 }
 
 impl Ground {
     fn new() -> Self {
         Self {
             room: tempfile::tempdir().unwrap(),
+            record: record("v1"),
+            updated: record("v2"),
             asked: RefCell::default(),
         }
     }
@@ -24,14 +36,13 @@ impl Ground {
         std::fs::write(self.room.path().join(file), said).unwrap();
     }
 
-    fn wanted<'a>(&'a self, file: &'a str, words: &'a str, into: ShapeInto) -> Wanted<'a> {
+    fn wanted<'a>(&'a self, file: &str, words: &'a str, into: ShapeInto) -> Wanted<'a> {
         Wanted {
             from: "logs/notes/inbox",
-            plugin: "logs",
-            print: "v1",
+            record: &self.record,
             mirror: "notes",
             place: "inbox",
-            file,
+            file: file.to_owned(),
             root: self.room.path(),
             at: self.room.path().join(file),
             doc: DOC,
@@ -51,7 +62,7 @@ impl Ground {
         how: impl Fn(&MirrorShape) -> Result<Shaped, Unshaped>,
     ) -> impl Fn(&Wanted<'_>, &MirrorShape) -> Result<Shaped, Unshaped> {
         move |one, piece| {
-            let said = (one.file.to_owned(), piece.text.clone());
+            let said = (one.file.clone(), piece.text.clone());
             self.asked.borrow_mut().push(said);
             how(piece)
         }
@@ -75,11 +86,20 @@ fn loud(piece: &MirrorShape) -> Result<Shaped, Unshaped> {
     says(&piece.text.to_uppercase())
 }
 
-fn gave(turned: &Turned<'_>, file: &Wanted<'_>) -> Result<Gives, Unformed> {
-    turned.forms[&(file.from, file.at.as_path())].gives.clone()
+fn gave(forms: &Forms, file: &Wanted<'_>) -> Result<Gives, Trouble> {
+    let known = &forms.known[&named(file)];
+    match &known.trouble {
+        Some(why) => Err(why.clone()),
+        None => Ok(known.formed.gives.clone().unwrap()),
+    }
 }
 
-fn words(said: &str) -> Result<Gives, Unformed> {
+fn formed<'f>(forms: &'f Forms, file: &Wanted<'_>) -> Option<&'f Formed> {
+    let all = forms.of(std::slice::from_ref(file));
+    all.into_values().next()
+}
+
+fn words(said: &str) -> Result<Gives, Trouble> {
     Ok(Gives::Words(said.to_owned()))
 }
 
@@ -89,12 +109,11 @@ fn a_file_is_turned_into_what_its_document_says_and_tied_to_both() {
     ground.put("a.log", "one\ntwo\n");
     let a = ground.wanted("a.log", "was", ShapeInto::Markdown);
     let mut forms = Forms::default();
-    let turned = forms.turn(std::slice::from_ref(&a), &ground.ask(loud));
-    let formed = turned.forms[&(a.from, a.at.as_path())];
+    forms.turn(std::slice::from_ref(&a), &ground.ask(loud));
+    let formed = formed(&forms, &a).unwrap();
     assert_eq!(formed.gives, words("ONE\nTWO\n"));
     assert_eq!(formed.there, Some(printed(b"one\ntwo\n")));
     assert_eq!(formed.here, printed(b"was"));
-    assert!(!turned.more);
 }
 
 #[test]
@@ -105,7 +124,7 @@ fn a_file_over_a_megabyte_goes_by_pieces_with_no_line_cut() {
     let a = ground.wanted("a.log", "", ShapeInto::Markdown);
     let mut forms = Forms::default();
     let counts = |piece: &MirrorShape| says(&format!("{}\n", piece.text.lines().count()));
-    let turned = forms.turn(std::slice::from_ref(&a), &ground.ask(counts));
+    forms.turn(std::slice::from_ref(&a), &ground.ask(counts));
     assert!(ground.many() > 4);
     let asked = ground.asked.borrow();
     assert!(
@@ -113,11 +132,36 @@ fn a_file_over_a_megabyte_goes_by_pieces_with_no_line_cut() {
             .iter()
             .all(|(_, text)| text.ends_with('\n') && text.len() <= 900_000)
     );
-    let Ok(Gives::Words(said)) = gave(&turned, &a) else {
+    let Ok(Gives::Words(said)) = gave(&forms, &a) else {
         panic!("no words");
     };
     let lines: usize = said.lines().map(|one| one.parse::<usize>().unwrap()).sum();
     assert_eq!(lines, 4_000);
+}
+
+#[test]
+fn a_piece_with_nothing_to_bring_adds_nothing_and_a_whole_file_of_them_waits() {
+    let ground = Ground::new();
+    let noise = format!("tool {}\n", "a".repeat(994)).repeat(1_000);
+    ground.put("a.log", format!("Hi\n{noise}Bye\n"));
+    ground.put("b.log", &noise);
+    let all = ["a.log", "b.log"].map(|one| ground.wanted(one, "", ShapeInto::Markdown));
+    let talk = |piece: &MirrorShape| {
+        let said: String = (piece.text.lines())
+            .filter(|one| !one.starts_with("tool"))
+            .map(|one| format!("{one}\n"))
+            .collect();
+        match said.is_empty() {
+            true => Err(Unshaped::Empty),
+            false => says(&said),
+        }
+    };
+    let mut forms = Forms::default();
+    forms.turn(&all, &ground.ask(talk));
+    assert!(ground.many() >= 4);
+    assert_eq!(gave(&forms, &all[0]), words("Hi\nBye\n"));
+    let empty = Err(Trouble::Shape(Unshaped::Empty));
+    assert_eq!(gave(&forms, &all[1]), empty);
 }
 
 #[test]
@@ -131,10 +175,10 @@ fn a_bad_answer_holds_its_own_file_and_no_other() {
         false => loud(piece),
     };
     let mut forms = Forms::default();
-    let turned = forms.turn(&all, &ground.ask(how));
-    let bad = Err(Unformed::Shape(Unshaped::Wrong("shape")));
-    assert_eq!(gave(&turned, &all[0]), bad);
-    assert_eq!(gave(&turned, &all[1]), words("GOOD\n"));
+    forms.turn(&all, &ground.ask(how));
+    let bad = Err(Trouble::Shape(Unshaped::Wrong("shape")));
+    assert_eq!(gave(&forms, &all[0]), bad);
+    assert_eq!(gave(&forms, &all[1]), words("GOOD\n"));
 }
 
 #[test]
@@ -156,12 +200,12 @@ fn nobody_is_asked_twice_of_what_did_not_change() {
 
     ground.put("a.log", "mended\n");
     let a = ground.wanted("a.log", "", ShapeInto::Markdown);
-    let turned = forms.turn(std::slice::from_ref(&a), &ask);
-    assert_eq!(gave(&turned, &a), words("MENDED\n"));
+    forms.turn(std::slice::from_ref(&a), &ask);
+    assert_eq!(gave(&forms, &a), words("MENDED\n"));
     let other_words = ground.wanted("a.log", "moved", ShapeInto::Markdown);
     forms.turn(&[other_words], &ask);
     let updated = Wanted {
-        print: "v2",
+        record: &ground.updated,
         ..ground.wanted("a.log", "moved", ShapeInto::Markdown)
     };
     forms.turn(&[updated], &ask);
@@ -181,16 +225,16 @@ fn a_plugin_that_is_shut_is_asked_once_a_time_and_again_the_next() {
     let ask = ground.ask(how);
     let all = ["a.log", "b.log"].map(|one| ground.wanted(one, "", ShapeInto::Markdown));
     let mut forms = Forms::default();
-    let turned = forms.turn(&all, &ask);
+    forms.turn(&all, &ask);
     for one in &all {
-        let why = Err(Unformed::Shape(Unshaped::Shut));
-        assert_eq!(gave(&turned, one), why);
+        let why = Err(Trouble::Shape(Unshaped::Shut));
+        assert_eq!(gave(&forms, one), why);
     }
     assert_eq!(ground.many(), 1);
     shut.set(false);
-    let turned = forms.turn(&all, &ask);
-    assert_eq!(gave(&turned, &all[0]), words("A\n"));
-    assert_eq!(gave(&turned, &all[1]), words("B\n"));
+    forms.turn(&all, &ask);
+    assert_eq!(gave(&forms, &all[0]), words("A\n"));
+    assert_eq!(gave(&forms, &all[1]), words("B\n"));
 }
 
 #[test]
@@ -213,7 +257,7 @@ fn what_is_left_for_another_time_is_said_and_was_not_asked() {
     let a = ground.wanted("a.log", "", ShapeInto::Markdown);
     let mut forms = Forms::default();
     let turned = forms.turn_until(std::slice::from_ref(&a), Instant::now(), &ground.ask(loud));
-    assert!(turned.more && turned.forms.is_empty());
+    assert!(turned.more && !turned.again && forms.known.is_empty());
     assert_eq!(ground.many(), 0);
 }
 
@@ -224,8 +268,8 @@ fn a_secret_of_the_file_reaches_the_plugin_covered() {
     let a = ground.wanted("a.log", "", ShapeInto::Markdown);
     let mut forms = Forms::default();
     let as_it_is = |piece: &MirrorShape| says(&piece.text);
-    let turned = forms.turn(std::slice::from_ref(&a), &ground.ask(as_it_is));
-    let Ok(Gives::Words(said)) = gave(&turned, &a) else {
+    forms.turn(std::slice::from_ref(&a), &ground.ask(as_it_is));
+    let Ok(Gives::Words(said)) = gave(&forms, &a) else {
         panic!("no words");
     };
     assert!(!ground.asked.borrow()[0].1.contains(TOKEN));
@@ -243,8 +287,8 @@ fn a_document_with_a_secret_or_a_mark_never_goes_to_its_file() {
     for words in [format!("token: {TOKEN}"), mark.text] {
         let a = ground.wanted("a.log", &words, ShapeInto::File);
         let mut forms = Forms::default();
-        let turned = forms.turn(std::slice::from_ref(&a), &ground.ask(loud));
-        assert_eq!(gave(&turned, &a), Err(Unformed::Covered));
+        forms.turn(std::slice::from_ref(&a), &ground.ask(loud));
+        assert_eq!(gave(&forms, &a), Err(Trouble::Covered));
     }
     assert_eq!(ground.many(), 0);
 }
@@ -254,8 +298,8 @@ fn a_document_makes_a_file_that_is_not_there_yet() {
     let ground = Ground::new();
     let a = ground.wanted("new.log", "hello", ShapeInto::File);
     let mut forms = Forms::default();
-    let turned = forms.turn(std::slice::from_ref(&a), &ground.ask(loud));
-    let formed = turned.forms[&(a.from, a.at.as_path())];
+    forms.turn(std::slice::from_ref(&a), &ground.ask(loud));
+    let formed = formed(&forms, &a).unwrap();
     assert_eq!(formed.there, None);
     assert_eq!(formed.gives, Ok(Gives::File(b"HELLO".to_vec())));
 }
@@ -274,10 +318,10 @@ fn a_file_written_while_it_is_turned_waits_and_is_turned_again() {
     let ask = ground.ask(how);
     let a = ground.wanted("a.log", "", ShapeInto::Markdown);
     let mut forms = Forms::default();
-    let turned = forms.turn(std::slice::from_ref(&a), &ask);
-    assert_eq!(gave(&turned, &a), Err(Unformed::Read(Why::Changed)));
-    let turned = forms.turn(std::slice::from_ref(&a), &ask);
-    assert_eq!(gave(&turned, &a), words("ONE\nTWO\n"));
+    forms.turn(std::slice::from_ref(&a), &ask);
+    assert_eq!(gave(&forms, &a), Err(Trouble::Read(Why::Changed)));
+    forms.turn(std::slice::from_ref(&a), &ask);
+    assert_eq!(gave(&forms, &a), words("ONE\nTWO\n"));
 }
 
 #[test]
@@ -294,8 +338,8 @@ fn its_fields_go_in_the_header_and_those_of_the_last_piece_win() {
     };
     let a = ground.wanted("a.log", "", ShapeInto::Markdown);
     let mut forms = Forms::default();
-    let turned = forms.turn(std::slice::from_ref(&a), &ground.ask(how));
-    assert_eq!(gave(&turned, &a), words("---\nwho: Eva\n---\nHi\nBye\n"));
+    forms.turn(std::slice::from_ref(&a), &ground.ask(how));
+    assert_eq!(gave(&forms, &a), words("---\nwho: Eva\n---\nHi\nBye\n"));
 }
 
 #[test]
@@ -313,11 +357,11 @@ fn several_documents_or_one_too_long_wait_for_now() {
     let long = |_: &MirrorShape| says(&"a".repeat(500 * 1024 + 1));
     let a = ground.wanted("a.log", "", ShapeInto::Markdown);
     let mut forms = Forms::default();
-    let turned = forms.turn(std::slice::from_ref(&a), &ground.ask(keyed));
-    assert_eq!(gave(&turned, &a), Err(Unformed::Read(Why::Bad)));
+    forms.turn(std::slice::from_ref(&a), &ground.ask(keyed));
+    assert_eq!(gave(&forms, &a), Err(Trouble::Read(Why::Bad)));
     let mut forms = Forms::default();
-    let turned = forms.turn(std::slice::from_ref(&a), &ground.ask(long));
-    assert_eq!(gave(&turned, &a), Err(Unformed::Read(Why::TooBig)));
+    forms.turn(std::slice::from_ref(&a), &ground.ask(long));
+    assert_eq!(gave(&forms, &a), Err(Trouble::Read(Why::TooBig)));
 }
 
 #[test]
@@ -326,7 +370,51 @@ fn a_file_with_no_words_gives_none_and_asks_nobody() {
     ground.put("a.log", "");
     let a = ground.wanted("a.log", "was", ShapeInto::Markdown);
     let mut forms = Forms::default();
-    let turned = forms.turn(std::slice::from_ref(&a), &ground.ask(loud));
-    assert_eq!(gave(&turned, &a), words(""));
+    forms.turn(std::slice::from_ref(&a), &ground.ask(loud));
+    assert_eq!(gave(&forms, &a), words(""));
     assert_eq!(ground.many(), 0);
+}
+
+#[test]
+fn a_round_goes_again_only_when_something_new_came_of_asking() {
+    let ground = Ground::new();
+    ground.put("a.log", "a\n");
+    let turned = |forms: &mut Forms, how: fn(&MirrorShape) -> Result<Shaped, Unshaped>| {
+        let a = ground.wanted("a.log", "", ShapeInto::Markdown);
+        let turned = forms.turn(std::slice::from_ref(&a), &ground.ask(how));
+        (turned.again, formed(forms, &a).is_some())
+    };
+    let mut forms = Forms::default();
+    assert_eq!(turned(&mut forms, |_| Err(Unshaped::Shut)), (false, false));
+    assert_eq!(turned(&mut forms, |_| Err(Unshaped::Late)), (false, false));
+    assert_eq!(turned(&mut forms, loud), (true, true));
+    assert_eq!(turned(&mut forms, loud), (false, true), "known already");
+
+    let mut forms = Forms::default();
+    let wrong = |_: &MirrorShape| Err(Unshaped::Wrong("shape"));
+    assert_eq!(
+        turned(&mut forms, wrong),
+        (true, true),
+        "that it waits is new"
+    );
+    let a = ground.wanted("a.log", "", ShapeInto::Markdown);
+    let said = &formed(&forms, &a).unwrap().gives;
+    assert_eq!(*said, Err(mirror::Why::Unshaped));
+}
+
+#[test]
+fn what_was_turned_for_another_version_or_the_other_way_is_not_known() {
+    let ground = Ground::new();
+    ground.put("a.log", "a\n");
+    let a = ground.wanted("a.log", "", ShapeInto::Markdown);
+    let mut forms = Forms::default();
+    forms.turn(std::slice::from_ref(&a), &ground.ask(loud));
+    assert!(formed(&forms, &a).is_some());
+    let updated = Wanted {
+        record: &ground.updated,
+        ..ground.wanted("a.log", "", ShapeInto::Markdown)
+    };
+    assert!(formed(&forms, &updated).is_none());
+    let back = ground.wanted("a.log", "", ShapeInto::File);
+    assert!(formed(&forms, &back).is_none());
 }

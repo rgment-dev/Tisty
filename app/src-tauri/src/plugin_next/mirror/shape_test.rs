@@ -99,7 +99,7 @@ fn each_way_it_may_end_with_no_shape_says_which_it_was() {
         (Ended::Slow, Unshaped::Late),
         (Ended::Failed, Unshaped::Failed),
         (Ended::TooLong, Unshaped::TooLong),
-        (Ended::Shaped(Value::Null), Unshaped::Empty),
+        (Ended::Shaped(Value::Null), Unshaped::Wrong("shape")),
         (Ended::Shaped(json!("Hello")), Unshaped::Wrong("shape")),
     ] {
         assert_eq!(ending(ended), Err(why));

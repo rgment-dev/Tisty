@@ -101,7 +101,6 @@ impl Shapes {
 
 /// Asks the page of that one plugin for the shape of a piece, whose passwords and keys whoever calls has veiled already.
 /// It waits for the page: never on the window's thread, nor with the session in hand, which the page may need to answer.
-#[expect(dead_code, reason = "the round of the mirrors calls it")]
 pub fn ask(
     app: &tauri::AppHandle,
     record: &Installed,
@@ -143,8 +142,9 @@ struct SaidOne {
 }
 
 fn checked(said: Value, into: ShapeInto) -> Result<Shaped, Unshaped> {
+    // A page that forgot to answer is not one with nothing to bring, or that piece would be lost with nobody told.
     if said.is_null() {
-        return Err(Unshaped::Empty);
+        return Err(Unshaped::Wrong("shape"));
     }
     if characters(&said) > LONGEST_SHAPED {
         return Err(Unshaped::TooLong);
