@@ -1,9 +1,10 @@
 import type { BlockDrawArgs } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { lit } from "../ui/lit";
-import { checks, reads } from "./door/methods";
+import { reads } from "./door/methods";
 import { mountPlugin } from "./frame";
 import { grantsOf } from "./kept/grants";
+import { checks } from "./kept/linkedCheck";
 import { DRAWS, DRAWS_TEXT } from "./kept/methodPermissions";
 import { blocksOf } from "./kept/offered";
 

@@ -1,15 +1,20 @@
 import type { Lacks } from "tisty-api";
-import type { LeftOff } from "../../api/pluginOpened";
 import { queued } from "../../saving";
-import type { Hand } from "../gesture";
-import type { Grant, Grants } from "../kept/grants";
-import { type Method, type Methods, PAGE_GONE, type Waiting } from "../kept/method";
+import {
+  type Bridge,
+  CALL_TIMEOUT_MS,
+  type Fault,
+  MOST_PENDING,
+  ungranted,
+  type Wiring,
+} from "../kept/bridge";
+import type { Grant } from "../kept/grants";
+import { type Method, PAGE_GONE, type Waiting } from "../kept/method";
 import { BridgeRefusal, type Theirs } from "../kept/refusal";
 import type { Refusal, RefusalData } from "../next/types";
 import { type Reason, wordsOf } from "../saying";
 import { LIMITS, NUMBERS } from "../served";
 
-export const CALL_TIMEOUT_MS = 10_000;
 export const TURN_TIMEOUT_MS = 20_000;
 // What a plugin does at its own pace and may need Tisty for: silence there counts against it, so it is given the time
 // Tisty owed it. Whoever asks for anything else, a ping or a picture, waits what it said it would.
@@ -23,65 +28,12 @@ const WORK: ReadonlySet<string> = new Set([
 export const MOST_OWED_MS = 60_000;
 // A clock this late is this window's own, held up or asleep: the answer may be in line right behind it.
 const BEHIND_MS = 1_000;
-export const MOST_PENDING = LIMITS.callsAtOnce;
 export const MOST_PER_SECOND = LIMITS.messagesASecond;
 const LONGEST_METHOD = 64;
 const LARGEST_MESSAGE: number = LIMITS.messageCharacters;
 // One a little too long is read to say so by its id; past this, reading it would hold the window.
 const READ_AT_MOST = 8 * LARGEST_MESSAGE;
 const JSON_RPC = "2.0";
-
-// What a plugin fails at, as Rust's health counts it: never what Tisty refused it.
-export type Fault = "silent" | "unreadable" | "flooded" | "navigated";
-
-export interface Wiring {
-  methods: Methods;
-  grants: Grants;
-  off?: readonly LeftOff[];
-  // Whether the person is at it now, only to tell them what a call of theirs lacks.
-  acting?: () => boolean;
-  // The person went to give a permission because the page asked for it.
-  onPermission?: (permission: string) => void;
-  // Whether the person already left the page, which may stay a moment more to say its last words.
-  away?: () => boolean;
-  hand?: Hand;
-  onActed?: (walking?: boolean) => void;
-  onMoved?: () => void;
-  // Each call of a line as it gets in line, long before its turn.
-  onLined?: (work: Promise<unknown>, method: string, args: unknown) => void;
-  // What Tisty answered to a call that holds words, before the page hears it.
-  onHeld?: (method: string, args: unknown, value: unknown) => Promise<unknown>;
-  // That it refused to hold them, before the page hears it.
-  onUnheld?: (method: string, args: unknown) => Promise<unknown>;
-  // Whether what lasts has no more room, counted beyond this bridge.
-  full?: () => boolean;
-  onLacking?: (method: string, args: unknown, lacks: Lacks, acting: boolean) => void;
-  timeoutMs?: number;
-  turnMs?: number;
-  mostOwedMs?: number;
-  mostPending?: number;
-  mostPerSecond?: number;
-  // With the fault when the plugin broke the bridge; without one when the window let it go.
-  onStopped?: (fault?: Fault) => void;
-}
-
-export interface Bridge {
-  // `onLate` hears the answer that came once its time had run out. `longest` is the most of the call and of its answer.
-  call(
-    method: string,
-    args?: unknown,
-    withinMs?: number,
-    onLate?: () => void,
-    longest?: number,
-  ): Promise<unknown>;
-  /** What the page had already asked to write is still written. */
-  stop(fault?: Fault): void;
-  readonly stopped: boolean;
-  // Whether the plugin ever sent a message: only one that talks to Tisty is expected to answer it.
-  readonly heard: boolean;
-  // When a call of the page was last under way, as `performance.now()` says it: now, while one is.
-  readonly usedAt: number;
-}
 
 interface RpcError {
   readonly code: number;
@@ -148,12 +100,6 @@ function allowed(method: Method, grant: Grant, args: unknown) {
   if (!grant.within) return true;
   const reached = method.reach?.(args);
   return reached !== undefined && grant.within.includes(reached);
-}
-
-export function ungranted(permission: string, off: readonly LeftOff[] = []): Lacks {
-  const left = off.find((one) => one.id === permission);
-  if (!left) return { by: "person", permission, ask: "never" };
-  return { by: "person", permission, ask: left.unasked ? "now" : "settings" };
 }
 
 function cutOff<T>(work: Promise<T>, ms: number): Promise<T> {

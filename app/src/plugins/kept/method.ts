@@ -34,4 +34,12 @@ export type Typed = Promise<(Press & HandAt) | undefined>;
 
 export type Methods = Readonly<Record<string, Method>>;
 
+/** Turns what Rust answered to a call into what the plugin gets. */
+export type Finishes = (
+  plugin: string,
+  name: string,
+  value: unknown,
+  args: unknown,
+) => Promise<unknown>;
+
 export const LONGEST_BOUNDED_IN_RUST = 32_000_000;

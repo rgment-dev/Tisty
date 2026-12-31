@@ -13,12 +13,13 @@ vi.mock("../plugins/served", async (real) => ({
 
 import { pluginCall } from "../api/plugins";
 import { adopt } from "../locales";
-import { called } from "../plugins/door/methods";
+import { callFinished } from "../plugins/door/methods";
 import { changedSaid, mediaSaid, sizeSaid } from "../plugins/filesSaid";
 import { handOf } from "../plugins/gesture";
 import { SENT_WITHIN_MS } from "../plugins/kept/shown";
 import { FILES_READ, files } from "../plugins/next/files";
 import type { FileCard } from "../plugins/next/types";
+import { fileDrawn } from "../plugins/pictured";
 
 const call = vi.mocked(pluginCall);
 const plugin = { id: "acme", name: "Acme", granted: ["files.read"] } as unknown as OpenPlugin;
@@ -33,7 +34,7 @@ describe("the files a plugin lists", () => {
     const one = { of: { place: "notes", file: "trip.ics" }, name: "trip.ics" };
     const told = { ...one, media: "text/calendar", bytes: 48_211, changedAt: null };
     call.mockResolvedValue({ items: [told], next: null });
-    const { items } = (await called("acme", "files.list", {})) as { items: FileCard[] };
+    const { items } = (await callFinished("acme", "files.list", {})) as { items: FileCard[] };
     expect(items).toEqual([
       { ...told, mediaSaid: "ICS text", sizeSaid: "48 kB", changedSaid: null },
     ]);
@@ -67,7 +68,7 @@ describe("the files a plugin lists", () => {
 });
 
 describe("a file a plugin reads", () => {
-  const read = files(
+  const read = files(fileDrawn)(
     plugin,
     handOf(() => false),
     () => true,
@@ -93,7 +94,7 @@ describe("a file a plugin reads", () => {
     const said = { content: { form: "text", text: "hello" }, veiled: 1 };
     let answer: (said: unknown) => void = () => undefined;
     call.mockImplementation(() => new Promise((done) => (answer = done)));
-    const passes = files(
+    const passes = files(fileDrawn)(
       { ...plugin, granted: ["files.read", "secrets.pass"] },
       handOf(() => false),
       () => true,
@@ -117,7 +118,7 @@ describe("a file a plugin reads", () => {
     const mine = page();
     await read.run({ of: { place: "notes" }, form: "text" });
     expect(page()).toBe(mine);
-    const another = files(
+    const another = files(fileDrawn)(
       plugin,
       handOf(() => false),
       () => true,

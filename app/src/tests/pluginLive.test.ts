@@ -28,6 +28,7 @@ vi.mock("../api/events", () => ({
   },
 }));
 
+import { brought } from "../plugins/door/methods";
 import type { Methods } from "../plugins/kept/method";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import { groupsDrawn, setGroups } from "../plugins/linksSeen";
@@ -49,7 +50,7 @@ const methods: Methods = {
 
 const page = () => {
   const call = vi.fn(async (..._: unknown[]): Promise<unknown> => null);
-  const live = watches("acme", { methods }, () => ({ call, stopped: false }));
+  const live = watches("acme", { methods }, () => ({ call, stopped: false }), brought);
   const told = () => call.mock.calls.map(([, args]) => args);
   const run = (name: string, args: unknown, signal?: AbortSignal) =>
     live.methods[name].run(args, signal);

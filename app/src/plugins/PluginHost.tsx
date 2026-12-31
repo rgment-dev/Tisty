@@ -22,7 +22,6 @@ import {
 } from "./captures";
 import { openedWith } from "./carrying";
 import { settlesChanges } from "./changesAsking";
-import { CALL_TIMEOUT_MS } from "./door/bridge";
 import { reads } from "./door/methods";
 import { settlesDrafts } from "./draftsAsking";
 import { type FolderPlace, setPageOpener } from "./folders";
@@ -32,6 +31,7 @@ import { type Gesture, handOf, oneGesture } from "./gesture";
 import { hearsFalls, reopened, stopAll } from "./health";
 import { ownPlace } from "./homes";
 import { forgetItems, readItems } from "./items";
+import { CALL_TIMEOUT_MS } from "./kept/bridge";
 import { COMMAND_METHOD, openPlugins, setOpen, setRunner, useHosted } from "./kept/opened";
 import { BridgeRefusal } from "./kept/refusal";
 import { answersKeys } from "./keyed";

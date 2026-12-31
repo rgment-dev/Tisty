@@ -12,8 +12,9 @@ vi.mock("../api/plugins", () => ({
 import type { LeftOff } from "../api/pluginOpened";
 import { pluginCall, pluginStanding } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
-import { openBridge, type Wiring } from "../plugins/door/bridge";
+import { openBridge } from "../plugins/door/bridge";
 import { reads } from "../plugins/door/methods";
+import type { Wiring } from "../plugins/kept/bridge";
 import type { Methods } from "../plugins/kept/method";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import { asksPermissions, CHECK_METHOD } from "../plugins/permissions";

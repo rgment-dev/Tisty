@@ -2,8 +2,8 @@ import { onTold } from "../api/events";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginsHear } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
-import type { Bridge } from "./door/bridge";
 import { type EventKind, type Hall, kindsOf, openHall } from "./events";
+import type { Bridge } from "./kept/bridge";
 import { watching } from "./quietly";
 
 type Unlisten = () => void;

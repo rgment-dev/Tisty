@@ -18,9 +18,9 @@ vi.mock("../api/plugins", () => ({
 }));
 
 import { pluginFailed, pluginsHear, pluginWorked } from "../api/plugins";
-import type { Bridge } from "../plugins/door/bridge";
 import { EVENT_TIMEOUT_MS } from "../plugins/events";
 import { hearsFor, theHall } from "../plugins/hearing";
+import type { Bridge } from "../plugins/kept/bridge";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 
 const stops: (() => void)[] = [];

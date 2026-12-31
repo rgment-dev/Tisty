@@ -14,8 +14,8 @@ import {
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { argued } from "./argued";
 import { type AskedBy, askPerson, isAsked, oneAtATime, type PermissionAsked } from "./asking";
-import { ungranted, type Wiring } from "./door/bridge";
 import { handless } from "./gesture";
+import { ungranted, type Wiring } from "./kept/bridge";
 import type { Methods, Waiting } from "./kept/method";
 import { openPlugins } from "./kept/opened";
 import { BridgeRefusal, refusalOf } from "./kept/refusal";

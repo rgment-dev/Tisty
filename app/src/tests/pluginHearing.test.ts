@@ -27,9 +27,10 @@ vi.mock("../api/plugins", () => ({
 
 import { onTold } from "../api/events";
 import { pluginsHear } from "../api/plugins";
-import { type Bridge, openBridge } from "../plugins/door/bridge";
+import { openBridge } from "../plugins/door/bridge";
 import type { EventKind } from "../plugins/events";
 import { hearTheCore } from "../plugins/hearing";
+import type { Bridge } from "../plugins/kept/bridge";
 
 type Asked = { id: number; method: string; params: { kind: string } };
 

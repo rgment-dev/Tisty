@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { onTongue, tongueNow } from "../locales";
-import type { Bridge } from "./door/bridge";
 import { hearsFor } from "./hearing";
 import { unlabel } from "./items";
+import type { Bridge } from "./kept/bridge";
 import { openPlugins } from "./kept/opened";
 import { BridgeRefusal } from "./kept/refusal";
 import { onChange } from "./lacking";

@@ -1,17 +1,17 @@
 import type { DocDrawn } from "tisty-api";
-import type { OpenPlugin } from "../../api/pluginOpened";
-import { callToken, type HandAt, pluginCall, pluginCancel } from "../../api/plugins";
+import type { HandAt } from "../../api/plugins";
 import { PLUGIN_API_NEXT } from "../../featureFlags";
 import { withOwn } from "../agentsOwn";
 import { withFresh } from "../agentsSeen";
 import { asideSaid, filesSaid } from "../filesSaid";
 import type { Hand } from "../gesture";
+import { called } from "../kept/called";
 import { handAt, PRESSED, triesAgain } from "../kept/hand";
 import {
+  type Finishes,
   LONGEST_BOUNDED_IN_RUST,
   type Method,
   type Methods,
-  PAGE_GONE,
   type Typed,
 } from "../kept/method";
 import {
@@ -19,15 +19,12 @@ import {
   DRAWS,
   DRAWS_TEXT,
   KEEPS,
-  LINKED,
-  linkedOf,
   READS,
   SENDS,
   SHOWS,
   WRITES,
   writes,
 } from "../kept/methodPermissions";
-import { refused } from "../kept/refusal";
 import { shown, shownMeanwhile, waitsLong } from "../kept/shown";
 import { withLeft } from "../leftShort";
 import { seen } from "../linksSeen";
@@ -103,29 +100,17 @@ const finished = async (
 };
 
 /** What Rust answered as the plugin gets it. */
-export const brought = async (plugin: string, name: string, value: unknown, args: unknown) =>
+export const brought: Finishes = async (plugin, name, value, args) =>
   seen(name, await finished(plugin, name, value, args));
 
-export function called(
+/** Asks Rust and finishes what it answered. */
+export const callFinished = (
   plugin: string,
   name: string,
   args: unknown,
   signal?: AbortSignal,
   hand?: HandAt,
-  page?: string,
-) {
-  const call = callToken();
-  const stop = () => {
-    // What was asked to be written before the person left the page is still theirs; Rust ends it if the plugin itself goes.
-    if (signal?.reason === PAGE_GONE && writes(name)) return;
-    void pluginCancel(plugin, call).catch(() => undefined);
-  };
-  signal?.addEventListener("abort", stop, { once: true });
-  const from: [hand?: HandAt, page?: string] = page ? [hand, page] : hand ? [hand] : [];
-  return pluginCall(plugin, name, args, call, ...from)
-    .then((value) => brought(plugin, name, value, args), refused)
-    .finally(() => signal?.removeEventListener("abort", stop));
-}
+) => called(plugin, name, args, signal, hand).then((value) => brought(plugin, name, value, args));
 
 // Reach is judged in Rust on what it loads, so these grants carry no `within` of their own.
 // With the hand of the page they are for, those that change with it are told of it.
@@ -143,7 +128,7 @@ export function reads(plugin: string, hand?: Hand): Methods {
       within: WITHIN[name],
       run: (args, signal, waiting, hand) => {
         if (hand) return byHand(plugin, name, args, hand, signal);
-        const asked = called(plugin, name, args, signal);
+        const asked = callFinished(plugin, name, args, signal);
         if (!PLUGIN_API_NEXT || !(name in SENDS) || !waiting) return asked;
         return waitsLong(args) ? shownMeanwhile(plugin, asked, waiting) : shown(asked, waiting);
       },
@@ -177,7 +162,9 @@ const opened = (plugin: string): Methods =>
             longestAnswer: LONGEST_ANSWER[name],
             within: WITHIN[name],
             run: (args: unknown, signal?: AbortSignal, _waiting?: unknown, hand?: Typed) =>
-              hand ? byHand(plugin, name, args, hand, signal) : called(plugin, name, args, signal),
+              hand
+                ? byHand(plugin, name, args, hand, signal)
+                : callFinished(plugin, name, args, signal),
           },
         ],
       ),
@@ -211,19 +198,9 @@ const byHand = async (
 ) => {
   const press = await hand;
   try {
-    return await called(plugin, name, args, signal, press && handAt(press));
+    return await callFinished(plugin, name, args, signal, press && handAt(press));
   } catch (error) {
     if (triesAgain(error, press?.kind)) press?.back();
     throw error;
   }
 };
-
-export const CHECK_LINKED = "linked.check";
-
-export const checks = (plugin: Pick<OpenPlugin, "id" | "granted" | "off">): Methods => ({
-  [CHECK_LINKED]: {
-    permission: linkedOf(plugin),
-    beside: LINKED,
-    run: (args, signal) => called(plugin.id, CHECK_LINKED, args, signal),
-  },
-});

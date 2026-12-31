@@ -1,8 +1,8 @@
 import { onTold } from "../api/events";
 import { pluginAnswered, pluginFailed, pluginsOpen, pluginWorked } from "../api/plugins";
 import { openedWith } from "./carrying";
-import type { Bridge, Fault as Broke } from "./door/bridge";
 import { movesOut, parts, partsOnSilence } from "./homes";
+import type { Bridge, Fault as Broke } from "./kept/bridge";
 import { openPlugins, setOpen } from "./kept/opened";
 import { closesPlayers } from "./players";
 import { seeAgentsWork } from "./seeingAgentsWork";

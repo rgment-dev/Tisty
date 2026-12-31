@@ -16,7 +16,7 @@ vi.mock("../api/plugins", () => ({
 import { pluginAgentsWrite, pluginAgentsYes, pluginCall, pluginLinkedYes } from "../api/plugins";
 import { fill, t } from "../locales";
 import { type AGENTS_WRITES, writesAgents } from "../plugins/agentsProposing";
-import { called } from "../plugins/door/methods";
+import { callFinished } from "../plugins/door/methods";
 import { handOf } from "../plugins/gesture";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/noes";
 import PluginAsking from "../ui/PluginAsking";
@@ -876,7 +876,7 @@ const resolving = (answer: "give" | "leave", allowed = true) =>
 
 const leftNow = async () => {
   call.mockResolvedValueOnce(SHORT);
-  const said = (await called("acme", "agents.getReaders", {})) as typeof SHORT;
+  const said = (await callFinished("acme", "agents.getReaders", {})) as typeof SHORT;
   return said.short.map((one) => one.left);
 };
 

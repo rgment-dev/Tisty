@@ -1,6 +1,6 @@
 import { t, type Word } from "../../locales";
-import { called } from "../door/methods";
 import { handless } from "../gesture";
+import { called } from "../kept/called";
 import type { Method } from "../kept/method";
 import type { Family } from "./family";
 import { passing } from "./passing";

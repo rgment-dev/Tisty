@@ -2,7 +2,6 @@ import { pluginAgentsWrite, pluginDocsShown } from "../../api/plugins";
 import { pluginCallLeft } from "../../api/reviews";
 import { reviewsChanged } from "../../reviewSettling";
 import { type AgentsAsked, askPerson, LeftOut, oneAtATime } from "../asking";
-import { doorOf } from "../door/methods";
 import { type Claim, handless } from "../gesture";
 import type { Method, Methods, Waiting } from "../kept/method";
 import { BridgeRefusal, refused } from "../kept/refusal";
@@ -58,72 +57,76 @@ const undone = (problem: unknown): BridgeRefusal =>
     (problem as { code?: unknown } | null)?.code === "changed" ? "changed" : "failed",
   );
 
-export const filing: Family = (plugin, hand) => {
-  const asked = async (
-    method: Asks,
-    args: unknown,
-    claim: Claim | undefined,
-    signal: AbortSignal | undefined,
-    waiting: Waiting,
-  ): Promise<Settled | DocAgreed> => {
-    const ends = ASKS[method];
-    const declined = ends(args, "declined");
-    if (saidEnough(plugin)) return declined;
-    // Spent before Rust looks, so one gesture never tells the plugin how several would end.
-    if (!claim?.()) {
-      if (!plugin.granted.includes(PROPOSE)) throw handless();
-      // With nobody there to ask it waits, and the plugin hears no more than that.
-      const { answer, review } = await pluginCallLeft(plugin.id, method, args).catch(refused);
-      if (answer === "done") return ends(args, answer);
-      reviewsChanged();
-      return { ...declined, answer, review };
-    }
-    const looked = (await pluginDocsShown(plugin.id, method, args).catch(refused)) as Looked;
-    if (looked.kind === "settled") return ends(args, "done");
-    const { ticket, print, ...shown } = looked;
-    if (saidNoTo(plugin, print)) return declined;
-    let ended: Settled | DocAgreed | undefined;
-    let failed: unknown;
-    const write = async () => {
-      const written = await pluginAgentsWrite(plugin.id, ticket).catch((problem: unknown) => {
-        failed = problem;
-        throw problem;
-      });
-      failed = undefined;
-      ended = ends(args, "done", written);
-      if (written.left.length > 0) throw new LeftOut(written.left);
-    };
-    await waiting(askPerson({ ...shown, plugin: plugin.name, from: plugin }, write, signal));
-    if (ended) {
-      saidYes(plugin);
-      hand.agreed();
-      return ended;
-    }
-    if (!signal?.aborted) {
-      saidNo(plugin, print, failed !== undefined);
-      hand.refused();
-    }
-    if (failed !== undefined) throw undone(failed);
-    return declined;
-  };
-  // Tisty writes most of them by itself, and says of the rest that the person has to be shown them first.
-  const asking = (name: Asks, door: Method): Method => ({
-    ...door,
-    run: async (args, signal, waiting = (one) => one, typed) => {
-      const claim = hand.claimToAsk();
-      try {
-        return await door.run(args, signal, waiting, typed);
-      } catch (problem) {
-        if (!shownFirst(problem)) throw problem;
+type DoorOf = (plugin: string, name: string) => Method | undefined;
+
+export const filing =
+  (doorOf: DoorOf): Family =>
+  (plugin, hand) => {
+    const asked = async (
+      method: Asks,
+      args: unknown,
+      claim: Claim | undefined,
+      signal: AbortSignal | undefined,
+      waiting: Waiting,
+    ): Promise<Settled | DocAgreed> => {
+      const ends = ASKS[method];
+      const declined = ends(args, "declined");
+      if (saidEnough(plugin)) return declined;
+      // Spent before Rust looks, so one gesture never tells the plugin how several would end.
+      if (!claim?.()) {
+        if (!plugin.granted.includes(PROPOSE)) throw handless();
+        // With nobody there to ask it waits, and the plugin hears no more than that.
+        const { answer, review } = await pluginCallLeft(plugin.id, method, args).catch(refused);
+        if (answer === "done") return ends(args, answer);
+        reviewsChanged();
+        return { ...declined, answer, review };
       }
-      return oneAtATime(plugin.id, async () => asked(name, args, await claim, signal, waiting));
-    },
-  });
-  const methods: Methods = Object.fromEntries(
-    (Object.keys(ASKS) as Asks[]).flatMap((name) => {
-      const door = doorOf(plugin.id, name);
-      return door ? [[name, asking(name, door)] as const] : [];
-    }),
-  );
-  return methods;
-};
+      const looked = (await pluginDocsShown(plugin.id, method, args).catch(refused)) as Looked;
+      if (looked.kind === "settled") return ends(args, "done");
+      const { ticket, print, ...shown } = looked;
+      if (saidNoTo(plugin, print)) return declined;
+      let ended: Settled | DocAgreed | undefined;
+      let failed: unknown;
+      const write = async () => {
+        const written = await pluginAgentsWrite(plugin.id, ticket).catch((problem: unknown) => {
+          failed = problem;
+          throw problem;
+        });
+        failed = undefined;
+        ended = ends(args, "done", written);
+        if (written.left.length > 0) throw new LeftOut(written.left);
+      };
+      await waiting(askPerson({ ...shown, plugin: plugin.name, from: plugin }, write, signal));
+      if (ended) {
+        saidYes(plugin);
+        hand.agreed();
+        return ended;
+      }
+      if (!signal?.aborted) {
+        saidNo(plugin, print, failed !== undefined);
+        hand.refused();
+      }
+      if (failed !== undefined) throw undone(failed);
+      return declined;
+    };
+    // Tisty writes most of them by itself, and says of the rest that the person has to be shown them first.
+    const asking = (name: Asks, door: Method): Method => ({
+      ...door,
+      run: async (args, signal, waiting = (one) => one, typed) => {
+        const claim = hand.claimToAsk();
+        try {
+          return await door.run(args, signal, waiting, typed);
+        } catch (problem) {
+          if (!shownFirst(problem)) throw problem;
+        }
+        return oneAtATime(plugin.id, async () => asked(name, args, await claim, signal, waiting));
+      },
+    });
+    const methods: Methods = Object.fromEntries(
+      (Object.keys(ASKS) as Asks[]).flatMap((name) => {
+        const door = doorOf(plugin.id, name);
+        return door ? [[name, asking(name, door)] as const] : [];
+      }),
+    );
+    return methods;
+  };

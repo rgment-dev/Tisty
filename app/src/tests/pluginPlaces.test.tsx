@@ -29,6 +29,7 @@ import { handOf } from "../plugins/gesture";
 import { files, PLACES_ASK } from "../plugins/next/files";
 import type { PlaceCard, PlaceState, PlacesChosen, PlaceUse } from "../plugins/next/types";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/noes";
+import { fileDrawn } from "../plugins/pictured";
 import { pageGone } from "../plugins/placesOnce";
 import PluginAsking from "../ui/PluginAsking";
 import PluginPlaced from "../ui/PluginPlaced";
@@ -74,7 +75,7 @@ const shown = (over: Partial<PlacesShown> = {}): PlacesShown => ({
 });
 
 const ask = (signal?: AbortSignal, pressed = true) =>
-  files(
+  files(fileDrawn)(
     plugin as unknown as OpenPlugin,
     handOf(() => pressed),
     () => true,

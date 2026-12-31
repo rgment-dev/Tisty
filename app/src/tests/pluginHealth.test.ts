@@ -17,7 +17,6 @@ import {
   pluginsOpen,
   pluginWorked,
 } from "../api/plugins";
-import type { Bridge } from "../plugins/door/bridge";
 import {
   counted,
   failed,
@@ -28,6 +27,7 @@ import {
   watched,
   worked,
 } from "../plugins/health";
+import type { Bridge } from "../plugins/kept/bridge";
 import { openPlugins, setOpen } from "../plugins/kept/opened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import { tellWent, useAllWent } from "../plugins/went";
