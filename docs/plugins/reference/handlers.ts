@@ -62,7 +62,7 @@ onAsked("permissions.changed", async () => {
 });
 
 // places.changed
-onAsked("places.changed", ({ place }) => readAgain(place));
+onAsked("places.changed", ({ place }) => refresh(place));
 
 // ping
 onAsked("ping", () => null);
