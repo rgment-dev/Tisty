@@ -1,5 +1,7 @@
 //! What this computer remembers of each file: what both sides said when they last agreed, and what the person chose.
 
+mod apart;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 

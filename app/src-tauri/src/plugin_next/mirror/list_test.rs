@@ -967,6 +967,46 @@ fn a_document_that_goes_to_the_same_file_as_what_a_plugin_keeps_is_not_told_of()
 }
 
 #[test]
+fn after_a_copy_comes_back_a_lost_file_of_another_is_not_told_of() {
+    let said = |title: Option<&str>, first: bool| {
+        let mut room = Room::new();
+        let every = holding(&[EVERY, OWN_ALONE].concat());
+        let record = holding(OWN_ALONE);
+        let at = room.folder("notes");
+        room.gives("notes", &at, &["out", "read"]);
+        let own = |room: &mut Room| {
+            keeps_entry(room, &every);
+            lets_entry_out(room, &every);
+        };
+        if first {
+            own(&mut room);
+            room.rounds(&every);
+        }
+        if let Some(title) = title {
+            let doc = room.doc(title);
+            let union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+            room.keeps(&every, union);
+            room.rounds(&every);
+        }
+        if !first {
+            own(&mut room);
+        }
+        room.book.forget_bases();
+        for file in std::fs::read_dir(&at).unwrap() {
+            std::fs::remove_file(file.unwrap().path()).unwrap();
+        }
+        of_entry(&room, &record)
+    };
+    for (first, state) in [(false, "to-write"), (true, "missing")] {
+        let nothing = said(None, first);
+        assert_eq!(nothing[0]["state"], state);
+        for title in ["Trip", "entry"] {
+            assert_eq!(said(Some(title), first), nothing, "{title} {first}");
+        }
+    }
+}
+
+#[test]
 fn a_plugin_is_told_that_two_things_it_keeps_go_to_one_file() {
     let mut room = Room::new();
     let every = holding(&[EVERY, OWN_ALONE].concat());
