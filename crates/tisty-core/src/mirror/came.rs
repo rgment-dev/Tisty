@@ -47,8 +47,8 @@ pub struct Texts {
 
 /// What only this computer can tell of the folders a union brings from.
 pub trait Outside {
-    /// The files with words below a folder of a place, always in one order.
-    fn texts(&self, root: &Path, inside: &str) -> Result<Texts, Why>;
+    /// The files with words below a folder of a place that come from it, always in one order.
+    fn texts(&self, whose: &Whose, place: &str, root: &Path, inside: &str) -> Result<Texts, Why>;
     /// Whether whoever set the union may put new documents there.
     fn takes(&self, whose: &Whose, lands: Lands) -> bool;
     /// Whether it may go on with one that came.
@@ -558,7 +558,7 @@ impl Bringing<'_> {
         if !lands {
             laid.held.push(waits(Why::Unagreed));
         }
-        let texts = self.here.outside.texts(&root, &target.at);
+        let texts = (self.here.outside).texts(whose, self.place, &root, &target.at);
         let texts = texts.unwrap_or_else(|why| {
             laid.held.push(waits(why));
             Texts::default()

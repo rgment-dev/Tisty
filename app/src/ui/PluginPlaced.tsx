@@ -3,7 +3,7 @@ import type { Kept } from "../api/pluginKeeping";
 import { type PlaceSeen, pluginPlaced } from "../api/pluginPlaces";
 import { t } from "../locales";
 import PlaceSaid from "./PlaceSaid";
-import { placeStateSaid, placeUsesGiven } from "./placeWords";
+import { placeEndingsSaid, placeStateSaid, placeUsesGiven } from "./placeWords";
 import { Group, mild } from "./Rows";
 
 interface Props {
@@ -39,6 +39,7 @@ export default function PluginPlaced({ id, kept, working, onTake }: Props) {
       <ul data-placed>
         {all.map((one) => {
           const state = placeStateSaid(one.state);
+          const endings = placeEndingsSaid(one.endings);
           return (
             <li
               key={one.place}
@@ -47,6 +48,7 @@ export default function PluginPlaced({ id, kept, working, onTake }: Props) {
               <span className="min-w-0 flex-1">
                 <PlaceSaid title={one.title} at={one.at} />
                 <span className="block text-soft">{placeUsesGiven(one.uses)}</span>
+                {endings && <span className="block text-soft">{endings}</span>}
                 {state && <span className="block text-faint">{state}</span>}
               </span>
               <button

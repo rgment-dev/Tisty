@@ -42,7 +42,7 @@ const keeps = (over: Partial<MirrorKeeps> = {}): MirrorKeeps => ({
   },
   comes: false,
   docs: 1,
-  places: [{ place: "notes", chosen: { title: "Notes", at: "D:\\work\\out" } }],
+  places: [{ place: "notes", chosen: { title: "Notes", at: "D:\\work\\out", endings: [] } }],
   ...over,
 });
 
@@ -125,6 +125,13 @@ describe("the folders a plugin keeps up to date, in its settings", () => {
     await shown(mirror({ what: keeps({ ...what, docs: 3 }) }));
     screen.getByText(perCount("pluginMirrorComes", 3));
     expect(screen.queryByText(perCount("pluginMirrorEvery", 3))).toBeNull();
+  });
+
+  it("says which files of its folder come in when not all do", async () => {
+    const chosen = { title: "Notes", at: "D:\\work\\out", endings: ["md", "txt"] };
+    const places = [{ place: "notes", chosen }];
+    await shown(mirror({ what: keeps({ way: "in", comes: true, docs: 3, places }) }));
+    screen.getByText(fill("pluginPlacesEndings", ".md, .txt"));
   });
 
   it("tells how many files stand so when not all do", async () => {

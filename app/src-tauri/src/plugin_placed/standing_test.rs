@@ -37,6 +37,7 @@ fn placed(at: PathBuf) -> Placed {
         at,
         suggested: None,
         distro: None,
+        endings: Vec::new(),
     }
 }
 

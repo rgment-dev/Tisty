@@ -61,12 +61,16 @@ impl<'a> Found<'a> {
 }
 
 impl Outside for Found<'_> {
-    fn texts(&self, root: &Path, inside: &str) -> Result<Texts, Why> {
+    fn texts(&self, by: &Whose, place: &str, root: &Path, inside: &str) -> Result<Texts, Why> {
         let on = self.ground.computer();
         let guarded = |at: &Path| self.doors.unasked(Some(&on.home), at).is_some();
         // Choosing a folder the system guards already asked about it, so only others are asked about here.
         let chosen = guarded(root);
-        texts(on, root, inside, &|at| !chosen && guarded(at))
+        let asks = Asks {
+            unasked: &|at| !chosen && guarded(at),
+            comes: &|at| self.ground.brings(by, place, at),
+        };
+        texts(on, root, inside, asks)
     }
 
     fn takes(&self, whose: &Whose, lands: Lands) -> bool {
@@ -102,19 +106,21 @@ pub fn takes(state: &State, record: &Installed, lands: Lands) -> bool {
     lands.folder.is_none_or(open) && reaches(record, BACK, target)
 }
 
+#[derive(Clone, Copy)]
+struct Asks<'a> {
+    unasked: &'a dyn Fn(&Path) -> bool,
+    /// Whether the person said that such a file comes.
+    comes: &'a dyn Fn(&Path) -> bool,
+}
+
 struct Walk<'a> {
     on: &'a Computer<'a>,
-    unasked: &'a dyn Fn(&Path) -> bool,
+    asks: Asks<'a>,
     looked: usize,
     found: Texts,
 }
 
-fn texts(
-    on: &Computer<'_>,
-    root: &Path,
-    inside: &str,
-    unasked: &dyn Fn(&Path) -> bool,
-) -> Result<Texts, Why> {
+fn texts(on: &Computer<'_>, root: &Path, inside: &str, asks: Asks<'_>) -> Result<Texts, Why> {
     let mut at = root.to_owned();
     let steps = inside.split('/').filter(|step| !step.is_empty());
     for step in steps {
@@ -130,7 +136,7 @@ fn texts(
         if told.is_symlink() || std::fs::read_link(&at).is_ok() {
             return Err(Why::Linked);
         }
-        if unasked(&at) {
+        if (asks.unasked)(&at) {
             return Err(Why::Shut);
         }
     }
@@ -139,7 +145,7 @@ fn texts(
     }
     let mut walk = Walk {
         on,
-        unasked,
+        asks,
         looked: 0,
         found: Texts::default(),
     };
@@ -200,7 +206,7 @@ impl Walk<'_> {
             } else if told.is_dir()
                 && deep < DEEPEST
                 && !self.on.barred(&at, PlaceKind::Folder)
-                && !(self.unasked)(&at)
+                && !(self.asks.unasked)(&at)
             {
                 self.through(&at, deep + 1);
             }
@@ -209,7 +215,7 @@ impl Walk<'_> {
 
     fn one(&mut self, at: PathBuf) {
         let name = at.file_name().unwrap_or_default().to_string_lossy();
-        if !worded(&name) || self.on.barred(&at, PlaceKind::Files) {
+        if !worded(&name) || !(self.asks.comes)(&at) || self.on.barred(&at, PlaceKind::Files) {
             return;
         }
         if media::of(&name) == media::OTHER && !peeked(&at) {

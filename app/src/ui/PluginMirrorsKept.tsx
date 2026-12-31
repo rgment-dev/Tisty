@@ -12,6 +12,7 @@ import { fill, perCount, t } from "../locales";
 import { MIRROR_WAYS, mirrorLimits, namesEach, ownSaid, titled } from "./mirrorWords";
 import PlaceSaid from "./PlaceSaid";
 import PluginMirrorsStuck from "./PluginMirrorsStuck";
+import { placeEndingsSaid } from "./placeWords";
 import { Group, mild } from "./Rows";
 import { plainToSee } from "./unseen";
 
@@ -82,6 +83,9 @@ function Mirror({ one, working, onPause }: Acts & { readonly one: KeptMirror }) 
                 <PlaceSaid title={chosen.title} at={chosen.at} />
               ) : (
                 t("pluginMirrorsUnchosen")
+              )}
+              {chosen && chosen.endings.length > 0 && (
+                <span className="block text-soft">{placeEndingsSaid(chosen.endings)}</span>
               )}
             </span>
           ))}

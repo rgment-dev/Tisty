@@ -174,6 +174,8 @@ pub struct ShownPlace {
     pub title: String,
     pub at: String,
     pub to: Vec<ShownTarget>,
+    /// Of the files that come from it, when it is not of all.
+    pub endings: Vec<String>,
     /// Whether the person had not said yes to it in this mirror.
     pub fresh: bool,
 }
@@ -671,6 +673,10 @@ fn places(
             title,
             at: shown(&root),
             to: targets(union, &one.place),
+            endings: match union.ways.back {
+                true => ground.endings(&whose(record), &one.place),
+                false => Vec::new(),
+            },
             fresh: was.is_some_and(|was| !known(was)),
         })
     })

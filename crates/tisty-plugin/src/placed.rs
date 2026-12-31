@@ -159,6 +159,39 @@ fn before_the_star(said: &str) -> Option<String> {
     (starts.contains(char::is_alphabetic) && !starts.contains('*')).then(|| starts.to_owned())
 }
 
+/// The endings of files as they are kept and told: in small letters, with no dot before them and each once. None when
+/// one says nothing, or could pass for something else where the person reads it.
+pub fn endings<'a>(said: impl IntoIterator<Item = &'a str>) -> Option<Vec<String>> {
+    let odd = |one: char| {
+        one.is_whitespace()
+            || one.is_control()
+            || hidden_or_reordering(one)
+            || ['/', '\\', '*', ','].contains(&one)
+    };
+    let mut all = Vec::new();
+    for one in said {
+        let bare = one.trim_start_matches('.').to_lowercase();
+        if bare.is_empty() || bare.contains(odd) {
+            return None;
+        }
+        if !all.contains(&bare) {
+            all.push(bare);
+        }
+    }
+    Some(all)
+}
+
+/// Whether a file of that name has one of those endings. With none said, any does.
+pub fn ends_in(endings: &[String], name: &str) -> bool {
+    let name = name.to_lowercase();
+    let has = |one: &String| {
+        let rest = name.strip_suffix(one.as_str());
+        rest.and_then(|rest| rest.strip_suffix('.'))
+            .is_some_and(|rest| !rest.is_empty())
+    };
+    endings.is_empty() || endings.iter().any(has)
+}
+
 /// The distribution a place is in. Its name alone could be that of another one, made after it was gone.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -183,6 +216,9 @@ pub struct Placed {
     pub suggested: Option<Told>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub distro: Option<Distro>,
+    /// Of the files a mirror brings from this folder, when the person was told that only those come.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub endings: Vec<String>,
 }
 
 /// The suggestion it came from.
@@ -208,6 +244,12 @@ impl Placed {
             Some(Leads::Among(folder, _)) => self.at.parent() != Some(folder.as_path()),
             None => true,
         }
+    }
+
+    /// Whether the person said yes to bring at least the files of those endings.
+    pub fn brings(&self, endings: &[String]) -> bool {
+        let asked = |one: &String| self.endings.contains(one);
+        self.endings.is_empty() || (!endings.is_empty() && endings.iter().all(asked))
     }
 }
 
@@ -235,6 +277,10 @@ impl Places {
         match self.0.iter_mut().find(|one| one.id == new.id) {
             Some(old) => {
                 if old.real == new.real && old.distro == new.distro && old.kind == new.kind {
+                    // What comes from it is what the person read the last time they were asked about that.
+                    if !new.uses.contains(&PlaceUse::In) {
+                        new.endings.clone_from(&old.endings);
+                    }
                     let more: Vec<_> = old
                         .uses
                         .iter()

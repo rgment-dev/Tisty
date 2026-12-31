@@ -52,6 +52,7 @@ impl Lab {
             at,
             suggested: None,
             distro: None,
+            endings: Vec::new(),
         });
         let kept = lab.room.paths().plugin_places();
         std::fs::create_dir_all(&kept).unwrap();

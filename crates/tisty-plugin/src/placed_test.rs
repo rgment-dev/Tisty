@@ -22,6 +22,7 @@ fn placed(id: &str, at: PathBuf, uses: &[PlaceUse]) -> Placed {
         at,
         suggested: None,
         distro: None,
+        endings: Vec::new(),
     }
 }
 
@@ -191,4 +192,63 @@ fn there_is_an_end_to_how_many_and_one_kept_anew_takes_no_room() {
     }
     assert!(all.fits(&[placed("p1", home(), &[])]));
     assert!(!all.fits(&[placed("more", home(), &[])]));
+}
+
+fn of(said: &[&str]) -> Vec<String> {
+    endings(said.iter().copied()).unwrap()
+}
+
+#[test]
+fn endings_are_kept_small_without_their_dot_and_once_and_an_odd_one_is_none() {
+    assert_eq!(of(&["MD", ".md", "tar.gz"]), ["md", "tar.gz"]);
+    assert_eq!(of(&[]), [""; 0]);
+    for odd in [
+        "",
+        ".",
+        "md, and nothing else",
+        "*",
+        "a/b",
+        "m\u{202e}d",
+        "m\nd",
+    ] {
+        assert_eq!(endings(["md", odd]), None, "{odd:?}");
+    }
+}
+
+#[test]
+fn a_file_has_an_ending_whatever_its_letters_and_a_name_that_is_only_that_has_none() {
+    let all = of(&["md", "tar.gz"]);
+    for name in ["One.md", "ONE.MD", "a.b.md", "x.tar.gz"] {
+        assert!(ends_in(&all, name), "{name}");
+    }
+    for name in ["One.txt", "amd", "md", ".md", "x.gz", "One.md.bak"] {
+        assert!(!ends_in(&all, name), "{name}");
+    }
+    assert!(ends_in(&[], "One.txt"));
+}
+
+#[test]
+fn a_place_brings_what_the_person_read_last_and_one_of_before_brings_any() {
+    let at = home().join("notes");
+    let with = |uses: &[PlaceUse], said: &[&str]| Placed {
+        endings: of(said),
+        ..placed("notes", at.clone(), uses)
+    };
+    let mut all = Places::default();
+    all.keep(with(&[PlaceUse::In], &["md"]));
+    all.keep(with(&[PlaceUse::Read], &[]));
+    let now = all.get("notes").unwrap();
+    assert_eq!(now.endings, ["md"], "to read it says nothing of what comes");
+    assert!(now.brings(&of(&["md"])));
+    assert!(!now.brings(&of(&["md", "txt"])) && !now.brings(&[]));
+
+    all.keep(with(&[PlaceUse::In], &["txt"]));
+    assert_eq!(all.get("notes").unwrap().endings, ["txt"]);
+
+    let before =
+        r#"{"id":"notes","title":"Notes","kind":"folder","uses":["in"],"at":"/n","real":"/n"}"#;
+    let before: Placed = serde_json::from_str(before).unwrap();
+    assert!(before.brings(&[]) && before.brings(&of(&["md"])));
+    let kept = serde_json::to_string(&before).unwrap();
+    assert!(!kept.contains("endings"), "{kept}");
 }
