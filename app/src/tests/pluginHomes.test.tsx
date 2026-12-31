@@ -36,7 +36,7 @@ const SYSTEMS = {
 
 const fakeFrames = async (original: <T>() => Promise<T>) => {
   const real = await original<typeof import("../plugins/frame")>();
-  const { openBridge } = await import("../plugins/bridge");
+  const { openBridge } = await import("../plugins/door/bridge");
   return {
     ...real,
     mountPlugin: (into: HTMLElement, plugin: { id: string; entry?: string }, wiring: never) => {

@@ -1,5 +1,6 @@
-import type { Bridge, Methods } from "./bridge";
+import type { Bridge } from "./door/bridge";
 import { type Hall, UNSAID, WATCHED_KINDS, type WatchedKind } from "./events";
+import type { Methods } from "./kept/method";
 import { WATCH_METHOD, watches } from "./next/live";
 
 const AGAIN_MS = 5_000;

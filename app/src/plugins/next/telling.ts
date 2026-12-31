@@ -1,7 +1,8 @@
-import { type Bridge, BridgeRefusal, CALL_TIMEOUT_MS } from "../bridge";
+import { type Bridge, CALL_TIMEOUT_MS } from "../door/bridge";
 import type { PluginFrame } from "../frame";
 import { faultOf, reopened } from "../health";
 import { openPlugins } from "../host";
+import { BridgeRefusal } from "../kept/refusal";
 import { OPENING_MS } from "../onDemand";
 import { tended } from "../tended";
 

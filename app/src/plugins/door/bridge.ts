@@ -1,14 +1,14 @@
 import type { Lacks } from "tisty-api";
-import type { LeftOff } from "../api/pluginOpened";
-import type { HandAt } from "../api/plugins";
-import { queued } from "../saving";
-import type { Hand, Press } from "./gesture";
-import type { Refusal, RefusalData } from "./next/types";
-import { type Reason, wordsOf } from "./saying";
-import { LIMITS, NUMBERS } from "./served";
+import type { LeftOff } from "../../api/pluginOpened";
+import { queued } from "../../saving";
+import type { Hand } from "../gesture";
+import type { Grant, Grants } from "../kept/grants";
+import { type Method, type Methods, PAGE_GONE, type Waiting } from "../kept/method";
+import { BridgeRefusal, type Theirs } from "../kept/refusal";
+import type { Refusal, RefusalData } from "../next/types";
+import { type Reason, wordsOf } from "../saying";
+import { LIMITS, NUMBERS } from "../served";
 
-// Why a call is let go when its page is, against one that took too long.
-export const PAGE_GONE = "page gone";
 export const CALL_TIMEOUT_MS = 10_000;
 export const TURN_TIMEOUT_MS = 20_000;
 // What a plugin does at its own pace and may need Tisty for: silence there counts against it, so it is given the time
@@ -31,78 +31,8 @@ const LARGEST_MESSAGE: number = LIMITS.messageCharacters;
 const READ_AT_MOST = 8 * LARGEST_MESSAGE;
 const JSON_RPC = "2.0";
 
-export type { Refusal };
-
 // What a plugin fails at, as Rust's health counts it: never what Tisty refused it.
 export type Fault = "silent" | "unreadable" | "flooded" | "navigated";
-
-export interface Theirs {
-  readonly message: string;
-  readonly data?: unknown;
-}
-
-// What Tisty knows of a refusal. The words the plugin gets with it are made as it leaves, and the reason never leaves.
-export interface Told {
-  readonly data?: object | undefined;
-  readonly theirs?: Theirs | undefined;
-  readonly reason?: Reason | undefined;
-  /** When the plugin failed at what it was asked for a refusal Tisty gave it meanwhile: that one, in Tisty's words. */
-  readonly said?: string | undefined;
-}
-
-export class BridgeRefusal extends Error {
-  readonly code: Refusal;
-  readonly data?: object;
-  readonly theirs?: Theirs;
-  readonly reason?: Reason;
-  readonly said?: string;
-
-  constructor(code: Refusal, told: Told = {}) {
-    super(code);
-    this.code = code;
-    if (told.data !== undefined) this.data = told.data;
-    if (told.theirs !== undefined) this.theirs = told.theirs;
-    if (told.reason !== undefined) this.reason = told.reason;
-    if (told.said !== undefined) this.said = told.said;
-  }
-}
-
-export interface Grant {
-  permission: string;
-  within?: readonly string[];
-}
-
-export type Grants = ReadonlyMap<string, Grant>;
-
-export type Waiting = <T>(asked: Promise<T>) => Promise<T>;
-
-export interface Method {
-  permission: string;
-  beside?: readonly string[];
-  free?: true;
-  // Waits on the person, so no clock runs: it ends when they answer or the bridge stops.
-  patient?: true;
-  // Calls of one line run one at a time, in the order they were sent; the clock of each starts at its turn.
-  line?: string | undefined;
-  // Written however long it takes: a page told it failed, when it lands later, would write it twice.
-  lasting?: true;
-  // Held until there is room for it, where any other past the most at once is told busy.
-  waits?: true;
-  longestAnswer?: number;
-  /** How long it may take, when its work is longer than any other call's. */
-  within?: number;
-  // Aborted when the call runs out of time or the bridge stops, so the work behind it can stop too. What is run
-  // through `waiting` holds the clock of whatever Tisty awaits from the plugin: only a question on screen does.
-  run(args: unknown, signal?: AbortSignal, waiting?: Waiting, hand?: Typed): Promise<unknown>;
-  // Asked for as the call comes in, since a line may hold it past the while a gesture lasts.
-  hand?(args: unknown): Typed;
-  reach?(args: unknown): string | undefined;
-}
-
-/** What the person did behind a write, and where. */
-export type Typed = Promise<(Press & HandAt) | undefined>;
-
-export type Methods = Readonly<Record<string, Method>>;
 
 export interface Wiring {
   methods: Methods;
@@ -178,26 +108,6 @@ const refusedAs = (error: unknown): RpcError =>
   error instanceof BridgeRefusal
     ? refusal(error.code, error.data, error.reason)
     : refusal("failed");
-
-function narrowed(declared?: readonly string[], approved?: readonly string[]) {
-  if (!declared) return approved;
-  if (!approved) return declared;
-  return declared.filter((one) => approved.includes(one));
-}
-
-export function granted(declared: readonly Grant[], approved: readonly Grant[]): Grants {
-  const kept = new Map<string, Grant>();
-  for (const asked of declared) {
-    const yes = approved.find((one) => one.permission === asked.permission);
-    if (!yes) continue;
-    const within = narrowed(asked.within, yes.within);
-    kept.set(
-      asked.permission,
-      within ? { permission: asked.permission, within } : { permission: asked.permission },
-    );
-  }
-  return kept;
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

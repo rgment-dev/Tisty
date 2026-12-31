@@ -28,7 +28,7 @@ vi.mock("../plugins/next/files", () => ({
   }),
 }));
 
-import { openBridge } from "../plugins/bridge";
+import { openBridge } from "../plugins/door/bridge";
 import { commanded, type Hand, handOf, oneGesture } from "../plugins/gesture";
 import { reads, writes } from "../plugins/methods";
 import { nextMethods } from "../plugins/next";

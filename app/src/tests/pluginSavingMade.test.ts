@@ -7,8 +7,8 @@ vi.mock("../featureFlags", async (real) => ({
 vi.mock("../api/plugins", () => ({ pluginSave: vi.fn(), pluginSaveMade: vi.fn() }));
 
 import { pluginSave, pluginSaveMade } from "../api/plugins";
-import { BridgeRefusal } from "../plugins/bridge";
 import { handOf } from "../plugins/gesture";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import { SAVE_METHOD, saves } from "../plugins/saving";
 
 const window = vi.mocked(pluginSave);

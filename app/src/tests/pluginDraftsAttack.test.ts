@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { BridgeRefusal } from "../plugins/bridge";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import { landed, letUnlandedGo, unlanded } from "../plugins/unlanded";
 
 const who = { id: "acme", name: "Acme" };

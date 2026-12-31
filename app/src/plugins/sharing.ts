@@ -1,5 +1,6 @@
 import type { FullData, PluginMethods } from "tisty-api";
-import { type Bridge, BridgeRefusal, type Theirs } from "./bridge";
+import type { Bridge } from "./door/bridge";
+import { BridgeRefusal, type Theirs } from "./kept/refusal";
 
 export const SHARE_METHODS = {
   create: "share.create",

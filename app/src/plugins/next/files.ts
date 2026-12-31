@@ -1,8 +1,8 @@
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { type PlacesShown, pluginPlacedPick, pluginPlacedYes } from "../../api/pluginPlaces";
 import { askPerson, oneAtATime } from "../asking";
-import type { Waiting } from "../bridge";
 import { type Hand, handless } from "../gesture";
+import type { Waiting } from "../kept/method";
 import { called, LONGEST_BOUNDED_IN_RUST } from "../methods";
 import { saidEnough, saidNo, saidYes } from "../noes";
 import { askedForOnce } from "../placesOnce";

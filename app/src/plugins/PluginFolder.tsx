@@ -3,7 +3,7 @@ import type { FolderChangedArgs } from "tisty-api";
 import { AGENTS_CHANGED } from "../agentsSync";
 import { onFocused } from "../api/events";
 import { fill } from "../locales";
-import { type Bridge, BridgeRefusal } from "./bridge";
+import type { Bridge } from "./door/bridge";
 import {
   type FolderKept,
   type FolderPlace,
@@ -19,6 +19,7 @@ import { mountPlugin, type PluginFrame } from "./frame";
 import { handWhile, oneGesture } from "./gesture";
 import { PING_METHOD } from "./health";
 import { official } from "./host";
+import { BridgeRefusal } from "./kept/refusal";
 import { reads } from "./methods";
 import { OPENS_WITHIN_MS } from "./PluginStage";
 import { usePageHeld } from "./pageHeld";

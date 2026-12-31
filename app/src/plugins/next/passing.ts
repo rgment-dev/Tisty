@@ -1,5 +1,5 @@
 import type { OpenPlugin } from "../../api/pluginOpened";
-import type { Method, Waiting } from "../bridge";
+import type { Method, Waiting } from "../kept/method";
 import { shown } from "../methods";
 
 /** How long a read may take, and how it waits, when the person may be asked about a password in it. */

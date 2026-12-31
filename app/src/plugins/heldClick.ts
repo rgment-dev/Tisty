@@ -1,5 +1,5 @@
 import type { Abilities } from "tisty-platform";
-import type { Bridge } from "./bridge";
+import type { Bridge } from "./door/bridge";
 import { PING_METHOD } from "./health";
 
 const PRESSED =

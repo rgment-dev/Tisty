@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { type Bridge, CALL_TIMEOUT_MS } from "./bridge";
+import { type Bridge, CALL_TIMEOUT_MS } from "./door/bridge";
 import { kindsOf } from "./events";
 import { commandsOf, offered, openPlugins } from "./host";
 import { mayShare } from "./providing";

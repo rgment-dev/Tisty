@@ -11,7 +11,6 @@ import type {
 } from "tisty-api";
 import type { Contributes, OpenPlugin, PluginCreate } from "../api/pluginOpened";
 import { chainOf, onTongue } from "../locales";
-import type { Grants } from "./bridge";
 import { ticketsKept } from "./glanceTickets";
 import { pressedAnew } from "./noes";
 
@@ -156,9 +155,6 @@ export function spokenAs(plugin: OpenPlugin, chain: readonly string[] = chainOf(
     },
   };
 }
-
-export const grantsOf = (plugin: OpenPlugin): Grants =>
-  new Map(plugin.granted.map((permission) => [permission, { permission }]));
 
 export interface Shown<T> {
   readonly plugin: OpenPlugin;

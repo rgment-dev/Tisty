@@ -1,8 +1,8 @@
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { pluginScriptsYes, type ScriptsSheet } from "../../api/pluginScripts";
 import { askPerson, oneAtATime } from "../asking";
-import type { Waiting } from "../bridge";
 import { type Hand, handless } from "../gesture";
+import type { Waiting } from "../kept/method";
 import { called } from "../methods";
 import { saidEnough, saidNo, saidNoTo, saidYes } from "../noes";
 import { DOORS } from "../served";

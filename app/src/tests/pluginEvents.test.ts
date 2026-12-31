@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type Bridge, BridgeRefusal, openBridge } from "../plugins/bridge";
+import { type Bridge, openBridge } from "../plugins/door/bridge";
 import {
   type Changes,
   EVENT_KINDS,
@@ -12,6 +12,7 @@ import {
   merged,
   openHall,
 } from "../plugins/events";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import { above } from "./above";
 
 const nap = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

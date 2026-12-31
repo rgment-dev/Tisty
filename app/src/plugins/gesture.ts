@@ -1,4 +1,4 @@
-import { BridgeRefusal } from "./bridge";
+import { BridgeRefusal } from "./kept/refusal";
 import { GESTURE } from "./lacking";
 
 /** Said to a call that needed the person's hand behind it and had none left. */

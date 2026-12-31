@@ -1,19 +1,14 @@
 import type { Lacks, Refusal } from "tisty-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../locales";
-import {
-  type Bridge,
-  BridgeRefusal,
-  type Grant,
-  granted,
-  type Methods,
-  openBridge,
-  type Wiring,
-} from "../plugins/bridge";
 import { CAPTURE_METHOD } from "../plugins/captures";
+import { type Bridge, openBridge, type Wiring } from "../plugins/door/bridge";
 import { EVENTS_METHOD } from "../plugins/events";
 import { PING_METHOD } from "../plugins/health";
 import { COMMAND_METHOD } from "../plugins/host";
+import { type Grant, granted } from "../plugins/kept/grants";
+import type { Methods } from "../plugins/kept/method";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import { SHAPE_METHOD } from "../plugins/next/shaping";
 import { wordsOf } from "../plugins/saying";
 

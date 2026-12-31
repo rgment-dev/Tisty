@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Bridge } from "../plugins/bridge";
+import type { Bridge } from "../plugins/door/bridge";
 import { usedAtOf } from "../plugins/onDemand";
 import { writesOf, writing } from "../plugins/writing";
 

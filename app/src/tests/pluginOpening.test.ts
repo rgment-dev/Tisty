@@ -18,8 +18,9 @@ import { copied } from "../api/app";
 import { viewPiece } from "../api/documents";
 import { pluginConfigure } from "../api/pluginKeeping";
 import { pluginCall, pluginFollow, pluginLink, pluginSees } from "../api/plugins";
-import { BridgeRefusal, type Method } from "../plugins/bridge";
 import { handOf, oneGesture } from "../plugins/gesture";
+import type { Method } from "../plugins/kept/method";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import {
   askedOf,
   COPY_METHOD,

@@ -4,20 +4,13 @@ import { callToken, type HandAt, pluginCall, pluginCancel, pluginSend } from "..
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { withOwn } from "./agentsOwn";
 import { withFresh } from "./agentsSeen";
-import {
-  BridgeRefusal,
-  type Method,
-  type Methods,
-  PAGE_GONE,
-  type Refusal,
-  type Typed,
-  type Waiting,
-} from "./bridge";
 import { asideSaid, filesSaid } from "./filesSaid";
 import type { Gesture, Hand } from "./gesture";
+import { type Method, type Methods, PAGE_GONE, type Typed, type Waiting } from "./kept/method";
+import { BridgeRefusal } from "./kept/refusal";
 import { withLeft } from "./leftShort";
 import { seen } from "./linksSeen";
-import type { FileRead, TextDrawn } from "./next/types";
+import type { FileRead, Refusal, TextDrawn } from "./next/types";
 import { drawnHere, fileDrawn } from "./pictured";
 import type { Reason } from "./saying";
 import { DOORS, NUMBERS } from "./served";

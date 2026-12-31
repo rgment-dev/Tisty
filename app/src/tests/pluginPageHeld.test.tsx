@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { t } from "../locales";
-import { openBridge, ungranted } from "../plugins/bridge";
+import { openBridge, ungranted } from "../plugins/door/bridge";
 import { oneGesture } from "../plugins/gesture";
 import { onChange } from "../plugins/lacking";
 import { asksTargets } from "../plugins/linkedAsking";

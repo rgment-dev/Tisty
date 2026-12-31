@@ -7,7 +7,7 @@ import type {
 } from "tisty-api";
 import { platform } from "tisty-platform";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { type Bridge, openBridge, type Wiring } from "./bridge";
+import { type Bridge, openBridge, type Wiring } from "./door/bridge";
 import { kindsOf } from "./events";
 import { glancesOver } from "./frameGlance";
 import { failed, held, watched } from "./health";

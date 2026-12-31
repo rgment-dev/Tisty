@@ -22,8 +22,9 @@ vi.mock("../plugins/served", async (real) => ({
 }));
 
 import { t } from "../locales";
-import { granted as grantsOf, openBridge } from "../plugins/bridge";
+import { openBridge } from "../plugins/door/bridge";
 import { handOf } from "../plugins/gesture";
+import { granted as grantsOf } from "../plugins/kept/grants";
 import { reads } from "../plugins/methods";
 import { nextMethods } from "../plugins/next";
 

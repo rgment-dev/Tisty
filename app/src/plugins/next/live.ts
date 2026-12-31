@@ -8,11 +8,14 @@ import {
   pluginWatchJudged,
 } from "../../api/plugins";
 import { argued } from "../argued";
-import { type Bridge, BridgeRefusal, type Methods, type Refusal, type Wiring } from "../bridge";
+import type { Bridge, Wiring } from "../door/bridge";
+import type { Methods } from "../kept/method";
+import { BridgeRefusal } from "../kept/refusal";
 import { onGroups } from "../linksSeen";
 import { onLook } from "../look";
 import { brought, refusalOf } from "../methods";
 import type { Family } from "./family";
+import type { Refusal } from "./types";
 
 export const WATCH_METHOD = "live.watch";
 export const DROP_METHOD = "live.drop";

@@ -10,7 +10,7 @@ vi.mock("../api/plugins", () => ({
 
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginFailed, pluginsHear } from "../api/plugins";
-import type { Fault } from "../plugins/bridge";
+import type { Fault } from "../plugins/door/bridge";
 import { mountPlugin, type PluginFrame } from "../plugins/frame";
 import {
   FELL_WITHIN_MS,

@@ -7,7 +7,7 @@ vi.mock("../plugins/host", async (real) => ({
   runCommand: run,
 }));
 
-import { BridgeRefusal } from "../plugins/bridge";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import {
   answeredLacking,
   dropsLacking,

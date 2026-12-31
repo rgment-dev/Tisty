@@ -1,8 +1,9 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BridgeRefusal, granted } from "../plugins/bridge";
 import { mountPlugin, PLUGIN_ORIGIN, pluginAddress } from "../plugins/frame";
 import { handless } from "../plugins/gesture";
+import { granted } from "../plugins/kept/grants";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import { answersKeys, KEYS_SAID } from "../plugins/keyed";
 import { forgetLacking, useLacking } from "../plugins/lacking";
 import { API_VERSION } from "../plugins/served";

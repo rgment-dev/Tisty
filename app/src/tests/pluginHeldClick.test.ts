@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Bridge } from "../plugins/bridge";
+import type { Bridge } from "../plugins/door/bridge";
 import { HELD_AT_MOST_MS, holdsClicks } from "../plugins/heldClick";
 
 const ONCE = { clickAsksFrame: 1, clickFocusesButton: true } as const;

@@ -2,7 +2,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
-import type { Wiring } from "../plugins/bridge";
+import type { Wiring } from "../plugins/door/bridge";
 
 const mounts = vi.hoisted(() => [] as Wiring[]);
 vi.mock("../plugins/frame", async (original) => ({

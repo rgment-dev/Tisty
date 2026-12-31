@@ -9,8 +9,9 @@ import {
   type TogetherAsked,
   type WriteAsked,
 } from "./asking";
-import { BridgeRefusal, type Methods, type Waiting } from "./bridge";
 import { type Claim, type Hand, handless } from "./gesture";
+import type { Methods, Waiting } from "./kept/method";
+import { BridgeRefusal } from "./kept/refusal";
 import { called } from "./methods";
 import { saidEnough, saidNo, saidNoTo, saidYes, turnedDown } from "./noes";
 

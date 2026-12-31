@@ -13,7 +13,6 @@ import { importsAgents } from "./agentsImporting";
 import { marksHooks } from "./agentsMarking";
 import { writesAgents, writesHooks } from "./agentsProposing";
 import { syncsAgents } from "./agentsSyncing";
-import { BridgeRefusal, CALL_TIMEOUT_MS } from "./bridge";
 import {
   CAPTURE_METHOD,
   type CaptureEnded,
@@ -23,6 +22,7 @@ import {
 } from "./captures";
 import { openedWith } from "./carrying";
 import { settlesChanges } from "./changesAsking";
+import { CALL_TIMEOUT_MS } from "./door/bridge";
 import { settlesDrafts } from "./draftsAsking";
 import { type FolderPlace, setPageOpener } from "./folders";
 import { seeFolderWays, setFoldersTeller } from "./folderWays";
@@ -32,6 +32,7 @@ import { hearsFalls, reopened, stopAll } from "./health";
 import { ownPlace } from "./homes";
 import { COMMAND_METHOD, openPlugins, setOpen, setRunner, useHosted } from "./host";
 import { forgetItems, readItems } from "./items";
+import { BridgeRefusal } from "./kept/refusal";
 import { answersKeys } from "./keyed";
 import { lookAgain, tellsChange } from "./lacking";
 import { asksTargets, takenBack } from "./linkedAsking";

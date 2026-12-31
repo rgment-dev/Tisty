@@ -4,7 +4,6 @@ import type { Contributes, OpenPlugin } from "../api/pluginOpened";
 import {
   barOf,
   commandsOf,
-  grantsOf,
   offered,
   openPlugins,
   runCommand,
@@ -13,6 +12,7 @@ import {
   viewOf,
   viewsOf,
 } from "../plugins/host";
+import { grantsOf } from "../plugins/kept/grants";
 import { barChoices, commandChoices } from "../plugins/pluginChoices";
 
 const contributes: Contributes = {

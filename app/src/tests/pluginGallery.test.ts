@@ -55,8 +55,8 @@ vi.mock("../plugins/frame", () => ({
   },
 }));
 
-import { BridgeRefusal } from "../plugins/bridge";
 import { forgetPictures, galleryOf, LINGERS_MS, type Wanted } from "../plugins/gallery";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import { tellsChange } from "../plugins/lacking";
 import type { Picture, Pictured } from "../plugins/pictures";
 

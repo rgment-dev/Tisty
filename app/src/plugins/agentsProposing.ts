@@ -15,8 +15,8 @@ import {
   LeftOut,
   oneAtATime,
 } from "./asking";
-import type { Methods, Waiting } from "./bridge";
 import { type Hand, handless } from "./gesture";
+import type { Methods, Waiting } from "./kept/method";
 import { leaveShort } from "./leftShort";
 import { called } from "./methods";
 import { saidEnough, saidNo, saidNoTo, saidYes } from "./noes";

@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { onTongue, tongueNow } from "../locales";
-import { type Bridge, BridgeRefusal } from "./bridge";
+import type { Bridge } from "./door/bridge";
 import { hearsFor } from "./hearing";
 import { openPlugins } from "./host";
 import { unlabel } from "./items";
+import { BridgeRefusal } from "./kept/refusal";
 import { onChange } from "./lacking";
 import { madeOf, OPENING_MS, opensFirst, setWaker, sleeps } from "./onDemand";
 import { onSettings, SETTINGS_PERMISSION } from "./settingsTold";

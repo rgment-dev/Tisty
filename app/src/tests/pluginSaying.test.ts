@@ -1,7 +1,8 @@
 import type { Refusal } from "tisty-api";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { adopt, fill, t } from "../locales";
-import { type Method, openBridge } from "../plugins/bridge";
+import { openBridge } from "../plugins/door/bridge";
+import type { Method } from "../plugins/kept/method";
 import { refusalOf, refused } from "../plugins/methods";
 import { nameless, notWritten, wordsOf } from "../plugins/saying";
 

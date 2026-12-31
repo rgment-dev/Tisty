@@ -3,8 +3,9 @@ import type { HandAt } from "../api/plugins";
 import { draftLanded, draftSetAside, draftTyped, letDraftGo, pageWrites } from "../drafts";
 import { asideWords, letAsideGo, setAside } from "../keptAside";
 import { holds, PATIENCE, queued, within } from "../saving";
-import { BridgeRefusal, type Method, type Typed } from "./bridge";
 import type { Press } from "./gesture";
+import type { Method, Typed } from "./kept/method";
+import { BridgeRefusal } from "./kept/refusal";
 import { called } from "./methods";
 import { keepsWords, landedIn } from "./writing";
 

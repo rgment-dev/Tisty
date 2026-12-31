@@ -8,7 +8,7 @@ vi.mock("../api/plugins", () => ({
 }));
 
 import { pluginRound, pluginRoundHeld } from "../api/plugins";
-import { BridgeRefusal } from "../plugins/bridge";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import {
   ROUND_METHOD,
   type RoundCarried,

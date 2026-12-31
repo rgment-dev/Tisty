@@ -1,8 +1,9 @@
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { callToken, pluginCancel, pluginTextFollow, pluginTextLink } from "../../api/plugins";
 import { addressedDoc } from "../../markdown";
-import { BridgeRefusal, type Waiting } from "../bridge";
 import { type Hand, handless } from "../gesture";
+import type { Waiting } from "../kept/method";
+import { BridgeRefusal } from "../kept/refusal";
 import { type Led, ledTo } from "../leading";
 import { refused } from "../methods";
 import { OPEN_METHOD, openWithin } from "../opening";

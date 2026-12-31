@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { allAhead, askedAhead } from "../plugins/ahead";
-import { BridgeRefusal, type Methods } from "../plugins/bridge";
+import type { Methods } from "../plugins/kept/method";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 
 const NETWORK = "links.getNetwork";
 const near = { near: "task-1" };

@@ -81,7 +81,7 @@ export const mounts: {
 
 export const pluginFrame = async (real: object) => {
   const { openBridge } =
-    await vi.importActual<typeof import("../plugins/bridge")>("../plugins/bridge");
+    await vi.importActual<typeof import("../plugins/door/bridge")>("../plugins/door/bridge");
   return {
     ...real,
     mountPlugin: vi.fn(

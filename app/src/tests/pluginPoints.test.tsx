@@ -41,9 +41,9 @@ vi.mock("../plugins/health", async (original) => ({
 
 import { pluginCall } from "../api/plugins";
 import { actions } from "../commanding";
-import { BridgeRefusal } from "../plugins/bridge";
 import { failed, worked } from "../plugins/health";
 import { runCommand, setOpen } from "../plugins/host";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import PluginHost from "../plugins/PluginHost";
 import PluginStage from "../plugins/PluginStage";
 import SidePluginViews from "../plugins/SidePluginViews";
