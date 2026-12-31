@@ -95,8 +95,8 @@ pub struct Run {
     /// The script's own time, apart from Tisty's start around it in `took_ms`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub script_ms: Option<u64>,
-    /// Whether its author wrote what to answer to that very code, so by itself it is no failure; left out where the line
-    /// answers by no table or the script gave no code.
+    /// Whether its author wrote what to answer to that very code, so by itself it is no failure; left out where it gave no
+    /// code, or nobody noted it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub foreseen: Option<bool>,
     /// The line of an approved script it was called by, a name its plugin gave.

@@ -678,8 +678,11 @@ impl Looked<'_> {
         let approved = match scripts::kept(&paths.plugins(), id, name) {
             scripts::Kept::Absent => return Err(Refused::Missing.into()),
             scripts::Kept::Unread => None,
-            scripts::Kept::Here(approval) => Some(approval.at),
+            scripts::Kept::Here(approval) => Some(approval),
         };
+        let version = approved
+            .as_ref()
+            .and_then(|one| hook_runs::version_of(&one.print));
         let key = scripts::key(id, name);
         let calls = self.seen.scripts.get_or_init(|| {
             hook_runs::read_calls(&paths.cache().join(scripts::CALLS), self.month())
@@ -691,11 +694,21 @@ impl Looked<'_> {
         let own: Vec<Run> = calls.iter().filter(its).collect();
         let ended = Ended::of_a_script(&own);
         // A yes given again is not the first there was.
-        let first = own.iter().map(|run| run.at()).chain(approved).min();
+        let first = own.iter().map(|run| run.at());
+        let first = first.chain(approved.map(|one| one.at)).min();
         let meter = hook_meter::measured_as_one(&key, own.clone(), self.now, &self.zone);
-        let noted = |meter| weighed::notes(self.lang(), &meter, &ended);
+        let lang = self.lang();
+        let score = hook_meter::of_a_script(&own, version.as_deref(), &went_wrong, self.now);
+        let (mut notes, mut parts) = (Vec::new(), Vec::new());
+        if let Some(meter) = meter {
+            notes = weighed::notes(lang, &meter, &ended);
+            notes.extend(weighed::remarks(lang, &score));
+            parts = weighed::parts_of_a_script(lang, &meter, &score);
+        }
         Ok(Facts {
-            notes: meter.map_or_else(Vec::new, noted),
+            notes,
+            parts,
+            score: score.grade,
             ran: first.map(|first| first.max(self.month())),
             all: own
                 .into_iter()

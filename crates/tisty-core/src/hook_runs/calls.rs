@@ -52,6 +52,7 @@ pub struct Calls {
     pub(super) published: Vec<Option<bool>>,
     pub(super) acted: Vec<Option<bool>>,
     pub(super) spoke: Vec<Option<bool>>,
+    pub(super) foreseen: Vec<Option<bool>>,
 }
 
 impl Calls {
@@ -115,6 +116,7 @@ impl Calls {
         self.published.push(run.published);
         self.acted.push(run.acted);
         self.spoke.push(run.spoke);
+        self.foreseen.push(run.foreseen);
     }
 
     pub(super) fn append(&mut self, other: &Self, since: jiff::Timestamp) {
@@ -139,6 +141,7 @@ impl Calls {
             self.published.push(other.published[row]);
             self.acted.push(other.acted[row]);
             self.spoke.push(other.spoke[row]);
+            self.foreseen.push(other.foreseen[row]);
         }
     }
 
@@ -192,6 +195,7 @@ impl Calls {
         pick(&mut self.published, rows);
         pick(&mut self.acted, rows);
         pick(&mut self.spoke, rows);
+        pick(&mut self.foreseen, rows);
     }
 }
 
@@ -287,5 +291,9 @@ impl<'a> Call<'a> {
 
     pub fn spoke(self) -> Option<bool> {
         self.calls.spoke[self.row]
+    }
+
+    pub fn foreseen(self) -> Option<bool> {
+        self.calls.foreseen[self.row]
     }
 }

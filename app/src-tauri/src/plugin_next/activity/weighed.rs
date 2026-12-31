@@ -36,11 +36,8 @@ impl Ended {
 
     pub(super) fn of_a_script(own: &[Run<'_>]) -> Self {
         let mut codes: BTreeMap<i32, u32> = BTreeMap::new();
-        for code in own
-            .iter()
-            .filter_map(|run| run.code())
-            .filter(|one| *one != 0)
-        {
+        let wrong = own.iter().filter(|run| went_wrong(**run));
+        for code in wrong.filter_map(|run| run.code()).filter(|one| *one != 0) {
             *codes.entry(code).or_default() += 1;
         }
         let many = |of: &dyn Fn(&Run) -> bool| {
@@ -59,8 +56,10 @@ fn tried(outcome: Outcome) -> bool {
     !matches!(outcome, Outcome::NotAllowed | Outcome::TurnedOff)
 }
 
+// A code its author wrote an answer for is no failure, and neither is one nobody can say that of.
 pub(super) fn went_wrong(run: Run<'_>) -> bool {
-    amiss(run.outcome()) || run.code().is_some_and(|code| code != 0)
+    let unforeseen = run.foreseen() == Some(false);
+    amiss(run.outcome()) || (unforeseen && run.code().is_some_and(|code| code != 0))
 }
 
 pub(super) fn end_of(outcome: Outcome) -> RunEnd {
@@ -186,6 +185,44 @@ pub(super) fn parts(lang: &str, meter: &Meter, score: &Score) -> Vec<ScorePart> 
         })
     });
     parts.collect()
+}
+
+/// The same of a script any program may call, where two of the parts are not seen and say why.
+pub(super) fn parts_of_a_script(lang: &str, meter: &Meter, score: &Score) -> Vec<ScorePart> {
+    let parts = score.parts.iter().filter_map(|part| {
+        let (name, said) = match part.kind {
+            ScoreKind::Reliable => ("reliable", ended_well(lang, part)?),
+            ScoreKind::Fast => ("fast", of_its_limit(lang, meter, part)?),
+            ScoreKind::Effect => ("effect", t(lang, "core.activity.script.effect").to_owned()),
+            ScoreKind::Fits => ("fits", t(lang, "core.activity.script.fits").to_owned()),
+        };
+        let advice = part.advice.map(|one| match one {
+            Advice::Verify => "core.activity.script.failing",
+            _ => "core.activity.advice.deadline",
+        });
+        Some(ScorePart {
+            name: t(lang, &format!("core.activity.partName.{name}")).to_owned(),
+            said,
+            score: part.grade,
+            advice: advice.map(|key| t(lang, key).to_owned()),
+        })
+    });
+    parts.collect()
+}
+
+fn ended_well(lang: &str, part: &Part) -> Option<String> {
+    let of = part.of.filter(|of| *of > 0)?;
+    let good = of.saturating_sub(part.count.unwrap_or(0)).to_string();
+    let vars = [("good", good.as_str())];
+    Some(t_count(lang, "core.activity.endedWell", of.into(), &vars))
+}
+
+fn of_its_limit(lang: &str, meter: &Meter, part: &Part) -> Option<String> {
+    let share = format!("{:.0}", part.share? * 100.0);
+    let share = t_with(lang, "core.activity.percent", &[("share", &share)]);
+    let limit = spent(lang, u64::from(meter.times.timeout_s?) * 1_000);
+    let vars = [("share", share.as_str()), ("limit", limit.as_str())];
+    Some(t_with(lang, "core.activity.script.ofItsLimit", &vars))
 }
 
 fn said(lang: &str, meter: &Meter, part: &Part) -> Option<String> {
