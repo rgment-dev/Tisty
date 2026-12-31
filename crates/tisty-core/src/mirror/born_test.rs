@@ -6,7 +6,7 @@ use tempfile::TempDir;
 use super::*;
 use crate::event::{DocAdd, Filed, FolderAdd, Op, Said, Way, Whence, Whose};
 use crate::mirror::{
-    Act, Desk, Grant, Outside, Owned, Place, Side, Texts, due as all_due, foresee, named, round,
+    Act, Desk, Grant, Outside, Owned, Place, Side, Texts, due as all_due, foresee, round,
 };
 use crate::model::Kept;
 use crate::{Paths, State, Store, docs};
@@ -50,6 +50,8 @@ struct World {
     store: Store,
     book: Book,
     folder: FolderId,
+    /// Whether the app here knows how to make the documents of such a union.
+    bears: bool,
 }
 
 impl World {
@@ -79,7 +81,7 @@ impl World {
     }
 
     fn on(tmp: TempDir, paths: Paths, out: PathBuf, by: &str, folder: FolderId) -> Self {
-        Self {
+        let mut world = Self {
             home: paths.data().join(format!("mirrors-{by}")),
             store: Store::open(paths.store(), DeviceId(by.into())).unwrap(),
             book: Book::fresh(by),
@@ -87,7 +89,15 @@ impl World {
             paths,
             out,
             folder,
-        }
+            bears: true,
+        };
+        let d = DeviceId(by.into());
+        world.append(Op::DeviceJoin {
+            d,
+            k: None,
+            p: None,
+        });
+        world
     }
 
     /// Another computer with the same folder outside, that has all the first one said by now.
@@ -114,14 +124,15 @@ impl World {
 
     fn agree(&mut self) {
         let state = self.state();
-        let set = state.mirrors().next().unwrap();
-        let grant = Grant {
-            said: set.print(),
-            hands: Default::default(),
-            roots: BTreeMap::from([("out".to_owned(), self.out.clone())]),
-            lands: None,
-        };
-        self.book.grant(&named(&whose(), "m"), Some(grant));
+        for set in state.mirrors() {
+            let grant = Grant {
+                said: set.print(),
+                hands: Default::default(),
+                roots: BTreeMap::from([("out".to_owned(), self.out.clone())]),
+                lands: None,
+            };
+            self.book.grant(&set.name(), Some(grant));
+        }
     }
 
     fn state(&self) -> State {
@@ -190,7 +201,7 @@ impl World {
                     plain: false,
                 })
             },
-            outside: &Disk,
+            outside: &Disk(self.bears),
         };
         all_due(&here, &self.book)
     }
@@ -248,7 +259,7 @@ fn below(folder: &Path) -> Vec<PathBuf> {
     all
 }
 
-struct Disk;
+struct Disk(bool);
 
 impl Outside for Disk {
     fn texts(&self, root: &Path, inside: &str) -> Result<Texts, Why> {
@@ -268,6 +279,10 @@ impl Outside for Disk {
 
     fn keeps(&self, _: &Whose, _: &Kept) -> bool {
         false
+    }
+
+    fn bears(&self) -> bool {
+        self.0
     }
 
     fn seal(&self, about: String) -> Option<Seal> {
@@ -418,7 +433,9 @@ fn a_file_of_code_is_born_inside_a_fence_and_stays_code() {
 fn what_the_person_took_away_is_not_born_again() {
     type Takes = fn(&mut World, DocId);
     let ways: [(&str, Takes); 3] = [
-        ("deleted", |world, id| world.append(Op::DocDelete { id })),
+        ("deleted", |world, id| {
+            world.append(Op::DocTrash { id, with: None })
+        }),
         ("archived", |world, id| world.append(Op::DocArchive { id })),
         ("filed elsewhere", |world, id| {
             let d = Filed {
@@ -469,6 +486,89 @@ fn two_computers_that_heard_each_other_have_one_document_of_one_file() {
     assert_eq!(other.turn(), [Act::Note]);
     assert_eq!(other.only(), one.only());
     assert_eq!(one.files(), [said("ana/Plan.md", WORDS)]);
+}
+
+#[test]
+fn what_was_taken_away_on_one_computer_is_not_born_on_another() {
+    for erased in [false, true] {
+        let mut one = World::new(union);
+        let mut other = one.other();
+        one.file("ana/Plan.md", WORDS);
+        one.turn();
+        let (id, _) = one.only();
+        one.append(Op::DocTrash { id, with: None });
+        if erased {
+            let thrown = one.state().trash[&id].at.clone();
+            one.append(Op::DocPurge { id, thrown });
+            assert!(one.state().is_erased(id));
+        }
+        other.hears(&one);
+        one.file("ana/Plan.md", "Other words\n");
+        assert_eq!(other.turn(), [], "{erased}");
+        assert_eq!(other.docs(), [], "{erased}");
+    }
+}
+
+#[test]
+fn a_document_put_away_before_this_computer_came_is_not_born_from_its_file() {
+    for deleted in [false, true] {
+        let mut one = World::new(union);
+        let id = ulid::Ulid::generate();
+        let words = format!("---\nwhere: work/ana\nname: Plan\n---\n{WORDS}");
+        let made = docs::create(&one.paths.docs(), one.store.device(), &words).unwrap();
+        let d = DocAdd {
+            file: made.id,
+            order: "a0".into(),
+            said: Some(Said::of(&words)),
+            folder: Some(one.folder),
+            ..DocAdd::default()
+        };
+        one.append(Op::DocAdd { id, d });
+        assert_eq!(one.turn(), [Act::Write]);
+        let mut other = one.other();
+        one.append(match deleted {
+            true => Op::DocTrash { id, with: None },
+            false => Op::DocArchive { id },
+        });
+        other.hears(&one);
+        one.file("ana/Plan.md", WORDS);
+        let before = other.docs();
+        assert_eq!(other.turn(), [], "{deleted}");
+        assert_eq!(other.docs(), before, "{deleted}");
+    }
+}
+
+#[test]
+fn a_file_that_is_not_for_one_union_is_born_in_the_one_that_asks_for_it() {
+    let asks = |area: &'static str| {
+        move |folder: FolderId| {
+            let mut one = whole(folder);
+            one["of"]["fields"] = json!({ "area": area });
+            one
+        }
+    };
+    let mut world = World::new(asks("work"));
+    let home: Union = serde_json::from_value(asks("home")(world.folder)).unwrap();
+    let all = vec![("n".to_owned(), Some(home))];
+    let by = world.store.device();
+    let ops = world.state().mirroring(by, Timestamp::now(), &whose(), all);
+    world.store.append_batch(ops.unwrap()).unwrap();
+    world.agree();
+    let words = "---\narea: home\n---\n# One\n";
+    world.file("One.md", words);
+    assert_eq!(world.turn(), [Act::Bring]);
+    assert_eq!(world.turn(), [Act::Rest]);
+    assert_eq!(world.only().1, words);
+}
+
+#[test]
+fn an_app_that_makes_no_such_documents_leaves_the_union_alone() {
+    let mut world = World::new(union);
+    world.bears = false;
+    world.file("ana/Plan.md", WORDS);
+    assert_eq!(world.turn(), [Act::Wait(Why::Unread)]);
+    assert_eq!(world.docs(), []);
+    assert_eq!(world.files(), [said("ana/Plan.md", WORDS)]);
 }
 
 #[test]

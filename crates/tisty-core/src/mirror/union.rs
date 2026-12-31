@@ -128,7 +128,12 @@ impl Union {
 
     /// Whether what it brings goes nowhere again.
     pub(super) fn only_comes(&self) -> bool {
-        self.comes && !(self.ways.out && self.ways.back)
+        self.comes && !self.bears()
+    }
+
+    /// Whether new files are born in the folder that it keeps both ways.
+    pub(super) fn bears(&self) -> bool {
+        self.comes && self.ways.out && self.ways.back
     }
 
     pub fn fits(&self) -> Result<(), Unset> {
@@ -609,7 +614,8 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
             part: None,
             why,
         };
-        let Some(union) = &set.union else {
+        let bears = |one: &&Union| !one.bears() || here.outside.bears();
+        let Some(union) = set.union.as_ref().filter(bears) else {
             laid.held.push(held(None, None, Why::Unread));
             continue;
         };

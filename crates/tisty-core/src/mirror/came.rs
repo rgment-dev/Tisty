@@ -54,6 +54,10 @@ pub trait Outside {
     fn takes(&self, whose: &Whose, lands: Lands) -> bool;
     /// Whether it may go on with one that came.
     fn keeps(&self, whose: &Whose, kept: &Kept) -> bool;
+    /// Whether a new document of a union that goes both ways would be made in the folder of that union.
+    fn bears(&self) -> bool {
+        false
+    }
     /// What hides the secrets of a file, with marks of its own.
     fn seal(&self, about: String) -> Option<Seal>;
 }

@@ -10,14 +10,14 @@ use super::book::one_name;
 use super::came::{Coming, held, is_gone};
 use super::form::{blank, fenced};
 use super::round::{covered, said};
-use super::union::{Due, Held, Here, ID, Laid, Set, Target, Union, Unset, routed, signed};
+use super::union::{Due, Held, Here, ID, Laid, Set, Target, Union, Unset, routed, signed, words};
 use super::{Astray, Book, Endings, Finish, Form, Lands, Of, Part, Taken, Thing, Ways, Why};
 use super::{born_of, settling};
-use crate::docs::{BODY_AT_MOST, print_of_text};
+use crate::docs::BODY_AT_MOST;
 use crate::event::DeviceId;
 use crate::linked::{escapes, on_disk, printed};
 use crate::model::{DocId, FolderId};
-use crate::selecting::{Pattern, Selection};
+use crate::selecting::{Pattern, Selection, Sight};
 use crate::veiled::{Hides, Seal, veiled};
 
 /// Until there is a document nothing can go out.
@@ -69,7 +69,7 @@ pub(super) fn fits(union: &Union) -> Result<(), Unset> {
 pub(super) fn due(here: &Here<'_>, book: &Book, laid: &mut Laid) {
     for set in here.state.mirrors() {
         let union = set.union.as_ref();
-        let Some(union) = union.filter(|one| one.comes && !one.only_comes()) else {
+        let Some(union) = union.filter(|one| one.bears()) else {
             continue;
         };
         let (Some(folder), Some(target)) = (union.of.folder, union.to.first()) else {
@@ -98,6 +98,11 @@ pub(super) fn due(here: &Here<'_>, book: &Book, laid: &mut Laid) {
         };
         bearing.lay(laid);
     }
+    // What one union could not take, another one did.
+    let born: BTreeSet<String> = laid.due.iter().map(|one| one_name(&one.at)).collect();
+    let taken = |at: &PathBuf| born.contains(&one_name(at));
+    laid.held
+        .retain(|one| one.why != Why::Astray || !one.at.as_ref().is_some_and(taken));
 }
 
 /// One folder outside whose new files are born in one of Tisty.
@@ -118,7 +123,6 @@ struct Bearing<'a> {
 struct Fresh {
     id: DocId,
     at: PathBuf,
-    inside: String,
     form: Form,
     /// What its document says before any word of the file.
     opens: String,
@@ -163,14 +167,19 @@ impl Bearing<'_> {
             laid.held.push(waits(Why::TooBig));
         }
         let going = laid.due.iter().map(Due::at);
-        let going = going.chain(laid.held.iter().filter_map(|one| one.at.as_deref()));
+        // One that is astray for a union may be what another one asks for.
+        let waiting = laid.held.iter().filter(|one| one.why != Why::Astray);
+        let going = going.chain(waiting.filter_map(|one| one.at.as_deref()));
         let known = self.book.rows().map(|row| row.at.as_path());
         let taken: BTreeSet<String> = going.chain(known).map(one_name).collect();
-        for at in texts.files {
-            if taken.contains(&one_name(&at)) {
-                continue;
-            }
-            match self.fresh(at).and_then(|one| self.one(one, plain)) {
+        let mut new = texts.files;
+        new.retain(|at| !taken.contains(&one_name(at)));
+        if new.is_empty() {
+            return;
+        }
+        let away = self.away();
+        for at in new.into_iter().filter(|at| !away.contains(&one_name(at))) {
+            match self.fresh(at).map(|one| self.one(one, plain)) {
                 Some(Ok(due)) => laid.due.push(due),
                 Some(Err(held)) => laid.held.push(held),
                 None => {}
@@ -178,7 +187,30 @@ impl Bearing<'_> {
         }
     }
 
-    /// Nothing for one whose name is not for this union, or whose document there was once.
+    /// The files of the documents the person put away, which a computer that never wrote them does not know.
+    fn away(&self) -> BTreeSet<String> {
+        let (here, of) = (self.here, &self.union.of);
+        let state = here.state;
+        let sight = Sight {
+            state,
+            root: here.root,
+            cache: here.cache,
+            computer: here.computer,
+            reaches: &|_| true,
+        };
+        let archived = state.docs.values().filter(|one| state.held_away(one));
+        let thrown = state.trash.values().map(|one| &one.kept);
+        let all = archived.chain(thrown).filter(|one| of.near(&sight, one));
+        let files = all.filter_map(|one| {
+            let body = words(here.root, &one.file).ok()?;
+            let parts = of.parts(state, one, &body)?;
+            let to = routed(self.target, &Of::Doc(one.id), &body, &parts).ok()?;
+            Some(one_name(&self.root.join(to)))
+        });
+        files.collect()
+    }
+
+    /// Nothing for one whose name is not for this union, or that some computer made a document of once.
     fn fresh(&self, at: PathBuf) -> Option<Fresh> {
         let steps = at.strip_prefix(&self.root).ok()?.iter();
         let steps: Option<Vec<&str>> = steps.map(|step| step.to_str()).collect();
@@ -188,9 +220,12 @@ impl Bearing<'_> {
         let parts: BTreeMap<String, String> = parts.collect();
         (self.here.lets)(self.set.whose, &self.target.place, &at, BACK).ok()?;
         let state = self.here.state;
-        let id = self.born(self.here.computer, &inside);
-        let been = state.docs.contains_key(&id) || state.trash.contains_key(&id);
-        if been || state.is_erased(id) {
+        let born = |computer: &DeviceId| born_of(&self.from, &computer.0, &inside, None);
+        let id = born(self.here.computer);
+        let been = |id: DocId| {
+            state.docs.contains_key(&id) || state.trash.contains_key(&id) || state.is_erased(id)
+        };
+        if been(id) || state.devices.iter().any(|one| been(born(one))) {
             return None;
         }
         let form = self.target.form.of(Path::new(&inside));
@@ -198,17 +233,12 @@ impl Bearing<'_> {
         Some(Fresh {
             id,
             at,
-            inside,
             form,
             opens,
         })
     }
 
-    fn born(&self, computer: &DeviceId, inside: &str) -> DocId {
-        born_of(&self.from, &computer.0, inside, None)
-    }
-
-    fn one(&self, one: Fresh, plain: bool) -> Option<Result<Due, Held>> {
+    fn one(&self, one: Fresh, plain: bool) -> Result<Due, Held> {
         let waits = |why| Held {
             doc: Some(one.id.into()),
             at: Some(one.at.clone()),
@@ -216,19 +246,18 @@ impl Bearing<'_> {
         };
         let seal = self.here.outside;
         let Some(seal) = seal.seal(format!("{}\0{}", self.from, one_name(&one.at))) else {
-            return Some(Err(waits(Why::Failed)));
+            return Err(waits(Why::Failed));
         };
         let shut = escapes(&self.root, &one.at) || crate::holes::a_hole(&one.at);
         // With no print it brings nothing: whoever looks at it later says why, or that somebody is at it.
         let print = match (!shut).then(|| self.goes_back(&one, plain)) {
             None => String::new(),
-            Some(Ok((_, words))) if self.of_another_computer(&one.inside, &words) => return None,
-            Some(Ok((print, _))) => print,
+            Some(Ok(print)) => print,
             Some(Err(_)) if settling(&one.at) => String::new(),
-            Some(Err(why)) => return Some(Err(waits(why))),
+            Some(Err(why)) => return Err(waits(why)),
         };
         let doc = one.id.to_string();
-        Some(Ok(Due {
+        Ok(Due {
             mirror: self.mirror.clone(),
             from: self.from.clone(),
             place: self.target.place.clone(),
@@ -255,12 +284,12 @@ impl Bearing<'_> {
             }),
             shaped: None,
             doc,
-        }))
+        })
     }
 
-    /// The print of the file and the words of its document, once that document is known to go to this very file and to
+    /// The print of the file, once its document is known to go to this very file and to
     /// leave it as it is.
-    fn goes_back(&self, one: &Fresh, plain: bool) -> Result<(String, String), Why> {
+    fn goes_back(&self, one: &Fresh, plain: bool) -> Result<String, Why> {
         let now = on_disk(&one.at).map_err(|why| said(&why))?;
         let now = now.ok_or(Why::Moving)?;
         let print = printed(&now);
@@ -284,23 +313,8 @@ impl Bearing<'_> {
         // Where every file is plain, the next round would write this one anew.
         match plain && (finish.bom || finish.endings != Endings::Lf) {
             true => Err(Why::Unfit),
-            false => Ok((print, words)),
+            false => Ok(print),
         }
-    }
-
-    /// Whether another computer made a document of the same file with these very words, wherever it is now.
-    fn of_another_computer(&self, inside: &str, words: &str) -> bool {
-        let (state, print) = (self.here.state, print_of_text(words));
-        let others = state
-            .devices
-            .iter()
-            .filter(|one| *one != self.here.computer);
-        let mut others = others.map(|one| self.born(one, inside));
-        others.any(|id| {
-            let thrown = || state.trash.get(&id).map(|one| &one.kept);
-            let kept = state.docs.get(&id).or_else(thrown);
-            kept.is_some_and(|kept| kept.print.as_deref() == Some(print.as_str()))
-        })
     }
 }
 
