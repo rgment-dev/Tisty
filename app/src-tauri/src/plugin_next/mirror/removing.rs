@@ -10,6 +10,7 @@ use tisty_plugin::record::Installed;
 
 use super::in_settings::{record_of, unkept};
 use super::list::Looked;
+use super::pausing::Who;
 use super::undoing::{self, Looks, OUT, Shown, Undoing, on_this_one};
 use crate::plugins::kept::synced::whose;
 use crate::plugins::running::setup;
@@ -36,7 +37,14 @@ fn ask(
     asked: &MirrorDrop,
     looks: Looks<'_>,
 ) -> Answer<Removal> {
-    let shown = undoing::ask(session, &removing.0, record, window, asked, looks);
+    let shown = undoing::ask(
+        session,
+        &removing.0,
+        record,
+        (window, Who::Person),
+        asked,
+        looks,
+    );
     let shown = shown.map_err(|why| unkept(&why))?;
     let looked = Looked::of(session);
     let by = whose(record);
@@ -77,7 +85,13 @@ pub fn plugin_mirror_remove(
     setup::main_or_its_own(&window, &id)?;
     let still = || record_of(&session, &id).ok();
     let asked = (&*id, &*sheet, window.label());
-    undoing::said_yes(&app, &removing.0, asked, &still).map(|_| ())
+    let told = undoing::said_yes(&app, &removing.0, asked, &still);
+    // Its plugin was changed or taken away meanwhile. Nothing of it was running for this.
+    let told = told.map_err(|why| match why.code {
+        "stopped" => Refusal::of("undoneChanged"),
+        _ => why,
+    });
+    told.map(|_| ())
 }
 
 #[cfg(test)]

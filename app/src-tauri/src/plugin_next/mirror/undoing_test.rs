@@ -38,7 +38,14 @@ impl Desk {
             true
         };
         let session = &*self.room.session;
-        ask(session, &self.undoing, record, "main", &asked, looks)
+        ask(
+            session,
+            &self.undoing,
+            record,
+            ("main", Who::Plugin),
+            &asked,
+            looks,
+        )
     }
 
     pub fn agrees(&self, now: &Installed) -> Result<Settled, String> {
@@ -409,6 +416,45 @@ fn a_file_written_after_the_person_looked_stays_and_so_does_the_mirror() {
     assert_eq!(takes(&desk, &sheet), Err("undoneHalf".to_owned()));
     assert_eq!(desk.there(), [false, true]);
     assert!(desk.is_set() && desk.is_paused(&desk.docs[1]));
+    let by_person = || {
+        let book = Looked::of(&desk.room.session).book().unwrap();
+        let of = mirror_of(&whose(&record), "notes");
+        book.pauses_of(&of).any(|(_, person)| person)
+    };
+    assert!(!by_person());
+
+    desk.asks(&record, json!({ "mirror": "notes", "remove": true }))
+        .unwrap();
+    let mut sheet = desk.undoing.sheets().values().next().unwrap().clone();
+    (sheet.who, sheet.plan.stood) = (Who::Person, Vec::new());
+    assert_eq!(takes(&desk, &sheet), Err("undoneHalf".to_owned()));
+    assert!(by_person(), "its plugin does not let it go on");
+}
+
+#[test]
+fn a_slower_question_from_before_does_not_take_the_place_of_the_last_one() {
+    let record = holding(EVERY);
+    let desk = Desk::new(&record, &["Trip", "Plan"]);
+    let last = std::cell::RefCell::new(String::new());
+    let asked: MirrorDrop = serde_json::from_value(json!({ "mirror": "notes" })).unwrap();
+    let looks: Looks<'_> = &|look| {
+        let shown = desk.asks(&record, json!({ "mirror": "notes" })).unwrap();
+        last.replace(shown.sheet);
+        desk.room.on(|on| look(on));
+        true
+    };
+    let session = &*desk.room.session;
+    ask(
+        session,
+        &desk.undoing,
+        &record,
+        ("main", Who::Plugin),
+        &asked,
+        looks,
+    )
+    .unwrap();
+    let kept = desk.undoing.sheets()[&record.id].ticket.clone();
+    assert_eq!(kept, *last.borrow());
 }
 
 #[test]

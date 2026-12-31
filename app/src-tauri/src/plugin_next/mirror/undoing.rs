@@ -4,15 +4,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::Manager;
 use tisty_core::State;
 use tisty_core::api::syncing::linked;
 use tisty_core::api::syncing::mirror::{
-    Act, Agreed, Halted, LetsGo, Pause, Row, Stood, Unread, Ways, Why, foresee_let_go,
-    let_go_agreed, signed, unsigned,
+    Act, Agreed, Book, Halted, LetsGo, Pause, Row, Stood, Unread, Ways, Why, foresee_let_go,
+    let_go_agreed, named as mirror_of, signed, unsigned,
 };
 use tisty_core::api::syncing::pieces::Piece;
 use tisty_core::event::Whose;
@@ -28,6 +28,7 @@ use ulid::Ulid;
 
 use super::here::{Ground, named};
 use super::list::{Looked, says, standing_of};
+use super::pausing::Who;
 use crate::plugin_bridge::lacks;
 use crate::plugin_next::live::moved;
 use crate::plugins::kept::approved::Approved;
@@ -63,6 +64,9 @@ struct Sheet {
     /// The plugin and all it may do when it asked.
     record: Installed,
     window: String,
+    who: Who,
+    /// When it was asked for, and not when all of it was found.
+    since: Instant,
     what: What,
     plan: Plan,
 }
@@ -190,10 +194,11 @@ pub fn ask(
     session: &Mutex<Session>,
     undoing: &Undoing,
     record: &Installed,
-    window: &str,
+    (window, who): (&str, Who),
     asked: &MirrorDrop,
     looks: Looks<'_>,
 ) -> Result<Shown, Fault> {
+    let since = Instant::now();
     let looked = Looked::of(session);
     // Its mirrors may have been set on another computer, where it talked with an agent.
     crate::plugins::kept::synced::heard(&looked.paths.private(), record, &looked.state)?;
@@ -214,10 +219,16 @@ pub fn ask(
         ticket,
         record: record.clone(),
         window: window.to_owned(),
+        who,
+        since,
         what,
         plan,
     };
-    undoing.sheets().insert(record.id.clone(), sheet);
+    let mut sheets = undoing.sheets();
+    // A slower one from before does not take the place of what the person sees now.
+    if (sheets.get(&record.id)).is_none_or(|one| one.since <= since) {
+        sheets.insert(record.id.clone(), sheet);
+    }
     Ok(told)
 }
 
@@ -518,7 +529,28 @@ fn undone(
     Ok(super::settled(Outcome::Done))
 }
 
+/// What the person could not take away whole stands still by their word, so its plugin does not let it go on.
+fn stays_still(looked: &Looked, asked: &Sheet) -> Answer<()> {
+    let machine = looked.machine().ok_or_else(|| Refusal::of("unwritable"))?;
+    let what = Pause {
+        mirror: mirror_of(&whose(&asked.record), &asked.what.key),
+        doc: None,
+        place: None,
+    };
+    Book::change(&looked.home(), machine, |book| book.pause(what, true))
+        .map_err(|_| Refusal::of("unwritable"))
+}
+
 fn taken(looked: &Looked, on: &Computer<'_>, asked: &Sheet) -> Answer<()> {
+    let told = goes(looked, on, asked);
+    let half = matches!(&told, Err(why) if why.code == "undoneHalf");
+    if half && asked.who == Who::Person {
+        stays_still(looked, asked)?;
+    }
+    told
+}
+
+fn goes(looked: &Looked, on: &Computer<'_>, asked: &Sheet) -> Answer<()> {
     let (record, plan) = (&asked.record, &asked.plan);
     let machine = looked.machine().ok_or_else(|| Refusal::of("unwritable"))?;
     let (home, records, by) = (looked.home(), looked.records(record), whose(record));

@@ -70,7 +70,14 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
             let undoing = asked.app.state::<undoing::Undoing>();
             let (record, window) = (asked.record, asked.label);
             let looks = &undoing::on_this_one;
-            let shown = undoing::ask(&session, &undoing, record, window, &args, looks)?;
+            let shown = undoing::ask(
+                &session,
+                &undoing,
+                record,
+                (window, pausing::Who::Plugin),
+                &args,
+                looks,
+            )?;
             Ok(json(&shown)?)
         }
         "mirror.run" => {
