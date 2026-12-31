@@ -96,7 +96,7 @@
       "is": "One way to call a script.",
       "fields": {
         "line": "Its name, in lowercase letters, numbers and dashes.",
-        "vars": "Variables the script finds when called this way. The ones known to say where code is loaded from are refused.",
+        "vars": "Variables the script finds when called this way. The ones known to say where code is loaded from are refused, and so are the ones Tisty's own programs read, such as `TISTY_DATA`.",
         "answers": "What it answers the caller. The first one whose conditions hold counts. If you leave it out, what the script writes is passed on. With one, nothing goes out until the script ends, and of what it wrote, up to 1 MB of output and 64 KB of errors are kept. To look at a field, the caller has ten seconds to send all it has, up to 16 MB, as JSON; if it is something else or doesn't arrive whole, the script doesn't run and the caller gets code 1.",
         "about": "Field of what the caller sends that says what the call is for, such as the name of a tool. Of its value, only plain letters, numbers and `_ - . : @` are kept with the run, up to 64. Nothing else of what came is kept."
       }

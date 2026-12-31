@@ -83,6 +83,21 @@ fn no_variable_says_where_code_is_loaded_from_unless_the_person_sees_it_kept() {
 }
 
 #[test]
+fn a_kept_line_leaves_alone_the_names_tistys_programs_read() {
+    let with = |name: &str| {
+        let mut one = line("a");
+        one.vars.insert(name.to_string(), "x".to_string());
+        of(vec![one]).amiss()
+    };
+    for name in TISTY_READS {
+        assert_eq!(with(name), Some("vars"), "{name}");
+    }
+    for name in [EVENT_VAR, AGENT_VAR, "TISTY_STYLE", "APP_EVENT"] {
+        assert_eq!(with(name), None, "{name}");
+    }
+}
+
+#[test]
 fn a_table_names_each_end_once_and_goes_by_something_when_it_repeats() {
     let row = |on| Row {
         on,

@@ -188,7 +188,7 @@ fn fits_var(name: &str) -> bool {
     (1..=NAME_AT_MOST).contains(&name.len())
         && !name.starts_with(|one: char| one.is_ascii_digit())
         && name.bytes().all(plain)
-        && ![OWNER_VAR, WITHIN_VAR].contains(&name)
+        && !TISTY_READS.contains(&name)
         && !NEVER_SET.contains(&name)
         && !LOADS_MORE.contains(&name)
         && !NEVER_BEGINS.iter().any(|begins| name.starts_with(begins))

@@ -227,7 +227,8 @@ export interface ScriptLine {
   readonly answers?: readonly ScriptAnswer[];
   /**
    * The variables the script finds when it is called this way, named in capital letters, digits and
-   * underscores. The ones known to say where code is loaded from are refused.
+   * underscores. The ones known to say where code is loaded from are refused, and so are the ones
+   * Tisty's own programs read, such as TISTY_DATA.
    */
   readonly vars?: Readonly<Record<string, string>>;
 }
