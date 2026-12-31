@@ -97,6 +97,7 @@ impl Room {
             born: Default::default(),
             plain: false,
             part: None,
+            shaped: None,
         };
         let home = self.paths.mirrors();
         self.book.keep(&home).unwrap();

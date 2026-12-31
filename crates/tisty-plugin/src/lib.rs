@@ -62,6 +62,8 @@ mod shape;
 pub mod share;
 pub mod sheets;
 pub mod stands;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod tables;
 pub mod targets;
 pub mod theme;
 pub mod trees;

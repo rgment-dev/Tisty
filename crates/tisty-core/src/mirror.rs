@@ -8,18 +8,24 @@ mod judge;
 mod parted;
 mod round;
 mod route;
+mod shaped;
+mod sides;
 mod union;
+mod waiting;
 
-pub use crate::pieces::{Does, does, runs_in};
+pub use crate::pieces::{Does, Kind, Piece, does, runs_in};
 pub use batch::{Left, Mended, Step, Stopped, land, mended};
 pub(crate) use book::kept_files;
 pub use book::{Book, Grant, Parted, Pause, Row, Spot, Unread};
 pub use form::{Born, Endings, Finish, Form, Part, Shape, Taken, Unfit};
 pub(crate) use form::{fenced, unfenced};
 pub use judge::{Act, Answer, Case, Drift, Side, Ways, Why, decide, weigh};
-pub use round::{Desk, Foreseen, Stood, Thing, foresee, let_go, round};
+pub use round::{Desk, Foreseen, LetsGo, Stood, Thing, foresee, foresee_let_go, let_go, round};
 pub use route::{Astray, laid};
+pub use shaped::{Formed, Gives, Shaped, Unformed, unformed};
+pub use sides::{Sides, sides, would, would_all};
 pub use union::{
     DRAWER, Due, Held, Here, Laid, Lets, MOST_AT_ONCE, MOST_TARGETS, Place, Set, Target, Union,
     Unset, due, named, signed, unsigned,
 };
+pub use waiting::{Waiting, waiting, waits};
