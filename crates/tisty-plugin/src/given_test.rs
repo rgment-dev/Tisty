@@ -5,6 +5,10 @@ use crate::runs::Stated;
 
 const ID: &str = "kanban-board";
 
+fn put_back(cache: &Path, record: &mut Installed) -> bool {
+    super::put_back(cache, record, &|_, now| now)
+}
+
 fn grant(id: &str) -> Grant {
     Grant {
         id: id.to_owned(),

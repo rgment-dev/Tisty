@@ -448,9 +448,23 @@ pub fn plugins_open(
     };
     #[cfg(tisty_flag = "plugin_api_next")]
     let before = tisty_plugin::approved::installed(&cache);
+    let hold = |was: &Installed, now: Installed| {
+        #[cfg(tisty_flag = "plugin_api_next")]
+        let now = crate::plugins::door::taken_back::widening_nothing(
+            &held(&session).state,
+            was,
+            now,
+            &[],
+        );
+        #[cfg(not(tisty_flag = "plugin_api_next"))]
+        let _ = was;
+        now
+    };
     // What the person sees of a refused copy is its absence: their own plugins open the same.
     let settled = match app.path().resource_dir() {
-        Ok(resources) => crate::plugins::running::bundled::settle_officials(&resources, &cache),
+        Ok(resources) => {
+            crate::plugins::running::bundled::settle_officials(&resources, &cache, &hold)
+        }
         Err(_) => Vec::new(),
     };
     let paused = paused_of(&settled);

@@ -9,7 +9,7 @@ use tisty_plugin::archive::LIMITS;
 use tisty_plugin::backing::{self, Backs};
 pub use tisty_plugin::bundled::OFFICIALS;
 use tisty_plugin::bundled::{self, Before, Prints, Settled};
-use tisty_plugin::given;
+use tisty_plugin::given::{self, Hold};
 use tisty_plugin::health::HEALTH;
 use tisty_plugin::locale::{self, Locales};
 use tisty_plugin::manifest::Manifest;
@@ -180,8 +180,9 @@ fn settled_and_told(
     cache: &Path,
     id: &str,
     prints: Prints<'_>,
+    hold: Hold<'_>,
 ) -> Result<Settled, String> {
-    settle_one(carried, cache, id, prints).inspect(|settled| pause_told(cache, id, settled))
+    settle_one(carried, cache, id, prints, hold).inspect(|settled| pause_told(cache, id, settled))
 }
 
 // Err when the copy is not there to read or cannot be put in place; the person's own plugins are never touched.
@@ -190,8 +191,10 @@ pub fn settle_one(
     cache: &Path,
     id: &str,
     prints: Prints<'_>,
+    hold: Hold<'_>,
 ) -> Result<Settled, String> {
-    settle_one_by(carried, cache, id, prints, &backing::judging(cache, prints))
+    let backs = backing::judging(cache, prints);
+    settle_one_by(carried, cache, id, prints, &backs, hold)
 }
 
 fn settle_one_by(
@@ -200,13 +203,24 @@ fn settle_one_by(
     id: &str,
     prints: Prints<'_>,
     backs: Backs<'_>,
+    hold: Hold<'_>,
 ) -> Result<Settled, String> {
     let Weighed {
         contents,
         package,
         current,
         settled,
-    } = weighed_by(carried, cache, id, prints, backs)?;
+    } = loop {
+        let mut weighed = weighed_by(carried, cache, id, prints, backs)?;
+        if let (Settled::Updated(now), Some(was)) = (&mut weighed.settled, &weighed.current) {
+            *now = given::held(was, now.clone(), hold);
+            // Holding waits for the window, where the person may take something back meanwhile.
+            if record_in(cache, id) != weighed.current {
+                continue;
+            }
+        }
+        break weighed;
+    };
     let first = !matches!(settled, Settled::Refused(_)) && !has_arrived(cache, id);
     // Marked before anything is given, so a mark that cannot be written never gives twice.
     if first {
@@ -419,12 +433,13 @@ pub fn named(resources: Option<&Path>, cache: &Path, record: &Installed, tongue:
 pub fn settle_officials(
     resources: &Path,
     cache: &Path,
+    hold: Hold<'_>,
 ) -> Vec<(&'static str, Result<Settled, String>)> {
     let _alone = alone();
     OFFICIALS
         .into_iter()
         .map(|id| {
-            let settled = settled_and_told(&resources.join(CARRIED), cache, id, backed_by());
+            let settled = settled_and_told(&resources.join(CARRIED), cache, id, backed_by(), hold);
             (id, settled)
         })
         .collect()

@@ -523,7 +523,15 @@ fn a_version_that_no_longer_reads_reaches_no_further_than_when_it_did() {
     let given = goes(&both, &[&key]);
     assert_eq!((given.len(), &given[1].within), (2, &None));
 
-    let left = goes(&next("1.2.0", &[propose]), &[]);
+    let left = goes(&next("1.2.0", std::slice::from_ref(&propose)), &[]);
     assert_eq!(left.len(), 1);
     assert_eq!(left[0].within, Some(work.to_string()));
+
+    let mut record = world.record();
+    record.granted[0].within = Some(ulid::Ulid::generate().to_string());
+    record.granted.push(given[0].clone());
+    record.declared.push(given[0].clone());
+    recorded(&world.cache(), record).unwrap();
+    assert_eq!(goes(&next("1.3.0", &[propose]), &[]), []);
+    assert!(world.record().is_unasked(&given[1]), "asked again");
 }

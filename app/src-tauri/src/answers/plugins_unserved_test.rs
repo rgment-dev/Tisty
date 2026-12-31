@@ -1,5 +1,10 @@
 use super::*;
 
+#[cfg(tisty_flag = "plugin_api_next")]
+fn given_again(cache: &Path) {
+    super::given_again(cache, &|_, now| now);
+}
+
 #[test]
 fn what_tisty_does_not_serve_yet_stops_the_plugin_that_asks_for_it_even_as_optional() {
     for required in [true, false] {
@@ -181,4 +186,49 @@ fn what_was_told_as_not_saved_is_not_given_at_the_next_start() {
     given_again(cache);
     let back = record_of(cache, &record.id).unwrap();
     assert_eq!(granted_ids(&back), ["store.own"]);
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn what_comes_back_without_its_reading_stays_in_the_folder_reading_had_or_is_asked_again() {
+    use crate::plugins::door::taken_back::widening_nothing;
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = tmp.path();
+    std::fs::create_dir_all(records_at(cache)).unwrap();
+    let [work, other] = [(); 2].map(|()| tisty_core::model::FolderId::generate().to_string());
+    let within = |id: &str, folder: &String| Grant {
+        within: Some(folder.clone()),
+        ..grant(id, Reach::Everything)
+    };
+    let mut whole = record(ID, "1.1.0", Provenance::Reviewed);
+    whole.granted = vec![
+        within("docs.read", &work),
+        grant("mirror.out", Reach::Everything),
+        within("mirror.in", &other),
+        grant("tasks.close", Reach::Everything),
+    ];
+    whole.declared.clone_from(&whole.granted);
+    let state = tisty_core::State::default();
+    // An older Tisty leaves only what it knows, and there the person may take the reading back too.
+    let after_an_older_one = |left: &[Grant]| {
+        recorded(cache, whole.clone()).unwrap();
+        let older = Installed {
+            granted: left.to_vec(),
+            ..whole.clone()
+        };
+        let at = records_at(cache).join(format!("{ID}.json"));
+        std::fs::write(at, serde_json::to_vec(&older).unwrap()).unwrap();
+        let hold = |was: &Installed, now| widening_nothing(&state, was, now, &[]);
+        super::given_again(cache, &hold);
+        record_of(cache, ID).unwrap()
+    };
+
+    let back = after_an_older_one(&[]);
+    let close = grant("tasks.close", Reach::Everything);
+    assert_eq!(back.granted, [within("mirror.out", &work), close]);
+    assert!(back.is_unasked(&whole.granted[2]), "asked again");
+    assert!(!back.is_unasked(&whole.granted[0]), "taken back");
+
+    let reading = after_an_older_one(&whole.granted[..1]);
+    assert_eq!(reading.granted, whole.granted);
 }

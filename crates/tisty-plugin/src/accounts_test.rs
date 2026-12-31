@@ -264,7 +264,7 @@ fn what_that_version_took_out_is_there_on_the_way_back() {
     let whole = record(vec![grant.clone()], vec![grant.clone()]);
     given::beside(cache.path(), &whole, || Ok::<_, std::io::Error>(())).unwrap();
     let mut back = record(vec![grant], Vec::new());
-    assert!(given::put_back(cache.path(), &mut back));
+    assert!(given::put_back(cache.path(), &mut back, &|_, now| now));
     assert_eq!(super::given(&back), super::given(&whole));
 }
 
