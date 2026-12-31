@@ -272,6 +272,7 @@ describe("the other calls that touch what an assistant obeys", () => {
         answer: "declined",
         id,
         print: "",
+        things: [],
         entry: null,
         review: null,
       });
@@ -284,6 +285,7 @@ describe("the other calls that touch what an assistant obeys", () => {
         answer: "done",
         id: id || "rule-9",
         print: "after",
+        things: [],
         entry: null,
         review: null,
       });

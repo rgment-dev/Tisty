@@ -6,6 +6,7 @@ use tisty_plugin::record::Installed;
 /// A plugin made for 1.0 is refused what 1.0 did not take.
 pub fn taken(record: &Installed, method: Method, args: &Value) -> Result<(), Fault> {
     let newer: &[&str] = match method {
+        Method::DocsCreate => &["leaveTaken", "try"],
         Method::TasksCreate => &["priority", "tags", "reminders"],
         Method::TasksList | Method::TasksSearch | Method::LinksGetNetwork => &["every"],
         Method::StoreGet | Method::StoreDelete => &["of"],
@@ -66,7 +67,7 @@ pub fn to(record: &Installed, method: Method, mut said: Value) -> Value {
         | Method::DocsUnflag
         | Method::DocsUpdateEntry => without(&mut said, &["entry"]),
         Method::DocsAppend | Method::DocsCreate => {
-            without(&mut said, &["answer", "entry", "review"])
+            without(&mut said, &["answer", "entry", "review", "things"])
         }
         Method::DocsMoveEntry => without(&mut said, &["entry", "print"]),
         _ => {}

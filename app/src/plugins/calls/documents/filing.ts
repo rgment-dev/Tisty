@@ -28,6 +28,7 @@ const agreed =
     answer,
     id: wrote?.id ?? named(args),
     print: wrote?.print ?? "",
+    things: [],
     entry: null,
     review: null,
   });

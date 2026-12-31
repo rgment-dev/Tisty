@@ -504,10 +504,17 @@ fn shared_rule_landings(homes: &Homes, card: &Card) -> Vec<Landing> {
 }
 
 pub fn lands_at(homes: &Homes, readers: &Readers, card: &Card) -> Vec<PathBuf> {
-    landings(homes, readers, card)
-        .into_iter()
-        .map(|one| one.at)
-        .collect()
+    landed(homes, readers, card).map(|(_, at)| at).collect()
+}
+
+/// Each file the document is for on this computer, with the assistant that reads it there, whatever stands in it now.
+pub fn landed(
+    homes: &Homes,
+    readers: &Readers,
+    card: &Card,
+) -> impl Iterator<Item = (&'static str, PathBuf)> {
+    let all = landings(homes, readers, card).into_iter();
+    all.map(|one| (one.assistant, one.at))
 }
 
 pub fn rule_lands_at(homes: &Homes, card: &Card, at: &Path) -> bool {

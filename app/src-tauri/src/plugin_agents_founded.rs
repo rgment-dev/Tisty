@@ -23,7 +23,7 @@ use crate::answers::{agent_skills, papers};
 use crate::plugin_bridge::{Refused, own_kinds};
 use crate::plugin_docs::body;
 use crate::plugin_docs::many::{self, Wanted};
-use crate::wiring::agents::Homes;
+use crate::wiring::agents::{Homes, landed};
 
 fn is_global_rule(card: &Card) -> bool {
     card.level == agents::GLOBAL && card.kind == Kind::Rule
@@ -31,6 +31,22 @@ fn is_global_rule(card: &Card) -> bool {
 
 fn leaf_of(card: &Card) -> &str {
     card.name.rsplit('/').next().unwrap_or(&card.name)
+}
+
+fn heads(card: &Card) -> bool {
+    leaf_of(card).eq_ignore_ascii_case(agent_skills::SKILL_FILE)
+}
+
+/// The file that says what a skill is comes first, and any other only beside it.
+fn in_order(card: &Card, there: &[Card]) -> bool {
+    if card.kind != Kind::Skill {
+        return true;
+    }
+    let mut same = there.iter().filter(|one| same_skill(one, card)).peekable();
+    match heads(card) {
+        true => same.peek().is_none(),
+        false => same.peek().is_some() && same.all(|one| one.level == card.level),
+    }
 }
 
 impl Desk<'_> {
@@ -65,6 +81,26 @@ impl Desk<'_> {
         change.everywhere = card.computer.is_none();
         change.beyond = Some(Beyond::Founds { text, folder });
         Ok(Some(change))
+    }
+
+    /// Where a new one would go, with none made. What stands there is not told, nor whether another document has it.
+    pub(super) fn founds_at(&self, asked: &DocsCreate) -> Result<Vec<PathBuf>, Fault> {
+        self.kept_up()?;
+        let card = self.fits(&self.here_named(&docs::settled(body(&asked.text)?)))?;
+        match asked.folder.0.map(|at| at.0) {
+            Some(at) => self.takes_in(at, &card)?,
+            None if card.computer.is_some() => drop(self.room_here(&card.level, ADD)?),
+            None => drop(self.globals_by(ADD)?),
+        }
+        let readers = self.ledger.readers();
+        let all = landed(self.homes, &readers, &card);
+        let mut at: Vec<PathBuf> = all
+            .filter(|(assistant, _)| self.ledger.syncs(assistant))
+            .map(|(_, at)| at)
+            .collect();
+        at.sort();
+        at.dedup();
+        Ok(at)
     }
 
     /// More words at the end of one the person approved: never of what runs, nor of what an assistant remembers.
@@ -110,6 +146,20 @@ impl Desk<'_> {
     }
 
     fn new_card(&self, text: &str) -> Result<Card, Fault> {
+        let card = self.fits(text)?;
+        let there: Vec<Card> = bodies(self.session)
+            .iter()
+            .filter_map(|(_, body)| Card::of(body))
+            .collect();
+        let taken = there.iter().any(|one| same_place(one, &card));
+        match taken || !in_order(&card, &there) {
+            true => Err(Refused::Unfit.into()),
+            false => Ok(card),
+        }
+    }
+
+    /// Whether these words may be a new one at all, whatever the person already has.
+    fn fits(&self, text: &str) -> Result<Card, Fault> {
         let card = Card::of(text).ok_or(Refused::Unfit)?;
         let mine = card
             .computer
@@ -126,15 +176,8 @@ impl Desk<'_> {
             return Err(Refused::For(Cause::Secret).into());
         }
         let script = agents::rendered(text).map_err(|_| Refused::Unfit)?;
-        let there: Vec<Card> = bodies(self.session)
-            .iter()
-            .filter_map(|(_, body)| Card::of(body))
-            .collect();
-        if there.iter().any(|one| same_place(one, &card)) {
-            return Err(Refused::Unfit.into());
-        }
         match card.kind {
-            Kind::Skill => self.of_a_skill(text, &card, &there)?,
+            Kind::Skill => self.of_a_skill(text, &card)?,
             Kind::Hook => {
                 let known = |one: &agents::Trigger| one.agents.iter().all(|id| known_agent(id));
                 let script = String::from_utf8_lossy(&script);
@@ -150,22 +193,16 @@ impl Desk<'_> {
         Ok(card)
     }
 
-    /// The file that says what a skill is comes first, and any other only beside it.
-    fn of_a_skill(&self, text: &str, card: &Card, there: &[Card]) -> Result<(), Fault> {
+    fn of_a_skill(&self, text: &str, card: &Card) -> Result<(), Fault> {
         if !agent_skills::whom_fits(&card.level) {
             return Err(Refused::Unfit.into());
         }
         self.awake(&card.level)?;
-        let mut same = there.iter().filter(|one| same_skill(one, card)).peekable();
-        if !leaf_of(card).eq_ignore_ascii_case(agent_skills::SKILL_FILE) {
-            let beside = same.peek().is_some() && same.all(|one| one.level == card.level);
-            return match beside {
-                true => Ok(()),
-                false => Err(Refused::Unfit.into()),
-            };
+        if !heads(card) {
+            return Ok(());
         }
         let name = agents::skill_of(&card.name);
-        if same.peek().is_some() || super::own(name) || !agent_skills::name_fits(name) {
+        if super::own(name) || !agent_skills::name_fits(name) {
             return Err(Refused::Unfit.into());
         }
         let inner = front::inner(text).map_or("", |at| &text[at..]);

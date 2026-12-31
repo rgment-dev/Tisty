@@ -497,11 +497,16 @@ impl<'a> Desk<'a> {
         }
     }
 
-    fn worked_out(&self, wish: Wish) -> Result<Option<Change>, Fault> {
+    fn kept_up(&self) -> Result<(), Fault> {
         super::kept_up(self.session)?;
-        if !self.ledger.consented() {
-            return Err(Refused::AgentsOff.into());
+        match self.ledger.consented() {
+            true => Ok(()),
+            false => Err(Refused::AgentsOff.into()),
         }
+    }
+
+    fn worked_out(&self, wish: Wish) -> Result<Option<Change>, Fault> {
+        self.kept_up()?;
         Ok(match wish.clone() {
             Wish::Here { file, here } => self.choice(wish, &file, here)?,
             Wish::Lead => self.lead(wish)?,

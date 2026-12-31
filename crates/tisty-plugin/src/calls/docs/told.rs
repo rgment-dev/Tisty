@@ -71,6 +71,7 @@ fn agreed() -> DocAgreed {
         answer: crate::calls::things::Outcome::Done,
         id: DOC.to_owned(),
         print: PRINT.to_owned(),
+        things: Vec::new(),
         entry: None,
         review: None,
     }

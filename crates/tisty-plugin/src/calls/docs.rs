@@ -343,6 +343,23 @@ pub struct DocsCreate {
     )]
     #[cfg(tisty_flag = "plugin_api_next")]
     pub leave_taken: Maybe<bool>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Whether only to tell if these words may be made a document and where they would go, with nothing made and nobody asked. It never tells of a file or a document already there, so the call itself may still answer unfit.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub r#try: Maybe<bool>,
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+impl DocsCreate {
+    pub fn only_tries(&self) -> bool {
+        self.r#try.0 == Some(true)
+    }
 }
 
 #[derive(Debug, Deserialize)]

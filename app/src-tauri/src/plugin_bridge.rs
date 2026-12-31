@@ -624,8 +624,13 @@ pub(crate) fn answered(
             let shown = crate::plugin_docs::leaving(&session, record, args, &hand, &stopped);
             return Ok(json(&shown.map_err(ended)?)?);
         }
-        let written = crate::plugin_docs::call(&session, record, method, args, &hand, &stopped)
-            .map_err(ended)?;
+        let written = crate::plugin_docs::call(&session, record, method, args, &hand, &stopped);
+        #[cfg(tisty_flag = "plugin_api_next")]
+        if crate::plugin_next::filing::tries_new(method, args) {
+            let place = (app, label, record);
+            return crate::plugin_next::filing::tried_new(place, args, written).map_err(ended);
+        }
+        let written = written.map_err(ended)?;
         app.state::<Captures>().written(&record.id, args);
         return Ok(crate::plugin_docs::said(app, record, written));
     }

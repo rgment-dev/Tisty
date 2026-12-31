@@ -516,6 +516,101 @@ fn trying_says_nothing_of_a_place_that_is_taken() {
     );
 }
 
+impl Lab {
+    fn tries_new(&self, args: Value) -> Result<Vec<PathBuf>, Refused> {
+        let (lent, record) = (&self.lent, &self.record);
+        let all = told(
+            &lent.session,
+            record,
+            &lent.homes,
+            HERE,
+            Method::DocsCreate,
+            &args,
+        );
+        all.map(|one| one.at).map_err(|fault| fault.why)
+    }
+}
+
+#[test]
+fn trying_a_new_one_tells_where_it_would_go_and_never_what_stands_there() {
+    let mut room = rules_room();
+    let kept = applied(&mut room, "held.md", "Spanish.\n");
+    let lab = adding(room);
+    std::fs::write(lab.at(".claude/rules/theirs.md"), "Theirs.\n").unwrap();
+    let before = lab.all();
+    for name in ["free.md", "theirs.md", "held.md"] {
+        let text = VOICE.replace("voice.md", name);
+        let at = [
+            lab.at(&format!(".claude/rules/{name}")),
+            lab.at(&format!(
+                ".copilot/instructions/{}",
+                name.replace(".md", ".instructions.md")
+            )),
+            lab.at(&format!(".gemini/config/rules/{name}")),
+            lab.at(&format!(".gemini/shared-{name}")),
+        ];
+        for leave in [json!(true), json!(false)] {
+            let args = json!({ "text": text, "try": true, "leaveTaken": leave });
+            assert_eq!(lab.tries_new(args).unwrap(), at, "{name}");
+        }
+    }
+    assert_eq!(lab.all(), before);
+    lab.turn_off("copilot");
+    let paused = lab.tries_new(json!({ "text": VOICE, "try": true }));
+    assert_eq!(paused.unwrap().len(), 3);
+    assert!(lab.approved(&kept));
+    let text = VOICE.replace("voice.md", "theirs.md");
+    let real = lab.asks(Method::DocsCreate, json!({ "text": text }));
+    assert_eq!(real, Err(Refused::Unfit));
+}
+
+#[test]
+fn trying_a_file_of_a_skill_never_tells_whether_the_skill_is_there() {
+    let mut room = room();
+    room.bring(&[CLAUDE]);
+    doc_here(&mut room, "claude", Kind::Skill, SKILL, WORDS);
+    round(&room);
+    let lab = adding(room);
+    let before = lab.all();
+    let head = |name: &str| {
+        let words = WORDS.replace("name: pdf", &format!("name: {name}"));
+        format!("---\nagent: claude/skill/{name}/SKILL.md\n---\n{words}")
+    };
+    let more = |name: &str| format!("---\nagent: claude/skill/{name}/more.md\n---\nMore.\n");
+    for name in ["pdf", "other"] {
+        for (text, leaf) in [(head(name), "SKILL.md"), (more(name), "more.md")] {
+            let at = lab.at(&format!(".claude/skills/{name}/{leaf}"));
+            let tried = lab.tries_new(json!({ "text": text, "try": true }));
+            assert_eq!(tried.unwrap(), [at]);
+        }
+    }
+    assert_eq!(lab.all(), before);
+}
+
+#[test]
+fn trying_a_new_one_keeps_every_refusal_its_own_words_earn() {
+    let lab = adding(rules_room());
+    let tries = |text: &str, folder: Option<FolderId>| {
+        let mut args = json!({ "text": text, "try": true });
+        if let Some(at) = folder {
+            args["folder"] = json!(at.to_string());
+        }
+        lab.tries_new(args)
+    };
+    let key = format!("ghp_{}", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8");
+    let secret = tries(&format!("{VOICE}{key}\n"), None);
+    assert_eq!(secret, Err(Refused::Unfit));
+    let nobody = VOICE.replace("global/rule", "nobody/rule");
+    assert!(tries(&nobody, None).is_err());
+    let nowhere = tries(VOICE, Some(Ulid::generate()));
+    assert_eq!(nowhere, Err(Refused::Unfit));
+
+    let mut ledger = lab.ledger();
+    ledger.consent(false);
+    ledger.keep(held(&lab.lent.session).paths.data()).unwrap();
+    assert_eq!(tries(VOICE, None), Err(Refused::AgentsOff));
+}
+
 #[test]
 fn what_would_leave_it_to_nobody_or_to_another_computer_is_not_asked() {
     let (lab, file) = rule_applied();
