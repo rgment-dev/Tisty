@@ -99,6 +99,21 @@ class ClassifyTest(unittest.TestCase):
             self.assertFalse(scope["rust"], path)
             self.assertFalse(scope["window"], path)
 
+    def test_where_the_plugin_contract_is_written_runs_the_guide_that_tells_it(self) -> None:
+        for path, told in (
+            ("crates/tisty-plugin/src/calls/history/told.rs", True),
+            ("crates/tisty-plugin/src/calls.rs", True),
+            ("crates/tisty-plugin/src/going/next.rs", True),
+            ("crates/tisty-plugin/src/family/making.rs", True),
+            ("crates/tisty-plugin/src/calls/contract_test.rs", False),
+            ("crates/tisty-plugin/src/install.rs", False),
+        ):
+            scope, unclassified = ci_scope.classify([path], "pull_request")
+            self.assertEqual(unclassified, [], path)
+            self.assertEqual(scope["guide_static"], told, path)
+            self.assertTrue(scope["rust"], path)
+        self.assertTrue(self.own("crates/tisty-plugin/src/calls/history.rs")["guide_static"])
+
     def test_news_json_runs_news_data_only_without_os_or_installer(self) -> None:
         for event in ("pull_request", "push"):
             scope, unclassified = ci_scope.classify(

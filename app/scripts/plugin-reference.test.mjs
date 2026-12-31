@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import ts from "typescript-api";
+import { laidOut } from "./plugin-guide-site.mjs";
 import { LABELS, LIMITS, TOPICS } from "./plugin-reference-words.mjs";
-import { amissIn, coded, declaredIn, handlersIn, markedWith, referenceOf, sourcesOf } from "./plugin-reference.mjs";
+import { amissAhead, amissIn, coded, declaredIn, handlersIn, markedWith, referenceOf, sourcesOf, waitsFor, withoutSilentTopics, wordsAsOf, wordsIn } from "./plugin-reference.mjs";
 
 const root = resolve(import.meta.dirname, "..", "..");
 const sources = sourcesOf(root);
@@ -27,6 +30,9 @@ const wordsFor = () => ({
   permissions: every(rules.permissions.map(({ id }) => id), (id) => `Allows ${id}.`),
 });
 const drawn = referenceOf({ ...sources, words: wordsFor(), code: "en" });
+const written = Object.fromEntries(["en", "es"].map((code) => [code, wordsIn(join(root, "docs", "plugins", "reference", code))]));
+const areaOf = (call) => call.split(".")[0];
+const limitsIn = (calls) => new Set(calls.flatMap(({ limits }) => Object.keys(limits)).filter((one) => one !== "whileMs" && one !== "callsInAWhile"));
 
 test("the types, the rules and the contract speak of the same API", () => {
   const calls = [...api.calls.keys()].sort();
@@ -139,12 +145,75 @@ test("what is replaced says so in its card, in its permission and in the list of
 
 test("the topics hold every area once, every limit is told, and every call Tisty makes has its handler", () => {
   const areas = TOPICS.flatMap((one) => one.areas);
-  assert.deepEqual(areas.toSorted(), [...new Set([...api.calls.keys()].map((call) => call.split(".")[0]))].sort());
-  assert.deepEqual([...handlers.keys()].sort(), [...api.calls].filter(([, { by }]) => by === "tisty").map(([call]) => call).sort());
-  const limits = new Set(Object.values(rules.calls).flatMap(({ limits }) => Object.keys(limits)));
-  for (const paired of ["whileMs", "callsInAWhile"]) limits.delete(paired);
-  assert.deepEqual(Object.keys(LIMITS).toSorted(), [...limits].sort());
+  assert.equal(new Set(areas).size, areas.length);
+  // While words wait for a later API there may be more than this one asks for, and the test of the next one holds them.
+  const waiting = Object.values(written).some((words) => waitsFor(words, rules.api));
+  const held = (told, wanted) => (waiting ? assert.deepEqual(wanted.filter((one) => !told.includes(one)), []) : assert.deepEqual(told.toSorted(), wanted.toSorted()));
+  held(areas, [...new Set([...api.calls.keys()].map(areaOf))]);
+  held([...handlers.keys()], [...api.calls].filter(([, { by }]) => by === "tisty").map(([call]) => call));
+  held(Object.keys(LIMITS), [...limitsIn(Object.values(rules.calls))]);
   for (const { en, es } of [LABELS, LIMITS].flatMap(Object.values)) assert.ok(en && es);
+});
+
+test("a topic with no call yet has no page and no row", () => {
+  const called = [...api.calls.keys()].map(areaOf);
+  for (const { page } of TOPICS.filter(({ areas }) => !areas.some((area) => called.includes(area)))) {
+    assert.equal(drawn.pages.has(page.en), false, page.en);
+    assert.ok(!drawn.marks.groups.includes(`](${page.en}.md)`), page.en);
+  }
+});
+
+test("the guide skips the entry of a topic with no call, and still waits for any other page", () => {
+  const history = { en: "api-history", es: "api-historial" };
+  const stray = { en: "nowhere", es: "ninguna" };
+  const mistold = { en: "api-history", es: "api-otra" };
+  const guide = { parts: [{ title: {}, pages: [history, stray] }] };
+  assert.deepEqual(withoutSilentTopics(guide, api).parts[0].pages, [stray]);
+  assert.deepEqual(laidOut(withoutSilentTopics(guide, api), { en: [], es: [] }).waiting, ["en/nowhere.md", "es/ninguna.md"]);
+  assert.deepEqual(withoutSilentTopics({ parts: [{ pages: [mistold] }] }, api).parts[0].pages, [mistold]);
+  const calls = new Map([...api.calls, ["history.list", {}]]);
+  assert.deepEqual(withoutSilentTopics(guide, { calls }).parts[0].pages, [history, stray]);
+});
+
+test("what waits for a later version is left out until that version, then told as any other", () => {
+  const words = {
+    calls: { "a.old": { notes: [{ since: "1.1.0", said: "Noted." }], params: { since: "Since when.", more: { since: "1.1.0", said: "More." } } }, "a.new": { since: "1.1.0", does: "New." } },
+    errors: { late: { since: "1.10.0", is: "Late.", do: "Wait." } },
+  };
+  assert.deepEqual(wordsAsOf(words, "1.0.0"), { calls: { "a.old": { notes: [], params: { since: "Since when." } } }, errors: {} });
+  assert.deepEqual(wordsAsOf(words, "1.1.0"), { calls: { "a.old": { notes: ["Noted."], params: { since: "Since when.", more: "More." } }, "a.new": { since: "1.1.0", does: "New." } }, errors: {} });
+  assert.deepEqual(wordsAsOf({ notes: [{ since: "1.1", said: "Short." }] }, "1.0.0"), { notes: [] });
+  assert.deepEqual(wordsAsOf({ notes: [{ since: "1.1", said: "Short." }] }, "1.1.0"), { notes: ["Short."] });
+  assert.deepEqual([waitsFor(words, "1.0.0"), waitsFor(words, "1.2.0"), waitsFor(words, "1.10.0")], [true, true, false]);
+});
+
+test("what waits for the next API says what that one declares", { skip: !Object.values(written).some((words) => waitsFor(words, rules.api)) && "nothing waits" }, () => {
+  const folder = mkdtempSync(join(tmpdir(), "tisty-reference-next-"));
+  try {
+    const wrote = spawnSync(process.execPath, [join(root, "scripts", "plugin-kit.mjs"), "--next", folder], { cwd: root, encoding: "utf8" });
+    assert.equal(wrote.status, 0, wrote.stderr);
+    const read = (name) => readFileSync(join(folder, name), "utf8");
+    const next = declaredIn(read("api.d.ts"));
+    const held = JSON.parse(read("rules.json"));
+    for (const [code, words] of Object.entries(written)) assert.deepEqual(amissAhead(next, held, words), [], code);
+
+    const [call] = Object.keys(written.en.calls).filter((one) => waitsFor(written.en.calls[one], rules.api));
+    const { params, ...rest } = written.en.calls[call];
+    const off = { ...written.en, calls: { [call]: { ...rest, params: { ...params, gone: "Gone." } } }, types: {} };
+    assert.deepEqual(amissAhead(next, held, off), [`${call}, params says gone, which is not there`]);
+
+    const marked = [...next.calls].filter(([one]) => waitsFor(written.en.calls[one] ?? {}, rules.api));
+    const areas = TOPICS.flatMap((one) => one.areas);
+    assert.deepEqual(marked.map(([one]) => areaOf(one)).filter((area) => !areas.includes(area)), []);
+    assert.deepEqual(areas.filter((area) => ![...next.calls.keys()].map(areaOf).includes(area)), []);
+    assert.deepEqual([...limitsIn(marked.map(([one]) => held.calls[one]))].filter((one) => !LIMITS[one]), []);
+    const limits = limitsIn(Object.values(held.calls));
+    assert.deepEqual(Object.keys(LIMITS).filter((one) => !limits.has(one)), []);
+    assert.deepEqual(marked.filter(([one, { by }]) => by === "tisty" && !handlers.has(one)), []);
+    assert.deepEqual([...handlers.keys()].filter((one) => next.calls.get(one)?.by !== "tisty"), []);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 test("each example holds against the types of the SDK", () => {

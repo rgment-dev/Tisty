@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, extname, join, posix, relative, resolve, sep } from "node:path";
 import { JSDOM } from "jsdom";
 import { app, codeColours, dated, drawDiagrams, drawn, dressedIn, git, printOf, root, vite } from "./guide-press.mjs";
-import { amissIn, markedWith, referenceOf, sourcesOf, wordsIn } from "./plugin-reference.mjs";
+import { amissIn, markedWith, referenceOf, sourcesOf, withoutSilentTopics, wordsAsOf, wordsIn } from "./plugin-reference.mjs";
 import { brokenIn, handy, headers, indexOf, LANGUAGES, laidOut, linkedTo, mapped, missing, robots, SCRIPT, sheetOf, shortened, SITE } from "./plugin-guide-site.mjs";
 
 const out = resolve(process.argv[2] ?? join(root, "target", "plugin-guide"));
@@ -22,15 +22,17 @@ const written = (code) => {
 const told = sourcesOf(root);
 // What each language says of the API is held to what the API declares, so neither can go out without the other.
 const referring = (code) => {
-  const words = wordsIn(join(from, "reference", code));
-  if (!words) return { pages: new Map(), marks: { groups: "", errors: "", permissions: "", replaced: "" } };
+  const written = wordsIn(join(from, "reference", code));
+  if (!written) return { pages: new Map(), marks: { groups: "", errors: "", permissions: "", replaced: "" } };
+  const words = wordsAsOf(written, told.rules.api);
   const amiss = amissIn(told.api, told.rules, words);
   if (amiss.length) throw new Error(`docs/plugins/reference/${code} and the API do not match:\n${amiss.join("\n")}`);
   return referenceOf({ ...told, words, code });
 };
 const references = Object.fromEntries(LANGUAGES.map(({ code }) => [code, referring(code)]));
 const files = Object.fromEntries(LANGUAGES.map(({ code }) => [code, [...written(code), ...references[code].pages.keys()]]));
-const { pages, waiting } = laidOut(JSON.parse(readFileSync(join(root, "docs", "plugins", "guide.json"), "utf8")), files);
+const guide = JSON.parse(readFileSync(join(root, "docs", "plugins", "guide.json"), "utf8"));
+const { pages, waiting } = laidOut(withoutSilentTopics(guide, told.api), files);
 const lacking = (what) => {
   const said = `the guide still lacks ${what}`;
   if (process.env.GUIDE_WHOLE === "required") throw new Error(`${said}, and it must go out whole`);

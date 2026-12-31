@@ -108,6 +108,12 @@ RUST_ISOLATED_CRATES = (
     "crates/tisty-officials/",
 )
 
+# Where the calls of the plugin contract, their types and their doors are written: the guide holds its reference to them.
+CONTRACT_SOURCES = tuple(
+    f"crates/tisty-plugin/src/{name}"
+    for name in ("api.rs", "bridge.rs", "calls.rs", "calls/", "family.rs", "family/", "going.rs", "going/", "permission.rs", "tables.rs", "tables/", "trees.rs")
+)
+
 # What the plugin template is made of, and what checks it as an author would.
 TEMPLATE_PREFIXES = (
     "npm/create-plugin/",
@@ -334,6 +340,8 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
         # The window is what builds the shared libraries and holds them to their tables.
         if path.startswith("crates/tisty-plugin/src/libraries/"):
             _mark(scope, "window", "engines")
+        if path.startswith(CONTRACT_SOURCES) and not path.endswith("_test.rs"):
+            _mark(scope, "guide_static")
         if path.startswith("crates/tisty-markdown/"):
             _mark(
                 scope,
