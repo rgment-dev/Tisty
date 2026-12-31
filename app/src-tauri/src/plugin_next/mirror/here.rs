@@ -121,6 +121,7 @@ impl<'a> Ground<'a> {
             sees: &|by, folder, ways| self.sees(state, by, folder, ways),
             places: &|by, place, ways| self.place(by, place, ways),
             lets: &|by, place, at, ways| self.lets(by, place, at, ways),
+            may_call: &|by, place| self.may_call(by, place),
             calls: &|by, place, one| self.line(by, place, one),
             runs: &runs,
             outside: &found,
@@ -267,15 +268,21 @@ impl<'a> Ground<'a> {
         }
     }
 
+    fn may_call(&self, by: &Whose, place: &str) -> Result<(), Why> {
+        let (record, lent) = (self.record(by).ok_or(Why::Off)?, self.lent(by, place)?);
+        match holds(record, RUNNABLE) && lent.uses.contains(&PlaceUse::Runnable) {
+            true => Ok(()),
+            false => Err(Why::Unagreed),
+        }
+    }
+
     /// The line that calls a script here, for whatever reads the files of a place.
     pub fn line(&self, by: &Whose, place: &str, one: &mirror::Called) -> Result<String, Why> {
         use tisty_core::api::programs::scripts;
         use tisty_core::api::syncing::mirror::Shell;
 
+        self.may_call(by, place)?;
         let (record, lent) = (self.record(by).ok_or(Why::Off)?, self.lent(by, place)?);
-        if !holds(record, RUNNABLE) || !lent.uses.contains(&PlaceUse::Runnable) {
-            return Err(Why::Unagreed);
-        }
         let home = self.paths.plugins();
         let key = scripts::approved_key(&home, &record.id, &one.script, one.line.as_deref());
         let key = key.filter(|_| holds(record, KEEP)).ok_or(Why::Unapproved)?;

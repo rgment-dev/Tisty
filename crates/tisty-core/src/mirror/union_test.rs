@@ -169,6 +169,7 @@ impl World {
                     true => Err(Why::Barred),
                     false => Ok(()),
                 },
+                may_call: &|_, _| Ok(()),
                 calls: &|by, _, one| match self.approved.get(&one.script) {
                     Some(line) if *by == whose() => Ok(line.clone()),
                     _ => Err(Why::Unapproved),

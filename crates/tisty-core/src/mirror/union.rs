@@ -424,6 +424,8 @@ pub struct Here<'a> {
     pub places: &'a dyn Fn(&Whose, &str, Ways) -> Result<Place, Why>,
     /// Why one file of a place may not be kept, by where it ends up.
     pub lets: Lets<'a>,
+    /// Whether the person lets the files of a place call scripts, whatever a piece says today.
+    pub may_call: &'a dyn Fn(&Whose, &str) -> Result<(), Why>,
     pub calls: Calls<'a>,
     /// Whether another program runs a file by its name. Each change of one waits for the person, asked for or not.
     pub runs: &'a dyn Fn(&Path) -> bool,
@@ -790,7 +792,11 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     goes => goes.and_then(|ways| ways.let_go(lets)),
                 };
                 let line = |one: &Called| (here.calls)(set.whose, place, one);
+                let calls = !target.calls.is_empty();
                 let goes = ways.and_then(|((), ways)| {
+                    if calls {
+                        (here.may_call)(set.whose, place)?;
+                    }
                     let worded = worded(target, body, target.form.of(&at), &line)?;
                     Ok((ways, worded))
                 });
@@ -820,7 +826,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     ways,
                     short: union.ways.but(ways),
                     asks: Ways {
-                        out: union.asks.out || runs || !lines.is_empty(),
+                        out: union.asks.out || runs || calls,
                         ..union.asks
                     },
                     // Let out here once, it goes on; what is for one computer waits each time.

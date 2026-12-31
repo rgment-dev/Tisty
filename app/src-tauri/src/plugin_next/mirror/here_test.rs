@@ -717,5 +717,11 @@ fn a_piece_gets_the_line_of_a_script_only_while_the_person_lets_this_plugin_run_
     room.gives_as_well();
     scripts::forget(&paths.plugins(), RUNS, name).unwrap();
     assert_eq!(room.whys(&record), [Why::Unapproved]);
+    let none = crate::plugins::kept::own::Asked::set("step", json!("\"other\"")).unwrap();
+    crate::plugins::kept::own::answered(&paths.private(), RUNS, none).unwrap();
+    assert!(room.laid(&record).due[0].thing().asks.out);
+    room.gives("notes", &at, &["out"]);
+    room.gives_as_well();
+    assert_eq!(room.whys(&record), [Why::Unagreed], "it names none today");
     assert_eq!(std::fs::read_dir(&at).unwrap().count(), 0);
 }

@@ -98,6 +98,18 @@ fn each_computer_writes_its_own_line_once_the_person_says_so() {
 }
 
 #[test]
+fn a_piece_that_leaves_its_script_for_another_command_waits_for_the_person_too() {
+    let mut world = world(step("{check}"));
+    world.approved.insert("check.sh".into(), LINE.into());
+    world.turn();
+    agrees(&mut world);
+    assert_eq!(world.turn(), [Act::Write]);
+    world.owned.get_mut("step").unwrap().value = step("some other command");
+    assert_eq!(world.turn(), [Act::Wait(Why::Asks)]);
+    assert_eq!(steps(&world), json!([step(LINE)]));
+}
+
+#[test]
 fn once_the_yes_is_taken_back_what_was_written_stays_and_nothing_new_goes_out() {
     let mut world = world(step("{check}"));
     world.approved.insert("check.sh".into(), LINE.into());
@@ -116,6 +128,8 @@ fn once_the_yes_is_taken_back_what_was_written_stays_and_nothing_new_goes_out() 
 #[test]
 fn only_the_scripts_a_piece_names_count_for_it() {
     let mut world = world(json!({ "run": "echo {check}", "{check}": "none" }));
+    assert_eq!(world.turn(), [Act::Wait(Why::Asks)], "it may name one");
+    agrees(&mut world);
     assert_eq!(world.turn(), [Act::Write], "no text is that one alone");
     assert_eq!(steps(&world)[0]["run"], "echo {check}");
 
