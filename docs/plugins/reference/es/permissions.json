@@ -38,6 +38,18 @@
   "linked.read": "Leer los archivos fuera de Tisty que la persona autoriza.",
   "linked.write": "Proponer que se escriban o se eliminen archivos fuera de Tisty. La persona confirma cada cambio.",
   "linked.resolve": "Proponer qué versión se conserva cuando cambia un archivo que escribió fuera de Tisty.",
+  "files.pick": {
+    "since": "1.1.0",
+    "said": "Abrir el archivo que elija la persona, una sola vez."
+  },
+  "files.read": {
+    "since": "1.1.0",
+    "said": "Leer todo lo que hay en la carpeta que elija la persona, también lo que aparezca después."
+  },
+  "files.hear": {
+    "since": "1.1.0",
+    "said": "Saber que algo cambió en las carpetas que la persona le da al plugin."
+  },
   "agents.read": "Leer el estado y el uso de las reglas, las skills y los hooks de los agentes.",
   "agents.resolve": "Leer lo que cambió en los archivos de los agentes y proponer qué versión se conserva.",
   "agents.write": "Proponer que se creen, se muevan o se apliquen reglas y skills; la persona lo confirma cada vez. Pausar o reanudar la sincronización tras un clic.",

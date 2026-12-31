@@ -20,7 +20,7 @@ export const TOPICS = [
   },
   {
     page: { en: "api-linked-files", es: "api-archivos-externos" },
-    areas: ["linked"],
+    areas: ["linked", "places"],
     title: { en: "Files outside Tisty", es: "Archivos fuera de Tisty" },
     is: { en: "Calls to read and write the files outside Tisty that the person approves.", es: "Llamadas para leer y escribir los archivos fuera de Tisty que la persona autoriza." }
   },
@@ -200,5 +200,7 @@ export const LIMITS = {
   noteCharacters: { en: "Characters of each note", es: "Caracteres de cada nota" },
   bytes: { en: "Size of the rows", es: "Tamaño de las filas" },
   levels: { en: "Levels", es: "Niveles" },
-  rows: { en: "Rows", es: "Filas" }
+  rows: { en: "Rows", es: "Filas" },
+  suggestedMost: { en: "Places suggested at once", es: "Lugares sugeridos a la vez" },
+  placesHeard: { en: "Folders of the plugin it is told about", es: "Carpetas del plugin de las que se avisa" }
 };
