@@ -49,6 +49,7 @@ function Which({ one }: { one: MirrorShown }) {
           <li key={said}>{said}</li>
         ))}
       </ul>
+      {one.new && <p className="mt-1">{t("pluginMirrorNew")}</p>}
     </>
   );
 }
@@ -210,7 +211,7 @@ function Mirror({ one, picked, onPick }: MirrorProps) {
             <File
               key={`${file.at} ${file.part?.kind} ${file.part?.at} ${file.title} ${file.does}`}
               one={file}
-              comes={one.lands !== null}
+              comes={one.lands !== null || one.new}
             />
           ))}
           {more > 0 && <li className="py-1.5 text-soft">{perCount("pluginMirrorMore", more)}</li>}

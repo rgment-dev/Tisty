@@ -284,7 +284,7 @@ pub fn cards(
         let of_it: Vec<_> = of_it.take_while(|((key, _), _)| key == set.key).collect();
         let before = cards.len();
         for ((_, doc), ends) in of_it {
-            cards.extend(teller.card(set.key, doc.as_deref(), (way, union.comes), ends));
+            cards.extend(teller.card(set.key, doc.as_deref(), (way, union.only_comes()), ends));
         }
         if cards.len() == before {
             let act = whole.map_or(Act::Rest, |one| Act::Wait(one.why));

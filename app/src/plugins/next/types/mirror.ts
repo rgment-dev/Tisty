@@ -118,6 +118,13 @@ export interface MirrorAsked {
    */
   readonly mirror?: string;
   /**
+   * Whether a new file of that place becomes a document of the folder of Tisty it is kept with,
+   * which goes both ways from then on. Left out, it does not. Only with way both, one folder of
+   * Tisty in from, alone or with fields, and one place in to. A file whose document would not go
+   * back to that same file waits, and one whose document the person took away is not brought again.
+   */
+  readonly new?: boolean;
+  /**
    * Whether the plugin turns the files into Markdown and back, with mirror.shape. Left out, Tisty
    * does. One that is shaped asks in no way each time, keeps no own data, and says no born, no
    * part, no head and no takes but whole.

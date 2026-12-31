@@ -127,12 +127,12 @@ impl Union {
     }
 
     /// Whether what it brings goes nowhere again.
-    pub(super) fn only_comes(&self) -> bool {
+    pub fn only_comes(&self) -> bool {
         self.comes && !self.bears()
     }
 
     /// Whether new files are born in the folder that it keeps both ways.
-    pub(super) fn bears(&self) -> bool {
+    pub fn bears(&self) -> bool {
         self.comes && self.ways.out && self.ways.back
     }
 
@@ -515,17 +515,22 @@ pub struct Laid {
     pub(super) looked: BTreeMap<String, PathBuf>,
     /// The folders that files come from, by the one of their place: what is new in them counts too.
     pub open: BTreeMap<PathBuf, Vec<PathBuf>>,
+    /// How many files of each mirror are not brought again, as the person took their document away.
+    pub let_go: BTreeMap<String, usize>,
 }
 
 impl Laid {
-    /// How many documents a mirror takes now, with those that wait. What is archived is in it no more.
-    pub fn docs_of(&self, mirror: &str) -> usize {
+    /// How many documents a mirror takes now, with those that wait. What is archived is in it no more, and a new file
+    /// counts only where nothing else is in it.
+    pub fn docs_of(&self, mirror: &str, union: &Union, state: &State) -> usize {
         let due = self.due.iter().filter(|one| one.mirror == mirror);
         let held = self.held.iter().filter(|one| one.mirror == mirror);
         let held = held.filter(|one| one.why != Why::Archived);
         let all = due
             .map(|one| &one.id)
             .chain(held.filter_map(|one| one.doc.as_ref()));
+        let is = |id: DocId| state.docs.contains_key(&id);
+        let all = all.filter(|one| union.only_comes() || one.doc().is_none_or(is));
         all.collect::<BTreeSet<_>>().len()
     }
 

@@ -18,7 +18,7 @@ import { plainToSee } from "./unseen";
 
 const TITLES_SHOWN = 5;
 
-function Which({ what: { of, comes, docs } }: { what: MirrorKeeps }) {
+function Which({ what: { of, comes, docs, new: takesNew } }: { what: MirrorKeeps }) {
   const { titles } = of;
   if (comes)
     return docs === null ? null : (
@@ -30,6 +30,7 @@ function Which({ what: { of, comes, docs } }: { what: MirrorKeeps }) {
       <span className="block text-soft">
         {docs === null ? t("pluginMirrorsEvery") : perCount("pluginMirrorEvery", docs)}
         {limits.length > 0 && ` ${limits.join(" · ")}`}
+        {takesNew && <span className="block">{t("pluginMirrorNew")}</span>}
       </span>
     );
   }
@@ -63,7 +64,7 @@ interface Acts {
 }
 
 function Mirror({ one, working, onPause }: Acts & { readonly one: KeptMirror }) {
-  const { mirror, what, said, waits, like, files, parts } = one;
+  const { mirror, what, said, waits, like, files, letGo, parts } = one;
   const paused = one.paused.length > 0;
   if (!what)
     return (
@@ -95,6 +96,9 @@ function Mirror({ one, working, onPause }: Acts & { readonly one: KeptMirror }) 
             {like < files && `${fill("pluginMirrorsSome", String(like), String(files))} `}
             {said}
           </span>
+          {letGo > 0 && (
+            <span className="block text-soft">{perCount("pluginMirrorsLetGo", letGo)}</span>
+          )}
         </span>
         <button
           type="button"

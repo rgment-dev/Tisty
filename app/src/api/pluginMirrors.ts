@@ -91,6 +91,8 @@ export interface MirrorShown {
   readonly more: number;
   /** What the person had said yes to by the same name: how many documents, and the places it goes to no more. */
   readonly was: { readonly docs: number; readonly gone: readonly (MirrorGone | null)[] } | null;
+  /** The files that are new in its place become documents of its folder. */
+  readonly new: boolean;
   /** Where in Tisty it may leave what it brings, for one that brings what is not a document yet. */
   readonly lands: MirrorLands | null;
 }
@@ -115,6 +117,8 @@ export interface MirrorKeeps {
   readonly of: MirrorOf;
   /** It brings the files of its places, and `of` says nothing. */
   readonly comes: boolean;
+  /** The files that are new in its place become documents of its folder. */
+  readonly new: boolean;
   /** How many it takes now, or nothing while they are not looked for. */
   readonly docs: number | null;
   readonly places: readonly {
@@ -144,6 +148,8 @@ export interface KeptMirror {
   /** How many files stand as `said`, of all it has. */
   readonly like: number;
   readonly files: number;
+  /** How many are not brought again, as the person took their document away. */
+  readonly letGo: number;
   /** Who paused all of it, with nobody when it goes. */
   readonly paused: readonly MirrorPausedBy[];
   readonly parts: readonly KeptPart[];

@@ -41,6 +41,8 @@ pub struct KeptMirror {
     /// How many of its files stand so, and how many it has.
     pub like: usize,
     pub files: usize,
+    /// How many are not brought again, as the person took their document away.
+    pub let_go: usize,
     /// Who paused all of it, both when both did.
     pub paused: Vec<By>,
     /// What stands still of it apart.
@@ -53,6 +55,8 @@ pub struct KeptWhat {
     pub of: ShownOf,
     /// It brings the files of its places, and `of` says nothing.
     pub comes: bool,
+    /// The files that are new in its place become documents of its folder.
+    pub new: bool,
     /// Nothing while none is looked for, as with the plugin off or its folder not here.
     pub docs: Option<usize>,
     pub places: Vec<KeptPlace>,
@@ -135,14 +139,16 @@ fn kept(
             what: union.map(|union| KeptWhat {
                 way: way(union.ways),
                 of: of(state, union),
-                comes: union.comes,
-                docs: looks(&laid, &name, union).then(|| laid.docs_of(&name)),
+                comes: union.only_comes(),
+                new: union.bears(),
+                docs: looks(&laid, &name, union).then(|| laid.docs_of(&name, union, state)),
                 places: places(union, given),
             }),
             said,
             waits: stood.waits,
             like: stood.like,
             files: stood.files,
+            let_go: laid.let_go.get(&name).copied().unwrap_or_default(),
             paused,
             parts,
         }

@@ -281,3 +281,33 @@ fn a_folder_that_lost_all_it_had_is_told_to_the_person_as_empty() {
     assert_eq!(shown.said, word(&room, "emptied"));
     assert_eq!((shown.waits, shown.like, shown.files), (true, 2, 2));
 }
+
+#[test]
+fn a_file_whose_document_was_taken_away_is_told_and_makes_nothing_wait() {
+    let mut room = Room::new();
+    let record = holding(EVERY);
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out", "in"]);
+    let work = room.files(None);
+    let doc = room.doc("Trip");
+    room.moves(&doc, work);
+    let mut union = to("{title}.md");
+    union["of"] = serde_json::json!({ "folder": work.to_string() });
+    union["ways"] = serde_json::json!({ "out": true, "back": true });
+    union["comes"] = true.into();
+    room.keeps(&record, union);
+    room.rounds(&record);
+    let shown = shows(&room, &record);
+    assert!(
+        shown
+            .what
+            .as_ref()
+            .is_some_and(|what| what.new && !what.comes)
+    );
+    assert_eq!((shown.let_go, shown.files), (0, 1));
+
+    room.drops(&doc);
+    let shown = shows(&room, &record);
+    assert_eq!(shown.let_go, 1);
+    assert!(at.join("Trip.md").exists());
+}

@@ -11,7 +11,7 @@ use super::came::{Coming, held, is_gone};
 use super::form::{blank, fenced};
 use super::round::{covered, said};
 use super::union::{Due, Held, Here, ID, Laid, Set, Target, Union, Unset, routed, signed, words};
-use super::{Astray, Book, Endings, Finish, Form, Lands, Of, Part, Taken, Thing, Ways, Why};
+use super::{Astray, Book, Endings, Finish, Form, Lands, Of, Part, Row, Taken, Thing, Ways, Why};
 use super::{born_of, settling};
 use crate::docs::BODY_AT_MOST;
 use crate::event::DeviceId;
@@ -119,8 +119,16 @@ struct Bearing<'a> {
     root: PathBuf,
 }
 
+enum Fresh {
+    New(Newborn),
+    /// Some computer made a document of it once, and the person took it away.
+    Removed,
+    /// Its name is not for this union, or it has its document.
+    Not,
+}
+
 /// A file that is no document yet, with what its name says of it.
-struct Fresh {
+struct Newborn {
     id: DocId,
     at: PathBuf,
     form: Form,
@@ -173,25 +181,57 @@ impl Bearing<'_> {
         // One that is astray for a union may be what another one asks for.
         let waiting = laid.held.iter().filter(|one| one.why != Why::Astray);
         let going = going.chain(waiting.filter_map(|one| one.at.as_deref()));
-        let known = self.book.rows().map(|row| row.at.as_path());
-        let taken: BTreeSet<String> = going.chain(known).map(one_name).collect();
+        let going: BTreeSet<String> = going.map(one_name).collect();
+        let known = self.book.rows().map(|row| (one_name(&row.at), row));
+        let known: BTreeMap<String, &Row> = known.collect();
         let mut new = texts.files;
-        new.retain(|at| !taken.contains(&one_name(at)));
-        if new.is_empty() {
-            return;
-        }
-        let away = self.away();
-        for at in new.into_iter().filter(|at| !away.contains(&one_name(at))) {
-            match self.fresh(at).map(|one| self.one(one, plain)) {
-                Some(Ok(due)) => laid.due.push(due),
-                Some(Err(held)) => laid.held.push(*held),
-                None => {}
-            }
+        new.retain(|at| !going.contains(&one_name(at)));
+        let (had, new): (Vec<_>, Vec<_>) =
+            (new.into_iter()).partition(|at| known.contains_key(&one_name(at)));
+        let had = had.iter().filter_map(|at| known.get(&one_name(at)));
+        let had = had.filter(|row| {
+            let doc = row.doc.parse();
+            row.from == self.from && doc.is_ok_and(|doc| self.removed(doc))
+        });
+        let let_go = had.count() + self.bear(new, plain, laid);
+        if let_go > 0 {
+            laid.let_go.insert(self.mirror.clone(), let_go);
         }
     }
 
-    /// The files of the documents the person put away, which a computer that never wrote them does not know.
-    fn away(&self) -> BTreeSet<String> {
+    /// Lays the ones that can be born, and says how many are not as the person took their document away.
+    fn bear(&self, new: Vec<PathBuf>, plain: bool, laid: &mut Laid) -> usize {
+        if new.is_empty() {
+            return 0;
+        }
+        let away = self.away();
+        let mut let_go = 0;
+        for at in new {
+            if let Some(thrown) = away.get(&one_name(&at)) {
+                let_go += usize::from(*thrown);
+                continue;
+            }
+            match self.fresh(at) {
+                Fresh::New(one) => match self.one(one, plain) {
+                    Ok(due) => laid.due.push(due),
+                    Err(held) => laid.held.push(*held),
+                },
+                Fresh::Removed => let_go += 1,
+                Fresh::Not => {}
+            }
+        }
+        let_go
+    }
+
+    /// The person took that document away, for good or not.
+    fn removed(&self, id: DocId) -> bool {
+        let state = self.here.state;
+        state.trash.contains_key(&id) || state.is_erased(id)
+    }
+
+    /// The files of the documents the person put away, which a computer that never wrote them does not know, each with
+    /// whether its document was thrown away and not only archived.
+    fn away(&self) -> BTreeMap<String, bool> {
         let (here, of) = (self.here, &self.union.of);
         let state = here.state;
         let sight = Sight {
@@ -202,19 +242,24 @@ impl Bearing<'_> {
             reaches: &|_| true,
         };
         let archived = state.docs.values().filter(|one| state.held_away(one));
-        let thrown = state.trash.values().map(|one| &one.kept);
-        let all = archived.chain(thrown).filter(|one| of.near(&sight, one));
-        let files = all.filter_map(|one| {
+        let archived = archived.map(|one| (one, false));
+        let thrown = state.trash.values().map(|one| (&one.kept, true));
+        let all = thrown.chain(archived);
+        let all = all.filter(|(one, _)| of.near(&sight, one));
+        let files = all.filter_map(|(one, thrown)| {
             let body = words(here.root, &one.file).ok()?;
             let parts = of.parts(state, one, &body)?;
             let to = routed(self.target, &Of::Doc(one.id), &body, &parts).ok()?;
-            Some(one_name(&self.root.join(to)))
+            Some((one_name(&self.root.join(to)), thrown))
         });
         files.collect()
     }
 
-    /// Nothing for one whose name is not for this union, or that some computer made a document of once.
-    fn fresh(&self, at: PathBuf) -> Option<Fresh> {
+    fn fresh(&self, at: PathBuf) -> Fresh {
+        self.newborn(at).unwrap_or(Fresh::Not)
+    }
+
+    fn newborn(&self, at: PathBuf) -> Option<Fresh> {
         let steps = at.strip_prefix(&self.root).ok()?.iter();
         let steps: Option<Vec<&str>> = steps.map(|step| step.to_str()).collect();
         let inside = steps?.join("/");
@@ -225,23 +270,27 @@ impl Bearing<'_> {
         let state = self.here.state;
         let born = |computer: &DeviceId| born_of(&self.from, &computer.0, &inside, None);
         let id = born(self.here.computer);
-        let been = |id: DocId| {
-            state.docs.contains_key(&id) || state.trash.contains_key(&id) || state.is_erased(id)
-        };
-        if been(id) || state.devices.iter().any(|one| been(born(one))) {
+        let been: Vec<DocId> = [id]
+            .into_iter()
+            .chain(state.devices.iter().map(born))
+            .collect();
+        if been.iter().any(|id| state.docs.contains_key(id)) {
             return None;
+        }
+        if been.into_iter().any(|id| self.removed(id)) {
+            return Some(Fresh::Removed);
         }
         let form = self.target.form.of(Path::new(&inside));
         let opens = opens(&self.union.of, &form, &parts, &at)?;
-        Some(Fresh {
+        Some(Fresh::New(Newborn {
             id,
             at,
             form,
             opens,
-        })
+        }))
     }
 
-    fn one(&self, one: Fresh, plain: bool) -> Result<Due, Box<Held>> {
+    fn one(&self, one: Newborn, plain: bool) -> Result<Due, Box<Held>> {
         let waits = |why| {
             Box::new(Held {
                 doc: Some(one.id.into()),
@@ -294,7 +343,7 @@ impl Bearing<'_> {
 
     /// The print of the file, once its document is known to go to this very file and to
     /// leave it as it is.
-    fn goes_back(&self, one: &Fresh, plain: bool) -> Result<String, Why> {
+    fn goes_back(&self, one: &Newborn, plain: bool) -> Result<String, Why> {
         let now = on_disk(&one.at).map_err(|why| said(&why))?;
         let now = now.ok_or(Why::Moving)?;
         let print = printed(&now);

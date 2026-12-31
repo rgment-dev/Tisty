@@ -84,6 +84,10 @@ impl Outside for Found<'_> {
         record.is_some_and(|record| super::keeps(self.state, record, kept))
     }
 
+    fn bears(&self) -> bool {
+        true
+    }
+
     fn seal(&self, about: String) -> Option<Seal> {
         self.key.as_ref().map(|key| key.seal(about))
     }

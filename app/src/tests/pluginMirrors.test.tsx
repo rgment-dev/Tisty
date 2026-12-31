@@ -68,6 +68,7 @@ const one = (over: Partial<MirrorShown> = {}): MirrorShown => ({
     },
   ],
   was: null,
+  new: false,
   lands: null,
   ...over,
 });
@@ -251,6 +252,23 @@ describe("a plugin that asks to keep files in step", () => {
       screen.getByText(said);
     await press(t("cancel"));
     expect(await asked).toEqual(DECLINED);
+  });
+
+  it("says that the new files of the folder come to Tisty, and calls none of them untitled", async () => {
+    const { of, some } = one();
+    const kept = { way: "both" as const, of: { ...of, titles: [], folder: { title: "Work" } } };
+    const fresh = some.map((file) => ({ ...file, title: null, does: "brings" as const }));
+    for (const takes of [false, true]) {
+      call.mockResolvedValue(shown(one({ ...kept, new: takes, some: takes ? fresh : some })));
+      render(<PluginAsking />);
+      const asked = ask();
+      await settle();
+      expect(screen.queryByText(t("pluginMirrorNew")) !== null).toBe(takes);
+      expect(screen.queryByText(new RegExp(t("untitledDoc")))).toBeNull();
+      await press(t("cancel"));
+      expect(await asked).toEqual(DECLINED);
+      cleanup();
+    }
   });
 
   it("calls each type as Tisty does, and tells apart two that go by one name", async () => {
