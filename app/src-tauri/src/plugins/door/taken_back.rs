@@ -41,8 +41,13 @@ fn place_of(state: &State, grant: &Grant) -> Option<String> {
     }
 }
 
-/// The record without what taking the reading back would widen. One given just now is as the person chose it.
-pub fn widening_nothing(state: &State, before: &Installed, mut after: Installed) -> Installed {
+/// The record without what taking the reading back would widen. What the person has just chosen is left as they chose it.
+pub fn widening_nothing(
+    state: &State,
+    before: &Installed,
+    mut after: Installed,
+    chosen: &[Grant],
+) -> Installed {
     if !holds(before, DOCS) || holds(&after, DOCS) {
         return after;
     }
@@ -58,7 +63,7 @@ pub fn widening_nothing(state: &State, before: &Installed, mut after: Installed)
         one == of || folders_up(state, one.parse().ok()).contains(&of.to_owned())
     };
     after.granted.retain_mut(|one| {
-        if !BOUND.contains(&one.id.as_str()) || !before.has_granted(one) {
+        if !BOUND.contains(&one.id.as_str()) || chosen.iter().any(|new| new.same_reach(one)) {
             return true;
         }
         match left(place_of(state, one).as_deref(), &reads, &inside) {
@@ -81,7 +86,7 @@ pub fn settled(state: &State, before: &[Installed], cache: &Path) {
         let Some(was) = before.iter().find(|was| was.id == now.id) else {
             continue;
         };
-        let held = widening_nothing(state, was, now.clone());
+        let held = widening_nothing(state, was, now.clone(), &[]);
         if held != now {
             let _ = crate::answers::plugins::recorded(cache, held);
         }

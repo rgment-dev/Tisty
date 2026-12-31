@@ -1200,7 +1200,7 @@ fn switched(
         return Err(Refusal::of("notOffered"));
     }
     #[cfg(tisty_flag = "plugin_api_next")]
-    let record = crate::plugins::door::taken_back::widening_nothing(state, &before, record);
+    let record = crate::plugins::door::taken_back::widening_nothing(state, &before, record, &[]);
     Ok(record)
 }
 

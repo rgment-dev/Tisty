@@ -92,7 +92,7 @@ fn without_reading(state: &State, read: Grant, given: &[Grant]) -> Vec<Grant> {
     let before = holding(&[&[read], given].concat());
     let mut after = before.clone();
     after.granted.remove(0);
-    widening_nothing(state, &before, after).granted
+    widening_nothing(state, &before, after, &[]).granted
 }
 
 #[test]
@@ -131,7 +131,7 @@ fn what_is_not_judged_with_reading_or_was_never_held_stays_as_it_was() {
     let before = holding(&[within(DOCS, &tree.work), whole(DOCS), open[0].clone()]);
     let mut after = before.clone();
     after.granted.remove(0);
-    let left = widening_nothing(&tree.state, &before, after.clone());
+    let left = widening_nothing(&tree.state, &before, after.clone(), &[]);
     assert_eq!(left, after, "it still reads");
 }
 
@@ -144,6 +144,19 @@ fn one_over_agents_stays_only_when_all_of_it_was_read() {
     assert_eq!(left(in_agents(DOCS)), given);
     assert_eq!(left(within(DOCS, &tree.skills)), []);
     assert_eq!(left(within(DOCS, &tree.work)), []);
+}
+
+#[test]
+fn what_comes_with_the_new_version_is_left_alone_only_when_the_person_chose_it() {
+    let tree = tree();
+    let before = holding(&[within(DOCS, &tree.skills), in_agents("agents.write")]);
+    let mut after = before.clone();
+    let given = in_agents("mirror.out");
+    after.granted = vec![before.granted[1].clone(), given.clone()];
+    let left =
+        |chosen: &[Grant]| widening_nothing(&tree.state, &before, after.clone(), chosen).granted;
+    assert_eq!(left(&[]), before.granted[1..]);
+    assert_eq!(left(&[given]), after.granted);
 }
 
 #[test]
