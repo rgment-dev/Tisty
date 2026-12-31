@@ -265,12 +265,15 @@ export const pluginSave = (
   bytes: readonly number[],
 ): Promise<Answered> => invoke("plugin_save", { id, name, kind, bytes });
 
-/** A file as the plugin made it, which Tisty judges before it asks the person where. Bytes come in base64. */
+/**
+ * A file as the plugin made it, which Tisty judges before it asks the person where, or the table to write it from.
+ * Bytes come in base64, and a table as JSON.
+ */
 export const pluginSaveMade = (
   id: string,
   name: string,
   kind: SaveKindNext,
-  made: { readonly text: string } | { readonly bytes: string },
+  made: { readonly text: string } | { readonly bytes: string } | { readonly table: string },
 ): Promise<Answered> => invoke("plugin_save_made", { id, name, kind, made });
 
 // By document, the plugins its blocks may go to: Rust judges, and the window lends to nobody else but Tisty's own.

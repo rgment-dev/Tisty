@@ -9,7 +9,7 @@ const { call, doors } = vi.hoisted(() => ({
     "files.add": { any: ["files.add"], does: "writes" },
     "tasks.close": { any: ["tasks.close"], does: "writes" },
     "places.ask": { any: ["files.read"], does: "asks" },
-    "mirror.drop": { any: ["mirror.out"], does: "asks" },
+    "network.signIn": { any: ["network.accounts"], does: "asks" },
   },
 }));
 vi.mock("../api/plugins", () => ({
@@ -78,7 +78,7 @@ describe("the calls of the next minor", () => {
   });
 
   it("never reach Rust when they ask the person and no window of theirs does", async () => {
-    await expect(answerTo("mirror.drop", ["mirror.out"])).resolves.toMatchObject({
+    await expect(answerTo("network.signIn", ["network.accounts"])).resolves.toMatchObject({
       error: { message: "unknown" },
     });
     expect(call).not.toHaveBeenCalled();
