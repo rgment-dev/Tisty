@@ -433,11 +433,7 @@ fn not_yours(
 ) -> Option<Refused> {
     let on = super::when(note.at);
     let title = &task.title;
-    let by_an_agent = note
-        .by
-        .as_ref()
-        .is_some_and(|by| state.assistants.contains(by));
-    if !by_an_agent {
+    if !super::resuming::not_the_person(state, note.by.as_ref(), note.via.as_deref()) {
         return Some(Refused::Tool(format!(
             "the note of {on} on {title:?} is the person's, and rewording it is theirs; nothing \
              was written. `task_note` (`action: \"add\"`) what you found, and tell them."

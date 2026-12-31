@@ -12,7 +12,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tisty_core::api::sharing::shaped::{self, Seals, Unshaped};
 use tisty_core::api::sharing::veiled::{
-    Hides, Seal, Stopped, VeilKey, Veiled, says_more, text_of, veiled, veiled_while,
+    Found, Hides, Seal, Stopped, VeilKey, Veiled, says_more, text_of, veiled, veiled_while,
 };
 use tisty_core::api::syncing::{holes, linked};
 use tisty_core::api::tasks::ics;
@@ -29,6 +29,7 @@ use tisty_plugin::placed::Placed;
 use crate::platform::{Current, Facts};
 use crate::plugin_bridge::{json as said, lacks};
 use crate::plugin_next::Asked;
+use crate::plugin_passing::{self, Holding, Source, SourceKind, Toward, Word};
 use crate::plugin_placed;
 use crate::plugin_placed::standing::{Here, Stood, on_this_computer, same, shown as shown_plain};
 
@@ -585,6 +586,8 @@ fn taken(
 struct Given {
     content: FileContent,
     veiled: usize,
+    /// Those of them that have a name and a line.
+    found: Vec<Found>,
     unchecked: bool,
     next: Option<String>,
 }
@@ -604,6 +607,7 @@ fn given(
         Ok(Given {
             content,
             veiled,
+            found: Vec::new(),
             unchecked,
             next: None,
         })
@@ -622,13 +626,14 @@ fn given(
         .transpose()?;
     // Better no file at all than one whose other half says what this one covers.
     let covered = shown.as_ref().map(|one| one.text.as_str());
-    let more = says_more(bytes, covered, stopped).ok_or(Refused::Cancelled)?;
+    let more = seals(0).hides() && says_more(bytes, covered, stopped).ok_or(Refused::Cancelled)?;
     if more || (covered.is_none() && hides == Hides::Every) {
         return Err(Refused::Unfit);
     }
     let veiled = shown.as_ref().map_or(0, |one| one.found.len());
+    let found = shown.as_ref().map(|one| one.found.clone());
     let raw = text.as_deref().ok_or(Refused::Unfit);
-    match (form, shown) {
+    let made = match (form, shown) {
         (FileForm::Table, _) => {
             let one = shaped::table(raw?, name, seals, stopped).map_err(unshaped)?;
             whole(FileContent::Table { rows: one.given }, one.veiled, false)
@@ -667,7 +672,11 @@ fn given(
             whole(content, veiled, shown.is_none())
         }
         (FileForm::Preview, _) => Err(Refused::Unfit),
-    }
+    }?;
+    Ok(Given {
+        found: found.unwrap_or_default(),
+        ..made
+    })
 }
 
 fn unshaped(why: Unshaped) -> Refused {
@@ -704,6 +713,7 @@ fn in_parts(
     Ok(Given {
         content: content(part.to_owned()),
         veiled: shown.found.len(),
+        found: Vec::new(),
         unchecked: false,
         next: next.map(|at| format!("{at}.{print}")),
     })
@@ -740,7 +750,7 @@ fn kept_in<'a>(asked: &Asked<'a>, session: &'a Mutex<crate::Session>) -> attache
 
 pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {
     let args = tisty_plugin::calls::read::<FilesRead>(asked.args)?;
-    let Opened { given, print, .. } = opened(asked, &args)?;
+    let Opened { given, print, .. } = opened(asked, &args, Goes::ToThePlugin)?;
     Ok(said(&FileRead {
         of: args.of,
         content: given.content,
@@ -751,7 +761,7 @@ pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {
     })?)
 }
 
-/// A file on its way out for a plugin, as the plugin itself would be given it and no more.
+/// A file on its way out for a plugin: what the plugin itself would be given and no more, its keys always covered.
 pub struct Leaving {
     pub name: String,
     pub bytes: Vec<u8>,
@@ -764,7 +774,7 @@ pub fn to_send(asked: &Asked<'_>, of: &Thing) -> Result<Leaving, Fault> {
         form: FileForm::Bytes,
         after: Maybe(None),
     };
-    let Opened { given, name, .. } = opened(asked, &args)?;
+    let Opened { given, name, .. } = opened(asked, &args, Goes::Away)?;
     let FileContent::Bytes { bytes } = given.content else {
         return Err(Refused::Failed.into());
     };
@@ -800,7 +810,15 @@ struct Opened {
     print: String,
 }
 
-fn opened(asked: &Asked<'_>, args: &FilesRead) -> Result<Opened, Fault> {
+/// Whom a file is read for.
+#[derive(Clone, Copy)]
+enum Goes {
+    ToThePlugin,
+    /// To a site. Its yes was to be read, and none was asked for this, so it goes covered whatever was said.
+    Away,
+}
+
+fn opened(asked: &Asked<'_>, args: &FilesRead, goes: Goes) -> Result<Opened, Fault> {
     let most = match args.form {
         FileForm::Bytes => BYTES_AT_MOST,
         FileForm::Preview => picture::AT_MOST,
@@ -816,7 +834,21 @@ fn opened(asked: &Asked<'_>, args: &FilesRead) -> Result<Opened, Fault> {
             let session = tauri::Manager::state::<Mutex<crate::Session>>(asked.app);
             let about = format!("{}\0\0{}", asked.record.id, attached.as_str());
             kept_in(asked, &session).read(attached, args.form, most, |name, bytes| {
-                shown(asked, args, (name, bytes), (&key, &about))
+                let from = Source {
+                    toward: Toward::Read,
+                    place: ATTACHED.to_owned(),
+                    title: String::new(),
+                    mark: String::new(),
+                    kind: SourceKind::Attached,
+                    stays: true,
+                };
+                shown(
+                    asked,
+                    args,
+                    (name, bytes, name),
+                    (&key, &about),
+                    (&from, goes),
+                )
             })
         }
         _ => {
@@ -825,7 +857,22 @@ fn opened(asked: &Asked<'_>, args: &FilesRead) -> Result<Opened, Fault> {
             Ok(in_a_place(asked, named, |here, place, unasked| {
                 let (at, bytes) = taken(here, place, inside, most, unasked)?;
                 let name = at.file_name().unwrap_or_default().to_string_lossy();
-                shown(asked, args, (&name, &bytes), (&key, &about))
+                let from = Source {
+                    toward: Toward::Read,
+                    place: source_of(named),
+                    title: place.title.clone(),
+                    mark: place.real.to_string_lossy().into_owned(),
+                    kind: SourceKind::Folder,
+                    stays: plugin_placed::stays(asked.app, &asked.record.id, named),
+                };
+                let title = inside.unwrap_or(&name);
+                shown(
+                    asked,
+                    args,
+                    (&name, &bytes, title),
+                    (&key, &about),
+                    (&from, goes),
+                )
             })?)
         }
     }
@@ -856,27 +903,96 @@ fn script_in(
 fn shown(
     asked: &Asked<'_>,
     args: &FilesRead,
-    (name, bytes): (&str, &[u8]),
+    (name, bytes, title): (&str, &[u8], &str),
     (key, about): (&VeilKey, &str),
+    (from, goes): (&Source, Goes),
 ) -> Result<Opened, Refused> {
+    let print = key.print(about, bytes);
+    let after = args.after.0.as_ref().map(|one| one.as_str());
+    // What goes on with one given as it is has no place in the same one covered.
+    let open = format!("{print}{OPEN}");
+    let went_open = after.is_some_and(|after| after.ends_with(OPEN));
+    let covered = {
+        let after = after.filter(|_| !went_open);
+        let seals = |nth: usize| match nth {
+            0 => key.seal(about),
+            _ => key.seal(format!("{about}\0{nth}")),
+        };
+        one(asked, args.form, bytes, || {
+            given(name, bytes, args.form, after, &print, &seals, asked.stopped)
+        })?
+    };
+    let word = match covered.veiled {
+        0 => Word::Covered,
+        _ => {
+            let holding = Holding {
+                about: format!("{about}\0{print}"),
+                title: title.to_owned(),
+                found: covered.found.clone(),
+                keys: Default::default(),
+            };
+            match goes {
+                Goes::ToThePlugin => {
+                    let said = plugin_passing::said_of(asked, &[holding], from)?;
+                    said.first().copied().unwrap_or(Word::Covered)
+                }
+                Goes::Away if plugin_passing::left_out(asked, &holding, from) => Word::LeftOut,
+                Goes::Away => Word::Covered,
+            }
+        }
+    };
+    let opened = |given| Opened {
+        name: name.to_owned(),
+        given,
+        print: print.clone(),
+    };
+    match word {
+        Word::LeftOut => Err(Refused::Declined),
+        Word::Covered if went_open => Err(Refused::Changed),
+        Word::Covered => Ok(opened(covered)),
+        Word::AsIs => {
+            let bare = one(asked, args.form, bytes, || {
+                given(
+                    name,
+                    bytes,
+                    args.form,
+                    after,
+                    &open,
+                    &|_| Seal::open(),
+                    asked.stopped,
+                )
+            })?;
+            Ok(opened(bare))
+        }
+    }
+}
+
+/// At the end of what says where to go on, in one given as it is.
+const OPEN: char = '*';
+
+/// What is said of the passwords of a place is kept under this.
+pub fn source_of(place: &str) -> String {
+    format!("place {place}")
+}
+
+const ATTACHED: &str = "attached";
+
+fn one<T>(
+    asked: &Asked<'_>,
+    form: FileForm,
+    bytes: &[u8],
+    make: impl FnOnce() -> Result<T, Refused>,
+) -> Result<T, Refused> {
     static ONE_HEAVY: Mutex<()> = Mutex::new(());
     // What opens into another form takes many times its size, however small it is.
-    let opens = !matches!(args.form, FileForm::Text | FileForm::Bytes);
+    let opens = !matches!(form, FileForm::Text | FileForm::Bytes);
     let _alone = (opens || bytes.len() > HEAVY)
         .then(|| alone(&ONE_HEAVY, asked.stopped))
         .transpose()?;
     if (asked.stopped)() {
         return Err(Refused::Cancelled);
     }
-    let print = key.print(about, bytes);
-    let seals = |nth: usize| match nth {
-        0 => key.seal(about),
-        _ => key.seal(format!("{about}\0{nth}")),
-    };
-    let after = args.after.0.as_ref().map(|one| one.as_str());
-    let given = given(name, bytes, args.form, after, &print, &seals, asked.stopped)?;
-    let name = name.to_owned();
-    Ok(Opened { name, given, print })
+    make()
 }
 
 /// Its turn among those read one at a time, for as long as whoever asked still waits.

@@ -309,6 +309,52 @@ fn a_tag_another_program_puts_on_while_a_change_is_on_the_way_stays() {
 }
 
 #[test]
+fn a_reminder_taken_off_while_a_change_is_on_the_way_does_not_come_back_unasked() {
+    let room = room();
+    let task = room.task("Water the plants", None);
+    room.changed(
+        task,
+        json!({"reminders": ["2031-04-01T08:00", "2031-04-02T08:00"]}),
+    );
+    let paths = room.paths();
+    let looks = Cell::new(0);
+    let taken = || {
+        let mut beside = Store::open(paths.store(), DeviceId("dev_elsewhere".into())).unwrap();
+        let d = TaskPatch {
+            reminders: Some(Vec::new()),
+            ..TaskPatch::default()
+        };
+        beside.append(Op::TaskUpdate { id: task, d }).unwrap();
+    };
+    let stopped = on_the_second_look(&looks, &taken);
+
+    let args = json!({"id": task.to_string(), "reminders": ["2031-04-01T08:00"]});
+    let said = room.tending(&quiet(), CHANGE, &stopped).changed(&args);
+
+    assert!(said.is_err());
+    assert!(room.on_disk(task).reminders.is_empty());
+}
+
+#[test]
+fn a_reminder_that_stays_keeps_the_zone_it_rings_in() {
+    let room = room();
+    let d = TaskAdd {
+        reminders: vec![DateSpec::fixed(day("2031-04-01T08:00").at, "Asia/Tokyo")],
+        ..TaskAdd::new("Call Tokyo".to_owned(), "a0")
+    };
+    let was = d.reminders.clone();
+    let task = room.add(d);
+
+    let args = json!({
+        "id": task.to_string(), "title": "Call them", "reminders": ["2031-04-01T08:00"],
+    });
+    assert!(room.change(&quiet(), args).is_ok());
+
+    assert_eq!(room.now(task).title, "Call them");
+    assert_eq!(room.now(task).reminders, was);
+}
+
+#[test]
 fn commit_unless_writes_only_when_the_judgment_says_it_is_not_settled() {
     let room = room();
     let task = room.task("Water the plants", None);

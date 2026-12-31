@@ -1,10 +1,11 @@
 import { useRef, useState } from "react";
 import type { SheetWay } from "../api/pluginSheets";
-import { fill, t } from "../locales";
+import { fill, t, type Word } from "../locales";
 import { useHosted } from "../plugins/host";
 import {
   chooseSheet,
   FOLDER,
+  isCard,
   kindNamed,
   plainNamed,
   settleSheet,
@@ -23,6 +24,9 @@ const useNames = () => {
   return (id: string) => plugins.find((one) => one.id === id)?.name ?? id;
 };
 
+const chosenFor = (kind: string): string =>
+  isCard(kind) ? fill("pluginCardOver", kindNamed(kind)) : kindNamed(kind);
+
 export default function PluginSheets({ fail }: { fail: (word?: Heard) => void }) {
   const ways = useSheetWays();
   const named = useNames();
@@ -33,7 +37,10 @@ export default function PluginSheets({ fail }: { fail: (word?: Heard) => void })
     );
   return (
     <SettingsBand row="pluginSheets" which="pluginSheets">
-      <p className="mb-2 text-[12.5px] leading-snug text-faint">{t("pluginSheetsWhy")}</p>
+      <p className="mb-2 text-[12.5px] leading-snug text-faint">
+        {t("pluginSheetsWhy")}
+        {ways.some(({ kind }) => isCard(kind)) && ` ${t("pluginCardsWhy")}`}
+      </p>
       <ul className="border-t border-hair">
         {ways.map((way) => (
           <li key={way.kind}>
@@ -42,7 +49,7 @@ export default function PluginSheets({ fail }: { fail: (word?: Heard) => void })
               data-item=""
               className="flex items-center gap-4 border-b border-hair py-2.5 text-[13px] font-medium"
             >
-              <span className="min-w-0 flex-1">{kindNamed(way.kind)}</span>
+              <span className="min-w-0 flex-1">{chosenFor(way.kind)}</span>
               <select
                 value={way.plugin ?? COMMON}
                 onChange={(event) => choose(way.kind, event.target.value)}
@@ -65,24 +72,42 @@ export default function PluginSheets({ fail }: { fail: (word?: Heard) => void })
   );
 }
 
+interface Asking {
+  readonly title: Word;
+  readonly now: Word;
+  readonly why: Word;
+}
+
+const SHEET: Asking = {
+  title: "pluginSheetAskTitle",
+  now: "pluginSheetAskNow",
+  why: "pluginSheetAskWhy",
+};
+const CARD: Asking = {
+  title: "pluginCardAskTitle",
+  now: "pluginCardAskNow",
+  why: "pluginCardAskWhy",
+};
+
 function Asked({ way }: { way: SheetWay }) {
   const named = useNames();
   const stay = useRef<HTMLButtonElement>(null);
   const [trouble, setTrouble] = useState<string>();
   const [busy, setBusy] = useState(false);
   const holds = way.plugin ? named(way.plugin) : plainNamed(way.kind);
-  const nobody = way.kind === FOLDER && !way.plugin;
+  const nobody = (way.kind === FOLDER || isCard(way.kind)) && !way.plugin;
+  const asks = isCard(way.kind) ? CARD : SHEET;
   const done = (work: Promise<void>) => {
     setBusy(true);
     work.catch((e: unknown) => setTrouble(saidPlainly(e))).finally(() => setBusy(false));
   };
   const keep = () => done(settleSheet(way.kind));
   return (
-    <Modal title={fill("pluginSheetAskTitle", kindNamed(way.kind))} first={stay} onClose={keep}>
+    <Modal title={fill(asks.title, kindNamed(way.kind))} first={stay} onClose={keep}>
       <p className="text-[13px] leading-relaxed">
-        {nobody ? t("pluginSheetAskNobody") : fill("pluginSheetAskNow", holds)}
+        {nobody ? t("pluginSheetAskNobody") : fill(asks.now, holds)}
       </p>
-      <p className="mt-1 text-[12.5px] leading-relaxed text-faint">{t("pluginSheetAskWhy")}</p>
+      <p className="mt-1 text-[12.5px] leading-relaxed text-faint">{t(asks.why)}</p>
       {trouble && (
         <p role="alert" className="mt-3 text-[12.5px] text-urgent">
           {trouble}

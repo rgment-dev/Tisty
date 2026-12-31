@@ -2,6 +2,7 @@ use std::cmp::Ordering;
 
 use semver::Version;
 
+use crate::api::NEXT;
 use crate::covering::{self, Answered};
 use crate::directory::{Directory, Offer, Release};
 use crate::given;
@@ -17,6 +18,18 @@ use crate::{Admission, Refusal};
 pub struct Paused {
     pub record: Installed,
     pub asks: Vec<Grant>,
+}
+
+impl Paused {
+    /// The version with what it newly asks for off, when it does without all of it: it is asked for once it is used.
+    pub(crate) fn left_unasked(self) -> Update {
+        if !NEXT || self.asks.iter().any(|one| one.required) {
+            return Update::Paused(self);
+        }
+        let mut record = self.record;
+        record.stated.unasked.extend(self.asks);
+        Update::Ready(record)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,6 +71,7 @@ pub fn update(installed: &Installed, incoming: &Admission) -> Result<Update, Ref
     };
     let mut kept = Vec::new();
     let mut asks = Vec::new();
+    let mut unasked = Vec::new();
     for grant in incoming.offered().iter().map(Grant::of) {
         match installed.granted.iter().find(|one| one.covers(&grant)) {
             // The list or folder the person chose holds through the update: it never widens to all of them.
@@ -65,7 +79,12 @@ pub fn update(installed: &Installed, incoming: &Admission) -> Result<Update, Ref
                 within: was.within.clone(),
                 ..grant
             }),
-            None if answered(&grant) => {}
+            None if answered(&grant) => {
+                let mut waiting = installed.stated.unasked.iter();
+                if waiting.any(|one| one.covers(&grant)) {
+                    unasked.push(grant);
+                }
+            }
             None => match covering::answered(installed, &manifest.api, &grant) {
                 Answered::Given => kept.push(grant),
                 Answered::Refused => {}
@@ -96,6 +115,7 @@ pub fn update(installed: &Installed, incoming: &Admission) -> Result<Update, Ref
             .collect(),
         stated: Stated {
             answers: last,
+            unasked,
             ..Stated::of(manifest)
         },
     };
@@ -131,6 +151,11 @@ impl Incoming {
         }
         let mut record = self.record;
         record.granted.extend(taken.iter().cloned());
+        // One it does without and nobody marked is no refusal: it is asked for once it is used.
+        if NEXT {
+            let left = self.offers.into_iter().filter(|one| !among(taken, one));
+            record.stated.unasked.extend(left);
+        }
         Ok(record)
     }
 }
@@ -234,6 +259,7 @@ pub fn allow(
         return Err(Refusal::WarningUnread(grant.id.clone()));
     }
     record.granted.push(grant.clone());
+    record.stated.unasked.retain(|one| !one.same_reach(grant));
     Ok(record)
 }
 

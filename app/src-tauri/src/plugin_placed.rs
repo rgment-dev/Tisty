@@ -206,6 +206,7 @@ fn changed<T>(
 /// A removed plugin takes with it what the person chose for it, and their yes to what it kept there: another one with its
 /// id finds nothing.
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
+    crate::plugin_passing::kept::forget(private, id)?;
     ungranted(private, id, None)?;
     let _one = locked(&WRITING);
     TURNS.fetch_add(1, Ordering::AcqRel);
@@ -611,6 +612,12 @@ fn all_of(
 ) -> Result<(Places, Places), Refused> {
     let once = app.state::<Placing>().for_once(id, window);
     Ok((read(private, id)?, once))
+}
+
+/// Whether the plugin keeps that place, and has it for more than this once.
+pub fn stays(app: &tauri::AppHandle, id: &str, place: &str) -> bool {
+    let (private, _) = session_of(app);
+    read(&private, id).is_ok_and(|all| all.get(place).is_some())
 }
 
 /// What places.ask looks up before the person is shown anything. The window asks them, and says what they chose.
@@ -1067,6 +1074,23 @@ fn led_to(
         .find_map(|(all, once)| whereabouts(here, record, (all.get(place)?, once), file))
 }
 
+fn pointed(
+    (window, app): (&tauri::WebviewWindow, &tauri::AppHandle),
+    approved: &Approved,
+    (id, place, file): (&str, &str, Option<String>),
+) -> Answer<Option<String>> {
+    let record = approved.record(id).ok_or_else(|| Refusal::of("stopped"))?;
+    let file: Option<Inside> = file
+        .map(|one| serde_json::from_value(one.into()))
+        .transpose()
+        .map_err(|_| Refusal::of("invalid"))?;
+    let (private, _) = session_of(app);
+    let (kept, once) =
+        all_of(app, &private, id, window.label()).map_err(|_| Refusal::of("failed"))?;
+    on_this_computer(|here| led_to(here, &record, (&kept, &once), place, file.as_ref()))
+        .ok_or_else(|| Refusal::of("failed"))
+}
+
 /// The whole path of one file of a place, which Tisty's window copies and the plugin is never told.
 #[tauri::command(async)]
 pub fn plugin_placed_at(
@@ -1077,16 +1101,22 @@ pub fn plugin_placed_at(
     place: String,
     file: Option<String>,
 ) -> Answer<Option<String>> {
-    let record = approved.record(&id).ok_or_else(|| Refusal::of("stopped"))?;
-    let file: Option<Inside> = file
-        .map(|one| serde_json::from_value(one.into()))
-        .transpose()
-        .map_err(|_| Refusal::of("invalid"))?;
-    let (private, _) = session_of(&app);
-    let (kept, once) =
-        all_of(&app, &private, &id, window.label()).map_err(|_| Refusal::of("failed"))?;
-    on_this_computer(|here| led_to(here, &record, (&kept, &once), &place, file.as_ref()))
-        .ok_or_else(|| Refusal::of("failed"))
+    pointed((&window, &app), &approved, (&id, &place, file))
+}
+
+/// Shows it in the folder it is in, picked out and never opened. Looked for again, since it may not be there any more.
+#[tauri::command(async)]
+pub fn plugin_placed_show(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    place: String,
+    file: Option<String>,
+) -> Answer<()> {
+    let at = pointed((&window, &app), &approved, (&id, &place, file))?;
+    let at = at.ok_or_else(|| Refusal::of("gone"))?;
+    crate::show(Path::new(&at), &at)
 }
 
 /// One place as the person sees it in Settings.
@@ -1135,6 +1165,10 @@ pub fn plugin_placed_forget(app: tauri::AppHandle, id: String, place: String) ->
     taken_away(&private, &id, &place).map_err(|_| Refusal::of("unwritable"))?;
     crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Look);
     live::moved(&app, PLACES, Some(&id));
+    // What was said of the passwords in it goes with it.
+    let place = crate::plugin_files::source_of(&place);
+    crate::plugin_passing::kept::let_go(&private, &id, &place, None)
+        .map_err(|_| Refusal::of("unwritable"))?;
     crate::plugin_next::scripts::places_changed(&app, &id)
 }
 

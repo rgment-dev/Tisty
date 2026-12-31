@@ -143,6 +143,8 @@ fn expected(kind: NodeKind) -> LinkCard {
             shared: vec!["boat".to_owned(), "sail".to_owned()],
             method: GuessedBy::Typo,
         }],
+        #[cfg(tisty_flag = "plugin_api_next")]
+        relations: next::all_of_them(),
         ..LinkCard::bare("one".to_owned(), kind, "One".to_owned(), NodeState::Open)
     }
 }
@@ -405,4 +407,81 @@ fn a_card_leaves_its_address_for_the_window_to_write() {
     let read = read_card("task", "open", Facts::Task(TaskFacts::default()));
     let told = serde_json::to_value(card(read).unwrap()).unwrap();
     assert_eq!(told.get("address"), Some(&Value::Null));
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+mod next {
+    use tisty_plugin::calls::links::{Relation, RelationName, RelationWay};
+
+    use super::*;
+
+    fn tied(name: RelationName, way: RelationWay, id: &str) -> Relation {
+        Relation {
+            name,
+            way,
+            id: id.to_owned(),
+            kind: NodeKind::Task,
+            title: Some(format!("title of {id}")),
+            state: Some(NodeState::SaidDone),
+        }
+    }
+
+    fn bare(name: RelationName, way: RelationWay, id: &str, kind: NodeKind) -> Relation {
+        Relation {
+            name,
+            way,
+            id: id.to_owned(),
+            kind,
+            title: None,
+            state: None,
+        }
+    }
+
+    pub fn all_of_them() -> Vec<Relation> {
+        use RelationName::{
+            Cites, MadeFrom, Mentions, PageOf, PartOf, Tagged, TakenFrom, Translation, Uses,
+        };
+        use RelationWay::{Both, In, Out};
+        vec![
+            tied(PartOf, Out, "whole"),
+            tied(PartOf, In, "part"),
+            tied(PageOf, Out, "book"),
+            tied(PageOf, In, "page"),
+            tied(MadeFrom, Out, "origin"),
+            tied(MadeFrom, In, "born"),
+            tied(TakenFrom, Out, "source"),
+            tied(TakenFrom, In, "idea"),
+            tied(Cites, Out, "cites"),
+            tied(Cites, In, "cited"),
+            tied(Mentions, Out, "mentions"),
+            tied(Mentions, In, "mentioned"),
+            bare(Translation, Both, "spanish", NodeKind::Doc),
+            Relation {
+                title: Some("map.png".to_owned()),
+                ..bare(Uses, Out, "attachments/map.png", NodeKind::File)
+            },
+            Relation {
+                title: Some("home".to_owned()),
+                ..bare(Tagged, Out, "#home", NodeKind::Tag)
+            },
+        ]
+    }
+
+    #[test]
+    fn every_relation_of_a_card_is_told_with_its_name_its_way_and_its_other_end() {
+        let got = card(full("doc", Facts::Doc(DocFacts::default()))).unwrap();
+
+        assert_eq!(got.relations, all_of_them());
+    }
+
+    #[test]
+    fn a_card_with_nothing_beside_it_has_no_relations_and_what_is_only_guessed_is_none() {
+        let mut read = full("doc", Facts::Doc(DocFacts::default()));
+        read.around = Around::default();
+
+        let got = card(read).unwrap();
+
+        assert_eq!(got.guessed.len(), 1);
+        assert_eq!(got.relations, []);
+    }
 }

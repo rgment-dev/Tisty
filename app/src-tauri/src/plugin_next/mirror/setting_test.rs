@@ -103,6 +103,20 @@ fn does(shown: &Shown) -> Vec<ShownDoes> {
 }
 
 #[test]
+fn the_person_is_told_that_its_plugin_turns_the_files_and_asked_anew_once_it_does() {
+    let mut desk = Desk::new(&["out", "in"]);
+    let record = holding(EVERY);
+    let doc = desk.room.doc("Trip");
+    let mut args = of(&[&doc], "both");
+    assert!(!desk.shows(&record, args.clone()).mirrors[0].shaped);
+    desk.agrees(&record).unwrap();
+    args["mirrors"][0]["shaped"] = json!(true);
+    args["mirrors"][0]["to"][0]["path"] = json!("{title}.log");
+    let shown = desk.shows(&record, args);
+    assert!(shown.mirrors[0].shaped && shown.mirrors[0].was.is_some());
+}
+
+#[test]
 fn nothing_is_kept_until_the_person_says_yes_and_then_it_stands() {
     let mut desk = Desk::new(&["out"]);
     let record = holding(EVERY);

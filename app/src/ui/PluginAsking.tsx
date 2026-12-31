@@ -15,7 +15,7 @@ import {
   useQuestion,
   type WriteAsked,
 } from "../plugins/asking";
-import { canOf } from "../plugins/keeping";
+import { canOf, canSaid } from "../plugins/keeping";
 import AccountAsking from "./AccountAsking";
 import AgentsFirst from "./AgentsFirst";
 import {
@@ -357,7 +357,9 @@ function Permission({ asked, question }: Asking<PermissionAsked>) {
           ))}
         </ul>
       ) : (
-        <p className="text-[13px] text-ink">{canOf(permission)}</p>
+        <p className="text-[13px] text-ink">
+          {asked.which ? canSaid(asked.which) : canOf(permission)}
+        </p>
       )}
       <p className="mt-3 text-[12.5px] leading-relaxed text-soft">
         {t(
@@ -514,7 +516,10 @@ function Asked({ question }: { question: Question }) {
 export default function PluginAsking() {
   const question = useQuestion();
   // What a plugin would send comes first: it covers this one, and this one never covers it.
-  useRestInert(question !== null, "[data-plugin-asking], [data-plugin-sending]");
+  useRestInert(
+    question !== null,
+    "[data-plugin-asking], [data-plugin-sending], [data-plugin-passing]",
+  );
   useNoOnClosing(question);
   useChromeOver(question !== null, "asking");
   if (!question) return null;

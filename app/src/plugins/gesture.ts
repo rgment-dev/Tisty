@@ -17,7 +17,7 @@ const TRIED_AGAIN_MS = 10_000;
 
 export type Claim = () => boolean;
 
-/** One thing the person pressed or typed, taken by the write it stands for and given back when that wrote nothing. */
+/** One thing the person pressed or typed, taken by the write it stands for and given back only when the same write is to come again. */
 export interface Press {
   readonly at: number;
   back(): void;

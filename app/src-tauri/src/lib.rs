@@ -30,6 +30,7 @@ mod herald;
 #[cfg(test)]
 mod housed;
 mod identity;
+mod kept_choice;
 mod keying;
 mod leaving;
 mod light_view;
@@ -58,6 +59,8 @@ mod plugin_cards;
 mod plugin_copy;
 mod plugin_create;
 mod plugin_docs;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_drawers;
 mod plugin_events;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_files;
@@ -79,6 +82,8 @@ mod plugin_mirroring;
 mod plugin_next;
 mod plugin_open;
 mod plugin_own;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_passing;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_placed;
 mod plugin_rounds;
@@ -102,6 +107,7 @@ mod plugin_synced;
 mod plugin_talked;
 mod plugin_tasks;
 mod plugin_trees;
+mod plugin_turns;
 mod plugin_undo;
 mod plugin_watch;
 mod plugin_went;
@@ -945,6 +951,8 @@ pub(crate) fn opened(
     app.manage(plugin_next::mirror::undoing::Undoing::default());
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_given_sites::Giving::default());
+    #[cfg(tisty_flag = "plugin_api_next")]
+    app.manage(plugin_passing::Passing::default());
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_sign_in::Signing::default());
     app.manage(quick_keys::begin(app, session_keys.as_deref(), mode_keys));

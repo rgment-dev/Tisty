@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Asked, Card, Kept, Row } from "../api/pluginKeeping";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { adopt, fill, t } from "../locales";
-import { refusedAs } from "../plugins/keeping";
+import { refusedAs, riskSaid } from "../plugins/keeping";
 import PluginWindow from "../plugins/PluginWindow";
 import { asksSure } from "../sure";
 
@@ -685,6 +685,50 @@ describe("a plugin's own window", () => {
         .map((one) => one.getAttribute("aria-label"));
     expect(under(t("pluginAsksRequired"))).toEqual(["Read your tasks"]);
     expect(under(t("pluginOffered"))).toEqual(["Read your documents"]);
+  });
+
+  it("keeps the delicate ones apart, on or off, each with what may happen", async () => {
+    const delicate = (id: string) => asking(id, { delicate: true, class: "critical" });
+    await mount(
+      row({
+        granted: [asking("tasks.read"), delicate("secrets.pass")],
+        off: [asking("docs.read"), delicate("mirror.runnable")],
+      }),
+    );
+
+    const mine = plugin("acme.tidy");
+    const under = (title: string) => {
+      const { parentElement } = mine.getByRole("heading", { name: title });
+      const list = title === t("pluginDelicate") ? "ul[data-delicate]" : "ul";
+      const said = parentElement?.querySelector(list) as HTMLElement;
+      return within(said).getAllByRole("switch");
+    };
+    expect(under(t("pluginDelicate")).map((one) => one.getAttribute("aria-checked"))).toEqual([
+      "true",
+      "false",
+    ]);
+    for (const id of ["secrets.pass", "mirror.runnable"]) {
+      const said = document.querySelector(`[data-permission="${id}"] [data-risk]`);
+      expect(said?.textContent).toBe(riskSaid(id));
+      expect(document.querySelectorAll(`[data-permission="${id}"]`)).toHaveLength(1);
+    }
+    expect(document.querySelector('[data-permission="docs.read"] [data-risk]')).toBeNull();
+  });
+
+  it("says nothing of delicate ones to who asks for none", async () => {
+    await mount(row({ off: [asking("docs.read")] }));
+    expect(screen.queryByRole("heading", { name: t("pluginDelicate") })).toBeNull();
+  });
+
+  it("tells one nobody has asked for yet from one the person left off", async () => {
+    await mount(row({ off: [asking("processes.run", { unasked: true }), asking("docs.read")] }));
+
+    const of = (id: string) => document.querySelector(`[data-permission="${id}"]`)?.textContent;
+    expect(of("processes.run")).toContain(t("pluginUnasked"));
+    expect(of("docs.read")).not.toContain(t("pluginUnasked"));
+    const knob = plugin("acme.tidy").getByRole("switch", { name: "Run programs on this computer" });
+    expect(knob.getAttribute("aria-checked")).toBe("false");
+    expect(called("plugin_grant")).toEqual([]);
   });
 });
 

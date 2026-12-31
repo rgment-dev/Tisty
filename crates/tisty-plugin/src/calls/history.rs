@@ -26,7 +26,7 @@ pub const FAMILY: Family = Family {
             .may(&["docs.read", "files.read", "mirror.in"])
             .ready(),
         asks("history.get", &[READ])
-            .may(&["docs.read", "files.read", "mirror.in", "secrets.pass"])
+            .may(&["docs.read", "files.read", "mirror.in"])
             .gives()
             .ready(),
         asks("history.compare", &[])
@@ -37,7 +37,6 @@ pub const FAMILY: Family = Family {
                 "mirror.in",
                 "reviews.propose",
                 "reviews.read",
-                "secrets.pass",
             ])
             .gives()
             .ready(),

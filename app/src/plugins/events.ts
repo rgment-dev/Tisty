@@ -1,9 +1,13 @@
 import type { Became, EventsChangedArgs } from "tisty-api";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import type { Bridge, Fault, Grant } from "./bridge";
 import { answered, counted, failed, PING_WITHIN_MS, worked } from "./health";
 
 export const EVENT_KINDS = ["tasks", "docs", "links", "sync"] as const;
-export type EventKind = (typeof EVENT_KINDS)[number];
+/** Those of the next minor: each says that the answer of its call is no longer the same for the plugin. */
+export const WATCHED_KINDS = { mirrors: "mirror.list", reviews: "reviews.list" } as const;
+export type WatchedKind = keyof typeof WATCHED_KINDS;
+export type EventKind = (typeof EVENT_KINDS)[number] | WatchedKind;
 // As long as the watch waits for a ping: a frame busy drawing is slow, not gone.
 export const EVENT_TIMEOUT_MS = PING_WITHIN_MS;
 const HEAR = "events.hear";
@@ -35,7 +39,9 @@ export function merged(was: Changes | undefined, now: Changes): Changes {
 }
 
 export const isEventKind = (said: unknown): said is EventKind =>
-  typeof said === "string" && (EVENT_KINDS as readonly string[]).includes(said);
+  typeof said === "string" &&
+  ((EVENT_KINDS as readonly string[]).includes(said) ||
+    (PLUGIN_API_NEXT && Object.prototype.hasOwnProperty.call(WATCHED_KINDS, said)));
 
 export function kindsHeard(approved: readonly Grant[]): ReadonlySet<EventKind> {
   const kinds = new Set<EventKind>();

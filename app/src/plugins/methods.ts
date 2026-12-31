@@ -90,7 +90,7 @@ export const SENT_WITHIN_MS = 9_000;
 
 const LOOKS_AGAIN_MS = 1_000;
 
-const shown = <T>(asked: Promise<T>, waiting: Waiting): Promise<T> => {
+export const shown = <T>(asked: Promise<T>, waiting: Waiting): Promise<T> => {
   const late = setTimeout(() => void waiting(asked).catch(() => undefined), SENT_WITHIN_MS);
   return asked.finally(() => clearTimeout(late));
 };
@@ -166,11 +166,11 @@ export const WRITES = {
   "tasks.addNote": "tasks.write",
 } as const;
 
-const LINKED = ["linked.status", "linked.read", "linked.write", "linked.resolve"] as const;
+export const LINKED = ["linked.status", "linked.read", "linked.write", "linked.resolve"] as const;
 
 export const linkedOf = ({ granted, off }: Pick<OpenPlugin, "granted" | "off">) =>
   LINKED.find((one) => granted.includes(one)) ??
-  LINKED.find((one) => off?.includes(one)) ??
+  LINKED.find((one) => off?.some(({ id }) => id === one)) ??
   LINKED[0];
 
 export const DRAFTS = {
@@ -339,6 +339,11 @@ const pressed = (methods: Methods, hand: Hand): Methods => {
   );
 };
 
+/** Whether the same write is to come again: Tisty was busy, or the document they type in moved on under their words. */
+export const triesAgain = (error: unknown, kind?: string): boolean =>
+  error instanceof BridgeRefusal &&
+  (error.code === "busy" || (kind !== PRESSED && error.code === "changed"));
+
 export const handAt = ({ kind, doc }: HandAt): HandAt =>
   doc === undefined ? { kind } : { kind, doc };
 
@@ -353,7 +358,7 @@ const byHand = async (
   try {
     return await called(plugin, name, args, signal, press && handAt(press));
   } catch (error) {
-    press?.back();
+    if (triesAgain(error, press?.kind)) press?.back();
     throw error;
   }
 };
@@ -374,6 +379,7 @@ export const CHECK_LINKED = "linked.check";
 export const checks = (plugin: Pick<OpenPlugin, "id" | "granted" | "off">): Methods => ({
   [CHECK_LINKED]: {
     permission: linkedOf(plugin),
+    beside: LINKED,
     run: (args, signal) => called(plugin.id, CHECK_LINKED, args, signal),
   },
 });

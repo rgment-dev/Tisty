@@ -57,7 +57,9 @@ function framed(id: string, hears: string[], answers: boolean) {
 const saved = (kinds: string[]) => {
   const changes = { items: [], more: true };
   const tasks = { "kanban-board": changes, "tasks-only": changes };
-  core.heard.get("saved")?.({ payload: { kinds, tasks, docs: ["stuck-plugin", "docs-plugin"] } });
+  core.heard.get("saved")?.({
+    payload: { kinds, tasks, docs: { "stuck-plugin": changes, "docs-plugin": changes } },
+  });
 };
 
 describe("a save heard by a plugin", () => {

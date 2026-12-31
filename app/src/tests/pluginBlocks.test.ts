@@ -1136,7 +1136,7 @@ describe("a block's frame telling what is lacking", () => {
       },
     );
     document.body.innerHTML = FENCE("chart");
-    const [lent] = pluginBlocks(document, [{ ...good, off: ["ui.save"] }]);
+    const [lent] = pluginBlocks(document, [{ ...good, off: [{ id: "ui.save" }] }]);
     const notice = renderHook(() => useLacking());
     const port = ports[0];
     const wiring = vi.mocked(mountPlugin).mock.lastCall?.[2];

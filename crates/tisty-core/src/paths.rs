@@ -69,6 +69,7 @@ impl Paths {
         swept.push(self.plugins_that_talked());
         swept.push(self.plugin_sites());
         swept.push(self.plugin_given_sites());
+        swept.push(self.plugin_passing());
         swept.push(self.plugin_drafts());
         swept.push(self.plugin_places());
         swept.push(crate::veil_key::kept(&self.private()));
@@ -157,6 +158,11 @@ impl Paths {
     /// The sites the person gave each plugin to connect to, on this computer.
     pub fn plugin_given_sites(&self) -> PathBuf {
         self.private().join("addon-given-sites")
+    }
+
+    /// What the person wants done with the passwords found in each place a plugin reads.
+    pub fn plugin_passing(&self) -> PathBuf {
+        self.private().join("addon-passing")
     }
 
     /// Where a script a plugin runs has its folder while it runs: nothing to keep, so in the cache.

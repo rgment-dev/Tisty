@@ -159,7 +159,7 @@ impl Described for FilesList {
 impl Described for FilesRead {
     const TEXT: Text = Text {
         summary: "Reads a file, in the form the plugin asks for.",
-        description: "Tisty knows the formats, so the plugin does not. A file of a place needs files.read, or files.pick when it was chosen for once; one kept inside Tisty needs files.attached for a preview and files.attached-content for the rest, and is hidden with anything that uses it and the person hid from plugins. Passwords and keys come covered, and veiled counts them: with secrets.pass, the person is asked what to do with them. It covers what it knows, and a password made of common words may still show. The name of a file kept inside Tisty holds a short print of all it says, so a very weak password that is the only thing covered could be guessed from it. The print tells whether that file changed on this computer, and serves for nothing else. Bytes that read as text come covered too, and a file that mixes two ways to write letters is refused when one of them would uncover something.",
+        description: "Tisty knows the formats, so the plugin does not. A file of a place needs files.read, or files.pick when it was chosen for once; one kept inside Tisty needs files.attached for a preview and files.attached-content for the rest, and is hidden with anything that uses it and the person hid from plugins. Passwords and keys come covered, and veiled counts them. With secrets.pass the person is asked, however long they take, whether they come covered, are left out or come as they are, and what they say holds until the file changes: once they come as they are, veiled no longer counts them. It covers what it knows, and a password made of common words may still show. The name of a file kept inside Tisty holds a short print of all it says, so a very weak password that is the only thing covered could be guessed from it. The print tells whether that file changed on this computer, and serves for nothing else. Bytes that read as text come covered too, and a file that mixes two ways to write letters is refused when one of them would uncover something.",
         result: "file",
         refusals: &[
             DENIED,
@@ -182,6 +182,10 @@ impl Described for FilesRead {
             ),
             SWAPPED,
             UNLOOKED,
+            (
+                Refused::Declined,
+                "It holds a password or a key, and the person chose to leave it out.",
+            ),
         ],
         limits: &[("bytesCharacters", LONGEST_BYTES as u64)],
         ..NEXT

@@ -1,6 +1,6 @@
 //! What a plugin hears of a conversation: pieces that name no protocol, with the passwords covered.
 
-use tisty_core::api::sharing::veiled::Hides;
+use tisty_core::api::sharing::veiled::{Found, Hides};
 use tisty_plugin::calls::talks::{
     TalkChoice, TalkDiff, TalkOption, TalkPiece, TalkPlan, TalkState, TalkStep, ToolDoes,
 };
@@ -8,6 +8,7 @@ use tisty_talks::pieces::{By, Does, End, Kind, Notice, Piece, Step, Tool, whole_
 use tisty_talks::talk::{State, Talk};
 
 use super::covering::{Cover, HALF_A_LINE, hides};
+use crate::plugin_passing::Word;
 
 /// What one answer brings, near enough: a page more is asked for with what it says to send back.
 const PAGE: usize = 300_000;
@@ -35,6 +36,27 @@ pub struct Told {
     pub options: Vec<TalkOption>,
     pub veiled: u32,
     pub next: Option<u64>,
+    /// The pieces with something covered that will not change by themselves, in the order they are told.
+    pub holding: Vec<Held>,
+}
+
+/// One piece as it was at that change.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Held {
+    pub at: At,
+    pub found: Vec<Found>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct At {
+    id: u64,
+    changed: u64,
+}
+
+impl std::fmt::Display for At {
+    fn fmt(&self, to: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(to, "{}.{}", self.id, self.changed)
+    }
 }
 
 pub fn state(state: State) -> TalkState {
@@ -86,13 +108,30 @@ impl Part {
         }
     }
 
-    pub fn told(mut self, cover: &Cover) -> Told {
+    /// `said`: what the person wants done with what is secret in each piece. What still arrives is only covered.
+    pub fn told(&self, cover: &Cover, said: &dyn Fn(At) -> Word) -> Told {
         let mut said_by_tisty = Vec::new();
-        let mut hidden = Hidden { cover, many: 0 };
-        self.pieces.sort_by_key(|one| one.id);
+        let mut hidden = Hidden {
+            cover,
+            word: Word::Covered,
+            at: None,
+            many: 0,
+            found: Vec::new(),
+        };
+        let mut pieces = self.pieces.clone();
+        pieces.sort_by_key(|one| one.id);
         let mut items = Vec::new();
-        for one in self.pieces {
+        let mut holding = Vec::new();
+        for one in pieces {
             let id = one.id.to_string();
+            let at = At {
+                id: one.id,
+                changed: one.changed,
+            };
+            holding.extend(hidden.leaves());
+            let stands = stands(&one);
+            hidden.word = if stands { said(at) } else { Word::Covered };
+            hidden.at = stands.then_some(at);
             let known = |hidden: &mut Hidden<'_>, text: &str| hidden.over(&id, text, Hides::Known);
             match one.kind {
                 Kind::Said(ref text) | Kind::Thought(ref text) | Kind::Earlier(ref text) => {
@@ -147,7 +186,9 @@ impl Part {
                 Kind::Unknown => items.push(TalkPiece::Unknown { id }),
             }
         }
-        let options = offered(self.options, &mut hidden);
+        holding.extend(hidden.leaves());
+        hidden.word = Word::Covered;
+        let options = offered(self.options.clone(), &mut hidden);
         let over = matches!(self.state, State::Closed(_)) && !self.more;
         Told {
             state: state(self.state),
@@ -157,20 +198,57 @@ impl Part {
             options,
             veiled: hidden.many,
             next: (!over).then_some(self.then),
+            holding,
         }
+    }
+}
+
+/// Whether it is over: what still arrives is told again when it changes, and only then is anybody asked about it.
+fn stands(one: &Piece) -> bool {
+    match &one.kind {
+        // With more names than are kept all of it is covered, and there is no key to ask about.
+        Kind::Did(tool) => !tool.about.crowded() && matches!(tool.step, Step::Done | Step::Failed),
+        // Each of these has a name that is said back, and one with a password in it is left out.
+        Kind::Offers(_) => false,
+        _ => one.end != End::Open,
     }
 }
 
 struct Hidden<'a> {
     cover: &'a Cover,
+    word: Word,
+    /// The piece it is at, once that one stands.
+    at: Option<At>,
     many: u32,
+    found: Vec<Found>,
 }
 
 impl Hidden<'_> {
     fn over(&mut self, place: &str, text: &str, hides: Hides) -> String {
-        let (text, many) = self.cover.over(place, text, hides);
-        self.many += many;
-        text
+        if self.word == Word::AsIs || text.is_empty() {
+            return text.to_owned();
+        }
+        let (text, found) = self.cover.over(place, text, hides);
+        self.noted(found);
+        self.left(text)
+    }
+
+    fn leaves(&mut self) -> Option<Held> {
+        let found = std::mem::take(&mut self.found);
+        let at = self.at.take()?;
+        (!found.is_empty()).then_some(Held { at, found })
+    }
+
+    fn noted(&mut self, found: Vec<Found>) {
+        self.many += u32::try_from(found.len()).unwrap_or(u32::MAX);
+        self.found.extend(found);
+    }
+
+    fn left(&self, text: String) -> String {
+        match self.word {
+            Word::LeftOut => HALF_A_LINE.to_owned(),
+            _ => text,
+        }
     }
 
     /// Only its whole lines, but to whom may have the passwords: half of one reads as any other word.
@@ -182,7 +260,7 @@ impl Hidden<'_> {
         end: End,
         hides: Hides,
     ) -> String {
-        if self.cover.is_off() {
+        if self.word == Word::AsIs || text.is_empty() {
             return text.to_owned();
         }
         let from = match midway {
@@ -195,8 +273,8 @@ impl Hidden<'_> {
         };
         let left = end == End::Cut && from + whole.len() < text.len();
         let before = format!("{before}{}", &text[..from]);
-        let (mut said, many) = self.cover.over_after(&before, place, whole, hides);
-        self.many += many;
+        let (mut said, found) = self.cover.over_after(&before, place, whole, hides);
+        self.noted(found);
         if from > 0 {
             self.many += 1;
             said.insert_str(0, &format!("{HALF_A_LINE}\n"));
@@ -205,7 +283,7 @@ impl Hidden<'_> {
             self.many += 1;
             said.push_str(HALF_A_LINE);
         }
-        said
+        self.left(said)
     }
 }
 

@@ -78,10 +78,14 @@ fn a_save_is_sent_as_the_kinds_it_wrote_the_tasks_each_plugin_may_read_and_who_r
         }],
         more: false,
     };
+    let some = Partly {
+        items: Vec::new(),
+        more: true,
+    };
     let word = ToWindow::Saved(Saved {
         kinds: vec!["tasks", "docs"],
         tasks: BTreeMap::from([("kanban-board".to_owned(), changes)]),
-        docs: vec!["kanban-board".to_owned()],
+        docs: BTreeMap::from([("kanban-board".to_owned(), some)]),
     });
     assert_eq!(word.name(), "saved");
     assert_eq!(
@@ -94,7 +98,7 @@ fn a_save_is_sent_as_the_kinds_it_wrote_the_tasks_each_plugin_may_read_and_who_r
                     "more": false,
                 },
             },
-            "docs": ["kanban-board"],
+            "docs": { "kanban-board": { "items": [], "more": true } },
         })
     );
 }
@@ -229,6 +233,7 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
     // The window names it in every build; only one with plugins ever sends it.
     here.push(ToWindow::BlockLeaving(0).name().to_string());
     here.push(ToWindow::PluginSend.name().to_string());
+    here.push(ToWindow::PluginPassing.name().to_string());
     here.push(ToWindow::PluginSettings(String::new()).name().to_string());
     here.push(ToWindow::PluginItems.name().to_string());
     here.push(ToWindow::PluginMirrors.name().to_string());
@@ -279,6 +284,16 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
             alarm: String::new(),
             at: String::new(),
             late: false,
+        })
+        .name()
+        .to_string(),
+    );
+    here.push(
+        ToWindow::PluginShape(ToShape {
+            ticket: String::new(),
+            plugin: String::new(),
+            within: 0,
+            piece: serde_json::Value::Null,
         })
         .name()
         .to_string(),

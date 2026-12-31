@@ -120,6 +120,13 @@ fn record_card(state: &State, one: &Record) -> TaskRecord {
             RecordStage::Solved => tasks::RecordStage::Solved,
             RecordStage::Discarded => tasks::RecordStage::Discarded,
         },
+        #[cfg(tisty_flag = "plugin_api_next")]
+        r#type: match one.kind {
+            RecordKind::Pr => "pr",
+            RecordKind::Issue => "issue",
+            RecordKind::Pending => "pending",
+        }
+        .to_owned(),
         title: told(state, &one.title),
         url: said(&one.url),
         repo: said(&one.repo),
@@ -141,10 +148,13 @@ fn told(state: &State, text: &str) -> String {
 }
 
 pub fn author(state: &State, by: Option<&DeviceId>, via: Option<&str>) -> Author {
+    // What a plugin writes is its own, whether an assistant's seat signs it or the person's computer does.
+    if via.is_some_and(from_a_plugin) {
+        return Author::Plugin;
+    }
     match by.is_some_and(|one| state.assistants.contains(one)) {
-        false => Author::Person,
-        true if via.is_some_and(from_a_plugin) => Author::Plugin,
         true => Author::Agent,
+        false => Author::Person,
     }
 }
 

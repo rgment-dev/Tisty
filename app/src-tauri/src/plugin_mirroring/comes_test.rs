@@ -439,6 +439,77 @@ fn a_header_that_makes_it_something_else_keeps_it_out() {
     assert!(!shore.acts_in().contains(&Act::Bring), "nor later");
 }
 
+fn shaped() -> Union {
+    Union {
+        shaped: Some(Cut::Lines),
+        ..brings("")
+    }
+}
+
+#[test]
+fn a_new_file_only_its_plugin_reads_becomes_a_document_and_goes_on_with_it() {
+    let shore = Shore::of(shaped());
+    let (first, second) = ("# One\n\nFirst.\n", "# One\n\nFirst.\nSecond.\n");
+    shore.leaves("one.jsonl", in_file(first));
+    let told = shore.goes_in();
+    assert!(told.again && !told.born);
+    assert_eq!(acts(told), [Act::Wait(Why::Moving)]);
+    assert!(shore.docs().is_empty());
+    let told = shore.goes_in();
+    assert!(told.born && !told.again);
+    assert_eq!(acts(told), [Act::Bring]);
+    assert_eq!(shore.bodies(), [first]);
+    assert_eq!(shore.acts_in(), [Act::Rest]);
+
+    shore.leaves("one.jsonl", in_file(second));
+    let before = shore.outside();
+    shore.goes_in();
+    assert_eq!(shore.acts_in(), [Act::Bring]);
+    assert_eq!(shore.bodies(), [second]);
+    assert_eq!(shore.acts_in(), [Act::Rest]);
+    assert_eq!(shore.outside(), before, "nothing goes out");
+}
+
+#[test]
+fn a_long_conversation_comes_in_by_pieces_without_what_is_not_said_in_it() {
+    let shore = Shore::of(shaped());
+    let noise = format!("tool {}\n", "a".repeat(994)).repeat(4_000);
+    shore.leaves("one.jsonl", format!("> Hi\n{noise}> Bye\n"));
+    shore.goes_in();
+    assert!(shore.shapes.borrow().len() > 4);
+    assert_eq!(shore.acts_in(), [Act::Bring]);
+    assert_eq!(shore.bodies(), ["Hi\nBye\n"]);
+    assert_eq!(shore.acts_in(), [Act::Rest]);
+}
+
+#[test]
+fn what_connects_a_program_or_is_being_written_is_never_shown_to_its_plugin() {
+    let shore = Shore::of(shaped());
+    shore.leaves(
+        "other.json",
+        "{ \"mcpServers\": { \"one\": { \"command\": \"run-it\" } } }\n",
+    );
+    assert_eq!(shore.acts_in(), [Act::Wait(Why::Connects)]);
+    shore.writes("one.jsonl", "> Hi\n");
+    let told = shore.goes_in();
+    assert!(told.soon && !told.again);
+    assert!(shore.shapes.borrow().is_empty());
+    assert!(shore.docs().is_empty());
+}
+
+#[test]
+fn with_the_book_lost_what_its_plugin_reads_is_told_to_be_the_same_and_comes_once() {
+    let shore = Shore::of(shaped());
+    shore.leaves("one.jsonl", in_file("# One\n"));
+    shore.goes_in();
+    shore.goes_in();
+    std::fs::remove_file(shore.home().join(BOOK)).unwrap();
+    shore.lands(Some(shore.folder));
+    assert_eq!(shore.acts_in(), [Act::Wait(Why::Stranger)]);
+    assert_eq!(shore.acts_in(), [Act::Note]);
+    assert_eq!(shore.bodies(), ["# One\n"]);
+}
+
 #[test]
 fn what_connects_a_program_to_an_agent_never_comes_in() {
     let shore = Shore::new();
@@ -568,7 +639,7 @@ fn letting_it_go_takes_none_of_its_files() {
         place: None,
     };
     let roots = BTreeMap::from([(FROM.to_owned(), shore.shown())]);
-    let told = mirror::let_go(&shore.home(), MACHINE, &what, true, &roots).unwrap();
+    let told = mirror::let_go(&shore.home(), MACHINE, (&what, true), &roots, &|_| Ok(())).unwrap();
     assert_eq!(told, []);
     shore.sets(None);
     shore.goes_in();

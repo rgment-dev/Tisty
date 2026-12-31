@@ -50,6 +50,7 @@ fn bringing(id: &str, provenance: Provenance, granted: Vec<Grant>) -> (Installed
         id: "file".to_owned(),
         title: "Files".to_owned(),
         root: Stands::Agents,
+        kind: None,
         entry: "card.html".to_owned(),
         ahead: Vec::new(),
         panel: Default::default(),
@@ -293,12 +294,7 @@ mod given {
         (record, opened)
     }
 
-    fn drawn(
-        room: &Room,
-        file: &str,
-        given: &[(Ulid, &str)],
-        all: &[(Installed, Opened)],
-    ) -> Option<Mounted> {
+    fn giving(room: &Room, given: &[(Ulid, &str)]) -> std::path::PathBuf {
         let private = room.session.paths.private();
         std::fs::create_dir_all(&private).unwrap();
         let folders: BTreeMap<String, &str> = given
@@ -307,6 +303,16 @@ mod given {
             .collect();
         let bytes = serde_json::to_vec(&serde_json::json!({ "folders": folders })).unwrap();
         std::fs::write(private.join("addon-places.json"), bytes).unwrap();
+        private
+    }
+
+    fn drawn(
+        room: &Room,
+        file: &str,
+        given: &[(Ulid, &str)],
+        all: &[(Installed, Opened)],
+    ) -> Option<Mounted> {
+        let private = giving(room, given);
         let installed: Vec<Installed> = all.iter().map(|(record, _)| record.clone()).collect();
         let (cards, approved) = (Cards::default(), Approved::default());
         cards.keep(all.iter().map(|(record, opened)| (record, opened)));
@@ -382,5 +388,160 @@ mod given {
         assert_eq!(drawn(&room, &file, &[(work, "clients")], &of_agents), None);
         let of_given = [bringing_one("clients", Some(Reach::Everything))];
         assert_eq!(over(&room, &rule, "clients", &of_given), None);
+    }
+
+    const RECIPE: &str = "cookbook/recipe";
+    const CHOICE: &str = "card:cookbook/recipe";
+
+    /// One with a card over that type of document, and maybe another over the folders the person gives it.
+    fn over_type(id: &str, kind: &str, folders: bool, reach: Option<Reach>) -> (Installed, Opened) {
+        let (record, mut opened) = bringing_one(id, reach);
+        let all = &mut opened.contributes.cards;
+        let of_type = Card {
+            id: "type".to_owned(),
+            root: Stands::Type,
+            kind: Some(kind.to_owned()),
+            ..all[0].clone()
+        };
+        all.retain(|_| folders);
+        all.push(of_type);
+        (record, opened)
+    }
+
+    fn everywhere(id: &str) -> (Installed, Opened) {
+        over_type(id, RECIPE, false, Some(Reach::Everything))
+    }
+
+    /// The same, once the person took back the cards and the rest goes on.
+    fn with_no_cards((mut record, opened): (Installed, Opened)) -> (Installed, Opened) {
+        record.granted.retain(|one| one.id != PERMISSION);
+        let asked = record.declared.iter_mut().find(|one| one.id == PERMISSION);
+        asked.unwrap().required = false;
+        (record, opened)
+    }
+
+    fn recipe(room: &mut Room, folder: Option<Ulid>) -> String {
+        let (id, file) = doc(room, folder, None);
+        let state = std::sync::Arc::make_mut(&mut room.session.state);
+        state.docs.get_mut(&id).unwrap().kinds = Some(vec![RECIPE.to_owned()]);
+        file
+    }
+
+    fn choosing(plugin: Option<&str>) -> Chosen {
+        Chosen {
+            kinds: [(CHOICE.to_owned(), plugin.map(str::to_owned))].into(),
+            ..Chosen::default()
+        }
+    }
+
+    /// Whose card goes over that document and which one, with what the person said of its type and of its folder.
+    fn whose(
+        room: &Room,
+        file: &str,
+        (chosen, given): (&Chosen, &[(Ulid, &str)]),
+        all: &[(Installed, Opened)],
+    ) -> Option<(String, String)> {
+        let installed: Vec<Installed> = all.iter().map(|(record, _)| record.clone()).collect();
+        let private = giving(room, given);
+        let (cards, sheets, approved) = (Cards::default(), Sheets::default(), Approved::default());
+        cards.keep(all.iter().map(|(record, opened)| (record, opened)));
+        sheets.keep(all.iter().map(|(record, opened)| (record, opened)));
+        for record in &installed {
+            assert!(approved.open(record.clone()));
+        }
+        let state = &room.session.state;
+        let kept = state.papers().find(|kept| kept.file == file).unwrap();
+        let given = Given::among(state, &private, &installed);
+        let at = (&**state, &room.session.paths);
+        card_over((&cards, &sheets), &approved, (chosen, &given), at, kept)
+            .map(|one| (one.plugin, one.card))
+    }
+
+    fn of(plugin: &str, card: &str) -> Option<(String, String)> {
+        Some((plugin.to_owned(), card.to_owned()))
+    }
+
+    #[test]
+    fn the_card_over_a_type_is_of_its_maker_until_the_person_chooses_another() {
+        let mut room = room();
+        let (file, other) = (recipe(&mut room, None), doc(&mut room, None, None).1);
+        let both = [everywhere("planner"), everywhere("cookbook")];
+        let over = |chosen: &Chosen, all: &[_]| whose(&room, &file, (chosen, &[]), all);
+
+        assert_eq!(over(&Chosen::default(), &both), of("cookbook", "type"));
+        assert_eq!(
+            over(&choosing(Some("planner")), &both),
+            of("planner", "type")
+        );
+        assert_eq!(over(&choosing(None), &both), None);
+        // The one chosen is not there, so its maker goes on with it.
+        assert_eq!(
+            over(&choosing(Some("planner")), &both[1..]),
+            of("cookbook", "type")
+        );
+        assert_eq!(whose(&room, &other, (&Chosen::default(), &[]), &both), None);
+    }
+
+    #[test]
+    fn a_card_over_the_type_of_another_waits_for_the_person_though_it_is_the_only_one() {
+        let mut room = room();
+        let file = recipe(&mut room, None);
+        let official = {
+            let (mut record, opened) = everywhere("agents");
+            record.provenance = Provenance::ReviewedToChangeTisty;
+            (record, opened)
+        };
+        for one in [everywhere("planner"), official] {
+            let id = one.0.id.clone();
+            let over =
+                |chosen: &Chosen| whose(&room, &file, (chosen, &[]), std::slice::from_ref(&one));
+            assert_eq!(over(&Chosen::default()), None, "{id}");
+            assert_eq!(over(&choosing(Some(&id))), of(&id, "type"));
+        }
+    }
+
+    #[test]
+    fn a_card_over_a_type_shows_nothing_of_a_document_its_plugin_may_not_read() {
+        let mut room = room();
+        let file = recipe(&mut room, None);
+        let elsewhere = Reach::Folder(folder(&mut room, None).to_string());
+        for reach in [None, Some(elsewhere)] {
+            let all = [over_type("cookbook", RECIPE, false, reach)];
+            assert_eq!(whose(&room, &file, (&Chosen::default(), &[]), &all), None);
+        }
+        let all = [with_no_cards(everywhere("cookbook"))];
+        assert_eq!(whose(&room, &file, (&Chosen::default(), &[]), &all), None);
+    }
+
+    #[test]
+    fn the_card_of_the_folder_goes_before_the_one_of_the_type() {
+        let mut room = room();
+        let work = folder(&mut room, None);
+        let file = recipe(&mut room, Some(work));
+        let given = [(work, "clients")];
+        let whose = |clients: (Installed, Opened)| {
+            let all = [everywhere("cookbook"), clients];
+            whose(&room, &file, (&Chosen::default(), &given), &all)
+        };
+
+        let reads = bringing_one("clients", Some(Reach::Everything));
+        assert_eq!(whose(reads), of("clients", "file"));
+        assert_eq!(whose(bringing_one("clients", None)), None);
+        // It shows the folder some other way, with no card for what is in it.
+        let bare = over_type("clients", "clients/one", false, Some(Reach::Everything));
+        assert_eq!(whose(bare), of("cookbook", "type"));
+        let rows = with_no_cards(bringing_one("clients", Some(Reach::Everything)));
+        assert_eq!(whose(rows), of("cookbook", "type"));
+    }
+
+    #[test]
+    fn a_document_of_the_agents_has_no_card_but_the_one_of_their_folder() {
+        let (mut room, rule) = with_a_rule();
+        let state = std::sync::Arc::make_mut(&mut room.session.state);
+        let kept = state.docs.values_mut().find(|kept| kept.file == rule);
+        kept.unwrap().kinds = Some(vec![RECIPE.to_owned()]);
+        let all = [everywhere("cookbook")];
+
+        assert_eq!(whose(&room, &rule, (&Chosen::default(), &[]), &all), None);
     }
 }
