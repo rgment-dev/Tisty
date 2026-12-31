@@ -1,0 +1,11 @@
+{
+  "name": "Carpeta de textos",
+  "description": "Trae a Tisty los textos de una carpeta de este equipo, cada uno en un documento.",
+  "keywords": ["markdown", "importar", "carpeta"],
+  "about": "Elige una carpeta de este equipo y cada texto que haya en ella será un documento. Lo que cambie en un archivo cambia también en su documento.\n\nVa en un solo sentido: no se escribe nada en esa carpeta. No se conecta a nada.",
+  "permissions": {
+    "mirror.in": "Traer los textos de la carpeta que elijas.",
+    "ui.views": "Agregar la vista donde eliges la carpeta."
+  },
+  "views": { "texts": "Carpeta de textos" }
+}

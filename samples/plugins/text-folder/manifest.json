@@ -1,0 +1,22 @@
+{
+  "id": "text-folder",
+  "name": "Text folder",
+  "version": "0.1.0",
+  "api": "1.1.0",
+  "description": "Brings the texts of a folder of this computer into Tisty, each one as a document.",
+  "categories": ["integrations"],
+  "keywords": ["markdown", "import", "folder"],
+  "about": "Choose a folder of this computer, and each text in it becomes a document. What changes in a file changes in its document too.\n\nIt goes one way: nothing is written in that folder. It connects to nothing.",
+  "author": { "name": "Your name", "url": "https://example.com" },
+  "repository": "https://example.com/text-folder",
+  "license": "MIT",
+  "tisty": ">=1.62.0",
+  "platforms": ["windows", "macos"],
+  "permissions": [
+    { "id": "mirror.in", "required": true, "why": "Bring the texts of the folder you choose." },
+    { "id": "ui.views", "required": true, "why": "Add the view where you choose the folder." }
+  ],
+  "contributes": {
+    "views": [{ "id": "texts", "title": "Text folder", "icon": "download", "entry": "view.html" }]
+  }
+}

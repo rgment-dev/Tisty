@@ -1,0 +1,11 @@
+{
+  "name": "Dossier de textes",
+  "description": "Apporte dans Tisty les textes d'un dossier de cet ordinateur, chacun dans un document.",
+  "keywords": ["markdown", "importer", "dossier"],
+  "about": "Choisissez un dossier de cet ordinateur, et chaque texte qu'il contient devient un document. Ce qui change dans un fichier change aussi dans son document.\n\nCela va dans un seul sens : rien n'est écrit dans ce dossier. Il ne se connecte à rien.",
+  "permissions": {
+    "mirror.in": "Apporter les textes du dossier que vous choisissez.",
+    "ui.views": "Ajouter la vue où vous choisissez le dossier."
+  },
+  "views": { "texts": "Dossier de textes" }
+}
