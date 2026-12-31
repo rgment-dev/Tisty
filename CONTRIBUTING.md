@@ -89,7 +89,7 @@ It leaves these out, so run the ones your change reaches:
 | :-- | :-- |
 | Anything | `bash scripts/commits.sh upstream/main..HEAD` |
 | `locales/` | `pnpm run locales` |
-| Rust | `node app/scripts/core-layers.mjs`, `node app/scripts/plugin-folders-rust.mjs` |
+| Rust | `node app/scripts/core-layers.mjs`, `node app/scripts/plugin-folders-rust.mjs`, `node app/scripts/mcp-folders.mjs` |
 | `contracts/` | `cargo test --manifest-path contracts/dist/rust/Cargo.toml` |
 | `fuzz/` | `rustfmt --check --edition 2021 fuzz/fuzz_targets/*.rs` |
 | Code behind a flag | The commands in [Feature flags](#feature-flags) |
@@ -418,6 +418,33 @@ lowers the count:
 ```sh
 node app/scripts/plugin-folders-rust.mjs
 node app/scripts/plugin-folders-window.mjs
+```
+
+## The MCP
+
+What an assistant can call lives in `crates/tisty-cli/src/mcp/`, in folders that
+only look downwards:
+
+| Folder | What goes in it | May use |
+| :-- | :-- | :-- |
+| `door/` | Where every call comes in, and how it is answered | All of them |
+| `turns/` | What the assistant is told as a turn opens, runs and ends | `workspace`, the modules, `kept` |
+| `workspace/` | Searching, resuming, the help, and what spans tasks and documents | The modules, `kept` |
+| `tasks/`, `documents/`, `links/`, `programs/` | One module each: what its tools do | `kept` |
+| `kept/` | What several folders share: the list of tools, opening the data, the words of an answer | Nothing |
+
+- A module never uses another. What two of them need goes in `kept/`, one file
+  per job.
+- A flow that needs two modules is joined in `door/joined/`, one file per flow:
+  it asks one, calls the other and builds the answer.
+- A file is split by what it does, not by its length.
+- What a tool may do, what it is called and what it answers are not changed in
+  the same pull request that moves its files.
+
+No file lives outside these folders, and no use goes against the table:
+
+```sh
+node app/scripts/mcp-folders.mjs
 ```
 
 ## The contract
