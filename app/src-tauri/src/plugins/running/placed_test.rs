@@ -6,7 +6,7 @@ const ID: &str = "home-board";
 
 fn told(private: &Path, stop: Answer<()>) -> (bool, Result<(), String>) {
     let ran = Cell::new(false);
-    let said = unsaid_and_stopped(private, ID, "notes", || {
+    let said = unsaid_and_stopped((private, &Passing::default()), ID, "notes", || {
         ran.set(true);
         stop
     });
