@@ -16,6 +16,7 @@ use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::placed::Placed;
 use tisty_plugin::record::Installed;
 
+use super::found::Found;
 use super::{asked, folder_seen, reached_when};
 use crate::plugin_placed::standing::{self, Here as Computer};
 use crate::plugin_synced::whose;
@@ -81,13 +82,22 @@ impl<'a> Ground<'a> {
         }
     }
 
-    fn record(&self, by: &Whose) -> Option<&'a Installed> {
+    pub fn computer(&self) -> &'a Computer<'a> {
+        self.on
+    }
+
+    pub fn private(&self) -> PathBuf {
+        self.paths.private()
+    }
+
+    pub fn record(&self, by: &Whose) -> Option<&'a Installed> {
         let one = self.plugins.iter().find(|(one, _)| one == by);
         one.map(|(_, record)| *record)
     }
 
     /// What each mirror has to keep now, and what it cannot even look at.
     pub fn laid(&self, state: &State, computer: &DeviceId, book: &Book) -> Laid {
+        let found = Found::of(self, state);
         let here = mirror::Here {
             state,
             root: &self.paths.docs(),
@@ -98,6 +108,7 @@ impl<'a> Ground<'a> {
             places: &|by, place, ways| self.place(by, place, ways),
             lets: &|by, place, at, ways| self.lets(by, place, at, ways),
             runs: &runs,
+            outside: &found,
         };
         mirror::due(&here, book)
     }
@@ -159,8 +170,7 @@ impl<'a> Ground<'a> {
             return Err(Why::Unagreed);
         }
         let lent = self.lent(by, place)?;
-        let given = |one: PlaceUse| lent.uses.contains(&one);
-        if (ways.out && !given(PlaceUse::Out)) || (ways.back && !given(PlaceUse::In)) {
+        if !given_for(&lent.uses, ways) {
             return Err(Why::Unagreed);
         }
         Ok(Place {
@@ -246,6 +256,11 @@ impl<'a> Ground<'a> {
             .entry(folder.to_owned())
             .or_insert_with(|| self.on.barred(folder, PlaceKind::Folder))
     }
+}
+
+/// Whether a place given for those uses takes what goes those ways.
+pub fn given_for(uses: &[PlaceUse], ways: Ways) -> bool {
+    (!ways.out || uses.contains(&PlaceUse::Out)) && (!ways.back || uses.contains(&PlaceUse::In))
 }
 
 /// Whether another program runs a file by its name, which the person was told they would see before each change.

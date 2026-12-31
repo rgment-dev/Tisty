@@ -26,7 +26,7 @@ import { pluginCall } from "../api/plugins";
 import { t } from "../locales";
 import { handOf } from "../plugins/gesture";
 import { nextMethods } from "../plugins/next";
-import { forgetNoes, NOES_IN_A_ROW } from "../plugins/noes";
+import { forgetNoes, NOES_IN_A_ROW, pressedAnew } from "../plugins/noes";
 import { REVIEWS_CHANGED } from "../reviewSettling";
 import PluginAsking from "../ui/PluginAsking";
 import { mild, strong } from "../ui/Rows";
@@ -275,7 +275,7 @@ describe("a plugin opens what waits", () => {
     await answered;
   });
 
-  it("stops asking after noes in a row, but never for one of Tisty's own", async () => {
+  it("stops asking after noes in a row, until the person presses a button Tisty draws", async () => {
     render(<PluginAsking />);
     proposed();
     for (let n = 0; n < NOES_IN_A_ROW; n++) {
@@ -289,9 +289,10 @@ describe("a plugin opens what waits", () => {
 
     expect(call).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
-    const own = open({ review: "p-1" }, plugin({ together: true } as Partial<OpenPlugin>));
+    pressedAnew(plugin().id);
+    const again = open();
     await press("close");
-    await expect(own).resolves.toStrictEqual(DONE);
+    await expect(again).resolves.toStrictEqual(DONE);
   }, 20_000);
 });
 

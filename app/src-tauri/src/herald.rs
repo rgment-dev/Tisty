@@ -416,6 +416,20 @@ pub fn watch(
             ) else {
                 continue;
             };
+            #[cfg(tisty_flag = "plugin_api_next")]
+            if read && watching.known {
+                survived(
+                    || {
+                        tisty_core::api::programs::scripts::follow(
+                            &paths.plugins(),
+                            &watching.state,
+                        );
+                    },
+                    channel::HERALD,
+                    "the watch could not take back the scripts of what was deleted",
+                    &[],
+                );
+            }
             if read && watching.known {
                 survived(
                     || booked(&app, &watching.state, now),

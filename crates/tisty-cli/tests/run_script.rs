@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
+use tisty_core::event::Thing;
 use tisty_core::hook_runs::{self, Outcome};
 use tisty_core::scripts::answers::{Answer, Of, On, Repeat, Row, Table, Times, When};
 use tisty_core::scripts::{
@@ -65,7 +66,7 @@ impl Home {
         };
         std::fs::create_dir(home.room()).unwrap();
         person::Person::at(home.root()).lets_the_agent_in();
-        home.installed(&["processes.keep"]);
+        home.installed(&["processes.keep", "platform.wsl"]);
         home
     }
 
@@ -768,7 +769,12 @@ fn what_a_script_leaves_holding_its_output_in_silence_does_not_hold_its_caller()
 #[test]
 fn what_the_person_takes_back_ends_a_script_that_is_running_and_all_it_started() {
     let home = Home::new();
-    let taken: [(&str, &dyn Fn()); 4] = [
+    let elsewhere = tempfile::tempdir().unwrap();
+    let taken: [(&str, &dyn Fn()); 5] = [
+        ("folder", &|| {
+            let place = Place::of("p2", elsewhere.path()).unwrap();
+            home.approves_for("exit 0", 120, Some(place));
+        }),
         ("paused", &|| home.paused()),
         ("permission", &|| home.installed(&[])),
         ("plugin", &|| std::fs::remove_file(home.record()).unwrap()),
@@ -797,6 +803,55 @@ fn what_the_person_takes_back_ends_a_script_that_is_running_and_all_it_started()
         );
         std::fs::remove_file(home.at("asked")).unwrap();
     }
+}
+
+#[test]
+fn a_script_stopped_half_way_is_not_kept_as_one_that_stopped_its_caller() {
+    let home = Home::new();
+    home.installed(&["processes.keep"]);
+    let mut manner = by_a_field();
+    let row = Row {
+        on: On::AnyOther,
+        output: Answer::Nothing,
+        errors: Answer::Nothing,
+        code: Some(2),
+        repeat: Some(Repeat {
+            times: Times::Once,
+            by: vec!["round".to_string()],
+            told: None,
+        }),
+        stops: true,
+    };
+    manner.lines[0].answers = vec![Table {
+        when: Vec::new(),
+        rows: Some(vec![row]),
+    }];
+    let mut wanted = Wanted {
+        owner: OWNER.to_string(),
+        name: NAME.to_string(),
+        script: ": > \"$ROOM/begun\"\nsleep 90\n".to_string(),
+        place: None,
+        distro: None,
+        seconds: 120,
+        manner,
+    };
+    approve(&home.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
+    let called = ["run-script", "--name", &format!("{KEY}:told")];
+    let sent = b"{\"round\":1}".to_vec();
+    let mut child = home.start(&called);
+    child.stdin.take().unwrap().write_all(&sent).unwrap();
+    assert!(appears(&home.at("begun"), LONG), "it never began");
+    home.paused();
+    quiet(&child.wait_with_output().unwrap());
+    let runs = home.calls();
+    assert_eq!(runs.len(), 1);
+    assert_eq!((runs[0].outcome, runs[0].acted), (Outcome::TurnedOff, None));
+
+    // It said nothing, so the same round is still to be told.
+    wanted.script = "exit 3\n".to_string();
+    approve(&home.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
+    let codes = [(); 2].map(|()| home.call_with(&called, sent.clone()).status.code());
+    assert_eq!(codes, [Some(2), Some(0)]);
 }
 
 // Gives cmd its words just as they are, where a list of them would come with quotes of its own.
@@ -868,6 +923,7 @@ fn by_a_field() -> Manner {
             name: "told".to_string(),
             vars: Default::default(),
             answers: vec![Table { when, rows }],
+            about: None,
         }],
         ..Manner::default()
     }
@@ -1080,6 +1136,7 @@ fn in_a_distro_a_script_may_work_where_it_is_called_from_and_takes_the_variables
         name: "there".to_string(),
         vars: [("STYLE".to_string(), "a b".to_string())].into(),
         answers: Vec::new(),
+        about: None,
     };
     let wanted = Wanted {
         owner: OWNER.to_string(),
@@ -1197,6 +1254,10 @@ fn a_distro_that_is_gone_is_told_and_its_script_never_runs_here() {
 
     assert!(!home.ran());
     assert_eq!(home.calls()[0].outcome, Outcome::DistroUnread);
+
+    home.installed(&["processes.keep"]);
+    quiet(&home.call());
+    assert_eq!(home.calls().len(), 1);
 }
 
 #[test]
@@ -1374,6 +1435,7 @@ fn row(on: On, output: Answer) -> Row {
         errors: Answer::Nothing,
         code: Some(0),
         repeat: None,
+        stops: false,
     }
 }
 
@@ -1384,8 +1446,10 @@ fn a_line_answers_its_caller_as_its_table_says_and_another_line_as_its_own() {
         name: name.to_string(),
         vars: [("APP_LINE".to_string(), name.to_string())].into(),
         answers,
+        about: (name == "told").then(|| "tool".to_string()),
     };
     let mut again = row(On::Code(2), said(r#"{"deny":"{{errors:json}}"}"#));
+    again.stops = true;
     again.repeat = Some(Repeat {
         times: Times::Once,
         by: vec!["round".to_string()],
@@ -1406,6 +1470,7 @@ fn a_line_answers_its_caller_as_its_table_says_and_another_line_as_its_own() {
             row(On::NotRun, said("not run")),
         ]),
     };
+    let hangs = ulid::Ulid::generate();
     let mut wanted = Wanted {
         owner: OWNER.to_string(),
         name: NAME.to_string(),
@@ -1418,6 +1483,7 @@ fn a_line_answers_its_caller_as_its_table_says_and_another_line_as_its_own() {
         seconds: 4,
         manner: Manner {
             where_called: true,
+            of: Some(Thing::Task(hangs)),
             lines: vec![
                 line("plain", Vec::new()),
                 line("told", vec![elsewhere, table]),
@@ -1440,7 +1506,10 @@ fn a_line_answers_its_caller_as_its_table_says_and_another_line_as_its_own() {
     assert_eq!(text(&out.stderr), "a \"b\"\n");
     assert!(!text(&out.stdout).contains("script-runs"), "{out:?}");
 
-    let out = call(":told", "{\"round\":\"a\"}\n");
+    let out = call(
+        ":told",
+        "{\"round\":\"a\",\"tool\":\"save\",\"path\":\"/secret\"}\n",
+    );
     assert_eq!(out.status.code(), Some(0), "{out:?}");
     assert_eq!(text(&out.stdout), "{\"deny\":\"a \\\"b\\\"\\n\"}");
     assert!(out.stderr.is_empty());
@@ -1477,4 +1546,14 @@ fn a_line_answers_its_caller_as_its_table_says_and_another_line_as_its_own() {
     ] {
         assert!(kept.contains(&one), "{one:?} in {kept:?}");
     }
+    let runs = home.calls();
+    assert!(runs.iter().all(|run| run.of == Some(Thing::Task(hangs))));
+    let told = |line: &str, acted| {
+        let of = |run: &&hook_runs::Run| run.line.as_deref() == Some(line) && run.acted == acted;
+        runs.iter().find(of).unwrap().tool.clone()
+    };
+    assert_eq!(told("told", Some(true)).as_deref(), Some("save"));
+    assert_eq!(told("told", Some(false)), None);
+    assert_eq!(told("plain", None), None);
+    assert!(!serde_json::to_string(&runs).unwrap().contains("secret"));
 }

@@ -12,13 +12,14 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tisty_core::api::sharing::shaped::{self, Seals, Unshaped};
 use tisty_core::api::sharing::veiled::{
-    Found, Hides, Seal, Stopped, VeilKey, Veiled, veiled, veiled_while,
+    Found, Hides, Seal, Stopped, VeilKey, Veiled, says_more, text_of, veiled, veiled_while,
 };
 use tisty_core::api::syncing::{holes, linked};
 use tisty_core::api::tasks::ics;
 use tisty_plugin::calls::files::{
     FileContent, FileEvent, FileForm, FileRead, FilesList, FilesRead, PlaceKind, PlaceState,
 };
+use tisty_plugin::calls::scripts::SCRIPTS_AT_MOST;
 use tisty_plugin::calls::things::{Inside, LONGEST_PATH, Thing};
 use tisty_plugin::calls::{Cause, Fault, Lacks, Listed, Maybe, Refused};
 use tisty_plugin::closed::{self, Shut};
@@ -492,9 +493,9 @@ pub(crate) fn covered(
     seal: &Seal,
     stopped: Stopped<'_>,
 ) -> Result<(String, usize), Refused> {
-    let text = wording::read(bytes).ok_or(Refused::Unfit)?;
+    let text = text_of(bytes).ok_or(Refused::Unfit)?;
     let shown = veiled_while(&text, Hides::of(name), seal, stopped).ok_or(Refused::Cancelled)?;
-    match wording::says_more(bytes, Some(&shown.text), stopped)? {
+    match says_more(bytes, Some(&shown.text), stopped).ok_or(Refused::Cancelled)? {
         true => Err(Refused::Unfit),
         false => Ok((shown.text, shown.found.len())),
     }
@@ -615,14 +616,14 @@ fn given(
         return whole(picture::of(name, bytes)?, 0, true);
     }
     let hides = Hides::of(name);
-    let text = wording::read(bytes);
+    let text = text_of(bytes);
     let shown = text
         .as_ref()
         .map(|text| wording::covered(text, hides, &seals(0), stopped))
         .transpose()?;
     // Better no file at all than one whose other half says what this one covers.
     let covered = shown.as_ref().map(|one| one.text.as_str());
-    let more = seals(0).hides() && wording::says_more(bytes, covered, stopped)?;
+    let more = seals(0).hides() && says_more(bytes, covered, stopped).ok_or(Refused::Cancelled)?;
     if more || (covered.is_none() && hides == Hides::Every) {
         return Err(Refused::Unfit);
     }
@@ -872,6 +873,27 @@ fn opened(asked: &Asked<'_>, args: &FilesRead, goes: Goes) -> Result<Opened, Fau
             })?)
         }
     }
+}
+
+/// A script the plugin names by its file, for the person to read, and where it is. The plugin is told nothing of it.
+pub fn script(asked: &Asked<'_>, of: &Thing) -> Result<(String, PathBuf), Refused> {
+    let (named, inside) = place_of(of)?;
+    in_a_place(asked, named, |here, place, unasked| {
+        script_in(here, place, inside, unasked)
+    })
+}
+
+fn script_in(
+    here: &Here<'_>,
+    place: &Placed,
+    inside: Option<&str>,
+    unasked: Unasked<'_>,
+) -> Result<(String, PathBuf), Refused> {
+    let (at, bytes) = taken(here, place, inside, SCRIPTS_AT_MOST as u64, unasked)?;
+    let said = String::from_utf8(bytes).map_err(|_| Refused::Unfit)?;
+    // Tisty puts the mark some programs begin a file with back where it is needed.
+    let bare = said.strip_prefix('\u{feff}').unwrap_or(&said).to_owned();
+    Ok((bare, at))
 }
 
 /// Each plugin and each file, by `about`, have marks and prints of their own, so neither says what two of them share.

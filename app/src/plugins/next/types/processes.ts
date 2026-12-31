@@ -1,5 +1,6 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
-import type { Outcome } from "./shared";
+import type * as Before from "tisty-api";
+import type { Outcome, Thing } from "./shared";
 
 export interface ProcessesDropArgs {
   /** The script, by its name. */
@@ -16,6 +17,26 @@ export interface ProcessesListArgs {
   readonly script?: string;
 }
 
+export interface ProcessesRunArgs extends Before.ProcessesRunArgs {
+  /**
+   * What the script reads from its standard input, up to 1 MB of UTF-8, as long as the whole call
+   * fits in one message. The person may look at it before they say yes. Left out, it reads nothing.
+   */
+  readonly input?: string;
+  /**
+   * Whether what it writes to its standard output comes back. The person is told that the plugin
+   * will read it. Left out, it is not kept.
+   */
+  readonly output?: boolean;
+  /**
+   * A folder the person gave for good, as places.list names it, for the script to work in. Whatever
+   * it was given for, the script may write there. One inside a Linux distribution of WSL has the
+   * script run in that distribution, and needs platform.wsl. Left out, it works in an empty folder
+   * of its own.
+   */
+  readonly place?: string;
+}
+
 /** One page of a list that can be read to its end. */
 export interface ListOfScriptCard {
   /** What this page holds. */
@@ -26,6 +47,27 @@ export interface ListOfScriptCard {
    * be only for a plugin that asks for them.
    */
   readonly next: string | null;
+}
+
+export interface ProcessEnded extends Before.ProcessEnded {
+  /** What it wrote to its standard output, when output asked for it, or null. */
+  readonly output: ProcessOutput | null;
+  /**
+   * How many lines of what it wrote, to either, hold a password or a key Tisty knows. They come
+   * covered. Tisty does not tell which.
+   */
+  readonly veiled: number;
+}
+
+/** What a script wrote to its standard output, read as UTF-8. */
+export interface ProcessOutput {
+  /**
+   * Whether there was more than fits. Then it ends at a space or at the end of a line, never in the
+   * middle of a word.
+   */
+  readonly cut: boolean;
+  /** The words, up to 1 MB, as they were written. */
+  readonly text: string;
 }
 
 /** What a line answers while some conditions hold. */
@@ -43,8 +85,13 @@ export interface ScriptAnswer {
 export interface ScriptAsked {
   /** Its name. It ends in .ps1, .sh, .py or .js, and that says what runs it. */
   readonly name: string;
-  /** The script, whole. The person reads all of it before they say yes. */
-  readonly script: string;
+  /**
+   * A file of a place the plugin may read, that holds the script: it needs what files.read needs
+   * for it. Tisty reads it when it asks, the person is shown the file too, and the plugin is not
+   * told what it holds. If the file changes later the approved one goes on running as it was, and
+   * asking again brings in the change. One of the two is said, this or script.
+   */
+  readonly from?: Thing;
   /**
    * The variables that load code and that it still takes from its caller, as NODE_PATH or
    * PYTHONPATH. The person is told. Left out, none.
@@ -56,10 +103,26 @@ export interface ScriptAsked {
    */
   readonly lines?: readonly ScriptLine[];
   /**
-   * A place, as places.list names it. One inside a Linux distribution of WSL has the script run in
-   * that distribution, and needs platform.wsl.
+   * What it hangs from: a document, one of its entries, a task or a folder the plugin may read. An
+   * entry counts as its document. While that is in the trash the script does not run. Once it is
+   * deleted for good, here or on another computer, the approval goes with it, as with
+   * processes.drop. Tisty sees to it while it is open. Left out, it hangs from nothing.
+   */
+  readonly of?: Thing;
+  /**
+   * A folder the person gave for good, as places.list names it. Whatever it was given for, the
+   * script may write there. One inside a Linux distribution of WSL has the script run in that
+   * distribution, and needs platform.wsl. Once the person takes that folder back or gives another
+   * under that name, the script stops, and runs again only with a new yes. With where as caller
+   * only the distribution counts, so nothing of this folder is used and taking it back stops
+   * nothing.
    */
   readonly place?: string;
+  /**
+   * The script, whole. The person reads all of it before they say yes. Left out, it is the one from
+   * says.
+   */
+  readonly script?: string;
   /** How long it may take, in seconds. Left out, a minute. */
   readonly seconds?: number;
   /**
@@ -101,6 +164,11 @@ export interface ScriptCard {
   readonly at: string | null;
   /** The lines it is called with. */
   readonly lines: readonly ScriptCall[];
+  /**
+   * What it hangs from, or null when it hangs from nothing or from something the plugin may not
+   * read now.
+   */
+  readonly of: Thing | null;
   /** Its place, as places.list names it, or null when it has none. */
   readonly place: string | null;
   /** Its name. */
@@ -126,6 +194,13 @@ export type ScriptEnd =
 export interface ScriptLine {
   /** Its name, in lowercase letters, digits and dashes. */
   readonly line: string;
+  /**
+   * The field of what the caller sends in that says what the call is for, such as the name of a
+   * tool. Of its value, the plain letters, the digits and _ - . : @ are kept with the run, up to
+   * 64, for the person to know it by, and nothing else of what came. To look at it, the caller has
+   * the same time and the same limits as for the conditions. Left out, nothing is kept.
+   */
+  readonly about?: string;
   /**
    * What it answers its caller. The first whose conditions hold is the one that counts. Left out,
    * all is handed on as the script writes it. When one does, nothing goes out until the script
@@ -174,6 +249,11 @@ export interface ScriptRow {
   readonly output?: ScriptSays;
   /** How often this may be answered. Left out, every time. */
   readonly repeat?: ScriptRepeat;
+  /**
+   * Whether this answer stops what the caller was about to do. The person reads it as yours, and it
+   * is kept with the run. Left out, it does not.
+   */
+  readonly stops?: boolean;
 }
 
 /** Words a line writes in place of the script's own. */
@@ -198,6 +278,8 @@ export type ScriptState =
   | "ready"
   /** The person paused it. */
   | "paused"
+  /** What it hangs from is in the trash. It runs again once that is back. */
+  | "away"
   /** Its place is not there, leads somewhere else or was taken back. */
   | "place-missing"
   /** Its Linux distribution is no longer on this computer. */

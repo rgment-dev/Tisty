@@ -138,7 +138,7 @@ impl Before {
                 let kept = (&self.book, &mine);
                 setting::changes(looked, &ground, record, &self.laid, &self.seen, kept)
             }
-            false => setting::unnamed(looked, record, &self.laid, &mine),
+            false => setting::unnamed(looked, &ground, record, &self.laid, &mine),
         };
         let changes: Vec<_> = changes.into_iter().map(|one| one.change).collect();
         let waits = hidden || held || changes.iter().any(|one| one.does == MirrorDoes::Wait);

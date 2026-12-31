@@ -1,8 +1,8 @@
 use serde::Deserialize;
 
-#[cfg(tisty_flag = "plugin_api_next")]
-use super::Change;
 use super::{Call, Few, Id, Listed, Mark, Maybe, Text};
+#[cfg(tisty_flag = "plugin_api_next")]
+use super::{Change, Line};
 
 pub mod cards;
 pub mod drawn;
@@ -10,12 +10,12 @@ pub mod entries;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod listed;
 
-#[cfg(tisty_flag = "plugin_api_next")]
-pub use cards::EntryNow;
 pub use cards::{
     Body, DocCard, DocRead, DocWritten, EntryDeleted, EntryGoes, EntryMoved, FolderCard,
     IdeaInstead, IdeaMark, IdeaReason, InsteadKind, MarkedIdea,
 };
+#[cfg(tisty_flag = "plugin_api_next")]
+pub use cards::{DocAgreed, EntryNow, FolderOf};
 pub use drawn::{DocDrawn, DrawnEntry};
 #[cfg(tisty_flag = "plugin_api_next")]
 pub use entries::NoteHue;
@@ -41,6 +41,11 @@ const CHANGES_WHILE: &str = "The print of the entry, or that of the document, as
 const GOES_WHILE: &str = "The print docs.listEntries or the last write gave: the entry goes only while it still names what the document says.";
 #[cfg(all(feature = "contract", tisty_flag = "plugin_api_next"))]
 const GOES_WHILE: &str = "The print of the entry, or that of the document, as docs.listEntries or the last write gave it: the entry goes only while it still names what it says.";
+
+#[cfg(all(feature = "contract", not(tisty_flag = "plugin_api_next")))]
+const MOVES_WHILE: &str = "The print docs.get or the last write gave: the entry goes only while it still names what the document says.";
+#[cfg(all(feature = "contract", tisty_flag = "plugin_api_next"))]
+const MOVES_WHILE: &str = "The print docs.get or the last write gave, or that of the entry when entry names it: the entry goes only while it still names what it says.";
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -236,7 +241,55 @@ pub struct DocsAddEntry {
         feature = "contract",
         schemars(description = "The type that takes the entry, such as diary or ideas.")
     )]
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
     pub kind: Text<LONGEST_NAME>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(description = "The type that takes the entry. Left out, doc says where it goes.")
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub kind: Maybe<Text<LONGEST_NAME>>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The id of the document that takes it, as docs.list gives it, in place of kind.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub doc: Maybe<Text<LONGEST_DOC_ID>>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "What goes over it in that document: the heading of a section, which always has one, or the title of a note. A note with none says when it was added, as those Tisty adds.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub heading: Maybe<Line<LONGEST_NAME>>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The colour of the note. Left out, one Tisty picks when the note says when it was added, and none otherwise.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub hue: Maybe<NoteHue>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The entry of that document it goes right before, by the id that lasts, or null for the end. Left out, the end.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub before: Change<Text<LONGEST_ENTRY>>,
     #[cfg_attr(
         feature = "contract",
         schemars(description = "What the entry says.", length(min = 1))
@@ -313,7 +366,7 @@ pub struct DocsMoveEntry {
     #[cfg_attr(
         feature = "contract",
         schemars(
-            description = "The print docs.get or the last write gave: the entry goes only while it still names what the document says."
+            description = MOVES_WHILE
         )
     )]
     pub print: String,
@@ -321,7 +374,37 @@ pub struct DocsMoveEntry {
         feature = "contract",
         schemars(description = "The heading of the entry, as the document writes it.")
     )]
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
     pub heading: String,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The heading of the entry, as the document writes it. Left out, entry names it."
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub heading: Maybe<String>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The entry or the note, by the id that lasts docs.listEntries gives, in place of heading and text.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub entry: Maybe<Text<LONGEST_ENTRY>>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "With no kind, the entry it goes right before, by the id that lasts, or null for the end: of the document, or of its entry for a note among the words of one. Left out, the end.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub before: Change<Text<LONGEST_ENTRY>>,
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -331,7 +414,17 @@ pub struct DocsMoveEntry {
     )]
     pub text: Maybe<String>,
     #[cfg_attr(feature = "contract", schemars(description = "What it becomes."))]
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
     pub kind: EntryGoes,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "What it becomes. Left out, it stays in its document and changes its place there."
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub kind: Maybe<EntryGoes>,
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -474,7 +567,10 @@ impl Call for DocsUpdate {
 
 impl Call for DocsAppend {
     const NAME: &'static str = "docs.append";
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
     type Value = DocWritten;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    type Value = DocAgreed;
 }
 
 impl Call for DocsAddEntry {
@@ -484,7 +580,10 @@ impl Call for DocsAddEntry {
 
 impl Call for DocsCreate {
     const NAME: &'static str = "docs.create";
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
     type Value = DocWritten;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    type Value = DocAgreed;
 }
 
 impl Call for DocsUnflag {

@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import type { PluginCreate } from "tisty-api";
+import type { PluginCreate } from "../api/pluginOpened";
 import { useAttended } from "../attended";
 import { t } from "../locales";
 import Modal from "./Modal";

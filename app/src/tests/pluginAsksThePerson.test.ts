@@ -50,7 +50,7 @@ const tables: Methods[] = [
   importsAgents(plugin, hand),
   syncsAgents(plugin, hand),
   marksHooks(plugin, hand),
-  deletesEntries(plugin, "diary", hand),
+  deletesEntries(plugin, { kind: "diary" }, hand),
 ];
 
 const patient = tables

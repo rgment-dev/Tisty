@@ -53,7 +53,7 @@ interface Asks<T, S> {
   /** What the plugin is told with nothing to ask. */
   done(told: S): T | null;
   asked(told: S): Promise<Asked>;
-  yes(told: S): Promise<T>;
+  yes(told: S, marked: readonly string[]): Promise<T>;
 }
 
 const setting = (plugin: OpenPlugin): Asks<MirrorsSet, MirrorsShown> => ({
@@ -64,7 +64,12 @@ const setting = (plugin: OpenPlugin): Asks<MirrorsSet, MirrorsShown> => ({
     const shown = { ...told, mirrors: await Promise.all(told.mirrors.map(named)) };
     return { kind: "mirrors", plugin: plugin.name, from: plugin, shown };
   },
-  yes: (told) => pluginMirroredYes(plugin.id, told.sheet),
+  yes: (told, marked) =>
+    pluginMirroredYes(
+      plugin.id,
+      told.sheet,
+      marked.map((folder) => folder || null),
+    ),
 });
 
 const undoing = (plugin: OpenPlugin): Asks<Settled, MirrorUndone> => ({
@@ -94,9 +99,9 @@ async function askedOnce<T, S>(
   const marked = await waiting(
     askPerson(
       asked,
-      async () => {
+      async (marked) => {
         try {
-          said = await asks.yes(told);
+          said = await asks.yes(told, marked);
         } catch (problem) {
           const code = codeOf(problem);
           if (stops(code)) stopped = code;

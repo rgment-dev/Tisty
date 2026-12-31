@@ -7,6 +7,8 @@ use tisty_core::{State, Status, Task};
 use tisty_plugin::bridge::{Kind, PRIVATE, Seen, Target, holds, reaches, reaches_root};
 use tisty_plugin::calls::Fault;
 use tisty_plugin::calls::docs::FolderCard;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::calls::docs::FolderOf;
 use tisty_plugin::calls::tasks::{self, ListCard, Owner, TaskCard, TaskStatus, TasksList};
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
@@ -170,23 +172,37 @@ pub fn folders(state: &State, record: &Installed) -> Listed<FolderCard> {
         color: one.color.clone(),
         #[cfg(tisty_flag = "plugin_api_next")]
         shown: false,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        computer: None,
     });
     Listed::whole(cards.collect())
 }
 
-/// The same, each with whether the person has the plugin show it.
+/// The same, each with whether the person has the plugin show it, and whose computer one of assistants is for.
 #[cfg(tisty_flag = "plugin_api_next")]
 pub fn folders_given(
     state: &State,
     record: &Installed,
     given: &crate::plugin_folders::Given<'_>,
+    me: &tisty_core::DeviceId,
 ) -> Listed<FolderCard> {
     let mut all = folders(state, record);
     for one in &mut all.items {
-        one.shown = one
+        let Some(id) = one
             .id
             .parse()
-            .is_ok_and(|id| given.is_of(id, &record.id) && folder_reached(state, record, id));
+            .ok()
+            .filter(|id| folder_reached(state, record, *id))
+        else {
+            continue;
+        };
+        one.shown = given.is_of(id, &record.id);
+        one.computer =
+            agents::holds_folder(state, id).then(|| match agents::computer_of(state, Some(id)) {
+                None => FolderOf::Everyone,
+                Some(one) if one == *me => FolderOf::This,
+                Some(_) => FolderOf::Other,
+            });
     }
     all
 }

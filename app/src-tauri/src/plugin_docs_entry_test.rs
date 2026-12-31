@@ -42,6 +42,7 @@ impl Room {
     ) -> Result<Written, Fault> {
         let mut args = self.at(page, entry);
         args["text"] = json!(text);
+        let hand = &facing(hand, &args);
         call(
             &self.session,
             who,
@@ -60,6 +61,7 @@ impl Room {
         hand: &Hand,
     ) -> Result<Written, Fault> {
         let args = self.at(page, entry);
+        let hand = &facing(hand, &args);
         call(
             &self.session,
             who,
@@ -102,7 +104,7 @@ fn a_day_corrected_by_hand_stays_the_persons_own_and_what_it_said_is_kept() {
 }
 
 #[test]
-fn through_a_plugin_of_someone_else_it_is_theirs_too_but_they_are_told_and_nothing_is_lost() {
+fn through_a_plugin_of_someone_else_it_is_theirs_too_and_nothing_is_lost() {
     let room = room();
     room.sign_as("Ana");
     let page = day_in(&room);
@@ -112,13 +114,99 @@ fn through_a_plugin_of_someone_else_it_is_theirs_too_but_they_are_told_and_nothi
         let told = room
             .correct(&who, &page, "0.0", said, &typed(&who, "diary"))
             .unwrap();
-        assert!(told.told);
+        assert!(!told.told);
     }
 
     assert_eq!(room.body(&page), was.replace("Words of mine.", "Three."));
     let log = room.log();
     assert!(log[before..].iter().all(|one| one.via.is_none()), "{log:?}");
     assert!(room.keeps(&page, &was));
+}
+
+fn month_before(room: &Room) -> Doc {
+    let mut now = crate::held(&room.session);
+    let root = now.paths.docs();
+    let day = crate::today()
+        .checked_sub(jiff::Span::new().months(2))
+        .unwrap();
+    let alone = docs::hold(&root).unwrap();
+    let page = crate::answers::diary::opening(&mut now, &alone, day)
+        .unwrap()
+        .page;
+    drop((alone, now));
+    let page = room.doc_of(&json!(page));
+    let title = room.body(&page);
+    room.person_writes(&page, &format!("{}\n\n{MONTH}", title.trim_end()));
+    page
+}
+
+#[test]
+fn a_press_in_a_sheet_is_no_word_of_the_person_in_a_document_it_does_not_show() {
+    for who in [keeper(), beside()] {
+        let room = room();
+        room.sign_as("Ana");
+        let (shown, other) = (day_in(&room), month_before(&room));
+        let hand = Hand {
+            doc: Some(shown.file.clone()),
+            ..typed(&who, "diary")
+        };
+        let (was, before) = (room.body(&other), room.log().len());
+
+        let told = room.correct(&who, &other, "0.0", "Its words.", &hand);
+
+        assert!(told.unwrap().told, "{}", who.id);
+        let via = Some(through_plugin(&who.id));
+        assert!(room.log()[before..].iter().all(|one| one.via == via));
+        assert!(room.keeps(&other, &was));
+
+        assert!(room.take(&who, &other, "0", &hand).unwrap().told);
+        let mine = room.correct(&who, &shown, "0.0", "My words.", &hand);
+        assert!(!mine.unwrap().told, "{}", who.id);
+    }
+}
+
+#[test]
+fn with_no_document_in_view_a_press_counts_only_for_what_is_new() {
+    let room = room();
+    let page = day_in(&room);
+    let who = keeper();
+    let mut args = room.at(&page, "0.0");
+    args["text"] = json!("Its words.");
+    let hand = typed(&who, "diary");
+    let run = |method, args: &Value| {
+        let written = call(&room.session, &who, method, args, &hand, &|| false);
+        written.unwrap().told
+    };
+
+    assert!(run(Method::DocsUpdateEntry, &args));
+    let new = json!({"kind": "diary", "text": "Today."});
+    assert!(!run(Method::DocsAddEntry, &new));
+}
+
+#[test]
+fn what_is_written_today_from_the_sheet_of_another_month_is_the_persons() {
+    for who in [keeper(), beside()] {
+        let room = room();
+        let older = month_before(&room);
+        let hand = Hand {
+            doc: Some(older.file.clone()),
+            ..typed(&who, "diary")
+        };
+        let args = json!({"kind": "diary", "text": "Today."});
+
+        let added = call(
+            &room.session,
+            &who,
+            Method::DocsAddEntry,
+            &args,
+            &hand,
+            &|| false,
+        )
+        .unwrap();
+
+        assert_ne!(added.said["id"], json!(older.file));
+        assert!(!added.told, "{}", who.id);
+    }
 }
 
 #[test]
@@ -308,7 +396,7 @@ fn the_very_words_of_a_capture_are_the_persons_whoever_writes_them() {
         )
         .unwrap();
 
-        assert!(told.told);
+        assert_eq!(told.told, !theirs);
         let none = room.log()[before..].iter().all(|one| one.via.is_none());
         assert_eq!(none, theirs, "{text}");
     }
@@ -342,7 +430,7 @@ fn words_too(mut args: Value) -> Value {
 
 fn take_words(room: &Room, who: &Installed, page: &Doc, entry: &str) -> Result<Written, Fault> {
     let args = words_too(room.at(page, entry));
-    let hand = typed(who, "diary");
+    let hand = facing(&typed(who, "diary"), &args);
     call(
         &room.session,
         who,

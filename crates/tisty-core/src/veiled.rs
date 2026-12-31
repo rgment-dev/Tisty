@@ -17,10 +17,13 @@ mod open;
 mod pairs;
 mod pieces;
 mod private_key;
+mod reading;
 mod table;
 mod value;
 mod variables;
 mod view;
+
+pub use reading::{says_more, text_of};
 
 use open::Left;
 use view::View;
@@ -32,11 +35,18 @@ const CHECK: usize = 6;
 const LETTERS: &[u8; 32] = b"0123456789abcdefghjkmnpqrstvwxyz";
 
 /// What gives each mark its number: a key of this computer and where the text comes from, never what it hides.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Seal {
     key: [u8; 32],
     about: String,
     hides: bool,
+}
+
+// Its key is never told, nor written where somebody looks for what broke.
+impl std::fmt::Debug for Seal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Seal")
+    }
 }
 
 impl Seal {

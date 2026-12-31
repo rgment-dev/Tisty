@@ -182,6 +182,7 @@ impl Room {
             elsewhere: false,
             first: false,
             born: None,
+            comes: false,
             shaped: None,
         }
     }
@@ -408,10 +409,14 @@ fn quoted(piece: &MirrorShape) -> Result<Given, Unshaped> {
     let text = match piece.into {
         ShapeInto::File => in_file(&piece.text),
         ShapeInto::Markdown => {
-            let lines = piece.text.lines().map(|one| one.strip_prefix("> "));
+            let lines = piece.text.lines().filter(|one| !one.starts_with("tool "));
+            let lines = lines.map(|one| one.strip_prefix("> "));
             let Some(lines) = lines.collect::<Option<Vec<_>>>() else {
                 return Err(Unshaped::Refused("Not one of mine".into()));
             };
+            if lines.is_empty() {
+                return Err(Unshaped::Empty);
+            }
             lines.join("\n") + "\n"
         }
     };
@@ -1165,3 +1170,6 @@ fn two_at_once_never_go_and_one_that_ends_halfway_is_picked_up() {
     assert_eq!(written(), 3);
     assert_eq!(room.acts(), [Act::Rest, Act::Rest, Act::Rest]);
 }
+
+#[path = "comes_test.rs"]
+mod comes;

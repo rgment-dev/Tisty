@@ -2,9 +2,9 @@
 
 use std::ops::Range;
 
-use super::parted;
 use super::round::{agreed, covered, looked};
 use super::{Act, Book, Drift, Foreseen, Side, Thing, Why, weigh};
+use super::{came, parted};
 use crate::linked::printed;
 use crate::pieces;
 
@@ -44,6 +44,9 @@ pub fn waiting(book: &Book, one: &Thing, seen: &Foreseen) -> Option<Waiting> {
             runs: whole.runs,
             whys: whys(one, runs),
         });
+    }
+    if let Some(comes) = one.comes {
+        return came::waiting(one, comes, &now?, seen);
     }
     let (base, finish) = agreed(book, one, now.as_deref());
     let will = one.form.written(one.words, finish).ok()?;

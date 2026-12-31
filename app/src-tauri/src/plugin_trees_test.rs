@@ -755,7 +755,8 @@ mod given {
         let given = Given::read(state, &paths.private(), &paths.plugins());
         let told = |plugin: &str| -> BTreeMap<String, bool> {
             let record = place.approved.record(plugin).unwrap();
-            let all = cards::folders_given(state, &record, &given);
+            let all =
+                cards::folders_given(state, &record, &given, &tisty_core::DeviceId("here".into()));
             all.items
                 .into_iter()
                 .map(|one| (one.id, one.shown))

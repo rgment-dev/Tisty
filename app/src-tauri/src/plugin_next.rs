@@ -9,21 +9,25 @@ use tisty_plugin::watching::{CLOCK, DOCS as WORDS, DRAFTS, TASKS};
 
 use crate::Session;
 use crate::plugin_bridge::{doc_reached, doc_within};
+use crate::plugin_docs::HandAt;
 
 mod activity;
 pub mod aside;
 pub mod assistants;
+pub mod bars;
 pub(crate) mod clock;
 mod device;
 pub mod drafts;
+pub mod earlier;
 mod files;
-mod filing;
+pub mod filing;
 pub mod history;
 pub mod live;
 pub mod mirror;
 mod network;
 pub(crate) mod noticed;
 pub mod reviews;
+pub mod running;
 pub mod scripts;
 pub mod selected;
 pub mod store;
@@ -46,8 +50,8 @@ pub struct Asked<'a> {
     pub args: &'a Value,
     /// The page of that window, one from another of the same plugin.
     pub page: Option<&'a str>,
-    /// The type of the sheet the person was pressing or typing in right then, if they were.
-    pub hand: Option<&'a str>,
+    /// Where the person was pressing or typing right then, if they were.
+    pub hand: Option<&'a HandAt>,
     /// Whether the person did it right before, in a call whose family in the window asks for it. Nobody but the window says it.
     pub pressed: bool,
     /// Whether it is to end: the plugin gave it up, or the person took something back. Whoever waits or writes asks it right before.
@@ -73,6 +77,7 @@ type Answers = fn(&Asked<'_>) -> Result<Value, Fault>;
 fn answers(name: &str) -> Option<Answers> {
     Some(match name {
         "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
+        "docs.removeEntries" => filing::answer,
         "tasks.update" | "tasks.close" => tending::answer,
         "files.setAside" | "files.putBack" | "files.listAside" => aside::answer,
         "network.askSite" | "network.signIn" => network::answer,

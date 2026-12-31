@@ -3,6 +3,8 @@ use tisty_core::api::programs::scripts::manner;
 use tisty_plugin::calls::scripts as told;
 
 use super::*;
+use crate::plugin_placed::standing::Linux;
+use crate::wiring::places::Registered;
 
 const ID: &str = "kanban-board";
 
@@ -18,8 +20,32 @@ fn record(granted: &[&str]) -> Installed {
     Installed::read(record.to_string().as_bytes()).unwrap()
 }
 
+fn nowhere(_: &str) -> Result<(Place, Option<Distro>), Refused> {
+    Err(Refused::Missing)
+}
+
+fn unhung(_: &Thing) -> Result<(event::Thing, String), Fault> {
+    Err(Refused::Missing.into())
+}
+
+fn unfiled(_: &Thing) -> Result<(String, String), Fault> {
+    Err(Refused::Missing.into())
+}
+
+fn untold(_: &event::Thing) -> Option<Thing> {
+    None
+}
+
+fn near() -> Near<'static> {
+    Near {
+        placed: &nowhere,
+        hung: &unhung,
+        filed: &unfiled,
+    }
+}
+
 fn taken_of(args: Value) -> Result<Vec<Taken>, Fault> {
-    wanted(ID, read(&args)?, &nowhere)
+    wanted(ID, read(&args)?, &near())
 }
 
 fn why(args: Value) -> Fault {
@@ -39,9 +65,18 @@ fn asks(home: &Path, args: Value) -> (Question, Sheet) {
     question(home, &record(&[KEEP]), "main", taken_of(args).unwrap()).unwrap()
 }
 
+// What the person gives is kept apart from what they approve.
+fn homes(home: &Path) -> (PathBuf, PathBuf) {
+    (home.to_owned(), home.join("private"))
+}
+
 fn agrees(home: &Path, question: &Question) -> Answer<Vec<ScriptCalls>> {
     asking().insert(ID.to_owned(), question.clone());
-    let said = agreed(home, Some(record(&[KEEP])), (ID, &question.ticket, "main"));
+    let said = agreed(
+        &homes(home),
+        Some(record(&[KEEP])),
+        (ID, &question.ticket, "main"),
+    );
     asking().remove(ID);
     said
 }
@@ -111,6 +146,7 @@ fn all_that_is_asked_for_reaches_what_the_yes_keeps() {
             by: vec!["session".into()],
             told: Some("again".into()),
         }),
+        stops: false,
     };
     assert_eq!(rows[0], first);
     let ends: Vec<On> = rows.iter().map(|one| one.on).collect();
@@ -197,7 +233,7 @@ fn a_secret_is_told_to_the_person_and_never_to_the_plugin() {
     for args in [of(line), output, errors, when, round] {
         assert_eq!(told(args), (false, true));
     }
-    let list = json!(cards(home.path(), ID, None).unwrap()).to_string();
+    let list = json!(cards(home.path(), ID, None, &untold).unwrap()).to_string();
     assert!(!list.contains("ecret") && !list.contains(&secret));
 }
 
@@ -213,6 +249,60 @@ fn a_script_with_the_line_ends_of_windows_is_kept_as_it_is_and_the_person_told()
 
     let plain = json!({ "scripts": [{ "name": named("s"), "script": "exit 0\n" }] });
     assert!(!asks(home.path(), plain).1.scripts[0].changes_line_ends);
+}
+
+#[test]
+fn what_a_script_hangs_from_is_named_to_the_person_and_told_back_to_the_plugin() {
+    let _alone = alone();
+    let home = tempfile::tempdir().unwrap();
+    let id = ulid::Ulid::generate();
+    let hung = |of: &Thing| match of {
+        Thing::Task { .. } => Ok((event::Thing::Task(id), "Weekly plan".to_owned())),
+        _ => Err(Refused::Missing.into()),
+    };
+    let near = Near {
+        placed: &nowhere,
+        hung: &hung,
+        filed: &unfiled,
+    };
+    let asked = |of: Value| {
+        let args = json!({ "scripts": [{ "name": named("s"), "script": "exit 0", "of": of }] });
+        wanted(ID, read(&args).unwrap(), &near)
+    };
+    let taken = asked(json!({ "task": id })).unwrap();
+    let (asks, sheet) = question(home.path(), &record(&[KEEP]), "main", taken).unwrap();
+    assert_eq!(sheet.scripts[0].hangs.as_deref(), Some("Weekly plan"));
+    agrees(home.path(), &asks).unwrap();
+    let told = |of: &event::Thing| {
+        assert_eq!(of, &event::Thing::Task(id));
+        serde_json::from_value(json!({ "task": id })).ok()
+    };
+    let cards = cards(home.path(), ID, None, &told).unwrap();
+    assert_eq!(json!(cards[0].of), json!({ "task": id }));
+    let gone = asked(json!({ "folder": id })).unwrap_err();
+    assert_eq!(gone, Refused::Missing);
+}
+
+#[test]
+fn a_no_to_a_script_of_one_thing_is_no_no_to_that_of_another_of_the_same_name() {
+    let home = tempfile::tempdir().unwrap();
+    let prints = [ulid::Ulid::generate(), ulid::Ulid::generate()].map(|id| {
+        ["Notes", "Notes, renamed"].map(|title| {
+            let hung = |_: &Thing| Ok((event::Thing::Task(id), title.to_owned()));
+            let near = Near {
+                placed: &nowhere,
+                hung: &hung,
+                filed: &unfiled,
+            };
+            let of = json!({ "task": id });
+            let args = json!({ "scripts": [{ "name": named("s"), "script": "exit 0", "of": of }] });
+            let taken = wanted(ID, read(&args).unwrap(), &near).unwrap();
+            let (_, sheet) = question(home.path(), &record(&[KEEP]), "main", taken).unwrap();
+            sheet.print
+        })
+    });
+    assert_eq!(prints[0][0], prints[0][1]);
+    assert_ne!(prints[0][0], prints[1][0]);
 }
 
 #[test]
@@ -383,7 +473,7 @@ fn a_yes_counts_only_for_that_question_of_that_window_while_the_plugin_may() {
     let ticket = question.ticket.clone();
     asking().insert(ID.to_owned(), question);
     let says = |now: Option<Installed>, ticket: &str, window: &str| {
-        agreed(home, now, (ID, ticket, window)).is_ok()
+        agreed(&homes(home), now, (ID, ticket, window)).is_ok()
     };
     let mut other = record(&[KEEP]);
     other.print = "changed".to_owned();
@@ -415,7 +505,7 @@ fn the_list_says_how_each_stands_and_one_that_is_not_there_is_missing() {
     agrees(home, &asks(home, both).0).unwrap();
     scripts::set_rest(home, ID, &two, Some(scripts::Rest::Paused)).unwrap();
 
-    let all = cards(home, ID, None).unwrap();
+    let all = cards(home, ID, None, &untold).unwrap();
     let told: Vec<_> = all
         .iter()
         .map(|one| (one.works, one.seconds, one.state))
@@ -423,9 +513,12 @@ fn the_list_says_how_each_stands_and_one_that_is_not_there_is_missing() {
     let caller = (Some(ScriptWhere::Caller), Some(60), ScriptState::Ready);
     let paused = (Some(ScriptWhere::Place), Some(5), ScriptState::Paused);
     assert_eq!(told, [caller, paused]);
-    assert_eq!(cards(home, ID, Some(&one)).unwrap().len(), 1);
-    assert_eq!(cards(home, ID, Some("none.sh")), Err(Refused::Missing));
-    assert!(cards(home, "another", None).unwrap().is_empty());
+    assert_eq!(cards(home, ID, Some(&one), &untold).unwrap().len(), 1);
+    assert_eq!(
+        cards(home, ID, Some("none.sh"), &untold),
+        Err(Refused::Missing)
+    );
+    assert!(cards(home, "another", None, &untold).unwrap().is_empty());
 }
 
 #[test]
@@ -450,4 +543,307 @@ fn settings_pauses_and_lets_go_on_what_runs_and_nothing_whose_folder_was_taken_b
     }
     assert_eq!(state(), ScriptState::PlaceMissing);
     assert!(pause(home, (ID, "none.sh"), true).is_err());
+}
+
+fn placed(id: &str, at: &Path) -> Placed {
+    Placed {
+        id: id.to_owned(),
+        title: "Archive".to_owned(),
+        kind: PlaceKind::Folder,
+        uses: Vec::new(),
+        at: at.to_owned(),
+        real: at.canonicalize().unwrap(),
+        suggested: None,
+        distro: None,
+    }
+}
+
+struct Lab {
+    home: tempfile::TempDir,
+    archive: PathBuf,
+}
+
+impl Lab {
+    fn new() -> Self {
+        let home = tempfile::tempdir().unwrap();
+        let archive = home.path().join("archive");
+        std::fs::create_dir(&archive).unwrap();
+        Self { home, archive }
+    }
+
+    fn homes(&self) -> (PathBuf, PathBuf) {
+        homes(self.home.path())
+    }
+
+    fn gives(&self, all: &[Placed]) {
+        let at = self.homes().1.join("addon-places");
+        std::fs::create_dir_all(&at).unwrap();
+        let said = serde_json::to_vec(all).unwrap();
+        std::fs::write(at.join(format!("{ID}.json")), said).unwrap();
+    }
+
+    fn given_to(&self, record: &Installed, id: &str) -> Result<(Place, Option<Distro>), Refused> {
+        let stopped = Registered {
+            name: "Quiet".to_owned(),
+            uid: 1000,
+            id: "{quiet}".to_owned(),
+        };
+        let linux = Linux {
+            registered: &|| vec![stopped.clone()],
+            running: &Vec::new,
+            inside: &|_| panic!("it would start it"),
+        };
+        let own = |at: &Path| at.ends_with("tisty");
+        let here = Here::with(self.home.path().to_owned(), &|_| None, &own, linux);
+        given(&self.homes().1, record, &here, id)
+    }
+
+    fn given(&self, id: &str) -> Result<(Place, Option<Distro>), Refused> {
+        self.given_to(&record(&[KEEP]), id)
+    }
+
+    fn asks(&self) -> (Question, Sheet) {
+        let near = Near {
+            placed: &|id| self.given(id),
+            hung: &unhung,
+            filed: &unfiled,
+        };
+        let one = json!({ "name": named("s"), "script": "exit 0", "place": "archive" });
+        let taken = wanted(ID, read(&json!({ "scripts": [one] })).unwrap(), &near).unwrap();
+        question(self.home.path(), &record(&[KEEP]), "main", taken).unwrap()
+    }
+
+    fn stands(&self) -> Seen {
+        seen(self.home.path(), ID).pop().unwrap()
+    }
+}
+
+#[test]
+fn a_script_works_only_in_a_folder_the_person_gave_and_that_is_there_now() {
+    let lab = Lab::new();
+    assert_eq!(lab.given("archive").unwrap_err(), Refused::Missing);
+    let file = lab.home.path().join("one.txt");
+    std::fs::write(&file, "").unwrap();
+    let own = lab.home.path().join("tisty");
+    std::fs::create_dir(&own).unwrap();
+    let away = lab.home.path().join("away");
+    std::fs::create_dir(&away).unwrap();
+    let far = Placed {
+        distro: Some(tisty_plugin::placed::Distro {
+            name: "Quiet".to_owned(),
+            id: "{quiet}".to_owned(),
+        }),
+        ..placed("far", &lab.archive)
+    };
+    lab.gives(&[
+        placed("archive", &lab.archive),
+        placed("own", &own),
+        placed("away", &away),
+        Placed {
+            real: away.canonicalize().unwrap(),
+            ..placed("elsewhere", &lab.archive)
+        },
+        Placed {
+            kind: PlaceKind::Files,
+            ..placed("file", &file)
+        },
+        far,
+    ]);
+    std::fs::remove_dir(&away).unwrap();
+
+    let (place, distro) = lab.given("archive").unwrap();
+    assert_eq!((place.at, distro), (lab.archive.clone(), None));
+    for (id, why) in [
+        ("other", Refused::Missing),
+        ("away", Refused::Missing),
+        ("own", Refused::Changed),
+        ("elsewhere", Refused::Changed),
+        ("file", Refused::Unfit),
+    ] {
+        assert_eq!(lab.given(id).unwrap_err(), why, "{id}");
+    }
+    assert_eq!(lab.given("far").unwrap_err().word(), "denied");
+    if holds(&record(&[KEEP, WSL]), WSL) {
+        let stopped = lab.given_to(&record(&[KEEP, WSL]), "far");
+        assert_eq!(stopped.unwrap_err(), Refused::NotRunning);
+    }
+}
+
+#[test]
+fn a_script_stops_once_its_folder_is_taken_back_and_runs_again_only_with_a_new_yes() {
+    let _alone = alone();
+    let lab = Lab::new();
+    let (home, private) = lab.homes();
+    let gives = || lab.gives(&[placed("archive", &lab.archive)]);
+    gives();
+    let (question, sheet) = lab.asks();
+    assert_eq!(sheet.scripts[0].at.as_deref(), Some(&*plain(&lab.archive)));
+    agrees(&home, &question).unwrap();
+    left_without(&home, &private, ID).unwrap();
+    assert_eq!(
+        (lab.stands().state, lab.stands().taken),
+        (ScriptState::Ready, false)
+    );
+    assert!(lab.asks().1.whole);
+
+    let elsewhere = home.join("other");
+    std::fs::create_dir(&elsewhere).unwrap();
+    for now in [vec![], vec![placed("archive", &elsewhere)]] {
+        lab.gives(&now);
+        left_without(&home, &private, ID).unwrap();
+        assert_eq!(
+            (lab.stands().state, lab.stands().taken),
+            (ScriptState::PlaceMissing, true)
+        );
+        gives();
+        left_without(&home, &private, ID).unwrap();
+        assert!(lab.stands().taken);
+        let (question, sheet) = lab.asks();
+        assert!(!sheet.whole);
+        agrees(&home, &question).unwrap();
+        assert!(!lab.stands().taken);
+    }
+
+    // What cannot be read now is not a no.
+    let at = private.join("addon-places").join(format!("{ID}.json"));
+    std::fs::write(at, "not json").unwrap();
+    left_without(&home, &private, ID).unwrap();
+    assert!(!lab.stands().taken);
+}
+
+#[test]
+fn a_folder_of_a_distro_is_the_one_given_however_each_writes_its_id_and_its_way() {
+    let home = tempfile::tempdir().unwrap();
+    let own = "0a1b2c3d-0000-4000-8000-00000000000a";
+    let distro = |id: &str| Distro {
+        id: id.to_owned(),
+        name: "Ubuntu".to_owned(),
+        user: "ana".to_owned(),
+    };
+    let place: Place = serde_json::from_value(json!({
+        "id": "far", "at": "/home/ana/notes", "real": "/home/ana/notes", "in_a_distro": true,
+    }))
+    .unwrap();
+    let given = |id: &str, real: &str| {
+        let one = Placed {
+            distro: Some(tisty_plugin::placed::Distro {
+                name: "Ubuntu".to_owned(),
+                id: id.to_owned(),
+            }),
+            real: real.into(),
+            ..placed("far", home.path())
+        };
+        let all = serde_json::to_vec(&[one]).unwrap();
+        serde_json::from_slice::<Places>(&all).unwrap()
+    };
+    let braced = "{0A1B2C3D-0000-4000-8000-00000000000A}";
+    let notes = r"\\?\UNC\wsl.localhost\Ubuntu\home\ana\notes";
+    let is = |all: &Places, distro: Option<&Distro>| still_given(all, &place, distro);
+    assert!(is(&given(braced, notes), Some(&distro(own))));
+    let other = r"\\wsl.localhost\Ubuntu\home\ana\other";
+    assert!(!is(&given(braced, other), Some(&distro(own))));
+    let another = "{0A1B2C3D-0000-4000-8000-00000000000B}";
+    assert!(!is(&given(another, notes), Some(&distro(own))));
+    assert!(!is(&given(braced, notes), None));
+    assert_eq!(told_at(&place), "/home/ana/notes");
+}
+
+#[test]
+fn a_yes_to_a_folder_taken_back_meanwhile_keeps_nothing() {
+    let _alone = alone();
+    let lab = Lab::new();
+    lab.gives(&[placed("archive", &lab.archive)]);
+    let (question, _) = lab.asks();
+    lab.gives(&[]);
+    let refused = agrees(lab.home.path(), &question).unwrap_err();
+    assert_eq!(refused.code, "stopped");
+    assert!(seen(lab.home.path(), ID).is_empty());
+}
+
+// In a distro of this computer, by the id whoever runs these gives.
+#[test]
+fn a_folder_given_in_a_distro_that_runs_is_the_one_it_works_in() {
+    let Ok(id) = std::env::var("TISTY_WSL_ID") else {
+        return;
+    };
+    let lab = Lab::new();
+    let there = Distro::of(&id).unwrap();
+    let may = record(&[KEEP, WSL]);
+    let private = lab.homes().1;
+    let (place, distro) = on_this_computer(|here| {
+        let named = |(one, _): &&(Registered, bool)| one.name == there.name;
+        let one = here.distros().iter().find(named).unwrap().0.clone();
+        let at = here.home_in(&one).unwrap().join("my archive");
+        std::fs::create_dir_all(&at).unwrap();
+        lab.gives(&[Placed {
+            distro: Some(tisty_plugin::placed::Distro {
+                name: one.name,
+                id: one.id,
+            }),
+            ..placed("far", &at)
+        }]);
+        given(&private, &may, here, "far")
+    })
+    .unwrap()
+    .unwrap();
+    assert_eq!(distro.as_ref(), Some(&there));
+    assert!(place.at.to_string_lossy().ends_with("/my archive"));
+    assert!(place.at.to_string_lossy().starts_with('/'));
+    assert_eq!(leads(&place), None);
+    let all = plugin_placed::lasting(&private, ID).unwrap();
+    assert!(still_given(&all, &place, Some(&there)));
+    assert_eq!(lab.given("far").unwrap_err().word(), "denied");
+}
+
+#[test]
+fn a_script_may_come_from_a_file_which_is_shown_and_is_read_only_when_it_is_asked_for() {
+    let _alone = alone();
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    let name = named("filed");
+    let said = std::cell::RefCell::new("exit 0".to_owned());
+    let filed = |_: &Thing| Ok((said.borrow().clone(), "/home/ana/tools/save.sh".to_owned()));
+    let near = Near {
+        placed: &nowhere,
+        hung: &unhung,
+        filed: &filed,
+    };
+    let from = json!({ "place": "tools", "file": "save.sh" });
+    let asked = || {
+        let args = json!({ "scripts": [{ "name": name, "from": from }] });
+        let taken = wanted(ID, read(&args).unwrap(), &near).unwrap();
+        question(home, &record(&[KEEP]), "main", taken).unwrap()
+    };
+
+    let (question, sheet) = asked();
+    let one = &sheet.scripts[0];
+    assert_eq!(one.script, "exit 0");
+    assert_eq!(one.from.as_deref(), Some("/home/ana/tools/save.sh"));
+    agrees(home, &question).unwrap();
+    assert!(asked().1.whole);
+
+    *said.borrow_mut() = "exit 1".to_owned();
+    let Kept::Here(kept) = scripts::kept(home, ID, &name) else {
+        panic!("the yes is gone");
+    };
+    assert_eq!(kept.print, tisty_core::attach::printed(b"exit 0"));
+    let (_, sheet) = asked();
+    assert!(!sheet.whole && sheet.scripts[0].again);
+
+    for (more, field) in [
+        (json!({ "from": from, "script": "exit 0" }), "from"),
+        (json!({}), "script"),
+    ] {
+        let mut one = json!({ "name": name });
+        one.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        let args = json!({ "scripts": [one] });
+        let refused = wanted(ID, read(&args).unwrap(), &near).unwrap_err();
+        assert_eq!(refused, Fault::invalid(field));
+    }
+    assert_eq!(
+        why(json!({ "scripts": [{ "name": name, "from": from }] })),
+        Refused::Missing.into()
+    );
 }

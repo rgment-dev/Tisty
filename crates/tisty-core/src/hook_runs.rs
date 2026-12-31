@@ -99,6 +99,12 @@ pub struct Run {
     /// answers by no table or the script gave no code.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub foreseen: Option<bool>,
+    /// The line of an approved script it was called by, a name its plugin gave.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<String>,
+    /// What that script hangs from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub of: Option<crate::event::Thing>,
 }
 
 impl Run {
@@ -123,6 +129,8 @@ impl Run {
             spoke: None,
             script_ms: None,
             foreseen: None,
+            line: None,
+            of: None,
         }
     }
 

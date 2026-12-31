@@ -23,6 +23,9 @@ pub struct Chosen {
     pub kinds: BTreeMap<String, Option<String>>,
     #[serde(default)]
     pub told: BTreeMap<String, BTreeSet<String>>,
+    /// The kinds the person answered for. Who draws any other was written down with nothing asked.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub answered: BTreeSet<String>,
 }
 
 impl Chosen {
@@ -31,6 +34,12 @@ impl Chosen {
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default()
+    }
+
+    /// Whether it draws that kind because the person said so.
+    pub fn picked(&self, kind: &str, plugin: &str) -> bool {
+        let holds = self.kinds.get(kind).and_then(Option::as_deref);
+        self.answered.contains(kind) && holds == Some(plugin)
     }
 }
 

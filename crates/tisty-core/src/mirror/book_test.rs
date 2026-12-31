@@ -11,6 +11,7 @@ fn row(at: &Path, words: &str) -> Row {
         before: Vec::new(),
         words: print,
         finish: Finish::default(),
+        came: false,
         shaped: false,
         part: None,
     }
@@ -194,6 +195,12 @@ fn a_file_or_a_piece_a_mirror_has_is_said_to_be_kept() {
     assert!(!book.keeps(&parted, text, &without(", \"y\"")));
     assert!(book.keeps(&begun, text, text));
     assert!(!book.keeps(&home.path().join("free.json"), text, "{}"));
+    let theirs = home.path().join("theirs.json");
+    book.lay(Row {
+        came: true,
+        ..row(&theirs, text)
+    });
+    assert!(!book.keeps(&theirs, text, "{}") && !book.made_there(&theirs, text, "{}"));
 }
 
 fn led(places: &[&str]) -> Grant {

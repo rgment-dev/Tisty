@@ -31,6 +31,7 @@ use tisty_plugin::manifest::Root;
 use tisty_plugin::record::{Installed, Standing};
 
 use crate::plugin_capture::Captures;
+use crate::plugin_docs::HandAt;
 use crate::plugin_journal::hand_named;
 use crate::plugin_letting;
 use crate::{Session, held};
@@ -1066,10 +1067,15 @@ fn finished(
         Planned::LinkedPropose(asked) => {
             json(&proposed::look(words.ok_or(Refused::Failed)?, asked)?)
         }
-        Planned::Process(asked) => json(&process::look(
-            words.ok_or(Refused::Failed)?.record(),
-            asked,
-        )?),
+        Planned::Process(asked) => {
+            let record = words.ok_or(Refused::Failed)?.record();
+            #[cfg(tisty_flag = "plugin_api_next")]
+            let asked = {
+                let paths = brain.ok_or(Refused::Failed)?;
+                crate::plugin_next::running::placed(asked, record, &paths.private())?
+            };
+            json(&process::look(record, asked)?)
+        }
         Planned::LinkedTogether(all) => {
             let words = words.ok_or(Refused::Failed)?;
             let files = proposed::look_together(words, all, stopped)?;
@@ -1194,7 +1200,9 @@ pub fn call_until(
     if method == Method::DocsListFolders {
         let DocsListFolders {} = tisty_plugin::calls::read(args)?;
         let given = crate::plugin_folders::Given::read(&state, &paths.private(), &paths.plugins());
-        return Ok(json(&cards::folders_given(&state, record, &given))?);
+        let me = held(session).store.device().clone();
+        let said = cards::folders_given(&state, record, &given, &me);
+        return Ok(promised::to(record, method, json(&said)?));
     }
     let planned = plan_until(&state, &paths.docs(), record, method, args, stopped);
     drop(state);
@@ -1212,7 +1220,7 @@ pub async fn plugin_call(
     call: String,
     method: String,
     args: Value,
-    hand: Option<String>,
+    hand: Option<HandAt>,
     page: Option<String>,
 ) -> Result<Value, Fault> {
     use tauri::Manager;
@@ -1238,7 +1246,7 @@ pub async fn plugin_call(
                     &app,
                     &label,
                     &record,
-                    (method, args, hand.as_deref()),
+                    (method, args, hand.as_ref()),
                     page.as_deref(),
                     &ticket,
                 )
@@ -1253,7 +1261,7 @@ pub(crate) fn answered(
     app: &tauri::AppHandle,
     label: &str,
     record: &Installed,
-    (method, args, hand): (Method, &Value, Option<&str>),
+    (method, args, hand): (Method, &Value, Option<&HandAt>),
     _page: Option<&str>,
     ticket: &Ticket,
 ) -> Result<Value, Fault> {
