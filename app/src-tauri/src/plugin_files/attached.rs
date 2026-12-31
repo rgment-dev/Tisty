@@ -149,6 +149,14 @@ impl Kept<'_> {
         move |id| now.brought(self.record, id) || self.seen(&now, id).is_ok()
     }
 
+    /// Whether it is in sight now, and may be read whole.
+    pub fn given(&self, file: &Inside) -> Result<(), Fault> {
+        self.may(CONTENT)?;
+        caught_up(self.session)?;
+        self.one(&self.now(), file)?;
+        Ok(())
+    }
+
     /// What `shape` makes of its name and its bytes, given only while it is still in sight once it is made.
     pub fn read<T>(
         &self,

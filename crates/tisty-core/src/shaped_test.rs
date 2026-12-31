@@ -296,3 +296,47 @@ fn the_words_around_a_secret_stay_and_no_two_have_the_same_mark() {
         "{read}"
     );
 }
+
+#[test]
+fn bare_values_are_those_of_data_when_there_is_nothing_to_cover() {
+    for (text, ending) in [
+        ("{\"name\":\"Ana\",\"tags\":[\"a\"],\"size\":3}", "json"),
+        ("{\"a\":1}\n\n{\"a\":2}\n", "jsonl"),
+        ("name = \"Ana\"\nsize = 3\n", "toml"),
+        ("<a x=\"1\">hi <b/></a>", "xml"),
+    ] {
+        let covered = value_of(text, &format!("a.{ending}"));
+        assert_eq!(covered.veiled, 0, "{ending}");
+        assert_eq!(bare(text, ending), Ok(covered.given), "{ending}");
+    }
+}
+
+#[test]
+fn bare_values_cover_nothing() {
+    let value = json!({ "password": "Zr7kPq2mX9", "note": TOKEN });
+    assert_eq!(bare(&value.to_string(), "json"), Ok(value));
+}
+
+#[test]
+fn what_is_no_text_of_values_is_unfit_bare_too() {
+    let deep = format!("{}{}", "<a>".repeat(200), "</a>".repeat(200));
+    for (bad, ending) in [
+        ("{", "json"),
+        ("{}\nx", "jsonl"),
+        ("=", "toml"),
+        ("<a>", "xml"),
+        (deep.as_str(), "xml"),
+        ("{}", "a.json"),
+        ("x", "txt"),
+        ("{}", ""),
+    ] {
+        assert_eq!(bare(bad, ending), Err(Unshaped::Unfit), "{ending}");
+    }
+}
+
+#[test]
+fn bare_values_past_the_most_are_too_much() {
+    let of = |zeros: usize| format!("[{}0]", "0,".repeat(zeros - 1));
+    assert!(bare(&of(MOST_VALUES - 1), "json").is_ok());
+    assert_eq!(bare(&of(MOST_VALUES), "json"), Err(Unshaped::TooMuch));
+}
