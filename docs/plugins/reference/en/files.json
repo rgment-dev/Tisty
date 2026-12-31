@@ -8,7 +8,7 @@
         "Of the files kept inside Tisty, the plugin sees those used by a document or a task it may read, and those it brought itself. One that something hidden from plugins also uses is hidden with it.",
         "Left out: links, what keeps passwords or keys, and what the operating system would ask the person about.",
         "A page brings up to 500 files. It may bring few, or none, and still have a `next`.",
-        "A file just put in a document may take a few seconds to appear.",
+        "A file just put in a document may take a few seconds to appear. The call waits while Tisty has not yet looked at what each document uses.",
         "Sizes, dates and types also come written in the person's language."
       ],
       "params": {
@@ -19,7 +19,6 @@
       },
       "errors": {
         "barred": "The operating system does not give Tisty access.",
-        "busy": "Tisty has not yet looked at what each document uses. Ask again in a few seconds.",
         "changed": "The place, or what the person lets the plugin read there, changed while it was looked at.",
         "denied": "The plugin does not have the permission the call needs.",
         "invalid": "A parameter is missing, does not exist or is not well formed.",

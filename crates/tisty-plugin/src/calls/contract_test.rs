@@ -1040,3 +1040,28 @@ fn the_contract_says_the_newest_version_tisty_serves() {
     let said = document()["info"]["version"].as_str().unwrap().to_owned();
     assert_eq!(crate::api::served(&said), Ok(crate::api::newest()));
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_call_that_only_reads_never_says_it_may_be_busy() {
+    use crate::family::{Does, door};
+    let document = document();
+    let methods = document["methods"].as_array().unwrap().iter();
+    let reads = |name: &str| {
+        door(name).is_some_and(|one| one.does == Does::Reads)
+            || crate::watching::may_be_watched(name)
+    };
+    let busy = json!({ "$ref": "#/components/errors/busy" });
+    let (mut read, mut told) = (0, Vec::new());
+    for one in methods {
+        let name = one["name"].as_str().unwrap();
+        if reads(name) {
+            read += 1;
+            if one["errors"].as_array().unwrap().contains(&busy) {
+                told.push(name);
+            }
+        }
+    }
+    assert!(read > 0);
+    assert!(told.is_empty(), "{told:?}");
+}

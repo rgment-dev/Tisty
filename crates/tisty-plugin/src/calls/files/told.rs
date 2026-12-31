@@ -113,7 +113,7 @@ impl Described for PlacesList {
 impl Described for FilesList {
     const TEXT: Text = Text {
         summary: "Lists the files of a place, a document, a task or a folder.",
-        description: "Those of a place need files.read, or files.pick when it is files chosen for once, and those kept inside Tisty need files.attached. What a link leads out to, what keeps passwords or keys and what the system asks the person about are left out. A page may come with fewer files, even none, and still have a next. A file kept inside Tisty that is also used by something the person hid from plugins, a locked document or a private one without its permission, is hidden with it. A file just put in a document takes a few seconds to be told. Sizes, dates and types come in the person's language too.",
+        description: "Those of a place need files.read, or files.pick when it is files chosen for once, and those kept inside Tisty need files.attached. What a link leads out to, what keeps passwords or keys and what the system asks the person about are left out. A page may come with fewer files, even none, and still have a next. A file kept inside Tisty that is also used by something the person hid from plugins, a locked document or a private one without its permission, is hidden with it. A file just put in a document takes a few seconds to be told, and the call waits while Tisty has not yet looked at what each document uses. Sizes, dates and types come in the person's language too.",
         result: "files",
         refusals: &[
             DENIED,
@@ -123,7 +123,6 @@ impl Described for FilesList {
             BARRED,
             STOPPED,
             SWAPPED,
-            UNLOOKED,
             (
                 Refused::Unfit,
                 "It is where a program keeps passwords or keys, or it lies outside the place by a link.",

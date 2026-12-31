@@ -18,8 +18,7 @@
         "missing": "What it names doesn't exist or is out of the plugin's reach.",
         "unfit": "That call can't be watched.",
         "too-big": "What you send passes the limit, or the whole response, with all its pages, does.",
-        "full": "There are too many watches.",
-        "busy": "It kept changing while Tisty read it, or what your plugin may read changed meanwhile. Try again in a moment."
+        "full": "There are too many watches."
       }
     },
     "live.changed": {

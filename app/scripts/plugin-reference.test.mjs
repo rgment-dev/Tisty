@@ -201,6 +201,13 @@ test("a text that changes is told as today until its version, then as the later 
   assert.throws(() => wordsAsOf({ since: "1.1.0", said: "New.", later: {} }, "1.0.0"), /needs its since and its said/);
 });
 
+test("what a version no longer declares is told until that version, then left out", () => {
+  const words = { calls: { "a.old": { errors: { busy: { until: "1.1.0", said: "Busy." }, denied: "Denied." } } } };
+  assert.deepEqual(wordsAsOf(words, "1.0.0"), { calls: { "a.old": { errors: { busy: "Busy.", denied: "Denied." } } } });
+  assert.deepEqual(wordsAsOf(words, "1.1.0"), { calls: { "a.old": { errors: { denied: "Denied." } } } });
+  assert.deepEqual([waitsFor(words, "1.0.0"), waitsFor(words, "1.1.0")], [true, false]);
+});
+
 test("a call with no wait in the rules is told as its words say, and only that one may", () => {
   const unbounded = structuredClone(rules);
   delete unbounded.calls["docs.get"].limits.timeoutMs;

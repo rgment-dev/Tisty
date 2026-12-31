@@ -18,8 +18,7 @@
         "missing": "Lo que indica no existe o está fuera del alcance del plugin.",
         "unfit": "Esa llamada no se puede observar.",
         "too-big": "Lo que envías pasa el límite, o lo pasa la respuesta completa, con todas sus páginas.",
-        "full": "Hay demasiadas observaciones.",
-        "busy": "No dejó de cambiar mientras Tisty lo leía, o cambió lo que tu plugin puede leer. Inténtalo de nuevo en un momento."
+        "full": "Hay demasiadas observaciones."
       }
     },
     "live.changed": {

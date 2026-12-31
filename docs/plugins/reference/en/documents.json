@@ -427,7 +427,10 @@
             "said": "`query` is missing or too long, `limit` is not between 1 and 50, or `in` or `every` is not valid."
           }
         },
-        "busy": "Another document search is in progress, or the plugin already ran 20 in the last 10 seconds."
+        "busy": {
+          "until": "1.1.0",
+          "said": "Another document search is in progress, or the plugin already ran 20 in the last 10 seconds."
+        }
       }
     },
     "docs.listBlocks": {
@@ -446,7 +449,10 @@
         "denied": "`ui.blocks` or the permission to read documents is missing.",
         "missing": "The language does not belong to the plugin.",
         "invalid": "`language` is empty or is not text.",
-        "busy": "Another call to this method is in progress, or the plugin already made 20 in the last 10 seconds."
+        "busy": {
+          "until": "1.1.0",
+          "said": "Another call to this method is in progress, or the plugin already made 20 in the last 10 seconds."
+        }
       }
     },
     "linked.ask": {
