@@ -1,15 +1,9 @@
-use std::path::{Path, PathBuf};
-
 use tisty_plugin::bridge::{Fits, LINKED, Method, holds, missing, still};
+use tisty_plugin::calls::Refused;
 pub use tisty_plugin::calls::{Ask, By, Lacks};
 use tisty_plugin::record::Installed;
-use tisty_plugin::targets::{self, Bases};
 
-use super::linked::with_bases_here;
-use super::{Refused, files};
-use crate::Session;
 use crate::platform::{Current, Distros};
-use crate::plugins::kept::os_folders::{Doors, FolderKept, kept, reached};
 use crate::wiring::places::Os;
 
 pub fn person(record: &Installed, method: Method) -> Option<Lacks> {
@@ -77,81 +71,9 @@ pub fn taken_back(now: Option<&Installed>, method: Method) -> Refused {
     }
 }
 
-pub fn named(
-    record: &Installed,
-    path: Option<&str>,
-    bases: &Bases<'_>,
-) -> Result<Vec<String>, Refused> {
-    let Some(said) = path else {
-        return Ok(record.linked.clone());
-    };
-    if record.linked.iter().any(|one| one == said) {
-        return Ok(vec![said.to_owned()]);
-    }
-    let (_, at) = targets::unspelled(said, bases).ok_or(Refused::Invalid)?;
-    match targets::allows(&record.linked, &at, bases) {
-        true => Ok(vec![said.to_owned()]),
-        false => Err(Refused::Unapproved),
-    }
-}
-
-pub fn folders_of(session: &Session) -> (PathBuf, Option<PathBuf>) {
-    (session.paths.private(), session.shared_now())
-}
-
-pub fn knocked(private: &Path, patterns: &[String]) {
-    with_bases_here(|bases| {
-        let places = targets::starts(patterns, bases);
-        Doors::here(private).knock(bases.home, places.into_iter().map(|(_, at)| at));
-    });
-}
-
-pub fn folders_kept(
-    (private, shared): (&Path, Option<&Path>),
-    record: &Installed,
-    method: Option<&str>,
-    path: Option<&str>,
-) -> Result<Vec<FolderKept>, Refused> {
-    if method.and_then(Method::named) == Some(Method::LinksGetPreview) {
-        let shut = files::shared_shut(private, shared).zip(shared);
-        return Ok(shut
-            .map(|(lacks, at)| FolderKept {
-                folder: at.to_string_lossy().into_owned(),
-                ask: Some(lacks.ask),
-            })
-            .into_iter()
-            .collect());
-    }
-    with_bases_here(|bases| {
-        let names = named(record, path, bases)?;
-        Ok(kept(&names, &Doors::here(private), bases))
-    })
-}
-
-pub fn standing(
-    record: &Installed,
-    method: Method,
-    path: Option<&str>,
-    doors: &Doors,
-    bases: &Bases<'_>,
-) -> Result<Option<Lacks>, Refused> {
-    if let Some(lacks) = nowhere(method).or_else(|| person(record, method)) {
-        return Ok(Some(lacks));
-    }
-    if !method.permission().starts_with("linked.") {
-        return Ok(None);
-    }
-    let names = named(record, path, bases)?;
-    let all: Vec<Option<Lacks>> = reached(&names, doors, bases)
-        .iter()
-        .map(|at| doors.lacking(bases.home, at))
-        .collect();
-    Ok(match all.contains(&None) {
-        true => None,
-        false => all.into_iter().flatten().min_by_key(|one| one.ask),
-    })
-}
-
 #[cfg(test)]
-#[path = "plugin_bridge_lacks_test.rs"]
+#[path = "lacks_testing.rs"]
+pub mod testing;
+#[cfg(test)]
+#[path = "lacks_test.rs"]
 mod tests;
