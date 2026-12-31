@@ -11,7 +11,8 @@ import {
   type SettingValue,
 } from "../api/plugins";
 import { fill, t } from "../locales";
-import { offered, official } from "../plugins/host";
+import { offered } from "../plugins/kept/offered";
+import { official } from "../plugins/kept/opened";
 import { queued } from "../saving";
 import PluginSecret from "./PluginSecret";
 import { Group, Knob } from "./Rows";

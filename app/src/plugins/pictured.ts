@@ -1,4 +1,4 @@
-import { BridgeRefusal } from "./bridge";
+import { BridgeRefusal } from "./kept/refusal";
 import type { FileRead } from "./next/types";
 
 // The two kinds Rust cannot draw come as the file itself, which no plugin may get: only what is drawn of it here.

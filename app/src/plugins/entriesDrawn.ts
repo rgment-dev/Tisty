@@ -7,7 +7,7 @@ import { darkNow } from "../ui/theming";
 import { languageOf } from "./blocks";
 import { entriesCarded } from "./entriesCarded";
 import { glanceTicket } from "./glanceTickets";
-import { openPlugins } from "./host";
+import { openPlugins } from "./kept/opened";
 import { lentAnywhere, lentIn } from "./lending";
 import type { TextDrawn } from "./next/types";
 import { blockPictures, pages, pictureKey, WEB_ACROSS } from "./pictures";

@@ -17,7 +17,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 import { adopt, fill, t } from "../locales";
-import { setOpen, setRunner } from "../plugins/host";
+import { setOpen, setRunner } from "../plugins/kept/opened";
 import { sheetChoices } from "../plugins/pluginChoices";
 import { chooseSheet, FOLDER, holderOf, seeWays, useSheetWays } from "../plugins/sheets";
 import PluginSheets, { PluginSheetAsk } from "../ui/PluginSheets";

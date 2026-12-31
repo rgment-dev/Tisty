@@ -17,7 +17,7 @@ import {
   pluginsOpen,
   pluginWorked,
 } from "../api/plugins";
-import { type Bridge, BridgeRefusal } from "../plugins/bridge";
+import type { Bridge } from "../plugins/door/bridge";
 import {
   counted,
   failed,
@@ -28,7 +28,8 @@ import {
   watched,
   worked,
 } from "../plugins/health";
-import { openPlugins, setOpen } from "../plugins/host";
+import { openPlugins, setOpen } from "../plugins/kept/opened";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import { tellWent, useAllWent } from "../plugins/went";
 
 const plugin = (id: string): OpenPlugin => ({

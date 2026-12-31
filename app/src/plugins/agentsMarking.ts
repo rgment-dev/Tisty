@@ -1,8 +1,8 @@
 import { AGENTS_CHANGED } from "../agentsSync";
 import type { OpenPlugin } from "../api/pluginOpened";
-import type { Methods } from "./bridge";
+import { called } from "./door/methods";
 import { type Hand, handless } from "./gesture";
-import { called } from "./methods";
+import type { Methods } from "./kept/method";
 
 export const MARK_METHOD = "agents.setMeterMark";
 

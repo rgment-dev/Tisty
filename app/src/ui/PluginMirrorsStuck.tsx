@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { onTold } from "../api/events";
 import { type MirrorsStuck, pluginMirrorsStuck } from "../api/pluginMirrors";
 import { fill, t } from "../locales";
-import { useHosted } from "../plugins/host";
+import { useHosted } from "../plugins/kept/opened";
 import { Note } from "./RowNotes";
 
 const WHY = {

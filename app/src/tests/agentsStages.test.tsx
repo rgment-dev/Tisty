@@ -17,7 +17,7 @@ import type { Filed, Folded, Papers, Snapshot } from "../core";
 import { deskOf } from "../desk";
 import { AGENTS, hide, isHidden, showAll } from "../hiding";
 import { adopt } from "../locales";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { foundSaid } from "../ui/AgentsFound";
 import { agentsPaint } from "../ui/AgentsMark";
 import Folder from "../ui/Folder";

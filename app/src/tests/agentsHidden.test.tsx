@@ -5,7 +5,7 @@ import type { AgentsLook, AgentsState } from "../agentsSync";
 import type { Folded, Papers } from "../core";
 import { AGENTS, BRAINSTORM, DIARY, hide, isHidden, showAll } from "../hiding";
 import { adopt } from "../locales";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { rowsOf } from "../plugins/rows";
 import HiddenFolders, { hiddenRows } from "../ui/HiddenFolders";
 import { ideasOpen, openCarriers } from "./carriedOpen";

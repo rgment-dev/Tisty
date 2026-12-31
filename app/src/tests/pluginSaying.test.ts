@@ -1,8 +1,9 @@
 import type { Refusal } from "tisty-api";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { adopt, fill, t } from "../locales";
-import { type Method, openBridge } from "../plugins/bridge";
-import { refusalOf, refused } from "../plugins/methods";
+import { openBridge } from "../plugins/door/bridge";
+import type { Method } from "../plugins/kept/method";
+import { refusalOf, refused } from "../plugins/kept/refusal";
 import { nameless, notWritten, wordsOf } from "../plugins/saying";
 
 const EVERY = [

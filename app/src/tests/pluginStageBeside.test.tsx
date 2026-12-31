@@ -49,7 +49,7 @@ vi.mock("../api/plugins", () => ({
 }));
 vi.mock("../api/pluginKeeping", () => ({ pluginConfigure: vi.fn() }));
 
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { VIEW_CHANGED } from "../plugins/nearTold";
 import PluginStage from "../plugins/PluginStage";
 

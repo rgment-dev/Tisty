@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { PLUGIN_API_NEXT } from "../featureFlags";
-import { BridgeRefusal, CALL_TIMEOUT_MS } from "../plugins/bridge";
-import { reads, refused, writes } from "../plugins/methods";
+import { CALL_TIMEOUT_MS } from "../plugins/door/bridge";
+import { reads } from "../plugins/door/methods";
+import { writes } from "../plugins/kept/methodPermissions";
+import { BridgeRefusal, refused } from "../plugins/kept/refusal";
 import { askedOf } from "../plugins/opening";
 import { NUMBERS } from "../plugins/served";
 import { above } from "./above";

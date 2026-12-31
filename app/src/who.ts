@@ -1,5 +1,5 @@
 import { fill, t } from "./locales";
-import { openPlugins } from "./plugins/host";
+import { openPlugins } from "./plugins/kept/opened";
 
 export type Known = {
   tag?: string;

@@ -5,7 +5,7 @@ import App from "../App";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Snapshot } from "../core";
 import { t } from "../locales";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { OPENS_WITHIN_MS } from "../plugins/PluginStage";
 import { tellWent } from "../plugins/went";
 import { QUIET_WAIT_MS } from "../plugins/whereabouts";

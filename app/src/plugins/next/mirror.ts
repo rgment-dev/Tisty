@@ -8,9 +8,10 @@ import {
 } from "../../api/pluginMirrors";
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { type Asked, askPerson, oneAtATime } from "../asking";
-import { BridgeRefusal, type Waiting } from "../bridge";
+import { called } from "../door/methods";
 import { type Hand, handless } from "../gesture";
-import { called } from "../methods";
+import type { Waiting } from "../kept/method";
+import { BridgeRefusal } from "../kept/refusal";
 import { saidEnough, saidNo, saidYes } from "../noes";
 import { DOORS } from "../served";
 import type { Family } from "./family";

@@ -6,7 +6,7 @@ import type { Filed, Folded, Papers } from "../core";
 import { folderChoices, type Hands, hereChoices } from "../docMenus";
 import { showAll } from "../hiding";
 import { adopt } from "../locales";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { readTrees } from "../plugins/trees";
 import { readWaiting } from "../plugins/waiting";
 import { painted } from "../ui/Hue";

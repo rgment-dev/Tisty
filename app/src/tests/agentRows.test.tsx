@@ -10,7 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentRow } from "../agentsSync";
 import type { Filed, Folded, Papers } from "../core";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { readTrees } from "../plugins/trees";
 import { inSkill, UNREAD_ROWS, useAgentRows } from "../ui/agentRows";
 import Tree from "../ui/Tree";

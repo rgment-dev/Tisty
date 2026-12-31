@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import { onTold } from "../../api/events";
 import { type PluginShape, pluginShaped, type ShapeEnded } from "../../api/pluginShapes";
-import { BridgeRefusal } from "../bridge";
 import { notKept } from "../captures";
+import { BridgeRefusal } from "../kept/refusal";
 import { STARTS_WITHIN_MS } from "../starting";
 import { tended } from "../tended";
 import { onPage, type Pages } from "./telling";

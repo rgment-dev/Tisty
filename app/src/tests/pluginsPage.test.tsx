@@ -5,8 +5,8 @@ import type { Asked, Listed, Looked, Row, Shelved } from "../api/pluginKeeping";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { adopt, fill, t } from "../locales";
 import { held } from "../plugins/health";
-import { openPlugins, setOpen } from "../plugins/host";
 import { canOf, refusedAs } from "../plugins/keeping";
+import { openPlugins, setOpen } from "../plugins/kept/opened";
 import { asksSure } from "../sure";
 import Plugins from "../ui/Plugins";
 

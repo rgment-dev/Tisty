@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Kept } from "../api/pluginKeeping";
 import type { Filed, Folded } from "../core";
 import { fill, t } from "../locales";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import Folder from "../ui/Folder";
 import { keeperPlugin } from "./agentsHosted";
 import { askedFor, keptStopped } from "./carriedOpen";

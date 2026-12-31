@@ -8,8 +8,8 @@ vi.mock("../api/plugins", () => ({
 }));
 
 import { pluginCall, pluginCancel } from "../api/plugins";
-import { PAGE_GONE } from "../plugins/bridge";
 import { handOf } from "../plugins/gesture";
+import { PAGE_GONE } from "../plugins/kept/method";
 import { DEVICE_RECORD, device } from "../plugins/next/device";
 import type { Settled } from "../plugins/next/types";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/noes";

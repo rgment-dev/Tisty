@@ -41,7 +41,7 @@ vi.mock("../plugins/frame", async (original) => ({
 }));
 
 import { pluginBlocks, pluginBlocksAgain } from "../plugins/blocks";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import {
   ANSWERS_WITHIN_MS,
   LENDING_CHANGED,

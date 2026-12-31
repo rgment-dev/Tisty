@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { type Asked, type Kept, pluginKept, pluginsListed } from "../api/pluginKeeping";
 import type { FolderPlace } from "./folders";
-import { MERMAID, openPlugins, useHosted } from "./host";
 import { shutFor } from "./keeping";
+import { MERMAID } from "./kept/offered";
+import { openPlugins, useHosted } from "./kept/opened";
 
 /** What nobody open draws: the documents of a type, a folder of Tisty's own, or the blocks of a diagram. */
 export type Undrawn = { readonly kind: string } | { readonly folder: FolderPlace } | "diagrams";

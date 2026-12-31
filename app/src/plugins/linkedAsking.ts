@@ -1,9 +1,10 @@
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginLinkedApprove } from "../api/plugins";
 import { askPerson, oneAtATime, reached, type Target } from "./asking";
-import type { Methods, Waiting } from "./bridge";
+import { called, checks } from "./door/methods";
 import { type Hand, handless } from "./gesture";
-import { called, checks, LINKED, linkedOf } from "./methods";
+import type { Methods, Waiting } from "./kept/method";
+import { LINKED, linkedOf } from "./kept/methodPermissions";
 
 export const ASK_METHOD = "linked.ask";
 

@@ -1,7 +1,7 @@
 import { t } from "../locales";
 import type { Word } from "../ui/Card";
 import { Line, off } from "../ui/Rows";
-import { useHosted } from "./host";
+import { useHosted } from "./kept/opened";
 import { chooseTheme, themedOf, useThemeChosen } from "./theming";
 
 // Shown only while an open plugin brings colours: Tisty's own stay unless the person picks one here.

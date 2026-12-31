@@ -28,9 +28,10 @@ vi.mock("../plugins/next/files", () => ({
   }),
 }));
 
-import { openBridge } from "../plugins/bridge";
+import { openBridge } from "../plugins/door/bridge";
+import { reads } from "../plugins/door/methods";
 import { commanded, type Hand, handOf, oneGesture } from "../plugins/gesture";
-import { reads, writes } from "../plugins/methods";
+import { writes } from "../plugins/kept/methodPermissions";
 import { nextMethods } from "../plugins/next";
 
 const plugin = { id: "acme", name: "Acme", granted: [], hears: [] } as unknown as OpenPlugin;

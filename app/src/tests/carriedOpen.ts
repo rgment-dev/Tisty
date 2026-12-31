@@ -1,7 +1,7 @@
 import type { PluginRow } from "tisty-api";
 import type { Asked, Kept, Row } from "../api/pluginKeeping";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { setRows } from "../plugins/rows";
 import { diagramsOpen } from "./diagramsOpen";
 

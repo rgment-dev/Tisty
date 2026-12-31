@@ -7,8 +7,8 @@ vi.mock("../api/plugins", () => ({
   pluginCancel: ipc.cancel,
 }));
 
-import { openBridge } from "../plugins/bridge";
-import { reads } from "../plugins/methods";
+import { openBridge } from "../plugins/door/bridge";
+import { reads } from "../plugins/door/methods";
 
 const GRANTED = ["tasks.read", "docs.write", "tasks.write", "store.own"];
 

@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { adopt, fill, t } from "../locales";
-import { setOpen } from "../plugins/host";
 import { refusedAs } from "../plugins/keeping";
+import { setOpen } from "../plugins/kept/opened";
 import Plugins from "../ui/Plugins";
 
 const ipc = vi.hoisted(() => ({

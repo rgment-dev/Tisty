@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Filed } from "../core";
-import { spokenAs } from "../plugins/host";
+import { spokenAs } from "../plugins/kept/offered";
 import { rowsOf } from "../plugins/rows";
 import { gatheredIn, mainsOf } from "../plugins/typed";
 

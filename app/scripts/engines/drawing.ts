@@ -4,7 +4,7 @@ const { platform } = await import("tisty-platform");
 // The page of the plugin is served with the bench, before anything of the window asks where plugins live.
 Object.assign(platform.abilities, { schemeOrigin: () => `${location.origin}/plugin` });
 
-const { setOpen } = await import("/src/plugins/host.ts");
+const { setOpen } = await import("/src/plugins/kept/opened.ts");
 
 /** Who draws the diagrams of a page: a plugin, as Diagrams does; Tisty, only on its guide; or nobody, and they are code. */
 export type Draws = "plugin" | "tisty" | "nobody";

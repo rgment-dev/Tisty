@@ -5,8 +5,9 @@ import type { BlockShowing } from "../api/app";
 import { t } from "../locales";
 import BlockWindow, { linesBetween } from "../plugins/BlockWindow";
 import { pluginBlocks } from "../plugins/blocks";
-import { type Bridge, BridgeRefusal, CALL_TIMEOUT_MS } from "../plugins/bridge";
+import { type Bridge, CALL_TIMEOUT_MS } from "../plugins/door/bridge";
 import { held } from "../plugins/health";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import { NUMBERS } from "../plugins/served";
 import { letUnlandedGo, useUnlanded } from "../plugins/unlanded";
 import {

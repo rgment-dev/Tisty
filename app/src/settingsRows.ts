@@ -5,7 +5,7 @@ import { t } from "./locales";
 import { agentsWork } from "./plugins/agentsWork";
 import { anyShortcut } from "./plugins/captures";
 import { anyFolderWay } from "./plugins/folderWays";
-import { openPlugins } from "./plugins/host";
+import { openPlugins } from "./plugins/kept/opened";
 import type { Section } from "./plugins/opening";
 import { anySheetWay } from "./plugins/sheets";
 import { GROUPS, pageOf } from "./settingsPages";

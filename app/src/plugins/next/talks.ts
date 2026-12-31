@@ -1,7 +1,7 @@
 import { t, type Word } from "../../locales";
-import type { Method } from "../bridge";
+import { called } from "../door/methods";
 import { handless } from "../gesture";
-import { called } from "../methods";
+import type { Method } from "../kept/method";
 import type { Family } from "./family";
 import { passing } from "./passing";
 

@@ -26,7 +26,7 @@ vi.mock("../plugins/frame", async (real) => ({
   },
 }));
 
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import PluginShut from "../plugins/PluginShut";
 import PluginStage from "../plugins/PluginStage";
 import { dismissShut } from "../plugins/shut";

@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { adopt, fill, t } from "../locales";
 
 const run = vi.hoisted(() => vi.fn());
-vi.mock("../plugins/host", async (real) => ({
-  ...(await real<typeof import("../plugins/host")>()),
+vi.mock("../plugins/kept/opened", async (real) => ({
+  ...(await real<typeof import("../plugins/kept/opened")>()),
   runCommand: run,
 }));
 
-import { BridgeRefusal } from "../plugins/bridge";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import {
   answeredLacking,
   dropsLacking,

@@ -17,7 +17,7 @@ import type { PlaceOffer, PlacesShown } from "../api/pluginPlaces";
 import type { ScriptShown } from "../api/pluginScripts";
 import type { RunWorks, WhichPermission } from "../api/plugins";
 import type { CallShown, ReviewShown } from "../api/reviews";
-import { BridgeRefusal } from "./bridge";
+import { BridgeRefusal } from "./kept/refusal";
 import type { ReviewLeaning } from "./next/types";
 
 // One file or folder outside Tisty a plugin asks for: the name its manifest gives it, and where that is on this computer.

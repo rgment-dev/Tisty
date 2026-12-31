@@ -12,7 +12,7 @@ import { useDeskActs } from "../desk";
 import { t } from "../locales";
 import { useCardFell } from "../plugins/around";
 import { drawsProposal, useCardHere } from "../plugins/cards";
-import { useHosted } from "../plugins/host";
+import { useHosted } from "../plugins/kept/opened";
 import { saidPlainly } from "../refusal";
 import { changeTrouble } from "./AskingParts";
 import ChangeWindow, { proposedBy } from "./ChangeWindow";

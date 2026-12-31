@@ -1,7 +1,5 @@
-import { useSyncExternalStore } from "react";
 import type {
   BarPlace,
-  CommandRunArgs,
   PluginBarItem,
   PluginBlock,
   PluginChoice,
@@ -9,19 +7,10 @@ import type {
   PluginTreeWords,
   PluginView,
 } from "tisty-api";
-import type { Contributes, OpenPlugin, PluginCreate } from "../api/pluginOpened";
-import { chainOf, onTongue } from "../locales";
-import type { Grants } from "./bridge";
-import { ticketsKept } from "./glanceTickets";
-import { pressedAnew } from "./noes";
-
-export const COMMAND_METHOD = "command.run";
+import type { Contributes, OpenPlugin, PluginCreate } from "../../api/pluginOpened";
+import { chainOf } from "../../locales";
 
 const NOTHING: Contributes = { commands: [], views: [], bars: [], blocks: [], settings: [] };
-
-/** Whether Tisty itself answers for it, by where it came from and never by its name. */
-export const official = ({ provenance }: OpenPlugin): boolean =>
-  provenance === "reviewedToChangeTisty";
 
 // A ui permission the person did not grant turns its kind off, whatever the manifest says.
 export function offered(plugin: OpenPlugin): Contributes {
@@ -157,9 +146,6 @@ export function spokenAs(plugin: OpenPlugin, chain: readonly string[] = chainOf(
   };
 }
 
-export const grantsOf = (plugin: OpenPlugin): Grants =>
-  new Map(plugin.granted.map((permission) => [permission, { permission }]));
-
 export interface Shown<T> {
   readonly plugin: OpenPlugin;
   readonly item: T;
@@ -215,57 +201,3 @@ export const viewOf = (
   view: string | undefined,
 ): Shown<PluginView> | undefined =>
   viewsOf(plugins).find((one) => one.plugin.id === plugin && one.item.id === view);
-
-type Runner = (plugin: string, asked: CommandRunArgs) => Promise<unknown>;
-
-export interface Hosted {
-  readonly plugins: readonly OpenPlugin[];
-  readonly loaded: boolean;
-}
-
-let hosted: Hosted = { plugins: [], loaded: false };
-let opened: readonly OpenPlugin[] | null = null;
-let runner: Runner | null = null;
-const listeners = new Set<() => void>();
-
-const told = () => {
-  hosted = { plugins: (opened ?? []).map((one) => spokenAs(one)), loaded: opened !== null };
-  for (const one of listeners) one();
-};
-
-export function setOpen(plugins: readonly OpenPlugin[] | null) {
-  opened = plugins;
-  ticketsKept(new Set(plugins?.map(({ id }) => id)));
-  told();
-}
-
-// A change of language says the plugins again in it, as everything else in the window does.
-onTongue(() => {
-  if (opened !== null) told();
-});
-
-export function setRunner(next: Runner | null) {
-  runner = next;
-}
-
-export const openPlugins = (): readonly OpenPlugin[] => hosted.plugins;
-
-export const hostedNow = (): Hosted => hosted;
-
-export function useHosted(): Hosted {
-  return useSyncExternalStore(
-    (changed) => {
-      listeners.add(changed);
-      return () => listeners.delete(changed);
-    },
-    hostedNow,
-    hostedNow,
-  );
-}
-
-/** What Tisty's own buttons run: nothing a plugin draws comes through here. */
-export function runCommand(plugin: string, asked: CommandRunArgs): Promise<unknown> {
-  if (!runner) return Promise.reject(new Error("no plugin host"));
-  pressedAnew(plugin);
-  return runner(plugin, asked);
-}

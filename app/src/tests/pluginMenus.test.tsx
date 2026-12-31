@@ -5,8 +5,8 @@ import { AGENTS_ICON, AGENTS_NAME, type AgentsAt, type AgentsState, agentsAt } f
 import type { Contributes, OpenPlugin } from "../api/pluginOpened";
 import type { ItemNow, Seen } from "../api/plugins";
 import type { Folded } from "../core";
-import { setOpen, setRunner } from "../plugins/host";
 import { countSaid, forgetItems, readItems, shownViewsOf } from "../plugins/items";
+import { setOpen, setRunner } from "../plugins/kept/opened";
 import { barChoices, dropWaiting, viewChoices, withBars } from "../plugins/pluginChoices";
 import SidePluginViews from "../plugins/SidePluginViews";
 import { SEEN_WITHIN_MS } from "../plugins/soon";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { argued } from "../plugins/argued";
-import { BridgeRefusal } from "../plugins/bridge";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 
 describe("argued", () => {
   it("reads no arguments as an empty object, whether none or null", () => {

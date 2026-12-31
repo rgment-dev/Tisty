@@ -2,7 +2,8 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { PluginTree } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { type Apart, pluginTrees, type TreeStanding } from "../api/pluginTrees";
-import { offered, useHosted } from "./host";
+import { offered } from "./kept/offered";
+import { useHosted } from "./kept/opened";
 import { commandSaid } from "./pluginChoices";
 import { AGENTS_AT, type FolderPlace } from "./stands";
 

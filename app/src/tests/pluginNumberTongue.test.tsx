@@ -48,8 +48,8 @@ vi.mock("../plugins/frame", async (original) => {
 });
 
 import { pluginItemsUnlabel } from "../api/plugins";
-import { setOpen } from "../plugins/host";
 import { itemOf } from "../plugins/items";
+import { setOpen } from "../plugins/kept/opened";
 import { IDLE_MS } from "../plugins/onDemand";
 import PluginHost from "../plugins/PluginHost";
 

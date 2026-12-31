@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { LeftOff, OpenPlugin } from "../api/pluginOpened";
-import type { Grant } from "./bridge";
 import { ownPlace } from "./homes";
+import type { Grant } from "./kept/grants";
 import { tellsChange } from "./lacking";
 
 const count = (all: readonly string[]) => {

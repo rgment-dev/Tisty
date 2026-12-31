@@ -47,7 +47,7 @@ import {
   useGivenPage,
 } from "../plugins/folders";
 import { seeFolderWays } from "../plugins/folderWays";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 
 const plugin = (id: string, root = "chosen"): OpenPlugin =>
   ({

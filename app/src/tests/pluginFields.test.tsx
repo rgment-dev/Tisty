@@ -17,8 +17,8 @@ vi.mock("../plugins/served", async (real) => ({
 
 import { pluginAgentsWrite, pluginCall, pluginDocsShown } from "../api/plugins";
 import { fill, t } from "../locales";
+import { reads } from "../plugins/door/methods";
 import { handOf, oneGesture } from "../plugins/gesture";
-import { reads } from "../plugins/methods";
 import { nextMethods } from "../plugins/next";
 import { forgetNoes } from "../plugins/noes";
 import PluginAsking from "../ui/PluginAsking";

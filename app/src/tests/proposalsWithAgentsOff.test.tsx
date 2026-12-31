@@ -5,7 +5,7 @@ import type { Filed } from "../core";
 import { fill, t } from "../locales";
 import { tellAgentsWork } from "../plugins/agentsWork";
 import { cardFell } from "../plugins/around";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { tellWent } from "../plugins/went";
 import Docs from "../ui/Docs";
 import { SETTLES_MS } from "../ui/settled";

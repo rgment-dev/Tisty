@@ -4,7 +4,7 @@ import { AGENTS_ICON, AGENTS_NAME } from "../agentsSync";
 import type { Filed, Folded, Papers } from "../core";
 import { showAll } from "../hiding";
 import { adopt } from "../locales";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import Tree from "../ui/Tree";
 
 const ipc = vi.hoisted(() => ({ rows: [] as unknown[] }));

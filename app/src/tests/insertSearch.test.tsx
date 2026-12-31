@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { adopt } from "../locales";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { insertChoices } from "../ui/InsertMenu";
 import Menu from "../ui/Menu";
 import { openDiagrams } from "./carriedOpen";

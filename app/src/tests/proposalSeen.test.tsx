@@ -4,7 +4,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import type { Filed } from "../core";
 import { t } from "../locales";
 import { tellAgentsWork } from "../plugins/agentsWork";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { tellWent } from "../plugins/went";
 import Docs from "../ui/Docs";
 import { SETTLES_MS } from "../ui/settled";

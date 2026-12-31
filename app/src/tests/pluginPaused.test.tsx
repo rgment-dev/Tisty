@@ -3,8 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Card, Listed, PausedUpdate, Row } from "../api/pluginKeeping";
 import { adopt, fill, t } from "../locales";
-import { setOpen } from "../plugins/host";
 import { refusedAs } from "../plugins/keeping";
+import { setOpen } from "../plugins/kept/opened";
 import Plugins from "../ui/Plugins";
 
 const ipc = vi.hoisted(() => ({

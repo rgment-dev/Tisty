@@ -18,7 +18,7 @@ import { t } from "../locales";
 import { IMPORT_METHOD, importsAgents } from "../plugins/agentsImporting";
 import { writesAgents } from "../plugins/agentsProposing";
 import { oneGesture } from "../plugins/gesture";
-import { runCommand, setRunner } from "../plugins/host";
+import { runCommand, setRunner } from "../plugins/kept/opened";
 import { KEEP_METHOD, PROPOSE_METHOD, proposes } from "../plugins/linkedProposing";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/noes";
 import { RUN_METHOD, runs, TRY_METHOD } from "../plugins/processAsking";

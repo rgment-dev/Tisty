@@ -1,7 +1,7 @@
 import { serve } from "../inUse";
 import { pictured } from "../previews";
-import type { Methods } from "./bridge";
 import type { Gesture } from "./gesture";
+import type { Methods } from "./kept/method";
 
 const PREVIEW = "links.getPreview";
 

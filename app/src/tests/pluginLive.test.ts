@@ -28,7 +28,8 @@ vi.mock("../api/events", () => ({
   },
 }));
 
-import { BridgeRefusal, type Methods } from "../plugins/bridge";
+import type { Methods } from "../plugins/kept/method";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import { groupsDrawn, setGroups } from "../plugins/linksSeen";
 import { MOST_WATCHED, watches } from "../plugins/next/live";
 import { unsettled } from "../saving";

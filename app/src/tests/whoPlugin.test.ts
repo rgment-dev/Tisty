@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { byAnother, clientNamed, hostedOn, knowAgents, signedBy, wroteWhere } from "../who";
 
 const kanban = {

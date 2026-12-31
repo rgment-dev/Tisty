@@ -4,8 +4,8 @@ import { pluginsResume } from "../api/pluginStart";
 import { t } from "../locales";
 import { CornerNote, noteTitle, noteWhy } from "../ui/CornerStack";
 import { reopened } from "./health";
-import { useHosted } from "./host";
 import { safeWhy, troubleOf } from "./keeping";
+import { useHosted } from "./kept/opened";
 
 const heldIn = ({ safe, plugins }: Listed): Listed["safe"] =>
   safe?.all && plugins.some((one) => one.standing === "safe" && !one.turnedOff) ? safe : null;

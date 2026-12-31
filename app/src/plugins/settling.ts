@@ -1,5 +1,5 @@
-import type { Method, Methods } from "./bridge";
-import { READS } from "./methods";
+import type { Method, Methods } from "./kept/method";
+import { READS } from "./kept/methodPermissions";
 
 // A page that asks for one thing after another is still opening between them.
 export const SETTLES_AFTER_MS = 120;

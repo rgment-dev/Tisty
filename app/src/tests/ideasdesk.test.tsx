@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import type { Snapshot } from "../core";
 import { t } from "../locales";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { diaryOpen, ideasOpen } from "./carriedOpen";
 
 Object.defineProperty(window, "innerWidth", { configurable: true, value: 1440 });

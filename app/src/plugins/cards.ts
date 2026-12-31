@@ -4,7 +4,8 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { stored } from "../stored";
 import { cardFell } from "./around";
 import { useFolderWays } from "./folderWays";
-import { offered, official, useHosted } from "./host";
+import { offered } from "./kept/offered";
+import { official, useHosted } from "./kept/opened";
 import { FOLDER, useSheetWays, useWaysRead } from "./sheets";
 import { CHOSEN, isOf, OF_TYPE, type Stands } from "./stands";
 

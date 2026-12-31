@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Kept, Row } from "../api/pluginKeeping";
 import { type Desk, DeskProvider } from "../desk";
 import { fill, perCount, t } from "../locales";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import type { Undrawn } from "../plugins/missing";
 import PausedMark from "../plugins/PausedMark";
 import PluginsWaiting from "../plugins/PluginsWaiting";

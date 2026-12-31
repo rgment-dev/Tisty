@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { kindName } from "../diagrams";
 import { t } from "../locales";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import Picking from "../ui/Picking";
 import { diagramsOpen } from "./diagramsOpen";
 

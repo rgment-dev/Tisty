@@ -53,7 +53,7 @@ vi.mock("../plugins/frame", () => ({
 }));
 
 import { forgetPictures } from "../plugins/gallery";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { DWELLS_MS } from "../plugins/pictureBlock";
 import Earlier from "../ui/Earlier";
 import EarlierCompared from "../ui/EarlierCompared";

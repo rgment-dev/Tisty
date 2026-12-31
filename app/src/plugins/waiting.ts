@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { type Kept, pluginKept, pluginsListed, pluginsPaused } from "../api/pluginKeeping";
-import { openPlugins } from "./host";
 import { letBe, shutFor } from "./keeping";
+import { openPlugins } from "./kept/opened";
 import { drew, type Undrawn } from "./missing";
 
 const TOLD = "tisty.pluginsWaitingTold";

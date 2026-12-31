@@ -1,5 +1,5 @@
 import type { OpenPlugin } from "../api/pluginOpened";
-import { createsOf, isDiagram, isMermaid } from "./host";
+import { createsOf, isDiagram, isMermaid } from "./kept/offered";
 
 let guides: ReadonlySet<string> = new Set();
 

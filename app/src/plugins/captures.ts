@@ -3,8 +3,8 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginCaptureWritten } from "../api/plugins";
 import { chainOf } from "../locales";
 import { stored } from "../stored";
-import { BridgeRefusal } from "./bridge";
-import { offered } from "./host";
+import { offered } from "./kept/offered";
+import { BridgeRefusal } from "./kept/refusal";
 
 export const CAPTURE_METHOD = "capture.keep";
 

@@ -29,7 +29,7 @@ vi.mock("../plugins/frame", async (original) => {
   };
 });
 
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import PluginHost from "../plugins/PluginHost";
 import ThemePicker from "../plugins/ThemePicker";
 import { chooseTheme, themeChosen, themeCss, themedOf, wearTheme } from "../plugins/theming";

@@ -3,9 +3,9 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginSees } from "../api/plugins";
 import { type Drafted, type DraftWhom, draftApprove, draftDiscard } from "../draftSettling";
 import { askPerson, oneAtATime } from "./asking";
-import type { Methods, Waiting } from "./bridge";
+import { called } from "./door/methods";
 import { type Hand, handless } from "./gesture";
-import { called } from "./methods";
+import type { Methods, Waiting } from "./kept/method";
 import { saidEnough, saidNo, saidYes } from "./noes";
 
 export const DRAFT_METHOD = "agents.resolveDraft";

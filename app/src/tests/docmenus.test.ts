@@ -4,7 +4,7 @@ import { docChoices, folderChoices, type Hands, hereChoices, stageFor } from "..
 import { AGENTS, hide, isHidden, showAll } from "../hiding";
 import { fill, t } from "../locales";
 import { placesRules, type Ruling } from "../places";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { asksSure } from "../sure";
 import { TRASH_OPEN } from "../trashing";
 import type { Choice } from "../ui/Menu";

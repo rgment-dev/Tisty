@@ -7,7 +7,7 @@ import { useKnocking } from "../knocking";
 import type { KnownAgents } from "../knownAgents";
 import { t } from "../locales";
 import type { FolderPlace } from "../plugins/folders";
-import type { Shown } from "../plugins/host";
+import type { Shown } from "../plugins/kept/offered";
 import type { TypeRow } from "../plugins/rows";
 import SidePluginViews from "../plugins/SidePluginViews";
 import { landedOn } from "../settingsRows";

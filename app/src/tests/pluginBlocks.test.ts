@@ -65,9 +65,12 @@ import {
   pluginBlocks,
   pluginBlocksAgain,
 } from "../plugins/blocks";
-import { BridgeRefusal, type Grants, type Methods, openBridge } from "../plugins/bridge";
+import { openBridge } from "../plugins/door/bridge";
 import { mountPlugin } from "../plugins/frame";
 import { GESTURE_MS } from "../plugins/gesture";
+import type { Grants } from "../plugins/kept/grants";
+import type { Methods } from "../plugins/kept/method";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import { forgetLacking, useLacking } from "../plugins/lacking";
 import { setOpener } from "../plugins/opening";
 import { DOUBLE_MS, wired } from "../ui/dressing";

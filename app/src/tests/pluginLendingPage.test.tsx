@@ -35,7 +35,7 @@ vi.mock("../plugins/frame", async (original) => ({
   },
 }));
 
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import Page from "../ui/Page";
 
 const community = {

@@ -5,7 +5,8 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import type { SheetWay } from "../api/pluginSheets";
 import type { Papers } from "../core";
 import { folderWays, useFolderWays } from "./folderWays";
-import { offered, openPlugins, useHosted } from "./host";
+import { offered } from "./kept/offered";
+import { openPlugins, useHosted } from "./kept/opened";
 import { keepersOf, useSheetWays } from "./sheets";
 import { AGENTS_AT, type FolderPlace, isOf, standsOf } from "./stands";
 

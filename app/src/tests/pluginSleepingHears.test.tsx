@@ -49,7 +49,7 @@ vi.mock("../plugins/PluginRunning", async () => {
 });
 vi.mock("../plugins/frame", async (original) => {
   const real = await original<typeof import("../plugins/frame")>();
-  const { BridgeRefusal } = await import("../plugins/bridge");
+  const { BridgeRefusal } = await import("../plugins/kept/refusal");
   return {
     ...real,
     mountPlugin: vi.fn((into: HTMLElement, plugin: { id: string }) => {
@@ -74,11 +74,11 @@ vi.mock("../plugins/frame", async (original) => {
 
 import { pluginsHear } from "../api/plugins";
 import { adopt, tongueNow } from "../locales";
-import { CALL_TIMEOUT_MS } from "../plugins/bridge";
+import { CALL_TIMEOUT_MS } from "../plugins/door/bridge";
 import { EVENT_TIMEOUT_MS } from "../plugins/events";
 import { mountPlugin } from "../plugins/frame";
 import { theHall } from "../plugins/hearing";
-import { runCommand, setOpen } from "../plugins/host";
+import { runCommand, setOpen } from "../plugins/kept/opened";
 import { tellsChange } from "../plugins/lacking";
 import { IDLE_MS, OPENING_MS } from "../plugins/onDemand";
 import PluginHost from "../plugins/PluginHost";

@@ -12,12 +12,13 @@ import {
 } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { argued } from "./argued";
-import { BridgeRefusal, type Method, type Methods, ungranted } from "./bridge";
+import { ungranted } from "./door/bridge";
 import { declaresPage, openPage } from "./folders";
 import { type Hand, handless } from "./gesture";
-import { openPlugins } from "./host";
+import type { Method, Methods } from "./kept/method";
+import { openPlugins } from "./kept/opened";
+import { BridgeRefusal, refusalOf, refused } from "./kept/refusal";
 import { ledTo } from "./leading";
-import { refusalOf, refused } from "./methods";
 import { LONGEST_TEXT, painted, saidBy } from "./painting";
 import { pictured } from "./pictures";
 

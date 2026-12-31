@@ -4,7 +4,7 @@ import type { PluginSetting } from "tisty-api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { adopt, fill, t } from "../locales";
-import { spokenAs } from "../plugins/host";
+import { spokenAs } from "../plugins/kept/offered";
 import { onSettings } from "../plugins/settingsTold";
 import PluginSettings from "../ui/PluginSettings";
 

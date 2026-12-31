@@ -1,8 +1,8 @@
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { oneAtATime } from "../asking";
-import type { Waiting } from "../bridge";
+import { called } from "../door/methods";
 import { type Hand, handless } from "../gesture";
-import { called } from "../methods";
+import type { Waiting } from "../kept/method";
 import { saidEnough, saidNo, saidYes } from "../noes";
 import { DOORS } from "../served";
 import type { Family } from "./family";

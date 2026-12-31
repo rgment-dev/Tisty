@@ -1,7 +1,7 @@
 import type { BlockDrawArgs } from "tisty-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { BridgeRefusal } from "../plugins/bridge";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 
 vi.mock("../api/plugins", () => ({ pluginCall: vi.fn().mockResolvedValue({}) }));
 

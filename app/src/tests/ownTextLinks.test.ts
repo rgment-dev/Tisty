@@ -28,8 +28,8 @@ import {
   pluginTextFollow,
   pluginTextLink,
 } from "../api/plugins";
+import { reads as readsOf } from "../plugins/door/methods";
 import { oneGesture } from "../plugins/gesture";
-import { reads as readsOf } from "../plugins/methods";
 import { textLinks } from "../plugins/next";
 import { type Found, setOpener, type Thing } from "../plugins/opening";
 import { readsToDraw } from "../plugins/pictures";

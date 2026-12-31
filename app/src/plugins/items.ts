@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { PluginView } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { type ItemNow, pluginItems, pluginItemsForget, pluginItemsUnlabel } from "../api/plugins";
-import { type Shown, viewsOf } from "./host";
+import { type Shown, viewsOf } from "./kept/offered";
 
 export type Items = ReadonlyMap<string, ItemNow>;
 

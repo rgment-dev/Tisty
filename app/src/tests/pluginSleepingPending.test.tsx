@@ -53,7 +53,7 @@ vi.mock("../plugins/frame", async (original) => {
   };
 });
 
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { IDLE_MS, wake } from "../plugins/onDemand";
 import PluginHost from "../plugins/PluginHost";
 import { writing } from "../plugins/writing";

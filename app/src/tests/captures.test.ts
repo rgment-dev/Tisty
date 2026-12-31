@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { BridgeRefusal } from "../plugins/bridge";
 import {
   anyShortcut,
   type CaptureModes,
@@ -14,6 +13,7 @@ import {
   unkept,
   withUnkept,
 } from "../plugins/captures";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 
 const found = vi.hoisted(() => ({
   asked: [] as unknown[][],

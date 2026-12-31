@@ -1,8 +1,9 @@
 import { pluginHistoryYes } from "../../api/plugins";
 import { askPerson, oneAtATime, type WriteAsked } from "../asking";
-import { BridgeRefusal, type Methods, type Waiting } from "../bridge";
+import { called } from "../door/methods";
 import { handless } from "../gesture";
-import { called } from "../methods";
+import type { Methods, Waiting } from "../kept/method";
+import { BridgeRefusal } from "../kept/refusal";
 import { saidEnough, saidNo, saidNoTo, saidYes } from "../noes";
 import type { Family } from "./family";
 import type { Settled } from "./types";

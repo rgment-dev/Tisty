@@ -31,7 +31,7 @@ vi.mock("../plugins/PluginStage", () => ({
 import type { Snapshot } from "../core";
 import { deskOf } from "../desk";
 import { focused, focusTo } from "../focusing";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import Companion from "../ui/Companion";
 import type { Chosen } from "../views";
 

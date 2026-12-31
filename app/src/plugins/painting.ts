@@ -1,5 +1,5 @@
 import type { Refusal } from "tisty-api";
-import { BridgeRefusal } from "./bridge";
+import { BridgeRefusal } from "./kept/refusal";
 
 export const LONGEST_TEXT = 900_000;
 const SAID_BY_TISTY: readonly Refusal[] = ["stopped", "invalid", "busy", "too-big"];

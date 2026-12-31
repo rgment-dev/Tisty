@@ -23,10 +23,13 @@ vi.mock("../plugins/served", async (real) => ({
   DOORS: doors,
 }));
 
-import { BridgeRefusal, type Method, openBridge } from "../plugins/bridge";
+import { openBridge } from "../plugins/door/bridge";
+import { reads } from "../plugins/door/methods";
 import { mountPlugin } from "../plugins/frame";
 import { oneGesture } from "../plugins/gesture";
-import { reads, typedIn } from "../plugins/methods";
+import { typedIn } from "../plugins/kept/hand";
+import type { Method } from "../plugins/kept/method";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import { holdsBlock, holdsWords } from "../plugins/next/drafts";
 
 const TO = { of: { doc: "d1" } };

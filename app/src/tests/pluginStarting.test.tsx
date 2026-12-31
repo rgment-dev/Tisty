@@ -46,7 +46,7 @@ vi.mock("../plugins/frame", async (original) => ({
 }));
 
 import type { PluginFrame } from "../plugins/frame";
-import { setOpen, useHosted } from "../plugins/host";
+import { setOpen, useHosted } from "../plugins/kept/opened";
 import PluginHost from "../plugins/PluginHost";
 import { QUIET_FOR_MS, STARTS_WITHIN_MS, started } from "../plugins/starting";
 import { seeWent, tellWent, WENT_WITHIN_MS, wentNow } from "../plugins/went";

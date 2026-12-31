@@ -7,7 +7,7 @@ import type { Filed } from "../core";
 import { fill } from "../locales";
 import { useGivenCard } from "../plugins/cards";
 import { seeFolderWays } from "../plugins/folderWays";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import Docs from "../ui/Docs";
 
 const ipc = vi.hoisted(() => ({

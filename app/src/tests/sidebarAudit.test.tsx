@@ -5,7 +5,7 @@ import { docChoices, folderChoices, type Hands, hereChoices } from "../docMenus"
 import { showAll } from "../hiding";
 import { adopt, fill, locale, t } from "../locales";
 import { placesRules } from "../places";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import type { Choice } from "../ui/Menu";
 import Tree from "../ui/Tree";
 import { openCarriers } from "./carriedOpen";

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Filed, Snapshot } from "../core";
 import { deskOf } from "../desk";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { withBars } from "../plugins/pluginChoices";
 import type { Choice } from "../ui/Menu";
 

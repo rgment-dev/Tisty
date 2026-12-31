@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { typeIn } from "../front";
 import { widens } from "../measureMenu";
 import { carries, drawsDiagrams, useCarried } from "../plugins/carried";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { diaryOpen, ideasOpen, openCarriers, sheetsOpen } from "./carriedOpen";
 import { diagramsOpen } from "./diagramsOpen";
 

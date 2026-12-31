@@ -60,7 +60,7 @@ import { aroundCard, aroundSheet, useCardFell } from "../plugins/around";
 import { opensReading, useCardHere, useGivenCard } from "../plugins/cards";
 import { useCarried } from "../plugins/carried";
 import { type Creating, openedIn } from "../plugins/creating";
-import { useHosted } from "../plugins/host";
+import { useHosted } from "../plugins/kept/opened";
 import { PluginOpening } from "../plugins/PluginAway";
 import PluginMissing from "../plugins/PluginMissing";
 import PluginSheet, { SheetBorder } from "../plugins/PluginSheet";

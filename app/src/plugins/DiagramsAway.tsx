@@ -1,4 +1,5 @@
-import { MERMAID, useHosted } from "./host";
+import { MERMAID } from "./kept/offered";
+import { useHosted } from "./kept/opened";
 import PluginMissing from "./PluginMissing";
 import { pages } from "./pictures";
 

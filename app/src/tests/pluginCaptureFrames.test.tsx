@@ -48,8 +48,9 @@ vi.mock("../plugins/frame", async (original) => {
 });
 
 import { pluginCaptured, pluginFailed, pluginsOpen } from "../api/plugins";
-import { BridgeRefusal, CALL_TIMEOUT_MS } from "../plugins/bridge";
-import { setOpen } from "../plugins/host";
+import { CALL_TIMEOUT_MS } from "../plugins/door/bridge";
+import { setOpen } from "../plugins/kept/opened";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import { IDLE_MS, inTheBack, OPENING_MS } from "../plugins/onDemand";
 import PluginHost from "../plugins/PluginHost";
 

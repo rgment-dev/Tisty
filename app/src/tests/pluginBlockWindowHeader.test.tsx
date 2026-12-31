@@ -4,9 +4,9 @@ import type { BlockShowing } from "../api/app";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { fill, t } from "../locales";
 import BlockWindow from "../plugins/BlockWindow";
-import { BridgeRefusal } from "../plugins/bridge";
 import { mountPlugin } from "../plugins/frame";
-import { COMMAND_METHOD } from "../plugins/host";
+import { COMMAND_METHOD } from "../plugins/kept/opened";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import {
   mounts,
   plugin,

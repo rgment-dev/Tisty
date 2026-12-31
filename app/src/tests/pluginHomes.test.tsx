@@ -36,7 +36,7 @@ const SYSTEMS = {
 
 const fakeFrames = async (original: <T>() => Promise<T>) => {
   const real = await original<typeof import("../plugins/frame")>();
-  const { openBridge } = await import("../plugins/bridge");
+  const { openBridge } = await import("../plugins/door/bridge");
   return {
     ...real,
     mountPlugin: (into: HTMLElement, plugin: { id: string; entry?: string }, wiring: never) => {
@@ -66,7 +66,7 @@ const on = async (system: keyof typeof SYSTEMS) => {
   const told = vi.spyOn(navigator, "userAgent", "get").mockReturnValue(SYSTEMS[system]);
   try {
     return {
-      host: await import("../plugins/host"),
+      host: await import("../plugins/kept/opened"),
       health: await import("../plugins/health"),
       onDemand: await import("../plugins/onDemand"),
       frame: await import("../plugins/frame"),

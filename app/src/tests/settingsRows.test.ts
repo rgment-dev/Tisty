@@ -6,7 +6,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: () => Promise.resolve(null) }))
 
 import { COMMUNITY_PLUGINS, PICK_UP_AND_RELAY } from "../featureFlags";
 import { adopt, t } from "../locales";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { found, landedOn, offered, ROW_IDS, ROWS, settingAt, shelfOffered } from "../settingsRows";
 import { chooseLook, OFFERED } from "../windowLook";
 import { diaryOpen, ideasOpen, openCarriers } from "./carriedOpen";

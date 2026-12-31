@@ -2,7 +2,8 @@ import { type Asked, pressed, SLASHED, type Slashed } from "tisty-editor/edit";
 import { saidInEach, soughtBy, t, type Word } from "../locales";
 import { drawsDiagrams } from "../plugins/carried";
 import { askedAs } from "../plugins/creating";
-import { blocksOf, createsOf, isDiagram, openPlugins } from "../plugins/host";
+import { blocksOf, createsOf, isDiagram } from "../plugins/kept/offered";
+import { openPlugins } from "../plugins/kept/opened";
 import type { Choice } from "./Menu";
 
 /** What the page asking for the menu holds and allows, which decides the rows it is offered. */

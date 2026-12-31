@@ -9,9 +9,10 @@ import {
   type TogetherAsked,
   type WriteAsked,
 } from "./asking";
-import { BridgeRefusal, type Methods, type Waiting } from "./bridge";
+import { called } from "./door/methods";
 import { type Claim, type Hand, handless } from "./gesture";
-import { called } from "./methods";
+import type { Methods, Waiting } from "./kept/method";
+import { BridgeRefusal } from "./kept/refusal";
 import { saidEnough, saidNo, saidNoTo, saidYes, turnedDown } from "./noes";
 
 export const PROPOSE_METHOD = "linked.propose";

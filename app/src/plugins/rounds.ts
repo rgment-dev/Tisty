@@ -2,9 +2,9 @@ import { pluginRound, pluginRoundHeld } from "../api/plugins";
 import type { Carried } from "../api/sync";
 import type { Footing } from "../footing";
 import { footNow } from "../footNow";
-import { BridgeRefusal, type Methods } from "./bridge";
 import { handless } from "./gesture";
-import { refused } from "./methods";
+import type { Methods } from "./kept/method";
+import { BridgeRefusal, refused } from "./kept/refusal";
 
 export const ROUND_METHOD = "sync.run";
 const PERMISSION = "sync.run";

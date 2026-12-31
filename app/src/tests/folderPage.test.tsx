@@ -62,7 +62,6 @@ vi.mock("../plugins/frame", async (original) => ({
 }));
 
 import { AGENTS_CHANGED, AGENTS_ICON, agentsIcon, folderShown } from "../agentsSync";
-import { BridgeRefusal } from "../plugins/bridge";
 import FolderPage from "../plugins/FolderPage";
 import {
   declaresPage,
@@ -74,7 +73,9 @@ import {
   takeOpen,
   usePapersKept,
 } from "../plugins/folders";
-import { setOpen, spokenAs } from "../plugins/host";
+import { spokenAs } from "../plugins/kept/offered";
+import { setOpen } from "../plugins/kept/opened";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import { askedOf, opens } from "../plugins/opening";
 import { seeWays } from "../plugins/sheets";
 

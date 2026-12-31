@@ -2,7 +2,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
-import type { Wiring } from "../plugins/bridge";
+import type { Wiring } from "../plugins/door/bridge";
 
 const mounts = vi.hoisted(() => [] as Wiring[]);
 vi.mock("../plugins/frame", async (original) => ({
@@ -26,7 +26,7 @@ vi.mock("../api/events", async (original) => ({
 
 import { fill, t } from "../locales";
 import { GESTURE_MS } from "../plugins/gesture";
-import { setOpen } from "../plugins/host";
+import { setOpen } from "../plugins/kept/opened";
 import { forgetDeclined } from "../plugins/linkedAsking";
 import { forgetNoes } from "../plugins/noes";
 import { setOpener } from "../plugins/opening";
