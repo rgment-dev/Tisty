@@ -158,3 +158,70 @@ fn leaving_tisty_stops_once_at_each_window_with_something_to_lose() {
     recorder.holds(&next, true);
     assert_eq!(recorder.stays(), Some(next));
 }
+
+/// Closing the page stops its call and a permission taken back fails its pass: `device.record` waits on both.
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_page_closed_or_a_permission_taken_back_cuts_the_recording_and_leaves_nothing() {
+    use std::sync::atomic::AtomicUsize;
+
+    use serde_json::json;
+    use tisty_plugin::record::Installed;
+
+    use crate::plugin_bridge::Calls;
+    use crate::plugins::door::pass::testing::pass;
+    use crate::plugins::kept::approved::Approved;
+
+    let record = |granted: bool| {
+        let asked = json!({ "id": "device.record", "required": false, "reach": "everything" });
+        let record = json!({
+            "id": "voice-notes", "name": "Voice notes", "version": "1.0.0", "api": "1.1.0",
+            "print": "abc", "provenance": "reviewed", "declared": [asked],
+            "granted": if granted { vec![asked.clone()] } else { Vec::new() },
+        });
+        Installed::read(record.to_string().as_bytes()).unwrap()
+    };
+
+    for closes in [true, false] {
+        let app = tauri::test::mock_app();
+        app.manage(Recorder::default());
+        let (calls, approved) = (Calls::default(), Approved::default());
+        assert!(approved.open(record(true)));
+        let pass = pass(&record(true), "device.record");
+        let ticket = calls.begin("voice-notes", "1").unwrap();
+        let kept = Arc::new(AtomicUsize::new(0));
+        let counts = Arc::clone(&kept);
+        let keeps: Keeps = Arc::new(move |_| {
+            counts.fetch_add(1, Ordering::Relaxed);
+            Ok("attachments/recording.webm".into())
+        });
+        let recorder = app.state::<Recorder>();
+        let (label, waits) = recorder.starts(asked(Kind::Sound), keeps).unwrap();
+        recorder.holds(&label, true);
+        let recording = Recording {
+            app: app.handle().clone(),
+            label: label.clone(),
+            waits,
+        };
+
+        let looked = AtomicUsize::new(0);
+        let ended = recording.ended(|| {
+            let stopped = || ticket.stopped() || !pass.stands(&approved);
+            if looked.fetch_add(1, Ordering::Relaxed) == 0 {
+                assert!(!stopped(), "nothing cuts it while the page is there");
+                match closes {
+                    true => calls.cancel("voice-notes", "1"),
+                    false => approved.renew(record(false)),
+                }
+            }
+            stopped()
+        });
+
+        assert_eq!(ended, Ended::Declined, "closes: {closes}");
+        assert!(accepted(&recorder, &label, WEBM).is_err());
+        assert_eq!(kept.load(Ordering::Relaxed), 0);
+        assert!(recorder.asked(&label).is_none());
+        assert_eq!(recorder.stays(), None);
+        assert!(recorder.starts(asked(Kind::Sound), self::keeps()).is_some());
+    }
+}
