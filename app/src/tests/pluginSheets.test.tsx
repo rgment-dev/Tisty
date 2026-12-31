@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Mounted } from "../api/pluginSheets";
@@ -71,11 +72,16 @@ vi.mock("../plugins/frame", async (original) => {
 
 import * as pluginsApi from "../api/plugins";
 import { adopt, fill, t } from "../locales";
+import { deletesEntries } from "../plugins/asking/entryDeleting";
 import { DRAFTS, WRITES } from "../plugins/kept/methodPermissions";
 import { setOpen } from "../plugins/kept/opened";
-import PluginSheet, { SheetBorder } from "../plugins/PluginSheet";
+import Sheet, { SheetBorder } from "../plugins/PluginSheet";
 import { useSheetHere } from "../plugins/sheets";
 import { busy, leftUnsaved, unsettled } from "../saving";
+
+const PluginSheet = (props: Omit<ComponentProps<typeof Sheet>, "deletesEntries">) => (
+  <Sheet {...props} deletesEntries={deletesEntries} />
+);
 
 const owner = (over: Partial<OpenPlugin> = {}): OpenPlugin => ({
   id: "scribe",

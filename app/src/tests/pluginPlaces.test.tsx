@@ -25,9 +25,9 @@ import {
 } from "../api/pluginPlaces";
 import { pluginCall } from "../api/plugins";
 import { fill, t } from "../locales";
-import { pageGone } from "../plugins/asking/placesOnce";
 import { handOf } from "../plugins/kept/gesture";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/kept/noes";
+import { pageGone } from "../plugins/kept/placesOnce";
 import type { PlaceCard, PlaceState, PlacesChosen, PlaceUse } from "../plugins/kept/types";
 import { files, PLACES_ASK } from "../plugins/next/files";
 import { fileDrawn } from "../plugins/pictured";

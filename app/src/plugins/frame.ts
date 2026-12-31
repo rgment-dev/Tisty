@@ -7,7 +7,6 @@ import type {
 } from "tisty-api";
 import { platform } from "tisty-platform";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { pageGone } from "./asking/placesOnce";
 import { openBridge } from "./door/bridge";
 import { brought } from "./door/methods";
 import { kindsOf } from "./events";
@@ -21,6 +20,7 @@ import type { PluginFrame } from "./kept/frame";
 import { follows, GESTURE, onChange, tellsLacking } from "./kept/lacking";
 import { HOLD_METHOD, writes } from "./kept/methodPermissions";
 import { openPlugins } from "./kept/opened";
+import { pageGone } from "./kept/placesOnce";
 import { wasStopped } from "./kept/refusal";
 import { API_VERSION } from "./kept/served";
 import type { Hello as NextHello } from "./kept/types";

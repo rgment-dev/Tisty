@@ -1,15 +1,16 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
+import type { OpenPlugin } from "../api/pluginOpened";
 import type { Mounted } from "../api/pluginSheets";
+import type { HandAt } from "../api/plugins";
 import { fill, t } from "../locales";
 import { handsOver, queued, within } from "../saving";
-import { deletesEntries } from "./asking/entryDeleting";
 import { reads } from "./door/methods";
 import { mountPlugin } from "./frame";
 import { PING_METHOD } from "./health";
 import { type Bridge, CALL_TIMEOUT_MS } from "./kept/bridge";
-import { handWhile, oneGesture } from "./kept/gesture";
+import { type Hand, handWhile, oneGesture } from "./kept/gesture";
 import { typedIn } from "./kept/hand";
-import type { Method } from "./kept/method";
+import type { Method, Methods } from "./kept/method";
 import { WRITES } from "./kept/methodPermissions";
 import { useHosted } from "./kept/opened";
 import { BridgeRefusal } from "./kept/refusal";
@@ -102,9 +103,17 @@ interface Props {
   /** How many times the window saved the document by itself, as it does with what a crash left. */
   readonly saved?: number;
   readonly onFailed: (name: string) => void;
+  readonly deletesEntries: (plugin: OpenPlugin, at: HandAt, hand: Hand) => Methods;
 }
 
-export default function PluginSheet({ file, mounted, body, saved = 0, onFailed }: Props) {
+export default function PluginSheet({
+  file,
+  mounted,
+  body,
+  saved = 0,
+  onFailed,
+  deletesEntries,
+}: Props) {
   const into = useRef<HTMLDivElement>(null);
   const owner = useOwner(mounted.plugin);
   const { kind, entry } = mounted;

@@ -57,6 +57,7 @@ import { filed, type Moved, namesIn, pagesOf, under } from "../paging";
 import { placeOf } from "../places";
 import { useAgentsWork } from "../plugins/agentsWork";
 import { aroundCard, aroundSheet, useCardFell } from "../plugins/around";
+import { deletesEntries } from "../plugins/asking/entryDeleting";
 import { opensReading, useCardHere, useGivenCard } from "../plugins/cards";
 import { useCarried } from "../plugins/carried";
 import { type Creating, openedIn } from "../plugins/creating";
@@ -1170,6 +1171,7 @@ export default function Docs({
                   body={body}
                   saved={saved}
                   onFailed={sheetFailed}
+                  deletesEntries={deletesEntries}
                 />
               </>
             ) : (

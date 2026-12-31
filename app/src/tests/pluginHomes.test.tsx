@@ -1,4 +1,5 @@
 import { act, cleanup, render, waitFor } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MountedCard } from "../api/pluginCards";
 import type { Contributes, OpenPlugin } from "../api/pluginOpened";
@@ -59,6 +60,14 @@ const fakeFrames = async (original: <T>() => Promise<T>) => {
   };
 };
 
+const sheetAsMounted = async () => {
+  const Sheet = (await import("../plugins/PluginSheet")).default;
+  const { deletesEntries } = await import("../plugins/asking/entryDeleting");
+  return (props: Omit<ComponentProps<typeof Sheet>, "deletesEntries">) => (
+    <Sheet {...props} deletesEntries={deletesEntries} />
+  );
+};
+
 // The system is read and the homes are kept as the modules load, so each test loads its own.
 const on = async (system: keyof typeof SYSTEMS) => {
   vi.resetModules();
@@ -73,7 +82,7 @@ const on = async (system: keyof typeof SYSTEMS) => {
       frame: await import("../plugins/frame"),
       blocks: await import("../plugins/blocks"),
       saving: await import("../saving"),
-      PluginSheet: (await import("../plugins/PluginSheet")).default,
+      PluginSheet: await sheetAsMounted(),
       PluginCard: (await import("../plugins/PluginCard")).default,
       PluginHost: (await import("../plugins/PluginHost")).default,
     };
