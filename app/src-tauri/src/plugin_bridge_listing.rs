@@ -256,6 +256,7 @@ impl<'a> Desk<'a> {
             root: &self.paths.docs(),
             cache: index.as_ref(),
             computer: self.computer,
+            plugin: &self.record.id,
             reaches: &reaches,
         }))
     }

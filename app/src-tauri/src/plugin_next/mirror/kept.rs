@@ -43,6 +43,7 @@ impl Here<'_> {
                 root: self.root,
                 cache: self.cache,
                 computer: self.computer,
+                plugin: &record.id,
                 // The document its pages are asked by is not one of them, and without it there would be none.
                 reaches: &|kept| {
                     let asked = those(kept) && !self.state.held_away(kept);

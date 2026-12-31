@@ -127,6 +127,7 @@ impl Desk<'_> {
             root: &self.paths.docs(),
             cache: cache.as_ref(),
             computer: self.computer,
+            plugin: &self.record.id,
             reaches: &reaches,
         });
         Ok(selected.picked.iter().map(|one| one.kept.id).collect())

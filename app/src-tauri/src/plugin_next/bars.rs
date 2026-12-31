@@ -109,6 +109,7 @@ impl<'a> Ground<'a> {
             root: &self.paths.docs(),
             cache: self.cache(),
             computer: self.computer,
+            plugin: &record.id,
             reaches: &|one| doc_reached(self.state, record, one),
         };
         !only.over(&sight).picked.is_empty()

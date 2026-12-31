@@ -82,6 +82,7 @@ pub fn answered(sight: &Sight<'_>, (paths, computer): Ground<'_>, rows: Vec<Tree
         // Without it each header is read from its file.
         cache: Cache::open(paths.cache()).ok().flatten(),
         computer,
+        plugin: &sight.record.id,
         taken: named,
         left: MOST_ROWS.saturating_sub(many),
         apart: BTreeMap::new(),
@@ -112,6 +113,7 @@ struct Answering<'a> {
     docs: &'a Path,
     cache: Option<Cache>,
     computer: &'a DeviceId,
+    plugin: &'a str,
     /// The files of the documents a row has already.
     taken: BTreeSet<String>,
     left: usize,
@@ -147,6 +149,7 @@ impl Answering<'_> {
             root: self.docs,
             cache: self.cache.as_ref(),
             computer: self.computer,
+            plugin: self.plugin,
             reaches: &|kept| reached.contains(&kept.id),
         };
         let selected = wanted.over_read(&sight, &mut self.headers);
