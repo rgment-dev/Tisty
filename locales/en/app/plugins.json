@@ -286,6 +286,7 @@
   "pluginSheetAskUse": "Use {{name}}",
   "pluginSheetLeaves": "It asks to show documents of a type that is not its own and to reach the internet: what you write in them may leave this computer.",
   "pluginLinkLeaves": "It can open links it writes itself in the browser: what it reads may leave this computer.",
+  "pluginReadLeaves": "It can read your documents and use the network: what it reads may leave this computer.",
   "pluginNoMalformed": "The package is not a plugin Tisty can read: its manifest or its files are wrong.",
   "pluginNoMissing": "Its manifest does not say {{name}}, and every plugin has to. It does not install.",
   "pluginNoLicense": "It is, or brings something, under a license Tisty does not take: {{name}}.",

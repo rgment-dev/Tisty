@@ -32,7 +32,7 @@ fn rows(calls: &Calls) -> Vec<String> {
                     call.timeout_s(),
                     call.published(),
                 ),
-                (call.acted(), call.spoke()),
+                (call.acted(), call.spoke(), call.foreseen()),
             )
         })
         .collect()
@@ -50,7 +50,7 @@ struct Sample {
     code: Option<i32>,
     took: Option<u64>,
     timeout: u32,
-    flags: [Option<bool>; 3],
+    flags: [Option<bool>; 4],
 }
 
 fn sample() -> impl Strategy<Value = Sample> {
@@ -68,7 +68,7 @@ fn sample() -> impl Strategy<Value = Sample> {
             prop::option::of(any::<i32>()),
             prop::option::of(any::<u64>()),
             any::<u32>(),
-            prop::array::uniform3(prop::option::of(any::<bool>())),
+            prop::array::uniform4(prop::option::of(any::<bool>())),
         ),
     )
         .prop_map(
@@ -110,6 +110,7 @@ fn run_of(sample: &Sample) -> Run {
     run.published = sample.flags[0];
     run.acted = sample.flags[1];
     run.spoke = sample.flags[2];
+    run.foreseen = sample.flags[3];
     run
 }
 
@@ -135,6 +136,7 @@ fn small() -> (Calls, Vec<u8>) {
     second.published = Some(true);
     second.acted = Some(false);
     second.spoke = Some(true);
+    second.foreseen = Some(false);
     let calls = Calls::of(&[first, second]);
     let bytes = written(&calls, 99).unwrap();
     (calls, bytes)
@@ -153,7 +155,7 @@ fn one_row_offsets(bytes: &[u8]) -> (usize, usize) {
     let hook = 24 + 4 + 1 + 16 + 8 + 4;
     let outcome = hook + 7 * 4;
     let flags = outcome + 1;
-    assert_eq!(bytes.len(), flags + 1 + 4 + 8);
+    assert_eq!(bytes.len(), flags + 1 + 1 + 4 + 8);
     (hook, flags)
 }
 
@@ -221,7 +223,7 @@ fn a_wrong_magic_or_format_number_reads_nothing() {
     magic[0] = b'X';
     assert!(read(&magic, 99).is_none());
     let mut format = bytes.clone();
-    format[4] = 2;
+    format[4] = 1;
     assert!(read(&format, 99).is_none());
 }
 
@@ -263,6 +265,9 @@ fn a_flag_pair_of_three_reads_nothing() {
         bad[flags] = bad[flags] & !(3 << shift) | 3 << shift;
         assert!(read(&bad, 7).is_none(), "{shift}");
     }
+    let mut foreseen = bytes.clone();
+    foreseen[flags + 1] = 3;
+    assert!(read(&foreseen, 7).is_none());
 }
 
 #[test]

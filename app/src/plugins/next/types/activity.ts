@@ -99,7 +99,8 @@ export interface ActivityDay {
   readonly day: string;
   /**
    * How many of those did not end well: every end but ran, not-allowed and off, and for a script a
-   * code other than zero too. Null when runs is.
+   * code other than zero too, unless its author wrote what to answer to that code or Tisty did not
+   * note whether they had. Null when runs is.
    */
   readonly failed: number | null;
   /**

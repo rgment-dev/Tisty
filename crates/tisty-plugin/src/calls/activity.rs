@@ -64,7 +64,7 @@ pub struct ActivityDay {
     pub reads: Option<u32>,
     /// How many times it was called to run, also while the person had it off, or null when that is not known: it is not something that runs, its text is not here yet, the day is before since, or something out of reach has its name, or may have had it that day. Calls are kept by name, and are told of the first that has it. Zero is that nothing called it.
     pub runs: Option<u32>,
-    /// How many of those did not end well: every end but ran, not-allowed and off, and for a script a code other than zero too. Null when runs is.
+    /// How many of those did not end well: every end but ran, not-allowed and off, and for a script a code other than zero too, unless its author wrote what to answer to that code or Tisty did not note whether they had. Null when runs is.
     pub failed: Option<u32>,
     /// How many of those stopped what called it, or null when runs is and for a script: Tisty does not see how a program takes what a script answers.
     pub stopped: Option<u32>,

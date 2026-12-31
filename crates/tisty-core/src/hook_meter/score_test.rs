@@ -1110,3 +1110,94 @@ fn antigravity_call_mcp_tool_is_of_the_mcp_family() {
     assert_eq!(family("call_mcp_tool"), Some("mcp"));
     assert_eq!(family("call_mcp_tools"), None);
 }
+
+fn weighed(mut runs: Vec<Run>, version: Option<&str>) -> Score {
+    runs.sort_by_key(|one| one.at);
+    let calls = Calls::of(&runs);
+    let all: Vec<Call> = calls.iter().collect();
+    let wrong = |run: Call| run.outcome() != Outcome::Ran || run.code() == Some(1);
+    of_a_script(&all, version, &wrong, now())
+}
+
+fn nightly(n: usize, ms: u64, limit: u32) -> Vec<Run> {
+    let mut runs = over(n, 25, "", None);
+    for one in &mut runs {
+        (one.took_ms, one.timeout_s) = (Some(ms), limit);
+    }
+    runs
+}
+
+#[test]
+fn a_script_that_takes_minutes_of_the_many_it_may_is_as_good_as_a_quick_one() {
+    let score = weighed(nightly(25, 300_000, 900), None);
+    assert_eq!(score.grade, Some(5));
+    assert_eq!(part_of(&score, Kind::Fast).grade, Some(5));
+    assert_eq!(part_of(&score, Kind::Fast).advice, None);
+    for (ms, grade) in [(500, 4), (700, 3), (800, 2), (990, 1)] {
+        let fast = part_of(&weighed(nightly(25, ms, 1), None), Kind::Fast);
+        assert_eq!(fast.grade, Some(grade), "{ms}");
+        assert_eq!(fast.advice.is_some(), grade <= ADVICE_AT_MOST, "{ms}");
+    }
+}
+
+#[test]
+fn a_script_is_graded_by_how_often_it_ends_well() {
+    let failing = |bad: usize| {
+        let mut runs = nightly(100, 10, 900);
+        for one in runs.iter_mut().take(bad) {
+            one.code = Some(1);
+        }
+        weighed(runs, None)
+    };
+    for (bad, grade) in [(0, 5), (2, 4), (5, 3), (10, 2), (11, 1)] {
+        let part = part_of(&failing(bad), Kind::Reliable);
+        assert_eq!(
+            (part.grade, part.count),
+            (Some(grade), Some(super::super::counted(bad)))
+        );
+        assert_eq!(part.of, Some(100));
+    }
+    assert_eq!(
+        failing(11).grade,
+        Some(2),
+        "the weakest part holds the rest down"
+    );
+}
+
+#[test]
+fn what_is_not_seen_of_a_script_neither_helps_nor_hurts() {
+    let score = weighed(nightly(25, 10, 900), None);
+    for kind in [Kind::Effect, Kind::Fits] {
+        let part = part_of(&score, kind);
+        assert_eq!(
+            (part.grade, part.why, part.advice),
+            (None, Why::Unseen, None)
+        );
+    }
+}
+
+#[test]
+fn a_script_with_few_runs_has_no_grade_and_says_how_many_it_lacks() {
+    let score = weighed(nightly(19, 10, 900), None);
+    assert_eq!(score.grade, None);
+    let wait = score.wait.unwrap();
+    assert_eq!((wait.calls, wait.of_calls), (19, CALLS_NEEDED_OFF_TOOLS));
+    let mut off = nightly(25, 10, 900);
+    for one in off.iter_mut().take(6) {
+        one.outcome = Outcome::TurnedOff;
+    }
+    assert_eq!(weighed(off, None).wait.unwrap().calls, 19);
+    assert!(weighed(Vec::new(), None).wait.is_some());
+}
+
+#[test]
+fn a_script_approved_anew_starts_over() {
+    let mut runs = nightly(50, 10, 900);
+    for (at, one) in runs.iter_mut().enumerate() {
+        let before = at < 25;
+        one.version = Some(if before { "old" } else { "new" }.to_string());
+        one.code = Some(i32::from(before));
+    }
+    assert_eq!(weighed(runs.clone(), Some("new")).grade, Some(5));
+    assert!(weighed(runs, None).grade < Some(5));
+}

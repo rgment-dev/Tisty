@@ -2,7 +2,7 @@ use super::Outcome;
 use super::calls::{Calls, Id, NONE};
 
 const MAGIC: &[u8; 4] = b"THRC";
-const FORMAT: u32 = 1;
+const FORMAT: u32 = 2;
 const OUTCOMES: [Outcome; 11] = [
     Outcome::Ran,
     Outcome::Failed,
@@ -81,6 +81,7 @@ pub(super) fn written(calls: &Calls, covered: u64) -> Option<Vec<u8>> {
             | said(calls.spoke[row]) << 6;
         out.push(flags);
     }
+    out.extend(calls.foreseen.iter().map(|one| said(*one)));
     for code in &calls.code {
         out.extend_from_slice(&code.unwrap_or_default().to_le_bytes());
     }
@@ -177,6 +178,10 @@ pub(super) fn read(bytes: &[u8], covered: u64) -> Option<Calls> {
         .into_iter()
         .collect::<Option<_>>()?;
     let flags = reading.column(rows, |[one]: [u8; 1]| one)?;
+    calls.foreseen = reading
+        .column(rows, |[one]: [u8; 1]| unsaid(one))?
+        .into_iter()
+        .collect::<Option<_>>()?;
     let codes = reading.column(rows, i32::from_le_bytes)?;
     let took = reading.column(rows, u64::from_le_bytes)?;
     if !reading.left.is_empty() {

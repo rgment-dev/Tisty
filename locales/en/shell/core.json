@@ -113,6 +113,12 @@
       "reason": "Have it write why to stderr when it stops a call.",
       "leave": "If it guards nothing you need, turn it off."
     },
+    "script": {
+      "effect": "Tisty does not see what it did for the program that called it, so this does not count.",
+      "fits": "Any program may call it at any time, so there is nothing to compare it with and this does not count.",
+      "failing": "Look at why it fails.",
+      "ofItsLimit": "1 in 10 times it takes more than {{share}} of its limit of {{limit}}."
+    },
     "tools": {
       "shell": "Terminal",
       "write": "Writing files",

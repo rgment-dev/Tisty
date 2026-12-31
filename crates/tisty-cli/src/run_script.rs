@@ -172,6 +172,7 @@ fn ended(
     }
     witness::opens(paths, witness::mark::HOOK);
     witness::catches(channel::HOOK);
+    let sending = Instant::now();
     let (heard, way, about) = match chosen(paths, said, &line) {
         Chosen::Runs(heard, way, about) => (heard, way, about),
         Chosen::Skips => return (Ended::Quiet, approval.seconds),
@@ -182,6 +183,7 @@ fn ended(
     };
     // The caller may have taken its time, which is not the script's, and the person may have said no meanwhile.
     let begins = Instant::now();
+    let sent_in = begins.duration_since(sending);
     if taken_back(paths, plugin, name, None, &STOPPED) {
         return (Ended::Quiet, approval.seconds);
     }
@@ -223,6 +225,8 @@ fn ended(
                 ..caller()
             };
             let ran = ready.and_then(|ready| ready.through(begins, held(&stopped), ends));
+            let code = ran.as_ref().ok().and_then(|ran| ran.code);
+            call.foreseen = code.map(|_| false);
             (ran, None)
         }
         Some((asked, rows)) => {
@@ -271,7 +275,8 @@ fn ended(
         Ended::Quiet | Ended::Refused(_) => Outcome::TurnedOff,
         Ended::Failed(outcome, _) => *outcome,
     };
-    call.took_ms = u64::try_from(asked_at.elapsed().as_millis()).ok();
+    let took = asked_at.elapsed().saturating_sub(sent_in);
+    call.took_ms = u64::try_from(took.as_millis()).ok();
     hook_runs::end(&cache, open, &call);
     hook_runs::swept(&cache, jiff::Timestamp::now());
     let reply = reply.filter(|_| !taken.get());

@@ -5,8 +5,8 @@ use tisty_core::api::programs::plugin_data;
 use tisty_core::api::syncing::mirror::{
     Born, Kind, Part, Piece, Shape, Taken, Target, Union, Unset, Ways,
 };
+use tisty_core::api::syncing::pieces::Unfit;
 use tisty_core::api::syncing::shaping::Cut;
-use tisty_core::pieces::Unfit;
 use tisty_plugin::calls::mirror::{
     FilePart, MirrorAsked, MirrorBorn, MirrorCut, MirrorFrom, MirrorTakes, MirrorTo, MirrorWay,
     PartKind,

@@ -113,6 +113,12 @@
       "reason": "Fais-lui écrire la raison sur stderr quand il arrête un appel.",
       "leave": "S’il ne protège rien d’utile, désactive-le."
     },
+    "script": {
+      "effect": "Tisty ne voit pas ce qu'il a fait pour le programme qui l'a appelé, donc cela ne compte pas.",
+      "fits": "N'importe quel programme peut l'appeler à tout moment : il n'y a rien à comparer et cela ne compte pas.",
+      "failing": "Regarde pourquoi il échoue.",
+      "ofItsLimit": "1 fois sur 10, il dépasse {{share}} de sa limite de {{limit}}."
+    },
     "tools": {
       "shell": "Terminal",
       "write": "Écriture de fichiers",
