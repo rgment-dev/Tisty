@@ -36,7 +36,7 @@ use crate::plugins::kept::placed::standing::{Here as Computer, on_this_computer,
 use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal, Session};
 
-const OUT: &str = "mirror.out";
+pub(super) const OUT: &str = "mirror.out";
 pub(super) const GOES: Ways = Ways {
     out: true,
     back: false,
@@ -460,23 +460,33 @@ pub fn plugin_undone_yes(
     id: String,
     sheet: String,
 ) -> Answer<Settled> {
-    let undoing = app.state::<Undoing>();
+    let still = || approved.record(&id);
+    let asked = (&*id, &*sheet, window.label());
+    said_yes(&app, &app.state::<Undoing>(), asked, &still)
+}
+
+/// `now` is the plugin as it is by then, or nothing when it may not go on.
+pub(super) fn said_yes(
+    app: &tauri::AppHandle,
+    undoing: &Undoing,
+    (id, sheet, window): (&str, &str, &str),
+    now: &dyn Fn() -> Option<Installed>,
+) -> Answer<Settled> {
     let session = app.state::<Mutex<Session>>();
     let asked = undoing
         .sheets()
-        .get(&id)
-        .filter(|one| one.ticket == sheet && one.window == window.label())
+        .get(id)
+        .filter(|one| one.ticket == sheet && one.window == window)
         .cloned()
         .ok_or_else(|| Refusal::of("stopped"))?;
-    let still = || approved.record(&id);
     // From the yes on it writes, and closing Tisty waits for that. It never waits for the question.
     let _asked = crate::UNFINISHED.after();
-    let told = undone(&session, &asked, &still, &on_this_one);
+    let told = undone(&session, &asked, now, &on_this_one);
     // Stopped halfway, some of it moved too.
-    moved(&app, MIRROR, Some(&id));
-    crate::plugin_mirroring::noted(&app);
+    moved(app, MIRROR, Some(id));
+    crate::plugin_mirroring::noted(app);
     let told = told?;
-    undoing.sheets().remove(&id);
+    undoing.sheets().remove(id);
     Ok(told)
 }
 
@@ -578,4 +588,4 @@ pub(super) fn refused(why: Halted) -> Refusal {
 
 #[cfg(test)]
 #[path = "undoing_test.rs"]
-mod tests;
+pub(crate) mod tests;

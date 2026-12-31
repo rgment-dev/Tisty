@@ -5,16 +5,16 @@ use super::super::here::tests::{EVERY, Room, holding, of_docs};
 use super::*;
 use crate::held;
 
-struct Desk {
-    room: Room,
-    undoing: Undoing,
+pub(crate) struct Desk {
+    pub room: Room,
+    pub undoing: Undoing,
     at: PathBuf,
     docs: Vec<String>,
 }
 
 impl Desk {
     /// Each title in a file of its own, all of one mirror and already written.
-    fn new(record: &Installed, titles: &[&str]) -> Self {
+    pub fn new(record: &Installed, titles: &[&str]) -> Self {
         let mut room = Room::new();
         let docs: Vec<String> = titles.iter().map(|title| room.doc(title)).collect();
         let at = room.folder("notes");
@@ -31,7 +31,7 @@ impl Desk {
         }
     }
 
-    fn asks(&self, record: &Installed, asked: Value) -> Result<Shown, Fault> {
+    pub fn asks(&self, record: &Installed, asked: Value) -> Result<Shown, Fault> {
         let asked: MirrorDrop = serde_json::from_value(asked).unwrap();
         let looks: Looks<'_> = &|look| {
             self.room.on(|on| look(on));
@@ -41,7 +41,7 @@ impl Desk {
         ask(session, &self.undoing, record, "main", &asked, looks)
     }
 
-    fn agrees(&self, now: &Installed) -> Result<Settled, String> {
+    pub fn agrees(&self, now: &Installed) -> Result<Settled, String> {
         let sheet = self.undoing.sheets().values().next().unwrap().clone();
         let looks: Looks<'_> = &|look| {
             self.room.on(|on| look(on));
@@ -51,13 +51,13 @@ impl Desk {
         undone(&self.room.session, &sheet, &still, looks).map_err(|why| why.code.to_owned())
     }
 
-    fn there(&self) -> Vec<bool> {
+    pub fn there(&self) -> Vec<bool> {
         let all = ["Trip", "Plan"].iter();
         all.map(|one| self.at.join(format!("{one}.md")).exists())
             .collect()
     }
 
-    fn is_set(&self) -> bool {
+    pub fn is_set(&self) -> bool {
         let (state, _) = self.room.now();
         state.mirrors().any(|one| one.union.is_some())
     }

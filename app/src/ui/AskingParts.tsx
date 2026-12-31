@@ -35,9 +35,10 @@ export const changeTrouble = (problem: unknown): string =>
 
 const codeOf = (problem: unknown) => (problem as { code?: unknown } | undefined)?.code;
 
-// The person's answer to any question: none counts before they could see it, and a yes that fails says why.
-export function useAnswer(question: Question) {
-  const settled = useSettled();
+// The person's answer to any question: none counts before they could see it, and a yes that fails says why. `shown` is
+// what it is about, when that may change with the question still up.
+export function useAnswer(question: Question, shown?: unknown) {
+  const settled = useSettled(shown);
   const [busy, setBusy] = useState(false);
   const [trouble, setTrouble] = useState<string>();
   const [left, setLeft] = useState<readonly string[]>();

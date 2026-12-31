@@ -14,6 +14,7 @@ import { saidPlainly } from "../refusal";
 import { Opened } from "./ClashNotice";
 import { MIRROR_WAYS, mirrorLimits, namesEach, ownSaid, titled } from "./mirrorWords";
 import PlaceSaid from "./PlaceSaid";
+import { useMirrorRemoving } from "./PluginMirrorRemoving";
 import PluginMirrorsStuck from "./PluginMirrorsStuck";
 import { placeEndingsSaid } from "./placeWords";
 import { Group, mild } from "./Rows";
@@ -171,7 +172,12 @@ interface Acts {
   readonly onPause: (what: MirrorPart, paused: boolean) => void;
 }
 
-function Mirror({ one, working, onPause }: Acts & { readonly one: KeptMirror }) {
+interface Row extends Acts {
+  readonly one: KeptMirror;
+  readonly onRemove: (mirror: string) => void;
+}
+
+function Mirror({ one, working, onPause, onRemove }: Row) {
   const { mirror, what, letGo, parts } = one;
   const paused = one.paused.length > 0;
   if (!what)
@@ -205,15 +211,26 @@ function Mirror({ one, working, onPause }: Acts & { readonly one: KeptMirror }) 
             <span className="block text-soft">{perCount("pluginMirrorsLetGo", letGo)}</span>
           )}
         </span>
-        <button
-          type="button"
-          aria-label={`${goes}: ${names}`}
-          onClick={() => onPause({ mirror }, !paused)}
-          disabled={working}
-          className={mild}
-        >
-          {goes}
-        </button>
+        <span className="flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            aria-label={`${goes}: ${names}`}
+            onClick={() => onPause({ mirror }, !paused)}
+            disabled={working}
+            className={mild}
+          >
+            {goes}
+          </button>
+          <button
+            type="button"
+            aria-label={`${t("pluginMirrorsRemove")}: ${names}`}
+            onClick={() => onRemove(mirror)}
+            disabled={working}
+            className={mild}
+          >
+            {t("pluginMirrorsRemove")}
+          </button>
+        </span>
       </div>
       {parts.length > 0 && (
         <ul className="mt-1 space-y-1">
@@ -248,6 +265,7 @@ function Mirror({ one, working, onPause }: Acts & { readonly one: KeptMirror }) 
 interface Props extends Acts {
   readonly id: string;
   readonly kept: Kept;
+  readonly onRemoved: () => void;
 }
 
 /** The mirrors of one plugin as they were last read, and whether the last look failed. */
@@ -260,7 +278,8 @@ interface Told {
 const none = (of: string): Told => ({ of, all: [], trouble: false });
 
 /** The folders one plugin keeps in step with Tisty, how each stands on this computer, and the person's word over it. */
-export default function PluginMirrorsKept({ id, kept, working, onPause }: Props) {
+export default function PluginMirrorsKept({ id, kept, working, onPause, onRemoved }: Props) {
+  const removing = useMirrorRemoving(id, kept, onRemoved);
   const [{ of, all, trouble }, setTold] = useState<Told>(() => none(id));
   useEffect(() => {
     let here = true;
@@ -285,7 +304,7 @@ export default function PluginMirrorsKept({ id, kept, working, onPause }: Props)
     };
   }, [id, kept]);
 
-  if (all.length === 0 && !trouble) return null;
+  if (all.length === 0 && !trouble && !removing.dialog) return null;
   return (
     <>
       <Group as="h4" label={t("pluginMirrorsKept")} />
@@ -298,10 +317,22 @@ export default function PluginMirrorsKept({ id, kept, working, onPause }: Props)
       {all.length > 0 && (
         <ul data-mirrors-kept>
           {all.map((one) => (
-            <Mirror key={`${of} ${one.mirror}`} one={one} working={working} onPause={onPause} />
+            <Mirror
+              key={`${of} ${one.mirror}`}
+              one={one}
+              working={working || removing.looking}
+              onPause={onPause}
+              onRemove={removing.ask}
+            />
           ))}
         </ul>
       )}
+      {removing.trouble && (
+        <p role="alert" className="mt-3 text-[11.5px] text-urgent">
+          {removing.trouble}
+        </p>
+      )}
+      {removing.dialog}
     </>
   );
 }

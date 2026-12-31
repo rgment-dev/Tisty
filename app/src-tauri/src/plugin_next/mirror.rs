@@ -32,6 +32,7 @@ pub mod kept;
 pub mod leaving;
 pub(crate) mod list;
 pub mod pausing;
+pub mod removing;
 mod running;
 pub mod setting;
 pub mod shape;
