@@ -101,7 +101,15 @@ impl Keys for KeysOut {
 
     fn let_in(&self, what: &Arriving<'_>) -> Result<Seal, Why> {
         let key = VeilKey::here(&self.private).map_err(|_| Why::Failed)?;
-        Ok(key.seal(what.about()))
+        let about = what.about();
+        let hides = Hides::of(&what.at.file_name().unwrap_or_default().to_string_lossy());
+        let prints = |text: &str| veiled::prints(text, hides, &key, &about);
+        // Whoever reads the document has read those there already.
+        let keys = prints(&String::from_utf8_lossy(what.words));
+        match !keys.is_empty() && keys.is_subset(&prints(what.had)) {
+            true => Ok(Seal::open()),
+            false => Ok(key.seal(about)),
+        }
     }
 }
 

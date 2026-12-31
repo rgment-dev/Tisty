@@ -26,12 +26,16 @@ fn with(key: &str) -> String {
 
 /// Each document in a file of its own name, `0.md` the first.
 fn bed(words: &[String]) -> Bed {
+    bed_of(words, (true, false))
+}
+
+fn bed_of(words: &[String], ways: (bool, bool)) -> Bed {
     let mut room = Room::new();
     let record = holding(EVERY);
     let docs: Vec<_> = words.iter().map(|one| room.writes(one)).collect();
     room.gives("notes", &room.folder("notes"), &["out", "in", "read"]);
     for (nth, doc) in docs.iter().enumerate() {
-        let union = of_docs(&room, &[doc], &format!("{nth}.md"), (true, false));
+        let union = of_docs(&room, &[doc], &format!("{nth}.md"), ways);
         room.keeps_as(&nth.to_string(), &record, union);
     }
     Bed { room, record, docs }
@@ -89,6 +93,15 @@ impl Bed {
 
     fn types(&self, words: &str) {
         self.room.types(&self.docs[0], words);
+    }
+
+    fn outside(&self, words: &str) {
+        std::fs::write(self.room.folder("notes").join("0.md"), words).unwrap();
+    }
+
+    fn doc(&self) -> String {
+        let docs = self.room.now().1.docs();
+        std::fs::read_to_string(tisty_core::docs::resolve(&docs, &self.docs[0]).unwrap()).unwrap()
     }
 }
 
@@ -148,6 +161,20 @@ fn a_file_with_another_password_since_the_yes_is_asked_about_again() {
     bed.types(&format!("{}\n{OTHER}\n", with(KEY)));
     assert_eq!(bed.rounds(), [ASKED]);
     assert_eq!(bed.read("0.md"), was);
+}
+
+#[test]
+fn a_file_edited_outside_comes_back_with_the_password_that_was_let_out_in_it() {
+    let mut bed = bed_of(&[with(KEY)], (true, true));
+    bed.says(Word::AsIs, &bed.asked(0));
+    assert_eq!(bed.rounds(), [Act::Write]);
+    let edited = format!("{}more\n", with(KEY));
+    bed.outside(&edited);
+    assert_eq!(bed.rounds(), [Act::Bring]);
+    assert_eq!(bed.doc(), edited);
+    bed.types(&format!("{edited}mine\n"));
+    assert_eq!(bed.rounds(), [Act::Write], "and it still goes out");
+    assert_eq!(bed.read("0.md").unwrap(), format!("{edited}mine\n"));
 }
 
 #[test]
