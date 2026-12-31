@@ -15,6 +15,7 @@ mod settings;
 mod tree;
 
 pub use apart::{Apart, Back};
+pub(crate) use json::texts;
 pub use plugs::{Does, does, runs_in};
 pub(crate) use plugs::{
     adds, declared, holds_settings, named as connects_by_name, new_in, said as connects_by_words,

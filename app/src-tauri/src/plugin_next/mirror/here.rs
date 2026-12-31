@@ -21,17 +21,19 @@ use super::{asked, folder_seen, reached_when};
 use crate::plugin_next::store;
 use crate::plugins::kept::placed::standing::{self, Here as Computer};
 use crate::plugins::kept::synced::whose;
+use crate::wiring::{self, places::Os};
 
 const OBEYED: &str = "mirror.obeyed";
-const RUNNABLE: &str = "mirror.runnable";
+pub const RUNNABLE: &str = "mirror.runnable";
+const KEEP: &str = "processes.keep";
 
 /// A folder the person gave a plugin, as it stands now.
 struct Lent {
     title: String,
     root: PathBuf,
     uses: Vec<PlaceUse>,
-    /// In Linux no file ends its lines as Windows does.
-    plain: bool,
+    /// The Linux it is in, where no file ends its lines as Windows does.
+    distro: Option<String>,
     /// Those of the files that come from it. With none, any does.
     endings: Vec<String>,
 }
@@ -119,6 +121,7 @@ impl<'a> Ground<'a> {
             sees: &|by, folder, ways| self.sees(state, by, folder, ways),
             places: &|by, place, ways| self.place(by, place, ways),
             lets: &|by, place, at, ways| self.lets(by, place, at, ways),
+            calls: &|by, place, one| self.line(by, place, one),
             runs: &runs,
             outside: &found,
         };
@@ -192,7 +195,7 @@ impl<'a> Ground<'a> {
         }
         Ok(Place {
             root: lent.root.clone(),
-            plain: lent.plain,
+            plain: lent.distro.is_some(),
         })
     }
 
@@ -264,6 +267,31 @@ impl<'a> Ground<'a> {
         }
     }
 
+    /// The line that calls a script here, for whatever reads the files of a place.
+    pub fn line(&self, by: &Whose, place: &str, one: &mirror::Called) -> Result<String, Why> {
+        use tisty_core::api::programs::scripts;
+        use tisty_core::api::syncing::mirror::Shell;
+
+        let (record, lent) = (self.record(by).ok_or(Why::Off)?, self.lent(by, place)?);
+        if !holds(record, RUNNABLE) || !lent.uses.contains(&PlaceUse::Runnable) {
+            return Err(Why::Unagreed);
+        }
+        let home = self.paths.plugins();
+        let key = scripts::approved_key(&home, &record.id, &one.script, one.line.as_deref());
+        let key = key.filter(|_| holds(record, KEEP)).ok_or(Why::Unapproved)?;
+        let there = wiring::hooks_place(lent.distro.as_deref()).map_err(|_| Why::Failed)?;
+        if !there.open {
+            return Err(Why::Failed);
+        }
+        let written = scripts::written_for_shells(&there.command, &key);
+        match one.windows {
+            _ if there.os != Os::Windows => Ok(written.sh),
+            Shell::Cmd => written.cmd.ok_or(Why::Unfit),
+            Shell::Powershell => Ok(written.powershell),
+            Shell::Sh => Ok(written.sh),
+        }
+    }
+
     /// What another program does with a file there, when it obeys it or runs it.
     pub fn taken(&self, by: &Whose, place: &str, at: &Path) -> Option<PlaceUse> {
         let obeyed = |lent: &Lent| lent.uses.contains(&PlaceUse::Obeyed);
@@ -325,7 +353,7 @@ fn lent(on: &Computer<'_>, private: &Path, id: &str, place: &str) -> Result<Lent
             title: one.title.clone(),
             root: PathBuf::from(standing::shown(&real)),
             uses: one.uses.clone(),
-            plain: one.distro.is_some(),
+            distro: one.distro.as_ref().map(|one| one.name.clone()),
             endings: one.endings.clone(),
         }),
         (None, None) => Err(Why::Failed),

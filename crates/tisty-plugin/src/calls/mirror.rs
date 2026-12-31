@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::things::{
-    Fields, Filter, Inside, LONGEST_FIELD, LONGEST_PLACE, MOST_THINGS, Outcome, Settled, Thing,
+    Fields, FileName, Filter, Inside, LONGEST_FIELD, LONGEST_PLACE, MOST_THINGS, Outcome, Settled,
+    Thing,
 };
 use super::{Call, Few, Listed, Maybe, Sought, Text};
 use crate::family::{Exit, Family, asks, delicate, hears, narrowed, reads, writes};
@@ -15,6 +16,8 @@ pub const LONGEST_MIRROR: usize = 64;
 pub const LONGEST_AT: usize = 500;
 pub const LONGEST_CUT: usize = 100;
 pub const LONGEST_AFTER: usize = 200;
+pub const MOST_CALLS: usize = 8;
+pub const LONGEST_CALLED: usize = 64;
 pub const LONGEST_HEAD: usize = 4_000;
 pub const LONGEST_MARK: usize = 40;
 pub const LONGEST_SHAPED: usize = 900_000;
@@ -119,6 +122,37 @@ pub struct FilePart {
     pub at: Text<LONGEST_AT>,
 }
 
+/// How a program of Windows is given a line to run.
+#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum LineFor {
+    /// For cmd.
+    Cmd,
+    /// For PowerShell.
+    Powershell,
+    /// For a shell as those of Linux, as bash.
+    #[default]
+    Sh,
+}
+
+/// A script the person approved, named in a piece.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct MirrorCall {
+    /// A text the plugin picks. Wherever the piece has a value that is this text and nothing else, the file gets the line that calls the script on that computer.
+    pub instead: Text<LONGEST_CALLED>,
+    /// The script, as processes.keep named it. Only one of the plugin's own.
+    pub script: FileName,
+    /// Which of its lines. Left out, the only one of a script with no names for them.
+    #[serde(default)]
+    pub line: Maybe<Text<LONGEST_CALLED>>,
+    /// For what the line is written in a folder of Windows. Left out, sh. In any other folder it is always sh.
+    #[serde(default)]
+    pub windows: Maybe<LineFor>,
+}
+
 /// What of a document goes to its file.
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -147,6 +181,9 @@ pub struct MirrorTo {
     /// The piece of that file, when it is not all of it. Only outwards, and with no head. Each document has an item of its own in a list, and any other piece is of one alone.
     #[serde(default)]
     pub part: Maybe<FilePart>,
+    /// The approved scripts that the piece names, for a key or an item. Each computer writes its own line and only the names go to the others. Where the person has not approved one, or it is no longer as they did, the piece waits as unapproved and is not written; what was there stays. One the person paused or stopped is still approved: its line stays, and calling it runs nothing. It needs mirror.runnable and a place given for that, whatever the file is, and each change waits for the person. Left out, it names none.
+    #[serde(default)]
+    pub calls: Maybe<Few<MirrorCall, MOST_CALLS>>,
     /// What the fields of a thing say for it to go here. Several values are any of them. Left out, all go. It needs docs.read.
     #[serde(default)]
     pub when: Maybe<Fields>,
@@ -314,6 +351,8 @@ pub enum MirrorState {
     Unknown,
     /// It waits for the person's yes.
     Waiting,
+    /// It names a script the person has not approved on this computer, or that is no longer as they did. It takes processes.keep.
+    Unapproved,
     /// The file changed.
     ChangedOutside,
     /// Both sides changed.

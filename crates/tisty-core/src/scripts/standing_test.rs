@@ -55,6 +55,39 @@ fn files(under: &Path) -> Vec<(PathBuf, Vec<u8>, std::time::SystemTime)> {
 }
 
 #[test]
+fn a_script_is_named_only_while_its_yes_holds_and_by_its_own_owner() {
+    let home = tempfile::tempdir().unwrap();
+    let (home, name) = (home.path(), runs_here());
+    let key = |owner: &str, line: Option<&str>| approved_key(home, owner, name, line);
+    assert_eq!(key("caller", None), None);
+    let approval = approved(home, "caller", name, None);
+    let said = Some(format!("caller:{name}"));
+    assert_eq!(key("caller", None), said);
+    assert_eq!(key("caller", Some("other")), None);
+    assert_eq!(key("another", None), None);
+
+    let mut trashed = approval.clone();
+    trashed.away = true;
+    super::super::written(home, &trashed).unwrap();
+    assert_eq!(key("caller", None), said, "its thing may come back");
+    for rest in [Rest::Off, Rest::Paused] {
+        set_rest(home, "caller", name, Some(rest)).unwrap();
+        assert_eq!(key("caller", None), said, "stopped, the yes is still there");
+    }
+    let copy = crate::scripts::copy(home, &approval);
+    std::fs::write(copy, "exit 1\n").unwrap();
+    assert_eq!(key("caller", None), None, "changed while it was paused");
+
+    approved(home, "caller", name, None);
+    set_rest(home, "caller", name, Some(Rest::PlaceTaken)).unwrap();
+    assert_eq!(key("caller", None), None);
+    approved(home, "caller", name, None);
+    assert_eq!(key("caller", None), said);
+    forget(home, "caller", name).unwrap();
+    assert_eq!(key("caller", None), None);
+}
+
+#[test]
 fn a_yes_is_listed_with_its_line_its_place_and_its_time() {
     let home = tempfile::tempdir().unwrap();
     let folder = tempfile::tempdir().unwrap();

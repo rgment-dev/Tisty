@@ -265,6 +265,7 @@ impl World {
             owned: &|_, _| Ok(None::<Owned>),
             sees: &|_, folder, _| state.folders.contains_key(&folder),
             lets: &|_, _, _, _| Ok(()),
+            calls: &|_, _, _| Err(Why::Unapproved),
             runs: &|_| false,
             places: &|_, _, _| {
                 Ok(Place {

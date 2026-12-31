@@ -10,6 +10,9 @@ use crate::selecting::{Computer, ComputerMark, Pattern};
 use crate::veiled::Seal;
 use crate::{Paths, Store, docs};
 
+#[path = "calls_test.rs"]
+mod calls;
+
 const HERE: &str = "dev_here";
 const NOTES: &str = "---\nkind: note\nwhere: home/plans\n---\n# One\n";
 
@@ -22,6 +25,8 @@ struct World {
     /// The folder whoever set the union does not see.
     unseen: Option<FolderId>,
     owned: BTreeMap<String, Owned>,
+    /// The line of each script the person approved on this computer.
+    approved: BTreeMap<String, String>,
 }
 
 fn whose() -> Whose {
@@ -58,6 +63,7 @@ impl World {
             book: Book::fresh("dev_here"),
             unseen: None,
             owned: BTreeMap::new(),
+            approved: BTreeMap::new(),
         }
     }
 
@@ -162,6 +168,10 @@ impl World {
                 lets: &|_, _, at, _| match at.ends_with("shut.md") {
                     true => Err(Why::Barred),
                     false => Ok(()),
+                },
+                calls: &|by, _, one| match self.approved.get(&one.script) {
+                    Some(line) if *by == whose() => Ok(line.clone()),
+                    _ => Err(Why::Unapproved),
                 },
                 runs: &|at| at.ends_with("run.sh"),
                 places: &|_, place, _| match place {

@@ -86,6 +86,23 @@ fn state(home: &Path, approval: &Approval) -> State {
     }
 }
 
+/// What other programs name one of its lines by, while the yes to it holds as it was given. One the person stopped, alone
+/// or with its plugin, or whose thing is in the trash, still has it: calling it runs nothing meanwhile.
+pub fn approved_key(home: &Path, owner: &str, name: &str, line: Option<&str>) -> Option<String> {
+    let Kept::Here(mut one) = kept(home, owner, name) else {
+        return None;
+    };
+    one.away = false;
+    one.rest
+        .take_if(|rest| matches!(rest, Rest::Paused | Rest::Off));
+    let said = one.line(line)?.name;
+    let key = match line {
+        Some(_) => format!("{}:{said}", one.key()),
+        None => one.key(),
+    };
+    (state(home, &one) == State::Runs).then_some(key)
+}
+
 /// Every yes of this owner, by name.
 pub fn standing(home: &Path, owner: &str) -> Vec<Standing> {
     names(home, owner)

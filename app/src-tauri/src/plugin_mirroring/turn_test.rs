@@ -2,8 +2,9 @@ use std::cell::{Cell, RefCell};
 use std::process::{Command, Stdio};
 
 use serde_json::json;
+use tisty_core::api::programs::scripts;
 use tisty_core::api::syncing::linked::printed;
-use tisty_core::api::syncing::mirror::{Act, Grant, Pause, Set, Shape, Target, Ways};
+use tisty_core::api::syncing::mirror::{Act, Answer, Grant, Pause, Set, Shape, Target, Ways};
 use tisty_core::api::syncing::shaping::Cut;
 use tisty_core::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
 use tisty_core::model::FolderId;
@@ -14,6 +15,7 @@ use ulid::Ulid;
 
 use super::*;
 use crate::housed::Housed;
+use crate::plugin_next::mirror::here::tests::{RUNS, approves};
 use crate::plugin_next::mirror::setting::tests::{Shows, set_by_the_person};
 use crate::plugins::kept::placed::standing::Linux;
 
@@ -177,6 +179,7 @@ impl Room {
                 when: Default::default(),
                 form: Shape::default(),
                 part: None,
+                calls: Vec::new(),
             }],
             ways: self.ways,
             asks: Ways::default(),
@@ -375,6 +378,21 @@ impl Room {
     pub fn goes(&self) -> Ran {
         let (nobody, silent) = (|_: &Aside, _: &Path| BTreeSet::new(), |_| ());
         self.ran(&|one| Some(every_way(one)), &nobody, &silent)
+    }
+
+    /// What the mirrors of that plugin come to now.
+    fn laid(&self, record: &Installed) -> Laid {
+        let (state, paths, here) = {
+            let now = held(&self.session);
+            let here = now.config.device_id.clone();
+            (now.state.clone(), now.paths.clone(), here)
+        };
+        let mut laid = None;
+        self.on(&mut |on| {
+            let judge = Judge::of(on, &paths, std::slice::from_ref(record), named(&state));
+            laid = Some(self.book(|book| judge.laid(&state, &here, book)));
+        });
+        laid.unwrap()
     }
 
     fn round_with(&self, standing: &dyn Fn(&Whose) -> Option<Installed>) -> Told {
@@ -687,6 +705,126 @@ fn a_permission_taken_back_stops_it_before_and_halfway() {
     });
     assert_eq!(acts(told), [Act::Wait(Why::Unagreed)]);
     assert_eq!(room.says("One.md"), None);
+}
+
+/// One whose piece names a script the person approved, with the yes to its change given, and what plugin and script are.
+fn naming_a_script() -> (Housed<Room>, Installed, &'static str) {
+    let name = Cell::new("");
+    let mine = Whose {
+        plugin: RUNS.to_owned(),
+        loose: false,
+    };
+    let may = [
+        "docs.read",
+        "mirror.out",
+        "mirror.runnable",
+        "processes.keep",
+    ];
+    let record = holding(RUNS, &may);
+    let room = Housed::new(|at| {
+        let mut room = Room::given_a_place(at, OUT_ALONE);
+        room.machine = tisty_core::machine::here().unwrap();
+        let given = std::fs::read_to_string(room.given(&whose())).unwrap();
+        let given = given.replace("[\"out\"]", "[\"out\",\"runnable\"]");
+        std::fs::write(room.given(&mine), given).unwrap();
+        name.set(approves(&held(&room.session).paths, RUNS));
+        room.doc("\"{check}\"\n");
+        let to = json!([{
+            "place": "notes", "path": "s.json", "takes": "body",
+            "part": { "kind": "key", "at": "run" },
+            "calls": [{ "instead": "{check}", "script": name.get() }],
+        }]);
+        let args = json!({ "mirrors": [{
+            "mirror": "notes", "way": "out", "to": to, "from": { "every": { "folder": room.folder } },
+        }] });
+        set_by_the_person(&room.session, &record, args, &|look| room.on(look));
+        room
+    });
+    let told = room.round_with(&|_| Some(record.clone()));
+    assert_eq!(acts(told), [Act::Wait(Why::Asks)]);
+    let (laid, home) = (room.laid(&record), room.home());
+    let thing = laid.due[0].thing();
+    room.book(|book| {
+        let seen = mirror::foresee(&home, book, std::slice::from_ref(&thing));
+        let yes = Answer {
+            keep: Side::Doc,
+            here: seen[0].here.clone().unwrap(),
+            there: None,
+            anew: false,
+        };
+        book.answer(thing.spot(), yes);
+    });
+    (room, record, name.get())
+}
+
+#[test]
+fn a_script_whose_yes_is_taken_back_halfway_is_not_written_and_its_piece_waits() {
+    let (room, record, name) = naming_a_script();
+    let home = held(&room.session).paths.plugins();
+    let looks = Cell::new(0);
+    let told = room.round_with(&|_| {
+        looks.set(looks.get() + 1);
+        if looks.get() == 2 {
+            scripts::forget(&home, RUNS, name).unwrap();
+        }
+        Some(record.clone())
+    });
+    assert_eq!(acts(told), [Act::Wait(Why::Unapproved)]);
+    assert_eq!(room.says("s.json"), None);
+    let told = room.round_with(&|_| Some(record.clone()));
+    assert_eq!(whys(&told), [Why::Unapproved]);
+
+    approves(&held(&room.session).paths, RUNS);
+    let told = room.round_with(&|_| Some(record.clone()));
+    assert_eq!(acts(told), [Act::Write]);
+    assert!(room.says("s.json").unwrap().contains("run-script"));
+}
+
+#[test]
+fn a_line_that_is_another_one_by_the_time_it_is_written_waits_and_writes_nothing() {
+    let (room, record, _) = naming_a_script();
+    let (laid, home) = (room.laid(&record), room.home());
+    let due = &laid.due[0];
+    let thing = due.thing();
+    let writes = |lines: Vec<Line>| {
+        let ground = Ground {
+            session: &room.session,
+            machine: &room.machine,
+            on: &|look| room.on(look),
+            standing: &|_| Some(record.clone()),
+            before: &|_, _| BTreeSet::new(),
+            wrote: &|_| (),
+            forms: &room.forms,
+            ask: &|_, _| unreachable!(),
+        };
+        let mut book = Book::open(&home, &room.machine).unwrap();
+        let owners = owners(&held(&room.session).state, &book);
+        let named = (
+            thing.from.to_owned(),
+            thing.doc.to_owned(),
+            thing.at.clone(),
+        );
+        let began = Began {
+            ways: thing.ways,
+            new: false,
+            lines,
+        };
+        let mut table = Table {
+            ground: &ground,
+            owners: &owners,
+            roots: BTreeMap::from([(thing.from.to_owned(), thing.root.to_owned())]),
+            began: BTreeMap::from([(named, began)]),
+            last: None,
+            born: false,
+        };
+        let stood = mirror::round(&home, &mut book, std::slice::from_ref(&thing), &mut table);
+        stood.into_iter().map(|one| one.act).collect::<Vec<_>>()
+    };
+    let mut before = due.lines().to_vec();
+    before[0].1.push_str(" --moved");
+    assert_eq!(writes(before), [Act::Wait(Why::Moving)]);
+    assert_eq!(room.says("s.json"), None);
+    assert_eq!(writes(due.lines().to_vec()), [Act::Write]);
 }
 
 #[test]

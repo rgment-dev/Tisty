@@ -4,6 +4,7 @@
 mod batch;
 mod book;
 mod born;
+mod calls;
 mod came;
 mod filed;
 mod form;
@@ -22,6 +23,7 @@ pub use crate::pieces::{Against, Does, Kind, Piece, does, runs_in};
 pub use batch::{Left, Mended, Step, Stopped, land, mended};
 pub(crate) use book::kept_files;
 pub use book::{Book, Grant, Parted, Pause, Row, Spot, Unread};
+pub use calls::{Called, Line, MOST_CALLS, Shell};
 pub use came::{Comes, Lands, Outside, Texts, born_of, settling, words_of};
 pub use filed::FILED;
 pub use form::{Born, Endings, Finish, Form, Part, Shape, Taken, Unfit};
@@ -34,7 +36,7 @@ pub use route::{Astray, laid};
 pub use shaped::{Formed, Gives, Shaped, Unformed, unformed};
 pub use sides::{Sides, sides, would, would_all};
 pub use union::{
-    DRAWER, Due, Held, Here, Laid, Lets, MOST_AT_ONCE, MOST_TARGETS, Owns, Place, Set, Target,
-    Union, Unset, due, named, signed, unsigned,
+    Calls, DRAWER, Due, Held, Here, Laid, Lets, MOST_AT_ONCE, MOST_TARGETS, Owns, Place, Set,
+    Target, Union, Unset, due, named, signed, unsigned,
 };
 pub use waiting::{Waiting, waiting, waits};

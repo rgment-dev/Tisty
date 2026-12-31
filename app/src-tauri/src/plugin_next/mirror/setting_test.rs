@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 use tisty_core::Op;
 use tisty_core::plugin_data::{MOST_A_DAY, day_of};
 
-use super::super::here::tests::{EVERY, Room, holding, holding_in};
+use super::super::here::tests::{EVERY, RUNS, Room, approves, holding, holding_as, holding_in};
 use super::*;
 
 /// Shows a computer to who looks at it.
@@ -1060,4 +1060,43 @@ fn to_try_names_no_new_file_to_who_may_not_read_its_folder() {
     let reads = holding(&[WHOLE, &["files.read"]].concat());
     let done = desk.asks(&reads, asked).unwrap().done.unwrap();
     assert_eq!(done.changes.len(), 2, "{done:?}");
+}
+
+#[test]
+fn a_piece_that_names_a_script_takes_the_permission_to_run_and_waits_until_it_is_approved() {
+    let every = [
+        "mirror.out",
+        "docs.read",
+        "mirror.runnable",
+        "processes.keep",
+    ];
+    let mut desk = Desk::new(&["out", "runnable"]);
+    desk.room.gives_as_well();
+    let doc = desk.room.writes("\"{check}\"\n");
+    let args = |calls: Value| {
+        let part = json!({ "kind": "key", "at": "run" });
+        let mut args = of_a_piece(&doc, "notes", "s.json", part);
+        args["mirrors"][0]["to"][0]["calls"] = calls;
+        args
+    };
+    let named = |script: &str| args(json!([{ "instead": "{check}", "script": script }]));
+    let without = holding_as(RUNS, &["mirror.out", "docs.read", "processes.keep"]);
+    let why = desk.asks(&without, named("s.sh")).unwrap_err();
+    assert_eq!(why.why, Refused::Denied);
+    let twice = json!({ "instead": "{check}", "script": "s.sh" });
+    let why = desk.asks(&holding_as(RUNS, &every), args(json!([twice, twice])));
+    assert_eq!(why.unwrap_err().why, Refused::Invalid);
+
+    let paths = desk.room.now().1;
+    let record = holding_as(RUNS, &every);
+    let name = approves(&paths, "other-example");
+    desk.shows(&record, named(name));
+    desk.agrees(&record).unwrap();
+    assert!(desk.stands(&record), "set, though nothing goes yet");
+    desk.room.book = desk.book();
+    assert_eq!(desk.room.rounds(&record), []);
+
+    approves(&paths, &record.id);
+    let stood = desk.room.rounds(&record);
+    assert_eq!(stood[0].act, Act::Wait(Why::Asks), "it is shown first");
 }

@@ -160,6 +160,7 @@
     "arriving": "Its document is on another of your computers and has yet to arrive here.",
     "runs": "Another program would run part of it as it reads it. It waits for your yes.",
     "unagreed": "It waits for your yes on this computer.",
+    "unapproved": "It calls a script that is not approved on this computer, or that is no longer as you approved it. Nothing is written until you approve it.",
     "onlyBack": "It changed in Tisty, and it only brings what is in the file.",
     "notOut": "It changed in Tisty and does not go out: the plugin lacks your permission to write in that folder.",
     "notBack": "The file changed and does not come in: the plugin lacks your permission to bring it.",

@@ -75,6 +75,15 @@ export interface FilePart {
   readonly kind: PartKind;
 }
 
+/** How a program of Windows is given a line to run. */
+export type LineFor =
+  /** For cmd. */
+  | "cmd"
+  /** For PowerShell. */
+  | "powershell"
+  /** For a shell as those of Linux, as bash. */
+  | "sh";
+
 /** One page of a list that can be read to its end. */
 export interface ListOfMirrorCard {
   /** What this page holds. */
@@ -163,6 +172,24 @@ export interface MirrorBorn {
   readonly crlf?: string;
   /** The word for a file whose last line ends with nothing. */
   readonly openEnd?: string;
+}
+
+/** A script the person approved, named in a piece. */
+export interface MirrorCall {
+  /**
+   * A text the plugin picks. Wherever the piece has a value that is this text and nothing else, the
+   * file gets the line that calls the script on that computer.
+   */
+  readonly instead: string;
+  /** The script, as processes.keep named it. Only one of the plugin's own. */
+  readonly script: string;
+  /** Which of its lines. Left out, the only one of a script with no names for them. */
+  readonly line?: string;
+  /**
+   * For what the line is written in a folder of Windows. Left out, sh. In any other folder it is
+   * always sh.
+   */
+  readonly windows?: LineFor;
 }
 
 /** One thing a mirror keeps in step, or the mirror itself while it has none. */
@@ -326,6 +353,11 @@ export type MirrorState =
   | "unknown"
   /** It waits for the person's yes. */
   | "waiting"
+  /**
+   * It names a script the person has not approved on this computer, or that is no longer as they
+   * did. It takes processes.keep.
+   */
+  | "unapproved"
   /** The file changed. */
   | "changed-outside"
   /** Both sides changed. */
@@ -360,6 +392,15 @@ export type MirrorTakes =
 export interface MirrorTo {
   /** The place, as places.list names it. */
   readonly place: string;
+  /**
+   * The approved scripts that the piece names, for a key or an item. Each computer writes its own
+   * line and only the names go to the others. Where the person has not approved one, or it is no
+   * longer as they did, the piece waits as unapproved and is not written; what was there stays. One
+   * the person paused or stopped is still approved: its line stays, and calling it runs nothing. It
+   * needs mirror.runnable and a place given for that, whatever the file is, and each change waits
+   * for the person. Left out, it names none.
+   */
+  readonly calls?: readonly MirrorCall[];
   /**
    * Words that open every file, above those of the document, just as they are sent: the last line
    * needs its \n. They are taken off on the way back. They may not connect a program over MCP nor

@@ -760,6 +760,7 @@ impl Bringing<'_> {
             paused: self.book.paused(self.mirror, &doc, self.place),
             partly: false,
             part: None,
+            lines: Vec::new(),
             comes: Some(Coming {
                 seal,
                 new: kept.is_none(),

@@ -3,13 +3,13 @@ use std::collections::BTreeSet;
 use tisty_core::api::documents::selecting::{Selection, Wanted};
 use tisty_core::api::programs::plugin_data;
 use tisty_core::api::syncing::mirror::{
-    Born, Kind, Part, Piece, Shape, Taken, Target, Union, Unset, Ways,
+    Born, Called, Kind, Part, Piece, Shape, Shell, Taken, Target, Union, Unset, Ways,
 };
 use tisty_core::api::syncing::pieces::Unfit;
 use tisty_core::api::syncing::shaping::Cut;
 use tisty_plugin::calls::mirror::{
-    FilePart, MirrorAsked, MirrorBorn, MirrorCut, MirrorFrom, MirrorTakes, MirrorTo, MirrorWay,
-    PartKind,
+    FilePart, LineFor, MirrorAsked, MirrorBorn, MirrorCall, MirrorCut, MirrorFrom, MirrorTakes,
+    MirrorTo, MirrorWay, PartKind,
 };
 use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Fault, Refused, plain};
@@ -150,6 +150,7 @@ fn outside(asked: &MirrorFrom) -> Result<Option<Vec<Target>>, Fault> {
             when: Wanted::default(),
             form: Shape::default(),
             part: None,
+            calls: Vec::new(),
         }),
         _ => Err(Refused::Unfit.into()),
     };
@@ -219,6 +220,19 @@ pub fn part_of(piece: &Piece) -> Option<FilePart> {
     serde_json::from_value(json!({ "kind": kind, "at": piece.at })).ok()
 }
 
+fn called(asked: MirrorCall) -> Called {
+    Called {
+        instead: asked.instead.into_string(),
+        script: asked.script.as_str().to_owned(),
+        line: asked.line.0.map(|one| one.into_string()),
+        windows: match asked.windows.0.unwrap_or_default() {
+            LineFor::Cmd => Shell::Cmd,
+            LineFor::Powershell => Shell::Powershell,
+            LineFor::Sh => Shell::Sh,
+        },
+    }
+}
+
 fn target(asked: MirrorTo) -> Result<Target, Fault> {
     let head = asked.head.0.map(|one| one.into_string());
     if head
@@ -243,6 +257,7 @@ fn target(asked: MirrorTo) -> Result<Target, Fault> {
         when: when.transpose()?.unwrap_or_default(),
         form: Shape { taken, head },
         part: asked.part.0.map(piece),
+        calls: (asked.calls.0.into_iter().flatten()).map(called).collect(),
     })
 }
 
@@ -266,6 +281,7 @@ pub fn unset(why: &Unset) -> Fault {
         // That file takes no such piece, or it would connect a program to an agent.
         Unset::Piece(Unfit::Format | Unfit::Connects) => Refused::Unfit.into(),
         Unset::Piece(_) | Unset::Alone => Fault::invalid("part"),
+        Unset::Calls => Fault::invalid("calls"),
         Unset::NoWay | Unset::OnlyOut => Fault::invalid("way"),
         Unset::Shaped => Fault::invalid("shaped"),
         Unset::Born => Fault::invalid("born"),

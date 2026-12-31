@@ -34,6 +34,7 @@ use tisty_plugin::watching::PROCESSES;
 use super::{Asked, live, store};
 use crate::plugin_bridge::lacks;
 use crate::plugin_bridge::process::ends_a_line_unseen;
+use crate::plugin_mirroring;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::standing::{self, Here, on_this_computer};
@@ -241,7 +242,11 @@ fn changed<T>(tells: &dyn Fn(&str), id: &str, change: impl FnOnce() -> Answer<T>
 }
 
 fn tells(app: &tauri::AppHandle) -> impl Fn(&str) + '_ {
-    |id| live::moved(app, PROCESSES, Some(id))
+    |id| {
+        live::moved(app, PROCESSES, Some(id));
+        // A mirror may name one, and goes or waits by the yes it has.
+        plugin_mirroring::wake(app, plugin_mirroring::Wake::Look);
+    }
 }
 
 /// The person gave a folder to this plugin or took one back: what ran in one that is not its any more stops.
