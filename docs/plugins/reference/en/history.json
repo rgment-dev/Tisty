@@ -12,7 +12,8 @@
       "params": {
         "of": "The things to report on: documents, tasks and scripts of the plugin's own.",
         "from": "From when, in the person's own time: a whole day, or a day and a time. If omitted, thirty days before `to`.",
-        "to": "Until when: a whole day, or a day and a time, leaving out what happened at that very time. If omitted, now."
+        "to": "Until when: a whole day, or a day and a time, leaving out what happened at that very time. If omitted, now.",
+        "countFrom": "From when to count the runs, the score with its parts, the notes and the versions, in the same format as `from`. If omitted, from when the person set the count back in Tisty."
       },
       "errors": {
         "denied": "The plugin does not have the permission `activity.read`, or the one that reading one of the things takes.",
@@ -330,7 +331,8 @@
       "fields": {
         "of": "The things to report on, fifty at most: documents, tasks and scripts of the plugin's own.",
         "from": "From when, in the person's own time: a whole day, or a day and a time. If omitted, thirty days before `to`.",
-        "to": "Until when: a whole day, or a day and a time, leaving out what happened at that very time. If omitted, now."
+        "to": "Until when: a whole day, or a day and a time, leaving out what happened at that very time. If omitted, now.",
+        "countFrom": "From when to count the runs, the score with its parts, the notes and the versions, in the same format as `from`. The days are still those of `from` and `to`, and what the person set in Tisty does not change. A date before what may be known counts as what may be known, and one still to come counts as now. If omitted, from when the person set the count back in Tisty."
       }
     },
     "Activities": {
@@ -520,6 +522,8 @@
         "places": "Where it ran: the name of each Linux distribution, and `null` for this computer itself. Empty without `platform.wsl`.",
         "since": "Since when its runs and reads are counted, in UTC: thirty days at most. `null` if unknown.",
         "slowest": "The runs that took longest in the time asked for, five at most.",
+        "typicalMs": "How long half of its runs take at most, in milliseconds. It looks at those of the time asked for, of the version that ran last in it, and the latest weigh the most. `null` with fewer than five timed.",
+        "slowMs": "How long the slow ones take, in milliseconds: nine in ten take that at most. Reckoned like `typicalMs`. `null` with fewer than ten timed.",
         "unseen": "Programs that may use it without Tisty seeing it. While there is one, no use counted does not prove no use.",
         "versions": "How each version that ran went, newest first, ten at most. Empty when the plugin may not read its history.",
         "who": "Who ran or read it in the time asked for, most frequent first, ten at most."
@@ -531,7 +535,7 @@
       "fields": {
         "kind": "Type of author, in `who`; `null` in the other lists.",
         "name": "What they have in common, or `null` when nothing said it.",
-        "stopped": "How many of them stopped what called it, or `null` when they are reads or runs of a script.",
+        "stopped": "How many of them stopped what called it, or `null` when they are reads or none of them says it.",
         "times": "How many there were.",
         "tookMs": "How long they took in all, in milliseconds."
       }
@@ -591,7 +595,7 @@
         "reads": "How many times it was read to be put to use, or `null` when that is not known. Zero means Tisty looked and nobody did.",
         "runs": "How many times it was called to run, or `null` when that is not known. Zero means nothing called it.",
         "words": "How many words it had at the end of the day, or `null` if there are none to count.",
-        "stopped": "How many of those runs stopped what called it, or `null` when `runs` is and for a script.",
+        "stopped": "How many of those runs stopped what called it, or `null` when `runs` is or none of them says it. A script says it only when it gives an answer its author wrote.",
         "tookMs": "How long all of them took, in milliseconds, or `null` when `runs` is."
       }
     },
@@ -607,7 +611,7 @@
         "version": "The version it left, as named by `history.list`, or `null`.",
         "about": "What it was called for, by the name the caller gave it, or `null`.",
         "ended": "How it ended, if it was run; otherwise `null`.",
-        "stopped": "Whether it stopped what called it, if it was run; otherwise `null`. Always `null` for a script."
+        "stopped": "Whether it stopped what called it, if it was run; otherwise `null`. A script says it only when it gives an answer its author wrote; with no such answer, `null`."
       }
     },
     "MadeBy": {

@@ -9,6 +9,13 @@ export interface ActivityGetArgs {
    */
   readonly of: readonly Thing[];
   /**
+   * From when to count its runs, its score, its parts, its notes and its versions, instead of from
+   * when the person set the count back: a day, all of it, or a day and a time, in the person's own
+   * time. The days told are still those of from and to. One before what may be known counts as what
+   * may be known, and one still to come counts as now. Left out, what the person set.
+   */
+  readonly countFrom?: string;
+  /**
    * From when, in the person's own time: a day, all of it, or a day and a time. Left out, thirty
    * days back.
    */
@@ -67,12 +74,23 @@ export interface Activity {
   /**
    * Since when its runs and its reads are counted, in UTC: thirty days at most, never before it was
    * there or the plugin could read it, nor before the day after something out of reach last had its
-   * name, nor before the person set the count back when no from was sent. Null when neither is
-   * known.
+   * name, nor, for its runs, before countFrom, or before the person set the count back when neither
+   * that nor from was sent. Null when neither is known.
    */
   readonly since: string | null;
+  /**
+   * How long the slow ones take, in milliseconds: nine in ten take that at most. Reckoned the same
+   * way, or null with fewer than ten timed.
+   */
+  readonly slowMs: number | null;
   /** The runs that took longest in the time asked for, five at most. */
   readonly slowest: readonly Deed[];
+  /**
+   * How long half of its runs take at most, in milliseconds, or null with fewer than five timed. It
+   * looks at the runs of the time asked for, of the version that ran last in it, and the latest
+   * weigh the most.
+   */
+  readonly typicalMs: number | null;
   /**
    * The names of the programs that may use it with Tisty seeing nothing of it. While there is one,
    * no use counted is not proof of no use.
@@ -120,8 +138,9 @@ export interface ActivityDay {
    */
   readonly runs: number | null;
   /**
-   * How many of those stopped what called it, or null when runs is and for a script: Tisty does not
-   * see how a program takes what a script answers.
+   * How many of those stopped what called it, or null when runs is or none of them says it. A run
+   * of a script says it only when it gave an answer its author wrote, which tells whether it stops
+   * the caller.
    */
   readonly stopped: number | null;
   /** How long all of them took, in milliseconds, or null when runs is. */
@@ -160,7 +179,7 @@ export interface ActivityShare {
   /** What they have in common, or null when nothing said it. */
   readonly name: string | null;
   /**
-   * How many of them stopped what called it, or null when they are reads or the runs of a script.
+   * How many of them stopped what called it, or null when they are reads or none of them says it.
    */
   readonly stopped: number | null;
   /** How many there were. */
@@ -186,7 +205,10 @@ export interface Deed {
   readonly ended: RunEnd | null;
   /** What was done. */
   readonly kind: DeedKind;
-  /** Whether it stopped what called it, when it was run, or null. Always null for a script. */
+  /**
+   * Whether it stopped what called it, when it was run, or null when nothing says it. A run of a
+   * script says it only when it gave an answer its author wrote.
+   */
   readonly stopped: boolean | null;
   /** How long it took, in milliseconds, when it was run, or null. */
   readonly tookMs: number | null;
@@ -255,8 +277,8 @@ export interface RunVersion {
   /** From 1 to 5, or null when it ran too little to tell. */
   readonly score: number | null;
   /**
-   * When it first ran, in UTC, since the person set the count back if they did, whatever days were
-   * asked for.
+   * When it first ran, in UTC, since countFrom or else since the person set the count back if they
+   * did, whatever days were asked for.
    */
   readonly since: string;
   /** The version, as history.list names it, or what it says now by the name it would have there. */

@@ -38,7 +38,7 @@ pub const FAMILY: Family = Family {
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ActivityGet {
     /// What to tell the activity of, fifty at most: documents, tasks and scripts of the plugin's own. As many things as asked for times as many days cannot be over 1550, which is fifty for the thirty days it goes back by itself and today.
     #[cfg_attr(feature = "contract", schemars(length(min = 1)))]
@@ -49,6 +49,9 @@ pub struct ActivityGet {
     /// Until when: a day, all of it, or a day and a time, and what came at that very time is left out. Left out, now.
     #[serde(default)]
     pub to: Maybe<Day>,
+    /// From when to count its runs, its score, its parts, its notes and its versions, instead of from when the person set the count back: a day, all of it, or a day and a time, in the person's own time. The days told are still those of from and to. One before what may be known counts as what may be known, and one still to come counts as now. Left out, what the person set.
+    #[serde(default)]
+    pub count_from: Maybe<Day>,
 }
 
 /// What happened in one day.
@@ -66,7 +69,7 @@ pub struct ActivityDay {
     pub runs: Option<u32>,
     /// How many of those did not end well: every end but ran, not-allowed and off, and for a script a code other than zero too, unless its author wrote what to answer to that code or Tisty did not note whether they had. Null when runs is.
     pub failed: Option<u32>,
-    /// How many of those stopped what called it, or null when runs is and for a script: Tisty does not see how a program takes what a script answers.
+    /// How many of those stopped what called it, or null when runs is or none of them says it. A run of a script says it only when it gave an answer its author wrote, which tells whether it stops the caller.
     pub stopped: Option<u32>,
     /// How long all of them took, in milliseconds, or null when runs is.
     pub took_ms: Option<u64>,
@@ -137,7 +140,7 @@ pub struct Deed {
     pub took_ms: Option<u64>,
     /// What it was called for, by the name the caller gives it, when it was run and that was said, or null.
     pub about: Option<String>,
-    /// Whether it stopped what called it, when it was run, or null. Always null for a script.
+    /// Whether it stopped what called it, when it was run, or null when nothing says it. A run of a script says it only when it gave an answer its author wrote.
     pub stopped: Option<bool>,
 }
 
@@ -152,7 +155,7 @@ pub struct ActivityShare {
     pub kind: Option<Maker>,
     /// How many there were.
     pub times: u32,
-    /// How many of them stopped what called it, or null when they are reads or the runs of a script.
+    /// How many of them stopped what called it, or null when they are reads or none of them says it.
     pub stopped: Option<u32>,
     /// How long they took in all, in milliseconds.
     pub took_ms: u64,
@@ -211,7 +214,7 @@ pub struct ScorePart {
 pub struct RunVersion {
     /// The version, as history.list names it, or what it says now by the name it would have there.
     pub version: String,
-    /// When it first ran, in UTC, since the person set the count back if they did, whatever days were asked for.
+    /// When it first ran, in UTC, since countFrom or else since the person set the count back if they did, whatever days were asked for.
     pub since: String,
     /// How many times it ran since then.
     pub runs: u32,
@@ -222,8 +225,9 @@ pub struct RunVersion {
 /// What happened to one thing.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
 pub struct Activity {
-    /// Since when its runs and its reads are counted, in UTC: thirty days at most, never before it was there or the plugin could read it, nor before the day after something out of reach last had its name, nor before the person set the count back when no from was sent. Null when neither is known.
+    /// Since when its runs and its reads are counted, in UTC: thirty days at most, never before it was there or the plugin could read it, nor before the day after something out of reach last had its name, nor, for its runs, before countFrom, or before the person set the count back when neither that nor from was sent. Null when neither is known.
     pub since: Option<String>,
     /// The names of the programs that may use it with Tisty seeing nothing of it. While there is one, no use counted is not proof of no use.
     pub unseen: Vec<String>,
@@ -233,6 +237,10 @@ pub struct Activity {
     pub latest: Vec<Deed>,
     /// The runs that took longest in the time asked for, five at most.
     pub slowest: Vec<Deed>,
+    /// How long half of its runs take at most, in milliseconds, or null with fewer than five timed. It looks at the runs of the time asked for, of the version that ran last in it, and the latest weigh the most.
+    pub typical_ms: Option<u64>,
+    /// How long the slow ones take, in milliseconds: nine in ten take that at most. Reckoned the same way, or null with fewer than ten timed.
+    pub slow_ms: Option<u64>,
     /// How many runs of the time asked for ended each way.
     pub ends: Vec<EndShare>,
     /// Who ran it or read it in the time asked for, whoever did it most first, ten at most.

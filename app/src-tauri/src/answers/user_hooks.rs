@@ -908,7 +908,7 @@ pub(crate) fn hook_yeses(session: &impl Reads) -> Vec<(String, String)> {
 #[tauri::command]
 pub fn agent_hook_meters(session: tauri::State<'_, Mutex<Session>>) -> Vec<HookMeter> {
     // What the person mended has to stop being said here too, and the card opens on the same calls.
-    hook_meters(&session, Period::Change)
+    hook_meters(&session, Period::Change, None)
 }
 
 // The name its calls are kept under, for the one document those are told of.
@@ -930,7 +930,12 @@ pub(crate) fn meter_marked(
     Some(hook_meter::mark(session.paths().cache(), &hook, on, now))
 }
 
-pub(crate) fn hook_meters(session: &Mutex<Session>, period: Period) -> Vec<HookMeter> {
+/// Counted since that moment, or else since the mark the person put on each, which stays as it is either way.
+pub(crate) fn hook_meters(
+    session: &Mutex<Session>,
+    period: Period,
+    from: Option<jiff::Timestamp>,
+) -> Vec<HookMeter> {
     let seen = Aside::of(&held(session));
     let (cache, data) = (
         seen.paths().cache().to_path_buf(),
@@ -953,6 +958,7 @@ pub(crate) fn hook_meters(session: &Mutex<Session>, period: Period) -> Vec<HookM
         jiff::Timestamp::now(),
         &jiff::tz::TimeZone::system(),
         period,
+        from,
     )
 }
 
@@ -979,16 +985,20 @@ pub(super) fn meters_of(
     now: jiff::Timestamp,
     zone: &jiff::tz::TimeZone,
     period: Period,
+    from: Option<jiff::Timestamp>,
 ) -> Vec<HookMeter> {
     let Ok(since) = now.checked_sub(jiff::SignedDuration::from_hours(24 * hook_meter::DAYS)) else {
         return Vec::new();
     };
     // One read of the month serves both the meters and the agents that never called a hook.
     let calls = hook_runs::read_calls(at.cache, since);
-    let declared = |hook: &str| declared_of(at, &calls, hook, now);
+    let declared = |hook: &str| declared_of(at, &calls, hook, now, from);
     let counting = Counting {
         period,
-        marks: hook_meter::marks(at.cache, now),
+        marks: match from {
+            Some(from) => files.iter().map(|(name, _)| (name.clone(), from)).collect(),
+            None => hook_meter::marks(at.cache, now),
+        },
     };
     hook_meter::counted_with(&calls, now, zone, &declared, &counting)
         .into_iter()
@@ -1010,7 +1020,13 @@ pub(super) fn meters_of(
 }
 
 // A distro's yes scores its hook too, with its script and its agents' sessions left unread.
-fn declared_of(at: &Measured, calls: &Calls, hook: &str, now: jiff::Timestamp) -> Option<Declared> {
+fn declared_of(
+    at: &Measured,
+    calls: &Calls,
+    hook: &str,
+    now: jiff::Timestamp,
+    from: Option<jiff::Timestamp>,
+) -> Option<Declared> {
     let Some((file, yes)) = at.ledger.hook_named(hook) else {
         return at
             .distros
@@ -1025,6 +1041,7 @@ fn declared_of(at: &Measured, calls: &Calls, hook: &str, now: jiff::Timestamp) -
     let own: Vec<Call> = calls
         .iter()
         .filter(|run| run.hook() == hook && run.distro().is_none())
+        .filter(|run| from.is_none_or(|from| run.at() >= from))
         .collect();
     declared.silent = silent(at.cache, yes, declared.version.as_deref(), &own, now);
     Some(declared)

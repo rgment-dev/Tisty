@@ -773,6 +773,7 @@ fn measured_here(
         at_days_ago(0),
         &jiff::tz::TimeZone::UTC,
         Period::Month,
+        None,
     )
 }
 
@@ -882,6 +883,15 @@ fn ledger_with(id: &str, yes: Option<HookYes>) -> Ledger {
 }
 
 fn meters_with(cache: &std::path::Path, here: &Ledger, distros: &[Ledger]) -> Vec<HookMeter> {
+    meters_from(cache, here, distros, None)
+}
+
+fn meters_from(
+    cache: &std::path::Path,
+    here: &Ledger,
+    distros: &[Ledger],
+    from: Option<jiff::Timestamp>,
+) -> Vec<HookMeter> {
     let data = tempfile::tempdir().unwrap();
     let at = Measured {
         cache,
@@ -897,6 +907,7 @@ fn meters_with(cache: &std::path::Path, here: &Ledger, distros: &[Ledger]) -> Ve
         at_days_ago(0),
         &jiff::tz::TimeZone::UTC,
         Period::Month,
+        from,
     )
 }
 
@@ -959,6 +970,18 @@ fn a_call_from_a_distro_does_not_make_an_agent_here_less_silent() {
     let here = ledger_with("aaa-1", Some(yes_with("p1")));
     let meters = meters_with(cache.path(), &here, &[]);
     assert_eq!(fits_why(&meters[0]), "silent");
+}
+
+#[test]
+fn a_call_from_before_it_is_counted_does_not_make_an_agent_less_silent() {
+    let cache = tempfile::tempdir().unwrap();
+    kept_run(cache.path(), "guard.sh", "claude-code", 5);
+    kept_run(cache.path(), "guard.sh", "other", 3);
+    opened_on(cache.path(), "claude-code", 1);
+    let here = ledger_with("aaa-1", Some(yes_with("p1")));
+    let why = |from| fits_why(&meters_from(cache.path(), &here, &[], from)[0]);
+    assert_ne!(why(None), "silent");
+    assert_eq!(why(Some(at_days_ago(4))), "silent");
 }
 
 const RETIRED_WRITE: &str = "^(write_to_file|replace_file_content|multi_replace_file_content)$";
@@ -1127,8 +1150,17 @@ fn since_the_change_what_an_earlier_version_left_unchecked_warns_no_more() {
     kept(&registered, tisty_core::hook_runs::Outcome::Ran, 1);
     let files = vec![("guard.sh".to_string(), "guard-file".to_string())];
     let zone = jiff::tz::TimeZone::UTC;
-    let of = |period| meters_of(&at, &files, at_days_ago(0), &zone, period).remove(0);
+    let of = |period| meters_of(&at, &files, at_days_ago(0), &zone, period, None).remove(0);
 
     assert!(of(Period::Change).meter.warning.is_none());
     assert!(of(Period::Month).meter.warning.is_some());
+
+    let from = |from| {
+        let meters = meters_of(&at, &files, at_days_ago(0), &zone, Period::Month, from);
+        meters.first().map_or(0, |one| one.meter.times.calls)
+    };
+    assert_eq!((from(None), from(Some(at_days_ago(2)))), (7, 1));
+    hook_meter::mark(cache.path(), "guard.sh", true, at_days_ago(2)).unwrap();
+    assert_eq!((from(None), from(Some(at_days_ago(4)))), (1, 7));
+    assert_eq!(from(None), 1);
 }

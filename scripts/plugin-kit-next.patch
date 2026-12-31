@@ -999,7 +999,7 @@ index 1414658..99e7f5c 100644
 +const lineOf = (line) => ({ line, program: "tisty", args: ["script", "simulated"], written: { sh: "tisty script simulated", powershell: "tisty script simulated", cmd: "tisty script simulated" } });
 +const keptAs = ({ name, lines }) => ({ script: name, lines: lines ? lines.map((one) => lineOf(one.line)) : [lineOf(null)] });
 +// Something nobody has used yet.
-+const quietOf = (of) => ({ of, activity: { about: [], days: [], ends: [], latest: [], notes: [], now: [], parts: [], places: [], score: null, since: null, slowest: [], unseen: [], versions: [], who: [] } });
++const quietOf = (of) => ({ of, activity: { about: [], days: [], ends: [], latest: [], notes: [], now: [], parts: [], places: [], score: null, since: null, slowest: [], slowMs: null, typicalMs: null, unseen: [], versions: [], who: [] } });
 +const changed = (of) => ({ ...SETTLED, things: [of] });
 +const drafted = (asked) => ({ draft: "simulated", to: { kind: "simulated" }, text: "", whenClosed: "save", whole: false, ...asked, print: WRITTEN.print, at: "2026-01-01T09:00:00Z", state: "same" });
  export const ANSWERS = {
