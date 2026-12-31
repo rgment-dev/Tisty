@@ -883,3 +883,91 @@ fn a_folder_is_not_given_when_what_was_said_about_its_passwords_cannot_be_cleare
     let places = lasting_places(lab.private.path(), &who().id).unwrap();
     assert!(places.get("notes").is_none());
 }
+
+fn forgets(lab: &Lab, place: &str, toward: Toward) -> std::io::Result<()> {
+    let of = (who().id, place);
+    (lab.passing).let_go(lab.private.path(), (&of.0, of.1), Some(toward))
+}
+
+#[test]
+fn what_the_person_forgets_is_asked_again_on_a_page_that_is_open() {
+    for (word, lasts) in [
+        (Word::AsIs, true),
+        (Word::LeftOut, true),
+        (Word::AsIs, false),
+    ] {
+        let lab = Lab::new();
+        let (notes, another) = (folder("notes"), folder("another"));
+        lab.one("a", &notes, &|_| (word, lasts));
+        lab.one("b", &another, &|_| (word, lasts));
+        forgets(&lab, "notes", Toward::Read).unwrap();
+        assert!(asked_again(&lab, "a", &notes));
+        assert!(!asked_again(&lab, "b", &another));
+        assert_eq!(lab.kept().len(), usize::from(lasts));
+    }
+}
+
+#[test]
+fn only_what_was_said_in_that_sense_is_forgotten() {
+    let lab = Lab::new();
+    let (read, brought) = (folder("notes"), mirrored(Toward::In));
+    let brought = Source {
+        place: read.place.clone(),
+        ..brought
+    };
+    lab.one("a", &read, &lasting(Word::AsIs));
+    let (said, _) = lab.review(true, &[thing("b")], &brought, &|_| (Some(Word::AsIs), true));
+    assert_eq!(said, Ok(Word::AsIs));
+    let before = lab.kept().len();
+    forgets(&lab, "notes", Toward::Out).unwrap();
+    assert_eq!(lab.kept().len(), before);
+    assert!(!asked_again(&lab, "a", &read));
+
+    forgets(&lab, "notes", Toward::In).unwrap();
+    assert_eq!(lab.kept().len(), 1);
+    assert!(!asked_again(&lab, "a", &read));
+}
+
+#[test]
+fn an_answer_that_comes_once_the_person_forgot_that_place_is_not_kept() {
+    for (toward, kept) in [(Toward::Read, false), (Toward::In, true)] {
+        let lab = Lab::new();
+        let notes = folder("notes");
+        let heed = lab.one("a", &notes, &|_| {
+            forgets(&lab, "notes", toward).unwrap();
+            (Word::AsIs, true)
+        });
+        assert_eq!(heed.words, [[Word::Covered, Word::AsIs][usize::from(kept)]]);
+        assert_eq!(lab.kept().len(), usize::from(kept));
+        assert_eq!(asked_again(&lab, "a", &notes), !kept);
+    }
+}
+
+#[test]
+fn what_could_not_be_forgotten_on_disk_is_asked_again_all_the_same() {
+    let lab = Lab::new();
+    let (notes, another) = (folder("notes"), folder("another"));
+    lab.one("a", &notes, &lasting(Word::LeftOut));
+    lab.one("b", &another, &lasting(Word::LeftOut));
+    let at = std::fs::read_dir(lab.private.path().join("addon-passing")).unwrap();
+    let at = at.map(|one| one.unwrap().path()).next().unwrap();
+    let written = std::fs::read(&at).unwrap();
+    std::fs::remove_file(&at).unwrap();
+    std::fs::create_dir(&at).unwrap();
+    assert!(forgets(&lab, "notes", Toward::Read).is_err());
+    assert!(asked_again(&lab, "a", &notes));
+
+    std::fs::remove_dir(&at).unwrap();
+    std::fs::write(&at, written).unwrap();
+    let seen = |about: &str, from: &Source| {
+        let nobody = Readers::default();
+        let private = lab.private.path();
+        (lab.passing).left_out(private, &who().id, (&thing(about), from), &nobody)
+    };
+    assert!(!seen("c", &notes));
+    assert!(seen("c", &another));
+    assert!(asked_again(&lab, "c", &notes));
+    assert!(!asked_again(&lab, "c", &another));
+    let left: Vec<_> = lab.kept().into_iter().map(|one| one.place).collect();
+    assert_eq!(left, ["another"]);
+}

@@ -94,7 +94,7 @@ pub(crate) fn given(
         for one in now.iter().filter(|one| !had(&before, one)) {
             // What was said when it was given another time does not come back with it.
             passing
-                .let_go(private, id, &passed::source_of(&one.id))
+                .let_go(private, (id, &passed::source_of(&one.id)), None)
                 .map_err(|_| Refused::Failed)?;
         }
         Ok(now)
@@ -203,7 +203,7 @@ pub(crate) fn unsaid_and_stopped(
     stop: impl FnOnce() -> Answer<()>,
 ) -> Answer<()> {
     let unsaid = passing
-        .let_go(private, id, &passed::source_of(place))
+        .let_go(private, (id, &passed::source_of(place)), None)
         .map_err(|_| Refusal::of("unwritable"));
     let stopped = stop();
     unsaid.and(stopped)
