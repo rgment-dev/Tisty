@@ -213,8 +213,8 @@ export interface Deed {
   /** How long it took, in milliseconds, when it was run, or null. */
   readonly tookMs: number | null;
   /**
-   * The version it left, as history.list names it, or null when it is not kept or the plugin may
-   * not read its history.
+   * The version it left, as history.list names it, or null when it is not kept, something of it is
+   * covered or the plugin may not read its history.
    */
   readonly version: string | null;
 }
@@ -274,7 +274,10 @@ export type RunEnd =
 export interface RunVersion {
   /** How many times it ran since then. */
   readonly runs: number;
-  /** From 1 to 5, or null when it ran too little to tell. */
+  /**
+   * From 1 to 5, that of the latest text that ran enough where several read the same once covered,
+   * or null when it ran too little to tell.
+   */
   readonly score: number | null;
   /**
    * When it first ran, in UTC, since countFrom or else since the person set the count back if they
