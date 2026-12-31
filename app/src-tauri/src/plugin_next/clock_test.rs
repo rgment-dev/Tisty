@@ -1,7 +1,11 @@
 use serde_json::json;
+use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::clock::{LEAST_MINUTES_APART, MOST_ALARMS, MOST_RINGS_A_DAY};
+use tisty_plugin::family::door;
+use tisty_plugin::record::Installed;
 
 use super::*;
+use crate::plugin_bridge::lacks;
 
 const PLUGIN: &str = "plants";
 
@@ -182,4 +186,35 @@ fn a_plugin_reads_its_own_alarms_as_it_set_them_and_no_others() {
         })
     );
     assert_eq!(read("another", now), json!({ "items": [], "next": null }));
+}
+
+#[test]
+fn a_plugin_holding_only_the_clock_sets_an_alarm_reads_it_and_is_woken_by_it() {
+    let held = json!([{ "id": OWN, "required": false, "reach": "everything" }]);
+    let record = json!({
+        "id": PLUGIN, "name": "Plants", "version": "1.0.0", "api": "1.1.0",
+        "print": "abc", "provenance": "reviewed", "declared": held, "granted": held,
+    });
+    let who = Installed::read(record.to_string().as_bytes()).unwrap();
+    for name in ["clock.set", "clock.list"] {
+        let method = Method::Next(door(name).unwrap());
+        assert!(lacks::person(&who, method).is_none(), "{name}");
+    }
+
+    let mut room = Room::new();
+    let before = "2026-12-20T08:00";
+    assert_eq!(
+        room.set(before, water("2026-12-21T09:30")),
+        Ok(Outcome::Done)
+    );
+    let now = room.at(before);
+    let read = listed(&room.kept.book, &who.id, (now, &room.here));
+    let read = serde_json::to_value(read).unwrap();
+    assert_eq!(read["items"][0]["next"], "2026-12-21T09:30");
+
+    let due = room.at("2026-12-21T09:30");
+    let may = |id: &str| id == who.id && holds(&who, OWN);
+    let rang = room.kept.comes((due, &room.here), room.since, may);
+    assert_eq!(rang.len(), 1);
+    assert_eq!(rang[0].alarm, "water");
 }

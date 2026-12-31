@@ -476,3 +476,30 @@ fn what_an_assistant_reads_first_of_a_document_is_not_a_plugins_to_change() {
             .contains("description: other")
     );
 }
+
+#[test]
+fn a_plugin_holding_only_the_leave_to_add_makes_a_document_and_adds_to_it() {
+    use crate::plugin_docs::{Hand, call};
+    use tisty_plugin::bridge::Method;
+
+    let held = json!([{ "id": "docs.add", "required": false, "reach": "everything" }]);
+    let record = json!({
+        "id": "kanban-board", "name": "Kanban", "version": "1.0.0", "api": "1.1.0",
+        "print": "abc", "provenance": "loose", "declared": held, "granted": held,
+    });
+    let who = Installed::read(record.to_string().as_bytes()).unwrap();
+    let room = room();
+    let does = |method, args: Value| {
+        let hand = Hand::default();
+        call(&room.session, &who, method, &args, &hand, &|| false)
+            .unwrap()
+            .said
+    };
+
+    let made = does(Method::DocsCreate, json!({ "text": "# New\n\nOpening.\n" }));
+    let file = made["id"].as_str().unwrap();
+    assert!(room.body(file).contains("Opening."));
+
+    does(Method::DocsAppend, json!({ "id": file, "text": "More." }));
+    assert!(room.body(file).contains("More."));
+}

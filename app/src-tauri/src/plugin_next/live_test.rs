@@ -415,3 +415,32 @@ fn the_versions_of_a_file_outside_are_not_watched_and_those_of_a_document_are() 
     let doc = json!({ "of": { "doc": "4nnctnme-0354" } });
     assert!(watch_of(&who, "history.list", doc).is_ok());
 }
+
+#[test]
+fn a_plugin_of_the_next_api_holding_nothing_watches_its_places_and_is_told_as_they_move() {
+    let record = json!({
+        "id": "kanban-board", "name": "Kanban", "version": "1.0.0", "api": "1.1.0",
+        "print": "abc", "provenance": "loose", "declared": [], "granted": [],
+    });
+    let who = Installed::read(record.to_string().as_bytes()).unwrap();
+    for name in ["live.watch", "live.drop"] {
+        let door = tisty_plugin::family::door(name).unwrap();
+        assert!(lacks::person(&who, Method::Next(door)).is_none(), "{name}");
+    }
+
+    let (watch, wakes) = watch_of(&who, "places.list", Value::Null).unwrap();
+    assert_eq!(wakes, ["places", "tasks", "docs"]);
+    let watches = Watches::default();
+    let mine = key("main", "kanban-board", "places");
+    watches.begin(mine.clone(), watch).unwrap();
+    let kept = watches.kept(&mine).unwrap();
+
+    let none = json!({ "items": [], "next": null });
+    let one = json!({ "items": [{ "id": "notes" }], "next": null });
+    assert_eq!(kept.news(none.clone(), true).unwrap().value, none);
+    assert_eq!(kept.news(none, false), None);
+    assert_eq!(kept.news(one.clone(), false).unwrap().value, one);
+
+    watches.end(|key| *key == mine);
+    assert!(!watches.any());
+}
