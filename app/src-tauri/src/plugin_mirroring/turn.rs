@@ -174,11 +174,12 @@ pub fn round(ground: &Ground<'_>) -> Ran {
     let waits: BTreeSet<String> = still.iter().map(|one| one.mirror.clone()).collect();
     let kept: BTreeSet<String> = (still.iter())
         .map(|one| path_key(&one.thing().at))
-        .chain(halfway.waits.iter().map(|at| path_key(at)))
         .collect();
     laid.stand_still(&kept, &book);
     let things: Vec<_> = laid.due.iter().map(Due::thing).collect();
-    let lacking = unformed(&book, &things);
+    let waits_back: BTreeSet<String> = halfway.waits.iter().map(|at| path_key(at)).collect();
+    let mut lacking = unformed(&book, &things);
+    lacking.retain(|one| !waits_back.contains(&path_key(&one.thing.at)));
     let wanted = wanted(&seen, &records, &lacking);
     let forms = ground.forms.borrow();
     let known = forms.of(&wanted);

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use tisty_platform::{Current, FileIdentity, Folders, Permissions, Roots};
+use tisty_platform::{Current, FileIdentity, FolderMark, Folders, Permissions, Roots};
 
 use crate::{Error, Result, event::DeviceId};
 
@@ -368,6 +368,10 @@ pub fn as_written(at: &Path) -> String {
 
 pub fn told_apart(at: &Path) -> Option<String> {
     Current.told_apart(at)
+}
+
+pub(crate) fn folder_mark(at: &Path) -> Option<FolderMark> {
+    Current.folder_mark(at)
 }
 
 pub fn told_of(at: &Path) -> String {

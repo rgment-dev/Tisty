@@ -109,6 +109,7 @@ pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Des
     }
     let before = book.clone();
     book.taken_up(home);
+    let held = held(home);
     let turns = turns(book, things);
     let mut round = Round {
         home,
@@ -122,12 +123,14 @@ pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Des
             doc: one.doc.to_string(),
             at: one.at.clone(),
             part: one.part.cloned(),
-            act: turn.map_or(Act::Wait(Why::Two), |emptied| {
-                stood(&mut round, book, one, emptied)
-            }),
+            act: match turn {
+                _ if halfway(&held, &one.at) => Act::Wait(Why::NoPlace),
+                Some(emptied) => stood(&mut round, book, one, emptied),
+                None => Act::Wait(Why::Two),
+            },
         })
         .collect();
-    let left = left_behind(&mut round, book, things, &told);
+    let left = left_behind(&mut round, book, things, &told, &held);
     told.extend(left);
     // Lost, it costs nothing: both sides already say the same, and the next round notes it.
     if *book != before && book.settle(home, &before).is_err() {
@@ -165,13 +168,15 @@ impl Foreseen {
 /// The same as `round`, with nothing written nor kept. Whether each may be done is for whoever asks to say.
 pub fn foresee(home: &Path, book: &Book, things: &[Thing]) -> Vec<Foreseen> {
     let mut book = book.clone();
-    book.resumed(&held(home));
+    let held = held(home);
+    book.resumed(&held);
     let mut ahead = parted::Ahead::default();
     let mut seen: Vec<Foreseen> = things
         .iter()
         .zip(turns(&book, things))
         .map(|(one, turn)| {
             let meant = match turn {
+                _ if halfway(&held, &one.at) => Meant::waits(Why::NoPlace),
                 Some(emptied) => match one.part {
                     Some(piece) => match looked(one) {
                         Ok(now) => parted::meant(&mut ahead, &mut book, one, piece, now, emptied),
@@ -198,7 +203,7 @@ pub fn foresee(home: &Path, book: &Book, things: &[Thing]) -> Vec<Foreseen> {
         })
         .collect();
     let acts: Vec<Act> = seen.iter().map(|one| one.act).collect();
-    let left = behind(&book, things, &acts);
+    let left = behind(&book, things, &acts, &held);
     seen.extend(left.into_iter().filter_map(|(row, one, _)| {
         let there = match (&row.part, escapes(one.root, &row.at)) {
             (Some(_), _) => parted::leaves(&mut ahead, &mut book, one.root, &row, &|_| Ok(())),
@@ -222,6 +227,11 @@ pub fn foresee(home: &Path, book: &Book, things: &[Thing]) -> Vec<Foreseen> {
         })
     }));
     seen
+}
+
+/// It has yet to go back to a folder that is not here, so nobody writes it, nor says anything by it.
+fn halfway(held: &BTreeSet<String>, at: &Path) -> bool {
+    held.contains(&path_key(at))
 }
 
 /// For each thing, how many files its folder lost once none is left, or nothing when its file is for another one.
@@ -635,6 +645,7 @@ fn behind<'t>(
     book: &Book,
     things: &'t [Thing<'t>],
     acts: &[Act],
+    held: &BTreeSet<String>,
 ) -> Vec<(Row, &'t Thing<'t>, Vec<&'t Path>)> {
     let mut now: BTreeMap<(&str, &str), Vec<(&Thing, Act)>> = BTreeMap::new();
     for (one, act) in things.iter().zip(acts) {
@@ -656,8 +667,11 @@ fn behind<'t>(
                     .is_some_and(|docs| docs.iter().any(|doc| *doc != row.doc))
         }
     };
+    let waits = book.rows().filter(|row| halfway(held, &row.at));
+    let waits: BTreeSet<(&str, &str)> = waits.map(|row| (&*row.from, &*row.doc)).collect();
     book.rows()
         .filter(|row| !row.came && !row.from.is_empty() && !in_use(row))
+        .filter(|row| !waits.contains(&(&*row.from, &*row.doc)))
         .filter_map(|row| {
             let files = now.get(&(row.from.as_str(), row.doc.as_str()))?;
             let settled = |(one, act): &(&Thing, Act)| {
@@ -677,9 +691,10 @@ fn left_behind<D: Desk>(
     book: &mut Book,
     things: &[Thing],
     told: &[Stood],
+    held: &BTreeSet<String>,
 ) -> Vec<Stood> {
     let acts: Vec<Act> = told.iter().map(|one| one.act).collect();
-    behind(book, things, &acts)
+    behind(book, things, &acts, held)
         .into_iter()
         .filter_map(|(row, one, now)| {
             let took = match round.stands(one, &row.at) {
