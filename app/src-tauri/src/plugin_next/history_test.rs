@@ -369,6 +369,73 @@ fn who_may_not_read_a_document_keeps_it_and_learns_nothing_of_what_it_says() {
 }
 
 #[test]
+fn each_call_on_a_document_takes_its_own_permission_and_no_other() {
+    let room = room();
+    let page = room.page(UNO);
+    room.was(&page, &holding(&[KEEP]), UNO, DOS);
+
+    let listed = room.ok(
+        &holding(&[READ]),
+        "history.list",
+        json!({ "of": of(&page) }),
+    );
+    assert_eq!(prints_in(&listed), [print_of_text(UNO)]);
+    let got = json!({ "of": then(&page, UNO) });
+    assert_eq!(room.ok(&holding(&[READ]), "history.get", got)["text"], UNO);
+    let between = json!({ "was": then(&page, UNO), "now": words(DOS) });
+    room.ok(&holding(&[READ]), "history.compare", between);
+
+    let each = json!({ "of": of(&page), "when": "always" });
+    room.ok(&holding(&[KEEP]), KEEP, each);
+    let named = json!({ "of": of(&page), "name": "mine" });
+    let said = room.ok(&holding(&[KEEP]), KEEP, named);
+    assert_eq!(said["things"], json!([of(&page)]));
+
+    let back = holding(&[RESTORE]);
+    let (args, over) = room.shown(&back, &page, UNO);
+    let settled = room.yes(&back, &args, &over).unwrap();
+    assert_eq!(settled.print, None, "it may not read what it says now");
+    assert_eq!(room.body(&page), UNO);
+    let same = room.ok(&back, RESTORE, args);
+    assert_eq!(same["said"]["print"], Value::Null);
+}
+
+#[test]
+fn who_sees_the_history_is_told_which_version_it_kept_and_may_name_one() {
+    let room = room();
+    let who = holding(&[READ, KEEP]);
+    let page = room.page(UNO);
+
+    let said = room.ok(&who, KEEP, json!({ "of": of(&page) }));
+    assert_eq!(said["things"], json!([then(&page, UNO)]));
+    room.person_writes(&page, DOS);
+    room.ok(
+        &who,
+        KEEP,
+        json!({ "of": then(&page, UNO), "name": "mine" }),
+    );
+}
+
+#[test]
+fn a_history_held_to_a_folder_stays_in_it_with_no_other_permission() {
+    let room = room();
+    let (mine, other) = (room.folder("mine"), room.folder("other"));
+    let inside = room.page_in(DOS, Some(mine));
+    let outside = room.page_in(DOS, Some(other));
+    for page in [&inside, &outside] {
+        room.was(page, &all_of_it(), UNO, DOS);
+    }
+    let who = narrowed(&[(READ, mine), (KEEP, mine), (RESTORE, mine)]);
+
+    room.ok(&who, "history.get", json!({ "of": then(&inside, UNO) }));
+    room.ok(&who, KEEP, json!({ "of": of(&inside) }));
+    room.ok(&who, RESTORE, json!({ "of": then(&inside, UNO) }));
+    refused_everywhere(&room, &who, &outside, UNO);
+    let keeps = json!({ "of": of(&outside) });
+    assert_eq!(room.no(&who, KEEP, keeps), Refused::Missing);
+}
+
+#[test]
 fn a_version_already_there_is_kept_under_a_name() {
     let room = room();
     let who = all_of_it();
@@ -792,7 +859,7 @@ fn a_change_longer_than_is_told_says_it_was_cut() {
 }
 
 #[test]
-fn a_version_needs_history_read_and_what_reading_its_document_needs() {
+fn a_version_needs_history_read_and_what_it_says_now_docs_read() {
     let room = room();
     let page = room.page(UNO);
     room.person_writes(&page, DOS);
@@ -808,18 +875,7 @@ fn a_version_needs_history_read_and_what_reading_its_document_needs() {
     assert_eq!(lacks(&holding(&[READ]), now.clone()), DOCS);
     assert_eq!(lacks(&holding(&[DOCS]), version.clone()), READ);
     room.ok(&holding(&[DOCS]), "history.compare", now);
-    assert_eq!(lacks(&holding(&[READ]), version), DOCS);
-    for (name, at) in [
-        ("history.list", of(&page)),
-        ("history.get", then(&page, UNO)),
-    ] {
-        let fault = room.call(&holding(&[READ]), name, json!({ "of": at }));
-        let fault = fault.unwrap_err();
-        assert_eq!(fault.data.unwrap()["lacks"]["permission"], DOCS, "{name}");
-    }
-    let goes = json!({ "of": then(&page, UNO) });
-    let fault = room.call(&holding(&[RESTORE]), RESTORE, goes).unwrap_err();
-    assert_eq!(fault.data.unwrap()["lacks"]["permission"], DOCS);
+    room.ok(&holding(&[READ]), "history.compare", version);
     let both = args(then(&page, UNO), of(&page));
     let said = room.ok(&all_of_it(), "history.compare", both);
     assert_eq!(said["items"][1]["change"], "removed", "{said}");

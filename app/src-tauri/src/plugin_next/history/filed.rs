@@ -21,6 +21,8 @@ pub(super) struct Filed<'a> {
     pub words: &'a dyn Fn(&[u8]) -> Result<Told, Refused>,
     /// Which of its copies may be told of, by the documents they came from. None when it is all of them.
     pub given: &'a dyn Fn(&Origin) -> bool,
+    /// Whether the plugin may read it, now or as it was. If not, it is not told which version one kept is.
+    pub knows: bool,
     /// Why its place does not open now, if it does not. The copies are Tisty's and are given all the same.
     pub away: Option<Refused>,
     /// How the plugin names one: what it is and how many copies went before would say more than it is told.
@@ -55,8 +57,11 @@ impl Coming {
 }
 
 impl Filed<'_> {
-    fn thing(&self, version: &str) -> Result<Thing, Fault> {
-        let mut said = json!({ "place": self.place, "version": version });
+    fn thing(&self, version: Option<&str>) -> Result<Thing, Fault> {
+        let mut said = json!({ "place": self.place });
+        if let Some(version) = version {
+            said["version"] = json!(version);
+        }
         if let Some(file) = self.file {
             said["file"] = json!(file);
         }
@@ -100,7 +105,7 @@ impl Filed<'_> {
             .map(|last| Mark::of(last).to_string());
         let items = page.map(|one| {
             Ok(VersionCard {
-                of: self.thing(&one.version)?,
+                of: self.thing(Some(&one.version))?,
                 // Whoever gave it one may be another plugin.
                 name: None,
                 at: one.at.to_string(),
@@ -176,6 +181,7 @@ impl Filed<'_> {
         // Also those it is not told of: they take room, and one may have the name of somebody else.
         let all = linked::kept(self.home, self.at);
         let failed = |_| Fault::from(Refused::Failed);
+        let told = self.knows || version.is_some();
         let (version, n, names) = match version {
             Some(version) => {
                 let copy = self.named(version)?;
@@ -212,7 +218,7 @@ impl Filed<'_> {
                 true => linked::name(self.home, self.at, n, name).map_err(failed)?,
             }
         }
-        self.thing(&version)
+        self.thing(told.then_some(version.as_str()))
     }
 
     pub fn now(&self) -> Result<Told, Fault> {

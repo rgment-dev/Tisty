@@ -31,7 +31,7 @@ use self::filed::{Coming, Filed};
 use self::outside::{Named, Outside, Wants};
 use super::mirror::here::{Ground, named as mirror_places};
 use super::mirror::list::Looked as Mirrors;
-use super::{Asked, reached, read_through, reviews};
+use super::{Asked, reached, reviews};
 use crate::answers::earlier;
 use crate::answers::laying::held_alone;
 use crate::answers::papers::still_coming;
@@ -43,6 +43,7 @@ use crate::plugin_bridge::{caught_up, lacks};
 use crate::plugin_docs::{Ideas, open_to_change, refused, stays_as_it_is};
 use crate::plugin_journal::hand_named;
 use crate::plugin_undo::as_seen;
+use crate::plugins::door::reach::doc_reached;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::doc_named;
 use crate::plugins::kept::placed;
@@ -131,7 +132,7 @@ fn strayed(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> 
         };
         let was_a_diary =
             state.policies.books.contains(id) && policy::class_unread(state, up) != policy::DIARY;
-        was_a_diary || kept.page_of != Some(*id) && !read_through(now, record, up, permission)
+        was_a_diary || kept.page_of != Some(*id) && !reached(now, record, up, permission)
     })
 }
 
@@ -140,8 +141,10 @@ struct Doc {
     title: Option<String>,
     paths: Paths,
     strayed: bool,
-    /// Whether it may read it. Without it, it is told nothing that depends on what it says.
-    read: bool,
+    /// Whether it may read what it says now.
+    reads: bool,
+    /// Whether it may read it now or as it was. Without it, it is told nothing that depends on what it says.
+    knows: bool,
     names: Names,
 }
 
@@ -234,24 +237,22 @@ impl Past<'_> {
     }
 
     fn doc(&self, id: &str, permission: &str) -> Result<Doc, Fault> {
-        let told = permission != KEEP;
-        let reads = || [DOCS, PRIVATE].iter().any(|one| holds(self.record, one));
-        if told && !reads() {
+        let holds_any = |all: &[&str]| all.iter().any(|one| holds(self.record, one));
+        if permission == DOCS && !holds_any(&[DOCS, PRIVATE]) {
             return Err(lacks::of(self.record, DOCS).into());
         }
         let now = held(self.session);
         let kept = doc_named(&now.state, id)
-            .filter(|kept| match told {
-                true => read_through(&now, self.record, kept, permission),
-                false => reached(&now, self.record, kept, permission),
-            })
+            .filter(|kept| reached(&now, self.record, kept, permission))
             .ok_or(Refused::Missing)?;
+        let reads = doc_reached(&now.state, self.record, kept);
         Ok(Doc {
             file: kept.file.clone(),
             title: kept.title.clone(),
             paths: now.paths.clone(),
             strayed: strayed(&now, self.record, kept, permission),
-            read: read_through(&now, self.record, kept, permission),
+            reads,
+            knows: reads || reached(&now, self.record, kept, READ),
             names: Names {
                 key: VeilKey::here(&now.paths.private()).map_err(|_| Refused::Failed)?,
                 of: format!("{}\0{}", self.record.id, kept.file),
@@ -292,10 +293,7 @@ impl Past<'_> {
                 return Err(lacks::of(self.record, KEEP).into());
             }
             let kept = |file: &Filed<'_>| file.keep(named.version, name);
-            return Ok(done(
-                self.outside(&named, (Some(KEEP), Wants::Copies), kept)?,
-                None,
-            ));
+            return Ok(done(self.outside(&named, Wants::Copies(KEEP), kept)?, None));
         }
         let (id, version) = named_in(&asked.of)?;
         let name = asked.name.0.as_ref().map(|name| as_seen(name.as_str()));
@@ -310,8 +308,9 @@ impl Past<'_> {
             when => Some(when == KeepWhen::Always),
         };
         let doc = self.doc(id, KEEP)?;
-        if version.is_some() && !doc.read {
-            return Err(lacks::of(self.record, DOCS).into());
+        // Whether a version is there says what the document said, to who guesses it.
+        if version.is_some() && !doc.knows {
+            return Err(lacks::of(self.record, READ).into());
         }
         let now = self.says(&doc)?;
         let of = match version {
@@ -333,12 +332,12 @@ impl Past<'_> {
                     version: of.as_ref().map(|(print, _)| print.as_str()),
                     at: jiff::Timestamp::now(),
                     room: named::ONE_WEIGHS_AT_MOST.saturating_sub(named::weighs(data, by)),
-                    blind: !doc.read,
+                    blind: !doc.knows,
                 };
                 match named::keep(&alone, data, &doc.file, &ask).map_err(failed)? {
                     named::Kept::As(print) => {
                         let kept = || said_then(data, &doc.file, &print);
-                        let version = match doc.read {
+                        let version = match doc.knows {
                             true => Some(doc.names.call(&kept().ok_or(Refused::Failed)?).version),
                             false => None,
                         };
@@ -356,30 +355,17 @@ impl Past<'_> {
     fn outside<T>(
         &self,
         named: &Named<'_>,
-        (permission, wants): (Option<&'static str>, Wants),
+        wants: Wants,
         look: impl FnOnce(&Filed<'_>) -> Result<T, Fault>,
     ) -> Result<T, Fault> {
         self.going()?;
-        self.places(permission, |outside| outside.on(named, wants, look))
+        self.places(|outside| outside.on(named, wants, look))
     }
 
-    /// What may be done with a copy is done only with those it is told of, so telling of them is always asked for too.
-    fn places<T>(
-        &self,
-        permission: Option<&'static str>,
-        does: impl FnOnce(&Outside<'_>) -> Result<T, Fault>,
-    ) -> Result<T, Fault> {
-        let needs = |one: &&str| !holds(self.record, one);
-        if let Some(lacking) = permission.into_iter().chain([READ]).find(needs) {
-            return Err(lacks::of(self.record, lacking).into());
-        }
-        let permission = permission.unwrap_or(READ);
-        let reads = |file: &str| {
+    fn places<T>(&self, does: impl FnOnce(&Outside<'_>) -> Result<T, Fault>) -> Result<T, Fault> {
+        let reaches = |permission: &str, file: &str| {
             let now = held(self.session);
-            let reads = |kept| {
-                let may = |one| read_through(&now, self.record, kept, one);
-                may(READ) && may(permission)
-            };
+            let reads = |kept| reached(&now, self.record, kept, permission);
             if let Some(kept) = now.state.docs.values().find(|kept| kept.file == file) {
                 return Some(reads(kept));
             }
@@ -410,7 +396,7 @@ impl Past<'_> {
             record: self.record,
             for_once: self.for_once,
             stopped: self.stopped,
-            reads: &reads,
+            reaches: &reaches,
             keeps: &keeps,
         })
     }
@@ -418,9 +404,7 @@ impl Past<'_> {
     fn returning(&self, named: &Named<'_>, over: Option<&str>) -> Result<(Coming, Settled), Fault> {
         let version = named.version.ok_or_else(|| Fault::invalid("of"))?;
         self.going()?;
-        let coming = self.places(Some(RESTORE), |outside| {
-            outside.returning(named, version, over)
-        })?;
+        let coming = self.places(|outside| outside.returning(named, version, over))?;
         let mut said = json!({ "place": named.place });
         if let Some(file) = named.file {
             said["file"] = json!(file);
@@ -436,9 +420,7 @@ impl Past<'_> {
                 return Err(Fault::invalid("of"));
             }
             let after = asked.after.0.as_ref().map(|after| after.as_str());
-            let all = self.outside(&named, (Some(READ), Wants::Copies), |file| {
-                file.listed(after)
-            })?;
+            let all = self.outside(&named, Wants::Copies(READ), |file| file.listed(after))?;
             self.going()?;
             return Ok(all);
         }
@@ -519,9 +501,7 @@ impl Past<'_> {
         if let Some(named) = outside::named(&asked.of) {
             let version = named.version.ok_or_else(|| Fault::invalid("of"))?;
             let from = from_in(asked.after.0.as_ref().map(|after| after.as_str()))?;
-            let told = self.outside(&named, (Some(READ), Wants::Copies), |file| {
-                file.then(version)
-            })?;
+            let told = self.outside(&named, Wants::Copies(READ), |file| file.then(version))?;
             let (text, next) = part(&told.covered, from);
             return Ok(ThingRead {
                 of: asked.of.clone(),
@@ -562,10 +542,10 @@ impl Past<'_> {
         }
         if let Some(named) = outside::named(of) {
             let told = match named.version {
-                Some(version) => self.outside(&named, (Some(READ), Wants::Copies), |file| {
-                    file.then(version)
-                }),
-                None => self.outside(&named, (None, Wants::Now), |file| file.now()),
+                Some(version) => {
+                    self.outside(&named, Wants::Copies(READ), |file| file.then(version))
+                }
+                None => self.outside(&named, Wants::Now, |file| file.now()),
             };
             return Ok(Side::File(told?));
         }
@@ -606,10 +586,11 @@ impl Past<'_> {
         let doc = self.doc(id, RESTORE)?;
         let now = self.says(&doc)?;
         let (_, then) = self.version(&doc, version, &now)?;
+        let print = doc.reads.then(|| print_of_text(&now));
         let mut session = held(self.session);
         let coming = match earlier::returning(&mut session, &doc.file, &then) {
             Err(why) if why.code == "versionSame" => {
-                let said = done(thing(&doc.file, None)?, Some(print_of_text(&now)));
+                let said = done(thing(&doc.file, None)?, print);
                 return Ok(Shown::Settled { said });
             }
             coming => coming.map_err(refused)?,
@@ -663,7 +644,8 @@ impl Past<'_> {
         earlier::returned(&mut session, &doc.file, coming, |writer| writer.always())
             .map_err(refused)?;
         let whole = docs::read(&doc.paths.docs(), &doc.file).map_err(failed)?;
-        let settled = done(thing(&doc.file, None)?, Some(print_of_text(&whole)));
+        let print = doc.reads.then(|| print_of_text(&whole));
+        let settled = done(thing(&doc.file, None)?, print);
         Ok((settled, Some(Stirred::of(&doc.file, &was, &whole))))
     }
 }
