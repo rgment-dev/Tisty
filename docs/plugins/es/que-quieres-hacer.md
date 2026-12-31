@@ -77,6 +77,24 @@ El nombre de un archivo puede decir lo que hay en un documento. Por eso `mirror.
 
 Lo que entra como documento puede tener hasta 500 KB. Un archivo más largo queda en espera, así que al responder `mirror.shape` deja fuera lo que la persona no necesita leer.
 
+### Traer una carpeta a Tisty
+
+Este espejo convierte en documento cada archivo con texto de una carpeta, y trae después lo que cambie en él. Solo necesita `mirror.in`:
+
+```ts
+await call("mirror.set", {
+  mirrors: [{ mirror: "texts", from: { things: [{ place }] }, way: "in" }],
+});
+```
+
+`place` es lo que te dio `places.ask` con `uses: ["in"]`. Como no hay `to`, la persona elige en la misma pregunta la carpeta de Tisty donde van los documentos, y el plugin no sabe cuál es. Para traer solo una parte, agrega `file` junto a `place`: una carpeta de ese lugar o un archivo.
+
+- Nunca escribe en la carpeta de origen. Si se borra un archivo, su documento se queda.
+- Markdown y texto llegan tal cual. Otro archivo con texto, como una tabla o un script, llega como un bloque de código.
+- Trae hasta 2.000 archivos por carpeta. Las contraseñas y claves que Tisty reconoce llegan tapadas.
+- Si la persona cambió el documento en Tisty y también cambia el archivo, Tisty no escribe encima: espera.
+- En `mirror.list`, un archivo que aún no es documento tiene `of: null`.
+
 ### Editar tus documentos en otra aplicación
 
 Este espejo mantiene cada documento de una carpeta de Tisty como un archivo, y trae lo que cambie en ese archivo:
@@ -96,7 +114,7 @@ await call("mirror.set", {
 
 `folder` es el id de la carpeta de Tisty: el valor que da `settings.get` en un [ajuste](que-puede-agregar.md#ajustes) de tipo `folder`. `place` es lo que te dio `places.ask` con `uses: ["in", "out"]`. El nombre en `mirror` es tuyo: si vuelves a llamar con el mismo, cambias ese espejo.
 
-- Sigue a los documentos que ya están en Tisty y a los que lleguen a esa carpeta. Un archivo sin documento no entra.
+- Sigue a los documentos que ya están en Tisty y a los que lleguen a esa carpeta. Un archivo sin documento no entra: para eso está [Traer una carpeta a Tisty](#traer-una-carpeta-a-tisty).
 - Si el archivo ya estaba y dice otra cosa, o cambiaron los dos lados, Tisty espera a que la persona elija.
 - `mirror.list` da una tarjeta por cada documento. Un espejo sin nada da una sola tarjeta, con `of: null` y sin `ends`. Si no tienes ninguno, la lista está vacía.
 - Muestra `said` tal como llega: dice cómo está cada uno, en el idioma de la persona. Ofrece solo lo que permite `may`.

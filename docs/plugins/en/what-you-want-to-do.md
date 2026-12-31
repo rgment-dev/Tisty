@@ -77,6 +77,24 @@ The name of a file may say what is in a document. That is why `mirror.list` give
 
 What comes in as a document can hold up to 500 KB. A longer file waits, so when you answer `mirror.shape` leave out what the person does not need to read.
 
+### Bring a folder into Tisty
+
+This mirror turns each file with text in a folder into a document, and then brings what changes in it. It only needs `mirror.in`:
+
+```ts
+await call("mirror.set", {
+  mirrors: [{ mirror: "texts", from: { things: [{ place }] }, way: "in" }],
+});
+```
+
+`place` is what `places.ask` gave you with `uses: ["in"]`. As there is no `to`, the person chooses in the same question the folder of Tisty where the documents go, and the plugin does not know which one it is. To bring only a part, add `file` beside `place`: a folder of that place or one file.
+
+- It never writes in the folder they come from. If a file is deleted, its document stays.
+- Markdown and plain text come as they are. Any other file with text, as a table or a script, comes as a block of code.
+- It brings up to 2,000 files from each folder. The passwords and keys Tisty recognizes come covered.
+- If the person changed the document in Tisty and the file changes too, Tisty does not write over it: it waits.
+- In `mirror.list`, a file that is not a document yet has `of: null`.
+
 ### Edit your documents in another app
 
 This mirror keeps each document of a folder of Tisty as a file, and brings back what changes in that file:
@@ -96,7 +114,7 @@ await call("mirror.set", {
 
 `folder` is the id of the folder of Tisty: the value `settings.get` gives for a [setting](what-it-can-add.md#settings) of kind `folder`. `place` is what `places.ask` gave you with `uses: ["in", "out"]`. The name in `mirror` is yours: calling again with the same one changes that mirror.
 
-- It follows the documents that are already in Tisty and those that come to that folder. A file with no document does not come in.
+- It follows the documents that are already in Tisty and those that come to that folder. A file with no document does not come in: [Bring a folder into Tisty](#bring-a-folder-into-tisty) is for that.
 - If the file was already there and says something else, or both sides changed, Tisty waits until the person chooses.
 - `mirror.list` gives one card for each document. A mirror with nothing in it gives a single card, with `of: null` and no `ends`. If you have none, the list is empty.
 - Show `said` as it comes: it says how each one stands, in the person's language. Offer only what `may` allows.
