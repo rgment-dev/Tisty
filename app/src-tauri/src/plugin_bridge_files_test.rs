@@ -12,7 +12,7 @@ use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::*;
-use crate::plugin_bridge::lacks::testing::Shut;
+use crate::plugins::kept::os_folders::testing::Shut;
 
 const PICTURE: &str = "attachments/map-1a2b3c4d.png";
 

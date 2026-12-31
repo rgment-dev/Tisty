@@ -4,8 +4,8 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::targets::{self, Bases};
 
 use super::Refused;
-use super::lacks::Doors;
 use super::linked::with_bases_here;
+use crate::plugins::kept::os_folders::Doors;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Target {

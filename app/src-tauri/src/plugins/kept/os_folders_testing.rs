@@ -1,3 +1,5 @@
+use tisty_plugin::targets::Case;
+
 use super::*;
 
 pub const MAC: Guard = Guard {
@@ -19,6 +21,17 @@ pub const TISTY: &str = ".tisty";
 
 pub fn in_tisty(at: &Path) -> bool {
     at.components().any(|one| one.as_os_str() == TISTY)
+}
+
+pub fn bases<T>(home: &Path, run: impl FnOnce(&Bases<'_>) -> T) -> T {
+    let env = |_: &str| None;
+    run(&Bases {
+        home: Some(home),
+        wsl: &[],
+        env: &env,
+        own: &in_tisty,
+        case: Case::Kept,
+    })
 }
 
 pub fn open() -> Doors {

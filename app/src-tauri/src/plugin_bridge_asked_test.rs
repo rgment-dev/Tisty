@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use super::*;
-use crate::plugin_bridge::lacks::testing::{in_tisty, letting, missing, open};
+use crate::plugins::kept::os_folders::testing::{in_tisty, letting, missing, open};
 use serde_json::json;
 use tisty_plugin::calls::linked::LinkedAsk;
 use tisty_plugin::targets::{Case, MOST};

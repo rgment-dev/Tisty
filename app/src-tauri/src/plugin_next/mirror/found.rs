@@ -16,8 +16,8 @@ use tisty_plugin::record::Installed;
 
 use super::here::Ground;
 use crate::folder_open;
-use crate::plugin_bridge::lacks;
 use crate::plugins::kept::found::folders_up;
+use crate::plugins::kept::os_folders::Doors;
 use crate::plugins::kept::placed::standing::{Here as Computer, same, shown};
 
 const BACK: &str = "mirror.in";
@@ -42,7 +42,7 @@ pub struct Found<'a> {
     pub ground: &'a Ground<'a>,
     pub state: &'a State,
     key: Option<VeilKey>,
-    doors: lacks::Doors,
+    doors: Doors,
 }
 
 impl<'a> Found<'a> {
@@ -56,7 +56,7 @@ impl<'a> Found<'a> {
             ground,
             state,
             key: brings.then(|| VeilKey::here(&private).ok()).flatten(),
-            doors: lacks::Doors::here(&private),
+            doors: Doors::here(&private),
         }
     }
 }

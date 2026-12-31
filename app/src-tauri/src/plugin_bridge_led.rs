@@ -10,10 +10,10 @@ use tisty_plugin::calls::linked::{
 use tisty_plugin::targets::{self, Bases};
 
 use super::Refused;
-use super::lacks::Doors;
 use super::linked::{linked_on_the_way, with_bases_here};
 use super::proposed::ended_alike;
 use super::words::Words;
+use crate::plugins::kept::os_folders::Doors;
 
 // Beside the plugin's own store, so it never travels with the data: what was written here says nothing elsewhere.
 const FOLDER: &str = "addon-linked";

@@ -9,8 +9,9 @@ use tisty_plugin::calls::Cause;
 use tisty_plugin::calls::linked::{LinkedFile, LinkedList, LinkedText, MOST_FILES};
 use tisty_plugin::targets::{self, Bases, Case};
 
-use super::lacks::{Doors, Lacks};
+use super::lacks::Lacks;
 use super::{Body, Refused};
+use crate::plugins::kept::os_folders::Doors;
 use crate::plugins::kept::own_folders::OwnFolders;
 
 const DEEPEST: usize = 8;

@@ -1,6 +1,8 @@
 use super::*;
 use crate::making_links::link;
-use crate::plugin_bridge::lacks::testing::{Shut, barring, in_tisty, letting, open, untouched};
+use crate::plugins::kept::os_folders::testing::{
+    Shut, barring, in_tisty, letting, open, untouched,
+};
 
 const SKILLS: &str = "{home}/.claude/skills/**";
 

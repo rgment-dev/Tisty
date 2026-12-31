@@ -27,9 +27,9 @@ use tisty_plugin::media;
 use tisty_plugin::placed::Placed;
 
 use crate::platform::{Current, Facts};
-use crate::plugin_bridge::lacks;
 use crate::plugin_next::Asked;
 use crate::plugin_passing::{self, Holding, Source, SourceKind, Toward, Word};
+use crate::plugins::kept::os_folders::Doors;
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::standing::{
     Here, Stood, on_this_computer, same, shown as shown_plain,
@@ -512,7 +512,7 @@ pub(crate) fn looking<T>(
     place: &Placed,
     look: impl FnOnce(&Here<'_>, Unasked<'_>) -> Result<T, Refused>,
 ) -> Result<T, Refused> {
-    let doors = lacks::Doors::here(private);
+    let doors = Doors::here(private);
     on_this_computer(|here| {
         // Choosing a folder the system guards already asked about it, so only others are asked about here.
         let guarded = |at: &Path| doors.unasked(Some(&here.home), at);
