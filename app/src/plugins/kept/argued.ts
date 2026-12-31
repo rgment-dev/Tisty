@@ -1,4 +1,4 @@
-import { BridgeRefusal } from "./kept/refusal";
+import { BridgeRefusal } from "./refusal";
 
 export const argued = <K extends string>(
   args: unknown,

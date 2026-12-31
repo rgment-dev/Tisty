@@ -1,6 +1,6 @@
 import { PLUGIN_API_NEXT } from "../featureFlags";
-import * as now from "./api";
-import * as next from "./apiNext";
+import * as now from "./kept/api";
+import * as next from "./kept/apiNext";
 
 type Told = typeof next;
 

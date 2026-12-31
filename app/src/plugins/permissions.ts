@@ -12,14 +12,14 @@ import {
   type WhichPermission,
 } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
-import { argued } from "./argued";
 import { type AskedBy, askPerson, isAsked, oneAtATime, type PermissionAsked } from "./asking";
 import { handless } from "./gesture";
+import { argued } from "./kept/argued";
 import { ungranted, type Wiring } from "./kept/bridge";
+import { answeredLacking, dropsLacking, follows, lookAgain, silenced } from "./kept/lacking";
 import type { Methods, Waiting } from "./kept/method";
 import { openPlugins } from "./kept/opened";
 import { BridgeRefusal, refusalOf } from "./kept/refusal";
-import { answeredLacking, dropsLacking, follows, lookAgain, silenced } from "./lacking";
 
 export const CHECK_METHOD = "permissions.check";
 export const REQUEST_METHOD = "permissions.ask";

@@ -1,7 +1,7 @@
 import { zoomOf } from "tisty-editor/read";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { inert } from "./inert";
-import { onChange } from "./lacking";
+import { onChange } from "./kept/lacking";
 import { lookNow, onLook } from "./look";
 import {
   type BlockSource,

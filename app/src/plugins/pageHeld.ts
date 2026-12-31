@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import type { LeftOff, OpenPlugin } from "../api/pluginOpened";
 import { ownPlace } from "./homes";
 import type { Grant } from "./kept/grants";
-import { tellsChange } from "./lacking";
+import { tellsChange } from "./kept/lacking";
 
 const count = (all: readonly string[]) => {
   const times = new Map<string, number>();

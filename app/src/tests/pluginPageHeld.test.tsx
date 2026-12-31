@@ -6,7 +6,7 @@ import { t } from "../locales";
 import { openBridge } from "../plugins/door/bridge";
 import { oneGesture } from "../plugins/gesture";
 import { ungranted } from "../plugins/kept/bridge";
-import { onChange } from "../plugins/lacking";
+import { onChange } from "../plugins/kept/lacking";
 import { asksTargets } from "../plugins/linkedAsking";
 import { pageHeld, usePageHeld } from "../plugins/pageHeld";
 import { asksPermissions, forgetRequests, REQUEST_METHOD } from "../plugins/permissions";

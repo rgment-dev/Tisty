@@ -22,8 +22,8 @@ import { openFilesSettings, pluginFoldersKept, pluginKnock, pluginStanding } fro
 import { fill, t } from "../locales";
 import { handOf } from "../plugins/gesture";
 import { canOf } from "../plugins/keeping";
+import { follows, forgetLacking, lookAgain, onChange, tellsLacking } from "../plugins/kept/lacking";
 import { setOpen } from "../plugins/kept/opened";
-import { follows, forgetLacking, lookAgain, onChange, tellsLacking } from "../plugins/lacking";
 import PluginWrote from "../plugins/PluginWrote";
 import {
   asksPermissions,

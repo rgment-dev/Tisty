@@ -81,9 +81,9 @@ import {
   pluginBlocksAgain,
 } from "../plugins/blocks";
 import { forgetPictures, LINGERS_MS } from "../plugins/gallery";
+import { tellsChange } from "../plugins/kept/lacking";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import { pointsAt } from "../plugins/keyed";
-import { tellsChange } from "../plugins/lacking";
 import { DWELLS_MS, RESTS_MS, STAYS_MS } from "../plugins/pictureBlock";
 import { pageSeeker } from "../ui/pageSeeking";
 import type { Lending } from "../ui/widgeting";

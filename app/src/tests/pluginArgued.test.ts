@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { argued } from "../plugins/argued";
+import { argued } from "../plugins/kept/argued";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 
 describe("argued", () => {

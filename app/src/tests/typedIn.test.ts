@@ -12,7 +12,7 @@ vi.mock("../api/plugins", () => ({
 
 vi.mock("../plugins/served", async (original) => ({
   ...(await original<typeof import("../plugins/served")>()),
-  DOORS: (await import("../plugins/apiNext")).DOORS,
+  DOORS: (await import("../plugins/kept/apiNext")).DOORS,
 }));
 
 import { reads } from "../plugins/door/methods";

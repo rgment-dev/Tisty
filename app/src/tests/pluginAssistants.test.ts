@@ -18,7 +18,7 @@ vi.mock("../api/events", () => ({
 }));
 
 import { pluginAssistants, pluginStanding } from "../api/plugins";
-import { onChange } from "../plugins/lacking";
+import { onChange } from "../plugins/kept/lacking";
 import { asksPermissions, CHECK_METHOD } from "../plugins/permissions";
 
 const assistants = vi.mocked(pluginAssistants);

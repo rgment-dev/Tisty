@@ -7,7 +7,7 @@ import {
   pluginWatched,
   pluginWatchJudged,
 } from "../../api/plugins";
-import { argued } from "../argued";
+import { argued } from "../kept/argued";
 import type { Bridge, Wiring } from "../kept/bridge";
 import type { Finishes, Methods } from "../kept/method";
 import { BridgeRefusal, refusalOf } from "../kept/refusal";

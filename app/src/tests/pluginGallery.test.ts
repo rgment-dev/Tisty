@@ -56,8 +56,8 @@ vi.mock("../plugins/frame", () => ({
 }));
 
 import { forgetPictures, galleryOf, LINGERS_MS, type Wanted } from "../plugins/gallery";
+import { tellsChange } from "../plugins/kept/lacking";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import { tellsChange } from "../plugins/lacking";
 import type { Picture, Pictured } from "../plugins/pictures";
 
 const svg = (inside = "") =>

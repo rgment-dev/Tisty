@@ -2,7 +2,7 @@ import type { Lacks } from "tisty-api";
 import { fill, t } from "../locales";
 import { plainly, saidForPeople, saidPlainly } from "../refusal";
 import { canOf } from "./keeping";
-import { GESTURE, HOSTS, silenced } from "./lacking";
+import { GESTURE, HOSTS, silenced } from "./kept/lacking";
 import type { Refusal } from "./next/types";
 
 export interface Reason {

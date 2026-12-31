@@ -8,7 +8,7 @@ const tauri = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: tauri.invoke }));
 vi.mock("../plugins/served", async (real) => ({
   ...(await real<typeof import("../plugins/served")>()),
-  DOORS: (await import("../plugins/apiNext")).DOORS,
+  DOORS: (await import("../plugins/kept/apiNext")).DOORS,
 }));
 
 import { fill, t } from "../locales";
