@@ -354,6 +354,36 @@ fn a_new_one_is_told_to_who_asked_for_it_once_the_person_makes_it() {
     assert_eq!(Some(&now.state.docs[&made].file), written.id.as_ref());
 }
 
+#[test]
+fn a_new_one_says_its_type_and_a_reserved_one_waits_out_of_the_sight_of_others() {
+    let mut lab = adding(rules_room());
+    proposing(&mut lab);
+    let reads = ["docs.read", "reviews.read"].map(|id| grant(id, Reach::Everything));
+    lab.record.granted.extend(reads.clone());
+    lab.record.id = "scribe".to_owned();
+    let mut other = organizer(Reach::Everything);
+    other.id = "another-one".to_owned();
+    other.granted = reads.to_vec();
+    let kind = |who: &Installed, id: ulid::Ulid| {
+        let all = told_to(&lab.lent.session, who, "reviews.list", &json!({})).unwrap();
+        let mut items = all["items"].as_array().unwrap().iter();
+        let name = Name::Called(id).to_string();
+        let one = items.find(|one| one["review"] == name.as_str());
+        one.map(|one| one["docKind"].as_str().unwrap().to_owned())
+    };
+    let left = |more: &str, name: &str| {
+        let text = format!("---\nagent: global/rule/{name}.md\n{more}\n---\n# Voice\n");
+        lab.left(Method::DocsCreate, &json!({ "text": text }))
+    };
+    let board = left("kind: scribe/board", "voice");
+    let diary = left("diary: on", "days");
+
+    assert_eq!(kind(&lab.record, board).as_deref(), Some("scribe/board"));
+    assert_eq!(kind(&other, board).as_deref(), Some("doc"));
+    assert_eq!(kind(&lab.record, diary).as_deref(), Some("diary"));
+    assert_eq!(kind(&other, diary), None);
+}
+
 fn notes(lab: &Lab, id: ulid::Ulid) -> Vec<String> {
     let all = told_to(&lab.lent.session, &lab.record, "reviews.list", &json!({})).unwrap();
     let mut items = all["items"].as_array().unwrap().iter();

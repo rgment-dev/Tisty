@@ -1304,6 +1304,43 @@ fn open_hands_the_window_a_proposal_a_change_of_an_agent_or_its_draft() {
 }
 
 #[test]
+fn what_came_out_of_the_draft_of_an_agent_is_told_to_who_may_read_it() {
+    use crate::answers::agent_drafts::{approve, tests as drafts};
+    use tisty_core::api::syncing::agents::Whom;
+    let mut room = drafts::opened();
+    let rule = drafts::rule(&room, "claude", "---\nkind: scribe/board\n---\n# Style\n");
+    let mut skill = drafts::rule(&room, "claude", "---\nname: notes\n---\n# Notes\n");
+    (skill.kind, skill.name) = ("skill".to_owned(), "notes".to_owned());
+    skill.files[0].path = "SKILL.md".to_owned();
+    let drafted = [rule, skill].map(|made| {
+        let (id, print) = drafts::proposed(&mut room, &made);
+        (format!("d-{id}"), id, print)
+    });
+    let homes = room.homes.clone();
+    let session = Mutex::new(room.session);
+    let all = all_of_it();
+    let listed = told_to(&session, &all, "reviews.list", &json!({})).unwrap();
+    let whom = Whom {
+        here: true,
+        assistant: Some("claude".to_owned()),
+    };
+    for (review, id, print) in drafted {
+        let mut items = listed["items"].as_array().unwrap().iter();
+        let card = items.find(|one| one["review"] == review.as_str()).unwrap();
+        let mut now = crate::held(&session);
+        let doc = approve(&mut now, Some(&homes), &id, &print, &whom).unwrap();
+        let told = |who: &Installed| json!(made_of_draft(&now, who, &review, &doc.id).unwrap());
+
+        assert_eq!(told(&all), json!([{ "doc": doc.id }]));
+        assert_eq!(told(&blind()), json!([]));
+        assert_eq!(told(&over(Ulid::generate())), json!([]));
+        let kept = doc_named(&now.state, &doc.id).unwrap();
+        assert_eq!(card["docKind"], cards::kind(&now.state, &all, kept));
+        assert!(made_of_draft(&now, &all, "p-1", &doc.id).is_err());
+    }
+}
+
+#[test]
 fn a_plugin_takes_back_what_it_proposed() {
     let room = room();
     let review = room.proposes(&all_of_it(), json!({ "text": UNO }));

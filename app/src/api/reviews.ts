@@ -78,9 +78,12 @@ export const reviewLeave = (review: string, print: string): Promise<void> =>
 export const reviewsTold = (at: { doc?: string; folder?: string }): Promise<ReviewTold[]> =>
   invoke("reviews_told", { doc: at.doc ?? null, folder: at.folder ?? null });
 
-/** The document made from it, for a plugin that may read it. */
-export const pluginReviewMade = (id: string, review: string): Promise<readonly Thing[]> =>
-  invoke("plugin_review_made", { id, review });
+/** The document made from it, for a plugin that may read it. `doc` is the one that came out of the draft of an agent. */
+export const pluginReviewMade = (
+  id: string,
+  review: string,
+  doc: string | null,
+): Promise<readonly Thing[]> => invoke("plugin_review_made", { id, review, doc });
 
 /** A call of a plugin that waits, judged anew over what is there now. */
 export interface CallShown {

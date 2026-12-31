@@ -307,13 +307,31 @@ describe("the document made in the window", () => {
     await press("close");
     await expect(told).resolves.toStrictEqual({ answer: "done", things: made });
     expect(sent("plugin_review_made")).toEqual([
-      ["plugin_review_made", { id: "acme", review: "p-1" }],
+      ["plugin_review_made", { id: "acme", review: "p-1", doc: null }],
     ]);
 
     answers.plugin_review_made = new Error("gone");
     const quiet = open();
     await press("close");
     await expect(quiet).resolves.toStrictEqual(DONE);
+  }, 20_000);
+
+  it("is the one the yes to the draft of an agent made", async () => {
+    const made = [{ doc: "style.md" }];
+    render(<PluginAsking />);
+    call.mockResolvedValue({ waits: "draft", id: "d1", print: "q1" });
+    const whom = { here: true, assistant: null, suggested: true, files: [], lands: [] };
+    answers.agents_drafts = [{ ...drafted, fits: true, whoms: [{ ...whom, blocked: null }] }];
+    answers.agent_draft_approve = { id: "style.md", title: "style" };
+    answers.plugin_review_made = made;
+
+    const told = open({ review: "d-d1" });
+    await press("agentDraftApprove");
+
+    await expect(told).resolves.toStrictEqual({ answer: "done", things: made });
+    expect(sent("plugin_review_made")).toEqual([
+      ["plugin_review_made", { id: "acme", review: "d-d1", doc: "style.md" }],
+    ]);
   }, 20_000);
 });
 
