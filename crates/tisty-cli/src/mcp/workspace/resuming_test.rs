@@ -1,3 +1,4 @@
+use super::super::super::jsonrpc::speaking_through;
 use super::*;
 use tisty_core::event::TaskAdd;
 use tisty_core::model::{RecordKind, RecordStage};

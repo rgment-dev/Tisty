@@ -3,6 +3,7 @@ pub(super) mod doc_names;
 pub(super) mod each;
 pub(super) mod ended;
 pub(super) mod folders;
+pub(super) mod hands;
 pub(super) mod hitching;
 pub(super) mod layer_refs;
 pub(super) mod lists;
