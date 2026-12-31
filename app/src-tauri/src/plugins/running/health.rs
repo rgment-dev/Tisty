@@ -11,7 +11,7 @@ use tisty_plugin::record::{Installed, TURNED_OFF};
 
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::running::frame::Live;
-use crate::viewing::plugin_setup::{self, Changed};
+use crate::plugins::running::setup::{self, Changed};
 use crate::{Answer, Refusal, Session, held};
 
 // What the window does next: keep the plugin, stop its frames, or open them again from the installer's copy.
@@ -202,9 +202,9 @@ pub fn plugin_failed(
         fault,
     );
     match now {
-        Told::Stopped => plugin_setup::tell_stopped(&app, &id),
+        Told::Stopped => setup::tell_stopped(&app, &id),
         // Put back, it stays open: a window that answers well keeps its frame, and what it has not saved.
-        Told::Restored => plugin_setup::tell(&app, window.label(), Changed::of(&id)),
+        Told::Restored => setup::tell(&app, window.label(), Changed::of(&id)),
         Told::Again => {}
     }
     Ok(now.said())
@@ -249,7 +249,7 @@ pub fn plugin_turn_off(
     id: String,
 ) -> Answer<()> {
     use tauri::Manager;
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     // Held throughout, so a list being opened meanwhile never brings it back.
     let now = held(&session);
     let cache = now.paths.plugins();
@@ -257,7 +257,7 @@ pub fn plugin_turn_off(
     let live = app.try_state::<Live>();
     turned_off(&cache, &approved, live.as_deref(), &id).map_err(|_| Refusal::of("unwritable"))?;
     drop(now);
-    plugin_setup::tell_stopped(&app, &id);
+    setup::tell_stopped(&app, &id);
     Ok(())
 }
 
@@ -270,12 +270,12 @@ pub fn plugin_turn_on(
     warding: tauri::State<'_, Warding>,
     id: String,
 ) -> Answer<()> {
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     let cache = held(&session).paths.plugins();
     cleared(&cache, &id).map_err(|_| Refusal::of("unwritable"))?;
     scripts::off_all(&cache, &id, false).map_err(|_| Refusal::of("unwritable"))?;
     forgotten(&warding, &id);
-    plugin_setup::tell(&app, window.label(), Changed::of(&id));
+    setup::tell(&app, window.label(), Changed::of(&id));
     Ok(())
 }
 
@@ -292,7 +292,7 @@ pub fn plugin_stopped_by_tisty(
     approved: tauri::State<'_, Approved>,
     id: String,
 ) -> Answer<bool> {
-    plugin_setup::main_or_its_blocks(&window, &id)?;
+    setup::main_or_its_blocks(&window, &id)?;
     let cache = held(&session).paths.plugins();
     Ok(stopped_by_tisty(&cache, &approved, &id))
 }

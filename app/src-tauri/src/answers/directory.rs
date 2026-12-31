@@ -25,7 +25,7 @@ use crate::plugins::running::bundled::OFFICIALS;
 use crate::plugins::running::frame::Live;
 use crate::plugins::running::keys::Keyring;
 use crate::plugins::running::looking::{Card, Looked, Looking, LookingAt, judged_from};
-use crate::viewing::plugin_setup;
+use crate::plugins::running::setup;
 use crate::{Answer, Refusal, Session, afar, elsewhere, held};
 
 use std::collections::BTreeSet;
@@ -545,7 +545,7 @@ pub async fn directory_refresh(
         if let Some(live) = app.try_state::<Live>() {
             live.close(&record.id);
         }
-        plugin_setup::tell_stopped(&app, &record.id);
+        setup::tell_stopped(&app, &record.id);
     }
     let shown = Shelf {
         paused: told_of(&paused, community)

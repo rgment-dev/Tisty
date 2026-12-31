@@ -10,7 +10,7 @@ use crate::plugins::kept::record::{record_of, recorded};
 use crate::plugins::running::bundled::backs_at;
 use crate::plugins::running::listing::{judged_now, waits_for_an_answer};
 use crate::plugins::running::refusals::{UNBACKED, told};
-use crate::viewing::plugin_setup::{self, Changed};
+use crate::plugins::running::setup::{self, Changed};
 use crate::{Answer, Refusal, Session, held};
 
 pub(crate) fn narrow(
@@ -86,7 +86,7 @@ pub fn plugin_grant(
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<()> {
     use tauri::Manager;
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     let app = window.app_handle();
     let cache = held(&session).paths.plugins();
     let judged = record_of(&cache, &id)?;
@@ -140,7 +140,7 @@ pub fn plugin_grant(
     drop(now);
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_next::history::heard(&session, &changed);
-    plugin_setup::tell(app, window.label(), Changed::of(&id));
+    setup::tell(app, window.label(), Changed::of(&id));
     Ok(())
 }
 
@@ -210,11 +210,11 @@ pub fn plugin_linked_withdraw(
     session: tauri::State<'_, Mutex<Session>>,
     approved: tauri::State<'_, crate::plugins::kept::approved::Approved>,
 ) -> Answer<()> {
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     let now = held(&session);
     approved.renew(withdrawn_linked(&now.paths.plugins(), &id, &pattern)?);
     drop(now);
-    plugin_setup::tell(&app, window.label(), Changed::taken(&id, &pattern));
+    setup::tell(&app, window.label(), Changed::taken(&id, &pattern));
     Ok(())
 }
 

@@ -23,8 +23,8 @@ use tisty_session::alarms::{self, Book, Every, Standing, Unit, Wake};
 
 use super::{Asked, live};
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::running::setup;
 use crate::to_window::{Rang, ToWindow};
-use crate::viewing::plugin_setup;
 use crate::{Answer, Refusal, Session, held};
 
 const TO: &str = "main";
@@ -306,7 +306,7 @@ pub fn plugin_alarms(
     window: tauri::WebviewWindow,
     id: String,
 ) -> Answer<Listing> {
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     Ok(with(&app, |kept| shown(&kept.book, &id)))
 }
 
@@ -318,7 +318,7 @@ pub fn plugin_alarm_turn(
     alarm: String,
     off: bool,
 ) -> Answer<Listing> {
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     let listing = with(&app, |kept| {
         let (now, here) = (Timestamp::now(), TimeZone::system());
         kept.book

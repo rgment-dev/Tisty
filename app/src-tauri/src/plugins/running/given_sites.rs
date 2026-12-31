@@ -3,7 +3,7 @@
 use std::sync::Mutex;
 
 use crate::plugins::kept::given_sites::{Given, private_of, read, take_back};
-use crate::viewing::plugin_setup::main_or_its_own;
+use crate::plugins::running::setup::main_or_its_own;
 use crate::{Answer, Refusal, Session};
 
 /// The sites the person gave that plugin, for its settings.

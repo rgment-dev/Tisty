@@ -4,64 +4,37 @@ use super::*;
 use crate::viewing::{Fenced, Paper};
 
 const JUDGED: [(&str, &str); 17] = [
-    ("plugin_kept", include_str!("../answers/plugins.rs")),
+    ("plugin_kept", include_str!("../../answers/plugins.rs")),
     (
         "plugin_remove",
-        include_str!("../answers/plugins_removing.rs"),
+        include_str!("../../answers/plugins_removing.rs"),
     ),
-    ("plugin_staying", include_str!("../answers/plugins_left.rs")),
-    ("plugin_data", include_str!("../answers/plugins_kept.rs")),
+    (
+        "plugin_staying",
+        include_str!("../../answers/plugins_left.rs"),
+    ),
+    ("plugin_data", include_str!("../../answers/plugins_kept.rs")),
     (
         "plugin_data_clear",
-        include_str!("../answers/plugins_kept.rs"),
+        include_str!("../../answers/plugins_kept.rs"),
     ),
-    (
-        "plugin_grant",
-        include_str!("../plugins/running/granting.rs"),
-    ),
-    (
-        "plugin_look_own",
-        include_str!("../plugins/running/looking.rs"),
-    ),
-    (
-        "plugin_linked_withdraw",
-        include_str!("../plugins/running/granting.rs"),
-    ),
-    (
-        "plugin_turn_on",
-        include_str!("../plugins/running/health.rs"),
-    ),
-    (
-        "plugin_turn_off",
-        include_str!("../plugins/running/health.rs"),
-    ),
-    (
-        "plugins_resume",
-        include_str!("../plugins/running/launch.rs"),
-    ),
-    (
-        "plugin_settings",
-        include_str!("../plugins/running/settings.rs"),
-    ),
-    (
-        "plugin_setting_set",
-        include_str!("../plugins/running/settings.rs"),
-    ),
-    (
-        "plugin_setting_lists",
-        include_str!("../plugins/running/settings.rs"),
-    ),
-    (
-        "plugin_secret_set",
-        include_str!("../plugins/running/settings.rs"),
-    ),
+    ("plugin_grant", include_str!("granting.rs")),
+    ("plugin_look_own", include_str!("looking.rs")),
+    ("plugin_linked_withdraw", include_str!("granting.rs")),
+    ("plugin_turn_on", include_str!("health.rs")),
+    ("plugin_turn_off", include_str!("health.rs")),
+    ("plugins_resume", include_str!("launch.rs")),
+    ("plugin_settings", include_str!("settings.rs")),
+    ("plugin_setting_set", include_str!("settings.rs")),
+    ("plugin_setting_lists", include_str!("settings.rs")),
+    ("plugin_secret_set", include_str!("settings.rs")),
     (
         "plugin_mirrors_kept",
-        include_str!("../plugin_next/mirror/in_settings.rs"),
+        include_str!("../../plugin_next/mirror/in_settings.rs"),
     ),
     (
         "plugin_mirror_pause",
-        include_str!("../plugin_next/mirror/in_settings.rs"),
+        include_str!("../../plugin_next/mirror/in_settings.rs"),
     ),
 ];
 
@@ -200,14 +173,14 @@ fn what_changed_says_whether_the_plugin_stopped() {
 #[test]
 fn what_takes_a_plugin_out_tells_the_windows_of_its_blocks_too() {
     for (command, source) in [
+        ("plugin_failed", include_str!("health.rs")),
         (
-            "plugin_failed",
-            include_str!("../plugins/running/health.rs"),
+            "directory_refresh",
+            include_str!("../../answers/directory.rs"),
         ),
-        ("directory_refresh", include_str!("../answers/directory.rs")),
     ] {
         assert!(
-            body_of(command, source).contains("plugin_setup::tell_stopped("),
+            body_of(command, source).contains("setup::tell_stopped("),
             "{command} leaves the windows of its blocks with a frame of it"
         );
     }
@@ -215,23 +188,16 @@ fn what_takes_a_plugin_out_tells_the_windows_of_its_blocks_too() {
 
 #[test]
 fn a_plugin_put_back_from_the_installer_lets_no_healthy_window_go() {
-    let body = body_of(
-        "plugin_failed",
-        include_str!("../plugins/running/health.rs"),
-    );
-    assert!(
-        body.contains(
-            "Told::Restored => plugin_setup::tell(&app, window.label(), Changed::of(&id))"
-        )
-    );
-    assert!(body.contains("Told::Stopped => plugin_setup::tell_stopped(&app, &id)"));
+    let body = body_of("plugin_failed", include_str!("health.rs"));
+    assert!(body.contains("Told::Restored => setup::tell(&app, window.label(), Changed::of(&id))"));
+    assert!(body.contains("Told::Stopped => setup::tell_stopped(&app, &id)"));
 }
 
 #[test]
 fn every_command_that_keeps_a_plugin_asks_first_which_window_calls_it() {
     for (command, source) in JUDGED {
         assert!(
-            body_of(command, source).contains("plugin_setup::main_or_"),
+            body_of(command, source).contains("setup::main_or_"),
             "{command} answers any window"
         );
     }
@@ -239,7 +205,7 @@ fn every_command_that_keeps_a_plugin_asks_first_which_window_calls_it() {
 
 #[test]
 fn what_removed_plugins_left_is_told_and_let_go_of_in_the_main_window_alone() {
-    let source = include_str!("../answers/plugins_left.rs");
+    let source = include_str!("../../answers/plugins_left.rs");
     for command in ["plugins_left", "plugins_left_let_go"] {
         assert!(
             body_of(command, source).contains("plugin_sheets::only_main(&window)?"),

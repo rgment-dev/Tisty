@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use tisty_plugin::safe::{LAUNCHES, Launches, Safe};
 
-use crate::viewing::plugin_setup::{self, Changed};
+use crate::plugins::running::setup::{self, Changed};
 use crate::{Answer, Refusal};
 
 // Past what the window waits for one plugin: one still loading by then holds the window, and leaving is the way out of it.
@@ -177,9 +177,9 @@ pub fn plugins_resume(
     window: tauri::WebviewWindow,
     launch: tauri::State<'_, Launch>,
 ) -> Answer<()> {
-    plugin_setup::main_or_any_setup(&window)?;
+    setup::main_or_any_setup(&window)?;
     launch.resume().map_err(|_| Refusal::of("unwritable"))?;
-    plugin_setup::tell(&app, window.label(), Changed::all());
+    setup::tell(&app, window.label(), Changed::all());
     Ok(())
 }
 

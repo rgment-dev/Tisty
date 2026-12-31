@@ -30,8 +30,8 @@ use crate::plugins::door::reach::{doc_judged, doc_within};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::doc_named;
 use crate::plugins::kept::talked;
+use crate::plugins::running::window::{self, Put};
 use crate::viewing::known_block::is_doubtful;
-use crate::viewing::plugin_window::{self, Put};
 use crate::viewing::{Fenced, Paper, Views};
 use crate::{Session, held};
 
@@ -1028,7 +1028,7 @@ impl Desk<'_> {
                     crate::Refusal::of("unwritable")
                 })
         };
-        let put = plugin_window::put_drafted(
+        let put = window::put_drafted(
             self.session,
             self.record,
             fenced,
@@ -1370,7 +1370,7 @@ fn told(app: &AppHandle, record: &Installed, did: Vec<Did>) {
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     let (app, record) = (asked.app, asked.record);
     begun(app, record);
-    let open = plugin_window::fenced_of(&app.state::<Views>(), asked.label);
+    let open = window::fenced_of(&app.state::<Views>(), asked.label);
     let blocks = open
         .filter(|one| one.plugin == record.id)
         .map_or(Blocks::None, |one| Blocks::Open(Box::new(one)));

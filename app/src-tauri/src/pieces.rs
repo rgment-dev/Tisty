@@ -4,9 +4,10 @@ use tauri::{AppHandle, Manager};
 use tisty_markdown::diagrams::{self, Held, Place, Seek, Unwritten};
 
 use crate::answers::papers::{unwritten, writable};
+use crate::plugins::running::unsaved;
 use crate::to_window::wrote_in;
 use crate::viewing::brought;
-use crate::viewing::{self, Paper, Shown, Views, plugin_unsaved};
+use crate::viewing::{self, Paper, Shown, Views};
 use crate::{Answer, Refusal, Session, held, signing};
 use tisty_core::api::documents::docs;
 
@@ -88,12 +89,12 @@ pub fn piece_answers(
     window: tauri::WebviewWindow,
     views: tauri::State<'_, Views>,
     round: Option<u64>,
-    says: plugin_unsaved::PieceSays,
+    says: unsaved::PieceSays,
 ) -> Answer<()> {
     let Shown::Piece { .. } = viewing::shown_in(&views, window.label())? else {
         return Err(Refusal::of("notAllowed"));
     };
-    plugin_unsaved::piece_heard(&app, window.label(), round.unwrap_or_default(), says);
+    unsaved::piece_heard(&app, window.label(), round.unwrap_or_default(), says);
     Ok(())
 }
 

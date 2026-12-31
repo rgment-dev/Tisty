@@ -3,7 +3,7 @@
 use std::sync::Mutex;
 
 use crate::plugins::kept::history_kept::{Shelves, let_go, shelves};
-use crate::viewing::plugin_setup::main_or_its_own;
+use crate::plugins::running::setup::main_or_its_own;
 use crate::{Answer, Session};
 
 #[tauri::command(async)]

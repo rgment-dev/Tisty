@@ -38,7 +38,7 @@ use crate::plugin_bridge::proposed::plain_to_see;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::standing::{self, Here, on_this_computer};
-use crate::viewing::plugin_setup;
+use crate::plugins::running::setup;
 use crate::{Answer, Refusal, Session, held};
 
 const KEEP: &str = "processes.keep";
@@ -744,7 +744,7 @@ pub fn plugin_scripts(
     session: tauri::State<'_, Mutex<Session>>,
     id: String,
 ) -> Answer<Vec<Seen>> {
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     let home = held(&session).paths.plugins();
     Ok(seen(&home, &id))
 }
@@ -756,7 +756,7 @@ pub fn plugin_scripts_off(
     session: tauri::State<'_, Mutex<Session>>,
     id: String,
 ) -> Answer<()> {
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     let home = held(&session).paths.plugins();
     changed(&tells(window.app_handle()), &id, || {
         scripts::off_all(&home, &id, true).map_err(|_| Refusal::of("unwritable"))
@@ -771,7 +771,7 @@ pub fn plugin_script_pause(
     name: String,
     paused: bool,
 ) -> Answer<()> {
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     let home = held(&session).paths.plugins();
     changed(&tells(window.app_handle()), &id, || {
         pause(&home, (&id, &name), paused)
@@ -793,7 +793,7 @@ pub fn plugin_script_forget(
     id: String,
     name: String,
 ) -> Answer<()> {
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     let home = held(&session).paths.plugins();
     changed(&tells(window.app_handle()), &id, || {
         let gone = scripts::forget(&home, &id, &name);

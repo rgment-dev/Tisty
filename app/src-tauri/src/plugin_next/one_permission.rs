@@ -14,7 +14,7 @@ use crate::plugin_bridge::lacks;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::asked::key_of;
 use crate::plugins::kept::record::{record_of, recorded};
-use crate::viewing::plugin_setup::{self, Changed};
+use crate::plugins::running::setup::{self, Changed};
 use crate::{Answer, Session, held};
 
 /// What lacks of one permission, and which row of Settings gives it.
@@ -94,14 +94,14 @@ pub fn plugin_said_no(
     approved: tauri::State<'_, Approved>,
 ) -> Answer<()> {
     use tauri::Manager;
-    plugin_setup::main_or_its_blocks(&window, &id)?;
+    setup::main_or_its_blocks(&window, &id)?;
     let now = held(&session);
     let Some(record) = refused(&now.paths.plugins(), &id, &permission)? else {
         return Ok(());
     };
     approved.renew(record);
     drop(now);
-    plugin_setup::tell(window.app_handle(), window.label(), Changed::of(&id));
+    setup::tell(window.app_handle(), window.label(), Changed::of(&id));
     Ok(())
 }
 

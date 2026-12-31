@@ -10,7 +10,7 @@ use crate::plugins::kept::record::record_of;
 use crate::plugins::running::listing::name_of;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::running::mermaid::mermaid_forgotten;
-use crate::viewing::plugin_setup::{self, Changed};
+use crate::plugins::running::setup::{self, Changed};
 use crate::{Answer, Refusal, Session, held};
 
 #[tauri::command]
@@ -22,7 +22,7 @@ pub fn plugin_remove(
     session: tauri::State<'_, Mutex<Session>>,
     approved: tauri::State<'_, crate::plugins::kept::approved::Approved>,
 ) -> Answer<()> {
-    plugin_setup::main_or_its_own(&window, &id)?;
+    setup::main_or_its_own(&window, &id)?;
     let paths = held(&session).paths.clone();
     let record = record_of(&paths.plugins(), &id)?;
     // Still open in a frame, it could write its store again after the removal emptied it.
@@ -56,7 +56,7 @@ pub fn plugin_remove(
     left::called(&paths, texts, &name);
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_next::reviews::laid(&app);
-    plugin_setup::tell(&app, window.label(), Changed::of(&id));
-    plugin_setup::closed(&app, &id);
+    setup::tell(&app, window.label(), Changed::of(&id));
+    setup::closed(&app, &id);
     Ok(())
 }

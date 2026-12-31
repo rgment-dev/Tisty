@@ -325,7 +325,7 @@ fn no_command_keeps_the_window_waiting_for_the_session() {
 fn closing_a_window_or_leaving_never_waits_for_the_session() {
     for (source, names) in [
         (
-            include_str!("viewing/plugin_unsaved.rs"),
+            include_str!("plugins/running/unsaved.rs"),
             &["holds_back", "any_holds_back", "asks_first"][..],
         ),
         (include_str!("desktop.rs"), &["parting", "closed_as"][..]),
