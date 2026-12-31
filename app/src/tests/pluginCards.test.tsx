@@ -149,9 +149,9 @@ vi.mock("../plugins/frame", async (original) => ({
 import type { PluginCardAhead } from "tisty-api";
 import { AGENTS_CHANGED } from "../agentsSync";
 import { adopt, fill, t } from "../locales";
-import { heightOf, keepHeight } from "../plugins/cards";
+import { heightOf, keepHeight } from "../plugins/calls/interface/cards";
+import LaidCards from "../plugins/calls/interface/LaidCards";
 import { setOpen } from "../plugins/kept/opened";
-import LaidCards from "../plugins/LaidCards";
 import { seeWays } from "../plugins/sheets";
 import LentCard from "../ui/LentCard";
 import * as keys from "../ui/menuKeys";

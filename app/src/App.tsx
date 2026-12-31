@@ -12,7 +12,7 @@ import { destinations } from "./folders";
 import { cameFrom } from "./guide/help";
 import { fill, t } from "./locales";
 import { useAgentsWork } from "./plugins/calls/agents/agentsWork";
-import { finderOf } from "./plugins/finding";
+import { finderOf } from "./plugins/calls/documents/finding";
 import PluginHost from "./plugins/PluginHost";
 import { seeWent } from "./plugins/running/went";
 import { seeAgentsWork } from "./plugins/seeingAgentsWork";

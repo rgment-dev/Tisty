@@ -2,7 +2,7 @@ import { docFacts, pagePdf } from "../core";
 import { wholeStamp } from "../format";
 import { valuesIn } from "../front";
 import { t } from "../locales";
-import type { LentPages } from "../plugins/lending";
+import type { LentPages } from "../plugins/calls/blocks/lending";
 import { placeSaid } from "./pagePlaces";
 import { type PaperSheet, webPage } from "./webPage";
 

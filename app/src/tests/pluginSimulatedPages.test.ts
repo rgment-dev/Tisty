@@ -72,7 +72,7 @@ const constants = new Map(
     "running/blocks.ts",
     "running/sheetHold.ts",
     "sheets.ts",
-    "cards.ts",
+    "calls/interface/cards.ts",
     ...Object.values(FILES),
   ].flatMap((name) =>
     [...read(name).matchAll(/const ([A-Z_]+) = "((?:block|sheet|card)\.[a-zA-Z]+)"/g)].map(

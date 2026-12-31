@@ -6,13 +6,13 @@ const invoked = vi.hoisted(() => vi.fn());
 const playable = vi.hoisted(() => vi.fn());
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invoked }));
-vi.mock("../plugins/playable", () => ({ playable }));
+vi.mock("../plugins/calls/files/playable", () => ({ playable }));
 vi.mock("../plugins/running/pictures", async (real) => ({
   ...(await real<typeof import("../plugins/running/pictures")>()),
   blockPictures,
 }));
-vi.mock("../plugins/lending", async (real) => ({
-  ...(await real<typeof import("../plugins/lending")>()),
+vi.mock("../plugins/calls/blocks/lending", async (real) => ({
+  ...(await real<typeof import("../plugins/calls/blocks/lending")>()),
   lentIn,
 }));
 

@@ -1,6 +1,6 @@
-import { useCardFell } from "../plugins/around";
-import { useCardHere, useGivenCard } from "../plugins/cards";
-import { useCardsKept, useCardWaited } from "../plugins/useCardStanding";
+import { useCardFell } from "../plugins/calls/interface/around";
+import { useCardHere, useGivenCard } from "../plugins/calls/interface/cards";
+import { useCardsKept, useCardWaited } from "../plugins/calls/interface/useCardStanding";
 import { fileOfCard, leftBehind } from "./cardAhead";
 import type { CardShown } from "./useProposal";
 

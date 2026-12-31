@@ -2,7 +2,7 @@ import { ending, fileCard, glyph, KINDS, kept, piece, playedAs, weighed } from "
 import { type Lent, pluginMedia } from "../api/plugins";
 import { weighs } from "../core";
 import { t, type Word } from "../locales";
-import { playable, type Size } from "./playable";
+import { playable, type Size } from "./calls/files/playable";
 import { lendsPlayer } from "./players";
 
 const alone = (link: Element): boolean => {

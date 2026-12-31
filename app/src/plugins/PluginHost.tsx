@@ -20,7 +20,10 @@ import { offered } from "./asking/undoing";
 import { importsAgents } from "./calls/agents/agentsImporting";
 import { marksHooks } from "./calls/agents/agentsMarking";
 import { syncsAgents } from "./calls/agents/agentsSyncing";
+import { useThemeChosen, wearTheme } from "./calls/interface/theming";
+import { readTrees } from "./calls/interface/trees";
 import { useNoticing } from "./calls/live/noticing";
+import PluginRunning from "./calls/scripts/PluginRunning";
 import { rounds } from "./calls/syncing/rounds";
 import {
   CAPTURE_METHOD,
@@ -49,7 +52,6 @@ import { nextMethods, textLinks } from "./next";
 import { useRinging } from "./next/ringing";
 import { useShaping } from "./next/shaping";
 import { notices, onPressed, openPressed } from "./noticing";
-import PluginRunning from "./PluginRunning";
 import { setProviders } from "./providing";
 import { hearsFalls, reopened, stopAll } from "./running/health";
 import { ownPlace } from "./running/homes";
@@ -85,8 +87,6 @@ import { told, toldDoc } from "./running/wrote";
 import { seeAgentsWork } from "./seeingAgentsWork";
 import { seeWays } from "./sheets";
 import { CHOSEN, isOf } from "./stands";
-import { useThemeChosen, wearTheme } from "./theming";
-import { readTrees } from "./trees";
 
 const FOLDER_TOLD_TIMEOUT_MS = 2_000;
 

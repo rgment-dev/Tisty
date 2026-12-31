@@ -24,7 +24,7 @@ import {
 import { taskDraftsGo, wordsOfTask } from "./drafts";
 import { asideForgottenAll } from "./keptAside";
 import { fill } from "./locales";
-import { type AsksBars, withBars } from "./plugins/pluginChoices";
+import { type AsksBars, withBars } from "./plugins/calls/interface/pluginChoices";
 import { queued } from "./saving";
 import { sure } from "./sure";
 import { copyTaskLink } from "./taskMenus";

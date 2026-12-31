@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { typeIn } from "../front";
 import { widens } from "../measureMenu";
-import { carries, drawsDiagrams, useCarried } from "../plugins/carried";
+import { carries, drawsDiagrams, useCarried } from "../plugins/calls/blocks/carried";
 import { setOpen } from "../plugins/kept/opened";
 import { diaryOpen, ideasOpen, openCarriers, sheetsOpen } from "./carriedOpen";
 import { diagramsOpen } from "./diagramsOpen";

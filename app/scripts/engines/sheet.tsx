@@ -67,7 +67,7 @@ Object.assign(window, {
 const { drawnBy, pictured, tistyDrawsIt } = await import("./drawing.ts");
 const { default: Sheet } = await import("/src/ui/Sheet.tsx");
 const { useWholeKeys } = await import("/src/ui/wholeKeys.ts");
-const { guideFiles } = await import("/src/plugins/handed.ts");
+const { guideFiles } = await import("/src/plugins/calls/blocks/handed.ts");
 const { unnavigated } = await import("/src/unnavigated.ts");
 const { pageReach } = await import("/src/ui/editorReach.ts");
 const { pageActions } = await import("/src/editorActions.ts");

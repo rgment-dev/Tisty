@@ -29,10 +29,16 @@ vi.mock("../plugins/frame", async (original) => {
   };
 });
 
+import ThemePicker from "../plugins/calls/interface/ThemePicker";
+import {
+  chooseTheme,
+  themeChosen,
+  themeCss,
+  themedOf,
+  wearTheme,
+} from "../plugins/calls/interface/theming";
 import { setOpen } from "../plugins/kept/opened";
 import PluginHost from "../plugins/PluginHost";
-import ThemePicker from "../plugins/ThemePicker";
-import { chooseTheme, themeChosen, themeCss, themedOf, wearTheme } from "../plugins/theming";
 
 const THEME: PluginTheme = {
   light: { bg: "#FBF7F0", ink: "#2a2118", "accent-soft": "#9a341214" },

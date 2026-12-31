@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Filed, Snapshot } from "../core";
 import { deskOf } from "../desk";
+import { withBars } from "../plugins/calls/interface/pluginChoices";
 import { setOpen } from "../plugins/kept/opened";
-import { withBars } from "../plugins/pluginChoices";
 import type { Choice } from "../ui/Menu";
 
 const rust = vi.hoisted(() => ({ sheet: null as unknown }));
@@ -10,7 +10,7 @@ const rust = vi.hoisted(() => ({ sheet: null as unknown }));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string) => Promise.resolve(cmd === "plugin_sheet" ? rust.sheet : null),
 }));
-vi.mock("../plugins/pluginChoices", () => ({
+vi.mock("../plugins/calls/interface/pluginChoices", () => ({
   viewChoices: () => [],
   dropWaiting: () => () => last.now,
   withBars: vi.fn((...[, , , , open]: Parameters<typeof withBars>) => open(theirs)),

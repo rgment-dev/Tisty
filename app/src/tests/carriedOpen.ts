@@ -1,8 +1,8 @@
 import type { PluginRow } from "tisty-api";
 import type { Asked, Kept, Row } from "../api/pluginKeeping";
 import type { OpenPlugin } from "../api/pluginOpened";
+import { setRows } from "../plugins/calls/interface/rows";
 import { setOpen } from "../plugins/kept/opened";
-import { setRows } from "../plugins/rows";
 import { diagramsOpen } from "./diagramsOpen";
 
 const ROWS: Readonly<Record<string, PluginRow>> = {

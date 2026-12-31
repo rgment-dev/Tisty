@@ -22,7 +22,7 @@ vi.mock("../api/events", () => ({
 
 import { fill, t } from "../locales";
 import { askPerson } from "../plugins/asking/asking";
-import PluginRunning from "../plugins/PluginRunning";
+import PluginRunning from "../plugins/calls/scripts/PluginRunning";
 import PluginAsking from "../ui/PluginAsking";
 
 const TIDY: PluginRun = { run: "R1", plugin: "acme", name: "Acme", script: "tidy.sh" };

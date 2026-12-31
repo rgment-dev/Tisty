@@ -41,12 +41,12 @@ vi.mock("../plugins/running/health", async (original) => ({
 
 import { pluginCall } from "../api/plugins";
 import { actions } from "../commanding";
+import SidePluginViews from "../plugins/calls/interface/SidePluginViews";
 import { runCommand, setOpen } from "../plugins/kept/opened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import PluginHost from "../plugins/PluginHost";
 import { failed, worked } from "../plugins/running/health";
 import PluginStage from "../plugins/running/PluginStage";
-import SidePluginViews from "../plugins/SidePluginViews";
 
 const contributes = (id: string): Contributes => ({
   commands: [{ id: `${id}-cmd`, title: `Command ${id}` }],

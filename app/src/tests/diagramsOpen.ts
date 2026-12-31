@@ -1,6 +1,6 @@
 import manifest from "../../../fixtures/officials/diagrams/manifest.json";
 import type { OpenPlugin } from "../api/pluginOpened";
-import type { Creating } from "../plugins/creating";
+import type { Creating } from "../plugins/calls/documents/creating";
 
 const [block] = manifest.contributes.blocks;
 const [create] = manifest.contributes.create;

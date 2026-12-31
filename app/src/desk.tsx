@@ -22,14 +22,19 @@ import { layoutOf } from "./layout";
 import { type ListHands, listChoices } from "./listMenus";
 import { t } from "./locales";
 import { docPlace, placeOf } from "./places";
-import { hiddenIn } from "./plugins/around";
+import { hiddenIn } from "./plugins/calls/interface/around";
+import {
+  dropWaiting,
+  sheetChoices,
+  viewChoices,
+  withBars,
+} from "./plugins/calls/interface/pluginChoices";
+import { rowsNow, type TypeRow } from "./plugins/calls/interface/rows";
+import { mainsOf } from "./plugins/calls/interface/typed";
 import type { FolderPlace } from "./plugins/folders";
 import { withFolderHere } from "./plugins/folderWays";
 import { type Shown, viewNames } from "./plugins/kept/offered";
-import { dropWaiting, sheetChoices, viewChoices, withBars } from "./plugins/pluginChoices";
-import { rowsNow, type TypeRow } from "./plugins/rows";
 import { AGENTS_AT } from "./plugins/stands";
-import { mainsOf } from "./plugins/typed";
 import { saidPlainly } from "./refusal";
 import { taskChoices } from "./taskMenus";
 import type { Choice } from "./ui/Menu";

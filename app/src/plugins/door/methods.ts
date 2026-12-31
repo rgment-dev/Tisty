@@ -4,8 +4,9 @@ import { PLUGIN_API_NEXT } from "../../featureFlags";
 import { withLeft } from "../asking/leftShort";
 import { withOwn } from "../calls/agents/agentsOwn";
 import { withFresh } from "../calls/agents/agentsSeen";
+import { drawnHere, fileDrawn } from "../calls/blocks/pictured";
 import { holdsWords } from "../calls/drafts/drafts";
-import { asideSaid, filesSaid } from "../filesSaid";
+import { asideSaid, filesSaid } from "../calls/files/filesSaid";
 import type { Wiring } from "../kept/bridge";
 import { called } from "../kept/called";
 import type { Hand } from "../kept/gesture";
@@ -33,7 +34,6 @@ import { DOORS } from "../kept/served";
 import { shown, shownMeanwhile, waitsLong } from "../kept/shown";
 import type { FileRead, TextDrawn } from "../kept/types";
 import { seen } from "../linksSeen";
-import { drawnHere, fileDrawn } from "../pictured";
 
 const waits = (name: string) =>
   PLUGIN_API_NEXT &&

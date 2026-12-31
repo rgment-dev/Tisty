@@ -26,10 +26,10 @@ vi.mock("../api/events", async (original) => ({
 
 import { fill, t } from "../locales";
 import { forgetDeclined } from "../plugins/asking/linkedAsking";
+import PluginRunning from "../plugins/calls/scripts/PluginRunning";
 import { GESTURE_MS } from "../plugins/kept/gesture";
 import { forgetNoes } from "../plugins/kept/noes";
 import { setOpen } from "../plugins/kept/opened";
-import PluginRunning from "../plugins/PluginRunning";
 import { asksPermissions, forgetRequests } from "../plugins/permissions";
 import { setOpener } from "../plugins/running/opening";
 import PluginStage from "../plugins/running/PluginStage";

@@ -4,7 +4,7 @@ import { platform } from "tisty-platform";
 import { focused } from "../focusing";
 import { waysOut } from "../leaving";
 import { t } from "../locales";
-import type { AsksBars } from "../plugins/pluginChoices";
+import type { AsksBars } from "../plugins/calls/interface/pluginChoices";
 import { docReach, pageReach } from "./editorReach";
 import Menu, { type Choice } from "./Menu";
 import { titleless } from "./pageWriter";

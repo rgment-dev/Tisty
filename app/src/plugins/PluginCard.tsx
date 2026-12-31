@@ -24,7 +24,7 @@ import { proposes } from "./asking/linkedProposing";
 import { runs, TRY_METHOD } from "./asking/processAsking";
 import { marksHooks } from "./calls/agents/agentsMarking";
 import { syncsAgents } from "./calls/agents/agentsSyncing";
-import { heightOf, keepHeight } from "./cards";
+import { heightOf, keepHeight } from "./calls/interface/cards";
 import { reads } from "./door/methods";
 import { mountPlugin } from "./frame";
 import { sized } from "./kept/block";

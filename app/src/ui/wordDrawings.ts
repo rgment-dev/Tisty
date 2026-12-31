@@ -2,7 +2,8 @@ import { asCode, sourceOf } from "tisty-editor/read";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { docDrawn } from "../core";
 import { PICTURED } from "../guide/pictured";
-import { meantDrawn, tistyDraws } from "../plugins/handed";
+import { meantDrawn, tistyDraws } from "../plugins/calls/blocks/handed";
+import { type LentPages, lentAnywhere } from "../plugins/calls/blocks/lending";
 import { languageOf } from "../plugins/kept/block";
 import {
   type BlockSource,
@@ -10,7 +11,6 @@ import {
   type Picture,
   pictureKey,
 } from "../plugins/kept/picture";
-import { type LentPages, lentAnywhere } from "../plugins/lending";
 import { blockPictures } from "../plugins/running/pictures";
 
 /** A block as Word shows it, with its language only when a plugin drew it. */

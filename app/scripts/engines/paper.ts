@@ -9,7 +9,7 @@ const { webPage } = await import("/src/ui/webPage.ts");
 const { placeSaid } = await import("/src/ui/pagePlaces.ts");
 const { docDrawn } = await import("/src/core.ts");
 const { seenIn } = await import("/src/ui/printing.ts");
-const { guideFiles } = await import("/src/plugins/handed.ts");
+const { guideFiles } = await import("/src/plugins/calls/blocks/handed.ts");
 const { diagrams, sheeting, sheetFor } = await import("tisty-editor/read");
 const { PICTURED } = await import("/src/guide/pictured.ts");
 

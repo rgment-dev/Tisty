@@ -16,7 +16,7 @@ import { opened, shownInFolder } from "../api/attachments";
 import { docAddress } from "../api/documents";
 import { taskOf } from "../api/tasks";
 import { askHistory } from "../historyAsked";
-import { finderOf } from "../plugins/finding";
+import { finderOf } from "../plugins/calls/documents/finding";
 
 const hands = () => ({
   openDoc: vi.fn(),

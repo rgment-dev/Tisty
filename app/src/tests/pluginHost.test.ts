@@ -1,10 +1,10 @@
 import type { CommandRunArgs } from "tisty-api";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import type { Contributes, OpenPlugin } from "../api/pluginOpened";
+import { barChoices, commandChoices } from "../plugins/calls/interface/pluginChoices";
 import { grantsOf } from "../plugins/kept/grants";
 import { barOf, commandsOf, offered, viewOf, viewsOf } from "../plugins/kept/offered";
 import { openPlugins, runCommand, setOpen, setRunner } from "../plugins/kept/opened";
-import { barChoices, commandChoices } from "../plugins/pluginChoices";
 
 const contributes: Contributes = {
   commands: [{ id: "run", title: "Run it" }],

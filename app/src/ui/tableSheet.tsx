@@ -4,7 +4,7 @@ import { charsAt, tablesIn, today } from "tisty-editor/read";
 import { platform } from "tisty-platform";
 import { copied, learnedWord, menuPasted, spelledWord } from "../core";
 import { fill, t } from "../locales";
-import { drawsDiagrams } from "../plugins/carried";
+import { drawsDiagrams } from "../plugins/calls/blocks/carried";
 import {
   refused,
   type TableEdit,

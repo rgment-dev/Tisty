@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { themeCss } from "../plugins/theming";
+import { themeCss } from "../plugins/calls/interface/theming";
 import { lit } from "../ui/lit";
 import { above } from "./above";
 

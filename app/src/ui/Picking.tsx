@@ -6,7 +6,7 @@ import { fenced } from "../diagrams";
 import { t, type Word } from "../locales";
 import { spawned } from "../making";
 import { docCard, taskCard } from "../markdown";
-import { type Creating, createAsked, startedAs } from "../plugins/creating";
+import { type Creating, createAsked, startedAs } from "../plugins/calls/documents/creating";
 import Asking from "./Asking";
 import DiagramFinder from "./DiagramFinder";
 import Glyphs from "./Glyphs";

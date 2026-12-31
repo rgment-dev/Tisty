@@ -12,7 +12,7 @@ import { platform } from "tisty-platform";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { caught } from "../broke";
 import { foldsRestored, foldsWatched } from "../foldsKept";
-import { lentAnywhere } from "../plugins/lending";
+import { lentAnywhere } from "../plugins/calls/blocks/lending";
 import { pluginBlocksAgain } from "../plugins/running/blocks";
 import { unnavigated } from "../unnavigated";
 import { fitted, languaged, picturesOf, type Reaching, type Worn, wired, worn } from "./dressing";

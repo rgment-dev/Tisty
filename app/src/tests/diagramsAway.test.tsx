@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Kept } from "../api/pluginKeeping";
 import { fill, t } from "../locales";
-import { guideFiles } from "../plugins/handed";
+import { guideFiles } from "../plugins/calls/blocks/handed";
 import { setOpen } from "../plugins/kept/opened";
 import Composed from "../ui/Composed";
 import Sheet from "../ui/Sheet";

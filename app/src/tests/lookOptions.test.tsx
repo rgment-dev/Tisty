@@ -10,8 +10,8 @@ vi.mock("../featureFlags", async (real) => ({
 }));
 
 import { t } from "../locales";
+import { chooseTheme } from "../plugins/calls/interface/theming";
 import { setOpen } from "../plugins/kept/opened";
-import { chooseTheme } from "../plugins/theming";
 import LookOptions from "../ui/LookOptions";
 import { chooseLook, chooseRightBar, chooseTone, dressNow } from "../windowLook";
 

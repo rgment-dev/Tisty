@@ -7,6 +7,7 @@ vi.mock("../plugins/kept/opened", async (real) => ({
   runCommand: run,
 }));
 
+import { commandSaid } from "../plugins/calls/interface/pluginChoices";
 import {
   answeredLacking,
   dropsLacking,
@@ -15,7 +16,6 @@ import {
   tellsLacking,
 } from "../plugins/kept/lacking";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import { commandSaid } from "../plugins/pluginChoices";
 
 const board = { id: "board", name: "Board" };
 const lacks = { by: "person", permission: "tasks.write", ask: "now" } as const;

@@ -25,12 +25,12 @@ import {
 } from "../api/pluginPlaces";
 import { pluginCall } from "../api/plugins";
 import { fill, t } from "../locales";
+import { fileDrawn } from "../plugins/calls/blocks/pictured";
+import { files, PLACES_ASK } from "../plugins/calls/files/files";
 import { handOf } from "../plugins/kept/gesture";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/kept/noes";
 import { pageGone } from "../plugins/kept/placesOnce";
 import type { PlaceCard, PlaceState, PlacesChosen, PlaceUse } from "../plugins/kept/types";
-import { files, PLACES_ASK } from "../plugins/next/files";
-import { fileDrawn } from "../plugins/pictured";
 import PluginAsking from "../ui/PluginAsking";
 import PluginPlaced from "../ui/PluginPlaced";
 import { SETTLES_MS } from "../ui/settled";

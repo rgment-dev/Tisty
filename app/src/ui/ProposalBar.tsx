@@ -10,8 +10,8 @@ import {
 } from "../changeSettling";
 import { useDeskActs } from "../desk";
 import { t } from "../locales";
-import { useCardFell } from "../plugins/around";
-import { drawsProposal, useCardHere } from "../plugins/cards";
+import { useCardFell } from "../plugins/calls/interface/around";
+import { drawsProposal, useCardHere } from "../plugins/calls/interface/cards";
 import { useHosted } from "../plugins/kept/opened";
 import { saidPlainly } from "../refusal";
 import { changeTrouble } from "./AskingParts";

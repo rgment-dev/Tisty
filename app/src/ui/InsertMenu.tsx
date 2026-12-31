@@ -1,7 +1,7 @@
 import { type Asked, pressed, SLASHED, type Slashed } from "tisty-editor/edit";
 import { saidInEach, soughtBy, t, type Word } from "../locales";
-import { drawsDiagrams } from "../plugins/carried";
-import { askedAs } from "../plugins/creating";
+import { drawsDiagrams } from "../plugins/calls/blocks/carried";
+import { askedAs } from "../plugins/calls/documents/creating";
 import { blocksOf, createsOf, isDiagram } from "../plugins/kept/offered";
 import { openPlugins } from "../plugins/kept/opened";
 import type { Choice } from "./Menu";

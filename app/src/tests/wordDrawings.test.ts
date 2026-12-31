@@ -7,8 +7,8 @@ import { drawingsForWord, drawnKey, sized } from "../ui/wordDrawings";
 // Any diagram counts as one the guide brings drawn.
 vi.mock("../guide/pictured", () => ({ PICTURED: { has: () => true, draw: async () => null } }));
 // These hold what Tisty does with the diagrams of its guide, whoever is open.
-vi.mock("../plugins/handed", async (whole) => ({
-  ...(await whole<typeof import("../plugins/handed")>()),
+vi.mock("../plugins/calls/blocks/handed", async (whole) => ({
+  ...(await whole<typeof import("../plugins/calls/blocks/handed")>()),
   tistyDraws: () => true,
 }));
 

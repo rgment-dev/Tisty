@@ -3,7 +3,7 @@ import { platform } from "tisty-platform";
 import { keepClosing, keepLocale, keepTheme, type Settings, type Waking, wakeFor } from "../core";
 import { COMMUNITY_PLUGINS } from "../featureFlags";
 import { adopt, fill, spokenTongues, t } from "../locales";
-import ThemePicker from "../plugins/ThemePicker";
+import ThemePicker from "../plugins/calls/interface/ThemePicker";
 import { saidPlainly } from "../refusal";
 import { SHOWN_SIZE, sizeText, TEXT_SIZES, useTextSize } from "../textSize";
 import { QUIET, switched, tell as tellBeaver } from "./Beaver";
