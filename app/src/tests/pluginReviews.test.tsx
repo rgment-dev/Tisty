@@ -32,11 +32,12 @@ import PluginAsking from "../ui/PluginAsking";
 import { mild, strong } from "../ui/Rows";
 import { SETTLES_MS } from "../ui/settled";
 import { change } from "./agentChange";
+import { shownClash, shownYes } from "./clashShown";
 import { leaves, shownReview } from "./reviewShown";
 
 const call = vi.mocked(pluginCall);
-const DONE = { answer: "done" };
-const DECLINED = { answer: "declined" };
+const DONE = { answer: "done", things: [] };
+const DECLINED = { answer: "declined", things: [] };
 
 type Word = Parameters<typeof t>[0];
 
@@ -96,6 +97,7 @@ beforeEach(() => {
   desk.papersChanged.mockClear();
   for (const one of Object.keys(answers)) delete answers[one];
   answers.review_shown = shownReview();
+  answers.plugin_review_made = [];
   tauri.invoke.mockReset().mockImplementation((command: string) => {
     const said = answers[command];
     return said instanceof Error ? Promise.reject(said) : Promise.resolve(said ?? null);
@@ -135,6 +137,40 @@ describe("a plugin opens what waits", () => {
       expect(sent("review_take").length).toBe(word === "reviewTake" ? 1 : 0);
       expect(sent("review_leave").length).toBe(word === "agentDiscardChange" ? 1 : 0);
       expect(desk.papersChanged).toHaveBeenCalledTimes(word === "reviewTake" ? 1 : 0);
+    },
+  );
+
+  it.each(["clashKeepDoc", "clashKeepFile", "close"] as const)(
+    "opens what a mirror of its own waits for, and after %s tells nothing of the choice",
+    async (word) => {
+      render(<PluginAsking />);
+      call.mockResolvedValue({ waits: "clash", review: "o-1" });
+      answers.clash_shown = shownClash();
+      const answered = open({ review: "o-1" }, plugin({ granted: ["mirror.in"] } as never));
+
+      await press(word);
+
+      await expect(answered).resolves.toStrictEqual(DONE);
+      const kept = sent("clash_settle").map(([, args]) => args.keep);
+      const keeps = { clashKeepDoc: ["doc"], clashKeepFile: ["file"], close: [] };
+      expect(kept).toStrictEqual(keeps[word]);
+    },
+  );
+
+  it.each(["yesLet", "close"] as const)(
+    "opens what waits for a yes, and after %s tells nothing of the answer",
+    async (word) => {
+      render(<PluginAsking />);
+      call.mockResolvedValue({ waits: "clash", review: "o-1" });
+      answers.clash_shown = shownYes();
+      const answered = open({ review: "o-1" }, plugin({ granted: ["mirror.out"] } as never));
+
+      await press(word);
+
+      await expect(answered).resolves.toStrictEqual(DONE);
+      const yes = ["waiting_let", { review: "o-1", print: "print-of-it-all" }];
+      expect(sent("waiting_let")).toStrictEqual(word === "yesLet" ? [yes] : []);
+      expect(sent("clash_settle")).toStrictEqual([]);
     },
   );
 
@@ -256,6 +292,27 @@ describe("a plugin opens what waits", () => {
     const own = open({ review: "p-1" }, plugin({ together: true } as Partial<OpenPlugin>));
     await press("close");
     await expect(own).resolves.toStrictEqual(DONE);
+  }, 20_000);
+});
+
+describe("the document made in the window", () => {
+  it("is told once it is closed, and what keeps it from being told is not", async () => {
+    const made = [{ doc: "7q1f8k2a-0044" }];
+    render(<PluginAsking />);
+    proposed();
+    answers.review_shown = shownReview({ new: true, leaves: leaves() });
+    answers.plugin_review_made = made;
+    const told = open();
+    await press("close");
+    await expect(told).resolves.toStrictEqual({ answer: "done", things: made });
+    expect(sent("plugin_review_made")).toEqual([
+      ["plugin_review_made", { id: "acme", review: "p-1" }],
+    ]);
+
+    answers.plugin_review_made = new Error("gone");
+    const quiet = open();
+    await press("close");
+    await expect(quiet).resolves.toStrictEqual(DONE);
   }, 20_000);
 });
 

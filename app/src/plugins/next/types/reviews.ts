@@ -1,5 +1,5 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
-import type { MadeBy, Thing } from "./shared";
+import type { MadeBy, Outcome, Thing } from "./shared";
 
 export interface ReviewsDropArgs {
   /** Which one, as reviews.propose named it. */
@@ -16,7 +16,7 @@ export interface ReviewsListArgs {
 }
 
 export interface ReviewsOpenArgs {
-  /** Which one, as reviews.list or a write names it. */
+  /** Which one, as reviews.list, mirror.list or a write names it. */
   readonly review: string;
   /**
    * The print of the words the plugin saw waiting. When others wait there by now, it is refused and
@@ -25,6 +25,11 @@ export interface ReviewsOpenArgs {
   readonly print?: string;
   /** What to mark to begin with. Left out, nothing. */
   readonly suggest?: ReviewLeaning;
+}
+
+export interface ReviewsOutcomeArgs {
+  /** Which one, as reviews.propose named it. */
+  readonly review: string;
 }
 
 export interface ReviewsProposeArgs {
@@ -62,6 +67,11 @@ export interface ReviewCard {
   readonly at: string;
   /** Who it comes from. */
   readonly by: MadeBy;
+  /**
+   * What the document is or would be, as docs.list says it in kind. Null for one the plugin may not
+   * read.
+   */
+  readonly docKind: string | null;
   /** What waits. */
   readonly kind: ReviewKind;
   /** Whether the plugin itself proposed it, so it may take it back. */
@@ -100,3 +110,21 @@ export type ReviewLeaning =
   | "leave"
   /** Put both together. */
   | "merge";
+
+/** How opening the window ended. */
+export interface ReviewOpened {
+  /** Done once it was opened, whatever they chose there. */
+  readonly answer: Outcome;
+  /**
+   * The document made there, when it was a new one some plugin proposed and this one may read it.
+   */
+  readonly things: readonly Thing[];
+}
+
+/** How something the plugin proposed ended. */
+export interface ReviewOutcome {
+  /** Done when the person took it, declined when they left it, and waiting until they decide. */
+  readonly answer: Outcome;
+  /** The document made from it, when it proposed a new one and the plugin may read it. */
+  readonly things: readonly Thing[];
+}

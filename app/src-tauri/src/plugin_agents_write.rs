@@ -38,6 +38,10 @@ use crate::wiring::agents::{self as places, Homes, Stance};
 use crate::wiring::skill_readers;
 use crate::{Refusal, Session, held};
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_agents_mirrored.rs"]
+mod mirrored;
+
 const DOCS: &str = "docs.read";
 const OWN: &str = "tisty";
 
@@ -129,7 +133,7 @@ struct Reached {
     looked: Looked,
 }
 
-#[derive(Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Written {
     pub id: Option<String>,
     pub left: Vec<String>,
@@ -489,8 +493,14 @@ impl<'a> Desk<'a> {
         }
         let one = foreseeing::without(session, homes, &self.ledger, &mine);
         let after = one.after().clone();
-        let freed = agents_drop::freed_by(session, homes, &after, &mine);
-        let stays = agents_drop::staying(session, homes, &after, &mine, &freed);
+        let (freed, stays) = match self.ledger.went_over() {
+            true => (Vec::new(), Vec::new()),
+            false => {
+                let freed = agents_drop::freed_by(session, homes, &after, &mine);
+                let stays = agents_drop::staying(session, homes, &after, &mine, &freed);
+                (freed, stays)
+            }
+        };
         let title = Some(agent_skills::whole_called(self.session, file));
         let mut change = self.over_files(wish, title, None, one.into())?;
         for doc in &mine {
@@ -508,6 +518,8 @@ impl<'a> Desk<'a> {
                 at: target.at,
             });
         }
+        #[cfg(tisty_flag = "plugin_api_next")]
+        mirrored::told(self, &mine, &mut change)?;
         for (at, paused) in stays {
             match paused {
                 true => change.untouched.push(self.stays(&at, Left::Paused)),
@@ -990,10 +1002,18 @@ fn write(
         return Err(why);
     }
     session.reload().map_err(|_| Refused::Failed)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let was = Ledger::open(session.paths.data(), here);
     let from = Whence::default().talking(crate::plugin_docs::converses(record));
     let done = session.words_from(from, |now| done(now, record, homes, here, &shown));
     if done != Err(Refused::Failed) {
         waiting().remove(&record.id);
+    }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if let (Ok(done), Wish::Here { .. }) = (&done, &shown.wish) {
+        let choice = mirrored::Choice::between(&session, here, &was);
+        drop(session);
+        return mirrored::followed(choice, &shown, done.clone());
     }
     done
 }
@@ -1024,7 +1044,11 @@ fn done(
                 let mut all = shown.touched.iter().filter(|one| one.will.is_none());
                 all.any(|one| agents::same_file(&one.at, at))
             };
-            for (one, target) in agents_drop::freed_by(session, homes, &ledger, &shown.quits) {
+            let freed = match ledger.went_over() {
+                true => Vec::new(),
+                false => agents_drop::freed_by(session, homes, &ledger, &shown.quits),
+            };
+            for (one, target) in freed {
                 if !going(&target.at) {
                     continue;
                 }

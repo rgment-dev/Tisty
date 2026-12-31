@@ -4,15 +4,15 @@ use std::process::{Command, Stdio};
 use serde_json::json;
 use tisty_core::api::syncing::linked::printed;
 use tisty_core::api::syncing::mirror::{Act, Grant, Pause, Set, Shape, Target, Ways};
-use tisty_core::event::{DocAdd, FolderAdd, Said, Way, Whence};
+use tisty_core::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
 use tisty_core::model::FolderId;
 use tisty_core::selecting::Selection;
 use tisty_core::{Op, Paths};
-use tisty_plugin::family::testing::{Early, early};
 use ulid::Ulid;
 
 use super::*;
 use crate::housed::Housed;
+use crate::plugin_next::mirror::setting::tests::{Shows, set_by_the_person};
 use crate::plugin_placed::standing::Linux;
 
 const MACHINE: &str = "dev_here";
@@ -36,8 +36,7 @@ pub(crate) struct Room {
     folder: FolderId,
     ways: Ways,
     _away: Option<tempfile::TempDir>,
-    /// The permissions of the mirrors wait for the whole of 1.1.
-    early: Cell<Option<Early>>,
+    machine: String,
     /// How many times what is outside Tisty was looked at.
     looks: Cell<usize>,
 }
@@ -91,19 +90,39 @@ impl Room {
             folder,
             ways,
             _away: None,
-            early: Cell::new(Some(early())),
+            machine: MACHINE.to_owned(),
             looks: Cell::new(0),
         }
     }
 
     pub fn new(ways: Ways) -> Housed<Self> {
         Housed::new(|at| {
-            let away = tempfile::Builder::new().prefix("away").tempdir().unwrap();
-            let mut room = Self::at(at, away.path(), ways);
-            room._away = Some(away);
-            room.gives(&whose(), &room.out);
+            let room = Self::given_a_place(at, ways);
             room.set();
             room.agree();
+            room
+        })
+    }
+
+    fn given_a_place(at: &Path, ways: Ways) -> Self {
+        let away = tempfile::Builder::new().prefix("away").tempdir().unwrap();
+        let mut room = Self::at(at, away.path(), ways);
+        room._away = Some(away);
+        room.gives(&whose(), &room.out);
+        room
+    }
+
+    /// One whose mirror was asked for by its plugin, with `mirror.set`, and let by the person as the window does it.
+    pub fn asked(ways: Ways) -> Housed<Self> {
+        Housed::new(|at| {
+            let mut room = Self::given_a_place(at, ways);
+            room.machine = tisty_core::machine::here().unwrap();
+            let args = json!({ "mirrors": [{
+                "mirror": "notes", "way": "both", "from": { "every": { "folder": room.folder } },
+                "to": [{ "place": "notes", "path": "{title}.md" }],
+            }] });
+            let on: Shows<'_> = &|look| room.on(look);
+            set_by_the_person(&room.session, &every_way(&whose()), args, on);
             room
         })
     }
@@ -126,6 +145,7 @@ impl Room {
             elsewhere: false,
             first: false,
             born: None,
+            shaped: None,
         }
     }
 
@@ -206,7 +226,7 @@ impl Room {
     }
 
     fn book<T>(&self, how: impl FnOnce(&mut Book) -> T) -> T {
-        Book::change(&self.home(), MACHINE, how).unwrap()
+        Book::change(&self.home(), &self.machine, how).unwrap()
     }
 
     fn home(&self) -> PathBuf {
@@ -256,7 +276,11 @@ impl Room {
 
     /// As the person gives it, for all that its mirrors do.
     fn gives(&self, whose: &Whose, at: &Path) {
-        let uses: Vec<_> = needs(self.ways)
+        self.gives_for(whose, at, self.ways);
+    }
+
+    fn gives_for(&self, whose: &Whose, at: &Path, ways: Ways) {
+        let uses: Vec<_> = needs(ways)
             .map(|one| one.trim_start_matches("mirror."))
             .collect();
         let real = at.canonicalize().unwrap();
@@ -272,26 +296,27 @@ impl Room {
         places.join(format!("{}.json", whose.plugin))
     }
 
+    fn on(&self, look: Look<'_>) {
+        self.looks.set(self.looks.get() + 1);
+        let linux = Linux {
+            registered: &Vec::new,
+            running: &Vec::new,
+            inside: &|_| None,
+        };
+        let home = self.at.join("home");
+        look(&Computer::with(home, &|_| None, &|_| false, linux));
+    }
+
     pub fn ran(
         &self,
         standing: &dyn Fn(&Whose) -> Option<Installed>,
         before: &dyn Fn(&Aside, &Path) -> BTreeSet<String>,
         wrote: &dyn Fn(Stirred),
     ) -> Ran {
-        let on = |look: Look<'_>| {
-            self.looks.set(self.looks.get() + 1);
-            let linux = Linux {
-                registered: &Vec::new,
-                running: &Vec::new,
-                inside: &|_| None,
-            };
-            let home = self.at.join("home");
-            look(&Computer::with(home, &|_| None, &|_| false, linux));
-        };
         round(&Ground {
             session: &self.session,
-            machine: MACHINE,
-            on: &on,
+            machine: &self.machine,
+            on: &|look| self.on(look),
             standing,
             before,
             wrote,
@@ -450,7 +475,7 @@ fn a_permission_taken_back_stops_it_before_and_halfway() {
     let room = Room::new(BOTH);
     room.doc("# One\n\nFirst.\n");
     let fewer = || holding("one.example", &["docs.read", "mirror.out"]);
-    let told = room.round_with(&|_| Some(fewer()));
+    let told = room.round_with(&|_| Some(holding("one.example", &["docs.read"])));
     assert!(told.stood.is_empty());
     assert_eq!(whys(&told), [Why::Unagreed]);
     let seen = Cell::new(0);
@@ -466,13 +491,156 @@ fn a_permission_taken_back_stops_it_before_and_halfway() {
 }
 
 #[test]
-fn while_the_permissions_of_the_mirrors_wait_nothing_moves() {
+fn the_history_gives_who_brings_a_file_what_a_round_wrote_over() {
+    let room = Room::asked(BOTH);
+    let id = room.doc("# One\n\nFirst.\n");
+    room.goes();
+    for words in ["# One\n\nSecond.\n", "# One\n\nThird.\n"] {
+        room.types(id, words);
+        room.goes();
+    }
+    assert_eq!(room.says("One.md").unwrap(), "# One\n\nThird.\n");
+
+    let past = |permissions: &[&str], name: &str, of: serde_json::Value| {
+        let who = holding(&whose().plugin, permissions);
+        crate::plugin_next::history::tests::told(&room.session, &who, name, json!({ "of": of }))
+    };
+    let reads = ["history.read", "mirror.in", "docs.read"];
+    let of = json!({ "place": "notes", "file": "One.md" });
+    let said = past(&reads, "history.list", of.clone()).unwrap();
+    let all = said["items"].as_array().unwrap();
+    let says = |one: &serde_json::Value| {
+        let got = past(&reads, "history.get", one["of"].clone()).unwrap();
+        got["text"].as_str().unwrap().to_owned()
+    };
+    let says: Vec<_> = all.iter().map(says).collect();
+    assert_eq!(says, ["# One\n\nSecond.\n", "# One\n\nFirst.\n"]);
+
+    let blind = past(&["history.read", "mirror.in"], "history.list", of).unwrap();
+    assert_eq!(
+        blind["items"],
+        json!([]),
+        "it may read none of its documents"
+    );
+}
+
+#[test]
+fn a_folder_it_stops_seeing_halfway_is_written_no_more_though_the_document_is_seen() {
     let room = Room::new(BOTH);
-    room.doc("# One\n\nFirst.\n");
-    room.early.set(None);
-    let told = room.round();
-    assert!(told.stood.is_empty());
-    assert_eq!(whys(&told), [Why::Unagreed]);
+    let id = room.doc("# One\n\nFirst.\n");
+    let below = Ulid::generate();
+    let d = FolderAdd {
+        name: "Below".into(),
+        order: "a0".into(),
+        parent: Some(room.folder),
+        icon: None,
+        color: None,
+        computer: None,
+    };
+    let moved = Filed {
+        folder: Some(Some(below)),
+        page_of: None,
+        order: None,
+    };
+    let ops = [Op::FolderAdd { id: below, d }, Op::DocMove { id, d: moved }];
+    held(&room.session).commit_all(ops.into()).unwrap();
+    let mut less = serde_json::to_value(every_way(&whose())).unwrap();
+    for all in ["declared", "granted"] {
+        less[all][0]["reach"] = json!({ "folder": below.to_string() });
+    }
+    let less = Installed::read(less.to_string().as_bytes()).unwrap();
+    {
+        let now = held(&room.session);
+        assert!(reached(
+            &now.state,
+            &less,
+            &now.state.docs[&id],
+            "mirror.out"
+        ));
+    }
+    let seen = Cell::new(0);
+    let told = room.round_with(&|one| {
+        seen.set(seen.get() + 1);
+        Some(match seen.get() {
+            1 => every_way(one),
+            _ => less.clone(),
+        })
+    });
+    assert_eq!(acts(told), [Act::Wait(Why::Moving)]);
+    assert_eq!(room.says("One.md"), None);
+}
+
+/// Without one of its ways, taken from the plugin or from what it may do in the place.
+fn with_no(room: &Room, out: bool, in_the_place: bool) -> Vec<Act> {
+    if in_the_place {
+        let left = Ways {
+            out: !out,
+            back: out,
+        };
+        room.gives_for(&whose(), &room.out, left);
+        let told = acts(room.round());
+        room.gives(&whose(), &room.out);
+        return told;
+    }
+    let left = if out { "mirror.in" } else { "mirror.out" };
+    acts(room.round_with(&|one| Some(holding(&one.plugin, &["docs.read", left]))))
+}
+
+#[test]
+fn what_is_taken_back_stops_its_way_alone_and_nothing_is_lost_once_it_is_given_again() {
+    const BASE: &str = "# One\n\nFirst.\n\nSecond.\n";
+    const MINE: &str = "# One\n\nMine.\n\nSecond.\n";
+    const THEIRS: &str = "# One\n\nFirst.\n\nTheirs.\n";
+    const JOINED: &str = "# One\n\nMine.\n\nTheirs.\n";
+    let begun = || {
+        let room = Room::new(BOTH);
+        let id = room.doc(BASE);
+        assert_eq!(room.acts(), [Act::Write]);
+        (room, id)
+    };
+    for place in [false, true] {
+        let (room, id) = begun();
+        room.types(id, MINE);
+        assert_eq!(with_no(&room, false, place), [Act::Write], "it goes out");
+        assert_eq!(room.says("One.md").unwrap(), MINE);
+        room.writes("One.md", JOINED);
+        assert_eq!(with_no(&room, false, place), [Act::Wait(Why::NotBack)]);
+        assert_eq!(room.body(id), MINE);
+        assert_eq!(room.acts(), [Act::Bring]);
+        assert_eq!(room.body(id), JOINED);
+
+        let (room, id) = begun();
+        room.writes("One.md", THEIRS);
+        assert_eq!(with_no(&room, true, place), [Act::Bring], "it comes in");
+        assert_eq!(room.body(id), THEIRS);
+        room.types(id, JOINED);
+        assert_eq!(with_no(&room, true, place), [Act::Wait(Why::NotOut)]);
+        assert_eq!(room.says("One.md").unwrap(), THEIRS);
+        assert_eq!(room.acts(), [Act::Write]);
+        assert_eq!(room.says("One.md").unwrap(), JOINED);
+
+        for out in [false, true] {
+            let (room, id) = begun();
+            room.types(id, MINE);
+            room.writes("One.md", THEIRS);
+            assert_eq!(with_no(&room, out, place), [Act::Wait(Why::Both)]);
+            assert_eq!(room.body(id), MINE);
+            assert_eq!(room.says("One.md").unwrap(), THEIRS);
+            assert_eq!(room.acts(), [Act::Weave]);
+            assert_eq!(room.body(id), JOINED);
+            assert_eq!(room.says("One.md").unwrap(), JOINED);
+        }
+
+        let (room, id) = begun();
+        room.types(id, "# Other\n\nFirst.\n");
+        assert_eq!(with_no(&room, true, place), [Act::Wait(Why::NotOut)]);
+        assert_eq!(
+            room.says("One.md").as_deref(),
+            Some(BASE),
+            "nothing is taken away"
+        );
+        assert_eq!(room.says("Other.md"), None);
+    }
 }
 
 #[test]

@@ -5,7 +5,7 @@ use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text, Who};
 use crate::calls::things::Outcome;
 use crate::calls::things::told::{
-    BARRED, BEHIND, CHANGED, DENIED, DOC, ID, INVALID, MISSING, NEXT, NO_CLICK,
+    BARRED, BUSY, CHANGED, DENIED, DOC, FULL, ID, INVALID, MISSING, NEXT, NO_CLICK,
 };
 
 fn thing(said: serde_json::Value) -> Thing {
@@ -19,7 +19,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
     made.method::<MirrorPause>()?;
     made.method::<MirrorDrop>()?;
     made.method::<MirrorShape>()?;
-    Ok(())
+    super::aside::told::all(made)
 }
 
 impl Described for MirrorSet {
@@ -125,11 +125,13 @@ impl Described for MirrorList {
                     state: MirrorState::ChangedBoth,
                     said: "It changed here and in the file.".to_owned(),
                     may: vec![MirrorMay::Review, MirrorMay::Pause, MirrorMay::Drop],
+                    paused: vec![],
                     review: Some("r-41".to_owned()),
                     ends: vec![MirrorEnd {
                         to: thing(json!({ "place": "inbox", "file": "trip.md" })),
                         part: None,
                         state: MirrorState::ChangedBoth,
+                        stopped: None,
                         against: None,
                         rivals: vec![],
                         changed_at: Some("2027-01-10T09:30:00Z".to_owned()),
@@ -148,11 +150,13 @@ impl Described for MirrorList {
                     state: MirrorState::Unjoined,
                     said: "It is in the folder and is not joined to any document.".to_owned(),
                     may: vec![],
+                    paused: vec![],
                     review: None,
                     ends: vec![MirrorEnd {
                         to: thing(json!({ "place": "inbox", "file": "loose.md" })),
                         part: None,
                         state: MirrorState::Unjoined,
+                        stopped: None,
                         against: None,
                         rivals: vec![],
                         changed_at: Some("2027-01-10T09:30:00Z".to_owned()),
@@ -171,6 +175,7 @@ impl Described for MirrorList {
                     state: MirrorState::InStep,
                     said: "It has nothing to keep yet.".to_owned(),
                     may: vec![MirrorMay::Pause, MirrorMay::Drop],
+                    paused: vec![],
                     review: None,
                     ends: vec![],
                     new: false,
@@ -183,9 +188,9 @@ impl Described for MirrorList {
 impl Described for MirrorRun {
     const TEXT: Text = Text {
         summary: "Looks at the mirrors and brings them up to date now.",
-        description: "Tisty already does it by itself soon after something changes.",
+        description: "Tisty already does it by itself soon after something changes, and this does what it would do and nothing else: what is paused stays paused, and what waits for the person goes on waiting and is told so. It is told of the plugin's own mirrors, or of the one and the thing it names. One round at a time, and one every two seconds.",
         result: "ran",
-        refusals: &[DENIED, INVALID, MISSING, BARRED, BEHIND],
+        refusals: &[DENIED, INVALID, MISSING, BUSY, FULL],
         limits: &[],
         ..NEXT
     };
@@ -206,9 +211,17 @@ impl Described for MirrorRun {
 impl Described for MirrorPause {
     const TEXT: Text = Text {
         summary: "Pauses the plugin's mirrors on this computer, or goes on with them.",
-        description: "A whole mirror, one thing of it, one of its places, or that thing there. The person sees it in Settings, and may do the same there.",
+        description: "A whole mirror, one thing of it, one of its places, or that thing there. To go on takes back the pause of that very thing and no other: one of a part of it stays. What the person paused only they let go on, and then it answers waiting. The person sees it in Settings, and may do the same there.",
         result: "paused",
-        refusals: &[DENIED, INVALID, MISSING],
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            (
+                Refused::Unfit,
+                "It is a part of what is paused whole, so it goes on only with all of it.",
+            ),
+        ],
         limits: &[],
         ..NEXT
     };
@@ -229,10 +242,20 @@ impl Described for MirrorPause {
 
 impl Described for MirrorDrop {
     const TEXT: Text = Text {
-        summary: "Undoes a mirror, or takes away the files of one thing. They go only if the person agrees.",
+        summary: "Undoes a mirror, or takes away the files of one thing or of one place, only if the person agrees.",
         description: "What it kept in Tisty stays, and so does a file somebody changed since Tisty wrote it. With of or place, the mirror goes on for all the rest, and mirror.pause brings back what was let go.",
         result: "dropped",
-        refusals: &[DENIED, INVALID, MISSING, BARRED, CHANGED],
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            (
+                Refused::Unfit,
+                "The mirror only brings what its files say, so they are not its to take away.",
+            ),
+            CHANGED,
+            BUSY,
+        ],
         limits: &[],
         ..NEXT
     };
@@ -253,10 +276,10 @@ impl Described for MirrorDrop {
                 name: "The file of one document goes",
                 args: json!({ "mirror": "notes", "of": { "doc": DOC }, "place": "inbox", "remove": true }),
                 value: Settled {
-                    answer: Outcome::Waiting,
+                    answer: Outcome::Done,
                     things: vec![],
                     print: None,
-                    review: Some("r-41".to_owned()),
+                    review: None,
                 },
             },
         ]

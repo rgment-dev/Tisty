@@ -7,10 +7,11 @@ import type {
   HookTools,
   Lacks,
 } from "tisty-api";
+import type { WaitingShown } from "../api/clashes";
 import type { AgentChange, Drafted, DraftWhom, Line } from "../api/linkedFiles";
 import type { AccountSite } from "../api/pluginAccounts";
 import type { SiteLooked } from "../api/pluginGivenSites";
-import type { MirrorsShown } from "../api/pluginMirrors";
+import type { MirrorsShown, MirrorUndone } from "../api/pluginMirrors";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { PlaceOffer, PlacesShown } from "../api/pluginPlaces";
 import type { ScriptShown } from "../api/pluginScripts";
@@ -53,6 +54,13 @@ export interface MirrorsAsked {
   readonly shown: MirrorsShown;
 }
 
+/** What a plugin wants Tisty to keep in step no more, and the files it would take away with it. */
+export interface MirrorUndoneAsked {
+  readonly kind: "undone";
+  readonly plugin: string;
+  readonly shown: MirrorUndone;
+}
+
 /** An address a plugin wants to connect to; `look` tells where the one the person wrote leads. */
 export interface SiteAsked {
   readonly kind: "site";
@@ -92,7 +100,11 @@ export interface WriteAsked {
     | "keeps"
     | "theirs"
     | "strikes"
-    | "returns";
+    | "returns"
+    // A piece the person wrote goes out of its file, back where it was, or where a new one would go.
+    | "asides"
+    | "gives"
+    | "givesElsewhere";
   // Empty for what a document of Tisty would lose.
   readonly at: string;
   readonly title: string | null;
@@ -134,7 +146,10 @@ export interface TogetherAsked {
   readonly plugin: string;
   readonly files: readonly ({
     readonly ticket: string;
-    readonly does: Exclude<WriteAsked["does"], "keeps" | "theirs" | "strikes" | "returns">;
+    readonly does: Exclude<
+      WriteAsked["does"],
+      "keeps" | "theirs" | "strikes" | "returns" | "asides" | "gives" | "givesElsewhere"
+    >;
   } & Omit<WriteAsked, "kind" | "plugin" | "does">)[];
 }
 
@@ -247,6 +262,14 @@ export interface DraftAsked {
   settle(whom: DraftWhom | null): Promise<void>;
 }
 
+/** What a mirror keeps waiting: which of two stays, or a yes. */
+export interface ClashAsked {
+  readonly kind: "clash";
+  readonly plugin: string;
+  readonly clash: WaitingShown;
+  readonly leaning: ReviewLeaning | null;
+}
+
 /** What a plugin proposed, for the person to take or leave. */
 export interface ReviewAsked {
   readonly kind: "review";
@@ -297,6 +320,7 @@ export type Asked = AskedBy &
     | TargetsAsked
     | PlacesAsked
     | MirrorsAsked
+    | MirrorUndoneAsked
     | SiteAsked
     | AccountAsked
     | WriteAsked
@@ -310,6 +334,7 @@ export type Asked = AskedBy &
     | DraftAsked
     | ChangeAsked
     | ReviewAsked
+    | ClashAsked
     | ImportAsked
     | SyncAsked
   );

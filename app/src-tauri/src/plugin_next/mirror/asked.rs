@@ -34,6 +34,7 @@ pub fn union_of(asked: MirrorAsked, finds: Finds<'_>) -> Result<Union, Fault> {
         elsewhere: asked.elsewhere.0.unwrap_or_default(),
         first: asked.first.0.unwrap_or_default(),
         born: asked.born.0.map(born),
+        shaped: None,
     };
     match union.fits() {
         Ok(()) => Ok(union),
@@ -130,9 +131,10 @@ pub fn unset(why: &Unset) -> Fault {
         Unset::TooMany => Fault::invalid("mirrors"),
         Unset::Everything | Unset::Head | Unset::Part(_) => Fault::invalid("from"),
         Unset::Targets => Fault::invalid("to"),
-        Unset::Endings => Fault::invalid("head"),
+        Unset::Endings | Unset::Declares => Fault::invalid("head"),
         Unset::Piece(_) | Unset::Alone => Fault::invalid("part"),
         Unset::NoWay => Fault::invalid("way"),
+        Unset::Shaped => Fault::invalid("shaped"),
         Unset::Born => Fault::invalid("born"),
         Unset::At(_) => Fault::invalid("path"),
         Unset::Kept(plugin_data::Refused::TooBig) => Refused::TooBig.into(),

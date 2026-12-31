@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import ClashNotice from "./ClashNotice";
 import ProposalBar from "./ProposalBar";
 import ReviewNotice from "./ReviewNotice";
 import { type CardProps, type Page, settledOn } from "./useProposal";
@@ -35,6 +36,15 @@ export default function WaitingHere({ doc, card, carded, went, page, style }: Pr
           onTaken={async () => {
             await page.reread(doc);
           }}
+          onError={page.onError}
+        />
+      )}
+      {doc && (
+        <ClashNotice
+          key={`torn ${doc}`}
+          doc={doc}
+          style={style}
+          onSettle={() => settledOn(page)}
           onError={page.onError}
         />
       )}

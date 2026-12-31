@@ -47,6 +47,17 @@ describe("the mirrors of the plugins that stopped", () => {
     expect(told.textContent).toContain(t("pluginMirrorsUnready"));
   });
 
+  it("tells in the page of one plugin only what stops its own", async () => {
+    ipc.stuck = { why: "unready", plugins: ["one.example", "two.example"] };
+    const { unmount } = render(<PluginMirrorsStuck of="two.example" />);
+    const told = await screen.findByRole("status");
+    expect(told.textContent).toContain(fill("pluginMirrorsStuckOf", "two.example"));
+    unmount();
+    render(<PluginMirrorsStuck of="other.example" />);
+    await act(async () => {});
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("goes once they go on again, with nobody opening the page again", async () => {
     ipc.stuck = { why: "unread" };
     const { unmount } = render(<PluginMirrorsStuck />);

@@ -324,8 +324,10 @@ impl World {
             cache: None,
             computer: &self.me(),
             reaches: &|_, kept, _| in_agents(&self.state, kept),
+            sees: &|_, _, _| true,
             places: &places,
             lets: &|_, _, _, _| Ok(()),
+            runs: &|_| false,
         };
         due(&here, book)
     }

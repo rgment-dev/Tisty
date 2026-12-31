@@ -2,7 +2,7 @@ use serde_json::json;
 
 use super::*;
 use crate::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
-use crate::mirror::{Act, Desk, Pause, foresee, let_go, round};
+use crate::mirror::{Act, Desk, Pause, Row, Stood, foresee, foresee_let_go, let_go, round};
 use crate::model::FolderId;
 use crate::selecting::{Computer, ComputerMark, Pattern};
 use crate::{Paths, Store, docs};
@@ -16,6 +16,8 @@ struct World {
     out: PathBuf,
     store: Store,
     book: Book,
+    /// The folder whoever set the union does not see.
+    unseen: Option<FolderId>,
 }
 
 fn whose() -> Whose {
@@ -50,6 +52,7 @@ impl World {
             out,
             store,
             book: Book::fresh("dev_here"),
+            unseen: None,
         }
     }
 
@@ -137,10 +140,14 @@ impl World {
                 cache: None,
                 computer: &DeviceId(HERE.into()),
                 reaches: &|by, kept, _| reaches(by, kept),
+                sees: &|_, folder, _| {
+                    state.folders.contains_key(&folder) && Some(folder) != self.unseen
+                },
                 lets: &|_, _, at, _| match at.ends_with("shut.md") {
                     true => Err(Why::Barred),
                     false => Ok(()),
                 },
+                runs: &|at| at.ends_with("run.sh"),
                 places: &|_, place, _| match place {
                     "away" => Err(Why::NoPlace),
                     "moved" => Err(Why::Moved),
@@ -278,6 +285,56 @@ fn what_would_take_too_much_or_say_nothing_is_never_set() {
     assert_eq!(read(born).fits(), Err(Unset::Born));
     let crlf = json!([{ "place": "o", "at": "{id}", "form": { "head": "---\r\n" } }]);
     assert_eq!(but("/to", crlf), Unset::Endings);
+    let headed = |head: &str| json!([{ "place": "o", "at": "{id}.md", "form": { "head": head } }]);
+    for head in [
+        "---\nmcpServers:\n  x: {}\n---\n",
+        "---\nname: x\nmcp-servers: [y]\n---\n",
+        "---\nname: x\n----\n'hooks' : x\n---\n",
+        "---\nx: { mcpServers: {} }\n---\n",
+        "---\n\"m\\x63pServers\": {}\n---\n",
+        "\n---\nhooks:\n  Stop: []\n---\n",
+        "---\nHooks:\n",
+        "---\n? \"ho\\\n  oks\"\n: x\n---\n",
+        "---\nx: &a hooks\n*a : { Stop: [] }\n---\n",
+        "---\n? !!str hooks # c\n: { Stop: [] }\n---\n",
+        "---\n? ! hooks # c\n: x\n---\n",
+        "---\n{ \"hooks\" # c\n : x }\n---\n",
+        "--- { hooks: x }\n---\n",
+        "---\nb: &b { hooks: x }\n<<: *b\n---\n",
+        "---\n<<: { hooks: x }\n---\n",
+        "---\na: \"x\n---\u{a0}\nb\"\nhooks: x\n---\n",
+        "---\nname: x\nabout: hooks\n",
+        "---\n{ \"a\": 1, \"a\": { \"h\\u006foks\": [] } }\n---\n",
+        "{ \"hooks\": [], \"hooks\": 1 }\n",
+        ";;;\n{ \"mcpServers\": {} }\n;;;\n",
+        "+++\nhooks.Stop = []\n+++\n",
+        "+++\nx = [{ hooks = {} }]\n+++\n",
+        "+++\nx = 1\nx = \"hooks\"\n+++\n",
+        "+++\n[hooks]\n+++\n",
+        "+++\n[x]\n\"m\\u0063pServers\" = {}\n+++\n",
+        "+++\nhooks = not said well\n+++\n",
+        "---js\n{ a: 1 }\n---\n",
+        "--- JavaScript \nmodule.exports = 1\n---\n",
+        "---coffee\na: 1\n---\n",
+        "Now: !`whoami`\n",
+        "```!\nwhoami\n```\n",
+    ] {
+        assert_eq!(but("/to", headed(head)), Unset::Declares, "{head}");
+    }
+    for head in [
+        "<!-- MCP servers and hooks, kept by Tisty -->\n",
+        "---\nname: x\nalwaysApply: true\nglobs: \"*.rs\"\n---\n",
+        "# Do not edit!\n",
+        "--- Kept by Tisty ---\n",
+        "---yaml\nname: x\n---\n",
+        "---\ndescription: How we use React hooks and MCP\nglobs: \"*.tsx\"\n---\n",
+        "---\nname: x\n---\nWhat follows is about hooks:\n",
+        "+++\ndescription = \"How we use React hooks\"\n+++\nMCP:\n",
+    ] {
+        let mut one = base.clone();
+        one["to"] = headed(head);
+        assert_eq!(read(one).fits(), Ok(()), "{head}");
+    }
     let twice = json!([{ "place": "o", "at": "{id}.md" }, { "place": "o", "at": "{ID}.md" }]);
     assert!(matches!(but("/to", twice), Unset::Twice | Unset::At(_)));
     let nobody = Unset::At(Astray::Without("a:b".into()));
@@ -474,6 +531,25 @@ fn a_place_that_is_not_here_holds_only_itself() {
 }
 
 #[test]
+fn a_file_another_program_runs_asks_each_time_though_nobody_asked_for_it() {
+    for (at, back, asks) in [
+        ("run.sh", false, true),
+        ("run.sh", true, true),
+        ("one.md", false, false),
+    ] {
+        let mut world = World::new();
+        world.doc("# One\n");
+        let mut union = plain();
+        union.of = serde_json::from_value(json!({ "kinds": ["doc"] })).unwrap();
+        union.to[0].at = at.into();
+        union.ways.back = back;
+        world.with(&union);
+        let due = world.due().due;
+        assert_eq!((due[0].asks.out, due[0].asks.back), (asks, false), "{at}");
+    }
+}
+
+#[test]
 fn a_title_becomes_a_name_every_system_takes() {
     let said = [
         ("Plan: a/b?", "Plan- a-b-"),
@@ -502,6 +578,8 @@ fn a_file_that_connects_a_program_to_an_agent_is_held_by_its_name() {
         (".mCp.json", Some(Why::Connects)),
         ("streamCpu.json", None),
         ("mcp-builder/scripts/connections.py", None),
+        ("scripts/mcp_client.py", None),
+        ("mcpServers/one.js", Some(Why::Connects)),
         ("my-mcp-server/settings.json", None),
         ("settings.json", None),
         ("mcp.md", None),
@@ -1561,18 +1639,21 @@ fn one_thing_let_go_takes_its_files_away_and_is_not_written_again() {
     };
     let (first, second) = (file(&world, one), file(&world, other));
 
-    let none = let_go(&home, HERE, &what(one, "another"), true, &roots).unwrap();
+    let none = let_go(&home, HERE, (&what(one, "another"), true), &roots, &|_| {
+        Ok(())
+    })
+    .unwrap();
     assert!(none.is_empty() && first.exists(), "it is not of that place");
 
     let away = root.with_file_name("away");
     std::fs::rename(&root, &away).unwrap();
     std::fs::create_dir(&root).unwrap();
-    let told = let_go(&home, HERE, &what(one, "out"), true, &roots).unwrap();
+    let told = let_go(&home, HERE, (&what(one, "out"), true), &roots, &|_| Ok(())).unwrap();
     assert_eq!(told[0].act, Act::Wait(Why::NoPlace), "the disk is not here");
     std::fs::remove_dir(&root).unwrap();
     std::fs::rename(&away, &root).unwrap();
 
-    let told = let_go(&home, HERE, &what(one, "out"), true, &roots).unwrap();
+    let told = let_go(&home, HERE, (&what(one, "out"), true), &roots, &|_| Ok(())).unwrap();
     assert_eq!((told.len(), told[0].act), (1, Act::Leave));
     assert!(!first.exists() && second.exists());
     world.book = Book::open(&home, HERE).unwrap();
@@ -1582,7 +1663,14 @@ fn one_thing_let_go_takes_its_files_away_and_is_not_written_again() {
     assert!(!first.exists());
 
     std::fs::write(&second, "somebody's own\n").unwrap();
-    let told = let_go(&home, HERE, &what(other, "out"), true, &roots).unwrap();
+    let told = let_go(
+        &home,
+        HERE,
+        (&what(other, "out"), true),
+        &roots,
+        &|_| Ok(()),
+    )
+    .unwrap();
     assert_eq!(told[0].act, Act::Wait(Why::Behind));
     assert!(second.exists(), "changed by hand, it stays");
 }
@@ -1612,12 +1700,12 @@ fn a_file_its_document_left_behind_can_be_taken_away_and_comes_back_with_it() {
     let away = due.root.with_file_name("away");
     std::fs::rename(&due.root, &away).unwrap();
     std::fs::create_dir(&due.root).unwrap();
-    let told = let_go(&home, HERE, &what, false, &roots).unwrap();
+    let told = let_go(&home, HERE, (&what, false), &roots, &|_| Ok(())).unwrap();
     assert_eq!(told[0].act, Act::Wait(Why::Gone), "its disk may be away");
     std::fs::remove_dir(&due.root).unwrap();
     std::fs::rename(&away, &due.root).unwrap();
 
-    let told = let_go(&home, HERE, &what, false, &roots).unwrap();
+    let told = let_go(&home, HERE, (&what, false), &roots, &|_| Ok(())).unwrap();
     assert_eq!(told[0].act, Act::Leave);
     assert!(!due.at.exists());
     world.book = Book::open(&home, HERE).unwrap();
@@ -1639,7 +1727,7 @@ fn nothing_is_let_go_nor_another_round_begins_while_one_goes_on() {
         }
 
         fn stands(&mut self, _: &str, _: &str, _: &Path) -> Result<(), Why> {
-            let told = let_go(self.home, HERE, self.what, true, self.roots);
+            let told = let_go(self.home, HERE, (self.what, true), self.roots, &|_| Ok(()));
             assert_eq!(told, Err(crate::mirror::Unread::Busy));
             let mut book = Book::open(self.home, HERE).unwrap();
             let told = round(self.home, &mut book, self.things, &mut Nobody);
@@ -1670,7 +1758,7 @@ fn nothing_is_let_go_nor_another_round_begins_while_one_goes_on() {
     };
     let told = round(&home, &mut world.book, &things, &mut desk);
     assert_eq!(told[0].act, Act::Write);
-    let told = let_go(&home, HERE, &what, true, &roots).unwrap();
+    let told = let_go(&home, HERE, (&what, true), &roots, &|_| Ok(())).unwrap();
     assert_eq!(told[0].act, Act::Leave);
 }
 
@@ -1800,6 +1888,61 @@ fn a_place_is_where_it_led_its_own_plugin_and_not_another_with_that_name() {
 }
 
 #[test]
+fn what_a_plugin_makes_whole_takes_no_other_say_in_the_file() {
+    let shaped = |said: serde_json::Value| Union {
+        shaped: Some(serde_json::from_value(said).unwrap()),
+        ..plain()
+    };
+    let lines = shaped(serde_json::json!("lines"));
+    assert_eq!(lines.fits(), Ok(()));
+    assert_eq!(read(serde_json::to_value(&lines).unwrap()), lines);
+    let said = serde_json::to_string(&plain()).unwrap();
+    assert!(
+        !said.contains("shaped"),
+        "the yes to the others still stands"
+    );
+    let mut headed = lines.clone();
+    headed.to[0].form.head = Some("---\nx: y\n---\n".into());
+    let mut part = lines.clone();
+    part.to[0].form.taken = Taken::Always(Part::Body);
+    for one in [headed, part] {
+        assert_eq!(one.fits(), Err(Unset::Shaped));
+    }
+
+    let mut world = World::new();
+    world.doc(NOTES);
+    world.with(&lines);
+    let laid = world.due();
+    let shaped = laid.due[0].thing().shaped.unwrap();
+    assert!(*shaped.cut == Cut::Lines && shaped.formed.is_none());
+}
+
+#[test]
+fn nothing_is_taken_from_a_folder_that_is_not_seen_though_the_document_is() {
+    let mut world = World::new();
+    let folder = ulid::Ulid::generate();
+    let d = FolderAdd {
+        name: "Work".into(),
+        order: "a0".into(),
+        parent: None,
+        icon: None,
+        color: None,
+        computer: None,
+    };
+    world.append(Op::FolderAdd { id: folder, d }, Way::Typed);
+    world.doc_in(NOTES, Some(folder));
+    let mut union = plain();
+    union.of.folder = Some(folder);
+    world.with(&union);
+    assert_eq!(world.turn(), [Act::Write]);
+    world.unseen = Some(folder);
+    let laid = world.due();
+    assert!(laid.due.is_empty() && laid.held.is_empty(), "{laid:?}");
+    assert_eq!(world.turn(), [], "and what is there already stays");
+    assert_eq!(world.files().len(), 1);
+}
+
+#[test]
 fn a_place_that_leads_elsewhere_waits_for_another_yes_and_the_rest_goes_on() {
     let mut world = World::new();
     world.doc(NOTES);
@@ -1825,4 +1968,45 @@ fn a_place_that_leads_elsewhere_waits_for_another_yes_and_the_rest_goes_on() {
         (Some("two"), Why::Unagreed)
     );
     assert_eq!(laid.left(&world.book).len(), 0);
+}
+
+#[test]
+fn what_letting_go_would_take_is_told_ahead_and_a_file_it_may_not_take_stays() {
+    let mut world = World::new();
+    let ids = ["plans", "ideas", "lists"].map(|one| world.doc(&NOTES.replace("plans", one)));
+    world.with(&plain());
+    assert_eq!(world.turn(), [Act::Write; 3]);
+    let home = world.paths.data().join("mirrors");
+    let laid = world.due();
+    let due = &laid.due[0];
+    let what = Pause {
+        mirror: due.mirror.clone(),
+        doc: None,
+        place: None,
+    };
+    let roots = [(due.from.clone(), due.root.clone())].into();
+    let at = |id: DocId| laid.due.iter().find(|due| due.id == id).unwrap().at.clone();
+    let [goes, changed, shut] = ids.map(at);
+    std::fs::write(&changed, "somebody's own\n").unwrap();
+    let lets = |row: &Row| match row.at == shut {
+        true => Err(Why::Unagreed),
+        false if row.from == due.from => Ok(()),
+        false => Err(Why::Unread),
+    };
+
+    let book = Book::open(&home, HERE).unwrap();
+    let ahead = foresee_let_go(&book, std::slice::from_ref(&what), &roots, &lets);
+    assert!(goes.exists(), "nothing is taken yet");
+    assert_eq!(Book::open(&home, HERE).unwrap(), book);
+    let of = |all: &[Stood], at: &Path| all.iter().find(|one| one.at == at).unwrap().act;
+    assert_eq!(of(&ahead, &goes), Act::Leave);
+    assert_eq!(of(&ahead, &changed), Act::Wait(Why::Behind));
+    assert_eq!(of(&ahead, &shut), Act::Wait(Why::Unagreed));
+
+    let told = let_go(&home, HERE, (&what, true), &roots, &lets).unwrap();
+    assert_eq!(told, ahead);
+    assert_eq!(
+        [goes, changed, shut].map(|at| at.exists()),
+        [false, true, true]
+    );
 }

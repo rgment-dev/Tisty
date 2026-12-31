@@ -164,11 +164,15 @@ fn what_was_told_as_not_saved_is_not_given_at_the_next_start() {
     let mut more = record.clone();
     more.granted.push(grant("tasks.close", Reach::Everything));
 
-    let at = records_at(cache).join(format!("{}.json", record.id));
+    // Another file takes its place: one system keeps it from that by the file, and another by its folder.
+    let folder = records_at(cache);
+    let at = folder.join(format!("{}.json", record.id));
     let sealed = |on: bool| {
-        let mut access = std::fs::metadata(&at).unwrap().permissions();
-        access.set_readonly(on);
-        std::fs::set_permissions(&at, access).unwrap();
+        for one in [&at, &folder] {
+            let mut access = std::fs::metadata(one).unwrap().permissions();
+            access.set_readonly(on);
+            std::fs::set_permissions(one, access).unwrap();
+        }
     };
     sealed(true);
     assert!(recorded(cache, more).is_err());

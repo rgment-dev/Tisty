@@ -18,7 +18,13 @@ export interface Asking<T> {
 }
 
 // Questions about one change: once it can no longer be done, there is nothing left to say yes to.
-const ONE_CHANGE: readonly Question["asked"]["kind"][] = ["write", "agents", "change", "mirrors"];
+const ONE_CHANGE: readonly Question["asked"]["kind"][] = [
+  "write",
+  "agents",
+  "change",
+  "mirrors",
+  "undone",
+];
 
 /** Why what the person said of a change was not done, or the part of it that was not. */
 export const changeTrouble = (problem: unknown): string =>

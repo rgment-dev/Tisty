@@ -7,7 +7,7 @@ use serde::Deserialize;
 use url::Url;
 
 use crate::Refusal;
-use crate::manifest::{Reach, host_well_formed};
+use crate::manifest::{Reach, at_home, host_well_formed};
 use crate::permission::Rule;
 use crate::record::{Grant, Installed};
 
@@ -66,6 +66,12 @@ impl Service {
             && asked.hosts.iter().all(|one| self.hosts.contains(one))
     }
 
+    fn names(&self) -> impl Iterator<Item = &str> {
+        let addresses = [&self.sign_in_at, &self.key_from];
+        let named = addresses.into_iter().filter_map(|one| one.host_str());
+        named.chain(self.hosts.iter().map(String::as_str))
+    }
+
     // An address never holds a blank, nor does a host.
     fn line(&self) -> String {
         format!(
@@ -103,6 +109,13 @@ pub(crate) fn reach(rule: &'static Rule, said: &[SaidService]) -> Result<Reach, 
     Ok(Reach::Hosts(lines.into_iter().collect()))
 }
 
+/// Every host those lines name: where the person signs in, where the key comes from and where it goes.
+pub(crate) fn hosts(lines: &[String]) -> Vec<String> {
+    let all = lines.iter().filter_map(|line| Service::read(line));
+    all.flat_map(|one| one.names().map(str::to_owned).collect::<Vec<_>>())
+        .collect()
+}
+
 /// Service by service, so the key of one never goes to what was given for another.
 pub(crate) fn covered(mine: &[String], asked: &[String]) -> bool {
     let read = |lines: &[String]| -> Option<Vec<Service>> {
@@ -131,7 +144,9 @@ fn among<'a>(grants: impl Iterator<Item = &'a Grant>) -> Vec<Service> {
 /// Those the person gave it and still holds.
 pub fn given(record: &Installed) -> Vec<Service> {
     let held = record.granted.iter();
-    among(held.filter(|one| record.within_ceiling(one)))
+    let mut all = among(held.filter(|one| record.within_ceiling(one)));
+    all.retain(|one| !one.names().any(at_home));
+    all
 }
 
 pub fn declared(record: &Installed) -> Vec<Service> {

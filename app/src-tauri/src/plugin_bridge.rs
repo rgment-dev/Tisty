@@ -57,6 +57,9 @@ mod fields;
 #[path = "plugin_bridge_files.rs"]
 pub mod files;
 #[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_folders.rs"]
+pub mod folders;
+#[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_hidden.rs"]
 pub mod hidden;
 #[path = "plugin_bridge_lacks.rs"]
@@ -1284,7 +1287,7 @@ pub(crate) fn answered(
     let apart = plugin_letting::asked_apart(&session, record, method);
     let apart = apart.map_err(|why| ended(why.into()))?;
     if method == Method::NetworkFetch {
-        return net::call(app, record, args, &stopped).map_err(ended);
+        return net::call(app, label, record, args, &stopped).map_err(ended);
     }
     if notices::answers(method) {
         return notices::call(app, record, args, &stopped).map_err(ended);

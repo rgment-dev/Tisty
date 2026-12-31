@@ -9,7 +9,7 @@ use tisty_core::State;
 use tisty_core::api::documents::docs;
 use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{
-    self, Act, Book, Desk, Due, Held, Laid, Stood, Union, Unread, Why, unsigned,
+    self, Act, Book, Desk, Due, Held, Laid, Stood, Union, Unread, Ways, Why, unsigned,
 };
 use tisty_core::event::Whose;
 use tisty_core::model::{DocId, Kept};
@@ -17,7 +17,7 @@ use tisty_plugin::record::Installed;
 
 use super::bringing::brought;
 use crate::plugin_next::mirror::here::{Ground as Judge, named};
-use crate::plugin_next::mirror::{needs, reached};
+use crate::plugin_next::mirror::{folder_seen, needs, reached};
 use crate::plugin_placed::standing::Here as Computer;
 use crate::session::{Aside, Reads};
 use crate::viewing::Stirred;
@@ -157,10 +157,17 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         .iter()
         .map(|one| (one.from.to_owned(), one.root.to_owned()))
         .collect();
+    let ways = (things.iter())
+        .map(|one| {
+            let named = (one.from.to_owned(), one.doc.to_owned(), one.at.clone());
+            (named, one.ways)
+        })
+        .collect();
     let mut table = Table {
         ground,
         owners: &owners,
         roots,
+        ways,
         last: None,
     };
     let stood = mirror::round(&home, &mut book, &things, &mut table);
@@ -180,13 +187,23 @@ pub fn round(ground: &Ground<'_>) -> Ran {
     })
 }
 
+/// When the file was last written: one that waits is told again each time somebody writes in it.
+fn written(at: &Path) -> Option<std::time::SystemTime> {
+    std::fs::metadata(at).and_then(|one| one.modified()).ok()
+}
+
 fn waiting(owners: &Owners, laid: &Laid, stood: &[Stood]) -> Waits {
     let mut all: Waits = (owners.values())
         .map(|one| (one.whose.plugin.clone(), BTreeSet::new()))
         .collect();
     let files = laid.due.iter().zip(stood).filter_map(|(due, one)| {
         let waits = matches!(one.act, Act::Wait(_));
-        waits.then(|| (&due.mirror, format!("{}{one:?}", due.from())))
+        waits.then(|| {
+            (
+                &due.mirror,
+                format!("{}{one:?}{:?}", due.from(), written(&one.at)),
+            )
+        })
     });
     let held = laid
         .held
@@ -245,13 +262,25 @@ struct Table<'a> {
     owners: &'a Owners,
     /// Where each place led when the round began.
     roots: BTreeMap<String, PathBuf>,
+    /// Which ways each document could go with its file when the round began. One that lost any since waits for the next.
+    ways: BTreeMap<(String, String, PathBuf), Ways>,
     /// The mirror and place last let go on, and the file: the words that come right after are through it.
     last: Option<(String, PathBuf)>,
 }
 
 impl Table<'_> {
+    /// One that is not among them was left behind, and it is only taken away.
+    fn ways(&self, from: &str, doc: &str, at: &Path) -> Ways {
+        let named = (from.to_owned(), doc.to_owned(), at.to_owned());
+        let known = self.ways.get(&named);
+        known.copied().unwrap_or(Ways {
+            out: true,
+            back: false,
+        })
+    }
+
     /// The plugin that keeps this file, once all that let it be laid still holds.
-    fn record(&self, from: &str, at: &Path) -> Result<(&Owner, Installed), Why> {
+    fn record(&self, from: &str, at: &Path, ways: Ways) -> Result<Installed, Why> {
         let (by, key, place) = unsigned(from).ok_or(Why::Unread)?;
         let record = (self.ground.standing)(&by).ok_or(Why::Off)?;
         // Another Tisty may have written since, and what it cannot read now it goes by as it was.
@@ -267,26 +296,32 @@ impl Table<'_> {
         let stands = self.ground.looks(|on| {
             let places = BTreeSet::from([(by.clone(), place.to_owned())]);
             let judge = Judge::of(on, seen.paths(), std::slice::from_ref(&record), places);
-            judge.stands(seen.state(), from, at)?;
+            judge.stands(seen.state(), from, at, ways)?;
             match judge.root(&by, place).as_ref() == self.roots.get(from) {
                 true => Ok(()),
                 false => Err(Why::Moved),
             }
         });
         stands.unwrap_or(Err(Why::Failed))?;
-        Ok((owner, record))
+        let folder = owner.union.of.folder;
+        let sees = |one: &str| folder.is_none_or(|id| folder_seen(seen.state(), &record, id, one));
+        if !needs(ways).all(sees) {
+            return Err(Why::Moving);
+        }
+        Ok(record)
     }
 }
 
 impl Desk for Table<'_> {
     fn stands(&mut self, from: &str, doc: &str, at: &Path) -> Result<(), Why> {
         self.last = None;
-        let (owner, record) = self.record(from, at)?;
+        let ways = self.ways(from, doc, at);
+        let record = self.record(from, at, ways)?;
         let state = held(self.ground.session).state.clone();
         let kept = (doc.parse::<DocId>().ok()).and_then(|id| state.docs.get(&id));
         let still = |kept: &Kept| {
-            let mut all = needs(owner.union.ways);
-            !state.held_away(kept) && all.all(|one| reached(&state, &record, kept, one))
+            let may = |one: &str| reached(&state, &record, kept, one);
+            !state.held_away(kept) && needs(ways).all(may)
         };
         if !kept.is_some_and(still) {
             return Err(Why::Moving);
@@ -295,9 +330,15 @@ impl Desk for Table<'_> {
         Ok(())
     }
 
+    fn named(&self, doc: &str) -> Option<String> {
+        let id = doc.parse::<DocId>().ok()?;
+        let now = held(self.ground.session);
+        now.state.docs.get(&id).map(|kept| kept.file.clone())
+    }
+
     fn bring(&mut self, doc: &str, was: &str, words: &str) -> Result<(), Why> {
         let (from, at) = self.last.take().ok_or(Why::Failed)?;
-        let (_, record) = self.record(&from, &at)?;
+        let record = self.record(&from, &at, self.ways(&from, doc, &at))?;
         let id = doc.parse::<DocId>().map_err(|_| Why::Failed)?;
         let will = docs::settled(words);
         let stirred = brought(self.ground.session, &record, id, &from, was, &will)?;

@@ -31,8 +31,22 @@ const LEADS: &[&str] = &[
     "target",
 ];
 /// What a page brings by itself as it opens.
-const BRINGS: &[&str] = &["src", "srcset", "poster", "background"];
+const BRINGS: &[&str] = &["src", "poster", "background"];
+/// Several, one for each size. A page may ask for one before it knows that it may not.
+const BRINGS_SEVERAL: &[&str] = &["srcset", "imagesrcset"];
 const BRINGS_BY_LINK: &[&str] = &["image", "feimage", "use"];
+/// What a page only says of itself with a link. A browser may ask ahead for the next page and the one before.
+const TELLS: &[&str] = &[
+    "canonical",
+    "alternate",
+    "author",
+    "license",
+    "help",
+    "bookmark",
+    "tag",
+    "me",
+];
+const SHOWN: &[&str] = &["http://www.w3.org/1999/xhtml", "http://www.w3.org/2000/svg"];
 const SCHEMES: &[&str] = &["javascript:", "vbscript:"];
 const REACHES_AHEAD: &[&str] = &["fetch", "connect", "load", "render", "import"];
 /// How many times over a text is read before it is taken for one made to keep its reader busy.
@@ -71,15 +85,27 @@ impl<'a> Tag<'a> {
     fn brings(&self) -> Option<Cow<'a, str>> {
         let by_link = BRINGS_BY_LINK.iter().any(|one| self.is(one))
             || (self.is("link") && self.says("rel", &["stylesheet", "icon"]));
-        let mut all = self.attributes.iter().filter(|(name, _)| {
-            BRINGS.iter().any(|one| name.eq_ignore_ascii_case(one))
-                || (by_link && name.eq_ignore_ascii_case("href"))
-        });
-        all.find_map(|(_, value)| {
+        let named = |name: &str, all: &[&str]| all.iter().any(|one| name.eq_ignore_ascii_case(one));
+        self.attributes.iter().find_map(|(name, value)| {
             let value = decoded(value);
             let to = value.trim();
-            let inside = to.is_empty() || to.starts_with('#') || starts(to.as_bytes(), "data:");
+            let inside = if named(name, BRINGS_SEVERAL) {
+                are_inside(to)
+            } else if named(name, BRINGS) || (by_link && named(name, &["href"])) {
+                is_inside(to)
+            } else if self.is("link") && named(name, &["href"]) {
+                self.only_tells() || is_inside(to) || is_near(to)
+            } else {
+                true
+            };
             (!inside).then(|| Cow::Owned(to.to_owned()))
+        })
+    }
+
+    fn only_tells(&self) -> bool {
+        self.said("rel").is_some_and(|rel| {
+            let rel = rel.to_ascii_lowercase();
+            !rel.trim().is_empty() && rel.split_whitespace().all(|one| TELLS.contains(&one))
         })
     }
 
@@ -123,6 +149,76 @@ pub(super) fn brings(text: &str) -> Option<String> {
         brought.is_some()
     });
     brought
+}
+
+fn is_inside(to: &str) -> bool {
+    to.is_empty() || to.starts_with('#') || starts(to.as_bytes(), "data:")
+}
+
+/// Whether each address of a list by size is inside: what is not the size of one has to be one.
+fn are_inside(all: &str) -> bool {
+    all.split_whitespace()
+        .map(|one| one.trim_start_matches(','))
+        .all(|one| is_a_size(one.trim_end_matches(',')) || starts(one.as_bytes(), "data:"))
+}
+
+fn is_a_size(said: &str) -> bool {
+    said.is_empty()
+        || said
+            .strip_suffix(['w', 'x', 'h'])
+            .is_some_and(|one| one.parse::<f64>().is_ok())
+}
+
+/// Whether an address says no other place than where the page is. One with a letter by a name not known here is not told.
+fn is_near(to: &str) -> bool {
+    const HERE: &str = "here.invalid";
+    let Ok(base) = url::Url::parse(&format!("https://{HERE}/")) else {
+        return false;
+    };
+    let plain: String = to.chars().filter(|one| !one.is_control()).collect();
+    !plain.contains('&')
+        && url::Url::parse(&plain) == Err(url::ParseError::RelativeUrlWithoutBase)
+        && base
+            .join(&plain)
+            .is_ok_and(|one| one.host_str() == Some(HERE))
+}
+
+/// Whether a page or a style says that its letters are not the ones Tisty reads it with.
+pub(super) fn is_in_other_letters(text: &str) -> bool {
+    let known = |said: &str| {
+        let said = said.trim_matches(|one: char| one.is_whitespace() || "\"'=;".contains(one));
+        said.get(..5)
+            .is_some_and(|one| one.eq_ignore_ascii_case("utf-8"))
+            || said.eq_ignore_ascii_case("utf8")
+    };
+    let other = |said: &str| {
+        let said = said.to_ascii_lowercase();
+        said.split_once("charset")
+            .is_some_and(|(_, rest)| !known(rest))
+    };
+    let begins = text.trim_start_matches('\u{feff}');
+    if starts(begins.as_bytes(), "@charset") {
+        return !known(
+            begins["@charset".len()..]
+                .split(';')
+                .next()
+                .unwrap_or_default(),
+        );
+    }
+    any(text, |tag| {
+        tag.is("meta")
+            && (tag.said("charset").is_some_and(|said| !known(&said))
+                || (tag.said("http-equiv").is_some()
+                    && tag.said("content").is_some_and(|said| other(&said))))
+    })
+}
+
+/// Whether some data holds what a page shows.
+pub(super) fn is_shown(text: &str) -> bool {
+    any(text, |tag| {
+        let mut said = tag.attributes.iter().map(|(_, value)| decoded(value));
+        said.any(|one| SHOWN.contains(&one.trim()))
+    })
 }
 
 /// The name of the one element that holds all the others, when each one that opens is closed in its turn.

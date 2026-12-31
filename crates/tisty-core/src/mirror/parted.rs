@@ -2,14 +2,15 @@
 //! away the file whole: a way that means to has to come by `round`, which sends a piece here first.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 use std::path::Path;
 
 use super::book::{Bare, Begun, Parted, one_name, text_of};
 use super::form::blank;
-use super::round::{Meant, Round, Unnoted, away, covered, said, went};
+use super::round::{LetsGo, Meant, Round, Unnoted, away, covered, nobody_tells, said, went};
 use super::{Act, Book, Case, Desk, Drift, Finish, Row, Thing, Why, decide};
-use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
-use crate::pieces::{Against, Found, Kind, Left, Piece, Refused, Says, Unfit, wordless};
+use crate::linked::{self, Fault, escapes, on_disk, path_key, printed};
+use crate::pieces::{self, Against, Found, Kind, Left, Piece, Refused, Says, Unfit, wordless};
 
 struct Look<'a> {
     piece: &'a Piece,
@@ -17,6 +18,10 @@ struct Look<'a> {
     /// The print of the whole file, which is what the write is held to.
     file: Option<String>,
     words: String,
+    /// Whether a program would run something once the piece is there that it did not before.
+    runs: Result<bool, Why>,
+    /// What a yes to it names: its words, and each line that would run for them, whoever wrote it.
+    yes: String,
 }
 
 /// What a piece needs, with nothing written yet.
@@ -49,12 +54,11 @@ pub(super) fn meant(
     now: Option<Vec<u8>>,
     emptied: usize,
 ) -> Meant {
-    let look = match seen(one, piece, ahead.read(&one.at, now)) {
+    let look = match seen(book, one, piece, ahead.read(&one.at, now)) {
         Ok(look) => look,
         Err(why) => return Meant::waits(why),
     };
-    let here = printed(look.words.as_bytes());
-    let lost = away(book, one, emptied, &here);
+    let lost = away(book, one, emptied, &look.yes);
     let (act, there) = match judged(book, one, &look, emptied) {
         // Only the piece: a mark the person has elsewhere in the file is theirs.
         Ok(one) if one.act == Act::Write && covered(look.words.as_bytes()) => {
@@ -75,7 +79,7 @@ pub(super) fn meant(
         Err(why) => (Act::Wait(why), None),
     };
     Meant {
-        here: Some(here),
+        here: Some(look.yes),
         there,
         lost,
         ..Meant::only(act)
@@ -90,7 +94,7 @@ pub(super) fn stood<D: Desk>(
     now: Option<Vec<u8>>,
     emptied: usize,
 ) -> Act {
-    let done = seen(one, piece, now).and_then(|look| {
+    let done = seen(book, one, piece, now).and_then(|look| {
         let judged = judged(book, one, &look, emptied)?;
         match (judged.act, judged.will) {
             (Act::Rest, _) => book.kept_by(one.spot(), one.from),
@@ -106,7 +110,12 @@ pub(super) fn stood<D: Desk>(
     done.unwrap_or_else(Act::Wait)
 }
 
-fn seen<'a>(one: &Thing, piece: &'a Piece, now: Option<Vec<u8>>) -> Result<Look<'a>, Why> {
+fn seen<'a>(
+    book: &Book,
+    one: &Thing,
+    piece: &'a Piece,
+    now: Option<Vec<u8>>,
+) -> Result<Look<'a>, Why> {
     let file = now.as_deref().map(printed);
     let text = String::from_utf8(now.unwrap_or_default()).map_err(|_| Why::Unfit)?;
     let words = one.form.written(one.words, Finish::default());
@@ -115,13 +124,24 @@ fn seen<'a>(one: &Thing, piece: &'a Piece, now: Option<Vec<u8>>) -> Result<Look<
     if blank(&words) {
         return Err(Why::Blank);
     }
-    Ok(Look {
+    // The blanks that open the first line may be what makes it code.
+    let words = words.trim_end().trim_start_matches(['\r', '\n']);
+    let mut look = Look {
         piece,
         text,
         file,
-        // The blanks that open the first line may be what makes it code.
-        words: words.trim_end().trim_start_matches(['\r', '\n']).to_owned(),
-    })
+        words: words.to_owned(),
+        runs: Ok(false),
+        yes: printed(words.as_bytes()),
+    };
+    let left = book.row(one.spot()).and_then(left_of);
+    look.runs = has_run(one, &look, left);
+    if look.runs == Ok(true) {
+        let will = once_said(one, &look, left).unwrap_or_default();
+        let lines = said_at(&will, pieces::new_in(&one.at, &look.text, &will));
+        look.yes = printed(format!("runs\n{lines}\n\n{words}").as_bytes());
+    }
+    Ok(look)
 }
 
 fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<Judged, Why> {
@@ -129,7 +149,7 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<J
         return Err(Why::Moving);
     }
     let here = printed(look.words.as_bytes());
-    if away(book, one, emptied, &here) {
+    if away(book, one, emptied, &look.yes) {
         return Err(Why::NoPlace);
     }
     let row = book.row(one.spot());
@@ -152,9 +172,11 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<J
         }
         _ => drifted(&found, row, known, &here),
     };
+    let runs = look.runs?;
     let case = Case {
         ways: one.ways,
         asks: one.asks,
+        runs,
         others: one.others,
         elsewhere: one.elsewhere,
         first: one.first,
@@ -162,7 +184,7 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<J
         seen: there.as_deref(),
         answer: book.answered(one.spot()),
     };
-    let act = decide(&drift, &here, &case);
+    let act = decide(&drift, &look.yes, &case);
     let heir = row.filter(|_| act == Act::Write && found.says == Says::AsLeft);
     let heir = heir.and_then(|row| heir_of(book, row));
     let left = match (act, &found.said, left) {
@@ -185,12 +207,90 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<J
         (Act::Bring | Act::Weave | Act::Leave, ..) => return Err(Why::Failed),
     };
     let (text, left) = put(one, look, left.as_ref())?;
+    // Also over what somebody made of it: a yes to those words opens no connection.
+    new_runs(&one.at, &look.text, &text)?;
     Ok(Judged {
         act,
         will: Some((text, kept(one, look, left))),
         heir,
         there,
     })
+}
+
+/// A file as it is and as it would be with the piece in it.
+pub(super) struct Whole {
+    pub was: Option<String>,
+    pub will: String,
+    /// The lines a program would run that it does not run now.
+    pub runs: Vec<Range<usize>>,
+    /// The prints `foresee` gives of the piece.
+    pub here: String,
+    pub there: Option<String>,
+}
+
+/// For the person to see it before they say yes to it, with nothing written.
+pub(super) fn whole(
+    book: &Book,
+    one: &Thing,
+    piece: &Piece,
+    now: Option<Vec<u8>>,
+) -> Option<Whole> {
+    let look = seen(book, one, piece, now).ok()?;
+    let left = book.row(one.spot()).and_then(left_of);
+    let found = (look.piece)
+        .find(&one.at, &look.text, left, &look.words)
+        .ok()?;
+    let will = once_said(one, &look, left)?;
+    let runs = match look.runs {
+        Ok(true) => pieces::new_in(&one.at, &look.text, &will),
+        _ => Vec::new(),
+    };
+    Some(Whole {
+        was: look.file.is_some().then_some(look.text),
+        will,
+        runs,
+        here: look.yes,
+        there: found.said.map(|one| printed(one.as_bytes())),
+    })
+}
+
+fn has_run(one: &Thing, look: &Look<'_>, left: Option<&Left>) -> Result<bool, Why> {
+    match once_said(one, look, left) {
+        Some(text) => new_runs(&one.at, &look.text, &text),
+        // Whatever stops it from being put is told by who judges it.
+        None => Ok(false),
+    }
+}
+
+fn once_said(one: &Thing, look: &Look<'_>, left: Option<&Left>) -> Option<String> {
+    // As a yes over what somebody made of it, or took away, would put it.
+    let over = || {
+        let found = (look.piece).find(&one.at, &look.text, left, &look.words);
+        let left = found.ok()?.said.zip(left).map(|(said, left)| Left {
+            said,
+            made: left.made.clone(),
+        });
+        put(one, look, left.as_ref()).ok()
+    };
+    let put = put(one, look, left).ok().or_else(over);
+    put.map(|(text, _)| text)
+}
+
+fn said_at(text: &str, lines: Vec<Range<usize>>) -> String {
+    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let all: Vec<&str> = text.split('\n').collect();
+    let said: Vec<&str> = (lines.into_iter().flatten())
+        .map(|nth| all[nth])
+        .filter(|line| !line.trim().is_empty())
+        .collect();
+    said.join("\n")
+}
+
+fn new_runs(file: &Path, was: &str, now: &str) -> Result<bool, Why> {
+    match pieces::adds(file, was, now) {
+        Some(pieces::Does::Connects) => Err(Why::Connects),
+        adds => Ok(adds.is_some()),
+    }
 }
 
 fn left_of(row: &Row) -> Option<&Left> {
@@ -247,6 +347,7 @@ fn kept(one: &Thing, look: &Look<'_>, left: Left) -> Row {
         before: Vec::new(),
         words: String::new(),
         finish: Finish::default(),
+        shaped: false,
         part: Some(Parted {
             piece: look.piece.clone(),
             left,
@@ -272,7 +373,6 @@ fn write<D: Desk>(
         book.handed(&one.spot().key(), &heir);
         book.said(round.home, &path_key(&one.at));
     }
-    let here = row.said.clone();
     let file = printed(text.as_bytes());
     let bare = Bare {
         was: match book.bare(&one.at) {
@@ -293,7 +393,7 @@ fn write<D: Desk>(
     };
     book.begin(round.home, begun, &look.text)
         .map_err(|_| Why::Failed)?;
-    round.lands(one, text.as_bytes(), &look.file, &here)?;
+    round.lands(one, text.as_bytes(), &look.file, &look.yes)?;
     book.ended(round.home, &one.at);
     Ok(())
 }
@@ -354,10 +454,14 @@ fn taking(book: &Book, root: &Path, row: &Row, ahead: &Ahead) -> Result<Taking, 
         Err(Refused::Gone) if part.piece.kind != Kind::Item => return Ok(Taking::Nothing),
         Err(_) => return Err(Why::Behind),
     };
-    Ok(match heir_of(book, row) {
-        Some(heir) => Taking::Handed(heir),
-        None => Taking::Out { was, now },
-    })
+    if let Some(heir) = heir_of(book, row) {
+        return Ok(Taking::Handed(heir));
+    }
+    // Without the line over it, what was only words may be a header.
+    match new_runs(file, &was, &now)? {
+        true => Err(Why::Runs),
+        false => Ok(Taking::Out { was, now }),
+    }
 }
 
 /// What `take_away` would take, by its print, done only to `ahead` and to a book nobody keeps.
@@ -366,6 +470,7 @@ pub(super) fn leaves(
     book: &mut Book,
     root: &Path,
     row: &Row,
+    lets: LetsGo<'_>,
 ) -> Result<Option<String>, Why> {
     let key = row.spot().key();
     let Some(row) = book.row(row.spot()).cloned() else {
@@ -375,6 +480,7 @@ pub(super) fn leaves(
         Taking::Nothing => book.gone(&key),
         Taking::Handed(heir) => book.handed(&key, &heir),
         Taking::Out { now, .. } => {
+            lets(&row)?;
             ahead.0.insert(path_key(&row.at), now.into_bytes());
             book.gone(&key);
             return Ok(Some(row.file));
@@ -384,7 +490,13 @@ pub(super) fn leaves(
 }
 
 /// Takes the piece out of its file, which keeps all the rest, and forgets it. Whether there was one to take.
-pub(super) fn take_away(home: &Path, book: &mut Book, root: &Path, row: &Row) -> Result<bool, Why> {
+pub(super) fn take_away(
+    home: &Path,
+    book: &mut Book,
+    root: &Path,
+    row: &Row,
+    lets: LetsGo<'_>,
+) -> Result<bool, Why> {
     let (file, key) = (row.at.as_path(), row.spot().key());
     // Another piece of the file may have left it something to undo since.
     let Some(row) = book.row(row.spot()).cloned() else {
@@ -400,7 +512,10 @@ pub(super) fn take_away(home: &Path, book: &mut Book, root: &Path, row: &Row) ->
             book.handed(&key, &heir);
             return Ok(false);
         }
-        Taking::Out { was, now } => (was, now),
+        Taking::Out { was, now } => {
+            lets(&row)?;
+            (was, now)
+        }
     };
     let print = printed(text.as_bytes());
     let ours = |row: &Row| left_of(row).is_some_and(|left| left.made.is_some());
@@ -429,8 +544,12 @@ pub(super) fn take_away(home: &Path, book: &mut Book, root: &Path, row: &Row) ->
     book.begin(home, begun, &text).map_err(|_| Why::Failed)?;
     let seen = Some(print);
     let took = match &will {
-        None => linked::remove(home, &mut Unnoted, root, file, Some(&seen)).map(|_| ()),
-        Some(now) => write_over(home, file, now.as_bytes(), Some(&seen)),
+        None => linked::remove(home, &mut Unnoted, root, file, Some(&seen))
+            .map(|_| nobody_tells(home, file)),
+        Some(now) => {
+            let docs = linked::said_from(home, file).flatten();
+            linked::write_from(home, file, now.as_bytes(), Some(&seen), &docs)
+        }
     };
     took.map_err(|why| match why {
         Fault::Changed => Why::Behind,

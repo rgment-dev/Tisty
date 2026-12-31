@@ -149,7 +149,26 @@ fn odd_arguments_are_invalid() {
 }
 
 // Answers one request and gives back what it heard.
+const PIECE: usize = 64 * 1024;
+
+/// Answers one request to whoever reads all of it: what keeps it from being written whole fails the test, with why.
 pub(super) fn serving(reply: Vec<u8>) -> (Url, std::thread::JoinHandle<String>) {
+    answers_with(reply, |gone| {
+        if let Err((at, why)) = gone {
+            panic!("the answer was cut at byte {at}: {why}");
+        }
+    })
+}
+
+/// The same to one that stops reading before its end.
+fn serving_some(reply: Vec<u8>) -> (Url, std::thread::JoinHandle<String>) {
+    answers_with(reply, |_| ())
+}
+
+fn answers_with(
+    reply: Vec<u8>,
+    written: fn(Result<(), (usize, std::io::Error)>),
+) -> (Url, std::thread::JoinHandle<String>) {
     let door = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = format!("http://{}/v1", door.local_addr().unwrap());
     let heard = std::thread::spawn(move || {
@@ -170,7 +189,11 @@ pub(super) fn serving(reply: Vec<u8>) -> (Url, std::thread::JoinHandle<String>) 
         let mut body = vec![0; length];
         reading.read_exact(&mut body).unwrap();
         said.push_str(&String::from_utf8(body).unwrap());
-        let _ = line.write_all(&reply);
+        let mut parts = reply.chunks(PIECE).enumerate();
+        written(
+            parts
+                .try_for_each(|(nth, part)| line.write_all(part).map_err(|why| (nth * PIECE, why))),
+        );
         said
     });
     (Url::parse(&at).unwrap(), heard)
@@ -193,13 +216,18 @@ fn asking(url: Url, verb: reqwest::Method, body: Option<&str>) -> Asked {
             HeaderName::from_static("x-key"),
             HeaderValue::from_static("k"),
         )]),
-        body: body.map(str::to_owned),
+        body: body.map(Load::text),
         hosts: Vec::new(),
+        patience: PATIENCE,
         secret: None,
         #[cfg(tisty_flag = "plugin_api_next")]
         given: None,
         #[cfg(tisty_flag = "plugin_api_next")]
         account: None,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        form: None,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        brings: None,
     }
 }
 
@@ -221,8 +249,13 @@ fn the_answer_tells_its_status_its_text_and_only_the_headers_named() {
     .unwrap()
     .said;
 
+    let mut said = serde_json::to_value(&said).unwrap();
+    let later = ["content", "next"].map(|name| said.as_object_mut().unwrap().remove(name));
+    assert!(later.into_iter().flatten().all(|one| one.is_null()));
+    let veiled = said.as_object_mut().unwrap().remove("veiled");
+    assert!(veiled.is_none_or(|many| many == 0));
     assert_eq!(
-        serde_json::to_value(&said).unwrap(),
+        said,
         json!({
             "status": 201,
             "headers": {"content-type": "application/json"},
@@ -242,7 +275,7 @@ fn an_answer_past_the_limit_comes_cut() {
         "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         long.len()
     );
-    let (url, heard) = serving([head.into_bytes(), long.into_bytes()].concat());
+    let (url, heard) = serving_some([head.into_bytes(), long.into_bytes()].concat());
     let said = until(
         PATIENCE,
         &|| false,
@@ -334,16 +367,17 @@ fn a_call_stopped_before_it_begins_asks_nothing() {
 #[test]
 fn only_so_many_requests_are_in_flight_and_one_plugin_never_takes_them_all() {
     static ROOM: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    let taken = |plugin: &str| Place::taken(&ROOM, plugin, MOST_SENDING_EACH);
     let mut held: Vec<Place> = (0..MOST_SENDING_EACH)
-        .map(|_| Place::taken(&ROOM, "one").unwrap())
+        .map(|_| taken("one").unwrap())
         .collect();
-    assert_eq!(Place::taken(&ROOM, "one").err(), Some(Refused::Busy));
+    assert_eq!(taken("one").err(), Some(Refused::Busy));
     for n in held.len()..MOST_SENDING {
-        held.push(Place::taken(&ROOM, &format!("other-{n}")).unwrap());
+        held.push(taken(&format!("other-{n}")).unwrap());
     }
-    assert_eq!(Place::taken(&ROOM, "last").err(), Some(Refused::Busy));
+    assert_eq!(taken("last").err(), Some(Refused::Busy));
     drop(held);
-    assert!(Place::taken(&ROOM, "one").is_ok());
+    assert!(taken("one").is_ok());
     assert!(ROOM.lock().unwrap().is_empty());
     const { assert!(MOST_SENDING * 2 <= super::super::MOST_RUNNING) };
     const { assert!(MOST_SENDING_EACH < MOST_SENDING) };
@@ -622,7 +656,7 @@ fn answered_with(token: &str, secret: Value, body: &str) -> Fetched {
         "HTTP/1.1 400 Bad Request\r\nLink: <https://api.example.com/?k={TOKEN}>\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
-    let (url, heard) = serving(reply.into_bytes());
+    let (url, heard) = serving_some(reply.into_bytes());
     let call = asking(url, reqwest::Method::GET, None);
     let said = until(PATIENCE, &|| false, sent(plain(), call, Some(key)))
         .unwrap()
@@ -729,4 +763,278 @@ fn what_always_goes_from_the_end_is_longer_than_any_way_to_write_a_secret() {
     let user = "\u{1f511}".repeat(200);
     assert!(paired(&user, &longest).len() + 3 < LONGEST_HIDDEN);
     assert!(Value::from("\"".repeat(LONGEST_SECRET)).to_string().len() + 3 < LONGEST_HIDDEN);
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+mod with_files_and_patience {
+    use super::*;
+    use crate::plugin_bridge::promised;
+    use tisty_plugin::calls::files::FileContent;
+
+    const AT: &str = "https://api.example.com/v1";
+
+    fn later_one() -> Installed {
+        Installed {
+            api: "1.1.0".to_owned(),
+            ..holding(&["api.example.com"])
+        }
+    }
+
+    fn with(method: &str, more: Value) -> Result<Asked, Fault> {
+        let mut args = json!({"url": AT, "method": method});
+        for (name, value) in more.as_object().unwrap() {
+            args[name] = value.clone();
+        }
+        asked(&later_one(), &args)
+    }
+
+    #[test]
+    fn bytes_go_in_place_of_a_body_and_are_told_as_a_file() {
+        let raw = [0, 255, 13, 10, 128];
+        for method in ["POST", "PUT", "PATCH", "DELETE"] {
+            let one = with(method, json!({"bytes": BASE64_STANDARD.encode(raw)})).unwrap();
+            let load = one.body.unwrap();
+            assert_eq!(load.shown[0].what, What::File, "{method}");
+            assert_eq!(&*load.bytes, &raw, "{method}");
+        }
+        let text = with("POST", json!({"body": "hola"})).unwrap();
+        assert_eq!(text.body.unwrap().shown[0].what, What::Text);
+    }
+
+    #[test]
+    fn bytes_never_go_beside_a_body_nor_with_get_or_head() {
+        for (method, more) in [
+            ("POST", json!({"bytes": "aG9sYQ==", "body": "hola"})),
+            ("GET", json!({"bytes": "aG9sYQ=="})),
+            ("HEAD", json!({"bytes": "aG9sYQ=="})),
+        ] {
+            let said = with(method, more.clone()).err();
+            assert_eq!(said, Some(Fault::invalid("bytes")), "{method} {more}");
+        }
+    }
+
+    #[test]
+    fn what_is_no_base64_or_too_long_is_not_sent_as_bytes() {
+        let long = "A".repeat(tisty_plugin::calls::files::LONGEST_BYTES + 4);
+        for bytes in ["@@@@", "aG9sYQ", "aG9s\nYQ==", long.as_str()] {
+            let said = with("POST", json!({"bytes": bytes})).err();
+            assert_eq!(said, Some(Fault::invalid("bytes")), "{bytes:.20}");
+        }
+    }
+
+    #[test]
+    fn a_call_waits_from_one_second_to_ten_minutes_and_eight_when_it_says_nothing() {
+        let patience = |more: Value| with("GET", more).map(|one| one.patience);
+        assert_eq!(patience(json!({})).unwrap(), Duration::from_secs(8));
+        for long in [1, 8, 9, 600] {
+            let said = patience(json!({"waitSeconds": long})).unwrap();
+            assert_eq!(said, Duration::from_secs(long), "{long}");
+        }
+        for wrong in [json!(0), json!(601), json!(-1), json!(1.5), json!("5")] {
+            let said = patience(json!({"waitSeconds": wrong})).err();
+            assert_eq!(said, Some(Fault::invalid("waitSeconds")), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn an_answer_is_asked_for_as_text_or_bytes_and_as_nothing_else() {
+        let form = |more: Value| with("GET", more).map(|one| one.form);
+        assert_eq!(form(json!({})).unwrap(), None);
+        assert_eq!(
+            form(json!({"form": "text"})).unwrap(),
+            Some(AnswerForm::Text)
+        );
+        assert_eq!(
+            form(json!({"form": "bytes"})).unwrap(),
+            Some(AnswerForm::Bytes)
+        );
+        assert_eq!(
+            form(json!({"form": "json"})).err(),
+            Some(Fault::invalid("form"))
+        );
+    }
+
+    #[test]
+    fn a_plugin_made_for_the_first_minor_is_refused_what_came_later_by_name() {
+        let record = holding(&["api.example.com"]);
+        for (name, value) in [
+            ("bytes", json!("aG9sYQ==")),
+            ("waitSeconds", json!(30)),
+            ("form", json!("text")),
+            ("after", json!("a.1")),
+        ] {
+            let mut args = json!({"url": AT, "method": "POST"});
+            args[name] = value;
+            assert_eq!(
+                asked(&record, &args).err(),
+                Some(Fault::invalid(name)),
+                "{name}"
+            );
+            args.as_object_mut().unwrap().remove(name);
+            assert!(asked(&record, &args).is_ok(), "without {name}");
+        }
+    }
+
+    #[test]
+    fn a_plugin_made_for_the_first_minor_is_answered_without_content_nor_next() {
+        let answer = json!({
+            "status": 200, "headers": {}, "body": {"text": "x", "cut": false},
+            "content": null, "next": null,
+        });
+        let first = holding(&["api.example.com"]);
+        let said = promised::to(&first, Method::NetworkFetch, answer.clone());
+        assert_eq!(
+            said,
+            json!({"status": 200, "headers": {}, "body": {"text": "x", "cut": false}})
+        );
+        let said = promised::to(&later_one(), Method::NetworkFetch, answer.clone());
+        assert_eq!(said, answer);
+    }
+
+    #[test]
+    fn one_that_waits_long_takes_a_place_apart_and_keeps_no_short_one_out() {
+        let long = PATIENCE + Duration::from_secs(1);
+        let held_in = |of: &Mutex<Vec<String>>, one: &str| {
+            let held = of.lock().unwrap_or_else(PoisonError::into_inner);
+            held.iter().filter(|it| *it == one).count()
+        };
+        let short = Place::for_as_long(PATIENCE, "pool-a").unwrap();
+        assert_eq!(held_in(&SENDING, "pool-a"), 1);
+        assert_eq!(held_in(&WAITING, "pool-a"), 0);
+        drop(short);
+
+        let mut waiting = vec![Place::for_as_long(long, "pool-a").unwrap()];
+        assert_eq!(held_in(&WAITING, "pool-a"), 1);
+        assert_eq!(held_in(&SENDING, "pool-a"), 0);
+        let again = Place::for_as_long(long, "pool-a");
+        assert_eq!(again.err(), Some(Refused::Busy));
+        let quick = [
+            Place::for_as_long(PATIENCE, "pool-a").unwrap(),
+            Place::for_as_long(PATIENCE, "pool-a").unwrap(),
+        ];
+        for one in ["pool-b", "pool-c", "pool-d"] {
+            waiting.push(Place::for_as_long(long, one).unwrap());
+        }
+        let fifth = Place::for_as_long(long, "pool-e");
+        assert_eq!(fifth.err(), Some(Refused::Busy));
+        drop((waiting, quick));
+        assert!(Place::for_as_long(long, "pool-e").is_ok());
+    }
+
+    fn answering(head: &str, body: &[u8]) -> Vec<u8> {
+        let head = format!(
+            "HTTP/1.1 200 OK\r\n{head}Content-Length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
+        );
+        [head.as_bytes(), body].concat()
+    }
+
+    fn formed(form: AnswerForm, reply: Vec<u8>, key: Option<Key>) -> Fetched {
+        let (url, heard) = serving(reply);
+        let call = Asked {
+            form: Some(form),
+            ..asking(url, reqwest::Method::GET, None)
+        };
+        let patience = Duration::from_secs(120);
+        let said = until(patience, &|| false, sent(plain(), call, key));
+        heard.join().unwrap();
+        said.unwrap().said
+    }
+
+    fn base64_of(said: &Fetched) -> &str {
+        match &said.content {
+            Some(FileContent::Bytes { bytes }) => bytes,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn an_answer_in_the_form_asked_for_comes_in_content_and_its_body_is_empty() {
+        let long = "a".repeat(LONGEST_BODY + 10);
+        let reply = answering("Content-Type: text/plain\r\n", long.as_bytes());
+        let said = formed(AnswerForm::Text, reply, None);
+        assert_eq!(said.status, 200);
+        assert_eq!(said.headers["content-type"], "text/plain");
+        assert_eq!((said.body.text.as_str(), said.body.cut), ("", false));
+        assert_eq!(said.content, Some(FileContent::Text { text: long }));
+        assert_eq!(said.next, None);
+
+        let raw = [0, 255, 13, 10, 128];
+        let said = formed(AnswerForm::Bytes, answering("", &raw), None);
+        assert_eq!(said.body.text, "");
+        assert_eq!(base64_of(&said), BASE64_STANDARD.encode(raw));
+    }
+
+    #[test]
+    fn one_that_does_not_come_in_that_form_has_no_content_and_its_body_tells_it() {
+        let said = formed(AnswerForm::Text, answering("", &[0; 40]), None);
+        assert_eq!(said.content, None);
+        assert_eq!(said.body.text, "\0".repeat(40));
+    }
+
+    #[test]
+    fn an_answer_just_past_twenty_megabytes_tells_only_its_beginning() {
+        let whole = vec![b'a'; LONGEST_FETCHED];
+        let said = formed(AnswerForm::Bytes, answering("", &whole), None);
+        assert_eq!(base64_of(&said).len(), LONGEST_FETCHED.div_ceil(3) * 4);
+
+        let past = vec![b'a'; LONGEST_FETCHED + 1];
+        let said = formed(AnswerForm::Bytes, answering("", &past), None);
+        assert_eq!(said.content, None);
+        assert!(said.body.cut);
+        assert_eq!(said.body.text.len(), LONGEST_BODY);
+    }
+
+    fn bearer_key() -> Key {
+        let private = saved();
+        let bearer = json!({"as": "bearer", "setting": "token"});
+        key_with(private.path(), super::AT, bearer, "api.example.com").unwrap()
+    }
+
+    fn wide(said: &str, order: fn(u16) -> [u8; 2]) -> Vec<u8> {
+        said.encode_utf16().flat_map(order).collect()
+    }
+
+    #[test]
+    fn a_secret_the_answer_repeats_is_hidden_in_its_text() {
+        let body = format!("you sent {TOKEN} and {TOKEN}");
+        let reply = answering("Content-Type: text/plain\r\n", body.as_bytes());
+        let said = formed(AnswerForm::Text, reply, Some(bearer_key()));
+        let text = "you sent [secret] and [secret]".to_owned();
+        assert_eq!(said.content, Some(FileContent::Text { text }));
+    }
+
+    fn however_wide(one: &str) -> [Vec<u8>; 5] {
+        let four = one.chars().map(u32::from);
+        [
+            one.as_bytes().to_vec(),
+            wide(one, u16::to_le_bytes),
+            wide(one, u16::to_be_bytes),
+            four.clone().flat_map(u32::to_le_bytes).collect(),
+            four.flat_map(u32::to_be_bytes).collect(),
+        ]
+    }
+
+    #[test]
+    fn a_secret_the_answer_repeats_is_hidden_however_wide_it_is_written() {
+        let body = however_wide(TOKEN).join(&b'|');
+        let clean = [HIDDEN; 5].join("|");
+        let reply = || answering("", &body);
+
+        let said = formed(AnswerForm::Bytes, reply(), Some(bearer_key()));
+        assert_eq!(base64_of(&said), BASE64_STANDARD.encode(&clean));
+
+        let said = formed(AnswerForm::Text, reply(), Some(bearer_key()));
+        let text = clean.clone();
+        assert_eq!(said.content, Some(FileContent::Text { text }));
+
+        let (url, heard) = serving(reply());
+        let call = asking(url, reqwest::Method::GET, None);
+        let key = Some(bearer_key());
+        let said = until(PATIENCE, &|| false, sent(plain(), call, key))
+            .unwrap()
+            .said;
+        heard.join().unwrap();
+        assert_eq!(said.body.text, clean);
+    }
 }

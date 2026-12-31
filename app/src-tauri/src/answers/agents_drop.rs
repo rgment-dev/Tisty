@@ -12,6 +12,10 @@ use super::agents_sync::{
 use crate::wiring::agents::{self as places, ASSISTANTS, Homes, Placed};
 use crate::{Answer, Refusal, Session, held};
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "agents_drop_mirrored.rs"]
+pub(crate) mod mirrored;
+
 #[derive(Debug, Default, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Reach {
@@ -206,7 +210,7 @@ pub fn dropped(
     }
     let data = session.paths.data().to_path_buf();
     let mut ledger = Ledger::open(&data, here);
-    if !ledger.consented() || answer.at.is_empty() {
+    if !ledger.consented() || answer.at.is_empty() || ledger.went_over() {
         return Ok(out);
     }
     let gate = gated(session, &ledger);
@@ -311,6 +315,12 @@ pub fn agents_reach(session: tauri::State<'_, Mutex<Session>>, ids: Vec<String>)
     let mut session = held(&session);
     session.reload()?;
     joined_here(&mut session)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if let Some(kept) = mirrored::Mirrored::of_ids(&session, &here(), &ids) {
+        drop(session);
+        let leaving = kept.foreseen(&crate::plugin_next::mirror::undoing::on_this_one)?;
+        return Ok(mirrored::reach(&homes, &leaving));
+    }
     Ok(reach(&session, &homes, &here(), &ids))
 }
 
@@ -323,12 +333,34 @@ pub fn agents_drop(
     at: Vec<String>,
 ) -> Answer<Dropped> {
     let homes = homes()?;
-    let done = {
+    let answer = Answered { away, at };
+    // Looked at while the documents are still there to say which they are.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let kept = {
+        let mut session = held(&session);
+        session.reload()?;
+        mirrored::Mirrored::of_ids(&session, &here(), &ids)
+    };
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let looks: crate::plugin_next::mirror::undoing::Looks<'_> =
+        &crate::plugin_next::mirror::undoing::on_this_one;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let leaving = match &kept {
+        Some(kept) if answer.away => kept.foreseen(looks)?,
+        _ => Default::default(),
+    };
+    #[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_mut))]
+    let mut done = {
         let mut session = held(&session);
         session.reload()?;
         joined_here(&mut session)?;
-        dropped(&mut session, &homes, &here(), &ids, &Answered { away, at })?
+        dropped(&mut session, &homes, &here(), &ids, &answer)?
     };
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if let Some(kept) = &kept {
+        mirrored::taken(kept, &leaving, &answer, &mut done, looks);
+        crate::plugin_mirroring::noted(&app);
+    }
     if !done.gone.is_empty() {
         super::folio::stops_what_lost_its_document(&app);
     }

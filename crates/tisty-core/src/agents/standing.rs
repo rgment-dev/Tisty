@@ -224,6 +224,11 @@ fn allowed(ledger: &Ledger, target: &Target) -> Result<(), Refused> {
     Ok(())
 }
 
+/// Whether a mirror is what keeps this file: this book still names it, as it was left, and nothing here may touch it.
+fn the_mirrors(ledger: &Ledger, target: &Target) -> bool {
+    ledger.went_over() && !target.shipped() && !shipped_copy(ledger, &target.at)
+}
+
 /// A file the ledger records as written from Tisty's own skills alone, so it is never anyone's document.
 pub fn shipped_copy(ledger: &Ledger, at: &Path) -> bool {
     // Compared as paths, not as the text the ledger keeps them under.
@@ -390,7 +395,7 @@ fn skill_folder(target: &Target) -> Option<PathBuf> {
 
 fn writable(ledger: &Ledger, target: &Target) -> Result<Vec<u8>, Refused> {
     allowed(ledger, target)?;
-    if target.held || (ledger.went_over() && !target.shipped()) {
+    if target.held || the_mirrors(ledger, target) {
         return Err(Refused::Held);
     }
     if target.agents_own() {
@@ -504,8 +509,8 @@ pub fn round(data: &Path, ledger: &mut Ledger, targets: &[Target]) -> Vec<Standi
         .iter()
         .map(|target| match judged(ledger, target) {
             // The mirror wrote it, and this book is told nothing of it.
-            (Standing::Agreed, _) if ledger.went_over() && !target.shipped() => Standing::UpToDate,
-            (stands, _) if ledger.went_over() && !target.shipped() => stands,
+            (Standing::Agreed, _) if the_mirrors(ledger, target) => Standing::UpToDate,
+            (stands, _) if the_mirrors(ledger, target) => stands,
             (Standing::Write, seen) => match written(data, ledger, target, Some(&seen)) {
                 Ok(()) => {
                     settled = true;
@@ -590,7 +595,7 @@ pub fn adopted(data: &Path, ledger: &mut Ledger, target: &Target, brought: &str)
 // No document places this file any more; the person chose to take it away, so it leaves a backup first.
 pub fn removed(data: &Path, ledger: &mut Ledger, target: &Target) -> Result<(), Refused> {
     allowed(ledger, target)?;
-    if !target.pieces.is_empty() || target.held {
+    if !target.pieces.is_empty() || target.held || the_mirrors(ledger, target) {
         return Err(Refused::Held);
     }
     if let Some(was) = on_disk(&target.at)? {
@@ -685,6 +690,9 @@ pub fn removed_as_written(
     target: &Target,
 ) -> Result<bool, Refused> {
     allowed(ledger, target)?;
+    if the_mirrors(ledger, target) {
+        return Err(Refused::Held);
+    }
     if linked(target) {
         return Err(Refused::Linked);
     }
@@ -769,6 +777,9 @@ pub fn restorable(
     }
     if target.agents_own() {
         return Err(Refused::AgentsOwn);
+    }
+    if the_mirrors(ledger, target) {
+        return Err(Refused::Held);
     }
     if linked(target) {
         return Err(Refused::Linked);

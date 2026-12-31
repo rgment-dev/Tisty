@@ -3,10 +3,9 @@ use std::sync::{Arc, Mutex};
 use serde_json::{Value, json};
 use tisty_core::Op;
 use tisty_core::api::syncing::mirror::{
-    Act, Desk, Grant, foresee, named as mirror_of, round, signed,
+    Act, Desk, Grant, Stood, foresee, named as mirror_of, round, signed,
 };
-use tisty_core::event::{DocAdd, Said, Way, Whence};
-use tisty_plugin::family::testing::{Early, early};
+use tisty_core::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
 use ulid::Ulid;
 
 use super::*;
@@ -21,11 +20,22 @@ pub(crate) struct Room {
     pub session: Housed<Mutex<Session>>,
     pub away: tempfile::TempDir,
     pub book: Book,
-    _early: Early,
 }
 
 pub(crate) fn holding(all: &[&str]) -> Installed {
     let one = |id: &&str| json!({ "id": id, "required": false, "reach": "everything" });
+    let granted: Vec<Value> = all.iter().map(one).collect();
+    let record = json!({
+        "id": HERE, "name": "One", "version": "1.0.0", "api": "1.1.0", "print": "abc",
+        "provenance": "reviewed", "declared": granted, "granted": granted,
+    });
+    Installed::read(record.to_string().as_bytes()).unwrap()
+}
+
+/// The same, only over what is in a folder.
+pub(crate) fn holding_in(folder: Ulid, all: &[&str]) -> Installed {
+    let reach = json!({ "folder": folder.to_string() });
+    let one = |id: &&str| json!({ "id": id, "required": false, "reach": reach });
     let granted: Vec<Value> = all.iter().map(one).collect();
     let record = json!({
         "id": HERE, "name": "One", "version": "1.0.0", "api": "1.1.0", "print": "abc",
@@ -48,7 +58,6 @@ impl Room {
             session,
             away,
             book,
-            _early: early(),
         }
     }
 
@@ -56,6 +65,31 @@ impl Room {
         let at = self.away.path().join(name);
         std::fs::create_dir_all(&at).unwrap();
         at
+    }
+
+    /// A folder of Tisty.
+    pub fn files(&self, parent: Option<Ulid>) -> Ulid {
+        let id = Ulid::generate();
+        let d = FolderAdd {
+            name: "Work".into(),
+            order: "a0".into(),
+            parent,
+            icon: None,
+            color: None,
+            computer: None,
+        };
+        held(&self.session).commit(Op::FolderAdd { id, d }).unwrap();
+        id
+    }
+
+    pub fn moves(&self, file: &str, folder: Ulid) {
+        let id = self.known(file);
+        let d = Filed {
+            folder: Some(Some(folder)),
+            page_of: None,
+            order: None,
+        };
+        held(&self.session).commit(Op::DocMove { id, d }).unwrap();
     }
 
     pub fn doc(&mut self, title: &str) -> String {
@@ -108,10 +142,11 @@ impl Room {
         let (said, to) = (set.print(), set.union.unwrap().to);
         let given = crate::plugin_placed::read(&now.paths.private(), HERE).unwrap();
         drop(now);
-        // One not given yet is in the folder of its name.
+        // One not given yet is in the folder of its name, not made yet: what holds it may be led to by a link.
+        let away = self.away.path().canonicalize().unwrap();
         let leads = |place: &str| {
             let given = given.get(place).map(|one| one.real.clone());
-            let at = given.unwrap_or_else(|| self.away.path().join(place));
+            let at = given.unwrap_or_else(|| away.join(place));
             PathBuf::from(standing::shown(&at.canonicalize().unwrap_or(at)))
         };
         let grant = Grant {
@@ -154,7 +189,7 @@ impl Room {
     }
 
     /// All there is to do, with the places judged again before each file.
-    pub fn rounds(&mut self, record: &Installed) {
+    pub fn rounds(&mut self, record: &Installed) -> Vec<Stood> {
         struct Asks<'a>(&'a Ground<'a>, &'a State);
         impl Desk for Asks<'_> {
             fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
@@ -162,7 +197,8 @@ impl Room {
             }
 
             fn stands(&mut self, from: &str, _: &str, at: &Path) -> Result<(), Why> {
-                self.0.stands(self.1, from, at)
+                let (out, back) = (true, false);
+                self.0.stands(self.1, from, at, Ways { out, back })
             }
         }
         let laid = self.laid(record);
@@ -170,11 +206,12 @@ impl Room {
         let (state, paths) = self.now();
         let mut book = self.book.clone();
         book.keep(&paths.mirrors()).unwrap();
-        self.asks(record, |ground| {
+        let stood = self.asks(record, |ground| {
             let mut desk = Asks(ground, &state);
-            round(&paths.mirrors(), &mut book, &things, &mut desk);
+            round(&paths.mirrors(), &mut book, &things, &mut desk)
         });
         self.book = book;
+        stood
     }
 
     fn known(&self, file: &str) -> Ulid {
@@ -264,17 +301,49 @@ fn each_way_takes_its_permission_and_a_place_given_for_it() {
     let whole = holding(EVERY);
     let union = of_docs(&room, &[&doc], "{title}.md", (true, true));
     room.keeps(&whole, union);
-    for uses in [&["out"], &["in"], &["read"]] {
-        room.gives("notes", &at, uses);
-        assert_eq!(room.whys(&whole), [Why::Unagreed], "{uses:?}");
+    let goes = |room: &Room, record: &Installed| {
+        let laid = room.laid(record);
+        assert_eq!((laid.due.len(), laid.held.len()), (1, 0), "{laid:?}");
+        let (ways, short) = (laid.due[0].thing().ways, laid.due[0].short());
+        assert_ne!((ways.out, ways.back), (short.out, short.back), "{laid:?}");
+        (ways.out, ways.back)
+    };
+    room.gives("notes", &at, &["read"]);
+    assert_eq!(room.whys(&whole), [Why::Unagreed]);
+    for (uses, ways) in [
+        (["out", "read"], (true, false)),
+        (["in", "read"], (false, true)),
+    ] {
+        room.gives("notes", &at, &uses);
+        assert_eq!(goes(&room, &whole), ways, "{uses:?}");
     }
     room.gives("notes", &at, &["out", "in"]);
-    let laid = room.laid(&whole);
-    assert_eq!(laid.due.len(), 1, "{laid:?}");
-    for one in ["mirror.out", "mirror.in"] {
-        let less: Vec<&str> = EVERY.iter().copied().filter(|it| *it != one).collect();
-        assert_eq!(room.whys(&holding(&less)), [Why::Unagreed], "{one}");
-    }
+    assert_eq!(goes(&room, &whole), (true, true));
+    let less = |one: &str| {
+        let all: Vec<&str> = EVERY.iter().copied().filter(|it| *it != one).collect();
+        holding(&all)
+    };
+    assert_eq!(goes(&room, &less("mirror.out")), (false, true));
+    assert_eq!(goes(&room, &less("mirror.in")), (true, false));
+    assert_eq!(room.whys(&holding(&["docs.read"])), [Why::Unagreed]);
+
+    room.gives("notes", &at, &["out"]);
+    assert_eq!(room.whys(&less("mirror.out")), [Why::Unagreed]);
+}
+
+#[test]
+fn what_another_program_obeys_still_comes_in_without_the_permission_to_write_it() {
+    let mut room = Room::new();
+    let doc = room.doc("Trip");
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out", "in"]);
+    let union = of_docs(&room, &[&doc], "AGENTS.md", (true, true));
+    room.keeps(&holding(EVERY), union);
+    let laid = room.laid(&holding(EVERY));
+    let ways = laid.due[0].thing().ways;
+    assert_eq!((ways.out, ways.back), (false, true));
+    room.rounds(&holding(EVERY));
+    assert!(!at.join("AGENTS.md").exists());
 }
 
 #[test]
@@ -317,6 +386,44 @@ fn what_another_program_obeys_or_runs_takes_a_yes_of_its_own_by_the_file() {
         assert_eq!(room.laid(&holding(&more)).due.len(), 1, "{file}");
         room.gives("notes", &at, &["out"]);
         assert_eq!(room.whys(&holding(&more)), [Why::Unagreed], "{file}");
+    }
+}
+
+/// Why both of these permissions may be given over all of Tisty with no question to who wrote those files before.
+#[test]
+fn without_a_place_given_for_it_on_this_computer_nothing_obeyed_or_run_is_reached() {
+    for (file, permission, uses) in [
+        ("AGENTS.md", "mirror.obeyed", "obeyed"),
+        ("{title}.sh", "mirror.runnable", "runnable"),
+    ] {
+        let record = holding(&[EVERY, &[permission]].concat());
+        let mut room = Room::new();
+        let doc = room.doc("Trip");
+        let at = room.folder("notes");
+        room.gives("notes", &at, &["out", uses]);
+        let union = of_docs(&room, &[&doc], file, (true, false));
+        room.keeps(&record, union);
+        assert_eq!(room.laid(&record).due.len(), 1, "{file}");
+
+        room.gives("notes", &at, &["out"]);
+        assert_eq!(
+            room.whys(&record),
+            [Why::Unagreed],
+            "for another use: {file}"
+        );
+        room.gives_all(&[]);
+        for _ in 0..2 {
+            assert_eq!(room.whys(&record), [Why::Unchosen], "taken away: {file}");
+            room.rounds(&record);
+        }
+        assert_eq!(std::fs::read_dir(&at).unwrap().count(), 0, "{file}");
+
+        // The folder is given on another computer too, and the book of this one was copied to it.
+        room.gives("notes", &at, &["out", uses]);
+        let home = room.now().1.mirrors();
+        room.book.keep(&home).unwrap();
+        room.book = Book::open(&home, "dev_other").unwrap();
+        assert_eq!(room.whys(&record), [Why::Unagreed], "copied: {file}");
     }
 }
 
@@ -377,7 +484,12 @@ fn no_permission_keeps_a_file_that_connects_a_program_to_an_agent() {
             "{\"mcpServers\": {}}\n",
             Act::Wait(Why::Connects),
         ),
-        ("settings.json", "{\"theme\": \"dark\"}\n", Act::Write),
+        (
+            "settings.json",
+            "{\"theme\": \"dark\"}\n",
+            Act::Wait(Why::Asks),
+        ),
+        ("plans.json", "{\"theme\": \"dark\"}\n", Act::Write),
     ] {
         let mut room = Room::new();
         let doc = room.writes(body);
@@ -408,7 +520,13 @@ fn what_let_a_file_be_written_is_asked_again_as_it_is_then() {
     let from = signed(&mirror_of(&whose(&record), "notes"), "notes");
     let file = room.laid(&record).due[0].at().to_owned();
     let stands = |room: &Room, record: &Installed, from: &str, at: &Path| {
-        room.asks(record, |ground| ground.stands(&room.now().0, from, at))
+        let ways = Ways {
+            out: true,
+            back: false,
+        };
+        room.asks(record, |ground| {
+            ground.stands(&room.now().0, from, at, ways)
+        })
     };
     assert_eq!(stands(&room, &record, &from, &file), Ok(()));
     let run = file.with_file_name("run.sh");

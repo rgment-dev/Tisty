@@ -10,14 +10,15 @@ use serde::{Deserialize, Serialize};
 use tisty_markdown::front;
 
 use super::route::{Astray, asked, laid};
-use super::{Book, Born, Finish, Form, Grant, Row, Shape, Thing, Ways, Why};
+use super::{Book, Born, Finish, Form, Grant, Part, Row, Shape, Shaped, Taken, Thing, Ways, Why};
 use crate::cache::Cache;
 use crate::event::{DeviceId, Op, Whose};
 use crate::linked::{path_key, printed};
-use crate::model::{DocId, Hand, Kept};
-use crate::pieces::{Piece, Unfit, connects_by_name};
+use crate::model::{DocId, FolderId, Hand, Kept};
+use crate::pieces::{Piece, Unfit, connects_by_name, declared};
 use crate::plugin_data::{Gone, Refused, Slot};
-use crate::selecting::{Selection, Sight, Wanted};
+use crate::selecting::{Selected, Selection, Sight, Wanted};
+use crate::shaping::Cut;
 use crate::{Error, State};
 
 pub const DRAWER: &str = "mirror";
@@ -49,6 +50,9 @@ pub struct Union {
     pub first: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub born: Option<Born>,
+    /// Its plugin turns each side into the other, and this is where a long file may be cut for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shaped: Option<Cut>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,6 +93,8 @@ pub enum Unset {
     Targets,
     /// The fixed words of a target say how its lines end, which each file says for itself.
     Endings,
+    /// They would connect a program over MCP, or have one run something.
+    Declares,
     NoWay,
     /// Nothing says how a new file is, or two words say it.
     Born,
@@ -97,6 +103,8 @@ pub enum Unset {
     Piece(Unfit),
     /// A piece only goes out, with no fixed words above it.
     Alone,
+    /// The plugin makes the whole of each side, so nothing else says what is in the file.
+    Shaped,
     Kept(Refused),
 }
 
@@ -120,6 +128,14 @@ impl Union {
         }
         if self.born.as_ref().is_some_and(|one| !one.fits()) {
             return Err(Unset::Born);
+        }
+        let made = |one: &Target| {
+            one.part.is_none()
+                && one.form.head.is_none()
+                && one.form.taken == Taken::Always(Part::Whole)
+        };
+        if self.shaped.is_some() && !(self.born.is_none() && self.to.iter().all(made)) {
+            return Err(Unset::Shaped);
         }
         if !(1..=MOST_TARGETS).contains(&self.to.len()) {
             return Err(Unset::Targets);
@@ -145,8 +161,12 @@ impl Union {
                 return Err(Unset::Twice);
             }
             files.insert((place, file, part));
-            if (one.form.head.as_deref()).is_some_and(|head| head.contains('\r')) {
+            let head = one.form.head.as_deref().unwrap_or_default();
+            if head.contains('\r') {
                 return Err(Unset::Endings);
+            }
+            if declared(head) {
+                return Err(Unset::Declares);
             }
             if let Some(part) = one.when.names().next() {
                 return Err(Unset::Part(part.to_owned()));
@@ -296,10 +316,15 @@ pub struct Here<'a> {
     pub computer: &'a DeviceId,
     /// Which documents whoever set the union may take, in the ways it goes.
     pub reaches: &'a dyn Fn(&Whose, &Kept, Ways) -> bool,
+    /// Whether whoever set the union sees the folder it chooses from, in the ways it goes. What is in one it does not see
+    /// is not taken, though it may take that document by itself.
+    pub sees: &'a dyn Fn(&Whose, FolderId, Ways) -> bool,
     /// The folder a place is here, links followed, or why nothing may go those ways in it.
     pub places: &'a dyn Fn(&Whose, &str, Ways) -> Result<Place, Why>,
     /// Why one file of a place may not be kept, by where it ends up.
     pub lets: Lets<'a>,
+    /// Whether another program runs a file by its name. Each change of one waits for the person, asked for or not.
+    pub runs: &'a dyn Fn(&Path) -> bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -322,6 +347,7 @@ pub struct Due {
     at: PathBuf,
     form: Form,
     ways: Ways,
+    short: Ways,
     asks: Ways,
     others: bool,
     elsewhere: bool,
@@ -331,6 +357,7 @@ pub struct Due {
     paused: bool,
     partly: bool,
     part: Option<Piece>,
+    shaped: Option<Cut>,
 }
 
 impl Due {
@@ -341,6 +368,11 @@ impl Due {
     /// What signs it: the mirror and the place.
     pub fn from(&self) -> &str {
         &self.from
+    }
+
+    /// The ways its mirror goes and whoever set it may not, by their permissions or by what they may do in the place.
+    pub fn short(&self) -> Ways {
+        self.short
     }
 
     /// The folder its place is here.
@@ -357,6 +389,7 @@ impl Due {
             at: self.at.clone(),
             form: &self.form,
             ways: self.ways,
+            short: self.short,
             asks: self.asks,
             others: self.others,
             elsewhere: self.elsewhere,
@@ -366,6 +399,7 @@ impl Due {
             paused: self.paused,
             partly: self.partly,
             part: self.part.as_ref(),
+            shaped: (self.shaped.as_ref()).map(|cut| Shaped { cut, formed: None }),
         }
     }
 }
@@ -490,13 +524,27 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
             laid.held.push(held(None, None, Why::Unagreed));
             continue;
         };
-        let selected = union.of.over(&Sight {
-            state: here.state,
-            root: here.root,
-            cache: here.cache,
-            computer: here.computer,
-            reaches: &|kept| (here.reaches)(set.whose, kept, union.ways),
-        });
+        let may = |ways: Ways, goes: &dyn Fn(Ways) -> bool| {
+            let ways = ways.let_go(|ways| goes(ways).then_some(()).ok_or(Why::Unagreed));
+            ways.map(|(_, ways)| ways)
+        };
+        let seen = match union.of.folder {
+            Some(id) => may(union.ways, &|ways| (here.sees)(set.whose, id, ways)),
+            None => Ok(union.ways),
+        };
+        let reached = |kept: &Kept| {
+            seen.and_then(|ways| may(ways, &|ways| (here.reaches)(set.whose, kept, ways)))
+        };
+        let selected = match seen {
+            Ok(_) => union.of.over(&Sight {
+                state: here.state,
+                root: here.root,
+                cache: here.cache,
+                computer: here.computer,
+                reaches: &|kept| reached(kept).is_ok(),
+            }),
+            Err(_) => Selected::default(),
+        };
         let unread = selected.unread.iter();
         laid.held
             .extend(unread.map(|kept| held(None, Some(kept.id), Why::Away)));
@@ -534,7 +582,8 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
         }
         for target in &union.to {
             let place = target.place.as_str();
-            let Place { root, plain } = match (here.places)(set.whose, place, union.ways) {
+            let gives = |ways| (here.places)(set.whose, place, ways);
+            let (Place { root, plain }, given) = match union.ways.let_go(gives) {
                 Ok(place) => place,
                 Err(why) => {
                     laid.held.push(held(Some(place), None, why));
@@ -559,19 +608,26 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                 };
                 let to = root.join(&at);
                 let connects = target.part.is_none() && connects_by_name(&root, &to);
-                let lets = match connects {
-                    true => Err(Why::Connects),
-                    false => (here.lets)(set.whose, place, &to, union.ways),
+                let goes = reached(kept).map(|ways| ways.both(given));
+                let lets = |ways| (here.lets)(set.whose, place, &to, ways);
+                let ways = match goes {
+                    _ if connects => Err(Why::Connects),
+                    Ok(ways) if ways.none() => Err(Why::Unagreed),
+                    goes => goes.and_then(|ways| ways.let_go(lets)),
                 };
-                if let Err(why) = lets {
-                    laid.held.push(Held {
-                        at: Some(to),
-                        ..held(Some(place), Some(kept.id), why)
-                    });
-                    continue;
-                }
+                let ways = match ways {
+                    Ok(((), ways)) => ways,
+                    Err(why) => {
+                        laid.held.push(Held {
+                            at: Some(to),
+                            ..held(Some(place), Some(kept.id), why)
+                        });
+                        continue;
+                    }
+                };
                 let doc = kept.id.to_string();
                 let been = book.been(&mirror, &doc);
+                let runs = (here.runs)(&to);
                 laid.due.push(Due {
                     mirror: mirror.clone(),
                     from: from.clone(),
@@ -581,8 +637,12 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     form: target.form.of(&at),
                     at: to,
                     root: root.clone(),
-                    ways: union.ways,
-                    asks: union.asks,
+                    ways,
+                    short: union.ways.but(ways),
+                    asks: Ways {
+                        out: union.asks.out || runs,
+                        ..union.asks
+                    },
                     // Let out here once, it goes on; what is for one computer waits each time.
                     elsewhere: union.elsewhere
                         && !words_here(kept, here.computer)
@@ -595,6 +655,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     paused: book.paused(&mirror, &doc, place),
                     partly: false,
                     part: target.part.clone(),
+                    shaped: union.shaped.clone(),
                     doc,
                 });
             }

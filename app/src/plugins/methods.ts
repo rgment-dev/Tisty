@@ -1,6 +1,6 @@
 import type { DocDrawn } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { callToken, pluginCall, pluginCancel } from "../api/plugins";
+import { callToken, pluginCall, pluginCancel, pluginSend } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { withOwn } from "./agentsOwn";
 import { withFresh } from "./agentsSeen";
@@ -13,7 +13,7 @@ import {
   type Typed,
   type Waiting,
 } from "./bridge";
-import { filesSaid } from "./filesSaid";
+import { asideSaid, filesSaid } from "./filesSaid";
 import type { Gesture, Hand } from "./gesture";
 import { withLeft } from "./leftShort";
 import { seen } from "./linksSeen";
@@ -74,6 +74,7 @@ const LONGEST_ANSWER: Readonly<Record<string, number>> = {
   "links.getNetwork": LONGEST_BOUNDED_IN_RUST,
   "links.getPreview": LONGEST_BOUNDED_IN_RUST,
   "docs.draw": LONGEST_BOUNDED_IN_RUST,
+  ...(PLUGIN_API_NEXT && { "network.fetch": LONGEST_BOUNDED_IN_RUST }),
   [DRAWS_TEXT]: LONGEST_BOUNDED_IN_RUST,
 };
 
@@ -87,10 +88,42 @@ const WITHIN: Readonly<Record<string, number>> = {
 // Rust gives a request less than this once it goes, so one that takes longer is on screen, waiting for the person.
 export const SENT_WITHIN_MS = 9_000;
 
+const LOOKS_AGAIN_MS = 1_000;
+
 const shown = <T>(asked: Promise<T>, waiting: Waiting): Promise<T> => {
   const late = setTimeout(() => void waiting(asked).catch(() => undefined), SENT_WITHIN_MS);
   return asked.finally(() => clearTimeout(late));
 };
+
+const rest = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+const isAskedOf = (plugin: string) =>
+  pluginSend().then(
+    (now) => now?.plugin.id === plugin,
+    () => false,
+  );
+
+// One that said it waits long may be only waiting, and then the page is as answerable as ever: Rust is asked which it is.
+const shownMeanwhile = <T>(plugin: string, asked: Promise<T>, waiting: Waiting): Promise<T> => {
+  let over = false;
+  const ends = () => {
+    over = true;
+  };
+  const read = async () => {
+    while (!over && (await isAskedOf(plugin))) await rest(LOOKS_AGAIN_MS);
+  };
+  const looks = async () => {
+    while (!over) {
+      await rest(LOOKS_AGAIN_MS);
+      if (!over && (await isAskedOf(plugin))) await waiting(read());
+    }
+  };
+  void looks();
+  return asked.finally(ends);
+};
+
+const waitsLong = (args: unknown): boolean =>
+  typeof (args as { waitSeconds?: unknown } | null)?.waitSeconds === "number";
 
 const BESIDE: Readonly<Record<string, readonly string[]>> = {
   "docs.list": ["docs.private"],
@@ -189,6 +222,7 @@ const finished = async (
 ): Promise<unknown> => {
   if (name === "links.getPreview") return drawnHere(value);
   if (name === "files.list") return filesSaid(value);
+  if (name === "files.listAside") return asideSaid(value);
   if (name === "files.read") return fileDrawn(value as FileRead);
   if (name === "agents.getReaders") return withLeft(value);
   if (name === "agents.getWaiting") return withFresh(value);
@@ -243,7 +277,8 @@ export function reads(plugin: string, hand?: Hand): Methods {
       run: (args, signal, waiting, hand) => {
         if (hand) return byHand(plugin, name, args, hand, signal);
         const asked = called(plugin, name, args, signal);
-        return PLUGIN_API_NEXT && name in SENDS && waiting ? shown(asked, waiting) : asked;
+        if (!PLUGIN_API_NEXT || !(name in SENDS) || !waiting) return asked;
+        return waitsLong(args) ? shownMeanwhile(plugin, asked, waiting) : shown(asked, waiting);
       },
     };
   }

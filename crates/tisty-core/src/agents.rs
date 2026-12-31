@@ -39,7 +39,7 @@ pub use draft::{
 pub use found::{Found, Place, Skip, brought_in, found};
 pub(crate) use gate::placed_by_person;
 pub use gate::{Admitted, Asked, Gate, Seen, gate, gate_holding, gate_saying, unclaimed};
-pub use header::{skill_head, skill_header, with_skill_header, with_trigger};
+pub use header::{Renamed, renamed, skill_head, skill_header, with_skill_header, with_trigger};
 pub use header_fault::{HeaderFault, header_fault};
 pub use homes::{
     KNOWN, Told, assistant_folders, assistant_root, guarded_folders, home_here,

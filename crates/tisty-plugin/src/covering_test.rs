@@ -146,6 +146,14 @@ fn nothing_is_given_past_the_folder_the_older_one_was_held_to() {
 }
 
 #[test]
+fn what_happened_is_told_of_agents_alone_to_who_read_them() {
+    let was = before(&["agents.read"], &[]);
+    let asked = |reach| to_next(&was, &grant("activity.read", false, reach));
+    assert_eq!(asked(Reach::Root(Root::Agents)), Answered::Given);
+    assert_eq!(asked(Reach::Everything), Answered::Never);
+}
+
+#[test]
 fn it_holds_once_as_a_plugin_goes_from_the_first_minor_to_the_next() {
     let asked = grant("mirror.out", false, Reach::Root(Root::Agents));
     let mut was = before(&["agents.write"], &[]);
@@ -203,7 +211,7 @@ fn a_permission_that_was_there_already_is_never_turned_on_by_another() {
 struct Whole {
     id: &'static str,
     why: &'static str,
-    /// The calls that have to prove it. None is there yet: whoever answers the first one proves it, or it leaves the table.
+    /// The calls that still have to prove it: whoever answers the first one proves it, or it leaves the table.
     proved_by: &'static [&'static str],
 }
 
@@ -220,12 +228,12 @@ const GIVEN_WHOLE: &[Whole] = &[
     Whole {
         id: "mirror.obeyed",
         why: PLACES,
-        proved_by: &["mirror.set", "mirror.run"],
+        proved_by: &[],
     },
     Whole {
         id: "mirror.runnable",
         why: PLACES,
-        proved_by: &["mirror.set", "mirror.run"],
+        proved_by: &[],
     },
     Whole {
         id: "files.read",

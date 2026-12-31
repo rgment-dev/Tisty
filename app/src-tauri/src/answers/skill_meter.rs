@@ -42,23 +42,8 @@ pub(super) struct Installed {
 }
 
 pub(super) fn installed(session: &impl Reads, homes: &Homes) -> Vec<Installed> {
-    let me = session.device().clone();
-    let readers = Ledger::open(session.paths().data(), &here()).readers();
     let mut all: Vec<Installed> = Vec::new();
-    for (_, body) in bodies(session) {
-        let Some(card) = Card::of(&body) else {
-            continue;
-        };
-        let mine = card.computer.as_ref().is_none_or(|one| *one == me);
-        if card.kind != Kind::Skill || !mine || !skill_file(&card) {
-            continue;
-        }
-        let read_by: BTreeSet<String> = places::copies(homes, &readers, &card)
-            .into_iter()
-            .flat_map(|(_, ids)| ids)
-            .map(str::to_string)
-            .collect();
-        let one = installed_of(&card, &body, read_by);
+    for (_, one) in installed_here(session, homes, &here()) {
         match all
             .iter_mut()
             .find(|seen| key(&seen.skill) == key(&one.skill))
@@ -71,6 +56,35 @@ pub(super) fn installed(session: &impl Reads, homes: &Homes) -> Vec<Installed> {
         }
     }
     all
+}
+
+/// Each skill of this computer, with the document that holds it.
+fn installed_here(session: &impl Reads, homes: &Homes, here: &str) -> Vec<(String, Installed)> {
+    let me = session.device().clone();
+    let readers = Ledger::open(session.paths().data(), here).readers();
+    let skills = bodies(session).into_iter().filter_map(|(file, body)| {
+        let card = Card::of(&body)?;
+        let mine = card.computer.as_ref().is_none_or(|one| *one == me);
+        if card.kind != Kind::Skill || !mine || !skill_file(&card) {
+            return None;
+        }
+        let read_by: BTreeSet<String> = places::copies(homes, &readers, &card)
+            .into_iter()
+            .flat_map(|(_, ids)| ids)
+            .map(str::to_string)
+            .collect();
+        Some((file, installed_of(&card, &body, read_by)))
+    });
+    skills.collect()
+}
+
+fn unseen_in(readers: &BTreeSet<String>) -> Vec<String> {
+    let unseen: BTreeSet<String> = readers
+        .iter()
+        .filter(|id| !SEEN_BY.contains(&id.as_str()))
+        .map(|id| super::agent_docs::named(id))
+        .collect();
+    unseen.into_iter().collect()
 }
 
 fn skill_file(card: &Card) -> bool {
@@ -154,12 +168,6 @@ fn meter(one: &Installed, runs: &[&SkillRun], zone: &jiff::tz::TimeZone) -> Skil
                 .to_string()
         })
         .collect();
-    let unseen: BTreeSet<String> = one
-        .readers
-        .iter()
-        .filter(|id| !SEEN_BY.contains(&id.as_str()))
-        .map(|id| super::agent_docs::named(id))
-        .collect();
     SkillMeter {
         skill: one.skill.clone(),
         uses: counted(runs.len()),
@@ -167,9 +175,68 @@ fn meter(one: &Installed, runs: &[&SkillRun], zone: &jiff::tz::TimeZone) -> Skil
         by_person: counted(runs.iter().filter(|run| run.by == By::Person).count()),
         last: runs.iter().map(|run| run.at).max(),
         used_days: counted(days.len()),
-        unseen_in: unseen.into_iter().collect(),
+        unseen_in: unseen_in(&one.readers),
         always_tokens: one.always_tokens,
         on_use_tokens: one.on_use_tokens,
+    }
+}
+
+/// What a call of the skill of that text may name it by; empty when it is not one.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn called_in(card: &Card, body: &str) -> BTreeSet<String> {
+    match card.kind == Kind::Skill && skill_file(card) {
+        true => installed_of(card, body, BTreeSet::new()).called,
+        false => BTreeSet::new(),
+    }
+}
+
+/// The skills of this computer and each time one was called.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) struct Skills {
+    all: Vec<(String, Installed)>,
+    /// `None` while the person does not let Tisty look.
+    runs: Option<Vec<SkillRun>>,
+}
+
+/// The documents a call of a skill may have been of, since a line of a call names no document, and those calls.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) struct Called<'a> {
+    pub docs: Vec<String>,
+    /// Every use of any of them, or `None` while the person does not let Tisty look.
+    pub runs: Option<&'a [SkillRun]>,
+    pub unseen: Vec<String>,
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+impl Skills {
+    pub(crate) fn of(&self, file: &str) -> Option<Called<'_>> {
+        let (_, own) = self.all.iter().find(|(one, _)| one == file)?;
+        let same = |one: &Installed| !one.called.is_disjoint(&own.called);
+        let docs = self.all.iter().filter(|(_, one)| same(one));
+        Some(Called {
+            docs: docs.map(|(file, _)| file.clone()).collect(),
+            runs: self.runs.as_deref(),
+            unseen: unseen_in(&own.readers),
+        })
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn skills(
+    session: &Mutex<Session>,
+    here: &str,
+    homes: Option<&Homes>,
+    now: jiff::Timestamp,
+) -> Skills {
+    let (seen, on) = {
+        let session = held(session);
+        (Aside::of(&session), session.config.skill_use())
+    };
+    let ledger = Ledger::open(seen.paths().data(), here);
+    let looks = on && homes.is_some() && ledger.consented();
+    Skills {
+        all: homes.map_or_else(Vec::new, |homes| installed_here(&seen, homes, here)),
+        runs: looks.then(|| uses(seen.paths().cache(), now, on)),
     }
 }
 
