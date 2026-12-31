@@ -25,6 +25,12 @@ export const TOPICS = [
     is: { en: "Calls to read and write the files outside Tisty that the person approves.", es: "Llamadas para leer y escribir los archivos fuera de Tisty que la persona autoriza." }
   },
   {
+    page: { en: "api-history", es: "api-historial" },
+    areas: ["history", "drafts", "reviews", "activity"],
+    title: { en: "History, drafts and proposals", es: "Historial, borradores y propuestas" },
+    is: { en: "Calls to keep versions and compare them, hold what is not saved yet, propose changes and know what happened to something.", es: "Llamadas para guardar versiones y compararlas, conservar lo que falta guardar, proponer cambios y saber qué pasó con algo." }
+  },
+  {
     page: { en: "api-blocks", es: "api-bloques" },
     areas: ["block", "sheet"],
     title: { en: "Blocks and sheets", es: "Bloques y hojas" },

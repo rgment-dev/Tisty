@@ -40,6 +40,7 @@
         { "en": "api-documents", "es": "api-documentos" },
         { "en": "api-links", "es": "api-enlaces" },
         { "en": "api-linked-files", "es": "api-archivos-externos" },
+        { "en": "api-history", "es": "api-historial" },
         { "en": "api-blocks", "es": "api-bloques" },
         { "en": "api-cards", "es": "api-tarjetas" },
         { "en": "api-interface", "es": "api-interfaz" },
