@@ -1127,6 +1127,8 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     crate::plugin_next::talks::forget(&paths.private(), &record.id)?;
     crate::plugin_trees::forget(&paths.private(), &record.id);
     crate::plugin_folders::forget(&paths.private(), &record.id)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_drawers::forget(&paths.private(), &record.id)?;
     crate::plugin_bridge::proposed::disown(&paths.private(), &record.id);
     crate::plugin_agents::resolve::disown(&record.id);
     crate::plugin_agents::write::disown(&record.id);
@@ -1149,6 +1151,15 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     let _ = crate::plugin_health::unmarked(cache, &record.id);
     let _ = std::fs::remove_dir_all(cache.join(PACKAGES).join(&record.id));
     let _ = backing::keep(cache, &record.id, None);
+    Ok(())
+}
+
+/// Or another package that comes later under the same name would draw what the person never gave it.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(super) fn mermaid_forgotten(session: &Mutex<Session>, id: &str) -> Answer<()> {
+    if held(session).config.plugins_mermaid.as_deref() == Some(id) {
+        held(session).keep(|config| config.plugins_mermaid = None)?;
+    }
     Ok(())
 }
 

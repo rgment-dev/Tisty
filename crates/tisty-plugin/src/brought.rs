@@ -69,6 +69,13 @@ pub(crate) fn asked_for(
         });
     #[cfg(tisty_flag = "plugin_api_next")]
     let what = what.or_else(|| {
+        let mut blocks = contributes.blocks.iter();
+        blocks
+            .any(|one| crate::fences::open_to_any(&one.language))
+            .then_some("a block of a language that is nobody's")
+    });
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let what = what.or_else(|| {
         let mut waits = contributes.bars.iter().filter_map(|one| one.when.as_ref());
         waits
             .any(crate::bars::When::looks)

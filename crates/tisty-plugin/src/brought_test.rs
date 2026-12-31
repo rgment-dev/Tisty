@@ -88,6 +88,11 @@ fn what_a_plugin_adds_with_the_next_minor_asks_for_it_too() {
             "a card over a type of document",
         ),
         (
+            "ui.blocks",
+            json!({"blocks": [{"language": "csv", "title": "Table", "entry": "table.html"}]}),
+            "a block of a language that is nobody's",
+        ),
+        (
             "ui.bars",
             json!({"create": [{
                 "id": "letter", "title": "New letter",

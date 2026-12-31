@@ -227,12 +227,13 @@ pub fn linked(app: &AppHandle) {
     }
 }
 
-/// What some answers are made with and no event says: the day, how this computer syncs, and who draws the diagrams.
+/// What some answers are made with and no event says: the day, how this computer syncs, and who draws which blocks.
 #[derive(Clone, PartialEq)]
 struct Around {
     day: jiff::civil::Date,
     sync: Option<tisty_core::config::Sync>,
     diagrams: Option<String>,
+    drawers: crate::plugin_drawers::Chosen,
 }
 
 #[derive(Default)]
@@ -251,7 +252,9 @@ impl Surroundings {
         if differs(|was, now| was.day != now.day) {
             areas.push(TASKS);
         }
-        if differs(|was, now| was.day != now.day || was.diagrams != now.diagrams) {
+        if differs(|was, now| {
+            was.day != now.day || was.diagrams != now.diagrams || was.drawers != now.drawers
+        }) {
             areas.push(DOCS);
         }
         if differs(|was, now| was.sync != now.sync) {
@@ -268,6 +271,7 @@ impl Surroundings {
                 day: crate::today(),
                 sync: session.config.sync.clone(),
                 diagrams: session.config.plugins_mermaid.clone(),
+                drawers: crate::plugin_drawers::Chosen::read(&session.paths.private()),
             }
         });
         for area in self.moved(now) {
