@@ -5,6 +5,7 @@ use serde_json::Value;
 use tauri::{AppHandle, Manager};
 use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::{Fault, Lacks, Refused};
+use tisty_plugin::family::Exit;
 use tisty_plugin::record::Installed;
 
 use crate::plugin_bridge::lacks;
@@ -29,75 +30,24 @@ fn asks(private: &Path, record: &Installed) -> Result<bool, Refused> {
     }
 }
 
-// They write outside with nobody shown what, so one that talked with an agent never makes them.
-fn goes_unseen(method: Method) -> bool {
-    matches!(method, Method::AgentsRunSync | Method::AgentsSetSync)
-}
-
 fn let_go(private: &Path, record: &Installed, method: Method) -> Result<bool, Refused> {
     match asks(private, record)? {
-        true if goes_unseen(method) => Err(lacks::of(record, CONFIRMED)),
+        true if method.exit() == Exit::Unseen => Err(lacks::of(record, CONFIRMED)),
         asked => Ok(asked),
     }
 }
 
 /// What is still missing for what `method` sends to leave, for whoever asks why it is refused.
 pub fn lacking(private: &Path, record: &Installed, method: Method) -> Option<Lacks> {
-    match let_go(private, record, method) {
-        Err(Refused::Lacks(lacks)) if sends(method) => Some(lacks),
+    let lets = match method {
+        // One that would write unseen is told so when it is called.
+        Method::Next(_) => asks(private, record),
+        _ => let_go(private, record, method),
+    };
+    match lets {
+        Err(Refused::Lacks(lacks)) if method.exit().sends() => Some(lacks),
         _ => None,
     }
-}
-
-/// What leaves Tisty by another door than the network: a script, a file of the person's or what an agent reads.
-pub fn goes_beyond(method: Method) -> bool {
-    matches!(
-        method,
-        Method::ProcessesRun
-            | Method::LinkedPropose
-            | Method::LinkedResolve
-            | Method::AgentsKeep
-            | Method::AgentsResolveChange
-            | Method::AgentsSetHere
-            | Method::AgentsAddLead
-            | Method::AgentsCreateRule
-            | Method::AgentsCopyRule
-            | Method::AgentsCreateSkill
-            | Method::AgentsMoveSkill
-            | Method::AgentsResolveShort
-            | Method::AgentsResolveDraft
-            | Method::AgentsRunSync
-            | Method::AgentsSetSync
-            | Method::AgentsSetHeader
-            | Method::AgentsCreateHook
-            | Method::AgentsSetHook
-            | Method::AgentsRunHook
-            | Method::AgentsSetHookEntry
-    )
-}
-
-fn sends(method: Method) -> bool {
-    match method {
-        #[cfg(tisty_flag = "plugin_api_next")]
-        Method::Next(door) => next_goes_beyond(door.name),
-        _ => method == Method::NetworkFetch || goes_beyond(method),
-    }
-}
-
-/// The same as `goes_beyond` among the calls of the next minor.
-#[cfg(tisty_flag = "plugin_api_next")]
-pub fn next_goes_beyond(name: &str) -> bool {
-    matches!(
-        name,
-        "files.putBack"
-            | "files.setAside"
-            | "mirror.set"
-            | "mirror.run"
-            | "mirror.pause"
-            | "mirror.drop"
-            | "network.signIn"
-            | "processes.keep"
-    )
 }
 
 /// Whether the person is asked of what `method` does once more here, in place of the question of the window that calls it.
@@ -106,26 +56,24 @@ pub fn asked_apart(
     record: &Installed,
     method: Method,
 ) -> Result<bool, Refused> {
-    if !goes_beyond(method) {
+    if !method.exit().goes_beyond() {
         return Ok(false);
     }
     let private = held(session).paths.private();
-    let runs = matches!(method, Method::ProcessesRun | Method::AgentsRunHook);
-    Ok(let_go(&private, record, method)? && runs)
+    Ok(let_go(&private, record, method)? && method.exit() == Exit::Runs)
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
-pub fn next_allowed(session: &Mutex<Session>, record: &Installed, name: &str) -> Result<(), Fault> {
-    if !next_goes_beyond(name) {
+pub fn next_allowed(session: &Mutex<Session>, record: &Installed, exit: Exit) -> Result<(), Fault> {
+    if !exit.goes_beyond() {
         return Ok(());
     }
-    unseen_or_not(record, name, allowed_now(session, record)?).map_err(Fault::from)
+    unseen_or_not(record, exit, allowed_now(session, record)?).map_err(Fault::from)
 }
 
-// They may write outside what the person is not shown right then, so one that talked with an agent never makes them.
 #[cfg(tisty_flag = "plugin_api_next")]
-fn unseen_or_not(record: &Installed, name: &str, asks: bool) -> Result<(), Refused> {
-    match asks && ["mirror.run", "mirror.pause"].contains(&name) {
+fn unseen_or_not(record: &Installed, exit: Exit, asks: bool) -> Result<(), Refused> {
+    match asks && exit == Exit::Unseen {
         true => Err(lacks::of(record, CONFIRMED)),
         false => Ok(()),
     }

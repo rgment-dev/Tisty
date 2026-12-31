@@ -4,7 +4,7 @@ use super::things::{
     Fields, Filter, Inside, LONGEST_FIELD, LONGEST_PLACE, MOST_THINGS, Outcome, Settled, Thing,
 };
 use super::{Call, Few, Listed, Maybe, Sought, Text};
-use crate::family::{Family, asks, delicate, hears, narrowed, reads, writes};
+use crate::family::{Exit, Family, asks, delicate, hears, narrowed, reads, writes};
 use crate::permission::{Class, Narrowing};
 
 pub mod aside;
@@ -39,14 +39,24 @@ pub const FAMILY: Family = Family {
         delicate(RUNNABLE, Class::Critical).ready(),
     ],
     doors: &[
-        asks("mirror.set", ANY).may(&[DOCS, FILES]).ready(),
+        asks("mirror.set", ANY)
+            .may(&[DOCS, FILES])
+            .leaves(Exit::Beyond)
+            .ready(),
         reads("mirror.list", ANY).may(&[DOCS, FILES]).ready(),
-        writes("mirror.run", ANY).may(&[DOCS]).ready(),
-        writes("mirror.pause", ANY).ready(),
-        asks("mirror.drop", ANY).ready(),
+        writes("mirror.run", ANY)
+            .may(&[DOCS])
+            .leaves(Exit::Unseen)
+            .ready(),
+        writes("mirror.pause", ANY).leaves(Exit::Unseen).ready(),
+        asks("mirror.drop", ANY).leaves(Exit::Beyond).ready(),
         hears("mirror.shape", ANY).ready(),
-        asks("files.setAside", BY_PIECES).ready(),
-        asks("files.putBack", BY_PIECES).ready(),
+        asks("files.setAside", BY_PIECES)
+            .leaves(Exit::Beyond)
+            .ready(),
+        asks("files.putBack", BY_PIECES)
+            .leaves(Exit::Beyond)
+            .ready(),
         reads("files.listAside", BY_PIECES)
             .may(&["files.read"])
             .ready(),

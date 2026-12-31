@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::things::Outcome;
 use super::{Call, Few, Line, Maybe, Text};
 pub use crate::accounts::SIGN_IN;
-use crate::family::{Family, asks, delicate, narrowed, permission};
+use crate::family::{Exit, Family, asks, delicate, narrowed, permission};
 use crate::permission::{Class, Narrowing};
 
 pub const LONGEST_ADDRESS: usize = 2_000;
@@ -26,7 +26,9 @@ pub const FAMILY: Family = Family {
     ],
     doors: &[
         asks("network.askSite", &[SITE, LOCAL]).ready(),
-        asks("network.signIn", &[SIGN_IN]).ready(),
+        asks("network.signIn", &[SIGN_IN])
+            .leaves(Exit::Beyond)
+            .ready(),
     ],
 };
 

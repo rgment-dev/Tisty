@@ -12,6 +12,30 @@ pub enum Does {
     Hears,
 }
 
+/// By where what a call does leaves Tisty. Only Tisty reads it: the contract never tells it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Exit {
+    /// It reads, or writes inside Tisty.
+    Stays,
+    Network,
+    /// Another door than the network: a script, a file of the person's or what an agent reads.
+    Beyond,
+    /// Beyond too, and the person is asked once more in Tisty's window, in place of the question of the one that calls it.
+    Runs,
+    /// Beyond too, with nobody shown what, so a plugin that talked with an agent never makes it.
+    Unseen,
+}
+
+impl Exit {
+    pub const fn goes_beyond(self) -> bool {
+        matches!(self, Self::Beyond | Self::Runs | Self::Unseen)
+    }
+
+    pub const fn sends(self) -> bool {
+        !matches!(self, Self::Stays)
+    }
+}
+
 /// One call of the next minor: who may make it, and whether Tisty already has what answers it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Door {
@@ -27,6 +51,7 @@ pub struct Door {
     pub grows: bool,
     /// Whether a read looks past what Tisty holds, as in a folder of the person's: nothing says when that moves, so it is not watched.
     pub outside: bool,
+    pub exit: Exit,
     /// A call that waits is not there for a plugin.
     pub ready: bool,
 }
