@@ -4,7 +4,6 @@ pub(super) mod diary;
 pub(super) mod echoed;
 pub(super) mod gists;
 pub(super) mod guards;
-pub(super) mod held_prints;
 pub(super) mod ideas;
 pub(super) mod listed;
 pub(super) mod loose;
@@ -17,3 +16,5 @@ pub(super) mod spoken;
 pub(super) mod told;
 pub(super) mod unflagging;
 pub(super) mod wrapped;
+
+pub(super) use super::kept::prints as held_prints;
