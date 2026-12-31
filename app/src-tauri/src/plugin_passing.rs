@@ -1,7 +1,7 @@
 //! What is done with the passwords and keys Tisty finds in what a plugin reads. The person says it, in a window of
 //! Tisty's that no plugin opens, changes or answers. Whatever nobody said is covered.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -47,7 +47,7 @@ pub enum Word {
 }
 
 /// Where what holds them goes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Toward {
     /// To the plugin, which reads it.
@@ -59,6 +59,8 @@ pub enum Toward {
 }
 
 impl Toward {
+    const EVERY: [Self; 3] = [Self::Read, Self::In, Self::Out];
+
     /// What can be done with them, and first what is done when nobody says.
     const fn offers(self, passes: bool) -> &'static [Word] {
         match (self, passes) {
@@ -148,12 +150,30 @@ struct Question {
 struct OfThing {
     word: Word,
     readers: Readers,
+    at: At,
+}
+
+/// A place of a plugin, in one sense.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct At {
+    plugin: String,
     place: String,
+    toward: Toward,
+}
+
+impl At {
+    fn of(plugin: &str, from: &Source) -> Self {
+        Self {
+            plugin: plugin.to_owned(),
+            place: from.place.clone(),
+            toward: from.toward,
+        }
+    }
 }
 
 /// A place of a plugin, as it was given when the person was asked.
 struct Given {
-    place: [String; 2],
+    at: At,
     ended: usize,
 }
 
@@ -166,18 +186,34 @@ struct Inside {
     /// What was said of each thing, for the page that asked and no other.
     of_things: HashMap<[String; 3], OfThing>,
     /// What was said of what comes next from what is kept nowhere.
-    of_places: HashMap<[String; 2], Word>,
+    of_places: HashMap<At, Word>,
     /// How many times what was said of a place ended.
-    ended: HashMap<[String; 2], usize>,
+    ended: HashMap<At, usize>,
+    /// What ended and is still written on disk: it counts for nothing there.
+    unwritten: HashSet<At>,
 }
 
 impl Inside {
-    fn ended(&self, place: &[String; 2]) -> usize {
-        self.ended.get(place).copied().unwrap_or(0)
+    fn ended(&self, at: &At) -> usize {
+        self.ended.get(at).copied().unwrap_or(0)
+    }
+
+    fn cleared(&mut self, private: &Path, at: &At) -> std::io::Result<()> {
+        let gone = kept::let_go(private, &at.plugin, &at.place, Some(at.toward));
+        match gone {
+            Ok(()) => self.unwritten.remove(at),
+            Err(_) => self.unwritten.insert(at.clone()),
+        };
+        gone
+    }
+
+    /// Whether what is on disk of that place counts, once what ended is gone from there.
+    fn counts(&mut self, private: &Path, at: &At) -> bool {
+        !self.unwritten.contains(at) || self.cleared(private, at).is_ok()
     }
 
     fn stands(&self, given: &Given) -> bool {
-        self.ended(&given.place) == given.ended
+        self.ended(&given.at) == given.ended
     }
 }
 
@@ -261,22 +297,47 @@ impl Passing {
         None
     }
 
-    /// What the person said of a folder ends with it, wherever it is held.
-    pub fn let_go(&self, private: &Path, plugin: &str, place: &str) -> std::io::Result<()> {
-        let key = [plugin, place].map(str::to_owned);
+    /// What the person said of a place ends, wherever it is held, in one sense or in every one.
+    pub fn let_go(
+        &self,
+        private: &Path,
+        (plugin, place): (&str, &str),
+        toward: Option<Toward>,
+    ) -> std::io::Result<()> {
         let mut inside = self.inside();
-        inside.of_places.remove(&key);
-        inside
-            .of_things
-            .retain(|[by, ..], one| by != plugin || one.place != place);
-        *inside.ended.entry(key).or_default() += 1;
-        kept::let_go(private, plugin, place, None)
+        let senses = Toward::EVERY.into_iter();
+        let mut told = Ok(());
+        for toward in senses.filter(|one| toward.is_none_or(|toward| toward == *one)) {
+            let at = At {
+                plugin: plugin.to_owned(),
+                place: place.to_owned(),
+                toward,
+            };
+            inside.of_places.remove(&at);
+            inside.of_things.retain(|_, one| one.at != at);
+            *inside.ended.entry(at.clone()).or_default() += 1;
+            told = told.and(inside.cleared(private, &at));
+        }
+        told
     }
 
-    fn given(&self, plugin: &str, place: &str) -> Given {
-        let place = [plugin, place].map(str::to_owned);
-        let ended = self.inside().ended(&place);
-        Given { place, ended }
+    fn given(&self, plugin: &str, from: &Source) -> Given {
+        let at = At::of(plugin, from);
+        let ended = self.inside().ended(&at);
+        Given { at, ended }
+    }
+
+    fn on_disk(
+        &self,
+        private: &Path,
+        plugin: &str,
+        (one, from): (Option<&Holding>, &Source),
+        by: (&Readers, &[Word]),
+    ) -> Option<Word> {
+        let counts = self.inside().counts(private, &At::of(plugin, from));
+        counts
+            .then(|| kept::said(private, plugin, from, one, by))
+            .flatten()
     }
 
     fn left_out(
@@ -293,17 +354,11 @@ impl Passing {
         if inside.of_things.iter().any(of_it) {
             return true;
         }
-        let place = [plugin, &from.place].map(str::to_owned);
-        let place = inside.of_places.get(&place).copied();
+        let place = inside.of_places.get(&At::of(plugin, from)).copied();
         drop(inside);
         let kept = || {
-            kept::said(
-                private,
-                plugin,
-                from,
-                Some(one),
-                (now, from.toward.offers(true)),
-            )
+            let by = (now, from.toward.offers(true));
+            self.on_disk(private, plugin, (Some(one), from), by)
         };
         place.or_else(kept) == Some(Word::LeftOut)
     }
@@ -326,7 +381,7 @@ impl Passing {
             let said = OfThing {
                 word,
                 readers: readers.clone(),
-                place: given.place[1].clone(),
+                at: given.at.clone(),
             };
             (key, said)
         }));
@@ -483,7 +538,8 @@ pub fn kept_of(
     let private = crate::held(&session).paths.private();
     let now = Readers::now(app, record, from.toward);
     let offered = from.toward.offers(holds(record, PASS));
-    kept::said(&private, &record.id, from, Some(one), (&now, offered))
+    let passing = app.state::<Passing>();
+    passing.on_disk(&private, &record.id, (Some(one), from), (&now, offered))
 }
 
 /// Asked from a window of Tisty's where the person decides, with no call of the plugin. What they say is kept of each of
@@ -546,7 +602,7 @@ impl Asking<'_> {
             return covered();
         };
         let page = Page { plugin: &id, page };
-        let given = self.passing.given(&id, &from.place);
+        let given = self.passing.given(&id, from);
         let known = |readers: &Readers| -> Vec<Option<Word>> {
             let of = |one: &Holding| self.passing.of_thing(page, &one.about, readers);
             all.iter().map(of).collect()
@@ -598,7 +654,7 @@ impl Asking<'_> {
     /// The person is at it already, so it never tires the plugin. Closed, nothing moves and nothing is kept.
     fn reviewed(&self, who: Who, all: &[Holding], from: &Source) -> Result<Vec<Word>, Refused> {
         let id = who.id.clone();
-        let given = self.passing.given(&id, &from.place);
+        let given = self.passing.given(&id, from);
         let _turn = self.turn_for(&given)?;
         let readers = (self.readers)().ok_or(Refused::Missing)?;
         let things: Vec<&Holding> = all.iter().collect();
@@ -618,9 +674,12 @@ impl Asking<'_> {
         let new = each.chain(said.lasting.then_some(None));
         let new = new.map(|one| Kept::of(from, one, word, &readers));
         let _asked = crate::UNFINISHED.after();
-        let inside = self.passing.inside();
+        let mut inside = self.passing.inside();
         if !inside.stands(&given) {
             return Ok(vec![Word::LeftOut; all.len()]);
+        }
+        if !inside.counts(self.private, &given.at) {
+            return Err(Refused::Failed);
         }
         kept::keep(self.private, &id, new.collect()).map_err(|_| Refused::Failed)?;
         drop(inside);
@@ -652,21 +711,24 @@ impl Asking<'_> {
             return word;
         }
         if !from.stays {
-            inside.of_places.insert(given.place.clone(), word);
+            inside.of_places.insert(given.at.clone(), word);
             return word;
         }
         let one = Kept::of(from, None, word, told);
         // Not kept, it is asked again the next time.
-        let _ = kept::keep(self.private, &given.place[0], vec![one]);
+        if inside.counts(self.private, &given.at) {
+            let _ = kept::keep(self.private, &given.at.plugin, vec![one]);
+        }
         word
     }
 
     fn of_place(&self, id: &str, from: &Source, now: &Readers) -> Option<Word> {
         if !from.stays {
-            let key = [id, &from.place].map(str::to_owned);
-            return self.passing.inside().of_places.get(&key).copied();
+            let at = At::of(id, from);
+            return self.passing.inside().of_places.get(&at).copied();
         }
-        kept::said(self.private, id, from, None, (now, (self.offered)()))
+        let by = (now, (self.offered)());
+        self.passing.on_disk(self.private, id, (None, from), by)
     }
 }
 
@@ -747,6 +809,7 @@ pub fn plugin_passing_kept(
 #[tauri::command(async)]
 pub fn plugin_passing_forget(
     window: tauri::WebviewWindow,
+    passing: tauri::State<'_, Passing>,
     id: String,
     toward: Toward,
     place: String,
@@ -754,7 +817,9 @@ pub fn plugin_passing_forget(
 ) -> Answer<()> {
     crate::viewing::plugin_setup::main_or_its_own(&window, &id)?;
     let private = crate::plugins::kept::given_sites::private_of(&session, &id)?;
-    kept::let_go(&private, &id, &place, Some(toward)).map_err(|_| Refusal::of("unwritable"))
+    passing
+        .let_go(&private, (&id, &place), Some(toward))
+        .map_err(|_| Refusal::of("unwritable"))
 }
 
 #[cfg(test)]
