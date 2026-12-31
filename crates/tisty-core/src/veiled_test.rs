@@ -2256,6 +2256,8 @@ fn a_password_under_the_same_titles_is_still_hidden() {
         (rows("user\tpassword", "me\tcorrecthorse"), "correcthorse"),
         (rows("usuario\tclave", "ana\topenTheDoor"), "openTheDoor"),
         (rows("equipo\tpass", "salon\tcorrecthorse"), "correcthorse"),
+        (rows("Wi-Fi\tpass", "salon\tcorrecthorse"), "correcthorse"),
+        (rows("cuentas\tpass", "banco\tcorrecthorse"), "correcthorse"),
         (
             rows("one\tpass\tnote", "me\tcorrecthorse\thome"),
             "correcthorse",
@@ -2323,6 +2325,18 @@ fn a_password_under_the_same_titles_is_still_hidden() {
         ("create user me identified by tiger;\n", "tiger"),
         (
             "create user me identified by tiger default tablespace users\n",
+            "tiger",
+        ),
+        (
+            "create user me\n  identified by tiger enable editions\n",
+            "tiger",
+        ),
+        (
+            "run(\"create user me identified by tiger enable editions\")\n",
+            "tiger",
+        ),
+        (
+            "create user me identified by \\\n  tiger somewhere\n",
             "tiger",
         ),
         ("identified by tiger\n", "tiger"),

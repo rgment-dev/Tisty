@@ -18,10 +18,55 @@ const ENOUGH_ROWS: u8 = 32;
 
 // What stands beside a password in the names of a table: whom it is of, or what it opens.
 const OPENED: &[&str] = &[
-    "user", "users", "username", "usuario", "usuarios", "login", "email", "mail", "correo", "name",
-    "nombre", "account", "cuenta", "client", "cliente", "url", "host", "site", "sitio", "web",
-    "service", "servicio", "server", "servidor", "device", "equipo", "router", "red", "network",
-    "wifi", "ssid",
+    "user",
+    "users",
+    "username",
+    "usuario",
+    "usuarios",
+    "login",
+    "email",
+    "emails",
+    "mail",
+    "correo",
+    "correos",
+    "name",
+    "nombre",
+    "account",
+    "accounts",
+    "cuenta",
+    "cuentas",
+    "client",
+    "clients",
+    "cliente",
+    "clientes",
+    "url",
+    "host",
+    "hosts",
+    "site",
+    "sites",
+    "sitio",
+    "sitios",
+    "web",
+    "service",
+    "services",
+    "servicio",
+    "servicios",
+    "server",
+    "servers",
+    "servidor",
+    "servidores",
+    "device",
+    "devices",
+    "equipo",
+    "equipos",
+    "router",
+    "red",
+    "redes",
+    "network",
+    "networks",
+    "wifi",
+    "wi-fi",
+    "ssid",
 ];
 // The whole title beside `Clave` when it is the name of a text, and beside `Pass` when it is of a check.
 const OF_TEXTS: &[&str] = &[
@@ -129,7 +174,7 @@ impl Table {
             _ => false,
         };
         let mut words = titles.iter().flat_map(|one| one.split([' ', '_', '-']));
-        let of_a_password = words.any(|one| OPENED.contains(&one));
+        let of_a_password = titled(OPENED) || words.any(|one| OPENED.contains(&one));
         Some(Self {
             doubted: (of_something_else || before.hold(with, cells.len())) && !of_a_password,
             with,

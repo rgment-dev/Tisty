@@ -48,6 +48,13 @@ const AFTER_A_PASSWORD: &[&str] = &[
     "with",
 ];
 
+// What only a sentence says: rows are identified by, or identified by their.
+const BEFORE_IN_A_SENTENCE: &[&str] = &["is", "are", "was", "were", "be", "been", "being"];
+const AFTER_IN_A_SENTENCE: &[&str] = &[
+    "a", "an", "the", "its", "their", "his", "her", "my", "our", "your", "this", "that", "these",
+    "those",
+];
+
 /// A command that goes on in the next line, and whether what it last said is still to come.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Going {
@@ -179,7 +186,7 @@ fn said_by(
         let Some(said) = said else {
             break;
         };
-        if *command == "identified by" && is_a_sentence(text, from, &said) {
+        if *command == "identified by" && is_a_sentence(text, from, command, &said) {
             break;
         }
         found.push(Hidden::new(view.span(said.clone()), command));
@@ -213,8 +220,8 @@ fn said_by(
     at
 }
 
-// identified by their title, and not create user me identified by tiger: a sentence that goes on past a word like others.
-fn is_a_sentence(text: &str, from: usize, said: &Range<usize>) -> bool {
+// rows are identified by title and not by place: it has to read as a sentence, since a statement may begin lines before.
+fn is_a_sentence(text: &str, from: usize, command: &str, said: &Range<usize>) -> bool {
     let after = text[said.end..].strip_prefix(' ').unwrap_or_default();
     let next: String = after
         .chars()
@@ -230,8 +237,9 @@ fn is_a_sentence(text: &str, from: usize, said: &Range<usize>) -> bool {
     }
     let near = &text[text.floor_char_boundary(from.saturating_sub(FARTHEST))..from];
     let line = near.rsplit('\n').next().unwrap_or_default().to_lowercase();
-    let mut words = line.split_whitespace();
-    !words.any(|one| ["create", "alter", "grant"].contains(&one))
+    let before = line.strip_suffix(command).unwrap_or_default();
+    let last = before.split_whitespace().next_back().unwrap_or_default();
+    BEFORE_IN_A_SENTENCE.contains(&last) || AFTER_IN_A_SENTENCE.contains(&&text[said.clone()])
 }
 
 // How far a command may go: the string it is in, or as much as is looked at.
