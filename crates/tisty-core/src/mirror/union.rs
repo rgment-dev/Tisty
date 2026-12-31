@@ -14,7 +14,8 @@ use super::came::{self, Coming, Outside};
 use super::owned::{Of, Owned};
 use super::route::{Astray, asked, laid, literal};
 use super::{
-    Book, Born, Finish, Form, Grant, Lands, Part, Row, Shape, Shaped, Taken, Thing, Ways, Why,
+    Book, Born, Finish, Form, Grant, KeysSaid, Lands, Part, Row, Shape, Shaped, Taken, Thing, Ways,
+    Why,
 };
 use crate::cache::Cache;
 use crate::event::{DeviceId, Op, Whose};
@@ -415,6 +416,7 @@ pub struct Here<'a> {
     pub runs: &'a dyn Fn(&Path) -> bool,
     /// What there is in the folders a union brings from.
     pub outside: &'a dyn Outside,
+    pub keys: KeysSaid,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -449,6 +451,7 @@ pub struct Due {
     pub(super) part: Option<Piece>,
     pub(super) comes: Option<Coming>,
     pub(super) shaped: Option<Cut>,
+    pub(super) keys: KeysSaid,
 }
 
 impl Due {
@@ -507,6 +510,7 @@ impl Due {
             part: self.part.as_ref(),
             comes: self.comes.as_ref().map(Coming::told),
             shaped: (self.shaped.as_ref()).map(|cut| Shaped { cut, formed: None }),
+            keys: self.keys.0.as_deref(),
         }
     }
 }
@@ -812,6 +816,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     },
                     paused: book.paused(&mirror, &doc, place),
                     partly: false,
+                    keys: here.keys.clone(),
                     part: target.part.clone(),
                     comes: None,
                     shaped: union.shaped.clone(),

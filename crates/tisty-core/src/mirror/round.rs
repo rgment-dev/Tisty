@@ -10,7 +10,7 @@ use super::{
     Act, Answer, Book, Case, Drift, Endings, Finish, Form, Row, Shaped, Spot, Ways, Why, decide,
     weigh,
 };
-use super::{Comes, came, parted, shaped};
+use super::{Comes, Keys, came, parted, shaped};
 use crate::linked::{self, Fault, Origin, escapes, on_disk, path_key, printed, write_over};
 use crate::pieces::{self, Against, Piece, connects_by_name, connects_by_words};
 
@@ -44,6 +44,8 @@ pub struct Thing<'a> {
     pub comes: Option<Comes<'a>>,
     /// Its plugin says what each side turns into, and not `form`.
     pub shaped: Option<Shaped<'a>>,
+    /// What the person said of the passwords it would take out. With nobody to tell it, those wait.
+    pub keys: Option<&'a dyn Keys>,
 }
 
 impl Thing<'_> {
@@ -564,7 +566,12 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
         Act::Wait(_) if one.first && one.ways.out => Ok((judged, Does::Nothing)),
         Act::Wait(_) if only_finish(one, &drift).is_none() => Ok((judged, Does::Nothing)),
         Act::Note => Ok((judged, note(here))),
-        Act::Write => writes(here, seen.clone(), finish),
+        Act::Write => writes(here, seen.clone(), finish).and_then(|(act, does)| {
+            if let Does::Write { file, .. } = &does {
+                one.lets_out(file)?;
+            }
+            Ok((act, does))
+        }),
         _ => comes(home, book, one, drift, judged),
     };
     let (act, does) = does.unwrap_or_else(|why| (Act::Wait(why), Does::Nothing));
@@ -968,6 +975,10 @@ fn comes(
     // Made of both, it says what neither did alone.
     if act == Act::Weave && pieces::does(&one.at, &file).is_some() {
         return Err(Why::Both);
+    }
+    // Before any of it is brought: the document never takes in what its file then would not.
+    if act == Act::Weave {
+        one.lets_out(&file)?;
     }
     let does = Does::Bring {
         words,

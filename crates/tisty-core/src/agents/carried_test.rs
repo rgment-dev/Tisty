@@ -352,6 +352,7 @@ impl World {
             lets: &|_, _, _, _| Ok(()),
             runs: &|_| false,
             outside: &Closed,
+            keys: Default::default(),
         };
         due(&here, book)
     }

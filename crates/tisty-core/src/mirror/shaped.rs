@@ -165,6 +165,8 @@ pub(super) fn meant(book: &Book, one: &Thing, emptied: usize) -> Meant {
         {
             Act::Wait(Why::Unshaped)
         }
+        // Before its plugin is asked for a file that may not be written.
+        Act::Write => (one.lets_out(one.words.as_bytes())).map_or_else(Act::Wait, |()| Act::Write),
         act => one.told(act),
     };
     told(act, false)
@@ -239,9 +241,14 @@ fn does<'a>(book: &Book, one: &Thing<'a>, meant: &Meant) -> Result<(Act, Does<'a
                 None if connects_by_words(&one.at, file) => return Err(Why::Connects),
                 None => {}
             }
-            match covered(file) {
-                true => Err(Why::Covered),
-                false => Ok((Act::Write, Does::Write(file))),
+            if covered(file) {
+                return Err(Why::Covered);
+            }
+            match one.lets_out(file) {
+                // It is not in the document, so nobody could show it to the person.
+                Err(Why::Keys) => Err(Why::Secret),
+                Err(why) => Err(why),
+                Ok(()) => Ok((Act::Write, Does::Write(file))),
             }
         }
         (Gives::Words(words), Side::File) => {

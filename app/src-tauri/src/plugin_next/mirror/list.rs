@@ -833,6 +833,7 @@ pub fn stands(act: Act) -> Stands {
         Why::Moved => (State::Unplaced, "moved"),
         Why::Shut => (State::Cannot, "shut"),
         Why::Secret | Why::Covered => (State::Cannot, "secret"),
+        Why::Keys => (State::Waiting, "keys"),
         Why::Astray => (State::Cannot, "astray"),
         Why::Repeated => (State::Cannot, "repeated"),
         Why::Connects => (State::Cannot, "connects"),

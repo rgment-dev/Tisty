@@ -1,8 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use super::*;
+use crate::mirror::keys::tests::Says;
 use crate::mirror::round::tests::same;
-use crate::mirror::{Answer, Form, Stood, Ways, foresee, round};
+use crate::mirror::{Answer, Form, Keys, Stood, Ways, foresee, round};
 
 const OUT: Ways = Ways {
     out: true,
@@ -29,6 +30,7 @@ struct Room {
     shaped: bool,
     /// What the plugin was asked for, by the side it was made from.
     asked: Vec<Side>,
+    keys: Option<Result<(), Why>>,
 }
 
 struct Doc<'a>(&'a mut String);
@@ -74,6 +76,7 @@ fn room(ways: Ways) -> Room {
         first: false,
         shaped: true,
         asked: Vec::new(),
+        keys: None,
     }
 }
 
@@ -97,6 +100,7 @@ impl Room {
     ) -> T {
         let (form, cut) = (Form::default(), Cut::Lines);
         let (root, words) = (self.root.clone(), self.doc.clone());
+        let keys = self.keys.map(Says);
         let thing = Thing {
             from: "m/out",
             doc: "d",
@@ -112,6 +116,7 @@ impl Room {
             first: self.first,
             paused: false,
             partly: false,
+            keys: keys.as_ref().map(|one| one as &dyn Keys),
             born: Finish::default(),
             plain: false,
             part: None,
@@ -170,6 +175,30 @@ impl Room {
         book.answer(&self.at(), said);
         book.keep(&self.home).unwrap();
     }
+}
+
+#[test]
+fn a_document_with_a_password_is_turned_into_its_file_once_the_person_says_so() {
+    let mut room = room(OUT);
+    room.doc = "# ghp_FAKEsecretTOKEN1234567890abcdefgh\n".into();
+    assert_eq!(room.round(), Act::Wait(Why::Keys));
+    assert!(room.asked.is_empty(), "its plugin is asked for nothing");
+    room.keys = Some(Err(Why::Secret));
+    assert_eq!(room.round(), Act::Wait(Why::Secret));
+    room.keys = Some(Ok(()));
+    assert_eq!(room.round(), Act::Write);
+    assert_eq!(room.says(), "[ghp_FAKEsecretTOKEN1234567890abcdefgh]");
+}
+
+#[test]
+fn a_password_that_only_the_plugin_put_in_the_file_stays_out() {
+    let mut room = room(OUT);
+    let mut formed = room.forms().unwrap();
+    formed.gives = Ok(Gives::File(
+        b"[ghp_FAKEsecretTOKEN1234567890abcdefgh]".to_vec(),
+    ));
+    assert_eq!(room.goes(Some(&formed)), Act::Wait(Why::Secret));
+    assert!(!room.at().exists());
 }
 
 #[test]

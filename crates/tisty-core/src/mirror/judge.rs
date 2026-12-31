@@ -191,6 +191,8 @@ pub enum Why {
     Away,
     Linked,
     Secret,
+    /// It would leave with a password or a key, and the person has not said whether it may.
+    Keys,
     TooBig,
     Unfit,
     /// Its plugin gave it no form it could take.

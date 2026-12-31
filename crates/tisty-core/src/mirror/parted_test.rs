@@ -4,9 +4,10 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::linked::tests::linked_folder;
+use crate::mirror::keys::tests::Says;
 use crate::mirror::{
-    Answer, Finish, Form, Pause, Side, Spot, Stood, Ways, foresee, foresee_let_go, let_go_agreed,
-    round,
+    Answer, Finish, Form, Keys, Pause, Side, Spot, Stood, Ways, foresee, foresee_let_go,
+    let_go_agreed, round,
 };
 use crate::pieces::Made;
 
@@ -46,6 +47,7 @@ pub struct Room {
     all: Vec<One>,
     form: Form,
     ways: Ways,
+    keys: Option<Says>,
 }
 
 fn files_in(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
@@ -94,6 +96,7 @@ pub fn room() -> Room {
         all: Vec::new(),
         form: Form::default(),
         ways: OUT,
+        keys: None,
     }
 }
 
@@ -150,6 +153,7 @@ impl Room {
                 first: false,
                 paused: one.paused,
                 partly: false,
+                keys: self.keys.as_ref().map(|one| one as &dyn Keys),
                 short: Ways::default(),
                 born: Finish::default(),
                 shaped: None,
@@ -304,6 +308,21 @@ fn three(settings: &str, notes: &str) -> Room {
     room.part("key", "s.json", THEME, "\"dark\"");
     room.part("line", "n.md", RULE, "export A=1");
     room
+}
+
+#[test]
+fn a_piece_is_asked_about_for_its_own_password_and_not_for_one_beside_it() {
+    let beside = NOTES.replace("words of mine", "ghp_FAKEsecretTOKEN1234567890abcdefgh");
+    let mut room = room();
+    room.file("n.md", &beside);
+    room.part("line", "n.md", RULE, "export A=1");
+    assert_eq!(room.round(), [Act::Write]);
+    let was = room.read("n.md");
+    room.says("line", "export A=ghp_OTHERsecretTOKEN234567890abcdef");
+    assert_eq!(room.round(), [Act::Wait(Why::Keys)]);
+    assert_eq!(room.read("n.md"), was);
+    room.keys = Some(Says(Ok(())));
+    assert_eq!(room.round(), [Act::Write]);
 }
 
 #[test]

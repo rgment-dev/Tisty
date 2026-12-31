@@ -759,6 +759,7 @@ impl Bringing<'_> {
             plain: false,
             paused: self.book.paused(self.mirror, &doc, self.place),
             partly: false,
+            keys: self.here.keys.clone(),
             part: None,
             comes: Some(Coming {
                 seal,

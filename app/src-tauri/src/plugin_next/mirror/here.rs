@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use tisty_core::Paths;
 use tisty_core::State;
-use tisty_core::api::syncing::mirror::{self, Book, Laid, Place, Ways, Why, unsigned};
+use tisty_core::api::syncing::mirror::{self, Book, KeysSaid, Laid, Place, Ways, Why, unsigned};
 use tisty_core::event::{DeviceId, Whose};
 use tisty_core::model::{FolderId, Kept};
 use tisty_plugin::bridge::{holds, unlocks};
@@ -121,6 +121,7 @@ impl<'a> Ground<'a> {
             lets: &|by, place, at, ways| self.lets(by, place, at, ways),
             runs: &runs,
             outside: &found,
+            keys: KeysSaid(None),
         };
         mirror::due(&here, book)
     }

@@ -273,6 +273,7 @@ impl World {
                 })
             },
             outside: &Disk(self.bears),
+            keys: Default::default(),
         };
         all_due(&here, &self.book)
     }
