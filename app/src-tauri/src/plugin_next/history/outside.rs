@@ -146,7 +146,7 @@ impl Outside<'_> {
         look: impl FnOnce(&Found<'_>) -> Result<T, Fault>,
     ) -> Result<T, Fault> {
         let (private, record) = (self.private, self.record);
-        let lasting = |one| plugin_placed::lasting(private, record, &[one], named.place);
+        let lasting = |one| plugin_placed::chosen_for(private, record, &[one], named.place);
         let given = || match wants {
             Wants::Copies => match lasting(PlaceUse::Read) {
                 Ok(place) => Ok((place, Which::OfDocs)),
