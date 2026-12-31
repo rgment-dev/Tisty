@@ -1,4 +1,4 @@
-import { useCallback, useId, useState } from "react";
+import { type ReactNode, useCallback, useId, useState } from "react";
 import { fill, t } from "../locales";
 import type { AgentsAsked } from "../plugins/asking";
 import {
@@ -180,7 +180,24 @@ function Named({ why, all, paths }: { why: string; all: readonly string[]; paths
   );
 }
 
-export default function PluginAgentsAsking({ asked, question }: Asking<AgentsAsked>) {
+interface More {
+  /** Said above what changes. */
+  readonly note?: string;
+  /** Drawn by the answers, knowing whether a yes is being written. */
+  readonly beside?: (writing: boolean) => ReactNode;
+  readonly trouble?: string;
+  /** Another answer is on its way, so there is no yes meanwhile. */
+  readonly held?: boolean;
+}
+
+export default function PluginAgentsAsking({
+  asked,
+  question,
+  note,
+  beside,
+  trouble: also,
+  held,
+}: Asking<AgentsAsked> & More) {
   const answer = useAnswer(question);
   const { trouble, left, no } = answer;
   const [changes] = useState(() => alike(asked.files));
@@ -226,6 +243,7 @@ export default function PluginAgentsAsking({ asked, question }: Asking<AgentsAsk
         {asked.everywhere && ` ${t("pluginAgentsEverywhere")}`}
         {MADE.has(asked.does) && !asked.everywhere && ` ${t("skillNewHere")}`}
       </p>
+      {note && <p className="mt-1.5 text-[11.5px] text-hue-amber">{note}</p>}
       {asked.talks && (
         <p className="mt-1.5 text-[11.5px] text-hue-amber">{t("pluginAgentsTalks")}</p>
       )}
@@ -287,12 +305,13 @@ export default function PluginAgentsAsking({ asked, question }: Asking<AgentsAsk
         )}
       </div>
       {folded.length > 0 && <FoldedSaid why={`${why}-folded`} unlooked={unlooked} />}
-      <Trouble said={trouble} />
+      <Trouble said={trouble ?? also} />
       <Answers
+        beside={beside?.(answer.busy)}
         answer={answer}
         yes={t(YES[asked.does])}
         reads={waits.join(" ") || undefined}
-        unread={unread || unlooked}
+        unread={unread || unlooked || held}
       />
     </Modal>
   );

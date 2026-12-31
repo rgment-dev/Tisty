@@ -1,5 +1,6 @@
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { pluginReviewMade } from "../../api/reviews";
+import { callWaiting, takeCall } from "../../callSettling";
 import { type ChangeSaid, changeWaiting, settleChange } from "../../changeSettling";
 import { agentsDrafts, draftApprove, draftDiscard } from "../../draftSettling";
 import { reviewShown, reviewsChanged } from "../../reviewSettling";
@@ -17,6 +18,7 @@ const DROP_METHOD = "reviews.drop";
 
 type Opening =
   | { readonly waits: "proposed"; readonly review: string }
+  | { readonly waits: "call"; readonly review: string }
   | { readonly waits: "change"; readonly file: string; readonly print: string }
   | { readonly waits: "draft"; readonly id: string; readonly print: string };
 
@@ -37,12 +39,19 @@ async function questionOf(
   plugin: OpenPlugin,
   opening: Opening,
   suggest: ReviewLeaning | null,
-): Promise<Question> {
+): Promise<Question | null> {
   const by = { plugin: plugin.name, from: plugin };
   const leaning = suggest && LEANS[suggest];
   if (opening.waits === "proposed") {
     const review = await reviewShown(opening.review);
     return { asked: { ...by, kind: "review", review, leaning: suggest }, act: nothing };
+  }
+  if (opening.waits === "call") {
+    const call = await callWaiting(opening.review);
+    if (!call) return null;
+    // Whoever opens it may not be whoever asks for it.
+    const from = { id: call.plugin, provenance: call.provenance };
+    return { asked: { plugin: call.by, from, kind: "call", call }, act: () => takeCall(call) };
   }
   if (opening.waits === "change") {
     const found = await changeWaiting(opening.file, "proposal");
@@ -82,9 +91,10 @@ export const reviews: Family = (plugin, hand) => {
     if (saidEnough(plugin)) return DECLINED;
     const opening = (await called(plugin.id, OPEN_METHOD, args, signal)) as Opening;
     const { review, suggest } = args as ReviewsOpenArgs;
-    const { asked, act } = await questionOf(plugin, opening, suggest ?? null);
+    const question = await questionOf(plugin, opening, suggest ?? null);
     if (!claim()) throw handless();
-    const settled: Answer = await waiting(askPerson(asked, act, signal));
+    if (!question) return { answer: "done", things: [] };
+    const settled: Answer = await waiting(askPerson(question.asked, question.act, signal));
     if (settled) {
       saidYes(plugin);
       hand.agreed();

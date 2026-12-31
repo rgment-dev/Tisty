@@ -168,11 +168,13 @@ export const pluginsListed = (): Promise<Listed> => invoke("plugins_listed");
 export const pluginRemove = (id: string, everywhere = false): Promise<void> =>
   invoke("plugin_remove", { id, ...(everywhere && { everywhere }) });
 
-/** What outlives a plugin: the versions it gave a name, words it never saved, and what it proposed and nobody decided. */
+/** What is told before a plugin goes: the versions it gave a name, words it never saved and what it proposed stay. The
+ * changes it asked for go with it. */
 export interface Staying {
   readonly versions: number;
   readonly unsaved: number;
   readonly proposed: number;
+  readonly calls: number;
 }
 
 export const pluginStaying = (id: string): Promise<Staying | null> =>

@@ -46,9 +46,13 @@ pub(super) struct Asked {
 }
 
 impl Asked {
-    /// The permission its documents are opened by.
     pub const fn opens(&self) -> &'static str {
-        match self.method {
+        Self::opened_by(self.method)
+    }
+
+    /// The permission its documents are opened by.
+    pub const fn opened_by(method: Method) -> &'static str {
+        match method {
             Method::DocsCreate | Method::DocsAppend => ADD,
             _ => OPENS,
         }

@@ -1,4 +1,6 @@
 import { pluginAgentsWrite, pluginDocsShown } from "../../api/plugins";
+import { pluginCallLeft } from "../../api/reviews";
+import { reviewsChanged } from "../../reviewSettling";
 import { type AgentsAsked, askPerson, LeftOut, oneAtATime } from "../asking";
 import { BridgeRefusal, type Method, type Methods, type Waiting } from "../bridge";
 import { type Claim, handless } from "../gesture";
@@ -27,6 +29,7 @@ const agreed =
     id: wrote?.id ?? named(args),
     print: wrote?.print ?? "",
     entry: null,
+    review: null,
   });
 
 // The calls that may touch a document an assistant obeys, and how each one says how it ended.
@@ -38,6 +41,7 @@ const ASKS = {
 } as const;
 type Asks = keyof typeof ASKS;
 
+const PROPOSE = "reviews.propose";
 const SHOWN_FIRST = "agentDocShownFirst";
 
 type Looked =
@@ -65,7 +69,14 @@ export const filing: Family = (plugin, hand) => {
     const declined = ends(args, "declined");
     if (saidEnough(plugin)) return declined;
     // Spent before Rust looks, so one gesture never tells the plugin how several would end.
-    if (!claim?.()) throw handless();
+    if (!claim?.()) {
+      if (!plugin.granted.includes(PROPOSE)) throw handless();
+      // With nobody there to ask it waits, and the plugin hears no more than that.
+      const { answer, review } = await pluginCallLeft(plugin.id, method, args).catch(refused);
+      if (answer === "done") return ends(args, answer);
+      reviewsChanged();
+      return { ...declined, answer, review };
+    }
     const looked = (await pluginDocsShown(plugin.id, method, args).catch(refused)) as Looked;
     if (looked.kind === "settled") return ends(args, "done");
     const { ticket, print, ...shown } = looked;

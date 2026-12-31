@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { NotRegistered } from "../changeSettling";
 import { fill, t } from "../locales";
 import { LeftOut, type Question, type WriteAsked } from "../plugins/asking";
@@ -18,7 +18,13 @@ export interface Asking<T> {
 }
 
 // Questions about one change: once it can no longer be done, there is nothing left to say yes to.
-const ONE_CHANGE: readonly Question["asked"]["kind"][] = ["write", "agents", "change", "mirrors"];
+const ONE_CHANGE: readonly Question["asked"]["kind"][] = [
+  "write",
+  "agents",
+  "change",
+  "mirrors",
+  "call",
+];
 
 /** Why what the person said of a change was not done, or the part of it that was not. */
 export const changeTrouble = (problem: unknown): string =>
@@ -68,9 +74,10 @@ interface Answering {
   // What keeps the yes waiting: the ids of what is still to be read whole, and whether it is.
   readonly reads?: string;
   readonly unread?: boolean;
+  readonly beside?: ReactNode;
 }
 
-export function Answers({ answer, yes, no: refusal, foot, reads, unread }: Answering) {
+export function Answers({ answer, yes, no: refusal, foot, reads, unread, beside }: Answering) {
   const { ready, busy, spent, no, yes: said } = answer;
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -78,6 +85,7 @@ export function Answers({ answer, yes, no: refusal, foot, reads, unread }: Answe
   }, [spent, busy]);
   return (
     <div className={`${foot ? "" : "mt-5 "}flex flex-wrap justify-end gap-2`}>
+      {beside}
       <button
         ref={first}
         type="button"

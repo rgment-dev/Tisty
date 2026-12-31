@@ -134,7 +134,11 @@ export interface DocAbove {
 
 /** What became of a document the person may have to be shown before it is written. */
 export interface DocAgreed {
-  /** Done when it was written, asked or not, and declined when the person said no. */
+  /**
+   * Done when it was written, asked or not, waiting when it is left for the person to decide later,
+   * and declined when
+they said no.
+   */
   readonly answer: Outcome;
   /** The entry that was written, or null when the call names none by an id that lasts. */
   readonly entry: EntryNow | null;
@@ -142,6 +146,8 @@ export interface DocAgreed {
   readonly id: string;
   /** Names what it says now, to send to docs.update. Empty when nothing was written. */
   readonly print: string;
+  /** The name of what waits, as reviews.list gives it, or null when nothing does. */
+  readonly review: string | null;
 }
 
 /** A document that may meet the filter, or may not. */

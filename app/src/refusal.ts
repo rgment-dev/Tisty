@@ -444,6 +444,7 @@ const KNOWN = [
   "nothingKeptBeside",
   "versionGone",
   "reviewByNobody",
+  "reviewByOff",
   "reviewChanged",
   "reviewGone",
   "reviewOutOfReach",
