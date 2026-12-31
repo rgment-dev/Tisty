@@ -11,9 +11,10 @@ import { settlesChanges } from "../plugins/changesAsking";
 import { reads } from "../plugins/door/methods";
 import { settlesDrafts } from "../plugins/draftsAsking";
 import { deletesEntries } from "../plugins/entryDeleting";
-import type { Hand } from "../plugins/gesture";
+import type { Hand } from "../plugins/kept/gesture";
 import { checks } from "../plugins/kept/linkedCheck";
 import type { Methods } from "../plugins/kept/method";
+import { DOORS } from "../plugins/kept/served";
 import { asksTargets } from "../plugins/linkedAsking";
 import { proposes } from "../plugins/linkedProposing";
 import { notices } from "../plugins/noticing";
@@ -23,7 +24,6 @@ import { readsToDraw } from "../plugins/pictures";
 import { runs, TRY_METHOD } from "../plugins/processAsking";
 import { rounds } from "../plugins/rounds";
 import { saves } from "../plugins/saving";
-import { DOORS } from "../plugins/served";
 
 const { PAGES } = template as unknown as { PAGES: Record<string, readonly string[]> };
 

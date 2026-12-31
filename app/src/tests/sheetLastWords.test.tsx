@@ -41,7 +41,7 @@ vi.mock("../plugins/frame", async (original) => {
 });
 
 import { asideWords, letAsideGo, setAside } from "../keptAside";
-import { ON_ITS_WAY_MS } from "../plugins/gesture";
+import { ON_ITS_WAY_MS } from "../plugins/kept/gesture";
 import { setOpen } from "../plugins/kept/opened";
 import { setOpener } from "../plugins/opening";
 import PluginSheet from "../plugins/PluginSheet";

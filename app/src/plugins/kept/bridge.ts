@@ -1,9 +1,9 @@
 import type { Lacks } from "tisty-api";
 import type { LeftOff } from "../../api/pluginOpened";
-import type { Hand } from "../gesture";
-import { LIMITS } from "../served";
+import type { Hand } from "./gesture";
 import type { Grants } from "./grants";
 import type { Methods } from "./method";
+import { LIMITS } from "./served";
 
 export const CALL_TIMEOUT_MS = 10_000;
 export const MOST_PENDING = LIMITS.callsAtOnce;

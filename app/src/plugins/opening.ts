@@ -12,9 +12,9 @@ import {
 } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { declaresPage, openPage } from "./folders";
-import { type Hand, handless } from "./gesture";
 import { argued } from "./kept/argued";
 import { ungranted } from "./kept/bridge";
+import { type Hand, handless } from "./kept/gesture";
 import type { Method, Methods } from "./kept/method";
 import { openPlugins } from "./kept/opened";
 import { pictured } from "./kept/picture";

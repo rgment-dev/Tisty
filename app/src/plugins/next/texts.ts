@@ -1,7 +1,7 @@
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { callToken, pluginCancel, pluginTextFollow, pluginTextLink } from "../../api/plugins";
 import { addressedDoc } from "../../markdown";
-import { type Hand, handless } from "../gesture";
+import { type Hand, handless } from "../kept/gesture";
 import type { Waiting } from "../kept/method";
 import { BridgeRefusal, refused } from "../kept/refusal";
 import { type Led, ledTo } from "../leading";

@@ -12,7 +12,7 @@ vi.mock("../api/plugins", () => ({
 vi.mock("../api/app", () => ({ copied: vi.fn(), openLink: vi.fn() }));
 vi.mock("../api/pluginKeeping", () => ({ pluginConfigure: vi.fn() }));
 
-import { handOf } from "../plugins/gesture";
+import { handOf } from "../plugins/kept/gesture";
 import { setOpen } from "../plugins/kept/opened";
 import { OPEN_METHOD, opens, setViewOpener } from "../plugins/opening";
 

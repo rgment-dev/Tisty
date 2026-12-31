@@ -6,7 +6,7 @@ vi.mock("../api/pluginKeeping", () => ({ pluginConfigure: vi.fn() }));
 
 import { copied } from "../api/app";
 import { pluginCall, pluginCopy } from "../api/plugins";
-import { handOf, oneGesture } from "../plugins/gesture";
+import { handOf, oneGesture } from "../plugins/kept/gesture";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import { COPY_METHOD, copies, copyAskedOf, setOpener } from "../plugins/opening";
 

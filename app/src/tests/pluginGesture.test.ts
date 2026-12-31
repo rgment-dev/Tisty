@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GESTURE_MS, handOf, handWhile, ON_ITS_WAY_MS, oneGesture } from "../plugins/gesture";
+import { GESTURE_MS, handOf, handWhile, ON_ITS_WAY_MS, oneGesture } from "../plugins/kept/gesture";
 
 beforeEach(() => {
   vi.useFakeTimers();

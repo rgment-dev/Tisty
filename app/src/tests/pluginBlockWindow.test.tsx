@@ -8,7 +8,7 @@ import { pluginBlocks } from "../plugins/blocks";
 import { held } from "../plugins/health";
 import { type Bridge, CALL_TIMEOUT_MS } from "../plugins/kept/bridge";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import { NUMBERS } from "../plugins/served";
+import { NUMBERS } from "../plugins/kept/served";
 import { letUnlandedGo, useUnlanded } from "../plugins/unlanded";
 import {
   framing,

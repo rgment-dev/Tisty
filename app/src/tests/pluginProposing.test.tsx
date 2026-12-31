@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { NUMBERS } from "../plugins/served";
+import { NUMBERS } from "../plugins/kept/served";
 
 vi.mock("../api/plugins", () => ({
   pluginCall: vi.fn(),
@@ -15,7 +15,7 @@ vi.mock("../api/plugins", () => ({
 
 import { pluginCall, pluginLinkedYes } from "../api/plugins";
 import { fill, t } from "../locales";
-import { handOf } from "../plugins/gesture";
+import { handOf } from "../plugins/kept/gesture";
 import { ASK_METHOD, asksTargets, forgetDeclined } from "../plugins/linkedAsking";
 import { PROPOSE_METHOD, proposes } from "../plugins/linkedProposing";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/noes";

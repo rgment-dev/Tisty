@@ -8,12 +8,12 @@ import {
 } from "../../api/pluginMirrors";
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { type Asked, askPerson, oneAtATime } from "../asking";
-import { type Hand, handless } from "../gesture";
 import { called } from "../kept/called";
+import { type Hand, handless } from "../kept/gesture";
 import type { Waiting } from "../kept/method";
 import { BridgeRefusal } from "../kept/refusal";
+import { DOORS } from "../kept/served";
 import { saidEnough, saidNo, saidYes } from "../noes";
-import { DOORS } from "../served";
 import type { Family } from "./family";
 import type { MirrorsSet, Settled } from "./types";
 

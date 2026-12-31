@@ -17,14 +17,14 @@ vi.mock("../api/plugins", () => ({
   pluginCancel: vi.fn(async () => undefined),
   callToken: () => "token",
 }));
-vi.mock("../plugins/served", async (real) => ({
-  ...(await real<typeof import("../plugins/served")>()),
+vi.mock("../plugins/kept/served", async (real) => ({
+  ...(await real<typeof import("../plugins/kept/served")>()),
   DOORS: (await import("../plugins/kept/apiNext")).DOORS,
 }));
 
 import { pluginCall } from "../api/plugins";
 import { t } from "../locales";
-import { handOf } from "../plugins/gesture";
+import { handOf } from "../plugins/kept/gesture";
 import { nextMethods } from "../plugins/next";
 import { forgetNoes, NOES_IN_A_ROW, pressedAnew } from "../plugins/noes";
 import { REVIEWS_CHANGED } from "../reviewSettling";

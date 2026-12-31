@@ -2,8 +2,8 @@ import type { AgentLeaning, Answered } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { type AgentChange, type ChangeSaid, NotRegistered, settleChange } from "../changeSettling";
 import { askPerson, oneAtATime } from "./asking";
-import { type Hand, handless } from "./gesture";
 import { called } from "./kept/called";
+import { type Hand, handless } from "./kept/gesture";
 import type { Methods, Waiting } from "./kept/method";
 import { saidEnough, saidNo, saidYes } from "./noes";
 

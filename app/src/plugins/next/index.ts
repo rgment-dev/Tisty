@@ -1,7 +1,7 @@
 import { PLUGIN_TALKS } from "../../featureFlags";
 import { doorOf } from "../door/methods";
+import { DOORS } from "../kept/served";
 import { fileDrawn } from "../pictured";
-import { DOORS } from "../served";
 import { activity } from "./activity";
 import { aside } from "./aside";
 import { clock } from "./clock";

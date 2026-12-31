@@ -13,7 +13,7 @@ vi.mock("../api/plugins", () => ({
 import { pluginCall, pluginEntryYes } from "../api/plugins";
 import { fill, t } from "../locales";
 import { deletesEntries } from "../plugins/entryDeleting";
-import { oneGesture } from "../plugins/gesture";
+import { oneGesture } from "../plugins/kept/gesture";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";
 

@@ -1,12 +1,12 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mountPlugin, PLUGIN_ORIGIN, pluginAddress } from "../plugins/frame";
-import { handless } from "../plugins/gesture";
+import { handless } from "../plugins/kept/gesture";
 import { granted } from "../plugins/kept/grants";
 import { forgetLacking, useLacking } from "../plugins/kept/lacking";
 import { BridgeRefusal } from "../plugins/kept/refusal";
+import { API_VERSION } from "../plugins/kept/served";
 import { answersKeys, KEYS_SAID } from "../plugins/keyed";
-import { API_VERSION } from "../plugins/served";
 import { onSettings, SETTINGS_METHOD, SETTINGS_PERMISSION } from "../plugins/settingsTold";
 
 vi.mock("../plugins/settingsTold", async (original) => ({

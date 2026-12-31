@@ -2,11 +2,11 @@ import { type AccountShown, pluginAccountLeave, pluginAccountOpen } from "../../
 import { pluginSiteLook, pluginSiteYes, type SiteShown } from "../../api/pluginGivenSites";
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { askPerson, oneAtATime } from "../asking";
-import { type Hand, handless } from "../gesture";
 import { called } from "../kept/called";
+import { type Hand, handless } from "../kept/gesture";
 import type { Waiting } from "../kept/method";
+import { DOORS } from "../kept/served";
 import { saidEnough, saidNo, saidYes } from "../noes";
-import { DOORS } from "../served";
 import type { Family } from "./family";
 import type { SignedIn, SiteGiven } from "./types";
 

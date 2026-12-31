@@ -14,7 +14,7 @@ vi.mock("../api/pluginScripts", () => ({ pluginScriptsYes: vi.fn() }));
 import { pluginScriptsYes } from "../api/pluginScripts";
 import { pluginCall } from "../api/plugins";
 import { fill, t } from "../locales";
-import { handOf } from "../plugins/gesture";
+import { handOf } from "../plugins/kept/gesture";
 import { SCRIPTS_KEEP, scripts } from "../plugins/next/scripts";
 import { forgetNoes } from "../plugins/noes";
 import PluginAsking from "../ui/PluginAsking";

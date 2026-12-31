@@ -2,7 +2,7 @@ import { pluginAgentsWrite, pluginDocsShown } from "../../api/plugins";
 import { pluginCallLeft } from "../../api/reviews";
 import { reviewsChanged } from "../../reviewSettling";
 import { type AgentsAsked, askPerson, LeftOut, oneAtATime } from "../asking";
-import { type Claim, handless } from "../gesture";
+import { type Claim, handless } from "../kept/gesture";
 import type { Method, Methods, Waiting } from "../kept/method";
 import { BridgeRefusal, refused } from "../kept/refusal";
 import { saidEnough, saidNo, saidNoTo, saidYes } from "../noes";

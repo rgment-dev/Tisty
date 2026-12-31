@@ -6,8 +6,8 @@ import { type ChangeSaid, changeWaiting, settleChange } from "../../changeSettli
 import { agentsDrafts, draftApprove, draftDiscard } from "../../draftSettling";
 import { reviewShown, reviewsChanged } from "../../reviewSettling";
 import { type Answer, type Asked, askPerson, oneAtATime } from "../asking";
-import { handless } from "../gesture";
 import { called } from "../kept/called";
+import { handless } from "../kept/gesture";
 import type { Methods, Waiting } from "../kept/method";
 import { BridgeRefusal } from "../kept/refusal";
 import { saidEnough, saidNo, saidYes } from "../noes";

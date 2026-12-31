@@ -1,6 +1,6 @@
 import type { Refusal } from "../next/types";
 import type { Reason } from "../saying";
-import { NUMBERS } from "../served";
+import { NUMBERS } from "./served";
 
 export interface Theirs {
   readonly message: string;

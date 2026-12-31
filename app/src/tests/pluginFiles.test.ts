@@ -6,8 +6,8 @@ vi.mock("../api/plugins", () => ({
   pluginCancel: vi.fn(async () => undefined),
   callToken: () => "token",
 }));
-vi.mock("../plugins/served", async (real) => ({
-  ...(await real<typeof import("../plugins/served")>()),
+vi.mock("../plugins/kept/served", async (real) => ({
+  ...(await real<typeof import("../plugins/kept/served")>()),
   DOORS: (await import("../plugins/kept/apiNext")).DOORS,
 }));
 
@@ -15,7 +15,7 @@ import { pluginCall } from "../api/plugins";
 import { adopt } from "../locales";
 import { callFinished } from "../plugins/door/methods";
 import { changedSaid, mediaSaid, sizeSaid } from "../plugins/filesSaid";
-import { handOf } from "../plugins/gesture";
+import { handOf } from "../plugins/kept/gesture";
 import { SENT_WITHIN_MS } from "../plugins/kept/shown";
 import { FILES_READ, files } from "../plugins/next/files";
 import type { FileCard } from "../plugins/next/types";

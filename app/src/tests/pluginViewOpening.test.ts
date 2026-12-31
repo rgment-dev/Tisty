@@ -14,7 +14,7 @@ vi.mock("../api/pluginKeeping", () => ({ pluginConfigure: vi.fn() }));
 
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginCall, pluginSees } from "../api/plugins";
-import { type Hand, handOf, oneGesture } from "../plugins/gesture";
+import { type Hand, handOf, oneGesture } from "../plugins/kept/gesture";
 import { setOpen } from "../plugins/kept/opened";
 import {
   askedOf,

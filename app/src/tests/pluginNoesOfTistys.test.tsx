@@ -17,7 +17,7 @@ import { pluginCall } from "../api/plugins";
 import { t } from "../locales";
 import { IMPORT_METHOD, importsAgents } from "../plugins/agentsImporting";
 import { writesAgents } from "../plugins/agentsProposing";
-import { oneGesture } from "../plugins/gesture";
+import { oneGesture } from "../plugins/kept/gesture";
 import { runCommand, setRunner } from "../plugins/kept/opened";
 import { KEEP_METHOD, PROPOSE_METHOD, proposes } from "../plugins/linkedProposing";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/noes";

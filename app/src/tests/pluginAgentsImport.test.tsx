@@ -15,7 +15,7 @@ import { AGENTS_BROUGHT } from "../agentsSync";
 import { pluginCall } from "../api/plugins";
 import { fill, t } from "../locales";
 import { IMPORT_METHOD, importsAgents } from "../plugins/agentsImporting";
-import { handOf } from "../plugins/gesture";
+import { handOf } from "../plugins/kept/gesture";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/noes";
 import PluginAsking from "../ui/PluginAsking";
 
