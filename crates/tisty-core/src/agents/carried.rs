@@ -177,10 +177,11 @@ fn taken(
     goes: &[Goes<'_>],
 ) -> BTreeSet<(String, String)> {
     let mut by: BTreeMap<DocId, BTreeSet<&str>> = BTreeMap::new();
-    for one in goes {
-        if let Some(id) = one.due.id.doc() {
-            by.entry(id).or_default().insert(one.key);
-        }
+    for (id, key) in goes
+        .iter()
+        .filter_map(|one| Some((one.due.id.doc()?, one.key)))
+    {
+        by.entry(id).or_default().insert(key);
     }
     let every: BTreeSet<&str> = links.mirrors.keys().map(String::as_str).collect();
     let ours = super::holding(state);
