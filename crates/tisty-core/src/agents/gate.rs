@@ -375,10 +375,10 @@ fn placed_by_person(state: &State, kept: &Kept) -> bool {
     placed_by_person_or(state, kept, &|_| false)
 }
 
-/// The same, with the plugins the person lets place things too.
+/// The same, or made there by a plugin the person lets.
 pub(crate) fn placed_by_person_or(state: &State, kept: &Kept, lets: &dyn Fn(&str) -> bool) -> bool {
     let doc = |one: &Kept| {
-        person(state, one.placed_by.as_ref()) || one.placed_through.as_deref().is_some_and(lets)
+        person(state, one.placed_by.as_ref()) || one.made_through.as_deref().is_some_and(lets)
     };
     let up = kept.page_of.and_then(|up| state.docs.get(&up));
     doc(kept) && up.is_none_or(doc) && folders_by_person_or(state, kept.folder, lets)
@@ -395,7 +395,7 @@ fn folders_by_person_or(
             return true;
         };
         let placed = person(state, folder.placed_by.as_ref())
-            || folder.placed_through.as_deref().is_some_and(lets);
+            || folder.made_through.as_deref().is_some_and(lets);
         if !placed || deep > crate::model::DEEPEST {
             return false;
         }

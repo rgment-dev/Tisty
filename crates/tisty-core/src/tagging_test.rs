@@ -192,7 +192,7 @@ fn a_tag_that_changed_is_news_even_where_the_title_did_not() {
         agreed_by: None,
         agreed_knowing: false,
         placed_by: None,
-        placed_through: None,
+        made_through: None,
         hands: Default::default(),
         talked: false,
         entries_led: Default::default(),

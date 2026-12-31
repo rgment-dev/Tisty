@@ -65,7 +65,7 @@ impl State {
                     .filter(|key| crate::model::hue::kept(key).is_some()),
                 archived: away,
                 placed_by: None,
-                placed_through: None,
+                made_through: None,
                 computer,
                 made,
             },
@@ -106,8 +106,10 @@ impl State {
         }
         // A plugin writes from the person's own device, and what it places is nobody's until the person places it.
         let plugin = event.via.as_deref().and_then(crate::agent::plugin_in);
-        let plugin = plugin.map(str::to_owned);
         let who = plugin.is_none().then(|| event.device.clone());
+        // Let out, a plugin sends what it makes, never what it moves in: that may be the person's own.
+        let made = matches!(event.op, Op::FolderAdd { .. } | Op::DocAdd { .. });
+        let plugin = plugin.filter(|_| made).map(str::to_owned);
         match &event.op {
             Op::FolderAdd { id, .. }
             | Op::FolderRename { id, .. }
@@ -116,7 +118,7 @@ impl State {
             | Op::FolderArchive { id }
             | Op::FolderUnarchive { id } => {
                 if let Some(folder) = self.folders.get_mut(id) {
-                    (folder.placed_by, folder.placed_through) = (who, plugin);
+                    (folder.placed_by, folder.made_through) = (who, plugin);
                 }
             }
             Op::DocAdd { id, .. }
@@ -124,7 +126,7 @@ impl State {
             | Op::DocArchive { id }
             | Op::DocUnarchive { id } => {
                 if let Some(doc) = self.docs.get_mut(id) {
-                    (doc.placed_by, doc.placed_through) = (who, plugin);
+                    (doc.placed_by, doc.made_through) = (who, plugin);
                 }
             }
             _ => {}
@@ -982,7 +984,7 @@ impl State {
                     && d.said.as_ref().is_some_and(|one| one.knows_computers),
                 agreed,
                 placed_by: None,
-                placed_through: None,
+                made_through: None,
                 hands,
                 talked,
                 entries_led: Default::default(),

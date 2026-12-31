@@ -30,9 +30,9 @@ pub struct Folder {
     /// Whoever last made, named, moved or archived it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placed_by: Option<crate::event::DeviceId>,
-    /// The plugin that did, which leaves nobody in `placed_by`.
+    /// The plugin that made it where it still is. One that moved it leaves nobody.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub placed_through: Option<String>,
+    pub made_through: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub computer: Option<crate::event::DeviceId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -50,7 +50,7 @@ impl Folder {
             color: None,
             archived: false,
             placed_by: None,
-            placed_through: None,
+            made_through: None,
             computer: None,
             made: None,
         }
@@ -266,9 +266,9 @@ pub struct Kept {
     /// Whoever last put it where it is: made, moved, archived or brought back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placed_by: Option<crate::event::DeviceId>,
-    /// The plugin that did, which leaves nobody in `placed_by`.
+    /// The plugin that made it where it still is. One that moved it leaves nobody.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub placed_through: Option<String>,
+    pub made_through: Option<String>,
     /// Who else has words in it since the person last approved it whole; none is all theirs.
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub hands: std::collections::BTreeSet<crate::model::Hand>,
