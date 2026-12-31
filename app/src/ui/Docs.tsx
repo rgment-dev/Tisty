@@ -55,10 +55,10 @@ import { widens } from "../measureMenu";
 import { ownSince } from "../ownWrites";
 import { filed, type Moved, namesIn, pagesOf, under } from "../paging";
 import { placeOf } from "../places";
-import { aroundCard, aroundSheet, useCardFell } from "../plugins/around";
+import { aroundCard, aroundSheet } from "../plugins/around";
 import { deletesEntries } from "../plugins/asking/entryDeleting";
 import { useAgentsWork } from "../plugins/calls/agents/agentsWork";
-import { opensReading, useCardHere, useGivenCard } from "../plugins/cards";
+import { opensReading } from "../plugins/cards";
 import { useCarried } from "../plugins/carried";
 import { type Creating, openedIn } from "../plugins/creating";
 import { useHosted } from "../plugins/kept/opened";
@@ -70,7 +70,7 @@ import { AGENTS_FOLDER } from "../plugins/running/waiting";
 import { writesIn } from "../plugins/running/writing";
 import { FOLDER, keepersOf, useSheetHere, useSheetWays } from "../plugins/sheets";
 import { useCardAhead, useKeysBack, useOverWords } from "../plugins/useCardAhead";
-import { useCardsDrawn, useCardsKept, useCardWaited } from "../plugins/useCardStanding";
+import { useCardsDrawn } from "../plugins/useCardStanding";
 import { crowd } from "../previews";
 import { saidPlainly } from "../refusal";
 import { busy, cut, holds, stalledOn, turned, unansweredWords } from "../saving";
@@ -86,7 +86,7 @@ import { changedIn, MARK_FADES } from "./anchoring";
 import Beside, { trailed } from "./Beside";
 import CardsOver from "./CardsOver";
 import Contents from "./Contents";
-import { type AgentAhead, agentAhead, cardAheadOf, fileOfCard, leftBehind } from "./cardAhead";
+import { type AgentAhead, agentAhead, cardAheadOf, leftBehind } from "./cardAhead";
 import { useCompactedLast } from "./compactedLast";
 import { datedOf, datelineOf } from "./Dateline";
 import DiaryDoor from "./DiaryDoor";
@@ -117,6 +117,7 @@ import { laidOver } from "./tableMeanwhile";
 import { sameTailless } from "./tails";
 import { uncarded, useAgentDoc } from "./useAgentDoc";
 import { useCardsShown } from "./useCardsShown";
+import { useDocCard, useDocCardStanding } from "./useDocCard";
 import { useDocFacts } from "./useDocFacts";
 import { useEarlier } from "./useEarlier";
 import { type Held, useKeeping } from "./useKeeping";
@@ -616,26 +617,24 @@ export default function Docs({
   const ownSheet = shows !== null;
   const agentsWork = useAgentsWork();
   const carded = useAgentDoc(open?.file ?? null, body, ahead);
-  const cardDown = useCardFell(open?.file);
   const { plugins } = useHosted();
   const ways = useSheetWays();
-  // Seen as Markdown it is a document with no card, whoever would draw one.
   const cardPlain = sheetHere.asked;
-  const cardHere = useCardHere(
-    open && (carded.held || carded.doc) ? open.file : "",
-    String(bolted),
-  );
+  // An agent's file is kept byte for byte, so the paper it is shown on stays on this computer.
+  const ofAgent = carded.held || carded.doc !== null;
+  const standsAt = JSON.stringify([fresh, bolted, own?.folder, own?.pageOf, own?.kinds]);
+  const {
+    down: cardDown,
+    here: cardHere,
+    given: givenHere,
+    on: lentOn,
+  } = useDocCard({ file: open?.file, ofAgent, bolted, standsAt, plain: cardPlain });
   const { mounted: lent, waiting: lentWaits } = cardHere;
-  const lentOn = !cardDown && !cardPlain && (lentWaits || lent !== null);
   const reads = opensReading(cardHere, plugins);
   const agent = uncarded(carded, !lentOn, reads);
   const { reader, still } = useStill(open?.file, bolted, ownSheet, agent);
   const facts = useDocFacts(open?.file, saved);
-  // An agent's file is kept byte for byte, so the paper it is shown on stays on this computer.
-  const ofAgent = carded.held || carded.doc !== null;
   const laidHere = still || ofAgent;
-  const standsAt = JSON.stringify([fresh, bolted, own?.folder, own?.pageOf, own?.kinds]);
-  const givenHere = useGivenCard(open && !ofAgent ? open.file : "", standsAt);
   const agentsHold = useMemo(() => agentsTree(folders), [folders]);
   const inAgents = agentsHold.has(own?.folder ?? "");
 
@@ -878,18 +877,14 @@ export default function Docs({
   const waits = cardFor(carded, own, cardPage);
   const lentCard = keeps ? waits : null;
   const over = overWords({ placed, card: lentCard && { card: lentCard } }, !ownSheet && !settling);
-  const cardWait = useCardWaited({
+  const { wait: cardWait, kept: cardsKept } = useDocCardStanding({
     file: open?.file,
     carded: keeps && !ownSheet && !settling,
-    drawn: lentCard !== null && cardsDrawn.has(lentCard.file),
+    card: lentCard,
+    drawn: cardsDrawn,
     behind: pageBehind,
     whole: over.leaving && over.card !== null,
   });
-  const cardsKept = useCardsKept(
-    lentCard && leftBehind({ card: lentCard }),
-    fileOfCard,
-    cardsDrawn,
-  );
   const onlyRead = still || agent.held || cardWait.waits;
   // Told as of no document: the one still open goes at once, and its notices with it.
   const noPlace = onlyRead ? undefined : () => tell(t("keyNoPlace"));
