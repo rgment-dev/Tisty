@@ -1,9 +1,11 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BlockShowing } from "../api/app";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { fill, t } from "../locales";
-import BlockWindow from "../plugins/BlockWindow";
+import Window from "../plugins/BlockWindow";
+import { holdsBlock } from "../plugins/calls/drafts/drafts";
 import { mountPlugin } from "../plugins/frame";
 import { COMMAND_METHOD } from "../plugins/kept/opened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
@@ -19,6 +21,10 @@ import {
   reset,
   tells,
 } from "./blockWindowStubs";
+
+const BlockWindow = (props: Omit<ComponentProps<typeof Window>, "holdsBlock">) => (
+  <Window {...props} holdsBlock={holdsBlock} />
+);
 
 vi.mock("../api/plugins", async () => (await import("./blockWindowStubs")).apiPlugins);
 vi.mock("../api/events", async (original) =>

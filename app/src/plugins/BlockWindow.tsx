@@ -10,11 +10,11 @@ import Modal from "../ui/Modal";
 import { mild, strong } from "../ui/Rows";
 import WindowChrome from "../ui/WindowChrome";
 import BlockHeader, { type Pressed } from "./BlockHeader";
-import { holdsBlock } from "./calls/drafts/drafts";
 import { reads } from "./door/methods";
 import { mountPlugin } from "./frame";
 import { forgetItems, readItems } from "./items";
 import { argued } from "./kept/argued";
+import type { Wiring } from "./kept/bridge";
 import type { PluginFrame } from "./kept/frame";
 import { commanded, handWhile, oneGesture } from "./kept/gesture";
 import { grantsOf } from "./kept/grants";
@@ -110,13 +110,22 @@ const carried = async (landing: Landing, asked: Parameters<typeof pluginBlock>[0
   }
 };
 
+interface Held {
+  readonly holding: (words: string | null) => Promise<unknown>;
+  readonly lacks: (words: boolean) => void;
+  readonly landed: (words: string) => void;
+}
+
 interface Props {
   readonly shown: BlockShowing;
+  readonly holdsBlock: (held: Held) => Required<Pick<Wiring, "onHeld" | "onUnheld">> & {
+    readonly wrote: (words: string) => Promise<void>;
+  };
   // Its plugin may run again after it stopped here: what the window shows is asked for anew.
   readonly onAgain?: () => void;
 }
 
-export default function BlockWindow({ shown, onAgain }: Props) {
+export default function BlockWindow({ shown, onAgain, holdsBlock }: Props) {
   const plugin = useMemo(() => spokenAs(shown.plugin), [shown.plugin]);
   const block = plugin.contributes.blocks.find((one) => one.language === shown.language);
   const room = useRef<HTMLDivElement>(null);
@@ -360,7 +369,16 @@ export default function BlockWindow({ shown, onAgain }: Props) {
       mounted.current = null;
       frame.stop();
     };
-  }, [shown.window, shown.language, shown.asks, shown.source, documentTitle, blockTitle, plugin]);
+  }, [
+    shown.window,
+    shown.language,
+    shown.asks,
+    shown.source,
+    documentTitle,
+    blockTitle,
+    plugin,
+    holdsBlock,
+  ]);
 
   useEffect(() => hearsFalls(), []);
 
