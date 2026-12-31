@@ -9,6 +9,7 @@ pub const STORE: &str = "store";
 pub const MIRROR: &str = "mirror";
 pub const FILES: &str = "files";
 pub const PLACES: &str = "places";
+pub const PROCESSES: &str = "processes";
 pub const CLOCK: &str = "clock";
 pub const DRAFTS: &str = "drafts";
 pub const REVIEWS: &str = "reviews";

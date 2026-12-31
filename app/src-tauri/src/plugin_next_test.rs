@@ -95,6 +95,7 @@ const MOVED_APART: &[&str] = &[
     tisty_plugin::watching::FILES,
     tisty_plugin::watching::HISTORY,
     tisty_plugin::watching::PLACES,
+    tisty_plugin::watching::PROCESSES,
     tisty_plugin::watching::REVIEWS,
     tisty_plugin::watching::STORE,
     CLOCK,

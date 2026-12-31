@@ -29,8 +29,9 @@ use tisty_plugin::calls::things::{Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Listed, Maybe, Refused, json, read};
 use tisty_plugin::placed::{Placed, Places};
 use tisty_plugin::record::Installed;
+use tisty_plugin::watching::PROCESSES;
 
-use super::{Asked, store};
+use super::{Asked, live, store};
 use crate::plugin_bridge::lacks;
 use crate::plugin_bridge::process::ends_a_line_unseen;
 use crate::plugin_bridge::proposed::plain_to_see;
@@ -231,10 +232,24 @@ pub(super) fn still_given(all: &Places, place: &Place, distro: Option<&Distro>) 
     all.get(&place.id).is_some_and(is)
 }
 
+/// Every change to what `processes.list` answers that no call of its plugin made goes through here: that plugin alone is
+/// told, also when it failed, for it may have written a part.
+fn changed<T>(tells: &dyn Fn(&str), id: &str, change: impl FnOnce() -> Answer<T>) -> Answer<T> {
+    let done = change();
+    tells(id);
+    done
+}
+
+fn tells(app: &tauri::AppHandle) -> impl Fn(&str) + '_ {
+    |id| live::moved(app, PROCESSES, Some(id))
+}
+
 /// The person gave a folder to this plugin or took one back: what ran in one that is not its any more stops.
 pub fn places_changed(app: &tauri::AppHandle, id: &str) -> Answer<()> {
     let paths = held(&app.state::<Mutex<Session>>()).paths.clone();
-    left_without(&paths.plugins(), &paths.private(), id)
+    changed(&tells(app), id, || {
+        left_without(&paths.plugins(), &paths.private(), id)
+    })
 }
 
 // Places that cannot be read now say nothing of what the person took back.
@@ -743,7 +758,9 @@ pub fn plugin_scripts_off(
 ) -> Answer<()> {
     plugin_setup::main_or_its_own(&window, &id)?;
     let home = held(&session).paths.plugins();
-    scripts::off_all(&home, &id, true).map_err(|_| Refusal::of("unwritable"))
+    changed(&tells(window.app_handle()), &id, || {
+        scripts::off_all(&home, &id, true).map_err(|_| Refusal::of("unwritable"))
+    })
 }
 
 #[tauri::command(async)]
@@ -756,7 +773,9 @@ pub fn plugin_script_pause(
 ) -> Answer<()> {
     plugin_setup::main_or_its_own(&window, &id)?;
     let home = held(&session).paths.plugins();
-    pause(&home, (&id, &name), paused)
+    changed(&tells(window.app_handle()), &id, || {
+        pause(&home, (&id, &name), paused)
+    })
 }
 
 fn pause(home: &Path, (id, name): (&str, &str), paused: bool) -> Answer<()> {
@@ -776,8 +795,10 @@ pub fn plugin_script_forget(
 ) -> Answer<()> {
     plugin_setup::main_or_its_own(&window, &id)?;
     let home = held(&session).paths.plugins();
-    let gone = scripts::forget(&home, &id, &name);
-    gone.map(|_| ()).map_err(|_| Refusal::of("unwritable"))
+    changed(&tells(window.app_handle()), &id, || {
+        let gone = scripts::forget(&home, &id, &name);
+        gone.map(|_| ()).map_err(|_| Refusal::of("unwritable"))
+    })
 }
 
 /// The person's yes: only to what that question showed them, and to all of it.
@@ -793,7 +814,9 @@ pub fn plugin_scripts_yes(
     let _asked = crate::UNFINISHED.after();
     let paths = held(&session).paths.clone();
     let homes = (paths.plugins(), paths.private());
-    agreed(&homes, approved.record(&id), (&id, &ticket, window.label()))
+    changed(&tells(window.app_handle()), &id, || {
+        agreed(&homes, approved.record(&id), (&id, &ticket, window.label()))
+    })
 }
 
 fn agreed(
