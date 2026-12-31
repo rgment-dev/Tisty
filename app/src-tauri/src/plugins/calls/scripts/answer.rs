@@ -12,54 +12,50 @@ use tisty_plugin::calls::scripts::{
 use tisty_plugin::calls::things::{Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Listed, Refused, json, read};
 
-use crate::plugin_next::{Asked, store};
+use crate::plugin_next::{Called, store};
 use crate::plugins::asking::scripts::{Near, ask, given};
 use crate::plugins::kept::placed::standing::{self, on_this_computer};
-use crate::plugins::kept::scripts::{called, state_of};
+use crate::plugins::kept::scripts::{WSL, called as run_by, state_of};
 use crate::{Session, held};
 
-pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
-    let session = asked.app.state::<Mutex<Session>>();
+pub fn answer(called: &Called<'_>) -> Result<Value, Fault> {
+    let session = called.app.state::<Mutex<Session>>();
     if held(&session).behind() {
         let _ = crate::plugins::kept::found::caught_up(&session);
     }
     let paths = held(&session).paths.clone();
     let home = paths.plugins();
-    let owner = &asked.record.id;
-    match asked.door.name {
+    let pass = called.pass;
+    match called.door.name {
         "processes.keep" => {
             let near = Near {
                 placed: &|id| {
-                    on_this_computer(|here| given(&paths.private(), asked.record, here, id))
+                    let in_distro = || pass.needs(WSL);
+                    let private = paths.private();
+                    on_this_computer(|here| given(&private, pass.id(), &in_distro, here, id))
                         .ok_or(Refused::Failed)?
                 },
                 hung: &|of| {
                     let state = &held(&session).state;
-                    Ok(hanging(state, store::hung(state, asked.record, of)?))
+                    Ok(hanging(state, store::hung(state, pass.whole(), of)?))
                 },
                 filed: &|of| {
-                    let (said, at) = crate::plugin_files::script(asked, of)?;
+                    let (said, at) = crate::plugin_files::script(&called.into(), of)?;
                     Ok((said, standing::shown(&at)))
                 },
             };
-            let scripts = read::<ProcessesKeep>(asked.args)?;
-            Ok(json(&ask(
-                &home,
-                asked.record,
-                asked.label,
-                scripts,
-                &near,
-            )?)?)
+            let scripts = read::<ProcessesKeep>(called.args)?;
+            Ok(json(&ask(&home, pass, called.label, scripts, &near)?)?)
         }
         "processes.list" => {
-            let one = read::<ProcessesList>(asked.args)?.script.0;
+            let one = read::<ProcessesList>(called.args)?.script.0;
             let one = one.as_ref().map(|name| name.as_str());
-            let told = |of: &event::Thing| store::told(&held(&session).state, asked.record, of);
-            Ok(json(&Listed::whole(cards(&home, owner, one, &told)?))?)
+            let told = |of: &event::Thing| store::told(&held(&session).state, pass.whole(), of);
+            Ok(json(&Listed::whole(cards(&home, pass.id(), one, &told)?))?)
         }
         "processes.drop" => {
-            let one = read::<ProcessesDrop>(asked.args)?.script;
-            match scripts::dropped(&home, owner, one.as_str()) {
+            let one = read::<ProcessesDrop>(called.args)?.script;
+            match scripts::dropped(&home, pass.id(), one.as_str()) {
                 Ok(true) => Ok(json(&Settled {
                     answer: Outcome::Done,
                     things: Vec::new(),
@@ -115,7 +111,7 @@ fn card(home: &Path, owner: &str, one: Standing, program: &str, told: Told<'_>) 
     ScriptCard {
         lines: kept
             .as_ref()
-            .map(|kept| called(kept, program))
+            .map(|kept| run_by(kept, program))
             .unwrap_or_default(),
         of: kept
             .as_ref()

@@ -24,14 +24,13 @@ use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Fault, Maybe, Refused, json};
 use tisty_plugin::record::Installed;
 
-use crate::plugin_bridge::lacks;
+use crate::plugins::Pass;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::standing::{self, Here};
 use crate::plugins::kept::plain::{ends_a_line_unseen, plain_to_see};
 use crate::plugins::kept::scripts::{
-    KEEP, WSL, calls, changed, known_secret, leads, left_without, runs_with, still_given, tells,
-    told_at,
+    KEEP, calls, changed, known_secret, leads, left_without, runs_with, still_given, tells, told_at,
 };
 use crate::{Answer, Refusal, Session, held};
 
@@ -117,17 +116,21 @@ pub struct Sheet {
 /// Where a place of the plugin's is, and the Linux distribution it is in.
 pub type Giving<'a> = &'a dyn Fn(&str) -> Result<(Place, Option<Distro>), Refused>;
 
+/// Whether the plugin may use a Linux distribution, asked only for a folder that is in one.
+pub type InDistro<'a> = &'a dyn Fn() -> Result<(), Refused>;
+
 /// The folder the person gave under that name, looked at right now: it is the one they are shown and the one it works in.
 pub fn given(
     private: &Path,
-    record: &Installed,
+    owner: &str,
+    in_distro: InDistro<'_>,
     here: &Here<'_>,
     id: &str,
 ) -> Result<(Place, Option<Distro>), Refused> {
-    let all = placed::lasting(private, &record.id)?;
+    let all = placed::lasting(private, owner)?;
     let one = all.get(id).ok_or(Refused::Missing)?;
-    if one.distro.is_some() && !holds(record, WSL) {
-        return Err(lacks::of(record, WSL));
+    if one.distro.is_some() {
+        in_distro()?;
     }
     if one.kind != PlaceKind::Folder {
         return Err(Refused::Unfit);
@@ -174,14 +177,14 @@ pub struct Near<'a> {
 /// What the person is shown, which waits for their yes.
 pub fn ask(
     home: &Path,
-    record: &Installed,
+    pass: &Pass,
     window: &str,
     asked: ProcessesKeep,
     near: &Near<'_>,
 ) -> Result<Sheet, Fault> {
-    let wanted = wanted(&record.id, asked, near)?;
-    let (question, sheet) = question(home, record, window, wanted)?;
-    asking().insert(record.id.clone(), question);
+    let wanted = wanted(pass.id(), asked, near)?;
+    let (question, sheet) = question(home, pass, window, wanted)?;
+    asking().insert(pass.id().to_owned(), question);
     Ok(sheet)
 }
 
@@ -382,11 +385,11 @@ fn texts(line: &Line) -> Vec<String> {
 
 fn question(
     home: &Path,
-    record: &Installed,
+    pass: &Pass,
     window: &str,
     wanted: Vec<Taken>,
 ) -> Result<(Question, Sheet), Fault> {
-    let owner = &record.id;
+    let owner = pass.id();
     let standing = scripts::standing(home, owner);
     let changed = |name: &str| {
         let one = standing.iter().find(|one| one.name == name);
@@ -444,7 +447,7 @@ fn question(
     let question = Question {
         with: sheet.scripts.iter().map(|one| one.with.clone()).collect(),
         ticket,
-        print: record.print.clone(),
+        print: pass.print().to_owned(),
         window: window.to_owned(),
         shown: new.into_iter().map(|taken| taken.one).collect(),
         names,

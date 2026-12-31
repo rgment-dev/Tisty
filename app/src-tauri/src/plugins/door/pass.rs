@@ -114,6 +114,14 @@ impl Pass {
         Ok(())
     }
 
+    /// A yes to that permission, or what the plugin is told without it.
+    pub(crate) fn needs(&self, permission: &'static str) -> Result<(), Refused> {
+        match self.holds(permission) {
+            true => Ok(()),
+            false => Err(self.lacks(permission)),
+        }
+    }
+
     /// The same plugin let in to another call, that ends by itself.
     pub(crate) fn also(&self, method: Method) -> Result<Self, Refused> {
         let_in(self.record.clone(), method)
