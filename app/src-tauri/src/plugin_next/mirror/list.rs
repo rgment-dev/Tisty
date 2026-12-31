@@ -247,7 +247,13 @@ pub fn cards(
             // Only one is told of each place, so it is the one that asks for more.
             let order = |one: &End| Reverse(weight(one.stands.0));
             ends.sort_by(|a, b| (&a.place, &a.part, order(a)).cmp(&(&b.place, &b.part, order(b))));
-            ends.dedup_by(|a, b| (&a.place, &a.part) == (&b.place, &b.part));
+            ends.dedup_by(|gone, stays| {
+                let same = (&gone.place, &gone.part) == (&stays.place, &stays.part);
+                if same && stays.clash.is_none() {
+                    stays.clash = gone.clash.take();
+                }
+                same
+            });
         }
     }
     if !names {
@@ -322,11 +328,11 @@ fn by_themselves(
     mine: &Whose,
     own: &BTreeSet<String>,
 ) -> Gathered {
-    let names: BTreeSet<String> = own.iter().map(|key| mirror_of(mine, key)).collect();
-    let book = without_others(book, laid, mine, &names);
+    let book = without_others(book, laid, mine);
     let mut laid = ground.laid(&looked.state, &looked.here, &book);
-    laid.due.retain(|one| names.contains(&one.mirror));
-    laid.held.retain(|one| names.contains(&one.mirror));
+    // Also those of its other mirrors: what it keeps itself may go to one file twice, and that it may know.
+    laid.due.retain(|one| is_own(&one.id, mine));
+    (laid.held).retain(|one| one.doc.as_ref().is_none_or(|of| is_own(of, mine)));
     let things: Vec<Kept<'_>> = laid.due.iter().map(|one| one.thing()).collect();
     let seen = foresee(&looked.home(), &book, &things);
     let rivals = Rivals::of(&laid);
@@ -335,29 +341,25 @@ fn by_themselves(
     all
 }
 
-/// The book with no word of what others left in a file, nor of a choice for them over one of these mirrors.
-fn without_others(book: &Book, laid: &Laid, mine: &Whose, names: &BTreeSet<String>) -> Book {
+fn is_own(of: &Of, mine: &Whose) -> bool {
+    Of::key_in(&of.to_string(), mine).is_some()
+}
+
+/// The book with no word of what others left in a file, nor of a choice for them over what the plugin keeps.
+fn without_others(book: &Book, laid: &Laid, mine: &Whose) -> Book {
     let of_others = |doc: &str| Of::key_in(doc, mine).is_none();
     let mut bare = book.clone();
     for row in book.rows().filter(|row| of_others(&row.doc)) {
         bare.forget(row.spot());
     }
     let due = laid.due.iter();
-    let due = due.map(|one| (&one.mirror, Some(one.at()), one.part(), Some(&one.id)));
+    let due = due.map(|one| (Some(one.at()), one.part(), Some(&one.id)));
     let held = laid.held.iter();
-    let held = held.map(|one| {
-        (
-            &one.mirror,
-            one.at.as_deref(),
-            one.part.as_ref(),
-            one.doc.as_ref(),
-        )
-    });
-    for (_, at, part, of) in due
-        .chain(held)
-        .filter(|(mirror, ..)| names.contains(*mirror))
-    {
-        let Some((at, of)) = at.zip(of) else { continue };
+    let held = held.map(|one| (one.at.as_deref(), one.part.as_ref(), one.doc.as_ref()));
+    for (at, part, of) in due.chain(held) {
+        let Some((at, of)) = at.zip(of).filter(|(_, of)| is_own(of, mine)) else {
+            continue;
+        };
         let doc = of.to_string();
         let spot = || Spot::of(at, part, &doc);
         if book.chosen(spot(), []).is_some_and(of_others) {

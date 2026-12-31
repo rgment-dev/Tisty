@@ -965,3 +965,45 @@ fn a_document_that_goes_to_the_same_file_as_what_a_plugin_keeps_is_not_told_of()
         }
     }
 }
+
+#[test]
+fn a_plugin_is_told_that_two_things_it_keeps_go_to_one_file() {
+    let mut room = Room::new();
+    let every = holding(&[EVERY, OWN_ALONE].concat());
+    let record = holding(OWN_ALONE);
+    let doc = room.doc("Trip");
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out", "read"]);
+    keeps_entry(&mut room, &every);
+    room.stores("other", "more\n");
+    let mut union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+    union["own"] = json!(["other"]);
+    union["to"][0]["at"] = json!("entry.md");
+    room.keeps(&every, union);
+    let card = &of_entry(&room, &record)[0];
+    assert_eq!(card["state"], "shared");
+    assert_eq!(card["ends"][0]["rivals"], json!([{ "own": "other" }]));
+}
+
+#[test]
+fn what_waits_for_the_person_is_told_though_another_file_of_the_place_changed() {
+    let mut room = Room::new();
+    let record = holding(OWN_ALONE);
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out", "read"]);
+    room.stores("entry", "words\n");
+    std::fs::write(at.join("b.md"), "theirs\n").unwrap();
+    let mut union = to("a.md");
+    union["of"] = json!({});
+    union["own"] = json!(["entry"]);
+    union["ways"] = json!({ "out": true, "back": false });
+    let other = json!({ "place": "notes", "at": "b.md" });
+    union["to"].as_array_mut().unwrap().push(other);
+    room.keeps_as("own", &record, union);
+    lets_entry_out(&mut room, &record);
+    room.rounds(&record);
+    std::fs::write(at.join("a.md"), "changed\n").unwrap();
+    let card = &of_entry(&room, &record)[0];
+    assert_eq!(card["ends"].as_array().unwrap().len(), 1);
+    assert!(card["review"].is_string(), "{card}");
+}
