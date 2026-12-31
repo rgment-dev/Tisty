@@ -209,13 +209,13 @@ pub fn stays<R: tauri::Runtime>(app: &AppHandle<R>) -> bool {
 }
 
 /// The window while it is open. Dropped, it closes, and what it had not handed over is gone.
-pub struct Recording {
-    app: AppHandle,
+pub struct Recording<R: tauri::Runtime = tauri::Wry> {
+    app: AppHandle<R>,
     label: String,
     waits: Receiver<Ended>,
 }
 
-impl Recording {
+impl<R: tauri::Runtime> Recording<R> {
     /// Waits for the person, for as long as whoever asked is there.
     pub fn ended(self, gone: impl Fn() -> bool) -> Ended {
         loop {
@@ -229,7 +229,7 @@ impl Recording {
     }
 }
 
-impl Drop for Recording {
+impl<R: tauri::Runtime> Drop for Recording<R> {
     fn drop(&mut self) {
         self.app
             .state::<Recorder>()
