@@ -273,6 +273,16 @@ class ClassifyTest(unittest.TestCase):
         self.assertFalse(scope["rust"])
         self.assertFalse(scope["window"])
 
+    def test_the_count_of_the_mcp_folders_runs_with_the_rust_format_alone(self) -> None:
+        scope, unclassified = ci_scope.classify(
+            ["app/scripts/mcp-folders.mjs", "app/scripts/mcp-folders.test.mjs"],
+            "pull_request",
+        )
+        self.assertEqual(unclassified, [])
+        self.assertTrue(scope["rust_fmt"])
+        self.assertFalse(scope["rust"])
+        self.assertFalse(scope["window"])
+
     def test_each_side_of_the_plugin_folders_runs_only_the_job_that_counts_it(self) -> None:
         for name, rust_fmt, window in (
             ("plugin-folders", True, True),
