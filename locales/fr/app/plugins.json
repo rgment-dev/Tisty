@@ -975,6 +975,7 @@
   "pluginAgentsLeftShut": "Tisty ne peut pas écrire à ces endroits :",
   "pluginAgentsFiles": "Fichiers qui changent : {{name}}.",
   "pluginAgentsNoFile": "Aucun fichier ne change.",
+  "pluginAgentsNotHere": "Ce changement ne s'applique pas sur cet ordinateur : aucun fichier n'y change.",
   "pluginAgentsFileMakes": "Créé pour {{name}}.",
   "pluginAgentsFileChanges": "Change pour {{name}}.",
   "pluginAgentsFileRemoves": "Supprimé de {{name}}.",

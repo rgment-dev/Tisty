@@ -301,7 +301,9 @@ export default function PluginAgentsAsking({
             </ul>
           </>
         ) : (
-          <p className="mt-2.5 text-[12.5px] text-soft">{t("pluginAgentsNoFile")}</p>
+          <p className="mt-2.5 text-[12.5px] text-soft">
+            {t(asked.elsewhere ? "pluginAgentsNotHere" : "pluginAgentsNoFile")}
+          </p>
         )}
       </div>
       {folded.length > 0 && <FoldedSaid why={`${why}-folded`} unlooked={unlooked} />}

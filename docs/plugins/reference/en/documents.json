@@ -1723,7 +1723,7 @@
       "is": "Which header of a document.",
       "values": {
         "document": "The one of the document. It is created if there is none.",
-        "words": "The one the text starts with, below the one of the document. It is never created."
+        "words": "The one the text starts with, below the one of the document. In a document for an agent it is created if there is none that can be read. In any other it is never created."
       }
     },
     "DocsMoveArgs": {

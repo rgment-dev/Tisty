@@ -428,6 +428,15 @@ describe("the dialog of a change to Agents", () => {
     expect(everywhere.textContent).toContain(t("pluginAgentsEverywhere"));
   });
 
+  it("says a document does not apply on this computer", async () => {
+    render(<PluginAsking />);
+    call.mockResolvedValue(looked({ does: "words", elsewhere: true, files: [] }));
+    void ask();
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain(t("pluginAgentsNotHere"));
+  });
+
   it("names the folders a moved skill leaves behind", async () => {
     render(<PluginAsking />);
     const left = ["~/.agents/skills/x", "~/.claude/skills/x"];
@@ -811,6 +820,7 @@ const WORDS = [
   ...LEFT,
   "pluginAgentsFiles",
   "pluginAgentsNoFile",
+  "pluginAgentsNotHere",
   "pluginAgentsFileMakes",
   "pluginAgentsFileChanges",
   "pluginAgentsFileRemoves",

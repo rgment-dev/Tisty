@@ -130,6 +130,9 @@ struct Change {
     everywhere: bool,
     #[cfg(tisty_flag = "plugin_api_next")]
     docs: Vec<crate::plugin_docs::many::Rewritten>,
+    /// None of them applies on this computer.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    elsewhere: bool,
     #[cfg(tisty_flag = "plugin_api_next")]
     beyond: Option<worded::Beyond>,
 }
@@ -152,6 +155,10 @@ struct Question {
     #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(skip_serializing_if = "Vec::is_empty")]
     docs: Vec<Looked>,
+    /// None of them applies on this computer.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    elsewhere: bool,
     /// It talks or talked with an agent, so what it asks may come from one.
     #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -388,6 +395,8 @@ pub(super) fn replacing(
         #[cfg(tisty_flag = "plugin_api_next")]
         docs: Vec::new(),
         #[cfg(tisty_flag = "plugin_api_next")]
+        elsewhere: false,
+        #[cfg(tisty_flag = "plugin_api_next")]
         talks: false,
     }
 }
@@ -451,6 +460,8 @@ fn question(ticket: &str, homes: &Homes, change: &Change) -> Result<Question, Re
         everywhere: change.everywhere,
         #[cfg(tisty_flag = "plugin_api_next")]
         docs: worded::looks(ticket, &change.docs),
+        #[cfg(tisty_flag = "plugin_api_next")]
+        elsewhere: change.elsewhere,
         #[cfg(tisty_flag = "plugin_api_next")]
         talks: false,
     })
@@ -646,6 +657,8 @@ impl<'a> Desk<'a> {
             everywhere: false,
             #[cfg(tisty_flag = "plugin_api_next")]
             docs: Vec::new(),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            elsewhere: false,
             #[cfg(tisty_flag = "plugin_api_next")]
             beyond: None,
         })
@@ -931,6 +944,8 @@ impl<'a> Desk<'a> {
             everywhere: false,
             #[cfg(tisty_flag = "plugin_api_next")]
             docs: Vec::new(),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            elsewhere: false,
             #[cfg(tisty_flag = "plugin_api_next")]
             beyond: None,
         })

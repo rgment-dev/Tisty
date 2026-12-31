@@ -174,12 +174,15 @@ pub fn changed_with(
     asked: &FieldsOf,
     telling: Option<Telling<'_>>,
 ) -> Result<String, Fault> {
+    let for_agents = agents::claimed(was);
+    let under = || front::span(was).filter(|_| for_agents).map(|own| own.end);
     let at = match asked.header.0.unwrap_or_default() {
         Header::Document => 0,
-        Header::Words => front::inner(was).ok_or_else(|| Fault::invalid("header"))?,
+        Header::Words => front::inner(was)
+            .or_else(under)
+            .ok_or_else(|| Fault::invalid("header"))?,
     };
     let (before, mut text) = (&was[..at], was[at..].to_owned());
-    let for_agents = agents::claimed(was);
     let mut tells: Vec<Tells<'_>> = Vec::new();
     for (name, said) in asked.fields.0.iter().flat_map(|all| &all.0) {
         if for_agents && told_to_agents(name) {
