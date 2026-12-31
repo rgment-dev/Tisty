@@ -540,6 +540,7 @@ fn asked_by(session: &Mutex<Session>, doc: &str, by: &str, name: Option<&str>, b
         version: None,
         at: hours_ago(60),
         room: u64::MAX,
+        blind: false,
     };
     let done = named::keep(&paths.docs(), paths.data(), doc, &ask).unwrap();
     assert!(matches!(done, named::Kept::As(_)), "{done:?}");

@@ -47,6 +47,7 @@ fn kept(session: &Mutex<Session>, file: &str, by: &str, name: Option<&str>, body
         version: None,
         at: jiff::Timestamp::from_second(1_800_000_000).unwrap(),
         room: u64::MAX,
+        blind: false,
     };
     let done = named::keep(&paths.docs(), paths.data(), file, &ask).unwrap();
     assert!(matches!(done, named::Kept::As(_)), "{done:?}");

@@ -16,6 +16,7 @@ impl Distros for Current {
         false
     }
 
+    #[cfg(tisty_flag = "plugin_api_next")]
     fn starts(&self, _: &str) -> bool {
         false
     }

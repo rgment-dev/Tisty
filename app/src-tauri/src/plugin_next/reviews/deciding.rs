@@ -11,7 +11,7 @@ use tisty_core::api::documents::history::{LINES_AT_MOST, Side, between, by_lines
 use tisty_core::api::documents::merge::{Pick, lines::Hand};
 use tisty_core::api::mcp::agent::veils_in;
 use tisty_core::api::syncing::agents;
-use tisty_core::event::{Thing, Way, Whence};
+use tisty_core::event::{Thing, Way, Whence, Whose};
 use tisty_core::model::{FolderId, Kept};
 use tisty_core::paths::Paths;
 use tisty_core::witness::channel;
