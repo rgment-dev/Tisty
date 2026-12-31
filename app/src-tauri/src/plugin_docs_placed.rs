@@ -245,6 +245,7 @@ impl Asked<'_> {
         let known = knowing(&mut now, &change.file, &change.was, by, &placed, &[]);
         let whose = self.whose(shown_as(change.class, &change.was), &change.file);
         let file = change.file.clone();
+        self.about.map_or(Ok(()), |tell| tell(&file, &change.was))?;
         let mut written = now.knowing(known, |now| self.put(now, alone, change, whose))?;
         let whole = docs::read(&now.paths.docs(), &file).unwrap_or_default();
         written.said["entry"] = json(&entry_now(&now, &file, &whole, by, at))?;

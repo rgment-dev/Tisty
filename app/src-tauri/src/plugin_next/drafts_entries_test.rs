@@ -528,8 +528,9 @@ fn a_new_entry_cut_right_after_it_went_into_its_document_is_not_written_twice() 
     let draft = held_name(&room, &who, args);
     room.at(&who, Page::gone(), |desk| {
         let (draft, _) = desk.found(&draft).unwrap();
+        let class = desk.class_of(&doc).unwrap();
         let about = |doc: &str, was: &str| {
-            let had = times(was, desk.class_of(doc).unwrap(), &draft.text);
+            let had = times(was, class, &draft.text);
             desk.sending(&draft, doc, docs::print_of_text(was), had)
         };
         let asked = read(&said!({ "doc": doc, "text": draft.text })).unwrap();
@@ -540,6 +541,27 @@ fn a_new_entry_cut_right_after_it_went_into_its_document_is_not_written_twice() 
     room.begins(&who);
 
     assert_eq!(room.body(&doc).matches("Rye").count(), 1);
+    assert!(room.texts(&who).is_empty());
+}
+
+#[test]
+fn a_new_entry_refused_as_it_went_in_stays_held_though_another_puts_the_same_words() {
+    let room = room();
+    let who = writes();
+    let doc = room.doc(SHEET);
+    let args = said!({ "to": into(&doc), "text": "Rye", "whenClosed": "keep" });
+    let first = held_name(&room, &who, args.clone());
+    let other = held_name(&room, &who, args);
+    let busy = docs::hold(&paths_of(&room.session).docs()).unwrap();
+    assert!(room.saves(&who, PAGE, &first).is_err());
+    drop(busy);
+
+    room.saves(&who, PAGE, &other).unwrap();
+    room.begins(&who);
+    assert_eq!(room.texts(&who), ["Rye"]);
+
+    room.saves(&who, PAGE, &first).unwrap();
+    assert_eq!(room.body(&doc).matches("Rye").count(), 2);
     assert!(room.texts(&who).is_empty());
 }
 

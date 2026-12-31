@@ -12,7 +12,8 @@ use tisty_plugin::record::Installed;
 pub use super::entries::drafted::{Make, Said, Sends, holds_none, said};
 use super::{Asked, Hand, Ideas, PERMISSION, Written, class_reached_by, placed, plain};
 use crate::Session;
-use crate::plugin_bridge::{caught_up, doc_named};
+use crate::plugin_bridge::caught_up;
+use crate::plugins::kept::found::doc_named;
 
 /// Those that open what is not there yet, the least first.
 pub const ADDS: [&str; 2] = ["docs.add", PERMISSION];
@@ -102,8 +103,8 @@ impl Drafted<'_> {
             .ok_or_else(|| Refused::Missing.into())
     }
 
-    /// The permission that very document would take a new entry by, and what it says now.
-    pub fn takes_into(&self, doc: &str) -> Result<(&'static str, String), Fault> {
+    /// The permission that very document would take a new entry by.
+    pub fn takes_into(&self, doc: &str) -> Result<&'static str, Fault> {
         may(self.record, &ADDS)?;
         caught_up(self.session)?;
         let method = Method::DocsAddEntry;
@@ -121,7 +122,8 @@ impl Drafted<'_> {
             // A day opens by its date alone, and a section by a heading, which a draft does not carry.
             By::Days | By::Headings => Err(Refused::Unfit.into()),
         };
-        Ok((opens, asked.judged(&now, doc, Ideas::Arriving, same)?.was))
+        asked.judged(&now, doc, Ideas::Arriving, same)?;
+        Ok(opens)
     }
 
     pub fn added(
@@ -133,11 +135,7 @@ impl Drafted<'_> {
         caught_up(self.session)?;
         let opens = match (&asked.kind.0, &asked.doc.0) {
             (Some(kind), None) => self.takes(kind.as_str(), asked.title.0.is_some(), asked.note)?,
-            (None, Some(doc)) => {
-                let (opens, was) = self.takes_into(doc.as_str())?;
-                about(doc.as_str(), &was)?;
-                opens
-            }
+            (None, Some(doc)) => self.takes_into(doc.as_str())?,
             _ => return Err(Fault::invalid("kind")),
         };
         let said = Asked {
