@@ -18,6 +18,16 @@ pub(super) mod placing;
 pub(super) mod prints;
 pub(super) mod quoting;
 pub(super) mod read_as;
+
+pub(super) mod agent_files;
+pub(super) mod note_size;
+pub(super) mod page_notes;
+pub(super) mod page_state;
+pub(super) mod pictures;
+pub(super) mod reachable;
+pub(super) mod who_leads;
+pub(super) mod within_reach;
+
 pub(super) mod refused;
 pub(super) mod sectioned;
 pub(super) mod shown;

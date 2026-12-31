@@ -10,15 +10,15 @@ use tisty_markdown::refs::{DOC, TASK, addressed, aimed_at, labelled, link_spots,
 use super::super::both_ways::Back;
 use super::super::catalogue::Effect;
 use super::super::jsonrpc::{with_ask, with_said};
+pub(in crate::mcp) use super::super::kept::pictures::pictures_asked;
+use super::super::kept::pictures::{MAYBE_SHOWN, SAID_SHOWN, more};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::tasks::task_docs;
 use tisty_core::api::tasks::task_state;
 
 const LINKED_SHOWN: usize = 10;
-const MAYBE_SHOWN: usize = 5;
 const COULD_BE_SHOWN: usize = 3;
-const SAID_SHOWN: usize = 3;
 const NESTED: [&str; 2] = ["tasks", "parts"];
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -421,32 +421,9 @@ impl Heard {
     }
 }
 
-pub(in crate::mcp) fn pictures_asked(unshown: &[String], fix: &str) -> Value {
-    let named: Vec<String> = unshown
-        .iter()
-        .take(SAID_SHOWN)
-        .map(|one| format!("{one:?}"))
-        .collect();
-    let said = format!(
-        "What does {}{} show? The words in a picture's brackets are all an agent or a screen \
-         reader knows of it, and a file's name says nothing: {fix}.",
-        named.join(", "),
-        more(unshown.len(), SAID_SHOWN)
-    );
-    let pictures: Vec<&String> = unshown.iter().take(MAYBE_SHOWN).collect();
-    json!({ "pictures": pictures, "said": said })
-}
-
 fn with_words(mut target: Value, said: &str) -> Value {
     target["said"] = json!(said);
     target
-}
-
-fn more(all: usize, shown: usize) -> String {
-    match all.saturating_sub(shown) {
-        0 => String::new(),
-        left => format!(" and {left} more"),
-    }
 }
 
 pub(in crate::mcp) fn link_all(paths: &Paths, tool: &str, args: &mut Value, field: &str) -> Heard {

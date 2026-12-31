@@ -6,6 +6,7 @@ use tisty_core::{Op, Paths, State};
 
 use super::super::asked::{strings, text};
 use super::super::jsonrpc::told;
+pub(in crate::mcp) use super::super::kept::page_state::left_as_assistant;
 use super::super::{Refused, hitch, opened, when};
 use super::chores::{already_said_done, reaching};
 use super::task_notes::assistant;
@@ -262,26 +263,6 @@ fn left_out(paths: &Paths, file: &str, page: &str, words: &str) -> Vec<String> {
         .into_iter()
         .filter(|line| !words.lines().any(|one| one.trim() == line))
         .collect()
-}
-
-pub(in crate::mcp) fn left_as_assistant(paths: &Paths, file: &str, was: &str, now: &str) {
-    let Some(words) = task_state::section(now) else {
-        return;
-    };
-    let known = docs::read_state_left(paths.data(), file);
-    let left =
-        assistant_notes::kept_by_assistants(task_state::section(was), words, known.as_deref());
-    kept_left(paths, file, &left);
-}
-
-fn kept_left(paths: &Paths, file: &str, words: &str) {
-    if let Err(e) = docs::keep_state_left(paths.data(), file, words) {
-        tisty_core::witness::warn(
-            tisty_core::witness::channel::DOOR,
-            "the state an assistant left could not be kept aside",
-            &[("code", tisty_core::witness::Fact::Code(e.coded()))],
-        );
-    }
 }
 
 pub(in crate::mcp) fn replacing(

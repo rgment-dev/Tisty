@@ -9,7 +9,7 @@ thread_local! {
 
 pub(in crate::mcp) fn afresh() {
     READ.with(|read| read.borrow_mut().clear());
-    super::super::leading::afresh();
+    super::who_leads::afresh();
 }
 
 pub(in crate::mcp) fn note(how: String) {
@@ -22,7 +22,7 @@ pub(in crate::mcp) fn note(how: String) {
 }
 
 pub(in crate::mcp) fn onto(answer: Value) -> Value {
-    let mut answer = super::super::leading::taken_onto(answer);
+    let mut answer = super::who_leads::taken_onto(answer);
     let read = READ.with(|read| std::mem::take(&mut *read.borrow_mut()));
     if read.is_empty() {
         return answer;
