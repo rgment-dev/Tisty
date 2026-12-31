@@ -4,11 +4,11 @@ use super::{pointed_from, reachable_or};
 use tisty_core::api::documents::docs::Heading;
 use tisty_core::{Paths, State, Store};
 
-use super::super::asked::strings;
-use super::super::asked::text;
-use super::super::jsonrpc::{mirrored, told};
-use super::super::mistaken::{no_document_by_that_id, no_document_called};
-use super::super::{
+use super::super::super::asked::strings;
+use super::super::super::asked::text;
+use super::super::super::jsonrpc::{mirrored, told};
+use super::super::super::mistaken::{no_document_by_that_id, no_document_called};
+use super::super::super::{
     A_GIST_IN_A_LINE, A_SUMMARY_IN_A_LIST, NEWEST_SHOWN, Part, Refused, Spot, card_alone,
     card_moved, carried_off, doc_named, gist_of, gist_told, hitch, line_of, named_all, named_doc,
     opened, part_asked, retold, said, shortened, trail, up_named, when,
@@ -42,7 +42,7 @@ pub(in crate::mcp) fn export_doc(paths: &Paths, args: &Value) -> Result<Value, R
                     .into(),
             ));
         }
-        return super::super::note_files::export_task(paths, args, &task);
+        return super::super::super::note_files::export_task(paths, args, &task);
     }
     let Some(which) = text(args, "doc") else {
         return Err(Refused::Tool(
@@ -145,7 +145,7 @@ pub(in crate::mcp) fn laid_out(
         let owner = task_docs::behind(state).get(which).copied()?;
         state.tasks.get(&owner)
     });
-    let masked = |text: &str| super::super::masking::masked(state, text);
+    let masked = |text: &str| super::super::super::masking::masked(state, text);
     let taken = match task {
         Some(task) => {
             let list = task
@@ -297,7 +297,11 @@ pub(in crate::mcp) fn outlined(
     kept_of.insert("doc".into(), json!(which));
     kept_of.insert(
         "title".into(),
-        json!(super::super::title_of(state, &which, card.title.clone())),
+        json!(super::super::super::title_of(
+            state,
+            &which,
+            card.title.clone()
+        )),
     );
     super::alike::signed(state, kept, &mut kept_of);
     if !alike.is_empty() {
@@ -350,7 +354,7 @@ pub(in crate::mcp) fn outlined(
     if shown.is_empty() {
         shown = format!(
             "{} holds no headings — {} words in all.",
-            super::super::named_as(state, &which, &card.title),
+            super::super::super::named_as(state, &which, &card.title),
             card.words
         );
     }
@@ -562,7 +566,7 @@ fn read_as_asked(paths: &Paths, args: &Value, guide: Guide) -> Result<Value, Ref
     kept_of.insert("doc".into(), json!(which));
     kept_of.insert(
         "title".into(),
-        json!(super::super::written_title(&state, &which, &body)),
+        json!(super::super::super::written_title(&state, &which, &body)),
     );
     kept_of.insert("chars".into(), json!(body.chars().count()));
     kept_of.insert("lines".into(), json!(body.lines().count()));
@@ -646,16 +650,16 @@ fn read_as_asked(paths: &Paths, args: &Value, guide: Guide) -> Result<Value, Ref
         kept_of.insert("changed".into(), json!(true));
     }
     let guided = match from_the_top(args) {
-        true => super::super::guards::plugin_kinds::guide_of(paths, &state, kept, &body),
+        true => super::super::super::guards::plugin_kinds::guide_of(paths, &state, kept, &body),
         false => None,
     };
     if let Some(guided) = &guided {
         kept_of.insert("plugin_guide".into(), guided.clone());
     }
     if super::outward::asked(args)? {
-        let named = match super::super::written_title(&state, &which, &body).is_empty() {
+        let named = match super::super::super::written_title(&state, &which, &body).is_empty() {
             true => "This document".to_string(),
-            false => super::super::written_name(&state, &which, &body),
+            false => super::super::super::written_name(&state, &which, &body),
         };
         return super::outward::carried(&body, &named, standing, &pages, kept_of);
     }
@@ -674,29 +678,41 @@ fn read_as_asked(paths: &Paths, args: &Value, guide: Guide) -> Result<Value, Ref
     };
     let warned = match state.proposals.get(&kept.id) {
         Some(waiting) => {
-            kept_of.insert("proposal".into(), super::super::proposing::shown(waiting));
-            format!("{warned}({})\n\n", super::super::proposing::waits(paths))
+            kept_of.insert(
+                "proposal".into(),
+                super::super::super::proposing::shown(waiting),
+            );
+            format!(
+                "{warned}({})\n\n",
+                super::super::super::proposing::waits(paths)
+            )
         }
         None => warned,
     };
-    let warned = match super::super::proposing::other_computer(paths, &state, kept)? {
+    let warned = match super::super::super::proposing::other_computer(paths, &state, kept)? {
         Some(computer) => {
             kept_of.insert("of_computer".into(), json!(computer));
-            kept_of.insert("read_as".into(), json!(super::super::proposing::ELSEWHERE));
-            format!("{warned}({})\n\n", super::super::proposing::ELSEWHERE)
+            kept_of.insert(
+                "read_as".into(),
+                json!(super::super::super::proposing::ELSEWHERE),
+            );
+            format!(
+                "{warned}({})\n\n",
+                super::super::super::proposing::ELSEWHERE
+            )
         }
         None => warned,
     };
-    let warned = match super::super::ideas::is_sheet(&body) {
+    let warned = match super::super::super::ideas::is_sheet(&body) {
         true => format!(
             "{warned}{}\n\n",
-            super::super::ideas::about_sheet(kept, &body, &mut kept_of)
+            super::super::super::ideas::about_sheet(kept, &body, &mut kept_of)
         ),
         false => warned,
     };
     if super::highlights::asked(args)? {
-        let title = super::super::written_title(&state, &which, &body);
-        let named = super::super::named_as(&state, &which, &title);
+        let title = super::super::super::written_title(&state, &which, &body);
+        let named = super::super::super::named_as(&state, &which, &title);
         return super::highlights::answered(
             &body,
             args,
@@ -714,7 +730,7 @@ fn read_as_asked(paths: &Paths, args: &Value, guide: Guide) -> Result<Value, Ref
     by_parts(
         Reading {
             body: &body,
-            title: super::super::written_title(&state, &which, &body),
+            title: super::super::super::written_title(&state, &which, &body),
             warned,
             past: false,
         },
@@ -875,7 +891,7 @@ fn unchanged(
         .wrote
         .map(|at| format!(", {}", when(at)))
         .unwrap_or_default();
-    let title = super::super::written_title(state, which, body);
+    let title = super::super::super::written_title(state, which, body);
     let mut said = json!({ "doc": which, "title": title, "print": print, "unchanged": true });
     let notice = match standing {
         Some(standing) => {
@@ -888,7 +904,7 @@ fn unchanged(
         format!(
             "{} reads as it did at that print: unchanged since it was last written{since}.{notice} \
              If you do not hold its text, read it again without `print`.",
-            super::super::named_as(state, which, &title)
+            super::super::super::named_as(state, which, &title)
         ),
         said,
     )
@@ -976,7 +992,7 @@ pub(super) fn in_this_order(paths: &Paths, args: &Value) -> Result<Value, Refuse
         ));
     };
     let (state, mut store) = opened(paths)?;
-    let Some(up) = super::super::mistaken::named_document(&state, &said) else {
+    let Some(up) = super::super::super::mistaken::named_document(&state, &said) else {
         return Err(Refused::Tool(no_document_by_that_id(&state, &said)));
     };
     if state.shut(up.id) {
@@ -988,7 +1004,7 @@ pub(super) fn in_this_order(paths: &Paths, args: &Value) -> Result<Value, Refuse
     if state.held_away(up) {
         return Err(super::put_away(&state, up, &doc_named(&state, &said)));
     }
-    super::super::guards::plugin_kinds::not_shut(paths, &state, &up.file)?;
+    super::super::super::guards::plugin_kinds::not_shut(paths, &state, &up.file)?;
     let over = up.id;
     ordered(paths, &state, &mut store, over, &order)?;
     Ok(told(
@@ -1028,7 +1044,7 @@ pub(super) fn named_at_end(
         // back together unless the settling runs anyway.
         docs::Naming::Nothing => {
             if let Ok(body) = docs::read(&paths.docs(), &parent.file) {
-                super::super::reread(state, store, &parent.file, &body)?;
+                super::super::super::reread(state, store, &parent.file, &body)?;
             }
             Ok((Vec::new(), false))
         }
@@ -1076,7 +1092,7 @@ pub(super) fn beside_ready(
         return Ok(());
     };
 
-    let Some(mark) = super::super::mistaken::named_document(state, anchor) else {
+    let Some(mark) = super::super::super::mistaken::named_document(state, anchor) else {
         return Err(Refused::Tool(no_document_by_that_id(state, anchor)));
     };
     if mark.page_of != Some(up) {

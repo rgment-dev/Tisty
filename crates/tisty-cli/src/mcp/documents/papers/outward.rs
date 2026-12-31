@@ -1,7 +1,7 @@
 use serde_json::{Map, Value, json};
 
-use super::super::Refused;
-use super::super::jsonrpc::told;
+use super::super::super::Refused;
+use super::super::super::jsonrpc::told;
 use tisty_core::api::documents::attach;
 use tisty_core::api::links::refs;
 

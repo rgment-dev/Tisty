@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use serde_json::{Value, json};
 use tisty_core::Paths;
 
-use super::asked::text;
+use super::super::asked::text;
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::tasks::task_docs;
@@ -31,7 +31,7 @@ struct Brought {
 }
 
 /// How much of a page this conversation read as it stands now.
-pub(super) enum Read {
+pub(in crate::mcp) enum Read {
     /// Read whole at this print, which is the page's print now.
     Whole(String),
     /// Read in parts at the page's print now, with these runs of lines still unread.
@@ -48,7 +48,7 @@ struct Held {
     moved: bool,
 }
 
-pub(super) fn filled(paths: &Paths, name: &str, mut args: Value) -> Value {
+pub(in crate::mcp) fn filled(paths: &Paths, name: &str, mut args: Value) -> Value {
     if !needs_print(name, &args) || args.get("print").is_some() {
         return args;
     }
@@ -61,7 +61,7 @@ pub(super) fn filled(paths: &Paths, name: &str, mut args: Value) -> Value {
             })
         {
             args["print"] = json!(print);
-            super::read_as::note(
+            super::super::read_as::note(
                 "no `print` as the one of your last whole read of the task's page, untouched since"
                     .into(),
             );
@@ -79,14 +79,14 @@ pub(super) fn filled(paths: &Paths, name: &str, mut args: Value) -> Value {
     }
     if now_of(paths, &doc).as_deref() == Some(held.print.as_str()) {
         args["print"] = json!(held.print);
-        super::read_as::note(
+        super::super::read_as::note(
             "no `print` as the one of your last whole read or write, untouched since".into(),
         );
     }
     args
 }
 
-pub(super) fn before(paths: &Paths, name: &str, args: &Value) {
+pub(in crate::mcp) fn before(paths: &Paths, name: &str, args: &Value) {
     let outline = match (name, text(args, "doc")) {
         ("doc_edit", Some(doc)) => outline_of(paths, &doc).map(|titles| (doc, titles)),
         _ => None,
@@ -96,7 +96,7 @@ pub(super) fn before(paths: &Paths, name: &str, args: &Value) {
     }
 }
 
-pub(super) fn seen(paths: &Paths, name: &str, args: &Value, answer: &Value) {
+pub(in crate::mcp) fn seen(paths: &Paths, name: &str, args: &Value, answer: &Value) {
     let shown = &answer["structuredContent"];
     if name == "workspace_read" {
         brought(args, shown);
@@ -128,7 +128,7 @@ pub(super) fn seen(paths: &Paths, name: &str, args: &Value, answer: &Value) {
     }
 }
 
-pub(super) fn outline_read(doc: &str) {
+pub(in crate::mcp) fn outline_read(doc: &str) {
     if let Ok(mut all) = HELD.lock()
         && let Some(held) = all.get_mut(doc)
     {
@@ -142,10 +142,10 @@ fn moved_before(doc: &str) -> bool {
         .is_some_and(|all| all.get(doc).is_some_and(|held| held.moved))
 }
 
-pub(super) fn moved_under(doc: &str, print: &str) -> bool {
+pub(in crate::mcp) fn moved_under(doc: &str, print: &str) -> bool {
     HELD.lock().ok().is_some_and(|all| {
         all.get(doc)
-            .is_some_and(|held| held.moved && super::papers::same_print(print, &held.print))
+            .is_some_and(|held| held.moved && super::super::papers::same_print(print, &held.print))
     })
 }
 
@@ -194,8 +194,8 @@ fn now_of(paths: &Paths, doc: &str) -> Option<String> {
 }
 
 fn body_of(paths: &Paths, doc: &str) -> Option<String> {
-    let (state, _) = super::opened(paths).ok()?;
-    let kept = super::mistaken::named_document(&state, doc)?;
+    let (state, _) = super::super::opened(paths).ok()?;
+    let kept = super::super::mistaken::named_document(&state, doc)?;
     docs::read(&paths.docs(), &kept.file).ok()
 }
 
@@ -205,8 +205,8 @@ fn digest(name: &str, args: &Value) -> bool {
 
 // A digest names the task, and the notes it replaces are on the page that task writes in.
 fn task_page(paths: &Paths, task: &str) -> Option<(String, String)> {
-    let (state, _) = super::opened(paths).ok()?;
-    let id = super::task_notes::task_named(&state, task)?;
+    let (state, _) = super::super::opened(paths).ok()?;
+    let id = super::super::task_notes::task_named(&state, task)?;
     let owner = task_docs::owner(&state, id);
     let file = task_docs::of(&state, owner)?.file.clone();
     let body = docs::read(&paths.docs(), &file).ok()?;
@@ -280,7 +280,7 @@ fn cover(doc: &str, print: &str, part: Option<(usize, usize, usize)>) {
 }
 
 /// What this conversation read of a page whose print is `now`.
-pub(super) fn read_of(doc: &str, now: &str) -> Read {
+pub(in crate::mcp) fn read_of(doc: &str, now: &str) -> Read {
     let Some(one) = BROUGHT.lock().ok().and_then(|all| all.get(doc).cloned()) else {
         return Read::Never;
     };

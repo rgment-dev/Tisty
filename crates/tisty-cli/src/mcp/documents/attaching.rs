@@ -6,10 +6,12 @@ use tisty_core::event::{LogAdd, Op};
 use tisty_core::model::TaskId;
 use ulid::Ulid;
 
-use super::asked::text;
-use super::jsonrpc::told;
-use super::mistaken::{a_document, named_document, named_task, no_document_called, not_a_task_id};
-use super::{Refused, history, hitch, opened};
+use super::super::asked::text;
+use super::super::jsonrpc::told;
+use super::super::mistaken::{
+    a_document, named_document, named_task, no_document_called, not_a_task_id,
+};
+use super::super::{Refused, history, hitch, opened};
 use tisty_core::api::documents::docs;
 use tisty_core::api::mcp::agent;
 
@@ -39,7 +41,7 @@ fn beside(paths: &Paths, state: &State, args: &Value) -> Result<Beside, Refused>
             match state.tasks.get(&id).filter(|one| !one.put_away()) {
                 Some(task) if !task.is_open() => Err(history(task)),
                 Some(_) => Ok(Beside::Task(id)),
-                None => Err(super::dropped::refused(state, id)
+                None => Err(super::super::dropped::refused(state, id)
                     .unwrap_or_else(|| Refused::Tool(format!("no task here has the id {who}.")))),
             }
         }
@@ -54,8 +56,8 @@ fn beside(paths: &Paths, state: &State, args: &Value) -> Result<Beside, Refused>
                     None => Refused::Tool(no_document_called(state, &which)),
                 });
             };
-            super::agents_kept::left_out(paths, state, kept)?;
-            super::papers::compacting::awaiting(state, kept)?;
+            super::super::agents_kept::left_out(paths, state, kept)?;
+            super::super::papers::compacting::awaiting(state, kept)?;
             if state.shut(kept.id) {
                 return Err(Refused::Tool(format!(
                     "{which:?} is locked. The person shut it so nothing writes in it — not the \
@@ -97,7 +99,7 @@ fn room(paths: &Paths, which: &str, named: &str) -> Result<(), Refused> {
     }
 }
 
-pub(super) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refused> {
+pub(in crate::mcp) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let Some(said) = text(args, "path") else {
         return Err(Refused::Tool(
             "attaching needs a `path` to a file on this machine.".into(),
@@ -106,13 +108,13 @@ pub(super) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let (state, mut store) = opened(paths)?;
     let with = beside(paths, &state, args)?;
     if let Beside::Doc(which) = &with
-        && super::ideas::sheet_named(paths, &state, which).is_some()
+        && super::super::ideas::sheet_named(paths, &state, which).is_some()
     {
-        return Err(super::ideas::nothing_but_ideas(&state, which));
+        return Err(super::super::ideas::nothing_but_ideas(&state, which));
     }
 
     let asked = std::path::Path::new(&said);
-    if super::papers::nothing_there(asked) {
+    if super::super::papers::nothing_there(asked) {
         return Err(Refused::Tool(format!(
             "there is no file at {said:?}, so nothing was kept. Check the name and the folder: \
              that folder is one an assistant may take files from."
@@ -129,7 +131,7 @@ pub(super) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refused> {
                 "{said:?} is not somewhere an assistant may take files from. Those are: {}.",
                 agent::reachable()
                     .iter()
-                    .map(|one| super::papers::plain_path(one))
+                    .map(|one| super::super::papers::plain_path(one))
                     .collect::<Vec<_>>()
                     .join(", ")
             ),
@@ -169,7 +171,7 @@ pub(super) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refused> {
                 id,
                 d: LogAdd::new(note, body).in_zone(zone.iana_name().map(str::to_string)),
             };
-            super::looking::landing(&mut store, id, vec![noted])?;
+            super::super::looking::landing(&mut store, id, vec![noted])?;
             let title = state.tasks[&id].title.clone();
             let answer = told(
                 format!("Kept {named:?} with {title:?}."),
@@ -208,7 +210,7 @@ pub(super) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refused> {
                     &[("why", tisty_core::witness::Fact::Why(why.to_string()))],
                 );
             }
-            if super::retold(&state, &mut store, &which, &whole).is_err() {
+            if super::super::retold(&state, &mut store, &which, &whole).is_err() {
                 tisty_core::witness::warn(
                     tisty_core::witness::channel::ATTACH,
                     "what the document now holds could not be written down",
@@ -235,9 +237,9 @@ fn asked_what_it_shows(mut answer: Value, at: &str, named: &str, fix: &str) -> V
     if tisty_core::api::documents::attach::pictured(leaf)
         && tisty_core::api::documents::attach::shows(named, leaf).is_none()
     {
-        super::jsonrpc::with_ask(
+        super::super::jsonrpc::with_ask(
             &mut answer,
-            super::referencing::pictures_asked(&[leaf.to_string()], fix),
+            super::super::referencing::pictures_asked(&[leaf.to_string()], fix),
         );
     }
     answer

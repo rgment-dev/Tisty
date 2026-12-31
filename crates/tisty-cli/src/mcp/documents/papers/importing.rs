@@ -7,10 +7,10 @@ use super::reachable_or;
 use tisty_core::Paths;
 use tisty_core::model::{Step, Task, TaskId};
 
-use super::super::asked::{body_at_most, short_and_plain, text};
-use super::super::chores::{already_said_done, reaching, still_in_sight};
-use super::super::jsonrpc::told;
-use super::super::{Refused, hitch, moved, opened, retold};
+use super::super::super::asked::{body_at_most, short_and_plain, text};
+use super::super::super::chores::{already_said_done, reaching, still_in_sight};
+use super::super::super::jsonrpc::told;
+use super::super::super::{Refused, hitch, moved, opened, retold};
 use tisty_core::api::documents::arriving;
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
@@ -177,7 +177,7 @@ fn joined_by_key(paths: &Paths, written: &Value, body: &str) -> Result<(), Refus
     // A language never joins one in AGENTS through the tools.
     let into_agents = |anchor| {
         state.docs.get(&anchor).is_some_and(|up| {
-            super::super::agents_kept::nothing_brought(paths, &state, up).is_err()
+            super::super::super::agents_kept::nothing_brought(paths, &state, up).is_err()
         })
     };
     if let Some(anchor) = state
@@ -260,13 +260,13 @@ fn titled(args: &Value, at: &std::path::Path, whole: &str) -> String {
         ),
         // The file's own heading gives way to the title asked for, rather than sitting under it.
         (Some(said), true) => {
-            let body = super::super::asked::past_blank_lines(rest);
+            let body = super::super::super::asked::past_blank_lines(rest);
             let after = body.split_once('\n').map_or("", |(_, more)| more);
             format!("{front}# {said}\n{after}")
         }
         (Some(said), false) => format!(
             "{front}# {said}\n\n{}",
-            super::super::asked::past_blank_lines(rest)
+            super::super::super::asked::past_blank_lines(rest)
         ),
         (None, true) => whole.to_string(),
         (None, false) if !docs::titled(rest).trim().is_empty() => whole.to_string(),
@@ -274,7 +274,7 @@ fn titled(args: &Value, at: &std::path::Path, whole: &str) -> String {
             let named = at.file_stem().unwrap_or_default().to_string_lossy();
             format!(
                 "{front}# {named}\n\n{}",
-                super::super::asked::past_blank_lines(rest)
+                super::super::super::asked::past_blank_lines(rest)
             )
         }
     }

@@ -1,8 +1,8 @@
 use serde_json::{Map, Value, json};
 use tisty_core::api::documents::docs::{Heading, Marked};
 
-use super::super::jsonrpc::mirrored;
-use super::super::{Refused, WHOLE_UP_TO};
+use super::super::super::jsonrpc::mirrored;
+use super::super::super::{Refused, WHOLE_UP_TO};
 use tisty_core::api::documents::docs;
 
 const NOT_WITH: [&str; 4] = ["from", "to", "chars", "cursor"];
@@ -61,7 +61,7 @@ pub(super) fn answered(
     task_page: bool,
 ) -> Result<Value, Refused> {
     let outline = docs::outlined(body);
-    let (from, to) = match super::super::sectioned::asked(body, args)? {
+    let (from, to) = match super::super::super::sectioned::asked(body, args)? {
         Some(section) => docs::section_lines(body, section.at).unwrap_or((1, usize::MAX)),
         None => (1, usize::MAX),
     };

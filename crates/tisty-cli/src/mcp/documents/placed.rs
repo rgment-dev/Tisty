@@ -2,13 +2,17 @@ use tisty_core::api::documents::places::{Places, Ruled};
 use tisty_core::model::Kept;
 use tisty_core::{Op, Paths, State};
 
-use super::{Refused, doc_named};
+use super::super::{Refused, doc_named};
 
 /// The core rules what Ideas, the diary and AGENTS take; here it is only worded for an assistant.
-pub(super) fn refused(state: &State, file: &str, ruled: Ruled) -> Refused {
+pub(in crate::mcp) fn refused(state: &State, file: &str, ruled: Ruled) -> Refused {
     match ruled.0 {
-        "ideasStayPut" | "ideasAreOne" | "ideasStay" => super::ideas::sheet_stays_put(state, file),
-        "ideasHoldNoPages" | "ideasHoldOnlyIdeas" => super::ideas::no_pages_on_a_sheet(state, file),
+        "ideasStayPut" | "ideasAreOne" | "ideasStay" => {
+            super::super::ideas::sheet_stays_put(state, file)
+        }
+        "ideasHoldNoPages" | "ideasHoldOnlyIdeas" => {
+            super::super::ideas::no_pages_on_a_sheet(state, file)
+        }
         _ => Refused::Tool(format!(
             "{} keeps only its own: the person's diary holds only its days, and AGENTS only the \
              assistants' files. A document of any other kind goes in another folder, or in none. \
@@ -19,14 +23,14 @@ pub(super) fn refused(state: &State, file: &str, ruled: Ruled) -> Refused {
 }
 
 /// Joining languages: Ideas and the diary are one each.
-pub(super) fn may_join(places: &Places, state: &State, kept: &Kept) -> Result<(), Refused> {
+pub(in crate::mcp) fn may_join(places: &Places, state: &State, kept: &Kept) -> Result<(), Refused> {
     places
         .may_join(state, kept)
         .map_err(|ruled| refused(state, &kept.file, ruled))
 }
 
 /// Joining also moves a document beside the other, and a common one does not go into a folder of AGENTS.
-pub(super) fn may_carry(
+pub(in crate::mcp) fn may_carry(
     places: &Places,
     state: &State,
     kept: &Kept,
@@ -38,17 +42,21 @@ pub(super) fn may_carry(
 }
 
 /// Copying or translating, which also makes no common document in AGENTS.
-pub(super) fn may_copy(places: &Places, state: &State, kept: &Kept) -> Result<(), Refused> {
+pub(in crate::mcp) fn may_copy(places: &Places, state: &State, kept: &Kept) -> Result<(), Refused> {
     places
         .may_copy(state, kept)
         .map_err(|ruled| refused(state, &kept.file, ruled))
 }
 
 /// Letting pages go takes each out of its document, so a day leaves no diary and nothing leaves Ideas.
-pub(super) fn pages_let_go(paths: &Paths, state: &State, many: &[String]) -> Result<(), Refused> {
+pub(in crate::mcp) fn pages_let_go(
+    paths: &Paths,
+    state: &State,
+    many: &[String],
+) -> Result<(), Refused> {
     let pages: Vec<String> = many
         .iter()
-        .filter_map(|which| super::mistaken::named_document(state, which))
+        .filter_map(|which| super::super::mistaken::named_document(state, which))
         .filter(|kept| kept.page_of.is_some())
         .map(|kept| kept.file.clone())
         .collect();
@@ -60,7 +68,7 @@ pub(super) fn pages_let_go(paths: &Paths, state: &State, many: &[String]) -> Res
 }
 
 /// The first document of `many` that may not leave where it stands, with why.
-pub(super) fn first_staying<'a>(
+pub(in crate::mcp) fn first_staying<'a>(
     state: &'a State,
     places: &Places,
     many: &[String],

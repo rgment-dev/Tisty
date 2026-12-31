@@ -5,16 +5,16 @@ use tisty_core::event::Gist;
 use tisty_core::model::{AgentNote, Kept};
 use tisty_core::{Op, Paths, State};
 
-use super::asked::text;
-use super::jsonrpc::told;
-use super::mistaken::{named_document, no_document_called};
-use super::{Refused, hitch, opened};
+use super::super::asked::text;
+use super::super::jsonrpc::told;
+use super::super::mistaken::{named_document, no_document_called};
+use super::super::{Refused, hitch, opened};
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::policy::marked;
 
-pub(super) const A_GIST_IN_A_LINE: usize = 120;
+pub(in crate::mcp) const A_GIST_IN_A_LINE: usize = 120;
 
-pub(super) fn sum_up(paths: &Paths, args: &Value) -> Result<Value, Refused> {
+pub(in crate::mcp) fn sum_up(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let Some(which) = text(args, "doc") else {
         return Err(Refused::Tool(
             "saying what a document is about needs its `doc` name.".into(),
@@ -48,19 +48,19 @@ pub(super) fn sum_up(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let Some(kept) = named_document(&state, &which) else {
         return Err(Refused::Tool(no_document_called(&state, &which)));
     };
-    super::agents_kept::left_out(paths, &state, kept)?;
+    super::super::agents_kept::left_out(paths, &state, kept)?;
     if state.of_a_task(kept).is_some() {
         return Err(Refused::Tool(format!(
             "{} is a task's page. What a task stands at goes in `task_edit_steps` (`action: \
              \"tick\"` or `\"set_state\"`) with `state`, where the person reads it, not in a note \
              only agents see. Nothing was written.",
-            super::doc_named(&state, &which)
+            super::super::doc_named(&state, &which)
         )));
     }
     if !marked::held(&paths.docs(), &state, kept).notes {
         return Err(Refused::Tool(format!(
             "The person lets no agent keep a note on {}. Nothing was written.",
-            super::doc_named(&state, &which)
+            super::super::doc_named(&state, &which)
         )));
     }
     let held = tisty_core::cache::Cache::open(paths.cache()).ok().flatten();
@@ -93,11 +93,11 @@ pub(super) fn sum_up(paths: &Paths, args: &Value) -> Result<Value, Refused> {
             "Kept what {} is about, against the text as it reads now. It goes with Tisty to the \
              person's other computers, never shown to the person, and the next reader is told if \
              the document has moved since.",
-            super::named_as(&state, &which, &card.title)
+            super::super::named_as(&state, &which, &card.title)
         ),
         json!({
             "doc": which,
-            "title": super::title_of(&state, &which, card.title.clone()),
+            "title": super::super::title_of(&state, &which, card.title.clone()),
             "print": card.print,
             "kept": true,
         }),
@@ -109,7 +109,7 @@ fn says_the_same(had: &AgentNote, said: &Gist) -> bool {
     had.print == said.print && had.summary == said.summary && had.notes == said.notes
 }
 
-pub(super) fn gist_told(gist: &Value, summary_most: usize, notes_most: usize) -> String {
+pub(in crate::mcp) fn gist_told(gist: &Value, summary_most: usize, notes_most: usize) -> String {
     let stale = match gist["stale"] == json!(true) {
         true => " (stale: written against an older version)",
         false => "",
@@ -135,7 +135,7 @@ pub(super) fn gist_told(gist: &Value, summary_most: usize, notes_most: usize) ->
 }
 
 // A note written before notes travelled stays readable on its own machine, under any that came as an event.
-pub(super) fn gist_of(
+pub(in crate::mcp) fn gist_of(
     paths: &Paths,
     state: &State,
     cache: Option<&Cache>,

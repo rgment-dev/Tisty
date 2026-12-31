@@ -5,11 +5,11 @@ use tisty_core::api::documents::beside::{Carried, written_as_code};
 use tisty_core::{Op, Paths, State, Store};
 use ulid::Ulid;
 
-use super::super::asked::text;
-use super::super::jsonrpc::told;
-use super::super::mistaken::no_document_called;
-use super::super::sectioned;
-use super::super::{
+use super::super::super::asked::text;
+use super::super::super::jsonrpc::told;
+use super::super::super::mistaken::no_document_called;
+use super::super::super::sectioned;
+use super::super::super::{
     Refused, UNSETTLED, WHOLE_UP_TO, by_how_much, doc_named, doc_titled, folder_named,
     for_the_person, grew, hitch, left_loose, link_for_the_person, loose_words, named_doc,
     named_twice, opened, retold, room_for_a_notice, trail, twice_words, up_named, when, with_echo,
@@ -72,8 +72,8 @@ pub(super) fn written_doc(
             keeps_enough(paths, &state, &which, &body, args)?;
         }
         let mut first = None;
-        if let Some(kept) = super::super::mistaken::named_document(&state, &which) {
-            super::super::agents_kept::left_out(paths, &state, kept)?;
+        if let Some(kept) = super::super::super::mistaken::named_document(&state, &which) {
+            super::super::super::agents_kept::left_out(paths, &state, kept)?;
             first = super::compacting::correcting(paths, kept, args);
             if first.is_none() {
                 super::compacting::released(&state, kept, args, &mut store)?;
@@ -103,16 +103,16 @@ pub(super) fn written_doc(
     };
     let body = moved.unwrap_or(body);
     let (folder, page_of) = where_it_lands(paths, &state, args)?;
-    super::super::diary::may_start(&body)?;
-    super::super::guards::plugin_kinds::marker_kept(paths, "", &body)?;
-    if super::super::ideas::is_sheet(&body) {
+    super::super::super::diary::may_start(&body)?;
+    super::super::super::guards::plugin_kinds::marker_kept(paths, "", &body)?;
+    if super::super::super::ideas::is_sheet(&body) {
         let placed = folder.is_some() || page_of.is_some();
-        super::super::ideas::sheet_may_start(paths, &state, placed)?;
+        super::super::super::ideas::sheet_may_start(paths, &state, placed)?;
     }
     if imported.is_none() {
         super::compacting::subject_free(&state, args, &body)?;
     }
-    let by = super::super::writing(paths);
+    let by = super::super::super::writing(paths);
     let made = docs::create_by(&paths.docs(), &by, store.device(), &body).map_err(|e| match e {
         tisty_core::Error::DocumentTooBig { limit, .. } => Refused::Tool(format!(
             "that body is past the {limit} bytes Tisty can open. Send a shorter document, or split it into pages."
@@ -218,9 +218,10 @@ pub(super) fn written_doc(
                 (None, None) => format!(
                     "Wrote the document {:?}.{} [{}]",
                     made.title,
-                    match super::super::ideas::is_sheet(&body) {
+                    match super::super::super::ideas::is_sheet(&body) {
                         true => String::new(),
-                        false => super::super::placing::loose_doc(&state, &made.title, &body),
+                        false =>
+                            super::super::super::placing::loose_doc(&state, &made.title, &body),
                     },
                     made.id
                 ),
@@ -274,14 +275,14 @@ pub(in crate::mcp) fn restore_doc(paths: &Paths, args: &Value) -> Result<Value, 
     let (state, mut store) = opened(paths)?;
     let kept = match a_task_s {
         true => state.docs.values().find(|one| one.file == which),
-        false => super::super::mistaken::named_document(&state, &which),
+        false => super::super::super::mistaken::named_document(&state, &which),
     };
     let Some(kept) = kept else {
         return Err(Refused::Missing(
-            super::super::mistaken::no_document_called(&state, &which),
+            super::super::super::mistaken::no_document_called(&state, &which),
         ));
     };
-    super::super::agents_kept::left_out(paths, &state, kept)?;
+    super::super::super::agents_kept::left_out(paths, &state, kept)?;
     super::versions::past_in_reach(paths, &state, kept)?;
     let named = doc_named(&state, &which);
     let past = match &version {
@@ -362,7 +363,7 @@ pub(in crate::mcp) fn restore_doc(paths: &Paths, args: &Value) -> Result<Value, 
         )));
     }
 
-    super::super::ideas::brings_back_no_idea(&state, &which, &now, &was)?;
+    super::super::super::ideas::brings_back_no_idea(&state, &which, &now, &was)?;
     let mut said = over_again(
         paths,
         &json!({ "print": print }),
@@ -517,7 +518,7 @@ fn notes_put_back(
     body: &str,
 ) -> Result<Value, Refused> {
     let (state, mut store) = opened(paths)?;
-    let task = super::super::page_task(&state, which)
+    let task = super::super::super::page_task(&state, which)
         .map_or_else(|| format!("[{which}]"), |one| format!("{:?}", one.title));
     let print = attach::printed(now.as_bytes());
     let said = over_again(
@@ -534,7 +535,7 @@ fn notes_put_back(
         undone: !slot.undone,
     };
     docs::keep_notes_before(paths.data(), which, &back).map_err(hitch)?;
-    super::super::task_notes::left_as_assistants(paths, which, now, body);
+    super::super::super::task_notes::left_as_assistants(paths, which, now, body);
     let mut kept = said["structuredContent"].clone();
     kept["notes_put_back"] = json!(true);
     Ok(told(
@@ -553,20 +554,20 @@ pub(in crate::mcp) fn append_doc(paths: &Paths, args: &Value) -> Result<Value, R
             "adding to a document needs its `doc` name.".into(),
         ));
     };
-    let Some(body) = super::super::asked::body(args, "body") else {
+    let Some(body) = super::super::super::asked::body(args, "body") else {
         return Err(Refused::Tool("adding needs `content` to add.".into()));
     };
     let said = body;
     let body = tisty_core::speaking::turned(&said);
     let (state, mut store) = opened(paths)?;
-    if let Some(task) = super::super::task_notes::task_named(&state, &which) {
+    if let Some(task) = super::super::super::task_notes::task_named(&state, &which) {
         keeps(&body)?;
         let under = text(args, "under");
         let replace = args
             .get("replace")
             .and_then(Value::as_bool)
             .unwrap_or(false);
-        let noted = super::super::task_notes::noted_on_page(
+        let noted = super::super::super::task_notes::noted_on_page(
             paths,
             &state,
             &mut store,
@@ -575,8 +576,8 @@ pub(in crate::mcp) fn append_doc(paths: &Paths, args: &Value) -> Result<Value, R
             under.as_deref(),
             (replace, text(args, "print").as_deref()),
         )?;
-        let filed = super::super::ideas::filed_off(paths, &state, &mut store, &said, &which);
-        return Ok(super::super::ideas::filed_too(noted, filed));
+        let filed = super::super::super::ideas::filed_off(paths, &state, &mut store, &said, &which);
+        return Ok(super::super::super::ideas::filed_too(noted, filed));
     }
     if args.get("replace").and_then(Value::as_bool) == Some(true) {
         return Err(Refused::Tool(
@@ -585,22 +586,22 @@ pub(in crate::mcp) fn append_doc(paths: &Paths, args: &Value) -> Result<Value, R
                 .into(),
         ));
     }
-    if super::super::ideas::reserved(&which)
-        && super::super::mistaken::named_document(&state, &which).is_none()
-        && super::super::ideas::sheet(paths, &state).is_none()
+    if super::super::super::ideas::reserved(&which)
+        && super::super::super::mistaken::named_document(&state, &which).is_none()
+        && super::super::super::ideas::sheet(paths, &state).is_none()
     {
         drop(store);
-        return super::super::ideas::jotted_on_a_new_sheet(paths, args, &said);
+        return super::super::super::ideas::jotted_on_a_new_sheet(paths, args, &said);
     }
-    let Some(kept) = super::super::mistaken::named_document(&state, &which) else {
+    let Some(kept) = super::super::super::mistaken::named_document(&state, &which) else {
         return Err(Refused::Tool(no_document_called(&state, &which)));
     };
-    super::super::agents_kept::left_out(paths, &state, kept)?;
+    super::super::super::agents_kept::left_out(paths, &state, kept)?;
     let named = doc_named(&state, &which);
     if (state.held_away(kept) || state.shut(kept.id))
-        && super::super::diary::in_the_diary(paths, &state, &which)
+        && super::super::super::diary::in_the_diary(paths, &state, &which)
     {
-        return Err(super::super::diary::shut_by_the_person(&named));
+        return Err(super::super::super::diary::shut_by_the_person(&named));
     }
     if state.held_away(kept) {
         return Err(super::put_away(&state, kept, &named));
@@ -613,11 +614,13 @@ pub(in crate::mcp) fn append_doc(paths: &Paths, args: &Value) -> Result<Value, R
         )));
     }
     let before = docs::read(&paths.docs(), &which).unwrap_or_default();
-    if super::super::ideas::is_sheet(&before) {
-        return super::super::ideas::jotted_on(paths, &state, &mut store, kept, &said, args);
+    if super::super::super::ideas::is_sheet(&before) {
+        return super::super::super::ideas::jotted_on(paths, &state, &mut store, kept, &said, args);
     }
-    if super::super::diary::in_the_diary(paths, &state, &which) {
-        return super::super::diary::written_on_day(paths, &state, &mut store, kept, &body, args);
+    if super::super::super::diary::in_the_diary(paths, &state, &which) {
+        return super::super::super::diary::written_on_day(
+            paths, &state, &mut store, kept, &body, args,
+        );
     }
     keeps(&body)?;
 
@@ -631,8 +634,8 @@ pub(in crate::mcp) fn append_doc(paths: &Paths, args: &Value) -> Result<Value, R
     let (root, by) = (paths.docs(), crate::mcp::writing(paths));
     // Text added can close front matter left open, so the marks are looked for in the whole.
     let marks_kept = |was: &str, whole: &str| {
-        super::super::ideas::keeps_every_idea(&state, &which, was, whole)?;
-        super::super::guards::body_kept(paths, was, whole)
+        super::super::super::ideas::keeps_every_idea(&state, &which, was, whole)?;
+        super::super::super::guards::body_kept(paths, was, whole)
     };
     let whole = match &under {
         None => docs::amend_unkept(&root, &by, &which, |was| {
@@ -670,7 +673,7 @@ pub(in crate::mcp) fn append_doc(paths: &Paths, args: &Value) -> Result<Value, R
     let settled = retold(&state, &mut store, &which, &whole).is_ok();
     let anew = super::named_anew(paths, &state, &mut store, &which, &whole);
     let twice = named_twice(&state, &which, &whole);
-    let filed = super::super::ideas::filed_off(paths, &state, &mut store, &said, &which);
+    let filed = super::super::super::ideas::filed_off(paths, &state, &mut store, &said, &which);
 
     Ok(told(
         format!(
@@ -718,7 +721,7 @@ pub(super) fn over_again(
     which: &str,
     body: &str,
 ) -> Result<Value, Refused> {
-    let Some(kept) = super::super::mistaken::named_document(state, which) else {
+    let Some(kept) = super::super::super::mistaken::named_document(state, which) else {
         return Err(Refused::Tool(no_document_called(state, which)));
     };
     let called = doc_named(state, which);
@@ -790,8 +793,8 @@ pub(super) fn over_again(
     };
     let kept_back: Vec<String> = loose.iter().map(|one| one.file.clone()).collect();
     let was = docs::read(&paths.docs(), which).unwrap_or_default();
-    super::super::ideas::keeps_every_idea(state, which, &was, body)?;
-    super::super::guards::body_kept(paths, &was, body)?;
+    super::super::super::ideas::keeps_every_idea(state, which, &was, body)?;
+    super::super::super::guards::body_kept(paths, &was, body)?;
 
     let made = docs::rewrite(
         &paths.docs(),
@@ -879,7 +882,7 @@ fn keeps_enough(
     if args.get("even_if_shorter").and_then(Value::as_bool) == Some(true) {
         return Ok(());
     }
-    let Some(kept) = super::super::mistaken::named_document(state, which) else {
+    let Some(kept) = super::super::super::mistaken::named_document(state, which) else {
         return Ok(());
     };
     let Ok(was) = docs::read(&paths.docs(), &kept.file) else {
@@ -984,10 +987,10 @@ pub(super) fn where_it_lands(
     let page_of = match text(args, "page_of") {
         None => None,
         Some(said) => {
-            let Some(up) = super::super::mistaken::named_document(state, &said) else {
+            let Some(up) = super::super::super::mistaken::named_document(state, &said) else {
                 return Err(Refused::Tool(no_document_called(state, &said)));
             };
-            super::super::agents_kept::nothing_brought(paths, state, up)?;
+            super::super::super::agents_kept::nothing_brought(paths, state, up)?;
             let named = doc_named(state, &said);
             if up.page_of.is_some() {
                 return Err(Refused::Tool(format!(
@@ -997,7 +1000,7 @@ pub(super) fn where_it_lands(
             }
             let places = places::Places::read(&paths.docs(), state);
             if let Err(ruled) = places.of_doc(state, up).takes_pages() {
-                return Err(super::super::placed::refused(state, &said, ruled));
+                return Err(super::super::super::placed::refused(state, &said, ruled));
             }
             if state.held_away(up) {
                 return Err(super::put_away(state, up, &named));
@@ -1009,7 +1012,7 @@ pub(super) fn where_it_lands(
                      it in its body. Ask the person to unlock it first."
                 )));
             }
-            super::super::guards::plugin_kinds::not_shut(paths, state, &up.file)?;
+            super::super::super::guards::plugin_kinds::not_shut(paths, state, &up.file)?;
             Some(up.id)
         }
     };
@@ -1192,7 +1195,7 @@ pub(super) fn in_its_place(
     let section = sectioned::asked(&body, args)?;
     if let Some(section) = &section
         && !section.by_title
-        && super::super::held_prints::moved_under(which, &print)
+        && super::super::super::held_prints::moved_under(which, &print)
     {
         return Err(sectioned::moved_under_you(&named, section));
     }
@@ -1214,7 +1217,7 @@ pub(super) fn in_its_place(
                 .unwrap_or(last)
                 .min(last);
             if from > to {
-                return Err(super::super::nothing_between(from, to, last));
+                return Err(super::super::super::nothing_between(from, to, last));
             }
             (from, to)
         }
@@ -1290,8 +1293,8 @@ pub(super) fn in_its_place(
     }
 
     still_speaks(&body, &whole)?;
-    super::super::ideas::keeps_every_idea(state, which, &body, &whole)?;
-    super::super::guards::body_kept(paths, &body, &whole)?;
+    super::super::super::ideas::keeps_every_idea(state, which, &body, &whole)?;
+    super::super::super::guards::body_kept(paths, &body, &whole)?;
 
     match docs::rewrite(
         &paths.docs(),

@@ -4,11 +4,11 @@ use super::writing::{in_its_place, where_over};
 
 use tisty_core::Paths;
 
-use super::super::asked::text;
-use super::super::jsonrpc::told;
-use super::super::mistaken::no_document_called;
-use super::super::spoken::spoken;
-use super::super::{
+use super::super::super::asked::text;
+use super::super::super::jsonrpc::told;
+use super::super::super::mistaken::no_document_called;
+use super::super::super::spoken::spoken;
+use super::super::super::{
     Refused, UNSETTLED, by_how_much, doc_named, for_the_person, grew, hitch, left_loose,
     link_for_the_person, loose_words, named_twice, nearest, opened, raw, retold, twice_words, when,
     with_echo, wrapped, written_name, written_title,
@@ -23,10 +23,10 @@ pub(super) fn writable(
     which: &str,
 ) -> Result<(tisty_core::State, tisty_core::Store, String), Refused> {
     let (state, mut store) = opened(paths)?;
-    let Some(kept) = super::super::mistaken::named_document(&state, which) else {
+    let Some(kept) = super::super::super::mistaken::named_document(&state, which) else {
         return Err(Refused::Tool(no_document_called(&state, which)));
     };
-    super::super::agents_kept::left_out(paths, &state, kept)?;
+    super::super::super::agents_kept::left_out(paths, &state, kept)?;
     let named = doc_named(&state, which);
     if state.held_away(kept) {
         return Err(super::put_away(&state, kept, &named));
@@ -48,7 +48,7 @@ fn written_since(
     which: &str,
     args: &Value,
 ) -> Option<String> {
-    let kept = super::super::mistaken::named_document(state, which)?;
+    let kept = super::super::super::mistaken::named_document(state, which)?;
     let writes = super::versions::writes_oldest_first(state, store, kept.id);
     let held = text(args, "print");
     let anchor = writes.iter().rposition(|one| match &held {
@@ -103,9 +103,9 @@ pub(in crate::mcp) fn edit_doc(paths: &Paths, args: &Value) -> Result<Value, Ref
 fn old_as_kept(paths: &Paths, args: &Value) -> Option<String> {
     let old = raw(args, "old")?;
     let mut changed = Vec::new();
-    let arrived = super::super::spoken::said_in_tisty(old, &mut changed);
+    let arrived = super::super::super::spoken::said_in_tisty(old, &mut changed);
     let mut asked = json!({ "doc": args.get("doc"), "old": arrived });
-    super::super::referencing::link_all(paths, "doc_edit", &mut asked, "old");
+    super::super::super::referencing::link_all(paths, "doc_edit", &mut asked, "old");
     asked["old"]
         .as_str()
         .map(tisty_core::speaking::turned)
@@ -265,8 +265,8 @@ fn edited(
             ));
         }
         super::writing::still_speaks(&before, &after)?;
-        super::super::ideas::keeps_every_idea(&state, &which, &before, &after)?;
-        super::super::guards::body_kept(paths, &before, &after)?;
+        super::super::super::ideas::keeps_every_idea(&state, &which, &before, &after)?;
+        super::super::super::guards::body_kept(paths, &before, &after)?;
     }
     let made =
         docs::edit(&paths.docs(), &crate::mcp::writing(paths), &which, old, new).map_err(|e| {

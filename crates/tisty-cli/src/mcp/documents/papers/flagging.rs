@@ -3,10 +3,10 @@ use tisty_core::Pen;
 use tisty_core::model::{FLAG_REASONS, Kept, TaskId, reason_points_elsewhere};
 use tisty_core::{Op, State};
 
-use super::super::asked::text;
-use super::super::jsonrpc::told;
-use super::super::mistaken::named_task;
-use super::super::{Refused, doc_named, hitch, named_all, opened, speaking_through};
+use super::super::super::asked::text;
+use super::super::super::jsonrpc::told;
+use super::super::super::mistaken::named_task;
+use super::super::super::{Refused, doc_named, hitch, named_all, opened, speaking_through};
 use super::{many_docs, said_docs};
 
 pub(in crate::mcp) fn flag_doc(paths: &tisty_core::Paths, args: &Value) -> Result<Value, Refused> {
@@ -37,23 +37,25 @@ pub(in crate::mcp) fn flag_doc(paths: &tisty_core::Paths, args: &Value) -> Resul
     };
     if many
         .iter()
-        .any(|one| super::super::ideas::names_an_idea(one))
+        .any(|one| super::super::super::ideas::names_an_idea(one))
     {
-        return super::super::ideas::flag_ideas(paths, args, &many, listed, body, reason);
+        return super::super::super::ideas::flag_ideas(paths, args, &many, listed, body, reason);
     }
     let (state, mut store) = opened(paths)?;
     if let Some(sheet) = many
         .iter()
-        .find(|one| super::super::ideas::sheet_named(paths, &state, one).is_some())
+        .find(|one| super::super::super::ideas::sheet_named(paths, &state, one).is_some())
     {
-        return Err(super::super::ideas::whole_sheet_refused(&state, sheet));
+        return Err(super::super::super::ideas::whole_sheet_refused(
+            &state, sheet,
+        ));
     }
     let instead = instead_of(&state, args, reason.as_deref(), &many)?;
 
     let mut marking: Vec<(&Kept, &str)> = Vec::new();
     let mut already: Vec<String> = Vec::new();
     for which in &many {
-        let Some(kept) = super::super::mistaken::named_document(&state, which) else {
+        let Some(kept) = super::super::super::mistaken::named_document(&state, which) else {
             return Err(Refused::Tool(match named_task(&state, which) {
                 Some(task) if !task.is_open() => format!(
                     "{which:?} is the task {:?}, not a document, and it is closed already: the \
@@ -72,7 +74,7 @@ pub(in crate::mcp) fn flag_doc(paths: &tisty_core::Paths, args: &Value) -> Resul
                 ),
             }));
         };
-        super::super::agents_kept::left_out(paths, &state, kept)?;
+        super::super::super::agents_kept::left_out(paths, &state, kept)?;
         if state.held_away(kept) {
             return Err(Refused::Tool(format!(
                 "{} is already in the archive, so it is out of the way. Nothing was marked.",
@@ -174,7 +176,7 @@ fn left_behind(
         .filter(|one| one.flagged.is_none() && !marked.contains(&one.file))
         .map(|one| one.file.clone())
         .collect();
-    let base = super::super::brain::base(paths);
+    let base = super::super::super::brain::base(paths);
     let mut pointing: Vec<String> = marked
         .iter()
         .flat_map(|one| super::pointed_from(paths, state, one, base.as_ref()))
@@ -208,7 +210,7 @@ pub(in crate::mcp) fn instead_of(
                 .into(),
         ));
     }
-    let doc = super::super::mistaken::named_document(state, &instead);
+    let doc = super::super::super::mistaken::named_document(state, &instead);
     let task = instead
         .parse::<TaskId>()
         .ok()
@@ -252,7 +254,7 @@ pub(in crate::mcp) fn reason_said(
                 || one.to_string(),
                 |task| format!("the task {:?}", task.title),
             ),
-        Err(_) => match super::super::mistaken::named_document(state, one) {
+        Err(_) => match super::super::super::mistaken::named_document(state, one) {
             Some(_) => doc_named(state, one),
             None => one.to_string(),
         },

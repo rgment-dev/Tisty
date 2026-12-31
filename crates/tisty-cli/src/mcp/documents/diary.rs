@@ -5,22 +5,22 @@ use tisty_core::api::documents::diary::Opening;
 use tisty_core::model::Kept;
 use tisty_core::{Paths, State, Store, api::documents::diary};
 
-use super::jsonrpc::told;
-use super::{Refused, UNSETTLED, doc_named, hitch, retold};
+use super::super::jsonrpc::told;
+use super::super::{Refused, UNSETTLED, doc_named, hitch, retold};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::policy::{self, Sight};
 use tisty_core::api::tasks::assistant_notes;
 
-pub(super) fn may_start(body: &str) -> Result<(), Refused> {
-    super::guards::kinds::may_start(body)
+pub(in crate::mcp) fn may_start(body: &str) -> Result<(), Refused> {
+    super::super::guards::kinds::may_start(body)
 }
 
-pub(super) fn left_alone(paths: &Paths, name: &str, args: &Value) -> Result<(), Refused> {
-    super::guards::kinds::left_alone(paths, name, args)
+pub(in crate::mcp) fn left_alone(paths: &Paths, name: &str, args: &Value) -> Result<(), Refused> {
+    super::super::guards::kinds::left_alone(paths, name, args)
 }
 
-pub(super) fn in_the_diary(paths: &Paths, state: &State, file: &str) -> bool {
+pub(in crate::mcp) fn in_the_diary(paths: &Paths, state: &State, file: &str) -> bool {
     state
         .docs
         .values()
@@ -36,7 +36,7 @@ const OPEN_NOT_BEGUN: &str = "The person's diary is open to agents, but they hav
     only they do: tell them to open Diary, in Tisty's Library, once.";
 
 /// The same answer for a diary kept from agents as for none, so neither is given away.
-pub(super) fn none_in_sight(state: &State) -> &'static str {
+pub(in crate::mcp) fn none_in_sight(state: &State) -> &'static str {
     match policy::agents_see(state, policy::DIARY) {
         Sight::Shown => OPEN_NOT_BEGUN,
         Sight::Asks | Sight::Hidden => NONE_IN_REACH,
@@ -44,22 +44,26 @@ pub(super) fn none_in_sight(state: &State) -> &'static str {
 }
 
 /// The book the diary's own name stands for; a document titled so is that document.
-pub(super) fn named_so<'a>(paths: &Paths, state: &'a State, said: &str) -> Option<&'a Kept> {
-    if !diary::reserved(said) || !super::mistaken::docs_titled(state, said).is_empty() {
+pub(in crate::mcp) fn named_so<'a>(
+    paths: &Paths,
+    state: &'a State,
+    said: &str,
+) -> Option<&'a Kept> {
+    if !diary::reserved(said) || !super::super::mistaken::docs_titled(state, said).is_empty() {
         return None;
     }
     diary::book_meant(&paths.docs(), state, jiff::ZonedDateTime::now().year())
 }
 
 /// What the person shut or put away, and that only they open again.
-pub(super) fn shut_by_the_person(named: &str) -> Refused {
+pub(in crate::mcp) fn shut_by_the_person(named: &str) -> Refused {
     Refused::Tool(format!(
         "{named} is locked or put away: the person shut it so nothing writes in it. Tell them: they \
          unlock it, or bring it back from the archive, in Tisty's window. Nothing was written."
     ))
 }
 
-pub(super) fn glance(paths: &Paths, state: &State) -> Option<(String, Value)> {
+pub(in crate::mcp) fn glance(paths: &Paths, state: &State) -> Option<(String, Value)> {
     let book = diary::book_meant(&paths.docs(), state, jiff::ZonedDateTime::now().year())
         .filter(|one| !state.held_away(one) && !state.shut(one.id))?;
     Some((
@@ -147,7 +151,7 @@ fn day_asked(
     Ok(day)
 }
 
-pub(super) fn written_on_day(
+pub(in crate::mcp) fn written_on_day(
     paths: &Paths,
     state: &State,
     store: &mut Store,
@@ -163,15 +167,15 @@ pub(super) fn written_on_day(
     if said.is_empty() {
         return Err(Refused::Tool("adding needs words in `content`.".into()));
     }
-    super::papers::writing::keeps(said)?;
+    super::super::papers::writing::keeps(said)?;
     let config = tisty_core::Config::load_or_init(paths).map_err(hitch)?;
     let words = diary::words_for(&tisty_core::model::spoken(config.locale.as_deref()));
-    let who = super::task_notes::assistant();
+    let who = super::super::task_notes::assistant();
     let signed = assistant_notes::signed_by(&who, &now, said);
 
     let root = paths.docs();
     let device = store.device().clone();
-    let writer = super::writing(paths);
+    let writer = super::super::writing(paths);
     let maker = diary::Maker {
         root: &root,
         device: &device,

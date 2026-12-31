@@ -4,11 +4,11 @@ use tisty_core::Pen;
 use tisty_core::event::{Filed, Name, Op};
 use tisty_core::model::{DEEPEST, FOLDER_NAME_AT_MOST, FolderId};
 
-use super::asked::text;
-use super::jsonrpc::told;
-use super::{Refused, folder_named, hitch, opened, trail};
+use super::super::asked::text;
+use super::super::jsonrpc::told;
+use super::super::{Refused, folder_named, hitch, opened, trail};
 
-pub(super) fn rename_folder(paths: &Paths, args: &Value) -> Result<Value, Refused> {
+pub(in crate::mcp) fn rename_folder(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let (Some(which), Some(name)) = (text(args, "folder"), text(args, "name")) else {
         return Err(Refused::Tool(
             "`rename_folder` takes the `folder` to rename and its new `name`. Nothing changed."
@@ -25,8 +25,8 @@ pub(super) fn rename_folder(paths: &Paths, args: &Value) -> Result<Value, Refuse
     let (state, mut store) = opened(paths)?;
     let id = folder_named(&state, &which)?;
     let was = state.folders[&id].name.clone();
-    super::agents_kept::folder_left_out(paths, &state, Some(id), &was)?;
-    super::agents_kept::folder_left_out(paths, &state, None, &name)?;
+    super::super::agents_kept::folder_left_out(paths, &state, Some(id), &was)?;
+    super::super::agents_kept::folder_left_out(paths, &state, None, &name)?;
     let parent = state.folders[&id].parent;
     let wanted = tisty_core::text::folded(&name);
     if let Some(twin) = state
@@ -59,7 +59,7 @@ pub(super) fn rename_folder(paths: &Paths, args: &Value) -> Result<Value, Refuse
     ))
 }
 
-pub(super) fn move_folder(paths: &Paths, args: &Value) -> Result<Value, Refused> {
+pub(in crate::mcp) fn move_folder(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let (Some(which), Some(into)) = (text(args, "name"), args.get("folder")) else {
         return Err(Refused::Tool(
             "`move_folder` takes `name`, the folder to move, and `folder`, the one to put it in \
@@ -71,12 +71,12 @@ pub(super) fn move_folder(paths: &Paths, args: &Value) -> Result<Value, Refused>
     let (state, mut store) = opened(paths)?;
     let id = folder_named(&state, &which)?;
     let name = state.folders[&id].name.clone();
-    super::agents_kept::folder_left_out(paths, &state, Some(id), &name)?;
+    super::super::agents_kept::folder_left_out(paths, &state, Some(id), &name)?;
     let under: Option<FolderId> = match into.is_empty() {
         true => None,
         false => Some(folder_named(&state, &into)?),
     };
-    super::agents_kept::folder_left_out(paths, &state, under, &name)?;
+    super::super::agents_kept::folder_left_out(paths, &state, under, &name)?;
     if state.folders[&id].parent == under {
         return Ok(told(
             format!("{name:?} is there already; nothing changed."),

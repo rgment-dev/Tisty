@@ -3,8 +3,8 @@ use tisty_core::Pen;
 use tisty_core::model::{Kept, TaskId};
 use tisty_core::{Op, Paths, State, Store};
 
-use super::super::mistaken::no_document_called;
-use super::super::{Refused, doc_named, hitch, opened};
+use super::super::super::mistaken::no_document_called;
+use super::super::super::{Refused, doc_named, hitch, opened};
 use super::writing::over_again;
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
@@ -111,7 +111,7 @@ pub(super) fn compacted(
     body: &str,
     first: Option<Original>,
 ) -> Result<Value, Refused> {
-    let Some(kept) = super::super::mistaken::named_document(state, which) else {
+    let Some(kept) = super::super::super::mistaken::named_document(state, which) else {
         return Err(Refused::Tool(no_document_called(state, which)));
     };
     if !agents_wrote(state, kept) && !flag(args, "person_asked") {
@@ -186,7 +186,7 @@ pub(super) fn compacted(
             ),
         },
         match loose {
-            true => super::super::placing::loose_doc(state, &title, &whole),
+            true => super::super::super::placing::loose_doc(state, &title, &whole),
             false => String::new(),
         }
     );

@@ -4,10 +4,10 @@ use tisty_core::api::documents::history::RestorePoint;
 use tisty_core::model::TaskId;
 use tisty_core::{Op, Paths, State, Store};
 
-use super::super::asked::text;
-use super::super::mistaken::no_document_called;
-use super::super::task_notes::left_as_assistants;
-use super::super::{Refused, history, hitch, moved, opened, retold};
+use super::super::super::asked::text;
+use super::super::super::mistaken::no_document_called;
+use super::super::super::task_notes::left_as_assistants;
+use super::super::super::{Refused, history, hitch, moved, opened, retold};
 use super::importing::{as_an_assistant, broken_rule};
 use super::reading::in_sight;
 use tisty_core::api::documents::attach;
@@ -161,7 +161,12 @@ fn noted_as_assistants(paths: &Paths, page: &PageWrite) {
     }
     let state = task_state::section;
     if state(&page.before) != state(&page.after) {
-        super::super::task_state::left_as_assistant(paths, page.file, &page.before, &page.after);
+        super::super::super::task_state::left_as_assistant(
+            paths,
+            page.file,
+            &page.before,
+            &page.after,
+        );
     }
 }
 

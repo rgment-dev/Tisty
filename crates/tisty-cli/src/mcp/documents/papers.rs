@@ -1,26 +1,26 @@
-pub(super) mod alike;
-pub(super) mod compacting;
-pub(super) mod editing;
-pub(super) mod filing;
-pub(super) mod flagging;
-pub(super) mod highlights;
-pub(super) mod importing;
-pub(super) mod in_tables;
-pub(super) mod listing;
-pub(super) mod outward;
-pub(super) mod paging;
-pub(super) mod reading;
-pub(super) mod tabling;
-pub(super) mod task_pages;
-pub(super) mod tongues;
-pub(super) mod versions;
-pub(super) mod writing;
+pub(in crate::mcp) mod alike;
+pub(in crate::mcp) mod compacting;
+pub(in crate::mcp) mod editing;
+pub(in crate::mcp) mod filing;
+pub(in crate::mcp) mod flagging;
+pub(in crate::mcp) mod highlights;
+pub(in crate::mcp) mod importing;
+pub(in crate::mcp) mod in_tables;
+pub(in crate::mcp) mod listing;
+pub(in crate::mcp) mod outward;
+pub(in crate::mcp) mod paging;
+pub(in crate::mcp) mod reading;
+pub(in crate::mcp) mod tabling;
+pub(in crate::mcp) mod task_pages;
+pub(in crate::mcp) mod tongues;
+pub(in crate::mcp) mod versions;
+pub(in crate::mcp) mod writing;
 
 use serde_json::{Value, json};
 use tisty_core::{Paths, State, Store};
 
-use super::Refused;
-use super::asked::text;
+use super::super::Refused;
+use super::super::asked::text;
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::links::links;
@@ -28,11 +28,11 @@ use tisty_core::api::links::refs;
 use tisty_core::api::mcp::agent;
 use tisty_core::api::tasks::task_docs;
 
-pub(super) const FOLDERS_AT_MOST: usize = 64;
+pub(in crate::mcp) const FOLDERS_AT_MOST: usize = 64;
 
-pub(super) const PRINT_SHORTEST: usize = 12;
+pub(in crate::mcp) const PRINT_SHORTEST: usize = 12;
 
-pub(super) fn same_print(said: &str, now: &str) -> bool {
+pub(in crate::mcp) fn same_print(said: &str, now: &str) -> bool {
     let said = said.trim();
     said == now
         || (said.len() >= PRINT_SHORTEST
@@ -41,7 +41,7 @@ pub(super) fn same_print(said: &str, now: &str) -> bool {
             && now.starts_with(&said.to_ascii_lowercase()))
 }
 
-pub(super) fn widened_print(paths: &Paths, which: &str, said: &str) -> String {
+pub(in crate::mcp) fn widened_print(paths: &Paths, which: &str, said: &str) -> String {
     let said = said.trim();
     let now = docs::read(&paths.docs(), which)
         .map(|body| attach::printed(body.as_bytes()))
@@ -53,7 +53,7 @@ pub(super) fn widened_print(paths: &Paths, which: &str, said: &str) -> String {
 }
 
 // Saying nothing is there outside the reachable folders would tell what exists anywhere on the disk.
-pub(super) fn nothing_there(asked: &std::path::Path) -> bool {
+pub(in crate::mcp) fn nothing_there(asked: &std::path::Path) -> bool {
     if asked.exists() {
         return false;
     }
@@ -66,7 +66,7 @@ pub(super) fn nothing_there(asked: &std::path::Path) -> bool {
         .is_some_and(|up| roots.iter().any(|root| up.starts_with(root)))
 }
 
-pub(super) fn plain_path(at: &std::path::Path) -> String {
+pub(in crate::mcp) fn plain_path(at: &std::path::Path) -> String {
     let shown = at.display().to_string();
     match shown.strip_prefix(r"\\?\UNC\") {
         Some(rest) => format!(r"\\{rest}"),
@@ -77,7 +77,11 @@ pub(super) fn plain_path(at: &std::path::Path) -> String {
 }
 
 // A put-away document is the person's to bring back, and a second one on its subject would drift.
-pub(super) fn put_away(state: &State, kept: &tisty_core::model::Kept, named: &str) -> Refused {
+pub(in crate::mcp) fn put_away(
+    state: &State,
+    kept: &tisty_core::model::Kept,
+    named: &str,
+) -> Refused {
     Refused::Tool(format!(
         "{named} is put away, so nothing was written. If it should change, tell the person: {}. \
          If its subject moved on, ask `workspace_search` for the document that covers it now and \
@@ -86,7 +90,7 @@ pub(super) fn put_away(state: &State, kept: &tisty_core::model::Kept, named: &st
     ))
 }
 
-pub(super) fn not_a_page_while_away(
+pub(in crate::mcp) fn not_a_page_while_away(
     state: &State,
     kept: &tisty_core::model::Kept,
     named: &str,
@@ -105,11 +109,11 @@ fn brought_back(state: &State, kept: &tisty_core::model::Kept) -> String {
     match (state.held_by_another(kept), kept.archived) {
         (true, true) => format!(
             "they bring back {} and then this document, from the window",
-            super::holder(state, kept)
+            super::super::holder(state, kept)
         ),
         (true, false) => format!(
             "they bring back {}, from the window",
-            super::holder(state, kept)
+            super::super::holder(state, kept)
         ),
         (false, _) => {
             "they bring it back, or ask you to with `doc_annotate` (`action: \"unarchive\"`)".into()
@@ -117,15 +121,15 @@ fn brought_back(state: &State, kept: &tisty_core::model::Kept) -> String {
     }
 }
 
-pub(super) fn still_arriving(state: &State, which: &str) -> Refused {
+pub(in crate::mcp) fn still_arriving(state: &State, which: &str) -> Refused {
     Refused::Missing(format!(
         "{} is named in the log but its text is not on this machine yet. It may still be \
          arriving from another one.",
-        super::doc_named(state, which)
+        super::super::doc_named(state, which)
     ))
 }
 
-pub(super) fn reachable_or(
+pub(in crate::mcp) fn reachable_or(
     paths: &Paths,
     said: &str,
     asked: &std::path::Path,
@@ -153,11 +157,16 @@ pub(super) fn reachable_or(
     })
 }
 
-pub(super) fn pointed_at(paths: &Paths, state: &State, which: &str) -> Vec<String> {
-    pointed_from(paths, state, which, super::brain::base(paths).as_ref())
+pub(in crate::mcp) fn pointed_at(paths: &Paths, state: &State, which: &str) -> Vec<String> {
+    pointed_from(
+        paths,
+        state,
+        which,
+        super::super::brain::base(paths).as_ref(),
+    )
 }
 
-pub(super) fn pointed_from(
+pub(in crate::mcp) fn pointed_from(
     paths: &Paths,
     state: &State,
     which: &str,
@@ -231,7 +240,7 @@ fn walked_to(paths: &Paths, state: &State, which: &str) -> Vec<String> {
     found
 }
 
-pub(super) fn many_docs(args: &Value, what: &str) -> Result<(Vec<String>, bool), Refused> {
+pub(in crate::mcp) fn many_docs(args: &Value, what: &str) -> Result<(Vec<String>, bool), Refused> {
     match args.get("doc") {
         Some(Value::Array(many)) => {
             if many.is_empty() {
@@ -267,7 +276,7 @@ pub(super) fn many_docs(args: &Value, what: &str) -> Result<(Vec<String>, bool),
     }
 }
 
-pub(super) fn said_docs(many: &[String], listed: bool) -> Value {
+pub(in crate::mcp) fn said_docs(many: &[String], listed: bool) -> Value {
     match listed {
         true => json!(many),
         false => json!(many.first().cloned().unwrap_or_default()),
@@ -275,7 +284,7 @@ pub(super) fn said_docs(many: &[String], listed: bool) -> Value {
 }
 
 // A page that took a new heading shows it where its document lists it, and the agent is told.
-pub(super) fn named_anew(
+pub(in crate::mcp) fn named_anew(
     paths: &Paths,
     state: &State,
     store: &mut Store,
@@ -286,12 +295,12 @@ pub(super) fn named_anew(
     let Some(up) = docs::book_to_relabel(state, page, &title) else {
         return String::new();
     };
-    if let Some(id) = super::guards::plugin_kinds::shut_by(paths, &up.file) {
+    if let Some(id) = super::super::guards::plugin_kinds::shut_by(paths, &up.file) {
         return format!(
             " Its line in {} still shows the old title: that document is of a type of the plugin \
              `{id}`, whose copy on this computer Tisty cannot vouch for, so agents write nothing \
              in it. Tell the person.",
-            super::doc_named(state, &up.file)
+            super::super::doc_named(state, &up.file)
         );
     }
     let Ok(Some(now)) = docs::relabel_page(
@@ -303,7 +312,7 @@ pub(super) fn named_anew(
     ) else {
         return String::new();
     };
-    let unsettled = match super::retold(state, store, &up.file, &now) {
+    let unsettled = match super::super::retold(state, store, &up.file, &now) {
         Ok(()) => "",
         Err(_) => " That document's record settles the next time it is written or opened.",
     };
@@ -323,7 +332,7 @@ const WRITES_DOCUMENTS: [&str; 6] = [
 ];
 
 // A task's page is written like a document, but it ends, moves and holds files as its task does.
-pub(super) fn not_a_task_s_words(name: &str, args: &Value) -> Result<(), Refused> {
+pub(in crate::mcp) fn not_a_task_s_words(name: &str, args: &Value) -> Result<(), Refused> {
     if !WRITES_DOCUMENTS.contains(&name) || task_pages::page_named(name, args).is_some() {
         return Ok(());
     }

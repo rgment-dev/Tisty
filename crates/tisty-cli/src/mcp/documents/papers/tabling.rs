@@ -4,10 +4,10 @@ use tisty_markdown::grid::{self, Edit, Refused as GridRefused, Shown};
 
 use super::editing::writable;
 
-use super::super::asked::text;
-use super::super::jsonrpc::told;
-use super::super::spoken::{heard, said_in_tisty};
-use super::super::{
+use super::super::super::asked::text;
+use super::super::super::jsonrpc::told;
+use super::super::super::spoken::{heard, said_in_tisty};
+use super::super::super::{
     Refused, UNSETTLED, by_how_much, grew, hitch, left_loose, link_for_the_person, loose_words,
     opened, retold, written_name, written_title,
 };
@@ -44,8 +44,8 @@ pub(in crate::mcp) fn edit_table(paths: &Paths, args: &Value) -> Result<Value, R
     let (edits, touched) = edits_for(asked, table, args, &mut changed)?;
     let next = grid::edits(&body, table.at.clone(), &edits).map_err(refused)?;
     super::writing::still_speaks(&body, &next)?;
-    super::super::ideas::keeps_every_idea(&state, &which, &body, &next)?;
-    super::super::guards::body_kept(paths, &body, &next)?;
+    super::super::super::ideas::keeps_every_idea(&state, &which, &body, &next)?;
+    super::super::super::guards::body_kept(paths, &body, &next)?;
     let print = attach::printed(body.as_bytes());
     let made = docs::rewrite(
         &paths.docs(),
@@ -93,14 +93,14 @@ pub(in crate::mcp) fn edit_table(paths: &Paths, args: &Value) -> Result<Value, R
 pub(in crate::mcp) fn shown(paths: &Paths, args: &Value, which: &str) -> Result<Value, Refused> {
     let (state, _) = opened(paths)?;
     let Some(kept) = state.docs.values().find(|one| one.file == which) else {
-        return Err(Refused::Tool(super::super::mistaken::no_document_called(
-            &state, which,
-        )));
+        return Err(Refused::Tool(
+            super::super::super::mistaken::no_document_called(&state, which),
+        ));
     };
     super::reading::in_sight(&state, kept, which)?;
     let body = text_of(paths, &state, which)?;
     let tables = grid::shown(&body);
-    let named = super::super::doc_named(&state, which);
+    let named = super::super::super::doc_named(&state, which);
     let (nth, table) = chosen(&tables, args, &named)?;
     let mut shaped = shape(which, nth, table, &[]);
     shaped["link_for_the_person"] = json!(link_for_the_person(

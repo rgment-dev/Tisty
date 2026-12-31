@@ -19,17 +19,10 @@ use documents::named::{
 use documents::told::{UNSETTLED, reread, retold, wrote};
 use documents::wrapped::{room_for_a_notice, wrapped};
 
-mod attaching;
-mod diary;
-mod gists;
-mod guards;
-mod held_prints;
-mod ideas;
-mod papers;
-mod placed;
-mod refoldering;
-mod spoken;
-mod unflagging;
+use documents::{
+    attaching, diary, gists, guards, held_prints, ideas, papers, placed, refoldering, spoken,
+    unflagging,
+};
 
 mod both_ways;
 mod referencing;

@@ -5,9 +5,9 @@ use tisty_core::event::{Flag, Idea};
 use tisty_core::model::Kept;
 use tisty_core::{Op, Paths, State, Store};
 
-use super::asked::text;
-use super::jsonrpc::{speaking_through, told};
-use super::{Refused, UNSETTLED, doc_named, hitch, opened, retold, wrote};
+use super::super::asked::text;
+use super::super::jsonrpc::{speaking_through, told};
+use super::super::{Refused, UNSETTLED, doc_named, hitch, opened, retold, wrote};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::history;
@@ -15,18 +15,18 @@ use tisty_core::api::documents::policy::{self, Sight};
 
 const IDEAS_AT_ONCE: usize = 50;
 
-pub(super) fn sheet<'a>(paths: &Paths, state: &'a State) -> Option<(&'a Kept, String)> {
+pub(in crate::mcp) fn sheet<'a>(paths: &Paths, state: &'a State) -> Option<(&'a Kept, String)> {
     brainstorm::said_sheet(&paths.docs(), state)
 }
 
 /// `doc: "Ideas"` names the person's sheet whatever title it carries, never a document titled so.
-pub(super) const RESERVED: &str = "Ideas";
+pub(in crate::mcp) const RESERVED: &str = "Ideas";
 
-pub(super) fn reserved(said: &str) -> bool {
+pub(in crate::mcp) fn reserved(said: &str) -> bool {
     tisty_core::text::folded(said.trim()) == tisty_core::text::folded(RESERVED)
 }
 
-pub(super) const NO_SHEET_YET: &str = "The person has no Ideas sheet yet: the first `doc_edit` \
+pub(in crate::mcp) const NO_SHEET_YET: &str = "The person has no Ideas sheet yet: the first `doc_edit` \
     (`mode: \"append\"`, `doc: \"Ideas\"`) makes it, in no folder, and jots the ideas on it.";
 
 const KEPT_FROM_AGENTS: &str = "The person keeps Ideas from agents: none reads it, adds to it or \
@@ -37,7 +37,7 @@ fn kept_from_agents(state: &State) -> bool {
     policy::agents_see(state, policy::IDEAS) != Sight::Shown
 }
 
-pub(super) fn none_in_sight(state: &State) -> &'static str {
+pub(in crate::mcp) fn none_in_sight(state: &State) -> &'static str {
     match kept_from_agents(state) {
         true => KEPT_FROM_AGENTS,
         false => NO_SHEET_YET,
@@ -54,7 +54,7 @@ fn may_be_made(state: &State) -> Result<(), Refused> {
 }
 
 /// The first idea makes the sheet, as the window's quick capture does: at the top of the Library, in no folder.
-pub(super) fn jotted_on_a_new_sheet(
+pub(in crate::mcp) fn jotted_on_a_new_sheet(
     paths: &Paths,
     args: &Value,
     said: &str,
@@ -94,7 +94,7 @@ pub(super) fn jotted_on_a_new_sheet(
 
 fn sheet_made(paths: &Paths, state: &State, store: &mut Store) -> Result<(), Refused> {
     let body = brainstorm::opening(RESERVED);
-    let by = super::writing(paths);
+    let by = super::super::writing(paths);
     let made = docs::create_by(&paths.docs(), &by, store.device(), &body).map_err(hitch)?;
     let order = tisty_core::order::last_of(
         state
@@ -133,7 +133,7 @@ fn sheet_made(paths: &Paths, state: &State, store: &mut Store) -> Result<(), Ref
     Ok(())
 }
 
-pub(super) fn sheet_named<'a>(
+pub(in crate::mcp) fn sheet_named<'a>(
     paths: &Paths,
     state: &'a State,
     file: &str,
@@ -142,7 +142,7 @@ pub(super) fn sheet_named<'a>(
     brainstorm::sheet_of(&paths.docs(), kept)
 }
 
-pub(super) fn no_pages_on_a_sheet(state: &State, file: &str) -> Refused {
+pub(in crate::mcp) fn no_pages_on_a_sheet(state: &State, file: &str) -> Refused {
     Refused::Tool(format!(
         "{} is Ideas, a sheet of ideas the window keeps pinned on its own: it holds no pages \
          and is no page. Hang the page under the document of its subject.",
@@ -150,7 +150,11 @@ pub(super) fn no_pages_on_a_sheet(state: &State, file: &str) -> Refused {
     ))
 }
 
-pub(super) fn sheet_may_start(paths: &Paths, state: &State, placed: bool) -> Result<(), Refused> {
+pub(in crate::mcp) fn sheet_may_start(
+    paths: &Paths,
+    state: &State,
+    placed: bool,
+) -> Result<(), Refused> {
     if let Some((kept, _)) = sheet(paths, state) {
         return Err(Refused::Tool(format!(
             "the person's Ideas sheet is already {}, and there is only ever one: add these ideas \
@@ -169,7 +173,7 @@ pub(super) fn sheet_may_start(paths: &Paths, state: &State, placed: bool) -> Res
     Ok(())
 }
 
-pub(super) fn brings_back_no_idea(
+pub(in crate::mcp) fn brings_back_no_idea(
     state: &State,
     which: &str,
     now: &str,
@@ -196,7 +200,7 @@ pub(super) fn brings_back_no_idea(
     }
 }
 
-pub(super) fn sheet_stays_put(state: &State, file: &str) -> Refused {
+pub(in crate::mcp) fn sheet_stays_put(state: &State, file: &str) -> Refused {
     Refused::Tool(format!(
         "{} is Ideas, pinned at the top of the Library on its own: it goes in no folder and \
          joins no other document's languages, and it is never archived or deleted, since every \
@@ -206,7 +210,7 @@ pub(super) fn sheet_stays_put(state: &State, file: &str) -> Refused {
     ))
 }
 
-pub(super) fn nothing_but_ideas(state: &State, file: &str) -> Refused {
+pub(in crate::mcp) fn nothing_but_ideas(state: &State, file: &str) -> Refused {
     Refused::Tool(format!(
         "{} is Ideas, and everything on it is an idea of a few words: a file added at its \
          end would be glued onto the last idea. Attach it to the document or the task its \
@@ -215,11 +219,11 @@ pub(super) fn nothing_but_ideas(state: &State, file: &str) -> Refused {
     ))
 }
 
-pub(super) fn is_sheet(body: &str) -> bool {
+pub(in crate::mcp) fn is_sheet(body: &str) -> bool {
     tisty_markdown::front::brainstorm(body)
 }
 
-pub(super) fn glance(paths: &Paths, state: &State) -> Option<(String, Value)> {
+pub(in crate::mcp) fn glance(paths: &Paths, state: &State) -> Option<(String, Value)> {
     let Some((kept, body)) = sheet(paths, state) else {
         return (!kept_from_agents(state)).then(|| {
             (
@@ -255,7 +259,7 @@ pub(super) fn glance(paths: &Paths, state: &State) -> Option<(String, Value)> {
     ))
 }
 
-pub(super) fn about_sheet(
+pub(in crate::mcp) fn about_sheet(
     kept: &Kept,
     body: &str,
     into: &mut serde_json::Map<String, Value>,
@@ -306,7 +310,7 @@ fn bare_heading(heading: &str) -> &str {
     brainstorm::heading_named(heading)
 }
 
-pub(super) fn names_an_idea(which: &str) -> bool {
+pub(in crate::mcp) fn names_an_idea(which: &str) -> bool {
     named_idea(which).is_some()
 }
 
@@ -431,7 +435,7 @@ fn quotes_dropped(idea: String) -> String {
         .join("\n")
 }
 
-pub(super) fn jotted_on(
+pub(in crate::mcp) fn jotted_on(
     paths: &Paths,
     state: &State,
     store: &mut Store,
@@ -460,7 +464,7 @@ pub(super) fn jotted_on(
     .map_err(hitch)?;
     // The ideas are already on the sheet: refusing here would have a dutiful retry add them twice.
     let settled = retold(state, store, &kept.file, &whole).is_ok();
-    let title = super::written_title(state, &kept.file, &whole);
+    let title = super::super::written_title(state, &kept.file, &whole);
     Ok(told(
         format!(
             "Jotted {} idea(s) on {named}, dated from {} on, each headed by a minute and colour \
@@ -472,7 +476,7 @@ pub(super) fn jotted_on(
         json!({
             "doc": kept.file,
             "title": title,
-            "link_for_the_person": super::link_for_the_person(state, &kept.file, &title),
+            "link_for_the_person": super::super::link_for_the_person(state, &kept.file, &title),
             "jotted": each.len(),
             "ideas": brainstorm::ideas(&whole),
             "print": attach::printed(whole.as_bytes()),
@@ -498,9 +502,9 @@ fn taken_off(
     Some(())
 }
 
-pub(super) struct Filed {
-    pub(super) said: String,
-    pub(super) off: bool,
+pub(in crate::mcp) struct Filed {
+    pub(in crate::mcp) said: String,
+    pub(in crate::mcp) off: bool,
 }
 
 fn still_waits(named: &str, idea: &Idea, into: &str) -> Filed {
@@ -515,7 +519,7 @@ fn still_waits(named: &str, idea: &Idea, into: &str) -> Filed {
 }
 
 // Filing moves the idea, as the window's «File in a document» does, so the sheet holds only what waits.
-pub(super) fn filed_off(
+pub(in crate::mcp) fn filed_off(
     paths: &Paths,
     state: &State,
     store: &mut Store,
@@ -570,7 +574,7 @@ pub(super) fn filed_off(
 }
 
 // The idea becomes the task, as the window's «Turn into a task» makes it, so it waits nowhere twice.
-pub(super) fn made_a_task(
+pub(in crate::mcp) fn made_a_task(
     paths: &Paths,
     state: &State,
     store: &mut Store,
@@ -613,7 +617,7 @@ pub(super) fn made_a_task(
     })
 }
 
-pub(super) fn keeps_every_idea(
+pub(in crate::mcp) fn keeps_every_idea(
     state: &State,
     which: &str,
     before: &str,
@@ -692,7 +696,7 @@ pub(super) fn keeps_every_idea(
     Ok(())
 }
 
-pub(super) fn whole_sheet_refused(state: &State, which: &str) -> Refused {
+pub(in crate::mcp) fn whole_sheet_refused(state: &State, which: &str) -> Refused {
     Refused::Tool(format!(
         "{} is Ideas, where the person's ideas wait: marking it would let one click delete \
          them all. Mark the ideas that had their day instead, each as `{which}#` and its \
@@ -701,7 +705,7 @@ pub(super) fn whole_sheet_refused(state: &State, which: &str) -> Refused {
     ))
 }
 
-pub(super) fn flag_ideas(
+pub(in crate::mcp) fn flag_ideas(
     paths: &Paths,
     args: &Value,
     many: &[String],
@@ -733,7 +737,7 @@ pub(super) fn flag_ideas(
                     "«{}» on {named} was already marked on {}, and the person has not looked yet. \
                      Marking it again would only say the same thing twice.",
                     idea.text,
-                    super::when(had.mark.at)
+                    super::super::when(had.mark.at)
                 )));
             }
             Some(_) => already.push(idea),
@@ -863,7 +867,7 @@ fn instead_of(
         idea_on(on, &kept.file, named, &instead)?;
         return Ok(Some(bare(&instead).unwrap_or(instead)));
     }
-    super::papers::flagging::instead_of(state, args, reason, many).map(|_| Some(instead))
+    super::super::papers::flagging::instead_of(state, args, reason, many).map(|_| Some(instead))
 }
 
 fn reason_said(
@@ -879,11 +883,11 @@ fn reason_said(
         .and_then(|(_, heading)| on.iter().find(|one| one.heading == heading));
     match (reason, idea) {
         (Some("duplicate_of"), Some(one)) => format!("a duplicate of the idea «{}»", one.text),
-        _ => super::papers::flagging::reason_said(state, reason, instead),
+        _ => super::super::papers::flagging::reason_said(state, reason, instead),
     }
 }
 
-pub(super) fn filed_too(mut answer: Value, filed: Option<Filed>) -> Value {
+pub(in crate::mcp) fn filed_too(mut answer: Value, filed: Option<Filed>) -> Value {
     let Some(filed) = filed else {
         return answer;
     };

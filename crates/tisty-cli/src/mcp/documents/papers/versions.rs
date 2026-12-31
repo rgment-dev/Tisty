@@ -3,11 +3,11 @@ use tisty_core::api::documents::history::Machines;
 use tisty_core::model::Kept;
 use tisty_core::{DeviceId, Paths, State, Store};
 
-use super::super::asked::{how_many, text};
-use super::super::jsonrpc::told;
-use super::super::mistaken::named_task;
-use super::super::resuming::signed_by_another;
-use super::super::{Refused, doc_named, hitch, title_of, when, written_title};
+use super::super::super::asked::{how_many, text};
+use super::super::super::jsonrpc::told;
+use super::super::super::mistaken::named_task;
+use super::super::super::resuming::signed_by_another;
+use super::super::super::{Refused, doc_named, hitch, title_of, when, written_title};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::history;
@@ -289,7 +289,7 @@ pub(super) fn writes_oldest_first(
         .filter_map(|one| match one.op {
             tisty_core::Op::DocSaid { id: was, d } if was == id => Some(Write {
                 by_another: signed_by_another(state, &one.device, d.by.as_deref()).or_else(|| {
-                    super::super::resuming::whose(
+                    super::super::super::resuming::whose(
                         state,
                         &one.device,
                         one.via.as_deref(),
@@ -305,7 +305,7 @@ pub(super) fn writes_oldest_first(
                 Some(Write {
                     by_another: signed_by_another(state, &one.device, said.by.as_deref()).or_else(
                         || {
-                            super::super::resuming::whose(
+                            super::super::super::resuming::whose(
                                 state,
                                 &one.device,
                                 one.via.as_deref(),
