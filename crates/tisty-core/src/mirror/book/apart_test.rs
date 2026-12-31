@@ -1,7 +1,8 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::super::Begun;
 use super::*;
+use crate::linked::path_key;
 use crate::mirror::{Finish, Row};
 
 fn row(at: &Path, doc: &str) -> Row {
@@ -35,21 +36,22 @@ fn files(book: &Book) -> Vec<PathBuf> {
 }
 
 #[test]
-fn a_file_whose_words_were_forgotten_stays_only_for_what_had_been_there() {
-    let [own, other, lone] = ["own.md", "other.md", "lone.md"].map(PathBuf::from);
+fn a_file_whose_words_were_forgotten_stays_only_where_it_was_of_those() {
+    let home = tempfile::tempdir().unwrap();
+    let [own, other, old] = ["own.md", "other.md", "old.md"].map(PathBuf::from);
     let mut book = Book::fresh("dev_here");
-    book.known(&own, "own", "p/a/notes", "print", Finish::default());
-    book.known(&other, "other", "p/b/notes", "print", Finish::default());
-    book.known(&lone, "other", "p/b/notes", "print", Finish::default());
+    for (at, doc) in [(&own, "own"), (&other, "other"), (&old, "own")] {
+        book.known(at, doc, "p/a/notes", "print", Finish::default());
+    }
     book.forget_bases();
+    book.were_of.remove(&path_key(&old));
+    book.keep(home.path()).unwrap();
 
-    let goes = [
-        (own.as_path(), "p/a/notes", "own"),
-        (other.as_path(), "p/a/more", "own"),
-    ];
-    let only = book.of_only(|doc| doc == "own", goes);
-    assert_eq!(files(&only), [own]);
+    let mut book = Book::open(home.path(), "dev_here").unwrap();
+    assert_eq!(files(&book.of_only(|doc| doc == "own")), [own.clone()]);
     assert_eq!(files(&book).len(), 3);
+    book.lay(row(&own, "other"));
+    assert!(files(&book.of_only(|doc| doc == "own")).is_empty());
 }
 
 #[test]
@@ -67,7 +69,7 @@ fn what_was_cut_halfway_stays_only_where_it_is_of_those() {
         book.begun.insert(path_key(&one.at), one);
     }
 
-    let only = book.of_only(|doc| doc == "own", []);
+    let only = book.of_only(|doc| doc == "own");
     let halfway = [&own, &other, &leaves, &left].map(|at| only.halfway(at));
     assert_eq!(halfway, [true, false, true, false]);
     assert_eq!(files(&only), [leaves]);

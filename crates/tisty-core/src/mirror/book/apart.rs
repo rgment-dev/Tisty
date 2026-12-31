@@ -1,19 +1,10 @@
 //! A book as it would be had only some of the things it knows of ever been in a file.
 
-use std::collections::BTreeSet;
-use std::path::Path;
-
 use super::Book;
-use crate::linked::path_key;
 
 impl Book {
-    /// `goes` is each of those things now: its file, what signs it and which it is. A file whose words were forgotten
-    /// names nobody, so it stays only where one of them goes that had been in that place.
-    pub fn of_only<'a>(
-        &self,
-        its: impl Fn(&str) -> bool,
-        goes: impl IntoIterator<Item = (&'a Path, &'a str, &'a str)>,
-    ) -> Self {
+    /// A file whose words were forgotten stays only where it is known to have been of one of those.
+    pub fn of_only(&self, its: impl Fn(&str) -> bool) -> Self {
         let mut bare = self.clone();
         for row in self.rows().filter(|row| !its(&row.doc)) {
             bare.forget(row.spot());
@@ -23,12 +14,9 @@ impl Book {
             Some(row) => its(&row.doc),
             None => rows.contains_key(&one.key),
         });
-        let had: BTreeSet<String> = goes
-            .into_iter()
-            .filter(|(_, from, doc)| self.been(from, doc))
-            .map(|(at, ..)| path_key(at))
-            .collect();
-        bare.were.retain(|key, _| had.contains(key));
+        let was_of = &bare.were_of;
+        bare.were
+            .retain(|key, _| was_of.get(key).is_some_and(|doc| its(doc)));
         bare
     }
 }

@@ -227,6 +227,9 @@ pub struct Book {
     /// Files whose words are known no more. They still say that their folder had them, so none left is a disk away.
     #[serde(default)]
     were: BTreeMap<String, PathBuf>,
+    /// Which document each of those files was of. One forgotten before this was kept is of nobody known.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    were_of: BTreeMap<String, String>,
     /// How many times what both sides said was forgotten.
     #[serde(default)]
     forgot: u64,
@@ -433,7 +436,7 @@ impl Book {
                 None => drop(now.rows.remove(key)),
             }
             if one != was.rows.get(key) {
-                now.were.remove(key);
+                now.known_again(key);
             }
         }
         for key in was.begun.keys() {
@@ -584,7 +587,7 @@ impl Book {
     pub(crate) fn lay(&mut self, row: Row) {
         let key = row.spot().key();
         self.answers.remove(&key);
-        self.were.remove(&key);
+        self.known_again(&key);
         self.rows.insert(key, row);
     }
 
@@ -749,7 +752,7 @@ impl Book {
 
     fn drop_row(&mut self, key: &str) {
         self.rows.remove(key);
-        self.were.remove(key);
+        self.known_again(key);
         self.answers.remove(key);
     }
 
@@ -764,8 +767,16 @@ impl Book {
                 self.rows.insert(key, row);
             }
             None if row.came => {}
-            None => drop(self.were.insert(key, row.at)),
+            None => {
+                self.were_of.insert(key.clone(), row.doc);
+                self.were.insert(key, row.at);
+            }
         }
+    }
+
+    fn known_again(&mut self, key: &str) {
+        self.were.remove(key);
+        self.were_of.remove(key);
     }
 
     /// Both sides say the same now. The words land on the disk before the book names them.
@@ -796,7 +807,7 @@ impl Book {
             part: None,
         };
         self.came_by(from, doc);
-        self.were.remove(&path_key(at));
+        self.known_again(&path_key(at));
         self.rows.insert(path_key(at), row);
     }
 

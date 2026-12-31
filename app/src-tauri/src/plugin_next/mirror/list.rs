@@ -10,7 +10,7 @@ use tisty_core::State;
 use tisty_core::api::syncing::mirror::{
     self, Act, Against, Book, Foreseen, Laid, Of, Pause, Piece, Spot, Ways, Why, foresee,
 };
-use tisty_core::api::syncing::mirror::{Thing as Kept, named as mirror_of, signed, unsigned};
+use tisty_core::api::syncing::mirror::{Thing as Kept, named as mirror_of, unsigned};
 use tisty_core::event::{DeviceId, Whose};
 use tisty_core::model::{DocId, FolderId};
 use tisty_plugin::bridge::holds;
@@ -348,16 +348,7 @@ fn is_own(of: &Of, mine: &Whose) -> bool {
 /// The book with no word of what others left in a file, nor of a choice for them over what the plugin keeps.
 fn without_others(book: &Book, laid: &Laid, mine: &Whose) -> Book {
     let of_others = |doc: &str| Of::key_in(doc, mine).is_none();
-    let own = |one: &Of| is_own(one, mine).then(|| one.to_string());
-    let due = laid.due.iter();
-    let due = due.filter_map(|one| Some((one.at(), one.from().to_owned(), own(&one.id)?)));
-    let held = laid.held.iter().filter_map(|one| {
-        let from = signed(&one.mirror, one.place.as_deref()?);
-        Some((one.at.as_deref()?, from, own(one.doc.as_ref()?)?))
-    });
-    let goes: Vec<_> = due.chain(held).collect();
-    let goes = goes.iter().map(|(at, from, doc)| (*at, &**from, &**doc));
-    let mut bare = book.of_only(|doc| !of_others(doc), goes);
+    let mut bare = book.of_only(|doc| !of_others(doc));
     let due = laid.due.iter();
     let due = due.map(|one| (Some(one.at()), one.part(), Some(&one.id)));
     let held = laid.held.iter();
