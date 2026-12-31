@@ -1,6 +1,7 @@
 pub(crate) mod bundled;
 pub(crate) mod capture;
 pub(crate) mod cards;
+pub(crate) mod community;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod drawers;
 pub(crate) mod folders;
@@ -12,10 +13,14 @@ pub(crate) mod health;
 pub(crate) mod history_kept;
 pub(crate) mod keys;
 pub(crate) mod launch;
+pub(crate) mod listing;
+pub(crate) mod looking;
 pub(crate) mod media;
+pub(crate) mod mermaid;
 pub(crate) mod open;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod placed;
+pub(crate) mod refusals;
 pub(crate) mod settings;
 pub(crate) mod swap;
 pub(crate) mod watch;

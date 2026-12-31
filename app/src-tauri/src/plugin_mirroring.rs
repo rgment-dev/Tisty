@@ -619,7 +619,7 @@ fn standing(app: &tauri::AppHandle, session: &Mutex<Session>, whose: &Whose) -> 
     app.state::<Approved>().record(&whose.plugin)?;
     let (cache, community) = {
         let now = held(session);
-        let community = crate::answers::plugins::community_on(&now);
+        let community = crate::plugins::kept::community::community_on(&now);
         (now.paths.plugins(), community)
     };
     let record = crate::plugins::running::open::wanted(&cache, community, &whose.plugin)?;

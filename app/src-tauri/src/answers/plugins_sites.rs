@@ -1,7 +1,8 @@
 use std::collections::BTreeSet;
 use std::sync::Mutex;
 
-use super::{Changed, plugin_setup, record_of};
+use crate::plugins::kept::record::record_of;
+use crate::viewing::plugin_setup::{self, Changed};
 use crate::{Answer, Session, held};
 
 /// The sites the person lets that plugin open without asking.

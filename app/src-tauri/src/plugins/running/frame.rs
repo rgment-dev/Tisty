@@ -549,7 +549,7 @@ pub fn hearing(building: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wr
         .manage(crate::plugin_undo::Undoing::default())
         .manage(crate::plugin_rounds::Rounds::default())
         .manage(crate::plugins::running::launch::Launch::default())
-        .manage(crate::answers::plugins::Looking::default())
+        .manage(crate::plugins::running::looking::Looking::default())
         .manage(crate::answers::directory::Browsing::default())
 }
 

@@ -270,7 +270,7 @@ fn set(
     let asked = read::<UiSetItems>(args)?;
     items.paced(record, at, now)?;
     let manifest =
-        crate::plugins::running::open::approved_manifest(cache, record).ok_or(Refused::Failed)?;
+        crate::plugins::kept::approved::approved_manifest(cache, record).ok_or(Refused::Failed)?;
     let changes = judged(record, &manifest.contributes, asked, at)?;
     items.change(record, &changes, at, stopped)?;
     Ok(changes.iter().any(|one| !one.in_block))

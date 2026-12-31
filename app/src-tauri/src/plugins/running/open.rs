@@ -17,7 +17,7 @@ use tisty_plugin::permission::{EVENTS, told_by};
 use tisty_plugin::record::{Installed, PACKAGES, RECORDS, Standing};
 use tisty_plugin::theme::{Mode, Theme};
 
-use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::approved::{Approved, approved_manifest};
 use crate::plugins::running::frame::{Live, Served};
 use crate::plugins::running::launch::{Launch, Spared};
 use crate::{Session, held};
@@ -131,10 +131,6 @@ pub(crate) fn records(cache: &Path) -> Vec<Installed> {
     all
 }
 
-pub fn approved_manifest(cache: &Path, record: &Installed) -> Option<Manifest> {
-    approved::package(cache, record).map(|(manifest, _)| manifest)
-}
-
 // Shut by a failure, by a safe start or by an answer it waits for, it is still one the person wants. Turned off, removed or
 // withdrawn by the directory it is not.
 fn still_wanted(cache: &Path, marks: &Marks, community: bool, record: &Installed) -> bool {
@@ -163,7 +159,7 @@ pub(crate) fn left_on(
     session: &Session,
     picked: BTreeMap<String, String>,
 ) -> Vec<(String, String)> {
-    let community = crate::answers::plugins::community_on(session);
+    let community = crate::plugins::kept::community::community_on(session);
     let cache = session.paths.plugins();
     picked
         .into_iter()
@@ -234,7 +230,7 @@ pub(crate) fn opened(cache: &Path, record: &Installed, backs: Backs<'_>) -> Opti
         id: record.id.clone(),
         print: record.print.clone(),
         name: record.name.clone(),
-        provenance: crate::answers::plugins::provenance_name(record.provenance),
+        provenance: crate::plugins::kept::who::provenance_name(record.provenance),
         contributes: manifest.contributes,
         granted,
         off: record
@@ -461,10 +457,10 @@ pub fn plugins_open(
     crate::plugin_bridge::process::swept(&runs);
     {
         let now = held(&session);
-        crate::answers::plugins::let_go_unserved(&cache);
+        crate::plugins::kept::record::let_go_unserved(&cache);
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugins::door::taken_back::settled(&now.state, &before, &cache, |held| {
-            let _ = crate::answers::plugins::recorded(&cache, held);
+            let _ = crate::plugins::kept::record::recorded(&cache, held);
         });
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugins::kept::synced::settled(&now, &before, &cache);
@@ -475,7 +471,7 @@ pub fn plugins_open(
     let shut = capturing(&cache, true, &backs, &all);
     // Read and kept under one hold, so a switch turned off while the packages were read still counts.
     let mut now = held(&session);
-    let community = crate::answers::plugins::community_on(&now);
+    let community = crate::plugins::kept::community::community_on(&now);
     let marks = crate::plugins::running::health::marks(&cache);
     let left_on = |record: &Installed| still_wanted(&cache, &marks, community, record);
     let asked = |record: &Installed| {

@@ -70,7 +70,7 @@ pub fn targets_here(
     record: &Installed,
     asked: Option<&[String]>,
 ) -> Result<Vec<Target>, Refused> {
-    let manifest = crate::plugins::running::open::approved_manifest(&paths.plugins(), record)
+    let manifest = crate::plugins::kept::approved::approved_manifest(&paths.plugins(), record)
         .ok_or(Refused::Failed)?;
     let doors = Doors::here(&paths.private());
     with_bases_here(|bases| targets(&manifest.linked, &record.linked, asked, bases, &doors))

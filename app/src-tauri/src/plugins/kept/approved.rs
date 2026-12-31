@@ -1,8 +1,15 @@
 use std::collections::{BTreeSet, HashMap};
+use std::path::Path;
 use std::sync::{Mutex, PoisonError, RwLock};
 
 use tisty_plugin::api::SERVED;
+use tisty_plugin::approved;
+use tisty_plugin::manifest::Manifest;
 use tisty_plugin::record::{Installed, Standing};
+
+pub fn approved_manifest(cache: &Path, record: &Installed) -> Option<Manifest> {
+    approved::package(cache, record).map(|(manifest, _)| manifest)
+}
 
 #[derive(Default)]
 pub struct Approved {

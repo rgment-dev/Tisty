@@ -3,6 +3,7 @@ pub(crate) mod accounts;
 pub(crate) mod approved;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod aside;
+pub(crate) mod community;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod drawers;
 pub(crate) mod folders;
@@ -16,10 +17,12 @@ pub(crate) mod own;
 pub(crate) mod own_folders;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod placed;
+pub(crate) mod record;
 pub(crate) mod secrets;
 pub(crate) mod settings;
 pub(crate) mod sites;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod synced;
 pub(crate) mod talked;
+pub(crate) mod who;
 pub(crate) mod why;

@@ -267,7 +267,7 @@ fn reached(
 }
 
 fn named(paths: &Paths, sends: &Sends) -> Result<String, Refused> {
-    crate::plugins::running::open::approved_manifest(&paths.plugins(), &sends.record)
+    crate::plugins::kept::approved::approved_manifest(&paths.plugins(), &sends.record)
         .and_then(|manifest| {
             let mut all = manifest.contributes.settings.into_iter();
             all.find(|one| one.id == sends.setting)

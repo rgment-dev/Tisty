@@ -869,11 +869,11 @@ pub(crate) fn opened(
         let home = session.paths.plugins();
         plugins::running::bundled::moved_home(session.paths.cache(), &home);
         plugins::running::swap::mended(&home);
-        answers::plugins::given_again(&home);
+        plugins::kept::record::given_again(&home);
         let (private, plugins) = (session.paths.private(), home.clone());
         plugins::kept::talked::remembered(&private);
         std::thread::spawn(move || plugins::kept::secrets::forget_removed(&private, &plugins));
-        let community = answers::plugins::community_waits(&session);
+        let community = plugins::kept::community::community_waits(&session);
         app.state::<plugins::running::launch::Launch>()
             .begin(&home, community);
     }

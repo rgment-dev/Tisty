@@ -148,7 +148,7 @@ pub(crate) fn read(session: &Session, now: Timestamp) -> DocumentTypes {
 }
 
 fn read_by(session: &Session, now: Timestamp, backs: Backs<'_>) -> DocumentTypes {
-    let community = super::plugins::community_on(session);
+    let community = crate::plugins::kept::community::community_on(session);
     DocumentTypes {
         types: rows(
             &session.state,

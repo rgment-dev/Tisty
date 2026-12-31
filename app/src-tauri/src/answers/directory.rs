@@ -20,11 +20,11 @@ use tisty_plugin::runs::Here;
 use tisty_plugin::trust::SEAL_AT_MOST;
 use tisty_plugin::update;
 
-use super::plugins::{Card, Looked, Looking, LookingAt, judged_from};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::running::bundled::OFFICIALS;
 use crate::plugins::running::frame::Live;
 use crate::plugins::running::keys::Keyring;
+use crate::plugins::running::looking::{Card, Looked, Looking, LookingAt, judged_from};
 use crate::viewing::plugin_setup;
 use crate::{Answer, Refusal, Session, afar, elsewhere, held};
 
@@ -89,7 +89,7 @@ pub struct KeptBack {
 
 fn kept_back(newer: Newer) -> KeptBack {
     let (code, about) = match &newer.why {
-        Back::Refused(why) => super::plugins::code(why),
+        Back::Refused(why) => crate::plugins::running::refusals::code(why),
         Back::Withdrawn => ("withdrawn", None),
     };
     KeptBack {
@@ -190,7 +190,7 @@ fn also(manifest: &Manifest, locales: &Locales) -> Vec<String> {
 
 // Tisty's own are offered from the copy that came with it, so they are there before any directory is.
 fn own(resources: &Path, tongue: &str, cache: &Path) -> Vec<Shelved> {
-    let installed = super::plugins::installed_versions(cache);
+    let installed = crate::plugins::kept::record::installed_versions(cache);
     let here = Here::now();
     let one = |id: &'static str| {
         let (manifest, locales) = crate::plugins::running::bundled::carried(resources, id)?;
@@ -315,7 +315,7 @@ pub fn shelf(
     cache: &Path,
     tongue: &str,
 ) -> Shelf {
-    let installed = super::plugins::installed(cache);
+    let installed = crate::plugins::kept::record::installed(cache);
     let here = Here::now();
     Shelf {
         standing,
@@ -394,7 +394,7 @@ pub async fn directory_open(
     let (community, cache, tongue) = {
         let now = held(&session);
         (
-            super::plugins::community_on(&now),
+            crate::plugins::kept::community::community_on(&now),
             now.paths.plugins(),
             crate::native::lang(now.locale.as_deref()),
         )
@@ -499,8 +499,12 @@ fn taken(bytes: &[u8], cache: &Path, keyring: &mut Keyring) -> Result<Directory,
 }
 
 fn withdrawn(cache: &Path, directory: &Directory) -> Result<Vec<Installed>, &'static str> {
-    crate::plugins::running::health::withdrawn(cache, super::plugins::installed(cache), directory)
-        .map_err(|_| "unwritable")
+    crate::plugins::running::health::withdrawn(
+        cache,
+        crate::plugins::kept::record::installed(cache),
+        directory,
+    )
+    .map_err(|_| "unwritable")
 }
 
 #[tauri::command]
@@ -514,7 +518,7 @@ pub async fn directory_refresh(
     let (community, url, cache, tongue) = {
         let now = held(&session);
         (
-            super::plugins::community_on(&now),
+            crate::plugins::kept::community::community_on(&now),
             now.config.plugins_directory.clone(),
             now.paths.plugins(),
             crate::native::lang(now.locale.as_deref()),
@@ -545,7 +549,7 @@ pub async fn directory_refresh(
     }
     let shown = Shelf {
         paused: told_of(&paused, community)
-            .map(|record| super::plugins::name_of(&app, &session, record))
+            .map(|record| crate::plugins::running::listing::name_of(&app, &session, record))
             .collect(),
         ..shelf("ready", Some(&directory), community, &cache, tongue)
     };
@@ -570,7 +574,7 @@ fn newest(cache: &Path, directory: &Directory, community: bool, here: &Here) -> 
             asks: ahead.asks,
         })
     };
-    let all = super::plugins::installed(cache);
+    let all = crate::plugins::kept::record::installed(cache);
     all.iter()
         .filter(|record| community || record.is_official())
         .filter_map(one)
@@ -585,11 +589,14 @@ pub async fn plugins_ahead(
 ) -> Answer<Vec<Newest>> {
     let (community, cache) = {
         let now = held(&session);
-        (super::plugins::community_on(&now), now.paths.plugins())
+        (
+            crate::plugins::kept::community::community_on(&now),
+            now.paths.plugins(),
+        )
     };
     let (found, directory) = elsewhere(move || {
         // Its signature is checked on every read, so it is read only when something installed came from it.
-        let all = super::plugins::installed(&cache);
+        let all = crate::plugins::kept::record::installed(&cache);
         let directory = all
             .iter()
             .any(|one| (community || one.is_official()) && update::from_the_index(one))
@@ -655,8 +662,8 @@ fn installing(
     keyring: &Keyring,
     community: bool,
     cache: &Path,
-) -> (Looked, Option<super::plugins::Judged>) {
-    let here = super::plugins::installed(cache);
+) -> (Looked, Option<crate::plugins::running::looking::Judged>) {
+    let here = crate::plugins::kept::record::installed(cache);
     if let Some(another) = here
         .iter()
         .find(|one| one.id == id && !update::from_the_index(one))
@@ -671,7 +678,7 @@ fn installing(
     let contents = match archive::contents(bytes, LIMITS) {
         Ok(contents) => contents,
         Err(why) => {
-            let (code, about) = super::plugins::code(&why);
+            let (code, about) = crate::plugins::running::refusals::code(&why);
             return (Looked::Refused { code, about }, None);
         }
     };
@@ -694,7 +701,7 @@ fn offered(directory: &Directory, id: &str, here: &Here) -> Option<Result<Releas
     Some(match directory.offer(entry, here)? {
         Offer::Release { release, .. } => Ok(release.clone()),
         Offer::None { why, .. } => {
-            let (code, about) = super::plugins::code(&why);
+            let (code, about) = crate::plugins::running::refusals::code(&why);
             Err(Looked::Refused { code, about })
         }
     })
@@ -723,7 +730,10 @@ pub async fn directory_install(
 ) -> Answer<Looked> {
     let (community, cache) = {
         let now = held(&session);
-        (super::plugins::community_on(&now), now.paths.plugins())
+        (
+            crate::plugins::kept::community::community_on(&now),
+            now.paths.plugins(),
+        )
     };
     let release = match picked(&browsing, &id, community)? {
         Ok(release) => release,
