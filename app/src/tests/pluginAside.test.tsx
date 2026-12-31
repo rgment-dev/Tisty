@@ -33,8 +33,8 @@ import { SETTLES_MS } from "../ui/settled";
 const call = vi.mocked(pluginCall);
 const ipc = vi.mocked(invoke);
 const plugin = { id: "acme", name: "Acme", granted: ["mirror.obeyed"], hears: [] };
-const TAKEN = { answer: "done", aside: "01A", review: null };
-const DECLINED = { answer: "declined", aside: null, review: null };
+const TAKEN = { answer: "done", aside: "01A" };
+const DECLINED = { answer: "declined", aside: null };
 const LEFT = { answer: "declined", things: [], print: null, review: null };
 const ARGS = { of: { place: "notes", file: "a.md" }, part: { kind: "line", at: "export" } };
 
