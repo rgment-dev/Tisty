@@ -22,7 +22,7 @@ Tus tareas, tus documentos, la sincronización y la conexión de tu agente no so
 
 Los oficiales no tienen interruptor: si no usas uno, lo eliminas.
 
-- **Eliminarlo**: abre el menú **«…»** de su tarjeta y elige **Eliminar**. Se borran sus archivos, sus permisos y lo que guardó. No vuelve solo cuando actualizas Tisty.
+- **Eliminarlo**: abre el menú **«…»** de su tarjeta y elige **Eliminar**. Se borran sus archivos, sus permisos y lo que guardó en este equipo. Si guardó algo para tus otros equipos, Tisty te pregunta si borrarlo también ahí. No vuelve solo cuando actualizas Tisty.
 - **Volver a instalarlo**: su tarjeta sigue entre los oficiales, atenuada. Presiona **Instalar**. No hace falta internet. Tisty te muestra lo que necesita y, aparte, lo opcional, sin marcar: marca lo que quieras darle y confirma con **Instalar**.
 - **Si tenías uno apagado** de una versión anterior, sigue apagado en este equipo. Presiona **Encender** en su tarjeta y vuelve como lo dejaste, sin reiniciar. Después ya no se apaga.
 
@@ -53,7 +53,7 @@ Tus tareas y documentos quedan como están. Esto es lo que cambia:
 - **Los enlaces** entre tus tareas y documentos siguen funcionando. Sin **Brainsty** solo deja de verse el mapa.
 - **Tus reglas, skills y hooks** siguen en su carpeta y se abren como cualquier documento, sin su tarjeta ni los botones de sincronizar. Tisty deja de escribir en los archivos de tus asistentes, que quedan como estaban. La conexión de tus asistentes con Tisty no cambia. Tampoco pueden proponerte cambios en esa carpeta; lo que ya te habían propuesto lo puedes aprobar o descartar.
 
-Se pierde lo que el complemento guardaba aparte, como lo que escribiste en el **Diario** y todavía no enviaste.
+Se pierde lo que el complemento guardaba aparte, como lo que escribiste en el **Diario** y todavía no enviaste. Si un complemento tenía texto que no guardaste en un documento, te espera en **Configuración › Complementos**, en **Textos de complementos que eliminaste**, hasta que lo borres.
 
 > [!NOTE]
 > Eliminar **Agentes** no quita tus hooks: tus asistentes los siguen ejecutando. Para detener uno, antes usa [**Quitarlo de los agentes**](Hooks-y-skills#registrar) en su página.
@@ -75,12 +75,24 @@ Ninguno de los cinco pide conectarse a internet.
 
 - Los que dicen **Necesario** le hacen falta para funcionar. Si retiras uno, el complemento queda **En pausa** hasta que se lo devuelves en esa misma ventana, en **Necesita**.
 - Los demás son opcionales: sin ellos funciona igual, con algo menos. Los que no le diste están en **También puedes darle**.
+- Los **Delicados** no se dan al instalar. Lee qué puede pasar antes de encender uno.
+
+Si un complemento necesita uno que no le diste, Tisty te avisa y te lleva a su configuración.
+
+**Lo que te pregunta mientras lo usas**
+
+- **Carpetas y archivos**: tú eliges cuáles. Una carpeta vale hasta que la retires; un archivo que abre una vez te lo pide cada vez.
+- **Scripts que otros programas pueden ejecutar**: lees cada uno entero y lo apruebas una vez. Si cambia, Tisty te pregunta de nuevo.
+- **Cambios que propone**: esperan en el documento, o en la carpeta donde iría uno nuevo. Ahí ves qué cambia y lo aceptas o lo descartas.
+
+Las carpetas y los scripts están en esa misma ventana de **Configurar**, para retirarlos cuando quieras. Apagar un complemento de la comunidad no detiene por sí solo sus scripts: Tisty te pregunta si los detienes también.
 
 **Si una versión nueva pide permisos nuevos**
 
-Su tarjeta dice **En pausa** y el complemento no se abre hasta que respondas, aunque lo nuevo sea opcional.
+Si alguno le hace falta para funcionar, su tarjeta dice **En pausa** y el complemento no se abre hasta que respondas.
 Mientras tanto, Tisty hace lo mismo sin él.
 Presiona **Ver qué pide**, en esa tarjeta: verás primero lo nuevo y, debajo, los permisos que ya tiene. Marca lo opcional que quieras darle y presiona **Actualizar**.
+Si todo lo nuevo es opcional, no queda en pausa: llega apagado, y te lo pide cuando lo necesite.
 Si la versión nueva solo deja de pedir algo, Tisty no te pregunta.
 Tampoco te pregunta la primera vez que un instalador trae uno de los cinco de Tisty que ya tenías: lo nuevo llega dado, solo esa vez, y lo que habías apagado sigue apagado.
 
