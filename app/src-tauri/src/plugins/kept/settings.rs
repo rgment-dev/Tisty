@@ -2,17 +2,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use serde_json::{Map, Value};
-use tisty_core::State;
 use tisty_core::witness::{self, Fact, channel};
-use tisty_plugin::bridge::{Target, holds, reaches};
-use tisty_plugin::record::Installed;
-use tisty_plugin::settings::{Chosen, FOLDER, Here, Kind, PERMISSION, Setting, secret_fits};
-use zeroize::Zeroizing;
+use tisty_plugin::settings::{Chosen, FOLDER, Here, Kind, Setting, secret_fits};
 
-use crate::plugin_bridge::{Refused, lacks};
-use crate::to_window::ToWindow;
-use crate::viewing::plugin_setup;
-use crate::{Answer, Refusal, Session, held};
+use crate::{Answer, Refusal};
 
 static WRITING: Mutex<()> = Mutex::new(());
 
@@ -53,31 +46,6 @@ pub struct Named {
 }
 
 impl Named {
-    pub fn of(state: &State, record: &Installed) -> Self {
-        Self {
-            folders: folders_of(state),
-            lists: lists_of(state, record),
-        }
-    }
-
-    #[cfg(tisty_flag = "plugin_api_next")]
-    pub fn moved(
-        paths: &tisty_core::Paths,
-        (was, now): (&State, &State),
-        record: &Installed,
-    ) -> bool {
-        let (was, now) = (Self::of(was, record), Self::of(now, record));
-        if (&was.folders, &was.lists) == (&now.folders, &now.lists) {
-            return false;
-        }
-        let Some(manifest) = crate::plugin_open::approved_manifest(&paths.plugins(), record) else {
-            return false;
-        };
-        let settings = &manifest.contributes.settings;
-        let held = |named: &Self| held_for(&paths.private(), &record.id, settings, named);
-        held(&was) != held(&now)
-    }
-
     fn told<T>(&self, private: &Path, id: &str, tell: impl FnOnce(&Here<'_>) -> T) -> T {
         let saved = crate::plugins::kept::secrets::saved(private, id);
         tell(&Here {
@@ -86,31 +54,6 @@ impl Named {
             saved: &|setting, host| saved.get(setting).is_some_and(|given| given == host),
         })
     }
-}
-
-fn folders_of(state: &State) -> Vec<String> {
-    state
-        .folders
-        .iter()
-        .filter(|(_, folder)| !folder.archived)
-        .map(|(id, _)| id.to_string())
-        .collect()
-}
-
-// The ones the plugin reads or writes tasks in, and none it could do nothing with.
-fn lists_of(state: &State, record: &Installed) -> Vec<String> {
-    let reached = |list: &str| {
-        ["tasks.read", "tasks.write"]
-            .iter()
-            .any(|permission| reaches(record, permission, Target::Task { list: Some(list) }))
-    };
-    state
-        .lists
-        .iter()
-        .filter(|(_, list)| !list.archived)
-        .map(|(id, _)| id.to_string())
-        .filter(|id| reached(id))
-        .collect()
 }
 
 pub fn held_for(
@@ -139,120 +82,8 @@ pub fn set(
     Ok(named.told(private, id, |here| now.held(settings, here)))
 }
 
-pub fn asked(record: &Installed) -> Result<(), Refused> {
-    holds(record, PERMISSION)
-        .then_some(())
-        .ok_or_else(|| lacks::of(record, PERMISSION))
-}
-
-fn schema_of(session: &Session, record: &Installed) -> Answer<Vec<Setting>> {
-    crate::plugin_open::approved_manifest(&session.paths.plugins(), record)
-        .map(|manifest| manifest.contributes.settings)
-        .ok_or_else(|| Refusal::of("gone"))
-}
-
-fn installed(cache: &Path, id: &str) -> Answer<Installed> {
-    tisty_plugin::approved::record(cache, id)
-        .filter(|record| holds(record, PERMISSION))
-        .ok_or_else(|| Refusal::of("notAllowed"))
-}
-
-#[tauri::command(async)]
-pub fn plugin_settings(
-    window: tauri::WebviewWindow,
-    session: tauri::State<'_, Mutex<Session>>,
-    id: String,
-) -> Answer<Map<String, Value>> {
-    plugin_setup::main_or_its_own(&window, &id)?;
-    let (private, settings, named) = {
-        let session = held(&session);
-        let record = installed(&session.paths.plugins(), &id)?;
-        let settings = schema_of(&session, &record)?;
-        let named = Named::of(&session.state, &record);
-        (session.paths.private(), settings, named)
-    };
-    // One that could not be let go now is still never sent: it is told only for the host it was given for.
-    let _ = crate::plugins::kept::secrets::keep_declared(&private, &id, &settings);
-    Ok(held_for(&private, &id, &settings, &named))
-}
-
-/// The lists a setting of that plugin may name, by their ids.
-#[tauri::command(async)]
-pub fn plugin_setting_lists(
-    window: tauri::WebviewWindow,
-    session: tauri::State<'_, Mutex<Session>>,
-    id: String,
-) -> Answer<Vec<String>> {
-    plugin_setup::main_or_its_own(&window, &id)?;
-    let session = held(&session);
-    let record = installed(&session.paths.plugins(), &id)?;
-    Ok(lists_of(&session.state, &record))
-}
-
-#[tauri::command(async)]
-pub fn plugin_setting_set(
-    app: tauri::AppHandle,
-    window: tauri::WebviewWindow,
-    session: tauri::State<'_, Mutex<Session>>,
-    id: String,
-    setting: String,
-    value: Value,
-) -> Answer<Map<String, Value>> {
-    plugin_setup::main_or_its_own(&window, &id)?;
-    let now = {
-        let session = held(&session);
-        let record = installed(&session.paths.plugins(), &id)?;
-        let settings = schema_of(&session, &record)?;
-        let named = Named::of(&session.state, &record);
-        set(
-            &session.paths.private(),
-            &id,
-            &settings,
-            &named,
-            &setting,
-            value,
-        )?
-    };
-    let _ = ToWindow::PluginSettings(id).everywhere(&app);
-    Ok(now)
-}
-
-/// Keeps what the person wrote for a plugin to send, or lets it go with none. It answers whether there is one, never it.
-#[tauri::command(async)]
-pub fn plugin_secret_set(
-    app: tauri::AppHandle,
-    window: tauri::WebviewWindow,
-    session: tauri::State<'_, Mutex<Session>>,
-    id: String,
-    setting: String,
-    value: Option<String>,
-) -> Answer<Map<String, Value>> {
-    let value = value.map(Zeroizing::new);
-    plugin_setup::main_or_its_own(&window, &id)?;
-    let (paths, settings, named) = {
-        let session = held(&session);
-        let record = installed(&session.paths.plugins(), &id)?;
-        let settings = schema_of(&session, &record)?;
-        let named = Named::of(&session.state, &record);
-        (session.paths.clone(), settings, named)
-    };
-    let private = paths.private();
-    // The system may stop to ask the person, so nothing of Tisty's waits on it.
-    secret_set(
-        &private,
-        &id,
-        &settings,
-        &setting,
-        value.as_deref().map(String::as_str),
-    )?;
-    still_there(&paths, &id)?;
-    let now = held_for(&private, &id, &settings, &named);
-    let _ = ToWindow::PluginSettings(id).everywhere(&app);
-    Ok(now)
-}
-
 // Removed while the system asked, there is no one left to let go of it. One that only lost a permission keeps its own.
-fn still_there(paths: &tisty_core::Paths, id: &str) -> Answer<()> {
+pub fn still_there(paths: &tisty_core::Paths, id: &str) -> Answer<()> {
     if tisty_plugin::approved::record(&paths.plugins(), id).is_some() {
         return Ok(());
     }
