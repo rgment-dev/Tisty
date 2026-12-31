@@ -46,8 +46,9 @@ fn names(set: &Set<'_>, place: &str) -> bool {
     union.is_some_and(|union| union.to.iter().any(|to| to.place == place))
 }
 
-/// Pauses what is asked, or lets it go on. `Waiting` when the person paused it and has not let it go on, or lets go on
-/// a part of what is paused, and `Unfit` when a plugin asks for that part.
+/// Pauses what is asked, or lets it go on. `Waiting` when the person paused it and has not let it go on, and `Unfit`
+/// when it is only a part of what is paused. The person's word always stands: to them `Waiting` says that another pause
+/// still holds it.
 pub fn pause(
     session: &Mutex<Session>,
     record: &Installed,
@@ -62,7 +63,13 @@ pub fn pause(
         let mut then = book.clone();
         for one in &what {
             match who {
-                Who::Person => then.pause(one.clone(), on),
+                Who::Person => {
+                    let whole = one.doc.is_none() && one.place.is_none();
+                    if whole && !on {
+                        lets_go(&mut then, &one.mirror);
+                    }
+                    then.pause(one.clone(), on);
+                }
                 Who::Plugin => then.pause_aside(one.clone(), on),
             }
         }
@@ -70,7 +77,6 @@ pub fn pause(
             false if what.iter().any(|one| then.paused_by_person(one)) => Outcome::Waiting,
             // Refused, it takes back nothing.
             false if what.iter().any(|one| then.stands_still(one)) => match who {
-                // Their own is taken back all the same, and what the plugin holds is told.
                 Who::Person => Outcome::Waiting,
                 Who::Plugin => return Err(Refused::Unfit),
             },
@@ -80,6 +86,15 @@ pub fn pause(
         Ok(told)
     });
     Ok(told.map_err(|_| Refused::Failed)??)
+}
+
+/// All the plugin paused of a mirror goes on with it. What the person paused of it apart does not.
+fn lets_go(book: &mut Book, mirror: &str) {
+    let its = book.pauses_of(mirror).filter(|(_, person)| !person);
+    let its: Vec<Pause> = its.map(|(one, _)| one.clone()).collect();
+    for one in its {
+        book.pause_aside(one, false);
+    }
 }
 
 fn named(

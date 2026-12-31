@@ -58,7 +58,10 @@ const ONLY_ASKS: &[&str] = &[
 /// They write once the person says yes, each in the file that counts it.
 const COUNTS_FROM_THE_YES: &[(&str, &str)] = &[
     ("device.record", "plugin_next/device"),
+    ("files.putBack", "plugin_next/aside"),
+    ("files.setAside", "plugin_next/aside"),
     ("history.restore", "plugin_next/history"),
+    ("mirror.drop", "plugin_next/mirror/undoing"),
     ("mirror.set", "plugin_next/mirror/setting"),
     ("network.askSite", "plugin_given_sites"),
     ("network.signIn", "plugin_sign_in"),
@@ -88,6 +91,7 @@ fn whatever_asks_and_then_writes_counts_it_from_the_yes() {
 
 /// What also changes with no call that writes it, and is said to have moved where it does.
 const MOVED_APART: &[&str] = &[
+    tisty_plugin::watching::FILES,
     tisty_plugin::watching::HISTORY,
     tisty_plugin::watching::PLACES,
     tisty_plugin::watching::REVIEWS,
@@ -133,13 +137,20 @@ fn only_what_writes_says_by_itself_that_something_changed() {
 }
 
 #[test]
-fn a_mirror_is_there_only_once_tisty_keeps_it_in_step_by_itself() {
-    let set = doors().find(|one| one.name == "mirror.set").unwrap();
-    assert!(
-        !set.ready,
-        "mirror.set answers now: prove here, over a real file, that a change in the document reaches it and one in it \
-         reaches the document, with nobody calling mirror.run"
-    );
+fn leaving_waits_for_what_writes_and_never_for_what_is_only_read() {
+    let door = |name| tisty_plugin::family::door(name).unwrap();
+    for name in [
+        "files.list",
+        "files.read",
+        "history.get",
+        "history.compare",
+        "history.restore",
+    ] {
+        assert!(!holds_leaving(door(name)), "{name}");
+    }
+    for name in ["files.add", "docs.move", "tasks.update", "history.keep"] {
+        assert!(holds_leaving(door(name)), "{name}");
+    }
 }
 
 #[test]

@@ -5,8 +5,10 @@ use tisty_core::State;
 use tisty_core::api::syncing::mirror::Union;
 use tisty_core::model::{DocId, FolderId, Kept};
 use tisty_plugin::bridge::{holds, unlocks};
-use tisty_plugin::calls::mirror::{MirrorAsked, MirrorList, MirrorPause, MirrorSet};
-use tisty_plugin::calls::things::Settled;
+use tisty_plugin::calls::mirror::{
+    MirrorAsked, MirrorDrop, MirrorList, MirrorPause, MirrorRun, MirrorSet,
+};
+use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::calls::{Fault, Refused, read};
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
@@ -19,11 +21,17 @@ use crate::plugin_bridge::{
 };
 
 mod asked;
+pub mod clashes;
+mod dropping;
 pub mod here;
+pub mod in_settings;
 pub mod kept;
-mod list;
+pub(super) mod list;
 pub mod pausing;
+mod running;
 pub mod setting;
+pub mod undoing;
+pub mod yeses;
 
 pub(crate) use asked::needs;
 
@@ -48,20 +56,40 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
             caught_up(&session)?;
             Ok(json(&list::list(&session, asked.record, args)?)?)
         }
+        // Shown to the person too, and the plugin hears only how it ended.
+        "mirror.drop" => {
+            let args = read::<MirrorDrop>(asked.args)?;
+            caught_up(&session)?;
+            let undoing = asked.app.state::<undoing::Undoing>();
+            let (record, window) = (asked.record, asked.label);
+            let looks = &undoing::on_this_one;
+            let shown = undoing::ask(&session, &undoing, record, window, &args, looks)?;
+            Ok(json(&shown)?)
+        }
+        "mirror.run" => {
+            let args = read::<MirrorRun>(asked.args)?;
+            caught_up(&session)?;
+            let goes = || crate::plugin_mirroring::now(asked.app, &asked.record.id, asked.stopped);
+            Ok(json(&running::run(&session, asked.record, &args, &goes)?)?)
+        }
         "mirror.pause" => {
             let args = read::<MirrorPause>(asked.args)?;
             caught_up(&session)?;
             let answer = pausing::pause(&session, asked.record, &args, pausing::Who::Plugin)?;
             super::live::moved(asked.app, MIRROR, Some(&asked.record.id));
             crate::plugin_mirroring::noted(asked.app);
-            Ok(json(&Settled {
-                answer,
-                things: Vec::new(),
-                print: None,
-                review: None,
-            })?)
+            Ok(json(&settled(answer))?)
         }
         _ => Err(Refused::Unknown.into()),
+    }
+}
+
+fn settled(answer: Outcome) -> Settled {
+    Settled {
+        answer,
+        things: Vec::new(),
+        print: None,
+        review: None,
     }
 }
 

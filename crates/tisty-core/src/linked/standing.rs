@@ -1,5 +1,6 @@
 use std::path::{Component, Path};
 
+use super::kept::{Origin, said_from, say_from, say_or_drop};
 use super::{Book, Fault};
 use crate::docs::{Move, READ_AT_MOST, moved};
 
@@ -111,6 +112,36 @@ pub fn write_over(
     Ok(())
 }
 
+/// The same, noting beside the copy it leaves which documents the file came from until now, and of the file, that from
+/// now on it comes from those.
+pub fn write_from(
+    base: &Path,
+    at: &Path,
+    bytes: &[u8],
+    seen: Option<&Option<String>>,
+    docs: &Origin,
+) -> Result<(), Fault> {
+    let was = on_disk(at)?;
+    if seen.is_some_and(|seen| *seen != was.as_deref().map(printed)) {
+        return Err(Fault::Changed);
+    }
+    let from = said_from(base, at);
+    if let Some(was) = was.filter(|was| was != bytes) {
+        super::keep(base, at, &was, from.as_ref())?;
+    }
+    // Cut short from here on, nobody can tell: the note never says of the new words what was true of the old ones.
+    say_or_drop(base, at, &None)?;
+    if let Err(why) = write_over(base, at, bytes, seen) {
+        if let Some(from) = &from {
+            let _ = say_from(base, at, from);
+        }
+        return Err(why);
+    }
+    // The file is written by now, and with no note nobody can tell, which is what stays said.
+    let _ = say_from(base, at, docs);
+    Ok(())
+}
+
 fn reads_as(at: &Path, seen: &Option<String>) -> Result<bool, Fault> {
     Ok(on_disk(at)?.as_deref().map(printed) == *seen)
 }
@@ -172,7 +203,7 @@ pub fn remove(
     }
     let gone = match on_disk(at)? {
         Some(was) => {
-            super::keep(base, at, &was, None)?;
+            super::keep(base, at, &was, said_from(base, at).as_ref())?;
             if let Some(seen) = seen
                 && !reads_as(at, seen)?
             {

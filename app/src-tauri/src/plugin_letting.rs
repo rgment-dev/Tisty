@@ -88,7 +88,9 @@ fn sends(method: Method) -> bool {
 pub fn next_goes_beyond(name: &str) -> bool {
     matches!(
         name,
-        "mirror.set"
+        "files.putBack"
+            | "files.setAside"
+            | "mirror.set"
             | "mirror.run"
             | "mirror.pause"
             | "mirror.drop"
@@ -113,10 +115,19 @@ pub fn asked_apart(
 
 #[cfg(tisty_flag = "plugin_api_next")]
 pub fn next_allowed(session: &Mutex<Session>, record: &Installed, name: &str) -> Result<(), Fault> {
-    if next_goes_beyond(name) {
-        allowed_now(session, record)?;
+    if !next_goes_beyond(name) {
+        return Ok(());
     }
-    Ok(())
+    unseen_or_not(record, name, allowed_now(session, record)?).map_err(Fault::from)
+}
+
+// They may write outside what the person is not shown right then, so one that talked with an agent never makes them.
+#[cfg(tisty_flag = "plugin_api_next")]
+fn unseen_or_not(record: &Installed, name: &str, asks: bool) -> Result<(), Refused> {
+    match asks && ["mirror.run", "mirror.pause"].contains(&name) {
+        true => Err(lacks::of(record, CONFIRMED)),
+        false => Ok(()),
+    }
 }
 
 /// Whether the person is asked, or why nothing of this plugin may leave now.

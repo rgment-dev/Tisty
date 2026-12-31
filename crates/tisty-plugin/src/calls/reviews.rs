@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::things::{MadeBy, Opened, Settled, Thing};
+use super::things::{MadeBy, Outcome, Settled, Thing};
 use super::{Call, Few, Line, Listed, Maybe, Text, Words};
 use crate::family::{Family, asks, narrowed, reads, writes};
 use crate::permission::{Class, Narrowing};
@@ -21,8 +21,13 @@ pub const FAMILY: Family = Family {
     ],
     doors: &[
         writes("reviews.propose", &[PROPOSE]).ready(),
-        reads("reviews.list", &[READ]).ready(),
-        asks("reviews.open", &[READ]).ready(),
+        reads("reviews.list", &[PROPOSE, READ])
+            .may(&["docs.read"])
+            .ready(),
+        asks("reviews.open", &[PROPOSE, READ, "mirror.in", "mirror.out"])
+            .may(&["docs.read"])
+            .ready(),
+        reads("reviews.outcome", &[PROPOSE]).ready(),
         writes("reviews.drop", &[PROPOSE]).ready(),
     ],
 };
@@ -66,11 +71,14 @@ pub enum ReviewKind {
 /// One thing that waits for the person to decide.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
 pub struct ReviewCard {
     /// Its name for the other calls.
     pub review: String,
     /// What waits.
     pub kind: ReviewKind,
+    /// What the document is or would be, as docs.list says it in kind. Null for one the plugin may not read.
+    pub doc_kind: Option<String>,
     /// What it is about, or null when it is not there yet.
     pub of: Option<Thing>,
     /// Who it comes from.
@@ -123,7 +131,7 @@ pub enum ReviewLeaning {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ReviewsOpen {
-    /// Which one, as reviews.list or a write names it.
+    /// Which one, as reviews.list, mirror.list or a write names it.
     pub review: Text<LONGEST_REVIEW>,
     /// The print of the words the plugin saw waiting. When others wait there by now, it is refused and not opened.
     #[serde(default)]
@@ -141,6 +149,34 @@ pub struct ReviewsDrop {
     pub review: Text<LONGEST_REVIEW>,
 }
 
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct ReviewsOutcome {
+    /// Which one, as reviews.propose named it.
+    pub review: Text<LONGEST_REVIEW>,
+}
+
+/// How something the plugin proposed ended.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct ReviewOutcome {
+    /// Done when the person took it, declined when they left it, and waiting until they decide.
+    pub answer: Outcome,
+    /// The document made from it, when it proposed a new one and the plugin may read it.
+    pub things: Vec<Thing>,
+}
+
+/// How opening the window ended.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct ReviewOpened {
+    /// Done once it was opened, whatever they chose there.
+    pub answer: Outcome,
+    /// The document made there, when it was a new one some plugin proposed and this one may read it.
+    pub things: Vec<Thing>,
+}
+
 impl Call for ReviewsPropose {
     const NAME: &'static str = "reviews.propose";
     type Value = Settled;
@@ -153,7 +189,12 @@ impl Call for ReviewsList {
 
 impl Call for ReviewsOpen {
     const NAME: &'static str = "reviews.open";
-    type Value = Opened;
+    type Value = ReviewOpened;
+}
+
+impl Call for ReviewsOutcome {
+    const NAME: &'static str = "reviews.outcome";
+    type Value = ReviewOutcome;
 }
 
 impl Call for ReviewsDrop {

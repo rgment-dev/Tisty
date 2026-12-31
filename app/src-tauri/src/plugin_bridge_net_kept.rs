@@ -1,12 +1,9 @@
-//! An answer in the form a plugin asked for, and what is left of a long one: the parts that follow come from here, and
-//! nothing is asked of the site again.
+//! What is left of a long answer: the parts that follow come from here, and nothing is asked of the site again.
 
 use std::time::Instant;
 
-use reqwest::header::CONTENT_ENCODING;
 use tisty_plugin::calls::docs::Body;
 use tisty_plugin::calls::files::FileContent;
-use tisty_plugin::calls::network::AnswerForm;
 
 use super::*;
 
@@ -15,52 +12,6 @@ const PART: usize = 5_000_000;
 const LASTS: Duration = Duration::from_secs(300);
 const MOST_EACH: usize = 2;
 const MOST_KEPT: usize = 128 * 1024 * 1024;
-/// One letter in so many that is none, and it is no text.
-const FEW: usize = 100;
-
-/// None when it does not come in that form.
-pub async fn shaped(
-    form: AnswerForm,
-    headers: &HeaderMap,
-    bytes: &[u8],
-    hidden: Option<&Hidden>,
-) -> Option<FileContent> {
-    // Nobody looks inside it, and whoever opens it would find the secret there.
-    if hidden.is_some() && headers.contains_key(CONTENT_ENCODING) {
-        return None;
-    }
-    // Before its letters are read too: read by others than its own, a secret would pass for something else.
-    let bytes = match hidden {
-        Some(hidden) => hidden.out_of_bytes(bytes.to_vec()),
-        None => bytes.to_vec(),
-    };
-    match form {
-        AnswerForm::Text => {
-            let said = read(headers, bytes).await?;
-            let text = match hidden {
-                Some(hidden) => hidden.out_of(said),
-                None => said,
-            };
-            (text.len() <= LONGEST_FETCHED).then_some(FileContent::Text { text })
-        }
-        AnswerForm::Bytes => Some(FileContent::Bytes {
-            bytes: BASE64_STANDARD.encode(bytes),
-        }),
-    }
-}
-
-/// Its words, by the letters the site says it is written in.
-async fn read(headers: &HeaderMap, bytes: Vec<u8>) -> Option<String> {
-    let mut again = tauri::http::Response::new(bytes);
-    if let Some(kind) = headers.get(reqwest::header::CONTENT_TYPE) {
-        let to = again.headers_mut();
-        to.insert(reqwest::header::CONTENT_TYPE, kind.clone());
-    }
-    let text = reqwest::Response::from(again).text().await.ok()?;
-    let quiet = |one: char| one.is_control() && !"\t\n\r\x0c\x1b".contains(one);
-    let none = |one: &char| quiet(*one) || *one == char::REPLACEMENT_CHARACTER;
-    (text.chars().filter(none).count() * FEW <= text.chars().count()).then_some(text)
-}
 
 /// What an answer was asked with, which the parts that follow are asked with too.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -82,12 +33,16 @@ impl Whose {
     }
 }
 
+/// A part of a text, in the form it was asked for.
+type Made = fn(String) -> FileContent;
+
 struct Long {
     id: String,
     whose: Whose,
     status: u16,
     headers: BTreeMap<String, String>,
     text: String,
+    made: Made,
     since: Instant,
 }
 
@@ -135,21 +90,25 @@ impl Shelf {
 
     /// The first part of a long text, and the rest of it kept.
     fn first(&mut self, whose: Whose, mut said: Fetched, now: Instant) -> Fetched {
-        let text = match said.content.take() {
-            Some(FileContent::Text { text }) if ends(&text) < text.len() => text,
+        let (text, made): (String, Made) = match said.content.take() {
+            Some(FileContent::Text { text }) => (text, |text| FileContent::Text { text }),
+            Some(FileContent::Markdown { text }) => (text, |text| FileContent::Markdown { text }),
             content => return Fetched { content, ..said },
         };
+        if ends(&text) == text.len() {
+            let content = Some(made(text));
+            return Fetched { content, ..said };
+        }
         let (id, ends) = (ulid::Ulid::generate().to_string(), ends(&text));
         said.next = Some(named(&id, ends));
-        said.content = Some(FileContent::Text {
-            text: text[..ends].to_owned(),
-        });
+        said.content = Some(made(text[..ends].to_owned()));
         let long = Long {
             id,
             whose,
             status: said.status,
             headers: said.headers.clone(),
             text,
+            made,
             since: now,
         };
         self.keep(long, now);
@@ -171,8 +130,9 @@ impl Shelf {
             status: one.status,
             headers: one.headers.clone(),
             body: nothing(),
-            content: Some(FileContent::Text { text }),
+            content: Some((one.made)(text)),
             next: (ends < rest.len()).then(|| named(id, from + ends)),
+            veiled: 0,
         };
         if said.next.is_none() {
             self.0.remove(at);
