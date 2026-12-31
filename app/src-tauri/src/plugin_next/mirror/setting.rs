@@ -390,16 +390,16 @@ fn tried(
             first: union.first,
             shaped: union.shaped.is_some(),
             of: of(state, union),
-            docs: laid.docs_of(&name),
+            docs: laid.docs_of(&name, union, &then),
             files: many,
             places: places(&ground, record, union, was.as_ref()),
             some,
             more,
             new: union.bears(),
             lands: (union.only_comes()).then(|| landing(&then, record, *chosen)),
-            was: was.map(|(was, _)| ShownWas {
-                docs: laid_before.docs_of(&name),
-                gone: gone(looked, record, &was, union),
+            was: was.map(|was| ShownWas {
+                docs: laid_before.docs_of(&name, &was.0, state),
+                gone: gone(looked, record, &was.0, union),
             }),
         });
     }

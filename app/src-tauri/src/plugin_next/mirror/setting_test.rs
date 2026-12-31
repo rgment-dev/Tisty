@@ -1033,6 +1033,7 @@ fn that_new_files_come_to_its_folder_is_shown_and_no_other_folder_is_chosen() {
     let shown = desk.shows(&record, bears(work));
     let one = &shown.mirrors[0];
     assert!(one.new && one.lands.is_none());
+    assert_eq!((one.docs, one.files), (0, 2));
     let mut all = does(&shown);
     all.sort_by_key(|one| *one != ShownDoes::Brings);
     assert_eq!(all, [ShownDoes::Brings, ShownDoes::Waits]);

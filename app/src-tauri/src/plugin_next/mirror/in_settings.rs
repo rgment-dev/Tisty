@@ -141,7 +141,7 @@ fn kept(
                 of: of(state, union),
                 comes: union.only_comes(),
                 new: union.bears(),
-                docs: looks(&laid, &name, union).then(|| laid.docs_of(&name)),
+                docs: looks(&laid, &name, union).then(|| laid.docs_of(&name, union, state)),
                 places: places(union, given),
             }),
             said,

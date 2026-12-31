@@ -520,14 +520,17 @@ pub struct Laid {
 }
 
 impl Laid {
-    /// How many documents a mirror takes now, with those that wait. What is archived is in it no more.
-    pub fn docs_of(&self, mirror: &str) -> usize {
+    /// How many documents a mirror takes now, with those that wait. What is archived is in it no more, and a new file
+    /// counts only where nothing else is in it.
+    pub fn docs_of(&self, mirror: &str, union: &Union, state: &State) -> usize {
         let due = self.due.iter().filter(|one| one.mirror == mirror);
         let held = self.held.iter().filter(|one| one.mirror == mirror);
         let held = held.filter(|one| one.why != Why::Archived);
         let all = due
             .map(|one| &one.id)
             .chain(held.filter_map(|one| one.doc.as_ref()));
+        let is = |id: DocId| state.docs.contains_key(&id);
+        let all = all.filter(|one| union.only_comes() || one.doc().is_none_or(is));
         all.collect::<BTreeSet<_>>().len()
     }
 
