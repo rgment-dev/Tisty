@@ -9,8 +9,8 @@ const { watches, runs, stops } = vi.hoisted(() => ({
 }));
 vi.mock("../plugins/next/live", () => ({ WATCH_METHOD: "live.watch", watches }));
 
+import { watching } from "../plugins/calls/live/quietly";
 import { type EventKind, openHall } from "../plugins/events";
-import { watching } from "../plugins/quietly";
 
 const pages: Page[] = [];
 const heard: unknown[] = [];

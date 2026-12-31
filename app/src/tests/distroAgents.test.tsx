@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AGENTS_CHANGED } from "../agentsSync";
 import type { InDistro } from "../agentsWsl";
 import { adopt } from "../locales";
-import { tellAgentsWork } from "../plugins/agentsWork";
+import { tellAgentsWork } from "../plugins/calls/agents/agentsWork";
 import DistroAgents from "../ui/DistroAgents";
 
 const ipc = vi.hoisted(() => ({

@@ -11,7 +11,7 @@ import { useFilled, useFocused } from "./focusing";
 import { destinations } from "./folders";
 import { cameFrom } from "./guide/help";
 import { fill, t } from "./locales";
-import { useAgentsWork } from "./plugins/agentsWork";
+import { useAgentsWork } from "./plugins/calls/agents/agentsWork";
 import { finderOf } from "./plugins/finding";
 import PluginHost from "./plugins/PluginHost";
 import { seeWent } from "./plugins/running/went";

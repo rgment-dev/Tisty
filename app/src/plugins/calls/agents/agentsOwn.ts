@@ -1,7 +1,7 @@
 import type { AgentsState } from "tisty-api";
-import { type TistySkills, tistySkills } from "../agentsSync";
-import { type Agent, agentState, type Wired, wiringKnown } from "../core";
-import { needOf } from "../wiredHooks";
+import { type TistySkills, tistySkills } from "../../../agentsSync";
+import { type Agent, agentState, type Wired, wiringKnown } from "../../../core";
+import { needOf } from "../../../wiredHooks";
 
 type Own = AgentsState["own"];
 

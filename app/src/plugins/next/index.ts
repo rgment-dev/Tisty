@@ -1,24 +1,24 @@
 import { PLUGIN_TALKS } from "../../featureFlags";
+import { activity } from "../calls/activity/activity";
+import { clock } from "../calls/clock/clock";
+import { device } from "../calls/device/device";
+import { drafts } from "../calls/drafts/drafts";
+import { history } from "../calls/history/history";
+import { noticed } from "../calls/live/noticed";
+import { mirror } from "../calls/mirrors/mirror";
+import { reviews } from "../calls/reviews/reviews";
+import { talks } from "../calls/talks/talks";
+import { tending } from "../calls/tasks/tending";
 import { doorOf } from "../door/methods";
 import type { Family } from "../kept/family";
 import { DOORS } from "../kept/served";
 import { fileDrawn } from "../pictured";
-import { activity } from "./activity";
 import { aside } from "./aside";
-import { clock } from "./clock";
-import { device } from "./device";
-import { drafts } from "./drafts";
 import { files } from "./files";
 import { filing } from "./filing";
-import { history } from "./history";
 import { live } from "./live";
-import { mirror } from "./mirror";
 import { network } from "./network";
-import { noticed } from "./noticed";
-import { reviews } from "./reviews";
 import { scripts } from "./scripts";
-import { talks } from "./talks";
-import { tending } from "./tending";
 import { texts } from "./texts";
 
 const FAMILIES: readonly Family[] = [

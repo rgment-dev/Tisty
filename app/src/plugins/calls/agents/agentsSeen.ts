@@ -1,5 +1,5 @@
 import type { AgentsWaiting } from "tisty-api";
-import { stored } from "../stored";
+import { stored } from "../../../stored";
 
 const seenNames = stored<{ names: string[] } | null>("tisty:agents-seen", (said) =>
   Array.isArray(said.names)

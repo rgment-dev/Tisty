@@ -129,7 +129,9 @@ describe("where a text of the plugin is drawn", () => {
 
   it("opens its links wherever a plugin opens anything", () => {
     const folder = resolve(process.cwd(), "src/plugins");
-    const opening = [folder, resolve(folder, "running")]
+    const calls = resolve(folder, "calls");
+    const families = readdirSync(calls).map((family) => resolve(calls, family));
+    const opening = [folder, resolve(folder, "running"), ...families]
       .flatMap((at) =>
         readdirSync(at)
           .filter((name) => /\.tsx?$/.test(name) && name !== "opening.ts")

@@ -1,5 +1,5 @@
 import { agentsKept } from "../api/plugins";
-import { tellAgentsWork } from "./agentsWork";
+import { tellAgentsWork } from "./calls/agents/agentsWork";
 
 // Asked again before it answered, only the last answer counts. Unanswered, what was known stands.
 let asked = 0;

@@ -7,6 +7,7 @@ import type {
 } from "tisty-api";
 import { platform } from "tisty-platform";
 import type { OpenPlugin } from "../api/pluginOpened";
+import { holdsWords } from "./calls/drafts/drafts";
 import { openBridge } from "./door/bridge";
 import { brought } from "./door/methods";
 import { kindsOf } from "./events";
@@ -23,7 +24,6 @@ import { API_VERSION } from "./kept/served";
 import type { Hello as NextHello } from "./kept/types";
 import { keysKept, walks } from "./keysKept";
 import { LOOK_METHOD, LOOK_TIMEOUT_MS, lookNow, onLook } from "./look";
-import { holdsWords } from "./next/drafts";
 import { WATCH_METHOD, watches } from "./next/live";
 import { asksPermissions } from "./permissions";
 import { hasPlayer } from "./players";

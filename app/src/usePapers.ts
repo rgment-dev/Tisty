@@ -25,7 +25,7 @@ import { asideForgotten } from "./keptAside";
 import { leftBehind } from "./leftBehind";
 import { fill, t } from "./locales";
 import { draftedBy } from "./making";
-import { agentsWork } from "./plugins/agentsWork";
+import { agentsWork } from "./plugins/calls/agents/agentsWork";
 import { type Creating, openedIn } from "./plugins/creating";
 import { guideFiles } from "./plugins/handed";
 import { LENDING_CHANGED } from "./plugins/lending";

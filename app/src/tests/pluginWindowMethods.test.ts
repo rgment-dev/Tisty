@@ -20,7 +20,12 @@ const RUST = new Set(
 // What Tisty sends to a plugin, not what a plugin calls.
 const SENT = new Set(["block.changed", "block.decided", "block.draw"]);
 
-const sources = [FOLDER, resolve(FOLDER, "running")].flatMap((folder) =>
+// What API 1.1 adds is answered by Rust, so only the families of 1.0 are read.
+const families = ["agents", "live", "sharing", "syncing"].map((family) =>
+  resolve(FOLDER, "calls", family),
+);
+
+const sources = [FOLDER, resolve(FOLDER, "running"), ...families].flatMap((folder) =>
   readdirSync(folder)
     .filter((name) => /\.tsx?$/.test(name))
     .map((name) => readFileSync(resolve(folder, name), "utf8")),

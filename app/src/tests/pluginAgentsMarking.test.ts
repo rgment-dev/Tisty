@@ -9,7 +9,7 @@ vi.mock("../api/plugins", () => ({
 
 import { AGENTS_CHANGED } from "../agentsSync";
 import { pluginCall } from "../api/plugins";
-import { MARK_METHOD, marksHooks } from "../plugins/agentsMarking";
+import { MARK_METHOD, marksHooks } from "../plugins/calls/agents/agentsMarking";
 import { type Hand, handOf, oneGesture } from "../plugins/kept/gesture";
 
 const call = vi.mocked(pluginCall);

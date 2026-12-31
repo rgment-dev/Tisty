@@ -14,7 +14,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: tauri.invoke }));
 import { AGENTS_BROUGHT } from "../agentsSync";
 import { pluginCall } from "../api/plugins";
 import { fill, t } from "../locales";
-import { IMPORT_METHOD, importsAgents } from "../plugins/agentsImporting";
+import { IMPORT_METHOD, importsAgents } from "../plugins/calls/agents/agentsImporting";
 import { handOf } from "../plugins/kept/gesture";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/kept/noes";
 import PluginAsking from "../ui/PluginAsking";

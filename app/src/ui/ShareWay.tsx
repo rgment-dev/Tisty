@@ -11,9 +11,14 @@ import {
 } from "../api/shareWays";
 import { copied } from "../core";
 import { fill, perCount, t, type Word } from "../locales";
+import {
+  deleteThrough,
+  ShareRefusal,
+  type ShareRefused,
+  shareThrough,
+} from "../plugins/calls/sharing/sharing";
 import { openPlugins } from "../plugins/kept/opened";
 import { providerOf } from "../plugins/providing";
-import { deleteThrough, ShareRefusal, type ShareRefused, shareThrough } from "../plugins/sharing";
 import Modal from "./Modal";
 import SecretsFound from "./SecretsFound";
 import Sharing from "./Sharing";

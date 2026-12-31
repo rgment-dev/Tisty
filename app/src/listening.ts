@@ -14,7 +14,7 @@ import { AT_A_GLANCE } from "./glance";
 import { keptAll } from "./kept";
 import { fill, t } from "./locales";
 import { heardStirred } from "./ownWrites";
-import { roundForAPlugin, setRounder } from "./plugins/rounds";
+import { roundForAPlugin, setRounder } from "./plugins/calls/syncing/rounds";
 import { gathering, type Refresh } from "./refreshing";
 import { saidPlainly } from "./refusal";
 import { attachedAll } from "./reshaping";

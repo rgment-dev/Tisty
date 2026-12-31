@@ -23,6 +23,7 @@ vi.mock("../plugins/kept/served", async (real) => ({
   DOORS: doors,
 }));
 
+import { holdsBlock, holdsWords } from "../plugins/calls/drafts/drafts";
 import { openBridge } from "../plugins/door/bridge";
 import { reads } from "../plugins/door/methods";
 import { mountPlugin } from "../plugins/frame";
@@ -30,7 +31,6 @@ import { oneGesture } from "../plugins/kept/gesture";
 import { typedIn } from "../plugins/kept/hand";
 import type { Method } from "../plugins/kept/method";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import { holdsBlock, holdsWords } from "../plugins/next/drafts";
 
 const TO = { of: { doc: "d1" } };
 const card = (draft: string, text: string, more = {}) => ({

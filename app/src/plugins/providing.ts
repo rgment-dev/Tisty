@@ -1,5 +1,5 @@
 import type { OpenPlugin } from "../api/pluginOpened";
-import type { Provider } from "./sharing";
+import type { Provider } from "./calls/sharing/sharing";
 
 const SHARES = "share.provider";
 

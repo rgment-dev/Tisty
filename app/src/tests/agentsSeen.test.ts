@@ -6,7 +6,7 @@ const XLSX = "{home}/.claude/skills/xlsx/SKILL.md";
 
 const loaded = async () => {
   vi.resetModules();
-  return import("../plugins/agentsSeen");
+  return import("../plugins/calls/agents/agentsSeen");
 };
 const fresh = async (files: readonly string[] | null) => {
   const { withFresh } = await loaded();
