@@ -79,11 +79,17 @@ function Decide({
   const [open, setOpen] = useState<{ shown: WaitingShown; rest: readonly string[] } | null>(null);
   const [trouble, setTrouble] = useState<string>();
   const seen = useRef(new Set<string>());
+  const asked = useRef(0);
   const next = async (all: readonly string[], tells: boolean) => {
+    asked.current += 1;
+    const mine = asked.current;
+    // The one answered goes at once: closed while the next is read, it would come back with it.
+    setOpen(null);
     let problem: unknown;
     for (const [nth, review] of all.entries()) {
       try {
         const shown = await clashShown(review);
+        if (mine !== asked.current) return;
         seen.current.add(review);
         setOpen({ shown, rest: all.slice(nth + 1) });
         return;
@@ -92,8 +98,7 @@ function Decide({
         problem = failed;
       }
     }
-    setOpen(null);
-    if (tells && problem) setTrouble(saidPlainly(problem));
+    if (tells && problem && mine === asked.current) setTrouble(saidPlainly(problem));
   };
   const begin = () => {
     setTrouble(undefined);
@@ -245,9 +250,18 @@ interface Props extends Acts {
   readonly kept: Kept;
 }
 
+/** The mirrors of one plugin as they were last read, and whether the last look failed. */
+interface Told {
+  readonly of: string;
+  readonly all: readonly KeptMirror[];
+  readonly trouble: boolean;
+}
+
+const none = (of: string): Told => ({ of, all: [], trouble: false });
+
 /** The folders one plugin keeps in step with Tisty, how each stands on this computer, and the person's word over it. */
 export default function PluginMirrorsKept({ id, kept, working, onPause }: Props) {
-  const [all, setAll] = useState<readonly KeptMirror[] | null>([]);
+  const [{ of, all, trouble }, setTold] = useState<Told>(() => none(id));
   useEffect(() => {
     let here = true;
     let asked = 0;
@@ -256,8 +270,12 @@ export default function PluginMirrorsKept({ id, kept, working, onPause }: Props)
       const mine = asked;
       const last = () => here && mine === asked;
       pluginMirrorsKept(id)
-        .then((said) => last() && setAll(said ?? []))
-        .catch(() => last() && setAll(null));
+        .then((said) => last() && setTold({ ...none(id), all: said ?? [] }))
+        // The rows stay, as the person may be deciding in the window of one.
+        .catch(
+          () =>
+            last() && setTold((was) => ({ ...(was.of === id ? was : none(id)), trouble: true })),
+        );
     };
     look();
     const heard = onTold("pluginMirrors", look);
@@ -267,19 +285,20 @@ export default function PluginMirrorsKept({ id, kept, working, onPause }: Props)
     };
   }, [id, kept]);
 
-  if (all?.length === 0) return null;
+  if (all.length === 0 && !trouble) return null;
   return (
     <>
       <Group as="h4" label={t("pluginMirrorsKept")} />
       <PluginMirrorsStuck of={id} />
-      {all === null ? (
+      {trouble && (
         <p role="alert" className="mt-3 text-[11.5px] text-urgent">
           {t("pluginMirrorsKeptTrouble")}
         </p>
-      ) : (
+      )}
+      {all.length > 0 && (
         <ul data-mirrors-kept>
           {all.map((one) => (
-            <Mirror key={one.mirror} one={one} working={working} onPause={onPause} />
+            <Mirror key={`${of} ${one.mirror}`} one={one} working={working} onPause={onPause} />
           ))}
         </ul>
       )}

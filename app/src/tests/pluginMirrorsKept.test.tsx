@@ -280,6 +280,40 @@ describe("the folders a plugin keeps up to date, in its settings", () => {
       expect(asked()).toContain("Oslo");
     });
 
+    it("takes the one answered away while the next is read, and one read late opens nothing", async () => {
+      ipc.shown = {
+        "o-1": shownYes({ review: "o-1", asks: "in", title: "Lisbon" }),
+        "o-3": shownYes({ review: "o-3", title: "Oslo" }),
+      };
+      await shown(waiting("o-1", "o-2", "o-3"));
+      await press(`${said} Notes`);
+      let late = (_: unknown) => {};
+      ipc.shown["o-2"] = new Promise((then) => {
+        late = then;
+      });
+      await settle();
+      await press(t("yesBring"));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      ipc.shown["o-2"] = shownYes({ review: "o-2", title: "Porto" });
+      await press(`${said} Notes`);
+      expect(asked()).toContain("Porto");
+      await press(t("agentHookNotNow"));
+      await act(async () => late(shownYes({ review: "o-2", title: "Porto" })));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("leaves the window open when the mirrors can not be read again", async () => {
+      ipc.shown = { "o-1": shownYes({ review: "o-1", title: "Lisbon" }) };
+      await shown(waiting("o-1"));
+      await press(files(1));
+      ipc.fails = true;
+      await act(async () => {
+        for (const then of ipc.heard.get("pluginMirrors") ?? []) then();
+      });
+      expect(words()).toContain(t("pluginMirrorsKeptTrouble"));
+      expect(asked()).toContain("Lisbon");
+    });
+
     it("says why when none can be shown any more", async () => {
       await shown(waiting("o-1"));
       await press(files(1));
