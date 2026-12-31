@@ -209,14 +209,14 @@ fn each_document_says_where_the_person_left_it_whatever_the_list_leaves_out() {
 #[test]
 fn a_position_counts_nothing_the_plugin_may_not_read() {
     let room = room();
-    let folder = Some(room.folder());
+    let folder = room.folder();
     let inside = DocAdd {
-        folder,
+        folder: Some(folder),
         ..DocAdd::default()
     };
     put(&room, &["a", "c"], &DocAdd::default());
     put(&room, &["d", "b"], &inside);
-    let reach = json!({ "folder": folder.unwrap().to_string() });
+    let reach = json!({ "folder": folder.to_string() });
     let narrow = plugin("kanban-board", "1.1.0", &reach);
 
     let said = room.asks(&narrow, Method::DocsList, json!({})).unwrap();
