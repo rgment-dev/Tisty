@@ -6,7 +6,7 @@ import { askPerson, oneAtATime } from "./asking";
 import { called } from "./kept/called";
 import { type Hand, handless } from "./kept/gesture";
 import type { Methods, Waiting } from "./kept/method";
-import { saidEnough, saidNo, saidYes } from "./noes";
+import { saidEnough, saidNo, saidYes } from "./kept/noes";
 
 export const DRAFT_METHOD = "agents.resolveDraft";
 

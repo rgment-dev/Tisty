@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Asked, Card, Kept, PausedUpdate, Row } from "../api/pluginKeeping";
 import { adopt, fill, t } from "../locales";
-import { leavingBy, reachSaid } from "../plugins/keeping";
+import { leavingBy, reachSaid } from "../plugins/kept/keeping";
 import { setOpen } from "../plugins/kept/opened";
 import PluginWindow from "../plugins/PluginWindow";
 import PluginInstall from "../ui/PluginInstall";

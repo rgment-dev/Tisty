@@ -3,7 +3,7 @@ import { copied } from "../api/app";
 import { fill, perCount, t } from "../locales";
 import { sure } from "../sure";
 import { CornerNote, noteTitle, noteWhy } from "../ui/CornerStack";
-import { canOf } from "./keeping";
+import { canOf } from "./kept/keeping";
 import { dismissLacking, keepsLacking, type Lacking, useLacking } from "./kept/lacking";
 import { useHosted } from "./kept/opened";
 import type { Found, Thing } from "./opening";

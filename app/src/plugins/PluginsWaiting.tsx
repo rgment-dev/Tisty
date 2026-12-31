@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useDesk } from "../desk";
 import { fill, perCount, t } from "../locales";
 import { CornerNote, noteTitle, noteWhy } from "../ui/CornerStack";
-import { shutFor } from "./keeping";
+import { shutFor } from "./kept/keeping";
 import { useHosted } from "./kept/opened";
 import { readWaiting, tellWaits, useWaiting, waitOf, waitsTold } from "./waiting";
 import { useGoingBack, wayBack } from "./whereabouts";

@@ -1,4 +1,4 @@
-import type { Reason } from "../saying";
+import type { Reason } from "./saying";
 import { NUMBERS } from "./served";
 import type { Refusal } from "./types";
 

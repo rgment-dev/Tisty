@@ -17,8 +17,8 @@ import { reads } from "../plugins/door/methods";
 import type { Wiring } from "../plugins/kept/bridge";
 import type { Methods } from "../plugins/kept/method";
 import { BridgeRefusal } from "../plugins/kept/refusal";
+import { wordsOf } from "../plugins/kept/saying";
 import { asksPermissions, CHECK_METHOD } from "../plugins/permissions";
-import { wordsOf } from "../plugins/saying";
 
 const call = vi.mocked(pluginCall);
 const standing = vi.mocked(pluginStanding);

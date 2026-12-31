@@ -4,7 +4,7 @@ import { adopt, fill, t } from "../locales";
 import { openBridge } from "../plugins/door/bridge";
 import type { Method } from "../plugins/kept/method";
 import { refusalOf, refused } from "../plugins/kept/refusal";
-import { nameless, notWritten, wordsOf } from "../plugins/saying";
+import { nameless, notWritten, wordsOf } from "../plugins/kept/saying";
 
 const EVERY = [
   "unknown",

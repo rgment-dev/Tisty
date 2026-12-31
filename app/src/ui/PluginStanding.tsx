@@ -1,6 +1,12 @@
 import type { PausedUpdate, Row } from "../api/pluginKeeping";
 import { t } from "../locales";
-import { type Shut, shutFor, stoppedNow, turnedOffNow, withdrawnNow } from "../plugins/keeping";
+import {
+  type Shut,
+  shutFor,
+  stoppedNow,
+  turnedOffNow,
+  withdrawnNow,
+} from "../plugins/kept/keeping";
 
 interface Props {
   readonly row: Row;

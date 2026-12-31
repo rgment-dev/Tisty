@@ -34,7 +34,7 @@ import { COMMUNITY_PLUGINS, PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, locale, t } from "../locales";
 import BlockDrawers from "../plugins/BlockDrawers";
 import { letGo, reopened } from "../plugins/health";
-import { isOn, isOwn, refusedAs, safeWhy, saidOf, troubleOf } from "../plugins/keeping";
+import { isOn, isOwn, refusedAs, safeWhy, saidOf, troubleOf } from "../plugins/kept/keeping";
 import { useHosted } from "../plugins/kept/opened";
 import MermaidPicker from "../plugins/MermaidPicker";
 import { seeAgentsWork } from "../plugins/seeingAgentsWork";

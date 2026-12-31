@@ -19,8 +19,8 @@ import { pluginAgentsWrite, pluginCall, pluginDocsShown } from "../api/plugins";
 import { fill, t } from "../locales";
 import { reads } from "../plugins/door/methods";
 import { handOf, oneGesture } from "../plugins/kept/gesture";
+import { forgetNoes } from "../plugins/kept/noes";
 import { nextMethods } from "../plugins/next";
-import { forgetNoes } from "../plugins/noes";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";
 

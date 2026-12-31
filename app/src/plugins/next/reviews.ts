@@ -10,9 +10,9 @@ import { called } from "../kept/called";
 import type { Family } from "../kept/family";
 import { handless } from "../kept/gesture";
 import type { Methods, Waiting } from "../kept/method";
+import { saidEnough, saidNo, saidYes } from "../kept/noes";
 import { BridgeRefusal } from "../kept/refusal";
 import type { ReviewLeaning, ReviewOpened, ReviewsOpenArgs } from "../kept/types";
-import { saidEnough, saidNo, saidYes } from "../noes";
 
 const OPEN_METHOD = "reviews.open";
 const PROPOSE_METHOD = "reviews.propose";

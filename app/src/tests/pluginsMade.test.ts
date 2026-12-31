@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { adopt } from "../locales";
-import { madeBy } from "../plugins/keeping";
+import { madeBy } from "../plugins/kept/keeping";
 
 describe("who made a plugin", () => {
   beforeEach(() => adopt("en"));

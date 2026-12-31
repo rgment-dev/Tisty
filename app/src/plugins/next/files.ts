@@ -5,9 +5,9 @@ import { called } from "../kept/called";
 import type { Family } from "../kept/family";
 import { type Hand, handless } from "../kept/gesture";
 import { LONGEST_BOUNDED_IN_RUST, type Waiting } from "../kept/method";
+import { saidEnough, saidNo, saidYes } from "../kept/noes";
 import { DOORS } from "../kept/served";
 import type { FileRead, PlaceCard, PlacesChosen } from "../kept/types";
-import { saidEnough, saidNo, saidYes } from "../noes";
 import { askedForOnce } from "../placesOnce";
 import { passing } from "./passing";
 

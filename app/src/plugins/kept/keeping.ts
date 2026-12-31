@@ -8,10 +8,10 @@ import type {
   Provenance,
   Row,
   Warning,
-} from "../api/pluginKeeping";
-import { PLUGIN_API_NEXT } from "../featureFlags";
-import { chainOf, fill, t, type Word } from "../locales";
-import { saidPlainly } from "../refusal";
+} from "../../api/pluginKeeping";
+import { PLUGIN_API_NEXT } from "../../featureFlags";
+import { chainOf, fill, t, type Word } from "../../locales";
+import { saidPlainly } from "../../refusal";
 
 const capital = (part: string): string => part.charAt(0).toUpperCase() + part.slice(1);
 

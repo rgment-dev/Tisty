@@ -15,7 +15,7 @@ import { pluginCall } from "../api/plugins";
 import { t } from "../locales";
 import { CHANGE_METHOD, settlesChanges } from "../plugins/changesAsking";
 import { handOf } from "../plugins/kept/gesture";
-import { forgetNoes, NOES_IN_A_ROW } from "../plugins/noes";
+import { forgetNoes, NOES_IN_A_ROW } from "../plugins/kept/noes";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";
 import { change } from "./agentChange";

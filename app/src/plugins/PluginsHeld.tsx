@@ -4,7 +4,7 @@ import { pluginsResume } from "../api/pluginStart";
 import { t } from "../locales";
 import { CornerNote, noteTitle, noteWhy } from "../ui/CornerStack";
 import { reopened } from "./health";
-import { safeWhy, troubleOf } from "./keeping";
+import { safeWhy, troubleOf } from "./kept/keeping";
 import { useHosted } from "./kept/opened";
 
 const heldIn = ({ safe, plugins }: Listed): Listed["safe"] =>

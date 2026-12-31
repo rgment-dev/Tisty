@@ -1,6 +1,6 @@
 import type { Provenance } from "../api/pluginKeeping";
 import { t } from "../locales";
-import { FROM_WORD } from "../plugins/keeping";
+import { FROM_WORD } from "../plugins/kept/keeping";
 import Glyph from "./Glyph";
 
 interface Props {

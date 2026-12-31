@@ -14,8 +14,8 @@ import { askPerson, oneAtATime } from "./asking";
 import { called } from "./kept/called";
 import { type Hand, handless } from "./kept/gesture";
 import type { Methods, Waiting } from "./kept/method";
+import { saidEnough, saidNo, saidYes } from "./kept/noes";
 import { BridgeRefusal } from "./kept/refusal";
-import { saidEnough, saidNo, saidYes } from "./noes";
 
 export const SYNC_METHOD = "agents.runSync";
 export const TURN_METHOD = "agents.setSync";

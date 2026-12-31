@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { type Kept, pluginKept } from "../api/pluginKeeping";
-import { shutFor } from "./keeping";
+import { shutFor } from "./kept/keeping";
 import { openPlugins } from "./kept/opened";
 
 export interface ShutNow {

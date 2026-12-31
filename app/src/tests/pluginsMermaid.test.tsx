@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { adopt, fill, t } from "../locales";
-import { refusedAs } from "../plugins/keeping";
+import { refusedAs } from "../plugins/kept/keeping";
 import { setOpen } from "../plugins/kept/opened";
 import Plugins from "../ui/Plugins";
 

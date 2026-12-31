@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { type Kept, pluginConfigure, pluginKept, pluginTurnOn } from "../api/pluginKeeping";
 import { t } from "../locales";
 import { reopened } from "./health";
-import { lackedBy, stoppedNow, troubleOf, turnedOffNow, turnOnWord } from "./keeping";
+import { lackedBy, stoppedNow, troubleOf, turnedOffNow, turnOnWord } from "./kept/keeping";
 
 // A wait this short is over before it is worth a word.
 export const QUIET_WAIT_MS = 300;

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Asked, Card, Kept, Row } from "../api/pluginKeeping";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { adopt, fill, t } from "../locales";
-import { refusedAs, riskSaid } from "../plugins/keeping";
+import { refusedAs, riskSaid } from "../plugins/kept/keeping";
 import PluginWindow from "../plugins/PluginWindow";
 import { asksSure } from "../sure";
 

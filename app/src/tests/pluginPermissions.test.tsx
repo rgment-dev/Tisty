@@ -20,8 +20,8 @@ vi.mock("../api/events", () => ({ onTold: async () => () => undefined }));
 
 import { openFilesSettings, pluginFoldersKept, pluginKnock, pluginStanding } from "../api/plugins";
 import { fill, t } from "../locales";
-import { canOf } from "../plugins/keeping";
 import { handOf } from "../plugins/kept/gesture";
+import { canOf } from "../plugins/kept/keeping";
 import { follows, forgetLacking, lookAgain, onChange, tellsLacking } from "../plugins/kept/lacking";
 import { setOpen } from "../plugins/kept/opened";
 import PluginWrote from "../plugins/PluginWrote";

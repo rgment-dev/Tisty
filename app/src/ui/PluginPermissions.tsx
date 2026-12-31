@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Asked, Places, Row } from "../api/pluginKeeping";
 import { t } from "../locales";
-import { allowing, canSaid, leavingBy, mustPick, warningFor } from "../plugins/keeping";
+import { allowing, canSaid, leavingBy, mustPick, warningFor } from "../plugins/kept/keeping";
 import Modal from "./Modal";
 import PluginAsked, { PluginMayLeave, PluginWarned } from "./PluginAsked";
 import PluginTerms from "./PluginTerms";

@@ -1,4 +1,4 @@
-import { docAimed } from "../markdown";
+import { docAimed } from "../../markdown";
 
 type Aim = NonNullable<ReturnType<typeof docAimed>> & {
   readonly from: string;

@@ -60,7 +60,7 @@ import {
   turnOnWord,
   warningFor,
   withdrawnNow,
-} from "./keeping";
+} from "./kept/keeping";
 import { spokenAs } from "./kept/offered";
 
 interface Note {

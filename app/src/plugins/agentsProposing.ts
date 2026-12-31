@@ -18,8 +18,8 @@ import {
 import { called } from "./kept/called";
 import { type Hand, handless } from "./kept/gesture";
 import type { Methods, Waiting } from "./kept/method";
+import { saidEnough, saidNo, saidNoTo, saidYes } from "./kept/noes";
 import { leaveShort } from "./leftShort";
-import { saidEnough, saidNo, saidNoTo, saidYes } from "./noes";
 
 export const AGENTS_WRITES = [
   "agents.setHere",

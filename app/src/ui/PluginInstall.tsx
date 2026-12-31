@@ -23,7 +23,7 @@ import {
   taken,
   troubleOf,
   warningFor,
-} from "../plugins/keeping";
+} from "../plugins/kept/keeping";
 import { updated } from "../plugins/updating";
 import Glyph from "./Glyph";
 import Modal from "./Modal";
