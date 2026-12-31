@@ -6,6 +6,7 @@ pub(super) mod folders;
 pub(super) mod hitching;
 pub(super) mod layer_refs;
 pub(super) mod lists;
+pub(super) mod masked;
 pub(super) mod mistaken;
 pub(super) mod parting;
 pub(super) mod placing;
