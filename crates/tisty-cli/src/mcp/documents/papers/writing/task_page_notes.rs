@@ -1,0 +1,46 @@
+use serde_json::{Value, json};
+
+use super::super::super::super::jsonrpc::told;
+use super::super::super::super::{Refused, hitch, opened, page_task, task_notes};
+use super::replacing::over_again;
+use tisty_core::Paths;
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::docs;
+
+pub(super) fn notes_put_back(
+    paths: &Paths,
+    which: &str,
+    slot: &docs::NotesBefore,
+    now: &str,
+    body: &str,
+) -> Result<Value, Refused> {
+    let (state, mut store) = opened(paths)?;
+    let task = page_task(&state, which)
+        .map_or_else(|| format!("[{which}]"), |one| format!("{:?}", one.title));
+    let print = attach::printed(now.as_bytes());
+    let said = over_again(
+        paths,
+        &json!({ "print": print }),
+        &state,
+        &mut store,
+        which,
+        body,
+    )?;
+    let back = docs::NotesBefore {
+        before: slot.after.clone(),
+        after: slot.before.clone(),
+        undone: !slot.undone,
+    };
+    docs::keep_notes_before(paths.data(), which, &back).map_err(hitch)?;
+    task_notes::left_as_assistants(paths, which, now, body);
+    let mut kept = said["structuredContent"].clone();
+    kept["notes_put_back"] = json!(true);
+    Ok(told(
+        format!(
+            "Swapped the assistant's notes on {task}'s page back to what the digest wrote over; \
+             the notes added after it, its steps, ticks and the person's words stay as they are. \
+             Calling this again swaps the digest back in."
+        ),
+        kept,
+    ))
+}
