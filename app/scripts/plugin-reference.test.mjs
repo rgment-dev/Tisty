@@ -187,6 +187,31 @@ test("what waits for a later version is left out until that version, then told a
   assert.deepEqual([waitsFor(words, "1.0.0"), waitsFor(words, "1.2.0"), waitsFor(words, "1.10.0")], [true, true, false]);
 });
 
+test("a text that changes is told as today until its version, then as the later one", () => {
+  const changing = (since, said) => ({ said: "Today.", later: { since, said } });
+  const words = { calls: { "a.old": { does: changing("1.1.0", "Later."), notes: [changing("1.1.0", "Then.")] } } };
+  assert.deepEqual(wordsAsOf(words, "1.0.0"), { calls: { "a.old": { does: "Today.", notes: ["Today."] } } });
+  assert.deepEqual(wordsAsOf(words, "1.1.0"), { calls: { "a.old": { does: "Later.", notes: ["Then."] } } });
+  assert.deepEqual([waitsFor(words, "1.0.0"), waitsFor(words, "1.1.0")], [true, false]);
+  const added = { since: "1.1.0", said: "New.", later: { since: "1.2.0", said: "Newer." } };
+  assert.deepEqual(["1.0.0", "1.1.0", "1.2.0"].map((version) => wordsAsOf({ is: added }, version).is), [undefined, "New.", "Newer."]);
+  assert.throws(() => wordsAsOf(changing("1.1.0"), "1.0.0"), /what "Today\." becomes later needs its since and its said/);
+  assert.throws(() => wordsAsOf(changing(undefined, "Later."), "1.1.0"), /needs its since and its said/);
+  for (const later of ["Later.", null]) assert.throws(() => wordsAsOf({ notes: [{ said: "Today.", later }] }, "1.1.0"), /needs its since and its said/);
+  assert.throws(() => wordsAsOf({ since: "1.1.0", said: "New.", later: {} }, "1.0.0"), /needs its since and its said/);
+});
+
+test("a call with no wait in the rules is told as its words say, and only that one may", () => {
+  const unbounded = structuredClone(rules);
+  delete unbounded.calls["docs.get"].limits.timeoutMs;
+  const words = wordsFor();
+  words.calls["docs.get"].waits = "Ten minutes, unless the person is asked.";
+  assert.deepEqual(amissIn(api, unbounded, words), []);
+  const [, card] = referenceOf({ ...sources, rules: unbounded, words, code: "en" }).pages.get("api-documents").split("\n## docs.get\n");
+  assert.match(card.split("\n## ")[0], /\| Response time \| Ten minutes, unless the person is asked\. \|/);
+  assert.deepEqual(amissIn(api, rules, words), ["docs.get says how long it waits, which rules.json already does"]);
+});
+
 test("what waits for the next API says what that one declares", { skip: !Object.values(written).some((words) => waitsFor(words, rules.api)) && "nothing waits" }, () => {
   const folder = mkdtempSync(join(tmpdir(), "tisty-reference-next-"));
   try {
