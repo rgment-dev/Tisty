@@ -349,3 +349,186 @@ fn a_file_changed_after_the_cut_is_told_again_while_the_book_cannot_forget_it() 
     std::fs::remove_file(&book).unwrap();
     assert_eq!(mended(&desk.home, HERE).left.len(), 1);
 }
+
+fn unmarked(_: &Path) -> Option<String> {
+    None
+}
+
+/// The same folders with other numbers for their disks, as some systems give after a restart.
+fn renumbered(at: &Path) -> Option<String> {
+    told_apart(at).map(|mark| format!("f{mark}"))
+}
+
+/// A folder with a `.disk` in it is where another disk begins.
+fn disks(at: &Path) -> Option<String> {
+    let inner = at.ancestors().any(|up| up.join(".disk").exists());
+    let mark = told_apart(at)?;
+    let (_, index) = mark.split_once(':')?;
+    Some(format!("{}:{index}", if inner { 2 } else { 1 }))
+}
+
+/// Its disk goes, and leaves the folder it was mounted on.
+fn unmounted(folder: &Path) -> PathBuf {
+    let away = folder.with_file_name("away");
+    std::fs::rename(folder, &away).unwrap();
+    std::fs::create_dir(folder).unwrap();
+    away
+}
+
+fn mounted(away: &Path, folder: &Path) {
+    std::fs::remove_dir(folder).unwrap();
+    std::fs::rename(away, folder).unwrap();
+}
+
+fn before_step(n: usize, what: impl FnOnce() + 'static) {
+    crate::cache::step_in("mirror batch", move || match n {
+        0 => what(),
+        _ => before_step(n - 1, what),
+    });
+}
+
+fn empty(folder: &Path) -> bool {
+    std::fs::read_dir(folder).unwrap().next().is_none()
+}
+
+#[test]
+fn an_empty_folder_a_disk_left_during_the_call_takes_nothing_back() {
+    for marks in [told_apart as Marks, unmarked] {
+        let desk = desk();
+        let root = desk.root.clone();
+        before_step(1, move || drop(unmounted(&root)));
+        let [a, b, c] = desk.steps();
+        let stopped = land_by(&desk.home, &[c, b, a], &|_| Ok(()), marks).unwrap_err();
+        assert!(stopped.left);
+        assert!(empty(&desk.root));
+        let told = mended_by(&desk.home, HERE, marks);
+        assert!(told.stuck.is_some() && told.left.is_empty());
+        assert!(empty(&desk.root) && desk.turns() == 1);
+        mounted(&desk.root.with_file_name("away"), &desk.root);
+        assert_eq!(mended_by(&desk.home, HERE, marks), Mended::default());
+        assert_eq!((desk.says(), desk.turns()), (before(), 0));
+    }
+}
+
+/// Another mark each time it is asked, as a cloud drive may give.
+fn unsteady(at: &Path) -> Option<String> {
+    static ASKED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    let n = ASKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    at.exists().then(|| format!("1:{n:x}"))
+}
+
+#[test]
+fn a_folder_that_changes_its_mark_and_keeps_its_files_is_still_the_same() {
+    let desk = desk();
+    land_by(&desk.home, &desk.steps(), &|_| Ok(()), unsteady).unwrap();
+    assert_eq!((desk.says(), desk.turns()), (after(), 0));
+
+    let desk = self::desk();
+    let [_, b, c] = desk.steps();
+    let no = |n| if n == 1 { Err(Fault::Changed) } else { Ok(()) };
+    let stopped = land_by(&desk.home, &[c, b], &no, unsteady).unwrap_err();
+    assert!(!stopped.left);
+    assert_eq!((desk.says(), desk.turns()), (before(), 0));
+}
+
+#[test]
+fn a_new_file_is_never_made_in_the_empty_folder_a_disk_left() {
+    let desk = desk();
+    let root = desk.root.clone();
+    before_step(0, move || drop(unmounted(&root)));
+    let [a, ..] = desk.steps();
+    let stopped = land(&desk.home, &[a]).unwrap_err();
+    assert!(!stopped.left && empty(&desk.root));
+}
+
+#[test]
+fn an_empty_folder_a_disk_left_before_a_restart_takes_nothing_back() {
+    for marks in [told_apart as Marks, renumbered, unmarked] {
+        let desk = desk();
+        agreed(&desk, "b.md", "old b");
+        desk.cut_at(3);
+        let away = unmounted(&desk.root);
+        let told = mended_by(&desk.home, HERE, marks);
+        assert!(told.stuck.is_some() && told.left.is_empty());
+        assert_eq!(told.waits, desk.steps().map(|one| one.at));
+        assert!(empty(&desk.root) && desk.turns() == 1);
+        mounted(&away, &desk.root);
+        assert_eq!(mended_by(&desk.home, HERE, marks), Mended::default());
+        assert_eq!((desk.says(), desk.turns()), (before(), 0));
+    }
+}
+
+/// The only files of the folder, all of them taken.
+fn all_taken(desk: &Desk) -> [Step; 2] {
+    [("b.md", "old b"), ("c.md", "old c")].map(|(one, was)| desk.step(one, Some(was), None))
+}
+
+#[test]
+fn a_folder_emptied_by_the_turn_itself_has_its_files_back() {
+    let desk = desk();
+    let [b, c] = all_taken(&desk);
+    let last = |n| if n == 2 { Err(Fault::Changed) } else { Ok(()) };
+    let steps = [b.clone(), c.clone(), desk.step("z.md", None, Some("z"))];
+    let stopped = land_while(&desk.home, &steps, &last).unwrap_err();
+    assert!(!stopped.left);
+    assert_eq!((desk.says(), desk.turns()), (before(), 0));
+
+    cut_at(2, &desk.home, &[b, c]);
+    assert!(empty(&desk.root));
+    assert_eq!(mended(&desk.home, HERE), Mended::default());
+    assert_eq!((desk.says(), desk.turns()), (before(), 0));
+}
+
+#[test]
+fn an_empty_folder_nobody_can_tell_apart_waits_until_something_known_is_in_it() {
+    let desk = desk();
+    agreed(&desk, "d.md", "old d");
+    let taken = all_taken(&desk);
+    cut_at(2, &desk.home, &taken);
+    let told = mended_by(&desk.home, HERE, renumbered);
+    assert_eq!(told.waits, taken.map(|one| one.at));
+    assert!(empty(&desk.root) && desk.turns() == 1);
+    std::fs::write(desk.root.join("d.md"), "old d").unwrap();
+    assert_eq!(mended_by(&desk.home, HERE, renumbered), Mended::default());
+    assert_eq!((desk.says(), desk.turns()), (before(), 0));
+}
+
+#[test]
+fn a_file_made_in_the_empty_folder_a_disk_left_does_not_bring_the_others_there() {
+    let desk = desk();
+    let root = desk.root.clone();
+    before_step(1, move || drop(unmounted(&root)));
+    let [a, b, c] = desk.steps();
+    let stopped = land_by(&desk.home, &[c, a, b], &|_| Ok(()), unmarked).unwrap_err();
+    assert!(stopped.left);
+    assert_eq!(desk.says(), [None, None, None]);
+    std::fs::remove_dir(desk.root.join("new")).unwrap();
+    mounted(&desk.root.with_file_name("away"), &desk.root);
+    assert_eq!(mended_by(&desk.home, HERE, unmarked), Mended::default());
+    assert_eq!((desk.says(), desk.turns()), (before(), 0));
+}
+
+#[test]
+fn a_disk_mounted_further_in_is_waited_for_though_the_rest_of_the_folder_is_here() {
+    let desk = desk();
+    let inner = desk.root.join("deep/inner");
+    std::fs::create_dir_all(&inner).unwrap();
+    std::fs::write(inner.join(".disk"), "").unwrap();
+    std::fs::write(inner.join("x.md"), "old x").unwrap();
+    let x = desk.step("deep/inner/x.md", Some("old x"), None);
+    let [_, b, c] = desk.steps();
+    let at = inner.clone();
+    before_step(2, move || drop(unmounted(&at)));
+    let no = |n| if n == 2 { Err(Fault::Changed) } else { Ok(()) };
+    let stopped = land_by(&desk.home, &[x.clone(), b, c], &no, disks).unwrap_err();
+    assert!(stopped.left && empty(&inner));
+    assert_eq!(desk.says(), before());
+    assert_eq!(
+        mended_by(&desk.home, HERE, disks).waits,
+        std::slice::from_ref(&x.at)
+    );
+    assert!(empty(&inner));
+    mounted(&inner.with_file_name("away"), &inner);
+    assert_eq!(mended_by(&desk.home, HERE, disks), Mended::default());
+    assert_eq!(std::fs::read_to_string(&x.at).unwrap(), "old x");
+}
