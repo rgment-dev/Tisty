@@ -233,14 +233,22 @@
       "notes": [
         "Returns up to 500 tasks per page, from oldest to newest.",
         "Dropped or hidden tasks are not included.",
-        "If the list given does not exist or the plugin has no access to it, the result is empty and the call is not refused."
+        "If the list given does not exist or the plugin has no access to it, the result is empty and the call is not refused.",
+        {
+          "since": "1.1.0",
+          "said": "With `every`, a filter that names a task the plugin cannot reach gives no tasks, and the call is also refused with `invalid` if the status is said twice or `every` asks for something Tisty cannot look for."
+        }
       ],
       "params": {
         "after": "Value of `next` from the previous page. If omitted, the first page is returned.",
         "from": "First day of the period in which the tasks were completed, inclusive, such as `2026-12-21`. Requires `status` set to `closed`.",
         "list": "Id of a list, to get only its tasks.",
         "status": "Status of the tasks. If omitted, open tasks are returned.",
-        "to": "Last day of the period in which the tasks were completed, inclusive, such as `2026-12-21`. Requires `status` set to `closed`."
+        "to": "Last day of the period in which the tasks were completed, inclusive, such as `2026-12-21`. Requires `status` set to `closed`.",
+        "every": {
+          "since": "1.1.0",
+          "said": "Only the tasks that meet this filter. It can say the status in place of `status`, never both."
+        }
       },
       "errors": {
         "denied": "The plugin does not have the permission `tasks.read`.",
@@ -279,7 +287,15 @@
         "If the plugin's permission is limited to one list, `list` is required. Tasks cannot be created in an archived list.",
         "If a task with the same `source` already exists, open or completed, Tisty returns that one and does not create another. If the person deleted or dropped it, it is not created again either.",
         "The `source` address stays in the task, where the person can see it. Tisty only removes its tracking parameters. Do not send addresses with keys or single-use links: if Tisty recognises a password or a key, it refuses the call.",
-        "If two computers create a task with the same `source` before syncing, one or both may remain. When the call is repeated, Tisty returns one that remains."
+        "If two computers create a task with the same `source` before syncing, one or both may remain. When the call is repeated, Tisty returns one that remains.",
+        {
+          "since": "1.1.0",
+          "said": "`reminders` also needs `notices.show`. Without it, the call is refused with `denied` and nothing is written."
+        },
+        {
+          "since": "1.1.0",
+          "said": "A reminder with no time, or a tag that is not a word, is refused with `invalid`."
+        }
       ],
       "params": {
         "title": "Title of the task, on one line. Up to 500 characters.",
@@ -287,7 +303,19 @@
         "deadline": "Deadline, in the same format.",
         "list": "Id of the list. If omitted, the task is in no list.",
         "source": "`https://` address the task comes from. Each address creates a single task.",
-        "steps": "Initial steps. Up to 50, of up to 500 characters each."
+        "steps": "Initial steps. Up to 50, of up to 500 characters each.",
+        "priority": {
+          "since": "1.1.0",
+          "said": "Priority. If omitted, the task has none."
+        },
+        "tags": {
+          "since": "1.1.0",
+          "said": "Tags of the task, without `#`."
+        },
+        "reminders": {
+          "since": "1.1.0",
+          "said": "When the task should ring, up to 10, each with its time, in the person's local time."
+        }
       },
       "errors": {
         "denied": "The plugin does not have the permission `tasks.write`.",
@@ -357,7 +385,11 @@
       ],
       "params": {
         "query": "Words to search for. The task must contain all of them. A \"phrase in quotes\" is matched whole. Up to 200 characters. If blank, there are no results.",
-        "limit": "Maximum number of results, from 1 to 50. If omitted, it is 20."
+        "limit": "Maximum number of results, from 1 to 50. If omitted, it is 20.",
+        "every": {
+          "since": "1.1.0",
+          "said": "Only the tasks that meet this filter."
+        }
       },
       "errors": {
         "denied": "The plugin does not have the permission `tasks.read`.",
@@ -451,6 +483,56 @@
         "invalid": "An item is repeated, the number exceeds 9,999, the change is not allowed for that item, `countLabel` does not fit on one line, or the button of a block's window is changed from another page.",
         "missing": "The manifest does not declare that item.",
         "busy": "The plugin made the call more than 20 times in 10 seconds."
+      }
+    },
+    "tasks.update": {
+      "since": "1.1.0",
+      "does": "Changes a task: its title, list, days, priority, reminders, tags and steps.",
+      "notes": [
+        "What is omitted stays as it was.",
+        "The person is told and can undo the change, unless they made it with a click right before.",
+        "A reminder the task did not have also needs `notices.show`. Without it, the call is refused and nothing is written."
+      ],
+      "params": {
+        "id": "Id of the task, as returned by `tasks.list`.",
+        "title": "New title. The reminders the task has ring with this name.",
+        "list": "Id of the list it goes in, or `null` for none.",
+        "day": "Planned day, such as `2026-12-21` or `2026-12-21T09:30`, or `null` for none.",
+        "deadline": "Deadline, in the same format, or `null` for none.",
+        "priority": "Priority, or `null` for none.",
+        "reminders": "When the task should ring, up to 10, each with its time, in the person's local time. They replace the ones it had.",
+        "addTags": "Tags to add, without `#`.",
+        "removeTags": "Tags to remove, without `#`.",
+        "steps": "Steps to add, change or remove. The others stay."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `tasks.change`, or `notices.show` for a reminder the task did not have.",
+        "invalid": "A parameter is missing, unknown or not well formed.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "locked": "The task is completed.",
+        "unfit": "An agent said it is done and the person has not answered, or the step to remove holds notes, records or a page.",
+        "behind": "Another computer may have something newer, or it has not been downloaded from it yet.",
+        "busy": "Someone else was writing there, and still was after Tisty waited."
+      }
+    },
+    "tasks.close": {
+      "since": "1.1.0",
+      "does": "Completes a task, or opens it again.",
+      "notes": [
+        "A task that repeats moves on to its next day, and `things` brings that one too.",
+        "The person is told and can undo the change, unless they made it with a click right before."
+      ],
+      "params": {
+        "id": "Id of the task, as returned by `tasks.list`.",
+        "reopen": "With `true`, opens the task again. If omitted, it is completed."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `tasks.close`.",
+        "invalid": "A parameter is missing, unknown or not well formed.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "unfit": "It waits for the person: an agent said it is done or asked to open it again, parts of it are open, or it repeats and a later turn already exists.",
+        "behind": "Another computer may have something newer, or it has not been downloaded from it yet.",
+        "busy": "Someone else was writing there, and still was after Tisty waited."
       }
     }
   },
@@ -783,7 +865,11 @@
         "from": "First day of the period in which the tasks were completed, inclusive, such as `2026-12-21`. Requires `status` set to `closed`.",
         "list": "Id of a list, to get only its tasks.",
         "status": "Status of the tasks. If omitted, open tasks are returned.",
-        "to": "Last day of the period in which the tasks were completed, inclusive, such as `2026-12-21`. Requires `status` set to `closed`."
+        "to": "Last day of the period in which the tasks were completed, inclusive, such as `2026-12-21`. Requires `status` set to `closed`.",
+        "every": {
+          "since": "1.1.0",
+          "said": "Only the tasks that meet this filter. It can say the status in place of `status`, never both."
+        }
       }
     },
     "TaskRead": {
@@ -803,7 +889,15 @@
         "priority": "Priority, or `null` if it has none.",
         "steps": "Steps of the task, in order.",
         "tags": "Tags of the task, without `#`.",
-        "title": "Title of the task."
+        "title": "Title of the task.",
+        "references": {
+          "since": "1.1.0",
+          "said": "What helps to understand the task: pages, tickets, commits, and the tasks and documents the plugin can read. A session of an assistant, a folder or file of a computer and an address with a key in it are never included."
+        },
+        "reminders": {
+          "since": "1.1.0",
+          "said": "When the task should ring, soonest first, written like `day`."
+        }
       }
     },
     "StepCard": {
@@ -854,7 +948,19 @@
         "list": "Id of the list. If omitted, the task is in no list.",
         "source": "`https://` address the task comes from. Each address creates a single task.",
         "steps": "Initial steps. Up to 50, of up to 500 characters each.",
-        "title": "Title of the task, on one line. Up to 500 characters."
+        "title": "Title of the task, on one line. Up to 500 characters.",
+        "priority": {
+          "since": "1.1.0",
+          "said": "Priority. If omitted, the task has none."
+        },
+        "tags": {
+          "since": "1.1.0",
+          "said": "Tags of the task, without `#`."
+        },
+        "reminders": {
+          "since": "1.1.0",
+          "said": "When the task should ring, up to 10, each with its time, in the person's local time."
+        }
       }
     },
     "NoteWritten": {
@@ -926,7 +1032,11 @@
         "title": "Title of the record.",
         "url": "Web address, or `null` if it has none.",
         "via": "Name of the agent or id of the plugin that wrote it. It is `null` if the person wrote it or if it is not known.",
-        "why": "Reason for the current status, or `null` if none was given."
+        "why": "Reason for the current status, or `null` if none was given.",
+        "type": {
+          "since": "1.1.0",
+          "said": "What the record is, in one word: today `pr`, `issue` or `pending`. Later versions can add others."
+        }
       }
     },
     "RecordKind": {
@@ -983,7 +1093,11 @@
       "is": "Parameters of `tasks.search`.",
       "fields": {
         "limit": "Maximum number of results, from 1 to 50. If omitted, it is 20.",
-        "query": "Words to search for. The task must contain all of them. A \"phrase in quotes\" is matched whole. Up to 200 characters. If blank, there are no results."
+        "query": "Words to search for. The task must contain all of them. A \"phrase in quotes\" is matched whole. Up to 200 characters. If blank, there are no results.",
+        "every": {
+          "since": "1.1.0",
+          "said": "Only the tasks that meet this filter."
+        }
       }
     },
     "UiCopyArgs": {
@@ -1200,6 +1314,93 @@
       "is": "Data a plugin sends when it does not keep the text of a quick capture.",
       "fields": {
         "reason": "Reason, on one line. Up to 200 characters. Only a plugin sends it, in answer to `capture.keep`."
+      }
+    },
+    "TasksUpdateArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `tasks.update`.",
+      "fields": {
+        "id": "Id of the task, as returned by `tasks.list`.",
+        "title": "New title.",
+        "list": "Id of the list it goes in, or `null` for none.",
+        "day": "Planned day, or `null` for none.",
+        "deadline": "Deadline, or `null` for none.",
+        "priority": "Priority, or `null` for none.",
+        "reminders": "When the task should ring. They replace the ones it had.",
+        "addTags": "Tags to add, without `#`.",
+        "removeTags": "Tags to remove, without `#`.",
+        "steps": "Steps to add, change or remove."
+      }
+    },
+    "TasksCloseArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `tasks.close`.",
+      "fields": {
+        "id": "Id of the task, as returned by `tasks.list`.",
+        "reopen": "With `true`, opens the task again."
+      }
+    },
+    "StepChange": {
+      "since": "1.1.0",
+      "is": "One step to add, change or remove.",
+      "fields": {
+        "id": "Id of the step, as returned by `tasks.get`. If omitted, it is a new step and `text` is required.",
+        "text": "What the step says.",
+        "done": "Whether it is ticked.",
+        "remove": "Whether to remove it."
+      }
+    },
+    "TaskFilter": {
+      "since": "1.1.0",
+      "is": "Which tasks: those that meet everything the filter says. An empty list asks for nothing.",
+      "fields": {
+        "status": "Whether they are still to do or done.",
+        "lists": "Ids of lists, up to 20, for the tasks in any of them.",
+        "tags": "Tags the task has, all of them, without `#`.",
+        "priorities": "Any of these priorities.",
+        "day": "The planned day. A task with no day is left out.",
+        "deadline": "The deadline. A task with no deadline is left out.",
+        "owner": "Whose task it is.",
+        "partOf": "Id of a task, for its parts."
+      }
+    },
+    "DaySpan": {
+      "since": "1.1.0",
+      "is": "Some days in a row. With neither end, any day.",
+      "fields": {
+        "from": "The first day.",
+        "to": "The last day, included."
+      }
+    },
+    "TaskReference": {
+      "since": "1.1.0",
+      "is": "Something that helps to understand a task or one of its steps.",
+      "fields": {
+        "id": "Its id.",
+        "kind": "What it points at, such as `pr`, `issue`, `ticket`, `commit`, `branch`, `page`, `web`, `doc` or `task`. Later versions can add others.",
+        "title": "Its title, or `null`.",
+        "target": "Its address, the id of a document or task, the hash of a commit or the name of a branch, or `null`.",
+        "repo": "Repository of a commit or a branch, or `null`.",
+        "step": "Id of the step it is about, or `null` if it is about the whole task."
+      }
+    },
+    "Settled": {
+      "since": "1.1.0",
+      "is": "How a write ended.",
+      "fields": {
+        "answer": "How it ended.",
+        "things": "What it created or changed, once done. Otherwise empty.",
+        "print": "Names what the one item written says now, to send with the next write. It is `null` if there is none, or several.",
+        "review": "Value that `reviews.open` takes to show it while it waits. Otherwise `null`."
+      }
+    },
+    "Outcome": {
+      "since": "1.1.0",
+      "is": "How a write or a question to the person ended. None of these is an error.",
+      "values": {
+        "done": "It is done.",
+        "waiting": "It is kept, and nothing changes until the person decides. `reviews.list` shows it.",
+        "declined": "The person said no."
       }
     }
   }

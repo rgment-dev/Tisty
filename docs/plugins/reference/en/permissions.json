@@ -41,5 +41,13 @@
   "agents.import": "Open the window where the person chooses which files of their agents to bring into Tisty.",
   "agents.sessions": "Know which agents worked on a task.",
   "processes.run": "Run a script on the computer. The person reads it and confirms it each time.",
-  "platform.wsl": "Use the Linux distributions installed in WSL."
+  "platform.wsl": "Use the Linux distributions installed in WSL.",
+  "tasks.change": {
+    "since": "1.1.0",
+    "said": "Change tasks: title, list, days, priority, reminders, tags and steps."
+  },
+  "tasks.close": {
+    "since": "1.1.0",
+    "said": "Complete tasks and open them again."
+  }
 }
