@@ -4,7 +4,7 @@
       "since": "1.1.0",
       "does": "Graba sonido o toma una foto y la guarda como archivo dentro de Tisty.",
       "notes": [
-        "Graba una ventana de Tisty. Dice quién lo pide, muestra un aviso mientras graba y la persona detiene la grabación cuando quiere.",
+        "Tisty graba en una ventana propia. Dice quién lo pide, muestra un aviso mientras graba y la persona detiene la grabación cuando quiere.",
         "El plugin se entera del archivo solo cuando la persona lo acepta. Llega en `things`, como `attached`. Si no lo acepta, `answer` es `declined`.",
         "Cerrar la página que lo pidió termina la grabación. Cuando la persona acepta, el archivo queda en Tisty aunque esa página se cierre antes de recibir la respuesta.",
         "Nada usa el archivo hasta que el plugin lo ponga en un documento o en una tarea.",

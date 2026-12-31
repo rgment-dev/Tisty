@@ -19,7 +19,7 @@
         "denied": "Falta el permiso, o la persona no hizo clic ni presionó una tecla justo antes.",
         "full": "El plugin llegó al límite de lo que puede guardar o hacer en un rato.",
         "invalid": "Falta un parámetro, no existe o está mal formado.",
-        "unfit": "No es una dirección a la que Tisty se conecte, o es del propio Tisty."
+        "unfit": "No es una dirección a la que Tisty se conecte."
       }
     },
     "network.signIn": {

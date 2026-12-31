@@ -19,7 +19,7 @@
         "denied": "The permission is missing, or the person did not click or press a key right before.",
         "full": "The plugin reached the limit of what it can keep or do in a while.",
         "invalid": "A parameter is missing, unknown or not well formed.",
-        "unfit": "It is not an address Tisty connects to, or it is Tisty's own."
+        "unfit": "It is not an address Tisty connects to."
       }
     },
     "network.signIn": {
