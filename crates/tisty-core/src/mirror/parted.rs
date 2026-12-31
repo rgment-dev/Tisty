@@ -6,7 +6,7 @@ use std::path::Path;
 
 use super::book::{Bare, Begun, Parted, one_name, text_of};
 use super::form::blank;
-use super::round::{Meant, Round, Unnoted, away, covered, said, went};
+use super::round::{LetsGo, Meant, Round, Unnoted, away, covered, said, went};
 use super::{Act, Book, Case, Desk, Drift, Finish, Row, Thing, Why, decide};
 use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
 use crate::pieces::{Against, Found, Kind, Left, Piece, Refused, Says, Unfit, wordless};
@@ -367,6 +367,7 @@ pub(super) fn leaves(
     book: &mut Book,
     root: &Path,
     row: &Row,
+    lets: LetsGo<'_>,
 ) -> Result<Option<String>, Why> {
     let key = row.spot().key();
     let Some(row) = book.row(row.spot()).cloned() else {
@@ -376,6 +377,7 @@ pub(super) fn leaves(
         Taking::Nothing => book.gone(&key),
         Taking::Handed(heir) => book.handed(&key, &heir),
         Taking::Out { now, .. } => {
+            lets(&row)?;
             ahead.0.insert(path_key(&row.at), now.into_bytes());
             book.gone(&key);
             return Ok(Some(row.file));
@@ -385,7 +387,13 @@ pub(super) fn leaves(
 }
 
 /// Takes the piece out of its file, which keeps all the rest, and forgets it. Whether there was one to take.
-pub(super) fn take_away(home: &Path, book: &mut Book, root: &Path, row: &Row) -> Result<bool, Why> {
+pub(super) fn take_away(
+    home: &Path,
+    book: &mut Book,
+    root: &Path,
+    row: &Row,
+    lets: LetsGo<'_>,
+) -> Result<bool, Why> {
     let (file, key) = (row.at.as_path(), row.spot().key());
     // Another piece of the file may have left it something to undo since.
     let Some(row) = book.row(row.spot()).cloned() else {
@@ -401,7 +409,10 @@ pub(super) fn take_away(home: &Path, book: &mut Book, root: &Path, row: &Row) ->
             book.handed(&key, &heir);
             return Ok(false);
         }
-        Taking::Out { was, now } => (was, now),
+        Taking::Out { was, now } => {
+            lets(&row)?;
+            (was, now)
+        }
     };
     let print = printed(text.as_bytes());
     let ours = |row: &Row| left_of(row).is_some_and(|left| left.made.is_some());

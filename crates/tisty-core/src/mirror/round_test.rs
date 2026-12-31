@@ -646,7 +646,9 @@ fn a_file_the_disk_has_under_two_names_is_put_back_whichever_it_was() {
         part: None,
     };
     book.agree(&room.home, row, "two\n").unwrap();
-    let took = take_away(&room.home, &mut book, &room.root, &two, &[&one, &two]);
+    let row = book.row(&two).cloned().unwrap();
+    let now = [one.as_path(), two.as_path()];
+    let took = take_away(&room.home, &mut book, &room.root, &row, &now, &|_| Ok(()));
     assert_eq!(took, Ok(true));
     assert_eq!(room.says("two.txt").unwrap(), "two\n");
     assert_eq!(room.says("one.md").unwrap(), "one\n");
@@ -1418,11 +1420,11 @@ fn a_disk_that_goes_away_while_files_are_let_go_keeps_those_left_known() {
         panic!("both files are let go");
     };
     let mut went = BTreeSet::new();
-    let told = first.taken(&room.home, &mut book, &mut went).unwrap();
+    let told = first.taken(&room.home, &mut book, &mut went, ANY).unwrap();
     assert_eq!(told.act, Act::Leave);
     std::fs::rename(&room.root, room.root.with_file_name("away")).unwrap();
     std::fs::create_dir_all(&room.root).unwrap();
-    let told = second.taken(&room.home, &mut book, &mut went).unwrap();
+    let told = second.taken(&room.home, &mut book, &mut went, ANY).unwrap();
     assert_eq!(told.act, Act::Wait(Why::NoPlace));
     assert!(book.row(&second.row.at).is_some() && book.row(&first.row.at).is_none());
 }

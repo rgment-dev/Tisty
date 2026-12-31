@@ -200,7 +200,7 @@ impl Room {
             .collect();
         let told = rows
             .iter()
-            .map(|row| take_away(&self.home, &mut book, &self.root, row))
+            .map(|row| take_away(&self.home, &mut book, &self.root, row, &|_| Ok(())))
             .collect();
         if book != was {
             book.settle(&self.home, &was).unwrap();

@@ -411,11 +411,11 @@ export interface TistyMethods
    */
   "mirror.pause": { args: MirrorPauseArgs; value: Settled };
   /**
-   * Undoes a mirror, or takes away the files of one thing. They go only if the person agrees. What
-   * it kept in Tisty stays, and so does a file somebody changed since Tisty wrote it. With of or
-   * place, the mirror goes on for all the rest, and mirror.pause brings back what was let go.
-   * Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or
-   * `mirror.runnable` (critical). Since 1.1.
+   * Undoes a mirror, or takes away the files of one thing or of one place, only if the person
+   * agrees. What it kept in Tisty stays, and so does a file somebody changed since Tisty wrote it.
+   * With of or place, the mirror goes on for all the rest, and mirror.pause brings back what was
+   * let go. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical)
+   * or `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.drop": { args: MirrorDropArgs; value: Settled };
   /**

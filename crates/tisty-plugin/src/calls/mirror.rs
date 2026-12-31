@@ -40,7 +40,7 @@ pub const FAMILY: Family = Family {
         reads("mirror.list", ANY).may(&[DOCS, FILES]).ready(),
         writes("mirror.run", ANY).ready(),
         writes("mirror.pause", ANY).ready(),
-        asks("mirror.drop", ANY),
+        asks("mirror.drop", ANY).ready(),
         hears("mirror.shape", ANY),
     ],
 };

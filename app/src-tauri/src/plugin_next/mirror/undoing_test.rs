@@ -299,13 +299,27 @@ fn a_piece_is_shown_as_one_and_still_says_that_a_program_obeys_its_file() {
     let uses = &["out", "in", "obeyed"];
     desk.room.gives("notes", &at, uses);
     std::fs::write(at.join("Notes.md"), "# Mine\n\nkept\n").unwrap();
-    let mut union = of_docs(&desk.room, &[&desk.docs[0]], "Notes.md", (true, false));
-    union["to"][0]["part"] = json!({ "kind": "section", "at": "Trip" });
+    let doc = desk.room.writes("By train.\n");
+    let mut union = of_docs(&desk.room, &[&doc], "Notes.md", (true, false));
+    union["to"][0]["part"] = json!({ "kind": "section", "at": "Plan" });
     desk.room.keeps(&record, union);
     desk.room.rounds(&record);
     let shown = desk.asks(&record, json!({ "mirror": "notes", "remove": true }));
     let shown = shown.unwrap();
-    let piece = shown.some.iter().find(|one| one.part.is_some()).unwrap();
+    let piece = shown.some.iter().find(|one| one.part.is_some());
+    let piece = piece.unwrap();
     assert_eq!((shown.pieces, piece.stays.as_deref()), (1, None));
     assert_eq!(piece.taken, Some(PlaceUse::Obeyed));
+}
+
+#[test]
+fn one_whose_file_is_already_gone_keeps_nothing_from_being_undone() {
+    let record = holding(EVERY);
+    let desk = Desk::new(&record, &["Trip", "Plan"]);
+    std::fs::remove_file(desk.at.join("Plan.md")).unwrap();
+    let shown = desk.asks(&record, json!({ "mirror": "notes", "remove": true }));
+    let shown = shown.unwrap();
+    assert_eq!((shown.goes, shown.some.len()), (1, 1));
+    desk.agrees(&record).unwrap();
+    assert!(!desk.is_set() && desk.there() == [false, false]);
 }

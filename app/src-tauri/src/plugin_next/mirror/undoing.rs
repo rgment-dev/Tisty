@@ -2,15 +2,14 @@
 //! shown to the person, and nothing moves unless they say yes to that very thing.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde::Serialize;
 use tauri::Manager;
 use tisty_core::api::syncing::mirror::{
-    Act, Pause, Row, Stood, Unread, Ways, Why, foresee_let_go, let_go, named as mirror_of, signed,
-    unsigned,
+    Act, Pause, Row, Stood, Unread, Ways, Why, foresee_let_go, let_go, signed, unsigned,
 };
 use tisty_core::event::Whose;
 use tisty_core::model::DocId;
@@ -116,7 +115,7 @@ pub struct Shown {
     pub of: Option<Titled>,
     pub docs: usize,
     pub places: Vec<ShownPlace>,
-    /// How many files go, and how many pieces of files that stay.
+    /// How many files go, and how many pieces. A file with nothing else in it goes with its piece.
     pub goes: usize,
     pub pieces: usize,
     pub some: Vec<ShownFile>,
@@ -422,7 +421,6 @@ fn undone(
     crate::plugin_bridge::caught_up(session).map_err(|_| Refusal::of("unwritable"))?;
     let looked = Looked::of(session);
     let (record, what) = (&asked.record, &asked.what);
-    let failed = |_| Refusal::of("unwritable");
     let gone = over(looks, |on| {
         let plan = planned(&looked, on, record, what);
         if !plan.is_ok_and(|plan| plan == asked.plan) {
@@ -434,10 +432,10 @@ fn undone(
         }
         taken(&looked, on, asked)
     });
-    gone.map_err(failed)??;
+    gone.map_err(|_| Refusal::of("unwritable"))??;
     // The files go first, with the mirror paused: cut in between, nothing writes them again.
     if what.is_whole() {
-        super::dropping::drop(session, record, &what.key).map_err(failed)?;
+        super::dropping::drop(session, record, &what.key).map_err(|_| Refusal::of("unwritable"))?;
     }
     Ok(super::settled(Outcome::Done))
 }

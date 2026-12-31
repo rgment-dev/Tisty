@@ -127,7 +127,7 @@ it("tells the plugin that something changed while the person looked", async () =
   await refused;
 });
 
-it("says that a file stays when only a piece of it goes", async () => {
+it("says that only a piece of a file goes, and what comes of the file", async () => {
   const at = "C:/away/notes/settings.json";
   const one = { title: "Trip", at, part: "theme.dark", stays: null, taken: null };
   call.mockResolvedValue(shown({ removes: true, pieces: 1, some: [one] }));

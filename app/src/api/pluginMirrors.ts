@@ -109,7 +109,7 @@ export interface MirrorUndone {
   readonly places: readonly MirrorGone[];
   /** How many files go. */
   readonly goes: number;
-  /** How many pieces go, of files that stay. */
+  /** How many pieces go. A file with nothing else in it goes too. */
   readonly pieces: number;
   /** Every file that goes, and then those that stay. */
   readonly some: readonly MirrorUndoneFile[];
