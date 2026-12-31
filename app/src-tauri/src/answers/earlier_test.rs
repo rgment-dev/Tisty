@@ -575,14 +575,16 @@ fn a_version_only_a_name_keeps_is_listed_in_its_place_with_who_named_it() {
         [print(DOS), print(UNO)]
     );
 
+    let earliest = hours_ago(60).to_string();
     asked_by(&session, &doc, SCRIBE, Some("signed"), OFF_CUT);
+    let latest = hours_ago(60).to_string();
     let said = shelf(&session, &doc).unwrap();
 
     assert_eq!(prints_of(&said), [print(DOS), print(OFF_CUT), print(UNO)]);
     assert_eq!(said.kept, 3);
     let one = &said.versions[1];
     assert!(one.here);
-    assert_eq!(one.replaced, hours_ago(60).to_string());
+    assert!((earliest..=latest).contains(&one.replaced));
     assert_eq!(one.bytes, OFF_CUT.len() as u64);
     assert_eq!((&one.wrote, &one.via, &one.by), (&None, &None, &None));
     assert_eq!(names_of(&said, OFF_CUT), [signed_as("signed", SCRIBE)]);
