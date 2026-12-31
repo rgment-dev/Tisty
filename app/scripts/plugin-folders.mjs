@@ -31,23 +31,31 @@ export const breaksIn = (edges) => {
   return Object.fromEntries(Object.entries(breaks).map(([pair, says]) => [pair, [...says].sort()]));
 };
 
+const fails = (says) => ({ says, fails: true });
+// Moves that land side by side would all clash on one number, so a smaller count only tells.
+const tells = (says) => ({ says, fails: false });
+
 export const amissCount = (found, left, what, name) => {
-  if (found > left) return [`${found} ${what} (allowed ${left})`];
-  if (found < left) return [`${found} ${what} now: lower ${name} from ${left}`];
+  if (found > left) return [fails(`${found} ${what} (allowed ${left})`)];
+  if (found < left) return [tells(`${found} ${what} now: lower ${name} from ${left}`)];
   return [];
 };
 
 export const amissBreaks = (found, left) => [
   ...Object.entries(found)
     .filter(([pair, says]) => says.length > (left[pair] ?? 0))
-    .map(([pair, says]) => `${pair} is not allowed, ${says.length} times (allowed ${left[pair] ?? 0}): ${says.join(", ")}`),
+    .map(([pair, says]) =>
+      fails(`${pair} is not allowed, ${says.length} times (allowed ${left[pair] ?? 0}): ${says.join(", ")}`),
+    ),
   ...Object.entries(left)
     .filter(([pair, allowed]) => (found[pair]?.length ?? 0) < allowed)
-    .map(([pair, allowed]) => `${pair} happens ${found[pair]?.length ?? 0} times now: lower its count from ${allowed}`),
+    .map(([pair, allowed]) =>
+      tells(`${pair} happens ${found[pair]?.length ?? 0} times now: lower its count from ${allowed}`),
+    ),
 ];
 
-export const tell = (wrong, right) => {
-  if (wrong.length === 0) return console.log(`ok ${right}`);
-  for (const one of wrong) console.error(`x  ${one}`);
-  process.exitCode = 1;
+export const tell = (amiss, right) => {
+  for (const one of amiss) (one.fails ? console.error : console.log)(`${one.fails ? "x" : "i"}  ${one.says}`);
+  if (amiss.some((one) => one.fails)) process.exitCode = 1;
+  else console.log(`ok ${right}`);
 };
