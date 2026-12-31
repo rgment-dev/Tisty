@@ -518,6 +518,102 @@
         "busy": "Something else is writing to the document.",
         "behind": "The person's computers run different versions of Tisty. Nothing is saved until they all run the same one."
       }
+    },
+    "docs.setFields": {
+      "since": "1.1.0",
+      "does": "Changes the fields and tags of documents, without touching their text.",
+      "notes": [
+        "All of them change, or none. The person gets one notice and can undo it.",
+        "You can't change the fields that say what a document is, such as `kind`. Tags are changed with `addTags` and `removeTags`.",
+        "Changing the header of a document written for an assistant requires your plugin to be allowed into the Agents folder. The person sees the change and every file it reaches first: nothing is written until they accept, and it can't be undone.",
+        "If there was no click or key press just before and you have `reviews.propose`, a change to such a document waits for the person: the response brings `review`.",
+        "With `try`, you only learn whether it can be done. It doesn't tell you that a place is already taken: only the real call does."
+      ],
+      "params": {
+        "items": "The documents and what changes in each one. Up to 50.",
+        "try": "If it is `true`, nothing is written."
+      },
+      "errors": {
+        "denied": "The plugin lacks the permission.",
+        "invalid": "A field can't be changed by a plugin or doesn't take that value, `removeTags` names a tag written in the text, or a parameter is missing, unknown or not well formed. `data.field` names it.",
+        "missing": "The document doesn't exist or is out of the plugin's reach.",
+        "locked": "A document is locked or archived.",
+        "changed": "A document says something different from what its `print` names. Nothing changed.",
+        "unfit": "A plugin can't change the header of one of the documents.",
+        "behind": "Another computer may have something newer, or it has not been downloaded from it yet.",
+        "busy": "Someone else was writing there, and still was after Tisty waited.",
+        "too-big": "A document would pass 500 KB."
+      }
+    },
+    "docs.move": {
+      "since": "1.1.0",
+      "does": "Moves documents to a folder, changes their order, or archives them.",
+      "notes": [
+        "All of them move, or none. The person gets one notice and can undo it.",
+        "To take a document out of the archive you also need `docs.locked`: without it, the document is out of your reach.",
+        "Moving a document that an assistant obeys requires your plugin to be allowed into the Agents folder. The person first sees where it goes and who reads it there: nothing is done until they accept, and it can't be undone.",
+        "If there was no click or key press just before and you have `reviews.propose`, such a move waits for the person: the response brings `review`."
+      ],
+      "params": {
+        "ids": "Ids of the documents, as `docs.list` returns them. Up to 50.",
+        "folder": "Id of the folder they go to, or `null` for none. If you leave it out, they stay where they are.",
+        "before": "Id of the document they are placed right before, in the order the person sees. If you leave it out, the order stays.",
+        "archived": "`true` archives them and `false` takes them out of the archive. If you leave it out, neither happens."
+      },
+      "errors": {
+        "denied": "The plugin lacks the permission.",
+        "invalid": "A parameter is missing, unknown or not well formed.",
+        "missing": "What the call names doesn't exist or is out of the plugin's reach.",
+        "locked": "A document is locked, or the destination folder is archived.",
+        "unfit": "A document can't go there, or it would come under a permission that doesn't reach it where it is.",
+        "behind": "Another computer may have something newer, or it has not been downloaded from it yet."
+      }
+    },
+    "docs.createFolder": {
+      "since": "1.1.0",
+      "does": "Creates a folder.",
+      "notes": [
+        "The person gets a notice and can undo it.",
+        "If the same place already has a folder with that name that isn't archived, no other one is created: the response is the same as if it had been."
+      ],
+      "params": {
+        "name": "Name of the folder.",
+        "folder": "Id of the folder that holds it. If you leave it out, it is inside none.",
+        "icon": "One of the icons Tisty draws for folders.",
+        "hue": "One of the colors Tisty has for folders."
+      },
+      "errors": {
+        "denied": "The plugin lacks the permission.",
+        "invalid": "A parameter is missing, unknown or not well formed.",
+        "missing": "What the call names doesn't exist or is out of the plugin's reach.",
+        "locked": "The folder that would hold it is archived.",
+        "unfit": "A plugin's folder can't go there, or it is one of Tisty's own folders.",
+        "behind": "Another computer may have something newer, or it has not been downloaded from it yet."
+      }
+    },
+    "docs.removeEntries": {
+      "since": "1.1.0",
+      "does": "Removes one or several entries from a document.",
+      "notes": [
+        "All of them go, or none. Tisty doesn't ask: it tells the person how many were removed and from which document, and they can undo it. Each entry goes back to its place, next to what was written since.",
+        "A whole entry goes with its heading, and a day with the last of its pieces. Nothing else in the document changes, except the blank lines they leave.",
+        "In a type of document that no plugin can rewrite whole, it only works right after a click or a key press in your sheet.",
+        "`docs.deleteEntry` asks the person before removing."
+      ],
+      "params": {
+        "id": "Id of the document, as `docs.list` returns it.",
+        "entries": "What you remove. Up to 50."
+      },
+      "errors": {
+        "denied": "The plugin lacks the permission.",
+        "invalid": "An entry isn't named as `docs.listEntries` names it, or appears twice.",
+        "missing": "The document or the entry doesn't exist, or is out of the plugin's reach.",
+        "locked": "The document is locked or archived.",
+        "changed": "An entry says something different from what its `print` names. None was removed.",
+        "unfit": "A plugin can't remove entries from this document.",
+        "behind": "Another computer may have something newer, or it has not been downloaded from it yet.",
+        "busy": "Someone else was writing there, and still was after Tisty waited."
+      }
     }
   },
   "types": {
@@ -1275,6 +1371,70 @@
       "fields": {
         "answer": "What the person answered and whether the entry was removed.",
         "print": "Fingerprint of the document's current content, for the next call. If nothing was removed, it is the one that was sent."
+      }
+    },
+    "DocsSetFieldsArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `docs.setFields`.",
+      "fields": {
+        "items": "The documents and what changes in each one.",
+        "try": "If it is `true`, nothing is written."
+      }
+    },
+    "FieldsOf": {
+      "since": "1.1.0",
+      "is": "What changes in one document.",
+      "fields": {
+        "id": "Id of the document.",
+        "print": "Fingerprint that `docs.get` or the last write returned. The change is made only if the document still says that. If you leave it out, it is made whatever it says now.",
+        "header": "Which header holds the fields. If you leave it out, the one of the document.",
+        "fields": "What each field says from now on, by name. `null` removes it. The fields you leave out stay.",
+        "addTags": "Tags to add, without `#`.",
+        "removeTags": "Tags to remove, without `#`. One written in the text of the document can't be removed."
+      }
+    },
+    "Header": {
+      "since": "1.1.0",
+      "is": "Which header of a document.",
+      "values": {
+        "document": "The one of the document. It is created if there is none.",
+        "words": "The one the text starts with, below the one of the document. It is never created."
+      }
+    },
+    "DocsMoveArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `docs.move`.",
+      "fields": {
+        "ids": "Ids of the documents.",
+        "folder": "Folder they go to, or `null` for none.",
+        "before": "Document they are placed right before.",
+        "archived": "Whether they are archived or taken out of the archive."
+      }
+    },
+    "DocsCreateFolderArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `docs.createFolder`.",
+      "fields": {
+        "name": "Name of the folder.",
+        "folder": "Folder that holds it.",
+        "icon": "Icon of the folder.",
+        "hue": "Color of the folder."
+      }
+    },
+    "DocsRemoveEntriesArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `docs.removeEntries`.",
+      "fields": {
+        "id": "Id of the document.",
+        "entries": "What you remove."
+      }
+    },
+    "EntryRead": {
+      "since": "1.1.0",
+      "is": "An entry, as it was when you read it.",
+      "fields": {
+        "entry": "The entry or the piece, as `docs.listEntries` names it.",
+        "print": "Its fingerprint, or the one of the document, as `docs.listEntries` or the last write returned it. It is removed only if it still says that."
       }
     }
   }

@@ -414,6 +414,53 @@
         "too-big": "There are too many rows or levels, or the data is too large.",
         "busy": "Too many calls were made in one second."
       }
+    },
+    "texts.draw": {
+      "since": "1.1.0",
+      "does": "Draws a Markdown text your plugin already has, without any document.",
+      "notes": [
+        "It returns the same HTML as `docs.draw`: put it on the page as it comes, with `words.css` from the SDK. Formulas come as MathML, code in color and diagrams drawn, in the light or dark mode in use.",
+        "Nothing the text names is opened: a document, a task, a file, an image or an audio is a link with the words you wrote, and a widget is shown as its code. Nothing is requested from the internet.",
+        "If the text arrives little by little, send it whole again each time."
+      ],
+      "params": {
+        "text": "The Markdown, as a Tisty document writes it."
+      },
+      "errors": {
+        "invalid": "A parameter is missing, unknown or not well formed.",
+        "too-big": "What the text draws is more than Tisty returns. Send it in parts."
+      }
+    },
+    "texts.openLink": {
+      "since": "1.1.0",
+      "does": "Opens a link of a text drawn with `texts.draw`.",
+      "notes": [
+        "Call it from the frame the person clicks or presses a key in, within one second. Each click allows one call.",
+        "A web or mail address is shown to the person in full first, every time, and they decide whether it opens.",
+        "A document, a task or a file opens only if your plugin already reaches it. The response is the same when it doesn't."
+      ],
+      "params": {
+        "text": "The same text you gave `texts.draw`.",
+        "link": "Number of the link, from its `data-link`."
+      },
+      "errors": {
+        "denied": "The plugin lacks the permission, or the person pressed nothing just before.",
+        "invalid": "A parameter is missing, unknown or not well formed.",
+        "missing": "No link of the text has that number, or it leads nowhere Tisty opens.",
+        "busy": "The person has another question in front of them."
+      }
+    },
+    "view.changed": {
+      "since": "1.1.0",
+      "does": "Tells a view next to what the person has open that they moved to something else.",
+      "notes": [
+        "Only a view the manifest declares with `\"beside\": true` gets it. The first value comes in `near`, in what Tisty tells the page when it loads.",
+        "It arrives once for each change your plugin may know about. Moving between two things it can't read says nothing.",
+        "Knowing which one is open gives no permission to read it."
+      ],
+      "params": {
+        "near": "The task or document open now, named as `links.getCard` takes it. It is left out when nothing is open and when your plugin can't read it: you can't tell which."
+      }
     }
   },
   "types": {
@@ -768,6 +815,35 @@
       "fields": {
         "rows": "All the rows. Each call completely replaces those of the previous one.",
         "tree": "Id given to these rows under `trees` in the manifest."
+      }
+    },
+    "TextsDrawArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `texts.draw`.",
+      "fields": {
+        "text": "The Markdown to draw."
+      }
+    },
+    "TextDrawn": {
+      "since": "1.1.0",
+      "is": "Your text, drawn.",
+      "fields": {
+        "html": "Its HTML, ready to put on the page."
+      }
+    },
+    "TextsOpenLinkArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `texts.openLink`.",
+      "fields": {
+        "text": "The same text you gave `texts.draw`.",
+        "link": "Number of the link, from its `data-link`."
+      }
+    },
+    "ViewChangedArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `view.changed`.",
+      "fields": {
+        "near": "The task or document open now, or nothing."
       }
     }
   }
