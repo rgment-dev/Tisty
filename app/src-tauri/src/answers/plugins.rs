@@ -212,6 +212,7 @@ pub fn code(refused: &Refused) -> (&'static str, Option<String>) {
         Refused::BadLicense(license) => ("license", Some(license.clone())),
         Refused::UnknownLibrary(library) => ("library", Some(library.clone())),
         Refused::NotLent { library, .. } => ("libraryLent", Some((*library).to_owned())),
+        Refused::CarriesProgram(file) => ("program", Some(file.clone())),
         Refused::OwnFolder(files) => ("ownFolder", Some(files.clone())),
         Refused::NoManifest
         | Refused::BadPath(_)
@@ -1103,7 +1104,7 @@ fn waits_for_an_answer(app: &tauri::AppHandle, cache: &Path, id: &str) -> bool {
     })
 }
 
-fn record_of(cache: &Path, id: &str) -> Answer<Installed> {
+pub(crate) fn record_of(cache: &Path, id: &str) -> Answer<Installed> {
     if !tisty_plugin::manifest::id_well_formed(id) {
         return Err(Refusal::of("invalid"));
     }
@@ -1357,7 +1358,7 @@ pub fn given_again(cache: &Path) {
     }
 }
 
-fn recorded(cache: &Path, record: Installed) -> Answer<Installed> {
+pub(crate) fn recorded(cache: &Path, record: Installed) -> Answer<Installed> {
     let unwritable = || Refusal::of("unwritable");
     let said = serde_json::to_vec_pretty(&record).map_err(|_| unwritable())?;
     let at = records_at(cache).join(format!("{}.json", record.id));

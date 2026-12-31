@@ -21,6 +21,7 @@ use tisty_plugin::locale;
 use tisty_plugin::manifest::Manifest;
 use tisty_plugin::package::Package;
 use tisty_plugin::permission::{self, Class};
+use tisty_plugin::programs;
 use tisty_plugin::runs::Here;
 use tisty_plugin::sheets;
 use tisty_plugin::trust::Provenance;
@@ -102,6 +103,9 @@ struct Rules {
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     lent: BTreeMap<&'static str, Lent>,
     limits: Limited,
+    /// What tells a program apart, which no plugin of the API that is named here may carry.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    programs: Option<Programs>,
     /// Sent with each file, and what each ending is served as; any other is under the empty one.
     headers: BTreeMap<&'static str, String>,
     kinds: BTreeMap<&'static str, String>,
@@ -165,6 +169,37 @@ struct Permitted {
 struct Lent {
     draws: Option<&'static str>,
     since: String,
+}
+
+#[derive(Serialize)]
+struct Programs {
+    since: &'static str,
+    endings: &'static [&'static str],
+    starts: Vec<Start>,
+}
+
+#[derive(Serialize)]
+struct Start {
+    hex: String,
+    /// Within how many bytes it has a zero, for one that begins as words may.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    zero_within: Option<usize>,
+}
+
+impl Programs {
+    fn told() -> Self {
+        Self {
+            since: "1.1",
+            endings: programs::ENDINGS,
+            starts: programs::STARTS
+                .iter()
+                .map(|&(start, within)| Start {
+                    hex: start.iter().map(|one| format!("{one:02x}")).collect(),
+                    zero_within: (within > 0).then_some(within),
+                })
+                .collect(),
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -261,6 +296,7 @@ fn rules() -> Result<Rules, String> {
             tree_bytes: trees::MOST_BYTES,
             tree_calls_a_second: trees::MOST_IN_A_SECOND,
         },
+        programs: api::NEXT.then(Programs::told),
         headers,
         kinds,
     })

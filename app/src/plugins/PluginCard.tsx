@@ -18,12 +18,12 @@ import { settlesChanges } from "./changesAsking";
 import { settlesDrafts } from "./draftsAsking";
 import { mountPlugin } from "./frame";
 import { type Hand, handless, handWhile, oneGesture } from "./gesture";
-import { ownPlace } from "./homes";
-import { grantsOf, offered, useHosted } from "./host";
+import { offered, useHosted } from "./host";
 import { proposes } from "./linkedProposing";
 import { DRAFTS, reads } from "./methods";
 import { textLinks } from "./next";
 import { COPY_METHOD, copies, opens } from "./opening";
+import { usePageHeld } from "./pageHeld";
 import { saidBy } from "./painting";
 import { picturesBrought } from "./picturesBrought";
 import { runs, TRY_METHOD } from "./processAsking";
@@ -120,16 +120,7 @@ export default function PluginCard(props: Props) {
   told.current = { doc: file, locked, editing, rowsAbove };
   const bridge = useRef<Bridge | null>(null);
   const ahead = useRef<Ahead | null>(null);
-  const runsAs =
-    owner &&
-    JSON.stringify([
-      owner.id,
-      owner.print,
-      owner.granted,
-      owner.off,
-      owner.hears,
-      ownPlace(owner.id),
-    ]);
+  const { runs: runsAs, held } = usePageHeld(owner);
   const title = card?.title;
   const asksAhead = useRef<readonly PluginCardAhead[]>([]);
   asksAhead.current = card?.ahead ?? [];
@@ -137,7 +128,9 @@ export default function PluginCard(props: Props) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: another document is another page, though a ref tells it
   useEffect(() => {
     const room = into.current;
-    if (!owner || !room) return;
+    const may = held.current;
+    if (!may || !room) return;
+    const owner = may.plugin;
     let here = true;
     const gesture = oneGesture();
     const hand = handWhile(() => here, gesture);
@@ -249,7 +242,7 @@ export default function PluginCard(props: Props) {
         return null;
       },
     };
-    const grants = grantsOf(owner);
+    const grants = may.grants;
     const allowed = allowedOf(asksAhead.current, methods, grants, () => ({ id: file }));
     const early = allAhead(methods, allowed, FRESH_MS);
     ahead.current = early;
@@ -259,7 +252,8 @@ export default function PluginCard(props: Props) {
       {
         methods: early.methods,
         grants,
-        off: owner.off,
+        off: may.off,
+        onPermission: may.onPermission,
         acting: () => here && gesture.recent(),
         hand,
         onActed: gesture.made,

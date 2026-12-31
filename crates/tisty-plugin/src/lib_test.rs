@@ -712,3 +712,38 @@ fn a_license_of_a_later_tisty_says_that_this_one_is_old_and_no_other_does() {
     );
     assert_eq!(judged("MIT AND LicenseRef-ART-1.0", ">=1.61.0"), Ok(()));
 }
+
+fn admitted_carrying(api: &str, path: &str, bytes: &[u8]) -> Result<(), Refusal> {
+    let mut all = contents("kanban-board", "");
+    let said = String::from_utf8(manifest_bytes("kanban-board", ""))
+        .unwrap()
+        .replace(r#""api":"1.0.0""#, &format!(r#""api":"{api}""#));
+    all.insert("manifest.json".to_owned(), said.into_bytes());
+    all.insert(path.to_owned(), bytes.to_vec());
+    admit(&Package::from_contents(all).unwrap(), Provenance::Loose).map(|_| ())
+}
+
+#[test]
+fn a_plugin_of_the_first_api_that_carries_a_program_installs_as_before() {
+    assert_eq!(admitted_carrying("1.0.0", "bin/setup.exe", b"MZ"), Ok(()));
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_plugin_of_the_next_api_carries_no_program_under_any_name() {
+    for (path, bytes) in [
+        ("bin/setup.exe", b"words".as_slice()),
+        ("picture.png", b"\x7fELF\x02\x01"),
+    ] {
+        assert_eq!(
+            admitted_carrying("1.1.0", path, bytes),
+            Err(Refusal::CarriesProgram(path.to_owned()))
+        );
+    }
+    for (path, bytes) in [
+        ("run.ps1", b"Write-Output 1".as_slice()),
+        ("one.wasm", b"\0asm\x01\0\0\0"),
+    ] {
+        assert_eq!(admitted_carrying("1.1.0", path, bytes), Ok(()));
+    }
+}

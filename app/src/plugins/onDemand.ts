@@ -39,7 +39,8 @@ export const madeOf = (plugin: OpenPlugin): string =>
   JSON.stringify([
     plugin.print,
     plugin.granted,
-    plugin.off ?? [],
+    // Which are off, and not why: a no of the person leaves the page they are on as it is.
+    plugin.off?.map(({ id }) => id) ?? [],
     plugin.hears ?? [],
     plugin.sleeps ?? false,
   ]);

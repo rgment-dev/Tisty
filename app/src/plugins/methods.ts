@@ -166,11 +166,11 @@ export const WRITES = {
   "tasks.addNote": "tasks.write",
 } as const;
 
-const LINKED = ["linked.status", "linked.read", "linked.write", "linked.resolve"] as const;
+export const LINKED = ["linked.status", "linked.read", "linked.write", "linked.resolve"] as const;
 
 export const linkedOf = ({ granted, off }: Pick<OpenPlugin, "granted" | "off">) =>
   LINKED.find((one) => granted.includes(one)) ??
-  LINKED.find((one) => off?.includes(one)) ??
+  LINKED.find((one) => off?.some(({ id }) => id === one)) ??
   LINKED[0];
 
 export const DRAFTS = {
@@ -375,6 +375,7 @@ export const CHECK_LINKED = "linked.check";
 export const checks = (plugin: Pick<OpenPlugin, "id" | "granted" | "off">): Methods => ({
   [CHECK_LINKED]: {
     permission: linkedOf(plugin),
+    beside: LINKED,
     run: (args, signal) => called(plugin.id, CHECK_LINKED, args, signal),
   },
 });

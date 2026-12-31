@@ -14,6 +14,7 @@ import type { MirrorsShown } from "../api/pluginMirrors";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { PlaceOffer, PlacesShown } from "../api/pluginPlaces";
 import type { ScriptShown } from "../api/pluginScripts";
+import type { WhichPermission } from "../api/plugins";
 import type { ReviewShown } from "../api/reviews";
 import { BridgeRefusal } from "./bridge";
 import type { ReviewLeaning } from "./next/types";
@@ -284,6 +285,8 @@ export interface PermissionAsked {
   readonly kind: "permission";
   readonly plugin: string;
   readonly lacks: Lacks;
+  /** Which one, when the plugin asks for the same more than once. */
+  readonly which?: WhichPermission;
   readonly folders: readonly string[];
 }
 

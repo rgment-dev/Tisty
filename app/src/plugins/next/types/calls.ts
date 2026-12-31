@@ -14,8 +14,6 @@ import type {
   LinksGetCardArgs,
   ListOfKey,
   ListOfTaskCard,
-  PermissionsAskArgs,
-  PermissionsCheckArgs,
   SaidData,
   SomeOfTaskFound,
   Stored,
@@ -97,7 +95,7 @@ import type {
   SignedIn,
   SiteGiven,
 } from "./network";
-import type { Lacking } from "./permissions";
+import type { Lacking, PermissionsAskArgs, PermissionsCheckArgs } from "./permissions";
 import type {
   ListOfPlaceCard,
   PlacesAskArgs,

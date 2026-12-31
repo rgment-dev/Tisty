@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::contract::{Described, Example, Text, Who};
+#[cfg(tisty_flag = "plugin_api_next")]
+use super::narrowed::Narrowed;
 use super::{Ask, By, Call, FOLDERS, Lacks, Maybe, Refused};
 
 const LONGEST: usize = 1_000;
@@ -18,6 +20,9 @@ const LOOK_AGAIN: &str = "Look again with permissions.check at what it was told 
 const ASSISTANTS: &str = "Whether the person lets AI assistants in Tisty: never which ones, nor how they are set. Null when the plugin may not know, as it holds none of docs.read, docs.private, activity.read and agents.read.";
 #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
 const ASSISTANTS: &str = "Whether the person lets AI assistants in Tisty: never which ones, nor how they are set. Null when the plugin may not know, as it holds none of docs.read, docs.private, activity.read, agents.read and talks.open.";
+
+#[cfg(tisty_flag = "plugin_api_next")]
+const REACH: &str = "Which of them, when the manifest asks for the same permission more than once, as the manifest narrows it: the diary alone is { \"kind\": \"diary\" }, and one it does not narrow is {}. Left out, any of them is enough.";
 
 const NOT_WELL_NAMED: (Refused, &str) = (
     Refused::Invalid,
@@ -41,6 +46,10 @@ pub struct PermissionsCheck {
         length(max = LONGEST)
     )]
     pub path: Maybe<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[schemars(description = REACH, extend("x-tisty-since" = "1.1"))]
+    pub reach: Maybe<Narrowed>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -54,6 +63,10 @@ pub struct PermissionsAsk {
         length(max = LONGEST)
     )]
     pub path: Maybe<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[schemars(description = REACH, extend("x-tisty-since" = "1.1"))]
+    pub reach: Maybe<Narrowed>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -120,6 +133,19 @@ impl Described for PermissionsCheck {
                 value: Lacking {
                     lacks: None,
                     #[cfg(tisty_flag = "plugin_api_next")]
+                    assistants: None,
+                },
+            },
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Example {
+                name: "The diary, not asked for yet",
+                args: json!({ "method": "docs.update", "reach": { "kind": "diary" } }),
+                value: Lacking {
+                    lacks: Some(Lacks {
+                        by: By::Person,
+                        permission: "docs.write",
+                        ask: Ask::Now,
+                    }),
                     assistants: None,
                 },
             },

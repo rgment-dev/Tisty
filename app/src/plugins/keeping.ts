@@ -30,6 +30,12 @@ export const canOf = (id: string): string => {
   return known(key) ? t(key) : id;
 };
 
+/** What may go wrong with one that is given apart. */
+export const riskSaid = (id: string): string | undefined => {
+  const key = keyOf("pluginRisk", id.split(/[.-]/));
+  return known(key) ? t(key) : undefined;
+};
+
 const diaryOnly = ({ reach }: Pick<Asked, "reach">): boolean =>
   reach === "diary" || (typeof reach === "object" && "type" in reach && reach.type === "diary");
 
@@ -199,8 +205,12 @@ export const saidOf = (card: Card, what: "name" | "description"): string =>
     .map((tag) => card.locales?.[tag]?.[what])
     .find((one) => one !== undefined) ?? card[what];
 
+/** What the person may mark as it is installed. */
+export const markable = ({ optional }: Pick<Card, "optional">): Asked[] =>
+  optional.filter((one) => !one.delicate);
+
 export const taken = (card: Card, marked: readonly string[]): Asked[] =>
-  card.optional.filter((one) => marked.includes(one.key));
+  markable(card).filter((one) => marked.includes(one.key));
 
 export const basic = (asked: Asked): boolean => asked.class === "minimal" && !asked.chosen;
 

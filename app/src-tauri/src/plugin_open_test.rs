@@ -279,7 +279,11 @@ fn what_the_person_left_off_is_listed_only_when_they_could_turn_it_on() {
     }
     write_record(tmp.path(), "kanban-board", &record);
 
-    assert_eq!(listed(tmp.path())[0].1.off, vec!["tasks.read".to_owned()]);
+    let off = Off {
+        id: "tasks.read".to_owned(),
+        unasked: false,
+    };
+    assert_eq!(listed(tmp.path())[0].1.off, [off]);
 }
 
 #[test]

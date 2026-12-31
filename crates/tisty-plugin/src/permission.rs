@@ -177,6 +177,11 @@ pub fn all() -> impl Iterator<Item = &'static Rule> {
     TABLE.iter().chain(family::rules())
 }
 
+/// One told apart, and given in Settings once the plugin uses it: the window that installs never asks for it.
+pub fn is_delicate(id: &str) -> bool {
+    family::rules().any(|one| one.id == id && one.optional_only)
+}
+
 pub fn rule_of(id: &str) -> Option<&'static Rule> {
     all().find(|one| one.id == id)
 }
