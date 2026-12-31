@@ -67,7 +67,7 @@ The person sees the changes and decides. The plugin does not get their answer: w
 
 `files.read` gives the file in the form you ask for: text, Markdown, a table or calendar events. The person chooses each folder, and the plugin never knows where it is. `places.changed` tells that something changed, not what: read the folder again.
 
-`ui.save` saves text, or any other file in base64 with `bytes`: images, `.zip`, `.epub` or `.xlsx`, among others. Tisty refuses those that could run something.
+`ui.save` saves text, or any other file in base64 with `bytes`: images or `.zip`, among others. Tisty refuses those that could run something.
 
 With `device.record`, Tisty opens its own window and the person records, stops and accepts. The plugin gets the file only if the person accepts it, and nothing uses it until you put it in a document or a task.
 

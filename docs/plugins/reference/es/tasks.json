@@ -452,7 +452,7 @@
         "kind": "Tipo de archivo. También define su extensión.",
         "text": "Contenido del archivo. Para `png`, `jpg` y `svg`, un SVG con su tamaño, en `viewBox` o en `width` y `height`. Si se omite, lo da `bytes`.",
         "name": "Nombre propuesto, sin extensión. Si se omite, en un bloque es el título del documento y el número de orden del bloque; en una vista, el nombre del plugin.",
-        "bytes": "El archivo, en base64, hasta 900 000 caracteres. Va en lugar de `text`. Los tipos `gif`, `webp`, `zip`, `epub` y `xlsx` solo se guardan así."
+        "bytes": "El archivo, en base64, hasta 900 000 caracteres. Va en lugar de `text`. Los tipos `gif`, `webp` y `zip` solo se guardan así."
       },
       "errors": {
         "denied": "Falta el permiso, o no hubo un clic o una tecla en la página en el último segundo.",
@@ -1148,9 +1148,7 @@
         "ics": "Calendario.",
         "opml": "Esquema OPML, como el que comparten los lectores de canales web.",
         "html": "Página web. Se rechaza si ejecuta algo o carga algo de fuera: sus imágenes y fuentes van dentro. Los enlaces que la persona sigue se conservan y los formularios no envían nada.",
-        "zip": "Varios archivos, en `bytes`. Tisty revisa cada uno y rechaza el zip completo si alguno se puede ejecutar o no lo reconoce.",
-        "epub": "Libro, en `bytes`. Se revisa como un zip.",
-        "xlsx": "Libro de cálculo, en `bytes`. Se revisa como un zip, y no admite macros ni nada traído de fuera."
+        "zip": "Varios archivos, en `bytes`. Tisty revisa cada uno y rechaza el zip completo si alguno se puede ejecutar o no lo reconoce, y también si trae un SVG u otro zip. Una página de dentro cumple lo mismo que una suelta: lleva sus estilos e imágenes y no muestra otros archivos del zip."
       }
     },
     "Answered": {
@@ -1165,7 +1163,7 @@
         "kind": "Tipo de archivo. También define su extensión.",
         "name": "Nombre propuesto, sin extensión. Si se omite, en un bloque es el título del documento y el número de orden del bloque; en una vista, el nombre del plugin.",
         "text": "Contenido del archivo. Para `png`, `jpg` y `svg`, un SVG con su tamaño, en `viewBox` o en `width` y `height`. Si se omite, lo da `bytes`.",
-        "bytes": "El archivo, en base64, hasta 900 000 caracteres. Va en lugar de `text`. Los tipos `gif`, `webp`, `zip`, `epub` y `xlsx` solo se guardan así."
+        "bytes": "El archivo, en base64, hasta 900 000 caracteres. Va en lugar de `text`. Los tipos `gif`, `webp` y `zip` solo se guardan así."
       }
     },
     "ItemChange": {

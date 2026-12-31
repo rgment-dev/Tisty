@@ -67,7 +67,7 @@ La persona ve los cambios y decide. El plugin no recibe su respuesta: lo que ya 
 
 `files.read` entrega el archivo en la forma que pidas: texto, Markdown, tabla o eventos de calendario. La persona elige cada carpeta, y el plugin nunca sabe dónde está. `places.changed` avisa de que algo cambió, no de qué: vuelve a leer la carpeta.
 
-`ui.save` guarda texto, o cualquier otro archivo en base64 con `bytes`: imágenes, `.zip`, `.epub` o `.xlsx`, entre otros. Tisty rechaza los que podrían ejecutar algo.
+`ui.save` guarda texto, o cualquier otro archivo en base64 con `bytes`: imágenes o `.zip`, entre otros. Tisty rechaza los que podrían ejecutar algo.
 
 Con `device.record`, Tisty abre su propia ventana y la persona graba, detiene y acepta. El plugin recibe el archivo solo si la persona lo acepta, y nada lo usa hasta que lo pongas en un documento o en una tarea.
 
