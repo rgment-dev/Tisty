@@ -200,8 +200,8 @@ export interface Filter {
    */
   readonly head?: Readonly<Record<string, string | readonly string[]>>;
   /**
-   * Any of these types: one of Tisty, one that a plugin writes, or doc for a document of none. One
-   * of another plugin's type is not taken for doc here, though docs.get tells doc as its kind.
+   * Any of these types: one of Tisty, one that a plugin writes, or doc for what docs.get tells doc
+   * as its kind: a document of none, or of a type only other plugins write.
    */
   readonly kinds?: readonly string[];
   /** Whether only those first kept in Tisty on this computer, wherever they are now. */

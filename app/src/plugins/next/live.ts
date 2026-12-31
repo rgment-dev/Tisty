@@ -283,12 +283,33 @@ export function watches(
     one.heard = undefined;
   };
 
+  // How long until it is told again, or nothing when the page failed too many times: then the next change brings it whole.
+  const insists = (one: Watch, why: Refusal): number | undefined => {
+    rehears(one);
+    if (why === "busy") return AGAIN_MS;
+    if (one.refused >= MOST_REFUSED) {
+      one.refused = 0;
+      return undefined;
+    }
+    one.refused += 1;
+    return AGAIN_MS * 2 ** (one.refused - 1);
+  };
+
   const tells = async (one: Watch, said: Told | { kind: "over"; value: null }) => {
-    let late = () => {};
-    const answered = new Promise<void>((done) => {
-      late = done;
-    });
     let left = false;
+    // Refused once nobody waits for it, it was not heard either.
+    const missed = (why: Refusal) => {
+      if (!left || one.gone || page().stopped || why === "timeout") return;
+      if (insists(one, why) !== undefined) wakes(one);
+    };
+    let late = (_?: BridgeRefusal) => {};
+    const answered = new Promise<BridgeRefusal | undefined>((done) => {
+      late = (why) => {
+        if (why) missed(why.code);
+        else one.refused = 0;
+        done(why);
+      };
+    });
     try {
       const args = { watch: one.name, kind: said.kind, value: said.value };
       const heard = page().call(CHANGED_METHOD, args, HEARD_WITHIN_MS, late, LONGEST_TOLD);
@@ -299,27 +320,27 @@ export function watches(
           done();
         };
       });
-      // Refused once nobody waits for it, it was not heard either.
-      heard.catch((error: unknown) => {
-        if (!left || one.gone || page().stopped || refusalIn(error) === "timeout") return;
-        rehears(one);
-        wakes(one);
-      });
+      heard.then(
+        () => {
+          one.refused = 0;
+        },
+        (error: unknown) => missed(refusalIn(error)),
+      );
       await Promise.race([heard, hurried]);
-      if (!left) one.refused = 0;
     } catch (error) {
-      const why = refusalIn(error);
-      // It has it, and is slow: nothing else is told until it is done with it, or long after.
-      if (why === "timeout") return Promise.race([answered, waits(one, MOST_APART_MS)]);
+      let why = refusalIn(error);
+      if (why === "timeout") {
+        // It has it, and is slow: nothing else is told until it is done with it, or long after.
+        const slept = waits(one, MOST_APART_MS).then(() => "slept" as const);
+        const came = await Promise.race([answered, slept]);
+        left = came === "slept";
+        if (came === undefined || came === "slept") return;
+        why = came.code;
+      }
       if (why === "too-big") throw error;
       if (page().stopped) return;
-      rehears(one);
-      if (why !== "busy" && one.refused >= MOST_REFUSED) {
-        one.refused = 0;
-        return;
-      }
-      const rest = why === "busy" ? AGAIN_MS : AGAIN_MS * 2 ** one.refused;
-      if (why !== "busy") one.refused += 1;
+      const rest = insists(one, why);
+      if (rest === undefined) return;
       one.moved = true;
       await waits(one, rest);
     }

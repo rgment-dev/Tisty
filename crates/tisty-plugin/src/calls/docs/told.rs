@@ -111,7 +111,7 @@ const DRAWS: &str = draws!();
 #[cfg(tisty_flag = "plugin_api_next")]
 const DRAWS: &str = concat!(
     draws!(),
-    " Entries go by the ids docs.listEntries gives, and with no print they are drawn as they are now. htmlCharacters counts the bytes of the HTML before its diagrams are drawn, so what arrives may be longer, and the first item comes whole even when it alone passes it."
+    " Entries go by the ids docs.listEntries gives, and with no print they are drawn as they are now. htmlCharacters counts the characters of the HTML before its diagrams are drawn, so what arrives may be longer, and the first item comes whole even when it alone passes it."
 );
 
 #[cfg(not(tisty_flag = "plugin_api_next"))]

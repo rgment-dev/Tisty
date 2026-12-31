@@ -66,7 +66,7 @@ impl Described for LiveWatch {
 impl Described for LiveChanged {
     const TEXT: Text = Text {
         summary: "Brings what the plugin watches, the first time and each time it changes.",
-        description: "While the page has not answered one, the next ones are told together, and nothing is missed for being slow. One the page answers with an error is not told again, except with busy: then all of it is told again, whole, a second later. The watch ends when what there is to tell does not fit in one message.",
+        description: "While the page has not answered one, the next ones are told together, and nothing is missed for being slow. When the page answers one with an error, however late, all of it is told again, whole: after one second, then two, then four, and after that only when something changes. The watch ends when what there is to tell does not fit in one message.",
         who: Who::Plugin,
         result: "nothing",
         refusals: &[],

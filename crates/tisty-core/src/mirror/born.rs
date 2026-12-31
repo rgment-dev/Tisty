@@ -240,6 +240,7 @@ impl Bearing<'_> {
             root: here.root,
             cache: here.cache,
             computer: here.computer,
+            plugin: &self.set.whose.plugin,
             reaches: &|_| true,
         };
         let archived = state.docs.values().filter(|one| state.held_away(one));

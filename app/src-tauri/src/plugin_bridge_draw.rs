@@ -99,13 +99,13 @@ pub fn found(
             MOST_DRAWN => None,
             1.. if begun.elapsed() > NEW_ENTRIES_WITHIN => None,
             0 => Some(sheet.html(&pieces)),
-            _ => Some(sheet.html(&pieces)).filter(|html| html.len() <= left),
+            _ => Some(sheet.html(&pieces)).filter(|html| room_after(html, left).is_some()),
         };
         let Some(html) = html else {
             next = Some(Mark(nth).to_string());
             break;
         };
-        left = left.saturating_sub(html.len());
+        left = room_after(&html, left).unwrap_or(0);
         items.push(DrawnEntry { entry, html });
     }
     Ok(json(&DocDrawn {
@@ -114,6 +114,11 @@ pub fn found(
         #[cfg(tisty_flag = "plugin_api_next")]
         print,
     })?)
+}
+
+/// What is left of `room` once that HTML is in, counted in characters, or nothing when it does not fit.
+fn room_after(html: &str, room: usize) -> Option<usize> {
+    room.checked_sub(html.chars().count())
 }
 
 fn whole_of(entry: usize) -> At {

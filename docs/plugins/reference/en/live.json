@@ -27,7 +27,7 @@
       "does": "Brings what your plugin watches, the first time and when it changes.",
       "notes": [
         "While your page has not answered one, the next changes are told together.",
-        "If your page answers one with an error, Tisty does not tell that change again. Only with `busy` does it send everything again, a second later."
+        "If your page answers one with an error, even a late one, Tisty sends everything again up to three times: after 1, 2 and 4 seconds. If it still fails, everything comes with the next change."
       ],
       "params": {
         "watch": "Which watch it is, as `live.watch` named it.",

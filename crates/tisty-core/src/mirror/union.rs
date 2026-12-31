@@ -653,6 +653,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                 root: here.root,
                 cache: here.cache,
                 computer: here.computer,
+                plugin: &set.whose.plugin,
                 reaches: &|kept| reached(kept).is_ok(),
             }),
             _ => Selected::default(),

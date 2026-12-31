@@ -285,7 +285,7 @@ pub struct Filter {
     /// The id of a document, for its pages.
     #[serde(default)]
     pub parent: Maybe<Text<LONGEST_DOC_ID>>,
-    /// Any of these types: one of Tisty, one that a plugin writes, or doc for a document of none. One of another plugin's type is not taken for doc here, though docs.get tells doc as its kind.
+    /// Any of these types: one of Tisty, one that a plugin writes, or doc for what docs.get tells doc as its kind: a document of none, or of a type only other plugins write.
     #[serde(default)]
     pub kinds: Maybe<Few<Text<LONGEST_KIND>, MOST_KINDS>>,
     /// The tags it wears, all of them, without #.

@@ -3,6 +3,7 @@ import type { LeftOff } from "../../api/pluginOpened";
 import type { Hand } from "./gesture";
 import type { Grants } from "./grants";
 import type { Methods } from "./method";
+import type { BridgeRefusal } from "./refusal";
 import { LIMITS } from "./served";
 
 export const CALL_TIMEOUT_MS = 10_000;
@@ -43,12 +44,12 @@ export interface Wiring {
 }
 
 export interface Bridge {
-  // `onLate` hears the answer that came once its time had run out. `longest` is the most of the call and of its answer.
+  // `onLate` hears that the answer came once its time had run out, with why when it was an error. `longest` is the most of the call and of its answer.
   call(
     method: string,
     args?: unknown,
     withinMs?: number,
-    onLate?: () => void,
+    onLate?: (why?: BridgeRefusal) => void,
     longest?: number,
   ): Promise<unknown>;
   /** What the page had already asked to write is still written. */

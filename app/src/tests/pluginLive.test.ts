@@ -530,6 +530,62 @@ describe("what a page watches", () => {
     expect(one.told().slice(2)).toEqual([{ watch: "w-1", kind: "whole", value: ["a", "b", "c"] }]);
   });
 
+  const slow = (one: ReturnType<typeof opened>) => {
+    const late: ((why?: BridgeRefusal) => void)[] = [];
+    one.call.mockImplementation(async (...said) => {
+      late.push(said[3] as (why?: BridgeRefusal) => void);
+      throw new BridgeRefusal("timeout");
+    });
+    return (why?: BridgeRefusal) => late.pop()?.(why);
+  };
+
+  it("comes whole again when the error came once its time had run out", async () => {
+    const all = core();
+    const one = opened();
+    await begun(one);
+    const fails = slow(one);
+    all.push("b");
+    move();
+    await vi.advanceTimersByTimeAsync(300);
+    fails(new BridgeRefusal("failed"));
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(one.told().slice(2)).toEqual([{ watch: "w-1", kind: "whole", value: ["a", "b"] }]);
+  });
+
+  it("comes whole again when the error came long after, and insists three times with that too", async () => {
+    const all = core();
+    const one = opened();
+    await begun(one);
+    const fails = slow(one);
+    all.push("b");
+    move();
+    for (let times = 0; times < 6; times += 1) {
+      await vi.advanceTimersByTimeAsync(60_000);
+      fails(new BridgeRefusal("failed"));
+    }
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(one.told().slice(2)).toEqual(
+      Array.from({ length: 3 }, () => ({ watch: "w-1", kind: "whole", value: ["a", "b"] })),
+    );
+  });
+
+  it("insists again with a page that failed three times and then answered well, however late", async () => {
+    const one = opened();
+    await begun(one);
+    watched.mockImplementation(async () => whole(["b"]));
+    for (let times = 0; times < 3; times += 1)
+      one.call.mockRejectedValueOnce(new BridgeRefusal("failed"));
+    const answered = slow(one);
+    move();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(one.call).toHaveBeenCalledTimes(5);
+    answered();
+    one.call.mockRejectedValueOnce(new BridgeRefusal("failed")).mockResolvedValue(null);
+    move();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(one.call).toHaveBeenCalledTimes(7);
+  });
+
   it("insists three times with a page that fails, and gives it the next change whole", async () => {
     const all = core();
     const one = opened();

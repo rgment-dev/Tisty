@@ -661,6 +661,19 @@ describe("the bridge calling the plugin", () => {
     await expect(bridge.call("ping", { a: 1 })).resolves.toEqual({ a: 1 });
   });
 
+  it("tells apart an answer and an error that came once its time had run out", async () => {
+    const { bridge, plugin } = connect(echo, { timeoutMs: 20 });
+    const late = vi.fn();
+    for (const said of [{ result: null }, { error: { code: 1, message: "no" } }]) {
+      const id = late.mock.calls.length + 1;
+      await expect(bridge.call("ping", {}, 20, late)).rejects.toMatchObject({ code: "timeout" });
+      plugin.postMessage(rpc({ id, ...said }));
+      for (let i = 0; i < 200 && late.mock.calls.length < id; i++) await nap(5);
+    }
+    expect(late.mock.calls[0]).toEqual([undefined]);
+    expect(late.mock.calls[1]?.[0]).toMatchObject({ code: "failed", theirs: { message: "no" } });
+  });
+
   it("posts a JSON-RPC call as one text, with empty params when none are given", async () => {
     const { bridge, plugin } = connect(echo, { timeoutMs: 50 });
     const sent: unknown[] = [];

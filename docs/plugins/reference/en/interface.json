@@ -530,7 +530,7 @@
         "It returns the same HTML as `docs.draw`: put it on the page as it comes, with `words.css` from the SDK. Formulas come as MathML, code in color and diagrams drawn, in the light or dark mode in use.",
         "Nothing the text names is opened: a document, a task, a file, an image or an audio is a link with the words you wrote, and a widget is shown as its code. Nothing is requested from the internet.",
         "If the text arrives little by little, send it whole again each time.",
-        "It returns up to 8 million bytes of HTML, where an accented letter counts as two. They are measured before the diagrams are drawn, so the HTML may be longer."
+        "It returns up to 8 million characters of HTML. They are measured before the diagrams are drawn, so the HTML may be longer."
       ],
       "params": {
         "text": "The Markdown, as a Tisty document writes it."

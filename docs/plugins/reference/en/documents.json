@@ -94,7 +94,7 @@
         "The page can show an image and play an audio or a video, but cannot read their bytes. It may learn the size of what it shows and the length of what it plays.",
         "The page that draws a block for a document (`picture`) cannot make this call.",
         "A locked or archived document can be read only with `docs.locked`.",
-        { "since": "1.1.0", "said": "The 8 million counts bytes, so an accented letter counts as two, and it is measured before the diagrams are drawn: a response may be longer. If the first item alone passes it, it comes whole." }
+        { "since": "1.1.0", "said": "The 8 million characters are measured before the diagrams are drawn: a response may be longer. If the first item alone passes them, it comes whole." }
       ],
       "params": {
         "id": "Id of the document, as returned by `docs.list`.",
@@ -1864,7 +1864,7 @@
       "fields": {
         "folder": "Id of a folder, for what is in it and in those below it.",
         "parent": "Id of a document, for its pages.",
-        "kinds": "Any of these types, up to 20: your own, `diary`, `ideas` or `doc`. A document of another plugin's type does not match `doc`, though it reads `doc` in `kind`.",
+        "kinds": "Any of these types, up to 20: your own, `diary`, `ideas` or `doc`. `doc` also brings the documents of another plugin's type, which read `doc` in `kind`.",
         "tags": "All of these tags, without `#`. Up to 50.",
         "computers": "Whose computer its folder is for, any of these. If left out, any.",
         "marked": "What in its header also says whose computer it is for. A document with that field goes only if its folder says the same. It counts only with `computers`.",

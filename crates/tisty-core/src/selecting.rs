@@ -75,6 +75,8 @@ pub struct Sight<'s, 'a> {
     pub root: &'a Path,
     pub cache: Option<&'a Cache>,
     pub computer: &'a DeviceId,
+    /// The plugin that asks: a document only others mark is a `doc` to it.
+    pub plugin: &'a str,
     pub reaches: &'a dyn Fn(&Kept) -> bool,
 }
 
@@ -154,12 +156,12 @@ impl Selection {
             }
             if header
                 .as_deref()
-                .is_some_and(|one| self.torn(state, kept, one))
+                .is_some_and(|one| self.torn(sight, kept, one))
             {
                 selected.strange.push(kept);
                 continue;
             }
-            let Some(one) = self.picked(state, kept, header) else {
+            let Some(one) = self.picked(sight, kept, header) else {
                 continue;
             };
             let fields = front::fields(one.header.as_deref().unwrap_or_default());
@@ -229,10 +231,11 @@ impl Selection {
     }
 
     /// Whether it is all that is asked, but says twice, and not alike, one of the things only one can be.
-    fn torn(&self, state: &State, kept: &Kept, header: &str) -> bool {
+    fn torn(&self, sight: &Sight<'_, '_>, kept: &Kept, header: &str) -> bool {
         if self.beside.is_empty() {
             return false;
         }
+        let state = sight.state;
         let fields = front::fields(header);
         let folder = folders_up(state, kept);
         let mark = self.mark().filter(|one| self.beside.names(one.field()));
@@ -240,7 +243,7 @@ impl Selection {
         (computers || self.beside.torn(&self.fields, &fields))
             && (computers || self.agrees(state, kept, &fields))
             && self.fields.said_by(&fields)
-            && (self.kinds.is_empty() || self.of_a_kind(state, kept, header))
+            && (self.kinds.is_empty() || self.of_a_kind(sight, kept, header))
     }
 
     fn agrees(&self, state: &State, kept: &Kept, fields: &[front::Field]) -> bool {
@@ -260,16 +263,16 @@ impl Selection {
 
     fn picked<'a>(
         &self,
-        state: &State,
+        sight: &Sight<'_, '_>,
         kept: &'a Kept,
         header: Option<String>,
     ) -> Option<Picked<'a>> {
         let said = header.as_deref().unwrap_or_default();
-        if !self.kinds.is_empty() && !self.of_a_kind(state, kept, said) {
+        if !self.kinds.is_empty() && !self.of_a_kind(sight, kept, said) {
             return None;
         }
         let fields = front::fields(said);
-        if !self.agrees(state, kept, &fields) {
+        if !self.agrees(sight.state, kept, &fields) {
             return None;
         }
         let parts = self.fields.caught(&fields)?;
@@ -282,16 +285,18 @@ impl Selection {
         })
     }
 
-    fn of_a_kind(&self, state: &State, kept: &Kept, header: &str) -> bool {
-        let class = policy::class_unread(state, kept);
+    fn of_a_kind(&self, sight: &Sight<'_, '_>, kept: &Kept, header: &str) -> bool {
+        let class = policy::class_unread(sight.state, kept);
         if class != policy::DOC {
             return self.kinds.contains(class);
         }
         let marks = kept.kinds.clone().unwrap_or_else(|| front::kinds(header));
-        match marks.is_empty() {
-            true => self.kinds.contains(policy::DOC),
-            false => marks.iter().any(|one| self.kinds.contains(one)),
-        }
+        let own = |one: &String| {
+            let rest = one.strip_prefix(sight.plugin);
+            rest.is_some_and(|rest| rest.starts_with('/'))
+        };
+        marks.iter().any(|one| self.kinds.contains(one))
+            || (self.kinds.contains(policy::DOC) && !marks.iter().any(own))
     }
 }
 

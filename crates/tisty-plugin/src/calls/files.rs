@@ -8,6 +8,7 @@ use crate::family::{Family, asks, permission, reads, writes};
 use crate::manifest::hidden_or_reordering;
 use crate::permission::Class;
 
+pub const MOST_LISTED: usize = 500;
 pub const MOST_USES: usize = 5;
 pub const MOST_SUGGESTED: usize = 32;
 pub const LONGEST_SUGGESTED: usize = 300;

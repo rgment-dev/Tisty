@@ -122,6 +122,7 @@ fn told(
         root: &world.paths.docs(),
         cache,
         computer: &DeviceId(HERE.into()),
+        plugin: "recipes",
         reaches,
     });
     Told {
@@ -204,6 +205,21 @@ fn a_type_is_told_by_its_mark_also_where_no_log_ever_said_it() {
         of(&["diary", "recipes/dish"]),
         set([soup, older, book, month])
     );
+}
+
+#[test]
+fn a_document_only_another_plugin_marks_is_a_doc_to_who_asks() {
+    let mut world = World::new();
+    let theirs = world.doc("---\nkind: garden/bed\n---\n# Roses\n", None, None);
+    let near = world.doc("---\nkind: recipesplus/dish\n---\n# Stew\n", None, None);
+    let both = "---\nkind: [garden/bed, recipes/dish]\n---\n# Herbs\n";
+    let both = world.doc(both, None, None);
+    let plain = world.doc("# Plain\n", None, None);
+
+    let of = |kinds: &[&str]| picked(&world, serde_json::json!({ "kinds": kinds }));
+    assert_eq!(of(&["doc"]), set([theirs, near, plain]));
+    assert_eq!(of(&["garden/bed"]), set([theirs, both]));
+    assert_eq!(of(&["recipes/dish"]), set([both]));
 }
 
 #[test]
@@ -515,6 +531,7 @@ fn what_is_picked_comes_by_id_however_the_log_told_it() {
         root: &root,
         cache: None,
         computer: &DeviceId(HERE.into()),
+        plugin: "recipes",
         reaches: &|_| true,
     });
     let picked: Vec<DocId> = selected.picked.iter().map(|one| one.kept.id).collect();
@@ -631,6 +648,7 @@ fn selections_answered_together_look_at_each_file_once() {
         root: &world.paths.docs(),
         cache: None,
         computer: &DeviceId(HERE.into()),
+        plugin: "recipes",
         reaches: &|_| true,
     };
     let ready = Pattern::read("ready").unwrap();

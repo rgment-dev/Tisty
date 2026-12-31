@@ -29,7 +29,7 @@ fn drawn(args: &Value) -> Result<Value, Fault> {
     let html = Stretch::of(&doc, whole)
         .map(|one| one.html())
         .unwrap_or_default();
-    if html.len() > MOST_DRAWN_CHARACTERS {
+    if html.chars().count() > MOST_DRAWN_CHARACTERS {
         return Err(Refused::TooBig.into());
     }
     Ok(json(&TextDrawn { html })?)
