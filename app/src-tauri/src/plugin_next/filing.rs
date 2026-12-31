@@ -222,13 +222,14 @@ fn put_in(
     }
 }
 
-/// Whether a document that says this takes them all, as docs.setFields would.
-pub(super) fn takes(text: &str, fields: &Fields) -> bool {
+/// What a document that says this says with them all, as docs.setFields would put them, or nothing when it does not take
+/// one of them.
+pub(super) fn with_fields(text: &str, fields: &Fields) -> Option<String> {
     let for_agents = agents::claimed(text);
     let put = (fields.0.iter()).try_fold(text.to_owned(), |text, (name, said)| {
         put_in(&text, name, Some(said), for_agents)
     });
-    put.is_ok_and(|text| fields.0.is_empty() || !unread(&text))
+    put.ok().filter(|text| fields.0.is_empty() || !unread(text))
 }
 
 fn same_fields(is: Option<Vec<(String, Put)>>, mut wanted: Vec<(String, Put)>) -> bool {

@@ -145,6 +145,14 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_given_sites::plugin_given_site_forget,
         #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_passing::plugin_passing,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_passing::plugin_passing_answer,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_passing::plugin_passing_forget,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_passing::plugin_passing_kept,
+        #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_sign_in::plugin_account_open,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_sign_in::plugin_account_leave,
