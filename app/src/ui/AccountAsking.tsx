@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import type { AccountSite } from "../api/pluginAccounts";
 import { fill, perCount, t } from "../locales";
-import type { AccountAsked } from "../plugins/asking";
+import type { AccountAsked } from "../plugins/asking/asking";
 import { type Asking, Trouble, useAnswer } from "./AskingParts";
 import Modal from "./Modal";
 import PathSaid from "./PathSaid";

@@ -24,9 +24,9 @@ vi.mock("../api/events", async (original) => ({
 }));
 
 import { UNDO_FOR } from "../dropLater";
+import PluginUndo from "../plugins/asking/PluginUndo";
+import { type Did, letGo, offered } from "../plugins/asking/undoing";
 import PluginHost from "../plugins/PluginHost";
-import PluginUndo from "../plugins/PluginUndo";
-import { type Did, letGo, offered } from "../plugins/undoing";
 
 const offer = (ticket: string, title: string, plugin = "album", did: Did = "file-kept") =>
   act(() => offered({ plugin, ticket, done: [{ did, title }] }));

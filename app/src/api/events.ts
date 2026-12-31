@@ -1,9 +1,9 @@
 import { type Event, emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { NoticeOpens } from "tisty-api";
+import type { Undoable } from "../plugins/asking/undoing";
 import type { CaptureHanded } from "../plugins/captures";
 import type { Changes } from "../plugins/events";
-import type { Undoable } from "../plugins/undoing";
 import type { Freeing } from "./attachments";
 import type { PluginRang } from "./pluginAlarms";
 import type { PluginPlacesTold } from "./pluginPlaces";

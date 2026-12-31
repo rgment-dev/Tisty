@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { onTold, type Told } from "../api/events";
+import { onTold, type Told } from "../../api/events";
 
 /** What waits for the person's word, read from Rust each time it says so: nothing a plugin says reaches it. */
 export function useOnScreen<T>(word: keyof Told, read: () => Promise<T | null>): T | null {

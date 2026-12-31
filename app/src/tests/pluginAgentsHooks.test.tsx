@@ -13,7 +13,7 @@ vi.mock("../api/plugins", () => ({
 
 import { pluginAgentsHook, pluginAgentsWrite, pluginCall } from "../api/plugins";
 import { fill, t } from "../locales";
-import { type AGENTS_HOOKS, writesHooks } from "../plugins/agentsProposing";
+import { type AGENTS_HOOKS, writesHooks } from "../plugins/asking/agentsProposing";
 import { handOf } from "../plugins/kept/gesture";
 import { forgetNoes } from "../plugins/kept/noes";
 import PluginAsking from "../ui/PluginAsking";

@@ -10,7 +10,7 @@ import {
   type Rounded,
 } from "../agentsSync";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { askPerson, oneAtATime } from "./asking";
+import { askPerson, oneAtATime } from "./asking/asking";
 import { called } from "./kept/called";
 import { type Hand, handless } from "./kept/gesture";
 import type { Methods, Waiting } from "./kept/method";

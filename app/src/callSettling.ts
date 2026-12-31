@@ -1,5 +1,5 @@
 import { type CallShown, callShown, callTake, reviewLeave } from "./api/reviews";
-import { LeftOut } from "./plugins/asking";
+import { LeftOut } from "./plugins/asking/asking";
 import { reviewsChanged } from "./reviewSettling";
 
 export type { CallShown } from "./api/reviews";

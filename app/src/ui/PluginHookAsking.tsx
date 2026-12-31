@@ -2,7 +2,7 @@ import { useId, useRef } from "react";
 import { stamped } from "../format";
 import { EVENT_WORD, triggerSaid } from "../hookWords";
 import { fill, t } from "../locales";
-import { type HookAsked, type HookIdle, LEAVES_OUT } from "../plugins/asking";
+import { type HookAsked, type HookIdle, LEAVES_OUT } from "../plugins/asking/asking";
 import { useMinute } from "../today";
 import { SHORT_ON_EVERY_TOOL, shortOnEveryTool } from "../userHooks";
 import { type Asking, LeftUndone, Trouble, useAnswer } from "./AskingParts";

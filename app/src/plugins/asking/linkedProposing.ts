@@ -1,6 +1,11 @@
 import type { LinkedAnswer, LinkedOutcome } from "tisty-api";
-import type { OpenPlugin } from "../api/pluginOpened";
-import { pluginAgentsYes, pluginLinkedYes } from "../api/plugins";
+import type { OpenPlugin } from "../../api/pluginOpened";
+import { pluginAgentsYes, pluginLinkedYes } from "../../api/plugins";
+import { called } from "../kept/called";
+import { type Claim, type Hand, handless } from "../kept/gesture";
+import type { Methods, Waiting } from "../kept/method";
+import { saidEnough, saidNo, saidNoTo, saidYes, turnedDown } from "../kept/noes";
+import { BridgeRefusal } from "../kept/refusal";
 import {
   type AgentsAsked,
   askPerson,
@@ -9,11 +14,6 @@ import {
   type TogetherAsked,
   type WriteAsked,
 } from "./asking";
-import { called } from "./kept/called";
-import { type Claim, type Hand, handless } from "./kept/gesture";
-import type { Methods, Waiting } from "./kept/method";
-import { saidEnough, saidNo, saidNoTo, saidYes, turnedDown } from "./kept/noes";
-import { BridgeRefusal } from "./kept/refusal";
 
 export const PROPOSE_METHOD = "linked.propose";
 export const RESOLVE_METHOD = "linked.resolve";

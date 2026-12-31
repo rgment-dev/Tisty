@@ -10,7 +10,7 @@ import {
 } from "../api/plugins";
 import { weigh } from "../format";
 import { fill, locale, perCount, t } from "../locales";
-import { useSending } from "../plugins/sending";
+import { useSending } from "../plugins/asking/sending";
 import Modal, { UnderTitle } from "./Modal";
 import PathSaid from "./PathSaid";
 import PluginFrom from "./PluginFrom";

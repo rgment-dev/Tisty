@@ -1,8 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { UNDO_FOR } from "../dropLater";
-import { fill, perCount, t } from "../locales";
-import { CornerNote, noteTitle, noteWhy } from "../ui/CornerStack";
-import { useHosted } from "./kept/opened";
+import { UNDO_FOR } from "../../dropLater";
+import { fill, perCount, t } from "../../locales";
+import { CornerNote, noteTitle, noteWhy } from "../../ui/CornerStack";
+import { useHosted } from "../kept/opened";
 import { type Did, type Done, letGo, type Notice, undoAll, useUndoing } from "./undoing";
 
 const MOST_SAID = 3;

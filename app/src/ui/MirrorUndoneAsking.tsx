@@ -1,6 +1,6 @@
 import type { MirrorUndoneFile } from "../api/pluginMirrors";
 import { fill, perCount, t } from "../locales";
-import type { MirrorUndoneAsked } from "../plugins/asking";
+import type { MirrorUndoneAsked } from "../plugins/asking/asking";
 import { Answers, type Asking, Trouble, useAnswer } from "./AskingParts";
 import Modal from "./Modal";
 import PathSaid from "./PathSaid";

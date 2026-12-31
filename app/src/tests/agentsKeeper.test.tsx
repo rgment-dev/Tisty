@@ -14,7 +14,7 @@ import type { Filed, Folded, Papers } from "../core";
 import { AGENTS, hide, isHidden, showAll } from "../hiding";
 import { adopt } from "../locales";
 import { tellAgentsWork } from "../plugins/agentsWork";
-import { type Asked, askPerson } from "../plugins/asking";
+import { type Asked, askPerson } from "../plugins/asking/asking";
 import AgentsKeeper, { AGENTS_CHANGED, askAgents } from "../ui/AgentsKeeper";
 
 const ipc = vi.hoisted(() => ({

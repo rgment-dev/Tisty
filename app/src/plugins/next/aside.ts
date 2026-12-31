@@ -1,6 +1,6 @@
 import { type AsideDone, type AsideShown, pluginAsideYes } from "../../api/pluginAside";
 import type { OpenPlugin } from "../../api/pluginOpened";
-import { askPerson, oneAtATime } from "../asking";
+import { askPerson, oneAtATime } from "../asking/asking";
 import { called } from "../kept/called";
 import type { Family } from "../kept/family";
 import { type Hand, handless } from "../kept/gesture";

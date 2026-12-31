@@ -1,6 +1,6 @@
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { pluginScriptsYes, type ScriptsSheet } from "../../api/pluginScripts";
-import { askPerson, oneAtATime } from "../asking";
+import { askPerson, oneAtATime } from "../asking/asking";
 import { called } from "../kept/called";
 import type { Family } from "../kept/family";
 import { type Hand, handless } from "../kept/gesture";

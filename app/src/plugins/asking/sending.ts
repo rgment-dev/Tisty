@@ -1,4 +1,4 @@
-import { type PluginSend, pluginSend } from "../api/plugins";
+import { type PluginSend, pluginSend } from "../../api/plugins";
 import { useOnScreen } from "./onScreen";
 
 const read = () => pluginSend();

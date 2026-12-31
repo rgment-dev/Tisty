@@ -3,6 +3,7 @@ import type { HandAt } from "../../api/plugins";
 import { PLUGIN_API_NEXT } from "../../featureFlags";
 import { withOwn } from "../agentsOwn";
 import { withFresh } from "../agentsSeen";
+import { withLeft } from "../asking/leftShort";
 import { asideSaid, filesSaid } from "../filesSaid";
 import { called } from "../kept/called";
 import type { Hand } from "../kept/gesture";
@@ -28,7 +29,6 @@ import {
 import { DOORS } from "../kept/served";
 import { shown, shownMeanwhile, waitsLong } from "../kept/shown";
 import type { FileRead, TextDrawn } from "../kept/types";
-import { withLeft } from "../leftShort";
 import { seen } from "../linksSeen";
 import { drawnHere, fileDrawn } from "../pictured";
 

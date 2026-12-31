@@ -1,11 +1,15 @@
 import type { Answer } from "tisty-api";
-import type { OpenPlugin } from "../api/pluginOpened";
+import type { OpenPlugin } from "../../api/pluginOpened";
 import {
   type AgentsWritten,
   pluginAgentsEntry,
   pluginAgentsHook,
   pluginAgentsWrite,
-} from "../api/plugins";
+} from "../../api/plugins";
+import { called } from "../kept/called";
+import { type Hand, handless } from "../kept/gesture";
+import type { Methods, Waiting } from "../kept/method";
+import { saidEnough, saidNo, saidNoTo, saidYes } from "../kept/noes";
 import {
   type AgentsAsked,
   askPerson,
@@ -15,10 +19,6 @@ import {
   LeftOut,
   oneAtATime,
 } from "./asking";
-import { called } from "./kept/called";
-import { type Hand, handless } from "./kept/gesture";
-import type { Methods, Waiting } from "./kept/method";
-import { saidEnough, saidNo, saidNoTo, saidYes } from "./kept/noes";
 import { leaveShort } from "./leftShort";
 
 export const AGENTS_WRITES = [

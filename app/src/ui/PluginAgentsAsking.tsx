@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useId, useState } from "react";
 import { fill, t } from "../locales";
-import type { AgentsAsked } from "../plugins/asking";
+import type { AgentsAsked } from "../plugins/asking/asking";
 import {
   Answers,
   type Asking,

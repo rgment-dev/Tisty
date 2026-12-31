@@ -15,11 +15,11 @@ vi.mock("../api/plugins", () => ({
 import { pluginCall, pluginCancel, pluginProcessYes } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, t } from "../locales";
+import { PROPOSE_METHOD, proposes } from "../plugins/asking/linkedProposing";
+import { RUN_METHOD, runs } from "../plugins/asking/processAsking";
 import { handOf } from "../plugins/kept/gesture";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/kept/noes";
 import { NUMBERS } from "../plugins/kept/served";
-import { PROPOSE_METHOD, proposes } from "../plugins/linkedProposing";
-import { RUN_METHOD, runs } from "../plugins/processAsking";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";
 

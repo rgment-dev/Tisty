@@ -21,7 +21,7 @@ vi.mock("../api/events", () => ({
 }));
 
 import { fill, t } from "../locales";
-import { askPerson } from "../plugins/asking";
+import { askPerson } from "../plugins/asking/asking";
 import PluginRunning from "../plugins/PluginRunning";
 import PluginAsking from "../ui/PluginAsking";
 

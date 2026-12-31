@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api/events", () => ({ onTold: async () => () => undefined }));
 
 import { adopt, t } from "../locales";
-import { type Asked, askPerson } from "../plugins/asking";
+import { type Asked, askPerson } from "../plugins/asking/asking";
 import PluginAsking from "../ui/PluginAsking";
 
 type From = Asked["from"];

@@ -11,8 +11,15 @@ import PluginSending from "../ui/PluginSending";
 import { PluginSheetAsk } from "../ui/PluginSheets";
 import { importsAgents } from "./agentsImporting";
 import { marksHooks } from "./agentsMarking";
-import { writesAgents, writesHooks } from "./agentsProposing";
 import { syncsAgents } from "./agentsSyncing";
+import { writesAgents, writesHooks } from "./asking/agentsProposing";
+import { settlesChanges } from "./asking/changesAsking";
+import { settlesDrafts } from "./asking/draftsAsking";
+import { asksTargets, takenBack } from "./asking/linkedAsking";
+import { proposes } from "./asking/linkedProposing";
+import PluginUndo from "./asking/PluginUndo";
+import { runs } from "./asking/processAsking";
+import { offered } from "./asking/undoing";
 import {
   CAPTURE_METHOD,
   type CaptureEnded,
@@ -21,9 +28,7 @@ import {
   notKept,
 } from "./captures";
 import { openedWith } from "./carrying";
-import { settlesChanges } from "./changesAsking";
 import { reads } from "./door/methods";
-import { settlesDrafts } from "./draftsAsking";
 import { type FolderPlace, setPageOpener } from "./folders";
 import { seeFolderWays, setFoldersTeller } from "./folderWays";
 import { mountPlugin } from "./frame";
@@ -40,8 +45,6 @@ import type { Found, Thing } from "./kept/things";
 import { OPENING_MS } from "./kept/waits";
 import { wake } from "./kept/waking";
 import { answersKeys } from "./keyed";
-import { asksTargets, takenBack } from "./linkedAsking";
-import { proposes } from "./linkedProposing";
 import { groupsDrawn, setGroups } from "./linksSeen";
 import { nextMethods, textLinks } from "./next";
 import { useNoticing } from "./next/noticing";
@@ -69,10 +72,8 @@ import { FOLDER_CHANGED } from "./PluginFolder";
 import PluginRunning from "./PluginRunning";
 import PluginShut from "./PluginShut";
 import PluginsHeld from "./PluginsHeld";
-import PluginUndo from "./PluginUndo";
 import PluginWrote from "./PluginWrote";
 import { type PageHeld, pageHeld } from "./pageHeld";
-import { runs } from "./processAsking";
 import { setProviders } from "./providing";
 import { rounds } from "./rounds";
 import { seeAgentsWork } from "./seeingAgentsWork";
@@ -82,7 +83,6 @@ import { started } from "./starting";
 import { tended } from "./tended";
 import { useThemeChosen, wearTheme } from "./theming";
 import { readTrees } from "./trees";
-import { offered } from "./undoing";
 import { useSleepers } from "./useSleepers";
 import { wentSeen } from "./went";
 import { backAgain } from "./whereabouts";

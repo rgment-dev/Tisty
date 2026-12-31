@@ -1,5 +1,5 @@
 import type { AgentsReaders } from "tisty-api";
-import { stored } from "../stored";
+import { stored } from "../../stored";
 
 const left = stored<readonly string[]>("tisty.agents.shortLeft", (said) =>
   Array.isArray(said) ? said.filter((one) => typeof one === "string") : [],

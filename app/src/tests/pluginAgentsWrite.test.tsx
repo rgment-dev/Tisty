@@ -15,7 +15,7 @@ vi.mock("../api/plugins", () => ({
 
 import { pluginAgentsWrite, pluginAgentsYes, pluginCall, pluginLinkedYes } from "../api/plugins";
 import { fill, t } from "../locales";
-import { type AGENTS_WRITES, writesAgents } from "../plugins/agentsProposing";
+import { type AGENTS_WRITES, writesAgents } from "../plugins/asking/agentsProposing";
 import { callFinished } from "../plugins/door/methods";
 import { handOf } from "../plugins/kept/gesture";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/kept/noes";
@@ -918,7 +918,7 @@ describe("a plugin settles the skills only some assistants read", () => {
   it("remembers what was left in an earlier window", async () => {
     vi.resetModules();
     localStorage.setItem("tisty.agents.shortLeft", JSON.stringify(["s-2", 7]));
-    const { withLeft } = await import("../plugins/leftShort");
+    const { withLeft } = await import("../plugins/asking/leftShort");
 
     const said = withLeft(SHORT) as typeof SHORT;
 

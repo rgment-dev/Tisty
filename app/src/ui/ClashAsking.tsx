@@ -1,4 +1,4 @@
-import type { ClashAsked } from "../plugins/asking";
+import type { ClashAsked } from "../plugins/asking/asking";
 import { type Asking, useAnswer } from "./AskingParts";
 import MirrorDecision from "./MirrorDecision";
 

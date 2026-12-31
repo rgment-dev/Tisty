@@ -14,10 +14,10 @@ vi.mock("../api/plugins", () => ({
 
 import { pluginCall, pluginLinkedYes } from "../api/plugins";
 import { fill, t } from "../locales";
+import { forgetDeclined } from "../plugins/asking/linkedAsking";
+import { PROPOSE_METHOD, proposes, RESOLVE_METHOD } from "../plugins/asking/linkedProposing";
 import { handOf } from "../plugins/kept/gesture";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/kept/noes";
-import { forgetDeclined } from "../plugins/linkedAsking";
-import { PROPOSE_METHOD, proposes, RESOLVE_METHOD } from "../plugins/linkedProposing";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";
 

@@ -1,5 +1,5 @@
 import type { HookTried, ProcessEnded } from "tisty-api";
-import type { OpenPlugin } from "../api/pluginOpened";
+import type { OpenPlugin } from "../../api/pluginOpened";
 import {
   callToken,
   type HookRan,
@@ -7,14 +7,14 @@ import {
   pluginAgentsTry,
   pluginCancel,
   pluginProcessYes,
-} from "../api/plugins";
-import { PLUGIN_API_NEXT } from "../featureFlags";
+} from "../../api/plugins";
+import { PLUGIN_API_NEXT } from "../../featureFlags";
+import { called } from "../kept/called";
+import { type Hand, handless } from "../kept/gesture";
+import type { Methods, Waiting } from "../kept/method";
+import { saidEnough, saidNo, saidNoTo, saidYes } from "../kept/noes";
+import { BridgeRefusal, refused } from "../kept/refusal";
 import { askPerson, oneAtATime, type ProcessAsked } from "./asking";
-import { called } from "./kept/called";
-import { type Hand, handless } from "./kept/gesture";
-import type { Methods, Waiting } from "./kept/method";
-import { saidEnough, saidNo, saidNoTo, saidYes } from "./kept/noes";
-import { BridgeRefusal, refused } from "./kept/refusal";
 
 export const RUN_METHOD = "processes.run";
 export const TRY_METHOD = "agents.runHook";

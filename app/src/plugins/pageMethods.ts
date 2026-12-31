@@ -1,18 +1,18 @@
 import type { OpenPlugin } from "../api/pluginOpened";
 import { importsAgents } from "./agentsImporting";
 import { marksHooks } from "./agentsMarking";
-import { writesAgents, writesHooks } from "./agentsProposing";
 import { syncsAgents } from "./agentsSyncing";
-import { settlesChanges } from "./changesAsking";
-import { settlesDrafts } from "./draftsAsking";
+import { writesAgents, writesHooks } from "./asking/agentsProposing";
+import { settlesChanges } from "./asking/changesAsking";
+import { settlesDrafts } from "./asking/draftsAsking";
+import { asksTargets } from "./asking/linkedAsking";
+import { proposes } from "./asking/linkedProposing";
+import { runs } from "./asking/processAsking";
 import type { Hand } from "./kept/gesture";
 import type { Methods } from "./kept/method";
-import { asksTargets } from "./linkedAsking";
-import { proposes } from "./linkedProposing";
 import { nextMethods } from "./next";
 import { notices } from "./noticing";
 import { copies, opens } from "./opening";
-import { runs } from "./processAsking";
 import { rounds } from "./rounds";
 import { saves } from "./saving";
 

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
-import { pluginUndo, pluginUndoForget } from "../api/plugins";
-import { saidPlainly } from "../refusal";
-import { queued } from "../saving";
+import { pluginUndo, pluginUndoForget } from "../../api/plugins";
+import { saidPlainly } from "../../refusal";
+import { queued } from "../../saving";
 
 export type Did =
   | "file-kept"

@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { NotRegistered } from "../changeSettling";
 import { fill, t } from "../locales";
-import { LeftOut, type Question, type WriteAsked } from "../plugins/asking";
+import { LeftOut, type Question, type WriteAsked } from "../plugins/asking/asking";
 import { troubleOf } from "../plugins/kept/keeping";
 import { saidPlainly } from "../refusal";
 import ComparedLines from "./ComparedLines";

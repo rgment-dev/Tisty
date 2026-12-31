@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useDeskActsIfAny } from "../desk";
-import type { DraftAsked } from "../plugins/asking";
+import type { DraftAsked } from "../plugins/asking/asking";
 import { saidPlainly } from "../refusal";
 import { type Asking, useAnswer } from "./AskingParts";
 import DraftWindow from "./DraftWindow";

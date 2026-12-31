@@ -1,4 +1,4 @@
-import type { ChangeAsked } from "../plugins/asking";
+import type { ChangeAsked } from "../plugins/asking/asking";
 import { type Asking, useAnswer } from "./AskingParts";
 import ChangeWindow from "./ChangeWindow";
 
