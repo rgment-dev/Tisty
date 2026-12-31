@@ -323,8 +323,9 @@ impl<'a> Table<'a> {
 
     /// Who hears that it was decided: nobody who was not told that it waited.
     pub(super) fn tells(&self, nth: usize) -> Option<String> {
-        let of = unsigned(self.things[nth].from);
-        let knows = of.filter(|(by, _, place)| self.ground.reads(by, place));
+        let thing = &self.things[nth];
+        let of = unsigned(thing.from);
+        let knows = of.filter(|(by, _, place)| self.ground.reads(by, place, &thing.at));
         knows.map(|(by, _, _)| by.plugin)
     }
 

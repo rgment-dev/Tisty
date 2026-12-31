@@ -208,12 +208,12 @@ impl<'a> Ground<'a> {
     }
 
     /// Whether the plugin may know what a file there says, and so anything that depends on it.
-    pub fn reads(&self, by: &Whose, place: &str) -> bool {
+    pub fn reads(&self, by: &Whose, place: &str, at: &Path) -> bool {
         let Some((record, lent)) = self.record(by).zip(self.lent(by, place).ok()) else {
             return false;
         };
         let may = |permission, one| holds(record, permission) && lent.uses.contains(&one);
-        may("mirror.in", PlaceUse::In) || may("files.read", PlaceUse::Read)
+        brought(lent, at) && (may("mirror.in", PlaceUse::In) || may("files.read", PlaceUse::Read))
     }
 
     /// Whether it may know of the files there that no mirror keeps.

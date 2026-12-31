@@ -138,6 +138,32 @@ fn who_only_writes_there_is_told_the_same_whatever_is_in_the_file_and_after_it()
 }
 
 #[test]
+fn a_file_whose_ending_does_not_come_is_told_the_same_whatever_it_says() {
+    let said = |name: &str, words: &str| {
+        let mut room = Room::new();
+        let record = holding(EVERY);
+        let doc = room.doc("Trip");
+        room.brings_only("md");
+        let file = name.replace("{title}", "Trip");
+        std::fs::write(room.folder("notes").join(file), words).unwrap();
+        let union = of_docs(&room, &[&doc], name, (true, false));
+        room.keeps(&record, union);
+        let mut all = vec![told(&room, &record)];
+        room.rounds(&record);
+        all.push(told(&room, &record));
+        room.archives(&doc, true);
+        all.push(told(&room, &record));
+        let states: Vec<_> = all.iter().map(|one| stood(one)).collect();
+        (json!(all).to_string().replace(&doc, "it"), states)
+    };
+    let same = |name| (said(name, "# Trip\n"), said(name, "other\n"));
+    let (equal, other) = same("{title}.txt");
+    assert_eq!(equal, other);
+    let ((_, equal), (_, other)) = same("{title}.md");
+    assert_ne!(equal, other, "what comes is read");
+}
+
+#[test]
 fn two_that_go_to_one_file_name_each_other() {
     let mut room = Room::new();
     let record = holding(EVERY);

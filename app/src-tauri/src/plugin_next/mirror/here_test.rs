@@ -130,6 +130,19 @@ impl Room {
         std::fs::write(kept.join(format!("{HERE}.json")), json!(all).to_string()).unwrap();
     }
 
+    /// Files go and come in `notes`, and only those with that ending come.
+    pub fn brings_only(&self, ending: &str) {
+        let at = self.folder("notes");
+        let real = at.canonicalize().unwrap();
+        let kept = held(&self.session).paths.plugin_places();
+        std::fs::create_dir_all(&kept).unwrap();
+        let place = json!([{
+            "id": "notes", "title": "Notes", "kind": "folder", "uses": ["out", "in"], "at": at,
+            "real": real, "endings": [ending],
+        }]);
+        std::fs::write(kept.join(format!("{HERE}.json")), place.to_string()).unwrap();
+    }
+
     pub fn keeps(&mut self, record: &Installed, union: Value) {
         let union = serde_json::from_value(union).unwrap();
         let by = whose(record);
@@ -335,16 +348,8 @@ fn each_way_takes_its_permission_and_a_place_given_for_it() {
 fn a_mirror_that_also_writes_brings_nothing_from_a_file_the_person_was_not_told_of() {
     let mut room = Room::new();
     let doc = room.doc("Trip");
-    let at = room.folder("notes");
     let record = holding(EVERY);
-    let real = at.canonicalize().unwrap();
-    let kept = held(&room.session).paths.plugin_places();
-    std::fs::create_dir_all(&kept).unwrap();
-    let place = json!([{
-        "id": "notes", "title": "Notes", "kind": "folder", "uses": ["out", "in"], "at": at,
-        "real": real, "endings": ["md"],
-    }]);
-    std::fs::write(kept.join(format!("{HERE}.json")), place.to_string()).unwrap();
+    room.brings_only("md");
     for (name, back) in [("{title}.md", true), ("{title}.txt", false)] {
         room.keeps(&record, of_docs(&room, &[&doc], name, (true, true)));
         let laid = room.laid(&record);
