@@ -148,3 +148,17 @@ pub(in crate::mcp) fn moved_under_you(named: &str, section: &Section) -> Refused
         section.at, section.title, section.title
     ))
 }
+
+pub(in crate::mcp) fn heading_level(line: &str) -> Option<usize> {
+    let marks = line.chars().take_while(|mark| *mark == '#').count();
+    ((1..=6).contains(&marks) && line[marks..].starts_with([' ', '\t'])).then_some(marks)
+}
+
+// Only a heading as high as the section's own takes its place; a deeper one goes under it.
+pub(in crate::mcp) fn takes_the_heading_s_place(new: &str, heading: &str) -> bool {
+    let own = heading_level(heading).unwrap_or(1);
+    new.lines()
+        .find(|one| !one.trim().is_empty())
+        .and_then(heading_level)
+        .is_some_and(|level| level <= own)
+}

@@ -1,3 +1,4 @@
+pub(super) mod agent_files;
 pub(super) mod asked;
 pub(super) mod community;
 pub(super) mod doc_names;
