@@ -14,7 +14,8 @@ use crate::linked::{Fault, escapes, on_disk, path_key};
 /// Whether a file, or a piece of one, may be taken away. Asked only of one that would go, and again right before.
 pub type LetsGo<'a> = &'a dyn Fn(&Row) -> Result<(), Why>;
 
-/// Whether what each file would do is still what was agreed, asked before any goes.
+/// Whether what each file would do is still what was agreed, asked before any goes. What a cut write left unknown is not
+/// among them, as nobody is told of it ahead.
 pub type Agreed<'a> = &'a dyn Fn(&[Stood]) -> bool;
 
 /// Why nothing was let go of.
@@ -90,7 +91,6 @@ pub fn let_go_agreed(
     let listed = known.clone();
     let mut going = Going::of(known.clone(), held(home));
     let mut told = going.over(letting(&listed, &what, roots), lets);
-    told.extend(untold);
     let landed = match agreed(&told) {
         true => going.lands(home, &mut known, lets),
         false => Err(Halted::Changed),
@@ -107,6 +107,7 @@ pub fn let_go_agreed(
         }
         return Err(why);
     }
+    told.extend(untold);
     if going.book != known {
         going.book.settle(home, &known).map_err(unkept)?;
     }
