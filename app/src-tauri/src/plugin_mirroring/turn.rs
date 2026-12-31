@@ -6,13 +6,14 @@ use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use jiff::Timestamp;
 use tisty_core::State;
 use tisty_core::api::documents::docs;
 use tisty_core::api::sharing::veiled::VeilKey;
 use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{
-    self, Act, Book, Desk, Due, Held, Laid, Lands, Of, Shaped, Side, Stood, Thing, Unformed, Union,
-    Unread, Ways, Why, unformed, unsigned,
+    self, Act, Book, Desk, Due, FILED, Held, Laid, Lands, Of, Shaped, Side, Stood, Thing, Unformed,
+    Union, Unread, Ways, Why, unformed, unsigned,
 };
 use tisty_core::event::Whose;
 use tisty_core::model::{DocId, Kept};
@@ -212,6 +213,7 @@ pub fn round(ground: &Ground<'_>) -> Ran {
     };
     let stood = mirror::round(&home, &mut book, &things, &mut table);
     let born = table.born;
+    filed(ground.session, &records, &book, &laid);
     let did = did(&owners, &laid.due, &stood);
     let soon = laid.due.iter().zip(&stood).any(|(due, one)| {
         due.came() && one.act == Act::Wait(Why::Moving) && mirror::settling(due.at())
@@ -251,6 +253,19 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         born,
         soon,
     })
+}
+
+/// Says to every computer whose files these are. What cannot be said now is said after another round.
+fn filed(session: &Mutex<Session>, records: &[Installed], book: &Book, laid: &Laid) {
+    for record in records {
+        let now = Timestamp::now();
+        let mut session = held(session);
+        let by = &session.config.device_id;
+        let ops = (session.state).filing(by, now, &whose(record), (book, laid));
+        if let Ok(ops) = ops {
+            let _ = store::keep(&mut session, record, FILED, now, ops);
+        }
+    }
 }
 
 /// What the pages of the plugins are to be asked for. One that cannot be named to its plugin waits.

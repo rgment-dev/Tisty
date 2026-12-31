@@ -136,6 +136,11 @@ impl Union {
         self.comes && self.ways.out && self.ways.back
     }
 
+    /// Whether it writes files that would be taken for new ones, were it to take them from now on.
+    pub(super) fn may_bear(&self) -> bool {
+        self.ways.out && born::fits(self).is_ok()
+    }
+
     pub fn fits(&self) -> Result<(), Unset> {
         if self.only_comes() {
             return self.brings();

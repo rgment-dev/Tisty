@@ -2,7 +2,7 @@
 
 use std::time::{Duration, SystemTime};
 
-use tisty_core::api::syncing::mirror::{Lands, born_of, named as mirror_of};
+use tisty_core::api::syncing::mirror::{FILED, Lands, born_of, named as mirror_of};
 use tisty_core::event::DeviceId;
 use tisty_core::model::Hand;
 
@@ -909,6 +909,30 @@ fn a_document_taken_away_in_tisty_does_not_come_back_and_its_file_is_the_persons
         assert!(shore.docs().is_empty());
         assert_eq!(shore.says("ana/One.md").unwrap(), said("One") + "More.\n");
     }
+}
+
+#[test]
+fn where_a_document_of_tisty_went_is_said_once_to_every_computer() {
+    let shore = bears("{title}.md");
+    let id = shore.doc("# One\n");
+    let said = || {
+        let now = held(&shore.session);
+        let by = &now.state.mirrors().next().unwrap().whose.clone();
+        let all = now
+            .state
+            .plugin_data
+            .drawer(by, FILED)
+            .into_iter()
+            .flatten();
+        let keys: Vec<String> = all.map(|(slot, _)| slot.key.clone()).collect();
+        (keys, now.writes())
+    };
+    assert_eq!(shore.acts(), [Act::Write]);
+    let (keys, writes) = said();
+    assert_eq!(keys.len(), 1);
+    assert!(keys[0].ends_with(&format!(".{id}")) && !keys[0].contains("One"));
+    assert_eq!(shore.acts(), [Act::Rest]);
+    assert_eq!(said(), (keys, writes));
 }
 
 #[test]
