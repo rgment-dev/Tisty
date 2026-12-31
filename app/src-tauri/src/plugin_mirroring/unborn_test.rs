@@ -4,7 +4,8 @@ use serde_json::Value;
 use tisty_plugin::calls::mirror::{MirrorCard, MirrorMay, MirrorState};
 
 use super::*;
-use crate::plugin_next::mirror::{clashes, list, yeses};
+use crate::plugin_next::mirror::pausing::{self, Who};
+use crate::plugin_next::mirror::{clashes, in_settings, list, yeses};
 
 const EVERY: &[&str] = &["docs.read", "mirror.out", "mirror.in"];
 
@@ -50,6 +51,26 @@ impl Shore {
         yeses::settled(&self.session, wanted, (said("review"), said("print")))
             .map_err(|refusal| refusal.code)
     }
+
+    /// The person's word on what the window named: to leave it out, or to be asked again.
+    fn leaves_out(&self, shown: &Value, paused: bool) -> Result<bool, &'static str> {
+        let what = serde_json::from_value(shown["becomes"]["leaves"].clone()).unwrap();
+        in_settings::says_so(&self.session, &every_way(&whose()), what, paused)
+            .map_err(|refusal| refusal.code)
+    }
+
+    /// What Settings says is paused apart: the name of each.
+    fn left_out(&self) -> Vec<Option<String>> {
+        let record = every_way(&whose());
+        let told = in_settings::told_of(&self.session, &record, |_| vec![record.clone()]);
+        let [mirror] = &told.unwrap()[..] else {
+            panic!()
+        };
+        let parts = mirror.parts.iter();
+        parts
+            .map(|one| one.doc.as_ref().unwrap().title.clone())
+            .collect()
+    }
 }
 
 fn lines(shown: &Value) -> String {
@@ -77,7 +98,7 @@ fn a_new_file_that_waits_is_shown_whole_and_a_yes_brings_those_very_words() {
             (&json!("in"), &json!(["asks"]))
         );
         assert_eq!(shown["title"], "One");
-        assert_eq!(shown["becomes"], json!({ "folder": "Notes" }));
+        assert_eq!(shown["becomes"]["folder"], "Notes");
         assert_eq!(shown["yes"]["may"], true);
         assert_eq!(lines(&shown), words);
 
@@ -142,4 +163,74 @@ fn who_may_not_read_documents_is_told_nothing_of_a_new_file() {
                 .all(|one| one["review"].is_null())
         );
     }
+}
+
+#[test]
+fn a_new_file_left_out_stays_out_until_the_person_lets_it_be_asked_again() {
+    for (ways, at) in [(BOTH, WHERE), (IN_ALONE, "")] {
+        let shore = Shore::asking(ways, at);
+        let words = said("One");
+        shore.leaves("ana/One.md", &words);
+        let shown = shore.shown();
+        assert!(shore.says_yes(&shown).is_ok());
+        assert_eq!(shore.leaves_out(&shown, true), Ok(true));
+        for _ in 0..2 {
+            assert_eq!(shore.acts(), [Act::Wait(Why::Paused)]);
+        }
+        assert_eq!(shore.left_out(), [Some("ana/One.md".to_owned())]);
+        assert_eq!(shore.cards(EVERY)[0].review, None);
+
+        let file = shore.out.join("ana/One.md");
+        std::fs::remove_file(&file).unwrap();
+        assert!(shore.left_out().is_empty(), "there is nothing to go on");
+        assert_eq!(shore.leaves_out(&shown, true), Err("gone"));
+        shore.leaves("ana/One.md", said("One") + "Again.\n");
+        assert_eq!(shore.acts(), [Act::Wait(Why::Paused)]);
+        assert_eq!(shore.left_out(), [Some("ana/One.md".to_owned())]);
+
+        shore.leaves("ana/One.md", &words);
+        assert_eq!(shore.leaves_out(&shown, false), Ok(true));
+        assert!(shore.left_out().is_empty());
+        assert_eq!(
+            shore.acts(),
+            [Act::Wait(Why::Asks)],
+            "the yes before it is no more"
+        );
+        assert!(shore.docs().is_empty());
+    }
+}
+
+#[test]
+fn a_new_file_left_out_is_still_listed_once_it_could_be_no_document() {
+    let shore = Shore::asking(BOTH, WHERE);
+    shore.leaves("ana/One.md", said("One"));
+    let shown = shore.shown();
+    assert_eq!(shore.leaves_out(&shown, true), Ok(true));
+    for unfit in [&b" \n"[..], &b"\xff\xfe\xfa"[..]] {
+        shore.leaves("ana/One.md", unfit);
+        assert_eq!(shore.left_out(), [Some("ana/One.md".to_owned())]);
+        assert_eq!(shore.leaves_out(&shown, false), Ok(true));
+        assert!(shore.left_out().is_empty());
+        assert_eq!(shore.leaves_out(&shown, true), Ok(true));
+    }
+}
+
+#[test]
+fn only_the_person_leaves_out_a_new_file_and_only_one_of_that_mirror() {
+    let shore = Shore::asking(BOTH, WHERE);
+    shore.leaves("ana/One.md", said("One"));
+    let shown = shore.shown();
+    let leaves = &shown["becomes"]["leaves"];
+    let asked = json!({
+        "mirror": leaves["mirror"], "of": { "doc": leaves["doc"] },
+        "place": leaves["place"], "paused": true,
+    });
+    let asked = serde_json::from_value(asked).unwrap();
+    let by_plugin = pausing::pause(&shore.session, &every_way(&whose()), &asked, Who::Plugin);
+    assert!(by_plugin.is_err());
+
+    let mut other = shown.clone();
+    other["becomes"]["leaves"]["doc"] = json!(tisty_core::model::DocId::generate());
+    assert_eq!(shore.leaves_out(&other, true), Err("gone"));
+    assert_eq!(shore.acts(), [Act::Wait(Why::Asks)]);
 }

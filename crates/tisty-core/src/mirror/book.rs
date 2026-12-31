@@ -837,6 +837,11 @@ impl Book {
         self.answers.insert(at.into().key(), said);
     }
 
+    /// What was answered of it holds no more, so it is asked again.
+    pub fn unanswer<'a>(&mut self, at: impl Into<Spot<'a>>) {
+        self.answers.remove(&at.into().key());
+    }
+
     pub fn answered<'a>(&self, at: impl Into<Spot<'a>>) -> Option<&Answer> {
         self.answers.get(&at.into().key())
     }

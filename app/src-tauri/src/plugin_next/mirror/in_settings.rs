@@ -2,6 +2,7 @@
 //! back as it is from the plugin.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 use std::sync::Mutex;
 
 use serde::Serialize;
@@ -22,6 +23,7 @@ use super::here::{Ground, named};
 use super::list::{Looked, Stands, says, stands, stands_there, weight};
 use super::pausing::{self, Who};
 use super::setting::{ShownOf, of, way};
+use super::unborn;
 use crate::plugin_next::live::moved;
 use crate::plugins::kept::found::doc_named;
 use crate::plugins::kept::placed::standing::{on_this_computer, shown};
@@ -117,9 +119,18 @@ fn kept(
     mine.map(|set| {
         let name = set.name();
         let union = set.union.as_ref();
-        let mut pauses = pauses(looked, &set, book);
+        let new = |one: &Pause| unborn::found(&laid, one);
+        let mut pauses = pauses(looked, &set, (book, &new));
         let paused = pauses.remove(&(None, None)).unwrap_or_default();
-        let parts = parts(looked, union, pauses);
+        let title = |doc: &str, place: &Option<String>| {
+            let at = new(&Pause {
+                mirror: name.clone(),
+                doc: Some(doc.to_owned()),
+                place: place.clone(),
+            })?;
+            Some(unborn::called(ground, record, place.as_deref()?, at))
+        };
+        let parts = parts(looked, union, (pauses, &title));
         let stood = match (union, paused.as_slice()) {
             (None, _) => Stood::whole(Act::Wait(Why::Unread)),
             (_, [By::Person, ..]) => Stood::word("paused"),
@@ -204,10 +215,14 @@ fn short(ground: &Ground<'_>, by: &Whose, union: &Union) -> Vec<(&'static str, &
 
 type Pauses = BTreeMap<(Option<String>, Option<String>), Vec<By>>;
 
+/// The new file a pause is of, if it is of one.
+type NewOf<'a, 'b> = &'b dyn Fn(&Pause) -> Option<&'a Path>;
+
 /// Each with all who said it, as the person lets go on what both paused at once.
-fn pauses(looked: &Looked, set: &Set<'_>, book: &Book) -> Pauses {
+fn pauses(looked: &Looked, set: &Set<'_>, (book, new): (&Book, NewOf<'_, '_>)) -> Pauses {
     let mut all = Pauses::new();
-    for (Pause { doc, place, .. }, person) in book.pauses_of(&set.name()) {
+    for (one, person) in book.pauses_of(&set.name()) {
+        let Pause { doc, place, .. } = one;
         let by = match person {
             true => By::Person,
             false => By::Plugin,
@@ -217,6 +232,7 @@ fn pauses(looked: &Looked, set: &Set<'_>, book: &Book) -> Pauses {
             Some(doc) if Of::key_in(doc, set.whose).is_some() => Some(doc.clone()),
             Some(doc) => match doc.parse().ok().and_then(|id| looked.state.docs.get(&id)) {
                 Some(kept) => Some(kept.file.clone()),
+                None if new(one).is_some() => Some(doc.clone()),
                 None => continue,
             },
             None => None,
@@ -226,7 +242,14 @@ fn pauses(looked: &Looked, set: &Set<'_>, book: &Book) -> Pauses {
     all
 }
 
-fn parts(looked: &Looked, union: Option<&Union>, pauses: Pauses) -> Vec<KeptPart> {
+type Titled<'a> = &'a dyn Fn(&str, &Option<String>) -> Option<String>;
+
+/// `new` is how a file with no document is called.
+fn parts(
+    looked: &Looked,
+    union: Option<&Union>,
+    (pauses, new): (Pauses, Titled<'_>),
+) -> Vec<KeptPart> {
     let goes = |place: &str| {
         let mut to = union.into_iter().flat_map(|union| &union.to);
         to.any(|one| one.place == place)
@@ -238,7 +261,10 @@ fn parts(looked: &Looked, union: Option<&Union>, pauses: Pauses) -> Vec<KeptPart
             doc: doc.map(|doc| KeptDoc {
                 title: match Of::key_of(&doc) {
                     Some(key) => Some(key.to_owned()),
-                    None => doc_named(&looked.state, &doc).and_then(|kept| kept.title.clone()),
+                    None => match doc_named(&looked.state, &doc) {
+                        Some(kept) => kept.title.clone(),
+                        None => new(&doc, &place),
+                    },
                 },
                 doc,
             }),
@@ -358,22 +384,29 @@ fn record_of(session: &Mutex<Session>, id: &str) -> Answer<Installed> {
 }
 
 fn told(session: &Mutex<Session>, id: &str) -> Answer<Vec<KeptMirror>> {
+    told_of(session, &record_of(session, id)?, Looked::wanted)
+}
+
+pub(crate) fn told_of(
+    session: &Mutex<Session>,
+    record: &Installed,
+    wanted: impl FnOnce(&Looked) -> Vec<Installed>,
+) -> Answer<Vec<KeptMirror>> {
     let unread = || Refusal::of("unwritable");
-    let record = record_of(session, id)?;
     crate::session::caught_up(session).map_err(|_| unread())?;
     let looked = Looked::of(session);
-    let by = whose(&record);
+    let by = whose(record);
     // Looking at the folders takes a while, and most plugins keep nothing.
     if !looked.state.mirrors().any(|set| *set.whose == by) {
         return Ok(Vec::new());
     }
     let book = looked.book().map_err(|_| unread())?;
-    let given =
-        crate::plugins::kept::placed::read(&looked.paths.private(), id).map_err(|_| unread())?;
-    let records = looked.wanted();
+    let given = crate::plugins::kept::placed::read(&looked.paths.private(), &record.id)
+        .map_err(|_| unread())?;
+    let records = wanted(&looked);
     let all = on_this_computer(|on| {
         let ground = Ground::of(on, &looked.paths, &records, named(&looked.state));
-        kept(&looked, &ground, &record, &given, &book)
+        kept(&looked, &ground, record, &given, &book)
     });
     all.ok_or_else(unread)
 }
@@ -392,13 +425,21 @@ pub fn plugin_mirrors_kept(
 /// What of a mirror: all of it, or one document or one place alone.
 #[derive(Debug, serde::Deserialize)]
 pub struct Part {
-    mirror: String,
-    doc: Option<String>,
-    place: Option<String>,
+    pub(super) mirror: String,
+    pub(super) doc: Option<String>,
+    pub(super) place: Option<String>,
 }
 
 /// Whether it is as they said, and no other pause holds it still.
-fn says_so(session: &Mutex<Session>, record: &Installed, what: Part, paused: bool) -> Answer<bool> {
+pub(crate) fn says_so(
+    session: &Mutex<Session>,
+    record: &Installed,
+    what: Part,
+    paused: bool,
+) -> Answer<bool> {
+    if let Some(one) = unborn::left(&Looked::of(session), record, &what) {
+        return unborn::leave(session, record, (one, paused));
+    }
     let mut asked = json!({ "mirror": what.mirror, "paused": paused });
     if let Some(doc) = what.doc {
         asked["of"] = match Of::key_in(&doc, &whose(record)) {

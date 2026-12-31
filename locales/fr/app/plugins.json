@@ -1263,6 +1263,8 @@
   "yesBring": "Le faire entrer",
   "yesFiles": "Il va dans ces fichiers, avec le même texte :",
   "yesInTitle": "Faire entrer ce que dit le fichier ?",
+  "yesLeaveOut": "Le laisser dehors",
+  "yesLeaveOutSaid": "Si tu le laisses dehors, il reste en pause : {{name}} ne te redemande rien à son sujet tant que tu ne choisis pas « Reprendre » dans ses réglages.",
   "yesLet": "Le laisser sortir",
   "yesLongSeen": "Tu es à la fin : tu peux dire oui.",
   "yesLongUnseen": "Descends jusqu'à la fin pour pouvoir dire oui.",
