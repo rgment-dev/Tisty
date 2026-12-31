@@ -447,4 +447,116 @@ describe("what a page watches", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     expect(one.call).toHaveBeenCalledTimes(3);
   });
+
+  const more = (value: unknown) => ({ kind: "more", value });
+  // As the core answers: whole when asked afresh, and otherwise only what is new.
+  const core = () => {
+    const all = ["a"];
+    let sent = 0;
+    watched.mockImplementation(async (_plugin, _key, _call, afresh) => {
+      const fresh = all.slice(sent);
+      sent = all.length;
+      if (afresh) return whole([...all]);
+      return fresh.length > 0 ? more(fresh) : null;
+    });
+    return all;
+  };
+
+  it("comes whole again when the page answered it with an error, and never as more with a gap", async () => {
+    const all = core();
+    const one = opened();
+    await begun(one);
+    all.push("b");
+    one.call.mockRejectedValueOnce(new BridgeRefusal("failed"));
+    move();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(last(one.told())).toMatchObject({ kind: "more", value: ["b"] });
+    all.push("c");
+    move();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(one.told().slice(2)).toEqual([{ watch: "w-1", kind: "whole", value: ["a", "b", "c"] }]);
+  });
+
+  it("comes whole again when the error came after its reach moved", async () => {
+    const all = core();
+    const one = opened();
+    await begun(one);
+    all.push("b");
+    let fails = () => {};
+    one.call.mockImplementationOnce(
+      () =>
+        new Promise((_, refuse) => {
+          fails = () => refuse(new BridgeRefusal("failed"));
+        }),
+    );
+    move();
+    await vi.advanceTimersByTimeAsync(300);
+    move("reach", "acme");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(one.call).toHaveBeenCalledTimes(2);
+    fails();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(one.told().slice(2)).toEqual([{ watch: "w-1", kind: "whole", value: ["a", "b"] }]);
+  });
+
+  it("comes whole again when the error came while it was being read again", async () => {
+    const all = core();
+    const one = opened();
+    await begun(one);
+    all.push("b");
+    let fails = () => {};
+    one.call.mockImplementationOnce(
+      () =>
+        new Promise((_, refuse) => {
+          fails = () => refuse(new BridgeRefusal("failed"));
+        }),
+    );
+    move();
+    await vi.advanceTimersByTimeAsync(300);
+    let reads = () => {};
+    watched.mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          reads = () => done(more(["c"]));
+        }),
+    );
+    all.push("c");
+    move("reach", "acme");
+    await vi.advanceTimersByTimeAsync(300);
+    fails();
+    await vi.advanceTimersByTimeAsync(1);
+    reads();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(one.told().slice(2)).toEqual([{ watch: "w-1", kind: "whole", value: ["a", "b", "c"] }]);
+  });
+
+  it("insists three times with a page that fails, and gives it the next change whole", async () => {
+    const all = core();
+    const one = opened();
+    await begun(one);
+    one.call.mockRejectedValue(new BridgeRefusal("failed"));
+    all.push("b");
+    move();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(one.call).toHaveBeenCalledTimes(5);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(one.call).toHaveBeenCalledTimes(5);
+    one.call.mockResolvedValue(null);
+    all.push("c");
+    move();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(one.told().slice(5)).toEqual([{ watch: "w-1", kind: "whole", value: ["a", "b", "c"] }]);
+  });
+
+  it("insists three times too with a page that fails when told it is over", async () => {
+    const one = opened();
+    await begun(one);
+    one.call.mockRejectedValue(new BridgeRefusal("failed"));
+    watched.mockRejectedValue(refusal("denied"));
+    move();
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(one.told().slice(1)).toEqual(
+      Array.from({ length: 4 }, () => ({ watch: "w-1", kind: "over", value: null })),
+    );
+  });
 });

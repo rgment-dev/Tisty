@@ -29,6 +29,7 @@ const APART_MS = 200;
 const REST = 4;
 const MOST_APART_MS = 30_000;
 const AGAIN_MS = 1_000;
+const MOST_REFUSED = 3;
 
 // None of these says that it can no longer be read: only that it could not be just now.
 const PASSING: ReadonlySet<Refusal> = new Set(["busy", "timeout", "failed", "behind", "changed"]);
@@ -128,6 +129,8 @@ interface Watch {
   // What the plugin may read changed since this was judged.
   reached: boolean;
   gone: boolean;
+  // How many times in a row the page answered with an error of its own.
+  refused: number;
   call: string | undefined;
   // The page knows it by its name already.
   named: boolean;
@@ -228,15 +231,17 @@ export function watches(
         READ_WITHIN_MS,
       );
       let answered = false;
+      const afresh = one.afresh;
       try {
+        // Asked for again while this is read, it is for the next one.
+        one.afresh = false;
         one.moved = false;
         one.reached = false;
-        const fresh = await pluginWatched(plugin, one.key, call, one.afresh || one.finished);
+        const fresh = await pluginWatched(plugin, one.key, call, afresh || one.finished);
         const said = fresh ?? one.held;
         const joins = fresh?.kind === "more" && one.held !== undefined;
         one.held = undefined;
         answered = true;
-        one.afresh = false;
         if (joins) throw new Overtaken();
         if (!said) return null;
         const value = await finishes(plugin, one.method, said.value, one.args);
@@ -246,6 +251,7 @@ export function watches(
           one.held = said;
           throw new Overtaken();
         }
+        if (said.kind === "more" && one.afresh) throw new Overtaken();
         if (!drawn) return said;
         one.finished = true;
         if (now === one.heard) return null;
@@ -254,6 +260,7 @@ export function watches(
       } catch (error) {
         // Refused before it was read, what the page heard last still stands: said again, it would tell that something else moved.
         if (answered && !one.held) rehears(one);
+        if (!answered && afresh) one.afresh = true;
         throw error instanceof BridgeRefusal ? error : refusalOf(error);
       } finally {
         clearTimeout(late);
@@ -281,29 +288,46 @@ export function watches(
     const answered = new Promise<void>((done) => {
       late = done;
     });
+    let left = false;
     try {
       const args = { watch: one.name, kind: said.kind, value: said.value };
       const heard = page().call(CHANGED_METHOD, args, HEARD_WITHIN_MS, late, LONGEST_TOLD);
       // What it may read changed: it hears of that without waiting for it to be done with this.
       const hurried = new Promise<void>((done) => {
-        one.hurries = done;
+        one.hurries = () => {
+          left = true;
+          done();
+        };
+      });
+      // Refused once nobody waits for it, it was not heard either.
+      heard.catch((error: unknown) => {
+        if (!left || one.gone || page().stopped || refusalIn(error) === "timeout") return;
+        rehears(one);
+        wakes(one);
       });
       await Promise.race([heard, hurried]);
+      if (!left) one.refused = 0;
     } catch (error) {
-      const why = error instanceof BridgeRefusal ? error.code : "failed";
+      const why = refusalIn(error);
       // It has it, and is slow: nothing else is told until it is done with it, or long after.
       if (why === "timeout") return Promise.race([answered, waits(one, MOST_APART_MS)]);
       if (why === "too-big") throw error;
-      if (why === "busy") {
-        rehears(one);
-        one.moved = true;
-        await waits(one, AGAIN_MS);
+      if (page().stopped) return;
+      rehears(one);
+      if (why !== "busy" && one.refused >= MOST_REFUSED) {
+        one.refused = 0;
+        return;
       }
+      const rest = why === "busy" ? AGAIN_MS : AGAIN_MS * 2 ** one.refused;
+      if (why !== "busy") one.refused += 1;
+      one.moved = true;
+      await waits(one, rest);
     }
   };
 
   const ends = async (one: Watch) => {
     letGo(one);
+    one.refused = 0;
     do {
       one.moved = false;
       if (page().stopped) return;
@@ -363,6 +387,7 @@ export function watches(
       moved: false,
       telling: true,
       gone: false,
+      refused: 0,
       reached: false,
       call: undefined,
       named: false,
@@ -416,6 +441,9 @@ export function watches(
     },
   };
 }
+
+const refusalIn = (error: unknown): Refusal =>
+  error instanceof BridgeRefusal ? error.code : "failed";
 
 function refuses(error: unknown): never {
   throw refusalOf(error);
