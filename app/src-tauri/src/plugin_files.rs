@@ -19,6 +19,7 @@ use tisty_core::api::tasks::ics;
 use tisty_plugin::calls::files::{
     FileContent, FileEvent, FileForm, FileRead, FilesList, FilesRead, PlaceKind, PlaceState,
 };
+use tisty_plugin::calls::scripts::SCRIPTS_AT_MOST;
 use tisty_plugin::calls::things::{Inside, LONGEST_PATH, Thing};
 use tisty_plugin::calls::{Cause, Fault, Lacks, Listed, Maybe, Refused};
 use tisty_plugin::closed::{self, Shut};
@@ -825,6 +826,27 @@ fn opened(asked: &Asked<'_>, args: &FilesRead) -> Result<Opened, Fault> {
             })?)
         }
     }
+}
+
+/// A script the plugin names by its file, for the person to read, and where it is. The plugin is told nothing of it.
+pub fn script(asked: &Asked<'_>, of: &Thing) -> Result<(String, PathBuf), Refused> {
+    let (named, inside) = place_of(of)?;
+    in_a_place(asked, named, |here, place, unasked| {
+        script_in(here, place, inside, unasked)
+    })
+}
+
+fn script_in(
+    here: &Here<'_>,
+    place: &Placed,
+    inside: Option<&str>,
+    unasked: Unasked<'_>,
+) -> Result<(String, PathBuf), Refused> {
+    let (at, bytes) = taken(here, place, inside, SCRIPTS_AT_MOST as u64, unasked)?;
+    let said = String::from_utf8(bytes).map_err(|_| Refused::Unfit)?;
+    // Tisty puts the mark some programs begin a file with back where it is needed.
+    let bare = said.strip_prefix('\u{feff}').unwrap_or(&said).to_owned();
+    Ok((bare, at))
 }
 
 /// Each plugin and each file, by `about`, have marks and prints of their own, so neither says what two of them share.

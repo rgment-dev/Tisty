@@ -103,9 +103,11 @@ import type {
 } from "./places";
 import type {
   ListOfScriptCard,
+  ProcessEnded,
   ProcessesDropArgs,
   ProcessesKeepArgs,
   ProcessesListArgs,
+  ProcessesRunArgs,
   ScriptsKept,
 } from "./processes";
 import type {
@@ -230,6 +232,7 @@ export interface TistyMethods
     | "network.fetch"
     | "permissions.ask"
     | "permissions.check"
+    | "processes.run"
     | "store.delete"
     | "store.get"
     | "store.list"
@@ -607,7 +610,8 @@ export interface TistyMethods
    * asked again. Any program of the computer may use the lines it gives. They go on working while
    * the plugin is off, unless the person stops them too. Without the permission, or once the plugin
    * is removed, a line does nothing and ends well. Permission `processes.keep` (critical). Part of
-   * it needs `platform.wsl` (critical) too. Since 1.1.
+   * it needs `platform.wsl` (critical) and `files.pick` (medium) and `files.read` (risky) too.
+   * Since 1.1.
    */
   "processes.keep": { args: ProcessesKeepArgs; value: ScriptsKept };
   /**
@@ -864,6 +868,15 @@ export interface TistyMethods
    * explained before it is offered. It brings up no question. No permission. Since 1.0.
    */
   "permissions.check": { args: PermissionsCheckArgs; value: Lacking };
+  /**
+   * Asks the person to run a script once on this computer. They read it whole every time, with what
+   * it is sent and the folder it works in, and a yes is never remembered. When it ends, or the
+   * plugin or Tisty does, Tisty ends what it started too, but for what steps out on purpose. A
+   * password or a key in what it is sent is told to the person, who decides, and never to the
+   * plugin. Permission `processes.run` (critical). Part of it needs `platform.wsl` (critical) too.
+   * Since 1.0.
+   */
+  "processes.run": { args: ProcessesRunArgs; value: ProcessEnded };
   /**
    * Reads what the plugin kept under a name. What a plugin keeps is its own and stays on this
    * computer, or goes to the person's others when it was kept with sync. A name is one for each

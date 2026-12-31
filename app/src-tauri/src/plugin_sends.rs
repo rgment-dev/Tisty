@@ -50,10 +50,25 @@ pub enum To {
         name: String,
         with: String,
         seconds: u64,
+        #[serde(flatten)]
+        works: Works,
     },
     Folder {
         at: String,
     },
+}
+
+/// Where a script works, when it is not an empty folder of Tisty's, and whether its plugin reads what it writes.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Works {
+    pub at: Option<String>,
+    /// Where that leads, when a link is on the way.
+    pub leads: Option<String>,
+    pub distro: Option<String>,
+    /// Whom it runs as in there, which may be root.
+    pub user: Option<String>,
+    pub output: bool,
 }
 
 impl To {
@@ -77,7 +92,13 @@ impl To {
     fn longest(&self) -> usize {
         match self {
             Self::Site { address, .. } | Self::Browser { address, .. } => address.len(),
-            Self::Script { name, with, .. } => name.len().max(with.len()),
+            Self::Script {
+                name, with, works, ..
+            } => {
+                let at = [&works.at, &works.leads].into_iter().flatten();
+                at.map(String::len)
+                    .fold(name.len().max(with.len()), usize::max)
+            }
             Self::Folder { at } => at.len(),
         }
     }
@@ -121,6 +142,9 @@ pub enum What {
     /// The name that goes with a key of the person's: the plugin writes it.
     User,
     Script,
+    /// What a script reads from its standard input.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    Input,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

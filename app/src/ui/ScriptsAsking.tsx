@@ -103,6 +103,7 @@ function Table({ table, first }: Readonly<{ table: ScriptTable; first: boolean }
           <Words row={row} of="output" />
           <Words row={row} of="errors" />
           <p>{codeSaid(row)}</p>
+          {row.stops && <p>{t("pluginScriptStops")}</p>}
           {row.repeat && <Repeats repeat={row.repeat} />}
         </div>
       ))}
@@ -133,13 +134,24 @@ function Way({ line }: Readonly<{ line: ScriptLine }>) {
         <p className="mt-1.5 text-ink">{t("pluginScriptOtherwise")}</p>
       )}
       {!covered && <p>{t("pluginScriptWhole")}</p>}
+      {line.about && <p className="mt-1.5">{fill("pluginScriptAbout", plainToSee(line.about))}</p>}
     </li>
   );
 }
 
 const whereOf = (one: ScriptShown) => {
   if (one.caller) return t("pluginScriptCaller");
-  return one.at ? <PathSaid at={one.at} /> : t("pluginScriptEmpty");
+  if (!one.at) return t("pluginScriptEmpty");
+  return (
+    <>
+      <PathSaid at={one.at} />
+      {one.leads && (
+        <span className="block">
+          {t("pluginPlacesLeads")} <PathSaid at={one.leads} />
+        </span>
+      )}
+    </>
+  );
 };
 
 // Said outside the fold: a program the script uses may run what one of them says, so none waits to be opened.
@@ -183,6 +195,15 @@ function One({ one, plugin }: Readonly<{ one: ScriptShown; plugin: string }>) {
         <dd className="text-ink">
           <PathSaid at={one.with} />
         </dd>
+        {one.from && (
+          <>
+            <dt className="text-faint">{t("pluginScriptFrom")}</dt>
+            <dd className="text-ink">
+              <PathSaid at={one.from} />
+              <span className="block text-soft">{t("pluginScriptFromWhy")}</span>
+            </dd>
+          </>
+        )}
         {distro && (
           <>
             <dt className="text-faint">{t("pluginScriptDistro")}</dt>
@@ -199,6 +220,13 @@ function One({ one, plugin }: Readonly<{ one: ScriptShown; plugin: string }>) {
       {one.used && (
         <p className="mt-2 text-[12.5px] leading-relaxed text-soft">
           {fill("pluginScriptUsed", plainToSee(plugin), plainToSee(one.used))}
+        </p>
+      )}
+      {one.hangs !== null && (
+        <p className="mt-2 text-[12.5px] leading-relaxed text-soft">
+          {one.hangs
+            ? fill("pluginScriptHangs", plainToSee(one.hangs))
+            : t("pluginScriptHangsUnnamed")}
         </p>
       )}
       {(one.again || one.paused) && (

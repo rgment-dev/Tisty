@@ -432,6 +432,16 @@ export type BlockAsked =
 export const pluginBlock = (asked: BlockAsked): Promise<string | null> =>
   invoke("plugin_block", { asked });
 
+/** Where a script runs when it is not an empty folder of Tisty's, and whether its plugin reads what it writes. */
+export interface RunWorks {
+  readonly at?: string | null;
+  /** Where that leads, when a link is on the way. */
+  readonly leads?: string | null;
+  readonly distro?: string | null;
+  readonly user?: string | null;
+  readonly output?: boolean;
+}
+
 export type SendTo =
   | {
       readonly kind: "site";
@@ -442,16 +452,16 @@ export type SendTo =
     }
   /** Its host is empty for what has no site, such as a mail to write. */
   | { readonly kind: "browser"; readonly host: string; readonly address: string }
-  | {
+  | ({
       readonly kind: "script";
       readonly name: string;
       readonly with: string;
       readonly seconds: number;
-    }
+    } & RunWorks)
   | { readonly kind: "folder"; readonly at: string };
 
 export interface SendItem {
-  readonly what: "file" | "text" | "headers" | "user" | "script";
+  readonly what: "file" | "text" | "headers" | "user" | "script" | "input";
   readonly name: string;
   readonly weighs: number;
   readonly kind: "text" | "picture" | "bytes";

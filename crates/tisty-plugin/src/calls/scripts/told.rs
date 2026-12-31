@@ -48,21 +48,37 @@ impl Described for ProcessesKeep {
         refusals: &[
             (
                 Refused::Denied,
-                "The plugin lacks the permission, or platform.wsl for a place inside a Linux distribution, or the person pressed nothing right before.",
+                "The plugin lacks the permission, or platform.wsl for a place inside a Linux distribution, or what reading the file of from needs, or the person pressed nothing right before.",
             ),
             (
                 Refused::Invalid,
-                "An argument is not well formed: a name that does not say what runs the script, two of one name, or a variable that may not be set.",
+                "An argument is not well formed: a name that does not say what runs the script, two of one name, a variable that may not be set, or not just one of script and from.",
+            ),
+            (
+                Refused::Unapproved,
+                "The place its file is in was not given to be read.",
             ),
             MISSING,
             BARRED,
             (
+                Refused::Behind,
+                "Its file is only in a cloud, and has not come down to this computer.",
+            ),
+            (
                 Refused::Unfit,
-                "Nothing on this computer runs that kind of script, or it would not be shown as it runs.",
+                "Nothing on this computer runs that kind of script, it would not be shown as it runs, its place is no folder, or its file is no text, is behind a link or is one that keeps passwords.",
+            ),
+            (
+                Refused::Changed,
+                "Its place leads somewhere else now, so the person has to choose it again; or its file changed while it was read.",
+            ),
+            (
+                Refused::NotRunning,
+                "Its place is inside a Linux distribution that is not running.",
             ),
             (
                 Refused::TooBig,
-                "The scripts are longer than one question takes.",
+                "The scripts are longer than one question takes, or a file is longer than a script may be.",
             ),
             FULL,
         ],
@@ -93,6 +109,11 @@ impl Described for ProcessesKeep {
                 ] }] }),
                 value: kept("check.py", &[Some("editor"), Some("nightly")]),
             },
+            Example {
+                name: "One the person already keeps in a folder they gave",
+                args: json!({ "scripts": [{ "name": "backup.sh", "from": { "place": "archive", "file": "tools/backup.sh" }, "place": "archive" }] }),
+                value: kept("backup.sh", &[None]),
+            },
         ]
     }
 }
@@ -114,6 +135,7 @@ impl Described for ProcessesList {
             value: Listed::whole(vec![ScriptCard {
                 script: "backup.sh".to_owned(),
                 lines: vec![call("backup.sh", None)],
+                of: None,
                 place: Some("archive".to_owned()),
                 works: Some(ScriptWhere::Place),
                 seconds: Some(300),

@@ -53,6 +53,9 @@ pub struct Row {
     pub code: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repeat: Option<Repeat>,
+    /// Whether, as its author says, it stops what the caller was about to do.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stops: bool,
 }
 
 /// How the script ended.
@@ -117,6 +120,8 @@ pub struct Reply {
     pub output: Vec<u8>,
     pub errors: Vec<u8>,
     pub code: Option<i32>,
+    /// Whether the row it is of stops the caller, as its author says. One held back stops nothing.
+    pub stops: bool,
 }
 
 /// How a script ended, and what its caller is given for it.
@@ -151,8 +156,11 @@ pub fn settled(
         output: Box::new(output.clone()),
         errors: Box::new(errors.clone()),
     };
+    let stopped = held.stopped;
     let ran = ready.and_then(|ready| ready.through(asked_at, held, ends));
     let on = match &ran {
+        // Nothing is said, so no round is taken for one that was.
+        _ if stopped() => None,
         Ok(ran) if ran.timed_out => Some(On::Late),
         Ok(ran) => Some(ran.code.map_or(On::AnyOther, On::Code)),
         // The person's own choice, and nothing the caller is to hear of.
@@ -172,6 +180,7 @@ pub fn settled(
                 output,
                 errors,
                 code: None,
+                stops: false,
             },
             answered: false,
         },
@@ -230,6 +239,7 @@ impl Asked<'_> {
                 output: Vec::new(),
                 errors: Vec::new(),
                 code: Some(0),
+                stops: false,
             });
         }
         let own = match on {
@@ -242,6 +252,7 @@ impl Asked<'_> {
             output: row.output.filled(output, errors),
             errors: row.errors.filled(errors, errors),
             code: row.code.map(i32::from).or(own).or(Some(0)),
+            stops: row.stops,
         })
     }
 

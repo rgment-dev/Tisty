@@ -19,6 +19,7 @@ use crate::i18n::Lang;
 use crate::mcp::plugin_guides::community_said;
 
 const PERMISSION: &str = "processes.keep";
+const IN_A_DISTRO: &str = "platform.wsl";
 const HEARD_AT_MOST: usize = 16 * 1024 * 1024;
 const RUNS: &str = scripts::CALLS;
 const BY_A_PROGRAM: &str = "program";
@@ -161,7 +162,7 @@ fn ended(
         let why = said.why("script-why-reach");
         return (Ended::Failed(Outcome::NotAllowed, why), approval.seconds);
     }
-    match stands(paths, plugin) {
+    match stands(paths, plugin, approval.distro.is_some()) {
         Some(true) => {}
         Some(false) => return (Ended::Quiet, 0),
         None => return unread(),
@@ -171,8 +172,8 @@ fn ended(
     }
     witness::opens(paths, witness::mark::HOOK);
     witness::catches(channel::HOOK);
-    let (heard, way) = match chosen(paths, said, &line) {
-        Chosen::Runs(heard, way) => (heard, way),
+    let (heard, way, about) = match chosen(paths, said, &line) {
+        Chosen::Runs(heard, way, about) => (heard, way, about),
         Chosen::Skips => return (Ended::Quiet, approval.seconds),
         Chosen::Unheard => {
             let why = said.why("script-why-unheard");
@@ -181,7 +182,7 @@ fn ended(
     };
     // The caller may have taken its time, which is not the script's, and the person may have said no meanwhile.
     let begins = Instant::now();
-    if taken_back(paths, plugin, name, &STOPPED) {
+    if taken_back(paths, plugin, name, None, &STOPPED) {
         return (Ended::Quiet, approval.seconds);
     }
     match scripts::kept(&paths.plugins(), plugin, name) {
@@ -196,13 +197,22 @@ fn ended(
     let mut call = Run::asked(jiff::Timestamp::now(), &said.key, BY_A_PROGRAM, "");
     call.timeout_s = approval.seconds;
     call.version = hook_runs::version_of(&approval.print);
+    call.line = (!line.name.is_empty()).then(|| line.name.clone());
+    call.of = approval.manner.of.clone();
+    call = call.with_tool(about.as_deref());
     let open = hook_runs::begin(&cache, &call);
     let looked = Cell::new(Instant::now());
     let taken = Cell::new(false);
     let stopped = || {
         if !taken.get() && looked.get().elapsed() >= LOOKED_EVERY {
             looked.set(Instant::now());
-            taken.set(taken_back(paths, plugin, name, &RUNS_NO_MORE));
+            taken.set(taken_back(
+                paths,
+                plugin,
+                name,
+                Some(&approval),
+                &RUNS_NO_MORE,
+            ));
         }
         taken.get()
     };
@@ -228,6 +238,7 @@ fn ended(
                     None
                 }
             };
+            call.acted = reply.as_ref().map(|reply| reply.stops);
             let code = done.ran.as_ref().ok().and_then(|ran| ran.code);
             call.foreseen = code.map(|code| rows.iter().any(|row| row.on == On::Code(code)));
             (done.ran, reply)
@@ -237,8 +248,11 @@ fn ended(
         true => &RUNS_NO_MORE[..],
         false => &STOPPED,
     };
-    if taken_back(paths, plugin, name, rests) {
+    if taken_back(paths, plugin, name, Some(&approval), rests) {
         taken.set(true);
+    }
+    if taken.get() {
+        call.acted = None;
     }
     let ended = match ran {
         _ if taken.get() => Ended::Quiet,
@@ -291,7 +305,7 @@ fn present(named: &str) -> bool {
 
 enum Chosen {
     /// With no table that holds, all goes on as it comes.
-    Runs(Heard, Way),
+    Runs(Heard, Way, Option<String>),
     /// The table that holds says not to run it.
     Skips,
     /// What tells the tables apart did not come whole.
@@ -299,10 +313,11 @@ enum Chosen {
 }
 
 fn chosen(paths: &Paths, said: &Said, line: &Line) -> Chosen {
-    if line.answers.is_empty() {
-        return Chosen::Runs(Box::new(std::io::stdin()), None);
+    let reads = line.about.is_some() || answers::reads(&line.answers);
+    if line.answers.is_empty() && !reads {
+        return Chosen::Runs(Box::new(std::io::stdin()), None, None);
     }
-    let (heard, fields): (Heard, _) = match answers::reads(&line.answers) {
+    let (heard, fields): (Heard, serde_json::Value) = match reads {
         true => {
             let Some((whole, fields)) = whole(SENT_WITHIN) else {
                 return Chosen::Unheard;
@@ -311,6 +326,11 @@ fn chosen(paths: &Paths, said: &Said, line: &Line) -> Chosen {
         }
         false => (Box::new(std::io::stdin()), serde_json::Value::Null),
     };
+    let about = line
+        .about
+        .as_ref()
+        .and_then(|name| fields.get(name)?.as_str());
+    let about = about.map(str::to_owned);
     let sent = Sent {
         line: said.key.clone(),
         fields,
@@ -320,9 +340,9 @@ fn chosen(paths: &Paths, said: &Said, line: &Line) -> Chosen {
         .table(&line.answers)
         .cloned();
     match table.map(|table| table.rows) {
-        None => Chosen::Runs(heard, None),
+        None => Chosen::Runs(heard, None, about),
         Some(None) => Chosen::Skips,
-        Some(Some(rows)) => Chosen::Runs(heard, Some((sent, rows))),
+        Some(Some(rows)) => Chosen::Runs(heard, Some((sent, rows)), about),
     }
 }
 
@@ -428,14 +448,28 @@ impl<W: Write> Write for Legible<W> {
     }
 }
 
-// What the person took back while it ran. What cannot be read now is not a no.
-fn taken_back(paths: &Paths, plugin: &str, name: &str, rests: &[Rest]) -> bool {
+// What the person took back while it ran, or approved for another folder. What cannot be read now is not a no.
+fn taken_back(
+    paths: &Paths,
+    plugin: &str,
+    name: &str,
+    runs: Option<&Approval>,
+    rests: &[Rest],
+) -> bool {
+    let elsewhere = |now: &Approval| {
+        runs.is_some_and(|runs| (&runs.place, &runs.distro) != (&now.place, &now.distro))
+    };
+    let mut distro = runs.is_some_and(|runs| runs.distro.is_some());
     let gone = match scripts::kept(&paths.plugins(), plugin, name) {
         Kept::Absent => true,
-        Kept::Here(approval) => approval.rest.is_some_and(|rest| rests.contains(&rest)),
+        Kept::Here(now) => {
+            distro |= now.distro.is_some();
+            let rests = now.rest.is_some_and(|rest| rests.contains(&rest));
+            now.away || rests || elsewhere(&now)
+        }
         Kept::Unread => false,
     };
-    gone || stands(paths, plugin) == Some(false) || shut_to(paths).is_some()
+    gone || stands(paths, plugin, distro) == Some(false) || shut_to(paths).is_some()
 }
 
 fn held(stopped: &dyn Fn() -> bool) -> Held<'_> {
@@ -494,12 +528,14 @@ fn failed(why: &NotRun, said: &Said) -> Ended {
 // The person's yes was to the script, so it goes on while its plugin is off, failed or waits for them: one that guards
 // something never stops unsaid. It ends with the plugin removed or withdrawn, or its permission taken back. None when
 // what says any of these does not read.
-fn stands(paths: &Paths, plugin: &str) -> Option<bool> {
+fn stands(paths: &Paths, plugin: &str, distro: bool) -> Option<bool> {
     let home = paths.plugins();
     let Some(record) = approved::looked_for(&home, plugin).ok()? else {
         return Some(false);
     };
-    let allowed = record.granted.iter().any(|one| one.id == PERMISSION)
+    let has = |id: &str| record.granted.iter().any(|one| one.id == id);
+    let allowed = has(PERMISSION)
+        && (!distro || has(IN_A_DISTRO))
         && (record.is_official() || community_said(paths)?);
     match allowed {
         true => Some(Marks::under(&home)?.withdrawn(&record).is_none()),
