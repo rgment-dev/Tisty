@@ -4,7 +4,7 @@ use std::process::{Command, Stdio};
 use serde_json::json;
 use tisty_core::api::syncing::linked::printed;
 use tisty_core::api::syncing::mirror::{Act, Grant, Pause, Set, Shape, Target, Ways};
-use tisty_core::event::{DocAdd, FolderAdd, Said, Way, Whence};
+use tisty_core::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
 use tisty_core::model::FolderId;
 use tisty_core::selecting::Selection;
 use tisty_core::{Op, Paths};
@@ -256,7 +256,11 @@ impl Room {
 
     /// As the person gives it, for all that its mirrors do.
     fn gives(&self, whose: &Whose, at: &Path) {
-        let uses: Vec<_> = needs(self.ways)
+        self.gives_for(whose, at, self.ways);
+    }
+
+    fn gives_for(&self, whose: &Whose, at: &Path, ways: Ways) {
+        let uses: Vec<_> = needs(ways)
             .map(|one| one.trim_start_matches("mirror."))
             .collect();
         let real = at.canonicalize().unwrap();
@@ -450,7 +454,7 @@ fn a_permission_taken_back_stops_it_before_and_halfway() {
     let room = Room::new(BOTH);
     room.doc("# One\n\nFirst.\n");
     let fewer = || holding("one.example", &["docs.read", "mirror.out"]);
-    let told = room.round_with(&|_| Some(fewer()));
+    let told = room.round_with(&|_| Some(holding("one.example", &["docs.read"])));
     assert!(told.stood.is_empty());
     assert_eq!(whys(&told), [Why::Unagreed]);
     let seen = Cell::new(0);
@@ -463,6 +467,125 @@ fn a_permission_taken_back_stops_it_before_and_halfway() {
     });
     assert_eq!(acts(told), [Act::Wait(Why::Unagreed)]);
     assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
+fn a_folder_it_stops_seeing_halfway_is_written_no_more_though_the_document_is_seen() {
+    let room = Room::new(BOTH);
+    let id = room.doc("# One\n\nFirst.\n");
+    let below = Ulid::generate();
+    let d = FolderAdd {
+        name: "Below".into(),
+        order: "a0".into(),
+        parent: Some(room.folder),
+        icon: None,
+        color: None,
+        computer: None,
+    };
+    let moved = Filed {
+        folder: Some(Some(below)),
+        page_of: None,
+        order: None,
+    };
+    let ops = [Op::FolderAdd { id: below, d }, Op::DocMove { id, d: moved }];
+    held(&room.session).commit_all(ops.into()).unwrap();
+    let mut less = serde_json::to_value(every_way(&whose())).unwrap();
+    for all in ["declared", "granted"] {
+        less[all][0]["reach"] = json!({ "folder": below.to_string() });
+    }
+    let less = Installed::read(less.to_string().as_bytes()).unwrap();
+    {
+        let now = held(&room.session);
+        assert!(reached(
+            &now.state,
+            &less,
+            &now.state.docs[&id],
+            "mirror.out"
+        ));
+    }
+    let seen = Cell::new(0);
+    let told = room.round_with(&|one| {
+        seen.set(seen.get() + 1);
+        Some(match seen.get() {
+            1 => every_way(one),
+            _ => less.clone(),
+        })
+    });
+    assert_eq!(acts(told), [Act::Wait(Why::Moving)]);
+    assert_eq!(room.says("One.md"), None);
+}
+
+/// Without one of its ways, taken from the plugin or from what it may do in the place.
+fn with_no(room: &Room, out: bool, in_the_place: bool) -> Vec<Act> {
+    if in_the_place {
+        let left = Ways {
+            out: !out,
+            back: out,
+        };
+        room.gives_for(&whose(), &room.out, left);
+        let told = acts(room.round());
+        room.gives(&whose(), &room.out);
+        return told;
+    }
+    let left = if out { "mirror.in" } else { "mirror.out" };
+    acts(room.round_with(&|one| Some(holding(&one.plugin, &["docs.read", left]))))
+}
+
+#[test]
+fn what_is_taken_back_stops_its_way_alone_and_nothing_is_lost_once_it_is_given_again() {
+    const BASE: &str = "# One\n\nFirst.\n\nSecond.\n";
+    const MINE: &str = "# One\n\nMine.\n\nSecond.\n";
+    const THEIRS: &str = "# One\n\nFirst.\n\nTheirs.\n";
+    const JOINED: &str = "# One\n\nMine.\n\nTheirs.\n";
+    let begun = || {
+        let room = Room::new(BOTH);
+        let id = room.doc(BASE);
+        assert_eq!(room.acts(), [Act::Write]);
+        (room, id)
+    };
+    for place in [false, true] {
+        let (room, id) = begun();
+        room.types(id, MINE);
+        assert_eq!(with_no(&room, false, place), [Act::Write], "it goes out");
+        assert_eq!(room.says("One.md").unwrap(), MINE);
+        room.writes("One.md", JOINED);
+        assert_eq!(with_no(&room, false, place), [Act::Wait(Why::NotBack)]);
+        assert_eq!(room.body(id), MINE);
+        assert_eq!(room.acts(), [Act::Bring]);
+        assert_eq!(room.body(id), JOINED);
+
+        let (room, id) = begun();
+        room.writes("One.md", THEIRS);
+        assert_eq!(with_no(&room, true, place), [Act::Bring], "it comes in");
+        assert_eq!(room.body(id), THEIRS);
+        room.types(id, JOINED);
+        assert_eq!(with_no(&room, true, place), [Act::Wait(Why::NotOut)]);
+        assert_eq!(room.says("One.md").unwrap(), THEIRS);
+        assert_eq!(room.acts(), [Act::Write]);
+        assert_eq!(room.says("One.md").unwrap(), JOINED);
+
+        for out in [false, true] {
+            let (room, id) = begun();
+            room.types(id, MINE);
+            room.writes("One.md", THEIRS);
+            assert_eq!(with_no(&room, out, place), [Act::Wait(Why::Both)]);
+            assert_eq!(room.body(id), MINE);
+            assert_eq!(room.says("One.md").unwrap(), THEIRS);
+            assert_eq!(room.acts(), [Act::Weave]);
+            assert_eq!(room.body(id), JOINED);
+            assert_eq!(room.says("One.md").unwrap(), JOINED);
+        }
+
+        let (room, id) = begun();
+        room.types(id, "# Other\n\nFirst.\n");
+        assert_eq!(with_no(&room, true, place), [Act::Wait(Why::NotOut)]);
+        assert_eq!(
+            room.says("One.md").as_deref(),
+            Some(BASE),
+            "nothing is taken away"
+        );
+        assert_eq!(room.says("Other.md"), None);
+    }
 }
 
 #[test]

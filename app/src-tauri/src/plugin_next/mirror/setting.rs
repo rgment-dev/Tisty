@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use tauri::Manager;
 use tisty_core::State;
 use tisty_core::api::syncing::mirror::{
-    Act, Book, Foreseen, Grant, Held, Laid, Thing as Kept, Union, Unset, Ways, Why, foresee,
+    Act, Book, Foreseen, Grant, Laid, Thing as Kept, Union, Unset, Ways, Why, foresee,
     named as mirror_of, signed, unsigned,
 };
 use tisty_core::event::Op;
@@ -298,7 +298,9 @@ fn tried(
     let unions = all.iter().map(|(_, union)| union);
     let mine: BTreeMap<String, &Union> = names.iter().cloned().zip(unions).collect();
     let names = holds(record, super::DOCS);
-    refused(&laid.held, &mine, names)?;
+    refused(&laid, &mine, names, &|union, place| {
+        ground.gives(&by, place, union.ways)
+    })?;
     let things: Vec<Kept<'_>> = laid.due.iter().map(|one| one.thing()).collect();
     let seen = foresee(&looked.home(), &book, &things);
     // That two go to one file tells that they say the same, so to who may not read them it is only shown to the person.
@@ -401,13 +403,32 @@ fn granted(
 }
 
 /// What keeps the whole of it from being set. Of a filter, one document that cannot go only waits: its title may be any.
-fn refused(held: &[Held], mine: &BTreeMap<String, &Union>, names: bool) -> Result<(), Fault> {
+fn refused(
+    laid: &Laid,
+    mine: &BTreeMap<String, &Union>,
+    names: bool,
+    gives: &dyn Fn(&Union, &str) -> Result<(), Why>,
+) -> Result<(), Fault> {
     // One that the document names would tell what it says.
     let told = |union: &Union, place: &str| {
         let mut to = union.to.iter().filter(|one| one.place == place);
         names || to.all(|one| !one.at.contains('{'))
     };
-    for one in held {
+    for union in mine.values() {
+        // Going one way alone is for what is taken back later, and never what they are asked for.
+        if (union.to.iter()).any(|one| gives(union, &one.place) == Err(Why::Unagreed)) {
+            return Err(Refused::Missing.into());
+        }
+    }
+    for one in &laid.due {
+        let union = mine
+            .get(&one.mirror)
+            .filter(|_| one.short() != Ways::default());
+        if union.is_some_and(|union| !union.of.docs.is_empty() && told(union, &one.place)) {
+            return Err(Refused::Unfit.into());
+        }
+    }
+    for one in &laid.held {
         let Some((union, place)) = mine.get(&one.mirror).zip(one.place.as_ref()) else {
             continue;
         };
@@ -756,7 +777,13 @@ fn agreed(
     if *record != asked.record {
         return Err(Refusal::of("stopped"));
     }
-    let tried = tries(&looked, record, &asked.all).map_err(|_| Refusal::of("mirrorsChanged"))?;
+    let tried = tries(&looked, record, &asked.all).map_err(|why| {
+        Refusal::of(match why.why {
+            // What this computer keeps of them cannot be read: nothing changed, and asking again would not mend it.
+            Refused::Failed => "unwritable",
+            _ => "mirrorsChanged",
+        })
+    })?;
     if tried.were != asked.were || tried.roots != asked.roots {
         return Err(Refusal::of("mirrorsChanged"));
     }
