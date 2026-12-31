@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::bridge::{FREE, METHODS, PLUGIN_METHODS};
+use crate::calls::docs::DRAWN_WITHIN_MS;
 use crate::calls::{Ask, By, Lacks};
 
 fn document() -> Value {
@@ -786,6 +787,9 @@ fn the_limits_name_the_wait_and_the_concurrency_of_a_tisty_method_only() {
     for (name, waits) in [
         ("docs.get", json!(LONGEST_WAIT_MS)),
         ("tasks.create", json!(null)),
+        ("docs.draw", json!(DRAWN_WITHIN_MS)),
+        #[cfg(tisty_flag = "plugin_api_next")]
+        ("texts.draw", json!(DRAWN_WITHIN_MS)),
     ] {
         let limits = &method_of(&document, name)["x-tisty-limits"];
         assert_eq!(limits["timeoutMs"], waits, "{name}");
