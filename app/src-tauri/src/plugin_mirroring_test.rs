@@ -1,4 +1,4 @@
-use super::turn::tests::{BOTH, OUT_ALONE, Room};
+use super::turn::tests::{BOTH, OUT_ALONE, Room, in_file};
 use super::*;
 
 const QUICK: Pace = Pace {
@@ -118,7 +118,16 @@ fn a_mirror_its_plugin_asked_for_goes_both_ways_once_the_person_says_yes_and_nob
     goes_both_ways(&Room::asked(BOTH));
 }
 
+#[test]
+fn a_mirror_whose_plugin_turns_the_files_goes_both_ways_with_nobody_calling_for_a_round() {
+    goes_both_ways_as(&Room::asked_shaped(), "One.log", &in_file);
+}
+
 fn goes_both_ways(room: &Room) {
+    goes_both_ways_as(room, "One.md", &str::to_owned);
+}
+
+fn goes_both_ways_as(room: &Room, name: &str, says: &dyn Fn(&str) -> String) {
     let id = room.doc("# One\n\nFirst.\n");
     let pace = Pace {
         slowest: Duration::from_secs(120),
@@ -134,24 +143,24 @@ fn goes_both_ways(room: &Room) {
         asked: &Vec::new,
         moved: &|_| (),
     };
-    let (says, hears) = mpsc::channel();
+    let (tells, hears) = mpsc::channel();
     let mut going = Going::began(&pace);
     let mut until = |there: &dyn Fn() -> bool| {
         let began = Instant::now();
         while !there() {
-            assert!(going.on(&around, &hears, &says));
+            assert!(going.on(&around, &hears, &tells));
         }
         // Later than that it would be its time that came, and not the file that was heard.
         assert!(began.elapsed() < Duration::from_secs(100));
     };
-    says.send(Wake::Stirred).unwrap();
-    until(&|| room.says("One.md").is_some());
+    tells.send(Wake::Stirred).unwrap();
+    until(&|| room.says(name).is_some());
 
     room.types(id, "# One\n\nSecond.\n");
-    says.send(Wake::Stirred).unwrap();
-    until(&|| room.says("One.md").unwrap() == "# One\n\nSecond.\n");
+    tells.send(Wake::Stirred).unwrap();
+    until(&|| room.says(name).unwrap() == says("# One\n\nSecond.\n"));
 
-    room.writes("One.md", "# One\n\nThird.\n");
+    room.writes(name, &says("# One\n\nThird.\n"));
     until(&|| room.body(id) == "# One\n\nThird.\n");
 }
 
@@ -288,4 +297,53 @@ fn asked_for_in_a_loop_it_does_no_more_than_one_and_another_plugin_is_not_kept_w
         assert_eq!(told.try_recv().unwrap().len(), 1);
     }
     assert_eq!(rounds.get(), 1);
+}
+
+#[test]
+fn who_asks_for_a_round_is_told_of_the_one_that_takes_what_its_plugin_turned() {
+    let room = Room::asked_shaped();
+    room.doc("# One\n\nFirst.\n");
+    let asked = std::cell::RefCell::new(Vec::new());
+    let restless = std::cell::Cell::new(false);
+    let around = Around {
+        session: &room.session,
+        pace: &QUICK,
+        round: &|| match (restless.get(), room.goes()) {
+            (true, Ran::Done(told)) => Ran::Done(Told {
+                again: true,
+                ..told
+            }),
+            (_, ran) => ran,
+        },
+        stands: &|now| assert_eq!(now, None),
+        noted: &|| (),
+        asked: &|| asked.take(),
+        moved: &|_| (),
+    };
+    let (says, _hears) = mpsc::channel();
+    let mut going = Going::began(&QUICK);
+    going.due.whole = true;
+    restless.set(true);
+    going.turn(&around, &says);
+    assert!(going.due.soon, "what was turned is taken at once");
+    going.turn(&around, &says);
+    assert!(!going.due.soon, "and then it waits for calm");
+    restless.set(false);
+    room.writes("One.log", &in_file("# One\n\nSecond.\n"));
+    let mut asks = || {
+        let (tells, told) = mpsc::channel();
+        asked.borrow_mut().push(tells);
+        going.due.whole = true;
+        going.turn(&around, &says);
+        assert!(told.try_recv().is_err(), "it is not told yet");
+        assert!(going.due.soon && going.due.at <= Instant::now());
+        going.turn(&around, &says);
+        told.try_recv().unwrap()
+    };
+    assert!(matches!(asks()[0].act, Act::Bring));
+    restless.set(true);
+    assert!(
+        matches!(asks()[0].act, Act::Rest),
+        "and never kept waiting for good"
+    );
 }

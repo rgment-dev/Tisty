@@ -1,6 +1,7 @@
 //! Keeps the mirrors of every plugin going while Tisty is open, whether any page of a plugin is or not.
 
 use std::borrow::Cow;
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
@@ -20,6 +21,8 @@ use tisty_plugin::watching::MIRROR;
 
 use crate::plugin_bridge::Approved;
 use crate::plugin_next::live;
+use crate::plugin_next::mirror::forming::Forms;
+use crate::plugin_next::mirror::shape;
 use crate::plugin_next::noticed::awake;
 use crate::plugin_placed::standing::on_this_computer;
 use crate::session::Aside;
@@ -327,10 +330,11 @@ pub fn begin(app: &tauri::AppHandle) {
 
 fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
     let session = app.state::<Mutex<Session>>();
+    let forms = RefCell::new(Forms::default());
     let around = Around {
         session: &session,
         pace: &PACE,
-        round: &|| rounded(app, &session),
+        round: &|| rounded(app, &session, &forms),
         stands: &|now| stands(app, now),
         noted: &|| noted(app),
         shown: &|| {
@@ -369,6 +373,10 @@ struct Going {
     last: Option<String>,
     /// What waited of each plugin the last time, or nothing before the first.
     waits: Option<Waits>,
+    /// Who still waits, for the round that takes what a plugin turned after the one they asked for.
+    asking: Vec<Sender<Vec<Stood>>>,
+    /// The next round only takes what was turned after the last one.
+    follows: bool,
 }
 
 impl Going {
@@ -378,6 +386,8 @@ impl Going {
             ears: Ears::default(),
             last: None,
             waits: None,
+            asking: Vec::new(),
+            follows: false,
         }
     }
 
@@ -394,11 +404,11 @@ impl Going {
 
     fn turn(&mut self, around: &Around<'_>, says: &Sender<Wake>) {
         // Dropped with nothing said, they know that none could go.
+        let waited = std::mem::take(&mut self.asking);
         let asked = (around.asked)();
         let tell = |stood: &[Stood]| {
-            for one in &asked {
-                let _ = one.send(stood.to_vec());
-            }
+            sent(&waited, stood);
+            sent(&asked, stood);
         };
         // A store nobody can read now is no reason to stop: the round goes by what was read last.
         let _ = crate::session::caught_up(around.session);
@@ -422,6 +432,7 @@ impl Going {
             self.due.done(Instant::now(), around.pace);
             return;
         }
+        let mut again = false;
         let ran = survived(
             || (around.round)(),
             channel::CLOUD,
@@ -437,7 +448,12 @@ impl Going {
                 let still = (!told.unready.is_empty()).then(|| told.unready.clone());
                 (around.stands)(still.map(Stands::Unready));
                 logged(&told);
-                tell(&told.stood);
+                again = told.again;
+                // Put off only once: a file somebody writes in without rest would keep them waiting for good.
+                match again {
+                    true => sent(&waited, &told.stood),
+                    false => tell(&told.stood),
+                }
                 self.ears.listen(told.files, says);
                 if told.noted {
                     (around.noted)();
@@ -460,6 +476,22 @@ impl Going {
         }
         self.last = now;
         self.due.done(Instant::now(), around.pace);
+        let followed = std::mem::replace(&mut self.follows, again);
+        if again {
+            // At once, before anybody writes in the file again. One that is written without rest gets no more than that.
+            let wake = match followed && asked.is_empty() {
+                true => Wake::Look,
+                false => Wake::Now,
+            };
+            self.asking = asked;
+            self.due.woken(wake, Instant::now(), around.pace);
+        }
+    }
+}
+
+fn sent(to: &[Sender<Vec<Stood>>], stood: &[Stood]) {
+    for one in to {
+        let _ = one.send(stood.to_vec());
     }
 }
 
@@ -502,7 +534,7 @@ fn unready(seen: &Aside, home: &Path) -> BTreeSet<String> {
     BEFORE.iter().flat_map(|one| one(seen, home)).collect()
 }
 
-fn rounded(app: &tauri::AppHandle, session: &Mutex<Session>) -> Ran {
+fn rounded(app: &tauri::AppHandle, session: &Mutex<Session>, forms: &RefCell<Forms>) -> Ran {
     let Some(machine) = tisty_core::machine::here() else {
         return Ran::Nothing;
     };
@@ -515,6 +547,8 @@ fn rounded(app: &tauri::AppHandle, session: &Mutex<Session>) -> Ran {
         standing: &|whose| standing(app, session, whose),
         before: &unready,
         wrote: &|stirred| wrote_in(app, stirred),
+        forms,
+        ask: &|one, piece| shape::ask(app, one.record, piece),
     })
 }
 

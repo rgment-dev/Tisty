@@ -455,6 +455,7 @@
   "pluginMirrorFreshIn": "Nouveau dossier : ce qu'il contient vient dans Tisty.",
   "pluginMirrorPath": "Chaque fichier :",
   "pluginMirrorTitle": "titre",
+  "pluginMirrorShaped": "En passant d'un côté à l'autre, l'extension change le format du texte.",
   "pluginMirrorHead": "L'extension met ceci en haut de chaque fichier :",
   "mirrorsHalf": "C'est gardé, mais cet ordinateur n'a pas pu noter ton accord. Tant que tu ne le redemandes pas, rien ne bouge ici.",
   "pluginWriteAsidesTitle": "{{name}} veut retirer quelque chose que tu as écrit dans un fichier",

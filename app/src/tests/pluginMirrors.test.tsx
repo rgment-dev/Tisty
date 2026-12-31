@@ -33,6 +33,7 @@ const one = (over: Partial<MirrorShown> = {}): MirrorShown => ({
   way: "out",
   asks: { out: false, back: false },
   first: false,
+  shaped: false,
   of: {
     titles: ["Trip"],
     folder: null,
@@ -98,6 +99,19 @@ describe("a plugin that asks to keep files in step", () => {
     expect(yes).toHaveBeenCalledWith("acme", "sheet-1");
     expect(said).toEqual(kept);
     expect(JSON.stringify(said)).not.toContain("away");
+  });
+
+  it("says that the plugin changes how the text is written, only when it does", async () => {
+    render(<PluginAsking />);
+    void ask();
+    await settle();
+    expect(screen.queryByText(t("pluginMirrorShaped"))).toBeNull();
+    await press(t("cancel"));
+    call.mockResolvedValue(shown(one({ shaped: true })));
+    void ask();
+    await settle();
+    screen.getByText(t("pluginMirrorShaped"));
+    await press(t("cancel"));
   });
 
   it("only tries with no press, no question and no yes", async () => {

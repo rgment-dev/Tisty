@@ -98,6 +98,7 @@ function Mirror({ one }: { one: MirrorShown }) {
   return (
     <section className="mt-4 border-hair text-[12.5px] leading-relaxed text-ink [&+&]:border-t [&+&]:pt-4">
       <p>{t(MIRROR_WAYS[one.way])}</p>
+      {one.shaped && <p className="mt-1">{t("pluginMirrorShaped")}</p>}
       <div className="mt-2">
         <Which one={one} />
       </div>

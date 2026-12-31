@@ -41,6 +41,7 @@ import { reads } from "./methods";
 import { nextMethods, textLinks } from "./next";
 import { useNoticing } from "./next/noticing";
 import { useRinging } from "./next/ringing";
+import { useShaping } from "./next/shaping";
 import { notices, onPressed, openPressed } from "./noticing";
 import {
   inTheBack,
@@ -286,6 +287,7 @@ export default function PluginHost({
   }, [hold, placed]);
 
   useRinging({ hold, placed });
+  useShaping({ hold, placed });
   useNoticing({ hold, placed });
 
   useEffect(() => {

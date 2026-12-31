@@ -299,6 +299,8 @@ impl Described for MirrorShape {
         limits: &[
             ("timeoutMs", SHAPED_WITHIN_MS),
             ("textCharacters", LONGEST_SHAPED as u64),
+            ("items", MOST_SHAPED as u64),
+            ("keyCharacters", LONGEST_SHAPED_KEY as u64),
         ],
         ..NEXT
     };

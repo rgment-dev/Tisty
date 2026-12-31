@@ -1,8 +1,9 @@
 use tisty_core::api::documents::selecting::Selection;
 use tisty_core::api::programs::plugin_data;
 use tisty_core::api::syncing::mirror::{Born, Part, Shape, Taken, Target, Union, Unset, Ways};
+use tisty_core::api::syncing::shaping::Cut;
 use tisty_plugin::calls::mirror::{
-    MirrorAsked, MirrorBorn, MirrorFrom, MirrorTakes, MirrorTo, MirrorWay,
+    MirrorAsked, MirrorBorn, MirrorCut, MirrorFrom, MirrorTakes, MirrorTo, MirrorWay,
 };
 use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Fault, Refused, plain};
@@ -14,12 +15,7 @@ const NAMED_AS_IT_IS: &str = "{title}.md";
 /// The union a plugin asks for. What Tisty does not do yet is refused whole: done in part, it would write something
 /// other than what the person says yes to.
 pub fn union_of(asked: MirrorAsked, finds: Finds<'_>) -> Result<Union, Fault> {
-    if asked.shaped.0 == Some(true) {
-        return Err(Refused::Unfit.into());
-    }
-    if asked.cut.0.is_some() {
-        return Err(Fault::invalid("cut"));
-    }
+    let shaped = shaped(asked.shaped.0 == Some(true), asked.cut.0)?;
     let ways = ways(asked.way);
     let of = from(asked.from, finds)?;
     let to = asked.to.0.ok_or_else(|| Fault::invalid("to"))?;
@@ -34,13 +30,33 @@ pub fn union_of(asked: MirrorAsked, finds: Finds<'_>) -> Result<Union, Fault> {
         elsewhere: asked.elsewhere.0.unwrap_or_default(),
         first: asked.first.0.unwrap_or_default(),
         born: asked.born.0.map(born),
-        shaped: None,
+        shaped,
     };
     match union.fits() {
         Ok(()) => Ok(union),
         Err(Unset::Twice) => Err(Fault::invalid("to")),
         Err(why) => Err(unset(&why)),
     }
+}
+
+/// Where its plugin has a long file cut, when it is who turns them.
+fn shaped(turns: bool, cut: Option<MirrorCut>) -> Result<Option<Cut>, Fault> {
+    let wrong = || Fault::invalid("cut");
+    let cut = match (turns, cut) {
+        (false, None) => return Ok(None),
+        (false, Some(_)) | (_, Some(MirrorCut::Lines { lines: false })) => return Err(wrong()),
+        (true, None) => Cut::Nowhere,
+        (true, Some(MirrorCut::Lines { lines: true })) => Cut::Lines,
+        (true, Some(MirrorCut::At { separator })) => {
+            let said = separator.into_string();
+            // It is looked for alone on its line.
+            if said.trim().is_empty() || said.contains(['\n', '\r']) || !plain(&said) {
+                return Err(wrong());
+            }
+            Cut::At(said)
+        }
+    };
+    Ok(Some(cut))
 }
 
 pub fn ways(way: MirrorWay) -> Ways {

@@ -11,7 +11,12 @@ export const CALL_TIMEOUT_MS = 10_000;
 export const TURN_TIMEOUT_MS = 20_000;
 // What a plugin does at its own pace and may need Tisty for: silence there counts against it, so it is given the time
 // Tisty owed it. Whoever asks for anything else, a ping or a picture, waits what it said it would.
-const WORK: ReadonlySet<string> = new Set(["capture.keep", "command.run", "events.changed"]);
+const WORK: ReadonlySet<string> = new Set([
+  "capture.keep",
+  "command.run",
+  "events.changed",
+  "mirror.shape",
+]);
 // The most one call is given that way, so a plugin that always has something asked is still watched.
 export const MOST_OWED_MS = 60_000;
 // A clock this late is this window's own, held up or asleep: the answer may be in line right behind it.
@@ -127,7 +132,7 @@ export interface Wiring {
 }
 
 export interface Bridge {
-  // `onLate` hears the answer that came once its time had run out.
+  // `onLate` hears the answer that came once its time had run out. `longest` is the most of the call and of its answer.
   call(
     method: string,
     args?: unknown,
@@ -206,10 +211,10 @@ const refusing = (id: number, error: RpcError): Reply => ({
   lacks: lacksOf(error.data),
 });
 
-function read(text: unknown): { said: unknown; over: boolean } | undefined {
+function read(text: unknown): { said: unknown; length: number } | undefined {
   if (typeof text !== "string" || text.length > READ_AT_MOST) return undefined;
   try {
-    return { said: JSON.parse(text), over: text.length > LARGEST_MESSAGE };
+    return { said: JSON.parse(text), length: text.length };
   } catch {
     return undefined;
   }
@@ -260,6 +265,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
       refuse: (why: BridgeRefusal) => void;
       timer: ReturnType<typeof setTimeout>;
       since: number;
+      longest: number;
     }
   >();
   const overdue = new Map<number, () => void>();
@@ -413,6 +419,11 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
     pending.refuse(new BridgeRefusal("too-big"));
   };
 
+  const most = ({ id, method }: Record<string, unknown>): number => {
+    const pending = method === undefined && usable(id) ? waiting.get(id) : undefined;
+    return pending?.longest ?? LARGEST_MESSAGE;
+  };
+
   const settle = ({ id, ...said }: Record<string, unknown>): boolean => {
     if (!usable(id)) return false;
     overdue.get(id)?.();
@@ -452,7 +463,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
     }
     const { said } = got;
     if (!isRecord(said) || said.jsonrpc !== JSON_RPC) return refuse(null, refusal("malformed"));
-    if (got.over) return oversized(said);
+    if (got.length > most(said)) return oversized(said);
     if ("method" in said) return void answer(said);
     if (!settle(said) && !("result" in said) && !("error" in said))
       refuse(usable(said.id) ? said.id : null, refusal("malformed"));
@@ -468,7 +479,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
     get usedAt() {
       return unanswered.size > 0 || running > 0 ? performance.now() : lastUsed;
     },
-    call(method, args, withinMs = timeoutMs, onLate, longest) {
+    call(method, args, withinMs = timeoutMs, onLate, longest = LARGEST_MESSAGE) {
       if (stopped) return Promise.reject(new BridgeRefusal("stopped"));
       if (waiting.size >= mostPending) return Promise.reject(new BridgeRefusal("busy"));
       asked += 1;
@@ -509,7 +520,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
           const pending = waiting.get(id);
           if (pending) pending.timer = timed(ms);
         };
-        waiting.set(id, { done, refuse, timer: timed(withinMs), since: refusals });
+        waiting.set(id, { done, refuse, timer: timed(withinMs), since: refusals, longest });
         send(text);
       });
     },

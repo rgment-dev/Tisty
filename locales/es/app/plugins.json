@@ -455,6 +455,7 @@
   "pluginMirrorFreshIn": "Carpeta nueva: lo que haya ahí vendrá a Tisty.",
   "pluginMirrorPath": "Cada archivo:",
   "pluginMirrorTitle": "título",
+  "pluginMirrorShaped": "Al pasar de un lado a otro, el complemento cambia el formato del texto.",
   "pluginMirrorHead": "El complemento pone esto al principio de cada archivo:",
   "mirrorsHalf": "Quedó guardado, pero este equipo no pudo anotar tu sí. Hasta que lo pidas otra vez, aquí no se mueve nada.",
   "pluginWriteAsidesTitle": "{{name}} quiere quitar algo que escribiste en un archivo",

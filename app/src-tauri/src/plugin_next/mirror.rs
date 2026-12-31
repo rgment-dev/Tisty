@@ -23,12 +23,14 @@ use crate::plugin_bridge::{
 mod asked;
 pub mod clashes;
 mod dropping;
+pub mod forming;
 pub mod here;
 pub mod in_settings;
 pub(super) mod list;
 pub mod pausing;
 mod running;
 pub mod setting;
+pub mod shape;
 pub mod undoing;
 pub mod yeses;
 

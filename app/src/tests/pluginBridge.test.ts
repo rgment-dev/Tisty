@@ -14,6 +14,7 @@ import { CAPTURE_METHOD } from "../plugins/captures";
 import { EVENTS_METHOD } from "../plugins/events";
 import { PING_METHOD } from "../plugins/health";
 import { COMMAND_METHOD } from "../plugins/host";
+import { SHAPE_METHOD } from "../plugins/next/shaping";
 import { wordsOf } from "../plugins/saying";
 
 const nap = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -956,7 +957,7 @@ describe("the clock of what Tisty awaits from the plugin", () => {
     read: { permission: "read", run: () => nap(ms).then(() => "read") },
   });
 
-  it.each([COMMAND_METHOD, CAPTURE_METHOD, EVENTS_METHOD])(
+  it.each([COMMAND_METHOD, CAPTURE_METHOD, EVENTS_METHOD, SHAPE_METHOD])(
     "stops for %s while Tisty owes it an answer, which it may need to give its own",
     async (work) => {
       const { bridge, say, settled } = connect(reading(160), { timeoutMs: 200 });
@@ -1071,6 +1072,19 @@ describe("the sizes of a message", () => {
     await expect(bridge.call("ping")).rejects.toMatchObject({ code: "too-big" });
     expect(bridge.stopped).toBe(false);
     expect(onStopped).not.toHaveBeenCalled();
+  });
+
+  it("takes an answer past the most only to the call that was given room for it", async () => {
+    const { bridge, plugin } = connect(echo, { timeoutMs: 5_000 });
+    const long = "\n".repeat(600_000);
+    plugin.onmessage = ({ data }) => {
+      const { id } = JSON.parse(data);
+      if (id !== undefined) plugin.postMessage(rpc({ id, result: long }));
+    };
+    const roomy = (most: number) => bridge.call("shape", {}, 5_000, undefined, most);
+    await expect(roomy(Number.POSITIVE_INFINITY)).resolves.toBe(long);
+    await expect(roomy(1_100_000)).rejects.toMatchObject({ code: "too-big" });
+    await expect(bridge.call("ping")).rejects.toMatchObject({ code: "too-big" });
   });
 });
 
