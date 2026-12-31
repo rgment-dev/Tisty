@@ -2,6 +2,7 @@
 //! is told apart from any other on every computer, and nothing of the secret can be worked out from it.
 
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
@@ -108,21 +109,22 @@ fn marks_in(text: &str) -> impl Iterator<Item = Range<usize>> {
     })
 }
 
-/// The same text with every mark alike. Each computer numbers its own, so what two of them hid reads another way.
-pub fn unnumbered(text: &str) -> String {
-    let (mut whole, mut from) = (String::new(), 0);
-    for mark in marks_in(text) {
-        whole.push_str(&text[from..mark.start]);
-        whole.push_str(DOTS);
-        from = mark.end;
-    }
-    whole + &text[from..]
-}
-
 /// Whether the text holds a mark Tisty gave, its dots escaped or not. Dots typed by hand are only dots.
 pub fn holds_a_mark(text: &str) -> bool {
     let escaped = ["\\u2022", "&#"].iter().any(|one| text.contains(one));
     marks_in(text).next().is_some() || (escaped && marks_in(&View::of(text).text).next().is_some())
+}
+
+/// The text with only the dots of each mark, to set side by side two texts whose marks count from other places.
+pub fn unnumbered(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut from = 0;
+    for mark in marks_in(text) {
+        out.push_str(&text[from..mark.start + DOTS.len()]);
+        from = mark.end;
+    }
+    out.push_str(&text[from..]);
+    out
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -189,6 +191,31 @@ pub fn veiled(text: &str, hides: Hides, seal: &Seal) -> Veiled {
     Veiler::new(hides, seal.clone()).part(text)
 }
 
+/// Each line that holds some of a secret, with what is shown in its place: how it is called where it begins, and only
+/// dots where it goes on.
+pub fn lines_veiled(text: &str) -> BTreeMap<String, String> {
+    let mut veiler = Veiler::new(Hides::Known, Seal::new([0; 32], ""));
+    let mut veils = BTreeMap::new();
+    for line in text.split_inclusive('\n') {
+        let before = veiler.holds.len();
+        let found = veiler.part(line).found;
+        let bare = line.strip_suffix('\n').unwrap_or(line);
+        let bare = bare.strip_suffix('\r').unwrap_or(bare);
+        if veiler.holds.len() > before && !bare.trim().is_empty() {
+            let named = found.first().map_or("", |one| one.named.as_str());
+            veils.insert(bare.to_owned(), format!("{named}{DOTS}"));
+        }
+    }
+    veils
+}
+
+/// The same, asking between some lines and others whether whoever waits for it still does. None when nobody does.
+pub fn veiled_while(text: &str, hides: Hides, seal: &Seal, stopped: Stopped<'_>) -> Option<Veiled> {
+    Veiler::new(hides, seal.clone()).whole(text, stopped)
+}
+
+pub type Stopped<'a> = &'a dyn Fn() -> bool;
+
 /// What reads as a secret in a file, named and by its line, with nothing hidden.
 pub fn told(bytes: &[u8]) -> Vec<Found> {
     told_whole(bytes).found
@@ -202,19 +229,24 @@ pub struct Told {
 }
 
 pub fn told_whole(bytes: &[u8]) -> Told {
+    told_while(bytes, &|| false).unwrap_or_default()
+}
+
+/// The same, or none once nobody waits for it.
+pub fn told_while(bytes: &[u8], stopped: Stopped<'_>) -> Option<Told> {
     let read = |text: &str| {
         let mut veiler = Veiler::new(Hides::Known, Seal::new([0; 32], ""));
-        let found = veiler.part(text).found;
-        (found, veiler.holds)
+        let found = veiler.whole(text, stopped)?.found;
+        Some((found, veiler.holds))
     };
-    let (mut found, mut lines) = read(&words(bytes));
+    let (mut found, mut lines) = read(&words(bytes))?;
     // An empty byte says that some letters take two, or only makes it look so: what any way of reading shows is told.
     if bytes.contains(&0) {
         let bare: Vec<u8> = bytes.iter().copied().filter(|one| *one != 0).collect();
-        let mut more = vec![read(&letters(bytes))];
+        let mut more = vec![read(&letters(bytes))?];
         // Without them the names of a program run into each other and read as anything.
         if is_text(&bare) {
-            more.push(read(&letters(&bare)));
+            more.push(read(&letters(&bare))?);
         }
         for (others, held) in more {
             for one in others {
@@ -230,8 +262,7 @@ pub fn told_whole(bytes: &[u8]) -> Told {
     }
     // A key kept in binary has no words to read it by.
     if found.is_empty()
-        && bytes.starts_with(&[0x30, 0x82])
-        && let Some(key) = crate::agent::a_key_itself(bytes)
+        && let Some(key) = crate::agent::a_key_in_binary(bytes)
     {
         found.push(Found {
             named: private_key::NAMED.into(),
@@ -239,7 +270,7 @@ pub fn told_whole(bytes: &[u8]) -> Told {
         });
         lines.push(key.line);
     }
-    Told { found, lines }
+    Some(Told { found, lines })
 }
 
 fn is_text(bytes: &[u8]) -> bool {
@@ -361,6 +392,27 @@ impl Veiler {
         })
     }
 
+    fn whole(&mut self, text: &str, stopped: Stopped<'_>) -> Option<Veiled> {
+        let mut all = Veiled {
+            text: String::with_capacity(text.len()),
+            found: Vec::new(),
+        };
+        let mut rest = text;
+        while !rest.is_empty() {
+            if stopped() {
+                return None;
+            }
+            let most = rest.floor_char_boundary(AT_A_TIME);
+            let ends = rest[most..].find('\n').map(|long| most + long + 1);
+            let (lines, then) = rest.split_at(ends.unwrap_or(rest.len()));
+            let said = self.part(lines);
+            all.text.push_str(&said.text);
+            all.found.extend(said.found);
+            rest = then;
+        }
+        Some(all)
+    }
+
     /// The next lines, whole ones: a secret cut in the middle of a line would not read as one.
     pub fn part(&mut self, lines: &str) -> Veiled {
         let mut said = Veiled {
@@ -464,6 +516,7 @@ impl Veiler {
 }
 
 const MOST_LOOKS: usize = 6;
+const AT_A_TIME: usize = 64 * 1024;
 
 // Stands for what is hidden while the rest is looked at, a byte for each of its own.
 const HIDDEN: char = '\u{1}';

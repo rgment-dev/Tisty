@@ -63,6 +63,16 @@ pub struct Card {
     /// The permission it came under, when Tisty laid it here for the plugin; none when the plugin proposed it itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub through: Option<String>,
+    /// What another program does with the file its words go to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken: Option<Taken>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Taken {
+    Obeyed,
+    Run,
 }
 
 /// How something that waited ended, for whoever laid it here.
@@ -101,6 +111,7 @@ pub struct Asked<'a> {
     pub why: Option<&'a str>,
     pub at: Timestamp,
     pub through: Option<&'a str>,
+    pub taken: Option<Taken>,
     /// One of its own that this comes in place of.
     pub instead: Option<Ulid>,
 }
@@ -179,6 +190,7 @@ impl Shelf {
             bytes: (asked.text.len() + base.filter(|_| !blind).map_or(0, str::len)) as u64,
             agreed: None,
             through: asked.through.map(str::to_owned),
+            taken: asked.taken,
         };
         let _turn = turn();
         let mine: Vec<Card> = self
@@ -315,11 +327,11 @@ impl Shelf {
         }
     }
 
-    /// The person decided it. What Tisty laid for a plugin says how it ended until who laid it has heard.
+    /// The person decided it. It says how it ended for whoever laid it, until they have heard or nobody asked for long.
     pub fn settle(&self, id: Ulid, took: bool) -> Result<bool> {
         let _turn = turn();
         let card: Option<Card> = there(&self.at(id, CARD))?;
-        if let Some(card) = card.filter(|one| one.through.is_some()) {
+        if let Some(card) = card {
             let ended = Ended {
                 by: card.by,
                 took,

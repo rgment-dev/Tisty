@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use super::{FOLDER, Told, as_kept, kept, leaf, listed, raised, shelf, stands};
 use crate::docs::Door;
 use crate::store::write_atomic;
+use crate::veiled::{Hides, Seal, veiled};
 use crate::witness::{self, Fact, channel};
 use crate::{Error, Result};
 
@@ -27,6 +28,15 @@ pub struct Keep {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     pub at: jiff::Timestamp,
+    /// When it was last asked for, though it had a name already.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub again: Option<jiff::Timestamp>,
+}
+
+impl Keep {
+    fn last(&self) -> jiff::Timestamp {
+        self.again.map_or(self.at, |again| again.max(self.at))
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,6 +57,8 @@ pub struct Asked<'a> {
     pub at: jiff::Timestamp,
     /// The bytes whoever asks may still take up.
     pub room: u64,
+    /// Whoever asks may not read it, so no answer may turn on what it says nor on whether that was already kept.
+    pub blind: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -105,8 +117,9 @@ impl Keeps {
         let keeps = self.held.entry(print.to_string()).or_default();
         match keeps.iter_mut().find(|one| one.by == by) {
             Some(had) => {
-                if had.name.is_none() {
-                    had.at = at;
+                match had.name.is_none() || name.is_some() {
+                    true => (had.at, had.again) = (at, None),
+                    false => had.again = Some(at),
                 }
                 had.name = name.map(str::to_string).or(had.name.take());
             }
@@ -114,6 +127,7 @@ impl Keeps {
                 by: by.to_string(),
                 name: name.map(str::to_string),
                 at,
+                again: None,
             }),
         }
     }
@@ -141,14 +155,15 @@ impl Keeps {
     }
 
     // Only what this one asked for makes room, and never the body just asked for, whatever the clock said before.
-    fn rotated(&mut self, asked: &Path, by: &str, latest: &str, most: u64) {
+    // `twice` is what the body weighs when it takes the room of one more though it was there.
+    fn rotated(&mut self, asked: &Path, by: &str, latest: &str, most: u64, twice: Option<u64>) {
         let weighs = |print: &str| weight(asked, print);
         let mut all = Vec::new();
         for (_, print) in self.unnamed(by) {
             all.push((weighs(&print), print));
         }
-        let mut weigh: u64 = all.iter().map(|(bytes, _)| bytes).sum();
-        let mut count = all.len();
+        let mut weigh: u64 = all.iter().map(|(bytes, _)| bytes).chain(&twice).sum();
+        let mut count = all.len() + usize::from(twice.is_some());
         for (bytes, print) in all.iter().filter(|(_, print)| print != latest) {
             if count <= EACH_AT_MOST && weigh <= most {
                 break;
@@ -163,6 +178,11 @@ impl Keeps {
         let last = self.unnamed(by).pop();
         last.is_none_or(|(last, _)| at.duration_since(last).abs() >= EACH_APART)
     }
+}
+
+fn hides(body: &[u8]) -> bool {
+    let seal = Seal::new([0; 32], "");
+    std::str::from_utf8(body).is_ok_and(|text| !veiled(text, Hides::Known, &seal).found.is_empty())
 }
 
 fn weight(asked: &Path, print: &str) -> u64 {
@@ -213,11 +233,16 @@ pub fn keep(door: &(impl Door + ?Sized), data: &Path, id: &str, ask: &Asked<'_>)
     let asked = shelf.join(ASKED);
     let mut keeps = Keeps::read(&asked)?;
     let had = keeps.of(&print, ask.by);
-    let names = ask.name.is_some() && had.is_none_or(|one| one.name.is_none());
+    let blind = ask.blind || hides(&body);
+    let names = ask.name.is_some() && (blind || had.is_none_or(|one| one.name.is_none()));
     // One without a name goes to make room and one with a name never does, so naming it is weighed again.
-    let weighs = had.is_none() || names;
+    let weighs = blind || had.is_none() || names;
     let crowded = names && keeps.names_of(ask.by) >= NAMED_AT_MOST;
-    if crowded || weighs && body.len() as u64 > ask.room {
+    let bytes = match blind {
+        true => crate::docs::BODY_AT_MOST,
+        false => body.len() as u64,
+    };
+    if crowded || weighs && bytes > ask.room {
         return Ok(Kept::Full);
     }
     keeps.laid(&asked, &print, &body, ask, EACH_WEIGHS_AT_MOST)?;
@@ -234,11 +259,16 @@ impl Keeps {
         most: u64,
     ) -> Result<()> {
         let before = self.clone();
+        // Otherwise what goes to make room would say whether a body that hides something was already here.
+        let last = self.by(ask.by).max_by_key(|(_, keep)| keep.last());
+        let last = last.is_some_and(|(last, _)| last == print);
+        let had = self.of(print, ask.by).is_some();
+        let twice = (had && !last && hides(body)).then_some(body.len() as u64);
         if !stands(asked, print) {
             kept(asked, print, body, ask.at)?;
         }
         self.asks(print, ask.by, ask.name, ask.at);
-        self.rotated(asked, ask.by, print, most);
+        self.rotated(asked, ask.by, print, most, twice);
         let done = self.settled(asked, &before);
         if done.is_err() && !before.held.contains_key(print) {
             taken_out(asked, print);
@@ -284,6 +314,7 @@ pub(super) fn passed(shelf: &Path, id: &str, print: &str, was: &[u8], at: jiff::
                 version: None,
                 at,
                 room: u64::MAX,
+                blind: false,
             };
             keeps.laid(&asked, print, was, &ask, most.min(EACH_WEIGHS_AT_MOST))?;
         }
@@ -330,6 +361,14 @@ pub struct Listed {
     /// When it was replaced, or when it was asked for if the cut never kept it.
     pub at: jiff::Timestamp,
     pub keeps: Vec<Keep>,
+}
+
+impl Listed {
+    /// When it was last replaced or asked for.
+    pub fn last(&self) -> jiff::Timestamp {
+        let keeps = self.keeps.iter().map(Keep::last);
+        keeps.fold(self.at, jiff::Timestamp::max)
+    }
 }
 
 /// Newest first: what the cut kept and what was asked for, never the step back alone.

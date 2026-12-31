@@ -110,6 +110,15 @@ pub fn a_line(words: &str, at: &str) -> Result<String, Unfit> {
         .ok_or(Unfit::Words)
 }
 
+/// The lines that start so, each with its place among all of them.
+pub fn told<'a>(text: &'a str, at: &str) -> Vec<(usize, &'a str)> {
+    let all = lines(text).into_iter().enumerate();
+    all.filter(|(_, one)| !one.fenced)
+        .map(|(nth, one)| (nth, &text[one.said]))
+        .filter(|(_, said)| starts(said, at))
+        .collect()
+}
+
 pub fn lines_seen(text: &str, at: &str, left: Option<&str>, words: Option<&str>) -> Seen {
     let hits = lines(text)
         .into_iter()

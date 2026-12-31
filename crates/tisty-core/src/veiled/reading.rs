@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use super::{Hides, Seal, told, veiled, words};
+use super::{Hides, Seal, Stopped, told_while, veiled_while, words};
 
 /// One letter in so many that is none, and it is no text.
 const FEW: usize = 100;
@@ -25,20 +25,21 @@ pub fn text_of(bytes: &[u8]) -> Option<Cow<'_, str>> {
 
 /// Whether what is about to be given still says a secret when it is read another way: a file may hold a part written
 /// with one byte for a letter and another with two, and what reads as nothing here is put together by whoever gets it.
-pub fn says_more(bytes: &[u8], covered: Option<&str>) -> bool {
+/// None once nobody waits for it.
+pub fn says_more(bytes: &[u8], covered: Option<&str>, stopped: Stopped<'_>) -> Option<bool> {
     let says = |bytes: &mut dyn Iterator<Item = u8>| {
         let bare: Vec<u8> = bytes.filter(|one| *one != 0).collect();
         let seal = Seal::new([0; 32], "");
         let text = String::from_utf8_lossy(&bare);
-        !veiled(&text, Hides::Known, &seal).found.is_empty()
+        veiled_while(&text, Hides::Known, &seal, stopped).map(|one| !one.found.is_empty())
     };
-    match covered {
-        None => !told(bytes).is_empty() || says(&mut bytes.iter().copied()),
+    Some(match covered {
+        None => !told_while(bytes, stopped)?.found.is_empty() || says(&mut bytes.iter().copied())?,
         Some(_) if !bytes.contains(&0) && !says_wide(bytes) => false,
         Some(text) => {
-            says(&mut text.bytes())
-                || says(&mut text.encode_utf16().flat_map(u16::to_le_bytes))
-                || says(&mut text.encode_utf16().flat_map(u16::to_be_bytes))
+            says(&mut text.bytes())?
+                || says(&mut text.encode_utf16().flat_map(u16::to_le_bytes))?
+                || says(&mut text.encode_utf16().flat_map(u16::to_be_bytes))?
         }
-    }
+    })
 }

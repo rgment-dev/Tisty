@@ -1,4 +1,5 @@
 import type { OpenPlugin } from "../../api/pluginOpened";
+import { pluginReviewMade } from "../../api/reviews";
 import { type ChangeSaid, changeWaiting, settleChange } from "../../changeSettling";
 import { agentsDrafts, draftApprove, draftDiscard } from "../../draftSettling";
 import { reviewShown, reviewsChanged } from "../../reviewSettling";
@@ -8,7 +9,7 @@ import { handless } from "../gesture";
 import { called } from "../methods";
 import { saidEnough, saidNo, saidYes } from "../noes";
 import type { Family } from "./family";
-import type { Opened, ReviewLeaning, ReviewsOpenArgs } from "./types";
+import type { ReviewLeaning, ReviewOpened, ReviewsOpenArgs } from "./types";
 
 const OPEN_METHOD = "reviews.open";
 const PROPOSE_METHOD = "reviews.propose";
@@ -19,8 +20,7 @@ type Opening =
   | { readonly waits: "change"; readonly file: string; readonly print: string }
   | { readonly waits: "draft"; readonly id: string; readonly print: string };
 
-const DONE: Opened = { answer: "done" };
-const DECLINED: Opened = { answer: "declined" };
+const DECLINED: ReviewOpened = { answer: "declined", things: [] };
 
 const LEANS = { take: "approve", leave: "discard", merge: null } as const;
 
@@ -76,12 +76,12 @@ export const reviews: Family = (plugin, hand) => {
     args: unknown,
     signal?: AbortSignal,
     waiting: Waiting = (asked) => asked,
-  ): Promise<Opened> => {
+  ): Promise<ReviewOpened> => {
     const claim = await hand.claimToAsk();
     if (!claim) throw handless();
     if (saidEnough(plugin)) return DECLINED;
     const opening = (await called(plugin.id, OPEN_METHOD, args, signal)) as Opening;
-    const { suggest } = args as ReviewsOpenArgs;
+    const { review, suggest } = args as ReviewsOpenArgs;
     const { asked, act } = await questionOf(plugin, opening, suggest ?? null);
     if (!claim()) throw handless();
     const settled: Answer = await waiting(askPerson(asked, act, signal));
@@ -93,7 +93,9 @@ export const reviews: Family = (plugin, hand) => {
       saidNo(plugin, []);
       hand.refused();
     }
-    return DONE;
+    // Nothing of it stops the plugin from knowing that it was opened.
+    const things = await pluginReviewMade(plugin.id, review).catch(() => []);
+    return { answer: "done", things };
   };
   const told =
     (name: string): Methods[string]["run"] =>
@@ -106,7 +108,8 @@ export const reviews: Family = (plugin, hand) => {
     [PROPOSE_METHOD]: { permission: PROPOSE_METHOD, run: told(PROPOSE_METHOD) },
     [DROP_METHOD]: { permission: PROPOSE_METHOD, run: told(DROP_METHOD) },
     [OPEN_METHOD]: {
-      permission: "reviews.read",
+      permission: PROPOSE_METHOD,
+      beside: ["reviews.read"],
       patient: true,
       run: (args, signal, waiting) => oneAtATime(plugin.id, () => opened(args, signal, waiting)),
     },

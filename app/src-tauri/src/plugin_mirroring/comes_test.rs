@@ -61,8 +61,11 @@ impl Shore {
     fn chooses(&self, lands: Option<Lands>) {
         let name = mirror_of(&whose(), "notes");
         let mine = |one: &Set<'_>| one.name() == name;
-        let print = held(&self.session).state.mirrors().find(mine);
-        let print = print.unwrap().print();
+        let print = {
+            let now = held(&self.session);
+            let set = now.state.mirrors().find(mine);
+            set.unwrap().print()
+        };
         self.book(|book| {
             let was = book.granted(&name, &print).unwrap().clone();
             book.grant(&name, Some(Grant { lands, ..was }));

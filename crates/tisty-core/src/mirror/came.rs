@@ -85,7 +85,7 @@ pub fn words_of(at: &Path, bytes: &[u8], seal: &Seal) -> Result<String, Why> {
     let name = at.file_name().unwrap_or_default().to_string_lossy();
     let text = veiled::text_of(bytes).filter(|text| !text.contains('\0'));
     let shown = veiled(&text.ok_or(Why::Unfit)?, Hides::of(&name), seal).text;
-    if veiled::says_more(bytes, Some(&shown)) {
+    if veiled::says_more(bytes, Some(&shown), &|| false) != Some(false) {
         return Err(Why::Secret);
     }
     // Read as it was written: with two bytes for a letter, one with no words does not look empty.

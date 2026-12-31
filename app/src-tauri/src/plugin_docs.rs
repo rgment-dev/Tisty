@@ -10,7 +10,7 @@ use tisty_core::api::documents::kinds::{self, Mode, Rewrite};
 use tisty_core::api::documents::places::Making;
 use tisty_core::api::documents::policy::{self, Plugins};
 use tisty_core::api::links::brainstorm;
-use tisty_core::api::syncing::agents::{self, Card};
+use tisty_core::api::syncing::agents::{self, Card, Renamed};
 use tisty_core::api::tasks::assistant_notes;
 use tisty_core::api::tasks::herald::Happening;
 use tisty_core::event::{Idea, Way, Whence};
@@ -28,6 +28,7 @@ use tisty_plugin::record::Installed;
 
 use crate::answers::laying::held_alone;
 use crate::answers::papers::{book_of, made_with, named_anew, unwritten, writable};
+use crate::plugin_agents::header::{name_stands, of_the_main_file};
 use crate::plugin_bridge::Approved;
 use crate::plugin_bridge::why::{because, told, unread};
 use crate::plugin_bridge::{
@@ -292,7 +293,9 @@ pub(crate) fn stays_as_it_is(
     let claimed = [was, will].map(agents::claimed);
     let as_told = match opened {
         Opened::AsAny => claimed == [false, false],
-        Opened::ForAgents => claimed[0] == claimed[1] && taken_alike(was, will),
+        Opened::ForAgents => {
+            claimed[0] == claimed[1] && taken_alike(was, will) && may_be_called(was, will)
+        }
     };
     match as_told && class_kept(was, will, holds_ideas) {
         true => Ok(()),
@@ -307,6 +310,19 @@ fn taken_alike(was: &str, will: &str) -> bool {
     match (Card::of(was), Card::of(will)) {
         (None, None) => header(was) == header(will),
         (was, will) => was == will,
+    }
+}
+
+/// Whether a skill keeps its name, or takes one a skill may have and Tisty does not.
+fn may_be_called(was: &str, will: &str) -> bool {
+    let main = |card: &Card| card.kind == agents::Kind::Skill && of_the_main_file(card);
+    let Some(card) = Card::of(will).filter(main) else {
+        return true;
+    };
+    match agents::renamed(was, will) {
+        Renamed::No => true,
+        Renamed::To(name) => name_stands(&card, &name),
+        Renamed::Unsure => false,
     }
 }
 
