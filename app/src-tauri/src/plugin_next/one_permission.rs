@@ -3,7 +3,7 @@ use std::sync::Mutex;
 
 use serde::Serialize;
 use serde_json::Value;
-use tisty_plugin::bridge::Method;
+use tisty_plugin::bridge::{Method, missing_of};
 use tisty_plugin::calls::narrowed::Narrowed;
 use tisty_plugin::calls::{Fault, Lacks, Refused};
 use tisty_plugin::manifest::Reach;
@@ -69,8 +69,7 @@ fn lacking(
         Some(method) => lacks::person_of(record, method, &fits),
         None => {
             let rule = permission.and_then(rule_of).ok_or(Refused::Unknown)?;
-            (!lacks::gives(record, rule.id, &fits))
-                .then(|| lacks::missing_of(record, rule.id, &fits))
+            (!lacks::gives(record, rule.id, &fits)).then(|| missing_of(record, rule.id, &fits))
         }
     };
     Ok(lacks.map(|lacks| Lacking {

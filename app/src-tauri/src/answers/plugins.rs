@@ -772,7 +772,7 @@ fn laid_down(
     tisty_core::api::programs::scripts::forget_all(cache, &record.id)?;
     crate::plugins::kept::sites::forget(private, &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugins::kept::placed::forget(private, &record.id)?;
+    crate::plugins::running::placed::forget(private, &record.id)?;
     crate::plugins::kept::settings::forget(private, &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_next::drafts::left_behind(private, &record.id);
@@ -1124,7 +1124,7 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     crate::plugins::kept::own::forget(&paths.private(), &record.id)?;
     crate::plugins::kept::sites::forget(&paths.private(), &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugins::kept::placed::forget(&paths.private(), &record.id)?;
+    crate::plugins::running::placed::forget(&paths.private(), &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_next::reviews::left(paths, record)?;
     crate::plugins::kept::settings::forget(&paths.private(), &record.id)?;

@@ -86,8 +86,6 @@ mod plugin_sessions;
 mod plugin_sheets;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_sign_in;
-#[cfg(tisty_flag = "plugin_api_next")]
-mod plugin_site_sheet;
 mod plugin_swap;
 mod plugin_tasks;
 mod plugin_trees;
@@ -927,7 +925,7 @@ pub(crate) fn opened(
     let perched = tray::raise(app, &words).is_some();
     app.manage(Perched(perched));
     #[cfg(tisty_flag = "plugin_api_next")]
-    app.manage(plugins::kept::placed::Placing::default());
+    app.manage(plugins::kept::placed::asked::Placing::default());
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_files::Added::default());
     #[cfg(tisty_flag = "plugin_api_next")]
@@ -935,7 +933,7 @@ pub(crate) fn opened(
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_next::mirror::undoing::Undoing::default());
     #[cfg(tisty_flag = "plugin_api_next")]
-    app.manage(plugin_site_sheet::Giving::default());
+    app.manage(plugins::asking::site::Giving::default());
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_passing::Passing::default());
     #[cfg(tisty_flag = "plugin_api_next")]

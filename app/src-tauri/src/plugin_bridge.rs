@@ -68,7 +68,7 @@ pub(crate) mod lacks;
 #[path = "plugin_bridge_led.rs"]
 mod led;
 #[path = "plugin_bridge_linked.rs"]
-mod linked;
+pub(crate) mod linked;
 #[path = "plugin_bridge_links.rs"]
 mod links;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -84,8 +84,6 @@ pub(crate) mod net;
 mod network;
 #[path = "plugin_bridge_notices.rs"]
 mod notices;
-#[path = "plugin_bridge_own_folders.rs"]
-pub(crate) mod own_folders;
 #[path = "plugin_bridge_process.rs"]
 pub mod process;
 #[cfg(tisty_flag = "plugin_api_next")]

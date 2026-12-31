@@ -3,15 +3,15 @@ use tisty_plugin::calls::network::{NetworkAskSite, NetworkSignIn};
 use tisty_plugin::calls::{Fault, Refused, json, read};
 
 use super::Asked;
-use crate::{plugin_sign_in, plugin_site_sheet};
+use crate::plugin_sign_in;
+use crate::plugins::asking::site;
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     match asked.door.name {
         // What the person is shown: the window asks them with it, and the plugin is told only how it ended.
         "network.askSite" => {
             let args = read::<NetworkAskSite>(asked.args)?;
-            let shown =
-                plugin_site_sheet::ask(asked.app, asked.label, asked.record, args, asked.stopped)?;
+            let shown = site::ask(asked.app, asked.label, asked.record, args, asked.stopped)?;
             Ok(json(&shown)?)
         }
         "network.signIn" => {

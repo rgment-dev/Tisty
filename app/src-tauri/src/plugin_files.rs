@@ -861,7 +861,7 @@ fn opened(asked: &Asked<'_>, args: &FilesRead, goes: Goes) -> Result<Opened, Fau
                 let name = at.file_name().unwrap_or_default().to_string_lossy();
                 let from = Source {
                     toward: Toward::Read,
-                    place: source_of(named),
+                    place: plugin_passing::kept::source_of(named),
                     title: place.title.clone(),
                     mark: place.real.to_string_lossy().into_owned(),
                     kind: SourceKind::Folder,
@@ -971,11 +971,6 @@ fn shown(
 
 /// At the end of what says where to go on, in one given as it is.
 const OPEN: char = '*';
-
-/// What is said of the passwords of a place is kept under this.
-pub fn source_of(place: &str) -> String {
-    format!("place {place}")
-}
 
 const ATTACHED: &str = "attached";
 

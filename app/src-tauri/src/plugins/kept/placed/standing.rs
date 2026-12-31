@@ -11,7 +11,7 @@ use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::placed::{Distro, Placed};
 
 use crate::platform::{Current, Distros, Facts};
-use crate::plugin_bridge::own_folders::{OwnFolders, settled};
+use crate::plugins::kept::own_folders::{OwnFolders, settled};
 use crate::wiring::places::{Registered, distro_home};
 
 /// The Linux distributions of this computer, as the system tells of them.
