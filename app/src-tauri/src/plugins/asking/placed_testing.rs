@@ -7,7 +7,7 @@ use tisty_plugin::calls::files::PlacesAsk;
 use tisty_plugin::placed::{Placed, Places};
 use tisty_plugin::record::Installed;
 
-use super::{Shown, WSL, sheet};
+use super::{Mirrored, Shown, WSL, sheet};
 use crate::plugins::kept::placed::asked::Sheet;
 use crate::plugins::kept::placed::kept;
 use crate::plugins::kept::placed::led::Called;
@@ -39,6 +39,8 @@ pub const CALLED: Called<'static> = ("Home", "Drive");
 pub struct Lab {
     pub home: tempfile::TempDir,
     pub kept: Places,
+    /// The places that mirrors of the plugin go to.
+    pub mirrored: Vec<&'static str>,
     pub distros: Vec<(Registered, bool)>,
 }
 
@@ -47,6 +49,7 @@ impl Lab {
         Self {
             home: tempfile::tempdir().unwrap(),
             kept: Places::default(),
+            mirrored: Vec::new(),
             distros: Vec::new(),
         }
     }
@@ -77,7 +80,9 @@ impl Lab {
     }
 
     pub fn ask(&self, record: &Installed, args: Value) -> Result<(Sheet, Shown), Refused> {
-        self.here(|here| sheet(here, record, "main", asking(args), (&self.kept, CALLED)))
+        let mirrored = |name: &str| self.mirrored.contains(&name);
+        let from = (&self.kept, &mirrored as Mirrored<'_>, CALLED);
+        self.here(|here| sheet(here, record, "main", asking(args), from))
     }
 
     pub fn has_all(&self, record: &Installed, args: Value) -> bool {
@@ -85,7 +90,8 @@ impl Lab {
     }
 
     pub fn say_yes(&mut self, sheet: Sheet) -> Vec<Placed> {
-        kept(&mut self.kept, sheet.offers.into_values().collect()).unwrap()
+        let chosen = sheet.offers.into_values().collect();
+        kept(&mut self.kept, chosen, sheet.name.as_deref()).unwrap()
     }
 }
 

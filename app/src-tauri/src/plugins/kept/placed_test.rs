@@ -10,13 +10,16 @@ fn what_is_kept_is_read_back_and_a_file_that_does_not_read_is_never_written_over
         .ask(&holding(&["files.read"]), notes(&["read"]))
         .unwrap();
     let chosen: Vec<Placed> = sheet.offers.values().cloned().collect();
-    changed(private.path(), "board", |all| kept(all, chosen.clone())).unwrap();
+    changed(private.path(), "board", |all| {
+        kept(all, chosen.clone(), None)
+    })
+    .unwrap();
     lab.kept = read(private.path(), "board").unwrap();
     assert_eq!(lab.kept.get("notes"), chosen.first());
     assert_eq!(read(private.path(), "other").unwrap(), Places::default());
 
     std::fs::write(file(private.path(), "board"), "{ torn").unwrap();
-    let again = changed(private.path(), "board", |all| kept(all, chosen));
+    let again = changed(private.path(), "board", |all| kept(all, chosen, None));
     assert_eq!(again.unwrap_err(), Refused::Failed);
     let left = std::fs::read_to_string(file(private.path(), "board")).unwrap();
     assert_eq!(left, "{ torn");

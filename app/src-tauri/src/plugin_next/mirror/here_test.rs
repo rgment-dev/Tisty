@@ -600,3 +600,20 @@ fn what_let_a_file_be_written_is_asked_again_as_it_is_then() {
     std::fs::remove_file(room.now().1.plugin_places().join("one.example.json")).unwrap();
     assert_eq!(stands(&room, &record, &from, &file), Err(Why::Unchosen));
 }
+
+#[test]
+fn a_place_is_named_only_by_the_mirrors_of_that_plugin() {
+    let mut room = Room::new();
+    let record = holding(EVERY);
+    let mut union = to("{title}.md");
+    union["of"] = json!({ "tags": ["none"] });
+    union["ways"] = json!({ "out": true, "back": false });
+    room.keeps(&record, union);
+    let (state, _) = room.now();
+    assert!(names(&state, &record, "notes") && !names(&state, &record, "others"));
+    let mut by_hand = record.clone();
+    by_hand.provenance = tisty_plugin::trust::Provenance::Loose;
+    let mut another = record;
+    another.id = "another.one".to_owned();
+    assert!(!names(&state, &by_hand, "notes") && !names(&state, &another, "notes"));
+}

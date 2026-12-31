@@ -67,7 +67,10 @@ fn used_here(
     }
     changed(private, &record.id, |all| {
         new.retain(|one| all.get(&one.id).is_none());
-        Ok(kept(all, new)?.into_iter().map(|one| one.id).collect())
+        Ok(kept(all, new, None)?
+            .into_iter()
+            .map(|one| one.id)
+            .collect())
     })
 }
 

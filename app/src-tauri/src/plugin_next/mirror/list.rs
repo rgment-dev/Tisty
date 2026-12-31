@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::json;
 use tisty_core::State;
 use tisty_core::api::syncing::mirror::{
-    self, Act, Against, Book, Foreseen, Laid, Of, Pause, Piece, Spot, Ways, Why, foresee,
+    self, Act, Against, Book, Foreseen, Laid, Of, Pause, Piece, Spot, Union, Ways, Why, foresee,
 };
 use tisty_core::api::syncing::mirror::{Thing as Kept, named as mirror_of, unsigned};
 use tisty_core::event::{DeviceId, Whose};
@@ -298,9 +298,16 @@ pub fn cards(
             .held
             .iter()
             .find(|one| one.mirror == set.name() && one.place.is_none() && one.doc.is_none());
+        // The person says where its places are before they are asked for its yes.
+        let empty = |told: Stands| {
+            let asked = whole.is_none_or(|one| one.why == Why::Unagreed);
+            let lacking = asked.then(|| unplaced(ground, &mine, union));
+            let card = teller.card(set.key, None, (way, false), &lacking.unwrap_or_default());
+            card.unwrap_or_else(|| teller.empty(set.key, way, told))
+        };
         if !names && super::chosen_by_words(union) {
             let told = whole.map_or(unknown(names), |one| stands(Act::Wait(one.why)));
-            cards.push(teller.empty(set.key, way, told));
+            cards.push(empty(told));
             continue;
         }
         let of_it = all.range((set.key.to_owned(), None)..);
@@ -312,10 +319,31 @@ pub fn cards(
         if cards.len() == before {
             let nothing = (MirrorState::InStep, "nothing");
             let told = whole.map_or(nothing, |one| stands(Act::Wait(one.why)));
-            cards.push(teller.empty(set.key, way, told));
+            cards.push(empty(told));
         }
     }
     Ok(cards)
+}
+
+/// The places of a mirror that the person has yet to choose on this computer, or to choose again.
+fn unplaced(ground: &Ground<'_>, mine: &Whose, union: &Union) -> Vec<End> {
+    let places: BTreeSet<&str> = union.to.iter().map(|one| one.place.as_str()).collect();
+    let end = |place: &str| {
+        let stands = stands(Act::Wait(ground.lacks(mine, place)?));
+        (stands.0 == MirrorState::Unplaced).then(|| End {
+            place: place.to_owned(),
+            at: None,
+            part: None,
+            root: None,
+            reads: false,
+            stands,
+            short: Ways::default(),
+            against: None,
+            clash: None,
+            rivals: Vec::new(),
+        })
+    };
+    places.into_iter().filter_map(end).collect()
 }
 
 /// The mirrors of a plugin that keep nothing but what is its own, which it may know with no permission to read documents.

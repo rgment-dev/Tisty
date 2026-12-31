@@ -66,6 +66,8 @@ pub struct Shown {
     endings: Vec<String>,
     once: bool,
     again: Option<Named>,
+    /// Whether it asks for one place alone, which keeps its name wherever it goes.
+    alone: bool,
     offers: Vec<Offer>,
     /// The distributions that are not running, so nobody looked in them.
     stopped: BTreeSet<String>,
@@ -92,13 +94,16 @@ fn offered(one: &Placed) -> (String, Offer) {
     (ticket, offer)
 }
 
+/// Whether a mirror of the plugin goes to the place of that name, though this computer may not have it yet.
+pub type Mirrored<'a> = &'a dyn Fn(&str) -> bool;
+
 /// What the plugin has already goes back as it is; the rest is for the person to look at.
 fn sheet(
     here: &Here<'_>,
     record: &Installed,
     window: &str,
     asked: PlacesAsk,
-    (kept, called): (&Places, Called<'_>),
+    (kept, mirrored, called): (&Places, Mirrored<'_>, Called<'_>),
 ) -> Result<(Sheet, Shown), Refused> {
     let once = asked.once.0.unwrap_or(false);
     let mut uses: Vec<PlaceUse> = Vec::new();
@@ -128,16 +133,19 @@ fn sheet(
     if distros {
         granted(record, WSL)?;
     }
-    let again = match &asked.place.0 {
-        Some(id) => {
-            let one = kept.get(id.as_str()).ok_or(Refused::Missing)?;
-            if one.kind != asked.kind || asked.suggest.0.is_some() {
-                return Err(Refused::Invalid);
-            }
-            Some(one.clone())
+    let name = asked.place.0.as_ref().map(|one| one.as_str());
+    let again = name.and_then(|name| kept.get(name)).cloned();
+    if let Some(name) = name {
+        let kind = match &again {
+            Some(one) => one.kind,
+            // For once it would go with the page, and a mirror takes folders alone.
+            None if !once && mirrored(name) => PlaceKind::Folder,
+            None => return Err(Refused::Missing),
+        };
+        if kind != asked.kind || asked.suggest.0.is_some() {
+            return Err(Refused::Invalid);
         }
-        None => None,
-    };
+    }
     let look = Look {
         here,
         called,
@@ -237,6 +245,7 @@ fn sheet(
         endings: told,
         once,
         again: again.as_ref().map(Named::of),
+        alone: name.is_some(),
         offers: shown,
         stopped,
         held,
@@ -251,7 +260,7 @@ fn sheet(
         uses,
         once,
         endings,
-        again,
+        name: name.map(str::to_owned),
         offers,
     };
     Ok((sheet, shown))
@@ -293,13 +302,14 @@ pub fn ask(
     window: &str,
     record: &Installed,
     asked: PlacesAsk,
+    mirrored: Mirrored<'_>,
 ) -> Result<Shown, Fault> {
     let (kept, for_once) = all_of(app, &private_of(app), &record.id, window)?;
     let called = called(app);
     let once = asked.once.0.unwrap_or(false);
     let before = if once { &for_once } else { &kept };
     let (sheet, shown) =
-        on_this_computer(|here| sheet(here, record, window, asked, (before, called)))
+        on_this_computer(|here| sheet(here, record, window, asked, (before, mirrored, called)))
             .ok_or(Refused::Failed)??;
     app.state::<Placing>().ask(&record.id, sheet);
     Ok(shown)
@@ -325,7 +335,7 @@ pub fn plugin_placed_pick(
                 true => dialog,
                 false => dialog.add_filter(endings.join(", "), &endings),
             };
-            match asked.again.is_some() {
+            match asked.name.is_some() {
                 true => dialog.blocking_pick_file().map(|one| vec![one]),
                 false => dialog.blocking_pick_files(),
             }
@@ -374,10 +384,8 @@ fn picked(
     chosen
         .into_iter()
         .map(|at| {
-            let id = match &sheet.again {
-                Some(old) => old.id.clone(),
-                None => Ulid::generate().to_string().to_lowercase(),
-            };
+            let made = || Ulid::generate().to_string().to_lowercase();
+            let id = sheet.name.clone().unwrap_or_else(made);
             let inside = match here.into(&at) {
                 Ok(None) => return look.placed(id, at, &here.home),
                 Ok(Some((one, true))) => one,

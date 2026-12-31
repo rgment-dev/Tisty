@@ -54,7 +54,7 @@ export default function PlacesAsking({ asked, question }: Asking<PlacesAsked>) {
   const [picking, setPicking] = useState(false);
   const [unfit, setUnfit] = useState<string>();
   const folder = shown.kind === "folder";
-  const alone = shown.again !== null;
+  const { alone } = shown;
   const endings = placeEndingsSaid(shown.endings);
   const offers = [...picked, ...shown.offers];
   // Its name is up in the title: where it is goes there too, but for when it is told right below.

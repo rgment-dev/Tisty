@@ -272,10 +272,16 @@ fn readable(
     Err(why)
 }
 
-pub fn kept(all: &mut Places, chosen: Vec<Placed>) -> Result<Vec<Placed>, Refused> {
+/// `named` is the one the person was asked about by its name, which stands whatever else leads there.
+pub fn kept(
+    all: &mut Places,
+    chosen: Vec<Placed>,
+    named: Option<&str>,
+) -> Result<Vec<Placed>, Refused> {
     // The same folder looked for twice is one place, which may do more.
     let mut new = chosen;
-    for one in new.iter_mut().filter(|one| one.suggested.is_none()) {
+    let by_hand = |one: &&mut Placed| one.suggested.is_none() && named != Some(one.id.as_str());
+    for one in new.iter_mut().filter(by_hand) {
         let twin = all.iter().find(|old| {
             old.suggested.is_none()
                 && old.real == one.real

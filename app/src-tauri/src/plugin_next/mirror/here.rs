@@ -58,6 +58,11 @@ pub fn named(state: &State) -> BTreeSet<(Whose, String)> {
     state.mirrors().flat_map(of).collect()
 }
 
+/// Whether one of the plugin's own mirrors names that place, whatever those of another say.
+pub fn names(state: &State, record: &Installed, place: &str) -> bool {
+    named(state).contains(&(whose(record), place.to_owned()))
+}
+
 impl<'a> Ground<'a> {
     /// `records` are the plugins the person wants on. What any other one set waits.
     pub fn of(
@@ -152,6 +157,11 @@ impl<'a> Ground<'a> {
     /// Whether the plugin may go all of these ways in a place, and why not.
     pub fn gives(&self, by: &Whose, place: &str, ways: Ways) -> Result<(), Why> {
         self.place(by, place, ways).map(|_| ())
+    }
+
+    /// Why nothing goes to a place now, whatever its plugin may do there.
+    pub fn lacks(&self, by: &Whose, place: &str) -> Option<Why> {
+        self.lent(by, place).err()
     }
 
     /// Which of these ways it may not go in a place while it may go the other.

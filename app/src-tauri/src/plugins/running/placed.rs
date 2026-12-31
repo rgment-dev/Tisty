@@ -61,7 +61,12 @@ pub fn plugin_placed_yes(
         // Asked before the lock, which the window's thread takes: the answer may wait for the disk.
         still().and_then(|()| placing.keep_once(&id, &asked, chosen))
     } else {
-        given((&private, &app.state::<Passing>()), &id, chosen, still)
+        given(
+            (&private, &app.state::<Passing>()),
+            &id,
+            (chosen, asked.name.as_deref()),
+            still,
+        )
     }
     .map_err(told)?;
     // What waited for a folder goes to it now.
@@ -84,13 +89,13 @@ pub fn plugin_placed_yes(
 pub(crate) fn given(
     (private, passing): (&Path, &Passing),
     id: &str,
-    chosen: Vec<Placed>,
+    (chosen, named): (Vec<Placed>, Option<&str>),
     still: impl FnOnce() -> Result<(), Refused>,
 ) -> Result<Vec<Placed>, Refused> {
     changed(private, id, |all| {
         still()?;
         let before = all.clone();
-        let now = kept(all, chosen)?;
+        let now = kept(all, chosen, named)?;
         for one in now.iter().filter(|one| !had(&before, one)) {
             // What was said when it was given another time does not come back with it.
             passing

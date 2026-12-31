@@ -711,7 +711,7 @@ fn gives(lab: &Lab, uses: &[PlaceUse], at: &str) -> Result<Vec<Placed>, Refused>
         endings: Vec::new(),
     };
     let kept = (lab.private.path(), &lab.passing);
-    given(kept, &who().id, vec![notes], || Ok(()))
+    given(kept, &who().id, (vec![notes], None), || Ok(()))
 }
 
 fn take_back(lab: &Lab) {
