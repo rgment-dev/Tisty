@@ -503,6 +503,46 @@ fn words_the_log_never_told_wait() {
 }
 
 #[test]
+fn what_a_plugin_made_there_goes_once_it_is_let_out_until_it_moves_it() {
+    let mut world = World::new();
+    let plugin = Some(crate::agent::through_plugin("two.example"));
+    let folder = |name: &str, parent| FolderAdd {
+        name: name.into(),
+        order: "a0".into(),
+        parent,
+        icon: None,
+        color: None,
+        computer: None,
+    };
+    let [out, under] = [(); 2].map(|()| ulid::Ulid::generate());
+    let d = folder("Out", None);
+    world.append(Op::FolderAdd { id: out, d }, Way::Typed);
+    let mut union = plain();
+    union.of.folder = Some(out);
+    world.with(&union);
+    world.store.speaks_through(plugin.clone());
+    let d = folder("Inside", Some(out));
+    world.append(Op::FolderAdd { id: under, d }, Way::Typed);
+    let id = world.doc_in(NOTES, Some(under));
+    world.store.speaks_through(None);
+    assert_eq!(world.others(), [true]);
+    world.agree("m", &[Hand::Plugin("three.example".into())]);
+    assert_eq!(world.others(), [true]);
+    world.agree("m", &[Hand::Plugin("two.example".into())]);
+    assert_eq!(world.others(), [false]);
+
+    let d = Filed {
+        folder: Some(Some(out)),
+        page_of: None,
+        order: None,
+    };
+    world.store.speaks_through(plugin);
+    world.append(Op::DocMove { id, d }, Way::Typed);
+    world.store.speaks_through(None);
+    assert_eq!(world.others(), [true]);
+}
+
+#[test]
 fn a_document_somebody_else_put_there_waits() {
     let mut world = World::new();
     let folder = ulid::Ulid::generate();
@@ -530,6 +570,12 @@ fn a_document_somebody_else_put_there_waits() {
     world.store.append(Op::DocMove { id, d }).unwrap();
     world.store.speaks_through(None);
     assert_eq!(world.others(), [true]);
+    world.agree("m", &[Hand::Plugin("two.example".into())]);
+    assert_eq!(
+        world.others(),
+        [true],
+        "let out, it still takes nothing out"
+    );
     world.doc_in(NOTES, Some(folder));
     assert_eq!(world.others().iter().filter(|one| !**one).count(), 1);
 }

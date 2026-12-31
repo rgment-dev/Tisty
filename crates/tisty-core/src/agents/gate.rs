@@ -371,20 +371,32 @@ fn person(state: &State, who: Option<&DeviceId>) -> bool {
     who.is_some_and(|who| !state.assistants.contains(who))
 }
 
-pub(crate) fn placed_by_person(state: &State, kept: &Kept) -> bool {
-    let up = kept.page_of.and_then(|up| state.docs.get(&up));
-    person(state, kept.placed_by.as_ref())
-        && up.is_none_or(|up| person(state, up.placed_by.as_ref()))
-        && folders_by_person(state, kept.folder)
+fn placed_by_person(state: &State, kept: &Kept) -> bool {
+    placed_by_person_or(state, kept, &|_| false)
 }
 
-fn folders_by_person(state: &State, mut at: Option<FolderId>) -> bool {
+/// The same, or made there by a plugin the person lets.
+pub(crate) fn placed_by_person_or(state: &State, kept: &Kept, lets: &dyn Fn(&str) -> bool) -> bool {
+    let doc = |one: &Kept| {
+        person(state, one.placed_by.as_ref()) || one.made_through.as_deref().is_some_and(lets)
+    };
+    let up = kept.page_of.and_then(|up| state.docs.get(&up));
+    doc(kept) && up.is_none_or(doc) && folders_by_person_or(state, kept.folder, lets)
+}
+
+fn folders_by_person_or(
+    state: &State,
+    mut at: Option<FolderId>,
+    lets: &dyn Fn(&str) -> bool,
+) -> bool {
     let mut deep = 0;
     while let Some(id) = at {
         let Some(folder) = state.folders.get(&id) else {
             return true;
         };
-        if !person(state, folder.placed_by.as_ref()) || deep > crate::model::DEEPEST {
+        let placed = person(state, folder.placed_by.as_ref())
+            || folder.made_through.as_deref().is_some_and(lets);
+        if !placed || deep > crate::model::DEEPEST {
             return false;
         }
         at = folder.parent;
