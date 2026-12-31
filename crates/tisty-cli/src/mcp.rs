@@ -83,19 +83,13 @@ use kept::{
     sectioned, unpathing, worded,
 };
 
-mod handed;
-mod handing;
-mod jsonrpc;
-mod lenient;
-mod masking;
-mod prompts;
+mod door;
 #[cfg(tisty_flag = "relay")]
-mod relayed;
-mod resources;
-mod secrets_out;
-mod surface;
-mod tool_list;
-mod witnessed;
+use door::relayed;
+use door::{
+    handed, handing, jsonrpc, lenient, masking, prompts, resources, secrets_out, surface,
+    tool_list, witnessed,
+};
 
 mod noted_session;
 mod open_task;

@@ -3,7 +3,7 @@ use tisty_core::model::TaskId;
 use tisty_core::{Paths, State};
 
 use tisty_core::api::documents::docs;
-pub(super) use tisty_core::api::documents::out_of_sight::{
+pub(in crate::mcp) use tisty_core::api::documents::out_of_sight::{
     OUT_OF_SIGHT, in_sight, masked, unmasked,
 };
 use tisty_core::api::tasks::task_docs;
@@ -42,7 +42,7 @@ fn masked_all(state: &State, value: &mut Value) {
     }
 }
 
-pub(super) fn text_masked(paths: &Paths, text: String) -> String {
+pub(in crate::mcp) fn text_masked(paths: &Paths, text: String) -> String {
     if !text.contains(TASK) {
         return text;
     }
@@ -52,7 +52,7 @@ pub(super) fn text_masked(paths: &Paths, text: String) -> String {
     masked(&state, &text).unwrap_or(text)
 }
 
-pub(super) fn answer_masked(paths: &Paths, mut said: Value) -> Value {
+pub(in crate::mcp) fn answer_masked(paths: &Paths, mut said: Value) -> Value {
     if !mentions(&said) {
         return said;
     }
@@ -64,7 +64,7 @@ pub(super) fn answer_masked(paths: &Paths, mut said: Value) -> Value {
 }
 
 // Tisty's own guides name example tasks that were never there, and must reach the agent as written.
-pub(super) fn reads_the_persons_words(name: &str) -> bool {
+pub(in crate::mcp) fn reads_the_persons_words(name: &str) -> bool {
     name != "workspace_help"
 }
 
@@ -78,7 +78,7 @@ fn rewritten_keys(name: &str) -> &'static [&'static str] {
     }
 }
 
-pub(super) fn args_unmasked(paths: &Paths, name: &str, mut args: Value) -> Value {
+pub(in crate::mcp) fn args_unmasked(paths: &Paths, name: &str, mut args: Value) -> Value {
     let keys = rewritten_keys(name);
     let sends_a_mask = keys
         .iter()

@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use tisty_core::witness::{self, Fact};
 
 #[derive(Clone, Copy)]
-pub(super) enum Ended {
+pub(in crate::mcp) enum Ended {
     Ok,
     Refused(&'static str),
     Failed(&'static str),
@@ -21,7 +21,7 @@ impl Kind {
     fn of(tool: &str) -> Kind {
         match tool {
             "workspace_search" | "workspace_resume" => Kind::Search,
-            other if !super::catalogue::writes(other) => Kind::Read,
+            other if !super::super::catalogue::writes(other) => Kind::Read,
             _ => Kind::Write,
         }
     }
@@ -45,19 +45,19 @@ impl Kind {
 }
 
 /// A client can send any text as a tool's name, so only a name Tisty knows reaches the log.
-pub(super) fn named(name: &str) -> &'static str {
-    match super::catalogue::known(name) {
+pub(in crate::mcp) fn named(name: &str) -> &'static str {
+    match super::super::catalogue::known(name) {
         Some(known) => known,
         None if name.is_empty() => "none",
-        None if super::brain::moved(name).is_some() => "moved",
+        None if super::super::brain::moved(name).is_some() => "moved",
         None => "unknown",
     }
 }
 
-pub(super) struct Clock(Instant);
+pub(in crate::mcp) struct Clock(Instant);
 
 impl Clock {
-    pub(super) fn starts() -> Self {
+    pub(in crate::mcp) fn starts() -> Self {
         Self(Instant::now())
     }
 
@@ -66,7 +66,7 @@ impl Clock {
     }
 }
 
-pub(super) fn tool(
+pub(in crate::mcp) fn tool(
     clock: &Clock,
     name: &str,
     by: &'static str,
@@ -145,7 +145,12 @@ fn slow(tool: &'static str, kind: Kind, took: Duration, ended: &Ended, bytes: us
     );
 }
 
-pub(super) fn request(clock: &Clock, method: &'static str, code: Option<i32>, answer: &str) {
+pub(in crate::mcp) fn request(
+    clock: &Clock,
+    method: &'static str,
+    code: Option<i32>,
+    answer: &str,
+) {
     let ms = ("ms", Fact::Count(clock.took().as_millis() as usize));
     let bytes = ("bytes", Fact::Bytes(answer.len() as u64));
     match code {
@@ -175,7 +180,7 @@ fn coarse(took: Duration) -> usize {
 }
 
 /// The kind of line the door could not read, never the line itself.
-pub(super) fn unreadable(why: &serde_json::Error) -> &'static str {
+pub(in crate::mcp) fn unreadable(why: &serde_json::Error) -> &'static str {
     match why.classify() {
         serde_json::error::Category::Io => "io",
         serde_json::error::Category::Syntax => "syntax",

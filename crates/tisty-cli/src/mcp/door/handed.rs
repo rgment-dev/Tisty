@@ -6,15 +6,15 @@ use tisty_core::witness;
 use super::jsonrpc::with_said;
 
 const MARK: &str = "TISTY_HANDED_FROM";
-pub(super) const LIST_CHANGED: &str =
+pub(in crate::mcp) const LIST_CHANGED: &str =
     r#"{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}"#;
 
-pub(super) fn marked(command: &mut Command) {
+pub(in crate::mcp) fn marked(command: &mut Command) {
     command.env(MARK, env!("CARGO_PKG_VERSION"));
 }
 
 #[derive(Default)]
-pub(super) struct Handed {
+pub(in crate::mcp) struct Handed {
     greeted: bool,
     settled: bool,
     handed: bool,
@@ -24,11 +24,11 @@ pub(super) struct Handed {
 }
 
 impl Handed {
-    pub(super) fn now() -> Self {
+    pub(in crate::mcp) fn now() -> Self {
         Self::told(std::env::var_os(MARK).is_some())
     }
 
-    pub(super) fn told(marked: bool) -> Self {
+    pub(in crate::mcp) fn told(marked: bool) -> Self {
         Self {
             handed: marked,
             settled: marked,
@@ -37,7 +37,7 @@ impl Handed {
     }
 
     // An unmarked handover sends no `notifications/initialized`: the client said it to the older door.
-    pub(super) fn heard(
+    pub(in crate::mcp) fn heard(
         &mut self,
         line: &str,
         started_by_tisty: impl FnOnce() -> bool,
@@ -75,11 +75,11 @@ impl Handed {
         Some(LIST_CHANGED)
     }
 
-    pub(super) fn owes_word(&self) -> bool {
+    pub(in crate::mcp) fn owes_word(&self) -> bool {
         self.announced && !self.relisted && !self.hinted
     }
 
-    pub(super) fn answered(&mut self, method: &str, said: &mut Value) {
+    pub(in crate::mcp) fn answered(&mut self, method: &str, said: &mut Value) {
         if method != "tools/call" || !self.owes_word() {
             return;
         }
@@ -105,7 +105,7 @@ impl Handed {
     }
 }
 
-pub(super) fn started_by_tisty() -> bool {
+pub(in crate::mcp) fn started_by_tisty() -> bool {
     let Some(mine) = std::env::current_exe().ok().and_then(|at| {
         at.file_name()
             .map(|name| name.to_string_lossy().into_owned())

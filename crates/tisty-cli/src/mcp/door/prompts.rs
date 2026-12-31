@@ -1,10 +1,10 @@
 use serde_json::{Value, json};
 use tisty_core::Paths;
 
-use super::looking::named_task;
-use super::recipes;
-use super::resuming::{last_task, left_off, own_events_newest_first};
-use super::{TOOLS_STAY_FRESH, admitted, doc_named};
+use super::super::looking::named_task;
+use super::super::recipes;
+use super::super::resuming::{last_task, left_off, own_events_newest_first};
+use super::super::{TOOLS_STAY_FRESH, admitted, doc_named};
 
 const SAID_AT_MOST: usize = 2_000;
 
@@ -105,7 +105,7 @@ const TIDY_TAKES: &str =
 
 const ME: &str = "«The person» below is me.";
 
-pub(super) fn listed() -> Value {
+pub(in crate::mcp) fn listed() -> Value {
     let prompts: Vec<Value> = PROMPTS
         .iter()
         .map(|one| {
@@ -125,7 +125,7 @@ pub(super) fn listed() -> Value {
     })
 }
 
-pub(super) fn got(paths: &Paths, params: &Value) -> Result<Value, (i32, String)> {
+pub(in crate::mcp) fn got(paths: &Paths, params: &Value) -> Result<Value, (i32, String)> {
     let name = params.get("name").and_then(Value::as_str).unwrap_or("");
     let Some(prompt) = PROMPTS.iter().find(|one| one.name == name) else {
         let all: Vec<&str> = PROMPTS.iter().map(|one| one.name).collect();
@@ -287,7 +287,7 @@ fn sheet_named(paths: &Paths) -> String {
         .ok()
         .flatten()
         .and_then(|(state, _)| {
-            super::ideas::sheet(paths, &state).map(|(kept, _)| doc_named(&state, &kept.file))
+            super::super::ideas::sheet(paths, &state).map(|(kept, _)| doc_named(&state, &kept.file))
         })
         .map_or_else(
             || "the Ideas sheet (`workspace_resume` names it)".to_string(),

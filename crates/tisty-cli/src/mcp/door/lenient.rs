@@ -1,14 +1,14 @@
 use serde_json::{Value, json};
 use tisty_core::{Paths, State, TaskId};
 
-use super::read_as::note;
+use super::super::read_as::note;
 use tisty_core::api::tasks::task_docs;
 
 const DONE: [&str; 3] = ["completed", "complete", "finished"];
 const NOT_DOING: [&str; 5] = ["cancelled", "canceled", "wont_do", "won't_do", "won't do"];
 
 // Keys the shape check would refuse, read first when only one meaning fits.
-pub(super) fn keyed(name: &str, mut args: Value) -> Value {
+pub(in crate::mcp) fn keyed(name: &str, mut args: Value) -> Value {
     let Some(map) = args.as_object_mut() else {
         return args;
     };
@@ -47,7 +47,7 @@ pub(super) fn keyed(name: &str, mut args: Value) -> Value {
     args
 }
 
-pub(super) fn as_meant(paths: &Paths, name: &str, mut args: Value) -> Value {
+pub(in crate::mcp) fn as_meant(paths: &Paths, name: &str, mut args: Value) -> Value {
     aliased(name, &mut args);
     trailed(name, &mut args);
     recorded(name, &mut args);
@@ -58,7 +58,7 @@ pub(super) fn as_meant(paths: &Paths, name: &str, mut args: Value) -> Value {
     let tasks_unread = keys.iter().any(|key| unread_task(&args, key));
     let docs_unread = pages.iter().any(|key| unread_doc(&args, key));
     if (tasks_unread || docs_unread)
-        && let Ok((state, _)) = super::opened(paths)
+        && let Ok((state, _)) = super::super::opened(paths)
     {
         for key in keys {
             titled(&state, name, key, &mut args);
@@ -193,7 +193,9 @@ fn titled(state: &State, name: &str, key: &str, args: &mut Value) {
     let Some(said) = args.get(key).and_then(Value::as_str).map(str::to_string) else {
         return;
     };
-    if !unread_task(args, key) || super::mistaken::named_document(state, said.trim()).is_some() {
+    if !unread_task(args, key)
+        || super::super::mistaken::named_document(state, said.trim()).is_some()
+    {
         return;
     }
     if let Some(id) = only_one_called(state, &said, reads_only(name)) {
@@ -203,8 +205,8 @@ fn titled(state: &State, name: &str, key: &str, args: &mut Value) {
 }
 
 // A write on a title that an archived task shares could land on the wrong one, so it waits for the id.
-pub(super) fn only_one_called(state: &State, said: &str, reading: bool) -> Option<TaskId> {
-    match super::mistaken::tasks_titled(state, said).as_slice() {
+pub(in crate::mcp) fn only_one_called(state: &State, said: &str, reading: bool) -> Option<TaskId> {
+    match super::super::mistaken::tasks_titled(state, said).as_slice() {
         [one] if reading || one.is_open() => Some(one.id),
         _ => None,
     }
@@ -265,25 +267,25 @@ fn one_doc_titled(paths: &Paths, state: &State, reading: bool, key: &str, said: 
         return;
     };
     let text = text.trim();
-    if !could_be_a_title(text) || super::mistaken::named_document(state, text).is_some() {
+    if !could_be_a_title(text) || super::super::mistaken::named_document(state, text).is_some() {
         return;
     }
     // A reserved name, not a title: with no sheet yet it stays as said, for the first append to make one.
-    if super::ideas::reserved(text) {
-        if let Some((kept, _)) = super::ideas::sheet(paths, state) {
+    if super::super::ideas::reserved(text) {
+        if let Some((kept, _)) = super::super::ideas::sheet(paths, state) {
             *said = json!(kept.file);
             note(format!("`{key}: {text:?}` as the person's Ideas sheet"));
         }
         return;
     }
-    if let Some(kept) = super::mistaken::the_one_doc_titled(state, text, reading)
+    if let Some(kept) = super::super::mistaken::the_one_doc_titled(state, text, reading)
         && !task_docs::behind(state).contains_key(text)
     {
         *said = json!(kept.file);
         note(format!("`{key}: {text:?}` as the one document titled so"));
         return;
     }
-    if let Some(book) = super::diary::named_so(paths, state, text) {
+    if let Some(book) = super::super::diary::named_so(paths, state, text) {
         *said = json!(book.file);
         note(format!("`{key}: {text:?}` as the person's diary"));
     }

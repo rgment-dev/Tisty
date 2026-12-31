@@ -2,8 +2,8 @@ use serde_json::{Value, json};
 use tisty_core::model::{DocId, Kept};
 use tisty_core::{Paths, State};
 
-use super::papers::reading::read_as_resource;
-use super::{Refused, TOOLS_STAY_FRESH, admitted, doc_titled, outline_of, trail};
+use super::super::papers::reading::read_as_resource;
+use super::super::{Refused, TOOLS_STAY_FRESH, admitted, doc_titled, outline_of, trail};
 use tisty_core::api::documents::address;
 use tisty_core::api::documents::docs;
 
@@ -15,7 +15,7 @@ const BAD_PARAMS: i32 = -32602;
 const BROKE: i32 = -32603;
 const LIST_STAYS_FRESH: i64 = 60_000;
 
-pub(super) fn listed(paths: &Paths, params: &Value) -> Result<Value, (i32, String)> {
+pub(in crate::mcp) fn listed(paths: &Paths, params: &Value) -> Result<Value, (i32, String)> {
     let after = match params.get("cursor").and_then(Value::as_str) {
         None => None,
         Some(said) => Some(said.parse::<DocId>().map_err(|_| {
@@ -92,7 +92,7 @@ fn sits(state: &State, kept: &Kept) -> Option<String> {
     }
 }
 
-pub(super) fn templates() -> Value {
+pub(in crate::mcp) fn templates() -> Value {
     json!({
         "resultType": "complete",
         "resourceTemplates": [{
@@ -114,7 +114,7 @@ struct Address {
     to: Option<u64>,
 }
 
-pub(super) fn read(paths: &Paths, params: &Value) -> Result<Value, (i32, String)> {
+pub(in crate::mcp) fn read(paths: &Paths, params: &Value) -> Result<Value, (i32, String)> {
     let uri = params.get("uri").and_then(Value::as_str).unwrap_or("");
     let asked = addressed(uri)?;
     let mut args = json!({ "doc": asked.doc });

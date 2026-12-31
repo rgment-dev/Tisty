@@ -1,37 +1,39 @@
 use serde_json::{Map, Value, json};
 use tisty_core::Paths;
 
-use super::asked::{Takes, body, day, in_order, moments, strings, text};
-use super::attaching::attach;
-use super::brain;
-use super::catalogue;
-use super::chores::{already_said_done, describe, note, plan, propose, reaching, remind, untick};
-use super::days::{DAYS, only_theirs, reschedule};
-use super::gists::sum_up;
-use super::guide::language;
-use super::helping::help;
+use super::super::asked::{Takes, body, day, in_order, moments, strings, text};
+use super::super::attaching::attach;
+use super::super::brain;
+use super::super::catalogue;
+use super::super::chores::{
+    already_said_done, describe, note, plan, propose, reaching, remind, untick,
+};
+use super::super::days::{DAYS, only_theirs, reschedule};
+use super::super::gists::sum_up;
+use super::super::guide::language;
+use super::super::helping::help;
+use super::super::layered_writes;
+use super::super::looking::{catch_up, read};
+use super::super::mending::{rename, reword_note, reword_step, unplan};
+use super::super::moving::{hung_under, list_named, move_task};
+use super::super::papers::editing::edit_doc;
+use super::super::papers::filing::{archive_doc, check_archive, file_doc, folder};
+use super::super::papers::flagging::flag_doc;
+use super::super::papers::importing::import_doc;
+use super::super::papers::paging::page_doc;
+use super::super::papers::reading::export_doc;
+use super::super::papers::tabling::{edit_table, shown as show_table};
+use super::super::papers::tongues::tongue_doc;
+use super::super::papers::writing::{append_doc, restore_doc, write_doc};
+use super::super::records;
+use super::super::saying::{say_done, say_not_doing, say_reopen};
+use super::super::spoken::spoken;
+use super::super::task_state;
+use super::super::task_trail;
+use super::super::{Refused, opened};
 use super::jsonrpc::told;
-use super::layered_writes;
-use super::looking::{catch_up, read};
-use super::mending::{rename, reword_note, reword_step, unplan};
-use super::moving::{hung_under, list_named, move_task};
-use super::papers::editing::edit_doc;
-use super::papers::filing::{archive_doc, check_archive, file_doc, folder};
-use super::papers::flagging::flag_doc;
-use super::papers::importing::import_doc;
-use super::papers::paging::page_doc;
-use super::papers::reading::export_doc;
-use super::papers::tabling::{edit_table, shown as show_table};
-use super::papers::tongues::tongue_doc;
-use super::papers::writing::{append_doc, restore_doc, write_doc};
-use super::records;
-use super::saying::{say_done, say_not_doing, say_reopen};
-use super::spoken::spoken;
-use super::task_state;
-use super::task_trail;
-use super::{Refused, opened};
 
-pub(super) fn dispatch(
+pub(in crate::mcp) fn dispatch(
     paths: &Paths,
     name: &str,
     args: Value,
@@ -45,7 +47,9 @@ pub(super) fn dispatch(
         "task_create" => spoken(paths, name, &args, "description", |args| {
             propose(paths, taken, args)
         }),
-        "task_update" => super::tending::task_update(paths, &args, |args| task_update(paths, args)),
+        "task_update" => {
+            super::super::tending::task_update(paths, &args, |args| task_update(paths, args))
+        }
         "task_edit_steps" => task_edit_steps(paths, &args),
         "task_note" => task_note(paths, &args),
         "task_resolve" => task_resolve(paths, &args),
@@ -206,7 +210,7 @@ fn workspace_read(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     }
     if let Some(waiting) = doc
         .as_deref()
-        .and_then(|said| super::drafting::read(paths, said))
+        .and_then(|said| super::super::drafting::read(paths, said))
     {
         return waiting;
     }
@@ -219,7 +223,7 @@ fn workspace_read(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let clean = Value::Object(map_without(args, &["view"]));
     match view.as_str() {
         "trail" => task_trail::read(paths, &clean),
-        "memory" => super::memory_reading::read(paths, &clean),
+        "memory" => super::super::memory_reading::read(paths, &clean),
         "card" => {
             if args.get("links").is_some() {
                 return Err(Refused::Tool(
@@ -315,13 +319,13 @@ fn workspace_help(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     match kind {
         "rules" => {
             if let Some(topic) = clean["topic"].as_str() {
-                super::recipes::counted(paths, topic, jiff::Timestamp::now());
+                super::super::recipes::counted(paths, topic, jiff::Timestamp::now());
             }
             Ok(catalogue::rules(&clean))
         }
         "markdown" => Ok(language(&clean)),
         "help" => Ok(help(&clean)),
-        "plugins" => Ok(super::plugin_guides::plugin_guides(paths, &clean)),
+        "plugins" => Ok(super::super::plugin_guides::plugin_guides(paths, &clean)),
         _ => unreachable!(),
     }
 }
@@ -345,7 +349,7 @@ fn task_update(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         }
         let mapped = json!({ "task": task_id, "for": args["for"], "body": args["body"] });
         return spoken(paths, "task_update", &mapped, "body", |a| {
-            super::owning::owner(paths, a)
+            super::super::owning::owner(paths, a)
         });
     }
     if !(has_title || has_desc || has_dates || has_remind || has_move) {
@@ -442,7 +446,7 @@ fn precheck_task_update(
         return Err(why);
     }
     let mut kept = None;
-    if has_dates && !super::owning::plans_reach(&state, task) {
+    if has_dates && !super::super::owning::plans_reach(&state, task) {
         let theirs: Vec<&'static str> = DAYS
             .into_iter()
             .filter(|key| args.get(key).is_some())
@@ -492,7 +496,7 @@ fn precheck_task_update(
     Ok(kept)
 }
 
-pub(super) fn merge_answers(mut answers: Vec<Value>) -> Value {
+pub(in crate::mcp) fn merge_answers(mut answers: Vec<Value>) -> Value {
     if answers.len() == 1 {
         return answers.remove(0);
     }
@@ -563,12 +567,12 @@ fn task_edit_steps(paths: &Paths, args: &Value) -> Result<Value, Refused> {
                 clean.insert("steps".into(), json!([one]));
             }
             let clean = Value::Object(clean);
-            match super::step_order::plan_beside(paths, &clean)? {
+            match super::super::step_order::plan_beside(paths, &clean)? {
                 Some(placed) => Ok(placed),
                 None => plan(paths, &clean),
             }
         }
-        "move" => super::step_order::move_step(paths, &Value::Object(clean)),
+        "move" => super::super::step_order::move_step(paths, &Value::Object(clean)),
         "tick" => {
             let mapped = Value::Object(clean);
             spoken(paths, "task_edit_steps", &mapped, "state", |a| {
@@ -634,7 +638,7 @@ fn task_note(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         _ => unreachable!(),
     }?;
     let body = text(args, "body").unwrap_or_default();
-    Ok(super::chores::unpathed_told(said, &body))
+    Ok(super::super::chores::unpathed_told(said, &body))
 }
 
 fn task_resolve(paths: &Paths, args: &Value) -> Result<Value, Refused> {
@@ -645,13 +649,15 @@ fn task_resolve(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     )?;
     let clean = Value::Object(map_without(args, &["outcome"]));
     // Taking a word back keeps its `body` as a note, so it is turned like any other.
-    if outcome == "withdraw" || (outcome == "reopen" && super::owning::own_word_open(paths, args)) {
+    if outcome == "withdraw"
+        || (outcome == "reopen" && super::super::owning::own_word_open(paths, args))
+    {
         return spoken(paths, "task_resolve", &clean, "body", |a| {
-            super::owning::withdraw(paths, a)
+            super::super::owning::withdraw(paths, a)
         });
     }
     if outcome != "reopen" {
-        super::leading::may_resolve(paths, args)?;
+        super::super::leading::may_resolve(paths, args)?;
     }
     if outcome != "done"
         && ["branch", "pr", "why"]
@@ -792,8 +798,8 @@ fn doc_organize(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         ],
     )?;
     match action {
-        "rename_folder" => super::refoldering::rename_folder(paths, args),
-        "move_folder" => super::refoldering::move_folder(paths, args),
+        "rename_folder" => super::super::refoldering::rename_folder(paths, args),
+        "move_folder" => super::super::refoldering::move_folder(paths, args),
         "create_folder" => {
             let mut mapped = map_without(args, &["action", "folder"]);
             if let Some(inside) = args.get("folder") {
@@ -903,7 +909,7 @@ fn doc_annotate(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         &["archive", "unarchive", "flag", "unflag", "summarize"],
     )?;
     match action {
-        "unflag" => super::unflagging::unflag(paths, args),
+        "unflag" => super::super::unflagging::unflag(paths, args),
         "archive" | "unarchive" => {
             let docs = strings(args, "docs")?;
             if docs.is_empty() {

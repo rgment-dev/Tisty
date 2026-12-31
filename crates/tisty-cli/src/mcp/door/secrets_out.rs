@@ -2,11 +2,11 @@ use serde_json::Value;
 use tisty_core::api::sharing::secrets_out::{Cut, all_cut, links_cut};
 use tisty_core::api::tasks::references::holds_a_key;
 
-use super::reference_items::{ADD, CHANGE, ON_A_NEW_TASK};
+use super::super::reference_items::{ADD, CHANGE, ON_A_NEW_TASK};
 
 const NESTED: [&str; 2] = ["tasks", "parts"];
 
-pub(super) fn args_without_secrets(name: &str, mut args: Value) -> (Value, Vec<String>) {
+pub(in crate::mcp) fn args_without_secrets(name: &str, mut args: Value) -> (Value, Vec<String>) {
     let mut dropped = Vec::new();
     match name {
         "task_create" => task_cut(&mut args, &mut dropped),
@@ -140,7 +140,7 @@ fn noted(dropped: &mut Vec<String>, these: Vec<String>) {
     }
 }
 
-pub(super) fn told_dropped(mut answer: Value, dropped: &[String]) -> Value {
+pub(in crate::mcp) fn told_dropped(mut answer: Value, dropped: &[String]) -> Value {
     if dropped.is_empty() {
         return answer;
     }

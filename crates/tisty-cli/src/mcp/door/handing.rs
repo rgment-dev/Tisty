@@ -12,13 +12,13 @@ const PROBE: &str = r#"{"jsonrpc":"2.0","id":"tisty-handover","method":"ping"}"#
 type Mark = (u64, SystemTime);
 
 /// The binary this door started from, as it was then, so one laid in its place is noticed.
-pub(super) struct Born {
+pub(in crate::mcp) struct Born {
     from: Option<(PathBuf, Mark)>,
     failed: Option<Mark>,
 }
 
 impl Born {
-    pub(super) fn now() -> Self {
+    pub(in crate::mcp) fn now() -> Self {
         let from = std::env::current_exe()
             .ok()
             .and_then(|at| mark(&at).map(|was| (at, was)));
@@ -31,7 +31,7 @@ impl Born {
         (now != *was && Some(now) != self.failed).then_some((at.as_path(), now))
     }
 
-    pub(super) fn hand_over(
+    pub(in crate::mcp) fn hand_over(
         &mut self,
         greeting: Option<&str>,
         line: &str,
@@ -131,7 +131,7 @@ fn relay(
     Ok(ExitCode::SUCCESS)
 }
 
-pub(super) fn greets(line: &str) -> bool {
+pub(in crate::mcp) fn greets(line: &str) -> bool {
     serde_json::from_str::<serde_json::Value>(line).is_ok_and(|asked| {
         matches!(
             asked.get("method").and_then(|m| m.as_str()),

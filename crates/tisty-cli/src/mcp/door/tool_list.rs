@@ -21,13 +21,13 @@ fn shaped(what: Value) -> Value {
 /// in its description, which keeps the list short without hiding a field.
 /// The hints sit as literals beside each tool, where a directory that reads the source finds them;
 /// a test holds them to `EFFECTS`.
-pub(super) fn tools() -> Value {
+pub(in crate::mcp) fn tools() -> Value {
     listed(Items::Named)
 }
 
 /// The same tools with every field an item of `tasks` or `parts` takes, which is what a call is
 /// checked against; a test holds the two lists to the same fields.
-pub(super) fn tools_for_vetting() -> Value {
+pub(in crate::mcp) fn tools_for_vetting() -> Value {
     listed(Items::Whole)
 }
 
