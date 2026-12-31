@@ -392,3 +392,49 @@ fn a_repo_that_overrides_the_persons_driver_is_blanked() {
     fx.touch(1_100_000_000);
     assert_eq!(fx.status().said, "");
 }
+
+#[test]
+fn a_signature_checker_the_repo_names_is_never_run_by_log() {
+    let fx = Fixture::new();
+    let shown = isolated(&["cat-file", "commit", "HEAD"], fx.at(), &fx.global);
+    let signed = String::from_utf8(shown.stdout).unwrap().replacen(
+        "\n\n",
+        "\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n eA==\n -----END PGP SIGNATURE-----\n\n",
+        1,
+    );
+    let kept = fx.out.path().join("commit");
+    std::fs::write(&kept, signed).unwrap();
+    let made = isolated(
+        &["hash-object", "-t", "commit", "-w", &fwd(&kept)],
+        fx.at(),
+        &fx.global,
+    );
+    let made = String::from_utf8(made.stdout).unwrap();
+    fx.git(&["update-ref", "HEAD", made.trim()]);
+    let checker = fx.out.path().join("checker");
+    std::fs::write(
+        &checker,
+        format!("#!/bin/sh\necho ran >\"{}\"\n", fwd(&fx.marker)),
+    )
+    .unwrap();
+    let runs = format!("alias.runs=!chmod +x \"{}\"", fwd(&checker));
+    fx.git(&["-c", &runs, "runs"]);
+    fx.git(&["config", "gpg.program", &fwd(&checker)]);
+    fx.git(&["config", "log.showSignature", "true"]);
+    isolated(&["log", "--format=%s"], fx.at(), &fx.global);
+    assert!(fx.ran_marker(), "git itself never ran the program");
+    std::fs::remove_file(&fx.marker).unwrap();
+
+    let got = ran_with(
+        fx.at(),
+        &["log", "--format=%s"],
+        &[
+            ("GIT_CONFIG_GLOBAL", fx.global.as_os_str()),
+            ("GIT_CONFIG_NOSYSTEM", OsStr::new("1")),
+        ],
+    )
+    .unwrap();
+
+    assert_eq!(got.said.trim(), "first");
+    assert!(!fx.ran_marker(), "the runner started the program");
+}
