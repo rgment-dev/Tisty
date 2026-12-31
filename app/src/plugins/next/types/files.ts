@@ -46,7 +46,7 @@ export interface FilesReadArgs {
 }
 
 export interface FilesSetAsideArgs {
-  /** The file, in a place the person lets the plugin write in. */
+  /** The file, in a folder the person gave for good to write in. */
   readonly of: Thing;
   /** Where the piece is looked for. */
   readonly part: AsidePart;
@@ -166,13 +166,8 @@ export interface FileRead {
 export interface FileSetAside {
   /** How it ended. */
   readonly answer: Outcome;
-  /**
-   * What files.putBack takes to give it back, once done. Null otherwise: when it waits,
-   * files.listAside gives it once the person says yes.
-   */
+  /** What files.putBack takes to give it back, or null when they said no. */
   readonly aside: string | null;
-  /** What reviews.open takes to show it, while it waits. Null otherwise. */
-  readonly review: string | null;
 }
 
 /** One page of a list that can be read to its end. */

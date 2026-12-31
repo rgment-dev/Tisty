@@ -2,7 +2,7 @@
 import type { MadeBy, Outcome, Thing } from "./shared";
 
 export interface ReviewsDropArgs {
-  /** Which one, as reviews.propose named it. */
+  /** Which one, as reviews.propose named it, or a write of the plugin that waits. */
   readonly review: string;
 }
 
@@ -23,12 +23,15 @@ export interface ReviewsOpenArgs {
    * not opened.
    */
   readonly print?: string;
-  /** What to mark to begin with. Left out, nothing. */
+  /**
+   * What to mark to begin with. Left out, nothing, and so it is where what waits gives no such
+   * choice.
+   */
   readonly suggest?: ReviewLeaning;
 }
 
 export interface ReviewsOutcomeArgs {
-  /** Which one, as reviews.propose named it. */
+  /** Which one, as reviews.propose named it, or a write of the plugin that waits. */
   readonly review: string;
 }
 
@@ -41,8 +44,9 @@ export interface ReviewsProposeArgs {
    */
   readonly of?: Thing;
   /**
-   * The print of what it said when the plugin read it. To change something it is needed. Only a
-   * plugin that may read it is told when it says something else by now.
+   * The print of what it said when the plugin read it. To change something it is needed, and for
+   * something new it is refused. Only a plugin that may read it is told when it says something else
+   * by now.
    */
   readonly print?: string;
   /** Why, on one line. The person reads it. */

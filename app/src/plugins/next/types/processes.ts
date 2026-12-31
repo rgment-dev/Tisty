@@ -83,7 +83,10 @@ export interface ScriptAnswer {
 
 /** A script to approve, with all that says how it runs. */
 export interface ScriptAsked {
-  /** Its name. It ends in .ps1, .sh, .py or .js, and that says what runs it. */
+  /**
+   * Its name, in lowercase letters, digits, dots, dashes and underscores, up to 64. It ends in
+   * .ps1, .sh, .py or .js, and that says what runs it.
+   */
   readonly name: string;
   /**
    * A file of a place the plugin may read, that holds the script: it needs what files.read needs
@@ -114,8 +117,8 @@ export interface ScriptAsked {
    * script may write there. One inside a Linux distribution of WSL has the script run in that
    * distribution, and needs platform.wsl. Once the person takes that folder back or gives another
    * under that name, the script stops, and runs again only with a new yes. With where as caller
-   * only the distribution counts, so nothing of this folder is used and taking it back stops
-   * nothing.
+   * only the distribution counts, so one that is in none is refused, nothing of this folder is used
+   * and taking it back stops nothing.
    */
   readonly place?: string;
   /**
@@ -211,8 +214,8 @@ export interface ScriptLine {
    */
   readonly answers?: readonly ScriptAnswer[];
   /**
-   * The variables the script finds when it is called this way. The ones known to say where code is
-   * loaded from are refused.
+   * The variables the script finds when it is called this way, named in capital letters, digits and
+   * underscores. The ones known to say where code is loaded from are refused.
    */
   readonly vars?: Readonly<Record<string, string>>;
 }

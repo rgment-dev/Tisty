@@ -174,7 +174,7 @@ pub struct ScriptAnswer {
 pub struct ScriptLine {
     /// Its name, in lowercase letters, digits and dashes.
     pub line: Text<LONGEST_NAMED>,
-    /// The variables the script finds when it is called this way. The ones known to say where code is loaded from are refused.
+    /// The variables the script finds when it is called this way, named in capital letters, digits and underscores. The ones known to say where code is loaded from are refused.
     #[serde(default)]
     pub vars: Maybe<Named<Sought<LONGEST_SAID>, MOST_VARS>>,
     /// What it answers its caller. The first whose conditions hold is the one that counts. Left out, all is handed on as the script writes it. When one does, nothing goes out until the script ends, and of what it wrote, up to 1 MB of output and 64 KB of errors. For the ones that look at a field, the caller has ten seconds to send in all it has, up to 16 MB, as JSON. When it is something else or does not come whole, the script does not run and the caller is told with code 1.
@@ -190,7 +190,7 @@ pub struct ScriptLine {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ScriptAsked {
-    /// Its name. It ends in .ps1, .sh, .py or .js, and that says what runs it.
+    /// Its name, in lowercase letters, digits, dots, dashes and underscores, up to 64. It ends in .ps1, .sh, .py or .js, and that says what runs it.
     pub name: FileName,
     /// The script, whole. The person reads all of it before they say yes. Left out, it is the one from says.
     #[serde(default)]
@@ -204,7 +204,7 @@ pub struct ScriptAsked {
     /// What it hangs from: a document, one of its entries, a task or a folder the plugin may read. An entry counts as its document. While that is in the trash the script does not run. Once it is deleted for good, here or on another computer, the approval goes with it, as with processes.drop. Tisty sees to it while it is open. Left out, it hangs from nothing.
     #[serde(default)]
     pub of: Maybe<Thing>,
-    /// A folder the person gave for good, as places.list names it. Whatever it was given for, the script may write there. One inside a Linux distribution of WSL has the script run in that distribution, and needs platform.wsl. Once the person takes that folder back or gives another under that name, the script stops, and runs again only with a new yes. With where as caller only the distribution counts, so nothing of this folder is used and taking it back stops nothing.
+    /// A folder the person gave for good, as places.list names it. Whatever it was given for, the script may write there. One inside a Linux distribution of WSL has the script run in that distribution, and needs platform.wsl. Once the person takes that folder back or gives another under that name, the script stops, and runs again only with a new yes. With where as caller only the distribution counts, so one that is in none is refused, nothing of this folder is used and taking it back stops nothing.
     #[serde(default)]
     pub place: Maybe<Text<LONGEST_PLACE>>,
     /// Where it works. Left out, in its place.

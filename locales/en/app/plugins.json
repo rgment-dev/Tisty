@@ -439,7 +439,6 @@
   "pluginPlacedRunnable": "Change what another program runs",
   "pluginPlacedMissing": "It is not on this computer now.",
   "pluginPlacedUnset": "Its Linux distribution is not on this computer any more.",
-  "pluginPlacedNotHere": "You said it does not go on this computer.",
   "pluginPlacedBarred": "The system does not let Tisty in there.",
   "pluginPlacedMoved": "It leads somewhere else now. Tisty writes nothing there until you choose it again.",
   "pluginPlacedStopped": "It is in a Linux that is not running now.",

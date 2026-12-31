@@ -11,7 +11,6 @@ pub const LONGEST_PATH: usize = 1_000;
 pub const LONGEST_FILE_NAME: usize = 200;
 pub const LONGEST_VERSION: usize = 100;
 pub const LONGEST_REVIEW: usize = 64;
-pub const LONGEST_MIRROR: usize = 64;
 pub const LONGEST_KEY: usize = 128;
 pub const LONGEST_LOOSE: usize = 200_000;
 pub const LONGEST_FIELD: usize = 64;
@@ -183,41 +182,11 @@ pub enum Thing {
         /// Its name, as processes.keep took it.
         script: FileName,
     },
-    /// What a mirror would write in one of its files. Only to be read.
-    Mirrored {
-        /// The mirror, by its name.
-        mirror: Text<LONGEST_MIRROR>,
-        /// What it would write there: a document, a task or own data.
-        #[serde(deserialize_with = "written")]
-        of: Box<Thing>,
-        /// The file.
-        to: PlacedFile,
-    },
     /// Loose words, which are nowhere yet.
     Text {
         /// The words.
         text: Words<LONGEST_LOOSE>,
     },
-}
-
-/// A file of a place outside Tisty.
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
-#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
-pub struct PlacedFile {
-    /// The place, as places.list names it. Never where it is.
-    pub place: Text<LONGEST_PLACE>,
-    /// The file, by its path from the place, with /.
-    pub file: Inside,
-}
-
-/// What a mirror takes outwards, and nothing else.
-fn written<'de, D: Deserializer<'de>>(from: D) -> Result<Box<Thing>, D::Error> {
-    let of = Box::<Thing>::deserialize(from)?;
-    match *of {
-        Thing::Doc { .. } | Thing::Task { .. } | Thing::Own { .. } => Ok(of),
-        _ => Err(D::Error::custom("of")),
-    }
 }
 
 /// Left out is nothing said; null is refused, as in any other argument.

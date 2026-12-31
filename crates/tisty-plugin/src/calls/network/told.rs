@@ -3,7 +3,7 @@ use serde_json::json;
 use super::*;
 use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text};
-use crate::calls::things::told::{BARRED, FULL, INVALID, NEXT, NO_CLICK};
+use crate::calls::things::told::{FULL, INVALID, NEXT, NO_CLICK};
 
 pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
     made.method::<NetworkAskSite>()?;
@@ -14,16 +14,15 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for NetworkAskSite {
     const TEXT: Text = Text {
         summary: "Asks the person for an address the plugin may connect to.",
-        description: "They write it, or take the one proposed, and see it whole. Out on the internet it is https and needs network.site. This computer or their own network needs network.local, and may be http. Where it leads is looked at again each time something is sent. One already given is not asked again, unless the plugin has talked with an agent.",
+        description: "They write it, or take the one proposed, and see it whole. Out on the internet it is https and needs network.site. This computer or their own network needs network.local, and may be http. Where it leads is looked at again each time something is sent. One already given is not asked again, unless the plugin has talked with an agent. Tisty's own is never given.",
         result: "site",
         refusals: &[
             NO_CLICK,
             INVALID,
             (
                 Refused::Unfit,
-                "It is not an address Tisty connects to, or it is Tisty's own.",
+                "The address proposed is not one Tisty connects to.",
             ),
-            FULL,
         ],
         limits: &[],
         ..NEXT
@@ -53,7 +52,6 @@ impl Described for NetworkSignIn {
                 Refused::Invalid,
                 "An argument is missing, unknown or not well formed, or signInAt is none of those the manifest names.",
             ),
-            BARRED,
             FULL,
         ],
         limits: &[],

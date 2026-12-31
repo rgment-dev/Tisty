@@ -194,9 +194,7 @@ pub(super) fn given(
     }
     match here.stands(one).state {
         PlaceState::Ready => {}
-        PlaceState::Missing | PlaceState::Unset | PlaceState::NotHere => {
-            return Err(Refused::Missing);
-        }
+        PlaceState::Missing | PlaceState::Unset => return Err(Refused::Missing),
         PlaceState::Barred => return Err(Refused::Barred),
         PlaceState::Moved => return Err(Refused::Changed),
         PlaceState::Stopped => return Err(Refused::NotRunning),

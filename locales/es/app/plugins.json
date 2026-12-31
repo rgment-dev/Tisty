@@ -439,7 +439,6 @@
   "pluginPlacedRunnable": "Cambiar lo que otro programa ejecuta",
   "pluginPlacedMissing": "Ahora no está en este equipo.",
   "pluginPlacedUnset": "Su distribución de Linux ya no está en este equipo.",
-  "pluginPlacedNotHere": "Dijiste que no va en este equipo.",
   "pluginPlacedBarred": "El sistema no deja que Tisty entre ahí.",
   "pluginPlacedMoved": "Ahora lleva a otro sitio. Tisty no escribe ahí hasta que lo elijas otra vez.",
   "pluginPlacedStopped": "Está en un Linux que ahora está apagado.",

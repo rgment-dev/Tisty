@@ -559,7 +559,6 @@ fn agreed(
             said(&FileSetAside {
                 answer: Outcome::Done,
                 aside: Some(one.id),
-                review: None,
             })
         }
         Wish::Back { id } => {

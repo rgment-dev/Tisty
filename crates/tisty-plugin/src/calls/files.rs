@@ -79,7 +79,7 @@ pub enum PlaceKind {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum PlaceUse {
-    /// Reads what is there. It needs files.read, or files.pick when it is for once.
+    /// Reads what is there. It needs files.read, or files.pick when it is files for once.
     Read,
     /// Brings what is there into Tisty. It needs mirror.in.
     In,
@@ -102,8 +102,6 @@ pub enum PlaceState {
     Missing,
     /// Where it goes on this computer is not known, as when its Linux distribution is gone.
     Unset,
-    /// The person said it does not go on this computer.
-    NotHere,
     /// The system does not let Tisty in.
     Barred,
     /// What it was suggested by leads somewhere else now. It is read as before, and nothing is written there until the person chooses again.
@@ -229,7 +227,7 @@ pub struct PlacesAsk {
     /// Whether it is for this time alone: it is forgotten when the page closes. Left out, it is for good.
     #[serde(default)]
     pub once: Maybe<bool>,
-    /// Where the person may want to look. Tisty shows them all of it, those that are not there yet apart, and never tells the plugin which are.
+    /// Where the person may want to look. Tisty shows them all of it, those that are not there yet apart, and never tells the plugin which are. Not with place.
     #[serde(default)]
     pub suggest: Maybe<Few<Suggest, MOST_SUGGESTED>>,
     /// Whether to look for what it suggests in each Linux distribution of this computer too. It needs platform.wsl.

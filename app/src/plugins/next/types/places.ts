@@ -26,7 +26,7 @@ export interface PlacesAskArgs {
   readonly place?: string;
   /**
    * Where the person may want to look. Tisty shows them all of it, those that are not there yet
-   * apart, and never tells the plugin which are.
+   * apart, and never tells the plugin which are. Not with place.
    */
   readonly suggest?: readonly Suggest[];
 }
@@ -85,8 +85,6 @@ export type PlaceState =
   | "missing"
   /** Where it goes on this computer is not known, as when its Linux distribution is gone. */
   | "unset"
-  /** The person said it does not go on this computer. */
-  | "not-here"
   /** The system does not let Tisty in. */
   | "barred"
   /**
@@ -99,7 +97,7 @@ export type PlaceState =
 
 /** What a plugin does in a place. */
 export type PlaceUse =
-  /** Reads what is there. It needs files.read, or files.pick when it is for once. */
+  /** Reads what is there. It needs files.read, or files.pick when it is files for once. */
   | "read"
   /** Brings what is there into Tisty. It needs mirror.in. */
   | "in"

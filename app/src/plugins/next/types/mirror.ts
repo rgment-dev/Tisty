@@ -5,8 +5,8 @@ export interface MirrorDropArgs {
   /** The mirror, by its name. */
   readonly mirror: string;
   /**
-   * One thing alone, with the files it left behind. The mirror stays, and that thing is paused in
-   * each place it still goes to. Only with remove.
+   * One document alone, with the files it left behind. The mirror stays, and that thing is paused
+   * in each place it still goes to. Only with remove.
    */
   readonly of?: Thing;
   /** One of its places alone. The mirror stays, and is paused there. Only with remove. */
@@ -23,7 +23,7 @@ export interface MirrorListArgs {
   readonly after?: string;
   /** One mirror, by its name. Left out, all the plugin keeps. */
   readonly mirror?: string;
-  /** One thing, or a folder for all in it. Left out, all. */
+  /** One document, one key of its own data, or a folder of Tisty for all in it. Left out, all. */
   readonly of?: Thing;
 }
 
@@ -32,7 +32,7 @@ export interface MirrorPauseArgs {
   readonly paused: boolean;
   /** One mirror, by its name. Left out, all the plugin keeps. */
   readonly mirror?: string;
-  /** One thing alone. Left out, all. */
+  /** One document or one key of its own data alone. Left out, all. */
   readonly of?: Thing;
   /** One of its places alone. Left out, all. */
   readonly place?: string;
@@ -41,7 +41,7 @@ export interface MirrorPauseArgs {
 export interface MirrorRunArgs {
   /** One mirror, by its name. Left out, all the plugin keeps. */
   readonly mirror?: string;
-  /** One thing alone. Left out, all. */
+  /** One document or one key of its own data alone. Left out, all. */
   readonly of?: Thing;
 }
 
@@ -119,13 +119,14 @@ export interface MirrorAsked {
   readonly mirror?: string;
   /**
    * Whether the plugin turns the files into Markdown and back, with mirror.shape. Left out, Tisty
-   * does.
+   * does. One that is shaped asks in no way each time, keeps no own data, and says no born, no
+   * part, no head and no takes but whole.
    */
   readonly shaped?: boolean;
   /**
    * Where, one or several. Left out, what is not a document yet comes to Tisty as one, in the
    * folder the person chooses in the same question. That takes mirror.in alone, and the plugin is
-   * not told the folder.
+   * not told the folder. Of the rest only asks.in counts then, with shaped and cut.
    */
   readonly to?: readonly MirrorTo[];
 }
@@ -254,8 +255,10 @@ export type MirrorFrom =
   /** These things. */
   | {
       /**
-       * Each document, folder, file, own data or conversation. A conversation only comes in, and
-       * own data only goes out: words as they are, anything else as JSON.
+       * Documents and own data, together if need be; or one folder of Tisty, by itself; or places
+       * given as folders, with files and folders in them, to bring what is there. Own data only
+       * goes out: words as they are, anything else as JSON. Any other thing is refused, and so is a
+       * version or an entry of one.
        */
       readonly things: readonly Thing[];
       readonly every?: never;
@@ -304,7 +307,7 @@ export interface MirrorRan {
 export type MirrorState =
   /** Both sides say the same. */
   | "in-step"
-  /** The person paused it. */
+  /** The person or the plugin paused it, or the person put it away. */
   | "paused"
   /**
    * Tisty has not written it yet, or the plugin may not know: without docs.read, or with neither
