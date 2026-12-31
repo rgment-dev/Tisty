@@ -971,3 +971,66 @@ fn going_on_beside_a_file_takes_no_place_of_another_document() {
     assert_eq!(makes(), Err(Refused::Unfit));
     assert_eq!(lab.all(), before);
 }
+
+#[test]
+fn a_skill_goes_on_beside_the_folder_another_program_already_had_by_that_name() {
+    let mut room = room();
+    std::fs::create_dir_all(room.home.join(".kiro")).unwrap();
+    room.bring(&[]);
+    let theirs = room.home.join(".kiro/skills/pdf/SKILL.md");
+    put(&theirs, "By hand.\n");
+    crate::answers::agents_readers::reader_let(&room.session, &room.homes, HERE, "kiro", true)
+        .unwrap();
+    let lab = adding(room);
+    let text = format!("---\nagent: global/skill/{SKILL}\n---\n{WORDS}");
+    let makes = |leave: bool| {
+        let args = json!({ "text": text, "leaveTaken": leave });
+        lab.asks(Method::DocsCreate, args)
+    };
+    assert_eq!(makes(false), Err(Refused::Unfit));
+    let asked = makes(true).unwrap();
+    let left = left_as_they_are(&asked);
+    assert!(
+        matches!(left.as_slice(), [(at, "asks")] if at.contains("kiro")),
+        "{asked}"
+    );
+    lab.yes(&asked).unwrap();
+    assert_eq!(std::fs::read_to_string(&theirs).unwrap(), "By hand.\n");
+}
+
+#[test]
+fn no_file_of_a_skill_goes_in_the_folder_of_one_tisty_never_wrote() {
+    let mut room = room();
+    room.bring(&[CLAUDE]);
+    let head = doc_here(&mut room, "claude", Kind::Skill, SKILL, WORDS);
+    let more = doc_here(&mut room, "claude", Kind::Skill, "pdf/more.md", "More.\n");
+    round(&room);
+    let theirs = room.home.join(".claude/skills/other/SKILL.md");
+    put(&theirs, "By hand.\n");
+    let lab = organizing(room);
+    let to = |file: &str, at: &str| fields(file, json!({ "agent": at }));
+    let items = [
+        to(&head, "claude/skill/other/SKILL.md"),
+        to(&more, "claude/skill/other/more.md"),
+    ];
+    let before = lab.all();
+    let args = json!({ "items": items, "leaveTaken": true });
+    assert_eq!(lab.asks(method(), args), Err(Refused::Unfit));
+    assert_eq!(lab.all(), before);
+
+    let adds = |name: &str, words: &str| {
+        let text = format!("---\nagent: claude/skill/other/{name}\n---\n{words}");
+        let args = json!({ "text": text, "leaveTaken": true });
+        lab.asks_as(&adder(), Method::DocsCreate, args)
+    };
+    let record = adder();
+    let text = format!(
+        "---\nagent: claude/skill/other/SKILL.md\n---\n{}",
+        WORDS.replace("pdf", "other")
+    );
+    let args = json!({ "text": text, "leaveTaken": true });
+    let asked = lab.asks_as(&record, Method::DocsCreate, args).unwrap();
+    lab.yes_as(&record, &asked).unwrap();
+    assert_eq!(adds("more.md", "More.\n"), Err(Refused::Unfit));
+    assert_eq!(std::fs::read_to_string(&theirs).unwrap(), "By hand.\n");
+}

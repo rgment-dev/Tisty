@@ -17,7 +17,8 @@ use tisty_plugin::record::Installed;
 
 use super::super::header::Header;
 use super::{
-    Change, Desk, Wish, Written, assistant_of, founded, is_hook, own, shelved, stands_here,
+    Aside, Change, Desk, Expected, Left, Wish, Written, assistant_of, founded, is_hook, own,
+    shelved, stands_here,
 };
 use crate::answers::agent_skills;
 use crate::answers::agents_draft::Drafts;
@@ -333,6 +334,51 @@ impl Desk<'_> {
             }
         }
         Ok(())
+    }
+
+    /// Where other words stand in a place these go to, they stay, and only a plugin that said so goes on beside them.
+    pub(super) fn left_taken(
+        &self,
+        expected: &Expected,
+        docs: &[&str],
+        leaves: bool,
+    ) -> Result<(), Refused> {
+        let of_them = |file: &str| docs.contains(&file);
+        let asks = |one: &&Aside| one.why == Left::Asks;
+        let mut taken = expected.aside.iter().filter(asks);
+        let refused = taken.any(|one| {
+            let ours = one.files.iter().any(|file| of_them(file));
+            ours && (!leaves || self.of_another(expected, one, docs))
+        });
+        match refused || self.parts_a_skill(expected) {
+            true => Err(Refused::Unfit),
+            false => Ok(()),
+        }
+    }
+
+    /// Whether what holds that place is another document of the person's, and not a file or a folder with other words.
+    fn of_another(&self, expected: &Expected, one: &Aside, docs: &[&str]) -> bool {
+        let held = one.files.iter().any(|file| expected.held.contains(file));
+        let wrote = self.ledger.applied_at(&one.at);
+        let mut all = one.files.iter().map(String::as_str).chain(wrote);
+        held && all.any(|file| !docs.contains(&file))
+    }
+
+    /// Whether files of a skill would go in the folder of one with that name that Tisty never wrote.
+    fn parts_a_skill(&self, expected: &Expected) -> bool {
+        let key = |at: &Path| PathBuf::from(agents::path_key(at));
+        let theirs = expected.aside.iter().filter(|one| {
+            let head = one
+                .at
+                .file_name()
+                .is_some_and(|leaf| leaf.eq_ignore_ascii_case(agent_skills::SKILL_FILE));
+            head && one.why == Left::Asks && self.ledger.written(&one.at).is_none()
+        });
+        let folders: Vec<PathBuf> = theirs
+            .filter_map(|one| key(&one.at).parent().map(Path::to_path_buf))
+            .collect();
+        let mut comes = expected.touched.iter().filter(|one| one.will.is_some());
+        comes.any(|one| folders.iter().any(|at| key(&one.at).starts_with(at)))
     }
 
     fn telling(&self, text: &str, which: Which, tells: &[Tells<'_>]) -> Result<String, Fault> {

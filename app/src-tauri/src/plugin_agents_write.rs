@@ -853,20 +853,6 @@ impl<'a> Desk<'a> {
             .collect()
     }
 
-    /// Where other words stand in a place these go to, they stay, and only a plugin that said so goes on beside them.
-    #[cfg(tisty_flag = "plugin_api_next")]
-    fn left_taken(&self, expected: &Expected, docs: &[&str], leaves: bool) -> Result<(), Refused> {
-        let of_them = |file: &String| docs.contains(&file.as_str());
-        let mut aside = expected.aside.iter();
-        let taken = aside.any(|one| one.why == Left::Asks && one.files.iter().any(of_them));
-        // What another document of the person's holds is no file with other words.
-        let held = expected.held.iter().any(of_them);
-        match taken && (held || !leaves) {
-            true => Err(Refused::Unfit),
-            false => Ok(()),
-        }
-    }
-
     fn left_loose(&self, one: &Moving, to: &str) -> Vec<String> {
         let (name, from) = (agents::skill_of(&one.card.name), one.card.level.as_str());
         agent_skills::plan(self.homes, &self.ledger.readers(), name, Some(from), to)
