@@ -1444,6 +1444,10 @@ enum Had {
     AmongAllItMayKeep,
 }
 
+/// Neither fits inside an id, which is made of hexadecimal digits.
+const RIGHT: &str = "zq-4821";
+const WRONG: &str = "zq-4822";
+
 /// All that a plugin is told once it writes a document with a guess of the key it had, and has it kept.
 fn told_after_guessing(had: Had, guess: &str) -> String {
     let room = room();
@@ -1454,16 +1458,16 @@ fn told_after_guessing(had: Had, guess: &str) -> String {
     let listed = || ok("history.list", json!({ "of": of(&page) }));
     match had {
         Had::ByTheCut => {
-            room.plugin_writes(&page, "scribbler", &says("4821"));
+            room.plugin_writes(&page, "scribbler", &says(RIGHT));
             room.plugin_writes(&page, "painter", "between\n");
         }
         _ => {
-            room.file_says(&page, &says("4821"));
+            room.file_says(&page, &says(RIGHT));
             room.asked_at(&page, "another", None, -100_000_000);
             room.file_says(&page, "between\n");
         }
     }
-    let first = then_as(&room, &who, &page, &says("4821"));
+    let first = then_as(&room, &who, &page, &says(RIGHT));
     assert!(
         items(&listed()).iter().any(|one| one["of"] == first),
         "{had:?}"
@@ -1501,7 +1505,7 @@ fn told_after_guessing(had: Had, guess: &str) -> String {
         }
     }
     let said = json!(told).to_string();
-    assert!(!said.contains("4821") && !said.contains(guess), "{said}");
+    assert!(!said.contains(RIGHT) && !said.contains(guess), "{said}");
     said.replace(first["version"].as_str().unwrap(), "first")
         .replace(&page.file, "page")
 }
@@ -1515,8 +1519,8 @@ fn nothing_of_a_document_tells_whether_its_key_was_guessed() {
         Had::AmongAllItMayKeep,
     ] {
         let (right, wrong) = (
-            told_after_guessing(had, "4821"),
-            told_after_guessing(had, "4822"),
+            told_after_guessing(had, RIGHT),
+            told_after_guessing(had, WRONG),
         );
         assert_eq!(right, wrong, "{had:?}");
     }
