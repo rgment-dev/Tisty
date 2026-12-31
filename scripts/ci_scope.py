@@ -39,9 +39,9 @@ LEFT_TO_MAIN: dict[str, tuple[str, ...]] = {
     "no_community": (),
     "by_flags": (),
     "desktop": ("app/e2e/",),
-    "installer": ("scripts/installer-", "scripts/sidecar.sh", "app/src-tauri/tauri", "app/src-tauri/windows/", "app/src-tauri/build"),
+    "installer": ("scripts/installer-", "scripts/sidecar.sh", "app/src-tauri/tauri", "app/src-tauri/nsis/", "app/src-tauri/officials.json", "app/src-tauri/build"),
     "window_native": ("app/scripts/engines",),
-    "pace": ("crates/tisty-gauge/", "app/scripts/engines-tick", "app/scripts/engines/tick-budgets.json"),
+    "pace": ("crates/tisty-gauge/", "app/scripts/engines-tick", "app/scripts/engines/tick-budgets.json", "app/scripts/engines/gauged"),
 }
 
 NON_CI_WORKFLOWS = re.compile(
@@ -629,7 +629,19 @@ def _changed_files(event: str, base: str, before: str) -> list[str] | None:
     )
     if diff.returncode != 0:
         return None
-    return [line for line in diff.stdout.split("\0") if line]
+    paths = {line for line in diff.stdout.split("\0") if line}
+    if event == "push":
+        # What one commit changed and a later one put back leaves no trace between the two ends, and a release asks for its tests.
+        each = subprocess.run(
+            ["git", "log", "--first-parent", "-m", "--format=", "--name-only", "--no-renames", "-z", f"{diff_from}..HEAD"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        if each.returncode != 0:
+            return None
+        paths |= {line for line in each.stdout.replace("\n", "\0").split("\0") if line}
+    return sorted(paths)
 
 
 def main() -> int:
