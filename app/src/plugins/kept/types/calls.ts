@@ -770,8 +770,8 @@ export interface TistyMethods
    * never opened, whether it is there or not: a document, a task, a file, a picture or a sound is a
    * link with the words written in the text, a widget is its code, and nothing is asked of the
    * internet. Put it on the page as it comes. A text said little by little is drawn whole again
-   * each time. htmlCharacters counts the bytes of the HTML before its diagrams are drawn, so what
-   * arrives may be longer. No permission. Since 1.1.
+   * each time. htmlCharacters counts the characters of the HTML before its diagrams are drawn, so
+   * what arrives may be longer. No permission. Since 1.1.
    */
   "texts.draw": { args: TextsDrawArgs; value: TextDrawn };
   /**
@@ -818,10 +818,10 @@ export interface TistyMethods
    * stands for. A note among the words of a day keeps its paper, its color, its tilt and its pin or
    * tape. The headings are left out: docs.listEntries says them. Takes no words of the plugin, only
    * entries. Entries go by the ids docs.listEntries gives, and with no print they are drawn as they
-   * are now. htmlCharacters counts the bytes of the HTML before its diagrams are drawn, so what
-   * arrives may be longer, and the first item comes whole even when it alone passes it. Permission
-   * `docs.read` (minimal) or `docs.private` (risky). Part of it needs `docs.locked` (medium) too.
-   * Since 1.0.
+   * are now. htmlCharacters counts the characters of the HTML before its diagrams are drawn, so
+   * what arrives may be longer, and the first item comes whole even when it alone passes it.
+   * Permission `docs.read` (minimal) or `docs.private` (risky). Part of it needs `docs.locked`
+   * (medium) too. Since 1.0.
    */
   "docs.draw": { args: DocsDrawArgs; value: DocDrawn };
   /**
@@ -1055,10 +1055,10 @@ export interface PluginMethods
   "clock.rang": { args: ClockRangArgs; value: null };
   /**
    * Brings what the plugin watches, the first time and each time it changes. While the page has not
-   * answered one, the next ones are told together, and nothing is missed for being slow. One the
-   * page answers with an error is not told again, except with busy: then all of it is told again,
-   * whole, a second later. The watch ends when what there is to tell does not fit in one message.
-   * No permission. Since 1.1.
+   * answered one, the next ones are told together, and nothing is missed for being slow. When the
+   * page answers one with an error, however late, all of it is told again, whole: after one second,
+   * then two, then four, and after that only when something changes. The watch ends when what there
+   * is to tell does not fit in one message. No permission. Since 1.1.
    */
   "live.changed": { args: LiveChangedArgs; value: null };
   /**

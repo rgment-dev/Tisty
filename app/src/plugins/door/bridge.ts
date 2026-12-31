@@ -128,7 +128,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
       longest: number;
     }
   >();
-  const overdue = new Map<number, () => void>();
+  const overdue = new Map<number, (why?: BridgeRefusal) => void>();
   let refusals = 0;
   const gave = new Map<string, { readonly turn: number; readonly said: string }>();
   // While the person answers a question of this plugin, what Tisty awaits from it waits too: the plugin may be
@@ -284,21 +284,26 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
     return pending?.longest ?? LARGEST_MESSAGE;
   };
 
+  const failureOf = (said: Record<string, unknown>, since = refusals) => {
+    if (!("error" in said)) return "result" in said ? undefined : new BridgeRefusal("invalid");
+    const theirs = theirsOf(said.error);
+    const same = theirs && gave.get(theirs.message);
+    const ours = same && same.turn > since ? same.said : undefined;
+    return new BridgeRefusal("failed", { theirs, said: ours });
+  };
+
   const settle = ({ id, ...said }: Record<string, unknown>): boolean => {
     if (!usable(id)) return false;
-    overdue.get(id)?.();
+    const late = overdue.get(id);
     overdue.delete(id);
+    late?.(failureOf(said));
     const pending = waiting.get(id);
     if (!pending) return false;
     waiting.delete(id);
     clearTimeout(pending.timer);
-    if ("error" in said) {
-      const theirs = theirsOf(said.error);
-      const same = theirs && gave.get(theirs.message);
-      const ours = same && same.turn > pending.since ? same.said : undefined;
-      pending.refuse(new BridgeRefusal("failed", { theirs, said: ours }));
-    } else if ("result" in said) pending.done(said.result);
-    else pending.refuse(new BridgeRefusal("invalid"));
+    const why = failureOf(said, pending.since);
+    if (why) pending.refuse(why);
+    else pending.done(said.result);
     return true;
   };
 

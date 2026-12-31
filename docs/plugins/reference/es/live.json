@@ -27,7 +27,7 @@
       "does": "Trae lo que tu plugin observa, la primera vez y cuando cambia.",
       "notes": [
         "Mientras tu página no responda uno, los cambios siguientes se avisan juntos.",
-        "Si tu página responde uno con un error, Tisty no vuelve a avisar de ese cambio. Solo con `busy` envía todo otra vez, un segundo después."
+        "Si tu página responde uno con un error, aunque sea tarde, Tisty envía todo otra vez hasta tres veces: después de 1, 2 y 4 segundos. Si sigue fallando, todo llega con el siguiente cambio."
       ],
       "params": {
         "watch": "Qué observación es, con el nombre que dio `live.watch`.",
