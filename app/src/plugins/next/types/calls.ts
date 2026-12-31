@@ -11,14 +11,13 @@ import type {
   DocsListFoldersArgs,
   DocsUnflagArgs,
   DocsUpdateArgs,
-  Fetched,
   ListOfKey,
   PermissionsAskArgs,
   PermissionsCheckArgs,
   SaidData,
   Stored,
 } from "tisty-api";
-import type { Activity, ActivityGetArgs } from "./activity";
+import type { Activities, ActivityGetArgs } from "./activity";
 import type { CardCopyPathArgs, CardOpenMenuArgs } from "./card";
 import type { ClockListArgs, ClockRangArgs, ClockSetArgs, ListOfClockAlarm } from "./clock";
 import type { DeviceRecordArgs } from "./device";
@@ -83,6 +82,7 @@ import type {
   Shaped,
 } from "./mirror";
 import type {
+  Fetched,
   NetworkAskSiteArgs,
   NetworkFetchArgs,
   NetworkSignInArgs,
@@ -242,11 +242,17 @@ export interface TistyMethods
    */
   "docs.list": { args: DocsListArgs; value: DocsListed };
   /**
-   * Tells what happened to something: how often it changed, was read or run, and by whom. It needs
-   * what reading the thing needs. Day by day, with no gaps. They are facts, and what Tisty thinks
-   * of them comes apart in notes. Permission `activity.read` (medium). Since 1.1.
+   * Tells what happened to some things: how often each changed, was read or run, and by whom. It
+   * needs what reading each thing needs. Day by day, with no gaps. They are facts, and what Tisty
+   * thinks of them comes apart in notes, score and parts. Runs and reads are kept for thirty days,
+   * and only those of this computer. Nothing is told of the time the plugin could not have read a
+   * thing, and what is not known is null, never zero. One that is not there or is out of reach
+   * comes with a null activity, and any other refusal is of the whole call. Permission
+   * `activity.read` (medium). Part of it needs `docs.read` (minimal) and `docs.private` (risky) and
+   * `tasks.read` (minimal) and `tasks.journal` (medium) and `history.read` (risky) and
+   * `platform.wsl` (critical) too. Since 1.1.
    */
-  "activity.get": { args: ActivityGetArgs; value: Activity };
+  "activity.get": { args: ActivityGetArgs; value: Activities };
   /**
    * Asks Tisty to wake the plugin at a time, once or again and again, or to stop. The person sees
    * it in Settings and may turn it off there: from then on it is declined, under that name. Only an
@@ -262,9 +268,12 @@ export interface TistyMethods
    */
   "clock.list": { args: ClockListArgs; value: ListOfClockAlarm };
   /**
-   * Records sound or takes a photo, and keeps it as a file inside Tisty. A sign is in sight while
-   * it records, and the person stops it when they want. Permission `device.record` (risky). Since
-   * 1.1.
+   * Records sound or takes a photo, and keeps it as a file inside Tisty. A window of Tisty records:
+   * it says who asks, a sign is in sight while it goes on, and the person stops it when they want.
+   * The plugin learns of the file only once the person accepts it, and closing the page that asked
+   * ends it. Once the person accepts, the file stays in Tisty even if that page closes before the
+   * answer comes. Nothing uses the file until the plugin puts it in a document or a task.
+   * Permission `device.record` (risky). Since 1.1.
    */
   "device.record": { args: DeviceRecordArgs; value: Settled };
   /**
@@ -778,12 +787,14 @@ export interface TistyMethods
   /**
    * Sends a request to a host the person approved. Tisty sends it, since a frame reaches nothing by
    * itself. A redirect is followed only to another approved host, and with a secret only to its
-   * own: to any other, the answer is the redirect itself, with its location. One that fails may
-   * have reached the host all the same, so think before sending it again. Once a plugin has talked
-   * with an agent, the person sees each request whole and lets it out, and so with each place it is
-   * sent on to, however long they take. A no to one of those leaves the redirect as the answer,
-   * since the request before it did go. Permission `network.fetch` (risky) or `network.site`
-   * (risky) or `network.local` (risky) or `network.signIn` (risky). Since 1.0.
+   * own: to any other, the answer is the redirect itself, with its location. A GET or a HEAD that
+   * gets no whole answer goes again by itself, twice at most and within the same time. Anything
+   * else goes once, and may have reached the host though it fails, so think before sending it
+   * again. Once a plugin has talked with an agent, the person sees each request whole and lets it
+   * out, and so with each place it is sent on to, however long they take, and none goes again by
+   * itself. A no to one of those leaves the redirect as the answer, since the request before it did
+   * go. Permission `network.fetch` (risky) or `network.site` (risky) or `network.local` (risky) or
+   * `network.signIn` (risky). Since 1.0.
    */
   "network.fetch": { args: NetworkFetchArgs; value: Fetched };
   /**

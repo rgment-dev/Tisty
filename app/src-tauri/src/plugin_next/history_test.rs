@@ -1403,12 +1403,8 @@ fn told_after_guessing(had: Had, guess: &str) -> String {
     told.push(got);
     for one in &mut told {
         for card in one["items"].as_array_mut().into_iter().flatten() {
-            let at = card["at"]
-                .as_str()
-                .and_then(|at| at.parse::<jiff::Timestamp>().ok());
-            if at.is_some_and(|at| at >= before) {
-                card["at"] = json!("since");
-            }
+            let at: jiff::Timestamp = card["at"].as_str().unwrap().parse().unwrap();
+            card["at"] = json!(at >= before);
         }
     }
     let said = json!(told).to_string();

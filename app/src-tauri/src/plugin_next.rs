@@ -111,13 +111,12 @@ fn moves(door: &Door) -> Option<&'static str> {
     (door.does == Does::Writes && ![TASKS, WORDS, DRAFTS].contains(&area)).then_some(area)
 }
 
-/// Whether leaving waits for it. What only hands over what something says leaves nothing half done, though it may ask the
-/// person first.
 fn holds_leaving(door: &Door) -> bool {
-    !door.gives
+    door.does == Does::Writes
 }
 
-/// The same, counted from end to end when it writes. What something says is told only to who may still have it; what is
+/// The same, counted from end to end when it writes. One that asks waits on the person, and Tisty never waits for that to
+/// close: it counts what it writes by itself, from their yes. What something says is told only to who may still have it; what is
 /// done is told as done.
 pub fn answered(asked: &Asked<'_>) -> Result<Value, Fault> {
     let _asked = holds_leaving(asked.door).then(|| crate::UNFINISHED.after());

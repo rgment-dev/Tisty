@@ -91,6 +91,8 @@ pub mod sharing;
 pub mod shelves;
 pub mod signatures;
 pub mod skill_meter;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod skill_names;
 pub mod spoken;
 pub mod storing;
 pub mod task_docs;

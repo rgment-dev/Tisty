@@ -522,6 +522,7 @@ pub fn plugin_aside_yes(
         return Err(stopped());
     }
     let now = Now::of(&app.state::<Mutex<Session>>());
+    let _asked = crate::UNFINISHED.after();
     let spot = (asked.spot.place.as_str(), asked.spot.inside.as_str());
     let work = || work(&now, &asked.record, &asked.wish, spot);
     let told = agreed(&now.paths, &asked, &work, &still)?;

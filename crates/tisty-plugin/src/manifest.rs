@@ -306,6 +306,7 @@ fn judged(
     let contributes = contributes::read(contributes, &id, &permissions, &documents)?;
     let icon = said.icon.as_deref();
     brought::asked_for(&api, &permissions, &contributes, icon)?;
+    brought::none_at_home(&api, &permissions)?;
     libraries::lent(&api, &uses, &bundles, &contributes.blocks, shared)?;
     if let Some(bar) = bars::typeless(&contributes.bars, &documents) {
         return Err(contributes::bad(
@@ -647,6 +648,13 @@ pub(crate) fn host_well_formed(host: &str) -> bool {
         && labels
             .last()
             .is_some_and(|top| *top != "localhost" && top.chars().any(|c| c.is_ascii_lowercase()))
+}
+
+const AT_HOME: &[&str] = &[".local", ".lan", ".home.arpa", ".internal"];
+
+/// Whether a router or this computer gives that name, which means nothing out on the internet.
+pub fn at_home(name: &str) -> bool {
+    AT_HOME.iter().any(|end| name.ends_with(end))
 }
 
 #[cfg(test)]

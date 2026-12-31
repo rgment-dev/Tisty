@@ -146,6 +146,14 @@ fn nothing_is_given_past_the_folder_the_older_one_was_held_to() {
 }
 
 #[test]
+fn what_happened_is_told_of_agents_alone_to_who_read_them() {
+    let was = before(&["agents.read"], &[]);
+    let asked = |reach| to_next(&was, &grant("activity.read", false, reach));
+    assert_eq!(asked(Reach::Root(Root::Agents)), Answered::Given);
+    assert_eq!(asked(Reach::Everything), Answered::Never);
+}
+
+#[test]
 fn it_holds_once_as_a_plugin_goes_from_the_first_minor_to_the_next() {
     let asked = grant("mirror.out", false, Reach::Root(Root::Agents));
     let mut was = before(&["agents.write"], &[]);
