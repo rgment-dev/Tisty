@@ -8,8 +8,12 @@ import type {
   Lacks,
 } from "tisty-api";
 import type { AgentChange, Drafted, DraftWhom, Line } from "../api/linkedFiles";
+import type { AccountSite } from "../api/pluginAccounts";
+import type { SiteLooked } from "../api/pluginGivenSites";
+import type { MirrorsShown } from "../api/pluginMirrors";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { PlaceOffer, PlacesShown } from "../api/pluginPlaces";
+import type { ScriptShown } from "../api/pluginScripts";
 import type { ReviewShown } from "../api/reviews";
 import { BridgeRefusal } from "./bridge";
 import type { ReviewLeaning } from "./next/types";
@@ -42,6 +46,38 @@ export interface PlacesAsked {
   pick(): Promise<readonly PlaceOffer[]>;
 }
 
+/** What a plugin wants Tisty to keep in step from now on: which documents, with which files and in which ways. */
+export interface MirrorsAsked {
+  readonly kind: "mirrors";
+  readonly plugin: string;
+  readonly shown: MirrorsShown;
+}
+
+/** An address a plugin wants to connect to; `look` tells where the one the person wrote leads. */
+export interface SiteAsked {
+  readonly kind: "site";
+  readonly plugin: string;
+  /** What the plugin proposes, or nothing. */
+  readonly address: string;
+  readonly why: string;
+  /** Tisty asks for each thing this plugin sends. */
+  readonly asks: boolean;
+  look(said: string): Promise<SiteLooked>;
+}
+
+/** An account a plugin wants the person to sign in to, in their own browser. */
+export interface AccountAsked {
+  readonly kind: "account";
+  readonly plugin: string;
+  readonly service: string;
+  readonly sites: readonly AccountSite[];
+  readonly scopes: readonly string[];
+  /** Tisty asks for each thing this plugin sends. */
+  readonly asks: boolean;
+  /** Gives it up while the browser is open. */
+  leave(): Promise<void>;
+}
+
 // A file as it stands and as it would be left, for the person to see before it changes.
 export interface WriteAsked {
   readonly kind: "write";
@@ -56,7 +92,11 @@ export interface WriteAsked {
     | "keeps"
     | "theirs"
     | "strikes"
-    | "returns";
+    | "returns"
+    // A piece the person wrote goes out of its file, back where it was, or where a new one would go.
+    | "asides"
+    | "gives"
+    | "givesElsewhere";
   // Empty for what a document of Tisty would lose.
   readonly at: string;
   readonly title: string | null;
@@ -86,12 +126,22 @@ export interface ProcessAsked {
   readonly hook?: { readonly distro: string | null };
 }
 
+/** Scripts that other programs may run from then on, whenever they want. */
+export interface ScriptsAsked {
+  readonly kind: "scripts";
+  readonly plugin: string;
+  readonly scripts: readonly ScriptShown[];
+}
+
 export interface TogetherAsked {
   readonly kind: "together";
   readonly plugin: string;
   readonly files: readonly ({
     readonly ticket: string;
-    readonly does: Exclude<WriteAsked["does"], "keeps" | "theirs" | "strikes" | "returns">;
+    readonly does: Exclude<
+      WriteAsked["does"],
+      "keeps" | "theirs" | "strikes" | "returns" | "asides" | "gives" | "givesElsewhere"
+    >;
   } & Omit<WriteAsked, "kind" | "plugin" | "does">)[];
 }
 
@@ -253,8 +303,12 @@ export type Asked = AskedBy &
   (
     | TargetsAsked
     | PlacesAsked
+    | MirrorsAsked
+    | SiteAsked
+    | AccountAsked
     | WriteAsked
     | ProcessAsked
+    | ScriptsAsked
     | TogetherAsked
     | PermissionAsked
     | AgentsAsked

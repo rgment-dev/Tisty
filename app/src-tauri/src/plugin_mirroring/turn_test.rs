@@ -1,0 +1,809 @@
+use std::cell::{Cell, RefCell};
+use std::process::{Command, Stdio};
+
+use serde_json::json;
+use tisty_core::api::syncing::linked::printed;
+use tisty_core::api::syncing::mirror::{Act, Grant, Pause, Set, Shape, Target, Ways};
+use tisty_core::event::{DocAdd, FolderAdd, Said, Way, Whence};
+use tisty_core::model::FolderId;
+use tisty_core::selecting::Selection;
+use tisty_core::{Op, Paths};
+use tisty_plugin::family::testing::{Early, early};
+use ulid::Ulid;
+
+use super::*;
+use crate::housed::Housed;
+use crate::plugin_placed::standing::Linux;
+
+const MACHINE: &str = "dev_here";
+const HOUSE: &str = "TISTY_MIRROR_ROOM";
+const AWAY: &str = "TISTY_MIRROR_AWAY";
+const WRITES: &str = "TISTY_MIRROR_WRITES";
+pub(crate) const BOTH: Ways = Ways {
+    out: true,
+    back: true,
+};
+pub(crate) const OUT_ALONE: Ways = Ways {
+    out: true,
+    back: false,
+};
+
+pub(crate) struct Room {
+    pub session: Mutex<Session>,
+    at: PathBuf,
+    /// Outside Tisty, and with no dot in front: agents take what is under one as orders.
+    out: PathBuf,
+    folder: FolderId,
+    ways: Ways,
+    _away: Option<tempfile::TempDir>,
+    /// The permissions of the mirrors wait for the whole of 1.1.
+    early: Cell<Option<Early>>,
+    /// How many times what is outside Tisty was looked at.
+    looks: Cell<usize>,
+}
+
+fn whose() -> Whose {
+    Whose {
+        plugin: "one.example".into(),
+        loose: false,
+    }
+}
+
+fn holding(id: &str, permissions: &[&str]) -> Installed {
+    let granted: Vec<_> = permissions
+        .iter()
+        .map(|id| json!({ "id": id, "required": false, "reach": "everything" }))
+        .collect();
+    let record = json!({
+        "id": id, "name": "One", "version": "1.0.0", "api": "1.1.0",
+        "print": "abc", "provenance": "reviewed", "declared": granted, "granted": granted,
+    });
+    Installed::read(record.to_string().as_bytes()).unwrap()
+}
+
+pub(crate) fn every_way(whose: &Whose) -> Installed {
+    holding(&whose.plugin, &["docs.read", "mirror.out", "mirror.in"])
+}
+
+impl Room {
+    fn at(at: &Path, out: &Path, ways: Ways) -> Self {
+        let paths = Paths::new(at.join("data"), at.join("config"));
+        std::fs::create_dir_all(paths.docs()).unwrap();
+        let session = Mutex::new(Session::at(paths).unwrap());
+        let known = held(&session).state.folders.keys().next().copied();
+        let folder = known.unwrap_or_else(|| {
+            let id = Ulid::generate();
+            let d = FolderAdd {
+                name: "Notes".into(),
+                order: "a0".into(),
+                parent: None,
+                icon: None,
+                color: None,
+                computer: None,
+            };
+            held(&session).commit(Op::FolderAdd { id, d }).unwrap();
+            id
+        });
+        Self {
+            session,
+            at: at.to_owned(),
+            out: out.to_owned(),
+            folder,
+            ways,
+            _away: None,
+            early: Cell::new(Some(early())),
+            looks: Cell::new(0),
+        }
+    }
+
+    pub fn new(ways: Ways) -> Housed<Self> {
+        Housed::new(|at| {
+            let away = tempfile::Builder::new().prefix("away").tempdir().unwrap();
+            let mut room = Self::at(at, away.path(), ways);
+            room._away = Some(away);
+            room.gives(&whose(), &room.out);
+            room.set();
+            room.agree();
+            room
+        })
+    }
+
+    fn union(&self) -> Union {
+        Union {
+            of: Selection {
+                folder: Some(self.folder),
+                ..Selection::default()
+            },
+            to: vec![Target {
+                place: "notes".into(),
+                at: "{title}.md".into(),
+                when: Default::default(),
+                form: Shape::default(),
+                part: None,
+            }],
+            ways: self.ways,
+            asks: Ways::default(),
+            elsewhere: false,
+            first: false,
+            born: None,
+        }
+    }
+
+    /// A turn over that file was cut, and the folder it has to go back to is not here.
+    fn waits_halfway(&self, named: &str) -> PathBuf {
+        self.cut(named, &self.at.join("gone"), None)
+    }
+
+    /// A turn that wrote that file and was cut before it ended. `was` is what the file said before it.
+    fn cut(&self, named: &str, root: &Path, was: Option<&str>) -> PathBuf {
+        let print = |words: &str| printed(words.as_bytes());
+        let cut = self.home().join("turn-1");
+        std::fs::create_dir_all(&cut).unwrap();
+        let will = self.says(named).map(|now| print(&now));
+        let step = json!({
+            "root": root, "at": self.shown().join(named), "was": was.map(print),
+            "will": will.unwrap_or_else(|| "abc".into()),
+        });
+        let note = json!({ "v": 1, "steps": [step] });
+        std::fs::write(cut.join("note.json"), note.to_string()).unwrap();
+        if let Some(was) = was {
+            std::fs::write(cut.join("0"), was).unwrap();
+        }
+        cut
+    }
+
+    /// The folder outside, as the round spells it.
+    fn shown(&self) -> PathBuf {
+        let real = self.out.canonicalize().unwrap();
+        PathBuf::from(crate::plugin_placed::standing::shown(&real))
+    }
+
+    fn sets(&self, union: Option<Union>) {
+        self.sets_of(&whose(), union);
+    }
+
+    fn sets_of(&self, whose: &Whose, union: Option<Union>) {
+        let mut now = held(&self.session);
+        let by = now.store.device().clone();
+        let all = vec![("notes".to_owned(), union)];
+        let ops = now
+            .state
+            .mirroring(&by, jiff::Timestamp::now(), whose, all)
+            .unwrap();
+        now.commit_all(ops).unwrap();
+    }
+
+    fn set(&self) {
+        self.sets(Some(self.union()));
+    }
+
+    fn agree(&self) {
+        let now = held(&self.session);
+        let private = now.paths.private();
+        let grant = |one: Set<'_>| {
+            let given = crate::plugin_placed::read(&private, &one.whose.plugin).unwrap();
+            let leads = |place: &str| {
+                let real = &given.get(place)?.real;
+                Some(PathBuf::from(crate::plugin_placed::standing::shown(real)))
+            };
+            let to = one.union.iter().flat_map(|union| &union.to);
+            let grant = Grant {
+                said: one.print(),
+                roots: to
+                    .filter_map(|to| Some((to.place.clone(), leads(&to.place)?)))
+                    .collect(),
+                ..Grant::default()
+            };
+            (one.name(), grant)
+        };
+        let all: Vec<_> = now.state.mirrors().map(grant).collect();
+        drop(now);
+        self.book(|book| {
+            for (name, grant) in all {
+                book.grant(&name, Some(grant));
+            }
+        });
+    }
+
+    fn book<T>(&self, how: impl FnOnce(&mut Book) -> T) -> T {
+        Book::change(&self.home(), MACHINE, how).unwrap()
+    }
+
+    fn home(&self) -> PathBuf {
+        held(&self.session).paths.mirrors()
+    }
+
+    pub fn doc(&self, body: &str) -> DocId {
+        let mut now = held(&self.session);
+        let made = docs::create(&now.paths.docs(), &now.config.device_id, body).unwrap();
+        let id = Ulid::generate();
+        let d = DocAdd {
+            file: made.id.clone(),
+            order: made.id,
+            said: Some(Said::of(body)),
+            folder: Some(self.folder),
+            ..DocAdd::default()
+        };
+        now.words_from(Whence::by(Way::Typed), |now| {
+            now.commit(Op::DocAdd { id, d })
+        })
+        .unwrap();
+        id
+    }
+
+    pub fn body(&self, id: DocId) -> String {
+        let now = held(&self.session);
+        docs::read(&now.paths.docs(), &now.state.docs[&id].file).unwrap()
+    }
+
+    pub fn types(&self, id: DocId, body: &str) {
+        let mut now = held(&self.session);
+        let file = now.state.docs[&id].file.clone();
+        let print = docs::print_of_text(&docs::read(&now.paths.docs(), &file).unwrap());
+        now.words_from(Whence::by(Way::Typed), |now| {
+            crate::answers::laying::written_by_hand(now, file, body.into(), None, Some(print))
+        })
+        .unwrap();
+    }
+
+    pub fn says(&self, name: &str) -> Option<String> {
+        std::fs::read_to_string(self.out.join(name)).ok()
+    }
+
+    pub fn writes(&self, name: &str, words: &str) {
+        std::fs::write(self.out.join(name), words).unwrap();
+    }
+
+    /// As the person gives it, for all that its mirrors do.
+    fn gives(&self, whose: &Whose, at: &Path) {
+        let uses: Vec<_> = needs(self.ways)
+            .map(|one| one.trim_start_matches("mirror."))
+            .collect();
+        let real = at.canonicalize().unwrap();
+        let all = json!([{
+            "id": "notes", "title": "Notes", "kind": "folder", "uses": uses, "at": at, "real": real,
+        }]);
+        std::fs::create_dir_all(self.given(whose).parent().unwrap()).unwrap();
+        std::fs::write(self.given(whose), all.to_string()).unwrap();
+    }
+
+    fn given(&self, whose: &Whose) -> PathBuf {
+        let places = held(&self.session).paths.plugin_places();
+        places.join(format!("{}.json", whose.plugin))
+    }
+
+    pub fn ran(
+        &self,
+        standing: &dyn Fn(&Whose) -> Option<Installed>,
+        before: &dyn Fn(&Aside, &Path) -> BTreeSet<String>,
+        wrote: &dyn Fn(Stirred),
+    ) -> Ran {
+        let on = |look: Look<'_>| {
+            self.looks.set(self.looks.get() + 1);
+            let linux = Linux {
+                registered: &Vec::new,
+                running: &Vec::new,
+                inside: &|_| None,
+            };
+            let home = self.at.join("home");
+            look(&Computer::with(home, &|_| None, &|_| false, linux));
+        };
+        round(&Ground {
+            session: &self.session,
+            machine: MACHINE,
+            on: &on,
+            standing,
+            before,
+            wrote,
+        })
+    }
+
+    pub fn goes(&self) -> Ran {
+        let (nobody, silent) = (|_: &Aside, _: &Path| BTreeSet::new(), |_| ());
+        self.ran(&|one| Some(every_way(one)), &nobody, &silent)
+    }
+
+    fn round_with(&self, standing: &dyn Fn(&Whose) -> Option<Installed>) -> Told {
+        done(self.ran(standing, &|_, _| BTreeSet::new(), &|_| ()))
+    }
+
+    fn round_after(&self, before: &dyn Fn(&Aside, &Path) -> BTreeSet<String>) -> Told {
+        done(self.ran(&|one| Some(every_way(one)), before, &|_| ()))
+    }
+
+    /// A round in which that happens as the plugin is looked at for the nth time: the first is before any write, and
+    /// each write or word brought is one more.
+    fn round_as(&self, nth: usize, happens: impl Fn()) -> Told {
+        let looks = Cell::new(0);
+        self.round_with(&|one| {
+            looks.set(looks.get() + 1);
+            if looks.get() == nth {
+                happens();
+            }
+            Some(every_way(one))
+        })
+    }
+
+    fn round(&self) -> Told {
+        done(self.goes())
+    }
+
+    fn acts(&self) -> Vec<Act> {
+        self.round().stood.into_iter().map(|one| one.act).collect()
+    }
+}
+
+fn done(ran: Ran) -> Told {
+    match ran {
+        Ran::Done(told) => told,
+        other => panic!("{other:?}"),
+    }
+}
+
+fn acts(told: Told) -> Vec<Act> {
+    told.stood.into_iter().map(|one| one.act).collect()
+}
+
+fn whys(told: &Told) -> Vec<Why> {
+    told.held.iter().map(|one| one.why).collect()
+}
+
+#[test]
+fn what_is_written_on_either_side_is_on_the_other_after_a_round() {
+    let room = Room::new(BOTH);
+    let id = room.doc("# One\n\nFirst.\n");
+    assert_eq!(room.acts(), [Act::Write]);
+    assert_eq!(room.says("One.md").unwrap(), "# One\n\nFirst.\n");
+    room.types(id, "# One\n\nSecond.\n");
+    assert_eq!(room.acts(), [Act::Write]);
+    assert_eq!(room.says("One.md").unwrap(), "# One\n\nSecond.\n");
+    room.writes("One.md", "# One\n\nThird.\n");
+    assert_eq!(room.acts(), [Act::Bring]);
+    assert_eq!(room.body(id), "# One\n\nThird.\n");
+    assert_eq!(room.acts(), [Act::Rest]);
+}
+
+#[test]
+fn the_window_is_told_of_a_document_that_took_words_from_outside_and_of_no_other() {
+    let room = Room::new(BOTH);
+    let id = room.doc("# One\n\nFirst.\n");
+    room.doc("# Two\n\nFirst.\n");
+    let told = RefCell::new(Vec::new());
+    let ran = || {
+        let tell = |one| told.borrow_mut().push(one);
+        room.ran(&|one| Some(every_way(one)), &|_, _| BTreeSet::new(), &tell)
+    };
+    ran();
+    assert!(told.borrow().is_empty());
+    room.writes("One.md", "# One\n\nTheirs.\n");
+    ran();
+    let file = held(&room.session).state.docs[&id].file.clone();
+    let one = Stirred::of(&file, "# One\n\nFirst.\n", "# One\n\nTheirs.\n");
+    assert_eq!(*told.borrow(), [one]);
+}
+
+#[test]
+fn words_from_outside_are_told_as_such_and_what_the_document_said_is_kept() {
+    let room = Room::new(BOTH);
+    let id = room.doc("# One\n\nFirst.\n");
+    room.round();
+    room.writes("One.md", "# One\n\nTheirs.\n");
+    room.round();
+    let now = held(&room.session);
+    let kept = &now.state.docs[&id];
+    let signs = tisty_core::model::Hand::Mirror("one.example/notes/notes".into());
+    assert!(kept.hands.contains(&signs), "{:?}", kept.hands);
+    let was = docs::print_of_text("# One\n\nFirst.\n");
+    let before = tisty_core::history::read(now.paths.data(), &kept.file, &was);
+    assert_eq!(before.unwrap(), "# One\n\nFirst.\n");
+}
+
+#[test]
+fn a_plugin_that_is_off_leaves_all_as_it_is_on_both_sides() {
+    let room = Room::new(BOTH);
+    let id = room.doc("# One\n\nFirst.\n");
+    room.round();
+    room.types(id, "# One\n\nSecond.\n");
+    let told = room.round_with(&|_| None);
+    assert!(told.stood.is_empty() && told.files.is_empty());
+    assert_eq!(whys(&told), [Why::Off]);
+    assert_eq!(room.says("One.md").unwrap(), "# One\n\nFirst.\n");
+    assert_eq!(
+        room.acts(),
+        [Act::Write],
+        "on again, it goes on where it was"
+    );
+}
+
+#[test]
+fn a_plugin_put_out_between_the_look_and_the_write_writes_nothing() {
+    let room = Room::new(BOTH);
+    room.doc("# One\n\nFirst.\n");
+    let seen = Cell::new(0);
+    let told = room.round_with(&|one| {
+        seen.set(seen.get() + 1);
+        (seen.get() == 1).then(|| every_way(one))
+    });
+    assert_eq!(acts(told), [Act::Wait(Why::Off)]);
+    assert!(seen.get() > 1);
+    assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
+fn one_put_out_once_it_was_let_go_on_still_brings_nothing() {
+    let room = Room::new(BOTH);
+    let id = room.doc("# One\n\nFirst.\n");
+    room.round();
+    room.writes("One.md", "# One\n\nTheirs.\n");
+    let seen = Cell::new(0);
+    let told = room.round_with(&|one| {
+        seen.set(seen.get() + 1);
+        (seen.get() < 3).then(|| every_way(one))
+    });
+    assert_eq!(acts(told), [Act::Wait(Why::Off)]);
+    assert_eq!(seen.get(), 3);
+    assert_eq!(room.body(id), "# One\n\nFirst.\n");
+}
+
+#[test]
+fn a_permission_taken_back_stops_it_before_and_halfway() {
+    let room = Room::new(BOTH);
+    room.doc("# One\n\nFirst.\n");
+    let fewer = || holding("one.example", &["docs.read", "mirror.out"]);
+    let told = room.round_with(&|_| Some(fewer()));
+    assert!(told.stood.is_empty());
+    assert_eq!(whys(&told), [Why::Unagreed]);
+    let seen = Cell::new(0);
+    let told = room.round_with(&|one| {
+        seen.set(seen.get() + 1);
+        Some(match seen.get() {
+            1 => every_way(one),
+            _ => fewer(),
+        })
+    });
+    assert_eq!(acts(told), [Act::Wait(Why::Unagreed)]);
+    assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
+fn while_the_permissions_of_the_mirrors_wait_nothing_moves() {
+    let room = Room::new(BOTH);
+    room.doc("# One\n\nFirst.\n");
+    room.early.set(None);
+    let told = room.round();
+    assert!(told.stood.is_empty());
+    assert_eq!(whys(&told), [Why::Unagreed]);
+}
+
+#[test]
+fn a_place_with_no_folder_here_waits_and_one_that_moved_halfway_is_not_written() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    let forget = || std::fs::remove_file(room.given(&whose())).unwrap();
+    forget();
+    let told = room.round();
+    assert!(told.stood.is_empty());
+    assert_eq!(whys(&told), [Why::Unchosen]);
+
+    room.gives(&whose(), &room.out);
+    let other = tempfile::Builder::new().prefix("other").tempdir().unwrap();
+    let told = room.round_as(2, || room.gives(&whose(), other.path()));
+    assert_eq!(acts(told), [Act::Wait(Why::Moved)]);
+    assert_eq!(std::fs::read_dir(&other).unwrap().count(), 0);
+
+    room.gives(&whose(), &room.out);
+    let told = room.round_as(2, forget);
+    assert_eq!(acts(told), [Act::Wait(Why::Unchosen)]);
+    assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
+fn without_a_yes_on_this_computer_nothing_goes_out() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    let name = held(&room.session).state.mirrors().next().unwrap().name();
+    room.book(|book| book.grant(&name, None));
+    assert_ne!(room.acts(), [Act::Write]);
+    assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
+fn a_mirror_taken_away_halfway_writes_nothing_more() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    let told = room.round_as(2, || room.sets(None));
+    assert_eq!(acts(told), [Act::Wait(Why::Unagreed)]);
+    assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
+fn one_taken_away_in_another_tisty_halfway_writes_nothing_more() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    let other = Room::at(&room.at, &room.out, OUT_ALONE);
+    let told = room.round_as(2, || other.sets(None));
+    assert_eq!(acts(told), [Act::Wait(Why::Unagreed)]);
+    assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
+fn a_turn_nobody_can_take_is_told_and_not_taken_for_another_tisty() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    std::fs::create_dir_all(room.home().join(TURN)).unwrap();
+    let ran = room.goes();
+    assert!(matches!(ran, Ran::Stuck(Stuck::Unread)), "{ran:?}");
+    assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
+fn a_file_left_halfway_that_cannot_go_back_is_not_written_and_another_is() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    room.doc("# Two\n\nFirst.\n");
+    let cut = room.waits_halfway("One.md");
+    assert_eq!(room.acts(), [Act::Write]);
+    assert!(room.says("One.md").is_none() && room.says("Two.md").is_some());
+
+    std::fs::write(cut.join("note.json"), json!({ "v": 99 }).to_string()).unwrap();
+    let ran = room.goes();
+    assert!(matches!(ran, Ran::Stuck(Stuck::Unread)), "{ran:?}");
+}
+
+#[test]
+fn a_file_left_halfway_that_says_what_its_document_does_brings_nothing_once_it_goes_back() {
+    let room = Room::new(BOTH);
+    let id = room.doc("# One\n\nSecond.\n");
+    room.writes("One.md", "# One\n\nSecond.\n");
+    let was = Some("# One\n\nFirst.\n");
+    room.cut("One.md", &room.at.join("away"), was);
+    assert_eq!(room.acts(), []);
+
+    room.cut("One.md", &room.shown(), was);
+    room.round();
+    assert_eq!(room.says("One.md").as_deref(), was);
+    assert_eq!(room.body(id), "# One\n\nSecond.\n");
+}
+
+#[test]
+fn a_pause_said_halfway_is_heard() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    let name = held(&room.session).state.mirrors().next().unwrap().name();
+    let told = room.round_as(1, || {
+        room.book(|book| {
+            let all = Pause {
+                mirror: name.clone(),
+                doc: None,
+                place: None,
+            };
+            book.pause(all, true);
+        });
+    });
+    assert_eq!(acts(told), [Act::Wait(Why::Paused)]);
+    assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
+fn what_the_person_typed_meanwhile_is_not_written_over() {
+    let room = Room::new(BOTH);
+    let id = room.doc("# One\n\nFirst.\n");
+    room.round();
+    room.writes("One.md", "# One\n\nTheirs.\n");
+    let told = room.round_as(2, || room.types(id, "# One\n\nMine.\n"));
+    assert_eq!(acts(told), [Act::Wait(Why::Moving)]);
+    assert_eq!(room.body(id), "# One\n\nMine.\n");
+    assert_eq!(room.says("One.md").unwrap(), "# One\n\nTheirs.\n");
+}
+
+#[test]
+fn words_that_would_make_it_another_kind_of_document_stay_outside() {
+    let room = Room::new(BOTH);
+    let id = room.doc("# One\n\nFirst.\n");
+    room.round();
+    for head in ["diary: on", "kind: other.plugin/board"] {
+        room.writes("One.md", &format!("---\n{head}\n---\n# One\n\nTheirs.\n"));
+        let told = acts(room.round());
+        assert_ne!(told, [Act::Bring], "{head}");
+        assert_eq!(room.body(id), "# One\n\nFirst.\n", "{head}");
+    }
+}
+
+#[test]
+fn a_book_nobody_can_read_moves_nothing() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    std::fs::write(room.home().join("book.json"), "{").unwrap();
+    let ran = room.goes();
+    assert!(matches!(ran, Ran::Stuck(Stuck::Unread)), "{ran:?}");
+    assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
+fn what_goes_before_a_round_may_change_the_book() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    let name = held(&room.session).state.mirrors().next().unwrap().name();
+    let all = Pause {
+        mirror: name,
+        doc: None,
+        place: None,
+    };
+    let told = room.round_after(&|seen, home| {
+        assert_eq!(seen.state().mirrors().count(), 1);
+        Book::change(home, MACHINE, |book| book.pause(all.clone(), true)).unwrap();
+        BTreeSet::new()
+    });
+    assert_eq!(acts(told), [Act::Wait(Why::Paused)]);
+    assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
+fn a_mirror_that_is_not_in_order_stands_still_and_that_of_another_plugin_goes_on() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    let other = Whose {
+        plugin: "two.example".into(),
+        loose: false,
+    };
+    let mut union = room.union();
+    union.to[0].at = "two/{title}.md".into();
+    room.sets_of(&other, Some(union));
+    room.gives(&other, &room.out);
+    room.agree();
+    let first = tisty_core::api::syncing::mirror::named(&whose(), "notes");
+    let told = room.round_after(&|_, _| [first.clone(), "gone.example/x".into()].into());
+    assert_eq!(told.unready, ["one.example".to_owned()].into());
+    assert_eq!(acts(told), [Act::Write]);
+    assert_eq!(room.says("One.md"), None);
+    assert!(room.says("two/One.md").is_some());
+    let told = room.round_after(&|_, _| BTreeSet::new());
+    assert!(told.unready.is_empty());
+    assert!(room.says("One.md").is_some());
+}
+
+#[test]
+fn a_place_that_is_not_in_order_stands_still_and_one_that_is_away_is_not_told() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    let mirror = mirror::named(&whose(), "notes");
+    let told = room.round_after(&|_, _| [mirror::signed(&mirror, "notes")].into());
+    assert_eq!(told.unready, ["one.example".to_owned()].into());
+    assert_eq!(room.says("One.md"), None);
+    let told = room.round_after(&|_, _| [mirror::signed(&mirror, "away")].into());
+    assert!(told.unready.is_empty());
+    assert!(room.says("One.md").is_some());
+}
+
+#[test]
+fn a_file_of_one_that_is_not_in_order_is_not_for_another_to_take() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    let other = Whose {
+        plugin: "two.example".into(),
+        loose: false,
+    };
+    room.sets_of(&other, Some(room.union()));
+    room.gives(&other, &room.out);
+    room.agree();
+    let first = tisty_core::api::syncing::mirror::named(&whose(), "notes");
+    let told = room.round_after(&|_, _| [first.clone()].into());
+    assert!(told.stood.is_empty());
+    assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
+fn a_file_that_stands_still_is_not_taken_away_though_its_document_has_another() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    let mut union = room.union();
+    let mut second = union.to[0].clone();
+    second.at = "two/{title}.md".into();
+    union.to.push(second);
+    room.sets(Some(union));
+    room.agree();
+    assert_eq!(room.acts(), [Act::Write, Act::Write]);
+
+    let other = Whose {
+        plugin: "two.example".into(),
+        loose: false,
+    };
+    room.sets_of(&other, Some(room.union()));
+    room.gives(&other, &room.out);
+    room.agree();
+    let theirs = mirror::named(&other, "notes");
+    room.round_after(&|_, _| [theirs.clone()].into());
+    assert!(room.says("One.md").is_some() && room.says("two/One.md").is_some());
+
+    room.sets_of(&other, None);
+    room.waits_halfway("One.md");
+    room.goes();
+    assert!(room.says("One.md").is_some() && room.says("two/One.md").is_some());
+}
+
+#[test]
+fn a_file_a_document_left_stays_while_it_is_halfway() {
+    let room = Room::new(OUT_ALONE);
+    let id = room.doc("# One\n\nFirst.\n");
+    room.round();
+    room.waits_halfway("One.md");
+    room.types(id, "# Two\n\nFirst.\n");
+    room.goes();
+    assert!(room.says("One.md").is_some() && room.says("Two.md").is_some());
+}
+
+#[test]
+fn what_is_outside_is_looked_at_anew_for_each_file() {
+    let room = Room::new(OUT_ALONE);
+    for name in ["One", "Two"] {
+        room.doc(&format!("# {name}\n\nFirst.\n"));
+    }
+    assert_eq!(room.acts(), [Act::Write, Act::Write]);
+    assert_eq!(room.looks.get(), 3);
+}
+
+#[test]
+fn the_folders_of_a_distribution_are_not_listened_to() {
+    let (here, linux) = (Path::new("here"), Path::new("linux"));
+    let (one, two) = (here.join("a.md"), linux.join("a.md"));
+    let all = [(here, one.as_path(), false), (linux, two.as_path(), true)];
+    let told = heard(all.into_iter());
+    assert_eq!(told, [(here.to_owned(), vec![one.clone()])].into());
+}
+
+#[test]
+fn a_round_tells_whether_the_book_is_another() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    assert!(room.round().noted);
+    assert!(!room.round().noted);
+}
+
+// Started by the tests below in a process of its own: it ends right before the file it is told not to write.
+#[test]
+#[ignore = "run by another test"]
+fn a_round_of_another_process() {
+    let at = PathBuf::from(std::env::var(HOUSE).unwrap());
+    let before: usize = std::env::var(WRITES).unwrap().parse().unwrap();
+    let out = PathBuf::from(std::env::var(AWAY).unwrap());
+    let room = Room::at(&at, &out, OUT_ALONE);
+    room.round_as(before + 2, || {
+        println!("\nHALFWAY");
+        let mut line = String::new();
+        let _ = std::io::stdin().read_line(&mut line);
+        std::process::abort();
+    });
+}
+
+#[test]
+fn two_at_once_never_go_and_one_that_ends_halfway_is_picked_up() {
+    use std::io::{BufRead, BufReader, Write};
+    let room = Room::new(OUT_ALONE);
+    for name in ["One", "Two", "Three"] {
+        room.doc(&format!("# {name}\n\nFirst.\n"));
+    }
+    let mut other = Command::new(std::env::current_exe().unwrap())
+        .args(["--ignored", "--nocapture", "a_round_of_another_process"])
+        .env(HOUSE, &room.at)
+        .env(AWAY, &room.out)
+        .env(WRITES, "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let said = BufReader::new(other.stdout.take().unwrap());
+    assert!(said.lines().any(|line| line.unwrap() == "HALFWAY"));
+    let written = || std::fs::read_dir(&room.out).unwrap().count();
+    assert_eq!(written(), 1);
+
+    let ran = room.goes();
+    assert!(matches!(ran, Ran::Busy), "{ran:?}");
+    assert_eq!(written(), 1);
+
+    other.stdin.take().unwrap().write_all(b"\n").unwrap();
+    other.wait().unwrap();
+    room.round();
+    assert_eq!(written(), 3);
+    assert_eq!(room.acts(), [Act::Rest, Act::Rest, Act::Rest]);
+}

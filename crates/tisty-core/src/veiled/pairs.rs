@@ -34,7 +34,7 @@ pub(super) fn find(view: &View, found: &mut Vec<Hidden>, left: &mut Left) {
     let mut own = Left::default();
     let within = view.holds_lines();
     let left = if within { &mut own } else { left };
-    let (mut from, mut done) = (0, 0);
+    let (mut from, mut done, mut words) = (0, 0, 0);
     loop {
         let ends = whole[from..]
             .find('\n')
@@ -50,11 +50,16 @@ pub(super) fn find(view: &View, found: &mut Vec<Hidden>, left: &mut Left) {
             _ => from,
         };
         let text = &whole[..ends];
+        // Told line by line: with nothing in this one, the last word is where it was.
+        let own = whole[from..ends].trim_end().len();
+        if own > 0 {
+            words = from + own;
+        }
         let line = Line {
             view,
             text,
             begins,
-            words: text.trim_end().len(),
+            words,
             indent: indent_of(&text[begins.min(ends)..]),
             quotes: left.quotes,
         };
@@ -537,8 +542,12 @@ impl Reading<'_> {
         let bare = whole.trim_end_matches([',', ';', ')', ']', '}', '.', ':', '>', '*']);
         let argued =
             bare.len() < whole.len() && whole.ends_with([',', ')']) && !whole.contains('(');
-        let left = self.text[ends..].trim_start();
-        let alone = left.is_empty() || left.starts_with('#');
+        let after = self.view.next(('w', 0), ends, || {
+            let long = self.view.text[ends..].find(|one: char| !one.is_whitespace())?;
+            Some(ends + long)
+        });
+        let after = after.filter(|at| *at < self.text.len());
+        let alone = after.is_none_or(|at| self.text[at..].starts_with('#'));
         // password = one of several words
         let words = &self.text[at..self.line.words.max(at)];
         let several = words.len() <= FARTHEST && words.contains(' ') && !words.contains(is_quote);
@@ -584,7 +593,7 @@ impl Reading<'_> {
         let call = &near[..quote];
         let letter = matches!(
             call,
-            "b" | "r" | "f" | "u" | "L" | "@" | "$" | "br" | "rb" | "r#" | "br#" | "&"
+            "b" | "r" | "f" | "u" | "L" | "@" | "$" | "br" | "rb" | "r#" | "br#" | "&" | "("
         );
         let quiet = call.to_ascii_lowercase();
         let asks = [

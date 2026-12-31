@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use semver::Version;
 use serde::{Deserialize, Serialize};
 
+use crate::accounts::{self, SIGN_IN};
 use crate::bridge::served;
 use crate::manifest::{Permission, Reach};
 use crate::permission::rule_of;
@@ -49,6 +50,9 @@ impl Grant {
     /// Whether what this one gives already holds all the other asks for.
     pub fn covers(&self, other: &Self) -> bool {
         let fewer = |mine: &Reach, asked: &Reach| match (mine, asked) {
+            (Reach::Hosts(mine), Reach::Hosts(asked)) if self.id == SIGN_IN => {
+                accounts::covered(mine, asked)
+            }
             (Reach::Hosts(mine), Reach::Hosts(asked)) => asked.iter().all(|one| mine.contains(one)),
             _ => mine == asked,
         };

@@ -1,5 +1,6 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
-import type { Outcome } from "./shared";
+import type * as Before from "tisty-api";
+import type { FileContent, Outcome } from "./shared";
 
 export interface NetworkAskSiteArgs {
   /** What the plugin wants it for, on one line. The person reads it. */
@@ -8,15 +9,56 @@ export interface NetworkAskSiteArgs {
   readonly address?: string;
 }
 
+export interface NetworkFetchArgs extends Before.NetworkFetchArgs {
+  /**
+   * The account to send it with, as network.signIn named it. With the permission network.signIn
+   * alone. Its key goes in authorization, only to the hosts of that account in the manifest, and
+   * never beside a secret. Any redirect is the answer.
+   */
+  readonly account?: string;
+  /**
+   * What next said, for the part that follows, beside the same url, account and secret and nothing
+   * else. Nothing is sent again: Tisty kept the answer.
+   */
+  readonly after?: string;
+  /**
+   * What to send in place of body, in base64, as an image or any other file. The plugin says its
+   * type in content-type.
+   */
+  readonly bytes?: string;
+  /** The form to give the answer in, as content. Left out, it comes only as body. */
+  readonly form?: AnswerForm;
+  /** How long to wait for the whole answer, for a server that takes long. Left out, answerMs. */
+  readonly waitSeconds?: number;
+}
+
 export interface NetworkSignInArgs {
   /** The name the service gave the author for the plugin. Never a secret. */
   readonly client: string;
-  /** Where Tisty then asks for the key, an https address of the service. */
-  readonly keyFrom: string;
-  /** Where the person signs in, an https address of the service. */
+  /** Which of the accounts in the manifest: its own signInAt. */
   readonly signInAt: string;
   /** What to ask the service for, in its own words. */
   readonly scopes?: readonly string[];
+}
+
+/** The form network.fetch gives an answer in. */
+export type AnswerForm =
+  /** Its words as they are, however many: a long one comes in parts. */
+  | "text"
+  /** Its bytes, as of an image or any other file. */
+  | "bytes";
+
+export interface Fetched extends Before.Fetched {
+  /**
+   * What it said, in the form asked for, and then body is empty. Null when no form was asked for,
+   * or when the answer does not come in it or passes answerBytes: body tells then what it said.
+   */
+  readonly content: FileContent | null;
+  /**
+   * What to send back as after for the part that follows, within five minutes of the first, or null
+   * when this is the last.
+   */
+  readonly next: string | null;
 }
 
 /** The account the person signed in to. */
@@ -29,7 +71,10 @@ export interface SignedIn {
 
 /** The site the person gave. */
 export interface SiteGiven {
-  /** The address, for network.fetch, or null when they said no. */
+  /**
+   * The address, for network.fetch, or null when they said no. Every page of its site is given with
+   * it, on that very port.
+   */
   readonly address: string | null;
   /** How it ended. */
   readonly answer: Outcome;

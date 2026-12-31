@@ -296,24 +296,7 @@ impl Talk {
     }
 
     pub fn say(&mut self, by: By, words: &str, beside: &[Beside]) -> Result<(), Refused> {
-        match self.state {
-            State::Resting => {}
-            State::Closed(_) => return Err(Refused::Closed),
-            _ => return Err(Refused::Busy),
-        }
-        if by == By::Plugin && !self.asks_first() {
-            return Err(Refused::Unchecked);
-        }
-        if by == By::Plugin && self.alone >= ALONE_AT_MOST {
-            return Err(Refused::Enough);
-        }
-        let picture = |one: &Beside| matches!(one, Beside::Picture { .. });
-        if !self.can.images && beside.iter().any(picture) {
-            return Err(Refused::NoPictures);
-        }
-        if !fits(words, beside) {
-            return Err(Refused::TooLong);
-        }
+        self.may_say(by, words, beside)?;
         let session = self.session.clone().ok_or(Refused::Closed)?;
         let mut prompt = vec![json!({ "type": "text", "text": words })];
         prompt.extend(beside.iter().map(|one| match one {
@@ -350,6 +333,29 @@ impl Talk {
             json!({ "sessionId": session, "prompt": prompt }),
         );
         Ok(())
+    }
+
+    /// Whether that would be said now, and why not.
+    pub fn may_say(&self, by: By, words: &str, beside: &[Beside]) -> Result<(), Refused> {
+        match self.state {
+            State::Resting => {}
+            State::Closed(_) => return Err(Refused::Closed),
+            _ => return Err(Refused::Busy),
+        }
+        if by == By::Plugin && !self.asks_first() {
+            return Err(Refused::Unchecked);
+        }
+        if by == By::Plugin && self.alone >= ALONE_AT_MOST {
+            return Err(Refused::Enough);
+        }
+        let picture = |one: &Beside| matches!(one, Beside::Picture { .. });
+        if !self.can.images && beside.iter().any(picture) {
+            return Err(Refused::NoPictures);
+        }
+        if !fits(words, beside) {
+            return Err(Refused::TooLong);
+        }
+        self.session.as_ref().map(|_| ()).ok_or(Refused::Closed)
     }
 
     /// Cuts the answer short and leaves the conversation open. What it asked leave for is a no.
@@ -899,7 +905,9 @@ impl Talk {
         self.log.change(id, |kind| {
             if let Kind::Did(tool) = kind {
                 if first {
+                    let about = std::mem::take(&mut tool.about);
                     *tool = acp::no_tool();
+                    tool.about = about;
                 }
                 acp::tool_told(tool, said);
                 tool.unended |= stopping;

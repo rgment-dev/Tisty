@@ -4,21 +4,27 @@ import type { MadeBy, Thing } from "./shared";
 export interface HistoryCompareArgs {
   /** What it is, any of the same. */
   readonly now: Thing;
-  /** What it was: a version, a document, a file, own data or loose words. */
+  /**
+   * What it was: a document, a file of a place, a version of one, something proposed or loose
+   * words.
+   */
   readonly was: Thing;
   /** What next said, for the part that follows. */
   readonly after?: string;
 }
 
 export interface HistoryGetArgs {
-  /** The thing, with the version. */
+  /** The document or the file, with the version. */
   readonly of: Thing;
   /** What next said, for the part that follows. */
   readonly after?: string;
 }
 
 export interface HistoryKeepArgs {
-  /** What to keep a version of: a document, a file or own data. */
+  /**
+   * The document, or the file of a place, to keep a version of, or one of its versions to give it a
+   * name.
+   */
   readonly of: Thing;
   /** What to call it, for the person to find it later. Only for now. */
   readonly name?: string;
@@ -27,18 +33,18 @@ export interface HistoryKeepArgs {
 }
 
 export interface HistoryListArgs {
-  /** What to list the versions of. */
+  /** The document, or the file of a place, to list the versions of. */
   readonly of: Thing;
   /** What next said, for the page that follows. */
   readonly after?: string;
 }
 
 export interface HistoryRestoreArgs {
-  /** The thing, with the version to go back to. */
+  /** The document or the file, with the version to go back to. */
   readonly of: Thing;
 }
 
-/** How two things differ. */
+/** How the two differ. */
 export interface Compared {
   /** Whether what changed is longer than the lines told of it. */
   readonly cut: boolean;
@@ -112,12 +118,17 @@ export interface ThingRead {
 export interface VersionCard {
   /** When it was kept, in UTC. */
   readonly at: string;
-  /** Who wrote it, or null when Tisty does not know. */
+  /** Who wrote it, or null when Tisty does not know or something of it is covered. */
   readonly by: MadeBy | null;
-  /** How many bytes it holds. */
+  /** How many bytes it holds, with each password and key as short as its mark. */
   readonly bytes: number;
+  /**
+   * Whether it is the first one of a file, which stays however many come after. False for a
+   * document.
+   */
+  readonly first: boolean;
   /** What it was called, or null. */
   readonly name: string | null;
-  /** The thing with that version, to name it in the other calls. */
+  /** The document or the file with that version, to name it in the other calls. */
   readonly of: Thing;
 }

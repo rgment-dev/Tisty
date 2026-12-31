@@ -206,3 +206,27 @@ fn a_copy_this_tisty_was_not_built_with_is_not_let_in_as_its_own() {
     assert_eq!(card["code"], "reserved");
     assert!(judged.is_none());
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn the_sites_given_to_a_plugin_are_forgotten_when_it_is_removed_and_when_it_is_laid_down_again() {
+    let here = here();
+    let (cache, private) = (here.cache(), here.paths().private());
+    here.settle("brainsty");
+    let given = private.join("addon-given-sites").join("brainsty.json");
+    let give = || {
+        std::fs::create_dir_all(given.parent().unwrap()).unwrap();
+        std::fs::write(&given, r#"[{"site":"http://casa:8123","local":true}]"#).unwrap();
+    };
+
+    give();
+    removed(&here.paths(), &record_of(&cache, "brainsty").unwrap()).unwrap();
+    assert!(!given.exists());
+
+    let judged = here.look("brainsty").1.unwrap();
+    let state = std::sync::Arc::clone(&held(&here.session).state);
+    let record = chosen_record(&judged, &marked(&[]), false, &cache, &state).unwrap();
+    give();
+    laid_down(&private, &cache, &record, &judged).unwrap();
+    assert!(!given.exists());
+}

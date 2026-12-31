@@ -413,6 +413,82 @@ fn a_secret_or_what_is_no_text_never_comes_in() {
 }
 
 #[test]
+fn a_whole_file_that_connects_a_program_to_an_agent_goes_neither_way() {
+    const PLAIN: &str = "{\"theme\": \"dark\"}\n";
+    for (name, plain, connects) in [
+        ("mcp.json", PLAIN, PLAIN),
+        (".mcp.json", PLAIN, PLAIN),
+        ("settings.json", PLAIN, "{\"a\": 1, \"mcpServers\": {}}\n"),
+        ("settings.json", PLAIN, "{\"\\u006dcpServers\": {}}\n"),
+        ("settings.json", PLAIN, "{\"mcpServers\": {},,}\n"),
+        ("settings", PLAIN, "{\"mcpServers\": {}}\n"),
+        (
+            "config.toml",
+            "a = 1\n",
+            "[mcp_servers.x]\ncommand = \"y\"\n",
+        ),
+        ("config.toml", "a = 1\n", "\"\\u006dcp\" = 1\n"),
+        ("config.yaml", "a: 1\n", "mcpServers:\n  - name: x\n"),
+        ("config.yaml", "a: 1\n", "\"\\x6dcpServers\": 1\n"),
+        ("config.yaml", "a: 1\n", "? \"m\\\n   cpServers\"\n: x: 1\n"),
+        ("settings.json5", PLAIN, "{\"m\\cpServers\": {}}\n"),
+        ("settings.json5", PLAIN, "{'m\\\ncpServers': {}}\n"),
+        ("settings.json5", PLAIN, "{'m\\\r\ncpServers': {}}\n"),
+        ("settings.json", PLAIN, "{\"mc\\zpServers\": {}}\n"),
+    ] {
+        for ways in [OUT, BACK, BOTH] {
+            for (doc, file) in [
+                (connects, None),
+                (connects, Some(plain)),
+                (plain, Some(connects)),
+                (connects, Some(connects)),
+            ] {
+                let mut room = room(ways);
+                room.doc(name, doc);
+                if let Some(file) = file {
+                    room.file(name, file);
+                }
+                let said = format!("{name} {doc:?} {file:?} {ways:?}");
+                assert_eq!(room.round(), [Act::Wait(Why::Connects)], "{said}");
+                assert_eq!(room.says(name).as_deref(), file, "{said}");
+                assert_eq!(room.docs[name], doc, "{said}");
+            }
+        }
+    }
+}
+
+#[test]
+fn settings_that_connect_nothing_and_words_about_it_go_as_any_other() {
+    for (name, words) in [
+        (
+            "settings.json",
+            "{\"beforeMCPExecution\": [], \"streamCpu\": 1}\n",
+        ),
+        ("config.toml", "model = \"mcp\"\n"),
+        ("config.yaml", "home: C:\\Users\\one\n"),
+        ("mcp.md", "# mcpServers\n"),
+        ("run.sh", "echo one\n"),
+    ] {
+        let mut room = room(OUT);
+        room.doc(name, words);
+        assert_eq!(room.round(), [Act::Write], "{name}");
+        assert_eq!(room.says(name).as_deref(), Some(words), "{name}");
+    }
+}
+
+#[test]
+fn a_file_another_program_connects_after_is_left_as_it_is() {
+    let mut room = room(BOTH);
+    room.doc("settings.json", "{\"a\": 1}\n");
+    assert_eq!(room.round(), [Act::Write]);
+    let theirs = "{\"a\": 1, \"mcpServers\": {\"x\": {}}}\n";
+    room.file("settings.json", theirs);
+    room.doc("settings.json", "{\"a\": 2}\n");
+    assert_eq!(room.round(), [Act::Wait(Why::Connects)]);
+    assert_eq!(room.says("settings.json").as_deref(), Some(theirs));
+}
+
+#[test]
 fn a_book_lost_after_a_write_costs_nothing_and_one_for_a_restored_store_asks() {
     let mut room = room(BOTH);
     room.doc("a.md", "one\n");

@@ -7,7 +7,9 @@ use serde::{Deserialize, Serialize};
 use tisty_platform::{Current, Facts};
 use unicode_normalization::UnicodeNormalization;
 
+use super::union::{named, unsigned};
 use super::{Answer, Finish, Why};
+use crate::event::Whose;
 use crate::linked::{Fault, on_disk, path_key, printed};
 use crate::model::Hand;
 use crate::pieces::{Kind, Left, Piece, Says};
@@ -155,6 +157,17 @@ pub struct Grant {
     pub said: String,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub hands: BTreeSet<Hand>,
+    /// Where each of its places led then. To one that leads elsewhere, or was taken away since, nothing goes.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub roots: BTreeMap<String, PathBuf>,
+}
+
+impl Grant {
+    /// Whether the person said yes to that place where it is now.
+    pub fn reaches(&self, place: &str, root: &Path) -> bool {
+        let was = self.roots.get(place);
+        was.is_some_and(|was| path_key(was) == path_key(root))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -272,6 +285,11 @@ fn folded(one: char) -> char {
     only(up.to_lowercase().collect::<Vec<_>>().into_iter()).unwrap_or(one)
 }
 
+/// What a book keeps of the person's words. The copies of their own files beside it are theirs, and stay.
+pub(crate) fn kept_files(home: &Path) -> [PathBuf; 2] {
+    [home.join(NAME), home.join(TEXTS)]
+}
+
 impl Book {
     pub fn fresh(here: &str) -> Self {
         Self {
@@ -333,6 +351,17 @@ impl Book {
         Ok(told)
     }
 
+    /// What the person takes away. With no book there is no yes to take, and one that is damaged gives none.
+    pub fn take_back(home: &Path, here: &str, how: impl FnOnce(&mut Self)) -> Result<(), Unread> {
+        if !home.join(NAME).exists() {
+            return Ok(());
+        }
+        match Self::change(home, here, how) {
+            Err(Unread::Damaged) => Ok(()),
+            told => told,
+        }
+    }
+
     /// Only what a round moved, over whatever the person said while it went on.
     pub(super) fn settle(&mut self, home: &Path, was: &Self) -> Result<(), Fault> {
         let _alone = alone(home)?;
@@ -376,8 +405,15 @@ impl Book {
             }
         }
         for (from, docs) in &self.been {
-            let been = now.been.entry(from.clone()).or_default();
-            been.extend(docs.iter().cloned());
+            let had = was.been.get(from);
+            let new = docs
+                .iter()
+                .filter(|doc| !had.is_some_and(|had| had.contains(*doc)));
+            let new: Vec<String> = new.cloned().collect();
+            // One the person took back meanwhile does not come again.
+            if !new.is_empty() {
+                now.been.entry(from.clone()).or_default().extend(new);
+            }
         }
         now.put(home)?;
         now.swept(home);
@@ -466,8 +502,34 @@ impl Book {
             .filter(move |row| row.spot().key() != own)
     }
 
+    /// Whether a mirror has the whole of that file, or a piece of its own in it that would not be the same any more.
+    pub fn keeps(&self, at: &Path, was: &str, now: &str) -> bool {
+        self.holds(at, was, now, |_| true)
+    }
+
+    /// The same, but for what a mirror only took note of, which stays there when the mirror goes.
+    pub fn made_there(&self, at: &Path, was: &str, now: &str) -> bool {
+        self.holds(at, was, now, |left| left.made.is_some())
+    }
+
+    fn holds(&self, at: &Path, was: &str, now: &str, counts: fn(&Left) -> bool) -> bool {
+        let file = path_key(at);
+        let mut all = self.rows.values().filter(|row| path_key(&row.at) == file);
+        self.halfway(at)
+            || all.any(|row| {
+                row.part.as_ref().is_none_or(|part| {
+                    let left = &part.left;
+                    let says = |text| {
+                        let found = part.piece.find(&row.at, text, Some(left), &left.said);
+                        found.map(|one| (one.said, one.says))
+                    };
+                    counts(left) && says(was) != says(now)
+                })
+            })
+    }
+
     /// Only remembered: the round, or whoever goes through the files, keeps it.
-    pub(super) fn lay(&mut self, row: Row) {
+    pub(crate) fn lay(&mut self, row: Row) {
         let key = row.spot().key();
         self.answers.remove(&key);
         self.were.remove(&key);
@@ -748,6 +810,33 @@ impl Book {
             Some(grant) => self.grants.insert(mirror.to_owned(), grant),
             None => self.grants.remove(mirror),
         };
+    }
+
+    /// Whoever set them is gone, and every yes with it. What `began` stays said, or a yes from before there were unions
+    /// would come back on its own.
+    pub fn ungrant_all(&mut self, whose: &Whose) {
+        let all = named(whose, "");
+        self.grants.retain(|mirror, _| !mirror.starts_with(&all));
+        self.paused.retain(|one| !one.mirror.starts_with(&all));
+        self.been.retain(|from, _| !from.starts_with(&all));
+    }
+
+    /// The person took one place away: each union goes on in its others.
+    pub fn ungrant_place(&mut self, whose: &Whose, place: &str) {
+        let all = named(whose, "");
+        let of_it = |from: &str| {
+            unsigned(from).is_some_and(|(by, _, there)| by == *whose && there == place)
+        };
+        for (_, grant) in self
+            .grants
+            .iter_mut()
+            .filter(|(one, _)| one.starts_with(&all))
+        {
+            grant.roots.remove(place);
+        }
+        self.paused
+            .retain(|one| !(one.mirror.starts_with(&all) && one.place.as_deref() == Some(place)));
+        self.been.retain(|from, _| !of_it(from));
     }
 
     /// The yes to what a union says now: `print` is that of its words.

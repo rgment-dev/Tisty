@@ -168,25 +168,57 @@ fn words_past_eight_megabytes_are_refused_before_they_are_read() {
     );
 }
 
-#[test]
-fn a_document_made_to_hold_whoever_opens_it_is_read_at_once_or_not_at_all() {
-    let of = |inside: &str| {
-        let says = format!(
-            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{inside}</w:body></w:document>"#
-        );
-        tisty_core::arriving::from_word(&docx(&[("word/document.xml", says.as_bytes())]))
-    };
-    let level = r#"<w:p><w:pPr><w:numPr><w:ilvl w:val="9000000000000"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>one</w:t></w:r></w:p>"#;
-    let html = of(level).unwrap().html;
-    assert!(
-        html.contains("one") && html.matches("<ul>").count() == 9,
-        "{html}"
+fn said_by(body: &str, rels: &str) -> Option<String> {
+    let body = format!(r#"<w:document {W}><w:body>{body}</w:body></w:document>"#);
+    let rels = format!(
+        r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{rels}</Relationships>"#
     );
-    let nested = |tag: &str| {
-        let (open, shut) = (format!("<w:{tag}>"), format!("</w:{tag}>"));
-        format!("<w:p>{}{}</w:p>", open.repeat(20_000), shut.repeat(20_000))
+    let bytes = docx(&[
+        ("word/document.xml", body.as_bytes()),
+        ("word/_rels/document.xml.rels", rels.as_bytes()),
+    ]);
+    Some(tisty_core::arriving::from_word(&bytes)?.html)
+}
+
+#[test]
+fn one_long_address_in_many_links_keeps_the_words_of_all_of_them() {
+    let mega = 1024 * 1024;
+    let link = r#"<w:p><w:hyperlink r:id="a"><w:r><w:t>word</w:t></w:r></w:hyperlink></w:p>"#;
+    let rels = format!(
+        r#"<Relationship Id="a" Target="https://x.y/{}"/>"#,
+        "a".repeat(mega)
+    );
+
+    let said = said_by(&link.repeat(40), &rels).unwrap();
+
+    assert_eq!(said.matches("word").count(), 40);
+    assert!(said.starts_with("<p><a href=\"https://x.y/a"));
+    assert!(said.len() < 9 * mega, "{}", said.len());
+}
+
+#[test]
+fn a_list_goes_as_deep_as_word_counts() {
+    let item = |level: &str| {
+        format!(
+            r#"<w:p><w:pPr><w:numPr><w:ilvl w:val="{level}"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>x</w:t></w:r></w:p>"#
+        )
     };
-    assert!(of(&nested("ins")).is_none() && of(&nested("sdt")).is_none());
+    for (level, lists) in [("0", 1), ("8", 9), ("20000", 9), ("-1", 1)] {
+        let said = said_by(&item(level), "").unwrap();
+        assert_eq!(said.matches("<ul>").count(), lists, "{level}");
+        assert_eq!(said.matches("</ul>").count(), lists, "{level}");
+    }
+}
+
+#[test]
+fn a_document_nested_past_what_word_writes_is_refused() {
+    let nested = |times: usize| {
+        let (open, shut) = ("<w:ins>".repeat(times), "</w:ins>".repeat(times));
+        format!("<w:p>{open}<w:r><w:t>word</w:t></w:r>{shut}</w:p>")
+    };
+
+    assert!(said_by(&nested(200), "").unwrap().contains("word"));
+    assert!(said_by(&nested(3000), "").is_none());
 }
 
 #[test]
@@ -196,4 +228,67 @@ fn a_page_of_nothing_but_openings_takes_no_longer_than_it_is_long() {
         tisty_core::arriving::from_html(&one.repeat(400_000));
     }
     assert!(began.elapsed().as_secs() < 20, "{:?}", began.elapsed());
+}
+
+fn with_pictures(names: &[&str]) -> Vec<(String, Vec<u8>)> {
+    let drawn: String = (0..names.len())
+        .map(|nth| {
+            format!(r#"<w:p><w:r><w:drawing><a:blip r:embed="r{nth}"/></w:drawing></w:r></w:p>"#)
+        })
+        .collect();
+    let linked: String = names
+        .iter()
+        .enumerate()
+        .map(|(nth, name)| format!(r#"<Relationship Id="r{nth}" Target="media/{name}"/>"#))
+        .collect();
+    let body = format!(r#"<w:document {W}><w:body>{drawn}</w:body></w:document>"#);
+    let rels = format!(
+        r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{linked}</Relationships>"#
+    );
+    vec![
+        ("word/document.xml".to_owned(), body.into_bytes()),
+        ("word/_rels/document.xml.rels".to_owned(), rels.into_bytes()),
+    ]
+}
+
+/// The same zip with another sum written for that part, so it is read to its end and then refused.
+fn torn(mut zip: Vec<u8>, name: &str) -> Vec<u8> {
+    let named = |at: &usize| zip[at + 46..].starts_with(name.as_bytes());
+    let at = (0..zip.len() - 46)
+        .filter(|at| zip[*at..].starts_with(b"PK\x01\x02"))
+        .find(named)
+        .unwrap();
+    zip[at + 16] ^= 0xff;
+    zip
+}
+
+#[test]
+fn a_picture_that_cannot_be_read_counts_with_the_others() {
+    let names = ["a.png", "b.png", "c.png", "d.png", "e.png"];
+    let mut parts = with_pictures(&names);
+    let heavy = vec![0; 9 * 1024 * 1024];
+    parts.extend(
+        names[..4]
+            .iter()
+            .map(|one| (format!("word/media/{one}"), heavy.clone())),
+    );
+    parts.push(("word/media/e.png".to_owned(), b"\x89PNG".to_vec()));
+    let parts: Vec<(&str, &[u8])> = parts
+        .iter()
+        .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+        .collect();
+    let whole = docx(&parts);
+    let bytes = names[..4]
+        .iter()
+        .fold(whole, |zip, one| torn(zip, &format!("word/media/{one}")));
+
+    let word = tisty_core::arriving::from_word(&bytes).unwrap();
+    let got: Vec<&str> = word
+        .pictures
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .collect();
+    assert!(!got.contains(&"e.png"), "{got:?}");
+    let words = tisty_core::arriving::words_of_word(&bytes).unwrap();
+    assert!(words == word.html && words.contains("media/a.png"));
 }

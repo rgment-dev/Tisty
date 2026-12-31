@@ -307,7 +307,9 @@ fn one_asked_about_anew_keeps_its_name_wherever_the_person_puts_it() {
 
     let again = json!({ "kind": "folder", "uses": ["read"], "place": "notes" });
     let (mut sheet, shown) = lab.ask(&record, again).unwrap();
-    assert_eq!(shown.again.as_deref(), Some("notes"));
+    let again = shown.again.unwrap();
+    assert_eq!(again.title, "notes");
+    assert!(again.at.ends_with("notes"));
     assert_eq!(shown.offers.len(), 1);
     let new = lab
         .here(|here| picked(here, &sheet, vec![other.clone()], CALLED))
@@ -662,4 +664,97 @@ fn the_whole_path_is_of_what_is_in_a_place_the_plugin_may_look_in() {
     }
     std::fs::remove_dir_all(&folder).unwrap();
     assert_eq!(at(&every, &given, None), None);
+}
+
+#[test]
+fn a_place_goes_by_what_its_plugin_says_the_person_calls_it() {
+    let mut lab = Lab::new();
+    for name in [".claude", "notes-a", "notes-b"] {
+        lab.folder(name);
+    }
+    let record = holding(&["files.read"]);
+    let ask = |title: Value| {
+        json!({ "kind": "folder", "uses": ["read"], "suggest": [
+            { "place": "claude", "at": "{home}/.claude", "title": title },
+            { "place": "notes", "at": "{home}/notes-*", "title": "Notes" },
+        ]})
+    };
+    let titles = |shown: &Shown| -> Vec<String> {
+        shown.offers.iter().map(|one| one.title.clone()).collect()
+    };
+    let (sheet, shown) = lab.ask(&record, ask(json!("Claude"))).unwrap();
+    assert_eq!(titles(&shown), ["Claude", "notes-a", "notes-b"]);
+    lab.say_yes(sheet);
+    assert_eq!(lab.kept.get("claude").unwrap().title, "Claude");
+
+    let (_, shown) = lab.ask(&record, ask(json!("Another"))).unwrap();
+    assert!(shown.offers.is_empty(), "another name alone asks nothing");
+    assert_eq!(shown.had[0].title, "Claude");
+
+    let fresh = Lab::new();
+    fresh.folder(".claude");
+    let bare = json!([{ "place": "claude", "at": "{home}/.claude" }]);
+    let args = json!({ "kind": "folder", "uses": ["read"], "suggest": bare });
+    let (_, shown) = fresh.ask(&record, args).unwrap();
+    assert_eq!(titles(&shown), [".claude"]);
+}
+
+#[test]
+fn a_title_that_could_cover_a_path_or_pass_for_one_is_no_title() {
+    let asked = |title: &str| {
+        let suggest = json!([{ "place": "claude", "at": "{home}/.claude", "title": title }]);
+        let args = json!({ "kind": "folder", "uses": ["read"], "suggest": suggest });
+        serde_json::from_value::<PlacesAsk>(args).is_ok()
+    };
+    assert!(asked("Claude") && asked("Notas de la sesi\u{f3}n") && asked("e\u{302}\u{301}"));
+    let long = "a".repeat(41);
+    let piled = format!("a{}", "\u{335}".repeat(12));
+    let paths = [
+        "C:/Users/me",
+        "C:\\Users",
+        "~/.ssh",
+        "C:\u{2215}Users",
+        "C:\u{ff3c}Users",
+    ];
+    let odd = ["", "a\nb", "a\u{202e}b", "a\u{200b}b", &long, &piled];
+    for title in odd.into_iter().chain(paths) {
+        assert!(!asked(title), "{title:?}");
+    }
+}
+
+#[test]
+fn what_goes_takes_the_yes_to_its_mirrors_first() {
+    use tisty_core::api::syncing::mirror::Grant;
+    let private = tempfile::tempdir().unwrap();
+    let home = private.path().join(MIRRORS);
+    let here = tisty_core::machine::here().unwrap();
+    let names = ["board/m", "loose:board/m", "other/m"];
+    let agrees = || {
+        let grant = Grant {
+            said: "print".into(),
+            roots: [("a".into(), "a".into()), ("b".into(), "b".into())].into(),
+            ..Grant::default()
+        };
+        let mut book = Book::fresh(&here);
+        for name in names {
+            book.grant(name, Some(grant.clone()));
+        }
+        book.keep(&home).unwrap();
+    };
+    let reaches = |name: &str, place: &str| {
+        let book = Book::open(&home, &here).unwrap();
+        let grant = book.granted(name, "print");
+        grant.is_some_and(|one| one.reaches(place, Path::new(place)))
+    };
+
+    agrees();
+    taken_away(private.path(), "board", "a").unwrap();
+    assert_eq!(names.map(|one| reaches(one, "a")), [false, false, true]);
+    assert_eq!(names.map(|one| reaches(one, "b")), [true, true, true]);
+
+    agrees();
+    forget(private.path(), "board").unwrap();
+    assert_eq!(names.map(|one| reaches(one, "b")), [false, false, true]);
+    let paths = tisty_core::Paths::new("data", "config");
+    assert_eq!(paths.mirrors(), paths.private().join(MIRRORS));
 }

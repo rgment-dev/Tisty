@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { Thing } from "../plugins/next/types";
 import type { Refusal } from "../refusal";
 import type { Line } from "./linkedFiles";
 
@@ -43,7 +44,8 @@ export interface ReviewShown {
   readonly shut: Refusal | null;
   readonly veiled: boolean;
   /** It is a script an agent can run on this computer. */
-  readonly runs: boolean;
+  /** What another program does with the file its words go to. */
+  readonly taken: "obeyed" | "run" | null;
 }
 
 export interface ReviewTold {
@@ -70,3 +72,7 @@ export const reviewLeave = (review: string, print: string): Promise<void> =>
 /** What plugins proposed in one document, or to make in one folder; with neither, what goes in no folder. */
 export const reviewsTold = (at: { doc?: string; folder?: string }): Promise<ReviewTold[]> =>
   invoke("reviews_told", { doc: at.doc ?? null, folder: at.folder ?? null });
+
+/** The document made from it, for a plugin that may read it. */
+export const pluginReviewMade = (id: string, review: string): Promise<readonly Thing[]> =>
+  invoke("plugin_review_made", { id, review });

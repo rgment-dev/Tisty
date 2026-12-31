@@ -108,10 +108,16 @@ impl World {
 
     fn agree(&mut self, key: &str, hands: &[Hand]) {
         let state = self.state();
-        let said = state.mirrors().find(|one| one.key == key).unwrap().print();
-        let hands = hands.iter().cloned().collect();
-        self.book
-            .grant(&named(&whose(), key), Some(Grant { said, hands }));
+        let set = state.mirrors().find(|one| one.key == key).unwrap();
+        let to = set.union.iter().flat_map(|union| &union.to);
+        let grant = Grant {
+            said: set.print(),
+            hands: hands.iter().cloned().collect(),
+            roots: to
+                .map(|one| (one.place.clone(), self.out.join(&one.place)))
+                .collect(),
+        };
+        self.book.grant(&named(&whose(), key), Some(grant));
     }
 
     fn with(&mut self, union: &Union) {
@@ -487,6 +493,31 @@ fn a_title_becomes_a_name_every_system_takes() {
 }
 
 #[test]
+fn a_file_that_connects_a_program_to_an_agent_is_held_by_its_name() {
+    for (at, why) in [
+        ("mcp.json", Some(Why::Connects)),
+        (".mcp.json", Some(Why::Connects)),
+        (".continue/mcpServers/one.yaml", Some(Why::Connects)),
+        (".vscode/mCp.json", Some(Why::Connects)),
+        (".mCp.json", Some(Why::Connects)),
+        ("streamCpu.json", None),
+        ("mcp-builder/scripts/connections.py", None),
+        ("my-mcp-server/settings.json", None),
+        ("settings.json", None),
+        ("mcp.md", None),
+    ] {
+        let mut world = World::new();
+        world.doc("# One\n");
+        let mut union = plain();
+        union.of = serde_json::from_value(json!({ "kinds": ["doc"] })).unwrap();
+        union.to[0].at = at.into();
+        world.with(&union);
+        let held: Vec<_> = world.due().held.iter().map(|one| one.why).collect();
+        assert_eq!(held, Vec::from_iter(why), "{at}");
+    }
+}
+
+#[test]
 fn what_the_plugin_may_not_read_now_is_not_even_counted() {
     let mut world = World::new();
     world.doc(NOTES);
@@ -772,6 +803,8 @@ fn files_of_the_folder_a_place_led_to_before_are_told() {
     world.turn();
     let was = world.out.clone();
     world.out = was.with_file_name("elsewhere");
+    assert_eq!(world.turn(), [], "the yes was for where it led");
+    world.agree("m", &[]);
     assert_eq!(world.turn(), [Act::Write]);
     let laid = world.due();
     let left = laid.left(&world.book);
@@ -1742,4 +1775,32 @@ fn a_union_with_no_piece_is_said_as_it_was_before_there_were_any() {
         json!({ "kind": "key", "at": "theme" })
     );
     assert_eq!(read(said), parted);
+}
+
+#[test]
+fn a_place_that_leads_elsewhere_waits_for_another_yes_and_the_rest_goes_on() {
+    let mut world = World::new();
+    world.doc(NOTES);
+    let mut union = plain();
+    union.to.push(Target {
+        place: "two".into(),
+        ..union.to[0].clone()
+    });
+    world.with(&union);
+    assert_eq!(world.due().due.len(), 2);
+
+    let name = named(&whose(), "m");
+    let state = world.state();
+    let print = state.mirrors().next().unwrap().print();
+    let mut grant = world.book.granted(&name, &print).unwrap().clone();
+    grant.roots.insert("two".into(), world.out.join("before"));
+    world.book.grant(&name, Some(grant));
+    let laid = world.due();
+    assert_eq!(laid.due.len(), 1);
+    let held = &laid.held[0];
+    assert_eq!(
+        (held.place.as_deref(), held.why),
+        (Some("two"), Why::Unagreed)
+    );
+    assert_eq!(laid.left(&world.book).len(), 0);
 }

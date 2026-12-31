@@ -5,6 +5,7 @@ import {
   type RecordTrouble,
   recordingAsked,
   recordingEnded,
+  recordingHolds,
   recordingTaken,
 } from "./api/recording";
 import { adopt, fill, t } from "./locales";
@@ -30,6 +31,8 @@ type Phase =
   | { readonly at: "camera"; readonly stream: MediaStream }
   | { readonly at: "taken"; readonly take: Take; readonly url: string }
   | { readonly at: "sending"; readonly take: Take; readonly url: string };
+
+const holds = ({ at }: Phase) => at === "recording" || at === "taken" || at === "sending";
 
 const letGo = (phase: Phase) => {
   if (phase.at === "recording") phase.going.drop();
@@ -68,6 +71,7 @@ function Recorder({ asked }: { readonly asked: RecordAsked }) {
   const gone = useRef(false);
 
   const goes = useCallback((next: Phase) => {
+    if (holds(next) !== holds(now.current)) void recordingHolds(holds(next)).catch(() => undefined);
     now.current = next;
     setPhase(next);
   }, []);

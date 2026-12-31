@@ -1,5 +1,5 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
-import type { Outcome, Thing } from "./shared";
+import type { FileContent, Outcome, Thing } from "./shared";
 
 export interface FilesAddArgs {
   /** What it is called, with its ending, which for a file of a place is the one it has there. */
@@ -26,6 +26,16 @@ export interface FilesListArgs {
   readonly endings?: readonly string[];
 }
 
+export interface FilesListAsideArgs {
+  /** What next said, for the page that follows. */
+  readonly after?: string;
+}
+
+export interface FilesPutBackArgs {
+  /** What files.setAside or files.listAside gave. */
+  readonly aside: string;
+}
+
 export interface FilesReadArgs {
   /** The form to give it in. */
   readonly form: FileForm;
@@ -33,6 +43,52 @@ export interface FilesReadArgs {
   readonly of: Thing;
   /** What next said, for the part that follows. */
   readonly after?: string;
+}
+
+export interface FilesSetAsideArgs {
+  /** The file, in a place the person lets the plugin write in. */
+  readonly of: Thing;
+  /** Where the piece is looked for. */
+  readonly part: AsidePart;
+  /**
+   * The whole piece as files.read gives it, with its passwords and keys covered. An item is told by
+   * what it says, whatever its blanks.
+   */
+  readonly says: string;
+}
+
+/** A piece of a file that is set aside on this computer. */
+export interface AsideCard {
+  /** What files.putBack takes to give it back. */
+  readonly aside: string;
+  /** When it was set aside, in UTC. */
+  readonly asideAt: string;
+  /** When it was set aside, in the person's language. */
+  readonly asideSaid: string;
+  /** The file it came from. */
+  readonly of: Thing;
+  /** Where it was looked for. */
+  readonly part: AsidePart;
+  /**
+   * What it says, with its passwords and keys covered, or null when the plugin may not read that
+   * place.
+   */
+  readonly says: string | null;
+}
+
+/** Which piece of a file can be set aside. */
+export type AsideKind =
+  /** One line of a text. */
+  | "line"
+  /** One item of a list in a JSON file. */
+  | "item";
+
+/** Where the piece is looked for. */
+export interface AsidePart {
+  /** Where it is: the path of the list, with dots, or what the line starts with. */
+  readonly at: string;
+  /** Which piece. */
+  readonly kind: AsideKind;
 }
 
 /** What came of keeping a file inside Tisty. */
@@ -68,122 +124,6 @@ export interface FileCard {
   readonly sizeSaid: string;
 }
 
-/** What a file holds, in the form that was asked for. */
-export type FileContent =
-  /** Its words as they are. */
-  | {
-      readonly form: "text";
-      /** The words. */
-      readonly text: string;
-      readonly bytes?: never;
-      readonly height?: never;
-      readonly media?: never;
-      readonly width?: never;
-      readonly rows?: never;
-      readonly items?: never;
-      readonly value?: never;
-    }
-  /** Its bytes. */
-  | {
-      /** The bytes, in base64. */
-      readonly bytes: string;
-      readonly form: "bytes";
-      readonly text?: never;
-      readonly height?: never;
-      readonly media?: never;
-      readonly width?: never;
-      readonly rows?: never;
-      readonly items?: never;
-      readonly value?: never;
-    }
-  /** A small image of it. */
-  | {
-      /** The image, in base64. */
-      readonly bytes: string;
-      readonly form: "preview";
-      /** How tall it is, in pixels. */
-      readonly height: number;
-      /** Its type, as image/png. */
-      readonly media: string;
-      /** How wide it is, in pixels: 640 at most, as its height. */
-      readonly width: number;
-      readonly text?: never;
-      readonly rows?: never;
-      readonly items?: never;
-      readonly value?: never;
-    }
-  /** Its words as Markdown. */
-  | {
-      readonly form: "markdown";
-      /** The Markdown. */
-      readonly text: string;
-      readonly bytes?: never;
-      readonly height?: never;
-      readonly media?: never;
-      readonly width?: never;
-      readonly rows?: never;
-      readonly items?: never;
-      readonly value?: never;
-    }
-  /** Its rows. */
-  | {
-      readonly form: "table";
-      /** Each row, with the words of each cell. The first one names them when the file does. */
-      readonly rows: readonly (readonly string[])[];
-      readonly text?: never;
-      readonly bytes?: never;
-      readonly height?: never;
-      readonly media?: never;
-      readonly width?: never;
-      readonly items?: never;
-      readonly value?: never;
-    }
-  /** What a calendar holds. */
-  | {
-      readonly form: "events";
-      /**
-       * Each event. One that repeats comes once for each day it falls on, from a year ago to a year
-       * from now, and one whose repeat Tisty does not follow comes on its first day alone.
-       */
-      readonly items: readonly FileEvent[];
-      readonly text?: never;
-      readonly bytes?: never;
-      readonly height?: never;
-      readonly media?: never;
-      readonly width?: never;
-      readonly rows?: never;
-      readonly value?: never;
-    }
-  /** Its values. */
-  | {
-      readonly form: "data";
-      /** The value, as JSON would write it. */
-      readonly value: unknown;
-      readonly text?: never;
-      readonly bytes?: never;
-      readonly height?: never;
-      readonly media?: never;
-      readonly width?: never;
-      readonly rows?: never;
-      readonly items?: never;
-    };
-
-/** One event of a calendar. */
-export interface FileEvent {
-  /** The last day it takes, or the hour it ends, told the same way, or null. */
-  readonly endsAt: string | null;
-  /** What the calendar calls it, the same each time it is read. */
-  readonly id: string;
-  /** Where it is, or null. */
-  readonly location: string | null;
-  /** When it starts, as 2026-12-21 for a whole day or 2026-12-21T09:30 in the person's own time. */
-  readonly startsAt: string;
-  /** What else it says, or null. */
-  readonly text: string | null;
-  /** What it is. */
-  readonly title: string;
-}
-
 /**
  * The form a file is given in. Tisty turns it into that form, so no plugin has to know the format.
  */
@@ -192,7 +132,7 @@ export type FileForm =
   | "text"
   /** Its bytes. */
   | "bytes"
-  /** A small image of it. */
+  /** A small image of it. An SVG has none and is refused as unfit: it is read as text. */
   | "preview"
   /** Its words as Markdown, also from a docx and from HTML. */
   | "markdown"
@@ -220,6 +160,31 @@ export interface FileRead {
   readonly unchecked: boolean;
   /** How many passwords or keys are covered in it. */
   readonly veiled: number;
+}
+
+/** What came of setting a piece aside. */
+export interface FileSetAside {
+  /** How it ended. */
+  readonly answer: Outcome;
+  /**
+   * What files.putBack takes to give it back, once done. Null otherwise: when it waits,
+   * files.listAside gives it once the person says yes.
+   */
+  readonly aside: string | null;
+  /** What reviews.open takes to show it, while it waits. Null otherwise. */
+  readonly review: string | null;
+}
+
+/** One page of a list that can be read to its end. */
+export interface ListOfAsideCard {
+  /** What this page holds. */
+  readonly items: readonly AsideCard[];
+  /**
+   * What to send back as after for the page that follows, or null when this is the last. A call
+   * that takes no after gives its whole list, and this is null. If one ever comes in pages, it will
+   * be only for a plugin that asks for them.
+   */
+  readonly next: string | null;
 }
 
 /** One page of a list that can be read to its end. */

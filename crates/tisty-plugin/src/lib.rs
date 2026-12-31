@@ -1,4 +1,5 @@
 pub mod abouts;
+pub mod accounts;
 pub mod ahead;
 pub mod api;
 pub mod approved;
@@ -12,6 +13,8 @@ pub mod bundled;
 pub mod calls;
 pub mod capture;
 pub mod cards;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod carries;
 pub mod classified;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod closed;
@@ -29,6 +32,7 @@ pub mod given;
 pub mod going;
 pub mod guide;
 pub mod health;
+pub mod icons;
 pub mod install;
 pub mod keeping;
 pub mod keys;
@@ -166,6 +170,10 @@ pub enum Refusal {
     Unfitting { id: String, field: &'static str },
     #[error("the host {0:?} is not a plain lowercase name, or it is repeated")]
     BadHost(String),
+    #[error(
+        "the host {0:?} is a name only a network at home gives: the plugin asks the person for it with network.askSite, and for the permission network.local"
+    )]
+    HomeHost(String),
     #[error(
         "the file outside Tisty {0:?} is no pattern Tisty takes, names a file no plugin reaches, or is repeated"
     )]

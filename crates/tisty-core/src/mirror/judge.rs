@@ -163,6 +163,8 @@ pub enum Why {
     Unread,
     /// The person has not said yes on this computer to what it says now.
     Unagreed,
+    /// Whoever set it is turned off, or is not on this computer.
+    Off,
     /// What it says of itself makes no name for a file.
     Astray,
     /// The place leads somewhere else now, and the person has not chosen again.
@@ -175,7 +177,7 @@ pub enum Why {
     Shut,
     /// The piece is more than once in its file, or another one that comes later takes its place.
     Repeated,
-    /// It would touch what connects a program to an agent, and no yes allows it.
+    /// It would touch what connects a program to an agent, or keep a whole file that does, and no yes allows it.
     Connects,
     Failed,
 }

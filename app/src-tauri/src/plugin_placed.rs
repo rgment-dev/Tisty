@@ -3,20 +3,29 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
 use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
+use tisty_core::api::syncing::mirror::Book;
+use tisty_core::event::Whose;
+use tisty_platform::{Current, FolderNotices};
 use tisty_plugin::bridge::holds;
-use tisty_plugin::calls::files::{PlaceCard, PlaceKind, PlaceState, PlaceUse, PlacesAsk, Suggest};
+use tisty_plugin::calls::files::{
+    PlaceCard, PlaceKind, PlaceState, PlaceTitle, PlaceUse, PlacesAsk, Suggest,
+};
+use tisty_plugin::calls::noticed::HEAR;
 use tisty_plugin::calls::things::Inside;
 use tisty_plugin::calls::{Fault, Listed, Refused};
 use tisty_plugin::placed::{Distro, Leads, Placed, Places, Suggested, Told, id_of};
 use tisty_plugin::record::Installed;
+use tisty_plugin::watching::PLACES;
 use ulid::Ulid;
 
 use crate::plugin_bridge::{Approved, lacks};
+use crate::plugin_next::live;
 use crate::wiring::places::Registered;
 use crate::{Answer, Refusal, Session, held};
 
@@ -26,6 +35,8 @@ use standing::{Here, on_this_computer};
 
 /// As `Paths::plugin_places` has it.
 const KEPT: &str = "addon-places";
+/// As `Paths::mirrors` has it.
+const MIRRORS: &str = "mirrors";
 const WSL: &str = "platform.wsl";
 /// How many folders one suggestion with a wildcard may offer.
 const MOST_FOUND: usize = 50;
@@ -102,12 +113,29 @@ struct Sheet {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Offer {
     ticket: String,
+    title: String,
     at: String,
     /// Where it leads, when it is a link.
     leads: Option<String>,
     /// Whether it is there now. One that is not counts once it is.
     there: bool,
     distro: Option<String>,
+}
+
+/// A place and where it is: a plugin may have said what it is called, so the person never reads the one without the other.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Named {
+    title: String,
+    at: String,
+}
+
+impl Named {
+    fn of(one: &Placed) -> Self {
+        Self {
+            title: one.title.clone(),
+            at: standing::shown(&one.at),
+        }
+    }
 }
 
 /// What the window draws. The plugin is told `had` alone.
@@ -117,10 +145,12 @@ pub struct Shown {
     kind: PlaceKind,
     uses: Vec<PlaceUse>,
     once: bool,
-    again: Option<String>,
+    again: Option<Named>,
     offers: Vec<Offer>,
     /// The distributions that are not running, so nobody looked in them.
     stopped: BTreeSet<String>,
+    /// Whether the folders above keep their name while it listens to these.
+    held: bool,
     /// All it asks for was given before, so there is nothing to ask. Told without a look at anything else: whether
     /// the person is asked must say nothing of what is on their disk.
     whole: bool,
@@ -132,9 +162,15 @@ fn file(private: &Path, id: &str) -> PathBuf {
 }
 
 static WRITING: Mutex<()> = Mutex::new(());
+static TURNS: AtomicU64 = AtomicU64::new(0);
+
+/// Goes up each time what the person gives or takes back changes, so whoever listens to a folder lets go at once.
+pub fn turns() -> u64 {
+    TURNS.load(Ordering::Acquire)
+}
 
 // One that is there and cannot be read is never taken for an empty one: what the person chose would be written over.
-fn read(private: &Path, id: &str) -> Result<Places, Refused> {
+pub(crate) fn read(private: &Path, id: &str) -> Result<Places, Refused> {
     match std::fs::read(file(private, id)) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| Refused::Failed),
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(Places::default()),
@@ -158,16 +194,41 @@ fn changed<T>(
         tisty_core::store::write_atomic(&at, &serde_json::to_vec(&all)?)
     };
     written().map_err(|_| Refused::Failed)?;
+    TURNS.fetch_add(1, Ordering::AcqRel);
     Ok(told)
 }
 
-/// A removed plugin takes with it what the person chose for it: another one with its id finds nothing.
+/// A removed plugin takes with it what the person chose for it, and their yes to what it kept there: another one with its
+/// id finds nothing.
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
+    ungranted(private, id, None)?;
     let _one = locked(&WRITING);
+    TURNS.fetch_add(1, Ordering::AcqRel);
     match std::fs::remove_file(file(private, id)) {
         Err(why) if why.kind() != std::io::ErrorKind::NotFound => Err(why),
         _ => Ok(()),
     }
+}
+
+/// Takes back the yes to the mirrors of a plugin, or to one place of theirs. By its id alone, whoever vouches for it.
+fn ungranted(private: &Path, id: &str, place: Option<&str>) -> std::io::Result<()> {
+    // With no name for this computer no yes was ever kept on it.
+    let Some(here) = tisty_core::machine::here() else {
+        return Ok(());
+    };
+    let of = |loose| Whose {
+        plugin: id.to_owned(),
+        loose,
+    };
+    Book::take_back(&private.join(MIRRORS), &here, |book| {
+        for whose in [of(false), of(true)] {
+            match place {
+                Some(place) => book.ungrant_place(&whose, place),
+                None => book.ungrant_all(&whose),
+            }
+        }
+    })
+    .map_err(|why| std::io::Error::other(format!("{why:?}")))
 }
 
 fn permission(one: PlaceUse, kind: PlaceKind, once: bool) -> &'static [&'static str] {
@@ -219,6 +280,9 @@ fn title_of(at: &Path, home: &Path, (called, whole): Called<'_>) -> String {
     }
 }
 
+/// What a plugin calls a place it suggests, where it is, and what the person is to see it called.
+type Suggesting<'a> = (&'a str, &'a str, Option<&'a str>);
+
 struct Look<'a> {
     here: &'a Here<'a>,
     called: Called<'a>,
@@ -256,8 +320,7 @@ impl Look<'_> {
     /// What one suggestion is here, or in a distribution. What no yes could open is left out, and nobody is told.
     fn suggested(
         &self,
-        name: &str,
-        said: &str,
+        (name, said, title): Suggesting<'_>,
         inside: Option<&Registered>,
         stopped: &mut BTreeSet<String>,
     ) -> Vec<Placed> {
@@ -302,13 +365,17 @@ impl Look<'_> {
             .filter(|(_, at)| self.fits(at))
             .filter_map(|(found, at)| {
                 let id = id_of(name, inside.map(|one| one.name.as_str()), found.as_deref());
+                let new = self.placed(id, at, &home)?;
+                // Those a wildcard finds are told apart by the names of their folders alone.
+                let title = title.filter(|_| found.is_none());
                 Some(Placed {
+                    title: title.map_or_else(|| new.title.clone(), str::to_owned),
                     suggested: Some(Told {
                         name: name.to_owned(),
                         at: said.to_owned(),
                         inside: inside.is_some(),
                     }),
-                    ..self.placed(id, at, &home)?
+                    ..new
                 })
                 .map(|one| Placed {
                     distro: distro.clone().or_else(|| one.distro.clone()),
@@ -343,6 +410,7 @@ fn offered(one: &Placed) -> (String, Offer) {
     let leads = (!standing::same(&one.real, &one.at)).then(|| plain(&one.real));
     let offer = Offer {
         ticket: ticket.clone(),
+        title: one.title.clone(),
         at: plain(&one.at),
         leads: leads.filter(|real| *real != plain(&one.at)),
         there: one.at.exists(),
@@ -443,7 +511,9 @@ fn sheet(
     }
     for one in suggested.iter().filter(|_| !whole) {
         for inside in &within {
-            for new in look.suggested(one.place.as_str(), one.at.as_str(), *inside, &mut stopped) {
+            let title = one.title.0.as_ref().map(PlaceTitle::as_str);
+            let suggesting = (one.place.as_str(), one.at.as_str(), title);
+            for new in look.suggested(suggesting, *inside, &mut stopped) {
                 match kept.get(&new.id) {
                     Some(old) if gives(here, old, &new) => had.push(card(here, old, once)),
                     _ => found.push(new),
@@ -467,14 +537,17 @@ fn sheet(
         shown.push(offer);
         offers.insert(key, one);
     }
+    let heard = !once && asked.kind == PlaceKind::Folder && uses.contains(&PlaceUse::Read);
+    let held = heard && Current::HOLDS_THOSE_ABOVE && holds(record, HEAR);
     let shown = Shown {
         sheet: ticket.clone(),
         kind: asked.kind,
         uses: uses.clone(),
         once,
-        again: again.as_ref().map(|one| one.title.clone()),
+        again: again.as_ref().map(Named::of),
         offers: shown,
         stopped,
+        held,
         whole,
         had,
     };
@@ -569,6 +642,24 @@ pub fn list(
     Ok(Listed::whole(all.ok_or(Refused::Failed)?))
 }
 
+/// The place of that name the person chose for good, when it may do all of that in it.
+pub fn lasting(
+    private: &Path,
+    record: &Installed,
+    uses: &[PlaceUse],
+    place: &str,
+) -> Result<Placed, Refused> {
+    let one = read(private, &record.id)?
+        .get(place)
+        .cloned()
+        .ok_or(Refused::Missing)?;
+    may(record, uses, one.kind, false)?;
+    match uses.iter().all(|all| one.uses.contains(all)) {
+        true => Ok(one),
+        false => Err(Refused::Unapproved),
+    }
+}
+
 /// The place of that name the person let the plugin read, for good or for this time.
 pub fn to_read(
     app: &tauri::AppHandle,
@@ -579,6 +670,21 @@ pub fn to_read(
     let (private, _) = session_of(app);
     let (kept, for_once) = all_of(app, &private, &record.id, window)?;
     readable(record, &kept, &for_once, place)
+}
+
+/// The places the person chose for this time on that window.
+pub fn for_once(app: &tauri::AppHandle, window: &str, id: &str) -> Places {
+    app.state::<Placing>().for_once(id, window)
+}
+
+/// The same as `to_read`, for whoever has the ones chosen for this time.
+pub fn to_read_among(
+    private: &Path,
+    record: &Installed,
+    for_once: &Places,
+    place: &str,
+) -> Result<Placed, Refused> {
+    readable(record, &read(private, &record.id)?, for_once, place)
 }
 
 fn readable(
@@ -755,7 +861,10 @@ pub fn plugin_placed_yes(
         })
     }
     .map_err(told)?;
+    // What waited for a folder goes to it now.
+    crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Look);
     locked(&placing.sheets).remove(&id);
+    live::moved(&app, PLACES, Some(&id));
     on_this_computer(|here| {
         chosen
             .iter()
@@ -806,7 +915,7 @@ fn used_here(
             continue;
         };
         new.extend(
-            look.suggested(one.name, one.at, None, &mut BTreeSet::new())
+            look.suggested((one.name, one.at, None), None, &mut BTreeSet::new())
                 .into_iter()
                 .find(|led| led.at.is_dir() && standing::same(&led.real, &real)),
         );
@@ -924,6 +1033,7 @@ pub fn plugin_placed_at(
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Seen {
     place: String,
+    title: String,
     at: String,
     uses: Vec<PlaceUse>,
     state: PlaceState,
@@ -938,6 +1048,7 @@ pub fn plugin_placed(app: tauri::AppHandle, id: String) -> Answer<Vec<Seen>> {
         all.iter()
             .map(|one| Seen {
                 place: one.id.clone(),
+                title: one.title.clone(),
                 at: standing::shown(&one.at),
                 uses: one.uses.clone(),
                 state: here.stands(one).state,
@@ -948,15 +1059,23 @@ pub fn plugin_placed(app: tauri::AppHandle, id: String) -> Answer<Vec<Seen>> {
     .ok_or_else(|| Refusal::of("unwritable"))
 }
 
+/// The yes goes first: cut in between, nothing is written there and the place is still in sight to take away.
+fn taken_away(private: &Path, id: &str, place: &str) -> Result<(), Refused> {
+    ungranted(private, id, Some(place)).map_err(|_| Refused::Failed)?;
+    changed(private, id, |all| {
+        all.forget(place);
+        Ok(())
+    })
+}
+
 /// Taken back from the next call on, whether the plugin is open or not.
 #[tauri::command(async)]
 pub fn plugin_placed_forget(app: tauri::AppHandle, id: String, place: String) -> Answer<()> {
     let (private, _) = session_of(&app);
-    changed(&private, &id, |all| {
-        all.forget(&place);
-        Ok(())
-    })
-    .map_err(|_| Refusal::of("unwritable"))
+    taken_away(&private, &id, &place).map_err(|_| Refusal::of("unwritable"))?;
+    crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Look);
+    live::moved(&app, PLACES, Some(&id));
+    Ok(())
 }
 
 /// The page that asked is gone, and with it what was for one time alone.

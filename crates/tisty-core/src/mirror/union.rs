@@ -15,7 +15,7 @@ use crate::cache::Cache;
 use crate::event::{DeviceId, Op, Whose};
 use crate::linked::{path_key, printed};
 use crate::model::{DocId, Hand, Kept};
-use crate::pieces::{Piece, Unfit};
+use crate::pieces::{Piece, Unfit, connects_by_name};
 use crate::plugin_data::{Gone, Refused, Slot};
 use crate::selecting::{Selection, Sight, Wanted};
 use crate::{Error, State};
@@ -338,6 +338,11 @@ impl Due {
         &self.at
     }
 
+    /// What signs it: the mirror and the place.
+    pub fn from(&self) -> &str {
+        &self.from
+    }
+
     /// The folder its place is here.
     pub fn root(&self) -> &Path {
         &self.root
@@ -371,6 +376,8 @@ pub struct Held {
     pub mirror: String,
     pub place: Option<String>,
     pub doc: Option<DocId>,
+    /// The file it would go to, once that is known.
+    pub at: Option<PathBuf>,
     pub why: Why,
 }
 
@@ -384,6 +391,34 @@ pub struct Laid {
 }
 
 impl Laid {
+    /// How many documents a mirror takes now, with those that wait. What is archived is in it no more.
+    pub fn docs_of(&self, mirror: &str) -> usize {
+        let due = self.due.iter().filter(|one| one.mirror == mirror);
+        let held = self.held.iter().filter(|one| one.mirror == mirror);
+        let held = held.filter(|one| one.why != Why::Archived);
+        let all = due.map(|one| one.id).chain(held.filter_map(|one| one.doc));
+        all.collect::<BTreeSet<_>>().len()
+    }
+
+    /// Leaves out what goes to one of these files, told by `path_key`. No file of a document that has one there, or had,
+    /// is taken for left behind meanwhile.
+    pub fn stand_still(&mut self, files: &BTreeSet<String>, book: &Book) {
+        let still = |at: &Path| files.contains(&path_key(at));
+        let had = book.rows().filter(|row| still(&row.at));
+        let mut whose: BTreeSet<(String, String)> =
+            had.map(|row| (row.from.clone(), row.doc.clone())).collect();
+        self.due.retain(|one| {
+            let stays = !still(&one.at);
+            if !stays {
+                whose.insert((one.from.clone(), one.doc.clone()));
+            }
+            stays
+        });
+        for one in &mut self.due {
+            one.partly |= whose.contains(&(one.from.clone(), one.doc.clone()));
+        }
+    }
+
     /// Files kept for a document that is in its union no more, or is nowhere, and those of a folder its place led to
     /// before. They stay until the person says.
     pub fn left<'b>(&self, book: &'b Book) -> Vec<&'b Row> {
@@ -431,6 +466,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
             mirror: mirror.clone(),
             place: place.map(str::to_owned),
             doc,
+            at: None,
             why,
         };
         let Some(union) = &set.union else {
@@ -492,6 +528,10 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     continue;
                 }
             };
+            if !grant.reaches(place, &root) {
+                laid.held.push(held(Some(place), None, Why::Unagreed));
+                continue;
+            }
             let from = signed(&mirror, place);
             let sign = Hand::Mirror(from.clone());
             laid.looked.insert(from.clone(), root.clone());
@@ -505,9 +545,16 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     continue;
                 };
                 let to = root.join(&at);
-                if let Err(why) = (here.lets)(set.whose, place, &to, union.ways) {
-                    let of = Some(kept.id);
-                    laid.held.push(held(Some(place), of, why));
+                let connects = target.part.is_none() && connects_by_name(&root, &to);
+                let lets = match connects {
+                    true => Err(Why::Connects),
+                    false => (here.lets)(set.whose, place, &to, union.ways),
+                };
+                if let Err(why) = lets {
+                    laid.held.push(Held {
+                        at: Some(to),
+                        ..held(Some(place), Some(kept.id), why)
+                    });
                     continue;
                 }
                 let doc = kept.id.to_string();
@@ -548,6 +595,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
         mirror: one.mirror,
         place: Some(one.place),
         doc: Some(one.id),
+        at: Some(one.at),
         why: Why::Two,
     }));
     laid.due = due;

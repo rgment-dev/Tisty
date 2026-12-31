@@ -144,3 +144,149 @@ fn a_book_of_whole_files_says_nothing_of_pieces() {
         assert!(one.get("part").is_none(), "{one}");
     }
 }
+
+#[test]
+fn a_file_or_a_piece_a_mirror_has_is_said_to_be_kept() {
+    let home = tempfile::tempdir().unwrap();
+    let (whole, parted, begun) = (
+        home.path().join("whole.json"),
+        home.path().join("parted.json"),
+        home.path().join("begun.json"),
+    );
+    let list = |at: &str| Piece {
+        kind: crate::pieces::Kind::Item,
+        at: at.to_owned(),
+    };
+    let mut book = Book::open(home.path(), "dev_here").unwrap();
+    book.agree(home.path(), row(&whole, "one\n"), "one\n")
+        .unwrap();
+    let mut part = row(&parted, "\"x\"");
+    part.part = Some(Parted {
+        piece: list("list"),
+        left: crate::pieces::Left::earlier("\"x\""),
+    });
+    book.lay(part);
+    book.begun.insert(
+        path_key(&begun),
+        Begun {
+            at: begun.clone(),
+            key: String::new(),
+            row: None,
+            file: None,
+            bare: None,
+        },
+    );
+    let mut key = row(&parted, "k");
+    key.part = Some(Parted {
+        piece: Piece {
+            kind: crate::pieces::Kind::Key,
+            at: "tool".to_owned(),
+        },
+        left: crate::pieces::Left::earlier("{\"all\": [1, 2]}"),
+    });
+    book.lay(key);
+    let text = "{\"list\": [ \"x\" , \"y\"], \"tool\": {\"all\": [1, 2]}}";
+    let without = |one: &str| text.replacen(one, "", 1);
+    assert!(book.keeps(&whole, "one\ntwo\n", "one\n"));
+    assert!(book.keeps(&parted, text, &without(" \"x\" ,")));
+    assert!(book.keeps(&parted, text, &without(", 2")));
+    assert!(!book.keeps(&parted, text, &without(", \"y\"")));
+    assert!(book.keeps(&begun, text, text));
+    assert!(!book.keeps(&home.path().join("free.json"), text, "{}"));
+}
+
+fn led(places: &[&str]) -> Grant {
+    let to = |one: &&str| ((*one).to_owned(), PathBuf::from("out").join(one));
+    Grant {
+        said: "print".into(),
+        roots: places.iter().map(to).collect(),
+        ..Grant::default()
+    }
+}
+
+fn by(loose: bool) -> Whose {
+    Whose {
+        plugin: "one".into(),
+        loose,
+    }
+}
+
+fn stopped(mirror: &str, place: Option<&str>) -> Pause {
+    Pause {
+        mirror: mirror.into(),
+        doc: None,
+        place: place.map(str::to_owned),
+    }
+}
+
+#[test]
+fn a_yes_is_to_each_place_where_it_led_and_to_no_other() {
+    let grant = led(&["a"]);
+    assert!(grant.reaches("a", Path::new("out/a")));
+    assert!(!grant.reaches("a", Path::new("out/b")));
+    assert!(!grant.reaches("b", Path::new("out/b")));
+}
+
+#[test]
+fn whoever_goes_takes_every_yes_along_and_none_of_another() {
+    let mut book = Book::fresh("dev_here");
+    let names = ["one/m", "loose:one/m", "one-more/m"];
+    for name in names {
+        assert!(book.began(name, led(&["a"])));
+        book.pause(stopped(name, None), true);
+        book.let_out(name, "d");
+    }
+    book.ungrant_all(&by(false));
+    for (name, stays) in names.into_iter().zip([false, true, true]) {
+        assert_eq!(book.granted(name, "print").is_some(), stays, "{name}");
+        assert_eq!(book.paused(name, "x", "a"), stays, "{name}");
+        assert_eq!(book.been(name, "d"), stays, "{name}");
+        assert!(!book.began(name, led(&["a"])), "{name} was given once");
+    }
+}
+
+#[test]
+fn a_place_taken_away_leaves_the_others_of_the_same_union() {
+    let mut book = Book::fresh("dev_here");
+    book.grant("one/m", Some(led(&["a", "b"])));
+    book.grant("loose:one/m", Some(led(&["a"])));
+    for place in ["a", "b"] {
+        book.pause(stopped("one/m", Some(place)), true);
+        book.came_by(&format!("one/m/{place}"), place);
+    }
+    book.ungrant_place(&by(false), "a");
+    let grant = book.granted("one/m", "print").unwrap();
+    assert!(!grant.reaches("a", Path::new("out/a")));
+    assert!(grant.reaches("b", Path::new("out/b")));
+    assert!(!book.paused("one/m", "d", "a") && book.paused("one/m", "d", "b"));
+    assert!(!book.been("one/m", "a") && book.been("one/m", "b"));
+    let loose = book.granted("loose:one/m", "print").unwrap();
+    assert!(loose.reaches("a", Path::new("out/a")));
+}
+
+#[test]
+fn there_is_no_yes_to_take_where_there_is_no_book_or_it_is_damaged() {
+    let home = tempfile::tempdir().unwrap();
+    let at = home.path().join("mirrors");
+    let take = || Book::take_back(&at, "dev_here", |book| book.ungrant_all(&by(false)));
+    assert_eq!(take(), Ok(()));
+    assert!(!at.exists());
+    std::fs::create_dir_all(&at).unwrap();
+    std::fs::write(at.join(NAME), "{ torn").unwrap();
+    assert_eq!(take(), Ok(()));
+    std::fs::write(at.join(NAME), r#"{"v":9}"#).unwrap();
+    assert_eq!(take(), Err(Unread::Newer));
+}
+
+#[test]
+fn what_was_let_out_and_taken_back_during_a_round_stays_back() {
+    let home = tempfile::tempdir().unwrap();
+    let mut book = Book::fresh("dev_here");
+    book.let_out("one/m", "old");
+    book.keep(home.path()).unwrap();
+    let was = book.clone();
+    book.came_by("one/m/a", "new");
+    Book::take_back(home.path(), "dev_here", |now| now.ungrant_all(&by(false))).unwrap();
+    book.settle(home.path(), &was).unwrap();
+    assert!(!book.been("one/m", "old") && book.been("one/m", "new"));
+}

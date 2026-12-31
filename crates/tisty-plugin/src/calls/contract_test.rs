@@ -355,6 +355,8 @@ fn every_published_word_keeps_its_number() {
         ("not-running", 16),
         #[cfg(tisty_flag = "plugin_api_next")]
         ("off", 17),
+        #[cfg(tisty_flag = "plugin_api_next")]
+        ("declined", 18),
     ]);
     let document = document();
     let published: BTreeMap<&str, i64> = document["components"]["errors"]
@@ -609,7 +611,7 @@ fn the_title_of_a_task_is_required_and_listed_first() {
 #[test]
 fn opening_is_told_with_its_kind_required_and_named_the_same_for_all() {
     let document = document();
-    let params: Vec<(String, bool)> = method_of(&document, "ui.open")["params"]
+    let mut params: Vec<(String, bool)> = method_of(&document, "ui.open")["params"]
         .as_array()
         .unwrap()
         .iter()
@@ -620,15 +622,19 @@ fn opening_is_told_with_its_kind_required_and_named_the_same_for_all() {
             )
         })
         .collect();
+    // Their order is that of serde_json's maps, which another crate built along may change.
+    params.sort();
     let told = |name: &str, required| (name.to_owned(), required);
 
     assert_eq!(
         params,
         [
-            told("kind", true),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            told("beside", false),
             told("id", false),
             told("inFolder", false),
-            told("section", false)
+            told("kind", true),
+            told("section", false),
         ]
     );
 }
@@ -654,7 +660,7 @@ fn copying_is_told_with_four_params_none_required_under_its_permission_and_limit
 }
 
 #[test]
-fn saving_a_file_is_told_with_its_kind_and_text_required_and_its_name_optional() {
+fn saving_a_file_is_told_with_its_kind_required_and_its_name_optional() {
     let document = document();
     let save = method_of(&document, "ui.save");
     let params: Vec<(&str, bool)> = save["params"]
@@ -669,7 +675,21 @@ fn saving_a_file_is_told_with_its_kind_and_text_required_and_its_name_optional()
         })
         .collect();
 
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
     assert_eq!(params, [("kind", true), ("text", true), ("name", false)]);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    {
+        assert_eq!(
+            BTreeMap::from_iter(params),
+            BTreeMap::from([
+                ("bytes", false),
+                ("kind", true),
+                ("name", false),
+                ("text", false),
+            ])
+        );
+        assert_eq!(save["x-tisty-limits"]["bytesCharacters"], 900_000);
+    }
     assert_eq!(save["x-tisty-permissions"]["of"][0]["id"], "ui.save");
     assert_eq!(save["x-tisty-permissions"]["of"][0]["risk"], "medium");
     assert_eq!(save["x-tisty-limits"]["textCharacters"], 900_000);
@@ -862,6 +882,20 @@ fn asking_for_a_permission_takes_none_and_says_what_still_lacks() {
     }
     let lacks = &document["components"]["schemas"]["Lacking"]["properties"]["lacks"];
     assert!(lacks.to_string().contains("null"), "{lacks}");
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn whether_assistants_are_let_in_says_which_permissions_tell_it() {
+    use crate::bridge::KNOWS_OF_ASSISTANTS;
+    let document = document();
+    let told = &document["components"]["schemas"]["Lacking"]["properties"]["assistants"];
+    let said = told["description"].as_str().unwrap();
+    for one in KNOWS_OF_ASSISTANTS {
+        assert!(crate::permission::rule_of(one).is_some(), "{one}");
+        assert!(said.contains(one), "{one}: {said}");
+    }
+    assert_eq!(told["x-tisty-since"], "1.1");
 }
 
 #[test]

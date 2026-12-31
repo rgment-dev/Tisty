@@ -138,6 +138,12 @@ impl Unfinished {
         }
     }
 
+    /// Whether anything was asked for and is still to be written, whoever has the session.
+    #[cfg(all(test, tisty_flag = "plugin_api_next"))]
+    pub fn any(&self) -> bool {
+        !locked(&self.asked).is_empty()
+    }
+
     fn over<T>(&self, session: &Mutex<T>) -> bool {
         let waited = |(_, work): &(u64, Option<Arc<Work>>)| {
             work.as_ref()

@@ -10,6 +10,7 @@ export const NUMBERS: Readonly<Record<Refusal, number>> = {
   behind: 13,
   busy: 2,
   changed: 11,
+  declined: 18,
   denied: 1,
   failed: -32603,
   full: 6,
@@ -41,10 +42,12 @@ export interface Door {
 
 export const DOORS: Readonly<Record<string, Door>> = {
   // activity
+  "activity.get": { any: ["activity.read"], does: "reads" },
   // clock
   "clock.list": { any: ["clock.own"], does: "reads" },
   "clock.set": { any: ["clock.own"], does: "writes" },
   // device
+  "device.record": { any: ["device.record"], does: "asks" },
   // docs
   "docs.createFolder": { any: ["docs.organize"], does: "writes" },
   "docs.move": { any: ["docs.organize"], does: "writes" },
@@ -57,10 +60,13 @@ export const DOORS: Readonly<Record<string, Door>> = {
   // files
   "files.add": { any: ["files.add"], does: "writes" },
   "files.list": { any: ["files.pick", "files.attached", "files.read"], does: "reads" },
+  "files.listAside": { any: ["mirror.obeyed", "mirror.runnable"], does: "reads" },
+  "files.putBack": { any: ["mirror.obeyed", "mirror.runnable"], does: "asks" },
   "files.read": {
     any: ["files.pick", "files.attached", "files.read", "files.attached-content"],
     does: "asks",
   },
+  "files.setAside": { any: ["mirror.obeyed", "mirror.runnable"], does: "asks" },
   // history
   "history.compare": { any: [], does: "asks" },
   "history.get": { any: ["history.read"], does: "asks" },
@@ -72,6 +78,8 @@ export const DOORS: Readonly<Record<string, Door>> = {
   "live.watch": { any: [], does: "reads" },
   // mirror
   // network
+  "network.askSite": { any: ["network.site", "network.local"], does: "asks" },
+  "network.signIn": { any: ["network.signIn"], does: "asks" },
   // places
   "places.ask": {
     any: [
@@ -86,10 +94,14 @@ export const DOORS: Readonly<Record<string, Door>> = {
   },
   "places.list": { any: [], does: "reads" },
   // processes
+  "processes.drop": { any: ["processes.keep"], does: "writes" },
+  "processes.keep": { any: ["processes.keep"], does: "asks" },
+  "processes.list": { any: ["processes.keep"], does: "reads" },
   // reviews
   "reviews.drop": { any: ["reviews.propose"], does: "writes" },
-  "reviews.list": { any: ["reviews.read"], does: "reads" },
-  "reviews.open": { any: ["reviews.read"], does: "asks" },
+  "reviews.list": { any: ["reviews.propose", "reviews.read"], does: "reads" },
+  "reviews.open": { any: ["reviews.propose", "reviews.read"], does: "asks" },
+  "reviews.outcome": { any: ["reviews.propose"], does: "reads" },
   "reviews.propose": { any: ["reviews.propose"], does: "writes" },
   // store
   "store.getAll": { any: ["store.own", "store.synced"], does: "reads" },
@@ -97,4 +109,8 @@ export const DOORS: Readonly<Record<string, Door>> = {
   // tasks
   "tasks.close": { any: ["tasks.close"], does: "writes" },
   "tasks.update": { any: ["tasks.change"], does: "writes" },
+  // texts
+  "texts.draw": { any: [], does: "reads" },
+  "texts.openLink": { any: ["ui.open"], does: "asks" },
+  // view
 };

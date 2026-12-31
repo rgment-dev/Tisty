@@ -32,6 +32,7 @@ use tisty_plugin::record::{Installed, Standing};
 
 use crate::plugin_capture::Captures;
 use crate::plugin_journal::hand_named;
+use crate::plugin_letting;
 use crate::{Session, held};
 
 #[path = "plugin_bridge_agents.rs"]
@@ -66,11 +67,14 @@ mod led;
 mod linked;
 #[path = "plugin_bridge_links.rs"]
 mod links;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_listing.rs"]
+mod listing;
 // What a plugin sends off this computer, kept here so only the bridge can call it.
 #[path = "plugin_bridge_marks.rs"]
 mod marks;
 #[path = "plugin_bridge_net.rs"]
-mod net;
+pub(crate) mod net;
 #[path = "plugin_bridge_notices.rs"]
 mod notices;
 #[path = "plugin_bridge_own_folders.rs"]
@@ -209,6 +213,11 @@ impl Approved {
             Method::Next(_) => record.granted.iter().all(|one| now.granted.contains(one)),
             _ => of(now) == of(record),
         };
+        // What more it reads of came only with these: one given meanwhile ends nothing, and one taken back does.
+        let read = |now: &Installed| {
+            let mut all = record.granted.iter();
+            all.all(|one| !tells_of(method).contains(&one.id.as_str()) || now.granted.contains(one))
+        };
         // A file approved meanwhile ends nothing; one taken back does.
         let files = |now: &Installed| {
             !method.permission().starts_with("linked.")
@@ -218,7 +227,7 @@ impl Approved {
             .read()
             .unwrap_or_else(PoisonError::into_inner)
             .get(&record.id)
-            .is_some_and(|now| now.print == record.print && given(now) && files(now))
+            .is_some_and(|now| now.print == record.print && given(now) && read(now) && files(now))
     }
 
     // What changed in Settings while the packages were being read stands over what was read before. Read with the lock
@@ -592,7 +601,6 @@ pub enum Planned {
     Settings(Box<Installed>, crate::plugin_settings::Named),
     Distros,
     Sessions(crate::plugin_sessions::Asked),
-    Fetch(net::Asked),
     LinkedList(Vec<String>),
     LinkedGet(Vec<String>, String),
     LinkedCheck(String, Vec<String>, Option<String>),
@@ -632,6 +640,26 @@ pub fn plan_until(
         return Err(Refused::Cancelled.into());
     }
     Ok(planned)
+}
+
+/// The permissions that put something in its answer without being asked for to make the call.
+fn tells_of(method: Method) -> &'static [&'static str] {
+    use tisty_plugin::bridge::{LOCKED, PRIVATE};
+    match method {
+        Method::TasksGet | Method::TasksSearch => &["docs.read", PRIVATE, LOCKED],
+        Method::LinksGetNetwork
+        | Method::LinksGetCard
+        | Method::LinksGetFile
+        | Method::LinksGetPreview => &["tasks.read", "docs.read", PRIVATE, LOCKED],
+        _ if matches!(
+            method.permission(),
+            "docs.read" | "agents.read" | "agents.resolve"
+        ) =>
+        {
+            &[LOCKED]
+        }
+        _ => &[],
+    }
 }
 
 fn linked_change(
@@ -710,7 +738,7 @@ fn planned(
             Ok(Planned::Sessions(asked))
         }
         Method::DocsList => {
-            let DocsList { folder, after } = tisty_plugin::calls::read(args)?;
+            let DocsList { folder, after, .. } = tisty_plugin::calls::read(args)?;
             let folder = folder.0.map(|one| one.0.to_string());
             let after = after
                 .0
@@ -840,12 +868,12 @@ fn planned(
             tisty_plugin::calls::read::<PlatformListWsl>(args)?;
             Ok(Planned::Distros)
         }
-        Method::NetworkFetch => Ok(Planned::Fetch(net::asked(record, args)?)),
         // Told from the session's settings and places, which a plan on the state does not hold.
         Method::SyncCheck
         | Method::LinksGetFile
         | Method::LinksGetPreview
-        | Method::NoticesShow => Err(Refused::Unknown.into()),
+        | Method::NoticesShow
+        | Method::NetworkFetch => Err(Refused::Unknown.into()),
         Method::AgentsCheck
         | Method::AgentsList
         | Method::AgentsGetWaiting
@@ -1004,10 +1032,6 @@ fn finished(
             json(&crate::plugin_sessions::told(asked, standing))
         }
         Planned::Distros => json(&crate::plugin_bridge_platform::distros()),
-        Planned::Fetch(asked) => {
-            let key = net::keyed(&asked, brain)?;
-            net::fetched(asked, key, stopped).and_then(|said| json(&said))
-        }
         Planned::LinkedList(approved) => {
             let doors = Doors::here(&brain.ok_or(Refused::Failed)?.private());
             json(&linked::with_bases_here(|bases| {
@@ -1150,6 +1174,10 @@ pub fn call_until(
     if crate::plugin_tasks::answers(method) {
         return Ok(crate::plugin_tasks::call(session, record, method, args, stopped)?.said);
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if let Some(said) = listing::answered(session, record, method, args, stopped) {
+        return said;
+    }
     // Held until the answer is made, whichever way this ends.
     let _turn = match search::paced(method) {
         true => Some(search::turn(&record.id, method, std::time::Instant::now())?),
@@ -1239,6 +1267,7 @@ pub(crate) fn answered(
     };
     #[cfg(tisty_flag = "plugin_api_next")]
     if let Method::Next(door) = method {
+        plugin_letting::next_allowed(&session, record, door.name).map_err(ended)?;
         let asked = crate::plugin_next::Asked {
             app,
             label,
@@ -1251,6 +1280,11 @@ pub(crate) fn answered(
             stopped: &stopped,
         };
         return crate::plugin_next::answered(&asked).map_err(ended);
+    }
+    let apart = plugin_letting::asked_apart(&session, record, method);
+    let apart = apart.map_err(|why| ended(why.into()))?;
+    if method == Method::NetworkFetch {
+        return net::call(app, record, args, &stopped).map_err(ended);
     }
     if notices::answers(method) {
         return notices::call(app, record, args, &stopped).map_err(ended);
@@ -1287,7 +1321,7 @@ pub(crate) fn answered(
     if writes {
         crate::plugin_next::live::moved(app, tisty_plugin::watching::STORE, Some(&record.id));
     }
-    Ok(said)
+    Ok(plugin_letting::marked(said, apart))
 }
 
 #[tauri::command]
@@ -1313,7 +1347,7 @@ pub async fn plugin_standing(
         Ok::<_, Refused>(said.or_else(|| match method {
             Method::LinksGetPreview => files::shared_shut(&private, shared.as_deref()),
             _ if notices::answers(method) => notices::lacking_now(&app),
-            _ => None,
+            _ => plugin_letting::lacking(&private, &record, method),
         }))
     });
     Ok(said.await.map_err(|_| Refused::Failed)??)

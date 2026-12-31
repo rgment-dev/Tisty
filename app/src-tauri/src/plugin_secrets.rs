@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
@@ -14,6 +15,17 @@ use zeroize::{Zeroize, Zeroizing};
 use crate::reaching::{plugin_secrets, plugin_secrets_noted};
 
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+static CHANGED: AtomicU64 = AtomicU64::new(0);
+
+/// It moves each time a secret or an account may have been taken back, so whoever is sending looks again.
+pub fn turn() -> u64 {
+    CHANGED.load(Ordering::SeqCst)
+}
+
+/// Only once it is written, or whoever is sending would look while it is still there and never again.
+pub fn changed() {
+    CHANGED.fetch_add(1, Ordering::SeqCst);
+}
 
 fn alone() -> MutexGuard<'static, ()> {
     ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner)
@@ -60,11 +72,15 @@ fn noted(private: &Path, id: &str, index: &Index) -> Result<(), Hitch> {
         std::fs::create_dir_all(folder)?;
     }
     let said = serde_json::to_vec(index).map_err(|e| Hitch::Broke(e.to_string()))?;
-    tisty_core::store::write_atomic(&at, &said).map_err(|e| Hitch::Broke(e.to_string()))
+    let noted = tisty_core::store::write_atomic(&at, &said);
+    changed();
+    noted.map_err(|e| Hitch::Broke(e.to_string()))
 }
 
 fn unnoted(at: &Path) -> std::io::Result<()> {
-    match std::fs::remove_file(at) {
+    let gone = std::fs::remove_file(at);
+    changed();
+    match gone {
         Err(why) if why.kind() != std::io::ErrorKind::NotFound => Err(why),
         _ => Ok(()),
     }
@@ -195,8 +211,10 @@ pub fn keep_declared(private: &Path, id: &str, settings: &[Setting]) -> Result<(
     }
 }
 
-/// Every secret of one plugin. One that never kept any asks the system nothing.
+/// Every secret of one plugin, and the keys of its accounts. One that never kept any asks the system nothing.
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_accounts::forget(private, id)?;
     let _alone = alone();
     if let Some(index) = index(private, id)? {
         plugin_secrets()
@@ -228,6 +246,12 @@ pub fn forget_removed(private: &Path, plugins: &Path) {
 }
 
 fn forget_those(private: &Path, goes: &dyn Fn(&str) -> bool) {
+    #[cfg(tisty_flag = "plugin_api_next")]
+    for id in crate::plugin_accounts::whose(private) {
+        if goes(&id) {
+            let_all_go(private, &id);
+        }
+    }
     let folder = plugin_secrets_noted(private);
     let Ok(all) = std::fs::read_dir(&folder) else {
         return;
@@ -237,18 +261,21 @@ fn forget_those(private: &Path, goes: &dyn Fn(&str) -> bool) {
         let Some(id) = name.to_str().and_then(|name| name.strip_suffix(".json")) else {
             continue;
         };
-        if !goes(id) {
-            continue;
-        }
-        if let Err(why) = forget(private, id) {
-            witness::warn(
-                channel::STORE,
-                "what a plugin was given to send could not be let go",
-                &[("why", Fact::Why(why.to_string()))],
-            );
+        if goes(id) {
+            let_all_go(private, id);
         }
     }
     let _ = std::fs::remove_dir(folder);
+}
+
+fn let_all_go(private: &Path, id: &str) {
+    if let Err(why) = forget(private, id) {
+        witness::warn(
+            channel::STORE,
+            "what a plugin was given to send could not be let go",
+            &[("why", Fact::Why(why.to_string()))],
+        );
+    }
 }
 
 #[cfg(test)]

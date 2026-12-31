@@ -1,6 +1,6 @@
 //! What a calendar holds, day by day: one that repeats is told once for each day it falls on.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
@@ -98,9 +98,12 @@ pub fn days(calendar: &Calendar, now: &ZonedDateTime) -> Option<Vec<Day>> {
     let mut bytes = 0;
     let mut looks = LOOKS_AT_MOST;
     let events = || calendar.items.iter().filter(|one| one.kind == Kind::Event);
-    let changed: BTreeSet<(String, DateTime)> = events()
-        .filter_map(|one| Some((named(one), when(one.replaces.as_ref()?, here)?.spec.at)))
-        .collect();
+    let mut changed: BTreeMap<String, BTreeSet<DateTime>> = BTreeMap::new();
+    for item in events() {
+        if let Some(at) = item.replaces.as_ref().and_then(|one| when(one, here)) {
+            changed.entry(named(item)).or_default().insert(at.spec.at);
+        }
+    }
     for item in events() {
         let Some((stamp, own)) = item
             .start
@@ -189,12 +192,13 @@ pub fn days(calendar: &Calendar, now: &ZonedDateTime) -> Option<Vec<Day>> {
             .chain(also)
             .filter(|at| !whole.contains(&at.date()) && !exact.contains(at))
             .collect();
+        let changed = changed.get(&id);
         for at in all {
             let Some(turn) = clock.here(at, long) else {
                 continue;
             };
-            let id = id.clone();
-            if !(first..=last).contains(&turn.0.date()) || changed.contains(&(id.clone(), turn.0)) {
+            let moved = changed.is_some_and(|all| all.contains(&turn.0));
+            if moved || !(first..=last).contains(&turn.0.date()) {
                 continue;
             }
             if !add(at_turn(&id, turn.0, clock.timed), turn) {

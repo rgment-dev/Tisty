@@ -75,7 +75,7 @@ pub(super) fn record(id: &str, provenance: Provenance, granted: Vec<Grant>) -> I
     }
 }
 
-fn granted(all: &[(&str, Reach)]) -> Installed {
+pub(super) fn granted(all: &[(&str, Reach)]) -> Installed {
     let granted = all
         .iter()
         .map(|(id, reach)| grant(id, reach.clone()))
@@ -97,12 +97,12 @@ fn blind() -> Installed {
 
 pub(super) fn over(folder: Ulid) -> Installed {
     let reach = Reach::Folder(folder.to_string());
-    granted(&[(READ, reach.clone()), (PROPOSE, reach)])
+    granted(&[DOCS, READ, PROPOSE].map(|id| (id, reach.clone())))
 }
 
 pub(super) fn let_into_assistants() -> Installed {
     let reach = Reach::Root(Root::Agents);
-    granted(&[(READ, reach.clone()), (PROPOSE, reach)])
+    granted(&[DOCS, READ, PROPOSE].map(|id| (id, reach.clone())))
 }
 
 fn published() -> Whose {
@@ -225,6 +225,9 @@ impl Room {
             read: read.as_deref(),
             why: None,
             at: at(second),
+            through: None,
+            taken: None,
+            instead: None,
         };
         match Shelf::of(&self.paths()).propose(&asked).unwrap() {
             Proposed::As(id) => Name::Proposed(id).to_string(),
@@ -337,7 +340,7 @@ impl Room {
         desk.answered(name, &args)
     }
 
-    fn ok(&self, who: &Installed, name: &str, args: Value) -> Value {
+    pub(super) fn ok(&self, who: &Installed, name: &str, args: Value) -> Value {
         self.call(who, name, args).unwrap()
     }
 
@@ -355,7 +358,7 @@ impl Room {
         self.ok(who, "reviews.list", args)
     }
 
-    fn card_of(&self, who: &Installed, review: &str) -> Value {
+    pub(super) fn card_of(&self, who: &Installed, review: &str) -> Value {
         self.listed(who, json!({}))["items"]
             .as_array()
             .unwrap()
@@ -380,6 +383,26 @@ fn a_change_waits_under_a_name_and_writes_nothing() {
     assert_eq!(cards[0].text, DOS);
     assert_eq!(cards[0].card.of, Some(Kept::Doc(page.id)));
     assert_eq!(cards[0].card.by, published());
+}
+
+#[test]
+fn a_change_waits_while_its_document_is_in_the_trash_and_goes_once_it_is_deleted_for_good() {
+    let room = room();
+    let (page, other) = (room.page(UNO), room.page(UNO));
+    let left = room.proposes(&all_of_it(), change(&other, UNO, DOS));
+    room.proposes(&all_of_it(), change(&page, UNO, DOS));
+    room.commit(Op::DocTrash {
+        id: page.id,
+        with: None,
+    });
+
+    swept(&crate::held(&room.session));
+    assert_eq!(room.cards().len(), 2);
+
+    crate::held(&room.session).empty_trash().unwrap();
+    let cards = room.cards();
+    assert_eq!(cards.len(), 1);
+    assert_eq!(Name::Proposed(cards[0].card.id).to_string(), left);
 }
 
 #[test]
@@ -433,7 +456,7 @@ fn who_may_not_read_a_document_hears_the_same_whatever_it_guesses_of_it() {
     assert_eq!(room.body(&page), UNO);
 }
 
-fn blind_among_assistants() -> Installed {
+pub(super) fn blind_among_assistants() -> Installed {
     let reach = Reach::Root(Root::Agents);
     granted(&[(READ, reach.clone()), (PROPOSE, reach)])
 }
@@ -763,25 +786,28 @@ impl Spread {
     }
 }
 
-fn reading(reach: Reach, docs: Option<Ulid>) -> Installed {
-    let mut all = vec![(READ, reach)];
-    if let Some(folder) = docs {
-        all.push((DOCS, Reach::Folder(folder.to_string())));
-    }
-    granted(&all)
+fn reading(reach: Reach, docs: Reach) -> Installed {
+    granted(&[(READ, reach), (DOCS, docs)])
+}
+
+fn over_that(folder: Ulid) -> Reach {
+    Reach::Folder(folder.to_string())
 }
 
 #[test]
 fn reach_over_everything_lists_all_that_waits() {
     let spread = spread();
 
-    spread.sees(&reading(Reach::Everything, None), &spread.all());
+    spread.sees(
+        &reading(Reach::Everything, Reach::Everything),
+        &spread.all(),
+    );
 }
 
 #[test]
 fn reach_over_one_folder_lists_only_what_is_in_it() {
     let spread = spread();
-    let who = reading(Reach::Folder(spread.a.to_string()), None);
+    let who = reading(over_that(spread.a), Reach::Everything);
 
     spread.sees(&who, &[&spread.near, &spread.new_near]);
 }
@@ -789,7 +815,7 @@ fn reach_over_one_folder_lists_only_what_is_in_it() {
 #[test]
 fn reach_over_the_folder_of_assistants_lists_only_what_is_in_it() {
     let spread = spread();
-    let who = reading(Reach::Root(Root::Agents), None);
+    let who = reading(Reach::Root(Root::Agents), Reach::Everything);
 
     spread.sees(
         &who,
@@ -806,15 +832,87 @@ fn reach_over_the_folder_of_assistants_lists_only_what_is_in_it() {
 fn a_narrowed_reading_of_documents_leaves_only_what_both_reach() {
     let spread = spread();
 
+    let of_another = |mut who: Installed| {
+        who.id = "another-one".to_owned();
+        who
+    };
+
     spread.sees(
-        &reading(Reach::Everything, Some(spread.a)),
+        &of_another(reading(Reach::Everything, over_that(spread.a))),
         &[&spread.near, &spread.new_near],
     );
     spread.sees(
-        &reading(Reach::Folder(spread.a.to_string()), Some(spread.b)),
+        &of_another(reading(over_that(spread.a), over_that(spread.b))),
         &[],
     );
-    spread.sees(&reading(Reach::Root(Root::Agents), Some(spread.a)), &[]);
+    // What it proposed itself it still follows, wherever it may.
+    spread.sees(
+        &reading(Reach::Root(Root::Agents), over_that(spread.a)),
+        &[&spread.plugin_rule, &spread.new_rule],
+    );
+}
+
+#[test]
+fn who_may_not_read_documents_is_shown_only_what_it_proposed_in_its_own_words() {
+    let spread = spread();
+    let mine = [
+        &spread.near,
+        &spread.far,
+        &spread.new_near,
+        &spread.new_far,
+        &spread.loose,
+        &spread.plugin_rule,
+        &spread.new_rule,
+    ];
+
+    spread.sees(&blind(), &mine);
+    let page = spread.room.page("# Minutes\n");
+    let review = spread.room.lay_on(&page, "# Minutes\n", DOS, 8);
+    let told = |who: &Installed| spread.room.card_of(who, &review).to_string();
+    let (seen, unseen) = (told(&all_of_it()), told(&blind()));
+    assert!(seen.contains("A change to “Minutes”"), "{seen}");
+    assert!(!unseen.contains("Minutes"), "{unseen}");
+    let of = |of: Value| {
+        spread
+            .room
+            .call(&blind(), "reviews.list", json!({ "of": of }))
+    };
+    assert_eq!(reviews(&of(doc(&page)).unwrap()), [review.as_str()]);
+    assert_eq!(reviews(&of(inside(spread.a)).unwrap()).len(), 2);
+    let quiet = spread.room.page(UNO);
+    for at in [doc(&quiet), inside(spread.room.folder("quiet"))] {
+        assert_eq!(of(at).unwrap_err().why, Refused::Missing);
+    }
+    let mut another = blind();
+    another.id = "another-one".to_owned();
+    spread.sees(&another, &[]);
+}
+
+const SKILL: &str = "---\nagent: global/skill/pr/SKILL.md\n---\n---\nname: pr\ndescription: Opens PRs\n---\nDo it.\n";
+
+#[test]
+fn a_proposal_gives_a_skill_no_name_it_could_not_take() {
+    let room = room();
+    let robots = room.assistants();
+    let skill = room.page_in(SKILL, Some(robots));
+    let who = let_into_assistants();
+    let called = |line: &str| change(&skill, SKILL, &SKILL.replace("name: pr", line));
+
+    for line in [
+        "name: tisty-task",
+        "name: \"tisty-task\"",
+        "name: Tisty",
+        "name: Not One",
+        "name: pr\nname: tisty-task",
+        "\"na\\u006de\": tisty-task",
+    ] {
+        assert_eq!(
+            room.no(&who, "reviews.propose", called(line)),
+            Refused::Unfit,
+            "{line}"
+        );
+    }
+    room.proposes(&who, called("name: review"));
 }
 
 #[test]
@@ -917,7 +1015,13 @@ fn kinds_tell_changes_from_what_is_new() {
     assert_eq!(of(json!(["change"])), [changed.as_str()]);
     assert_eq!(of(json!(["new"])), [new.as_str()]);
     assert_eq!(of(json!(["new", "change"])), [new, changed]);
-    assert!(of(json!(["clash", "leaving"])).is_empty());
+    for unknown in ["clash", "leaving"] {
+        let args = json!({ "kinds": [unknown] });
+        assert_eq!(
+            room.no(&all_of_it(), "reviews.list", args),
+            Refused::Invalid
+        );
+    }
 }
 
 #[test]
@@ -990,14 +1094,14 @@ fn a_change_the_document_moved_under_says_so() {
 
     assert_eq!(
         room.card_of(&all_of_it(), &review)["notes"],
-        json!([i18n::t("en", "native.reviewStale")])
+        json!([native::text("en", "reviewStale")])
     );
 }
 
 fn says_it_runs(room: &Room, review: &str) {
     assert_eq!(
         room.card_of(&let_into_assistants(), review)["notes"],
-        json!([i18n::t("en", "native.reviewRuns")])
+        json!([native::text("en", "reviewRuns")])
     );
 }
 
@@ -1022,6 +1126,115 @@ fn a_plugins_change_to_a_hook_says_that_it_runs() {
     let review = room.proposes(&let_into_assistants(), change(&hook, HOOK, OTHER_HOOK));
 
     says_it_runs(&room, &review);
+}
+
+#[test]
+fn who_only_proposes_follows_its_own_and_nothing_else() {
+    let spread = spread();
+    let everywhere = granted(&[(PROPOSE, Reach::Everything)]);
+    let own = [
+        &spread.near,
+        &spread.far,
+        &spread.new_near,
+        &spread.new_far,
+        &spread.loose,
+        &spread.plugin_rule,
+        &spread.new_rule,
+    ];
+    spread.sees(&everywhere, &own);
+    let there = granted(&[(PROPOSE, over_that(spread.a))]);
+    spread.sees(&there, &[&spread.near, &spread.new_near]);
+    let reads_too = granted(&[(PROPOSE, Reach::Everything), (DOCS, Reach::Everything)]);
+    spread.sees(&reads_too, &own);
+    let mut another = everywhere;
+    another.id = "another-one".to_owned();
+    spread.sees(&another, &[]);
+}
+
+#[test]
+fn what_waits_says_what_its_document_is_as_a_list_of_documents_does() {
+    let room = room();
+    let page = room.page(UNO);
+    let change = room.lay_on(&page, UNO, DOS, 1);
+    let mine = "---\nkind: scribe/board\n---\n\n# Board\n";
+    let theirs = "---\nkind: another/board\n---\n\n# Board\n";
+    let [mine, theirs, plain] = [mine, theirs, DOS].map(|text| room.lay_new(None, text, 2));
+
+    let kind = |who: &Installed, review: &str| room.card_of(who, review)["docKind"].clone();
+    let all = all_of_it();
+    assert_eq!(kind(&all, &change), "doc");
+    assert_eq!(kind(&all, &mine), "scribe/board");
+    assert_eq!(kind(&all, &theirs), "doc");
+    assert_eq!(kind(&all, &plain), "doc");
+    let blind = granted(&[(PROPOSE, Reach::Everything)]);
+    assert_eq!(kind(&blind, &change), Value::Null);
+}
+
+fn chooses(room: &Room, kind: &str, plugins: &str) {
+    use tisty_core::api::documents::policy::{Declared, POLICY_FROM, Word};
+    let said = Declared {
+        kind: kind.to_owned(),
+        d: Word::from(json!({ "plugins": plugins })),
+    };
+    let by = DeviceId("dev_a".to_owned());
+    let at = POLICY_FROM + jiff::SignedDuration::from_hours(1);
+    let chosen = Event::new(by, at, Op::DocPolicy(said));
+    std::sync::Arc::make_mut(&mut crate::held(&room.session).state).apply(&chosen);
+}
+
+#[test]
+fn a_new_document_waits_out_of_the_sight_of_who_could_not_read_it_once_made() {
+    let room = room();
+    let mut another = all_of_it();
+    another.id = "another-one".to_owned();
+    let board = "---\nkind: scribe/board\n---\n\n# Board\n";
+    let diary = "---\ndiary: on\n---\n\n# Dear\n";
+    let [board, diary] = [board, diary].map(|text| room.lay_new(None, text, 1));
+    let sees = |who: &Installed, review: &str| {
+        let all = room.listed(who, json!({}))["items"].clone();
+        let mut all = all.as_array().unwrap().iter();
+        all.any(|one| one["review"] == review)
+    };
+    assert!(sees(&another, &board));
+    assert!(!sees(&another, &diary));
+
+    for kept in ["own", "hidden"] {
+        chooses(&room, "scribe/board", kept);
+        assert!(!sees(&another, &board), "{kept}");
+        assert!(sees(&all_of_it(), &board), "{kept}");
+    }
+}
+
+#[test]
+fn how_a_proposal_ended_is_told_to_who_made_it_alone() {
+    let room = room();
+    let who = granted(&[(PROPOSE, Reach::Everything)]);
+    let page = room.page(UNO);
+    let [took, left, same] =
+        [DOS, TRES, "# Another\n"].map(|text| room.lay_on(&page, UNO, text, 1));
+    let told = |review: &str| room.ok(&who, "reviews.outcome", json!({ "review": review }));
+    assert_eq!(told(&took), json!({ "answer": "waiting", "things": [] }));
+
+    let shelf = Shelf::of(&room.paths());
+    let id = |review: &str| proposed_as(review).unwrap();
+    shelf.settle(id(&took), true).unwrap();
+    shelf.settle(id(&left), false).unwrap();
+
+    assert_eq!(told(&took), json!({ "answer": "done", "things": [] }));
+    assert_eq!(told(&left), json!({ "answer": "declined", "things": [] }));
+    let mut another = granted(&[(PROPOSE, Reach::Everything)]);
+    another.id = "another-one".to_owned();
+    for (who, review) in [
+        (&another, &took),
+        (&another, &same),
+        (&who, &"r-1".to_owned()),
+    ] {
+        let asked = json!({ "review": review });
+        assert_eq!(room.no(who, "reviews.outcome", asked), Refused::Missing);
+    }
+    room.ok(&who, "reviews.drop", json!({ "review": same }));
+    let asked = json!({ "review": same });
+    assert_eq!(room.no(&who, "reviews.outcome", asked), Refused::Missing);
 }
 
 #[test]

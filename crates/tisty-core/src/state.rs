@@ -279,6 +279,15 @@ impl State {
         }
     }
 
+    /// How it would be once this computer had done these, with nothing written.
+    pub fn as_if(&self, by: &DeviceId, now: jiff::Timestamp, ops: &[Op]) -> Self {
+        let mut then = self.clone();
+        for op in ops {
+            then.apply(&Event::new(by.clone(), now, op.clone()));
+        }
+        then
+    }
+
     pub fn apply(&mut self, event: &Event) {
         let at = event.timestamp.as_second();
         match self.heard.get_mut(&event.device) {

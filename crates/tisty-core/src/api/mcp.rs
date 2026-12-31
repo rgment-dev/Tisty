@@ -6,8 +6,12 @@ pub use crate::{
 };
 
 pub mod hook_meter {
+    pub use crate::hook_meter::score::{
+        Advice, Cap, Kind as ScoreKind, Part as ScorePart, Wait, Why,
+    };
     pub use crate::hook_meter::{
-        Counting, DAYS, Declared, Graded, Marks, Meter, Period, Signal, SignalKind, counted_with,
-        mark, marks, measured, measured_with, read, read_with,
+        Counting, DAYS, Declared, Graded, Marks, Meter, Period, Score, Signal, SignalKind, acted,
+        amiss, counted_with, mark, marks, measured, measured_as_one, measured_with, read,
+        read_with, took,
     };
 }

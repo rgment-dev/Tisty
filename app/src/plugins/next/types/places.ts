@@ -27,6 +27,11 @@ export interface PlacesAskArgs {
   readonly suggest?: readonly Suggest[];
 }
 
+export interface PlacesChangedArgs {
+  /** Which place, as places.list names it. */
+  readonly place: string;
+}
+
 export type PlacesListArgs = Record<string, never>;
 
 /** One page of a list that can be read to its end. */
@@ -74,7 +79,7 @@ export type PlaceState =
   | "ready"
   /** It was chosen, and it is not there now. */
   | "missing"
-  /** It was chosen on another computer, and nobody said where it goes on this one. */
+  /** Where it goes on this computer is not known, as when its Linux distribution is gone. */
   | "unset"
   /** The person said it does not go on this computer. */
   | "not-here"
@@ -121,4 +126,9 @@ export interface Suggest {
    * computer.
    */
   readonly place: string;
+  /**
+   * What the person sees it called, such as Claude, always with where it is. It takes no slashes.
+   * Left out, or with a * in at, the name of its folder.
+   */
+  readonly title?: string;
 }

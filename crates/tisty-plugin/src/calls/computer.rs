@@ -3,6 +3,10 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::docs::Body;
+#[cfg(tisty_flag = "plugin_api_next")]
+use super::files::{FileContent, LONGEST_BYTES};
+#[cfg(tisty_flag = "plugin_api_next")]
+use super::network::{AnswerForm, LONGEST_NEXT};
 use super::{Call, Listed, Maybe, Text};
 
 pub const LONGEST_URL: usize = 4_096;
@@ -10,6 +14,8 @@ pub const LONGEST_SENT: usize = 500_000;
 pub const MOST_HEADERS: usize = 32;
 const LONGEST_SETTING: usize = 40;
 const LONGEST_NAME: usize = 200;
+#[cfg(tisty_flag = "plugin_api_next")]
+const LONGEST_ACCOUNT: usize = 40;
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -204,9 +210,15 @@ pub enum SecretSent {
 #[serde(deny_unknown_fields)]
 pub struct NetworkFetch {
     #[cfg_attr(
-        feature = "contract",
+        all(feature = "contract", not(tisty_flag = "plugin_api_next")),
         schemars(
             description = "An https address, on its own port and with no user in it, of a host the person approved."
+        )
+    )]
+    #[cfg_attr(
+        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        schemars(
+            description = "An https address, on its own port and with no user in it, of a host the person approved, or any address of a site they gave with network.askSite."
         )
     )]
     pub url: Text<LONGEST_URL>,
@@ -238,9 +250,60 @@ pub struct NetworkFetch {
         )
     )]
     pub secret: Maybe<SecretSent>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            extend("x-tisty-since" = "1.1"),
+            description = "The account to send it with, as network.signIn named it. With the permission network.signIn alone. Its key goes in authorization, only to the hosts of that account in the manifest, and never beside a secret. Any redirect is the answer."
+        )
+    )]
+    pub account: Maybe<Text<LONGEST_ACCOUNT>>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            extend("x-tisty-since" = "1.1"),
+            description = "What to send in place of body, in base64, as an image or any other file. The plugin says its type in content-type."
+        )
+    )]
+    pub bytes: Maybe<Text<LONGEST_BYTES>>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default, rename = "waitSeconds")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            extend("x-tisty-since" = "1.1"),
+            range(min = 1, max = super::network::LONGEST_WAIT_SECONDS),
+            description = "How long to wait for the whole answer, for a server that takes long. Left out, answerMs."
+        )
+    )]
+    pub wait_seconds: Maybe<u32>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            extend("x-tisty-since" = "1.1"),
+            description = "The form to give the answer in, as content. Left out, it comes only as body."
+        )
+    )]
+    pub form: Maybe<AnswerForm>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            extend("x-tisty-since" = "1.1"),
+            description = "What next said, for the part that follows, beside the same url, account and secret and nothing else. Nothing is sent again: Tisty kept the answer."
+        )
+    )]
+    pub after: Maybe<Text<LONGEST_NEXT>>,
 }
 
-#[derive(Debug, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq)]
 #[cfg_attr(
     feature = "contract",
     derive(schemars::JsonSchema),
@@ -263,6 +326,24 @@ pub struct Fetched {
     pub headers: BTreeMap<String, String>,
     #[cfg_attr(feature = "contract", schemars(description = "What it said, as text."))]
     pub body: Body,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            extend("x-tisty-since" = "1.1"),
+            description = "What it said, in the form asked for, and then body is empty. Null when no form was asked for, or when the answer does not come in it or passes answerBytes: body tells then what it said."
+        )
+    )]
+    pub content: Option<FileContent>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            extend("x-tisty-since" = "1.1"),
+            description = "What to send back as after for the part that follows, within five minutes of the first, or null when this is the last."
+        )
+    )]
+    pub next: Option<String>,
 }
 
 impl Call for SyncCheck {

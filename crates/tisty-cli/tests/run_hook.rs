@@ -749,7 +749,10 @@ exit 2
 ",
         30,
     );
-    let said = silent(&home.in_distro("guard.ps1", "{}"));
+    let out = home.in_distro("guard.ps1", "{}");
+    let told = denied(&out)["hookSpecificOutput"]["additionalContext"].to_string();
+    assert!(told.contains("guard.ps1 is not running"), "{told}");
+    let said = String::from_utf8_lossy(&out.stderr);
     assert!(
         said.contains(&format!(
             "found nothing in {} to run a .ps1 script",

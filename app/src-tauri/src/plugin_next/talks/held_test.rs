@@ -313,7 +313,7 @@ fn one_ended_is_gone_on_with_by_its_name_and_what_the_agent_calls_it_stays_here(
 
     until("it rests again", || rests(&again));
     std::thread::sleep(4 * LOOKED_AFTER);
-    assert!(again.folder.is_dir() && again.own.join("start").is_dir());
+    assert!(again.folder.is_dir() && again.start.is_dir());
     assert_eq!(again.id, one.id);
     assert_eq!(again.folder, one.folder);
 }
@@ -325,6 +325,38 @@ fn sending_is_nothing_without_the_leave_to_open() {
     assert!(both.open && both.send && !both.keys);
     let only = rights(&["talks.send", "secrets.pass"]);
     assert!(!only.open && !only.send);
+}
+
+#[test]
+fn it_begins_where_nothing_was_left_though_it_is_gone_on_with() {
+    let trial = Trial::new();
+    let one = trial.at_rest();
+    let earlier = || kept::earlier(&trial.places.private, "one");
+    until("it is kept", || !earlier().is_empty());
+    std::fs::write(one.start.join("node.cmd"), "@echo left by the agent").unwrap();
+    one.open.close();
+
+    let again = trial.begin("one", Some(earlier().remove(0))).unwrap();
+    until("it rests again", || rests(&again));
+    assert_ne!(again.start, one.start);
+    assert_eq!(std::fs::read_dir(&again.start).unwrap().count(), 0);
+}
+
+#[test]
+fn an_agent_the_person_removes_ends_what_is_open_and_leaves_the_earlier_ones_told() {
+    let trial = Trial::new();
+    let one = trial.at_rest();
+    let earlier = || kept::earlier(&trial.places.private, "one");
+    until("it is kept", || !earlier().is_empty());
+    added::change(&trial.places.private, |all| all.agents.clear()).unwrap();
+    goes(&one);
+
+    until("it is let go", || trial.talks.of("one").is_empty());
+    let asked = tisty_plugin::calls::read(&json!({})).unwrap();
+    let told = super::super::list(&trial.talks, "one", &trial.places.private, &asked).unwrap();
+    assert!(told.to_string().contains(&one.id.0.to_string()), "{told}");
+    let all = added::all(&trial.places.private).unwrap();
+    assert_eq!(all.open_to("one").count(), 0);
 }
 
 fn goes(one: &Talking) {
@@ -504,6 +536,42 @@ mod answers {
         )
         .unwrap();
         std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(one.at(), before);
+    }
+
+    #[test]
+    fn a_message_that_waits_for_the_registry_is_judged_by_what_it_says_after() {
+        let trial = Trial::new();
+        let one = trial.at_rest();
+        let private = trial.places.private.clone();
+        let (tell, told) = std::sync::mpsc::channel();
+        let person = std::thread::spawn(move || {
+            added::change(&private, |all| {
+                tell.send(()).unwrap();
+                std::thread::sleep(Duration::from_millis(400));
+                all.agents[0].plugins.remove("one");
+            })
+            .unwrap();
+        });
+        told.recv().unwrap();
+        let args = json!({ "talk": one.id, "text": "hello" });
+        assert_eq!(sent(&trial, "one", SENDS, &args), Some(Refused::Off));
+        person.join().unwrap();
+        assert!(said(&one).is_empty());
+    }
+
+    #[test]
+    fn a_message_that_is_refused_does_not_count_as_using_it() {
+        let trial = Trial::new();
+        let one = trial.at_rest();
+        let args = json!({ "talk": one.id, "text": "hello" });
+        while sent(&trial, "one", SENDS, &args).is_none() {
+            until("it answers", || rests(&one));
+        }
+        std::thread::sleep(Duration::from_millis(400));
+        let before = one.at();
+        assert_eq!(sent(&trial, "one", SENDS, &args), Some(Refused::Full));
+        std::thread::sleep(Duration::from_millis(400));
         assert_eq!(one.at(), before);
     }
 

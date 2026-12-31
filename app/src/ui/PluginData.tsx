@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { type DataKept, type DataPart, type Kept, pluginData } from "../api/pluginKeeping";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { weigh } from "../format";
-import { fill, t } from "../locales";
+import { fill, t, told } from "../locales";
 import { sure } from "../sure";
 import { Group, mild } from "./Rows";
 
@@ -13,6 +13,16 @@ interface Props {
   readonly working: boolean;
   readonly onClear: (part: DataPart) => void;
 }
+
+// The question before it is removed tells the whole of it, so this one does too.
+const farRoom = ({ synced, taken: counts, most }: DataKept) =>
+  counts === synced.bytes
+    ? fill("pluginDataMost", weigh(counts), weigh(most))
+    : told("pluginDataCounts", {
+        name: weigh(synced.bytes),
+        counts: weigh(counts),
+        most: weigh(most),
+      });
 
 /** What a plugin saved here and for every computer, with how much room it takes and a way to let go of it. */
 export default function PluginData({ id, name, kept, working, onClear }: Props) {
@@ -41,7 +51,7 @@ export default function PluginData({ id, name, kept, working, onClear }: Props) 
       part: "synced",
       said: t("pluginDataAll"),
       keys: data.synced.keys,
-      room: fill("pluginDataMost", weigh(data.taken), weigh(data.most)),
+      room: farRoom(data),
       asks: "pluginDataClearAll",
     },
     {

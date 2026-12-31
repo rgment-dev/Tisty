@@ -229,6 +229,17 @@ const HISTORY: &str = "history.";
 pub const LOCKED: &str = "docs.locked";
 pub const PRIVATE: &str = "docs.private";
 
+/// Any of them lets a plugin know whether the person lets assistants in.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub const KNOWS_OF_ASSISTANTS: &[&str] = &[
+    READ,
+    PRIVATE,
+    "activity.read",
+    "agents.read",
+    #[cfg(tisty_flag = "plugin_talks")]
+    "talks.open",
+];
+
 // Served by the window itself, never as bridge methods.
 // A round a plugin asks for is set out by the window, so it is told and settled as any other.
 pub const IN_WINDOW: &[&str] = &[
@@ -430,6 +441,12 @@ impl Method {
             Self::StoreGet | Self::StoreSet | Self::StoreDelete | Self::StoreList => {
                 &[crate::calls::store::SYNCED]
             }
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Self::NetworkFetch => &[
+                crate::calls::network::SITE,
+                crate::calls::network::LOCAL,
+                crate::calls::network::SIGN_IN,
+            ],
             Self::Next(door) => door.others(),
             _ => &[],
         }
@@ -534,6 +551,16 @@ pub fn holds(record: &Installed, permission: &str) -> bool {
         .granted
         .iter()
         .any(|grant| grant.id == permission && record.within_ceiling(grant))
+}
+
+/// Whether a permission was granted with no folder to hold it to, as what is outside Tisty takes.
+pub fn holds_whole(record: &Installed, permission: &str) -> bool {
+    record.granted.iter().any(|grant| {
+        grant.id == permission
+            && grant.reach == Reach::Everything
+            && grant.within.is_none()
+            && record.within_ceiling(grant)
+    })
 }
 
 /// Whether a permission was granted over a folder of Tisty's own, so only then is one looked for.

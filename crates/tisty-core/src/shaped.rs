@@ -1,17 +1,17 @@
 //! A file as rows or as values, each with its secrets under a mark. What it says is looked at as it was written and
 //! again as it is read: a secret behind an escape or between doubled quotes shows only the second time.
 
-use std::collections::HashMap;
-
 use serde_json::{Map, Value};
 
 use crate::ics::{self, Day, Unread};
-use crate::veiled::{Hides, Seal, veiled};
+use crate::veiled::{Hides, Seal, Stopped, Veiled, veiled, veiled_while};
 
 const MOST_NODES: u32 = 200_000;
 const MOST_VALUES: usize = 300_000;
 const DEEPEST: usize = 100;
 const MOST_CELLS: usize = 1_000_000;
+/// Asking whether anybody still waits costs more than looking at a cell.
+const CELLS_AT_A_TIME: usize = 1_000;
 /// No secret that tells itself is as short.
 const TOO_SHORT: usize = 8;
 const DOTS: &str = "••••••••";
@@ -30,6 +30,8 @@ pub enum Unshaped {
     Unfit,
     /// It opens into more than anybody could look at.
     TooMuch,
+    /// Nobody waits for it any more.
+    Stopped,
 }
 
 /// A seal for each piece looked at by itself, so that no two marks have the same number.
@@ -40,6 +42,7 @@ pub fn table(
     text: &str,
     name: &str,
     seals: Seals<'_>,
+    stopped: Stopped<'_>,
 ) -> Result<Shaped<Vec<Vec<String>>>, Unshaped> {
     let sign = match ending(name).as_str() {
         "csv" => parted_by(text),
@@ -49,7 +52,7 @@ pub fn table(
     if text.matches([sign, '\n']).count() > MOST_CELLS {
         return Err(Unshaped::TooMuch);
     }
-    let shown = veiled(text, Hides::of(name), &seals(0));
+    let shown = covered_whole(text, Hides::of(name), &seals(0), stopped)?;
     let mut all = rows(&shown.text, sign).ok_or(Unshaped::Unfit)?;
     // A mark that took a sign with it would move the cells after it.
     let long = |all: &[Vec<String>]| all.iter().map(Vec::len).collect::<Vec<_>>();
@@ -59,6 +62,9 @@ pub fn table(
     let mut given = shown.found.len();
     let mut nth = 0;
     for cell in all.iter_mut().flatten() {
+        if nth % CELLS_AT_A_TIME == 0 && stopped() {
+            return Err(Unshaped::Stopped);
+        }
         nth += 1;
         given += alone(cell, &seals(nth));
     }
@@ -66,6 +72,15 @@ pub fn table(
         given: all,
         veiled: given,
     })
+}
+
+fn covered_whole(
+    text: &str,
+    hides: Hides,
+    seal: &Seal,
+    stopped: Stopped<'_>,
+) -> Result<Veiled, Unshaped> {
+    veiled_while(text, hides, seal, stopped).ok_or(Unshaped::Stopped)
 }
 
 fn ending(name: &str) -> String {
@@ -79,8 +94,9 @@ pub fn events(
     name: &str,
     seals: Seals<'_>,
     now: &jiff::ZonedDateTime,
+    stopped: Stopped<'_>,
 ) -> Result<Shaped<Vec<Day>>, Unshaped> {
-    let shown = veiled(text, Hides::of(name), &seals(0));
+    let shown = covered_whole(text, Hides::of(name), &seals(0), stopped)?;
     let mut calendar = ics::read(&shown.text).map_err(|why| match why {
         Unread::NotACalendar => Unshaped::Unfit,
         Unread::TooBig | Unread::TooMany => Unshaped::TooMuch,
@@ -88,6 +104,9 @@ pub fn events(
     let mut given = shown.found.len();
     let mut nth = 0;
     for item in &mut calendar.items {
+        if stopped() {
+            return Err(Unshaped::Stopped);
+        }
         // A line folded in the middle of a word is whole only now, and what is made of it is made covered.
         let uid = item.uid.as_mut();
         let said = [&mut item.summary, &mut item.location, &mut item.description];
@@ -169,7 +188,12 @@ fn rows(text: &str, sign: char) -> Option<Vec<Vec<String>>> {
 }
 
 /// What a file of values holds, as JSON would write it.
-pub fn data(text: &str, name: &str, seals: Seals<'_>) -> Result<Shaped<Value>, Unshaped> {
+pub fn data(
+    text: &str,
+    name: &str,
+    seals: Seals<'_>,
+    stopped: Stopped<'_>,
+) -> Result<Shaped<Value>, Unshaped> {
     let ending = ending(name);
     let hides = Hides::of(name);
     let value = values(text, &ending).ok_or(Unshaped::Unfit)?;
@@ -177,7 +201,7 @@ pub fn data(text: &str, name: &str, seals: Seals<'_>) -> Result<Shaped<Value>, U
         return Err(Unshaped::TooMuch);
     }
     // Written as JSON it loses what gave some of them away: how it was written, and in which order.
-    let shown = veiled(text, hides, &seals(0));
+    let shown = covered_whole(text, hides, &seals(0), stopped)?;
     let left = match shown.found.is_empty() {
         true => None,
         false => Some(
@@ -186,7 +210,7 @@ pub fn data(text: &str, name: &str, seals: Seals<'_>) -> Result<Shaped<Value>, U
                 .ok_or(Unshaped::Unfit)?,
         ),
     };
-    let mut given = covered(value.clone(), hides, seals).ok_or(Unshaped::Unfit)?;
+    let mut given = covered(value.clone(), hides, seals, stopped)?;
     if let Some(left) = left {
         let mut more = 0;
         joined(&mut given.given, &value, left, &mut more).ok_or(Unshaped::Unfit)?;
@@ -394,7 +418,7 @@ fn of_xml(text: &str) -> Option<Value> {
         nodes_limit: MOST_NODES,
         ..Default::default()
     };
-    let read = roxmltree::Document::parse_with_options(text, options).ok()?;
+    let read = crate::bounded_xml::parsed_with(text, options)?;
     of_node(read.root_element(), 0)
 }
 
@@ -423,13 +447,18 @@ fn of_node(node: roxmltree::Node<'_, '_>, deep: usize) -> Option<Value> {
 
 /// The values are written a line for each, with its name beside it, and what the veil leaves of that line is what is
 /// given of the value. It stays well written whatever was hidden, and a number may be a secret too.
-fn covered(value: Value, hides: Hides, seals: Seals<'_>) -> Option<Shaped<Value>> {
-    let written = serde_json::to_string_pretty(&value).ok()?;
-    let shown = veiled(&written, hides, &seals(1)).text;
+fn covered(
+    value: Value,
+    hides: Hides,
+    seals: Seals<'_>,
+    stopped: Stopped<'_>,
+) -> Result<Shaped<Value>, Unshaped> {
+    let written = serde_json::to_string_pretty(&value).map_err(|_| Unshaped::Unfit)?;
+    let shown = covered_whole(&written, hides, &seals(1), stopped)?.text;
     let written: Vec<&str> = written.split('\n').collect();
     let shown: Vec<&str> = shown.split('\n').collect();
     if written.len() != shown.len() {
-        return None;
+        return Err(Unshaped::Unfit);
     }
     let mut cover = Cover {
         written,
@@ -440,7 +469,7 @@ fn covered(value: Value, hides: Hides, seals: Seals<'_>) -> Option<Shaped<Value>
         seals,
     };
     let given = cover.value(None, value);
-    Some(Shaped {
+    Ok(Shaped {
         given,
         veiled: cover.given,
     })
@@ -529,73 +558,6 @@ impl Cover<'_> {
         let seal = self.seal();
         self.given += alone(&mut said, &seal);
         said
-    }
-}
-
-/// Whether a drawing asks for more strokes than it seems to: a piece used by another that is used in turn grows by
-/// itself, and a few lines would hold for minutes whoever draws them.
-pub fn draws_too_much(svg: &[u8]) -> bool {
-    let options = roxmltree::ParsingOptions {
-        allow_dtd: true,
-        nodes_limit: MOST_NODES,
-        ..Default::default()
-    };
-    let Ok(text) = str::from_utf8(svg) else {
-        return true;
-    };
-    let Ok(read) = roxmltree::Document::parse_with_options(text, options) else {
-        return true;
-    };
-    let named = read
-        .descendants()
-        .filter_map(|one| Some((one.attribute("id")?, one)))
-        .collect();
-    let mut weights = Weights {
-        named,
-        known: HashMap::new(),
-    };
-    weights
-        .of(read.root_element(), 0)
-        .is_none_or(|all| all > MOST_STROKES)
-}
-
-const MOST_STROKES: u64 = 100_000;
-
-struct Weights<'a> {
-    named: HashMap<&'a str, roxmltree::Node<'a, 'a>>,
-    known: HashMap<roxmltree::NodeId, u64>,
-}
-
-impl<'a> Weights<'a> {
-    /// None past how deep anybody draws.
-    fn of(&mut self, node: roxmltree::Node<'a, 'a>, deep: usize) -> Option<u64> {
-        if let Some(known) = self.known.get(&node.id()) {
-            return Some(*known);
-        }
-        if deep > DEEPEST {
-            return None;
-        }
-        // One that comes back to itself is drawn once by nobody.
-        self.known.insert(node.id(), 1);
-        let mut all: u64 = 1;
-        for one in node.attributes() {
-            let said = one.value().trim();
-            let to = match one.name() {
-                "href" => said.strip_prefix('#'),
-                _ => said
-                    .split_once("url(")
-                    .and_then(|(_, rest)| rest.split_once(')'))
-                    .and_then(|(to, _)| to.trim().trim_matches(['"', '\'']).strip_prefix('#')),
-            };
-            if let Some(used) = to.and_then(|to| self.named.get(to).copied()) {
-                all = all.saturating_add(self.of(used, deep + 1)?);
-            }
-        }
-        for one in node.children().filter(roxmltree::Node::is_element) {
-            all = all.saturating_add(self.of(one, deep + 1)?);
-        }
-        self.known.insert(node.id(), all);
-        Some(all)
     }
 }
 

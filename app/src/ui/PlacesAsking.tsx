@@ -6,6 +6,7 @@ import { troubleOf } from "../plugins/keeping";
 import { type Asking, Trouble, useAnswer } from "./AskingParts";
 import Modal from "./Modal";
 import PathSaid from "./PathSaid";
+import PlaceSaid from "./PlaceSaid";
 import { placeUseSaid } from "./placeWords";
 import { mild, strong } from "./Rows";
 import { plainToSee } from "./unseen";
@@ -32,7 +33,7 @@ function Offer({
           className="mt-0.5 shrink-0"
         />
         <span className="min-w-0 text-[11.5px] leading-relaxed text-ink">
-          <PathSaid at={one.at} />
+          <PlaceSaid title={one.title} at={one.at} />
           {one.leads && (
             <span className="block text-soft">
               {t("pluginPlacesLeads")} <PathSaid at={one.leads} />
@@ -55,6 +56,8 @@ export default function PlacesAsking({ asked, question }: Asking<PlacesAsked>) {
   const folder = shown.kind === "folder";
   const alone = shown.again !== null;
   const offers = [...picked, ...shown.offers];
+  // Its name is up in the title: where it is goes there too, but for when it is told right below.
+  const named = shown.offers.some((one) => one.at === shown.again?.at) ? null : shown.again;
   const here = offers.filter((one) => one.there);
   const later = offers.filter((one) => !one.there);
   const turn = (ticket: string) =>
@@ -92,13 +95,18 @@ export default function PlacesAsking({ asked, question }: Asking<PlacesAsked>) {
     <Modal
       title={
         shown.again !== null
-          ? fill("pluginPlacesAgain", asked.plugin, plainToSee(shown.again))
+          ? fill("pluginPlacesAgain", asked.plugin, plainToSee(shown.again.title))
           : fill(folder ? "pluginPlacesFolders" : "pluginPlacesFiles", asked.plugin)
       }
       wide
       uncalled
       onClose={no}
     >
+      {named && (
+        <p className="mb-2 text-[11.5px] leading-relaxed text-soft">
+          <PathSaid at={named.at} />
+        </p>
+      )}
       <ul className="text-[12.5px] leading-relaxed text-ink">
         {shown.uses.map((one) => (
           <li key={one}>{placeUseSaid(one, shown.kind)}</li>
@@ -109,7 +117,7 @@ export default function PlacesAsking({ asked, question }: Asking<PlacesAsked>) {
           <ul>{rows(here)}</ul>
           {later.length > 0 && (
             <>
-              <p className="mt-1.5 text-[11.5px] text-soft">{t("pluginPlacesLater")}</p>
+              <p className="my-1 text-[11.5px] text-soft">{t("pluginPlacesLater")}</p>
               <ul>{rows(later)}</ul>
             </>
           )}
@@ -131,6 +139,9 @@ export default function PlacesAsking({ asked, question }: Asking<PlacesAsked>) {
       <p className="mt-2 text-[11.5px] leading-relaxed text-faint">
         {t(shown.once ? "pluginPlacesOnce" : "pluginPlacesHere")}
       </p>
+      {shown.held && (
+        <p className="mt-2 text-[11.5px] leading-relaxed text-faint">{t("pluginPlacesHeld")}</p>
+      )}
       <Trouble said={unfit ?? trouble} />
       <div className="mt-5 flex justify-end gap-2">
         <button type="button" className={mild} disabled={busy} onClick={no}>

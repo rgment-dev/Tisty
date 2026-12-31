@@ -118,6 +118,8 @@ pub enum What {
     File,
     Text,
     Headers,
+    /// The name that goes with a key of the person's: the plugin writes it.
+    User,
     Script,
 }
 
@@ -160,6 +162,8 @@ pub trait Leaves {
 pub struct Link {
     /// The site the person may let it open from now on.
     pub site: Option<String>,
+    /// It is in words the plugin gave, and in no document.
+    pub own_words: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
@@ -224,7 +228,7 @@ pub struct KeyShown {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Shown {
-    ticket: String,
+    pub(crate) ticket: String,
     plugin: Who,
     withdrawn: bool,
     to: To,
@@ -235,6 +239,7 @@ pub struct Shown {
     with_key: Option<String>,
     /// Whether it opens a link the person pressed, and the site they may let through from now on.
     link: bool,
+    own_words: bool,
     site: Option<String>,
 }
 
@@ -433,7 +438,7 @@ fn asked(who: Who, leaving: Leaving, link: Option<Link>) -> Asked {
     let mut keys: Vec<KeyShown> = to
         .decoded()
         .iter()
-        .find_map(|one| keys::told(one.as_bytes()).into_values().next())
+        .find_map(|one| keys::told(one.as_bytes()).keys.into_values().next())
         .map(|named| KeyShown {
             item: None,
             line: None,
@@ -445,8 +450,11 @@ fn asked(who: Who, leaving: Leaving, link: Option<Link>) -> Asked {
     let mut shown = Vec::with_capacity(items.len());
     let mut held = Vec::with_capacity(items.len());
     for (n, Item { what, name, bytes }) in items.into_iter().enumerate() {
-        let seen = Seen::of(&name, bytes);
-        let in_its_name = keys::told(name.as_bytes()).into_values().next();
+        let seen = match what {
+            What::File => Seen::of(&name, bytes),
+            _ => Seen::words(bytes),
+        };
+        let in_its_name = keys::told(name.as_bytes()).keys.into_values().next();
         in_all += seen.keys_in_all + usize::from(in_its_name.is_some());
         keys.extend(in_its_name.map(|named| KeyShown {
             item: Some(n),
@@ -490,6 +498,7 @@ fn asked(who: Who, leaving: Leaving, link: Option<Link>) -> Asked {
             keys,
             with_key,
             link: link.is_some(),
+            own_words: link.is_some_and(|one| one.own_words),
         },
         held: Arc::new(held),
         stage: Stage::Waiting,
@@ -509,7 +518,7 @@ pub fn tell(app: &tauri::AppHandle) {
 pub fn holds_a_key(to: &To) -> bool {
     to.decoded()
         .iter()
-        .any(|one| !keys::told(one.as_bytes()).is_empty())
+        .any(|one| !keys::told(one.as_bytes()).keys.is_empty())
 }
 
 fn gone() -> Refusal {

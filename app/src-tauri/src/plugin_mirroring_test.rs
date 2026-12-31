@@ -1,0 +1,173 @@
+use super::turn::tests::{BOTH, OUT_ALONE, Room};
+use super::*;
+
+const QUICK: Pace = Pace {
+    calm: Duration::from_millis(10),
+    longest: Duration::from_millis(25),
+    busy: Duration::from_millis(50),
+    slowest: Duration::from_millis(500),
+};
+
+fn after(now: Instant, millis: u64) -> Instant {
+    now + Duration::from_millis(millis)
+}
+
+#[test]
+fn it_waits_for_calm_but_not_for_ever() {
+    let now = Instant::now();
+    let mut due = Due::began(now, &QUICK);
+    due.done(now, &QUICK);
+    due.woken(Wake::Stirred, now, &QUICK);
+    assert_eq!(due.at, after(now, 10));
+    due.woken(Wake::Stirred, after(now, 8), &QUICK);
+    assert_eq!(due.at, after(now, 18));
+    due.woken(Wake::Stirred, after(now, 17), &QUICK);
+    due.woken(Wake::Stirred, after(now, 24), &QUICK);
+    assert_eq!(due.at, after(now, 25), "a person who goes on typing");
+}
+
+#[test]
+fn one_put_off_goes_whole_when_it_was_asked_whole() {
+    let now = Instant::now();
+    let mut due = Due::began(now, &QUICK);
+    due.done(now, &QUICK);
+    due.woken(Wake::Look, now, &QUICK);
+    due.put_off(now, &QUICK);
+    assert_eq!((due.at, due.goes_whole()), (after(now, 50), true));
+}
+
+#[test]
+fn a_word_about_something_else_is_no_reason_to_go_whole_but_its_time_is() {
+    let now = Instant::now();
+    let mut due = Due::began(now, &QUICK);
+    assert!(due.goes_whole(), "nobody said a word in all that time");
+    due.woken(Wake::Stirred, now, &QUICK);
+    assert!(!due.goes_whole());
+    due.woken(Wake::Look, now, &QUICK);
+    assert!(due.goes_whole());
+    due.done(now, &QUICK);
+    due.woken(Wake::Stirred, now, &QUICK);
+    assert!(!due.goes_whole());
+}
+
+#[test]
+fn only_the_files_of_a_mirror_and_the_way_to_them_are_heard() {
+    let root = Path::new("home");
+    let files = inside(
+        root,
+        vec![root.join("skills/one/SKILL.md"), root.join("a.md")],
+    );
+    let counts = |at: &str| leads(Path::new(at), &files);
+    assert!(counts("a.md") && counts("skills") && counts("skills/one"));
+    assert!(
+        counts("A.md") && counts("Skills/ONE"),
+        "as some disks write them"
+    );
+    let accented = [PathBuf::from("canci\u{f3}n.md")];
+    assert!(leads(Path::new("cancio\u{301}n.md"), &accented));
+    assert!(!counts("projects") && !counts("skills/two") && !counts("a.md.tmp"));
+}
+
+#[test]
+fn a_folder_is_listened_to_only_while_a_mirror_goes_there() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let (says, hears) = mpsc::channel();
+    let mut ears = Ears::default();
+    ears.listen([(root.clone(), vec![root.join("a.md")])].into(), &says);
+    let heard = || hears.recv_timeout(Duration::from_secs(20));
+    assert_eq!(heard(), Ok(Wake::Look), "what changed before it listened");
+    ears.listen([(root.clone(), vec![root.join("b.md")])].into(), &says);
+    let counted = ears.0[&root].0.read().unwrap().clone();
+    assert_eq!(counted, [Path::new("b.md")]);
+    ears.listen(BTreeMap::new(), &says);
+    assert!(ears.0.is_empty());
+}
+
+// Where the system gives no notice of a folder it is looked at every half a minute, so this may take that long.
+#[test]
+fn a_file_of_a_mirror_written_outside_is_heard_and_another_is_not() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let (says, hears) = mpsc::channel();
+    let mut ears = Ears::default();
+    ears.listen([(root.clone(), vec![root.join("a.md")])].into(), &says);
+    let within = |seconds| hears.recv_timeout(Duration::from_secs(seconds));
+    assert_eq!(
+        within(20),
+        Ok(Wake::Look),
+        "what changed before it listened"
+    );
+    std::fs::write(root.join("other.md"), "x").unwrap();
+    assert!(within(4).is_err());
+    std::fs::write(root.join("a.md"), "x").unwrap();
+    assert_eq!(within(60), Ok(Wake::Look));
+}
+
+#[test]
+fn a_file_goes_both_ways_while_tisty_is_open_and_nobody_asks_for_it() {
+    let room = Room::new(BOTH);
+    let id = room.doc("# One\n\nFirst.\n");
+    let pace = Pace {
+        slowest: Duration::from_secs(120),
+        ..QUICK
+    };
+    let around = Around {
+        session: &room.session,
+        pace: &pace,
+        round: &|| room.goes(),
+        stands: &|now| assert_eq!(now, None),
+        noted: &|| (),
+        moved: &|_| (),
+    };
+    let (says, hears) = mpsc::channel();
+    let mut going = Going::began(&pace);
+    let mut until = |there: &dyn Fn() -> bool| {
+        let began = Instant::now();
+        while !there() {
+            assert!(going.on(&around, &hears, &says));
+        }
+        // Later than that it would be its time that came, and not the file that was heard.
+        assert!(began.elapsed() < Duration::from_secs(100));
+    };
+    says.send(Wake::Stirred).unwrap();
+    until(&|| room.says("One.md").is_some());
+
+    room.types(id, "# One\n\nSecond.\n");
+    says.send(Wake::Stirred).unwrap();
+    until(&|| room.says("One.md").unwrap() == "# One\n\nSecond.\n");
+
+    room.writes("One.md", "# One\n\nThird.\n");
+    until(&|| room.body(id) == "# One\n\nThird.\n");
+}
+
+#[test]
+fn a_plugin_is_told_when_a_file_of_its_own_stands_another_way_and_not_each_round() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    let told = std::cell::RefCell::new(Vec::new());
+    let around = Around {
+        session: &room.session,
+        pace: &QUICK,
+        round: &|| room.goes(),
+        stands: &|now| assert_eq!(now, None),
+        noted: &|| (),
+        moved: &|plugin| told.borrow_mut().push(plugin.to_owned()),
+    };
+    let (says, _hears) = mpsc::channel();
+    let mut going = Going::began(&QUICK);
+    let mut turns = || {
+        going.due.whole = true;
+        going.turn(&around, &says);
+        told.take().len()
+    };
+
+    assert_eq!(turns(), 1, "written");
+    assert_eq!((turns(), turns()), (0, 0));
+    room.writes("One.md", "# One\n\nMine.\n");
+    assert_eq!(turns(), 1, "it waits, with nothing written");
+    assert_eq!((turns(), turns()), (0, 0));
+    room.writes("One.md", "# One\n\nFirst.\n");
+    assert_eq!(turns(), 1, "it waits no more");
+    assert_eq!(turns(), 0);
+}

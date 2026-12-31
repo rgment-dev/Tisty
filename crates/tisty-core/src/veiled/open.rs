@@ -51,7 +51,18 @@ pub(super) struct Left {
     pub quotes: Option<&'static str>,
 }
 
+impl Left {
+    /// But for the quotes, which hold nothing of a secret.
+    pub(super) fn is_shut(&self) -> bool {
+        self.pair.is_none() && self.tables.is_empty() && self.commands.is_empty()
+    }
+}
+
 pub(super) const THREE_QUOTES: [&str; 2] = ["\"\"\"", "'''"];
+
+pub(super) fn three(one: char) -> Option<&'static str> {
+    THREE_QUOTES.into_iter().find(|with| with.starts_with(one))
+}
 
 /// The three quotes still open past this text.
 pub(super) fn quotes_after(before: Option<&'static str>, text: &str) -> Option<&'static str> {

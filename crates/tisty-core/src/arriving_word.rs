@@ -1,8 +1,10 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::cell::Cell;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::Read;
 
 use roxmltree::{Document, Node};
 
+use crate::bounded_xml::parsed;
 use crate::leaving_word::{DAY_MARK, calendar_day};
 
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -13,9 +15,10 @@ const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
 pub const WORD_AT_MOST: u64 = 32 * 1024 * 1024;
 // The words alone are read whole into memory several times over, pictures aside.
 const WORDS_AT_MOST: u64 = 8 * 1024 * 1024;
-
-const NESTED_AT_MOST: usize = 256;
-// Word has nine levels.
+// Of all the links together, each with its address whole.
+const ADDRESSES_AT_MOST: usize = 8 * 1024 * 1024;
+const STYLE_NAME_AT_MOST: usize = 1024;
+// Word counts nine levels of a list, from zero.
 const DEEPEST_LEVEL: usize = 8;
 
 pub struct Word {
@@ -23,7 +26,14 @@ pub struct Word {
     pub pictures: Vec<(String, Vec<u8>)>,
 }
 
-pub fn from_word(bytes: &[u8]) -> Option<Word> {
+type Zip<'a> = zip::ZipArchive<std::io::Cursor<&'a [u8]>>;
+
+/// What it says, as a page, with none of its pictures read.
+pub fn words_of_word(bytes: &[u8]) -> Option<String> {
+    said(bytes).map(|(html, ..)| html)
+}
+
+fn said(bytes: &[u8]) -> Option<(String, Reading, Zip<'_>)> {
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).ok()?;
     let mut part = |name: &str| -> Option<String> {
         let file = zip.by_name(name).ok()?;
@@ -39,19 +49,22 @@ pub fn from_word(bytes: &[u8]) -> Option<Word> {
     let numbering = part("word/numbering.xml").unwrap_or_default();
     let rels = part("word/_rels/document.xml.rels").unwrap_or_default();
 
-    let doc = Document::parse(&body).ok()?;
-    if deeper_than(&doc, NESTED_AT_MOST) {
-        return None;
-    }
+    let doc = parsed(&body)?;
     let mut reading = Reading {
         styles: styled(&styles),
         ordered: ordered(&numbering),
         targets: targets(&rels),
+        addresses: Cell::new(ADDRESSES_AT_MOST),
         look: HashSet::new(),
     };
     reading.look = reading.dressed(&doc);
     let html = reading.body(&doc);
-    let names: HashSet<String> = reading
+    Some((html, reading, zip))
+}
+
+pub fn from_word(bytes: &[u8]) -> Option<Word> {
+    let (html, reading, mut zip) = said(bytes)?;
+    let names: BTreeSet<String> = reading
         .targets
         .values()
         .filter_map(|one| media(one))
@@ -66,11 +79,11 @@ pub fn from_word(bytes: &[u8]) -> Option<Word> {
             continue;
         };
         let mut bytes = Vec::new();
-        if file.take(left).read_to_end(&mut bytes).is_err() {
-            continue;
+        let read = file.take(left).read_to_end(&mut bytes);
+        left = left.saturating_sub(bytes.len() as u64);
+        if read.is_ok() {
+            pictures.insert(laid(&name), bytes);
         }
-        left -= bytes.len() as u64;
-        pictures.insert(laid(&name), bytes);
     }
     Some(Word {
         html,
@@ -80,8 +93,9 @@ pub fn from_word(bytes: &[u8]) -> Option<Word> {
 
 struct Reading {
     styles: HashMap<String, String>,
-    ordered: HashMap<(String, String), bool>,
+    ordered: HashMap<(String, usize), bool>,
     targets: HashMap<String, String>,
+    addresses: Cell<usize>,
     look: HashSet<String>,
 }
 
@@ -95,23 +109,24 @@ fn val(node: Node, tag: &str) -> Option<String> {
 
 // Word keeps a style's English name whatever language the person wrote in, so headings are found by it.
 fn styled(xml: &str) -> HashMap<String, String> {
-    let Ok(doc) = Document::parse(xml) else {
+    let Some(doc) = parsed(xml) else {
         return HashMap::new();
     };
     doc.descendants()
         .filter(|one| one.has_tag_name((W, "style")))
         .filter_map(|one| {
             let id = one.attribute((W, "styleId"))?;
-            Some((id.to_string(), val(one, "name")?.to_lowercase()))
+            let name = val(one, "name").filter(|name| name.len() <= STYLE_NAME_AT_MOST)?;
+            Some((id.to_string(), name.to_lowercase()))
         })
         .collect()
 }
 
-fn ordered(xml: &str) -> HashMap<(String, String), bool> {
-    let Ok(doc) = Document::parse(xml) else {
+fn ordered(xml: &str) -> HashMap<(String, usize), bool> {
+    let Some(doc) = parsed(xml) else {
         return HashMap::new();
     };
-    let kinds: HashMap<String, HashMap<String, bool>> = doc
+    let kinds: HashMap<String, HashMap<usize, bool>> = doc
         .descendants()
         .filter(|one| one.has_tag_name((W, "abstractNum")))
         .filter_map(|one| {
@@ -120,7 +135,8 @@ fn ordered(xml: &str) -> HashMap<(String, String), bool> {
                 .children()
                 .filter(|lvl| lvl.has_tag_name((W, "lvl")))
                 .filter_map(|lvl| {
-                    let at = lvl.attribute((W, "ilvl"))?.to_string();
+                    let at = lvl.attribute((W, "ilvl"))?.parse().ok();
+                    let at = at.filter(|at| *at <= DEEPEST_LEVEL)?;
                     Some((at, val(lvl, "numFmt").is_some_and(|fmt| fmt != "bullet")))
                 })
                 .collect();
@@ -134,14 +150,14 @@ fn ordered(xml: &str) -> HashMap<(String, String), bool> {
             continue;
         };
         for (level, numbered) in kinds.get(&base).into_iter().flatten() {
-            out.insert((id.to_string(), level.clone()), *numbered);
+            out.insert((id.to_string(), *level), *numbered);
         }
     }
     out
 }
 
 fn targets(xml: &str) -> HashMap<String, String> {
-    let Ok(doc) = Document::parse(xml) else {
+    let Some(doc) = parsed(xml) else {
         return HashMap::new();
     };
     doc.descendants()
@@ -210,17 +226,6 @@ fn typewritten(run: Node) -> bool {
             .iter()
             .any(|one| font.contains(one))
         })
-}
-
-fn deeper_than(doc: &Document, most: usize) -> bool {
-    let mut waiting = vec![(doc.root(), 0)];
-    while let Some((node, depth)) = waiting.pop() {
-        if depth > most {
-            return true;
-        }
-        waiting.extend(node.children().map(|one| (one, depth + 1)));
-    }
-    false
 }
 
 // Content controls and custom XML wrap ordinary paragraphs without changing them.
@@ -403,17 +408,14 @@ impl Reading {
     fn listed(&self, block: Node) -> Option<(usize, bool)> {
         let props = named(block, "pPr")?;
         let num = named(props, "numPr")?;
-        let level = val(num, "ilvl").unwrap_or_else(|| "0".into());
+        let level = val(num, "ilvl").and_then(|one| one.parse::<usize>().ok());
+        let level = level.unwrap_or(0).min(DEEPEST_LEVEL);
         let id = val(num, "numId")?;
         if id == "0" {
             return None;
         }
-        let numbered = self
-            .ordered
-            .get(&(id, level.clone()))
-            .copied()
-            .unwrap_or(false);
-        Some((level.parse().unwrap_or(0).min(DEEPEST_LEVEL), numbered))
+        let numbered = self.ordered.get(&(id, level)).copied().unwrap_or(false);
+        Some((level, numbered))
     }
 
     fn paragraph(&self, block: Node) -> String {
@@ -461,6 +463,13 @@ impl Reading {
         out
     }
 
+    fn led(&self, id: &str) -> Option<&str> {
+        let to = self.targets.get(id)?;
+        self.addresses
+            .set(self.addresses.get().checked_sub(to.len())?);
+        Some(to)
+    }
+
     // A heading's weight and colour are what make it a heading, so the heading alone says them.
     fn runs(&self, block: Node, headed: bool) -> String {
         let mut out = String::new();
@@ -469,7 +478,7 @@ impl Reading {
                 out.push_str(&self.run(one, headed));
             } else if one.has_tag_name((W, "hyperlink")) {
                 let words = self.runs(one, headed);
-                match one.attribute((R, "id")).and_then(|id| self.targets.get(id)) {
+                match one.attribute((R, "id")).and_then(|id| self.led(id)) {
                     Some(to) => out.push_str(&format!("<a href=\"{}\">{words}</a>", escaped(to))),
                     None => out.push_str(&words),
                 }
@@ -550,8 +559,8 @@ impl Reading {
             .find(|one| one.has_tag_name((A, "blip")));
         let target = blip
             .and_then(|one| one.attribute((R, "embed")))
-            .and_then(|id| self.targets.get(id))
-            .and_then(|one| media(one));
+            .and_then(|id| self.led(id))
+            .and_then(media);
         let alt = drawing
             .descendants()
             .find(|one| one.tag_name().name() == "docPr")

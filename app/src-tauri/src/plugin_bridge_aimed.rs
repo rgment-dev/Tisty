@@ -18,7 +18,7 @@ use super::entries::reached;
 use super::words::Words;
 use super::{Approved, admitted, caught_up, doc_named, doc_reached, lacks, read_whole, why};
 use crate::plugin_sends::{Answered, Door, Heard, Leaves, Leaving, Link, To};
-use crate::{Session, held, plugin_sends, plugin_sites};
+use crate::{Session, held, plugin_letting, plugin_sends, plugin_sites};
 
 const OPENS: &str = "ui.open";
 
@@ -78,18 +78,52 @@ fn led<'a>(
 /// The page of a task opens with the words of the task, which anyone may have written.
 fn by_the_person(kept: &Kept, whole: &str, theirs: &dyn Fn(&Hand) -> bool) -> bool {
     !kept.guest
+        && !kept.talked
         && kept.task_of.is_none()
         && kept.step_of.is_none()
         && kept.print.as_deref() == Some(print_of_text(whole).as_str())
         && kept.hands.iter().all(theirs)
 }
 
-struct Opening(Url);
+/// Whose words the link stands in, as far as the plugin that asks is told apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stands {
+    /// In a text of its own.
+    InItsText,
+    /// In a document it wrote in and the person did not approve since, or in the page of a task or a step: it opens with
+    /// words of theirs, which may be the plugin's.
+    ItMayHaveWritten,
+    InADocument,
+}
+
+impl Stands {
+    fn of(kept: &Kept, plugin: &str) -> Self {
+        let its = |hand: &Hand| matches!(hand, Hand::Plugin(id) | Hand::Sheet(id) if id == plugin);
+        let of_a_task = kept.task_of.is_some() || kept.step_of.is_some();
+        match of_a_task || kept.hands.iter().any(its) {
+            true => Self::ItMayHaveWritten,
+            false => Self::InADocument,
+        }
+    }
+
+    /// An address the plugin may have made is seen each time: no site of it is let through.
+    fn every_time(self) -> bool {
+        self != Self::InADocument
+    }
+}
+
+/// `always`: whether the person may let every link to that site through. One that talked with an agent never gets it, nor
+/// does a link in words of the plugin.
+struct Opening {
+    to: Url,
+    own_words: bool,
+    always: bool,
+}
 
 impl Leaves for Opening {
     fn leaving(&self) -> Leaving {
         Leaving {
-            to: To::browser(&self.0),
+            to: To::browser(&self.to),
             items: Vec::new(),
             with_key: None,
         }
@@ -97,15 +131,29 @@ impl Leaves for Opening {
 
     fn link(&self) -> Option<Link> {
         Some(Link {
-            site: plugin_sites::plain(&self.0),
+            site: plugin_sites::plain(&self.to).filter(|_| self.always),
+            own_words: self.own_words,
         })
     }
 }
 
-/// What the person already let through, or the address they are to see first.
-fn let_through(private: &Path, id: &str, to: &Url) -> bool {
-    plugin_sites::plain(to).is_some_and(|site| plugin_sites::always(private, id).contains(&site))
+/// What the person already let through, or the address they are to see first. With `seen`, each one is: a plugin that
+/// talked with an agent, or that wrote the words, may have made the address.
+fn let_through(private: &Path, id: &str, to: &Url, seen: bool) -> bool {
+    !seen
+        && plugin_sites::plain(to)
+            .is_some_and(|site| plugin_sites::always(private, id).contains(&site))
         && !plugin_sends::holds_a_key(&To::browser(to))
+}
+
+/// What the person is shown before an address opens, or nothing where they let it through.
+fn to_show(private: &Path, id: &str, (to, stands): (&Url, Stands), talks: bool) -> Option<Opening> {
+    let seen = talks || stands.every_time();
+    (!let_through(private, id, to, seen)).then(|| Opening {
+        to: to.clone(),
+        own_words: stands == Stands::InItsText,
+        always: !seen,
+    })
 }
 
 // The page keeps what it was drawn as long as it likes, so what it may show is looked at again each time.
@@ -154,18 +202,29 @@ pub async fn plugin_follow(
     call: String,
     args: Value,
 ) -> Result<(), Fault> {
+    at_ease(app, &calls, (&id, &call), args, followed).await
+}
+
+/// What a link asks for, and whether whoever asked is still there to hear it.
+pub type Follows<T> =
+    fn(&tauri::AppHandle, &Installed, &Value, &dyn Fn() -> bool) -> Result<T, Fault>;
+
+/// The person takes the time they need, so it holds no thread the window needs.
+pub async fn at_ease<T: Send + 'static>(
+    app: tauri::AppHandle,
+    calls: &Calls,
+    (id, call): (&str, &str),
+    args: Value,
+    follows: Follows<T>,
+) -> Result<T, Fault> {
     use tauri::Manager;
-    let record = app
-        .state::<Approved>()
-        .record(&id)
-        .ok_or(Refused::Stopped)?;
+    let record = app.state::<Approved>().record(id).ok_or(Refused::Stopped)?;
     let asked = Arc::new((record, args));
-    super::calls::until_free(&calls, (&id, &call), None, |ticket| {
+    super::calls::until_free(calls, (id, call), None, |ticket| {
         let (app, asked) = (app.clone(), Arc::clone(&asked));
-        // The person takes the time they need, so it holds no thread the window needs.
         let work = tauri::async_runtime::spawn_blocking(move || {
             let (record, args) = &*asked;
-            followed(&app, record, args, &|| ticket.stopped()).map_err(why::told_out)
+            follows(&app, record, args, &|| ticket.stopped()).map_err(why::told_out)
         });
         async { work.await.map_err(|_| Refused::Failed)? }
     })
@@ -181,7 +240,6 @@ fn followed(
     use tauri::Manager;
     let session = app.state::<Mutex<Session>>();
     let approved = app.state::<Approved>();
-    let private = held(&session).paths.private();
     let (state, docs) = now_of(&session);
     let words = Words::of(&session, record);
     let read_doc = |file: &str| read_whole(&docs, file, Some(&words));
@@ -197,27 +255,49 @@ fn followed(
         return Ok(());
     }
     let to = Url::parse(to.trim()).map_err(|_| Refused::Failed)?;
-    if !theirs && !let_through(&private, &record.id, &to) {
+    // One that talked with an agent and may not ask sends nothing, not even an address the person wrote.
+    plugin_letting::allowed_now(&session, record)?;
+    if theirs {
+        return crate::linking::sent_out(to.as_str()).map_err(|_| Refused::Failed.into());
+    }
+    let gone = || left() || !approved.stands(record, Method::DocsGet);
+    let stands = Stands::of(kept, &record.id);
+    shown_first(app, record, (to, stands), &gone).map(drop)
+}
+
+/// Opens an address once the person saw it whole, or at once where they let that site through. Whether it opened.
+/// One that talked with an agent has each one shown, and so has one in words of the plugin, whatever they let through before.
+pub fn shown_first(
+    app: &tauri::AppHandle,
+    record: &Installed,
+    (to, stands): (Url, Stands),
+    stopped: &dyn Fn() -> bool,
+) -> Result<bool, Fault> {
+    use tauri::Manager;
+    let session = app.state::<Mutex<Session>>();
+    let private = held(&session).paths.private();
+    let talks = plugin_letting::allowed_now(&session, record)?;
+    if let Some(opening) = to_show(&private, &record.id, (&to, stands), talks) {
         let who = crate::answers::plugins::who(record);
         let heard = Heard {
             tell: &|| plugin_sends::tell(app),
-            stopped: &|| left() || !approved.stands(record, Method::DocsGet),
+            stopped: &|| stopped() || plugin_letting::allowed_now(&session, record).is_err(),
         };
         let door = app.state::<Door>();
-        match door.out(who, true, Opening(to.clone()), heard)? {
-            Answered::Declined => return Ok(()),
-            Answered::Let(pass) => {
-                let always = pass.always();
-                let Opening(to) = pass.spent();
-                if let Some(site) = plugin_sites::plain(&to).filter(|_| always)
-                    && let Err(why) = plugin_sites::keep(&private, &record.id, &site)
-                {
-                    log::warn!("a site a plugin may always open could not be kept: {why}");
-                }
-            }
+        let Answered::Let(pass) = door.out(who, true, opening, heard)? else {
+            return Ok(false);
+        };
+        let always = pass.always();
+        let Opening { to, .. } = pass.spent();
+        if let Some(site) = plugin_sites::plain(&to).filter(|_| always)
+            && let Err(why) = plugin_sites::keep(&private, &record.id, &site)
+        {
+            log::warn!("a site a plugin may always open could not be kept: {why}");
         }
     }
-    crate::linking::sent_out(to.as_str()).map_err(|_| Refused::Failed.into())
+    crate::linking::sent_out(to.as_str())
+        .map(|()| true)
+        .map_err(|_| Refused::Failed.into())
 }
 
 /// Whether that plugin still reads a document, and the document still links to that address.

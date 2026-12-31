@@ -42,6 +42,11 @@ pub use rows::{Row, who};
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugins_kept.rs"]
 pub mod kept;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugins_left.rs"]
+pub mod left;
+#[path = "plugins_removing.rs"]
+pub mod removing;
 #[path = "plugins_sites.rs"]
 pub mod sites;
 #[path = "plugins_updates.rs"]
@@ -142,6 +147,9 @@ pub struct Card {
     pub locales: Locales,
     /// The version it takes the place of: then what is asked and told is only what is new.
     pub replaces: Option<String>,
+    /// With `ui.open`, given now or before, it opens the links of texts it writes.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub own_links: bool,
 }
 
 #[derive(PartialEq, Eq, Serialize)]
@@ -222,6 +230,7 @@ pub fn code(refused: &Refused) -> (&'static str, Option<String>) {
         | Refused::MustBeOptional(_)
         | Refused::Unfitting { .. }
         | Refused::BadHost(_)
+        | Refused::HomeHost(_)
         | Refused::BadTarget(_)
         | Refused::TooManyTargets(_)
         | Refused::Repeated(_)
@@ -515,6 +524,7 @@ fn card_of(admission: &Admission) -> Card {
         documents: manifest.documents.iter().map(typed).collect(),
         locales: locales.clone(),
         replaces: None,
+        own_links: manifest.speaks_next(),
     }
 }
 
@@ -758,6 +768,7 @@ fn laid_down(
     judged: &Judged,
 ) -> std::io::Result<()> {
     crate::plugin_own::forget(private, &record.id)?;
+    tisty_core::api::programs::scripts::forget_all(cache, &record.id)?;
     crate::plugin_sites::forget(private, &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_placed::forget(private, &record.id)?;
@@ -766,7 +777,11 @@ fn laid_down(
     crate::plugin_next::drafts::left_behind(private, &record.id);
     #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
     crate::plugin_next::talks::forget(private, &record.id)?;
-    written(cache, record, judged)
+    written(cache, record, judged)?;
+    // A yes to the one before, given while this one came in, is not this one's.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let _ = crate::plugin_given_sites::forget(private, &record.id);
+    Ok(())
 }
 
 fn taken_back(record: &Installed, judged: &Judged, keyring: &Keyring) -> bool {
@@ -795,8 +810,13 @@ fn written(cache: &Path, record: &Installed, judged: &Judged) -> std::io::Result
     std::fs::create_dir_all(&records)?;
     let said = serde_json::to_vec_pretty(record)?;
     given::beside(cache, record, || {
-        std::fs::write(records.join(format!("{}.json", record.id)), said)
+        in_one(&records.join(format!("{}.json", record.id)), &said)
     })
+}
+
+// A script that runs reads it meanwhile, and half of it would say that the plugin is gone.
+fn in_one(at: &Path, said: &[u8]) -> std::io::Result<()> {
+    tisty_core::store::write_atomic(at, said).map_err(std::io::Error::other)
 }
 
 /// Closing the dialog without installing lets go of what it judged.
@@ -1095,6 +1115,8 @@ fn record_of(cache: &Path, id: &str) -> Answer<Installed> {
 pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io::Result<()> {
     let cache = &paths.plugins();
     crate::plugin_secrets::forget(&paths.private(), &record.id)?;
+    // Another plugin installed under its id would find what the person approved for this one.
+    tisty_core::api::programs::scripts::forget_all(cache, &record.id)?;
     crate::plugin_own::forget(&paths.private(), &record.id)?;
     crate::plugin_sites::forget(&paths.private(), &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
@@ -1110,6 +1132,10 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     crate::plugin_agents::hooks::disown(&record.id);
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_next::history::left(paths, &record.id);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::aside::disown(&record.id);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_bridge::net::forget(&record.id);
     // An official the installer carries would come back at the next start unless its removal is kept.
     if tisty_plugin::reserved(&record.id) {
         crate::plugin_bundled::mark_removed(cache, &record.id)?;
@@ -1124,41 +1150,6 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     let _ = crate::plugin_health::unmarked(cache, &record.id);
     let _ = std::fs::remove_dir_all(cache.join(PACKAGES).join(&record.id));
     let _ = backing::keep(cache, &record.id, None);
-    Ok(())
-}
-
-#[tauri::command]
-pub fn plugin_remove(
-    id: String,
-    everywhere: Option<bool>,
-    app: tauri::AppHandle,
-    window: tauri::WebviewWindow,
-    session: tauri::State<'_, Mutex<Session>>,
-    approved: tauri::State<'_, crate::plugin_bridge::Approved>,
-) -> Answer<()> {
-    use tauri::Manager;
-    plugin_setup::main_or_its_own(&window, &id)?;
-    let paths = held(&session).paths.clone();
-    let record = record_of(&paths.plugins(), &id)?;
-    // Still open in a frame, it could write its store again after the removal emptied it.
-    approved.close(&record.id);
-    if let Some(live) = app.try_state::<crate::plugin_frame::Live>() {
-        live.close(&record.id);
-    }
-    // First, so one that cannot be told to the other computers changes nothing here.
-    #[cfg(tisty_flag = "plugin_api_next")]
-    if everywhere == Some(true) {
-        // What another computer left meanwhile goes too.
-        crate::session::caught_up(&session)?;
-        kept::let_go(&mut held(&session), crate::plugin_synced::whose(&record))?;
-    }
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    let _ = everywhere;
-    #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_next::clock::forget(&app, &record.id).map_err(|_| Refusal::of("unwritable"))?;
-    removed(&paths, &record).map_err(|_| Refusal::of("unwritable"))?;
-    plugin_setup::tell(&app, window.label(), Changed::of(&id));
-    plugin_setup::closed(&app, &id);
     Ok(())
 }
 
@@ -1372,7 +1363,7 @@ fn recorded(cache: &Path, record: Installed) -> Answer<Installed> {
     let unwritable = || Refusal::of("unwritable");
     let said = serde_json::to_vec_pretty(&record).map_err(|_| unwritable())?;
     let at = records_at(cache).join(format!("{}.json", record.id));
-    given::beside(cache, &record, || std::fs::write(at, said)).map_err(|_| unwritable())?;
+    given::beside(cache, &record, || in_one(&at, &said)).map_err(|_| unwritable())?;
     Ok(record)
 }
 

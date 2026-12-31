@@ -9,7 +9,7 @@ import {
   pluginProcessYes,
 } from "../api/plugins";
 import { askPerson, oneAtATime, type ProcessAsked } from "./asking";
-import type { Methods, Waiting } from "./bridge";
+import { BridgeRefusal, type Methods, type Waiting } from "./bridge";
 import { type Hand, handless } from "./gesture";
 import { called, refused } from "./methods";
 import { saidEnough, saidNo, saidNoTo, saidYes } from "./noes";
@@ -26,14 +26,19 @@ const DECLINED = {
 } as const;
 
 type Shown = Omit<ProcessAsked, "kind" | "plugin" | "hook">;
-type Looked<T> = { readonly ticket: string; readonly print: string } & T;
+type Looked<T> = {
+  readonly ticket: string;
+  readonly print: string;
+  /** Of a plugin that talked with an agent: the window of what leaves asks, once told to start. */
+  readonly askedApart?: true;
+} & T;
 
 // How a method shows what runs, starts it at the yes and tells its end.
 interface Kind<T extends Shown, R extends ProcessRan, E> {
   readonly method: string;
   readonly declined: E;
   asked(shown: T): Shown & Pick<ProcessAsked, "hook">;
-  yes(plugin: string, ticket: string, call: string): Promise<R>;
+  yes(plugin: string, ticket: string, call: string, apart: boolean): Promise<R>;
   ended(ran: R): E;
 }
 
@@ -41,7 +46,7 @@ const SCRIPT: Kind<Shown, ProcessRan, ProcessEnded> = {
   method: RUN_METHOD,
   declined: DECLINED,
   asked: (shown) => shown,
-  yes: (plugin, ticket, call) => pluginProcessYes(plugin, ticket, call),
+  yes: (...said) => pluginProcessYes(...said),
   ended: (ran) => ({ answer: "done", ...ran }),
 };
 
@@ -49,7 +54,7 @@ const HOOK: Kind<Shown & { readonly distro: string | null }, HookRan, HookTried>
   method: TRY_METHOD,
   declined: { ...DECLINED, needs: null },
   asked: ({ distro, ...shown }) => ({ ...shown, hook: { distro } }),
-  yes: (plugin, ticket, call) => pluginAgentsTry(plugin, ticket, call),
+  yes: (...said) => pluginAgentsTry(...said),
   ended: (ran) => ({ answer: "done", ...ran }),
 };
 
@@ -79,7 +84,7 @@ async function askedToRun<T extends Shown, R extends ProcessRan, E>(
   if (!claim) throw handless();
   if (saidEnough(plugin)) return kind.declined;
   const looked = (await called(plugin.id, kind.method, args, signal)) as Looked<T>;
-  const { ticket, print, ...shown } = looked;
+  const { ticket, print, askedApart, ...shown } = looked;
   if (saidNoTo(plugin, print)) return kind.declined;
   // A command may have ended while Rust looked, or the gesture gone to another call.
   if (!claim()) throw handless();
@@ -89,7 +94,7 @@ async function askedToRun<T extends Shown, R extends ProcessRan, E>(
     plugin: plugin.name,
     from: plugin,
   } as const;
-  const yes = await waiting(askPerson(question, async () => undefined, signal));
+  const yes = askedApart || (await waiting(askPerson(question, async () => undefined, signal)));
   if (!yes) {
     if (!signal?.aborted) {
       saidNo(plugin, print);
@@ -97,9 +102,16 @@ async function askedToRun<T extends Shown, R extends ProcessRan, E>(
     }
     return kind.declined;
   }
-  saidYes(plugin);
-  const start = (call: string) => kind.yes(plugin.id, ticket, call);
-  const ended = await waiting(ran(plugin.id, start, signal));
+  if (!askedApart) saidYes(plugin);
+  const start = (call: string) => kind.yes(plugin.id, ticket, call, askedApart === true);
+  let ended: R;
+  try {
+    ended = await waiting(ran(plugin.id, start, signal));
+  } catch (error) {
+    if (!(error instanceof BridgeRefusal && error.code === "declined")) throw error;
+    hand.refused();
+    return kind.declined;
+  }
   // The plugin hears of the yes only now, so its room for one more question starts here, and one cut short leaves none.
   if (ended.code !== null) hand.agreed();
   return kind.ended(ended);
