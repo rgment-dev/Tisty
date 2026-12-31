@@ -1,6 +1,8 @@
 use std::cell::Cell;
 
 use serde_json::{Value, json};
+use tisty_plugin::accounts::SIGN_IN;
+use tisty_plugin::bridge::Method;
 
 use super::*;
 
@@ -35,7 +37,9 @@ fn holding() -> Installed {
 
 fn wanted(record: &Installed, at: &str) -> Result<Wanted, Fault> {
     let asked = json!({ "signInAt": at, "client": "files", "scopes": ["read"] });
-    Wanted::of(record, serde_json::from_value(asked).unwrap())
+    let call = Method::named("network.signIn").unwrap();
+    let pass = crate::plugins::door::pass::let_in(record.clone(), call)?;
+    Wanted::of(&pass, serde_json::from_value(asked).unwrap())
 }
 
 #[test]
@@ -56,9 +60,12 @@ fn the_call_only_chooses_among_what_the_person_gave() {
             "{at}"
         );
     }
-    let off = record(json!([SERVICE]), Value::Null);
-    let said = wanted(&off, "https://www.example.com/authorize").unwrap_err();
-    assert_eq!(said.why, Refused::Denied);
+    let other = "https://elsewhere.com/authorize https://api.elsewhere.com/token api.elsewhere.com";
+    for granted in [Value::Null, json!([other])] {
+        let off = record(json!([SERVICE, other]), granted);
+        let said = wanted(&off, "https://www.example.com/authorize").unwrap_err();
+        assert_eq!(said.why, Refused::Denied);
+    }
 }
 
 #[test]

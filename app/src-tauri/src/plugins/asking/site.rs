@@ -17,7 +17,7 @@ use ulid::Ulid;
 use url::{Host, Url};
 
 use crate::afar::home::{self, Found, Greeted, Look, Side};
-use crate::plugin_letting::Letting;
+use crate::plugins::Pass;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::given_sites::{Given, changed, given, is_tistys, keep, site_of};
 use crate::{Answer, Refusal, Session, held};
@@ -113,15 +113,15 @@ fn told(address: &Url, local: bool) -> SiteGiven {
     }
 }
 
-pub fn ask(
+pub(crate) fn ask(
     app: &tauri::AppHandle,
     window: &str,
-    record: &Installed,
+    pass: &Pass,
     asked: NetworkAskSite,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Shown, Fault> {
     // One that may send nothing is told so, and nobody is asked for a site it could not use.
-    let asks = Letting::of(app, record, stopped)?.asks();
+    let asks = pass.way_out(app, stopped)?.asks();
     let private = held(&app.state::<Mutex<Session>>()).paths.private();
     let proposed = asked
         .address
@@ -131,7 +131,7 @@ pub fn ask(
     let had = proposed
         .as_ref()
         .filter(|_| !asks)
-        .and_then(|at| had(&private, record, at, stopped));
+        .and_then(|at| had(&private, pass, at, stopped));
     let ticket = Ulid::generate().to_string();
     let shown = Shown {
         sheet: ticket.clone(),
@@ -143,24 +143,19 @@ pub fn ask(
     if shown.had.is_none() {
         let sheet = Sheet {
             ticket,
-            print: record.print.clone(),
+            print: pass.print().to_owned(),
             window: window.to_owned(),
             looked: None,
         };
-        locked(&app.state::<Giving>().0).insert(record.id.clone(), sheet);
+        locked(&app.state::<Giving>().0).insert(pass.id().to_owned(), sheet);
     }
     Ok(shown)
 }
 
 /// The site it has already. Looking it up lets its name out, so never for a plugin that may say what an agent told it.
-fn had(
-    private: &Path,
-    record: &Installed,
-    at: &Url,
-    stopped: &dyn Fn() -> bool,
-) -> Option<SiteGiven> {
-    let one = given(private, &record.id, at)?;
-    let has = holds(record, permission(one.local)) && stands(at, &one, stopped);
+fn had(private: &Path, pass: &Pass, at: &Url, stopped: &dyn Fn() -> bool) -> Option<SiteGiven> {
+    let one = given(private, pass.id(), at)?;
+    let has = pass.holds(permission(one.local)) && stands(at, &one, stopped);
     has.then(|| told(at, one.local))
 }
 

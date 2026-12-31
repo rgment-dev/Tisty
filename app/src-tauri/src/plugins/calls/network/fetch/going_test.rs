@@ -1,13 +1,22 @@
 use std::cell::RefCell;
 
 use serde_json::json;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::record::Installed;
 
-use super::super::tests::holding;
+use super::super::tests::{asked, holding};
 use super::*;
 use crate::plugin_letting::{NO, allowed};
 use crate::plugin_sends::{Answered, Door, Heard, Who};
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::door::pass::testing::pass;
 
 const AT: &str = "https://api.example.com/v1?q=hola";
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn more(record: &Installed, args: &Value, after: &str, paths: &Paths) -> Result<Fetched, Fault> {
+    super::more(&pass(record, "network.fetch"), args, after, paths)
+}
 
 fn asked_of(said: Value) -> Asked {
     asked(&holding(&["api.example.com", "cdn.example.com"]), &said).unwrap_or_else(|_| panic!())
@@ -109,7 +118,7 @@ fn the_user_that_goes_with_a_key_is_shown_as_it_is_written() {
     let mut asked = post();
     let said = |how| {
         Some(Sends {
-            record: Box::new(holding(&["api.example.com"])),
+            package: Package::of(&holding(&["api.example.com"])),
             setting: "token".to_owned(),
             header: AUTHORIZATION,
             how,
@@ -229,7 +238,7 @@ fn it_is_sent_on_only_where_it_may_go() {
 fn one_with_a_secret_is_never_sent_on_to_another_host() {
     let mut asked = post();
     asked.secret = Some(Sends {
-        record: Box::new(holding(&["api.example.com"])),
+        package: Package::of(&holding(&["api.example.com"])),
         setting: "token".to_owned(),
         header: AUTHORIZATION,
         how: How::Bearer,
@@ -916,7 +925,7 @@ mod with_a_secret {
         asked.url = url;
         asked.headers.clear();
         asked.secret = Some(Sends {
-            record: Box::new(holding(&["api.example.com"])),
+            package: Package::of(&holding(&["api.example.com"])),
             setting: "token".to_owned(),
             header: AUTHORIZATION,
             how: How::Bearer,

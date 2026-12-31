@@ -13,7 +13,7 @@ use crate::plugin_sends::{self, Answered, Door, Heard, Leaves, Yes};
 use crate::plugins::kept::approved::Approved;
 use crate::{Session, held};
 
-const CONFIRMED: &str = "sends.confirmed";
+pub const CONFIRMED: &str = "sends.confirmed";
 
 #[cfg(tisty_flag = "plugin_api_next")]
 pub const NO: Refused = Refused::Declined;

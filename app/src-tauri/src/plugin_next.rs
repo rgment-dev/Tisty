@@ -111,6 +111,7 @@ type AnswersWithAPass = fn(&Called<'_>) -> Result<Value, Fault>;
 fn passed(name: &str) -> Option<AnswersWithAPass> {
     Some(match name.split_once('.')?.0 {
         "clock" => clock::answer,
+        "network" => network::answer,
         _ => return None,
     })
 }
@@ -122,7 +123,6 @@ fn answers(name: &str) -> Option<Answers> {
         "docs.removeEntries" => filing::answer,
         "tasks.update" | "tasks.close" => tending::answer,
         "files.setAside" | "files.putBack" | "files.listAside" => aside::answer,
-        "network.askSite" | "network.signIn" => network::answer,
         "processes.keep" | "processes.list" | "processes.drop" => scripts::answer,
         _ => match name.split_once('.')?.0 {
             "activity" => activity::answer,

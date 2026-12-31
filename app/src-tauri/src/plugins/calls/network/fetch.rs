@@ -12,7 +12,6 @@ use reqwest::header::CONTENT_TYPE;
 use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderName, HeaderValue, LOCATION};
 use serde_json::Value;
 use tisty_core::Paths;
-use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::computer::{
     Fetched, LONGEST_SENT, MOST_HEADERS, NetworkFetch, SecretSent, Verb,
 };
@@ -20,20 +19,20 @@ use tisty_plugin::calls::docs::cut;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::network::{AnswerForm, LONGEST_FETCHED, LONGEST_WAIT_SECONDS};
 use tisty_plugin::calls::{Cause, Fault, Reason, read};
-use tisty_plugin::record::Installed;
 use tisty_plugin::settings::{Kind, PERMISSION, Setting};
-use tisty_plugin::share;
 use zeroize::Zeroizing;
 
 use crate::afar::{self, Ended, GLANCE};
-use crate::plugin_bridge::{LONGEST_BODY, Refused, admitted, lacks};
+use crate::plugin_bridge::{LONGEST_BODY, Refused, lacks};
 use crate::plugin_sends::{Item, What};
+use crate::plugins::Pass;
+use crate::plugins::kept::approved::Package;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::parts;
 use crate::plugins::kept::secrets::{LONGEST_HIDDEN, SHORTEST_HIDDEN};
 
 mod going;
-pub use going::call;
+pub(crate) use going::call;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod account;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -147,7 +146,7 @@ impl Load {
 
 #[derive(Debug, Clone)]
 pub struct Sends {
-    record: Box<Installed>,
+    package: Package,
     setting: String,
     header: HeaderName,
     how: How,
@@ -274,9 +273,9 @@ pub fn within(hosts: &[String], url: &Url) -> bool {
 }
 
 // Without settings.own the person no longer sees what they saved, so nothing of it is sent either.
-fn sends(record: &Installed, said: SecretSent, beside: &HeaderMap) -> Result<Sends, Fault> {
-    if !holds(record, PERMISSION) {
-        return Err(lacks::of(record, PERMISSION).into());
+fn sends(pass: &Pass, said: SecretSent, beside: &HeaderMap) -> Result<Sends, Fault> {
+    if !pass.holds(PERMISSION) {
+        return Err(pass.lacks(PERMISSION).into());
     }
     let wrong = || Fault::invalid("secret");
     let (setting, header, how) = match said {
@@ -302,7 +301,7 @@ fn sends(record: &Installed, said: SecretSent, beside: &HeaderMap) -> Result<Sen
         return Err(Fault::invalid("headers"));
     }
     Ok(Sends {
-        record: Box::new(record.clone()),
+        package: pass.package(),
         setting: setting.into_string(),
         header,
         how,
@@ -320,9 +319,8 @@ fn keyed(asked: &Asked, paths: Option<&Paths>) -> Result<Option<Key>, Fault> {
         return Ok(None);
     };
     let paths = paths.ok_or(Refused::Failed)?;
-    let manifest =
-        crate::plugins::kept::approved::approved_manifest(&paths.plugins(), &sends.record)
-            .ok_or(Refused::Failed)?;
+    let manifest = sends.package.manifest(&paths.plugins());
+    let manifest = manifest.ok_or(Refused::Failed)?;
     key_of(
         asked,
         sends,
@@ -431,31 +429,34 @@ fn later(said: &NetworkFetch) -> Option<&'static str> {
     all.iter().find(|(_, said)| *said).map(|(name, _)| *name)
 }
 
-pub fn asked(record: &Installed, args: &Value) -> Result<Asked, Fault> {
-    admitted(record, Method::NetworkFetch)?;
+pub(crate) fn asked(pass: &Pass, args: &Value) -> Result<Asked, Fault> {
     let said: NetworkFetch = read(args)?;
     #[cfg(tisty_flag = "plugin_api_next")]
-    if !record.speaks_next()
+    if !pass.speaks_next()
         && let Some(later) = later(&said)
     {
         return Err(Fault::invalid(later));
     }
     let mut url = Url::parse(said.url.as_str()).map_err(|_| Fault::invalid("url"))?;
-    let hosts = share::hosts(record);
     #[cfg(tisty_flag = "plugin_api_next")]
     let account = said.account.0.map(|name| account::Named {
         name: name.into_string(),
-        given: tisty_plugin::accounts::given(record),
+        given: pass.services(),
     });
     // An account opens the hosts of the accounts, and nothing else does with one.
     #[cfg(tisty_flag = "plugin_api_next")]
     let hosts = match &account {
-        Some(account) => account.hosts(record)?,
-        None => hosts,
+        Some(account) => account.hosts(pass)?,
+        None => pass.sites(),
     };
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    let hosts = pass.sites();
     let listed = within(&hosts, &url);
     #[cfg(tisty_flag = "plugin_api_next")]
-    let given = given::may(record).filter(|_| !listed && account.is_none());
+    let given = match listed || account.is_some() {
+        true => None,
+        false => given::may(pass),
+    };
     #[cfg(tisty_flag = "plugin_api_next")]
     let listed = listed || given.is_some();
     if !listed {
@@ -507,10 +508,10 @@ pub fn asked(record: &Installed, args: &Value) -> Result<Asked, Fault> {
     let secret = said
         .secret
         .0
-        .map(|one| sends(record, one, &headers))
+        .map(|one| sends(pass, one, &headers))
         .transpose()?;
     Ok(Asked {
-        plugin: record.id.clone(),
+        plugin: pass.id().to_owned(),
         verb: verb(does),
         url,
         headers,

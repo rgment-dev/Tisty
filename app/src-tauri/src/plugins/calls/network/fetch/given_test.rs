@@ -6,10 +6,13 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use serde_json::{Value, json};
 use tisty_carrier::loopback::Loopback;
+use tisty_plugin::bridge::holds;
+use tisty_plugin::record::Installed;
 
-use super::super::tests::{dripping, serving};
+use super::super::tests::{asked, dripping, serving};
 use super::*;
 use crate::afar::tests::{NAMES_ONE_ABOVE, greeting_with};
+use crate::plugins::door::pass::testing::pass;
 
 const FINE: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nfine";
 
@@ -306,7 +309,7 @@ fn a_plugin_with_only_listed_hosts_is_asked_about_no_given_site() {
         "1.0.0",
         &[("network.fetch", json!({"hosts": ["api.example.com"]}))],
     );
-    assert_eq!(may(&record), None);
+    assert_eq!(may(&pass(&record, "network.fetch")), None);
     let listed = asked(&record, &json!({"url": "https://api.example.com/v1"})).unwrap();
     assert_eq!(listed.given, None);
     let other = asked(&record, &json!({"url": "http://127.0.0.1:8123/"}));

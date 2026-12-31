@@ -23,9 +23,9 @@ pub struct Named {
 
 impl Named {
     /// The hosts any of its accounts may go to. Which ones that account has is looked at once it is found.
-    pub fn hosts(&self, record: &Installed) -> Result<Vec<String>, Fault> {
-        if !tisty_plugin::bridge::holds(record, SIGN_IN) {
-            return Err(lacks::of(record, SIGN_IN).into());
+    pub(crate) fn hosts(&self, pass: &Pass) -> Result<Vec<String>, Fault> {
+        if !pass.holds(SIGN_IN) {
+            return Err(pass.lacks(SIGN_IN).into());
         }
         let all = self.given.iter().flat_map(|one| one.hosts.iter().cloned());
         Ok(all.collect())

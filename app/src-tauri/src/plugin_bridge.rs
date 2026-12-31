@@ -579,9 +579,7 @@ pub(crate) fn answered(
     };
     #[cfg(tisty_flag = "plugin_api_next")]
     if let Method::Next(door) = method {
-        if door.exit.goes_beyond() {
-            plugin_letting::next_allowed(&session, pass.whole(), door.exit).map_err(ended)?;
-        }
+        pass.may_go(&session, door.exit).map_err(ended)?;
         let called = crate::plugin_next::Called {
             app,
             label,
@@ -600,8 +598,11 @@ pub(crate) fn answered(
     let apart = plugin_letting::asked_apart(&session, record, method);
     let apart = apart.map_err(|why| ended(why.into()))?;
     if method == Method::NetworkFetch {
-        return crate::plugins::calls::network::fetch::call(app, label, record, args, &stopped)
-            .map_err(ended);
+        let said = crate::plugins::calls::network::fetch::call(app, label, pass, args, &stopped)
+            .map_err(ended)?;
+        #[cfg(tisty_flag = "plugin_api_next")]
+        let said = promised::to(record, method, said);
+        return Ok(said);
     }
     if notices::answers(method) {
         return notices::call(app, record, args, &stopped).map_err(ended);

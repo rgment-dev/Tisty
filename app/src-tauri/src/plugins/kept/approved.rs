@@ -11,6 +11,20 @@ pub fn approved_manifest(cache: &Path, record: &Installed) -> Option<Manifest> {
     approved::package(cache, record).map(|(manifest, _)| manifest)
 }
 
+/// The package a call was let in with, for who reads its manifest once the call is under way.
+#[derive(Debug, Clone)]
+pub struct Package(Box<Installed>);
+
+impl Package {
+    pub fn of(record: &Installed) -> Self {
+        Self(Box::new(record.clone()))
+    }
+
+    pub fn manifest(&self, cache: &Path) -> Option<Manifest> {
+        approved_manifest(cache, &self.0)
+    }
+}
+
 #[derive(Default)]
 pub struct Approved {
     open: RwLock<HashMap<String, Installed>>,
