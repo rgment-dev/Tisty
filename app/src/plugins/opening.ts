@@ -44,7 +44,11 @@ export function setOpener(next: Finder | null) {
   finder = next;
 }
 
-type SectionOpener = (section: SettingsSection) => void;
+// Never one that holds a key, who may write or what a plugin is let do.
+const LATER_SECTIONS = ["window", "notices", "writing", "storage"] as const;
+export type Section = SettingsSection | (typeof LATER_SECTIONS)[number];
+
+type SectionOpener = (section: Section) => void;
 
 let sectionOpener: SectionOpener | null = null;
 
@@ -60,7 +64,7 @@ export function setViewOpener(next: ViewOpener | null) {
   viewOpener = next;
 }
 
-const SECTIONS: readonly SettingsSection[] = ["agents"];
+const SECTIONS: readonly Section[] = ["agents", ...(PLUGIN_API_NEXT ? LATER_SECTIONS : [])];
 
 const THINGS = ["task", "doc", "tag", "file", "history"] as const;
 
@@ -78,7 +82,7 @@ const isId = (said: unknown): said is string =>
 
 type Asked =
   | Thing
-  | { readonly kind: "settings"; readonly section?: SettingsSection }
+  | { readonly kind: "settings"; readonly section?: Section }
   | { readonly kind: "page"; readonly id?: string }
   | { readonly kind: "view"; readonly id: string; readonly beside: boolean };
 
@@ -156,29 +160,47 @@ const reached = (plugin: string, [method, id]: Found["read"]): Promise<boolean> 
 const BUSY_TRIES = 30;
 const BUSY_WAIT_MS = 200;
 
-async function surelyReadable(plugin: string, [method, id]: Found["read"]): Promise<boolean> {
+// What it reads is given back, or nothing when it may not read it.
+async function surelyRead(plugin: string, method: string, args: object): Promise<unknown> {
   for (let left = BUSY_TRIES; left > 0; left -= 1) {
-    const why = await pluginCall(plugin, method, { id }).then(
-      () => null,
-      (error: unknown) => refusalOf(error).code,
+    const read = await pluginCall(plugin, method, args).then(
+      (said) => ({ said, busy: false }),
+      (error: unknown) => ({ said: undefined, busy: refusalOf(error).code === "busy" }),
     );
-    if (why !== "busy") return why === null;
+    if (!read.busy) return read.said;
     await new Promise((done) => setTimeout(done, BUSY_WAIT_MS));
   }
   throw new BridgeRefusal("busy");
 }
 
+const surelyReadable = async (plugin: string, [method, id]: Found["read"]): Promise<boolean> =>
+  (await surelyRead(plugin, method, { id })) !== undefined;
+
+type FolderUnder = TistyMethods["docs.listFolders"]["value"]["items"][number];
+
+// The plugin's own list of folders, so it is told nothing of one that it could not ask for itself.
+async function folderUnder(plugin: string, id: string): Promise<FolderUnder | undefined> {
+  const all = await surelyRead(plugin, "docs.listFolders", {}).catch(() => undefined);
+  const { items = [] } = (all ?? {}) as Partial<TistyMethods["docs.listFolders"]["value"]>;
+  return items.find((one) => one.id === id);
+}
+
 export async function withinReach(plugin: string, asked: CommandRunArgs): Promise<CommandRunArgs> {
   const { command, doc, task, folder, list, view, choice, agent } = asked;
   const [seenDoc, seenTask, seenFolder, seenList] = await Promise.all([
-    doc !== undefined && surelyReadable(plugin, ["docs.get", doc]),
+    doc !== undefined && surelyRead(plugin, "docs.get", { id: doc }),
     task !== undefined && surelyReadable(plugin, ["tasks.get", task]),
     folder !== undefined && sees(plugin, "folder", folder),
     list !== undefined && sees(plugin, "list", list),
   ]);
+  const holding = (seenDoc || {}) as Partial<TistyMethods["docs.get"]["value"]>;
+  const over = seenFolder ? folder : holding.folder;
+  const next = PLUGIN_API_NEXT && speaksNext(plugin);
+  const under = next && over ? await folderUnder(plugin, over) : undefined;
   return {
     command,
-    ...(seenDoc && { doc }),
+    ...(under && { under }),
+    ...(seenDoc ? { doc } : {}),
     ...(seenTask && { task }),
     ...(seenFolder && { folder }),
     ...(seenList && { list }),
@@ -205,6 +227,9 @@ export function wentBy(methods: Record<string, Method>): ReadonlySet<string> {
   };
   return went;
 }
+
+const speaksNext = (plugin: string): boolean =>
+  openPlugins().find((one) => one.id === plugin)?.speaksNext ?? false;
 
 async function showsView(
   plugin: string,
@@ -236,6 +261,8 @@ export function opens(
         const asked = askedOf(args);
         if (!asked) throw new BridgeRefusal("invalid");
         if (asked.kind === "settings") {
+          if (asked.section !== undefined && asked.section !== "agents" && !speaksNext(plugin))
+            throw new BridgeRefusal("invalid");
           const pressed = allowed() && (await hand.claim())?.() && allowed();
           if (pressed && asked.section) sectionOpener?.(asked.section);
           else if (pressed) await pluginConfigure(plugin).catch(() => undefined);

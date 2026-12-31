@@ -400,6 +400,25 @@ pub fn holds_a_key(target: &str) -> bool {
     cut || !crate::secrets_out::all_cut(&bare).dropped.is_empty()
 }
 
+/// Whether where it leads may be told outside Tisty: a page of the web with no key in it, a whole commit or a branch.
+/// Judged again on the way out, as what another version or computer wrote was never held to it.
+pub fn lets_out(one: &Reference) -> bool {
+    match (&one.target, &one.commit, &one.branch) {
+        (Some(target), ..) => record_link::keepable(target) && !holds_a_key(target),
+        (None, Some(commit), _) => record_link::is_full_commit(commit),
+        (None, None, Some(branch)) => {
+            crate::referring::branch_named(branch).as_ref() == Some(branch) && !holds_a_key(branch)
+        }
+        (None, None, None) => true,
+    }
+}
+
+/// The repository it says, only as the web names one and never as a folder.
+pub fn repo_out(one: &Reference) -> Option<String> {
+    let said = one.repo.as_deref()?;
+    record_link::repo_named(said).filter(|repo| !repo.starts_with('.') && !holds_a_key(repo))
+}
+
 /// Where a reference leads, one text for every way of saying it.
 pub(crate) fn place_of(state: &State, one: &Reference) -> String {
     if let Some(target) = &one.target {

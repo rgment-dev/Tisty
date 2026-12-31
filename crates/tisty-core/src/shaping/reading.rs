@@ -250,7 +250,7 @@ impl Reading {
     }
 }
 
-fn opened(root: &Path, at: &Path) -> Result<(BufReader<File>, Metadata), Why> {
+pub(super) fn opened(root: &Path, at: &Path) -> Result<(BufReader<File>, Metadata), Why> {
     if !root.is_dir() {
         return Err(Why::NoPlace);
     }
@@ -276,7 +276,7 @@ fn opened(root: &Path, at: &Path) -> Result<(BufReader<File>, Metadata), Why> {
     Ok((BufReader::new(file), told))
 }
 
-fn stamp_of(told: &Metadata) -> Option<(u64, i64)> {
+pub(super) fn stamp_of(told: &Metadata) -> Option<(u64, i64)> {
     let when = told.modified().ok()?;
     let when = when.duration_since(UNIX_EPOCH).ok()?;
     Some((told.len(), when.as_nanos() as i64))

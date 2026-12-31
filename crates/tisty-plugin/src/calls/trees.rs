@@ -572,6 +572,32 @@ mod told {
     use crate::calls::contract::{Described, Example, Text, Who};
 
     #[cfg(not(tisty_flag = "plugin_api_next"))]
+    const SUMMARY: &str = "Says which rows a folder of Tisty's own shows in the sidebar.";
+    #[cfg(tisty_flag = "plugin_api_next")]
+    const SUMMARY: &str = "Says which rows a folder shows in the sidebar: one of Tisty's own, or one the person has the plugin show.";
+
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    fn given() -> Vec<Example<()>> {
+        Vec::new()
+    }
+
+    #[cfg(tisty_flag = "plugin_api_next")]
+    fn given() -> Vec<Example<()>> {
+        vec![Example {
+            name: "An invoice under the name of its client, in a folder the person has the plugin show",
+            args: json!({
+                "tree": "clients",
+                "folder": "01JH2Z8Q4W3N7RV5KX0M9TCDEF",
+                "rows": [{
+                    "kind": "group", "name": "Acme",
+                    "rows": [{ "kind": "doc", "id": "2026-01-03-invoice.md" }]
+                }]
+            }),
+            value: (),
+        }]
+    }
+
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
     const NOWHERE: &str = "The manifest declares no such tree.";
     #[cfg(tisty_flag = "plugin_api_next")]
     const NOWHERE: &str = "The manifest declares no such tree, or the folder is not one the person has the plugin show and it may read.";
@@ -674,7 +700,7 @@ mod told {
     impl Described for TreeShow {
         const MAY: &'static [&'static str] = &["ui.commands"];
         const TEXT: Text = Text {
-            summary: "Says which rows a folder of Tisty's own shows in the sidebar.",
+            summary: SUMMARY,
             description: SHOWS,
             who: Who::Tisty,
             since: "1.0",
@@ -702,7 +728,9 @@ mod told {
         };
 
         fn examples() -> Vec<Example<()>> {
-            shown()
+            let mut all = given();
+            all.extend(shown());
+            all
         }
     }
 }

@@ -18,6 +18,8 @@ use tisty_plugin::record::Installed;
 
 use super::cards::page_reached;
 use super::{DocCard, Refused, TaskCard, doc_card, doc_reached, json, task_card, task_reached};
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugin_next::selected_tasks::Wanted;
 
 // Enough to search as someone types, far too few to learn anything by timing one call after another.
 const MOST_AT_A_TIME: usize = 20;
@@ -66,13 +68,24 @@ pub fn asked(
     args: &Value,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Asked, Fault> {
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let mut wanted = Wanted::default();
     let (query, limit) = match method {
         Method::DocsSearch => {
             let DocsSearch { query, limit, .. } = read(args)?;
             (query, limit)
         }
         _ => {
-            let TasksSearch { query, limit } = read(args)?;
+            let TasksSearch {
+                query,
+                limit,
+                #[cfg(tisty_flag = "plugin_api_next")]
+                every,
+            } = read(args)?;
+            #[cfg(tisty_flag = "plugin_api_next")]
+            if let Some(every) = every.0 {
+                wanted = Wanted::of(*every, "every")?;
+            }
             (query, limit)
         }
     };
@@ -83,7 +96,11 @@ pub fn asked(
             (readable, cards)
         }
         _ => {
-            let readable = readable_tasks(state, record, stopped);
+            #[cfg(not(tisty_flag = "plugin_api_next"))]
+            let meets = |_: &Task| true;
+            #[cfg(tisty_flag = "plugin_api_next")]
+            let meets = |task: &Task| wanted.holds(state, record, task);
+            let readable = readable_tasks(state, record, &meets, stopped);
             let whole = readable.tasks.keys().filter_map(|id| state.tasks.get(id));
             let cards = whole
                 .map(|task| (task.id, task_card(state, record, task)))
@@ -147,13 +164,18 @@ fn readable_docs(state: &State, record: &Installed, stopped: &dyn Fn() -> bool) 
     readable
 }
 
-fn readable_tasks(state: &State, record: &Installed, stopped: &dyn Fn() -> bool) -> State {
+fn readable_tasks(
+    state: &State,
+    record: &Installed,
+    meets: &dyn Fn(&Task) -> bool,
+    stopped: &dyn Fn() -> bool,
+) -> State {
     let mut readable = State::default();
     readable.tasks = state
         .tasks
         .values()
         .take_while(|_| !stopped())
-        .filter(|task| !task.folded() && task_reached(record, task))
+        .filter(|task| !task.folded() && task_reached(record, task) && meets(task))
         .map(|task| (task.id, as_told(task)))
         .collect();
     // The same page `tasks.get` gives: the first the task has, and none at all when the plugin does not read that one.

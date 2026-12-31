@@ -1106,7 +1106,7 @@ pub(super) fn brief(task: &Task, state: &State, today: jiff::civil::Date) -> Val
         json!(
             task.created_via
                 .as_deref()
-                .filter(|_| by_agent)
+                .filter(|via| by_agent || agent::from_a_plugin(via))
                 .map(agent::client_named)
         ),
     );

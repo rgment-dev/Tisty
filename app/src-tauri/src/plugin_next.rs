@@ -26,10 +26,12 @@ pub mod live;
 pub mod mirror;
 mod network;
 pub(crate) mod noticed;
+pub mod one_permission;
 pub mod reviews;
 pub mod running;
 pub mod scripts;
 pub mod selected;
+pub mod selected_tasks;
 pub mod store;
 #[cfg(tisty_flag = "plugin_talks")]
 pub mod talks;
@@ -56,6 +58,8 @@ pub struct Asked<'a> {
     pub pressed: bool,
     /// Whether it is to end: the plugin gave it up, or the person took something back. Whoever waits or writes asks it right before.
     pub stopped: &'a dyn Fn() -> bool,
+    /// Said with `true` when it begins to wait on the person, and with `false` once it no longer does.
+    pub asking: &'a dyn Fn(bool),
 }
 
 // What it could not read by itself is not there for it, and a folder the person narrowed its reading to holds here too.

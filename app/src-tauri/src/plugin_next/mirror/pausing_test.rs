@@ -182,3 +182,64 @@ fn no_plugin_pauses_what_another_one_set() {
     );
     assert!(!stands_still(&room, &record));
 }
+
+#[test]
+fn the_menu_of_a_place_names_it_and_turns_all_that_goes_there() {
+    let (room, record, _) = set();
+    assert_eq!(
+        going(&room.session, &record, "notes"),
+        None,
+        "nobody chose where it is yet"
+    );
+    room.gives("notes", &room.folder("notes"), &["out"]);
+    let told = |paused| {
+        let one = going(&room.session, &record, "notes").unwrap();
+        assert_eq!((one.title.as_str(), one.paused), ("Notes", paused));
+    };
+    told(false);
+    turned(&room.session, &record, "notes", true).unwrap();
+    told(true);
+    let on = json!({ "place": "notes", "paused": false });
+    assert_eq!(
+        says(&room, &record, Who::Plugin, on),
+        Ok(Outcome::Waiting),
+        "the plugin does not take back what the person said there"
+    );
+    turned(&room.session, &record, "notes", false).unwrap();
+    told(false);
+
+    assert_eq!(going(&room.session, &record, "photos"), None);
+    let why = |place| {
+        turned(&room.session, &record, place, true)
+            .unwrap_err()
+            .code
+    };
+    assert_eq!(why("photos"), "gone");
+}
+
+#[test]
+fn a_place_held_by_a_wider_pause_says_so_instead_of_seeming_to_go_on() {
+    for who in [Who::Plugin, Who::Person] {
+        let (room, record, _) = set();
+        let wide = json!({ "mirror": "notes", "paused": true });
+        says(&room, &record, who, wide).unwrap();
+        let why = turned(&room.session, &record, "notes", false).unwrap_err();
+        assert_eq!(why.code, "pluginPlaceHeld");
+        assert!(stands_still(&room, &record));
+    }
+}
+
+#[test]
+fn the_person_takes_back_their_own_pause_though_the_plugin_holds_more() {
+    let (room, record, _) = set();
+    let wide = |paused: bool| json!({ "mirror": "notes", "paused": paused });
+    says(&room, &record, Who::Plugin, wide(true)).unwrap();
+    turned(&room.session, &record, "notes", true).unwrap();
+    turned(&room.session, &record, "notes", false).unwrap_err();
+
+    assert_eq!(
+        says(&room, &record, Who::Plugin, wide(false)),
+        Ok(Outcome::Done)
+    );
+    assert!(!stands_still(&room, &record), "nothing of theirs is left");
+}

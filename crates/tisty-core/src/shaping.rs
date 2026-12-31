@@ -11,10 +11,12 @@ use crate::veiled::Rest;
 mod joined;
 mod marks;
 mod reading;
+mod whole;
 
 pub use joined::{MOST_ONES, One, joined};
 pub use marks::Marks;
 pub use reading::{Begun, Look, Part, Reading, Since};
+pub use whole::{print_of, turned};
 
 /// In bytes, with its secrets covered or not.
 pub const LONGEST_PART: usize = 900_000;

@@ -12,10 +12,11 @@ use ulid::Ulid;
 
 use super::book::one_name;
 use super::form::{blank, fenced};
-use super::round::{Does, Meant, Round, looked};
+use super::round::{Does, Meant, Round, looked, reached};
+use super::shaped::on_disk;
 use super::union::{Due, Held, Here, Laid, Set, Target, Union, signed, words};
 use super::{Act, Book, Case, Desk, Drift, Finish, Foreseen, Form, Grant, Row, Thing, Ways, Why};
-use super::{Answer, Side, Sides, Waiting, decide, weigh};
+use super::{Answer, Gives, Shaped, Side, Sides, Waiting, decide, weigh};
 use crate::docs::{BODY_AT_MOST, settled};
 use crate::event::Whose;
 use crate::linked::{escapes, path_key, printed};
@@ -121,9 +122,13 @@ fn stamp(at: &Path) -> Option<(u64, SystemTime)> {
     Some((told.len(), told.modified().ok()?))
 }
 
-fn read(one: &Thing) -> Result<Option<Vec<u8>>, Why> {
+/// What `look` finds in its file, once nobody is writing it.
+fn calm<T>(
+    one: &Thing,
+    look: impl FnOnce(&Thing) -> Result<Option<T>, Why>,
+) -> Result<Option<T>, Why> {
     let before = stamp(&one.at);
-    let now = looked(one)?;
+    let now = look(one)?;
     if now.is_some() && (settling(&one.at) || stamp(&one.at) != before) {
         return Err(Why::Moving);
     }
@@ -154,9 +159,47 @@ fn said(words: &str) -> String {
     printed(settled(words).as_bytes())
 }
 
+/// What is known of its file the last time. What was agreed under another form is read again.
+fn base(book: &Book, one: &Thing) -> Option<Row> {
+    let row = book.row(&one.at);
+    let row = row.filter(|row| row.came && row.doc == one.doc)?.clone();
+    Some(match row.shaped == one.shaped.is_some() {
+        true => row,
+        false => Row {
+            file: String::new(),
+            ..row
+        },
+    })
+}
+
+fn judged(book: &Book, one: &Thing, drift: &Drift, here: &str, there: Option<&str>) -> Act {
+    let case = Case {
+        ways: one.ways,
+        asks: one.asks,
+        runs: false,
+        others: false,
+        elsewhere: false,
+        first: false,
+        blank: false,
+        seen: there,
+        answer: book.answered(&one.at),
+    };
+    decide(drift, here, &case)
+}
+
+/// Whether the person said to keep the file with both sides as they are.
+fn says_yes(book: &Book, one: &Thing, here: &str, there: Option<&str>) -> bool {
+    let yes =
+        |one: &Answer| one.keep == Side::File && one.here == here && one.there.as_deref() == there;
+    book.answered(&one.at).is_some_and(yes)
+}
+
 /// What is to be done with one that comes in, with nothing done yet.
 pub(super) fn meant(book: &Book, one: &Thing, comes: Comes<'_>) -> Meant {
-    let now = match read(one) {
+    if let Some(shaped) = one.shaped {
+        return formed(book, one, comes, shaped);
+    }
+    let now = match calm(one, looked) {
         Ok(now) => now,
         Err(why) => return Meant::waits(why),
     };
@@ -168,32 +211,17 @@ pub(super) fn meant(book: &Book, one: &Thing, comes: Comes<'_>) -> Meant {
         };
     }
     let here = said(one.words);
-    let base = book.row(&one.at);
-    let base = base.filter(|row| row.came && row.doc == one.doc);
     let drift = match (comes.new, now.clone()) {
         (true, None) => return Meant::only(Act::Rest),
         (true, Some(now)) => Drift::File { now },
-        (false, now) => weigh(base, &here, now),
+        (false, now) => weigh(base(book, one).as_ref(), &here, now),
     };
-    let case = Case {
-        ways: one.ways,
-        asks: one.asks,
-        runs: false,
-        others: false,
-        elsewhere: false,
-        first: false,
-        blank: false,
-        seen: there.as_deref(),
-        answer: book.answered(&one.at),
-    };
-    let judged = decide(&drift, &here, &case);
+    let judged = judged(book, one, &drift, &here, there.as_deref());
     let (act, does) = match (drift, now) {
         (Drift::Same | Drift::Doc | Drift::Gone, _) | (_, None) => (judged, Does::Nothing),
         (_, Some(now)) => {
-            let yes =
-                |one: &Answer| one.keep == Side::File && one.here == here && one.there == there;
-            let yes = book.answered(&one.at).is_some_and(yes);
-            reads(one, comes, (judged, yes), now)
+            let yes = says_yes(book, one, &here, there.as_deref());
+            reads(one, comes, judged, brings(one, comes, &now, yes))
         }
     };
     Meant {
@@ -207,16 +235,111 @@ pub(super) fn meant(book: &Book, one: &Thing, comes: Comes<'_>) -> Meant {
     }
 }
 
+/// The same of one whose words only its plugin can give. A long one is told by its print alone.
+fn formed(book: &Book, one: &Thing, comes: Comes<'_>, shaped: Shaped<'_>) -> Meant {
+    let now = calm(one, |one| reached(one).and_then(|()| on_disk(one)));
+    let now = match now {
+        Ok(now) => now,
+        Err(why) => return Meant::waits(why),
+    };
+    let Some((there, text)) = now else {
+        let act = match (comes.new, base(book, one)) {
+            (true, _) => Act::Rest,
+            (false, None) => Act::Wait(Why::OnlyBack),
+            (false, Some(_)) => Act::Wait(Why::Gone),
+        };
+        return Meant::only(act);
+    };
+    let connects = match &text {
+        Some(text) => connects(one, text),
+        None => connects_by_name(one.root, &one.at),
+    };
+    if connects {
+        return Meant {
+            there: Some(there),
+            ..Meant::waits(Why::Connects)
+        };
+    }
+    let here = said(one.words);
+    // A long one says something, whatever it is.
+    let now = text.unwrap_or_else(|| b"-".to_vec());
+    let base = base(book, one);
+    let drift = match base.map(|base| (base.said == here, base.file == there)) {
+        _ if comes.new => Drift::File { now },
+        None => Drift::Stranger { now },
+        Some((true, true)) => Drift::Same,
+        Some((false, true)) => Drift::Doc,
+        Some((true, false)) => Drift::File { now },
+        Some((false, false)) => Drift::Both { now },
+    };
+    let judged = judged(book, one, &drift, &here, Some(&there));
+    let (act, does) = match drift {
+        Drift::Same | Drift::Doc => (judged, Does::Nothing),
+        _ => {
+            let yes = says_yes(book, one, &here, Some(&there));
+            reads(one, comes, judged, given(one, shaped, &there, yes))
+        }
+    };
+    Meant {
+        act,
+        judged,
+        does,
+        here: Some(here),
+        there: Some(there),
+        lost: false,
+        against: None,
+    }
+}
+
+/// What its plugin gave for it, while both are as they were then.
+fn given(one: &Thing, shaped: Shaped<'_>, there: &str, yes: bool) -> Result<String, Why> {
+    let here = printed(one.words.as_bytes());
+    let formed = shaped
+        .formed
+        .filter(|formed| formed.here == here && formed.there.as_deref() == Some(there));
+    let Gives::Words(words) = formed
+        .ok_or(Why::Moving)?
+        .gives
+        .as_ref()
+        .map_err(|why| *why)?
+    else {
+        return Err(Why::Moving);
+    };
+    let words = settled(words);
+    if words.len() as u64 > BODY_AT_MOST {
+        return Err(Why::TooBig);
+    }
+    if crate::agent::secret_in(words.as_bytes()).is_some() {
+        return Err(Why::Secret);
+    }
+    match blank(&words) && !yes {
+        true => Err(Why::Emptied),
+        false => Ok(words),
+    }
+}
+
+/// The same, or what is known of it while its plugin gave nothing yet.
+pub(super) fn foreseen(book: &Book, one: &Thing, comes: Comes<'_>) -> Meant {
+    let meant = meant(book, one, comes);
+    match one.shaped.is_some_and(|one| one.formed.is_none()) {
+        true => Meant {
+            act: meant.judged,
+            ..meant
+        },
+        false => meant,
+    }
+}
+
 /// The file moved, or nobody knows since when it says so. With the very words of its document there is nothing to ask.
-fn reads(one: &Thing, comes: Comes<'_>, (judged, yes): (Act, bool), now: Vec<u8>) -> (Act, Does) {
+fn reads(one: &Thing, comes: Comes<'_>, judged: Act, brings: Result<String, Why>) -> (Act, Does) {
     let finish = Finish::default();
-    match brings(one, comes, &now, yes) {
+    let (now, file) = (Vec::new(), Vec::new());
+    match brings {
         // Noted each time, or the next change of the file would find nothing to weigh it against.
         Ok(words) if !comes.new && (judged == Act::Note || same(&words, one.words)) => {
-            (Act::Note, Does::Note { file: now, finish })
+            (Act::Note, Does::Note { file, finish })
         }
         Ok(words) if judged == Act::Bring => {
-            let file = Vec::new();
             let does = Does::Bring {
                 words,
                 now,
@@ -274,16 +397,17 @@ pub(super) fn stood<D: Desk>(
     comes: Comes<'_>,
 ) -> Act {
     let meant = meant(book, one, comes);
+    let there = meant.there.unwrap_or_default();
     match meant.does {
-        Does::Note { file, .. } => followed(book, one, row(one, one.words, &file)),
-        Does::Bring { words, now, .. } => {
+        Does::Note { .. } => followed(book, one, row(one, one.words, there)),
+        Does::Bring { words, .. } => {
             let brought = round
                 .stands(one, &one.at)
                 .and_then(|()| round.bring(one, &words));
             if let Err(why) = brought {
                 return Act::Wait(why);
             }
-            followed(book, one, row(one, &words, &now));
+            followed(book, one, row(one, &words, there));
         }
         Does::Nothing => {}
         Does::Write { .. } => return Act::Wait(Why::Failed),
@@ -309,18 +433,18 @@ fn is_gone(at: &Path) -> bool {
     std::fs::symlink_metadata(at).is_err_and(|why| why.kind() == std::io::ErrorKind::NotFound)
 }
 
-fn row(one: &Thing, words: &str, file: &[u8]) -> Row {
+fn row(one: &Thing, words: &str, file: String) -> Row {
     Row {
         at: one.at.clone(),
         doc: one.doc.to_owned(),
         from: one.from.to_owned(),
         said: said(words),
-        file: printed(file),
+        file,
         before: Vec::new(),
         words: String::new(),
         finish: Finish::default(),
         came: true,
-        shaped: false,
+        shaped: one.shaped.is_some(),
         part: None,
     }
 }
@@ -495,10 +619,16 @@ impl Bringing<'_> {
             if escapes(root, at) || crate::holes::a_hole(at) {
                 continue;
             }
-            let Some(now) = crate::linked::on_disk(at).ok().flatten() else {
+            let now = match self.union.shaped {
+                Some(_) => crate::attach::fingerprint_of(at).ok(),
+                None => {
+                    let now = crate::linked::on_disk(at).ok().flatten();
+                    now.as_deref().map(printed)
+                }
+            };
+            let Some(now) = now else {
                 continue;
             };
-            let now = printed(&now);
             let Some(nth) = gone.iter().position(|row| row.file == now) else {
                 continue;
             };
@@ -580,7 +710,7 @@ impl Bringing<'_> {
             partly: false,
             part: None,
             comes: Some((seal, kept.is_none())),
-            shaped: None,
+            shaped: self.union.shaped.clone(),
             at,
             doc,
         }))
@@ -611,6 +741,10 @@ impl Bringing<'_> {
         let all: Vec<_> = all.filter_map(|id| Some((id, known(&id)?))).collect();
         if all.is_empty() || escapes(root, at) || crate::holes::a_hole(at) {
             return new;
+        }
+        // Only its plugin can tell what it says. Taken for the same, the person chooses if it says something else.
+        if self.union.shaped.is_some() {
+            return all.first().map_or(new, |(id, _)| *id);
         }
         let now = crate::linked::on_disk(at).ok().flatten();
         let Some(now) = now.and_then(|now| words_of(at, &now, seal).ok()) else {

@@ -1244,3 +1244,15 @@ fn a_long_log_after_quotes_nothing_closed_is_read_far_faster_when_it_grows() {
         }
     }
 }
+
+#[test]
+fn the_print_of_a_long_file_is_that_of_its_bytes() {
+    let place = Place::new();
+    for bytes in [Vec::new(), b"one\r\ntwo".to_vec(), vec![b'a'; 3_000_000]] {
+        place.put(&bytes);
+        let print = print_of(place.root.path(), &place.file()).unwrap();
+        assert_eq!(print, crate::linked::printed(&bytes));
+    }
+    let gone = place.root.path().join("other");
+    assert_eq!(print_of(place.root.path(), &gone), Err(Why::Gone));
+}

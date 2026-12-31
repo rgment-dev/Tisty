@@ -1,9 +1,9 @@
 use std::sync::{Mutex, PoisonError};
 
 use serde::Serialize;
-use tisty_core::State;
 use tisty_core::api::syncing::agents;
 use tisty_core::model::{FolderId, Kept};
+use tisty_core::{Paths, State};
 use tisty_plugin::cards::{Card, may_show};
 use tisty_plugin::keeping::Chosen;
 use tisty_plugin::record::Installed;
@@ -14,7 +14,7 @@ use crate::plugin_agents::named_places::place_named;
 use crate::plugin_bridge::{Approved, doc_reached};
 use crate::plugin_folders::Given;
 use crate::plugin_open::Opened;
-use crate::plugin_sheets::Sheets;
+use crate::plugin_sheets::{Sheets, shown_kinds};
 use crate::wiring::agents::Homes;
 use crate::{Session, held};
 
@@ -56,9 +56,44 @@ impl Cards {
         state: &State,
         kept: &Kept,
     ) -> Option<Mounted> {
+        self.drawn(approved, keeper, |card| card.root == root, state, kept)
+    }
+
+    /// The card over the type of that document, of the first of its types that has one it may be shown.
+    pub fn for_type(
+        &self,
+        approved: &Approved,
+        kinds: Vec<String>,
+        carder: impl Fn(&str) -> Option<String>,
+        state: &State,
+        kept: &Kept,
+    ) -> Option<Mounted> {
+        kinds.into_iter().find_map(|kind| {
+            let over = |card: &Card| card.kind.as_deref() == Some(&kind);
+            self.drawn(approved, &carder(&kind)?, over, state, kept)
+        })
+    }
+
+    fn has_one(&self, approved: &Approved, plugin: &str, root: Stands) -> bool {
+        if !approved.record(plugin).is_some_and(|one| may_show(&one)) {
+            return false;
+        }
         let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
-        let one = open.iter().find(|one| one.plugin == keeper)?;
-        let card = one.cards.iter().find(|card| card.root == root)?;
+        open.iter()
+            .any(|one| one.plugin == plugin && one.cards.iter().any(|card| card.root == root))
+    }
+
+    fn drawn(
+        &self,
+        approved: &Approved,
+        plugin: &str,
+        which: impl Fn(&Card) -> bool,
+        state: &State,
+        kept: &Kept,
+    ) -> Option<Mounted> {
+        let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+        let one = open.iter().find(|one| one.plugin == plugin)?;
+        let card = one.cards.iter().find(|card| which(card))?;
         let record = approved.record(&one.plugin)?;
         (may_show(&record) && doc_reached(state, &record, kept)).then(|| Mounted {
             plugin: one.plugin.clone(),
@@ -103,10 +138,30 @@ pub fn plugin_card(
     };
     let private = paths.private();
     let kept = state.papers().find(|kept| kept.file == file)?;
-    let keeper = || sheets.keeper(&approved, &Chosen::read(&private));
     let given = Given::read(&state, &private, &paths.plugins());
-    let (plugin, root) = shower(&state, kept, keeper, &given)?;
-    cards.for_doc(&approved, (&plugin, root), &state, kept)
+    let choice = (&Chosen::read(&private), &given);
+    card_over((&cards, &sheets), &approved, choice, (&state, &paths), kept)
+}
+
+/// The folder goes before the type. One whose plugin has no card for it, or may show none, leaves room for that of the type.
+fn card_over(
+    (cards, sheets): (&Cards, &Sheets),
+    approved: &Approved,
+    (chosen, given): (&Chosen, &Given<'_>),
+    (state, paths): (&State, &Paths),
+    kept: &Kept,
+) -> Option<Mounted> {
+    let of_agents = agents::holds(state, kept);
+    let folder = shower(state, kept, || sheets.keeper(approved, chosen), given);
+    match folder.filter(|(plugin, root)| of_agents || cards.has_one(approved, plugin, *root)) {
+        Some((plugin, root)) => cards.for_doc(approved, (&plugin, root), state, kept),
+        None if of_agents => None,
+        None => {
+            let kinds = shown_kinds(&paths.docs(), state, kept);
+            let carder = |kind: &str| sheets.carder(approved, chosen, kind);
+            cards.for_type(approved, kinds, carder, state, kept)
+        }
+    }
 }
 
 // A plugin knows each place from a folder it can name, and the window by its whole path.

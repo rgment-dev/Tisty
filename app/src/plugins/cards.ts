@@ -6,7 +6,7 @@ import { cardFell } from "./around";
 import { useFolderWays } from "./folderWays";
 import { offered, official, useHosted } from "./host";
 import { FOLDER, useSheetWays, useWaysRead } from "./sheets";
-import { CHOSEN, isOf } from "./stands";
+import { CHOSEN, isOf, OF_TYPE, type Stands } from "./stands";
 
 const MOST_HEIGHTS = 200;
 
@@ -113,17 +113,19 @@ export function useCardHere(file: string, stamp: string): CardHere {
   };
 }
 
-const ofChosen = (one: OpenPlugin) =>
-  (offered(one).cards ?? []).filter((card) => isOf(card, CHOSEN));
+const bringsOf = (one: OpenPlugin, root: Stands) =>
+  (offered(one).cards ?? []).filter((card) => isOf(card, root));
 
-/** The card over a document of a folder the person gives a plugin, asked for only where some plugin brings one. */
+/** The card over a common document: of the folder the person gives a plugin, or of its type. Asked for only where some plugin brings one. */
 export function useGivenCard(file: string, stamp: string): CardHere {
   const { plugins } = useHosted();
   const { chosen } = useFolderWays();
-  const some = chosen.length > 0 && plugins.some((one) => ofChosen(one).length > 0);
+  const roots: readonly Stands[] = chosen.length > 0 ? [CHOSEN, OF_TYPE] : [OF_TYPE];
+  const some = plugins.some((one) => roots.some((root) => bringsOf(one, root).length > 0));
   const here = useCardHere(some ? file : "", stamp);
   const { mounted } = here;
   const owner = plugins.find((one) => one.id === mounted?.plugin);
-  const isIts = owner !== undefined && ofChosen(owner).some((one) => one.id === mounted?.card);
+  const its = owner ? roots.flatMap((root) => bringsOf(owner, root)) : [];
+  const isIts = its.some((one) => one.id === mounted?.card);
   return isIts ? here : { ...here, mounted: null };
 }

@@ -8,12 +8,12 @@ use crate::archive::LIMITS;
 use crate::around::{DocOption, FolderOption, Panel};
 use crate::bridge::published;
 use crate::contributes::ICONS;
-use crate::documents::INDICES;
+use crate::documents::said_indices;
 use crate::going::{Going, IN_MANIFEST};
 use crate::guide::TONGUES;
 use crate::libraries::SHARED;
 use crate::manifest::Said;
-use crate::permission::{self, EVENTS, Narrowing, Rule};
+use crate::permission::{self, Narrowing, Rule};
 use crate::theme::Token;
 use crate::{
     RESERVED_IDS, RESERVED_PREFIX, ahead, bars, capture, cards, classified, contributes, create,
@@ -60,12 +60,12 @@ fn words() -> Value {
         "cardAhead": first(cards::AHEAD),
         "docOptions": DocOption::ALL,
         "cardShows": cards::Shows::ALL,
-        "events": EVENTS,
+        "events": permission::events(),
         "folderHues": vocab::HUES,
         "folderIcons": vocab::ICONS,
         "folderOptions": FolderOption::ALL,
         "icons": ICONS,
-        "indices": INDICES,
+        "indices": said_indices(),
         "libraries": SHARED.iter().map(|one| one.named).collect::<Vec<_>>(),
         "licenses": license::all(),
         "locales": TONGUES,

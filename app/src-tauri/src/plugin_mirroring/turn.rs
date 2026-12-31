@@ -1,5 +1,6 @@
 //! One round of every mirror of every plugin on this computer, from what stands now.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
@@ -7,16 +8,21 @@ use std::sync::Mutex;
 
 use tisty_core::State;
 use tisty_core::api::documents::docs;
+use tisty_core::api::sharing::veiled::VeilKey;
 use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{
-    self, Act, Book, Desk, Due, Held, Laid, Lands, Of, Stood, Union, Unread, Ways, Why, unsigned,
+    self, Act, Book, Desk, Due, Held, Laid, Lands, Of, Shaped, Side, Stood, Thing, Unformed, Union,
+    Unread, Ways, Why, unformed, unsigned,
 };
 use tisty_core::event::Whose;
 use tisty_core::model::{DocId, Kept};
+use tisty_plugin::calls::mirror::ShapeInto;
 use tisty_plugin::record::Installed;
 
 use super::bringing::{May, born, brought, ties};
+use crate::plugin_next::mirror::forming::{Ask, Forms, Wanted};
 use crate::plugin_next::mirror::here::{Ground as Judge, named};
+use crate::plugin_next::mirror::shape::Unshaped;
 use crate::plugin_next::mirror::{folder_seen, found, keeps, needs, reached};
 use crate::plugin_next::store;
 use crate::plugin_placed::standing::Here as Computer;
@@ -43,6 +49,10 @@ pub struct Ground<'a> {
     pub standing: &'a dyn Fn(&Whose) -> Option<Installed>,
     /// Told of each document that took words from outside, for whoever has it open.
     pub wrote: &'a dyn Fn(Stirred),
+    /// What the plugins turned already, kept from one round to the next.
+    pub forms: &'a RefCell<Forms>,
+    /// Asks the page of a plugin for the shape of a piece.
+    pub ask: Ask<'a>,
 }
 
 impl Ground<'_> {
@@ -77,6 +87,8 @@ pub enum Ran {
 pub struct Told {
     /// The book is not as it was, so whoever shows it reads it again.
     pub noted: bool,
+    /// Its plugin turned something meanwhile, so another round has more to do right away.
+    pub again: bool,
     /// Whose mirrors could not be put in order, so they stand still.
     pub unready: BTreeSet<String>,
     pub stood: Vec<Stood>,
@@ -127,7 +139,7 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         return Ran::Nothing;
     }
     let home = seen.paths().mirrors();
-    let _turn = match turn(&home) {
+    let alone = match turn(&home) {
         Ok(turn) => turn,
         Err(TryLockError::WouldBlock) => return Ran::Busy,
         Err(TryLockError::Error(_)) => return Ran::Stuck(Stuck::Unread),
@@ -165,6 +177,20 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         .collect();
     laid.stand_still(&kept, &book);
     let things: Vec<_> = laid.due.iter().map(Due::thing).collect();
+    let lacking = unformed(&book, &things);
+    let wanted = wanted(&seen, &records, &lacking);
+    let forms = ground.forms.borrow();
+    let known = forms.of(&wanted);
+    // With what its plugin gave already, and one with nothing yet waits.
+    let things: Vec<_> = (things.iter())
+        .map(|one| Thing {
+            shaped: one.shaped.map(|shaped| Shaped {
+                formed: known.get(&(one.from, one.at.as_path())).copied(),
+                ..shaped
+            }),
+            ..one.clone()
+        })
+        .collect();
     let roots = things
         .iter()
         .map(|one| (one.from.to_owned(), one.root.to_owned()))
@@ -190,7 +216,20 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         due.came() && one.act == Act::Wait(Why::Moving) && mirror::settling(due.at())
     });
     let files = heard(things.iter().map(|one| (one.root, &*one.at, one.plain)));
+    drop(known);
+    drop(forms);
+    // Asking takes long, so nobody else waits for this round meanwhile.
+    drop(alone);
+    let table = RefCell::new(table);
+    // The person may take any of them away while others are asked for.
+    let ask: Ask<'_> = &|one, piece| {
+        let still = table.borrow_mut().stands(one.from, one.id, &one.at);
+        still.map_err(|_| Unshaped::Withdrawn)?;
+        (ground.ask)(one, piece)
+    };
+    let again = ground.forms.borrow_mut().turn(&wanted, ask).again;
     Ran::Done(Told {
+        again,
         noted: before.is_ok_and(|before| before != book),
         unready: (owners.iter())
             .filter(|(name, _)| unready.contains(*name) || waits.contains(*name))
@@ -205,6 +244,54 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         born,
         soon,
     })
+}
+
+/// What the pages of the plugins are to be asked for. One that cannot be named to its plugin waits.
+fn wanted<'a>(
+    seen: &'a Aside,
+    records: &'a [Installed],
+    lacking: &[Unformed<'a>],
+) -> Vec<Wanted<'a>> {
+    if lacking.is_empty() {
+        return Vec::new();
+    }
+    let Ok(key) = VeilKey::here(&seen.paths().private()) else {
+        return Vec::new();
+    };
+    let all = lacking.iter().filter_map(|one| {
+        let thing = one.thing;
+        let (by, mirror, place) = unsigned(thing.from)?;
+        let record = records.iter().find(|one| whose(one) == by)?;
+        let kept = (thing.doc.parse::<DocId>().ok()).and_then(|id| seen.state().docs.get(&id));
+        let file = thing.at.strip_prefix(thing.root).ok()?;
+        let file = file.to_str()?.replace('\\', "/");
+        // Each plugin and each file have marks of their own, so none says what two of them share.
+        let about = format!("{}\0mirror\0{}\0{file}", record.id, thing.from);
+        Some(Wanted {
+            from: thing.from,
+            record,
+            mirror,
+            place,
+            file,
+            root: thing.root,
+            at: thing.at.clone(),
+            doc: match (one.from, kept) {
+                (_, Some(kept)) => &kept.file,
+                // A file that is no document yet.
+                (Side::File, None) => "",
+                (Side::Doc, None) => return None,
+            },
+            id: thing.doc,
+            words: thing.words,
+            into: match one.from {
+                Side::Doc => ShapeInto::File,
+                Side::File => ShapeInto::Markdown,
+            },
+            cut: thing.shaped?.cut,
+            seal: key.seal(about),
+        })
+    });
+    all.collect()
 }
 
 /// When the file was last written: one that waits is told again each time somebody writes in it.

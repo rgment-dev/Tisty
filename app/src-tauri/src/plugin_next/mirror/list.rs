@@ -394,7 +394,7 @@ fn gathered(
     let (now, left) = seen.split_at(laid.due.len());
     for (due, seen) in laid.due.iter().zip(now) {
         let told = match reads(due.from()) {
-            true => (stands(seen.act).0, word_of(seen.act, seen.part.as_ref())),
+            true => stands_there(seen),
             false => {
                 let spot = (Some(seen.at.as_path()), seen.part.as_ref());
                 unseen(due.thing().paused, spot, &seen.doc)
@@ -669,6 +669,14 @@ pub fn word_of(act: Act, part: Option<&Piece>) -> &'static str {
 /// The same words whatever the file says, and whether there is one or not: told apart in any way, also by what comes
 /// later, a plugin that only writes there could guess at it.
 const GOES: Stands = (MirrorState::ToWrite, "goes");
+
+/// A folder that is there and lost all it had is not one that is away.
+pub fn stands_there(seen: &Foreseen) -> Stands {
+    match seen.act {
+        Act::Wait(Why::NoPlace) if seen.lost => (MirrorState::Missing, "emptied"),
+        act => (stands(act).0, word_of(act, seen.part.as_ref())),
+    }
+}
 
 pub fn stands(act: Act) -> Stands {
     use MirrorState as State;

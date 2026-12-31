@@ -106,7 +106,7 @@ impl Described for MirrorSet {
 impl Described for MirrorList {
     const TEXT: Text = Text {
         summary: "Lists what the plugin's mirrors keep in step, and how each thing stands.",
-        description: "Each comes with the worst of its files, why, and what can be done, in the person's language. How a file stands, when it changed and what was left behind are told only where the plugin has mirror.in or files.read. A mirror with nothing to keep is told too, on its own. When two documents go to one file, neither is written until the person chooses, with reviews.open, and their choice is kept on that computer.",
+        description: "Each comes with the worst of its files, why, and what can be done, in the person's language. How a file stands, when it changed and what was left behind are told only where the plugin has mirror.in or files.read. A mirror with nothing to keep is told too, on its own. When two documents go to one file, neither is written.",
         result: "mirrors",
         refusals: &[DENIED, INVALID, MISSING],
         limits: &[],
@@ -272,6 +272,8 @@ impl Described for MirrorShape {
         limits: &[
             ("timeoutMs", SHAPED_WITHIN_MS),
             ("textCharacters", LONGEST_SHAPED as u64),
+            ("items", MOST_SHAPED as u64),
+            ("keyCharacters", LONGEST_SHAPED_KEY as u64),
         ],
         ..NEXT
     };

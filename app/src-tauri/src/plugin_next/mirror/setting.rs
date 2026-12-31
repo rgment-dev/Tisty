@@ -103,6 +103,8 @@ pub struct ShownMirror {
     pub way: MirrorWay,
     pub asks: Ways,
     pub first: bool,
+    /// Its plugin writes the files in a form of its own, and not as the documents say.
+    pub shaped: bool,
     pub of: ShownOf,
     /// How many documents it takes now, and how many files they are kept in.
     pub docs: usize,
@@ -382,6 +384,7 @@ fn tried(
             way: way(union.ways),
             asks: union.asks,
             first: union.first,
+            shaped: union.shaped.is_some(),
             of: of(state, union),
             docs: laid.docs_of(&name),
             files: many,

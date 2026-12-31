@@ -160,7 +160,8 @@ impl Union {
                 && one.form.head.is_none()
                 && one.form.taken == Taken::Always(Part::Whole)
         };
-        if self.shaped.is_some() && !(self.born.is_none() && self.to.iter().all(made)) {
+        let bare = self.own.is_empty() && self.born.is_none();
+        if self.shaped.is_some() && !(bare && self.to.iter().all(made)) {
             return Err(Unset::Shaped);
         }
         if !(1..=MOST_TARGETS).contains(&self.to.len()) {

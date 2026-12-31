@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentDoc, Place } from "../agentDocs";
 import type { MountedCard } from "../api/pluginCards";
@@ -24,6 +24,7 @@ const ipc = vi.hoisted(() => ({
   card: null as unknown,
   replies: {} as Record<string, () => Promise<unknown>>,
   sent: [] as { cmd: string; args: unknown }[],
+  wrote: [] as string[],
   // Rust tells each place from the home folder.
   told: (at: string) => at.replace("/home/me", "{home}"),
   hold: undefined as Promise<void> | undefined,
@@ -45,6 +46,10 @@ vi.mock("../api/events", async (real) => ({
     focused.add(then);
     return () => void focused.delete(then);
   },
+}));
+vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
+  writeHtml: async () => {},
+  writeText: async (text: string) => void ipc.wrote.push(text),
 }));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: async (
@@ -589,7 +594,8 @@ describe("the path of a place a card asks Tisty to copy", () => {
 
   it.each([
     ["never", {}],
-    ["settings", { off: ["ui.copy"] }],
+    ["settings", { off: [{ id: "ui.copy" }] }],
+    ["now", { off: [{ id: "ui.copy", unasked: true }] }],
   ])("is denied without ui.copy, asked %s, and spends no press", async (ask, over) => {
     setOpen([given({ granted: ["ui.cards", "docs.read"], ...over })]);
     await opened({ one: both() });
@@ -731,14 +737,103 @@ describe.runIf(PLUGIN_API_NEXT)(
       await expect(copy(asked)).rejects.toMatchObject({ code: "invalid" });
       expect(asks()).toEqual([]);
     });
-
-    it("has no menu yet", async () => {
-      last().acted();
-      const menu = last().methods["card.openMenu"].run({ ...args, x: 0, y: 0 });
-      await expect(menu).rejects.toMatchObject({ code: "invalid" });
-    });
   },
 );
+
+describe.runIf(PLUGIN_API_NEXT)("the menu a card opens of what is in a place of its plugin", () => {
+  const whole = "/home/me/notes/review/one.md";
+  const args = { kind: "place", place: "notes", path: "review/one.md", x: 0, y: 0 };
+  const sentTo = (cmd: string) => ipc.sent.filter((one) => one.cmd === cmd).map((one) => one.args);
+  const ask = async (asked: object = args) => {
+    last().acted();
+    let said: unknown;
+    await act(async () => {
+      said = await last().methods["card.openMenu"].run(asked);
+    });
+    return said;
+  };
+  const pick = (name: string) =>
+    act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name }));
+    });
+  beforeEach(async () => {
+    // No ui.copy: it is the person who copies, in a menu of Tisty.
+    setOpen([plugin({ id: "agents", name: "Agents", granted: ["ui.cards", "docs.read"] })]);
+    ipc.replies = { plugin_placed_at: async () => whole };
+    ipc.copied = [];
+    ipc.sent = [];
+    ipc.wrote = [];
+    await opened({ one: doc({ places: [outside] }) });
+  });
+  afterEach(() => {
+    ipc.replies = {};
+  });
+
+  it("copies its whole path, and the page is told neither that nor what was chosen", async () => {
+    expect(await ask()).toBeNull();
+    await pick(t("pluginPlaceCopy"));
+
+    expect(ipc.wrote).toEqual([whole]);
+    expect(ipc.copied).toEqual([]);
+    expect(sentTo("plugin_placed_show")).toEqual([]);
+  });
+
+  it("shows it in its folder by the names the plugin gave, for Rust to look again", async () => {
+    await ask({ ...args, path: "." });
+    await pick(t("pluginPlaceShow"));
+
+    expect(sentTo("plugin_placed_show")).toEqual([{ id: "agents", place: "notes", file: null }]);
+  });
+
+  it("has no pause where none of its mirrors goes, or when that cannot be told", async () => {
+    for (const reply of [async () => null, async () => Promise.reject({ code: "unreadable" })]) {
+      ipc.replies = { plugin_placed_at: async () => whole, plugin_placed_going: reply };
+      await ask();
+      expect(screen.getAllByRole("menuitem")).toHaveLength(2);
+      await pick(t("pluginPlaceCopy"));
+    }
+    expect(sentTo("plugin_placed_pause")).toEqual([]);
+  });
+
+  it.each([
+    [false, "agentPause"],
+    [true, "agentResume"],
+  ] as const)("turns what goes to its place, paused %s", async (paused, word) => {
+    ipc.replies = {
+      plugin_placed_at: async () => whole,
+      plugin_placed_going: async () => ({ title: "Notes", paused }),
+      plugin_placed_pause: async () => null,
+    };
+    expect(await ask()).toBeNull();
+    await pick(fill(word, "Notes"));
+
+    expect(sentTo("plugin_placed_pause")).toEqual([
+      { id: "agents", place: "notes", paused: !paused },
+    ]);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("tells the person when more than that place is paused", async () => {
+    ipc.replies = {
+      plugin_placed_at: async () => whole,
+      plugin_placed_going: async () => ({ title: "Notes", paused: true }),
+      plugin_placed_pause: async () => Promise.reject({ code: "pluginPlaceHeld" }),
+    };
+    await ask();
+    await pick(fill("agentResume", "Notes"));
+
+    await waitFor(() => expect(hands.onError).toHaveBeenCalledWith(t("pluginPlaceHeld")));
+  });
+
+  it("opens none of what the plugin may not read, nor without the person", async () => {
+    await expect(last().methods["card.openMenu"].run(args)).rejects.toMatchObject({
+      code: "denied",
+    });
+    ipc.replies = { plugin_placed_at: async () => null };
+    await expect(ask()).rejects.toMatchObject({ code: "missing" });
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+});
 
 describe("what a card asks to write", () => {
   const keep = () =>

@@ -2129,6 +2129,9 @@ fn what_a_plugin_keeps_takes_nothing_back_and_opens_no_other_document() {
     assert_eq!(back.fits(), Err(Unset::OnlyOut));
     assert_eq!(of_keys(&["a\nb"]).fits(), Err(Unset::Key));
     assert_eq!(of_keys(&[]).fits(), Err(Unset::Everything));
+    let mut shaped = of_keys(&["two"]);
+    shaped.shaped = Some(crate::shaping::Cut::Nowhere);
+    assert_eq!(shaped.fits(), Err(Unset::Shaped));
     let mut wide = of_keys(&["two"]);
     wide.of.made_here = true;
     assert_eq!(wide.fits(), Err(Unset::Everything));

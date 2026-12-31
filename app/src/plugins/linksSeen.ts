@@ -41,9 +41,17 @@ export function withGroups(value: unknown): unknown {
       isRecord(one) && typeof one.group === "string" ? [one.group] : [],
     ),
   );
+  // Said by Rust, and only to a plugin of the API that has it.
+  const told = Array.isArray(value.groups) ? value.groups : [];
+  const kept = new Map(
+    told.flatMap((one: unknown) => (isRecord(one) ? [[one.id, one.reserved] as const] : [])),
+  );
   const groups = groupsNow()
     .filter((one) => used.has(one.id))
-    .map(({ id, name, color, agents }) => ({ id, name, color: color || null, agents }));
+    .map(({ id, name, color, agents }) => {
+      const group = { id, name, color: color || null, agents };
+      return kept.has(id) ? { ...group, reserved: kept.get(id) === true } : group;
+    });
   return { ...value, groups };
 }
 

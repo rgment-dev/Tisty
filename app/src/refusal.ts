@@ -511,6 +511,7 @@ const KNOWN = [
   "officialStaysOn",
   "communityNeedsNewerMac",
   "gone",
+  "pluginPlaceHeld",
   "invalid",
   "denied",
   "stopped",

@@ -955,3 +955,30 @@ fn lacking(permission: &'static str, ask: tisty_plugin::calls::Ask) -> Refused {
         ask,
     })
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+mod next {
+    use super::*;
+
+    #[test]
+    fn a_narrowed_search_of_tasks_finds_only_those_that_meet_it_and_no_word_of_the_others_pages() {
+        let tmp = room();
+        let mut state = State::default();
+        let home = list(&mut state);
+        let inside = task_in(&mut state, "zephyr inside", Some(home));
+        let outside = task(&mut state, "zephyr outside");
+        page(&mut state, tmp.path(), "a pelican\n", inside);
+        page(&mut state, tmp.path(), "a walrus\n", outside);
+        let record = reader("narrowed-search");
+        let found = |query: &str, every: Value| {
+            let args = json!({ "query": query, "every": every });
+            ids(&ask(&state, tmp.path(), &record, Method::TasksSearch, args).unwrap())
+        };
+        let listed = json!({ "lists": [home.to_string()] });
+
+        assert_eq!(found("zephyr", listed.clone()), [inside.to_string()]);
+        assert_eq!(found("pelican", listed.clone()), [inside.to_string()]);
+        assert_eq!(found("walrus", listed), Vec::<String>::new());
+        assert_eq!(found("walrus", json!({})), [outside.to_string()]);
+    }
+}

@@ -174,7 +174,7 @@ pub fn foresee(home: &Path, book: &Book, things: &[Thing]) -> Vec<Foreseen> {
                         Err(why) => Meant::waits(why),
                     },
                     None => match one.comes {
-                        Some(comes) => came::meant(&book, one, comes),
+                        Some(comes) => came::foreseen(&book, one, comes),
                         None if one.shaped.is_some() => shaped::foreseen(&book, one, emptied),
                         None => meant(home, &book, one, emptied),
                     },
