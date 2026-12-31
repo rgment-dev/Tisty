@@ -97,16 +97,9 @@ mod opening;
 mod outside;
 mod published;
 
-mod brain;
-mod catalogue;
-mod guide;
-mod helping;
-mod looking;
-pub(crate) mod plugin_guides;
-mod pressing;
-mod recipes;
-mod resuming;
-mod reviewing;
+mod workspace;
+pub(crate) use workspace::plugin_guides;
+use workspace::{brain, catalogue, guide, helping, looking, pressing, recipes, resuming};
 
 use ended::{history, named};
 

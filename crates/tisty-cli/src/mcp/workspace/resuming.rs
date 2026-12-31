@@ -6,26 +6,26 @@ use tisty_core::model::{Task, TaskId};
 use tisty_core::{DeviceId, Op, Paths, State};
 use ulid::Ulid;
 
-use super::jsonrpc::speaking_through;
+use super::super::jsonrpc::speaking_through;
+use super::super::when;
 use super::looking::brief;
-use super::when;
 use tisty_core::api::mcp::agent;
 use tisty_core::api::tasks::mother;
 use tisty_core::api::tasks::task_docs;
 
-pub(super) const MOVED_SHOWN: usize = 5;
+pub(in crate::mcp) const MOVED_SHOWN: usize = 5;
 /// Asked with `since`, a page lists this many of what moved, tasks and documents together.
-pub(super) const MOVED_PAGE: usize = 25;
+pub(in crate::mcp) const MOVED_PAGE: usize = 25;
 /// The open tasks an agent here worked on that a session without `since` names.
-pub(super) const LEFT_NAMED: usize = 3;
+pub(in crate::mcp) const LEFT_NAMED: usize = 3;
 const LOOKED: &str = "looked";
 /// A retry, a subagent or a second window asking within this long hears the same news again.
 const SAID_AGAIN_WITHIN: i64 = 60;
 
-pub(super) type Seen = BTreeMap<String, (jiff::Timestamp, u64)>;
+pub(in crate::mcp) type Seen = BTreeMap<String, (jiff::Timestamp, u64)>;
 
 /// Items an earlier page already listed, each with how far the log was read when it was.
-pub(super) type Heard = BTreeMap<String, Seen>;
+pub(in crate::mcp) type Heard = BTreeMap<String, Seen>;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Looked {
@@ -54,7 +54,7 @@ impl Looked {
     }
 }
 
-pub(super) enum Since {
+pub(in crate::mcp) enum Since {
     At(jiff::Timestamp),
     Seen(Seen),
     Asked(Window),
@@ -62,16 +62,16 @@ pub(super) enum Since {
 
 /// What `since` asked for: after `from`, up to `to` when it has one, the first `skip` already heard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Window {
-    pub(super) from: jiff::Timestamp,
-    pub(super) to: Option<jiff::Timestamp>,
-    pub(super) skip: usize,
-    pub(super) day: Option<jiff::civil::Date>,
+pub(in crate::mcp) struct Window {
+    pub(in crate::mcp) from: jiff::Timestamp,
+    pub(in crate::mcp) to: Option<jiff::Timestamp>,
+    pub(in crate::mcp) skip: usize,
+    pub(in crate::mcp) day: Option<jiff::civil::Date>,
 }
 
 impl Window {
     /// A `cursor`, an instant with its offset, or a local day such as 2026-12-10.
-    pub(super) fn read(said: &str, zone: &jiff::tz::TimeZone) -> Option<Window> {
+    pub(in crate::mcp) fn read(said: &str, zone: &jiff::tz::TimeZone) -> Option<Window> {
         let said = said.trim();
         if let Some((from, rest)) = said.split_once('/') {
             let (to, skip) = rest.rsplit_once('+')?;
@@ -107,7 +107,7 @@ impl Window {
     }
 
     /// Where the page after this one starts, with the window held where it was.
-    pub(super) fn next(&self, head: jiff::Timestamp, shown: usize) -> String {
+    pub(in crate::mcp) fn next(&self, head: jiff::Timestamp, shown: usize) -> String {
         let to = self.to.unwrap_or(head);
         format!("{}/{}+{}", self.from, to, self.skip + shown)
     }
@@ -126,7 +126,7 @@ impl Since {
         }
     }
 
-    pub(super) fn latest(&self) -> Option<jiff::Timestamp> {
+    pub(in crate::mcp) fn latest(&self) -> Option<jiff::Timestamp> {
         match self {
             Since::At(at) => Some(*at),
             Since::Seen(seen) => seen.values().map(|(at, _)| *at).max(),
@@ -135,19 +135,19 @@ impl Since {
     }
 }
 
-pub(super) struct LeftOff {
-    pub(super) seen: Option<Seen>,
-    pub(super) looked_at: Option<jiff::Timestamp>,
-    pub(super) heard: Heard,
-    pub(super) at: Option<jiff::Timestamp>,
-    pub(super) task: Option<TaskId>,
-    pub(super) task_at: Option<jiff::Timestamp>,
-    pub(super) ended: Option<TaskId>,
+pub(in crate::mcp) struct LeftOff {
+    pub(in crate::mcp) seen: Option<Seen>,
+    pub(in crate::mcp) looked_at: Option<jiff::Timestamp>,
+    pub(in crate::mcp) heard: Heard,
+    pub(in crate::mcp) at: Option<jiff::Timestamp>,
+    pub(in crate::mcp) task: Option<TaskId>,
+    pub(in crate::mcp) task_at: Option<jiff::Timestamp>,
+    pub(in crate::mcp) ended: Option<TaskId>,
     /// The open tasks this client worked on here, newest first, at most as many as asked.
-    pub(super) open: Vec<(TaskId, jiff::Timestamp)>,
+    pub(in crate::mcp) open: Vec<(TaskId, jiff::Timestamp)>,
 }
 
-pub(super) fn hand(via: Option<&str>) -> Option<String> {
+pub(in crate::mcp) fn hand(via: Option<&str>) -> Option<String> {
     via.map(|raw| agent::client_id(raw).map_or_else(|| raw.trim().to_lowercase(), str::to_string))
 }
 
@@ -155,7 +155,7 @@ fn my_hand() -> Option<String> {
     hand(speaking_through().as_deref())
 }
 
-pub(super) fn own_events_newest_first(
+pub(in crate::mcp) fn own_events_newest_first(
     paths: &Paths,
     agent: &DeviceId,
 ) -> impl Iterator<Item = Event> {
@@ -171,7 +171,7 @@ pub(super) fn own_events_newest_first(
         })
 }
 
-pub(super) fn left_off<E: std::borrow::Borrow<Event>>(
+pub(in crate::mcp) fn left_off<E: std::borrow::Borrow<Event>>(
     paths: &Paths,
     state: &State,
     mine_newest_first: impl Iterator<Item = E>,
@@ -285,11 +285,11 @@ fn worked_on(named: &str, task: TaskId, at: jiff::Timestamp) -> bool {
     PAGE_WRITTEN.contains(&named) && at.as_millisecond() - made > MAKING_SECONDS * 1_000
 }
 
-pub(super) fn last_task<'a>(state: &'a State, left: &LeftOff) -> Option<&'a Task> {
+pub(in crate::mcp) fn last_task<'a>(state: &'a State, left: &LeftOff) -> Option<&'a Task> {
     state.tasks.get(&left.task?)
 }
 
-pub(super) fn ended_task<'a>(state: &'a State, left: &LeftOff) -> Option<&'a Task> {
+pub(in crate::mcp) fn ended_task<'a>(state: &'a State, left: &LeftOff) -> Option<&'a Task> {
     state.tasks.get(&left.ended?)
 }
 
@@ -325,7 +325,7 @@ fn looked(paths: &Paths) -> Option<Looked> {
     })
 }
 
-pub(super) fn looks_now(paths: &Paths, seen: &Seen, heard: Heard, whole: bool) {
+pub(in crate::mcp) fn looks_now(paths: &Paths, seen: &Seen, heard: Heard, whole: bool) {
     let now = jiff::Timestamp::now();
     let next = match looked(paths) {
         Some(was) if was.saying_again(now) => Looked {
@@ -365,7 +365,7 @@ pub(super) fn looks_now(paths: &Paths, seen: &Seen, heard: Heard, whole: bool) {
     }
 }
 
-pub(super) fn seen_whole(log: &[Event]) -> Seen {
+pub(in crate::mcp) fn seen_whole(log: &[Event]) -> Seen {
     let mut seen = Seen::new();
     for one in log {
         bump(&mut seen, one);
@@ -381,12 +381,16 @@ fn bump(seen: &mut Seen, event: &Event) {
 }
 
 /// Whether anyone but the person wrote it. A plugin is no person, though their computer may sign for it.
-pub(super) fn not_the_person(state: &State, by: Option<&DeviceId>, via: Option<&str>) -> bool {
+pub(in crate::mcp) fn not_the_person(
+    state: &State,
+    by: Option<&DeviceId>,
+    via: Option<&str>,
+) -> bool {
     via.is_some_and(agent::from_a_plugin) || by.is_some_and(|by| state.assistants.contains(by))
 }
 
 /// `None` is "you", what this connection wrote; the same client elsewhere is "another session".
-pub(super) fn whose(
+pub(in crate::mcp) fn whose(
     state: &State,
     by: &DeviceId,
     via: Option<&str>,
@@ -406,10 +410,10 @@ pub(super) fn whose(
     })
 }
 
-pub(super) const ANOTHER_SESSION: &str = "another session";
+pub(in crate::mcp) const ANOTHER_SESSION: &str = "another session";
 
 // A body that came in shared is signed by whoever wrote it there, which is not the person here.
-pub(super) fn signed_by_another(
+pub(in crate::mcp) fn signed_by_another(
     state: &State,
     by: &DeviceId,
     signed: Option<&str>,
@@ -491,35 +495,35 @@ fn moving(state: &State, owners: &BTreeMap<String, TaskId>, event: &Event) -> Op
     state.of_a_task(kept).is_none().then_some(Moving::Paper(id))
 }
 
-pub(super) struct Asked<'a> {
-    pub(super) since: &'a Since,
-    pub(super) mine_too: bool,
-    pub(super) seen: Seen,
-    pub(super) heard: Heard,
+pub(in crate::mcp) struct Asked<'a> {
+    pub(in crate::mcp) since: &'a Since,
+    pub(in crate::mcp) mine_too: bool,
+    pub(in crate::mcp) seen: Seen,
+    pub(in crate::mcp) heard: Heard,
 }
 
-pub(super) struct Moved {
-    pub(super) tasks: Vec<Value>,
-    pub(super) tasks_all: usize,
-    pub(super) docs: Vec<Value>,
-    pub(super) docs_all: usize,
+pub(in crate::mcp) struct Moved {
+    pub(in crate::mcp) tasks: Vec<Value>,
+    pub(in crate::mcp) tasks_all: usize,
+    pub(in crate::mcp) docs: Vec<Value>,
+    pub(in crate::mcp) docs_all: usize,
     /// Who else moved what is shown; this client is named on each line, never here.
-    pub(super) by: BTreeSet<String>,
-    pub(super) seen: Seen,
+    pub(in crate::mcp) by: BTreeSet<String>,
+    pub(in crate::mcp) seen: Seen,
     /// What the next look without `since` skips: the items listed while a page was cut.
-    pub(super) heard: Heard,
+    pub(in crate::mcp) heard: Heard,
     /// One line for each shown, tasks and documents in the order they first moved.
-    pub(super) lines: Vec<String>,
+    pub(in crate::mcp) lines: Vec<String>,
     /// Asked with `since`: how many were heard before this page, and how many come after it.
-    pub(super) skipped: usize,
-    pub(super) page: usize,
-    pub(super) after: usize,
-    pub(super) tasks_more: usize,
-    pub(super) docs_more: usize,
+    pub(in crate::mcp) skipped: usize,
+    pub(in crate::mcp) page: usize,
+    pub(in crate::mcp) after: usize,
+    pub(in crate::mcp) tasks_more: usize,
+    pub(in crate::mcp) docs_more: usize,
 }
 
 impl Moved {
-    pub(super) fn cut(&self) -> bool {
+    pub(in crate::mcp) fn cut(&self) -> bool {
         self.skipped + self.page < self.tasks_all + self.docs_all
     }
 }
@@ -625,7 +629,7 @@ fn hand_named(state: &State, event: &Event, me: &DeviceId) -> (Option<String>, S
     (other, named)
 }
 
-pub(super) fn moved_since(
+pub(in crate::mcp) fn moved_since(
     state: &State,
     log: &[Event],
     asked: Asked,
@@ -745,9 +749,9 @@ pub(super) fn moved_since(
         if left.any() {
             moved.push_str(&format!(
                 "; said done, not published: {}",
-                super::saying::not_published(left)
+                super::super::saying::not_published(left)
             ));
-            told["not_published"] = super::saying::left_open(left);
+            told["not_published"] = super::super::saying::left_open(left);
         }
         let at = when(one.last);
         let hands: Vec<&String> = one.hands.iter().collect();

@@ -3,13 +3,13 @@ use tisty_core::api::links::links::{Brain, Card};
 use tisty_core::model::TaskId;
 use tisty_core::{Paths, State};
 
-use super::super::asked::{how_many, text};
-use super::super::dropped;
-use super::super::jsonrpc::mirrored;
+use super::super::super::asked::{how_many, text};
+use super::super::super::dropped;
+use super::super::super::jsonrpc::mirrored;
+use super::super::super::mistaken::{no_document_called, not_a_task_id};
+use super::super::super::papers::reading::{in_sight, outlined, walked};
+use super::super::super::{Refused, opened};
 use super::super::looking::{brief, gone};
-use super::super::mistaken::{no_document_called, not_a_task_id};
-use super::super::papers::reading::{in_sight, outlined, walked};
-use super::super::{Refused, opened};
 use super::project::{day, last_moved, stage, state_line};
 use super::{Gate, base};
 use tisty_core::api::documents::docs;
@@ -92,8 +92,8 @@ fn titled_at(paths: &Paths, state: &State, which: &str, args: &Value) -> Result<
         return Err(Refused::Missing(no_document_called(state, which)));
     };
     in_sight(state, kept, which)?;
-    let body = docs::read(&paths.docs(), which).map_err(super::super::hitch)?;
-    let section = super::super::sectioned::asked(&body, args)?;
+    let body = docs::read(&paths.docs(), which).map_err(super::super::super::hitch)?;
+    let section = super::super::super::sectioned::asked(&body, args)?;
     Ok(section.map_or(0, |one| one.at))
 }
 
@@ -253,7 +253,7 @@ pub(in crate::mcp) fn of_task(paths: &Paths, which: &str, args: &Value) -> Resul
         task.title,
         said.get("status")
             .and_then(Value::as_str)
-            .unwrap_or_else(|| super::super::named(task.status)),
+            .unwrap_or_else(|| super::super::super::named(task.status)),
         line.map(|one| format!("\nState: {one}"))
             .unwrap_or_default(),
         told

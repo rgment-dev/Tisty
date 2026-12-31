@@ -121,7 +121,7 @@ pub(super) fn what_to_try(
         .collect();
     Some(format!(
         "Nothing carries #{}. These exist, the closest first: {}.",
-        super::super::quoting::clip(tag),
+        super::super::super::quoting::clip(tag),
         closest.join(", ")
     ))
 }

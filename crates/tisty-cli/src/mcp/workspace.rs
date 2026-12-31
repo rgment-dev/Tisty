@@ -1,0 +1,10 @@
+pub(super) mod brain;
+pub(super) mod catalogue;
+pub(super) mod guide;
+pub(super) mod helping;
+pub(super) mod looking;
+pub(crate) mod plugin_guides;
+pub(super) mod pressing;
+pub(super) mod recipes;
+pub(super) mod resuming;
+pub(super) mod reviewing;

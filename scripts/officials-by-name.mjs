@@ -114,7 +114,7 @@ export const ALLOWED = [
   { file: "app/src-tauri/src/plugins/running/health.rs", has: "record.is_official()", why: "Settings: one of Tisty's own is installed or removed, never turned off." },
   { file: "crates/tisty-check-plugin/src/main.rs", has: "Provenance::ReviewedToChangeTisty", why: "The check of a package judges it as the reviewer it is told about would." },
   { file: "crates/tisty-cli/src/run_script.rs", has: "record.is_official() || community_said", why: "Community switch: a script approved for what comes with Tisty runs without it." },
-  { file: "crates/tisty-cli/src/mcp/plugin_guides.rs", has: "record.provenance", why: "A guide is framed for the agents with where it came from." },
+  { file: "crates/tisty-cli/src/mcp/workspace/plugin_guides.rs", has: "record.provenance", why: "A guide is framed for the agents with where it came from." },
   { file: "crates/tisty-plugin/src/backing.rs", has: ".provenance", why: "Trust: the seal must back what the record says of where it came from." },
   { file: "crates/tisty-plugin/src/backing.rs", has: "Provenance::ReviewedToChangeTisty", why: "Trust: the seal must back what the record says of where it came from." },
   { file: "crates/tisty-plugin/src/bundled.rs", has: "Provenance::ReviewedToChangeTisty", why: "The installer's package is admitted as reviewed to change Tisty." },

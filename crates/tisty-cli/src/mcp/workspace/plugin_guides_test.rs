@@ -3,7 +3,7 @@ use serde_json::json;
 use tisty_plugin::record::PACKAGES;
 use tisty_plugin::trust::Provenance;
 
-#[path = "../../tests/plugged/mod.rs"]
+#[path = "../../../tests/plugged/mod.rs"]
 mod plugged;
 
 use plugged::Plugged;
@@ -542,7 +542,7 @@ mod backed_by_its_seal {
     #[test]
     fn no_release_profile_turns_debug_assertions_on_so_a_release_never_takes_the_officials_of_a_test()
      {
-        let workspace = include_str!("../../../../Cargo.toml");
+        let workspace = include_str!("../../../../../Cargo.toml");
         let mut in_release = false;
         for line in workspace.lines().map(str::trim) {
             if line.starts_with('[') {

@@ -6,17 +6,17 @@ use tisty_core::api::links::links::{Brain, Round};
 use tisty_core::model::{Kept, TaskId};
 use tisty_core::{Paths, State};
 
-use super::Refused;
-use super::asked::text;
+use super::super::Refused;
+use super::super::asked::text;
 use tisty_core::api::documents::docs;
 use tisty_core::api::links::links;
 
-pub(super) mod cards;
-pub(super) mod project;
+pub(in crate::mcp) mod cards;
+pub(in crate::mcp) mod project;
 mod ranking;
-pub(super) mod search;
+pub(in crate::mcp) mod search;
 mod tally;
-pub(super) mod zones;
+pub(in crate::mcp) mod zones;
 
 const SIFTS: [&str; 10] = [
     "due",
@@ -31,7 +31,7 @@ const SIFTS: [&str; 10] = [
     "to",
 ];
 
-pub(super) fn brain(paths: &Paths, args: &Value) -> Result<Value, Refused> {
+pub(in crate::mcp) fn brain(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let doc = text(args, "doc");
     let task = text(args, "task");
     if doc.is_some() && task.is_some() {
@@ -72,7 +72,7 @@ pub(super) fn brain(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     zones::all(paths)
 }
 
-pub(super) fn moved(name: &str) -> Option<Refused> {
+pub(in crate::mcp) fn moved(name: &str) -> Option<Refused> {
     let (into, way) = match name {
         "catch_up" | "workspace_catch_up" => (
             "workspace_resume",
@@ -208,19 +208,19 @@ pub(super) fn moved(name: &str) -> Option<Refused> {
     )))
 }
 
-pub(super) fn base(paths: &Paths) -> Option<Brain> {
+pub(in crate::mcp) fn base(paths: &Paths) -> Option<Brain> {
     links::kept_up(paths, Round::Looking)?;
     Brain::looked_at(paths.cache())
 }
 
-pub(super) struct Gate<'a> {
+pub(in crate::mcp) struct Gate<'a> {
     state: &'a State,
     papers: HashMap<&'a str, &'a Kept>,
     root: PathBuf,
 }
 
 impl<'a> Gate<'a> {
-    pub(super) fn new(paths: &Paths, state: &'a State) -> Self {
+    pub(in crate::mcp) fn new(paths: &Paths, state: &'a State) -> Self {
         Self {
             state,
             papers: state
@@ -232,7 +232,7 @@ impl<'a> Gate<'a> {
         }
     }
 
-    pub(super) fn sees(&self, id: &str) -> bool {
+    pub(in crate::mcp) fn sees(&self, id: &str) -> bool {
         if let Ok(ulid) = id.parse::<TaskId>() {
             if let Some(task) = self.state.tasks.get(&ulid) {
                 return !task.folded();

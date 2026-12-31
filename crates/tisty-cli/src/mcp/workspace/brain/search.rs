@@ -5,16 +5,16 @@ use tisty_core::{Paths, State};
 use tisty_core::api::documents::docs::Sighting;
 use tisty_core::api::tasks::view::Scope;
 
-use super::super::asked::{how_many, text};
-use super::super::dropped;
-use super::super::jsonrpc::{mirrored, told};
+use super::super::super::asked::{how_many, text};
+use super::super::super::dropped;
+use super::super::super::jsonrpc::{mirrored, told};
+use super::super::super::mistaken::no_document_called;
+use super::super::super::unpathing::{PATH_MARK, fenced_in};
+use super::super::super::{
+    Refused, alike, already, doc_named, hitch, lists, named_doc, opened, said, scoped,
+};
 use super::super::looking::{
     UNPATHED, brief, how_it_ended, kept_here, placed, standing, standing_of,
-};
-use super::super::mistaken::no_document_called;
-use super::super::unpathing::{PATH_MARK, fenced_in};
-use super::super::{
-    Refused, alike, already, doc_named, hitch, lists, named_doc, opened, said, scoped,
 };
 use super::ranking::{newest_paper_line, newest_said};
 use super::tally::{Tally, what_to_try};
@@ -63,7 +63,7 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
         .unwrap_or_default();
     let past = args.get("after").and_then(Value::as_u64).unwrap_or(0) as usize;
     let within = match text(args, "folder") {
-        Some(said) => Some(super::super::folder_found(&state, &said)?),
+        Some(said) => Some(super::super::super::folder_found(&state, &said)?),
         None => None,
     };
     let docs_too = sifted.none() || sifted.only_tag();
@@ -185,7 +185,7 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
             ""
         };
         let what = match one["page_of"].as_str() {
-            Some(up) => format!("a page of {}", super::super::doc_titled(&state, up)),
+            Some(up) => format!("a page of {}", super::super::super::doc_titled(&state, up)),
             None => "document".into(),
         };
         let marked = match one["marked"].as_str() {
@@ -202,7 +202,7 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
             said(one, "doc")
         )
     }));
-    let asked = super::super::quoting::clip(&query.clone().unwrap_or_else(|| sifted.said()));
+    let asked = super::super::super::quoting::clip(&query.clone().unwrap_or_else(|| sifted.said()));
     if hid {
         lines.push(UNPATHED.to_string());
     }
@@ -265,7 +265,7 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
     if reaches {
         whole["reach"] = json!(REACH);
     }
-    super::super::each::said_once(&mut whole, &["matches", "docs"]);
+    super::super::super::each::said_once(&mut whole, &["matches", "docs"]);
     Ok(mirrored(
         format!(
             "{all} task(s) and {papers_all} document(s) match {asked:?}; showing {} and {}.
@@ -397,7 +397,7 @@ fn filed_from(state: &State, source: &str, today: jiff::civil::Date) -> Value {
         return told(
             format!(
                 "Already proposed from that source, and the person put it out of sight. {}",
-                super::super::chores::out_of_sight_again(task)
+                super::super::super::chores::out_of_sight_again(task)
             ),
             json!({ "found": { "hidden": true } }),
         );
@@ -410,7 +410,7 @@ fn filed_from(state: &State, source: &str, today: jiff::civil::Date) -> Value {
             format!(
                 "{} A new task from this source takes `again`, and only if they want it \
                  back.",
-                super::super::chores::LET_GO
+                super::super::super::chores::LET_GO
             ),
             json!({ "found": { "let_go": true } }),
         );
@@ -428,7 +428,7 @@ fn filed_from(state: &State, source: &str, today: jiff::civil::Date) -> Value {
             Some(task) => format!(
                 "Already proposed from that source: {:?}.{}",
                 task.title,
-                super::super::chores::said_done_way_out(task)
+                super::super::super::chores::said_done_way_out(task)
             ),
             None => "Nothing here came from that source.".into(),
         },
@@ -575,11 +575,11 @@ pub(super) fn inside_a_doc(
         .take_while(|one| {
             let first = room == 0;
             room += said(one, "text").chars().count() + said(one, "around").chars().count();
-            first || room <= super::super::WHOLE_UP_TO
+            first || room <= super::super::super::WHOLE_UP_TO
         })
         .collect();
 
-    let cited = super::super::quoting::clip(&query);
+    let cited = super::super::super::quoting::clip(&query);
     let whole_names = match longer {
         0 => String::new(),
         many => format!(
@@ -644,7 +644,7 @@ pub(super) fn inside_a_doc(
     if all > 0 && found.is_empty() {
         kept["past_end"] = json!(true);
     }
-    super::super::each::said_once(&mut kept, &["lines"]);
+    super::super::super::each::said_once(&mut kept, &["lines"]);
     Ok(mirrored(said, kept))
 }
 const AROUND_A_HIT: usize = 1;
@@ -741,7 +741,7 @@ impl Where {
     // so neither is named there.
     fn of(task: &Task, said: &super::ranking::Said) -> Self {
         let layered = task.read_in_layers();
-        let refs = super::super::layer_refs::Refs::of(task);
+        let refs = super::super::super::layer_refs::Refs::of(task);
         Self {
             kind: said.kind,
             line: String::new(),
@@ -843,7 +843,7 @@ fn papers_here(
     let inside = |one: &tisty_core::model::Kept| {
         within.is_none_or(|at| {
             one.folder
-                .is_some_and(|it| it == at || super::super::placing::beneath(state, it, at))
+                .is_some_and(|it| it == at || super::super::super::placing::beneath(state, it, at))
         })
     };
     let tagged = |one: &tisty_core::model::Kept| {
@@ -858,7 +858,7 @@ fn papers_here(
                 .as_ref()
                 .filter(|_| !state.held_away(one))
                 .map(|how| {
-                    super::super::papers::flagging::reason_said(
+                    super::super::super::papers::flagging::reason_said(
                         state,
                         how.reason.as_deref(),
                         how.instead.as_deref(),
@@ -1183,7 +1183,7 @@ fn standing_said(task: &Task, today: jiff::civil::Date) -> String {
         Some(word) => format!(
             "{}, said {} and waiting for the person",
             standing(task),
-            super::super::chores::marked_as(word)
+            super::super::super::chores::marked_as(word)
         ),
         None => standing(task),
     };

@@ -465,7 +465,7 @@ fn a_line_counts_what_was_done_and_says_a_word_once() {
 #[test]
 fn a_deleted_newest_task_leaves_nothing_to_pick_up_and_older_ones_are_only_named() {
     // The client is kept once per process, so the test reads which one it is rather than assume.
-    super::super::jsonrpc::speaking_as("claude-code");
+    super::super::super::jsonrpc::speaking_as("claude-code");
     let me = speaking_through();
     let other = match me.as_deref() {
         Some("codex") => "cursor",

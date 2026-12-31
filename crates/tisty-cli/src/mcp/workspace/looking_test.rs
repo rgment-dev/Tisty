@@ -180,7 +180,7 @@ fn a_note_for_the_page_of_a_task_deleted_meanwhile_is_refused_and_leaves_no_page
         (true, "the date moved"),
         (false, &long),
     ] {
-        let said = super::super::task_notes::noted_on_page(
+        let said = super::super::super::task_notes::noted_on_page(
             &paths,
             &before,
             &mut agent,
@@ -196,7 +196,7 @@ fn a_note_for_the_page_of_a_task_deleted_meanwhile_is_refused_and_leaves_no_page
     }
     assert!(tisty_core::api::documents::docs::all(&paths.docs()).is_empty());
 
-    let kept = super::super::task_notes::noted_on_page(
+    let kept = super::super::super::task_notes::noted_on_page(
         &paths,
         &before,
         &mut agent,

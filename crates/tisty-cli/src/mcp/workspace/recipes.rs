@@ -4,7 +4,7 @@ use tisty_core::api::syncing::agents;
 
 const UNNAMED_CLIENT: &str = "unknown";
 
-pub(super) const CATCH_UP: &str = "\
+pub(in crate::mcp) const CATCH_UP: &str = "\
 ## Catch up
 
 What the person asks with «where were we?», «what is on today?», «what did I close?». It only \
@@ -38,7 +38,7 @@ rather than guessing.
 3. Tell the person in a few lines, naming tasks by title and list, never by id. Offer to take one \
 up, and take none until they say so.";
 
-pub(super) const PLAN: &str = concat!(
+pub(in crate::mcp) const PLAN: &str = concat!(
     "\
 ## Plan
 
@@ -69,7 +69,7 @@ by id. Work it as `workspace_help` (`kind: \"rules\"`, `topic: \"tasks/working\"
 stop, as `topic: \"tisty-handoff\"` says."
 );
 
-pub(super) const TIDY: &str = "\
+pub(in crate::mcp) const TIDY: &str = "\
 ## Tidy
 
 What the person asks with «tidy up my Tisty», «go over this folder»: a pass over what Tisty \
@@ -136,7 +136,7 @@ const TAUGHT_AS: [(&str, &str); 8] = [
     ("report", "tisty-report"),
 ];
 
-pub(super) fn named(topic: &str) -> Option<&'static str> {
+pub(in crate::mcp) fn named(topic: &str) -> Option<&'static str> {
     match topic {
         "plan" => Some(PLAN),
         "catch-up" => Some(CATCH_UP),
@@ -149,7 +149,7 @@ pub(super) fn named(topic: &str) -> Option<&'static str> {
 }
 
 // The lines every skill's «Read the conversation first» shares, word for word, as its SKILL.md has them.
-pub(super) const SHARED: [&str; 3] = [
+pub(in crate::mcp) const SHARED: [&str; 3] = [
     "- Write in the language of what you write on: what you add to a document or a task that already exists goes in the language it is written in, and what you start new, like what you say in the chat, goes in the person's. The fixed words of the templates (headings, labels, table heads, set phrases) are shown in Spanish, some in English too: translate them into the language you are writing in. What you quote stays as it was said.",
     "- A key, a token, a password or someone's personal data (an email, a phone number, an id number, an address) is written `[redacted]` in everything you leave in Tisty, also inside evidence quoted «as it appeared»: the rest of the line stays exact. A value given to a key, a token, a code or a password is one, however short or plain it looks. A name the person gave, and what is public on purpose (a version, a commit, a path), are kept.",
     "- When you tell the person about a task or a document in Tisty, made, changed or only read, give each as a link to open it: the `link_for_the_person` its answer brought, as it came, `[Its title](tisty://task?id=…)`; when the answer brought none, build it from the id it gave, `[Its title](tisty://task?id=<id>)` or `[Its title](tisty://doc?id=<id>)`. Never a bare id, nor a title with no link.",
@@ -162,7 +162,7 @@ const SHARED_AGAIN: &str = "- Write in the language of what you write on, and gi
 static SHARED_GIVEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// A recipe or skill as `workspace_help` hands it: a skill's shared lines come whole once a session.
-pub(super) fn guided(topic: &str) -> Option<String> {
+pub(in crate::mcp) fn guided(topic: &str) -> Option<String> {
     let whole = named(topic)?;
     let lines: Vec<&str> = whole.lines().collect();
     if !SHARED.iter().all(|one| lines.contains(one)) {
@@ -182,7 +182,7 @@ pub(super) fn guided(topic: &str) -> Option<String> {
     Some(said.join("\n"))
 }
 
-pub(super) fn counted(paths: &tisty_core::Paths, topic: &str, at: jiff::Timestamp) {
+pub(in crate::mcp) fn counted(paths: &tisty_core::Paths, topic: &str, at: jiff::Timestamp) {
     let topic = topic.trim();
     let Some((_, skill)) = TAUGHT_AS
         .iter()
@@ -198,7 +198,7 @@ pub(super) fn counted(paths: &tisty_core::Paths, topic: &str, at: jiff::Timestam
     if off {
         return;
     }
-    let agent = super::jsonrpc::speaking_through()
+    let agent = super::super::jsonrpc::speaking_through()
         .map(|said| agent::client_id(&said).map_or(said, str::to_string))
         .unwrap_or_else(|| UNNAMED_CLIENT.to_string());
     if let Some(run) = SkillRun::of(at, &agent, skill, By::Agent) {

@@ -698,7 +698,7 @@ the person's.
 A refusal says why and what would work: read it, do what it says, and never send the same call \
 again unchanged.";
 
-pub(super) fn instructions(today: jiff::civil::Date) -> String {
+pub(in crate::mcp) fn instructions(today: jiff::civil::Date) -> String {
     // The weekday spares a model counting days when the person says «on Thursday».
     let day = today.strftime("%A");
     format!("Today is {day}, {today}.\n\n{HEAD}")
@@ -838,7 +838,7 @@ const SECTIONS: &[(&str, &str, &str)] = &[
 ];
 
 // A topic longer than this is answered with its sections, each read alone.
-pub(super) const SECTIONED_PAST: usize = 6_000;
+pub(in crate::mcp) const SECTIONED_PAST: usize = 6_000;
 
 const INDEX: &str = "\
 ## Always
@@ -904,19 +904,19 @@ fn whole_topic(topic: &str) -> Option<String> {
     Some(joined(|title| titles.contains(&title)))
 }
 
-pub(super) fn counted(many: usize) -> String {
+pub(in crate::mcp) fn counted(many: usize) -> String {
     match many / 1_000 {
         0 => many.to_string(),
         thousands => format!("{thousands},{:03}", many % 1_000),
     }
 }
 
-pub(super) fn size(said: &str) -> String {
+pub(in crate::mcp) fn size(said: &str) -> String {
     format!("{} characters", counted(said.chars().count()))
 }
 
 // A model reads about four characters as one token.
-pub(super) fn weight(said: &str) -> String {
+pub(in crate::mcp) fn weight(said: &str) -> String {
     let chars = said.chars().count();
     format!(
         "{} characters, about {} tokens",
@@ -997,7 +997,7 @@ fn one_section(topic: &str, slug: &str) -> Option<String> {
         .or_else(|| {
             Some(format!(
                 "No section of {topic} is called {:?}.\n\n{}",
-                super::quoting::clip(slug),
+                super::super::quoting::clip(slug),
                 sectioned(topic)?
             ))
         })
@@ -1006,11 +1006,11 @@ fn one_section(topic: &str, slug: &str) -> Option<String> {
 fn unknown(asked: &str) -> String {
     format!(
         "No topic is called {:?}.\n\n{INDEX}",
-        super::quoting::clip(asked)
+        super::super::quoting::clip(asked)
     )
 }
 
-pub(super) fn rules(args: &Value) -> Value {
+pub(in crate::mcp) fn rules(args: &Value) -> Value {
     let topic = args["topic"]
         .as_str()
         .map(str::trim)
@@ -1034,7 +1034,7 @@ pub(super) fn rules(args: &Value) -> Value {
             (None, None) => super::recipes::guided(asked).unwrap_or_else(|| unknown(asked)),
         },
     };
-    super::jsonrpc::said_alone(match in_english(args) {
+    super::super::jsonrpc::said_alone(match in_english(args) {
         true => said,
         false => format!("{RULES_IN_ENGLISH}\n\n{said}"),
     })
@@ -1053,7 +1053,7 @@ fn in_english(args: &Value) -> bool {
 
 /// What a call does to what the person keeps, which hosts read to decide what to ask about first.
 #[derive(Clone, Copy)]
-pub(super) enum Effect {
+pub(in crate::mcp) enum Effect {
     Reads,
     // Changes nothing the person keeps, but the next call hears only what moved after this one.
     Looks,
@@ -1082,7 +1082,7 @@ impl Effect {
     }
 }
 
-pub(super) const EFFECTS: [(&str, Effect); 15] = [
+pub(in crate::mcp) const EFFECTS: [(&str, Effect); 15] = [
     ("workspace_resume", Effect::Looks),
     ("workspace_search", Effect::Reads),
     ("workspace_read", Effect::Reads),
@@ -1119,8 +1119,8 @@ pub(crate) fn writes(name: &str) -> bool {
     }
 }
 
-pub(super) fn tools() -> Value {
-    super::tool_list::tools()
+pub(in crate::mcp) fn tools() -> Value {
+    super::super::tool_list::tools()
 }
 
 #[cfg(test)]
@@ -1128,14 +1128,14 @@ pub(super) fn tools() -> Value {
 mod tests;
 
 // A tool missing here only rings for nothing; the window's own round still catches what it wrote.
-pub(super) const ONLY_READS: [&str; 4] = [
+pub(in crate::mcp) const ONLY_READS: [&str; 4] = [
     "workspace_resume",
     "workspace_search",
     "workspace_read",
     "workspace_help",
 ];
 
-pub(super) fn only_reads(name: &str, params: &Value) -> bool {
+pub(in crate::mcp) fn only_reads(name: &str, params: &Value) -> bool {
     ONLY_READS.contains(&name)
         || (name == "file_transfer" && params["arguments"]["action"].as_str() == Some("export_doc"))
 }

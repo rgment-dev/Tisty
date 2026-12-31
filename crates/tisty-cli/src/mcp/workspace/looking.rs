@@ -5,22 +5,22 @@ use tisty_core::State;
 use tisty_core::api::tasks::standing::Standing;
 use tisty_core::model::{Priority, Step, Tag, Task, TaskId};
 
-use super::asked::{strings, text};
-use super::dropped::{self, decided_not_to_do};
-use super::jsonrpc::{mirrored, told};
-use super::layered_reading::{self, Reading, Wanted};
-use super::lists;
-use super::mistaken::not_a_task_id;
+use super::super::asked::{strings, text};
+use super::super::dropped::{self, decided_not_to_do};
+use super::super::jsonrpc::{mirrored, told};
+use super::super::layered_reading::{self, Reading, Wanted};
+use super::super::lists;
+use super::super::mistaken::not_a_task_id;
+use super::super::reference_reading::{self, every_link};
+use super::super::task_reading::{Label, Page, widened, window};
+use super::super::task_state::Stated;
+use super::super::unpathing::unpathed_body;
+use super::super::{Refused, hitch, named, opened, trail, when};
 use super::pressing::{name_pressing, pressed, pressing, tallied};
-use super::reference_reading::{self, every_link};
 use super::resuming::{
     Asked, Heard, LEFT_NAMED, LeftOff, MOVED_PAGE, MOVED_SHOWN, Moved, Since, Window, ended_task,
     last_task, left_off, looks_now, moved_since, seen_whole, whose,
 };
-use super::task_reading::{Label, Page, widened, window};
-use super::task_state::Stated;
-use super::unpathing::unpathed_body;
-use super::{Refused, hitch, named, opened, trail, when};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::mcp::agent;
@@ -37,7 +37,7 @@ const DOC_ONLY: [&str; 9] = [
     "section", "from", "to", "chars", "cursor", "as", "marks", "versions", "version",
 ];
 
-pub(super) fn read(paths: &Paths, args: &Value) -> Result<Value, Refused> {
+pub(in crate::mcp) fn read(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let (only, other) = match (text(args, "task"), text(args, "doc")) {
         (Some(_), Some(_)) => {
             return Err(Refused::Tool(
@@ -67,7 +67,7 @@ pub(super) fn read(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     }
     match text(args, "task") {
         Some(said) => read_task(paths, args, said),
-        None => super::papers::reading::read_doc(paths, args),
+        None => super::super::papers::reading::read_doc(paths, args),
     }
 }
 
@@ -91,7 +91,7 @@ fn sized(args: &Value) -> Result<(), Refused> {
         return Err(Refused::Tool(format!(
             "`chars` on a task sizes a `full: true` read or a `notes: 0` one, up to {}. Nothing \
              was read.",
-            super::task_reading::ASKED_AT_MOST
+            super::super::task_reading::ASKED_AT_MOST
         )));
     }
     Ok(())
@@ -366,7 +366,7 @@ fn answered(
     plainly: String,
     mut whole: Value,
 ) -> Result<Value, Refused> {
-    super::each::said_once(&mut whole, &["journal", "parts"]);
+    super::super::each::said_once(&mut whole, &["journal", "parts"]);
     let print = answer_print(&plainly, &whole, &unseen(state, task));
     if let Some(since) = text(args, "print").and_then(|held| held_since(&held, &print)) {
         return Ok(told(
@@ -421,7 +421,7 @@ fn held_since(held: &str, print: &str) -> Option<String> {
 
 const PRINT_HELD: usize = 16;
 
-pub(super) fn catch_up(paths: &Paths, args: &Value) -> Result<Value, Refused> {
+pub(in crate::mcp) fn catch_up(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let (state, store) = opened(paths)?;
     let today = jiff::ZonedDateTime::now().date();
 
@@ -642,7 +642,7 @@ pub(super) fn catch_up(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         if let Some(waiting) = said_done_waiting(&state, &mut kept) {
             said.push(waiting);
         }
-        if let Some((left, sheet)) = super::left_open::glance(&state) {
+        if let Some((left, sheet)) = super::super::left_open::glance(&state) {
             said.push(left);
             kept.insert("closed_with_open_records".into(), sheet);
         }
@@ -671,7 +671,7 @@ pub(super) fn catch_up(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         });
     }
     let mut kept = Value::Object(kept);
-    super::each::said_once(&mut kept, &["tasks", "docs", "pressing"]);
+    super::super::each::said_once(&mut kept, &["tasks", "docs", "pressing"]);
     Ok(told(spoken(&said), kept))
 }
 
@@ -681,8 +681,8 @@ fn at_hand(
     today: jiff::civil::Date,
 ) -> impl Iterator<Item = (&'static str, String, Value)> {
     [
-        ("ideas", super::ideas::glance(paths, state)),
-        ("diary", super::diary::glance(paths, state)),
+        ("ideas", super::super::ideas::glance(paths, state)),
+        ("diary", super::super::diary::glance(paths, state)),
         ("review", super::reviewing::glance(paths, state, today)),
     ]
     .into_iter()
@@ -872,7 +872,7 @@ fn open_by_list(listed: &[(&str, usize)], (named, inbox): (&str, usize)) -> Stri
     )
 }
 
-pub(super) fn counted_tags(state: &State) -> Vec<(&str, usize)> {
+pub(in crate::mcp) fn counted_tags(state: &State) -> Vec<(&str, usize)> {
     let mut how: std::collections::BTreeMap<&str, usize> = Default::default();
     for one in state
         .tasks
@@ -914,9 +914,9 @@ fn newest_docs(state: &State) -> Vec<Value> {
 }
 
 // The same text is published, drawn for people and whole for assistants, so an answer can point a person there.
-pub(super) const GUIDE: &str = "https://markdown.tisty.app/";
+pub(in crate::mcp) const GUIDE: &str = "https://markdown.tisty.app/";
 
-pub(super) const NEWEST_SHOWN: usize = 8;
+pub(in crate::mcp) const NEWEST_SHOWN: usize = 8;
 const NEWEST_AT_CATCH_UP: usize = 3;
 
 const TAGS_AT_A_GLANCE: usize = 40;
@@ -959,7 +959,7 @@ const READ_FIELDS: [&str; 34] = [
 ];
 
 /// The tombstone knows: what the person erased is said to be erased, not merely missing.
-pub(super) fn gone(state: &State, said: &str) -> Refused {
+pub(in crate::mcp) fn gone(state: &State, said: &str) -> Refused {
     match said.parse::<TaskId>() {
         Ok(id) if state.is_erased(id) => Refused::Tool(format!(
             "{said} was erased by the person, and stays erased. If the same work has come back, \
@@ -973,7 +973,7 @@ pub(super) fn gone(state: &State, said: &str) -> Refused {
 }
 
 /// Writes on a task that still stands with the store held: one deleted meanwhile would swallow it in silence.
-pub(super) fn landing(
+pub(in crate::mcp) fn landing(
     store: &mut tisty_core::Store,
     id: TaskId,
     ops: Vec<tisty_core::Op>,
@@ -998,7 +998,7 @@ fn waiting_word(part: &Task) -> Option<&'static str> {
     })
 }
 
-pub(super) fn standing(task: &Task) -> String {
+pub(in crate::mcp) fn standing(task: &Task) -> String {
     match task.completed_at.filter(|_| !task.is_open()) {
         Some(at) => format!("{} {}", named(task.status), when(at)),
         None => named(task.status).to_string(),
@@ -1007,7 +1007,7 @@ pub(super) fn standing(task: &Task) -> String {
 
 /// Done and dropped are not the same thing to tell the person who asks; and what they hid,
 /// `read` does not reach.
-pub(super) fn how_it_ended(task: &Task) -> String {
+pub(in crate::mcp) fn how_it_ended(task: &Task) -> String {
     let mut said = match task.status {
         tisty_core::model::Status::Dropped if task.dropped_by_agent() => {
             "An agent dropped it — the person never decided it — and it is history".to_string()
@@ -1033,15 +1033,15 @@ pub(super) fn how_it_ended(task: &Task) -> String {
 
 /// Attaching records where a file came from, and those paths are the person's disk. The agent
 /// needs the card, not the shape of their home directory.
-pub(super) fn kept_here(body: &str) -> String {
+pub(in crate::mcp) fn kept_here(body: &str) -> String {
     unpathed_body(body)
 }
 
-pub(super) const UNPATHED: &str = "A path on this machine reads as [path] here, unless it was written in backticks; the person \
+pub(in crate::mcp) const UNPATHED: &str = "A path on this machine reads as [path] here, unless it was written in backticks; the person \
      sees it whole in the window.";
 
 /// A field that says nothing still costs the reader a line, so it is left out.
-pub(super) fn brief(task: &Task, state: &State, today: jiff::civil::Date) -> Value {
+pub(in crate::mcp) fn brief(task: &Task, state: &State, today: jiff::civil::Date) -> Value {
     let mut kept = serde_json::Map::new();
     let mut put = |key: &str, one: Value| {
         let empty = one.is_null()
@@ -1149,23 +1149,23 @@ pub(super) fn brief(task: &Task, state: &State, today: jiff::civil::Date) -> Val
 }
 
 /// A closed task's dates no longer press, so it is never handed a standing that would read as urgent.
-pub(super) fn standing_of(task: &Task, today: jiff::civil::Date) -> Option<Standing> {
+pub(in crate::mcp) fn standing_of(task: &Task, today: jiff::civil::Date) -> Option<Standing> {
     let how = tisty_core::api::tasks::standing::standing(task, today);
     (task.is_open() && how != Standing::Undated).then_some(how)
 }
 
-pub(super) fn list_of<'a>(state: &'a State, task: &Task) -> Option<&'a str> {
+pub(in crate::mcp) fn list_of<'a>(state: &'a State, task: &Task) -> Option<&'a str> {
     task.list
         .and_then(|at| state.lists.get(&at))
         .map(|one| one.name.as_str())
 }
 
-pub(super) fn placed(state: &State, task: &Task) -> String {
+pub(in crate::mcp) fn placed(state: &State, task: &Task) -> String {
     list_of(state, task).map_or_else(|| "in the inbox".to_string(), |one| format!("in {one}"))
 }
 
 // A client that hands the model only the text must still see when a task is due, as `fields` kept it.
-pub(super) fn facts_line(whole: &Value) -> String {
+pub(in crate::mcp) fn facts_line(whole: &Value) -> String {
     let word = |key: &str| whole.get(key).and_then(Value::as_str);
     let listed = |key: &str| -> Vec<String> {
         whole
@@ -1213,7 +1213,7 @@ pub(super) fn facts_line(whole: &Value) -> String {
     }
 }
 
-pub(super) fn named_task(state: &State, task: &Task) -> String {
+pub(in crate::mcp) fn named_task(state: &State, task: &Task) -> String {
     format!("{:?} {} [{}]", task.title, placed(state, task), task.id)
 }
 

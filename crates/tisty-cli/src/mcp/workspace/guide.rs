@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use super::jsonrpc::said_alone;
+use super::super::jsonrpc::said_alone;
 use tisty_core::api::documents::docs;
 
 // The reference's sections in reading order, named the same in both languages so one topic reads either.
@@ -62,7 +62,7 @@ fn sections(reference: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-pub(super) fn language(args: &Value) -> Value {
+pub(in crate::mcp) fn language(args: &Value) -> Value {
     let lang = args["lang"].as_str().unwrap_or("en");
     let drawn = tisty_core::i18n::t(lang, "guide.url");
     let reference = tisty_markdown::reference(lang).trim_end();
@@ -84,7 +84,7 @@ pub(super) fn language(args: &Value) -> Value {
             Some(at) if at < found.len() => found[at].1.clone(),
             _ => format!(
                 "No topic is called {:?}.\n\n{}",
-                super::quoting::clip(topic),
+                super::super::quoting::clip(topic),
                 indexed(&found)
             ),
         },
@@ -153,7 +153,7 @@ fn icons_asked(asked: &str) -> String {
         };
         return format!(
             "Icon names that hold {:?} ({}): {}{more}.",
-            super::quoting::clip(&word),
+            super::super::quoting::clip(&word),
             holding.len(),
             holding[..holding.len() - left].join(", ")
         );
@@ -165,7 +165,7 @@ fn icons_asked(asked: &str) -> String {
     };
     format!(
         "No icon name holds {:?}.{near} The names are English words for what they draw.\n\n{}",
-        super::quoting::clip(&word),
+        super::super::quoting::clip(&word),
         icon_families()
     )
 }

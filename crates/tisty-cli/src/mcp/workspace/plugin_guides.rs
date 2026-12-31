@@ -11,8 +11,8 @@ use tisty_plugin::manifest::{Manifest, id_well_formed};
 use tisty_plugin::package::{Package, sha256};
 use tisty_plugin::record::{Installed, RECORDS};
 
+use super::super::jsonrpc::said_alone;
 use super::catalogue::{SECTIONED_PAST, size};
-use super::jsonrpc::said_alone;
 
 // Off unless the person turned on community plugins on this computer, in Settings › Plugins.
 pub(crate) fn community_on(paths: &Paths) -> bool {
@@ -79,7 +79,7 @@ fn backed(paths: &Paths, record: &Installed, package: &Package) -> bool {
     backing::backed(&paths.plugins(), record, package, &prints)
 }
 
-pub(super) enum Speaking {
+pub(in crate::mcp) enum Speaking {
     Absent,
     Backed {
         manifest: Box<Manifest>,
@@ -88,7 +88,7 @@ pub(super) enum Speaking {
     Shut,
 }
 
-pub(super) fn speaking(paths: &Paths, id: &str) -> Speaking {
+pub(in crate::mcp) fn speaking(paths: &Paths, id: &str) -> Speaking {
     let community = community_on(paths);
     let (record, manifest, package) = match approved::held(
         &paths.plugins(),
@@ -113,7 +113,7 @@ pub(super) fn speaking(paths: &Paths, id: &str) -> Speaking {
     }
 }
 
-pub(super) fn pointed(id: &str) -> String {
+pub(in crate::mcp) fn pointed(id: &str) -> String {
     format!(
         "The plugin `{id}` declares this type of document and has a guide for agents, written by \
          its author: {}.",
@@ -121,7 +121,7 @@ pub(super) fn pointed(id: &str) -> String {
     )
 }
 
-pub(super) fn asked_at(id: &str) -> String {
+pub(in crate::mcp) fn asked_at(id: &str) -> String {
     format!("`workspace_help` (`kind: \"plugins\"`, `topic: \"{id}\"`)")
 }
 
@@ -218,7 +218,7 @@ fn answer(record: &Installed, text: &str, section: Option<&str>) -> String {
             None => format!(
                 "The guide of `{}` has no section called {:?}.\n\n{}",
                 record.id,
-                super::quoting::clip(asked),
+                super::super::quoting::clip(asked),
                 outline(record, &parts)
             ),
         },
@@ -243,7 +243,7 @@ fn outline(record: &Installed, parts: &[(String, String, String)]) -> String {
     )
 }
 
-pub(super) fn plugin_guides(paths: &Paths, args: &Value) -> Value {
+pub(in crate::mcp) fn plugin_guides(paths: &Paths, args: &Value) -> Value {
     let offering = offering(paths);
     let locale = tisty_core::Config::load(&paths.config_file())
         .ok()
@@ -271,7 +271,7 @@ pub(super) fn plugin_guides(paths: &Paths, args: &Value) -> Value {
             match offering.iter().find(|record| record.id == id).cloned() {
                 None => format!(
                     "No plugin installed here called {:?} offers a guide.\n\n{}",
-                    super::quoting::clip(id),
+                    super::super::quoting::clip(id),
                     listed(paths, offering)
                 ),
                 Some(record) => match read_guide(paths, &record, lang) {

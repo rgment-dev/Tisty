@@ -3,14 +3,14 @@ use tisty_core::api::documents::forgotten;
 use tisty_core::api::syncing::lately;
 use tisty_core::{Paths, State, api::tasks::review};
 
-pub(super) const HOW_TO_HELP: &str = "Offer to walk it with the person, one stop at a time: \
+pub(in crate::mcp) const HOW_TO_HELP: &str = "Offer to walk it with the person, one stop at a time: \
 what waits to be decided, what was marked as past, what was forgotten. The window's Review shows \
 all three. Help with what they ask, such as sorting an idea as `workspace_help` (`kind: \"rules\"`, `topic: \"ideas\"`) says, giving a \
 task its list, or saying why a document looks past. The person decides: never archive, delete, \
 mark or close anything on your own. Finishing the review is theirs, and closing this round brings \
 the next one.";
 
-pub(super) fn glance(
+pub(in crate::mcp) fn glance(
     paths: &Paths,
     state: &State,
     today: jiff::civil::Date,

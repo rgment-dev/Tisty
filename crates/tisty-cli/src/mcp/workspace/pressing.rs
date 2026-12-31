@@ -15,11 +15,11 @@ const PRESSING: [Standing; 4] = [
 const PRESSING_SHOWN: usize = 5;
 
 /// What an agent said done or not doing waits for the person, not for work, so it is left out.
-pub(super) fn pressing(state: &State, today: jiff::civil::Date) -> Vec<(Standing, &Task)> {
+pub(in crate::mcp) fn pressing(state: &State, today: jiff::civil::Date) -> Vec<(Standing, &Task)> {
     pressing_among(state.tasks.values().filter(|one| !one.folded()), today)
 }
 
-pub(super) fn pressing_among<'a>(
+pub(in crate::mcp) fn pressing_among<'a>(
     tasks: impl Iterator<Item = &'a Task>,
     today: jiff::civil::Date,
 ) -> Vec<(Standing, &'a Task)> {
@@ -49,7 +49,7 @@ fn word(how: Standing) -> String {
 }
 
 /// Every count goes out even at zero, so a missing key never has to be read as «none».
-pub(super) fn tallied(pressing: &[(Standing, &Task)]) -> Vec<(String, usize)> {
+pub(in crate::mcp) fn tallied(pressing: &[(Standing, &Task)]) -> Vec<(String, usize)> {
     PRESSING
         .iter()
         .map(|how| {
@@ -59,7 +59,7 @@ pub(super) fn tallied(pressing: &[(Standing, &Task)]) -> Vec<(String, usize)> {
         .collect()
 }
 
-pub(super) fn pressed(tally: &[(String, usize)]) -> String {
+pub(in crate::mcp) fn pressed(tally: &[(String, usize)]) -> String {
     let told: Vec<String> = tally
         .iter()
         .filter(|(_, many)| *many > 0)
@@ -71,7 +71,7 @@ pub(super) fn pressed(tally: &[(String, usize)]) -> String {
     format!(" ({})", told.join(", "))
 }
 
-pub(super) fn name_pressing(
+pub(in crate::mcp) fn name_pressing(
     state: &State,
     pressing: &[(Standing, &Task)],
     open: usize,

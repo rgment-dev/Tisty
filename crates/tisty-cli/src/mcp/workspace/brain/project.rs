@@ -2,10 +2,10 @@ use serde_json::{Value, json};
 use tisty_core::model::{StepCount, Task};
 use tisty_core::{Paths, State};
 
-use super::super::asked::{how_many, text};
-use super::super::chores::seen_task;
-use super::super::jsonrpc::mirrored;
-use super::super::{Refused, opened};
+use super::super::super::asked::{how_many, text};
+use super::super::super::chores::seen_task;
+use super::super::super::jsonrpc::mirrored;
+use super::super::super::{Refused, opened};
 use super::SIFTS;
 use tisty_core::api::tasks::mother;
 use tisty_core::api::tasks::task_state;
@@ -309,7 +309,7 @@ pub(in crate::mcp) fn view(paths: &Paths, args: &Value) -> Result<Value, Refused
         .join(", "),
         lines.join("\n")
     );
-    super::super::each::said_once(&mut kept, &["parts"]);
+    super::super::super::each::said_once(&mut kept, &["parts"]);
     Ok(mirrored(text, kept))
 }
 
