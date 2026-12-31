@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import type { KeysKept } from "../plugins/keysKept";
+import type { KeysKept } from "../plugins/kept/keysKept";
 
-let kept: typeof import("../plugins/keysKept");
+let kept: typeof import("../plugins/kept/keysKept");
 const stops: (() => void)[] = [];
 const insisted = vi.fn();
 
@@ -43,7 +43,7 @@ beforeEach(async () => {
   vi.spyOn(document, "hasFocus").mockReturnValue(true);
   insisted.mockClear();
   vi.resetModules();
-  kept = await import("../plugins/keysKept");
+  kept = await import("../plugins/kept/keysKept");
 });
 afterEach(() => {
   for (const stop of stops.splice(0)) stop();

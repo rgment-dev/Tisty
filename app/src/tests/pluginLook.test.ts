@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { adopt } from "../locales";
-import { HUE_TOKENS, lookNow, onLook, THEME_TOKENS } from "../plugins/look";
+import { HUE_TOKENS, lookNow, onLook, THEME_TOKENS } from "../plugins/kept/look";
 import { above } from "./above";
 
 const root = document.documentElement;

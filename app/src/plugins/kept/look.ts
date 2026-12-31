@@ -1,5 +1,5 @@
 import type { Hues, Look, ThemeToken } from "tisty-api";
-import { locale, onTongue } from "../locales";
+import { locale, onTongue } from "../../locales";
 
 type HueToken = keyof Hues;
 

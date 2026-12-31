@@ -15,13 +15,13 @@ import { declaresPage, openPage } from "../folders";
 import { argued } from "../kept/argued";
 import { ungranted } from "../kept/bridge";
 import { type Hand, handless } from "../kept/gesture";
+import { ledTo } from "../kept/leading";
 import type { Method, Methods } from "../kept/method";
 import { openPlugins } from "../kept/opened";
+import { LONGEST_TEXT, painted, saidBy } from "../kept/painting";
 import { pictured } from "../kept/picture";
 import { BridgeRefusal, refusalOf, refused } from "../kept/refusal";
 import { type Found, THINGS, type Thing } from "../kept/things";
-import { ledTo } from "../leading";
-import { LONGEST_TEXT, painted, saidBy } from "../painting";
 
 export const OPEN_METHOD = "ui.open";
 export const LINK_METHOD = "docs.openLink";

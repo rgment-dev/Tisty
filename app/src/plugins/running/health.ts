@@ -3,7 +3,7 @@ import { pluginAnswered, pluginFailed, pluginsOpen, pluginWorked } from "../../a
 import { openedWith } from "../carrying";
 import type { Bridge, Fault as Broke } from "../kept/bridge";
 import { openPlugins, setOpen } from "../kept/opened";
-import { closesPlayers } from "../players";
+import { closesPlayers } from "../kept/players";
 import { seeAgentsWork } from "../seeingAgentsWork";
 import { movesOut, parts, partsOnSilence } from "./homes";
 import { askWent, tellWent } from "./went";

@@ -6,7 +6,7 @@ import type { Filed, Papers } from "../core";
 import { hide, rowKey, showAll } from "../hiding";
 import { sheetChoices } from "../plugins/calls/interface/pluginChoices";
 import { readRows, setRows } from "../plugins/calls/interface/rows";
-import { readItems } from "../plugins/items";
+import { readItems } from "../plugins/kept/items";
 import { setOpen } from "../plugins/kept/opened";
 import { chooseSheet } from "../plugins/sheets";
 import Folder from "../ui/Folder";

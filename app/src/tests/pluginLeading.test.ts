@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ledTo } from "../plugins/leading";
+import { ledTo } from "../plugins/kept/leading";
 
 describe("ledTo", () => {
   it("leads to a document, with or without a heading of it", () => {

@@ -2,14 +2,14 @@ import type { Answered, SaveKind as KindNow } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginSave, pluginSaveMade } from "../api/plugins";
 import { t } from "../locales";
-import { inert } from "./inert";
 import { argued } from "./kept/argued";
 import { type Hand, handless } from "./kept/gesture";
+import { inert } from "./kept/inert";
 import type { Methods } from "./kept/method";
+import { LONGEST_TEXT, painted, saidBy } from "./kept/painting";
 import { pictured } from "./kept/picture";
 import { BridgeRefusal } from "./kept/refusal";
 import type { SaveKind, UiSaveArgs } from "./kept/types";
-import { LONGEST_TEXT, painted, saidBy } from "./painting";
 
 export const SAVE_METHOD = "ui.save";
 const LONGEST_NAME = 200;

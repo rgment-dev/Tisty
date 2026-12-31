@@ -111,7 +111,7 @@ const OF_THE_LOOK = ["urgent", "lift", "shade", "block", "on-accent", "size"];
 export function wordsIn(root) {
   const src = join(root, "packages", "tisty-sheet", "src");
   const read = (name) => readFileSync(join(src, name), "utf8");
-  const look = readFileSync(join(root, "app", "src", "plugins", "look.ts"), "utf8");
+  const look = readFileSync(join(root, "app", "src", "plugins", "kept", "look.ts"), "utf8");
   const said = (name) => {
     const list = new RegExp(`const ${name}[^=]*= \\[([^\\]]*)\\]`).exec(look)?.[1];
     if (!list) throw new Error(`look.ts no longer says ${name}`);

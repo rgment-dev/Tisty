@@ -3,7 +3,7 @@ import { type Lent, pluginMedia } from "../api/plugins";
 import { weighs } from "../core";
 import { t, type Word } from "../locales";
 import { playable, type Size } from "./calls/files/playable";
-import { lendsPlayer } from "./players";
+import { lendsPlayer } from "./kept/players";
 
 const alone = (link: Element): boolean => {
   const held = link.parentElement;

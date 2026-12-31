@@ -12,7 +12,7 @@ import {
   withBars,
 } from "../plugins/calls/interface/pluginChoices";
 import SidePluginViews from "../plugins/calls/interface/SidePluginViews";
-import { countSaid, forgetItems, readItems, shownViewsOf } from "../plugins/items";
+import { countSaid, forgetItems, readItems, shownViewsOf } from "../plugins/kept/items";
 import { setOpen, setRunner } from "../plugins/kept/opened";
 import { SEEN_WITHIN_MS } from "../plugins/kept/soon";
 import { markup } from "../ui/Glyph";

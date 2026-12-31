@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import type { PluginTheme } from "tisty-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { THEME_TOKENS } from "../plugins/look";
+import { THEME_TOKENS } from "../plugins/kept/look";
 import { above } from "./above";
 
 vi.mock("../api/plugins", () => ({

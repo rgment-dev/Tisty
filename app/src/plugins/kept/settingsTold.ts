@@ -1,4 +1,4 @@
-import { onTold } from "../api/events";
+import { onTold } from "../../api/events";
 
 export const SETTINGS_METHOD = "settings.changed";
 export const SETTINGS_TIMEOUT_MS = 2_000;

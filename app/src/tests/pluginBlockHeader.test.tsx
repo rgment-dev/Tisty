@@ -19,7 +19,7 @@ vi.mock("@tauri-apps/api/window", () => ({
 
 import { t } from "../locales";
 import BlockHeader, { type Pressed } from "../plugins/BlockHeader";
-import { readItems } from "../plugins/items";
+import { readItems } from "../plugins/kept/items";
 
 const bar = (id: string, title: string, more: Partial<PluginBarItem> = {}): PluginBarItem => ({
   id,

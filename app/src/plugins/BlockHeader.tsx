@@ -6,7 +6,7 @@ import { t } from "../locales";
 import { letterOf, modKey } from "../ui/macKeys";
 import { button, tinted } from "../ui/viewer/Glyphs";
 import TitleBar from "../ui/viewer/TitleBar";
-import { countSaid, itemOf, useItems } from "./items";
+import { countSaid, itemOf, useItems } from "./kept/items";
 import { barOf } from "./kept/offered";
 
 const DOCUMENT = "{document}";

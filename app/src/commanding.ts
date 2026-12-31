@@ -7,7 +7,7 @@ import { waysOut } from "./leaving";
 import { soughtBy, t } from "./locales";
 import { commandChoices } from "./plugins/calls/interface/pluginChoices";
 import { rowsNow, type TypeRow } from "./plugins/calls/interface/rows";
-import { shownViewsOf } from "./plugins/items";
+import { shownViewsOf } from "./plugins/kept/items";
 import { official, openPlugins } from "./plugins/kept/opened";
 import { READER_ASKED, readerHere, readerOffered } from "./readerMode";
 import { openTrash } from "./trashing";
