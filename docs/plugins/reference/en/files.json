@@ -40,7 +40,11 @@
       "does": "Lists the files of a place, a document, a task or a folder.",
       "notes": [
         "The files of a place need `files.read`, or `files.pick` if the person chose files for once. Those kept inside Tisty need `files.attached`.",
-        "Sizes, dates and types also come written in the person's language."
+        "Sizes, dates and types also come written in the person's language.",
+        "Files reached through a link that leads out of the place, those that keep passwords or keys, and those the system asks the person about are left out.",
+        "A page may arrive with fewer files, or none, and still have a `next`: go on until it is `null`.",
+        "A file kept inside Tisty is hidden if it is also used by something the person hid from plugins, by a locked document or by a private one without its permission.",
+        "A file just put in a document takes a few seconds to appear."
       ],
       "params": {
         "of": "Where to look: a place or a folder in it, a document, a task, or a Tisty folder, for the files of its documents.",
@@ -53,7 +57,11 @@
         "denied": "The plugin does not have the permission the call needs.",
         "invalid": "A parameter is missing, does not exist or is not well formed.",
         "missing": "The item does not exist or the plugin has no access to it.",
-        "unfit": "The location is where a program keeps passwords or keys, or a link takes it outside the place."
+        "unfit": "The location is where a program keeps passwords or keys, or a link takes it outside the place.",
+        "busy": "Tisty has not yet looked at what each document uses. Try again in a few seconds.",
+        "changed": "The file, or what the person lets the plugin read there, changed while it was being read.",
+        "not-running": "It is in a Linux distribution that is not running, and Tisty does not start it.",
+        "unapproved": "The person gave that place for something else, not to be read."
       }
     },
     "files.read": {
@@ -61,7 +69,9 @@
       "notes": [
         "Tisty knows the formats and converts the file, so the plugin does not have to.",
         "A file of a place needs `files.read`, or `files.pick` if the person chose files, not a folder, for once. A file kept inside Tisty needs `files.attached` for a preview and `files.attached-content` for the other forms.",
-        "Passwords and keys arrive covered, and `veiled` counts them."
+        "Passwords and keys arrive covered, and `veiled` counts them. With `secrets.pass`, Tisty asks the person what to do with them.",
+        "Tisty covers what it recognises: a password made of common words may remain visible.",
+        "The print only serves to tell whether that file changed on this computer."
       ],
       "params": {
         "form": "Form in which to receive the file.",
@@ -70,12 +80,16 @@
       },
       "errors": {
         "barred": "The operating system does not give Tisty access.",
-        "changed": "The file changed while it was being read in parts.",
+        "changed": "The file, or what the person lets the plugin read there, changed while it was being read.",
         "denied": "The plugin does not have the permission the call needs.",
         "invalid": "A parameter is missing, does not exist or is not well formed.",
         "missing": "The item does not exist or the plugin has no access to it.",
-        "too-big": "The file is larger than Tisty reads in that form.",
-        "unfit": "The file does not come in that form, or it is where a program keeps passwords or keys."
+        "too-big": "The file is larger than Tisty reads in that form, or once opened it would take far more than it weighs.",
+        "unfit": "The file does not come in that form, it is where a program keeps passwords or keys, or a link takes it out of the place.",
+        "behind": "The file is only in the cloud and has not been downloaded to this computer.",
+        "busy": "Tisty has not yet looked at what each document uses. Try again in a few seconds.",
+        "not-running": "It is in a Linux distribution that is not running, and Tisty does not start it.",
+        "unapproved": "The person gave that place for something else, not to be read."
       }
     },
     "files.add": {
@@ -98,6 +112,23 @@
         "missing": "The item does not exist or the plugin has no access to it.",
         "too-big": "The file is larger than Tisty keeps.",
         "unfit": "The source is where a program keeps passwords or keys, or a link takes it outside the place."
+      }
+    },
+    "places.changed": {
+      "does": "Tells the plugin that something may have changed in a folder the person gave it.",
+      "notes": [
+        "It does not say what changed: read the place again.",
+        "It is for folders given for good and to be read, so it needs `files.read` as well as `files.hear`.",
+        "If the plugin has no page open, Tisty opens one out of sight.",
+        "Several changes in a row arrive as one notice, seconds after the last. From a folder that never stops changing, notices arrive minutes apart.",
+        "It also arrives once each time Tisty starts to watch the folder, because it may have changed before.",
+        "On a network, on another disk or in a Linux distribution it may take half a minute or more. A distribution that is not running is not watched.",
+        "It does not tell of files where a program keeps passwords or keys.",
+        "On Windows, while Tisty watches a folder, the folders above it cannot be renamed.",
+        "Tisty watches up to 20 places per plugin."
+      ],
+      "params": {
+        "place": "The place, as `places.list` names it."
       }
     }
   },
@@ -145,7 +176,7 @@
         "once": "Whether it is for this time only.",
         "place": "Name of the place in other calls. It never says where it is.",
         "state": "State of the place on this computer.",
-        "title": "Name the person sees for it.",
+        "title": "Name the person sees it by. That of a file includes its extension.",
         "uses": "What the person lets the plugin do there.",
         "distro": "The Linux distribution it is in, or `null`.",
         "suggested": "The name the plugin suggested it by, or `null` if the person looked for it."
@@ -193,8 +224,8 @@
       "is": "Details of a file, without its content.",
       "fields": {
         "bytes": "Size in bytes.",
-        "changedAt": "Date and time of the last change, in UTC.",
-        "changedSaid": "Date of the last change, written in the person's language.",
+        "changedAt": "Date and time of the last change, in UTC, or `null` if nothing on this computer tells it.",
+        "changedSaid": "Date of the last change, written in the person's language, or `null`.",
         "media": "Type of the file, such as `image/png`.",
         "mediaSaid": "Type of the file, in the person's language.",
         "name": "Name of the file, with its extension.",
@@ -215,11 +246,11 @@
       "values": {
         "text": "Its text as it is.",
         "bytes": "Its bytes.",
-        "preview": "A small image of it.",
+        "preview": "A small image of the file. An SVG has none and is refused with `unfit`: read it as `text`.",
         "markdown": "Its text as Markdown, also from Word and HTML.",
         "table": "Its rows, from CSV and similar formats.",
         "events": "The events of a calendar.",
-        "data": "Its values, from JSON, TOML and XML."
+        "data": "Its values, from JSON, JSONL, TOML and XML. An XML tag arrives with its attributes and its content."
       }
     },
     "FileRead": {
@@ -239,11 +270,11 @@
         "form": "Form of the content.",
         "text": "With `text`, the text. With `markdown`, the Markdown.",
         "bytes": "With `bytes`, the file in base64. With `preview`, the image in base64.",
-        "height": "Height of the image, in pixels. Only with `preview`.",
+        "height": "Height of the image, in pixels: 640 at most. Only with `preview`.",
         "media": "Type of the image, such as `image/png`. Only with `preview`.",
-        "width": "Width of the image, in pixels. Only with `preview`.",
+        "width": "Width of the image, in pixels: 640 at most. Only with `preview`.",
         "rows": "Rows, each with the text of its cells. The first one names the columns if the file does. Only with `table`.",
-        "items": "Events. One that repeats appears once for each day it falls on, from a year ago to a year from now. Only with `events`.",
+        "items": "Events. One that repeats appears once for each day it falls on, from a year ago to a year from now. If Tisty does not understand how it repeats, it appears only on its first day. Only with `events`.",
         "value": "The value, as JSON would write it. Only with `data`."
       }
     },
@@ -280,6 +311,12 @@
         "at": "Where it is: `{home}/notes`, `{env:NOTES_HOME|{home}/notes}` for a folder a variable may move, or `{home}/notes-*` for each one whose name starts so.",
         "place": "What the plugin calls it: lowercase letters, digits and hyphens. It names the place on every computer.",
         "title": "Name the person sees for it, always with its path. One line, up to 40 characters, with no slashes. If omitted, or with a `*` in `at`, the name of its folder."
+      }
+    },
+    "PlacesChangedArgs": {
+      "is": "Parameters of `places.changed`.",
+      "fields": {
+        "place": "The place, as `places.list` names it."
       }
     }
   }

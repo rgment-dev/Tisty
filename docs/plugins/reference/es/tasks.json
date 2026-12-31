@@ -6,25 +6,32 @@
         "La solicitud la envía Tisty, porque las páginas del plugin no tienen acceso directo a la red.",
         "Tisty sigue una redirección solo si lleva a otro sitio autorizado. Si la solicitud incluye una clave, solo dentro del mismo sitio. En los demás casos, la respuesta es la propia redirección, con su destino en `location`.",
         "Un estado de error del servidor, como 404 o 500, es una respuesta normal: llega en `status` y la llamada no se rechaza.",
-        "Una solicitud que falla pudo haber llegado al servidor. Tenlo en cuenta antes de repetirla.",
+        "Si un `GET` o un `HEAD` no recibe la respuesta completa, Tisty lo repite solo, hasta dos veces y dentro del mismo tiempo. Los demás métodos se envían una sola vez, y pueden haber llegado al servidor aunque fallen: tenlo en cuenta antes de repetirlos.",
         "Para enviar una clave, el plugin también necesita el permiso `settings.own`.",
-        "Si el plugin conversó con un agente, la persona ve cada solicitud entera y decide si sale. La llamada espera lo que tarde."
+        "Una respuesta con `form` puede tener hasta 20 MB. Si llega por partes, pide la siguiente con `after`.",
+        "Si el plugin conversó con un agente, la persona ve cada solicitud entera, también cada redirección, y decide si sale. La llamada espera lo que tarde y nada se repite solo."
       ],
       "params": {
         "url": "Dirección `https://` de un sitio autorizado, sin puerto ni usuario.",
         "body": "Contenido que se envía, como texto. Máximo 500 KB. `GET` y `HEAD` no lo admiten.",
         "headers": "Encabezados de la solicitud. Máximo 32. No se admiten los que controla Tisty, como `cookie`, `host`, `origin` y `user-agent`. Si se envía una clave, tampoco `range` ni `if-range`.",
         "method": "Método HTTP. Si se omite, es `GET`.",
-        "secret": "Clave de los ajustes del plugin que se agrega a la solicitud. Solo se envía al sitio que declara ese ajuste. Si la respuesta repite una clave de 20 caracteres o más, Tisty la reemplaza por `[secret]`."
+        "secret": "Clave de los ajustes del plugin que se agrega a la solicitud. Solo se envía al sitio que declara ese ajuste. Si la respuesta repite una clave de 20 caracteres o más, Tisty la reemplaza por `[secret]`.",
+        "account": "Cuenta con la que se envía, con el nombre que dio `network.signIn`. Su clave va solo a los sitios que el manifiesto da para esa cuenta, nunca junto a `secret`. Cualquier redirección es la respuesta.",
+        "after": "Valor de `next` de la respuesta anterior, para leer la parte siguiente. Va solo con los mismos `url`, `account` y `secret`. No se envía nada otra vez: Tisty guardó la respuesta.",
+        "bytes": "Contenido que se envía en lugar de `body`, en base64, como una imagen u otro archivo: hasta 900 000 caracteres. Indica su tipo en `content-type`.",
+        "form": "Forma en que se recibe la respuesta, en `content`. Si se omite, llega solo en `body`.",
+        "waitSeconds": "Segundos que se espera la respuesta completa, de 1 a 600, para un servidor que tarda. Si se omite, 8."
       },
       "errors": {
         "denied": "Falta el permiso, o la persona no autorizó ese sitio.",
-        "invalid": "La dirección no es válida, un encabezado no se admite o supera un límite, `GET` o `HEAD` llevan contenido, o la clave no está en los ajustes, es de otro sitio o se envía en un encabezado no admitido o ya incluido en la solicitud.",
-        "unfit": "La persona no ha guardado la clave, o la guardó para otro sitio.",
+        "invalid": "La dirección no es válida, un encabezado no se admite o supera un límite, `GET` o `HEAD` llevan contenido, o la clave no está en los ajustes, es de otro sitio o se envía en un encabezado no admitido o ya incluido en la solicitud. También si `account` va junto a `secret` o a un encabezado con una clave, si `bytes` va junto a `body` o no es base64, si `waitSeconds` está fuera de sus límites, o si `after` va con algo más que `url`, `account` y `secret`.",
+        "unfit": "La persona no ha guardado la clave, o la guardó para otro sitio. También si un sitio de su red ya no está donde estaba o muestra otro certificado: vuelve a pedirlo con `network.askSite`. O si la cuenta ya no tiene la sesión iniciada: vuelve a pedirla con `network.signIn`.",
         "too-big": "El contenido enviado supera los 500 KB.",
-        "busy": "Ya hay dos solicitudes del plugin en curso, o cuatro entre todos los plugins.",
-        "failed": "No se pudo conectar con el sitio, o la respuesta no llegó completa en 8 segundos.",
-        "declined": "La persona no dejó salir la solicitud, o dijo que no tantas veces seguidas que Tisty ya no le pregunta."
+        "busy": "Ya hay dos solicitudes del plugin en curso, o cuatro entre todos los plugins. Las que esperan más de 8 segundos con `waitSeconds` se cuentan aparte: una por plugin y cuatro en total.",
+        "failed": "No se pudo conectar con el sitio, o la respuesta no llegó completa en 8 segundos, o en los de `waitSeconds`.",
+        "declined": "La persona no dejó salir la solicitud, o dijo que no tantas veces seguidas que Tisty ya no le pregunta.",
+        "missing": "La parte que indica `after` ya no se guarda: vuelve a pedir la dirección."
       }
     },
     "notices.show": {
@@ -437,21 +444,23 @@
       "does": "Guarda un archivo creado por el plugin en la ubicación que elige la persona.",
       "notes": [
         "Requiere un clic o una tecla en la página que llama, en el último segundo. Cada clic permite guardar un archivo.",
-        "La persona elige la ubicación en un diálogo de Tisty. El plugin no la recibe.",
-        "Tisty genera el `png` y el `jpg` a partir de un SVG, al doble de su tamaño si es posible. El `jpg` lleva fondo blanco.",
-        "Un `svg` se guarda sin scripts ni recursos externos."
+        "La persona elige la ubicación en un diálogo de Tisty que nombra al plugin. El plugin no recibe la ubicación.",
+        "Con `text`, Tisty genera el `png` y el `jpg` a partir de un SVG, al doble de su tamaño si es posible. El `jpg` lleva fondo blanco. Un `svg` se guarda sin scripts ni recursos externos.",
+        "Con `bytes`, Tisty comprueba antes de preguntar que el archivo sea del tipo que dice y que no traiga nada que se ejecute. No responde por su contenido."
       ],
       "params": {
         "kind": "Tipo de archivo. También define su extensión.",
-        "text": "Contenido del archivo. Para `png`, `jpg` y `svg`, un SVG con su tamaño, en `viewBox` o en `width` y `height`.",
-        "name": "Nombre propuesto, sin extensión. Si se omite, en un bloque es el título del documento y el número de orden del bloque; en una vista, el nombre del plugin."
+        "text": "Contenido del archivo. Para `png`, `jpg` y `svg`, un SVG con su tamaño, en `viewBox` o en `width` y `height`. Si se omite, lo da `bytes`.",
+        "name": "Nombre propuesto, sin extensión. Si se omite, en un bloque es el título del documento y el número de orden del bloque; en una vista, el nombre del plugin.",
+        "bytes": "El archivo, en base64, hasta 900 000 caracteres. Va en lugar de `text`. Los tipos `gif`, `webp`, `zip`, `epub` y `xlsx` solo se guardan así."
       },
       "errors": {
         "denied": "Falta el permiso, o no hubo un clic o una tecla en la página en el último segundo.",
-        "invalid": "El tipo no se admite, el nombre es demasiado largo, o `text` no es un SVG con su tamaño cuando el tipo lo requiere.",
-        "too-big": "El texto o la imagen superan el tamaño admitido.",
+        "invalid": "El tipo no se admite, el nombre es demasiado largo, `text` no es un SVG con su tamaño cuando el tipo lo requiere, el tipo solo se admite con `bytes`, o se enviaron `text` y `bytes` a la vez, o ninguno.",
+        "too-big": "El archivo, la imagen que sale del texto o el contenido de un zip superan el tamaño admitido.",
         "busy": "Hay otro archivo a la espera de que la persona elija dónde guardarlo.",
-        "failed": "No se pudo escribir el archivo en esa ubicación."
+        "failed": "No se pudo escribir el archivo en esa ubicación.",
+        "unfit": "No es un archivo de ese tipo, o trae algo que se podría ejecutar o que una página cargaría de fuera. `data.said` dice cuál, en el idioma de la persona."
       }
     },
     "ui.setItems": {
@@ -582,7 +591,9 @@
       "fields": {
         "body": "Contenido de la respuesta, como texto.",
         "headers": "Encabezados de la respuesta. Solo se incluyen `content-type`, `etag`, `last-modified`, `link`, `location` y `retry-after`.",
-        "status": "Código de estado HTTP. Uno de error, como 404, también es una respuesta y no un rechazo."
+        "status": "Código de estado HTTP. Uno de error, como 404, también es una respuesta y no un rechazo.",
+        "content": "Contenido de la respuesta en la forma pedida; `body` queda vacío. Es `null` si no se pidió ninguna, si la respuesta no se puede dar así o si supera los 20 MB: en ese caso, el texto está en `body`.",
+        "next": "Valor que se envía como `after` para leer la parte siguiente, dentro de los cinco minutos que siguen a la primera, o `null` si es la última."
       }
     },
     "Body": {
@@ -599,7 +610,12 @@
         "headers": "Encabezados de la solicitud. Máximo 32. No se admiten los que controla Tisty, como `cookie`, `host`, `origin` y `user-agent`. Si se envía una clave, tampoco `range` ni `if-range`.",
         "method": "Método HTTP. Si se omite, es `GET`.",
         "secret": "Clave de los ajustes del plugin que se agrega a la solicitud. Solo se envía al sitio que declara ese ajuste. Si la respuesta repite una clave de 20 caracteres o más, Tisty la reemplaza por `[secret]`.",
-        "url": "Dirección `https://` de un sitio autorizado, sin puerto ni usuario."
+        "url": "Dirección `https://` de un sitio autorizado, sin puerto ni usuario.",
+        "account": "Cuenta con la que se envía, con el nombre que dio `network.signIn`. Su clave va solo a los sitios que el manifiesto da para esa cuenta, nunca junto a `secret`. Cualquier redirección es la respuesta.",
+        "after": "Valor de `next` de la respuesta anterior, para leer la parte siguiente. Va solo con los mismos `url`, `account` y `secret`. No se envía nada otra vez: Tisty guardó la respuesta.",
+        "bytes": "Contenido que se envía en lugar de `body`, en base64, como una imagen u otro archivo: hasta 900 000 caracteres. Indica su tipo en `content-type`.",
+        "form": "Forma en que se recibe la respuesta, en `content`. Si se omite, llega solo en `body`.",
+        "waitSeconds": "Segundos que se espera la respuesta completa, de 1 a 600, para un servidor que tarda. Si se omite, 8."
       }
     },
     "NoticeOpens": {
@@ -1120,12 +1136,21 @@
     "SaveKind": {
       "is": "Tipo de archivo que un plugin puede guardar. Ninguno es ejecutable.",
       "values": {
-        "png": "Imagen PNG, generada a partir de un SVG.",
-        "jpg": "Imagen JPG con fondo blanco, generada a partir de un SVG.",
+        "png": "Imagen PNG, generada a partir de un SVG o enviada en `bytes`.",
+        "jpg": "Imagen JPG, generada a partir de un SVG con fondo blanco o enviada en `bytes`.",
         "svg": "Imagen SVG, sin scripts ni recursos externos.",
-        "csv": "Tabla en formato CSV.",
+        "csv": "Tabla en formato CSV, con las columnas separadas por comas.",
         "txt": "Texto sin formato.",
-        "md": "Documento en Markdown."
+        "md": "Documento en Markdown.",
+        "gif": "Imagen GIF, en `bytes`.",
+        "webp": "Imagen WebP, en `bytes`.",
+        "json": "Datos en JSON, bien formado.",
+        "ics": "Calendario.",
+        "opml": "Esquema OPML, como el que comparten los lectores de canales web.",
+        "html": "Página web. Se rechaza si ejecuta algo o carga algo de fuera: sus imágenes y fuentes van dentro. Los enlaces que la persona sigue se conservan y los formularios no envían nada.",
+        "zip": "Varios archivos, en `bytes`. Tisty revisa cada uno y rechaza el zip completo si alguno se puede ejecutar o no lo reconoce.",
+        "epub": "Libro, en `bytes`. Se revisa como un zip.",
+        "xlsx": "Libro de cálculo, en `bytes`. Se revisa como un zip, y no admite macros ni nada traído de fuera."
       }
     },
     "Answered": {
@@ -1139,7 +1164,8 @@
       "fields": {
         "kind": "Tipo de archivo. También define su extensión.",
         "name": "Nombre propuesto, sin extensión. Si se omite, en un bloque es el título del documento y el número de orden del bloque; en una vista, el nombre del plugin.",
-        "text": "Contenido del archivo. Para `png`, `jpg` y `svg`, un SVG con su tamaño, en `viewBox` o en `width` y `height`."
+        "text": "Contenido del archivo. Para `png`, `jpg` y `svg`, un SVG con su tamaño, en `viewBox` o en `width` y `height`. Si se omite, lo da `bytes`.",
+        "bytes": "El archivo, en base64, hasta 900 000 caracteres. Va en lugar de `text`. Los tipos `gif`, `webp`, `zip`, `epub` y `xlsx` solo se guardan así."
       }
     },
     "ItemChange": {
@@ -1349,6 +1375,13 @@
         "of": "De qué depende, o `null` si no depende de nada.",
         "synced": "Si se sincroniza con los demás equipos de la persona.",
         "value": "El dato guardado."
+      }
+    },
+    "AnswerForm": {
+      "is": "Forma en que `network.fetch` entrega una respuesta.",
+      "values": {
+        "text": "Su texto tal como está, sin importar cuánto sea: si es largo, llega por partes.",
+        "bytes": "Sus bytes, como los de una imagen o cualquier otro archivo."
       }
     }
   }

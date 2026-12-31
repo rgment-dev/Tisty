@@ -69,5 +69,6 @@
   "sends.confirmed": "Send things out while the plugin talks with agents. The person sees and allows each one.",
   "store.synced": "Take the plugin's own data to the person's other computers.",
   "tasks.change": "Change tasks: title, list, days, priority, reminders, tags and steps.",
-  "tasks.close": "Complete tasks and open them again."
+  "tasks.close": "Complete tasks and open them again.",
+  "files.hear": "Receive a notice when a folder the person gave to be read changes."
 }

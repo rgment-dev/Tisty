@@ -66,7 +66,9 @@
       "does": "Pausa o reanuda las sincronizaciones del plugin en este equipo.",
       "notes": [
         "Puede ser una sincronización completa, una de sus cosas, uno de sus lugares o esa cosa en ese lugar.",
-        "La persona lo ve en Configuración y puede hacer lo mismo ahí."
+        "La persona lo ve en Configuración y puede hacer lo mismo ahí.",
+        "Reanudar quita la pausa de exactamente lo que se indica. Si una parte también estaba en pausa, sigue en pausa.",
+        "Lo que pausó la persona solo lo reanuda ella: la respuesta es entonces `waiting`."
       ],
       "params": {
         "paused": "`true` para pausar, `false` para reanudar. Se aplica solo a este equipo.",
@@ -77,7 +79,8 @@
       "errors": {
         "denied": "El plugin no tiene el permiso que requiere la llamada.",
         "invalid": "Falta un parámetro, no existe o no está bien formado.",
-        "missing": "El elemento no existe o el plugin no tiene acceso a él."
+        "missing": "El elemento no existe o el plugin no tiene acceso a él.",
+        "unfit": "Es parte de algo que está en pausa completo: se reanuda todo o nada."
       }
     },
     "mirror.drop": {
@@ -136,7 +139,7 @@
         "cut": "Dónde se puede cortar un archivo largo. Solo con `shaped`.",
         "mirror": "Nombre que le da el plugin, con letras, números, puntos, guiones o guiones bajos. Si el plugin ya mantiene una con ese nombre, se modifica. Si se omite, es nueva y Tisty le pone el nombre.",
         "shaped": "Si el plugin convierte los archivos a Markdown y de vuelta, con `mirror.shape`. Si se omite, lo hace Tisty.",
-        "asks": "En qué sentido preguntar a la persona cada vez. Si se omite, en ninguno, salvo lo que siempre espera.",
+        "asks": "En qué sentido preguntar a la persona cada vez. Si se omite, en ninguno, salvo lo que siempre espera, como cada cambio de un archivo que otro programa ejecuta.",
         "born": "Cómo es un archivo nuevo.",
         "elsewhere": "Si lo que la persona aprobó en otro equipo espera su aprobación en cada uno.",
         "first": "Si cada cosa espera la aprobación de la persona antes de salir por primera vez, en cada equipo. Esa aprobación vale para todos los lugares de la sincronización, y después la cosa sale sin preguntar."
@@ -179,7 +182,7 @@
         "part": "Parte del archivo, cuando la sincronización no lo usa completo.",
         "path": "Ruta del archivo en el lugar. Puede incluir el título de cada cosa y sus campos, como `{status}/{title}.md`. Si se omite, cada una conserva su nombre.",
         "when": "Lo que deben decir los campos de una cosa para que vaya aquí. Si se omite, van todas. Requiere `docs.read`.",
-        "head": "Texto que abre cada archivo, encima del texto del documento, tal como se envía: la última línea necesita su `\\n`. Se quita en el camino de vuelta.",
+        "head": "Texto que abre cada archivo, encima del texto del documento, tal como se envía: la última línea necesita su `\\n`. Se quita en el camino de vuelta. No puede conectar un programa por MCP ni hacer que ejecute algo: no admite hooks en el encabezado ni comandos con la forma !`comando`.",
         "takes": "Qué parte de cada documento va al archivo. Si se omite, todo."
       }
     },
@@ -268,7 +271,8 @@
         "said": "Estado y motivo, en el idioma de la persona.",
         "state": "El peor estado entre sus archivos.",
         "way": "Sentido de la sincronización.",
-        "new": "Si es un archivo que ninguna sincronización mantiene y que apareció desde la última vez que se pidieron."
+        "new": "Si es un archivo que ninguna sincronización mantiene y que apareció desde la última vez que se pidieron.",
+        "paused": "Cada pausa que la detiene, entera o en parte. Vacío si no hay ninguna."
       }
     },
     "MirrorEnd": {
@@ -280,7 +284,8 @@
         "state": "Estado del archivo.",
         "to": "El archivo. Sin `docs.read`, solo su lugar, porque el nombre puede decir lo que hay en el documento.",
         "rivals": "Los otros documentos que van al mismo archivo. Vacío si va solo. Sin `docs.read` siempre está vacío.",
-        "changedAt": "Cuándo cambió el archivo por última vez, en UTC, o `null` si no hay archivo."
+        "changedAt": "Cuándo cambió el archivo por última vez, en UTC, o `null` si no hay archivo.",
+        "stopped": "El sentido que está detenido mientras el otro sigue, porque la persona retiró lo que necesita: un permiso, o lo que el plugin puede hacer en ese lugar. `null` si no hay ninguno."
       }
     },
     "PartAgainst": {
@@ -415,6 +420,21 @@
       "fields": {
         "as": "Texto del campo, con `{computer}` en el lugar del nombre del equipo, como `on-{computer}`.",
         "field": "El campo."
+      }
+    },
+    "MirrorPaused": {
+      "is": "Una pausa, como la recibe `mirror.pause` para reanudarla.",
+      "fields": {
+        "by": "Quién la puso.",
+        "of": "La única cosa que está en pausa, o `null` si es todo lo que mantiene.",
+        "place": "El único lugar en pausa, o `null` si son todos."
+      }
+    },
+    "PausedBy": {
+      "is": "Quién puso una pausa.",
+      "values": {
+        "person": "La persona. Solo ella la quita.",
+        "plugin": "El plugin."
       }
     }
   }

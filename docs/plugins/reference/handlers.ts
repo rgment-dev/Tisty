@@ -61,6 +61,9 @@ onAsked("permissions.changed", async () => {
   showFiles(lacks === null);
 });
 
+// places.changed
+onAsked("places.changed", ({ place }) => readAgain(place));
+
 // ping
 onAsked("ping", () => null);
 

@@ -69,5 +69,6 @@
   "sends.confirmed": "Enviar cosas fuera mientras el plugin conversa con agentes. La persona ve y autoriza cada envío.",
   "store.synced": "Llevar los datos propios del plugin a los otros equipos de la persona.",
   "tasks.change": "Cambiar tareas: título, lista, días, prioridad, recordatorios, etiquetas y pasos.",
-  "tasks.close": "Completar tareas y volver a abrirlas."
+  "tasks.close": "Completar tareas y volver a abrirlas.",
+  "files.hear": "Recibir un aviso cuando cambia una carpeta que la persona dio para leer."
 }

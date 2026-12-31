@@ -1,21 +1,25 @@
 {
   "calls": {
     "activity.get": {
-      "does": "Tells what happened to something: how often it changed, was read or run, and by whom.",
+      "does": "Tells what happened to one or more things: how often each changed, was read or run, and by whom.",
       "notes": [
-        "It requires the same access as reading the item.",
-        "The response covers every day of the period, with no gaps. The facts come apart from Tisty's remarks, which are in `notes`."
+        "It requires the same access as reading each item.",
+        "The response covers every day of the period, with no gaps. The facts come apart from what Tisty thinks, which is in `notes`, `score` and `parts`.",
+        "Runs and reads are kept for thirty days, and only those of this computer.",
+        "Nothing is told of the time when the plugin could not read the item.",
+        "What is not known arrives as `null`, never as zero.",
+        "An item that does not exist or is out of the plugin's reach arrives with `activity` set to `null`. Any other refusal is of the whole call."
       ],
       "params": {
-        "of": "The item to report on: a document, a task, a folder, a file, a conversation or the plugin's own data.",
-        "from": "First day of the period, inclusive. If omitted, thirty days back.",
-        "to": "Last day of the period, inclusive. If omitted, today."
+        "of": "What to report on: documents, tasks and scripts of the plugin's own, up to 50. The number of items times the number of days cannot go over 1550.",
+        "from": "From when, in the person's local time: a day, such as `2026-12-21`, or a day and a time, such as `2026-12-21T09:30`. If omitted, thirty days back.",
+        "to": "Until when, in the same format. A day is included whole; with a time, what happened at that exact moment is left out. If omitted, now."
       },
       "errors": {
         "denied": "The plugin does not have the permission `activity.read`.",
         "invalid": "A parameter is missing, unknown or not in the right format.",
-        "missing": "What the call names does not exist or is outside the plugin's reach.",
-        "too-big": "The period has too many days."
+        "too-big": "It asks for more than 366 days, or for more than 1550 once those of every item are added up.",
+        "unfit": "Tisty keeps no activity for one of those kinds of item."
       }
     },
     "drafts.hold": {
@@ -270,9 +274,9 @@
     "ActivityGetArgs": {
       "is": "Parameters of `activity.get`.",
       "fields": {
-        "of": "The item to report on: a document, a task, a folder, a file, a conversation or the plugin's own data.",
-        "from": "First day of the period, inclusive. If omitted, thirty days back.",
-        "to": "Last day of the period, inclusive. If omitted, today."
+        "of": "What to report on: documents, tasks and scripts of the plugin's own, up to 50. The number of items times the number of days cannot go over 1550.",
+        "from": "From when, in the person's local time: a day, such as `2026-12-21`, or a day and a time, such as `2026-12-21T09:30`. If omitted, thirty days back.",
+        "to": "Until when, in the same format. A day is included whole; with a time, what happened at that exact moment is left out. If omitted, now."
       }
     },
     "DraftsHoldArgs": {
@@ -405,23 +409,33 @@
     "Activity": {
       "is": "What happened to an item.",
       "fields": {
-        "days": "Every day of the period, including those with nothing.",
-        "latest": "The latest events, newest first.",
-        "notes": "Tisty's remarks about the item. The facts are in the other fields.",
-        "now": "Who is working on it now.",
-        "of": "The item.",
-        "score": "How well it is doing, from 1 to 5, or `null` if Tisty has nothing to say."
+        "days": "Every day of the period, those with nothing too. The first and the last only count what happened within the period.",
+        "latest": "The latest things that happened in the period, most recent first: up to 50, or 20 if more than 20 items were asked for.",
+        "notes": "Remarks by Tisty about the item, whatever days were asked for. The facts are in the other fields.",
+        "now": "Which agents are working on it now. Only for a task.",
+        "score": "How well it has gone since its last change, from 1 to 5, whatever days were asked for. It is `null` if it is too soon to tell or if Tisty does not rate it.",
+        "about": "What it was run for, grouped the same way as `who`.",
+        "ends": "How many runs of the period ended each way.",
+        "parts": "What `score` is made of. They arrive before the score does, and are empty if Tisty does not rate the item.",
+        "places": "Where it ran, grouped the same way: the name of each Linux distribution, or `null` for this computer. Empty without `platform.wsl`.",
+        "since": "Since when runs and reads are counted, in UTC, or `null` if not known. Thirty days at most, and never before the item existed or the plugin could read it.",
+        "slowest": "The slowest runs of the period, five at most.",
+        "unseen": "Programs that may use it without Tisty seeing it. While there is one, no use counted does not prove that it is not used.",
+        "versions": "How each version that ran went, most recent first, ten at most. Empty if the plugin may not read its history.",
+        "who": "Who ran it or read it in the period, most times first, ten at most."
       }
     },
     "ActivityDay": {
       "is": "What happened on one day.",
       "fields": {
-        "changes": "How many times it changed.",
+        "changes": "How many times it changed, or `null` if not known. It is `null` for a script. What is written in the journal of a task only counts with `tasks.journal`.",
         "day": "The day.",
-        "failed": "How many of those failed.",
-        "reads": "How many times an agent read it. It is zero while the person does not let Tisty look at that.",
-        "runs": "How many times it was run.",
-        "words": "How many words it had at the end of the day, or `null` if there are none to count."
+        "failed": "How many of those runs did not end well, or `null` if `runs` is. `ran`, `not-allowed` and `off` do not count, unless a script ends with a code other than zero.",
+        "reads": "How many times it was read to be used, or `null` if not known. Zero means that Tisty looked and nobody read it.",
+        "runs": "How many times it was called to run, also while the person had it off, or `null` if not known or if it is not something that runs. Zero means that nobody called it.",
+        "words": "How many words it had at the end of the day, or `null` if not known or if it is not a document.",
+        "stopped": "How many of those runs stopped the program that called it. It is `null` if `runs` is, and always for a script.",
+        "tookMs": "How long all of them took, in milliseconds, or `null` if `runs` is."
       }
     },
     "Deed": {
@@ -432,7 +446,10 @@
         "code": "Exit code, if it was run; otherwise `null`.",
         "kind": "What was done.",
         "tookMs": "How long it took, in milliseconds, if it was run; otherwise `null`.",
-        "version": "The version it left, as named by `history.list`, or `null`."
+        "version": "The version it left, as `history.list` names it, or `null` if it is not kept or the plugin may not read its history.",
+        "about": "What it was run for, by the name its caller gives it, or `null`.",
+        "ended": "How it ended, if it was run; otherwise, `null`.",
+        "stopped": "Whether it stopped the program that called it. It is `null` if it was not run, and always for a script."
       }
     },
     "MadeBy": {
@@ -623,6 +640,70 @@
         "save": "It is saved if it goes in cleanly, and kept if it does not.",
         "keep": "It is kept, and nobody is asked.",
         "ask": "It is kept, and the window of a block asks the person before closing over it."
+      }
+    },
+    "Activities": {
+      "is": "What happened to each item.",
+      "fields": {
+        "items": "One for each item asked for, in the same order."
+      }
+    },
+    "ActivityItem": {
+      "is": "What happened to one of the items asked for.",
+      "fields": {
+        "activity": "What happened to it, or `null` if it does not exist or the plugin may not know of it. The two cases are not told apart.",
+        "of": "The item, as it was asked for."
+      }
+    },
+    "ActivityShare": {
+      "is": "What the runs or the reads that have something in common add up to.",
+      "fields": {
+        "kind": "What kind of author it was, in `who`. In the other lists, `null`.",
+        "name": "What they have in common, or `null` if nothing said it.",
+        "stopped": "How many stopped the program that called it, or `null` if they are reads or runs of a script.",
+        "times": "How many there were.",
+        "tookMs": "How long they took in all, in milliseconds."
+      }
+    },
+    "EndShare": {
+      "is": "How many runs ended the same way.",
+      "fields": {
+        "ended": "How they ended.",
+        "times": "How many there were."
+      }
+    },
+    "RunEnd": {
+      "is": "How a run ended.",
+      "values": {
+        "ran": "It reached its end. The code says what it answered.",
+        "failed": "It broke while running.",
+        "timed-out": "It ran out of time.",
+        "cut": "Its caller did not wait for it to end.",
+        "not-started": "It could not start.",
+        "no-interpreter": "This computer does not have the program that runs it.",
+        "no-distro": "The Linux distribution it runs in could not be read.",
+        "not-set-up": "It is not set up on this computer.",
+        "not-allowed": "The person has not allowed it there.",
+        "changed": "It is no longer what the person allowed.",
+        "off": "The person had it off."
+      }
+    },
+    "RunVersion": {
+      "is": "How one of its versions went.",
+      "fields": {
+        "runs": "How many times it ran since then.",
+        "score": "From 1 to 5, or `null` if it ran too little to tell.",
+        "since": "When it first ran, in UTC, whatever days were asked for. If the person reset the count, since then.",
+        "version": "The version, as `history.list` names it. If it is the current text, the name it would have there."
+      }
+    },
+    "ScorePart": {
+      "is": "One of the parts of the score.",
+      "fields": {
+        "advice": "What could make it better, in the person's language, or `null` if there is nothing to do.",
+        "name": "What it looks at, in the person's language.",
+        "said": "What was seen, in the person's language.",
+        "score": "How well this part goes, from 1 to 5, or `null` if it cannot be told yet."
       }
     }
   }

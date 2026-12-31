@@ -6,25 +6,32 @@
         "Tisty sends the request, because the plugin's pages have no direct access to the network.",
         "Tisty follows a redirect only if it leads to another approved site. If the request includes a key, only within the same site. Otherwise, the response is the redirect itself, with its destination in `location`.",
         "An error status from the server, such as 404 or 500, is a normal response: it arrives in `status` and the call is not refused.",
-        "A request that fails may have reached the server. Take this into account before sending it again.",
+        "If a `GET` or a `HEAD` does not get the full response, Tisty repeats it by itself, up to twice and within the same time. The other methods are sent once, and may have reached the server even if they fail: take this into account before repeating them.",
         "To send a key, the plugin also needs the permission `settings.own`.",
-        "If the plugin has talked with an agent, the person sees each request whole and decides whether it goes out. The call waits for as long as they take."
+        "A response with `form` can have up to 20 MB. If it comes in parts, ask for the next one with `after`.",
+        "If the plugin has talked with an agent, the person sees each request whole, each redirect too, and decides whether it goes out. The call waits for as long as they take and nothing is repeated by itself."
       ],
       "params": {
         "url": "An `https://` address of an approved site, with no port and no user.",
         "body": "Content to send, as text. Up to 500 KB. Not allowed with `GET` and `HEAD`.",
         "headers": "Request headers. Up to 32. Those controlled by Tisty are not allowed, such as `cookie`, `host`, `origin` and `user-agent`. When a key is sent, neither are `range` and `if-range`.",
         "method": "HTTP method. If omitted, it is `GET`.",
-        "secret": "Key from the plugin's settings to add to the request. It is sent only to the site declared in that setting. If the response repeats a key of 20 characters or more, Tisty replaces it with `[secret]`."
+        "secret": "Key from the plugin's settings to add to the request. It is sent only to the site declared in that setting. If the response repeats a key of 20 characters or more, Tisty replaces it with `[secret]`.",
+        "account": "Account to send it with, by the name `network.signIn` gave. Its key goes only to the sites the manifest gives for that account, never together with `secret`. Any redirect is the response.",
+        "after": "Value of `next` from the previous response, to read the following part. It goes only with the same `url`, `account` and `secret`. Nothing is sent again: Tisty kept the response.",
+        "bytes": "Content to send in place of `body`, in base64, such as an image or another file: up to 900,000 characters. Give its type in `content-type`.",
+        "form": "Form in which to receive the response, in `content`. If omitted, it arrives only in `body`.",
+        "waitSeconds": "Seconds to wait for the full response, from 1 to 600, for a server that takes long. If omitted, 8."
       },
       "errors": {
         "denied": "The permission is missing, or the person did not approve that site.",
-        "invalid": "The address is not valid, a header is not allowed or exceeds a limit, `GET` or `HEAD` has a body, or the key is not in the settings, belongs to another site or is sent in a header that is not allowed or already in the request.",
-        "unfit": "The person has not saved the key, or saved it for another site.",
+        "invalid": "The address is not valid, a header is not allowed or exceeds a limit, `GET` or `HEAD` has a body, or the key is not in the settings, belongs to another site or is sent in a header that is not allowed or already in the request. Also if `account` goes with `secret` or with a header that has a key, if `bytes` goes with `body` or is not base64, if `waitSeconds` is out of its limits, or if `after` goes with anything other than `url`, `account` and `secret`.",
+        "unfit": "The person has not saved the key, or saved it for another site. Also if a site on their network is no longer where it was or shows another certificate: ask for it again with `network.askSite`. Or if the account is no longer signed in: ask for it again with `network.signIn`.",
         "too-big": "The content sent exceeds 500 KB.",
-        "busy": "Two requests from the plugin are already in progress, or four across all plugins.",
-        "failed": "The site could not be reached, or the full response did not arrive within 8 seconds.",
-        "declined": "The person did not let the request out, or said no so many times in a row that Tisty no longer asks."
+        "busy": "Two requests from the plugin are already in progress, or four across all plugins. Those that wait more than 8 seconds with `waitSeconds` are counted apart: one per plugin and four in all.",
+        "failed": "The site could not be reached, or the full response did not arrive within 8 seconds, or those of `waitSeconds`.",
+        "declined": "The person did not let the request out, or said no so many times in a row that Tisty no longer asks.",
+        "missing": "The part named by `after` is no longer kept: ask for the address again."
       }
     },
     "notices.show": {
@@ -436,22 +443,24 @@
     "ui.save": {
       "does": "Saves a file created by the plugin in the location the person chooses.",
       "notes": [
-        "It requires a click or a key press in the calling page within the last second. Each click allows saving one file.",
-        "The person chooses the location in a Tisty dialog. The plugin does not receive it.",
-        "Tisty generates the `png` and the `jpg` from an SVG, at twice its size where possible. The `jpg` has a white background.",
-        "An `svg` is saved without scripts or external resources."
+        "It requires a click or a key press in the calling page, within the last second. Each click allows saving one file.",
+        "The person chooses the location in a Tisty dialog that names the plugin. The plugin does not receive the location.",
+        "With `text`, Tisty creates the `png` and the `jpg` from an SVG, at twice its size if possible. The `jpg` has a white background. An `svg` is saved without scripts or external resources.",
+        "With `bytes`, Tisty checks before asking that the file is of the type it says and brings nothing that runs. It does not answer for its content."
       ],
       "params": {
         "kind": "Type of file. It also sets its extension.",
-        "text": "Content of the file. For `png`, `jpg` and `svg`, an SVG with its size, in `viewBox` or in `width` and `height`.",
-        "name": "Suggested name, without extension. If omitted, in a block it is the title of the document and the block's position in it; in a view, the plugin's name."
+        "text": "Content of the file. For `png`, `jpg` and `svg`, an SVG with its size, in `viewBox` or in `width` and `height`. If omitted, `bytes` gives it.",
+        "name": "Suggested name, without extension. If omitted, in a block it is the title of the document and the block's position in it; in a view, the plugin's name.",
+        "bytes": "The file, in base64, up to 900,000 characters. It goes in place of `text`. The types `gif`, `webp`, `zip`, `epub` and `xlsx` can only be saved this way."
       },
       "errors": {
         "denied": "The permission is missing, or there was no click or key press in the page within the last second.",
-        "invalid": "The type is not allowed, the name is too long, or `text` is not an SVG with its size when the type requires one.",
-        "too-big": "The text or the image exceeds the size allowed.",
+        "invalid": "The type is not allowed, the name is too long, `text` is not an SVG with its size when the type requires it, the type is only allowed with `bytes`, or both `text` and `bytes` were sent, or neither.",
+        "too-big": "The file, the image made from the text or the content of a zip exceeds the size allowed.",
         "busy": "Another file is waiting for the person to choose where to save it.",
-        "failed": "The file could not be written in that location."
+        "failed": "The file could not be written in that location.",
+        "unfit": "It is not a file of that type, or it brings something that could run or that a page would load from outside. `data.said` tells which, in the person's language."
       }
     },
     "ui.setItems": {
@@ -582,7 +591,9 @@
       "fields": {
         "body": "Content of the response, as text.",
         "headers": "Response headers. Only `content-type`, `etag`, `last-modified`, `link`, `location` and `retry-after` are included.",
-        "status": "HTTP status code. An error code, such as 404, is also a response and not a refusal."
+        "status": "HTTP status code. An error code, such as 404, is also a response and not a refusal.",
+        "content": "Content of the response in the form asked for; `body` is then empty. It is `null` if no form was asked for, if the response cannot be given that way or if it exceeds 20 MB: in that case, the text is in `body`.",
+        "next": "Value to send as `after` to read the following part, within five minutes of the first one, or `null` if this is the last."
       }
     },
     "Body": {
@@ -599,7 +610,12 @@
         "headers": "Request headers. Up to 32. Those controlled by Tisty are not allowed, such as `cookie`, `host`, `origin` and `user-agent`. When a key is sent, neither are `range` and `if-range`.",
         "method": "HTTP method. If omitted, it is `GET`.",
         "secret": "Key from the plugin's settings to add to the request. It is sent only to the site declared in that setting. If the response repeats a key of 20 characters or more, Tisty replaces it with `[secret]`.",
-        "url": "An `https://` address of an approved site, with no port and no user."
+        "url": "An `https://` address of an approved site, with no port and no user.",
+        "account": "Account to send it with, by the name `network.signIn` gave. Its key goes only to the sites the manifest gives for that account, never together with `secret`. Any redirect is the response.",
+        "after": "Value of `next` from the previous response, to read the following part. It goes only with the same `url`, `account` and `secret`. Nothing is sent again: Tisty kept the response.",
+        "bytes": "Content to send in place of `body`, in base64, such as an image or another file: up to 900,000 characters. Give its type in `content-type`.",
+        "form": "Form in which to receive the response, in `content`. If omitted, it arrives only in `body`.",
+        "waitSeconds": "Seconds to wait for the full response, from 1 to 600, for a server that takes long. If omitted, 8."
       }
     },
     "NoticeOpens": {
@@ -1120,12 +1136,21 @@
     "SaveKind": {
       "is": "Type of file a plugin can save. None of them is executable.",
       "values": {
-        "png": "PNG image, generated from an SVG.",
-        "jpg": "JPG image with a white background, generated from an SVG.",
+        "png": "PNG image, created from an SVG or sent in `bytes`.",
+        "jpg": "JPG image, created from an SVG with a white background or sent in `bytes`.",
         "svg": "SVG image, without scripts or external resources.",
-        "csv": "Table in CSV format.",
+        "csv": "Table in CSV format, with its columns separated by commas.",
         "txt": "Plain text.",
-        "md": "Markdown document."
+        "md": "Markdown document.",
+        "gif": "GIF image, in `bytes`.",
+        "webp": "WebP image, in `bytes`.",
+        "json": "Data in JSON, well formed.",
+        "ics": "Calendar.",
+        "opml": "OPML outline, like the one feed readers share.",
+        "html": "Web page. It is refused if it runs something or loads something from outside: its images and fonts go inside it. Links the person follows are kept, and forms send nothing.",
+        "zip": "Several files, in `bytes`. Tisty looks into each one and refuses the whole zip if one could run or is not recognised.",
+        "epub": "Book, in `bytes`. It is checked like a zip.",
+        "xlsx": "Workbook, in `bytes`. It is checked like a zip, and allows no macros or anything brought from outside."
       }
     },
     "Answered": {
@@ -1139,7 +1164,8 @@
       "fields": {
         "kind": "Type of file. It also sets its extension.",
         "name": "Suggested name, without extension. If omitted, in a block it is the title of the document and the block's position in it; in a view, the plugin's name.",
-        "text": "Content of the file. For `png`, `jpg` and `svg`, an SVG with its size, in `viewBox` or in `width` and `height`."
+        "text": "Content of the file. For `png`, `jpg` and `svg`, an SVG with its size, in `viewBox` or in `width` and `height`. If omitted, `bytes` gives it.",
+        "bytes": "The file, in base64, up to 900,000 characters. It goes in place of `text`. The types `gif`, `webp`, `zip`, `epub` and `xlsx` can only be saved this way."
       }
     },
     "ItemChange": {
@@ -1349,6 +1375,13 @@
         "of": "What it hangs from, or `null` if it hangs from nothing.",
         "synced": "Whether it is synced with the person's other computers.",
         "value": "The saved value."
+      }
+    },
+    "AnswerForm": {
+      "is": "Form in which `network.fetch` gives a response.",
+      "values": {
+        "text": "Its text as it is, however long: a long one arrives in parts.",
+        "bytes": "Its bytes, such as those of an image or any other file."
       }
     }
   }

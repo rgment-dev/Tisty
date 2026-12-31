@@ -1,21 +1,25 @@
 {
   "calls": {
     "activity.get": {
-      "does": "Indica qué pasó con algo: cuántas veces cambió, se leyó o se ejecutó, y quién lo hizo.",
+      "does": "Indica qué pasó con una o varias cosas: cuántas veces cambió, se leyó o se ejecutó cada una, y quién lo hizo.",
       "notes": [
-        "Requiere el mismo acceso que leer el elemento.",
-        "La respuesta incluye todos los días del período, sin saltos. Los datos vienen separados de las observaciones de Tisty, que están en `notes`."
+        "Requiere el mismo acceso que leer cada elemento.",
+        "La respuesta incluye todos los días del período, sin saltos. Los datos vienen separados de lo que opina Tisty, que está en `notes`, `score` y `parts`.",
+        "Las ejecuciones y las lecturas se guardan treinta días, y solo las de este equipo.",
+        "No se informa del tiempo en que el plugin no podía leer el elemento.",
+        "Lo que no se sabe llega como `null`, nunca como cero.",
+        "Un elemento que no existe o que está fuera del alcance del plugin llega con `activity` en `null`. Cualquier otro rechazo es de la llamada completa."
       ],
       "params": {
-        "of": "El elemento del que se informa: un documento, una tarea, una carpeta, un archivo, una conversación o datos propios del plugin.",
-        "from": "Primer día del período, incluido. Si se omite, treinta días atrás.",
-        "to": "Último día del período, incluido. Si se omite, hoy."
+        "of": "De qué se informa: documentos, tareas y scripts del propio plugin, hasta 50. La cantidad de elementos por la cantidad de días no puede pasar de 1550.",
+        "from": "Desde cuándo, en la hora local de la persona: un día, como `2026-12-21`, o un día y una hora, como `2026-12-21T09:30`. Si se omite, treinta días atrás.",
+        "to": "Hasta cuándo, con el mismo formato. Un día se incluye completo; con una hora, queda fuera lo que ocurrió en ese momento exacto. Si se omite, ahora."
       },
       "errors": {
         "denied": "El plugin no tiene el permiso `activity.read`.",
         "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
-        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
-        "too-big": "El período tiene demasiados días."
+        "too-big": "Se piden más de 366 días, o más de 1550 al sumar los de todos los elementos.",
+        "unfit": "Tisty no lleva la actividad de uno de esos tipos de elemento."
       }
     },
     "drafts.hold": {
@@ -270,9 +274,9 @@
     "ActivityGetArgs": {
       "is": "Parámetros de `activity.get`.",
       "fields": {
-        "of": "El elemento del que se informa: un documento, una tarea, una carpeta, un archivo, una conversación o datos propios del plugin.",
-        "from": "Primer día del período, incluido. Si se omite, treinta días atrás.",
-        "to": "Último día del período, incluido. Si se omite, hoy."
+        "of": "De qué se informa: documentos, tareas y scripts del propio plugin, hasta 50. La cantidad de elementos por la cantidad de días no puede pasar de 1550.",
+        "from": "Desde cuándo, en la hora local de la persona: un día, como `2026-12-21`, o un día y una hora, como `2026-12-21T09:30`. Si se omite, treinta días atrás.",
+        "to": "Hasta cuándo, con el mismo formato. Un día se incluye completo; con una hora, queda fuera lo que ocurrió en ese momento exacto. Si se omite, ahora."
       }
     },
     "DraftsHoldArgs": {
@@ -405,23 +409,33 @@
     "Activity": {
       "is": "Lo que pasó con un elemento.",
       "fields": {
-        "days": "Todos los días del período, también los que no tienen nada.",
-        "latest": "Los últimos hechos, del más reciente al más antiguo.",
-        "notes": "Observaciones de Tisty sobre el elemento. Los datos están en los demás campos.",
-        "now": "Quién está trabajando en él ahora.",
-        "of": "El elemento.",
-        "score": "Qué tan bien va, de 1 a 5, o `null` si Tisty no tiene nada que decir."
+        "days": "Todos los días del período, también los que no tienen nada. El primero y el último solo cuentan lo que ocurrió dentro del período.",
+        "latest": "Los últimos hechos del período, del más reciente al más antiguo: hasta 50, o 20 si se pidieron más de 20 elementos.",
+        "notes": "Observaciones de Tisty sobre el elemento, sin importar los días pedidos. Los datos están en los demás campos.",
+        "now": "Qué agentes están trabajando en él ahora. Solo en una tarea.",
+        "score": "Qué tan bien va desde su último cambio, de 1 a 5, sin importar los días pedidos. Es `null` si es pronto para saberlo o si Tisty no lo evalúa.",
+        "about": "Para qué se ejecutó, agrupado de la misma forma que `who`.",
+        "ends": "Cuántas ejecuciones del período terminaron de cada forma.",
+        "parts": "De qué se compone `score`. Llegan antes que la nota, y están vacías si Tisty no evalúa el elemento.",
+        "places": "Dónde se ejecutó, agrupado de la misma forma: el nombre de cada distribución de Linux, o `null` para este equipo. Vacío sin `platform.wsl`.",
+        "since": "Desde cuándo se cuentan las ejecuciones y las lecturas, en UTC, o `null` si no se sabe. Son treinta días como máximo, y nunca antes de que el elemento existiera o de que el plugin pudiera leerlo.",
+        "slowest": "Las ejecuciones más lentas del período, cinco como máximo.",
+        "unseen": "Programas que pueden usarlo sin que Tisty lo vea. Mientras haya alguno, que no se cuente ningún uso no prueba que no se use.",
+        "versions": "Cómo fue cada versión que se ejecutó, de la más reciente a la más antigua, diez como máximo. Vacío si el plugin no puede leer su historial.",
+        "who": "Quién lo ejecutó o lo leyó en el período, de más a menos veces, diez como máximo."
       }
     },
     "ActivityDay": {
       "is": "Lo que pasó en un día.",
       "fields": {
-        "changes": "Cuántas veces cambió.",
+        "changes": "Cuántas veces cambió, o `null` si no se sabe. Es `null` en un script. Lo escrito en el diario de una tarea solo cuenta con `tasks.journal`.",
         "day": "El día.",
-        "failed": "Cuántas de esas veces fallaron.",
-        "reads": "Cuántas veces lo leyó un agente. Es cero mientras la persona no permita a Tisty revisarlo.",
-        "runs": "Cuántas veces se ejecutó.",
-        "words": "Cuántas palabras tenía al final del día, o `null` si no hay palabras que contar."
+        "failed": "Cuántas de esas ejecuciones no terminaron bien, o `null` si `runs` lo es. No cuentan `ran`, `not-allowed` ni `off`, salvo que un script termine con un código distinto de cero.",
+        "reads": "Cuántas veces se leyó para usarlo, o `null` si no se sabe. Cero quiere decir que Tisty miró y nadie lo leyó.",
+        "runs": "Cuántas veces se pidió ejecutarlo, también mientras la persona lo tenía apagado, o `null` si no se sabe o no es algo que se ejecute. Cero quiere decir que nadie lo pidió.",
+        "words": "Cuántas palabras tenía al final del día, o `null` si no se sabe o no es un documento.",
+        "stopped": "Cuántas de esas ejecuciones detuvieron al programa que lo llamó. Es `null` si `runs` lo es, y siempre en un script.",
+        "tookMs": "Cuánto duraron todas, en milisegundos, o `null` si `runs` lo es."
       }
     },
     "Deed": {
@@ -432,7 +446,10 @@
         "code": "Código de salida, si se ejecutó; si no, `null`.",
         "kind": "Qué se hizo.",
         "tookMs": "Cuánto tardó, en milisegundos, si se ejecutó; si no, `null`.",
-        "version": "La versión que dejó, como la nombra `history.list`, o `null`."
+        "version": "La versión que dejó, como la nombra `history.list`, o `null` si no se guarda o el plugin no puede leer su historial.",
+        "about": "Para qué se ejecutó, con el nombre que da quien lo llama, o `null`.",
+        "ended": "Cómo terminó, si se ejecutó; si no, `null`.",
+        "stopped": "Si detuvo al programa que lo llamó. Es `null` si no se ejecutó, y siempre en un script."
       }
     },
     "MadeBy": {
@@ -623,6 +640,70 @@
         "save": "Se guarda si entra sin conflictos y, si no, se conserva.",
         "keep": "Se conserva, sin preguntar a nadie.",
         "ask": "Se conserva, y la ventana de un bloque pregunta a la persona antes de cerrarse sobre él."
+      }
+    },
+    "Activities": {
+      "is": "Lo que pasó con cada elemento.",
+      "fields": {
+        "items": "Uno por cada elemento pedido, en el mismo orden."
+      }
+    },
+    "ActivityItem": {
+      "is": "Lo que pasó con uno de los elementos pedidos.",
+      "fields": {
+        "activity": "Lo que pasó con él, o `null` si no existe o el plugin no puede saber de él. Los dos casos no se distinguen.",
+        "of": "El elemento, como se pidió."
+      }
+    },
+    "ActivityShare": {
+      "is": "Lo que suman las ejecuciones o las lecturas que tienen algo en común.",
+      "fields": {
+        "kind": "Qué tipo de autor fue, en `who`. En las demás listas, `null`.",
+        "name": "Lo que tienen en común, o `null` si nada lo indicó.",
+        "stopped": "Cuántas detuvieron al programa que lo llamó, o `null` si son lecturas o ejecuciones de un script.",
+        "times": "Cuántas hubo.",
+        "tookMs": "Cuánto duraron en total, en milisegundos."
+      }
+    },
+    "EndShare": {
+      "is": "Cuántas ejecuciones terminaron de la misma forma.",
+      "fields": {
+        "ended": "Cómo terminaron.",
+        "times": "Cuántas fueron."
+      }
+    },
+    "RunEnd": {
+      "is": "Cómo terminó una ejecución.",
+      "values": {
+        "ran": "Llegó a su final. El código dice qué contestó.",
+        "failed": "Falló mientras se ejecutaba.",
+        "timed-out": "Se le acabó el tiempo.",
+        "cut": "Quien lo llamó no esperó a que terminara.",
+        "not-started": "No se pudo iniciar.",
+        "no-interpreter": "Este equipo no tiene el programa que lo ejecuta.",
+        "no-distro": "No se pudo leer la distribución de Linux en la que se ejecuta.",
+        "not-set-up": "No está configurado en este equipo.",
+        "not-allowed": "La persona no lo ha permitido ahí.",
+        "changed": "Ya no es lo que la persona permitió.",
+        "off": "La persona lo tenía apagado."
+      }
+    },
+    "RunVersion": {
+      "is": "Cómo fue una de sus versiones.",
+      "fields": {
+        "runs": "Cuántas veces se ejecutó desde entonces.",
+        "score": "De 1 a 5, o `null` si se ejecutó muy poco para saberlo.",
+        "since": "Cuándo se ejecutó por primera vez, en UTC, sin importar los días pedidos. Si la persona reinició la cuenta, desde ese momento.",
+        "version": "La versión, como la nombra `history.list`. Si es el texto actual, el nombre que tendría ahí."
+      }
+    },
+    "ScorePart": {
+      "is": "Una de las partes de la nota.",
+      "fields": {
+        "advice": "Qué podría mejorarla, en el idioma de la persona, o `null` si no hay nada que hacer.",
+        "name": "Qué evalúa, en el idioma de la persona.",
+        "said": "Qué se observó, en el idioma de la persona.",
+        "score": "Qué tan bien va esta parte, de 1 a 5, o `null` si todavía no se puede saber."
       }
     }
   }

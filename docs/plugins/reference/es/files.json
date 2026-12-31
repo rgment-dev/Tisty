@@ -40,7 +40,11 @@
       "does": "Lista los archivos de un lugar, un documento, una tarea o una carpeta.",
       "notes": [
         "Los archivos de un lugar requieren `files.read`, o `files.pick` si la persona eligió archivos para una sola vez. Los guardados dentro de Tisty requieren `files.attached`.",
-        "Los tamaños, las fechas y los tipos llegan también escritos en el idioma de la persona."
+        "Los tamaños, las fechas y los tipos llegan también escritos en el idioma de la persona.",
+        "No aparecen los archivos a los que se llega por un enlace que sale del lugar, los que guardan contraseñas o claves, ni aquellos por los que el sistema pregunta a la persona.",
+        "Una página puede llegar con menos archivos, o con ninguno, y tener `next`: sigue hasta que sea `null`.",
+        "Un archivo guardado dentro de Tisty queda oculto si también lo usa algo que la persona ocultó a los plugins, un documento bloqueado o uno privado sin su permiso.",
+        "Un archivo recién puesto en un documento tarda unos segundos en aparecer."
       ],
       "params": {
         "of": "Dónde buscar: un lugar o una carpeta dentro de él, un documento, una tarea o una carpeta de Tisty, para los archivos de sus documentos.",
@@ -53,7 +57,11 @@
         "denied": "El plugin no tiene el permiso que requiere la llamada.",
         "invalid": "Falta un parámetro, no existe o no está bien formado.",
         "missing": "El elemento no existe o el plugin no tiene acceso a él.",
-        "unfit": "La ubicación es donde un programa guarda contraseñas o claves, o un enlace la lleva fuera del lugar."
+        "unfit": "La ubicación es donde un programa guarda contraseñas o claves, o un enlace la lleva fuera del lugar.",
+        "busy": "Tisty todavía no ha revisado qué usa cada documento. Vuelve a intentarlo en unos segundos.",
+        "changed": "El archivo, o lo que la persona permite leer ahí, cambió mientras se leía.",
+        "not-running": "Está en una distribución de Linux que no está en ejecución, y Tisty no la inicia.",
+        "unapproved": "La persona dio ese lugar para otra cosa, no para leerlo."
       }
     },
     "files.read": {
@@ -61,7 +69,9 @@
       "notes": [
         "Tisty conoce los formatos y convierte el archivo, así que el plugin no tiene que hacerlo.",
         "Un archivo de un lugar requiere `files.read`, o `files.pick` si la persona eligió archivos, y no una carpeta, para una sola vez. Uno guardado dentro de Tisty requiere `files.attached` para la vista previa y `files.attached-content` para las demás formas.",
-        "Las contraseñas y claves llegan tapadas, y `veiled` las cuenta."
+        "Las contraseñas y claves llegan tapadas, y `veiled` las cuenta. Con `secrets.pass`, Tisty pregunta a la persona qué hacer con ellas.",
+        "Tisty tapa lo que reconoce: una contraseña hecha con palabras comunes puede quedar a la vista.",
+        "La huella sirve solo para saber si ese archivo cambió en este equipo."
       ],
       "params": {
         "form": "Forma en que se recibe el archivo.",
@@ -70,12 +80,16 @@
       },
       "errors": {
         "barred": "El sistema operativo no le da acceso a Tisty.",
-        "changed": "El archivo cambió mientras se leía por partes.",
+        "changed": "El archivo, o lo que la persona permite leer ahí, cambió mientras se leía.",
         "denied": "El plugin no tiene el permiso que requiere la llamada.",
         "invalid": "Falta un parámetro, no existe o no está bien formado.",
         "missing": "El elemento no existe o el plugin no tiene acceso a él.",
-        "too-big": "El archivo es más grande de lo que Tisty lee en esa forma.",
-        "unfit": "El archivo no se puede entregar en esa forma, o está donde un programa guarda contraseñas o claves."
+        "too-big": "El archivo es más grande de lo que Tisty lee en esa forma, o al abrirlo ocuparía mucho más de lo que pesa.",
+        "unfit": "El archivo no se puede entregar en esa forma, está donde un programa guarda contraseñas o claves, o un enlace lo lleva fuera del lugar.",
+        "behind": "El archivo está solo en la nube y no se ha descargado a este equipo.",
+        "busy": "Tisty todavía no ha revisado qué usa cada documento. Vuelve a intentarlo en unos segundos.",
+        "not-running": "Está en una distribución de Linux que no está en ejecución, y Tisty no la inicia.",
+        "unapproved": "La persona dio ese lugar para otra cosa, no para leerlo."
       }
     },
     "files.add": {
@@ -98,6 +112,23 @@
         "missing": "El elemento no existe o el plugin no tiene acceso a él.",
         "too-big": "El archivo es más grande de lo que Tisty guarda.",
         "unfit": "El origen está donde un programa guarda contraseñas o claves, o un enlace lo lleva fuera del lugar."
+      }
+    },
+    "places.changed": {
+      "does": "Avisa al plugin de que pudo cambiar algo en una carpeta que le dio la persona.",
+      "notes": [
+        "No dice qué cambió: vuelve a leer el lugar.",
+        "Es para carpetas dadas de forma permanente y para leerlas, por eso requiere `files.read` además de `files.hear`.",
+        "Si el plugin no tiene ninguna página abierta, Tisty abre una fuera de la vista.",
+        "Varios cambios seguidos llegan en un solo aviso, segundos después del último. De una carpeta que no para de cambiar, los avisos llegan con minutos de diferencia.",
+        "También llega una vez cada vez que Tisty empieza a vigilar la carpeta, porque pudo cambiar antes.",
+        "En una red, en otro disco o en una distribución de Linux puede tardar medio minuto o más. Una distribución que no está en ejecución no se vigila.",
+        "No avisa de los archivos donde un programa guarda contraseñas o claves.",
+        "En Windows, mientras Tisty vigila una carpeta no se puede cambiar el nombre de las que la contienen.",
+        "Tisty vigila hasta 20 lugares por plugin."
+      ],
+      "params": {
+        "place": "El lugar, como lo nombra `places.list`."
       }
     }
   },
@@ -145,7 +176,7 @@
         "once": "Si es solo para esta vez.",
         "place": "Nombre del lugar en las demás llamadas. Nunca indica dónde está.",
         "state": "Estado del lugar en este equipo.",
-        "title": "Nombre con el que lo ve la persona.",
+        "title": "Nombre con el que lo ve la persona. El de un archivo incluye su extensión.",
         "uses": "Lo que la persona le permite al plugin hacer ahí.",
         "distro": "La distribución de Linux en la que está, o `null`.",
         "suggested": "El nombre con el que lo sugirió el plugin, o `null` si lo buscó la persona."
@@ -193,8 +224,8 @@
       "is": "Datos de un archivo, sin su contenido.",
       "fields": {
         "bytes": "Tamaño en bytes.",
-        "changedAt": "Fecha y hora del último cambio, en UTC.",
-        "changedSaid": "Fecha del último cambio, escrita en el idioma de la persona.",
+        "changedAt": "Fecha y hora del último cambio, en UTC, o `null` si nada en este equipo lo indica.",
+        "changedSaid": "Fecha del último cambio, escrita en el idioma de la persona, o `null`.",
         "media": "Tipo de archivo, como `image/png`.",
         "mediaSaid": "Tipo de archivo, en el idioma de la persona.",
         "name": "Nombre del archivo, con su extensión.",
@@ -215,11 +246,11 @@
       "values": {
         "text": "Su texto tal como está.",
         "bytes": "Sus bytes.",
-        "preview": "Una imagen pequeña del archivo.",
+        "preview": "Una imagen pequeña del archivo. Un SVG no la tiene y se rechaza con `unfit`: léelo como `text`.",
         "markdown": "Su texto como Markdown, también desde Word y HTML.",
         "table": "Sus filas, desde CSV y formatos parecidos.",
         "events": "Los eventos de un calendario.",
-        "data": "Sus valores, desde JSON, TOML y XML."
+        "data": "Sus valores, desde JSON, JSONL, TOML y XML. Una etiqueta de XML llega con sus atributos y su contenido."
       }
     },
     "FileRead": {
@@ -239,11 +270,11 @@
         "form": "Forma del contenido.",
         "text": "Con `text`, el texto. Con `markdown`, el Markdown.",
         "bytes": "Con `bytes`, el archivo en base64. Con `preview`, la imagen en base64.",
-        "height": "Alto de la imagen, en píxeles. Solo con `preview`.",
+        "height": "Alto de la imagen, en píxeles: 640 como máximo. Solo con `preview`.",
         "media": "Tipo de imagen, como `image/png`. Solo con `preview`.",
-        "width": "Ancho de la imagen, en píxeles. Solo con `preview`.",
+        "width": "Ancho de la imagen, en píxeles: 640 como máximo. Solo con `preview`.",
         "rows": "Filas, cada una con el texto de sus celdas. La primera da nombre a las columnas si el archivo lo hace. Solo con `table`.",
-        "items": "Eventos. Uno que se repite aparece una vez por cada día en que ocurre, desde hace un año hasta dentro de un año. Solo con `events`.",
+        "items": "Eventos. Uno que se repite aparece una vez por cada día en que ocurre, desde hace un año hasta dentro de un año. Si Tisty no entiende cómo se repite, aparece solo el primer día. Solo con `events`.",
         "value": "El valor, como se escribiría en JSON. Solo con `data`."
       }
     },
@@ -280,6 +311,12 @@
         "at": "Dónde está: `{home}/notes`, `{env:NOTES_HOME|{home}/notes}` para una carpeta que una variable puede mover, o `{home}/notes-*` para cada una cuyo nombre empiece así.",
         "place": "Cómo lo llama el plugin: letras minúsculas, números y guiones. Nombra el lugar en todos los equipos.",
         "title": "Nombre con el que lo ve la persona, siempre junto a su ruta. Una línea de hasta 40 caracteres, sin barras. Si se omite, o con un `*` en `at`, el nombre de su carpeta."
+      }
+    },
+    "PlacesChangedArgs": {
+      "is": "Parámetros de `places.changed`.",
+      "fields": {
+        "place": "El lugar, como lo nombra `places.list`."
       }
     }
   }

@@ -66,7 +66,9 @@
       "does": "Pauses or resumes the plugin's mirrors on this computer.",
       "notes": [
         "It can be a whole mirror, one thing of it, one of its places, or that thing in that place.",
-        "The person sees it in Settings, and can do the same there."
+        "The person sees it in Settings, and can do the same there.",
+        "Resuming takes back the pause of exactly what is named. If a part of it was paused too, it stays paused.",
+        "What the person paused only the person resumes: the answer is then `waiting`."
       ],
       "params": {
         "paused": "`true` to pause, `false` to resume. It applies to this computer only.",
@@ -77,7 +79,8 @@
       "errors": {
         "denied": "The plugin does not have the permission the call needs.",
         "invalid": "A parameter is missing, does not exist or is not well formed.",
-        "missing": "The item does not exist or the plugin has no access to it."
+        "missing": "The item does not exist or the plugin has no access to it.",
+        "unfit": "It is a part of something paused whole: all of it resumes, or none."
       }
     },
     "mirror.drop": {
@@ -136,7 +139,7 @@
         "cut": "Where a long file can be cut. Only with `shaped`.",
         "mirror": "Name the plugin gives it, with letters, digits, dots, hyphens or underscores. If the plugin already keeps one with that name, it is changed. If omitted, it is a new one and Tisty names it.",
         "shaped": "Whether the plugin converts the files to Markdown and back, with `mirror.shape`. If omitted, Tisty does it.",
-        "asks": "In which direction to ask the person every time. If omitted, in neither, except for what always waits.",
+        "asks": "In which direction to ask the person every time. If omitted, in none, except for what always waits, such as each change of a file that another program runs.",
         "born": "What a new file is like.",
         "elsewhere": "Whether what the person approved on another computer waits for their approval on each one.",
         "first": "Whether each thing waits for the person's approval before it first goes out, on each computer. That approval covers all the places of the mirror, and after it the thing goes out on its own."
@@ -179,7 +182,7 @@
         "part": "Piece of the file, when the mirror does not use all of it.",
         "path": "Path of the file in the place. It can include the title of each thing and its fields, such as `{status}/{title}.md`. If omitted, each one keeps its name.",
         "when": "What the fields of a thing must say for it to go here. If omitted, all go. It needs `docs.read`.",
-        "head": "Text that opens every file, above that of the document, exactly as sent: the last line needs its `\\n`. It is removed on the way back.",
+        "head": "Text that opens each file, above the text of the document, exactly as sent: the last line needs its `\\n`. It is taken off on the way back. It cannot connect a program over MCP or have one run something: no hooks in the header, and no commands of the form !`command`.",
         "takes": "What of each document goes to the file. If omitted, all of it."
       }
     },
@@ -268,7 +271,8 @@
         "said": "State and reason, in the person's language.",
         "state": "The worst state among its files.",
         "way": "Direction of the mirror.",
-        "new": "Whether it is a file that no mirror keeps and that appeared since the last time they were requested."
+        "new": "Whether it is a file that no mirror keeps and that appeared since the last time they were requested.",
+        "paused": "Each pause that holds it, whole or in part. Empty if there is none."
       }
     },
     "MirrorEnd": {
@@ -280,7 +284,8 @@
         "state": "State of the file.",
         "to": "The file. Without `docs.read`, only its place, since the name may say what is in the document.",
         "rivals": "The other documents that go to the same file. Empty if it goes alone. Without `docs.read` it is always empty.",
-        "changedAt": "When the file last changed, in UTC, or `null` if there is no file."
+        "changedAt": "When the file last changed, in UTC, or `null` if there is no file.",
+        "stopped": "The direction that is stopped while the other goes on, because the person took back what it needs: a permission, or what the plugin may do in that place. `null` if there is none."
       }
     },
     "PartAgainst": {
@@ -415,6 +420,21 @@
       "fields": {
         "as": "Text of the field, with `{computer}` in place of the name of the computer, such as `on-{computer}`.",
         "field": "The field."
+      }
+    },
+    "MirrorPaused": {
+      "is": "A pause, as `mirror.pause` takes it to resume.",
+      "fields": {
+        "by": "Who set it.",
+        "of": "The only thing that is paused, or `null` if it is all the mirror keeps.",
+        "place": "The only place that is paused, or `null` if it is all of them."
+      }
+    },
+    "PausedBy": {
+      "is": "Who set a pause.",
+      "values": {
+        "person": "The person. Only the person lifts it.",
+        "plugin": "The plugin."
       }
     }
   }
