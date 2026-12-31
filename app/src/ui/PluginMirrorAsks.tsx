@@ -59,7 +59,7 @@ interface Props {
 
 /** How much one mirror asks the person on this computer, and whose words go out without asking. */
 export default function PluginMirrorAsks({ id, plugin, mirror, names, leeway }: Props) {
-  const { asking, offers, lets } = leeway;
+  const { asking, offers, lets, elsewhere } = leeway;
   const group = useId();
   const saying = useRef(false);
   const [trouble, setTrouble] = useState<string>();
@@ -116,6 +116,7 @@ export default function PluginMirrorAsks({ id, plugin, mirror, names, leeway }: 
       )}
       <p className="mt-1 text-soft">
         {t("pluginMirrorsAskHere")}
+        {elsewhere && ` ${t("pluginMirrorsAskElsewhere")}`}
         {lets.length > 0 && ` ${t("pluginMirrorsAskAlways")}`}
       </p>
       {trouble && (

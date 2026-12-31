@@ -21,6 +21,7 @@ const both: MirrorLeeway = {
     { what: "sheet", on: true },
     { what: "plugin", on: false },
   ],
+  elsewhere: false,
 };
 const shown = (leeway: MirrorLeeway) =>
   render(<PluginMirrorAsks id="acme" plugin="Acme" mirror="one" names="Notes" leeway={leeway} />);
@@ -51,14 +52,15 @@ describe("how much a mirror asks, in the settings of its plugin", () => {
   });
 
   it("chooses none for one that asks in one of its ways alone", () => {
-    shown({ ...both, asking: null });
+    shown({ ...both, asking: null, elsewhere: true });
+    expect(words()).toContain(t("pluginMirrorsAskElsewhere"));
     expect(document.querySelector("summary")?.textContent).toBe(t("pluginMirrorsAskSome"));
     const all = screen.getAllByRole<HTMLInputElement>("radio", { hidden: true });
     expect(all.map((one) => one.checked)).toEqual([false, false, false]);
   });
 
   it("offers nothing where there is nothing to choose", () => {
-    shown({ asking: "free", offers: [], lets: [] });
+    shown({ asking: "free", offers: [], lets: [], elsewhere: false });
     expect(words()).toBe("");
   });
 

@@ -131,7 +131,7 @@ fn a_mirror_that_changes_is_asked_about_as_its_plugin_says_unless_the_person_wan
     let looked = Looked::of(&desk.room.session);
     let name = mirror_of(&whose(&record), "notes");
     let hand = tisty_core::model::Hand::Plugin(whose(&record).plugin);
-    let says = |asking| {
+    let says = |desk: &Desk, asking| {
         let machine = looked.machine().unwrap();
         Book::change(&looked.home(), machine, |book| {
             let (state, _) = desk.room.now();
@@ -148,10 +148,20 @@ fn a_mirror_that_changes_is_asked_about_as_its_plugin_says_unless_the_person_wan
         let print = state.mirrors().next().unwrap().print();
         desk.book().granted(&name, &print).unwrap().clone()
     };
-    says(Asking::Each);
+    says(&desk, Asking::Each);
     sets(&mut desk, &[&docs[0], &docs[1]]);
     let left = grant(&desk);
     assert_eq!((left.asking, left.hands.len()), (Some(Asking::Each), 0));
+
+    let at = desk.room.folder("elsewhere");
+    desk.room.gives("notes", &at, &["out"]);
+    says(&desk, Asking::Each);
+    let shown = desk.shows(&record, of(&[&docs[0], &docs[1]], "out"));
+    assert!(shown.mirrors[0].asks.out, "it is told what goes on");
+    says(&desk, Asking::Free);
+    desk.setting = Setting::default();
+    sets(&mut desk, &[&docs[0], &docs[1]]);
+    assert_eq!(grant(&desk).hands.len(), 0, "it leads elsewhere");
 }
 
 #[test]

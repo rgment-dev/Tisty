@@ -959,8 +959,7 @@ impl Book {
     /// What the person chose for a union by that name that still holds for this one, whatever it said then: no choice of
     /// theirs lets more pass than they are asked about now.
     pub fn stricter(&self, mirror: &str, union: &Union) -> Option<Asking> {
-        let chosen = self.grants.get(mirror)?.asking;
-        chosen.filter(|one| one.as_strict_as(union))
+        self.grants.get(mirror)?.asking?.over(union)
     }
 
     /// Whatever the person let go unasked in one is asked about again.

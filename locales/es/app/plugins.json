@@ -1041,6 +1041,7 @@
   "pluginMirrorsLetPlugin": "Lo que {{name}} escriba por su cuenta",
   "pluginMirrorsLetMirror": "Lo que entre desde una de estas carpetas, para llevarlo a las demás",
   "pluginMirrorsAskHere": "Vale solo en este equipo.",
+  "pluginMirrorsAskElsewhere": "Lo que viene de otro equipo tuyo también puede esperar tu sí.",
   "pluginMirrorsAskAlways": "Tisty siempre te pregunta antes de cambiar un archivo que otro programa ejecuta, y antes de sacar lo que escriba un complemento o un asistente que no hayas marcado aquí.",
   "pluginMirrorsPause": "Pausar",
   "pluginMirrorsGoOn": "Seguir",

@@ -23,6 +23,8 @@ pub struct Leeway {
     pub asking: Option<Asking>,
     pub offers: &'static [Asking],
     pub lets: Vec<Let>,
+    /// Its plugin asks that what comes from another computer waits here, however much the rest does.
+    pub elsewhere: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -78,6 +80,7 @@ pub(super) fn of(by: &Whose, key: &str, union: &Union, grant: &Grant) -> Leeway 
         asking: grant.asking.or_else(|| Asking::of(union)),
         offers: Asking::offered(union),
         lets: lets.collect(),
+        elsewhere: union.elsewhere && union.ways.out,
     }
 }
 

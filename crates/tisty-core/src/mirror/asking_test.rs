@@ -25,19 +25,20 @@ fn what_a_union_asks_for_is_told_unless_it_asks_one_way_alone() {
 }
 
 #[test]
-fn a_choice_is_as_strict_only_where_nothing_it_lets_pass_would_be_asked() {
-    let [each, back, first, free] = [
+fn a_choice_over_another_union_lets_nothing_pass_that_it_would_ask_about() {
+    let all = [
         asks(true, true, false),
         asks(false, true, false),
+        asks(false, true, true),
         asks(false, false, true),
         asks(false, false, false),
     ];
-    let all = [&each, &back, &first, &free];
-    let strict = |one: Asking| all.map(|union| one.as_strict_as(union));
-    assert_eq!(strict(Asking::Each), [true; 4]);
-    assert_eq!(strict(Asking::First), [false, false, true, true]);
-    assert_eq!(strict(Asking::Free), [false, false, false, true]);
+    let left = |one: Asking| all.each_ref().map(|union| one.over(union));
+    let [each, first, free] = [Asking::Each, Asking::First, Asking::Free].map(Some);
+    assert_eq!(left(Asking::Each), [each; 5]);
+    assert_eq!(left(Asking::First), [None, each, None, first, first]);
+    assert_eq!(left(Asking::Free), [None, None, None, None, free]);
     let mut comes = asks(false, false, false);
     comes.ways.out = false;
-    assert!(!Asking::First.as_strict_as(&comes), "nothing goes out");
+    assert_eq!(Asking::First.over(&comes), None, "nothing goes out");
 }

@@ -149,6 +149,8 @@ export interface MirrorLeeway {
   readonly asking: MirrorAsking | null;
   readonly offers: readonly MirrorAsking[];
   readonly lets: readonly { readonly what: MirrorLetOut; readonly on: boolean }[];
+  /** What comes from another computer waits here whatever is chosen. */
+  readonly elsewhere: boolean;
 }
 
 export interface KeptMirror {

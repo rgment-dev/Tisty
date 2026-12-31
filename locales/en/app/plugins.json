@@ -1041,6 +1041,7 @@
   "pluginMirrorsLetPlugin": "What {{name}} writes on its own",
   "pluginMirrorsLetMirror": "What comes in from one of these folders, to take it to the others",
   "pluginMirrorsAskHere": "It is only for this computer.",
+  "pluginMirrorsAskElsewhere": "What comes from another computer of yours may also wait for your yes.",
   "pluginMirrorsAskAlways": "Tisty always asks you before it changes a file that another program runs, and before it sends out what a plugin or an assistant you have not ticked here writes.",
   "pluginMirrorsPause": "Pause",
   "pluginMirrorsGoOn": "Resume",

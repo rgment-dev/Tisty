@@ -36,24 +36,28 @@ impl Asking {
         }
     }
 
-    /// Whether it may be chosen for a union and lets nothing pass that the union would ask about.
-    pub fn as_strict_as(self, union: &Union) -> bool {
+    /// What is left of it over a union that is not the one it was chosen for: nothing that lets more pass than the union
+    /// does by itself.
+    pub fn over(self, union: &Union) -> Option<Self> {
         let asks = Self::of(union);
-        Self::offered(union).contains(&self)
-            && match self {
-                Self::Each => true,
-                Self::First => matches!(asks, Some(Self::First | Self::Free)),
-                Self::Free => asks == Some(Self::Free),
-            }
+        let left = match self {
+            Self::Each => Self::Each,
+            Self::First if matches!(asks, Some(Self::First | Self::Free)) => Self::First,
+            // It asks about what comes in alone, and nothing between the two asks about both.
+            Self::First if union.ways.out && !union.asks.out && !union.first => Self::Each,
+            Self::Free if asks == Some(Self::Free) => Self::Free,
+            _ => return None,
+        };
+        Self::offered(union).contains(&left).then_some(left)
     }
 }
 
 impl Grant {
     /// The ways in which the person is asked each time, and whether each document waits the first.
-    pub(super) fn asks(&self, union: &Union) -> (Ways, bool) {
+    pub fn asks(&self, union: &Union) -> (Ways, bool) {
         match self.asking {
             None => (union.asks, union.first),
-            Some(Asking::Each) => (union.ways, false),
+            Some(Asking::Each) => (union.ways, union.first),
             Some(Asking::First) => (Ways::default(), true),
             Some(Asking::Free) => (Ways::default(), false),
         }
