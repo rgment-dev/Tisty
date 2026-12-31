@@ -42,7 +42,7 @@ impl Described for DocsSetFields {
             ),
             (
                 Refused::Unfit,
-                "A document is not one whose header a plugin may change.",
+                "A document is not one whose header a plugin may change, or a file it would reach already says something else and leaveTaken was not sent.",
             ),
             BEHIND,
             BUSY,

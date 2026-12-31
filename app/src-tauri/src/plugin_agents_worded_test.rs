@@ -867,3 +867,170 @@ fn a_header_too_long_to_be_shown_whole_is_never_asked_about() {
 
 #[path = "plugin_agents_waiting_test.rs"]
 mod waiting_tests;
+
+const VOICE: &str = "---\nagent: global/rule/voice.md\n---\nSpeak softly.\n";
+const VOICE_AT: &str = ".claude/rules/voice.md";
+
+fn left_as_they_are(asked: &Value) -> Vec<(&str, &str)> {
+    let all = asked["untouched"].as_array().unwrap().iter();
+    all.map(|one| (one["at"].as_str().unwrap(), one["why"].as_str().unwrap()))
+        .collect()
+}
+
+#[test]
+fn a_new_one_goes_on_beside_a_file_with_other_words_only_when_asked_to() {
+    let lab = adding(rules_room());
+    std::fs::create_dir_all(lab.at(".claude/rules")).unwrap();
+    std::fs::write(lab.at(VOICE_AT), "Theirs.\n").unwrap();
+    let theirs = || std::fs::read_to_string(lab.at(VOICE_AT)).unwrap();
+    let makes = |leave: Value| {
+        let args = json!({ "text": VOICE, "leaveTaken": leave });
+        lab.asks(Method::DocsCreate, args)
+    };
+    let before = lab.all();
+    let plain = lab.asks(Method::DocsCreate, json!({ "text": VOICE }));
+    assert_eq!(plain, Err(Refused::Unfit));
+    assert_eq!(makes(json!(false)), Err(Refused::Unfit));
+    assert_eq!(lab.all(), before);
+
+    let asked = makes(json!(true)).unwrap();
+    let left = left_as_they_are(&asked);
+    assert!(
+        matches!(left.as_slice(), [(at, "asks")] if at.ends_with("voice.md")),
+        "{asked}"
+    );
+    let mut files = asked["files"].as_array().unwrap().iter();
+    assert!(
+        files.all(|one| Path::new(one["at"].as_str().unwrap()) != Path::new(&lab.at(VOICE_AT)))
+    );
+    assert_eq!(lab.all(), before);
+
+    let file = lab.yes(&asked).unwrap().id.unwrap();
+    assert_eq!(lab.body(&file), VOICE);
+    assert_eq!(theirs(), "Theirs.\n");
+    let added = lab.asks(
+        Method::DocsAppend,
+        json!({ "id": file, "text": "And slowly." }),
+    );
+    let added = added.unwrap();
+    assert_eq!(left_as_they_are(&added).len(), 1, "{added}");
+    lab.yes(&added).unwrap();
+    assert!(lab.body(&file).contains("And slowly."));
+    assert_eq!(theirs(), "Theirs.\n");
+}
+
+#[test]
+fn a_place_taken_while_the_person_read_is_never_written_by_that_yes() {
+    let lab = adding(rules_room());
+    let args = json!({ "text": VOICE, "leaveTaken": true });
+    let asked = lab.asks(Method::DocsCreate, args).unwrap();
+    assert!(left_as_they_are(&asked).is_empty(), "{asked}");
+    std::fs::create_dir_all(lab.at(".claude/rules")).unwrap();
+    std::fs::write(lab.at(VOICE_AT), "Theirs.\n").unwrap();
+    lab.refuses_the_yes(&asked, Refused::Changed);
+    let theirs = std::fs::read_to_string(lab.at(VOICE_AT)).unwrap();
+    assert_eq!(theirs, "Theirs.\n");
+}
+
+#[test]
+fn a_header_goes_on_beside_a_file_with_other_words_only_when_asked_to() {
+    let (lab, file) = rule_applied();
+    let at = ".claude/rules/theirs.md";
+    std::fs::write(lab.at(at), "Theirs.\n").unwrap();
+    let item = fields(&file, json!({ "agent": "global/rule/theirs.md" }));
+    lab.refuses(item.clone(), &Refused::Unfit);
+
+    let args = json!({ "items": [item], "leaveTaken": true });
+    let asked = lab.asks(method(), args).unwrap();
+    let left = left_as_they_are(&asked);
+    assert!(
+        matches!(left.as_slice(), [(at, "asks")] if at.ends_with("theirs.md")),
+        "{asked}"
+    );
+    lab.yes(&asked).unwrap();
+    assert!(lab.body(&file).contains("agent: global/rule/theirs.md") && lab.approved(&file));
+    assert_eq!(std::fs::read_to_string(lab.at(at)).unwrap(), "Theirs.\n");
+}
+
+#[test]
+fn going_on_beside_a_file_takes_no_place_of_another_document() {
+    let mut room = rules_room();
+    let kept = applied(&mut room, "voice.md", "Spanish.\n");
+    let lab = adding(room);
+    let makes = || {
+        let args = json!({ "text": VOICE, "leaveTaken": true });
+        lab.asks(Method::DocsCreate, args)
+    };
+    assert_eq!(makes(), Err(Refused::Unfit));
+
+    // It says another place now and nobody approved it, while the file it wrote stays in this one.
+    let body = lab.body(&kept).replace("voice.md", "tone.md");
+    let docs = held(&lab.lent.session).paths.docs();
+    std::fs::write(docs.join(format!("{kept}.md")), body).unwrap();
+    let before = lab.all();
+    assert_eq!(makes(), Err(Refused::Unfit));
+    assert_eq!(lab.all(), before);
+}
+
+#[test]
+fn a_skill_goes_on_beside_the_folder_another_program_already_had_by_that_name() {
+    let mut room = room();
+    std::fs::create_dir_all(room.home.join(".kiro")).unwrap();
+    room.bring(&[]);
+    let theirs = room.home.join(".kiro/skills/pdf/SKILL.md");
+    put(&theirs, "By hand.\n");
+    crate::answers::agents_readers::reader_let(&room.session, &room.homes, HERE, "kiro", true)
+        .unwrap();
+    let lab = adding(room);
+    let text = format!("---\nagent: global/skill/{SKILL}\n---\n{WORDS}");
+    let makes = |leave: bool| {
+        let args = json!({ "text": text, "leaveTaken": leave });
+        lab.asks(Method::DocsCreate, args)
+    };
+    assert_eq!(makes(false), Err(Refused::Unfit));
+    let asked = makes(true).unwrap();
+    let left = left_as_they_are(&asked);
+    assert!(
+        matches!(left.as_slice(), [(at, "asks")] if at.contains("kiro")),
+        "{asked}"
+    );
+    lab.yes(&asked).unwrap();
+    assert_eq!(std::fs::read_to_string(&theirs).unwrap(), "By hand.\n");
+}
+
+#[test]
+fn no_file_of_a_skill_goes_in_the_folder_of_one_tisty_never_wrote() {
+    let mut room = room();
+    room.bring(&[CLAUDE]);
+    let head = doc_here(&mut room, "claude", Kind::Skill, SKILL, WORDS);
+    let more = doc_here(&mut room, "claude", Kind::Skill, "pdf/more.md", "More.\n");
+    round(&room);
+    let theirs = room.home.join(".claude/skills/other/SKILL.md");
+    put(&theirs, "By hand.\n");
+    let lab = organizing(room);
+    let to = |file: &str, at: &str| fields(file, json!({ "agent": at }));
+    let items = [
+        to(&head, "claude/skill/other/SKILL.md"),
+        to(&more, "claude/skill/other/more.md"),
+    ];
+    let before = lab.all();
+    let args = json!({ "items": items, "leaveTaken": true });
+    assert_eq!(lab.asks(method(), args), Err(Refused::Unfit));
+    assert_eq!(lab.all(), before);
+
+    let adds = |name: &str, words: &str| {
+        let text = format!("---\nagent: claude/skill/other/{name}\n---\n{words}");
+        let args = json!({ "text": text, "leaveTaken": true });
+        lab.asks_as(&adder(), Method::DocsCreate, args)
+    };
+    let record = adder();
+    let text = format!(
+        "---\nagent: claude/skill/other/SKILL.md\n---\n{}",
+        WORDS.replace("pdf", "other")
+    );
+    let args = json!({ "text": text, "leaveTaken": true });
+    let asked = lab.asks_as(&record, Method::DocsCreate, args).unwrap();
+    lab.yes_as(&record, &asked).unwrap();
+    assert_eq!(adds("more.md", "More.\n"), Err(Refused::Unfit));
+    assert_eq!(std::fs::read_to_string(&theirs).unwrap(), "By hand.\n");
+}

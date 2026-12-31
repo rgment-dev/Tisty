@@ -317,7 +317,7 @@ pub struct DocsAddEntry {
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DocsCreate {
     #[cfg_attr(
         feature = "contract",
@@ -333,6 +333,16 @@ pub struct DocsCreate {
         schemars(description = "The id of the folder it goes in. Left out, it is loose.")
     )]
     pub folder: Maybe<Id>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "For a document for assistants, whether to go on where a file it would reach already says something else. That file is left as it is and waits for the person. Left out, the call answers unfit.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub leave_taken: Maybe<bool>,
 }
 
 #[derive(Debug, Deserialize)]

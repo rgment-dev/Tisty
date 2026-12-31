@@ -64,7 +64,7 @@ fn docs_told(files: impl Iterator<Item = String>) -> Result<Vec<Thing>, Fault> {
 
 fn fields(asked: &Asked<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
-    let DocsSetFields { items, r#try } = read(asked.args)?;
+    let DocsSetFields { items, r#try, .. } = read(asked.args)?;
     let items: Vec<FieldsOf> = items.into_iter().collect();
     let only_try = r#try.0 == Some(true);
     let session = asked.app.state::<std::sync::Mutex<crate::Session>>();

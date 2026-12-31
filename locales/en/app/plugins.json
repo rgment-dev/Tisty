@@ -968,7 +968,7 @@
   "pluginAgentsLoses": "These documents lose their place in those files:",
   "pluginAgentsEverywhere": "It applies to all your computers that sync, not only this one.",
   "pluginAgentsLoose": "Copies stay that Tisty no longer keeps up to date:",
-  "pluginAgentsLeftAsks": "They stay as they are until you decide in Agents:",
+  "pluginAgentsLeftAsks": "These places will not get the change. They stay as they are until you decide in Agents:",
   "pluginAgentsLeftGone": "You took them away, so they are not made again:",
   "pluginAgentsLeftPaused": "They wait, because their agent is paused:",
   "pluginAgentsLeftEmpty": "They are not written, because they are empty:",

@@ -67,13 +67,16 @@ pub struct FieldsOf {
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DocsSetFields {
     /// The documents and what changes in each. All of them change, or none.
     pub items: Few<FieldsOf, MOST_MOVED>,
     /// Whether only to tell if it can be done, with nothing written.
     #[serde(default)]
     pub r#try: Maybe<bool>,
+    /// For a document for assistants, whether to go on where a file it would reach already says something else. That file is left as it is and waits for the person. Left out, the call answers unfit. A try does not tell.
+    #[serde(default)]
+    pub leave_taken: Maybe<bool>,
 }
 
 #[derive(Debug, Deserialize)]
