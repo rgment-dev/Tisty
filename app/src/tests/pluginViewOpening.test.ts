@@ -6,6 +6,7 @@ vi.mock("../featureFlags", async (real) => ({
 }));
 vi.mock("../api/plugins", () => ({
   pluginCall: vi.fn(),
+  pluginHistoryReturns: vi.fn(),
   pluginLink: vi.fn(),
   pluginSees: vi.fn(),
 }));
@@ -13,13 +14,14 @@ vi.mock("../api/app", () => ({ copied: vi.fn(), openLink: vi.fn() }));
 vi.mock("../api/pluginKeeping", () => ({ pluginConfigure: vi.fn() }));
 
 import type { OpenPlugin } from "../api/pluginOpened";
-import { pluginCall, pluginSees } from "../api/plugins";
+import { pluginCall, pluginHistoryReturns, pluginSees } from "../api/plugins";
 import { type Hand, handOf, oneGesture } from "../plugins/kept/gesture";
 import { setOpen } from "../plugins/kept/opened";
 import {
   askedOf,
   OPEN_METHOD,
   opens,
+  setOpener,
   setSectionOpener,
   setViewOpener,
   withinReach,
@@ -248,5 +250,82 @@ describe("the folder a command is run under", () => {
       doc: "D",
     });
     expect(pluginCall).toHaveBeenCalledExactlyOnceWith("viewer", "docs.get", { id: "D" });
+  });
+});
+
+describe("ui.open with the earlier versions of a document", () => {
+  const history = { kind: "history", id: "d1" };
+  const shown = vi.fn();
+  const holding = (...granted: string[]) => setOpen([plugin("viewer", [], granted)]);
+
+  beforeEach(() => {
+    shown.mockReset();
+    vi.mocked(pluginCall).mockReset().mockRejectedValue({ code: 8, message: "denied" });
+    vi.mocked(pluginHistoryReturns).mockReset().mockResolvedValue(true);
+    setOpener(({ kind, id }) => ({ read: ["docs.get", id], open: () => shown(kind, id) }));
+  });
+  afterEach(() => setOpener(null));
+
+  it("opens them with history.restore alone, and tells the plugin nothing", async () => {
+    holding("history.restore");
+
+    await expect(run(history)).resolves.toBeNull();
+
+    expect(shown).toHaveBeenCalledExactlyOnceWith("history", "d1");
+    expect(pluginHistoryReturns).toHaveBeenCalledExactlyOnceWith("viewer", "d1");
+    expect(pluginCall).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["out of reach", () => Promise.resolve(false)],
+    ["not to be asked about", () => Promise.reject(new Error("closed"))],
+  ])("answers the same and opens nothing for one %s", async (_, says) => {
+    holding("history.restore");
+    vi.mocked(pluginHistoryReturns).mockImplementation(says);
+
+    await expect(run(history)).resolves.toBeNull();
+
+    expect(shown).not.toHaveBeenCalled();
+  });
+
+  it("opens nothing without a press", async () => {
+    holding("history.restore");
+
+    await expect(run(history, oneGesture())).resolves.toBeNull();
+
+    expect(shown).not.toHaveBeenCalled();
+    expect(pluginHistoryReturns).not.toHaveBeenCalled();
+  });
+
+  it("opens those of what it cannot read only where it holds history.restore", async () => {
+    holding("ui.open");
+    await run(history);
+    expect(shown).not.toHaveBeenCalled();
+    expect(pluginHistoryReturns).not.toHaveBeenCalled();
+
+    holding("ui.open", "history.restore");
+    await run(history);
+    expect(shown).toHaveBeenCalledOnce();
+  });
+
+  it.each([{ kind: "doc", id: "d1" }, { kind: "file", id: "f1" }, { kind: "settings" }])(
+    "refuses %j to who holds history.restore alone",
+    async (args) => {
+      holding("history.restore");
+
+      await expect(run(args)).rejects.toMatchObject({
+        code: "denied",
+        data: { lacks: { permission: "ui.open" } },
+      });
+
+      expect(shown).not.toHaveBeenCalled();
+    },
+  );
+
+  it("comes in at the door with either permission", () => {
+    expect(opens("viewer", () => true, pressed())[OPEN_METHOD]).toMatchObject({
+      permission: "ui.open",
+      beside: ["history.restore"],
+    });
   });
 });

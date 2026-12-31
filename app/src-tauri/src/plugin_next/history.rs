@@ -922,6 +922,23 @@ fn differences(was: Side, now: Side, from: usize) -> Result<Compared, Fault> {
     Ok(out)
 }
 
+/// Whether it may ask to go back on that document, so Tisty may show its versions to the person.
+fn returns(now: &Session, record: &Installed, doc: &str) -> bool {
+    doc_named(&now.state, doc).is_some_and(|kept| reached(now, record, kept, RESTORE))
+}
+
+/// Told to the window alone, which opens the versions or not and says neither to the plugin.
+#[tauri::command(async)]
+pub fn plugin_history_returns(
+    session: tauri::State<'_, Mutex<Session>>,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    doc: String,
+) -> bool {
+    let known = approved.record(&id).filter(|_| caught_up(&session).is_ok());
+    known.is_some_and(|record| returns(&held(&session), &record, &doc))
+}
+
 /// The person said yes to the version they were shown: it is judged again, and a document that moved refuses.
 #[tauri::command]
 pub async fn plugin_history_yes(

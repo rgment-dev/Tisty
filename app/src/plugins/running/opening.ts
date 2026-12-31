@@ -7,6 +7,7 @@ import {
   pluginCall,
   pluginCopy,
   pluginFollow,
+  pluginHistoryReturns,
   pluginLink,
   pluginSees,
 } from "../../api/plugins";
@@ -28,6 +29,7 @@ export const LINK_METHOD = "docs.openLink";
 export const COPY_METHOD = "ui.copy";
 export const LEAVE_METHOD = "ui.leave";
 const VIEWS = "ui.views";
+const RESTORE = "history.restore";
 const MOVE = "docs.moveEntry" satisfies keyof TistyMethods;
 const LONGEST_ID = 200;
 
@@ -218,6 +220,23 @@ export function wentBy(methods: Record<string, Method>): ReadonlySet<string> {
 const speaksNext = (plugin: string): boolean =>
   openPlugins().find((one) => one.id === plugin)?.speaksNext ?? false;
 
+const holds = (plugin: string, permission: string): boolean =>
+  openPlugins()
+    .find((one) => one.id === plugin)
+    ?.granted.includes(permission) ?? false;
+
+const lacking = (plugin: string, permission: string): BridgeRefusal => {
+  const off = openPlugins().find((one) => one.id === plugin)?.off;
+  return new BridgeRefusal("denied", { data: { lacks: ungranted(permission, off) } });
+};
+
+// Tisty shows the versions and the person decides, so a plugin that may ask to go back opens them of what it cannot read.
+const returns = async (plugin: string, { kind, id }: Thing): Promise<boolean> =>
+  PLUGIN_API_NEXT &&
+  kind === "history" &&
+  holds(plugin, RESTORE) &&
+  pluginHistoryReturns(plugin, id).catch(() => false);
+
 async function showsView(
   plugin: string,
   { id, beside }: Extract<Asked, { kind: "view" }>,
@@ -227,10 +246,7 @@ async function showsView(
   const owner = openPlugins().find((one) => one.id === plugin);
   if (!owner?.speaksNext || !owner.contributes?.views?.some((one) => one.id === id))
     throw new BridgeRefusal("invalid");
-  if (!owner.granted.includes(VIEWS)) {
-    const lacks = ungranted(VIEWS, owner.off);
-    throw new BridgeRefusal("denied", { data: { lacks } });
-  }
+  if (!owner.granted.includes(VIEWS)) throw lacking(plugin, VIEWS);
   if (allowed() && (await hand.claim())?.() && allowed()) viewOpener?.(plugin, id, beside);
 }
 
@@ -244,9 +260,13 @@ export function opens(
   return {
     [OPEN_METHOD]: {
       permission: OPEN_METHOD,
+      ...(PLUGIN_API_NEXT && { beside: [RESTORE] }),
       run: async (args) => {
         const asked = askedOf(args);
         if (!asked) throw new BridgeRefusal("invalid");
+        const onlyReturns =
+          PLUGIN_API_NEXT && holds(plugin, RESTORE) && !holds(plugin, OPEN_METHOD);
+        if (onlyReturns && asked.kind !== "history") throw lacking(plugin, OPEN_METHOD);
         if (asked.kind === "settings") {
           if (asked.section !== undefined && asked.section !== "agents" && !speaksNext(plugin))
             throw new BridgeRefusal("invalid");
@@ -267,9 +287,11 @@ export function opens(
         // Read or not, the press is spent.
         const pressed = !PRESSED.includes(asked.kind) || (await hand.claim())?.();
         const found = pressed && allowed() ? finder?.(asked) : undefined;
-        const within =
-          found && (went?.has(nameOf(found.read)) || (await reached(plugin, found.read)));
-        if (within && allowed()) found.open();
+        const reads =
+          found &&
+          !onlyReturns &&
+          (went?.has(nameOf(found.read)) || (await reached(plugin, found.read)));
+        if (found && (reads || (await returns(plugin, asked))) && allowed()) found.open();
         return null;
       },
     },

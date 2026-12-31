@@ -30,6 +30,8 @@ fn method_of(document: &Value, name: &str) -> Value {
 
 const EITHER: &[(&str, &[&str])] = &[
     ("docs.openLink", &["docs.private"]),
+    #[cfg(tisty_flag = "plugin_api_next")]
+    ("ui.open", &["history.restore"]),
     (
         "linked.ask",
         &["linked.read", "linked.write", "linked.resolve"],
