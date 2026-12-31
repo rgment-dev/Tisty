@@ -3,14 +3,18 @@ use tisty_core::Pen;
 
 use super::writing::{beside_the_file, said_of, where_it_lands, written_doc};
 
-use super::reachable_or;
+use crate::mcp::documents::told::retold;
+use crate::mcp::kept::asked::{body_at_most, short_and_plain, text};
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::reachable::reachable_or;
+use crate::mcp::kept::refused::{Refused, moved};
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::within_reach::{already_said_done, reaching, still_in_sight};
+use crate::mcp::kept::{asked, out_of_bounds, store_opened};
 use tisty_core::Paths;
 use tisty_core::model::{Step, Task, TaskId};
 
-use super::super::super::asked::{body_at_most, short_and_plain, text};
-use super::super::super::chores::{already_said_done, reaching, still_in_sight};
-use super::super::super::jsonrpc::told;
-use super::super::super::{Refused, hitch, moved, opened, retold};
 use tisty_core::api::documents::arriving;
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
@@ -176,9 +180,10 @@ fn joined_by_key(paths: &Paths, written: &Value, body: &str) -> Result<(), Refus
     };
     // A language never joins one in AGENTS through the tools.
     let into_agents = |anchor| {
-        state.docs.get(&anchor).is_some_and(|up| {
-            super::super::super::agents_kept::nothing_brought(paths, &state, up).is_err()
-        })
+        state
+            .docs
+            .get(&anchor)
+            .is_some_and(|up| out_of_bounds::nothing_brought(paths, &state, up).is_err())
     };
     if let Some(anchor) = state
         .keyed_to(body, id)
@@ -260,22 +265,16 @@ fn titled(args: &Value, at: &std::path::Path, whole: &str) -> String {
         ),
         // The file's own heading gives way to the title asked for, rather than sitting under it.
         (Some(said), true) => {
-            let body = super::super::super::asked::past_blank_lines(rest);
+            let body = asked::past_blank_lines(rest);
             let after = body.split_once('\n').map_or("", |(_, more)| more);
             format!("{front}# {said}\n{after}")
         }
-        (Some(said), false) => format!(
-            "{front}# {said}\n\n{}",
-            super::super::super::asked::past_blank_lines(rest)
-        ),
+        (Some(said), false) => format!("{front}# {said}\n\n{}", asked::past_blank_lines(rest)),
         (None, true) => whole.to_string(),
         (None, false) if !docs::titled(rest).trim().is_empty() => whole.to_string(),
         (None, false) => {
             let named = at.file_stem().unwrap_or_default().to_string_lossy();
-            format!(
-                "{front}# {named}\n\n{}",
-                super::super::super::asked::past_blank_lines(rest)
-            )
+            format!("{front}# {named}\n\n{}", asked::past_blank_lines(rest))
         }
     }
 }
@@ -450,7 +449,7 @@ fn came_home(paths: &Paths, id: TaskId, body: &str) -> Result<Value, Refused> {
     if file.is_none() {
         let (made, created) = task_docs::made_with(
             &paths.docs(),
-            &crate::mcp::writing(paths),
+            &store_opened::writing(paths),
             &state,
             owner,
             &taken.body,
@@ -494,7 +493,7 @@ fn came_home(paths: &Paths, id: TaskId, body: &str) -> Result<Value, Refused> {
     }
     if let Some(file) = &file {
         let (state, _) = opened(paths)?;
-        let whole = docs::amend(&paths.docs(), &crate::mcp::writing(paths), file, |now| {
+        let whole = docs::amend(&paths.docs(), &store_opened::writing(paths), file, |now| {
             // Words written on the page since it was read are not written over.
             kept_as_it_was = was.as_deref().is_some_and(|was| now != was);
             (!kept_as_it_was && now != taken.body).then(|| taken.body.clone())

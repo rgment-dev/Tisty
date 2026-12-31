@@ -4,13 +4,19 @@ use tisty_markdown::grid::{self, Edit, Refused as GridRefused, Shown};
 
 use super::editing::writable;
 
-use super::super::super::asked::text;
-use super::super::super::jsonrpc::told;
-use super::super::super::spoken::{heard, said_in_tisty};
-use super::super::super::{
-    Refused, UNSETTLED, by_how_much, grew, hitch, left_loose, link_for_the_person, loose_words,
-    opened, retold, written_name, written_title,
-};
+use crate::mcp::documents::echoed::by_how_much;
+use crate::mcp::documents::loose::{left_loose, loose_words};
+use crate::mcp::documents::named::{link_for_the_person, written_name, written_title};
+use crate::mcp::documents::spoken::{heard, said_in_tisty};
+use crate::mcp::documents::told::{UNSETTLED, retold};
+use crate::mcp::documents::{guards, ideas};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::grew;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::{doc_names, mistaken, prints, sights, store_opened};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 
@@ -31,7 +37,7 @@ pub(in crate::mcp) fn edit_table(paths: &Paths, args: &Value) -> Result<Value, R
     let (state, mut store, named) = writable(paths, args, &which)?;
     let body = text_of(paths, &state, &which)?;
     if let Some(said) = text(args, "print")
-        && !super::same_print(&said, &attach::printed(body.as_bytes()))
+        && !prints::same_print(&said, &attach::printed(body.as_bytes()))
     {
         return Err(Refused::Tool(format!(
             "{named} was written since you read it at that `print`, so the table was left as it \
@@ -44,12 +50,12 @@ pub(in crate::mcp) fn edit_table(paths: &Paths, args: &Value) -> Result<Value, R
     let (edits, touched) = edits_for(asked, table, args, &mut changed)?;
     let next = grid::edits(&body, table.at.clone(), &edits).map_err(refused)?;
     super::writing::still_speaks(&body, &next)?;
-    super::super::super::ideas::keeps_every_idea(&state, &which, &body, &next)?;
-    super::super::super::guards::body_kept(paths, &body, &next)?;
+    ideas::keeps_every_idea(&state, &which, &body, &next)?;
+    guards::body_kept(paths, &body, &next)?;
     let print = attach::printed(body.as_bytes());
     let made = docs::rewrite(
         &paths.docs(),
-        &crate::mcp::writing(paths),
+        &store_opened::writing(paths),
         &which,
         &next,
         &print,
@@ -93,14 +99,12 @@ pub(in crate::mcp) fn edit_table(paths: &Paths, args: &Value) -> Result<Value, R
 pub(in crate::mcp) fn shown(paths: &Paths, args: &Value, which: &str) -> Result<Value, Refused> {
     let (state, _) = opened(paths)?;
     let Some(kept) = state.docs.values().find(|one| one.file == which) else {
-        return Err(Refused::Tool(
-            super::super::super::mistaken::no_document_called(&state, which),
-        ));
+        return Err(Refused::Tool(mistaken::no_document_called(&state, which)));
     };
-    super::reading::in_sight(&state, kept, which)?;
+    sights::in_sight(&state, kept, which)?;
     let body = text_of(paths, &state, which)?;
     let tables = grid::shown(&body);
-    let named = super::super::super::doc_named(&state, which);
+    let named = doc_names::doc_named(&state, which);
     let (nth, table) = chosen(&tables, args, &named)?;
     let mut shaped = shape(which, nth, table, &[]);
     shaped["link_for_the_person"] = json!(link_for_the_person(

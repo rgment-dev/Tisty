@@ -2,10 +2,11 @@ use tisty_core::api::tasks::references::{self, Origin, Placed, RefId, RefKind, R
 use tisty_core::model::{Step, Task, TaskId};
 
 use super::Plan;
-use crate::mcp::layer_refs::{Held, Refs, open_alike, referred_called};
-use crate::mcp::mistaken::not_a_task_id;
+use crate::mcp::kept::layer_refs::{Held, Refs, open_alike, referred_called};
+use crate::mcp::kept::mistaken::not_a_task_id;
+use crate::mcp::kept::naming_tasks::gone;
+use crate::mcp::kept::refused::Refused;
 use crate::mcp::tasks::reference_items::{Changed, Place};
-use crate::mcp::{Refused, gone};
 
 impl<'a> Plan<'a> {
     // A link only written in the task's words becomes a reference the first time it is changed.

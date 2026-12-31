@@ -1,17 +1,22 @@
 use serde_json::{Value, json};
 use ulid::Ulid;
 
-use super::super::super::super::asked::text;
-use super::super::super::super::jsonrpc::told;
-use super::super::super::super::mistaken::no_document_called;
-use super::super::super::super::{
-    Refused, agents_kept, diary, doc_named, doc_titled, folder_named, guards, hitch, ideas,
-    mistaken, named_doc, opened, placed, placing, retold, trail, up_named, wrote,
-};
 use super::super::{compacting, put_away, tongues};
 use super::own_words::keeps;
 use super::replacing::{keeps_enough, over_again};
 use super::secret_warning::{warned, warned_into};
+use crate::mcp::documents::named::up_named;
+use crate::mcp::documents::told::{retold, wrote};
+use crate::mcp::documents::{diary, guards, ideas, placed};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::doc_names::{doc_named, doc_titled, named_doc};
+use crate::mcp::kept::folders::{folder_named, trail};
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::mistaken::no_document_called;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::{mistaken, out_of_bounds, placing, sights, store_opened};
 use tisty_core::api::documents::address;
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
@@ -63,7 +68,7 @@ pub(in super::super) fn written_doc(
         }
         let mut first = None;
         if let Some(kept) = mistaken::named_document(&state, &which) {
-            agents_kept::left_out(paths, &state, kept)?;
+            out_of_bounds::left_out(paths, &state, kept)?;
             first = compacting::correcting(paths, kept, args);
             if first.is_none() {
                 compacting::released(&state, kept, args, &mut store)?;
@@ -93,14 +98,14 @@ pub(in super::super) fn written_doc(
     let (folder, page_of) = where_it_lands(paths, &state, args)?;
     diary::may_start(&body)?;
     guards::plugin_kinds::marker_kept(paths, "", &body)?;
-    if ideas::is_sheet(&body) {
+    if sights::is_sheet(&body) {
         let placed = folder.is_some() || page_of.is_some();
         ideas::sheet_may_start(paths, &state, placed)?;
     }
     if imported.is_none() {
         compacting::subject_free(&state, args, &body)?;
     }
-    let by = crate::mcp::writing(paths);
+    let by = store_opened::writing(paths);
     let made = docs::create_by(&paths.docs(), &by, store.device(), &body).map_err(|e| match e {
         tisty_core::Error::DocumentTooBig { limit, .. } => Refused::Tool(format!(
             "that body is past the {limit} bytes Tisty can open. Send a shorter document, or split it into pages."
@@ -156,7 +161,7 @@ pub(in super::super) fn written_doc(
     {
         let said = docs::name_at_end(
             &paths.docs(),
-            &crate::mcp::writing(paths),
+            &store_opened::writing(paths),
             &up,
             &[made.id.as_str()],
         );
@@ -206,7 +211,7 @@ pub(in super::super) fn written_doc(
                 (None, None) => format!(
                     "Wrote the document {:?}.{} [{}]",
                     made.title,
-                    match ideas::is_sheet(&body) {
+                    match sights::is_sheet(&body) {
                         true => String::new(),
                         false => placing::loose_doc(&state, &made.title, &body),
                     },
@@ -262,7 +267,7 @@ pub(in super::super) fn where_it_lands(
             let Some(up) = mistaken::named_document(state, &said) else {
                 return Err(Refused::Tool(no_document_called(state, &said)));
             };
-            agents_kept::nothing_brought(paths, state, up)?;
+            out_of_bounds::nothing_brought(paths, state, up)?;
             let named = doc_named(state, &said);
             if up.page_of.is_some() {
                 return Err(Refused::Tool(format!(

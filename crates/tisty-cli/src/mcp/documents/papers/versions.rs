@@ -3,11 +3,16 @@ use tisty_core::api::documents::history::Machines;
 use tisty_core::model::Kept;
 use tisty_core::{DeviceId, Paths, State, Store};
 
-use super::super::super::asked::{how_many, text};
-use super::super::super::jsonrpc::told;
-use super::super::super::mistaken::named_task;
-use super::super::super::resuming::signed_by_another;
-use super::super::super::{Refused, doc_named, hitch, title_of, when, written_title};
+use crate::mcp::documents::named::written_title;
+use crate::mcp::kept::asked::{how_many, text};
+use crate::mcp::kept::doc_names::{doc_named, title_of};
+use crate::mcp::kept::hands;
+use crate::mcp::kept::hands::signed_by_another;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::mistaken::named_task;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::when;
+use crate::mcp::kept::telling::told;
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::history;
@@ -289,13 +294,7 @@ pub(super) fn writes_oldest_first(
         .filter_map(|one| match one.op {
             tisty_core::Op::DocSaid { id: was, d } if was == id => Some(Write {
                 by_another: signed_by_another(state, &one.device, d.by.as_deref()).or_else(|| {
-                    super::super::super::resuming::whose(
-                        state,
-                        &one.device,
-                        one.via.as_deref(),
-                        one.timestamp,
-                        me,
-                    )
+                    hands::whose(state, &one.device, one.via.as_deref(), one.timestamp, me)
                 }),
                 at: one.timestamp,
                 print: d.print,
@@ -304,15 +303,7 @@ pub(super) fn writes_oldest_first(
                 let said = d.said.unwrap_or_default();
                 Some(Write {
                     by_another: signed_by_another(state, &one.device, said.by.as_deref()).or_else(
-                        || {
-                            super::super::super::resuming::whose(
-                                state,
-                                &one.device,
-                                one.via.as_deref(),
-                                one.timestamp,
-                                me,
-                            )
-                        },
+                        || hands::whose(state, &one.device, one.via.as_deref(), one.timestamp, me),
                     ),
                     at: one.timestamp,
                     print: said.print,

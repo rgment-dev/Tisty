@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { breaksIn, folderOf, looseIn, usesIn } from "./mcp-folders.mjs";
+import { amissIn, breaksIn, folderOf, looseIn, usesIn } from "./mcp-folders.mjs";
 
 const breaksOf = (files) => {
   const root = mkdtempSync(join(tmpdir(), "mcp-folders-"));
@@ -77,8 +77,9 @@ fn opened() {}`,
   "mcp/documents/papers/reading.rs": "use crate::mcp::chores;\npub fn page() { chores::f() }",
 };
 
-test("a use counts for the module that has the thing, and a helper of mcp.rs, a test or a word in a text does not", () => {
+test("a use counts for the module that has the thing, and a test or a word in a text does not", () => {
   assert.deepEqual(breaksOf(TREE), {
+    "tasks -> mcp.rs": ["json of mcp.rs, in mcp/tasks/chores.rs", "opened of mcp.rs, in mcp/tasks/chores.rs"],
     "tasks -> workspace": [
       "gone of mcp/workspace/looking.rs, in mcp/tasks/chores.rs",
       "standing of mcp/workspace/looking.rs, in mcp/tasks/chores.rs",
@@ -107,4 +108,23 @@ test("what a glob brings counts where it is used", () => {
   assert.deepEqual(breaksOf(files), {
     "tasks -> workspace": ["LISTED of mcp/workspace.rs, in mcp/tasks.rs", "gone of mcp/workspace.rs, in mcp/tasks.rs"],
   });
+});
+
+test("what mcp.rs itself has counts against whoever takes it, and a module it only passes on does not", () => {
+  const files = {
+    "mcp.rs": "mod kept;\nmod tasks;\nuse kept::opened;\nconst LISTED: u8 = 1;\nfn serve() {}",
+    "mcp/kept.rs": "pub mod opened {}\nfn f() { crate::mcp::serve() }",
+    "mcp/tasks.rs": "use crate::mcp::{LISTED, opened};\nfn f() { super::serve() }",
+  };
+  assert.deepEqual(breaksOf(files), {
+    "kept -> mcp.rs": ["serve of mcp.rs, in mcp/kept.rs"],
+    "tasks -> mcp.rs": ["LISTED of mcp.rs, in mcp/tasks.rs", "serve of mcp.rs, in mcp/tasks.rs"],
+  });
+});
+
+test("one use against the arrows fails, and so does one loose file", () => {
+  assert.deepEqual(amissIn(["mcp.rs", "mcp/kept.rs"], {}), []);
+  const amiss = amissIn(["mcp/new.rs"], { "tasks -> mcp.rs": ["serve of mcp.rs, in mcp/tasks.rs"] });
+  assert.deepEqual(amiss.map((one) => one.fails), [true, true]);
+  assert.match(amiss[1].says, /^tasks -> mcp\.rs is not allowed/);
 });

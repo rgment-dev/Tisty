@@ -7,13 +7,17 @@ use ulid::Ulid;
 
 use super::let_go::seen_task;
 use super::proposed::SUGGESTED_LABEL_WORDS;
-use crate::mcp::asked::text;
-use crate::mcp::jsonrpc::told;
-use crate::mcp::layer_refs::Refs;
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::ended::history;
+use crate::mcp::kept::layer_refs::Refs;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::when;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::{naming_tasks, unpathing};
 use crate::mcp::tasks::step_named::step_noted;
 use crate::mcp::tasks::task_notes::too_long_a_note;
 use crate::mcp::tasks::task_state;
-use crate::mcp::{Refused, history, looking, opened, unpathing, when};
 
 pub(in crate::mcp) fn note(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let Some(body) = text(args, "body") else {
@@ -55,7 +59,7 @@ pub(in crate::mcp) fn note(paths: &Paths, args: &Value) -> Result<Value, Refused
             d: tisty_core::event::Mark::new(noted, true),
         });
     }
-    looking::landing(&mut store, id, ops)?;
+    naming_tasks::landing(&mut store, id, ops)?;
     let mut kept = json!({ "id": id.to_string(), "title": task.title, "note": noted.to_string() });
     if important {
         kept["important"] = json!(true);

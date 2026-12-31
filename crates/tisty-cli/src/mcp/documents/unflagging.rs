@@ -4,10 +4,12 @@ use tisty_core::event::Op;
 use tisty_core::model::{Flagged, Kept};
 use tisty_core::{Paths, State};
 
-use super::super::asked::strings;
-use super::super::jsonrpc::told;
-use super::super::mistaken::{a_document, named_document};
-use super::super::{Refused, hitch, opened};
+use crate::mcp::kept::asked::strings;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::mistaken::{a_document, named_document};
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
 
 /// Only a mark an agent left comes off here; the person's own marks are theirs to lift.
 pub(in crate::mcp) fn unflag(paths: &Paths, args: &Value) -> Result<Value, Refused> {

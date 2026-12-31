@@ -7,13 +7,16 @@ use tisty_core::{Op, Paths, Pen, State, Store};
 use super::ideas_sent::ideas_in;
 use super::sheet;
 use super::the_sheet::may_be_made;
-use crate::mcp::asked::text;
-use crate::mcp::jsonrpc::told;
+use crate::mcp::documents::named::{link_for_the_person, written_title};
+use crate::mcp::documents::told::{UNSETTLED, retold, wrote};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::refused::Refused;
 use crate::mcp::kept::sights::RESERVED;
-use crate::mcp::{
-    Refused, UNSETTLED, doc_named, hitch, link_for_the_person, opened, retold, writing,
-    written_title, wrote,
-};
+use crate::mcp::kept::store_opened;
+use crate::mcp::kept::store_opened::{opened, writing};
+use crate::mcp::kept::telling::told;
 
 /// The first idea makes the sheet, as the window's quick capture does: at the top of the Library, in no folder.
 pub(in crate::mcp) fn jotted_on_a_new_sheet(
@@ -117,7 +120,7 @@ pub(in crate::mcp) fn jotted_on(
     let added = brainstorm::jotted_all(&before, &used, &each, at, brainstorm::roll);
     let whole = docs::append(
         &paths.docs(),
-        &crate::mcp::writing(paths),
+        &store_opened::writing(paths),
         &kept.file,
         &added,
     )

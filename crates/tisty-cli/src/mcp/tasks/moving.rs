@@ -4,10 +4,13 @@ use tisty_core::event::{Op, TaskMove};
 use tisty_core::model::{ListId, Task, TaskId};
 use tisty_core::{Paths, State};
 
-use super::super::asked::text;
-use super::super::jsonrpc::told;
-use super::super::{Refused, hitch, lists, moved, opened};
-use super::chores::{reaching, still_in_sight};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::refused::{Refused, moved};
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::within_reach::{reaching, still_in_sight};
+use crate::mcp::kept::{dropped_tasks, lists};
 
 enum Whole {
     Untouched,
@@ -167,7 +170,7 @@ pub(in crate::mcp) fn hung_under(
     up: TaskId,
 ) -> Result<TaskId, Refused> {
     let Some(whole) = state.tasks.get(&up).filter(|one| !one.put_away()) else {
-        return Err(super::dropped::refused(state, up)
+        return Err(dropped_tasks::refused(state, up)
             .unwrap_or_else(|| Refused::Tool(format!("no task here has the id {up}."))));
     };
     let repeats = |one: &Task| one.repeat.is_some() || one.after.is_some();

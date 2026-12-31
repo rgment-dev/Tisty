@@ -1,11 +1,14 @@
 use serde_json::{Value, json};
 use tisty_core::Paths;
 
-use super::{destination, in_sight, laid_out};
-use crate::mcp::asked::text;
-use crate::mcp::jsonrpc::told;
-use crate::mcp::mistaken::no_document_called;
-use crate::mcp::{Refused, doc_named, opened};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::laying_out::{destination, laid_out};
+use crate::mcp::kept::mistaken::no_document_called;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::sights::in_sight;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
 
 pub(in crate::mcp) fn export_doc(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let Some(which) = text(args, "doc") else {

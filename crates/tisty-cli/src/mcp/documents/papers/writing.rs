@@ -17,6 +17,5 @@ pub(super) use importing_files::{beside_the_file, said_of};
 pub(super) use in_place::in_its_place;
 pub(in crate::mcp) use own_words::keeps;
 pub(super) use own_words::still_speaks;
-pub(in crate::mcp) use passages::takes_the_heading_s_place;
 pub(super) use passages::where_over;
 pub(super) use replacing::over_again;

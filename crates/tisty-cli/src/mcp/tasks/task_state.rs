@@ -4,13 +4,17 @@ use tisty_core::api::tasks::task_state::{STATE_AT_MOST, Since};
 use tisty_core::model::{LogEntry, LogId, StepCount, Task, TaskId};
 use tisty_core::{Op, Paths, State};
 
-use super::super::asked::{strings, text};
-use super::super::jsonrpc::told;
-pub(in crate::mcp) use super::super::kept::page_state::left_as_assistant;
-use super::super::{Refused, hitch, opened, when};
-use super::chores::{already_said_done, reaching};
-use super::task_notes::assistant;
 use super::task_reading::{Page, Window, clipped};
+use crate::mcp::kept::asked::{strings, text};
+use crate::mcp::kept::hands::assistant;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::page_state::left_as_assistant;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::when;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::within_reach::{already_said_done, reaching};
+use crate::mcp::kept::{hands, step_words, who_leads};
 use tisty_core::api::documents::docs;
 use tisty_core::api::tasks::assistant_notes;
 use tisty_core::api::tasks::mother;
@@ -34,7 +38,7 @@ pub(in crate::mcp) fn tick(paths: &Paths, args: &Value) -> Result<Value, Refused
     let (id, task) = reaching(&held, &said)?;
     let title = task.title.clone();
     let (lang, page) = writable(paths, &held, task, &words)?;
-    super::leading::may_state(paths, id, &title)?;
+    who_leads::may_state(paths, id, &title)?;
     let named_steps = text(args, "step").is_some() || !strings(args, "steps")?.is_empty();
     let ticked = match named_steps {
         true => Some(super::chores::tick(paths, args)?),
@@ -54,7 +58,7 @@ pub(in crate::mcp) fn tick(paths: &Paths, args: &Value) -> Result<Value, Refused
             }));
         }
     };
-    super::leading::stated(paths, id);
+    who_leads::stated(paths, id);
     let said = format!("Left its state on its page, under «{named}».");
     Ok(match ticked {
         Some(answer) => stated_too(answer, &said),
@@ -303,9 +307,7 @@ pub(in crate::mcp) fn replacing(
              without `replaces`."
         )));
     }
-    if old.by.is_some()
-        && !super::super::resuming::not_the_person(state, old.by.as_ref(), old.via.as_deref())
-    {
+    if old.by.is_some() && !hands::not_the_person(state, old.by.as_ref(), old.via.as_deref()) {
         return Err(Refused::Tool(format!(
             "the note of {on} on {title:?} is the person's, and taking it back is theirs; nothing \
              was noted. `task_note` (`action: \"add\"`) what you found without `replaces`, and \
@@ -507,8 +509,8 @@ impl<'a> Stated<'a> {
                     discarded,
                 } => format!(
                     "\n\nNo state is written yet. Built from it: {done} of {all} steps done{}{}.",
-                    super::super::brain::project::word_waiting(said),
-                    super::super::brain::project::set_aside(discarded)
+                    step_words::word_waiting(said),
+                    step_words::set_aside(discarded)
                 ),
             },
         };

@@ -1,3 +1,4 @@
+use crate::mcp::kept::sights;
 use serde_json::Value;
 use tisty_core::api::documents::address;
 use tisty_core::api::tasks::task_docs;
@@ -197,9 +198,9 @@ fn a_doc_line(state: &State, kept: &Kept) -> String {
 
 // Two or more documents share the title, or the only one is archived and the call writes.
 fn titled_but_not_one(state: &State, which: &str) -> Option<String> {
-    if super::super::ideas::reserved(which) {
+    if sights::reserved(which) {
         let titled = docs_titled(state, which);
-        let none = super::super::ideas::none_in_sight(state);
+        let none = sights::no_ideas_in_sight(state);
         return Some(match titled.is_empty() {
             true => none.to_string(),
             false => format!(
@@ -211,7 +212,7 @@ fn titled_but_not_one(state: &State, which: &str) -> Option<String> {
     }
     let alike = docs_titled(state, which);
     if alike.is_empty() && tisty_core::api::documents::diary::reserved(which) {
-        return Some(super::super::diary::none_in_sight(state).to_string());
+        return Some(sights::no_diary_in_sight(state).to_string());
     }
     let which = super::quoting::clip(which);
     match alike.as_slice() {

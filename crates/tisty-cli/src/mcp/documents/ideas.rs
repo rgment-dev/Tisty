@@ -8,10 +8,6 @@ mod sheet_told;
 mod the_sheet;
 mod turned_into_a_task;
 
-pub(in crate::mcp) use super::super::kept::filed_ideas::Filed;
-pub(in crate::mcp) use super::super::kept::sights::{
-    is_sheet, no_ideas_in_sight as none_in_sight, reserved,
-};
 pub(in crate::mcp) use filing::{filed_off, filed_too};
 pub(in crate::mcp) use flagging::flag_ideas;
 pub(in crate::mcp) use idea_names::names_an_idea;

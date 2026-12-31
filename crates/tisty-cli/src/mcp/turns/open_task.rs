@@ -2,7 +2,10 @@ use serde_json::{Value, json};
 use tisty_core::model::{Task, TaskId};
 use tisty_core::{Config, Paths, State};
 
-use super::super::jsonrpc::with_ask;
+use crate::mcp::kept::cause::CAUSE;
+use crate::mcp::kept::telling::with_ask;
+use crate::mcp::kept::{admitting, hitching, step_words};
+use crate::mcp::tasks::chores;
 use tisty_core::api::tasks::task_docs;
 use tisty_core::api::tasks::task_state;
 use tisty_core::api::tasks::up_next;
@@ -158,7 +161,7 @@ impl OpenTask {
         said: Value,
         now: jiff::Timestamp,
     ) -> Value {
-        let mut said = super::super::hitching::told_aside(said);
+        let mut said = hitching::told_aside(said);
         let Some(due) = self.heard(touch, now) else {
             return said;
         };
@@ -196,12 +199,12 @@ fn asked_about(paths: &Paths, due: &Due) -> Asked {
     if off {
         return Asked::Off;
     }
-    let state = match super::super::admitted(paths) {
+    let state = match admitting::admitted(paths) {
         Ok(Some((state, _))) => state,
         Ok(None) => return Asked::Gone,
         Err(_) => {
             // `hitch` logged it, and its cause belongs to a refused call, never to this answered one.
-            super::super::CAUSE.take();
+            CAUSE.take();
             return Asked::Later;
         }
     };
@@ -221,11 +224,11 @@ pub(crate) const TURN_LEFT_UNWRITTEN: &str = concat!(
 
 pub(crate) fn ready_to_say_done(paths: &Paths, said: &str) -> Option<String> {
     let id = said.parse::<TaskId>().ok()?;
-    let state = match super::super::admitted(paths) {
+    let state = match admitting::admitted(paths) {
         Ok(Some((state, _))) => state,
         Ok(None) => return None,
         Err(_) => {
-            super::super::CAUSE.take();
+            CAUSE.take();
             return None;
         }
     };
@@ -252,7 +255,7 @@ pub(crate) fn ready_to_say_done(paths: &Paths, said: &str) -> Option<String> {
              goes to them with `task_edit_steps` (`action: \"remove\"`, `to_person: true`). \
              Otherwise, end your turn.",
             task.title,
-            super::super::chores::proof_asked(&state, task)
+            chores::proof_asked(&state, task)
         )
     })
 }
@@ -279,7 +282,7 @@ pub(in crate::mcp) fn question(state: &State, task: &Task, due: &Due) -> Option<
             due.elsewhere
         ),
     };
-    let waiting = super::super::brain::project::word_waiting(count.said);
+    let waiting = step_words::word_waiting(count.said);
     let missing = match (all, left.first()) {
         (0, _) => String::new(),
         (_, None) if count.said == 0 => ", and every step is ticked but it is not said done".into(),

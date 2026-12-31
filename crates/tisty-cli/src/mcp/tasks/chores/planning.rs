@@ -4,10 +4,14 @@ use tisty_core::event::{Op, StepAdd};
 use tisty_core::{Paths, Pen, State};
 use ulid::Ulid;
 
-use super::within_reach::{already_said_done, reaching, still_in_sight};
-use crate::mcp::asked::{strings, text};
-use crate::mcp::jsonrpc::told;
-use crate::mcp::{Refused, hitch, moved, opened, order, worded};
+use crate::mcp::kept::asked::{strings, text};
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::refused::{Refused, moved};
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::within_reach::{already_said_done, reaching, still_in_sight};
+use crate::mcp::kept::worded;
+use tisty_core::order;
 
 pub(in crate::mcp) fn plan(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let Some(said) = text(args, "task") else {

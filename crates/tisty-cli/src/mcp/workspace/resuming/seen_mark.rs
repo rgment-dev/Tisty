@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use tisty_core::Paths;
 use tisty_core::event::Event;
 
-use super::my_hand;
+use crate::mcp::kept::hands::my_hand;
 
 const LOOKED: &str = "looked";
 

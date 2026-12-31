@@ -4,12 +4,17 @@ use tisty_core::api::documents::history::RestorePoint;
 use tisty_core::model::TaskId;
 use tisty_core::{Op, Paths, State, Store};
 
-use super::super::super::asked::text;
-use super::super::super::mistaken::no_document_called;
-use super::super::super::task_notes::left_as_assistants;
-use super::super::super::{Refused, history, hitch, moved, opened, retold};
 use super::importing::{as_an_assistant, broken_rule};
-use super::reading::in_sight;
+use crate::mcp::documents::told::retold;
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::ended::history;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::mistaken::no_document_called;
+use crate::mcp::kept::page_notes::left_as_assistants;
+use crate::mcp::kept::refused::{Refused, moved};
+use crate::mcp::kept::sights::in_sight;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::{page_state, store_opened, who_leads};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::history;
@@ -88,7 +93,7 @@ pub(in crate::mcp) fn on_its_page(
         let settled = settled(paths, id, &page)?;
         told_also(&mut said, &settled);
         if task_state::section(&page.before) != task_state::section(&page.after) {
-            crate::mcp::leading::stated(paths, id);
+            who_leads::stated(paths, id);
         }
         if step_pages::step_owned(file).is_none() {
             noted_as_assistants(paths, &page);
@@ -161,12 +166,7 @@ fn noted_as_assistants(paths: &Paths, page: &PageWrite) {
     }
     let state = task_state::section;
     if state(&page.before) != state(&page.after) {
-        super::super::super::task_state::left_as_assistant(
-            paths,
-            page.file,
-            &page.before,
-            &page.after,
-        );
+        page_state::left_as_assistant(paths, page.file, &page.before, &page.after);
     }
 }
 
@@ -206,7 +206,7 @@ fn settled(paths: &Paths, id: TaskId, page: &PageWrite) -> Result<String, Refuse
         };
     }
     let state_moved = task_state::section(before) != task_state::section(after);
-    if state_moved && let Err(refused) = crate::mcp::leading::may_state(paths, id, &task.title) {
+    if state_moved && let Err(refused) = who_leads::may_state(paths, id, &task.title) {
         undone(paths, &state, &mut store, page)?;
         return Err(refused);
     }
@@ -366,8 +366,14 @@ fn put_back(
     if left == body {
         return Ok(true);
     }
-    let whole = docs::rewrite_if(&paths.docs(), &crate::mcp::writing(paths), file, left, body)
-        .map_err(hitch)?;
+    let whole = docs::rewrite_if(
+        &paths.docs(),
+        &store_opened::writing(paths),
+        file,
+        left,
+        body,
+    )
+    .map_err(hitch)?;
     match whole {
         Some(whole) => retold(state, store, file, &whole).map(|()| true),
         None => Ok(false),

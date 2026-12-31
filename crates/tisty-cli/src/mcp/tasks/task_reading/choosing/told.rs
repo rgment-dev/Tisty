@@ -4,7 +4,7 @@ use super::super::{
     ASKED_AT_MOST, NOTE_ASKED_UP_TO, NOTE_CLIPPED_AT, NOTES_ASKED_AT_MOST, PAST_CAP_NAMED,
 };
 use super::{Mode, Shown, Window};
-use crate::mcp::when;
+use crate::mcp::kept::shown::when;
 
 impl Window<'_> {
     fn line(&self, shown: &Shown) -> Value {

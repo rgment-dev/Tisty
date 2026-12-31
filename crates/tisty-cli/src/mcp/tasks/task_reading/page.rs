@@ -2,6 +2,7 @@ use serde_json::{Value, json};
 use tisty_core::model::StepId;
 
 use super::{DIGEST_SHOWN_UP_TO, LATEST_NOTE_AT_MOST, NOTES_TO_COMPACT, PAGE_WHOLE_UP_TO, clipped};
+use crate::mcp::kept::parting::WHOLE_UP_TO;
 use tisty_core::api::documents::docs;
 use tisty_core::api::tasks::assistant_notes;
 
@@ -62,7 +63,7 @@ impl Notes {
             latest_most,
             file: file.to_string(),
             by,
-            in_parts: body.chars().count() > crate::mcp::WHOLE_UP_TO,
+            in_parts: body.chars().count() > WHOLE_UP_TO,
         }
     }
 

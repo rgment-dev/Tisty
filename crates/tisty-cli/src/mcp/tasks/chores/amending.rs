@@ -4,12 +4,17 @@ use tisty_core::event::{Body, Op, TaskPatch};
 use tisty_core::model::TaskId;
 use tisty_core::{Paths, Pen, State};
 
-use super::within_reach::{already_said_done, reaching, still_in_sight};
-use crate::mcp::asked::{moments, text};
-use crate::mcp::jsonrpc::told;
-use crate::mcp::mistaken::not_a_task_id;
+use crate::mcp::kept::asked::{moments, text};
+use crate::mcp::kept::ended::history;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::mistaken::not_a_task_id;
+use crate::mcp::kept::naming_tasks::gone;
+use crate::mcp::kept::refused::{Refused, moved};
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::within_reach::{already_said_done, reaching, still_in_sight};
+use crate::mcp::kept::{naming_tasks, worded};
 use crate::mcp::tasks::filed_said;
-use crate::mcp::{Refused, gone, history, hitch, looking, moved, opened, worded};
 
 pub(in crate::mcp) fn remind(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let Some(said) = text(args, "task") else {
@@ -53,7 +58,7 @@ pub(in crate::mcp) fn remind(paths: &Paths, args: &Value) -> Result<Value, Refus
             ..Default::default()
         },
     };
-    looking::landing(&mut store, id, vec![rings])?;
+    naming_tasks::landing(&mut store, id, vec![rings])?;
     Ok(told(
         format!("{:?} will ring {added} time(s) more.", task.title),
         json!({

@@ -3,14 +3,19 @@ use tisty_core::api::tasks::relay::agents_events_newest_first;
 use tisty_core::api::tasks::relay::{Computer, Here, Left, open_tasks_left};
 use tisty_core::{DeviceId, Paths, State, TaskId};
 
-use super::super::brain::project::{last_moved, progress};
-use super::super::jsonrpc::speaking_as;
-use super::super::looking::named_task;
-use super::super::pressing::{pressed, pressing, tallied};
-use super::super::resuming::{Asked, Since, left_off, moved_since, own_events_newest_first};
-use super::super::{seen_by, when};
+use crate::mcp::kept::admitting::seen_by;
+use crate::mcp::kept::naming_tasks::named_task;
+use crate::mcp::kept::own_task::ONE_OWNER;
+use crate::mcp::kept::shown::when;
+use crate::mcp::kept::telling::speaking_as;
+use crate::mcp::workspace::brain::project::progress;
+use crate::mcp::workspace::pressing::{pressed, pressing, tallied};
+use crate::mcp::workspace::resuming::{
+    Asked, Since, left_off, moved_since, own_events_newest_first,
+};
 use tisty_core::api::mcp::agent;
 use tisty_core::api::tasks::references::RefKind;
+use tisty_core::api::tasks::task_state::last_moved;
 
 #[cfg(tisty_flag = "relay")]
 pub(in crate::mcp) mod relayed;
@@ -59,7 +64,7 @@ pub(crate) fn opening(paths: &Paths, client: &str, ours: &Ours) -> Option<String
     {
         lines.extend(ours.git.clone());
         if let Some(relayed) = &ours.relayed {
-            lines.extend(super::super::relayed::said(&state, relayed));
+            lines.extend(relayed::said(&state, relayed));
         }
     }
 
@@ -134,7 +139,7 @@ pub(crate) fn opening(paths: &Paths, client: &str, ours: &Ours) -> Option<String
         "Before working on one of these tasks, call `workspace_read`; as you finish steps of one \
          you lead, call `task_edit_steps` (`action: \"tick\"`), and `task_resolve` (`outcome: \"done\"`) with \
          the proof when the whole task is done. {} `workspace_resume` gives the whole picture.",
-        super::super::ONE_OWNER
+        ONE_OWNER
     ));
     Some(capped(lines))
 }

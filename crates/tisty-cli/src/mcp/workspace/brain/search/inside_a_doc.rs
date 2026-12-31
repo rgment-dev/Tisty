@@ -3,11 +3,16 @@ use tisty_core::api::documents::{attach, docs};
 use tisty_core::api::tasks::view;
 use tisty_core::{Paths, State};
 
-use super::super::super::super::asked::{how_many, text};
-use super::super::super::super::jsonrpc::mirrored;
-use super::super::super::super::mistaken::no_document_called;
-use super::super::super::super::{Refused, WHOLE_UP_TO, doc_named, each, hitch, quoting, said};
 use super::{FOUND_AT_MOST, FOUND_BY_DEFAULT};
+use crate::mcp::kept::asked::{how_many, text};
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::mistaken::no_document_called;
+use crate::mcp::kept::parting::WHOLE_UP_TO;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::said;
+use crate::mcp::kept::telling::mirrored;
+use crate::mcp::kept::{each, quoting};
 
 const AROUND_A_HIT: usize = 1;
 const AROUND_AT_MOST: usize = 10;

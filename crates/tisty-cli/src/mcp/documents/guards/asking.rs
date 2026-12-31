@@ -7,9 +7,12 @@ use tisty_core::api::documents::policy::{Classes, Sight, marked};
 use tisty_core::model::{DocId, Kept};
 use tisty_core::{Op, Paths, Pen, State, Store};
 
-pub(in crate::mcp) use crate::mcp::kept::sights::out_of_sight;
+use crate::mcp::documents::{diary, ideas};
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::mistaken::NAMES_A_DOCUMENT;
+use crate::mcp::kept::refused::Refused;
 use crate::mcp::kept::sights::{SPENT_NOW, agent_here};
-use crate::mcp::{Refused, hitch};
+use crate::mcp::kept::{sights, telling};
 
 thread_local! {
     static UNSPENT: RefCell<Option<Refused>> = const { RefCell::new(None) };
@@ -57,14 +60,14 @@ fn named<'a>(paths: &Paths, state: &'a State, which: &str) -> Option<&'a Kept> {
         });
         alike.next().filter(|_| alike.next().is_none())
     };
-    exact.or_else(|| match crate::mcp::ideas::reserved(which) {
-        true => crate::mcp::ideas::sheet(paths, state).map(|(kept, _)| kept),
-        false => titled().or_else(|| crate::mcp::diary::named_so(paths, state, which)),
+    exact.or_else(|| match sights::reserved(which) {
+        true => ideas::sheet(paths, state).map(|(kept, _)| kept),
+        false => titled().or_else(|| diary::named_so(paths, state, which)),
     })
 }
 
 fn named_docs(args: &Value) -> Vec<&str> {
-    crate::mcp::mistaken::NAMES_A_DOCUMENT
+    NAMES_A_DOCUMENT
         .iter()
         .filter_map(|key| args.get(key))
         .flat_map(|one| match one {
@@ -139,7 +142,7 @@ fn steps_written(paths: &Paths, name: &str, args: &Value) -> Result<(), Refused>
         .map(|store| {
             store
                 .signing_with(tisty_core::signing::mine(paths, &agent))
-                .speaking_through(crate::mcp::jsonrpc::speaking_through())
+                .speaking_through(telling::speaking_through())
         })
         .and_then(|mut store| {
             store.write_unless(ops, |held| {

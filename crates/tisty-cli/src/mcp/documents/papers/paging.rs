@@ -8,13 +8,19 @@ use super::reading::{beside_ready, in_this_order, left_named, named_at_end, plac
 use super::{many_docs, said_docs};
 use tisty_core::{Op, Paths};
 
-use super::super::super::asked::text;
-use super::super::super::jsonrpc::told;
-use super::super::super::mistaken::no_document_called;
-use super::super::super::placed::{first_staying, refused};
-use super::super::super::{
-    Held, Refused, Spot, doc_named, hitch, holder, named_all, named_doc, opened, up_named,
-};
+use crate::mcp::documents;
+use crate::mcp::documents::cards::{Held, Spot};
+use crate::mcp::documents::guards::plugin_kinds;
+use crate::mcp::documents::named::{holder, named_all, up_named};
+use crate::mcp::documents::placed::{first_staying, refused};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::doc_names::{doc_named, named_doc};
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::mistaken::no_document_called;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::{mistaken, out_of_bounds};
 use tisty_core::api::documents::places;
 
 pub(in crate::mcp) fn page_doc(paths: &Paths, args: &Value) -> Result<Value, Refused> {
@@ -97,11 +103,11 @@ pub(in crate::mcp) fn page_doc(paths: &Paths, args: &Value) -> Result<Value, Ref
     let up = match text(args, "page_of") {
         None => None,
         Some(said) => {
-            let Some(up) = super::super::super::mistaken::named_document(&state, &said) else {
+            let Some(up) = mistaken::named_document(&state, &said) else {
                 return Err(Refused::Tool(no_document_called(&state, &said)));
             };
-            super::super::super::agents_kept::left_out(paths, &state, up)?;
-            super::super::super::agents_kept::nothing_brought(paths, &state, up)?;
+            out_of_bounds::left_out(paths, &state, up)?;
+            out_of_bounds::nothing_brought(paths, &state, up)?;
             if up.page_of.is_some() {
                 return Err(Refused::Tool(format!(
                     "{said} is a page itself, and a page holds no pages. Name the document it \
@@ -129,7 +135,7 @@ pub(in crate::mcp) fn page_doc(paths: &Paths, args: &Value) -> Result<Value, Ref
                      it. Ask the person to unlock it first."
                 )));
             }
-            super::super::super::guards::plugin_kinds::not_shut(paths, &state, &up.file)?;
+            plugin_kinds::not_shut(paths, &state, &up.file)?;
             Some(up.id)
         }
     };
@@ -138,7 +144,7 @@ pub(in crate::mcp) fn page_doc(paths: &Paths, args: &Value) -> Result<Value, Ref
     }
 
     if up.is_none() {
-        super::super::super::placed::pages_let_go(paths, &state, &many)?;
+        documents::placed::pages_let_go(paths, &state, &many)?;
     }
     let (moving, already) = which_ones_move(paths, &state, &many, up)?;
 
@@ -343,10 +349,10 @@ fn which_ones_move(
     let mut moving = Vec::new();
     let mut already = Vec::new();
     for which in many {
-        let Some(kept) = super::super::super::mistaken::named_document(state, which) else {
+        let Some(kept) = mistaken::named_document(state, which) else {
             return Err(Refused::Tool(no_document_called(state, which)));
         };
-        super::super::super::agents_kept::left_out(paths, state, kept)?;
+        out_of_bounds::left_out(paths, state, kept)?;
         super::compacting::awaiting(state, kept)?;
         if state.shut(kept.id) {
             return Err(Refused::Tool(format!(

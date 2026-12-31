@@ -4,9 +4,12 @@ use tisty_core::model::{Folder, FolderId, Kept};
 use ulid::Ulid;
 
 use super::{
-    folder_left_out, kept_in_agents, left_out, loosely, makes_agents, meant_document,
-    meant_in_agents, named_alone, place_in_agents, places_named,
+    kept_in_agents, loosely, makes_agents, meant_document, meant_in_agents, named_alone,
+    place_in_agents, places_named,
 };
+use crate::mcp::door::calling;
+use crate::mcp::kept::out_of_bounds::{folder_left_out, left_out};
+use crate::mcp::kept::refused::Refused;
 
 struct Shelf {
     _room: tempfile::TempDir,
@@ -388,9 +391,9 @@ fn a_tool_past_the_door_still_leaves_an_agents_document_alone() {
             json!({ "action": "attach", "doc": home.rule, "path": home.picture }),
         ),
     ] {
-        let said = super::super::super::answered(&home.paths, name, args.clone(), None);
+        let said = calling::answered(&home.paths, name, args.clone(), None);
         match said {
-            Err(super::super::super::Refused::Tool(why)) => {
+            Err(Refused::Tool(why)) => {
                 assert!(
                     why.contains("only the person changes"),
                     "{name} {args}: {why}"

@@ -2,10 +2,12 @@ use serde_json::{Value, json};
 use tisty_core::api::tasks::standing;
 use tisty_core::model::{DateSpec, Task};
 
-use super::super::super::super::asked::text;
-use super::super::super::super::{Refused, chores};
-use super::super::super::looking::{standing, standing_of};
+use super::super::super::looking::standing_of;
 use super::super::project;
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::naming_tasks::standing;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::within_reach;
 
 // Asked what is due, the day that binds comes first: the deadline, else the planned day; on the same day, what moved last comes first, so a task just made is not left on a later page.
 pub(super) fn in_their_order(all: &mut [&Task], open_first: bool, by_due: bool) {
@@ -80,7 +82,7 @@ pub(super) fn standing_said(task: &Task, today: jiff::civil::Date) -> String {
         Some(word) => format!(
             "{}, said {} and waiting for the person",
             standing(task),
-            chores::marked_as(word)
+            within_reach::marked_as(word)
         ),
         None => standing(task),
     };

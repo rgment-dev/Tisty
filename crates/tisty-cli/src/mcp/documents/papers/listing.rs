@@ -1,12 +1,16 @@
 use serde_json::{Value, json};
 use tisty_core::Paths;
 
-use super::super::super::asked::{how_many, text};
-use super::super::super::jsonrpc::told;
-use super::super::super::{
-    A_GIST_IN_A_LINE, LISTED_AT_MOST, Refused, folder_found, gist_of, gist_told, named_doc, opened,
-    placing, said, scoped, shortened, trail,
-};
+use crate::mcp::documents::gists::{A_GIST_IN_A_LINE, gist_of, gist_told};
+use crate::mcp::documents::listed::{LISTED_AT_MOST, shortened};
+use crate::mcp::kept::asked::{how_many, scoped, text};
+use crate::mcp::kept::doc_names::named_doc;
+use crate::mcp::kept::folders::{folder_found, trail};
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::said;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::{each, placing};
 
 pub(in crate::mcp) fn docs(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let (state, _) = opened(paths)?;
@@ -168,7 +172,7 @@ pub(in crate::mcp) fn docs(paths: &Paths, args: &Value) -> Result<Value, Refused
         .collect();
     lines.extend(placing::told_below(&below));
     let mut kept = json!({ "docs": shown, "total": all });
-    super::super::super::each::said_once(&mut kept, &["docs"]);
+    each::said_once(&mut kept, &["docs"]);
     if !below.is_empty() {
         kept["below"] = json!(below);
     }

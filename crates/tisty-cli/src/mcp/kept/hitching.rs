@@ -4,9 +4,9 @@ use serde_json::{Value, json};
 use tisty_core::Paths;
 use tisty_core::store::Tended;
 
-use super::super::CAUSE;
 use super::call_ended::Ended;
 use super::refused::Refused;
+use crate::mcp::kept::cause::CAUSE;
 use tisty_core::api::syncing::moving;
 
 const DAMAGED: &str = "Part of the person's history in Tisty is damaged: a line in the middle \

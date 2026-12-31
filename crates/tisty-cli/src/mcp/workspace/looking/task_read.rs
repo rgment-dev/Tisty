@@ -8,17 +8,22 @@ use tisty_core::model::{Step, Task, TaskId};
 
 use super::in_brief::brief;
 use super::unchanged::answered;
-use super::{UNPATHED, facts_line, gone, how_it_ended, kept_here, named_task, standing};
-use crate::mcp::asked::{strings, text};
-use crate::mcp::dropped::{self, decided_not_to_do};
-use crate::mcp::jsonrpc::told;
-use crate::mcp::layered_reading::{self, Reading, Wanted};
-use crate::mcp::mistaken::not_a_task_id;
-use crate::mcp::reference_reading::{self, every_link};
-use crate::mcp::resuming::whose;
-use crate::mcp::task_reading::{Label, Page, widened, window};
-use crate::mcp::task_state::Stated;
-use crate::mcp::{Refused, opened};
+use crate::mcp::kept::asked::{strings, text};
+use crate::mcp::kept::dropped_tasks;
+use crate::mcp::kept::dropped_tasks::{ONLY_THIS, decided_not_to_do};
+use crate::mcp::kept::hands::whose;
+use crate::mcp::kept::mistaken::not_a_task_id;
+use crate::mcp::kept::naming_tasks::{
+    UNPATHED, facts_line, gone, how_it_ended, kept_here, named_task, standing,
+};
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::tasks::layered_reading::{Reading, Wanted};
+use crate::mcp::tasks::reference_reading::every_link;
+use crate::mcp::tasks::task_reading::{Label, Page, widened, window};
+use crate::mcp::tasks::task_state::Stated;
+use crate::mcp::tasks::{layered_reading, reference_reading};
 
 const WAITING: &str = "waiting on the person";
 const SAID_WAITING: &str = "said done, waiting on the person";
@@ -30,9 +35,9 @@ pub(super) fn read_task(paths: &Paths, args: &Value, said: String) -> Result<Val
         return Err(Refused::Tool(not_a_task_id(&state, &said)));
     };
     if let Some(task) = state.tasks.get(&id).filter(|one| decided_not_to_do(one)) {
-        let card = dropped::card(&state, task);
+        let card = dropped_tasks::card(&state, task);
         return Ok(told(
-            format!("{} {}", dropped::told(&card), dropped::ONLY_THIS),
+            format!("{} {}", dropped_tasks::told(&card), ONLY_THIS),
             card,
         ));
     }

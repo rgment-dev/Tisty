@@ -1,10 +1,12 @@
 use serde_json::{Value, json};
 use tisty_core::model::Step;
 
-use super::super::super::{looking::kept_here, named, when};
 use super::super::task_reading::{Window, clipped};
 use super::{Reading, Told};
-use crate::mcp::layer_refs::Refs;
+use crate::mcp::kept::ended::named;
+use crate::mcp::kept::layer_refs::Refs;
+use crate::mcp::kept::naming_tasks::kept_here;
+use crate::mcp::kept::shown::when;
 use tisty_core::api::tasks::mother;
 
 const DELIVERED_UP_TO: usize = 1_000;

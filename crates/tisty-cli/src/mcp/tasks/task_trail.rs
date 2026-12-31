@@ -5,14 +5,18 @@ use tisty_core::api::tasks::story::{Chapter, Page};
 use tisty_core::model::{StepId, Task, TaskId};
 use tisty_core::{Event, Paths, State};
 
-use super::super::asked::{how_many, text};
-use super::super::jsonrpc::mirrored;
-use super::super::layer_refs::{Held, Refs};
-use super::super::looking::{UNPATHED, gone, kept_here, named_task};
-use super::super::resuming::whose;
-use super::super::{Refused, hitch, opened, when};
 use super::reference_reading::{hidden, out_of_sight, titles_kept_out};
 use super::task_reading::clipped;
+use crate::mcp::kept::asked::{how_many, text};
+use crate::mcp::kept::hands::whose;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::layer_refs::{Held, Refs};
+use crate::mcp::kept::naming_tasks::{UNPATHED, gone, kept_here, named_task};
+use crate::mcp::kept::quoting;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::when;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::mirrored;
 use tisty_core::api::tasks::mother;
 use tisty_core::api::tasks::story;
 
@@ -526,7 +530,7 @@ pub(in crate::mcp) fn read(paths: &Paths, args: &Value) -> Result<Value, Refused
             return Err(Refused::Tool(format!(
                 "`only` takes \"corrections\" alone, not {:?}: it keeps the entries that set \
                  something right.",
-                super::super::quoting::clip(other)
+                quoting::clip(other)
             )));
         }
     };

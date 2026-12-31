@@ -8,10 +8,11 @@ use super::asking::{Asked, fits};
 use super::filing::note_body;
 use super::finding::same_link;
 use super::wording::{kind_said, stage_word};
-use crate::mcp::jsonrpc::told;
-use crate::mcp::layer_refs::Refs;
-use crate::mcp::tasks::chores::still_in_sight;
-use crate::mcp::{Refused, hitch, moved};
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::layer_refs::Refs;
+use crate::mcp::kept::refused::{Refused, moved};
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::within_reach::still_in_sight;
 
 pub(super) fn moved_on(
     mut store: Store,

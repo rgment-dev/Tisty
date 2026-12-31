@@ -2,8 +2,9 @@ use serde_json::{Value, json};
 use tisty_core::api::documents::docs;
 
 use super::outline::{outline_into, outline_said};
-use crate::mcp::jsonrpc::mirrored;
-use crate::mcp::{Part, Refused, part_asked};
+use crate::mcp::kept::parting::{Part, part_asked};
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::telling::mirrored;
 
 pub(in super::super) struct Reading<'a> {
     pub body: &'a str,

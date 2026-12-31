@@ -7,9 +7,9 @@ use tisty_core::api::tasks::relay;
 use tisty_core::model::{RecordKind, RecordStage, StepId, Task};
 
 use super::filing::TITLE_AT_MOST;
-use crate::mcp::Refused;
-use crate::mcp::asked::text;
-use crate::mcp::layer_refs::{Refs, kind_word};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::layer_refs::{Refs, kind_word};
+use crate::mcp::kept::refused::Refused;
 
 const RECORD_TAKES: [&str; 8] = [
     "kind", "stage", "title", "url", "ref", "repo", "branch", "commit",

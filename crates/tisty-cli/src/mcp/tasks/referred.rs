@@ -6,9 +6,13 @@ mod naming;
 mod refusing;
 mod telling;
 
-use super::super::{Refused, gone, hitch, moved, opened, text};
 use super::reference_items::{Items, Place};
 use super::reference_reading::{as_shown, out_of_sight};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::naming_tasks::gone;
+use crate::mcp::kept::refused::{Refused, moved};
+use crate::mcp::kept::store_opened::opened;
 use serde_json::Value;
 use tisty_core::api::tasks::references::{self, Gathered, Origin, RefId, Refused as Kept};
 use tisty_core::model::{RecordId, Task, TaskId};

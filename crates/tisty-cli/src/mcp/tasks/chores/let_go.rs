@@ -1,8 +1,9 @@
 use tisty_core::State;
 use tisty_core::model::{Task, TaskId};
 
-use crate::mcp::mistaken::not_a_task_id;
-use crate::mcp::{Refused, gone};
+use crate::mcp::kept::mistaken::not_a_task_id;
+use crate::mcp::kept::naming_tasks::gone;
+use crate::mcp::kept::refused::Refused;
 
 // A task the person let go is no task to an agent, so the answer names nothing of it.
 pub(in crate::mcp) const LET_GO: &str =

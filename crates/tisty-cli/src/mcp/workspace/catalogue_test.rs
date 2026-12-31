@@ -1,4 +1,7 @@
 use super::*;
+use crate::mcp::kept::effects::EFFECTS;
+use crate::mcp::kept::effects::Effect;
+use crate::mcp::workspace::recipes;
 use tisty_core::standing::DUE_SOON_DAYS;
 
 #[test]
@@ -111,8 +114,7 @@ fn nothing_tisty_hands_an_agent_names_a_tool_by_its_old_name() {
         ),
     ];
     for topic in ["plan", "catch-up", "tidy"] {
-        let recipe =
-            crate::mcp::recipes::named(topic).unwrap_or_else(|| panic!("no recipe {topic}"));
+        let recipe = recipes::named(topic).unwrap_or_else(|| panic!("no recipe {topic}"));
         texts.push((format!("the {topic} recipe"), recipe.to_string()));
     }
     let skills =

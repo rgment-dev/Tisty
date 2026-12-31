@@ -1,7 +1,8 @@
 use tisty_core::State;
 use tisty_core::api::links::refs;
 
-use super::super::{Refused, doc_named};
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::refused::Refused;
 
 pub(in crate::mcp) fn line_of(lines: &[String], id: &str) -> Option<usize> {
     refs::paper_lines(&lines.join("\n"))

@@ -1,21 +1,20 @@
 use serde_json::{Map, Value, json};
 use tisty_core::Paths;
 
-use super::super::super::asked::{day, in_order, moments, strings, text};
-use super::super::super::chores::{
-    self, already_said_done, describe, note, plan, reaching, remind, untick,
-};
-use super::super::super::days::{DAYS, only_theirs, reschedule};
-use super::super::super::mending::{rename, reword_note, reword_step, unplan};
-use super::super::super::moving::{hung_under, list_named, move_task};
-use super::super::super::saying::{say_done, say_not_doing, say_reopen};
-use super::super::super::{
-    Refused, layered_writes, leading, opened, owning, records, step_order, task_state,
-};
 use super::super::joined::linked_writing::spoken;
-use super::super::jsonrpc::told;
 use super::arguments::{map_without, require_enum};
-use super::merge_answers;
+use crate::mcp::kept::asked::{day, in_order, moments, strings, text};
+use crate::mcp::kept::merging::merge_answers;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::within_reach::{already_said_done, reaching};
+use crate::mcp::tasks::chores::{describe, note, plan, remind, untick};
+use crate::mcp::tasks::days::{DAYS, only_theirs, reschedule};
+use crate::mcp::tasks::mending::{rename, reword_note, reword_step, unplan};
+use crate::mcp::tasks::moving::{hung_under, list_named, move_task};
+use crate::mcp::tasks::saying::{say_done, say_not_doing, say_reopen};
+use crate::mcp::tasks::{chores, layered_writes, leading, owning, records, step_order, task_state};
 
 pub(super) fn task_update(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let Some(task_id) = text(args, "task") else {

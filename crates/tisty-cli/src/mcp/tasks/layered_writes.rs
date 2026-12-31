@@ -6,12 +6,16 @@ use tisty_core::event::{Mark, Op, Restage, StepDrop, StepRef};
 use tisty_core::model::{RecordId, RecordStage, StepId, Task, TaskId};
 use ulid::Ulid;
 
-use super::super::asked::text;
-use super::super::jsonrpc::told;
-use super::super::layer_refs::{Held, Refs};
-use super::super::{Refused, hitch, moved, opened};
-use super::chores::{already_said_done, reaching, steps_asked, still_in_sight};
-use super::task_notes::NOTE_AT_MOST;
+use super::chores::steps_asked;
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::layer_refs;
+use crate::mcp::kept::layer_refs::{Held, Refs};
+use crate::mcp::kept::note_size::NOTE_AT_MOST;
+use crate::mcp::kept::refused::{Refused, moved};
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::within_reach::{already_said_done, reaching, still_in_sight};
 use tisty_core::api::tasks::up_next;
 
 pub(in crate::mcp) fn discard(paths: &Paths, args: &Value) -> Result<Value, Refused> {
@@ -238,7 +242,7 @@ pub(in crate::mcp) fn mark(paths: &Paths, args: &Value, on: bool) -> Result<Valu
             fresh.iter().all(|one| {
                 now.step(*one).is_some()
                     || now.record(*one).is_some()
-                    || super::super::layer_refs::note(now, &one.to_string()).is_some()
+                    || layer_refs::note(now, &one.to_string()).is_some()
             })
         })?;
     }
@@ -395,8 +399,8 @@ fn marked_named<'a>(task: &'a Task, wanted: &[String]) -> Result<Vec<Held<'a>>, 
     for one in wanted {
         let held = match refs.find(task, one) {
             Some(held) => held,
-            None if let Some(note) = super::super::layer_refs::note(task, one) => Held::Note(note),
-            None => match super::super::layer_refs::open_alike(task, one) {
+            None if let Some(note) = layer_refs::note(task, one) => Held::Note(note),
+            None => match layer_refs::open_alike(task, one) {
                 Ok(Some(step)) => Held::Step(step),
                 Ok(None) => {
                     return Err(Refused::Tool(format!(

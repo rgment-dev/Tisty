@@ -1,8 +1,8 @@
 use tisty_core::State;
 use tisty_core::model::Task;
 
-pub(in crate::mcp) use crate::mcp::kept::within_reach::marked_as;
-use crate::mcp::when;
+use crate::mcp::kept::shown::when;
+use crate::mcp::kept::within_reach::marked_as;
 
 pub(in crate::mcp) const SAID_DONE_WAY_OUT: &str = "add what is new to it with `task_note`; new work \
     gets a task of its own with a `source` of its own, since an `#anchor` or `again` on this one \

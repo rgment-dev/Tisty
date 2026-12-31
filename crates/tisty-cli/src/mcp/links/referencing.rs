@@ -7,11 +7,14 @@ use tisty_core::{Paths, State};
 use tisty_markdown::named::{Named, spots};
 use tisty_markdown::refs::{DOC, TASK, addressed, aimed_at, labelled, link_spots, pictures};
 
-use super::super::both_ways::Back;
-use super::super::catalogue::Effect;
-use super::super::jsonrpc::{with_ask, with_said};
-pub(in crate::mcp) use super::super::kept::pictures::pictures_asked;
 use super::super::kept::pictures::{MAYBE_SHOWN, SAID_SHOWN, more};
+use crate::mcp::kept::effects::{EFFECTS, Effect};
+use crate::mcp::kept::note_size::NOTE_AT_MOST;
+use crate::mcp::kept::pictures::pictures_asked;
+use crate::mcp::kept::sights;
+use crate::mcp::kept::telling::{with_ask, with_said};
+use crate::mcp::links::both_ways;
+use crate::mcp::links::both_ways::Back;
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::tasks::task_docs;
@@ -404,9 +407,9 @@ impl Heard {
                 .collect();
             shown["maybe"] = json!(maybe);
         }
-        if let Some(said) = super::super::both_ways::sentence(&self.backs) {
+        if let Some(said) = both_ways::sentence(&self.backs) {
             sentences.push(said);
-            shown["link_back"] = super::super::both_ways::listed(&self.backs);
+            shown["link_back"] = both_ways::listed(&self.backs);
         }
         shown["said"] = json!(sentences.join(" "));
         Some(shown)
@@ -470,7 +473,7 @@ const JOURNAL: [&str; 2] = ["task_note", "task_resolve"];
 // Links lengthen the words, and a note or a state the agent sized to fit must not be refused for them.
 fn room_for(tool: &str) -> Option<usize> {
     match tool {
-        _ if JOURNAL.contains(&tool) => Some(super::super::task_notes::NOTE_AT_MOST),
+        _ if JOURNAL.contains(&tool) => Some(NOTE_AT_MOST),
         "task_edit_steps" => Some(task_state::STATE_AT_MOST),
         _ => None,
     }
@@ -483,7 +486,7 @@ fn lengthened_past(was: &str, now: &str, most: usize) -> bool {
 
 // A tool that only adds writes no line that was there before, so it has nothing of the person's to keep.
 fn only_adds(tool: &str) -> bool {
-    super::super::catalogue::EFFECTS
+    EFFECTS
         .iter()
         .any(|(name, effect)| *name == tool && matches!(effect, Effect::Adds | Effect::Sets))
 }
@@ -534,7 +537,7 @@ fn put_back(value: &mut Value, field: &str, link: &mut impl FnMut(&str) -> Strin
 // The whole projection catches a stale cache up from the log's tail, and leaves it fresh for the write.
 pub(in crate::mcp) fn seen(paths: &Paths) -> Option<State> {
     let mut state = tisty_core::cache::project(&paths.store(), paths.cache()).ok()?;
-    super::super::guards::asking::out_of_sight(paths, &mut state, None);
+    sights::out_of_sight(paths, &mut state, None);
     state.hung_out_of_sight();
     Some(state)
 }

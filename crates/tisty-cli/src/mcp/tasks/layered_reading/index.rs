@@ -9,13 +9,14 @@ use super::{
     DESCRIPTION_SHOWN_UP_TO, DONE_WHEN_SHOWN_UP_TO, IMPORTANT_SHOWN, INDEX_FOOT,
     LATEST_NOTE_AT_MOST, OPEN_STEPS_SHOWN, Reading, Told, keys,
 };
-use crate::mcp::layer_refs::Refs;
-use crate::mcp::looking::{UNPATHED, facts_line, kept_here, named_task};
+use crate::mcp::kept::layer_refs::Refs;
+use crate::mcp::kept::naming_tasks;
+use crate::mcp::kept::naming_tasks::{UNPATHED, facts_line, kept_here, named_task};
+use crate::mcp::kept::parting::WHOLE_UP_TO;
 use crate::mcp::tasks::reference_reading::Most;
 use crate::mcp::tasks::task_reading::{ASKED_AT_MOST, Asked, Notes, clipped, weight};
 use crate::mcp::tasks::task_state::Stated;
 use crate::mcp::tasks::{leading, reference_reading};
-use crate::mcp::{WHOLE_UP_TO, looking};
 
 impl Reading<'_> {
     /// The notes' weights the index tells, so a reader picks `notes: 0` or `full` knowing the cost.
@@ -67,8 +68,8 @@ impl Reading<'_> {
         if !self.task.is_open() {
             let notice = format!(
                 "{} — {}: it reads as it ended, and nothing on it changes",
-                looking::standing(self.task),
-                looking::how_it_ended(self.task)
+                naming_tasks::standing(self.task),
+                naming_tasks::how_it_ended(self.task)
             );
             named.push_str(&format!(" ({notice})"));
             top.whole.insert("notice".into(), json!(notice));

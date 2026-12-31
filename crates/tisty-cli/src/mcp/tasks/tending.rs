@@ -4,11 +4,13 @@ use tisty_core::model::{DateSpec, Priority, Tag, Task, TaskId};
 use tisty_core::{Paths, State};
 use ulid::Ulid;
 
-use super::super::asked::{strings, text};
-use super::super::jsonrpc::told;
-use super::super::{Refused, opened};
-use super::chores::reaching;
 use super::reference_items::{self, Items};
+use crate::mcp::kept::asked::{strings, text};
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::within_reach::reaching;
+use crate::mcp::kept::{asked, merging, naming_tasks, shown};
 
 const OURS: [&str; 7] = [
     "priority",
@@ -120,7 +122,7 @@ pub(in crate::mcp) fn task_update(
         })?);
     }
     let was = joined_was(&answers);
-    let mut answer = super::super::surface::merge_answers(answers);
+    let mut answer = merging::merge_answers(answers);
     if let (Some(was), Some(fields)) = (was, answer["structuredContent"].as_object_mut()) {
         fields.insert("was".into(), was);
     }
@@ -220,7 +222,7 @@ impl Asked {
         let priority = match args.get("priority") {
             None => None,
             Some(Value::Null) => Some(None),
-            Some(_) => Some(super::super::asked::ranked(args)?),
+            Some(_) => Some(asked::ranked(args)?),
         };
         let mut add_tags = Vec::new();
         for said in strings(args, "add_tags")? {
@@ -396,7 +398,7 @@ impl Asked {
             if !was.is_empty() {
                 kept["was"] = Value::Object(was);
             }
-            super::super::looking::landing(&mut store, id, vec![Op::TaskUpdate { id, d: patch }])?;
+            naming_tasks::landing(&mut store, id, vec![Op::TaskUpdate { id, d: patch }])?;
         }
         if let Some(lead) = self.lead {
             said.push(super::leading::handed(paths, id, lead)?);
@@ -460,6 +462,6 @@ pub(in crate::mcp) fn labels_not_yet(task: &Task, priority: bool, tags: bool) ->
         "{:?} was written by the person, and setting its {asked} opens on {}; nothing changed. \
          Tell them what you would set, or leave it in a `task_note`.",
         task.title,
-        super::super::when(tisty_core::AGENTS_WIDER_FROM)
+        shown::when(tisty_core::AGENTS_WIDER_FROM)
     )
 }

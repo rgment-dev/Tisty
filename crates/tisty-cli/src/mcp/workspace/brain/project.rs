@@ -2,12 +2,14 @@ use serde_json::{Value, json};
 use tisty_core::model::{StepCount, Task};
 use tisty_core::{Paths, State};
 
-use super::super::super::asked::{how_many, text};
-use super::super::super::chores::seen_task;
-use super::super::super::jsonrpc::mirrored;
-pub(in crate::mcp) use super::super::super::kept::step_words::{set_aside, word_waiting};
-use super::super::super::{Refused, opened};
 use super::SIFTS;
+use crate::mcp::kept::asked::{how_many, text};
+use crate::mcp::kept::each;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::step_words::{set_aside, word_waiting};
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::mirrored;
+use crate::mcp::tasks::chores::seen_task;
 use tisty_core::api::tasks::mother;
 use tisty_core::api::tasks::task_state;
 use tisty_core::api::tasks::up_next;
@@ -296,7 +298,7 @@ pub(in crate::mcp) fn view(paths: &Paths, args: &Value) -> Result<Value, Refused
         .join(", "),
         lines.join("\n")
     );
-    super::super::super::each::said_once(&mut kept, &["parts"]);
+    each::said_once(&mut kept, &["parts"]);
     Ok(mirrored(text, kept))
 }
 

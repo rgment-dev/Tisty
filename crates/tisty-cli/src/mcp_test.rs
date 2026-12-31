@@ -1,7 +1,22 @@
 use super::documents::wrapped::looks_wrapped;
-use super::parting::as_far_as;
-use super::unpathing::{absolute, fenced_in, unpathed, unpathed_body};
-use super::*;
+use crate::mcp::documents::cards::Spot;
+use crate::mcp::documents::cards::{card_alone, card_moved, line_of};
+use crate::mcp::documents::echoed::by_how_much;
+use crate::mcp::documents::gists::gist_told;
+use crate::mcp::documents::matched::nearest;
+use crate::mcp::documents::told::{reread, retold};
+use crate::mcp::documents::wrapped::room_for_a_notice;
+use crate::mcp::kept::effects;
+use crate::mcp::kept::effects::{EFFECTS, ONLY_READS};
+use crate::mcp::kept::ended::history;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::parting::{Part, as_far_as};
+use crate::mcp::kept::parting::{WHOLE_UP_TO, nothing_between, part_asked};
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::when;
+use crate::mcp::kept::unpathing::{absolute, fenced_in, unpathed, unpathed_body};
+use crate::mcp::tasks::{days, tending};
+use crate::mcp::workspace::catalogue::{instructions, tools};
 use serde_json::{Value, json};
 use tisty_core::api::documents::docs;
 use tisty_core::{State, Store, Task};
@@ -217,15 +232,12 @@ fn every_tool_says_all_four_hints_and_one_that_only_reads_stirs_nothing() {
         }
         assert_eq!(
             one["annotations"]["readOnlyHint"] == json!(true),
-            catalogue::ONLY_READS.contains(&name),
+            ONLY_READS.contains(&name),
             "{name} says whether it only reads differently from ONLY_READS"
         );
     }
     let mut listed: Vec<&str> = all.iter().filter_map(|one| one["name"].as_str()).collect();
-    let mut effects: Vec<&str> = super::catalogue::EFFECTS
-        .iter()
-        .map(|(name, _)| *name)
-        .collect();
+    let mut effects: Vec<&str> = EFFECTS.iter().map(|(name, _)| *name).collect();
     listed.sort_unstable();
     effects.sort_unstable();
     assert_eq!(
@@ -688,19 +700,19 @@ fn a_copy_that_could_not_be_kept_tells_the_agent_to_stop_and_says_why() {
 
 #[test]
 fn showing_a_table_stirs_nothing_and_changing_one_does() {
-    assert!(catalogue::only_reads(
+    assert!(effects::only_reads(
         "workspace_read",
         &json!({ "arguments": { "doc": "q7ntmzbm-0001", "view": "table" } })
     ));
-    assert!(catalogue::only_reads(
+    assert!(effects::only_reads(
         "file_transfer",
         &json!({ "arguments": { "action": "export_doc", "doc": "q7ntmzbm-0001", "path": "/tmp" } })
     ));
-    assert!(!catalogue::only_reads(
+    assert!(!effects::only_reads(
         "doc_edit_table",
         &json!({ "arguments": { "action": "add_row" } })
     ));
-    assert!(!catalogue::only_reads(
+    assert!(!effects::only_reads(
         "doc_edit",
         &json!({ "arguments": {} })
     ));
@@ -812,7 +824,7 @@ fn hanging_a_page_in_a_text_another_computer_wrote_over_never_makes_it_the_last_
     use tisty_core::{DeviceId, DeviceKind, Op};
 
     let room = tempfile::tempdir().unwrap();
-    let paths = Paths::new(room.path().join("data"), room.path().join("config"));
+    let paths = tisty_core::Paths::new(room.path().join("data"), room.path().join("config"));
     let book = ulid::Ulid::generate();
     let page = ulid::Ulid::generate();
     let older = "# Libro\n\n![Uno](tisty:doc/dev_a-0002)\n";

@@ -8,9 +8,10 @@ use tisty_core::model::{Task, TaskId};
 
 use super::Plan;
 use super::naming::step_called;
-use crate::mcp::papers::reading;
+use crate::mcp::kept::laying_out;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::telling::speaking_through;
 use crate::mcp::tasks::reference_items::{Added, is_an_address};
-use crate::mcp::{Refused, speaking_through};
 
 impl<'a> Plan<'a> {
     pub(super) fn meant(&self, id: TaskId, one: &Added) -> Result<references::Asked, Refused> {
@@ -145,7 +146,7 @@ impl<'a> Plan<'a> {
             true => attach::canonical(said)?,
             false => attach::canonical(&format!("attachments/{said}"))?,
         };
-        let also = reading::synced_place(self.paths).ok().flatten();
+        let also = laying_out::synced_place(self.paths).ok().flatten();
         attach::found_within(&at, self.paths.data(), also.as_deref()).map(|_| (at, None))
     }
 }

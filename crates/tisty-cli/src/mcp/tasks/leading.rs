@@ -2,9 +2,10 @@ use tisty_core::Paths;
 use tisty_core::api::tasks::seats;
 use tisty_core::model::TaskId;
 
-use super::super::Refused;
 use super::super::kept::who_leads::{held_by, leading, ours, writer};
-pub(in crate::mcp) use super::super::kept::who_leads::{may_state, read, seated, stated};
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::who_leads::{may_state, stated};
+use crate::mcp::kept::{asked, naming_tasks, store_opened, within_reach};
 
 pub(in crate::mcp) fn lead_said(paths: &Paths, task: TaskId) -> Option<String> {
     let lead = seats::lead_of(paths.cache(), &task.to_string())?;
@@ -19,11 +20,11 @@ pub(in crate::mcp) const LED_ELSEWHERE: &str = "Leave notes with `step`; if the 
 
 /// Saying a task done or not done is the lead's, as its state is; a task not found is told later.
 pub(in crate::mcp) fn may_resolve(paths: &Paths, args: &serde_json::Value) -> Result<(), Refused> {
-    let Some(said) = super::super::asked::text(args, "task") else {
+    let Some(said) = asked::text(args, "task") else {
         return Ok(());
     };
-    let (state, _) = super::super::opened(paths)?;
-    match super::chores::reaching(&state, &said) {
+    let (state, _) = store_opened::opened(paths)?;
+    match within_reach::reaching(&state, &said) {
         Ok((id, task)) => may_state(paths, id, &task.title),
         Err(_) => Ok(()),
     }
@@ -51,9 +52,9 @@ pub(in crate::mcp) fn handed(paths: &Paths, task: TaskId, lead: bool) -> Result<
         false => seats::let_go(paths.cache(), &task.to_string(), me),
     };
     if changed {
-        let (_, mut store) = super::super::opened(paths)?;
+        let (_, mut store) = store_opened::opened(paths)?;
         let noted = super::tending::lead_noted(task, lead, from.is_some() && lead);
-        super::super::looking::landing(&mut store, task, vec![noted])?;
+        naming_tasks::landing(&mut store, task, vec![noted])?;
     }
     Ok(match (lead, changed) {
         (true, true) => match from {

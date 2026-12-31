@@ -1,5 +1,8 @@
-use super::super::super::open_task::TURN_LEFT_UNWRITTEN;
 use super::{CATCH_UP, PLAN, SHARED, TAUGHT_AS, TIDY, counted, named};
+use crate::mcp::kept::{telling, tool_list};
+use crate::mcp::turns::open_task::TURN_LEFT_UNWRITTEN;
+use crate::mcp::turns::published::Tail;
+use crate::mcp::turns::published::{Did, Notice};
 use tisty_core::agents::taught;
 
 #[test]
@@ -24,7 +27,7 @@ fn every_skill_and_listed_recipe_resolves_by_each_name_it_is_given() {
         assert!(named(alias).is_some(), "{alias}");
         assert!(skill.starts_with("tisty-"), "{skill}");
     }
-    let tools = super::super::super::tool_list::tools();
+    let tools = tool_list::tools();
     let guide = tools
         .as_array()
         .unwrap()
@@ -257,12 +260,9 @@ fn every_taught_skill_is_a_shipped_skill_and_the_other_way_round() {
     }
 }
 
-fn notice_of(
-    said: &str,
-    tail: super::super::super::published::Tail,
-) -> super::super::super::published::Notice {
-    super::super::super::published::Notice {
-        did: super::super::super::published::Did::Pushed,
+fn notice_of(said: &str, tail: Tail) -> Notice {
+    Notice {
+        did: Did::Pushed,
         said: said.into(),
         tail,
         key: None,
@@ -274,7 +274,7 @@ fn notice_of(
 
 #[test]
 fn the_sentence_for_leaving_a_task_whole_is_in_every_composed_message_exactly_once() {
-    use super::super::super::published::{Tail, told_together};
+    use crate::mcp::turns::published::{Tail, told_together};
     use tisty_core::model::TaskId;
 
     let sentence = left_whole!();
@@ -302,7 +302,7 @@ fn the_sentence_for_leaving_a_task_whole_is_in_every_composed_message_exactly_on
 
 #[test]
 fn an_untailed_message_without_a_hand_back_does_not_carry_the_sentence() {
-    use super::super::super::published::{Tail, told_together};
+    use crate::mcp::turns::published::{Tail, told_together};
     use tisty_core::model::TaskId;
 
     let a = notice_of(
@@ -335,7 +335,7 @@ fn counted_runs(paths: &tisty_core::Paths) -> Vec<tisty_core::skill_runs::SkillR
 #[test]
 fn reading_the_handoff_guide_counts_one_use_by_the_agent_under_either_name() {
     // The client is kept once per process; set before counting, another test cannot change it midway.
-    super::super::super::jsonrpc::speaking_as("claude-code");
+    telling::speaking_as("claude-code");
     for topic in ["tisty-handoff", "handoff", " handoff "] {
         let (_root, paths) = homed(None);
         counted(&paths, topic, jiff::Timestamp::now());
@@ -343,7 +343,7 @@ fn reading_the_handoff_guide_counts_one_use_by_the_agent_under_either_name() {
         assert_eq!(runs.len(), 1, "{topic}");
         assert_eq!(runs[0].skill, "tisty-handoff", "{topic}");
         assert_eq!(runs[0].by, tisty_core::skill_runs::By::Agent, "{topic}");
-        let said = super::super::super::jsonrpc::speaking_through()
+        let said = telling::speaking_through()
             .map(|said| tisty_core::agent::client_id(&said).map_or(said, str::to_string))
             .unwrap_or_else(|| "unknown".to_string());
         assert_eq!(runs[0].agent, said, "{topic}");

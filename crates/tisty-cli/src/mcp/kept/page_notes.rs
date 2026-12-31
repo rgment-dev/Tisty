@@ -7,6 +7,7 @@ use super::hitching::hitch;
 use super::note_size::{NOTE_AT_MOST, note_length};
 use super::refused::Refused;
 use super::telling::told;
+use crate::mcp::kept::store_opened;
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::tasks::assistant_notes;
@@ -84,7 +85,7 @@ pub(in crate::mcp) fn noted_on_page(
         notes_left(paths, owner, page.as_deref(), left.as_deref());
         let mut kept = json!({ "task": id.to_string(), "title": title, "replaced": replace });
         let page = page.or_else(|| {
-            let (now, _) = super::super::opened(paths).ok()?;
+            let (now, _) = store_opened::opened(paths).ok()?;
             task_docs::of(&now, owner).map(|kept| kept.file.clone())
         });
         if let Some(file) = &page
@@ -316,7 +317,7 @@ fn quoted(lines: &[String]) -> String {
 // What an assistant left is what tells the person's words from theirs at the next digest.
 fn notes_left(paths: &Paths, owner: TaskId, page: Option<&str>, words: Option<&str>) {
     let file = page.map(str::to_string).or_else(|| {
-        let (state, _) = super::super::opened(paths).ok()?;
+        let (state, _) = store_opened::opened(paths).ok()?;
         task_docs::of(&state, owner).map(|kept| kept.file.clone())
     });
     if let (Some(file), Some(words)) = (file, words) {

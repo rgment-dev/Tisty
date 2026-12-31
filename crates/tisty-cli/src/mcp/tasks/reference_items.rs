@@ -4,8 +4,9 @@ use serde_json::Value;
 use tisty_core::api::sharing::secrets_out::REMOVED;
 use tisty_core::api::tasks::references::RefKind;
 
-use super::super::Refused;
-use super::super::asked::strings;
+use crate::mcp::kept::asked;
+use crate::mcp::kept::asked::strings;
+use crate::mcp::kept::refused::Refused;
 
 pub(in crate::mcp) const ADD: &str = "add_references";
 pub(in crate::mcp) const CHANGE: &str = "change_references";
@@ -182,7 +183,7 @@ fn entries<'a>(
             let Some(one) = one.as_object() else {
                 return Err(place.refused(format!(
                     "it is a set of fields, not {}: {}.",
-                    super::super::asked::came_as(one),
+                    asked::came_as(one),
                     takes.join(", ")
                 )));
             };
@@ -214,7 +215,7 @@ fn word(place: Place, one: &Fields, key: &str) -> Result<Option<String>, Refused
         Some(other) => {
             return Err(place.refused(format!(
                 "`{key}` takes text, and what came was {}.",
-                super::super::asked::came_as(other)
+                asked::came_as(other)
             )));
         }
     };

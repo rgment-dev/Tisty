@@ -11,8 +11,9 @@ use super::super::looking::brief;
 use super::item_moved::{Moving, Went, handed_on, moving, steps_landed};
 use super::seen_mark::{Heard, Seen, bump, seen_whole};
 use super::window::Since;
-use super::{signed_by_another, whose};
-use crate::mcp::{saying, when};
+use crate::mcp::kept::hands::{signed_by_another, whose};
+use crate::mcp::kept::shown::when;
+use crate::mcp::tasks::saying;
 
 pub(in crate::mcp) const MOVED_SHOWN: usize = 5;
 

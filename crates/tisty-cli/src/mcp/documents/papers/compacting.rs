@@ -3,9 +3,13 @@ use tisty_core::Pen;
 use tisty_core::model::{Kept, TaskId};
 use tisty_core::{Op, Paths, State, Store};
 
-use super::super::super::mistaken::no_document_called;
-use super::super::super::{Refused, doc_named, hitch, opened};
 use super::writing::over_again;
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::mistaken::no_document_called;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::{mistaken, placing};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::history;
@@ -111,7 +115,7 @@ pub(super) fn compacted(
     body: &str,
     first: Option<Original>,
 ) -> Result<Value, Refused> {
-    let Some(kept) = super::super::super::mistaken::named_document(state, which) else {
+    let Some(kept) = mistaken::named_document(state, which) else {
         return Err(Refused::Tool(no_document_called(state, which)));
     };
     if !agents_wrote(state, kept) && !flag(args, "person_asked") {
@@ -186,7 +190,7 @@ pub(super) fn compacted(
             ),
         },
         match loose {
-            true => super::super::super::placing::loose_doc(state, &title, &whole),
+            true => placing::loose_doc(state, &title, &whole),
             false => String::new(),
         }
     );

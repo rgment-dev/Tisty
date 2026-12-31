@@ -1,8 +1,8 @@
 use std::time::{Duration, Instant};
 
+use crate::mcp::kept::call_ended::Ended;
+use crate::mcp::workspace::{brain, catalogue};
 use tisty_core::witness::{self, Fact};
-
-pub(in crate::mcp) use super::super::kept::call_ended::Ended;
 
 #[derive(Clone, Copy)]
 enum Kind {
@@ -15,7 +15,7 @@ impl Kind {
     fn of(tool: &str) -> Kind {
         match tool {
             "workspace_search" | "workspace_resume" => Kind::Search,
-            other if !super::super::catalogue::writes(other) => Kind::Read,
+            other if !catalogue::writes(other) => Kind::Read,
             _ => Kind::Write,
         }
     }
@@ -40,10 +40,10 @@ impl Kind {
 
 /// A client can send any text as a tool's name, so only a name Tisty knows reaches the log.
 pub(in crate::mcp) fn named(name: &str) -> &'static str {
-    match super::super::catalogue::known(name) {
+    match catalogue::known(name) {
         Some(known) => known,
         None if name.is_empty() => "none",
-        None if super::super::brain::moved(name).is_some() => "moved",
+        None if brain::moved(name).is_some() => "moved",
         None => "unknown",
     }
 }

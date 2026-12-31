@@ -5,11 +5,11 @@ use serde_json::{Map, Value, json};
 use tisty_core::api::tasks::up_next::Ahead;
 use tisty_core::model::{Step, StepStage};
 
-use super::super::super::Refused;
-use super::super::super::layer_refs::Refs;
 use super::super::task_reading::{ASKED_AT_MOST, Asked};
 use super::super::task_trail::{Kept, Trail};
 use super::{EVERYTHING, FULL_TAIL, PAGES_LEFT_NAMED, Reading, Shown, TRAIL_AT_LEAST, Told};
+use crate::mcp::kept::layer_refs::Refs;
+use crate::mcp::kept::refused::Refused;
 use tisty_core::api::tasks::up_next;
 
 // What a full read brings first, when not all of it fits: the step up next, those under way, those

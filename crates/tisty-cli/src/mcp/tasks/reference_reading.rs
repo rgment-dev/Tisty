@@ -11,9 +11,11 @@ use tisty_core::api::tasks::references::{Gathered, Origin, RefId, RefKind, gathe
 use tisty_core::model::{StepId, Task, TaskId};
 use tisty_core::{Event, Op, Paths, State};
 
-use super::super::layer_refs::{Refs, referred_called, referred_names};
-use super::super::looking::{kept_here, named_task};
-use super::super::{Refused, when};
+use crate::mcp::kept::layer_refs::{Refs, referred_called, referred_names};
+use crate::mcp::kept::naming_tasks::{kept_here, named_task};
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::when;
+use crate::mcp::kept::{doc_names, hands};
 
 /// The most of one kind an index lists before it counts the rest.
 pub(in crate::mcp) const OF_A_KIND: usize = 5;
@@ -175,7 +177,7 @@ impl Listed {
     ) -> Result<(String, Value), Refused> {
         let at = self.name(one.id);
         let mut kept = fields_of(one, at, refs);
-        let link = super::super::linked_task(&task.title, &task.id.to_string());
+        let link = doc_names::linked_task(&task.title, &task.id.to_string());
         kept["link_for_the_person"] = json!(link);
         let mut text = line_of(one, at, refs)
             .trim_start_matches("\n- ")
@@ -195,7 +197,7 @@ impl Listed {
             text.push_str(&format!("\n  session {}", session.as_str()));
         }
         if let (Some(at), Some(by)) = (one.at, one.by.as_ref()) {
-            let by = super::super::resuming::whose(state, by, one.via.as_deref(), at, me);
+            let by = hands::whose(state, by, one.via.as_deref(), at, me);
             kept["at"] = json!(when(at));
             text.push_str(&format!("\n  put {}", when(at)));
             if let Some(by) = by {

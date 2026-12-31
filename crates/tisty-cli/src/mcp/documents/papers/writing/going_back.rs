@@ -1,12 +1,17 @@
 use serde_json::{Value, json};
 
-use super::super::super::super::asked::text;
-use super::super::super::super::{
-    Refused, agents_kept, by_how_much, doc_named, hitch, ideas, mistaken, opened, when,
-};
 use super::super::{compacting, task_pages, versions};
 use super::replacing::over_again;
 use super::task_page_notes::notes_put_back;
+use crate::mcp::documents::echoed::by_how_much;
+use crate::mcp::documents::ideas;
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::when;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::{mistaken, out_of_bounds};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::history;
@@ -44,7 +49,7 @@ pub(in crate::mcp) fn restore_doc(paths: &Paths, args: &Value) -> Result<Value, 
             &state, &which,
         )));
     };
-    agents_kept::left_out(paths, &state, kept)?;
+    out_of_bounds::left_out(paths, &state, kept)?;
     versions::past_in_reach(paths, &state, kept)?;
     let named = doc_named(&state, &which);
     let past = match &version {

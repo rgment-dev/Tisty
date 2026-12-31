@@ -2,9 +2,11 @@ use serde_json::{Value, json};
 use tisty_core::State;
 use tisty_core::model::Task;
 
-use super::super::super::super::jsonrpc::told;
-use super::super::super::super::{alike, already, chores};
-use super::super::super::looking::{brief, how_it_ended, standing};
+use super::super::super::looking::brief;
+use crate::mcp::kept::naming_tasks::{how_it_ended, standing};
+use crate::mcp::kept::telling::told;
+use crate::mcp::tasks::chores;
+use tisty_core::api::tasks::sourced::{alike, already};
 
 // A search by how a source starts finds it in any case, where two pages are told apart by it.
 pub(super) fn searched(source: &str) -> String {

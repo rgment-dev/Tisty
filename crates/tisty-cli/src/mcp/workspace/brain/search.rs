@@ -12,13 +12,17 @@ use tisty_core::model::Task;
 
 use tisty_core::api::tasks::view::Scope;
 
-use super::super::super::asked::{how_many, text};
-use super::super::super::dropped;
-use super::super::super::jsonrpc::mirrored;
-use super::super::super::{Refused, opened, said, scoped};
-use super::super::looking::{UNPATHED, brief, kept_here, placed};
+use super::super::looking::brief;
 use super::ranking::newest_paper_line;
 use super::tally::Tally;
+use crate::mcp::kept::asked::{how_many, scoped, text};
+use crate::mcp::kept::naming_tasks::{UNPATHED, kept_here, placed};
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::said;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::mirrored;
+use crate::mcp::kept::{doc_names, dropped_tasks, each, folders, quoting};
+use crate::mcp::tasks::dropped;
 use by_source::filed_from;
 pub(super) use due::due_today;
 use due::{in_their_order, standing_said};
@@ -67,7 +71,7 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
         .unwrap_or_default();
     let past = args.get("after").and_then(Value::as_u64).unwrap_or(0) as usize;
     let within = match text(args, "folder") {
-        Some(said) => Some(super::super::super::folder_found(&state, &said)?),
+        Some(said) => Some(folders::folder_found(&state, &said)?),
         None => None,
     };
     let docs_too = sifted.none() || sifted.only_tag();
@@ -189,7 +193,7 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
             ""
         };
         let what = match one["page_of"].as_str() {
-            Some(up) => format!("a page of {}", super::super::super::doc_titled(&state, up)),
+            Some(up) => format!("a page of {}", doc_names::doc_titled(&state, up)),
             None => "document".into(),
         };
         let marked = match one["marked"].as_str() {
@@ -206,7 +210,7 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
             said(one, "doc")
         )
     }));
-    let asked = super::super::super::quoting::clip(&query.clone().unwrap_or_else(|| sifted.said()));
+    let asked = quoting::clip(&query.clone().unwrap_or_else(|| sifted.said()));
     if hid {
         lines.push(UNPATHED.to_string());
     }
@@ -235,13 +239,13 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
         let cards: Vec<Value> = let_go
             .iter()
             .take(dropped::SHOWN_AT_MOST)
-            .map(|task| dropped::card(&state, task))
+            .map(|task| dropped_tasks::card(&state, task))
             .collect();
         lines.push(DECIDED_NOT_TO_DO.to_string());
         lines.extend(cards.iter().map(|card| {
             format!(
                 "  {} [{}]",
-                dropped::told(card),
+                dropped_tasks::told(card),
                 card["id"].as_str().unwrap_or_default()
             )
         }));
@@ -269,7 +273,7 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
     if reaches {
         whole["reach"] = json!(REACH);
     }
-    super::super::super::each::said_once(&mut whole, &["matches", "docs"]);
+    each::said_once(&mut whole, &["matches", "docs"]);
     Ok(mirrored(
         format!(
             "{all} task(s) and {papers_all} document(s) match {asked:?}; showing {} and {}.

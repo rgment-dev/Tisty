@@ -2,11 +2,11 @@ use serde_json::{Value, json};
 use tisty_core::Paths;
 use tisty_core::api::documents::docs;
 
-use crate::mcp::Refused;
-use crate::mcp::asked::text;
 use crate::mcp::documents::matched::raw;
 use crate::mcp::documents::papers::editing::{edited, kept_as_sent};
 use crate::mcp::documents::spoken::{heard, near_named, said_in_tisty, turned, unknown_icons};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::refused::Refused;
 use crate::mcp::links::{both_ways, referencing};
 
 /// Markdown from anywhere is taken: it is turned into the Tisty language first, what it names

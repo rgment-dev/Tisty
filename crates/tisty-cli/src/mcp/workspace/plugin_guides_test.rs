@@ -1,4 +1,5 @@
 use super::*;
+use crate::mcp::kept::plugins_speaking::speaking;
 use serde_json::json;
 use tisty_plugin::record::PACKAGES;
 use tisty_plugin::trust::Provenance;
@@ -6,6 +7,7 @@ use tisty_plugin::trust::Provenance;
 #[path = "../../../tests/plugged/mod.rs"]
 mod plugged;
 
+use crate::mcp::kept::plugins_speaking::Speaking;
 use plugged::Plugged;
 
 fn home() -> (tempfile::TempDir, Paths) {

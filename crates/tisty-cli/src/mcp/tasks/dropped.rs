@@ -1,9 +1,6 @@
+use crate::mcp::kept::dropped_tasks::{decided_not_to_do, reason};
 use tisty_core::State;
 use tisty_core::model::Task;
-
-pub(in crate::mcp) use super::super::kept::dropped_tasks::{
-    ONLY_THIS, card, decided_not_to_do, reason, refused, told,
-};
 
 pub(in crate::mcp) const SHOWN_AT_MOST: usize = 3;
 

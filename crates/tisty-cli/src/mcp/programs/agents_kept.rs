@@ -1,13 +1,13 @@
 use serde_json::Value;
 use tisty_core::{Paths, State, api::syncing::agents, model::Kept};
 
-use super::super::Refused;
-use super::super::asked::text;
 use super::super::kept::out_of_bounds::{OFF, document_kept, folder_kept, loosely};
-pub(in crate::mcp) use super::super::kept::out_of_bounds::{
-    agent_line_kept, folder_left_out, left_out, nothing_brought, went,
-};
-use super::super::mistaken::{NAMES_A_DOCUMENT, NAMES_A_FOLDER};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::mistaken::{NAMES_A_DOCUMENT, NAMES_A_FOLDER};
+use crate::mcp::kept::out_of_bounds::went;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::{effects, folders, hitching, sights};
+use crate::mcp::programs::{drafting, proposing};
 use tisty_core::api::documents::address;
 
 pub(in crate::mcp) fn proposed_or_left(
@@ -15,23 +15,22 @@ pub(in crate::mcp) fn proposed_or_left(
     name: &str,
     args: &Value,
 ) -> Result<Option<Value>, Refused> {
-    if super::super::catalogue::only_reads(name, &serde_json::json!({ "arguments": args })) {
+    if effects::only_reads(name, &serde_json::json!({ "arguments": args })) {
         return Ok(None);
     }
     let state =
-        tisty_core::cache::project(&paths.store(), paths.cache()).map_err(super::super::hitch)?;
+        tisty_core::cache::project(&paths.store(), paths.cache()).map_err(hitching::hitch)?;
     let off = went(paths);
-    if super::super::drafting::asks(name, args) {
+    if drafting::asks(name, args) {
         if off {
             return Err(Refused::Tool(format!("Nothing was proposed. {OFF}")));
         }
-        return super::super::drafting::drafted(paths, &state, args).map(Some);
+        return drafting::drafted(paths, &state, args).map(Some);
     }
     let mut named = documents_named(args).filter_map(|said| kept_in_agents(paths, &state, said));
     if let Some((kept, exactly)) = named.next() {
-        if exactly && super::super::proposing::takes(name, args) && !off {
-            return super::super::proposing::proposed(paths, &state, name, args, &kept.file)
-                .map(Some);
+        if exactly && proposing::takes(name, args) && !off {
+            return proposing::proposed(paths, &state, name, args, &kept.file).map(Some);
         }
         return Err(document_kept(paths, kept));
     }
@@ -92,7 +91,7 @@ fn meant_in_agents(state: &State, said: &str) -> bool {
 
 // The tools resolve a place with `folder_named` on this same value; only where it fails is a likeness enough.
 fn place_in_agents(state: &State, said: &str) -> bool {
-    match super::super::folder_named(state, said) {
+    match folders::folder_named(state, said) {
         Ok(at) => agents::holds_folder(state, at),
         Err(_) => meant_in_agents(state, said),
     }
@@ -105,7 +104,7 @@ fn creating_folder(name: &str, args: &Value) -> bool {
 fn places_named(name: &str, args: &Value) -> impl Iterator<Item = String> {
     let given = NAMES_A_FOLDER.iter().filter_map(|key| text(args, key));
     let under = match creating_folder(name, args) {
-        true => super::super::papers::filing::folder_asked(args)
+        true => sights::folder_asked(args)
             .ok()
             .and_then(|asked| asked.under),
         false => None,
@@ -116,14 +115,14 @@ fn places_named(name: &str, args: &Value) -> impl Iterator<Item = String> {
 // `create_folder` looks for a name sent alone at every depth, so that name must not be one in AGENTS.
 fn named_alone(name: &str, args: &Value) -> Option<String> {
     let asked = creating_folder(name, args)
-        .then(|| super::super::papers::filing::folder_asked(args).ok())
+        .then(|| sights::folder_asked(args).ok())
         .flatten()?;
     (asked.under.is_none() && text(args, "folder").is_none()).then_some(asked.name)
 }
 
 fn makes_agents(name: &str, args: &Value) -> bool {
     creating_folder(name, args)
-        && super::super::papers::filing::folder_asked(args)
+        && sights::folder_asked(args)
             .is_ok_and(|asked| loosely(&asked.name) == loosely(agents::FOLDER))
 }
 

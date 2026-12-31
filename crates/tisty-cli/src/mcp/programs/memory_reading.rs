@@ -3,12 +3,15 @@ use tisty_core::Paths;
 use tisty_core::api::mcp::agent_context::{self, About, Asking};
 use tisty_core::model::TaskId;
 
-use super::super::asked::text;
-use super::super::jsonrpc::mirrored;
-use super::super::looking::gone;
-use super::super::mistaken::no_document_called;
-use super::super::papers::reading::in_sight;
-use super::super::{Refused, hitch, opened};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::hitching;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::mistaken::no_document_called;
+use crate::mcp::kept::naming_tasks::gone;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::sights::in_sight;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::mirrored;
 
 pub(in crate::mcp) fn read(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let one = |key: &String| matches!(key.as_str(), "task" | "doc" | "view");
@@ -40,7 +43,7 @@ pub(in crate::mcp) fn read(paths: &Paths, args: &Value) -> Result<Value, Refused
     };
     // What an agent may not see is already out of `seen`, and a link to it would then read as any other words.
     let whole = tisty_core::cache::project(&paths.store(), paths.cache()).map_err(hitch)?;
-    let config = super::super::hitching::whole_here(paths)?;
+    let config = hitching::whole_here(paths)?;
     let zone = jiff::tz::TimeZone::system();
     let asking = Asking {
         paths,

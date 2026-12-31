@@ -5,9 +5,8 @@ use serde_json::Value;
 use tisty_core::model::{Kept, TaskId};
 use tisty_core::{Paths, State};
 
-use super::super::Refused;
-use super::super::asked::text;
-pub(in crate::mcp) use super::super::kept::link_base::base;
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::refused::Refused;
 use tisty_core::api::documents::docs;
 
 pub(in crate::mcp) mod cards;

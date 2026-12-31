@@ -1,14 +1,21 @@
 use serde_json::{Value, json};
 
-use super::super::super::super::asked::text;
-use super::super::super::super::jsonrpc::told;
-use super::super::super::super::mistaken::no_document_called;
-use super::super::super::super::{
-    Refused, UNSETTLED, WHOLE_UP_TO, doc_named, for_the_person, guards, hitch, ideas,
-    link_for_the_person, mistaken, named_twice, retold, twice_words, written_name, written_title,
-};
-use super::super::{compacting, named_anew, put_away, same_print, widened_print};
+use super::super::{compacting, named_anew, put_away, widened_print};
 use super::passages::said_outline;
+use crate::mcp::documents::loose::{named_twice, twice_words};
+use crate::mcp::documents::named::{link_for_the_person, written_name, written_title};
+use crate::mcp::documents::told::{UNSETTLED, retold};
+use crate::mcp::documents::{guards, ideas};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::doc_placed::for_the_person;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::mistaken::no_document_called;
+use crate::mcp::kept::parting::WHOLE_UP_TO;
+use crate::mcp::kept::prints::same_print;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::{mistaken, store_opened};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::links::refs;
@@ -99,7 +106,7 @@ pub(in super::super) fn over_again(
 
     let made = docs::rewrite(
         &paths.docs(),
-        &crate::mcp::writing(paths),
+        &store_opened::writing(paths),
         which,
         body,
         &print,

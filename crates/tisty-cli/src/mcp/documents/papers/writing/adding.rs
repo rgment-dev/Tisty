@@ -1,17 +1,27 @@
 use serde_json::{Value, json};
 
-use super::super::super::super::asked::text;
-use super::super::super::super::jsonrpc::told;
-use super::super::super::super::mistaken::no_document_called;
-use super::super::super::super::{
-    Refused, UNSETTLED, agents_kept, asked, by_how_much, diary, doc_named, for_the_person, grew,
-    guards, hitch, ideas, link_for_the_person, mistaken, named_twice, opened, retold, task_notes,
-    twice_words, with_echo, wrapped, written_name, written_title,
-};
 use super::super::{compacting, named_anew, put_away};
 use super::own_words::{keeps, not_spoken};
 use super::passages::under_a_heading;
 use super::secret_warning::{warned, warned_into};
+use crate::mcp::documents::echoed::{by_how_much, with_echo};
+use crate::mcp::documents::loose::{named_twice, twice_words};
+use crate::mcp::documents::named::{link_for_the_person, written_name, written_title};
+use crate::mcp::documents::told::{UNSETTLED, retold};
+use crate::mcp::documents::wrapped::wrapped;
+use crate::mcp::documents::{diary, guards, ideas};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::doc_placed::for_the_person;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::mistaken::no_document_called;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::grew;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::{
+    asked, mistaken, naming_tasks, out_of_bounds, page_notes, sights, store_opened,
+};
 use tisty_core::Paths;
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
@@ -28,14 +38,14 @@ pub(in crate::mcp) fn append_doc(paths: &Paths, args: &Value) -> Result<Value, R
     let said = body;
     let body = tisty_core::speaking::turned(&said);
     let (state, mut store) = opened(paths)?;
-    if let Some(task) = task_notes::task_named(&state, &which) {
+    if let Some(task) = naming_tasks::task_named(&state, &which) {
         keeps(&body)?;
         let under = text(args, "under");
         let replace = args
             .get("replace")
             .and_then(Value::as_bool)
             .unwrap_or(false);
-        let noted = task_notes::noted_on_page(
+        let noted = page_notes::noted_on_page(
             paths,
             &state,
             &mut store,
@@ -54,7 +64,7 @@ pub(in crate::mcp) fn append_doc(paths: &Paths, args: &Value) -> Result<Value, R
                 .into(),
         ));
     }
-    if ideas::reserved(&which)
+    if sights::reserved(&which)
         && mistaken::named_document(&state, &which).is_none()
         && ideas::sheet(paths, &state).is_none()
     {
@@ -64,7 +74,7 @@ pub(in crate::mcp) fn append_doc(paths: &Paths, args: &Value) -> Result<Value, R
     let Some(kept) = mistaken::named_document(&state, &which) else {
         return Err(Refused::Tool(no_document_called(&state, &which)));
     };
-    agents_kept::left_out(paths, &state, kept)?;
+    out_of_bounds::left_out(paths, &state, kept)?;
     let named = doc_named(&state, &which);
     if (state.held_away(kept) || state.shut(kept.id)) && diary::in_the_diary(paths, &state, &which)
     {
@@ -81,7 +91,7 @@ pub(in crate::mcp) fn append_doc(paths: &Paths, args: &Value) -> Result<Value, R
         )));
     }
     let before = docs::read(&paths.docs(), &which).unwrap_or_default();
-    if ideas::is_sheet(&before) {
+    if sights::is_sheet(&before) {
         return ideas::jotted_on(paths, &state, &mut store, kept, &said, args);
     }
     if diary::in_the_diary(paths, &state, &which) {
@@ -96,7 +106,7 @@ pub(in crate::mcp) fn append_doc(paths: &Paths, args: &Value) -> Result<Value, R
 
     let under = text(args, "under");
     let mut why = None;
-    let (root, by) = (paths.docs(), crate::mcp::writing(paths));
+    let (root, by) = (paths.docs(), store_opened::writing(paths));
     // Text added can close front matter left open, so the marks are looked for in the whole.
     let marks_kept = |was: &str, whole: &str| {
         ideas::keeps_every_idea(&state, &which, was, whole)?;

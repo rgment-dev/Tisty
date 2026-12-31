@@ -6,18 +6,21 @@ use tisty_core::{Paths, Pen, State};
 use super::coming_next::{part_up_next, up_next_named};
 use super::said_done::proof_asked;
 use super::vouching::{unsay, vouch};
-use super::within_reach::{already_said_done, reaching, still_in_sight};
-use crate::mcp::asked::{strings, text};
-use crate::mcp::jsonrpc::told;
+use crate::mcp::kept::asked::{strings, text};
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::refused::{Refused, moved};
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::within_reach::{already_said_done, reaching, still_in_sight};
+use crate::mcp::kept::{who_leads, worded};
+use crate::mcp::tasks::saying;
 use crate::mcp::tasks::step_named::steps_named;
-use crate::mcp::tasks::{leading, saying};
-use crate::mcp::{Refused, hitch, moved, opened, worded};
 
 pub(in crate::mcp) fn tick(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let (said, wanted) = steps_asked(args, "ticking", "each step you did")?;
     let (state, mut store) = opened(paths)?;
     let (id, task) = reaching(&state, &said)?;
-    leading::may_state(paths, id, &task.title)?;
+    who_leads::may_state(paths, id, &task.title)?;
     if !state.agents_own(task) {
         return vouch(store, id, task, &wanted);
     }

@@ -4,9 +4,12 @@ use tisty_core::api::syncing::agents::{self, Card, Making, Undrafted};
 use tisty_core::event::{DeviceId, Draft, DraftFile, DraftHook, DraftMade, Op};
 use tisty_core::{Paths, State};
 
-use super::super::asked::text;
-use super::super::jsonrpc::told;
-use super::super::{Refused, hitch};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::{doc_names, mistaken};
+use crate::mcp::programs::proposing;
 use tisty_core::api::documents::docs;
 
 const TAKES: &[&str] = &["body", "agent"];
@@ -61,7 +64,7 @@ pub(in crate::mcp) fn drafted(
              Agents › New proposals first; nothing was proposed."
         )));
     }
-    let mut store = super::super::proposing::store_of(paths, state)?;
+    let mut store = proposing::store_of(paths, state)?;
     if let Some((id, one)) = alike {
         let settled = Draft {
             made: None,
@@ -134,12 +137,12 @@ fn in_its_one_file(
         .docs
         .values()
         .find(|one| one.file == file)
-        .ok_or_else(|| Refused::Tool(super::super::mistaken::no_document_called(state, &file)))?;
+        .ok_or_else(|| Refused::Tool(mistaken::no_document_called(state, &file)))?;
     let base = match state.proposals.get(&kept.id) {
         Some(waiting) => waiting.body.clone(),
         None => docs::read(&paths.docs(), &file).map_err(hitch)?,
     };
-    let named = super::super::doc_named(state, &file);
+    let named = doc_names::doc_named(state, &file);
     if agents::holds_memory(&base) {
         return Err(Refused::Tool(format!(
             "Nothing was proposed: {named} already holds Tisty's memory, between \
@@ -160,7 +163,7 @@ fn in_its_one_file(
         )));
     }
     let asked = json!({ "mode": "append", "doc": file, "content": section });
-    super::super::proposing::proposed(paths, state, "doc_edit", &asked, &file)
+    proposing::proposed(paths, state, "doc_edit", &asked, &file)
 }
 
 fn same_draft(one: &DraftMade, other: &DraftMade) -> bool {
@@ -289,7 +292,7 @@ fn cards(paths: &Paths, state: &State) -> Result<Vec<(String, Card)>, Refused> {
 }
 
 fn taken(state: &State, making: Making, file: &str) -> Refused {
-    let named = super::super::doc_named(state, file);
+    let named = doc_names::doc_named(state, file);
     let then = match making {
         Making::Memory => format!(
             "That assistant's memory on this computer is already {named}: add to it with \

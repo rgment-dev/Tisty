@@ -5,10 +5,14 @@ use tisty_core::model::Task;
 use tisty_core::{Paths, State};
 use ulid::Ulid;
 
-use super::super::asked::text;
-use super::super::jsonrpc::told;
-use super::super::{Refused, hitch, moved, opened, when};
 use super::chores::seen_task;
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::refused::{Refused, moved};
+use crate::mcp::kept::shown::when;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::{doc_names, hands, telling};
 use tisty_core::api::mcp::agent;
 
 // Before the door's day every computer would let these go, so nothing is written.
@@ -123,7 +127,7 @@ fn hand_over(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         json!({
             "id": id.to_string(),
             "title": task.title,
-            "link_for_the_person": super::super::linked_task(&task.title, &id.to_string()),
+            "link_for_the_person": doc_names::linked_task(&task.title, &id.to_string()),
             "for": "person",
         }),
     ))
@@ -191,7 +195,7 @@ fn ask_to_take(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         json!({
             "id": id.to_string(),
             "title": task.title,
-            "link_for_the_person": super::super::linked_task(&task.title, &id.to_string()),
+            "link_for_the_person": doc_names::linked_task(&task.title, &id.to_string()),
             "for": "person",
             "owner_asked": true,
         }),
@@ -220,11 +224,10 @@ pub(in crate::mcp) fn own_word(
     word: &tisty_core::model::Resolved,
     me: &tisty_core::DeviceId,
 ) -> bool {
-    let hand = super::super::resuming::hand;
+    let hand = hands::hand;
     &word.by == me
         && (word.via.is_none()
-            || hand(word.via.as_deref())
-                == hand(super::super::jsonrpc::speaking_through().as_deref()))
+            || hand(word.via.as_deref()) == hand(telling::speaking_through().as_deref()))
 }
 
 // Who gave a word that is not this agent's: the same device through another client, or another agent.

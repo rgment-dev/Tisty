@@ -1,16 +1,24 @@
 use serde_json::{Value, json};
 
-use super::super::super::super::asked::text;
-use super::super::super::super::jsonrpc::told;
-use super::super::super::super::{
-    Refused, UNSETTLED, doc_named, for_the_person, grew, guards, held_prints, hitch, ideas,
-    left_loose, link_for_the_person, loose_words, named_twice, nothing_between, retold, sectioned,
-    twice_words, with_echo, written_name, written_title,
-};
 use super::super::in_tables::{Celled, a_table_s_cells, in_a_table};
 use super::super::{named_anew, widened_print};
 use super::own_words::still_speaks;
-use super::passages::{first_title, holds_together, takes_the_heading_s_place};
+use super::passages::{first_title, holds_together};
+use crate::mcp::documents::echoed::with_echo;
+use crate::mcp::documents::loose::{left_loose, loose_words, named_twice, twice_words};
+use crate::mcp::documents::named::{link_for_the_person, written_name, written_title};
+use crate::mcp::documents::told::{UNSETTLED, retold};
+use crate::mcp::documents::{guards, ideas};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::doc_placed::for_the_person;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::parting::nothing_between;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::sectioned::takes_the_heading_s_place;
+use crate::mcp::kept::shown::grew;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::{prints, sectioned, store_opened};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::{Paths, State, Store};
@@ -78,7 +86,7 @@ pub(in super::super) fn in_its_place(
     let section = sectioned::asked(&body, args)?;
     if let Some(section) = &section
         && !section.by_title
-        && held_prints::moved_under(which, &print)
+        && prints::moved_under(which, &print)
     {
         return Err(sectioned::moved_under_you(&named, section));
     }
@@ -181,7 +189,7 @@ pub(in super::super) fn in_its_place(
 
     match docs::rewrite(
         &paths.docs(),
-        &crate::mcp::writing(paths),
+        &store_opened::writing(paths),
         which,
         &whole,
         &print,

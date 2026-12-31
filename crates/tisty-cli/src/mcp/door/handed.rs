@@ -3,7 +3,7 @@ use std::process::Command;
 use serde_json::{Value, json};
 use tisty_core::witness;
 
-use super::jsonrpc::with_said;
+use crate::mcp::kept::telling::with_said;
 
 const MARK: &str = "TISTY_HANDED_FROM";
 pub(in crate::mcp) const LIST_CHANGED: &str =

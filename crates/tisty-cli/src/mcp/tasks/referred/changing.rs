@@ -7,9 +7,10 @@ use tisty_core::model::{StepId, TaskId};
 use super::meaning::read_apart;
 use super::naming::step_called;
 use super::{Done, How, Plan};
+use crate::mcp::kept::naming_tasks::gone;
+use crate::mcp::kept::refused::Refused;
 use crate::mcp::tasks::reference_items::{Added, Changed, Place, is_an_address};
 use crate::mcp::tasks::reference_reading::label_of;
-use crate::mcp::{Refused, gone};
 
 impl<'a> Plan<'a> {
     pub(super) fn add(&mut self, id: TaskId, one: &Added) -> Result<(), Refused> {

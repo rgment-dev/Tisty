@@ -1,8 +1,8 @@
 use tisty_core::model::Task;
 
-use super::super::saying;
 use super::refused::Refused;
 use super::shown::when;
+use crate::mcp::kept::naming_tasks;
 
 pub(in crate::mcp) fn named(status: tisty_core::model::Status) -> &'static str {
     match status {
@@ -35,7 +35,7 @@ pub(in crate::mcp) fn history(task: &Task) -> Refused {
         }
         false => "if the same work has come back, `workspace_read` how this one ended and",
     };
-    let ask = saying::ask_to_reopen(task);
+    let ask = naming_tasks::ask_to_reopen(task);
     Refused::Tool(format!(
         "{:?} {how} is history now: it reads as it ended, and nothing on it changes — not its \
          day, not its journal, not a mark saying it is done.{ask} And {look} create a new task \

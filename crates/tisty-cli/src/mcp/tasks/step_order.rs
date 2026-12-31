@@ -5,10 +5,14 @@ use tisty_core::model::{Step, StepId, Task, TaskId};
 use tisty_core::{Paths, State, order};
 use ulid::Ulid;
 
-use super::super::asked::{strings, text};
-use super::super::jsonrpc::told;
-use super::super::{Refused, hitch, moved, opened};
-use super::chores::{already_said_done, reaching, steps_fit, steps_named, still_in_sight};
+use super::chores::{steps_fit, steps_named};
+use crate::mcp::kept::asked::{strings, text};
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::refused::{Refused, moved};
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::within_reach::{already_said_done, reaching, still_in_sight};
+use crate::mcp::kept::worded;
 use tisty_core::api::tasks::stages;
 
 enum Beside {
@@ -69,7 +73,7 @@ fn keys_beside(
 }
 
 fn paged_again(paths: &Paths, store: &mut tisty_core::Store, id: TaskId) -> &'static str {
-    super::super::worded::worded(paths, store, id, |was, now| Some(stages::ticked(now, was)))
+    worded::worded(paths, store, id, |was, now| Some(stages::ticked(now, was)))
 }
 
 pub(in crate::mcp) fn plan_beside(paths: &Paths, args: &Value) -> Result<Option<Value>, Refused> {

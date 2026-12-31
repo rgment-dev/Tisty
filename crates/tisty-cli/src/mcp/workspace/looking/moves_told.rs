@@ -1,5 +1,5 @@
-use crate::mcp::resuming::{Heard, MOVED_PAGE, MOVED_SHOWN, Moved, Window};
-use crate::mcp::when;
+use crate::mcp::kept::shown::when;
+use crate::mcp::workspace::resuming::{Heard, MOVED_PAGE, MOVED_SHOWN, Moved, Window};
 
 // A clock ahead stamps the future: a cursor past now would skip what is written meanwhile.
 pub(super) fn cursor_head(log: &[tisty_core::Event]) -> Option<jiff::Timestamp> {

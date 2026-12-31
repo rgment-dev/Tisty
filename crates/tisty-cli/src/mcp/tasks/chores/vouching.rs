@@ -3,10 +3,11 @@ use tisty_core::event::{Op, StepRef};
 use tisty_core::model::{Task, TaskId};
 use tisty_core::{Pen, State, Store};
 
-use super::within_reach::{already_said_done, still_in_sight};
-use crate::mcp::jsonrpc::told;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::refused::{Refused, moved};
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::within_reach::{already_said_done, still_in_sight};
 use crate::mcp::tasks::step_named::steps_named;
-use crate::mcp::{Refused, hitch, moved};
 
 // The person may not look for days, so the step waits unticked rather than ticked in their name.
 pub(super) fn vouch(

@@ -3,7 +3,9 @@ use tisty_core::api::sharing::secrets_out::all_cut;
 use tisty_core::api::tasks::references::{Asked, Placed, RefKind, Refused, put};
 use tisty_core::{DeviceId, Op, Paths, Pen, State, Store, TaskId};
 
-use super::super::{hitching, open_task_titled, seen_by};
+use crate::mcp::kept::admitting::seen_by;
+use crate::mcp::kept::hitching;
+use crate::mcp::kept::titled_task::open_task_titled;
 
 const TITLE_AT_MOST: usize = 120;
 

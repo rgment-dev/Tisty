@@ -4,14 +4,17 @@ use tisty_core::api::links::{links, refs};
 use tisty_core::{Paths, State};
 
 use super::super::{alike, pointed_from, still_arriving, tongues};
-use super::in_sight;
 use super::outline::{outline_into, outline_said};
-use crate::mcp::jsonrpc::mirrored;
-use crate::mcp::mistaken::no_document_called;
-use crate::mcp::{
-    A_GIST_IN_A_LINE, A_SUMMARY_IN_A_LIST, NEWEST_SHOWN, Refused, doc_named, gist_of, gist_told,
-    named_all, named_as, named_doc, said, shortened, title_of,
-};
+use crate::mcp::documents::gists::{A_GIST_IN_A_LINE, gist_of, gist_told};
+use crate::mcp::documents::listed::{A_SUMMARY_IN_A_LIST, shortened};
+use crate::mcp::documents::named::{named_all, named_as};
+use crate::mcp::kept::doc_names::{doc_named, named_doc, title_of};
+use crate::mcp::kept::mistaken::no_document_called;
+use crate::mcp::kept::newest::NEWEST_SHOWN;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::said;
+use crate::mcp::kept::sights::in_sight;
+use crate::mcp::kept::telling::mirrored;
 
 pub(in crate::mcp) fn walked(
     paths: &Paths,

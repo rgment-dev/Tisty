@@ -3,9 +3,9 @@ use tisty_core::api::tasks::record_link;
 use tisty_core::api::tasks::up_next::{Ahead, InLine};
 
 use super::{Reading, Told};
-use crate::mcp::layer_refs::Refs;
+use crate::mcp::kept::layer_refs::Refs;
+use crate::mcp::kept::shown::when;
 use crate::mcp::tasks::task_reading::clipped;
-use crate::mcp::when;
 
 /// Beside a step up next that is ticked: an alert on it raised it again.
 const TICKED: &str = " (ticked)";

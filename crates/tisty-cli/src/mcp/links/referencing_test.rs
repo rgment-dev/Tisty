@@ -1,4 +1,5 @@
 use super::*;
+use crate::mcp::kept::note_size::NOTE_AT_MOST;
 
 const ERRAND: &str = "01M7NC27JDW2R8VEASK8NYP628";
 const OTHER: &str = "01M7NC27JDW2R8VEASK8NYP629";
@@ -214,10 +215,7 @@ fn a_note_or_a_state_never_grows_past_its_room_by_being_linked() {
         room_for("task_edit_steps"),
         Some(tisty_core::task_state::STATE_AT_MOST)
     );
-    assert_eq!(
-        room_for("task_resolve"),
-        Some(super::super::super::task_notes::NOTE_AT_MOST)
-    );
+    assert_eq!(room_for("task_resolve"), Some(NOTE_AT_MOST));
     assert_eq!(room_for("doc_create"), None);
 }
 

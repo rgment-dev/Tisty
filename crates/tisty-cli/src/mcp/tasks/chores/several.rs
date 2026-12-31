@@ -3,10 +3,11 @@ use tisty_core::Paths;
 
 use super::proposed::{IdeaTaken, proposed};
 use super::said_done::SAID_DONE_WAY_OUT;
-use crate::mcp::asked::{Takes, only_what_it_takes, short_and_plain, text};
-use crate::mcp::jsonrpc::told;
-use crate::mcp::tasks::dropped;
-use crate::mcp::{Refused, said};
+use crate::mcp::kept::asked::{Takes, only_what_it_takes, short_and_plain, text};
+use crate::mcp::kept::dropped_tasks;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::said;
+use crate::mcp::kept::telling::told;
 
 /// Eight tasks in one call instead of eight calls: what the door costs an agent is mostly the
 /// conversation it has to send again each time, not the writing.
@@ -131,7 +132,7 @@ pub(in crate::mcp) fn propose(
                         } else if let Some(card) = one.get("dropped_alike") {
                             format!(
                                 ", not written: {} `again` creates it anyway",
-                                dropped::told(card)
+                                dropped_tasks::told(card)
                             )
                         } else if one.get("collided").is_some() {
                             ", not written: a part's source got a task meanwhile".to_string()

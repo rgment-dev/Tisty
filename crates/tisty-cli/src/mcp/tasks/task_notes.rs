@@ -1,13 +1,8 @@
 use tisty_core::State;
 use tisty_core::model::Task;
 
-use super::super::Refused;
-pub(in crate::mcp) use super::super::kept::hands::assistant;
-pub(in crate::mcp) use super::super::kept::naming_tasks::task_named;
-pub(in crate::mcp) use super::super::kept::note_size::{NOTE_AT_MOST, note_length};
-pub(in crate::mcp) use super::super::kept::page_notes::{
-    DIGEST_AT_MOST, left_as_assistants, noted_on_page,
-};
+use crate::mcp::kept::note_size::{NOTE_AT_MOST, note_length};
+use crate::mcp::kept::refused::Refused;
 use tisty_core::api::tasks::task_docs;
 
 // Every pickup reads the latest notes, so a note that runs long is paid for again and again.

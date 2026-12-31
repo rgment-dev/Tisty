@@ -1,4 +1,4 @@
-use super::super::super::super::room_for_a_notice;
+use crate::mcp::documents::wrapped::room_for_a_notice;
 use tisty_core::Paths;
 use tisty_core::api::documents::beside::written_as_code;
 use tisty_core::api::documents::docs;

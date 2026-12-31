@@ -1,5 +1,4 @@
 use crate::mcp::kept::sectioned::heading_level;
-pub(in crate::mcp) use crate::mcp::kept::sectioned::takes_the_heading_s_place;
 use tisty_core::api::documents::docs;
 
 /// Added under a heading means at the end of what that heading holds, not just below its line.
