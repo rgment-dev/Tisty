@@ -1,15 +1,11 @@
-import { useId, useState } from "react";
-import { type ClashShown, type ClashSide, clashShown } from "../api/clashes";
+import type { ClashShown, ClashSide } from "../api/clashes";
 import { fill, t, type Word } from "../locales";
 import type { ReviewLeaning } from "../plugins/next/types";
-import { saidPlainly } from "../refusal";
 import { Trouble } from "./AskingParts";
-import ComparedLines from "./ComparedLines";
 import Modal from "./Modal";
-import { WholeWords } from "./ReviewWindow";
 import { mild, strong } from "./Rows";
-import { MILD } from "./Tidied";
 import { plainToSee } from "./unseen";
+import WholeSeen, { SeenSoFar, useWhole } from "./WholeSeen";
 
 interface Props {
   readonly shown: ClashShown;
@@ -38,25 +34,9 @@ const keptOf = (shown: ClashShown, keep: ClashSide) => (keep === "doc" ? shown.d
 
 /** Both versions, whole, and which of them stays. */
 export default function ClashWindow(props: Props) {
-  const { shown: first, leaning, ready, busy, trouble, onKeep, onClose } = props;
-  const veil = useId();
-  const why = useId();
-  const [shown, setShown] = useState(first);
-  const [looking, setLooking] = useState(false);
-  const [unread, setUnread] = useState<string>();
-  const [read, setRead] = useState<ClashShown["looked"]>();
-  const { looked, veiled } = shown;
-  const bare = () => {
-    setLooking(true);
-    setUnread(undefined);
-    clashShown(shown.review, true)
-      .then(setShown)
-      .catch((problem) => setUnread(saidPlainly(problem)))
-      .finally(() => setLooking(false));
-  };
-  // Words under a veil, or not read to the end, could be anything.
-  const unseen = looked.long !== null && read !== looked;
-  const waits = !ready || looking || veiled || unseen;
+  const { leaning, ready, busy, trouble, onKeep, onClose } = props;
+  const whole = useWhole(props.shown);
+  const { shown, unread, waits } = whole;
   const shut = SIDES.filter(({ keep }) => !keptOf(shown, keep).may);
   const foot = (
     <>
@@ -66,11 +46,7 @@ export default function ClashWindow(props: Props) {
         </div>
       )}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {looked.long && (
-          <span id={why} role="status" className="mr-auto text-[11.5px] text-faint">
-            {t(unseen ? "clashLongUnseen" : "clashLongSeen")}
-          </span>
-        )}
+        <SeenSoFar whole={whole} seen="clashLongSeen" unseen="clashLongUnseen" />
         <button type="button" className={mild} disabled={busy} onClick={onClose}>
           {t("agentHookNotNow")}
         </button>
@@ -79,8 +55,8 @@ export default function ClashWindow(props: Props) {
             key={keep}
             type="button"
             className={leaning === leans ? strong : mild}
-            disabled={waits}
-            aria-describedby={veiled ? veil : looked.long ? why : undefined}
+            disabled={!ready || waits}
+            aria-describedby={whole.tells}
             onClick={() => onKeep(shown, keep)}
           >
             {t(word)}
@@ -114,34 +90,12 @@ export default function ClashWindow(props: Props) {
             {said}
           </p>
         ))}
-        {looked.long && (
-          <WholeWords
-            looked={looked}
-            long={looked.long}
-            why={why}
-            heads={["clashDoc", "clashOutside"]}
-            onSeen={setRead}
-          />
-        )}
-        {looked.onlyEndings && <p className="mt-3 text-soft">{t("pluginWriteEndings")}</p>}
-        {!looked.long && !looked.onlyEndings && (
-          <ComparedLines
-            lines={looked.lines}
-            gone={t("clashDoc")}
-            came={t("clashOutside")}
-            tall
-            jumps
-          />
-        )}
-        {looked.endings && <p className="mt-2 text-[11.5px] text-faint">{t("reviewEndingsToo")}</p>}
-        {veiled && (
-          <p id={veil} className="mt-2 flex flex-wrap items-center gap-2 text-[11.5px] text-soft">
-            {t("clashVeiled")}
-            <button type="button" className={MILD} disabled={busy || looking} onClick={bare}>
-              {t("linesUnveil")}
-            </button>
-          </p>
-        )}
+        <WholeSeen
+          whole={whole}
+          heads={["clashDoc", "clashOutside"]}
+          veiled="clashVeiled"
+          busy={busy}
+        />
         <p className="mt-2 text-[11.5px] text-faint">{fill("clashKept", plainToSee(shown.by))}</p>
       </div>
     </Modal>

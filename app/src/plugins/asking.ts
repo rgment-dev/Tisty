@@ -7,7 +7,7 @@ import type {
   HookTools,
   Lacks,
 } from "tisty-api";
-import type { ClashShown } from "../api/clashes";
+import type { WaitingShown } from "../api/clashes";
 import type { AgentChange, Drafted, DraftWhom, Line } from "../api/linkedFiles";
 import type { SiteLooked } from "../api/pluginGivenSites";
 import type { MirrorsShown } from "../api/pluginMirrors";
@@ -226,11 +226,11 @@ export interface DraftAsked {
   settle(whom: DraftWhom | null): Promise<void>;
 }
 
-/** A file and its document that say something else, for the person to keep one. */
+/** What a mirror keeps waiting: which of two stays, or a yes. */
 export interface ClashAsked {
   readonly kind: "clash";
   readonly plugin: string;
-  readonly clash: ClashShown;
+  readonly clash: WaitingShown;
   readonly leaning: ReviewLeaning | null;
 }
 

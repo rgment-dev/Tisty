@@ -110,6 +110,25 @@ impl Looked {
     pub(crate) fn veiled(&self) -> bool {
         self.veiled
     }
+
+    pub(crate) fn is_long(&self) -> bool {
+        self.long.is_some()
+    }
+
+    /// With all of a text where nothing in it changes.
+    pub(crate) fn whole(self, text: &str, bared: bool) -> Self {
+        let all = looked("", text, bared);
+        let stays = |line: Line| Line {
+            side: "same",
+            ..line
+        };
+        Self {
+            lines: all.lines.into_iter().map(stays).collect(),
+            long: all.long,
+            veiled: all.veiled,
+            ..self
+        }
+    }
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -310,6 +329,22 @@ fn seen(text: &str, bared: bool) -> String {
         true => plain,
         false => veiled_text(&plain),
     }
+}
+
+/// The lines of a text as they are shown when it is compared with another.
+pub(crate) fn lines_seen(text: &str, with: &str, bared: bool) -> Vec<String> {
+    let plain = |text: &str| String::from_utf8_lossy(&plain_to_see(text.as_bytes())).into_owned();
+    let (plain, with) = (plain(text), plain(with));
+    let veils = match bared {
+        true => Default::default(),
+        false => {
+            let mut veils = veils_in(&with);
+            veils.extend(veils_in(&plain));
+            veils
+        }
+    };
+    let line = |one: &str| veils.get(one).cloned().unwrap_or_else(|| one.to_owned());
+    plain.split('\n').map(line).collect()
 }
 
 fn gone() -> Refusal {

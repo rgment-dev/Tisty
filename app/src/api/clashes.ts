@@ -30,16 +30,55 @@ export interface ClashShown {
   readonly outside: Kept;
 }
 
+/** Lines another program would run as it reads them. */
+export interface YesRun {
+  readonly kind: "header" | "block" | "line";
+  /** The first of them, counted from one. */
+  readonly at: number;
+  readonly lines: readonly string[];
+}
+
+/** What a mirror keeps waiting for a yes: one question for every file of a document that would say the same. */
+export interface YesShown {
+  readonly review: string;
+  readonly by: string;
+  readonly title: string;
+  readonly asks: "out" | "in";
+  readonly files: readonly { readonly place: string; readonly file: string }[];
+  readonly whys: readonly ("others" | "elsewhere" | "first" | "runs" | "file" | "asks")[];
+  readonly runs: readonly YesRun[];
+  /** Which of the lines compared a program would run. */
+  readonly marks: readonly number[];
+  /** The print of all that is shown, which the yes hands back. */
+  readonly print: string;
+  readonly looked: ReviewLeaves["looked"];
+  readonly veiled: boolean;
+  readonly new: boolean;
+  /** The file says so already. */
+  readonly same: boolean;
+  readonly yes: Kept;
+  /** Once let out, what the person changes in it later goes with no more asking. */
+  readonly after: boolean;
+}
+
+export type WaitingShown = ClashShown | YesShown;
+
+export const asksYes = (shown: WaitingShown): shown is YesShown => "asks" in shown;
+
 export interface ClashTold {
   readonly review: string;
   readonly by: string;
   readonly file: string;
+  readonly asks: "choose" | YesShown["asks"];
 }
 
-export const clashShown = (review: string, bared = false): Promise<ClashShown> =>
+export const clashShown = (review: string, bared = false): Promise<WaitingShown> =>
   invoke("clash_shown", { review, bared });
 
 export const clashSettle = ({ review, here, there }: ClashShown, keep: ClashSide): Promise<void> =>
   invoke("clash_settle", { review, keep, seen: { here, there } });
+
+export const waitingLet = ({ review, print }: YesShown): Promise<void> =>
+  invoke("waiting_let", { review, print });
 
 export const clashesTold = (doc: string): Promise<ClashTold[]> => invoke("clashes_told", { doc });

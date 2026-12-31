@@ -1,13 +1,13 @@
 //! What a document and its file say when neither goes over the other: the person sees both and chooses. Nothing of it is
 //! kept but their answer, which says yes to those very words alone.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tisty_core::api::syncing::mirror::{
-    Act, Answer as Told, Book, Due, Foreseen, Side, Sides, Thing, Why, foresee, sides, unsigned,
-    would,
+    Act, Answer as Told, Book, Due, Foreseen, Piece, Side, Sides, Spot, Thing, Why, foresee, sides,
+    unsigned, would,
 };
 use tisty_core::model::DocId;
 use tisty_plugin::calls::reviews::ReviewsOpen;
@@ -17,6 +17,7 @@ use tisty_plugin::watching::MIRROR;
 
 use super::here::{Ground, named};
 use super::list::{self, Looked};
+use super::yeses::YesShown;
 use crate::answers::agent_changes::veiled_text;
 use crate::plugin_capture::only;
 use crate::plugin_mirroring::takes_in;
@@ -37,9 +38,12 @@ pub fn waits(seen: &Foreseen) -> bool {
 }
 
 /// What names it, the same while it waits. The id of a document inside Tisty is told to no plugin, so none makes it up.
-pub fn name(from: &str, doc: &str, at: &Path) -> String {
-    let at = at.to_string_lossy();
-    let said = [from, doc, &at].join("\n");
+pub fn name(from: &str, seen: &Foreseen) -> String {
+    let at = seen.at.to_string_lossy();
+    let mut said = [from, &seen.doc, &at].join("\n");
+    if let Some(part) = &seen.part {
+        said.push_str(&format!("\n{part:?}"));
+    }
     format!(
         "{NAMED}{}",
         &tisty_plugin::package::sha256(said.as_bytes())[..32]
@@ -66,8 +70,8 @@ impl From<Keep> for Side {
 /// Whether a side can be kept, and why not where it is not that the mirror goes only the other way.
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct Kept {
-    may: bool,
-    why: Option<String>,
+    pub(super) may: bool,
+    pub(super) why: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -98,9 +102,30 @@ pub struct ClashShown {
 /// One that waits in a document, for the notice that tells it there.
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct ClashTold {
-    review: String,
-    by: String,
-    file: String,
+    pub(super) review: String,
+    pub(super) by: String,
+    pub(super) file: String,
+    /// What the person is asked there.
+    pub(super) asks: Asks,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Asks {
+    /// To keep one of two that say something else.
+    Choose,
+    /// To let the document go out.
+    Out,
+    /// To bring in what the file says.
+    In,
+}
+
+/// What the window shows of one that waits: the two sides, or what a yes would do.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub enum Shown {
+    Clash(Box<ClashShown>),
+    Yes(Box<YesShown>),
 }
 
 /// The words the person had in front, each by its print: the window sends none back.
@@ -111,25 +136,45 @@ pub struct Seen {
 }
 
 /// What to write down of a choice.
-struct Chosen {
-    at: PathBuf,
-    told: Told,
+pub(super) struct Chosen {
+    pub(super) told: Vec<(Spotted, Told)>,
     /// The plugin whose mirror it is, when it knew that there was something to choose.
-    tells: Option<String>,
+    pub(super) tells: Option<String>,
+}
+
+/// A file, or the piece of it, that an answer is for.
+pub(super) struct Spotted {
+    pub(super) at: PathBuf,
+    pub(super) part: Option<Piece>,
+    pub(super) doc: String,
+}
+
+impl Spotted {
+    pub(super) fn of(seen: &Foreseen) -> Self {
+        Self {
+            at: seen.at.clone(),
+            part: seen.part.clone(),
+            doc: seen.doc.clone(),
+        }
+    }
+
+    pub(super) fn spot(&self) -> Spot<'_> {
+        Spot::of(&self.at, self.part.as_ref(), &self.doc)
+    }
 }
 
 /// All that every mirror would do now, looked at once.
-struct Table<'a> {
-    looked: &'a Looked,
-    ground: &'a Ground<'a>,
-    book: &'a Book,
+pub(super) struct Table<'a> {
+    pub(super) looked: &'a Looked,
+    pub(super) ground: &'a Ground<'a>,
+    pub(super) book: &'a Book,
     records: &'a [Installed],
-    things: Vec<Thing<'a>>,
-    seen: Vec<Foreseen>,
+    pub(super) things: Vec<Thing<'a>>,
+    pub(super) seen: Vec<Foreseen>,
 }
 
 impl<'a> Table<'a> {
-    fn of(
+    pub(super) fn of(
         (looked, ground, book): (&'a Looked, &'a Ground<'a>, &'a Book),
         records: &'a [Installed],
         due: &'a [Due],
@@ -151,7 +196,7 @@ impl<'a> Table<'a> {
     fn waiting(&self) -> impl Iterator<Item = (usize, &Foreseen, String)> {
         let all = self.seen.iter().enumerate();
         all.filter(|(_, seen)| waits(seen)).map(|(nth, seen)| {
-            let name = name(self.things[nth].from, &seen.doc, &seen.at);
+            let name = name(self.things[nth].from, seen);
             (nth, seen, name)
         })
     }
@@ -163,7 +208,7 @@ impl<'a> Table<'a> {
             .ok_or_else(|| Refusal::of("clashGone"))
     }
 
-    fn by(&self, nth: usize) -> String {
+    pub(super) fn by(&self, nth: usize) -> String {
         let id = unsigned(self.things[nth].from).map(|(by, _, _)| by);
         let record = (self.records.iter())
             .find(|one| id.as_ref() == Some(&crate::plugin_synced::whose(one)));
@@ -174,7 +219,7 @@ impl<'a> Table<'a> {
     }
 
     /// The folder as the person calls it, and the file in it.
-    fn place(&self, nth: usize) -> (String, String) {
+    pub(super) fn place(&self, nth: usize) -> (String, String) {
         let one = &self.things[nth];
         let called = unsigned(one.from).and_then(|(by, _, place)| self.ground.called(&by, place));
         let (title, root) = called.unwrap_or_default();
@@ -197,7 +242,7 @@ impl<'a> Table<'a> {
         let home = self.looked.home();
         let told = match would(&home, self.book, &self.things, (nth, seen), keep.into()) {
             Act::Bring => self
-                .takes_in(one, both)
+                .takes_in(one, both.brings.as_deref())
                 .map_or_else(Act::Wait, |()| Act::Bring),
             told => told,
         };
@@ -208,15 +253,15 @@ impl<'a> Table<'a> {
         }
     }
 
-    fn says(&self, act: Act) -> String {
+    pub(super) fn says(&self, act: Act) -> String {
         list::says(self.looked.lang, list::standing_of(act))
     }
 
     /// Asked now, or the choice would be of something the round never does.
-    fn takes_in(&self, one: &Thing<'_>, both: &Sides) -> Result<(), Why> {
+    pub(super) fn takes_in(&self, one: &Thing<'_>, brings: Option<&str>) -> Result<(), Why> {
         let kept = one.doc.parse::<DocId>().ok();
         let kept = kept.and_then(|id| self.looked.state.docs.get(&id));
-        let (kept, will) = kept.zip(both.brings.as_deref()).ok_or(Why::Unfit)?;
+        let (kept, will) = kept.zip(brings).ok_or(Why::Unfit)?;
         let (paths, state) = (&self.looked.paths, &self.looked.state);
         takes_in(paths, state, kept, (one.words, will))
     }
@@ -244,13 +289,10 @@ impl<'a> Table<'a> {
         let said = |words: &[u8]| String::from_utf8_lossy(words).into_owned();
         let looked = compared(&said(&both.here), &said(&both.there), bared);
         let (place, file) = self.place(nth);
-        let title = (self.looked.state.docs.values())
-            .find(|one| one.id.to_string() == seen.doc)
-            .and_then(|one| one.title.clone());
         Ok(ClashShown {
             review: review.to_owned(),
             by: self.by(nth),
-            title: veiled_text(&title.unwrap_or_default()),
+            title: self.title(&seen.doc),
             place,
             file,
             why: match seen.act {
@@ -272,6 +314,22 @@ impl<'a> Table<'a> {
         })
     }
 
+    pub(super) fn title(&self, doc: &str) -> String {
+        let kept = doc.parse::<DocId>().ok();
+        let kept = kept.and_then(|id| self.looked.state.docs.get(&id));
+        veiled_text(
+            kept.and_then(|one| one.title.as_deref())
+                .unwrap_or_default(),
+        )
+    }
+
+    /// Who hears that it was decided: nobody who was not told that it waited.
+    pub(super) fn tells(&self, nth: usize) -> Option<String> {
+        let of = unsigned(self.things[nth].from);
+        let knows = of.filter(|(by, _, place)| self.ground.reads(by, place));
+        knows.map(|(by, _, _)| by.plugin)
+    }
+
     /// What to write down in the book, only while both sides still say what the person saw.
     fn answered(&self, review: &str, keep: Keep, saw: &Seen) -> Answer<Chosen> {
         let (nth, seen) = self.find(review)?;
@@ -288,32 +346,31 @@ impl<'a> Table<'a> {
             there: Some(saw.there.clone()),
             anew: false,
         };
-        let of = unsigned(self.things[nth].from);
-        let knows = of.filter(|(by, _, place)| self.ground.reads(by, place));
         Ok(Chosen {
-            at: seen.at.clone(),
-            told,
-            tells: knows.map(|(by, _, _)| by.plugin),
+            told: vec![(Spotted::of(seen), told)],
+            tells: self.tells(nth),
         })
     }
 
-    fn told(&self, doc: &str) -> Vec<ClashTold> {
+    pub(super) fn told(&self, doc: &str) -> Vec<ClashTold> {
         let docs = &self.looked.state.docs;
-        let id = docs.values().find(|one| one.file == doc);
-        let id = id.map(|one| one.id.to_string());
-        self.waiting()
-            .filter(|(_, seen, _)| Some(&seen.doc) == id.as_ref())
-            .map(|(nth, _, review)| ClashTold {
-                review,
-                by: self.by(nth),
-                file: self.place(nth).1,
-            })
-            .collect()
+        let Some(id) = docs.values().find(|one| one.file == doc) else {
+            return Vec::new();
+        };
+        let id = id.id.to_string();
+        let torn = self.waiting().filter(|(_, seen, _)| seen.doc == id);
+        let torn = torn.map(|(nth, _, review)| ClashTold {
+            review,
+            by: self.by(nth),
+            file: self.place(nth).1,
+            asks: Asks::Choose,
+        });
+        torn.chain(self.yeses(&id)).collect()
     }
 }
 
 /// `wanted` are all the plugins the person wants on, whoever's the mirror is.
-fn on_table<T>(
+pub(super) fn on_table<T>(
     session: &Mutex<Session>,
     wanted: impl FnOnce(&Looked) -> Vec<Installed>,
     look: impl FnOnce(&Table<'_>) -> Answer<T>,
@@ -359,10 +416,17 @@ pub fn clash_shown(
     session: tauri::State<'_, Mutex<Session>>,
     review: String,
     bared: bool,
-) -> Answer<ClashShown> {
+) -> Answer<Shown> {
     only(&window, "main")?;
     on_table(&session, Looked::wanted, |table| {
-        table.shown(&review, bared)
+        match table.asks(&review) {
+            true => table
+                .yes_shown(&review, bared)
+                .map(|one| Shown::Yes(Box::new(one))),
+            false => table
+                .shown(&review, bared)
+                .map(|one| Shown::Clash(Box::new(one))),
+        }
     })
 }
 
@@ -377,12 +441,15 @@ pub fn clash_settle(
     use tauri::Manager;
     only(&window, "main")?;
     let tells = settled(&session, Looked::wanted, (&review, keep, &seen))?;
-    let app = window.app_handle();
+    heard(window.app_handle(), tells);
+    Ok(())
+}
+
+pub(super) fn heard(app: &tauri::AppHandle, tells: Option<String>) {
     if let Some(plugin) = tells {
         live::moved(app, MIRROR, Some(&plugin));
     }
     crate::plugin_mirroring::noted(app);
-    Ok(())
 }
 
 /// Written down alone: the next round looks at both again and does it.
@@ -392,11 +459,18 @@ fn settled(
     (review, keep, saw): (&str, Keep, &Seen),
 ) -> Answer<Option<String>> {
     let chosen = on_table(session, wanted, |table| table.answered(review, keep, saw))?;
+    written(session, chosen)
+}
+
+/// All of it or none: what one yes lets go is of one document.
+pub(super) fn written(session: &Mutex<Session>, chosen: Chosen) -> Answer<Option<String>> {
     let looked = Looked::of(session);
     let failed = || Refusal::of("clashUnread");
     let machine = looked.machine().ok_or_else(failed)?;
     Book::change(&looked.home(), machine, |book| {
-        book.answer(&chosen.at, chosen.told);
+        for (one, told) in chosen.told {
+            book.answer(one.spot(), told);
+        }
     })
     .map_err(|_| failed())?;
     Ok(chosen.tells)

@@ -1,17 +1,11 @@
 import { type CSSProperties, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import {
-  type ClashShown,
-  type ClashTold,
-  clashesTold,
-  clashSettle,
-  clashShown,
-} from "../api/clashes";
+import { type ClashTold, clashesTold, clashShown, type WaitingShown } from "../api/clashes";
 import { onTold } from "../api/events";
-import { fill, perCount, t } from "../locales";
+import { fill, perCount, t, type Word } from "../locales";
 import { DOORS } from "../plugins/served";
 import { saidPlainly } from "../refusal";
-import ClashWindow from "./ClashWindow";
+import MirrorDecision from "./MirrorDecision";
 import { BAR } from "./SaveBars";
 import { useSettled } from "./settled";
 import { plainToSee } from "./unseen";
@@ -52,35 +46,30 @@ function Opened({
   shown,
   onDone,
   onClose,
-}: Readonly<{ shown: ClashShown; onDone: () => void; onClose: () => void }>) {
-  const settled = useSettled();
-  const [busy, setBusy] = useState(false);
-  const [trouble, setTrouble] = useState<string>();
+}: Readonly<{ shown: WaitingShown; onDone: () => void; onClose: () => void }>) {
+  const ready = useSettled();
   return createPortal(
-    <ClashWindow
-      shown={shown}
-      leaning={null}
-      ready={settled && !busy}
-      busy={busy}
-      trouble={trouble}
-      onClose={onClose}
-      onKeep={(seen, keep) => {
-        setBusy(true);
-        setTrouble(undefined);
-        clashSettle(seen, keep)
-          .then(onDone)
-          .catch((problem) => setTrouble(saidPlainly(problem)))
-          .finally(() => setBusy(false));
-      }}
-    />,
+    <MirrorDecision shown={shown} leaning={null} ready={ready} onDone={onDone} onClose={onClose} />,
     document.body,
   );
 }
 
-/** A file kept the same as this document says something else, and the person chooses. */
+const TOLD: Record<ClashTold["asks"], Word> = {
+  choose: "clashTold",
+  out: "yesTold",
+  in: "yesToldIn",
+};
+
+const saidOf = (told: readonly ClashTold[], first: ClashTold): string => {
+  if (told.length === 1) return fill(TOLD[first.asks], plainToSee(first.file));
+  const torn = told.every((one) => one.asks === "choose");
+  return perCount(torn ? "clashesTold" : "yesesTold", told.length);
+};
+
+/** What the mirrors of this document wait for: which of two stays, or a yes. */
 export default function ClashNotice({ doc, style, onSettle, onError }: Props) {
   const { told, again } = useTold(doc);
-  const [open, setOpen] = useState<ClashShown | null>(null);
+  const [open, setOpen] = useState<WaitingShown | null>(null);
   const [first] = told;
   if (!first && !open) return null;
   const see = (one: ClashTold) =>
@@ -96,13 +85,9 @@ export default function ClashNotice({ doc, style, onSettle, onError }: Props) {
       {first && (
         <div role="status" onMouseDown={keepsWords} style={style} className={BAR}>
           <WaitingRow
-            said={
-              told.length > 1
-                ? perCount("clashesTold", told.length)
-                : fill("clashTold", plainToSee(first.file))
-            }
+            said={saidOf(told, first)}
             short
-            see={t("clashSee")}
+            see={t(first.asks === "choose" ? "clashSee" : "pluginWroteSee")}
             onSee={() => see(first)}
           />
         </div>

@@ -11,6 +11,8 @@ interface Props {
   readonly tall?: boolean | "whole";
   // Opens at the first line that changes, however far down it is.
   readonly jumps?: boolean;
+  /** Those that stand out from the rest, by their place. */
+  readonly marks?: readonly number[];
   /** A mark under the last line, for who has to tell it was reached. */
   readonly end?: RefObject<HTMLSpanElement | null>;
 }
@@ -18,7 +20,7 @@ interface Props {
 const MARK = { same: " ", tisty: "−", file: "+" } as const;
 const TONE = { same: "text-soft", tisty: "text-hue-red", file: "text-hue-green" } as const;
 
-export default function ComparedLines({ lines, gone, came, tall, jumps, end }: Props) {
+export default function ComparedLines({ lines, gone, came, tall, jumps, marks, end }: Props) {
   const box = useRef<HTMLPreElement>(null);
   const first = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -43,7 +45,7 @@ export default function ComparedLines({ lines, gone, came, tall, jumps, end }: P
             // biome-ignore lint/suspicious/noArrayIndexKey: a compared line is told once and never moves
             key={`${n}-${line.side}`}
             ref={n === firstMoved ? first : undefined}
-            className={`block ${TONE[line.side]}`}
+            className={`block ${TONE[line.side]} ${marks?.includes(n) ? "bg-hue-amber/15" : ""}`}
           >
             {MARK[line.side]} {line.text}
           </span>

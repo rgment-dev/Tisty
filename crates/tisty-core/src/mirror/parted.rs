@@ -2,6 +2,7 @@
 //! away the file whole: a way that means to has to come by `round`, which sends a piece here first.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 use std::path::Path;
 
 use super::book::{Bare, Begun, Parted, one_name, text_of};
@@ -213,7 +214,52 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<J
     })
 }
 
+/// A file as it is and as it would be with the piece in it.
+pub(super) struct Whole {
+    pub was: Option<String>,
+    pub will: String,
+    /// The lines a program would run that it does not run now.
+    pub runs: Vec<Range<usize>>,
+    /// The prints `foresee` gives of the piece.
+    pub here: String,
+    pub there: Option<String>,
+}
+
+/// For the person to see it before they say yes to it, with nothing written.
+pub(super) fn whole(
+    book: &Book,
+    one: &Thing,
+    piece: &Piece,
+    now: Option<Vec<u8>>,
+) -> Option<Whole> {
+    let look = seen(book, one, piece, now).ok()?;
+    let left = book.row(one.spot()).and_then(left_of);
+    let found = (look.piece)
+        .find(&one.at, &look.text, left, &look.words)
+        .ok()?;
+    let will = once_said(one, &look, left)?;
+    let runs = match look.runs {
+        Ok(true) => pieces::new_in(&one.at, &look.text, &will),
+        _ => Vec::new(),
+    };
+    Some(Whole {
+        was: look.file.is_some().then_some(look.text),
+        will,
+        runs,
+        here: look.yes,
+        there: found.said.map(|one| printed(one.as_bytes())),
+    })
+}
+
 fn has_run(one: &Thing, look: &Look<'_>, left: Option<&Left>) -> Result<bool, Why> {
+    match once_said(one, look, left) {
+        Some(text) => new_runs(&one.at, &look.text, &text),
+        // Whatever stops it from being put is told by who judges it.
+        None => Ok(false),
+    }
+}
+
+fn once_said(one: &Thing, look: &Look<'_>, left: Option<&Left>) -> Option<String> {
     // As a yes over what somebody made of it, or took away, would put it.
     let over = || {
         let found = (look.piece).find(&one.at, &look.text, left, &look.words);
@@ -223,11 +269,8 @@ fn has_run(one: &Thing, look: &Look<'_>, left: Option<&Left>) -> Result<bool, Wh
         });
         put(one, look, left.as_ref()).ok()
     };
-    match put(one, look, left).ok().or_else(over) {
-        Some((text, _)) => new_runs(&one.at, &look.text, &text),
-        // Whatever stops it from being put is told by who judges it.
-        None => Ok(false),
-    }
+    let put = put(one, look, left).ok().or_else(over);
+    put.map(|(text, _)| text)
 }
 
 fn new_runs(file: &Path, was: &str, now: &str) -> Result<bool, Why> {

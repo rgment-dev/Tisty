@@ -32,7 +32,7 @@ let refusal: string | undefined;
 
 beforeEach(() => {
   served.doors["mirror.set"] = {};
-  told = [{ review: "o-1", by: "Agents", file: "all/style.md" }];
+  told = [{ review: "o-1", by: "Agents", file: "all/style.md", asks: "choose" }];
   next = clash();
   refusal = undefined;
   tauri.invoke.mockReset().mockImplementation(async (command: string) => {
@@ -179,7 +179,7 @@ describe("the notice in the document", () => {
   });
 
   it("counts them when they are several, and asks nothing where no mirror is served", async () => {
-    told = [...told, { review: "o-2", by: "Agents", file: "other.md" }];
+    told = [...told, { review: "o-2", by: "Agents", file: "other.md", asks: "choose" }];
     notice();
     expect(await screen.findByText(perCount("clashesTold", 2))).toBeTruthy();
     cleanup();

@@ -7,7 +7,9 @@ use std::sync::{Arc, Mutex};
 use serde_json::json;
 use tisty_core::State;
 use tisty_core::api::syncing::linked::path_key;
-use tisty_core::api::syncing::mirror::{Act, Book, Foreseen, Laid, Pause, Ways, Why, foresee};
+use tisty_core::api::syncing::mirror::{
+    self, Act, Book, Foreseen, Laid, Pause, Ways, Why, foresee,
+};
 use tisty_core::api::syncing::mirror::{Thing as Kept, named as mirror_of, unsigned};
 use tisty_core::event::{DeviceId, Whose};
 use tisty_core::model::{DocId, FolderId};
@@ -197,7 +199,7 @@ struct End {
     stands: Stands,
     /// The ways that stand still while the other goes.
     short: Ways,
-    /// What names it to the person, when both sides wait for them to choose.
+    /// What names it to the person, when it waits for them to choose or to say yes.
     clash: Option<String>,
 }
 
@@ -351,8 +353,8 @@ fn gathered(
             true => stands(seen.act),
             false => unseen(due.thing().paused, Some(&seen.at), &seen.doc),
         };
-        let clash = reads(due.from()) && clashes::waits(seen);
-        let clash = clash.then(|| clashes::name(due.from(), &seen.doc, &seen.at));
+        let asks = clashes::waits(seen) || mirror::waits(seen);
+        let clash = (reads(due.from()) && asks).then(|| clashes::name(due.from(), seen));
         let of = (due.from(), Some(seen.doc.as_str()), Some(seen.at.as_path()));
         put(of, told, due.short(), clash);
     }

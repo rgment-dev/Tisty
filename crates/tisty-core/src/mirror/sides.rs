@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use super::round::{agreed, foresee, looked};
+use super::waiting::found_late;
 use super::{Act, Answer, Book, Foreseen, Side, Thing, Why};
 use crate::linked::printed;
 use crate::pieces;
@@ -47,19 +48,40 @@ pub fn would(
     (nth, seen): (usize, &Foreseen),
     keep: Side,
 ) -> Act {
-    let Some((one, here)) = things.get(nth).zip(seen.here.clone()) else {
-        return Act::Wait(Why::Unread);
-    };
+    let told = would_all(home, book, things, &[(nth, seen, keep)]);
+    told.first().copied().unwrap_or(Act::Wait(Why::Unread))
+}
+
+/// The same of several at once, each with its own answer.
+pub fn would_all(
+    home: &Path,
+    book: &Book,
+    things: &[Thing],
+    said: &[(usize, &Foreseen, Side)],
+) -> Vec<Act> {
     let mut then = book.clone();
-    let answer = Answer {
-        keep,
-        here,
-        there: seen.there.clone(),
-        anew: false,
-    };
-    then.answer(one.spot(), answer);
+    for (nth, seen, keep) in said {
+        if let Some((one, here)) = things.get(*nth).zip(seen.here.clone()) {
+            let answer = Answer {
+                keep: *keep,
+                here,
+                there: seen.there.clone(),
+                anew: false,
+            };
+            then.answer(one.spot(), answer);
+        }
+    }
     let told = foresee(home, &then, things);
-    told.get(nth).map_or(Act::Wait(Why::Unread), |one| one.act)
+    let act = |(nth, seen, _): &(usize, &Foreseen, Side)| {
+        let (one, told) = things.get(*nth).zip(told.get(*nth))?;
+        seen.here.as_ref()?;
+        match told.act {
+            Act::Write => found_late(book, one).map(Act::Wait).or(Some(Act::Write)),
+            act => Some(act),
+        }
+    };
+    let unread = Act::Wait(Why::Unread);
+    said.iter().map(|one| act(one).unwrap_or(unread)).collect()
 }
 
 #[cfg(test)]

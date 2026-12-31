@@ -24,6 +24,7 @@ pub mod here;
 mod list;
 pub mod pausing;
 pub mod setting;
+pub mod yeses;
 
 pub(crate) use asked::needs;
 

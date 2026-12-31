@@ -115,7 +115,9 @@ fn the_person_is_shown_both_and_what_they_keep_is_done_by_the_next_round() {
     let review = bed.review();
     let chosen = bed.chooses(&review, Keep::Doc, &saw(&shown)).unwrap();
     assert_eq!(chosen.tells.as_deref(), Some("one.example"));
-    bed.room.book.answer(&chosen.at, chosen.told);
+    for (one, told) in chosen.told {
+        bed.room.book.answer(one.spot(), told);
+    }
     assert_eq!(bed.says(), "# Trip\n\ntheirs\n", "saying it writes nothing");
     let record = bed.record.clone();
     bed.room.rounds(&record);
@@ -175,7 +177,16 @@ fn what_it_tells_the_plugin_says_nothing_of_the_words_and_is_not_made_up() {
     }
     let shown = bed.shown();
     assert!(!said.contains(&shown.here) && !said.contains(&shown.there));
-    let guessed = name("one.example/notes/notes", &bed.doc, &bed.at);
+    let guessed = bed.on(|table| {
+        let doc = bed.doc.clone();
+        name(
+            "one.example/notes/notes",
+            &Foreseen {
+                doc,
+                ..table.seen[0].clone()
+            },
+        )
+    });
     assert_ne!(bed.review(), guessed);
 }
 
