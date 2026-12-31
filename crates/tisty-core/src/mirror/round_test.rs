@@ -1754,3 +1754,36 @@ fn a_file_known_by_two_names_the_disk_takes_for_one_is_let_go_of_by_both() {
         0
     );
 }
+
+/// A turn over that file was cut, and the folder it goes back to is not here.
+fn cut_over(room: &Room, name: &str) {
+    let cut = room.home.join("turn-1");
+    std::fs::create_dir_all(&cut).unwrap();
+    let step = serde_json::json!({
+        "root": room.root.join("gone"), "at": room.root.join(name), "was": null, "will": "abc",
+    });
+    let note = serde_json::json!({ "v": 1, "steps": [step] });
+    std::fs::write(cut.join("note.json"), note.to_string()).unwrap();
+}
+
+#[test]
+fn a_file_halfway_is_named_and_left_as_it_is_while_the_others_go() {
+    let mut room = room(OUT);
+    room.doc("a.md", "first a");
+    room.doc("b.md", "first b");
+    assert_eq!(room.round(), [Act::Write; 2]);
+    cut_over(&room, "a.md");
+    room.doc("a.md", "second a");
+    room.doc("b.md", "second b");
+    assert_eq!(room.round(), [Act::Wait(Why::NoPlace), Act::Write]);
+    assert_eq!(room.says("a.md").as_deref(), Some("first a\n"));
+
+    // Nor does another document take it.
+    room.docs.remove("a.md");
+    room.doc("a.md+other", "second a");
+    assert_eq!(room.round(), [Act::Wait(Why::NoPlace), Act::Rest]);
+    assert_eq!(room.says("a.md").as_deref(), Some("first a\n"));
+
+    std::fs::remove_dir_all(room.home.join("turn-1")).unwrap();
+    assert_ne!(room.round()[0], Act::Wait(Why::NoPlace));
+}

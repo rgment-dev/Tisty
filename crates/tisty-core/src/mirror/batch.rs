@@ -5,13 +5,14 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use tisty_platform::FolderMark;
 
 use super::Book;
 use crate::linked::{
     Fault, emptied_up, escapes, on_disk, path_key, printed, remove, said_from, write_from,
     write_over,
 };
-use crate::paths::told_apart;
+use crate::paths::folder_mark;
 
 const NOTED: u32 = 1;
 const TURN: &str = "turn-";
@@ -60,16 +61,26 @@ struct Was {
     /// What told that folder apart; `None` when the system cannot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     mark: Option<String>,
+    /// When it was made; `None` when its disk does not say, or in a note of an earlier Tisty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    born: Option<u64>,
 }
 
 impl Was {
+    fn told(&self) -> Option<FolderMark> {
+        Some(FolderMark {
+            mark: self.mark.clone()?,
+            born: self.born,
+        })
+    }
+
     fn folder(&self) -> &Path {
         self.disk.as_deref().unwrap_or(&self.root)
     }
 }
 
-/// What tells a folder apart, as `volume:index`.
-type Marks = fn(&Path) -> Option<String>;
+/// What a folder is known by, or `None` when the system cannot tell.
+type Marks = fn(&Path) -> Option<FolderMark>;
 
 /// What became of the turns that were cut.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -101,7 +112,7 @@ pub(super) fn land_while(
     steps: &[Step],
     lets: &dyn Fn(usize) -> Result<(), Fault>,
 ) -> Result<(), Stopped> {
-    land_by(home, steps, lets, told_apart)
+    land_by(home, steps, lets, folder_mark)
 }
 
 fn land_by(
@@ -276,8 +287,10 @@ impl Turn {
                 }
             }
             let disk = begins(&step.root, &step.at, marks);
+            let known = marks(&disk);
             all.push(Was {
-                mark: marks(&disk),
+                born: known.as_ref().and_then(|one| one.born),
+                mark: known.map(|one| one.mark),
                 disk: Some(disk).filter(|disk| *disk != step.root),
                 root: step.root.clone(),
                 at: step.at.clone(),
@@ -337,7 +350,7 @@ impl Turn {
 
     /// Whether the folder of a step is the one it was when the turn began, or `None` when the system cannot tell.
     fn same(&self, one: &Was) -> Option<bool> {
-        Some(*one.mark.as_ref()? == (self.marks)(one.folder())?)
+        Some(one.told()?.is(&(self.marks)(one.folder())?))
     }
 
     fn stands(&self, n: usize) -> Result<(), Fault> {
@@ -415,7 +428,7 @@ impl Turn {
 
 /// The folder where the disk `at` is on begins, or `root` when that one is on it too.
 fn begins(root: &Path, at: &Path, marks: Marks) -> PathBuf {
-    let volume = |one: &Path| marks(one).and_then(|mark| Some(mark.split_once(':')?.0.to_owned()));
+    let volume = |one: &Path| marks(one).map(|mark| mark.volume().to_owned());
     let inside = at.ancestors().skip(1).take_while(|up| up.starts_with(root));
     let mut there = inside.skip_while(|up| !up.is_dir());
     let Some(mut folder) = there.next() else {
@@ -439,7 +452,7 @@ fn names_landed(folder: &Path) {
 /// and so does one whose folder cannot be told to be the same and has nothing left that was known in it. `here` is this
 /// computer, as the book names it.
 pub fn mended(home: &Path, here: &str) -> Mended {
-    mended_by(home, here, told_apart)
+    mended_by(home, here, folder_mark)
 }
 
 fn mended_by(home: &Path, here: &str, marks: Marks) -> Mended {

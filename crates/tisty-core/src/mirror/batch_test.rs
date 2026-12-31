@@ -63,6 +63,10 @@ impl Desk {
 
 // The process goes off right before writing step `n`, or once all are written.
 fn cut_at(n: usize, home: &Path, steps: &[Step]) {
+    cut_by(n, home, steps, folder_mark);
+}
+
+fn cut_by(n: usize, home: &Path, steps: &[Step], marks: Marks) {
     fn arm(left: usize) {
         crate::cache::step_in("mirror batch", move || match left {
             0 => panic!("the light went off"),
@@ -70,7 +74,12 @@ fn cut_at(n: usize, home: &Path, steps: &[Step]) {
         });
     }
     arm(n);
-    assert!(catch_unwind(AssertUnwindSafe(|| land(home, steps))).is_err());
+    assert!(
+        catch_unwind(AssertUnwindSafe(|| {
+            land_by(home, steps, &|_| Ok(()), marks)
+        }))
+        .is_err()
+    );
 }
 
 fn before() -> [Option<String>; 3] {
@@ -350,21 +359,50 @@ fn a_file_changed_after_the_cut_is_told_again_while_the_book_cannot_forget_it() 
     assert_eq!(mended(&desk.home, HERE).left.len(), 1);
 }
 
-fn unmarked(_: &Path) -> Option<String> {
+fn unmarked(_: &Path) -> Option<FolderMark> {
     None
 }
 
-/// The same folders with other numbers for their disks, as some systems give after a restart.
-fn renumbered(at: &Path) -> Option<String> {
-    told_apart(at).map(|mark| format!("f{mark}"))
+fn born(at: &Path, born: Option<u64>) -> Option<FolderMark> {
+    folder_mark(at).map(|one| FolderMark { born, ..one })
+}
+
+fn dated(at: &Path) -> Option<FolderMark> {
+    born(at, Some(7))
+}
+
+fn undated(at: &Path) -> Option<FolderMark> {
+    born(at, None)
+}
+
+/// With other numbers for their disks, as some systems give after a restart.
+fn renumbered(one: FolderMark) -> FolderMark {
+    FolderMark {
+        mark: format!("f{}", one.mark),
+        ..one
+    }
+}
+
+fn dated_anew(at: &Path) -> Option<FolderMark> {
+    dated(at).map(renumbered)
+}
+
+fn undated_anew(at: &Path) -> Option<FolderMark> {
+    undated(at).map(renumbered)
+}
+
+/// Another folder that was given the index of one that is gone.
+fn made_later(at: &Path) -> Option<FolderMark> {
+    born(at, Some(8))
 }
 
 /// A folder with a `.disk` in it is where another disk begins.
-fn disks(at: &Path) -> Option<String> {
+fn disks(at: &Path) -> Option<FolderMark> {
     let inner = at.ancestors().any(|up| up.join(".disk").exists());
-    let mark = told_apart(at)?;
-    let (_, index) = mark.split_once(':')?;
-    Some(format!("{}:{index}", if inner { 2 } else { 1 }))
+    let one = folder_mark(at)?;
+    let (_, index) = one.mark.split_once(':')?;
+    let mark = format!("{}:{index}", if inner { 2 } else { 1 });
+    Some(FolderMark { mark, ..one })
 }
 
 /// Its disk goes, and leaves the folder it was mounted on.
@@ -393,7 +431,7 @@ fn empty(folder: &Path) -> bool {
 
 #[test]
 fn an_empty_folder_a_disk_left_during_the_call_takes_nothing_back() {
-    for marks in [told_apart as Marks, unmarked] {
+    for marks in [folder_mark as Marks, unmarked] {
         let desk = desk();
         let root = desk.root.clone();
         before_step(1, move || drop(unmounted(&root)));
@@ -411,10 +449,13 @@ fn an_empty_folder_a_disk_left_during_the_call_takes_nothing_back() {
 }
 
 /// Another mark each time it is asked, as a cloud drive may give.
-fn unsteady(at: &Path) -> Option<String> {
+fn unsteady(at: &Path) -> Option<FolderMark> {
     static ASKED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
     let n = ASKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    at.exists().then(|| format!("1:{n:x}"))
+    at.exists().then(|| FolderMark {
+        mark: format!("1:{n:x}"),
+        born: Some(7),
+    })
 }
 
 #[test]
@@ -443,7 +484,7 @@ fn a_new_file_is_never_made_in_the_empty_folder_a_disk_left() {
 
 #[test]
 fn an_empty_folder_a_disk_left_before_a_restart_takes_nothing_back() {
-    for marks in [told_apart as Marks, renumbered, unmarked] {
+    for marks in [folder_mark as Marks, dated_anew, undated_anew, unmarked] {
         let desk = desk();
         agreed(&desk, "b.md", "old b");
         desk.cut_at(3);
@@ -481,15 +522,56 @@ fn a_folder_emptied_by_the_turn_itself_has_its_files_back() {
 
 #[test]
 fn an_empty_folder_nobody_can_tell_apart_waits_until_something_known_is_in_it() {
+    // Without a date on both sides, the number of the disk still counts.
+    let pairs: [[Marks; 2]; 4] = [
+        [undated, undated_anew],
+        [undated, dated_anew],
+        [dated, undated_anew],
+        [dated, made_later],
+    ];
+    for [then, now] in pairs {
+        let desk = desk();
+        agreed(&desk, "d.md", "old d");
+        let taken = all_taken(&desk);
+        cut_by(2, &desk.home, &taken, then);
+        let told = mended_by(&desk.home, HERE, now);
+        assert_eq!(told.waits, taken.map(|one| one.at));
+        assert!(empty(&desk.root) && desk.turns() == 1);
+        std::fs::write(desk.root.join("d.md"), "old d").unwrap();
+        assert_eq!(mended_by(&desk.home, HERE, now), Mended::default());
+        assert_eq!((desk.says(), desk.turns()), (before(), 0));
+    }
+}
+
+#[test]
+fn a_folder_whose_disk_goes_by_another_number_has_all_its_files_back() {
     let desk = desk();
-    agreed(&desk, "d.md", "old d");
-    let taken = all_taken(&desk);
-    cut_at(2, &desk.home, &taken);
-    let told = mended_by(&desk.home, HERE, renumbered);
-    assert_eq!(told.waits, taken.map(|one| one.at));
+    cut_by(2, &desk.home, &all_taken(&desk), dated);
+    assert!(empty(&desk.root));
+    let away = unmounted(&desk.root);
+    let told = mended_by(&desk.home, HERE, dated_anew);
+    assert!(told.stuck.is_some(), "another folder with the same name");
     assert!(empty(&desk.root) && desk.turns() == 1);
-    std::fs::write(desk.root.join("d.md"), "old d").unwrap();
-    assert_eq!(mended_by(&desk.home, HERE, renumbered), Mended::default());
+    mounted(&away, &desk.root);
+    assert_eq!(mended_by(&desk.home, HERE, dated_anew), Mended::default());
+    assert_eq!((desk.says(), desk.turns()), (before(), 0));
+}
+
+#[test]
+fn a_turn_noted_with_no_date_goes_back_by_the_number_of_its_disk() {
+    let desk = desk();
+    cut_by(2, &desk.home, &all_taken(&desk), dated);
+    let turns = std::fs::read_dir(&desk.home).unwrap().flatten();
+    let mut turns = turns.filter(|one| one.file_name().to_string_lossy().starts_with(TURN));
+    let note = turns.next().unwrap().path().join(NOTE);
+    let mut said: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&note).unwrap()).unwrap();
+    for one in said["steps"].as_array_mut().unwrap() {
+        assert!(one.as_object_mut().unwrap().remove("born").is_some());
+    }
+    std::fs::write(&note, said.to_string()).unwrap();
+    assert!(mended_by(&desk.home, HERE, dated_anew).stuck.is_some());
+    assert_eq!(mended_by(&desk.home, HERE, dated), Mended::default());
     assert_eq!((desk.says(), desk.turns()), (before(), 0));
 }
 

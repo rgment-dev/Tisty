@@ -905,7 +905,7 @@ fn a_file_left_halfway_that_cannot_go_back_is_not_written_and_another_is() {
     room.doc("# One\n\nFirst.\n");
     room.doc("# Two\n\nFirst.\n");
     let cut = room.waits_halfway("One.md");
-    assert_eq!(room.acts(), [Act::Write]);
+    assert_eq!(room.acts(), [Act::Wait(Why::NoPlace), Act::Write]);
     assert!(room.says("One.md").is_none() && room.says("Two.md").is_some());
 
     std::fs::write(cut.join("note.json"), json!({ "v": 99 }).to_string()).unwrap();
@@ -920,7 +920,9 @@ fn a_file_left_halfway_that_says_what_its_document_does_brings_nothing_once_it_g
     room.writes("One.md", "# One\n\nSecond.\n");
     let was = Some("# One\n\nFirst.\n");
     room.cut("One.md", &room.at.join("away"), was);
-    assert_eq!(room.acts(), []);
+    assert_eq!(room.acts(), [Act::Wait(Why::NoPlace)]);
+    let said = "# One\n\nSecond.\n";
+    assert_eq!(room.says("One.md").as_deref(), Some(said));
 
     room.cut("One.md", &room.shown(), was);
     room.round();

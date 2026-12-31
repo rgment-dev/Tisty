@@ -5,7 +5,7 @@ mod outcome;
 
 pub use contracts::clouds::{CloudFolders, cloud};
 pub use contracts::facts::Facts;
-pub use contracts::file_identity::FileIdentity;
+pub use contracts::file_identity::{FileIdentity, FolderMark};
 pub use contracts::folder_notices::FolderNotices;
 pub use contracts::folders::{
     Folders, Roots, STORE_PACKAGE, STORE_PACKAGE_PREFIX, under_windows_apps,
