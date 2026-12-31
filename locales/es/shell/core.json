@@ -173,6 +173,8 @@
     "two": "Otro documento va al mismo archivo, así que Tisty no escribe ninguno de los dos.",
     "behind": "El documento ya no va a este archivo, y el archivo se quedó.",
     "changedSince": "Alguien lo cambió después, así que se queda.",
+    "leftHalfway": "Un cambio anterior quedó a medias, así que se queda.",
+    "unreadNow": "Tisty no puede leerlo ahora, así que se queda.",
     "noPlace": "Su carpeta no está ahora. Puede estar en un disco que no está conectado.",
     "emptied": "La carpeta está, pero ya no tiene ninguno de sus archivos. Tisty no los vuelve a crear.",
     "away": "El archivo está en la nube y no está descargado aquí.",

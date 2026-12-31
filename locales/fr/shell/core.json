@@ -173,6 +173,8 @@
     "two": "Un autre document va dans le même fichier, donc Tisty n'écrit aucun des deux.",
     "behind": "Le document ne va plus dans ce fichier, et le fichier est resté.",
     "changedSince": "Quelqu'un l'a changé depuis, donc il reste.",
+    "leftHalfway": "Un changement précédent est resté inachevé, donc il reste.",
+    "unreadNow": "Tisty ne peut pas le lire maintenant, donc il reste.",
     "noPlace": "Son dossier n'est pas là. Il est peut-être sur un disque non connecté.",
     "emptied": "Le dossier est là, mais il n'a plus aucun de ses fichiers. Tisty ne les recrée pas.",
     "away": "Le fichier est dans le cloud et n'est pas téléchargé ici.",

@@ -121,9 +121,9 @@ pub fn foreseen(
         let all = foresee_let_go(&looked.home(), &book, &parts, &told.roots, &lets);
         let place_of = |one: &Stood| places.get(&undoing::of_stood(one)).cloned();
         told.files = (all.into_iter())
-            .map(|one| {
-                let place = place_of(&one).unwrap_or_default();
-                (one, place)
+            .filter_map(|one| {
+                let place = place_of(&one)?;
+                Some((one, place))
             })
             .collect();
         told

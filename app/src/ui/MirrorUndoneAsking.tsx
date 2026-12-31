@@ -34,7 +34,7 @@ function File({ one }: { one: MirrorUndoneFile }) {
 /** What a plugin wants kept in step no more. Every file that would go is named, and every one that stays says why. */
 export default function MirrorUndoneAsking({ asked, question }: Asking<MirrorUndoneAsked>) {
   const answer = useAnswer(question);
-  const { whole, removes, of, docs, places, goes, pieces, some, more } = asked.shown;
+  const { whole, removes, of, docs, places, goes, pieces, stays, some, more } = asked.shown;
   return (
     <Modal
       title={fill(whole ? "pluginUndoTitle" : "pluginUndoFilesTitle", asked.plugin)}
@@ -77,6 +77,7 @@ export default function MirrorUndoneAsking({ asked, question }: Asking<MirrorUnd
             {goes > 0 && <p>{perCount("pluginUndoTakes", goes)}</p>}
             {pieces > 0 && <p>{perCount("pluginUndoPieces", pieces)}</p>}
             {goes + pieces === 0 && <p>{t("pluginUndoNone")}</p>}
+            {stays > 0 && <p>{perCount("pluginUndoLeaves", stays)}</p>}
           </div>
         )}
         {some.length > 0 && (

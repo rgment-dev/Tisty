@@ -124,6 +124,8 @@ pub struct Shown {
     /// How many files go, and how many pieces. A file with nothing else in it goes with its piece.
     pub goes: usize,
     pub pieces: usize,
+    /// How many files stay, also those that only lose some of their pieces.
+    pub stays: usize,
     pub some: Vec<ShownFile>,
     /// How many files that stay are not among those.
     pub more: usize,
@@ -181,6 +183,10 @@ pub fn ask(
     crate::plugins::kept::synced::heard(&looked.paths.private(), record, &looked.state)?;
     let what = found(&looked, record, asked)?;
     let plan = over(looks, |on| planned(&looked, on, record, &what))??;
+    // Several go all or none, so the person is not asked for what cannot be done.
+    if what.docs.len() > 1 && plan.stood.iter().any(|one| one.act != Act::Leave) {
+        return Err(Refused::Unfit.into());
+    }
     let ticket = Ulid::generate().to_string();
     let told = told(&looked, ticket.clone(), &what, &plan);
     let sheet = Sheet {
@@ -378,6 +384,8 @@ fn told(looked: &Looked, sheet: String, what: &What, plan: &Plan) -> Shown {
         let word = match act {
             Act::Wait(Why::Behind) => "changedSince",
             Act::Wait(Why::Unagreed) => "notGiven",
+            Act::Wait(Why::Moving) => "leftHalfway",
+            Act::Wait(Why::Unread) => "unreadNow",
             Act::Wait(_) => standing_of(act),
             _ => return None,
         };
@@ -407,6 +415,9 @@ fn told(looked: &Looked, sheet: String, what: &What, plan: &Plan) -> Shown {
         some: some.collect(),
         goes: goes.iter().filter(|one| one.part.is_none()).count(),
         pieces: goes.iter().filter(|one| one.part.is_some()).count(),
+        stays: (left.iter().map(|one| &one.at))
+            .collect::<BTreeSet<_>>()
+            .len(),
         more: left.len().saturating_sub(MOST_STAY),
     }
 }

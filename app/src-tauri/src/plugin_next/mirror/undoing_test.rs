@@ -190,6 +190,56 @@ fn one_of_several_that_cannot_go_leaves_them_all_as_they_were() {
     assert!(all.iter().all(|doc| !desk.is_paused(doc)));
 }
 
+/// As a write cut halfway leaves it: the book has yet to know its file, and nobody can read it now.
+fn cut_short(desk: &Desk, file: &str) {
+    let at = desk.at.join(file);
+    let kept = Looked::of(&desk.room.session).home().join("book.json");
+    let mut book: Value = serde_json::from_slice(&std::fs::read(&kept).unwrap()).unwrap();
+    let rows = book["rows"].as_object_mut().unwrap();
+    let is_it = |row: &Value| row["at"].as_str().is_some_and(|at| at.ends_with(file));
+    let key = rows.iter().find(|(_, row)| is_it(row)).unwrap().0.clone();
+    let row = rows.remove(&key).unwrap();
+    let begun = json!({ "at": at, "key": key, "row": row, "file": "unknown" });
+    book["begun"] = json!({ key: begun });
+    std::fs::write(&kept, serde_json::to_vec(&book).unwrap()).unwrap();
+    std::fs::remove_file(&at).unwrap();
+    std::fs::create_dir(&at).unwrap();
+}
+
+#[test]
+fn several_with_one_that_cannot_go_are_refused_before_anybody_is_asked() {
+    let changed = |desk: &Desk| std::fs::write(desk.at.join("Plan.md"), "mine\n").unwrap();
+    let cut = |desk: &Desk| cut_short(desk, "Plan.md");
+    let ways: [&dyn Fn(&Desk); 2] = [&changed, &cut];
+    for stays in ways {
+        let record = holding(EVERY);
+        let desk = Desk::new(&record, &["Trip", "Plan"]);
+        stays(&desk);
+        let told = desk.asks(&record, several(&[&desk.docs[0], &desk.docs[1]]));
+        assert_eq!(why(told), format!("{:?}", Fault::from(Refused::Unfit)));
+        assert!(desk.undoing.sheets().is_empty());
+        assert_eq!(desk.there(), [true, true]);
+        assert!(desk.docs.iter().all(|doc| !desk.is_paused(doc)));
+    }
+}
+
+#[test]
+fn a_file_with_a_write_cut_before_is_said_to_stay_and_the_others_go() {
+    let record = holding(EVERY);
+    let desk = Desk::new(&record, &["Trip", "Plan"]);
+    cut_short(&desk, "Plan.md");
+    let shown = desk.asks(&record, json!({ "mirror": "notes", "remove": true }));
+    let shown = shown.unwrap();
+    assert_eq!((shown.goes, shown.stays), (1, 1));
+    let stays = shown.some.iter().find(|one| one.stays.is_some()).unwrap();
+    let lang = Looked::of(&desk.room.session).lang;
+    assert_eq!(stays.title.as_deref(), Some("Plan"));
+    assert_eq!(stays.stays, Some(says(lang, "leftHalfway")));
+
+    desk.agrees(&record).unwrap();
+    assert_eq!(desk.there(), [false, true]);
+}
+
 #[test]
 fn the_files_of_one_place_go_and_the_mirror_stays_paused_there() {
     let record = holding(EVERY);

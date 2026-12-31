@@ -34,6 +34,7 @@ const shown = (over: Partial<MirrorUndone> = {}): MirrorUndone => ({
   places: [{ title: "Notes", at: "C:/away/notes" }],
   goes: 0,
   pieces: 0,
+  stays: 0,
   some: [],
   more: 0,
   ...over,
@@ -83,6 +84,7 @@ it("names each file that goes, and says why another stays", async () => {
       removes: true,
       of: [{ title: "Trip" }],
       goes: 1,
+      stays: 1,
       some: [
         { title: "Trip", at: "C:/away/notes/Trip.md", part: null, stays: null, taken: "obeyed" },
         {
@@ -101,6 +103,7 @@ it("names each file that goes, and says why another stays", async () => {
   screen.getByRole("dialog", { name: fill("pluginUndoFilesTitle", "Acme") });
   screen.getByText(perCount("pluginUndoTakes", 1));
   screen.getByText(new RegExp(t("pluginMirrorRemoves")));
+  screen.getByText(perCount("pluginUndoLeaves", 1));
   screen.getByText(/Somebody changed it\./);
   screen.getByText(t("pluginMirrorObeyed"));
   screen.getByText(t("pluginUndoPaused"));

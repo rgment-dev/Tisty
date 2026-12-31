@@ -14,8 +14,7 @@ use crate::linked::{Fault, escapes, on_disk, path_key};
 /// Whether a file, or a piece of one, may be taken away. Asked only of one that would go, and again right before.
 pub type LetsGo<'a> = &'a dyn Fn(&Row) -> Result<(), Why>;
 
-/// Whether what each file would do is still what was agreed, asked before any goes. What a cut write left unknown is not
-/// among them, as nobody is told of it ahead.
+/// Whether what each file would do is still what was agreed, asked before any goes.
 pub type Agreed<'a> = &'a dyn Fn(&[Stood]) -> bool;
 
 /// Why nothing was let go of.
@@ -45,7 +44,17 @@ pub fn foresee_let_go(
     let (mut book, held) = (book.clone(), held(home));
     book.resumed(&held);
     let known = book.clone();
-    Going::of(book, held).over(letting(&known, what, roots), lets)
+    let mut told = Going::of(book, held).over(letting(&known, what, roots), lets);
+    told.extend(cut_short(&known, what));
+    told
+}
+
+/// Those a write cut before left unknown, which nobody can read yet: they stay.
+fn cut_short(book: &Book, what: &[Pause]) -> Vec<Stood> {
+    book.untold()
+        .filter(|row| what.iter().any(|one| one.holds(&row.from, &row.doc)))
+        .map(|row| left(row, Act::Wait(Why::Moving)))
+        .collect()
 }
 
 /// Stops what the person let go of here, and takes away the files it left, those of before too: all that may go, or
@@ -82,15 +91,10 @@ pub fn let_go_agreed(
     })?;
     known.taken_up(home);
     let what: Vec<Pause> = parts.iter().map(|(one, _)| one.clone()).collect();
-    let untold = known
-        .untold()
-        .filter(|row| what.iter().any(|one| one.holds(&row.from, &row.doc)));
-    let untold: Vec<Stood> = untold
-        .map(|row| left(row, Act::Wait(Why::Moving)))
-        .collect();
     let listed = known.clone();
     let mut going = Going::of(known.clone(), held(home));
     let mut told = going.over(letting(&listed, &what, roots), lets);
+    told.extend(cut_short(&listed, &what));
     let landed = match agreed(&told) {
         true => going.lands(home, &mut known, lets),
         false => Err(Halted::Changed),
@@ -107,7 +111,6 @@ pub fn let_go_agreed(
         }
         return Err(why);
     }
-    told.extend(untold);
     if going.book != known {
         going.book.settle(home, &known).map_err(unkept)?;
     }

@@ -537,6 +537,8 @@
   "pluginUndoTakes_one": "Se quita {{count}} archivo de este equipo. Su documento sigue en Tisty, y se guarda una copia del archivo.",
   "pluginUndoTakes_other": "Se quitan {{count}} archivos de este equipo. Sus documentos siguen en Tisty, y se guarda una copia de cada archivo.",
   "pluginUndoNone": "No se quita ningún archivo.",
+  "pluginUndoLeaves_one": "Se queda {{count}} archivo. La lista dice por qué.",
+  "pluginUndoLeaves_other": "Se quedan {{count}} archivos. La lista dice por qué.",
   "undoneHalf": "No se pudo quitar todo. Lo que falta queda como está, y Tisty no lo mueve hasta que lo pidas otra vez.",
   "pluginUndoPieces_one": "Se quita {{count}} parte de su archivo, y se guarda una copia del archivo como estaba. Si no tiene nada más, se quita también el archivo.",
   "pluginUndoPieces_other": "Se quitan {{count}} partes de sus archivos, y se guarda una copia de cada archivo como estaba. Un archivo que no tenga nada más se quita también.",
