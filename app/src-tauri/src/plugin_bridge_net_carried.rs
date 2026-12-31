@@ -269,6 +269,7 @@ impl<'a> Reader<'a> {
             hand: None,
             pressed: false,
             stopped,
+            asking: &|_| (),
         }
     }
 

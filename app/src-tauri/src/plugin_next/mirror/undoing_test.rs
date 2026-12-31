@@ -332,7 +332,8 @@ fn a_piece_that_goes_leaves_its_file_as_it_was_before_it() {
     let file = desk.at.join("list.md");
     let was = "# Mine\r\n\r\nkept\r\n";
     std::fs::write(&file, was).unwrap();
-    let mut union = of_docs(&desk.room, &[&desk.docs[0]], "list.md", (true, false));
+    let doc = desk.room.writes("Say hello.\n");
+    let mut union = of_docs(&desk.room, &[&doc], "list.md", (true, false));
     union["to"][0]["part"] = json!({ "kind": "section", "at": "Plan" });
     desk.room.keeps(&record, union);
     desk.room.rounds(&record);

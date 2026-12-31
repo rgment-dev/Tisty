@@ -746,7 +746,7 @@ pub fn unnamed(
     let due = due.map(|one| {
         (
             &one.mirror,
-            Some(&one.id).filter(|_| !one.is_new()),
+            (!one.is_new()).then_some(&one.id),
             one.place.as_str(),
         )
     });
