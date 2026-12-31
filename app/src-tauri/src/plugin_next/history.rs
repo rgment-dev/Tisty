@@ -266,7 +266,9 @@ impl Past<'_> {
         if let Some(then) = seen(doc, version, now).filter(is) {
             return Ok((version.to_owned(), then));
         }
-        for one in named::all(doc.paths.data(), &doc.file).map_err(failed)? {
+        let mut all = named::all(doc.paths.data(), &doc.file).map_err(failed)?;
+        all.sort_by_key(|one| std::cmp::Reverse(one.last()));
+        for one in all {
             self.going()?;
             if let Some(then) = seen(doc, &one.print, now).filter(is) {
                 return Ok((one.print, then));
@@ -308,7 +310,6 @@ impl Past<'_> {
             Some(version) => Some(self.version(&doc, version, &now)?),
             None => None,
         };
-        let says = doc.names.call(of.as_ref().map_or(&now, |(_, then)| then));
         let (data, by) = (doc.paths.data(), self.record.id.as_str());
         let (session, alone) = held_alone(self.session).map_err(refused)?;
         self.going()?;
@@ -324,11 +325,16 @@ impl Past<'_> {
                     version: of.as_ref().map(|(print, _)| print.as_str()),
                     at: jiff::Timestamp::now(),
                     room: named::ONE_WEIGHS_AT_MOST.saturating_sub(named::weighs(data, by)),
-                    blind: !doc.read || says.hides,
+                    blind: !doc.read,
                 };
                 match named::keep(&alone, data, &doc.file, &ask).map_err(failed)? {
-                    named::Kept::As(_) => {
-                        thing(&doc.file, doc.read.then_some(says.version.as_str()))?
+                    named::Kept::As(print) => {
+                        let kept = || said_then(data, &doc.file, &print);
+                        let version = match doc.read {
+                            true => Some(doc.names.call(&kept().ok_or(Refused::Failed)?).version),
+                            false => None,
+                        };
+                        thing(&doc.file, version.as_deref())?
                     }
                     named::Kept::NotHere => return Err(Refused::Missing.into()),
                     named::Kept::Full => return Err(Refused::Full.into()),
@@ -444,59 +450,60 @@ impl Past<'_> {
         let rows: BTreeMap<&str, &history::Row> =
             rows.iter().map(|one| (one.print.as_str(), one)).collect();
         let (me, says) = (&self.record.id, doc.names.call(&now).version);
-        let mut all = named::all(doc.paths.data(), &doc.file).map_err(failed)?;
-        let called =
-            |one: &named::Listed| seen(&doc, &one.print, &now).map(|then| doc.names.call(&then));
-        // Those that read the same once covered are told as one, so what it kept of any is of all of them.
-        let mut own: BTreeMap<String, named::Keep> = BTreeMap::new();
-        for one in &all {
-            let Some(keep) = one.keeps.iter().find(|keep| keep.by == *me) else {
+        // Those that read the same once covered are told as one, and nothing of it tells how many or which they are.
+        let mut all: BTreeMap<String, Grouped> = BTreeMap::new();
+        for one in named::all(doc.paths.data(), &doc.file).map_err(failed)? {
+            self.going()?;
+            let Some(then) = seen(&doc, &one.print, &now) else {
                 continue;
             };
-            self.going()?;
-            let version = called(one).map(|one| one.version);
-            let was = version.as_ref().and_then(|version| own.get(version));
-            if was.is_none_or(|was| was.at < keep.at) {
-                own.extend(version.map(|version| (version, keep.clone())));
-            }
+            let called = doc.names.call(&then);
+            let own = one.keeps.iter().find(|keep| keep.by == *me).cloned();
+            let by = rows.get(one.print.as_str()).filter(|_| !called.hides);
+            let at = match called.hides {
+                true => one.last(),
+                false => one.at,
+            };
+            all.entry(called.version)
+                .or_insert_with(|| Grouped {
+                    at,
+                    weighs: called.weighs,
+                    by: by.map(|row| made_by(row)),
+                    own: None,
+                })
+                .joined(at, own);
         }
-        for tied in all
-            .chunk_by_mut(|a, b| a.at == b.at)
-            .filter(|all| all.len() > 1)
-        {
-            tied.sort_by_cached_key(|one| called(one).map(|one| one.version));
-        }
-        let mut told = BTreeSet::new();
-        let mut left = all.into_iter().filter_map(|one| {
-            if (self.stopped)() {
-                return None;
-            }
-            let called = called(&one)?;
-            let once = told.insert(called.version.clone());
-            let past = called.version != says || own.contains_key(&called.version);
-            let mark = Mark::of(&one, &called);
-            let further = after.as_ref().is_none_or(|after| after.before(&mark));
-            (once && past && further).then_some((one, called, mark))
+        let mut left: Vec<(String, Mark, Grouped)> = all
+            .into_iter()
+            .filter(|(version, one)| *version != says || one.own.is_some())
+            .map(|(version, one)| {
+                let mark = Mark::of(one.at, &version);
+                (version, mark, one)
+            })
+            .filter(|(_, mark, _)| after.as_ref().is_none_or(|after| after.before(mark)))
+            .collect();
+        left.sort_by(|(_, a, _), (_, b, _)| {
+            b.at.cmp(&a.at).then_with(|| a.version.cmp(&b.version))
         });
-        let mut items = Vec::new();
-        let mut last = None;
-        for (one, called, mark) in left.by_ref().take(A_PAGE) {
-            self.going()?;
-            last = Some(mark);
-            items.push(VersionCard {
-                of: thing(&doc.file, Some(&called.version))?,
-                name: own.get(&called.version).and_then(|keep| keep.name.clone()),
+        let more = left.len() > A_PAGE;
+        left.truncate(A_PAGE);
+        let next = left
+            .last()
+            .filter(|_| more)
+            .map(|(_, mark, _)| mark.to_string());
+        let items = left.into_iter().map(|(version, _, one)| {
+            Ok(VersionCard {
+                of: thing(&doc.file, Some(&version))?,
+                name: one.own.and_then(|keep| keep.name),
                 at: one.at.to_string(),
-                bytes: called.weighs,
+                bytes: one.weighs,
                 first: false,
-                by: rows.get(one.print.as_str()).map(|row| made_by(row)),
-            });
-        }
-        let more = left.next().is_some();
-        self.going()?;
+                by: one.by,
+            })
+        });
         Ok(Listed {
-            items,
-            next: last.filter(|_| more).map(|last| last.to_string()),
+            items: items.collect::<Result<_, Fault>>()?,
+            next,
         })
     }
 
@@ -715,6 +722,23 @@ fn made_by(row: &history::Row) -> MadeBy {
     }
 }
 
+/// The versions of a document that a plugin is told of as one.
+struct Grouped {
+    at: jiff::Timestamp,
+    weighs: u64,
+    by: Option<MadeBy>,
+    /// What it asked for of any of them, before all with a name.
+    own: Option<named::Keep>,
+}
+
+impl Grouped {
+    fn joined(&mut self, at: jiff::Timestamp, own: Option<named::Keep>) {
+        self.at = self.at.max(at);
+        let order = |keep: &named::Keep| (keep.name.is_some(), keep.at);
+        self.own = self.own.take().into_iter().chain(own).max_by_key(order);
+    }
+}
+
 /// Where a page ended, by when and which, so it holds though that version is gone by the next.
 struct Mark {
     at: i128,
@@ -722,10 +746,10 @@ struct Mark {
 }
 
 impl Mark {
-    fn of(one: &named::Listed, called: &Called) -> Self {
+    fn of(at: jiff::Timestamp, version: &str) -> Self {
         Self {
-            at: one.at.as_nanosecond(),
-            version: called.version.chars().take(NAMED_IN_A_MARK).collect(),
+            at: at.as_nanosecond(),
+            version: version.chars().take(NAMED_IN_A_MARK).collect(),
         }
     }
 

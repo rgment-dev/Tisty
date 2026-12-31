@@ -11,9 +11,9 @@ use tauri::Manager;
 use tisty_core::api::syncing::mirror::{
     Act, Pause, Row, Stood, Unread, Ways, Why, foresee_let_go, let_go, signed, unsigned,
 };
+use tisty_core::api::syncing::pieces::Piece;
 use tisty_core::event::Whose;
 use tisty_core::model::DocId;
-use tisty_core::pieces::Piece;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::files::PlaceUse;
 use tisty_plugin::calls::mirror::MirrorDrop;

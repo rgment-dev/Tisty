@@ -58,7 +58,10 @@ const ONLY_ASKS: &[&str] = &[
 /// They write once the person says yes, each in the file that counts it.
 const COUNTS_FROM_THE_YES: &[(&str, &str)] = &[
     ("device.record", "plugin_next/device"),
+    ("files.putBack", "plugin_next/aside"),
+    ("files.setAside", "plugin_next/aside"),
     ("history.restore", "plugin_next/history"),
+    ("mirror.drop", "plugin_next/mirror/undoing"),
     ("mirror.set", "plugin_next/mirror/setting"),
     ("network.askSite", "plugin_given_sites"),
     ("network.signIn", "plugin_sign_in"),

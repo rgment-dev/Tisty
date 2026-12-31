@@ -146,6 +146,7 @@ pub fn plugin_aside_back(
     print: String,
 ) -> Answer<()> {
     main_or_any_setup(&window)?;
+    let _asked = crate::UNFINISHED.after();
     let now = Now::of(&app.state::<Mutex<Session>>());
     let book = now.book().map_err(|why| not_done(&why))?;
     back(&now.paths, &book, (&aside, &print), &awake)?;

@@ -244,6 +244,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         crate::plugin_next::mirror::in_settings::plugin_mirror_pause,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::mirror::setting::plugin_mirrored_yes,
+        #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::mirror::undoing::plugin_undone_yes,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::mirror::clashes::clash_shown,

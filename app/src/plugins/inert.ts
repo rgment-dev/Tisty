@@ -28,6 +28,7 @@ const CALLS = new Set(
     "circle ellipse inset polygon path not is where has lang dir nth-child nth-last-child nth-of-type nth-last-of-type"
   ).split(" "),
 );
+const NAMESPACE = /^xmlns(?::|$)/;
 const WORDS_ONLY = /^(?:id|class|role|lang|aria-[\w-]+|data-[\w-]+)$/i;
 
 // Only what is known to stay inside: an escape could spell any other word.
@@ -57,8 +58,7 @@ export const inert = (svg: string): string => {
       continue;
     }
     for (const { name, value } of [...one.attributes])
-      if (!name.startsWith("xmlns") && leaves(one.localName, name, value))
-        one.removeAttribute(name);
+      if (!NAMESPACE.test(name) && leaves(one.localName, name, value)) one.removeAttribute(name);
   }
   return new XMLSerializer().serializeToString(read);
 };

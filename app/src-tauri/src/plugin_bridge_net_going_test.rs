@@ -39,6 +39,8 @@ fn said(status: u16) -> Fetched {
         content: None,
         #[cfg(tisty_flag = "plugin_api_next")]
         next: None,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        veiled: 0,
     }
 }
 

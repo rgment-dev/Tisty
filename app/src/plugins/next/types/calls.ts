@@ -795,10 +795,11 @@ export interface TistyMethods
    * own: to any other, the answer is the redirect itself, with its location. A GET or a HEAD that
    * gets no whole answer goes again by itself, twice at most and within the same time. Anything
    * else goes once, and may have reached the host though it fails, so think before sending it
-   * again. Once a plugin has talked with an agent, the person sees each request whole and lets it
-   * out, and so with each place it is sent on to, however long they take, and none goes again by
-   * itself. A no to one of those leaves the redirect as the answer, since the request before it did
-   * go. Permission `network.fetch` (risky) or `network.site` (risky) or `network.local` (risky) or
+   * again. A file goes as files.read would give its bytes, with passwords and keys covered. Once a
+   * plugin has talked with an agent, the person sees each request whole and lets it out, and so
+   * with each place it is sent on to, however long they take, and none goes again by itself. A no
+   * to one of those leaves the redirect as the answer, since the request before it did go.
+   * Permission `network.fetch` (risky) or `network.site` (risky) or `network.local` (risky) or
    * `network.signIn` (risky). Since 1.0.
    */
   "network.fetch": { args: NetworkFetchArgs; value: Fetched };

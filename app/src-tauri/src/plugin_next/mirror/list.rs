@@ -80,11 +80,6 @@ impl Looked {
         all.push(record.clone());
         all
     }
-
-    /// The same, when who asks is Tisty.
-    pub fn wanted(&self) -> Vec<Installed> {
-        crate::plugin_open::all_wanted(&self.paths.plugins(), self.community)
-    }
 }
 
 pub fn list(

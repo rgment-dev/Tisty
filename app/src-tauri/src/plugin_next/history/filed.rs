@@ -94,7 +94,10 @@ impl Filed<'_> {
             None => 0,
         };
         let page = copies.iter().skip(from).take(A_PAGE);
-        let next = page.clone().last().map(|last| Mark::of(last).to_string());
+        let next = page
+            .clone()
+            .next_back()
+            .map(|last| Mark::of(last).to_string());
         let items = page.map(|one| {
             Ok(VersionCard {
                 of: self.thing(&one.version)?,
