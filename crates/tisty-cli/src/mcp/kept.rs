@@ -35,3 +35,6 @@ pub(super) mod sights;
 pub(super) mod telling;
 pub(super) mod unpathing;
 pub(super) mod worded;
+
+pub(super) mod filed_ideas;
+pub(super) mod laying_out;
