@@ -42,6 +42,11 @@ onAsked("folder.changed", ({ open }) => {
   else refresh();
 });
 
+// live.changed
+onAsked("live.changed", ({ kind }) => {
+  if (kind !== "over") refresh();
+});
+
 // look.changed
 onAsked("look.changed", ({ dark }) => drawCanvas(dark));
 

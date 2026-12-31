@@ -50,7 +50,7 @@ export const TOPICS = [
   },
   {
     page: { en: "api-events", es: "api-eventos" },
-    areas: ["command", "capture", "events", "clock", "look", "ping"],
+    areas: ["command", "capture", "events", "clock", "live", "look", "ping"],
     title: { en: "Commands and events", es: "Comandos y eventos" },
     is: { en: "Calls Tisty makes to the plugin when the person runs a command, captures a text or something changes.", es: "Llamadas que Tisty hace al plugin cuando la persona ejecuta un comando, captura un texto o algo cambia." }
   },
@@ -160,7 +160,11 @@ export const LIMITS = {
   agents: { en: "Agents", es: "Agentes" },
   timeoutSecondsMost: { en: "Time a hook can run", es: "Tiempo de ejecución de un hook" },
   aboutCharacters: { en: "Characters of the description", es: "Caracteres de la descripción" },
-  lines: { en: "Lines compared", es: "Líneas comparadas" },
+  lines: { en: "Lines", es: "Líneas" },
+  answers: { en: "Answers of each line", es: "Respuestas de cada línea" },
+  scripts: { en: "Scripts per question", es: "Scripts por pregunta" },
+  scriptsKept: { en: "Scripts approved at once", es: "Scripts aprobados a la vez" },
+  seconds: { en: "Seconds a script may take", es: "Segundos que puede tardar un script" },
   documents: { en: "Documents", es: "Documentos" },
   skills: { en: "Skills", es: "Skills" },
   aboveMost: { en: "Space above the drawing", es: "Espacio sobre el dibujo" },

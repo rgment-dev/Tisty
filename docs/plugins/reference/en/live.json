@@ -1,0 +1,92 @@
+{
+  "calls": {
+    "live.watch": {
+      "since": "1.1.0",
+      "does": "Asks for something Tisty has, and hears of it when it changes.",
+      "notes": [
+        "It works with calls that read what Tisty already knows, such as `tasks.list`, `docs.list` or `store.getAll`, and takes the permission of that call. A call that can't be watched answers `unfit`: neither the network nor a program can.",
+        "`live.changed` brings the answer the first time and after each change, with every page at once. If it stays the same, nothing arrives.",
+        "The watch ends when the page closes. A page watches up to 16 things, and the whole plugin up to 64."
+      ],
+      "params": {
+        "method": "Name of the call to watch, such as `tasks.list`.",
+        "args": "What you would send to that call, without `after`."
+      },
+      "errors": {
+        "denied": "The plugin lacks the permission of that call.",
+        "invalid": "What you send is not what that call takes. `data.field` names it.",
+        "missing": "What it names doesn't exist or is out of the plugin's reach.",
+        "unfit": "That call can't be watched.",
+        "too-big": "What you send passes the limit.",
+        "full": "There are too many watches."
+      }
+    },
+    "live.changed": {
+      "since": "1.1.0",
+      "does": "Brings what your plugin watches, the first time and when it changes.",
+      "notes": [
+        "While your page has not answered one, the next changes are told together."
+      ],
+      "params": {
+        "watch": "Which watch it is, as `live.watch` named it.",
+        "kind": "What comes with it.",
+        "value": "What the call answers now, with every page. With `more`, only the items that are new or changed. `null` with `over`."
+      }
+    },
+    "live.drop": {
+      "since": "1.1.0",
+      "does": "Stops watching.",
+      "notes": [
+        "Dropping a watch that is already over is not an error."
+      ],
+      "params": {
+        "watch": "The watch, as `live.watch` named it."
+      },
+      "errors": {
+        "invalid": "A parameter is missing, unknown or not well formed."
+      }
+    }
+  },
+  "types": {
+    "LiveWatchArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `live.watch`.",
+      "fields": {
+        "method": "Name of the call to watch.",
+        "args": "What you send to it."
+      }
+    },
+    "Watching": {
+      "since": "1.1.0",
+      "is": "What your plugin watches from now on.",
+      "fields": {
+        "watch": "Its name, which `live.changed` says each time."
+      }
+    },
+    "LiveChangedArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `live.changed`.",
+      "fields": {
+        "watch": "Which watch it is.",
+        "kind": "What comes with it.",
+        "value": "What the call answers."
+      }
+    },
+    "LiveKind": {
+      "since": "1.1.0",
+      "is": "What comes with a change.",
+      "values": {
+        "whole": "The whole answer, in place of the one before.",
+        "more": "Only the items that are new or changed, of something that never loses or moves one. One with an id you already have takes its place.",
+        "over": "Nothing more: it can't be read any longer. You don't need to drop it."
+      }
+    },
+    "LiveDropArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `live.drop`.",
+      "fields": {
+        "watch": "The watch to stop."
+      }
+    }
+  }
+}

@@ -10,6 +10,10 @@
   "links.read": "Read how tasks, documents, tags and files are connected.",
   "events.hear": "Be told when tasks, documents, links or the sync change.",
   "store.own": "Keep the plugin's own data on the computer.",
+  "store.synced": {
+    "since": "1.1.0",
+    "said": "Keep the plugin's own data on the person's other computers too."
+  },
   "settings.own": "Show settings in Tisty and read what the person chose.",
   "libraries.bundled": "Include third-party libraries in the package.",
   "ui.commands": "Add commands to the action palette.",
@@ -41,6 +45,10 @@
   "agents.import": "Open the window where the person chooses which files of their agents to bring into Tisty.",
   "agents.sessions": "Know which agents worked on a task.",
   "processes.run": "Run a script on the computer. The person reads it and confirms it each time.",
+  "processes.keep": {
+    "since": "1.1.0",
+    "said": "Leave scripts approved that other programs can run. The person reads them before approving."
+  },
   "platform.wsl": "Use the Linux distributions installed in WSL.",
   "tasks.change": {
     "since": "1.1.0",

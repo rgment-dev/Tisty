@@ -1,0 +1,253 @@
+{
+  "calls": {
+    "processes.keep": {
+      "since": "1.1.0",
+      "does": "Pide a la persona que apruebe scripts una vez, para que otro programa los pueda ejecutar desde entonces.",
+      "notes": [
+        "La persona lee cada script completo, con dónde trabaja y qué responde. Se aprueban todos o ninguno.",
+        "Si cambia algo de eso, se le vuelve a preguntar, y el script aprobado sigue funcionando mientras tanto. Lo que ya está aprobado no se pregunta otra vez.",
+        "La respuesta da las líneas que llaman a cada script. Cualquier programa del equipo puede usarlas.",
+        "Las líneas siguen funcionando con el plugin apagado, salvo que la persona las detenga también. Sin el permiso, o con el plugin eliminado, una línea no hace nada y termina bien.",
+        "Requiere un clic o una tecla justo antes. Un lugar dentro de una distribución de WSL requiere además `platform.wsl`, y `from` requiere lo que `files.read` pide para ese archivo."
+      ],
+      "params": {
+        "scripts": "Los scripts, en una sola pregunta para todos."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso, `platform.wsl` para un lugar dentro de una distribución de Linux, o lo que requiere leer el archivo de `from`, o la persona no presionó nada justo antes.",
+        "invalid": "Un parámetro no está bien formado: un nombre que no dice qué ejecuta el script, dos nombres iguales, una variable que no se puede definir, o no exactamente uno entre `script` y `from`.",
+        "unapproved": "El lugar del archivo no se dio para leerlo.",
+        "missing": "Lo que indica no existe o está fuera del alcance del plugin.",
+        "barred": "El sistema no deja que Tisty llegue.",
+        "behind": "El archivo está solo en la nube y no se ha descargado en este equipo.",
+        "unfit": "Nada en este equipo ejecuta ese tipo de script, no se podría mostrar tal como se ejecuta, su lugar no es una carpeta, o su archivo no es texto, está detrás de un enlace o guarda contraseñas.",
+        "changed": "El lugar ahora lleva a otra parte, así que la persona tiene que elegirlo de nuevo, o el archivo cambió mientras se leía.",
+        "not-running": "El lugar está en una distribución de Linux que no está en ejecución.",
+        "too-big": "Los scripts son más largos de lo que admite una pregunta, o un archivo es más largo de lo que puede ser un script.",
+        "full": "El plugin tiene demasiados scripts aprobados."
+      }
+    },
+    "processes.list": {
+      "since": "1.1.0",
+      "does": "Lista los scripts de tu plugin que la persona aprobó y si cada uno se ejecutaría ahora.",
+      "notes": [
+        "No se inicia nada para saberlo. Un script que la persona retiró ya no aparece."
+      ],
+      "params": {
+        "script": "Nombre de un script. Si lo omites, todos."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso.",
+        "invalid": "Un parámetro falta, sobra o no está bien formado.",
+        "missing": "No hay un script aprobado con ese nombre."
+      }
+    },
+    "processes.drop": {
+      "since": "1.1.0",
+      "does": "Retira la aprobación de un script de tu plugin.",
+      "notes": [
+        "Desde entonces sus líneas no hacen nada y terminan bien, y la que esté en ejecución se detiene. Para usarlo otra vez, la persona tiene que aprobarlo de nuevo."
+      ],
+      "params": {
+        "script": "Nombre del script."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso.",
+        "invalid": "Un parámetro falta, sobra o no está bien formado.",
+        "missing": "No hay un script aprobado con ese nombre."
+      }
+    }
+  },
+  "types": {
+    "ProcessesKeepArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `processes.keep`.",
+      "fields": {
+        "scripts": "Los scripts que se aprueban."
+      }
+    },
+    "ScriptAsked": {
+      "since": "1.1.0",
+      "is": "Un script por aprobar, con todo lo que dice cómo se ejecuta.",
+      "fields": {
+        "name": "Su nombre. Termina en `.ps1`, `.sh`, `.py` o `.js`, y eso dice qué lo ejecuta.",
+        "script": "El script completo. Envía este o `from`.",
+        "from": "Un archivo, en un lugar que tu plugin puede leer, que contiene el script. Tisty lo lee al preguntar y se lo muestra a la persona; tu plugin no se entera de lo que dice. Si el archivo cambia después, el script aprobado sigue como estaba: vuelve a preguntar para traer el cambio.",
+        "used": "En qué programas se usará y cuándo, en pocas palabras. La persona las lee como tuyas, porque Tisty no puede comprobarlas. Cambiar solo estas palabras no vuelve a preguntar.",
+        "of": "De qué cuelga: un documento, una de sus entradas, una tarea o una carpeta que tu plugin puede leer. Una entrada cuenta como su documento. Mientras eso esté en la papelera, el script no se ejecuta. Cuando se borra definitivamente, la aprobación se va con él.",
+        "place": "Una carpeta que la persona dio de forma permanente, con el nombre que da `places.list`. El script puede escribir ahí. Si está dentro de una distribución de WSL, el script se ejecuta en ella. Si la persona retira la carpeta o da otra con ese nombre, el script se detiene hasta que lo apruebe de nuevo. Con `where` en `caller`, solo cuenta la distribución.",
+        "where": "Dónde trabaja. Si lo omites, en su lugar.",
+        "seconds": "Cuánto puede tardar, en segundos. Si lo omites, un minuto.",
+        "keeps": "Variables que cargan código y que igual toma de quien lo llama, como `NODE_PATH` o `PYTHONPATH`. Se le avisa a la persona.",
+        "lines": "Las formas de llamarlo. Si lo omites, hay una, sin nombre, que entrega lo que escribe el script."
+      }
+    },
+    "ScriptWhere": {
+      "since": "1.1.0",
+      "is": "Dónde trabaja un script.",
+      "values": {
+        "place": "En su lugar, o en una carpeta vacía de Tisty si no tiene.",
+        "caller": "En la carpeta de quien lo llama."
+      }
+    },
+    "ScriptLine": {
+      "since": "1.1.0",
+      "is": "Una forma de llamar a un script.",
+      "fields": {
+        "line": "Su nombre, en minúsculas, números y guiones.",
+        "vars": "Variables que el script encuentra cuando se llama así. Se rechazan las que se sabe que dicen desde dónde se carga código.",
+        "answers": "Lo que responde a quien llama. Vale la primera cuyas condiciones se cumplen. Si lo omites, se entrega lo que escribe el script. Con una, no sale nada hasta que el script termina, y de lo que escribió se conserva hasta 1 MB de salida y 64 KB de errores. Para mirar un campo, quien llama tiene diez segundos para enviar todo lo que tiene, hasta 16 MB, como JSON; si es otra cosa o no llega completo, el script no se ejecuta y quien llama recibe el código 1.",
+        "about": "Campo de lo que envía quien llama que dice para qué es la llamada, como el nombre de una herramienta. De su valor solo se guardan con la ejecución las letras simples, los números y `_ - . : @`, hasta 64. No se guarda nada más de lo que llegó."
+      }
+    },
+    "ScriptAnswer": {
+      "since": "1.1.0",
+      "is": "Lo que responde una línea mientras se cumplen unas condiciones.",
+      "fields": {
+        "when": "Lo que tiene que cumplirse, todo. Si lo omites, siempre se cumple.",
+        "rows": "Lo que responde, según cómo terminó el script. Un final sin fila entrega lo que escribió el script. Si lo omites, el script no se ejecuta."
+      }
+    },
+    "ScriptWhen": {
+      "since": "1.1.0",
+      "is": "Algo de quien llama que está o no está.",
+      "fields": {
+        "field": "Un campo del primer nivel del JSON que envía. Uno en `null` no está. Envía este o `var`.",
+        "var": "Una variable de su entorno.",
+        "there": "Si tiene que estar o faltar."
+      }
+    },
+    "ScriptRow": {
+      "since": "1.1.0",
+      "is": "Lo que responde una línea cuando el script termina de una manera.",
+      "fields": {
+        "on": "Cómo terminó: el código que dio, o uno de `ScriptEnd`. No hay dos filas de una respuesta con lo mismo.",
+        "output": "Lo que va a la salida. Si lo omites, lo que el script escribió ahí.",
+        "errors": "Lo que va a los errores. Si lo omites, lo que el script escribió ahí.",
+        "code": "El código de salida. Si lo omites, el del script. Cuando no dio ninguno: 1 si otra cosa lo terminó, y 0 si se quedó sin tiempo o no pudo ejecutarse.",
+        "repeat": "Cada cuánto se puede responder esto. Si lo omites, siempre.",
+        "stops": "Si esta respuesta detiene lo que quien llama iba a hacer. La persona la lee como tuya, y se guarda con la ejecución."
+      }
+    },
+    "ScriptEnd": {
+      "since": "1.1.0",
+      "is": "Una forma de terminar que no es un código propio.",
+      "values": {
+        "any-other": "Dio un código que ninguna otra fila nombra, o ninguno.",
+        "late": "Se quedó sin tiempo y se detuvo, con todo lo que inició.",
+        "not-run": "No pudo ejecutarse."
+      }
+    },
+    "ScriptSays": {
+      "since": "1.1.0",
+      "is": "Palabras que una línea escribe en lugar de las del script.",
+      "fields": {
+        "text": "Las palabras. Donde dicen `{{errors}}` van los errores del script, y `{{errors:json}}` los deja dentro de una cadena JSON: sus primeros 2000 caracteres. Si está vacío, no se escribe nada.",
+        "silent": "Lo que va en ese lugar cuando el script no escribió errores.",
+        "trim": "Si a esos errores se les quitan los espacios y saltos de línea de los extremos."
+      }
+    },
+    "ScriptRepeat": {
+      "since": "1.1.0",
+      "is": "Evita que una respuesta llegue una y otra vez. Tisty recuerda lo que dijo durante una semana. Cuando retiene una respuesta, a quien llama no se le dice nada y todo está bien.",
+      "fields": {
+        "times": "Cada cuánto puede llegar.",
+        "by": "Campos de lo que envía quien llama que distinguen una de sus rondas de otra.",
+        "told": "Campo donde quien llama dice si ya recibió esta respuesta justo antes, como puede hacer uno que reintenta."
+      }
+    },
+    "ScriptTimes": {
+      "since": "1.1.0",
+      "is": "Cada cuánto puede llegar una respuesta.",
+      "values": {
+        "once": "Una vez por ronda. Cuando no llega ninguno de esos campos, siempre.",
+        "not-twice": "Nunca dos veces seguidas. Cuando no llega ninguno de esos campos, nunca."
+      }
+    },
+    "ScriptsKept": {
+      "since": "1.1.0",
+      "is": "Lo que la persona aprobó.",
+      "fields": {
+        "answer": "Cómo terminó.",
+        "items": "Cada script con sus líneas. Vacío si dijo que no."
+      }
+    },
+    "ScriptCalls": {
+      "since": "1.1.0",
+      "is": "Un script y las líneas que lo llaman.",
+      "fields": {
+        "script": "Su nombre.",
+        "lines": "Sus líneas, en el orden en que las enviaste."
+      }
+    },
+    "ScriptCall": {
+      "since": "1.1.0",
+      "is": "Una línea con la que otro programa llama a un script. No cambia mientras el script siga aprobado.",
+      "fields": {
+        "line": "Su nombre, o `null` cuando el script tiene una sola línea sin nombre.",
+        "program": "Programa que se inicia: el propio de Tisty en este equipo.",
+        "args": "Con qué se inicia, uno por uno.",
+        "written": "Todo eso como un solo texto, con sus comillas."
+      }
+    },
+    "ScriptWritten": {
+      "since": "1.1.0",
+      "is": "La misma llamada como un solo texto, para un programa que guarda una línea de consola. Cada una devuelve el código de salida del script.",
+      "fields": {
+        "cmd": "Para cmd, o `null` cuando Tisty está en una carpeta que cmd no puede nombrar.",
+        "powershell": "Para PowerShell.",
+        "sh": "Para sh y los que leen como él."
+      }
+    },
+    "ProcessesListArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `processes.list`.",
+      "fields": {
+        "script": "Un script, por su nombre."
+      }
+    },
+    "ListOfScriptCard": {
+      "since": "1.1.0",
+      "is": "Los scripts aprobados.",
+      "fields": {
+        "items": "Los scripts.",
+        "next": "Valor para la página siguiente, o `null`."
+      }
+    },
+    "ScriptCard": {
+      "since": "1.1.0",
+      "is": "Un script que la persona aprobó.",
+      "fields": {
+        "script": "Su nombre.",
+        "lines": "Las líneas que lo llaman.",
+        "of": "De qué cuelga, o `null` cuando no cuelga de nada o tu plugin no puede leerlo ahora.",
+        "place": "Su lugar, con el nombre que da `places.list`, o `null`.",
+        "where": "Dónde trabaja, o `null` cuando no se puede leer.",
+        "seconds": "Cuánto puede tardar, o `null` cuando no se puede leer.",
+        "at": "Cuándo lo aprobó la persona, o `null` cuando no se puede leer.",
+        "state": "Si una llamada lo ejecutaría ahora."
+      }
+    },
+    "ScriptState": {
+      "since": "1.1.0",
+      "is": "Si una llamada a un script lo ejecutaría ahora.",
+      "values": {
+        "ready": "Sí.",
+        "paused": "La persona lo pausó.",
+        "away": "Aquello de lo que cuelga está en la papelera. Vuelve a ejecutarse cuando regrese.",
+        "place-missing": "Su lugar no está, lleva a otra parte o se retiró.",
+        "distro-missing": "Su distribución de Linux ya no está en este equipo.",
+        "changed": "Lo que Tisty guarda de él no es lo que aprobó la persona. Requiere una nueva aprobación.",
+        "no-program": "El programa que lo ejecutaba cuando la persona lo aprobó ya no está. Requiere una nueva aprobación.",
+        "unreadable": "Esta versión de Tisty no puede leer lo aprobado. Igual puedes retirarlo."
+      }
+    },
+    "ProcessesDropArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `processes.drop`.",
+      "fields": {
+        "script": "El script, por su nombre."
+      }
+    }
+  }
+}

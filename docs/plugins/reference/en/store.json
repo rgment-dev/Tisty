@@ -1,0 +1,49 @@
+{
+  "calls": {
+    "store.getAll": {
+      "since": "1.1.0",
+      "does": "Reads what your plugin keeps, with what each thing hangs from.",
+      "notes": [
+        "One name on every task it was kept for, or everything there is, in pages.",
+        "What hangs from something your plugin can't read, or that is in the trash, is left out as if it were not there.",
+        "With only `store.synced`, you get only what syncs."
+      ],
+      "params": {
+        "key": "Only what is kept under this name, whatever it hangs from. If you leave it out, everything.",
+        "after": "Value of `next` from the previous page. If you leave it out, it starts from the beginning."
+      },
+      "errors": {
+        "denied": "The plugin lacks the permission.",
+        "invalid": "A parameter is missing, unknown or not well formed."
+      }
+    }
+  },
+  "types": {
+    "StoreGetAllArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `store.getAll`.",
+      "fields": {
+        "key": "Name to read.",
+        "after": "Value of `next` from the previous page."
+      }
+    },
+    "ListOfStoreCard": {
+      "since": "1.1.0",
+      "is": "A page of what your plugin keeps.",
+      "fields": {
+        "items": "What it keeps.",
+        "next": "Value for the next page, or `null` at the end."
+      }
+    },
+    "StoreCard": {
+      "since": "1.1.0",
+      "is": "Something your plugin keeps, with its name and place.",
+      "fields": {
+        "key": "Name it is kept under.",
+        "of": "What it hangs from, or `null` when it hangs from nothing.",
+        "value": "What was kept.",
+        "synced": "Whether it goes to the person's other computers."
+      }
+    }
+  }
+}
