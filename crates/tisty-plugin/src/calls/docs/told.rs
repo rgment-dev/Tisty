@@ -518,7 +518,13 @@ impl Described for DocsUpdate {
     }
 }
 
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const REVIEWED: &[&str] = &[];
+#[cfg(tisty_flag = "plugin_api_next")]
+const REVIEWED: &[&str] = &["reviews.propose"];
+
 impl Described for DocsAppend {
+    const MAY: &'static [&'static str] = REVIEWED;
     const TEXT: Text = Text {
         summary: "Adds a text at the end of a document.",
         description: asks!(
@@ -621,6 +627,7 @@ impl Described for DocsAddEntry {
 }
 
 impl Described for DocsCreate {
+    const MAY: &'static [&'static str] = REVIEWED;
     const TEXT: Text = Text {
         summary: "Creates a document in a folder the plugin reaches, or loose.",
         description: asks!(

@@ -41,7 +41,7 @@ pub const FAMILY: Family = Family {
     doors: &[
         asks("mirror.set", ANY).may(&[DOCS, FILES]).ready(),
         reads("mirror.list", ANY).may(&[DOCS, FILES]).ready(),
-        writes("mirror.run", ANY).ready(),
+        writes("mirror.run", ANY).may(&[DOCS]).ready(),
         writes("mirror.pause", ANY).ready(),
         asks("mirror.drop", ANY).ready(),
         hears("mirror.shape", ANY).ready(),

@@ -20,7 +20,9 @@ pub const FAMILY: Family = Family {
         narrowed(PROPOSE, Class::Minimal, Narrowing::OptionalFolder).ready(),
     ],
     doors: &[
-        writes("reviews.propose", &[PROPOSE]).ready(),
+        writes("reviews.propose", &[PROPOSE])
+            .may(&["docs.read"])
+            .ready(),
         reads("reviews.list", &[PROPOSE, READ])
             .may(&["docs.read"])
             .ready(),
