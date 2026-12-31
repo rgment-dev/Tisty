@@ -351,3 +351,22 @@ mod made {
         assert_eq!(refused(made, SaveKind::Txt), ("too-big", None));
     }
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_table_is_written_only_as_a_workbook_and_says_where_it_is_wrong() {
+    let made = |said: &str| Made::Table(said.to_owned());
+    let table = r#"{"sheets":[{"name":"A","rows":[["=1",2]]}]}"#;
+    let bytes = made(table).judged(SaveKind::Xlsx).unwrap();
+    assert!(bytes.starts_with(b"PK"));
+    for kind in [SaveKind::Csv, SaveKind::Zip, SaveKind::Txt] {
+        assert_eq!(code(made(table).judged(kind)), "invalid");
+    }
+    let wrong = r#"{"sheets":[{"name":"A","rows":[[1,{"formula":"1"}]]}]}"#;
+    let refused = made(wrong).judged(SaveKind::Xlsx).unwrap_err();
+    assert_eq!(refused.code, "invalid");
+    assert_eq!(refused.name.as_deref(), Some("table.sheets[0].rows[0][1]"));
+    for other in [Made::Text(String::new()), Made::Bytes(String::new())] {
+        assert_eq!(code(other.judged(SaveKind::Xlsx)), "saveOtherKind");
+    }
+}
