@@ -110,6 +110,8 @@ export interface WriteAsked {
   readonly whole?: string;
   // A line that carries a secret is shown with a veil over it.
   readonly veiled?: boolean;
+  // An assistant reads that document, and the yes lets it read these words too.
+  readonly forAssistants?: boolean;
 }
 
 // A script to run once on this computer, whole.

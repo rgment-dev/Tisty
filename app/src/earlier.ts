@@ -10,6 +10,7 @@ export {
   docCompared,
   docHistoryEmpty,
   docVersion,
+  docVersionLetGo,
   docVersions,
   type Earlier,
   keepHistoryDays,
@@ -37,6 +38,12 @@ export const writerWhy = (one: Earlier, signing: Signing = "named"): string | un
   const name = one.by && one.via && hidden ? clientNamed(one.via) : undefined;
   return name ? fill("agentWroteIt", name) : undefined;
 };
+
+export const namesOf = ({ names }: Earlier): string =>
+  (names ?? []).map((one) => one.name).join(", ");
+
+/** Who kept it under a name, by the name of the plugin, or by its id once it is gone. */
+export const keeperOf = (via: string): string => clientNamed(via) ?? via;
 
 export const awayOf = (one: Earlier): string => {
   const machine = machineOf(one.keptBy);

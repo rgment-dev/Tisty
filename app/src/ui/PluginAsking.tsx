@@ -116,6 +116,9 @@ function Write({ asked, question }: Asking<WriteAsked>) {
           {t(asked.does === "asides" ? "pluginWriteAsidesWhy" : "pluginWriteGivesElsewhere")}
         </p>
       )}
+      {asked.forAssistants && (
+        <p className="mt-1 text-[12.5px] text-soft">{t("pluginWriteReturnsAgents")}</p>
+      )}
       {whole ? (
         <WholeChange asked={asked} why={why} onSeen={setSeen} />
       ) : (

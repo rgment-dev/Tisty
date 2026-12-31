@@ -4,7 +4,10 @@ import {
   awayOf,
   docHistoryEmpty,
   docVersion,
+  docVersionLetGo,
   docVersions,
+  keeperOf,
+  namesOf,
   type Shelf,
   saidOf,
   type Earlier as Version,
@@ -79,6 +82,16 @@ function Listed({
         <span className="block text-[11.5px] text-faint" title={writerWhy(one, signing)}>
           {facts}
         </span>
+        {one.names?.map(({ name, via }) => (
+          <span key={via} className="mt-1 block">
+            <span className="block truncate text-[12.5px] text-soft" title={name}>
+              {name}
+            </span>
+            <span className="block truncate text-[11.5px] text-faint">
+              {fill("earlierKeptBy", keeperOf(via))}
+            </span>
+          </span>
+        ))}
       </button>
       {onAgainst && (
         <button
@@ -234,6 +247,22 @@ export default function Earlier({
     }
   };
 
+  const letGo = async () => {
+    if (!one || working) return;
+    const asked = fill("earlierLetGoSure", namesOf(one));
+    if (!(await sure(asked, { yes: t("earlierLetGo"), no: t("cancel") }))) return;
+    setWorking(true);
+    try {
+      await docVersionLetGo(doc, one.print);
+      look();
+      closing.current?.focus();
+    } catch (e) {
+      onError(e);
+    } finally {
+      setWorking(false);
+    }
+  };
+
   const empty = async () => {
     if (working || !(await sure(t("earlierEmptySure")))) return;
     setWorking(true);
@@ -321,6 +350,11 @@ export default function Earlier({
                 className={`${mild} ${against === null ? "" : "bg-active"}`}
               >
                 {t("earlierCompare")}
+              </button>
+            )}
+            {one && namesOf(one) && (
+              <button type="button" disabled={working} onClick={letGo} className={mild}>
+                {t("earlierLetGo")}
               </button>
             )}
             {one && onBack && (

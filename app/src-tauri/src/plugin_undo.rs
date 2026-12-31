@@ -41,12 +41,23 @@ impl Done {
         expect(dead_code, reason = "only the calls of the next minor use it")
     )]
     pub fn new(did: Did, title: &str) -> Self {
-        let seen: String = plainly(&one_line(title))
-            .chars()
-            .filter(|one| !hidden_or_reordering(*one))
-            .collect();
-        Self { did, title: seen }
+        Self {
+            did,
+            title: as_seen(title),
+        }
     }
+}
+
+/// What a plugin calls something, on one line and with nothing that hides or turns around what the person reads.
+#[cfg_attr(
+    not(any(test, tisty_flag = "plugin_api_next")),
+    expect(dead_code, reason = "only the calls of the next minor use it")
+)]
+pub fn as_seen(said: &str) -> String {
+    plainly(&one_line(said))
+        .chars()
+        .filter(|one| !hidden_or_reordering(*one))
+        .collect()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

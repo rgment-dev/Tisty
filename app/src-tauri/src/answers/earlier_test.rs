@@ -511,3 +511,148 @@ fn a_step_s_page_goes_back_as_it_was_written_and_takes_none_of_the_task_s_ticks(
     assert!(first.contains("- [ ] cajas"));
     assert_eq!(steps_of(&session, task), vec![("cajas".to_string(), true)]);
 }
+
+const SCRIBE: &str = "scribe";
+const OFF_CUT: &str = "# Acta\n\nsolo con nombre\n";
+
+fn hours_ago(minutes: i64) -> jiff::Timestamp {
+    let base = jiff::Timestamp::now().as_second() - 3 * 60 * 60;
+    jiff::Timestamp::from_second(base + minutes * 60).unwrap()
+}
+
+fn cut_twice() -> (tempfile::TempDir, Mutex<Session>, String) {
+    let (tmp, mut session) = session();
+    let doc = filed(&mut session, UNO);
+    for (minutes, body) in [(40, DOS), (80, TRES)] {
+        let by = history::Writer::at(session.paths.data(), None, hours_ago(minutes));
+        tisty_core::docs::write_by(&session.paths.docs(), &by, &doc, body).unwrap();
+    }
+    (tmp, Mutex::new(session), doc)
+}
+
+fn asked_by(session: &Mutex<Session>, doc: &str, by: &str, name: Option<&str>, body: &str) {
+    let paths = held(session).paths.clone();
+    let was = tisty_core::docs::read(&paths.docs(), doc).unwrap();
+    tisty_core::docs::write(&paths.docs(), doc, body).unwrap();
+    let ask = named::Asked {
+        by,
+        name,
+        version: None,
+        at: hours_ago(60),
+        room: u64::MAX,
+    };
+    let done = named::keep(&paths.docs(), paths.data(), doc, &ask).unwrap();
+    assert!(matches!(done, named::Kept::As(_)), "{done:?}");
+    tisty_core::docs::write(&paths.docs(), doc, &was).unwrap();
+}
+
+fn prints_of(shelf: &Shelf) -> Vec<String> {
+    shelf.versions.iter().map(|one| one.print.clone()).collect()
+}
+
+fn names_of(shelf: &Shelf, body: &str) -> Vec<(String, String)> {
+    let one = shelf.versions.iter().find(|one| one.print == print(body));
+    let mut all: Vec<(String, String)> = one
+        .unwrap()
+        .names
+        .iter()
+        .map(|one| (one.name.clone(), one.via.clone()))
+        .collect();
+    all.sort();
+    all
+}
+
+fn signed_as(name: &str, by: &str) -> (String, String) {
+    (name.to_owned(), through_plugin(by))
+}
+
+#[test]
+fn a_version_only_a_name_keeps_is_listed_in_its_place_with_who_named_it() {
+    let (_tmp, session, doc) = cut_twice();
+    assert_eq!(
+        prints_of(&shelf(&session, &doc).unwrap()),
+        [print(DOS), print(UNO)]
+    );
+
+    asked_by(&session, &doc, SCRIBE, Some("signed"), OFF_CUT);
+    let said = shelf(&session, &doc).unwrap();
+
+    assert_eq!(prints_of(&said), [print(DOS), print(OFF_CUT), print(UNO)]);
+    assert_eq!(said.kept, 3);
+    let one = &said.versions[1];
+    assert!(one.here);
+    assert_eq!(one.replaced, hours_ago(60).to_string());
+    assert_eq!(one.bytes, OFF_CUT.len() as u64);
+    assert_eq!((&one.wrote, &one.via, &one.by), (&None, &None, &None));
+    assert_eq!(names_of(&said, OFF_CUT), [signed_as("signed", SCRIBE)]);
+    assert!(said.versions[0].names.is_empty());
+    let told = serde_json::to_value(&said).unwrap();
+    assert_eq!(
+        told["versions"][1]["names"],
+        serde_json::json!([{ "name": "signed", "via": "plugin:scribe" }])
+    );
+    assert!(told["versions"][0].get("names").is_none());
+}
+
+#[test]
+fn a_version_the_cut_keeps_too_comes_once_with_every_name() {
+    let (_tmp, session, doc) = cut_twice();
+
+    asked_by(&session, &doc, SCRIBE, Some("signed"), UNO);
+    asked_by(&session, &doc, "another", Some("sent"), UNO);
+    let said = shelf(&session, &doc).unwrap();
+
+    assert_eq!(prints_of(&said), [print(DOS), print(UNO)]);
+    assert_eq!(said.kept, 2);
+    assert_eq!(
+        names_of(&said, UNO),
+        [signed_as("sent", "another"), signed_as("signed", SCRIBE)]
+    );
+}
+
+#[test]
+fn a_version_kept_without_a_name_is_neither_listed_nor_counted() {
+    let (_tmp, session, doc) = cut_twice();
+
+    asked_by(&session, &doc, SCRIBE, None, OFF_CUT);
+    let said = shelf(&session, &doc).unwrap();
+
+    assert_eq!(prints_of(&said), [print(DOS), print(UNO)]);
+    assert_eq!(said.kept, 2);
+}
+
+#[test]
+fn a_named_version_outlives_its_plugin_and_is_read_and_gone_back_to() {
+    let (_tmp, session, doc) = cut_twice();
+    asked_by(&session, &doc, SCRIBE, Some("signed"), OFF_CUT);
+    let paths = held(&session).paths.clone();
+
+    named::disowned(&paths.docs(), paths.data(), SCRIBE).unwrap();
+
+    let said = shelf(&session, &doc).unwrap();
+    assert_eq!(names_of(&said, OFF_CUT), [signed_as("signed", SCRIBE)]);
+    let mut now = held(&session);
+    assert_eq!(read(&now, &doc, &print(OFF_CUT)).unwrap(), OFF_CUT);
+    went_back_to(&mut now, &doc, &print(OFF_CUT)).unwrap();
+    assert_eq!(body_of(&now, &doc), OFF_CUT);
+}
+
+#[test]
+fn a_list_of_names_that_cannot_be_read_leaves_the_rest_of_the_history() {
+    let (_tmp, session, doc) = cut_twice();
+    asked_by(&session, &doc, SCRIBE, Some("signed"), UNO);
+    let data = held(&session).paths.data().to_path_buf();
+    let keeps = data
+        .join("history")
+        .join(&doc)
+        .join("asked")
+        .join("keeps.json");
+    assert!(keeps.is_file());
+    std::fs::write(keeps, "torn").unwrap();
+
+    let said = shelf(&session, &doc).unwrap();
+
+    assert_eq!(prints_of(&said), [print(DOS), print(UNO)]);
+    assert_eq!(said.kept, 2);
+    assert!(said.versions.iter().all(|one| one.names.is_empty()));
+}
