@@ -78,6 +78,7 @@ const one: KeptMirror = {
   letGo: 0,
   paused: [],
   parts: [],
+  leeway: null,
 };
 
 const user = userEvent.setup();

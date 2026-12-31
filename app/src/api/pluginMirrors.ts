@@ -138,6 +138,19 @@ export interface KeptPart {
   readonly by: readonly MirrorPausedBy[];
 }
 
+/** Before every change, once for each document, or never. */
+export type MirrorAsking = "each" | "first" | "free";
+
+/** What the person types in the plugin, what the plugin does by itself, or what came in from another of its folders. */
+export type MirrorLetOut = "sheet" | "plugin" | "mirror";
+
+export interface MirrorLeeway {
+  /** Nothing for one that asks in one of its two ways alone. */
+  readonly asking: MirrorAsking | null;
+  readonly offers: readonly MirrorAsking[];
+  readonly lets: readonly { readonly what: MirrorLetOut; readonly on: boolean }[];
+}
+
 export interface KeptMirror {
   readonly mirror: string;
   /** Nothing for one this Tisty does not read. */
@@ -157,6 +170,8 @@ export interface KeptMirror {
   /** Who paused all of it, with nobody when it goes. */
   readonly paused: readonly MirrorPausedBy[];
   readonly parts: readonly KeptPart[];
+  /** Nothing until the person says yes to it on this computer. */
+  readonly leeway: MirrorLeeway | null;
 }
 
 /** All of a mirror, or one document or folder of it. */
@@ -168,6 +183,16 @@ export interface MirrorPart {
 
 export const pluginMirrorsKept = (id: string): Promise<readonly KeptMirror[]> =>
   invoke("plugin_mirrors_kept", { id });
+
+export const pluginMirrorAsks = (id: string, mirror: string, asking: MirrorAsking): Promise<void> =>
+  invoke("plugin_mirror_asks", { id, mirror, asking });
+
+export const pluginMirrorLets = (
+  id: string,
+  mirror: string,
+  what: MirrorLetOut,
+  on: boolean,
+): Promise<void> => invoke("plugin_mirror_lets", { id, mirror, what, on });
 
 /** False when it was let go and another pause still holds it. */
 export const pluginMirrorPause = (

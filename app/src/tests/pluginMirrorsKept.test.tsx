@@ -77,6 +77,7 @@ const mirror = (over: Partial<KeptMirror> = {}): KeptMirror => ({
   letGo: 0,
   paused: [],
   parts: [],
+  leeway: null,
   ...over,
 });
 
@@ -85,7 +86,8 @@ const paused = vi.fn();
 const shown = async (...all: KeptMirror[]) => {
   ipc.all = all;
   const acts = { working: false, onPause: paused, onRemoved: () => {} };
-  render(<PluginMirrorsKept id="acme" kept={{} as Kept} {...acts} />);
+  const kept = { row: { name: "Acme" } } as Kept;
+  render(<PluginMirrorsKept id="acme" kept={kept} {...acts} />);
   await act(async () => {});
 };
 const words = () => document.body.textContent ?? "";

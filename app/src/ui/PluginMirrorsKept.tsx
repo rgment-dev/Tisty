@@ -14,6 +14,7 @@ import { saidPlainly } from "../refusal";
 import { Opened } from "./ClashNotice";
 import { MIRROR_WAYS, mirrorLimits, namesEach, ownSaid, titled } from "./mirrorWords";
 import PlaceSaid from "./PlaceSaid";
+import PluginMirrorAsks from "./PluginMirrorAsks";
 import { useMirrorRemoving } from "./PluginMirrorRemoving";
 import PluginMirrorsStuck from "./PluginMirrorsStuck";
 import { placeEndingsSaid } from "./placeWords";
@@ -184,12 +185,14 @@ interface Acts {
 }
 
 interface Row extends Acts {
+  readonly id: string;
+  readonly plugin: string;
   readonly one: KeptMirror;
   readonly onRemove: (mirror: string) => void;
 }
 
-function Mirror({ one, working, onPause, onRemove }: Row) {
-  const { mirror, what, letGo, parts } = one;
+function Mirror({ id, plugin, one, working, onPause, onRemove }: Row) {
+  const { mirror, what, letGo, parts, leeway } = one;
   const paused = one.paused.length > 0;
   if (!what)
     return (
@@ -243,6 +246,9 @@ function Mirror({ one, working, onPause, onRemove }: Row) {
           </button>
         </span>
       </div>
+      {leeway && (
+        <PluginMirrorAsks id={id} plugin={plugin} mirror={mirror} names={names} leeway={leeway} />
+      )}
       {parts.length > 0 && (
         <ul className="mt-1 space-y-1">
           {parts.map((part) => {
@@ -330,6 +336,8 @@ export default function PluginMirrorsKept({ id, kept, working, onPause, onRemove
           {all.map((one) => (
             <Mirror
               key={`${of} ${one.mirror}`}
+              id={id}
+              plugin={kept.row.name}
               one={one}
               working={working || removing.looking}
               onPause={onPause}
