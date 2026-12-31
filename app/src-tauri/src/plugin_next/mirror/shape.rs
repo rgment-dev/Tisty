@@ -136,12 +136,14 @@ struct Said {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SaidOne {
-    // Left out, it would pass for null.
-    #[serde(deserialize_with = "Option::deserialize")]
-    key: Option<String>,
+    key: SaidKey,
     text: String,
     fields: Fields,
 }
+
+// Not an option by itself: left out, it would pass for null.
+#[derive(Deserialize)]
+struct SaidKey(Option<String>);
 
 fn checked(said: Value, into: ShapeInto) -> Result<Shaped, Unshaped> {
     // A page that forgot to answer is not one with nothing to bring, or that piece would be lost with nobody told.
@@ -174,7 +176,7 @@ fn checked(said: Value, into: ShapeInto) -> Result<Shaped, Unshaped> {
         ShapeInto::File => in_a_file(&items)?,
     }
     let items = items.into_iter().map(|one| ShapedOne {
-        key: one.key,
+        key: one.key.0,
         text: one.text,
         fields: one.fields,
     });
@@ -184,7 +186,7 @@ fn checked(said: Value, into: ShapeInto) -> Result<Shaped, Unshaped> {
 }
 
 fn in_markdown(items: &[SaidOne]) -> Result<(), Unshaped> {
-    let keys: BTreeSet<Option<&str>> = items.iter().map(|one| one.key.as_deref()).collect();
+    let keys: BTreeSet<Option<&str>> = items.iter().map(|one| one.key.0.as_deref()).collect();
     // With no key the file is only one, so none goes beside it.
     let mixed = keys.contains(&None) && keys.len() > 1;
     if mixed || !keys.into_iter().flatten().all(tells_apart) {
@@ -201,7 +203,7 @@ fn in_markdown(items: &[SaidOne]) -> Result<(), Unshaped> {
 
 fn in_a_file(items: &[SaidOne]) -> Result<(), Unshaped> {
     match items {
-        [one] if one.key.is_some() => Err(Unshaped::Wrong("key")),
+        [one] if one.key.0.is_some() => Err(Unshaped::Wrong("key")),
         [one] if !one.fields.0.is_empty() => Err(Unshaped::Wrong("fields")),
         [_] => Ok(()),
         _ => Err(Unshaped::Wrong("items")),
