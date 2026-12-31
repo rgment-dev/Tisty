@@ -131,6 +131,8 @@ struct Window {
     says_from: bool,
     /// From when the plugin wants the runs counted, instead of from that mark.
     counts: Option<Timestamp>,
+    /// How many of what happened to each thing are told one by one.
+    latest: usize,
 }
 
 impl Window {
@@ -241,17 +243,13 @@ impl Looked<'_> {
         if many.saturating_mul(window.many()) > MOST_DAYS_IN_ALL {
             return Err(Refused::TooBig.into());
         }
-        let latest = match things.len() > FEW_THINGS {
-            true => FEWER_LATEST,
-            false => MOST_LATEST,
-        };
         let mut items = Vec::new();
         let mut lacking = Vec::new();
         for of in things {
             self.going()?;
             let activity = match self.of_one(&of, &window) {
                 Ok(facts) => {
-                    let mut said = laid_out(facts, &window, self.now, latest);
+                    let mut said = laid_out(facts, &window, self.now);
                     if !holds(self.record, DISTROS) {
                         said.places.clear();
                     }
@@ -328,6 +326,10 @@ impl Looked<'_> {
             zone: self.zone.clone(),
             says_from: asked.from.0.is_some(),
             counts: counts.transpose()?.map(|at| at.min(self.now)),
+            latest: match asked.of.iter().count() > FEW_THINGS {
+                true => FEWER_LATEST,
+                false => MOST_LATEST,
+            },
         };
         match window.many() > MOST_DAYS {
             true => Err(Refused::TooBig.into()),
@@ -401,13 +403,9 @@ impl Looked<'_> {
         let named = writes.iter().map(|one| one.print.clone());
         let prints = named.chain(says.as_deref().map(print_of_text)).collect();
         writes.retain(|one| told_from(since, one.wrote));
+        // Where the names cannot be made, all the rest is told without them.
         let past = match self.reads_history(kept)? {
-            true => Some(past::Doc::of(
-                &held(self.session),
-                self.record,
-                kept,
-                HISTORY,
-            )?),
+            true => past::Doc::of(&held(self.session), self.record, kept, HISTORY).ok(),
             false => None,
         };
         let doc = Doc {
@@ -534,13 +532,19 @@ impl Looked<'_> {
                     Some(_) => outside(),
                     None => self.made_by(state, Some(&one.device), one.via.as_deref()),
                 };
-                let shown = (before < MOST_LATEST).then_some(&one.print);
-                Fact {
-                    version: shown.and_then(|print| doc.left(print)),
+                let version = match before < window.latest {
+                    true => {
+                        self.going()?;
+                        doc.left(&one.print)
+                    }
+                    false => None,
+                };
+                Ok(Fact {
+                    version,
                     ..Fact::of(one.wrote, DeedKind::Changed, Hand::Of(by))
-                }
+                })
             })
-            .collect();
+            .collect::<Result<_, Fault>>()?;
         Ok(Facts {
             all,
             changed: since,
@@ -712,7 +716,8 @@ impl Looked<'_> {
             facts.parts = weighed::parts(lang, meter, score);
             facts.notes.extend(weighed::remarks(lang, score));
         }
-        facts.versions = weighed::versions(&weighed, |short| doc.ran(short), score);
+        let name_of = |short: &str| self.going().map(|()| doc.ran(short));
+        facts.versions = weighed::versions(&weighed, name_of, score)?;
         facts.versions.truncate(MOST_SHARES);
         Ok(())
     }
@@ -1119,7 +1124,7 @@ fn ends(all: &[Fact<'_>]) -> Vec<EndShare> {
         .collect()
 }
 
-fn laid_out(mut facts: Facts<'_>, window: &Window, now: Timestamp, most: usize) -> Activity {
+fn laid_out(mut facts: Facts<'_>, window: &Window, now: Timestamp) -> Activity {
     facts.all.retain(|one| window.holds(one.at));
     facts.all.sort_by_key(|one| std::cmp::Reverse(one.at));
     let today = window.day_of(now);
@@ -1196,7 +1201,12 @@ fn laid_out(mut facts: Facts<'_>, window: &Window, now: Timestamp, most: usize) 
         since: facts.ran.or(facts.read).map(|at| at.to_string()),
         unseen: facts.unseen,
         days: days.into_values().collect(),
-        latest: facts.all.iter().take(most).map(Fact::deed).collect(),
+        latest: facts
+            .all
+            .iter()
+            .take(window.latest)
+            .map(Fact::deed)
+            .collect(),
         slowest,
         typical_ms,
         slow_ms,

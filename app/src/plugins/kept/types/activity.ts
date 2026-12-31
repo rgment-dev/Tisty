@@ -274,7 +274,10 @@ export type RunEnd =
 export interface RunVersion {
   /** How many times it ran since then. */
   readonly runs: number;
-  /** From 1 to 5, or null when it ran too little to tell. */
+  /**
+   * From 1 to 5, that of the latest text that ran enough where several read the same once covered,
+   * or null when it ran too little to tell.
+   */
   readonly score: number | null;
   /**
    * When it first ran, in UTC, since countFrom or else since the person set the count back if they

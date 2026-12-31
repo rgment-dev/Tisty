@@ -402,6 +402,20 @@ fn a_change_names_only_a_version_its_history_names_and_shows_whole() {
 }
 
 #[test]
+fn where_no_name_can_be_made_the_rest_is_told() {
+    let room = room();
+    let who = everywhere(&[DOCS, READ, HISTORY]);
+    let page = room.page("# A\n", None);
+    room.keeps(&page);
+    room.says(&page, "# B\n");
+    let private = held(&room.session).paths.private();
+    std::fs::create_dir_all(private.join("veil-key")).unwrap();
+    let said = room.of(&who, &page).unwrap();
+    assert_eq!(said.latest.len(), 2);
+    assert!(said.latest.iter().all(|one| one.version.is_none()));
+}
+
+#[test]
 fn what_it_cannot_tell_of_is_refused_and_never_told_as_nothing() {
     let room = room();
     let page = room.page("# A\n", None);
@@ -1775,6 +1789,41 @@ mod of_agents {
 
         desk.room.says(&page, &bodies[1]);
         assert_eq!(named(&desk), told);
+    }
+
+    #[test]
+    fn versions_told_as_one_have_the_score_of_the_last_that_ran_enough() {
+        let mut desk = desk(|_| {});
+        let page = hook(&desk, None);
+        let plain = desk.room.body(&page);
+        let with = |token: &str| plain.replace("exit 2", &format!("# {token}\nexit 2"));
+        let (was, is) = (with(TOKEN), with(OTHER_TOKEN));
+        for body in [&was, &is] {
+            desk.room.says(&page, body);
+            desk.room.keeps(&page);
+        }
+        let paths = held(&desk.room.session).paths.clone();
+        let mut ledger = Ledger::open(paths.data(), &crate::answers::agents_sync::here());
+        for body in [&was, &is] {
+            let (yes, _) = tisty_core::agents::yes_of(body).unwrap();
+            ledger.register_hook(&page.file, yes);
+        }
+        ledger.keep(paths.data()).unwrap();
+        later(&mut desk, 10);
+        let ran = |minutes, body: &str| {
+            let version = hook_runs::version_of(&print_of_text(body));
+            called_as(&desk, minutes, Outcome::Ran, version);
+        };
+        ran(1, &is);
+        for n in 0..120 {
+            ran(2 + n * 60, &was);
+        }
+        let mut who = in_agents();
+        who.granted.push(grant(HISTORY, Reach::Root(Root::Agents)));
+        let said = desk.room.of(&who, &page).unwrap().versions;
+        assert_eq!(said.len(), 1);
+        assert_eq!(said[0].runs, 121);
+        assert!(said[0].score.is_some());
     }
 
     #[test]

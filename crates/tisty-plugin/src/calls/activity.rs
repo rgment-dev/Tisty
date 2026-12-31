@@ -218,7 +218,7 @@ pub struct RunVersion {
     pub since: String,
     /// How many times it ran since then.
     pub runs: u32,
-    /// From 1 to 5, or null when it ran too little to tell.
+    /// From 1 to 5, that of the latest text that ran enough where several read the same once covered, or null when it ran too little to tell.
     pub score: Option<u8>,
 }
 

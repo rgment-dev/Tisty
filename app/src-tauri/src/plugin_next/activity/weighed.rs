@@ -6,6 +6,7 @@ use tisty_core::api::mcp::hook_meter::{
 };
 use tisty_core::api::mcp::hook_runs::{Call as Run, Outcome};
 use tisty_core::i18n::{t, t_count, t_with};
+use tisty_plugin::calls::Fault;
 use tisty_plugin::calls::activity::{ActivityNote, NoteTone, RunEnd, RunVersion, ScorePart};
 
 use crate::answers::agent_docs;
@@ -303,9 +304,9 @@ fn advice(lang: &str, part: &Part) -> Option<String> {
 /// Each version that ran, the latest first, as its history names it. A call keeps only the start of that name, one whose history says nothing is left out, and those it names the same are told as one.
 pub(super) fn versions(
     own: &[Run<'_>],
-    name_of: impl Fn(&str) -> Option<String>,
+    name_of: impl Fn(&str) -> Result<Option<String>, Fault>,
     score: Option<&Score>,
-) -> Vec<RunVersion> {
+) -> Result<Vec<RunVersion>, Fault> {
     struct Ran {
         first: Timestamp,
         last: Timestamp,
@@ -336,13 +337,14 @@ pub(super) fn versions(
     all.sort_by_key(|(_, ran)| std::cmp::Reverse(ran.last));
     let mut named: Vec<(String, Ran, Option<u8>)> = Vec::new();
     for (short, ran) in all {
-        let Some(name) = name_of(short) else {
+        let Some(name) = name_of(short)? else {
             continue;
         };
         match named.iter_mut().find(|(one, ..)| *one == name) {
-            Some((_, whole, _)) => {
+            Some((_, whole, score)) => {
                 whole.first = whole.first.min(ran.first);
                 whole.runs += ran.runs;
+                *score = score.or_else(|| graded(short));
             }
             None => named.push((name, ran, graded(short))),
         }
@@ -353,5 +355,5 @@ pub(super) fn versions(
         runs: ran.runs,
         score,
     });
-    told.collect()
+    Ok(told.collect())
 }
