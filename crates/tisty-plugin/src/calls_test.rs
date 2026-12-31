@@ -513,8 +513,6 @@ fn only_the_closed_kinds_of_file_are_read_and_each_is_its_own_ending() {
         ("opml", SaveKind::Opml),
         ("html", SaveKind::Html),
         ("zip", SaveKind::Zip),
-        ("epub", SaveKind::Epub),
-        ("xlsx", SaveKind::Xlsx),
     ] {
         assert_eq!(
             serde_json::from_value::<SaveKind>(json!(said)).unwrap(),
@@ -523,17 +521,15 @@ fn only_the_closed_kinds_of_file_are_read_and_each_is_its_own_ending() {
         assert_eq!(kind.ending(), said);
     }
     #[cfg(not(tisty_flag = "plugin_api_next"))]
-    for later in [
-        "gif", "webp", "json", "ics", "opml", "html", "zip", "epub", "xlsx",
-    ] {
+    for later in ["gif", "webp", "json", "ics", "opml", "html", "zip"] {
         assert!(
             serde_json::from_value::<SaveKind>(json!(later)).is_err(),
             "{later:?}"
         );
     }
     for bad in [
-        "exe", "htm", "svgz", "PNG", "Png", "jpeg", "", " png", "png ", "js", "bat", "lnk", "xlsm",
-        "csv\0",
+        "exe", "htm", "svgz", "PNG", "Png", "jpeg", "", " png", "png ", "js", "bat", "lnk", "xlsx",
+        "epub", "xlsm", "csv\0",
     ] {
         assert!(
             serde_json::from_value::<SaveKind>(json!(bad)).is_err(),
