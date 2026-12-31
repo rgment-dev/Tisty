@@ -1,0 +1,168 @@
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Mutex, OnceLock};
+
+use serde_json::{Value, json};
+
+use tisty_core::Paths;
+use tisty_core::api::tasks::seats::{self, Lead, Seat};
+use tisty_core::model::TaskId;
+use tisty_platform::{Current, Processes};
+
+use super::refused::Refused;
+
+static SEAT: OnceLock<Option<Seat>> = OnceLock::new();
+static PARENT: OnceLock<Option<u32>> = OnceLock::new();
+static READ: Mutex<BTreeMap<TaskId, jiff::Timestamp>> = Mutex::new(BTreeMap::new());
+static STOPPED: Mutex<BTreeMap<TaskId, jiff::Timestamp>> = Mutex::new(BTreeMap::new());
+static TOLD_TAKEN: Mutex<BTreeSet<TaskId>> = Mutex::new(BTreeSet::new());
+
+thread_local! {
+    static TAKEN: RefCell<BTreeMap<TaskId, String>> = const { RefCell::new(BTreeMap::new()) };
+}
+
+pub(in crate::mcp) fn seated(paths: &Paths) {
+    seats::sweep(paths.cache(), std::time::SystemTime::now());
+    tisty_core::store::forget_old_tails(paths, std::time::SystemTime::now());
+    let _ = SEAT.set(Seat::take(paths.cache()));
+    let _ = PARENT.set(Current.parent_id());
+}
+
+fn parent() -> Option<u32> {
+    PARENT.get().copied().flatten()
+}
+
+// The one place that says who is writing, so a session named by the hooks can take its place.
+pub(in crate::mcp) fn writer() -> Option<&'static str> {
+    SEAT.get()?.as_ref().map(Seat::id)
+}
+
+pub(in crate::mcp) fn read(task: TaskId) {
+    if let Ok(mut read) = READ.lock() {
+        read.insert(task, jiff::Timestamp::now());
+    }
+}
+
+fn at(kept: &Mutex<BTreeMap<TaskId, jiff::Timestamp>>, task: TaskId) -> Option<jiff::Timestamp> {
+    kept.lock().ok().and_then(|kept| kept.get(&task).copied())
+}
+
+// Agents read a task before writing anyway, so only a read after being stopped takes it over.
+fn taken_over(task: TaskId, lead: jiff::Timestamp) -> bool {
+    let (Some(stopped), Some(read)) = (at(&STOPPED, task), at(&READ, task)) else {
+        return false;
+    };
+    stopped > lead && read > stopped
+}
+
+// A client that opens a second connection for the same session starts it from the same process.
+pub(in crate::mcp) fn ours(lead: &Lead, me: &str) -> bool {
+    lead.seat == me || lead.parent.is_some_and(|one| Some(one) == parent())
+}
+
+// Leading still: open, and its state written within the hour.
+pub(in crate::mcp) fn leading(paths: &Paths, lead: &Lead) -> bool {
+    seats::open(paths.cache(), &lead.seat) && !lead.idle(jiff::Timestamp::now())
+}
+
+pub(in crate::mcp) fn may_state(paths: &Paths, task: TaskId, title: &str) -> Result<(), Refused> {
+    let Some(me) = writer() else {
+        return Ok(());
+    };
+    let Some(lead) = seats::lead_of(paths.cache(), &task.to_string()) else {
+        return Ok(());
+    };
+    if ours(&lead, me) {
+        return Ok(());
+    }
+    let open = seats::open(paths.cache(), &lead.seat);
+    if !open || lead.idle(jiff::Timestamp::now()) || taken_over(task, lead.at) {
+        taken(task, title, &lead, open);
+        return Ok(());
+    }
+    if let Ok(mut stopped) = STOPPED.lock() {
+        stopped.insert(task, jiff::Timestamp::now());
+    }
+    Err(Refused::Tool(format!(
+        "another session on this computer leads {title:?}: it wrote its state {} and is still \
+         open, so nothing was ticked or written. If it gave you a step, leave a `task_note` with \
+         `step` instead; ticks, the state and saying it done are the lead's. If the person moved \
+         this task to you, `task_update` (`lead: true`) takes it, or `workspace_read` it now and \
+         write the state with what it says.",
+        ago(lead.at, jiff::Timestamp::now()),
+    )))
+}
+
+pub(in crate::mcp) fn held_by(lead: &Lead, open: bool) -> String {
+    format!(
+        "another session on this computer, which wrote its state {} and {}",
+        ago(lead.at, jiff::Timestamp::now()),
+        match open {
+            true => "is still open",
+            false => "has since closed",
+        }
+    )
+}
+
+fn taken(task: TaskId, title: &str, lead: &Lead, open: bool) {
+    let said = format!(
+        "{title:?} was led by {}: its ticks, state and done are yours from here.",
+        held_by(lead, open)
+    );
+    TAKEN.with(|taken| taken.borrow_mut().insert(task, said));
+}
+
+pub(in crate::mcp) fn afresh() {
+    TAKEN.with(|taken| taken.borrow_mut().clear());
+}
+
+/// Told once a session per task, and only with an answer that went through.
+pub(in crate::mcp) fn taken_onto(mut answer: Value) -> Value {
+    let taken = TAKEN.with(|taken| std::mem::take(&mut *taken.borrow_mut()));
+    let Ok(mut told) = TOLD_TAKEN.lock() else {
+        return answer;
+    };
+    let said: Vec<String> = taken
+        .into_iter()
+        .filter(|(task, _)| told.insert(*task))
+        .map(|(_, said)| said)
+        .collect();
+    if said.is_empty() {
+        return answer;
+    }
+    if let Some(text) = answer["content"][0]["text"].as_str() {
+        answer["content"][0]["text"] = json!(format!("{text} {}", said.join(" ")));
+    }
+    if let Some(fields) = answer["structuredContent"].as_object_mut() {
+        fields.insert("lead_taken".into(), json!(said.join(" ")));
+    }
+    answer
+}
+
+pub(in crate::mcp) fn stated(paths: &Paths, task: TaskId) {
+    if let Some(me) = writer() {
+        let lead = Lead {
+            seat: me.to_string(),
+            parent: parent(),
+            at: jiff::Timestamp::now(),
+        };
+        seats::led(paths.cache(), &task.to_string(), &lead);
+    }
+}
+
+pub(in crate::mcp) fn ago(at: jiff::Timestamp, now: jiff::Timestamp) -> String {
+    let minutes = (now.as_second() - at.as_second()).max(0) / 60;
+    match minutes {
+        0 => "less than a minute ago".to_string(),
+        1 => "1 minute ago".to_string(),
+        2..60 => format!("{minutes} minutes ago"),
+        60..120 => "1 hour ago".to_string(),
+        120..1440 => format!("{} hours ago", minutes / 60),
+        1440..2880 => "1 day ago".to_string(),
+        _ => format!("{} days ago", minutes / 1440),
+    }
+}
+
+#[cfg(test)]
+#[path = "who_leads_test.rs"]
+mod tests;

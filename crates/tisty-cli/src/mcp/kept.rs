@@ -24,4 +24,6 @@ pub(super) mod shown;
 pub(super) mod sights;
 pub(super) mod telling;
 pub(super) mod unpathing;
+pub(super) mod who_leads;
+pub(super) mod within_reach;
 pub(super) mod worded;

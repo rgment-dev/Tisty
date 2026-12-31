@@ -1,6 +1,7 @@
 use tisty_core::State;
 use tisty_core::model::Task;
 
+pub(in crate::mcp) use crate::mcp::kept::within_reach::marked_as;
 use crate::mcp::when;
 
 pub(in crate::mcp) const SAID_DONE_WAY_OUT: &str = "add what is new to it with `task_note`; new work \
@@ -30,8 +31,4 @@ pub(in crate::mcp) fn proof_asked(state: &State, task: &Task) -> &'static str {
         true => "with the branch, the commit and how you verified it",
         false => "saying how you checked it",
     }
-}
-
-pub(in crate::mcp) fn marked_as(said: &tisty_core::model::Resolved) -> &'static str {
-    if said.drop { "not to be done" } else { "done" }
 }
