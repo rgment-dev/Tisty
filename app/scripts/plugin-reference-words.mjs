@@ -201,6 +201,8 @@ export const LIMITS = {
   bytesADay: { en: "Bytes of new files per day", es: "Bytes de archivos nuevos por día" },
   aside: { en: "Pieces set aside at once", es: "Fragmentos apartados a la vez" },
   saysCharacters: { en: "Characters of `says`", es: "Caracteres de `says`" },
+  answerBytes: { en: "Size of a response in the form asked for", es: "Tamaño de una respuesta en la forma pedida" },
+  broughtBytes: { en: "Total size of the files sent", es: "Tamaño total de los archivos enviados" },
   pageCharacters: { en: "Characters of the task's page", es: "Caracteres de la página de la tarea" },
   noteCharacters: { en: "Characters of each note", es: "Caracteres de cada nota" },
   bytes: { en: "Maximum size", es: "Tamaño máximo" },

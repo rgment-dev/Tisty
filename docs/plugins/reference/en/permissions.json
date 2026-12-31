@@ -5,6 +5,10 @@
   "docs.read": "Read the person's documents and folders.",
   "docs.private": "Read a type of document that is hidden from other plugins, such as the diary.",
   "docs.write": "Create documents and change their content.",
+  "docs.add": {
+    "since": "1.1.0",
+    "said": "Create documents and add text or entries to them, without changing what they already say."
+  },
   "blocks.write": "Save changes in the plugin's own blocks without asking the person each time.",
   "docs.locked": "Read documents that are locked or archived.",
   "links.read": "Read how tasks, documents, tags and files are connected.",

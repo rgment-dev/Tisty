@@ -7,14 +7,66 @@
         "Tisty follows a redirect only if it leads to another approved site. If the request includes a key, only within the same site. Otherwise, the response is the redirect itself, with its destination in `location`.",
         "An error status from the server, such as 404 or 500, is a normal response: it arrives in `status` and the call is not refused.",
         "A request that fails may have reached the server. Take this into account before sending it again.",
-        "To send a key, the plugin also needs the permission `settings.own`."
+        "To send a key, the plugin also needs the permission `settings.own`.",
+        {
+          "since": "1.1.0",
+          "said": "It also reaches a site the person gave with `network.askSite`, on that same origin and with no `secret`. With `account`, it reaches only the hosts of the accounts of `network.signIn`."
+        },
+        {
+          "since": "1.1.0",
+          "said": "A `GET` or a `HEAD` that gets no complete response is sent again, up to twice and within the same time."
+        },
+        {
+          "since": "1.1.0",
+          "said": "Send only one of `body`, `bytes`, `file` and `parts`. `GET` and `HEAD` take none of them."
+        },
+        {
+          "since": "1.1.0",
+          "said": "A file is sent with its passwords and keys covered, and `veiled` counts them. To send a file, the plugin also needs what `files.read` needs for it."
+        },
+        {
+          "since": "1.1.0",
+          "said": "The time to respond is 8 seconds, or what `waitSeconds` says. A request that asks for more than 8 runs apart from the quick ones: one at a time per plugin and four across all plugins."
+        },
+        {
+          "since": "1.1.0",
+          "said": "It is also refused as `too-big` if the files sent weigh more than 20 MB, and as `unfit` if the account no longer exists or its address was added after the person signed in. In the last case, ask them to sign in again."
+        }
       ],
       "params": {
         "url": "An `https://` address of an approved site, with no port and no user.",
         "body": "Content to send, as text. Up to 500 KB. Not allowed with `GET` and `HEAD`.",
         "headers": "Request headers. Up to 32. Those controlled by Tisty are not allowed, such as `cookie`, `host`, `origin` and `user-agent`. When a key is sent, neither are `range` and `if-range`.",
         "method": "HTTP method. If omitted, it is `GET`.",
-        "secret": "Key from the plugin's settings to add to the request. It is sent only to the site declared in that setting. If the response repeats a key of 20 characters or more, Tisty replaces it with `[secret]`."
+        "secret": "Key from the plugin's settings to add to the request. It is sent only to the site declared in that setting. If the response repeats a key of 20 characters or more, Tisty replaces it with `[secret]`.",
+        "account": {
+          "since": "1.1.0",
+          "said": "Name of an account, as `network.signIn` gives it. Tisty adds its key in `authorization`, only for the hosts of that account. It can't go with `secret` or with your own `authorization`, `range` or `if-range` header, and a redirect is not followed."
+        },
+        "after": {
+          "since": "1.1.0",
+          "said": "Value of `next` from the previous response, to get the following part. Send it with the same `url`, `account` and `secret`, and nothing else. The site is not asked again."
+        },
+        "bytes": {
+          "since": "1.1.0",
+          "said": "Content to send, in base64, such as an image. Set its type in `content-type`."
+        },
+        "file": {
+          "since": "1.1.0",
+          "said": "File to send: one kept inside Tisty or one in a folder the person gave, named as `files.list` does. Up to 20 MB. Tisty sets its `content-type` unless you set one."
+        },
+        "parts": {
+          "since": "1.1.0",
+          "said": "Parts of a form with files. Tisty sets the `content-type`, so you can't send that header."
+        },
+        "form": {
+          "since": "1.1.0",
+          "said": "Form in which to receive the response, in `content`."
+        },
+        "waitSeconds": {
+          "since": "1.1.0",
+          "said": "Seconds to wait for the whole response, from 1 to 600. If omitted, 8."
+        }
       },
       "errors": {
         "denied": "The permission is missing, or the person did not approve that site.",
@@ -22,7 +74,35 @@
         "unfit": "The person has not saved the key, or saved it for another site.",
         "too-big": "The content sent exceeds 500 KB.",
         "busy": "Two requests from the plugin are already in progress, or four across all plugins.",
-        "failed": "The site could not be reached, or the full response did not arrive within 8 seconds."
+        "failed": "The site could not be reached, or the full response did not arrive within 8 seconds.",
+        "missing": {
+          "since": "1.1.0",
+          "said": "The file of `file` or `parts` does not exist or is out of the plugin's reach, or the part asked with `after` is no longer kept."
+        },
+        "declined": {
+          "since": "1.1.0",
+          "said": "The person said no, either to sending the request or to sending a file in it."
+        },
+        "unapproved": {
+          "since": "1.1.0",
+          "said": "The person has not given the place of that file to be read."
+        },
+        "barred": {
+          "since": "1.1.0",
+          "said": "The system does not let Tisty reach the file."
+        },
+        "behind": {
+          "since": "1.1.0",
+          "said": "The file is not on this computer yet."
+        },
+        "not-running": {
+          "since": "1.1.0",
+          "said": "The file is in a Linux distribution that is not running."
+        },
+        "changed": {
+          "since": "1.1.0",
+          "said": "The file or its place changed while it was being read."
+        }
       }
     },
     "notices.show": {
@@ -583,7 +663,19 @@
       "fields": {
         "body": "Content of the response, as text.",
         "headers": "Response headers. Only `content-type`, `etag`, `last-modified`, `link`, `location` and `retry-after` are included.",
-        "status": "HTTP status code. An error code, such as 404, is also a response and not a refusal."
+        "status": "HTTP status code. An error code, such as 404, is also a response and not a refusal.",
+        "content": {
+          "since": "1.1.0",
+          "said": "Response in the form asked with `form`, and then `body` is empty. It is `null` if you asked for none, or if the response can't be given in that form or is too large for it; then it comes in `body`."
+        },
+        "next": {
+          "since": "1.1.0",
+          "said": "Value to send in `after` for the part that follows, within 5 minutes of the first. It is `null` if this is the last."
+        },
+        "veiled": {
+          "since": "1.1.0",
+          "said": "How many passwords or keys were covered in the files sent."
+        }
       }
     },
     "Body": {
@@ -600,7 +692,35 @@
         "headers": "Request headers. Up to 32. Those controlled by Tisty are not allowed, such as `cookie`, `host`, `origin` and `user-agent`. When a key is sent, neither are `range` and `if-range`.",
         "method": "HTTP method. If omitted, it is `GET`.",
         "secret": "Key from the plugin's settings to add to the request. It is sent only to the site declared in that setting. If the response repeats a key of 20 characters or more, Tisty replaces it with `[secret]`.",
-        "url": "An `https://` address of an approved site, with no port and no user."
+        "url": "An `https://` address of an approved site, with no port and no user.",
+        "account": {
+          "since": "1.1.0",
+          "said": "Account to send the request with."
+        },
+        "after": {
+          "since": "1.1.0",
+          "said": "Part that follows of a long response."
+        },
+        "bytes": {
+          "since": "1.1.0",
+          "said": "Content to send, in base64."
+        },
+        "file": {
+          "since": "1.1.0",
+          "said": "File to send."
+        },
+        "parts": {
+          "since": "1.1.0",
+          "said": "Parts of a form."
+        },
+        "form": {
+          "since": "1.1.0",
+          "said": "Form in which to receive the response."
+        },
+        "waitSeconds": {
+          "since": "1.1.0",
+          "said": "Seconds to wait for the response."
+        }
       }
     },
     "NoticeOpens": {
@@ -1301,7 +1421,15 @@
         "behind": "Another computer may have a newer version, or the text has not been downloaded yet.",
         "barred": "The operating system does not give Tisty access.",
         "absent": "This system does not have the feature.",
-        "not-running": "The item is not running, and Tisty does not start it just to read it."
+        "not-running": "The item is not running, and Tisty does not start it just to read it.",
+        "off": {
+          "since": "1.1.0",
+          "said": "The person turned off in Settings what the call needs."
+        },
+        "declined": {
+          "since": "1.1.0",
+          "said": "The person said no, so nothing was done."
+        }
       }
     },
     "SaidData": {
@@ -1401,6 +1529,28 @@
         "done": "It is done.",
         "waiting": "It is kept, and nothing changes until the person decides. `reviews.list` shows it.",
         "declined": "The person said no."
+      }
+    },
+    "AnswerForm": {
+      "since": "1.1.0",
+      "is": "Form in which `network.fetch` gives a response.",
+      "values": {
+        "text": "The text as it is. A long one arrives in parts.",
+        "bytes": "The bytes, such as those of an image.",
+        "markdown": "The text as Markdown, also from an HTML page. A long one arrives in parts.",
+        "events": "The events of a calendar.",
+        "data": "The values of a JSON, JSONL, TOML or XML response."
+      }
+    },
+    "SentPart": {
+      "since": "1.1.0",
+      "is": "One part of a form. It holds one of `text`, `bytes` and `file`.",
+      "fields": {
+        "name": "Name the server expects for the part.",
+        "text": "Text of the part. Up to 500 KB.",
+        "bytes": "Content of the part, in base64.",
+        "file": "File of the part, named as `files.list` does.",
+        "fileName": "Name of the file, with its extension, which also gives its type. If omitted, a `file` keeps its own name, and `text` or `bytes` are not sent as a file."
       }
     }
   }

@@ -7,14 +7,66 @@
         "Tisty sigue una redirección solo si lleva a otro sitio autorizado. Si la solicitud incluye una clave, solo dentro del mismo sitio. En los demás casos, la respuesta es la propia redirección, con su destino en `location`.",
         "Un estado de error del servidor, como 404 o 500, es una respuesta normal: llega en `status` y la llamada no se rechaza.",
         "Una solicitud que falla pudo haber llegado al servidor. Tenlo en cuenta antes de repetirla.",
-        "Para enviar una clave, el plugin también necesita el permiso `settings.own`."
+        "Para enviar una clave, el plugin también necesita el permiso `settings.own`.",
+        {
+          "since": "1.1.0",
+          "said": "También llega a un sitio que la persona dio con `network.askSite`, en ese mismo origen y sin `secret`. Con `account`, llega solo a los hosts de las cuentas de `network.signIn`."
+        },
+        {
+          "since": "1.1.0",
+          "said": "Un `GET` o un `HEAD` que no recibe la respuesta completa se envía de nuevo, hasta dos veces y dentro del mismo tiempo."
+        },
+        {
+          "since": "1.1.0",
+          "said": "Envía solo uno de `body`, `bytes`, `file` y `parts`. `GET` y `HEAD` no admiten ninguno."
+        },
+        {
+          "since": "1.1.0",
+          "said": "Un archivo se envía con sus contraseñas y claves tapadas, y `veiled` las cuenta. Para enviar un archivo, el plugin también necesita lo que `files.read` pide para él."
+        },
+        {
+          "since": "1.1.0",
+          "said": "El tiempo para responder es de 8 segundos, o lo que diga `waitSeconds`. Una solicitud que pide más de 8 va aparte de las rápidas: una a la vez por plugin y cuatro entre todos los plugins."
+        },
+        {
+          "since": "1.1.0",
+          "said": "También se rechaza con `too-big` si los archivos enviados pesan más de 20 MB, y con `unfit` si la cuenta ya no existe o su dirección se agregó después de que la persona inició sesión. En este último caso, pídele que vuelva a iniciarla."
+        }
       ],
       "params": {
         "url": "Dirección `https://` de un sitio autorizado, sin puerto ni usuario.",
         "body": "Contenido que se envía, como texto. Máximo 500 KB. `GET` y `HEAD` no lo admiten.",
         "headers": "Encabezados de la solicitud. Máximo 32. No se admiten los que controla Tisty, como `cookie`, `host`, `origin` y `user-agent`. Si se envía una clave, tampoco `range` ni `if-range`.",
         "method": "Método HTTP. Si se omite, es `GET`.",
-        "secret": "Clave de los ajustes del plugin que se agrega a la solicitud. Solo se envía al sitio que declara ese ajuste. Si la respuesta repite una clave de 20 caracteres o más, Tisty la reemplaza por `[secret]`."
+        "secret": "Clave de los ajustes del plugin que se agrega a la solicitud. Solo se envía al sitio que declara ese ajuste. Si la respuesta repite una clave de 20 caracteres o más, Tisty la reemplaza por `[secret]`.",
+        "account": {
+          "since": "1.1.0",
+          "said": "Nombre de una cuenta, como lo da `network.signIn`. Tisty agrega su clave en `authorization`, solo para los hosts de esa cuenta. No puede ir con `secret` ni con un encabezado `authorization`, `range` o `if-range` tuyo, y no se sigue ninguna redirección."
+        },
+        "after": {
+          "since": "1.1.0",
+          "said": "Valor de `next` de la respuesta anterior, para obtener la parte siguiente. Envíalo con los mismos `url`, `account` y `secret`, y nada más. No se vuelve a consultar al sitio."
+        },
+        "bytes": {
+          "since": "1.1.0",
+          "said": "Contenido que se envía, en base64, como una imagen. Indica su tipo en `content-type`."
+        },
+        "file": {
+          "since": "1.1.0",
+          "said": "Archivo que se envía: uno guardado dentro de Tisty o uno de una carpeta que dio la persona, nombrado como lo hace `files.list`. Máximo 20 MB. Tisty pone su `content-type` si no indicas uno."
+        },
+        "parts": {
+          "since": "1.1.0",
+          "said": "Partes de un formulario con archivos. Tisty pone el `content-type`, así que no puedes enviar ese encabezado."
+        },
+        "form": {
+          "since": "1.1.0",
+          "said": "Forma en la que quieres recibir la respuesta, en `content`."
+        },
+        "waitSeconds": {
+          "since": "1.1.0",
+          "said": "Segundos que se espera la respuesta completa, de 1 a 600. Si se omite, 8."
+        }
       },
       "errors": {
         "denied": "Falta el permiso, o la persona no autorizó ese sitio.",
@@ -22,7 +74,35 @@
         "unfit": "La persona no ha guardado la clave, o la guardó para otro sitio.",
         "too-big": "El contenido enviado supera los 500 KB.",
         "busy": "Ya hay dos solicitudes del plugin en curso, o cuatro entre todos los plugins.",
-        "failed": "No se pudo conectar con el sitio, o la respuesta no llegó completa en 8 segundos."
+        "failed": "No se pudo conectar con el sitio, o la respuesta no llegó completa en 8 segundos.",
+        "missing": {
+          "since": "1.1.0",
+          "said": "El archivo de `file` o `parts` no existe o está fuera del alcance del plugin, o la parte pedida con `after` ya no está guardada."
+        },
+        "declined": {
+          "since": "1.1.0",
+          "said": "La persona dijo que no, a enviar la solicitud o a enviar un archivo en ella."
+        },
+        "unapproved": {
+          "since": "1.1.0",
+          "said": "La persona no ha dado el lugar de ese archivo para leerlo."
+        },
+        "barred": {
+          "since": "1.1.0",
+          "said": "El sistema no deja que Tisty llegue al archivo."
+        },
+        "behind": {
+          "since": "1.1.0",
+          "said": "El archivo todavía no está en este equipo."
+        },
+        "not-running": {
+          "since": "1.1.0",
+          "said": "El archivo está en una distribución de Linux que no está en ejecución."
+        },
+        "changed": {
+          "since": "1.1.0",
+          "said": "El archivo o su lugar cambió mientras se leía."
+        }
       }
     },
     "notices.show": {
@@ -583,7 +663,19 @@
       "fields": {
         "body": "Contenido de la respuesta, como texto.",
         "headers": "Encabezados de la respuesta. Solo se incluyen `content-type`, `etag`, `last-modified`, `link`, `location` y `retry-after`.",
-        "status": "Código de estado HTTP. Uno de error, como 404, también es una respuesta y no un rechazo."
+        "status": "Código de estado HTTP. Uno de error, como 404, también es una respuesta y no un rechazo.",
+        "content": {
+          "since": "1.1.0",
+          "said": "Respuesta en la forma pedida con `form`; entonces `body` queda vacío. Es `null` si no pediste ninguna, o si la respuesta no se puede entregar en esa forma o es demasiado grande para ella; en ese caso llega en `body`."
+        },
+        "next": {
+          "since": "1.1.0",
+          "said": "Valor que se envía en `after` para la parte siguiente, dentro de los 5 minutos desde la primera. Es `null` si esta es la última."
+        },
+        "veiled": {
+          "since": "1.1.0",
+          "said": "Cuántas contraseñas o claves se taparon en los archivos enviados."
+        }
       }
     },
     "Body": {
@@ -600,7 +692,35 @@
         "headers": "Encabezados de la solicitud. Máximo 32. No se admiten los que controla Tisty, como `cookie`, `host`, `origin` y `user-agent`. Si se envía una clave, tampoco `range` ni `if-range`.",
         "method": "Método HTTP. Si se omite, es `GET`.",
         "secret": "Clave de los ajustes del plugin que se agrega a la solicitud. Solo se envía al sitio que declara ese ajuste. Si la respuesta repite una clave de 20 caracteres o más, Tisty la reemplaza por `[secret]`.",
-        "url": "Dirección `https://` de un sitio autorizado, sin puerto ni usuario."
+        "url": "Dirección `https://` de un sitio autorizado, sin puerto ni usuario.",
+        "account": {
+          "since": "1.1.0",
+          "said": "Cuenta con la que se envía la solicitud."
+        },
+        "after": {
+          "since": "1.1.0",
+          "said": "Parte siguiente de una respuesta larga."
+        },
+        "bytes": {
+          "since": "1.1.0",
+          "said": "Contenido que se envía, en base64."
+        },
+        "file": {
+          "since": "1.1.0",
+          "said": "Archivo que se envía."
+        },
+        "parts": {
+          "since": "1.1.0",
+          "said": "Partes de un formulario."
+        },
+        "form": {
+          "since": "1.1.0",
+          "said": "Forma en la que se recibe la respuesta."
+        },
+        "waitSeconds": {
+          "since": "1.1.0",
+          "said": "Segundos que se espera la respuesta."
+        }
       }
     },
     "NoticeOpens": {
@@ -1301,7 +1421,15 @@
         "behind": "Otro equipo puede tener una versión más reciente, o el texto todavía no se ha descargado.",
         "barred": "El sistema operativo no le da acceso a Tisty.",
         "absent": "Este sistema no tiene la función.",
-        "not-running": "El elemento no está en ejecución, y Tisty no lo inicia solo para leerlo."
+        "not-running": "El elemento no está en ejecución, y Tisty no lo inicia solo para leerlo.",
+        "off": {
+          "since": "1.1.0",
+          "said": "La persona desactivó en Ajustes lo que la llamada necesita."
+        },
+        "declined": {
+          "since": "1.1.0",
+          "said": "La persona dijo que no, así que no se hizo nada."
+        }
       }
     },
     "SaidData": {
@@ -1401,6 +1529,28 @@
         "done": "Se hizo.",
         "waiting": "Queda guardado, y nada cambia hasta que la persona decida. `reviews.list` lo muestra.",
         "declined": "La persona dijo que no."
+      }
+    },
+    "AnswerForm": {
+      "since": "1.1.0",
+      "is": "Forma en la que `network.fetch` entrega una respuesta.",
+      "values": {
+        "text": "El texto tal cual. Si es largo, llega por partes.",
+        "bytes": "Los bytes, como los de una imagen.",
+        "markdown": "El texto como Markdown, también desde una página HTML. Si es largo, llega por partes.",
+        "events": "Los eventos de un calendario.",
+        "data": "Los valores de una respuesta JSON, JSONL, TOML o XML."
+      }
+    },
+    "SentPart": {
+      "since": "1.1.0",
+      "is": "Una parte de un formulario. Lleva uno de `text`, `bytes` y `file`.",
+      "fields": {
+        "name": "Nombre que el servidor espera para la parte.",
+        "text": "Texto de la parte. Máximo 500 KB.",
+        "bytes": "Contenido de la parte, en base64.",
+        "file": "Archivo de la parte, nombrado como lo hace `files.list`.",
+        "fileName": "Nombre del archivo, con su extensión, que además indica su tipo. Si se omite, un `file` conserva su nombre, y `text` o `bytes` no se envían como archivo."
       }
     }
   }
