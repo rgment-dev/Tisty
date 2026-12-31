@@ -498,7 +498,7 @@ fn plugins_must_never_be_kept_in_the_cache_which_a_restore_empties_whole() {
     sources.push(src.join("viewing").join("plugin_window.rs"));
     sources.push(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../crates/tisty-cli/src/mcp/plugin_guides.rs"),
+            .join("../../crates/tisty-cli/src/mcp/workspace/plugin_guides.rs"),
     );
     assert!(sources.len() >= 5, "{sources:?}");
 

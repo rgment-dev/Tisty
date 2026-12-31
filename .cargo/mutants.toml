@@ -9,7 +9,7 @@ exclude_globs = [
   "crates/tisty-core/src/model/icon.rs",
   "crates/tisty-core/src/model/mark.rs",
   "crates/tisty-markdown/src/vocab.rs",
-  "crates/tisty-cli/src/mcp/tool_list.rs",
+  "crates/tisty-cli/src/mcp/door/tool_list.rs",
 ]
 exclude_re = [
   "impl.* (Debug|Display|Default) for",
