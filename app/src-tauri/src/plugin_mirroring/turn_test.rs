@@ -170,6 +170,7 @@ impl Room {
                 folder: Some(self.folder),
                 ..Selection::default()
             },
+            own: Default::default(),
             to: vec![Target {
                 place: "notes".into(),
                 at: "{title}.md".into(),

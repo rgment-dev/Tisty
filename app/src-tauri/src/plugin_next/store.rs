@@ -4,7 +4,8 @@ use std::sync::Mutex;
 use jiff::Timestamp;
 use serde_json::{Value, json as said};
 use tisty_core::api::programs::plugin_data::{self, Slot};
-use tisty_core::event::{self, OWN, Op};
+use tisty_core::api::syncing::mirror::{Owned, Why};
+use tisty_core::event::{self, DeviceId, OWN, Op};
 use tisty_core::state::State;
 use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::own::{Deleted, Key, StoreDelete, StoreGet, StoreList, StoreSet, Stored};
@@ -185,6 +186,44 @@ pub(super) fn told(state: &State, record: &Installed, of: &event::Thing) -> Opti
 struct Found {
     value: Value,
     synced: bool,
+    /// Which computer wrote it, when it travels.
+    by: Option<DeviceId>,
+}
+
+/// Whether the plugin keeps something under that name for itself, wherever it is. It needs the permission of its part.
+pub fn keeps(
+    state: &State,
+    private: &std::path::Path,
+    record: &Installed,
+    key: &str,
+) -> Result<bool, Fault> {
+    let store = Store::of(record);
+    if !(store.here || store.synced) {
+        return Err(lacks::of(record, PERMISSION).into());
+    }
+    let key = key.to_owned();
+    let slot = Slot { of: None, key };
+    Ok(store.found(state, private, &slot)?.is_some())
+}
+
+/// What it keeps under that name, for a mirror of its own to take.
+pub fn owned(
+    state: &State,
+    private: &std::path::Path,
+    record: &Installed,
+    key: &str,
+) -> Result<Option<Owned>, Why> {
+    let store = Store::of(record);
+    if !(store.here || store.synced) {
+        return Err(Why::Unagreed);
+    }
+    let key = key.to_owned();
+    let slot = Slot { of: None, key };
+    let found = store.found(state, private, &slot);
+    Ok(found.map_err(|_| Why::Failed)?.map(|one| Owned {
+        value: one.value,
+        by: one.by,
+    }))
 }
 
 /// What one plugin keeps, wherever it is: in its names, beside them, or in the log. Each part answers only to its own
@@ -253,12 +292,14 @@ impl<'a> Store<'a> {
             return Ok(Some(Found {
                 value: near.value.clone(),
                 synced: false,
+                by: None,
             }));
         }
         if let Some(far) = far {
             return Ok(Some(Found {
                 value: far.value.clone(),
                 synced: true,
+                by: Some(far.by.clone()),
             }));
         }
         let named = match slot.of {
@@ -268,6 +309,7 @@ impl<'a> Store<'a> {
         Ok(named.map(|value| Found {
             value,
             synced: false,
+            by: None,
         }))
     }
 
@@ -279,8 +321,8 @@ impl<'a> Store<'a> {
     ) -> Result<BTreeMap<Slot, Found>, Refused> {
         let mut all = BTreeMap::new();
         for (key, value) in self.names(private)? {
-            let synced = false;
-            all.insert(Slot { of: None, key }, Found { value, synced });
+            let (synced, by) = (false, None);
+            all.insert(Slot { of: None, key }, Found { value, synced, by });
         }
         let whose = whose(self.record);
         let far: BTreeMap<_, _> = match self.synced {
@@ -294,6 +336,7 @@ impl<'a> Store<'a> {
                 Found {
                     value,
                     synced: true,
+                    by: Some(one.by.clone()),
                 },
             );
         }
@@ -306,6 +349,7 @@ impl<'a> Store<'a> {
                     Found {
                         value,
                         synced: false,
+                        by: None,
                     },
                 );
             }

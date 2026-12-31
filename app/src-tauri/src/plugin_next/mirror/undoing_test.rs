@@ -3,6 +3,7 @@ use tisty_core::api::syncing::mirror::named as mirror_of;
 
 use super::super::here::tests::{EVERY, Room, holding, of_docs};
 use super::*;
+use crate::held;
 
 struct Desk {
     room: Room,
@@ -322,4 +323,56 @@ fn one_whose_file_is_already_gone_keeps_nothing_from_being_undone() {
     assert_eq!((shown.goes, shown.some.len()), (1, 1));
     desk.agrees(&record).unwrap();
     assert!(!desk.is_set() && desk.there() == [false, false]);
+}
+
+#[test]
+fn a_piece_that_goes_leaves_its_file_as_it_was_before_it() {
+    let record = holding(EVERY);
+    let mut desk = Desk::new(&record, &["Trip"]);
+    let file = desk.at.join("list.md");
+    let was = "# Mine\r\n\r\nkept\r\n";
+    std::fs::write(&file, was).unwrap();
+    let mut union = of_docs(&desk.room, &[&desk.docs[0]], "list.md", (true, false));
+    union["to"][0]["part"] = json!({ "kind": "section", "at": "Plan" });
+    desk.room.keeps(&record, union);
+    desk.room.rounds(&record);
+    assert_ne!(std::fs::read_to_string(&file).unwrap(), was);
+    let shown = desk.asks(&record, json!({ "mirror": "notes", "remove": true }));
+    assert_eq!(shown.unwrap().pieces, 1);
+    desk.agrees(&record).unwrap();
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), was);
+}
+
+#[test]
+fn what_a_plugin_keeps_is_called_by_its_name_when_its_file_goes() {
+    let record = holding(&[EVERY, &["store.own"]].concat());
+    let mut desk = Desk::new(&record, &["Trip"]);
+    let private = held(&desk.room.session).paths.private();
+    let set = crate::plugin_own::Asked::set("entry", json!("words\n")).unwrap();
+    crate::plugin_own::answered(&private, &record.id, set).unwrap();
+    let mut union = of_docs(&desk.room, &[], "{title}.txt", (true, false));
+    union["of"] = json!({});
+    union["own"] = json!(["entry"]);
+    desk.room.keeps(&record, union);
+    let laid = desk.room.asks(&record, |ground| {
+        let (state, _) = desk.room.now();
+        ground.laid(
+            &state,
+            &held(&desk.room.session).config.device_id,
+            &desk.room.book,
+        )
+    });
+    let yes = tisty_core::api::syncing::mirror::Answer {
+        keep: tisty_core::api::syncing::mirror::Side::Doc,
+        here: tisty_core::api::syncing::linked::printed(b"words\n"),
+        there: None,
+        anew: false,
+    };
+    desk.room.book.answer(laid.due[0].thing().spot(), yes);
+    desk.room.rounds(&record);
+    assert!(desk.at.join("entry.txt").exists());
+    let shown = desk.asks(&record, json!({ "mirror": "notes", "remove": true }));
+    let shown = shown.unwrap();
+    let entry = shown.some.iter().find(|one| one.at.ends_with("entry.txt"));
+    assert_eq!(entry.unwrap().title.as_deref(), Some("entry"));
 }

@@ -1,5 +1,6 @@
 import type { MirrorOf } from "../api/pluginMirrors";
 import { fill, t } from "../locales";
+import type { FilePart } from "../plugins/next/types";
 import { plainToSee } from "./unseen";
 
 export const MIRROR_WAYS = {
@@ -7,6 +8,21 @@ export const MIRROR_WAYS = {
   in: "pluginMirrorIn",
   both: "pluginMirrorBoth",
 } as const;
+
+const PARTS = {
+  key: "pluginMirrorPartKey",
+  line: "pluginMirrorPartLine",
+  section: "pluginMirrorPartSection",
+  item: "pluginMirrorPartItem",
+} as const;
+
+export const partSaid = ({ kind, at }: FilePart) => fill(PARTS[kind], plainToSee(at));
+
+/** Whether it says each thing it takes, and not what they meet. */
+export const namesEach = ({ titles, own }: MirrorOf) => titles.length + own.length > 0;
+
+export const ownSaid = ({ own }: MirrorOf) =>
+  own.length > 0 && fill("pluginMirrorOwn", listed(own));
 
 const listed = (all: readonly string[]) => all.map(plainToSee).join(", ");
 

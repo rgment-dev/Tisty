@@ -1895,6 +1895,7 @@ fn a_document_of_assistants_that_mirror_keeps_with_a_file_is_taken_back() {
             folder: Some(robots),
             ..Default::default()
         },
+        own: Default::default(),
         to: vec![Target {
             place: "notes".to_owned(),
             at: "{title}.md".to_owned(),

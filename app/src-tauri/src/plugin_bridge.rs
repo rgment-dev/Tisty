@@ -1393,6 +1393,7 @@ pub(crate) fn answered(
     #[cfg(tisty_flag = "plugin_api_next")]
     if writes {
         crate::plugin_next::live::moved(app, tisty_plugin::watching::STORE, Some(&record.id));
+        crate::plugin_mirroring::owned(app, record);
     }
     Ok(plugin_letting::marked(said, apart))
 }

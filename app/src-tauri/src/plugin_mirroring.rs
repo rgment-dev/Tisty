@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 
 use tauri::Manager;
 use tisty_core::State;
-use tisty_core::api::syncing::mirror::{Act, Stood, mended};
-use tisty_core::event::Whose;
+use tisty_core::api::syncing::mirror::{Act, Stood, Union, mended};
+use tisty_core::event::{OWN, Whose};
 use tisty_core::state::same_name;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_platform::watching::{Watch, watch};
@@ -152,6 +152,17 @@ pub fn noted(app: &tauri::AppHandle) {
     wake(app, Wake::Stirred);
 }
 
+/// A plugin changed what it keeps for itself, which only it knows when it stays on this computer.
+pub fn owned(app: &tauri::AppHandle, record: &Installed) {
+    let by = crate::plugin_synced::whose(record);
+    let state = held(&app.state::<Mutex<Session>>()).state.clone();
+    let takes = |union: Union| !union.own.is_empty();
+    let mut its = state.mirrors().filter(|one| *one.whose == by);
+    if its.any(|one| one.union.is_some_and(takes)) {
+        wake(app, Wake::Look);
+    }
+}
+
 fn stands(app: &tauri::AppHandle, now: Option<Stands>) {
     let Some(one) = app.try_state::<Mirroring>() else {
         return;
@@ -249,6 +260,13 @@ fn print(state: &State, book: Option<Vec<u8>>) -> Option<String> {
     let mut said = String::new();
     for one in state.mirrors() {
         let _ = write!(said, "{}{}", one.name(), one.print());
+    }
+    for one in state.mirrors() {
+        let keys = one.union.map(|union| union.own).unwrap_or_default();
+        let kept = state.held_for(one.whose, OWN);
+        for (slot, held) in kept.filter(|(slot, _)| keys.contains(&slot.key)) {
+            let _ = write!(said, "{slot:?}{held:?}");
+        }
     }
     let _ = write!(said, "{:?}{:?}{book:?}", state.docs, state.folders);
     Some(tisty_core::api::syncing::linked::printed(said.as_bytes()))

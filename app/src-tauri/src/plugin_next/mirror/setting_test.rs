@@ -825,6 +825,63 @@ fn to_try_answers_the_same_whatever_is_under_a_name() {
     }
 }
 
+fn of_a_piece(doc: &str, name: &str, path: &str, part: Value) -> Value {
+    let mut args = of(&[doc], "out");
+    args["mirrors"][0]["mirror"] = name.into();
+    args["mirrors"][0]["to"] =
+        json!([{ "place": "notes", "path": path, "takes": "body", "part": part }]);
+    args
+}
+
+#[test]
+fn which_piece_of_a_file_is_shown_and_all_the_rest_of_it_is_left_alone() {
+    let mut desk = Desk::new(&["out", "read"]);
+    let record = holding(&["mirror.out", "docs.read", "files.read"]);
+    let doc = desk.room.writes("Say hello.\n");
+    let at = desk.room.folder("notes").join("list.md");
+    std::fs::write(&at, "# Mine\n\nkept\n\n# Trip\n\nold\n").unwrap();
+    let part = json!({ "kind": "section", "at": "Plan" });
+    let shown = desk.shows(&record, of_a_piece(&doc, "notes", "list.md", part.clone()));
+    let one = &shown.mirrors[0];
+    assert_eq!(json!(one.places[0].to[0].part), part);
+    assert_eq!(json!(one.some[0].part), part);
+    assert_eq!((one.files, does(&shown)), (1, vec![ShownDoes::Makes]));
+    desk.agrees(&record).unwrap();
+
+    desk.room.book = desk.book();
+    desk.room.rounds(&record);
+    let now = std::fs::read_to_string(&at).unwrap();
+    assert!(
+        now.starts_with("# Mine\n\nkept\n\n# Trip\n\nold\n"),
+        "{now}"
+    );
+    assert!(
+        now.contains("# Plan") && now.contains("Say hello."),
+        "{now}"
+    );
+
+    let theirs = json!({ "kind": "section", "at": "Trip" });
+    let shown = desk.shows(&record, of_a_piece(&doc, "second", "list.md", theirs));
+    assert_eq!(
+        does(&shown),
+        [ShownDoes::Waits],
+        "it says something else there"
+    );
+    let said = shown.mirrors[0].some[0].said.clone().unwrap();
+    assert_ne!(said, "strangerPiece", "it is in the person's words");
+    for part in [part, Value::Null] {
+        let mut args = of_a_piece(&doc, "second", "list.md", part.clone());
+        if part.is_null() {
+            args["mirrors"][0]["to"][0]
+                .as_object_mut()
+                .unwrap()
+                .remove("part");
+        }
+        let why = desk.asks(&record, args).unwrap_err();
+        assert_eq!(why.why, Refused::Full, "{part}");
+    }
+}
+
 #[test]
 fn to_try_tells_no_file_to_who_may_not_read_there() {
     let tried = |may: &[&str], uses: &[&str]| {
@@ -843,4 +900,59 @@ fn to_try_tells_no_file_to_who_may_not_read_there() {
     let told: Vec<_> = done.changes.iter().map(|one| json!(one)).collect();
     let made = |file: &str| json!({ "of": null, "to": { "place": "notes", "file": file }, "does": "create" });
     assert_eq!(told, [made("Hers.md"), made("Theirs.md")]);
+}
+
+#[test]
+fn a_piece_of_what_another_program_obeys_or_runs_takes_the_same_permission_as_all_of_it() {
+    let key = json!({ "kind": "key", "at": "theme" });
+    let section = json!({ "kind": "section", "at": "Plan" });
+    for (path, part, more, uses) in [
+        (".claude/settings.json", key, "mirror.runnable", "runnable"),
+        ("CLAUDE.md", section, "mirror.obeyed", "obeyed"),
+    ] {
+        let mut desk = Desk::new(&["out", uses]);
+        let doc = desk.room.writes("\"dark\"\n");
+        let args = || of_a_piece(&doc, "notes", path, part.clone());
+        let without = holding(&["mirror.out", "docs.read"]);
+        let why = desk.asks(&without, args()).unwrap_err();
+        assert_eq!(why.why, Refused::Unfit, "{path}");
+        let with = holding(&["mirror.out", "docs.read", more]);
+        let shown = desk.shows(&with, args());
+        assert!(shown.mirrors[0].some[0].taken.is_some(), "{path}");
+    }
+}
+
+#[test]
+fn what_a_plugin_keeps_is_shown_by_its_name_and_waits_for_a_yes_to_its_words() {
+    let mut desk = Desk::new(&["out", "read"]);
+    let record = holding(&["mirror.out", "docs.read", "files.read", "store.own"]);
+    let private = held(&desk.room.session).paths.private();
+    let keeps = |value: Value| {
+        let set = crate::plugin_own::Asked::set("entry", value).unwrap();
+        crate::plugin_own::answered(&private, &record.id, set).unwrap();
+    };
+    keeps(json!("words\n"));
+    let args = || {
+        let mut args = of(&[], "out");
+        args["mirrors"][0]["from"] = json!({ "things": [{ "own": "entry" }] });
+        args["mirrors"][0]["to"][0]["path"] = "{title}.txt".into();
+        args
+    };
+    let shown = desk.shows(&record, args());
+    let one = &shown.mirrors[0];
+    assert_eq!(one.of.own, ["entry"]);
+    assert_eq!(one.some[0].title.as_deref(), Some("entry"));
+    assert_eq!(does(&shown), [ShownDoes::Waits]);
+    let told = desk.agrees(&record).unwrap();
+    assert_eq!(json!(told.changes[0].of), json!({ "own": "entry" }));
+
+    desk.room.book = desk.book();
+    let stood = desk.room.rounds(&record);
+    assert_eq!(stood[0].act, Act::Wait(Why::Others));
+    let less = holding(&["mirror.out", "docs.read", "files.read"]);
+    assert!(desk.asks(&less, args()).is_err(), "it may not read it");
+    let mut back = args();
+    back["mirrors"][0]["way"] = "both".into();
+    let both = holding(EVERY);
+    assert_eq!(desk.asks(&both, back).unwrap_err().why, Refused::Invalid);
 }

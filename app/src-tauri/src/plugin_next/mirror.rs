@@ -2,18 +2,18 @@ use std::sync::Mutex;
 
 use serde_json::Value;
 use tisty_core::State;
-use tisty_core::api::syncing::mirror::Union;
+use tisty_core::api::syncing::mirror::{Of, Union};
 use tisty_core::model::{DocId, FolderId, Kept};
 use tisty_plugin::bridge::{holds, unlocks};
 use tisty_plugin::calls::mirror::{
     MirrorAsked, MirrorDrop, MirrorList, MirrorPause, MirrorRun, MirrorSet,
 };
-use tisty_plugin::calls::things::{Outcome, Settled};
+use tisty_plugin::calls::things::{Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Refused, read};
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
-use super::Asked;
+use super::{Asked, store};
 use crate::Session;
 use crate::plugin_bridge::folders::{folder_judged, folder_known};
 use crate::plugin_bridge::{
@@ -97,7 +97,8 @@ fn settled(answer: Outcome) -> Settled {
 }
 
 /// The union one mirror asks for, once the plugin holds what each of its ways takes and reaches what it names.
-fn union(state: &State, record: &Installed, one: MirrorAsked) -> Result<Union, Fault> {
+fn union(looked: &list::Looked, record: &Installed, one: MirrorAsked) -> Result<Union, Fault> {
+    let state: &State = &looked.state;
     let needs: Vec<_> = asked::needs(asked::ways(one.way)).collect();
     if let Some(lacking) = needs.iter().find(|one| !holds(record, one)) {
         return Err(lacks::of(record, lacking).into());
@@ -108,7 +109,11 @@ fn union(state: &State, record: &Installed, one: MirrorAsked) -> Result<Union, F
             .all(|permission| reached(state, record, kept, permission))
             .then_some(kept.id)
     };
-    let union = asked::union_of(one, &finds)?;
+    let names = asked::Names {
+        docs: &finds,
+        keeps: &|key| store::keeps(state, &looked.paths.private(), record, key),
+    };
+    let union = asked::union_of(one, &names)?;
     if let Some(folder) = union.of.folder {
         let known = |one: &str| folder_known(state, record, one, folder);
         let sees = |one: &&str| known(one) && (!holds(record, DOCS) || known(DOCS));
@@ -120,6 +125,36 @@ fn union(state: &State, record: &Installed, one: MirrorAsked) -> Result<Union, F
         return Err(lacks::of(record, DOCS).into());
     }
     Ok(union)
+}
+
+/// The one thing a call names. What the plugin does not see, or none of its mirrors keeps, is as if it were not there.
+fn one_of(
+    looked: &list::Looked,
+    record: &Installed,
+    of: &Thing,
+    seen: &dyn Fn(&Kept) -> bool,
+) -> Result<Of, Fault> {
+    let state: &State = &looked.state;
+    match of {
+        Thing::Doc {
+            doc,
+            entry: None,
+            version: None,
+        } => {
+            let kept = doc_named(state, doc.as_str()).filter(|kept| seen(kept));
+            Ok(kept.ok_or(Refused::Missing)?.id.into())
+        }
+        Thing::Own { own, version: None } => {
+            let by = crate::plugin_synced::whose(record);
+            let its = state.mirrors().filter(|set| *set.whose == by);
+            let mut its = its.filter_map(|set| set.union);
+            match its.any(|union| union.own.contains(own.as_str())) {
+                true => Ok(Of::own(&by, own.as_str())),
+                false => Err(Refused::Missing.into()),
+            }
+        }
+        _ => Err(Fault::invalid("of")),
+    }
 }
 
 /// Whether which documents it takes, or where each goes, says what is in them.
