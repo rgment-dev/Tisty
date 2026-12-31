@@ -475,6 +475,37 @@ class ClassifyTest(unittest.TestCase):
         scope, _ = ci_scope.classify(["app/src/marking.tsx"], "pull_request")
         self.assertFalse(scope["template"])
 
+    def own(self, *paths: str) -> dict[str, bool]:
+        scope, unclassified = ci_scope.classify(list(paths), "pull_request")
+        self.assertEqual(unclassified, [])
+        return ci_scope.for_an_own_pull_request(scope, list(paths))
+
+    def test_an_own_pull_request_leaves_to_main_what_only_repeats(self) -> None:
+        scope = self.own("app/src-tauri/src/plugin_bridge.rs", "app/src/state.ts", "crates/tisty-core/src/lib.rs")
+        for flag in ("rust", "rust_fmt", "rust_os", "window", "engines"):
+            self.assertTrue(scope[flag], flag)
+        for flag in ci_scope.LEFT_TO_MAIN:
+            self.assertFalse(scope[flag], flag)
+
+    def test_an_own_pull_request_runs_the_check_whose_own_files_it_changes(self) -> None:
+        for flag, path in (
+            ("installer", "scripts/installer-smoke.ps1"),
+            ("installer", "app/src-tauri/tauri.conf.json"),
+            ("desktop", "app/e2e/shard.test.mjs"),
+            ("pace", "crates/tisty-gauge/budgets.json"),
+            ("window_native", "app/scripts/engines.mjs"),
+        ):
+            self.assertTrue(self.own(path)[flag], path)
+
+    def test_an_own_pull_request_that_changes_ci_runs_everything(self) -> None:
+        self.assertEqual(self.own(".github/workflows/ci.yml", "app/src/state.ts"), ci_scope.full_scope())
+
+    def test_main_and_a_pull_request_from_outside_run_whole(self) -> None:
+        for event in ("push", "pull_request"):
+            scope, _ = ci_scope.classify(["app/src/state.ts", "crates/tisty-core/src/lib.rs"], event)
+            for flag in ("no_community", "by_flags", "desktop", "installer", "window_native", "pace"):
+                self.assertTrue(scope[flag], (event, flag))
+
     def test_every_tracked_file_in_repo_is_classified(self) -> None:
         repo_root = Path(__file__).resolve().parent.parent
         res = subprocess.run(

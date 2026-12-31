@@ -154,14 +154,26 @@ test("the status waits on an outside pull request, never undoes an answer, and p
   assert.equal(posted(bash(said + run, { ...env, EXEMPT: "true", ALREADY: "pending" })), "success");
 });
 
+const passed = (job, env) => bash(ci.jobs[job].steps[0].run, env).status === 0;
+const tests = {
+  ...Object.fromEntries(
+    ["LOOKED", "RESULT", "NO_COMMUNITY", "ON_LINUX", "ON_ANDROID", "APK", "INSTALLER", "DESKTOP"].map((one) => [one, "success"]),
+  ),
+  ...Object.fromEntries(
+    ["RUST", "RUST_OS", "NEWS_DATA", "LOCALES_DATA", "NEED_NO_COMMUNITY", "NEED_INSTALLER", "NEED_DESKTOP"].map((one) => [one, "true"]),
+  ),
+};
+
+test("what an own pull request leaves to main is missed only when it was asked for", () => {
+  const own = { ...tests, EVENT: "pull_request", OUTSIDE: "false", ON_MAC: "skipped", ON_IOS: "skipped" };
+  for (const job of ["NO_COMMUNITY", "INSTALLER", "DESKTOP"]) {
+    assert.equal(passed("tests", { ...own, [job]: "skipped" }), false, job);
+    assert.equal(passed("tests", { ...own, [job]: "skipped", [`NEED_${job}`]: "false" }), true, job);
+    assert.equal(passed("tests", { ...own, [job]: "failure", [`NEED_${job}`]: "false" }), false, job);
+  }
+});
+
 test("macOS is required on an outside pull request and on main, and never on the owner's", () => {
-  const passed = (job, env) => bash(ci.jobs[job].steps[0].run, env).status === 0;
-  const tests = {
-    ...Object.fromEntries(
-      ["LOOKED", "RESULT", "ON_LINUX", "ON_ANDROID", "APK", "INSTALLER", "DESKTOP"].map((one) => [one, "success"]),
-    ),
-    ...Object.fromEntries(["RUST", "RUST_OS", "NEWS_DATA", "LOCALES_DATA", "NEED_INSTALLER", "WINDOW"].map((one) => [one, "true"])),
-  };
   const engines = { LOOKED: "success", RESULT: "success", ENGINES: "true", NATIVE: "true" };
   for (const [EVENT, OUTSIDE, required] of [
     ["pull_request", "false", false],
