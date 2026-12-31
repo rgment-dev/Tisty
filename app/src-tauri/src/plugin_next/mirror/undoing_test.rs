@@ -5,16 +5,16 @@ use super::super::here::tests::{EVERY, Room, holding, of_docs};
 use super::*;
 use crate::held;
 
-struct Desk {
-    room: Room,
-    undoing: Undoing,
+pub(crate) struct Desk {
+    pub room: Room,
+    pub undoing: Undoing,
     at: PathBuf,
     docs: Vec<String>,
 }
 
 impl Desk {
     /// Each title in a file of its own, all of one mirror and already written.
-    fn new(record: &Installed, titles: &[&str]) -> Self {
+    pub fn new(record: &Installed, titles: &[&str]) -> Self {
         let mut room = Room::new();
         let docs: Vec<String> = titles.iter().map(|title| room.doc(title)).collect();
         let at = room.folder("notes");
@@ -31,17 +31,24 @@ impl Desk {
         }
     }
 
-    fn asks(&self, record: &Installed, asked: Value) -> Result<Shown, Fault> {
+    pub fn asks(&self, record: &Installed, asked: Value) -> Result<Shown, Fault> {
         let asked: MirrorDrop = serde_json::from_value(asked).unwrap();
         let looks: Looks<'_> = &|look| {
             self.room.on(|on| look(on));
             true
         };
         let session = &*self.room.session;
-        ask(session, &self.undoing, record, "main", &asked, looks)
+        ask(
+            session,
+            &self.undoing,
+            record,
+            ("main", Who::Plugin),
+            &asked,
+            looks,
+        )
     }
 
-    fn agrees(&self, now: &Installed) -> Result<Settled, String> {
+    pub fn agrees(&self, now: &Installed) -> Result<Settled, String> {
         let sheet = self.undoing.sheets().values().next().unwrap().clone();
         let looks: Looks<'_> = &|look| {
             self.room.on(|on| look(on));
@@ -51,13 +58,13 @@ impl Desk {
         undone(&self.room.session, &sheet, &still, looks).map_err(|why| why.code.to_owned())
     }
 
-    fn there(&self) -> Vec<bool> {
+    pub fn there(&self) -> Vec<bool> {
         let all = ["Trip", "Plan"].iter();
         all.map(|one| self.at.join(format!("{one}.md")).exists())
             .collect()
     }
 
-    fn is_set(&self) -> bool {
+    pub fn is_set(&self) -> bool {
         let (state, _) = self.room.now();
         state.mirrors().any(|one| one.union.is_some())
     }
@@ -409,6 +416,45 @@ fn a_file_written_after_the_person_looked_stays_and_so_does_the_mirror() {
     assert_eq!(takes(&desk, &sheet), Err("undoneHalf".to_owned()));
     assert_eq!(desk.there(), [false, true]);
     assert!(desk.is_set() && desk.is_paused(&desk.docs[1]));
+    let by_person = || {
+        let book = Looked::of(&desk.room.session).book().unwrap();
+        let of = mirror_of(&whose(&record), "notes");
+        book.pauses_of(&of).any(|(_, person)| person)
+    };
+    assert!(!by_person());
+
+    desk.asks(&record, json!({ "mirror": "notes", "remove": true }))
+        .unwrap();
+    let mut sheet = desk.undoing.sheets().values().next().unwrap().clone();
+    (sheet.who, sheet.plan.stood) = (Who::Person, Vec::new());
+    assert_eq!(takes(&desk, &sheet), Err("undoneHalf".to_owned()));
+    assert!(by_person(), "its plugin does not let it go on");
+}
+
+#[test]
+fn a_slower_question_from_before_does_not_take_the_place_of_the_last_one() {
+    let record = holding(EVERY);
+    let desk = Desk::new(&record, &["Trip", "Plan"]);
+    let last = std::cell::RefCell::new(String::new());
+    let asked: MirrorDrop = serde_json::from_value(json!({ "mirror": "notes" })).unwrap();
+    let looks: Looks<'_> = &|look| {
+        let shown = desk.asks(&record, json!({ "mirror": "notes" })).unwrap();
+        last.replace(shown.sheet);
+        desk.room.on(|on| look(on));
+        true
+    };
+    let session = &*desk.room.session;
+    ask(
+        session,
+        &desk.undoing,
+        &record,
+        ("main", Who::Plugin),
+        &asked,
+        looks,
+    )
+    .unwrap();
+    let kept = desk.undoing.sheets()[&record.id].ticket.clone();
+    assert_eq!(kept, *last.borrow());
 }
 
 #[test]

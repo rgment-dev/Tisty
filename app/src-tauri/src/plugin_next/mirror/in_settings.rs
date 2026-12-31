@@ -12,9 +12,9 @@ use tisty_core::api::syncing::mirror::{
     named as mirror_of, unsigned,
 };
 use tisty_core::event::Whose;
-use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::mirror::{MirrorPause, MirrorState, MirrorWay};
 use tisty_plugin::calls::things::Outcome;
+use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::placed::Places;
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
@@ -398,7 +398,7 @@ impl Files<'_> {
     }
 }
 
-fn record_of(session: &Mutex<Session>, id: &str) -> Answer<Installed> {
+pub(super) fn record_of(session: &Mutex<Session>, id: &str) -> Answer<Installed> {
     let plugins = held(session).paths.plugins();
     tisty_plugin::approved::record(&plugins, id).ok_or_else(|| Refusal::of("gone"))
 }
@@ -472,11 +472,14 @@ pub(crate) fn says_so(
     }
     let asked: MirrorPause = serde_json::from_value(asked).map_err(|_| Refusal::of("gone"))?;
     let done = pausing::pause(session, record, &asked, Who::Person);
-    done.map(|told| told == Outcome::Done).map_err(|why| {
-        Refusal::of(match why.why {
-            Refused::Missing => "gone",
-            _ => "unwritable",
-        })
+    done.map(|told| told == Outcome::Done)
+        .map_err(|why| unkept(&why))
+}
+
+pub(super) fn unkept(why: &Fault) -> Refusal {
+    Refusal::of(match why.why {
+        Refused::Missing => "gone",
+        _ => "unwritable",
     })
 }
 

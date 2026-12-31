@@ -78,7 +78,8 @@ const user = userEvent.setup();
 const paused = vi.fn();
 const shown = async (...all: KeptMirror[]) => {
   ipc.all = all;
-  render(<PluginMirrorsKept id="acme" kept={{} as Kept} working={false} onPause={paused} />);
+  const acts = { working: false, onPause: paused, onRemoved: () => {} };
+  render(<PluginMirrorsKept id="acme" kept={{} as Kept} {...acts} />);
   await act(async () => {});
 };
 const words = () => document.body.textContent ?? "";

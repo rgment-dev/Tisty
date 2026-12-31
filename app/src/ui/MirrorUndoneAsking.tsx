@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { MirrorUndoneFile } from "../api/pluginMirrors";
 import { fill, perCount, t } from "../locales";
 import type { MirrorUndoneAsked } from "../plugins/asking/asking";
@@ -31,13 +32,21 @@ function File({ one }: { one: MirrorUndoneFile }) {
   );
 }
 
-/** What a plugin wants kept in step no more. Every file that would go is named, and every one that stays says why. */
-export default function MirrorUndoneAsking({ asked, question }: Asking<MirrorUndoneAsked>) {
-  const answer = useAnswer(question);
+interface Props extends Asking<MirrorUndoneAsked> {
+  /** Said instead of what the plugin wants, when it is the person who began it. */
+  readonly title?: string;
+  /** What is shown is about to be another. */
+  readonly waits?: boolean;
+  readonly children?: ReactNode;
+}
+
+/** What is to be kept in step no more. Every file that would go is named, and every one that stays says why. */
+export default function MirrorUndoneAsking({ asked, question, title, waits, children }: Props) {
+  const answer = useAnswer(question, asked.shown);
   const { whole, removes, halts, of, docs, places, goes, pieces, stays, some, more } = asked.shown;
   return (
     <Modal
-      title={fill(whole ? "pluginUndoTitle" : "pluginUndoFilesTitle", asked.plugin)}
+      title={title ?? fill(whole ? "pluginUndoTitle" : "pluginUndoFilesTitle", asked.plugin)}
       wide
       uncalled
       onClose={answer.no}
@@ -48,6 +57,7 @@ export default function MirrorUndoneAsking({ asked, question }: Asking<MirrorUnd
             answer={answer}
             yes={halts ? undefined : t(removes ? "pluginUndoFilesYes" : "pluginUndoYes")}
             no={t(halts ? "close" : "cancel")}
+            unread={waits}
             foot
           />
         </>
@@ -91,6 +101,7 @@ export default function MirrorUndoneAsking({ asked, question }: Asking<MirrorUnd
         {removes && !whole && !halts && (
           <p className="mt-3 text-[11.5px] text-faint">{t("pluginUndoPaused")}</p>
         )}
+        {children}
       </div>
     </Modal>
   );

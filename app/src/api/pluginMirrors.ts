@@ -213,3 +213,19 @@ export interface MirrorUndone {
 
 export const pluginUndoneYes = (id: string, sheet: string): Promise<Settled> =>
   invoke("plugin_undone_yes", { id, sheet });
+
+/** A mirror the person wants to remove in Settings. */
+export interface MirrorRemoval extends MirrorUndone {
+  /** Its files may be taken away too. */
+  readonly mayTake: boolean;
+}
+
+/** What removing it would do. Nothing is done until the person says yes to it. */
+export const pluginMirrorRemoval = (
+  id: string,
+  mirror: string,
+  remove: boolean,
+): Promise<MirrorRemoval> => invoke("plugin_mirror_removal", { id, asked: { mirror, remove } });
+
+export const pluginMirrorRemove = (id: string, sheet: string): Promise<void> =>
+  invoke("plugin_mirror_remove", { id, sheet });
