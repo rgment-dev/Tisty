@@ -1,10 +1,13 @@
+use std::future::Future;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs};
 use std::sync::{Arc, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::platform::{Current, Roots};
 
 pub const REDIRECTS: usize = 5;
+// How often a call under way looks whether it was stopped or its permission taken back.
+pub const GLANCE: Duration = Duration::from_millis(100);
 
 fn embedded(one: Ipv6Addr) -> Option<Ipv4Addr> {
     let [a, b, c, d, e, f, g, h] = one.segments();
@@ -214,6 +217,45 @@ fn redirects(
             attempt.stop()
         }
     })
+}
+
+/// Why some work on the way did not end by itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ended {
+    Stopped,
+    Failed,
+}
+
+// Dropping the work is what ends it, wherever it was: greeting, sending, following a redirect or reading the answer.
+pub fn until<T>(
+    patience: Duration,
+    stopped: &dyn Fn() -> bool,
+    work: impl Future<Output = Result<T, Ended>>,
+) -> Result<T, Ended> {
+    let started = Instant::now();
+    // Of its own, so nothing a far server does holds a thread the window or the cloud works on.
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|_| Ended::Failed)?;
+    let said = runtime.block_on(async {
+        let mut work = std::pin::pin!(work);
+        loop {
+            if stopped() {
+                return Err(Ended::Stopped);
+            }
+            let left = patience.saturating_sub(started.elapsed());
+            if left.is_zero() {
+                return Err(Ended::Failed);
+            }
+            if let Ok(said) = tokio::time::timeout(left.min(GLANCE), &mut work).await {
+                return said;
+            }
+        }
+    });
+    // A lookup under way cannot be ended, and is not waited for either.
+    runtime.shutdown_background();
+    said
 }
 
 #[cfg(test)]

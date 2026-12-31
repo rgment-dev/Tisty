@@ -18,6 +18,8 @@ pub(crate) mod os_folders;
 pub(crate) mod own;
 pub(crate) mod own_folders;
 #[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod parts;
+#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod placed;
 pub(crate) mod plain;
 pub(crate) mod record;
@@ -27,6 +29,8 @@ pub(crate) mod sites;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod synced;
 pub(crate) mod talked;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod trade;
 pub(crate) mod turns;
 pub(crate) mod who;
 pub(crate) mod why;

@@ -2,9 +2,8 @@ use serde_json::Value;
 use tisty_plugin::calls::network::{NetworkAskSite, NetworkSignIn};
 use tisty_plugin::calls::{Fault, Refused, json, read};
 
-use super::Asked;
-use crate::plugin_sign_in;
-use crate::plugins::asking::site;
+use crate::plugin_next::Asked;
+use crate::plugins::asking::{sign_in, site};
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     match asked.door.name {
@@ -16,8 +15,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         }
         "network.signIn" => {
             let args = read::<NetworkSignIn>(asked.args)?;
-            let shown =
-                plugin_sign_in::ask(asked.app, asked.label, asked.record, args, asked.stopped)?;
+            let shown = sign_in::ask(asked.app, asked.label, asked.record, args, asked.stopped)?;
             Ok(json(&shown)?)
         }
         _ => Err(Refused::Unknown.into()),

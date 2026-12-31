@@ -1,13 +1,20 @@
 //! What Tisty asks a service for a person's account: the key once they came back from the browser, and a new one when
 //! that ends. Nothing a service says of it is ever told: only how it went.
 
+use std::path::Path;
+use std::time::Duration;
+
+use reqwest::Url;
 use reqwest::header::{ACCEPT, CONTENT_TYPE};
 use serde::Deserialize;
-use tisty_plugin::accounts::{SIGN_IN, Service};
+use serde_json::Value;
+use zeroize::Zeroizing;
 
-use super::*;
-use crate::plugins::kept::accounts::{self as accounts, Account, Keyless, Keys};
+use super::accounts::{self as accounts, Account, Keyless, Keys};
+use super::secrets::{LONGEST_HIDDEN, SHORTEST_HIDDEN};
+use crate::afar::{self, Ended, until};
 
+const PATIENCE: Duration = Duration::from_secs(8);
 const MOST_SAID: usize = 64 * 1024;
 /// The person waits for it before they are shown anything.
 const SOON: Duration = Duration::from_secs(2);
@@ -44,25 +51,25 @@ fn asking() -> Result<reqwest::Client, Keyless> {
     afar::client_kept_to(|_| false).map_err(|_| Keyless::Failed)
 }
 
-fn ended(why: Refused) -> Keyless {
+fn ended(why: Ended) -> Keyless {
     match why {
-        Refused::Cancelled => Keyless::Stopped,
-        _ => Keyless::Failed,
+        Ended::Stopped => Keyless::Stopped,
+        Ended::Failed => Keyless::Failed,
     }
 }
 
 // Read whole or not at all.
-async fn heard(request: reqwest::RequestBuilder) -> Result<(u16, Zeroizing<Vec<u8>>), Refused> {
+async fn heard(request: reqwest::RequestBuilder) -> Result<(u16, Zeroizing<Vec<u8>>), Ended> {
     let mut answer = request
         .header(ACCEPT, "application/json")
         .send()
         .await
-        .map_err(|_| Refused::Failed)?;
+        .map_err(|_| Ended::Failed)?;
     let status = answer.status().as_u16();
     let mut said = Zeroizing::new(Vec::new());
-    while let Some(more) = answer.chunk().await.map_err(|_| Refused::Failed)? {
+    while let Some(more) = answer.chunk().await.map_err(|_| Ended::Failed)? {
         if said.len() + more.len() > MOST_SAID {
-            return Err(Refused::Failed);
+            return Err(Ended::Failed);
         }
         said.extend_from_slice(&more);
     }
@@ -151,6 +158,11 @@ fn renewed(account: &Account, refresh: &str) -> Result<Keys, Keyless> {
     posted(asking()?, &account.key_from, &fields, now(), &|| false)
 }
 
+/// The key of an account, renewed first when it is about to end.
+pub fn key(private: &Path, plugin: &str, name: &str) -> Result<Zeroizing<String>, Keyless> {
+    accounts::told(private, plugin, name, now(), &renewed)
+}
+
 fn now() -> i64 {
     jiff::Timestamp::now().as_second()
 }
@@ -176,75 +188,6 @@ fn says_so(client: &reqwest::Client, at: &Url, key_from: &Url, stopped: &dyn Fn(
     })
 }
 
-fn refused(why: Keyless) -> Refused {
-    match why {
-        Keyless::Gone => Refused::Unfit,
-        Keyless::Failed | Keyless::Unfit => Refused::Failed,
-        Keyless::Stopped => Refused::Cancelled,
-    }
-}
-
-/// The account a request names, by what the plugin knows it by, and the services the person gives it now.
-#[derive(Debug, Clone)]
-pub struct Named {
-    pub name: String,
-    pub given: Vec<Service>,
-}
-
-impl Named {
-    /// The hosts any of its accounts may go to. Which ones that account has is looked at once it is found.
-    pub fn hosts(&self, record: &Installed) -> Result<Vec<String>, Fault> {
-        if !tisty_plugin::bridge::holds(record, SIGN_IN) {
-            return Err(lacks::of(record, SIGN_IN).into());
-        }
-        let all = self.given.iter().flat_map(|one| one.hosts.iter().cloned());
-        Ok(all.collect())
-    }
-}
-
-/// A key of the plugin's own, or half an answer, never goes beside the key of an account.
-pub fn alone(secret: bool, headers: &HeaderMap) -> Result<(), Fault> {
-    if secret || headers.contains_key(AUTHORIZATION) {
-        return Err(Fault::invalid("account"));
-    }
-    let beside = NEVER_BESIDE_A_SECRET.iter();
-    match beside.clone().any(|one| headers.contains_key(*one)) {
-        true => Err(Fault::invalid("headers")),
-        false => Ok(()),
-    }
-}
-
-/// The account a request names, if its key goes to that address: only where the person saw it would when they signed in,
-/// and only while what they give the plugin still says the same.
-pub fn open_to(private: &Path, asked: &Asked, named: &Named) -> Result<Account, Refused> {
-    let account = accounts::named(private, &asked.plugin, &named.name).map_err(refused)?;
-    let mut given = named.given.iter();
-    let service = given
-        .find(|one| one.is(&account.at, &account.key_from))
-        .ok_or(Refused::Unfit)?;
-    if !within(&service.hosts, &asked.url) {
-        return Err(Refused::Lacks(lacks::Lacks::host()));
-    }
-    match within(&account.sites, &asked.url) {
-        true => Ok(account),
-        // Added since: they sign in again, and see it then.
-        false => Err(Refused::Unfit),
-    }
-}
-
-/// Its key, for the one host of that request.
-pub fn keyed(private: &Path, asked: &Asked, named: &Named) -> Result<Key, Refused> {
-    open_to(private, asked, named)?;
-    let key =
-        accounts::told(private, &asked.plugin, &named.name, now(), &renewed).map_err(refused)?;
-    Ok(Key {
-        header: AUTHORIZATION,
-        value: header_of(&How::Bearer, &key).ok_or(Refused::Failed)?,
-        host: asked.url.host_str().ok_or(Refused::Failed)?.to_owned(),
-        hidden: Hidden::of(&How::Bearer, &key),
-    })
-}
-
 #[cfg(test)]
-#[path = "plugin_bridge_net_account_test.rs"]
-mod tests;
+#[path = "trade_test.rs"]
+pub(crate) mod tests;

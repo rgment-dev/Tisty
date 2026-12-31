@@ -87,13 +87,13 @@ pub fn call(
         Ok(yes)
     };
     #[cfg(tisty_flag = "plugin_api_next")]
-    let whose = kept::Whose::of(&asked);
+    let of = whose(&asked);
     let said = let_go(asked, letting.asks(), &paths(), &out, stopped)?;
     #[cfg(tisty_flag = "plugin_api_next")]
-    let said = kept::first(whose, Fetched { veiled, ..said });
+    let said = parts::first(of, Fetched { veiled, ..said });
     let said = tisty_plugin::calls::json(&said)?;
     #[cfg(tisty_flag = "plugin_api_next")]
-    let said = super::super::promised::to(record, Method::NetworkFetch, said);
+    let said = crate::plugin_bridge::promised::to(record, Method::NetworkFetch, said);
     Ok(said)
 }
 
@@ -115,13 +115,23 @@ fn after(args: &Value) -> Result<Option<String>, Fault> {
     }
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(super) fn whose(asked: &Asked) -> parts::Whose {
+    parts::Whose {
+        plugin: asked.plugin.clone(),
+        url: asked.url.clone(),
+        account: asked.account.as_ref().map(|one| one.name.clone()),
+        secret: asked.secret.as_ref().map(|one| one.setting.clone()),
+    }
+}
+
 /// Given only while the plugin may still reach where it came from, with what it was asked with.
 #[cfg(tisty_flag = "plugin_api_next")]
 fn more(record: &Installed, args: &Value, after: &str, paths: &Paths) -> Result<Fetched, Fault> {
     let asked = asked(record, args)?;
     let _place = Place::for_as_long(asked.patience, &asked.plugin)?;
     stands(&asked, &paths.private())?;
-    kept::next(&kept::Whose::of(&asked), after)
+    parts::next(&whose(&asked), after)
 }
 
 /// Whether what the person gave for it is still given. No key is read.
@@ -355,5 +365,5 @@ fn sent_on(asked: &Asked, status: u16, to: &str) -> Option<Asked> {
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_net_going_test.rs"]
+#[path = "going_test.rs"]
 mod tests;

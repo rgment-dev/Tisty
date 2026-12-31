@@ -1,6 +1,5 @@
 use serde_json::json;
 
-use super::super::kept;
 use super::super::tests::holding;
 use super::*;
 
@@ -322,11 +321,11 @@ fn a_long_markdown_comes_in_parts_that_are_markdown_too() {
         ..holding(&["api.example.com"])
     };
     let asking = asked(&record, &json!({"url": AT})).unwrap();
-    let whose = kept::Whose::of(&asking);
+    let whose = super::super::going::whose(&asking);
     let long = Fetched {
         status: 200,
         headers: BTreeMap::new(),
-        body: kept::nothing(),
+        body: parts::nothing(),
         content,
         next: None,
         veiled: 0,
@@ -335,10 +334,10 @@ fn a_long_markdown_comes_in_parts_that_are_markdown_too() {
         Some(FileContent::Markdown { text }) => text.clone(),
         other => panic!("{:.80}", format!("{other:?}")),
     };
-    let first = kept::first(whose.clone(), long);
+    let first = parts::first(whose.clone(), long);
     let (mut all, mut next, mut parts) = (part_of(&first), first.next, 1);
     while let Some(after) = next {
-        let part = kept::next(&whose, &after).unwrap();
+        let part = parts::next(&whose, &after).unwrap();
         all.push_str(&part_of(&part));
         (next, parts) = (part.next, parts + 1);
     }

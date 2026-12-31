@@ -97,5 +97,5 @@ pub fn moved(why: &reqwest::Error) -> bool {
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_net_given_test.rs"]
+#[path = "given_test.rs"]
 mod tests;

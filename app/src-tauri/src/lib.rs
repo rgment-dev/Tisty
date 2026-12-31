@@ -75,8 +75,6 @@ mod plugin_save;
 mod plugin_sends;
 mod plugin_sessions;
 mod plugin_sheets;
-#[cfg(tisty_flag = "plugin_api_next")]
-mod plugin_sign_in;
 mod plugin_tasks;
 mod plugin_trees;
 mod plugin_undo;
@@ -927,7 +925,7 @@ pub(crate) fn opened(
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_passing::Passing::default());
     #[cfg(tisty_flag = "plugin_api_next")]
-    app.manage(plugin_sign_in::Signing::default());
+    app.manage(plugins::asking::sign_in::Signing::default());
     app.manage(quick_keys::begin(app, session_keys.as_deref(), mode_keys));
     unfiled::shown(app, &private);
 

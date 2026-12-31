@@ -624,7 +624,7 @@ mod to_a_site_the_person_gave {
             content: Some(tisty_plugin::calls::files::FileContent::Text { text }),
             ..said(200)
         };
-        let next = kept::first(kept::Whose::of(&asked), long).next.unwrap();
+        let next = parts::first(whose(&asked), long).next.unwrap();
         let args = json!({ "url": at, "after": next });
         let more = || more(&home_record(), &args, &next, &site.paths);
 
@@ -806,9 +806,7 @@ mod with_an_account {
         let record = Installed::read(record.to_string().as_bytes()).unwrap();
         let first = asked(&record, &json!({ "url": url, "account": kept.name }))
             .unwrap_or_else(|_| panic!());
-        let next = super::super::kept::first(super::super::kept::Whose::of(&first), long)
-            .next
-            .unwrap();
+        let next = parts::first(whose(&first), long).next.unwrap();
         let other = Account {
             at: Url::parse("https://accounts.example.com/authorize").unwrap(),
             client: "calendar".to_owned(),
@@ -1032,7 +1030,7 @@ mod with_a_secret {
             }),
             ..said(200)
         };
-        let next = kept::first(kept::Whose::of(&first), long).next.unwrap();
+        let next = parts::first(whose(&first), long).next.unwrap();
         let with = |secret: Value| {
             let mut args = json!({ "url": url, "after": next });
             if !secret.is_null() {

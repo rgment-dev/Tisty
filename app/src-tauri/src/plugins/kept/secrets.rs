@@ -9,10 +9,15 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use serde::{Deserialize, Serialize};
 use tisty_carrier::Hitch;
 use tisty_core::witness::{self, Fact, channel};
-use tisty_plugin::settings::{Kind, Setting};
+use tisty_plugin::settings::{Kind, LONGEST_SECRET, Setting};
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::reaching::{plugin_secrets, plugin_secrets_noted};
+
+// Hiding a shorter one would tell it: a plugin could ask for a page of common passwords and see which is missing.
+pub const SHORTEST_HIDDEN: usize = 20;
+// Past the longest way a secret can be written: with the longest user, in base64.
+pub const LONGEST_HIDDEN: usize = LONGEST_SECRET * 6;
 
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 static CHANGED: AtomicU64 = AtomicU64::new(0);

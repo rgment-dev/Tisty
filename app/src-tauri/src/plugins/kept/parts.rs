@@ -1,11 +1,14 @@
 //! What is left of a long answer: the parts that follow come from here, and nothing is asked of the site again.
 
-use std::time::Instant;
+use std::collections::BTreeMap;
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
+use reqwest::Url;
+use tisty_plugin::calls::computer::Fetched;
 use tisty_plugin::calls::docs::Body;
 use tisty_plugin::calls::files::FileContent;
-
-use super::*;
+use tisty_plugin::calls::{Fault, Refused};
 
 /// The window takes 32 million characters, and one of these may be written as six.
 const PART: usize = 5_000_000;
@@ -16,21 +19,10 @@ const MOST_KEPT: usize = 128 * 1024 * 1024;
 /// What an answer was asked with, which the parts that follow are asked with too.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Whose {
-    plugin: String,
-    url: Url,
-    account: Option<String>,
-    secret: Option<String>,
-}
-
-impl Whose {
-    pub fn of(asked: &Asked) -> Self {
-        Self {
-            plugin: asked.plugin.clone(),
-            url: asked.url.clone(),
-            account: asked.account.as_ref().map(|one| one.name.clone()),
-            secret: asked.secret.as_ref().map(|one| one.setting.clone()),
-        }
-    }
+    pub plugin: String,
+    pub url: Url,
+    pub account: Option<String>,
+    pub secret: Option<String>,
 }
 
 /// A part of a text, in the form it was asked for.
@@ -187,5 +179,5 @@ pub fn forget(plugin: &str) {
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_net_kept_test.rs"]
+#[path = "parts_test.rs"]
 mod tests;

@@ -289,5 +289,5 @@ impl<'a> Reader<'a> {
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_net_carried_test.rs"]
+#[path = "carried_test.rs"]
 mod tests;
