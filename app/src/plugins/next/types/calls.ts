@@ -509,8 +509,8 @@ export interface TistyMethods
    * reads and obeys, and mirror.runnable for what it runs and its settings. Tisty tells those by
    * where each file ends up, every time it writes. It cannot know them all, so the question always
    * shows the files. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
-   * (critical) or `mirror.runnable` (critical). Part of it needs `secrets.pass` (critical) and
-   * `docs.read` (minimal) and `files.read` (risky) too. Since 1.1.
+   * (critical) or `mirror.runnable` (critical). Part of it needs `docs.read` (minimal) and
+   * `files.read` (risky) too. Since 1.1.
    */
   "mirror.set": { args: MirrorSetArgs; value: MirrorsSet };
   /**
