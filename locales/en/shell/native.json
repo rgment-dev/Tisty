@@ -15,8 +15,11 @@
   "missed": "{{n}} reminders while you were away",
   "pluginConfigure": "{{name}} · Configuration",
   "pluginNotice": "Plugin “{{name}}”",
+  "pluginSaves": "A file made by {{name}}",
   "recordSound": "Record sound",
   "recordPhoto": "Take a photo",
+  "recordedSound": "recording",
+  "recordedPhoto": "photo",
   "otherVersion": "other version",
   "behindSaid": "A newer Tisty updated your data.\n\nUpdate this one so the two agree again: opening it with this version would lose work.",
   "behindBy": "\n\nThe machine «{{name}}» wrote it.",
@@ -37,5 +40,10 @@
   "pluginUnsavedCloseYes": "Close without saving",
   "pluginUnsavedQuit": "“{{name}}” says there are changes it has not saved. Quit Tisty without saving them?",
   "pluginUnsavedQuitYes": "Quit without saving",
-  "pluginUnsavedStay": "Stay"
+  "pluginUnsavedStay": "Stay",
+  "reviewChange": "A change to “{{name}}”",
+  "reviewNew": "A new document: “{{name}}”",
+  "reviewRuns": "It is a script that can run on this computer.",
+  "reviewStale": "The document changed after this was proposed.",
+  "reviewUntitled": "Untitled"
 }

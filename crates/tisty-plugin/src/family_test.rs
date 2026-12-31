@@ -17,6 +17,7 @@ const PERMISSIONS: &[(&str, Class)] = &[
     ("files.add", Class::Medium),
     ("files.attached", Class::Medium),
     ("files.attached-content", Class::Risky),
+    ("files.hear", Class::Minimal),
     ("files.pick", Class::Medium),
     ("files.read", Class::Risky),
     ("history.keep", Class::Minimal),
@@ -169,14 +170,9 @@ fn no_family_names_another_in_what_it_declares() {
 }
 
 #[test]
-fn fifty_calls_are_named_once_and_none_was_there_before() {
+fn every_call_is_named_once_and_none_was_there_before() {
     let names: BTreeSet<&str> = doors().map(|one| one.name).collect();
-    let held = if cfg!(tisty_flag = "plugin_talks") {
-        0
-    } else {
-        10
-    };
-    assert_eq!((doors().count(), names.len()), (50 - held, 50 - held));
+    assert_eq!(doors().count(), names.len());
     let before = METHODS
         .iter()
         .map(|(name, _)| *name)
@@ -290,6 +286,13 @@ fn a_permission_that_waits_is_told_and_never_given() {
 const OF_A_PLUGIN: [&str; 14] = [
     "agents", "brain", "brainsty", "diagram", "diagrams", "diary", "hook", "hooks", "idea",
     "ideas", "mermaid", "rule", "skill", "skills",
+];
+
+// A text may speak of the person's agents or of a rule: these say one plugin of Tisty's, or one agent.
+#[cfg(feature = "contract")]
+const NEVER_TOLD: [&str; 13] = [
+    "brainsty", "claude", "codex", "cursor", "diary", "gemini", "hook", "hooks", "idea", "ideas",
+    "mermaid", "skill", "skills",
 ];
 
 fn words_of(name: &str) -> Vec<String> {
@@ -407,26 +410,70 @@ fn nothing_new_is_named_after_a_plugin() {
         }
     }
 
+    fn told(value: &Value, into: &mut BTreeSet<String>) {
+        match value {
+            Value::Object(all) => {
+                for (key, one) in all {
+                    if matches!(key.as_str(), "description" | "summary") {
+                        into.extend(one.as_str().map(str::to_owned));
+                    }
+                    told(one, into);
+                }
+            }
+            Value::Array(all) => all.iter().for_each(|one| told(one, into)),
+            _ => {}
+        }
+    }
+    fn come_later(schema: &Value, names: &mut BTreeSet<String>, words: &mut BTreeSet<String>) {
+        match schema {
+            Value::Object(all) => {
+                let fields = all.get("properties").and_then(Value::as_object);
+                for (name, one) in fields.into_iter().flatten() {
+                    if one["x-tisty-since"] == "1.1" {
+                        names.insert(name.clone());
+                        told(one, words);
+                    }
+                }
+                all.values().for_each(|one| come_later(one, names, words));
+            }
+            Value::Array(all) => all.iter().for_each(|one| come_later(one, names, words)),
+            _ => {}
+        }
+    }
+
     let contract = crate::calls::contract::openrpc().unwrap();
     let schemas = &contract["components"]["schemas"];
-    let (mut new, mut types) = (BTreeSet::new(), BTreeSet::new());
+    let (mut new, mut types, mut words) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
+    come_later(&contract, &mut new, &mut words);
     for method in contract["methods"].as_array().unwrap() {
         if method["x-tisty-since"] == "1.1" {
             new.insert(method["name"].as_str().unwrap().to_owned());
+            told(method, &mut words);
             reached(&method["result"], schemas, &mut types);
             reached(&method["x-tisty-args"], schemas, &mut types);
         }
     }
-    types.iter().for_each(|one| named(&schemas[one], &mut new));
+    for one in &types {
+        named(&schemas[one], &mut new);
+        told(&schemas[one], &mut words);
+    }
     new.extend(types);
     new.extend(rules().map(|one| one.id.to_owned()));
     assert!(new.len() > 300, "{}", new.len());
     let wrong: Vec<&String> = new.iter().filter(|one| named_after_a_plugin(one)).collect();
     assert!(wrong.is_empty(), "{wrong:?}");
+
+    assert!(words.len() > 300, "{}", words.len());
+    let says = |one: &&String| {
+        let mut said = one.split(|it: char| !it.is_alphanumeric());
+        said.any(|word| NEVER_TOLD.contains(&word.to_lowercase().as_str()))
+    };
+    let wrong: Vec<&String> = words.iter().filter(says).collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 #[test]
-fn a_plugin_that_sets_alarms_has_the_page_that_hears_them() {
+fn a_plugin_told_of_alarms_or_folders_has_the_page_that_hears_them() {
     let pages = |id: &str| {
         let manifest = format!(
             r#"{{"id":"kanban-board","name":"Kanban","version":"1.0.0","api":"1.1.0","description":"A board.","author":{{"name":"Ana","url":"https://example.com"}},"repository":"https://example.com/kanban","license":"MIT","tisty":">=1.0.0","platforms":["linux"],"permissions":[{{"id":"{id}","why":"It needs it.","required":false}}],"contributes":{{}}}}"#
@@ -434,6 +481,6 @@ fn a_plugin_that_sets_alarms_has_the_page_that_hears_them() {
         let manifest = crate::manifest::read(manifest.as_bytes()).unwrap();
         manifest.entries().contains(crate::contributes::MAIN_ENTRY)
     };
-    assert!(pages("clock.own"));
+    assert!(pages("clock.own") && pages("files.hear"));
     assert!(!pages("history.keep"));
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { copied } from "../api/app";
 import { type Agent, type Assistant, agentAsks, agentHooks, agentTurn } from "../api/mcp";
 import { credit, type Place, type Signing, useCredit } from "../crediting";
-import { PICK_UP_AND_RELAY } from "../featureFlags";
+import { PICK_UP_AND_RELAY, PLUGIN_TALKS } from "../featureFlags";
 import { stamped } from "../format";
 import type { KnownAgents } from "../knownAgents";
 import { fill, t } from "../locales";
@@ -11,6 +11,7 @@ import { saidPlainly } from "../refusal";
 import { offered, type Shelf, settingAt, shelfOffered } from "../settingsRows";
 import AgentsDiary from "./AgentsDiary";
 import AgentsMending from "./AgentsMending";
+import AgentsProtocol from "./AgentsProtocol";
 import AgentsRelay from "./AgentsRelay";
 import AgentsSettings from "./AgentsSettings";
 import Card, { type Run, type Word } from "./Card";
@@ -56,6 +57,7 @@ const shelfTab = (shelf: Shelf) => `agents-tab-${shelf}`;
 const SHELVES: readonly [Shelf, Parameters<typeof t>[0]][] = [
   ["door", "agentsTabDoor"],
   ["wired", "agentsTabWired"],
+  ["protocol", "agentsTabProtocol"],
   ["folder", "agentsTabFolder"],
   ["credit", "agentsTabCredit"],
   ["can", "agentsTabCan"],
@@ -137,6 +139,9 @@ export default function Agents({
         )}
         {shelf === "wired" && (
           <Connected {...props} chosen={pressed} onDoor={() => setPicked("door")} />
+        )}
+        {PLUGIN_TALKS && shelf === "protocol" && (
+          <AgentsProtocol busy={props.busy} quietly={props.quietly} fail={props.fail} />
         )}
         {shelf === "folder" && <AgentsSettings fail={props.fail} quietly={props.quietly} />}
         {shelf === "credit" && <Crediting />}

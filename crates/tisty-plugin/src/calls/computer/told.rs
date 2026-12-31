@@ -54,10 +54,24 @@ impl Described for PlatformListWsl {
     }
 }
 
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const FETCH: &str = "Tisty sends it, since a frame reaches nothing by itself. A redirect is followed only to another approved host, and with a secret only to its own: to any other, the answer is the redirect itself, with its location. One that fails may have reached the host all the same, so think before sending it again.";
+#[cfg(tisty_flag = "plugin_api_next")]
+const FETCH: &str = "Tisty sends it, since a frame reaches nothing by itself. A redirect is followed only to another approved host, and with a secret only to its own: to any other, the answer is the redirect itself, with its location. One that fails may have reached the host all the same, so think before sending it again. Once a plugin has talked with an agent, the person sees each request whole and lets it out, and so with each place it is sent on to, however long they take. A no to one of those leaves the redirect as the answer, since the request before it did go.";
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const UNFIT: &str = "The person has not saved the secret, or saved it for another host.";
+#[cfg(tisty_flag = "plugin_api_next")]
+const UNFIT: &str = "The person has not saved the secret, or saved it for another host. Or a site they gave at home is not where it was, or shows another certificate: network.askSite asks them again. Or the account is not signed in to any more: network.signIn asks them to.";
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const WRONG: &str = "The address is not one, a header is Tisty's to say or passes a limit, GET or HEAD has a body, or the secret is not in the settings, is for another host, goes in a header the call already gives, or in one no server reads a key from.";
+#[cfg(tisty_flag = "plugin_api_next")]
+const WRONG: &str = "The address is not one, a header is Tisty's to say or passes a limit, GET or HEAD has a body, or the secret is not in the settings, is for another host, goes in a header the call already gives, or in one no server reads a key from. Or an account goes beside a secret or a header with a key.";
+
 impl Described for NetworkFetch {
+    const MAY_ASK: bool = cfg!(tisty_flag = "plugin_api_next");
     const TEXT: Text = Text {
         summary: "Sends a request to a host the person approved.",
-        description: "Tisty sends it, since a frame reaches nothing by itself. A redirect is followed only to another approved host, and with a secret only to its own: to any other, the answer is the redirect itself, with its location. One that fails may have reached the host all the same, so think before sending it again.",
+        description: FETCH,
         who: Who::Tisty,
         since: "1.0",
         result: "answer",
@@ -66,14 +80,8 @@ impl Described for NetworkFetch {
                 Refused::Denied,
                 "The plugin lacks the permission, or the host is not one the person approved.",
             ),
-            (
-                Refused::Invalid,
-                "The address is not one, a header is Tisty's to say or passes a limit, GET or HEAD has a body, or the secret is not in the settings, is for another host, goes in a header the call already gives, or in one no server reads a key from.",
-            ),
-            (
-                Refused::Unfit,
-                "The person has not saved the secret, or saved it for another host.",
-            ),
+            (Refused::Invalid, WRONG),
+            (Refused::Unfit, UNFIT),
             (Refused::TooBig, "What it sends passes the limit."),
             (
                 Refused::Busy,
@@ -82,6 +90,11 @@ impl Described for NetworkFetch {
             (
                 Refused::Failed,
                 "There was no whole answer within answerMs, or the host could not be reached.",
+            ),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            (
+                Refused::Declined,
+                "The person did not let it out, or said no to so many in a row that they are no longer asked.",
             ),
         ],
         limits: &[

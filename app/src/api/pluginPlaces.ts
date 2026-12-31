@@ -4,6 +4,7 @@ import type { PlaceCard, PlaceKind, PlaceState, PlaceUse } from "../plugins/next
 /** A place Tisty found for what a plugin suggested, or the person looked for. Its ticket is what a yes names. */
 export interface PlaceOffer {
   readonly ticket: string;
+  readonly title: string;
   readonly at: string;
   /** Where it leads, when it is a link. */
   readonly leads: string | null;
@@ -16,11 +17,13 @@ export interface PlacesShown {
   readonly kind: PlaceKind;
   readonly uses: readonly PlaceUse[];
   readonly once: boolean;
-  /** What the place it asks anew about is called. */
-  readonly again: string | null;
+  /** The place it asks anew about. */
+  readonly again: { readonly title: string; readonly at: string } | null;
   readonly offers: readonly PlaceOffer[];
   /** The Linux distributions nobody looked in, since they are not running. */
   readonly stopped: readonly string[];
+  /** Whether the folders above keep their name while the plugin listens to these. */
+  readonly held: boolean;
   /** All it asks for was given before. */
   readonly whole: boolean;
   readonly had: readonly PlaceCard[];
@@ -29,6 +32,7 @@ export interface PlacesShown {
 /** A place the person gave a plugin, as Settings shows it. */
 export interface PlaceSeen {
   readonly place: string;
+  readonly title: string;
   readonly at: string;
   readonly uses: readonly PlaceUse[];
   readonly state: PlaceState;
@@ -54,27 +58,26 @@ export const pluginPlacedAt = (
   file: string | null,
 ): Promise<string | null> => invoke("plugin_placed_at", { id, place, file });
 
-/** A place as Tisty's own menu of it says it. */
-export interface PlaceMenued {
-  readonly title: string;
-  readonly at: string;
-  /** Null when the plugin keeps nothing in step there, so there is nothing to pause. */
-  readonly paused: boolean | null;
-}
-
-/** The place a file of it was pointed at in, for Tisty's own menu. Null when the plugin may not read there. */
-export const pluginPlacedMenu = (
-  id: string,
-  place: string,
-  file: string | null,
-): Promise<PlaceMenued | null> => invoke("plugin_placed_menu", { id, place, file });
-
-/** What the person said in that menu. */
-export const pluginPlacedPause = (id: string, place: string, paused: boolean): Promise<void> =>
-  invoke("plugin_placed_pause", { id, place, paused });
+/** Shows it in the folder it is in, never opening it. */
+export const pluginPlacedShow = (id: string, place: string, file: string | null): Promise<void> =>
+  invoke("plugin_placed_show", { id, place, file });
 
 export const pluginPlacedForget = (id: string, place: string): Promise<void> =>
   invoke("plugin_placed_forget", { id, place });
 
 export const pluginPlacedPageGone = (id: string): Promise<void> =>
   invoke("plugin_placed_page_gone", { id });
+
+/** The folders of a plugin in which something changed, on their way to it. */
+export interface PluginPlacesTold {
+  readonly ticket: string;
+  readonly plugin: string;
+  readonly places: readonly string[];
+}
+
+/** The places its page heard of, and the one it left without an answer. The others are told again in a while. */
+export const pluginPlacesHeard = (
+  ticket: string,
+  heard: readonly string[],
+  silent?: string,
+): Promise<void> => invoke("plugin_places_heard", { ticket, heard, silent });

@@ -34,6 +34,7 @@ fn base(text: &str) -> Base {
     Base {
         text: text.into(),
         print: crate::docs::print_of_text(text),
+        twin: None,
     }
 }
 
@@ -50,6 +51,7 @@ fn says<'a>(
         print: base.map(|base| base.print.as_str()),
         base,
         closed: WhenClosed::Save,
+        by: By::default(),
     }
 }
 
@@ -59,6 +61,8 @@ fn sent(text: &str, to: To) -> Sent {
         doc: "d1".into(),
         print: crate::docs::print_of_text(text),
         to,
+        had: 0,
+        at: None,
     }
 }
 
@@ -256,6 +260,179 @@ fn words_that_do_not_fit_are_two_drafts_and_each_page_goes_on_with_its_own() {
         texts(room.path()),
         ["left on\n\ntwo\n\nthree\n", "right on\n\ntwo\n\nthree\n"]
     );
+}
+
+#[test]
+fn joining_leaves_alone_what_nobody_touched() {
+    let said =
+        |first: &str, last: &str| format!("{first}\n\n<pre>\na\n\n\n\nb\n</pre>\n\n{last}\n");
+    let draft = |text: String| Draft {
+        id: Ulid::generate().to_string(),
+        plugin: PLUGIN.into(),
+        to: doc(),
+        text,
+        base: Some(base(&said("intro", "tail"))),
+        at: at(0),
+        closed: WhenClosed::Save,
+        sent: None,
+        by: By::default(),
+    };
+    let mine = draft(said("mine", "tail"));
+    let theirs = said("intro", "theirs");
+    let whole = said("mine", "theirs");
+    assert_eq!(landing(&mine, Some(&theirs)), Landing::Takes(whole.clone()));
+    let ends = |text: &str| text.replace('\n', "\r\n");
+    assert_eq!(
+        landing(&mine, Some(&ends(&theirs))),
+        Landing::Takes(ends(&whole))
+    );
+    let was = ends(&said("intro", "tail"));
+    assert_eq!(stands(&mine, Some(&was)), Stands::Same);
+    assert_eq!(
+        landing(&mine, Some(&was)),
+        Landing::Takes(ends(&said("mine", "tail")))
+    );
+    let same = draft(said("intro", "tail"));
+    assert_eq!(landing(&same, Some(&was)), Landing::There);
+}
+
+#[test]
+fn what_is_said_to_be_kept_can_be_read_again() {
+    let room = tempfile::tempdir().unwrap();
+    let mut deep = Value::Null;
+    for _ in 0..130 {
+        deep = Value::Array(vec![deep]);
+    }
+    let to = To::New {
+        kind: "entry".into(),
+        title: None,
+        note: true,
+        fields: BTreeMap::from([("deep".into(), deep)]),
+    };
+    let held = again(room.path()).hold(PLUGIN, "page", says(None, &to, "x", None), at(1));
+    let kept = held.is_ok_and(|one| one.kept);
+    let read = again(room.path()).all(PLUGIN, "later").unwrap().len();
+    assert_eq!(read, usize::from(kept));
+}
+
+#[test]
+fn an_entry_with_no_id_takes_no_words() {
+    let room = tempfile::tempdir().unwrap();
+    let drafts = again(room.path());
+    let nowhere = To::Entry {
+        doc: "d1".into(),
+        entry: String::new(),
+    };
+    let (block, kind) = (
+        To::Block {
+            doc: String::new(),
+            language: "board".into(),
+            nth: 0,
+        },
+        To::New {
+            kind: " ".into(),
+            title: None,
+            note: false,
+            fields: BTreeMap::new(),
+        },
+    );
+    for to in [nowhere, To::Doc { doc: " ".into() }, block, kind] {
+        let held = drafts.hold(PLUGIN, "page", says(None, &to, "words", None), at(1));
+        assert!(matches!(held, Err(Refused::Invalid)), "{to:?}");
+    }
+    assert!(texts(room.path()).is_empty());
+}
+
+#[test]
+fn a_page_that_names_a_draft_it_was_given_goes_on_from_its_words() {
+    let room = tempfile::tempdir().unwrap();
+    let was = base(BASE);
+    again(room.path())
+        .hold(
+            PLUGIN,
+            "before",
+            says(None, &doc(), "one, left\n", Some(&was)),
+            at(1),
+        )
+        .unwrap();
+    let drafts = again(room.path());
+    let left = drafts.all(PLUGIN, "after").unwrap().remove(0);
+    let held = drafts
+        .hold(
+            PLUGIN,
+            "after",
+            says(Some(&left.id), &doc(), "one, left and more\n", None),
+            at(2),
+        )
+        .unwrap();
+    assert_eq!(held.draft.id, left.id);
+    assert_eq!(texts(room.path()), ["one, left and more\n"]);
+}
+
+fn by(hand: &str) -> By {
+    By {
+        hand: (!hand.is_empty()).then(|| hand.to_owned()),
+        shown: None,
+        talks: false,
+    }
+}
+
+#[test]
+fn one_hold_without_the_hand_of_the_person_makes_the_words_the_plugins_for_good() {
+    let room = tempfile::tempdir().unwrap();
+    let (drafts, to, was) = (again(room.path()), doc(), base(BASE));
+    let mut nth = 0;
+    let mut hold = |text: &str, by: By| {
+        nth += 1;
+        let said = Holding {
+            by,
+            ..says(None, &to, text, Some(&was))
+        };
+        let held = drafts.hold(PLUGIN, "page", said, at(nth)).unwrap();
+        let kept = again(room.path()).one(PLUGIN, &held.draft.id);
+        assert_eq!(kept.is_ok(), held.kept);
+        kept.map_or(held.draft.by, |kept| kept.by)
+    };
+    assert_eq!(hold("one a\n", by("diary")), by("diary"));
+    assert_eq!(hold("one a b\n", by("diary")), by("diary"));
+    assert_eq!(
+        hold("one a b\n", by("")),
+        by("diary"),
+        "it brought no words"
+    );
+    assert_eq!(hold("one a b c\n", by("")), by(""));
+    assert_eq!(hold("one a b c d\n", by("diary")), by(""));
+    assert_eq!(hold(BASE, by("diary")), by(""));
+    assert_eq!(hold("anew\n", by("diary")), by("diary"));
+    assert_eq!(hold("anew here\n", by("ideas")), by(""), "another sheet");
+}
+
+#[test]
+fn words_an_agent_may_have_told_say_so_from_then_on() {
+    let room = tempfile::tempdir().unwrap();
+    let (to, was) = (doc(), base(BASE));
+    let talks = By {
+        hand: Some("diary".into()),
+        shown: None,
+        talks: true,
+    };
+    for (nth, (text, said)) in [
+        ("one a\n", talks.clone()),
+        ("one a b\n", by("diary")),
+        ("one a b\n", by("diary")),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let said = Holding {
+            by: said,
+            ..says(None, &to, text, Some(&was))
+        };
+        let held = again(room.path())
+            .hold(PLUGIN, "page", said, at(nth as i64))
+            .unwrap();
+        assert_eq!(held.draft.by, talks);
+    }
 }
 
 #[test]
@@ -509,75 +686,6 @@ fn a_removed_plugin_leaves_the_words_to_the_person() {
 }
 
 #[test]
-fn a_full_house_refuses_a_new_one_and_never_the_words_of_one_begun() {
-    let room = tempfile::tempdir().unwrap();
-    let home = room.path().join(PLUGIN);
-    let one = Draft {
-        id: String::new(),
-        plugin: PLUGIN.into(),
-        to: new(),
-        text: "x".into(),
-        base: None,
-        at: at(0),
-        closed: WhenClosed::Save,
-        sent: None,
-    };
-    let mut line = Vec::new();
-    for _ in 0..MOST {
-        let id = Ulid::generate().to_string();
-        if line.is_empty() {
-            file::whole(
-                &home,
-                &Draft {
-                    id: id.clone(),
-                    ..one.clone()
-                },
-            )
-            .unwrap();
-            line = std::fs::read(file::named(&home, &id)).unwrap();
-            line = String::from_utf8(line)
-                .unwrap()
-                .replace(&id, "ID")
-                .into_bytes();
-        } else {
-            let said = String::from_utf8(line.clone()).unwrap().replace("ID", &id);
-            std::fs::write(file::named(&home, &id), said).unwrap();
-        }
-    }
-    let drafts = again(room.path());
-    let all = drafts.all(PLUGIN, "page").unwrap();
-    assert_eq!(all.len(), MOST);
-    assert!(matches!(
-        drafts.hold(PLUGIN, "page", says(None, &new(), "y", None), at(1)),
-        Err(Refused::Full)
-    ));
-    let id = all[0].id.as_str();
-    assert!(
-        drafts
-            .hold(PLUGIN, "page", says(Some(id), &new(), "xy", None), at(2))
-            .is_ok()
-    );
-    assert!(
-        drafts
-            .hold(PLUGIN, "stranger", says(Some(id), &new(), "z", None), at(3))
-            .is_ok()
-    );
-    drafts.sending(PLUGIN, id, sent("xy", doc())).unwrap();
-    drafts.landed(PLUGIN, id).unwrap();
-    assert!(texts(room.path()).len() >= MOST);
-    assert!(
-        drafts
-            .hold(PLUGIN, "page", says(Some(id), &new(), "xyz", None), at(3))
-            .is_ok()
-    );
-    let long = "x".repeat(LONGEST + 1);
-    assert!(matches!(
-        drafts.hold(PLUGIN, "page", says(Some(id), &new(), &long, None), at(4)),
-        Err(Refused::TooBig)
-    ));
-}
-
-#[test]
 fn saving_takes_what_fits_and_waits_for_the_person_otherwise() {
     let of = |to: To, text: &str, base: Option<Base>| Draft {
         id: Ulid::generate().to_string(),
@@ -588,6 +696,7 @@ fn saving_takes_what_fits_and_waits_for_the_person_otherwise() {
         at: at(0),
         closed: WhenClosed::Save,
         sent: None,
+        by: By::default(),
     };
     let mine = "one, mine\n\ntwo\n\nthree\n";
     let draft = of(doc(), mine, Some(base(BASE)));
@@ -640,6 +749,7 @@ fn a_block_is_found_by_what_it_said_before_its_place_in_the_count() {
         at: at(0),
         closed: WhenClosed::Save,
         sent: None,
+        by: By::default(),
     };
     let said = block_now(&of(1, "mine"), body).unwrap();
     assert_eq!(said.trim_end(), "mine");
@@ -771,7 +881,7 @@ fn opening_a_place_writes_nothing_even_beside_words_that_do_not_fit() {
 }
 
 #[test]
-fn a_document_deleted_for_good_leaves_no_words_behind() {
+fn a_document_deleted_for_good_takes_its_words_but_those_a_removed_plugin_left() {
     let room = tempfile::tempdir().unwrap();
     let drafts = again(room.path());
     drafts.purged("d1").unwrap();
@@ -787,7 +897,9 @@ fn a_document_deleted_for_good_leaves_no_words_behind() {
     }
     drafts.left_behind("app.example.gone").unwrap();
     drafts.purged("d1").unwrap();
-    assert!(drafts.left().unwrap().is_empty());
+    let gone = drafts.left().unwrap();
+    assert_eq!(gone.len(), 1);
+    assert_eq!(gone[0].plugin, "app.example.gone");
     let left = again(room.path()).all(PLUGIN, "later").unwrap();
     assert_eq!(left.len(), 1);
     assert!(left[0].to.is_new());
@@ -880,7 +992,7 @@ fn a_page_that_only_listed_the_drafts_does_not_write_over_them() {
         drafts.hold(PLUGIN, writer, said, at(1)).unwrap().draft
     };
     hold("gone", "one, kept\n\ntwo\n\nthree\n");
-    drafts.closed("gone");
+    drafts.closed(|who| who == "gone");
     drafts.all(PLUGIN, "page").unwrap();
     let both = hold("page", "one\n\ntwo\n\nthree, new\n");
     assert_eq!(both.text, "one, kept\n\ntwo\n\nthree, new\n");
@@ -924,7 +1036,7 @@ fn one_page_does_not_have_saved_what_another_asked_to_keep() {
     hold("keeps", kept, WhenClosed::Keep);
     let both = hold("saves", other, WhenClosed::Save);
     assert_eq!(on_closing(&both, Some(BASE)), Landing::Waits);
-    drafts.closed("keeps");
+    drafts.closed(|who| who == "keeps");
     let alone = hold(
         "saves",
         &other.replace("other", "other on"),
@@ -959,3 +1071,72 @@ fn words_typed_since_a_save_was_decided_are_not_taken_for_landed_when_set_apart(
     assert_ne!(own.base, Some(base("one a b\n")));
     assert_eq!(landing(&own, Some("one a\n")), Landing::Waits);
 }
+
+fn held_over(drafts: &HeldDrafts, text: &str) -> String {
+    let (to, was) = (doc(), base(BASE));
+    let said = says(None, &to, text, Some(&was));
+    drafts.hold(PLUGIN, "page", said, at(1)).unwrap().draft.id
+}
+
+#[test]
+fn whoever_looks_whether_a_save_landed_may_wait_for_one_that_is_going_out() {
+    let room = tempfile::tempdir().unwrap();
+    let drafts = again(room.path());
+    let held = held_over(&drafts, "Slept well");
+    let out = Sent {
+        had: 2,
+        at: None,
+        ..sent("Slept well", doc())
+    };
+    drafts.sending(PLUGIN, &held, out.clone()).unwrap();
+
+    let next = again(room.path());
+    let left = next.settled(PLUGIN, |said| {
+        assert_eq!(*said, out);
+        next.one(PLUGIN, &held).is_err()
+    });
+
+    assert_eq!(left.unwrap().len(), 1);
+}
+
+#[test]
+fn a_draft_with_nothing_left_to_save_is_still_known_by_its_name() {
+    let room = tempfile::tempdir().unwrap();
+    let drafts = again(room.path());
+    let held = held_over(&drafts, "Slept well");
+    drafts
+        .sending(PLUGIN, &held, sent("Slept well", doc()))
+        .unwrap();
+    assert!(drafts.at_rest(PLUGIN, &held).is_none());
+    drafts.landed(PLUGIN, &held).unwrap();
+
+    assert_eq!(drafts.at_rest(PLUGIN, &held).unwrap().text, "Slept well");
+    assert!(drafts.at_rest("other", &held).is_none());
+    assert!(again(room.path()).at_rest(PLUGIN, &held).is_none());
+}
+
+#[test]
+fn only_what_no_other_page_has_open_is_left_when_one_closes() {
+    let room = tempfile::tempdir().unwrap();
+    let drafts = again(room.path());
+    let (to, was) = (doc(), base(BASE));
+    let hold = |page: &str, draft: Option<&str>, text: &str| {
+        let said = says(draft, &to, text, Some(&was));
+        drafts.hold(PLUGIN, page, said, at(1)).unwrap().draft.id
+    };
+    let one = hold("main/a", None, "Slept well");
+    assert_eq!(hold("main/b", Some(&one), "Slept well"), one);
+
+    assert!(drafts.closed(|who| who == "main/a").is_empty());
+    assert!(drafts.closed(|who| who == "main/c").is_empty());
+    assert_eq!(
+        drafts.closed(|who| who == "main/b"),
+        [(PLUGIN.to_owned(), one)]
+    );
+}
+
+#[path = "held_drafts/attack_test.rs"]
+mod attack;
+
+#[path = "held_drafts/room_test.rs"]
+mod room;

@@ -2,6 +2,7 @@ use semver::Version;
 
 use crate::Refusal;
 use crate::contributes::Contributes;
+use crate::icons;
 use crate::manifest::Permission;
 use crate::permission::{Rule, TABLE};
 use crate::stands::Stands;
@@ -20,6 +21,7 @@ pub(crate) fn asked_for(
     api: &Version,
     permissions: &[Permission],
     contributes: &Contributes,
+    icon: Option<&str>,
 ) -> Result<(), Refusal> {
     if *api >= BY {
         return Ok(());
@@ -42,7 +44,30 @@ pub(crate) fn asked_for(
             cards
                 .any(chosen)
                 .then_some("a card over the folders chosen")
+        })
+        .or_else(|| {
+            let mut cards = contributes.cards.iter();
+            cards
+                .any(|one| one.root == Stands::Type)
+                .then_some("a card over a type of document")
+        })
+        .or_else(|| {
+            let mut creates = contributes.create.iter();
+            creates
+                .any(|one| one.language.is_none())
+                .then_some("a document to start from")
+        })
+        .or_else(|| {
+            let mut icons = icons::of(contributes).chain(icon);
+            icons.any(icons::of_its_own).then_some("an icon of its own")
         });
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let what = what.or_else(|| {
+        let mut waits = contributes.bars.iter().filter_map(|one| one.when.as_ref());
+        waits
+            .any(crate::bars::When::looks)
+            .then_some("an option for the documents or the folders it is for")
+    });
     match what {
         Some(what) => Err(Refusal::ApiBehind { what, api: BY }),
         None => Ok(()),

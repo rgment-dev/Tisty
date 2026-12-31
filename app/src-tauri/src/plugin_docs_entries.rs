@@ -4,6 +4,7 @@ use std::sync::Mutex;
 use serde_json::Value;
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::entries::{self, At, By, Changed, Unchanged};
+use tisty_core::api::documents::kinds::{self, Rewrite};
 use tisty_core::api::documents::policy;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::event::{Flag, Idea, Op};
@@ -13,9 +14,7 @@ use tisty_plugin::calls::docs::{DocsDeleteEntry, DocsUpdateEntry};
 use tisty_plugin::calls::{Fault, Lacks, read};
 use tisty_plugin::record::Installed;
 
-use super::{
-    Asked, Change, Hand, Ideas, Keeps, PERMISSION, Refused, Written, body, refused, shown_as,
-};
+use super::{Asked, Change, Hand, Ideas, Keeps, Refused, Written, body, refused, shown_as};
 use crate::Session;
 use crate::answers::laying::held_alone;
 use crate::plugin_bridge::proposed::{Looked, asked_in_part};
@@ -31,13 +30,7 @@ pub fn leaving(
 ) -> Result<Looked, Fault> {
     admitted(record, Method::DocsDeleteEntry)?;
     caught_up(session)?;
-    let said = Asked {
-        session,
-        record,
-        opens: PERMISSION,
-        hand,
-        stopped,
-    };
+    let said = Asked::of(session, record, hand, stopped);
     said.shown(&read(args)?)
 }
 
@@ -55,10 +48,10 @@ fn whole_when_notes_stay(asked: &DocsDeleteEntry) -> Result<(), Fault> {
 
 /// The entry a call names, with what it must still say.
 #[derive(Clone, Copy)]
-struct Of<'a> {
-    id: &'a str,
-    print: &'a str,
-    entry: &'a str,
+pub(super) struct Of<'a> {
+    pub id: &'a str,
+    pub print: &'a str,
+    pub entry: &'a str,
 }
 
 fn deleting(asked: &DocsDeleteEntry) -> Of<'_> {
@@ -110,7 +103,7 @@ impl Asked<'_> {
     ) -> Result<Written, Fault> {
         let (mut now, alone) = held_alone(self.session).map_err(refused)?;
         let change = self.changing(&now, of, make)?;
-        let whose = self.whose(shown_as(change.class, &change.was));
+        let whose = self.whose(shown_as(change.class, &change.was), &change.file);
         self.rewrite(&mut now, &alone, change, whose, keeps)
     }
 
@@ -120,21 +113,13 @@ impl Asked<'_> {
         of: Of<'_>,
         make: impl FnOnce(&str, By, At) -> Result<String, Unchanged>,
     ) -> Result<Change, Fault> {
-        if self.hand.sheet.is_none() {
+        if self.hand.sheet.is_none() && !self.record.speaks_next() {
             return Err(Refused::Lacks(Lacks::GESTURE).into());
         }
         if At::read(of.entry).is_none() && !names_by_id(of.entry) {
             return Err(Fault::invalid("entry"));
         }
-        let kept = doc_named(&now.state, of.id)
-            .filter(|kept| doc_within(&now.state, self.record, kept, self.opens));
-        let class = kept.map_or(policy::DOC, |kept| policy::class_unread(&now.state, kept));
-        // The page of a year only holds its months.
-        if class == policy::DIARY && kept.is_some_and(|kept| kept.page_of.is_none()) {
-            return Err(Refused::Unfit.into());
-        }
-        self.judged(now, of.id, Ideas::InPlace, |was| {
-            let by = By::of(class, was);
+        self.changing_each(now, of.id, |was, by, kept| {
             let at = placed(now, kept, (was, by), of)?;
             make(was, by, at).map_err(|why| match why {
                 Unchanged::Gone => Refused::Missing.into(),
@@ -142,6 +127,30 @@ impl Asked<'_> {
                 Unchanged::Whole => Fault::invalid("keepNotes"),
                 Unchanged::NotANote => Fault::invalid("text"),
             })
+        })
+    }
+
+    /// What it would say with its entries changed, each found by `make`, where they may be at all.
+    pub(super) fn changing_each(
+        &self,
+        now: &Session,
+        id: &str,
+        make: impl FnOnce(&str, By, Option<&Kept>) -> Result<String, Fault>,
+    ) -> Result<Change, Fault> {
+        let kept = doc_named(&now.state, id)
+            .filter(|kept| doc_within(&now.state, self.record, kept, self.opens));
+        let class = kept.map_or(policy::DOC, |kept| policy::class_unread(&now.state, kept));
+        // The page of a year only holds its months.
+        if class == policy::DIARY && kept.is_some_and(|kept| kept.page_of.is_none()) {
+            return Err(Refused::Unfit.into());
+        }
+        // docs.update changes the others without one.
+        let by_hand = kinds::declared(class).is_some_and(|one| one.write.rewrite == Rewrite::No);
+        if self.hand.sheet.is_none() && by_hand {
+            return Err(Refused::Lacks(Lacks::GESTURE).into());
+        }
+        self.judged(now, id, Ideas::InPlace, |was| {
+            make(was, By::of(class, was), kept)
         })
     }
 
@@ -175,7 +184,7 @@ fn without_words(was: &str, by: By, at: At) -> Result<String, Unchanged> {
 
 /// Where that entry is, while what the plugin read of it still stands.
 #[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_variables))]
-fn placed(
+pub(super) fn placed(
     now: &Session,
     kept: Option<&Kept>,
     (was, by): (&str, By),
@@ -200,10 +209,12 @@ fn placed(
     Err(Fault::invalid("entry"))
 }
 
-fn names_by_id(entry: &str) -> bool {
+pub(super) fn names_by_id(entry: &str) -> bool {
     cfg!(tisty_flag = "plugin_api_next") && entries::is_id(entry)
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_docs_entries_next.rs"]
 mod next;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(super) use next::named;

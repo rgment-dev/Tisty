@@ -307,7 +307,9 @@ fn one_asked_about_anew_keeps_its_name_wherever_the_person_puts_it() {
 
     let again = json!({ "kind": "folder", "uses": ["read"], "place": "notes" });
     let (mut sheet, shown) = lab.ask(&record, again).unwrap();
-    assert_eq!(shown.again.as_deref(), Some("notes"));
+    let again = shown.again.unwrap();
+    assert_eq!(again.title, "notes");
+    assert!(again.at.ends_with("notes"));
     assert_eq!(shown.offers.len(), 1);
     let new = lab
         .here(|here| picked(here, &sheet, vec![other.clone()], CALLED))
@@ -434,6 +436,176 @@ fn what_was_for_once_goes_with_its_page_or_its_window() {
 }
 
 #[test]
+fn a_yes_that_comes_after_its_page_went_is_kept_for_no_other_page() {
+    let lab = Lab::new();
+    lab.folder("notes");
+    let placing = Placing::default();
+    let asked = || {
+        let args = json!({ "kind": "files", "uses": ["read"], "once": true });
+        let (sheet, _) = lab.ask(&holding(&["files.pick"]), args).unwrap();
+        locked(&placing.sheets).insert("a".to_owned(), sheet.clone());
+        sheet
+    };
+    let at = lab.home.path().join("notes");
+    let chosen = || {
+        vec![Placed {
+            id: "file".to_owned(),
+            title: String::new(),
+            kind: PlaceKind::Files,
+            uses: vec![PlaceUse::Read],
+            at: at.clone(),
+            real: at.clone(),
+            suggested: None,
+            distro: None,
+        }]
+    };
+    let had = || placing.for_once("a", "main").iter().count();
+
+    let first = asked();
+    placing.page_closed("a", "main");
+    let late = placing.keep_once("a", &first, chosen());
+    assert_eq!((late.err(), had()), (Some(Refused::Cancelled), 0));
+
+    // The next page of the same plugin in that window asks for its own.
+    let second = asked();
+    assert!(placing.keep_once("a", &first, chosen()).is_err() && had() == 0);
+    assert!(placing.keep_once("a", &second, chosen()).is_ok() && had() == 1);
+
+    placing.closed("main");
+    assert!(placing.keep_once("a", &second, chosen()).is_err() && had() == 0);
+}
+
+#[test]
+fn the_folders_of_before_are_kept_as_if_the_person_had_said_yes_to_them() {
+    let mut lab = Lab::new();
+    let private = tempfile::tempdir().unwrap();
+    let record = holding(&["files.read"]);
+    let notes = lab.folder("notes");
+    let other = lab.folder("other");
+    lab.folder(".ssh");
+    let helper = lab.folder(".helper-two");
+    lab.folder(".helper-one");
+    let gone = lab.home.path().join("gone");
+    let shut = lab.home.path().join(".ssh");
+    let used = |name, at, real| Used {
+        name,
+        at,
+        real,
+        uses: &[PlaceUse::Read],
+    };
+    let keep = |lab: &Lab, all: &[Used<'_>]| {
+        lab.here(|here| used_here(here, &record, (private.path(), CALLED), all))
+    };
+    let all = [
+        used("notes", "{home}/notes", notes.as_path()),
+        used("elsewhere", "{home}/notes", other.as_path()),
+        used("gone", "{home}/gone", gone.as_path()),
+        used("helper", "{home}/.helper-*", helper.as_path()),
+        used("shut", "{home}/.ssh", shut.as_path()),
+    ];
+    let kept = keep(&lab, &all).unwrap();
+    assert_eq!((kept.len(), kept[0].as_str()), (2, "notes"));
+    lab.kept = read(private.path(), &record.id).unwrap();
+    assert!(standing::same(&lab.kept.get(&kept[1]).unwrap().at, &helper));
+    let args = json!({
+        "kind": "folder", "uses": ["read"], "suggest": [{ "place": "notes", "at": "{home}/notes" }],
+    });
+    assert!(lab.ask(&record, args).unwrap().1.whole);
+
+    // What stands under a name is never written over, and nothing goes past what the plugin was granted.
+    assert!(keep(&lab, &all).unwrap().is_empty());
+    let less = holding(&["files.pick"]);
+    let refused = lab.here(|here| used_here(here, &less, (private.path(), CALLED), &all));
+    assert!(matches!(refused, Err(Refused::Lacks(_))));
+
+    let torn = file(private.path(), &record.id);
+    std::fs::write(&torn, "{").unwrap();
+    assert_eq!(keep(&lab, &all), Err(Refused::Failed));
+    assert_eq!(std::fs::read_to_string(&torn).unwrap(), "{");
+}
+
+/// Why `files.read` is given with no question to who had `agents.import`: it reaches nothing by itself.
+#[test]
+fn a_permission_to_read_files_reads_none_until_a_place_is_chosen() {
+    let record = holding(&["files.read", "files.pick"]);
+    let none = Places::default();
+    for place in ["notes", "a", "/", "C:", "~"] {
+        assert_eq!(
+            readable(&record, &none, &none, place),
+            Err(Refused::Missing)
+        );
+    }
+}
+
+/// Who may keep a place without asking the person. A call of a plugin or of the window is never one of them.
+const KEEP_USED: &[&str] = &["plugin_placed.rs"];
+
+#[test]
+fn no_call_of_a_plugin_nor_of_the_window_keeps_a_place_without_asking() {
+    fn callers(under: &Path, found: &mut Vec<String>) {
+        for entry in std::fs::read_dir(under).unwrap() {
+            let at = entry.unwrap().path();
+            let name = at.file_name().unwrap().to_string_lossy().into_owned();
+            if at.is_dir() {
+                callers(&at, found);
+            } else if name.ends_with(".rs") && !name.ends_with("_test.rs") {
+                let said = std::fs::read_to_string(&at).unwrap().replace("\r\n", "\n");
+                let commands = said.split("#[tauri::command").skip(1);
+                for one in commands.map(|one| one.split("\n}\n").next().unwrap()) {
+                    assert!(
+                        !one.contains("keep_used") && !one.contains("used_here"),
+                        "{name}"
+                    );
+                }
+                if said.contains("keep_used") {
+                    found.push(name);
+                }
+            }
+        }
+    }
+    let mut found = Vec::new();
+    callers(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut found,
+    );
+    found.sort();
+    assert_eq!(found, KEEP_USED);
+}
+
+#[test]
+fn only_what_was_given_to_be_read_is_read_and_with_the_permission_for_it() {
+    let mut lab = Lab::new();
+    let at = lab.folder("notes");
+    let one = |id: &str, kind, uses: &[PlaceUse]| Placed {
+        id: id.to_owned(),
+        title: String::new(),
+        kind,
+        uses: uses.to_vec(),
+        at: at.clone(),
+        real: at.clone(),
+        suggested: None,
+        distro: None,
+    };
+    lab.kept
+        .keep(one("folder", PlaceKind::Folder, &[PlaceUse::Read]));
+    lab.kept
+        .keep(one("out", PlaceKind::Folder, &[PlaceUse::Out]));
+    let mut once = Places::default();
+    once.keep(one("file", PlaceKind::Files, &[PlaceUse::Read]));
+    let read = |granted: &[&str], place: &str| {
+        readable(&holding(granted), &lab.kept, &once, place).map(|one| one.id)
+    };
+    assert_eq!(read(&["files.read"], "folder").unwrap(), "folder");
+    assert_eq!(read(&["files.pick"], "file").unwrap(), "file");
+    assert!(matches!(
+        read(&["files.pick"], "folder"),
+        Err(Refused::Lacks(_))
+    ));
+    assert_eq!(read(&["files.read"], "out"), Err(Refused::Unapproved));
+    assert_eq!(read(&["files.read"], "other"), Err(Refused::Missing));
+}
+
+#[test]
 fn the_whole_path_is_of_what_is_in_a_place_the_plugin_may_look_in() {
     let mut lab = Lab::new();
     let folder = lab.folder("notes");
@@ -481,15 +653,10 @@ fn the_whole_path_is_of_what_is_in_a_place_the_plugin_may_look_in() {
             all.keep(placed.clone());
             all
         };
-        let (lasting, once) = (one(lasting), one(once));
-        lab.here(|here| {
-            let led = led_to(here, &every, (&lasting, &once), &given.id, None)?;
-            Some((led.0.uses.clone(), led.1))
-        })
+        lab.here(|here| led_to(here, &every, (&one(lasting), &one(once)), &given.id, None))
     };
-    let read = whole(&folder).map(|at| (vec![PlaceUse::Read], at));
-    assert_eq!(both(&written, &given), read);
-    assert_eq!(both(&given, &written), read);
+    assert_eq!(both(&written, &given), whole(&folder));
+    assert_eq!(both(&given, &written), whole(&folder));
     assert_eq!(both(&written, &written), None);
 
     if crate::making_links::link(&lab.home.path().join("other"), &folder.join("out")) {
@@ -497,4 +664,97 @@ fn the_whole_path_is_of_what_is_in_a_place_the_plugin_may_look_in() {
     }
     std::fs::remove_dir_all(&folder).unwrap();
     assert_eq!(at(&every, &given, None), None);
+}
+
+#[test]
+fn a_place_goes_by_what_its_plugin_says_the_person_calls_it() {
+    let mut lab = Lab::new();
+    for name in [".claude", "notes-a", "notes-b"] {
+        lab.folder(name);
+    }
+    let record = holding(&["files.read"]);
+    let ask = |title: Value| {
+        json!({ "kind": "folder", "uses": ["read"], "suggest": [
+            { "place": "claude", "at": "{home}/.claude", "title": title },
+            { "place": "notes", "at": "{home}/notes-*", "title": "Notes" },
+        ]})
+    };
+    let titles = |shown: &Shown| -> Vec<String> {
+        shown.offers.iter().map(|one| one.title.clone()).collect()
+    };
+    let (sheet, shown) = lab.ask(&record, ask(json!("Claude"))).unwrap();
+    assert_eq!(titles(&shown), ["Claude", "notes-a", "notes-b"]);
+    lab.say_yes(sheet);
+    assert_eq!(lab.kept.get("claude").unwrap().title, "Claude");
+
+    let (_, shown) = lab.ask(&record, ask(json!("Another"))).unwrap();
+    assert!(shown.offers.is_empty(), "another name alone asks nothing");
+    assert_eq!(shown.had[0].title, "Claude");
+
+    let fresh = Lab::new();
+    fresh.folder(".claude");
+    let bare = json!([{ "place": "claude", "at": "{home}/.claude" }]);
+    let args = json!({ "kind": "folder", "uses": ["read"], "suggest": bare });
+    let (_, shown) = fresh.ask(&record, args).unwrap();
+    assert_eq!(titles(&shown), [".claude"]);
+}
+
+#[test]
+fn a_title_that_could_cover_a_path_or_pass_for_one_is_no_title() {
+    let asked = |title: &str| {
+        let suggest = json!([{ "place": "claude", "at": "{home}/.claude", "title": title }]);
+        let args = json!({ "kind": "folder", "uses": ["read"], "suggest": suggest });
+        serde_json::from_value::<PlacesAsk>(args).is_ok()
+    };
+    assert!(asked("Claude") && asked("Notas de la sesi\u{f3}n") && asked("e\u{302}\u{301}"));
+    let long = "a".repeat(41);
+    let piled = format!("a{}", "\u{335}".repeat(12));
+    let paths = [
+        "C:/Users/me",
+        "C:\\Users",
+        "~/.ssh",
+        "C:\u{2215}Users",
+        "C:\u{ff3c}Users",
+    ];
+    let odd = ["", "a\nb", "a\u{202e}b", "a\u{200b}b", &long, &piled];
+    for title in odd.into_iter().chain(paths) {
+        assert!(!asked(title), "{title:?}");
+    }
+}
+
+#[test]
+fn what_goes_takes_the_yes_to_its_mirrors_first() {
+    use tisty_core::api::syncing::mirror::Grant;
+    let private = tempfile::tempdir().unwrap();
+    let home = private.path().join(MIRRORS);
+    let here = tisty_core::machine::here().unwrap();
+    let names = ["board/m", "loose:board/m", "other/m"];
+    let agrees = || {
+        let grant = Grant {
+            said: "print".into(),
+            roots: [("a".into(), "a".into()), ("b".into(), "b".into())].into(),
+            ..Grant::default()
+        };
+        let mut book = Book::fresh(&here);
+        for name in names {
+            book.grant(name, Some(grant.clone()));
+        }
+        book.keep(&home).unwrap();
+    };
+    let reaches = |name: &str, place: &str| {
+        let book = Book::open(&home, &here).unwrap();
+        let grant = book.granted(name, "print");
+        grant.is_some_and(|one| one.reaches(place, Path::new(place)))
+    };
+
+    agrees();
+    taken_away(private.path(), "board", "a").unwrap();
+    assert_eq!(names.map(|one| reaches(one, "a")), [false, false, true]);
+    assert_eq!(names.map(|one| reaches(one, "b")), [true, true, true]);
+
+    agrees();
+    forget(private.path(), "board").unwrap();
+    assert_eq!(names.map(|one| reaches(one, "b")), [false, false, true]);
+    let paths = tisty_core::Paths::new("data", "config");
+    assert_eq!(paths.mirrors(), paths.private().join(MIRRORS));
 }

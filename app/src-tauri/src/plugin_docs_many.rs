@@ -8,6 +8,7 @@ use tisty_plugin::record::Installed;
 use super::{Asked, Change, Hand, Ideas, Keeps, Whose, refused};
 use crate::answers::laying::held_alone;
 use crate::answers::papers::writable;
+use crate::answers::{agent_rewrite, earlier};
 use crate::plugin_bridge::{Refused, caught_up, doc_named, doc_within};
 use crate::viewing::Stirred;
 use crate::{Answer, Refusal, Session};
@@ -26,6 +27,8 @@ pub struct Rewritten {
     pub file: String,
     pub was: String,
     pub whole: String,
+    /// Whether the person had approved it: only then is it approved again.
+    approved: bool,
 }
 
 impl Rewritten {
@@ -50,11 +53,8 @@ pub fn rewritten(
     caught_up(session)?;
     let hand = Hand::default();
     let asked = Asked {
-        session,
-        record,
         opens,
-        hand: &hand,
-        stopped,
+        ..Asked::of(session, record, &hand, stopped)
     };
     let mut once = BTreeSet::new();
     if !wanted.iter().all(|one| once.insert(one.id)) {
@@ -86,6 +86,7 @@ pub fn rewritten(
             file: change.file.clone(),
             was: change.was.clone(),
             whole: change.will.clone(),
+            approved: agent_rewrite::approved(&now, &change.file, &change.was),
         })
         .collect();
     if only_try {
@@ -120,6 +121,21 @@ pub fn rewritten(
     drop(now);
     let _ = caught_up(session);
     Ok(done)
+}
+
+/// Words that come back over just those, approved only if the person had: a plugin may have written them, and the
+/// document may be an assistant's one day.
+pub(super) fn put_back(
+    now: &mut Session,
+    file: &str,
+    (over, was): (&str, &str),
+    approved: bool,
+) -> Answer<()> {
+    let coming = earlier::returning(now, file, was)?;
+    if coming.now != over {
+        return Err(Refusal::of("undoChanged"));
+    }
+    earlier::returned_as(now, file, coming, approved, |writer| writer).map(|_| ())
 }
 
 fn read_again(now: &Session, done: &mut [Rewritten], wrote: &[usize]) {
@@ -159,7 +175,7 @@ fn back(now: &mut Session, all: &[Rewritten]) -> Answer<Vec<Stirred>> {
     });
     let mut stirred = Vec::with_capacity(left.len());
     for one in left {
-        crate::answers::earlier::put_back(now, &one.file, &one.was)?;
+        put_back(now, &one.file, (&one.whole, &one.was), one.approved)?;
         stirred.push(Stirred::of(&one.file, &one.whole, &one.was));
     }
     Ok(stirred)

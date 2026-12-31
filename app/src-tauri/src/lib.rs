@@ -45,6 +45,8 @@ mod pdf;
 mod pieces;
 mod platform;
 mod plugged;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_accounts;
 mod plugin_agents;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_aside;
@@ -57,15 +59,22 @@ mod plugin_copy;
 mod plugin_create;
 mod plugin_docs;
 mod plugin_events;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_files;
 mod plugin_folders;
 mod plugin_frame;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_given_sites;
 mod plugin_health;
 mod plugin_items;
 mod plugin_journal;
 mod plugin_keys;
 mod plugin_launch;
 mod plugin_lending;
+mod plugin_letting;
 mod plugin_media;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_mirroring;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_next;
 mod plugin_open;
@@ -78,12 +87,15 @@ mod plugin_rounds;
 mod plugin_samples;
 mod plugin_save;
 mod plugin_secrets;
-// Whole, and called by nothing yet: each way out goes through it as it is connected.
+// Whole, and only links go through it yet: each other way out does as it is connected.
 #[allow(dead_code)]
 mod plugin_sends;
 mod plugin_sessions;
 mod plugin_settings;
 mod plugin_sheets;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_sign_in;
+mod plugin_sites;
 mod plugin_swap;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_synced;
@@ -838,6 +850,8 @@ pub(crate) fn opened(
     let _ = std::fs::create_dir_all(&drawn_at);
     drawn::swept(session.paths.cache(), &attachments);
     skill_runs::swept(session.paths.cache(), jiff::Timestamp::now());
+    #[cfg(tisty_flag = "plugin_api_next")]
+    plugin_next::reviews::swept(&session);
     app.asset_protocol_scope()
         .allow_directory(as_asked_for(&drawn_at), true)?;
     let pictured_at = answers::helping::folder(session.paths.cache());
@@ -873,6 +887,8 @@ pub(crate) fn opened(
         .store(came_back, std::sync::atomic::Ordering::SeqCst);
     answers::settings::appearance(app, session.config.theme);
     app.manage(answers::drafting::Drafts::of(&session.paths));
+    #[cfg(tisty_flag = "plugin_api_next")]
+    app.manage(plugin_next::drafts::Drafts::of(app.clone(), &session.paths));
     {
         let home = session.paths.plugins();
         plugin_bundled::moved_home(session.paths.cache(), &home);
@@ -903,6 +919,10 @@ pub(crate) fn opened(
         nudge.clone(),
     ));
     herald::watch(app.clone(), watched, nudge, moved, own);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    plugin_next::noticed::listen(app.clone());
+    #[cfg(tisty_flag = "plugin_api_next")]
+    plugin_mirroring::begin(app);
     hearing::listen(app.clone());
     leaving::keep_telling(app.clone());
     answers::papers::tags_once(app.clone());
@@ -917,6 +937,12 @@ pub(crate) fn opened(
     app.manage(Perched(perched));
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_placed::Placing::default());
+    #[cfg(tisty_flag = "plugin_api_next")]
+    app.manage(plugin_next::mirror::setting::Setting::default());
+    #[cfg(tisty_flag = "plugin_api_next")]
+    app.manage(plugin_given_sites::Giving::default());
+    #[cfg(tisty_flag = "plugin_api_next")]
+    app.manage(plugin_sign_in::Signing::default());
     app.manage(quick_keys::begin(app, session_keys.as_deref(), mode_keys));
     unfiled::shown(app, &private);
 
@@ -965,6 +991,8 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         window
             .state::<plugin_next::live::Watches>()
             .forget(window.label());
+        #[cfg(tisty_flag = "plugin_api_next")]
+        plugin_next::drafts::window_gone(window.app_handle(), window.label());
     }
     if window.label() == "quick" {
         if let tauri::WindowEvent::Focused(false) = event {
@@ -973,6 +1001,11 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         return;
     }
     if window.label() != "main" {
+        return;
+    }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if let tauri::WindowEvent::Focused(true) = event {
+        plugin_mirroring::wake(window.app_handle(), plugin_mirroring::Wake::Look);
         return;
     }
     if let tauri::WindowEvent::ThemeChanged(_) = event {

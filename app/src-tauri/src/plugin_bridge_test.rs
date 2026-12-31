@@ -2785,11 +2785,12 @@ fn a_permission_turned_off_holds_for_the_next_call_and_a_closed_plugin_is_not_op
     record.provenance = Provenance::Reviewed;
     let approved = Approved::default();
     assert!(approved.open(record.clone()));
-    let state = State::default();
     let ask = || {
         let held = approved.record(&record.id).unwrap();
         let args = json!({"url": "https://api.example.com/"});
-        plan(&state, &held, Method::NetworkFetch, &args).map(|_| ())
+        admitted(&held, Method::NetworkFetch)?;
+        let asked = net::asked(&held, &args).map(|_| ());
+        asked.map_err(|fault| fault.why)
     };
     assert_eq!(ask(), Ok(()));
 
@@ -2968,6 +2969,73 @@ fn a_call_under_way_stands_only_while_what_let_it_in_is_as_it_was() {
     assert!(stands());
     approved.close(&record.id);
     assert!(!stands());
+}
+
+#[test]
+fn a_call_under_way_ends_when_what_puts_more_in_its_answer_is_taken_back() {
+    let every = [
+        "tasks.read",
+        "docs.read",
+        "links.read",
+        "agents.read",
+        "agents.resolve",
+        "docs.private",
+        "docs.locked",
+    ];
+    let given = |ids: &[&str]| {
+        let all = ids.iter().map(|id| grant(id, Reach::Everything));
+        holding(all.collect())
+    };
+    let record = given(&every);
+    for (method, ends) in [
+        (
+            Method::TasksGet,
+            &["docs.read", "docs.private", "docs.locked"][..],
+        ),
+        (
+            Method::TasksSearch,
+            &["docs.read", "docs.private", "docs.locked"],
+        ),
+        (
+            Method::LinksGetNetwork,
+            &["tasks.read", "docs.read", "docs.private", "docs.locked"],
+        ),
+        (
+            Method::LinksGetCard,
+            &["tasks.read", "docs.read", "docs.private", "docs.locked"],
+        ),
+        (Method::DocsGet, &["docs.private", "docs.locked"]),
+        (Method::AgentsGet, &["docs.read", "docs.locked"]),
+        (Method::AgentsGetCopy, &["docs.read", "docs.locked"]),
+        (Method::TasksList, &[]),
+    ] {
+        for one in every.into_iter().filter(|one| *one != method.permission()) {
+            let left: Vec<&str> = every.into_iter().filter(|it| *it != one).collect();
+            let approved = Approved::default();
+            assert!(approved.open(record.clone()));
+            approved.renew(given(&left));
+            assert_eq!(
+                approved.stands(&record, method),
+                !ends.contains(&one),
+                "{method:?} without {one}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_call_under_way_goes_on_when_it_is_given_more_to_read() {
+    let given = |ids: &[&str]| {
+        let all = ids.iter().map(|id| grant(id, Reach::Everything));
+        holding(all.collect())
+    };
+    let approved = Approved::default();
+    let record = given(&["tasks.read", "links.read"]);
+    assert!(approved.open(record.clone()));
+    approved.renew(given(&["tasks.read", "links.read", "docs.read"]));
+    for method in [Method::TasksGet, Method::LinksGetNetwork] {
+        assert!(approved.stands(&record, method), "{method:?}");
+    }
 }
 
 #[test]

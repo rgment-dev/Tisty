@@ -32,7 +32,7 @@ const GIVEN: Record<string, Methods> = {
   asksTargets: asksTargets(plugin, hand),
   checks: checks(plugin),
   copies: copies(plugin.id, () => true, hand),
-  deletesEntries: deletesEntries(plugin, "diary", hand),
+  deletesEntries: deletesEntries(plugin, { kind: "diary" }, hand),
   importsAgents: importsAgents(plugin, hand),
   leaves: leaves(undefined, () => true),
   notices: notices(plugin.id),
@@ -92,7 +92,8 @@ describe("the pages of the simulated Tisty", () => {
   const real = new Map<string, Set<string>>();
   const drawing = Object.keys(readsToDraw(plugin.id));
   const rest = Object.keys(FILES).filter((page) => page !== "block-picture");
-  for (const method of everywhere) if (!drawing.includes(method)) real.set(method, new Set(rest));
+  for (const method of everywhere)
+    if (!drawing.includes(method) && !later(method)) real.set(method, new Set(rest));
   for (const [page, file] of Object.entries(FILES))
     for (const method of givenBy(read(file)))
       if (!everywhere.includes(method) && !later(method))

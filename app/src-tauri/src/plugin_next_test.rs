@@ -45,6 +45,93 @@ fn a_call_said_to_be_answered_is_not_left_to_a_file_with_nothing_in_it() {
     }
 }
 
+/// They ask, and what is written after is not theirs to count.
+const ONLY_ASKS: &[&str] = &[
+    "files.read",
+    "history.compare",
+    "history.get",
+    "places.ask",
+    "reviews.open",
+    "texts.openLink",
+];
+
+/// They write once the person says yes, each in the file that counts it.
+const COUNTS_FROM_THE_YES: &[(&str, &str)] = &[
+    ("device.record", "plugin_next/device"),
+    ("history.restore", "plugin_next/history"),
+    ("mirror.set", "plugin_next/mirror/setting"),
+    ("network.askSite", "plugin_given_sites"),
+    ("network.signIn", "plugin_sign_in"),
+    ("processes.keep", "plugin_next/scripts"),
+];
+
+#[test]
+fn whatever_asks_and_then_writes_counts_it_from_the_yes() {
+    let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    for door in doors().filter(|one| one.ready && one.does == Does::Asks) {
+        let mut counts = COUNTS_FROM_THE_YES.iter();
+        let Some((_, file)) = counts.find(|(name, _)| *name == door.name) else {
+            assert!(
+                ONLY_ASKS.contains(&door.name),
+                "{} asks and nobody said whether it writes: closing Tisty does not wait for it, so hold UNFINISHED.after() \
+                 from the yes and name it in COUNTS_FROM_THE_YES, or name it in ONLY_ASKS",
+                door.name
+            );
+            continue;
+        };
+        let said = std::fs::read_to_string(here.join(format!("{file}.rs"))).unwrap();
+        // Held where the yes comes in, or handed from there to who writes.
+        let held = said.contains("UNFINISHED") && said.contains(".after()");
+        assert!(held, "{}", door.name);
+    }
+}
+
+/// What also changes with no call that writes it, and is said to have moved where it does.
+const MOVED_APART: &[&str] = &[
+    tisty_plugin::watching::HISTORY,
+    tisty_plugin::watching::PLACES,
+    tisty_plugin::watching::REVIEWS,
+    tisty_plugin::watching::STORE,
+    CLOCK,
+    DRAFTS,
+    TASKS,
+    WORDS,
+];
+
+#[test]
+fn whatever_may_be_watched_has_who_says_that_it_changed() {
+    use tisty_plugin::watching::watched;
+    let written: Vec<_> = doors().filter(|one| one.ready).filter_map(moves).collect();
+    for door in doors().filter(|one| one.ready) {
+        let Some(how) = watched(Method::Next(door)) else {
+            continue;
+        };
+        let area = how.wakes[0];
+        assert!(
+            written.contains(&area) || MOVED_APART.contains(&area),
+            "{} may be watched and nobody says when it changes: say live::moved where it does and name it in MOVED_APART, \
+             or mark it outside if Tisty cannot know",
+            door.name
+        );
+    }
+}
+
+#[test]
+fn only_what_writes_says_by_itself_that_something_changed() {
+    let door = |name| tisty_plugin::family::door(name).unwrap();
+    assert_eq!(moves(door("history.keep")), Some("history"));
+    for name in [
+        "tasks.update",
+        "docs.move",
+        "drafts.hold",
+        "history.list",
+        "history.restore",
+        "live.changed",
+    ] {
+        assert_eq!(moves(door(name)), None, "{name}");
+    }
+}
+
 #[test]
 fn a_mirror_is_there_only_once_tisty_keeps_it_in_step_by_itself() {
     let set = doors().find(|one| one.name == "mirror.set").unwrap();

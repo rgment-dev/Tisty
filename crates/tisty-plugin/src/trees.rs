@@ -3,8 +3,9 @@ use serde::{Deserialize, Serialize};
 use crate::Refusal;
 use crate::api::NEXT;
 use crate::around::FolderOption;
-use crate::contributes::{Command, ICONS, bad, entry, keyed, title};
+use crate::contributes::{Command, bad, entry, keyed, title};
 use crate::create::{Home, SaidHome, homed};
+use crate::icons;
 use crate::stands::Stands;
 
 pub const PERMISSION: &str = "ui.trees";
@@ -45,6 +46,10 @@ pub struct Section {
     pub id: String,
     pub title: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(
+        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        schemars(extend("description" = crate::icons::TAKES))
+    )]
     pub icon: Option<String>,
 }
 
@@ -117,6 +122,7 @@ pub(crate) struct SaidTree {
 pub(crate) fn read(said: Vec<SaidTree>, commands: &[Command]) -> Result<Vec<Tree>, Refusal> {
     let trees = keyed(said, KIND, MOST, |one| {
         let root = Stands::named(&one.root)
+            .filter(|root| *root != Stands::Type)
             .ok_or_else(|| bad(KIND, &one.id, "its root is not a folder of Tisty's own"))?;
         // A folder of the person's keeps the name, the look and the menu they know it by.
         if root == Stands::Chosen && (one.folder.is_some() || !one.hides.is_empty()) {
@@ -127,11 +133,7 @@ pub(crate) fn read(said: Vec<SaidTree>, commands: &[Command]) -> Result<Vec<Tree
             ));
         }
         let sections = keyed(one.sections, "sections", MOST_SECTIONS, |it| {
-            if it
-                .icon
-                .as_deref()
-                .is_some_and(|icon| !ICONS.contains(&icon))
-            {
+            if it.icon.as_deref().is_some_and(|icon| !icons::fits(icon)) {
                 return Err(bad("sections", &it.id, "its icon is not one Tisty draws"));
             }
             let title = title(it.title, "sections", &it.id)?;

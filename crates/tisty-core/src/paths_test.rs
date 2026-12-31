@@ -84,7 +84,7 @@ fn leaving_takes_the_settings_and_not_what_proves_the_store_is_its_own() {
         "leaving would keep what plugins stored on this computer: {swept:?}"
     );
     assert!(
-        swept.contains(&p.plugins_that_talked()),
+        swept.contains(&p.plugins_that_talked()) && swept.contains(&p.plugin_sites()),
         "leaving would keep which plugins talked with an agent: {swept:?}"
     );
     assert!(
@@ -94,6 +94,10 @@ fn leaving_takes_the_settings_and_not_what_proves_the_store_is_its_own() {
     assert!(
         swept.contains(&p.plugin_places()),
         "leaving would keep where the person let plugins in: {swept:?}"
+    );
+    assert!(
+        swept.contains(&crate::veil_key::kept(&p.private())),
+        "leaving would keep the key of the marks: {swept:?}"
     );
     assert!(
         swept.iter().any(|at| at.ends_with("tisty.log.1")),
@@ -297,6 +301,7 @@ fn leaving_takes_the_installed_plugins_with_it() {
     let p = paths();
 
     assert!(p.swept_on_leaving().contains(&p.plugins()));
+    assert!(p.swept_on_leaving().contains(&p.plugin_alarms()));
 }
 
 #[test]
@@ -314,4 +319,14 @@ fn every_folder_of_the_installed_tisty_is_its_own() {
     }
     assert!(all.iter().all(|one| Current.home().as_ref() != Some(one)));
     assert!(super::own_settings().contains(&installed_settings));
+}
+
+#[test]
+fn leaving_takes_what_the_mirrors_remember_and_not_the_copies_of_the_person_s_files() {
+    let p = paths();
+    let swept = p.swept_on_leaving();
+
+    assert!(swept.contains(&p.mirrors().join("book.json")), "{swept:?}");
+    assert!(swept.contains(&p.mirrors().join("texts")), "{swept:?}");
+    assert!(!swept.contains(&p.mirrors()), "{swept:?}");
 }

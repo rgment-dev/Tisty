@@ -4,6 +4,7 @@ use super::rows::standing;
 use super::*;
 use tisty_core::State;
 use tisty_core::model::{Folder, List};
+use tisty_core::scripts;
 use tisty_plugin::manifest;
 use tisty_plugin::package::sha256;
 use tisty_plugin::permission::rule_of;
@@ -1264,8 +1265,20 @@ fn what_backed_a_plugin_is_kept_when_it_installs_and_goes_when_it_is_removed() {
     let (_, package) = tisty_plugin::approved::package(&home, &kept).unwrap();
     assert!(backing::backs(&kept, &package, Some(&backing), &against));
 
+    let wanted = scripts::Wanted {
+        owner: ID.to_owned(),
+        name: "s.sh".to_owned(),
+        script: "exit 0\n".to_owned(),
+        place: None,
+        distro: None,
+        seconds: 30,
+        manner: Default::default(),
+    };
+    scripts::approve(&home, &wanted, jiff::Timestamp::now()).unwrap();
+
     removed(&paths, &kept).unwrap();
     assert!(backing::kept(&home, ID).is_none());
+    assert_eq!(scripts::kept(&home, ID, "s.sh"), scripts::Kept::Absent);
 }
 
 #[test]
@@ -2133,6 +2146,30 @@ fn a_critical_permission_turns_on_only_once_its_warning_was_read() {
     }
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_plugin_is_let_to_send_on_the_yes_of_the_person_only_when_it_asks_for_it() {
+    let (state, _, _) = world();
+    let key = key_of("sends.confirmed", &Reach::Everything);
+    let mut before = record(ID, "1.1.0", Provenance::Reviewed);
+    let refused = |kept: &Installed, on, read| {
+        switched(kept.clone(), &key, on, read, None, &state)
+            .unwrap_err()
+            .code
+    };
+    assert_eq!(refused(&before, true, true), "notOffered");
+
+    before.declared = vec![grant("sends.confirmed", Reach::Everything)];
+    assert_eq!(refused(&before, true, false), "warningUnread");
+    assert_eq!(refused(&before, false, true), "notOffered");
+
+    let on = switched(before.clone(), &key, true, true, None, &state).unwrap();
+    assert_eq!(granted_ids(&on), ["sends.confirmed"]);
+
+    let off = switched(on, &key, false, false, None, &state).unwrap();
+    assert_eq!(off, before);
+}
+
 // Bytes deflate cannot shrink, so a file of them weighs what it holds once zipped.
 fn noise(len: usize) -> Vec<u8> {
     let mut state = 0x9e37_79b9_7f4a_7c15_u64;
@@ -2374,10 +2411,10 @@ fn what_a_row_has_off_carries_the_why_and_what_it_was_granted_does_not() {
 
     assert_eq!(off.len(), 1);
     assert_eq!(
-        serde_json::to_value(offered(off[0], &kept.stated, &Locales::new())).unwrap()["why"],
+        serde_json::to_value(offered(off[0], &kept, &Locales::new())).unwrap()["why"],
         "To add cards."
     );
-    assert!(serde_json::to_value(granted(&one)).unwrap()["why"].is_null());
+    assert!(serde_json::to_value(granted(&one, &kept)).unwrap()["why"].is_null());
 }
 
 #[path = "plugins_mermaid_test.rs"]

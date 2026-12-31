@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Answered, BarPlace, Body, DocWritten, Lacks, SaveKind } from "tisty-api";
 import type { CaptureEnded, CaptureModes } from "../plugins/captures";
-import type { Settled } from "../plugins/next/types";
+import type { Opened, SaveKind as SaveKindNext, Settled } from "../plugins/next/types";
 import type { Official } from "../plugins/went";
 import type { OpenPlugin } from "./pluginOpened";
 
@@ -28,6 +28,12 @@ export const callToken = (): string =>
     one.toString(16).padStart(2, "0"),
   ).join("");
 
+/** What the person did right before a write: the type of the sheet they did it in, and the document it had in view. */
+export interface HandAt {
+  readonly kind: string;
+  readonly doc?: string;
+}
+
 // Rust holds what each plugin was approved for and answers only within that reach.
 // `call` names this one call, so the window can stop it in Rust once it stops waiting.
 export const pluginCall = (
@@ -35,15 +41,24 @@ export const pluginCall = (
   method: string,
   args: unknown,
   call: string = callToken(),
-  sheet?: string,
+  hand?: HandAt,
+  page?: string,
 ) =>
   invoke<unknown>("plugin_call", {
     id,
     call,
     method,
     args: args ?? null,
-    ...(sheet && { hand: sheet }),
+    ...(hand && { hand }),
+    ...(page && { page }),
   });
+
+/** That page of this window asks nothing more: what Tisty held for it is saved or kept, as the page said. */
+export const pluginPageGone = (page: string): Promise<void> => invoke("plugin_page_gone", { page });
+
+/** That page was given the whole of a document, so it no longer goes on from what it saved there. */
+export const pluginPageRead = (id: string, page: string, print: string): Promise<void> =>
+  invoke("plugin_page_read", { id, page, print });
 
 export interface Watched {
   readonly kind: "whole" | "more";
@@ -73,8 +88,8 @@ export const pluginWatchJudged = (id: string, watch: string): Promise<void> =>
 export const pluginUnwatch = (id: string, watch: string): Promise<void> =>
   invoke("plugin_unwatch", { id, watch });
 
-export const pluginEntryYes = (id: string, args: unknown, sheet: string): Promise<DocWritten> =>
-  invoke("plugin_entry_yes", { id, args, hand: sheet });
+export const pluginEntryYes = (id: string, args: unknown, hand: HandAt): Promise<DocWritten> =>
+  invoke("plugin_entry_yes", { id, args, hand });
 
 /** The person said yes to the version they were shown; `over` names what the document said then. */
 export const pluginHistoryYes = (id: string, args: unknown, over: string): Promise<Settled> =>
@@ -86,12 +101,35 @@ export type Aimed = { readonly to: string } | { readonly widget: string };
 export const pluginLink = (id: string, args: unknown): Promise<Aimed> =>
   invoke("plugin_link", { id, args: args ?? null });
 
+/** Opens in the browser the link a plugin names, once the person saw its whole address or if they wrote it. */
+export const pluginFollow = (id: string, args: unknown, call: string): Promise<void> =>
+  invoke("plugin_follow", { id, args: args ?? null, call });
+
+/** Where a link of a text the plugin drew leads: for this window alone. */
+export const pluginTextLink = (id: string, args: unknown): Promise<string> =>
+  invoke("plugin_text_link", { id, args: args ?? null });
+
+/** Opens in the browser a link of such a text, once the person saw its whole address, and says whether it did. */
+export const pluginTextFollow = (id: string, args: unknown, call: string): Promise<Opened> =>
+  invoke("plugin_text_follow", { id, args: args ?? null, call });
+
+/** The sites the person lets that plugin open without asking. */
+export const pluginSites = (id: string): Promise<readonly string[]> =>
+  invoke("plugin_sites", { id });
+
+export const pluginSiteWithdraw = (id: string, site: string): Promise<void> =>
+  invoke("plugin_site_withdraw", { id, site });
+
 /** Whether that plugin still reads a document, and the document still links to that address. */
 export const pluginCites = (id: string, doc: string, to: string): Promise<void> =>
   invoke("plugin_cites", { id, doc, to });
 
 export const pluginStanding = (id: string, method: string, path?: string): Promise<Lacks | null> =>
   invoke("plugin_standing", { id, method, path: path ?? null });
+
+/** Whether the person lets assistants in, or null for a plugin that may not know. */
+export const pluginAssistants = (id: string): Promise<boolean | null> =>
+  invoke("plugin_assistants", { id });
 
 export interface FolderKept {
   readonly folder: string;
@@ -176,8 +214,12 @@ export const pluginAgentsEntry = (id: string, ticket: string): Promise<AgentsWri
   invoke("plugin_agents_entry", { id, ticket });
 
 // The yes to trying the hook that ticket showed; `call` names the run, so the window can stop it.
-export const pluginAgentsTry = (id: string, ticket: string, call: string): Promise<HookRan> =>
-  invoke("plugin_agents_try", { id, ticket, call });
+export const pluginAgentsTry = (
+  id: string,
+  ticket: string,
+  call: string,
+  apart: boolean,
+): Promise<HookRan> => invoke("plugin_agents_try", { id, ticket, call, apart });
 
 // What the person approved, and where it is on this computer: null when it has no such place now.
 export interface LinkedApproval {
@@ -199,8 +241,12 @@ export const pluginsInForce = (): Promise<OpenPlugin[]> => invoke("plugins_in_fo
 export const agentsKept = (): Promise<boolean> => invoke("agents_kept");
 
 // The yes to the script that ticket showed, which runs now; `call` names the run, so the window can stop it.
-export const pluginProcessYes = (id: string, ticket: string, call: string): Promise<ProcessRan> =>
-  invoke("plugin_process_yes", { id, ticket, call });
+export const pluginProcessYes = (
+  id: string,
+  ticket: string,
+  call: string,
+  apart: boolean,
+): Promise<ProcessRan> => invoke("plugin_process_yes", { id, ticket, call, apart });
 
 export interface PluginRun {
   readonly run: string;
@@ -225,6 +271,14 @@ export const pluginSave = (
   bytes: readonly number[],
 ): Promise<Answered> => invoke("plugin_save", { id, name, kind, bytes });
 
+/** A file as the plugin made it, which Tisty judges before it asks the person where. Bytes come in base64. */
+export const pluginSaveMade = (
+  id: string,
+  name: string,
+  kind: SaveKindNext,
+  made: { readonly text: string } | { readonly bytes: string },
+): Promise<Answered> => invoke("plugin_save_made", { id, name, kind, made });
+
 // By document, the plugins its blocks may go to: Rust judges, and the window lends to nobody else but Tisty's own.
 export const pluginBlocksLent = (
   files: readonly string[],
@@ -235,6 +289,8 @@ export const pluginBlockOrder = (): Promise<number> => invoke("plugin_block_orde
 export interface PluginStarted {
   readonly source: string;
   readonly fence: string;
+  /** What goes over the title, in a document started whole. */
+  readonly header?: string;
 }
 
 export const pluginStart = (
@@ -332,6 +388,15 @@ export interface Seen {
 export const pluginSees = (at: BarPlace, id: string): Promise<Seen> =>
   invoke("plugin_sees", { at, id });
 
+/** The options that wait for what this very document says, or for a folder the person gave the plugin. */
+export type BarsMet = Readonly<Record<string, readonly string[]>>;
+
+export const pluginBarsMet = (
+  at: BarPlace,
+  id: string,
+  plugins: readonly string[],
+): Promise<BarsMet> => invoke("plugin_bars_met", { at, id, plugins });
+
 export const pluginRound = (id: string): Promise<void> => invoke("plugin_round", { id });
 export const pluginRoundHeld = (id: string): Promise<void> => invoke("plugin_round_held", { id });
 
@@ -374,7 +439,7 @@ export type SendTo =
   | { readonly kind: "folder"; readonly at: string };
 
 export interface SendItem {
-  readonly what: "file" | "text" | "headers" | "script";
+  readonly what: "file" | "text" | "headers" | "user" | "script";
   readonly name: string;
   readonly weighs: number;
   readonly kind: "text" | "picture" | "bytes";
@@ -392,7 +457,7 @@ export interface SendKey {
   readonly named: string;
 }
 
-/** What a plugin that talked with an agent wants to send off this computer, as Rust holds it. */
+/** What a plugin wants to send off this computer or open in the browser, as Rust holds it. */
 export interface PluginSend {
   readonly ticket: string;
   readonly plugin: Required<Pick<OpenPlugin, "id" | "name" | "provenance">>;
@@ -403,7 +468,14 @@ export interface PluginSend {
   readonly keys: readonly SendKey[];
   readonly keysMore: number;
   readonly withKey: string | null;
+  /** Whether it opens a link the person pressed, and the site they may let through from now on. */
+  readonly link: boolean;
+  /** Whether the plugin gave the words it is in, which no document says. */
+  readonly ownWords: boolean;
+  readonly site: string | null;
 }
+
+export type SendWord = "no" | "yes" | "always";
 
 export interface SendRow {
   readonly line: number;
@@ -420,8 +492,8 @@ export interface SendPiece {
 
 export const pluginSend = (): Promise<PluginSend | null> => invoke("plugin_send");
 
-export const pluginSendAnswer = (ticket: string, yes: boolean): Promise<void> =>
-  invoke("plugin_send_answer", { ticket, yes });
+export const pluginSendAnswer = (ticket: string, word: SendWord): Promise<void> =>
+  invoke("plugin_send_answer", { ticket, word });
 
 export const pluginSendPiece = (ticket: string, item: number, page: number): Promise<SendPiece> =>
   invoke("plugin_send_piece", { ticket, item, page });

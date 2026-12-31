@@ -4,16 +4,24 @@ use serde_json::Value;
 use tisty_core::State;
 use tisty_core::api::syncing::mirror::Union;
 use tisty_core::model::{DocId, Kept};
-use tisty_plugin::bridge::holds;
-use tisty_plugin::calls::mirror::{MirrorAsked, MirrorSet};
+use tisty_plugin::bridge::{holds, unlocks};
+use tisty_plugin::calls::mirror::{MirrorAsked, MirrorList, MirrorSet};
 use tisty_plugin::calls::{Fault, Refused, read};
 use tisty_plugin::record::Installed;
 
 use super::Asked;
-use crate::plugin_bridge::{caught_up, doc_named, doc_reached, doc_within, lacks};
-use crate::{Session, held};
+use crate::Session;
+use crate::plugin_bridge::{
+    caught_up, doc_judged, doc_named, doc_reached, doc_within, json, lacks,
+};
 
 mod asked;
+pub mod here;
+pub mod kept;
+mod list;
+pub mod setting;
+
+pub(crate) use asked::needs;
 
 const DOCS: &str = "docs.read";
 
@@ -21,20 +29,23 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
     let session = asked.app.state::<Mutex<Session>>();
     match asked.door.name {
-        "mirror.set" => set(&session, asked.record, asked.args),
+        // What the person is shown: the window asks them with it, and the plugin is told only what came of it.
+        "mirror.set" => {
+            let args = read::<MirrorSet>(asked.args)?;
+            caught_up(&session)?;
+            let setting = asked.app.state::<setting::Setting>();
+            let (record, window) = (asked.record, asked.label);
+            let tries = &setting::on_this_one;
+            let shown = setting::ask(&session, &setting, record, window, args, tries)?;
+            Ok(json(&shown)?)
+        }
+        "mirror.list" => {
+            let args = read::<MirrorList>(asked.args)?;
+            caught_up(&session)?;
+            Ok(json(&list::list(&session, asked.record, args)?)?)
+        }
         _ => Err(Refused::Unknown.into()),
     }
-}
-
-fn set(session: &Mutex<Session>, record: &Installed, args: &Value) -> Result<Value, Fault> {
-    let MirrorSet { mirrors, .. } = read(args)?;
-    caught_up(session)?;
-    let now = held(session);
-    for one in mirrors {
-        union(&now.state, record, one)?;
-    }
-    // Where they go comes with places.ask. Until then nothing is asked nor kept.
-    Err(Refused::Unknown.into())
 }
 
 /// The union one mirror asks for, once the plugin holds what each of its ways takes and reaches what it names.
@@ -49,13 +60,44 @@ fn union(state: &State, record: &Installed, one: MirrorAsked) -> Result<Union, F
             .all(|permission| reached(state, record, kept, permission))
             .then_some(kept.id)
     };
-    asked::union_of(one, &finds)
+    let union = asked::union_of(one, &finds)?;
+    if chosen_by_words(&union) && !holds(record, DOCS) {
+        return Err(lacks::of(record, DOCS).into());
+    }
+    Ok(union)
+}
+
+/// Whether which documents it takes, or where each goes, says what is in them.
+fn chosen_by_words(union: &Union) -> bool {
+    let of = &union.of;
+    let header = !of.fields.is_empty() || !of.beside.is_empty() || of.marked.is_some();
+    header || !of.tags.is_empty() || union.to.iter().any(|one| !one.when.is_empty())
 }
 
 // What the plugin could not read by itself is not there for it, and a folder the person narrowed its reading to holds here too.
-fn reached(state: &State, record: &Installed, kept: &Kept, permission: &str) -> bool {
+pub(crate) fn reached(state: &State, record: &Installed, kept: &Kept, permission: &str) -> bool {
     doc_within(state, record, kept, permission)
         && (!holds(record, DOCS) || doc_reached(state, record, kept))
+}
+
+/// The same, for whoever says by itself what is held back.
+fn reached_when(
+    state: &State,
+    record: &Installed,
+    kept: &Kept,
+    permission: &str,
+    held_back: bool,
+) -> bool {
+    let judged = |one| doc_judged(state, record, kept, one, held_back);
+    judged(permission) && (!holds(record, DOCS) || judged(DOCS))
+}
+
+/// Whether some permission of the mirrors lets the plugin see that a document is there.
+fn seen_by(state: &State, record: &Installed, kept: &Kept) -> bool {
+    let shut = !unlocks(record) && state.shut(kept.id);
+    let any = ["mirror.out", "mirror.in"];
+    any.iter()
+        .any(|one| holds(record, one) && reached_when(state, record, kept, one, shut))
 }
 
 #[cfg(test)]

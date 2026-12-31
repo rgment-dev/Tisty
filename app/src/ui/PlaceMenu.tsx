@@ -1,5 +1,4 @@
-import { fill } from "../locales";
-import Menu from "./Menu";
+import Menu, { type Choice } from "./Menu";
 import type { Anchor } from "./menuKeys";
 import PathSaid from "./PathSaid";
 
@@ -10,15 +9,12 @@ interface Props {
   readonly at: Anchor;
   /** Where it is, whole. */
   readonly path: string;
-  /** What the person knows it by. */
-  readonly named: string;
-  readonly paused: boolean;
-  readonly onTurn: () => void;
+  readonly choices: Choice[];
   readonly onClose: () => void;
 }
 
-/** What a card asks with `card.openMenu`: one place, to pause or go on with. */
-export default function PlaceMenu({ at, path, named, paused, onTurn, onClose }: Props) {
+/** What a card asks with `card.openMenu`: what the person may do with one place. */
+export default function PlaceMenu({ at, path, choices, onClose }: Props) {
   return (
     <Menu
       at={at}
@@ -29,14 +25,7 @@ export default function PlaceMenu({ at, path, named, paused, onTurn, onClose }: 
         </span>
       }
       wide={WIDE}
-      choices={[
-        {
-          key: "turn",
-          label: fill(paused ? "agentResume" : "agentPause", named),
-          glyph: paused ? "refresh" : "pause",
-          onPick: onTurn,
-        },
-      ]}
+      choices={choices}
       onClose={onClose}
     />
   );

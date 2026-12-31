@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { CardChangedArgs, CardThing, PluginCardAhead } from "tisty-api";
 import { AGENTS_CHANGED } from "../agentsSync";
+import { copied } from "../api/app";
 import { onFocused } from "../api/events";
 import { type MountedCard, pluginCardPlace } from "../api/pluginCards";
-import { pluginPlacedAt, pluginPlacedMenu, pluginPlacedPause } from "../api/pluginPlaces";
+import { pluginPlacedAt, pluginPlacedShow } from "../api/pluginPlaces";
 import { pluginCopy } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
+import { t } from "../locales";
+import type { Choice } from "../ui/Menu";
 import type { Anchor } from "../ui/menuKeys";
 import PlaceMenu from "../ui/PlaceMenu";
 import { marksHooks } from "./agentsMarking";
@@ -23,6 +26,7 @@ import { ownPlace } from "./homes";
 import { grantsOf, offered, useHosted } from "./host";
 import { proposes } from "./linkedProposing";
 import { DRAFTS, reads } from "./methods";
+import { textLinks } from "./next";
 import { COPY_METHOD, copies, opens } from "./opening";
 import { saidBy } from "./painting";
 import { picturesBrought } from "./picturesBrought";
@@ -57,7 +61,7 @@ interface Props {
   /** Opens the document to be written in, or leaves it; without it, nobody writes it here. */
   readonly onEdit?: ((on: boolean) => void) | undefined;
   readonly onFailed: () => void;
-  /** What the person said in a menu of the card could not be done. */
+  /** What the person chose in a menu of the card could not be done. */
   readonly onTrouble: (problem: unknown) => void;
   /** Out of sight after its document was left: it hears of nothing until it stands again. */
   readonly asleep?: boolean;
@@ -75,11 +79,11 @@ const pathAsked = (args: unknown): string => {
   return path;
 };
 
-interface PlaceTold {
+/** What is in a place of the plugin, with the whole path only the person sees. */
+interface Within {
   readonly place: string;
-  readonly title: string;
+  readonly file: string | null;
   readonly path: string;
-  readonly paused: boolean;
   readonly at: Anchor;
 }
 
@@ -122,7 +126,7 @@ const pointIn = (frame: HTMLElement, x: number, y: number): Anchor => {
 export default function PluginCard(props: Props) {
   const { file, mounted, locked, editing, rowsAbove, stands, asleep = false } = props;
   const into = useRef<HTMLDivElement>(null);
-  const [menu, setMenu] = useState<PlaceTold | null>(null);
+  const [menu, setMenu] = useState<Within | null>(null);
   const owner = useHosted().plugins.find((one) => one.id === mounted.plugin);
   const card = owner && offered(owner).cards?.find((one) => one.id === mounted.card);
   const now = useRef(props);
@@ -176,6 +180,7 @@ export default function PluginCard(props: Props) {
     const methods: Record<string, Method> = {
       ...picturesBrought(reads(owner.id, hand), gesture),
       ...opens(owner.id, () => here, hand),
+      ...textLinks(owner, hand, () => here),
       ...copies(owner.id, () => here, hand),
     };
     for (const name of Object.keys(DRAFTS)) {
@@ -216,25 +221,25 @@ export default function PluginCard(props: Props) {
     const passedOn = (error: unknown): never => {
       throw saidBy(error);
     };
-    const pressed = async <T,>(find: () => Promise<T | null>): Promise<T> => {
+    const pressed = async (find: () => Promise<string | null>): Promise<string> => {
       const claim = await hand.claim();
       if (!claim) throw handless();
-      const found = await find();
-      if (found === null) throw new BridgeRefusal("missing");
+      const place = await find();
+      if (place === null) throw new BridgeRefusal("missing");
       if (!claim()) throw handless();
-      return found;
+      return place;
     };
+    const whole = (asked: Pointed) =>
+      "path" in asked
+        ? pluginCardPlace(asked.path, now.current.places)
+        : pluginPlacedAt(owner.id, asked.place, asked.file).catch(passedOn);
     methods[CARD_COPY_PATH] = {
       permission: CARDS,
       run: async (args) => {
         const asked = pointedAt(args);
         if (!grants.has(COPY_METHOD))
           throw new BridgeRefusal("denied", { data: { lacks: ungranted(COPY_METHOD, owner.off) } });
-        const place = await pressed(() =>
-          "path" in asked
-            ? pluginCardPlace(asked.path, now.current.places)
-            : pluginPlacedAt(owner.id, asked.place, asked.file).catch(passedOn),
-        );
+        const place = await pressed(() => whole(asked));
         await pluginCopy(owner.id, { text: place }).catch(passedOn);
         return null;
       },
@@ -243,18 +248,10 @@ export default function PluginCard(props: Props) {
       permission: CARDS,
       run: async (args) => {
         const { asked, x, y } = menuAsked(args);
-        if ("path" in asked) {
-          const place = await pressed(() => pluginCardPlace(asked.path, now.current.places));
-          now.current.onMenu(place, pointIn(mount.frame, x, y));
-          return null;
-        }
-        const { place, file: within } = asked;
-        const found = await pressed(() =>
-          pluginPlacedMenu(owner.id, place, within).catch(passedOn),
-        );
-        const { title, at: path, paused } = found;
-        if (here && paused !== null)
-          setMenu({ place, title, path, paused, at: pointIn(mount.frame, x, y) });
+        const path = await pressed(() => whole(asked));
+        const at = pointIn(mount.frame, x, y);
+        if ("path" in asked) now.current.onMenu(path, at);
+        else if (here && !now.current.asleep) setMenu({ ...asked, path, at });
         return null;
       },
     };
@@ -309,6 +306,10 @@ export default function PluginCard(props: Props) {
     if (frame && title) frame.title = title;
   }, [title, runsAs, mounted.card, mounted.entry, file]);
 
+  useEffect(() => {
+    if (asleep) setMenu(null);
+  }, [asleep]);
+
   const first = useRef(true);
   useEffect(() => {
     if (first.current) {
@@ -337,13 +338,20 @@ export default function PluginCard(props: Props) {
   }, []);
 
   if (!owner) return null;
-  const turn = ({ place, paused }: PlaceTold) =>
-    void pluginPlacedPause(owner.id, place, !paused)
-      .then(() => {
-        ahead.current?.stop();
-        tell(bridge.current, told.current);
-      })
-      .catch(props.onTrouble);
+  const choicesOf = ({ place, file, path }: Within): Choice[] => [
+    {
+      key: "copy",
+      label: t("pluginPlaceCopy"),
+      glyph: "copy",
+      onPick: () => void copied(path).catch(props.onTrouble),
+    },
+    {
+      key: "show",
+      label: t("pluginPlaceShow"),
+      glyph: "folder",
+      onPick: () => void pluginPlacedShow(owner.id, place, file).catch(props.onTrouble),
+    },
+  ];
   return (
     <>
       <div
@@ -356,9 +364,7 @@ export default function PluginCard(props: Props) {
         <PlaceMenu
           at={menu.at}
           path={menu.path}
-          named={menu.title}
-          paused={menu.paused}
-          onTurn={() => turn(menu)}
+          choices={choicesOf(menu)}
           onClose={() => setMenu(null)}
         />
       )}

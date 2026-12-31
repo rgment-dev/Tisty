@@ -2,8 +2,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::Refusal;
-use crate::contributes::{Command, ICONS, bad, key_well_formed, keyed, title};
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::calls::things::Filter;
+use crate::contributes::{Command, bad, key_well_formed, keyed, title};
 use crate::documents::DocumentType;
+use crate::icons;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::manifest::Permission;
 
 const KIND: &str = "bars";
 pub const MOST: usize = 20;
@@ -36,6 +41,28 @@ pub enum OfAgents {
     Assistant,
 }
 
+/// Which folders an option is for: those the person has the plugin show, with what is in them and below.
+#[cfg(tisty_flag = "plugin_api_next")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum OfFolders {
+    Chosen,
+}
+
+/// How what the plugin keeps in step with files stands on this computer: the document, or all that is in the folder and
+/// below. What has no place the person gives here stands no way at all.
+#[cfg(tisty_flag = "plugin_api_next")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum OfMirrors {
+    /// Some of it is not paused.
+    Kept,
+    /// All of it is paused.
+    Paused,
+}
+
 /// What must hold for an option to show, judged by Tisty without asking the plugin.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -51,6 +78,30 @@ pub struct When {
     pub agents: Option<OfAgents>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub syncs: Option<bool>,
+    /// What the document has to be and to say. It names no folder and no document, which are the person's.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(with = "Option<Filter>", extend("x-tisty-since" = "1.1"))
+    )]
+    pub filter: Option<Value>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
+    pub folder: Option<OfFolders>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
+    pub mirror: Option<OfMirrors>,
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+impl When {
+    /// Whether it waits for what the window does not know by itself.
+    pub fn looks(&self) -> bool {
+        self.filter.is_some() || self.folder.is_some() || self.mirror.is_some()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,6 +138,10 @@ pub(crate) struct SaidBar {
     #[serde(default)]
     menu: bool,
     #[serde(default)]
+    #[cfg_attr(
+        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        schemars(extend("description" = crate::icons::TAKES))
+    )]
     icon: Option<String>,
     #[serde(default)]
     #[cfg_attr(feature = "contract", schemars(with = "Option<When>"))]
@@ -107,11 +162,7 @@ pub(crate) fn read(
     keyed(said, KIND, MOST, |one| {
         let wrong = |why| bad(KIND, &one.id, why);
         runs(&one, commands).map_err(wrong)?;
-        if one
-            .icon
-            .as_deref()
-            .is_some_and(|icon| !ICONS.contains(&icon))
-        {
+        if one.icon.as_deref().is_some_and(|icon| !icons::fits(icon)) {
             return Err(wrong("its icon is not one Tisty draws"));
         }
         let when = one
@@ -191,6 +242,10 @@ fn when(said: &Map<String, Value>, at: Bar, plugin: &str) -> Result<When, &'stat
             "kinds" | "locked" => at == Bar::Doc,
             "archived" => matches!(at, Bar::Doc | Bar::Folder | Bar::List),
             "agents" | "syncs" => at == Bar::Folder,
+            #[cfg(tisty_flag = "plugin_api_next")]
+            "filter" => at == Bar::Doc,
+            #[cfg(tisty_flag = "plugin_api_next")]
+            "folder" | "mirror" => matches!(at, Bar::Doc | Bar::Folder),
             _ => return Err("its `when` names a condition Tisty does not know"),
         };
         if !goes {
@@ -205,6 +260,23 @@ fn when(said: &Map<String, Value>, at: Bar, plugin: &str) -> Result<When, &'stat
             "kinds" => when.kinds = kinds(value, plugin)?,
             "locked" => when.locked = Some(yes_or_no()?),
             "syncs" => when.syncs = Some(yes_or_no()?),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            "filter" => when.filter = Some(filter(value)?),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            "folder" => {
+                when.folder = Some(match value.as_str() {
+                    Some("chosen") => OfFolders::Chosen,
+                    _ => return Err("its `when` takes chosen for folder"),
+                });
+            }
+            #[cfg(tisty_flag = "plugin_api_next")]
+            "mirror" => {
+                when.mirror = Some(match value.as_str() {
+                    Some("kept") => OfMirrors::Kept,
+                    Some("paused") => OfMirrors::Paused,
+                    _ => return Err("its `when` takes kept or paused for mirror"),
+                });
+            }
             "agents" => {
                 when.agents = Some(match value.as_str() {
                     Some("root") => OfAgents::Root,
@@ -219,6 +291,20 @@ fn when(said: &Map<String, Value>, at: Bar, plugin: &str) -> Result<When, &'stat
         return Err("its `when` takes syncs only beside agents");
     }
     Ok(when)
+}
+
+// Which one goes first in a group means nothing for one document alone.
+#[cfg(tisty_flag = "plugin_api_next")]
+fn filter(said: &Value) -> Result<Value, &'static str> {
+    let read = serde_json::from_value::<Filter>(said.clone());
+    let fits =
+        |one: &Filter| one.folder.0.is_none() && one.parent.0.is_none() && one.head.0.is_none();
+    match said.as_object().is_some_and(|all| !all.is_empty()) && read.as_ref().is_ok_and(fits) {
+        true => Ok(said.clone()),
+        false => {
+            Err("its `when` takes a filter that says something, with no folder, parent or head")
+        }
+    }
 }
 
 fn kinds(said: &Value, plugin: &str) -> Result<Vec<String>, &'static str> {
@@ -239,6 +325,15 @@ fn kinds(said: &Value, plugin: &str) -> Result<Vec<String>, &'static str> {
             .iter()
             .all(|kind| OF_TISTY.contains(&kind.as_str()) || own(kind));
     if fits { Ok(all) } else { Err(WHY) }
+}
+
+/// The first option that waits for a mirror in a plugin that may keep none.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn unmirrored<'a>(bars: &'a [BarItem], asked: &[Permission]) -> Option<&'a str> {
+    let keeps = |one: &Permission| ["mirror.out", "mirror.in"].contains(&one.rule.id);
+    let waits = |one: &&BarItem| one.when.as_ref().is_some_and(|when| when.mirror.is_some());
+    let bar = bars.iter().find(waits).filter(|_| !asked.iter().any(keeps));
+    bar.map(|one| one.id.as_str())
 }
 
 /// The first option that waits for a type of the plugin its manifest never declares.

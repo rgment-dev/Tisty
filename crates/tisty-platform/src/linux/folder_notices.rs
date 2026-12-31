@@ -22,6 +22,8 @@ const FAR: [&str; 14] = [
 ];
 
 impl FolderNotices for System {
+    const HOLDS_THOSE_ABOVE: bool = false;
+
     fn gives_notice(&self, at: &Path) -> bool {
         std::fs::read_to_string("/proc/self/mountinfo").is_ok_and(|told| near(&told, at))
     }

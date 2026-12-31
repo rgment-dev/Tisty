@@ -3,7 +3,7 @@ use serde_json::json;
 use super::*;
 use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text};
-use crate::calls::things::told::{BEHIND, DENIED, DOC, ID, INVALID, LOCKED, MISSING, NEXT, OFF};
+use crate::calls::things::told::{BEHIND, BUSY, DENIED, DOC, ID, INVALID, LOCKED, MISSING, NEXT};
 use crate::calls::things::{Outcome, Thing};
 
 fn thing(said: serde_json::Value) -> Thing {
@@ -14,6 +14,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
     made.method::<DocsSetFields>()?;
     made.method::<DocsMove>()?;
     made.method::<DocsCreateFolder>()?;
+    made.method::<DocsRemoveEntries>()?;
     Ok(())
 }
 
@@ -39,7 +40,8 @@ impl Described for DocsSetFields {
                 "A document is not one whose header a plugin may change.",
             ),
             BEHIND,
-            OFF,
+            BUSY,
+            (Refused::TooBig, "A document would pass 500 KB."),
         ],
         limits: &[("itemsAtOnce", MOST_MOVED as u64)],
         ..NEXT
@@ -74,7 +76,6 @@ impl Described for DocsMove {
                 "A document does not go there, or it would come within a permission that does not reach it where it is.",
             ),
             BEHIND,
-            OFF,
         ],
         limits: &[("itemsAtOnce", MOST_MOVED as u64)],
         ..NEXT
@@ -109,7 +110,6 @@ impl Described for DocsCreateFolder {
                 "No folder of a plugin's goes there, or it is one of Tisty's own.",
             ),
             BEHIND,
-            OFF,
         ],
         limits: &[],
         ..NEXT
@@ -123,6 +123,54 @@ impl Described for DocsCreateFolder {
                 answer: Outcome::Done,
                 things: vec![thing(json!({ "folder": ID }))],
                 print: None,
+                review: None,
+            },
+        }]
+    }
+}
+
+impl Described for DocsRemoveEntries {
+    const TEXT: Text = Text {
+        summary: "Takes entries out of a document, one or several at once.",
+        description: "All of them, or none. Tisty asks nothing: it tells the person how many went and from which document, with a way to undo it that puts each back in its place, beside whatever was written since. A whole entry goes with its heading, and a day with the last of its pieces. No other byte of the document changes, but for the blank lines they leave behind. In a type no plugin rewrites whole, only right after a click or a key in the sheet of the plugin. docs.deleteEntry asks first.",
+        result: "removed",
+        refusals: &[
+            DENIED,
+            (
+                Refused::Invalid,
+                "One of them is not named as docs.listEntries names them, or is there twice.",
+            ),
+            (
+                Refused::Missing,
+                "There is no such document or no such entry, or it is out of the reach of the plugin.",
+            ),
+            LOCKED,
+            (
+                Refused::Changed,
+                "One of them says something else than its print names. None went.",
+            ),
+            (
+                Refused::Unfit,
+                "The document is not one whose entries a plugin may take out.",
+            ),
+            BEHIND,
+            (
+                Refused::Busy,
+                "Someone else is writing there right now, and still was after Tisty waited.",
+            ),
+        ],
+        limits: &[("itemsAtOnce", MOST_MOVED as u64)],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<Settled>> {
+        vec![Example {
+            name: "Two notes",
+            args: json!({ "id": DOC, "entries": [{ "entry": "e4k2m9x7qa", "print": "c01d" }, { "entry": "e7p1r3s5tb", "print": "a77e" }] }),
+            value: Settled {
+                answer: Outcome::Done,
+                things: vec![thing(json!({ "doc": DOC }))],
+                print: Some("b52f".to_owned()),
                 review: None,
             },
         }]

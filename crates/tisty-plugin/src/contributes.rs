@@ -203,6 +203,11 @@ pub(crate) fn read(
     asked(views::PERMISSION, "views", !said.views.is_empty())?;
     asked("ui.bars", "bars", !said.bars.is_empty())?;
     asked("ui.blocks", "blocks", !said.blocks.is_empty())?;
+    asked(
+        "ui.commands",
+        "create",
+        said.create.iter().any(SaidCreate::whole),
+    )?;
     asked(settings::PERMISSION, "settings", !said.settings.is_empty())?;
     asked(capture::PERMISSION, "captures", !said.captures.is_empty())?;
     asked(trees::PERMISSION, "trees", !said.trees.is_empty())?;
@@ -225,6 +230,14 @@ pub(crate) fn read(
             "bars",
             &bar.id,
             "its `when` waits for agents and the plugin does not ask for agents.read",
+        ));
+    }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if let Some(bar) = bars::unmirrored(&bars, permissions) {
+        return Err(bad(
+            "bars",
+            bar,
+            "its `when` waits for a mirror and the plugin asks for neither mirror.out nor mirror.in",
         ));
     }
     let blocks = keyed(said.blocks, "blocks", MOST_BLOCKS, |one| {
@@ -268,7 +281,7 @@ pub(crate) fn read(
     }
     let create = create::read(said.create, &blocks)?;
     let trees = trees::read(said.trees, &commands)?;
-    let cards = cards::read(said.cards, permissions)?;
+    let cards = cards::read(said.cards, plugin, documents, permissions)?;
     Ok(Contributes {
         commands,
         views,

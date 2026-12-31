@@ -202,6 +202,80 @@ fn every_task_made_from_a_sheet_says_it_was_born_there() {
 }
 
 #[test]
+fn no_word_of_an_idea_is_missing_where_it_is_moved() {
+    let heads = [
+        ("Groceries", &["Groceries"][..]),
+        ("Groceries · pink", &["Groceries"]),
+        ("left · Groceries", &["Groceries"]),
+        ("2026-01-06 10:30 · Groceries", &["Groceries"]),
+        (
+            "2026-01-06 10:30 · Groceries · teal · right",
+            &["Groceries"],
+        ),
+        ("2026-01-06 10:30 · 2026-02-01", &["2026-02-01"]),
+        ("Groceries · pink · blue", &["Groceries", "pink"]),
+        ("left · right · Rye", &["left", "Rye"]),
+    ];
+    for who in [shower(), guest()] {
+        for (head, words) in heads {
+            for kind in ["task", "doc", "diary"] {
+                let room = seated();
+                let sheet = room.sheet(&SHEET.replace(SECOND, head));
+                let there = room.doc(OLD);
+                let at = (kind == "doc").then(|| there.file.clone());
+
+                let said = room.shift(&who, &sheet, head, kind, at).unwrap().said;
+
+                let arrived = match kind {
+                    "task" => format!("{:?}", room.task(&said)),
+                    "doc" => room.body(&there),
+                    _ => room.body(&room.doc_of(&said["id"])),
+                };
+                let mut words = words.iter().chain(&["Second", "idea"]);
+                assert!(
+                    words.all(|one| arrived.contains(one)),
+                    "{kind} {head}: {arrived}"
+                );
+                assert!(!room.body(&sheet).contains("Second idea"));
+            }
+        }
+    }
+}
+
+// With the flag or without it: only a task has no first line to keep the mark in.
+#[test]
+fn for_a_plugin_of_the_first_api_only_a_task_takes_the_words_of_the_first_line_apart() {
+    for (head, title) in [
+        (SECOND, "Second idea"),
+        ("Groceries · pink", "Groceries Second idea"),
+        ("Groceries · pink · blue", "Groceries · pink Second idea"),
+        (
+            "Rye · 2026-01-06 10:30 · 2026-02-01",
+            "Rye · 2026-02-01 Second idea",
+        ),
+    ] {
+        let room = seated();
+        let whole = SHEET.replace(SECOND, head);
+        let moved = |kind: &str| {
+            let (sheet, there) = (room.sheet(&whole), room.doc(OLD));
+            let at = (kind == "doc").then(|| there.file.clone());
+            let said = room.shift(&guest(), &sheet, head, kind, at).unwrap().said;
+            assert_eq!(room.body(&sheet), LEFT);
+            (said, there)
+        };
+        let (said, _) = moved("task");
+        assert_eq!(room.task(&said).title, title);
+
+        let filed = format!("> [!IDEA] {head} · right\n> Second idea\n");
+        let (_, there) = moved("doc");
+        assert!(room.body(&there).ends_with(&filed), "{head}");
+        let (said, _) = moved("diary");
+        let page = room.body(&room.doc_of(&said["id"]));
+        assert!(page.contains(&filed), "{head}: {page}");
+    }
+}
+
+#[test]
 fn an_idea_moved_to_a_task_with_no_list_is_loose() {
     let room = seated();
     let sheet = room.sheet(SHEET);
@@ -237,8 +311,42 @@ fn an_idea_moved_to_a_document_arrives_at_its_end_with_its_day_and_colour() {
 }
 
 #[test]
-fn any_plugin_brings_the_first_idea_into_a_document_and_one_of_the_community_signs_it() {
-    for (who, by) in [(shower(), None), (guest(), Some(through_plugin(WRITER)))] {
+fn a_move_is_the_persons_only_out_of_the_document_in_view() {
+    for who in [shower(), guest()] {
+        for (kind, seen) in [
+            ("doc", true),
+            ("doc", false),
+            ("task", true),
+            ("task", false),
+        ] {
+            let room = seated();
+            let (sheet, there) = (room.sheet(SHEET), room.doc(OLD));
+            let hand = Hand {
+                doc: Some(if seen { &sheet } else { &there }.file.clone()),
+                chosen: true,
+                ..typed(&who, "ideas")
+            };
+            let mut args = json!({
+                "doc": sheet.file,
+                "heading": SECOND,
+                "print": tisty_core::docs::print_of_text(SHEET),
+                "kind": kind,
+            });
+            if kind == "doc" {
+                args["to"] = json!(there.file);
+            }
+
+            let method = Method::DocsMoveEntry;
+            let done = call(&room.session, &who, method, &args, &hand, &|| false).unwrap();
+
+            assert_eq!(done.told, !seen, "{} {kind}", who.id);
+        }
+    }
+}
+
+#[test]
+fn any_plugin_brings_the_first_idea_into_a_document_and_its_history_says_which() {
+    for who in [shower(), guest()] {
         let room = seated();
         let sheet = room.sheet(SHEET);
         let there = room.doc(OLD);
@@ -247,7 +355,7 @@ fn any_plugin_brings_the_first_idea_into_a_document_and_one_of_the_community_sig
 
         assert_eq!(room.body(&there), format!("{OLD}\n{ARRIVED}"));
         assert_eq!(room.body(&sheet), LEFT);
-        assert_eq!(room.noted_on(&there), by);
+        assert_eq!(room.noted_on(&there), Some(through_plugin(&who.id)));
     }
 }
 
@@ -370,8 +478,7 @@ fn what_an_official_moves_is_the_persons_own_and_not_told() {
             room.log()[before..].iter().all(|one| one.via.is_none()),
             "{kind}"
         );
-        assert_eq!(noted_via(&room), None, "{kind}");
-        assert_eq!(room.noted_on(&sheet), None);
+        assert_eq!(room.noted_on(&sheet), Some(through_plugin("ideas")));
         assert_eq!(room.edited_by(&sheet).as_deref(), Some("Ana"), "{kind}");
         if kind != "task" {
             let landed = room.doc_of(&written.said["id"]);
@@ -841,6 +948,7 @@ fn an_idea_no_task_can_be_made_of_says_why() {
     }
 }
 
+#[cfg(not(tisty_flag = "plugin_api_next"))]
 #[test]
 fn a_task_is_closed_to_a_community_plugin_while_assistants_are_off() {
     let room = room();
@@ -852,6 +960,21 @@ fn a_task_is_closed_to_a_community_plugin_while_assistants_are_off() {
         .shift(&shower(), &sheet, SECOND, "task", None)
         .unwrap()
         .said;
+    assert_eq!(room.task(&said).title, "Second idea");
+    assert_eq!(room.body(&sheet), LEFT);
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_task_is_made_for_a_community_plugin_while_assistants_are_off() {
+    let room = room();
+    let sheet = room.sheet(SHEET);
+
+    let said = room
+        .shift(&guest(), &sheet, SECOND, "task", None)
+        .unwrap()
+        .said;
+
     assert_eq!(room.task(&said).title, "Second idea");
     assert_eq!(room.body(&sheet), LEFT);
 }
@@ -958,7 +1081,15 @@ fn an_idea_that_arrived_but_could_not_leave_is_told_and_announced() {
         });
         let method = Method::DocsMoveEntry;
 
-        let done = call(&room.session, &who, method, &args, &at_it(&who), &meanwhile).unwrap();
+        let done = call(
+            &room.session,
+            &who,
+            method,
+            &args,
+            &facing(&at_it(&who), &args),
+            &meanwhile,
+        )
+        .unwrap();
 
         assert_eq!(asked.get(), 2);
         assert_eq!(done.said["removed"], false);

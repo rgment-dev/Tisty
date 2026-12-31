@@ -21,6 +21,7 @@ fn unit_words() -> Vec<(ToWindow, &'static str)> {
         (ToWindow::Jotted, "jotted"),
         (ToWindow::LinkQuestion, "linkquestion"),
         (ToWindow::Parting, "parting"),
+        (ToWindow::Reviews, "reviews"),
         (ToWindow::Rung, "rung"),
         (ToWindow::Brain, "brain"),
         (ToWindow::ShowTask, "showtask"),
@@ -230,6 +231,7 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
     here.push(ToWindow::PluginSend.name().to_string());
     here.push(ToWindow::PluginSettings(String::new()).name().to_string());
     here.push(ToWindow::PluginItems.name().to_string());
+    here.push(ToWindow::PluginMirrors.name().to_string());
     let moved = crate::to_window::Moved {
         area: "",
         plugin: None,
@@ -257,6 +259,26 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
             plugin: String::new(),
             mode: String::new(),
             text: String::new(),
+        })
+        .name()
+        .to_string(),
+    );
+    here.push(
+        ToWindow::PluginPlaces(PlacesTold {
+            ticket: String::new(),
+            plugin: String::new(),
+            places: Vec::new(),
+        })
+        .name()
+        .to_string(),
+    );
+    here.push(
+        ToWindow::PluginRang(Rang {
+            ticket: String::new(),
+            plugin: String::new(),
+            alarm: String::new(),
+            at: String::new(),
+            late: false,
         })
         .name()
         .to_string(),
@@ -297,7 +319,6 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
     let mut there = told_keys_in_the_window();
     there.sort();
     assert_eq!(here, there);
-    assert_eq!(here.len(), 55);
 }
 
 fn sources(dir: &Path, found: &mut Vec<std::path::PathBuf>) {

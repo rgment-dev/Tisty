@@ -2,15 +2,17 @@ use serde::de::{Deserializer, Error};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::things::{FileName, Outcome, Thing};
-use super::{Call, Few, Listed, Maybe, Text};
+use super::things::{FileName, LONGEST_PATH, Outcome, Thing};
+use super::{Call, Few, Line, Listed, Maybe, Text};
 use crate::family::{Family, asks, permission, reads, writes};
+use crate::manifest::hidden_or_reordering;
 use crate::permission::Class;
 
 pub const MOST_USES: usize = 5;
 pub const MOST_SUGGESTED: usize = 32;
 pub const LONGEST_SUGGESTED: usize = 300;
 pub const LONGEST_PLACE_NAME: usize = 32;
+pub const LONGEST_PLACE_TITLE: usize = 40;
 pub const MOST_ENDINGS: usize = 20;
 pub const LONGEST_ENDING: usize = 20;
 pub const LONGEST_PLACE: usize = 64;
@@ -28,8 +30,8 @@ pub const FAMILY: Family = Family {
     permissions: &[
         permission(PICK, Class::Medium).ready(),
         permission(READ, Class::Risky).ready(),
-        permission(ATTACHED, Class::Medium),
-        permission(ATTACHED_CONTENT, Class::Risky),
+        permission(ATTACHED, Class::Medium).ready(),
+        permission(ATTACHED_CONTENT, Class::Risky).ready(),
         permission(ADD, Class::Medium),
     ],
     doors: &[
@@ -47,10 +49,13 @@ pub const FAMILY: Family = Family {
         .may(&["platform.wsl"])
         .ready(),
         reads("places.list", &[]).ready(),
-        reads("files.list", &[ATTACHED, READ]),
+        reads("files.list", &[PICK, ATTACHED, READ])
+            .outside()
+            .ready(),
         asks("files.read", &[PICK, ATTACHED, READ, ATTACHED_CONTENT])
             .may(&["secrets.pass"])
-            .gives(),
+            .gives()
+            .ready(),
         writes("files.add", &[ADD]),
     ],
 };
@@ -92,7 +97,7 @@ pub enum PlaceState {
     Ready,
     /// It was chosen, and it is not there now.
     Missing,
-    /// It was chosen on another computer, and nobody said where it goes on this one.
+    /// Where it goes on this computer is not known, as when its Linux distribution is gone.
     Unset,
     /// The person said it does not go on this computer.
     NotHere,
@@ -129,6 +134,48 @@ impl<'de> Deserialize<'de> for PlaceName {
     }
 }
 
+/// What the person reads a place is called: one line that cannot pass for a path, nor cover the one under it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "contract",
+    derive(schemars::JsonSchema),
+    schemars(inline, transparent)
+)]
+pub struct PlaceTitle(Line<LONGEST_PLACE_TITLE>);
+
+impl PlaceTitle {
+    pub fn as_str(&self) -> &str {
+        self.0.as_str()
+    }
+}
+
+impl<'de> Deserialize<'de> for PlaceTitle {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let said = Line::deserialize(from)?;
+        match names_alone(said.as_str()) {
+            true => Ok(Self(said)),
+            false => Err(D::Error::custom("title")),
+        }
+    }
+}
+
+// What separates the names of a path, and what looks like it.
+const SLASHES: &str =
+    "/\\\u{2044}\u{2215}\u{2216}\u{2571}\u{2572}\u{29f5}\u{29f8}\u{29f9}\u{fe68}\u{ff0f}\u{ff3c}";
+// As many marks on one letter as writing needs.
+const MOST_MARKS: usize = 2;
+
+fn names_alone(said: &str) -> bool {
+    let marks = |c: char| matches!(c, '\u{300}'..='\u{36f}' | '\u{1ab0}'..='\u{1aff}' | '\u{1dc0}'..='\u{1dff}' | '\u{20d0}'..='\u{20ff}' | '\u{fe20}'..='\u{fe2f}');
+    let stacked = said
+        .split(|c| !marks(c))
+        .any(|run| run.chars().count() > MOST_MARKS);
+    !stacked
+        && !said
+            .chars()
+            .any(|c| hidden_or_reordering(c) || SLASHES.contains(c))
+}
+
 /// Where to look: {home}/notes, {env:NOTES_HOME|{home}/notes} for a folder a variable may move, or {home}/notes-* for each whose name starts so.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(
@@ -163,6 +210,9 @@ pub struct Suggest {
     pub place: PlaceName,
     /// Where it is: {home}/notes, {env:NOTES_HOME|{home}/notes} for a folder a variable may move, or {home}/notes-* for each whose name starts so.
     pub at: Whereabouts,
+    /// What the person sees it called, such as Notes, always with where it is. It takes no slashes. Left out, or with a * in at, the name of its folder.
+    #[serde(default)]
+    pub title: Maybe<PlaceTitle>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -196,7 +246,7 @@ pub struct PlacesAsk {
 pub struct PlaceCard {
     /// Its name for the other calls. Never where it is.
     pub place: String,
-    /// What the person sees it called.
+    /// What the person sees it called: of a file, its name with its ending.
     pub title: String,
     /// Whether it is files or a folder.
     pub kind: PlaceKind,
@@ -241,7 +291,7 @@ pub struct FilesList {
     pub deep: Maybe<bool>,
     /// What next said, for the page that follows.
     #[serde(default)]
-    pub after: Maybe<Text<LONGEST_AFTER>>,
+    pub after: Maybe<Text<LONGEST_PATH>>,
 }
 
 /// One file.
@@ -261,10 +311,10 @@ pub struct FileCard {
     pub bytes: u64,
     /// Its size in the person's language.
     pub size_said: String,
-    /// When it last changed, in UTC.
-    pub changed_at: String,
-    /// When it last changed, in the person's language.
-    pub changed_said: String,
+    /// When it last changed, in UTC, or null when nothing on this computer tells.
+    pub changed_at: Option<String>,
+    /// When it last changed, in the person's language, or null.
+    pub changed_said: Option<String>,
 }
 
 /// The form a file is given in. Tisty turns it into that form, so no plugin has to know the format.
@@ -276,15 +326,15 @@ pub enum FileForm {
     Text,
     /// Its bytes.
     Bytes,
-    /// A small image of it.
+    /// A small image of it. An SVG has none and is refused as unfit: it is read as text.
     Preview,
-    /// Its words as Markdown, also from Word and HTML.
+    /// Its words as Markdown, also from a docx and from HTML.
     Markdown,
     /// Its rows, from CSV and the like.
     Table,
-    /// What a calendar holds.
+    /// What a calendar holds, from an ics.
     Events,
-    /// Its values, from JSON, TOML and XML.
+    /// Its values, from JSON, JSONL, TOML and XML: a tag of XML comes with its attributes and what is inside.
     Data,
 }
 
@@ -312,7 +362,7 @@ pub struct FileEvent {
     pub title: String,
     /// When it starts, as 2026-12-21 for a whole day or 2026-12-21T09:30 in the person's own time.
     pub starts_at: String,
-    /// When it ends, told the same way, or null.
+    /// The last day it takes, or the hour it ends, told the same way, or null.
     pub ends_at: Option<String>,
     /// Where it is, or null.
     pub location: Option<String>,
@@ -341,7 +391,7 @@ pub enum FileContent {
         bytes: String,
         /// Its type, as image/png.
         media: String,
-        /// How wide it is, in pixels.
+        /// How wide it is, in pixels: 640 at most, as its height.
         width: u32,
         /// How tall it is, in pixels.
         height: u32,
@@ -358,7 +408,7 @@ pub enum FileContent {
     },
     /// What a calendar holds.
     Events {
-        /// Each event, one that repeats once for each day it falls on.
+        /// Each event. One that repeats comes once for each day it falls on, from a year ago to a year from now, and one whose repeat Tisty does not follow comes on its first day alone.
         items: Vec<FileEvent>,
     },
     /// Its values.

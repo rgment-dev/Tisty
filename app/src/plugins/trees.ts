@@ -1,23 +1,60 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { PluginTree } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { pluginTrees, type TreeStanding } from "../api/pluginTrees";
+import { type Apart, pluginTrees, type TreeStanding } from "../api/pluginTrees";
 import { offered, useHosted } from "./host";
 import { commandSaid } from "./pluginChoices";
 import { AGENTS_AT, type FolderPlace } from "./stands";
 
 const NONE: readonly TreeStanding[] = [];
+const ANSWERS_WITHIN_MS = 15_000;
 
 let standing = NONE;
+let reading: Promise<void> | undefined;
+let again = false;
 let asked = 0;
+let heard = 0;
 const listeners = new Set<() => void>();
 
-// Rust keeps the last tree of each plugin and judges it again at each read; only the last answer asked for counts.
-export async function readTrees(): Promise<void> {
+// Rust keeps the last tree of each plugin and judges it again at each read. What changes meanwhile is asked for once more
+// when it ends, however many times it changed.
+export function readTrees(): Promise<void> {
+  again = true;
+  reading ??= readWhileAsked();
+  return reading;
+}
+
+async function readWhileAsked(): Promise<void> {
+  try {
+    while (again) {
+      again = false;
+      await answered();
+    }
+  } finally {
+    reading = undefined;
+  }
+}
+
+// One that never comes would keep every later one waiting. One that is only late still counts, unless a newer one came.
+async function answered(): Promise<void> {
   asked += 1;
   const mine = asked;
-  const said = await pluginTrees().catch(() => null);
-  if (mine !== asked || !Array.isArray(said)) return;
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const never = new Promise<void>((done) => {
+    late = setTimeout(done, ANSWERS_WITHIN_MS);
+  });
+  const said = pluginTrees()
+    .catch(() => null)
+    .then((trees) => {
+      if (mine < heard) return;
+      heard = mine;
+      told(trees);
+    });
+  await Promise.race([said, never]).finally(() => clearTimeout(late));
+}
+
+function told(said: TreeStanding[] | null): void {
+  if (!Array.isArray(said)) return;
   if (said.length === 0 && standing.length === 0) return;
   standing = said.length > 0 ? said : NONE;
   for (const one of listeners) one();
@@ -37,6 +74,8 @@ export interface TreeShown {
   readonly tree: PluginTree;
   readonly rows: TreeStanding["rows"];
   readonly unsure: ReadonlySet<string>;
+  readonly asks: boolean;
+  readonly apart: ReadonlyMap<string, Apart>;
 }
 
 const NO_TREES: ReadonlyMap<FolderPlace, TreeShown> = new Map();
@@ -56,8 +95,9 @@ export function useTrees(papers: unknown): ReadonlyMap<FolderPlace, TreeShown> {
       const plugin = plugins.find((one) => one.id === said.plugin);
       const tree = plugin && offered(plugin).trees?.find((one) => one.id === said.tree);
       if (!plugin || !tree) return [];
-      const { rows, folder = AGENTS_AT } = said;
-      return [[folder, { plugin, tree, rows, unsure: new Set(said.unsure) }]];
+      const { rows, folder = AGENTS_AT, unsure, asks = false, apart = {} } = said;
+      const shown = { plugin, tree, rows, asks, unsure: new Set(unsure) };
+      return [[folder, { ...shown, apart: new Map(Object.entries(apart)) }]];
     });
     return shown.length > 0 ? new Map(shown) : NO_TREES;
   }, [all, plugins]);

@@ -1,4 +1,5 @@
 import type { Lacks } from "tisty-api";
+import type { HandAt } from "../api/plugins";
 import { queued } from "../saving";
 import type { Hand, Press } from "./gesture";
 import type { Refusal, RefusalData } from "./next/types";
@@ -92,8 +93,8 @@ export interface Method {
   reach?(args: unknown): string | undefined;
 }
 
-/** What the person did behind a write, and the type of the sheet they did it in. */
-export type Typed = Promise<(Press & { readonly kind: string }) | undefined>;
+/** What the person did behind a write, and where. */
+export type Typed = Promise<(Press & HandAt) | undefined>;
 
 export type Methods = Readonly<Record<string, Method>>;
 
@@ -110,6 +111,10 @@ export interface Wiring {
   onMoved?: () => void;
   // Each call of a line as it gets in line, long before its turn.
   onLined?: (work: Promise<unknown>, method: string, args: unknown) => void;
+  // What Tisty answered to a call that holds words, before the page hears it.
+  onHeld?: (method: string, args: unknown, value: unknown) => Promise<unknown>;
+  // That it refused to hold them, before the page hears it.
+  onUnheld?: (method: string, args: unknown) => Promise<unknown>;
   // Whether what lasts has no more room, counted beyond this bridge.
   full?: () => boolean;
   onLacking?: (method: string, args: unknown, lacks: Lacks, acting: boolean) => void;

@@ -6,6 +6,8 @@ pub(crate) const WINDOW_ANSWERS_WITHIN: std::time::Duration =
     std::time::Duration::from_millis(1500);
 
 const KNOWN_WITHIN: std::time::Duration = std::time::Duration::from_millis(300);
+#[cfg(tisty_flag = "plugin_api_next")]
+const DRAFTS_WITHIN: std::time::Duration = std::time::Duration::from_secs(2);
 
 pub(crate) fn fitted(window: &tauri::WebviewWindow, seen: bool) {
     let (Ok(Some(screen)), Ok(asked), Ok(at)) = (
@@ -164,6 +166,10 @@ pub(crate) fn leave<R: tauri::Runtime>(app: &tauri::AppHandle<R>, anyway: bool) 
         if let Some(window) = crate::refused_leaving::who_stays().filter(|_| !anyway) {
             return stays_with(app, &window);
         }
+        #[cfg(tisty_flag = "plugin_api_next")]
+        if crate::recording::stays(app) {
+            return stays_open(app);
+        }
         // The reminders and an update can wait for the next time Tisty opens; the person who leaves cannot.
         let known =
             crate::unfinished::soon(&session, KNOWN_WITHIN).map(|session| session.state.clone());
@@ -171,13 +177,16 @@ pub(crate) fn leave<R: tauri::Runtime>(app: &tauri::AppHandle<R>, anyway: bool) 
         crate::herald::book_before_leaving(app, known);
         if free {
             crate::awaiting::on_leaving(app, &session, KNOWN_WITHIN);
+            #[cfg(tisty_flag = "plugin_api_next")]
+            if let Some(drafts) = app.try_state::<crate::plugin_next::drafts::Drafts>() {
+                drafts.all_gone(DRAFTS_WITHIN);
+            }
         }
     }
     app.exit(0);
 }
 
-// Its page already says why, and nobody had time to read it.
-fn stays_with<R: tauri::Runtime>(app: &tauri::AppHandle<R>, window: &str) {
+fn stays_open<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     use std::sync::atomic::Ordering::SeqCst;
     use tauri::Manager;
 
@@ -185,6 +194,13 @@ fn stays_with<R: tauri::Runtime>(app: &tauri::AppHandle<R>, window: &str) {
     app.state::<Leaving>().0.store(false, SeqCst);
     app.state::<Departed>().0.store(false, SeqCst);
     crate::unfiled::stayed(app);
+}
+
+// Its page already says why, and nobody had time to read it.
+fn stays_with<R: tauri::Runtime>(app: &tauri::AppHandle<R>, window: &str) {
+    use tauri::Manager;
+
+    stays_open(app);
     match app.get_webview_window(window).filter(|_| window != "main") {
         Some(window) => crate::viewing::brought(&window),
         None => crate::tray::surface(app),

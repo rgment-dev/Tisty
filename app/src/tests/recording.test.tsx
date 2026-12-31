@@ -7,6 +7,7 @@ import Recording from "../Recording";
 const bus = vi.hoisted(() => ({
   asked: vi.fn(),
   ended: vi.fn(() => Promise.resolve()),
+  holds: vi.fn<(something: boolean) => Promise<void>>(() => Promise.resolve()),
   taken: vi.fn<(bytes: Uint8Array) => Promise<void>>(() => Promise.resolve()),
   close: undefined as undefined | ((event: { preventDefault: () => void }) => void),
 }));
@@ -24,6 +25,7 @@ vi.mock("@tauri-apps/api/window", () => ({
 vi.mock("../api/recording", () => ({
   recordingAsked: bus.asked,
   recordingEnded: bus.ended,
+  recordingHolds: bus.holds,
   recordingTaken: bus.taken,
 }));
 
@@ -128,6 +130,20 @@ describe("the window that records", () => {
     await recorded();
 
     expect(await button(t("recordUse"))).toBeTruthy();
+  });
+
+  it("says when it has something to lose, and when it no longer does", async () => {
+    await asks();
+    expect(bus.holds).not.toHaveBeenCalled();
+    await recorded();
+    expect(bus.holds.mock.calls).toEqual([[true]]);
+    press(t("recordStop"));
+    await button(t("recordUse"));
+    expect(bus.holds).toHaveBeenCalledTimes(1);
+
+    press(t("recordAgain"));
+    await button(t("recordStop"));
+    expect(bus.holds.mock.calls).toEqual([[true], [false], [true]]);
   });
 
   it("asks before closing over a recording, and closes at once when there is none", async () => {

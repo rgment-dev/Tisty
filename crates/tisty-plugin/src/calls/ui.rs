@@ -4,10 +4,20 @@ use serde_json::json;
 
 use super::contract::{Described, Example, Text, Who};
 use super::{Answer, Answered, Call, Maybe, Refused, SaveKind};
+use crate::api;
 
 const LONGEST_ID: usize = 200;
 const LONGEST_NAME: usize = 200;
 const LONGEST_FILE: usize = 900_000;
+
+const fn now_or_next(now: &'static str, next: &'static str) -> &'static str {
+    if api::NEXT { next } else { now }
+}
+
+const ID: &str = now_or_next(
+    "The id of the task, of the document, also for its earlier versions, or of the file, as Tisty gives it, or the name of the tag without its #. For page, one of the ids in opens of the manifest, and it may be left out. Settings takes none.",
+    "The id of the task, of the document, also for its earlier versions, or of the file, as Tisty gives it, or the name of the tag without its #. For page, one of the ids in opens of the manifest, and it may be left out. For view, one of the ids in views of the manifest. Settings takes none.",
+);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
 #[schemars(description = "What Tisty opens.")]
@@ -33,6 +43,12 @@ pub enum OpenKind {
         description = "The page of the folder the plugin keeps, at one of the ids its manifest declares in opens when one is said. Nothing opens while another plugin shows that folder."
     )]
     Page,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[schemars(
+        description = "One of the plugin's own views, and never another plugin's. It opens once for a click or a key in the frame that asks, within a second, or once for a command the person ran while it runs; otherwise nothing opens.",
+        extend("x-tisty-since" = "1.1")
+    )]
+    View,
 }
 
 /// A page of the person's own settings of Tisty.
@@ -53,7 +69,7 @@ pub struct UiOpen {
     pub kind: OpenKind,
     #[serde(default)]
     #[schemars(
-        description = "The id of the task, of the document, also for its earlier versions, or of the file, as Tisty gives it, or the name of the tag without its #. For page, one of the ids in opens of the manifest, and it may be left out. Settings takes none.",
+        description = ID,
         length(min = 1, max = LONGEST_ID)
     )]
     pub id: Maybe<String>,
@@ -67,6 +83,13 @@ pub struct UiOpen {
         description = "A page of the settings of Tisty instead of the plugin's own window. Only for settings, and under the same rule of the click."
     )]
     pub section: Maybe<SettingsSection>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[schemars(
+        description = "Whether the view stands beside what the person has open instead of in its place. It stays while they go from one thing to another, and view.changed tells it which. One at a time: another takes its place, and the person closes it. Only for a view, and for a plugin that asks for 1.1 in api.",
+        extend("x-tisty-since" = "1.1")
+    )]
+    pub beside: Maybe<bool>,
 }
 
 impl Call for UiOpen {
@@ -76,8 +99,14 @@ impl Call for UiOpen {
 
 impl Described for UiOpen {
     const TEXT: Text = Text {
-        summary: "Opens a task, a document, its earlier versions, a tag, a file, the plugin's own settings or the page of its folder in Tisty.",
-        description: "It answers the same whether or not there is such a thing, so a plugin learns nothing it could not read. A file, the earlier versions of a document and the plugin's own settings open only right after the person presses something in the page.",
+        summary: now_or_next(
+            "Opens a task, a document, its earlier versions, a tag, a file, the plugin's own settings or the page of its folder in Tisty.",
+            "Opens a task, a document, its earlier versions, a tag, a file, the plugin's own settings, the page of its folder or one of its views in Tisty.",
+        ),
+        description: now_or_next(
+            "It answers the same whether or not there is such a thing, so a plugin learns nothing it could not read. A file, the earlier versions of a document and the plugin's own settings open only right after the person presses something in the page.",
+            "It answers the same whether or not there is such a thing, so a plugin learns nothing it could not read. A file, the earlier versions of a document, the plugin's own settings and its views open only right after the person presses something in the page.",
+        ),
         who: Who::Window,
         since: "1.0",
         result: "nothing",
@@ -85,46 +114,62 @@ impl Described for UiOpen {
             (Refused::Denied, "The plugin lacks the permission."),
             (
                 Refused::Invalid,
-                "The kind is not one of these, the id is missing or comes with settings, inFolder comes with what is not a file, section with what is not settings, or the manifest declares no page or no such id in opens.",
+                now_or_next(
+                    "The kind is not one of these, the id is missing or comes with settings, inFolder comes with what is not a file, section with what is not settings, or the manifest declares no page or no such id in opens.",
+                    "The kind is not one of these, the id is missing or comes with settings, inFolder comes with what is not a file, section with what is not settings, beside with what is not a view, or the manifest declares no such view, no page or no such id in opens.",
+                ),
             ),
         ],
         limits: &[],
     };
+    const MAY: &'static [&'static str] = if api::NEXT { &["ui.views"] } else { &[] };
 
     fn examples() -> Vec<Example<()>> {
-        vec![
-            Example {
-                name: "A task",
-                args: json!({ "kind": "task", "id": "01JH2Z8Q4W3N7RV5KX0M9TCDEF" }),
+        let mut told = opened();
+        if api::NEXT {
+            told.push(Example {
+                name: "A view of the plugin, beside the document",
+                args: json!({ "kind": "view", "id": "talk", "beside": true }),
                 value: (),
-            },
-            Example {
-                name: "The earlier versions of a document",
-                args: json!({ "kind": "history", "id": "4nnctnme-0354" }),
-                value: (),
-            },
-            Example {
-                name: "The plugin's own settings",
-                args: json!({ "kind": "settings" }),
-                value: (),
-            },
-            Example {
-                name: "What Tisty writes for the agents",
-                args: json!({ "kind": "settings", "section": "agents" }),
-                value: (),
-            },
-            Example {
-                name: "The form for a new skill, in the page of the folder",
-                args: json!({ "kind": "page", "id": "new-skill" }),
-                value: (),
-            },
-            Example {
-                name: "The folder a file is in",
-                args: json!({ "kind": "file", "id": "files/ticket.pdf", "inFolder": true }),
-                value: (),
-            },
-        ]
+            });
+        }
+        told
     }
+}
+
+fn opened() -> Vec<Example<()>> {
+    vec![
+        Example {
+            name: "A task",
+            args: json!({ "kind": "task", "id": "01JH2Z8Q4W3N7RV5KX0M9TCDEF" }),
+            value: (),
+        },
+        Example {
+            name: "The earlier versions of a document",
+            args: json!({ "kind": "history", "id": "4nnctnme-0354" }),
+            value: (),
+        },
+        Example {
+            name: "The plugin's own settings",
+            args: json!({ "kind": "settings" }),
+            value: (),
+        },
+        Example {
+            name: "What Tisty writes for the agents",
+            args: json!({ "kind": "settings", "section": "agents" }),
+            value: (),
+        },
+        Example {
+            name: "The form for a new skill, in the page of the folder",
+            args: json!({ "kind": "page", "id": "new-skill" }),
+            value: (),
+        },
+        Example {
+            name: "The folder a file is in",
+            args: json!({ "kind": "file", "id": "files/ticket.pdf", "inFolder": true }),
+            value: (),
+        },
+    ]
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -222,12 +267,66 @@ pub struct UiSave {
         length(max = LONGEST_NAME)
     )]
     pub name: Maybe<String>,
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
     #[schemars(
         description = "What the file says. For a png, a jpg or an svg, one SVG that says its size.",
         length(max = LONGEST_FILE)
     )]
     pub text: String,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[schemars(
+        description = "What the file says. For a png, a jpg or an svg, one SVG that says its size. Left out, bytes says it.",
+        length(max = LONGEST_FILE)
+    )]
+    pub text: Maybe<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[schemars(
+        description = "The file as the plugin made it, in base64. Left out, text says it. A gif, a webp, a zip, an epub and an xlsx only come so.",
+        length(max = LONGEST_FILE),
+        extend("x-tisty-since" = "1.1")
+    )]
+    pub bytes: Maybe<String>,
 }
+
+const SAVE_REFUSED: &[(Refused, &str)] = &[
+    (
+        Refused::Denied,
+        "The plugin lacks the permission, or no click or key in its frame is left to spend.",
+    ),
+    (
+        Refused::Invalid,
+        "The kind is not one of these, the name is too long, or the text is not one SVG that says its size where the kind asks for it.",
+    ),
+    (
+        Refused::TooBig,
+        "The text, or the image painted from it, does not fit.",
+    ),
+    (
+        Refused::Busy,
+        "Another file waits for the person to say where.",
+    ),
+    (Refused::Failed, "It could not be written there."),
+];
+
+const SAVE_REFUSED_NEXT: &[(Refused, &str)] = &[
+    SAVE_REFUSED[0],
+    (
+        Refused::Invalid,
+        "The kind is not one of these, the name is too long, the text is not one SVG that says its size where the kind asks for it, both text and bytes were given or neither, or the kind only comes in bytes.",
+    ),
+    (
+        Refused::Unfit,
+        "It is not a file of that kind, or it brings something that could run, or that a page would load from outside. data.said tells which, in the person's language.",
+    ),
+    (
+        Refused::TooBig,
+        "The file, the image painted from its text or what a zip holds does not fit.",
+    ),
+    SAVE_REFUSED[3],
+    SAVE_REFUSED[4],
+];
 
 impl Call for UiSave {
     const NAME: &'static str = "ui.save";
@@ -238,34 +337,38 @@ impl Described for UiSave {
     const ASKS_THE_PERSON: bool = true;
     const TEXT: Text = Text {
         summary: "Saves a file the plugin made where the person says, in Tisty's own dialog.",
-        description: "Once for a click or a key in the frame that asks, within a second. Tisty paints a png or a jpg from the SVG, at twice its size where that fits and a jpg on white; an svg is saved without what it could run or fetch. The plugin is never told where it was saved.",
+        description: now_or_next(
+            "Once for a click or a key in the frame that asks, within a second. Tisty paints a png or a jpg from the SVG, at twice its size where that fits and a jpg on white; an svg is saved without what it could run or fetch. The plugin is never told where it was saved.",
+            "Once for a click or a key in the frame that asks, within a second. Given text, Tisty paints a png or a jpg from the SVG, at twice its size where that fits and a jpg on white; an svg is saved without what it could run or fetch. Given bytes, Tisty checks that the file is of the kind it says and brings nothing that runs before it asks the person where, and does not answer for what it says. The dialog names the plugin. The plugin is never told where it was saved.",
+        ),
         who: Who::Window,
         since: "1.0",
         result: "answer",
-        refusals: &[
-            (
-                Refused::Denied,
-                "The plugin lacks the permission, or no click or key in its frame is left to spend.",
-            ),
-            (
-                Refused::Invalid,
-                "The kind is not one of these, the name is too long, or the text is not one SVG that says its size where the kind asks for it.",
-            ),
-            (
-                Refused::TooBig,
-                "The text, or the image painted from it, does not fit.",
-            ),
-            (
-                Refused::Busy,
-                "Another file waits for the person to say where.",
-            ),
-            (Refused::Failed, "It could not be written there."),
-        ],
-        limits: &[("textCharacters", LONGEST_FILE as u64)],
+        refusals: if api::NEXT {
+            SAVE_REFUSED_NEXT
+        } else {
+            SAVE_REFUSED
+        },
+        limits: if api::NEXT {
+            &[
+                ("textCharacters", LONGEST_FILE as u64),
+                ("bytesCharacters", LONGEST_FILE as u64),
+            ]
+        } else {
+            &[("textCharacters", LONGEST_FILE as u64)]
+        },
     };
 
     fn examples() -> Vec<Example<Answered>> {
         vec![
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Example {
+                name: "A note in a zip",
+                args: json!({ "kind": "zip", "name": "Notes", "bytes": "UEsDBBQAAAAAAABIJVwSmNzgBwAAAAcAAAAEAAAAYS5tZCMgVHJpcApQSwECFAAUAAAAAAAASCVcEpjc4AcAAAAHAAAABAAAAAAAAAAAAAAAgAEAAAAAYS5tZFBLBQYAAAAAAQABADIAAAApAAAAAAA=" }),
+                value: Answered {
+                    answer: Answer::Done,
+                },
+            },
             Example {
                 name: "A drawing as an image, named after its document",
                 args: json!({ "kind": "png", "text": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 80\"/>" }),
@@ -296,7 +399,10 @@ impl Call for UiLeave {
 impl Described for UiLeave {
     const TEXT: Text = Text {
         summary: "Goes back where the person was before the plugin's view.",
-        description: "As Escape does in Tisty's own views. It does nothing out of a view in front.",
+        description: now_or_next(
+            "As Escape does in Tisty's own views. It does nothing out of a view in front.",
+            "As Escape does in Tisty's own views. One that stands beside what the person has open is closed, and what they had open stays. It does nothing out of a view.",
+        ),
         who: Who::Window,
         since: "1.0",
         result: "nothing",

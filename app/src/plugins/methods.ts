@@ -1,6 +1,6 @@
 import type { DocDrawn } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { callToken, pluginCall, pluginCancel } from "../api/plugins";
+import { callToken, type HandAt, pluginCall, pluginCancel } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { withOwn } from "./agentsOwn";
 import { withFresh } from "./agentsSeen";
@@ -11,11 +11,14 @@ import {
   PAGE_GONE,
   type Refusal,
   type Typed,
+  type Waiting,
 } from "./bridge";
+import { filesSaid } from "./filesSaid";
 import type { Gesture, Hand } from "./gesture";
 import { withLeft } from "./leftShort";
 import { seen } from "./linksSeen";
-import { drawnHere } from "./pictured";
+import type { FileRead, TextDrawn } from "./next/types";
+import { drawnHere, fileDrawn } from "./pictured";
 import type { Reason } from "./saying";
 import { DOORS, NUMBERS } from "./served";
 
@@ -63,16 +66,31 @@ const waits = (name: string) =>
   (name in READS || name === "store.get" || name === "store.list" || DOORS[name]?.does === "reads");
 
 export const DRAWS = "docs.draw";
+export const DRAWS_TEXT = "texts.draw";
+export const HOLD_METHOD = "drafts.hold";
 
-const LONGEST_BOUNDED_IN_RUST = 32_000_000;
+export const LONGEST_BOUNDED_IN_RUST = 32_000_000;
 const LONGEST_ANSWER: Readonly<Record<string, number>> = {
   "links.getNetwork": LONGEST_BOUNDED_IN_RUST,
   "links.getPreview": LONGEST_BOUNDED_IN_RUST,
   "docs.draw": LONGEST_BOUNDED_IN_RUST,
+  [DRAWS_TEXT]: LONGEST_BOUNDED_IN_RUST,
 };
 
 // Photos reduced and blocks drawn by other plugins: more than a call that only reads.
-const WITHIN: Readonly<Record<string, number>> = { [DRAWS]: 30_000 };
+const WITHIN: Readonly<Record<string, number>> = {
+  [DRAWS]: 30_000,
+  [DRAWS_TEXT]: 30_000,
+  ...(PLUGIN_API_NEXT && { "network.fetch": 86_400_000 }),
+};
+
+// Rust gives a request less than this once it goes, so one that takes longer is on screen, waiting for the person.
+export const SENT_WITHIN_MS = 9_000;
+
+const shown = <T>(asked: Promise<T>, waiting: Waiting): Promise<T> => {
+  const late = setTimeout(() => void waiting(asked).catch(() => undefined), SENT_WITHIN_MS);
+  return asked.finally(() => clearTimeout(late));
+};
 
 const BESIDE: Readonly<Record<string, readonly string[]>> = {
   "docs.list": ["docs.private"],
@@ -82,6 +100,9 @@ const BESIDE: Readonly<Record<string, readonly string[]>> = {
   "docs.listFolders": ["docs.private"],
   "docs.search": ["docs.private"],
   "docs.listBlocks": ["docs.private"],
+  "docs.append": ["docs.add"],
+  "docs.addEntry": ["docs.add"],
+  "docs.create": ["docs.add"],
   "ui.setItems": ["ui.views", "ui.sheets", "ui.sheets-others"],
   // With only what travels, a plugin still keeps and reads that.
   ...(PLUGIN_API_NEXT && {
@@ -89,6 +110,7 @@ const BESIDE: Readonly<Record<string, readonly string[]>> = {
     "store.set": ["store.synced"],
     "store.delete": ["store.synced"],
     "store.list": ["store.synced"],
+    "network.fetch": ["network.site", "network.local", "network.signIn"],
   }),
 };
 
@@ -100,7 +122,7 @@ export const KEEPS = {
   "store.list": "store.own",
 } as const;
 
-// Sent by Tisty in Rust, only to the hosts approved: no plugin's frame reaches the network itself.
+// Sent by Tisty in Rust, only to the hosts approved and the sites the person gave: no plugin's frame reaches the network itself.
 export const SENDS = {
   "network.fetch": "network.fetch",
 } as const;
@@ -169,12 +191,16 @@ const finished = async (
   args: unknown,
 ): Promise<unknown> => {
   if (name === "links.getPreview") return drawnHere(value);
+  if (name === "files.list") return filesSaid(value);
+  if (name === "files.read") return fileDrawn(value as FileRead);
   if (name === "agents.getReaders") return withLeft(value);
   if (name === "agents.getWaiting") return withFresh(value);
   if (name === "agents.check") return withOwn(value);
-  if (name !== DRAWS) return value;
+  if (name !== DRAWS && name !== DRAWS_TEXT) return value;
   // Brought only by who asks: it takes the pages of other plugins, which come back here for what they may call.
-  const { entriesDrawn } = await import("./entriesDrawn");
+  const { entriesDrawn, textDrawn } = await import("./entriesDrawn");
+  if (name === DRAWS_TEXT)
+    return textDrawn(value as TextDrawn, (args as { text: string }).text, plugin);
   return entriesDrawn(value as DocDrawn, (args as { id: string }).id, plugin);
 };
 
@@ -187,7 +213,8 @@ export function called(
   name: string,
   args: unknown,
   signal?: AbortSignal,
-  sheet?: string,
+  hand?: HandAt,
+  page?: string,
 ) {
   const call = callToken();
   const stop = () => {
@@ -196,10 +223,8 @@ export function called(
     void pluginCancel(plugin, call).catch(() => undefined);
   };
   signal?.addEventListener("abort", stop, { once: true });
-  const asked = sheet
-    ? pluginCall(plugin, name, args, call, sheet)
-    : pluginCall(plugin, name, args, call);
-  return asked
+  const from: [hand?: HandAt, page?: string] = page ? [hand, page] : hand ? [hand] : [];
+  return pluginCall(plugin, name, args, call, ...from)
     .then((value) => brought(plugin, name, value, args), refused)
     .finally(() => signal?.removeEventListener("abort", stop));
 }
@@ -218,8 +243,11 @@ export function reads(plugin: string, hand?: Hand): Methods {
       ...(waits(name) && { waits: true as const }),
       longestAnswer: LONGEST_ANSWER[name],
       within: WITHIN[name],
-      run: (args, signal, _waiting, hand) =>
-        hand ? byHand(plugin, name, args, hand, signal) : called(plugin, name, args, signal),
+      run: (args, signal, waiting, hand) => {
+        if (hand) return byHand(plugin, name, args, hand, signal);
+        const asked = called(plugin, name, args, signal);
+        return PLUGIN_API_NEXT && name in SENDS && waiting ? shown(asked, waiting) : asked;
+      },
     };
   }
   const next = opened(plugin);
@@ -238,7 +266,7 @@ const opened = (plugin: string): Methods =>
             any: [permission = "", ...beside],
             does,
           },
-        ]) => [
+        ]): [string, Method] => [
           name,
           {
             permission,
@@ -247,6 +275,8 @@ const opened = (plugin: string): Methods =>
             ...(permission === "" && { free: true as const }),
             ...(does === "writes" && { lasting: true as const }),
             ...(does === "reads" && { waits: true as const }),
+            longestAnswer: LONGEST_ANSWER[name],
+            within: WITHIN[name],
             run: (args: unknown, signal?: AbortSignal, _waiting?: unknown, hand?: Typed) =>
               hand ? byHand(plugin, name, args, hand, signal) : called(plugin, name, args, signal),
           },
@@ -271,6 +301,9 @@ const pressed = (methods: Methods, hand: Hand): Methods => {
   );
 };
 
+export const handAt = ({ kind, doc }: HandAt): HandAt =>
+  doc === undefined ? { kind } : { kind, doc };
+
 const byHand = async (
   plugin: string,
   name: string,
@@ -280,7 +313,7 @@ const byHand = async (
 ) => {
   const press = await hand;
   try {
-    return await called(plugin, name, args, signal, press?.kind);
+    return await called(plugin, name, args, signal, press && handAt(press));
   } catch (error) {
     press?.back();
     throw error;
@@ -288,12 +321,14 @@ const byHand = async (
 };
 
 /** In a sheet, the writes of its page say what the person did there right before each. */
-export function typedIn(methods: Record<string, Method>, kind: string, gesture: Gesture): void {
+export function typedIn(methods: Record<string, Method>, at: HandAt, gesture: Gesture): void {
   const hand = async () => {
     const press = await gesture.press();
-    return press && { ...press, kind };
+    return press && { ...press, ...at };
   };
-  for (const name of Object.keys(DRAFTS)) methods[name] = { ...methods[name], hand };
+  // What is held is saved with no other press, so each hold spends the one it stands for.
+  for (const name of [...Object.keys(DRAFTS), HOLD_METHOD, "docs.removeEntries"])
+    if (name in methods) methods[name] = { ...methods[name], hand };
 }
 
 export const CHECK_LINKED = "linked.check";

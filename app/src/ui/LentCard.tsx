@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import type { Place } from "../agentDocs";
 import { AGENTS_CHANGED, agentsTurn } from "../agentsSync";
 import { useDeskActs } from "../desk";
+import { fill } from "../locales";
 import { useCardHere } from "../plugins/cards";
 import { useHosted } from "../plugins/host";
 import PluginCard from "../plugins/PluginCard";
 import { saidPlainly } from "../refusal";
+import type { Choice } from "./Menu";
 import type { Anchor } from "./menuKeys";
 import PlaceMenu from "./PlaceMenu";
 import type { CardShown } from "./useProposal";
@@ -54,10 +56,15 @@ export default function LentCard({
     void onTaken().then(papersChanged).catch(failed).finally(changed);
   };
   const nobodyWrites = locked || doc.kind === "memory" || doc.here === "otherComputer";
-  const turn = (place: Place) =>
-    void agentsTurn(place.assistant, place.said.state === "off")
-      .then(changed)
-      .catch(failed);
+  const turning = (place: Place): Choice => {
+    const paused = place.said.state === "off";
+    return {
+      key: "turn",
+      label: fill(paused ? "agentResume" : "agentPause", place.named),
+      glyph: paused ? "refresh" : "pause",
+      onPick: () => void agentsTurn(place.assistant, paused).then(changed).catch(failed),
+    };
+  };
   return (
     <>
       <PluginCard
@@ -87,9 +94,7 @@ export default function LentCard({
         <PlaceMenu
           at={menu.point}
           path={menu.place.folder || menu.place.at}
-          named={menu.place.named}
-          paused={menu.place.said.state === "off"}
-          onTurn={() => turn(menu.place)}
+          choices={[turning(menu.place)]}
           onClose={() => setMenu(null)}
         />
       )}

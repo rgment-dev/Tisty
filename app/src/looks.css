@@ -334,6 +334,7 @@
 }
 /* Serene's ground is one wash behind the whole window, so what fills the middle lets it through. */
 [data-look="serene"]:not([data-plugin-theme]) [data-pane],
+[data-look="serene"]:not([data-plugin-theme]) [data-companion],
 [data-look="serene"]:not([data-plugin-theme]) [data-pane] main:is(.bg-desk, .bg-bg) {
   background: none;
 }

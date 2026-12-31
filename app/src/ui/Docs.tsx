@@ -10,6 +10,7 @@ import {
   sideWidth,
   useBreadth,
   useChosenBreadth,
+  useCompanionRoom,
   useMeasure,
   WIDE_WINDOW,
 } from "../breadth";
@@ -77,6 +78,7 @@ import { useStored } from "../stored";
 import { sure } from "../sure";
 import { chooseTongue, datedAll, dressAll, tonguesOf, twinOf } from "../tongues";
 import type { Paging } from "../usePapers";
+import { useAcross } from "../watching";
 import { type Clash, opening, type Read, remembered } from "../weaving";
 import { useDress } from "../windowLook";
 import { changedIn, MARK_FADES } from "./anchoring";
@@ -96,7 +98,6 @@ import LastWords from "./LastWords";
 import { PageMore, type Viewing } from "./liveSheet";
 import { lendFoot, type Notices, useFootSaid, useOwnedNotices } from "./noticeFoot";
 import Picking, { type Picked } from "./Picking";
-import ProposalBar from "./ProposalBar";
 import { QuietBar } from "./QuietBar";
 import { Reader, useStill } from "./ReaderMode";
 import Ribbon, { Onward } from "./Ribbon";
@@ -124,6 +125,7 @@ import { useLinkable } from "./useLinkable";
 import { usePdfOut } from "./usePdfOut";
 import { cardFor } from "./useProposal";
 import { useToldAbove } from "./useToldAbove";
+import WaitingHere from "./WaitingHere";
 import { useKeptNow, useWholeKeys } from "./wholeKeys";
 import { useWordsBackOnReturn, wordsBackAfter } from "./wordsBack";
 
@@ -288,13 +290,14 @@ export default function Docs({
   const cardedIn = useRef((_: Filed): boolean => false);
   const askedNow = useRef(asked);
   askedNow.current = asked;
-  const [room, setRoom] = useState(() => window.innerWidth);
+  const room = useAcross();
   const [shown, setShown] = useState<boolean | null>(null);
   const side = useDress().rightBar;
   const aside = asideRoom(side);
   const wide = room >= WIDE_WINDOW;
   const breadth = useBreadth();
-  const spare = room - sideWidth(breadth, wide) - GUTTER;
+  const taken = useCompanionRoom();
+  const spare = room - sideWidth(breadth, wide) - GUTTER - taken;
   const chosenBreadth = useChosenBreadth();
   const [heads, setHeads] = useState<Head[]>([]);
   const sized = useStored(sizedPapers);
@@ -306,12 +309,6 @@ export default function Docs({
   const paged = useRef(onPaging);
   paged.current = onPaging;
   const ordering = useRef<((file: string, before: string | null) => Moved) | null>(null);
-
-  useEffect(() => {
-    const look = () => setRoom(window.innerWidth);
-    window.addEventListener("resize", look);
-    return () => window.removeEventListener("resize", look);
-  }, []);
 
   const [backable, setBackable] = useState(false);
   const marked = filed(known, open?.file)?.compacted;
@@ -636,7 +633,7 @@ export default function Docs({
   // An agent's file is kept byte for byte, so the paper it is shown on stays on this computer.
   const ofAgent = carded.held || carded.doc !== null;
   const laidHere = still || ofAgent;
-  const standsAt = [bolted, own?.folder, own?.pageOf].join();
+  const standsAt = JSON.stringify([fresh, bolted, own?.folder, own?.pageOf, own?.kinds]);
   const givenHere = useGivenCard(open && !ofAgent ? open.file : "", standsAt);
   const agentsHold = useMemo(() => agentsTree(folders), [folders]);
   const inAgents = agentsHold.has(own?.folder ?? "");
@@ -800,13 +797,15 @@ export default function Docs({
   const landscape = Boolean(open) && laid.landscape;
   const across = acrossOf(leaf, landscape);
   const least = sheets ? Math.max(MIDDLE_FROM, across + 48) : MIDDLE_FROM;
-  const fits = leavesRoom(room, least + aside, chosenBreadth);
+  const fits = leavesRoom(room, least + aside + taken, chosenBreadth);
+  // A view that stands beside takes the place of this column, so the words under it stay where they are.
+  const stays = fits && taken === 0;
   useEffect(() => {
-    if (fits && shown === true) setShown(null);
-  }, [fits, shown]);
+    if (stays && shown === true) setShown(null);
+  }, [stays, shown]);
 
-  const beside = Boolean(open) && panelled && !focused && (shown ?? fits);
-  const forced = Math.max(least, Math.min(least + aside, room - RAIL - GUTTER));
+  const beside = Boolean(open) && panelled && !focused && (shown ?? stays);
+  const forced = Math.max(least, Math.min(least + aside, room - RAIL - GUTTER - taken));
   const need = !open ? 0 : beside ? (fits ? least + aside : forced) : least;
   useLayoutEffect(() => onRoom?.(need), [need, onRoom]);
   const [markdownOf, setMarkdownOf] = useState<string | null>(null);
@@ -871,7 +870,7 @@ export default function Docs({
     )
   );
   const cardPage = { locked: bolted, flush, held, reread, onError };
-  // No other view of a document has room for its card.
+  // No other view of a document of the agents has room for its card.
   const roomForCard = !ownSheet && !settling;
   const cardNext =
     ahead && ahead.file !== open?.file ? cardAheadOf(ahead, known, cardPage, cardDrawn) : null;
@@ -1015,6 +1014,8 @@ export default function Docs({
     sheetHere.turn(true);
     onError(fill("pluginSheetStopped", name));
   };
+  const mounted = cardPlain ? null : givenHere.mounted;
+  const given = { page: cardPage, stands: saved, onKept, writing: !onlyRead, mounted };
   const keptHere = keptNow && open && !clashed && heldOpen !== open.file && !stalledOn(open.file);
   return (
     <main
@@ -1160,14 +1161,17 @@ export default function Docs({
             {settling ? (
               <PluginOpening key={open.file} />
             ) : shows ? (
-              <PluginSheet
-                key={open.file}
-                file={open.file}
-                mounted={shows}
-                body={body}
-                saved={saved}
-                onFailed={sheetFailed}
-              />
+              <>
+                <GivenCard key={open.id} {...given} open={open} tight onFailed={givenHere.failed} />
+                <PluginSheet
+                  key={open.file}
+                  file={open.file}
+                  mounted={shows}
+                  body={body}
+                  saved={saved}
+                  onFailed={sheetFailed}
+                />
+              </>
             ) : (
               Sheet && (
                 <Sheet
@@ -1232,13 +1236,7 @@ export default function Docs({
                         onGone={cardGone}
                         onFailed={sheetFailed}
                       />
-                      <GivenCard
-                        key={open.file}
-                        {...{ open, page: cardPage, stands: saved, onKept }}
-                        mounted={staged || cardPlain ? null : givenHere.mounted}
-                        writing={!onlyRead}
-                        onFailed={sheetFailed}
-                      />
+                      <GivenCard key={open.file} open={open} {...given} onFailed={sheetFailed} />
                     </>
                   }
                   belowFolds={!above}
@@ -1440,15 +1438,14 @@ export default function Docs({
             onTask={onTask}
           />
         )}
-        {waits && (
-          <ProposalBar
-            key={waits.file}
-            card={waits}
-            carded={roomForCard && lentOn}
-            went={!agentsWork}
-            style={wall}
-          />
-        )}
+        <WaitingHere
+          doc={own && open && !shelved ? open.file : null}
+          card={waits}
+          carded={roomForCard && lentOn}
+          went={!agentsWork}
+          page={cardPage}
+          style={wall}
+        />
         {bolted && !shelved && open && (
           <div
             role="status"

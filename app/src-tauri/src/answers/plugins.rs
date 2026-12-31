@@ -32,12 +32,23 @@ use crate::{Answer, Refusal, Session, elsewhere, held};
 mod asked;
 pub use asked::{Asked, key_of};
 use asked::{asked, chosen_as};
+#[path = "plugins_places.rs"]
+mod places;
+pub use places::Places;
+pub(crate) use places::{path_of, places_in};
 #[path = "plugins_rows.rs"]
 mod rows;
-pub use rows::Row;
+pub use rows::{Row, who};
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugins_kept.rs"]
 pub mod kept;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugins_left.rs"]
+pub mod left;
+#[path = "plugins_removing.rs"]
+pub mod removing;
+#[path = "plugins_sites.rs"]
+pub mod sites;
 #[path = "plugins_updates.rs"]
 pub mod updates;
 use rows::{row_of, says_of};
@@ -136,6 +147,9 @@ pub struct Card {
     pub locales: Locales,
     /// The version it takes the place of: then what is asked and told is only what is new.
     pub replaces: Option<String>,
+    /// With `ui.open`, given now or before, it opens the links of texts it writes.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub own_links: bool,
 }
 
 #[derive(PartialEq, Eq, Serialize)]
@@ -509,6 +523,7 @@ fn card_of(admission: &Admission) -> Card {
         documents: manifest.documents.iter().map(typed).collect(),
         locales: locales.clone(),
         replaces: None,
+        own_links: manifest.speaks_next(),
     }
 }
 
@@ -752,12 +767,20 @@ fn laid_down(
     judged: &Judged,
 ) -> std::io::Result<()> {
     crate::plugin_own::forget(private, &record.id)?;
+    tisty_core::api::programs::scripts::forget_all(cache, &record.id)?;
+    crate::plugin_sites::forget(private, &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_placed::forget(private, &record.id)?;
     crate::plugin_settings::forget(private, &record.id)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::drafts::left_behind(private, &record.id);
     #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
     crate::plugin_next::talks::forget(private, &record.id)?;
-    written(cache, record, judged)
+    written(cache, record, judged)?;
+    // A yes to the one before, given while this one came in, is not this one's.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let _ = crate::plugin_given_sites::forget(private, &record.id);
+    Ok(())
 }
 
 fn taken_back(record: &Installed, judged: &Judged, keyring: &Keyring) -> bool {
@@ -786,8 +809,13 @@ fn written(cache: &Path, record: &Installed, judged: &Judged) -> std::io::Result
     std::fs::create_dir_all(&records)?;
     let said = serde_json::to_vec_pretty(record)?;
     given::beside(cache, record, || {
-        std::fs::write(records.join(format!("{}.json", record.id)), said)
+        in_one(&records.join(format!("{}.json", record.id)), &said)
     })
+}
+
+// A script that runs reads it meanwhile, and half of it would say that the plugin is gone.
+fn in_one(at: &Path, said: &[u8]) -> std::io::Result<()> {
+    tisty_core::store::write_atomic(at, said).map_err(std::io::Error::other)
 }
 
 /// Closing the dialog without installing lets go of what it judged.
@@ -800,14 +828,16 @@ pub fn plugin_forget(looking: tauri::State<'_, Looking>) {
 pub async fn plugin_install(
     print: String,
     marked: Marked,
-    session: tauri::State<'_, Mutex<Session>>,
+    app: tauri::AppHandle,
     looking: tauri::State<'_, Looking>,
 ) -> Answer<String> {
+    use tauri::Manager;
     let judged = looking
         .take()
         .filter(|kept| kept.admission.print() == print)
         .ok_or_else(|| Refusal::of("lookAgain"))?;
     let (private, cache, chosen) = {
+        let session = app.state::<Mutex<Session>>();
         let now = held(&session);
         let cache = now.paths.plugins();
         let chosen = chosen_record(&judged, &marked, community_on(&now), &cache, &now.state);
@@ -830,6 +860,8 @@ pub async fn plugin_install(
     let unmarked = cache.clone();
     elsewhere(move || {
         let _alone = crate::plugin_bundled::alone();
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::clock::forget(&app, &record.id)?;
         laid_down(&private, &cache, &record, &judged)
     })
     .await?
@@ -1082,7 +1114,10 @@ fn record_of(cache: &Path, id: &str) -> Answer<Installed> {
 pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io::Result<()> {
     let cache = &paths.plugins();
     crate::plugin_secrets::forget(&paths.private(), &record.id)?;
+    // Another plugin installed under its id would find what the person approved for this one.
+    tisty_core::api::programs::scripts::forget_all(cache, &record.id)?;
     crate::plugin_own::forget(&paths.private(), &record.id)?;
+    crate::plugin_sites::forget(&paths.private(), &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_placed::forget(&paths.private(), &record.id)?;
     crate::plugin_settings::forget(&paths.private(), &record.id)?;
@@ -1101,6 +1136,8 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
         crate::plugin_bundled::mark_removed(cache, &record.id)?;
     }
     std::fs::remove_file(records_at(cache).join(format!("{}.json", record.id)))?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::drafts::left_behind(&paths.private(), &record.id);
     let _ = given::forget(cache, &record.id);
     // One saved meanwhile, before the record was gone, would stay in the system with no one to let go of it.
     let _ = crate::plugin_secrets::forget(&paths.private(), &record.id);
@@ -1108,39 +1145,6 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     let _ = crate::plugin_health::unmarked(cache, &record.id);
     let _ = std::fs::remove_dir_all(cache.join(PACKAGES).join(&record.id));
     let _ = backing::keep(cache, &record.id, None);
-    Ok(())
-}
-
-#[tauri::command]
-pub fn plugin_remove(
-    id: String,
-    everywhere: Option<bool>,
-    app: tauri::AppHandle,
-    window: tauri::WebviewWindow,
-    session: tauri::State<'_, Mutex<Session>>,
-    approved: tauri::State<'_, crate::plugin_bridge::Approved>,
-) -> Answer<()> {
-    use tauri::Manager;
-    plugin_setup::main_or_its_own(&window, &id)?;
-    let paths = held(&session).paths.clone();
-    let record = record_of(&paths.plugins(), &id)?;
-    // Still open in a frame, it could write its store again after the removal emptied it.
-    approved.close(&record.id);
-    if let Some(live) = app.try_state::<crate::plugin_frame::Live>() {
-        live.close(&record.id);
-    }
-    // First, so one that cannot be told to the other computers changes nothing here.
-    #[cfg(tisty_flag = "plugin_api_next")]
-    if everywhere == Some(true) {
-        // What another computer left meanwhile goes too.
-        crate::session::caught_up(&session)?;
-        kept::let_go(&mut held(&session), crate::plugin_synced::whose(&record))?;
-    }
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    let _ = everywhere;
-    removed(&paths, &record).map_err(|_| Refusal::of("unwritable"))?;
-    plugin_setup::tell(&app, window.label(), Changed::of(&id));
-    plugin_setup::closed(&app, &id);
     Ok(())
 }
 
@@ -1354,70 +1358,14 @@ fn recorded(cache: &Path, record: Installed) -> Answer<Installed> {
     let unwritable = || Refusal::of("unwritable");
     let said = serde_json::to_vec_pretty(&record).map_err(|_| unwritable())?;
     let at = records_at(cache).join(format!("{}.json", record.id));
-    given::beside(cache, &record, || std::fs::write(at, said)).map_err(|_| unwritable())?;
+    given::beside(cache, &record, || in_one(&at, &said)).map_err(|_| unwritable())?;
     Ok(record)
-}
-
-#[derive(Serialize)]
-pub struct Place {
-    id: String,
-    name: String,
-}
-
-#[derive(Serialize)]
-pub struct Places {
-    lists: Vec<Place>,
-    folders: Vec<Place>,
-}
-
-// Two folders may share a name under different parents, so each is shown by its path.
-pub(crate) fn path_of(state: &tisty_core::State, from: tisty_core::model::FolderId) -> String {
-    let mut names = Vec::new();
-    let mut at = Some(from);
-    while let Some(id) = at {
-        let Some(folder) = state.folders.get(&id) else {
-            break;
-        };
-        if names.len() > state.folders.len() {
-            break;
-        }
-        names.push(folder.name.as_str());
-        at = folder.parent;
-    }
-    names.reverse();
-    names.join(" / ")
 }
 
 /// The lists and folders a permission can be narrowed to, by their names now and their ids for keeps.
 #[tauri::command(async)]
 pub fn plugin_places(session: tauri::State<'_, Mutex<Session>>) -> Answer<Places> {
     Ok(places_in(&held(&session)))
-}
-
-pub(crate) fn places_in(now: &Session) -> Places {
-    let mut lists: Vec<Place> = now
-        .state
-        .lists
-        .iter()
-        .filter(|(_, list)| !list.archived)
-        .map(|(id, list)| Place {
-            id: id.to_string(),
-            name: list.name.clone(),
-        })
-        .collect();
-    let mut folders: Vec<Place> = now
-        .state
-        .folders
-        .iter()
-        .filter(|(id, folder)| !folder.archived && now.state.shows_folder(**id))
-        .map(|(id, _)| Place {
-            id: id.to_string(),
-            name: path_of(&now.state, *id),
-        })
-        .collect();
-    lists.sort_by(|a, b| a.name.cmp(&b.name));
-    folders.sort_by(|a, b| a.name.cmp(&b.name));
-    Places { lists, folders }
 }
 
 #[tauri::command(async)]

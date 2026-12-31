@@ -59,6 +59,8 @@ fn changing<'a>(
         read: Some(read),
         why: None,
         at: at(0),
+        through: None,
+        instead: None,
     }
 }
 
@@ -71,6 +73,8 @@ fn making<'a>(by: &'a Whose, text: &'a str) -> Asked<'a> {
         read: None,
         why: None,
         at: at(0),
+        through: None,
+        instead: None,
     }
 }
 
@@ -93,6 +97,7 @@ fn card(id: Ulid, by: &Whose, of: Option<Thing>, text: &str, bytes: u64) -> Card
         base: None,
         bytes,
         agreed: None,
+        through: None,
     }
 }
 
@@ -215,7 +220,6 @@ fn what_no_proposal_can_be_about_is_unfit() {
         asked(None, Some(now), Some(read.as_str())),
         asked(Some(&folder), Some(now), None),
         asked(Some(&doc), None, None),
-        asked(Some(&doc), Some(now), None),
         asked(Some(&doc), None, Some(read.as_str())),
     ] {
         assert_eq!(shelf.propose(&unfit).unwrap(), Proposed::Unfit, "{unfit:?}");
@@ -296,7 +300,7 @@ fn a_plugin_that_has_the_most_waiting_is_full_and_others_are_not() {
     put(&shelf, &making(&by_hand("notes"), "one more\n"));
     put(&shelf, &making(&published("other"), "one more\n"));
     assert_eq!(waiting(&shelf).len(), MOST + 2);
-    assert!(shelf.settle(last).unwrap());
+    assert!(shelf.settle(last, true).unwrap());
     put(&shelf, &making(&by, "one more\n"));
 }
 
@@ -314,7 +318,7 @@ fn a_plugin_is_full_by_the_weight_of_what_waits_and_others_are_not() {
     assert_eq!(shelf.propose(&making(&by, "y")).unwrap(), Proposed::Full);
     assert_eq!(put(&shelf, &making(&by, "0123456789")), last);
     put(&shelf, &making(&by_hand("notes"), "y"));
-    assert!(shelf.settle(held).unwrap());
+    assert!(shelf.settle(held, true).unwrap());
     put(&shelf, &making(&by, "y"));
 }
 
@@ -376,10 +380,10 @@ fn settling_removes_the_card_and_both_texts_once() {
     let id = put(&shelf, &changing(&by, &of, "base\n", &read, "next\n"));
     assert_eq!(files_in(&shelf).len(), 3);
 
-    assert!(shelf.settle(id).unwrap());
+    assert!(shelf.settle(id, true).unwrap());
 
     assert_eq!(files_in(&shelf), BTreeSet::new());
-    assert!(!shelf.settle(id).unwrap());
+    assert!(!shelf.settle(id, true).unwrap());
 }
 
 #[test]
@@ -405,7 +409,7 @@ fn an_empty_shelf_has_nothing_to_tell_or_sweep() {
     assert_eq!(shelf.cards().unwrap(), Vec::new());
     assert_eq!(shelf.read(Ulid::generate()), None);
     assert_eq!(shelf.swept(at(0), |_| true).unwrap(), 0);
-    assert!(!shelf.settle(Ulid::generate()).unwrap());
+    assert!(!shelf.settle(Ulid::generate(), true).unwrap());
     assert_eq!(shelf.disowned(&published("notes")).unwrap(), 0);
 }
 
@@ -1209,7 +1213,7 @@ fn a_cursor_still_holds_after_its_proposal_was_settled_on_the_shelf() {
     let Name::Proposed(last) = first.waits[1].name else {
         panic!("not a proposal");
     };
-    assert!(shelf.settle(last).unwrap());
+    assert!(shelf.settle(last, true).unwrap());
 
     let second = page(first.next.as_ref());
     let third = page(second.next.as_ref());
@@ -1435,7 +1439,7 @@ fn undecided_counts_only_what_that_plugin_has_waiting() {
     assert_eq!(shelf.undecided(&real).unwrap(), 2);
     assert_eq!(shelf.undecided(&by_hand("notes")).unwrap(), 1);
     assert_eq!(shelf.undecided(&published("none")).unwrap(), 0);
-    assert!(shelf.settle(first).unwrap());
+    assert!(shelf.settle(first, true).unwrap());
     assert_eq!(shelf.undecided(&real).unwrap(), 1);
 }
 
@@ -1486,8 +1490,86 @@ fn a_yes_that_does_not_hold_notes_nothing_and_a_settled_one_takes_none() {
     assert_eq!(other, Err(NotLanded::Changed));
     assert_eq!(shelf.read(id).unwrap().card.agreed, None);
     assert!(shelf.agree(id, None, &[], shown(&print)).unwrap().is_ok());
-    assert!(shelf.settle(id).unwrap());
+    assert!(shelf.settle(id, true).unwrap());
     let late = shelf.agree(id, None, &[], shown(&print)).unwrap();
     assert_eq!(late, Err(NotLanded::Settled));
     assert_eq!(files_in(&shelf), BTreeSet::new());
+}
+
+#[test]
+fn who_may_not_read_it_is_kept_waiting_whatever_it_says_and_waits_once() {
+    let (_dir, _paths, shelf) = desk();
+    let by = published("notes");
+    let doc = some_doc();
+    let blind = |text, now| Asked {
+        read: None,
+        ..changing(&by, &doc, now, "", text)
+    };
+
+    let same = put(&shelf, &blind("now\n", "now\n"));
+    let other = put(&shelf, &blind("other\n", "now\n"));
+
+    assert_ne!(same, other);
+    assert_eq!(put(&shelf, &blind("other\n", "moved\n")), other);
+    let kept = shelf.read(same).unwrap();
+    assert_eq!(landing(&kept, Some("now\n")), Landing::There);
+    assert_eq!(kept.card.bytes, 4);
+}
+
+#[test]
+fn how_one_ended_is_kept_until_heard_or_ninety_days_pass() {
+    let (_dir, _paths, shelf) = desk();
+    let by = published("notes");
+    let doc = some_doc();
+    let read = print_of_text("now\n");
+    let laid = |text| Asked {
+        through: Some("mirror.in"),
+        ..changing(&by, &doc, "now\n", &read, text)
+    };
+    let (heard, forgotten) = (put(&shelf, &laid("one\n")), put(&shelf, &laid("two\n")));
+    let plain = put(&shelf, &changing(&by, &doc, "now\n", &read, "three\n"));
+    for id in [heard, forgotten, plain] {
+        shelf.settle(id, false).unwrap();
+    }
+    assert_eq!(shelf.became(plain, &by).unwrap(), Became::Gone);
+    shelf.heard(heard, &by_hand("notes")).unwrap();
+    assert_eq!(shelf.became(heard, &by).unwrap(), Became::Left);
+    shelf.heard(heard, &by).unwrap();
+    assert_eq!(shelf.became(heard, &by).unwrap(), Became::Gone);
+
+    let in_days = |days: i64| Timestamp::now() + SignedDuration::from_hours(24 * days);
+    shelf.swept(in_days(80), |_| false).unwrap();
+    assert_eq!(shelf.became(forgotten, &by).unwrap(), Became::Left);
+    shelf.swept(in_days(91), |_| false).unwrap();
+    assert_eq!(shelf.became(forgotten, &by).unwrap(), Became::Gone);
+}
+
+#[test]
+fn an_ending_that_cannot_be_read_now_is_not_told_as_taken_back() {
+    let (_dir, paths, shelf) = desk();
+    let by = published("notes");
+    let doc = some_doc();
+    let read = print_of_text("now\n");
+    let id = put(
+        &shelf,
+        &Asked {
+            through: Some("mirror.in"),
+            ..changing(&by, &doc, "now\n", &read, "one\n")
+        },
+    );
+    let part = |one: &str| paths.proposals().join(format!("{id}.{one}"));
+    let card = std::fs::read(part("json")).unwrap();
+
+    // A folder in its place opens for nobody as a file, on every system.
+    std::fs::remove_file(part("json")).unwrap();
+    std::fs::create_dir(part("json")).unwrap();
+    assert!(shelf.became(id, &by).is_err());
+    assert!(shelf.settle(id, false).is_err());
+
+    std::fs::remove_dir(part("json")).unwrap();
+    std::fs::write(part("json"), card).unwrap();
+    assert_eq!(shelf.became(id, &by).unwrap(), Became::Waits);
+    std::fs::remove_file(part("json")).unwrap();
+    std::fs::create_dir(part("ended")).unwrap();
+    assert!(shelf.became(id, &by).is_err());
 }

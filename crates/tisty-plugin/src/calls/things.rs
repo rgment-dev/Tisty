@@ -85,7 +85,7 @@ impl<'de> Deserialize<'de> for FileName {
     }
 }
 
-/// One thing of the person's or of the plugin's. Every call of 1.1 takes and gives things this same way. Naming one gives no right over it: a call never hands over what the plugin could not read by itself.
+/// One thing of the person's or of the plugin's. A call that takes any of several kinds of thing takes them this way, and says which; one that takes a single kind asks for its id alone. Naming one gives no right over it: a call never hands over what the plugin could not read by itself.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(untagged, deny_unknown_fields)]
@@ -170,10 +170,10 @@ pub enum Thing {
     },
     /// A conversation with an agent.
     Talk {
-        /// The conversation, as talks.list names it.
+        /// The conversation, by its id.
         talk: Id,
     },
-    /// What waits for the person to decide: what is proposed, or the side from outside of a clash.
+    /// What waits for the person to decide: what is proposed.
     Review {
         /// Which one, as reviews.list names it.
         review: Text<LONGEST_REVIEW>,
@@ -316,7 +316,7 @@ pub struct Filter {
     /// The id of a document, for its pages.
     #[serde(default)]
     pub parent: Maybe<Text<LONGEST_DOC_ID>>,
-    /// Any of these types, as the manifest that declares each names it, or diary, ideas and doc for Tisty's own.
+    /// Any of these types, as docs.get tells each in kind.
     #[serde(default)]
     pub kinds: Maybe<Few<Text<LONGEST_KIND>, MOST_KINDS>>,
     /// The tags it wears, all of them, without #.
@@ -334,7 +334,7 @@ pub struct Filter {
     /// What its fields say, each the very same words or words with named parts, as {who}/notes/{name}. A part takes no /, and only the last one, as {name...}, takes the rest. Several are any of them, with the same parts.
     #[serde(default)]
     pub fields: Maybe<Named<FieldWanted, MOST_WANTED>>,
-    /// What else a field may say, by its name, beside what fields asks of it: words or patterns, up to 20, or none. A document where it says anything else is held, neither in nor out, as a later version may write what this one does not know.
+    /// What else a field may say, by its name, beside what fields asks of it: words or patterns, up to 20, or none. A document where it says anything else is held, neither in nor out, as a later version may write what this one does not know. So is one where it says two things that fit what fields or marked ask of it.
     #[serde(default)]
     pub beside: Maybe<Named<Few<Line<LONGEST_WANTED>, MOST_WAYS>, MOST_WANTED>>,
     /// The fields that tell which document goes before the others of its group. It leaves none out.
@@ -363,7 +363,7 @@ pub struct Settled {
     pub answer: Outcome,
     /// What it made or changed, once done. Empty otherwise.
     pub things: Vec<Thing>,
-    /// Names what the one thing it wrote says now, to send with the next write. Null when there is none, or several.
+    /// Names what the one thing it wrote said once it was written, to send with the next write. Null when there is none, or several.
     pub print: Option<String>,
     /// What reviews.open takes to show it, while it waits. Null otherwise.
     pub review: Option<String>,

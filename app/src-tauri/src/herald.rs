@@ -366,6 +366,13 @@ pub fn watch(
         let mut around = crate::plugin_next::live::Surroundings::default();
         loop {
             std::thread::sleep(LISTENS);
+            #[cfg(tisty_flag = "plugin_api_next")]
+            survived(
+                || crate::plugin_next::clock::round(&app),
+                channel::HERALD,
+                "the watch could not tell the plugins the time",
+                &[],
+            );
             if moved.taken() {
                 let _ = ToWindow::Brain.everywhere(&app);
                 #[cfg(tisty_flag = "plugin_api_next")]
@@ -375,6 +382,10 @@ pub fn watch(
             around.look(&app);
             let bell = stirring::rung(&paths);
             let nudged = nudge.taken();
+            #[cfg(tisty_flag = "plugin_api_next")]
+            if nudged || bell != heard {
+                crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Stirred);
+            }
             let plugins_hear = crate::plugin_events::wanted(&app);
             #[cfg(tisty_flag = "plugin_api_next")]
             let watched = crate::plugin_next::live::wanted(&app);

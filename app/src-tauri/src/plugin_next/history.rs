@@ -23,21 +23,21 @@ use tisty_plugin::calls::things::{MadeBy, Maker, Outcome, Settled, Thing, ThingR
 use tisty_plugin::calls::{Fault, Listed, Refused, read};
 use tisty_plugin::record::Installed;
 
-use super::Asked;
+use super::{Asked, reached};
 use crate::answers::earlier;
 use crate::answers::laying::held_alone;
 use crate::answers::papers::still_coming;
 use crate::plugin_bridge::proposed::{Looked, asked_whole};
 use crate::plugin_bridge::why::{failed, told};
 use crate::plugin_bridge::words::kinds as kinds_in;
-use crate::plugin_bridge::{Approved, caught_up, doc_named, doc_reached, doc_within, lacks};
+use crate::plugin_bridge::{Approved, caught_up, doc_named, lacks};
 use crate::plugin_docs::{Ideas, open_to_change, refused, stays_as_it_is};
 use crate::plugin_journal::hand_named;
 use crate::to_window::wrote_in;
 use crate::viewing::Stirred;
 use crate::{Session, held};
 
-const READ: &str = "history.read";
+pub(super) const READ: &str = "history.read";
 const KEEP: &str = "history.keep";
 const RESTORE: &str = "history.restore";
 const DOCS: &str = "docs.read";
@@ -100,12 +100,6 @@ fn told_of(done: tisty_core::Result<()>) {
             &[("why", Fact::Why(why.to_string()))],
         );
     }
-}
-
-// What it could not read by itself is not there for it, and a folder the person narrowed its reading to holds here too.
-fn reached(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> bool {
-    doc_within(&now.state, record, kept, permission)
-        && (!holds(record, DOCS) || doc_reached(&now.state, record, kept))
 }
 
 /// Whether it hung from something kept apart, or out of the plugin's reach: a version may be from then and not say so.
@@ -354,7 +348,7 @@ impl Past<'_> {
         Ok(Shown::Asks(looked))
     }
 
-    // As docs.update judges it: a yes to going back is no yes to a rule of an assistant, nor to a file outside.
+    // As docs.update judges it, but for the folder of assistants, which opens to whoever the person let into that very one.
     fn may_change(
         &self,
         now: &Session,
@@ -362,9 +356,10 @@ impl Past<'_> {
         coming: &earlier::Returning,
     ) -> Result<(), Fault> {
         let kept = doc_named(&now.state, file).ok_or(Refused::Missing)?;
-        open_to_change(now, kept)?;
+        let opened = open_to_change(now, Some((self.record, RESTORE)), kept)?;
         let class = policy::class_held(&now.paths.docs(), &now.state, kept);
-        stays_as_it_is(class, &coming.now, &coming.will, Ideas::AsTheyAre)
+        let sides = (coming.now.as_str(), coming.will.as_str());
+        stays_as_it_is(opened, class, sides, Ideas::AsTheyAre)
     }
 
     /// `over` names what the document said when the person was shown the change, and nothing is written over anything else.

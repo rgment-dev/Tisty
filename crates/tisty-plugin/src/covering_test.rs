@@ -84,6 +84,15 @@ fn what_an_older_permission_gave_is_given_and_what_was_refused_stays_refused() {
 }
 
 #[test]
+fn who_answered_what_waited_among_agents_is_never_let_see_what_waits_everywhere() {
+    let was = before(&["agents.resolve"], &[]);
+    let everywhere = grant("reviews.read", false, Reach::Everything);
+    assert_eq!(to_next(&was, &everywhere), Answered::Never);
+    let there = grant("reviews.read", false, Reach::Root(Root::Agents));
+    assert_eq!(to_next(&was, &there), Answered::Given);
+}
+
+#[test]
 fn one_it_now_needs_and_was_refused_is_asked_for() {
     let was = before(&[], &["agents.import"]);
     let needed = grant("files.read", true, Reach::Everything);
@@ -91,9 +100,45 @@ fn one_it_now_needs_and_was_refused_is_asked_for() {
 }
 
 #[test]
+fn who_refused_to_bring_files_may_settle_a_change_and_still_has_none_read() {
+    let was = before(&["agents.resolve"], &["agents.import"]);
+    for required in [false, true] {
+        let comes = grant("mirror.in", required, Reach::Root(Root::Agents));
+        assert_eq!(to_next(&was, &comes), Answered::Given);
+    }
+    let read = |required| to_next(&was, &grant("files.read", required, Reach::Everything));
+    assert_eq!(read(false), Answered::Refused);
+    assert_eq!(read(true), Answered::Never);
+}
+
+#[test]
+fn writing_to_the_files_lets_nothing_come_from_them() {
+    let was = before(&["agents.write"], &["agents.resolve", "agents.import"]);
+    let agents = Reach::Root(Root::Agents);
+    for (id, reach) in [("mirror.in", agents), ("files.read", Reach::Everything)] {
+        let asked = grant(id, false, reach);
+        assert_eq!(to_next(&was, &asked), Answered::Refused, "{id}");
+    }
+}
+
+#[test]
+fn no_mirror_names_a_file_it_does_not_keep_without_files_read() {
+    for name in ["mirror.set", "mirror.list"] {
+        let door = family::door(name).unwrap();
+        assert!(door.may.contains(&"files.read"), "{name}");
+        assert!(!door.any.contains(&"files.read"), "{name}");
+    }
+}
+
+#[test]
+fn nothing_comes_in_before_the_person_is_asked() {
+    assert_eq!(family::door("mirror.set").unwrap().does, family::Does::Asks);
+}
+
+#[test]
 fn nothing_is_given_past_the_folder_the_older_one_was_held_to() {
-    let was = before(&["agents.write"], &[]);
-    for id in ["docs.add", "docs.organize"] {
+    let was = before(&["agents.write", "agents.resolve", "agents.import"], &[]);
+    for id in ["docs.add", "docs.organize", "mirror.out", "mirror.in"] {
         for reach in [Reach::Everything, Reach::Folder("Trips".to_owned())] {
             assert_eq!(to_next(&was, &grant(id, false, reach)), Answered::Never);
         }
@@ -102,7 +147,7 @@ fn nothing_is_given_past_the_folder_the_older_one_was_held_to() {
 
 #[test]
 fn it_holds_once_as_a_plugin_goes_from_the_first_minor_to_the_next() {
-    let asked = grant("mirror.out", false, Reach::Everything);
+    let asked = grant("mirror.out", false, Reach::Root(Root::Agents));
     let mut was = before(&["agents.write"], &[]);
     let still = answered(&was, &Version::new(1, 0, 0), &asked);
     assert_eq!(still, Answered::Never);
@@ -173,11 +218,6 @@ const GIVEN_WHOLE: &[Whole] = &[
         proved_by: &[],
     },
     Whole {
-        id: "mirror.out",
-        why: PLACES,
-        proved_by: &["mirror.set", "mirror.run"],
-    },
-    Whole {
         id: "mirror.obeyed",
         why: PLACES,
         proved_by: &["mirror.set", "mirror.run"],
@@ -188,25 +228,20 @@ const GIVEN_WHOLE: &[Whole] = &[
         proved_by: &["mirror.set", "mirror.run"],
     },
     Whole {
-        id: "mirror.in",
-        why: PLACES,
-        proved_by: &["mirror.set", "mirror.run"],
-    },
-    Whole {
         id: "files.read",
         why: PLACES,
-        proved_by: &["files.list", "files.read"],
+        proved_by: &[],
     },
     Whole {
         id: "processes.keep",
         why: "It approves no script: each is shown whole and waits for a yes, and once more when it changes.",
-        proved_by: &["processes.keep"],
+        proved_by: &[],
     },
     Whole {
         id: "files.attached",
         why: "It reaches the files links.getFile and links.getPreview already told of, and never all they hold: nothing \
             of a document it may not read, and nothing of a task to who only had links.read.",
-        proved_by: &["files.list", "files.read"],
+        proved_by: &[],
     },
 ];
 

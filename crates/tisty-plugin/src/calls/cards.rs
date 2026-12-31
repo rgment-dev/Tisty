@@ -156,9 +156,14 @@ impl Described for CardResize {
     }
 }
 
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const MENU: &str = "Opens Tisty's own menu of one place of the document, to pause or resume it.";
+#[cfg(tisty_flag = "plugin_api_next")]
+const MENU: &str = "Opens Tisty's own menu of one place: of the document, to pause or resume it, or of the plugin, to copy its path or show it in its folder.";
+
 impl Described for CardOpenMenu {
     const TEXT: Text = Text {
-        summary: "Opens Tisty's own menu of one place of the document, to pause or resume it.",
+        summary: MENU,
         description: "It opens once for a click or a key in the card, within a second, and never out of the card. Tisty draws it, names the place and does what the person chooses. It answers the same whatever they choose, or if there is nothing to choose there.",
         who: Who::Window,
         since: "1.0",
@@ -173,6 +178,8 @@ impl Described for CardOpenMenu {
                 Refused::Invalid,
                 "The kind is not one of these, path is not a text, or x or y is not a number.",
             ),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            (Refused::Failed, "Tisty could not look in that place."),
         ],
         limits: &[],
     };

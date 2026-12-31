@@ -246,6 +246,25 @@ fn what_the_person_took_away_in_an_older_tisty_takes_with_it_what_came_from_ther
 }
 
 #[test]
+fn what_came_from_two_of_them_goes_only_with_the_last_one_on() {
+    let next = record(&["mirror.in"]);
+    let answers = Answers::to(&next);
+    let sources = ["agents.resolve", "agents.import"];
+    let older = |granted: &[&str]| Installed {
+        api: "1.0.0".to_owned(),
+        print: "older".to_owned(),
+        declared: sources.map(grant).to_vec(),
+        ..record(granted)
+    };
+    let said = |now: &Installed| answers.of(now, &next.print, &grant("mirror.in")).unwrap();
+    for one in sources {
+        assert!(said(&older(&[one])).is_some(), "{one}");
+    }
+    assert!(said(&older(&sources)).is_some());
+    assert_eq!(said(&older(&[])), None);
+}
+
+#[test]
 fn what_was_answered_before_an_older_tisty_took_it_away_is_asked_again() {
     let cache = tempfile::tempdir().unwrap();
     let cache = cache.path();

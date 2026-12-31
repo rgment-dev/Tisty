@@ -1,41 +1,39 @@
+use std::ops::Range;
+
+pub mod bytes;
 pub mod lines;
 
 pub fn blocks(body: &str) -> Vec<String> {
-    let body = body.strip_prefix('\u{feff}').unwrap_or(body);
-    let mut out: Vec<String> = Vec::new();
-    let mut held: Vec<&str> = Vec::new();
-    let mut fenced: Option<String> = None;
+    let all = spans(body).into_iter();
+    all.map(|at| body[at].replace("\r\n", "\n")).collect()
+}
 
-    for line in body.lines() {
+/// Where each block is, without the end of its last line.
+fn spans(body: &str) -> Vec<Range<usize>> {
+    let mut out: Vec<Range<usize>> = Vec::new();
+    let mut held: Option<Range<usize>> = None;
+    let mut fenced: Option<String> = None;
+    let mut at = body.len() - body.strip_prefix('\u{feff}').unwrap_or(body).len();
+
+    for ended in body[at..].split_inclusive('\n') {
+        let line = ended
+            .strip_suffix('\n')
+            .map_or(ended, |line| line.strip_suffix('\r').unwrap_or(line));
+        let here = at..at + line.len();
+        at += ended.len();
         let bare = line.trim_start();
-        match &fenced {
-            Some(mark) => {
-                held.push(line);
-                if bare.starts_with(mark.as_str()) {
-                    fenced = None;
-                }
-                continue;
-            }
-            None => {
-                if let Some(mark) = opening(bare) {
-                    fenced = Some(mark);
-                    held.push(line);
-                    continue;
-                }
-            }
-        }
-        if line.trim().is_empty() {
-            if !held.is_empty() {
-                out.push(held.join("\n"));
-                held.clear();
-            }
+        if fenced.is_none() && line.trim().is_empty() {
+            out.extend(held.take());
             continue;
         }
-        held.push(line);
+        held = Some(held.map_or(here.start, |held| held.start)..here.end);
+        match &fenced {
+            Some(mark) if bare.starts_with(mark.as_str()) => fenced = None,
+            Some(_) => {}
+            None => fenced = opening(bare),
+        }
     }
-    if !held.is_empty() {
-        out.push(held.join("\n"));
-    }
+    out.extend(held);
     out
 }
 
@@ -154,8 +152,18 @@ pub enum Pick {
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Step {
     Kept(Vec<String>),
-    One(Vec<String>),
+    One(One),
     Torn(Rift),
+}
+
+/// What only one side changed, or both alike.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct One {
+    said: Vec<String>,
+    /// How many blocks there were before.
+    was: usize,
+    mine: bool,
+    theirs: bool,
 }
 
 // Consecutive blocks each rewritten in place are told apart, so one side's neighbour is not torn with it.
@@ -227,11 +235,16 @@ fn plan_with(base: &str, mine: &str, theirs: &str, apart: bool) -> Option<Vec<St
 
         let ours = rebuilt(&base, from, ends, true, group);
         let yours = rebuilt(&base, from, ends, false, group);
-        let both = group.iter().any(|(ours, _)| *ours) && group.iter().any(|(ours, _)| !*ours);
+        let mine = group.iter().any(|(ours, _)| *ours);
+        let theirs = group.iter().any(|(ours, _)| !*ours);
 
-        if !both || ours == yours {
-            let touched = group.iter().any(|(ours, _)| *ours);
-            out.push(Step::One(if touched { ours } else { yours }));
+        if !(mine && theirs) || ours == yours {
+            out.push(Step::One(One {
+                said: if mine { ours } else { yours },
+                was: ends - from,
+                mine,
+                theirs,
+            }));
         } else {
             out.push(Step::Torn(Rift {
                 was: base[from..ends].to_vec(),
@@ -304,7 +317,7 @@ fn woven(steps: &[Step], picks: &[Pick]) -> Option<String> {
     for step in steps {
         seams.push(out.len());
         match step {
-            Step::Kept(said) | Step::One(said) => out.extend(said.iter().cloned()),
+            Step::Kept(said) | Step::One(One { said, .. }) => out.extend(said.iter().cloned()),
             Step::Torn(rift) => {
                 match picks.get(torn).copied().unwrap_or(Pick::Both) {
                     Pick::Mine => out.extend(rift.mine.iter().cloned()),

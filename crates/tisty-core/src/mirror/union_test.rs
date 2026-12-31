@@ -2,7 +2,7 @@ use serde_json::json;
 
 use super::*;
 use crate::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
-use crate::mirror::{Act, Desk, Pause, let_go, round};
+use crate::mirror::{Act, Desk, Pause, foresee, let_go, round};
 use crate::model::FolderId;
 use crate::selecting::{Computer, ComputerMark, Pattern};
 use crate::{Paths, Store, docs};
@@ -108,10 +108,16 @@ impl World {
 
     fn agree(&mut self, key: &str, hands: &[Hand]) {
         let state = self.state();
-        let said = state.mirrors().find(|one| one.key == key).unwrap().print();
-        let hands = hands.iter().cloned().collect();
-        self.book
-            .grant(&named(&whose(), key), Some(Grant { said, hands }));
+        let set = state.mirrors().find(|one| one.key == key).unwrap();
+        let to = set.union.iter().flat_map(|union| &union.to);
+        let grant = Grant {
+            said: set.print(),
+            hands: hands.iter().cloned().collect(),
+            roots: to
+                .map(|one| (one.place.clone(), self.out.join(&one.place)))
+                .collect(),
+        };
+        self.book.grant(&named(&whose(), key), Some(grant));
     }
 
     fn with(&mut self, union: &Union) {
@@ -130,8 +136,12 @@ impl World {
                 root: &self.paths.docs(),
                 cache: None,
                 computer: &DeviceId(HERE.into()),
-                reaches,
-                places: &|_, place| match place {
+                reaches: &|by, kept, _| reaches(by, kept),
+                lets: &|_, _, at, _| match at.ends_with("shut.md") {
+                    true => Err(Why::Barred),
+                    false => Ok(()),
+                },
+                places: &|_, place, _| match place {
                     "away" => Err(Why::NoPlace),
                     "moved" => Err(Why::Moved),
                     _ => Ok(Place {
@@ -150,7 +160,9 @@ impl World {
         let things: Vec<Thing> = laid.due.iter().map(Due::thing).collect();
         let home = self.paths.data().join("mirrors");
         self.book.keep(&home).unwrap();
+        let seen = foresee(&home, &self.book, &things);
         let told = round(&home, &mut self.book, &things, &mut Nobody);
+        crate::mirror::round::tests::same(&seen, &told);
         told.into_iter().map(|one| one.act).collect()
     }
 
@@ -481,6 +493,31 @@ fn a_title_becomes_a_name_every_system_takes() {
 }
 
 #[test]
+fn a_file_that_connects_a_program_to_an_agent_is_held_by_its_name() {
+    for (at, why) in [
+        ("mcp.json", Some(Why::Connects)),
+        (".mcp.json", Some(Why::Connects)),
+        (".continue/mcpServers/one.yaml", Some(Why::Connects)),
+        (".vscode/mCp.json", Some(Why::Connects)),
+        (".mCp.json", Some(Why::Connects)),
+        ("streamCpu.json", None),
+        ("mcp-builder/scripts/connections.py", None),
+        ("my-mcp-server/settings.json", None),
+        ("settings.json", None),
+        ("mcp.md", None),
+    ] {
+        let mut world = World::new();
+        world.doc("# One\n");
+        let mut union = plain();
+        union.of = serde_json::from_value(json!({ "kinds": ["doc"] })).unwrap();
+        union.to[0].at = at.into();
+        world.with(&union);
+        let held: Vec<_> = world.due().held.iter().map(|one| one.why).collect();
+        assert_eq!(held, Vec::from_iter(why), "{at}");
+    }
+}
+
+#[test]
 fn what_the_plugin_may_not_read_now_is_not_even_counted() {
     let mut world = World::new();
     world.doc(NOTES);
@@ -766,6 +803,8 @@ fn files_of_the_folder_a_place_led_to_before_are_told() {
     world.turn();
     let was = world.out.clone();
     world.out = was.with_file_name("elsewhere");
+    assert_eq!(world.turn(), [], "the yes was for where it led");
+    world.agree("m", &[]);
     assert_eq!(world.turn(), [Act::Write]);
     let laid = world.due();
     let left = laid.left(&world.book);
@@ -1283,7 +1322,7 @@ fn a_file_left_behind_stays_when_the_mirror_is_taken_back_first() {
             Err(Why::Failed)
         }
 
-        fn stands(&mut self, _: &str, _: &str) -> Result<(), Why> {
+        fn stands(&mut self, _: &str, _: &str, _: &Path) -> Result<(), Why> {
             self.0 += 1;
             match self.0 {
                 1 => Ok(()),
@@ -1408,6 +1447,37 @@ fn a_file_changed_while_its_document_was_away_is_not_written_over_once_it_is_bac
         assert_eq!(world.turn(), [act], "back: {back}, moved: {moved}");
         assert_eq!(std::fs::read_to_string(&at).unwrap(), theirs);
     }
+}
+
+#[test]
+fn a_file_whose_document_is_held_is_let_go_by_nobody() {
+    let mut world = World::new();
+    let body = |status: &str, title: &str| format!("---\nstatus: {status}\n---\n# {title}\n");
+    let id = world.doc(&body("done", "One"));
+    world.with(&read(json!({
+        "of": { "fields": { "status": "done" }, "beside": { "status": ["bom"] } },
+        "to": [{ "place": "out", "at": "one.md" }],
+        "ways": { "out": true, "back": true },
+    })));
+    assert_eq!(world.turn(), [Act::Write]);
+    let file = world.out.join("out/one.md");
+    let was = std::fs::read_to_string(&file).unwrap();
+    world.says(id, &body("[done, sealed]", "One"), Way::Typed);
+    let whys = |world: &mut World| -> Vec<Why> {
+        let laid = world.due();
+        assert!(laid.left(&world.book).is_empty());
+        laid.held.iter().map(|one| one.why).collect()
+    };
+    assert_eq!(whys(&mut world), [Why::Unread]);
+
+    world.append(Op::DocArchive { id }, Way::Typed);
+    assert_eq!(whys(&mut world), [Why::Unread]);
+    world.append(Op::DocUnarchive { id }, Way::Typed);
+
+    world.doc(&body("done", "Two"));
+    assert_eq!(whys(&mut world), [Why::Unread, Why::Two]);
+    assert!(world.turn().is_empty());
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), was);
 }
 
 #[test]
@@ -1568,7 +1638,7 @@ fn nothing_is_let_go_nor_another_round_begins_while_one_goes_on() {
             Err(Why::Failed)
         }
 
-        fn stands(&mut self, _: &str, _: &str) -> Result<(), Why> {
+        fn stands(&mut self, _: &str, _: &str, _: &Path) -> Result<(), Why> {
             let told = let_go(self.home, HERE, self.what, true, self.roots);
             assert_eq!(told, Err(crate::mirror::Unread::Busy));
             let mut book = Book::open(self.home, HERE).unwrap();
@@ -1602,4 +1672,135 @@ fn nothing_is_let_go_nor_another_round_begins_while_one_goes_on() {
     assert_eq!(told[0].act, Act::Write);
     let told = let_go(&home, HERE, &what, true, &roots).unwrap();
     assert_eq!(told[0].act, Act::Leave);
+}
+
+#[test]
+fn a_file_that_may_not_be_kept_where_it_ends_up_waits_alone() {
+    let mut world = World::new();
+    let plans = world.doc(NOTES);
+    let shut = world.doc(&NOTES.replace("plans", "shut"));
+    world.with(&plain());
+    let laid = world.due();
+    let due: Vec<&DocId> = laid.due.iter().map(|one| &one.id).collect();
+    assert_eq!(due, [&plans]);
+    let held: Vec<_> = laid.held.iter().map(|one| (&one.doc, one.why)).collect();
+    assert_eq!(held, [(&Some(shut), Why::Barred)]);
+    assert_eq!(world.turn(), [Act::Write]);
+}
+
+#[test]
+fn what_signs_a_file_says_again_who_set_it_its_union_and_its_place() {
+    for loose in [false, true] {
+        let by = Whose {
+            plugin: "one.example".into(),
+            loose,
+        };
+        let from = signed(&named(&by, "notes"), "codex@Ubuntu");
+        assert_eq!(unsigned(&from), Some((by, "notes", "codex@Ubuntu")));
+    }
+    assert_eq!(unsigned("one.example/notes"), None);
+}
+
+fn pieces_to(to: serde_json::Value) -> Union {
+    read(json!({
+        "of": { "kinds": ["note"] },
+        "to": to,
+        "ways": { "out": true, "back": false },
+    }))
+}
+
+fn one_piece(at: &str, kind: &str, way: &str) -> serde_json::Value {
+    json!({ "place": "out", "at": at, "part": { "kind": kind, "at": way } })
+}
+
+#[test]
+fn a_file_takes_several_pieces_and_never_the_same_twice_nor_whole_beside_them() {
+    let theme = one_piece("s.json", "key", "theme");
+    let whole = json!({ "place": "out", "at": "S.json" });
+    let apart = json!([theme, one_piece("s.json", "key", "size")]);
+    assert_eq!(pieces_to(apart).fits(), Ok(()));
+    for twice in [
+        json!([theme, theme]),
+        json!([theme, one_piece("S.json", "key", "theme")]),
+        json!([theme, whole]),
+        json!([whole, theme]),
+    ] {
+        assert_eq!(
+            pieces_to(twice.clone()).fits(),
+            Err(Unset::Twice),
+            "{twice}"
+        );
+    }
+}
+
+#[test]
+fn a_piece_written_two_ways_is_the_same_piece() {
+    let to = json!([
+        one_piece("s.json", "key", "a.b"),
+        one_piece("s.json", "key", "\"a\".b"),
+    ]);
+    assert_eq!(pieces_to(to).fits(), Err(Unset::Twice));
+}
+
+#[test]
+fn a_piece_only_goes_out_with_nothing_above_it_to_a_file_that_takes_it() {
+    let theme = one_piece("s.json", "key", "theme");
+    let mut both = pieces_to(json!([theme]));
+    both.ways.back = true;
+    assert_eq!(both.fits(), Err(Unset::Alone));
+    let mut headed = theme.clone();
+    headed["form"] = json!({ "head": "---\n" });
+    assert_eq!(pieces_to(json!([headed])).fits(), Err(Unset::Alone));
+    for (at, kind, way, why) in [
+        ("s.md", "key", "theme", Unfit::Format),
+        ("s.md", "item", "list", Unfit::Format),
+        ("s.json", "line", "export A", Unfit::Format),
+        ("s.json", "key", "mcpServers.mine", Unfit::Connects),
+        ("mcp.json", "item", "list", Unfit::Connects),
+        ("s.json", "key", "a..b", Unfit::At),
+    ] {
+        let to = json!([one_piece(at, kind, way)]);
+        assert_eq!(pieces_to(to).fits(), Err(Unset::Piece(why)), "{at} {way}");
+    }
+}
+
+#[test]
+fn a_union_with_no_piece_is_said_as_it_was_before_there_were_any() {
+    let whole = serde_json::to_value(plain()).unwrap();
+    assert!(!whole.to_string().contains("\"part\":"), "{whole}");
+    let parted = pieces_to(json!([one_piece("s.json", "key", "theme")]));
+    let said = serde_json::to_value(&parted).unwrap();
+    assert_eq!(
+        said["to"][0]["part"],
+        json!({ "kind": "key", "at": "theme" })
+    );
+    assert_eq!(read(said), parted);
+}
+
+#[test]
+fn a_place_that_leads_elsewhere_waits_for_another_yes_and_the_rest_goes_on() {
+    let mut world = World::new();
+    world.doc(NOTES);
+    let mut union = plain();
+    union.to.push(Target {
+        place: "two".into(),
+        ..union.to[0].clone()
+    });
+    world.with(&union);
+    assert_eq!(world.due().due.len(), 2);
+
+    let name = named(&whose(), "m");
+    let state = world.state();
+    let print = state.mirrors().next().unwrap().print();
+    let mut grant = world.book.granted(&name, &print).unwrap().clone();
+    grant.roots.insert("two".into(), world.out.join("before"));
+    world.book.grant(&name, Some(grant));
+    let laid = world.due();
+    assert_eq!(laid.due.len(), 1);
+    let held = &laid.held[0];
+    assert_eq!(
+        (held.place.as_deref(), held.why),
+        (Some("two"), Why::Unagreed)
+    );
+    assert_eq!(laid.left(&world.book).len(), 0);
 }
