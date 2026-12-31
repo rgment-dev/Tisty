@@ -1,6 +1,6 @@
 import { callToken, pluginPageGone, pluginPageRead } from "../../api/plugins";
-import type { Bridge, Wiring } from "../door/bridge";
-import { called } from "../door/methods";
+import type { Bridge, Wiring } from "../kept/bridge";
+import { called } from "../kept/called";
 import { handAt, triesAgain } from "../kept/hand";
 import type { Method, Methods } from "../kept/method";
 import { HOLD_METHOD } from "../kept/methodPermissions";

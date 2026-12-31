@@ -51,7 +51,7 @@ vi.mock("../plugins/frame", async (original) => ({
 import { pluginAlarms, pluginAlarmTurn, pluginRang } from "../api/pluginAlarms";
 import { everySo } from "../format";
 import { t } from "../locales";
-import { CALL_TIMEOUT_MS } from "../plugins/door/bridge";
+import { CALL_TIMEOUT_MS } from "../plugins/kept/bridge";
 import { setOpen } from "../plugins/kept/opened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import { OPENING_MS } from "../plugins/onDemand";

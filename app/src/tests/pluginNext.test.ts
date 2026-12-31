@@ -22,7 +22,7 @@ vi.mock("../plugins/served", async (real) => ({
   DOORS: doors,
 }));
 vi.mock("../plugins/next/files", () => ({
-  files: () => ({
+  files: () => () => ({
     "places.ask": { permission: "files.read", patient: true, run: async () => "asked" },
     "files.read": { permission: "files.read", run: async () => "too soon" },
   }),

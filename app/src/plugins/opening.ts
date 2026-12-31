@@ -12,9 +12,9 @@ import {
 } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { argued } from "./argued";
-import { ungranted } from "./door/bridge";
 import { declaresPage, openPage } from "./folders";
 import { type Hand, handless } from "./gesture";
+import { ungranted } from "./kept/bridge";
 import type { Method, Methods } from "./kept/method";
 import { openPlugins } from "./kept/opened";
 import { BridgeRefusal, refusalOf, refused } from "./kept/refusal";

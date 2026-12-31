@@ -8,9 +8,8 @@ import {
   pluginWatchJudged,
 } from "../../api/plugins";
 import { argued } from "../argued";
-import type { Bridge, Wiring } from "../door/bridge";
-import { brought } from "../door/methods";
-import type { Methods } from "../kept/method";
+import type { Bridge, Wiring } from "../kept/bridge";
+import type { Finishes, Methods } from "../kept/method";
 import { BridgeRefusal, refusalOf } from "../kept/refusal";
 import { onGroups } from "../linksSeen";
 import { onLook } from "../look";
@@ -152,6 +151,7 @@ export function watches(
   plugin: string,
   { methods }: Pick<Wiring, "methods">,
   page: () => Asked,
+  finishes: Finishes,
 ): { methods: Methods; stop: () => void } {
   const all = new Map<string, Watch>();
   let names = 0;
@@ -239,7 +239,7 @@ export function watches(
         one.afresh = false;
         if (joins) throw new Overtaken();
         if (!said) return null;
-        const value = await brought(plugin, one.method, said.value, one.args);
+        const value = await finishes(plugin, one.method, said.value, one.args);
         const drawn = value !== said.value || one.finished;
         const now = drawn ? await digest(value) : undefined;
         if (one.reached) {

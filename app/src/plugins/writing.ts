@@ -1,4 +1,4 @@
-import { MOST_PENDING } from "./door/bridge";
+import { MOST_PENDING } from "./kept/bridge";
 
 /** What a plugin may leave in line, of all its pages: many blocks of one document may write at once. */
 export const MOST_WRITING = 8 * MOST_PENDING;

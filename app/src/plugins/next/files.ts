@@ -1,15 +1,15 @@
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { type PlacesShown, pluginPlacedPick, pluginPlacedYes } from "../../api/pluginPlaces";
 import { askPerson, oneAtATime } from "../asking";
-import { called } from "../door/methods";
 import { type Hand, handless } from "../gesture";
+import { called } from "../kept/called";
 import { LONGEST_BOUNDED_IN_RUST, type Waiting } from "../kept/method";
 import { saidEnough, saidNo, saidYes } from "../noes";
 import { askedForOnce } from "../placesOnce";
 import { DOORS } from "../served";
 import type { Family } from "./family";
 import { passing } from "./passing";
-import type { PlaceCard, PlacesChosen } from "./types";
+import type { FileRead, PlaceCard, PlacesChosen } from "./types";
 
 export const PLACES_ASK = "places.ask";
 export const FILES_READ = "files.read";
@@ -68,24 +68,34 @@ const openedBy = (name: string) => {
 // a disk that never answers.
 const READ_WITHIN_MS = 600_000;
 
-export const files: Family = (plugin, hand) => {
-  // What the person says of a password holds for whoever read it here, and no longer.
-  const page = crypto.randomUUID();
-  const { time, waited } = passing(plugin, READ_WITHIN_MS);
-  return {
-    [PLACES_ASK]: {
-      ...openedBy(PLACES_ASK),
-      patient: true,
-      run: (args, signal, waiting) =>
-        oneAtATime(plugin.id, () => askedOnce(plugin, hand, args, signal, waiting)),
-    },
-    [FILES_READ]: {
-      ...openedBy(FILES_READ),
-      waits: true,
-      longestAnswer: LONGEST_BOUNDED_IN_RUST,
-      ...time,
-      run: (args, signal, waiting) =>
-        waited(called(plugin.id, FILES_READ, args, signal, undefined, page), waiting),
-    },
+type Draws = (read: FileRead) => Promise<FileRead>;
+
+/** `draws` finishes a preview that Rust hands over as the file itself. */
+export const files =
+  (draws: Draws): Family =>
+  (plugin, hand) => {
+    // What the person says of a password holds for whoever read it here, and no longer.
+    const page = crypto.randomUUID();
+    const { time, waited } = passing(plugin, READ_WITHIN_MS);
+    return {
+      [PLACES_ASK]: {
+        ...openedBy(PLACES_ASK),
+        patient: true,
+        run: (args, signal, waiting) =>
+          oneAtATime(plugin.id, () => askedOnce(plugin, hand, args, signal, waiting)),
+      },
+      [FILES_READ]: {
+        ...openedBy(FILES_READ),
+        waits: true,
+        longestAnswer: LONGEST_BOUNDED_IN_RUST,
+        ...time,
+        run: (args, signal, waiting) =>
+          waited(
+            called(plugin.id, FILES_READ, args, signal, undefined, page).then((read) =>
+              draws(read as FileRead),
+            ),
+            waiting,
+          ),
+      },
+    };
   };
-};

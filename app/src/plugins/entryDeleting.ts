@@ -2,8 +2,8 @@ import type { EntryDeleted } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { type HandAt, pluginEntryYes } from "../api/plugins";
 import { askPerson, oneAtATime, type WriteAsked } from "./asking";
-import { called } from "./door/methods";
 import { type Hand, handless } from "./gesture";
+import { called } from "./kept/called";
 import type { Methods, Waiting } from "./kept/method";
 
 const DELETE_ENTRY = "docs.deleteEntry";

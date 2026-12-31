@@ -15,8 +15,9 @@ vi.mock("../api/plugins", () => ({
 
 import { isWrite } from "../../../npm/create-plugin/template/sdk/line";
 import { patienceFor } from "../../../npm/create-plugin/template/sdk/patience";
-import { CALL_TIMEOUT_MS, openBridge, TURN_TIMEOUT_MS } from "../plugins/door/bridge";
+import { openBridge, TURN_TIMEOUT_MS } from "../plugins/door/bridge";
 import { reads } from "../plugins/door/methods";
+import { CALL_TIMEOUT_MS } from "../plugins/kept/bridge";
 import type { Methods } from "../plugins/kept/method";
 import { unsettled } from "../saving";
 

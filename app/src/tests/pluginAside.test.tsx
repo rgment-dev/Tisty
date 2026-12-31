@@ -18,7 +18,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { AsideKept, AsideLooked, AsideShown } from "../api/pluginAside";
 import { pluginCall } from "../api/plugins";
 import { fill, t } from "../locales";
-import { called } from "../plugins/door/methods";
+import { callFinished } from "../plugins/door/methods";
 import { changedSaid } from "../plugins/filesSaid";
 import { handOf } from "../plugins/gesture";
 import { troubleOf } from "../plugins/keeping";
@@ -209,7 +209,7 @@ describe("a plugin that asks to take a piece out of a file", () => {
   it("says the date of each piece in the person's language", async () => {
     const one = { aside: "01A", asideAt: "2026-06-09T08:30:00Z", asideSaid: "" };
     call.mockResolvedValue({ items: [one], next: "01A" });
-    expect(await called("acme", "files.listAside", {})).toEqual({
+    expect(await callFinished("acme", "files.listAside", {})).toEqual({
       items: [{ ...one, asideSaid: changedSaid(one.asideAt) }],
       next: "01A",
     });

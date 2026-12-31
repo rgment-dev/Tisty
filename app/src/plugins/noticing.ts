@@ -1,8 +1,8 @@
 import type { NoticeOpens } from "tisty-api";
 import { onTold } from "../api/events";
 import { focused } from "../focusing";
-import { called } from "./door/methods";
 import { handOf } from "./gesture";
+import { called } from "./kept/called";
 import type { Methods } from "./kept/method";
 import { viewOf } from "./kept/offered";
 import { openPlugins } from "./kept/opened";

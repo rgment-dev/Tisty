@@ -1,8 +1,8 @@
 import { type AsideDone, type AsideShown, pluginAsideYes } from "../../api/pluginAside";
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { askPerson, oneAtATime } from "../asking";
-import { called } from "../door/methods";
 import { type Hand, handless } from "../gesture";
+import { called } from "../kept/called";
 import type { Waiting } from "../kept/method";
 import { BridgeRefusal } from "../kept/refusal";
 import { saidEnough, saidNo, saidNoTo, saidYes } from "../noes";

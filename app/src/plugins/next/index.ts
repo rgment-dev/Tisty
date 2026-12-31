@@ -1,4 +1,6 @@
 import { PLUGIN_TALKS } from "../../featureFlags";
+import { doorOf } from "../door/methods";
+import { fileDrawn } from "../pictured";
 import { DOORS } from "../served";
 import { activity } from "./activity";
 import { aside } from "./aside";
@@ -25,8 +27,8 @@ const FAMILIES: readonly Family[] = [
   clock,
   device,
   drafts,
-  files,
-  filing,
+  files(fileDrawn),
+  filing(doorOf),
   history,
   live,
   mirror,

@@ -1,7 +1,7 @@
 import type { Became, EventsChangedArgs } from "tisty-api";
 import { PLUGIN_API_NEXT } from "../featureFlags";
-import type { Bridge, Fault } from "./door/bridge";
 import { answered, counted, failed, PING_WITHIN_MS, worked } from "./health";
+import type { Bridge, Fault } from "./kept/bridge";
 import type { Grant } from "./kept/grants";
 
 export const EVENT_KINDS = ["tasks", "docs", "links", "sync"] as const;

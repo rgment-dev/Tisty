@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Bridge } from "../plugins/door/bridge";
+import type { Bridge } from "../plugins/kept/bridge";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import {
   deleteThrough,

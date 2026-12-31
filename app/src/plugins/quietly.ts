@@ -1,6 +1,6 @@
-import type { Bridge } from "./door/bridge";
 import { type Hall, UNSAID, WATCHED_KINDS, type WatchedKind } from "./events";
-import type { Methods } from "./kept/method";
+import type { Bridge } from "./kept/bridge";
+import type { Finishes, Methods } from "./kept/method";
 import { WATCH_METHOD, watches } from "./next/live";
 
 const AGAIN_MS = 5_000;
@@ -64,6 +64,9 @@ const PASSING: ReadonlySet<unknown> = new Set([
   "stopped",
 ]);
 
+// Only whether it moved matters here, and nothing in the lists it reads is left for this window to finish.
+const asSaid: Finishes = async (_plugin, _name, value) => value;
+
 function follows(hall: Hall, plugin: string, kind: WatchedKind): () => void {
   const method = WATCHED_KINDS[kind];
   const since = performance.now();
@@ -96,6 +99,7 @@ function follows(hall: Hall, plugin: string, kind: WatchedKind): () => void {
     plugin,
     { methods: { [method]: {} } as unknown as Methods },
     () => page,
+    asSaid,
   );
   const begin = () => {
     methods[WATCH_METHOD].run({ method }).catch((error: { code?: string }) => {

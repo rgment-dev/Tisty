@@ -7,13 +7,15 @@ import type {
 } from "tisty-api";
 import { platform } from "tisty-platform";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { type Bridge, openBridge, type Wiring } from "./door/bridge";
+import { openBridge } from "./door/bridge";
+import { brought } from "./door/methods";
 import { kindsOf } from "./events";
 import { glancesOver } from "./frameGlance";
 import { failed, held, watched } from "./health";
 import { theHall } from "./hearing";
 import { holdsClicks } from "./heldClick";
 import { isTistys, ownPlace } from "./homes";
+import type { Bridge, Wiring } from "./kept/bridge";
 import { HOLD_METHOD, writes } from "./kept/methodPermissions";
 import { openPlugins } from "./kept/opened";
 import { hearsKeys } from "./keyed";
@@ -111,7 +113,7 @@ export function mountPlugin(
   const words = HOLD_METHOD in wiring.methods ? holdsWords(plugin.id, wiring) : undefined;
   const live =
     WATCH_METHOD in wiring.methods
-      ? watches(plugin.id, wiring, () => words?.hearing(bridge) ?? bridge)
+      ? watches(plugin.id, wiring, () => words?.hearing(bridge) ?? bridge, brought)
       : undefined;
   const bridge: Bridge = openBridge(channel.port1, {
     ...wiring,

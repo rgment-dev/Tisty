@@ -2,8 +2,8 @@ import type { Answer } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { looksAgain } from "./agentsSeen";
 import { askPerson, oneAtATime } from "./asking";
-import { called } from "./door/methods";
 import { type Hand, handless } from "./gesture";
+import { called } from "./kept/called";
 import type { Methods, Waiting } from "./kept/method";
 import { saidEnough, saidNo, saidYes } from "./noes";
 
