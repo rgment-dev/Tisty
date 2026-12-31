@@ -130,13 +130,15 @@ fn a_call_that_needs_a_second_permission_is_told_with_it() {
         ("tasks.listNotes", "tasks.read"),
         ("tasks.listRecords", "tasks.read"),
     ];
-    for (name, id) in expected {
+    let next = api::NEXT.then_some(("places.changed", "files.read"));
+    let expected: Vec<_> = expected.into_iter().chain(next).collect();
+    for &(name, id) in &expected {
         assert_eq!(said.also[name], [id], "{name}");
     }
     let rest = said
         .also
         .iter()
-        .filter(|(name, _)| expected.iter().all(|(one, _)| one != name));
+        .filter(|(name, _)| expected.iter().all(|(one, _)| one != *name));
     for (name, ids) in rest {
         assert!(name.starts_with("agents."), "{name}");
         assert_eq!(ids, &["docs.read"], "{name}");

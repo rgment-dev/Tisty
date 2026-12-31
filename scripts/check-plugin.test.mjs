@@ -2006,6 +2006,51 @@ test("the kit of the next minor", async (t) => {
     }
   });
 
+  await t.test("takes a permission as used by any call it opens, though another opens it first", async () => {
+    const [{ unmatched: judges }, { RULES: rules }] = await Promise.all(["check.mjs", "rules.mjs"].map(its));
+    const judged = (id, ...calls) => judges({ ...told([id]), methods: rules.methods, also: rules.also, may: rules.may }, calling(...calls));
+    for (const method of ["docs.create", "docs.append", "docs.addEntry"]) {
+      assert.deepEqual(rules.methods[method], ["docs.write", "docs.add"], method);
+      for (const id of rules.methods[method]) assert.deepEqual(judged(id, method), [], `${method} with ${id}`);
+    }
+    assert.match(judged("docs.add", "tasks.list").join("\n"), /asks for docs\.add and the package calls none of/);
+  });
+
+  await t.test("answers every call of 1.1 but those of live.watch, each as its types say", async () => {
+    const [{ ANSWERS: said, BY_NAME: byName }, { mistyped: against }, { RULES: rules }] = await Promise.all(["simulated.mjs", "check.mjs", "rules.mjs"].map(its));
+    const left = Object.keys(rules.methods).filter((one) => !Object.hasOwn(said, one) && !byName.includes(one) && !one.startsWith("live."));
+    assert.deepEqual(left, [], "give each an answer in ANSWERS of simulated.mjs, in scripts/plugin-kit-next.patch");
+    const answers = Object.fromEntries(Object.entries(said).map(([name, one]) => [name, typeof one === "function" ? one(null, { language: "x" }) : one]));
+    const typed = (all) => against(ROOT, "simulated-next", (types) => `import type { TistyMethods } from ${types};
+export const answers: { readonly [M in keyof TistyMethods]?: TistyMethods[M]["value"] } = ${JSON.stringify(all)};
+`);
+    assert.deepEqual(typed(answers), []);
+    assert.match(typed({ ...answers, "places.list": [] }).join("\n"), /next/);
+    assert.deepEqual(said["mirror.set"]({ mirrors: [{ mirror: "notes" }, {}] }).mirrors, ["notes", "simulated-2"]);
+    assert.deepEqual(said["mirror.set"]({ mirrors: [{ mirror: "notes" }], try: true }).mirrors, []);
+    const kept = { "processes.keep": said["processes.keep"]({ scripts: [{ name: "a.sh", script: "" }, { name: "b.py", script: "", lines: [{ line: "one" }, { line: "two" }] }] }) };
+    assert.deepEqual(typed(kept), []);
+    assert.deepEqual(kept["processes.keep"].items.map(({ script, lines }) => [script, lines.map(({ line }) => line)]), [["a.sh", [null]], ["b.py", ["one", "two"]]]);
+  });
+
+  await t.test("remembers what is kept under each thing, and gives it all at once", async () => {
+    const { kept: keeps } = await its("simulated.mjs");
+    const store = keeps();
+    const of = { task: "01K00000000000000000000000" };
+    store["store.set"]({ key: "b", value: 1 });
+    store["store.set"]({ key: "a", value: 2, sync: true });
+    store["store.set"]({ key: "a", value: 3, of });
+    store["store.set"]({ key: "a", value: 4 });
+    const all = [{ key: "a", of: null, value: 4, synced: true }, { key: "a", of, value: 3, synced: false }, { key: "b", of: null, value: 1, synced: false }];
+    const inOrder = (items) => items.map((one) => JSON.stringify(one, ["key", "of", "task", "value", "synced"])).sort();
+    assert.deepEqual(inOrder(store["store.getAll"]({}).items), inOrder(all));
+    assert.deepEqual(store["store.getAll"]({ key: "b" }).items, [all[2]]);
+    assert.deepEqual([store["store.get"]({ key: "a", of }), store["store.get"]({ key: "b", of })], [{ value: 3 }, { value: null }]);
+    assert.deepEqual([store["store.list"]({}), store["store.list"]({ of }), store["store.list"]({ synced: false })].map((one) => one.items), [["a", "b"], ["a"], ["b"]]);
+    assert.deepEqual(store["store.delete"]({ key: "a", of }), { deleted: true });
+    assert.deepEqual(store["store.getAll"]({ key: "a" }).items, [all[0]]);
+  });
+
   await t.test("refuses a program in a plugin of 1.1, only warns one of 1.0, and takes a script in text and WebAssembly", async () => {
     const { read: reads, carried, filesIn } = await its("reading.mjs");
     const files = {

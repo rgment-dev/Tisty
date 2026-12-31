@@ -4,6 +4,7 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { KIT as LIST, printsOf } from "../npm/create-plugin/template/sdk/kit.mjs";
 import { doingOf, doorsOf, gainedOf, indexOf, numbersOf, pageOf, typesOf, waitsOf } from "./plugin-contract.mjs";
+import { straysIn } from "./plugin-contract-standard.mjs";
 import { judged } from "./plugin-contract-version.mjs";
 import { wordsIn } from "./plugin-words.mjs";
 
@@ -120,6 +121,8 @@ function made() {
   const ahead = JSON.parse(told("--contract", WHOLE));
   const said = told("--contract");
   const contract = JSON.parse(said);
+  const strays = [contract, ahead].flatMap(straysIn);
+  if (strays.length > 0) throw new Error(`it is not OpenRPC 1.3 with JSON Schema draft-07:\n${strays.join("\n")}`);
   const wrong = judged(contract, ahead);
   if (wrong.length > 0) throw new Error(`the next minor does not keep what this one promises:\n${wrong.join("\n")}`);
   const next = nextOf(ahead, contract);
@@ -208,6 +211,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url) && pagesAt > 0) {
     for (const [at] of behind) console.error(`x  ${named(at)} is behind Tisty: run node scripts/plugin-kit.mjs`);
     process.exitCode = 1;
   } else {
+    console.log("ok this contract and the next are OpenRPC 1.3 with JSON Schema draft-07");
     console.log("ok the contract and what the template carries of Tisty are what Tisty is now");
   }
 }
