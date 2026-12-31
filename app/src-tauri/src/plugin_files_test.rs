@@ -28,6 +28,7 @@ impl Lab {
             at,
             suggested: None,
             distro: None,
+            endings: Vec::new(),
         };
         Self { home, place }
     }

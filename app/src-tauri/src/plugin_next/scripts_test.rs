@@ -555,6 +555,7 @@ fn placed(id: &str, at: &Path) -> Placed {
         real: at.canonicalize().unwrap(),
         suggested: None,
         distro: None,
+        endings: Vec::new(),
     }
 }
 

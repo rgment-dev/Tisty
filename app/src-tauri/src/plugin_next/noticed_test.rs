@@ -13,6 +13,7 @@ fn placed(id: &str, at: &Path) -> Placed {
         real: at.canonicalize().unwrap_or_else(|_| at.to_owned()),
         suggested: None,
         distro: None,
+        endings: Vec::new(),
     }
 }
 

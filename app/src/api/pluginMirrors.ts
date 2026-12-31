@@ -48,6 +48,8 @@ export interface MirrorPlace {
   readonly title: string;
   readonly at: string;
   readonly to: readonly MirrorTarget[];
+  /** Of the files that come from it, without the dot. Empty when all do. */
+  readonly endings: readonly string[];
   /** The person had not said yes to it in this mirror. */
   readonly fresh: boolean;
 }
@@ -118,7 +120,7 @@ export interface MirrorKeeps {
   readonly places: readonly {
     readonly place: string;
     /** Nothing until the person chooses it on this computer. */
-    readonly chosen: MirrorGone | null;
+    readonly chosen: (MirrorGone & { readonly endings: readonly string[] }) | null;
   }[];
 }
 

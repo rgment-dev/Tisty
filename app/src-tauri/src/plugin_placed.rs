@@ -20,7 +20,7 @@ use tisty_plugin::calls::files::{
 use tisty_plugin::calls::noticed::HEAR;
 use tisty_plugin::calls::things::Inside;
 use tisty_plugin::calls::{Fault, Listed, Refused};
-use tisty_plugin::placed::{Distro, Leads, Placed, Places, Suggested, Told, id_of};
+use tisty_plugin::placed::{Distro, Leads, Placed, Places, Suggested, Told, endings, id_of};
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::PLACES;
 use ulid::Ulid;
@@ -146,6 +146,8 @@ pub struct Shown {
     sheet: String,
     kind: PlaceKind,
     uses: Vec<PlaceUse>,
+    /// Of the files that come from a folder, when it is not of all.
+    endings: Vec<String>,
     once: bool,
     again: Option<Named>,
     offers: Vec<Offer>,
@@ -301,6 +303,8 @@ struct Look<'a> {
     called: Called<'a>,
     kind: PlaceKind,
     uses: &'a [PlaceUse],
+    /// Those the person is told that come from a folder.
+    endings: &'a [String],
 }
 
 impl Look<'_> {
@@ -317,6 +321,7 @@ impl Look<'_> {
             real,
             at,
             suggested: None,
+            endings: self.endings.to_vec(),
         })
     }
 
@@ -451,6 +456,19 @@ fn sheet(
         return Err(Refused::Invalid);
     }
     may(record, &uses, asked.kind, once)?;
+    let said = asked.endings.0.into_iter().flatten().collect::<Vec<_>>();
+    let said = said.iter().map(|one| one.as_str());
+    // Elsewhere they only filter what the picker shows, which on Linux tells capitals apart.
+    let (endings, told) = match brings(asked.kind, &uses) {
+        true => {
+            let told = endings(said).ok_or(Refused::Invalid)?;
+            (told.clone(), told)
+        }
+        false => {
+            let bare = said.map(|one| one.trim_start_matches('.').to_owned());
+            (bare.collect(), Vec::new())
+        }
+    };
     let distros = asked.distros.0.unwrap_or(false);
     if distros && !holds(record, WSL) {
         return Err(Refused::Lacks(lacks::missing(record, WSL)));
@@ -470,14 +488,18 @@ fn sheet(
         called,
         kind: asked.kind,
         uses: &uses,
+        endings: &told,
     };
     let suggested: Vec<Suggest> = asked.suggest.0.into_iter().flatten().collect();
     let names: BTreeSet<&str> = suggested.iter().map(|one| one.place.as_str()).collect();
     if names.len() < suggested.len() {
         return Err(Refused::Invalid);
     }
-    let enough =
-        |old: &Placed| old.kind == asked.kind && uses.iter().all(|one| old.uses.contains(one));
+    let enough = |old: &Placed| {
+        old.kind == asked.kind
+            && uses.iter().all(|one| old.uses.contains(one))
+            && (!brings(asked.kind, &uses) || old.brings(&told))
+    };
     let given = |one: &Suggest| {
         kept.get(one.place.as_str())
             .filter(|old| {
@@ -540,6 +562,7 @@ fn sheet(
     {
         found.push(Placed {
             uses: uses.clone(),
+            endings: told.clone(),
             ..old.clone()
         });
     }
@@ -556,6 +579,7 @@ fn sheet(
         sheet: ticket.clone(),
         kind: asked.kind,
         uses: uses.clone(),
+        endings: told,
         once,
         again: again.as_ref().map(Named::of),
         offers: shown,
@@ -571,13 +595,7 @@ fn sheet(
         kind: asked.kind,
         uses,
         once,
-        endings: asked
-            .endings
-            .0
-            .into_iter()
-            .flatten()
-            .map(|one| one.as_str().trim_start_matches('.').to_owned())
-            .collect(),
+        endings,
         again,
         offers,
     };
@@ -591,7 +609,13 @@ fn gives(here: &Here<'_>, old: &Placed, new: &Placed) -> bool {
     (same || old.suggested.is_none())
         && old.kind == new.kind
         && new.uses.iter().all(|one| old.uses.contains(one))
+        && (!brings(new.kind, &new.uses) || old.brings(&new.endings))
         && still_there(here, old)
+}
+
+/// Whether it is a folder that files come from, the only place where their endings count.
+fn brings(kind: PlaceKind, uses: &[PlaceUse]) -> bool {
+    kind == PlaceKind::Folder && uses.contains(&PlaceUse::In)
 }
 
 /// Whether it is the one the person said yes to, though it may not be reached now.
@@ -803,11 +827,16 @@ fn picked(
     chosen: Vec<PathBuf>,
     called: Called<'_>,
 ) -> Option<Vec<Placed>> {
+    let endings = match brings(sheet.kind, &sheet.uses) {
+        true => sheet.endings.as_slice(),
+        false => &[],
+    };
     let look = Look {
         here,
         called,
         kind: sheet.kind,
         uses: &sheet.uses,
+        endings,
     };
     chosen
         .into_iter()
@@ -932,6 +961,7 @@ fn used_here(
             called,
             kind: PlaceKind::Folder,
             uses: one.uses,
+            endings: &[],
         };
         let Ok(real) = one.real.canonicalize() else {
             continue;
@@ -1133,6 +1163,7 @@ pub struct Seen {
     title: String,
     at: String,
     uses: Vec<PlaceUse>,
+    endings: Vec<String>,
     state: PlaceState,
     distro: Option<String>,
 }
@@ -1148,6 +1179,7 @@ pub fn plugin_placed(app: tauri::AppHandle, id: String) -> Answer<Vec<Seen>> {
                 title: one.title.clone(),
                 at: standing::shown(&one.at),
                 uses: one.uses.clone(),
+                endings: one.endings.clone(),
                 state: here.stands(one).state,
                 distro: one.distro.as_ref().map(|distro| distro.name.clone()),
             })

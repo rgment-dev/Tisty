@@ -574,6 +574,30 @@ fn a_yes_over_what_this_computer_cannot_read_is_not_told_as_a_change() {
 }
 
 #[test]
+fn a_file_whose_ending_does_not_come_is_told_the_same_whatever_it_says() {
+    let tried = |name: &str, words: &str| {
+        let mut desk = Desk::new(&["out", "in"]);
+        desk.room.brings_only("md");
+        let record = holding(WHOLE);
+        let doc = desk.room.doc("Trip");
+        let file = name.replace("{title}", "Trip");
+        std::fs::write(desk.room.folder("notes").join(file), words).unwrap();
+        let mut args = of(&[&doc], "out");
+        args["mirrors"][0]["to"][0]["path"] = name.into();
+        desk.shows(&record, args.clone());
+        let yes = desk.agrees(&record).unwrap();
+        args["try"] = true.into();
+        let done = desk.asks(&record, args).unwrap().done;
+        json!([done, yes]).to_string().replace(&doc, "it")
+    };
+    let same = |name| (tried(name, "# Trip\n"), tried(name, "other\n"));
+    let (equal, other) = same("{title}.txt");
+    assert_eq!(equal, other);
+    let (equal, other) = same("{title}.md");
+    assert_ne!(equal, other, "what comes is read");
+}
+
+#[test]
 fn a_file_no_mirror_keeps_yet_is_told_before_a_yes_only_to_who_may_read_the_folder() {
     let told = |more: &[&str], words: Option<&str>| {
         let mut desk = Desk::new(&["out", "in", "read"]);

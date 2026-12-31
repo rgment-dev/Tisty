@@ -233,7 +233,7 @@ pub fn cards(
         true => Rivals::of(&laid),
         false => Rivals::default(),
     };
-    let mut all = gathered(state, &laid, &seen, book, &rivals, &mine, (ground, names));
+    let mut all = gathered(&laid, &seen, book, &rivals, &mine, (ground, names));
     if !names {
         for ends in all.values_mut() {
             ends.sort_by(|a, b| (&a.place, &a.part).cmp(&(&b.place, &b.part)));
@@ -330,7 +330,6 @@ impl Rivals {
 }
 
 fn gathered(
-    state: &State,
     laid: &Laid,
     seen: &[Foreseen],
     book: &Book,
@@ -338,7 +337,7 @@ fn gathered(
     mine: &Whose,
     (ground, names): (&Ground<'_>, bool),
 ) -> Gathered {
-    let may_read = |by: &Whose, place: &str| names && ground.reads(by, place);
+    let may_read = |by: &Whose, place: &str, at: &Path| names && ground.reads(by, place, at);
     let by_person = |from: &str, doc: Option<&str>| {
         let (mirror, place) = from.rsplit_once('/').unwrap_or((from, ""));
         book.paused_by_person(&Pause {
@@ -364,7 +363,7 @@ fn gathered(
             at: at.map(Path::to_owned),
             part: part.cloned(),
             root: ground.root(&by, place),
-            reads: may_read(&by, place),
+            reads: at.is_some_and(|at| may_read(&by, place, at)),
             stands: match told {
                 (MirrorState::Paused, "paused") if !by_person(from, doc) => {
                     (MirrorState::Paused, "pausedByIt")
@@ -378,9 +377,9 @@ fn gathered(
         let ends = all.entry((key.to_owned(), doc.map(str::to_owned)));
         ends.or_default().push(end);
     };
-    let reads = |from: &str| {
+    let reads = |from: &str, at: &Path| {
         let whose = unsigned(from).filter(|(by, _, _)| by == mine);
-        whose.is_some_and(|(by, _, place)| may_read(&by, place))
+        whose.is_some_and(|(by, _, place)| may_read(&by, place, at))
     };
     // Which document has a file may come from what was in it before, so here it is by the names and the person's word.
     let unseen = |paused: bool, (at, part): (Option<&Path>, Option<&Piece>), doc: &str| {
@@ -396,7 +395,8 @@ fn gathered(
     };
     let (now, left) = seen.split_at(laid.due.len());
     for (due, seen) in laid.due.iter().zip(now) {
-        let told = match reads(due.from()) {
+        let known = reads(due.from(), &seen.at);
+        let told = match known {
             true => stands_there(seen),
             false => {
                 let spot = (Some(seen.at.as_path()), seen.part.as_ref());
@@ -404,8 +404,8 @@ fn gathered(
             }
         };
         let asks = clashes::waits(seen) || mirror::waits(seen);
-        let clash = (reads(due.from()) && asks).then(|| clashes::name(due.from(), seen));
-        let against = seen.against.filter(|_| reads(due.from()));
+        let clash = (known && asks).then(|| clashes::name(due.from(), seen));
+        let against = seen.against.filter(|_| known);
         let (doc, at) = (Some(seen.doc.as_str()), Some(seen.at.as_path()));
         let of = (due.from(), doc, at, seen.part.as_ref());
         put(of, told, due.short(), (against, clash));
@@ -414,7 +414,7 @@ fn gathered(
     let left = left.iter().filter_map(|one| book.row(one.spot()));
     for row in left.chain(laid.left(book)) {
         // That Tisty left it there tells what was in it before.
-        if reads(&row.from) && told.insert(row.spot().key()) {
+        if reads(&row.from, &row.at) && told.insert(row.spot().key()) {
             let behind = stands(Act::Wait(Why::Behind));
             let of = (
                 row.from.as_str(),
@@ -426,19 +426,19 @@ fn gathered(
         }
     }
     // Only of a document whose file Tisty left is it known that it was put away.
-    let read_somewhere = |mirror: &str| {
-        let mut all = state.mirrors().filter(|one| one.name() == mirror);
-        let to = all.find_map(|one| one.union).map(|union| union.to);
-        to.into_iter().flatten().any(|to| may_read(mine, &to.place))
+    let read_somewhere = |mirror: &str, doc: Option<&str>| {
+        let of_it = |from: &str| from.rsplit_once('/').is_some_and(|(of, _)| of == mirror);
+        let mut left = book.rows().filter(|row| doc == Some(row.doc.as_str()));
+        left.any(|row| of_it(&row.from) && reads(&row.from, &row.at))
     };
     for one in &laid.held {
         let doc = one.doc.as_ref().map(|doc| doc.to_string());
-        if one.why == Why::Archived && !read_somewhere(&one.mirror) {
+        if one.why == Why::Archived && !read_somewhere(&one.mirror, doc.as_deref()) {
             continue;
         }
         if let Some(place) = &one.place {
             let from = format!("{}/{place}", one.mirror);
-            let two = one.why == Why::Two && !reads(&from);
+            let two = one.why == Why::Two && !one.at.as_ref().is_some_and(|at| reads(&from, at));
             let told = match &doc {
                 Some(doc) if two || !names => {
                     let paused = book.paused(&one.mirror, doc, place);

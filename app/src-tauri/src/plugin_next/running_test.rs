@@ -60,6 +60,7 @@ impl Lab {
                 real: at.canonicalize().unwrap(),
                 suggested: None,
                 distro: None,
+                endings: Vec::new(),
             })
             .collect();
         let at = self.paths.private().join("addon-places");

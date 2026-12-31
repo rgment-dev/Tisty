@@ -234,7 +234,7 @@ fn at(world: &World) -> Vec<String> {
 struct Closed;
 
 impl Outside for Closed {
-    fn texts(&self, _: &Path, _: &str) -> Result<Texts, Why> {
+    fn texts(&self, _: &Whose, _: &str, _: &Path, _: &str) -> Result<Texts, Why> {
         Err(Why::Shut)
     }
 

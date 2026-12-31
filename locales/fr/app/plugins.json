@@ -411,6 +411,7 @@
   "pluginPlacesReadFiles": "Elle pourra lire les fichiers que tu choisis.",
   "pluginPlacesInFolder": "Elle pourra apporter dans Tisty ce qui s'y trouve et le tenir à jour.",
   "pluginPlacesInFiles": "Elle pourra apporter dans Tisty les fichiers que tu choisis et les tenir à jour.",
+  "pluginPlacesEndings": "Elle n'apporte que les fichiers qui se terminent par {{name}}.",
   "pluginPlacesOutFolder": "Elle pourra écrire dans le dossier que tu choisis.",
   "pluginPlacesOutFiles": "Elle pourra modifier les fichiers que tu choisis.",
   "pluginPlacesObeyed": "Elle pourra changer des textes qu'un autre programme lit et suit.",

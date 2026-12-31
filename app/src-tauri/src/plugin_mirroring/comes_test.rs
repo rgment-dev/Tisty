@@ -87,6 +87,15 @@ impl Shore {
         file.unwrap().set_modified(at).unwrap();
     }
 
+    /// The place as the person gave it, told that only those files come.
+    fn only(&self, endings: &[&str]) {
+        let at = self.given(&whose());
+        let mut all: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&at).unwrap()).unwrap();
+        all[0]["endings"] = json!(endings);
+        std::fs::write(at, all.to_string()).unwrap();
+    }
+
     fn goes_in(&self) -> Told {
         self.round_with(&|one| Some(only_in(one)))
     }
@@ -154,6 +163,39 @@ fn each_file_comes_in_once_and_follows_its_file_with_leave_to_bring_and_no_other
     assert_eq!(shore.bodies(), ["# One\n\nSecond.\n", "# Three\n", "Two\n"]);
     assert_eq!(shore.acts_in(), [Act::Rest; 3]);
     assert_eq!(shore.outside(), before, "nothing goes out");
+}
+
+#[test]
+fn only_the_files_the_person_was_told_of_come_and_one_of_before_waits() {
+    let shore = Shore::new();
+    shore.leaves("Before.txt", "Before\n");
+    assert_eq!(shore.acts_in(), [Act::Bring]);
+
+    shore.only(&["md"]);
+    shore.leaves("One.MD", "# One\n");
+    shore.leaves("deep/Two.txt", "Two\n");
+    shore.leaves("Before.txt", "After\n");
+    let told = shore.goes_in();
+    assert_eq!(whys(&told), [Why::Unagreed]);
+    assert_eq!(acts(told), [Act::Bring]);
+    assert_eq!(shore.bodies(), ["Before\n", "# One\n"]);
+
+    shore.only(&[]);
+    assert!(shore.goes_in().born);
+    assert_eq!(shore.bodies(), ["After\n", "# One\n", "Two\n"]);
+}
+
+#[test]
+fn files_that_do_not_come_take_no_room_of_those_that_do() {
+    let shore = Shore::new();
+    shore.only(&["md"]);
+    for n in 0..=MOST_FILES {
+        std::fs::write(shore.out.join(format!("{n:05}.txt")), "").unwrap();
+    }
+    shore.leaves("One.md", "# One\n");
+    let told = shore.goes_in();
+    assert_eq!(whys(&told), []);
+    assert_eq!(acts(told), [Act::Bring]);
 }
 
 #[test]

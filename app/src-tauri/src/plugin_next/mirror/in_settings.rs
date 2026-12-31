@@ -69,6 +69,8 @@ pub struct KeptPlace {
 pub struct Chosen {
     pub title: String,
     pub at: String,
+    /// Of the files that come from it, when it is not of all.
+    pub endings: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -167,6 +169,10 @@ fn places(union: &Union, given: &Places) -> Vec<KeptPlace> {
             chosen: given.get(place).map(|one| Chosen {
                 title: one.title.clone(),
                 at: shown(&one.at),
+                endings: match union.ways.back {
+                    true => one.endings.clone(),
+                    false => Vec::new(),
+                },
             }),
         })
         .collect()

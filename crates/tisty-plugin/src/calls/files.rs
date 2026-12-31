@@ -235,7 +235,7 @@ pub struct PlacesAsk {
     /// Whether to look for what it suggests in each Linux distribution of this computer too. It needs platform.wsl.
     #[serde(default)]
     pub distros: Maybe<bool>,
-    /// The endings of the files it takes, without the dot. Left out, any.
+    /// The endings of the files it takes, without the dot. Left out, any. For files, the picker shows those first. For a folder to bring from, the person is told them and no mirror brings any other from there: their last yes counts, and a folder already given for any stays so.
     #[serde(default)]
     pub endings: Maybe<Few<Text<LONGEST_ENDING>, MOST_ENDINGS>>,
     /// A place the plugin already has, to do more there or to say where it goes on this computer.

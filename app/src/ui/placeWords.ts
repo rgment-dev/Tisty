@@ -1,5 +1,6 @@
-import { t } from "../locales";
+import { fill, t } from "../locales";
 import type { PlaceKind, PlaceState, PlaceUse } from "../plugins/next/types";
+import { plainToSee } from "./unseen";
 
 const IN_A_FOLDER = {
   read: "pluginPlacesReadFolder",
@@ -19,6 +20,12 @@ const IN_FILES = {
 
 export const placeUseSaid = (use: PlaceUse, kind: PlaceKind): string =>
   t((kind === "folder" ? IN_A_FOLDER : IN_FILES)[use]);
+
+/** Which files come from a folder, or nothing when all do. */
+export const placeEndingsSaid = (endings: readonly string[]): string | null =>
+  endings.length === 0
+    ? null
+    : fill("pluginPlacesEndings", endings.map((one) => plainToSee(`.${one}`)).join(", "));
 
 const GIVEN = {
   read: "pluginPlacedRead",

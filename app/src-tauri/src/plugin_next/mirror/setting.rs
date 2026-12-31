@@ -174,6 +174,8 @@ pub struct ShownPlace {
     pub title: String,
     pub at: String,
     pub to: Vec<ShownTarget>,
+    /// Of the files that come from it, when it is not of all.
+    pub endings: Vec<String>,
     /// Whether the person had not said yes to it in this mirror.
     pub fresh: bool,
 }
@@ -671,6 +673,10 @@ fn places(
             title,
             at: shown(&root),
             to: targets(union, &one.place),
+            endings: match union.ways.back {
+                true => ground.endings(&whose(record), &one.place),
+                false => Vec::new(),
+            },
             fresh: was.is_some_and(|was| !known(was)),
         })
     })
@@ -793,7 +799,8 @@ pub fn changes(
     let mut put =
         |spot: (&str, &Path, Option<&Piece>), (place, came): (&str, bool), does, there| {
             let (doc, at, part) = spot;
-            let does = match ground.reads(&by, place) {
+            let reads = ground.reads(&by, place, at);
+            let does = match reads {
                 true => does,
                 false => Some(MirrorDoes::Wait),
             };
@@ -802,7 +809,7 @@ pub fn changes(
             let of = thing(&looked.state, record, doc);
             let of = of.map(Some).or_else(|| came.then_some(None));
             let unkept = there && book.row(Spot::of(at, part, doc)).is_none();
-            let hushed = unkept && ground.reads(&by, place) && !ground.reads_all(&by, place);
+            let hushed = unkept && reads && !ground.reads_all(&by, place);
             if let Some(((does, of), to)) =
                 does.zip(of)
                     .zip(to(record, place, root.as_deref(), Some(at)))
@@ -845,7 +852,7 @@ pub fn changes(
     for one in left {
         let from = book.row(one.spot()).and_then(|row| unsigned(&row.from));
         if let Some((_, _, place)) = from.filter(|(of, key, place)| {
-            mine.contains_key(&mirror_of(of, key)) && ground.reads(of, place)
+            mine.contains_key(&mirror_of(of, key)) && ground.reads(of, place, &one.at)
         }) {
             let spot = (one.doc.as_str(), one.at.as_path(), one.part.as_ref());
             put(spot, (place, false), does(one), false);

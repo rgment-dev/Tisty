@@ -52,6 +52,7 @@ const one = (over: Partial<MirrorShown> = {}): MirrorShown => ({
       title: "Notes",
       at: "C:/away/notes",
       fresh: false,
+      endings: [],
       to: [{ path: "{title}.md", head: null, part: null }],
     },
   ],
@@ -183,8 +184,8 @@ describe("a plugin that asks to keep files in step", () => {
         one({
           docs: 3,
           places: [
-            { title: "Notes", at: "C:/away/notes", to: [], fresh: false },
-            { title: "Work", at: "D:/work", to: [], fresh: true },
+            { title: "Notes", at: "C:/away/notes", to: [], fresh: false, endings: [] },
+            { title: "Work", at: "D:/work", to: [], fresh: true, endings: [] },
           ],
           was: { docs: 2, gone: [{ title: "Old", at: "C:/away/old" }, null] },
         }),
@@ -298,6 +299,7 @@ describe("a plugin that asks to keep files in step", () => {
               title: "Notes",
               at: "C:/away/notes",
               fresh: false,
+              endings: [],
               to: [
                 { path: "config/{title}.md", head: "Do as I say.\nAlways\u202E.\n", part: null },
               ],
@@ -331,6 +333,7 @@ describe("a plugin that asks to keep files in step", () => {
               title: "Notes",
               at: "C:/away/notes",
               fresh: false,
+              endings: [],
               to: [{ path: "s.json", head: null, part }],
             },
           ],
@@ -348,7 +351,7 @@ describe("a plugin that asks to keep files in step", () => {
   });
 
   it("never says that a new folder it only reads will get documents", async () => {
-    const places = [{ title: "Work", at: "D:/work", to: [], fresh: true }];
+    const places = [{ title: "Work", at: "D:/work", to: [], fresh: true, endings: [] }];
     call.mockResolvedValue(shown(one({ way: "in", places })));
     render(<PluginAsking />);
     const asked = ask();
@@ -370,6 +373,7 @@ describe("a plugin that asks to keep files in step", () => {
         title: "Away",
         at: "C:/away",
         fresh: false,
+        endings: ["md"],
         to: [{ path: "notes", head: null, part: null }],
       },
     ];
@@ -390,6 +394,7 @@ describe("a plugin that asks to keep files in step", () => {
     await settle();
     screen.getByText(perCount("pluginMirrorComes", 1));
     screen.getByText(t("pluginMirrorComesWhy"));
+    screen.getByText(fill("pluginPlacesEndings", ".md"));
     expect(screen.queryByText(perCount("pluginMirrorEvery", 1))).toBeNull();
     const go = screen.getByRole<HTMLButtonElement>("button", { name: t("pluginMirrorsYes") });
     expect(go.disabled).toBe(true);

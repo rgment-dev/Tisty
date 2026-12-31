@@ -6,6 +6,7 @@ import { Answers, type Asking, Trouble, useAnswer } from "./AskingParts";
 import Modal from "./Modal";
 import { MIRROR_WAYS, mirrorLimits, namesEach, ownSaid, partSaid, titled } from "./mirrorWords";
 import PathSaid from "./PathSaid";
+import { placeEndingsSaid } from "./placeWords";
 import { plainToSee } from "./unseen";
 
 const DOES = {
@@ -65,12 +66,14 @@ function Head({ said }: { said: string }) {
 
 function Place({ one, mirror }: { one: MirrorPlace; mirror: MirrorShown }) {
   const every = !namesEach(mirror.of);
+  const endings = placeEndingsSaid(one.endings);
   return (
     <li className="py-1">
       <span className="font-semibold">{plainToSee(one.title)}</span>
       <span className="block text-[11.5px] text-soft">
         <PathSaid at={one.at} />
       </span>
+      {endings && <span className="block text-[11.5px] text-soft">{endings}</span>}
       {one.fresh && (
         <span className="block text-[11.5px] text-hue-amber">
           {mirror.way === "in"

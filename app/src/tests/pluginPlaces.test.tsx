@@ -62,6 +62,7 @@ const shown = (over: Partial<PlacesShown> = {}): PlacesShown => ({
   sheet: "sheet-1",
   kind: "folder",
   uses: ["read"],
+  endings: [],
   once: false,
   again: null,
   offers: [offer("notes"), offer("later", { there: false })],
@@ -105,6 +106,18 @@ afterEach(() => {
 });
 
 describe("a plugin that asks for a place", () => {
+  it("says which files come from a folder, and nothing of it when all do", async () => {
+    render(<PluginAsking />);
+    call.mockResolvedValue(shown({ uses: ["read", "in"], endings: ["md", "txt"] }));
+    const asked = ask();
+    const brings = await screen.findByText(new RegExp(t("pluginPlacesInFolder")));
+    expect(brings.textContent).toContain(fill("pluginPlacesEndings", ".md, .txt"));
+    expect(screen.getByText(t("pluginPlacesReadFolder")).textContent).not.toContain(".md");
+    await settle();
+    await user.click(screen.getByRole("button", { name: t("pluginTargetsNo") }));
+    await asked;
+  });
+
   it("gets only what the person marked, and never where it is", async () => {
     render(<PluginAsking />);
     const asked = ask();
@@ -283,7 +296,12 @@ describe("a plugin that asks for a place", () => {
 });
 
 describe("the places of a plugin in Settings", () => {
-  const stands = (state: PlaceState) => ({ uses: ["read"] as PlaceUse[], state, distro: null });
+  const stands = (state: PlaceState) => ({
+    uses: ["read"] as PlaceUse[],
+    endings: [],
+    state,
+    distro: null,
+  });
 
   it("says so when they cannot be read, and not that there are none", async () => {
     vi.mocked(pluginPlaced).mockRejectedValue(new Error("torn"));

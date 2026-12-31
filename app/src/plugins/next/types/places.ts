@@ -11,7 +11,11 @@ export interface PlacesAskArgs {
    * platform.wsl.
    */
   readonly distros?: boolean;
-  /** The endings of the files it takes, without the dot. Left out, any. */
+  /**
+   * The endings of the files it takes, without the dot. Left out, any. For files, the picker shows
+   * those first. For a folder to bring from, the person is told them and no mirror brings any other
+   * from there: their last yes counts, and a folder already given for any stays so.
+   */
   readonly endings?: readonly string[];
   /**
    * Whether it is for this time alone: it is forgotten when the page closes. Left out, it is for

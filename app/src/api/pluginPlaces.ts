@@ -16,6 +16,8 @@ export interface PlacesShown {
   readonly sheet: string;
   readonly kind: PlaceKind;
   readonly uses: readonly PlaceUse[];
+  /** Of the files that come from a folder, without the dot. Empty when all do. */
+  readonly endings: readonly string[];
   readonly once: boolean;
   /** The place it asks anew about. */
   readonly again: { readonly title: string; readonly at: string } | null;
@@ -35,6 +37,7 @@ export interface PlaceSeen {
   readonly title: string;
   readonly at: string;
   readonly uses: readonly PlaceUse[];
+  readonly endings: readonly string[];
   readonly state: PlaceState;
   readonly distro: string | null;
 }

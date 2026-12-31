@@ -13,7 +13,7 @@ use tisty_core::model::{FolderId, Kept};
 use tisty_plugin::bridge::{holds, unlocks};
 use tisty_plugin::calls::files::{PlaceKind, PlaceState, PlaceUse};
 use tisty_plugin::closed::{self, Shut};
-use tisty_plugin::placed::Placed;
+use tisty_plugin::placed::{Placed, ends_in};
 use tisty_plugin::record::Installed;
 
 use super::found::Found;
@@ -32,6 +32,8 @@ struct Lent {
     uses: Vec<PlaceUse>,
     /// In Linux no file ends its lines as Windows does.
     plain: bool,
+    /// Those of the files that come from it. With none, any does.
+    endings: Vec<String>,
 }
 
 /// Each place some mirror names, looked at once and before anything else: one may be on a slow disk, or in a Linux
@@ -194,13 +196,24 @@ impl<'a> Ground<'a> {
         Some((lent.title.clone(), lent.root.clone()))
     }
 
+    /// Those of the files that come from a place. With none, any does.
+    pub fn endings(&self, by: &Whose, place: &str) -> Vec<String> {
+        let lent = self.lent(by, place);
+        lent.map_or_else(|_| Vec::new(), |lent| lent.endings.clone())
+    }
+
+    /// Whether the person said that such a file comes from there.
+    pub fn brings(&self, by: &Whose, place: &str, at: &Path) -> bool {
+        self.lent(by, place).is_ok_and(|lent| brought(lent, at))
+    }
+
     /// Whether the plugin may know what a file there says, and so anything that depends on it.
-    pub fn reads(&self, by: &Whose, place: &str) -> bool {
+    pub fn reads(&self, by: &Whose, place: &str, at: &Path) -> bool {
         let Some((record, lent)) = self.record(by).zip(self.lent(by, place).ok()) else {
             return false;
         };
         let may = |permission, one| holds(record, permission) && lent.uses.contains(&one);
-        may("mirror.in", PlaceUse::In) || may("files.read", PlaceUse::Read)
+        brought(lent, at) && (may("mirror.in", PlaceUse::In) || may("files.read", PlaceUse::Read))
     }
 
     /// Whether it may know of the files there that no mirror keeps.
@@ -222,10 +235,13 @@ impl<'a> Ground<'a> {
         if self.barred(at) {
             return Err(Why::Barred);
         }
+        let lent = self.lent(by, place)?;
+        if ways.back && !brought(lent, at) {
+            return Err(Why::Unagreed);
+        }
         if !ways.out {
             return Ok(());
         }
-        let lent = self.lent(by, place)?;
         let (permission, takes) = match self.taken(by, place, at) {
             Some(PlaceUse::Runnable) => (RUNNABLE, PlaceUse::Runnable),
             Some(_) => (OBEYED, PlaceUse::Obeyed),
@@ -273,6 +289,11 @@ pub fn runs(at: &Path) -> bool {
     closed::path(at, false) == Some(Shut::Runs)
 }
 
+fn brought(lent: &Lent, at: &Path) -> bool {
+    let name = at.file_name().unwrap_or_default().to_string_lossy();
+    ends_in(&lent.endings, &name)
+}
+
 fn lent(on: &Computer<'_>, private: &Path, id: &str, place: &str) -> Result<Lent, Why> {
     let all = crate::plugin_placed::read(private, id).map_err(|_| Why::Failed)?;
     let one: &Placed = all.get(place).ok_or(Why::Unchosen)?;
@@ -296,6 +317,7 @@ fn lent(on: &Computer<'_>, private: &Path, id: &str, place: &str) -> Result<Lent
             root: PathBuf::from(standing::shown(&real)),
             uses: one.uses.clone(),
             plain: one.distro.is_some(),
+            endings: one.endings.clone(),
         }),
         (None, None) => Err(Why::Failed),
     }

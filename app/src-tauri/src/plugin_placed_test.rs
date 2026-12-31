@@ -171,6 +171,50 @@ fn a_yes_is_not_asked_again_until_more_is_wanted_there() {
 }
 
 #[test]
+fn a_folder_to_bring_from_keeps_the_endings_the_person_was_told_and_asks_again_for_more() {
+    let mut lab = Lab::new();
+    lab.folder("notes");
+    let who = holding(&["files.read", "mirror.in"]);
+    let ask = |uses: &[&str], endings: &[&str]| {
+        let mut args = notes(uses);
+        args["endings"] = json!(endings);
+        args
+    };
+
+    let (sheet, shown) = lab.ask(&who, ask(&["in"], &[".MD", "txt"])).unwrap();
+    assert_eq!(shown.endings, ["md", "txt"]);
+    assert_eq!(lab.say_yes(sheet)[0].endings, ["md", "txt"]);
+    for (endings, given) in [
+        (&["md"] as &[&str], true),
+        (&["md", "txt"], true),
+        (&["md", "json"], false),
+        (&[], false),
+    ] {
+        let (_, shown) = lab.ask(&who, ask(&["in"], endings)).unwrap();
+        assert_eq!(shown.whole, given, "{endings:?}");
+    }
+
+    let (sheet, shown) = lab.ask(&who, ask(&["read"], &["json"])).unwrap();
+    assert_eq!(
+        shown.endings, [""; 0],
+        "of what it reads nothing is promised"
+    );
+    assert_eq!(lab.say_yes(sheet)[0].endings, ["md", "txt"]);
+    let odd = lab.ask(&who, ask(&["in"], &["."]));
+    assert_eq!(odd.unwrap_err(), Refused::Invalid);
+}
+
+#[test]
+fn the_endings_of_files_to_pick_stay_as_the_plugin_wrote_them() {
+    let lab = Lab::new();
+    let who = holding(&["files.read"]);
+    let args = json!({ "kind": "files", "uses": ["read"], "endings": [".JPG", "jpg", "*"] });
+    let (sheet, shown) = lab.ask(&who, args).unwrap();
+    assert_eq!(sheet.endings, ["JPG", "jpg", "*"]);
+    assert_eq!(shown.endings, [""; 0]);
+}
+
+#[test]
 fn the_same_name_with_another_folder_is_asked_about_and_gives_nothing_by_itself() {
     let mut lab = Lab::new();
     let old = lab.folder("notes");
@@ -457,6 +501,7 @@ fn a_yes_that_comes_after_its_page_went_is_kept_for_no_other_page() {
             real: at.clone(),
             suggested: None,
             distro: None,
+            endings: Vec::new(),
         }]
     };
     let had = || placing.for_once("a", "main").iter().count();
@@ -585,6 +630,7 @@ fn only_what_was_given_to_be_read_is_read_and_with_the_permission_for_it() {
         real: at.clone(),
         suggested: None,
         distro: None,
+        endings: Vec::new(),
     };
     lab.kept
         .keep(one("folder", PlaceKind::Folder, &[PlaceUse::Read]));

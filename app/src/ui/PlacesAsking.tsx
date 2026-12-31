@@ -7,7 +7,7 @@ import { type Asking, Trouble, useAnswer } from "./AskingParts";
 import Modal from "./Modal";
 import PathSaid from "./PathSaid";
 import PlaceSaid from "./PlaceSaid";
-import { placeUseSaid } from "./placeWords";
+import { placeEndingsSaid, placeUseSaid } from "./placeWords";
 import { mild, strong } from "./Rows";
 import { plainToSee } from "./unseen";
 
@@ -55,6 +55,7 @@ export default function PlacesAsking({ asked, question }: Asking<PlacesAsked>) {
   const [unfit, setUnfit] = useState<string>();
   const folder = shown.kind === "folder";
   const alone = shown.again !== null;
+  const endings = placeEndingsSaid(shown.endings);
   const offers = [...picked, ...shown.offers];
   // Its name is up in the title: where it is goes there too, but for when it is told right below.
   const named = shown.offers.some((one) => one.at === shown.again?.at) ? null : shown.again;
@@ -109,7 +110,10 @@ export default function PlacesAsking({ asked, question }: Asking<PlacesAsked>) {
       )}
       <ul className="text-[12.5px] leading-relaxed text-ink">
         {shown.uses.map((one) => (
-          <li key={one}>{placeUseSaid(one, shown.kind)}</li>
+          <li key={one}>
+            {placeUseSaid(one, shown.kind)}
+            {one === "in" && endings && ` ${endings}`}
+          </li>
         ))}
       </ul>
       {offers.length > 0 && (
