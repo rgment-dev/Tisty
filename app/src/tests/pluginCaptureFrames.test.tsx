@@ -51,7 +51,8 @@ import { pluginCaptured, pluginFailed, pluginsOpen } from "../api/plugins";
 import { CALL_TIMEOUT_MS } from "../plugins/kept/bridge";
 import { setOpen } from "../plugins/kept/opened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import { IDLE_MS, inTheBack, OPENING_MS } from "../plugins/onDemand";
+import { OPENING_MS } from "../plugins/kept/waits";
+import { IDLE_MS, inTheBack } from "../plugins/onDemand";
 import PluginHost from "../plugins/PluginHost";
 
 const note = { id: "note", title: "Note", icon: "pencil", hint: "Say it", to: "the notebook" };

@@ -54,7 +54,8 @@ vi.mock("../plugins/frame", async (original) => {
 });
 
 import { setOpen } from "../plugins/kept/opened";
-import { IDLE_MS, wake } from "../plugins/onDemand";
+import { wake } from "../plugins/kept/waking";
+import { IDLE_MS } from "../plugins/onDemand";
 import PluginHost from "../plugins/PluginHost";
 import { writing } from "../plugins/writing";
 

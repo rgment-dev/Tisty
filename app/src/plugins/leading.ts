@@ -1,5 +1,5 @@
 import { addressed, docAimed, ours, TASK } from "../markdown";
-import type { Thing } from "./opening";
+import type { Thing } from "./kept/things";
 
 export type Led = Thing | { readonly kind: "web"; readonly href: string };
 

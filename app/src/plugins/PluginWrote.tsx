@@ -6,7 +6,7 @@ import { CornerNote, noteTitle, noteWhy } from "../ui/CornerStack";
 import { canOf } from "./kept/keeping";
 import { dismissLacking, keepsLacking, type Lacking, useLacking } from "./kept/lacking";
 import { useHosted } from "./kept/opened";
-import type { Found, Thing } from "./opening";
+import type { Found, Thing } from "./kept/things";
 import { requests } from "./permissions";
 import { letUnlandedGo, type Unlanded, useUnlanded } from "./unlanded";
 import { dismissed, useWrote, type Wrote } from "./wrote";

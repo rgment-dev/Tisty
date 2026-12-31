@@ -54,7 +54,7 @@ import { t } from "../locales";
 import { CALL_TIMEOUT_MS } from "../plugins/kept/bridge";
 import { setOpen } from "../plugins/kept/opened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import { OPENING_MS } from "../plugins/onDemand";
+import { OPENING_MS } from "../plugins/kept/waits";
 import PluginHost from "../plugins/PluginHost";
 import PluginAlarms from "../ui/PluginAlarms";
 

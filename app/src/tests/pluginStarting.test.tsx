@@ -45,10 +45,11 @@ vi.mock("../plugins/frame", async (original) => ({
   }),
 }));
 
-import type { PluginFrame } from "../plugins/frame";
+import type { PluginFrame } from "../plugins/kept/frame";
 import { setOpen, useHosted } from "../plugins/kept/opened";
+import { STARTS_WITHIN_MS } from "../plugins/kept/waits";
 import PluginHost from "../plugins/PluginHost";
-import { QUIET_FOR_MS, STARTS_WITHIN_MS, started } from "../plugins/starting";
+import { QUIET_FOR_MS, started } from "../plugins/starting";
 import { seeWent, tellWent, WENT_WITHIN_MS, wentNow } from "../plugins/went";
 
 const last = () => ipc.calls[ipc.calls.length - 1];

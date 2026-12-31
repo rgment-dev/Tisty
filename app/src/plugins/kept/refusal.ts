@@ -50,3 +50,7 @@ export function refusalOf(error: unknown): BridgeRefusal {
 export function refused(error: unknown): never {
   throw refusalOf(error);
 }
+
+export const codeOf = (why: unknown) => (why as { code?: unknown } | null)?.code;
+
+export const wasStopped = (why: unknown): boolean => codeOf(why) === "stopped";

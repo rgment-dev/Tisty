@@ -16,9 +16,11 @@ import { theHall } from "./hearing";
 import { holdsClicks } from "./heldClick";
 import { isTistys, ownPlace } from "./homes";
 import type { Bridge, Wiring } from "./kept/bridge";
+import type { PluginFrame } from "./kept/frame";
 import { follows, GESTURE, onChange, tellsLacking } from "./kept/lacking";
 import { HOLD_METHOD, writes } from "./kept/methodPermissions";
 import { openPlugins } from "./kept/opened";
+import { wasStopped } from "./kept/refusal";
 import { API_VERSION } from "./kept/served";
 import type { Hello as NextHello } from "./kept/types";
 import { hearsKeys } from "./keyed";
@@ -35,7 +37,7 @@ import {
   SETTINGS_PERMISSION,
   SETTINGS_TIMEOUT_MS,
 } from "./settingsTold";
-import { landed, unlanded, wasStopped } from "./unlanded";
+import { landed, unlanded } from "./unlanded";
 import { fullOf, writing } from "./writing";
 
 const originAt = (place?: string) => platform.abilities.schemeOrigin("tisty-plugin", place);
@@ -45,14 +47,6 @@ const ID = /^[a-z](?:[a-z0-9]|-(?!-))*[a-z0-9]$/;
 export const CHANGED_METHOD = "permissions.changed";
 const CHANGED_TIMEOUT_MS = 2_000;
 const SEGMENT = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
-
-export interface PluginFrame {
-  readonly frame: HTMLIFrameElement;
-  readonly bridge: Bridge;
-  // Whether its page finished loading.
-  readonly loaded: boolean;
-  stop(): void;
-}
 
 export function pluginAddress(id: string, entry = "index.html") {
   if (id.length < 3 || id.length > 40 || !ID.test(id)) throw new Error(`not a plugin id: ${id}`);

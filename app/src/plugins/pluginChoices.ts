@@ -10,7 +10,7 @@ import { barOf, commandsOf, offered } from "./kept/offered";
 import { openPlugins, runCommand } from "./kept/opened";
 import { notDone } from "./kept/saying";
 import { soon } from "./kept/soon";
-import { wake } from "./onDemand";
+import { wake } from "./kept/waking";
 import { rowOf } from "./rows";
 import { holderOf } from "./sheets";
 

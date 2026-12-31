@@ -1,5 +1,6 @@
 import { pluginStoppedByTisty } from "../api/plugins";
 import { stored, useStored } from "../stored";
+import { codeOf, wasStopped } from "./kept/refusal";
 import { holdsWordsOf } from "./writing";
 
 /** What a page asked to write and Tisty could not, with that page gone: nobody else is left to tell the person. */
@@ -66,10 +67,6 @@ const replaced = (
 };
 
 const argsOf = (args: unknown) => (args ?? {}) as Record<string, unknown>;
-
-const codeOf = (why: unknown) => (why as { code?: unknown } | null)?.code;
-
-export const wasStopped = (why: unknown): boolean => codeOf(why) === "stopped";
 
 const asking = new Map<string, Promise<boolean>>();
 

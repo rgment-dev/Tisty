@@ -40,7 +40,9 @@ vi.mock("../plugins/frame", async (original) => {
 
 import { pluginItemsForget } from "../api/plugins";
 import { runCommand, setOpen } from "../plugins/kept/opened";
-import { IDLE_MS, OPENING_MS, opensFirst, sleeps, wake, wakeCommands } from "../plugins/onDemand";
+import { OPENING_MS } from "../plugins/kept/waits";
+import { wake, wakeCommands } from "../plugins/kept/waking";
+import { IDLE_MS, opensFirst, sleeps } from "../plugins/onDemand";
 import PluginHost from "../plugins/PluginHost";
 import { withBars } from "../plugins/pluginChoices";
 

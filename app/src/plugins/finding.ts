@@ -4,7 +4,7 @@ import { taskAddress, taskOf } from "../api/tasks";
 import { type Desk, seeing } from "../desk";
 import { askHistory } from "../historyAsked";
 import { saidPlainly } from "../refusal";
-import type { Found, Thing } from "./opening";
+import type { Found, Thing } from "./kept/things";
 
 type Hands = Pick<Desk, "openDoc" | "setChosen" | "opening" | "setError" | "choose">;
 
