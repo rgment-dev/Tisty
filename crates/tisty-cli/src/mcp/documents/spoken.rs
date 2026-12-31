@@ -1,36 +1,9 @@
 use serde_json::Value;
-use tisty_core::Paths;
-
-use super::super::Refused;
 use tisty_core::api::documents::arriving;
 use tisty_core::api::documents::docs;
 
-/// Markdown from anywhere is taken: it is turned into the Tisty language first, what it names
-/// exactly is linked, and what that changed rides back on the answer so the person can hear it.
-pub(in crate::mcp) fn spoken(
-    paths: &Paths,
-    tool: &str,
-    args: &Value,
-    field: &str,
-    write: impl FnOnce(&Value) -> Result<Value, Refused>,
-) -> Result<Value, Refused> {
-    let mut sent = args.clone();
-    let mut changed = Vec::new();
-    let mut strays = Vec::new();
-    unknown_icons(&sent, field, &mut strays);
-    turned(&mut sent, field, &mut changed);
-    let referenced = super::super::referencing::link_all(paths, tool, &mut sent, field);
-    let before = super::super::both_ways::before(paths, tool, &sent, field);
-    let answer = write(&sent)?;
-    let backs = before.map_or_else(Vec::new, |one| {
-        super::super::both_ways::after(paths, tool, &answer, one)
-    });
-    let answer = heard(answer, &changed);
-    Ok(referenced.owing(backs).told(near_named(answer, &strays)))
-}
-
 // An icon name Tisty does not draw is written as the word alone; the answer names the nearest.
-fn unknown_icons(value: &Value, field: &str, found: &mut Vec<String>) {
+pub(in crate::mcp) fn unknown_icons(value: &Value, field: &str, found: &mut Vec<String>) {
     if let Some(said) = value.get(field).and_then(Value::as_str) {
         for name in docs::unknown_icons(said) {
             if !found.contains(&name) {
@@ -45,7 +18,7 @@ fn unknown_icons(value: &Value, field: &str, found: &mut Vec<String>) {
     }
 }
 
-fn near_named(mut reply: Value, strays: &[String]) -> Value {
+pub(in crate::mcp) fn near_named(mut reply: Value, strays: &[String]) -> Value {
     use tisty_core::model::icon;
     if strays.is_empty() {
         return reply;
@@ -105,7 +78,7 @@ pub(in crate::mcp) fn said_in_tisty(said: &str, changed: &mut Vec<&'static str>)
 // A task proposed with its parts, or several at once, carries the same field one level down.
 const NESTED: [&str; 2] = ["tasks", "parts"];
 
-fn turned(value: &mut Value, field: &str, changed: &mut Vec<&'static str>) {
+pub(in crate::mcp) fn turned(value: &mut Value, field: &str, changed: &mut Vec<&'static str>) {
     if let Some(said) = value.get(field).and_then(Value::as_str) {
         value[field] = Value::String(said_in_tisty(said, changed));
     }

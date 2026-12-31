@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 use tisty_core::model::{Task, TaskId};
-use tisty_core::{Paths, Pen, State};
+use tisty_core::{Paths, Pen, State, Store};
 
 use super::drafted::{Drafted, WHOSE, drafted, mothers_list, whose};
 use super::let_go::{LET_GO, out_of_sight_again};
@@ -8,11 +8,13 @@ use super::planning::steps_fit;
 use super::said_done::{SAID_DONE_WAY_OUT, marked_as, said_done_way_out};
 use crate::mcp::asked::{Takes, strings, text};
 use crate::mcp::jsonrpc::told;
+use crate::mcp::kept::filed_ideas::Filed;
 use crate::mcp::tasks::reference_items::Items;
 use crate::mcp::tasks::{dropped, filed_said, referred, wholes};
-use crate::mcp::{
-    Refused, already, hitch, how_it_ended, ideas, linked_task, opened, placing, when,
-};
+use crate::mcp::{Refused, already, hitch, how_it_ended, linked_task, opened, placing, when};
+
+/// Takes the idea a source names off its sheet, now that it is a task.
+pub(in crate::mcp) type IdeaTaken = fn(&Paths, &State, &mut Store, &str) -> Option<Filed>;
 
 fn told_of(title: &str, id: &str, landed: Option<&str>) -> serde_json::Map<String, Value> {
     let mut kept = serde_json::Map::new();
@@ -31,6 +33,7 @@ pub(in crate::mcp) fn proposed(
     paths: &Paths,
     taken: Option<&Takes>,
     args: &Value,
+    idea_taken: IdeaTaken,
 ) -> Result<Value, Refused> {
     let Some(title) = text(args, "title") else {
         return Err(Refused::Tool("a task needs a `title`.".into()));
@@ -183,13 +186,13 @@ pub(in crate::mcp) fn proposed(
     };
     let from_idea = source
         .as_deref()
-        .and_then(|one| ideas::made_a_task(paths, &state, &mut store, one));
-    let parts_from_ideas: Vec<(String, ideas::Filed)> = part_sources
+        .and_then(|one| idea_taken(paths, &state, &mut store, one));
+    let parts_from_ideas: Vec<(String, Filed)> = part_sources
         .iter()
         .filter_map(|(part, source)| {
             let fresh = opened(paths).ok().map(|(now, _)| now);
             let now = fresh.as_ref().unwrap_or(&state);
-            ideas::made_a_task(paths, now, &mut store, source).map(|one| (part.clone(), one))
+            idea_taken(paths, now, &mut store, source).map(|one| (part.clone(), one))
         })
         .collect();
     let landed = text(args, "list").or_else(|| {

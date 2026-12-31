@@ -1,10 +1,11 @@
 use serde_json::{Value, json};
 use tisty_core::Paths;
 
+use super::joined::guarding;
 use super::{lenient, masking, secrets_out, surface};
 use crate::mcp::{
-    Refused, Takes, as_path, brain, catalogue, guards, hitching, mistaken, only_what_it_takes,
-    opened, papers, short_and_plain, text, what_it_takes, without_nulls,
+    Refused, Takes, as_path, brain, catalogue, hitching, mistaken, only_what_it_takes, opened,
+    papers, short_and_plain, text, what_it_takes, without_nulls,
 };
 
 pub(super) fn vetted(
@@ -83,7 +84,7 @@ pub(in crate::mcp) fn written_or_read(
     args: Value,
     taken: Option<&Takes>,
 ) -> Result<Value, Refused> {
-    if let Some(said) = guards::ruled(paths, name, &args)? {
+    if let Some(said) = guarding::ruled(paths, name, &args)? {
         return Ok(said);
     }
     match papers::task_pages::page_written(name, &args) {

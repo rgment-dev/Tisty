@@ -7,7 +7,6 @@ use tisty_core::Paths;
 use super::super::super::asked::text;
 use super::super::super::jsonrpc::told;
 use super::super::super::mistaken::no_document_called;
-use super::super::super::spoken::spoken;
 use super::super::super::{
     Refused, UNSETTLED, by_how_much, doc_named, for_the_person, grew, hitch, left_loose,
     link_for_the_person, loose_words, named_twice, nearest, opened, raw, retold, twice_words, when,
@@ -87,32 +86,7 @@ fn written_since(
     })
 }
 
-/// A passage inside a fence is code, and one inside the front matter is the document's own
-/// fields: `new` goes in as sent, never read as prose, so a `with_task:` id stays an id.
-pub(in crate::mcp) fn edit_doc(paths: &Paths, args: &Value) -> Result<Value, Refused> {
-    let body = text(args, "doc").and_then(|which| docs::read(&paths.docs(), &which).ok());
-    if body.is_some_and(|body| kept_as_sent(&body, args)) {
-        return edited(paths, args, None);
-    }
-    let old_as_kept = old_as_kept(paths, args);
-    spoken(paths, "doc_edit", args, "new", |args| {
-        edited(paths, args, Some(old_as_kept))
-    })
-}
-
-fn old_as_kept(paths: &Paths, args: &Value) -> Option<String> {
-    let old = raw(args, "old")?;
-    let mut changed = Vec::new();
-    let arrived = super::super::super::spoken::said_in_tisty(old, &mut changed);
-    let mut asked = json!({ "doc": args.get("doc"), "old": arrived });
-    super::super::super::referencing::link_all(paths, "doc_edit", &mut asked, "old");
-    asked["old"]
-        .as_str()
-        .map(tisty_core::speaking::turned)
-        .filter(|kept| kept != old)
-}
-
-fn kept_as_sent(body: &str, args: &Value) -> bool {
+pub(in crate::mcp) fn kept_as_sent(body: &str, args: &Value) -> bool {
     in_a_fence(body, args) || in_the_front(body, args)
 }
 
@@ -182,7 +156,7 @@ fn passage(body: &str, args: &Value) -> Option<(usize, usize)> {
     }
 }
 
-fn edited(
+pub(in crate::mcp) fn edited(
     paths: &Paths,
     args: &Value,
     spoken_old: Option<Option<String>>,

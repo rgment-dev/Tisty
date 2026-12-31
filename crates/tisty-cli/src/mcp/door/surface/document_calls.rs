@@ -4,17 +4,16 @@ use tisty_core::Paths;
 use super::super::super::asked::{body, strings, text};
 use super::super::super::attaching::attach;
 use super::super::super::gists::sum_up;
-use super::super::super::papers::editing::edit_doc;
 use super::super::super::papers::filing::{archive_doc, check_archive, file_doc, folder};
 use super::super::super::papers::flagging::flag_doc;
 use super::super::super::papers::importing::import_doc;
 use super::super::super::papers::paging::page_doc;
-use super::super::super::papers::reading::export_doc;
 use super::super::super::papers::tabling::edit_table;
 use super::super::super::papers::tongues::tongue_doc;
 use super::super::super::papers::writing::{append_doc, restore_doc, write_doc};
-use super::super::super::spoken::spoken;
 use super::super::super::{Refused, opened, refoldering, unflagging};
+use super::super::joined::exporting::export;
+use super::super::joined::linked_writing::{edit_doc, spoken};
 use super::arguments::{map_without, require_enum};
 use super::merge_answers;
 
@@ -310,7 +309,7 @@ pub(super) fn file_transfer(paths: &Paths, args: &Value) -> Result<Value, Refuse
             };
             let mut mapped = map_without(args, &["action", "path"]);
             mapped.insert("into".into(), path.clone());
-            export_doc(paths, &Value::Object(mapped))
+            export(paths, &Value::Object(mapped))
         }
         _ => unreachable!(),
     }
