@@ -2,7 +2,7 @@ use tauri::image::Image;
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tisty_plugin::bridge::holds;
 
-use crate::plugin_bridge::Approved;
+use crate::plugins::kept::approved::Approved;
 use crate::{Answer, Refusal};
 
 pub const PERMISSION: &str = "ui.copy";

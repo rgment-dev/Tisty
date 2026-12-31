@@ -6,7 +6,7 @@ use serde_json::Value;
 use tisty_core::api::syncing::linked as files;
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::agents::{AgentsSetHookEntry, HookEntryDo};
-use tisty_plugin::calls::{Fault, read};
+use tisty_plugin::calls::{Fault, json as said, read};
 use tisty_plugin::record::Installed;
 
 use super::hooks::{called, reached, refused, seen};
@@ -14,7 +14,7 @@ use super::named_places::hook_named;
 use super::tickets::Tickets;
 use super::write::Written;
 use crate::answers::hooks_original::{self, Original};
-use crate::plugin_bridge::{Refused, admitted, json as said};
+use crate::plugin_bridge::{Refused, admitted};
 use crate::wiring;
 use crate::wiring::places::Place;
 use crate::{Session, held};

@@ -16,8 +16,11 @@ use url::Url;
 use super::calls::Calls;
 use super::entries::reached;
 use super::words::Words;
-use super::{Approved, admitted, caught_up, doc_named, doc_reached, lacks, read_whole, why};
+use super::{admitted, caught_up, lacks, read_whole, why};
 use crate::plugin_sends::{Answered, Door, Heard, Leaves, Leaving, Link, To};
+use crate::plugins::door::reach::doc_reached;
+use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::found::doc_named;
 use crate::{Session, held, plugin_letting, plugin_sends, plugin_sites};
 
 const OPENS: &str = "ui.open";

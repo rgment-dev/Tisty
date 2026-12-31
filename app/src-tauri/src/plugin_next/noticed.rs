@@ -18,10 +18,10 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::targets::inside;
 
 use crate::platform::{Current, Distros};
-use crate::plugin_bridge::Approved;
 use crate::plugin_bridge::own_folders::OwnFolders;
 use crate::plugin_placed;
 use crate::plugin_placed::standing::{Here, on_this_computer};
+use crate::plugins::kept::approved::Approved;
 use crate::to_window::{PlacesTold, ToWindow};
 use crate::{Answer, Session, held};
 

@@ -18,8 +18,8 @@ use tisty_plugin::record::Installed;
 use super::super::filing;
 use super::needs;
 use crate::Answer;
-use crate::plugin_bridge::Approved;
 use crate::plugin_turns::{Turns, Unanswered};
+use crate::plugins::kept::approved::Approved;
 use crate::to_window::{ToShape, ToWindow};
 
 const TO: &str = "main";

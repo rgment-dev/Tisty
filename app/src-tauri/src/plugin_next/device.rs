@@ -7,13 +7,13 @@ use tauri::Manager;
 use tisty_core::api::documents::attach::{self, Via};
 use tisty_plugin::calls::device::{DeviceRecord, LONGEST_SECONDS, Recorded};
 use tisty_plugin::calls::things::{Outcome, Settled};
-use tisty_plugin::calls::{Fault, Refused, read};
+use tisty_plugin::calls::{Fault, Refused, json as said, read};
 
 use super::Asked;
 use crate::answers::attaching::Keeping;
 use crate::answers::pasting::{Part, Uploads, taken};
 use crate::answers::plugins::name_of;
-use crate::plugin_bridge::{caught_up, json as said};
+use crate::plugin_bridge::caught_up;
 use crate::recording::{self, Ended, Keeps, Kind, LARGEST, Taken};
 use crate::{Answer, Refusal, Session, held};
 

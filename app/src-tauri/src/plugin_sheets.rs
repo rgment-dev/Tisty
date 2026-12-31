@@ -26,9 +26,10 @@ use tisty_plugin::sheets::{Sheet, makes, may_show, owner_of};
 use tisty_plugin::stands::Stands;
 
 use crate::answers::brainstorming::made_anew;
-use crate::plugin_bridge::{Approved, doc_judged, doc_reached, doc_writable};
 use crate::plugin_open::Opened;
 use crate::plugin_went::plugins_run_here;
+use crate::plugins::door::reach::{doc_judged, doc_reached, doc_writable};
+use crate::plugins::kept::approved::Approved;
 use crate::{Answer, Refusal, Session, held};
 
 const READS: &str = "docs.read";

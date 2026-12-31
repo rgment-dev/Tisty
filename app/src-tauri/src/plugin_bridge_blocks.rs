@@ -4,11 +4,13 @@ use tisty_core::{Paths, State};
 use tisty_markdown::diagrams::{Seek, sought_in};
 use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::blocks::{BlockFound, DocsListBlocks, MOST_BLOCKS, MOST_CHARACTERS};
-use tisty_plugin::calls::{Fault, Partly, Text};
+use tisty_plugin::calls::docs::cut;
+use tisty_plugin::calls::{Fault, Partly, Text, json};
 use tisty_plugin::record::Installed;
 
-use super::{Body, DocCard, Refused, admitted, cut, doc_card, doc_reached, json, lacks};
+use super::{Body, DocCard, Refused, admitted, doc_card, lacks};
 use crate::diagramming::section_over;
+use crate::plugins::door::reach::doc_reached;
 
 const DRAWS: &str = "ui.blocks";
 

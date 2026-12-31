@@ -1,9 +1,9 @@
 use tisty_core::model::FlaggedIdea;
 use tisty_plugin::calls::Change as Put;
 use tisty_plugin::calls::docs::{EntryNow, NoteHue};
+use tisty_plugin::calls::json;
 
 use super::*;
-use crate::plugin_bridge::json;
 
 pub(in crate::plugin_docs) fn named(hue: NoteHue) -> Result<String, Fault> {
     let said = json(&hue)?.as_str().map(str::to_owned);

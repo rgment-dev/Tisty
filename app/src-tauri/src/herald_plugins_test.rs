@@ -12,8 +12,9 @@ use ulid::Ulid;
 
 use super::*;
 use crate::Session;
-use crate::plugin_bridge::{Approved, Fault, call_until};
+use crate::plugin_bridge::{Fault, call_until};
 use crate::plugin_events::{Hearing, news};
+use crate::plugins::kept::approved::Approved;
 use crate::to_window::Saved;
 
 struct Desk {

@@ -11,7 +11,8 @@ use tisty_plugin::permission::rule_of;
 use tisty_plugin::record::{Grant, Installed};
 
 use crate::answers::plugins::{key_of, record_of, recorded};
-use crate::plugin_bridge::{Approved, lacks};
+use crate::plugin_bridge::lacks;
+use crate::plugins::kept::approved::Approved;
 use crate::viewing::plugin_setup::{self, Changed};
 use crate::{Answer, Session, held};
 

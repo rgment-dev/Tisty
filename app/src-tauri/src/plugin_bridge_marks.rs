@@ -5,7 +5,9 @@ use tisty_plugin::record::Installed;
 
 use super::hand_named;
 #[cfg(tisty_flag = "plugin_api_next")]
-use super::{doc_named, doc_reached, task_reached};
+use crate::plugins::door::reach::{doc_reached, task_reached};
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::kept::found::doc_named;
 
 pub fn all(state: &State, record: &Installed, kept: &Kept) -> Vec<MarkedIdea> {
     let marked = |one: &FlaggedIdea| MarkedIdea {

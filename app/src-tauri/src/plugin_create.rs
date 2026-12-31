@@ -6,7 +6,8 @@ use tisty_plugin::bridge::holds;
 use tisty_plugin::record::Installed;
 use tisty_plugin::{approved, create, fences};
 
-use crate::plugin_bridge::{Approved, own_kinds};
+use crate::plugin_bridge::own_kinds;
+use crate::plugins::kept::approved::Approved;
 use crate::{Answer, Refusal, Session, held};
 
 const BLOCKS: &str = "ui.blocks";

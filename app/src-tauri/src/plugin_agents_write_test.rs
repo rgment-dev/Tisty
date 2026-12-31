@@ -1212,7 +1212,7 @@ impl Lab {
     fn turned_off_whole(&self) {
         crate::plugin_health::turned_off(
             &self.plugins(),
-            &crate::plugin_bridge::Approved::default(),
+            &crate::plugins::kept::approved::Approved::default(),
             None,
             &self.record.id,
         )
@@ -1314,7 +1314,7 @@ fn the_files_stay_as_they_are_once_the_one_chosen_is_turned_off_removed_or_not_l
     }
     let leaves: [Leaving; 3] = [
         ("off", |lab| {
-            let approved = crate::plugin_bridge::Approved::default();
+            let approved = crate::plugins::kept::approved::Approved::default();
             crate::plugin_health::turned_off(&lab.plugins(), &approved, None, "board").unwrap();
         }),
         ("removed", |lab| {

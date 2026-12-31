@@ -15,7 +15,7 @@ pub fn plugin_remove(
     app: tauri::AppHandle,
     window: tauri::WebviewWindow,
     session: tauri::State<'_, Mutex<Session>>,
-    approved: tauri::State<'_, crate::plugin_bridge::Approved>,
+    approved: tauri::State<'_, crate::plugins::kept::approved::Approved>,
 ) -> Answer<()> {
     plugin_setup::main_or_its_own(&window, &id)?;
     let paths = held(&session).paths.clone();

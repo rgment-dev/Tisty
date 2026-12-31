@@ -26,15 +26,16 @@ use tisty_plugin::calls::scripts::{
     ScriptSays, ScriptState, ScriptTimes, ScriptWhen, ScriptWhere, ScriptWritten,
 };
 use tisty_plugin::calls::things::{Outcome, Settled, Thing};
-use tisty_plugin::calls::{Fault, Listed, Maybe, Refused, read};
+use tisty_plugin::calls::{Fault, Listed, Maybe, Refused, json, read};
 use tisty_plugin::placed::{Placed, Places};
 use tisty_plugin::record::Installed;
 
 use super::{Asked, store};
+use crate::plugin_bridge::lacks;
 use crate::plugin_bridge::process::ends_a_line_unseen;
 use crate::plugin_bridge::proposed::plain_to_see;
-use crate::plugin_bridge::{Approved, json, lacks};
 use crate::plugin_placed::standing::{self, Here, on_this_computer};
+use crate::plugins::kept::approved::Approved;
 use crate::viewing::plugin_setup;
 use crate::{Answer, Refusal, Session, held, plugin_placed};
 

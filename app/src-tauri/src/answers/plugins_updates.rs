@@ -13,10 +13,10 @@ use super::{
     Card, Judged, Looked, Looking, Marked, UNBACKED, asked, card_of, community_on, copied,
     grants_of, narrowed, record_of, refused, spoken, taken_back, told, typed, warning,
 };
-use crate::plugin_bridge::Approved;
 use crate::plugin_bundled::{backs_at, opens};
 use crate::plugin_frame::Live;
 use crate::plugin_keys::Keyring;
+use crate::plugins::kept::approved::Approved;
 use crate::viewing::plugin_setup;
 use crate::{Answer, Refusal, Session, elsewhere, held, plugin_swap};
 

@@ -1259,7 +1259,8 @@ pub fn plugin_grant(
     }
     #[cfg(tisty_flag = "plugin_api_next")]
     let changed = record.clone();
-    app.state::<crate::plugin_bridge::Approved>().renew(record);
+    app.state::<crate::plugins::kept::approved::Approved>()
+        .renew(record);
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_next::live::moved(app, tisty_plugin::watching::REACH, Some(&id));
     drop(now);
@@ -1275,7 +1276,7 @@ pub fn plugin_linked_approve(
     id: String,
     patterns: Vec<String>,
     session: tauri::State<'_, Mutex<Session>>,
-    approved: tauri::State<'_, crate::plugin_bridge::Approved>,
+    approved: tauri::State<'_, crate::plugins::kept::approved::Approved>,
 ) -> Answer<()> {
     // One stopped while the person was answering is given nothing.
     let judged = approved.record(&id).ok_or_else(|| Refusal::of("gone"))?;
@@ -1333,7 +1334,7 @@ pub fn plugin_linked_withdraw(
     app: tauri::AppHandle,
     window: tauri::WebviewWindow,
     session: tauri::State<'_, Mutex<Session>>,
-    approved: tauri::State<'_, crate::plugin_bridge::Approved>,
+    approved: tauri::State<'_, crate::plugins::kept::approved::Approved>,
 ) -> Answer<()> {
     plugin_setup::main_or_its_own(&window, &id)?;
     let now = held(&session);
@@ -1401,7 +1402,7 @@ pub fn plugins_community(
     app: tauri::AppHandle,
     window: tauri::WebviewWindow,
     session: tauri::State<'_, Mutex<Session>>,
-    approved: tauri::State<'_, crate::plugin_bridge::Approved>,
+    approved: tauri::State<'_, crate::plugins::kept::approved::Approved>,
 ) -> Answer<Vec<String>> {
     use tauri::Manager;
     let live = app.try_state::<crate::plugin_frame::Live>();
@@ -1433,7 +1434,7 @@ fn mermaid_chosen(session: &Mutex<Session>, id: Option<String>, backs: Backs<'_>
 fn community_turned(
     on: bool,
     session: &Mutex<Session>,
-    approved: &crate::plugin_bridge::Approved,
+    approved: &crate::plugins::kept::approved::Approved,
     live: Option<&crate::plugin_frame::Live>,
 ) -> Answer<Vec<String>> {
     if on && !COMMUNITY_PLUGINS {

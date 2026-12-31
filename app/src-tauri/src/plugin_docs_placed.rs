@@ -9,14 +9,16 @@ use tisty_core::model::Kept;
 use tisty_plugin::bridge::{ADD, Method, holds};
 use tisty_plugin::calls::docs::{DocsAddEntry, DocsMoveEntry, EntryGoes, EntryMoved, EntryNow};
 use tisty_plugin::calls::filing::{DocsRemoveEntries, EntryRead};
-use tisty_plugin::calls::{Change as Put, Fault, read};
+use tisty_plugin::calls::{Change as Put, Fault, json, read};
 use tisty_plugin::record::Installed;
 
 use super::entries::{Of, named, names_by_id, placed};
 use super::{Asked, Hand, Ideas, Keeps, PERMISSION, Refused, Written, body, refused, shown_as};
 use crate::answers::agent_rewrite;
 use crate::answers::laying::held_alone;
-use crate::plugin_bridge::{admitted, caught_up, doc_named, doc_within, json};
+use crate::plugin_bridge::{admitted, caught_up};
+use crate::plugins::door::reach::doc_within;
+use crate::plugins::kept::found::doc_named;
 use crate::viewing::Stirred;
 use crate::{Answer, Refusal, Session};
 

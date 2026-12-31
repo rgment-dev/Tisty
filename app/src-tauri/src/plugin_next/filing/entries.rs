@@ -36,5 +36,5 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         }
         back.ended
     });
-    Ok(crate::plugin_bridge::json(&said)?)
+    Ok(tisty_plugin::calls::json(&said)?)
 }

@@ -4,7 +4,7 @@ use tisty_plugin::bridge::{KNOWS_OF_ASSISTANTS, holds};
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 
-use crate::plugin_bridge::Approved;
+use crate::plugins::kept::approved::Approved;
 use crate::{Session, held};
 
 /// Whether the person lets assistants in, or nothing for a plugin that may not know.

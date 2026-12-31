@@ -6,7 +6,7 @@ use tauri_plugin_dialog::DialogExt;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::{Answer as Said, Answered, SaveKind};
 
-use crate::plugin_bridge::Approved;
+use crate::plugins::kept::approved::Approved;
 use crate::{Answer, Refusal};
 
 pub const PERMISSION: &str = "ui.save";

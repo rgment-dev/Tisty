@@ -13,7 +13,7 @@ use tisty_plugin::calls::agents::{
     AgentsGetWaiting, AgentsList, AgentsListDrafts, AgentsOpenImport, AgentsPlanSkill,
     AgentsResolveChange, AgentsResolveDraft,
 };
-use tisty_plugin::calls::{Fault, Listed, read};
+use tisty_plugin::calls::{Fault, Listed, json, read};
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 
@@ -22,7 +22,8 @@ use crate::answers::{
     agent_docs, agent_drafts, agent_rows, agent_skills, agents_readers, agents_sync,
     agents_takeable, skill_meter, user_hooks,
 };
-use crate::plugin_bridge::{Refused, doc_reached, json, lacks};
+use crate::plugin_bridge::{Refused, lacks};
+use crate::plugins::door::reach::doc_reached;
 use crate::session::{Aside, Reads};
 use crate::wiring::agents::Homes;
 use crate::{Session, held};

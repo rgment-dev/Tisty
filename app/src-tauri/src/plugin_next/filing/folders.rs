@@ -15,9 +15,10 @@ use tisty_plugin::record::Installed;
 
 use super::super::Asked;
 use super::{OPENS, thing_of};
-use crate::plugin_bridge::{caught_up, folders_up};
+use crate::plugin_bridge::caught_up;
 use crate::plugin_docs::refused;
 use crate::plugin_undo::{Did, Done, offer};
+use crate::plugins::kept::found::folders_up;
 use crate::to_window::wrote_beyond;
 use crate::{Answer, Refusal, Session, folder_open, held};
 
@@ -49,7 +50,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         print: None,
         review: None,
     };
-    Ok(crate::plugin_bridge::json(&said)?)
+    Ok(tisty_plugin::calls::json(&said)?)
 }
 
 /// Whether a document that stood in that folder, or in none, would be in its reach.

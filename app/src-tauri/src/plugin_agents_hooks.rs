@@ -35,14 +35,16 @@ use crate::plugin_bridge::lacks;
 use crate::plugin_bridge::process::{ends_a_line_unseen, read_as_other_words};
 use crate::plugin_bridge::proposed::plain_to_see;
 use crate::plugin_bridge::why::because;
-use crate::plugin_bridge::{Refused, admitted, doc_reached, json as said};
+use crate::plugin_bridge::{Refused, admitted};
 use crate::plugin_journal::hand_named;
+use crate::plugins::door::reach::doc_reached;
 use crate::session::{Aside, Reads};
 use crate::wiring::hooks::{Kind as Agent, Why};
 use crate::wiring::places::Place;
 use crate::wiring::user_hooks::AgentHook;
 use crate::wiring::{self, agents as places};
 use crate::{Refusal, Session, held};
+use tisty_plugin::calls::json as said;
 
 pub(super) const WSL: &str = "platform.wsl";
 const COPILOT: &str = "copilot@";

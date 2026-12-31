@@ -1,24 +1,20 @@
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError, RwLock};
+use std::sync::{Arc, Mutex};
 
-use serde::Serialize;
 use serde_json::Value;
 use tisty_core::Paths;
+use tisty_core::State;
 use tisty_core::api::documents::docs::print_of_text;
-use tisty_core::api::documents::policy::{self, Index, Plugins};
+use tisty_core::api::documents::policy::{self, Index};
 use tisty_core::api::links::{brainstorm, brainsty};
 use tisty_core::api::tasks::seats::standing_here;
 use tisty_core::api::tasks::task_docs;
-use tisty_core::model::{FolderId, Kept};
-use tisty_core::{State, Task};
-use tisty_plugin::api::SERVED;
-use tisty_plugin::bridge::{
-    Kind, LINKED, Method, Seen, Target, holds, reaches, reaches_root, unlocks,
-};
+use tisty_core::model::Kept;
+use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::computer::{PlatformListWsl, SyncCheck, SyncMode, SyncState};
 pub use tisty_plugin::calls::docs::{Body, DocCard, DocRead, LONGEST_BODY};
-use tisty_plugin::calls::docs::{DocsGet, DocsList, DocsListFolders, MarkedIdea};
+use tisty_plugin::calls::docs::{DocsGet, DocsList, DocsListFolders, MarkedIdea, cut, cut_from};
 use tisty_plugin::calls::linked::{LinkedAsk, LinkedCheck, LinkedGet, LinkedListArgs};
 use tisty_plugin::calls::links::{LinksGetCard, LinksGetNetwork};
 use tisty_plugin::calls::own::SettingsGet;
@@ -26,14 +22,18 @@ use tisty_plugin::calls::tasks::{
     StepCard, TaskCard, TaskRead, TasksGet, TasksList, TasksListLists,
 };
 pub use tisty_plugin::calls::{Fault, Listed, Refused};
-use tisty_plugin::calls::{Mark, Text};
-use tisty_plugin::manifest::Root;
-use tisty_plugin::record::{Installed, Standing};
+use tisty_plugin::calls::{Text, json};
+use tisty_plugin::record::Installed;
 
 use crate::plugin_capture::Captures;
 use crate::plugin_docs::HandAt;
 use crate::plugin_journal::hand_named;
 use crate::plugin_letting;
+use crate::plugins::door::reach::{
+    doc_judged, doc_reached, held_back, put_away, shut_to_plugins, task_reached, task_within,
+};
+use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::found::{doc_named, folders_up, listed};
 use crate::{Session, held};
 
 #[path = "plugin_bridge_agents.rs"]
@@ -129,264 +129,6 @@ pub fn linked_approved(record: &Installed) -> Vec<Approval> {
     linked::with_bases_here(|bases| asked::approved(record, bases))
 }
 
-// In one answer; what is left out is said with `next`, never dropped in silence.
-pub const MOST_ITEMS: usize = 500;
-
-#[derive(Default)]
-pub struct Approved {
-    open: RwLock<HashMap<String, Installed>>,
-    // The ones a list Tisty read anew closed: the person closes theirs one by one, before any list.
-    fell: Mutex<BTreeSet<String>>,
-}
-
-impl Approved {
-    // What the window opened is all the bridge answers for: a plugin no longer listed is closed.
-    pub fn keep(&self, records: impl IntoIterator<Item = Installed>) {
-        let fresh: HashMap<_, _> = records
-            .into_iter()
-            .filter(|record| record.standing(SERVED) == Standing::Ready)
-            .map(|record| (record.id.clone(), record))
-            .collect();
-        let mut open = self.open.write().unwrap_or_else(PoisonError::into_inner);
-        let mut fell = self.fell.lock().unwrap_or_else(PoisonError::into_inner);
-        fell.extend(open.keys().cloned());
-        fell.retain(|id| !fresh.contains_key(id));
-        *open = fresh;
-    }
-
-    pub fn fell(&self, id: &str) -> bool {
-        self.fell
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .contains(id)
-    }
-
-    pub fn hearing(&self, kind: &str) -> Vec<Installed> {
-        self.open
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .values()
-            .filter(|record| {
-                crate::plugin_open::heard(record)
-                    .iter()
-                    .any(|one| one == kind)
-            })
-            .cloned()
-            .collect()
-    }
-
-    #[cfg(test)]
-    pub fn open(&self, record: Installed) -> bool {
-        if record.standing(SERVED) != Standing::Ready {
-            return false;
-        }
-        self.open
-            .write()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(record.id.clone(), record);
-        true
-    }
-
-    pub fn renew(&self, record: Installed) {
-        if record.standing(SERVED) != Standing::Ready {
-            return self.close(&record.id);
-        }
-        let mut open = self.open.write().unwrap_or_else(PoisonError::into_inner);
-        match open.get_mut(&record.id) {
-            Some(kept) if record.is_as_judged(kept) => *kept = record,
-            // Another package or level than the one judged when it opened: it waits to be judged again.
-            Some(_) => drop(open.remove(&record.id)),
-            None => {}
-        }
-    }
-
-    // Whether a call let in with `record` still may go on: its plugin open, and what `method` needs granted as it was.
-    pub fn stands(&self, record: &Installed, method: Method) -> bool {
-        let of = |one: &Installed| {
-            let its = one.granted.iter().filter(|it| match method {
-                Method::LinkedAsk | Method::LinkedCheck => LINKED.contains(&it.id.as_str()),
-                _ => {
-                    it.id == method.permission()
-                        || method.beside().contains(&it.id.as_str())
-                        || method.also() == Some(it.id.as_str())
-                        || (method == Method::DocsMoveEntry
-                            && it.id == crate::plugin_tasks::PERMISSION)
-                }
-            });
-            its.cloned().collect::<Vec<_>>()
-        };
-        // A call of the next minor may lean on more than what opened it, as what it names or watches: any taken back ends it.
-        let given = |now: &Installed| match method {
-            Method::Next(_) => record.granted.iter().all(|one| now.granted.contains(one)),
-            _ => of(now) == of(record),
-        };
-        // What more it reads of came only with these: one given meanwhile ends nothing, and one taken back does.
-        let read = |now: &Installed| {
-            let mut all = record.granted.iter();
-            all.all(|one| !tells_of(method).contains(&one.id.as_str()) || now.granted.contains(one))
-        };
-        // A file approved meanwhile ends nothing; one taken back does.
-        let files = |now: &Installed| {
-            !method.permission().starts_with("linked.")
-                || record.linked.iter().all(|one| now.linked.contains(one))
-        };
-        self.open
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(&record.id)
-            .is_some_and(|now| now.print == record.print && given(now) && read(now) && files(now))
-    }
-
-    // What changed in Settings while the packages were being read stands over what was read before. Read with the lock
-    // held, so whoever writes a record after this one is read renews it after this too.
-    pub fn catch_up(&self, read: impl Fn(&Installed) -> Option<Installed>) {
-        let mut open = self.open.write().unwrap_or_else(PoisonError::into_inner);
-        let mut fell = self.fell.lock().unwrap_or_else(PoisonError::into_inner);
-        open.retain(|id, kept| match read(kept) {
-            Some(now) if now.is_as_judged(kept) => {
-                let ready = now.standing(SERVED) == Standing::Ready;
-                *kept = now;
-                ready
-            }
-            _ => {
-                fell.insert(id.clone());
-                false
-            }
-        });
-    }
-
-    /// The ones open now, Tisty's own among them.
-    pub fn open_now(&self) -> Vec<String> {
-        self.open
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .keys()
-            .cloned()
-            .collect()
-    }
-
-    // Every plugin but Tisty's own leaves at once; their ids tell the frames and the window what to let go of.
-    pub fn close_community(&self) -> Vec<String> {
-        let mut open = self.open.write().unwrap_or_else(PoisonError::into_inner);
-        let mut closed: Vec<String> = open
-            .extract_if(|_, record| !record.is_official())
-            .map(|(id, _)| id)
-            .collect();
-        closed.sort();
-        closed
-    }
-
-    pub fn close(&self, id: &str) {
-        self.open
-            .write()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(id);
-    }
-
-    pub fn records(&self) -> Vec<Installed> {
-        self.open
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .values()
-            .cloned()
-            .collect()
-    }
-
-    pub fn record(&self, id: &str) -> Option<Installed> {
-        self.open
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(id)
-            .cloned()
-    }
-}
-
-fn listed<T, C>(
-    mut found: impl Iterator<Item = T>,
-    id: impl Fn(&T) -> String,
-    card: impl Fn(T) -> C,
-) -> Listed<C> {
-    let mut last = None;
-    let items: Vec<C> = found
-        .by_ref()
-        .take(MOST_ITEMS)
-        .map(|one| {
-            last = Some(id(&one));
-            card(one)
-        })
-        .collect();
-    let next = last.filter(|_| found.next().is_some());
-    Listed { items, next }
-}
-
-pub(crate) fn list_of(task: &Task) -> Option<String> {
-    task.list.map(|list| list.to_string())
-}
-
-pub(crate) fn task_reached(record: &Installed, task: &Task) -> bool {
-    !task.folded() && task_within(record, task)
-}
-
-/// Named by its id: a copy shown inside its twin is in no list, and still answers to its own.
-pub(crate) fn task_within(record: &Installed, task: &Task) -> bool {
-    let list = list_of(task);
-    !task.put_away()
-        && reaches(
-            record,
-            "tasks.read",
-            Target::Task {
-                list: list.as_deref(),
-            },
-        )
-}
-
-pub(crate) fn folders_up(state: &State, from: Option<FolderId>) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut at = from;
-    while let Some(id) = at {
-        if out.len() > state.folders.len() {
-            break;
-        }
-        out.push(id.to_string());
-        at = state.folders.get(&id).and_then(|folder| folder.parent);
-    }
-    out
-}
-
-#[derive(Debug, PartialEq, Eq)]
-struct Ruled {
-    seen: Seen,
-    types: Vec<String>,
-}
-
-impl Ruled {
-    fn kind(&self) -> Kind<'_> {
-        Kind {
-            seen: self.seen,
-            types: &self.types,
-        }
-    }
-}
-
-fn ruled_for(state: &State, plugin: &str, kept: &Kept) -> Ruled {
-    let class = policy::class_unread(state, kept);
-    let types = || policy::marked::types_of(state, kept, class);
-    let (seen, types) = match policy::marked::held_unread(state, kept, class).plugins {
-        Plugins::Visible => (Seen::Visible, types()),
-        Plugins::Hidden => (Seen::Hidden, Vec::new()),
-        Plugins::Own => {
-            let mut by = policy::marked::kept_by(state, kept, class);
-            let any = !by.is_empty();
-            by.retain(|kind| kind.split_once('/').is_none_or(|(id, _)| id != plugin));
-            match any && by.is_empty() {
-                true => (Seen::Visible, types()),
-                false => (Seen::Own, by),
-            }
-        }
-    };
-    Ruled { seen, types }
-}
-
 pub(crate) fn linked_to(paths: &Paths, doc: &str) -> bool {
     let here = tisty_core::machine::here().unwrap_or_default();
     led::names(&paths.private(), &here, doc)
@@ -400,65 +142,6 @@ pub(crate) fn kept_from_plugins(
 ) -> bool {
     shut_to_plugins(state, plugin, kept)
         || tisty_core::api::syncing::agents::owns(root, state, kept)
-}
-
-pub(crate) fn doc_named<'a>(state: &'a State, id: &str) -> Option<&'a Kept> {
-    state.papers().find(|kept| kept.file == id)
-}
-
-pub(crate) fn shut_to_plugins(state: &State, plugin: &str, kept: &Kept) -> bool {
-    policy::floor(policy::class_unread(state, kept)).plugins != Plugins::Visible
-        || ruled_for(state, plugin, kept).seen != Seen::Visible
-}
-
-pub(crate) fn doc_reached(state: &State, record: &Installed, kept: &Kept) -> bool {
-    doc_within(state, record, kept, "docs.read")
-}
-
-pub(crate) fn doc_writable(state: &State, record: &Installed, kept: &Kept) -> bool {
-    doc_within(state, record, kept, "docs.write")
-}
-
-pub(crate) fn doc_within(state: &State, record: &Installed, kept: &Kept, permission: &str) -> bool {
-    let held_back = held_back(record, || put_away(state, kept));
-    doc_judged(state, record, kept, permission, held_back)
-}
-
-fn put_away(state: &State, kept: &Kept) -> bool {
-    state.shut(kept.id) || state.held_away(kept)
-}
-
-// Never asked for one let see them anyway: to tell a document is put away may walk every task.
-fn held_back(record: &Installed, away: impl FnOnce() -> bool) -> bool {
-    !unlocks(record) && away()
-}
-
-pub(crate) fn doc_judged(
-    state: &State,
-    record: &Installed,
-    kept: &Kept,
-    permission: &str,
-    held_back: bool,
-) -> bool {
-    let folders = folders_up(state, kept.folder);
-    let ruled = ruled_for(state, &record.id, kept);
-    reaches(
-        record,
-        permission,
-        Target::Doc {
-            folders: &folders,
-            root: reaches_root(record, permission)
-                .then(|| own_root(state, kept))
-                .flatten(),
-            held_back,
-            kind: ruled.kind(),
-        },
-    )
-}
-
-// Asked each time of the folders as they stand: a folder someone names AGENTS is not one, and the ids are this computer's.
-fn own_root(state: &State, kept: &Kept) -> Option<Root> {
-    tisty_core::api::syncing::agents::holds(state, kept).then_some(Root::Agents)
 }
 
 fn doc_card(state: &State, record: &Installed, kept: &Kept) -> DocCard {
@@ -480,45 +163,9 @@ fn doc_card(state: &State, record: &Installed, kept: &Kept) -> DocCard {
     }
 }
 
-fn cut(text: String) -> Body {
-    cut_at(text, LONGEST_BODY)
-}
-
-pub(crate) fn cut_at(text: String, longest: usize) -> Body {
-    match text.char_indices().nth(longest) {
-        Some((at, _)) => Body {
-            text: text[..at].to_owned(),
-            cut: true,
-        },
-        None => Body { text, cut: false },
-    }
-}
-
-fn cut_from(whole: &str, from: usize) -> (Body, Option<String>) {
-    let start = whole
-        .char_indices()
-        .nth(from)
-        .map_or(whole.len(), |(at, _)| at);
-    let body = cut(whole[start..].to_owned());
-    let next = body.cut.then(|| Mark(from + LONGEST_BODY).to_string());
-    (body, next)
-}
-
 fn read_whole(docs: &Path, file: &str, words: Option<&Words<'_>>) -> Result<String, Fault> {
     let coming = || words.is_some_and(|words| words.coming(file));
     tisty_session::reading::doc(docs, file, coming).map_err(why::told)
-}
-
-pub(crate) fn text_arg<'a>(args: &'a Value, key: &str) -> Result<Option<&'a str>, Refused> {
-    match &args[key] {
-        Value::Null => Ok(None),
-        Value::String(said) => Ok(Some(said)),
-        _ => Err(Refused::Invalid),
-    }
-}
-
-pub(crate) fn json<T: Serialize>(value: &T) -> Result<Value, Refused> {
-    serde_json::to_value(value).map_err(|_| Refused::Invalid)
 }
 
 // A node is shown when the plugin reaches its task or document; a tag or a file only beside one.
@@ -672,26 +319,6 @@ pub fn plan_until(
         return Err(Refused::Cancelled.into());
     }
     Ok(planned)
-}
-
-/// The permissions that put something in its answer without being asked for to make the call.
-fn tells_of(method: Method) -> &'static [&'static str] {
-    use tisty_plugin::bridge::{LOCKED, PRIVATE};
-    match method {
-        Method::TasksGet | Method::TasksSearch => &["docs.read", PRIVATE, LOCKED],
-        Method::LinksGetNetwork
-        | Method::LinksGetCard
-        | Method::LinksGetFile
-        | Method::LinksGetPreview => &["tasks.read", "docs.read", PRIVATE, LOCKED],
-        _ if matches!(
-            method.permission(),
-            "docs.read" | "agents.read" | "agents.resolve"
-        ) =>
-        {
-            &[LOCKED]
-        }
-        _ => &[],
-    }
 }
 
 fn linked_change(

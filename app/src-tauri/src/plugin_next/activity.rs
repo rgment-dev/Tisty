@@ -38,8 +38,10 @@ use crate::answers::skill_names::{Told, borne, next_day};
 use crate::answers::tasks::unheld_log;
 use crate::answers::user_hooks::{self, HookMeter};
 use crate::plugin_bridge::why::told;
-use crate::plugin_bridge::{caught_up, doc_judged, doc_named, doc_within, lacks, list_of};
+use crate::plugin_bridge::{caught_up, lacks};
 use crate::plugin_journal::{hand_named, task_read};
+use crate::plugins::door::reach::{doc_judged, doc_within};
+use crate::plugins::kept::found::{doc_named, list_of};
 use crate::session::{Aside, Reads};
 use crate::wiring::agents::Homes;
 use crate::{Session, held};
@@ -74,9 +76,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         zone: TimeZone::system(),
         seen: Seen::default(),
     };
-    Ok(crate::plugin_bridge::json(
-        &looked.told(read(asked.args)?)?,
-    )?)
+    Ok(tisty_plugin::calls::json(&looked.told(read(asked.args)?)?)?)
 }
 
 struct Looked<'a> {

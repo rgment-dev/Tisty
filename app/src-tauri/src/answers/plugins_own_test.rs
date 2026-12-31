@@ -1,8 +1,8 @@
 use super::updates::{Open, updated};
 use super::*;
-use crate::plugin_bridge::Approved;
 use crate::plugin_bundled::tests::{carried as carried_all, kept_back, waits};
 use crate::plugin_bundled::{away, mark_removed, settle_one, unmark_removed};
+use crate::plugins::kept::approved::Approved;
 
 // Its folder goes last: Windows deletes none that still holds an open store.
 struct Here {

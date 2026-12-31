@@ -2,7 +2,8 @@ use tisty_plugin::bridge::Method;
 use tisty_plugin::family::{Does, doors};
 
 use super::*;
-use crate::plugin_bridge::{Approved, lacks};
+use crate::plugin_bridge::lacks;
+use crate::plugins::kept::approved::Approved;
 
 #[test]
 fn every_call_tisty_answers_has_a_file_that_answers_it_and_one_it_only_tells_has_none_to() {

@@ -15,10 +15,10 @@ use tisty_plugin::stands::Stands;
 use tisty_plugin::{cards, trees};
 
 use crate::answers::plugins::{name_of, path_of};
-use crate::plugin_bridge::Approved;
 use crate::plugin_bridge::cards::folder_reached;
 use crate::plugin_open::Opened;
 use crate::plugin_sheets::only_main;
+use crate::plugins::kept::approved::Approved;
 use crate::{Answer, Refusal, Session, held};
 
 const FILE: &str = "addon-places.json";

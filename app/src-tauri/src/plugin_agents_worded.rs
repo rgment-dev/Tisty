@@ -24,10 +24,11 @@ use crate::answers::agents_draft::Drafts;
 use crate::answers::agents_drop;
 use crate::answers::agents_foreseen as foreseeing;
 use crate::answers::agents_sync::{self, bodies, too_long};
+use crate::plugin_bridge::Refused;
 use crate::plugin_bridge::proposed::{Looked, asked_in_part, asked_whole};
-use crate::plugin_bridge::{Refused, doc_within};
 use crate::plugin_docs::many::{self, Rewritten, Wanted};
 use crate::plugin_next::filing::{Tells, changed_with};
+use crate::plugins::door::reach::doc_within;
 use crate::wiring::agents::{self as places, Homes};
 use crate::{Session, held};
 

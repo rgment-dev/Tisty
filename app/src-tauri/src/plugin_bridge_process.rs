@@ -19,7 +19,7 @@ use tisty_plugin::calls::{Cause, read};
 use tisty_plugin::record::Installed;
 
 use super::proposed::plain_to_see;
-use super::{Approved, Calls, Fault, Refused, admitted};
+use super::{Calls, Fault, Refused, admitted};
 use crate::platform::{Current, Tether};
 use crate::plugin_agents::trying::{self, Ended};
 use crate::plugin_capture::only;
@@ -27,6 +27,7 @@ use crate::plugin_letting::Letting;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugin_next::running;
 use crate::plugin_sends::{Item, Leaves, Leaving, To, What, Works};
+use crate::plugins::kept::approved::Approved;
 use crate::to_window::ToWindow;
 use crate::{Answer, Session, held};
 

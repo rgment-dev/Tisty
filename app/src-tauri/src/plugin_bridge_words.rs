@@ -15,10 +15,12 @@ use tisty_markdown::front;
 use tisty_plugin::calls::Cause;
 use tisty_plugin::record::Installed;
 
-use super::{Refused, doc_named, doc_reached, doc_writable};
+use super::Refused;
 use crate::answers::agents_gate::gated_on;
 use crate::answers::papers::{book_of, named_anew, writable};
 use crate::answers::weaving::ended_as;
+use crate::plugins::door::reach::{doc_reached, doc_writable};
+use crate::plugins::kept::found::doc_named;
 use crate::wiring::agents::{Homes, Placed, targets};
 use crate::{Session, held, signing};
 

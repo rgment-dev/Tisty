@@ -22,10 +22,10 @@ use super::here::{Ground, named};
 use super::list::{Looked, Stands, says, stands, stands_there, weight};
 use super::pausing::{self, Who};
 use super::setting::{ShownOf, of, way};
-use crate::plugin_bridge::doc_named;
 use crate::plugin_next::live::moved;
 use crate::plugin_placed::standing::{on_this_computer, shown};
 use crate::plugin_synced::whose;
+use crate::plugins::kept::found::doc_named;
 use crate::{Answer, Refusal, Session, held};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

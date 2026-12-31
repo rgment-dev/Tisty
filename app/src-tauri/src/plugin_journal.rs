@@ -6,14 +6,17 @@ use tisty_core::event::DeviceId;
 use tisty_core::model::{LogEntry, Record, RecordKind, RecordStage, Task, TaskId};
 use tisty_core::state::State;
 use tisty_plugin::bridge::{Method, Target, holds, reaches};
+use tisty_plugin::calls::docs::cut_at;
 use tisty_plugin::calls::tasks::journal::{LONGEST_NOTE_SHOWN, NOTES_AT_ONCE};
 use tisty_plugin::calls::tasks::{
     self, Author, Hand, TaskNote, TaskRecord, TasksListNotes, TasksListRecords,
 };
-use tisty_plugin::calls::{Fault, Id, Listed};
+use tisty_plugin::calls::{Fault, Id, Listed, json};
 use tisty_plugin::record::Installed;
 
-use crate::plugin_bridge::{Refused, cut_at, json, lacks, list_of, task_within};
+use crate::plugin_bridge::{Refused, lacks};
+use crate::plugins::door::reach::task_within;
+use crate::plugins::kept::found::list_of;
 
 const PERMISSION: &str = "tasks.journal";
 const READ: &str = "tasks.read";

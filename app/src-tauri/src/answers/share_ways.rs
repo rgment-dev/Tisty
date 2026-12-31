@@ -24,7 +24,7 @@ static CHOOSING: Mutex<()> = Mutex::new(());
 // The plugins open now that may share, as the person approved them; with none, Folio is the only way.
 pub(super) fn ways_here(app: &tauri::AppHandle) -> Ways {
     use tauri::Manager;
-    app.try_state::<crate::plugin_bridge::Approved>()
+    app.try_state::<crate::plugins::kept::approved::Approved>()
         .map_or_else(Ways::folio_only, |approved| offered_by(&approved.records()))
 }
 

@@ -68,7 +68,7 @@ pub fn call(
     #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(after) = after(args)? {
         let said = more(record, args, &after, &paths())?;
-        return Ok(super::super::json(&said)?);
+        return Ok(tisty_plugin::calls::json(&said)?);
     }
     let asked = asked(record, args)?;
     #[cfg(tisty_flag = "plugin_api_next")]
@@ -91,7 +91,7 @@ pub fn call(
     let said = let_go(asked, letting.asks(), &paths(), &out, stopped)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     let said = kept::first(whose, Fetched { veiled, ..said });
-    let said = super::super::json(&said)?;
+    let said = tisty_plugin::calls::json(&said)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     let said = super::super::promised::to(record, Method::NetworkFetch, said);
     Ok(said)

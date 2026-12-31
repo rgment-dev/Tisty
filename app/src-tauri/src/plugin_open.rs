@@ -17,9 +17,9 @@ use tisty_plugin::permission::{EVENTS, told_by};
 use tisty_plugin::record::{Installed, PACKAGES, RECORDS, Standing};
 use tisty_plugin::theme::{Mode, Theme};
 
-use crate::plugin_bridge::Approved;
 use crate::plugin_frame::{Live, Served};
 use crate::plugin_launch::{Launch, Spared};
+use crate::plugins::kept::approved::Approved;
 use crate::{Session, held};
 
 const HEAR: &str = "events.hear";

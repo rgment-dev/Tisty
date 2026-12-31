@@ -14,7 +14,7 @@ use tisty_plugin::record::Installed;
 use super::{READ, Whole};
 use crate::answers::agents_sync::{read_in, tree_of};
 use crate::answers::skill_meter;
-use crate::plugin_bridge::doc_within;
+use crate::plugins::door::reach::doc_within;
 
 /// A document of Agents that was out of reach at some time of the last month. What ran or was read then under its name may have been it.
 pub(super) struct Stranger {

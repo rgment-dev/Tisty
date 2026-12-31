@@ -19,13 +19,15 @@ use tisty_plugin::calls::drafts::{
     TheBlock, WhenClosed,
 };
 use tisty_plugin::calls::things::{Outcome, Settled, Thing};
-use tisty_plugin::calls::{Fault, Lacks, Listed, Refused, read};
+use tisty_plugin::calls::{Fault, Lacks, Listed, Refused, json, read};
 use tisty_plugin::record::Installed;
 
 use super::Asked;
-use crate::plugin_bridge::{Approved, doc_judged, doc_named, doc_writable, json};
 use crate::plugin_docs::drafted::{self, Drafted, Said, may, sayable};
 use crate::plugin_docs::{self, Hand, HandAt, Written};
+use crate::plugins::door::reach::{doc_judged, doc_writable};
+use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::found::doc_named;
 use crate::viewing::known_block::is_doubtful;
 use crate::viewing::plugin_window::{self, Put};
 use crate::viewing::{Fenced, Paper, Views};

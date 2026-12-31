@@ -31,10 +31,10 @@ use super::asked::part_of;
 use super::found::takes;
 use super::here::{Ground, named};
 use super::list::{Looked, says, thing, to, word_of};
-use crate::plugin_bridge::Approved;
 use crate::plugin_next::live::moved;
 use crate::plugin_placed::standing::{Here as Computer, on_this_computer, shown};
 use crate::plugin_synced::whose;
+use crate::plugins::kept::approved::Approved;
 use crate::unfinished::Unfinished;
 use crate::{Answer, Refusal, Session, held};
 

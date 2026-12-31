@@ -21,7 +21,7 @@ use tisty_plugin::calls::docs::{
     DocWritten, DocsAddEntry, DocsAppend, DocsCreate, DocsMoveEntry, DocsUnflag, DocsUpdate,
     EntryGoes, EntryMoved,
 };
-use tisty_plugin::calls::{Fault, read};
+use tisty_plugin::calls::{Fault, json, read};
 use tisty_plugin::keeping::Chosen;
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
@@ -29,14 +29,13 @@ use tisty_plugin::record::Installed;
 use crate::answers::laying::held_alone;
 use crate::answers::papers::{book_of, made_with, named_anew, unwritten, writable};
 use crate::plugin_agents::header::{name_stands, of_the_main_file};
-use crate::plugin_bridge::Approved;
 use crate::plugin_bridge::why::{because, told, unread};
-use crate::plugin_bridge::{
-    Refused, admitted, caught_up, class_kept, doc_judged, doc_named, doc_within, doc_writable,
-    folders_up, json, linked_to, own_kinds,
-};
+use crate::plugin_bridge::{Refused, admitted, caught_up, class_kept, linked_to, own_kinds};
 use crate::plugin_capture::Captures;
 use crate::plugin_sheets::Sheets;
+use crate::plugins::door::reach::{doc_judged, doc_within, doc_writable};
+use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::found::{doc_named, folders_up};
 use crate::to_window::{ToWindow, wrote_beyond, wrote_in};
 use crate::viewing::Stirred;
 use crate::{Refusal, Session};

@@ -27,8 +27,9 @@ use crate::finding::{changed_at, where_it_lies};
 use crate::plugin_bridge::cards::folder_reached;
 use crate::plugin_bridge::files::shared_shut;
 use crate::plugin_bridge::hidden::hidden;
-use crate::plugin_bridge::{Sight, caught_up, folders_up, lacks, sight};
+use crate::plugin_bridge::{Sight, caught_up, lacks, sight};
 use crate::plugin_synced::whose;
+use crate::plugins::kept::found::folders_up;
 use crate::{Session, held};
 
 const ATTACHED: &str = "files.attached";

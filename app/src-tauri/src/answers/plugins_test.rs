@@ -1900,13 +1900,13 @@ fn a_zip_that_names_a_file_outside_its_package_is_refused() {
 fn opened_both() -> (
     tempfile::TempDir,
     Mutex<Session>,
-    crate::plugin_bridge::Approved,
+    crate::plugins::kept::approved::Approved,
     crate::plugin_frame::Live,
 ) {
     let room = tempfile::tempdir().unwrap();
     let paths = tisty_core::Paths::new(room.path().join("data"), room.path().join("config"));
     let session = Mutex::new(Session::at(paths).unwrap());
-    let approved = crate::plugin_bridge::Approved::default();
+    let approved = crate::plugins::kept::approved::Approved::default();
     let live = crate::plugin_frame::Live::default();
     for (id, provenance) in [
         ("acme-tidy", Provenance::Loose),

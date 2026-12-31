@@ -1149,7 +1149,7 @@ fn of_many_installed_only_those_turned_on_open_at_each_start_and_an_update_turns
     let resources = resources_with(carried());
     let home = paths.plugins();
     settle_officials(&resources, &home);
-    let approved = crate::plugin_bridge::Approved::default();
+    let approved = crate::plugins::kept::approved::Approved::default();
     for id in ["agents", "brainsty", "diagrams"] {
         crate::plugin_health::turned_off(&home, &approved, None, id).unwrap();
     }
@@ -1222,7 +1222,7 @@ fn one_the_person_turned_off_is_updated_the_first_time_and_stays_off_as_does_wha
     let (carried, cache) = (carried(), tempfile::tempdir().unwrap());
     kept_from_before(&carried, cache.path());
     locked_turned_off(cache.path());
-    let approved = crate::plugin_bridge::Approved::default();
+    let approved = crate::plugins::kept::approved::Approved::default();
     crate::plugin_health::turned_off(cache.path(), &approved, None, "brainsty").unwrap();
 
     let settled = settled_and_told(&carried, cache.path(), "brainsty", backed_by()).unwrap();
