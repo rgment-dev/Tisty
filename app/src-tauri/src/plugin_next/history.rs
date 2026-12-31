@@ -497,6 +497,25 @@ impl Past<'_> {
         })
     }
 
+    /// The same, but for the one that says what the document says now: who may not read that is told of it only if it
+    /// kept it and sees the history, as the list tells it.
+    fn past(&self, doc: &Doc, version: &str, now: &str) -> Result<String, Fault> {
+        let (_, then) = self.version(doc, version, now)?;
+        if doc.reads || doc.names.call(now).version != version {
+            return Ok(then);
+        }
+        let own = |one: &named::Listed| {
+            one.keeps.iter().any(|keep| keep.by == self.record.id)
+                && seen(doc, &one.print, now)
+                    .is_some_and(|then| doc.names.call(&then).version == version)
+        };
+        let all = named::all(doc.paths.data(), &doc.file).map_err(failed)?;
+        match doc.knows && all.iter().any(own) {
+            true => Ok(then),
+            false => Err(Refused::Missing.into()),
+        }
+    }
+
     fn got(&self, asked: &HistoryGet) -> Result<ThingRead, Fault> {
         if let Some(named) = outside::named(&asked.of) {
             let version = named.version.ok_or_else(|| Fault::invalid("of"))?;
@@ -514,7 +533,7 @@ impl Past<'_> {
         let (id, version) = of_a_version(&asked.of)?;
         let from = from_in(asked.after.0.as_ref().map(|after| after.as_str()))?;
         let doc = self.doc(id, READ)?;
-        let (_, then) = self.version(&doc, version, &self.says(&doc)?)?;
+        let then = self.past(&doc, version, &self.says(&doc)?)?;
         let covered = veiled(&then, Hides::Known, &doc.names.key.seal(&doc.names.of));
         let (text, next) = part(&covered.text, from);
         Ok(ThingRead {
@@ -557,7 +576,7 @@ impl Past<'_> {
         let doc = self.doc(id, needs)?;
         let now = self.says(&doc)?;
         Ok(Side::Kept(match version {
-            Some(version) => self.version(&doc, version, &now)?.1,
+            Some(version) => self.past(&doc, version, &now)?,
             None => now,
         }))
     }
@@ -585,7 +604,7 @@ impl Past<'_> {
         let (id, version) = of_a_version(&asked.of)?;
         let doc = self.doc(id, RESTORE)?;
         let now = self.says(&doc)?;
-        let (_, then) = self.version(&doc, version, &now)?;
+        let then = self.past(&doc, version, &now)?;
         let print = doc.reads.then(|| print_of_text(&now));
         let mut session = held(self.session);
         let coming = match earlier::returning(&mut session, &doc.file, &then) {

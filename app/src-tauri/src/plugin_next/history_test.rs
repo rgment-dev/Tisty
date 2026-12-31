@@ -396,8 +396,31 @@ fn each_call_on_a_document_takes_its_own_permission_and_no_other() {
     let settled = room.yes(&back, &args, &over).unwrap();
     assert_eq!(settled.print, None, "it may not read what it says now");
     assert_eq!(room.body(&page), UNO);
-    let same = room.ok(&back, RESTORE, args);
-    assert_eq!(same["said"]["print"], Value::Null);
+    assert_eq!(room.no(&back, RESTORE, args), Refused::Missing);
+}
+
+#[test]
+fn what_a_document_says_now_is_no_version_for_who_may_not_read_it() {
+    let room = room();
+    let page = room.page(UNO);
+    room.was(&page, &all_of_it(), UNO, DOS);
+    room.person_writes(&page, UNO);
+
+    let asks = json!({ "of": then(&page, UNO) });
+    room.ok(&all_of_it(), "history.get", asks.clone());
+    let other = |held: &[&str]| {
+        let mut who = holding(held);
+        who.id = "other".to_owned();
+        who
+    };
+    let compares = json!({ "was": then(&page, UNO), "now": words(UNO) });
+    for (name, args) in [("history.get", &asks), ("history.compare", &compares)] {
+        assert_eq!(
+            room.no(&other(&[READ]), name, args.clone()),
+            Refused::Missing
+        );
+    }
+    assert_eq!(room.no(&other(&[RESTORE]), RESTORE, asks), Refused::Missing);
 }
 
 #[test]

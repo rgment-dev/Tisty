@@ -105,7 +105,7 @@
       "does": "Guarda una versión de un documento o de un archivo de un lugar.",
       "notes": [
         "Basta con `history.keep`. Un documento de un tipo que se mantiene aparte, como el diario, requiere además `docs.private` para ese tipo. Un lugar elegido solo para traer requiere `mirror.in`, y que una sincronización del plugin mantenga el archivo ahora.",
-        "Sin `history.read` y sin acceso para leer el elemento, la respuesta no indica qué versión es, y el plugin no puede nombrar una versión existente de un documento.",
+        "Sin `history.read` y sin acceso para leer el elemento, la respuesta no indica qué versión es ni si ya tenía otro nombre, que se mantiene, y el plugin no puede nombrar una versión existente de un documento.",
         "Un plugin guarda hasta 64 MB, y hasta 500 versiones con nombre de cada documento. A partir de ahí responde `full`.",
         "Con `version` en `of`, conserva esa versión o le pone un nombre.",
         "Las versiones de un archivo requieren un lugar elegido de forma permanente para leer o para escribir y se quedan en este equipo: 20 de las que Tisty guarda cada vez que sobrescribe el archivo, y 20 más con nombre. Para un archivo, `history.keep` se pide sin carpeta, y `when` solo puede ser ahora.",
@@ -158,7 +158,7 @@
       "since": "1.1.0",
       "does": "Lee lo que decía un documento o un archivo de un lugar en una de sus versiones.",
       "notes": [
-        "Basta con `history.read`. Alcanza las versiones que lista `history.list`.",
+        "Basta con `history.read`. Si el plugin no puede leer el documento, la versión que dice lo mismo que ahora responde `missing`, salvo que la haya guardado este plugin.",
         "Las contraseñas y las claves llegan tapadas."
       ],
       "params": {
@@ -203,7 +203,7 @@
       "since": "1.1.0",
       "does": "Propone volver a una versión de un documento o de un archivo de un lugar.",
       "notes": [
-        "Para un documento basta con `history.restore`. Un documento de un tipo que se mantiene aparte, como el diario, requiere además `docs.private` para ese tipo. `print` solo llega si el plugin puede leer el documento.",
+        "Para un documento basta con `history.restore`. Un documento de un tipo que se mantiene aparte, como el diario, requiere además `docs.private` para ese tipo. Si el plugin no puede leer el documento, `print` no llega, y volver a lo que ya dice responde `missing`, salvo que el plugin haya guardado esa versión y tenga `history.read`.",
         "Tisty le muestra a la persona las diferencias, y ella decide. El contenido actual se conserva como una versión más. Si el documento ya dice eso, responde `done` sin preguntar.",
         "Cuando la persona dice que no, pedir ese mismo cambio responde `declined` sin preguntar. Tras tres negativas seguidas lo hace cualquiera, hasta que Tisty se vuelva a abrir o la persona ejecute un comando del plugin desde un botón que dibuja Tisty.",
         "Un archivo requiere además un lugar elegido de forma permanente para escribir en él y `mirror.out`, o en su lugar `mirror.obeyed` o `mirror.runnable` si otro programa lo obedece o lo ejecuta."

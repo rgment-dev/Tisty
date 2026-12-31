@@ -449,14 +449,15 @@ export interface TistyMethods
    * Keeps a version of a document or of a file of a place. The person sees what is kept of a
    * document in Settings, and may delete it there. history.keep is enough. Of a document of a type
    * kept apart, docs.private for that type is asked for too. A plugin that may read neither the
-   * document nor its history is not told which version it is, and names none of a document. That of
-   * a file of a place chosen for good to read or to write stays on this computer, with those Tisty
-   * keeps each time it writes over it: 20 of them, and 20 more with a name. A place only to bring
-   * from takes mirror.in, and a mirror of the plugin that keeps the file now. For a file,
-   * history.keep is asked for with no folder and when is only now: to keep one each time it
-   * changes, call this each time places.changed tells of its folder, which takes files.hear and
-   * files.read. Permission `history.keep` (minimal). Part of it needs `docs.private` (risky) and
-   * `mirror.in` (risky) too. Since 1.1.
+   * document nor its history is not told which version it is nor whether it had another name, which
+   * stays, and names none of a document. With history.read too, it may read the version it kept,
+   * which says what the item said then. That of a file of a place chosen for good to read or to
+   * write stays on this computer, with those Tisty keeps each time it writes over it: 20 of them,
+   * and 20 more with a name. A place only to bring from takes mirror.in, and a mirror of the plugin
+   * that keeps the file now. For a file, history.keep is asked for with no folder and when is only
+   * now: to keep one each time it changes, call this each time places.changed tells of its folder,
+   * which takes files.hear and files.read. Permission `history.keep` (minimal). Part of it needs
+   * `docs.private` (risky) and `mirror.in` (risky) too. Since 1.1.
    */
   "history.keep": { args: HistoryKeepArgs; value: Settled };
   /**
@@ -475,10 +476,10 @@ export interface TistyMethods
    */
   "history.list": { args: HistoryListArgs; value: ListOfVersionCard };
   /**
-   * Reads what a document or a file of a place said in one of its versions. history.read is enough,
-   * and it reaches the versions history.list tells of. Passwords and keys come covered. Permission
-   * `history.read` (risky). Part of it needs `docs.private` (risky) and `mirror.in` (risky) too.
-   * Since 1.1.
+   * Reads what a document or a file of a place said in one of its versions. history.read is enough.
+   * A version that says what the document says now is missing for a plugin that may not read it,
+   * unless it kept it. Passwords and keys come covered. Permission `history.read` (risky). Part of
+   * it needs `docs.private` (risky) and `mirror.in` (risky) too. Since 1.1.
    */
   "history.get": { args: HistoryGetArgs; value: ThingRead };
   /**
@@ -496,12 +497,13 @@ export interface TistyMethods
    * Proposes to go back to a version of a document or of a file of a place. For a document,
    * history.restore is enough. Of a document of a type kept apart, docs.private for that type is
    * asked for too. Tisty shows the person how they differ, and they decide. What it says now is
-   * kept as one more version. The print of what it says after comes only to who may read it. A file
-   * is written, so it has to be of a place chosen for good to write in it, with mirror.out, or with
-   * mirror.obeyed or mirror.runnable when another program obeys it or runs it. Permission
-   * `history.restore` (medium). Part of it needs `docs.private` (risky) and `mirror.in` (risky) and
-   * `mirror.out` (critical) and `mirror.obeyed` (critical) and `mirror.runnable` (critical) too.
-   * Since 1.1.
+   * kept as one more version. The print of what it says after comes only to who may read it, and
+   * going back to what it says already is missing for who may not, unless it kept that version and
+   * has history.read. A file is written, so it has to be of a place chosen for good to write in it,
+   * with mirror.out, or with mirror.obeyed or mirror.runnable when another program obeys it or runs
+   * it. Permission `history.restore` (medium). Part of it needs `docs.private` (risky) and
+   * `mirror.in` (risky) and `mirror.out` (critical) and `mirror.obeyed` (critical) and
+   * `mirror.runnable` (critical) too. Since 1.1.
    */
   "history.restore": { args: HistoryRestoreArgs; value: Settled };
   /**

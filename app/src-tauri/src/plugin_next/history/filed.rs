@@ -212,6 +212,8 @@ impl Filed<'_> {
         if let Some(name) = name {
             match names.is_empty() {
                 false if names.iter().any(|had| had == name) => {}
+                // That it had one already would tell that the file did not change.
+                false if !told => {}
                 // Whoever gave it that one may be another plugin, or the person.
                 false => return Err(Refused::Unfit.into()),
                 true if named(&all) >= linked::KEPT_AT_MOST => return Err(Refused::Full.into()),

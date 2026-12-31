@@ -212,7 +212,7 @@ impl Outside<'_> {
                 place: named.place,
                 file: named.file,
                 given: &given,
-                knows: holds(record, READ) || reads,
+                knows: reads || self.unbound(READ) || *brought,
                 called: &called,
                 away: one.away(),
                 words: &words,

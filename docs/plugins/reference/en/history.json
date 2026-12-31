@@ -105,7 +105,7 @@
       "does": "Keeps a version of a document or of a file of a place.",
       "notes": [
         "`history.keep` is enough. A document of a type that is kept apart, such as the diary, also needs `docs.private` for that type. A place chosen only to bring from needs `mirror.in`, and that a mirror of the plugin keeps the file now.",
-        "Without `history.read` and without access to read the item, the response does not say which version it is, and the plugin cannot name an existing version of a document.",
+        "Without `history.read` and without access to read the item, the response does not say which version it is or whether it already had another name, which stays, and the plugin cannot name an existing version of a document.",
         "A plugin keeps up to 64 MB, and up to 500 versions with a name of each document. Beyond that it answers `full`.",
         "With `version` in `of`, it keeps that version, or gives it a name.",
         "The versions of a file need a place chosen for good to read or to write, and stay on this computer: 20 of those Tisty keeps each time it writes over the file, and 20 more with a name. For a file, `history.keep` is asked for with no folder, and `when` can only be now.",
@@ -158,7 +158,7 @@
       "since": "1.1.0",
       "does": "Reads what a document or a file of a place said in one of its versions.",
       "notes": [
-        "`history.read` is enough. It reaches the versions that `history.list` lists.",
+        "`history.read` is enough. If the plugin cannot read the document, the version that says the same as it does now answers `missing`, unless this plugin kept it.",
         "Passwords and keys come covered."
       ],
       "params": {
@@ -203,7 +203,7 @@
       "since": "1.1.0",
       "does": "Proposes going back to a version of a document or of a file of a place.",
       "notes": [
-        "For a document, `history.restore` is enough. A document of a type that is kept apart, such as the diary, also needs `docs.private` for that type. `print` comes only if the plugin can read the document.",
+        "For a document, `history.restore` is enough. A document of a type that is kept apart, such as the diary, also needs `docs.private` for that type. If the plugin cannot read the document, `print` does not come, and going back to what it already says answers `missing`, unless the plugin kept that version and has `history.read`.",
         "Tisty shows the person the differences, and they decide. The current content is kept as one more version. If the document already says that, it answers `done` without asking.",
         "After the person says no, asking for that same change answers `declined` without asking. After three noes in a row, any does, until Tisty is opened again or the person runs one of the plugin's commands from a button Tisty draws.",
         "A file also needs a place chosen for good to write in it, and `mirror.out`, or `mirror.obeyed` or `mirror.runnable` instead when another program obeys or runs it."

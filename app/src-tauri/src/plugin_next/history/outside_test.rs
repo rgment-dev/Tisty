@@ -215,6 +215,25 @@ fn each_call_on_a_file_takes_its_own_permission_and_no_other() {
 }
 
 #[test]
+fn who_only_keeps_a_file_is_not_told_whether_it_changed() {
+    let (lab, folder) = Lab::written_from_some(READS);
+    let whole = |id| grant(id, Reach::Everything);
+    let narrow = grant("history.read", Reach::Folder(folder));
+    let sees_some = record(
+        "scribe",
+        Provenance::Reviewed,
+        vec![whole("history.keep"), narrow],
+    );
+    for who in [holding(&["history.keep"]), sees_some] {
+        for name in ["a", "b"] {
+            let args = json!({ "of": now(FILE), "name": name });
+            let said = lab.room.call(&who, "history.keep", args).unwrap();
+            assert_eq!(said["things"], json!([now(FILE)]), "{name}");
+        }
+    }
+}
+
+#[test]
 fn what_a_file_says_now_takes_files_read_and_no_history() {
     let lab = Lab::new();
     lab.writes(FILE, "one\n");
