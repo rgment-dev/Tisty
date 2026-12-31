@@ -41,5 +41,17 @@
   "agents.import": "Abrir la ventana donde la persona elige qué archivos de sus agentes incorpora a Tisty.",
   "agents.sessions": "Saber qué agentes trabajaron en una tarea.",
   "processes.run": "Ejecutar un script en el equipo. La persona lo lee y lo confirma cada vez.",
-  "platform.wsl": "Usar las distribuciones de Linux instaladas en WSL."
+  "platform.wsl": "Usar las distribuciones de Linux instaladas en WSL.",
+  "tasks.change": {
+    "since": "1.1.0",
+    "said": "Cambiar tareas: título, lista, días, prioridad, recordatorios, etiquetas y pasos."
+  },
+  "tasks.close": {
+    "since": "1.1.0",
+    "said": "Completar tareas y volver a abrirlas."
+  },
+  "clock.own": {
+    "since": "1.1.0",
+    "said": "Programar una hora a la que Tisty active el plugin."
+  }
 }

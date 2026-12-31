@@ -233,14 +233,22 @@
       "notes": [
         "Devuelve hasta 500 tareas por página, de la más antigua a la más reciente.",
         "Las tareas descartadas u ocultas no se incluyen.",
-        "Si la lista indicada no existe o el plugin no tiene acceso a ella, el resultado está vacío y la llamada no se rechaza."
+        "Si la lista indicada no existe o el plugin no tiene acceso a ella, el resultado está vacío y la llamada no se rechaza.",
+        {
+          "since": "1.1.0",
+          "said": "Con `every`, un filtro que nombra una tarea fuera del alcance del plugin no devuelve tareas, y la llamada también se rechaza con `invalid` si el estado se indica dos veces o si `every` pide algo que Tisty no puede buscar."
+        }
       ],
       "params": {
         "after": "Valor de `next` de la página anterior. Si se omite, se devuelve la primera página.",
         "from": "Primer día del período en que se completaron las tareas, incluido, como `2026-12-21`. Requiere `status` en `closed`.",
         "list": "Identificador de una lista, para obtener solo sus tareas.",
         "status": "Estado de las tareas. Si se omite, se devuelven las abiertas.",
-        "to": "Último día del período en que se completaron las tareas, incluido, como `2026-12-21`. Requiere `status` en `closed`."
+        "to": "Último día del período en que se completaron las tareas, incluido, como `2026-12-21`. Requiere `status` en `closed`.",
+        "every": {
+          "since": "1.1.0",
+          "said": "Solo las tareas que cumplen este filtro. Puede indicar el estado en lugar de `status`, nunca los dos."
+        }
       },
       "errors": {
         "denied": "El plugin no tiene el permiso `tasks.read`.",
@@ -279,7 +287,15 @@
         "Si el permiso del plugin está limitado a una lista, `list` es obligatorio. En una lista archivada no se pueden crear tareas.",
         "Si ya existe una tarea con el mismo `source`, abierta o completada, Tisty devuelve esa y no crea otra. Si la persona la eliminó o la descartó, tampoco la crea de nuevo.",
         "La dirección de `source` queda en la tarea, a la vista de la persona. Tisty solo le quita los parámetros de seguimiento. No envíes direcciones con claves ni enlaces de un solo uso: si Tisty reconoce una contraseña o una clave, rechaza la llamada.",
-        "Si dos equipos crean una tarea con el mismo `source` antes de sincronizar, puede quedar una o las dos. Al repetir la llamada, Tisty devuelve una de las que quedaron."
+        "Si dos equipos crean una tarea con el mismo `source` antes de sincronizar, puede quedar una o las dos. Al repetir la llamada, Tisty devuelve una de las que quedaron.",
+        {
+          "since": "1.1.0",
+          "said": "`reminders` requiere además `notices.show`. Sin ese permiso, la llamada se rechaza con `denied` y no se escribe nada."
+        },
+        {
+          "since": "1.1.0",
+          "said": "Un recordatorio sin hora, o una etiqueta que no es una palabra, se rechaza con `invalid`."
+        }
       ],
       "params": {
         "title": "Título de la tarea, en una línea. Máximo 500 caracteres.",
@@ -287,7 +303,19 @@
         "deadline": "Fecha límite, con el mismo formato.",
         "list": "Identificador de la lista. Si se omite, la tarea queda sin lista.",
         "source": "Dirección `https://` de origen. Cada dirección crea una sola tarea.",
-        "steps": "Pasos iniciales. Máximo 50, de hasta 500 caracteres cada uno."
+        "steps": "Pasos iniciales. Máximo 50, de hasta 500 caracteres cada uno.",
+        "priority": {
+          "since": "1.1.0",
+          "said": "Prioridad. Si se omite, la tarea no tiene."
+        },
+        "tags": {
+          "since": "1.1.0",
+          "said": "Etiquetas de la tarea, sin `#`."
+        },
+        "reminders": {
+          "since": "1.1.0",
+          "said": "Cuándo debe sonar la tarea, hasta 10, cada uno con su hora, en la hora local de la persona."
+        }
       },
       "errors": {
         "denied": "El plugin no tiene el permiso `tasks.write`.",
@@ -357,7 +385,11 @@
       ],
       "params": {
         "query": "Palabras que se buscan. La tarea debe contenerlas todas. Una \"frase entre comillas\" se busca completa. Máximo 200 caracteres. Si está en blanco, no hay resultados.",
-        "limit": "Cantidad máxima de resultados, de 1 a 50. Si se omite, es 20."
+        "limit": "Cantidad máxima de resultados, de 1 a 50. Si se omite, es 20.",
+        "every": {
+          "since": "1.1.0",
+          "said": "Solo las tareas que cumplen este filtro."
+        }
       },
       "errors": {
         "denied": "El plugin no tiene el permiso `tasks.read`.",
@@ -451,6 +483,56 @@
         "invalid": "Un elemento está repetido, el número supera 9999, el cambio no se admite en ese elemento, `countLabel` no cabe en una línea, o el botón de la ventana de un bloque se cambia desde otra página.",
         "missing": "El manifiesto no declara ese elemento.",
         "busy": "El plugin hizo la llamada más de 20 veces en 10 segundos."
+      }
+    },
+    "tasks.update": {
+      "since": "1.1.0",
+      "does": "Cambia una tarea: su título, lista, días, prioridad, recordatorios, etiquetas y pasos.",
+      "notes": [
+        "Lo que se omite queda como estaba.",
+        "La persona recibe un aviso y puede deshacer el cambio, salvo que lo haya hecho con un clic justo antes.",
+        "Un recordatorio que la tarea no tenía requiere además `notices.show`. Sin ese permiso, la llamada se rechaza y no se escribe nada."
+      ],
+      "params": {
+        "id": "Identificador de la tarea, como lo devuelve `tasks.list`.",
+        "title": "Título nuevo. Los recordatorios que tiene la tarea suenan con este nombre.",
+        "list": "Identificador de la lista a la que pasa, o `null` para ninguna.",
+        "day": "Día previsto, como `2026-12-21` o `2026-12-21T09:30`, o `null` para ninguno.",
+        "deadline": "Fecha límite, con el mismo formato, o `null` para ninguna.",
+        "priority": "Prioridad, o `null` para ninguna.",
+        "reminders": "Cuándo debe sonar la tarea, hasta 10, cada uno con su hora, en la hora local de la persona. Reemplazan a los que tenía.",
+        "addTags": "Etiquetas que se agregan, sin `#`.",
+        "removeTags": "Etiquetas que se quitan, sin `#`.",
+        "steps": "Pasos que se agregan, cambian o quitan. Los demás se mantienen."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `tasks.change`, o `notices.show` para un recordatorio que la tarea no tenía.",
+        "invalid": "Un parámetro falta, sobra o no está bien formado.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "locked": "La tarea está completada.",
+        "unfit": "Un agente dijo que está hecha y la persona no ha respondido, o el paso que se quita tiene notas, registros o una página.",
+        "behind": "Otro equipo puede tener algo más reciente, o todavía no se ha descargado desde él.",
+        "busy": "Alguien más escribía ahí, y seguía haciéndolo después de que Tisty esperó."
+      }
+    },
+    "tasks.close": {
+      "since": "1.1.0",
+      "does": "Completa una tarea o la vuelve a abrir.",
+      "notes": [
+        "Una tarea que se repite pasa a su siguiente día, y `things` trae también esa.",
+        "La persona recibe un aviso y puede deshacer el cambio, salvo que lo haya hecho con un clic justo antes."
+      ],
+      "params": {
+        "id": "Identificador de la tarea, como lo devuelve `tasks.list`.",
+        "reopen": "Con `true`, vuelve a abrir la tarea. Si se omite, se completa."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `tasks.close`.",
+        "invalid": "Un parámetro falta, sobra o no está bien formado.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "unfit": "Espera a la persona: un agente dijo que está hecha o pidió volver a abrirla, tiene partes abiertas, o se repite y ya existe una vuelta posterior.",
+        "behind": "Otro equipo puede tener algo más reciente, o todavía no se ha descargado desde él.",
+        "busy": "Alguien más escribía ahí, y seguía haciéndolo después de que Tisty esperó."
       }
     }
   },
@@ -783,7 +865,11 @@
         "from": "Primer día del período en que se completaron las tareas, incluido, como `2026-12-21`. Requiere `status` en `closed`.",
         "list": "Identificador de una lista, para obtener solo sus tareas.",
         "status": "Estado de las tareas. Si se omite, se devuelven las abiertas.",
-        "to": "Último día del período en que se completaron las tareas, incluido, como `2026-12-21`. Requiere `status` en `closed`."
+        "to": "Último día del período en que se completaron las tareas, incluido, como `2026-12-21`. Requiere `status` en `closed`.",
+        "every": {
+          "since": "1.1.0",
+          "said": "Solo las tareas que cumplen este filtro. Puede indicar el estado en lugar de `status`, nunca los dos."
+        }
       }
     },
     "TaskRead": {
@@ -803,7 +889,15 @@
         "priority": "Prioridad, o `null` si no tiene.",
         "steps": "Pasos de la tarea, en orden.",
         "tags": "Etiquetas de la tarea, sin `#`.",
-        "title": "Título de la tarea."
+        "title": "Título de la tarea.",
+        "references": {
+          "since": "1.1.0",
+          "said": "Lo que ayuda a entender la tarea: páginas, tickets, commits y las tareas y documentos que el plugin puede leer. Nunca se incluyen una sesión de un asistente, una carpeta o un archivo de un equipo ni una dirección que contiene una clave."
+        },
+        "reminders": {
+          "since": "1.1.0",
+          "said": "Cuándo debe sonar la tarea, del más próximo al más lejano, con el formato de `day`."
+        }
       }
     },
     "StepCard": {
@@ -854,7 +948,19 @@
         "list": "Identificador de la lista. Si se omite, la tarea queda sin lista.",
         "source": "Dirección `https://` de origen. Cada dirección crea una sola tarea.",
         "steps": "Pasos iniciales. Máximo 50, de hasta 500 caracteres cada uno.",
-        "title": "Título de la tarea, en una línea. Máximo 500 caracteres."
+        "title": "Título de la tarea, en una línea. Máximo 500 caracteres.",
+        "priority": {
+          "since": "1.1.0",
+          "said": "Prioridad. Si se omite, la tarea no tiene."
+        },
+        "tags": {
+          "since": "1.1.0",
+          "said": "Etiquetas de la tarea, sin `#`."
+        },
+        "reminders": {
+          "since": "1.1.0",
+          "said": "Cuándo debe sonar la tarea, hasta 10, cada uno con su hora, en la hora local de la persona."
+        }
       }
     },
     "NoteWritten": {
@@ -926,7 +1032,11 @@
         "title": "Título del registro.",
         "url": "Dirección web, o `null` si no tiene.",
         "via": "Nombre del agente o identificador del plugin que lo escribió. Es `null` si lo escribió la persona o si no se conoce.",
-        "why": "Motivo del estado actual, o `null` si no se indicó."
+        "why": "Motivo del estado actual, o `null` si no se indicó.",
+        "type": {
+          "since": "1.1.0",
+          "said": "Qué es el registro, en una palabra: hoy `pr`, `issue` o `pending`. Versiones posteriores pueden agregar otras."
+        }
       }
     },
     "RecordKind": {
@@ -983,7 +1093,11 @@
       "is": "Parámetros de `tasks.search`.",
       "fields": {
         "limit": "Cantidad máxima de resultados, de 1 a 50. Si se omite, es 20.",
-        "query": "Palabras que se buscan. La tarea debe contenerlas todas. Una \"frase entre comillas\" se busca completa. Máximo 200 caracteres. Si está en blanco, no hay resultados."
+        "query": "Palabras que se buscan. La tarea debe contenerlas todas. Una \"frase entre comillas\" se busca completa. Máximo 200 caracteres. Si está en blanco, no hay resultados.",
+        "every": {
+          "since": "1.1.0",
+          "said": "Solo las tareas que cumplen este filtro."
+        }
       }
     },
     "UiCopyArgs": {
@@ -1200,6 +1314,93 @@
       "is": "Datos que envía un plugin cuando no guarda el texto de una captura rápida.",
       "fields": {
         "reason": "Motivo, en una línea. Máximo 200 caracteres. Solo lo envía un plugin, en respuesta a `capture.keep`."
+      }
+    },
+    "TasksUpdateArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `tasks.update`.",
+      "fields": {
+        "id": "Identificador de la tarea, como lo devuelve `tasks.list`.",
+        "title": "Título nuevo.",
+        "list": "Identificador de la lista a la que pasa, o `null` para ninguna.",
+        "day": "Día previsto, o `null` para ninguno.",
+        "deadline": "Fecha límite, o `null` para ninguna.",
+        "priority": "Prioridad, o `null` para ninguna.",
+        "reminders": "Cuándo debe sonar la tarea. Reemplazan a los que tenía.",
+        "addTags": "Etiquetas que se agregan, sin `#`.",
+        "removeTags": "Etiquetas que se quitan, sin `#`.",
+        "steps": "Pasos que se agregan, cambian o quitan."
+      }
+    },
+    "TasksCloseArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `tasks.close`.",
+      "fields": {
+        "id": "Identificador de la tarea, como lo devuelve `tasks.list`.",
+        "reopen": "Con `true`, vuelve a abrir la tarea."
+      }
+    },
+    "StepChange": {
+      "since": "1.1.0",
+      "is": "Un paso que se agrega, cambia o quita.",
+      "fields": {
+        "id": "Identificador del paso, como lo devuelve `tasks.get`. Si se omite, es un paso nuevo y `text` es obligatorio.",
+        "text": "Lo que dice el paso.",
+        "done": "Si está marcado como hecho.",
+        "remove": "Si se quita."
+      }
+    },
+    "TaskFilter": {
+      "since": "1.1.0",
+      "is": "Qué tareas: las que cumplen todo lo que dice el filtro. Una lista vacía no pide nada.",
+      "fields": {
+        "status": "Si siguen pendientes o están hechas.",
+        "lists": "Identificadores de listas, hasta 20, para las tareas de cualquiera de ellas.",
+        "tags": "Etiquetas que tiene la tarea, todas, sin `#`.",
+        "priorities": "Cualquiera de estas prioridades.",
+        "day": "El día previsto. Una tarea sin día queda fuera.",
+        "deadline": "La fecha límite. Una tarea sin fecha límite queda fuera.",
+        "owner": "De quién es la tarea.",
+        "partOf": "Identificador de una tarea, para sus partes."
+      }
+    },
+    "DaySpan": {
+      "since": "1.1.0",
+      "is": "Varios días seguidos. Sin ninguno de los extremos, cualquier día.",
+      "fields": {
+        "from": "El primer día.",
+        "to": "El último día, incluido."
+      }
+    },
+    "TaskReference": {
+      "since": "1.1.0",
+      "is": "Algo que ayuda a entender una tarea o uno de sus pasos.",
+      "fields": {
+        "id": "Su identificador.",
+        "kind": "A qué apunta, como `pr`, `issue`, `ticket`, `commit`, `branch`, `page`, `web`, `doc` o `task`. Versiones posteriores pueden agregar otros.",
+        "title": "Su título, o `null`.",
+        "target": "Su dirección, el identificador de un documento o una tarea, el hash de un commit o el nombre de una rama, o `null`.",
+        "repo": "Repositorio de un commit o de una rama, o `null`.",
+        "step": "Identificador del paso al que se refiere, o `null` si se refiere a toda la tarea."
+      }
+    },
+    "Settled": {
+      "since": "1.1.0",
+      "is": "Cómo terminó una escritura.",
+      "fields": {
+        "answer": "Cómo terminó.",
+        "things": "Lo que creó o cambió, una vez hecho. En otro caso, está vacío.",
+        "print": "Nombra lo que dice ahora el único elemento escrito, para enviarlo en la siguiente escritura. Es `null` si no hay ninguno o si son varios.",
+        "review": "Valor que recibe `reviews.open` para mostrarlo mientras está en espera. En otro caso, `null`."
+      }
+    },
+    "Outcome": {
+      "since": "1.1.0",
+      "is": "Cómo terminó una escritura o una pregunta a la persona. Ninguno es un error.",
+      "values": {
+        "done": "Se hizo.",
+        "waiting": "Queda guardado, y nada cambia hasta que la persona decida. `reviews.list` lo muestra.",
+        "declined": "La persona dijo que no."
       }
     }
   }

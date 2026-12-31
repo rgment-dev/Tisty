@@ -19,6 +19,11 @@ onAsked("capture.keep", async ({ text }) => {
 // card.changed
 onAsked("card.changed", ({ doc }) => drawCard(doc));
 
+// clock.rang
+onAsked("clock.rang", ({ alarm }) => {
+  if (alarm === "water") refresh();
+});
+
 // command.run
 onCommands({
   count: async ({ doc }) => {
