@@ -134,7 +134,8 @@ impl KeysHere {
         let (by, ..) = unsigned(what.from).ok_or(Why::Unread)?;
         let record = self.plugins.get(&by).ok_or(Why::Off)?;
         let now = (self.readers(&by, record, from.toward)).ok_or(Why::Failed)?;
-        let said = plugin_passing::said_in_a_round(&private, record, (from, &one.what), &now);
+        let its = (from, Some(&one.what));
+        let said = plugin_passing::said_in_a_round(&private, record, its, &now);
         match said.is_none() && !holds(record, PASS) {
             true => Err(Why::Secret),
             false => Ok(said),
@@ -145,7 +146,7 @@ impl KeysHere {
     pub fn told_nothing(&self, name: &str) -> bool {
         let unsaid = self.unsaid.borrow();
         let one = unsaid.get(name);
-        one.is_some_and(|one| one.from.toward == Toward::In)
+        one.is_some_and(|one| one.from.toward != Toward::Out)
     }
 
     fn asks(&self, one: One) {
@@ -184,30 +185,54 @@ impl Keys for KeysHere {
         );
         let seal = key.seal(what.about());
         let text = String::from_utf8_lossy(what.words);
-        let keys = veiled::prints(&text, what.hides, &key, &about);
-        if keys.is_empty() {
+        let prints = |words: &str| {
+            let mut all = veiled::prints(words, what.hides, &key, &about);
+            if what.whole == Some(Why::Showing) {
+                let left = what.in_sight(words);
+                all.extend(left.iter().map(|one| key.print(&about, one.as_bytes())));
+            }
+            all
+        };
+        let mut keys = prints(&text);
+        if what.whole.is_none() && keys.is_empty() {
             return Ok(seal);
         }
         // Whoever reads the document has read those there already, but not a plugin that turns it.
-        let had = veiled::prints(what.had, what.hides, &key, &about);
-        if !what.turned && keys.is_subset(&had) {
+        let had = prints(what.had);
+        if what.whole != Some(Why::Marked) && !what.turned && keys.is_subset(&had) {
             return Ok(Seal::open());
         }
+        let now = (self.readers(&by, record, Toward::In)).ok_or(Why::Failed)?;
+        let private = self.paths.private();
         let from = self.from((&by, place), what.root, Toward::In);
+        let toward = match what.whole {
+            None => Toward::In,
+            Some(why) => {
+                let of_all = plugin_passing::said_in_a_round(&private, record, (&from, None), &now);
+                match (why, of_all) {
+                    (_, Some(Word::LeftOut)) if !keys.is_empty() => return Err(Why::Secret),
+                    (Why::Marked, _) => Toward::Marked,
+                    (_, Some(Word::AsIs)) => return Ok(Seal::open()),
+                    _ => Toward::Showing,
+                }
+            }
+        };
+        if toward == Toward::Marked {
+            keys.insert(key.print(&about, b"marked"));
+        }
+        let from = Source { toward, ..from };
         let one = Holding {
             about,
             title: inside(what.root, what.at),
             found: veiled::veiled(&text, what.hides, &seal).found,
             keys,
         };
-        let now = (self.readers(&by, record, from.toward)).ok_or(Why::Failed)?;
-        let private = self.paths.private();
         let of_it = kept::said_of_it(&private, &record.id, &from, &one);
         // Covering them all would take from the document the ones the person has in it, so they say it of that very file.
         let takes = !one.keys.is_disjoint(&had);
         let left = matches!(of_it, Some((Word::LeftOut, _)));
         let waits = holds(record, PASS) || takes || left;
-        let said = plugin_passing::said_in_a_round(&private, record, (&from, &one), &now);
+        let said = plugin_passing::said_in_a_round(&private, record, (&from, Some(&one)), &now);
         let enough =
             |word: &Word| *word != Word::Covered || !takes || of_it == Some((Word::Covered, true));
         match said.filter(enough) {
@@ -220,9 +245,10 @@ impl Keys for KeysHere {
                     from,
                     what: one,
                 });
-                match waits {
-                    true => Err(Why::Keys),
-                    false => Ok(seal),
+                match (what.whole, waits) {
+                    (Some(why), _) => Err(why),
+                    (None, true) => Err(Why::Keys),
+                    (None, false) => Ok(seal),
                 }
             }
         }
@@ -240,7 +266,7 @@ impl Keys for KeysHere {
 
 /// Whether it waits for what the person says of its passwords, and for nothing else.
 pub fn waits(seen: &Foreseen) -> bool {
-    seen.act == Act::Wait(Why::Keys)
+    matches!(seen.act, Act::Wait(why) if why.of_keys())
 }
 
 /// How many passwords of its file came in covered, and since then it goes no way but in.

@@ -1000,10 +1000,24 @@ fn comes(
     if theirs.len() as u64 > crate::docs::BODY_AT_MOST {
         return Err(Why::TooBig);
     }
-    if covered(&now) {
-        return Err(Why::Covered);
-    }
     let hides = one.hides_since(book.row(&one.at));
+    if covered(&now) {
+        one.comes_whole(&now, hides, Why::Marked)?;
+        // It is not written: its marks are the ones that were there.
+        return match act {
+            Act::Weave => Err(Why::Both),
+            _ => {
+                let does = Does::Bring {
+                    words: theirs,
+                    file: now.clone(),
+                    now,
+                    finish,
+                    hid: 0,
+                };
+                Ok((act, does))
+            }
+        };
+    }
     if let Some((says, hid)) = let_in(one, &now, hides)? {
         let (words, _) = (one.form.brought(from, &says)).map_err(|_| Why::Unfit)?;
         return match act {
@@ -1098,20 +1112,17 @@ pub(super) fn let_in(
     hides: Hides,
 ) -> Result<Option<(Vec<u8>, usize)>, Why> {
     let text = std::str::from_utf8(now).map_err(|_| Why::Unfit)?;
-    let many = one.keys_in(now, hides)?;
-    let cover = |seal: &Seal| veiled(text, hides, seal).text;
-    let covered = cover(&any_seal());
-    // The number of a mark reads as a password too.
-    if crate::agent::secret_in(unnumbered(&covered).as_bytes()).is_some() {
-        return Err(Why::Secret);
-    }
-    if many == 0 {
-        return Ok(None);
-    }
-    match one.lets_in(now, hides) {
-        Ok(seal) => Ok(seal.hides().then(|| (cover(&seal).into_bytes(), many))),
-        // Its document came so from another computer, and there is nothing to bring.
-        Err(Why::Keys) if has(one, covered.as_bytes()) => Ok(Some((covered.into_bytes(), many))),
+    let cover = |seal: &Seal| veiled(text, hides, seal).text.into_bytes();
+    match one.comes_in(now, hides) {
+        Ok(comes) => Ok(comes.map(|(seal, many)| (cover(&seal), many))),
+        Err(Why::Keys) => {
+            let covered = cover(&any_seal());
+            // Its document came so from another computer, and there is nothing to bring.
+            match has(one, &covered) {
+                true => Ok(Some((covered, one.keys_in(now, hides)?))),
+                false => Err(Why::Keys),
+            }
+        }
         Err(why) => Err(why),
     }
 }

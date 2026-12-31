@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use super::*;
-use crate::mirror::keys::tests::{Brings, Says};
+use crate::mirror::keys::tests::{Brings, IN_A_LINK, Says};
 use crate::mirror::round::tests::same;
 use crate::mirror::{Answer, Form, Keys, Stood, Ways, foresee, round};
 use crate::veiled::{Hides, Seal, holds_a_mark, missing, veiled};
@@ -309,6 +309,22 @@ fn a_password_comes_as_it_is_through_a_plugin_once_the_person_says_so() {
 }
 
 #[test]
+fn a_password_no_mark_covers_reaches_its_plugin_only_once_the_person_says_so() {
+    let mut room = room(BOTH);
+    room.round();
+    let link = format!("see {} there", IN_A_LINK.trim_end());
+    room.file(&format!("[{link}]"));
+    room.brings = Some(Err(Why::Showing));
+    room.asked.clear();
+    assert_eq!(room.round(), Act::Wait(Why::Showing));
+    assert!(room.asked.is_empty(), "its plugin is asked for nothing");
+    room.brings = Some(Ok(true));
+    assert_eq!(room.round(), Act::Bring);
+    assert_eq!(room.doc, format!("# {link}\n"));
+    assert_eq!(room.round(), Act::Rest);
+}
+
+#[test]
 fn a_password_its_plugin_leaves_out_keeps_the_file_though_it_came_as_it_is() {
     let mut room = room(BOTH);
     (room.brings, room.drops) = (Some(Ok(true)), true);
@@ -382,7 +398,12 @@ fn a_file_of_variables_that_says_the_same_already_follows_its_document() {
 #[test]
 fn a_file_a_plugin_makes_is_not_written_over_while_it_holds_a_password_or_is_too_long_to_look_at() {
     let long = format!("[{}]", "a".repeat(crate::docs::READ_AT_MOST as usize));
-    for (file, why) in [(format!("[{KEY}]"), Why::Secret), (long, Why::TooBig)] {
+    let link = format!("[{}]", IN_A_LINK.trim_end());
+    for (file, why) in [
+        (format!("[{KEY}]"), Why::Secret),
+        (link, Why::Secret),
+        (long, Why::TooBig),
+    ] {
         let mut room = room(BOTH);
         assert_eq!(room.round(), Act::Write);
         room.file(&file);

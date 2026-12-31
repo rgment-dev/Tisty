@@ -143,7 +143,7 @@ impl Group<'_> {
 fn held(act: Act) -> Option<Why> {
     match act {
         // Its passwords are asked about once the rest has their yes.
-        Act::Wait(Why::Keys) => None,
+        Act::Wait(why) if why.of_keys() => None,
         Act::Wait(why) => Some(why),
         _ => None,
     }

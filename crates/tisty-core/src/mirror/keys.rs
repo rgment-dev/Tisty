@@ -8,7 +8,9 @@ use std::rc::Rc;
 use super::book::one_name;
 use super::{Book, Piece, Row, Thing, Ways, Why};
 use crate::linked::{on_disk, printed};
-use crate::veiled::{Hides, Seal, missing, missing_turned, says_more, text_of, told, veiled};
+use crate::veiled::{
+    Hides, Seal, missing, missing_turned, says_more, text_of, told, unnumbered, veiled,
+};
 
 /// What would be written outside, and where.
 #[derive(Debug, Clone, Copy)]
@@ -37,9 +39,22 @@ pub struct Arriving<'a> {
     pub hides: Hides,
     /// Its plugin reads it before the document does.
     pub turned: bool,
+    /// Why it comes as it is or not at all: `Why::Marked` or `Why::Showing`.
+    pub whole: Option<Why>,
 }
 
 impl Arriving<'_> {
+    /// The lines of those words where a mark leaves a password in sight, or all of them when it may go on in others.
+    pub fn in_sight(&self, words: &str) -> Vec<String> {
+        let name = self.at.file_name().unwrap_or_default().to_string_lossy();
+        let left = left_in_sight(&veiled(words, Hides::of(&name), &any_seal()).text);
+        let goes_on = |line: &String| crate::agent::opens_a_private_key(line);
+        match left.is_empty() || left.iter().any(goes_on) {
+            true => vec![words.to_owned()],
+            false => left,
+        }
+    }
+
     /// What seals its marks, the same each time it comes.
     pub fn about(&self) -> String {
         about(self.from, self.at)
@@ -55,7 +70,8 @@ pub trait Keys: fmt::Debug {
     /// `Why::Keys` while they said nothing of these very ones, and `Why::Secret` when they are to stay in.
     fn let_out(&self, what: &Leaving<'_>) -> Result<(), Why>;
     /// What they come in under: one that hides nothing when they come as they are. `Why::Keys` while it is for the person
-    /// to say, and `Why::Secret` when they are not to come.
+    /// to say, `Why::Secret` when they are not to come, and why they cannot come covered while that is
+    /// to be said.
     fn let_in(&self, what: &Arriving<'_>) -> Result<Seal, Why>;
     /// Whether they last said that those of that file are not to come, whichever they are: one too long to be looked through
     /// says none of its own.
@@ -118,32 +134,62 @@ impl Thing<'_> {
             .any(|row| row.hid > 0 && row.of(self.from, self.doc) && hides(row))
     }
 
-    /// How many passwords a file says. One that a mark would not cover whole does not come in.
+    /// How many passwords a file says, or `Why::Showing` when a mark would not cover one whole.
     pub(super) fn keys_in(&self, words: &[u8], hides: Hides) -> Result<usize, Why> {
         let Some(text) = text_of(words) else {
             return Ok(0);
         };
         let covered = veiled(&text, hides, &any_seal());
+        if !left_in_sight(&covered.text).is_empty() {
+            return Err(Why::Showing);
+        }
         match covered.found.len() {
             0 => Ok(0),
             many => match says_more(words, Some(&covered.text), &|| false) {
                 Some(false) => Ok(many),
-                _ => Err(Why::Secret),
+                _ => Err(Why::Showing),
             },
         }
     }
 
+    /// Under what its passwords come in and how many they are, or none when it comes as it is.
+    pub(super) fn comes_in(&self, now: &[u8], hides: Hides) -> Result<Option<(Seal, usize)>, Why> {
+        match self.keys_in(now, hides) {
+            Ok(0) => Ok(None),
+            Ok(many) => {
+                let seal = self.lets_into(self.words, now, hides, None)?;
+                Ok(seal.hides().then_some((seal, many)))
+            }
+            Err(why) => self.comes_whole(now, hides, why).map(|()| None),
+        }
+    }
+
+    /// Whether the person lets in as it is what cannot come covered, for that reason.
+    pub(super) fn comes_whole(&self, now: &[u8], hides: Hides, why: Why) -> Result<(), Why> {
+        match self.keys.is_some() && !self.lets_into(self.words, now, hides, Some(why))?.hides() {
+            true => Ok(()),
+            false => Err(why),
+        }
+    }
+
     /// The same as `Keys::let_in`, or that they do not come where nobody can tell.
-    pub(super) fn lets_in(&self, words: &[u8], hides: Hides) -> Result<Seal, Why> {
-        self.lets_into(self.words, words, hides)
-    }
-
-    fn lets_into(&self, had: &str, words: &[u8], hides: Hides) -> Result<Seal, Why> {
+    fn lets_into(
+        &self,
+        had: &str,
+        words: &[u8],
+        hides: Hides,
+        whole: Option<Why>,
+    ) -> Result<Seal, Why> {
         let keys = self.keys.ok_or(Why::Secret)?;
-        keys.let_in(&self.arriving(had, words, hides))
+        keys.let_in(&self.arriving(had, words, (hides, whole)))
     }
 
-    fn arriving<'a>(&'a self, had: &'a str, words: &'a [u8], hides: Hides) -> Arriving<'a> {
+    fn arriving<'a>(
+        &'a self,
+        had: &'a str,
+        words: &'a [u8],
+        (hides, whole): (Hides, Option<Why>),
+    ) -> Arriving<'a> {
         Arriving {
             from: self.from,
             doc: self.doc,
@@ -153,11 +199,12 @@ impl Thing<'_> {
             words,
             hides,
             turned: self.shaped.is_some(),
+            whole,
         }
     }
 
     pub(super) fn left_out(&self) -> bool {
-        let what = self.arriving("", &[], self.hides());
+        let what = self.arriving("", &[], (self.hides(), None));
         self.keys.is_some_and(|keys| keys.left_out(&what))
     }
 
@@ -169,7 +216,11 @@ impl Thing<'_> {
         match now {
             _ if book.row(&self.at).is_some_and(known) => None,
             None => Some(Why::TooBig),
-            Some(now) => (self.lacks(now, self.hides()) > 0).then_some(Why::Secret),
+            Some(now) => {
+                let hides = self.hides();
+                let holds = self.keys_in(now, hides).is_err() || self.lacks(now, hides) > 0;
+                holds.then_some(Why::Secret)
+            }
         }
     }
 
@@ -181,13 +232,14 @@ impl Thing<'_> {
         };
         // Its plugin has read none of them, whatever the document says.
         let hides = self.hides();
-        if self.keys_in(now, hides)? == 0 {
+        let many = self.keys_in(now, hides);
+        if many == Ok(0) {
             return Ok(false);
         }
         // They went out through it as the person said, so it has read those very ones.
-        let went = self.ways.out && self.lacks(now, hides) == 0;
+        let went = many.is_ok() && self.ways.out && self.lacks(now, hides) == 0;
         Ok(went && self.lets_out(self.words.as_bytes()).is_ok()
-            || !self.lets_in(now, hides)?.hides())
+            || self.comes_in(now, hides)?.is_none())
     }
 
     /// Whether a file its plugin made says a password that its document does not.
@@ -236,17 +288,21 @@ impl Thing<'_> {
         let hides = self.hides();
         match self.keys_in(now, hides) {
             Ok(0) => 0,
-            Ok(_)
-                if self
-                    .lets_into("", now, hides)
-                    .is_ok_and(|seal| !seal.hides()) =>
-            {
-                0
-            }
-            Ok(many) => many,
-            Err(_) => 1,
+            many => match self.lets_into("", now, hides, many.err()) {
+                Ok(seal) if !seal.hides() => 0,
+                _ => many.unwrap_or(1),
+            },
         }
     }
+}
+
+fn left_in_sight(covered: &str) -> Vec<String> {
+    // The number of a mark reads as a password too.
+    let text = unnumbered(covered);
+    let lines: Vec<&str> = text.lines().collect();
+    let told = crate::agent::secrets_in(text.as_bytes()).into_iter();
+    told.filter_map(|one| lines.get(one.line - 1).map(|line| (*line).to_owned()))
+        .collect()
 }
 
 /// For what is only counted or set side by side, since its marks are told to nobody.
@@ -258,9 +314,31 @@ pub(super) fn any_seal() -> Seal {
 pub(super) mod tests {
     use super::*;
 
+    /// One that no mark covers.
+    pub const IN_A_LINK: &str = "https://h.example/?token=-----BEGIN PRIVATE KEY-----&x=1\n";
+
     /// A person who said that of whatever goes, and of whatever comes when it is `Ok`: that it comes covered.
     #[derive(Debug)]
     pub struct Says(pub Result<(), Why>);
+
+    /// One who said that of what comes as it is or not at all, or nothing yet.
+    #[derive(Debug)]
+    pub struct Whole(pub Option<Result<(), Why>>);
+
+    impl Keys for Whole {
+        fn let_out(&self, _: &Leaving<'_>) -> Result<(), Why> {
+            Ok(())
+        }
+
+        fn let_in(&self, what: &Arriving<'_>) -> Result<Seal, Why> {
+            let why = what.whole.ok_or(Why::Failed)?;
+            self.0.unwrap_or(Err(why)).map(|()| Seal::open())
+        }
+
+        fn left_out(&self, _: &Arriving<'_>) -> bool {
+            self.0 == Some(Err(Why::Secret))
+        }
+    }
 
     /// One who said that of whatever comes, and lets all go: whether it comes as it is.
     #[derive(Debug)]

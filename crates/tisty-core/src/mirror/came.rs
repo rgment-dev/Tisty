@@ -116,8 +116,8 @@ pub fn words_of(at: &Path, bytes: &[u8], seal: &Seal) -> Result<String, Why> {
     let name = at.file_name().unwrap_or_default().to_string_lossy();
     let text = veiled::text_of(bytes).filter(|text| !text.contains('\0'));
     let shown = veiled(&text.ok_or(Why::Unfit)?, Hides::of(&name), seal).text;
-    if veiled::says_more(bytes, Some(&shown), &|| false) != Some(false) {
-        return Err(Why::Secret);
+    if seal.hides() && veiled::says_more(bytes, Some(&shown), &|| false) != Some(false) {
+        return Err(Why::Showing);
     }
     // Read as it was written: with two bytes for a letter, one with no words does not look empty.
     if blank(&shown) {
@@ -431,15 +431,22 @@ fn brings(
         Err(Why::Emptied) if yes => Ok(settled("")),
         told => told,
     };
-    let words = read(comes.seal)?;
-    let many = one.keys_in(now, one.hides())?;
-    let (words, hid) = match (many, one.keys.is_some()) {
-        (0, _) | (_, false) => (words, many),
-        _ => match one.lets_in(now, one.hides()) {
-            Ok(seal) if seal.hides() => (words, many),
-            Ok(seal) => (read(&seal)?, 0),
+    let (words, hid) = match (read(comes.seal), one.keys_in(now, one.hides())) {
+        (Err(why), _) if why != Why::Showing => return Err(why),
+        (Ok(words), Ok(many)) if many == 0 || one.keys.is_none() => (words, many),
+        (Err(why), Ok(0)) => {
+            one.comes_whole(now, one.hides(), why)?;
+            (read(&Seal::open())?, 0)
+        }
+        (words, many) => match one.comes_in(now, one.hides()) {
+            Ok(Some((_, many))) => (words?, many),
+            Ok(None) => (read(&Seal::open())?, 0),
             // Its document came so from another computer, and there is nothing to bring.
-            Err(Why::Keys) if !comes.new && same(&words, one.words) => (words, many),
+            Err(Why::Keys)
+                if !comes.new && words.as_ref().is_ok_and(|words| same(words, one.words)) =>
+            {
+                (words?, many?)
+            }
             Err(why) => return Err(why),
         },
     };

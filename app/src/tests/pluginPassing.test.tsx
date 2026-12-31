@@ -290,6 +290,25 @@ describe("a file with a password in it that a mirror would move", () => {
     expect(lasting().disabled).toBe(true);
     expect(words()).toContain("vale solo para estos archivos");
   });
+
+  it("says why it cannot come covered, and what the plugin needs for it to come as it is", async () => {
+    adopt("es");
+    const things = [{ title: "notes.md", keys: [], more: 0 }];
+    await shown(asking({ toward: "marked", words: ["leftOut"], things }));
+    expect(words()).toContain("Acme va a copiar a Tisty un archivo que ya trae claves tapadas");
+    expect(words()).toContain("no se sabrá cuál es cuál");
+    expect(words()).toContain("Con claves tapadas");
+    expect(radios()).toEqual(["No traer lo que tiene claves"]);
+    expect(words()).toContain(`Acme necesita el permiso «${t("pluginCanSecretsPass")}»`);
+    cleanup();
+    await shown(asking({ ticket: "two", toward: "showing", words: ["leftOut", "asIs"] }));
+    expect(words()).toContain("Acme va a copiar a Tisty claves que no se pueden tapar");
+    expect(words()).toContain("una parte seguiría a la vista");
+    expect(words()).not.toContain("necesita el permiso");
+    await choose("Traerlo tal cual");
+    await press("Traer tal cual");
+    expect(answered).toHaveBeenLastCalledWith("two", "asIs", false);
+  });
 });
 
 describe("what was said of the passwords of a place", () => {
