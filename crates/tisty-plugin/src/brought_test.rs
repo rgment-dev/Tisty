@@ -81,6 +81,13 @@ fn what_a_plugin_adds_with_the_next_minor_asks_for_it_too() {
             "a card over the folders chosen",
         ),
         (
+            "ui.cards",
+            json!({"cards": [{
+                "id": "day", "title": "Day", "root": "type", "kind": "diary", "entry": "card.html"
+            }]}),
+            "a card over a type of document",
+        ),
+        (
             "ui.bars",
             json!({"create": [{
                 "id": "letter", "title": "New letter",

@@ -19,13 +19,13 @@ const keyOf = (prefix: string, parts: string[]): string => prefix + parts.map(ca
 
 const known = (key: string): key is Word => t(key as Word) !== key;
 
-const IN_THE_NEXT: Readonly<Record<string, Word>> = {
-  "notices.show": "pluginCanNoticesShowAndRing",
-};
+const WIDER: Readonly<Record<string, Word>> = PLUGIN_API_NEXT
+  ? { "notices.show": "pluginCanNoticesShowAndRing", "ui.cards": "pluginCanCardsAnywhere" }
+  : {};
 
 export const canOf = (id: string): string => {
-  const next = PLUGIN_API_NEXT ? IN_THE_NEXT[id] : undefined;
-  if (next) return t(next);
+  const wider = WIDER[id];
+  if (wider) return t(wider);
   const key = keyOf("pluginCan", id.split(/[.-]/));
   return known(key) ? t(key) : id;
 };

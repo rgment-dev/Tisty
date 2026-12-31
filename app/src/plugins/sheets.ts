@@ -16,6 +16,10 @@ import { readTrees } from "./trees";
 
 /** The folder of the agents, chosen for as a type of document is. Rust names it so too. */
 export const FOLDER = "folder:agents";
+// The card over a type, chosen for apart from its sheet. Rust names it so too.
+const CARD = "card:";
+
+export const isCard = (kind: string): boolean => kind.startsWith(CARD);
 
 const TISTYS: Readonly<Record<string, Word>> = {
   diary: "diary",
@@ -23,11 +27,15 @@ const TISTYS: Readonly<Record<string, Word>> = {
   [FOLDER]: "agentsName",
 };
 
-export const kindNamed = (kind: string): string => (TISTYS[kind] ? t(TISTYS[kind]) : kind);
+/** The type of document or the folder, whether what is chosen for is its card or itself. */
+export const kindNamed = (kind: string): string => {
+  const of = isCard(kind) ? kind.slice(CARD.length) : kind;
+  return TISTYS[of] ? t(TISTYS[of]) : of;
+};
 
-/** What the person reads for no plugin at all: the documents have a common sheet and the folder has nobody. */
+/** What the person reads for no plugin at all: the documents have a common sheet, and the folder and a card have nobody. */
 export const plainNamed = (kind: string): string =>
-  t(kind === FOLDER ? "pluginSheetNobody" : "pluginSheetCommon");
+  t(kind === FOLDER || isCard(kind) ? "pluginSheetNobody" : "pluginSheetCommon");
 
 const NONE: readonly SheetWay[] = [];
 let ways: readonly SheetWay[] = NONE;

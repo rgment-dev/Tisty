@@ -1959,6 +1959,23 @@ test("the kit of the next minor", async (t) => {
     assert.equal(JSON.parse(readFileSync(join(folder, "rules.json"), "utf8")).api, api);
   });
 
+  await t.test("types what a manifest may say since then, and holds it to that", async () => {
+    const { untyped: untypedNext } = await its("check.mjs");
+    const trees = [{ id: "agents", root: "agents" }, { id: "all", root: "chosen" }];
+    const cards = [{ ...CARD, root: "chosen" }, { ...CARD, id: "bill", root: "type", kind: "other/bill" }];
+    const create = [{ id: "letter", title: "New letter", starts: [START] }];
+    const when = { filter: { fields: { state: "draft" } }, folder: "chosen", mirror: "kept" };
+    const bars = [{ id: "send", title: "Send", where: "doc", command: "add", when }];
+    const adding = (more) => ({ ...MANIFEST, contributes: { ...MANIFEST.contributes, commands: [COMMAND], trees, cards, create, bars, ...more } });
+    assert.deepEqual(untypedNext(NEXT, adding()), []);
+    for (const [more, why] of [
+      [{ cards: [{ ...CARD, root: "elsewhere" }] }, /elsewhere/],
+      [{ bars: [{ ...bars[0], when: { filter: { folder: "f" } } }] }, /folder/],
+      [{ bars: [{ ...bars[0], when: { mirror: "gone" } }] }, /gone/],
+    ]) assert.match(untypedNext(NEXT, adding(more)).join("\n"), why);
+    assert.match(untyped(ROOT, adding()).join("\n"), /chosen/);
+  });
+
   await t.test("is written over an older one, and never where npm publishes from nor over what is no kit", () => {
     assert.equal(nextKit(folder).status, 0);
     assert.deepEqual(touched(folder), []);
@@ -2095,7 +2112,7 @@ test("the kit of the next minor", async (t) => {
       permissions: [{ id: "tasks.read" }, { id: "clock.own" }],
       uses: ["mermaid@13"],
       icon: "path:M3 3h18v18",
-      contributes: { trees: [{ id: "one" }, wide], cards: [wide], create: [{ id: "letter" }], bars: [{ when: { mirror: "kept", folder: "chosen" } }, { when: { filter: {}, locked: false } }] },
+      contributes: { trees: [{ id: "one" }, wide], cards: [wide, { id: "bill", root: "type", kind: "other/bill" }], create: [{ id: "letter" }], bars: [{ when: { mirror: "kept", folder: "chosen" } }, { when: { filter: {}, locked: false } }] },
     };
     const told = (api, calls) => behind({ api, ...uses }, calls).map((one) => /^the plugin uses (.+), which came with the API 1\.1, and manifest\.json asks for 1\.0\.0: say "api": "1\.1\.0" and "tisty": ">=1\.62\.0"$/.exec(one)?.[1] ?? one);
     assert.deepEqual(told("1.0.0", new Set(["tasks.list", "store.getAll"])), [
@@ -2108,6 +2125,7 @@ test("the kit of the next minor", async (t) => {
       "an icon of its own",
       "trees over the folders the person chooses",
       "cards over the folders the person chooses",
+      "a card over a type of document",
       "mermaid@13 and draws none of its blocks",
       "store.getAll",
     ]);

@@ -1,12 +1,16 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CardChangedArgs, CardThing, PluginCardAhead } from "tisty-api";
 import { AGENTS_CHANGED } from "../agentsSync";
+import { copied } from "../api/app";
 import { onFocused } from "../api/events";
 import { type MountedCard, pluginCardPlace } from "../api/pluginCards";
-import { pluginPlacedAt } from "../api/pluginPlaces";
+import { pluginPlacedAt, pluginPlacedShow } from "../api/pluginPlaces";
 import { pluginCopy } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
+import { t } from "../locales";
+import type { Choice } from "../ui/Menu";
 import type { Anchor } from "../ui/menuKeys";
+import PlaceMenu from "../ui/PlaceMenu";
 import { marksHooks } from "./agentsMarking";
 import { writesAgents, writesHooks } from "./agentsProposing";
 import { syncsAgents } from "./agentsSyncing";
@@ -57,6 +61,8 @@ interface Props {
   /** Opens the document to be written in, or leaves it; without it, nobody writes it here. */
   readonly onEdit?: ((on: boolean) => void) | undefined;
   readonly onFailed: () => void;
+  /** What the person chose in a menu of the card could not be done. */
+  readonly onTrouble: (problem: unknown) => void;
   /** Out of sight after its document was left: it hears of nothing until it stands again. */
   readonly asleep?: boolean;
   /** Once it said how tall it is, and each time it says so again. */
@@ -73,11 +79,19 @@ const pathAsked = (args: unknown): string => {
   return path;
 };
 
+/** What is in a place of the plugin, with the whole path only the person sees. */
+interface Within {
+  readonly place: string;
+  readonly file: string | null;
+  readonly path: string;
+  readonly at: Anchor;
+}
+
 type Pointed = { readonly path: string } | { readonly place: string; readonly file: string | null };
 
 const THE_PLACE_ITSELF = ".";
 
-/** What to copy: a place of the document, or what is in one the person chose for the plugin. */
+/** What it points at: a place of the document, or what is in one the person chose for the plugin. */
 const pointedAt = (args: unknown): Pointed => {
   const { kind, path, place = null } = (args ?? {}) as Record<string, unknown>;
   const chosen = PLUGIN_API_NEXT && kind === "place";
@@ -96,7 +110,7 @@ const editingAsked = (args: unknown): boolean => {
 const menuAsked = (args: unknown) => {
   const { x, y } = (args ?? {}) as { x?: unknown; y?: unknown };
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new BridgeRefusal("invalid");
-  return { path: pathAsked(args), x: x as number, y: y as number };
+  return { asked: pointedAt(args), x: x as number, y: y as number };
 };
 
 // Kept within what is seen of the card, so a page never puts a menu of Tisty over something else, or out of sight.
@@ -112,6 +126,7 @@ const pointIn = (frame: HTMLElement, x: number, y: number): Anchor => {
 export default function PluginCard(props: Props) {
   const { file, mounted, locked, editing, rowsAbove, stands, asleep = false } = props;
   const into = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState<Within | null>(null);
   const owner = useHosted().plugins.find((one) => one.id === mounted.plugin);
   const card = owner && offered(owner).cards?.find((one) => one.id === mounted.card);
   const now = useRef(props);
@@ -207,17 +222,17 @@ export default function PluginCard(props: Props) {
       if (!claim()) throw handless();
       return place;
     };
+    const whole = (asked: Pointed) =>
+      "path" in asked
+        ? pluginCardPlace(asked.path, now.current.places)
+        : pluginPlacedAt(owner.id, asked.place, asked.file).catch(passedOn);
     methods[CARD_COPY_PATH] = {
       permission: CARDS,
       run: async (args) => {
         const asked = pointedAt(args);
         if (!grants.has(COPY_METHOD))
           throw new BridgeRefusal("denied", { data: { lacks: ungranted(COPY_METHOD, owner.off) } });
-        const place = await pressed(() =>
-          "path" in asked
-            ? pluginCardPlace(asked.path, now.current.places)
-            : pluginPlacedAt(owner.id, asked.place, asked.file).catch(passedOn),
-        );
+        const place = await pressed(() => whole(asked));
         await pluginCopy(owner.id, { text: place }).catch(passedOn);
         return null;
       },
@@ -225,9 +240,11 @@ export default function PluginCard(props: Props) {
     methods[CARD_OPEN_MENU] = {
       permission: CARDS,
       run: async (args) => {
-        const { path, x, y } = menuAsked(args);
-        const place = await pressed(() => pluginCardPlace(path, now.current.places));
-        now.current.onMenu(place, pointIn(mount.frame, x, y));
+        const { asked, x, y } = menuAsked(args);
+        const path = await pressed(() => whole(asked));
+        const at = pointIn(mount.frame, x, y);
+        if ("path" in asked) now.current.onMenu(path, at);
+        else if (here && !now.current.asleep) setMenu({ ...asked, path, at });
         return null;
       },
     };
@@ -270,6 +287,7 @@ export default function PluginCard(props: Props) {
     bridge.current = mount.bridge;
     return () => {
       here = false;
+      setMenu(null);
       bridge.current = null;
       ahead.current = null;
       early.stop();
@@ -281,6 +299,10 @@ export default function PluginCard(props: Props) {
     const frame = into.current?.querySelector("iframe");
     if (frame && title) frame.title = title;
   }, [title, runsAs, mounted.card, mounted.entry, file]);
+
+  useEffect(() => {
+    if (asleep) setMenu(null);
+  }, [asleep]);
 
   const first = useRef(true);
   useEffect(() => {
@@ -310,13 +332,37 @@ export default function PluginCard(props: Props) {
   }, []);
 
   if (!owner) return null;
+  const choicesOf = ({ place, file, path }: Within): Choice[] => [
+    {
+      key: "copy",
+      label: t("pluginPlaceCopy"),
+      glyph: "copy",
+      onPick: () => void copied(path).catch(props.onTrouble),
+    },
+    {
+      key: "show",
+      label: t("pluginPlaceShow"),
+      glyph: "folder",
+      onPick: () => void pluginPlacedShow(owner.id, place, file).catch(props.onTrouble),
+    },
+  ];
   return (
-    <div
-      ref={into}
-      data-card={mounted.card}
-      data-empty=""
-      className={rowsAbove ? "" : "mt-3 data-[empty]:mt-0"}
-    />
+    <>
+      <div
+        ref={into}
+        data-card={mounted.card}
+        data-empty=""
+        className={rowsAbove ? "" : "mt-3 data-[empty]:mt-0"}
+      />
+      {menu && (
+        <PlaceMenu
+          at={menu.at}
+          path={menu.path}
+          choices={choicesOf(menu)}
+          onClose={() => setMenu(null)}
+        />
+      )}
+    </>
   );
 }
 
