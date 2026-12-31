@@ -258,6 +258,17 @@ class ClassifyTest(unittest.TestCase):
         self.assertFalse(scope["rust"])
         self.assertFalse(scope["window"])
 
+    def test_each_side_of_the_plugin_folders_runs_only_the_job_that_counts_it(self) -> None:
+        for name, rust_fmt, window in (
+            ("plugin-folders", True, True),
+            ("plugin-folders-rust", True, False),
+            ("plugin-folders-window", False, True),
+        ):
+            paths = [f"app/scripts/{name}.mjs", f"app/scripts/{name}.test.mjs"]
+            scope, unclassified = ci_scope.classify(paths, "pull_request")
+            self.assertEqual(unclassified, [])
+            self.assertEqual((scope["rust_fmt"], scope["window"], scope["rust"]), (rust_fmt, window, False), name)
+
     def test_the_flags_file_runs_rust_and_the_window(self) -> None:
         scope, unclassified = ci_scope.classify(["features.toml"], "pull_request")
         self.assertEqual(unclassified, [])

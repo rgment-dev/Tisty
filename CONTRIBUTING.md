@@ -89,7 +89,7 @@ It leaves these out, so run the ones your change reaches:
 | :-- | :-- |
 | Anything | `bash scripts/commits.sh upstream/main..HEAD` |
 | `locales/` | `pnpm run locales` |
-| Rust | `node app/scripts/core-layers.mjs` |
+| Rust | `node app/scripts/core-layers.mjs`, `node app/scripts/plugin-folders-rust.mjs` |
 | `contracts/` | `cargo test --manifest-path contracts/dist/rust/Cargo.toml` |
 | `fuzz/` | `rustfmt --check --edition 2021 fuzz/fuzz_targets/*.rs` |
 | Code behind a flag | The commands in [Feature flags](#feature-flags) |

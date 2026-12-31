@@ -9,6 +9,8 @@ export const steps = ({ quick, bash }) => [
   ["only app/src/api/ calls the core", "node", ["scripts/layers-apart.mjs"], "app"],
   ["the count of what the official plugins reach does what its tests say", "node", ["--test", "scripts/plugins-apart.test.mjs"], "app"],
   ["the official plugins reach the core through app/src/api/", "node", ["scripts/plugins-apart.mjs"], "app"],
+  ["what keeps the plugin API in its folders does what its tests say", "node", ["--test", "scripts/plugin-folders.test.mjs", "scripts/plugin-folders-window.test.mjs"], "app"],
+  ["the window's side of the plugin API only moves towards its folders", "node", ["scripts/plugin-folders-window.mjs"], "app"],
   ["the light viewer stays light, with no React, and the app has no Solid", "node", ["scripts/light-viewer.mjs"], "app"],
   ["the plugin template is linted", "pnpm", ["exec", "biome", "check", "--config-path=biome.template.json", "npm/create-plugin/template", "npm/create-plugin/examples", "samples"]],
   ["the writers of the plugin contract do what their tests say", "node", ["--test", "scripts/plugin-contract.test.mjs", "scripts/plugin-contract-version.test.mjs", "scripts/contract-apart.test.mjs"]],

@@ -46,7 +46,7 @@ export const CONSUMERS = [
 
 export const modulesOf = (lib) => [...lib.matchAll(/^pub mod ([a-z0-9_]+);/gm)].map(([, name]) => name);
 
-const filesOf = (folder) =>
+export const filesOf = (folder) =>
   readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
     const at = join(folder, entry.name);
     return entry.isDirectory() ? filesOf(at) : entry.name.endsWith(".rs") ? [at] : [];
@@ -57,7 +57,7 @@ const TEST_MODULE =
 
 const onlyInTests = (cfg) => /\btest\b/.test(cfg) && !/not\(\s*test\s*\)/.test(cfg);
 
-const declaredAt = (at, attributes, name) => {
+export const declaredAt = (at, attributes, name) => {
   const path = attributes.match(/#\[path\s*=\s*"([^"]+)"\]/)?.[1];
   if (path) return resolve(dirname(at), path);
   const stem = basename(at, ".rs");
