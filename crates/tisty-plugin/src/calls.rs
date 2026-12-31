@@ -114,6 +114,18 @@ pub fn read<C: Call>(args: &Value) -> Result<C, Fault> {
     Ok(C::deserialize(asked::Asked::of(args))?)
 }
 
+pub fn json<T: Serialize>(value: &T) -> Result<Value, Refused> {
+    serde_json::to_value(value).map_err(|_| Refused::Invalid)
+}
+
+pub fn text_arg<'a>(args: &'a Value, key: &str) -> Result<Option<&'a str>, Refused> {
+    match &args[key] {
+        Value::Null => Ok(None),
+        Value::String(said) => Ok(Some(said)),
+        _ => Err(Refused::Invalid),
+    }
+}
+
 #[cfg(test)]
 #[path = "calls_test.rs"]
 mod tests;

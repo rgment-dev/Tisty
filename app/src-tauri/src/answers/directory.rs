@@ -21,10 +21,10 @@ use tisty_plugin::trust::SEAL_AT_MOST;
 use tisty_plugin::update;
 
 use super::plugins::{Card, Looked, Looking, LookingAt, judged_from};
-use crate::plugin_bridge::Approved;
 use crate::plugin_bundled::OFFICIALS;
 use crate::plugin_frame::Live;
 use crate::plugin_keys::Keyring;
+use crate::plugins::kept::approved::Approved;
 use crate::viewing::plugin_setup;
 use crate::{Answer, Refusal, Session, afar, elsewhere, held};
 

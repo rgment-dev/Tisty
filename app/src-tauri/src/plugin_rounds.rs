@@ -5,7 +5,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::{ROUNDS_A_DAY, ROUNDS_APART_MS};
 
-use crate::plugin_bridge::Approved;
+use crate::plugins::kept::approved::Approved;
 
 pub const PERMISSION: &str = "sync.run";
 const EVERY: Duration = Duration::from_millis(ROUNDS_APART_MS);

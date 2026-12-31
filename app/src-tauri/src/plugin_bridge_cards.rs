@@ -21,7 +21,11 @@ use tisty_plugin::calls::tasks::{self, ListCard, Owner, TaskCard, TaskStatus, Ta
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 
-use super::{Listed, doc_judged, doc_reached, folders_up, task_reached};
+use super::Listed;
+use crate::plugins::door::reach::{doc_judged, doc_reached, task_reached};
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::found::folders_up;
 
 pub fn task_card(state: &State, record: &Installed, task: &Task) -> TaskCard {
     let above = task.part_of.and_then(|up| state.tasks.get(&up));
@@ -97,7 +101,7 @@ const TASK: &str = "tisty:task/";
 #[cfg(tisty_flag = "plugin_api_next")]
 pub fn references(state: &State, record: &Installed, task: &Task) -> Vec<TaskReference> {
     let seen = |id: &str| {
-        super::doc_named(state, id).is_some_and(|kept| match state.of_a_task(kept) {
+        doc_named(state, id).is_some_and(|kept| match state.of_a_task(kept) {
             Some(of) => page_reached(state, record, kept, of),
             None => doc_reached(state, record, kept),
         })

@@ -7,8 +7,9 @@ use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::{Fault, Lacks, Refused};
 use tisty_plugin::record::Installed;
 
-use crate::plugin_bridge::{Approved, lacks};
+use crate::plugin_bridge::lacks;
 use crate::plugin_sends::{self, Answered, Door, Heard, Leaves, Pass};
+use crate::plugins::kept::approved::Approved;
 use crate::{Session, held};
 
 const CONFIRMED: &str = "sends.confirmed";

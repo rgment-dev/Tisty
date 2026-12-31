@@ -10,7 +10,9 @@ use super::{By, Change, Ideas, Judging, Keeps, Whose, converses, refused};
 use crate::answers::laying::held_alone;
 use crate::answers::papers::writable;
 use crate::answers::{agent_rewrite, earlier};
-use crate::plugin_bridge::{Refused, caught_up, doc_named, doc_within};
+use crate::plugin_bridge::{Refused, caught_up};
+use crate::plugins::door::reach::doc_within;
+use crate::plugins::kept::found::doc_named;
 use crate::viewing::Stirred;
 use crate::{Answer, Refusal, Session};
 

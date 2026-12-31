@@ -16,6 +16,7 @@ use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::computer::{
     Fetched, LONGEST_SENT, MOST_HEADERS, NetworkFetch, SecretSent, Verb,
 };
+use tisty_plugin::calls::docs::cut;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::network::{AnswerForm, LONGEST_FETCHED, LONGEST_WAIT_SECONDS};
 use tisty_plugin::calls::{Cause, Fault, Reason, read};
@@ -24,7 +25,7 @@ use tisty_plugin::settings::{Kind, LONGEST_SECRET, Setting};
 use tisty_plugin::share;
 use zeroize::Zeroizing;
 
-use super::{LONGEST_BODY, Refused, admitted, cut, lacks};
+use super::{LONGEST_BODY, Refused, admitted, lacks};
 use crate::afar;
 use crate::plugin_sends::{Item, What};
 

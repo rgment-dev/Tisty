@@ -12,9 +12,9 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
 use super::list::Looked;
-use crate::plugin_bridge::Approved;
 use crate::plugin_next::live::moved;
 use crate::plugin_synced::whose;
+use crate::plugins::kept::approved::Approved;
 use crate::{Answer, Refusal, Session};
 
 /// Who asks. What the person paused goes on only when they say it.

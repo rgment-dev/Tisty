@@ -17,9 +17,12 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::stands::Stands;
 use tisty_plugin::trees::PERMISSION;
 
-use crate::plugin_bridge::{Approved, cards, doc_named, doc_reached};
+use crate::plugin_bridge::cards;
 use crate::plugin_folders::Given;
 use crate::plugin_sheets::Sheets;
+use crate::plugins::door::reach::doc_reached;
+use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::found::doc_named;
 use crate::to_window::ToWindow;
 use crate::{Session, held};
 

@@ -9,16 +9,16 @@ use tisty_plugin::calls::mirror::{
     MirrorAsked, MirrorDrop, MirrorList, MirrorPause, MirrorRun, MirrorSet,
 };
 use tisty_plugin::calls::things::{Outcome, Settled, Thing};
-use tisty_plugin::calls::{Fault, Refused, read};
+use tisty_plugin::calls::{Fault, Refused, json, read};
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
 use super::{Asked, store};
 use crate::Session;
 use crate::plugin_bridge::folders::{folder_judged, folder_known};
-use crate::plugin_bridge::{
-    caught_up, doc_judged, doc_named, doc_reached, doc_within, json, lacks,
-};
+use crate::plugin_bridge::{caught_up, lacks};
+use crate::plugins::door::reach::{doc_judged, doc_reached, doc_within};
+use crate::plugins::kept::found::doc_named;
 
 mod asked;
 pub mod clashes;

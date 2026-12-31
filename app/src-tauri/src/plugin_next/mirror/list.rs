@@ -24,10 +24,10 @@ use tisty_plugin::record::Installed;
 use super::asked::part_of;
 use super::clashes;
 use super::here::{Ground, named};
-use crate::plugin_bridge::{doc_named, folders_up};
 use crate::plugin_next::store;
 use crate::plugin_placed::standing::on_this_computer;
 use crate::plugin_synced::whose;
+use crate::plugins::kept::found::{doc_named, folders_up};
 use crate::{Session, held};
 
 /// How many go in one page.

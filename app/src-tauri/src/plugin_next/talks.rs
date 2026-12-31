@@ -23,8 +23,8 @@ use tisty_talks::talk::{self, Beside, Errand, State, Why};
 use super::Asked;
 use crate::Session;
 use crate::platform::{Current, Lead};
-use crate::plugin_bridge::Approved;
 use crate::plugin_passing::{self, Holding, Source, SourceKind, Toward, Word};
+use crate::plugins::kept::approved::Approved;
 use crate::wiring::talkers::found;
 
 pub mod added;

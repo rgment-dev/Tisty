@@ -18,7 +18,10 @@ use tisty_plugin::contributes::{Bar, Contributes};
 use tisty_plugin::record::Installed;
 use tisty_plugin::sheets::{may_show, permission_for};
 
-use crate::plugin_bridge::{Approved, cards, doc_named, doc_reached, lacks, task_within};
+use crate::plugin_bridge::{cards, lacks};
+use crate::plugins::door::reach::{doc_reached, task_within};
+use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::found::doc_named;
 use crate::to_window::ToWindow;
 use crate::viewing::{Shown, Views, shown_in};
 use crate::{Session, held};

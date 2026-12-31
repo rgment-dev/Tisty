@@ -19,13 +19,13 @@ use tisty_plugin::calls::Refused;
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
-use crate::plugin_bridge::Approved;
 use crate::plugin_next::live;
 use crate::plugin_next::mirror::forming::Forms;
 use crate::plugin_next::mirror::found;
 use crate::plugin_next::mirror::shape;
 use crate::plugin_next::noticed::awake;
 use crate::plugin_placed::standing::on_this_computer;
+use crate::plugins::kept::approved::Approved;
 use crate::session::Aside;
 use crate::surviving::survived;
 use crate::{Session, held};

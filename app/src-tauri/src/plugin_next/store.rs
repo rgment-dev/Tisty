@@ -11,15 +11,17 @@ use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::own::{Deleted, Key, StoreDelete, StoreGet, StoreList, StoreSet, Stored};
 use tisty_plugin::calls::store::{MOST_AT_ONCE, SYNCED, StoreCard, StoreGetAll};
 use tisty_plugin::calls::things::Thing;
-use tisty_plugin::calls::{Fault, Listed, Refused, read};
+use tisty_plugin::calls::{Fault, Listed, Refused, json, read};
 use tisty_plugin::own::PERMISSION;
 use tisty_plugin::record::Installed;
 
 use super::Asked;
 use crate::plugin_aside::{self, Aside};
-use crate::plugin_bridge::{admitted, cards, doc_named, doc_reached, json, lacks, task_within};
+use crate::plugin_bridge::{admitted, cards, lacks};
 use crate::plugin_own;
 use crate::plugin_synced::{heard, marking, whose};
+use crate::plugins::door::reach::{doc_reached, task_within};
+use crate::plugins::kept::found::doc_named;
 use crate::{Session, held};
 
 // Of what one answer brings, so it fits a message whole.

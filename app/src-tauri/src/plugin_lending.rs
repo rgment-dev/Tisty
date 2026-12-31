@@ -9,7 +9,8 @@ use tisty_plugin::bridge::holds;
 use tisty_plugin::fences;
 use tisty_plugin::record::Installed;
 
-use crate::plugin_bridge::{Approved, shut_to_plugins};
+use crate::plugins::door::reach::shut_to_plugins;
+use crate::plugins::kept::approved::Approved;
 use crate::{Answer, Refusal, Session, held};
 
 const DRAWS: &str = "ui.blocks";

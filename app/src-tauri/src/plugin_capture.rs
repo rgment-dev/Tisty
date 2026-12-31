@@ -9,9 +9,9 @@ use tisty_plugin::capture::{Capture, Kept, reason, taking};
 use tisty_plugin::locale::SaidCapture;
 use tisty_plugin::record::Installed;
 
-use crate::plugin_bridge::Approved;
 use crate::plugin_open::Opened;
 use crate::plugin_turns::{Turns, Unanswered};
+use crate::plugins::kept::approved::Approved;
 use crate::to_window::ToWindow;
 use crate::{Answer, Refusal, Session, held};
 

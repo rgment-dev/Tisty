@@ -15,9 +15,10 @@ use tisty_plugin::calls::things::Filter;
 use tisty_plugin::calls::{Fault, Id, Text};
 use tisty_plugin::record::Installed;
 
-use super::{Drawn, Planned, Refused, Sight, cards, doc_named, finish_until, sight};
+use super::{Drawn, Planned, Refused, Sight, cards, finish_until, sight};
 use crate::plugin_next::selected::selection;
 use crate::plugin_next::selected_tasks::Wanted;
+use crate::plugins::kept::found::doc_named;
 use crate::{Session, held};
 
 pub fn answers(method: Method, args: &Value) -> bool {

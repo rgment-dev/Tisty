@@ -20,8 +20,8 @@ use ulid::Ulid;
 use url::{Host, Url};
 
 use crate::afar::home::{self, Found, Greeted, Look, Side};
-use crate::plugin_bridge::Approved;
 use crate::plugin_letting::Letting;
+use crate::plugins::kept::approved::Approved;
 use crate::{Answer, Refusal, Session, held};
 
 /// As `Paths::plugin_given_sites` has it.

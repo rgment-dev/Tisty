@@ -12,7 +12,7 @@ use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::Installed;
 
 use super::Toward;
-use crate::plugin_bridge::Approved;
+use crate::plugins::kept::approved::Approved;
 use crate::{Session, held};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

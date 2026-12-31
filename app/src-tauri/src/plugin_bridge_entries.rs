@@ -8,12 +8,14 @@ use tisty_core::api::documents::entries::{self, At, By, Entry, Piece, Reading};
 use tisty_core::api::documents::{diary, policy};
 use tisty_core::model::Kept;
 use tisty_plugin::calls::docs::{
-    DocEntries, DocEntry, DocPiece, DocsListEntries, LONGEST_BODY, MOST_ENTRIES, PieceKind,
+    DocEntries, DocEntry, DocPiece, DocsListEntries, LONGEST_BODY, MOST_ENTRIES, PieceKind, cut_at,
 };
-use tisty_plugin::calls::{Fault, Mark};
+use tisty_plugin::calls::{Fault, Mark, json};
 use tisty_plugin::record::Installed;
 
-use super::{Refused, Words, cut_at, doc_named, doc_reached, json, read_whole};
+use super::{Refused, Words, read_whole};
+use crate::plugins::door::reach::doc_reached;
+use crate::plugins::kept::found::doc_named;
 
 #[derive(Debug)]
 pub struct Asked {

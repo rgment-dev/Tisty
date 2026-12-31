@@ -7,7 +7,7 @@ use tisty_core::model::Task;
 use tisty_core::state::State;
 use tisty_plugin::record::Installed;
 
-use crate::plugin_bridge::{doc_reached, doc_writable, task_reached};
+use crate::plugins::door::reach::{doc_reached, doc_writable, task_reached};
 use crate::{Answer, Refusal, Session, held};
 
 // As the person wrote them, whatever quote or list the plugin put them in.

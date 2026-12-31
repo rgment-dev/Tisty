@@ -14,9 +14,11 @@ use tisty_plugin::record::Installed;
 use super::super::Asked;
 use super::folders::{takes, within_agents};
 use super::{OPENS, docs_told};
-use crate::plugin_bridge::{caught_up, doc_named, doc_within};
+use crate::plugin_bridge::caught_up;
 use crate::plugin_docs::{refused, shown_first};
 use crate::plugin_undo::{Did, Done, offer};
+use crate::plugins::door::reach::doc_within;
+use crate::plugins::kept::found::doc_named;
 use crate::to_window::wrote_beyond;
 use crate::{Answer, Refusal, Session, doc_out, folder_open, held};
 
@@ -66,7 +68,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         print: None,
         review: None,
     };
-    Ok(crate::plugin_bridge::json(&said)?)
+    Ok(tisty_plugin::calls::json(&said)?)
 }
 
 fn movable<'a>(

@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 use tauri::Manager;
 
 use crate::platform::{Current, PluginFrames};
-use crate::plugin_bridge::Approved;
 use crate::plugin_launch::{LOADS_WITHIN, Launch};
+use crate::plugins::kept::approved::Approved;
 
 const LOOKS_EVERY: Duration = Duration::from_secs(1);
 const ASKS_EVERY: Duration = Duration::from_secs(3);

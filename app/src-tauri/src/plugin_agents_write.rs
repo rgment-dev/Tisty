@@ -15,7 +15,7 @@ use tisty_plugin::calls::agents::{
     AgentsAddLead, AgentsCopyRule, AgentsCreateRule, AgentsCreateSkill, AgentsMoveSkill,
     AgentsResolveShort, AgentsSetHere, LONGEST_ABOUT, ShortAnswer,
 };
-use tisty_plugin::calls::{Cause, Fault, Text, read};
+use tisty_plugin::calls::{Cause, Fault, Text, json as said, read};
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 
@@ -33,7 +33,9 @@ use crate::answers::agents_sync::{self, bodies, gated, rewritten_by};
 use crate::answers::papers::writable;
 use crate::plugin_bridge::proposed::{Looked, asked_in_part, asked_whole};
 use crate::plugin_bridge::why::because;
-use crate::plugin_bridge::{Refused, admitted, doc_reached, folders_up, json as said};
+use crate::plugin_bridge::{Refused, admitted};
+use crate::plugins::door::reach::doc_reached;
+use crate::plugins::kept::found::folders_up;
 use crate::wiring::agents::{self as places, Homes, Stance};
 use crate::wiring::skill_readers;
 use crate::{Refusal, Session, held};

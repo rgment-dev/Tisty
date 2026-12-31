@@ -25,10 +25,12 @@ use ulid::Ulid;
 
 use super::here::{Ground, named};
 use super::list::{Looked, says, standing_of};
-use crate::plugin_bridge::{Approved, doc_named, lacks};
+use crate::plugin_bridge::lacks;
 use crate::plugin_next::live::moved;
 use crate::plugin_placed::standing::{Here as Computer, on_this_computer, shown};
 use crate::plugin_synced::whose;
+use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::found::doc_named;
 use crate::{Answer, Refusal, Session};
 
 const OUT: &str = "mirror.out";

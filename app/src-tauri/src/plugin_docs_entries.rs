@@ -18,7 +18,9 @@ use super::{Asked, Change, Hand, Ideas, Keeps, Refused, Written, body, refused, 
 use crate::Session;
 use crate::answers::laying::held_alone;
 use crate::plugin_bridge::proposed::{Looked, asked_in_part};
-use crate::plugin_bridge::{admitted, caught_up, doc_named, doc_within};
+use crate::plugin_bridge::{admitted, caught_up};
+use crate::plugins::door::reach::doc_within;
+use crate::plugins::kept::found::doc_named;
 
 /// The lines of an entry the person is asked to take out: nothing goes until `call` is made with their yes.
 pub fn leaving(

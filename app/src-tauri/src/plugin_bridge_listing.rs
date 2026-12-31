@@ -15,12 +15,14 @@ use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::docs::{ApartWhy, DocAbove, DocApart, DocListed, DocsList, DocsListed};
 use tisty_plugin::calls::search::{DocFound, DocsSearch, FOUND, SoughtIn};
 use tisty_plugin::calls::things::{FieldsRead, Filter};
-use tisty_plugin::calls::{Fault, read};
+use tisty_plugin::calls::{Fault, json, read};
 use tisty_plugin::record::Installed;
 
 use super::folders::folder_known;
-use super::{MOST_ITEMS, Refused, doc_card, doc_named, doc_reached, fields, json, search};
+use super::{Refused, doc_card, fields, search};
 use crate::plugin_next::selected::selection;
+use crate::plugins::door::reach::doc_reached;
+use crate::plugins::kept::found::{MOST_ITEMS, doc_named, folders_up};
 use crate::{Session, held};
 
 /// The answer to one that asks for what only the next minor gives, or nothing for any other call.
@@ -134,7 +136,7 @@ impl<'a> Desk<'a> {
             after.is_none_or(|at| kept.id > at)
                 && folder
                     .as_ref()
-                    .is_none_or(|at| super::folders_up(self.state, kept.folder).contains(at))
+                    .is_none_or(|at| folders_up(self.state, kept.folder).contains(at))
         };
         let selected = self.selected(every.0, &going)?;
         let mut all: Vec<(&Kept, Option<ApartWhy>)> = Vec::new();

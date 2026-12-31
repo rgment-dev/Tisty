@@ -7,7 +7,8 @@ use tisty_plugin::calls::Fault;
 use tisty_plugin::record::Installed;
 
 use super::words::Words;
-use super::{Approved, Refused, proposed};
+use super::{Refused, proposed};
+use crate::plugins::kept::approved::Approved;
 use crate::{Session, plugin_letting};
 
 /// The person said yes to the proposal that ticket showed them.

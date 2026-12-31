@@ -1,6 +1,6 @@
 use super::updates::{Open, updated};
 use super::*;
-use crate::plugin_bridge::Approved;
+use crate::plugins::kept::approved::Approved;
 
 // Its folder goes last: Windows deletes none that still holds an open store.
 struct World {

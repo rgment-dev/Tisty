@@ -12,9 +12,9 @@ use tisty_plugin::fences::{left_to_chosen, open_to_any};
 use tisty_plugin::record::Installed;
 use tisty_plugin::{approved, contributes::Contributes};
 
-use crate::plugin_bridge::Approved;
 use crate::plugin_open::Opened;
 use crate::plugin_sheets::only_main;
+use crate::plugins::kept::approved::Approved;
 use crate::{Answer, Refusal, Session, held, kept_choice};
 
 const FILE: &str = "addon-blocks.json";

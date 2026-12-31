@@ -7,17 +7,17 @@ use serde_json::Value;
 use tisty_core::api::syncing::agents::invisible;
 use tisty_core::api::syncing::linked::{self as files, Fault};
 use tisty_plugin::bridge::holds;
-use tisty_plugin::calls::Cause;
 use tisty_plugin::calls::linked::{MOST_CHANGES, MOST_THERE_BYTES, MOST_TOGETHER_BYTES};
+use tisty_plugin::calls::{Cause, text_arg};
 use tisty_plugin::manifest::hidden_or_reordering;
 use tisty_plugin::record::Installed;
 use tisty_plugin::targets::{self, Bases};
 
+use super::Refused;
 use super::lacks::{self, Doors};
 use super::led::{self, Book};
 use super::linked::{linked_on_the_way, with_bases_here};
 use super::words::Words;
-use super::{Refused, text_arg};
 use crate::answers::agent_changes;
 use crate::answers::agents_sync::{Line, compared, too_long};
 

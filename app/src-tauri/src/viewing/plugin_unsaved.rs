@@ -5,9 +5,9 @@ use std::time::{Duration, Instant};
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 use tauri::{AppHandle, Manager, Runtime};
 
-use crate::plugin_bridge::Approved;
 use crate::plugin_bundled::backs_at;
 use crate::plugin_open::listed;
+use crate::plugins::kept::approved::Approved;
 use crate::to_window::ToWindow;
 use crate::viewing::{self, Shown, Views};
 use crate::{Session, native};

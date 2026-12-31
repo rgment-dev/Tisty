@@ -796,7 +796,8 @@ fn two_takes_into_the_same_document_leave_the_second_changed() {
 
 #[test]
 fn withdrawing_any_linked_grant_ends_a_check_under_way_and_withdrawing_another_does_not() {
-    use super::super::{Approved, Method};
+    use super::super::Method;
+    use crate::plugins::kept::approved::Approved;
     let linked = [
         "linked.status",
         "linked.read",

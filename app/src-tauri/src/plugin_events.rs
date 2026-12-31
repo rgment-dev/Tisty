@@ -12,7 +12,9 @@ use tisty_plugin::record::Installed;
 
 use crate::Session;
 use crate::plugin_bridge::cards::{folder_reached, page_reached};
-use crate::plugin_bridge::{Approved, Fault, caught_up, doc_reached};
+use crate::plugin_bridge::{Fault, caught_up};
+use crate::plugins::door::reach::doc_reached;
+use crate::plugins::kept::approved::Approved;
 use crate::to_window::{Saved, ToWindow};
 
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -389,15 +391,13 @@ pub(crate) fn news(
         ..Saved::default()
     };
     if saved.kinds.contains(&Layer::Tasks.name()) {
-        saved.tasks = approved
-            .hearing(Layer::Tasks.name())
+        saved.tasks = hearing_of(approved, Layer::Tasks.name())
             .iter()
             .filter_map(|record| Some((record.id.clone(), told(record, written, before, &now)?)))
             .collect();
     }
     if saved.kinds.contains(&Layer::Docs.name()) {
-        saved.docs = approved
-            .hearing(Layer::Docs.name())
+        saved.docs = hearing_of(approved, Layer::Docs.name())
             .into_iter()
             .filter_map(|record| {
                 let told = docs_told(&record, written, was, state)?;
@@ -406,6 +406,15 @@ pub(crate) fn news(
             .collect();
     }
     Ok(Some(saved))
+}
+
+fn hearing_of(approved: &Approved, kind: &str) -> Vec<Installed> {
+    let hears = |record: &Installed| {
+        crate::plugin_open::heard(record)
+            .iter()
+            .any(|one| one == kind)
+    };
+    approved.records().into_iter().filter(hears).collect()
 }
 
 /// Whether it was told, or had nothing to tell: what could not be read yet is told with the next save or round.

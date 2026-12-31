@@ -2,6 +2,7 @@ use serde_json::json;
 use tisty_core::brainsty::{EDGES_AT_MOST, NODES_AT_MOST};
 use tisty_core::event::{DeviceId, DocAdd, FolderAdd, Held, Said, TaskAdd};
 use tisty_core::links::{Passed, Weighing};
+use tisty_core::model::FolderId;
 use tisty_core::{Op, Store};
 use tisty_plugin::bundled::{self, Before, Settled};
 use ulid::Ulid;

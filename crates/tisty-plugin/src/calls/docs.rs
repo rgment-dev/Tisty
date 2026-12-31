@@ -5,6 +5,7 @@ use super::{Call, Few, Id, Listed, Mark, Maybe, Text};
 use super::{Change, Line};
 
 pub mod cards;
+mod cutting;
 pub mod drawn;
 pub mod entries;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -16,6 +17,7 @@ pub use cards::{
 };
 #[cfg(tisty_flag = "plugin_api_next")]
 pub use cards::{DocAgreed, EntryNow, FolderOf};
+pub use cutting::{cut, cut_at, cut_from};
 pub use drawn::{DocDrawn, DrawnEntry};
 #[cfg(tisty_flag = "plugin_api_next")]
 pub use entries::NoteHue;

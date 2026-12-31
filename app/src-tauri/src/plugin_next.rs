@@ -8,8 +8,8 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::watching::{CLOCK, DOCS as WORDS, DRAFTS, TASKS};
 
 use crate::Session;
-use crate::plugin_bridge::{doc_reached, doc_within};
 use crate::plugin_docs::HandAt;
+use crate::plugins::door::reach::{doc_reached, doc_within};
 
 mod activity;
 pub mod aside;

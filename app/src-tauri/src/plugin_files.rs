@@ -21,13 +21,13 @@ use tisty_plugin::calls::files::{
 };
 use tisty_plugin::calls::scripts::SCRIPTS_AT_MOST;
 use tisty_plugin::calls::things::{Inside, LONGEST_PATH, Thing};
-use tisty_plugin::calls::{Cause, Fault, Lacks, Listed, Maybe, Refused};
+use tisty_plugin::calls::{Cause, Fault, Lacks, Listed, Maybe, Refused, json as said};
 use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::media;
 use tisty_plugin::placed::Placed;
 
 use crate::platform::{Current, Facts};
-use crate::plugin_bridge::{json as said, lacks};
+use crate::plugin_bridge::lacks;
 use crate::plugin_next::Asked;
 use crate::plugin_passing::{self, Holding, Source, SourceKind, Toward, Word};
 use crate::plugin_placed;

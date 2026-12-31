@@ -3,7 +3,7 @@ use tisty_core::state::State;
 use tisty_plugin::bridge::{Seen, Target, reaches};
 use tisty_plugin::record::Installed;
 
-use super::{held_back, ruled_for};
+use crate::plugins::door::reach::{held_back, ruled_for};
 
 /// Whether the person keeps it from plugins and gave this one no permission for it. One in a folder this one was not
 /// given is not hidden, only out of its reach.

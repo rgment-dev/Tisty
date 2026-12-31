@@ -112,6 +112,7 @@ mod plugin_undo;
 mod plugin_watch;
 mod plugin_went;
 mod plugin_written;
+mod plugins;
 mod queued;
 mod quick_keys;
 mod reaching;

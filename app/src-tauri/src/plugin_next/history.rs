@@ -39,13 +39,15 @@ use crate::plugin_agents::resolve::bolted;
 use crate::plugin_bridge::proposed::{Looked, asked_whole};
 use crate::plugin_bridge::why::{failed, told};
 use crate::plugin_bridge::words::kinds as kinds_in;
-use crate::plugin_bridge::{Approved, caught_up, doc_named, lacks};
+use crate::plugin_bridge::{caught_up, lacks};
 use crate::plugin_docs::{Ideas, open_to_change, refused, stays_as_it_is};
 use crate::plugin_journal::hand_named;
 use crate::plugin_placed;
 use crate::plugin_placed::standing::{on_this_computer, same};
 use crate::plugin_synced::whose;
 use crate::plugin_undo::as_seen;
+use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::found::doc_named;
 use crate::to_window::wrote_in;
 use crate::viewing::Stirred;
 use crate::{Session, held};
@@ -689,7 +691,7 @@ enum Shown {
 }
 
 fn said<T: Serialize>(value: &T) -> Result<Value, Fault> {
-    Ok(crate::plugin_bridge::json(value)?)
+    Ok(tisty_plugin::calls::json(value)?)
 }
 
 fn done(made: Thing, print: Option<String>) -> Settled {

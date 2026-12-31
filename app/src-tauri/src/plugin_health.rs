@@ -9,8 +9,8 @@ use tisty_plugin::directory::Directory;
 use tisty_plugin::health::{Failed, Fault, HEALTH, Marks, Ward};
 use tisty_plugin::record::{Installed, TURNED_OFF};
 
-use crate::plugin_bridge::Approved;
 use crate::plugin_frame::Live;
+use crate::plugins::kept::approved::Approved;
 use crate::viewing::plugin_setup::{self, Changed};
 use crate::{Answer, Refusal, Session, held};
 
