@@ -862,7 +862,7 @@ fn one_sealed_with_another_key_or_by_another_author_takes_nobodys_place() {
 
 #[test]
 fn tistys_own_are_offered_with_no_directory_in_the_language_of_the_person() {
-    use crate::plugins::running::bundled::{CARRIED, backed_by, settle_one, tests::carried};
+    use crate::plugins::running::bundled::{CARRIED, backed_by, tests::carried, tests::settle_one};
 
     let (resources, cache) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     std::fs::rename(carried(), resources.path().join(CARRIED)).unwrap();

@@ -118,8 +118,12 @@ pub(super) fn answered(
     narrowed(&mut new, &marked.within, state)?;
     record.granted.extend(new.granted.iter().cloned());
     #[cfg(tisty_flag = "plugin_api_next")]
-    let record =
-        crate::plugins::door::taken_back::widening_nothing(state, &was, record, &new.granted);
+    let record = crate::plugins::door::taken_back::widening_nothing(
+        state,
+        &tisty_plugin::given::recalled(&was),
+        record,
+        &new.granted,
+    );
     Ok(record)
 }
 

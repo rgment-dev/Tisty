@@ -11,6 +11,33 @@ fn listed(cache: &Path) -> Vec<(Installed, Opened)> {
     crate::plugins::running::open::listed(cache, &backs_at(cache))
 }
 
+const AS_IT_IS: fn(&Installed, Installed) -> Installed = |_, now| now;
+
+pub(crate) fn settle_one(
+    carried: &Path,
+    cache: &Path,
+    id: &str,
+    prints: Prints<'_>,
+) -> Result<Settled, String> {
+    super::settle_one(carried, cache, id, prints, &AS_IT_IS)
+}
+
+fn settled_and_told(
+    carried: &Path,
+    cache: &Path,
+    id: &str,
+    prints: Prints<'_>,
+) -> Result<Settled, String> {
+    super::settled_and_told(carried, cache, id, prints, &AS_IT_IS)
+}
+
+fn settle_officials(
+    resources: &Path,
+    cache: &Path,
+) -> Vec<(&'static str, Result<Settled, String>)> {
+    super::settle_officials(resources, cache, &AS_IT_IS)
+}
+
 fn samples() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/officials")
 }
@@ -900,7 +927,7 @@ fn started(carried: &Path, cache: &Path, prints: Prints<'_>, keys: &Keys) -> Set
         let kept = backing::kept(cache, &record.id);
         backing::backs(record, package, kept.as_ref(), &against)
     };
-    settle_one_by(carried, cache, "brainsty", prints, &judge).unwrap()
+    settle_one_by(carried, cache, "brainsty", prints, &judge, &AS_IT_IS).unwrap()
 }
 
 #[test]
@@ -1298,14 +1325,21 @@ fn the_first_time_is_not_spent_when_the_copy_cannot_be_put_in_place() {
 /// The next version of a package, asking for one permission more that it can do without.
 #[cfg(tisty_flag = "plugin_api_next")]
 fn offering_more(from: &Path, to: &Path, more: &str) -> String {
+    changed(from, to, |manifest| {
+        manifest["version"] = "99.0.0".into();
+        let asked = manifest["permissions"].as_array_mut().unwrap();
+        assert!(asked.iter().all(|one| one["id"] != more));
+        asked.push(serde_json::json!({ "id": more, "why": "Try it once.", "required": false }));
+    })
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn changed(from: &Path, to: &Path, change: impl FnOnce(&mut serde_json::Value)) -> String {
     let mut contents = BTreeMap::new();
     read(from, "", &mut contents).unwrap();
     let mut manifest: serde_json::Value =
         serde_json::from_slice(&contents["manifest.json"]).unwrap();
-    manifest["version"] = "99.0.0".into();
-    let asked = manifest["permissions"].as_array_mut().unwrap();
-    assert!(asked.iter().all(|one| one["id"] != more));
-    asked.push(serde_json::json!({ "id": more, "why": "Try it once.", "required": false }));
+    change(&mut manifest);
     contents.insert(
         "manifest.json".to_owned(),
         manifest.to_string().into_bytes(),
@@ -1365,4 +1399,66 @@ fn the_five_stay_open_when_a_new_version_offers_one_more_and_it_is_asked_as_it_i
         let lacks = person(&now, Method::ProcessesRun).unwrap();
         assert_eq!((lacks.permission, lacks.ask), ("processes.run", Ask::Now));
     }
+}
+
+/// What is on disk once a start that ends right there brings an official of 1.1 that asks for those, needing none.
+#[cfg(tisty_flag = "plugin_api_next")]
+fn brought(cache: &Path, version: &str, asks: &[&str]) -> Installed {
+    let carried = tempfile::tempdir().unwrap();
+    let to = carried.path().join("ideas");
+    let print = changed(&samples().join("ideas"), &to, |manifest| {
+        let one = |id: &&str| serde_json::json!({ "id": id, "why": "Why.", "required": false });
+        manifest["version"] = version.into();
+        manifest["api"] = "1.1.0".into();
+        manifest["contributes"] = serde_json::json!({});
+        manifest["permissions"] = asks.iter().map(one).collect();
+    });
+    let state = tisty_core::State::default();
+    let hold = |was: &Installed, now| {
+        crate::plugins::door::taken_back::widening_nothing(&state, was, now, &[])
+    };
+    super::settle_one(carried.path(), cache, "ideas", &[("ideas", &print)], &hold).unwrap();
+    record_in(cache, "ideas").unwrap()
+}
+
+/// One that reads only the folder told, and mirrors with no folder of its own.
+#[cfg(tisty_flag = "plugin_api_next")]
+fn reading_one_folder(cache: &Path) -> (Installed, Grant) {
+    let work = tisty_core::model::FolderId::generate().to_string();
+    let mut record = brought(cache, "98.0.0", &["docs.read", "mirror.out"]);
+    record.granted[0].within = Some(work.clone());
+    crate::plugins::kept::record::recorded(cache, record.clone()).unwrap();
+    let held = Grant {
+        within: Some(work),
+        ..record.granted[1].clone()
+    };
+    (record, held)
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_version_brought_without_the_reading_is_first_written_down_held_to_its_folder() {
+    let cache = tempfile::tempdir().unwrap();
+    let (_, held) = reading_one_folder(cache.path());
+    let now = brought(cache.path(), "99.0.0", &["mirror.out"]);
+    assert_eq!((&*now.version, now.granted), ("99.0.0", vec![held]));
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn an_official_whose_reading_was_taken_back_under_an_older_tisty_comes_back_held_to_its_folder() {
+    let cache = tempfile::tempdir().unwrap();
+    let (record, held) = reading_one_folder(cache.path());
+    let older = Installed {
+        version: "97.0.0".to_owned(),
+        api: "1.0.0".to_owned(),
+        print: "older".to_owned(),
+        declared: record.declared[..1].to_vec(),
+        granted: Vec::new(),
+        ..record
+    };
+    let at = cache.path().join(RECORDS).join("ideas.json");
+    std::fs::write(at, serde_json::to_vec(&older).unwrap()).unwrap();
+    let now = brought(cache.path(), "98.0.0", &["docs.read", "mirror.out"]);
+    assert_eq!((&*now.version, now.granted), ("98.0.0", vec![held]));
 }

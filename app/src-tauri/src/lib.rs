@@ -869,7 +869,10 @@ pub(crate) fn opened(
         let home = session.paths.plugins();
         plugins::running::bundled::moved_home(session.paths.cache(), &home);
         plugins::running::swap::mended(&home);
-        plugins::kept::record::given_again(&home);
+        #[cfg(tisty_flag = "plugin_api_next")]
+        plugins::kept::record::given_again(&home, &|was, now| {
+            plugins::door::taken_back::widening_nothing(&session.state, was, now, &[])
+        });
         let (private, plugins) = (session.paths.private(), home.clone());
         plugins::kept::talked::remembered(&private);
         std::thread::spawn(move || plugins::kept::secrets::forget_removed(&private, &plugins));

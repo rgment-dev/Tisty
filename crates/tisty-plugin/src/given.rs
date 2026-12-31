@@ -48,6 +48,15 @@ impl Answers {
         }
     }
 
+    fn over(&self, record: &Installed) -> Installed {
+        let mut before = record.clone();
+        let known = |one: &&Grant| !record.granted.iter().any(|now| now.id == one.id);
+        before
+            .granted
+            .extend(self.granted.iter().filter(known).cloned());
+        before
+    }
+
     // The last word is the person's, wherever they said it: what they took away in an older Tisty takes with it what came from there.
     fn taken_since(&self, now: &Installed, asked: &Grant) -> bool {
         let taken = |id: &str| {
@@ -81,6 +90,9 @@ impl Answers {
         }
     }
 }
+
+/// What keeps a record from reaching further than the one before it did, the first of the two.
+pub type Hold<'a> = &'a dyn Fn(&Installed, Installed) -> Installed;
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Given {
@@ -181,8 +193,30 @@ pub fn forget(cache: &Path, id: &str) -> io::Result<()> {
     }
 }
 
-/// Puts back in the record what an older Tisty took out of it. Tells whether anything was.
-pub fn put_back(cache: &Path, record: &mut Installed) -> bool {
+/// The record with what the person last gave it of 1.1 and is not in it now, as the folder its reading was held to.
+pub fn recalled(record: &Installed) -> Installed {
+    match &record.stated.answers {
+        Some(answers) => answers.over(record),
+        None => record.clone(),
+    }
+}
+
+/// The record that takes the place of `was` with no person there to answer. What cannot be held is asked again.
+pub fn held(was: &Installed, now: Installed, hold: Hold<'_>) -> Installed {
+    held_beside(&recalled(was), now, hold)
+}
+
+fn held_beside(before: &Installed, now: Installed, hold: Hold<'_>) -> Installed {
+    let given = now.granted.clone();
+    let mut now = hold(before, now);
+    let gone = given.into_iter().filter(|one| !now.has_granted(one));
+    let gone: Vec<Grant> = gone.collect();
+    now.stated.unasked.extend(gone);
+    now
+}
+
+/// Puts back in the record what an older Tisty took out of it, reaching no further than it did. Tells whether it changed.
+pub fn put_back(cache: &Path, record: &mut Installed, hold: Hold<'_>) -> bool {
     if !NEXT {
         return false;
     }
@@ -196,9 +230,12 @@ pub fn put_back(cache: &Path, record: &mut Installed) -> bool {
             && !given.answers.taken_since(record, one)
     };
     let gone: Vec<Grant> = given.answers.granted.iter().filter(lost).cloned().collect();
-    let any = !gone.is_empty();
-    record.granted.extend(gone);
-    any
+    let mut back = record.clone();
+    back.granted.extend(gone);
+    let back = held_beside(&given.answers.over(record), back, hold);
+    let changed = back != *record;
+    *record = back;
+    changed
 }
 
 // An older Tisty that takes one of Tisty's own away leaves this file, and a mark in that folder. Whichever it took, what was
