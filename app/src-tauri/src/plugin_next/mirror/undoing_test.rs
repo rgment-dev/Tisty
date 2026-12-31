@@ -191,6 +191,82 @@ fn one_of_several_that_cannot_go_leaves_them_all_as_they_were() {
 }
 
 #[test]
+fn a_plugin_that_may_not_read_there_does_not_learn_that_one_of_several_changed() {
+    let record = holding(EVERY);
+    let desk = Desk::new(&record, &["Trip", "Plan"]);
+    desk.room.gives("notes", &desk.at, &["out"]);
+    std::fs::write(desk.at.join("Plan.md"), "mine\n").unwrap();
+    let asked = several(&[&desk.docs[0], &desk.docs[1]]);
+    let shown = desk.asks(&record, asked).unwrap();
+    assert_eq!((shown.halts, shown.goes, shown.stays), (true, 0, 1));
+    assert_eq!(shown.some.len(), 1);
+    assert!(desk.undoing.sheets().is_empty(), "there is no yes to give");
+}
+
+#[test]
+fn one_of_several_whose_file_is_gone_already_stops_no_other() {
+    let record = holding(EVERY);
+    let mut desk = Desk::new(&record, &["Trip"]);
+    let rest = desk.room.doc("Rest");
+    std::fs::remove_file(desk.at.join("Trip.md")).unwrap();
+    let asked = several(&[&desk.docs[0], &rest]);
+    let shown = desk.asks(&record, asked).unwrap();
+    assert_eq!((shown.halts, shown.goes, shown.stays), (false, 0, 0));
+    desk.agrees(&record).unwrap();
+    assert!(desk.is_set() && desk.is_paused(&desk.docs[0]));
+}
+
+/// As a write cut halfway leaves it: the book has yet to know its file, and nobody can read it now.
+fn cut_short(desk: &Desk, file: &str) {
+    let at = desk.at.join(file);
+    let kept = Looked::of(&desk.room.session).home().join("book.json");
+    let mut book: Value = serde_json::from_slice(&std::fs::read(&kept).unwrap()).unwrap();
+    let rows = book["rows"].as_object_mut().unwrap();
+    let is_it = |row: &Value| row["at"].as_str().is_some_and(|at| at.ends_with(file));
+    let key = rows.iter().find(|(_, row)| is_it(row)).unwrap().0.clone();
+    let row = rows.remove(&key).unwrap();
+    let begun = json!({ "at": at, "key": key, "row": row, "file": "unknown" });
+    book["begun"] = json!({ key: begun });
+    std::fs::write(&kept, serde_json::to_vec(&book).unwrap()).unwrap();
+    std::fs::remove_file(&at).unwrap();
+    std::fs::create_dir(&at).unwrap();
+}
+
+#[test]
+fn several_with_one_that_cannot_go_are_refused_before_anybody_is_asked() {
+    let changed = |desk: &Desk| std::fs::write(desk.at.join("Plan.md"), "mine\n").unwrap();
+    let cut = |desk: &Desk| cut_short(desk, "Plan.md");
+    let ways: [&dyn Fn(&Desk); 2] = [&changed, &cut];
+    for stays in ways {
+        let record = holding(EVERY);
+        let desk = Desk::new(&record, &["Trip", "Plan"]);
+        stays(&desk);
+        let told = desk.asks(&record, several(&[&desk.docs[0], &desk.docs[1]]));
+        assert_eq!(why(told), format!("{:?}", Fault::from(Refused::Unfit)));
+        assert!(desk.undoing.sheets().is_empty());
+        assert_eq!(desk.there(), [true, true]);
+        assert!(desk.docs.iter().all(|doc| !desk.is_paused(doc)));
+    }
+}
+
+#[test]
+fn a_file_with_a_write_cut_before_is_said_to_stay_and_the_others_go() {
+    let record = holding(EVERY);
+    let desk = Desk::new(&record, &["Trip", "Plan"]);
+    cut_short(&desk, "Plan.md");
+    let shown = desk.asks(&record, json!({ "mirror": "notes", "remove": true }));
+    let shown = shown.unwrap();
+    assert_eq!((shown.goes, shown.stays), (1, 1));
+    let stays = shown.some.iter().find(|one| one.stays.is_some()).unwrap();
+    let lang = Looked::of(&desk.room.session).lang;
+    assert_eq!(stays.title.as_deref(), Some("Plan"));
+    assert_eq!(stays.stays, Some(says(lang, "leftHalfway")));
+
+    desk.agrees(&record).unwrap();
+    assert_eq!(desk.there(), [false, true]);
+}
+
+#[test]
 fn the_files_of_one_place_go_and_the_mirror_stays_paused_there() {
     let record = holding(EVERY);
     let desk = Desk::new(&record, &["Trip"]);
@@ -294,6 +370,7 @@ fn every_file_that_goes_is_shown_first_and_only_those_that_stay_are_cut_short() 
     let stays = (0..MOST_STAY + 3).map(|at| stood(at, Act::Wait(Why::Behind)));
     let goes = (0..MOST_STAY + 5).map(|at| stood(1_000 + at, Act::Leave));
     let plan = Plan {
+        reads: true,
         print: String::new(),
         docs: 0,
         places: Vec::new(),
@@ -308,7 +385,7 @@ fn every_file_that_goes_is_shown_first_and_only_those_that_stay_are_cut_short() 
         docs: BTreeSet::new(),
         place: None,
     };
-    let shown = told(&looked, String::new(), &what, &plan);
+    let shown = told(&looked, String::new(), (&what, &plan), false);
     assert_eq!((shown.goes, shown.more), (MOST_STAY + 5, 3));
     let (goes, stays) = shown.some.split_at(shown.goes);
     assert!(goes.iter().all(|one| one.stays.is_none()));

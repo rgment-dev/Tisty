@@ -29,11 +29,13 @@ const shown = (over: Partial<MirrorUndone> = {}): MirrorUndone => ({
   sheet: "sheet-1",
   whole: true,
   removes: false,
+  halts: false,
   of: [],
   docs: 2,
   places: [{ title: "Notes", at: "C:/away/notes" }],
   goes: 0,
   pieces: 0,
+  stays: 0,
   some: [],
   more: 0,
   ...over,
@@ -83,6 +85,7 @@ it("names each file that goes, and says why another stays", async () => {
       removes: true,
       of: [{ title: "Trip" }],
       goes: 1,
+      stays: 1,
       some: [
         { title: "Trip", at: "C:/away/notes/Trip.md", part: null, stays: null, taken: "obeyed" },
         {
@@ -101,6 +104,7 @@ it("names each file that goes, and says why another stays", async () => {
   screen.getByRole("dialog", { name: fill("pluginUndoFilesTitle", "Acme") });
   screen.getByText(perCount("pluginUndoTakes", 1));
   screen.getByText(new RegExp(t("pluginMirrorRemoves")));
+  screen.getByText(perCount("pluginUndoLeaves", 1));
   screen.getByText(/Somebody changed it\./);
   screen.getByText(t("pluginMirrorObeyed"));
   screen.getByText(t("pluginUndoPaused"));
@@ -136,6 +140,23 @@ it("asks once for several things, and says how many, which and every file that g
   await press(t("pluginUndoFilesYes"));
   expect(await asked).toEqual(DONE);
   expect(yes).toHaveBeenCalledTimes(1);
+});
+
+it("has no yes when one of several cannot go", async () => {
+  const at = "C:/away/notes/Plan.md";
+  const one = { title: "Plan", at, part: null, stays: "Somebody changed it.", taken: null };
+  const of = [{ title: "Trip" }, { title: "Plan" }];
+  call.mockResolvedValue(
+    shown({ whole: false, removes: true, halts: true, of, stays: 1, some: [one] }),
+  );
+  render(<PluginAsking />);
+  const asked = ask({ mirror: "notes", of: [{ doc: "a" }, { doc: "b" }], remove: true });
+  await settle();
+  screen.getByText(t("pluginUndoHalts"));
+  screen.getByText(/Somebody changed it\./);
+  expect(screen.queryByRole("button", { name: t("pluginUndoFilesYes") })).toBeNull();
+  await press(t("close"));
+  expect(await asked).toEqual({ ...DONE, answer: "declined" });
 });
 
 it("is refused with no press, and looks at nothing", async () => {

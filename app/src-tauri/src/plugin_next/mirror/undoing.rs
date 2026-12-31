@@ -97,6 +97,20 @@ struct Plan {
     stood: Vec<Stood>,
     /// What another program obeys or runs.
     taken: BTreeMap<One, PlaceUse>,
+    /// Whether the plugin may know how each file that keeps the others from going stands.
+    reads: bool,
+}
+
+/// Whether it is there and cannot go. One that is gone already leaves nothing to take.
+fn keeps(one: &Stood) -> bool {
+    !matches!(one.act, Act::Leave | Act::Wait(Why::Gone))
+}
+
+/// The place whose folder has it.
+pub(super) fn place_in<'a>(roots: &'a BTreeMap<String, PathBuf>, at: &Path) -> Option<&'a str> {
+    let has = roots.iter().filter(|(_, root)| at.starts_with(root));
+    let (from, _) = has.max_by_key(|(_, root)| root.components().count())?;
+    Some(unsigned(from)?.2)
 }
 
 /// One file or one piece of it, by its document, where it is and what the piece is.
@@ -117,6 +131,8 @@ pub struct Shown {
     pub sheet: String,
     pub whole: bool,
     pub removes: bool,
+    /// One of several cannot go, so none does and there is nothing to say yes to.
+    pub halts: bool,
     /// Which things alone, by their titles: nothing inside for one with none.
     pub of: Vec<Titled>,
     pub docs: usize,
@@ -124,6 +140,8 @@ pub struct Shown {
     /// How many files go, and how many pieces. A file with nothing else in it goes with its piece.
     pub goes: usize,
     pub pieces: usize,
+    /// How many files that are there stay, also those that only lose some of their pieces.
+    pub stays: usize,
     pub some: Vec<ShownFile>,
     /// How many files that stay are not among those.
     pub more: usize,
@@ -181,8 +199,17 @@ pub fn ask(
     crate::plugins::kept::synced::heard(&looked.paths.private(), record, &looked.state)?;
     let what = found(&looked, record, asked)?;
     let plan = over(looks, |on| planned(&looked, on, record, &what))??;
+    // Several go all or none, so the person is not asked for what cannot be done.
+    let halts = what.docs.len() > 1 && plan.stood.iter().any(keeps);
+    if halts && plan.reads {
+        return Err(Refused::Unfit.into());
+    }
     let ticket = Ulid::generate().to_string();
-    let told = told(&looked, ticket.clone(), &what, &plan);
+    let told = told(&looked, ticket.clone(), (&what, &plan), halts);
+    // Refused at once, one that may not read the files would know that somebody changed them. The person closes it.
+    if halts {
+        return Ok(told);
+    }
     let sheet = Sheet {
         ticket,
         record: record.clone(),
@@ -346,6 +373,11 @@ fn planned(
         let (_, _, place) = unsigned(&row.from)?;
         Some((one, ground.taken(&by, place, &row.at)?))
     });
+    let may_read = |one: &Stood| {
+        let place = place_in(&roots, &one.at);
+        holds(record, super::DOCS) && place.is_some_and(|place| ground.reads(&by, place, &one.at))
+    };
+    let reads = stood.iter().filter(|one| keeps(one)).all(may_read);
     let named = |place: &String| {
         let (title, root) = ground.called(&by, place)?;
         let at = shown(&root);
@@ -356,6 +388,7 @@ fn planned(
         docs,
         places: places.iter().filter_map(named).collect(),
         taken: taken.collect(),
+        reads,
         parts,
         roots,
         stood,
@@ -373,11 +406,13 @@ pub(super) fn roots(
     places.iter().filter_map(there).collect()
 }
 
-fn told(looked: &Looked, sheet: String, what: &What, plan: &Plan) -> Shown {
+fn told(looked: &Looked, sheet: String, (what, plan): (&What, &Plan), halts: bool) -> Shown {
     let stays = |act: Act| {
         let word = match act {
             Act::Wait(Why::Behind) => "changedSince",
             Act::Wait(Why::Unagreed) => "notGiven",
+            Act::Wait(Why::Moving) => "leftHalfway",
+            Act::Wait(Why::Unread | Why::Failed) => "unreadNow",
             Act::Wait(_) => standing_of(act),
             _ => return None,
         };
@@ -385,6 +420,7 @@ fn told(looked: &Looked, sheet: String, what: &What, plan: &Plan) -> Shown {
     };
     let leaves = |one: &&Stood| one.act == Act::Leave;
     let (goes, left): (Vec<_>, Vec<_>) = plan.stood.iter().partition(leaves);
+    let goes = if halts { Vec::new() } else { goes };
     let some = goes.iter().chain(left.iter().take(MOST_STAY));
     let some = some.map(|one| ShownFile {
         title: looked.titled(&one.doc),
@@ -397,6 +433,7 @@ fn told(looked: &Looked, sheet: String, what: &What, plan: &Plan) -> Shown {
         sheet,
         whole: what.is_whole(),
         removes: what.remove,
+        halts,
         of: (what.docs.iter())
             .map(|doc| Titled {
                 title: looked.titled(&doc.to_string()),
@@ -407,6 +444,9 @@ fn told(looked: &Looked, sheet: String, what: &What, plan: &Plan) -> Shown {
         some: some.collect(),
         goes: goes.iter().filter(|one| one.part.is_none()).count(),
         pieces: goes.iter().filter(|one| one.part.is_some()).count(),
+        stays: (left.iter().filter(|one| keeps(one)).map(|one| &one.at))
+            .collect::<BTreeSet<_>>()
+            .len(),
         more: left.len().saturating_sub(MOST_STAY),
     }
 }

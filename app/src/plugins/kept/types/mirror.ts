@@ -6,8 +6,8 @@ export interface MirrorDropArgs {
   readonly mirror: string;
   /**
    * One document alone, or several, fifty at most, with the files they left behind. The mirror
-   * stays, and each of them is paused in every place it still goes to. The files that go do so all
-   * together, or none does. Only with remove.
+   * stays, and each of them is paused in every place it still goes to. Of several, all the files go
+   * or none does. Only with remove.
    */
   readonly of?: Thing | readonly Thing[];
   /** One of its places alone. The mirror stays, and is paused there. Only with remove. */

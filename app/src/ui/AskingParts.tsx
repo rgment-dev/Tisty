@@ -68,7 +68,8 @@ export function Trouble({ said, foot }: { said?: string; foot?: boolean }) {
 
 interface Answering {
   readonly answer: ReturnType<typeof useAnswer>;
-  readonly yes: string;
+  /** Nothing when there is only to close it. */
+  readonly yes?: string;
   readonly no?: string;
   /** At the foot of the dialog, always in sight, and not after what it says. */
   readonly foot?: boolean;
@@ -107,7 +108,7 @@ export function Answers({
       >
         {spent ? t("close") : (refusal ?? t("pluginWriteNo"))}
       </button>
-      {!spent && (
+      {!spent && yes && (
         <button
           type="button"
           className={strong}

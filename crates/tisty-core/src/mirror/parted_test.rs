@@ -1330,11 +1330,9 @@ fn stopped(room: &Room, doc: Option<&str>) -> Vec<Stood> {
     );
     let as_seen = |told: &[Stood]| told == ahead;
     let parts = [(what, false)];
-    let told = let_go_agreed(&room.home, HERE, &parts, &roots, &|_| Ok(()), &as_seen).unwrap();
-    // One left to do from before is told only by who does it.
-    if known.untold().next().is_none() {
-        assert_eq!(ahead, told, "what is shown before is what goes");
-    }
+    let told = let_go_agreed(&room.home, HERE, &parts, &roots, &|_| Ok(()), &as_seen);
+    let told = told.expect("nothing changed since it was shown");
+    assert_eq!(ahead, told, "what is shown before is what goes");
     told
 }
 
