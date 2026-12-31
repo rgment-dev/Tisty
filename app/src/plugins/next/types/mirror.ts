@@ -360,7 +360,7 @@ export interface MirrorTo {
   /**
    * Words that open every file, above those of the document, just as they are sent: the last line
    * needs its \n. They are taken off on the way back. They may not connect a program over MCP nor
-   * have one run something: nothing in a header that runs by itself, and no !`command`.
+   * have one run something: nothing in a header that runs one, and no !`command`.
    */
   readonly head?: string;
   /** The piece of that file, when it is not all of it. */

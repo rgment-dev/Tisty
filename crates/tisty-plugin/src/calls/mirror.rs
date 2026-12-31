@@ -151,7 +151,7 @@ pub struct MirrorTo {
     /// What of each document goes to the file. Left out, all of it.
     #[serde(default)]
     pub takes: Maybe<MirrorTakes>,
-    /// Words that open every file, above those of the document, just as they are sent: the last line needs its \n. They are taken off on the way back. They may not connect a program over MCP nor have one run something: nothing in a header that runs by itself, and no !`command`.
+    /// Words that open every file, above those of the document, just as they are sent: the last line needs its \n. They are taken off on the way back. They may not connect a program over MCP nor have one run something: nothing in a header that runs one, and no !`command`.
     #[serde(default)]
     pub head: Maybe<Sought<LONGEST_HEAD>>,
 }
