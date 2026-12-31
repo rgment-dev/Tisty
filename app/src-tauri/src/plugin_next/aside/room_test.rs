@@ -9,7 +9,7 @@ use tisty_core::api::syncing::mirror::{
 };
 use tisty_plugin::record::Installed;
 
-use crate::plugin_placed::standing::{Here, Linux};
+use crate::plugin_placed::standing::{Here, Linux, shown};
 use crate::plugin_synced::whose;
 
 pub const HERE: &str = "one.example";
@@ -75,6 +75,7 @@ impl Room {
 
     /// A mirror of the plugin writes that file whole.
     pub fn mirrors(&mut self, record: &Installed, root: &Path, name: &str, words: &str) {
+        let root = &PathBuf::from(shown(&root.canonicalize().unwrap()));
         let from = signed(&mirror_of(&whose(record), "notes"), "notes");
         let thing = Thing {
             from: &from,

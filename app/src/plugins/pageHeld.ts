@@ -68,8 +68,8 @@ export function pageHeld(plugin: OpenPlugin): PageHeld {
       if (restOf(next) !== restOf(now)) return false;
       const given = added(now.granted, next.granted);
       if (!given?.every((one) => asked.has(one))) return false;
-      if (added(idsOff(next), idsOff(now))?.sort().join() !== [...given].sort().join())
-        return false;
+      const back = added(idsOff(next), idsOff(now));
+      if (!back || added(given, back)?.length !== 0) return false;
       holds(next);
       if (given.length > 0) times += 1;
       return true;
