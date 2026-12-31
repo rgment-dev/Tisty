@@ -61,5 +61,21 @@
   "clock.own": {
     "since": "1.1.0",
     "said": "Programar una hora a la que Tisty active el plugin."
+  },
+  "device.record": {
+    "since": "1.1.0",
+    "said": "Grabar sonido o tomar una foto cuando la persona lo acepte."
+  },
+  "network.site": {
+    "since": "1.1.0",
+    "said": "Conectarse a la dirección de internet que la persona escriba o acepte."
+  },
+  "network.local": {
+    "since": "1.1.0",
+    "said": "Conectarse a un programa de este equipo o de la red de la persona."
+  },
+  "network.signIn": {
+    "since": "1.1.0",
+    "said": "Pedir a la persona que inicie sesión en su cuenta de un servicio. El plugin no ve la contraseña."
   }
 }

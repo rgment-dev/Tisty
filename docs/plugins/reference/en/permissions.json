@@ -61,5 +61,21 @@
   "clock.own": {
     "since": "1.1.0",
     "said": "Set a time at which Tisty wakes the plugin up."
+  },
+  "device.record": {
+    "since": "1.1.0",
+    "said": "Record sound or take a photo when the person accepts it."
+  },
+  "network.site": {
+    "since": "1.1.0",
+    "said": "Connect to the internet address the person types or accepts."
+  },
+  "network.local": {
+    "since": "1.1.0",
+    "said": "Connect to a program on this computer or on the person's own network."
+  },
+  "network.signIn": {
+    "since": "1.1.0",
+    "said": "Ask the person to sign in to their account of a service. The plugin does not see the password."
   }
 }

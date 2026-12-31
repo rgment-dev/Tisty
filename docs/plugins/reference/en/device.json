@@ -1,0 +1,44 @@
+{
+  "calls": {
+    "device.record": {
+      "since": "1.1.0",
+      "does": "Records sound or takes a photo, and keeps it as a file inside Tisty.",
+      "notes": [
+        "A window of Tisty records. It says who asks, a sign stays in sight while it records, and the person stops it whenever they want.",
+        "The plugin learns of the file only once the person accepts it. It comes in `things`, as `attached`. If they do not accept, `answer` is `declined`.",
+        "Closing the page that asked ends the recording. Once the person accepts, the file stays in Tisty even if that page closes before the answer arrives.",
+        "Nothing uses the file until the plugin puts it in a document or a task.",
+        "It requires a click or a key press right before the call."
+      ],
+      "params": {
+        "kind": "What to record.",
+        "seconds": "Maximum seconds of sound. If omitted, it records until the person stops it, up to an hour."
+      },
+      "errors": {
+        "absent": "The computer has no microphone or no camera.",
+        "barred": "The operating system does not let Tisty use the microphone or the camera.",
+        "busy": "Another recording is in front of the person, asked for by this plugin or by another.",
+        "denied": "The permission is missing, or the person did not click or press a key right before.",
+        "invalid": "A parameter is missing, unknown or not well formed."
+      }
+    }
+  },
+  "types": {
+    "DeviceRecordArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `device.record`.",
+      "fields": {
+        "kind": "What to record.",
+        "seconds": "Maximum seconds of sound."
+      }
+    },
+    "Recorded": {
+      "since": "1.1.0",
+      "is": "What to record.",
+      "values": {
+        "sound": "Sound, from the microphone.",
+        "photo": "One photo, from the camera."
+      }
+    }
+  }
+}

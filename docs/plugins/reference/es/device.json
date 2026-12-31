@@ -1,0 +1,44 @@
+{
+  "calls": {
+    "device.record": {
+      "since": "1.1.0",
+      "does": "Graba sonido o toma una foto y la guarda como archivo dentro de Tisty.",
+      "notes": [
+        "Tisty graba en una ventana propia. Dice quién lo pide, muestra un aviso mientras graba y la persona detiene la grabación cuando quiere.",
+        "El plugin se entera del archivo solo cuando la persona lo acepta. Llega en `things`, como `attached`. Si no lo acepta, `answer` es `declined`.",
+        "Cerrar la página que lo pidió termina la grabación. Cuando la persona acepta, el archivo queda en Tisty aunque esa página se cierre antes de recibir la respuesta.",
+        "Nada usa el archivo hasta que el plugin lo ponga en un documento o en una tarea.",
+        "Requiere un clic o una tecla justo antes de la llamada."
+      ],
+      "params": {
+        "kind": "Qué grabar.",
+        "seconds": "Máximo de segundos de sonido. Si se omite, graba hasta que la persona lo detenga, como mucho una hora."
+      },
+      "errors": {
+        "absent": "El equipo no tiene micrófono o no tiene cámara.",
+        "barred": "El sistema operativo no permite que Tisty use el micrófono o la cámara.",
+        "busy": "La persona tiene delante otra grabación, pedida por este plugin o por otro.",
+        "denied": "Falta el permiso, o la persona no hizo clic ni presionó una tecla justo antes.",
+        "invalid": "Falta un parámetro, no existe o está mal formado."
+      }
+    }
+  },
+  "types": {
+    "DeviceRecordArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `device.record`.",
+      "fields": {
+        "kind": "Qué grabar.",
+        "seconds": "Máximo de segundos de sonido."
+      }
+    },
+    "Recorded": {
+      "since": "1.1.0",
+      "is": "Qué grabar.",
+      "values": {
+        "sound": "Sonido, con el micrófono.",
+        "photo": "Una foto, con la cámara."
+      }
+    }
+  }
+}

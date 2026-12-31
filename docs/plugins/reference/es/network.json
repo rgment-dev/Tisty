@@ -1,0 +1,85 @@
+{
+  "calls": {
+    "network.askSite": {
+      "since": "1.1.0",
+      "does": "Pide a la persona una dirección a la que el plugin pueda conectarse.",
+      "notes": [
+        "La persona la escribe, o acepta la propuesta, y la ve completa.",
+        "Una dirección de internet es `https` y necesita `network.site`. Una de este equipo o de la red de la persona necesita `network.local`, y puede ser `http`.",
+        "Con la dirección quedan autorizadas todas las páginas de ese sitio, en ese mismo puerto.",
+        "Por lo general, si propones una dirección que la persona ya autorizó, Tisty responde sin volver a preguntar.",
+        "Si la persona dice que no, `answer` es `declined` y `address` es `null`.",
+        "Requiere un clic o una tecla justo antes de la llamada."
+      ],
+      "params": {
+        "why": "Para qué quiere el plugin la dirección, en una línea. La persona lo lee.",
+        "address": "Dirección que se propone. Si se omite, la escribe la persona."
+      },
+      "errors": {
+        "denied": "Falta el permiso, o la persona no hizo clic ni presionó una tecla justo antes.",
+        "full": "El plugin llegó al límite de lo que puede guardar o hacer en un rato.",
+        "invalid": "Falta un parámetro, no existe o está mal formado.",
+        "unfit": "No es una dirección a la que Tisty se conecte."
+      }
+    },
+    "network.signIn": {
+      "since": "1.1.0",
+      "does": "Permite que la persona inicie sesión en una cuenta de un servicio.",
+      "notes": [
+        "Tisty abre el navegador de la persona y guarda la clave. El plugin nunca ve la clave ni la contraseña.",
+        "El plugin indica la cuenta en `network.fetch`, que no necesita otro permiso para usarla.",
+        "La clave va solo a los hosts que el manifiesto indica para esa cuenta, y la persona los ve todos. Si una versión nueva agrega uno, tiene que iniciar sesión otra vez antes de que la clave vaya allí.",
+        "Tisty renueva la clave mientras el servicio lo permita. El plugin puede hacer con la cuenta todo lo que el servicio permita hacer con esa clave.",
+        "Si la persona dice que no, `answer` es `declined` y `account` es `null`.",
+        "Requiere un clic o una tecla justo antes de la llamada."
+      ],
+      "params": {
+        "signInAt": "Cuál de las cuentas del manifiesto, por su `signInAt`.",
+        "client": "Nombre que el servicio le dio al autor para el plugin. Nunca es un secreto.",
+        "scopes": "Qué se le pide al servicio, con las palabras del servicio."
+      },
+      "errors": {
+        "barred": "El sistema operativo no deja pasar a Tisty.",
+        "denied": "Falta el permiso, la persona no aprobó esa cuenta, o no hizo clic ni presionó una tecla justo antes.",
+        "full": "El plugin llegó al límite de lo que puede guardar o hacer en un rato.",
+        "invalid": "Falta un parámetro, no existe o está mal formado, o `signInAt` no es ninguno de los que nombra el manifiesto."
+      }
+    }
+  },
+  "types": {
+    "NetworkAskSiteArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `network.askSite`.",
+      "fields": {
+        "why": "Para qué quiere el plugin la dirección.",
+        "address": "Dirección que se propone."
+      }
+    },
+    "SiteGiven": {
+      "since": "1.1.0",
+      "is": "El sitio que entregó la persona.",
+      "fields": {
+        "answer": "Cómo terminó.",
+        "address": "Dirección para usar en `network.fetch`, o `null` si dijo que no.",
+        "local": "Indica si es este equipo o la red de la persona."
+      }
+    },
+    "NetworkSignInArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `network.signIn`.",
+      "fields": {
+        "signInAt": "Cuál de las cuentas del manifiesto, por su `signInAt`.",
+        "client": "Nombre que el servicio le dio al autor para el plugin.",
+        "scopes": "Qué se le pide al servicio."
+      }
+    },
+    "SignedIn": {
+      "since": "1.1.0",
+      "is": "La cuenta en la que la persona inició sesión.",
+      "fields": {
+        "answer": "Cómo terminó.",
+        "account": "Nombre de la cuenta para `network.fetch`, que agrega la clave por su cuenta. Es `null` si dijo que no."
+      }
+    }
+  }
+}

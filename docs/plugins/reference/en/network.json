@@ -1,0 +1,85 @@
+{
+  "calls": {
+    "network.askSite": {
+      "since": "1.1.0",
+      "does": "Asks the person for an address the plugin may connect to.",
+      "notes": [
+        "The person types it, or accepts the proposed one, and sees it whole.",
+        "An address on the internet is `https` and needs `network.site`. One on this computer or on the person's own network needs `network.local`, and may be `http`.",
+        "Every page of that site comes with the address, on that very port.",
+        "Usually, proposing an address the person already gave is answered without asking again.",
+        "If the person says no, `answer` is `declined` and `address` is `null`.",
+        "It requires a click or a key press right before the call."
+      ],
+      "params": {
+        "why": "What the plugin wants the address for, on one line. The person reads it.",
+        "address": "Address to propose. If omitted, the person types it."
+      },
+      "errors": {
+        "denied": "The permission is missing, or the person did not click or press a key right before.",
+        "full": "The plugin reached the limit of what it can keep or do in a while.",
+        "invalid": "A parameter is missing, unknown or not well formed.",
+        "unfit": "It is not an address Tisty connects to."
+      }
+    },
+    "network.signIn": {
+      "since": "1.1.0",
+      "does": "Lets the person sign in to an account of a service.",
+      "notes": [
+        "Tisty opens the person's browser and keeps the key. The plugin never sees the key or the password.",
+        "The plugin names the account in `network.fetch`, which needs no other permission for it.",
+        "The key goes only to the hosts the manifest gives for that account, and the person sees them all. When a new version adds one, they sign in again before the key goes there.",
+        "Tisty renews the key while the service lets it. The plugin can do with the account all that the service lets that key do.",
+        "If the person says no, `answer` is `declined` and `account` is `null`.",
+        "It requires a click or a key press right before the call."
+      ],
+      "params": {
+        "signInAt": "Which of the accounts in the manifest, by its `signInAt`.",
+        "client": "Name the service gave the author for the plugin. It is never a secret.",
+        "scopes": "What to ask the service for, in the service's own words."
+      },
+      "errors": {
+        "barred": "The operating system does not let Tisty through.",
+        "denied": "The permission is missing, the person has not approved that account, or they did not click or press a key right before.",
+        "full": "The plugin reached the limit of what it can keep or do in a while.",
+        "invalid": "A parameter is missing, unknown or not well formed, or `signInAt` is none of those the manifest names."
+      }
+    }
+  },
+  "types": {
+    "NetworkAskSiteArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `network.askSite`.",
+      "fields": {
+        "why": "What the plugin wants the address for.",
+        "address": "Address to propose."
+      }
+    },
+    "SiteGiven": {
+      "since": "1.1.0",
+      "is": "The site the person gave.",
+      "fields": {
+        "answer": "How it ended.",
+        "address": "Address to use in `network.fetch`, or `null` if they said no.",
+        "local": "Whether it is this computer or the person's own network."
+      }
+    },
+    "NetworkSignInArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `network.signIn`.",
+      "fields": {
+        "signInAt": "Which of the accounts in the manifest, by its `signInAt`.",
+        "client": "Name the service gave the author for the plugin.",
+        "scopes": "What to ask the service for."
+      }
+    },
+    "SignedIn": {
+      "since": "1.1.0",
+      "is": "The account the person signed in to.",
+      "fields": {
+        "answer": "How it ended.",
+        "account": "Name of the account for `network.fetch`, which adds the key on its own. It is `null` if they said no."
+      }
+    }
+  }
+}
