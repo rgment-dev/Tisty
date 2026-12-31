@@ -56,7 +56,7 @@ impl Looked {
             here: now.config.device_id.clone(),
             lang: crate::native::lang(now.locale.as_deref()),
             machine: tisty_core::machine::here(),
-            community: crate::answers::plugins::community_on(now),
+            community: crate::plugins::kept::community::community_on(now),
         }
     }
 

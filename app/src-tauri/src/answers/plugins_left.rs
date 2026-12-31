@@ -142,7 +142,7 @@ pub fn plugin_staying(
 ) -> Answer<Staying> {
     plugin_setup::main_or_its_own(&window, &id)?;
     let paths = held(&session).paths.clone();
-    let record = super::record_of(&paths.plugins(), &id)?;
+    let record = crate::plugins::kept::record::record_of(&paths.plugins(), &id)?;
     staying(&paths, &synced::whose(&record))
 }
 

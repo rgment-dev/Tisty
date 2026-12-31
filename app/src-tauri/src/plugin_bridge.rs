@@ -370,7 +370,7 @@ fn finished(
         Planned::Settings(record, named) => {
             let paths = brain.ok_or(Refused::Failed)?;
             let manifest =
-                crate::plugins::running::open::approved_manifest(&paths.plugins(), &record)
+                crate::plugins::kept::approved::approved_manifest(&paths.plugins(), &record)
                     .ok_or(Refused::Failed)?;
             json(&crate::plugins::kept::settings::held_for(
                 &paths.private(),

@@ -397,7 +397,7 @@ fn show(
     let asked = TreeShow::read(args)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_bridge::promised::taken(record, Method::TreeShow, args)?;
-    let manifest = crate::plugins::running::open::approved_manifest(here.cache, record)
+    let manifest = crate::plugins::kept::approved::approved_manifest(here.cache, record)
         .ok_or(Refused::Failed)?;
     let mut all = manifest.contributes.trees.iter();
     let tree = all

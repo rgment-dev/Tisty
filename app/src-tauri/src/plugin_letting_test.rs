@@ -335,7 +335,7 @@ fn sent_on(word: Word, id: &str) -> Result<Pass<Note>, Fault> {
                 tell: &|| (),
                 stopped: &|| stop.load(Ordering::SeqCst),
             };
-            door.out(crate::answers::plugins::who(&record), asked, Note, heard)
+            door.out(crate::plugins::kept::who::who(&record), asked, Note, heard)
         });
         let began = Instant::now();
         let shown = loop {

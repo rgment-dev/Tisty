@@ -6,7 +6,7 @@ use tisty_core::api::programs::plugin_data;
 use tisty_core::event::{OWN, Op, OwnLetGo, Whose};
 use tisty_plugin::record::Installed;
 
-use super::record_of;
+use crate::plugins::kept::record::record_of;
 use crate::plugins::kept::synced::{by_hand, whose};
 use crate::session::caught_up;
 use crate::viewing::plugin_setup::{self, Changed};

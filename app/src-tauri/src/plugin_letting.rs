@@ -198,7 +198,7 @@ impl<'a> Letting<'a> {
             tell: &|| plugin_sends::tell(self.app),
             stopped: &|| (self.stopped)() || (self.asks && !may_ask()),
         };
-        let who = crate::answers::plugins::who(self.record);
+        let who = crate::plugins::kept::who::who(self.record);
         let door = self.app.state::<Door>();
         allowed(door.out(who, self.asks, what, heard)?)
     }

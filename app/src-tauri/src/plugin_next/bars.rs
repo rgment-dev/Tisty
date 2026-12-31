@@ -186,7 +186,7 @@ pub fn plugin_bars_met(
     let given = Given::read(&state, &paths.private(), &cache);
     let ground = Ground::new(&state, &paths, &computer);
     ground.met(&records, (at, &id), &given, |record| {
-        let manifest = crate::plugins::running::open::approved_manifest(&cache, record);
+        let manifest = crate::plugins::kept::approved::approved_manifest(&cache, record);
         manifest.map_or_else(Vec::new, |one| one.contributes.bars)
     })
 }

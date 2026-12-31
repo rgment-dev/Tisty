@@ -9,14 +9,18 @@ use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::update::{Incoming, incoming};
 use tisty_plugin::{Admission, Refusal as Refused};
 
-use super::{
-    Card, Judged, Looked, Looking, Marked, UNBACKED, asked, card_of, community_on, copied,
-    grants_of, narrowed, record_of, refused, spoken, taken_back, told, typed, warning,
-};
+use super::asked::asked;
+use super::{Marked, copied, grants_of, narrowed, taken_back};
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::community::community_on;
+use crate::plugins::kept::record::record_of;
 use crate::plugins::running::bundled::{backs_at, opens};
 use crate::plugins::running::frame::Live;
 use crate::plugins::running::keys::Keyring;
+use crate::plugins::running::looking::{
+    Card, Judged, Looked, Looking, card_of, refused, spoken, typed, warning,
+};
+use crate::plugins::running::refusals::{UNBACKED, told};
 use crate::plugins::running::swap;
 use crate::viewing::plugin_setup;
 use crate::{Answer, Refusal, Session, elsewhere, held};
@@ -44,7 +48,7 @@ fn weighed(cache: &Path, was: &Installed, admission: &Admission) -> Result<Incom
 }
 
 /// What is shown of an update: only what the version installed neither asked for nor said.
-pub(super) fn card(cache: &Path, was: &Installed, admission: &Admission) -> Result<Card, Looked> {
+pub(crate) fn card(cache: &Path, was: &Installed, admission: &Admission) -> Result<Card, Looked> {
     let news = weighed(cache, was, admission)?;
     let before = approved::package(cache, was).map(|(manifest, _)| manifest);
     let manifest = admission.manifest();
@@ -182,7 +186,7 @@ pub(super) fn updated(
     #[cfg(tisty_flag = "plugin_api_next")]
     {
         let plugins = held(session).paths.plugins();
-        if let Ok(record) = super::record_of(&plugins, &new.id) {
+        if let Ok(record) = record_of(&plugins, &new.id) {
             crate::plugin_next::history::heard(session, &record);
         }
     }

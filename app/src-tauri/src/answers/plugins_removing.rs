@@ -2,9 +2,14 @@ use std::sync::Mutex;
 
 use tauri::Manager;
 
+use super::removed;
 #[cfg(tisty_flag = "plugin_api_next")]
-use super::{kept, left, mermaid_forgotten, name_of};
-use super::{record_of, removed};
+use super::{kept, left};
+use crate::plugins::kept::record::record_of;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::running::listing::name_of;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::running::mermaid::mermaid_forgotten;
 use crate::viewing::plugin_setup::{self, Changed};
 use crate::{Answer, Refusal, Session, held};
 

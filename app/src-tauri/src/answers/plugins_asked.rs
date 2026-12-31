@@ -3,15 +3,13 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use tisty_plugin::locale::{self, Locales};
 use tisty_plugin::manifest::{Manifest, Permission, Reach};
-use tisty_plugin::permission::{Narrowing, is_delicate, rule_of};
+use tisty_plugin::permission::{Class, Narrowing, is_delicate, rule_of};
 use tisty_plugin::record::{Grant, Installed};
-
-use super::class_name;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Asked {
-    pub(super) key: String,
+    pub(crate) key: String,
     id: String,
     required: bool,
     class: &'static str,
@@ -34,11 +32,20 @@ pub struct Asked {
     own_links: bool,
 }
 
+pub(crate) const fn class_name(class: Class) -> &'static str {
+    match class {
+        Class::Minimal => "minimal",
+        Class::Medium => "medium",
+        Class::Risky => "risky",
+        Class::Critical => "critical",
+    }
+}
+
 fn own_links(id: &str, speaks_next: bool) -> bool {
     speaks_next && id == "ui.open"
 }
 
-pub(super) fn chosen_as(id: &str, reach: &Reach) -> Option<&'static str> {
+pub(crate) fn chosen_as(id: &str, reach: &Reach) -> Option<&'static str> {
     if matches!(reach, Reach::Diary | Reach::Root(_)) {
         return None;
     }
@@ -58,7 +65,7 @@ pub fn key_of(id: &str, reach: &Reach) -> String {
     format!("{id} {}", serde_json::to_string(reach).unwrap_or_default())
 }
 
-pub(super) fn asked(permission: &Permission, manifest: &Manifest, locales: &Locales) -> Asked {
+pub(crate) fn asked(permission: &Permission, manifest: &Manifest, locales: &Locales) -> Asked {
     let (id, reach) = (permission.rule.id, &permission.reach);
     Asked {
         key: key_of(id, reach),
@@ -77,7 +84,7 @@ pub(super) fn asked(permission: &Permission, manifest: &Manifest, locales: &Loca
     }
 }
 
-pub(super) fn granted(grant: &Grant, record: &Installed) -> Asked {
+pub(crate) fn granted(grant: &Grant, record: &Installed) -> Asked {
     let rule = rule_of(&grant.id);
     Asked {
         key: key_of(&grant.id, &grant.reach),
@@ -96,7 +103,7 @@ pub(super) fn granted(grant: &Grant, record: &Installed) -> Asked {
     }
 }
 
-pub(super) fn offered(grant: &Grant, record: &Installed, locales: &Locales) -> Asked {
+pub(crate) fn offered(grant: &Grant, record: &Installed, locales: &Locales) -> Asked {
     let stated = &record.stated;
     let once = stated.asks_once(&grant.id);
     Asked {

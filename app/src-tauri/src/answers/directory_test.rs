@@ -618,7 +618,7 @@ fn a_leaked_key_is_dropped_even_when_the_index_beside_the_news_is_its_own() {
     assert_eq!(next.unwrap().issued, ISSUED + 50);
 }
 
-fn installed_with(seal: &str) -> (Looked, Option<crate::answers::plugins::Judged>) {
+fn installed_with(seal: &str) -> (Looked, Option<crate::plugins::running::looking::Judged>) {
     installed_as(seal, true, |_, _| ())
 }
 
@@ -626,7 +626,7 @@ fn installed_as(
     seal: &str,
     community: bool,
     named: impl FnOnce(&mut String, &mut Release),
-) -> (Looked, Option<crate::answers::plugins::Judged>) {
+) -> (Looked, Option<crate::plugins::running::looking::Judged>) {
     let (samples, home) = (samples(), tempfile::tempdir().unwrap());
     let manifest = manifest_text("kanban-board", "1.0.0");
     let bytes = zipped(&[("manifest.json", manifest.as_bytes()), ("app.js", b"x")]);
@@ -732,7 +732,7 @@ fn updating_the_directory_pauses_an_installed_one_withdrawn_for_security_once_an
         let paused = withdrawn(cache.path(), &directory).unwrap();
         paused.into_iter().map(|one| one.name).collect()
     };
-    let installed = || super::super::plugins::installed(cache.path()).remove(0);
+    let installed = || crate::plugins::kept::record::installed(cache.path()).remove(0);
 
     shelf("ready", Some(&directory), true, cache.path(), "en");
     assert!(!crate::plugins::running::health::marks(cache.path()).keeps_out(&installed()));
@@ -814,7 +814,7 @@ fn one_closed_for_its_api_is_still_told_of_the_newer_one_that_opens() {
         .unwrap()
         .replace(r#""api":"1.0.0""#, r#""api":"1.999.0""#);
     std::fs::write(&at, ahead).unwrap();
-    let kept = &super::super::plugins::installed(cache.path())[0];
+    let kept = &crate::plugins::kept::record::installed(cache.path())[0];
     assert!(matches!(
         kept.standing(tisty_plugin::api::SERVED),
         tisty_plugin::record::Standing::Disabled(tisty_plugin::Refusal::ApiAhead(_))
@@ -894,7 +894,7 @@ fn own_with(
     seal: &str,
     list: &str,
     community: bool,
-) -> (Looked, Option<crate::answers::plugins::Judged>) {
+) -> (Looked, Option<crate::plugins::running::looking::Judged>) {
     let (samples, home) = (samples(), tempfile::tempdir().unwrap());
     let bytes = package(id, "1.0.0");
     installing(
@@ -1076,7 +1076,7 @@ fn one_of_tistys_own_withdrawn_from_the_index_waits_for_the_person_and_is_paused
     .unwrap();
 
     let keeps_out = || {
-        let record = super::super::plugins::installed(cache.path()).remove(0);
+        let record = crate::plugins::kept::record::installed(cache.path()).remove(0);
         crate::plugins::running::health::marks(cache.path()).keeps_out(&record)
     };
     assert_eq!(withdrawn(cache.path(), &made).unwrap().len(), 1);
@@ -1190,7 +1190,7 @@ fn a_community_plugin_the_list_withdrew_is_named_only_with_the_community_on() {
     let cache = tempfile::tempdir().unwrap();
     laid_here(cache.path(), "0.9.0", "Ana");
     installed_own(cache.path(), "brainsty", "0.9.0");
-    let all = crate::answers::plugins::installed(cache.path());
+    let all = crate::plugins::kept::record::installed(cache.path());
     let told = |community| {
         let mut ids: Vec<_> = told_of(&all, community)
             .map(|one| one.id.as_str())

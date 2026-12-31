@@ -279,7 +279,7 @@ pub fn shown_first(
     let private = held(&session).paths.private();
     let talks = plugin_letting::allowed_now(&session, record)?;
     if let Some(opening) = to_show(&private, &record.id, (&to, stands), talks) {
-        let who = crate::answers::plugins::who(record);
+        let who = crate::plugins::kept::who::who(record);
         let heard = Heard {
             tell: &|| plugin_sends::tell(app),
             stopped: &|| stopped() || plugin_letting::allowed_now(&session, record).is_err(),

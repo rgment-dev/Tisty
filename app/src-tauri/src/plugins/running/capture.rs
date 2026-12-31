@@ -256,7 +256,7 @@ pub fn plugin_captures(
         let now = held(&session);
         (
             now.paths.plugins(),
-            crate::answers::plugins::community_on(&now),
+            crate::plugins::kept::community::community_on(&now),
         )
     };
     if app
