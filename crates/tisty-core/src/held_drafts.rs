@@ -95,7 +95,15 @@ impl To {
 
     /// Where words said for `said` go when they were going here, or nothing when it is another place.
     fn goes(&self, said: &Self) -> Option<Self> {
+        let docs = self.doc().zip(said.doc());
         match (self, said) {
+            // Words for one document never go on in another.
+            (Self::Into { .. }, _) | (_, Self::Into { .. })
+                if docs.is_some_and(|(one, other)| one != other) =>
+            {
+                None
+            }
+            (Self::Into { .. }, Self::New { .. }) => Some(self.clone()),
             (Self::New { .. } | Self::Into { .. }, _) => Some(said.clone()),
             (_, Self::New { .. } | Self::Into { .. }) => Some(self.clone()),
             (
@@ -367,8 +375,9 @@ impl HeldDrafts {
             (None, None) => (None, false),
         };
         let to = was.as_ref().and_then(|was| was.to.goes(said.to));
+        let moved = was.is_some() && to.is_none() && said.to.is_new();
         let (Some(was), Some(to)) = (was, to) else {
-            return fresh(live, &home, plugin, writer, named, said, now);
+            return fresh(live, &home, (plugin, writer), (named, moved), said, now);
         };
         let whole = was.whole || said.whole;
         let over = live.over(&home, writer, &was, &said);
@@ -713,14 +722,13 @@ fn over_what_landed(
 fn fresh(
     live: &mut Live,
     home: &Path,
-    plugin: &str,
-    writer: &str,
-    named: Option<String>,
+    (plugin, writer): (&str, &str),
+    (named, moved): (Option<String>, bool),
     said: Holding<'_>,
     now: Timestamp,
 ) -> Answer<Held> {
     // Never under the name it came with: that may be of a file this release cannot read.
-    let under = || live.under(home, named.as_deref()?, writer);
+    let under = || live.under(home, named.as_deref().filter(|_| !moved)?, writer);
     let draft = Draft {
         id: Ulid::generate().to_string(),
         plugin: plugin.to_owned(),

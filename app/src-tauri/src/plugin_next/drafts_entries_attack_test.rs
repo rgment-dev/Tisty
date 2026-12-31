@@ -1460,3 +1460,14 @@ fn entries_typed_at_random_by_pages_that_name_it_and_save_it_once_lose_no_word_a
 fn entries_typed_at_random_by_pages_that_name_none_after_a_save_lose_no_word_and_mix_none() {
     at_random(false);
 }
+
+#[test]
+fn a_new_entry_that_could_never_go_in_a_page_of_the_diary_is_not_held() {
+    let room = room();
+    let who = writes();
+    let page = diary(&room, &who, "words");
+    let args = said!({ "to": { "doc": page }, "text": "Rye" });
+    let held = room.call(&who, PAGE, "drafts.hold", args);
+    assert_eq!(held, Err(Refused::Unfit));
+    assert!(room.texts(&who).is_empty());
+}

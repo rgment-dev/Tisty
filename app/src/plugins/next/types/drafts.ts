@@ -100,8 +100,8 @@ export type DraftFor =
   | {
       /**
        * The id of the document that takes it, as docs.addEntry takes it in place of kind. It goes
-       * in no other: once that one is gone, it waits. One whose entries are sections takes none,
-       * for each needs a heading.
+       * in no other: once that one is gone, it waits. Only one whose entries are notes takes it: a
+       * section needs a heading, and a day its date.
        */
       readonly doc: string;
       readonly of?: never;

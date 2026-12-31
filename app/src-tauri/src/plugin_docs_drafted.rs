@@ -117,9 +117,9 @@ impl Drafted<'_> {
         let class = doc_named(&now.state, doc)
             .map_or(policy::DOC, |kept| policy::class_unread(&now.state, kept));
         let same = |was: &str| match By::of(class, was) {
-            // A draft has no heading to give, and each section needs one.
-            By::Headings => Err(Refused::Unfit.into()),
-            By::Days | By::Notes => Ok(was.to_owned()),
+            By::Notes => Ok(was.to_owned()),
+            // A day opens by its date alone, and a section by a heading, which a draft does not carry.
+            By::Days | By::Headings => Err(Refused::Unfit.into()),
         };
         Ok((opens, asked.judged(&now, doc, Ideas::Arriving, same)?.was))
     }

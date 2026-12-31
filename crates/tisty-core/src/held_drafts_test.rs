@@ -1207,3 +1207,30 @@ fn words_for_a_document_that_took_none_yet_stay_once_it_is_deleted() {
     assert_eq!(left.len(), 2);
     assert!(left.contains(&to) && left.contains(&new()));
 }
+
+#[test]
+fn words_for_one_document_never_go_on_in_another() {
+    let room = tempfile::tempdir().unwrap();
+    let drafts = again(room.path());
+    let into = |doc: &str| To::Into { doc: doc.into() };
+    let holds = |draft: Option<&str>, to: &To, text: &str, second: i64| {
+        let held = drafts.hold(PLUGIN, "page", says(draft, to, text, None), at(second));
+        held.unwrap().draft
+    };
+    let first = holds(None, &into("d1"), "Rye", 1);
+    let named = holds(Some(&first.id), &new(), "Rye bread", 2);
+    assert_eq!((&named.id, &named.to), (&first.id, &into("d1")));
+
+    let went = sent("Rye bread", into("d1"));
+    drafts.sending(PLUGIN, &first.id, went).unwrap();
+    drafts.landed(PLUGIN, &first.id, None).unwrap();
+    let other = holds(Some(&first.id), &into("d2"), "Rye toast", 3);
+    assert_ne!(other.id, first.id);
+    assert_eq!(other.to, into("d2"));
+    assert!(!other.is_half_in());
+
+    let whole = holds(None, &doc(), "All of it", 4);
+    let apart = holds(Some(&whole.id), &into("d2"), "Oats", 5);
+    assert_ne!(apart.id, whole.id);
+    assert_eq!(texts(room.path()), ["All of it", "Oats", "Rye toast"]);
+}
