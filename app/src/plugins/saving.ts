@@ -6,10 +6,10 @@ import { type Hand, handless } from "./gesture";
 import { inert } from "./inert";
 import { argued } from "./kept/argued";
 import type { Methods } from "./kept/method";
+import { pictured } from "./kept/picture";
 import { BridgeRefusal } from "./kept/refusal";
 import type { SaveKind, UiSaveArgs } from "./next/types";
 import { LONGEST_TEXT, painted, saidBy } from "./painting";
-import { pictured } from "./pictures";
 
 export const SAVE_METHOD = "ui.save";
 const LONGEST_NAME = 200;

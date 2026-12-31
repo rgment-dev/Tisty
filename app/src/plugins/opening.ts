@@ -17,10 +17,10 @@ import { argued } from "./kept/argued";
 import { ungranted } from "./kept/bridge";
 import type { Method, Methods } from "./kept/method";
 import { openPlugins } from "./kept/opened";
+import { pictured } from "./kept/picture";
 import { BridgeRefusal, refusalOf, refused } from "./kept/refusal";
 import { ledTo } from "./leading";
 import { LONGEST_TEXT, painted, saidBy } from "./painting";
-import { pictured } from "./pictures";
 
 export const OPEN_METHOD = "ui.open";
 export const LINK_METHOD = "docs.openLink";

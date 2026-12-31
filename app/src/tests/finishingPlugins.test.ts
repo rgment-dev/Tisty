@@ -114,7 +114,8 @@ describe("finishing what is asked with what the plugins draw", () => {
 
   it("asks for the width a page has on the web", async () => {
     held.asked = [{ name: "a", html: fence("mmd", "a=1") }];
-    const { blockLooks, WEB_ACROSS } = await import("../plugins/pictures");
+    const { blockLooks } = await import("../plugins/pictures");
+    const { WEB_ACROSS } = await import("../plugins/kept/picture");
     expect(WEB_ACROSS).toBe(740);
     expect(blockLooks).toBeTypeOf("function");
     await finishWhatIsAsked();

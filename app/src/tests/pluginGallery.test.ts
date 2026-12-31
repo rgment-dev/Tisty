@@ -57,8 +57,8 @@ vi.mock("../plugins/frame", () => ({
 
 import { forgetPictures, galleryOf, LINGERS_MS, type Wanted } from "../plugins/gallery";
 import { tellsChange } from "../plugins/kept/lacking";
+import type { Picture, Pictured } from "../plugins/kept/picture";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import type { Picture, Pictured } from "../plugins/pictures";
 
 const svg = (inside = "") =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20">${inside}</svg>`;

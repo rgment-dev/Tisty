@@ -28,13 +28,14 @@ vi.mock("@tauri-apps/api/core", () => ({
 vi.mock("../ui/Page", () => ({ default: () => null }));
 vi.mock("../plugins/pictures", async (real) => {
   const whole = await real<typeof import("../plugins/pictures")>();
+  const { pictureKey } = await import("../plugins/kept/picture");
   return {
     ...whole,
     blockPictures: async (blocks: { language: string; source: string }[]) => {
       core.drew += blocks.length;
       return new Map(
         blocks.map((one) => [
-          whole.pictureKey(one),
+          pictureKey(one),
           { svg: `<svg><text>${one.source}</text></svg>`, title: "Diagram", letters: 20 },
         ]),
       );

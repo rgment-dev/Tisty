@@ -11,17 +11,18 @@ import { mountPlugin } from "./frame";
 import { handless, handWhile, oneGesture } from "./gesture";
 import { ownPlace } from "./homes";
 import { argued } from "./kept/argued";
+import { languageOf, SHORTEST, sized } from "./kept/block";
 import type { Bridge } from "./kept/bridge";
 import { grantsOf } from "./kept/grants";
 import { checks } from "./kept/linkedCheck";
 import type { Method } from "./kept/method";
 import { blocksOf, MERMAID, type Shown } from "./kept/offered";
 import { openPlugins } from "./kept/opened";
+import { type Picture, pages, pictured } from "./kept/picture";
 import { BridgeRefusal } from "./kept/refusal";
 import { textLinks } from "./next";
 import { copies, opens } from "./opening";
 import { type Live, pictureBlock, type Told } from "./pictureBlock";
-import { type Picture, pages, pictured } from "./pictures";
 import { namedAfter, saves } from "./saving";
 
 export const BLOCK_GET = "block.get";
@@ -33,19 +34,9 @@ export const BLOCK_DRAWN = "tisty:block-drawn";
 export const BLOCK_PRESSED = "tisty:block-pressed";
 const BLOCKS = "ui.blocks";
 const FENCES = "figure.code > pre > code, figure.diagram > pre > code";
-const SHORTEST = 40;
-const TALLEST = 12_000;
 // Of those that draw in a frame from the start: one with a picture opens its frame only as the person reaches it.
 export const MOST_LIVE = 50;
-const CLIMBS_AT_MOST = 3;
-const CLIMBING_MS = 250;
 const CHANGED_WITHIN_MS = 5_000;
-const PREFIX = "language-";
-
-export const languageOf = (code: Element): string | undefined => {
-  for (const one of code.classList) if (one.startsWith(PREFIX)) return one.slice(PREFIX.length);
-  return undefined;
-};
 
 const languages = (plugins: readonly OpenPlugin[]) =>
   new Map(blocksOf(plugins).map((one) => [one.item.language, one]));
@@ -127,33 +118,6 @@ export const holdsPluginBlock = (one: Element, plugins = openPlugins()): boolean
   if (known.size === 0) return false;
   const codes = one.matches("code") ? [one] : Array.from(one.querySelectorAll("code"));
   return codes.some((code) => known.has(languageOf(code) ?? ""));
-};
-
-// A frame says how tall it wants to be; one that keeps climbing stops where it got to.
-export const sized = (
-  framed: () => HTMLIFrameElement,
-  heard?: (height: number) => void,
-  shortest = SHORTEST,
-  tallest = TALLEST,
-) => {
-  const climbs: number[] = [];
-  return async (args: unknown) => {
-    const frame = framed();
-    const { height } = argued(args, ["height"]);
-    if (typeof height !== "number" || !Number.isFinite(height)) throw new BridgeRefusal("invalid");
-    const now = Math.min(tallest, Math.max(shortest, Math.ceil(height)));
-    const was = Number.parseFloat(frame.style.height) || shortest;
-    heard?.(now);
-    if (Math.ceil(was) === now) return null;
-    if (now > was) {
-      const at = Date.now();
-      while (climbs.length && at - climbs[0] > CLIMBING_MS) climbs.shift();
-      if (climbs.length >= CLIMBS_AT_MOST) return null;
-      climbs.push(at);
-    }
-    frame.style.height = `${now}px`;
-    return null;
-  };
 };
 
 export type BlockOpener = (

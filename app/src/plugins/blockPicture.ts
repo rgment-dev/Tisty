@@ -1,5 +1,5 @@
 import type { Marks } from "./drawnWords";
-import type { Picture } from "./pictures";
+import type { Picture } from "./kept/picture";
 
 const DRAWING = "data:image/svg+xml;charset=utf-8,";
 export const SVG = "http://www.w3.org/2000/svg";

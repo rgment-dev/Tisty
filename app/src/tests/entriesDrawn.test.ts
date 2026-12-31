@@ -17,7 +17,7 @@ vi.mock("../plugins/lending", async (real) => ({
 }));
 
 const { entriesDrawn, textDrawn } = await import("../plugins/entriesDrawn");
-const { pictureKey } = await import("../plugins/pictures");
+const { pictureKey } = await import("../plugins/kept/picture");
 
 const DRAWER = {
   id: "diagrams",

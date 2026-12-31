@@ -2,16 +2,16 @@ import { asCode, sourceOf } from "tisty-editor/read";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { docDrawn } from "../core";
 import { PICTURED } from "../guide/pictured";
-import { languageOf } from "../plugins/blocks";
 import { meantDrawn, tistyDraws } from "../plugins/handed";
-import { type LentPages, lentAnywhere } from "../plugins/lending";
+import { languageOf } from "../plugins/kept/block";
 import {
   type BlockSource,
-  blockPictures,
   pages as drawersOf,
   type Picture,
   pictureKey,
-} from "../plugins/pictures";
+} from "../plugins/kept/picture";
+import { type LentPages, lentAnywhere } from "../plugins/lending";
+import { blockPictures } from "../plugins/pictures";
 
 /** A block as Word shows it, with its language only when a plugin drew it. */
 export type Drawing = { readonly language?: string; readonly source: string; readonly png: string };

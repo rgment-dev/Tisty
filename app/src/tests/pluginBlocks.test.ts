@@ -60,7 +60,6 @@ import {
   blocksAlike,
   blockWords,
   holdsPluginBlock,
-  languageOf,
   MOST_LIVE,
   pluginBlocks,
   pluginBlocksAgain,
@@ -68,6 +67,7 @@ import {
 import { openBridge } from "../plugins/door/bridge";
 import { mountPlugin } from "../plugins/frame";
 import { GESTURE_MS } from "../plugins/gesture";
+import { languageOf } from "../plugins/kept/block";
 import type { Grants } from "../plugins/kept/grants";
 import { forgetLacking, useLacking } from "../plugins/kept/lacking";
 import type { Methods } from "../plugins/kept/method";
