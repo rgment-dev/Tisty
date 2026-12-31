@@ -22,7 +22,7 @@ export const TOPICS = [
     page: { en: "api-linked-files", es: "api-archivos-externos" },
     areas: ["linked", "places", "files"],
     title: { en: "Files", es: "Archivos" },
-    is: { en: "Calls for the files kept inside Tisty, and to read and write the files outside it that the person approves.", es: "Llamadas para los archivos guardados dentro de Tisty, y para leer y escribir los de fuera que la persona autoriza." }
+    is: { en: "Calls to read and write the files that the person approves.", es: "Llamadas para leer y escribir los archivos que la persona autoriza." }
   },
   {
     page: { en: "api-history", es: "api-historial" },
