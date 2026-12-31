@@ -188,7 +188,7 @@ fn the_files_of_one_that_only_brings_are_not_its_to_take_away() {
 #[test]
 fn a_file_in_a_folder_it_may_no_longer_write_in_stays() {
     let record = holding(EVERY);
-    let mut desk = Desk::new(&record, &["Trip"]);
+    let desk = Desk::new(&record, &["Trip"]);
     let at = desk.at.clone();
     desk.room.gives("notes", &at, &["in"]);
     let shown = desk.asks(&record, json!({ "mirror": "notes", "remove": true }));
