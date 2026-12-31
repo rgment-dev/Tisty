@@ -1,0 +1,449 @@
+{
+  "calls": {
+    "mirror.set": {
+      "since": "1.1.0",
+      "does": "Mantiene documentos o datos al día con archivos de fuera de Tisty, en un sentido o en ambos.",
+      "notes": [
+        "Por ejemplo, las recetas de una carpeta guardadas como archivos Markdown en una carpeta del equipo, donde lo que cambia en un lado llega al otro.",
+        "Tisty pregunta a la persona una sola vez por todos los espejos: muestra los dos lados, el sentido y cuántos archivos son. Se guardan todos o ninguno. Si la persona dice que no, `answer` es `declined`.",
+        "Después Tisty vigila los dos lados, junta los cambios y solo pregunta por lo que choca o por lo que tiene que esperar un sí.",
+        "Hacia fuera, solo sale por sí solo lo que escribió la persona. Lo demás la espera, salvo que ella lo haya permitido para ese espejo.",
+        "Con `part`, solo cambia ese fragmento del archivo: lo que ya estaba y no es del espejo nunca se sobrescribe y, cuando el fragmento se va, el resto se queda.",
+        "Un documento que queda sin texto no vacía ningún archivo, y un archivo que queda sin texto no vacía ningún documento. Cuando un campo o el título cambian la ruta, se escribe el archivo nuevo y se quita el anterior, del que se guarda una copia.",
+        "En un espejo con `shaped`, un archivo que ejecuta otro programa no se escribe desde Tisty: queda en `cannot`, y lo que cambia en el archivo sigue entrando.",
+        "Requiere un clic o una tecla justo antes de la llamada, salvo con `try`."
+      ],
+      "params": {
+        "mirrors": "Los espejos que se guardan.",
+        "try": "Solo dice qué cambiaría: no se pregunta ni se escribe nada. Si se omite, `false`."
+      },
+      "errors": {
+        "denied": "Falta un permiso, no hubo un clic ni una tecla justo antes, o el plugin habló con un agente de la persona y no tiene `sends.confirmed`.",
+        "invalid": "Falta un parámetro, sobra o no tiene el formato correcto.",
+        "missing": "Lo que nombra la llamada no existe o está fuera del alcance del plugin.",
+        "barred": "El sistema operativo no le da acceso a Tisty a un lugar.",
+        "unfit": "Uno de ellos no se puede guardar y no se guardó ninguno: una ruta que sale de su lugar, un archivo que necesita `mirror.obeyed` o `mirror.runnable`, un archivo que no admite ese fragmento o uno que Tisty nunca toca. Con un filtro, un archivo así solo queda en espera.",
+        "too-big": "Un archivo que traerían es más grande de lo que admite Tisty, o dicen demasiado para poder guardarlos.",
+        "changed": "Cambió un espejo, su lugar o lo que puede hacer el plugin mientras la persona miraba, así que no se guardó nada.",
+        "full": "Hay demasiados espejos, o alguno ya mantiene un archivo de estos."
+      }
+    },
+    "mirror.list": {
+      "since": "1.1.0",
+      "does": "Lista lo que mantienen al día los espejos del plugin y cómo está cada cosa.",
+      "notes": [
+        "Cada elemento llega con el peor estado de sus archivos, el motivo y lo que se puede hacer, en el idioma de la persona.",
+        "Cómo está un archivo y cuándo cambió solo se dicen con `mirror.in` o `files.read`.",
+        "Un espejo sin nada que mantener también aparece. Cuando dos documentos van a un mismo archivo, no se escribe ninguno."
+      ],
+      "params": {
+        "after": "Valor de `next` de la respuesta anterior. Sirve para pedir la página siguiente.",
+        "mirror": "El espejo, por su nombre. Si se omite, todos los del plugin.",
+        "of": "Un documento, una clave de los datos del plugin o una carpeta de Tisty para todo lo que contiene. Si se omite, todo."
+      },
+      "errors": {
+        "denied": "El plugin no tiene ningún permiso `mirror.*`.",
+        "invalid": "Falta un parámetro, sobra o no tiene el formato correcto.",
+        "missing": "Lo que nombra la llamada no existe o está fuera del alcance del plugin."
+      }
+    },
+    "mirror.run": {
+      "since": "1.1.0",
+      "does": "Pone los espejos al día ahora.",
+      "waits": "Hasta 1 minuto por la ronda; después, `busy`.",
+      "notes": [
+        "Tisty ya lo hace solo poco después de que algo cambie. La llamada hace eso y nada más: lo que está en pausa sigue en pausa y lo que espera a la persona sigue esperando."
+      ],
+      "params": {
+        "mirror": "El espejo, por su nombre. Si se omite, todos los del plugin.",
+        "of": "Solo un documento o una clave de los datos del plugin. Si se omite, todos."
+      },
+      "errors": {
+        "denied": "El plugin no tiene ningún permiso `mirror.*`, o habló con un agente de la persona: en ese caso no puede hacer esta llamada.",
+        "invalid": "Falta un parámetro, sobra o no tiene el formato correcto.",
+        "missing": "Lo que nombra la llamada no existe o está fuera del alcance del plugin.",
+        "busy": "La ronda no terminó a tiempo.",
+        "full": "Se pidió otra ronda menos de 2 segundos antes."
+      }
+    },
+    "mirror.pause": {
+      "since": "1.1.0",
+      "does": "Pausa los espejos del plugin en este equipo o los reanuda.",
+      "notes": [
+        "Admite un espejo entero, una cosa de él, uno de sus lugares o esa cosa en ese lugar.",
+        "Reanudar quita la pausa de exactamente lo que nombras: una pausa sobre una parte se mantiene.",
+        "Lo que pausó la persona solo ella lo reanuda: en ese caso `answer` es `waiting`. Ella ve las pausas en Ajustes y puede cambiarlas ahí."
+      ],
+      "params": {
+        "paused": "`true` para pausar, `false` para reanudar.",
+        "mirror": "El espejo, por su nombre. Si se omite, todos los del plugin.",
+        "of": "Solo un documento o una clave de los datos del plugin. Si se omite, todos.",
+        "place": "Solo uno de sus lugares, como lo nombra `places.list`. Si se omite, todos."
+      },
+      "errors": {
+        "denied": "El plugin no tiene ningún permiso `mirror.*`, o habló con un agente de la persona: en ese caso no puede hacer esta llamada.",
+        "invalid": "Falta un parámetro, sobra o no tiene el formato correcto.",
+        "missing": "Lo que nombra la llamada no existe o está fuera del alcance del plugin.",
+        "unfit": "Es parte de algo pausado por completo, así que solo se reanuda junto con todo."
+      }
+    },
+    "mirror.drop": {
+      "since": "1.1.0",
+      "does": "Deshace un espejo, o quita los archivos de algunos documentos o de un lugar, si la persona lo acepta.",
+      "notes": [
+        "Lo que está en Tisty se queda, y también un archivo que alguien cambió después de que Tisty lo escribiera. Si la persona dice que no, `answer` es `declined`.",
+        "Con `of` o `place` el espejo sigue para lo demás, y `mirror.pause` recupera lo que se soltó.",
+        "Varios documentos son una sola pregunta y van todos o ninguno. Si el plugin no puede leer esos archivos, la persona ve cuál no puede salir y `answer` es `declined`.",
+        "Requiere un clic o una tecla justo antes de la llamada."
+      ],
+      "params": {
+        "mirror": "El espejo, por su nombre.",
+        "of": "Un documento o varios. El espejo se mantiene y cada uno queda en pausa en todos los lugares a los que va. Solo con `remove`.",
+        "place": "Solo uno de sus lugares. El espejo se mantiene y queda en pausa ahí. Solo con `remove`.",
+        "remove": "Indica si también se quitan sus archivos. Tisty pregunta a la persona y guarda una copia. Si se omite, los archivos quedan como están."
+      },
+      "errors": {
+        "denied": "Falta un permiso (`remove` pide `mirror.out`), no hubo un clic ni una tecla justo antes, o el plugin habló con un agente de la persona y no tiene `sends.confirmed`.",
+        "invalid": "Falta un parámetro, sobra o no tiene el formato correcto.",
+        "missing": "Lo que nombra la llamada no existe o está fuera del alcance del plugin.",
+        "unfit": "El espejo solo trae lo que dicen sus archivos, así que no le toca quitarlos. O uno de varios documentos tiene un archivo que ahora no puede salir y no se quitó ninguno.",
+        "changed": "Algo cambió mientras la persona miraba, así que no se hizo nada.",
+        "busy": "Alguien más está escribiendo ahí y seguía haciéndolo después de que Tisty esperara."
+      }
+    },
+    "mirror.shape": {
+      "since": "1.1.0",
+      "does": "Pide al plugin que convierta un fragmento de un archivo en Markdown, o al revés.",
+      "notes": [
+        "Solo para un espejo con `shaped`, con un formato que Tisty no conoce. No guardes nada entre un fragmento y otro: Tisty corta, une y guarda.",
+        "Hacia Markdown, los elementos con la misma `key` se juntan. Hacia el archivo, responde exactamente un elemento, con `key: null` y `fields` vacío.",
+        "Un fragmento que no tiene nada que traer responde `items` vacío. Si ningún fragmento de un archivo trae algo, o la respuesta falta o no es válida, el archivo queda en espera y los demás siguen."
+      ],
+      "params": {
+        "into": "En qué se convierte.",
+        "mirror": "Nombre del espejo.",
+        "of": "De qué es un fragmento.",
+        "text": "El fragmento, cortado solo donde dijo el espejo."
+      },
+      "errors": {
+        "unfit": "El plugin no sabe qué hacer con el fragmento. Da el motivo en `data.reason`: la persona lo lee."
+      }
+    }
+  },
+  "types": {
+    "MirrorSetArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `mirror.set`.",
+      "fields": {
+        "mirrors": "Los espejos que se guardan.",
+        "try": "Solo dice qué cambiaría."
+      }
+    },
+    "MirrorAsked": {
+      "since": "1.1.0",
+      "is": "Un espejo que se guarda.",
+      "fields": {
+        "from": "Lo que mantiene al día.",
+        "way": "En qué sentido va.",
+        "asks": "En qué sentido se pregunta a la persona cada vez. Si se omite, en ninguno, salvo lo que siempre espera, como cada cambio de un archivo que ejecuta otro programa.",
+        "born": "Cómo es un archivo nuevo.",
+        "cut": "Dónde se puede cortar un archivo largo. Solo con `shaped`.",
+        "elsewhere": "Indica si lo que la persona aprobó en otro equipo espera su sí antes de salir por primera vez en este. Lo que dice ser para un solo equipo espera cada vez.",
+        "first": "Indica si cada cosa espera el sí de la persona antes de salir por primera vez, en cada equipo. Ese sí vale para todos los lugares del espejo.",
+        "mirror": "Nombre que le da el plugin: letras, dígitos, puntos, guiones o guiones bajos. Si ya mantiene un espejo con ese nombre, lo cambia. Si se omite, es nuevo y lo nombra Tisty.",
+        "new": "Indica si un archivo nuevo del lugar pasa a ser un documento de la carpeta de Tisty y va en ambos sentidos desde entonces. Si se omite, no. Solo con `way: \"both\"`, una carpeta de Tisty en `from`, sola o con `fields`, y un lugar en `to`. Un archivo cuyo documento no volvería a ese mismo archivo queda en espera, y el de un documento que quitó la persona no se vuelve a traer.",
+        "shaped": "Indica si el plugin convierte los archivos en Markdown y al revés, con `mirror.shape`. Si se omite, lo hace Tisty. Con `shaped`, `asks` no puede ser `true` en ningún sentido, no van datos del plugin y no hay `born`, `part`, `head` ni otro `takes` que `whole`.",
+        "to": "Adónde, uno o varios. Omítelo para traer a Tisty, como documentos, los lugares que nombra `from`: la persona elige la carpeta en la misma pregunta y al plugin no se le dice cuál. Pide `way: \"in\"`."
+      }
+    },
+    "MirrorFrom": {
+      "since": "1.1.0",
+      "is": "Lo que mantiene al día un espejo: varias cosas o todo lo que cumple un filtro. Lo que lo cumpla después entra solo, y lo que deja de cumplirlo sale.",
+      "fields": {
+        "things": "Documentos y datos del plugin, juntos si hace falta; o una sola carpeta de Tisty; o lugares dados como carpetas, con sus archivos y carpetas, para traer lo que hay. Los datos del plugin solo salen: el texto tal cual y lo demás como JSON. No admite versiones ni entradas.",
+        "every": "El filtro. Si mira tipos, etiquetas o campos del encabezado, pide `docs.read`."
+      }
+    },
+    "MirrorWay": {
+      "since": "1.1.0",
+      "is": "En qué sentido va un espejo.",
+      "values": {
+        "out": "Lo que está en Tisty va a los archivos. Pide `mirror.out`.",
+        "in": "Lo que está en los archivos entra en Tisty, solo después de que la persona acepte el espejo. Pide `mirror.in`.",
+        "both": "Cada lado recibe lo que cambia en el otro. Pide los dos permisos."
+      }
+    },
+    "MirrorAsks": {
+      "since": "1.1.0",
+      "is": "Si se pregunta a la persona cada vez, en cada sentido.",
+      "fields": {
+        "out": "Antes de que algo vaya a los archivos.",
+        "in": "Antes de que algo de los archivos entre en Tisty."
+      }
+    },
+    "MirrorBorn": {
+      "since": "1.1.0",
+      "is": "Cómo indica un documento la forma de su archivo cuando todavía no existe: palabras que elige el plugin, entre los valores de uno de sus campos. Sin ellas, el archivo termina sus líneas con `\\n` y no lleva marca de orden de bytes.",
+      "fields": {
+        "field": "El campo.",
+        "asIs": "Palabra para que cada línea termine como la del documento.",
+        "bom": "Palabra para un archivo con marca de orden de bytes.",
+        "crlf": "Palabra para líneas que terminan en `\\r\\n`.",
+        "openEnd": "Palabra para un archivo cuya última línea no lleva salto."
+      }
+    },
+    "MirrorCut": {
+      "since": "1.1.0",
+      "is": "Dónde se puede cortar un archivo largo, para entregar cada fragmento entero.",
+      "fields": {
+        "lines": "`true`: al final de cualquier línea.",
+        "separator": "Donde están estas palabras, solas en una línea."
+      }
+    },
+    "MirrorTo": {
+      "since": "1.1.0",
+      "is": "Dónde mantiene un espejo los archivos.",
+      "fields": {
+        "place": "El lugar, como lo nombra `places.list`.",
+        "head": "Texto que abre cada archivo, encima del texto del documento, tal como se envía: la última línea necesita su `\\n`. Se quita al volver. No puede conectar ni ejecutar un programa.",
+        "part": "El fragmento del archivo, cuando no es todo. Solo hacia fuera y sin `head`. En una lista cada documento tiene su propio elemento; cualquier otro fragmento es para una sola cosa.",
+        "path": "El archivo dentro del lugar. Puede nombrar `{title}`, `{id}`, las partes que tomó el filtro y cualquier campo, como en `{status}/{title}.md`. Una parte no admite `/` salvo que se pida como `{name...}`. Si una cosa no tiene ese campo, o tiene varios valores, queda en espera. Si se omite, cada una conserva su nombre.",
+        "takes": "Qué parte de cada documento va al archivo. Si se omite, `whole`.",
+        "when": "Lo que tienen que decir los campos de una cosa para que vaya aquí. Varios valores significan cualquiera de ellos. Si se omite, van todas. Pide `docs.read`."
+      }
+    },
+    "FilePart": {
+      "since": "1.1.0",
+      "is": "Un fragmento de un archivo, cuando el resto no es del espejo.",
+      "fields": {
+        "kind": "Qué tipo de fragmento.",
+        "at": "Dónde está: la ruta de la clave o de la lista, con puntos; el título; o el comienzo de la línea."
+      }
+    },
+    "PartKind": {
+      "since": "1.1.0",
+      "is": "Tipo de fragmento. Un archivo de otro formato, como TOML o YAML, responde `unfit` a todos y solo se puede mantener entero.",
+      "values": {
+        "key": "Lo que contiene una clave, en un archivo JSON.",
+        "line": "Una línea, en un archivo Markdown o de texto.",
+        "section": "Lo que está bajo un título, en un archivo Markdown.",
+        "item": "Un elemento de una lista, en un archivo JSON. Tisty reconoce los suyos y nunca toca los de la persona."
+      }
+    },
+    "MirrorTakes": {
+      "since": "1.1.0",
+      "is": "Qué parte de un documento va a su archivo.",
+      "values": {
+        "whole": "Todo, incluido el encabezado.",
+        "body": "Todo menos el encabezado.",
+        "code": "Lo que contiene su único bloque de código.",
+        "by-extension": "El cuerpo en un archivo Markdown y el código en cualquier otro."
+      }
+    },
+    "MirrorsSet": {
+      "since": "1.1.0",
+      "is": "Resultado de `mirror.set`.",
+      "fields": {
+        "answer": "Cómo terminó. También es `done` cuando solo probó.",
+        "mirrors": "Nombres de los espejos, en el orden en que se pidieron. Vacío cuando no se guarda ninguno.",
+        "changes": "Qué cambió o qué cambiaría. Sin `docs.read` cada documento se dice una vez por lugar, como `wait`. Con `try`, un archivo que todavía no mantiene ningún espejo solo se dice con `files.read`, y `more` avisa de que hay otros.",
+        "more": "Indica si hay más cambios de los que se nombran."
+      }
+    },
+    "MirrorChange": {
+      "since": "1.1.0",
+      "is": "Un cambio de un espejo.",
+      "fields": {
+        "does": "Qué hace.",
+        "of": "Qué cosa de Tisty, o `null` si todavía no está.",
+        "to": "El archivo. Sin `docs.read`, solo su lugar, porque el nombre puede revelar lo que dice el documento."
+      }
+    },
+    "MirrorDoes": {
+      "since": "1.1.0",
+      "is": "Qué hace un espejo con un archivo o una cosa.",
+      "values": {
+        "create": "Lo crea.",
+        "change": "Cambia lo que dice.",
+        "adopt": "Lo toma tal como está, sin escribir nada.",
+        "remove": "Lo quita y guarda una copia.",
+        "wait": "Lo deja para que decida la persona."
+      }
+    },
+    "MirrorListArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `mirror.list`.",
+      "fields": {
+        "after": "Valor de `next` de la respuesta anterior.",
+        "mirror": "El espejo, por su nombre. Si se omite, todos los del plugin.",
+        "of": "Un documento, una clave de los datos del plugin o una carpeta de Tisty."
+      }
+    },
+    "ListOfMirrorCard": {
+      "since": "1.1.0",
+      "is": "Página de lo que mantienen los espejos.",
+      "fields": {
+        "items": "Elementos de esta página.",
+        "next": "Valor que se envía en `after` para obtener la página siguiente. Es `null` en la última."
+      }
+    },
+    "MirrorCard": {
+      "since": "1.1.0",
+      "is": "Una cosa que un espejo mantiene al día, o el propio espejo mientras no tiene ninguna.",
+      "fields": {
+        "ends": "Cada archivo en el que se mantiene. Sin `docs.read`, cada lugar una vez.",
+        "may": "Qué se puede hacer.",
+        "mirror": "Nombre del espejo.",
+        "of": "Lo que mantiene. Es `null` cuando solo está fuera, cuando el espejo todavía no tiene nada y cuando elige por lo que dicen los documentos y el plugin no tiene `docs.read`; en los dos últimos casos tampoco hay `ends`.",
+        "paused": "Cada pausa que lo detiene, entero o en parte. Vacío si no hay ninguna.",
+        "review": "Lo que recibe `reviews.open` para mostrarlo, o `null` cuando no hay nada en espera.",
+        "said": "Cómo está y por qué, en el idioma de la persona.",
+        "state": "El peor estado entre sus archivos.",
+        "way": "En qué sentido va."
+      }
+    },
+    "MirrorEnd": {
+      "since": "1.1.0",
+      "is": "Uno de los archivos en los que se mantiene una cosa.",
+      "fields": {
+        "against": "Qué otra cosa ocupa ese fragmento, o `null`.",
+        "changedAt": "Cuándo cambió el archivo por última vez, en UTC. Es `null` si no hay archivo o si el plugin no puede saberlo.",
+        "part": "El fragmento del archivo, o `null` cuando es todo.",
+        "rivals": "Los otros documentos que van al mismo archivo. Vacío cuando va solo y sin `docs.read`.",
+        "said": "Cómo está y por qué, en el idioma de la persona.",
+        "state": "Cómo está.",
+        "stopped": "El sentido que está detenido mientras el otro sigue, porque la persona retiró lo que necesita: un permiso o lo que el plugin puede hacer en ese lugar. Es `null` si ninguno lo está.",
+        "to": "El archivo. Sin `docs.read`, solo su lugar."
+      }
+    },
+    "PartAgainst": {
+      "since": "1.1.0",
+      "is": "Qué otra cosa ocupa un fragmento de un archivo.",
+      "values": {
+        "foreign": "Ya estaba ahí y no es del espejo.",
+        "repeated": "Está más de una vez.",
+        "covered": "Otro ocupa su lugar.",
+        "covers": "Ocuparía el lugar de otro."
+      }
+    },
+    "MirrorState": {
+      "since": "1.1.0",
+      "is": "Cómo está algo en un espejo.",
+      "values": {
+        "in-step": "Los dos lados dicen lo mismo.",
+        "paused": "Lo pausó la persona o el plugin, o la persona lo archivó.",
+        "to-write": "Tisty todavía tiene que ponerlo al día.",
+        "unknown": "El plugin no puede saber cómo está: le falta `docs.read`, o le faltan a la vez `mirror.in` y `files.read` para ese archivo. Se le dice esto haya lo que haya, también cuando Tisty espera a la persona.",
+        "waiting": "Espera el sí de la persona.",
+        "changed-outside": "Cambió el archivo.",
+        "changed-both": "Cambiaron los dos lados.",
+        "missing": "El archivo no está, o su carpeta perdió todo lo que tenía.",
+        "blank": "Un lado quedó sin texto y Tisty no vacía el otro.",
+        "shared": "Otro documento va al mismo archivo, así que no se escribe ninguno.",
+        "behind": "Su documento ahora va a otro archivo, o salió del espejo, y este archivo se quedó.",
+        "no-place": "Su lugar no está disponible ahora, como un disco desconectado.",
+        "unplaced": "La persona todavía tiene que indicar dónde está su lugar en este equipo, o volver a elegirlo.",
+        "cannot": "No se puede hacer. `said` dice por qué."
+      }
+    },
+    "MirrorMay": {
+      "since": "1.1.0",
+      "is": "Qué se puede hacer con algo de un espejo.",
+      "values": {
+        "run": "Ponerlo al día, con `mirror.run`.",
+        "pause": "Pausarlo o reanudarlo, con `mirror.pause`.",
+        "review": "Dejar que decida la persona, con `reviews.open`.",
+        "place": "Preguntar dónde va en este equipo, con `places.ask`.",
+        "drop": "Deshacerlo, con `mirror.drop`."
+      }
+    },
+    "MirrorPaused": {
+      "since": "1.1.0",
+      "is": "Una pausa, tal como la recibe `mirror.pause` para quitarla.",
+      "fields": {
+        "by": "Quién la puso.",
+        "of": "La única cosa en pausa, o `null` cuando es todo lo que mantiene el espejo.",
+        "place": "El único lugar donde lo está, o `null` cuando es en todos."
+      }
+    },
+    "PausedBy": {
+      "since": "1.1.0",
+      "is": "Quién pausó algo.",
+      "values": {
+        "person": "La persona, y solo ella puede reanudarlo.",
+        "plugin": "El plugin."
+      }
+    },
+    "MirrorRunArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `mirror.run`.",
+      "fields": {
+        "mirror": "El espejo, por su nombre. Si se omite, todos los del plugin.",
+        "of": "Solo un documento o una clave de los datos del plugin. Si se omite, todos."
+      }
+    },
+    "MirrorRan": {
+      "since": "1.1.0",
+      "is": "Resultado de una ronda de los espejos.",
+      "fields": {
+        "answer": "`waiting` cuando queda algo por decidir.",
+        "changes": "Qué cambió.",
+        "more": "Indica si cambió más de lo que se nombra."
+      }
+    },
+    "MirrorPauseArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `mirror.pause`.",
+      "fields": {
+        "paused": "`true` para pausar, `false` para reanudar.",
+        "mirror": "El espejo, por su nombre. Si se omite, todos los del plugin.",
+        "of": "Solo un documento o una clave de los datos del plugin. Si se omite, todos.",
+        "place": "Solo uno de sus lugares."
+      }
+    },
+    "MirrorDropArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `mirror.drop`.",
+      "fields": {
+        "mirror": "El espejo, por su nombre.",
+        "of": "Un documento o varios.",
+        "place": "Solo uno de sus lugares.",
+        "remove": "Indica si también se quitan sus archivos."
+      }
+    },
+    "MirrorShapeArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `mirror.shape`.",
+      "fields": {
+        "into": "En qué se convierte.",
+        "mirror": "Nombre del espejo.",
+        "of": "De qué es un fragmento.",
+        "text": "El fragmento."
+      }
+    },
+    "ShapeInto": {
+      "since": "1.1.0",
+      "is": "En qué se convierte un fragmento.",
+      "values": {
+        "markdown": "Lo que dice un archivo, en Markdown.",
+        "file": "Lo que tiene Tisty, en lo que dice el archivo."
+      }
+    },
+    "Shaped": {
+      "since": "1.1.0",
+      "is": "En qué se convirtió un fragmento.",
+      "fields": {
+        "items": "Los elementos, en orden. Vacío cuando el fragmento no tiene nada que traer."
+      }
+    },
+    "ShapedOne": {
+      "since": "1.1.0",
+      "is": "Un documento que sale de un fragmento.",
+      "fields": {
+        "fields": "Lo que dicen sus campos, además de los que escribe el texto.",
+        "key": "Lo que lo distingue de los demás del mismo archivo, igual cada vez. Es `null` cuando el archivo es uno solo.",
+        "text": "Lo que dice."
+      }
+    }
+  }
+}

@@ -50,6 +50,17 @@ onAsked("live.changed", ({ kind }) => {
 // look.changed
 onAsked("look.changed", ({ dark }) => drawCanvas(dark));
 
+// mirror.shape
+onAsked("mirror.shape", ({ text, into }) => ({
+  items: [
+    {
+      key: null,
+      text: into === "markdown" ? text.replace(/^\* /gm, "- ") : text.replace(/^- /gm, "* "),
+      fields: {},
+    },
+  ],
+}));
+
 // permissions.changed
 onAsked("permissions.changed", async () => {
   const { lacks } = await call("permissions.check", { method: "linked.list" });

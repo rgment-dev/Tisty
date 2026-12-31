@@ -150,7 +150,7 @@
         },
         {
           "since": "1.1.0",
-          "said": "`events.hear` también admite `\"event\": \"reviews\"`, con `reviews.propose` o `reviews.read`. El aviso trae `kind: \"reviews\"` cuando cambia lo que devuelve `reviews.list`: `items` llega vacío y `more` es `true`, así que vuelve a llamarla."
+          "said": "`events.hear` también admite `\"event\": \"reviews\"`, con `reviews.propose` o `reviews.read`, y `\"event\": \"mirrors\"`, con cualquier permiso `mirror.*`. El aviso trae ese `kind` cuando cambia lo que devuelve `reviews.list` o `mirror.list`: `items` llega vacío y `more` es `true`, así que vuelve a llamar."
         }
       ],
       "params": {
@@ -729,7 +729,15 @@
         "tasks": "Las tareas, con sus pasos, notas y registros, y las listas.",
         "docs": "Los documentos y las carpetas.",
         "links": "Los enlaces entre elementos.",
-        "sync": "Una sincronización trajo cambios, o la persona permitió o impidió el acceso de los agentes de IA a Tisty. `agents.check` indica ese acceso en `doorOpen`."
+        "sync": "Una sincronización trajo cambios, o la persona permitió o impidió el acceso de los agentes de IA a Tisty. `agents.check` indica ese acceso en `doorOpen`.",
+        "mirrors": {
+          "since": "1.1.0",
+          "said": "Lo que `mirror.list` le responde al plugin."
+        },
+        "reviews": {
+          "since": "1.1.0",
+          "said": "Lo que `reviews.list` le responde al plugin."
+        }
       }
     },
     "EventsChangedArgs": {

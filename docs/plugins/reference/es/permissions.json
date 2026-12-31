@@ -145,5 +145,21 @@
   "sends.confirmed": {
     "since": "1.1.0",
     "said": "Seguir enviando cosas fuera después de hablar con un agente de la persona. La persona ve y autoriza cada envío; sin este permiso, un plugin así no envía nada fuera."
+  },
+  "mirror.in": {
+    "since": "1.1.0",
+    "said": "Mantener al día en Tisty archivos de fuera: lo que dicen entra como documentos, cuando la persona lo acepta."
+  },
+  "mirror.out": {
+    "since": "1.1.0",
+    "said": "Mantener al día desde Tisty archivos de fuera: escribirlos y quitarlos, cuando la persona acepta el espejo."
+  },
+  "mirror.obeyed": {
+    "since": "1.1.0",
+    "said": "Mantener al día archivos que otro programa lee y obedece."
+  },
+  "mirror.runnable": {
+    "since": "1.1.0",
+    "said": "Mantener al día archivos que otro programa ejecuta, y sus ajustes."
   }
 }

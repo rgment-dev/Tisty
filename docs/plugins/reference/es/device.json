@@ -71,6 +71,14 @@
         "sound": "Sonido, con el micrófono.",
         "photo": "Una foto, con la cámara."
       }
+    },
+    "ListOfDeviceProgram": {
+      "since": "1.1.0",
+      "is": "Los programas por los que se preguntó.",
+      "fields": {
+        "items": "Uno por cada nombre, en el orden pedido.",
+        "next": "Valor que se envía en `after` para obtener la página siguiente. Es `null` en la última."
+      }
     }
   }
 }

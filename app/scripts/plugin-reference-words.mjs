@@ -20,7 +20,7 @@ export const TOPICS = [
   },
   {
     page: { en: "api-linked-files", es: "api-archivos-externos" },
-    areas: ["linked", "places", "files"],
+    areas: ["linked", "places", "files", "mirror"],
     title: { en: "Files", es: "Archivos" },
     is: { en: "Calls to read and write the files that the person approves.", es: "Llamadas para leer y escribir los archivos que la persona autoriza." }
   },
@@ -146,6 +146,10 @@ export const LABELS = {
 };
 
 export const LIMITS = {
+  mirrors: { en: "Mirrors per call", es: "Espejos por llamada" },
+  of: { en: "Things per call", es: "Elementos por llamada" },
+  items: { en: "Items in one answer", es: "Elementos en una respuesta" },
+  keyCharacters: { en: "Characters of each `key`", es: "Caracteres de cada `key`" },
   alarmsMost: { en: "Alarms at most", es: "Máximo de alarmas" },
   minutesApart: { en: "Minimum minutes between two rings of an alarm", es: "Minutos mínimos entre dos avisos de una alarma" },
   ringsADay: { en: "Rings a day, of all the alarms", es: "Avisos al día, entre todas las alarmas" },
