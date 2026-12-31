@@ -2362,6 +2362,8 @@ export const answers: { readonly [M in keyof TistyMethods]?: TistyMethods[M]["va
       left("d4", { of: { doc } }, "The document", 1),
       left("d6", { block: "open" }, "A block", 6),
       left("d7", { kind: "demo/note", note: true }, "A short note", 7),
+      left("d8", { doc: "2026-01-02-other.md" }, "Into another", 9),
+      left("d9", { doc }, "Into this one", 8),
     ];
     bridge.answer = async () => ({ items, next: null });
     const draft = draftFor({ kind: "demo/note" });
@@ -2372,6 +2374,7 @@ export const answers: { readonly [M in keyof TistyMethods]?: TistyMethods[M]["va
     assert.equal(await draftFor({ of: { entry: "e-3", doc } }).left(), "An entry");
     assert.equal(await draftFor({ of: { doc, entry: "e-4" } }).left(), null);
     assert.equal(await draftFor({ kind: "demo/note", note: true, title: "Notes" }).left(), "A short note");
+    assert.equal(await draftFor({ doc }).left(), "Into this one");
     const block = draftFor({ block: "open" }, { whenClosed: "ask" });
     assert.equal(await block.left(), "A block");
     bridge.answer = async (method) => (method === "drafts.hold" ? { draft: "d6" } : { answer: "done" });
