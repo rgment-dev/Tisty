@@ -322,7 +322,11 @@ fn names_past_the_most_are_full_and_renaming_one_is_not() {
     let asked = asked_folder(data, DOC);
     let mut keeps = Keeps::read(&asked).unwrap();
     for turn in 1..NAMED_AT_MOST {
-        keeps.asks(&print(&turn.to_string()), PLUGIN, Some("x"), at(1));
+        keeps.asks(
+            &print(&turn.to_string()),
+            &asking(PLUGIN, Some("x"), 1),
+            None,
+        );
     }
     keeps.save(&asked).unwrap();
     crate::docs::write(&docs, DOC, DOS).unwrap();
@@ -796,4 +800,176 @@ fn letting_go_of_one_that_asked_for_nothing_leaves_no_file_behind() {
     stopped(&docs, data, PLUGIN, |_| false).unwrap();
     assert_eq!(files_under(data), of_another);
     assert_eq!(asked_each(data, ANOTHER), [DOC]);
+}
+
+fn asked_by_two(data: &Path, docs: &Path) {
+    for id in [DOC, OTHER] {
+        crate::docs::create_named_by(docs, &person(data, 0), id, UNO).unwrap();
+        keep_each(docs, data, id, PLUGIN, true).unwrap();
+        keep(docs, data, id, &asking(PLUGIN, Some("signed"), 1)).unwrap();
+        crate::docs::write(docs, id, DOS).unwrap();
+        keep(docs, data, id, &asking(PLUGIN, None, 2)).unwrap();
+        keep(docs, data, id, &asking(ANOTHER, None, 3)).unwrap();
+    }
+}
+
+fn body_at(data: &Path, id: &str, body: &str) -> PathBuf {
+    asked_folder(data, id).join(format!("{}.md", print(body)))
+}
+
+fn left_of(data: &Path, id: &str, by: &str) -> Vec<String> {
+    let all = kept_for(data, by).into_iter();
+    sorted(
+        all.filter(|one| one.id == id)
+            .map(|one| one.print)
+            .collect(),
+    )
+}
+
+fn let_go_of_plugin(data: &Path, id: &str) {
+    assert!(left_of(data, id, PLUGIN).is_empty(), "{id}");
+    assert_eq!(left_of(data, id, ANOTHER), prints(&[DOS]), "{id}");
+    assert!(!body_at(data, id, UNO).exists(), "{id}");
+    assert!(body_at(data, id, DOS).is_file(), "{id}");
+}
+
+fn still_heard(data: &Path, docs: &Path, id: &str) {
+    let keeps = Keeps::read(&asked_folder(data, id)).unwrap();
+    assert!(keeps.each.contains_key(PLUGIN), "{id}");
+    for turn in 1..=60 {
+        let by = Writer::at(data, None, at_second(3600 + turn * 5));
+        crate::docs::write_by(docs, &by, id, &format!("# Acta\n\n{turn:05}\n")).unwrap();
+    }
+    assert!(!left_of(data, id, PLUGIN).is_empty(), "{id}");
+}
+
+#[test]
+fn dropping_one_document_takes_named_and_unnamed_and_leaves_the_rest() {
+    let (room, docs) = desk();
+    let data = room.path();
+    asked_by_two(data, &docs);
+    let theirs = the_persons(data, DOC);
+
+    dropped(&docs, data, PLUGIN, Some(DOC)).unwrap();
+
+    let_go_of_plugin(data, DOC);
+    assert_eq!(left_of(data, OTHER, PLUGIN), prints(&[UNO, DOS]));
+    assert!(body_at(data, OTHER, UNO).is_file());
+    assert_eq!(the_persons(data, DOC), theirs);
+    still_heard(data, &docs, DOC);
+}
+
+#[test]
+fn dropping_all_takes_every_document_and_neither_another_nor_the_persons() {
+    let (room, docs) = desk();
+    let data = room.path();
+    asked_by_two(data, &docs);
+    let theirs = [the_persons(data, DOC), the_persons(data, OTHER)];
+
+    dropped(&docs, data, PLUGIN, None).unwrap();
+
+    assert!(kept_for(data, PLUGIN).is_empty());
+    assert_eq!(weighs(data, PLUGIN), 0);
+    for (id, theirs) in [DOC, OTHER].into_iter().zip(theirs) {
+        let_go_of_plugin(data, id);
+        assert_eq!(the_persons(data, id), theirs);
+        still_heard(data, &docs, id);
+    }
+}
+
+#[test]
+fn dropping_keeps_the_persons_own_version_of_the_words_it_had_named() {
+    let (room, docs) = desk();
+    let data = room.path();
+    three_saves(data, &docs, DOC);
+    let theirs = the_persons(data, DOC);
+    assert!(theirs.contains(&print(UNO)));
+    ask_of(data, &docs, UNO, PLUGIN, Some("signed"), 180);
+
+    dropped(&docs, data, PLUGIN, None).unwrap();
+
+    assert!(kept_for(data, PLUGIN).is_empty());
+    assert_eq!(the_persons(data, DOC), theirs);
+    assert_eq!(read(data, DOC, &print(UNO)).unwrap(), UNO.as_bytes());
+}
+
+#[test]
+fn taking_the_name_off_takes_every_name_and_the_body_nobody_else_asks_for() {
+    let (room, docs) = desk();
+    let data = room.path();
+    three_saves(data, &docs, DOC);
+    let theirs = the_persons(data, DOC);
+    for (body, by) in [(CUATRO, PLUGIN), (CUATRO, ANOTHER)] {
+        crate::docs::write(&docs, DOC, body).unwrap();
+        ask(data, &docs, &asking(by, Some("signed"), 180)).unwrap();
+    }
+    ask_of(data, &docs, UNO, PLUGIN, Some("first"), 181);
+    let other = "# Acta\n\ncinco\n";
+    crate::docs::write(&docs, DOC, other).unwrap();
+    ask(data, &docs, &asking(PLUGIN, Some("stays"), 182)).unwrap();
+
+    unnamed(&docs, data, DOC, &print(CUATRO)).unwrap();
+
+    assert!(keeps_of(data, CUATRO).is_empty());
+    assert!(!body_at(data, DOC, CUATRO).exists());
+    assert_eq!(keeps_of(data, UNO).len(), 1);
+    assert_eq!(keeps_of(data, other).len(), 1);
+
+    unnamed(&docs, data, DOC, &print(UNO)).unwrap();
+
+    assert!(keeps_of(data, UNO).is_empty());
+    assert_eq!(the_persons(data, DOC), theirs);
+    assert_eq!(read(data, DOC, &print(UNO)).unwrap(), UNO.as_bytes());
+    assert_eq!(keeps_of(data, other).len(), 1);
+}
+
+#[test]
+fn taking_the_name_off_leaves_who_asked_without_one() {
+    let (room, docs) = desk();
+    let data = room.path();
+    crate::docs::create_named_by(&docs, &person(data, 0), DOC, UNO).unwrap();
+    ask(data, &docs, &asking(PLUGIN, Some("signed"), 1)).unwrap();
+    ask(data, &docs, &asking(ANOTHER, None, 2)).unwrap();
+
+    unnamed(&docs, data, DOC, &print(UNO)).unwrap();
+
+    let left = keeps_of(data, UNO);
+    assert_eq!(left.len(), 1);
+    assert_eq!((left[0].by.as_str(), &left[0].name), (ANOTHER, &None));
+    assert!(body_at(data, DOC, UNO).is_file());
+}
+
+#[test]
+fn an_old_version_somebody_names_keeps_its_place_once_the_cut_lets_it_go() {
+    let (room, docs) = desk();
+    let data = room.path();
+    three_saves(data, &docs, DOC);
+    let place = |body: &str| {
+        let mut listed = all(data, DOC).unwrap().into_iter();
+        listed
+            .find(|one| one.print == print(body))
+            .map(|one| one.at)
+    };
+    let was = place(UNO).unwrap();
+    ask_of(data, &docs, UNO, PLUGIN, Some("first"), 500);
+    pruned(data, 30, at(400 * A_DAY));
+    assert!(!the_persons(data, DOC).contains(&print(UNO)));
+    assert_eq!(place(UNO), Some(was));
+
+    ask_of(data, &docs, UNO, ANOTHER, Some("theirs"), 900);
+    let_go(&docs, data, DOC, &print(UNO), PLUGIN).unwrap();
+    assert_eq!(place(UNO), Some(was));
+}
+
+#[test]
+fn dropping_one_document_does_not_wait_for_a_broken_list_of_another() {
+    let (room, docs) = desk();
+    let data = room.path();
+    asked_by_two(data, &docs);
+    std::fs::write(keeps_file(data, OTHER), "broken").unwrap();
+
+    dropped(&docs, data, PLUGIN, Some(DOC)).unwrap();
+
+    let_go_of_plugin(data, DOC);
+    assert!(dropped(&docs, data, PLUGIN, None).is_err());
 }

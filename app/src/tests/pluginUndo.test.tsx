@@ -153,6 +153,22 @@ describe("the notice leaves", () => {
     expect(core.forget.mock.calls).toEqual([[["T1"]]]);
   });
 
+  it("only once the window has been in sight long enough", () => {
+    vi.useFakeTimers();
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    render(<PluginUndo />);
+    offer("T1", "photo.jpg");
+
+    act(() => vi.advanceTimersByTime(UNDO_FOR * 3));
+    expect(screen.queryByRole("status")).not.toBeNull();
+
+    hidden.mockReturnValue(false);
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    act(() => vi.advanceTimersByTime(UNDO_FOR + 1));
+    expect(screen.queryByRole("status")).toBeNull();
+    hidden.mockRestore();
+  });
+
   it("never under the person's pointer or keys", () => {
     vi.useFakeTimers();
     render(<PluginUndo />);

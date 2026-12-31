@@ -14,11 +14,12 @@ pub enum Compared {
 pub fn compared(data: &Path, id: &str, was: &str, now_or_today: Option<&str>) -> Result<Compared> {
     let docs = data.join("docs");
     crate::docs::resolve(&docs, id)?;
-    let Some(before) = super::read(data, id, was) else {
+    let kept = |print: &str| String::from_utf8(super::named::read(data, id, print)?).ok();
+    let Some(before) = kept(was) else {
         return Ok(Compared::NotKept);
     };
     let after = match now_or_today {
-        Some(print) => super::read(data, id, print),
+        Some(print) => kept(print),
         None => Some(crate::docs::read(&docs, id)?),
     };
     Ok(match after {

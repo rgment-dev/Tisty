@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { UNDO_FOR } from "../dropLater";
 import { fill, perCount, t } from "../locales";
 import { CornerNote, noteTitle, noteWhy } from "../ui/CornerStack";
@@ -19,6 +19,11 @@ const SAID: Readonly<Record<Exclude<Did, "entries-gone">, Parameters<typeof fill
   "folder-made": "pluginDidFolderMade",
 };
 
+const onSeen = (change: () => void) => {
+  document.addEventListener("visibilitychange", change);
+  return () => document.removeEventListener("visibilitychange", change);
+};
+
 const saidOf = ({ did, title, count = 1 }: Done) =>
   did === "entries-gone"
     ? perCount("pluginDidEntriesGone", count, { name: title })
@@ -27,7 +32,8 @@ const saidOf = ({ did, title, count = 1 }: Done) =>
 function One({ notice, name }: Readonly<{ notice: Notice; name: string }>) {
   const { plugin, offers, at, busy, trouble } = notice;
   const [held, setHeld] = useState(false);
-  const stays = held || busy || trouble !== undefined;
+  const unseen = useSyncExternalStore(onSeen, () => document.hidden);
+  const stays = held || busy || unseen || trouble !== undefined;
 
   useEffect(() => {
     if (stays) return;

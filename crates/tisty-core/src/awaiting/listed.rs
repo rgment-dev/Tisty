@@ -23,7 +23,12 @@ pub enum Kind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum By {
     Plugin(Whose),
-    Agent { on: DeviceId, via: Option<String> },
+    /// One that was removed, by the id it had.
+    Removed(String),
+    Agent {
+        on: DeviceId,
+        via: Option<String>,
+    },
     Outside,
 }
 
@@ -102,7 +107,10 @@ impl From<Card> for Waits {
                 None => Kind::New,
             },
             of: card.of,
-            by: By::Plugin(card.by),
+            by: match card.left {
+                true => By::Removed(card.by.plugin),
+                false => By::Plugin(card.by),
+            },
             at: card.at,
             print: card.print,
             title: card.title,

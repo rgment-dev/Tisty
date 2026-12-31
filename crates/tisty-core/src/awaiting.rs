@@ -70,6 +70,15 @@ pub struct Card {
     /// What another program does with the file its words go to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub taken: Option<Taken>,
+    /// Whoever proposed it was removed: it can only be left, though another comes under that id.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub left: bool,
+}
+
+impl Card {
+    pub fn is_of(&self, by: &Whose) -> bool {
+        !self.left && self.by == *by
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -198,12 +207,13 @@ impl Shelf {
             agreed: None,
             through: asked.through.map(str::to_owned),
             taken: asked.taken,
+            left: false,
         };
         let _turn = turn();
         let mine: Vec<Card> = self
             .cards()?
             .into_iter()
-            .filter(|one| one.by == card.by)
+            .filter(|one| one.is_of(&card.by))
             .collect();
         // To who may not read it, the same name again says nothing of whether it changed meanwhile.
         let again = |one: &&Card| {
@@ -399,7 +409,7 @@ impl Shelf {
     fn whose(&self, id: Ulid) -> Result<Option<Whose>> {
         let card: Option<Card> = there(&self.at(id, CARD))?;
         match card {
-            Some(card) => Ok(Some(card.by)),
+            Some(card) => Ok((!card.left).then_some(card.by)),
             None => Ok(there::<Called>(&self.at(id, CALL))?.map(|one| one.by)),
         }
     }
@@ -410,15 +420,25 @@ impl Shelf {
 
     /// How many of its proposals nobody has decided.
     pub fn undecided(&self, by: &Whose) -> Result<usize> {
-        Ok(self.cards()?.iter().filter(|one| one.by == *by).count())
+        Ok(self.cards()?.iter().filter(|one| one.is_of(by)).count())
     }
 
-    pub fn disowned(&self, by: &Whose) -> Result<usize> {
+    /// It was removed: what it proposed stays for the person to leave, and whoever comes under its id hears of none.
+    pub fn left_by(&self, by: &Whose) -> Result<usize> {
         let _turn = turn();
-        let words = self.cards()?.into_iter().map(|one| (one.id, one.by));
-        let calls = self.calls()?.into_iter().map(|one| (one.id, one.by));
-        let mine = words.chain(calls).filter(|(_, whose)| whose == by);
-        self.all_out(mine.map(|(id, _)| id).collect())
+        for (id, part, _) in self.files()? {
+            if part == ENDED && self.ended(id)?.is_some_and(|one| one.by == *by) {
+                std::fs::remove_file(self.at(id, ENDED))?;
+            }
+        }
+        let mut many = 0;
+        for card in self.cards()?.into_iter().filter(|one| one.is_of(by)) {
+            self.carded(&Card { left: true, ..card })?;
+            many += 1;
+        }
+        // A call is made by whoever left it, so with nobody to make it nothing waits.
+        let calls = self.calls()?.into_iter().filter(|one| one.by == *by);
+        Ok(many + self.all_out(calls.map(|one| one.id).collect())?)
     }
 
     /// Takes out what is about something deleted for good, what lost the words it proposed, and words no card claims.

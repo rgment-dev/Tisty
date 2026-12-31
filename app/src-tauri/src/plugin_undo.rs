@@ -10,8 +10,8 @@ use ulid::Ulid;
 use crate::to_window::ToWindow;
 use crate::{Answer, Refusal};
 
-/// How many of one plugin are kept of each weight.
-pub const MOST_EACH: usize = 200;
+/// How many of one plugin are kept of each weight: as many as it may do in a row and the notice counts.
+pub const MOST_EACH: usize = 2_000;
 
 /// What was done, as the notice words it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -53,13 +53,9 @@ impl Done {
         expect(dead_code, reason = "only the calls of the next minor use it")
     )]
     pub fn new(did: Did, title: &str) -> Self {
-        let seen: String = plainly(&one_line(title))
-            .chars()
-            .filter(|one| !hidden_or_reordering(*one))
-            .collect();
         Self {
             did,
-            title: seen,
+            title: as_seen(title),
             count: None,
         }
     }
@@ -71,6 +67,18 @@ impl Done {
             ..self
         }
     }
+}
+
+/// What a plugin calls something, on one line and with nothing that hides or turns around what the person reads.
+#[cfg_attr(
+    not(any(test, tisty_flag = "plugin_api_next")),
+    expect(dead_code, reason = "only the calls of the next minor use it")
+)]
+pub fn as_seen(said: &str) -> String {
+    plainly(&one_line(said))
+        .chars()
+        .filter(|one| !hidden_or_reordering(*one))
+        .collect()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

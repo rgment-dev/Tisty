@@ -112,6 +112,10 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         crate::plugin_next::reviews::calls::call_take,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::reviews::deciding::plugin_review_made,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::history_kept::plugin_history_kept,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::history_kept::plugin_history_let_go,
         plugin_bridge::plugin_standing,
         plugin_bridge::plugin_knock,
         answers::plugins::plugin_folders_kept,
@@ -660,6 +664,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::earlier::doc_versions,
         answers::earlier::doc_version,
         answers::earlier::doc_history_empty,
+        answers::earlier::doc_version_let_go,
         answers::earlier::keep_history_days,
         answers::papers::doc_backable,
         answers::papers::doc_write,

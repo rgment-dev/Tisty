@@ -33,9 +33,12 @@ use crate::plugin_passing::{self, Holding, Source, SourceKind, Toward, Word};
 use crate::plugin_placed;
 use crate::plugin_placed::standing::{Here, Stood, on_this_computer, same, shown as shown_plain};
 
+mod adding;
 mod attached;
 mod picture;
 mod wording;
+
+pub use adding::{Added, add};
 
 const MOST_LISTED: usize = 500;
 /// How much one call goes through before it hands back what it has, with where to go on.

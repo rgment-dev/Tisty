@@ -1,5 +1,6 @@
 //! The files kept inside Tisty. One is in sight of a plugin only while something it may read uses it: with no
-//! document nor task of its own to read, it sees none. One that something hidden from plugins uses too is hidden with it.
+//! document nor task of its own to read, it sees none but what it brought. One that something hidden from plugins uses
+//! too is hidden with it.
 
 use std::collections::BTreeSet;
 use std::io::Read;
@@ -27,6 +28,7 @@ use crate::plugin_bridge::cards::folder_reached;
 use crate::plugin_bridge::files::shared_shut;
 use crate::plugin_bridge::hidden::hidden;
 use crate::plugin_bridge::{Sight, caught_up, folders_up, lacks, sight};
+use crate::plugin_synced::whose;
 use crate::{Session, held};
 
 const ATTACHED: &str = "files.attached";
@@ -132,13 +134,19 @@ impl Kept<'_> {
         let users = now.users_of(id)?;
         let mut using = users.iter().take_while(|_| !(self.stopped)());
         let seen = now.state.kept.contains_key(id)
-            && using.any(|one| now.uses(one, id))
+            && (now.brought(self.record, id) || using.any(|one| now.uses(one, id)))
             && !now.hides(&users, id);
         match seen {
             true => Ok(()),
             false if (self.stopped)() => Err(Refused::Cancelled),
             false => Err(Refused::Missing),
         }
+    }
+
+    /// Whether the plugin sees each file, or brought it, as all stands now.
+    pub fn lent(&self) -> impl Fn(&str) -> bool {
+        let now = self.now();
+        move |id| now.brought(self.record, id) || self.seen(&now, id).is_ok()
     }
 
     /// Whether it is in sight now, and may be read whole.
@@ -177,6 +185,10 @@ impl Now {
     fn uses(&self, user: &str, id: &str) -> bool {
         let task = user.parse().ok().and_then(|id| self.state.tasks.get(&id));
         self.sight.shows(user) && task.is_none_or(|task| self.of_task(task).contains(id))
+    }
+
+    fn brought(&self, record: &Installed, id: &str) -> bool {
+        self.state.brought.get(id) == Some(&whose(record))
     }
 
     fn users_of(&self, id: &str) -> Result<Vec<String>, Refused> {
@@ -354,4 +366,4 @@ fn as_it_was(name: &str) -> String {
 
 #[cfg(test)]
 #[path = "attached_test.rs"]
-mod tests;
+pub mod tests;

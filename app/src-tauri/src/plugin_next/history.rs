@@ -11,6 +11,7 @@ use tisty_core::api::documents::policy;
 use tisty_core::api::links::brainstorm;
 use tisty_core::api::mcp::agent::{from_a_plugin, veiled_text, veils_in};
 use tisty_core::api::sharing::veiled::{Hides, Seal, VeilKey, holds_a_mark, unnumbered, veiled};
+use tisty_core::api::syncing::agents;
 use tisty_core::api::syncing::mirror::{Row, unsigned};
 use tisty_core::model::{DocId, Kept};
 use tisty_core::witness::{self, Fact, channel};
@@ -44,6 +45,7 @@ use crate::plugin_journal::hand_named;
 use crate::plugin_placed;
 use crate::plugin_placed::standing::{on_this_computer, same};
 use crate::plugin_synced::whose;
+use crate::plugin_undo::as_seen;
 use crate::to_window::wrote_in;
 use crate::viewing::Stirred;
 use crate::{Session, held};
@@ -294,7 +296,11 @@ impl Past<'_> {
             ));
         }
         let (id, version) = named_in(&asked.of)?;
-        let name = asked.name.0.as_ref().map(|name| name.as_str());
+        let name = asked.name.0.as_ref().map(|name| as_seen(name.as_str()));
+        if name.as_ref().is_some_and(|name| name.trim().is_empty()) {
+            return Err(Fault::invalid("name"));
+        }
+        let name = name.as_deref();
         let each = match asked.when.0.unwrap_or(KeepWhen::Now) {
             KeepWhen::Now => None,
             _ if name.is_some() => return Err(Fault::invalid("name")),
@@ -589,7 +595,10 @@ impl Past<'_> {
             }
             let sides = (coming.was.as_deref(), Some(coming.will.as_slice()));
             let looked = asked_whole(&coming.over(), RESTORES, &coming.at, None, sides);
-            return Ok(Shown::Asks(looked.with_veils()));
+            return Ok(Shown::Asks {
+                looked: looked.with_veils(),
+                for_assistants: false,
+            });
         }
         let (id, version) = of_a_version(&asked.of)?;
         let doc = self.doc(id, RESTORE)?;
@@ -604,12 +613,16 @@ impl Past<'_> {
             coming => coming.map_err(refused)?,
         };
         self.may_change(&session, &doc.file, &coming)?;
+        let for_assistants = agents::claimed(&coming.will);
         drop(session);
         self.going()?;
         let sides = (Some(coming.now.as_bytes()), Some(coming.will.as_bytes()));
         let over = print_of_text(&coming.now);
         let looked = asked_whole(&over, RETURNS, Path::new(""), doc.title, sides);
-        Ok(Shown::Asks(looked))
+        Ok(Shown::Asks {
+            looked,
+            for_assistants,
+        })
     }
 
     // As docs.update judges it, but for the folder of assistants, which opens to whoever the person let into that very one.
@@ -663,8 +676,16 @@ type Restored = (Settled, Option<Stirred>);
 #[derive(Debug, Serialize)]
 #[serde(untagged)]
 enum Shown {
-    Asks(Looked),
-    Settled { said: Settled },
+    Asks {
+        #[serde(flatten)]
+        looked: Looked,
+        /// An assistant reads it, and the yes lets it read these words too.
+        #[serde(rename = "forAssistants", skip_serializing_if = "std::ops::Not::not")]
+        for_assistants: bool,
+    },
+    Settled {
+        said: Settled,
+    },
 }
 
 fn said<T: Serialize>(value: &T) -> Result<Value, Fault> {

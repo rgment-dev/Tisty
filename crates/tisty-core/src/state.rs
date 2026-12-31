@@ -46,6 +46,8 @@ pub struct State {
     pub sourced: BTreeMap<String, TaskId>,
     pub dropped: BTreeSet<DeviceId>,
     pub kept: BTreeMap<String, (String, u64)>,
+    /// The plugin that brought each file that was in Tisty by nobody else before.
+    pub brought: BTreeMap<String, crate::event::Whose>,
     pub holders: BTreeMap<String, BTreeSet<DeviceId>>,
     pub keys: BTreeMap<DeviceId, String>,
     pub retired: BTreeSet<String>,
@@ -584,19 +586,7 @@ impl State {
                 self.sharing_forgotten(file, stopped.as_deref());
             }
             Op::DeviceRemove { d } => self.device_removed(d),
-            // Every key is the one name an attachment has now, whatever shelf an older event put it on.
-            Op::AttachKept { d } => {
-                if let Some(at) =
-                    crate::attach::canonical(&d.at).filter(|_| vouches_for_its_name(d))
-                {
-                    self.kept
-                        .insert(at.clone(), (d.sha256.to_ascii_lowercase(), d.bytes));
-                    self.holders
-                        .entry(at)
-                        .or_default()
-                        .insert(event.device.clone());
-                }
-            }
+            Op::AttachKept { d } => self.attach_kept(event, d),
             Op::AttachLetGo { d } => {
                 let at = crate::attach::canonical(d).unwrap_or_else(|| d.clone());
                 if let Some(who) = self.holders.get_mut(&at) {

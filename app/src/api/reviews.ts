@@ -4,6 +4,7 @@ import type { Settled, Thing } from "../plugins/next/types";
 import type { Refusal } from "../refusal";
 import type { Line } from "./linkedFiles";
 import type { Provenance } from "./pluginKeeping";
+import type { OpenPlugin } from "./pluginOpened";
 import type { AgentsWritten } from "./plugins";
 
 export type ReviewPick = "mine" | "theirs" | "both";
@@ -29,6 +30,8 @@ export interface ReviewShown {
   readonly review: string;
   /** The name of the plugin it comes from, or its id when it is not here. */
   readonly by: string;
+  /** Which one that is and who answers for it, while it is here. */
+  readonly from: Pick<OpenPlugin, "id" | "provenance"> | null;
   readonly title: string;
   readonly folder: string | null;
   readonly new: boolean;
@@ -46,7 +49,6 @@ export interface ReviewShown {
   /** Why it can only be left. */
   readonly shut: Refusal | null;
   readonly veiled: boolean;
-  /** It is a script an agent can run on this computer. */
   /** What another program does with the file its words go to. */
   readonly taken: "obeyed" | "run" | null;
 }

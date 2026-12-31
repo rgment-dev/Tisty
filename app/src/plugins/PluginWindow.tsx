@@ -22,7 +22,7 @@ import { pluginPassingForget } from "../api/pluginPassing";
 import { pluginPlacedForget } from "../api/pluginPlaces";
 import { pluginScriptForget, pluginScriptPause } from "../api/pluginScripts";
 import { pluginsResume } from "../api/pluginStart";
-import { pluginLinkedWithdraw, pluginSiteWithdraw } from "../api/plugins";
+import { pluginHistoryLetGo, pluginLinkedWithdraw, pluginSiteWithdraw } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, t } from "../locales";
 import { leftUnsaved } from "../saving";
@@ -44,6 +44,7 @@ import PluginSettings from "../ui/PluginSettings";
 import PluginSites from "../ui/PluginSites";
 import PluginStanding, { standsWell } from "../ui/PluginStanding";
 import PluginSystem from "../ui/PluginSystem";
+import PluginVersions from "../ui/PluginVersions";
 import { mild, risky, strong } from "../ui/Rows";
 import TitleBar from "../ui/viewer/TitleBar";
 import WindowChrome from "../ui/WindowChrome";
@@ -245,6 +246,12 @@ export default function PluginWindow({ id, permission }: Props) {
             />
           )}
           {PLUGIN_API_NEXT && <PluginAsides id={id} from={kept} />}
+          <PluginVersions
+            id={id}
+            kept={kept}
+            working={working}
+            onLetGo={(doc) => doing(pluginHistoryLetGo(id, doc), t("pluginVersionsGone"))}
+          />
           {PLUGIN_API_NEXT && (
             <PluginMirrorsKept
               id={id}

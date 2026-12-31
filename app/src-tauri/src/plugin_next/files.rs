@@ -28,6 +28,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         }
         "files.list" => plugin_files::list(asked),
         "files.read" => plugin_files::read(asked),
+        "files.add" => plugin_files::add(asked),
         _ => Err(Refused::Unknown.into()),
     }
 }

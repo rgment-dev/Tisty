@@ -284,6 +284,35 @@ fn a_plugin_gone_or_one_of_the_same_id_put_by_hand_takes_nothing() {
 }
 
 #[test]
+fn a_plugin_turned_off_is_told_from_one_that_is_gone() {
+    let room = room();
+    let (_, id) = changing(&room, UNO, DOS);
+    let who = (all_of_it(), false);
+    let session = crate::held(&room.session);
+
+    let shown = shown(&session, Some(&who), id, &[], false).unwrap();
+
+    assert_eq!(shown.shut.unwrap().code, "reviewByOff");
+    assert_eq!(shown.by, who.0.name);
+    assert_eq!(shown.from.unwrap().id, who.0.id);
+}
+
+#[test]
+fn a_plugin_installed_again_takes_nothing_of_what_it_proposed_before() {
+    let room = room();
+    let (page, id) = changing(&room, UNO, DOS);
+    let who = all_of_it();
+    let seen = saw(&look(&room, Some(&who), id));
+
+    crate::answers::plugins::tests::installed_and_removed(&room.paths(), &who);
+
+    refused(&room, Some(&who), id, &seen, "reviewByNobody");
+    let shown = look(&room, Some(&who), id);
+    assert_eq!((shown.by, shown.from), (who.id.clone(), None));
+    assert_eq!(room.body(&page), UNO);
+}
+
+#[test]
 fn a_reach_taken_back_refuses_the_yes_and_the_proposal_stays() {
     let room = room();
     let (mine, other) = (room.folder("mine"), room.folder("other"));
