@@ -283,8 +283,7 @@ fn spot(
     let root = PathBuf::from(written(&stood.real.ok_or(Refused::Missing)?));
     // As it is written everywhere else, or the same file would be two for the mirrors.
     let at = PathBuf::from(written(&at));
-    let (permission, takes) = match runs(&at, piece) || closed::path(&at, false) == Some(Shut::Runs)
-    {
+    let (permission, takes) = match runs(&at, piece) || closed::written(&at) == Some(Shut::Runs) {
         true => ("mirror.runnable", PlaceUse::Runnable),
         false => ("mirror.obeyed", PlaceUse::Obeyed),
     };

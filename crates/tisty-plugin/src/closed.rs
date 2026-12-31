@@ -54,6 +54,52 @@ const KEY_FILES: &[&str] = &[
     "cookies",
 ];
 
+// What builds a project or starts its services. A 1.0 plugin still links these, so `targets::DENIED` holds none of them.
+const BUILD_FILES: &[&str] = &[
+    "docker-compose.yml",
+    "docker-compose.yaml",
+    "docker-compose.override.yml",
+    "docker-compose.override.yaml",
+    "compose.yml",
+    "compose.yaml",
+    "compose.override.yml",
+    "compose.override.yaml",
+    "containerfile",
+    ".gitlab-ci.yml",
+    ".travis.yml",
+    ".drone.yml",
+    ".cirrus.yml",
+    ".appveyor.yml",
+    "appveyor.yml",
+    "azure-pipelines.yml",
+    "azure-pipelines.yaml",
+    "bitbucket-pipelines.yml",
+    "cloudbuild.yaml",
+    "cloudbuild.yml",
+    "jenkinsfile",
+    "cmakelists.txt",
+    "cmakepresets.json",
+    "cmakeuserpresets.json",
+    "meson.build",
+    "build.gradle",
+    "build.gradle.kts",
+    "settings.gradle",
+    "settings.gradle.kts",
+    "pom.xml",
+    "build.xml",
+    "build.sbt",
+    "build.rs",
+    "cargo.toml",
+    "pyproject.toml",
+    "setup.cfg",
+    "tox.ini",
+    "composer.json",
+    "taskfile.yml",
+    "taskfile.yaml",
+    "taskfile.dist.yml",
+    "taskfile.dist.yaml",
+];
+
 const ORDERS: &[&str] = &[
     "agents.md",
     "agents.override.md",
@@ -246,6 +292,13 @@ pub fn path(at: &Path, is_folder: bool) -> Option<Shut> {
         .iter()
         .find_map(|one| told_apart(&names[..folders], one));
     above.max(own).max(told)
+}
+
+/// What a file is shut for when a plugin of the next API writes it: what a project is built with runs too.
+pub fn written(at: &Path) -> Option<Shut> {
+    let name = at.file_name().unwrap_or_default().to_string_lossy();
+    let builds = BUILD_FILES.contains(&wide(itself(&name)).as_str());
+    path(at, false).max(builds.then_some(Shut::Runs))
 }
 
 #[cfg(test)]

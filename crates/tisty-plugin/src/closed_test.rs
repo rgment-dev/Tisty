@@ -167,3 +167,21 @@ fn what_is_obeyed_is_told_by_its_name_or_by_a_folder_under_a_dot() {
     assert_eq!(at("/home/me/.vscode/AGENTS.md", false), Some(Shut::Runs));
     assert_eq!(at("/home/me/.ssh/AGENTS.md", false), Some(Shut::Keys));
 }
+
+#[test]
+fn what_builds_a_project_runs_only_for_who_writes_with_the_next_api() {
+    for one in BUILD_FILES {
+        let at = Path::new("/home/me/code").join(one.to_uppercase());
+        assert_eq!(written(&at), Some(Shut::Runs), "{one}");
+        assert_eq!(path(&at, false), None, "{one}");
+        let linked = format!("{{home}}/code/app/{one}");
+        assert!(crate::targets::parse(&linked).is_some(), "{one}");
+    }
+    for one in ["main.rs", "notes.toml", "my-compose.yml", "pom.xml.md"] {
+        assert_eq!(written(&Path::new("/home/me/code").join(one)), None);
+    }
+    let keys = Path::new("/home/me/.ssh/Cargo.toml");
+    assert_eq!(written(keys), Some(Shut::Keys));
+    let page = Path::new("/home/me/site/index.html");
+    assert_eq!(written(page), Some(Shut::Obeys));
+}

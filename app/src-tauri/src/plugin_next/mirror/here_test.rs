@@ -413,6 +413,9 @@ fn what_another_program_obeys_or_runs_takes_a_yes_of_its_own_by_the_file() {
         ("{title}.sh", "mirror.runnable", "runnable"),
         (".vscode/{title}.md", "mirror.runnable", "runnable"),
         ("settings.json", "mirror.runnable", "runnable"),
+        ("package.json", "mirror.runnable", "runnable"),
+        ("Cargo.toml", "mirror.runnable", "runnable"),
+        ("Docker-Compose.yml", "mirror.runnable", "runnable"),
     ] {
         let mut room = Room::new();
         let doc = room.doc("Trip");
