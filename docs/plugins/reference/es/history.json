@@ -660,10 +660,11 @@
     },
     "DraftFor": {
       "since": "1.1.0",
-      "is": "Dónde queda un borrador cuando se guarda. Tiene una de tres formas: `of`; `block`; o `kind`, con `title` y `note` si hace falta.",
+      "is": "Dónde queda un borrador cuando se guarda. Tiene una de cuatro formas: `of`; `block`; `doc`; o `kind`, con `title` y `note` si hace falta.",
       "fields": {
         "of": "Un documento o una entrada que ya existe.",
-        "kind": "Para una entrada que todavía no existe: el tipo de documento que la recibe, o el documento mismo, como en `docs.addEntry`.",
+        "kind": "Para una entrada que todavía no existe: el tipo de documento que la recibe, como en `docs.addEntry`.",
+        "doc": "Para una entrada que todavía no existe: el identificador del documento que la recibe, como en `docs.addEntry`. No va a ningún otro: si ese documento ya no está, el borrador queda a la espera. Solo la recibe un documento cuyas entradas son notas.",
         "block": "El bloque que esta ventana tiene abierto. Solo esa ventana lo recibe.",
         "note": "Para una entrada que todavía no existe: si es una nota breve y no un texto, como en `docs.addEntry`.",
         "title": "Para una entrada que todavía no existe: cómo nombrar el documento que la recibe, si todavía no hay ninguno, como en `docs.addEntry`."
