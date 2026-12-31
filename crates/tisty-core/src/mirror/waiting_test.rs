@@ -237,8 +237,8 @@ fn a_piece_is_shown_in_its_whole_file_with_only_the_lines_it_would_have_run() {
         at: "Now".into(),
     };
     for (words, runs, whys) in [
-        ("Now: !`date`", vec![3..4], vec![Why::Others, Why::Runs]),
-        ("Now: words", vec![], vec![Why::Others]),
+        ("Now: !`date`", &[3][..], vec![Why::Others, Why::Runs]),
+        ("Now: words", &[], vec![Why::Others]),
     ] {
         let (room, mut book) = room();
         std::fs::write(room.at(), was).unwrap();
@@ -256,7 +256,8 @@ fn a_piece_is_shown_in_its_whole_file_with_only_the_lines_it_would_have_run() {
         let told = waiting(&book, &one, &seen).unwrap();
         assert_eq!(told.was.as_deref(), Some(was.as_bytes()));
         assert_eq!(told.will, format!("{was}{words}\n").as_bytes());
-        assert_eq!((told.runs, told.whys), (runs, whys));
+        let lines: Vec<usize> = told.runs.into_iter().flatten().collect();
+        assert_eq!((&*lines, told.whys), (runs, whys));
 
         assert_eq!(room.agrees(&mut book, &one, Side::Doc).0, Act::Write);
         assert_eq!(room.says(), format!("{was}{words}\n"));

@@ -544,8 +544,8 @@ export interface TistyMethods
    * decides. With reviews.propose alone it opens only what the plugin proposed itself. It never
    * tells what they chose, but for a new document it may read: reviews.list no longer brings it
    * once they have, and reviews.outcome tells how one of its own ended. Permission
-   * `reviews.propose` (minimal) or `reviews.read` (medium). Part of it needs `docs.read` (minimal)
-   * too. Since 1.1.
+   * `reviews.propose` (minimal) or `reviews.read` (medium) or `mirror.in` (risky) or `mirror.out`
+   * (critical). Part of it needs `docs.read` (minimal) too. Since 1.1.
    */
   "reviews.open": { args: ReviewsOpenArgs; value: ReviewOpened };
   /**
