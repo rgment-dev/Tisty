@@ -1,3 +1,3 @@
-import type { Family } from "./family";
+import type { Family } from "../kept/family";
 
 export const clock: Family = () => ({});

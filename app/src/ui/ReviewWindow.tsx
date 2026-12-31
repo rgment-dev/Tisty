@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { stamped } from "../format";
 import { fill, t, type Word } from "../locales";
-import type { ReviewLeaning } from "../plugins/next/types";
+import type { ReviewLeaning } from "../plugins/kept/types";
 import { saidPlainly } from "../refusal";
 import {
   type ReviewLeaves,

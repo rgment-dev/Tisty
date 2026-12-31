@@ -1,6 +1,6 @@
 import { whenLabel, wholeStamp } from "../format";
 import { fill, locale, t } from "../locales";
-import type { AsideCard, FileCard } from "./next/types";
+import type { AsideCard, FileCard } from "./kept/types";
 
 type Told = Omit<FileCard, "mediaSaid" | "sizeSaid" | "changedSaid">;
 

@@ -9,8 +9,8 @@ import { glanceTicket } from "./glanceTickets";
 import { languageOf } from "./kept/block";
 import { openPlugins } from "./kept/opened";
 import { pages, pictureKey, WEB_ACROSS } from "./kept/picture";
+import type { TextDrawn } from "./kept/types";
 import { lentAnywhere, lentIn } from "./lending";
-import type { TextDrawn } from "./next/types";
 import { blockPictures } from "./pictures";
 
 // What the window adds to the 8 million characters Rust counts, so the answer always fits in the one it may give.

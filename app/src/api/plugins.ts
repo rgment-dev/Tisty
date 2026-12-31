@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Answered, BarPlace, Body, DocWritten, Lacks, SaveKind } from "tisty-api";
 import type { CaptureEnded, CaptureModes } from "../plugins/captures";
-import type { Opened, SaveKind as SaveKindNext, Settled } from "../plugins/next/types";
+import type { Opened, SaveKind as SaveKindNext, Settled } from "../plugins/kept/types";
 import type { Official } from "../plugins/went";
 import type { Asked } from "./pluginKeeping";
 import type { OpenPlugin } from "./pluginOpened";

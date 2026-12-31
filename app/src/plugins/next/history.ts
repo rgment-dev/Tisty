@@ -1,12 +1,12 @@
 import { pluginHistoryYes } from "../../api/plugins";
 import { askPerson, oneAtATime, type WriteAsked } from "../asking";
 import { called } from "../kept/called";
+import type { Family } from "../kept/family";
 import { handless } from "../kept/gesture";
 import type { Methods, Waiting } from "../kept/method";
 import { BridgeRefusal } from "../kept/refusal";
+import type { Settled } from "../kept/types";
 import { saidEnough, saidNo, saidNoTo, saidYes } from "../noes";
-import type { Family } from "./family";
-import type { Settled } from "./types";
 
 const RESTORE_METHOD = "history.restore";
 const GET_METHOD = "history.get";

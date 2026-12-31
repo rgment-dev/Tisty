@@ -8,7 +8,7 @@ import { type Hand, handless } from "./kept/gesture";
 import type { Methods } from "./kept/method";
 import { pictured } from "./kept/picture";
 import { BridgeRefusal } from "./kept/refusal";
-import type { SaveKind, UiSaveArgs } from "./next/types";
+import type { SaveKind, UiSaveArgs } from "./kept/types";
 import { LONGEST_TEXT, painted, saidBy } from "./painting";
 
 export const SAVE_METHOD = "ui.save";

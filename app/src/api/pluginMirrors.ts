@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { FilePart, MirrorsSet, MirrorWay, Settled } from "../plugins/next/types";
+import type { FilePart, MirrorsSet, MirrorWay, Settled } from "../plugins/kept/types";
 
 /** Why folders that a plugin keeps up to date stand still on this computer: all of them, or those of some plugins. */
 export type MirrorsStuck =

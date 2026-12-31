@@ -27,9 +27,9 @@ import {
 } from "../kept/methodPermissions";
 import { DOORS } from "../kept/served";
 import { shown, shownMeanwhile, waitsLong } from "../kept/shown";
+import type { FileRead, TextDrawn } from "../kept/types";
 import { withLeft } from "../leftShort";
 import { seen } from "../linksSeen";
-import type { FileRead, TextDrawn } from "../next/types";
 import { drawnHere, fileDrawn } from "../pictured";
 
 const waits = (name: string) =>

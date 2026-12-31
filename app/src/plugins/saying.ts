@@ -3,7 +3,7 @@ import { fill, t } from "../locales";
 import { plainly, saidForPeople, saidPlainly } from "../refusal";
 import { canOf } from "./keeping";
 import { GESTURE, HOSTS, silenced } from "./kept/lacking";
-import type { Refusal } from "./next/types";
+import type { Refusal } from "./kept/types";
 
 export interface Reason {
   readonly code: string;

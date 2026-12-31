@@ -1,8 +1,8 @@
 import { t, type Word } from "../../locales";
 import { called } from "../kept/called";
+import type { Family } from "../kept/family";
 import { handless } from "../kept/gesture";
 import type { Method } from "../kept/method";
-import type { Family } from "./family";
 import { passing } from "./passing";
 
 // What Rust knows by a word and only the window says in the person's language.

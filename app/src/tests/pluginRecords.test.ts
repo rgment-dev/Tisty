@@ -10,8 +10,8 @@ vi.mock("../api/plugins", () => ({
 import { pluginCall, pluginCancel } from "../api/plugins";
 import { handOf } from "../plugins/kept/gesture";
 import { PAGE_GONE } from "../plugins/kept/method";
+import type { Settled } from "../plugins/kept/types";
 import { DEVICE_RECORD, device } from "../plugins/next/device";
-import type { Settled } from "../plugins/next/types";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/noes";
 
 const call = vi.mocked(pluginCall);

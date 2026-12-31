@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { WriteAsked } from "../plugins/asking";
-import type { FileSetAside, Settled } from "../plugins/next/types";
+import type { FileSetAside, Settled } from "../plugins/kept/types";
 
 export type AsideDone = FileSetAside | Settled;
 

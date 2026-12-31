@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { onTold } from "../../api/events";
 import { type PluginRang, pluginRang } from "../../api/pluginAlarms";
+import type { ClockRangArgs } from "../kept/types";
 import { type Pages, tells } from "./telling";
-import type { ClockRangArgs } from "./types";
 
 export const RANG_METHOD = "clock.rang";
 

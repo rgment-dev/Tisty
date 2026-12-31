@@ -7,12 +7,12 @@ import { agentsDrafts, draftApprove, draftDiscard } from "../../draftSettling";
 import { reviewShown, reviewsChanged } from "../../reviewSettling";
 import { type Answer, type Asked, askPerson, oneAtATime } from "../asking";
 import { called } from "../kept/called";
+import type { Family } from "../kept/family";
 import { handless } from "../kept/gesture";
 import type { Methods, Waiting } from "../kept/method";
 import { BridgeRefusal } from "../kept/refusal";
+import type { ReviewLeaning, ReviewOpened, ReviewsOpenArgs } from "../kept/types";
 import { saidEnough, saidNo, saidYes } from "../noes";
-import type { Family } from "./family";
-import type { ReviewLeaning, ReviewOpened, ReviewsOpenArgs } from "./types";
 
 const OPEN_METHOD = "reviews.open";
 const PROPOSE_METHOD = "reviews.propose";

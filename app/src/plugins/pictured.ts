@@ -1,5 +1,5 @@
 import { BridgeRefusal } from "./kept/refusal";
-import type { FileRead } from "./next/types";
+import type { FileRead } from "./kept/types";
 
 // The two kinds Rust cannot draw come as the file itself, which no plugin may get: only what is drawn of it here.
 export const FILE = /^data:image\/(?:svg\+xml|avif);base64,/;

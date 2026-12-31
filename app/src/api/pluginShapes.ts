@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { MirrorShapeArgs } from "../plugins/next/types";
+import type { MirrorShapeArgs } from "../plugins/kept/types";
 
 /** A piece of a file, on its way to the one plugin that turns it into something else. */
 export interface PluginShape {

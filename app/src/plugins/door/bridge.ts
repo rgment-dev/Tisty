@@ -12,7 +12,7 @@ import type { Grant } from "../kept/grants";
 import { type Method, PAGE_GONE, type Waiting } from "../kept/method";
 import { BridgeRefusal, type Theirs } from "../kept/refusal";
 import { LIMITS, NUMBERS } from "../kept/served";
-import type { Refusal, RefusalData } from "../next/types";
+import type { Refusal, RefusalData } from "../kept/types";
 import { type Reason, wordsOf } from "../saying";
 
 export const TURN_TIMEOUT_MS = 20_000;

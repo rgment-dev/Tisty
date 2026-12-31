@@ -2,13 +2,13 @@ import { type AsideDone, type AsideShown, pluginAsideYes } from "../../api/plugi
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { askPerson, oneAtATime } from "../asking";
 import { called } from "../kept/called";
+import type { Family } from "../kept/family";
 import { type Hand, handless } from "../kept/gesture";
 import type { Waiting } from "../kept/method";
 import { BridgeRefusal } from "../kept/refusal";
 import { DOORS } from "../kept/served";
+import type { FileSetAside, Settled } from "../kept/types";
 import { saidEnough, saidNo, saidNoTo, saidYes } from "../noes";
-import type { Family } from "./family";
-import type { FileSetAside, Settled } from "./types";
 
 export const FILES_SET_ASIDE = "files.setAside";
 export const FILES_PUT_BACK = "files.putBack";

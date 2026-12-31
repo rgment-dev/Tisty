@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Method } from "../plugins/kept/method";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import type { Refusal } from "../plugins/next/types";
+import type { Refusal } from "../plugins/kept/types";
 
 const pluginCall = vi.hoisted(() => vi.fn());
 vi.mock("../api/plugins", () => ({
