@@ -786,10 +786,11 @@ export interface TistyMethods
    */
   "card.copyPath": { args: CardCopyPathArgs; value: null };
   /**
-   * Opens Tisty's own menu of one place of the document, to pause or resume it. It opens once for a
-   * click or a key in the card, within a second, and never out of the card. Tisty draws it, names
-   * the place and does what the person chooses. It answers the same whatever they choose, or if
-   * there is nothing to choose there. Permission `ui.cards` (minimal). Since 1.0.
+   * Opens Tisty's own menu of one place: of the document, to pause or resume it, or of the plugin,
+   * to copy its path or show it in its folder. It opens once for a click or a key in the card,
+   * within a second, and never out of the card. Tisty draws it, names the place and does what the
+   * person chooses. It answers the same whatever they choose, or if there is nothing to choose
+   * there. Permission `ui.cards` (minimal). Since 1.0.
    */
   "card.openMenu": { args: CardOpenMenuArgs; value: null };
   /**
@@ -879,13 +880,14 @@ export interface TistyMethods
    */
   "tasks.search": { args: TasksSearchArgs; value: SomeOfTaskFound };
   /**
-   * Says which rows a folder of Tisty's own shows in the sidebar. Tisty draws them. The words come
-   * from the manifest: only the names of its groups and notes are free. A row that names what the
-   * plugin may not read, or what is not under the root, is left out without a word, and a document
-   * of the folder that no row names goes at the end, so none is hidden. Tisty keeps the last tree
-   * on this computer and shows it when it opens, until the plugin is turned off, removed or
-   * updated. One plugin draws a folder at a time: Tisty's own first, and otherwise the first by its
-   * id. Permission `ui.trees` (minimal). Part of it needs `ui.commands` (minimal) too. Since 1.0.
+   * Says which rows a folder shows in the sidebar: one of Tisty's own, or one the person has the
+   * plugin show. Tisty draws them. The words come from the manifest: only the names of its groups
+   * and notes are free. A row that names what the plugin may not read, or what is not under the
+   * root, is left out without a word, and a document of the folder that no row names goes at the
+   * end, so none is hidden. Tisty keeps the last tree on this computer and shows it when it opens,
+   * until the plugin is turned off, removed or updated. One plugin draws a folder at a time:
+   * Tisty's own first, and otherwise the first by its id. Permission `ui.trees` (minimal). Part of
+   * it needs `ui.commands` (minimal) too. Since 1.0.
    */
   "tree.show": { args: TreeShowArgs; value: null };
   /**
