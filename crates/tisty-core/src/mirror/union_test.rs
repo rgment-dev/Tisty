@@ -7,6 +7,7 @@ use crate::mirror::{
 };
 use crate::model::FolderId;
 use crate::selecting::{Computer, ComputerMark, Pattern};
+use crate::veiled::Seal;
 use crate::{Paths, Store, docs};
 
 const HERE: &str = "dev_here";

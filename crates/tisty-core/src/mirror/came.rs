@@ -11,6 +11,7 @@ use sha2::{Digest, Sha256};
 use ulid::Ulid;
 
 use super::book::one_name;
+use super::born;
 use super::form::{blank, fenced};
 use super::round::{Does, Meant, Round, looked, reached};
 use super::shaped::on_disk;
@@ -63,6 +64,26 @@ pub struct Comes<'a> {
     pub seal: &'a Seal,
     /// There is no document of it yet.
     pub new: bool,
+    /// The print of a file whose document goes back to it, as it was when that was told. None when it only comes in.
+    pub goes_back: Option<&'a str>,
+}
+
+/// The same, as it is laid.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Coming {
+    pub(super) seal: Seal,
+    pub(super) new: bool,
+    pub(super) goes_back: Option<String>,
+}
+
+impl Coming {
+    pub(super) fn told(&self) -> Comes<'_> {
+        Comes {
+            seal: &self.seal,
+            new: self.new,
+            goes_back: self.goes_back.as_deref(),
+        }
+    }
 }
 
 /// Which document a file is, the same each time it is looked at: known by it, what came once does not come again though
@@ -277,7 +298,9 @@ fn formed(book: &Book, one: &Thing, comes: Comes<'_>, shaped: Shaped<'_>) -> Mea
         Drift::Same | Drift::Doc => (judged, Does::Nothing),
         _ => {
             let yes = says_yes(book, one, &here, Some(&there));
-            reads(one, comes, judged, given(one, shaped, &there, yes))
+            let given = given(one, shaped, &there, yes);
+            let given = given.map(|words| (words, Finish::default()));
+            reads(one, comes, judged, given)
         }
     };
     Meant {
@@ -331,15 +354,19 @@ pub(super) fn foreseen(book: &Book, one: &Thing, comes: Comes<'_>) -> Meant {
 }
 
 /// The file moved, or nobody knows since when it says so. With the very words of its document there is nothing to ask.
-fn reads(one: &Thing, comes: Comes<'_>, judged: Act, brings: Result<String, Why>) -> (Act, Does) {
-    let finish = Finish::default();
+fn reads(
+    one: &Thing,
+    comes: Comes<'_>,
+    judged: Act,
+    brings: Result<(String, Finish), Why>,
+) -> (Act, Does) {
     let (now, file) = (Vec::new(), Vec::new());
     match brings {
         // Noted each time, or the next change of the file would find nothing to weigh it against.
-        Ok(words) if !comes.new && (judged == Act::Note || same(&words, one.words)) => {
+        Ok((words, finish)) if !comes.new && (judged == Act::Note || same(&words, one.words)) => {
             (Act::Note, Does::Note { file, finish })
         }
-        Ok(words) if judged == Act::Bring => {
+        Ok((words, finish)) if judged == Act::Bring => {
             let does = Does::Bring {
                 words,
                 now,
@@ -354,16 +381,20 @@ fn reads(one: &Thing, comes: Comes<'_>, judged: Act, brings: Result<String, Why>
 }
 
 /// What its document is to say. One left with no words empties it only with the person's `yes`.
-fn brings(one: &Thing, comes: Comes<'_>, now: &[u8], yes: bool) -> Result<String, Why> {
-    match words_of(&one.at, now, comes.seal) {
+fn brings(one: &Thing, comes: Comes<'_>, now: &[u8], yes: bool) -> Result<(String, Finish), Why> {
+    if let Some(goes_back) = comes.goes_back {
+        return born::brings(one, comes.seal, goes_back, now);
+    }
+    let words = match words_of(&one.at, now, comes.seal) {
         Err(Why::Emptied) if yes => Ok(settled("")),
         told => told,
-    }
+    };
+    words.map(|words| (words, Finish::default()))
 }
 
 /// Both sides, for the person to choose, with the secrets of the file covered as they would come in.
 pub(super) fn sides(one: &Thing, comes: Comes<'_>, there: &[u8]) -> Option<Sides> {
-    let brings = brings(one, comes, there, true).ok()?;
+    let (brings, _) = brings(one, comes, there, true).ok()?;
     Some(Sides {
         here: settled(one.words).into_bytes(),
         there: brings.clone().into_bytes(),
@@ -380,10 +411,12 @@ pub(super) fn waiting(
     seen: &Foreseen,
 ) -> Option<Waiting> {
     let same = Some(said(one.words)) == seen.here && Some(printed(now)) == seen.there;
-    let will = brings(one, comes, now, true).ok().filter(|_| same)?;
+    let (will, _) = brings(one, comes, now, true).ok().filter(|_| same)?;
+    // What a new one says before its file has a word is nobody's yet.
+    let was = if comes.new { "" } else { one.words };
     Some(Waiting {
         keep: Side::File,
-        was: Some(one.words.as_bytes().to_vec()),
+        was: Some(was.as_bytes().to_vec()),
         will: will.into_bytes(),
         runs: Vec::new(),
         whys: vec![Why::Asks],
@@ -400,10 +433,14 @@ pub(super) fn stood<D: Desk>(
     let there = meant.there.unwrap_or_default();
     match meant.does {
         Does::Note { .. } => followed(book, one, row(one, one.words, there)),
-        Does::Bring { words, .. } => {
+        Does::Bring { words, finish, .. } => {
             let brought = round
                 .stands(one, &one.at)
                 .and_then(|()| round.bring(one, &words));
+            if comes.goes_back.is_some() {
+                let kept = brought.and_then(|()| round.keeps(book, one, &words, there, finish));
+                return kept.map_or_else(Act::Wait, |()| meant.act);
+            }
             if let Err(why) = brought {
                 return Act::Wait(why);
             }
@@ -429,7 +466,7 @@ fn followed(book: &mut Book, one: &Thing, row: Row) {
     book.lay(row);
 }
 
-fn is_gone(at: &Path) -> bool {
+pub(super) fn is_gone(at: &Path) -> bool {
     std::fs::symlink_metadata(at).is_err_and(|why| why.kind() == std::io::ErrorKind::NotFound)
 }
 
@@ -481,7 +518,7 @@ pub(super) fn due(here: &Here<'_>, book: &Book, laid: &mut Laid) {
     let pieces = book.rows().filter(|row| row.part.is_some());
     let mut taken: BTreeSet<String> = going.chain(pieces.map(|row| path_key(&row.at))).collect();
     for set in here.state.mirrors() {
-        let Some(union) = set.union.as_ref().filter(|one| one.comes) else {
+        let Some(union) = set.union.as_ref().filter(|one| one.only_comes()) else {
             continue;
         };
         let mirror = set.name();
@@ -506,7 +543,7 @@ pub(super) fn due(here: &Here<'_>, book: &Book, laid: &mut Laid) {
     }
 }
 
-fn held(mirror: &str, place: Option<&str>, why: Why) -> Held {
+pub(super) fn held(mirror: &str, place: Option<&str>, why: Why) -> Held {
     Held {
         mirror: mirror.to_owned(),
         place: place.map(str::to_owned),
@@ -709,7 +746,11 @@ impl Bringing<'_> {
             paused: self.book.paused(self.mirror, &doc, self.place),
             partly: false,
             part: None,
-            comes: Some((seal, kept.is_none())),
+            comes: Some(Coming {
+                seal,
+                new: kept.is_none(),
+                goes_back: None,
+            }),
             shaped: self.union.shaped.clone(),
             at,
             doc,

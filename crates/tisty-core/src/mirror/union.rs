@@ -9,7 +9,8 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use tisty_markdown::front;
 
-use super::came::{self, Comes, Outside};
+use super::born;
+use super::came::{self, Coming, Outside};
 use super::owned::{Of, Owned};
 use super::route::{Astray, asked, laid, literal};
 use super::{Book, Born, Finish, Form, Grant, Part, Row, Shape, Shaped, Taken, Thing, Ways, Why};
@@ -21,7 +22,6 @@ use crate::pieces::{Piece, Unfit, connects_by_name, declared};
 use crate::plugin_data::{self, Gone, Refused, Slot};
 use crate::selecting::{Selected, Selection, Sight, Wanted};
 use crate::shaping::Cut;
-use crate::veiled::Seal;
 use crate::{Error, State};
 
 pub const DRAWER: &str = "mirror";
@@ -32,7 +32,7 @@ const LONGEST_FIELD: usize = 64;
 // In bytes, with room left in a name for what the pattern puts around it.
 const LONGEST_TITLE: usize = 160;
 const TITLE: &str = "title";
-const ID: &str = "id";
+pub(super) const ID: &str = "id";
 pub(super) const LOOSE: &str = "loose:";
 
 /// One written by a later Tisty that asks for more is not read at all: read in part, it would write something else.
@@ -56,7 +56,8 @@ pub struct Union {
     pub first: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub born: Option<Born>,
-    /// It brings what is not a document yet: `of` asks for nothing, and each of `to` is a folder that files come from.
+    /// It brings what is not a document yet. With the way back alone `of` asks for nothing, and each of `to` is a folder
+    /// that files come from; both ways, a new file of its only target is born in the folder of `of`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub comes: bool,
     /// Its plugin turns each side into the other, and this is where a long file may be cut for it.
@@ -82,7 +83,7 @@ pub struct Target {
 }
 
 impl Target {
-    fn takes(&self, body: &str) -> bool {
+    pub(super) fn takes(&self, body: &str) -> bool {
         self.when.is_empty() || self.when.caught(&front::fields(body)).is_some()
     }
 }
@@ -97,7 +98,7 @@ pub enum Unset {
     Everything,
     /// Telling which goes first says nothing about a file.
     Head,
-    /// A part of the selection takes the name of one that is always there.
+    /// A part of the selection takes the name of one that is always there, or asks of a document what no new file can say.
     Part(String),
     Targets,
     /// The fixed words of a target say how its lines end, which each file says for itself.
@@ -125,9 +126,17 @@ impl Union {
         self.own.is_empty() || self.of != Selection::default()
     }
 
+    /// Whether what it brings goes nowhere again.
+    pub(super) fn only_comes(&self) -> bool {
+        self.comes && !(self.ways.out && self.ways.back)
+    }
+
     pub fn fits(&self) -> Result<(), Unset> {
-        if self.comes {
+        if self.only_comes() {
             return self.brings();
+        }
+        if self.comes {
+            born::fits(self)?;
         }
         let of = &self.of;
         if !(self.own.iter()).all(|key| plugin_data::key_ok(key)) {
@@ -416,8 +425,7 @@ pub struct Due {
     pub(super) paused: bool,
     pub(super) partly: bool,
     pub(super) part: Option<Piece>,
-    /// What hides its secrets when it only comes in, and whether there is no document of it yet.
-    pub(super) comes: Option<(Seal, bool)>,
+    pub(super) comes: Option<Coming>,
     pub(super) shaped: Option<Cut>,
 }
 
@@ -438,7 +446,7 @@ impl Due {
 
     /// Whether it is a file with no document yet.
     pub fn is_new(&self) -> bool {
-        self.comes.as_ref().is_some_and(|(_, new)| *new)
+        self.comes.as_ref().is_some_and(|one| one.new)
     }
 
     /// Whether its document came from its file.
@@ -475,7 +483,7 @@ impl Due {
             paused: self.paused,
             partly: self.partly,
             part: self.part.as_ref(),
-            comes: (self.comes.as_ref()).map(|(seal, new)| Comes { seal, new: *new }),
+            comes: self.comes.as_ref().map(Coming::told),
             shaped: (self.shaped.as_ref()).map(|cut| Shaped { cut, formed: None }),
         }
     }
@@ -605,7 +613,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
             laid.held.push(held(None, None, Why::Unread));
             continue;
         };
-        if union.comes {
+        if union.only_comes() {
             continue;
         }
         let Some(grant) = book.granted(&mirror, &set.print()) else {
@@ -712,7 +720,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                 if !target.takes(body) {
                     continue;
                 }
-                let Ok(at) = routed(target, one) else {
+                let Ok(at) = routed(target, &one.of, body, &one.parts) else {
                     laid.held.push(Held {
                         part: target.part.clone(),
                         ..held(Some(place), Some(one.of.clone()), Why::Astray)
@@ -796,6 +804,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
         why: Why::Two,
     }));
     laid.due = due;
+    born::due(here, book, &mut laid);
     came::due(here, book, &mut laid);
     let held = laid.held.iter().filter_map(|one| {
         let from = signed(&one.mirror, one.place.as_deref()?);
@@ -875,10 +884,15 @@ pub(super) fn words(root: &Path, file: &str) -> Result<Rc<str>, Why> {
     }
 }
 
-fn routed(target: &Target, one: &Taking<'_>) -> Result<PathBuf, Astray> {
-    let body = &one.words;
-    let mut parts = one.parts.clone();
-    let (title, id) = match &one.of {
+/// The file of a target a document goes to, by its words and the parts the selection took of them.
+pub(super) fn routed(
+    target: &Target,
+    of: &Of,
+    body: &str,
+    parts: &BTreeMap<String, String>,
+) -> Result<PathBuf, Astray> {
+    let mut parts = parts.clone();
+    let (title, id) = match of {
         Of::Doc(id) => (as_a_name(&crate::docs::titled(body)), id.to_string()),
         Of::Own { key, .. } => (as_a_name(key), as_a_name(key)),
     };

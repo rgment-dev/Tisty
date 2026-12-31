@@ -39,7 +39,7 @@ pub struct Thing<'a> {
     pub plain: bool,
     /// Only this piece of the file, whose rest stays as it is. It only goes out.
     pub part: Option<&'a Piece>,
-    /// It has no other way than in, and may be no document yet.
+    /// It has no other way than in, or is no document yet.
     pub comes: Option<Comes<'a>>,
     /// Its plugin says what each side turns into, and not `form`.
     pub shaped: Option<Shaped<'a>>,
@@ -359,6 +359,21 @@ impl<D: Desk> Round<'_, D> {
     fn comes(&self, one: &Thing) -> Origin {
         let named = self.desk.named(one.doc).filter(|_| one.shaped.is_none());
         named.map(|one| BTreeSet::from([one]))
+    }
+
+    /// Notes a file and a document that say the same, with nothing written in the file.
+    pub(super) fn keeps(
+        &self,
+        book: &mut Book,
+        one: &Thing,
+        words: &str,
+        file: String,
+        finish: Finish,
+    ) -> Result<(), Why> {
+        let row = row(book, one, words, file, finish, None);
+        book.agree(self.home, row, words)
+            .map_err(|why| said(&why))?;
+        self.agrees(one)
     }
 
     /// The file says from now on what the document does, with no write.
@@ -1025,10 +1040,7 @@ fn noted<D: Desk>(
     file: &[u8],
     finish: Finish,
 ) -> Result<(), Why> {
-    let row = row(book, one, one.words, printed(file), finish, None);
-    let kept = book.agree(round.home, row, one.words);
-    kept.map_err(|why| said(&why))?;
-    round.agrees(one)
+    round.keeps(book, one, one.words, printed(file), finish)
 }
 
 fn write<D: Desk>(
