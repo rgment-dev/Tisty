@@ -434,11 +434,8 @@ impl Table<'_> {
     /// only for a file that had no document when the round began: one the person took away meanwhile is not made again.
     fn lands(&self, from: &str, began: Began) -> Option<Lands> {
         let owner = self.owner(from)?;
-        if owner.union.only_comes() {
-            return owner.lands;
-        }
-        let folder = owner.union.of.folder;
-        (owner.union.bears() && began.new).then_some(Lands { folder })
+        let lands = owner.union.lands(owner.lands);
+        lands.filter(|_| owner.union.only_comes() || began.new)
     }
 
     /// The plugin that keeps this file, once all that let it be laid still holds.

@@ -33,7 +33,7 @@ use crate::{Session, held};
 mod bringing;
 mod turn;
 
-pub use bringing::{takes_in, ties};
+pub use bringing::{takes_in, takes_new, ties};
 
 use crate::to_window::{ToWindow, wrote_beyond, wrote_in};
 use turn::{Ground, Ran, Stuck, Told, Waits};

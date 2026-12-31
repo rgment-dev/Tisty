@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 use tisty_core::api::documents::docs::{self, BODY_AT_MOST};
 use tisty_core::api::documents::kinds::{self, Rewrite};
-use tisty_core::api::documents::places::Making;
+use tisty_core::api::documents::places::{Making, Places};
 use tisty_core::api::documents::tongues::TRANSLATION_KEY;
 use tisty_core::api::documents::{history, policy};
 use tisty_core::api::links::brainstorm;
@@ -20,7 +20,6 @@ use tisty_plugin::record::Installed;
 use crate::Session;
 use crate::answers::laying::held_alone;
 use crate::answers::papers::{book_of, named_anew, writable};
-use crate::answers::placing::may_make;
 use crate::plugin_bridge::{linked_to, words::class_kept};
 use crate::plugin_next::mirror::found::takes;
 use crate::viewing::Stirred;
@@ -106,6 +105,27 @@ fn plain(words: &str) -> bool {
     !own && brainstorm::ideas(words) == 0
 }
 
+/// Whether a file that is no document yet can be made one there, which its yes does not change.
+pub fn takes_new(
+    paths: &Paths,
+    state: &State,
+    record: &Installed,
+    lands: Lands,
+    words: &str,
+) -> Result<(), Why> {
+    let places = Places::read(&paths.docs(), state);
+    if !takes(state, record, lands) || places.may_make(lands.folder, Making::Doc).is_err() {
+        return Err(Why::Unagreed);
+    }
+    if words.len() as u64 > BODY_AT_MOST {
+        return Err(Why::TooBig);
+    }
+    match agents::claimed(words) || !plain(words) || !ties(words).is_empty() {
+        true => Err(Why::Barred),
+        false => Ok(()),
+    }
+}
+
 /// A file that is no document yet, in the folder the person chose. Its words are of nobody Tisty knows, so they are kept
 /// as such: they go nowhere else until the person lets them.
 pub fn born(
@@ -121,15 +141,7 @@ pub fn born(
     if state.docs.contains_key(&id) || state.trash.contains_key(&id) || state.is_erased(id) {
         return Err(Why::Moving);
     }
-    if !takes(state, record, lands) || may_make(&now, lands.folder, None, Making::Doc).is_err() {
-        return Err(Why::Unagreed);
-    }
-    if words.len() as u64 > BODY_AT_MOST {
-        return Err(Why::TooBig);
-    }
-    if agents::claimed(words) || !plain(words) || !ties(words).is_empty() {
-        return Err(Why::Barred);
-    }
+    takes_new(&now.paths, state, record, lands, words)?;
     let through = tisty_core::api::mcp::agent::through_plugin(&record.id);
     let by = history::Writer::now(now.paths.data(), Some(through));
     let root = now.paths.docs();

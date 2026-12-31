@@ -123,6 +123,19 @@ describe("what waits for a yes", () => {
     expect(button("yesLet")).toBeNull();
   });
 
+  it("asks to bring a file in as a new document, and says where it will be", () => {
+    const inside = { asks: "in", whys: ["asks"], new: false } as const;
+    drawn({ ...inside, becomes: { folder: "Notes" } });
+    expect(said()).toContain(t("yesNewTitle"));
+    expect(said()).toContain(fill("yesNewIn", "Notes"));
+    expect(said()).toContain(fill("yesWhyAsksNew", "Agents"));
+    expect(said()).not.toContain(t("pluginWriteNow"));
+    expect(button("yesBring")).not.toBeNull();
+    cleanup();
+    drawn({ ...inside, becomes: { folder: null } });
+    expect(said()).toContain(t("yesNewLoose"));
+  });
+
   it("shows each line another program would run and marks them in the comparison", () => {
     drawn({
       whys: ["runs"],

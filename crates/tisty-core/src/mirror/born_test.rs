@@ -756,13 +756,19 @@ fn what_may_not_come_in_waits_with_nothing_written() {
         ("no words", "\n \n".to_owned(), Why::Emptied),
         ("too long", big, Why::TooBig),
     ];
+    let asking = |folder| {
+        let mut one = union(folder);
+        one["asks"] = json!({ "out": false, "back": true });
+        one
+    };
     for (what, words, why) in cases {
-        let mut world = World::new(union);
-        world.file("ana/Plan.md", &words);
-        for _ in 0..2 {
-            assert_eq!(world.turn(), [Act::Wait(why)], "{what}");
-            assert_eq!(world.docs(), [], "{what}");
-            assert_eq!(world.files(), [said("ana/Plan.md", &words)], "{what}");
+        for mut world in [World::new(union), World::new(asking)] {
+            world.file("ana/Plan.md", &words);
+            for _ in 0..2 {
+                assert_eq!(world.turn(), [Act::Wait(why)], "{what}");
+                assert_eq!(world.docs(), [], "{what}");
+                assert_eq!(world.files(), [said("ana/Plan.md", &words)], "{what}");
+            }
         }
     }
 }

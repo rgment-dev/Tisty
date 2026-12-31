@@ -379,7 +379,10 @@ fn reads(
             };
             (judged, does)
         }
-        Err(why) if judged == Act::Bring => (Act::Wait(why), Does::Nothing),
+        // One that could not come in anyway is nothing to ask about.
+        Err(why) if judged == Act::Bring || (comes.new && judged == Act::Wait(Why::Asks)) => {
+            (Act::Wait(why), Does::Nothing)
+        }
         _ => (judged, Does::Nothing),
     }
 }
