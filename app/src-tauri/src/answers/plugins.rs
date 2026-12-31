@@ -1118,6 +1118,9 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     crate::plugin_secrets::forget(&paths.private(), &record.id)?;
     // Another plugin installed under its id would find what the person approved for this one.
     tisty_core::api::programs::scripts::forget_all(cache, &record.id)?;
+    // Before the mark that it talked with an agent: one left behind would be asked about with nothing to tell it.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::reviews::calls::go_with(paths, record)?;
     crate::plugin_own::forget(&paths.private(), &record.id)?;
     crate::plugin_sites::forget(&paths.private(), &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]

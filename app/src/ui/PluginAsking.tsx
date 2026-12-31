@@ -34,6 +34,7 @@ import {
   useFolded,
   WholeChange,
 } from "./AskingParts";
+import CallAsking from "./CallAsking";
 import ChangeAsking from "./ChangeAsking";
 import ClashAsking from "./ClashAsking";
 import DraftAsking from "./DraftAsking";
@@ -498,6 +499,7 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "sync") return <Sync asked={asked} question={question} />;
   if (asked.kind === "clash") return <ClashAsking asked={asked} question={question} />;
   if (asked.kind === "review") return <ReviewAsking asked={asked} question={question} />;
+  if (asked.kind === "call") return <CallAsking asked={asked} question={question} />;
   if (asked.kind === "change") return <ChangeAsking asked={asked} question={question} />;
   if (asked.kind === "scripts") return <ScriptsAsking asked={asked} question={question} />;
   if (asked.kind === "together") return <Together asked={asked} question={question} />;

@@ -49,6 +49,11 @@ mod shelved;
 mod worded;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub use worded::{foretold, shown};
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_agents_weighed.rs"]
+mod weighed;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub use weighed::{Weighed, agreed_in, landed, named_as, opens, waits, weighed};
 
 const DOCS: &str = "docs.read";
 const OWN: &str = "tisty";
@@ -1075,7 +1080,7 @@ pub fn said_yes(
     write(session, record, &homes, &agents_sync::here(), ticket)
 }
 
-fn write(
+pub(crate) fn write(
     session: &Mutex<Session>,
     record: &Installed,
     homes: &Homes,

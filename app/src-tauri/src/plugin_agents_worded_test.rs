@@ -663,6 +663,42 @@ fn a_new_hook_waits_for_a_yes_of_its_own() {
 }
 
 #[test]
+fn when_a_hook_runs_is_changed_with_a_yes_and_then_it_waits_for_its_own_again() {
+    use crate::plugin_agents::hooks::tests::lab as hooks;
+    let at = hooks("runs-later");
+    at.registered();
+    let was = at.agents_file();
+    let lab = Lab {
+        record: organizer(Reach::Root(Root::Agents)),
+        lent: at.lent,
+    };
+    let file = at.file.clone();
+    assert_eq!(lab.seen(&file), Some(Seen::HookRegistered));
+    let runs = |lab: &Lab| Card::of(&lab.body(&file)).unwrap().trigger.unwrap();
+    let before = runs(&lab);
+
+    let asked = lab
+        .sets(&[fields(
+            &file,
+            json!({ "hook-event": "stop", "hook-timeout": 40 }),
+        )])
+        .unwrap();
+    assert_eq!(asked["does"], "words");
+    let shown = asked["docs"].to_string();
+    assert!(
+        shown.contains("hook-event") && shown.contains("40"),
+        "{asked}"
+    );
+    assert_eq!(runs(&lab), before);
+    lab.yes(&asked).unwrap();
+
+    assert_eq!((runs(&lab).event, runs(&lab).timeout), (Event::Stop, 40));
+    assert_eq!(lab.seen(&file), Some(Seen::HookWaiting));
+    let now = std::fs::read_to_string(&at.settings).unwrap();
+    assert_eq!(now, was, "the agent keeps what was approved");
+}
+
+#[test]
 fn a_new_one_that_takes_a_name_or_carries_a_secret_is_not_asked() {
     let lab = adding(rules_room());
     let key = format!("ghp_{}", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8");
@@ -811,3 +847,6 @@ fn a_header_too_long_to_be_shown_whole_is_never_asked_about() {
     assert!(asked.is_err(), "{asked:?}");
     assert_eq!(lab.body(&file), was);
 }
+
+#[path = "plugin_agents_waiting_test.rs"]
+mod waiting_tests;

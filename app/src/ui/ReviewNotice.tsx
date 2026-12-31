@@ -1,8 +1,10 @@
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { onTold } from "../api/events";
+import { type CallShown, callWaiting, isCall, takeCall } from "../callSettling";
 import { useDeskActsIfAny } from "../desk";
 import { fill, perCount, t } from "../locales";
+import type { CallAsked, Question } from "../plugins/asking";
 import { DOORS } from "../plugins/served";
 import { saidPlainly } from "../refusal";
 import {
@@ -13,6 +15,9 @@ import {
   reviewsTold,
   settleReview,
 } from "../reviewSettling";
+import CallAsking from "./CallAsking";
+import { UnderTitle } from "./Modal";
+import PluginFrom from "./PluginFrom";
 import ReviewWindow from "./ReviewWindow";
 import { BAR } from "./SaveBars";
 import { useSettled } from "./settled";
@@ -94,6 +99,44 @@ function Opened({
   );
 }
 
+function Called({
+  call,
+  onTaken,
+  onClose,
+}: Readonly<{
+  call: CallShown;
+  onTaken: (() => Promise<void>) | undefined;
+  onClose: () => void;
+}>) {
+  const desk = useDeskActsIfAny();
+  const asked = useMemo<CallAsked & Pick<Question["asked"], "from">>(
+    () => ({
+      kind: "call",
+      plugin: call.by,
+      from: { id: call.plugin, provenance: call.provenance },
+      call,
+    }),
+    [call],
+  );
+  const question: Question = {
+    asked,
+    no: onClose,
+    yes: async () => {
+      await takeCall(call, async () => {
+        await onTaken?.();
+        desk?.papersChanged();
+      });
+      onClose();
+    },
+  };
+  return createPortal(
+    <UnderTitle value={<PluginFrom from={asked.from} />}>
+      <CallAsking asked={asked} question={question} />
+    </UnderTitle>,
+    document.body,
+  );
+}
+
 /** One line however many wait, so nobody fills the screen with them: who proposes, and what or how many. */
 const saidOf = (told: readonly ReviewTold[], inDoc: boolean): string => {
   const [first] = told;
@@ -112,6 +155,7 @@ const saidOf = (told: readonly ReviewTold[], inDoc: boolean): string => {
 export default function ReviewNotice({ doc, folder, style, onSettle, onTaken, onError }: Props) {
   const told = useTold(doc, folder);
   const [open, setOpen] = useState<ReviewShown | null>(null);
+  const [call, setCall] = useState<CallShown | null>(null);
   const [trouble, setTrouble] = useState<string>();
   const [first] = told;
   const inDoc = doc !== undefined;
@@ -119,8 +163,11 @@ export default function ReviewNotice({ doc, folder, style, onSettle, onTaken, on
   const see = (one: ReviewTold) => {
     setTrouble(undefined);
     return Promise.resolve(onSettle?.())
-      .then(() => reviewShown(one.review))
-      .then(setOpen)
+      .then(() =>
+        isCall(one.review)
+          ? callWaiting(one.review).then(setCall)
+          : reviewShown(one.review).then(setOpen),
+      )
       .catch((problem) => (onError ?? setTrouble)(saidPlainly(problem)));
   };
   return (
@@ -150,6 +197,9 @@ export default function ReviewNotice({ doc, folder, style, onSettle, onTaken, on
         <p role="alert" className="mt-2 text-[11.5px] text-urgent">
           {trouble}
         </p>
+      )}
+      {call && (
+        <Called key={call.review} call={call} onTaken={onTaken} onClose={() => setCall(null)} />
       )}
       {open && (
         <Opened key={open.review} shown={open} onTaken={onTaken} onClose={() => setOpen(null)} />

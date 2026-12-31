@@ -19,7 +19,9 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::watching::REVIEWS;
 use ulid::Ulid;
 
-use super::{PROPOSE, Place, fits_a_change, fits_something_new, made, taken_of, whose, within};
+use super::{
+    PROPOSE, Place, calls, fits_a_change, fits_something_new, made, taken_of, whose, within,
+};
 use crate::answers::agent_changes::veiled_text;
 use crate::answers::agents_sync::Line;
 use crate::answers::papers::{made_as, written_by_hand};
@@ -308,7 +310,7 @@ fn may_land(
     }
 }
 
-fn refusal(fault: Fault) -> Refusal {
+pub(super) fn refusal(fault: Fault) -> Refusal {
     let otherwise = match fault.why {
         Refused::Locked => "documentLocked",
         Refused::Missing => "noSuchDoc",
@@ -604,19 +606,28 @@ fn told(
         .cards()
         .map_err(|e| kept_fault(e, "what waits could not be read"))?;
     cards.retain(|one| one.of == of);
-    cards.sort_by(|a, b| b.at.cmp(&a.at).then(a.id.cmp(&b.id)));
-    Ok(cards
-        .into_iter()
-        .map(|one| ReviewTold {
-            review: awaiting::Name::Proposed(one.id).to_string(),
-            by: named_here(here(&one.by.plugin).as_ref(), &one.by),
-            title: veiled_text(&one.title),
-        })
-        .collect())
+    let row = |name: awaiting::Name, by: &Whose, title: &str| ReviewTold {
+        review: name.to_string(),
+        by: named_here(here(&by.plugin).as_ref(), by),
+        title: veiled_text(title),
+    };
+    let words = cards.iter().map(|one| {
+        let name = awaiting::Name::Proposed(one.id);
+        (one.at, one.id, row(name, &one.by, &one.title))
+    });
+    let calls = calls::waiting_at(now, of.as_ref())
+        .map_err(|e| kept_fault(e, "what waits could not be read"))?;
+    let calls = calls.iter().map(|one| {
+        let name = awaiting::Name::Called(one.id);
+        (one.at, one.id, row(name, &one.by, &one.title))
+    });
+    let mut all: Vec<_> = words.chain(calls).collect();
+    all.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    Ok(all.into_iter().map(|(_, _, told)| told).collect())
 }
 
 /// Another may be here by now under the same id, and it proposed nothing.
-fn named_here(record: Option<&Installed>, by: &Whose) -> String {
+pub(super) fn named_here(record: Option<&Installed>, by: &Whose) -> String {
     let same = record.filter(|record| whose(record) == *by);
     same.map_or_else(|| by.plugin.clone(), |record| record.name.clone())
 }
@@ -688,7 +699,12 @@ pub fn review_leave(
 ) -> Answer<()> {
     use tauri::Manager;
     only(&window, "main")?;
-    left(&held(&session), named(&review)?, &print)?;
+    let now = held(&session);
+    match review.parse() {
+        Ok(awaiting::Name::Called(id)) => calls::left(&now, id, &print)?,
+        _ => left(&now, named(&review)?, &print)?,
+    }
+    drop(now);
     live::moved(window.app_handle(), REVIEWS, None);
     Ok(())
 }
