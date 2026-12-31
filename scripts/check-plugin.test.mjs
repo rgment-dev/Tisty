@@ -2565,6 +2565,81 @@ document.body.append(old, well);`;
       assert.deepEqual(await told(), ["ended"]);
     }));
 
+  await t.test("warns of a required permission that only a part uses, and only where it is sure", async () => {
+    const { ended: endedNext, named } = await its("check.mjs");
+    const { partly } = await its("parts.mjs");
+    const opening = { "tasks.list": ["tasks.read"], "tasks.update": ["tasks.change"], "docs.append": ["docs.write", "docs.add"], "store.get": ["store.own"], "ui.copy": ["ui.copy"] };
+    const loads = (script) => `<!doctype html><script type="module" src="./${script}"></script>`;
+    const parts = { "index.html": loads("index.js"), "index.js": 'import"./shared.js";', "view.html": loads("view.js"), "view.js": 'import{call as c}from"./shared.js";c("tasks.update");', "shared.js": "export const call = (name) => name;" };
+    const said = (files, { required = ["ui.commands", "tasks.change"], optional = ["ui.views"], contributes = {}, ...more } = {}) => {
+      const permissions = [...required.map((id) => ({ id, required: true })), ...optional.map((id) => ({ id, required: false }))];
+      const all = { ...parts, ...files };
+      const shows = { ...NONE, commands: [COMMAND], views: [{ id: "open", entry: "view.html" }], ...contributes };
+      const told = { id: "demo-plugin", entries: Object.keys(all).filter((one) => one.endsWith(".html")), permissions, methods: opening, contributes: shows, ...more };
+      return partly(told, new Map(Object.entries(all)), named);
+    };
+    const warning = (id, page = "view.html") => `manifest.json requires ${id}, and only ${page} uses it: with "required": false, who says no loses that part and nothing more`;
+    assert.deepEqual(said({}), [warning("tasks.change")]);
+    assert.equal(endedNext({ failed: [], unchecked: [], warned: said({}) }).code, 0);
+
+    const unsaid = {
+      "every page uses it": { "index.js": 'call("tasks.update");' },
+      "a shared script uses it": { "shared.js": 'export const call = () => ask("tasks.update");' },
+      "another page loads a script later": { "index.js": "import(name);" },
+      "another page names a script it does not load": { "index.js": 'add("later.js");', "later.js": "" },
+      "another page loads what is not there": { "index.js": 'import"./gone.js";' },
+      "a script of no page uses it": { "worker.js": 'call("tasks.update");' },
+    };
+    for (const [why, files] of Object.entries(unsaid)) assert.deepEqual(said(files), [], why);
+    for (const code of ["`tasks.${what}`", "`${area}.update`", "`${area}.${what}`", "`tasks.upd${rest}`", 'area + ".update"', 'area + "." + what', '"tasks.up" + rest', '"tasks.".concat(what)', '["tasks", what].join(".")']) {
+      assert.deepEqual(said({ "index.js": `call(${code});` }), [], `another page puts a name together: ${code}`);
+    }
+    assert.deepEqual(said({}, { required: ["ui.views", "tasks.change"], optional: ["ui.commands"] }), [], "the part is required itself");
+    assert.deepEqual(said({ "view.js": 'call("docs.append");' }, { required: ["docs.write"], optional: ["ui.views", "docs.add"] }), [], "another permission opens the same call");
+    assert.deepEqual(said({ "index.html": "", "view.js": 'call("tasks.update"); import(name);' }), [warning("tasks.change")], "what it loads later takes nothing from what it already uses");
+
+    const behind = { "index.js": 'call("store.get");', "view.js": "" };
+    const quiet = { required: ["store.own"], optional: ["ui.views"], contributes: { commands: [] } };
+    assert.deepEqual(said(behind, quiet), [warning("store.own", "index.html")]);
+    assert.deepEqual(said(behind, { ...quiet, awake: true }), [], "index.html is always open");
+    assert.deepEqual(said(behind, { ...quiet, optional: ["ui.views", "events.hear"] }), [], "index.html hears for the others");
+  });
+
+  await t.test("says nothing of a permission that does more than open its calls", async () => {
+    const { named } = await its("check.mjs");
+    const { partly } = await its("parts.mjs");
+    const methods = { "tasks.list": ["tasks.read"], "files.read": ["files.read"], "mirror.set": ["mirror.out"] };
+    const said = (id, call, { optional = ["ui.views"], ...contributes } = {}) => {
+      const permissions = [{ id, required: true }, ...optional.map((one) => ({ id: one, required: false }))];
+      const told = { id: "demo-plugin", entries: ["index.html", "view.html"], permissions, methods, contributes: { ...NONE, views: [{ id: "open", entry: "view.html" }], ...contributes } };
+      return partly(told, new Map([["index.html", ""], ["view.html", `<script>call("${call}")</script>`]]), named);
+    };
+    assert.equal(said("tasks.read", "tasks.list").length, 1);
+    assert.deepEqual(said("tasks.read", "tasks.list", { commands: [COMMAND] }), [], "a command is told of what is open");
+    assert.deepEqual(said("tasks.read", "tasks.list", { optional: ["ui.views", "events.hear"] }), [], "an event is told only of what it may read");
+    assert.deepEqual(said("files.read", "files.read"), []);
+    assert.deepEqual(said("mirror.out", "mirror.set"), []);
+  });
+
+  await t.test("warns of two required permissions that each only show their own part", async () => {
+    const { named } = await its("check.mjs");
+    const { partly } = await its("parts.mjs");
+    const said = (required, { optional = [], calls = "", ...contributes } = {}) => {
+      const permissions = [...required.map((id) => ({ id, required: true })), ...optional.map((id) => ({ id, required: false }))];
+      const told = { id: "demo-plugin", entries: ["view.html"], permissions, methods: { "docs.listBlocks": ["docs.read"] }, also: { "docs.listBlocks": ["ui.blocks"] }, contributes: { ...NONE, ...contributes } };
+      return partly(told, new Map([["view.html", calls]]), named);
+    };
+    const [warned, ...rest] = said(["ui.views", "ui.trees"]);
+    assert.match(warned, /^manifest\.json requires ui\.views and ui\.trees, and each only shows its own part: with "required": false/);
+    assert.deepEqual(rest, []);
+    assert.deepEqual(said(["ui.views"], { optional: ["ui.trees"] }), []);
+    assert.deepEqual(said(["ui.blocks", "ui.bars"]), []);
+    assert.equal(said(["ui.views", "ui.commands"]).length, 1);
+    for (const kind of ["bars", "trees", "sheets"]) assert.deepEqual(said(["ui.views", "ui.commands"], { [kind]: [{ id: "add", kind: "demo-plugin/one", command: "add" }] }), [], `${kind} run commands`);
+    assert.equal(said(["ui.views", "ui.blocks"]).length, 1);
+    assert.deepEqual(said(["ui.views", "ui.blocks"], { calls: '<script>call("docs.listBlocks")</script>' }), [], "another page needs it for a call");
+  });
+
   await t.test("takes a reminder for a notice, and any other change of a task for none", async () => {
     const { answering: asked } = await its("simulated.mjs");
     const told = { ...FULL, methods: { "tasks.update": ["tasks.change"] }, permissions: ["tasks.change", "notices.show"].map((id) => ({ id })) };

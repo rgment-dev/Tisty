@@ -127,19 +127,20 @@ index 38a9064..2de7e24 100644
  const TAKES = {
    handlers: ["handlers", "api", "core", "words", "sdk"],
 diff --git a/check.mjs b/check.mjs
-index 26eb6b1..c338996 100644
+index 26eb6b1..e60d088 100644
 --- a/check.mjs
 +++ b/check.mjs
-@@ -10,7 +10,7 @@ import { amissIn, sourcesOf, unsaid } from "./deps.mjs";
+@@ -10,7 +10,8 @@ import { amissIn, sourcesOf, unsaid } from "./deps.mjs";
  import { dead, formsIn } from "./forms.mjs";
  import { touched } from "./kit.mjs";
  import { opened } from "./pages.mjs";
 -import { ADDS, added, misnamed, read, real, tooEarly, unfiled } from "./reading.mjs";
++import { partly } from "./parts.mjs";
 +import { ADDS, added, behind, carried, filesIn, misnamed, read, real, startsWhole, tooEarly, unfiled } from "./reading.mjs";
  import { RULES } from "./rules.mjs";
  import { besideKinds, idle, KINDS, leftOut, oneWay, tested, testsIn, thin } from "./testing.mjs";
  
-@@ -88,11 +88,11 @@ export function unmatched(told, calls) {
+@@ -88,11 +89,11 @@ export function unmatched(told, calls) {
      }
    }
    for (const { id } of told.permissions) {
@@ -153,7 +154,7 @@ index 26eb6b1..c338996 100644
      if (Object.hasOwn(SHEETS, id)) {
        const shown = added(told.contributes, "sheets").some((one) => isOwn(told.id, one) === SHEETS[id]);
        if (!shown) spare(`contributes no sheet for a type of ${SHEETS[id] ? "its own" : "another"}: add one to contributes, or take the permission out`);
-@@ -236,6 +236,7 @@ export async function checked(folder, { judge = null, official = false } = {}) {
+@@ -236,6 +237,7 @@ export async function checked(folder, { judge = null, official = false } = {}) {
    const { told, refused } = judge ? await judge(built) : read(built);
    const taken = judge ? "Tisty takes the package" : "it weighs what it may, and its permissions and pages are there";
    if (!step(taken, [...(judge ? [] : misnamed(id, official)), ...(refused ?? [])])) return { failed, unchecked, warned };
@@ -161,14 +162,27 @@ index 26eb6b1..c338996 100644
    if (!judge) {
      unchecked.push(UNREAD);
      console.log(`-- not checked: ${UNREAD}`);
-@@ -257,6 +258,7 @@ export async function checked(folder, { judge = null, official = false } = {}) {
-     .filter((path) => /\.(?:m?js|html)$/.test(path))
-     .map((path) => readFileSync(join(built, path), "utf8"));
-   const calls = named(codes, told.methods);
+@@ -253,12 +255,15 @@ export async function checked(folder, { judge = null, official = false } = {}) {
+   const pages = Object.keys(told.headers).filter((path) => path.endsWith(".html"));
+   warned.push(...dead(formsIn(folder, built, pages, maps)));
+ 
+-  const codes = Object.keys(told.headers)
+-    .filter((path) => /\.(?:m?js|html)$/.test(path))
+-    .map((path) => readFileSync(join(built, path), "utf8"));
+-  const calls = named(codes, told.methods);
++  const files = new Map(
++    Object.keys(told.headers)
++      .filter((path) => /\.(?:m?js|html)$/.test(path))
++      .map((path) => [path, readFileSync(join(built, path), "utf8")]),
++  );
++  const calls = named([...files.values()], told.methods);
 +  step("it asks for the API that has what it calls", behind({ api: manifest.api }, calls));
    step("it asks for what it uses, and uses what it asks for", unmatched(told, calls));
-   warned.push(...leaving(told, calls));
+-  warned.push(...leaving(told, calls));
++  warned.push(...leaving(told, calls), ...partly({ ...told, awake: manifest.awake === true }, files, named));
    console.log("     A method whose name is put together while it runs is not seen here. This checks quality; what protects a person is Tisty, which refuses every call without its permission.");
+ 
+   warned.push(...besideKinds(folder));
 diff --git a/draft.ts b/draft.ts
 new file mode 100644
 index 0000000..b5b2c09
@@ -774,6 +788,122 @@ index f8daf17..2709d70 100644
  :where(.trouble) {
    color: var(--tisty-urgent, currentColor);
  }
+diff --git a/parts.mjs b/parts.mjs
+new file mode 100644
+index 0000000..c586992
+--- /dev/null
++++ b/parts.mjs
+@@ -0,0 +1,65 @@
++import { reached } from "./reach.mjs";
++import { ADDS, added } from "./reading.mjs";
++
++const isEmpty = (contributes, ...kinds) => kinds.every((kind) => added(contributes, kind).length === 0);
++const sheetsOf = (isOwn) => (one, id) => one.kind.startsWith(`${id}/`) === isOwn;
++
++// What only shows a part of the plugin, and the pages it has Tisty open. A menu, a tree and a sheet run commands, so ui.commands is apart.
++const SHOWN = {
++  ...Object.fromEntries(["ui.views", "ui.trees", "ui.cards", "ui.blocks", "ui.capture"].map((id) => [id, { kind: ADDS[id], is: () => true }])),
++  "ui.sheets": { kind: "sheets", is: sheetsOf(true) },
++  "ui.sheets-others": { kind: "sheets", is: sheetsOf(false) },
++  "ui.commands": { kind: "commands", is: () => true },
++};
++const isPart = (id, contributes) => Object.hasOwn(SHOWN, id) && (id !== "ui.commands" || isEmpty(contributes, "bars", "trees", "sheets"));
++
++const MAIN = "index.html";
++const RUN_IN_MAIN = ["ui.commands", "ui.capture", "ui.trees"];
++// What has index.html work for the rest of the plugin, with nobody asking for a command.
++const BEHIND = ["ui.trees", "share.provider", "events.hear", "files.hear", "clock.own"];
++
++const isOpenedBy = (id, { id: plugin, contributes }, entry) =>
++  (entry === MAIN && RUN_IN_MAIN.includes(id)) ||
++  added(contributes, SHOWN[id].kind).some((one) => SHOWN[id].is(one, plugin) && [one.entry, one.page, one.window, one.picture].includes(entry));
++
++// Those that do nothing but open their calls. Any other also has Tisty tell, show or send something with no call, which nobody sees here.
++const ONLY_CALLS = ["tasks.write", "tasks.change", "tasks.close", "docs.write", "docs.add", "docs.organize", "blocks.write", "files.add", "store.own", "network.fetch", "ui.copy", "ui.save"];
++// What is read also goes with a command, an option or an event, so it counts only in a plugin with none of them.
++const READS = ["tasks.read", "docs.read"];
++const TOLD_WITH = ["commands", "bars", "blocks", "cards", "sheets", "trees"];
++
++const isOnlyCalled = (id, contributes, asked) =>
++  id === "docs.write"
++    ? isEmpty(contributes, "sheets")
++    : ONLY_CALLS.includes(id) || (READS.includes(id) && isEmpty(contributes, ...TOLD_WITH) && !asked.has("events.hear") && !asked.has("links.read"));
++
++/// What a person could say no to and lose only a part, and the manifest requires. It says nothing where it is not sure,
++/// nor of what a part that is required itself cannot do without.
++export function partly(told, files, named) {
++  const { permissions, contributes, methods, also, may } = told;
++  const asked = new Set(permissions.map((one) => one.id));
++  const required = permissions.filter((one) => one.required === true).map((one) => one.id);
++  const once = required.filter((id) => permissions.filter((one) => one.id === id).length === 1);
++  const { pages, strays } = reached(files, told.entries, methods);
++  const callsOf = (codes) => [...named(codes, methods)];
++  const loose = callsOf(strays);
++  const uses = pages.map((one) => ({ ...one, calls: callsOf(one.codes) }));
++
++  const mayOpen = (id) => (name) => [methods, also, may].some((all) => all?.[name]?.includes(id)) || (READS.includes(id) && ["ui.copy", "ui.open"].includes(name));
++  const opens = (id) => (name) => also?.[name]?.includes(id) || (methods[name].includes(id) && !methods[name].some((one) => one !== id && asked.has(one)));
++  const isUnusedBut = (id, isThere) => !loose.some(mayOpen(id)) && uses.every((one) => isThere(one) || (one.whole && !one.calls.some(mayOpen(id))));
++
++  const parts = once.filter((id) => isPart(id, contributes) && isUnusedBut(id, ({ entry }) => isOpenedBy(id, told, entry)));
++  const warned = [];
++  if (parts.length > 1) {
++    warned.push(`manifest.json requires ${parts.join(" and ")}, and each only shows its own part: with "required": false on what the plugin can do without, who says no loses that part and nothing more`);
++  }
++  if (pages.length < 2) return warned;
++  const isNeeded = (entry) => (entry === MAIN && (told.awake || BEHIND.some((id) => asked.has(id)))) || required.some((id) => Object.hasOwn(SHOWN, id) && isOpenedBy(id, told, entry));
++  for (const id of once.filter((one) => isOnlyCalled(one, contributes, asked))) {
++    const [one, ...others] = uses.filter(({ calls }) => calls.some(mayOpen(id)));
++    if (!one || others.length > 0 || isNeeded(one.entry) || !one.calls.some(opens(id)) || !isUnusedBut(id, (page) => page === one)) continue;
++    warned.push(`manifest.json requires ${id}, and only ${one.entry} uses it: with "required": false, who says no loses that part and nothing more`);
++  }
++  return warned;
++}
+diff --git a/reach.mjs b/reach.mjs
+new file mode 100644
+index 0000000..94734c9
+--- /dev/null
++++ b/reach.mjs
+@@ -0,0 +1,39 @@
++import { posix } from "node:path";
++
++const SCRIPT = /<script\b[^>]*?\ssrc\s*=\s*["']?([^"'\s>]+)/gi;
++const IMPORT = /(?<![.\w$"'`])(?:import|export)\s*(?:[\w$*{},\s]*?\bfrom\s*)?(["'])([^"'\n]+)\1/g;
++const LATER = /(?<![.\w$])import\s*\(|\bimportScripts\b|\bnew\s+(?:Shared)?Worker\b/;
++// How a name is put together: from its beginning, from its end, or from words with a dot between.
++const BEGUN = /(["'`])([a-z]+)\.[A-Za-z.]*(?:\1\s*(?:\+|\.concat\b)|\$\{)/g;
++const ENDED = /(?:\}|\+\s*["'`])\.([A-Za-z]+)["'`]/g;
++const BETWEEN = /\}\.\$\{|\+\s*(["'`])\.\1\s*\+|\.join\(\s*(["'`])\.\2/;
++
++const isScript = (name) => /\.m?js$/.test(name);
++const asks = (name, text) => [...(isScript(name) ? [] : [...text.matchAll(SCRIPT)].map((one) => one[1])), ...[...text.matchAll(IMPORT)].map((one) => one[2])];
++const placed = (from, asked) => (/^\.{0,2}\//.test(asked) || !isScript(from) ? posix.normalize(posix.join(asked.startsWith("/") ? "" : posix.dirname(from), asked)).replace(/^\//, "") : null);
++
++/// What each page of the package loads, shared scripts included, and whether that is all of it: a script it loads later, or a method whose name it puts together, may be anything.
++export function reached(files, entries, methods) {
++  const families = new Set(Object.keys(methods).map((one) => one.split(".")[0]));
++  const ends = new Set(Object.keys(methods).map((one) => one.split(".").pop()));
++  const isJoined = (code) => BETWEEN.test(code) || [...code.matchAll(BEGUN)].some((one) => families.has(one[2])) || [...code.matchAll(ENDED)].some((one) => ends.has(one[1]));
++  const pages = entries.map((entry) => {
++    const [names, left] = [new Set(), [entry]];
++    let whole = true;
++    while (left.length > 0) {
++      const name = left.pop();
++      if (names.has(name)) continue;
++      if (!files.has(name)) whole = false;
++      else {
++        names.add(name);
++        left.push(...asks(name, files.get(name)).map((one) => placed(name, one)));
++      }
++    }
++    const codes = [...names].map((name) => files.get(name));
++    const beside = [...files.keys()].filter((name) => isScript(name) && !names.has(name)).map((name) => posix.basename(name));
++    const isOpen = (code) => LATER.test(code) || beside.some((one) => code.includes(one)) || isJoined(code);
++    return { entry, names, codes, whole: whole && !codes.some(isOpen) };
++  });
++  const strays = [...files].filter(([name]) => !pages.some((one) => one.names.has(name))).map(([, code]) => code);
++  return { pages, strays };
++}
 diff --git a/reading.mjs b/reading.mjs
 index 4c75fde..ec78b3a 100644
 --- a/reading.mjs
