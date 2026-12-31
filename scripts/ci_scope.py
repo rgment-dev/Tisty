@@ -111,7 +111,7 @@ RUST_ISOLATED_CRATES = (
 # Where the calls of the plugin contract, their types and their doors are written: the guide holds its reference to them.
 CONTRACT_SOURCES = tuple(
     f"crates/tisty-plugin/src/{name}"
-    for name in ("api.rs", "bridge.rs", "calls.rs", "calls/", "going.rs", "going/", "permission.rs", "tables.rs", "tables/", "trees.rs")
+    for name in ("api.rs", "bridge.rs", "calls.rs", "calls/", "family.rs", "family/", "going.rs", "going/", "permission.rs", "tables.rs", "tables/", "trees.rs")
 )
 
 # What the plugin template is made of, and what checks it as an author would.

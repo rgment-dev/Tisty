@@ -104,6 +104,7 @@ class ClassifyTest(unittest.TestCase):
             ("crates/tisty-plugin/src/calls/history/told.rs", True),
             ("crates/tisty-plugin/src/calls.rs", True),
             ("crates/tisty-plugin/src/going/next.rs", True),
+            ("crates/tisty-plugin/src/family/making.rs", True),
             ("crates/tisty-plugin/src/calls/contract_test.rs", False),
             ("crates/tisty-plugin/src/install.rs", False),
         ):
