@@ -205,6 +205,16 @@ fn a_folder_to_bring_from_keeps_the_endings_the_person_was_told_and_asks_again_f
 }
 
 #[test]
+fn the_endings_of_files_to_pick_stay_as_the_plugin_wrote_them() {
+    let lab = Lab::new();
+    let who = holding(&["files.read"]);
+    let args = json!({ "kind": "files", "uses": ["read"], "endings": [".JPG", "jpg", "*"] });
+    let (sheet, shown) = lab.ask(&who, args).unwrap();
+    assert_eq!(sheet.endings, ["JPG", "jpg", "*"]);
+    assert_eq!(shown.endings, [""; 0]);
+}
+
+#[test]
 fn the_same_name_with_another_folder_is_asked_about_and_gives_nothing_by_itself() {
     let mut lab = Lab::new();
     let old = lab.folder("notes");

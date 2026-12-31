@@ -457,10 +457,17 @@ fn sheet(
     }
     may(record, &uses, asked.kind, once)?;
     let said = asked.endings.0.into_iter().flatten().collect::<Vec<_>>();
-    let endings = endings(said.iter().map(|one| one.as_str())).ok_or(Refused::Invalid)?;
-    let told = match brings(asked.kind, &uses) {
-        true => endings.clone(),
-        false => Vec::new(),
+    let said = said.iter().map(|one| one.as_str());
+    // Elsewhere they only filter what the picker shows, which on Linux tells capitals apart.
+    let (endings, told) = match brings(asked.kind, &uses) {
+        true => {
+            let told = endings(said).ok_or(Refused::Invalid)?;
+            (told.clone(), told)
+        }
+        false => {
+            let bare = said.map(|one| one.trim_start_matches('.').to_owned());
+            (bare.collect(), Vec::new())
+        }
     };
     let distros = asked.distros.0.unwrap_or(false);
     if distros && !holds(record, WSL) {
