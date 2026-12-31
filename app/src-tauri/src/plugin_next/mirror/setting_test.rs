@@ -1,5 +1,6 @@
 use serde_json::{Value, json};
 use tisty_core::Op;
+use tisty_core::api::syncing::mirror::Asking;
 use tisty_core::plugin_data::{MOST_A_DAY, day_of};
 
 use super::super::here::tests::{EVERY, Room, holding, holding_in};
@@ -114,6 +115,43 @@ fn the_person_is_told_that_its_plugin_turns_the_files_and_asked_anew_once_it_doe
     args["mirrors"][0]["to"][0]["path"] = json!("{title}.log");
     let shown = desk.shows(&record, args);
     assert!(shown.mirrors[0].shaped && shown.mirrors[0].was.is_some());
+}
+
+#[test]
+fn a_mirror_that_changes_is_asked_about_as_its_plugin_says_unless_the_person_wants_more() {
+    let mut desk = Desk::new(&["out"]);
+    let record = holding(EVERY);
+    let docs = [desk.room.doc("Trip"), desk.room.doc("Diet")];
+    let sets = |desk: &mut Desk, docs: &[&str]| {
+        desk.shows(&record, of(docs, "out"));
+        desk.agrees(&record).unwrap();
+        desk.setting = Setting::default();
+    };
+    sets(&mut desk, &[&docs[0]]);
+    let looked = Looked::of(&desk.room.session);
+    let name = mirror_of(&whose(&record), "notes");
+    let hand = tisty_core::model::Hand::Plugin(whose(&record).plugin);
+    let says = |asking| {
+        let machine = looked.machine().unwrap();
+        Book::change(&looked.home(), machine, |book| {
+            let (state, _) = desk.room.now();
+            let print = state.mirrors().next().unwrap().print();
+            let mut grant = book.granted(&name, &print).unwrap().clone();
+            grant.asking = Some(asking);
+            grant.hands.insert(hand.clone());
+            book.grant(&name, Some(grant));
+        })
+        .unwrap();
+    };
+    let grant = |desk: &Desk| {
+        let (state, _) = desk.room.now();
+        let print = state.mirrors().next().unwrap().print();
+        desk.book().granted(&name, &print).unwrap().clone()
+    };
+    says(Asking::Each);
+    sets(&mut desk, &[&docs[0], &docs[1]]);
+    let left = grant(&desk);
+    assert_eq!((left.asking, left.hands.len()), (Some(Asking::Each), 0));
 }
 
 #[test]

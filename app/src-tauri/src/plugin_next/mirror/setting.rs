@@ -481,8 +481,12 @@ fn granted(
         let Some(print) = prints.get(name) else {
             continue;
         };
-        // One said yes to already keeps whose words the person let out with it.
+        // One said yes to already keeps what the person loosened in it.
         let had = book.granted(name, print).cloned();
+        let asking = match &had {
+            Some(one) => one.asking,
+            None => book.stricter(name, union),
+        };
         let to = union.to.iter().map(|one| &one.place);
         let grant = Grant {
             said: print.clone(),
@@ -491,6 +495,7 @@ fn granted(
                 .filter_map(|place| Some((place.clone(), roots.get(place)?.clone())))
                 .collect(),
             lands: *lands,
+            asking,
         };
         book.grant(name, Some(grant));
     }

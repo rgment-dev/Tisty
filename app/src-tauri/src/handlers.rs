@@ -288,6 +288,10 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::mirror::removing::plugin_mirror_remove,
         #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::mirror::leeway::plugin_mirror_asks,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::mirror::leeway::plugin_mirror_lets,
+        #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::mirror::setting::plugin_mirrored_yes,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::mirror::undoing::plugin_undone_yes,

@@ -22,6 +22,7 @@ use tisty_plugin::watching::MIRROR;
 use super::clashes;
 use super::here::{Ground, named};
 use super::keys;
+use super::leeway::{self, Leeway};
 use super::list::{Looked, Stands, says, stands, stands_there, weight};
 use super::pausing::{self, Who};
 use super::setting::{ShownOf, of, way};
@@ -55,6 +56,8 @@ pub struct KeptMirror {
     pub paused: Vec<By>,
     /// What stands still of it apart.
     pub parts: Vec<KeptPart>,
+    /// How much it asks, once the person said yes to it on this computer.
+    pub leeway: Option<Leeway>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -174,6 +177,10 @@ pub(super) fn kept(
             let_go: laid.let_go.get(&name).copied().unwrap_or_default(),
             paused,
             parts,
+            leeway: union.and_then(|union| {
+                let grant = book.granted(&name, &set.print())?;
+                Some(leeway::of(&by, set.key, union, grant))
+            }),
         }
     })
     .collect()
