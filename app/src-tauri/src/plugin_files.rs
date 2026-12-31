@@ -751,19 +751,20 @@ fn kept_in<'a>(asked: &Asked<'a>, session: &'a Mutex<crate::Session>) -> attache
     }
 }
 
-/// Hands `then` which kept files that plugin sees, or brought: the only ones it may be told are there already.
-pub fn with_lent<T>(
+/// What a window of Tisty's made for a plugin, kept as what the plugin brings itself.
+pub fn kept_from_window(
     session: &Mutex<crate::Session>,
     record: &Installed,
-    then: impl FnOnce(&dyn Fn(&str) -> bool) -> T,
-) -> T {
-    let kept = attached::Kept {
+    name: &str,
+    bytes: &[u8],
+) -> tisty_core::Result<tisty_core::api::documents::attach::Brought> {
+    let seen = attached::Kept {
         session,
         record,
         stopped: &|| false,
         within: LISTS_WITHIN,
     };
-    then(&kept.lent())
+    adding::bring_in(&seen, name, bytes)
 }
 
 pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {

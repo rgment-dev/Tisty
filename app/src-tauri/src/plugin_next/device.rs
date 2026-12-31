@@ -4,7 +4,6 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::{Value, json};
 use tauri::Manager;
-use tisty_core::api::documents::attach::{self, Via};
 use tisty_plugin::calls::device::{DeviceRecord, LONGEST_SECONDS, Recorded};
 use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::calls::{Fault, Refused, json as said, read};
@@ -12,13 +11,12 @@ use tisty_plugin::record::Installed;
 
 use super::Asked;
 use crate::answers::attaching::Keeping;
-use crate::plugin_files::with_lent;
+use crate::plugin_files::kept_from_window;
 use crate::plugins::calls::device::programs;
 use crate::plugins::kept::found::caught_up;
-use crate::plugins::kept::synced::whose;
 use crate::plugins::running::listing::name_of;
 use crate::recording::{self, Ended, Keeps, Kind, Taken};
-use crate::{Answer, Session, held};
+use crate::{Answer, Session};
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     match asked.door.name {
@@ -108,23 +106,12 @@ fn kept(
     (name, what): (&str, &Taken),
 ) -> Answer<String> {
     let _alone = turn.lock().unwrap_or_else(PoisonError::into_inner);
-    let (state, root) = {
-        let now = held(session);
-        (now.state.clone(), now.paths.data().to_path_buf())
-    };
+    // What it may be told of has changed, perhaps, while the person was recording.
+    crate::session::caught_up(session)?;
     let called = format!("{name}.{}", what.form.ending());
-    let brought = with_lent(session, record, |lent| {
-        attach::bring(&what.bytes, &called, &root, &state, lent)
-    })?;
-    if brought.new {
-        let via = match whose(record).loose {
-            true => Via::LoosePlugin,
-            false => Via::Plugin,
-        };
-        let told = brought.kept.told(via);
-        held(session).as_plugin(&record.id, |now| now.commit(told))?;
-    }
-    Ok(brought.kept.at)
+    Ok(kept_from_window(session, record, &called, &what.bytes)?
+        .kept
+        .at)
 }
 
 #[cfg(test)]

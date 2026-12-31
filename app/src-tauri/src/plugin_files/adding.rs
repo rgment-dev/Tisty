@@ -129,12 +129,18 @@ fn may_be_brought(at: &Path, name: &str) -> Result<(), Fault> {
 }
 
 fn kept(seen: &Kept<'_>, name: &str, bytes: &[u8]) -> Result<Brought, Fault> {
+    bring_in(seen, name, bytes).map_err(unkept)
+}
+
+/// Keeps what a plugin brings and writes down whose it is. One not written down is set aside, so trying again
+/// leaves no second copy of it.
+pub(super) fn bring_in(seen: &Kept<'_>, name: &str, bytes: &[u8]) -> tisty_core::Result<Brought> {
     let (state, root) = {
         let now = held(seen.session);
         (now.state.clone(), now.paths.data().to_path_buf())
     };
     let lent = seen.lent();
-    let brought = attach::bring(bytes, name, &root, &state, &lent).map_err(unkept)?;
+    let brought = attach::bring(bytes, name, &root, &state, &lent)?;
     let told = brought.kept.told(match whose(seen.record).loose {
         true => Via::LoosePlugin,
         false => Via::Plugin,
@@ -150,7 +156,7 @@ fn kept(seen: &Kept<'_>, name: &str, bytes: &[u8]) -> Result<Brought, Fault> {
             let now = jiff::Timestamp::now().as_second();
             let _ = attach::set_aside(&root, &brought.kept.at, now);
         }
-        unkept(why)
+        why
     })?;
     Ok(brought)
 }

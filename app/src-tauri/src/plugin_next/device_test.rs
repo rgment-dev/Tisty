@@ -1,8 +1,12 @@
 use tisty_core::Paths;
+use tisty_core::api::documents::attach::{self, Via};
 use tisty_plugin::calls::Refused;
+use tisty_plugin::trust::Provenance;
 
 use super::*;
+use crate::held;
 use crate::housed::Housed;
+use crate::plugins::kept::synced::whose;
 use crate::recording::Form;
 
 const WHO: &str = "voice-notes";
@@ -122,4 +126,56 @@ fn one_equal_to_a_file_the_plugin_does_not_see_gets_a_copy_of_its_own() {
     assert_ne!(mine, theirs.at);
     assert_eq!(record(), mine);
     assert_eq!(held(&session).state.kept.len(), 2);
+}
+
+#[test]
+fn one_recorded_for_a_plugin_installed_by_hand_is_marked_as_brought_by_one() {
+    let session = room();
+    let mut who = recorder();
+    who.provenance = Provenance::Loose;
+    let at = kept(&session, &Mutex::default(), &who, ("recording", &sound())).unwrap();
+
+    assert_eq!(held(&session).state.brought.get(&at), Some(&whose(&who)));
+}
+
+#[test]
+fn one_that_could_not_be_written_down_leaves_no_second_copy_when_tried_again() {
+    let session = room();
+    let record = || {
+        let said = ("recording", &sound());
+        kept(&session, &Mutex::default(), &recorder(), said)
+    };
+    let first = kept(
+        &session,
+        &Mutex::default(),
+        &recorder(),
+        (
+            "seed",
+            &Taken {
+                bytes: b"\0\0\0\x1cftypM4A others".to_vec(),
+                form: Form::Mp4,
+            },
+        ),
+    )
+    .unwrap();
+    let (store, data) = {
+        let now = held(&session);
+        (now.paths.store(), now.paths.data().to_path_buf())
+    };
+    let mut all = std::fs::read_dir(&store).unwrap().flatten();
+    let mine = all.find(|one| one.path().is_dir()).unwrap();
+    let theirs = std::fs::OpenOptions::new()
+        .write(true)
+        .open(mine.path().join(".lock"))
+        .unwrap();
+    theirs.lock().unwrap();
+    assert!(record().is_err());
+    theirs.unlock().unwrap();
+
+    let at = record().unwrap();
+
+    let here: Vec<_> = std::fs::read_dir(data.join("attachments"))
+        .unwrap()
+        .collect();
+    assert_eq!(here.len(), 2, "{first} and {at}: {here:?}");
 }
