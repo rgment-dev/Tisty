@@ -196,8 +196,8 @@ index 0000000..b5b2c09
 +export const saveDraft = (draft: Draft): Promise<Settled | null> =>
 +  draft.settle((name) => call("drafts.save", { draft: name }));
 +
-+const placeOf = ({ of, block, kind, note }: DraftFor): string =>
-+  JSON.stringify([kind, note ?? false, block, Object.entries(of ?? {}).sort()]);
++const placeOf = ({ of, block, kind, doc, note }: DraftFor): string =>
++  JSON.stringify([kind, doc, note ?? false, block, Object.entries(of ?? {}).sort()]);
 +
 +function goneAlready(error: unknown): Pick<Settled, "answer"> {
 +  if (error instanceof Refused && error.why === "missing") return { answer: "done" };

@@ -135,9 +135,8 @@ export interface DocAbove {
 /** What became of a document the person may have to be shown before it is written. */
 export interface DocAgreed {
   /**
-   * Done when it was written, asked or not, waiting when it is left for the person to decide later,
-   * and declined when
-they said no.
+   * Done when it was written, asked or not, waiting when it is left for the person, and declined
+   * when they said no.
    */
   readonly answer: Outcome;
   /** The entry that was written, or null when the call names none by an id that lasts. */

@@ -398,8 +398,7 @@ pub struct DocWritten {
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct DocAgreed {
-    /// Done when it was written, asked or not, waiting when it is left for the person to decide later, and declined when
-    /// they said no.
+    /// Done when it was written, asked or not, waiting when it is left for the person, and declined when they said no.
     #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
     pub answer: crate::calls::things::Outcome,
     /// The id of the document. Empty when none was made.
