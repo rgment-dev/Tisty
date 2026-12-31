@@ -1,24 +1,13 @@
 use serde_json::{Value, json};
 use tisty_core::Paths;
-use tisty_core::api::syncing::agents;
 
-use super::super::reachable_or;
-use super::{in_sight, laid_out};
+use super::{destination, in_sight, laid_out};
 use crate::mcp::asked::text;
 use crate::mcp::jsonrpc::told;
 use crate::mcp::mistaken::no_document_called;
-use crate::mcp::{Refused, doc_named, note_files, opened};
+use crate::mcp::{Refused, doc_named, opened};
 
 pub(in crate::mcp) fn export_doc(paths: &Paths, args: &Value) -> Result<Value, Refused> {
-    if let Some(task) = text(args, "task") {
-        if text(args, "doc").is_some() {
-            return Err(Refused::Tool(
-                "exporting takes a `doc` or a `task`, not both: one folder is written for one of them."
-                    .into(),
-            ));
-        }
-        return note_files::export_task(paths, args, &task);
-    }
     let Some(which) = text(args, "doc") else {
         return Err(Refused::Tool(
             "exporting needs the `doc` to take out, or a `task` to take out its page and the files on its notes."
@@ -67,24 +56,4 @@ pub(in crate::mcp) fn export_doc(paths: &Paths, args: &Value) -> Result<Value, R
             "pages": pages,
         }),
     ))
-}
-
-pub(in crate::mcp) fn destination(
-    paths: &Paths,
-    said: &str,
-) -> Result<std::path::PathBuf, Refused> {
-    let asked = std::path::Path::new(said);
-    let into = reachable_or(paths, said, asked, "leave files")?;
-    if !into.is_dir() {
-        return Err(Refused::Tool(format!(
-            "{said:?} is not a folder. Name one that exists, and the files are left inside it."
-        )));
-    }
-    if agents::inside_an_assistant(&into) {
-        return Err(Refused::Tool(format!(
-            "{said:?} is inside an assistant's own folder, which only the Agents folder writes. \
-             Name a folder outside it."
-        )));
-    }
-    Ok(into)
 }

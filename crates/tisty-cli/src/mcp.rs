@@ -28,8 +28,8 @@ mod tasks;
 use tasks::left_undone::unticked;
 use tasks::{
     chores, days, dropped, layered_reading, layered_writes, leading, left_open, mending, moving,
-    note_files, owning, records, reference_items, reference_reading, saying, step_order,
-    task_notes, task_reading, task_state, task_trail, tending,
+    owning, records, reference_items, reference_reading, saying, step_order, task_notes,
+    task_reading, task_state, task_trail, tending,
 };
 
 pub(crate) use kept::own_task::ONE_OWNER;
