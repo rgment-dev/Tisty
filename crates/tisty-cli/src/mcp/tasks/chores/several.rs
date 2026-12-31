@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use tisty_core::Paths;
 
-use super::proposed::proposed;
+use super::proposed::{IdeaTaken, proposed};
 use super::said_done::SAID_DONE_WAY_OUT;
 use crate::mcp::asked::{Takes, only_what_it_takes, short_and_plain, text};
 use crate::mcp::jsonrpc::told;
@@ -14,6 +14,7 @@ pub(in crate::mcp) fn propose(
     paths: &Paths,
     taken: Option<&Takes>,
     args: &Value,
+    idea_taken: IdeaTaken,
 ) -> Result<Value, Refused> {
     let Some(many) = args.get("tasks") else {
         if text(args, "title").is_none() {
@@ -21,7 +22,7 @@ pub(in crate::mcp) fn propose(
                 "send a `title` for one task, or `tasks` for several.".into(),
             ));
         }
-        return proposed(paths, taken, args);
+        return proposed(paths, taken, args, idea_taken);
     };
     let Some(many) = many.as_array() else {
         return Err(Refused::Tool(
@@ -59,7 +60,7 @@ pub(in crate::mcp) fn propose(
     let mut done: Vec<Value> = Vec::with_capacity(many.len());
     let (mut written, mut already, mut turned) = (0, 0, 0);
     for one in many {
-        match one_of_many(paths, taken, one) {
+        match one_of_many(paths, taken, one, idea_taken) {
             Ok(said) => {
                 let mut kept = said
                     .get("structuredContent")
@@ -197,6 +198,7 @@ pub(in crate::mcp) fn one_of_many(
     paths: &Paths,
     taken: Option<&Takes>,
     one: &Value,
+    idea_taken: IdeaTaken,
 ) -> Result<Value, Refused> {
     only_what_it_takes("task_create", taken, one)?;
     short_and_plain(one)?;
@@ -205,5 +207,5 @@ pub(in crate::mcp) fn one_of_many(
             "a task inside `tasks` cannot carry `tasks` of its own.".into(),
         ));
     }
-    proposed(paths, taken, one)
+    proposed(paths, taken, one, idea_taken)
 }
