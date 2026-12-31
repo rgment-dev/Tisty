@@ -126,6 +126,70 @@ fn a_list_that_takes_long_hands_back_what_it_has_and_goes_on_from_there() {
     assert_eq!(told, ["1.md", "2.md", "3.md"]);
 }
 
+#[test]
+fn where_a_list_stops_says_nothing_of_what_is_shut() {
+    let lab = Lab::new();
+    for one in [
+        ".ssh/known_hosts",
+        "a.md",
+        "id_rsa",
+        "m/id_rsa",
+        "m/n.md",
+        "tisty/x",
+        "z.md",
+    ] {
+        lab.put(one, "x");
+    }
+    let (mut told, mut stops) = (Vec::new(), Vec::new());
+    let mut after = Vec::new();
+    lab.here(|here| {
+        loop {
+            let mut walk = Walk {
+                here,
+                place: "notes",
+                endings: None,
+                deep: true,
+                after: std::mem::take(&mut after),
+                unasked: &|_| None,
+                until: Instant::now(),
+                stopped: &|| false,
+                found: Vec::new(),
+                looked: 0,
+                last: Vec::new(),
+            };
+            let more = walk.through(&lab.place.real, &mut Vec::new());
+            told.extend(walk.found.into_iter().map(|one| one.name));
+            if !more || stops.len() > 20 {
+                break;
+            }
+            stops.push(walk.last.join("/"));
+            after = walk.last;
+        }
+    });
+    assert_eq!(told, ["a.md", "n.md", "z.md"]);
+    assert_eq!(stops, ["a.md", "m", "m/n.md"]);
+}
+
+#[test]
+fn a_file_is_there_only_under_its_own_name() {
+    let lab = Lab::new();
+    lab.put(".ssh/known_hosts", "x");
+    lab.put("note~1.md", "x");
+    assert_eq!(lab.take("note~1.md").unwrap(), b"x");
+    for other in [
+        "SSH~1/known_hosts",
+        "SSH~1/nothing",
+        ".ssh./known_hosts",
+        "NOTE~9.md",
+    ] {
+        assert_eq!(lab.take(other).err(), Some(Refused::Missing), "{other}");
+    }
+    lab.put("keys~1.kdbx", "x");
+    for shut in ["keys~1.kdbx", "keys~2.kdbx"] {
+        assert_eq!(lab.take(shut).err(), Some(Refused::Unfit), "{shut}");
+    }
+}
+
 fn every() -> Wanted {
     Wanted {
         endings: None,
@@ -364,10 +428,17 @@ fn variables_and_private_keys_in_a_folder_come_covered_or_do_not_come() {
     ];
     for (name, says) in &hidden {
         lab.put(name, says);
-        let bytes = lab.take(name).unwrap();
+        let shut = *name != "deploy.txt";
+        assert_eq!(
+            lab.take(name).err(),
+            shut.then_some(Refused::Unfit),
+            "{name}"
+        );
+        // A copy of it kept in Tisty is covered all the same.
+        let bytes = says.as_bytes();
         let leaf = name.rsplit('/').next().unwrap();
         for form in forms {
-            let Ok(got) = given(leaf, &bytes, form, None, "p1", &seals) else {
+            let Ok(got) = given(leaf, bytes, form, None, "p1", &seals) else {
                 continue;
             };
             let words = match got.content {
@@ -383,10 +454,18 @@ fn variables_and_private_keys_in_a_folder_come_covered_or_do_not_come() {
             }
         }
     }
-    // A certificate is told to everybody, so it is read as it is.
-    lab.put("site.pem", pem("CERTIFICATE"));
-    let bytes = lab.take("site.pem").unwrap();
-    assert_eq!(text("site.pem", &bytes, None).unwrap().veiled, 0);
+    // A certificate is told to everybody, so it is read as it is, unless its name may be that of a key.
+    for name in ["site.crt", "site.pem"] {
+        lab.put(name, pem("CERTIFICATE"));
+        assert_eq!(
+            text(name, pem("CERTIFICATE").as_bytes(), None)
+                .unwrap()
+                .veiled,
+            0
+        );
+    }
+    assert!(lab.take("site.crt").is_ok());
+    assert_eq!(lab.take("site.pem").err(), Some(Refused::Unfit));
 }
 
 fn shaped_as(name: &str, says: &[u8], form: FileForm) -> Result<Given, Refused> {
@@ -473,20 +552,18 @@ fn a_preview_is_made_anew_and_only_of_a_picture() {
         panic!("another form");
     };
     assert_eq!((width, height, media.as_str()), (640, 160, "image/jpeg"));
-    let vector = shaped_as("a.svg", b"<svg/>", FileForm::Preview).unwrap();
+    let avif = shaped_as("a.avif", b"any", FileForm::Preview).unwrap();
     assert!(matches!(
-        vector.content,
+        avif.content,
         FileContent::Preview { width: 0, .. }
     ));
-    let used = r##"<use href="#a"/>"##.repeat(400);
-    let grows = format!(r##"<svg><g id="b">{used}</g><g id="a"><path/></g>"##)
-        + &r##"<use href="#b"/>"##.repeat(400)
-        + "</svg>";
-    assert_eq!(
-        shaped_as("a.svg", grows.as_bytes(), FileForm::Preview).err(),
-        Some(Refused::TooBig)
-    );
-    for (name, says) in [("a.md", b"hello".as_slice()), ("a.heic", b"no picture")] {
+    let vector = shaped_as("a.svg", b"<svg/>", FileForm::Text).unwrap();
+    assert!(matches!(vector.content, FileContent::Text { .. }));
+    for (name, says) in [
+        ("a.md", b"hello".as_slice()),
+        ("a.heic", b"no picture"),
+        ("a.SVG", b"<svg/>"),
+    ] {
         assert_eq!(
             shaped_as(name, says, FileForm::Preview).err(),
             Some(Refused::Unfit)

@@ -4,8 +4,8 @@ use super::things::{
     Fields, Filter, Inside, LONGEST_FIELD, LONGEST_PLACE, MOST_THINGS, Outcome, Settled, Thing,
 };
 use super::{Call, Few, Listed, Maybe, Sought, Text};
-use crate::family::{Family, asks, delicate, hears, permission, reads, writes};
-use crate::permission::Class;
+use crate::family::{Family, asks, delicate, hears, narrowed, reads, writes};
+use crate::permission::{Class, Narrowing};
 
 pub const MOST_AT_ONCE: usize = 50;
 pub const MOST_TO: usize = 20;
@@ -23,18 +23,19 @@ const OUT: &str = "mirror.out";
 const OBEYED: &str = "mirror.obeyed";
 const RUNNABLE: &str = "mirror.runnable";
 const FILES: &str = "files.read";
+const DOCS: &str = "docs.read";
 const ANY: &[&str] = &[IN, OUT, OBEYED, RUNNABLE];
 
 pub const FAMILY: Family = Family {
     permissions: &[
-        permission(IN, Class::Risky),
-        permission(OUT, Class::Critical),
+        narrowed(IN, Class::Risky, Narrowing::OptionalFolder),
+        narrowed(OUT, Class::Critical, Narrowing::OptionalFolder),
         delicate(OBEYED, Class::Critical),
         delicate(RUNNABLE, Class::Critical),
     ],
     doors: &[
-        asks("mirror.set", ANY).may(&[FILES]),
-        reads("mirror.list", ANY).may(&[FILES]),
+        asks("mirror.set", ANY).may(&[DOCS, FILES]),
+        reads("mirror.list", ANY).may(&[DOCS, FILES]),
         asks("mirror.run", ANY),
         writes("mirror.pause", ANY),
         asks("mirror.drop", ANY),
@@ -70,7 +71,7 @@ pub enum MirrorFrom {
     },
     /// Whatever meets a filter.
     Every {
-        /// The filter.
+        /// The filter. One that looks at types, at tags or at what a header says needs docs.read.
         every: Box<Filter>,
         /// Whether they all go in one file, one after another. Only outwards.
         #[serde(default)]
@@ -126,19 +127,19 @@ pub enum MirrorTakes {
 pub struct MirrorTo {
     /// The place, as places.list names it.
     pub place: Text<LONGEST_PLACE>,
-    /// The file in it. It may name {title}, {id}, the parts the filter took and any field, as {status}/{title}.md. A part takes no /, unless it is asked for as {name...}. A thing that does not say that field, or says several things in it, waits. Left out, each keeps its name.
+    /// The file in it. It may name {title}, {id}, the parts the filter took and any field, as {status}/{title}.md. A part takes no /, unless it is asked for as {name...}. A thing that does not say that field, or says several things in it, waits. One that connects a program to an agent over MCP, by its name or by what it says, is never kept, whatever the permission. Left out, each keeps its name.
     #[serde(default)]
     pub path: Maybe<Inside>,
     /// The piece of that file, when it is not all of it.
     #[serde(default)]
     pub part: Maybe<FilePart>,
-    /// What the fields of a thing say for it to go here. Several values are any of them. Left out, all go.
+    /// What the fields of a thing say for it to go here. Several values are any of them. Left out, all go. It needs docs.read.
     #[serde(default)]
     pub when: Maybe<Fields>,
     /// What of each document goes to the file. Left out, all of it.
     #[serde(default)]
     pub takes: Maybe<MirrorTakes>,
-    /// Words that open every file, above those of the document, just as they are sent: the last line needs its \n. They are taken off on the way back.
+    /// Words that open every file, above those of the document, just as they are sent: the last line needs its \n. They are taken off on the way back. They may not connect a program over MCP nor have one run something: no hooks in a header, and no !`command`.
     #[serde(default)]
     pub head: Maybe<Sought<LONGEST_HEAD>>,
 }
@@ -207,7 +208,7 @@ pub struct MirrorAsked {
     pub to: Maybe<Few<MirrorTo, MOST_TO>>,
     /// Which way it goes.
     pub way: MirrorWay,
-    /// In which way to ask the person every time. Left out, in none, but for what always waits.
+    /// In which way to ask the person every time. Left out, in none, but for what always waits, as each change of a file that another program runs.
     #[serde(default)]
     pub asks: Maybe<MirrorAsks>,
     /// Whether what the person approved on another computer waits for their yes before it first goes out on this one. After that it goes on by itself, but for what says it is for one computer, which waits each time.
@@ -261,7 +262,7 @@ pub enum MirrorDoes {
 pub struct MirrorChange {
     /// What in Tisty, or null when it is not there yet.
     pub of: Option<Thing>,
-    /// The file.
+    /// The file. Without docs.read only its place, as the name may say what is in the document.
     pub to: Thing,
     /// What it does to it.
     pub does: MirrorDoes,
@@ -275,7 +276,7 @@ pub struct MirrorsSet {
     pub answer: Outcome,
     /// The names of the mirrors, in the order they were asked for. Empty when none is kept.
     pub mirrors: Vec<String>,
-    /// What changed, or what would. With try, a file no mirror keeps yet is told only to who has files.read, and more says that there are others.
+    /// What changed, or what would. Without docs.read each is told once in each place, as wait, whatever comes of it. With try, a file no mirror keeps yet is told only to who has files.read, and more says that there are others.
     pub changes: Vec<MirrorChange>,
     /// Whether more changes than are told.
     pub more: bool,
@@ -290,7 +291,7 @@ pub enum MirrorState {
     InStep,
     /// The person paused it.
     Paused,
-    /// Tisty has not written it yet, or the plugin may not know: with neither mirror.in nor files.read in that place, it is told this whatever the file says.
+    /// Tisty has not written it yet, or the plugin may not know: without docs.read, or with neither mirror.in nor files.read in that place, it is told this whatever is there.
     ToWrite,
     /// It waits for the person's yes.
     Waiting,
@@ -353,20 +354,45 @@ pub enum MirrorMay {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct MirrorEnd {
-    /// The file.
+    /// The file. Without docs.read only its place, as the name may say what is in the document.
     pub to: Thing,
     /// The piece of it, or null when it is all of it.
     pub part: Option<FilePart>,
     /// How it stands.
     pub state: MirrorState,
+    /// The way that is stopped while the other goes on, as the person took back what it needs: a permission, or what the plugin may do in that place. Null when none is.
+    pub stopped: Option<MirrorWay>,
     /// What else holds that piece, or null.
     pub against: Option<PartAgainst>,
-    /// The other documents that go to the same file. Empty when it goes alone.
+    /// The other documents that go to the same file. Empty when it goes alone, and without docs.read.
     pub rivals: Vec<Thing>,
     /// When the file last changed, in UTC. Null when there is none, or when the plugin may not know.
     pub changed_at: Option<String>,
     /// How it stands and why, in the person's language.
     pub said: String,
+}
+
+/// Who said that something stands still.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum PausedBy {
+    /// The person, and only they let it go on.
+    Person,
+    /// The plugin.
+    Plugin,
+}
+
+/// One pause, as mirror.pause takes it to let it go on.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct MirrorPaused {
+    /// The thing alone that stands still, or null when it is all the mirror keeps.
+    pub of: Option<Thing>,
+    /// The place alone where it does, or null when it is in all of them.
+    pub place: Option<String>,
+    /// Who said it.
+    pub by: PausedBy,
 }
 
 /// One thing a mirror keeps in step, or the mirror itself while it has none.
@@ -375,7 +401,7 @@ pub struct MirrorEnd {
 pub struct MirrorCard {
     /// The name of the mirror.
     pub mirror: String,
-    /// What it keeps. Null when it is only outside, and when the mirror has nothing to keep yet, which has no ends either.
+    /// What it keeps. Null when it is only outside, when the mirror has nothing to keep yet, and when it chooses by what they say and the plugin has no docs.read. Those two have no ends either.
     pub of: Option<Thing>,
     /// Which way it goes.
     pub way: MirrorWay,
@@ -385,9 +411,11 @@ pub struct MirrorCard {
     pub said: String,
     /// What can be done.
     pub may: Vec<MirrorMay>,
+    /// Each pause that holds it, or a part of it. Empty when none does.
+    pub paused: Vec<MirrorPaused>,
     /// What reviews.open takes to show it, or null when nothing waits.
     pub review: Option<String>,
-    /// Each file it is kept in.
+    /// Each file it is kept in. Without docs.read, each place once.
     pub ends: Vec<MirrorEnd>,
     /// Whether it is a file no mirror keeps that came since the last time they were asked for.
     pub new: bool,

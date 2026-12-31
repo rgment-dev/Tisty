@@ -11,7 +11,7 @@ use super::{
     decide, weigh,
 };
 use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
-use crate::pieces::Piece;
+use crate::pieces::{self, Piece, connects_by_name, connects_by_words};
 
 /// One document with the file it goes to.
 #[derive(Debug, Clone)]
@@ -24,6 +24,8 @@ pub struct Thing<'a> {
     pub at: PathBuf,
     pub form: &'a Form,
     pub ways: Ways,
+    /// Those it would go too, once whoever keeps it may again.
+    pub short: Ways,
     pub asks: Ways,
     pub others: bool,
     pub elsewhere: bool,
@@ -42,6 +44,14 @@ pub struct Thing<'a> {
 impl Thing<'_> {
     pub fn spot(&self) -> Spot<'_> {
         Spot::of(&self.at, self.part, self.doc)
+    }
+
+    fn told(&self, act: Act) -> Act {
+        match act {
+            Act::Wait(Why::OnlyBack) if self.short.out => Act::Wait(Why::NotOut),
+            Act::Wait(Why::OnlyOut) if self.short.back => Act::Wait(Why::NotBack),
+            act => act,
+        }
     }
 
     /// Nothing of the person's holds it.
@@ -398,6 +408,17 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
             ..Meant::waits(Why::Unfit)
         };
     };
+    let does = |file: &[u8]| pieces::does(&one.at, file);
+    let connects = |file: &[u8]| {
+        connects_by_words(&one.at, file) || does(file) == Some(pieces::Does::Connects)
+    };
+    let known = connects_by_name(one.root, &one.at) || connects(&here);
+    if known || now.as_deref().is_some_and(connects) {
+        return Meant {
+            there: seen,
+            ..Meant::waits(Why::Connects)
+        };
+    }
     let print = printed(&here);
     if away(book, one, emptied, &print) {
         return Meant {
@@ -408,9 +429,12 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
         };
     }
     let drift = weigh(base, &print, now);
+    // Whoever wrote each part of it, nobody saw what they are together: one that has something run waits each time.
+    let runs = does(&here) == Some(pieces::Does::Runs);
     let case = Case {
         ways: one.ways,
         asks: one.asks,
+        runs,
         others: one.others,
         elsewhere: one.elsewhere,
         first: one.first,
@@ -418,7 +442,7 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
         seen: seen.as_deref(),
         answer: book.answered(&one.at),
     };
-    let judged = decide(&drift, &print, &case);
+    let judged = one.told(decide(&drift, &print, &case));
     let note = |file| Does::Note { file, finish };
     // Known by its print alone until now, and these are the words both sides agree on.
     let unsaid = || book.row(&one.at).is_some_and(|row| row.words.is_empty());
@@ -578,7 +602,7 @@ pub fn let_go(
     // Stopped first: cut halfway, nothing writes again what was just taken away.
     let mut book = Book::change(home, here, |book| {
         if goes {
-            book.pause(what.clone(), true);
+            book.pause_aside(what.clone(), true);
         }
         book.clone()
     })?;
@@ -588,17 +612,38 @@ pub fn let_go(
     let untold: Vec<Stood> = untold
         .map(|row| left(row, Act::Wait(Why::Moving)))
         .collect();
-    let mut went = BTreeSet::new();
-    let told = letting(&book.clone(), what, roots)
-        .into_iter()
-        .filter_map(|one| one.taken(home, &mut book, &mut went))
-        .chain(untold)
-        .collect();
+    let known = book.clone();
+    let mut told = taken_all(home, &mut book, letting(&known, what, roots));
+    told.extend(untold);
     if book != was {
         let failed = |why: Fault| Unread::Io(why.to_string());
         book.settle(home, &was).map_err(failed)?;
     }
     Ok(told)
+}
+
+/// A piece that keeps another from opening its file goes once that one is gone, so those are gone over again.
+fn taken_all(home: &Path, book: &mut Book, mut all: Vec<Letting>) -> Vec<Stood> {
+    let mut went = BTreeSet::new();
+    let mut told = Vec::new();
+    loop {
+        let many = all.len();
+        let mut waits = Vec::new();
+        all.retain(|one| match one.taken(home, book, &mut went) {
+            Some(stood) if stood.act == Act::Wait(Why::Runs) => {
+                waits.push(stood);
+                true
+            }
+            stood => {
+                told.extend(stood);
+                false
+            }
+        });
+        if all.len() == many || all.is_empty() {
+            told.extend(waits);
+            return told;
+        }
+    }
 }
 
 /// One file to let go of, as its folder was before the first of them went.
@@ -901,6 +946,10 @@ fn comes(
     let file = one.form.written(&words, finish).map_err(|_| Why::Unfit)?;
     if covered(&file) {
         return Err(Why::Covered);
+    }
+    // Made of both, it says what neither did alone.
+    if act == Act::Weave && pieces::does(&one.at, &file).is_some() {
+        return Err(Why::Both);
     }
     let does = Does::Bring {
         words,

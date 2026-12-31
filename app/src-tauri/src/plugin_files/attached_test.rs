@@ -551,6 +551,22 @@ fn a_list_that_runs_out_of_time_goes_on_where_it_was_until_the_end() {
 }
 
 #[test]
+fn a_page_leaves_no_more_for_later_when_what_is_left_is_not_told_of() {
+    let room = Room::new();
+    let folder = room.folder(None);
+    for name in ["a.txt", "id_rsa", "keys.kdbx", ".npmrc", "credentials.json"] {
+        room.doc(&room.file(name, name.as_bytes()), Some(folder));
+    }
+    room.indexed();
+    let of: Thing = serde_json::from_value(json!({ "folder": folder })).unwrap();
+    let page = room.kept_within(Duration::ZERO, &plugin(ALL), |kept| {
+        kept.list(&of, &every())
+    });
+    let page = page.map_err(|fault| fault.why).unwrap();
+    assert_eq!((page.items.len(), page.next), (1, None));
+}
+
+#[test]
 fn a_file_of_variables_is_known_though_it_lost_its_marks() {
     for name in [
         "env",

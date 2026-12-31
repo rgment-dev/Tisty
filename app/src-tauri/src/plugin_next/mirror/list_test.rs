@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use super::super::here::tests::{EVERY, Room, holding, of_docs, to};
+use super::super::here::tests::{EVERY, Room, holding, holding_in, of_docs, to};
 use super::*;
 
 fn told(room: &Room, record: &Installed) -> Vec<MirrorCard> {
@@ -158,6 +158,174 @@ fn two_that_go_to_one_file_name_each_other() {
 }
 
 #[test]
+fn who_may_not_read_documents_is_told_no_name_of_a_file() {
+    let mut room = Room::new();
+    let doc = room.doc("Trip");
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out"]);
+    let union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+    let record = holding(&["mirror.out"]);
+    room.keeps(&record, union);
+    let cards = told(&room, &record);
+    assert_eq!(json!(cards[0].of), json!({ "doc": doc }));
+    assert_eq!(json!(cards[0].ends[0].to), json!({ "place": "notes" }));
+    assert!(!json!(cards).to_string().contains("Trip"), "{cards:?}");
+}
+
+#[test]
+fn how_files_stand_says_nothing_of_a_title_to_who_may_not_read_documents() {
+    let said = |may: &[&str], titles: [&str; 2]| {
+        let mut room = Room::new();
+        let record = holding(may);
+        let docs = titles.map(|title| room.doc(title));
+        let at = room.folder("notes");
+        room.gives("notes", &at, &["out", "in", "read"]);
+        std::fs::write(at.join("Kept.md"), "mine\n").unwrap();
+        let ids = [docs[0].as_str(), docs[1].as_str()];
+        let union = of_docs(&room, &ids, "{title}.md", (true, true));
+        room.keeps(&record, union);
+        let tells = |room: &Room| {
+            let mut all: Vec<_> = told(room, &record)
+                .iter()
+                .map(|one| json!(one).to_string())
+                .map(|one| one.replace(&docs[0], "one").replace(&docs[1], "other"))
+                .collect();
+            all.sort();
+            all
+        };
+        let mut all = vec![tells(&room)];
+        room.rounds(&record);
+        all.push(tells(&room));
+        room.titles(&docs[0], "Another");
+        all.push(tells(&room));
+        room.rounds(&record);
+        all.push(tells(&room));
+        all
+    };
+    let less = ["mirror.out", "mirror.in", "files.read"];
+    let more = [&less[..], &["docs.read"]].concat();
+    let plain = ["Trip", "Plans"];
+    for titles in [
+        ["Trip", "Trip"],
+        ["Trip", "AGENTS"],
+        ["Trip", "a: b"],
+        ["Trip", "Kept"],
+    ] {
+        assert_eq!(said(&less, titles), said(&less, plain), "{titles:?}");
+        assert_ne!(said(&more, titles), said(&more, plain), "{titles:?}");
+    }
+}
+
+#[test]
+fn a_mirror_that_chooses_by_a_field_tells_which_only_to_who_may_read_documents() {
+    for (of, when) in [
+        (json!({ "fields": { "mood": "sad" } }), json!({})),
+        (json!({ "kinds": ["doc"] }), json!({ "mood": "sad" })),
+    ] {
+        let mut room = Room::new();
+        room.writes("---\nmood: sad\n---\n# Trip\n");
+        let at = room.folder("notes");
+        room.gives("notes", &at, &["out"]);
+        let record = holding(EVERY);
+        let mut union = to("{title}.md");
+        union["of"] = of;
+        union["ways"] = json!({ "out": true, "back": false });
+        union["to"][0]["when"] = when;
+        room.keeps(&record, union);
+        assert_eq!(told(&room, &record)[0].ends.len(), 1);
+        let cards = told(&room, &holding(&["mirror.out"]));
+        assert_eq!(cards.len(), 1);
+        assert!(cards[0].of.is_none() && cards[0].ends.is_empty());
+    }
+}
+
+#[test]
+fn the_way_that_is_stopped_is_told_and_what_it_lacks() {
+    let mut room = Room::new();
+    let doc = room.doc("Trip");
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out", "in"]);
+    let union = of_docs(&room, &[&doc], "{title}.md", (true, true));
+    let whole = holding(EVERY);
+    room.keeps(&whole, union);
+    room.rounds(&whole);
+    let end = |room: &Room, may: &[&str]| told(room, &holding(may))[0].ends[0].clone();
+    let (rest, all) = (end(&room, EVERY), "docs.read");
+    assert_eq!((rest.state, rest.stopped), (MirrorState::InStep, None));
+
+    let out = end(&room, &["mirror.out", "files.read", all]);
+    assert_eq!(out.stopped, Some(MirrorWay::In));
+    let quiet = end(&room, &["mirror.out"]);
+    assert_eq!(quiet.stopped, Some(MirrorWay::In), "by the place alone");
+
+    let back = end(&room, &["mirror.in", all]);
+    assert_eq!(back.state, MirrorState::InStep);
+    assert_eq!(back.stopped, Some(MirrorWay::Out));
+    assert!(back.said.starts_with(&rest.said) && back.said != rest.said);
+    room.titles(&doc, "Trip\n\nMore.");
+    let back = end(&room, &["mirror.in", all]);
+    assert_eq!(
+        (back.state, back.stopped),
+        (MirrorState::Waiting, Some(MirrorWay::Out))
+    );
+
+    room.gives("notes", &at, &["in"]);
+    assert_eq!(
+        end(&room, EVERY).stopped,
+        Some(MirrorWay::Out),
+        "by its use"
+    );
+}
+
+#[test]
+fn who_paused_it_is_told_in_words() {
+    let mut room = Room::new();
+    let record = holding(EVERY);
+    let doc = room.doc("Trip");
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out", "in"]);
+    let union = of_docs(&room, &[&doc], "{title}.md", (true, true));
+    room.keeps(&record, union);
+    room.rounds(&record);
+    let all = Pause {
+        mirror: room.now().0.mirrors().next().unwrap().name(),
+        doc: None,
+        place: None,
+    };
+    let said = |room: &Room| {
+        let card = told(room, &record).remove(0);
+        assert_eq!(card.state, MirrorState::Paused);
+        card.said
+    };
+    room.book.pause_aside(all.clone(), true);
+    let its = said(&room);
+    let tells = |room: &Room| json!(told(room, &record)[0].paused);
+    let whole = |by: &str| json!({ "of": null, "place": null, "by": by });
+    assert_eq!(tells(&room), json!([whole("plugin")]));
+    room.book.pause(all.clone(), true);
+    assert_ne!(said(&room), its);
+    assert_eq!(tells(&room), json!([whole("person")]));
+
+    let id = room.now().0.docs.values().next().unwrap().id.to_string();
+    let one = |doc: Option<String>, place: Option<&str>| Pause {
+        doc,
+        place: place.map(str::to_owned),
+        ..all.clone()
+    };
+    room.book.pause(all.clone(), false);
+    room.book.pause_aside(one(Some(id), Some("notes")), true);
+    room.book.pause_aside(one(Some("other".into()), None), true);
+    room.book.pause_aside(one(None, Some("notes")), true);
+    let place = json!({ "of": null, "place": "notes", "by": "plugin" });
+    let thing = json!({ "of": { "doc": doc }, "place": "notes", "by": "plugin" });
+    assert_eq!(tells(&room), json!([place, thing]), "not those of another");
+    room.drops(&doc);
+    let card = told(&room, &record).remove(0);
+    assert!(card.of.is_none() && card.ends.len() == 1, "its file stays");
+    assert_eq!(json!(card.paused), json!([place]));
+}
+
+#[test]
 fn a_plugin_is_told_nothing_of_the_mirrors_of_another() {
     let mut room = Room::new();
     let record = holding(EVERY);
@@ -181,7 +349,7 @@ fn a_list_is_asked_by_mirror_by_thing_and_by_page() {
     room.keeps(&record, union);
     let all = told(&room, &record);
     let state = Looked::of(&room.session).state;
-    let of = |said| page(&state, all.clone(), asked(said));
+    let of = |said| page(&state, &record, all.clone(), asked(said));
     assert_eq!(of(json!({ "mirror": "notes" })).unwrap().items.len(), 3);
     assert_eq!(
         of(json!({ "mirror": "none" })).unwrap_err().why,
@@ -210,7 +378,7 @@ fn cards_that_say_the_same_are_all_told_once_page_by_page() {
     let all = vec![one; A_PAGE * 2 + 1];
     let (mut seen, mut said) = (Vec::new(), json!({}));
     loop {
-        let one = page(&state, all.clone(), asked(said)).unwrap();
+        let one = page(&state, &record, all.clone(), asked(said)).unwrap();
         seen.push(one.items.len());
         let Some(next) = one.next else { break };
         said = json!({ "after": next });
@@ -224,8 +392,11 @@ fn each_way_it_may_stand_has_its_words_in_every_language() {
     let whys = [
         Why::OnlyBack,
         Why::OnlyOut,
+        Why::NotOut,
+        Why::NotBack,
         Why::Others,
         Why::Asks,
+        Why::Runs,
         Why::Both,
         Why::Gone,
         Why::Stranger,
@@ -313,9 +484,11 @@ fn the_folder_a_place_led_to_before_is_not_looked_at() {
     let (before, now) = (room.folder("before"), room.folder("now"));
     room.gives("notes", &before, &["out", "in"]);
     let union = of_docs(&room, &[&doc], "{title}.md", (true, false));
-    room.keeps(&record, union);
+    room.keeps(&record, union.clone());
     room.rounds(&record);
     room.gives("notes", &now, &["out", "in"]);
+    assert_eq!(stood(&told(&room, &record)), [MirrorState::Waiting]);
+    room.keeps(&record, union);
     let cards = told(&room, &record);
     let ends = &cards[0].ends;
     let old = ends.iter().find(|one| one.state == MirrorState::Behind);
@@ -375,4 +548,50 @@ fn one_that_may_not_go_to_the_file_shares_it_with_nobody() {
     assert!(rivals(&laid).is_empty());
     laid.held = vec![one(Why::Two), one(Why::Two)];
     assert_eq!(rivals(&laid)[&path_key(Path::new("AGENTS.md"))].len(), 2);
+}
+
+#[test]
+fn a_folder_it_no_longer_sees_is_told_as_one_that_went() {
+    let told_of = |gone: bool, written: bool| {
+        let mut room = Room::new();
+        let above = room.files(None);
+        let mine = room.files(Some(above));
+        let near = room.doc("Near");
+        room.moves(&near, mine);
+        let at = room.folder("notes");
+        room.gives("notes", &at, &["out", "in"]);
+        let mut union = to("{title}.md");
+        union["of"] = json!({ "folder": above });
+        union["ways"] = json!({ "out": true, "back": false });
+        room.keeps(&holding(EVERY), union);
+        if written {
+            room.rounds(&holding(EVERY));
+            assert!(at.join("Near.md").exists());
+        }
+        let less = holding_in(mine, &["mirror.out", "mirror.in", "docs.read"]);
+        if gone {
+            crate::held(&room.session)
+                .commit(tisty_core::Op::FolderDelete { id: above })
+                .unwrap();
+        }
+        let mut cards = told(&room, &less);
+        for end in cards.iter_mut().flat_map(|one| &mut one.ends) {
+            assert!(
+                end.changed_at.take().is_some(),
+                "each room has its own hour"
+            );
+        }
+        let state = Looked::of(&room.session).state;
+        let of = |id: ulid::Ulid| {
+            let said = asked(json!({ "of": { "folder": id.to_string() } }));
+            page(&state, &less, cards.clone(), said).unwrap().items
+        };
+        assert_eq!(of(above), of(ulid::Ulid::generate()));
+        let cards = json!(cards).to_string();
+        cards.replace(&near, "near")
+    };
+    for written in [false, true] {
+        assert_eq!(told_of(false, written), told_of(true, written));
+    }
+    assert!(!told_of(false, false).contains("near"));
 }

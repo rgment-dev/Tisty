@@ -6,6 +6,7 @@ import type { Changes } from "../plugins/events";
 import type { Undoable } from "../plugins/undoing";
 import type { Freeing } from "./attachments";
 import type { PluginRang } from "./pluginAlarms";
+import type { PluginPlacesTold } from "./pluginPlaces";
 import type { PluginRun } from "./plugins";
 import type { SealTold } from "./sync";
 import type { Priority } from "./tasks";
@@ -63,6 +64,7 @@ export interface Told {
   blockWritten: { via: string; title: string };
   pluginCapture: CaptureHanded;
   pluginRang: PluginRang;
+  pluginPlaces: PluginPlacesTold;
   pluginDoc: { plugin: string; doc: string };
   pluginFell: readonly string[];
   pluginItems: null;
@@ -72,6 +74,7 @@ export interface Told {
   pluginTask: { plugin: string; task: string };
   pluginUndoable: Undoable;
   pluginPassing: null;
+  reviews: null;
   pluginRuns: readonly PluginRun[];
   pluginSend: null;
   pluginSettings: string;

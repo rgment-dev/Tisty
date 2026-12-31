@@ -13,6 +13,8 @@ mod section;
 mod settings;
 mod tree;
 
+pub use plugs::{Does, does, runs_in};
+pub(crate) use plugs::{adds, declared, named as connects_by_name, said as connects_by_words};
 use settings::Sheet;
 
 const BOM: char = '\u{feff}';

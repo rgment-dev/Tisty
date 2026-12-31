@@ -1,6 +1,6 @@
 //! One round of every mirror of every plugin on this computer, from what stands now.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -9,69 +9,56 @@ use tisty_core::State;
 use tisty_core::api::documents::docs;
 use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{
-    self, Book, Desk, Due, Held, Here, Place, Stood, Union, Unread, Ways, Why, due,
+    self, Act, Book, Desk, Due, Held, Laid, Stood, Union, Unread, Ways, Why, unsigned,
 };
 use tisty_core::event::Whose;
 use tisty_core::model::{DocId, Kept};
-use tisty_plugin::bridge::holds;
 use tisty_plugin::record::Installed;
 
 use super::bringing::brought;
-use crate::plugin_next::mirror::{needs, reached};
+use crate::plugin_next::mirror::here::{Ground as Judge, named};
+use crate::plugin_next::mirror::{folder_seen, needs, reached};
+use crate::plugin_placed::standing::Here as Computer;
 use crate::session::{Aside, Reads};
 use crate::viewing::Stirred;
 use crate::{Session, held};
 
 const TURN: &str = "round.lock";
 pub const BOOK: &str = "book.json";
-const OUT: &str = "mirror.out";
-pub const BACK: &str = "mirror.in";
-
-/// Whether a plugin has that permission, over a document or at all.
-pub type May<'a> = &'a dyn Fn(&State, &Installed, Option<&Kept>, &str) -> bool;
-
-/// Why one file of a place may not go these ways, by where it ends up.
-pub type Lets<'a> = &'a dyn Fn(&Installed, &str, &Path, Ways) -> Result<(), Why>;
+/// What is done with this computer as it is right then.
+pub type Look<'l> = &'l mut dyn FnMut(&Computer<'_>);
 
 /// What a round asks of the app, each time anew: any of it may have changed since the last look.
 pub struct Ground<'a> {
     pub session: &'a Mutex<Session>,
     pub machine: &'a str,
-    /// What has to be in order on this computer before anything moves, such as the notes of an earlier Tisty.
-    pub before: &'a dyn Fn(&Aside, &Path) -> Result<(), Unready>,
+    /// Shows what there is outside Tisty on this computer, looked at anew each time.
+    pub on: &'a dyn Fn(Look<'_>),
+    /// Puts in order what has to be before anything moves, such as the notes of an earlier Tisty, and gives back the
+    /// mirrors it could not, or what signs the files of one of their places. Those stand still, and no other for them.
+    pub before: &'a dyn Fn(&Aside, &Path) -> BTreeSet<String>,
     /// The plugin as the person has it now, or nothing when it is off, paused, withdrawn or gone.
     pub standing: &'a dyn Fn(&Whose) -> Option<Installed>,
-    pub may: May<'a>,
-    /// The folder a place of it is here, once it may do there all that these ways take.
-    pub places: &'a dyn Fn(&Installed, &str, Ways) -> Result<Place, Why>,
-    pub lets: Lets<'a>,
     /// Told of each document that took words from outside, for whoever has it open.
     pub wrote: &'a dyn Fn(Stirred),
 }
 
-/// Something that goes before the round could not be done, so none runs.
-#[derive(Debug, PartialEq, Eq)]
-pub struct Unready;
+impl Ground<'_> {
+    /// `None` when nobody can tell where the person's folders are.
+    fn looks<T>(&self, how: impl Fn(&Computer<'_>) -> T) -> Option<T> {
+        let mut seen = None;
+        (self.on)(&mut |on| seen = Some(how(on)));
+        seen
+    }
+}
 
 /// Why nothing at all moves on this computer, until it is mended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stuck {
     /// What the person paused or said no to cannot be read, so it is not guessed.
     Unread,
     /// A later Tisty wrote it.
     Newer,
-    Before,
-}
-
-impl Stuck {
-    pub fn word(self) -> &'static str {
-        match self {
-            Self::Unread => "unread",
-            Self::Newer => "newer",
-            Self::Before => "before",
-        }
-    }
 }
 
 #[derive(Debug)]
@@ -88,16 +75,19 @@ pub enum Ran {
 pub struct Told {
     /// The book is not as it was, so whoever shows it reads it again.
     pub noted: bool,
+    /// Whose mirrors could not be put in order, so they stand still.
+    pub unready: BTreeSet<String>,
     pub stood: Vec<Stood>,
     pub held: Vec<Held>,
+    /// What waits of each plugin and why, whether anything does or not.
+    pub waits: Waits,
+    /// Those whose mirrors did something.
+    pub did: BTreeSet<String>,
     /// The folders to listen to, and in each the files that count.
     pub files: BTreeMap<PathBuf, Vec<PathBuf>>,
 }
 
-/// Where the book of the mirrors is, on this computer alone.
-pub fn home(paths: &tisty_core::Paths) -> PathBuf {
-    paths.private().join("mirrors")
-}
+pub type Waits = BTreeMap<String, BTreeSet<String>>;
 
 struct Owner {
     whose: Whose,
@@ -119,113 +109,129 @@ fn owners(state: &State) -> Owners {
     set.collect()
 }
 
-/// The mirror and the place that `signed` put together.
-fn owner_of<'o, 'f>(owners: &'o Owners, from: &'f str) -> Option<(&'o str, &'o Owner, &'f str)> {
-    let (mirror, place) = from.rsplit_once('/')?;
-    let (name, owner) = owners.get_key_value(mirror)?;
-    Some((name, owner, place))
-}
-
-/// What the person let it do on this computer.
-pub fn may(state: &State, record: &Installed, kept: Option<&Kept>, permission: &str) -> bool {
-    match kept {
-        Some(kept) => reached(state, record, kept, permission),
-        None => holds(record, permission),
-    }
-}
-
-impl Ground<'_> {
-    /// Whether it may go all of these ways.
-    fn let_in(&self, state: &State, record: &Installed, ways: Ways) -> Result<(), Why> {
-        let may =
-            |goes: bool, permission: &str| !goes || (self.may)(state, record, None, permission);
-        match may(ways.out, OUT) && may(ways.back, BACK) {
-            true => Ok(()),
-            false => Err(Why::Unagreed),
-        }
-    }
-}
-
 pub fn round(ground: &Ground<'_>) -> Ran {
     let seen = Aside::of(&held(ground.session));
     if seen.state().mirrors().next().is_none() {
         return Ran::Nothing;
     }
-    let home = home(seen.paths());
+    let home = seen.paths().mirrors();
     let _turn = match turn(&home) {
         Ok(turn) => turn,
         Err(TryLockError::WouldBlock) => return Ran::Busy,
         Err(TryLockError::Error(_)) => return Ran::Stuck(Stuck::Unread),
     };
     let before = Book::open(&home, ground.machine);
-    // What was cut halfway goes back first, with no other round to write the book meanwhile. A file that cannot yet is
-    // for nobody to write, nor to take for what both sides say.
+    // What was cut halfway goes back first. A file that cannot yet is for nobody to write.
     let halfway = mirror::mended(&home, ground.machine);
     if halfway.stuck.is_some() && halfway.waits.is_empty() {
         return Ran::Stuck(Stuck::Unread);
     }
-    if (ground.before)(&seen, &home).is_err() {
-        return Ran::Stuck(Stuck::Before);
-    }
+    let unready = (ground.before)(&seen, &home);
     let mut book = match Book::open(&home, ground.machine) {
         Ok(book) => book,
         Err(Unread::Newer) => return Ran::Stuck(Stuck::Newer),
         Err(_) => return Ran::Stuck(Stuck::Unread),
     };
     let owners = owners(seen.state());
-    let standing: BTreeMap<&Whose, Option<Installed>> = (owners.values())
-        .map(|one| (&one.whose, (ground.standing)(&one.whose)))
+    let whose: BTreeSet<&Whose> = owners.values().map(|one| &one.whose).collect();
+    let records: Vec<Installed> = whose.into_iter().filter_map(ground.standing).collect();
+    let laid = ground.looks(|on| {
+        let judge = Judge::of(on, seen.paths(), &records, named(seen.state()));
+        judge.laid(seen.state(), seen.device(), &book)
+    });
+    let Some(mut laid) = laid else {
+        return Ran::Nothing;
+    };
+    // A file that one of those goes to is not for another to take while they stand still.
+    let still = |one: &&Due| unready.contains(&one.mirror) || unready.contains(one.from());
+    let still: Vec<&Due> = laid.due.iter().filter(still).collect();
+    // A place that is away has no files, so nothing is told of it.
+    let waits: BTreeSet<String> = still.iter().map(|one| one.mirror.clone()).collect();
+    let kept: BTreeSet<String> = (still.iter())
+        .map(|one| path_key(&one.thing().at))
+        .chain(halfway.waits.iter().map(|at| path_key(at)))
         .collect();
-    let of = |whose: &Whose| standing.get(whose).and_then(Option::as_ref);
-    let docs = seen.paths().docs();
-    let mut laid = due(
-        &Here {
-            state: seen.state(),
-            root: &docs,
-            cache: None,
-            computer: seen.device(),
-            reaches: &|whose, kept, ways| {
-                of(whose).is_some_and(|one| {
-                    needs(ways).all(|all| (ground.may)(seen.state(), one, Some(kept), all))
-                })
-            },
-            places: &|whose, place, ways| {
-                let record = of(whose).ok_or(Why::Paused)?;
-                ground.let_in(seen.state(), record, ways)?;
-                (ground.places)(record, place, ways)
-            },
-            lets: &|whose, place, at, ways| {
-                let record = of(whose).ok_or(Why::Paused)?;
-                (ground.lets)(record, place, at, ways)
-            },
-        },
-        &book,
-    );
-    let still = halfway.waits.iter().map(|at| path_key(at)).collect();
-    laid.stand_still(&still, &book);
+    laid.stand_still(&kept, &book);
     let things: Vec<_> = laid.due.iter().map(Due::thing).collect();
     let roots = things
         .iter()
         .map(|one| (one.from.to_owned(), one.root.to_owned()))
         .collect();
+    let ways = (things.iter())
+        .map(|one| {
+            let named = (one.from.to_owned(), one.doc.to_owned(), one.at.clone());
+            (named, one.ways)
+        })
+        .collect();
     let mut table = Table {
         ground,
         owners: &owners,
         roots,
+        ways,
         last: None,
     };
     let stood = mirror::round(&home, &mut book, &things, &mut table);
-    let mut files: BTreeMap<PathBuf, Vec<PathBuf>> = BTreeMap::new();
-    for one in &things {
-        let all = files.entry(one.root.to_owned()).or_default();
-        all.push(one.at.clone());
-    }
+    let did = did(&owners, &laid.due, &stood);
+    let files = heard(things.iter().map(|one| (one.root, &*one.at, one.plain)));
     Ran::Done(Told {
         noted: before.is_ok_and(|before| before != book),
+        unready: (owners.iter())
+            .filter(|(name, _)| unready.contains(*name) || waits.contains(*name))
+            .map(|(_, one)| one.whose.plugin.clone())
+            .collect(),
+        waits: waiting(&owners, &laid, &stood),
+        did,
         stood,
         held: laid.held,
         files,
     })
+}
+
+fn waiting(owners: &Owners, laid: &Laid, stood: &[Stood]) -> Waits {
+    let mut all: Waits = (owners.values())
+        .map(|one| (one.whose.plugin.clone(), BTreeSet::new()))
+        .collect();
+    let files = laid.due.iter().zip(stood).filter_map(|(due, one)| {
+        let waits = matches!(one.act, Act::Wait(_));
+        waits.then(|| (&due.mirror, format!("{}{one:?}", due.from())))
+    });
+    let held = laid
+        .held
+        .iter()
+        .map(|one| (&one.mirror, format!("{one:?}")));
+    for (mirror, said) in files.chain(held) {
+        let owner = owners.get(mirror);
+        if let Some(its) = owner.and_then(|one| all.get_mut(&one.whose.plugin)) {
+            its.insert(said);
+        }
+    }
+    all
+}
+
+fn did(owners: &Owners, due: &[Due], stood: &[Stood]) -> BTreeSet<String> {
+    let quiet = |one: &Stood| matches!(one.act, Act::Rest | Act::Wait(_));
+    // The files left behind come after, and nothing tells whose they were.
+    if stood.iter().skip(due.len()).any(|one| !quiet(one)) {
+        return (owners.values())
+            .map(|one| one.whose.plugin.clone())
+            .collect();
+    }
+    let busy = due.iter().zip(stood).filter(|(_, one)| !quiet(one));
+    busy.filter_map(|(one, _)| owners.get(&one.mirror))
+        .map(|one| one.whose.plugin.clone())
+        .collect()
+}
+
+/// The files to listen to, by their folder. Those in a distribution of Linux are left for the next look: listening goes
+/// to the disk by itself, and that would start one the person shut down.
+fn heard<'a>(
+    files: impl Iterator<Item = (&'a Path, &'a Path, bool)>,
+) -> BTreeMap<PathBuf, Vec<PathBuf>> {
+    let mut all: BTreeMap<PathBuf, Vec<PathBuf>> = BTreeMap::new();
+    for (root, at, _) in files.filter(|(_, _, in_linux)| !in_linux) {
+        all.entry(root.to_owned()).or_default().push(at.to_owned());
+    }
+    all
 }
 
 // Never waited for: whoever has it does all there is to do, and this one looks again later.
@@ -246,41 +252,67 @@ struct Table<'a> {
     owners: &'a Owners,
     /// Where each place led when the round began.
     roots: BTreeMap<String, PathBuf>,
+    /// Which ways each document could go with its file when the round began. One that lost any since waits for the next.
+    ways: BTreeMap<(String, String, PathBuf), Ways>,
     /// The mirror and place last let go on, and the file: the words that come right after are through it.
     last: Option<(String, PathBuf)>,
 }
 
 impl Table<'_> {
-    fn record(&self, from: &str, at: &Path) -> Result<(&Owner, Installed), Why> {
-        let (name, owner, place) = owner_of(self.owners, from).ok_or(Why::Unread)?;
-        let record = (self.ground.standing)(&owner.whose).ok_or(Why::Paused)?;
-        let ways = owner.union.ways;
-        let now = (self.ground.places)(&record, place, ways)?;
-        if self.roots.get(from) != Some(&now.root) {
-            return Err(Why::Moved);
-        }
-        (self.ground.lets)(&record, place, at, ways)?;
+    /// One that is not among them was left behind, and it is only taken away.
+    fn ways(&self, from: &str, doc: &str, at: &Path) -> Ways {
+        let named = (from.to_owned(), doc.to_owned(), at.to_owned());
+        let known = self.ways.get(&named);
+        known.copied().unwrap_or(Ways {
+            out: true,
+            back: false,
+        })
+    }
+
+    /// The plugin that keeps this file, once all that let it be laid still holds.
+    fn record(&self, from: &str, at: &Path, ways: Ways) -> Result<Installed, Why> {
+        let (by, key, place) = unsigned(from).ok_or(Why::Unread)?;
+        let record = (self.ground.standing)(&by).ok_or(Why::Off)?;
         // Another Tisty may have written since, and what it cannot read now it goes by as it was.
         let _ = crate::session::caught_up(self.ground.session);
-        let state = held(self.ground.session).state.clone();
-        self.ground.let_in(&state, &record, ways)?;
-        let still = (state.mirrors()).any(|one| one.name() == *name && one.print() == owner.print);
-        match still {
-            true => Ok((owner, record)),
-            false => Err(Why::Unagreed),
+        let seen = Aside::of(&held(self.ground.session));
+        let set = (seen.state().mirrors()).find(|one| *one.whose == by && one.key == key);
+        let set = set.ok_or(Why::Unagreed)?;
+        let owner = self.owners.get(&set.name()).ok_or(Why::Unread)?;
+        if set.print() != owner.print {
+            return Err(Why::Unagreed);
         }
+        // Looked at anew for each file: a distribution may have been shut down since, and a folder be another one.
+        let stands = self.ground.looks(|on| {
+            let places = BTreeSet::from([(by.clone(), place.to_owned())]);
+            let judge = Judge::of(on, seen.paths(), std::slice::from_ref(&record), places);
+            judge.stands(seen.state(), from, at, ways)?;
+            match judge.root(&by, place).as_ref() == self.roots.get(from) {
+                true => Ok(()),
+                false => Err(Why::Moved),
+            }
+        });
+        stands.unwrap_or(Err(Why::Failed))?;
+        let folder = owner.union.of.folder;
+        let sees = |one: &str| folder.is_none_or(|id| folder_seen(seen.state(), &record, id, one));
+        if !needs(ways).all(sees) {
+            return Err(Why::Moving);
+        }
+        Ok(record)
     }
 }
 
 impl Desk for Table<'_> {
     fn stands(&mut self, from: &str, doc: &str, at: &Path) -> Result<(), Why> {
         self.last = None;
-        let (owner, record) = self.record(from, at)?;
-        let ways = owner.union.ways;
+        let ways = self.ways(from, doc, at);
+        let record = self.record(from, at, ways)?;
         let state = held(self.ground.session).state.clone();
         let kept = (doc.parse::<DocId>().ok()).and_then(|id| state.docs.get(&id));
-        let may = |kept, all| (self.ground.may)(&state, &record, Some(kept), all);
-        let still = |kept| !state.held_away(kept) && needs(ways).all(|all| may(kept, all));
+        let still = |kept: &Kept| {
+            let may = |one: &str| reached(&state, &record, kept, one);
+            !state.held_away(kept) && needs(ways).all(may)
+        };
         if !kept.is_some_and(still) {
             return Err(Why::Moving);
         }
@@ -290,10 +322,10 @@ impl Desk for Table<'_> {
 
     fn bring(&mut self, doc: &str, was: &str, words: &str) -> Result<(), Why> {
         let (from, at) = self.last.take().ok_or(Why::Failed)?;
-        let (_, record) = self.record(&from, &at)?;
+        let record = self.record(&from, &at, self.ways(&from, doc, &at))?;
         let id = doc.parse::<DocId>().map_err(|_| Why::Failed)?;
         let will = docs::settled(words);
-        let stirred = brought(self.ground, &record, id, &from, was, &will)?;
+        let stirred = brought(self.ground.session, &record, id, &from, was, &will)?;
         (self.ground.wrote)(stirred);
         Ok(())
     }
@@ -301,4 +333,4 @@ impl Desk for Table<'_> {
 
 #[cfg(test)]
 #[path = "turn_test.rs"]
-mod tests;
+pub(super) mod tests;

@@ -9,7 +9,7 @@ pub const CONFIRMED: &str = "sends.confirmed";
 pub const FAMILY: Family = Family {
     permissions: &[
         delicate(PASS, Class::Critical).ready(),
-        delicate(CONFIRMED, Class::Critical),
+        delicate(CONFIRMED, Class::Critical).ready(),
     ],
     doors: &[],
 };

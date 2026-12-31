@@ -2,7 +2,6 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use tisty_core::api::sharing::shaped::draws_too_much;
 use tisty_envelope::pictures;
 use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::files::FileContent;
@@ -12,26 +11,23 @@ use crate::answers::sharing::turned;
 use crate::plugin_bridge::files::THUMB_LONGEST;
 
 pub const AT_MOST: u64 = 40 * 1024 * 1024;
-const SVG_AT_MOST: usize = 1024 * 1024;
 const AVIF_AT_MOST: usize = 8 * 1024 * 1024;
 
 pub fn of(name: &str, bytes: &[u8]) -> Result<FileContent, Refused> {
     let ending = name.rsplit_once('.').map(|(_, one)| one);
-    let (media, most) = match ending.unwrap_or_default().to_ascii_lowercase().as_str() {
-        "svg" => ("image/svg+xml", SVG_AT_MOST),
-        "avif" => ("image/avif", AVIF_AT_MOST),
-        "heic" => return small(&from_heic(bytes).ok_or(Refused::Unfit)?),
-        _ => return small(bytes),
-    };
-    // Neither is drawn here: it goes to Tisty's window, which hands on the pixels alone.
-    match bytes.len() > most || (media == "image/svg+xml" && draws_too_much(bytes)) {
-        true => Err(Refused::TooBig),
-        false => Ok(FileContent::Preview {
+    match ending.unwrap_or_default().to_ascii_lowercase().as_str() {
+        // Nobody can tell yet how long one takes to be drawn. It is read as text.
+        "svg" => Err(Refused::Unfit),
+        "avif" if bytes.len() > AVIF_AT_MOST => Err(Refused::TooBig),
+        // It is not drawn here: it goes to Tisty's window, which hands on the pixels alone.
+        "avif" => Ok(FileContent::Preview {
             bytes: STANDARD.encode(bytes),
-            media: media.to_owned(),
+            media: "image/avif".to_owned(),
             width: 0,
             height: 0,
         }),
+        "heic" => small(&from_heic(bytes).ok_or(Refused::Unfit)?),
+        _ => small(bytes),
     }
 }
 

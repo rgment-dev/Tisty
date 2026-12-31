@@ -107,7 +107,7 @@ const BESIDE: Readonly<Record<string, readonly string[]>> = {
     "store.set": ["store.synced"],
     "store.delete": ["store.synced"],
     "store.list": ["store.synced"],
-    "network.fetch": ["network.site", "network.local"],
+    "network.fetch": ["network.site", "network.local", "network.signIn"],
   }),
 };
 

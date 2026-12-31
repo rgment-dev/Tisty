@@ -123,3 +123,53 @@ fn the_port_is_known_while_a_sign_in_waits_and_forgotten_once_dropped() {
         assert!(!listens_at(port), "{localhost}");
     }
 }
+
+#[test]
+fn a_code_that_says_another_service_gave_it_is_told_apart() {
+    let by = |issuer: &str| {
+        let mut query = url::form_urlencoded::Serializer::new(String::new());
+        query.append_pair("code", "c").append_pair("iss", issuer);
+        by_another(&query.finish(), "accounts.example.com")
+    };
+    for same in [
+        "https://accounts.example.com",
+        "https://example.com/realm",
+        "https://a.accounts.example.com",
+    ] {
+        assert!(!by(same), "{same}");
+    }
+    for other in [
+        "https://real.com",
+        "https://notexample.com",
+        "https://other.example.com",
+        "",
+        "nobody",
+    ] {
+        assert!(by(other), "{other}");
+    }
+    assert!(!by_another("code=c&state=s", "accounts.example.com"));
+}
+
+#[test]
+fn a_code_of_another_service_ends_the_sign_in_with_none() {
+    for (issuer, taken) in [
+        ("https%3A%2F%2Freal.com", false),
+        ("https%3A%2F%2Fid.example.com", true),
+    ] {
+        let page = "https://id.example.com/authorize";
+        let asking = Asking::begin("the service", page, false, "c", "", &[]).unwrap();
+        let asking = asking.given_by("id.example.com");
+        let (state, port) = (asking.loopback.state.clone(), asking.loopback.port);
+        let browser = std::thread::spawn(move || {
+            let mut line = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            let asked =
+                format!("GET /?code=c&state={state}&iss={issuer} HTTP/1.1\r\nHost: x\r\n\r\n");
+            line.write_all(asked.as_bytes()).unwrap();
+            line
+        });
+        let said = asking.answered(Duration::from_secs(5));
+        assert_eq!(said.is_ok(), taken, "{issuer}");
+        assert!(taken || matches!(said, Err(Ended::Failed(Hitch::Broke(_)))));
+        drop(browser.join().unwrap());
+    }
+}

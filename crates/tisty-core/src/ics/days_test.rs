@@ -206,3 +206,40 @@ fn a_calendar_of_more_days_than_anybody_looks_at_is_told_as_such() {
     let read = read(&format!("BEGIN:VCALENDAR\r\n{body}END:VCALENDAR\r\n")).unwrap();
     assert!(days(&read, &now()).is_none());
 }
+
+#[test]
+fn a_line_of_many_dates_is_no_heavier_than_the_file() {
+    let zone = "Z".repeat(100_000);
+    let calendar = |dates: usize| {
+        let commas = ",".repeat(dates - 1);
+        let event = format!(
+            "UID:a\r\nDTSTART:20261228T100000\r\nRRULE:FREQ=DAILY;COUNT=3\r\nEXDATE;TZID={zone}:{commas}20261229T100000\r\n"
+        );
+        read(&format!(
+            "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\n{event}END:VEVENT\r\nEND:VCALENDAR\r\n"
+        ))
+        .unwrap()
+    };
+
+    let few = calendar(400);
+    let held = few.items[0].without.iter();
+    let zones: usize = held.filter_map(|one| Some(one.tz.as_ref()?.len())).sum();
+    assert!(few.items[0].without.len() == 400 && zones <= 400 * 255);
+    assert_eq!(days(&few, &now()).unwrap().len(), 2);
+
+    // Past what anybody takes out of a repeat it is told on its first day alone, never on a day it is not.
+    let many = calendar(60_000);
+    assert!(many.items[0].without.is_empty());
+    assert_eq!(days(&many, &now()).unwrap().len(), 1);
+}
+
+#[test]
+fn a_repeat_of_long_ago_with_a_long_name_is_gone_past_at_once() {
+    let long = "u".repeat(1_000_000);
+    let began = std::time::Instant::now();
+    let said = all(&[&format!(
+        "UID:{long}\nDTSTART:00010101T100000\nRRULE:FREQ=DAILY;COUNT=20000"
+    )]);
+    assert!(said.is_empty());
+    assert!(began.elapsed().as_secs() < 5, "{:?}", began.elapsed());
+}
