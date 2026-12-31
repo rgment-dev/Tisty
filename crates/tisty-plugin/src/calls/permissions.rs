@@ -22,7 +22,7 @@ const ASSISTANTS: &str = "Whether the person lets AI assistants in Tisty: never 
 const ASSISTANTS: &str = "Whether the person lets AI assistants in Tisty: never which ones, nor how they are set. Null when the plugin may not know, as it holds none of docs.read, docs.private, activity.read, agents.read and talks.open.";
 
 #[cfg(tisty_flag = "plugin_api_next")]
-const REACH: &str = "Which of them, when the manifest asks for the same permission more than once, as the manifest narrows it: the diary alone is { \"kind\": \"diary\" }, and one it does not narrow is {}. Left out, any of them is enough.";
+const REACH: &str = "Which of them, when the manifest asks for the same permission more than once, as the manifest narrows it: one type alone is { \"kind\": \"helpers/recipe\" }, and one it does not narrow is {}. Left out, any of them is enough.";
 
 const NOT_WELL_NAMED: (Refused, &str) = (
     Refused::Invalid,
