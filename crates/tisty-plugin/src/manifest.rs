@@ -514,15 +514,18 @@ fn reach(rule: &'static Rule, said: &SaidPermission) -> Result<Reach, Refusal> {
     #[cfg(not(tisty_flag = "plugin_api_next"))]
     let accounts: (bool, &[SaidService]) = (false, &[]);
     #[cfg(tisty_flag = "plugin_api_next")]
-    let programs = said.programs.as_deref();
+    let programs = (
+        said.programs.is_some(),
+        said.programs.as_deref().unwrap_or(&[]),
+    );
     #[cfg(not(tisty_flag = "plugin_api_next"))]
-    let programs: Option<&[String]> = None;
+    let programs: (bool, &[String]) = (false, &[]);
     let given = [
         ("list", said.list.is_some()),
         ("folder", said.folder.is_some()),
         ("hosts", said.hosts.is_some()),
         ("accounts", accounts.0),
-        ("programs", programs.is_some()),
+        ("programs", programs.0),
         ("event", said.event.is_some()),
         ("kind", said.kind.is_some()),
     ];
@@ -582,7 +585,7 @@ fn reach(rule: &'static Rule, said: &SaidPermission) -> Result<Reach, Refusal> {
         },
         Narrowing::RequiredHosts => hosts(rule, said.hosts.as_deref().unwrap_or_default()),
         Narrowing::RequiredAccounts => accounts::reach(rule, accounts.1),
-        Narrowing::RequiredPrograms => programs_here::reach(rule, programs.unwrap_or_default()),
+        Narrowing::RequiredPrograms => programs_here::reach(rule, programs.1),
         Narrowing::RequiredEvent => said
             .event
             .as_deref()
