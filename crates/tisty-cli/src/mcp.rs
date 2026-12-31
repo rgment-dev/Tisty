@@ -43,6 +43,7 @@ use tasks::{
 use kept::asked::scoped;
 use kept::doc_names::{doc_named, doc_titled, linked_task, named_doc, page_task, title_of};
 use kept::folders::{as_path, folder_found, folder_named, trail};
+use kept::newest::NEWEST_SHOWN;
 use kept::refused::{Refused, moved};
 use kept::shown::{grew, said, when};
 use kept::{
@@ -72,7 +73,7 @@ use asked::{Takes, only_what_it_takes, short_and_plain, text, what_it_takes, wit
 use catalogue::{instructions, tools};
 use gists::{A_GIST_IN_A_LINE, gist_of, gist_told};
 use hitching::hitch;
-use looking::{NEWEST_SHOWN, gone, how_it_ended};
+use looking::{gone, how_it_ended};
 use parting::{Part, WHOLE_UP_TO, nothing_between, part_asked};
 use tisty_core::api::tasks::sourced::{alike, already};
 
