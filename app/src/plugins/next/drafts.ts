@@ -1,7 +1,9 @@
 import { callToken, pluginPageGone, pluginPageRead } from "../../api/plugins";
 import type { Bridge, Wiring } from "../door/bridge";
+import { called } from "../door/methods";
+import { handAt, triesAgain } from "../kept/hand";
 import type { Method, Methods } from "../kept/method";
-import { called, HOLD_METHOD, handAt, triesAgain } from "../methods";
+import { HOLD_METHOD } from "../kept/methodPermissions";
 import { wasStopped } from "../unlanded";
 import type { Family } from "./family";
 import type { DraftCard, DraftsGetArgs, DraftsHoldArgs, ListOfDraftCard, Settled } from "./types";

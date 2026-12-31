@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { adopt, fill, t } from "../locales";
 import { openBridge } from "../plugins/door/bridge";
 import type { Method } from "../plugins/kept/method";
-import { refusalOf, refused } from "../plugins/methods";
+import { refusalOf, refused } from "../plugins/kept/refusal";
 import { nameless, notWritten, wordsOf } from "../plugins/saying";
 
 const EVERY = [

@@ -2,9 +2,9 @@ import type { Answer } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { looksAgain } from "./agentsSeen";
 import { askPerson, oneAtATime } from "./asking";
+import { called } from "./door/methods";
 import { type Hand, handless } from "./gesture";
 import type { Methods, Waiting } from "./kept/method";
-import { called } from "./methods";
 import { saidEnough, saidNo, saidYes } from "./noes";
 
 export const IMPORT_METHOD = "agents.openImport";

@@ -4,8 +4,7 @@ import type { Footing } from "../footing";
 import { footNow } from "../footNow";
 import { handless } from "./gesture";
 import type { Methods } from "./kept/method";
-import { BridgeRefusal } from "./kept/refusal";
-import { refused } from "./methods";
+import { BridgeRefusal, refused } from "./kept/refusal";
 
 export const ROUND_METHOD = "sync.run";
 const PERMISSION = "sync.run";

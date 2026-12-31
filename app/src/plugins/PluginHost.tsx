@@ -23,6 +23,7 @@ import {
 import { openedWith } from "./carrying";
 import { settlesChanges } from "./changesAsking";
 import { CALL_TIMEOUT_MS } from "./door/bridge";
+import { reads } from "./door/methods";
 import { settlesDrafts } from "./draftsAsking";
 import { type FolderPlace, setPageOpener } from "./folders";
 import { seeFolderWays, setFoldersTeller } from "./folderWays";
@@ -38,7 +39,6 @@ import { lookAgain, tellsChange } from "./lacking";
 import { asksTargets, takenBack } from "./linkedAsking";
 import { proposes } from "./linkedProposing";
 import { groupsDrawn, setGroups } from "./linksSeen";
-import { reads } from "./methods";
 import { nextMethods, textLinks } from "./next";
 import { useNoticing } from "./next/noticing";
 import { useRinging } from "./next/ringing";

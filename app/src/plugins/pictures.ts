@@ -1,10 +1,11 @@
 import type { BlockDrawArgs } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { lit } from "../ui/lit";
+import { checks, reads } from "./door/methods";
 import { mountPlugin } from "./frame";
 import { blocksOf } from "./host";
 import { grantsOf } from "./kept/grants";
-import { checks, DRAWS, DRAWS_TEXT, reads } from "./methods";
+import { DRAWS, DRAWS_TEXT } from "./kept/methodPermissions";
 
 export type BlockSource = Pick<BlockDrawArgs, "language" | "source">;
 

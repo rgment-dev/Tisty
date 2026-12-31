@@ -13,9 +13,10 @@ vi.mock("../plugins/served", async (real) => ({
 
 import { pluginCall } from "../api/plugins";
 import { adopt } from "../locales";
+import { called } from "../plugins/door/methods";
 import { changedSaid, mediaSaid, sizeSaid } from "../plugins/filesSaid";
 import { handOf } from "../plugins/gesture";
-import { called, SENT_WITHIN_MS } from "../plugins/methods";
+import { SENT_WITHIN_MS } from "../plugins/kept/shown";
 import { FILES_READ, files } from "../plugins/next/files";
 import type { FileCard } from "../plugins/next/types";
 

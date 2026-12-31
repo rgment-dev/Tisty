@@ -9,11 +9,11 @@ import {
 } from "../../api/plugins";
 import { argued } from "../argued";
 import type { Bridge, Wiring } from "../door/bridge";
+import { brought } from "../door/methods";
 import type { Methods } from "../kept/method";
-import { BridgeRefusal } from "../kept/refusal";
+import { BridgeRefusal, refusalOf } from "../kept/refusal";
 import { onGroups } from "../linksSeen";
 import { onLook } from "../look";
-import { brought, refusalOf } from "../methods";
 import type { Family } from "./family";
 import type { Refusal } from "./types";
 

@@ -4,6 +4,7 @@ import { AGENTS_CHANGED } from "../agentsSync";
 import { onFocused } from "../api/events";
 import { fill } from "../locales";
 import type { Bridge } from "./door/bridge";
+import { reads } from "./door/methods";
 import {
   type FolderKept,
   type FolderPlace,
@@ -20,7 +21,6 @@ import { handWhile, oneGesture } from "./gesture";
 import { PING_METHOD } from "./health";
 import { official } from "./host";
 import { BridgeRefusal } from "./kept/refusal";
-import { reads } from "./methods";
 import { OPENS_WITHIN_MS } from "./PluginStage";
 import { usePageHeld } from "./pageHeld";
 import { pageMethods } from "./pageMethods";

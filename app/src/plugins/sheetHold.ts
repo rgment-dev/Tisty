@@ -3,10 +3,10 @@ import type { HandAt } from "../api/plugins";
 import { draftLanded, draftSetAside, draftTyped, letDraftGo, pageWrites } from "../drafts";
 import { asideWords, letAsideGo, setAside } from "../keptAside";
 import { holds, PATIENCE, queued, within } from "../saving";
+import { called } from "./door/methods";
 import type { Press } from "./gesture";
 import type { Method, Typed } from "./kept/method";
 import { BridgeRefusal } from "./kept/refusal";
-import { called } from "./methods";
 import { keepsWords, landedIn } from "./writing";
 
 const READ = "docs.get" satisfies keyof TistyMethods;

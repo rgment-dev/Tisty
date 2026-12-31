@@ -15,8 +15,9 @@ vi.mock("../plugins/served", async (original) => ({
   DOORS: (await import("../plugins/apiNext")).DOORS,
 }));
 
+import { reads } from "../plugins/door/methods";
 import { oneGesture } from "../plugins/gesture";
-import { reads, triesAgain, typedIn } from "../plugins/methods";
+import { triesAgain, typedIn } from "../plugins/kept/hand";
 
 const AT = { kind: "ideas", doc: "sheet" };
 const ARGS = { id: "sheet", print: "p", text: "words" };

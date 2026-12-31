@@ -33,3 +33,5 @@ export interface Method {
 export type Typed = Promise<(Press & HandAt) | undefined>;
 
 export type Methods = Readonly<Record<string, Method>>;
+
+export const LONGEST_BOUNDED_IN_RUST = 32_000_000;

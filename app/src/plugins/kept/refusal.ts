@@ -1,5 +1,6 @@
 import type { Refusal } from "../next/types";
 import type { Reason } from "../saying";
+import { NUMBERS } from "../served";
 
 export interface Theirs {
   readonly message: string;
@@ -30,4 +31,22 @@ export class BridgeRefusal extends Error {
     if (told.reason !== undefined) this.reason = told.reason;
     if (told.said !== undefined) this.said = told.said;
   }
+}
+
+const isRefusal = (word: unknown): word is Refusal =>
+  typeof word === "string" && Object.prototype.hasOwnProperty.call(NUMBERS, word);
+
+type Said = { code: number; message: unknown; data?: object; reason?: Reason };
+
+const isSaid = (error: unknown): error is Said =>
+  typeof error === "object" && typeof (error as Said | null)?.code === "number";
+
+export function refusalOf(error: unknown): BridgeRefusal {
+  if (isRefusal(error)) return new BridgeRefusal(error);
+  if (!isSaid(error) || !isRefusal(error.message)) return new BridgeRefusal("failed");
+  return new BridgeRefusal(error.message, { data: error.data, reason: error.reason });
+}
+
+export function refused(error: unknown): never {
+  throw refusalOf(error);
 }

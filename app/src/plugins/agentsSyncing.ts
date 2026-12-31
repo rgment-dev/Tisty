@@ -11,10 +11,10 @@ import {
 } from "../agentsSync";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { askPerson, oneAtATime } from "./asking";
+import { called } from "./door/methods";
 import { type Hand, handless } from "./gesture";
 import type { Methods, Waiting } from "./kept/method";
 import { BridgeRefusal } from "./kept/refusal";
-import { called } from "./methods";
 import { saidEnough, saidNo, saidYes } from "./noes";
 
 export const SYNC_METHOD = "agents.runSync";

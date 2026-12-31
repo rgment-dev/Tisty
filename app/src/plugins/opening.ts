@@ -17,9 +17,8 @@ import { declaresPage, openPage } from "./folders";
 import { type Hand, handless } from "./gesture";
 import { openPlugins } from "./host";
 import type { Method, Methods } from "./kept/method";
-import { BridgeRefusal } from "./kept/refusal";
+import { BridgeRefusal, refusalOf, refused } from "./kept/refusal";
 import { ledTo } from "./leading";
-import { refusalOf, refused } from "./methods";
 import { LONGEST_TEXT, painted, saidBy } from "./painting";
 import { pictured } from "./pictures";
 

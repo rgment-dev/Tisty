@@ -23,9 +23,9 @@ vi.mock("../plugins/served", async (real) => ({
 
 import { t } from "../locales";
 import { openBridge } from "../plugins/door/bridge";
+import { reads } from "../plugins/door/methods";
 import { handOf } from "../plugins/gesture";
 import { granted as grantsOf } from "../plugins/kept/grants";
-import { reads } from "../plugins/methods";
 import { nextMethods } from "../plugins/next";
 
 const plugin = { id: "acme", name: "Acme", granted: [] } as unknown as OpenPlugin;

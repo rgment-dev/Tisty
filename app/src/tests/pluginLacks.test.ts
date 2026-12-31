@@ -13,9 +13,9 @@ import type { LeftOff } from "../api/pluginOpened";
 import { pluginCall, pluginStanding } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { openBridge, type Wiring } from "../plugins/door/bridge";
+import { reads } from "../plugins/door/methods";
 import type { Methods } from "../plugins/kept/method";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import { reads } from "../plugins/methods";
 import { asksPermissions, CHECK_METHOD } from "../plugins/permissions";
 import { wordsOf } from "../plugins/saying";
 

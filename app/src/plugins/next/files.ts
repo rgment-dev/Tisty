@@ -1,9 +1,9 @@
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { type PlacesShown, pluginPlacedPick, pluginPlacedYes } from "../../api/pluginPlaces";
 import { askPerson, oneAtATime } from "../asking";
+import { called } from "../door/methods";
 import { type Hand, handless } from "../gesture";
-import type { Waiting } from "../kept/method";
-import { called, LONGEST_BOUNDED_IN_RUST } from "../methods";
+import { LONGEST_BOUNDED_IN_RUST, type Waiting } from "../kept/method";
 import { saidEnough, saidNo, saidYes } from "../noes";
 import { askedForOnce } from "../placesOnce";
 import { DOORS } from "../served";

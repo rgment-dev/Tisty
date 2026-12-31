@@ -18,9 +18,8 @@ import { ungranted, type Wiring } from "./door/bridge";
 import { handless } from "./gesture";
 import { openPlugins } from "./host";
 import type { Methods, Waiting } from "./kept/method";
-import { BridgeRefusal } from "./kept/refusal";
+import { BridgeRefusal, refusalOf } from "./kept/refusal";
 import { answeredLacking, dropsLacking, follows, lookAgain, silenced } from "./lacking";
-import { refusalOf } from "./methods";
 
 export const CHECK_METHOD = "permissions.check";
 export const REQUEST_METHOD = "permissions.ask";
