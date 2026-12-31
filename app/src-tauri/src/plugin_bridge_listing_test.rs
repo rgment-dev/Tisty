@@ -1,6 +1,6 @@
 use serde_json::json;
 use tisty_core::Op;
-use tisty_core::event::{DocAdd, FolderAdd, Said};
+use tisty_core::event::{DocAdd, Filed, FolderAdd, Said};
 use ulid::Ulid;
 
 use super::*;
@@ -172,6 +172,61 @@ fn every_document_comes_once_whichever_page_it_is_on() {
     assert_eq!(ids(&first, "items").len(), MOST_ITEMS);
     assert_eq!(rest["next"], Value::Null);
     assert_eq!([ids(&first, "items"), ids(&rest, "items")].concat(), made);
+}
+
+fn positions(said: &Value) -> Vec<u64> {
+    let all = said["items"].as_array().unwrap().iter();
+    all.map(|one| one["position"].as_u64().unwrap()).collect()
+}
+
+fn put(room: &Room, orders: &[&str], under: &DocAdd) {
+    let made = room.made(&vec!["# Trip\n"; orders.len()], under.clone());
+    let ops = made.into_iter().zip(orders).map(|((id, _), order)| {
+        let order = Some((*order).to_owned());
+        Op::DocMove {
+            id,
+            d: Filed {
+                order,
+                ..Filed::default()
+            },
+        }
+    });
+    held(&room.session).commit_all(ops.collect()).unwrap();
+}
+
+#[test]
+fn each_document_says_where_the_person_left_it_whatever_the_list_leaves_out() {
+    let room = room();
+    put(&room, &["c", "a", "b", "b"], &DocAdd::default());
+
+    let all = room.lists(json!({}));
+    let after = json!({ "after": key_at(&room, 1) });
+
+    assert_eq!(positions(&all), [3, 0, 1, 2]);
+    assert_eq!(positions(&room.lists(after)), [1, 2]);
+}
+
+#[test]
+fn a_position_counts_nothing_the_plugin_may_not_read() {
+    let room = room();
+    let folder = Some(room.folder());
+    let inside = DocAdd {
+        folder,
+        ..DocAdd::default()
+    };
+    put(&room, &["a", "c"], &DocAdd::default());
+    put(&room, &["d", "b"], &inside);
+    let reach = json!({ "folder": folder.unwrap().to_string() });
+    let narrow = plugin("kanban-board", "1.1.0", &reach);
+
+    let said = room.asks(&narrow, Method::DocsList, json!({})).unwrap();
+
+    assert_eq!(positions(&said), [1, 0]);
+}
+
+fn key_at(room: &Room, nth: usize) -> String {
+    let now = held(&room.session);
+    now.state.docs.keys().nth(nth).unwrap().to_string()
 }
 
 #[test]

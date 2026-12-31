@@ -214,6 +214,12 @@ export interface DocListed {
    * one.
    */
   readonly pageOf: string | null;
+  /**
+   * Where the person left it, from 0, among all the plugin reaches: of two in one folder, or two
+   * pages of one document, the lower is first in the sidebar. It tells nothing else, and changes as
+   * others move, come or go.
+   */
+  readonly position: number;
   /** Its tags. */
   readonly tags: readonly string[];
   /** Its title, or null when it has none. */

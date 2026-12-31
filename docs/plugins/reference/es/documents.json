@@ -13,6 +13,10 @@
         {
           "since": "1.1.0",
           "said": "Un filtro que nombra una carpeta o un documento principal que no puedes leer da una lista vacía, sin error."
+        },
+        {
+          "since": "1.1.0",
+          "said": "Para mostrar los documentos en el orden de la barra lateral, obtén todas las respuestas y ordena por `position`."
         }
       ],
       "params": {
@@ -1834,6 +1838,7 @@
         "folder": "Identificador de la carpeta que lo contiene, o `null` si está suelto.",
         "pageOf": "Identificador del documento del que es página, o `null` si no es página o no puedes leerlo.",
         "above": "Documento del que es página, o `null` en los mismos casos.",
+        "position": "Dónde lo dejó la persona, contando desde 0 entre todo lo que tu plugin puede leer. Entre dos documentos de la misma carpeta, o dos páginas del mismo documento, el menor va primero en la barra lateral. No dice nada más, y cambia cuando otros se mueven, se añaden o se quitan.",
         "tags": "Sus etiquetas.",
         "language": "Idioma en que está escrito, o `null` si no lo indica.",
         "createdAt": "Fecha y hora de creación, o `null` si no se conoce.",

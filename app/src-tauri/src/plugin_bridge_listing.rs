@@ -1,6 +1,6 @@
 //! docs.list and docs.search as the next minor asks for them: only what meets a filter, and with what each header says.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -166,6 +166,7 @@ impl<'a> Desk<'a> {
             next,
             apart: Vec::new(),
         };
+        let positions = self.positions();
         for (kept, why) in all {
             if let Some(why) = why {
                 let id = kept.file.clone();
@@ -175,6 +176,7 @@ impl<'a> Desk<'a> {
             said.items.push(DocListed {
                 card: doc_card(self.state, self.record, kept),
                 above: self.above(kept),
+                position: positions.get(&kept.id).copied().unwrap_or_default(),
                 fields: None,
                 words_fields: None,
             });
@@ -183,6 +185,16 @@ impl<'a> Desk<'a> {
             said,
             with_fields: with_fields.0 == Some(true),
         })
+    }
+
+    /// Counted among what the plugin reaches alone: a gap, or the key itself, would tell of what it may not read.
+    fn positions(&self) -> HashMap<DocId, usize> {
+        let reached =
+            |kept: &&Kept| !(self.stopped)() && doc_reached(self.state, self.record, kept);
+        let mut all: Vec<&Kept> = self.state.papers().filter(reached).collect();
+        all.sort_by(|one, other| (&one.order, one.id).cmp(&(&other.order, other.id)));
+        let numbered = all.into_iter().enumerate();
+        numbered.map(|(nth, kept)| (kept.id, nth)).collect()
     }
 
     fn sought(&self, args: &Value) -> Result<Planned, Fault> {
