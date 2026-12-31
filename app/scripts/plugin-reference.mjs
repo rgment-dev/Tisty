@@ -87,15 +87,19 @@ const marksIn = (value) => (isHeld(value) ? [...(isMark(value.since) ? [value.si
 /** Whether some of the words wait for a version later than this one. */
 export const waitsFor = (words, version) => marksIn(words).some((since) => isLater(since, version));
 
-// A call or a type says its `since` beside its words; a text of one is marked as { since, said }.
+const changeOf = ({ said, later }) => {
+  if (!isMark(later.since) || !later.said) throw new Error(`what "${said}" becomes later needs its since and its said`);
+  return later;
+};
+
+// A call or a type says its `since` beside its words; a text of one is marked as { since, said }, or { said, later: { since, said } } when it changes.
 /** The words as a version of the API has them, without what only a later one declares. */
 export const wordsAsOf = (value, version) => {
   if (!isHeld(value)) return value;
   if (Array.isArray(value)) return value.map((one) => wordsAsOf(one, version)).filter((one) => one !== undefined);
-  if (isMark(value.since)) {
-    if (isLater(value.since, version)) return undefined;
-    if ("said" in value) return value.said;
-  }
+  if (isMark(value.since) && isLater(value.since, version)) return undefined;
+  if ("said" in value && isHeld(value.later)) return wordsAsOf(changeOf(value), version) ?? value.said;
+  if (isMark(value.since) && "said" in value) return value.said;
   return Object.fromEntries(Object.entries(value).flatMap(([name, one]) => (wordsAsOf(one, version) === undefined ? [] : [[name, wordsAsOf(one, version)]])));
 };
 
@@ -129,6 +133,8 @@ export const amissIn = ({ calls, types }, rules, words, partial = false) => {
     const told = words.calls[name];
     if (!told) continue;
     if (!told.does) amiss.push(`${name} does not say what it does`);
+    if (told.waits === "") amiss.push(`${name} leaves waits empty`);
+    if (told.waits && rules.calls[name].limits.timeoutMs) amiss.push(`${name} says how long it waits, which rules.json already does`);
     matched(`${name}, params`, (types.get(args).fields ?? []).map((one) => one.name), told.params);
     for (const [param, text] of Object.entries(told.params ?? {})) for (const [said] of passedIn(name, param, text, rules)) amiss.push(`${name}, params: ${param} says "${said}", which rules.json does not`);
     matched(`${name}, errors`, rules.calls[name].refusals, told.errors);
@@ -249,7 +255,7 @@ export const referenceOf = ({ api, rules, contract, handlers, words, code }) => 
     if (callsInAWhile) rows.push([label("oftenLabel"), label("often", number(callsInAWhile), lasting(whileMs))]);
     for (const [name, value] of Object.entries(rest)) rows.push([LIMITS[name][code], valued(name, value)]);
     const waits = methods.get(call)["x-tisty-asks-the-person"] ? "waitsPerson" : "waitsWrite";
-    rows.push(timeoutMs ? [LIMITS.timeoutMs[code], lasting(timeoutMs)] : [label("waits"), label(waits)]);
+    rows.push(timeoutMs ? [LIMITS.timeoutMs[code], lasting(timeoutMs)] : [label("waits"), words.calls[call].waits ?? label(waits)]);
     return table([label("limit"), label("value")], rows);
   };
 
