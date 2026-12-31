@@ -125,11 +125,13 @@ impl Described for MirrorList {
                     state: MirrorState::ChangedBoth,
                     said: "It changed here and in the file.".to_owned(),
                     may: vec![MirrorMay::Review, MirrorMay::Pause, MirrorMay::Drop],
+                    paused: vec![],
                     review: Some("r-41".to_owned()),
                     ends: vec![MirrorEnd {
                         to: thing(json!({ "place": "inbox", "file": "trip.md" })),
                         part: None,
                         state: MirrorState::ChangedBoth,
+                        stopped: None,
                         against: None,
                         rivals: vec![],
                         changed_at: Some("2027-01-10T09:30:00Z".to_owned()),
@@ -148,11 +150,13 @@ impl Described for MirrorList {
                     state: MirrorState::Unjoined,
                     said: "It is in the folder and is not joined to any document.".to_owned(),
                     may: vec![],
+                    paused: vec![],
                     review: None,
                     ends: vec![MirrorEnd {
                         to: thing(json!({ "place": "inbox", "file": "loose.md" })),
                         part: None,
                         state: MirrorState::Unjoined,
+                        stopped: None,
                         against: None,
                         rivals: vec![],
                         changed_at: Some("2027-01-10T09:30:00Z".to_owned()),
@@ -171,6 +175,7 @@ impl Described for MirrorList {
                     state: MirrorState::InStep,
                     said: "It has nothing to keep yet.".to_owned(),
                     may: vec![MirrorMay::Pause, MirrorMay::Drop],
+                    paused: vec![],
                     review: None,
                     ends: vec![],
                     new: false,
@@ -206,9 +211,17 @@ impl Described for MirrorRun {
 impl Described for MirrorPause {
     const TEXT: Text = Text {
         summary: "Pauses the plugin's mirrors on this computer, or goes on with them.",
-        description: "A whole mirror, one thing of it, one of its places, or that thing there. The person sees it in Settings, and may do the same there.",
+        description: "A whole mirror, one thing of it, one of its places, or that thing there. To go on takes back the pause of that very thing and no other: one of a part of it stays. What the person paused only they let go on, and then it answers waiting. The person sees it in Settings, and may do the same there.",
         result: "paused",
-        refusals: &[DENIED, INVALID, MISSING],
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            (
+                Refused::Unfit,
+                "It is a part of what is paused whole, so it goes on only with all of it.",
+            ),
+        ],
         limits: &[],
         ..NEXT
     };
