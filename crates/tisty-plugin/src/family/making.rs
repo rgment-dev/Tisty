@@ -1,4 +1,4 @@
-use super::{Does, Door, Family, Promised};
+use super::{Does, Door, Exit, Family, Promised};
 use crate::calls;
 use crate::permission::{Class, Narrowing, Rule, rule};
 
@@ -34,6 +34,7 @@ const fn door(name: &'static str, does: Does, any: &'static [&'static str]) -> D
         gives: matches!(does, Does::Reads),
         grows: false,
         outside: false,
+        exit: Exit::Stays,
         ready: false,
     }
 }
@@ -81,6 +82,10 @@ impl Door {
             outside: true,
             ..self
         }
+    }
+
+    pub(crate) const fn leaves(self, exit: Exit) -> Self {
+        Self { exit, ..self }
     }
 
     /// Said by whoever writes what answers it.

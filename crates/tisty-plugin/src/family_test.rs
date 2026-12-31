@@ -484,3 +484,22 @@ fn a_plugin_told_of_alarms_or_folders_has_the_page_that_hears_them() {
     assert!(pages("clock.own") && pages("files.hear"));
     assert!(!pages("history.keep"));
 }
+
+#[test]
+fn only_these_calls_of_the_next_minor_leave_tisty_and_each_by_its_own_way() {
+    let leaving: Vec<_> = doors()
+        .filter(|door| door.exit != Exit::Stays)
+        .map(|door| (door.name, door.exit))
+        .collect();
+    let told = [
+        ("mirror.set", Exit::Beyond),
+        ("mirror.run", Exit::Unseen),
+        ("mirror.pause", Exit::Unseen),
+        ("mirror.drop", Exit::Beyond),
+        ("files.setAside", Exit::Beyond),
+        ("files.putBack", Exit::Beyond),
+        ("network.signIn", Exit::Beyond),
+        ("processes.keep", Exit::Beyond),
+    ];
+    assert_eq!(leaving, told);
+}

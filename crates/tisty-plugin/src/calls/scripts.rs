@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::things::{FileName, LONGEST_PLACE, Named, Outcome, Settled, Thing};
 use super::{Call, Count, Few, Listed, Maybe, Sought, Text};
-use crate::family::{Family, asks, permission, reads, writes};
+use crate::family::{Exit, Family, asks, permission, reads, writes};
 use crate::permission::Class;
 
 pub const MOST_SCRIPTS: usize = 20;
@@ -29,6 +29,7 @@ pub const FAMILY: Family = Family {
     doors: &[
         asks("processes.keep", &[KEEP])
             .may(&["platform.wsl", "files.pick", "files.read"])
+            .leaves(Exit::Beyond)
             .ready(),
         reads("processes.list", &[KEEP]).ready(),
         writes("processes.drop", &[KEEP]).ready(),

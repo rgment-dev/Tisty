@@ -1,5 +1,5 @@
 use crate::calls::{Ask, By, Lacks};
-use crate::family::{self, Door};
+use crate::family::{self, Door, Exit};
 use crate::manifest::{DIARY, Reach, Root};
 use crate::record::{Grant, Installed};
 use crate::sheets;
@@ -383,6 +383,89 @@ impl Method {
             Self::UiSetItems => "ui.bars",
             Self::TreeShow => crate::trees::PERMISSION,
             Self::Next(door) => door.first(),
+        }
+    }
+
+    /// Every call is named, so one that comes later is not let out unasked by an oversight.
+    pub const fn exit(self) -> Exit {
+        match self {
+            Self::NetworkFetch => Exit::Network,
+            Self::ProcessesRun | Self::AgentsRunHook => Exit::Runs,
+            Self::AgentsRunSync | Self::AgentsSetSync => Exit::Unseen,
+            Self::LinkedPropose
+            | Self::LinkedResolve
+            | Self::AgentsKeep
+            | Self::AgentsResolveChange
+            | Self::AgentsSetHere
+            | Self::AgentsAddLead
+            | Self::AgentsCreateRule
+            | Self::AgentsCopyRule
+            | Self::AgentsCreateSkill
+            | Self::AgentsMoveSkill
+            | Self::AgentsResolveShort
+            | Self::AgentsResolveDraft
+            | Self::AgentsSetHeader
+            | Self::AgentsCreateHook
+            | Self::AgentsSetHook
+            | Self::AgentsSetHookEntry => Exit::Beyond,
+            Self::TasksList
+            | Self::TasksGet
+            | Self::DocsList
+            | Self::DocsGet
+            | Self::LinksGetNetwork
+            | Self::LinksGetCard
+            | Self::LinksGetFile
+            | Self::LinksGetPreview
+            | Self::StoreGet
+            | Self::StoreSet
+            | Self::StoreDelete
+            | Self::StoreList
+            | Self::PlatformListWsl
+            | Self::SyncCheck
+            | Self::TasksCreate
+            | Self::TasksAddNote
+            | Self::LinkedList
+            | Self::LinkedGet
+            | Self::LinkedCheck
+            | Self::LinkedAsk
+            | Self::SettingsGet
+            | Self::AgentsCheck
+            | Self::AgentsList
+            | Self::AgentsGetWaiting
+            | Self::AgentsGetReaders
+            | Self::AgentsPlanSkill
+            | Self::AgentsGetMeters
+            | Self::TasksSearch
+            | Self::TasksListLists
+            | Self::DocsListFolders
+            | Self::DocsSearch
+            | Self::DocsListBlocks
+            | Self::DocsListEntries
+            | Self::DocsDraw
+            | Self::AgentsGet
+            | Self::AgentsGetDiff
+            | Self::AgentsGetCopy
+            | Self::AgentsGetChanges
+            | Self::AgentsListHooks
+            | Self::AgentsGetHook
+            | Self::AgentsSetMeterMark
+            | Self::AgentsOpenImport
+            | Self::AgentsListDrafts
+            | Self::DocsUpdate
+            | Self::DocsAppend
+            | Self::DocsAddEntry
+            | Self::DocsCreate
+            | Self::DocsUnflag
+            | Self::DocsMoveEntry
+            | Self::DocsUpdateEntry
+            | Self::DocsDeleteEntry
+            | Self::TasksListRecords
+            | Self::TasksListNotes
+            | Self::AgentsListSessions
+            | Self::NoticesShow
+            | Self::UiSetItems
+            | Self::TreeShow => Exit::Stays,
+            Self::Next(door) => door.exit,
         }
     }
 

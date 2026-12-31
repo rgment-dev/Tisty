@@ -1195,3 +1195,36 @@ fn a_root_given_above_the_ceiling_of_its_provenance_is_not_held() {
     one.provenance = Provenance::ReviewedToChangeTisty;
     assert!(holds_root(&one, rule.id, Root::Agents));
 }
+
+#[test]
+fn only_these_calls_leave_tisty_and_each_by_its_own_way() {
+    let leaving: Vec<_> = METHODS
+        .iter()
+        .map(|(name, method)| (*name, method.exit()))
+        .filter(|(_, exit)| *exit != Exit::Stays)
+        .collect();
+    let told = [
+        ("network.fetch", Exit::Network),
+        ("linked.propose", Exit::Beyond),
+        ("linked.resolve", Exit::Beyond),
+        ("processes.run", Exit::Runs),
+        ("agents.keep", Exit::Beyond),
+        ("agents.resolveChange", Exit::Beyond),
+        ("agents.setHere", Exit::Beyond),
+        ("agents.addLead", Exit::Beyond),
+        ("agents.createRule", Exit::Beyond),
+        ("agents.copyRule", Exit::Beyond),
+        ("agents.createSkill", Exit::Beyond),
+        ("agents.moveSkill", Exit::Beyond),
+        ("agents.resolveShort", Exit::Beyond),
+        ("agents.createHook", Exit::Beyond),
+        ("agents.setHeader", Exit::Beyond),
+        ("agents.setHook", Exit::Beyond),
+        ("agents.runHook", Exit::Runs),
+        ("agents.setHookEntry", Exit::Beyond),
+        ("agents.resolveDraft", Exit::Beyond),
+        ("agents.runSync", Exit::Unseen),
+        ("agents.setSync", Exit::Unseen),
+    ];
+    assert_eq!(leaving, told);
+}
