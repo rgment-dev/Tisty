@@ -130,7 +130,7 @@
   "pluginUpdateHas": "Permissions it already has: {{name}}",
   "pluginUpdateCancelled": "If you cancel, you stay on version {{name}}.",
   "pluginUpdateWarning": "“{{name}}” is unverified: Tisty's community did not approve it and nobody checked what it does.\n\nUpdate it only if you trust its author.",
-  "pluginUpdateUnproven": "Tisty can't check that this file comes from the same author. If you update, it gets the permissions, the settings and the data of “{{name}}”.",
+  "pluginUpdateUnproven": "Tisty can't check that this file comes from the same author. If you update, it gets everything you gave “{{name}}”: permissions, folders, sites, accounts, approved scripts, synced files, settings and data.",
   "pluginUpdateAnyway": "Update anyway",
   "pluginUpdateRefusedTitle": "It can't be updated",
   "pluginUpdateKeeps": "You stay on version {{name}}, unchanged.",
