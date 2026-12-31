@@ -463,7 +463,9 @@ pub fn plugins_open(
         let now = held(&session);
         crate::answers::plugins::let_go_unserved(&cache);
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugins::door::taken_back::settled(&now.state, &before, &cache);
+        crate::plugins::door::taken_back::settled(&now.state, &before, &cache, |held| {
+            let _ = crate::answers::plugins::recorded(&cache, held);
+        });
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugins::kept::synced::settled(&now, &before, &cache);
         drop(now);
