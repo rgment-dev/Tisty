@@ -74,6 +74,15 @@ describe("what Rust drew, finished by the window", () => {
     });
   });
 
+  it("keeps the print the next minor gives, and adds none of its own", async () => {
+    const said = { items: [], next: null, print: "p1" };
+
+    expect(await entriesDrawn(said, "pc-1", "diary")).toEqual(said);
+    expect(await entriesDrawn({ items: [], next: null }, "pc-1", "diary")).not.toHaveProperty(
+      "print",
+    );
+  });
+
   it("draws a block with the plugin the document is lent to", async () => {
     lentIn.mockResolvedValue((id: string) => (id === "pc-1" ? [DRAWER] : []));
     const key = pictureKey({ language: "mermaid", source: "graph TD" });
