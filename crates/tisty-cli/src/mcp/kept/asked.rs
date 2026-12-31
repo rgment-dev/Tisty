@@ -2,8 +2,8 @@ use serde_json::Value;
 use tisty_core::api::tasks::view;
 use tisty_core::model::{DateSpec, Priority};
 
-use super::super::tool_list;
 use super::refused::Refused;
+use super::tool_list;
 
 const AT_MOST: &[(&str, usize)] = &[
     ("title", 500),

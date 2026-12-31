@@ -9,5 +9,6 @@ pub(super) mod relayed;
 pub(super) mod resources;
 pub(super) mod secrets_out;
 pub(super) mod surface;
-pub(super) mod tool_list;
 pub(super) mod witnessed;
+
+pub(super) use super::kept::tool_list;

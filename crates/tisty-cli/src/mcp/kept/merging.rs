@@ -1,6 +1,6 @@
 use serde_json::{Map, Value};
 
-use super::super::jsonrpc::told;
+use super::telling::told;
 
 pub(in crate::mcp) fn merge_answers(mut answers: Vec<Value>) -> Value {
     if answers.len() == 1 {

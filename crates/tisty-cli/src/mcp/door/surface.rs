@@ -1,6 +1,5 @@
 mod arguments;
 mod document_calls;
-mod merging;
 mod task_calls;
 mod workspace_calls;
 
@@ -10,11 +9,11 @@ use tisty_core::Paths;
 use super::super::Refused;
 use super::super::asked::Takes;
 use super::super::chores::propose;
+pub(in crate::mcp) use super::super::kept::merging::merge_answers;
 use super::super::looking::catch_up;
 use super::super::papers::writing::write_doc;
 use super::super::spoken::spoken;
 use document_calls::{doc_annotate, doc_edit, doc_edit_table, doc_organize, file_transfer};
-pub(in crate::mcp) use merging::merge_answers;
 use task_calls::{task_edit_steps, task_note, task_resolve, task_update};
 use workspace_calls::{workspace_help, workspace_read, workspace_search};
 

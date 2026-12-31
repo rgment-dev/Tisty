@@ -15,7 +15,7 @@ use super::super::super::{
 };
 use super::super::jsonrpc::told;
 use super::arguments::{map_without, require_enum};
-use super::merging::merge_answers;
+use super::merge_answers;
 
 pub(super) fn task_update(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let Some(task_id) = text(args, "task") else {

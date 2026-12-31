@@ -2,13 +2,7 @@ use std::time::{Duration, Instant};
 
 use tisty_core::witness::{self, Fact};
 
-#[derive(Clone, Copy)]
-pub(in crate::mcp) enum Ended {
-    Ok,
-    Refused(&'static str),
-    Failed(&'static str),
-    Protocol(i32),
-}
+pub(in crate::mcp) use super::super::kept::call_ended::Ended;
 
 #[derive(Clone, Copy)]
 enum Kind {

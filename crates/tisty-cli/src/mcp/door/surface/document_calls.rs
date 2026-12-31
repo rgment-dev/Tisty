@@ -16,7 +16,7 @@ use super::super::super::papers::writing::{append_doc, restore_doc, write_doc};
 use super::super::super::spoken::spoken;
 use super::super::super::{Refused, opened, refoldering, unflagging};
 use super::arguments::{map_without, require_enum};
-use super::merging::merge_answers;
+use super::merge_answers;
 
 pub(super) fn doc_edit(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let mode = require_enum(
