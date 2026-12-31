@@ -1335,12 +1335,33 @@ fn a_draft_of_an_agent_says_whether_it_is_a_rule_a_skill_or_a_hook() {
 #[test]
 fn a_secret_in_the_headers_of_what_waits_comes_covered() {
     let room = room();
-    let text = format!("---\ntoken: {TOKEN}\n---\n\n# Acta\n");
-    let review = room.lay_new(None, &text, 1);
+    let head = format!("mood: calm\ntoken: {TOKEN}\n  more: x\nkeys:\n  - one\n  - {TOKEN}");
+    let review = room.lay_new(None, &format!("---\n{head}\n---\n\n# Acta\n"), 1);
 
-    let told = headers_of(&room, &all_of_it(), &review).to_string();
+    let told = headers_of(&room, &all_of_it(), &review);
 
-    assert!(!told.contains(TOKEN), "{told}");
+    assert!(!told.to_string().contains(TOKEN), "{told}");
+    assert_eq!(told[0]["mood"], "calm");
+    assert!(told[0]["token"].as_str().unwrap().starts_with('•'));
+    assert_eq!(told[0]["keys"], json!(["one", "••••••••"]));
+}
+
+#[test]
+fn a_page_that_says_it_is_a_diary_is_judged_as_the_page_it_is() {
+    let room = room();
+    let (up, page) = (room.page("# Up\n"), room.page(UNO));
+    room.commit(Op::DocMove {
+        id: page.id,
+        d: tisty_core::event::Filed {
+            page_of: Some(Some(up.id)),
+            ..Default::default()
+        },
+    });
+    let review = room.lay_on(&page, UNO, "---\ndiary: on\n---\n\n# Dear\n", 1);
+
+    let told = headers_of(&room, &all_of_it(), &review);
+
+    assert_eq!(told[0]["diary"], "on");
 }
 
 fn chooses(room: &Room, kind: &str, plugins: &str) {
