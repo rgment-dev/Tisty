@@ -25,30 +25,24 @@ use tisty_plugin::settings::{Kind, LONGEST_SECRET, Setting};
 use tisty_plugin::share;
 use zeroize::Zeroizing;
 
-use super::{LONGEST_BODY, Refused, admitted, lacks};
 use crate::afar;
+use crate::plugin_bridge::{LONGEST_BODY, Refused, admitted, lacks};
 use crate::plugin_sends::{Item, What};
 
-#[path = "plugin_bridge_net_going.rs"]
 mod going;
 pub use going::call;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_bridge_net_account.rs"]
 pub mod account;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_bridge_net_carried.rs"]
 mod carried;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_bridge_net_given.rs"]
 mod given;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_bridge_net_kept.rs"]
-mod kept;
+mod parts;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_bridge_net_shaped.rs"]
 mod shaped;
 #[cfg(tisty_flag = "plugin_api_next")]
-pub use kept::forget;
+pub use parts::forget;
 
 // For the whole call, its answer read included, and under the window's own limit: the plugin hears what happened.
 const PATIENCE: Duration = Duration::from_secs(8);
@@ -697,7 +691,7 @@ async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result
             let said = Fetched {
                 status,
                 headers,
-                body: kept::nothing(),
+                body: parts::nothing(),
                 content,
                 next: None,
                 veiled: 0,
@@ -731,5 +725,5 @@ async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_net_test.rs"]
+#[path = "fetch_test.rs"]
 mod tests;

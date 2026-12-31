@@ -184,5 +184,5 @@ fn covered(value: Value, told: &dyn Fn(String) -> String) -> Value {
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_net_shaped_test.rs"]
+#[path = "shaped_test.rs"]
 mod tests;

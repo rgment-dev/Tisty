@@ -18,9 +18,10 @@ use tisty_plugin::record::Installed;
 use ulid::Ulid;
 use url::Url;
 
-use crate::plugin_bridge::{lacks, net::account as trade};
+use crate::plugin_bridge::lacks;
 use crate::plugin_letting::Letting;
 use crate::plugin_sends::{Leaves, Leaving, To};
+use crate::plugins::calls::network::fetch::account as trade;
 use crate::plugins::kept::accounts::{self as accounts, Account, Keyless};
 use crate::plugins::kept::approved::Approved;
 use crate::{Answer, Refusal, Session, held};

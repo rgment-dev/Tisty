@@ -187,5 +187,5 @@ pub fn forget(plugin: &str) {
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_net_kept_test.rs"]
+#[path = "parts_test.rs"]
 mod tests;

@@ -2,7 +2,7 @@ use serde_json::Value;
 use tisty_plugin::calls::network::{NetworkAskSite, NetworkSignIn};
 use tisty_plugin::calls::{Fault, Refused, json, read};
 
-use super::Asked;
+use crate::plugin_next::Asked;
 use crate::plugin_sign_in;
 use crate::plugins::asking::site;
 

@@ -25,7 +25,6 @@ pub mod filing;
 pub mod history;
 pub mod live;
 pub mod mirror;
-mod network;
 pub(crate) mod noticed;
 pub mod one_permission;
 pub mod reviews;
@@ -122,7 +121,7 @@ fn answers(name: &str) -> Option<Answers> {
         "docs.removeEntries" => filing::answer,
         "tasks.update" | "tasks.close" => tending::answer,
         "files.setAside" | "files.putBack" | "files.listAside" => aside::answer,
-        "network.askSite" | "network.signIn" => network::answer,
+        "network.askSite" | "network.signIn" => crate::plugins::calls::network::answer,
         "processes.keep" | "processes.list" | "processes.drop" => scripts::answer,
         _ => match name.split_once('.')?.0 {
             "activity" => activity::answer,

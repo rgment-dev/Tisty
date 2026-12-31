@@ -246,5 +246,5 @@ pub fn keyed(private: &Path, asked: &Asked, named: &Named) -> Result<Key, Refuse
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_net_account_test.rs"]
+#[path = "account_test.rs"]
 mod tests;
