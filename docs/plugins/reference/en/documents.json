@@ -5,15 +5,37 @@
       "notes": [
         "Each response holds up to 500 documents, oldest first. To get the following ones, repeat the call with the value of `next` in `after`.",
         "Locked and archived documents are included only if the plugin has `docs.locked`.",
-        "If the folder does not exist or is outside the plugin's reach, the list is empty. The call is not refused."
+        "If the folder does not exist or is outside the plugin's reach, the list is empty. The call is not refused.",
+        {
+          "since": "1.1.0",
+          "said": "With `every` you get only the documents that meet the filter. Those it cannot be decided for yet come in `apart`, and they count among the 500 of the response."
+        },
+        {
+          "since": "1.1.0",
+          "said": "A filter that names a folder or a parent document you cannot read gives an empty list, with no error."
+        }
       ],
       "params": {
         "after": "Value of `next` from the previous response. Used to get the following page.",
-        "folder": "Id of a folder. Limits the list to its documents and those in its subfolders."
+        "folder": "Id of a folder. Limits the list to its documents and those in its subfolders.",
+        "every": {
+          "since": "1.1.0",
+          "said": "Only the documents that meet this filter. If left out, all of them."
+        },
+        "fields": {
+          "since": "1.1.0",
+          "said": "With `true`, each document comes with what its headers say. If left out, without it."
+        }
       },
       "errors": {
         "denied": "The plugin has neither `docs.read` nor `docs.private`.",
-        "invalid": "`folder` is not an id, or `after` is not a value returned in `next`."
+        "invalid": {
+          "said": "`folder` is not an id, or `after` is not a value returned in `next`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "`folder` is not an id, `after` is not a value returned in `next`, or `every` is not a valid filter."
+          }
+        }
       }
     },
     "docs.get": {
@@ -83,7 +105,13 @@
         "denied": "The plugin has neither `docs.read` nor `docs.private`.",
         "behind": "The content of the document has not been downloaded to this computer yet.",
         "changed": "The document changed since `print` was returned. Call `docs.listEntries` again.",
-        "invalid": "`id` or `print` is missing, `entries` holds an identifier the document does not have, or `after` is not a value returned in `next`.",
+        "invalid": {
+          "said": "`id` or `print` is missing, `entries` holds an identifier the document does not have, or `after` is not a value returned in `next`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "`id` is missing, `entries` has an id the document does not have, or `after` is not a value returned in `next`."
+          }
+        },
         "missing": "The document does not exist, is outside the plugin's reach, or its content is not on this computer.",
         "too-big": "The document is larger than Tisty can open."
       }
@@ -339,15 +367,49 @@
       "notes": [
         "The search covers only the documents the plugin can read. The response does not reveal whether others matched.",
         "Locked and archived documents are included only if the plugin has `docs.locked`.",
-        "The plugin can run one document search at a time and up to 20 every 10 seconds."
+        {
+          "said": "The plugin can run one document search at a time and up to 20 every 10 seconds.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The plugin can run one search of texts at a time and up to 20 every 10 seconds. `in: \"titles\"` does not count towards this."
+          }
+        },
+        {
+          "since": "1.1.0",
+          "said": "With `every` it searches only the documents that meet the filter. Those it cannot be decided for are left out without saying so."
+        },
+        {
+          "since": "1.1.0",
+          "said": "With `in: \"titles\"` it looks at titles and at that of the parent document, without opening any text, so you can call it on every key press. The exact title comes first, then those that start with what was searched, and `line` is `null`."
+        }
       ],
       "params": {
-        "query": "Words to search for. The document must contain all of them. A phrase in double quotes is searched as a whole. If blank, there are no results.",
-        "limit": "Maximum number of results, from 1 to 50. If omitted, it is 20."
+        "query": {
+          "said": "Words to search for. The document must contain all of them. A phrase in double quotes is searched as a whole. If blank, there are no results.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Words to search for. The document must contain all of them. A phrase in double quotes is searched whole. If blank, there are no results, except with `in: \"titles\"`, which gives the last changed."
+          }
+        },
+        "limit": "Maximum number of results, from 1 to 50. If omitted, it is 20.",
+        "every": {
+          "since": "1.1.0",
+          "said": "Only the documents that meet this filter."
+        },
+        "in": {
+          "since": "1.1.0",
+          "said": "Where to look. If left out, in all they say."
+        }
       },
       "errors": {
         "denied": "The plugin has neither `docs.read` nor `docs.private`.",
-        "invalid": "`query` is missing or too long, or `limit` is not between 1 and 50.",
+        "invalid": {
+          "said": "`query` is missing or too long, or `limit` is not between 1 and 50.",
+          "later": {
+            "since": "1.1.0",
+            "said": "`query` is missing or too long, `limit` is not between 1 and 50, or `in` or `every` is not valid."
+          }
+        },
         "busy": "Another document search is in progress, or the plugin already ran 20 in the last 10 seconds."
       }
     },
@@ -481,14 +543,28 @@
       "notes": [
         "The network also includes the tags and files related to those tasks and documents.",
         "The result is `null` while Tisty has not finished reading the links. Repeat the call later.",
-        "It holds up to 12,000 nodes and 40,000 links. `leftOut` tells how many were left out."
+        "It holds up to 12,000 nodes and 40,000 links. `leftOut` tells how many were left out.",
+        {
+          "since": "1.1.0",
+          "said": "With `every` you get only the nodes that meet the filter, with the links between them. What it leaves out is not told or counted."
+        }
       ],
       "params": {
-        "near": "Id of the node the network is shown from. If omitted, it is the most recently changed task or document."
+        "near": "Id of the node the network is shown from. If omitted, it is the most recently changed task or document.",
+        "every": {
+          "since": "1.1.0",
+          "said": "Only the nodes that meet this filter."
+        }
       },
       "errors": {
         "denied": "The plugin does not have `links.read`.",
-        "invalid": "`near` is empty, too long or is not text."
+        "invalid": {
+          "said": "`near` is empty, too long or is not text.",
+          "later": {
+            "since": "1.1.0",
+            "said": "`near` is empty, too long or not text, or `every` is not a valid filter."
+          }
+        }
       }
     },
     "links.getCard": {
@@ -733,7 +809,15 @@
       "is": "Parameters of `docs.list`.",
       "fields": {
         "after": "Value of `next` from the previous response. Used to get the following page.",
-        "folder": "Id of a folder. Limits the list to its documents and those in its subfolders."
+        "folder": "Id of a folder. Limits the list to its documents and those in its subfolders.",
+        "every": {
+          "since": "1.1.0",
+          "said": "Only the documents that meet this filter."
+        },
+        "fields": {
+          "since": "1.1.0",
+          "said": "Whether each document comes with what its headers say."
+        }
       }
     },
     "DocRead": {
@@ -754,7 +838,15 @@
         "pageOf": "Id of the document it is a page of. It is `null` if it is not a page or if the plugin cannot read that document.",
         "print": "Fingerprint of the content, which `docs.update` requires to check that the document has not changed. It is `null` if the response does not hold the whole document.",
         "tags": "Tags of the document.",
-        "title": "Title of the document. It is `null` if it has none."
+        "title": "Title of the document. It is `null` if it has none.",
+        "fields": {
+          "since": "1.1.0",
+          "said": "What the header of the document says, by the name of each field. Empty if it has no header, and `null` if it cannot be read, as when it is too long."
+        },
+        "wordsFields": {
+          "since": "1.1.0",
+          "said": "What the header at the start of the text says, under that of the document. `null` if the text does not start with one that can be read."
+        }
       }
     },
     "MarkedIdea": {
@@ -780,7 +872,15 @@
       "fields": {
         "heading": "Heading of the idea within that document. It is `null` if the reference is to the whole document or to a task.",
         "id": "Id for `tasks.get` or `docs.get`. It may belong to an item that no longer exists or is outside the plugin's reach.",
-        "kind": "Whether it is a task or a document."
+        "kind": "Whether it is a task or a document.",
+        "gone": {
+          "since": "1.1.0",
+          "said": "`true` if that task or document is no longer there or you cannot read it. A heading that was removed from a document that is still there does not count."
+        },
+        "title": {
+          "since": "1.1.0",
+          "said": "What it is called, or `null` if it has no title or `gone` is `true`."
+        }
       }
     },
     "InsteadKind": {
@@ -822,7 +922,15 @@
         "icon": "Name of the folder's icon. It is `null` if it has none.",
         "id": "Id of the folder.",
         "name": "Name of the folder, as the person sees it.",
-        "parent": "Id of the folder that contains it. It is `null` if it is not inside another or if that folder is outside the plugin's reach."
+        "parent": "Id of the folder that contains it. It is `null` if it is not inside another or if that folder is outside the plugin's reach.",
+        "computer": {
+          "since": "1.1.0",
+          "said": "For a folder of assistants, whose computer it is for. `null` in any other folder, and if you reach it only through `docs.private`."
+        },
+        "shown": {
+          "since": "1.1.0",
+          "said": "`true` if the person has the plugin show this very folder. What is under it goes with it. `false` if you reach it only through `docs.private`."
+        }
       }
     },
     "DocsListFoldersArgs": {
@@ -967,14 +1075,26 @@
         "locked": "Whether the document is locked, by itself or through the item that contains it.",
         "pageOf": "Id of the document it is a page of. It is `null` if it is not a page or if the plugin cannot read that document.",
         "tags": "Tags of the document.",
-        "title": "Title of the document. It is `null` if it has none."
+        "title": "Title of the document. It is `null` if it has none.",
+        "above": {
+          "since": "1.1.0",
+          "said": "The document it is a page of, or `null` if it is not a page or you cannot read that one."
+        }
       }
     },
     "DocsSearchArgs": {
       "is": "Parameters of `docs.search`.",
       "fields": {
         "limit": "Maximum number of results, from 1 to 50. If omitted, it is 20.",
-        "query": "Words to search for. The document must contain all of them. A phrase in double quotes is searched as a whole. If blank, there are no results."
+        "query": "Words to search for. The document must contain all of them. A phrase in double quotes is searched as a whole. If blank, there are no results.",
+        "every": {
+          "since": "1.1.0",
+          "said": "Only the documents that meet this filter."
+        },
+        "in": {
+          "since": "1.1.0",
+          "said": "Where to look."
+        }
       }
     },
     "SomeOfBlockFound": {
@@ -1189,7 +1309,11 @@
         "agents": "Whether it is the agents folder or one of its subfolders, which hold the documents agents read.",
         "color": "Name of the colour of the folder or list. It is `null` if it has none.",
         "id": "Id of the folder or list.",
-        "name": "Name of the folder or list, as the person sees it."
+        "name": "Name of the folder or list, as the person sees it.",
+        "reserved": {
+          "since": "1.1.0",
+          "said": "Whether Tisty keeps it for something of its own, such as what assistants read, so what is in it is not the person's everyday notes."
+        }
       }
     },
     "Guess": {
@@ -1243,7 +1367,11 @@
     "LinksGetNetworkArgs": {
       "is": "Parameters of `links.getNetwork`.",
       "fields": {
-        "near": "Id of the node the network is shown from. If omitted, it is the most recently changed task or document."
+        "near": "Id of the node the network is shown from. If omitted, it is the most recently changed task or document.",
+        "every": {
+          "since": "1.1.0",
+          "said": "Only the nodes that meet this filter."
+        }
       }
     },
     "LinkCard": {
@@ -1286,7 +1414,11 @@
         "steps": "Progress of the task's steps. It is `null` if it has no steps.",
         "tags": "Tags of the task or document.",
         "title": "Title of the task or document.",
-        "words": "Number of words in the document. It is `null` for a task or if unknown."
+        "words": "Number of words in the document. It is `null` for a task or if unknown.",
+        "relations": {
+          "since": "1.1.0",
+          "said": "All that ties it to something else, each with its name and its way. What Tisty only guesses is not here."
+        }
       }
     },
     "Near": {
@@ -1417,21 +1549,59 @@
     "DocEntry": {
       "is": "An entry of a document.",
       "fields": {
-        "entry": "Identifies the entry while `print` does not change.",
+        "entry": {
+          "said": "Identifies the entry while `print` does not change.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Names the entry. It goes on naming it when it moves, when it changes and when the rest of the document changes, and never names another."
+          }
+        },
         "heading": "Heading of the entry. It is `null` in the text before the first heading.",
         "level": "Level of the heading, from 1 to 6. It is `null` in the text before the first heading and in the notes of the ideas sheet.",
         "day": "Day of the entry, such as `2026-12-21`, in a type written by days. It is `null` in any other type, or if the heading is not a date of that month. Two entries can have the same day.",
-        "pieces": "Content of the entry, in order. It is empty if there is nothing under the heading."
+        "pieces": "Content of the entry, in order. It is empty if there is nothing under the heading.",
+        "print": {
+          "since": "1.1.0",
+          "said": "Names what this entry says, heading included, whatever the rest of the document says."
+        }
       }
     },
     "DocPiece": {
       "is": "A part of an entry.",
       "fields": {
-        "entry": "Identifies the part while `print` does not change.",
+        "entry": {
+          "said": "Identifies the part while `print` does not change.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Names the part. It goes on naming it when it moves, when it changes and when the rest of the document changes, and never names another."
+          }
+        },
         "kind": "Type of content.",
-        "text": "Content, in Markdown. In a signed part, it starts with the line of the signature. A note comes without the marks that make it one.",
+        "text": {
+          "said": "Content, in Markdown. In a signed part, it starts with the line of the signature. A note comes without the marks that make it one.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Content, in Markdown. A signed part starts with the signature line. A note comes without its title, which goes in `title`, and without the marks that make it a note."
+          }
+        },
         "via": "Who signed the part. It is `null` if it is not signed.",
-        "at": "Date and time written in the signature or in the note, such as `2026-12-21 18:08`, without a time zone. It is `null` if there is none."
+        "at": "Date and time written in the signature or in the note, such as `2026-12-21 18:08`, without a time zone. It is `null` if there is none.",
+        "print": {
+          "since": "1.1.0",
+          "said": "Names what this part says, whatever the rest of the document says."
+        },
+        "title": {
+          "since": "1.1.0",
+          "said": "First line of a note when it names no date, colour or side. `null` in any other case."
+        },
+        "hue": {
+          "since": "1.1.0",
+          "said": "Colour the note names, or `null`."
+        },
+        "mark": {
+          "since": "1.1.0",
+          "said": "Mark an assistant left on the note, waiting for the person, or `null`."
+        }
       }
     },
     "PieceKind": {
@@ -1453,7 +1623,11 @@
       "is": "Entries of a document, drawn.",
       "fields": {
         "items": "Entries in this response, in the order they were requested.",
-        "next": "Value to send in `after`, with the same `entries`, to get what is left. It is `null` if nothing is."
+        "next": "Value to send in `after`, with the same `entries`, to get what is left. It is `null` if nothing is.",
+        "print": {
+          "since": "1.1.0",
+          "said": "Names what the whole document says now, the same `docs.get` gives."
+        }
       }
     },
     "DrawnEntry": {
@@ -1604,6 +1778,159 @@
         "lavender": "Lavender.",
         "violet": "Violet.",
         "magenta": "Magenta."
+      }
+    },
+    "DocsListed": {
+      "since": "1.1.0",
+      "is": "A page of the list of documents.",
+      "fields": {
+        "items": "The documents of this page.",
+        "apart": "Those of this page it cannot be decided for yet whether `every` takes them in. They have not left the list.",
+        "next": "Value to send in `after` for the following page, or `null` if this is the last."
+      }
+    },
+    "DocApart": {
+      "since": "1.1.0",
+      "is": "A document that may or may not meet the filter.",
+      "fields": {
+        "id": "Id of the document.",
+        "why": "Why it cannot be decided."
+      }
+    },
+    "ApartWhy": {
+      "since": "1.1.0",
+      "is": "Why it cannot be decided whether a document meets a filter.",
+      "values": {
+        "unread": "What it says cannot be read on this computer now. Also when the assistant that made it is no longer known and the filter asks for `madeHere`.",
+        "strange": "It says something `beside` does not name, or two things that cannot both be true."
+      }
+    },
+    "DocListed": {
+      "since": "1.1.0",
+      "is": "A document of the list, with what its headers say when you ask for it.",
+      "fields": {
+        "id": "Id of the document. It is the same in every call and in the network of links.",
+        "title": "Title of the document, or `null` if it has none.",
+        "kind": "`doc`, `diary`, `ideas` or your plugin's own type. A type of another plugin reads `doc`.",
+        "folder": "Id of the folder it is in, or `null` if it is loose.",
+        "pageOf": "Id of the document it is a page of, or `null` if it is not a page or you cannot read that one.",
+        "above": "The document it is a page of, or `null` in the same cases.",
+        "tags": "Its tags.",
+        "language": "Language it is written in, or `null` if it does not say.",
+        "createdAt": "When it was made, or `null` if not known.",
+        "changedAt": "When it was last written, or `null` if not known.",
+        "locked": "Whether it is locked, by itself or by what holds it.",
+        "archived": "Whether it is archived, by itself or by what holds it.",
+        "flagged": "Whether an assistant left a mark on it that waits for the person.",
+        "fields": "What `docs.get` gives as `fields`, or `null` if you did not ask for it or it cannot be read now.",
+        "wordsFields": "What `docs.get` gives as `wordsFields`, or `null`."
+      }
+    },
+    "DocAbove": {
+      "since": "1.1.0",
+      "is": "The document another is a page of.",
+      "fields": {
+        "id": "Its id.",
+        "title": "Its title, or `null` if it has none.",
+        "language": "Language it is written in, or `null` if it does not say."
+      }
+    },
+    "FieldsRead": {
+      "since": "1.1.0",
+      "is": "What a header says, by the name of each field, as `docs.setFields` takes it."
+    },
+    "Filter": {
+      "since": "1.1.0",
+      "is": "Which documents: those that meet all of what it says.",
+      "fields": {
+        "folder": "Id of a folder, for what is in it and in those below it.",
+        "parent": "Id of a document, for its pages.",
+        "kinds": "Any of these types, up to 20: your own, `diary`, `ideas` or `doc`. A document of another plugin's type does not match `doc`, though it reads `doc` in `kind`.",
+        "tags": "All of these tags, without `#`. Up to 50.",
+        "computers": "Whose computer its folder is for, any of these. If left out, any.",
+        "marked": "What in its header also says whose computer it is for. A document with that field goes only if its folder says the same. It counts only with `computers`.",
+        "madeHere": "Only those first kept in Tisty on this computer, wherever they are now.",
+        "fields": "What its fields say: the very same words, or words with named parts such as `{who}/notes/{name}`. A part takes no `/`, except a last one written `{name...}`. A list means any of them, with the same parts. Field names ignore case.",
+        "beside": "What else a field may say, up to 20 words or patterns each. A document where it says anything else goes to `apart`.",
+        "head": "Fields that say which document goes before the others of its group. It leaves none out, and it changes nothing in `docs.list`, `docs.search` or `links.getNetwork`."
+      }
+    },
+    "ComputerOf": {
+      "since": "1.1.0",
+      "is": "Whose computer a folder is for.",
+      "values": {
+        "this": "This one.",
+        "everyone": "None in particular."
+      }
+    },
+    "ComputerMark": {
+      "since": "1.1.0",
+      "is": "How a header says whose computer its document is for.",
+      "fields": {
+        "field": "The field that says it.",
+        "as": "How it says it, with `{computer}` where it names the computer, such as `on-{computer}`."
+      }
+    },
+    "FolderOf": {
+      "since": "1.1.0",
+      "is": "Whose computer what a folder of assistants holds is for.",
+      "values": {
+        "this": "This one.",
+        "other": "Another of the person's, which is never named. What it holds is only read here.",
+        "everyone": "None in particular."
+      }
+    },
+    "SoughtIn": {
+      "since": "1.1.0",
+      "is": "Where the words are looked for.",
+      "values": {
+        "all": "In the titles and in what the documents say.",
+        "titles": "In their titles and in that of the parent document."
+      }
+    },
+    "NodeFilter": {
+      "since": "1.1.0",
+      "is": "Which nodes of the network. What it leaves out is not told or counted.",
+      "fields": {
+        "kinds": "Any of these kinds. If left out or empty, all of them. A tag or a file comes only next to a task or a document that comes.",
+        "docs": "Of the documents, only those that meet it. A task's page goes with its task, by `tasks`.",
+        "tasks": "Of the tasks, only those that meet it."
+      }
+    },
+    "Relation": {
+      "since": "1.1.0",
+      "is": "Something tied to a task or a document.",
+      "fields": {
+        "id": "Id of the node at the other end.",
+        "kind": "What it is.",
+        "name": "What ties them.",
+        "way": "Which way it goes.",
+        "title": "Its title, or its name for a tag or a file. `null` in a translation.",
+        "state": "How it stands, or `null` for a tag, a file or a translation."
+      }
+    },
+    "RelationName": {
+      "since": "1.1.0",
+      "is": "What ties two things.",
+      "values": {
+        "part-of": "The one it leaves from is a part of the other, both tasks.",
+        "page-of": "The one it leaves from is a page of the other, both documents.",
+        "made-from": "The one it leaves from is a task made from the other.",
+        "taken-from": "The one it leaves from came out of a note of the other.",
+        "translation": "Both are the same document, each in its language. It only goes `both` ways.",
+        "cites": "The one it leaves from cites the other with a card.",
+        "mentions": "The one it leaves from mentions the other with a link in the text.",
+        "uses": "The one it leaves from shows or links the other, a file. It only goes `out`.",
+        "tagged": "The one it leaves from has the other, a tag, whose id starts with `#`. It only goes `out`."
+      }
+    },
+    "RelationWay": {
+      "since": "1.1.0",
+      "is": "Which way a relation goes.",
+      "values": {
+        "out": "It leaves from what you asked for.",
+        "in": "It comes to what you asked for.",
+        "both": "Both ways alike."
       }
     }
   }
