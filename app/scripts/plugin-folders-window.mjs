@@ -16,7 +16,7 @@ const placed = (path) => (path.startsWith("plugins/") ? placeOf(path.slice("plug
 
 export const looseIn = (paths) => paths.filter((path) => path.startsWith("plugins/") && placed(path) === null);
 
-const withoutComments = (code) => code.replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/[^\n]*/g, "");
+const withoutComments = (code) => code.replace(/^\s*\/\*[\s\S]*?\*\/|(?<!:)\/\/[^\n]*/gm, "");
 
 export const asksThePerson = (code) => /\baskPerson\b/.test(withoutComments(code));
 

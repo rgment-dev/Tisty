@@ -459,6 +459,13 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
         _mark(scope, "rust_fmt")
         return True
 
+    if path.startswith("app/scripts/plugin-folders"):
+        if not path.startswith("app/scripts/plugin-folders-window"):
+            _mark(scope, "rust_fmt")
+        if not path.startswith("app/scripts/plugin-folders-rust"):
+            _mark(scope, "window")
+        return True
+
     if path in (
         "app/scripts/windows-apart.mjs",
         "app/scripts/libraries.mjs",

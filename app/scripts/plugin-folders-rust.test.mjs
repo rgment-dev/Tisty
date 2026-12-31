@@ -42,7 +42,8 @@ test("what is loose is outside the five folders, tests and scripts too", () => {
 });
 
 test("the root of a folder may stand beside it", () => {
-  assert.deepEqual(looseIn(["plugins/kept.rs", "plugins/kept/own.rs", "plugins/calls/docs.rs", "plugins/calls/docs/a.rs"]), []);
+  const roots = ["plugins/kept.rs", "plugins/calls.rs", "plugins/calls/docs.rs"];
+  assert.deepEqual(looseIn([...roots, "plugins/kept/own.rs", "plugins/calls/docs/a.rs"]), []);
 });
 
 test("a file asks for a permission by the grants, by a helper of the door or by reading what was granted", () => {
@@ -86,6 +87,7 @@ test("a path is read from where it is written", () => {
   assert.deepEqual(fromCrate(["super", "super", "own"], ["plugins", "kept", "sites"]), ["plugins", "own"]);
   assert.deepEqual(fromCrate(["self", "own"], ["plugins"]), ["plugins", "own"]);
   assert.deepEqual(fromCrate(["crate", "own"], ["plugins"]), ["own"]);
+  assert.deepEqual(fromCrate(["plugins", "door"], ["plugins", "kept"]), ["plugins", "door"]);
 });
 
 test("the breaks are found by the file a module lives in, whatever its name, and tests are exempt", () => {
@@ -96,14 +98,16 @@ test("the breaks are found by the file a module lives in, whatever its name, and
     "plugins/kept/mod.rs": "mod own;\nmod sites;",
     "plugins/kept/own.rs": "use super::sites;\nuse crate::plugin_bridge::json;\n#[cfg(test)]\nmod checks;",
     "plugins/kept/own/checks.rs": "use crate::plugins::calls::docs;",
-    "plugins/kept/sites.rs": "",
-    "plugins/calls/mod.rs": "pub mod docs;\npub mod tasks;",
+    "plugins/kept/sites.rs": "use crate::plugins;\nfn f() { plugins::calls::tasks::g() }",
+    "plugins/calls/mod.rs": "pub mod docs;\npub mod tasks;\nuse crate::plugin_bridge::json;",
     "plugins/calls/docs/mod.rs": "pub mod list;",
     "plugins/calls/docs/list.rs": "use crate::plugins::{calls::tasks, kept};",
     "plugins/calls/tasks/mod.rs": "",
   };
   assert.deepEqual(inTree(files, (root) => breaksIn(edgesIn(root))), {
     "kept -> door": ["plugins/kept/own.rs names plugins/door/bridge.rs"],
+    "kept -> calls": ["plugins/kept/sites.rs names plugins/calls/tasks/mod.rs"],
+    "calls -> door": ["plugins/calls/mod.rs names plugins/door/bridge.rs"],
     "calls/docs -> calls/tasks": ["plugins/calls/docs/list.rs names plugins/calls/tasks/mod.rs"],
   });
 });

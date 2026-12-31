@@ -13,7 +13,7 @@ const src = fileURLToPath(new URL("../src-tauri/src/", import.meta.url));
 
 const everyFile = (root) =>
   readdirSync(root, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
+    .filter((entry) => entry.isFile() && /\.(?:rs|js)$/.test(entry.name))
     .map((entry) => relative(root, join(entry.parentPath, entry.name)).split(sep).join("/"));
 
 const LOOSE = /^(plugin_|answers\/plugins)/;
@@ -21,16 +21,15 @@ const LOOSE = /^(plugin_|answers\/plugins)/;
 export const looseIn = (paths) => paths.filter((path) => LOOSE.test(path) || strayIn(path, paths));
 
 const strayIn = (path, paths) =>
-  path.startsWith("plugins/") && !FRAME.has(path) && placed(path, paths) === null;
-
-const FRAME = new Set(["plugins/mod.rs", "plugins/calls/mod.rs"]);
+  path.startsWith("plugins/") && path !== "plugins/mod.rs" && placed(path, paths) === null;
 
 // `door.rs` beside `door/` is the root of that folder, as `door/mod.rs` would be.
 export const placed = (path, paths) => {
   if (!path.startsWith("plugins/")) return null;
   const own = path.replace(/\.rs$/, "/");
   const root = paths.some((one) => one.startsWith(own));
-  return placeOf((root ? `${own}mod.rs` : path).slice("plugins/".length));
+  const inside = (root ? `${own}mod.rs` : path).slice("plugins/".length);
+  return inside === "calls/mod.rs" ? { folder: "calls" } : placeOf(inside);
 };
 
 const withoutComments = (code) => code.replace(/\/\/[^\n]*/g, "");
@@ -93,12 +92,13 @@ const groupAt = (code, start, above) => {
 
 export const pathsIn = (written) => {
   const code = withoutComments(written);
-  return [...code.matchAll(/(?<![\w:])(?:crate|super|self)\s*::/g)].flatMap(
+  return [...code.matchAll(/(?<![\w:])(?:crate|super|self|plugins)\s*::/g)].flatMap(
     (one) => pathsAt(code, one.index, []).paths,
   );
 };
 
 export const fromCrate = (path, own) => {
+  if (path[0] === "plugins") return path;
   let base = path[0] === "crate" ? [] : own;
   let at = path[0] === "super" ? 0 : 1;
   for (; path[at] === "super"; at++) base = base.slice(0, -1);

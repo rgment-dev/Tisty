@@ -13,6 +13,7 @@ test("a file asks the person when it names what opens a question, not when a com
   assert.equal(asksThePerson('import { askPerson as ask } from "../asking";'), true);
   assert.equal(asksThePerson("// askPerson opens it"), false);
   assert.equal(asksThePerson("/* askPerson\n opens it */"), false);
+  assert.equal(asksThePerson('const accept = "image/*";\nawait askPerson(asked);\n/** Done. */'), true);
 });
 
 test("only asking may ask the person, and tests are exempt", () => {
