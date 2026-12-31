@@ -19,33 +19,12 @@ export const ARROWS = {
   kept: [],
 };
 
-// These counts only go down: whoever takes a use away lowers it here.
-const BREAKS_LEFT = {
-  "turns -> door": 3,
-  "workspace -> door": 6,
-  "tasks -> door": 5,
-  "tasks -> workspace": 13,
-  "tasks -> documents": 9,
-  "documents -> door": 5,
-  "documents -> workspace": 10,
-  "documents -> tasks": 12,
-  "documents -> links": 4,
-  "documents -> programs": 9,
-  "links -> door": 2,
-  "links -> workspace": 2,
-  "links -> tasks": 1,
-  "links -> documents": 1,
-  "programs -> door": 3,
-  "programs -> workspace": 3,
-  "programs -> documents": 4,
-  "kept -> door": 2,
-  "kept -> tasks": 3,
-  "kept -> documents": 5,
-};
-
 const src = fileURLToPath(new URL("../../crates/tisty-cli/src/", import.meta.url));
 
 const FOLDER = "mcp/";
+
+// No folder may take what `mcp.rs` itself has: it only declares them and opens the door.
+const TOP = "mcp.rs";
 
 // `tasks.rs` beside `tasks/` is the root of that folder.
 export const folderOf = (path) => {
@@ -166,7 +145,7 @@ export const breaksIn = (root) => {
     const from = folderOf(named(module));
     for (const path of from ? paths : []) {
       const found = follow(module, path);
-      const to = found?.item !== undefined && folderOf(named(found.module));
+      const to = found?.item !== undefined && (named(found.module) === TOP ? TOP : folderOf(named(found.module)));
       if (!to || to === from || ARROWS[from].includes(to)) continue;
       const users = ((breaks[`${from} -> ${to}`] ??= {})[`${found.item} of ${named(found.module)}`] ??= new Set());
       users.add(named(module));
@@ -176,16 +155,18 @@ export const breaksIn = (root) => {
   return Object.fromEntries(Object.entries(breaks).map(([pair, uses]) => [pair, says(uses).sort()]));
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const loose = looseIn(filesOf(src).map((at) => relative(src, at).split(sep).join("/")));
-  const breaks = breaksIn(src);
-  const left = Object.values(breaks).reduce((sum, says) => sum + says.length, 0);
+export const amissIn = (paths, breaks) => {
   const folders = Object.keys(ARROWS).join("/, ");
+  return [
+    ...looseIn(paths).map((path) => ({ says: `${path} is outside the folders of the MCP: ${folders}/`, fails: true })),
+    ...amissBreaks(breaks, {}),
+  ];
+};
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const paths = filesOf(src).map((at) => relative(src, at).split(sep).join("/"));
   tell(
-    [
-      ...loose.map((path) => ({ says: `${path} is outside the folders of the MCP: ${folders}/`, fails: true })),
-      ...amissBreaks(breaks, BREAKS_LEFT),
-    ],
-    `every file of the MCP is in one of its folders, and ${left} names are used against the arrows`,
+    amissIn(paths, breaksIn(src)),
+    "every file of the MCP is in one of its folders, and no name is used against the arrows or taken from mcp.rs",
   );
 }
