@@ -5,15 +5,37 @@
       "notes": [
         "Cada respuesta trae hasta 500 documentos, del más antiguo al más reciente. Para obtener los siguientes, repite la llamada con el valor de `next` en `after`.",
         "Los documentos bloqueados y los archivados se incluyen solo si el plugin tiene `docs.locked`.",
-        "Si la carpeta no existe o está fuera del alcance del plugin, la lista llega vacía. La llamada no se rechaza."
+        "Si la carpeta no existe o está fuera del alcance del plugin, la lista llega vacía. La llamada no se rechaza.",
+        {
+          "since": "1.1.0",
+          "said": "Con `every` recibes solo los documentos que cumplen el filtro. Los que todavía no se puede decidir llegan en `apart`, y cuentan entre los 500 de la respuesta."
+        },
+        {
+          "since": "1.1.0",
+          "said": "Un filtro que nombra una carpeta o un documento principal que no puedes leer da una lista vacía, sin error."
+        }
       ],
       "params": {
         "after": "Valor de `next` de la respuesta anterior. Se usa para obtener la página siguiente.",
-        "folder": "Identificador de una carpeta. Limita la lista a sus documentos y a los de sus subcarpetas."
+        "folder": "Identificador de una carpeta. Limita la lista a sus documentos y a los de sus subcarpetas.",
+        "every": {
+          "since": "1.1.0",
+          "said": "Solo los documentos que cumplen este filtro. Si se omite, todos."
+        },
+        "fields": {
+          "since": "1.1.0",
+          "said": "Con `true`, cada documento llega con lo que dicen sus encabezados. Si se omite, sin ello."
+        }
       },
       "errors": {
         "denied": "El plugin no tiene `docs.read` ni `docs.private`.",
-        "invalid": "`folder` no es un identificador, o `after` no es un valor devuelto en `next`."
+        "invalid": {
+          "said": "`folder` no es un identificador, o `after` no es un valor devuelto en `next`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "`folder` no es un identificador, `after` no es un valor devuelto en `next`, o `every` no es un filtro válido."
+          }
+        }
       }
     },
     "docs.get": {
@@ -83,7 +105,13 @@
         "denied": "El plugin no tiene `docs.read` ni `docs.private`.",
         "behind": "El contenido del documento todavía no se descargó en este equipo.",
         "changed": "El documento cambió desde que se devolvió `print`. Llama de nuevo a `docs.listEntries`.",
-        "invalid": "Falta `id` o `print`, `entries` trae un identificador que el documento no tiene, o `after` no es un valor devuelto en `next`.",
+        "invalid": {
+          "said": "Falta `id` o `print`, `entries` trae un identificador que el documento no tiene, o `after` no es un valor devuelto en `next`.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Falta `id`, `entries` trae un identificador que el documento no tiene, o `after` no es un valor devuelto en `next`."
+          }
+        },
         "missing": "El documento no existe, está fuera del alcance del plugin o su contenido no está en este equipo.",
         "too-big": "El documento es más grande de lo que Tisty puede abrir."
       }
@@ -339,15 +367,49 @@
       "notes": [
         "La búsqueda se limita a los documentos que el plugin puede leer. La respuesta no indica si hubo coincidencias en otros.",
         "Los documentos bloqueados y los archivados se incluyen solo si el plugin tiene `docs.locked`.",
-        "El plugin puede hacer una búsqueda de documentos a la vez y hasta 20 cada 10 segundos."
+        {
+          "said": "El plugin puede hacer una búsqueda de documentos a la vez y hasta 20 cada 10 segundos.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El plugin puede hacer una búsqueda en los textos a la vez y hasta 20 cada 10 segundos. `in: \"titles\"` no cuenta para ese límite."
+          }
+        },
+        {
+          "since": "1.1.0",
+          "said": "Con `every` busca solo en los documentos que cumplen el filtro. Los que no se puede decidir quedan fuera sin aviso."
+        },
+        {
+          "since": "1.1.0",
+          "said": "Con `in: \"titles\"` mira los títulos y el del documento principal, sin abrir ningún texto, así que puedes llamarla con cada tecla. Primero llega el título exacto, después los que empiezan con lo buscado, y `line` es `null`."
+        }
       ],
       "params": {
-        "query": "Palabras que se buscan. El documento debe contenerlas todas. Una frase entre comillas dobles se busca completa. Si está en blanco, no hay resultados.",
-        "limit": "Cantidad máxima de resultados, de 1 a 50. Si se omite, son 20."
+        "query": {
+          "said": "Palabras que se buscan. El documento debe contenerlas todas. Una frase entre comillas dobles se busca completa. Si está en blanco, no hay resultados.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Palabras que se buscan. El documento debe contenerlas todas. Una frase entre comillas dobles se busca completa. Si está en blanco, no hay resultados, excepto con `in: \"titles\"`, que da los últimos cambiados."
+          }
+        },
+        "limit": "Cantidad máxima de resultados, de 1 a 50. Si se omite, son 20.",
+        "every": {
+          "since": "1.1.0",
+          "said": "Solo los documentos que cumplen este filtro."
+        },
+        "in": {
+          "since": "1.1.0",
+          "said": "Dónde buscar. Si se omite, en todo lo que dicen."
+        }
       },
       "errors": {
         "denied": "El plugin no tiene `docs.read` ni `docs.private`.",
-        "invalid": "`query` falta o es demasiado largo, o `limit` no está entre 1 y 50.",
+        "invalid": {
+          "said": "`query` falta o es demasiado largo, o `limit` no está entre 1 y 50.",
+          "later": {
+            "since": "1.1.0",
+            "said": "`query` falta o es demasiado largo, `limit` no está entre 1 y 50, o `in` o `every` no son válidos."
+          }
+        },
         "busy": "Hay otra búsqueda de documentos en curso, o el plugin ya hizo 20 en los últimos 10 segundos."
       }
     },
@@ -481,14 +543,28 @@
       "notes": [
         "La red incluye también las etiquetas y los archivos relacionados con esas tareas y documentos.",
         "El resultado es `null` mientras Tisty no haya terminado de leer los enlaces. Repite la llamada más tarde.",
-        "Trae hasta 12 000 nodos y 40 000 enlaces. `leftOut` indica cuántos quedaron fuera."
+        "Trae hasta 12 000 nodos y 40 000 enlaces. `leftOut` indica cuántos quedaron fuera.",
+        {
+          "since": "1.1.0",
+          "said": "Con `every` recibes solo los nodos que cumplen el filtro, con los enlaces entre ellos. Lo que deja fuera no se menciona ni se cuenta."
+        }
       ],
       "params": {
-        "near": "Identificador del nodo desde el que se muestra la red. Si se omite, es la tarea o el documento que cambió más recientemente."
+        "near": "Identificador del nodo desde el que se muestra la red. Si se omite, es la tarea o el documento que cambió más recientemente.",
+        "every": {
+          "since": "1.1.0",
+          "said": "Solo los nodos que cumplen este filtro."
+        }
       },
       "errors": {
         "denied": "El plugin no tiene `links.read`.",
-        "invalid": "`near` está vacío, es demasiado largo o no es un texto."
+        "invalid": {
+          "said": "`near` está vacío, es demasiado largo o no es un texto.",
+          "later": {
+            "since": "1.1.0",
+            "said": "`near` está vacío, es demasiado largo o no es un texto, o `every` no es un filtro válido."
+          }
+        }
       }
     },
     "links.getCard": {
@@ -733,7 +809,15 @@
       "is": "Parámetros de `docs.list`.",
       "fields": {
         "after": "Valor de `next` de la respuesta anterior. Se usa para obtener la página siguiente.",
-        "folder": "Identificador de una carpeta. Limita la lista a sus documentos y a los de sus subcarpetas."
+        "folder": "Identificador de una carpeta. Limita la lista a sus documentos y a los de sus subcarpetas.",
+        "every": {
+          "since": "1.1.0",
+          "said": "Solo los documentos que cumplen este filtro."
+        },
+        "fields": {
+          "since": "1.1.0",
+          "said": "Si cada documento llega con lo que dicen sus encabezados."
+        }
       }
     },
     "DocRead": {
@@ -754,7 +838,15 @@
         "pageOf": "Identificador del documento del que es página. Es `null` si no es página de ninguno o si el plugin no puede leer ese documento.",
         "print": "Huella del contenido, que `docs.update` exige para comprobar que el documento no cambió. Es `null` si la respuesta no trae el documento completo.",
         "tags": "Etiquetas del documento.",
-        "title": "Título del documento. Es `null` si no tiene."
+        "title": "Título del documento. Es `null` si no tiene.",
+        "fields": {
+          "since": "1.1.0",
+          "said": "Lo que dice el encabezado del documento, por el nombre de cada campo. Está vacío si no tiene encabezado, y es `null` si no se puede leer, por ejemplo si es demasiado largo."
+        },
+        "wordsFields": {
+          "since": "1.1.0",
+          "said": "Lo que dice el encabezado con el que empieza el texto, debajo del encabezado del documento. Es `null` si el texto no empieza con uno que se pueda leer."
+        }
       }
     },
     "MarkedIdea": {
@@ -780,7 +872,15 @@
       "fields": {
         "heading": "Título de la idea dentro de ese documento. Es `null` si la referencia es a todo el documento o a una tarea.",
         "id": "Identificador para `tasks.get` o `docs.get`. Puede ser de un elemento que ya no existe o que está fuera del alcance del plugin.",
-        "kind": "Indica si es una tarea o un documento."
+        "kind": "Indica si es una tarea o un documento.",
+        "gone": {
+          "since": "1.1.0",
+          "said": "`true` si esa tarea o ese documento ya no está o no puedes leerlo. No cuenta que se haya quitado el título de un documento que sigue ahí."
+        },
+        "title": {
+          "since": "1.1.0",
+          "said": "Cómo se llama, o `null` si no tiene título o `gone` es `true`."
+        }
       }
     },
     "InsteadKind": {
@@ -822,7 +922,15 @@
         "icon": "Nombre del icono de la carpeta. Es `null` si no tiene.",
         "id": "Identificador de la carpeta.",
         "name": "Nombre de la carpeta, como lo ve la persona.",
-        "parent": "Identificador de la carpeta que la contiene. Es `null` si no está dentro de otra o si esa carpeta está fuera del alcance del plugin."
+        "parent": "Identificador de la carpeta que la contiene. Es `null` si no está dentro de otra o si esa carpeta está fuera del alcance del plugin.",
+        "computer": {
+          "since": "1.1.0",
+          "said": "En una carpeta de agentes, para qué equipo es. Es `null` en cualquier otra carpeta, y si llegas a ella solo por `docs.private`."
+        },
+        "shown": {
+          "since": "1.1.0",
+          "said": "`true` si la persona hace que el plugin muestre esta misma carpeta. Lo que hay debajo va con ella. Es `false` si llegas a ella solo por `docs.private`."
+        }
       }
     },
     "DocsListFoldersArgs": {
@@ -967,14 +1075,26 @@
         "locked": "Indica si el documento está bloqueado, por sí mismo o por el elemento que lo contiene.",
         "pageOf": "Identificador del documento del que es página. Es `null` si no es página de ninguno o si el plugin no puede leer ese documento.",
         "tags": "Etiquetas del documento.",
-        "title": "Título del documento. Es `null` si no tiene."
+        "title": "Título del documento. Es `null` si no tiene.",
+        "above": {
+          "since": "1.1.0",
+          "said": "Documento del que es página, o `null` si no es página o no puedes leerlo."
+        }
       }
     },
     "DocsSearchArgs": {
       "is": "Parámetros de `docs.search`.",
       "fields": {
         "limit": "Cantidad máxima de resultados, de 1 a 50. Si se omite, son 20.",
-        "query": "Palabras que se buscan. El documento debe contenerlas todas. Una frase entre comillas dobles se busca completa. Si está en blanco, no hay resultados."
+        "query": "Palabras que se buscan. El documento debe contenerlas todas. Una frase entre comillas dobles se busca completa. Si está en blanco, no hay resultados.",
+        "every": {
+          "since": "1.1.0",
+          "said": "Solo los documentos que cumplen este filtro."
+        },
+        "in": {
+          "since": "1.1.0",
+          "said": "Dónde buscar."
+        }
       }
     },
     "SomeOfBlockFound": {
@@ -1189,7 +1309,11 @@
         "agents": "Indica si es la carpeta de agentes o una de sus subcarpetas, donde están los documentos que leen los agentes.",
         "color": "Nombre del color de la carpeta o la lista. Es `null` si no tiene.",
         "id": "Identificador de la carpeta o la lista.",
-        "name": "Nombre de la carpeta o la lista, como lo ve la persona."
+        "name": "Nombre de la carpeta o la lista, como lo ve la persona.",
+        "reserved": {
+          "since": "1.1.0",
+          "said": "Indica si Tisty la reserva para algo propio, como lo que leen los agentes, así que lo que contiene no son las notas de cada día de la persona."
+        }
       }
     },
     "Guess": {
@@ -1243,7 +1367,11 @@
     "LinksGetNetworkArgs": {
       "is": "Parámetros de `links.getNetwork`.",
       "fields": {
-        "near": "Identificador del nodo desde el que se muestra la red. Si se omite, es la tarea o el documento que cambió más recientemente."
+        "near": "Identificador del nodo desde el que se muestra la red. Si se omite, es la tarea o el documento que cambió más recientemente.",
+        "every": {
+          "since": "1.1.0",
+          "said": "Solo los nodos que cumplen este filtro."
+        }
       }
     },
     "LinkCard": {
@@ -1286,7 +1414,11 @@
         "steps": "Avance de los pasos de la tarea. Es `null` si no tiene pasos.",
         "tags": "Etiquetas de la tarea o el documento.",
         "title": "Título de la tarea o el documento.",
-        "words": "Cantidad de palabras del documento. Es `null` en una tarea o si no se conoce."
+        "words": "Cantidad de palabras del documento. Es `null` en una tarea o si no se conoce.",
+        "relations": {
+          "since": "1.1.0",
+          "said": "Todo lo que la une con otros elementos, cada relación con su nombre y su sentido. Lo que Tisty solo sugiere no está aquí."
+        }
       }
     },
     "Near": {
@@ -1417,21 +1549,59 @@
     "DocEntry": {
       "is": "Una entrada de un documento.",
       "fields": {
-        "entry": "Identifica la entrada mientras `print` no cambie.",
+        "entry": {
+          "said": "Identifica la entrada mientras `print` no cambie.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Identifica la entrada. La sigue identificando cuando se mueve, cuando cambia y cuando cambia el resto del documento, y nunca identifica otra."
+          }
+        },
         "heading": "Encabezado de la entrada. Es `null` en el texto anterior al primer encabezado.",
         "level": "Nivel del encabezado, de 1 a 6. Es `null` en el texto anterior al primer encabezado y en las notas de la hoja de ideas.",
         "day": "Día de la entrada, como `2026-12-21`, en un tipo escrito por días. Es `null` en cualquier otro tipo, o si el encabezado no es una fecha de ese mes. Dos entradas pueden tener el mismo día.",
-        "pieces": "Contenido de la entrada, en orden. Está vacío si no hay nada bajo el encabezado."
+        "pieces": "Contenido de la entrada, en orden. Está vacío si no hay nada bajo el encabezado.",
+        "print": {
+          "since": "1.1.0",
+          "said": "Identifica lo que dice esta entrada, con su encabezado, sin importar lo que diga el resto del documento."
+        }
       }
     },
     "DocPiece": {
       "is": "Una parte de una entrada.",
       "fields": {
-        "entry": "Identifica la parte mientras `print` no cambie.",
+        "entry": {
+          "said": "Identifica la parte mientras `print` no cambie.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Identifica la parte. La sigue identificando cuando se mueve, cuando cambia y cuando cambia el resto del documento, y nunca identifica otra."
+          }
+        },
         "kind": "Tipo de contenido.",
-        "text": "Contenido, en Markdown. En una parte firmada, comienza con la línea de la firma. Una nota viene sin las marcas que la hacen nota.",
+        "text": {
+          "said": "Contenido, en Markdown. En una parte firmada, comienza con la línea de la firma. Una nota viene sin las marcas que la hacen nota.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Contenido, en Markdown. En una parte firmada, comienza con la línea de la firma. Una nota viene sin su título, que va en `title`, y sin las marcas que la hacen nota."
+          }
+        },
         "via": "Quién firmó la parte. Es `null` si no está firmada.",
-        "at": "Fecha y hora escritas en la firma o en la nota, como `2026-12-21 18:08`, sin zona horaria. Es `null` si no hay."
+        "at": "Fecha y hora escritas en la firma o en la nota, como `2026-12-21 18:08`, sin zona horaria. Es `null` si no hay.",
+        "print": {
+          "since": "1.1.0",
+          "said": "Identifica lo que dice esta parte, sin importar lo que diga el resto del documento."
+        },
+        "title": {
+          "since": "1.1.0",
+          "said": "Primera línea de una nota cuando no indica fecha, color ni lado. Es `null` en cualquier otro caso."
+        },
+        "hue": {
+          "since": "1.1.0",
+          "said": "Color que indica la nota, o `null`."
+        },
+        "mark": {
+          "since": "1.1.0",
+          "said": "Marca que un agente dejó en la nota y que la persona todavía no ha revisado, o `null`."
+        }
       }
     },
     "PieceKind": {
@@ -1453,7 +1623,11 @@
       "is": "Entradas de un documento, dibujadas.",
       "fields": {
         "items": "Entradas de esta respuesta, en el orden en que se pidieron.",
-        "next": "Valor que se envía en `after`, con el mismo `entries`, para obtener lo que falta. Es `null` si no falta nada."
+        "next": "Valor que se envía en `after`, con el mismo `entries`, para obtener lo que falta. Es `null` si no falta nada.",
+        "print": {
+          "since": "1.1.0",
+          "said": "Identifica lo que dice ahora el documento entero, lo mismo que da `docs.get`."
+        }
       }
     },
     "DrawnEntry": {
@@ -1604,6 +1778,159 @@
         "lavender": "Lavanda.",
         "violet": "Violeta.",
         "magenta": "Magenta."
+      }
+    },
+    "DocsListed": {
+      "since": "1.1.0",
+      "is": "Una página de la lista de documentos.",
+      "fields": {
+        "items": "Documentos de esta página.",
+        "apart": "Los de esta página que todavía no se puede decidir si cumplen `every`. No han salido de la lista.",
+        "next": "Valor que se envía en `after` para la página siguiente, o `null` si es la última."
+      }
+    },
+    "DocApart": {
+      "since": "1.1.0",
+      "is": "Un documento que puede o no cumplir el filtro.",
+      "fields": {
+        "id": "Identificador del documento.",
+        "why": "Por qué no se puede decidir."
+      }
+    },
+    "ApartWhy": {
+      "since": "1.1.0",
+      "is": "Por qué no se puede decidir si un documento cumple un filtro.",
+      "values": {
+        "unread": "Lo que dice no se puede leer ahora en este equipo. También cuando ya no se conoce al agente que lo creó y el filtro pide `madeHere`.",
+        "strange": "Dice algo que `beside` no nombra, o dos cosas que no pueden ser ciertas a la vez."
+      }
+    },
+    "DocListed": {
+      "since": "1.1.0",
+      "is": "Un documento de la lista, con lo que dicen sus encabezados si lo pides.",
+      "fields": {
+        "id": "Identificador del documento. Es el mismo en todas las llamadas y en la red de enlaces.",
+        "title": "Título del documento, o `null` si no tiene.",
+        "kind": "`doc`, `diary`, `ideas` o el tipo propio de tu plugin. Un tipo de otro plugin aparece como `doc`.",
+        "folder": "Identificador de la carpeta que lo contiene, o `null` si está suelto.",
+        "pageOf": "Identificador del documento del que es página, o `null` si no es página o no puedes leerlo.",
+        "above": "Documento del que es página, o `null` en los mismos casos.",
+        "tags": "Sus etiquetas.",
+        "language": "Idioma en que está escrito, o `null` si no lo indica.",
+        "createdAt": "Fecha y hora de creación, o `null` si no se conoce.",
+        "changedAt": "Fecha y hora del último cambio, o `null` si no se conoce.",
+        "locked": "Indica si está bloqueado, por sí mismo o por el elemento que lo contiene.",
+        "archived": "Indica si está archivado, por sí mismo o por el elemento que lo contiene.",
+        "flagged": "Indica si un agente dejó una marca que la persona todavía no ha revisado.",
+        "fields": "Lo que `docs.get` da en `fields`, o `null` si no lo pediste o no se puede leer ahora.",
+        "wordsFields": "Lo que `docs.get` da en `wordsFields`, o `null`."
+      }
+    },
+    "DocAbove": {
+      "since": "1.1.0",
+      "is": "El documento del que otro es página.",
+      "fields": {
+        "id": "Su identificador.",
+        "title": "Su título, o `null` si no tiene.",
+        "language": "Idioma en que está escrito, o `null` si no lo indica."
+      }
+    },
+    "FieldsRead": {
+      "since": "1.1.0",
+      "is": "Lo que dice un encabezado, por el nombre de cada campo, tal como lo recibe `docs.setFields`."
+    },
+    "Filter": {
+      "since": "1.1.0",
+      "is": "Qué documentos: los que cumplen todo lo que dice.",
+      "fields": {
+        "folder": "Identificador de una carpeta, para lo que hay en ella y en sus subcarpetas.",
+        "parent": "Identificador de un documento, para sus páginas.",
+        "kinds": "Cualquiera de estos tipos, hasta 20: el tuyo, `diary`, `ideas` o `doc`. Un documento con un tipo de otro plugin no coincide con `doc`, aunque en `kind` aparezca como `doc`.",
+        "tags": "Todas estas etiquetas, sin `#`. Hasta 50.",
+        "computers": "Para qué equipo es su carpeta, cualquiera de estos. Si se omite, cualquiera.",
+        "marked": "Qué campo de su encabezado dice además para qué equipo es. Un documento con ese campo entra solo si su carpeta dice lo mismo. Cuenta solo con `computers`.",
+        "madeHere": "Solo los que se guardaron por primera vez en Tisty en este equipo, estén donde estén ahora.",
+        "fields": "Qué dicen sus campos: las mismas palabras, o palabras con partes con nombre, como `{who}/notes/{name}`. Una parte no admite `/`, salvo la última escrita `{name...}`. Una lista significa cualquiera de ellas, con las mismas partes. En los nombres de los campos no importan las mayúsculas.",
+        "beside": "Qué más puede decir un campo, hasta 20 palabras o patrones por campo. Un documento en el que diga otra cosa va a `apart`.",
+        "head": "Campos que dicen qué documento va antes que los demás de su grupo. No deja ninguno fuera, y no cambia nada en `docs.list`, `docs.search` ni `links.getNetwork`."
+      }
+    },
+    "ComputerOf": {
+      "since": "1.1.0",
+      "is": "Para qué equipo es una carpeta.",
+      "values": {
+        "this": "Este.",
+        "everyone": "Ninguno en particular."
+      }
+    },
+    "ComputerMark": {
+      "since": "1.1.0",
+      "is": "Cómo dice un encabezado para qué equipo es su documento.",
+      "fields": {
+        "field": "El campo que lo dice.",
+        "as": "Cómo lo dice, con `{computer}` donde nombra el equipo, como `on-{computer}`."
+      }
+    },
+    "FolderOf": {
+      "since": "1.1.0",
+      "is": "Para qué equipo es lo que hay en una carpeta de agentes.",
+      "values": {
+        "this": "Este.",
+        "other": "Otro de la persona, que nunca se nombra. Lo que contiene aquí solo se lee.",
+        "everyone": "Ninguno en particular."
+      }
+    },
+    "SoughtIn": {
+      "since": "1.1.0",
+      "is": "Dónde se buscan las palabras.",
+      "values": {
+        "all": "En los títulos y en lo que dicen los documentos.",
+        "titles": "En sus títulos y en el del documento principal."
+      }
+    },
+    "NodeFilter": {
+      "since": "1.1.0",
+      "is": "Qué nodos de la red. Lo que deja fuera no se menciona ni se cuenta.",
+      "fields": {
+        "kinds": "Cualquiera de estos tipos. Si se omite o está vacío, todos. Una etiqueta o un archivo llega solo junto a una tarea o un documento que llega.",
+        "docs": "De los documentos, solo los que lo cumplen. La página de una tarea va con su tarea, según `tasks`.",
+        "tasks": "De las tareas, solo las que lo cumplen."
+      }
+    },
+    "Relation": {
+      "since": "1.1.0",
+      "is": "Algo unido a una tarea o un documento.",
+      "fields": {
+        "id": "Identificador del nodo del otro extremo.",
+        "kind": "Qué es.",
+        "name": "Qué los une.",
+        "way": "En qué sentido va.",
+        "title": "Su título, o su nombre si es una etiqueta o un archivo. Es `null` en una traducción.",
+        "state": "Su estado, o `null` en una etiqueta, un archivo o una traducción."
+      }
+    },
+    "RelationName": {
+      "since": "1.1.0",
+      "is": "Qué une dos elementos.",
+      "values": {
+        "part-of": "El de origen es parte del otro; los dos son tareas.",
+        "page-of": "El de origen es página del otro; los dos son documentos.",
+        "made-from": "El de origen es una tarea creada a partir del otro.",
+        "taken-from": "El de origen surgió de una nota del otro.",
+        "translation": "Los dos son el mismo documento, cada uno en su idioma. Su sentido es siempre `both`.",
+        "cites": "El de origen cita al otro con una tarjeta.",
+        "mentions": "El de origen menciona al otro con un enlace dentro del texto.",
+        "uses": "El de origen muestra o enlaza al otro, un archivo. Su sentido es siempre `out`.",
+        "tagged": "El de origen tiene al otro, una etiqueta, cuyo identificador empieza con `#`. Su sentido es siempre `out`."
+      }
+    },
+    "RelationWay": {
+      "since": "1.1.0",
+      "is": "En qué sentido va una relación.",
+      "values": {
+        "out": "Sale de lo que pediste.",
+        "in": "Llega a lo que pediste.",
+        "both": "En los dos sentidos por igual."
       }
     }
   }
