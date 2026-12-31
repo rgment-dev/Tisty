@@ -8,6 +8,8 @@ The SDK is the folder `sdk/` of the template. It holds the functions to communic
 | :-- | :-- |
 | `bridge.ts` | Calls, commands, events and errors |
 | `draw.ts` | Creating and updating the interface |
+| `live.ts` | Reading something and hearing of its changes |
+| `draft.ts` | Keeping what the person writes until it is saved |
 | `keys.ts` | Keyboard on Windows and macOS |
 | `line.ts` | Order and repetition of asynchronous work |
 | `look.css`, `look.ts` | Tisty's styles and colours |
@@ -29,6 +31,47 @@ The SDK is the folder `sdk/` of the template. It holds the functions to communic
 | `saidOf(error, texts)` | Returns the text of the error for the person. `texts` lets you replace it for some reasons. |
 | `decline(reason)` | Refuses a request from Tisty with `busy`, `full`, `too-big`, `unfit` or `absent`. |
 | `unminded(promise)` | Ignores the error of a call and leaves it in the console. |
+
+## live.ts
+
+Since the API 1.1.
+
+| Function | Description |
+| :-- | :-- |
+| `watch(method, parameters, function)` | Makes a call that only reads and passes its answer to `function`, now and each time it changes. It returns the function that stops it. |
+
+```ts
+const stop = await watch("tasks.list", {}, (value) => {
+  if (value) show(value.items);
+  else showError();
+});
+```
+
+- It asks for the permission of the call it reads with, and no other.
+- `function` receives the whole answer each time, with every page of a list.
+- It receives `null` when that can no longer be read. Keep what was already shown and offer to try again.
+- Closing the page also stops it.
+
+## draft.ts
+
+Since the API 1.1.
+
+`draftFor(place, { whenClosed })` returns the draft of what the person writes for a document, an entry, an entry that does not exist yet or the open block. Tisty keeps it, so closing the page loses nothing. It requires `docs.add` or `docs.write`. The open block, `draftFor({ block: "open" })`, requires `blocks.write`.
+
+| Function | Description |
+| :-- | :-- |
+| `draft.left()` | Returns the text left without saving the last time, or `null`. |
+| `draft.hold(text, print)` | Gives Tisty everything written so far. `print` identifies what was there when the person began, if there was anything. |
+| `draft.drop()` | Discards the draft. |
+| `saveDraft(draft)` | Saves the draft. Returns `null` if there was nothing to save. |
+
+`whenClosed` says what Tisty does with the draft when the page closes:
+
+| Value | What it does |
+| :-- | :-- |
+| `save` | Saves it if it clashes with nothing, and keeps it otherwise. This is the default. |
+| `keep` | Keeps it without asking. |
+| `ask` | Keeps it, and the window of a block asks the person before it closes. |
 
 ## draw.ts
 

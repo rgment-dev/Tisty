@@ -26,9 +26,31 @@ Una vista es una página con su propia entrada en la barra lateral. Junto al nom
 
 Un plugin puede tener hasta 5 vistas.
 
+### Una vista al lado de un documento
+
+La persona puede abrir la vista al lado del documento o la tarea que está viendo. Si el plugin tiene permiso para leerlo, recibe su identificador en `near`:
+
+```ts
+const { near } = await hello;
+```
+
+En ese `hello`, `beside` es `true`. Tisty pone el título y el botón para cerrarla, así que no dibujes otro.
+
+Si la persona pasa a otro documento o tarea, la vista sigue ahí y recibe un aviso. `near` no llega cuando no hay nada abierto o cuando el plugin no puede leerlo:
+
+```ts
+onAsked("view.changed", ({ near }) => mostrar(near));
+```
+
+Para llevar a la persona desde el menú de un documento hasta tu vista, declara una [opción de menú](#opciones-de-menú) y ábrela desde su comando, con el permiso `ui.open`:
+
+```ts
+await call("ui.open", { kind: "view", id: "open", beside: true });
+```
+
 ## Comandos
 
-Un comando es una acción que la persona ejecuta desde la paleta. Puede crear una tarea, modificar un documento o mostrar un aviso, pero no puede abrir una vista.
+Un comando es una acción que la persona ejecuta desde la paleta. Puede crear una tarea, modificar un documento o mostrar un aviso. Mientras se ejecuta, puede abrir una sola vez una vista del plugin: espera `ui.open` con `await` antes de que el comando termine.
 
 ```json
 "commands": [{ "id": "add-review", "title": "Add a task to review the open ones" }]

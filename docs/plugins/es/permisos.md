@@ -35,7 +35,9 @@ Declara cada permiso en `permissions`, dentro de `manifest.json`:
 | **Obligatorio** | Sin él, el plugin no se instala. | El plugin queda en pausa. |
 | **Opcional** | Aparece sin marcar. La persona elige si lo autoriza. | El plugin sigue funcionando, sin esa función. |
 
-`docs.locked`, `notices.show` y `agents.sessions` solo se pueden pedir como opcionales.
+Algunos permisos solo se pueden pedir como opcionales, porque la persona debe decidirlos aparte: entre ellos, `docs.locked`, `notices.show`, `talks.send`, `device.record`, `secrets.pass` y `sends.confirmed`. La [lista de permisos](lista-de-permisos.md) indica cuáles.
+
+Cada permiso abre una sola parte de la API y funciona sin los demás. Por ejemplo, sincronizar una carpeta no exige leer versiones anteriores.
 
 Si una versión nueva pide otro permiso, el plugin queda en pausa hasta que la persona responda, aunque el permiso sea opcional.
 
@@ -44,9 +46,9 @@ Si una versión nueva pide otro permiso, el plugin queda en pausa hasta que la p
 | Nivel | Qué permite | Ejemplos |
 | :-- | :-- | :-- |
 | **Mínimo** | Leer tareas y documentos, o agregar partes a la interfaz | `tasks.read`, `docs.read`, `ui.views` |
-| **Medio** | Crear o modificar contenido, o copiar y guardar archivos | `tasks.write`, `docs.write`, `ui.save` |
-| **Riesgoso** | Conectarse a internet, leer documentos reservados o recibir la captura rápida | `network.fetch`, `docs.private`, `ui.capture` |
-| **Crítico** | Acceder a archivos fuera de Tisty, modificar los agentes o ejecutar programas | `linked.read`, `agents.write`, `processes.run` |
+| **Medio** | Crear o modificar contenido, o copiar y guardar archivos | `tasks.change`, `docs.write`, `files.add` |
+| **Riesgoso** | Conectarse a internet, leer documentos reservados o versiones anteriores, o traer archivos de una carpeta | `network.fetch`, `docs.private`, `history.read`, `mirror.in` |
+| **Crítico** | Escribir archivos fuera de Tisty, conversar con un agente o ejecutar programas | `mirror.out`, `talks.open`, `processes.run` |
 
 Para publicar en el directorio, un moderador aprueba la primera versión que pide un permiso riesgoso y todas las que piden uno crítico. Las [reglas](reglas.md#revisión) indican los demás casos. Si el plugin se instala desde una carpeta o un `.zip`, la persona los acepta uno por uno.
 
@@ -66,9 +68,16 @@ En `list` y `folder` se escribe un nombre propuesto, como `"folder": "Recetas"`,
 
 Para usar dos alcances del mismo permiso, declara el permiso dos veces. Por ejemplo, `events.hear` con `"event": "tasks"` y otra vez con `"event": "docs"`.
 
+## Lo que elige la persona al usarlo
+
+La carpeta, el archivo, el sitio y el agente no se escriben en el manifiesto. La persona los elige en una ventana de Tisty cuando hacen falta, y puede quitarlos en **Ajustes**. El plugin recibe un nombre para usarlos, nunca la ruta.
+
+Si Tisty encuentra una clave o una contraseña en un archivo o en la respuesta de un agente, la entrega tapada e indica cuántas tapó en `veiled`. El archivo no se rechaza.
+
 ## Recomendaciones
 
 - **Pide solo lo necesario.** `npm run check` rechaza un permiso que el plugin no usa.
 - **Escribe un motivo concreto.** «Obtener el clima de hoy desde api.example.com», y no «Necesario para funcionar».
 - **Usa permisos opcionales** para las funciones secundarias.
-- **Contempla el rechazo.** Explica a la persona qué función no está disponible y por qué.
+- **Consulta antes de ofrecer.** `permissions.check` dice qué le falta a una llamada sin hacerla: úsalo para no mostrar un botón que no va a funcionar.
+- **Contempla el rechazo.** Explica a la persona qué función no está disponible y por qué. La excepción es `ui.open`: si se rechaza, ya le avisa Tisty.

@@ -1,0 +1,206 @@
+{
+  "calls": {
+    "clock.set": {
+      "does": "Pide a Tisty que despierte al plugin a una hora, una vez o de forma repetida, o que deje de hacerlo.",
+      "notes": [
+        "Cuando llega la hora, Tisty llama a `clock.rang`.",
+        "La persona ve la alarma en Configuración y puede apagarla ahí. Desde entonces, pedirla con ese nombre responde `declined`, y solo la persona puede volver a encenderla.",
+        "Un plugin tiene hasta 20 alarmas, contando las apagadas, y cada una suena con al menos 15 minutos de diferencia. Entre todas suenan hasta 100 veces al día; lo que no entra llega una sola vez al día siguiente.",
+        "Solo una página abierta puede poner la primera alarma. Un plugin sin vistas ni comandos necesita `\"awake\": true` en su manifiesto."
+      ],
+      "params": {
+        "alarm": "Nombre que el plugin le da a la alarma. Si se repite, reemplaza a la anterior.",
+        "when": "Cuándo despertar al plugin, o `null` para detenerla."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso que requiere la llamada.",
+        "full": "El plugin tiene demasiadas alarmas.",
+        "invalid": "La hora ya pasó y no se repite, o falta un parámetro, no existe o no está bien formado.",
+        "unfit": "Se repite con más frecuencia de la que Tisty puede despertar al plugin."
+      }
+    },
+    "clock.list": {
+      "does": "Lista las alarmas que pidió el plugin.",
+      "notes": [
+        "No incluye una que ya sonó y no se repite. Sí incluye la que la persona apagó."
+      ],
+      "params": {},
+      "errors": {
+        "denied": "El plugin no tiene el permiso que requiere la llamada.",
+        "invalid": "La llamada incluye parámetros que no son válidos."
+      }
+    },
+    "live.watch": {
+      "does": "Vigila algo que Tisty guarda y avisa al plugin cada vez que cambia.",
+      "notes": [
+        "Funciona con las llamadas que el contrato marca con `x-tisty-watch`: las que leen tareas o documentos, salvo sus archivos, y las que listan otras cosas de Tisty, como `mirror.list`, `places.list`, `drafts.get` o `store.getAll`. Requiere el permiso de esa llamada.",
+        "`live.changed` entrega el resultado la primera vez y con cada cambio, con todas sus páginas juntas. Si nada cambió, no envía nada.",
+        "La vigilancia termina cuando se cierra la página.",
+        "No se puede vigilar la red ni un programa.",
+        "`docs.draw` siempre dibuja lo que el documento dice ahora, sea cual sea su `print`.",
+        "Una página vigila hasta 16 cosas, y todas las de un plugin, hasta 64.",
+        "También puede responder con los errores de la llamada que se vigila."
+      ],
+      "params": {
+        "method": "Nombre de una llamada que lee lo que Tisty guarda, como `tasks.list`.",
+        "args": "Lo mismo que al llamarla, pero sin `after`: la respuesta siempre llega completa."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso de la llamada indicada en `method`.",
+        "full": "La página vigila demasiadas cosas.",
+        "invalid": "Lo que envía `args` no es lo que admite esa llamada. `data.field` indica el parámetro.",
+        "unfit": "Esa llamada no se puede vigilar.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "too-big": "Lo que envía `args` supera el límite."
+      }
+    },
+    "live.drop": {
+      "does": "Deja de vigilar.",
+      "notes": [
+        "Detener una que ya terminó no es un error."
+      ],
+      "params": {
+        "watch": "Nombre de la vigilancia, como lo devolvió `live.watch`."
+      },
+      "errors": {
+        "invalid": "Falta un parámetro, no existe o no está bien formado."
+      }
+    },
+    "clock.rang": {
+      "does": "Avisa al plugin que llegó una hora que pidió.",
+      "notes": [
+        "Tisty hace esta llamada. El plugin la recibe y debe responder en 10 segundos.",
+        "Si no hay ninguna página abierta, Tisty abre la página en segundo plano.",
+        "Lo que venció con Tisty cerrada llega al abrirla.",
+        "Si ninguna página pudo recibirla, Tisty vuelve a llamar poco después."
+      ],
+      "params": {
+        "alarm": "Nombre de la alarma, como se indicó en `clock.set`.",
+        "at": "Hora para la que estaba programada, en la hora local de la persona.",
+        "late": "`true` si llega más de un minuto después de su hora, porque Tisty estaba cerrado o el equipo suspendido. Aunque hayan pasado varias, llega una sola vez."
+      }
+    },
+    "live.changed": {
+      "does": "Entrega lo que el plugin vigila, la primera vez y con cada cambio.",
+      "notes": [
+        "Tisty hace esta llamada. El plugin la recibe y debe responder en 10 segundos.",
+        "Mientras la página no responde una, las siguientes se entregan juntas y no se pierde ninguna.",
+        "El valor siempre llega completo, salvo en las listas que solo crecen. Todavía no hay ninguna, así que hoy `more` no llega; con `watch`, de `sdk/live.ts`, los dos se leen igual."
+      ],
+      "params": {
+        "kind": "Cómo interpretar `value`.",
+        "value": "Lo que la llamada vigilada responde ahora, con todas sus páginas. Cuando `kind` es `more`, solo lo nuevo o lo que cambió. Es `null` cuando se deja de vigilar.",
+        "watch": "Nombre de la vigilancia, como lo devolvió `live.watch`."
+      }
+    }
+  },
+  "types": {
+    "ClockSetArgs": {
+      "is": "Parámetros de `clock.set`.",
+      "fields": {
+        "alarm": "Nombre que el plugin le da a la alarma. Si se repite, reemplaza a la anterior.",
+        "when": "Cuándo despertar al plugin, o `null` para detenerla."
+      }
+    },
+    "ClockWhen": {
+      "is": "Cuándo despertar al plugin.",
+      "fields": {
+        "at": "Hora local de la persona, como `2026-12-21T09:30`. Un día sin hora es su primer minuto.",
+        "every": "Cada cuánto se repite a partir de entonces. Si se omite, ocurre una sola vez."
+      }
+    },
+    "ClockEvery": {
+      "is": "Cada cuánto despertar al plugin.",
+      "fields": {
+        "count": "Cantidad de unidades entre una vez y la siguiente.",
+        "unit": "Unidad de tiempo."
+      }
+    },
+    "ClockUnit": {
+      "is": "Una unidad de tiempo.",
+      "values": {
+        "minute": "Un minuto.",
+        "hour": "Una hora.",
+        "day": "Un día, aunque esa noche cambie la hora.",
+        "week": "Una semana.",
+        "month": "Un mes. Si un mes no tiene ese día, se usa el último."
+      }
+    },
+    "ClockListArgs": {
+      "is": "`clock.list` no lleva parámetros."
+    },
+    "ClockAlarm": {
+      "is": "Una alarma del plugin.",
+      "fields": {
+        "alarm": "Nombre de la alarma, como se dio en `clock.set`.",
+        "every": "Cada cuánto despierta al plugin, o `null` si es una sola vez.",
+        "next": "Cuándo despierta al plugin la próxima vez, como `2026-12-21T09:30`, en la hora local de la persona. Es `null` mientras está apagada.",
+        "off": "`true` si la persona la apagó en Configuración. Solo ella puede volver a encenderla."
+      }
+    },
+    "ListOfClockAlarm": {
+      "is": "Lista de alarmas.",
+      "fields": {
+        "items": "Alarmas de esta respuesta.",
+        "next": "Valor que se envía en `after` para obtener la página siguiente. Es `null` en la última y en las llamadas que no admiten `after`."
+      }
+    },
+    "Opened": {
+      "is": "Resultado de una llamada que solo indica cómo terminó. Nunca dice qué vio la persona.",
+      "fields": {
+        "answer": "Cómo terminó."
+      }
+    },
+    "Outcome": {
+      "is": "Cómo terminó una escritura o una pregunta a la persona. Ninguno es un error.",
+      "values": {
+        "done": "Se hizo.",
+        "waiting": "Queda guardado, y nada cambia hasta que la persona decida. `reviews.list` lo muestra, salvo un borrador que `drafts.save` no pudo guardar.",
+        "declined": "La persona dijo que no."
+      }
+    },
+    "LiveWatchArgs": {
+      "is": "Parámetros de `live.watch`.",
+      "fields": {
+        "method": "Nombre de una llamada que lee lo que Tisty guarda, como `tasks.list`.",
+        "args": "Lo mismo que al llamarla, pero sin `after`: la respuesta siempre llega completa."
+      }
+    },
+    "Watching": {
+      "is": "Lo que el plugin vigila desde ahora.",
+      "fields": {
+        "watch": "Su nombre, que `live.changed` incluye cada vez."
+      }
+    },
+    "LiveDropArgs": {
+      "is": "Parámetros de `live.drop`.",
+      "fields": {
+        "watch": "Nombre de la vigilancia, como lo devolvió `live.watch`."
+      }
+    },
+    "ClockRangArgs": {
+      "is": "Parámetros de `clock.rang`.",
+      "fields": {
+        "alarm": "Nombre de la alarma, como se indicó en `clock.set`.",
+        "at": "Hora para la que estaba programada, en la hora local de la persona.",
+        "late": "`true` si esa hora pasó con Tisty cerrada. Aunque hayan pasado varias, llega una sola vez."
+      }
+    },
+    "LiveChangedArgs": {
+      "is": "Parámetros de `live.changed`.",
+      "fields": {
+        "kind": "Cómo interpretar `value`.",
+        "value": "Lo que responde ahora la llamada vigilada, con todas sus páginas. Es `null` cuando la vigilancia terminó.",
+        "watch": "Nombre de la vigilancia, como lo devolvió `live.watch`."
+      }
+    },
+    "LiveKind": {
+      "is": "Qué llega con un cambio.",
+      "values": {
+        "whole": "La respuesta completa, que reemplaza a la anterior.",
+        "more": "Solo los elementos nuevos o cambiados. Si la página ya tiene uno con ese `id`, el nuevo lo reemplaza.",
+        "over": "No llegará nada más: ya no se puede leer. El plugin no necesita detenerla."
+      }
+    }
+  }
+}

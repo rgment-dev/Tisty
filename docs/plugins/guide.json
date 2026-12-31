@@ -13,6 +13,7 @@
       "title": { "en": "Create", "es": "Crear" },
       "pages": [
         { "en": "what-you-want-to-do", "es": "que-quieres-hacer" },
+        { "en": "ideas", "es": "ideas" },
         { "en": "what-it-can-add", "es": "que-puede-agregar" },
         { "en": "permissions", "es": "permisos" },
         { "en": "communication", "es": "comunicacion" },
@@ -40,6 +41,9 @@
         { "en": "api-documents", "es": "api-documentos" },
         { "en": "api-links", "es": "api-enlaces" },
         { "en": "api-linked-files", "es": "api-archivos-externos" },
+        { "en": "api-files", "es": "api-archivos" },
+        { "en": "api-sync-files", "es": "api-sincronizar-archivos" },
+        { "en": "api-history", "es": "api-historial" },
         { "en": "api-blocks", "es": "api-bloques" },
         { "en": "api-cards", "es": "api-tarjetas" },
         { "en": "api-interface", "es": "api-interfaz" },

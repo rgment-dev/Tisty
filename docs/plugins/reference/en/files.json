@@ -1,0 +1,286 @@
+{
+  "calls": {
+    "places.ask": {
+      "does": "Asks the person for files or a folder outside Tisty.",
+      "notes": [
+        "Choosing grants access: there is no second question. The picker says what the plugin will do there.",
+        "The plugin receives a name for each place, never its location.",
+        "It requires a click or a key press right before the call.",
+        "After the person says no three times in a row, it answers `declined` without asking until Tisty is opened again.",
+        "If the person already gave all it asks for, it answers `done` without asking."
+      ],
+      "params": {
+        "kind": "Whether the person chooses files or a folder.",
+        "uses": "Everything the plugin will do there. The picker tells the person.",
+        "endings": "File extensions the plugin accepts, without the dot. If omitted, any.",
+        "once": "With `true`, the choice is for this time only: it is forgotten when the page closes. If omitted, it is permanent.",
+        "place": "A place the plugin already has, to do more there or to say where it goes on this computer. It keeps its `kind`, and does not go with `suggest`.",
+        "suggest": "Where the person may want to look. Tisty shows them all of it, those that are not there yet apart, and never tells the plugin which are.",
+        "distros": "With `true`, also looks for what it suggests in each Linux distribution on this computer. It needs `platform.wsl`."
+      },
+      "errors": {
+        "denied": "A permission is missing, such as `platform.wsl` for `distros`, or the person did not click or press a key right before.",
+        "full": "The plugin reached the limit of what it can keep or do in a while.",
+        "invalid": "A parameter is missing, does not exist or is not well formed.",
+        "missing": "The plugin does not have the place named in `place`.",
+        "unfit": "What the person chose is where a program keeps passwords or keys."
+      }
+    },
+    "places.list": {
+      "does": "Lists the places outside Tisty that the person chose for the plugin.",
+      "notes": [
+        "A place is only of the computer where the person chose it."
+      ],
+      "params": {},
+      "errors": {
+        "invalid": "The call includes parameters that are not valid."
+      }
+    },
+    "files.list": {
+      "does": "Lists the files of a place, a document, a task or a folder.",
+      "notes": [
+        "The files of a place need `files.read`, or `files.pick` if the person chose files for once. Those kept inside Tisty need `files.attached`.",
+        "Sizes, dates and types also come written in the person's language."
+      ],
+      "params": {
+        "of": "Where to look: a place or a folder in it, a document, a task, or a Tisty folder, for the files of its documents.",
+        "after": "Value of `next` from the previous page. If omitted, the first page is returned.",
+        "deep": "Whether to include the folders below. If omitted, they are included.",
+        "endings": "File extensions to list, without the dot. If omitted, any."
+      },
+      "errors": {
+        "barred": "The operating system does not give Tisty access.",
+        "denied": "The plugin does not have the permission the call needs.",
+        "invalid": "A parameter is missing, does not exist or is not well formed.",
+        "missing": "The item does not exist or the plugin has no access to it.",
+        "unfit": "The location is where a program keeps passwords or keys, or a link takes it outside the place."
+      }
+    },
+    "files.read": {
+      "does": "Reads a file, in the form the plugin asks for.",
+      "notes": [
+        "Tisty knows the formats and converts the file, so the plugin does not have to.",
+        "A file of a place needs `files.read`, or `files.pick` if the person chose files, not a folder, for once. A file kept inside Tisty needs `files.attached` for a preview and `files.attached-content` for the other forms.",
+        "Passwords and keys arrive covered, and `veiled` counts them."
+      ],
+      "params": {
+        "form": "Form in which to receive the file.",
+        "of": "The file, as `files.list` names it.",
+        "after": "Value of `next` from the previous response. Used to read the following part."
+      },
+      "errors": {
+        "barred": "The operating system does not give Tisty access.",
+        "changed": "The file changed while it was being read in parts.",
+        "denied": "The plugin does not have the permission the call needs.",
+        "invalid": "A parameter is missing, does not exist or is not well formed.",
+        "missing": "The item does not exist or the plugin has no access to it.",
+        "too-big": "The file is larger than Tisty reads in that form.",
+        "unfit": "The file does not come in that form, or it is where a program keeps passwords or keys."
+      }
+    },
+    "files.add": {
+      "does": "Keeps a file inside Tisty and says how to show it in a document.",
+      "notes": [
+        "Send `bytes` or `from`, not both.",
+        "Tisty tells the person, with a way to undo it.",
+        "The file is not in any document until something writes the Markdown in `cite`."
+      ],
+      "params": {
+        "name": "Name of the file, with its extension.",
+        "bytes": "Content in base64. If omitted, `from` provides it.",
+        "from": "Where the content comes from: loose text or a file of a place. If omitted, `bytes` provides it."
+      },
+      "errors": {
+        "barred": "The operating system does not give Tisty access.",
+        "denied": "The plugin does not have the permission the call needs.",
+        "full": "The plugin reached the limit of what it can keep or do in a while.",
+        "invalid": "The name or the content is missing or not well formed, or both `from` and `bytes` were sent.",
+        "missing": "The item does not exist or the plugin has no access to it.",
+        "too-big": "The file is larger than Tisty keeps.",
+        "unfit": "The source is where a program keeps passwords or keys, or a link takes it outside the place."
+      }
+    }
+  },
+  "types": {
+    "PlacesAskArgs": {
+      "is": "Parameters of `places.ask`.",
+      "fields": {
+        "kind": "Whether the person chooses files or a folder.",
+        "uses": "Everything the plugin will do there. The picker tells the person.",
+        "endings": "File extensions the plugin accepts, without the dot. If omitted, any.",
+        "once": "With `true`, the choice is for this time only: it is forgotten when the page closes. If omitted, it is permanent.",
+        "place": "A place the plugin already has, to do more there or to say where it goes on this computer.",
+        "suggest": "Where the person may want to look. Tisty shows them all of it, those that are not there yet apart, and never tells the plugin which are.",
+        "distros": "With `true`, also looks for what it suggests in each Linux distribution on this computer. It needs `platform.wsl`."
+      }
+    },
+    "PlaceKind": {
+      "is": "What the person chooses in a place.",
+      "values": {
+        "files": "Files, each one on its own.",
+        "folder": "A folder, with everything in it, including what is added later."
+      }
+    },
+    "PlaceUse": {
+      "is": "What a plugin does in a place.",
+      "values": {
+        "read": "Reads what is there. It needs `files.read`, or `files.pick` for files chosen for once.",
+        "in": "Brings what is there into Tisty. It needs `mirror.in`.",
+        "out": "Writes there. It needs `mirror.out`.",
+        "runnable": "Writes there what another program runs, and its settings. It needs `mirror.runnable`.",
+        "obeyed": "Writes there texts that another program reads and obeys. It needs `mirror.obeyed`."
+      }
+    },
+    "PlacesChosen": {
+      "is": "Result of asking the person for a place.",
+      "fields": {
+        "answer": "How the question ended.",
+        "items": "What the person chose. It is empty if they said no."
+      }
+    },
+    "PlaceCard": {
+      "is": "A place outside Tisty that the person chose for the plugin.",
+      "fields": {
+        "kind": "Whether it is files or a folder.",
+        "once": "Whether it is for this time only.",
+        "place": "Name of the place in other calls. It never says where it is.",
+        "state": "State of the place on this computer.",
+        "title": "Name the person sees for it.",
+        "uses": "What the person lets the plugin do there.",
+        "distro": "The Linux distribution it is in, or `null`.",
+        "suggested": "The name the plugin suggested it by, or `null` if the person looked for it."
+      }
+    },
+    "PlaceState": {
+      "is": "State of a place on this computer.",
+      "values": {
+        "ready": "It is there.",
+        "missing": "It was chosen, but it is not there now.",
+        "unset": "It was in a Linux distribution that is no longer on this computer.",
+        "not-here": "Tisty does not answer it yet.",
+        "barred": "The operating system does not let Tisty in.",
+        "moved": "What it was suggested by leads somewhere else now. It is read as before, and nothing is written there until the person chooses again.",
+        "stopped": "It is in a Linux distribution that is not running. Tisty does not start it."
+      }
+    },
+    "PlacesListArgs": {
+      "is": "`places.list` takes no parameters."
+    },
+    "ListOfPlaceCard": {
+      "is": "List of places.",
+      "fields": {
+        "items": "Places in this response.",
+        "next": "Value to send in `after` to get the next page. It is `null` on the last one, and in calls that do not take `after`."
+      }
+    },
+    "FilesListArgs": {
+      "is": "Parameters of `files.list`.",
+      "fields": {
+        "of": "Where to look: a place or a folder in it, a document, a task, or a Tisty folder, for the files of its documents.",
+        "after": "Value of `next` from the previous page. If omitted, the first page is returned.",
+        "deep": "Whether to include the folders below. If omitted, they are included.",
+        "endings": "File extensions to list, without the dot. If omitted, any."
+      }
+    },
+    "ListOfFileCard": {
+      "is": "Page of a list of files.",
+      "fields": {
+        "items": "Files on this page.",
+        "next": "Value to send in `after` to get the next page. It is `null` on the last one, and in calls that do not take `after`."
+      }
+    },
+    "FileCard": {
+      "is": "Details of a file, without its content.",
+      "fields": {
+        "bytes": "Size in bytes.",
+        "changedAt": "Date and time of the last change, in UTC.",
+        "changedSaid": "Date of the last change, written in the person's language.",
+        "media": "Type of the file, such as `image/png`.",
+        "mediaSaid": "Type of the file, in the person's language.",
+        "name": "Name of the file, with its extension.",
+        "of": "The file, to name it in other calls.",
+        "sizeSaid": "Size, written in the person's language."
+      }
+    },
+    "FilesReadArgs": {
+      "is": "Parameters of `files.read`.",
+      "fields": {
+        "form": "Form in which to receive the file.",
+        "of": "The file, as `files.list` names it.",
+        "after": "Value of `next` from the previous response. Used to read the following part."
+      }
+    },
+    "FileForm": {
+      "is": "Form in which a file is delivered. Tisty converts it, so the plugin does not need to know the format.",
+      "values": {
+        "text": "Its text as it is.",
+        "bytes": "Its bytes.",
+        "preview": "A small image of it.",
+        "markdown": "Its text as Markdown, also from Word and HTML.",
+        "table": "Its rows, from CSV and similar formats.",
+        "events": "The events of a calendar.",
+        "data": "Its values, from JSON, TOML and XML."
+      }
+    },
+    "FileRead": {
+      "is": "A file that was read.",
+      "fields": {
+        "content": "Content of the file.",
+        "next": "Value to send in `after` to read the following part. It is `null` on the last one.",
+        "of": "The file.",
+        "print": "Fingerprint of the content, whatever the form. It only tells whether that file changed on this computer.",
+        "unchecked": "`true` if Tisty could not look for passwords or keys in it, because it is not text.",
+        "veiled": "Number of passwords or keys that are covered."
+      }
+    },
+    "FileContent": {
+      "is": "Content of a file, in the requested form. Which fields come depends on `form`.",
+      "fields": {
+        "form": "Form of the content.",
+        "text": "With `text`, the text. With `markdown`, the Markdown.",
+        "bytes": "With `bytes`, the file in base64. With `preview`, the image in base64.",
+        "height": "Height of the image, in pixels. Only with `preview`.",
+        "media": "Type of the image, such as `image/png`. Only with `preview`.",
+        "width": "Width of the image, in pixels. Only with `preview`.",
+        "rows": "Rows, each with the text of its cells. The first one names the columns if the file does. Only with `table`.",
+        "items": "Events. One that repeats appears once for each day it falls on, from a year ago to a year from now. Only with `events`.",
+        "value": "The value, as JSON would write it. Only with `data`."
+      }
+    },
+    "FileEvent": {
+      "is": "An event of a calendar.",
+      "fields": {
+        "endsAt": "The last day it takes, or the time it ends, in the same format as `startsAt`, or `null`.",
+        "id": "Id of the event. It is the same on every read, and each day of one that repeats has its own.",
+        "location": "Where it takes place, or `null`.",
+        "startsAt": "When it starts: `2026-12-21` for a whole day, or `2026-12-21T09:30` in the person's local time.",
+        "text": "Other text of the event, or `null`.",
+        "title": "Title of the event."
+      }
+    },
+    "FilesAddArgs": {
+      "is": "Parameters of `files.add`.",
+      "fields": {
+        "name": "Name of the file, with its extension.",
+        "bytes": "Content in base64. If omitted, `from` provides it.",
+        "from": "Where the content comes from: loose text or a file of a place. If omitted, `bytes` provides it."
+      }
+    },
+    "FileAdded": {
+      "is": "Result of keeping a file inside Tisty.",
+      "fields": {
+        "answer": "How it ended.",
+        "cite": "Markdown that shows the file in a document, or `null` if it was not kept.",
+        "things": "The file, to name it in other calls."
+      }
+    },
+    "Suggest": {
+      "is": "A place a plugin suggests.",
+      "fields": {
+        "at": "Where it is: `{home}/notes`, `{env:NOTES_HOME|{home}/notes}` for a folder a variable may move, or `{home}/notes-*` for each one whose name starts so.",
+        "place": "What the plugin calls it: lowercase letters, digits and hyphens. It names the place on every computer.",
+        "title": "Name the person sees for it, always with its path. One line, up to 40 characters, with no slashes. If omitted, or with a `*` in `at`, the name of its folder."
+      }
+    }
+  }
+}

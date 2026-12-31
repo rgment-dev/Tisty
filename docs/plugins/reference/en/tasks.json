@@ -7,7 +7,8 @@
         "Tisty follows a redirect only if it leads to another approved site. If the request includes a key, only within the same site. Otherwise, the response is the redirect itself, with its destination in `location`.",
         "An error status from the server, such as 404 or 500, is a normal response: it arrives in `status` and the call is not refused.",
         "A request that fails may have reached the server. Take this into account before sending it again.",
-        "To send a key, the plugin also needs the permission `settings.own`."
+        "To send a key, the plugin also needs the permission `settings.own`.",
+        "If the plugin has talked with an agent, the person sees each request whole and decides whether it goes out. The call waits for as long as they take."
       ],
       "params": {
         "url": "An `https://` address of an approved site, with no port and no user.",
@@ -22,7 +23,8 @@
         "unfit": "The person has not saved the key, or saved it for another site.",
         "too-big": "The content sent exceeds 500 KB.",
         "busy": "Two requests from the plugin are already in progress, or four across all plugins.",
-        "failed": "The site could not be reached, or the full response did not arrive within 8 seconds."
+        "failed": "The site could not be reached, or the full response did not arrive within 8 seconds.",
+        "declined": "The person did not let the request out, or said no so many times in a row that Tisty no longer asks."
       }
     },
     "notices.show": {
@@ -50,7 +52,8 @@
         "Tisty shows the question in its own dialog. Once the person answers, the call returns what is still missing.",
         "It requires a click or a key press in the calling page within the last second, or a running command of the plugin. Each click allows one question. If the person accepts, the plugin can ask another right away.",
         "Each thing is asked for only once, with a maximum of five questions, until Tisty is opened again.",
-        "If the limit was reached, if what is missing cannot be granted or if the person turned off notices, Tisty does not ask and returns what is missing."
+        "If the limit was reached, if what is missing cannot be granted or if the person turned off notices, Tisty does not ask and returns what is missing.",
+        "Name a call the plugin does make: the checker takes every call named in the code as one it uses, and asks for its tests."
       ],
       "params": {
         "method": "Name of the call the plugin wants to use, such as `tasks.create`.",
@@ -153,31 +156,38 @@
     "store.get": {
       "does": "Reads a value saved by the plugin.",
       "notes": [
-        "Each plugin can access only its own data. It is kept on this computer and deleted when the plugin is removed."
+        "Each plugin can access only its own data. The same name can hold one value for each thing it hangs from."
       ],
       "params": {
-        "key": "Name the value was saved under."
+        "key": "Name the value was saved under.",
+        "of": "What the value hangs from. If omitted, the value that hangs from nothing. Since the API 1.1."
       },
       "errors": {
-        "denied": "The plugin does not have the permission `store.own`.",
-        "invalid": "The name is missing or not valid."
+        "denied": "The plugin has neither `store.own` nor `store.synced`.",
+        "invalid": "The name is missing or not valid.",
+        "missing": "What the data hangs from does not exist or is outside the plugin's reach."
       }
     },
     "store.set": {
       "does": "Saves a value for the plugin, replacing any with the same name.",
       "notes": [
-        "The data is not synced with the person's other computers. The plugin must work even if it finds nothing saved.",
-        "A plugin can save up to 1,000 names and 1 MB in total."
+        "The data stays on this computer, unless it is saved with `sync`. The plugin must work even if it finds nothing saved.",
+        "If two computers sync the same name, the last value saved stays. Two different names never affect each other.",
+        "Tisty keeps each synced version, so sync a final value, and not each intermediate step.",
+        "What hangs from a task that repeats goes on to its next date when it is synced."
       ],
       "params": {
         "key": "Name of the value, chosen by the plugin. Up to 128 characters, with no control characters. It is not a file path.",
-        "value": "Any JSON value. Up to 64 KB once written."
+        "value": "Any JSON value. Up to 64 KB once written, or 16 KB if it is synced.",
+        "of": "What the value hangs from: a task, a document, an entry or a folder the plugin can read. When that is deleted for good, the value is deleted with it. Since the API 1.1.",
+        "sync": "With `true`, syncs the value with the person's other computers, and requires `store.synced`. With `false`, keeps it only on this one and removes it from the others. If omitted, it stays as it was; a new value stays on this computer, unless the plugin has only `store.synced`. Since the API 1.1."
       },
       "errors": {
-        "denied": "The plugin does not have the permission `store.own`.",
-        "invalid": "The name is missing or not valid, or the value is missing.",
-        "too-big": "The value exceeds 64 KB.",
-        "full": "The plugin would exceed 1,000 names or 1 MB in total."
+        "denied": "The plugin has neither `store.own` nor `store.synced`, or lacks the one that `sync` asks for.",
+        "invalid": "The name is missing or not valid, the value is missing, or nothing can hang from what `of` names.",
+        "too-big": "The value exceeds 64 KB, or 16 KB if it is synced.",
+        "full": "The plugin would hold too many names or too much data, or it reached what it can save in a day. In that case `data.kind` is `quota` and `data.untilAt` says when it can save again.",
+        "missing": "What the data hangs from does not exist or is outside the plugin's reach."
       }
     },
     "store.delete": {
@@ -186,11 +196,13 @@
         "The plugin's other data does not change."
       ],
       "params": {
-        "key": "Name the value was saved under."
+        "key": "Name the value was saved under.",
+        "of": "What the value hangs from. If omitted, the value that hangs from nothing. Since the API 1.1."
       },
       "errors": {
-        "denied": "The plugin does not have the permission `store.own`.",
-        "invalid": "The name is missing or not valid."
+        "denied": "The plugin has neither `store.own` nor `store.synced`.",
+        "invalid": "The name is missing or not valid.",
+        "missing": "What the data hangs from does not exist or is outside the plugin's reach."
       }
     },
     "store.list": {
@@ -198,9 +210,14 @@
       "notes": [
         "The names come in alphabetical order, without their values. To read one, use `store.get`."
       ],
-      "params": {},
+      "params": {
+        "of": "Only the names of what hangs from this. If omitted, those that hang from nothing. Since the API 1.1.",
+        "synced": "With `true`, only those synced with the person's other computers; with `false`, only those that stay on this one. If omitted, both. Since the API 1.1."
+      },
       "errors": {
-        "denied": "The plugin does not have the permission `store.own`."
+        "denied": "The plugin has neither `store.own` nor `store.synced`.",
+        "missing": "What the data hangs from does not exist or is outside the plugin's reach.",
+        "invalid": "A parameter is missing, unknown or not in the right format."
       }
     },
     "sync.check": {
@@ -389,7 +406,8 @@
       "does": "Closes the plugin's view and returns to where the person was.",
       "notes": [
         "It is the same as pressing `Escape` in one of Tisty's views.",
-        "If the call does not come from a view that is in front, it does nothing."
+        "If the call does not come from a view that is in front, it does nothing.",
+        "From a view that stands beside something, it closes that view and leaves the rest open."
       ],
       "params": {},
       "errors": {
@@ -407,7 +425,8 @@
         "kind": "Type of item to open.",
         "id": "Id of the task, document or file, or name of the tag without `#`. With `history`, the id of the document. Required, except with `settings`, which does not allow it, and with `page`, where it is one of the ids declared in `opens` and can be omitted.",
         "inFolder": "With `true`, opens the folder that contains the file instead of the file. Allowed only with `file`.",
-        "section": "Page of the settings of Tisty that opens instead of the plugin's own. Allowed only with `settings`."
+        "section": "Page of the settings of Tisty that opens instead of the plugin's own. Allowed only with `settings`.",
+        "beside": "With `true`, the view stands beside what the person has open, and stays there while they go from one thing to another. Only with `view`. One at a time: another takes its place."
       },
       "errors": {
         "denied": "The plugin does not have the permission `ui.open`.",
@@ -451,6 +470,68 @@
         "invalid": "An item is repeated, the number exceeds 9,999, the change is not allowed for that item, `countLabel` does not fit on one line, or the button of a block's window is changed from another page.",
         "missing": "The manifest does not declare that item.",
         "busy": "The plugin made the call more than 20 times in 10 seconds."
+      }
+    },
+    "tasks.update": {
+      "does": "Changes a task: its title, list, days, priority, reminders, tags and steps.",
+      "notes": [
+        "What is omitted stays as it was.",
+        "The person is told and can undo it."
+      ],
+      "params": {
+        "id": "Id of the task, as returned by `tasks.list`.",
+        "title": "New title.",
+        "list": "Id of the list it goes in, or `null` for none.",
+        "day": "Planned day, such as `2026-12-21` or `2026-12-21T09:30`, or `null` for none.",
+        "deadline": "Deadline, in the same format, or `null` for none.",
+        "priority": "Priority, or `null` for none.",
+        "reminders": "When it should ring, in the person's local time, such as `2026-12-21T09:30`. Up to 10, each with its time. They replace the ones it had.",
+        "addTags": "Tags to add, without `#`.",
+        "removeTags": "Tags to remove, without `#`.",
+        "steps": "Steps to add, change or remove. The others stay."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `tasks.change`.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "locked": "The task is completed.",
+        "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
+        "unfit": "An agent said it is done and the person has not answered, or the step to remove holds notes, records or a page.",
+        "busy": "Someone else was writing there, and Tisty already waited."
+      }
+    },
+    "tasks.close": {
+      "does": "Completes a task, or opens it again.",
+      "notes": [
+        "A repeating task moves on to its next day, and `things` brings that one too.",
+        "The person is told and can undo it. If the task was already so, it answers `done` and nothing changes."
+      ],
+      "params": {
+        "id": "Id of the task, as returned by `tasks.list`.",
+        "reopen": "With `true`, opens the task again. If omitted, it is completed."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `tasks.close`.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
+        "unfit": "It waits for the person: an agent said it is done or asked to open it again, parts of it are open, or it repeats and a later turn already exists.",
+        "busy": "Someone else was writing there, and Tisty already waited."
+      }
+    },
+    "store.getAll": {
+      "does": "Reads what the plugin has saved, with what each value hangs from.",
+      "notes": [
+        "It serves to read the same name on every task at once, or everything saved, in pages.",
+        "What hangs from something the plugin cannot read, or from something in the trash, is left out."
+      ],
+      "params": {
+        "key": "Only the values saved under this name. If omitted, all of them.",
+        "after": "Value of `next` from the previous page. If omitted, the first page is returned."
+      },
+      "errors": {
+        "denied": "The plugin has neither `store.own` nor `store.synced`.",
+        "invalid": "A parameter is missing, unknown or not in the right format."
       }
     }
   },
@@ -552,7 +633,8 @@
     "Lacking": {
       "is": "Whether a call can be used.",
       "fields": {
-        "lacks": "What is missing to use the call, or `null` if nothing is."
+        "lacks": "What is missing to use the call, or `null` if nothing is.",
+        "assistants": "Whether the person lets AI agents use Tisty, or `null` if the plugin may not know."
       }
     },
     "Lacks": {
@@ -658,14 +740,17 @@
     "StoreGetArgs": {
       "is": "Parameters of `store.get`.",
       "fields": {
-        "key": "Name the value was saved under."
+        "key": "Name the value was saved under.",
+        "of": "What the value hangs from. If omitted, the value that hangs from nothing. Since the API 1.1."
       }
     },
     "StoreSetArgs": {
       "is": "Parameters of `store.set`.",
       "fields": {
         "key": "Name of the value, chosen by the plugin. Up to 128 characters, with no control characters. It is not a file path.",
-        "value": "Any JSON value. Up to 64 KB once written."
+        "value": "Any JSON value. Up to 64 KB once written.",
+        "of": "What the value hangs from: a task, a document, an entry or a folder the plugin can read. When that is deleted for good, the value is deleted with it. Since the API 1.1.",
+        "sync": "With `true`, syncs the value with the person's other computers, and requires `store.synced`. With `false`, keeps it only on this one and removes it from the others. If omitted, it stays as it was; a new value stays on this computer, unless the plugin has only `store.synced`. Since the API 1.1."
       }
     },
     "Deleted": {
@@ -677,7 +762,8 @@
     "StoreDeleteArgs": {
       "is": "Parameters of `store.delete`.",
       "fields": {
-        "key": "Name the value was saved under."
+        "key": "Name the value was saved under.",
+        "of": "What the value hangs from. If omitted, the value that hangs from nothing. Since the API 1.1."
       }
     },
     "ListOfKey": {
@@ -688,7 +774,11 @@
       }
     },
     "StoreListArgs": {
-      "is": "`store.list` takes no parameters."
+      "is": "Parameters of `store.list`.",
+      "fields": {
+        "of": "Only the names of what hangs from this. If omitted, those that hang from nothing. Since the API 1.1.",
+        "synced": "With `true`, only those synced with the person's other computers; with `false`, only those that stay on this one. If omitted, both. Since the API 1.1."
+      }
     },
     "SyncState": {
       "is": "Sync status of this computer.",
@@ -1007,7 +1097,8 @@
         "file": "A file, in the program that opens it on this computer.",
         "history": "The earlier versions of a document, next to the document. It requires a click or a key press in the page within the last second, or a running command of the plugin. Otherwise, nothing opens.",
         "settings": "The plugin's own settings window. It requires a click or a key press in the page within the last second, or a running command of the plugin. Otherwise, nothing opens.",
-        "page": "The page of the folder the plugin shows, declared in `trees` with `page`."
+        "page": "The page of the folder the plugin shows, declared in `trees` with `page`.",
+        "view": "One of the plugin's own views. It requires a click or a key press in the page within the last second, or a command of the plugin that is running. Otherwise, nothing opens."
       }
     },
     "UiOpenArgs": {
@@ -1016,7 +1107,8 @@
         "id": "Id of the task, document or file, or name of the tag without `#`. With `history`, the id of the document. Required, except with `settings`, which does not allow it, and with `page`, where it is one of the ids declared in `opens` and can be omitted.",
         "inFolder": "With `true`, opens the folder that contains the file instead of the file. Allowed only with `file`.",
         "kind": "Type of item to open.",
-        "section": "Page of the settings of Tisty that opens instead of the plugin's own. Allowed only with `settings`."
+        "section": "Page of the settings of Tisty that opens instead of the plugin's own. Allowed only with `settings`.",
+        "beside": "With `true`, the view stands beside what the person has open, and stays there while they go from one thing to another. Only with `view`. One at a time: another takes its place."
       }
     },
     "SettingsSection": {
@@ -1130,7 +1222,8 @@
         "page": "Type of page of the plugin.",
         "permissions": "Permissions the person gave the plugin.",
         "sheet": "Document the sheet shows. Included only in a sheet.",
-        "folder": "The folder the page belongs to and what to open in it. Included only in the page of a folder."
+        "folder": "The folder the page belongs to and what to open in it. Included only in the page of a folder.",
+        "beside": "`true` if the view stands beside what the person has open. Included only then."
       }
     },
     "InvalidData": {
@@ -1187,7 +1280,9 @@
         "behind": "Another computer may have a newer version, or the text has not been downloaded yet.",
         "barred": "The operating system does not give Tisty access.",
         "absent": "This system does not have the feature.",
-        "not-running": "The item is not running, and Tisty does not start it just to read it."
+        "not-running": "The item is not running, and Tisty does not start it just to read it.",
+        "off": "The person turned off in Settings something the call needs.",
+        "declined": "The person said no, or said no so many times in a row that Tisty no longer asks."
       }
     },
     "SaidData": {
@@ -1200,6 +1295,60 @@
       "is": "Data a plugin sends when it does not keep the text of a quick capture.",
       "fields": {
         "reason": "Reason, on one line. Up to 200 characters. Only a plugin sends it, in answer to `capture.keep`."
+      }
+    },
+    "TasksUpdateArgs": {
+      "is": "Parameters of `tasks.update`.",
+      "fields": {
+        "id": "Id of the task, as returned by `tasks.list`.",
+        "title": "New title.",
+        "list": "Id of the list it goes in, or `null` for none.",
+        "day": "Planned day, such as `2026-12-21` or `2026-12-21T09:30`, or `null` for none.",
+        "deadline": "Deadline, in the same format, or `null` for none.",
+        "priority": "Priority, or `null` for none.",
+        "reminders": "When it should ring, in the person's local time. They replace the ones it had.",
+        "addTags": "Tags to add, without `#`.",
+        "removeTags": "Tags to remove, without `#`.",
+        "steps": "Steps to add, change or remove. The others stay."
+      }
+    },
+    "TasksCloseArgs": {
+      "is": "Parameters of `tasks.close`.",
+      "fields": {
+        "id": "Id of the task, as returned by `tasks.list`.",
+        "reopen": "With `true`, opens the task again. If omitted, it is completed."
+      }
+    },
+    "StepChange": {
+      "is": "A step to add, change or remove.",
+      "fields": {
+        "done": "Whether it is marked as done.",
+        "id": "Id of the step, as returned by `tasks.get`. If omitted, it is a new step and `text` is required.",
+        "remove": "Whether to remove it.",
+        "text": "Text of the step."
+      }
+    },
+    "StoreGetAllArgs": {
+      "is": "Parameters of `store.getAll`.",
+      "fields": {
+        "key": "Only the values saved under this name. If omitted, all of them.",
+        "after": "Value of `next` from the previous page. If omitted, the first page is returned."
+      }
+    },
+    "ListOfStoreCard": {
+      "is": "Page of a list of saved values.",
+      "fields": {
+        "items": "Values on this page.",
+        "next": "Value to send in `after` to get the next page. It is `null` on the last one."
+      }
+    },
+    "StoreCard": {
+      "is": "A value saved by the plugin.",
+      "fields": {
+        "key": "Name it was saved under.",
+        "of": "What it hangs from, or `null` if it hangs from nothing.",
+        "synced": "Whether it is synced with the person's other computers.",
+        "value": "The saved value."
       }
     }
   }

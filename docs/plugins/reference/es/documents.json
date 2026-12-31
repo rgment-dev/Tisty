@@ -5,15 +5,18 @@
       "notes": [
         "Cada respuesta trae hasta 500 documentos, del más antiguo al más reciente. Para obtener los siguientes, repite la llamada con el valor de `next` en `after`.",
         "Los documentos bloqueados y los archivados se incluyen solo si el plugin tiene `docs.locked`.",
-        "Si la carpeta no existe o está fuera del alcance del plugin, la lista llega vacía. La llamada no se rechaza."
+        "Si la carpeta no existe o está fuera del alcance del plugin, la lista llega vacía. La llamada no se rechaza.",
+        "Con `every`, solo se devuelven los documentos que cumplen el filtro. Si nombra una carpeta o un documento fuera del alcance del plugin, no hay ninguno. `apart` nombra aquellos de los que todavía no se puede saber si lo cumplen."
       ],
       "params": {
         "after": "Valor de `next` de la respuesta anterior. Se usa para obtener la página siguiente.",
-        "folder": "Identificador de una carpeta. Limita la lista a sus documentos y a los de sus subcarpetas."
+        "folder": "Identificador de una carpeta. Limita la lista a sus documentos y a los de sus subcarpetas.",
+        "every": "Filtro que deben cumplir los documentos. Si se omite, todos.",
+        "fields": "Con `true`, cada documento llega con lo que dice su encabezado. Si se omite, sin eso."
       },
       "errors": {
         "denied": "El plugin no tiene `docs.read` ni `docs.private`.",
-        "invalid": "`folder` no es un identificador, o `after` no es un valor devuelto en `next`."
+        "invalid": "`folder` no es un identificador, o `after` no es un valor devuelto en `next`. También si `every` pide algo que Tisty no puede buscar."
       }
     },
     "docs.get": {
@@ -267,11 +270,14 @@
       "notes": [
         "La búsqueda se limita a los documentos que el plugin puede leer. La respuesta no indica si hubo coincidencias en otros.",
         "Los documentos bloqueados y los archivados se incluyen solo si el plugin tiene `docs.locked`.",
-        "El plugin puede hacer una búsqueda de documentos a la vez y hasta 20 cada 10 segundos."
+        "El plugin puede hacer una búsqueda de documentos a la vez y hasta 20 cada 10 segundos.",
+        "Con `in: \"titles\"`, la búsqueda no cuenta para ningún límite, así que se puede pedir con cada tecla."
       ],
       "params": {
-        "query": "Palabras que se buscan. El documento debe contenerlas todas. Una frase entre comillas dobles se busca completa. Si está en blanco, no hay resultados.",
-        "limit": "Cantidad máxima de resultados, de 1 a 50. Si se omite, son 20."
+        "query": "Palabras que se buscan. El documento debe contenerlas todas. Una frase entre comillas dobles se busca completa. Si está en blanco, no hay resultados; con `in: \"titles\"`, devuelve lo último que cambió.",
+        "limit": "Cantidad máxima de resultados, de 1 a 50. Si se omite, son 20.",
+        "every": "Filtro que deben cumplir los resultados. Un documento cuyo encabezado no se puede leer ahora queda fuera.",
+        "in": "Dónde se busca. Si se omite, en el título y en el contenido."
       },
       "errors": {
         "denied": "El plugin no tiene `docs.read` ni `docs.private`.",
@@ -471,22 +477,25 @@
       "notes": [
         "Sirve en cualquier documento que lea `docs.listEntries`, también en el diario.",
         "Una entrada completa conserva su encabezado y sus notas adhesivas, que quedan después del texto nuevo. Lo demás se reemplaza, incluido lo que firmaron otros plugins o agentes.",
-        "Una nota adhesiva conserva su fecha, su color y su lado.",
+        "Una nota adhesiva conserva su fecha, su color y su lado. En un plugin hecho para la API 1.1 conserva también su título.",
         "Requiere un clic o una tecla en la hoja del plugin en el último segundo. Cada uno vale para una escritura.",
         "Tisty conserva el contenido anterior en el historial del documento.",
-        "A nombre de quién queda el cambio sigue la misma regla que `docs.addEntry`."
+        "A nombre de quién queda el cambio sigue la misma regla que `docs.addEntry`.",
+        "El texto, el color y la marca cambian por separado: lo que se omite se mantiene y no cambia nada más del documento."
       ],
       "params": {
         "id": "Identificador del documento, como lo devuelve `docs.list`.",
-        "print": "Huella del contenido actual del documento. La devuelven `docs.listEntries` y cada llamada que escribe en él.",
+        "print": "Huella de la entrada o del documento, como la devolvió `docs.listEntries` o la última escritura. La entrada cambia solo si todavía nombra lo que dice.",
         "entry": "Identificador de la entrada o de la parte, como lo devuelve `docs.listEntries`.",
-        "text": "Texto nuevo, en Markdown, sin su encabezado. En una nota adhesiva, sin su primera línea."
+        "text": "Texto nuevo, en Markdown, sin su encabezado. En una nota adhesiva, sin su primera línea, y solo una nota puede quedar vacía. Si se omite, el texto se mantiene.",
+        "hue": "Color de una nota, o `null` para ninguno. Si se omite, se mantiene. Desde la API 1.1.",
+        "mark": "`null` quita la marca que un agente dejó en una nota. Si se omite, se mantiene. Desde la API 1.1."
       },
       "errors": {
         "denied": "El plugin no tiene `docs.write`, o la persona no hizo clic ni presionó una tecla en la hoja del plugin en el último segundo.",
         "missing": "El documento no existe, está fuera del alcance del plugin o no tiene esa entrada.",
-        "invalid": "El texto está vacío, contiene caracteres de control o supera la longitud permitida para una entrada de ese tipo, o `entry` no es un identificador.",
-        "changed": "El documento cambió desde que se obtuvo `print`. La huella actual llega en `data.print`.",
+        "invalid": "El texto contiene caracteres de control, supera la longitud permitida para una entrada de ese tipo o deja vacío algo que no es una nota; se envía un color o una marca para algo que no es una nota; no se envía ninguno de `text`, `hue` y `mark`; o `entry` no se nombra como lo hace `docs.listEntries`.",
+        "changed": "La entrada o el documento dice algo distinto de lo que nombra `print`. La huella actual llega en `data.print`.",
         "locked": "El documento, o el elemento que lo contiene, está bloqueado o archivado.",
         "too-big": "El documento superaría los 500 KB.",
         "unfit": "El documento también está escrito en un archivo fuera de Tisty, es de un agente, tiene una versión resumida que la persona debe aprobar o cambiaría de tipo. También si el texto deja algo abierto, como un bloque de código o un comentario, que absorbería la entrada siguiente.",
@@ -504,7 +513,7 @@
       ],
       "params": {
         "id": "Identificador del documento, como lo devuelve `docs.list`.",
-        "print": "Huella del contenido actual del documento. La devuelven `docs.listEntries` y cada llamada que escribe en él.",
+        "print": "Huella de la entrada, en un plugin hecho para la API 1.1, o del documento, como la devolvió `docs.listEntries` o la última escritura.",
         "entry": "Identificador de la entrada o de la parte, como lo devuelve `docs.listEntries`.",
         "keepNotes": "Si es `true`, se quitan solo las palabras de la entrada, y quedan su encabezado y sus notas. Solo para una entrada entera que tenga palabras y notas. Si se omite, también se quitan."
       },
@@ -518,16 +527,108 @@
         "busy": "Otro proceso está escribiendo en el documento.",
         "behind": "Los equipos de la persona usan versiones distintas de Tisty. No se guarda nada hasta que tengan la misma."
       }
+    },
+    "docs.setFields": {
+      "does": "Cambia los campos y las etiquetas de documentos, sin tocar su texto.",
+      "notes": [
+        "Cambian todos o ninguno.",
+        "La persona recibe un solo aviso y puede deshacer el cambio.",
+        "Un plugin no puede cambiar los campos que dicen qué es un documento, como `kind`. Las etiquetas se cambian con `addTags` y `removeTags`."
+      ],
+      "params": {
+        "items": "Los documentos y lo que cambia en cada uno. Hasta 50, cada uno una sola vez. Cambian todos o ninguno.",
+        "try": "Con `true`, solo indica si se puede hacer, sin escribir nada."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `docs.organize`.",
+        "invalid": "Un plugin no puede cambiar ese campo, o el campo no admite ese valor. `data.field` indica cuál es.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "locked": "El elemento está bloqueado, archivado o cerrado.",
+        "changed": "Un documento dice algo distinto de lo que nombra su `print`. No cambió ninguno.",
+        "unfit": "Un plugin no puede cambiar la cabecera de uno de los documentos.",
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
+        "busy": "Alguien más escribía ahí, y Tisty ya esperó.",
+        "too-big": "El documento pasaría de 500 KB."
+      }
+    },
+    "docs.move": {
+      "does": "Mueve documentos a una carpeta, cambia su orden o los archiva.",
+      "notes": [
+        "Cambian todos o ninguno.",
+        "La persona recibe un solo aviso y puede deshacer el cambio.",
+        "Las traducciones de un documento van con él."
+      ],
+      "params": {
+        "ids": "Identificadores de los documentos, como los devuelve `docs.list`. Hasta 50, cada uno una sola vez.",
+        "folder": "Identificador de la carpeta a la que van, o `null` para ninguna. Si se omite, se quedan donde están.",
+        "before": "Identificador del documento delante del que van, en el orden que ve la persona. Tiene que estar en la carpeta donde quedan, sin archivar, y no ser uno de `ids`. Si se omite, su orden no cambia.",
+        "archived": "Con `true`, los archiva; con `false`, los saca del archivo. Si se omite, ni una cosa ni la otra."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `docs.organize`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "locked": "El elemento está bloqueado, archivado o cerrado.",
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
+        "unfit": "Un documento no puede ir ahí, o ahí quedaría al alcance de un permiso que no lo alcanza donde está ahora. También si es una página de otro documento, o es de una tarea o de un agente."
+      }
+    },
+    "docs.createFolder": {
+      "does": "Crea una carpeta.",
+      "notes": [
+        "La persona recibe un aviso y puede deshacer el cambio.",
+        "No se crea dos veces una carpeta con el mismo nombre en el mismo lugar: la llamada responde como si se hubiera creado."
+      ],
+      "params": {
+        "name": "Nombre de la carpeta.",
+        "folder": "Identificador de la carpeta donde queda. Si se omite, no queda dentro de ninguna.",
+        "hue": "Uno de los colores que Tisty tiene para una carpeta.",
+        "icon": "Uno de los íconos que Tisty dibuja para una carpeta."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `docs.organize`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "locked": "El elemento está bloqueado, archivado o cerrado.",
+        "unfit": "Ahí no puede ir ninguna carpeta de un plugin, o es una de las propias de Tisty.",
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado."
+      }
+    },
+    "texts.draw": {
+      "does": "Dibuja como HTML un texto Markdown que el plugin ya tiene, sin un documento detrás.",
+      "notes": [
+        "Devuelve el mismo HTML que `docs.draw`. Colócalo en la página tal como llega, dentro de un elemento con la clase `tisty-words`, y enlaza `words.css`, del SDK.",
+        "No abre nada de lo que nombra el texto ni se conecta a internet: un documento, una tarea, un archivo, una imagen o un audio llegan como un enlace con las palabras del texto, y un widget, como su código.",
+        "Un texto que llega poco a poco se dibuja entero cada vez."
+      ],
+      "params": {
+        "text": "El Markdown que se dibuja. Hasta 200.000 caracteres."
+      },
+      "errors": {
+        "invalid": "`text` falta, está vacío o es demasiado largo.",
+        "too-big": "Lo que dibuja el texto supera el límite. Envíalo por partes."
+      }
+    },
+    "texts.openLink": {
+      "does": "Abre un enlace de un texto dibujado con `texts.draw`.",
+      "notes": [
+        "Requiere un clic o una tecla de la persona en la página, como máximo un segundo antes. Cada uno permite una sola llamada.",
+        "La persona ve entera una dirección web o de correo y decide si se abre, salvo que ya le haya permitido al plugin abrir las páginas de ese sitio.",
+        "Un documento, una tarea o un archivo se abre solo si el plugin ya puede acceder a él. La respuesta es la misma cuando no puede."
+      ],
+      "params": {
+        "text": "El mismo texto que se envió a `texts.draw`.",
+        "link": "Número del enlace, en su `data-link`."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `ui.open`, o no hubo un clic ni una tecla justo antes.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "El texto no tiene un enlace con ese número.",
+        "busy": "La persona tiene otra pregunta delante."
+      }
     }
   },
   "types": {
-    "ListOfDocCard": {
-      "is": "Página de una lista de documentos.",
-      "fields": {
-        "items": "Documentos de esta página.",
-        "next": "Valor que se envía en `after` para obtener la página siguiente. Es `null` en la última."
-      }
-    },
     "DocCard": {
       "is": "Datos de un documento, sin su contenido.",
       "fields": {
@@ -549,7 +650,9 @@
       "is": "Parámetros de `docs.list`.",
       "fields": {
         "after": "Valor de `next` de la respuesta anterior. Se usa para obtener la página siguiente.",
-        "folder": "Identificador de una carpeta. Limita la lista a sus documentos y a los de sus subcarpetas."
+        "folder": "Identificador de una carpeta. Limita la lista a sus documentos y a los de sus subcarpetas.",
+        "every": "Filtro que deben cumplir los documentos. Si se omite, todos.",
+        "fields": "Con `true`, cada documento llega con lo que dice su encabezado. Si se omite, sin eso."
       }
     },
     "DocRead": {
@@ -570,7 +673,9 @@
         "pageOf": "Identificador del documento del que es página. Es `null` si no es página de ninguno o si el plugin no puede leer ese documento.",
         "print": "Huella del contenido, que `docs.update` exige para comprobar que el documento no cambió. Es `null` si la respuesta no trae el documento completo.",
         "tags": "Etiquetas del documento.",
-        "title": "Título del documento. Es `null` si no tiene."
+        "title": "Título del documento. Es `null` si no tiene.",
+        "fields": "Lo que dice la cabecera del documento, por el nombre de cada campo, como lo recibe `docs.setFields`. Está vacío si no hay cabecera y es `null` si Tisty no puede leerla. Desde la API 1.1.",
+        "wordsFields": "Lo que dice la cabecera que encabeza su texto, debajo de la del documento. Es `null` si el texto no empieza con ninguna que Tisty lea. Desde la API 1.1."
       }
     },
     "MarkedIdea": {
@@ -596,7 +701,9 @@
       "fields": {
         "heading": "Título de la idea dentro de ese documento. Es `null` si la referencia es a todo el documento o a una tarea.",
         "id": "Identificador para `tasks.get` o `docs.get`. Puede ser de un elemento que ya no existe o que está fuera del alcance del plugin.",
-        "kind": "Indica si es una tarea o un documento."
+        "kind": "Indica si es una tarea o un documento.",
+        "gone": "Indica si el plugin no puede encontrarlo: ya no está o está fuera de su alcance. Desde la API 1.1.",
+        "title": "Cómo se llama. Es `null` si no tiene título o si `gone` es `true`. Desde la API 1.1."
       }
     },
     "InsteadKind": {
@@ -638,7 +745,8 @@
         "icon": "Nombre del icono de la carpeta. Es `null` si no tiene.",
         "id": "Identificador de la carpeta.",
         "name": "Nombre de la carpeta, como lo ve la persona.",
-        "parent": "Identificador de la carpeta que la contiene. Es `null` si no está dentro de otra o si esa carpeta está fuera del alcance del plugin."
+        "parent": "Identificador de la carpeta que la contiene. Es `null` si no está dentro de otra o si esa carpeta está fuera del alcance del plugin.",
+        "shown": "Si la persona hace que el plugin muestre esta misma carpeta. Las que contiene van con ella. Desde la API 1.1."
       }
     },
     "DocsListFoldersArgs": {
@@ -648,7 +756,8 @@
       "is": "Documento en el que se escribió.",
       "fields": {
         "id": "Identificador del documento.",
-        "print": "Huella del contenido actual. Permite llamar a `docs.update` sin volver a leer el documento."
+        "print": "Huella del contenido actual. Permite llamar a `docs.update` sin volver a leer el documento.",
+        "entry": "La entrada que se escribió, o `null` si la llamada no nombra ninguna con un identificador duradero. Desde la API 1.1."
       }
     },
     "DocsUpdateArgs": {
@@ -747,14 +856,17 @@
         "locked": "Indica si el documento está bloqueado, por sí mismo o por el elemento que lo contiene.",
         "pageOf": "Identificador del documento del que es página. Es `null` si no es página de ninguno o si el plugin no puede leer ese documento.",
         "tags": "Etiquetas del documento.",
-        "title": "Título del documento. Es `null` si no tiene."
+        "title": "Título del documento. Es `null` si no tiene.",
+        "above": "Documento del que es página. Es `null` si no es página de ninguno o si el plugin no puede leer ese documento."
       }
     },
     "DocsSearchArgs": {
       "is": "Parámetros de `docs.search`.",
       "fields": {
         "limit": "Cantidad máxima de resultados, de 1 a 50. Si se omite, son 20.",
-        "query": "Palabras que se buscan. El documento debe contenerlas todas. Una frase entre comillas dobles se busca completa. Si está en blanco, no hay resultados."
+        "query": "Palabras que se buscan. El documento debe contenerlas todas. Una frase entre comillas dobles se busca completa. Si está en blanco, no hay resultados; con `in: \"titles\"`, devuelve lo último que cambió.",
+        "every": "Filtro que deben cumplir los resultados. Un documento cuyo encabezado no se puede leer ahora queda fuera.",
+        "in": "Dónde se busca. Si se omite, en el título y en el contenido."
       }
     },
     "SomeOfBlockFound": {
@@ -1197,21 +1309,26 @@
     "DocEntry": {
       "is": "Una entrada de un documento.",
       "fields": {
-        "entry": "Identifica la entrada mientras `print` no cambie.",
+        "entry": "Lo que la identifica. En un plugin hecho para la API 1.1 la sigue identificando cuando se mueve, cuando cambia y cuando cambia el resto del documento, y nunca identifica otra. En uno hecho para la 1.0, solo mientras `print` no cambie.",
         "heading": "Encabezado de la entrada. Es `null` en el texto anterior al primer encabezado.",
         "level": "Nivel del encabezado, de 1 a 6. Es `null` en el texto anterior al primer encabezado y en las notas de la hoja de ideas.",
         "day": "Día de la entrada, como `2026-12-21`, en un tipo escrito por días. Es `null` en cualquier otro tipo, o si el encabezado no es una fecha de ese mes. Dos entradas pueden tener el mismo día.",
-        "pieces": "Contenido de la entrada, en orden. Está vacío si no hay nada bajo el encabezado."
+        "pieces": "Contenido de la entrada, en orden. Está vacío si no hay nada bajo el encabezado.",
+        "print": "Huella de lo que dice esta entrada, con su encabezado, diga lo que diga el resto del documento. Es `null` en un plugin hecho para la API 1.0. Desde la API 1.1."
       }
     },
     "DocPiece": {
       "is": "Una parte de una entrada.",
       "fields": {
-        "entry": "Identifica la parte mientras `print` no cambie.",
+        "entry": "Lo que la identifica. En un plugin hecho para la API 1.1 la sigue identificando cuando se mueve, cuando cambia y cuando cambia el resto del documento, y nunca identifica otra. En uno hecho para la 1.0, solo mientras `print` no cambie.",
         "kind": "Tipo de contenido.",
         "text": "Contenido, en Markdown. En una parte firmada, comienza con la línea de la firma. Una nota viene sin las marcas que la hacen nota.",
         "via": "Quién firmó la parte. Es `null` si no está firmada.",
-        "at": "Fecha y hora escritas en la firma o en la nota, como `2026-12-21 18:08`, sin zona horaria. Es `null` si no hay."
+        "at": "Fecha y hora escritas en la firma o en la nota, como `2026-12-21 18:08`, sin zona horaria. Es `null` si no hay.",
+        "hue": "Color de una nota, o `null`. Desde la API 1.1.",
+        "mark": "Marca que un agente dejó en una nota, a la espera de la persona, o `null`. Desde la API 1.1.",
+        "print": "Huella de lo que dice esta parte, diga lo que diga el resto del documento. Es `null` en un plugin hecho para la API 1.0. Desde la API 1.1.",
+        "title": "Lo que dice la primera línea de una nota cuando no nombra una fecha, un color ni un lado, o `null`. En un plugin hecho para la API 1.0 el texto también empieza con ella. Desde la API 1.1."
       }
     },
     "PieceKind": {
@@ -1233,7 +1350,8 @@
       "is": "Entradas de un documento, dibujadas.",
       "fields": {
         "items": "Entradas de esta respuesta, en el orden en que se pidieron.",
-        "next": "Valor que se envía en `after`, con el mismo `entries`, para obtener lo que falta. Es `null` si no falta nada."
+        "next": "Valor que se envía en `after`, con el mismo `entries`, para obtener lo que falta. Es `null` si no falta nada.",
+        "print": "Huella de lo que dice ahora todo el documento, la misma que devuelve `docs.get`. Desde la API 1.1."
       }
     },
     "DrawnEntry": {
@@ -1257,8 +1375,10 @@
       "fields": {
         "entry": "Identificador de la entrada o de la parte, como lo devuelve `docs.listEntries`.",
         "id": "Identificador del documento, como lo devuelve `docs.list`.",
-        "print": "Huella del contenido actual del documento. La devuelven `docs.listEntries` y cada llamada que escribe en él.",
-        "text": "Texto nuevo, en Markdown, sin su encabezado. En una nota adhesiva, sin su primera línea."
+        "print": "Huella de la entrada o del documento, como la devolvió `docs.listEntries` o la última escritura. La entrada cambia solo si todavía nombra lo que dice.",
+        "text": "Texto nuevo, en Markdown, sin su encabezado. En una nota adhesiva, sin su primera línea, y solo una nota puede quedar vacía. Si se omite, el texto se mantiene.",
+        "hue": "Color de una nota, o `null` para ninguno. Si se omite, se mantiene. Desde la API 1.1.",
+        "mark": "`null` quita la marca que un agente dejó en una nota. Si se omite, se mantiene. Desde la API 1.1."
       }
     },
     "DocsDeleteEntryArgs": {
@@ -1275,6 +1395,152 @@
       "fields": {
         "answer": "Qué respondió la persona y si la entrada se quitó.",
         "print": "Huella del contenido actual del documento, para la siguiente llamada. Si no se quitó nada, es la que se envió."
+      }
+    },
+    "DocsSetFieldsArgs": {
+      "is": "Parámetros de `docs.setFields`.",
+      "fields": {
+        "items": "Los documentos y lo que cambia en cada uno. Cambian todos o ninguno.",
+        "try": "Con `true`, solo indica si se puede hacer, sin escribir nada."
+      }
+    },
+    "DocsMoveArgs": {
+      "is": "Parámetros de `docs.move`.",
+      "fields": {
+        "ids": "Identificadores de los documentos, como los devuelve `docs.list`.",
+        "folder": "Identificador de la carpeta a la que van, o `null` para ninguna. Si se omite, se quedan donde están.",
+        "before": "Identificador del documento justo antes del cual quedan, en el orden que ve la persona. Si se omite, su orden no cambia.",
+        "archived": "Con `true`, los archiva; con `false`, los saca del archivo. Si se omite, ni una cosa ni la otra."
+      }
+    },
+    "DocsCreateFolderArgs": {
+      "is": "Parámetros de `docs.createFolder`.",
+      "fields": {
+        "name": "Nombre de la carpeta.",
+        "folder": "Identificador de la carpeta donde queda. Si se omite, no queda dentro de ninguna.",
+        "hue": "Uno de los colores que Tisty tiene para una carpeta.",
+        "icon": "Uno de los íconos que Tisty dibuja para una carpeta."
+      }
+    },
+    "FieldsOf": {
+      "is": "Lo que cambia en un documento.",
+      "fields": {
+        "id": "Identificador del documento, como lo devuelve `docs.list`.",
+        "addTags": "Etiquetas que se agregan, sin `#`.",
+        "fields": "Lo que debe decir cada campo, por su nombre, o `null` para quitarlo. Los campos que se omiten se mantienen.",
+        "header": "En qué cabecera están los campos. Si se omite, la del documento.",
+        "print": "Huella que devolvió `docs.get` o la última escritura. El documento cambia solo si todavía nombra lo que dice. Si se omite, cambia diga lo que diga ahora.",
+        "removeTags": "Etiquetas que se quitan, sin `#`. Una escrita en su texto no se quita."
+      }
+    },
+    "Header": {
+      "is": "Qué cabecera de un documento.",
+      "values": {
+        "document": "La del documento. Se crea si no tiene.",
+        "words": "La que encabeza su texto, debajo de la del documento. Nunca se crea."
+      }
+    },
+    "FieldsRead": {
+      "is": "Lo que dice una cabecera, por el nombre de cada campo, como lo recibe `docs.setFields`."
+    },
+    "EntryNow": {
+      "is": "Una entrada tal como queda después de una escritura.",
+      "fields": {
+        "entry": "Lo que la identifica, como en `docs.listEntries`.",
+        "print": "Huella de lo que dice ahora."
+      }
+    },
+    "NoteHue": {
+      "is": "El color del papel de una nota.",
+      "values": {
+        "pink": "Rosa.",
+        "coral": "Coral.",
+        "orange": "Naranja.",
+        "yellow": "Amarillo.",
+        "lime": "Lima.",
+        "green": "Verde.",
+        "teal": "Verde azulado.",
+        "cyan": "Cian.",
+        "blue": "Azul.",
+        "lavender": "Lavanda.",
+        "violet": "Violeta.",
+        "magenta": "Magenta."
+      }
+    },
+    "TextsDrawArgs": {
+      "is": "Parámetros de `texts.draw`.",
+      "fields": {
+        "text": "El Markdown que se dibuja. Hasta 200.000 caracteres."
+      }
+    },
+    "TextDrawn": {
+      "is": "Un texto del plugin, dibujado.",
+      "fields": {
+        "html": "Su HTML, listo para ponerlo en la página."
+      }
+    },
+    "TextsOpenLinkArgs": {
+      "is": "Parámetros de `texts.openLink`.",
+      "fields": {
+        "text": "El mismo texto que se envió a `texts.draw`.",
+        "link": "Número del enlace, en su `data-link`."
+      }
+    },
+    "DocListed": {
+      "is": "Documento de una lista, con lo que dice su encabezado si se pidió.",
+      "fields": {
+        "archived": "Indica si el documento está archivado, por sí mismo o por el elemento que lo contiene.",
+        "changedAt": "Fecha y hora del último cambio, como `2026-12-21T18:08:00Z`. Es `null` si no se conoce.",
+        "createdAt": "Fecha y hora de creación, como `2026-12-01T12:00:00Z`. Es `null` si no se conoce.",
+        "flagged": "Indica si un agente dejó en el documento una marca que la persona todavía no ha revisado.",
+        "folder": "Identificador de la carpeta que contiene el documento. Es `null` si no está en ninguna.",
+        "id": "Identificador del documento. Es el mismo en todas las llamadas y en la red de enlaces.",
+        "kind": "Tipo de documento: `doc`, `diary`, `ideas` o un tipo declarado por el plugin. Un tipo de otro plugin aparece como `doc`.",
+        "language": "Idioma en que está escrito, como `es`. Es `null` si el documento no lo indica.",
+        "locked": "Indica si el documento está bloqueado, por sí mismo o por el elemento que lo contiene.",
+        "pageOf": "Identificador del documento del que es página. Es `null` si no es página de ninguno o si el plugin no puede leer ese documento.",
+        "tags": "Etiquetas del documento.",
+        "title": "Título del documento. Es `null` si no tiene.",
+        "above": "Documento del que es página. Es `null` si no es página de ninguno o si el plugin no puede leer ese documento.",
+        "fields": "Lo que `docs.get` devuelve en `fields`. Es `null` si no se pidió o no se puede leer ahora.",
+        "wordsFields": "Lo que `docs.get` devuelve en `wordsFields`, o `null`."
+      }
+    },
+    "DocsListed": {
+      "is": "Página de la lista de documentos.",
+      "fields": {
+        "items": "Documentos de esta página.",
+        "next": "Valor que se envía en `after` para obtener la página siguiente. Es `null` en la última.",
+        "apart": "Documentos de esta página de los que todavía no se puede saber si cumplen `every`. El plugin no debe darlos por excluidos del filtro."
+      }
+    },
+    "DocApart": {
+      "is": "Documento que puede cumplir el filtro o no.",
+      "fields": {
+        "id": "Identificador del documento.",
+        "why": "Por qué no se puede saber."
+      }
+    },
+    "ApartWhy": {
+      "is": "Por qué no se puede saber si un documento cumple un filtro.",
+      "values": {
+        "unread": "Lo que dice no se puede leer en este equipo ahora.",
+        "strange": "Dice algo que `beside`, en el filtro, no nombra, o dos cosas que se contradicen."
+      }
+    },
+    "DocAbove": {
+      "is": "Documento del que otro es página.",
+      "fields": {
+        "id": "Identificador del documento.",
+        "title": "Título del documento. Es `null` si no tiene.",
+        "language": "Idioma en que está escrito, como `es`. Es `null` si el documento no lo indica."
+      }
+    },
+    "SoughtIn": {
+      "is": "Dónde se buscan las palabras.",
+      "values": {
+        "all": "En el título y en el contenido.",
+        "titles": "En el título, y en el del documento del que es página. No abre ningún documento."
       }
     }
   }

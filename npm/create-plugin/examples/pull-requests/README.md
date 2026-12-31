@@ -33,6 +33,7 @@ The plugin never reads the token. Tisty keeps it, and sends it only to
 | `src/index.ts` | A page that stays open and checks every 15 minutes |
 | `src/api/github.ts` | `network.fetch` with a token the code never sees |
 | `src/api/tisty.ts` | `source`, so that a pull request makes one task |
+| `src/api/tisty.ts` | `watch`, so that the view hears how each check went |
 | `src/core/state.ts` | When to check again after each error |
 
 ## Develop
@@ -47,7 +48,7 @@ npm run check    # runs the tests and every check of the directory
 npm run update   # brings the latest sdk/
 ```
 
-To see it in Tisty 1.61 or later, open **Settings › Plugins**, turn on **Allow
+To see it in Tisty 1.62 or later, open **Settings › Plugins**, turn on **Allow
 community plugins**, press **Install it from its folder** and choose `package/`.
 
 ## Learn more

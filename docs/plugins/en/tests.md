@@ -33,15 +33,17 @@ test("the command adds a task", async (t) => {
 
 | Option | Use |
 | :-- | :-- |
-| `answers` | Sets the answer to a call: a value or a function |
+| `answers` | Sets the answer to a call: a value or a function. A call the simulated Tisty has no answer for, such as those of `history.*`, is refused until you set one here |
 | `without` | Takes permissions away, to test a refusal |
 | `language` | Chooses the language |
 
 | Function | Use |
 | :-- | :-- |
 | `mine.open("view.html")` | Opens a view, a block or a sheet |
+| `mine.open("view.html", { near: "2026-01-01-trip.md" })` | Opens a view as if the person had that document open. The plugin is told only if it may read it |
 | `mine.command("count", { doc })` | Runs a command |
 | `mine.ask(view, "events.changed", …)` | Sends an event to the plugin |
+| `mine.change(view, "tasks.list", value)` | Tells the page that what it reads with `watch` changed, and gives it the new answer. Since the API 1.1 |
 | `mine.asked("tasks.create")` | Returns a list with each time the plugin made that call and its parameters |
 | `refuses("busy")` | Answers with a refusal |
 | `eventually(…)` | Waits until a condition is met |

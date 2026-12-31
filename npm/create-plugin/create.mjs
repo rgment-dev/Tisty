@@ -182,7 +182,7 @@ async function main() {
 ok ${title} (${id}) is in ${folder}
 
    cd ${/\s/.test(positionals[0]) ? `"${positionals[0]}"` : positionals[0]}
-   git init
+   git init -b main
    npm install
    npm run check    # it passes as it is: change it from here
 ${left.length > 0 ? `\nLeft for you: ${left.join("; ")}.` : ""}

@@ -1,0 +1,421 @@
+{
+  "calls": {
+    "mirror.set": {
+      "does": "Mantiene al día cosas de Tisty y archivos fuera de ella, en un sentido o en ambos.",
+      "notes": [
+        "Tisty vigila los dos lados, los combina y le pregunta a la persona solo por lo que choca.",
+        "La persona responde una sola pregunta que muestra los dos lados, el sentido y cuántos archivos son.",
+        "Hacia afuera, solo sale sin preguntar lo que escribió la persona. Lo demás espera su aprobación, salvo que ella haya relajado esa regla para esa sincronización.",
+        "Traer archivos requiere `mirror.in`, y escribirlos requiere `mirror.out`. Los textos que otro programa lee y obedece requieren además `mirror.obeyed`. Lo que otro programa ejecuta, y su configuración, requieren `mirror.runnable`.",
+        "Un documento que queda sin texto no vacía su archivo, y un archivo que queda sin texto no vacía su documento.",
+        "Cuando cambia el título o un campo, el documento pasa a su archivo nuevo y el anterior se quita. Tisty guarda una copia.",
+        "Si no usa etiquetas, campos ni `when`, una sincronización no requiere `docs.read`. Sin ese permiso, el plugin recibe el lugar de cada archivo, nunca su nombre.",
+        "Un archivo que conecta un programa con un agente por MCP, por su nombre o por lo que dice, nunca se mantiene, sea cual sea el permiso."
+      ],
+      "params": {
+        "mirrors": "Las sincronizaciones, en una sola pregunta a la persona. Se conservan todas o ninguna.",
+        "try": "Con `true`, solo indica qué cambiaría: no se pregunta ni se escribe nada."
+      },
+      "errors": {
+        "barred": "El sistema operativo no le da acceso a Tisty.",
+        "changed": "Un archivo cambió mientras la persona lo revisaba, así que no se escribió nada.",
+        "denied": "Falta el permiso, o la persona no hizo clic ni presionó una tecla justo antes.",
+        "full": "Hay demasiadas sincronizaciones, u otra ya mantiene uno de estos archivos.",
+        "invalid": "Falta un parámetro, no existe o no está bien formado.",
+        "missing": "El elemento no existe o el plugin no tiene acceso a él.",
+        "unfit": "Una de las sincronizaciones no se puede mantener, así que no se conservó ninguna: una ruta sale de su lugar, un archivo requeriría `mirror.obeyed` o `mirror.runnable`, o es uno que Tisty nunca toca."
+      }
+    },
+    "mirror.list": {
+      "does": "Lista lo que mantienen al día las sincronizaciones del plugin y el estado de cada cosa.",
+      "notes": [
+        "Cada cosa llega con el peor estado de sus archivos, el motivo y lo que se puede hacer, en el idioma de la persona.",
+        "Cuando dos documentos van al mismo archivo, no se escribe ninguno hasta que la persona elija con `reviews.open`. La elección se guarda en ese equipo."
+      ],
+      "params": {
+        "after": "Valor de `next` de la página anterior. Si se omite, se devuelve la primera página.",
+        "mirror": "Nombre de una sincronización. Si se omite, todas las del plugin.",
+        "of": "Una cosa, o una carpeta para todo lo que contiene. Si se omite, todo.",
+        "unjoined": "Con `true`, incluye también los archivos de sus lugares que ninguna sincronización mantiene. Requiere `mirror.in` y `files.read`."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso que requiere la llamada.",
+        "invalid": "Falta un parámetro, no existe o no está bien formado.",
+        "missing": "El elemento no existe o el plugin no tiene acceso a él."
+      }
+    },
+    "mirror.run": {
+      "does": "Revisa las sincronizaciones y las pone al día ahora.",
+      "notes": [
+        "Tisty ya lo hace por su cuenta poco después de que algo cambia.",
+        "No requiere un clic. Si algo queda para que la persona lo decida, responde `waiting`."
+      ],
+      "params": {
+        "mirror": "Nombre de una sincronización. Si se omite, todas las del plugin.",
+        "of": "Una sola cosa. Si se omite, todo."
+      },
+      "errors": {
+        "barred": "El sistema operativo no le da acceso a Tisty.",
+        "behind": "Otro equipo puede tener algo más reciente, o todavía no se ha descargado.",
+        "denied": "El plugin no tiene el permiso que requiere la llamada.",
+        "invalid": "Falta un parámetro, no existe o no está bien formado.",
+        "missing": "El elemento no existe o el plugin no tiene acceso a él."
+      }
+    },
+    "mirror.pause": {
+      "does": "Pausa o reanuda las sincronizaciones del plugin en este equipo.",
+      "notes": [
+        "Puede ser una sincronización completa, una de sus cosas, uno de sus lugares o esa cosa en ese lugar.",
+        "La persona lo ve en Configuración y puede hacer lo mismo ahí."
+      ],
+      "params": {
+        "paused": "`true` para pausar, `false` para reanudar. Se aplica solo a este equipo.",
+        "mirror": "Nombre de una sincronización. Si se omite, todas las del plugin.",
+        "of": "Una cosa de las sincronizaciones. Si se omite, todo lo que mantienen.",
+        "place": "Uno de los lugares, como lo nombra `places.list`. Si se omite, todos."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso que requiere la llamada.",
+        "invalid": "Falta un parámetro, no existe o no está bien formado.",
+        "missing": "El elemento no existe o el plugin no tiene acceso a él."
+      }
+    },
+    "mirror.drop": {
+      "does": "Deshace una sincronización, o quita los archivos de una sola cosa. Los archivos se quitan solo si la persona acepta.",
+      "notes": [
+        "Lo que la sincronización guardó en Tisty se conserva, igual que un archivo que alguien cambió después de que Tisty lo escribiera.",
+        "Con `of` o `place`, la sincronización sigue con todo lo demás, y `mirror.pause` recupera lo que se soltó.",
+        "Con `remove`, Tisty le pregunta a la persona antes de quitar algo, y responde `waiting` mientras ella decide. No requiere un clic."
+      ],
+      "params": {
+        "mirror": "Nombre de la sincronización.",
+        "remove": "Con `true`, también se quitan sus archivos: Tisty pregunta a la persona y conserva una copia. Si se omite, quedan como están.",
+        "of": "Una sola cosa, con los archivos que dejó atrás. La sincronización se mantiene, y esa cosa queda en pausa en cada lugar al que todavía va. Solo con `remove`.",
+        "place": "Uno solo de sus lugares. La sincronización se mantiene y queda en pausa ahí. Solo con `remove`."
+      },
+      "errors": {
+        "barred": "El sistema operativo no le da acceso a Tisty.",
+        "changed": "Algo cambió desde que el plugin lo leyó, así que no se escribió nada.",
+        "denied": "El plugin no tiene el permiso que requiere la llamada.",
+        "invalid": "Falta un parámetro, no existe o no está bien formado.",
+        "missing": "El elemento no existe o el plugin no tiene acceso a él."
+      }
+    },
+    "mirror.shape": {
+      "does": "Pide al plugin convertir un fragmento de un archivo a Markdown, o al revés.",
+      "notes": [
+        "Tisty hace esta llamada, y solo para una sincronización con `shaped`, para un formato que Tisty no conoce.",
+        "El plugin no guarda nada entre un fragmento y otro: Tisty corta, une y guarda.",
+        "La respuesta entera, ya escrita como JSON, admite hasta 1.000.000 de caracteres, y cada comilla o salto de línea cuenta dos veces. Una más larga no se acepta: con `cut` en la sincronización, cada fragmento da una respuesta más corta."
+      ],
+      "params": {
+        "into": "En qué se convierte el fragmento.",
+        "mirror": "Nombre de la sincronización.",
+        "of": "A qué pertenece el fragmento.",
+        "text": "El fragmento. Solo se corta donde indicó la sincronización."
+      },
+      "errors": {
+        "unfit": "El plugin no sabe qué hacer con el fragmento. `data.reason` explica por qué, para la persona."
+      }
+    }
+  },
+  "types": {
+    "MirrorSetArgs": {
+      "is": "Parámetros de `mirror.set`.",
+      "fields": {
+        "mirrors": "Las sincronizaciones, en una sola pregunta a la persona. Se conservan todas o ninguna.",
+        "try": "Con `true`, solo indica qué cambiaría: no se pregunta ni se escribe nada."
+      }
+    },
+    "MirrorAsked": {
+      "is": "Una sincronización que se quiere mantener.",
+      "fields": {
+        "from": "Qué mantiene al día.",
+        "to": "Dónde: uno o varios destinos. Si se omite, lo que todavía no es un documento llega a Tisty como uno, en la carpeta que la persona elija en la misma pregunta. Eso requiere solo `mirror.in`, y el plugin no sabe cuál es la carpeta.",
+        "way": "Sentido en que funciona.",
+        "cut": "Dónde se puede cortar un archivo largo. Solo con `shaped`.",
+        "mirror": "Nombre que le da el plugin, con letras, números, puntos, guiones o guiones bajos. Si el plugin ya mantiene una con ese nombre, se modifica. Si se omite, es nueva y Tisty le pone el nombre.",
+        "shaped": "Si el plugin convierte los archivos a Markdown y de vuelta, con `mirror.shape`. Si se omite, lo hace Tisty.",
+        "asks": "En qué sentido preguntar a la persona cada vez. Si se omite, en ninguno, salvo lo que siempre espera.",
+        "born": "Cómo es un archivo nuevo.",
+        "elsewhere": "Si lo que la persona aprobó en otro equipo espera su aprobación en cada uno.",
+        "first": "Si cada cosa espera la aprobación de la persona antes de salir por primera vez, en cada equipo. Esa aprobación vale para todos los lugares de la sincronización, y después la cosa sale sin preguntar."
+      }
+    },
+    "MirrorFrom": {
+      "is": "Lo que una sincronización mantiene al día: una lista de cosas o todo lo que cumple un filtro. Con un filtro, lo que lo cumpla después se incorpora, y lo que deje de cumplirlo sale.",
+      "fields": {
+        "things": "Las cosas: documentos, carpetas, datos propios, archivos o conversaciones. Una conversación solo entra. No se envía con `every`.",
+        "joined": "Si van todas en un solo archivo, una tras otra. Solo hacia afuera.",
+        "every": "Filtro que debe cumplir lo que se incluye. No se envía con `things`. Uno que mira etiquetas o lo que dice un encabezado requiere `docs.read`."
+      }
+    },
+    "Filter": {
+      "is": "Qué documentos: los que cumplen todo lo que indica.",
+      "fields": {
+        "computers": "Equipos para los que es la carpeta del documento, cualquiera de estos. Si se omite, cualquier equipo.",
+        "fields": "Lo que deben decir los campos del documento: un texto exacto, o un texto con partes con nombre, como `{who}/notes/{name}`. Una parte no incluye `/`, y solo la última, como `{name...}`, toma el resto. Con varios valores, basta cualquiera, y deben tener las mismas partes.",
+        "folder": "Identificador de una carpeta, para lo que está en ella y en sus subcarpetas.",
+        "head": "Campos que indican qué documento va antes que los demás de su grupo. No excluye ninguno.",
+        "kinds": "Cualquiera de estos tipos, como los nombra el manifiesto que declara cada uno, o `diary`, `ideas` y `doc` para los propios de Tisty.",
+        "parent": "Identificador de un documento, para sus páginas.",
+        "tags": "Etiquetas que debe tener el documento, todas ellas, sin `#`.",
+        "madeHere": "Con `true`, solo los documentos creados en este equipo, estén donde estén ahora.",
+        "marked": "Cómo indica también la cabecera de un documento para qué equipo es. Un documento con ese campo va solo donde su carpeta indica el mismo equipo, o ninguno si el campo no nombra ninguno. Sin el campo, cuenta solo su carpeta. Se usa solo con `computers`.",
+        "beside": "Qué más puede decir un campo, por su nombre, además de lo que le pide `fields`: textos o patrones, hasta 20, o ninguno. Un documento donde dice otra cosa queda retenido, ni dentro ni fuera, porque una versión posterior puede escribir lo que esta no conoce. Lo mismo uno donde dice dos cosas que cumplen lo que le piden `fields` o `marked`."
+      }
+    },
+    "ComputerOf": {
+      "is": "Para qué equipo es una carpeta.",
+      "values": {
+        "this": "Este.",
+        "everyone": "Ninguno en particular."
+      }
+    },
+    "MirrorTo": {
+      "is": "Dónde mantiene los archivos una sincronización.",
+      "fields": {
+        "place": "El lugar, como lo nombra `places.list`.",
+        "part": "Parte del archivo, cuando la sincronización no lo usa completo.",
+        "path": "Ruta del archivo en el lugar. Puede incluir el título de cada cosa y sus campos, como `{status}/{title}.md`. Si se omite, cada una conserva su nombre.",
+        "when": "Lo que deben decir los campos de una cosa para que vaya aquí. Si se omite, van todas. Requiere `docs.read`.",
+        "head": "Texto que abre cada archivo, encima del texto del documento, tal como se envía: la última línea necesita su `\\n`. Se quita en el camino de vuelta.",
+        "takes": "Qué parte de cada documento va al archivo. Si se omite, todo."
+      }
+    },
+    "FilePart": {
+      "is": "Una parte de un archivo, cuando el resto no pertenece a la sincronización.",
+      "fields": {
+        "at": "Dónde está: la ruta de la clave o de la lista, con puntos; el encabezado; o el comienzo de la línea.",
+        "kind": "Qué clase de parte es."
+      }
+    },
+    "PartKind": {
+      "is": "Qué parte de un archivo.",
+      "values": {
+        "key": "Lo que contiene una clave, en JSON, TOML o YAML.",
+        "line": "Una línea.",
+        "section": "Lo que está bajo un encabezado.",
+        "item": "Un elemento de una lista, que Tisty marca como suyo. Nunca toca los de la persona."
+      }
+    },
+    "MirrorWay": {
+      "is": "Sentido de una sincronización.",
+      "values": {
+        "out": "Lo que está en Tisty va a los archivos. Requiere `mirror.out`.",
+        "in": "Lo que está en los archivos entra a Tisty. Requiere `mirror.in`.",
+        "both": "Cada lado toma lo que cambia en el otro. Requiere los dos permisos."
+      }
+    },
+    "MirrorCut": {
+      "is": "Dónde se puede cortar un archivo largo, para que cada fragmento se entregue completo. Envía `lines` o `separator`.",
+      "fields": {
+        "lines": "Con `true`, se puede cortar al final de cualquier línea.",
+        "separator": "Texto que, solo en una línea, marca dónde cortar."
+      }
+    },
+    "MirrorsSet": {
+      "is": "Resultado de pedir sincronizaciones.",
+      "fields": {
+        "answer": "Cómo terminó. También es `done` cuando se envió `try`.",
+        "changes": "Lo que cambió, o lo que cambiaría. Sin `docs.read`, cada uno se incluye una vez en cada lugar, siempre como `wait`. Con `try`, un archivo que ninguna sincronización mantiene todavía se incluye solo con `files.read`; si no, `more` indica que hay otros.",
+        "mirrors": "Nombres de las sincronizaciones, en el orden en que se pidieron. Está vacío si no se conservó ninguna.",
+        "more": "`true` si hay más cambios que los incluidos."
+      }
+    },
+    "MirrorChange": {
+      "is": "Un cambio que hace una sincronización.",
+      "fields": {
+        "does": "Qué hace.",
+        "of": "La cosa en Tisty, o `null` si todavía no está.",
+        "to": "El archivo. Sin `docs.read`, solo su lugar, porque el nombre puede decir lo que hay en el documento."
+      }
+    },
+    "MirrorDoes": {
+      "is": "Lo que una sincronización le hace a un archivo o a una cosa.",
+      "values": {
+        "create": "Lo crea.",
+        "change": "Cambia lo que dice.",
+        "adopt": "Lo toma tal como está, sin escribir nada.",
+        "remove": "Lo quita y conserva una copia.",
+        "wait": "Lo deja para que decida la persona."
+      }
+    },
+    "MirrorListArgs": {
+      "is": "Parámetros de `mirror.list`.",
+      "fields": {
+        "after": "Valor de `next` de la página anterior. Si se omite, se devuelve la primera página.",
+        "mirror": "Nombre de una sincronización. Si se omite, todas las del plugin.",
+        "of": "Una cosa, o una carpeta para todo lo que contiene. Si se omite, todo.",
+        "unjoined": "Con `true`, incluye también los archivos de sus lugares que ninguna sincronización mantiene. Requiere `mirror.in` y `files.read`."
+      }
+    },
+    "ListOfMirrorCard": {
+      "is": "Página de lo que mantienen al día las sincronizaciones.",
+      "fields": {
+        "items": "Cosas de esta página.",
+        "next": "Valor que se envía en `after` para obtener la página siguiente. Es `null` en la última y en las llamadas que no admiten `after`."
+      }
+    },
+    "MirrorCard": {
+      "is": "Una cosa que una sincronización mantiene al día.",
+      "fields": {
+        "ends": "Los archivos en los que se mantiene. Sin `docs.read`, cada lugar una sola vez.",
+        "may": "Lo que se puede hacer.",
+        "mirror": "Nombre de la sincronización.",
+        "of": "Lo que mantiene. Es `null` si solo existe afuera, si la sincronización todavía no tiene nada que mantener, y si elige por lo que dicen los documentos y el plugin no tiene `docs.read`. En los dos últimos casos, `ends` está vacío.",
+        "review": "Valor que recibe `reviews.open` para mostrarlo, o `null` si nada está en espera.",
+        "said": "Estado y motivo, en el idioma de la persona.",
+        "state": "El peor estado entre sus archivos.",
+        "way": "Sentido de la sincronización.",
+        "new": "Si es un archivo que ninguna sincronización mantiene y que apareció desde la última vez que se pidieron."
+      }
+    },
+    "MirrorEnd": {
+      "is": "Uno de los archivos en los que se mantiene una cosa.",
+      "fields": {
+        "against": "Qué más ocupa esa parte, o `null`.",
+        "part": "Parte del archivo, o `null` si es todo el archivo.",
+        "said": "Estado y motivo, en el idioma de la persona.",
+        "state": "Estado del archivo.",
+        "to": "El archivo. Sin `docs.read`, solo su lugar, porque el nombre puede decir lo que hay en el documento.",
+        "rivals": "Los otros documentos que van al mismo archivo. Vacío si va solo. Sin `docs.read` siempre está vacío.",
+        "changedAt": "Cuándo cambió el archivo por última vez, en UTC, o `null` si no hay archivo."
+      }
+    },
+    "PartAgainst": {
+      "is": "Conflicto por una parte de un archivo.",
+      "values": {
+        "foreign": "La parte ya estaba ahí y no pertenece a la sincronización.",
+        "repeated": "Está más de una vez.",
+        "covered": "Otra ocupa su lugar.",
+        "covers": "Ocuparía el lugar de otra."
+      }
+    },
+    "MirrorState": {
+      "is": "Estado de algo en una sincronización.",
+      "values": {
+        "in-step": "Los dos lados dicen lo mismo.",
+        "paused": "La persona la pausó.",
+        "to-write": "Tisty todavía no lo ha escrito. El plugin también recibe este estado cuando no puede saberlo: sin `docs.read`, o sin `mirror.in` ni `files.read` en ese lugar.",
+        "waiting": "Espera la aprobación de la persona.",
+        "changed-outside": "El archivo cambió.",
+        "changed-both": "Cambiaron los dos lados.",
+        "missing": "El archivo no está.",
+        "no-place": "Su lugar no está disponible ahora, como un disco que no está conectado.",
+        "cannot": "No se puede hacer.",
+        "blank": "Un lado quedó sin texto, y Tisty no vacía el otro.",
+        "shared": "Otro documento va al mismo archivo, y la persona no ha elegido cuál se queda.",
+        "behind": "Su documento va ahora a otro archivo, o salió de la sincronización, y este archivo se quedó.",
+        "unjoined": "Está en el lugar y ninguna sincronización lo mantiene.",
+        "unplaced": "La persona todavía no indicó dónde está su lugar en este equipo, o tiene que volver a elegirlo."
+      }
+    },
+    "MirrorMay": {
+      "is": "Lo que se puede hacer con la cosa de la tarjeta. Envía `mirror` y `of` como los trae la tarjeta para actuar solo sobre esa cosa; sin `of`, la llamada vale para toda la sincronización.",
+      "values": {
+        "run": "Ponerlo al día, con `mirror.run`.",
+        "pause": "Pausarlo o reanudarlo, con `mirror.pause`.",
+        "review": "Dejar que la persona decida, con `reviews.open`.",
+        "place": "Preguntar dónde va en este equipo, con `places.ask`.",
+        "drop": "Quitar sus archivos, con `mirror.drop`, `of` y `remove`. Sin `of`, deshace toda la sincronización."
+      }
+    },
+    "MirrorRunArgs": {
+      "is": "Parámetros de `mirror.run`.",
+      "fields": {
+        "mirror": "Nombre de una sincronización. Si se omite, todas las del plugin.",
+        "of": "Una sola cosa. Si se omite, todo."
+      }
+    },
+    "MirrorRan": {
+      "is": "Lo que hizo una pasada de las sincronizaciones.",
+      "fields": {
+        "answer": "`waiting` si quedó algo para que decida la persona.",
+        "changes": "Lo que cambió.",
+        "more": "`true` si cambió más de lo que se incluye."
+      }
+    },
+    "MirrorPauseArgs": {
+      "is": "Parámetros de `mirror.pause`.",
+      "fields": {
+        "paused": "`true` para pausar, `false` para reanudar. Se aplica solo a este equipo.",
+        "mirror": "Nombre de una sincronización. Si se omite, todas las del plugin.",
+        "of": "Una cosa de las sincronizaciones. Si se omite, todo lo que mantienen.",
+        "place": "Uno de los lugares, como lo nombra `places.list`. Si se omite, todos."
+      }
+    },
+    "MirrorDropArgs": {
+      "is": "Parámetros de `mirror.drop`.",
+      "fields": {
+        "mirror": "Nombre de la sincronización.",
+        "remove": "Con `true`, también se quitan sus archivos: Tisty pregunta a la persona y conserva una copia. Si se omite, quedan como están.",
+        "of": "Una sola cosa, con los archivos que dejó atrás. La sincronización se mantiene, y esa cosa queda en pausa en cada lugar al que todavía va. Solo con `remove`.",
+        "place": "Uno solo de sus lugares. La sincronización se mantiene y queda en pausa ahí. Solo con `remove`."
+      }
+    },
+    "MirrorShapeArgs": {
+      "is": "Parámetros de `mirror.shape`.",
+      "fields": {
+        "into": "En qué se convierte el fragmento.",
+        "mirror": "Nombre de la sincronización.",
+        "of": "A qué pertenece el fragmento.",
+        "text": "El fragmento. Solo se corta donde indicó la sincronización."
+      }
+    },
+    "ShapeInto": {
+      "is": "En qué se convierte un fragmento.",
+      "values": {
+        "markdown": "Lo que dice un archivo, en Markdown.",
+        "file": "Lo que guarda Tisty, en lo que dice el archivo."
+      }
+    },
+    "Shaped": {
+      "is": "En qué se convirtió un fragmento.",
+      "fields": {
+        "items": "Los resultados, en orden. Los que tienen la misma `key` se unen. Al convertir a archivo, hay solo uno."
+      }
+    },
+    "ShapedOne": {
+      "is": "Un documento en el que se convierte un fragmento.",
+      "fields": {
+        "fields": "Lo que dicen sus campos, además de los que escribe el texto.",
+        "key": "Lo que lo distingue de los demás del mismo archivo, igual cada vez. Es `null` si el archivo da uno solo.",
+        "text": "Lo que dice."
+      }
+    },
+    "MirrorAsks": {
+      "is": "En qué sentido preguntar a la persona cada vez.",
+      "fields": {
+        "in": "Antes de que algo de los archivos llegue a Tisty.",
+        "out": "Antes de que algo vaya a los archivos."
+      }
+    },
+    "MirrorBorn": {
+      "is": "Cómo indica un documento la forma de su archivo cuando todavía no existe: palabras que elige el plugin, entre los valores de uno de sus campos. Si no dice nada, las líneas del archivo terminan con `\\n` y no lleva marca de orden de bytes.",
+      "fields": {
+        "field": "El campo.",
+        "asIs": "Palabra para las líneas que terminan, una por una, como las del documento.",
+        "bom": "Palabra para un archivo con marca de orden de bytes.",
+        "crlf": "Palabra para las líneas que terminan con `\\r\\n`.",
+        "openEnd": "Palabra para un archivo cuya última línea no lleva fin de línea."
+      }
+    },
+    "MirrorTakes": {
+      "is": "Qué parte de un documento va a su archivo.",
+      "values": {
+        "whole": "Todo, con su cabecera.",
+        "body": "Todo menos su cabecera.",
+        "code": "El contenido de su único bloque de código.",
+        "by-extension": "El cuerpo para un archivo Markdown, y el código para cualquier otro."
+      }
+    },
+    "ComputerMark": {
+      "is": "Cómo indica una cabecera para qué equipo es su documento.",
+      "fields": {
+        "as": "Texto del campo, con `{computer}` en el lugar del nombre del equipo, como `on-{computer}`.",
+        "field": "El campo."
+      }
+    }
+  }
+}

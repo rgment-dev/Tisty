@@ -17,10 +17,12 @@ Esta guía parte de una plantilla que muestra tus tareas abiertas. Al terminar, 
 Ejecuta este comando en la carpeta de tus proyectos:
 
 ```sh
-npm create tisty-plugin mi-plugin
+npm create tisty-plugin@latest mi-plugin
 ```
 
 La primera vez, npm pide permiso para descargar `create-tisty-plugin`, el creador de plugins: responde `y`. El creador pide el nombre que se muestra, el autor y tu usuario de GitHub, y deja el proyecto en `mi-plugin`. El nombre de esa carpeta es el identificador del plugin.
+
+Esto crea un plugin para la API 1.0. Para usar la 1.1, [pruébala con la candidata de Tisty 1.62](actualizar.md#probar-la-api-11).
 
 ## Paso 2: Compila el plugin
 
@@ -91,7 +93,7 @@ test("the list says how many tasks are overdue", async (t) => {
 npm run check
 ```
 
-Este comando compila el plugin, ejecuta las pruebas y comprueba los permisos y el aislamiento. Si encuentra un problema, indica cuál es. Si todo está bien, termina con `ok all that was checked passes`.
+Este comando compila el plugin, ejecuta las pruebas y comprueba los permisos y el aislamiento. Si encuentra un problema, indica cuál es. Si todo está bien, dice `ok all that was checked passes` y luego lo que solo Tisty comprueba al instalar el plugin.
 
 Para ver el cambio en Tisty, elimina el plugin en **Configuración › Complementos** y vuelve a instalar la carpeta `package`. La página **Tareas abiertas** indica cuántas están vencidas, si hay alguna. Al eliminarlo se borran sus datos, pero no tus tareas ni tus documentos.
 
@@ -100,7 +102,7 @@ Para ver el cambio en Tisty, elimina el plugin en **Configuración › Complemen
 Para partir de un plugin que se conecta a un sitio, con ajustes, un token y trabajo en segundo plano, agrega `-- --example`:
 
 ```sh
-npm create tisty-plugin mis-pull-requests -- --example pull-requests
+npm create tisty-plugin@latest mis-pull-requests -- --example pull-requests
 ```
 
 Crea una tarea por cada pull request de GitHub con una etiqueta.

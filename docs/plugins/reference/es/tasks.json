@@ -7,7 +7,8 @@
         "Tisty sigue una redirección solo si lleva a otro sitio autorizado. Si la solicitud incluye una clave, solo dentro del mismo sitio. En los demás casos, la respuesta es la propia redirección, con su destino en `location`.",
         "Un estado de error del servidor, como 404 o 500, es una respuesta normal: llega en `status` y la llamada no se rechaza.",
         "Una solicitud que falla pudo haber llegado al servidor. Tenlo en cuenta antes de repetirla.",
-        "Para enviar una clave, el plugin también necesita el permiso `settings.own`."
+        "Para enviar una clave, el plugin también necesita el permiso `settings.own`.",
+        "Si el plugin conversó con un agente, la persona ve cada solicitud entera y decide si sale. La llamada espera lo que tarde."
       ],
       "params": {
         "url": "Dirección `https://` de un sitio autorizado, sin puerto ni usuario.",
@@ -22,7 +23,8 @@
         "unfit": "La persona no ha guardado la clave, o la guardó para otro sitio.",
         "too-big": "El contenido enviado supera los 500 KB.",
         "busy": "Ya hay dos solicitudes del plugin en curso, o cuatro entre todos los plugins.",
-        "failed": "No se pudo conectar con el sitio, o la respuesta no llegó completa en 8 segundos."
+        "failed": "No se pudo conectar con el sitio, o la respuesta no llegó completa en 8 segundos.",
+        "declined": "La persona no dejó salir la solicitud, o dijo que no tantas veces seguidas que Tisty ya no le pregunta."
       }
     },
     "notices.show": {
@@ -50,7 +52,8 @@
         "Tisty muestra la pregunta en un diálogo propio. Cuando la persona responde, la llamada devuelve lo que todavía falta.",
         "Requiere un clic o una tecla en la página que llama, en el último segundo, o un comando del plugin en ejecución. Cada clic permite una pregunta. Si la persona acepta, el plugin puede hacer otra enseguida.",
         "Cada cosa se pregunta una sola vez, con un máximo de cinco preguntas, hasta que Tisty se vuelva a abrir.",
-        "Si se alcanzó el límite, si lo que falta no se puede conceder o si la persona desactivó los avisos, Tisty no pregunta y devuelve lo que falta."
+        "Si se alcanzó el límite, si lo que falta no se puede conceder o si la persona desactivó los avisos, Tisty no pregunta y devuelve lo que falta.",
+        "Nombra una llamada que el plugin sí haga: el comprobador toma como usada toda llamada nombrada en el código, y pide sus pruebas."
       ],
       "params": {
         "method": "Nombre de la llamada que el plugin quiere usar, como `tasks.create`.",
@@ -153,31 +156,38 @@
     "store.get": {
       "does": "Lee un dato guardado por el plugin.",
       "notes": [
-        "Cada plugin accede solo a sus propios datos. Se guardan en este equipo y se borran al eliminar el plugin."
+        "Cada plugin accede solo a sus propios datos. Un mismo nombre puede tener un dato por cada cosa de la que depende."
       ],
       "params": {
-        "key": "Nombre con el que se guardó el dato."
+        "key": "Nombre con el que se guardó el dato.",
+        "of": "De qué depende el dato. Si se omite, el dato que no depende de nada. Desde la API 1.1."
       },
       "errors": {
-        "denied": "El plugin no tiene el permiso `store.own`.",
-        "invalid": "El nombre falta o no es válido."
+        "denied": "El plugin no tiene `store.own` ni `store.synced`.",
+        "invalid": "El nombre falta o no es válido.",
+        "missing": "Aquello de lo que depende el dato no existe o está fuera del alcance del plugin."
       }
     },
     "store.set": {
       "does": "Guarda un dato del plugin y reemplaza el que tenía el mismo nombre.",
       "notes": [
-        "Los datos no se sincronizan con los demás equipos de la persona. El plugin debe funcionar aunque no encuentre nada guardado.",
-        "Un plugin puede guardar hasta 1000 nombres y 1 MB en total."
+        "Los datos se quedan en este equipo, salvo los que se guardan con `sync`. El plugin debe funcionar aunque no encuentre nada guardado.",
+        "Si dos equipos sincronizan el mismo nombre, queda el último dato guardado. Dos nombres distintos nunca se afectan.",
+        "Tisty conserva cada versión sincronizada, así que sincroniza un dato definitivo y no cada paso intermedio.",
+        "Lo que depende de una tarea que se repite sigue en su próxima fecha si está sincronizado."
       ],
       "params": {
         "key": "Nombre del dato, que elige el plugin. Máximo 128 caracteres, sin caracteres de control. No es una ruta de archivo.",
-        "value": "Cualquier valor JSON. Máximo 64 KB una vez escrito."
+        "value": "Cualquier valor JSON. Hasta 64 KB una vez escrito, o 16 KB si se sincroniza.",
+        "of": "De qué depende el dato: una tarea, un documento, una entrada o una carpeta que el plugin pueda leer. Cuando eso se elimina para siempre, el dato se elimina también. Desde la API 1.1.",
+        "sync": "Con `true`, sincroniza el dato con los demás equipos de la persona y requiere `store.synced`. Con `false`, lo deja solo en este y lo quita de los demás. Si se omite, queda como estaba; un dato nuevo se queda en este equipo, salvo que el plugin tenga solo `store.synced`. Desde la API 1.1."
       },
       "errors": {
-        "denied": "El plugin no tiene el permiso `store.own`.",
-        "invalid": "El nombre falta o no es válido, o falta el valor.",
-        "too-big": "El valor supera los 64 KB.",
-        "full": "El plugin superaría los 1000 nombres o 1 MB en total."
+        "denied": "El plugin no tiene `store.own` ni `store.synced`, o le falta el que requiere `sync`.",
+        "invalid": "El nombre falta o no es válido, falta el valor, o nada puede depender de lo que indica `of`.",
+        "too-big": "El valor supera los 64 KB, o los 16 KB si se sincroniza.",
+        "full": "El plugin tendría demasiados nombres o demasiados datos, o alcanzó lo que puede guardar en un día. En ese caso, `data.kind` es `quota` y `data.untilAt` indica cuándo puede volver a guardar.",
+        "missing": "Aquello de lo que depende el dato no existe o está fuera del alcance del plugin."
       }
     },
     "store.delete": {
@@ -186,11 +196,13 @@
         "Los demás datos del plugin no cambian."
       ],
       "params": {
-        "key": "Nombre con el que se guardó el dato."
+        "key": "Nombre con el que se guardó el dato.",
+        "of": "De qué depende el dato. Si se omite, el dato que no depende de nada. Desde la API 1.1."
       },
       "errors": {
-        "denied": "El plugin no tiene el permiso `store.own`.",
-        "invalid": "El nombre falta o no es válido."
+        "denied": "El plugin no tiene `store.own` ni `store.synced`.",
+        "invalid": "El nombre falta o no es válido.",
+        "missing": "Aquello de lo que depende el dato no existe o está fuera del alcance del plugin."
       }
     },
     "store.list": {
@@ -198,9 +210,14 @@
       "notes": [
         "Los nombres llegan en orden alfabético, sin sus valores. Para leer uno, usa `store.get`."
       ],
-      "params": {},
+      "params": {
+        "of": "Solo los nombres de lo que depende de esto. Si se omite, los que no dependen de nada. Desde la API 1.1.",
+        "synced": "Con `true`, solo los que se sincronizan con los demás equipos de la persona; con `false`, solo los que se quedan en este. Si se omite, todos. Desde la API 1.1."
+      },
       "errors": {
-        "denied": "El plugin no tiene el permiso `store.own`."
+        "denied": "El plugin no tiene `store.own` ni `store.synced`.",
+        "missing": "Aquello de lo que depende el dato no existe o está fuera del alcance del plugin.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto."
       }
     },
     "sync.check": {
@@ -389,7 +406,8 @@
       "does": "Cierra la vista del plugin y vuelve a donde estaba la persona.",
       "notes": [
         "Equivale a presionar `Escape` en una vista de Tisty.",
-        "Si la llamada no viene de una vista que está al frente, no hace nada."
+        "Si la llamada no viene de una vista que está al frente, no hace nada.",
+        "Desde una vista que está al lado de algo, cierra esa vista y deja abierto lo demás."
       ],
       "params": {},
       "errors": {
@@ -407,7 +425,8 @@
         "kind": "Tipo de elemento que se abre.",
         "id": "Identificador de la tarea, del documento o del archivo, o nombre de la etiqueta sin `#`. Con `history`, el identificador del documento. Es obligatorio, excepto con `settings`, que no lo admite, y con `page`, donde es uno de los declarados en `opens` y se puede omitir.",
         "inFolder": "Con `true`, abre la carpeta que contiene el archivo en lugar del archivo. Solo se admite con `file`.",
-        "section": "Página de la configuración de Tisty que se abre en lugar de la del plugin. Solo se admite con `settings`."
+        "section": "Página de la configuración de Tisty que se abre en lugar de la del plugin. Solo se admite con `settings`.",
+        "beside": "Con `true`, la vista queda al lado de lo que la persona tiene abierto, y sigue ahí mientras pasa de una cosa a otra. Solo se admite con `view`. Hay una a la vez: otra ocupa su lugar."
       },
       "errors": {
         "denied": "El plugin no tiene el permiso `ui.open`.",
@@ -451,6 +470,68 @@
         "invalid": "Un elemento está repetido, el número supera 9999, el cambio no se admite en ese elemento, `countLabel` no cabe en una línea, o el botón de la ventana de un bloque se cambia desde otra página.",
         "missing": "El manifiesto no declara ese elemento.",
         "busy": "El plugin hizo la llamada más de 20 veces en 10 segundos."
+      }
+    },
+    "tasks.update": {
+      "does": "Cambia una tarea: su título, lista, días, prioridad, recordatorios, etiquetas y pasos.",
+      "notes": [
+        "Lo que se omite queda como estaba.",
+        "La persona recibe un aviso y puede deshacer el cambio."
+      ],
+      "params": {
+        "id": "Identificador de la tarea, como lo devuelve `tasks.list`.",
+        "title": "Título nuevo.",
+        "list": "Identificador de la lista a la que pasa, o `null` para ninguna.",
+        "day": "Día previsto, como `2026-12-21` o `2026-12-21T09:30`, o `null` para ninguno.",
+        "deadline": "Fecha límite, con el mismo formato, o `null` para ninguna.",
+        "priority": "Prioridad, o `null` para ninguna.",
+        "reminders": "Cuándo debe sonar, en la hora local de la persona, como `2026-12-21T09:30`. Hasta 10, cada uno con su hora. Reemplazan los que tenía.",
+        "addTags": "Etiquetas que se agregan, sin `#`.",
+        "removeTags": "Etiquetas que se quitan, sin `#`.",
+        "steps": "Pasos que se agregan, cambian o quitan. Los demás se mantienen."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `tasks.change`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "locked": "La tarea está completada.",
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
+        "unfit": "Un agente dijo que está hecha y la persona no ha respondido, o el paso que se quita tiene notas, registros o una página.",
+        "busy": "Alguien más escribía ahí, y Tisty ya esperó."
+      }
+    },
+    "tasks.close": {
+      "does": "Completa una tarea o la vuelve a abrir.",
+      "notes": [
+        "Una tarea que se repite pasa a su siguiente día, y `things` trae también esa.",
+        "La persona recibe un aviso y puede deshacer el cambio. Si la tarea ya estaba así, responde `done` y nada cambia."
+      ],
+      "params": {
+        "id": "Identificador de la tarea, como lo devuelve `tasks.list`.",
+        "reopen": "Con `true`, vuelve a abrir la tarea. Si se omite, se completa."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `tasks.close`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
+        "unfit": "Espera a la persona: un agente dijo que está hecha o pidió volver a abrirla, tiene partes abiertas, o se repite y ya existe una vuelta posterior.",
+        "busy": "Alguien más escribía ahí, y Tisty ya esperó."
+      }
+    },
+    "store.getAll": {
+      "does": "Lee lo que el plugin tiene guardado, con aquello de lo que depende cada dato.",
+      "notes": [
+        "Sirve para leer de una vez el mismo nombre en todas las tareas, o todo lo guardado, por páginas.",
+        "Se omite lo que depende de algo que el plugin no puede leer o que está en la papelera."
+      ],
+      "params": {
+        "key": "Solo los datos guardados con este nombre. Si se omite, todos.",
+        "after": "Valor de `next` de la página anterior. Si se omite, se devuelve la primera página."
+      },
+      "errors": {
+        "denied": "El plugin no tiene `store.own` ni `store.synced`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto."
       }
     }
   },
@@ -552,7 +633,8 @@
     "Lacking": {
       "is": "Indica si una llamada se puede usar.",
       "fields": {
-        "lacks": "Lo que falta para usar la llamada, o `null` si no falta nada."
+        "lacks": "Lo que falta para usar la llamada, o `null` si no falta nada.",
+        "assistants": "Indica si la persona permite que los agentes de IA usen Tisty, o `null` si el plugin no puede saberlo."
       }
     },
     "Lacks": {
@@ -658,14 +740,17 @@
     "StoreGetArgs": {
       "is": "Parámetros de `store.get`.",
       "fields": {
-        "key": "Nombre con el que se guardó el dato."
+        "key": "Nombre con el que se guardó el dato.",
+        "of": "De qué depende el dato. Si se omite, el dato que no depende de nada. Desde la API 1.1."
       }
     },
     "StoreSetArgs": {
       "is": "Parámetros de `store.set`.",
       "fields": {
         "key": "Nombre del dato, que elige el plugin. Máximo 128 caracteres, sin caracteres de control. No es una ruta de archivo.",
-        "value": "Cualquier valor JSON. Máximo 64 KB una vez escrito."
+        "value": "Cualquier valor JSON. Máximo 64 KB una vez escrito.",
+        "of": "De qué depende el dato: una tarea, un documento, una entrada o una carpeta que el plugin pueda leer. Cuando eso se elimina para siempre, el dato se elimina también. Desde la API 1.1.",
+        "sync": "Con `true`, sincroniza el dato con los demás equipos de la persona y requiere `store.synced`. Con `false`, lo deja solo en este y lo quita de los demás. Si se omite, queda como estaba; un dato nuevo se queda en este equipo, salvo que el plugin tenga solo `store.synced`. Desde la API 1.1."
       }
     },
     "Deleted": {
@@ -677,7 +762,8 @@
     "StoreDeleteArgs": {
       "is": "Parámetros de `store.delete`.",
       "fields": {
-        "key": "Nombre con el que se guardó el dato."
+        "key": "Nombre con el que se guardó el dato.",
+        "of": "De qué depende el dato. Si se omite, el dato que no depende de nada. Desde la API 1.1."
       }
     },
     "ListOfKey": {
@@ -688,7 +774,11 @@
       }
     },
     "StoreListArgs": {
-      "is": "`store.list` no lleva parámetros."
+      "is": "Parámetros de `store.list`.",
+      "fields": {
+        "of": "Solo los nombres de lo que depende de esto. Si se omite, los que no dependen de nada. Desde la API 1.1.",
+        "synced": "Con `true`, solo los que se sincronizan con los demás equipos de la persona; con `false`, solo los que se quedan en este. Si se omite, todos. Desde la API 1.1."
+      }
     },
     "SyncState": {
       "is": "Estado de la sincronización de este equipo.",
@@ -1007,7 +1097,8 @@
         "file": "Un archivo, con el programa que lo abre en este equipo.",
         "history": "Las versiones anteriores de un documento, junto al documento. Requiere un clic o una tecla en la página en el último segundo, o un comando del plugin en ejecución. En otro caso, no se abre nada.",
         "settings": "La ventana de configuración del propio plugin. Requiere un clic o una tecla en la página en el último segundo, o un comando del plugin en ejecución. En otro caso, no se abre nada.",
-        "page": "La página de la carpeta que muestra el plugin, declarada en `trees` con `page`."
+        "page": "La página de la carpeta que muestra el plugin, declarada en `trees` con `page`.",
+        "view": "Una de las vistas del propio plugin. Requiere un clic o una tecla en la página en el último segundo, o un comando del plugin en ejecución. En otro caso, no se abre nada."
       }
     },
     "UiOpenArgs": {
@@ -1016,7 +1107,8 @@
         "id": "Identificador de la tarea, del documento o del archivo, o nombre de la etiqueta sin `#`. Con `history`, el identificador del documento. Es obligatorio, excepto con `settings`, que no lo admite, y con `page`, donde es uno de los declarados en `opens` y se puede omitir.",
         "inFolder": "Con `true`, abre la carpeta que contiene el archivo en lugar del archivo. Solo se admite con `file`.",
         "kind": "Tipo de elemento que se abre.",
-        "section": "Página de la configuración de Tisty que se abre en lugar de la del plugin. Solo se admite con `settings`."
+        "section": "Página de la configuración de Tisty que se abre en lugar de la del plugin. Solo se admite con `settings`.",
+        "beside": "Con `true`, la vista queda al lado de lo que la persona tiene abierto, y sigue ahí mientras pasa de una cosa a otra. Solo se admite con `view`. Hay una a la vez: otra ocupa su lugar."
       }
     },
     "SettingsSection": {
@@ -1130,7 +1222,8 @@
         "page": "Tipo de página del plugin.",
         "permissions": "Permisos que la persona le dio al plugin.",
         "sheet": "Documento que muestra la hoja. Solo se incluye en una hoja.",
-        "folder": "Carpeta a la que corresponde la página y qué abrir en ella. Solo se incluye en la página de una carpeta."
+        "folder": "Carpeta a la que corresponde la página y qué abrir en ella. Solo se incluye en la página de una carpeta.",
+        "beside": "`true` si la vista está al lado de lo que la persona tiene abierto. Solo se incluye en ese caso."
       }
     },
     "InvalidData": {
@@ -1187,7 +1280,9 @@
         "behind": "Otro equipo puede tener una versión más reciente, o el texto todavía no se ha descargado.",
         "barred": "El sistema operativo no le da acceso a Tisty.",
         "absent": "Este sistema no tiene la función.",
-        "not-running": "El elemento no está en ejecución, y Tisty no lo inicia solo para leerlo."
+        "not-running": "El elemento no está en ejecución, y Tisty no lo inicia solo para leerlo.",
+        "off": "La persona desactivó en Configuración algo que la llamada necesita.",
+        "declined": "La persona dijo que no, o lo dijo tantas veces seguidas que Tisty ya no le pregunta."
       }
     },
     "SaidData": {
@@ -1200,6 +1295,60 @@
       "is": "Datos que envía un plugin cuando no guarda el texto de una captura rápida.",
       "fields": {
         "reason": "Motivo, en una línea. Máximo 200 caracteres. Solo lo envía un plugin, en respuesta a `capture.keep`."
+      }
+    },
+    "TasksUpdateArgs": {
+      "is": "Parámetros de `tasks.update`.",
+      "fields": {
+        "id": "Identificador de la tarea, como lo devuelve `tasks.list`.",
+        "title": "Título nuevo.",
+        "list": "Identificador de la lista a la que pasa, o `null` para ninguna.",
+        "day": "Día previsto, como `2026-12-21` o `2026-12-21T09:30`, o `null` para ninguno.",
+        "deadline": "Fecha límite, con el mismo formato, o `null` para ninguna.",
+        "priority": "Prioridad, o `null` para ninguna.",
+        "reminders": "Cuándo debe sonar, en la hora local de la persona. Reemplazan a los que tenía.",
+        "addTags": "Etiquetas que se agregan, sin `#`.",
+        "removeTags": "Etiquetas que se quitan, sin `#`.",
+        "steps": "Pasos que se agregan, cambian o quitan. Los demás se mantienen."
+      }
+    },
+    "TasksCloseArgs": {
+      "is": "Parámetros de `tasks.close`.",
+      "fields": {
+        "id": "Identificador de la tarea, como lo devuelve `tasks.list`.",
+        "reopen": "Con `true`, vuelve a abrir la tarea. Si se omite, se completa."
+      }
+    },
+    "StepChange": {
+      "is": "Un paso que se agrega, cambia o quita.",
+      "fields": {
+        "done": "Si queda marcado como hecho.",
+        "id": "Identificador del paso, como lo devuelve `tasks.get`. Si se omite, es un paso nuevo y `text` es obligatorio.",
+        "remove": "Si se quita.",
+        "text": "Texto del paso."
+      }
+    },
+    "StoreGetAllArgs": {
+      "is": "Parámetros de `store.getAll`.",
+      "fields": {
+        "key": "Solo los datos guardados con este nombre. Si se omite, todos.",
+        "after": "Valor de `next` de la página anterior. Si se omite, se devuelve la primera página."
+      }
+    },
+    "ListOfStoreCard": {
+      "is": "Página de una lista de datos guardados.",
+      "fields": {
+        "items": "Datos de esta página.",
+        "next": "Valor que se envía en `after` para obtener la página siguiente. Es `null` en la última."
+      }
+    },
+    "StoreCard": {
+      "is": "Un dato guardado por el plugin.",
+      "fields": {
+        "key": "Nombre con el que se guardó.",
+        "of": "De qué depende, o `null` si no depende de nada.",
+        "synced": "Si se sincroniza con los demás equipos de la persona.",
+        "value": "El dato guardado."
       }
     }
   }

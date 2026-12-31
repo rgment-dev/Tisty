@@ -1,4 +1,5 @@
 import { call, Refused, unminded } from "../../sdk/bridge.ts";
+import { watch } from "../../sdk/live.ts";
 import { type Pull, titleOf } from "../core/answer.ts";
 import { type Settings, settingsIn } from "../core/settings.ts";
 import type { State } from "../core/state.ts";
@@ -16,6 +17,15 @@ export async function readState(): Promise<State | null> {
     console.warn("the last check could not be read", why);
   }
   return held;
+}
+
+/** Tells how the last check went, now and after each one, whichever page made it. */
+export function watchState(hear: (state: State | null) => void): void {
+  unminded(
+    watch("store.get", { key: KEY }, (stored) => {
+      if (stored && isKept) hear(stored.value as State | null);
+    }),
+  );
 }
 
 export async function keepState(state: State): Promise<void> {

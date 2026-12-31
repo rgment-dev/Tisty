@@ -19,6 +19,11 @@ onAsked("capture.keep", async ({ text }) => {
 // card.changed
 onAsked("card.changed", ({ doc }) => drawCard(doc));
 
+// clock.rang
+onAsked("clock.rang", ({ alarm }) => {
+  if (alarm === "morning") refresh();
+});
+
 // command.run
 onCommands({
   count: async ({ doc }) => {
@@ -37,12 +42,22 @@ onAsked("folder.changed", ({ open }) => {
   else refresh();
 });
 
+// live.changed
+onAsked("live.changed", ({ kind, value }) => {
+  if (kind !== "over") draw(value);
+});
+
 // look.changed
 onAsked("look.changed", ({ dark }) => drawCanvas(dark));
 
+// mirror.shape
+onAsked("mirror.shape", ({ text }) => ({
+  items: [{ key: null, fields: {}, text }],
+}));
+
 // permissions.changed
 onAsked("permissions.changed", async () => {
-  const { lacks } = await call("permissions.check", { method: "linked.list" });
+  const { lacks } = await call("permissions.check", { method: "files.list" });
   showFiles(lacks === null);
 });
 
@@ -95,4 +110,9 @@ onAsked("share.renew", async ({ share }) => {
 // sheet.changed
 onAsked("sheet.changed", ({ doc, writable }) => {
   if (doc) drawSheet(doc, writable);
+});
+
+// view.changed
+onAsked("view.changed", ({ near }) => {
+  if (near) refresh(near);
 });

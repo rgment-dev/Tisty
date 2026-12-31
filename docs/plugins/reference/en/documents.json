@@ -5,15 +5,18 @@
       "notes": [
         "Each response holds up to 500 documents, oldest first. To get the following ones, repeat the call with the value of `next` in `after`.",
         "Locked and archived documents are included only if the plugin has `docs.locked`.",
-        "If the folder does not exist or is outside the plugin's reach, the list is empty. The call is not refused."
+        "If the folder does not exist or is outside the plugin's reach, the list is empty. The call is not refused.",
+        "With `every`, only the documents that meet the filter are returned. If it names a folder or a document outside the plugin's reach, there are none. `apart` names those of which nobody can tell yet."
       ],
       "params": {
         "after": "Value of `next` from the previous response. Used to get the following page.",
-        "folder": "Id of a folder. Limits the list to its documents and those in its subfolders."
+        "folder": "Id of a folder. Limits the list to its documents and those in its subfolders.",
+        "every": "Filter the documents must meet. If omitted, all of them.",
+        "fields": "With `true`, each document comes with what its header says. If omitted, without it."
       },
       "errors": {
         "denied": "The plugin has neither `docs.read` nor `docs.private`.",
-        "invalid": "`folder` is not an id, or `after` is not a value returned in `next`."
+        "invalid": "`folder` is not an id, or `after` is not a value returned in `next`. Also if `every` asks for something Tisty cannot look for."
       }
     },
     "docs.get": {
@@ -267,11 +270,14 @@
       "notes": [
         "The search covers only the documents the plugin can read. The response does not reveal whether others matched.",
         "Locked and archived documents are included only if the plugin has `docs.locked`.",
-        "The plugin can run one document search at a time and up to 20 every 10 seconds."
+        "The plugin can run one document search at a time and up to 20 every 10 seconds.",
+        "With `in: \"titles\"` the search counts for no limit, so it can be asked on every key press."
       ],
       "params": {
-        "query": "Words to search for. The document must contain all of them. A phrase in double quotes is searched as a whole. If blank, there are no results.",
-        "limit": "Maximum number of results, from 1 to 50. If omitted, it is 20."
+        "query": "Words to search for. The document must contain all of them. A phrase in double quotes is searched as a whole. If blank, there are no results; with `in: \"titles\"`, it returns what was changed last.",
+        "limit": "Maximum number of results, from 1 to 50. If omitted, it is 20.",
+        "every": "Filter the results must meet. A document whose header cannot be read now is left out.",
+        "in": "Where to search. If omitted, in the title and the content."
       },
       "errors": {
         "denied": "The plugin has neither `docs.read` nor `docs.private`.",
@@ -471,22 +477,25 @@
       "notes": [
         "It works in any document that `docs.listEntries` reads, including the diary.",
         "A whole entry keeps its heading and its sticky notes, which go after the new text. Everything else in it is replaced, including what other plugins or agents signed.",
-        "A sticky note keeps its date, its color and its side.",
+        "A sticky note keeps its date, its color and its side. In a plugin made for API 1.1 it keeps its title too.",
         "It requires a click or a key in the plugin's sheet in the last second. Each one counts for one write.",
         "Tisty keeps the previous content in the document's history.",
-        "Whose name the change is recorded under follows the same rule as `docs.addEntry`."
+        "Whose name the change is recorded under follows the same rule as `docs.addEntry`.",
+        "The text, the color and the mark change separately: what is omitted stays, and nothing else in the document changes."
       ],
       "params": {
         "id": "Id of the document, as returned by `docs.list`.",
-        "print": "Fingerprint of the document's current content. It is returned by `docs.listEntries` and by every call that writes to it.",
+        "print": "Fingerprint of the entry, or of the document, as returned by `docs.listEntries` or the last write. The entry changes only while it still names what it says.",
         "entry": "Identifier of the entry or part, as returned by `docs.listEntries`.",
-        "text": "New text, in Markdown, without its heading. For a sticky note, without its first line."
+        "text": "New text, in Markdown, without its heading. For a sticky note, without its first line, and only a note may be left empty. If omitted, the text stays.",
+        "hue": "Color of a note, or `null` for none. If omitted, it stays. Since the API 1.1.",
+        "mark": "`null` takes off the mark an agent left on a note. If omitted, it stays. Since the API 1.1."
       },
       "errors": {
         "denied": "The plugin does not have `docs.write`, or the person did not click or press a key in the plugin's sheet in the last second.",
         "missing": "The document does not exist, is outside the plugin's reach or does not have that entry.",
-        "invalid": "The text is empty, contains control characters or is longer than an entry of that type can be, or `entry` is not an identifier.",
-        "changed": "The document has changed since `print` was obtained. The current fingerprint is in `data.print`.",
+        "invalid": "The text has control characters, is too long for an entry of that type or leaves something that is not a note empty; a color or a mark is sent for something that is not a note; none of `text`, `hue` and `mark` is sent; or `entry` is not named as `docs.listEntries` names it.",
+        "changed": "The entry or the document says something else than what `print` names. The current fingerprint is in `data.print`.",
         "locked": "The document, or the item that contains it, is locked or archived.",
         "too-big": "The document would exceed 500 KB.",
         "unfit": "The document is also written to a file outside Tisty, belongs to an agent, has a shortened version waiting for the person's approval, or would change type. Also if the text leaves something open, such as a code block or a comment, that would absorb the next entry.",
@@ -504,7 +513,7 @@
       ],
       "params": {
         "id": "Id of the document, as returned by `docs.list`.",
-        "print": "Fingerprint of the document's current content. It is returned by `docs.listEntries` and by every call that writes to it.",
+        "print": "Fingerprint of the entry, in a plugin made for API 1.1, or of the document, as returned by `docs.listEntries` or the last write.",
         "entry": "Identifier of the entry or part, as returned by `docs.listEntries`.",
         "keepNotes": "If `true`, only the words of the entry are removed, and its heading and its notes stay. Only for a whole entry that has both words and notes. If omitted, they are removed too."
       },
@@ -518,16 +527,108 @@
         "busy": "Something else is writing to the document.",
         "behind": "The person's computers run different versions of Tisty. Nothing is saved until they all run the same one."
       }
+    },
+    "docs.setFields": {
+      "does": "Changes the fields and tags of documents, without touching their text.",
+      "notes": [
+        "Either all of them change or none does.",
+        "The person is told once and can undo it.",
+        "A plugin cannot change the fields that say what a document is, such as `kind`. Tags are changed with `addTags` and `removeTags`."
+      ],
+      "params": {
+        "items": "The documents and what changes in each one. Up to 50, each once. Either all of them change or none does.",
+        "try": "With `true`, only tells whether it can be done, without writing anything."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `docs.organize`.",
+        "invalid": "A field is not one a plugin may change, or does not accept that value. `data.field` names it.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "locked": "The item is locked, archived or closed.",
+        "changed": "A document says something else than what its `print` names. None changed.",
+        "unfit": "A plugin may not change the header of one of the documents.",
+        "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
+        "busy": "Someone else was writing there, and Tisty already waited.",
+        "too-big": "The document would pass 500 KB."
+      }
+    },
+    "docs.move": {
+      "does": "Moves documents to a folder, changes their order or archives them.",
+      "notes": [
+        "Either all of them change or none does.",
+        "The person is told once and can undo it.",
+        "The translations of a document go with it."
+      ],
+      "params": {
+        "ids": "Ids of the documents, as returned by `docs.list`. Up to 50, each once.",
+        "folder": "Id of the folder they go in, or `null` for none. If omitted, they stay where they are.",
+        "before": "Id of the document they go right before, in the order the person sees. It has to be in the folder they end up in, not archived, and not be one of `ids`. If omitted, their order does not change.",
+        "archived": "With `true`, archives them; with `false`, takes them out of the archive. If omitted, neither."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `docs.organize`.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "locked": "The item is locked, archived or closed.",
+        "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
+        "unfit": "A document cannot go there, or there it would fall within a permission that does not reach it where it is now. Also if it is a page of another document, or belongs to a task or an agent."
+      }
+    },
+    "docs.createFolder": {
+      "does": "Creates a folder.",
+      "notes": [
+        "The person is told and can undo it.",
+        "A folder with the same name in the same place is not created twice: the call answers as if it had been created."
+      ],
+      "params": {
+        "name": "Name of the folder.",
+        "folder": "Id of the folder it goes in. If omitted, it is in none.",
+        "hue": "One of the colours Tisty has for a folder.",
+        "icon": "One of the icons Tisty draws for a folder."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `docs.organize`.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "locked": "The item is locked, archived or closed.",
+        "unfit": "No folder of a plugin's can go there, or it is one of Tisty's own.",
+        "behind": "Another computer may have a newer version, or it has not been downloaded yet."
+      }
+    },
+    "texts.draw": {
+      "does": "Draws as HTML a Markdown text the plugin already has, with no document behind it.",
+      "notes": [
+        "It returns the same HTML as `docs.draw`. Put it on the page exactly as it arrives, inside an element of class `tisty-words`, and link `words.css`, from the SDK.",
+        "Nothing the text names is opened, and nothing is asked of the internet: a document, a task, a file, a picture or a sound comes as a link with the words of the text, and a widget as its code.",
+        "A text that arrives little by little is drawn whole each time."
+      ],
+      "params": {
+        "text": "The Markdown to draw. Up to 200,000 characters."
+      },
+      "errors": {
+        "invalid": "`text` is missing, empty or too long.",
+        "too-big": "What the text draws passes the limit. Send it in parts."
+      }
+    },
+    "texts.openLink": {
+      "does": "Opens a link of a text drawn with `texts.draw`.",
+      "notes": [
+        "It requires a click or a key press of the person in the page, within the last second. Each one allows a single call.",
+        "The person sees a web or mail address whole and decides whether it opens, unless they already let the plugin open the pages of that site.",
+        "A document, a task or a file opens only if the plugin can already reach it. The answer is the same when it cannot."
+      ],
+      "params": {
+        "text": "The same text that was sent to `texts.draw`.",
+        "link": "Number of the link, in its `data-link`."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `ui.open`, or there was no click or key press just before.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "The text has no link with that number.",
+        "busy": "The person has another question in front."
+      }
     }
   },
   "types": {
-    "ListOfDocCard": {
-      "is": "A page of a list of documents.",
-      "fields": {
-        "items": "Documents on this page.",
-        "next": "Value to send in `after` to get the following page. It is `null` on the last one."
-      }
-    },
     "DocCard": {
       "is": "Details of a document, without its content.",
       "fields": {
@@ -549,7 +650,9 @@
       "is": "Parameters of `docs.list`.",
       "fields": {
         "after": "Value of `next` from the previous response. Used to get the following page.",
-        "folder": "Id of a folder. Limits the list to its documents and those in its subfolders."
+        "folder": "Id of a folder. Limits the list to its documents and those in its subfolders.",
+        "every": "Filter the documents must meet. If omitted, all of them.",
+        "fields": "With `true`, each document comes with what its header says. If omitted, without it."
       }
     },
     "DocRead": {
@@ -570,7 +673,9 @@
         "pageOf": "Id of the document it is a page of. It is `null` if it is not a page or if the plugin cannot read that document.",
         "print": "Fingerprint of the content, which `docs.update` requires to check that the document has not changed. It is `null` if the response does not hold the whole document.",
         "tags": "Tags of the document.",
-        "title": "Title of the document. It is `null` if it has none."
+        "title": "Title of the document. It is `null` if it has none.",
+        "fields": "What the header of the document says, by the name of each field, as `docs.setFields` takes it. It is empty if there is no header, and `null` if Tisty cannot read it. Since the API 1.1.",
+        "wordsFields": "What the header its text begins with says, under that of the document. It is `null` if the text begins with none that Tisty reads. Since the API 1.1."
       }
     },
     "MarkedIdea": {
@@ -596,7 +701,9 @@
       "fields": {
         "heading": "Heading of the idea within that document. It is `null` if the reference is to the whole document or to a task.",
         "id": "Id for `tasks.get` or `docs.get`. It may belong to an item that no longer exists or is outside the plugin's reach.",
-        "kind": "Whether it is a task or a document."
+        "kind": "Whether it is a task or a document.",
+        "gone": "Whether the plugin cannot find it: it is there no longer, or it is out of its reach. Since the API 1.1.",
+        "title": "What it is called. It is `null` if it has no title or `gone` is `true`. Since the API 1.1."
       }
     },
     "InsteadKind": {
@@ -638,7 +745,8 @@
         "icon": "Name of the folder's icon. It is `null` if it has none.",
         "id": "Id of the folder.",
         "name": "Name of the folder, as the person sees it.",
-        "parent": "Id of the folder that contains it. It is `null` if it is not inside another or if that folder is outside the plugin's reach."
+        "parent": "Id of the folder that contains it. It is `null` if it is not inside another or if that folder is outside the plugin's reach.",
+        "shown": "Whether the person has the plugin show this very folder. The folders inside it go with it. Since the API 1.1."
       }
     },
     "DocsListFoldersArgs": {
@@ -648,7 +756,8 @@
       "is": "The document that was written to.",
       "fields": {
         "id": "Id of the document.",
-        "print": "Fingerprint of the current content. It allows calling `docs.update` without reading the document again."
+        "print": "Fingerprint of the current content. It allows calling `docs.update` without reading the document again.",
+        "entry": "The entry that was written, or `null` if the call names none by an id that lasts. Since the API 1.1."
       }
     },
     "DocsUpdateArgs": {
@@ -747,14 +856,17 @@
         "locked": "Whether the document is locked, by itself or through the item that contains it.",
         "pageOf": "Id of the document it is a page of. It is `null` if it is not a page or if the plugin cannot read that document.",
         "tags": "Tags of the document.",
-        "title": "Title of the document. It is `null` if it has none."
+        "title": "Title of the document. It is `null` if it has none.",
+        "above": "The document it is a page of. It is `null` if it is not a page or if the plugin cannot read that document."
       }
     },
     "DocsSearchArgs": {
       "is": "Parameters of `docs.search`.",
       "fields": {
         "limit": "Maximum number of results, from 1 to 50. If omitted, it is 20.",
-        "query": "Words to search for. The document must contain all of them. A phrase in double quotes is searched as a whole. If blank, there are no results."
+        "query": "Words to search for. The document must contain all of them. A phrase in double quotes is searched as a whole. If blank, there are no results; with `in: \"titles\"`, it returns what was changed last.",
+        "every": "Filter the results must meet. A document whose header cannot be read now is left out.",
+        "in": "Where to search. If omitted, in the title and the content."
       }
     },
     "SomeOfBlockFound": {
@@ -1197,21 +1309,26 @@
     "DocEntry": {
       "is": "An entry of a document.",
       "fields": {
-        "entry": "Identifies the entry while `print` does not change.",
+        "entry": "What names it. For a plugin made for API 1.1 it goes on naming it when it moves, when it changes and when the rest of the document changes, and never names another. For one made for 1.0, only while `print` stays the same.",
         "heading": "Heading of the entry. It is `null` in the text before the first heading.",
         "level": "Level of the heading, from 1 to 6. It is `null` in the text before the first heading and in the notes of the ideas sheet.",
         "day": "Day of the entry, such as `2026-12-21`, in a type written by days. It is `null` in any other type, or if the heading is not a date of that month. Two entries can have the same day.",
-        "pieces": "Content of the entry, in order. It is empty if there is nothing under the heading."
+        "pieces": "Content of the entry, in order. It is empty if there is nothing under the heading.",
+        "print": "Fingerprint of what this entry says, heading included, whatever the rest of the document says. It is `null` for a plugin made for API 1.0. Since the API 1.1."
       }
     },
     "DocPiece": {
       "is": "A part of an entry.",
       "fields": {
-        "entry": "Identifies the part while `print` does not change.",
+        "entry": "What names it. For a plugin made for API 1.1 it goes on naming it when it moves, when it changes and when the rest of the document changes, and never names another. For one made for 1.0, only while `print` stays the same.",
         "kind": "Type of content.",
         "text": "Content, in Markdown. In a signed part, it starts with the line of the signature. A note comes without the marks that make it one.",
         "via": "Who signed the part. It is `null` if it is not signed.",
-        "at": "Date and time written in the signature or in the note, such as `2026-12-21 18:08`, without a time zone. It is `null` if there is none."
+        "at": "Date and time written in the signature or in the note, such as `2026-12-21 18:08`, without a time zone. It is `null` if there is none.",
+        "hue": "Color of a note, or `null`. Since the API 1.1.",
+        "mark": "Mark an agent left on a note, waiting for the person, or `null`. Since the API 1.1.",
+        "print": "Fingerprint of what this part says, whatever the rest of the document says. It is `null` for a plugin made for API 1.0. Since the API 1.1.",
+        "title": "What the first line of a note says when it names no date, color or side, or `null`. For a plugin made for API 1.0 the text begins with it too. Since the API 1.1."
       }
     },
     "PieceKind": {
@@ -1233,7 +1350,8 @@
       "is": "Entries of a document, drawn.",
       "fields": {
         "items": "Entries in this response, in the order they were requested.",
-        "next": "Value to send in `after`, with the same `entries`, to get what is left. It is `null` if nothing is."
+        "next": "Value to send in `after`, with the same `entries`, to get what is left. It is `null` if nothing is.",
+        "print": "Fingerprint of what the whole document says now, the same one `docs.get` returns. Since the API 1.1."
       }
     },
     "DrawnEntry": {
@@ -1257,8 +1375,10 @@
       "fields": {
         "entry": "Identifier of the entry or part, as returned by `docs.listEntries`.",
         "id": "Id of the document, as returned by `docs.list`.",
-        "print": "Fingerprint of the document's current content. It is returned by `docs.listEntries` and by every call that writes to it.",
-        "text": "New text, in Markdown, without its heading. For a sticky note, without its first line."
+        "print": "Fingerprint of the entry, or of the document, as returned by `docs.listEntries` or the last write. The entry changes only while it still names what it says.",
+        "text": "New text, in Markdown, without its heading. For a sticky note, without its first line, and only a note may be left empty. If omitted, the text stays.",
+        "hue": "Color of a note, or `null` for none. If omitted, it stays. Since the API 1.1.",
+        "mark": "`null` takes off the mark an agent left on a note. If omitted, it stays. Since the API 1.1."
       }
     },
     "DocsDeleteEntryArgs": {
@@ -1275,6 +1395,152 @@
       "fields": {
         "answer": "What the person answered and whether the entry was removed.",
         "print": "Fingerprint of the document's current content, for the next call. If nothing was removed, it is the one that was sent."
+      }
+    },
+    "DocsSetFieldsArgs": {
+      "is": "Parameters of `docs.setFields`.",
+      "fields": {
+        "items": "The documents and what changes in each one. Either all of them change or none does.",
+        "try": "With `true`, only tells whether it can be done, without writing anything."
+      }
+    },
+    "DocsMoveArgs": {
+      "is": "Parameters of `docs.move`.",
+      "fields": {
+        "ids": "Ids of the documents, as returned by `docs.list`.",
+        "folder": "Id of the folder they go in, or `null` for none. If omitted, they stay where they are.",
+        "before": "Id of the document they go right before, in the order the person sees. If omitted, their order does not change.",
+        "archived": "With `true`, archives them; with `false`, takes them out of the archive. If omitted, neither."
+      }
+    },
+    "DocsCreateFolderArgs": {
+      "is": "Parameters of `docs.createFolder`.",
+      "fields": {
+        "name": "Name of the folder.",
+        "folder": "Id of the folder it goes in. If omitted, it is in none.",
+        "hue": "One of the colours Tisty has for a folder.",
+        "icon": "One of the icons Tisty draws for a folder."
+      }
+    },
+    "FieldsOf": {
+      "is": "What changes in one document.",
+      "fields": {
+        "id": "Id of the document, as returned by `docs.list`.",
+        "addTags": "Tags to add, without `#`.",
+        "fields": "What each field is to say, by its name, or `null` to remove it. The fields omitted stay.",
+        "header": "Which header the fields are in. If omitted, that of the document.",
+        "print": "Fingerprint that `docs.get` or the last write returned. The document changes only while it still names what it says. If omitted, it changes whatever it says now.",
+        "removeTags": "Tags to remove, without `#`. One written in its text is not removed."
+      }
+    },
+    "Header": {
+      "is": "Which header of a document.",
+      "values": {
+        "document": "The one of the document. It is created if it has none.",
+        "words": "The one its text begins with, under that of the document. It is never created."
+      }
+    },
+    "FieldsRead": {
+      "is": "What a header says, by the name of each field, as `docs.setFields` takes it."
+    },
+    "EntryNow": {
+      "is": "An entry as it is after a write.",
+      "fields": {
+        "entry": "What names it, as in `docs.listEntries`.",
+        "print": "Fingerprint of what it says now."
+      }
+    },
+    "NoteHue": {
+      "is": "The color of the paper of a note.",
+      "values": {
+        "pink": "Pink.",
+        "coral": "Coral.",
+        "orange": "Orange.",
+        "yellow": "Yellow.",
+        "lime": "Lime.",
+        "green": "Green.",
+        "teal": "Teal.",
+        "cyan": "Cyan.",
+        "blue": "Blue.",
+        "lavender": "Lavender.",
+        "violet": "Violet.",
+        "magenta": "Magenta."
+      }
+    },
+    "TextsDrawArgs": {
+      "is": "Parameters of `texts.draw`.",
+      "fields": {
+        "text": "The Markdown to draw. Up to 200,000 characters."
+      }
+    },
+    "TextDrawn": {
+      "is": "A text of the plugin, drawn.",
+      "fields": {
+        "html": "Its HTML, ready to put on the page."
+      }
+    },
+    "TextsOpenLinkArgs": {
+      "is": "Parameters of `texts.openLink`.",
+      "fields": {
+        "text": "The same text that was sent to `texts.draw`.",
+        "link": "Number of the link, in its `data-link`."
+      }
+    },
+    "DocListed": {
+      "is": "A document of a list, with what its header says if it was asked for.",
+      "fields": {
+        "archived": "Whether the document is archived, by itself or through the item that contains it.",
+        "changedAt": "Date and time of the last change, such as `2026-12-21T18:08:00Z`. It is `null` if unknown.",
+        "createdAt": "Date and time of creation, such as `2026-12-01T12:00:00Z`. It is `null` if unknown.",
+        "flagged": "Whether an agent left a mark on the document that the person has not reviewed yet.",
+        "folder": "Id of the folder that contains the document. It is `null` if it is not in any.",
+        "id": "Id of the document. It is the same in every call and in the network of links.",
+        "kind": "Type of document: `doc`, `diary`, `ideas` or a type declared by the plugin. A type from another plugin appears as `doc`.",
+        "language": "Language it is written in, such as `en`. It is `null` if the document does not state one.",
+        "locked": "Whether the document is locked, by itself or through the item that contains it.",
+        "pageOf": "Id of the document it is a page of. It is `null` if it is not a page or if the plugin cannot read that document.",
+        "tags": "Tags of the document.",
+        "title": "Title of the document. It is `null` if it has none.",
+        "above": "The document it is a page of. It is `null` if it is not a page or if the plugin cannot read that document.",
+        "fields": "What `docs.get` returns in `fields`. It is `null` if it was not asked for or cannot be read now.",
+        "wordsFields": "What `docs.get` returns in `wordsFields`, or `null`."
+      }
+    },
+    "DocsListed": {
+      "is": "A page of the list of documents.",
+      "fields": {
+        "items": "Documents on this page.",
+        "next": "Value to send in `after` to get the following page. It is `null` on the last one.",
+        "apart": "Documents of this page that nobody can tell yet whether they meet `every`. The plugin must not take them as out of the filter."
+      }
+    },
+    "DocApart": {
+      "is": "A document that may or may not meet the filter.",
+      "fields": {
+        "id": "Id of the document.",
+        "why": "Why it cannot be told."
+      }
+    },
+    "ApartWhy": {
+      "is": "Why nobody can tell whether a document meets a filter.",
+      "values": {
+        "unread": "What it says cannot be read on this computer now.",
+        "strange": "It says something that the filter's `beside` does not name, or two things that cannot both be."
+      }
+    },
+    "DocAbove": {
+      "is": "The document another one is a page of.",
+      "fields": {
+        "id": "Id of the document.",
+        "title": "Title of the document. It is `null` if it has none.",
+        "language": "Language it is written in, such as `en`. It is `null` if the document does not state one."
+      }
+    },
+    "SoughtIn": {
+      "is": "Where the words are searched for.",
+      "values": {
+        "all": "In the title and the content.",
+        "titles": "In the title, and in that of the document it is a page of. It opens no document."
       }
     }
   }

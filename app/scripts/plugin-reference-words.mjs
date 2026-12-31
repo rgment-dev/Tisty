@@ -8,7 +8,7 @@ export const TOPICS = [
   },
   {
     page: { en: "api-documents", es: "api-documentos" },
-    areas: ["docs"],
+    areas: ["docs", "texts"],
     title: { en: "Documents", es: "Documentos" },
     is: { en: "Calls to read, search, create and change the person's documents.", es: "Llamadas para leer, buscar, crear y modificar los documentos de la persona." }
   },
@@ -25,6 +25,24 @@ export const TOPICS = [
     is: { en: "Calls to read and write the files outside Tisty that the person approves.", es: "Llamadas para leer y escribir los archivos fuera de Tisty que la persona autoriza." }
   },
   {
+    page: { en: "api-files", es: "api-archivos" },
+    areas: ["places", "files"],
+    title: { en: "Files and folders", es: "Archivos y carpetas" },
+    is: { en: "Calls to ask the person for files and folders, read them and keep them inside Tisty.", es: "Llamadas para pedir archivos y carpetas a la persona, leerlos y guardarlos en Tisty." }
+  },
+  {
+    page: { en: "api-sync-files", es: "api-sincronizar-archivos" },
+    areas: ["mirror"],
+    title: { en: "Sync documents and files", es: "Sincronizar documentos y archivos" },
+    is: { en: "Calls to keep documents and files the same, in one direction or both.", es: "Llamadas para mantener iguales documentos y archivos, en un sentido o en ambos." }
+  },
+  {
+    page: { en: "api-history", es: "api-historial" },
+    areas: ["history", "drafts", "reviews", "activity"],
+    title: { en: "History, drafts and proposals", es: "Historial, borradores y propuestas" },
+    is: { en: "Calls to keep versions and compare them, hold what is not saved yet, propose changes and know what happened to something.", es: "Llamadas para guardar versiones y compararlas, conservar lo que falta guardar, proponer cambios y saber qué pasó con algo." }
+  },
+  {
     page: { en: "api-blocks", es: "api-bloques" },
     areas: ["block", "sheet"],
     title: { en: "Blocks and sheets", es: "Bloques y hojas" },
@@ -38,15 +56,15 @@ export const TOPICS = [
   },
   {
     page: { en: "api-interface", es: "api-interfaz" },
-    areas: ["ui", "notices"],
+    areas: ["ui", "view", "notices"],
     title: { en: "Interface", es: "Interfaz" },
     is: { en: "Calls to open, copy and save things in Tisty, update the entries of the plugin and show notices.", es: "Llamadas para abrir, copiar y guardar elementos en Tisty, actualizar las opciones del plugin y mostrar avisos." }
   },
   {
     page: { en: "api-events", es: "api-eventos" },
-    areas: ["command", "capture", "events", "look", "ping"],
-    title: { en: "Commands and events", es: "Comandos y eventos" },
-    is: { en: "Calls Tisty makes to the plugin when the person runs a command, captures a text or something changes.", es: "Llamadas que Tisty hace al plugin cuando la persona ejecuta un comando, captura un texto o algo cambia." }
+    areas: ["command", "capture", "events", "live", "clock", "look", "ping"],
+    title: { en: "Commands, events and alarms", es: "Comandos, eventos y alarmas" },
+    is: { en: "Calls to hear what changes and to set an alarm, and the ones Tisty makes to the plugin when the person runs a command, captures a text or something changes.", es: "Llamadas para enterarse de lo que cambia y poner una alarma, y las que Tisty hace al plugin cuando la persona ejecuta un comando, captura un texto o algo cambia." }
   },
   {
     page: { en: "api-storage", es: "api-datos" },
@@ -56,7 +74,7 @@ export const TOPICS = [
   },
   {
     page: { en: "api-system", es: "api-sistema" },
-    areas: ["network", "permissions", "processes", "platform"],
+    areas: ["network", "permissions", "processes", "platform", "device"],
     title: { en: "Network, permissions and system", es: "Red, permisos y sistema" },
     is: { en: "Calls to connect to a site, check a permission and run a script on the computer.", es: "Llamadas para conectarse a un sitio, comprobar un permiso y ejecutar un script en el equipo." }
   },
@@ -140,7 +158,14 @@ export const LABELS = {
 };
 
 export const LIMITS = {
+  alarmsMost: { en: "Alarms at most", es: "Alarmas como máximo" },
+  minutesApart: { en: "Minutes between two rings of an alarm, at least", es: "Minutos entre dos avisos de una alarma, como mínimo" },
+  ringsADay: { en: "Rings a day, of all the alarms", es: "Avisos al día, entre todas las alarmas" },
   runningAtOnce: { en: "Calls of the plugin running at the same time, of any kind", es: "Llamadas del plugin en curso al mismo tiempo, de cualquier tipo" },
+  secondsMost: { en: "Seconds it can record", es: "Segundos que puede grabar" },
+  bytesCharacters: { en: "Characters of a file in Base64", es: "Caracteres de un archivo en Base64" },
+  mirrors: { en: "Syncs of the plugin", es: "Sincronizaciones del plugin" },
+  suggestedMost: { en: "Suggested places", es: "Lugares sugeridos" },
   timeoutMs: { en: "Time to respond", es: "Tiempo para responder" },
   callsAtOnce: { en: "Calls of this kind at the same time", es: "Llamadas de este tipo al mismo tiempo" },
   apartMs: { en: "Minimum time between two calls", es: "Tiempo mínimo entre dos llamadas" },
@@ -182,6 +207,11 @@ export const LIMITS = {
   keys: { en: "Names kept", es: "Nombres guardados" },
   storeBytes: { en: "Total size of the data", es: "Tamaño total de los datos" },
   valueBytes: { en: "Size of each value", es: "Tamaño de cada valor" },
+  hungKeysMost: { en: "Names kept over other things", es: "Nombres guardados sobre otras cosas" },
+  syncedKeysMost: { en: "Synced names", es: "Nombres sincronizados" },
+  syncedValueBytes: { en: "Size of each synced value", es: "Tamaño de cada valor sincronizado" },
+  syncedStoreBytes: { en: "Total size of the synced data", es: "Tamaño total de los datos sincronizados" },
+  syncedDayBytes: { en: "Synced data per day", es: "Datos sincronizados por día" },
   pageCharacters: { en: "Characters of the task's page", es: "Caracteres de la página de la tarea" },
   noteCharacters: { en: "Characters of each note", es: "Caracteres de cada nota" },
   bytes: { en: "Size of the rows", es: "Tamaño de las filas" },

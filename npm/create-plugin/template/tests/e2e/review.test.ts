@@ -25,7 +25,7 @@ test("a person sees their tasks, runs the command and the new one shows up by it
   await view.getByText("3 tareas abiertas").waitFor();
 
   assert.equal(await mine.command("add-review"), true);
-  await mine.ask(view, "events.changed", { kind: "tasks", items: [], more: true });
+  await mine.change(view, "tasks.list", { items: tasks, next: null });
 
   await view.getByText("4 tareas abiertas").waitFor();
   assert.deepEqual(await view.getByRole("listitem").locator("button").allTextContents(), [

@@ -5,7 +5,6 @@
   "about": "Muestra las tareas abiertas que esperan por ti y por tus agentes, primero las más próximas y con las vencidas marcadas. Presiona una para abrirla.\n\nAgrega una tarea solo cuando se lo pides, no cambia ninguna otra y no envía nada afuera.",
   "permissions": {
     "tasks.read": "Mostrar tus tareas abiertas y las de tus agentes.",
-    "events.hear": "Mantener la lista al día cuando cambia una tarea.",
     "tasks.write": "Agregar una tarea para revisar las que tienes abiertas.",
     "ui.commands": "Agregar el comando que crea la tarea de revisión.",
     "ui.open": "Abrir una tarea de la lista cuando la presionas.",

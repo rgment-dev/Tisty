@@ -1,0 +1,155 @@
+{
+  "calls": {
+    "device.record": {
+      "does": "Records sound or takes a photo, and keeps it as a file inside Tisty.",
+      "notes": [
+        "A sign stays in sight while it records, and the person stops it whenever they want.",
+        "It requires a click or a key press right before the call."
+      ],
+      "params": {
+        "kind": "What to record.",
+        "seconds": "Maximum seconds of sound. If omitted, it records until the person stops it, up to an hour."
+      },
+      "errors": {
+        "absent": "The computer has no microphone or no camera.",
+        "barred": "The operating system does not give Tisty access.",
+        "denied": "The permission is missing, or the person did not click or press a key right before.",
+        "full": "The plugin reached the limit of what it can keep or do in a while.",
+        "invalid": "A parameter is missing, does not exist or is not well formed."
+      }
+    },
+    "network.askSite": {
+      "does": "Asks the person for an address the plugin may connect to.",
+      "notes": [
+        "The person types it, or accepts the proposed one, and sees it whole.",
+        "An address on this computer or on the person's own network needs `network.local`.",
+        "It requires a click or a key press right before the call."
+      ],
+      "params": {
+        "why": "What the plugin wants the address for, on one line. The person reads it.",
+        "address": "Address to propose. If omitted, the person types it."
+      },
+      "errors": {
+        "denied": "The permission is missing, or the person did not click or press a key right before.",
+        "full": "The plugin reached the limit of what it can keep or do in a while.",
+        "invalid": "A parameter is missing, does not exist or is not well formed.",
+        "unfit": "It is not an address Tisty connects to, or it is Tisty's own."
+      }
+    },
+    "network.signIn": {
+      "does": "Lets the person sign in to an account of a service.",
+      "notes": [
+        "Tisty opens the person's browser and keeps the key. The plugin never sees the key or the password: it names the account in `network.fetch`.",
+        "It requires a click or a key press right before the call."
+      ],
+      "params": {
+        "client": "Name the service gave the author for the plugin. It is never a secret.",
+        "keyFrom": "`https` address of the service where Tisty then requests the key.",
+        "signInAt": "`https` address of the service where the person signs in.",
+        "scopes": "What to ask the service for, in the service's own words."
+      },
+      "errors": {
+        "barred": "The operating system does not give Tisty access.",
+        "denied": "The permission is missing, or the person did not click or press a key right before.",
+        "full": "The plugin reached the limit of what it can keep or do in a while.",
+        "invalid": "A parameter is missing, does not exist or is not well formed.",
+        "timeout": "The person did not finish in time.",
+        "unfit": "The service does not sign in the way Tisty knows."
+      }
+    },
+    "processes.keep": {
+      "does": "Asks the person to approve a script once, so that another program can run it from then on.",
+      "notes": [
+        "The person reads the whole script and sees where it runs. If either changes, Tisty asks again, and the approved one keeps running in the meantime.",
+        "Any program on the computer can use the returned line.",
+        "The script keeps running while the plugin is off, unless the person stops it too. Without the permission, or once the plugin is removed, the line does nothing and ends without error.",
+        "It requires a click or a key press right before the call."
+      ],
+      "params": {
+        "name": "File name of the script. It ends in `.ps1`, `.sh`, `.py` or `.js`, which sets the program that runs it.",
+        "script": "Full content of the script. Up to 64 KB in UTF-8. The person reads all of it before accepting.",
+        "place": "Place where it runs, as `places.list` names it. If omitted, an empty folder of Tisty's."
+      },
+      "errors": {
+        "barred": "The operating system does not give Tisty access.",
+        "denied": "The permission is missing, or the person did not click or press a key right before.",
+        "full": "The plugin reached the limit of what it can keep or do in a while.",
+        "invalid": "The name does not say which program runs it, or the script would not be shown as it runs.",
+        "missing": "The place named in `place` does not exist or the plugin has no access to it.",
+        "too-big": "The script is longer than Tisty can show whole.",
+        "unfit": "Nothing on this computer runs that kind of script."
+      }
+    }
+  },
+  "types": {
+    "DeviceRecordArgs": {
+      "is": "Parameters of `device.record`.",
+      "fields": {
+        "kind": "What to record.",
+        "seconds": "Maximum seconds of sound. If omitted, it records until the person stops it, up to an hour."
+      }
+    },
+    "Recorded": {
+      "is": "What to record.",
+      "values": {
+        "sound": "Sound, from the microphone.",
+        "photo": "One photo, from the camera."
+      }
+    },
+    "Settled": {
+      "is": "Result of a write.",
+      "fields": {
+        "answer": "How it ended.",
+        "print": "Fingerprint of what the one item written says now, to send with the next write. It is `null` if there is none, or several.",
+        "review": "Value that `reviews.open` takes to show it while it waits. Otherwise `null`.",
+        "things": "What it created or changed, once done. Otherwise empty."
+      }
+    },
+    "NetworkAskSiteArgs": {
+      "is": "Parameters of `network.askSite`.",
+      "fields": {
+        "why": "What the plugin wants the address for, on one line. The person reads it.",
+        "address": "Address to propose. If omitted, the person types it."
+      }
+    },
+    "SiteGiven": {
+      "is": "The site the person gave.",
+      "fields": {
+        "address": "Address to use in `network.fetch`, or `null` if they said no.",
+        "answer": "How it ended.",
+        "local": "Whether it is this computer or the person's own network."
+      }
+    },
+    "NetworkSignInArgs": {
+      "is": "Parameters of `network.signIn`.",
+      "fields": {
+        "client": "Name the service gave the author for the plugin. It is never a secret.",
+        "keyFrom": "`https` address of the service where Tisty then requests the key.",
+        "signInAt": "`https` address of the service where the person signs in.",
+        "scopes": "What to ask the service for, in the service's own words."
+      }
+    },
+    "SignedIn": {
+      "is": "The account the person signed in to.",
+      "fields": {
+        "account": "Name of the account for `network.fetch`, which adds the key on its own. It is `null` if they said no.",
+        "answer": "How it ended."
+      }
+    },
+    "ProcessesKeepArgs": {
+      "is": "Parameters of `processes.keep`.",
+      "fields": {
+        "name": "File name of the script. It ends in `.ps1`, `.sh`, `.py` or `.js`, which sets the program that runs it.",
+        "script": "Full content of the script. Up to 64 KB in UTF-8. The person reads all of it before accepting.",
+        "place": "Place where it runs, as `places.list` names it. If omitted, an empty folder of Tisty's."
+      }
+    },
+    "ScriptKept": {
+      "is": "A script the person approved.",
+      "fields": {
+        "answer": "How it ended.",
+        "line": "Line another program uses to run it. It does not change. It is `null` if they said no."
+      }
+    }
+  }
+}

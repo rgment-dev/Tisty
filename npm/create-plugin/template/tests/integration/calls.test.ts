@@ -12,7 +12,7 @@ const home = task("Call home");
 const tests = task("Run the tests", { owner: "agent" });
 const TASKS: Tasks = { items: [plants, rent], next: null };
 
-test("tasks.list answered: the view lists the open tasks, the soonest first", async (t) => {
+test("live.watch answered: the view lists the open tasks, the soonest first", async (t) => {
   const mine = await tisty(t, { answers: { "tasks.list": TASKS } });
   const view = await mine.open("view.html");
   await view.getByText("2 open tasks").waitFor();
@@ -35,18 +35,17 @@ test("the view tells what waits for the person from what waits for their agents"
   ]);
 });
 
-test("tasks.list that goes on is read to its end", async (t) => {
+test("tasks.list that goes on is counted to its end", async (t) => {
   const mine = await tisty(t, {
     answers: {
       "tasks.list": ({ after }) =>
         after === rent.id ? { items: [home], next: null } : { ...TASKS, next: rent.id },
     },
   });
-  const view = await mine.open("view.html");
-  await view.getByText("3 open tasks").waitFor();
+  assert.equal(await mine.command("add-review"), true);
   assert.deepEqual(
     mine.calls.map(({ args }) => args),
-    [{}, { after: rent.id }],
+    [{}, { after: rent.id }, { title: "Review my open tasks (3)" }],
   );
 });
 
@@ -59,28 +58,25 @@ test("the view says it is reading, and then that there is nothing", async (t) =>
   await view.getByText("You have no open tasks.").waitFor();
 });
 
-test("tasks.list denied: the view shows why, in Tisty's own words", async (t) => {
+test("live.watch denied: the view shows why, in Tisty's own words", async (t) => {
   const mine = await tisty(t, { without: ["tasks.read"] });
   const view = await mine.open("view.html");
   await view.getByRole("alert").getByText("What Tisty says of denied").waitFor();
 });
 
-test("a reading that fails keeps what was read, and trying again mends it", async (t) => {
-  let works = true;
-  const mine = await tisty(t, {
-    answers: { "tasks.list": () => (works ? TASKS : refuses("failed")()) },
-  });
+test("tasks that can no longer be read stay, and trying again reads them anew", async (t) => {
+  const mine = await tisty(t, { answers: { "tasks.list": TASKS } });
   const view = await mine.open("view.html");
   await view.getByText("2 open tasks").waitFor();
 
-  works = false;
-  await mine.ask(view, "events.changed", { kind: "tasks", items: [], more: true });
-  await view.getByRole("alert").waitFor();
+  await mine.change(view, "tasks.list", null, { kind: "over" });
+  await view.getByRole("alert").getByText("Your tasks could not be read.").waitFor();
   assert.equal(await view.getByRole("listitem").count(), 2);
 
-  works = true;
   await view.getByRole("button", { name: "Try again" }).click();
   await view.getByRole("alert").waitFor({ state: "detached" });
+  assert.equal(mine.asked("live.watch").length, 2);
+  assert.deepEqual(mine.asked("live.drop")[0]?.args, { watch: "w-1" });
 });
 
 test("a reading that fails again leaves the focus on the button that was pressed, and tells it again", async (t) => {
@@ -108,7 +104,7 @@ test("the words follow the language Tisty turns to, and nothing is read again", 
   await view.getByText("2 open tasks").waitFor();
   await mine.ask(view, "look.changed", lookIn("fr"));
   await view.getByText("2 tâches ouvertes").waitFor();
-  assert.equal(mine.calls.length, 1);
+  assert.equal(mine.asked("tasks.list").length, 1);
 });
 
 test("tasks.create answered: the command adds one task", async (t) => {
@@ -176,20 +172,12 @@ test("a task that was not opened says why, and trying again opens that one", asy
   );
 });
 
-test("a reading under way leaves on screen why a task was not opened", async (t) => {
-  let reading: Promise<Tasks> | Tasks = TASKS;
-  const mine = await tisty(t, {
-    answers: { "tasks.list": () => reading, "ui.open": refuses("failed") },
-  });
+test("a change leaves on screen why a task was not opened", async (t) => {
+  const mine = await tisty(t, { answers: { "tasks.list": TASKS, "ui.open": refuses("failed") } });
   const view = await mine.open("view.html");
-  await view.getByText("2 open tasks").waitFor();
-
-  const { promise, resolve: answer } = Promise.withResolvers<Tasks>();
-  reading = promise;
-  await mine.ask(view, "events.changed", { kind: "tasks", items: [], more: true });
   await view.getByRole("button", { name: rent.title }).click();
   await view.getByRole("alert").waitFor();
-  answer({ items: [plants, rent, home], next: null });
+  await mine.change(view, "tasks.list", { items: [plants, rent, home], next: null });
   await view.getByText("3 open tasks").waitFor();
   assert.equal(await view.getByRole("alert").count(), 1);
 });
@@ -205,26 +193,15 @@ test("an overdue task says so in words, and one that is not says only its day", 
   ]);
 });
 
-test("reading again keeps the focus on the task it was on, though it moves", async (t) => {
-  let items = [rent, plants];
-  const mine = await tisty(t, { answers: { "tasks.list": () => ({ items, next: null }) } });
+test("a change keeps the focus on the task it was on, though it moves", async (t) => {
+  const mine = await tisty(t, { answers: { "tasks.list": TASKS } });
   const view = await mine.open("view.html");
   await view.getByRole("button", { name: rent.title }).focus();
-  items = [plants, { ...rent, title: "Rent, at last" }, task("Before", { deadline: "2026-01-01" })];
-  await mine.ask(view, "events.changed", { kind: "tasks", items: [], more: true });
+  const before = task("Before", { deadline: "2026-01-01" });
+  await mine.change(view, "tasks.list", {
+    items: [plants, { ...rent, title: "Rent, at last" }, before],
+    next: null,
+  });
   await view.getByText("3 open tasks").waitFor();
   assert.equal(await view.evaluate(() => document.activeElement?.textContent), "Rent, at last");
-});
-
-test("without events.hear, the list is read again when the page is shown", async (t) => {
-  let items = [rent];
-  const mine = await tisty(t, {
-    without: ["events.hear"],
-    answers: { "tasks.list": () => ({ items, next: null }) },
-  });
-  const view = await mine.open("view.html");
-  await view.getByText("1 open task").waitFor();
-  items = [rent, plants];
-  await view.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await view.getByText("2 open tasks").waitFor();
 });

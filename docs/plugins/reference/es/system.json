@@ -1,0 +1,155 @@
+{
+  "calls": {
+    "device.record": {
+      "does": "Graba sonido o toma una foto y la guarda como archivo dentro de Tisty.",
+      "notes": [
+        "Mientras graba hay una señal a la vista, y la persona detiene la grabación cuando quiera.",
+        "Requiere un clic o una tecla justo antes de la llamada."
+      ],
+      "params": {
+        "kind": "Qué se graba.",
+        "seconds": "Segundos máximos de sonido. Si se omite, graba hasta que la persona lo detenga, con un tope de una hora."
+      },
+      "errors": {
+        "absent": "El equipo no tiene micrófono o cámara.",
+        "barred": "El sistema operativo no le da acceso a Tisty.",
+        "denied": "Falta el permiso, o la persona no hizo clic ni presionó una tecla justo antes.",
+        "full": "El plugin alcanzó el límite de lo que puede guardar o hacer en un período.",
+        "invalid": "Falta un parámetro, no existe o no está bien formado."
+      }
+    },
+    "network.askSite": {
+      "does": "Pide a la persona una dirección a la que el plugin pueda conectarse.",
+      "notes": [
+        "La persona la escribe, o acepta la propuesta, y la ve completa.",
+        "Una dirección de este equipo o de la red propia de la persona requiere `network.local`.",
+        "Requiere un clic o una tecla justo antes de la llamada."
+      ],
+      "params": {
+        "why": "Para qué quiere el plugin la dirección, en una línea. La persona lo lee.",
+        "address": "Dirección que se propone. Si se omite, la escribe la persona."
+      },
+      "errors": {
+        "denied": "Falta el permiso, o la persona no hizo clic ni presionó una tecla justo antes.",
+        "full": "El plugin alcanzó el límite de lo que puede guardar o hacer en un período.",
+        "invalid": "Falta un parámetro, no existe o no está bien formado.",
+        "unfit": "No es una dirección a la que Tisty se conecte, o es de la propia Tisty."
+      }
+    },
+    "network.signIn": {
+      "does": "Permite a la persona iniciar sesión en una cuenta de un servicio.",
+      "notes": [
+        "Tisty abre el navegador de la persona y guarda la clave. El plugin nunca ve la clave ni la contraseña: indica la cuenta en `network.fetch`.",
+        "Requiere un clic o una tecla justo antes de la llamada."
+      ],
+      "params": {
+        "client": "Nombre que el servicio le dio al autor para el plugin. Nunca es un secreto.",
+        "keyFrom": "Dirección `https` del servicio donde Tisty pide después la clave.",
+        "signInAt": "Dirección `https` del servicio donde la persona inicia sesión.",
+        "scopes": "Lo que se le pide al servicio, con sus propios términos."
+      },
+      "errors": {
+        "barred": "El sistema operativo no le da acceso a Tisty.",
+        "denied": "Falta el permiso, o la persona no hizo clic ni presionó una tecla justo antes.",
+        "full": "El plugin alcanzó el límite de lo que puede guardar o hacer en un período.",
+        "invalid": "Falta un parámetro, no existe o no está bien formado.",
+        "timeout": "La persona no terminó a tiempo.",
+        "unfit": "El servicio no inicia sesión de la forma que Tisty conoce."
+      }
+    },
+    "processes.keep": {
+      "does": "Pide a la persona que apruebe un script una vez, para que otro programa pueda ejecutarlo desde entonces.",
+      "notes": [
+        "La persona lee el script completo y ve dónde se ejecuta. Si cambia cualquiera de los dos, Tisty vuelve a preguntar, y mientras tanto sigue funcionando el aprobado.",
+        "Cualquier programa del equipo puede usar la línea que devuelve.",
+        "El script sigue funcionando con el plugin apagado, salvo que la persona también lo detenga. Sin el permiso, o cuando el plugin se elimina, la línea no hace nada y termina sin error.",
+        "Requiere un clic o una tecla justo antes de la llamada."
+      ],
+      "params": {
+        "name": "Nombre del archivo del script. Termina en `.ps1`, `.sh`, `.py` o `.js`, lo que define el programa que lo ejecuta.",
+        "script": "Contenido completo del script. Máximo 64 KB en UTF-8. La persona lo lee entero antes de aceptar.",
+        "place": "Lugar donde se ejecuta, como lo nombra `places.list`. Si se omite, una carpeta vacía de Tisty."
+      },
+      "errors": {
+        "barred": "El sistema operativo no le da acceso a Tisty.",
+        "denied": "Falta el permiso, o la persona no hizo clic ni presionó una tecla justo antes.",
+        "full": "El plugin alcanzó el límite de lo que puede guardar o hacer en un período.",
+        "invalid": "El nombre no indica qué programa lo ejecuta, o el script no se vería tal como se ejecuta.",
+        "missing": "El lugar indicado en `place` no existe o el plugin no tiene acceso a él.",
+        "too-big": "El script es más largo de lo que Tisty puede mostrar completo.",
+        "unfit": "No hay nada en este equipo que ejecute ese tipo de script."
+      }
+    }
+  },
+  "types": {
+    "DeviceRecordArgs": {
+      "is": "Parámetros de `device.record`.",
+      "fields": {
+        "kind": "Qué se graba.",
+        "seconds": "Segundos máximos de sonido. Si se omite, graba hasta que la persona lo detenga, con un tope de una hora."
+      }
+    },
+    "Recorded": {
+      "is": "Qué se graba.",
+      "values": {
+        "sound": "Sonido, del micrófono.",
+        "photo": "Una foto, de la cámara."
+      }
+    },
+    "Settled": {
+      "is": "Resultado de una escritura.",
+      "fields": {
+        "answer": "Cómo terminó.",
+        "print": "Huella de lo que dice ahora el único elemento escrito, para enviarla en la siguiente escritura. Es `null` si no hay ninguno o si son varios.",
+        "review": "Valor que recibe `reviews.open` para mostrarlo mientras está en espera. En otro caso, `null`.",
+        "things": "Lo que creó o cambió, una vez hecho. En otro caso, está vacío."
+      }
+    },
+    "NetworkAskSiteArgs": {
+      "is": "Parámetros de `network.askSite`.",
+      "fields": {
+        "why": "Para qué quiere el plugin la dirección, en una línea. La persona lo lee.",
+        "address": "Dirección que se propone. Si se omite, la escribe la persona."
+      }
+    },
+    "SiteGiven": {
+      "is": "El sitio que indicó la persona.",
+      "fields": {
+        "address": "Dirección para usar en `network.fetch`, o `null` si dijo que no.",
+        "answer": "Cómo terminó.",
+        "local": "Si es este equipo o la red propia de la persona."
+      }
+    },
+    "NetworkSignInArgs": {
+      "is": "Parámetros de `network.signIn`.",
+      "fields": {
+        "client": "Nombre que el servicio le dio al autor para el plugin. Nunca es un secreto.",
+        "keyFrom": "Dirección `https` del servicio donde Tisty pide después la clave.",
+        "signInAt": "Dirección `https` del servicio donde la persona inicia sesión.",
+        "scopes": "Lo que se le pide al servicio, con sus propios términos."
+      }
+    },
+    "SignedIn": {
+      "is": "La cuenta en la que la persona inició sesión.",
+      "fields": {
+        "account": "Nombre de la cuenta para `network.fetch`, que agrega la clave por su cuenta. Es `null` si dijo que no.",
+        "answer": "Cómo terminó."
+      }
+    },
+    "ProcessesKeepArgs": {
+      "is": "Parámetros de `processes.keep`.",
+      "fields": {
+        "name": "Nombre del archivo del script. Termina en `.ps1`, `.sh`, `.py` o `.js`, lo que define el programa que lo ejecuta.",
+        "script": "Contenido completo del script. Máximo 64 KB en UTF-8. La persona lo lee entero antes de aceptar.",
+        "place": "Lugar donde se ejecuta, como lo nombra `places.list`. Si se omite, una carpeta vacía de Tisty."
+      }
+    },
+    "ScriptKept": {
+      "is": "Un script que la persona aprobó.",
+      "fields": {
+        "answer": "Cómo terminó.",
+        "line": "Línea con la que otro programa lo ejecuta. No cambia. Es `null` si dijo que no."
+      }
+    }
+  }
+}

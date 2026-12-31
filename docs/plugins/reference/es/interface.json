@@ -193,19 +193,20 @@
       }
     },
     "card.copyPath": {
-      "does": "Copia al portapapeles la ruta completa de un archivo del documento, para que la persona pueda abrirlo.",
+      "does": "Copia al portapapeles la ruta completa de un archivo del documento, o de algo en un lugar que eligió la persona, para que pueda abrirlo.",
       "notes": [
         "Requiere un clic o una tecla de la persona dentro de la tarjeta, como máximo un segundo antes. Cada acción permite una sola llamada.",
         "El plugin nunca recibe la ruta completa. Donde el plugin ve `{home}`, Tisty copia la carpeta personal real."
       ],
       "params": {
         "kind": "Tipo de elemento al que pertenece la ruta.",
-        "path": "Archivo cuya ruta se copia, tal como lo devuelve `agents.get` en `path`."
+        "path": "Archivo cuya ruta se copia, tal como lo devuelve `agents.get` en `path`. Con el tipo `place`, es el archivo o la carpeta dentro del lugar, con su ruta desde él, con `/`, o `.` para el lugar mismo.",
+        "place": "Solo con el tipo `place`, y siempre con él: el lugar, como lo nombra `places.list`. El plugin tiene que poder leer ahí, o traer archivos desde ahí. Desde la API 1.1."
       },
       "errors": {
         "denied": "Falta uno de los dos permisos, la página no es una tarjeta, o no hubo un clic o una tecla reciente de la persona.",
-        "missing": "El documento no tiene ese archivo.",
-        "invalid": "`kind` no es uno de los valores admitidos, o `path` no es un texto.",
+        "missing": "El documento no tiene ese archivo o, con `place`, ahí no hay nada que el plugin pueda leer o traer.",
+        "invalid": "`kind` no es uno de los valores admitidos, `path` no es un texto, o `place` falta con el tipo `place` o se envía con otro.",
         "failed": "No se pudo copiar al portapapeles."
       }
     },
@@ -395,24 +396,37 @@
       }
     },
     "tree.show": {
-      "does": "Define las filas que muestra la carpeta de agentes en la barra lateral.",
+      "does": "Define las filas que muestra una carpeta en la barra lateral.",
       "notes": [
         "Tisty dibuja las filas con los textos del manifiesto. El plugin solo envía los nombres de agentes y de skills, y los de las opciones del botón +.",
         "Una fila que nombra algo que el plugin no puede leer, o que está fuera de la carpeta, se omite sin dar error. Los documentos que ninguna fila nombra aparecen al final, para que no quede ninguno oculto.",
         "Una fila `action` aparece solo mientras el plugin tiene el permiso `ui.commands`.",
         "Tisty guarda las últimas filas en este equipo y las muestra al abrirse, hasta que el plugin se desactiva, se elimina o se actualiza.",
-        "Solo un plugin muestra la carpeta a la vez: el oficial de Tisty, u otro si la persona lo eligió."
+        "Solo un plugin dibuja una carpeta a la vez. En la de agentes, primero el propio de Tisty y, si no, el primero por su identificador; en una que eligió la persona, el plugin al que se la dio.",
+        "Una fila `docs` muestra los documentos que cumplen un filtro. Tisty los busca de nuevo cada vez que uno cambia, también con todas las páginas del plugin cerradas. Pueden pedirlo hasta 50 filas de un árbol."
       ],
       "params": {
         "rows": "Todas las filas. Cada llamada reemplaza por completo las de la anterior.",
-        "tree": "Identificador que tienen estas filas en `trees` del manifiesto."
+        "tree": "Identificador que tienen estas filas en `trees` del manifiesto.",
+        "folder": "Identificador de la carpeta donde van estas filas, solo para un árbol cuya carpeta elige la persona. La persona tiene que hacer que el plugin la muestre, y el plugin tiene que poder leerla. Desde la API 1.1."
       },
       "errors": {
         "denied": "El plugin no tiene el permiso `ui.trees`.",
-        "missing": "El manifiesto no declara ese identificador en `trees`.",
-        "invalid": "Una fila usa algo que el manifiesto no declara, un documento o una carpeta aparece dos veces, una fila `action` se repite en un mismo nivel, o un nombre no cabe en una línea.",
+        "missing": "El manifiesto no declara ese identificador en `trees`, o `folder` no es una que la persona le dio al plugin o está fuera de su alcance.",
+        "invalid": "Una fila usa algo que el manifiesto no declara, un documento o una carpeta aparece dos veces, una fila `action` se repite en un mismo nivel, o un nombre no cabe en una línea. También si hay más de 50 filas de tipo `docs`, una de ellas filtra por `parent`, o `folder` falta en un árbol que lo necesita o se envía a uno que no.",
         "too-big": "Hay demasiadas filas o niveles, o los datos ocupan demasiado.",
         "busy": "Se hicieron demasiadas llamadas en un segundo."
+      }
+    },
+    "view.changed": {
+      "does": "Avisa a una vista que está al lado de lo que la persona tiene abierto de que pasó a otra cosa.",
+      "notes": [
+        "Solo llega a una vista abierta con `beside`. El primer valor llega en `near`, en `hello`.",
+        "Llega una vez por cada cambio que el plugin puede conocer. Si la persona va de una cosa a otra que el plugin no puede leer, no recibe nada.",
+        "Saber qué está abierto no da permiso para leerlo."
+      ],
+      "params": {
+        "near": "Tarea o documento que la persona tiene abierto ahora, con el identificador que usa `links.getCard`. Se omite si no hay nada abierto o el plugin no puede leerlo."
       }
     }
   },
@@ -564,14 +578,16 @@
     "CardThing": {
       "is": "Tipo de elemento al que se refiere una tarjeta.",
       "values": {
-        "agent-place": "Un archivo de un documento de la carpeta de agentes, identificado por el `path` que devuelve `agents.get`."
+        "agent-place": "Un archivo de un documento de la carpeta de agentes, identificado por el `path` que devuelve `agents.get`.",
+        "place": "Algo en un lugar fuera de Tisty que la persona eligió para el plugin. Solo `card.copyPath` lo admite."
       }
     },
     "CardCopyPathArgs": {
       "is": "Parámetros de `card.copyPath`.",
       "fields": {
         "kind": "Tipo de elemento al que pertenece la ruta.",
-        "path": "Archivo cuya ruta se copia, tal como lo devuelve `agents.get` en `path`."
+        "path": "Archivo cuya ruta se copia, tal como lo devuelve `agents.get` en `path`. Con el tipo `place`, es el archivo o la carpeta dentro del lugar, con su ruta desde él, con `/`, o `.` para el lugar mismo.",
+        "place": "Solo con el tipo `place`, y siempre con él: el lugar, como lo nombra `places.list`. El plugin tiene que poder leer ahí, o traer archivos desde ahí. Desde la API 1.1."
       }
     },
     "CardOpenMenuArgs": {
@@ -734,12 +750,17 @@
       "fields": {
         "add": "Botón + de la sección. Solo en filas `section`.",
         "id": "En `section`, identificador de una sección declarada en el manifiesto, sin repetirla en el mismo nivel. En `folder` y `doc`, identificador de una carpeta o un documento de la carpeta de agentes, una sola vez en todas las filas. En `action`, identificador de una acción declarada en el manifiesto, sin repetirla en el mismo nivel.",
-        "kind": "Tipo de fila: `section`, una sección del manifiesto; `folder`, una subcarpeta; `group`, varios documentos bajo el nombre de un agente o de una skill; `doc`, un documento; `action`, una fila con el título de una acción, que ejecuta su comando.",
+        "kind": "Tipo de fila: `section`, una sección del manifiesto; `folder`, una subcarpeta; `group`, varios documentos bajo el nombre de un agente o de una skill; `doc`, un documento; `docs`, los documentos que cumplen un filtro; `action`, una fila con el título de una acción, que ejecuta su comando.",
         "rows": "Filas que contiene. En `folder`, lo que la carpeta contiene y no se nombra aparece después, dibujado por Tisty.",
         "name": "Nombre de un agente o de una skill, en una línea. Si el grupo reúne los archivos de una sola skill, se puede plegar. Solo en filas `group`.",
-        "note": "Texto breve a la derecha. En una fila `group` con los archivos de una sola skill, reemplaza la cantidad de archivos. Solo en filas `doc`, `group` y `action`.",
-        "icon": "Icono del documento, uno de los que admite el manifiesto. Sin él, el que le da Tisty. Solo en filas `doc`.",
-        "state": "Identificador de un estado declarado en el manifiesto. En `doc`, si el documento cambia, Tisty lo muestra como no confirmado hasta la siguiente llamada a `tree.show`. Solo en filas `doc` y `action`."
+        "note": "Texto breve a la derecha. En una fila `group` con los archivos de una sola skill, reemplaza la cantidad de archivos. En una fila `docs`, es el de cada documento (`TreeNoteOf`). Solo en filas `doc`, `docs`, `group` y `action`.",
+        "icon": "Icono del documento, uno de los que admite el manifiesto. Sin él, el que le da Tisty. En una fila `docs`, es el de cada documento. Solo en filas `doc` y `docs`.",
+        "state": "Identificador de un estado declarado en el manifiesto. En `doc`, si el documento cambia, Tisty lo muestra como no confirmado hasta la siguiente llamada a `tree.show`. En `docs`, es la parte o el campo que dice cómo está cada documento, con el identificador de un estado; cualquier otra palabra no es ninguno. Solo en filas `doc`, `docs` y `action`.",
+        "where": "Qué documentos, entre los de la carpeta que el plugin puede leer. Una página de un documento no es una fila, así que `parent` se rechaza. Con `head`, el que indica va antes que los demás de su grupo. Solo en filas `docs`. Desde la API 1.1.",
+        "by": "Las partes o los campos que dicen qué va junto, hasta 3. Forman un solo grupo, no uno dentro de otro, que se llama como dice el último. Si se omite, los documentos van uno tras otro. Un documento al que le falta uno no está en ningún grupo y va después de las filas, como cualquier otro. Con `head`, un grupo de uno es solo su documento. Solo en filas `docs`. Desde la API 1.1.",
+        "first": "Lo que va primero entre lo que dice `by`. Los demás van por sus nombres. Solo en filas `docs`. Desde la API 1.1.",
+        "names": "Cómo decir lo que dice una parte o un campo, según lo que dice. Si se omite, se muestra tal cual. Solo en filas `docs`. Desde la API 1.1.",
+        "sort": "Cómo van los documentos en su grupo. Solo en filas `docs`. Desde la API 1.1."
       }
     },
     "TreeAdd": {
@@ -767,7 +788,30 @@
       "is": "Parámetros de `tree.show`.",
       "fields": {
         "rows": "Todas las filas. Cada llamada reemplaza por completo las de la anterior.",
-        "tree": "Identificador que tienen estas filas en `trees` del manifiesto."
+        "tree": "Identificador que tienen estas filas en `trees` del manifiesto.",
+        "folder": "Identificador de la carpeta donde van estas filas, solo para un árbol cuya carpeta elige la persona. La persona tiene que hacer que el plugin la muestre, y el plugin tiene que poder leerla. Desde la API 1.1."
+      }
+    },
+    "TreeNoteOf": {
+      "is": "Las pocas palabras a la derecha de cada documento de una fila `docs`.",
+      "fields": {
+        "id": "Identificador de una nota del árbol en el manifiesto.",
+        "from": "La parte o el campo que dice qué va donde la nota dice `{name}`: está cuando la nota lo dice, y solo entonces. Un documento que no dice nada ahí no tiene nota."
+      }
+    },
+    "TreeSort": {
+      "is": "Por qué se ordenan los documentos que cumplen el filtro de una fila.",
+      "values": {
+        "order": "Como los tiene la persona.",
+        "title": "Por sus títulos.",
+        "changed": "Primero el último que cambió.",
+        "made": "Primero el último que se creó."
+      }
+    },
+    "ViewChangedArgs": {
+      "is": "Parámetros de `view.changed`.",
+      "fields": {
+        "near": "Tarea o documento que la persona tiene abierto ahora, con el identificador que usa `links.getCard`. Se omite si no hay nada abierto o el plugin no puede leerlo."
       }
     }
   }
