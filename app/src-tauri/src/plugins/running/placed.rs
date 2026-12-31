@@ -165,10 +165,20 @@ pub fn plugin_placed_forget(app: tauri::AppHandle, id: String, place: String) ->
     taken_away(&private, &id, &place).map_err(|_| Refusal::of("unwritable"))?;
     wake(&app, Wake::Look);
     live::moved(&app, PLACES, Some(&id));
-    // What was said of the passwords in it goes with it.
-    passed::let_go(&private, &id, &passed::source_of(&place), None)
-        .map_err(|_| Refusal::of("unwritable"))?;
-    places_changed(&app, &id)
+    unsaid_and_stopped(&private, &id, &place, || places_changed(&app, &id))
+}
+
+// The folder is already taken back: what runs in it stops even when what was said of its passwords cannot be forgotten.
+fn unsaid_and_stopped(
+    private: &Path,
+    id: &str,
+    place: &str,
+    stop: impl FnOnce() -> Answer<()>,
+) -> Answer<()> {
+    let unsaid = passed::let_go(private, id, &passed::source_of(place), None)
+        .map_err(|_| Refusal::of("unwritable"));
+    let stopped = stop();
+    unsaid.and(stopped)
 }
 
 /// The page that asked is gone, and with it what was for one time alone.
@@ -186,3 +196,7 @@ pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
     passed::forget(private, id)?;
     placed::forget(private, id)
 }
+
+#[cfg(test)]
+#[path = "placed_test.rs"]
+mod tests;
