@@ -1,16 +1,12 @@
-//! Going to the version of Agents made of the general calls asks nothing, and gives nothing the person had refused.
-
-#![cfg(all(tisty_flag = "plugin_api_next", feature = "testing"))]
-
 use std::collections::BTreeMap;
 
-use tisty_plugin::family::testing::early;
-use tisty_plugin::install::choose_each;
-use tisty_plugin::package::Package;
-use tisty_plugin::record::{Grant, Installed};
-use tisty_plugin::trust::Provenance;
-use tisty_plugin::update::{Update, update};
-use tisty_plugin::{Admission, admit};
+use crate::family::testing::early;
+use crate::install::choose_each;
+use crate::package::Package;
+use crate::record::{Grant, Installed};
+use crate::trust::Provenance;
+use crate::update::{Update, update};
+use crate::{Admission, admit};
 
 const AGENTS: &str = r#","root":"agents""#;
 
@@ -26,9 +22,9 @@ const WAS: &[(&str, bool, &str)] = &[
 /// Only what it reads its documents with is required: without any other one, only what that one is for is gone.
 const NEEDS: &[(&str, bool, &str)] = &[
     ("docs.read", true, AGENTS),
-    ("mirror.out", false, ""),
+    ("mirror.out", false, AGENTS),
     ("mirror.obeyed", false, ""),
-    ("mirror.in", false, ""),
+    ("mirror.in", false, AGENTS),
     ("files.read", false, ""),
     ("history.read", false, AGENTS),
     ("history.restore", false, AGENTS),
