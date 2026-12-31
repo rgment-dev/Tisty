@@ -87,6 +87,7 @@ impl Room {
                 out: true,
                 back: false,
             },
+            short: Ways::default(),
             asks: Ways::default(),
             short: Ways::default(),
             others: false,
@@ -97,6 +98,7 @@ impl Room {
             born: Default::default(),
             plain: false,
             part: None,
+            shaped: None,
         };
         let home = self.paths.mirrors();
         self.book.keep(&home).unwrap();

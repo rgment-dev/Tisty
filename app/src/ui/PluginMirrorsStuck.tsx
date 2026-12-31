@@ -11,8 +11,13 @@ const WHY = {
   unready: "pluginMirrorsUnready",
 } as const satisfies Record<MirrorsStuck["why"], string>;
 
+interface Props {
+  /** In the page of one plugin, only what stops its own. */
+  readonly of?: string;
+}
+
 /** Said over the plugins, as it may stop the folders of all of them. */
-export default function PluginMirrorsStuck() {
+export default function PluginMirrorsStuck({ of }: Props) {
   const { plugins } = useHosted();
   const [stuck, setStuck] = useState<MirrorsStuck | null>(null);
   useEffect(() => {
@@ -29,11 +34,12 @@ export default function PluginMirrorsStuck() {
     };
   }, []);
   if (!stuck) return null;
+  const some = stuck.why === "unready" ? stuck.plugins.filter((one) => !of || one === of) : null;
+  if (some?.length === 0) return null;
   const named = (id: string) => plugins.find((one) => one.id === id)?.name ?? id;
-  const title =
-    stuck.why === "unready"
-      ? fill("pluginMirrorsStuckOf", stuck.plugins.map(named).join(" · "))
-      : t("pluginMirrorsStuck");
+  const title = some
+    ? fill("pluginMirrorsStuckOf", some.map(named).join(" · "))
+    : t("pluginMirrorsStuck");
   return (
     <div role="status" className="my-4">
       <Note kind="warn" title={title}>

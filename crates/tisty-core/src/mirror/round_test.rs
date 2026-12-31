@@ -35,6 +35,10 @@ struct Room {
 struct Docs<'a>(&'a mut BTreeMap<String, String>);
 
 impl Desk for Docs<'_> {
+    fn named(&self, doc: &str) -> Option<String> {
+        self.0.contains_key(doc).then(|| format!("the {doc}"))
+    }
+
     fn bring(&mut self, doc: &str, was: &str, words: &str) -> Result<(), Why> {
         if crate::agents::claimed(words) {
             return Err(Why::Barred);
@@ -99,7 +103,7 @@ impl Room {
             place: None,
         };
         let roots = BTreeMap::from([("m/out".to_owned(), self.root.clone())]);
-        let_go(&self.home, "dev_here", &all, true, &roots)
+        let_go(&self.home, "dev_here", (&all, true), &roots, &|_| Ok(()))
     }
 
     // Each document goes to the file of its name; `a+b` goes where `a` does.
@@ -119,6 +123,7 @@ impl Room {
                 elsewhere: false,
                 first: self.first,
                 born: Finish::default(),
+                shaped: None,
                 plain: self.plain,
                 others: self.others || self.waits.contains(doc.as_str()),
                 paused: self.paused.contains(doc.as_str()),
@@ -562,6 +567,73 @@ fn two_changes_that_would_have_something_run_once_joined_are_not_joined() {
     );
 }
 
+/// What each copy of a file says, from the first, with what it came from.
+fn copies(home: &Path, at: &Path) -> Vec<(String, linked::Origin)> {
+    let mut all: Vec<_> = linked::kept(home, at).iter().map(|one| one.n).collect();
+    all.sort_unstable();
+    let told = |n| {
+        let copy = linked::read_kept(home, at, n).unwrap();
+        let from = linked::kept_from(home, at, n, &copy);
+        (String::from_utf8(copy).unwrap(), from)
+    };
+    all.into_iter().map(told).collect()
+}
+
+fn of(docs: &[&str]) -> linked::Origin {
+    Some(docs.iter().map(|one| (*one).to_owned()).collect())
+}
+
+#[test]
+fn each_copy_of_a_file_says_which_document_it_came_from() {
+    let mut room = room(BOTH);
+    let at = room.root.join("a.md");
+    let now = |room: &Room| linked::said_from(&room.home, &at);
+    room.doc("a.md", "one\n");
+    room.round();
+    assert_eq!(now(&room), Some(of(&["the a.md"])));
+    room.doc("a.md", "two\n");
+    room.round();
+    room.file("a.md", "three\n");
+    assert_eq!(room.round(), [Act::Bring]);
+    room.doc("a.md", "four\n");
+    room.round();
+    let from = |says: &str| (says.to_owned(), of(&["the a.md"]));
+    assert_eq!(copies(&room.home, &at), [from("one\n"), from("three\n")]);
+
+    room.lets_go().unwrap();
+    assert!(!at.exists());
+    assert_eq!(
+        now(&room),
+        Some(None),
+        "what is there next may be of anybody"
+    );
+}
+
+#[test]
+fn what_was_there_before_tisty_came_from_no_document() {
+    let mut room = room(BOTH);
+    let at = room.root.join("a.md");
+    room.file("a.md", "theirs\n");
+    room.doc("a.md", "mine\n");
+    assert_eq!(room.round(), [Act::Wait(Why::Stranger)]);
+    let yes = Answer {
+        keep: Side::Doc,
+        here: printed(b"mine\n"),
+        there: Some(printed(b"theirs\n")),
+        anew: false,
+    };
+    room.book(|book, root| book.answer(&root.join("a.md"), yes));
+    assert_eq!(room.round(), [Act::Write]);
+    assert_eq!(copies(&room.home, &at), [("theirs\n".to_owned(), of(&[]))]);
+
+    let mut same = self::room(BOTH);
+    let at = same.root.join("a.md");
+    same.file("a.md", "one\n");
+    same.doc("a.md", "one\n");
+    assert_eq!(same.round(), [Act::Note]);
+    assert_eq!(linked::said_from(&same.home, &at), Some(of(&["the a.md"])));
+}
+
 #[test]
 fn a_file_another_program_connects_after_is_left_as_it_is() {
     let mut room = room(BOTH);
@@ -613,6 +685,7 @@ fn a_document_written_meanwhile_is_not_covered_by_what_comes_back() {
         elsewhere: false,
         first: false,
         born: Finish::default(),
+        shaped: None,
         plain: false,
         others: false,
         paused: false,
@@ -724,10 +797,13 @@ fn a_file_the_disk_has_under_two_names_is_put_back_whichever_it_was() {
         before: Vec::new(),
         words: print,
         finish: Finish::default(),
+        shaped: false,
         part: None,
     };
     book.agree(&room.home, row, "two\n").unwrap();
-    let took = take_away(&room.home, &mut book, &room.root, &two, &[&one, &two]);
+    let row = book.row(&two).cloned().unwrap();
+    let now = [one.as_path(), two.as_path()];
+    let took = take_away(&room.home, &mut book, &room.root, &row, &now, &|_| Ok(()));
     assert_eq!(took, Ok(true));
     assert_eq!(room.says("two.txt").unwrap(), "two\n");
     assert_eq!(room.says("one.md").unwrap(), "one\n");
@@ -885,6 +961,7 @@ fn a_pause_said_while_a_round_goes_on_stands_after_it() {
         elsewhere: false,
         first: false,
         born: Finish::default(),
+        shaped: None,
         plain: false,
         others: false,
         paused: false,
@@ -987,6 +1064,7 @@ fn a_folder_that_becomes_a_link_while_it_is_brought_is_not_written_through() {
         elsewhere: false,
         first: false,
         born: Finish::default(),
+        shaped: None,
         plain: false,
         others: false,
         paused: false,
@@ -1054,6 +1132,7 @@ fn two_with(room: &mut Room, does: impl FnMut() -> Result<(), Why>) -> Vec<Act> 
             elsewhere: false,
             first: false,
             born: Finish::default(),
+            shaped: None,
             plain: false,
             others: false,
             paused: false,
@@ -1194,6 +1273,7 @@ fn a_file_whose_accents_are_written_another_way_leaves_no_old_one_behind() {
             elsewhere: false,
             first: false,
             born: Finish::default(),
+            shaped: None,
             plain: false,
             others: false,
             paused: false,
@@ -1413,6 +1493,7 @@ fn meddled(room: &mut Room, meddles: impl Fn(&mut Book, &Path)) -> Vec<Act> {
             elsewhere: false,
             first: false,
             born: Finish::default(),
+            shaped: None,
             plain: false,
             others: false,
             paused: false,
@@ -1494,11 +1575,11 @@ fn a_disk_that_goes_away_while_files_are_let_go_keeps_those_left_known() {
         panic!("both files are let go");
     };
     let mut went = BTreeSet::new();
-    let told = first.taken(&room.home, &mut book, &mut went).unwrap();
+    let told = first.taken(&room.home, &mut book, &mut went, ANY).unwrap();
     assert_eq!(told.act, Act::Leave);
     std::fs::rename(&room.root, room.root.with_file_name("away")).unwrap();
     std::fs::create_dir_all(&room.root).unwrap();
-    let told = second.taken(&room.home, &mut book, &mut went).unwrap();
+    let told = second.taken(&room.home, &mut book, &mut went, ANY).unwrap();
     assert_eq!(told.act, Act::Wait(Why::NoPlace));
     assert!(book.row(&second.row.at).is_some() && book.row(&first.row.at).is_none());
 }
@@ -1516,6 +1597,7 @@ fn things<'a>(room: &'a Room, form: &'a Form) -> Vec<Thing<'a>> {
         elsewhere: false,
         first: false,
         born: Finish::default(),
+        shaped: None,
         plain: false,
         others: false,
         paused: false,
