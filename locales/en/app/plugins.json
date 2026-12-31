@@ -268,6 +268,7 @@
   "pluginSheetBy": "Shown by {{name}}",
   "pluginBlocksMany": "{{name}} draws {{other}} blocks of a document at most, so this one stays as it is written.",
   "pluginPlaceCopy": "Copy path",
+  "pluginPlaceHeld": "More than this folder is paused. Resume it from the plugin.",
   "pluginPlaceShow": "Show in folder",
   "pluginSheetPlain": "See it as Markdown",
   "pluginSheetWith": "See it with {{name}}",

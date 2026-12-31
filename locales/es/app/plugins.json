@@ -268,6 +268,7 @@
   "pluginSheetBy": "Lo muestra {{name}}",
   "pluginBlocksMany": "{{name}} dibuja como mucho {{other}} bloques por documento. Este queda como está escrito.",
   "pluginPlaceCopy": "Copiar la ruta",
+  "pluginPlaceHeld": "Está en pausa algo más que esta carpeta. Reanúdalo desde el complemento.",
   "pluginPlaceShow": "Mostrar en la carpeta",
   "pluginSheetPlain": "Ver como Markdown",
   "pluginSheetWith": "Ver con {{name}}",

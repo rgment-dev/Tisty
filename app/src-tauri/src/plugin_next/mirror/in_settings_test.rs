@@ -258,3 +258,19 @@ fn one_that_is_not_there_any_more_is_said_to_be_gone() {
     let none = says_so(&room.session, &record, part(Some("none"), None), true);
     assert_eq!(none.unwrap_err().code, "gone");
 }
+
+#[test]
+fn a_folder_that_lost_all_it_had_is_told_to_the_person_as_empty() {
+    let (mut room, record, doc) = set();
+    let second = room.doc("Diet");
+    let union = of_docs(&room, &[&doc, &second], "{title}.md", (true, false));
+    room.keeps(&record, union);
+    room.rounds(&record);
+    let at = room.folder("notes");
+    for one in ["Trip.md", "Diet.md"] {
+        std::fs::remove_file(at.join(one)).unwrap();
+    }
+    let shown = shows(&room, &record);
+    assert_eq!(shown.said, word(&room, "emptied"));
+    assert_eq!((shown.waits, shown.like, shown.files), (true, 2, 2));
+}

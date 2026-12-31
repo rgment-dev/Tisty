@@ -311,11 +311,11 @@ pub enum MirrorState {
     ChangedOutside,
     /// Both sides changed.
     ChangedBoth,
-    /// The file is not there.
+    /// The file is not there, or its folder lost all it had.
     Missing,
     /// One side was left with no words, and Tisty does not empty the other.
     Blank,
-    /// Another document goes to the same file, and the person has not chosen which.
+    /// Another document goes to the same file, so neither is written.
     Shared,
     /// Its document goes to another file now, or left the mirror, and this one stayed.
     Behind,

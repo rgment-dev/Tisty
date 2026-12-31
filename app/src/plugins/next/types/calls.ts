@@ -516,10 +516,9 @@ export interface TistyMethods
    * worst of its files, why, and what can be done, in the person's language. How a file stands,
    * when it changed and what was left behind are told only where the plugin has mirror.in or
    * files.read. A mirror with nothing to keep is told too, on its own. When two documents go to one
-   * file, neither is written until the person chooses, with reviews.open, and their choice is kept
-   * on that computer. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
-   * (critical) or `mirror.runnable` (critical). Part of it needs `docs.read` (minimal) and
-   * `files.read` (risky) too. Since 1.1.
+   * file, neither is written. Permission `mirror.in` (risky) or `mirror.out` (critical) or
+   * `mirror.obeyed` (critical) or `mirror.runnable` (critical). Part of it needs `docs.read`
+   * (minimal) and `files.read` (risky) too. Since 1.1.
    */
   "mirror.list": { args: MirrorListArgs; value: ListOfMirrorCard };
   /**
@@ -873,10 +872,10 @@ export interface TistyMethods
   "card.copyPath": { args: CardCopyPathArgs; value: null };
   /**
    * Opens Tisty's own menu of one place: of the document, to pause or resume it, or of the plugin,
-   * to copy its path or show it in its folder. It opens once for a click or a key in the card,
-   * within a second, and never out of the card. Tisty draws it, names the place and does what the
-   * person chooses. It answers the same whatever they choose, or if there is nothing to choose
-   * there. Permission `ui.cards` (minimal). Since 1.0.
+   * to copy its path, show it in its folder or pause what its mirrors take there. It opens once for
+   * a click or a key in the card, within a second, and never out of the card. Tisty draws it, names
+   * the place and does what the person chooses. It answers the same whatever they choose, or if
+   * there is nothing to choose there. Permission `ui.cards` (minimal). Since 1.0.
    */
   "card.openMenu": { args: CardOpenMenuArgs; value: null };
   /**

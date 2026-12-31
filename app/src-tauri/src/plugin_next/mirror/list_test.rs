@@ -430,7 +430,7 @@ fn each_way_it_may_stand_has_its_words_in_every_language() {
         .chain([Act::Rest, Act::Write]);
     let keys: BTreeSet<&str> = acts
         .map(|act| stands(act).1)
-        .chain(["goes", "nothing"])
+        .chain(["goes", "nothing", "emptied"])
         .collect();
     for lang in ["en", "es", "fr"] {
         for key in &keys {
@@ -459,6 +459,30 @@ fn the_file_a_deleted_document_left_is_told_and_so_is_its_mirror() {
     assert!(cards[0].of.is_none());
     let file = json!({ "place": "notes", "file": "Trip.md" });
     assert_eq!(json!(cards[0].ends[0].to), file);
+}
+
+#[test]
+fn a_folder_that_lost_all_it_had_is_not_told_as_one_that_is_away() {
+    let mut room = Room::new();
+    let record = holding(EVERY);
+    let docs = [room.doc("Trip"), room.doc("Diet")];
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out", "in"]);
+    let union = of_docs(&room, &[&docs[0], &docs[1]], "{title}.md", (true, false));
+    room.keeps(&record, union);
+    room.rounds(&record);
+    for one in ["Trip.md", "Diet.md"] {
+        std::fs::remove_file(at.join(one)).unwrap();
+    }
+    let said = |key| says(Looked::of(&room.session).lang, key);
+    let cards = told(&room, &record);
+    assert_eq!(stood(&cards), [MirrorState::Missing; 2]);
+    assert!(cards.iter().all(|one| one.said == said("emptied")));
+
+    std::fs::remove_dir(&at).unwrap();
+    let cards = told(&room, &record);
+    assert_eq!(stood(&cards), [MirrorState::NoPlace; 2]);
+    assert!(cards.iter().all(|one| one.said == said("noPlace")));
 }
 
 #[test]
