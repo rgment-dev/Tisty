@@ -15,14 +15,17 @@ const JUDGED: [(&str, &str); 17] = [
         "plugin_data_clear",
         include_str!("../answers/plugins_kept.rs"),
     ),
-    ("plugin_grant", include_str!("../answers/plugins.rs")),
+    (
+        "plugin_grant",
+        include_str!("../plugins/running/granting.rs"),
+    ),
     (
         "plugin_look_own",
         include_str!("../plugins/running/looking.rs"),
     ),
     (
         "plugin_linked_withdraw",
-        include_str!("../answers/plugins.rs"),
+        include_str!("../plugins/running/granting.rs"),
     ),
     (
         "plugin_turn_on",

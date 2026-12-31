@@ -3,6 +3,7 @@ pub(crate) mod accounts;
 pub(crate) mod approved;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod aside;
+pub(crate) mod asked;
 pub(crate) mod community;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod drawers;

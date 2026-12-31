@@ -113,3 +113,7 @@ pub(crate) fn offered(grant: &Grant, record: &Installed, locales: &Locales) -> A
         ..granted(grant, record)
     }
 }
+
+#[cfg(test)]
+#[path = "asked_test.rs"]
+mod tests;
