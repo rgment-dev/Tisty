@@ -384,6 +384,7 @@ fn a_yes_that_opens_the_folders_of_one_mirror_says_so_though_another_asks_each_t
         file: false,
         whys: whys.to_vec(),
         after,
+        becomes: None,
         act: Act::Write,
         files: Vec::new(),
     };

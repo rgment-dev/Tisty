@@ -54,6 +54,8 @@ export interface YesShown {
   readonly looked: ReviewLeaves["looked"];
   readonly veiled: boolean;
   readonly new: boolean;
+  /** Where the document will be, when the file has none yet. */
+  readonly becomes: { readonly folder: string | null } | null;
   /** The file says so already. */
   readonly same: boolean;
   readonly yes: Kept;

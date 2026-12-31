@@ -259,6 +259,9 @@ impl<'a> Table<'a> {
 
     /// Asked now, or the choice would be of something the round never does.
     pub(super) fn takes_in(&self, one: &Thing<'_>, brings: Option<&str>) -> Result<(), Why> {
+        if one.comes.is_some_and(|one| one.new) {
+            return self.takes_new(one, brings);
+        }
         let kept = one.doc.parse::<DocId>().ok();
         let kept = kept.and_then(|id| self.looked.state.docs.get(&id));
         let (kept, will) = kept.zip(brings).ok_or(Why::Unfit)?;
@@ -417,15 +420,21 @@ pub fn clash_shown(
     bared: bool,
 ) -> Answer<Shown> {
     only(&window, "main")?;
-    on_table(&session, Looked::wanted, |table| {
-        match table.asks(&review) {
-            true => table
-                .yes_shown(&review, bared)
-                .map(|one| Shown::Yes(Box::new(one))),
-            false => table
-                .shown(&review, bared)
-                .map(|one| Shown::Clash(Box::new(one))),
-        }
+    shown(&session, Looked::wanted, (&review, bared))
+}
+
+pub(crate) fn shown(
+    session: &Mutex<Session>,
+    wanted: impl FnOnce(&Looked) -> Vec<Installed>,
+    (review, bared): (&str, bool),
+) -> Answer<Shown> {
+    on_table(session, wanted, |table| match table.asks(review) {
+        true => table
+            .yes_shown(review, bared)
+            .map(|one| Shown::Yes(Box::new(one))),
+        false => table
+            .shown(review, bared)
+            .map(|one| Shown::Clash(Box::new(one))),
     })
 }
 

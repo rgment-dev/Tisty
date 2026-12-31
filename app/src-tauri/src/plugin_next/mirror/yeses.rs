@@ -18,6 +18,7 @@ use super::clashes::{
 };
 use super::here;
 use super::list::Looked;
+use super::unborn::Becomes;
 use crate::plugin_next::reviews::deciding::{Looked as Compared, lines_seen, looked as compared};
 use crate::plugins::running::capture::only;
 use crate::{Answer, Refusal, Session};
@@ -62,6 +63,8 @@ pub struct YesShown {
     veiled: bool,
     /// There is no file yet.
     new: bool,
+    /// Where its document will be, when there is none yet.
+    becomes: Option<Becomes>,
     /// The file says so already.
     same: bool,
     yes: Kept,
@@ -78,6 +81,7 @@ struct Group<'a> {
     whys: Vec<&'static str>,
     /// Of any of its files: the yes opens every folder of that mirror for the document.
     after: bool,
+    becomes: Option<Becomes>,
     act: Act,
     files: Vec<(usize, &'a Foreseen, String)>,
 }
@@ -120,6 +124,7 @@ impl Group<'_> {
             self.waits.was.as_deref().map(sha256),
             sha256(&self.waits.will),
             held(self.act).is_some(),
+            self.becomes,
         ]);
         sha256(said.to_string().as_bytes())
     }
@@ -256,6 +261,7 @@ impl Table<'_> {
                 && ONCE.iter().any(|one| whys.contains(one))
                 && !whys.contains(&"asks"),
             whys,
+            becomes: self.becomes(one, &waits.will),
             waits,
             act,
             files: vec![(nth, seen, name(one.from, seen))],
@@ -290,7 +296,10 @@ impl Table<'_> {
         Ok(YesShown {
             review: review.to_owned(),
             by: self.by(*first),
-            title: self.title(&seen.doc),
+            title: match &group.becomes {
+                Some(new) => new.title.clone(),
+                None => self.title(&seen.doc),
+            },
             asks: asks_of(waits.keep),
             files: group.files.iter().map(named).collect(),
             whys: group.whys.clone(),
@@ -300,6 +309,7 @@ impl Table<'_> {
             veiled: looked.veiled() || covered,
             looked,
             new: waits.was.is_none(),
+            becomes: group.becomes.clone(),
             same: waits.was.as_ref() == Some(&waits.will),
             yes: Kept {
                 may: held(group.act).is_none(),
@@ -370,7 +380,7 @@ pub fn waiting_let(
 }
 
 /// Written down alone: the next round looks at all of it again and does it.
-fn settled(
+pub(crate) fn settled(
     session: &Mutex<Session>,
     wanted: impl FnOnce(&Looked) -> Vec<Installed>,
     (review, print): (&str, &str),

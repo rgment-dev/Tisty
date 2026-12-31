@@ -35,6 +35,7 @@ pub mod pausing;
 mod running;
 pub mod setting;
 pub mod shape;
+pub mod unborn;
 pub mod undoing;
 pub mod yeses;
 

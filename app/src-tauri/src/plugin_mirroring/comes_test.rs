@@ -1009,3 +1009,6 @@ fn a_file_with_a_secret_or_for_another_folder_waits_as_it_is() {
     );
     assert_eq!((shore.docs().len(), shore.outside()), (0, before));
 }
+
+#[path = "unborn_test.rs"]
+mod unborn;

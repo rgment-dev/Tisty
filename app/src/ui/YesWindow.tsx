@@ -24,6 +24,14 @@ const WHY: Record<YesShown["whys"][number], Word> = {
   asks: "yesWhyAsks",
 };
 
+const asksWord = ({ asks, becomes }: YesShown): Word => {
+  if (asks === "out") return "yesWhyAsks";
+  return becomes ? "yesWhyAsksNew" : "yesWhyAsksIn";
+};
+
+const landing = (folder: string | null): string =>
+  folder === null ? t("yesNewLoose") : fill("yesNewIn", plainToSee(folder));
+
 const RUNS: Record<YesRun["kind"], Word> = {
   header: "yesRunHeader",
   block: "yesRunBlock",
@@ -52,6 +60,7 @@ export default function YesWindow(props: Props) {
   const whole = useWhole(props.shown);
   const { shown } = whole;
   const out = shown.asks === "out";
+  const { becomes } = shown;
   const by = plainToSee(shown.by);
   const said = trouble ?? whole.unread;
   const foot = (
@@ -82,7 +91,7 @@ export default function YesWindow(props: Props) {
   );
   return (
     <Modal
-      title={t(out ? "yesOutTitle" : "yesInTitle")}
+      title={t(out ? "yesOutTitle" : becomes ? "yesNewTitle" : "yesInTitle")}
       wide="page"
       uncalled
       closable
@@ -99,11 +108,12 @@ export default function YesWindow(props: Props) {
             </li>
           ))}
         </ul>
+        {becomes && <p className="mt-2">{landing(becomes.folder)}</p>}
         {shown.whys
           .filter((why) => why !== "runs")
           .map((why) => (
             <p key={why} className={`mt-2 ${why === "file" ? "text-hue-amber" : "text-soft"}`}>
-              {fill(why === "asks" && !out ? "yesWhyAsksIn" : WHY[why], by)}
+              {fill(why === "asks" ? asksWord(shown) : WHY[why], by)}
             </p>
           ))}
         {!shown.yes.may && shown.yes.why && <p className="mt-2 text-hue-amber">{shown.yes.why}</p>}
@@ -112,7 +122,7 @@ export default function YesWindow(props: Props) {
         <WholeSeen
           whole={whole}
           heads={["pluginWriteNow", "pluginWriteAfter"]}
-          isNew={shown.new}
+          isNew={shown.new || becomes !== null}
           marks={shown.marks}
           veiled="yesVeiled"
           busy={busy}

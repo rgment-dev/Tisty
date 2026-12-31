@@ -13,7 +13,9 @@ use super::born;
 use super::came::{self, Coming, Outside};
 use super::owned::{Of, Owned};
 use super::route::{Astray, asked, laid, literal};
-use super::{Book, Born, Finish, Form, Grant, Part, Row, Shape, Shaped, Taken, Thing, Ways, Why};
+use super::{
+    Book, Born, Finish, Form, Grant, Lands, Part, Row, Shape, Shaped, Taken, Thing, Ways, Why,
+};
 use crate::cache::Cache;
 use crate::event::{DeviceId, Op, Whose};
 use crate::linked::{path_key, printed};
@@ -134,6 +136,16 @@ impl Union {
     /// Whether new files are born in the folder that it keeps both ways.
     pub fn bears(&self) -> bool {
         self.comes && self.ways.out && self.ways.back
+    }
+
+    /// Where the document of a new file goes: the folder kept both ways, or the one the person `chose` here.
+    pub fn lands(&self, chose: Option<Lands>) -> Option<Lands> {
+        match self.bears() {
+            true => Some(Lands {
+                folder: self.of.folder,
+            }),
+            false => chose.filter(|_| self.comes),
+        }
     }
 
     /// Whether it writes files that would be taken for new ones, were it to take them from now on.

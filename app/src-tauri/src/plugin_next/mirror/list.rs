@@ -212,9 +212,16 @@ struct End {
     /// What else holds the piece.
     against: Option<Against>,
     /// What names it to the person, when it waits for them to choose or to say yes.
-    clash: Option<String>,
+    clash: Option<Named>,
     /// What else goes to the same file.
     rivals: Vec<String>,
+}
+
+/// What waits for the person, by what names it to them.
+struct Named {
+    review: String,
+    /// Its file has no document yet.
+    new: bool,
 }
 
 pub type Stands = (MirrorState, &'static str);
@@ -425,7 +432,7 @@ fn gathered(
         Option<&'a Path>,
         Option<&'a Piece>,
     );
-    type Held = (Option<Against>, Option<String>);
+    type Held = (Option<Against>, Option<Named>);
     let mut put = |(from, doc, at, part): What<'_>, told: Stands, short: Ways, held: Held| {
         let Some((by, key, place)) = unsigned(from).filter(|(by, _, _)| by == mine) else {
             return;
@@ -480,8 +487,12 @@ fn gathered(
                 unseen(due.thing().paused, spot, &seen.doc)
             }
         };
-        let asks = clashes::waits(seen) || mirror::waits(seen);
-        let clash = (known && asks).then(|| clashes::name(due.from(), seen));
+        let new = due.is_new();
+        let asks = mirror::waits(seen) || (!new && clashes::waits(seen));
+        let clash = (known && asks).then(|| Named {
+            review: clashes::name(due.from(), seen),
+            new,
+        });
         let against = seen.against.filter(|_| known);
         let (doc, at) = (Some(seen.doc.as_str()), Some(seen.at.as_path()));
         let of = (due.from(), doc, at, seen.part.as_ref());
@@ -582,8 +593,9 @@ impl Teller<'_> {
             _ => None,
         };
         // One at a time: once the person chose in one of its files, the next one is named.
-        let clash = ends.iter().find_map(|one| one.clash.clone());
-        let review = clash.filter(|_| of.is_some());
+        let mut clashes = ends.iter().filter_map(|one| one.clash.as_ref());
+        let clash = clashes.find(|one| one.new || of.is_some());
+        let review = clash.map(|one| one.review.clone());
         let stands = ends.iter().map(|one| one.stands);
         let (state, key) = stands.max_by_key(|(state, _)| weight(*state))?;
         let ends = ends.iter().filter_map(|one| self.end(one)).collect();
