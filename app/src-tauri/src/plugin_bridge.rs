@@ -19,6 +19,7 @@ use crate::plugin_docs::HandAt;
 use crate::plugin_journal::hand_named;
 use crate::plugin_letting;
 use crate::plugins::door::sight::Sight;
+use crate::plugins::door::standing;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::os_folders::Doors;
@@ -53,8 +54,6 @@ pub mod folders;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_hidden.rs"]
 pub mod hidden;
-#[path = "plugin_bridge_lacks.rs"]
-pub(crate) mod lacks;
 #[path = "plugin_bridge_led.rs"]
 mod led;
 #[path = "plugin_bridge_linked.rs"]
@@ -89,6 +88,8 @@ pub(crate) mod words;
 use words::Words;
 pub use words::{class_kept, own_kinds};
 
+pub(crate) use crate::plugins::door::lacks;
+pub use crate::plugins::door::standing::{folders_kept, folders_of, knocked};
 pub use crate::plugins::kept::os_folders::FolderKept;
 pub(crate) use agents::undone;
 pub use asked::{Approval, linked_approved, only_own};
@@ -98,7 +99,6 @@ pub use calls::{MOST_EARLY, MOST_RUNNING};
 #[cfg(any(test, tisty_flag = "plugin_api_next"))]
 pub use calls::{patience, until_free};
 use lacks::Lacks;
-pub use lacks::{folders_kept, folders_of, knocked};
 pub(crate) use led::linked_to;
 #[allow(unused_imports, reason = "Windows brings a press back by an address")]
 pub use notices::pressed as notice_pressed;
@@ -658,7 +658,7 @@ pub async fn plugin_standing(
         let (private, shared) = folders_of(&held(&app.state::<Mutex<Session>>()));
         let doors = Doors::here(&private);
         let said = linked::with_bases_here(|bases| {
-            lacks::standing(&record, method, path.as_deref(), &doors, bases)
+            standing::standing(&record, method, path.as_deref(), &doors, bases)
         })?;
         Ok::<_, Refused>(said.or_else(|| match method {
             Method::LinksGetPreview => files::shared_shut(&private, shared.as_deref()),
@@ -678,7 +678,7 @@ pub async fn plugin_knock(
 ) -> Result<(), Fault> {
     use tauri::Manager;
     let record = approved.record(&id).ok_or(Refused::Stopped)?;
-    let names = linked::with_bases_here(|bases| lacks::named(&record, path.as_deref(), bases))?;
+    let names = linked::with_bases_here(|bases| standing::named(&record, path.as_deref(), bases))?;
     tauri::async_runtime::spawn_blocking(move || {
         let private = held(&app.state::<Mutex<Session>>()).paths.private();
         knocked(&private, &names);
