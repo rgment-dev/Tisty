@@ -660,10 +660,11 @@
     },
     "DraftFor": {
       "since": "1.1.0",
-      "is": "Where a draft goes once it is saved. It takes one of three forms: `of`; `block`; or `kind`, with `title` and `note` if needed.",
+      "is": "Where a draft goes once it is saved. It takes one of four forms: `of`; `block`; `doc`; or `kind`, with `title` and `note` if needed.",
       "fields": {
         "of": "A document or an entry that already exists.",
-        "kind": "For an entry that does not exist yet: the type of document that takes it, or the document itself, as in `docs.addEntry`.",
+        "kind": "For an entry that does not exist yet: the type of document that takes it, as in `docs.addEntry`.",
+        "doc": "For an entry that does not exist yet: the id of the document that takes it, as in `docs.addEntry`. It goes in no other: if that document is gone, the draft waits. Only a document whose entries are notes takes it.",
         "block": "The block this window has open. Only that window is given it.",
         "note": "For an entry that does not exist yet: whether it is a short note and not text, as in `docs.addEntry`.",
         "title": "For an entry that does not exist yet: how to name the document that takes it, if there is none yet, as in `docs.addEntry`."
