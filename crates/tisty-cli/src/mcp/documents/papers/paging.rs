@@ -11,6 +11,7 @@ use tisty_core::{Op, Paths};
 use super::super::super::asked::text;
 use super::super::super::jsonrpc::told;
 use super::super::super::mistaken::no_document_called;
+use super::super::super::placed::{first_staying, refused};
 use super::super::super::{
     Held, Refused, Spot, doc_named, hitch, holder, named_all, named_doc, opened, up_named,
 };
@@ -109,14 +110,10 @@ pub(in crate::mcp) fn page_doc(paths: &Paths, args: &Value) -> Result<Value, Ref
             }
             let places = places::Places::read(&paths.docs(), &state);
             if let Err(ruled) = places.of_doc(&state, up).takes_pages() {
-                return Err(super::super::super::placed::refused(&state, &said, ruled));
+                return Err(refused(&state, &said, ruled));
             }
-            if let Some((kept, ruled)) =
-                super::super::super::placed::first_staying(&state, &places, &many)
-            {
-                return Err(super::super::super::placed::refused(
-                    &state, &kept.file, ruled,
-                ));
+            if let Some((kept, ruled)) = first_staying(&state, &places, &many) {
+                return Err(refused(&state, &kept.file, ruled));
             }
             if state.held_away(up) {
                 return Err(Refused::Tool(format!(
