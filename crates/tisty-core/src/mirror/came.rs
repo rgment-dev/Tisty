@@ -549,6 +549,7 @@ pub(super) fn due(here: &Here<'_>, book: &Book, laid: &mut Laid) {
                 mirror: &mirror,
                 from: signed(&mirror, &target.place),
                 place: &target.place,
+                asks: grant.asks(union).0,
                 alive: &alive,
                 brought: &brought,
             };
@@ -577,6 +578,7 @@ struct Bringing<'a> {
     mirror: &'a str,
     from: String,
     place: &'a str,
+    asks: Ways,
     /// What signs the files of every mirror in each of its places.
     alive: &'a BTreeSet<String>,
     /// The documents that came from some file.
@@ -751,7 +753,7 @@ impl Bringing<'_> {
             form: Form::default(),
             ways,
             short: Ways::default(),
-            asks: self.union.asks,
+            asks: self.asks,
             others: false,
             elsewhere: false,
             first: false,

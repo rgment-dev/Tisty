@@ -152,6 +152,7 @@ impl World {
                 hands: Default::default(),
                 roots: BTreeMap::from([("out".to_owned(), self.out.clone())]),
                 lands: None,
+                asking: None,
             };
             self.book.grant(&set.name(), Some(grant));
         }

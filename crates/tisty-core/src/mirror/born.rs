@@ -85,11 +85,15 @@ pub(super) fn due(here: &Here<'_>, book: &Book, laid: &mut Laid) {
         let Ok(pattern) = Pattern::read(&target.at) else {
             continue;
         };
+        let Some(grant) = book.granted(&mirror, &set.print()) else {
+            continue;
+        };
         let bearing = Bearing {
             here,
             book,
             set: &set,
             union,
+            asks: grant.asks(union).0,
             target,
             pattern,
             folder,
@@ -112,6 +116,7 @@ struct Bearing<'a> {
     book: &'a Book,
     set: &'a Set<'a>,
     union: &'a Union,
+    asks: Ways,
     target: &'a Target,
     pattern: Pattern,
     folder: FolderId,
@@ -383,8 +388,8 @@ impl Bearing<'_> {
             ways: BACK,
             short: Ways::default(),
             asks: Ways {
-                back: self.union.asks.back || one.alike,
-                ..self.union.asks
+                back: self.asks.back || one.alike,
+                ..self.asks
             },
             others: false,
             elsewhere: false,

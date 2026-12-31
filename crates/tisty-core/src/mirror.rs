@@ -1,6 +1,7 @@
 //! A document and a file kept the same, one way or both. Each way stands alone; what cannot be told apart from
 //! someone else's words waits, and nothing here knows whose file it is nor what it is for.
 
+mod asking;
 mod batch;
 mod book;
 mod born;
@@ -20,6 +21,7 @@ mod union;
 mod waiting;
 
 pub use crate::pieces::{Against, Does, Kind, Piece, does, runs_in};
+pub use asking::Asking;
 pub use batch::{Left, Mended, Step, Stopped, land, mended};
 pub(crate) use book::kept_files;
 pub use book::{Book, Grant, Parted, Pause, Row, Spot, Unread};
