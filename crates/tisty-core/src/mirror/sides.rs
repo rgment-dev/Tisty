@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use super::round::{agreed, foresee, looked};
+use super::round::{agreed, as_it_comes, foresee, looked};
 use super::waiting::found_late;
 use super::{Act, Answer, Book, Foreseen, Side, Thing, Why, came};
 use crate::linked::printed;
@@ -36,7 +36,10 @@ pub fn sides(book: &Book, one: &Thing, seen: &Foreseen) -> Option<Sides> {
     if !same(&here, &seen.here) || !same(&there, &seen.there) {
         return None;
     }
-    let brings = one.form.brought(one.words, &there).ok();
+    let brings = one
+        .form
+        .brought(one.words, &as_it_comes(book, one, &there))
+        .ok();
     Some(Sides {
         brings: brings.map(|(words, _)| crate::docs::settled(&words)),
         runs: pieces::does(&one.at, &here) == Some(pieces::Does::Runs),

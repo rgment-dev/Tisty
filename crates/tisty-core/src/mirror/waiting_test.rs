@@ -1,8 +1,9 @@
 use std::path::PathBuf;
 
 use super::*;
+use crate::mirror::keys::tests as keys;
 use crate::mirror::{
-    Answer, Desk, Finish, Form, Kind, Piece, Side, Ways, foresee, round, would, would_all,
+    Answer, Desk, Finish, Form, Kind, Piece, Side, Ways, foresee, round, sides, would, would_all,
 };
 
 const WORDS: &str = "# One\n\nmine\n";
@@ -317,4 +318,23 @@ fn what_only_comes_in_is_shown_as_it_would_and_an_empty_one_takes_a_yes() {
         assert_eq!(would(Side::File), Act::Bring);
         assert!(matches!(would(Side::Doc), Act::Wait(_)), "nothing goes out");
     }
+}
+
+#[test]
+fn a_file_with_a_password_is_shown_as_it_would_come() {
+    let (room, mut book) = room();
+    let says = keys::Brings(Ok(false));
+    let mut one = room.thing(WORDS);
+    one.asks.back = true;
+    one.keys = Some(&says);
+    assert_eq!(room.goes(&mut book, &one).0, Act::Write);
+    let words = "# One\n\ntoken = ghp_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8\n";
+    std::fs::write(room.at(), words).unwrap();
+    let seen = room.seen(&book, &one);
+    let will = waiting(&book, &one, &seen).unwrap().will;
+    let brings = sides(&book, &one, &seen).unwrap().brings.unwrap();
+    assert!(!brings.contains("ghp_"), "{brings}");
+    assert_eq!(will, brings.as_bytes());
+    let (act, came) = room.agrees(&mut book, &one, Side::File);
+    assert_eq!((act, came), (Act::Bring, Some(brings)));
 }

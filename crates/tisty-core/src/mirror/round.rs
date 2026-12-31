@@ -1,5 +1,6 @@
 //! One look at every document and its file, doing what each needs and saying what waits.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -14,7 +15,7 @@ use super::{
 use super::{Comes, Keys, came, parted, shaped};
 use crate::linked::{self, Fault, Origin, escapes, on_disk, path_key, printed, write_over};
 use crate::pieces::{self, Against, Piece, connects_by_name, connects_by_words};
-use crate::veiled::{Seal, unnumbered, veiled};
+use crate::veiled::{Hides, Seal, unnumbered, veiled};
 
 /// One document with the file it goes to.
 #[derive(Debug, Clone)]
@@ -563,11 +564,9 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
     let ways = Ways {
         out: one.ways.out
             && match &base {
-                Some(row) => row.hid == 0,
-                // Its file has another name now, and the one it had is still the only one with those passwords.
-                None => !book
-                    .rows()
-                    .any(|row| row.hid > 0 && row.of(one.from, one.doc)),
+                // With its file gone there is nothing to write over.
+                Some(row) => row.hid == 0 || now.is_none(),
+                None => !one.left_hidden(book),
             },
         ..one.ways
     };
@@ -598,7 +597,9 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
     let does = match judged {
         Act::Rest if unsaid() => Ok((judged, note(here))),
         Act::Rest => Ok((judged, Does::Nothing)),
-        Act::Wait(Why::Stranger) if let Some(does) = covers(home, book, one, &drift) => {
+        Act::Wait(Why::Stranger | Why::Both)
+            if let Some(does) = covers(home, book, one, &drift) =>
+        {
             Ok((Act::Note, does))
         }
         // The first time is the person's to say, even where only the ends of the lines would change.
@@ -1002,7 +1003,8 @@ fn comes(
     if covered(&now) {
         return Err(Why::Covered);
     }
-    if let Some((says, hid)) = let_in(one, &now)? {
+    let hides = one.hides_since(book.row(&one.at));
+    if let Some((says, hid)) = let_in(one, &now, hides)? {
         let (words, _) = (one.form.brought(from, &says)).map_err(|_| Why::Unfit)?;
         return match act {
             _ if words.len() as u64 > crate::docs::BODY_AT_MOST => Err(Why::TooBig),
@@ -1090,10 +1092,14 @@ pub(super) fn only_in((act, does): (Act, Does), now: Vec<u8>, hidden: usize) -> 
 }
 
 /// What a file says with its passwords covered, and how many they are. None when it comes in as it is.
-pub(super) fn let_in(one: &Thing, now: &[u8]) -> Result<Option<(Vec<u8>, usize)>, Why> {
+pub(super) fn let_in(
+    one: &Thing,
+    now: &[u8],
+    hides: Hides,
+) -> Result<Option<(Vec<u8>, usize)>, Why> {
     let text = std::str::from_utf8(now).map_err(|_| Why::Unfit)?;
-    let many = one.keys_in(now)?;
-    let cover = |seal: &Seal| veiled(text, one.hides(), seal).text;
+    let many = one.keys_in(now, hides)?;
+    let cover = |seal: &Seal| veiled(text, hides, seal).text;
     let covered = cover(&any_seal());
     // The number of a mark reads as a password too.
     if crate::agent::secret_in(unnumbered(&covered).as_bytes()).is_some() {
@@ -1102,11 +1108,19 @@ pub(super) fn let_in(one: &Thing, now: &[u8]) -> Result<Option<(Vec<u8>, usize)>
     if many == 0 {
         return Ok(None);
     }
-    match one.lets_in(now) {
+    match one.lets_in(now, hides) {
         Ok(seal) => Ok(seal.hides().then(|| (cover(&seal).into_bytes(), many))),
         // Its document came so from another computer, and there is nothing to bring.
         Err(Why::Keys) if has(one, covered.as_bytes()) => Ok(Some((covered.into_bytes(), many))),
         Err(why) => Err(why),
+    }
+}
+
+/// What a file would bring to its document. One that cannot come in is told as it is.
+pub(super) fn as_it_comes<'a>(book: &Book, one: &Thing, now: &'a [u8]) -> Cow<'a, [u8]> {
+    match let_in(one, now, one.hides_since(book.row(&one.at))) {
+        Ok(Some((says, _))) => Cow::Owned(says),
+        _ => Cow::Borrowed(now),
     }
 }
 

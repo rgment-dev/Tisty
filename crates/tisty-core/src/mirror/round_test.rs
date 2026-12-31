@@ -1191,6 +1191,53 @@ fn a_file_whose_password_came_covered_only_comes_in_until_it_has_none() {
 }
 
 #[test]
+fn a_file_that_came_covered_is_the_persons_to_delete_and_its_document_may_make_it_again() {
+    let mut room = covered_room("one\n");
+    let at = room.root.join("a.md");
+    room.book(|book, _| assert!(!book.keeps(&at, WITH_A_KEY, "")));
+    std::fs::remove_file(&at).unwrap();
+    room.doc("a.md", "mine\n");
+    assert_eq!(room.round(), [Act::Wait(Why::Gone)]);
+    let yes = Answer {
+        keep: Side::Doc,
+        here: printed(b"mine\n"),
+        there: None,
+        anew: false,
+    };
+    room.book(|book, _| book.answer(&at, yes));
+    assert_eq!(room.round(), [Act::Write]);
+    assert_eq!(room.says("a.md").unwrap(), "mine\n");
+
+    let mut room = covered_room("one\n");
+    std::fs::remove_file(room.root.join("a.md")).unwrap();
+    room.docs.clear();
+    room.doc("b.md", "other\n");
+    assert_eq!(room.round(), [Act::Write], "its folder is not lost");
+}
+
+#[test]
+fn what_came_covered_asks_nothing_when_all_that_was_agreed_is_forgotten() {
+    let mut room = covered_room("one\n");
+    room.book(|book, _| book.forget_bases());
+    assert_eq!(room.round(), [Act::Note]);
+    room.doc("a.md", "one\n");
+    assert_eq!(room.round(), [Act::Wait(Why::OnlyBack)]);
+}
+
+#[test]
+fn the_values_a_document_says_go_on_both_ways_in_a_file_of_variables() {
+    let mut room = room(BOTH);
+    room.brings = Some(Brings(Ok(false)));
+    room.doc(".env.example", "PORT=3000\nMODE=dev\n");
+    assert_eq!(room.round(), [Act::Write]);
+    room.file(".env.example", "PORT=4000\nMODE=dev\n");
+    assert_eq!(room.round(), [Act::Bring]);
+    assert_eq!(room.docs[".env.example"], "PORT=4000\nMODE=dev\n");
+    room.doc(".env.example", "PORT=4000\n");
+    assert_eq!(room.round(), [Act::Write]);
+}
+
+#[test]
 fn a_password_written_in_the_document_by_hand_does_not_let_its_file_be_written() {
     let mut room = covered_room("one\n");
     room.doc("a.md", WITH_A_KEY);

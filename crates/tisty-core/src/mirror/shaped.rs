@@ -138,9 +138,10 @@ pub(super) fn meant(book: &Book, one: &Thing, emptied: usize) -> Meant {
         return told(Act::Wait(Why::NoPlace), true);
     }
     // Written over, it would lose a password that its document does not say.
+    let left = (book.row(&one.at)).filter(|row| there.as_ref() == Some(&row.file));
     let stays = match &text {
         Some(text) => one
-            .keys_in(text)
+            .keys_in(text, one.hides_since(left))
             .map_or_else(Some, |many| (many > 0).then_some(Why::Secret)),
         None => there.as_ref().map(|_| Why::TooBig),
     };

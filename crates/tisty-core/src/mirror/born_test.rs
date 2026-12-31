@@ -837,6 +837,8 @@ fn a_file_with_a_password_is_born_covered_and_stays_as_it_is_though_its_document
     world.says(id, &plan().replace("name: Plan", "name: Other"));
     assert_eq!(world.turn(), [Act::Wait(Why::OnlyBack)]);
     assert_eq!(world.files(), files);
+    world.file("ana/Plan.md", "# One\n");
+    assert_eq!(world.turn(), [Act::Write], "its password is there no more");
 }
 
 #[test]

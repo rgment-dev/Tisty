@@ -558,7 +558,7 @@ impl Book {
 
     /// Every file Tisty is known to have left, though what it said is forgotten.
     pub(super) fn files(&self) -> impl Iterator<Item = &Path> {
-        let rows = self.rows.values().filter(|row| !row.came);
+        let rows = self.rows.values().filter(|row| !row.only_in());
         let rows = rows.map(|row| row.at.as_path());
         rows.chain(self.were.values().map(PathBuf::as_path))
     }
@@ -585,7 +585,7 @@ impl Book {
     fn holds(&self, at: &Path, was: &str, now: &str, counts: fn(&Left) -> bool) -> bool {
         let file = path_key(at);
         // One that only came in is the person's, to change as they like.
-        let its = |row: &&Row| !row.came && path_key(&row.at) == file;
+        let its = |row: &&Row| !row.only_in() && path_key(&row.at) == file;
         let mut all = self.rows.values().filter(its);
         self.halfway(at)
             || all.any(|row| {

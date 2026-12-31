@@ -417,10 +417,10 @@ fn brings(
         told => told,
     };
     let words = read(comes.seal)?;
-    let many = one.keys_in(now)?;
+    let many = one.keys_in(now, one.hides())?;
     let (words, hid) = match (many, one.keys.is_some()) {
         (0, _) | (_, false) => (words, many),
-        _ => match one.lets_in(now) {
+        _ => match one.lets_in(now, one.hides()) {
             Ok(seal) if seal.hides() => (words, many),
             Ok(seal) => (read(&seal)?, 0),
             // Its document came so from another computer, and there is nothing to bring.

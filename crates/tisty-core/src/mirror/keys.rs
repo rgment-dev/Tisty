@@ -6,8 +6,8 @@ use std::path::Path;
 use std::rc::Rc;
 
 use super::book::one_name;
-use super::{Piece, Row, Thing, Why};
-use crate::linked::printed;
+use super::{Book, Piece, Row, Thing, Why};
+use crate::linked::{on_disk, printed};
 use crate::veiled::{Hides, Seal, says_more, text_of, veiled};
 
 /// What would be written outside, and where.
@@ -31,6 +31,8 @@ pub struct Arriving<'a> {
     /// What the document says now.
     pub had: &'a str,
     pub words: &'a [u8],
+    /// Which of its values are judged.
+    pub hides: Hides,
 }
 
 impl Arriving<'_> {
@@ -93,12 +95,31 @@ impl Thing<'_> {
         Hides::of(&self.at.file_name().unwrap_or_default().to_string_lossy())
     }
 
+    /// The same of one that goes both ways and says in its document what it holds: only what reads as a password.
+    pub(super) fn hides_since(&self, row: Option<&Row>) -> Hides {
+        match row.is_some_and(|row| !row.only_in() && row.doc == self.doc) {
+            true => Hides::Known,
+            false => self.hides(),
+        }
+    }
+
+    /// Whether a file its document had under another name still has passwords that only came in covered.
+    pub(super) fn left_hidden(&self, book: &Book) -> bool {
+        let hides = |row: &Row| match on_disk(&row.at) {
+            Ok(None) => false,
+            Ok(Some(now)) => self.keys_in(&now, Hides::of(&row.at.to_string_lossy())) != Ok(0),
+            Err(_) => true,
+        };
+        book.rows()
+            .any(|row| row.hid > 0 && row.of(self.from, self.doc) && hides(row))
+    }
+
     /// How many passwords a file says. One that a mark would not cover whole does not come in.
-    pub(super) fn keys_in(&self, words: &[u8]) -> Result<usize, Why> {
+    pub(super) fn keys_in(&self, words: &[u8], hides: Hides) -> Result<usize, Why> {
         let Some(text) = text_of(words) else {
             return Ok(0);
         };
-        let covered = veiled(&text, self.hides(), &any_seal());
+        let covered = veiled(&text, hides, &any_seal());
         match covered.found.len() {
             0 => Ok(0),
             many => match says_more(words, Some(&covered.text), &|| false) {
@@ -109,11 +130,11 @@ impl Thing<'_> {
     }
 
     /// The same as `Keys::let_in`, or that they do not come where nobody can tell.
-    pub(super) fn lets_in(&self, words: &[u8]) -> Result<Seal, Why> {
-        self.lets_into(self.words, words)
+    pub(super) fn lets_in(&self, words: &[u8], hides: Hides) -> Result<Seal, Why> {
+        self.lets_into(self.words, words, hides)
     }
 
-    fn lets_into(&self, had: &str, words: &[u8]) -> Result<Seal, Why> {
+    fn lets_into(&self, had: &str, words: &[u8], hides: Hides) -> Result<Seal, Why> {
         self.keys.ok_or(Why::Secret)?.let_in(&Arriving {
             from: self.from,
             doc: self.doc,
@@ -121,6 +142,7 @@ impl Thing<'_> {
             at: &self.at,
             had,
             words,
+            hides,
         })
     }
 
@@ -142,9 +164,16 @@ impl Thing<'_> {
         let Some(now) = now.filter(|_| row.is_some_and(|row| row.hid > 0)) else {
             return 0;
         };
-        match self.keys_in(now) {
+        let hides = self.hides();
+        match self.keys_in(now, hides) {
             Ok(0) => 0,
-            Ok(_) if self.lets_into("", now).is_ok_and(|seal| !seal.hides()) => 0,
+            Ok(_)
+                if self
+                    .lets_into("", now, hides)
+                    .is_ok_and(|seal| !seal.hides()) =>
+            {
+                0
+            }
             Ok(many) => many,
             Err(_) => 1,
         }

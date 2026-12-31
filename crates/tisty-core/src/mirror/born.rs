@@ -496,7 +496,7 @@ pub(super) fn brings(
     if covered(now) {
         return Err(Why::Covered);
     }
-    let (says, hid) = let_in(one, now)?.unwrap_or_else(|| (now.to_vec(), 0));
+    let (says, hid) = let_in(one, now, one.hides())?.unwrap_or_else(|| (now.to_vec(), 0));
     let (words, finish) = read(one.form, one.words, &says)?;
     Ok((words, finish, hid))
 }

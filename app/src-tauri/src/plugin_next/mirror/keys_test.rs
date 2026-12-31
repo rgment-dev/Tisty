@@ -175,6 +175,10 @@ fn a_file_edited_outside_comes_back_with_the_password_that_was_let_out_in_it() {
     bed.types(&format!("{edited}mine\n"));
     assert_eq!(bed.rounds(), [Act::Write], "and it still goes out");
     assert_eq!(bed.read("0.md").unwrap(), format!("{edited}mine\n"));
+
+    bed.outside(&format!("{}\n{OTHER}\n", with(KEY)));
+    assert_eq!(bed.rounds(), [STAYS], "another one takes none from it");
+    assert_eq!(bed.doc(), format!("{edited}mine\n"));
 }
 
 #[test]
