@@ -7,7 +7,7 @@ use tisty_core::{Paths, State, Task};
 use tisty_markdown::named::{Named, spots};
 use tisty_markdown::refs::{DOC, TASK, doc_aimed, labelled, link_spots};
 
-use super::referencing::Known;
+use super::super::referencing::Known;
 use tisty_core::api::documents::docs;
 use tisty_core::api::syncing::agents;
 use tisty_core::api::tasks::task_docs;
@@ -39,13 +39,13 @@ struct Mention {
     after: String,
 }
 
-pub(super) struct Before {
+pub(in crate::mcp) struct Before {
     holder: Option<Node>,
     named: BTreeSet<Node>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct Back {
+pub(in crate::mcp) struct Back {
     task: TaskId,
     task_title: String,
     doc: String,
@@ -54,7 +54,12 @@ pub(super) struct Back {
     from_task: bool,
 }
 
-pub(super) fn before(paths: &Paths, tool: &str, sent: &Value, field: &str) -> Option<Before> {
+pub(in crate::mcp) fn before(
+    paths: &Paths,
+    tool: &str,
+    sent: &Value,
+    field: &str,
+) -> Option<Before> {
     if !aims(sent, field) {
         return None;
     }
@@ -67,7 +72,12 @@ pub(super) fn before(paths: &Paths, tool: &str, sent: &Value, field: &str) -> Op
     Some(Before { holder, named })
 }
 
-pub(super) fn after(paths: &Paths, tool: &str, answer: &Value, before: Before) -> Vec<Back> {
+pub(in crate::mcp) fn after(
+    paths: &Paths,
+    tool: &str,
+    answer: &Value,
+    before: Before,
+) -> Vec<Back> {
     let Some(seen) = Seen::of(paths) else {
         return Vec::new();
     };
@@ -114,7 +124,7 @@ struct Seen<'a> {
 
 impl<'a> Seen<'a> {
     fn of(paths: &'a Paths) -> Option<Self> {
-        let state = super::referencing::seen(paths)?;
+        let state = super::super::referencing::seen(paths)?;
         let known = Known::of(&state);
         Some(Self {
             paths,
@@ -549,7 +559,7 @@ fn said(group: &[&Back]) -> String {
     }
 }
 
-pub(super) fn sentence(backs: &[Back]) -> Option<String> {
+pub(in crate::mcp) fn sentence(backs: &[Back]) -> Option<String> {
     let groups = grouped(backs);
     if groups.is_empty() {
         return None;
@@ -569,7 +579,7 @@ pub(super) fn sentence(backs: &[Back]) -> Option<String> {
     ))
 }
 
-pub(super) fn listed(backs: &[Back]) -> Value {
+pub(in crate::mcp) fn listed(backs: &[Back]) -> Value {
     let all: Vec<Value> = grouped(backs)
         .iter()
         .take(LISTED)

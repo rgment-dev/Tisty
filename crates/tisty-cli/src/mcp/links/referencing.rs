@@ -7,9 +7,9 @@ use tisty_core::{Paths, State};
 use tisty_markdown::named::{Named, spots};
 use tisty_markdown::refs::{DOC, TASK, addressed, aimed_at, labelled, link_spots, pictures};
 
-use super::both_ways::Back;
-use super::catalogue::Effect;
-use super::jsonrpc::{with_ask, with_said};
+use super::super::both_ways::Back;
+use super::super::catalogue::Effect;
+use super::super::jsonrpc::{with_ask, with_said};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::tasks::task_docs;
@@ -22,7 +22,7 @@ const SAID_SHOWN: usize = 3;
 const NESTED: [&str; 2] = ["tasks", "parts"];
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) struct Target {
+pub(in crate::mcp) struct Target {
     task: bool,
     title: String,
     id: String,
@@ -51,14 +51,14 @@ impl Target {
 }
 
 #[derive(Default)]
-pub(super) struct Known {
+pub(in crate::mcp) struct Known {
     ids: BTreeMap<String, Target>,
     titles: BTreeMap<String, Vec<Target>>,
     loosely: BTreeMap<String, Vec<Target>>,
 }
 
 impl Known {
-    pub(super) fn of(state: &State) -> Self {
+    pub(in crate::mcp) fn of(state: &State) -> Self {
         let tasks = state
             .tasks
             .values()
@@ -96,7 +96,7 @@ impl Known {
         self.ids.insert(target.id.clone(), target);
     }
 
-    pub(super) fn surely(&self, said: &str) -> Option<(bool, &str)> {
+    pub(in crate::mcp) fn surely(&self, said: &str) -> Option<(bool, &str)> {
         match titled(self, said) {
             Found::Sure(one) => Some((one.task, one.id.as_str())),
             _ => None,
@@ -126,7 +126,7 @@ fn loose(words: &str) -> String {
 }
 
 #[derive(Debug, Default, PartialEq)]
-pub(super) struct Heard {
+pub(in crate::mcp) struct Heard {
     linked: Vec<(String, Target)>,
     maybe: Vec<(String, Vec<Target>)>,
     unshown: Vec<String>,
@@ -139,7 +139,7 @@ enum Found<'a> {
     Nothing,
 }
 
-pub(super) fn linked(
+pub(in crate::mcp) fn linked(
     text: &str,
     known: &Known,
     own: Option<&str>,
@@ -321,12 +321,12 @@ fn alone(text: &str, at: &Range<usize>) -> bool {
 }
 
 impl Heard {
-    pub(super) fn owing(mut self, backs: Vec<Back>) -> Self {
+    pub(in crate::mcp) fn owing(mut self, backs: Vec<Back>) -> Self {
         self.backs = backs;
         self
     }
 
-    pub(super) fn told(self, mut answer: Value) -> Value {
+    pub(in crate::mcp) fn told(self, mut answer: Value) -> Value {
         if let Some(references) = self.references() {
             with_said(&mut answer, "references", references);
         }
@@ -404,9 +404,9 @@ impl Heard {
                 .collect();
             shown["maybe"] = json!(maybe);
         }
-        if let Some(said) = super::both_ways::sentence(&self.backs) {
+        if let Some(said) = super::super::both_ways::sentence(&self.backs) {
             sentences.push(said);
-            shown["link_back"] = super::both_ways::listed(&self.backs);
+            shown["link_back"] = super::super::both_ways::listed(&self.backs);
         }
         shown["said"] = json!(sentences.join(" "));
         Some(shown)
@@ -421,7 +421,7 @@ impl Heard {
     }
 }
 
-pub(super) fn pictures_asked(unshown: &[String], fix: &str) -> Value {
+pub(in crate::mcp) fn pictures_asked(unshown: &[String], fix: &str) -> Value {
     let named: Vec<String> = unshown
         .iter()
         .take(SAID_SHOWN)
@@ -449,7 +449,7 @@ fn more(all: usize, shown: usize) -> String {
     }
 }
 
-pub(super) fn link_all(paths: &Paths, tool: &str, args: &mut Value, field: &str) -> Heard {
+pub(in crate::mcp) fn link_all(paths: &Paths, tool: &str, args: &mut Value, field: &str) -> Heard {
     let mut heard = Heard::default();
     if !names_anything(args, field) {
         return heard;
@@ -493,7 +493,7 @@ const JOURNAL: [&str; 2] = ["task_note", "task_resolve"];
 // Links lengthen the words, and a note or a state the agent sized to fit must not be refused for them.
 fn room_for(tool: &str) -> Option<usize> {
     match tool {
-        _ if JOURNAL.contains(&tool) => Some(super::task_notes::NOTE_AT_MOST),
+        _ if JOURNAL.contains(&tool) => Some(super::super::task_notes::NOTE_AT_MOST),
         "task_edit_steps" => Some(task_state::STATE_AT_MOST),
         _ => None,
     }
@@ -506,7 +506,7 @@ fn lengthened_past(was: &str, now: &str, most: usize) -> bool {
 
 // A tool that only adds writes no line that was there before, so it has nothing of the person's to keep.
 fn only_adds(tool: &str) -> bool {
-    super::catalogue::EFFECTS
+    super::super::catalogue::EFFECTS
         .iter()
         .any(|(name, effect)| *name == tool && matches!(effect, Effect::Adds | Effect::Sets))
 }
@@ -555,9 +555,9 @@ fn put_back(value: &mut Value, field: &str, link: &mut impl FnMut(&str) -> Strin
 }
 
 // The whole projection catches a stale cache up from the log's tail, and leaves it fresh for the write.
-pub(super) fn seen(paths: &Paths) -> Option<State> {
+pub(in crate::mcp) fn seen(paths: &Paths) -> Option<State> {
     let mut state = tisty_core::cache::project(&paths.store(), paths.cache()).ok()?;
-    super::guards::asking::out_of_sight(paths, &mut state, None);
+    super::super::guards::asking::out_of_sight(paths, &mut state, None);
     state.hung_out_of_sight();
     Some(state)
 }

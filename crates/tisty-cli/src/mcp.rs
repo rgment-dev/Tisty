@@ -24,8 +24,8 @@ use documents::{
     unflagging,
 };
 
-mod both_ways;
-mod referencing;
+mod links;
+use links::{both_ways, referencing};
 
 mod agents_kept;
 mod drafting;
