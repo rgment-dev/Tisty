@@ -5,6 +5,8 @@ use serde_json::{Map, Value};
 use tisty_core::witness::{self, Fact, channel};
 use tisty_plugin::settings::{Chosen, FOLDER, Here, Kind, Setting, secret_fits};
 
+use crate::kept_choice;
+use crate::plugins::kept::own::{gone, unread};
 use crate::{Answer, Refusal};
 
 static WRITING: Mutex<()> = Mutex::new(());
@@ -17,25 +19,9 @@ pub fn file(private: &Path, id: &str) -> PathBuf {
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
     crate::plugins::kept::secrets::forget(private, id)?;
     let _one = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
-    match std::fs::remove_file(file(private, id)) {
-        Err(why) if why.kind() != std::io::ErrorKind::NotFound => Err(why),
-        _ => Ok(()),
-    }
-}
-
-fn chosen(private: &Path, id: &str) -> Chosen {
-    std::fs::read(file(private, id))
-        .map(|bytes| Chosen::read(&bytes))
-        .unwrap_or_default()
-}
-
-fn kept(at: &Path, chosen: &Chosen) -> std::io::Result<()> {
-    if let Some(folder) = at.parent() {
-        std::fs::create_dir_all(folder)?;
-    }
-    let incoming = at.with_extension("json.incoming");
-    std::fs::write(&incoming, chosen.written())?;
-    std::fs::rename(incoming, at)
+    let at = file(private, id);
+    gone(&unread(&at))?;
+    gone(&at)
 }
 
 /// What a setting of one plugin may name now.
@@ -62,7 +48,8 @@ pub fn held_for(
     settings: &[Setting],
     named: &Named,
 ) -> Map<String, Value> {
-    named.told(private, id, |here| chosen(private, id).held(settings, here))
+    let chosen: Chosen = kept_choice::read(&file(private, id)).unwrap_or_default();
+    named.told(private, id, |here| chosen.held(settings, here))
 }
 
 pub fn set(
@@ -73,13 +60,16 @@ pub fn set(
     setting: &str,
     value: Value,
 ) -> Answer<Map<String, Value>> {
-    let _one = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut now = chosen(private, id);
-    if !named.told(private, id, |here| now.set(settings, setting, value, here)) {
-        return Err(Refusal::of("pluginSettingInvalid"));
-    }
-    kept(&file(private, id), &now).map_err(|_| Refusal::of("internal"))?;
-    Ok(named.told(private, id, |here| now.held(settings, here)))
+    named.told(private, id, |here| {
+        let mut held = None;
+        kept_choice::changed(&file(private, id), &WRITING, |now: &mut Chosen| {
+            if now.set(settings, setting, value, here) {
+                held = Some(now.held(settings, here));
+            }
+        })
+        .map_err(|_| Refusal::of("unwritable"))?;
+        held.ok_or_else(|| Refusal::of("pluginSettingInvalid"))
+    })
 }
 
 // Removed while the system asked, there is no one left to let go of it. One that only lost a permission keeps its own.

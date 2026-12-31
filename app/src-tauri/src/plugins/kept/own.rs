@@ -87,7 +87,7 @@ pub fn emptied(private: &Path, id: &str) -> std::io::Result<()> {
     gone(&aside)
 }
 
-fn gone(at: &Path) -> std::io::Result<()> {
+pub(super) fn gone(at: &Path) -> std::io::Result<()> {
     match std::fs::remove_file(at) {
         Err(why) if why.kind() != std::io::ErrorKind::NotFound => Err(why),
         _ => Ok(()),

@@ -254,3 +254,37 @@ fn a_secret_stays_while_its_plugin_is_installed_and_goes_when_it_is_not() {
     assert!(still_there(&paths, "kanban").is_err());
     assert!(crate::plugins::kept::secrets::saved(&private, "kanban").is_empty());
 }
+
+fn labelled(private: &Path, label: &str) -> Answer<Map<String, Value>> {
+    let none = Named::default();
+    set(private, "kanban", &schema(), &none, "label", json!(label))
+}
+
+#[test]
+fn choices_that_cannot_be_read_now_are_not_written_over() {
+    let private = tempfile::tempdir().unwrap();
+    let at = file(private.path(), "kanban");
+    std::fs::create_dir_all(&at).unwrap();
+
+    let said = labelled(private.path(), "mine").unwrap_err();
+    assert_eq!(said.code, "unwritable");
+    assert!(at.is_dir());
+}
+
+#[test]
+fn damaged_choices_wait_beside_the_new_ones_until_the_plugin_goes() {
+    let private = tempfile::tempdir().unwrap();
+    let at = file(private.path(), "kanban");
+    std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+    std::fs::write(&at, br#"{"home":"01HQFOLDER","la"#).unwrap();
+
+    let now = labelled(private.path(), "mine").unwrap();
+    assert_eq!(now["label"], json!("mine"));
+    assert_eq!(
+        std::fs::read(unread(&at)).unwrap(),
+        br#"{"home":"01HQFOLDER","la"#
+    );
+
+    forget(private.path(), "kanban").unwrap();
+    assert!(walk(private.path()).is_empty());
+}

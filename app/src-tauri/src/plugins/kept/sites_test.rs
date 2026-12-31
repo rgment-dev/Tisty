@@ -65,3 +65,18 @@ fn it_is_kept_where_what_leaves_with_tisty_is_swept() {
     let at = file(&paths.private(), "one");
     assert_eq!(at.parent(), Some(paths.plugin_sites().as_path()));
 }
+
+#[test]
+fn a_damaged_list_of_sites_waits_beside_the_new_one_until_the_plugin_goes() {
+    let room = tempfile::tempdir().unwrap();
+    let at = file(room.path(), "one");
+    std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+    std::fs::write(&at, b"[\"a.exam").unwrap();
+
+    keep(room.path(), "one", "b.example").unwrap();
+    assert!(always(room.path(), "one").contains("b.example"));
+    assert_eq!(std::fs::read(unread(&at)).unwrap(), b"[\"a.exam");
+
+    forget(room.path(), "one").unwrap();
+    assert!(!at.exists() && !unread(&at).exists());
+}

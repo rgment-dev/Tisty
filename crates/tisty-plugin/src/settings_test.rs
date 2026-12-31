@@ -159,19 +159,19 @@ fn only_a_value_its_type_takes_is_kept() {
     assert_eq!(held["label"], json!(""));
 }
 
+fn chosen(kept: Value) -> Chosen {
+    serde_json::from_value(kept).unwrap()
+}
+
 #[test]
 fn what_no_longer_fits_reads_as_its_default() {
     let settings = schema();
-    let kept = Chosen::read(br#"{"columns":"seven","days":8,"home":"01HQFOLDER","gone":1}"#);
+    let kept = chosen(json!({ "columns": "seven", "days": 8, "home": "01HQFOLDER", "gone": 1 }));
     let held = kept.held(&settings, &NOTHING);
     assert_eq!(held["columns"], json!("three"));
     assert_eq!(held["days"], json!(7));
     assert_eq!(held["home"], Value::Null);
     assert!(!held.contains_key("gone"));
-    assert_eq!(
-        Chosen::read(b"not json").held(&settings, &NOTHING)["compact"],
-        json!(false)
-    );
 }
 
 #[test]
@@ -181,16 +181,16 @@ fn a_text_that_looks_like_a_mark_is_only_a_text() {
     let marks = "agent: claude/rule/CLAUDE.md kind: diary";
     assert!(chosen.set(&settings, "label", json!(marks), &NOTHING));
     assert!(!chosen.set(&settings, "label", json!("---\nagent: x\n---"), &NOTHING));
-    let written: Value = serde_json::from_slice(&chosen.written()).unwrap();
+    let written = serde_json::to_value(&chosen).unwrap();
     assert_eq!(written, json!({ "label": marks }));
 }
 
 #[test]
 fn setting_one_lets_go_of_what_the_plugin_no_longer_declares() {
     let settings = schema();
-    let mut chosen = Chosen::read(br#"{"gone":true,"compact":true}"#);
+    let mut chosen = chosen(json!({ "gone": true, "compact": true }));
     assert!(chosen.set(&settings, "days", json!(11), &NOTHING));
-    let written: Value = serde_json::from_slice(&chosen.written()).unwrap();
+    let written = serde_json::to_value(&chosen).unwrap();
     assert_eq!(written, json!({ "compact": true, "days": 11 }));
 }
 
@@ -233,7 +233,7 @@ fn a_secret_is_only_told_as_there_being_one_for_its_host() {
         saved: &|setting, host| setting == "token" && host == "api.example.com",
         ..NOTHING
     };
-    let mut chosen = Chosen::read(br#"{"token":"written as a text by an older version"}"#);
+    let mut chosen = chosen(json!({ "token": "written as a text by an older version" }));
     assert_eq!(chosen.held(&settings, &here)["token"], json!(true));
     assert_eq!(chosen.held(&settings, &NOTHING)["token"], json!(false));
     assert!(!chosen.set(&settings, "token", json!("x"), &here));
