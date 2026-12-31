@@ -195,17 +195,18 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         .iter()
         .map(|one| (one.from.to_owned(), one.root.to_owned()))
         .collect();
-    let ways = (things.iter())
-        .map(|one| {
+    let began = (things.iter().zip(&laid.due))
+        .map(|(one, due)| {
             let named = (one.from.to_owned(), one.doc.to_owned(), one.at.clone());
-            (named, one.ways)
+            let (ways, new) = (one.ways, due.is_new());
+            (named, Began { ways, new })
         })
         .collect();
     let mut table = Table {
         ground,
         owners: &owners,
         roots,
-        ways,
+        began,
         last: None,
         born: false,
     };
@@ -370,13 +371,21 @@ fn turn(home: &Path) -> Result<File, TryLockError> {
     Ok(one)
 }
 
+/// How a document was with its file when the round began.
+#[derive(Clone, Copy)]
+struct Began {
+    /// Which ways it could go. One that lost any since waits for the next.
+    ways: Ways,
+    /// There was a file, and no document of it yet.
+    new: bool,
+}
+
 struct Table<'a> {
     ground: &'a Ground<'a>,
     owners: &'a Owners,
     /// Where each place led when the round began.
     roots: BTreeMap<String, PathBuf>,
-    /// Which ways each document could go with its file when the round began. One that lost any since waits for the next.
-    ways: BTreeMap<(String, String, PathBuf), Ways>,
+    began: BTreeMap<(String, String, PathBuf), Began>,
     /// The mirror and place last let go on, and the file: the words that come right after are through it.
     last: Option<(String, PathBuf)>,
     born: bool,
@@ -384,12 +393,15 @@ struct Table<'a> {
 
 impl Table<'_> {
     /// One that is not among them was left behind, and it is only taken away.
-    fn ways(&self, from: &str, doc: &str, at: &Path) -> Ways {
+    fn began(&self, from: &str, doc: &str, at: &Path) -> Began {
         let named = (from.to_owned(), doc.to_owned(), at.to_owned());
-        let known = self.ways.get(&named);
-        known.copied().unwrap_or(Ways {
-            out: true,
-            back: false,
+        let known = self.began.get(&named);
+        known.copied().unwrap_or(Began {
+            ways: Ways {
+                out: true,
+                back: false,
+            },
+            new: false,
         })
     }
 
@@ -398,10 +410,19 @@ impl Table<'_> {
         self.owners.get(&mirror::named(&by, key))
     }
 
-    /// Where a document of that mirror comes to, when it came from its file or is to come.
-    fn comes(&self, from: &str) -> Option<Option<Lands>> {
+    fn only_comes(&self, from: &str) -> bool {
+        self.owner(from).is_some_and(|one| one.union.only_comes())
+    }
+
+    /// Where the document of a file goes when there is none yet. Of a folder kept both ways it is that same folder, and
+    /// only for a file that had no document when the round began: one the person took away meanwhile is not made again.
+    fn lands(&self, from: &str, began: Began) -> Option<Lands> {
         let owner = self.owner(from)?;
-        owner.union.comes.then_some(owner.lands)
+        if owner.union.only_comes() {
+            return owner.lands;
+        }
+        let folder = owner.union.of.folder;
+        (owner.union.bears() && began.new).then_some(Lands { folder })
     }
 
     /// The plugin that keeps this file, once all that let it be laid still holds.
@@ -440,8 +461,8 @@ impl Table<'_> {
 impl Desk for Table<'_> {
     fn stands(&mut self, from: &str, doc: &str, at: &Path) -> Result<(), Why> {
         self.last = None;
-        let ways = self.ways(from, doc, at);
-        let record = self.record(from, at, ways)?;
+        let began = self.began(from, doc, at);
+        let record = self.record(from, at, began.ways)?;
         let (state, private) = {
             let now = held(self.ground.session);
             (now.state.clone(), now.paths.private())
@@ -458,12 +479,14 @@ impl Desk for Table<'_> {
         let kept = (doc.parse::<DocId>().ok()).and_then(|id| state.docs.get(&id));
         let still = |kept: &Kept| {
             let may = |one: &str| reached(&state, &record, kept, one);
-            !state.held_away(kept) && needs(ways).all(may)
+            !state.held_away(kept) && needs(began.ways).all(may)
         };
-        let goes = match (self.comes(from), kept) {
-            (None, kept) => kept.is_some_and(still),
-            (Some(_), Some(kept)) => !state.held_away(kept) && keeps(&state, &record, kept),
-            (Some(lands), None) => lands.is_some_and(|one| found::takes(&state, &record, one)),
+        let goes = match kept {
+            Some(kept) if self.only_comes(from) => {
+                !state.held_away(kept) && keeps(&state, &record, kept)
+            }
+            Some(kept) => still(kept),
+            None => (self.lands(from, began)).is_some_and(|one| found::takes(&state, &record, one)),
         };
         if !goes {
             return Err(Why::Moving);
@@ -480,24 +503,23 @@ impl Desk for Table<'_> {
 
     fn bring(&mut self, doc: &str, was: &str, words: &str) -> Result<(), Why> {
         let (from, at) = self.last.take().ok_or(Why::Failed)?;
-        let record = self.record(&from, &at, self.ways(&from, doc, &at))?;
+        let began = self.began(&from, doc, &at);
+        let record = self.record(&from, &at, began.ways)?;
         let id = doc.parse::<DocId>().map_err(|_| Why::Failed)?;
         let will = docs::settled(words);
         let session = self.ground.session;
-        let comes = self.comes(&from);
-        if let Some(lands) = comes
-            && !held(session).state.docs.contains_key(&id)
-        {
-            let lands = lands.ok_or(Why::Unagreed)?;
+        if !held(session).state.docs.contains_key(&id) {
+            let lands = self.lands(&from, began).ok_or(Why::Moving)?;
             born(session, &record, (id, &from), lands, &will)?;
             self.born = true;
             return Ok(());
         }
         // One that only comes in is tied to nothing by its file, neither at first nor later.
-        if comes.is_some() && ties(was) != ties(&will) {
+        let only_comes = self.only_comes(&from);
+        if only_comes && ties(was) != ties(&will) {
             return Err(Why::Barred);
         }
-        let may: May<'_> = match comes.is_some() {
+        let may: May<'_> = match only_comes {
             true => &keeps,
             false => &|state, record, kept| reached(state, record, kept, "mirror.in"),
         };

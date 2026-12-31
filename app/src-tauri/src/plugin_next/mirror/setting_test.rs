@@ -999,3 +999,64 @@ fn what_a_plugin_keeps_is_shown_by_its_name_and_waits_for_a_yes_to_its_words() {
     let both = holding(EVERY);
     assert_eq!(desk.asks(&both, back).unwrap_err().why, Refused::Invalid);
 }
+
+fn bears(folder: FolderId) -> Value {
+    json!({ "mirrors": [{
+        "mirror": "notes", "from": { "things": [{ "folder": folder.to_string() }] }, "way": "both",
+        "to": [{ "place": "notes", "path": "{title}.md" }], "new": true,
+    }] })
+}
+
+/// One that can be a document and one that waits as it is not named by its title.
+fn with_two_new() -> (Desk, FolderId) {
+    let desk = Desk::new(&["out", "in", "read"]);
+    let work = desk.room.files(None);
+    desk.leaves("Astray.md");
+    desk.leaves("Good.md");
+    let at = desk.room.folder("notes").join("Good.md");
+    let modified = std::fs::metadata(&at).unwrap().modified().unwrap();
+    std::fs::write(&at, "# Good\n").unwrap();
+    let file = std::fs::File::options().write(true).open(at).unwrap();
+    file.set_modified(modified).unwrap();
+    (desk, work)
+}
+
+#[test]
+fn that_new_files_come_to_its_folder_is_shown_and_no_other_folder_is_chosen() {
+    let (desk, work) = with_two_new();
+    let record = holding(WHOLE);
+    let mut asked = bears(work);
+    asked["mirrors"][0]["new"] = json!(false);
+    let shown = desk.shows(&record, asked);
+    assert!(!shown.mirrors[0].new && does(&shown).is_empty());
+
+    let shown = desk.shows(&record, bears(work));
+    let one = &shown.mirrors[0];
+    assert!(one.new && one.lands.is_none());
+    let mut all = does(&shown);
+    all.sort_by_key(|one| *one != ShownDoes::Brings);
+    assert_eq!(all, [ShownDoes::Brings, ShownDoes::Waits]);
+    let told = desk.agrees(&record).unwrap();
+    assert!(desk.stands(&record));
+    let named = |one: &MirrorChange| (json!(one)["to"]["file"].clone(), one.of.is_none(), one.does);
+    let mut all: Vec<_> = told.changes.iter().map(named).collect();
+    all.sort_by_key(|one| one.0.to_string());
+    let waits = (json!("Astray.md"), true, MirrorDoes::Wait);
+    assert_eq!(all, [waits, (json!("Good.md"), true, MirrorDoes::Create)]);
+}
+
+#[test]
+fn to_try_names_no_new_file_to_who_may_not_read_its_folder() {
+    let (desk, work) = with_two_new();
+    let mut asked = bears(work);
+    asked["try"] = true.into();
+    let done = desk
+        .asks(&holding(WHOLE), asked.clone())
+        .unwrap()
+        .done
+        .unwrap();
+    assert_eq!((done.changes.len(), done.more), (0, true), "{done:?}");
+    let reads = holding(&[WHOLE, &["files.read"]].concat());
+    let done = desk.asks(&reads, asked).unwrap().done.unwrap();
+    assert_eq!(done.changes.len(), 2, "{done:?}");
+}

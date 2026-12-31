@@ -82,7 +82,7 @@ impl Sheet {
         let chosen = chosen.chain(std::iter::repeat(None));
         let all = self.all.iter().zip(chosen);
         self.lands = all
-            .map(|((_, union), one)| one.filter(|_| union.comes))
+            .map(|((_, union), one)| one.filter(|_| union.only_comes()))
             .collect();
         self
     }
@@ -115,6 +115,8 @@ pub struct ShownMirror {
     pub more: usize,
     /// What the person had said yes to by the same name.
     pub was: Option<ShownWas>,
+    /// Whether the files that are new in its place become documents of its folder, now and later.
+    pub new: bool,
     /// The folders of Tisty it may bring to, for one that brings what is not a document yet.
     pub lands: Option<ShownLands>,
 }
@@ -342,13 +344,13 @@ fn tried(
         && names.iter().zip(all).all(|(name, (_, union))| {
             let grant = prints.get(name).and_then(|one| before.granted(name, one));
             let chosen = |grant: &Grant| {
-                !union.comes || grant.lands.is_some_and(|one| takes(&then, record, one))
+                !union.only_comes() || grant.lands.is_some_and(|one| takes(&then, record, one))
             };
             grant.is_some_and(|grant| led(union, grant) && chosen(grant))
         });
     let lands: Landing = (names.iter().zip(all))
         .map(|(name, (_, union))| {
-            let was = before.lands_of(name).filter(|_| union.comes);
+            let was = before.lands_of(name).filter(|_| union.only_comes());
             was.filter(|one| takes(&then, record, *one))
         })
         .collect();
@@ -393,7 +395,8 @@ fn tried(
             places: places(&ground, record, union, was.as_ref()),
             some,
             more,
-            lands: (union.comes).then(|| landing(&then, record, *chosen)),
+            new: union.bears(),
+            lands: (union.only_comes()).then(|| landing(&then, record, *chosen)),
             was: was.map(|(was, _)| ShownWas {
                 docs: laid_before.docs_of(&name),
                 gone: gone(looked, record, &was, union),
@@ -759,7 +762,11 @@ pub fn unnamed(
     });
     let held = laid.held.iter().filter_map(|one| {
         let (doc, place) = one.doc.as_ref().zip(one.place.as_deref())?;
-        Some((&one.mirror, Some(doc), place))
+        Some((
+            &one.mirror,
+            Some(doc).filter(|doc| !unborn(looked, doc)),
+            place,
+        ))
     });
     let all: BTreeSet<(Option<&Of>, &str)> = (due.chain(held))
         .filter(|(mirror, _, _)| mine.contains_key(*mirror))
@@ -845,9 +852,10 @@ pub fn changes(
         let known = one.at.as_deref().zip(one.place.as_deref());
         let known = known.zip(one.doc.as_ref());
         if let Some(((at, place), doc)) = known.filter(|_| mine.contains_key(&one.mirror)) {
+            let new = unborn(looked, doc);
             let doc = doc.to_string();
             let spot = (doc.as_str(), at, one.part.as_ref());
-            put(spot, (place, false), Some(MirrorDoes::Wait), false);
+            put(spot, (place, new), Some(MirrorDoes::Wait), new);
         }
     }
     for one in left {
@@ -861,6 +869,12 @@ pub fn changes(
     }
     let more = all.len() > MOST_TOLD;
     (all.into_values().take(MOST_TOLD).collect(), more)
+}
+
+/// Whether there is no document of it yet, as with a new file that waits.
+fn unborn(looked: &Looked, one: &Of) -> bool {
+    one.doc()
+        .is_some_and(|id| !looked.state.docs.contains_key(&id))
 }
 
 fn does(one: &Foreseen) -> Option<MirrorDoes> {
@@ -954,7 +968,7 @@ fn agreed(
         }
         let mut lands = asked.all.iter().zip(&asked.lands);
         let lands = lands.all(|((_, union), one)| {
-            !union.comes || one.is_some_and(|one| takes(&session.state, record, one))
+            !union.only_comes() || one.is_some_and(|one| takes(&session.state, record, one))
         });
         if !lands {
             return Err(Refusal::of("mirrorsChanged"));

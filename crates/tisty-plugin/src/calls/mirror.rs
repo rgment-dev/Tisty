@@ -212,6 +212,9 @@ pub struct MirrorAsked {
     pub to: Maybe<Few<MirrorTo, MOST_TO>>,
     /// Which way it goes.
     pub way: MirrorWay,
+    /// Whether a new file of that place becomes a document of the folder of Tisty it is kept with, which goes both ways from then on. Left out, it does not. Only with way both, one folder of Tisty in from, alone or with fields, and one place in to. A file whose document would not go back to that same file waits, and one whose document the person took away is not brought again.
+    #[serde(default)]
+    pub new: Maybe<bool>,
     /// In which way to ask the person every time. Left out, in none, but for what always waits, as each change of a file that another program runs.
     #[serde(default)]
     pub asks: Maybe<MirrorAsks>,

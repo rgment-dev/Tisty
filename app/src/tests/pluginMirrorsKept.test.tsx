@@ -41,6 +41,7 @@ const keeps = (over: Partial<MirrorKeeps> = {}): MirrorKeeps => ({
     computers: false,
   },
   comes: false,
+  new: false,
   docs: 1,
   places: [{ place: "notes", chosen: { title: "Notes", at: "D:\\work\\out", endings: [] } }],
   ...over,
@@ -53,6 +54,7 @@ const mirror = (over: Partial<KeptMirror> = {}): KeptMirror => ({
   waits: false,
   like: 1,
   files: 1,
+  letGo: 0,
   paused: [],
   parts: [],
   ...over,
@@ -110,6 +112,18 @@ describe("the folders a plugin keeps up to date, in its settings", () => {
     expect(words()).toContain(
       `${fill("pluginMirrorKinds", "note")} · ${t("pluginMirrorMadeHere")}`,
     );
+  });
+
+  it("says that new files come in, and how many do not come back, only when it is so", async () => {
+    const { of } = keeps();
+    const folder = { ...of, titles: [], folder: { title: "Work" } };
+    await shown(mirror({ what: keeps({ of: folder }) }));
+    expect(words()).not.toContain(t("pluginMirrorNew"));
+    expect(words()).not.toContain(perCount("pluginMirrorsLetGo", 0));
+    cleanup();
+    await shown(mirror({ what: keeps({ of: folder, new: true }), letGo: 2 }));
+    screen.getByText(t("pluginMirrorNew"));
+    screen.getByText(perCount("pluginMirrorsLetGo", 2));
   });
 
   it("gives no number of documents while they are not looked for", async () => {

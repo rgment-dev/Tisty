@@ -816,3 +816,171 @@ fn the_folder_is_listened_to_though_it_is_empty() {
         BTreeMap::from([(root.clone(), vec![root.join("deep")])])
     );
 }
+
+// From here on, a folder of Tisty kept both ways, where a new file becomes a document of that same folder.
+
+const WHERE: &str = "{where}/{name}.md";
+
+fn bears(at: &str) -> Shore {
+    let shore = Shore(Room::new(BOTH));
+    let mut union = shore.union();
+    union.to[0].at = at.into();
+    union.comes = true;
+    shore.sets(Some(union));
+    shore.agree();
+    shore
+}
+
+fn said(name: &str) -> String {
+    format!("---\nwhere: ana\nname: {name}\n---\n# {name}\n")
+}
+
+fn quiet(shore: &Shore) {
+    let (docs, before) = (shore.bodies(), shore.outside());
+    for _ in 0..2 {
+        let told = shore.round();
+        assert!(!told.born);
+        let still = |act: &Act| matches!(act, Act::Rest | Act::Wait(_));
+        let acts = acts(told);
+        assert!(acts.iter().all(still), "{acts:?}");
+        assert_eq!(shore.bodies(), docs);
+        assert_eq!(shore.outside(), before);
+    }
+}
+
+#[test]
+fn a_new_file_is_born_once_in_the_folder_of_the_mirror_and_goes_both_ways_from_then_on() {
+    let shore = bears(WHERE);
+    shore.leaves("ana/One.md", said("One"));
+    let before = shore.outside();
+    let told = shore.round();
+    assert!(told.born);
+    assert_eq!(acts(told), [Act::Bring]);
+    assert_eq!(shore.outside(), before);
+    let all = shore.docs();
+    assert_eq!((all.len(), all[0].folder), (1, Some(shore.folder)));
+    quiet(&shore);
+
+    let mine = format!("{}\nMine.\n", said("One"));
+    shore.types(all[0].id, &mine);
+    assert_eq!(shore.acts(), [Act::Write]);
+    assert_eq!(shore.says("ana/One.md").unwrap(), mine);
+    let theirs = format!("{mine}\nTheirs.\n");
+    shore.leaves("ana/One.md", &theirs);
+    assert_eq!(shore.acts(), [Act::Bring]);
+    assert_eq!(shore.bodies(), [theirs]);
+    quiet(&shore);
+}
+
+#[test]
+fn whatever_way_a_file_ends_its_lines_or_itself_it_is_left_as_it_was() {
+    let shore = bears(WHERE);
+    let one = said("One");
+    shore.leaves("ana/One.md", one.trim_end());
+    shore.leaves("ana/Two.md", said("Two").replace('\n', "\r\n"));
+    shore.leaves("ana/Three.md", format!("\u{feff}{}", said("Three")));
+    let before = shore.outside();
+    assert_eq!(shore.acts(), [Act::Bring; 3]);
+    assert_eq!(shore.outside(), before);
+    quiet(&shore);
+    assert_eq!(shore.outside(), before);
+    assert_eq!(shore.docs().len(), 3);
+}
+
+#[test]
+fn a_document_taken_away_in_tisty_does_not_come_back_and_its_file_is_the_persons() {
+    for purged in [false, true] {
+        let shore = bears(WHERE);
+        shore.leaves("ana/One.md", said("One"));
+        shore.round();
+        let id = shore.docs()[0].id;
+        shore.commits(Op::DocTrash { id, with: None });
+        if purged {
+            let thrown = held(&shore.session).state.trash[&id].at;
+            shore.commits(Op::DocPurge { id, thrown });
+        }
+        let before = shore.outside();
+        for _ in 0..2 {
+            assert!(!shore.round().born, "{purged}");
+            assert_eq!((shore.docs().len(), shore.outside()), (0, before.clone()));
+        }
+        shore.leaves("ana/One.md", said("One") + "More.\n");
+        assert!(!shore.round().born, "{purged}");
+        assert!(shore.docs().is_empty());
+        assert_eq!(shore.says("ana/One.md").unwrap(), said("One") + "More.\n");
+    }
+}
+
+#[test]
+fn a_document_taken_away_as_the_round_goes_is_not_made_nor_written() {
+    let shore = bears(WHERE);
+    shore.leaves("ana/One.md", said("One"));
+    shore.round();
+    let id = shore.docs()[0].id;
+    let theirs = said("One") + "Theirs.\n";
+    shore.leaves("ana/One.md", &theirs);
+    let told = shore.round_as(2, || shore.commits(Op::DocTrash { id, with: None }));
+    assert!(!told.born);
+    assert!(shore.docs().is_empty());
+    assert_eq!(shore.says("ana/One.md").unwrap(), theirs);
+}
+
+#[test]
+fn a_document_that_was_there_already_is_judged_by_what_the_plugin_reaches() {
+    let shore = bears("{title}.md");
+    let id = shore.doc("# One\n");
+    assert_eq!(shore.acts(), [Act::Write]);
+    shore.leaves("One.md", "# One\n\nTheirs.\n");
+    assert_eq!(shore.acts(), [Act::Bring]);
+    assert_eq!(shore.body(id), "# One\n\nTheirs.\n");
+    assert_eq!(shore.docs().len(), 1);
+}
+
+#[test]
+fn each_permission_taken_back_stops_its_part_alone() {
+    let shore = bears(WHERE);
+    shore.leaves("ana/One.md", said("One"));
+    shore.round();
+    let id = shore.docs()[0].id;
+    let mine = said("One") + "Mine.\n";
+
+    shore.leaves("ana/Two.md", said("Two"));
+    shore.types(id, &mine);
+    for in_the_place in [false, true] {
+        with_no(&shore, false, in_the_place);
+        assert_eq!(shore.docs().len(), 1, "{in_the_place}");
+    }
+    assert_eq!(shore.says("ana/One.md").unwrap(), mine);
+    assert_eq!(shore.says("ana/Two.md").unwrap(), said("Two"));
+
+    let more = said("One") + "More.\n";
+    shore.types(id, &more);
+    for in_the_place in [false, true] {
+        with_no(&shore, true, in_the_place);
+        assert_eq!(shore.says("ana/One.md").unwrap(), mine, "{in_the_place}");
+    }
+    assert_eq!(shore.docs().len(), 2);
+    assert_eq!(shore.says("ana/Two.md").unwrap(), said("Two"));
+}
+
+#[test]
+fn a_file_with_a_secret_or_for_another_folder_waits_as_it_is() {
+    let shore = bears(WHERE);
+    shore.leaves("ana/One.md", said("Another"));
+    let key = format!("{}token = ghp_{}\n", said("Two"), "a1B2".repeat(9));
+    shore.leaves("ana/Two.md", key);
+    let before = shore.outside();
+    let told = shore.round();
+    assert!(!told.born);
+    let mut all: Vec<Why> = told.held.iter().map(|one| one.why).collect();
+    let stood = told.stood.iter().filter_map(|one| match one.act {
+        Act::Wait(why) => Some(why),
+        _ => None,
+    });
+    all.extend(stood);
+    assert!(
+        all.contains(&Why::Astray) && all.contains(&Why::Secret),
+        "{all:?}"
+    );
+    assert_eq!((shore.docs().len(), shore.outside()), (0, before));
+}

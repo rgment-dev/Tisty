@@ -90,6 +90,20 @@ impl Described for MirrorSet {
                 },
             },
             Example {
+                name: "A folder of Tisty and one outside, where a new file becomes a document",
+                args: json!({ "mirrors": [{ "from": { "things": [{ "folder": ID }] }, "to": [{ "place": "inbox", "path": "{title}.md" }], "way": "both", "new": true }] }),
+                value: MirrorsSet {
+                    answer: Outcome::Done,
+                    mirrors: vec!["shared".to_owned()],
+                    changes: vec![MirrorChange {
+                        of: None,
+                        to: thing(json!({ "place": "inbox", "file": "trip.md" })),
+                        does: MirrorDoes::Create,
+                    }],
+                    more: false,
+                },
+            },
+            Example {
                 name: "A file that comes to Tisty, in the folder the person chooses",
                 args: json!({ "mirrors": [{ "from": { "things": [{ "place": "inbox", "file": "log.md" }] }, "way": "in" }] }),
                 value: MirrorsSet {

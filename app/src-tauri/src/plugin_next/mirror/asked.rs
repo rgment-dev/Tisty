@@ -36,12 +36,19 @@ pub fn union_of(asked: MirrorAsked, names: &Names<'_>) -> Result<Union, Fault> {
         return Err(Refused::Unfit.into());
     }
     let ways = ways(asked.way);
+    let new = asked.new.0 == Some(true);
+    if new && asked.way != MirrorWay::Both {
+        return Err(Fault::invalid("way"));
+    }
     if let Some(to) = outside(&asked.from)? {
         if asked.to.0.is_some() {
             return Err(Fault::invalid("to"));
         }
+        if new {
+            return Err(Fault::invalid("from"));
+        }
         let back = asked.asks.0.is_some_and(|one| one.r#in);
-        return whole(Union {
+        return brought(Union {
             of: Selection::default(),
             own: BTreeSet::new(),
             to,
@@ -56,7 +63,7 @@ pub fn union_of(asked: MirrorAsked, names: &Names<'_>) -> Result<Union, Fault> {
     }
     let (of, own) = from(asked.from, names)?;
     let to = asked.to.0.ok_or_else(|| Fault::invalid("to"))?;
-    whole(Union {
+    let union = Union {
         of,
         own,
         to: to.into_iter().map(target).collect::<Result<_, _>>()?,
@@ -68,17 +75,22 @@ pub fn union_of(asked: MirrorAsked, names: &Names<'_>) -> Result<Union, Fault> {
         elsewhere: asked.elsewhere.0.unwrap_or_default(),
         first: asked.first.0.unwrap_or_default(),
         born: asked.born.0.map(born),
-        comes: false,
+        comes: new,
         shaped,
-    })
-}
-
-fn whole(union: Union) -> Result<Union, Fault> {
+    };
     match union.fits() {
         Ok(()) => Ok(union),
-        Err(Unset::Twice | Unset::At(_)) if union.comes => Err(Fault::invalid("from")),
-        Err(Unset::Everything) if union.comes => Err(Fault::invalid("way")),
         Err(Unset::Twice) => Err(Fault::invalid("to")),
+        Err(why) => Err(unset(&why)),
+    }
+}
+
+/// One that says where the files are, and nothing of what there is in Tisty.
+fn brought(union: Union) -> Result<Union, Fault> {
+    match union.fits() {
+        Ok(()) => Ok(union),
+        Err(Unset::Twice | Unset::At(_)) => Err(Fault::invalid("from")),
+        Err(Unset::Everything) => Err(Fault::invalid("way")),
         Err(why) => Err(unset(&why)),
     }
 }

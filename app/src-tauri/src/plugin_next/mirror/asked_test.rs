@@ -334,3 +334,49 @@ fn what_comes_from_outside_goes_one_way_and_where_the_person_says() {
     without.as_object_mut().unwrap().remove("to");
     invalid(asks(without).unwrap_err(), "to");
 }
+
+#[test]
+fn new_files_are_taken_only_to_one_folder_kept_both_ways_with_one_place() {
+    let folder = Ulid::generate().to_string();
+    let good = json!({
+        "from": { "things": [{ "folder": folder }] }, "way": "both", "new": true,
+        "to": [{ "place": "inbox", "path": "{title}.md" }],
+    });
+    let union = asks(good.clone()).unwrap();
+    assert!(union.bears() && union.of.folder.is_some());
+    let with = |at: &str, value: Value| {
+        let mut one = good.clone();
+        one[at] = value;
+        asks(one)
+    };
+    let every = with("from", json!({ "every": { "folder": folder } })).unwrap();
+    assert!(every.bears());
+    let plain = with("new", json!(false)).unwrap();
+    let mut unsaid = good.clone();
+    unsaid.as_object_mut().unwrap().remove("new");
+    assert_eq!(plain, asks(unsaid).unwrap());
+    assert!(!plain.comes);
+    let to = json!({ "place": "inbox", "path": "{title}.md" });
+    let away = json!({ "place": "away", "path": "{title}.md" });
+    for (at, value, what) in [
+        ("way", json!("out"), "way"),
+        ("way", json!("in"), "way"),
+        ("from", json!({ "things": [{ "doc": DOC }] }), "from"),
+        ("from", json!({ "every": { "kinds": ["note"] } }), "from"),
+        (
+            "from",
+            json!({ "every": { "folder": folder, "tags": ["home"] } }),
+            "from",
+        ),
+        ("to", json!([to, away]), "to"),
+        ("shaped", json!(true), "shaped"),
+    ] {
+        let why = with(at, value.clone()).unwrap_err();
+        assert_eq!(why, Fault::invalid(what), "{at} {value}");
+    }
+    let mut brings = brings(json!([{ "place": "inbox" }]));
+    brings["new"] = json!(true);
+    assert_eq!(asks(brings.clone()).unwrap_err(), Fault::invalid("way"));
+    brings["way"] = json!("both");
+    assert_eq!(asks(brings).unwrap_err(), Fault::invalid("from"));
+}
