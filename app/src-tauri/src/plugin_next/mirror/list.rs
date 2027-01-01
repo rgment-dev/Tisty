@@ -27,7 +27,9 @@ use super::asked::part_of;
 use super::clashes;
 use super::here::{Ground, named};
 use super::setting;
+use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::found::{doc_named, folders_up};
+use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::placed::standing::on_this_computer;
 use crate::plugins::kept::stored as store;
 use crate::plugins::kept::synced::whose;
@@ -217,7 +219,7 @@ fn print_of(card: &MirrorCard) -> String {
 fn sees(state: &State, record: &Installed, folder: FolderId) -> bool {
     let any = ["mirror.out", "mirror.in"];
     any.iter()
-        .any(|one| holds(record, one) && super::folder_seen(state, record, folder, one))
+        .any(|one| holds(record, one) && StandsNow::of(record).still_sees(state, folder, one))
 }
 
 fn inside(state: &State, one: &Thing, of: &Thing) -> bool {
@@ -874,7 +876,8 @@ pub fn thing(state: &State, record: &Installed, doc: &str) -> Option<Thing> {
     }
     let id: DocId = doc.parse().ok()?;
     let kept = state.docs.get(&id)?;
-    super::seen_by(state, record, kept)
+    StandsNow::of(record)
+        .knows_of(state, kept)
         .then(|| serde_json::from_value(json!({ "doc": kept.file })).ok())
         .flatten()
 }

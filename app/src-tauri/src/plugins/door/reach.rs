@@ -237,6 +237,19 @@ impl Place {
         }
     }
 
+    /// The folder itself, which may be one the person put away.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub(super) fn of_folder(
+        state: &State,
+        record: &Installed,
+        folder: FolderId,
+        permission: &str,
+    ) -> Self {
+        let into = Self::into(state, Some(folder), false);
+        let root = into.root.filter(|_| reaches_root(record, permission));
+        Self { root, ..into }
+    }
+
     /// What is in those folders of AGENTS, whichever document it is.
     pub(super) fn in_agents(folders: Vec<String>) -> Self {
         Self {

@@ -4,6 +4,8 @@ pub(crate) mod gone;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod hidden;
 pub(crate) mod lacks;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod mirrors;
 pub(crate) mod pass;
 pub(crate) mod reach;
 pub(crate) mod settings;

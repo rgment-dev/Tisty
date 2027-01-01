@@ -5,22 +5,19 @@ use std::path::{Path, PathBuf};
 
 use tisty_core::State;
 use tisty_core::api::sharing::veiled::{Seal, VeilKey};
+use tisty_core::api::syncing::holes;
 use tisty_core::api::syncing::mirror::{Lands, Outside, Texts, Why};
-use tisty_core::api::syncing::{agents, holes};
 use tisty_core::event::Whose;
 use tisty_core::model::Kept;
-use tisty_plugin::bridge::{Kind, Target, reaches};
 use tisty_plugin::calls::files::PlaceKind;
 use tisty_plugin::media;
-use tisty_plugin::record::Installed;
 
 use super::here::Ground;
-use crate::folder_open;
-use crate::plugins::kept::found::folders_up;
+use crate::plugins::door::mirrors::StandsNow;
+use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::os_folders::Doors;
 use crate::plugins::kept::placed::standing::{Here as Computer, same, shown};
 
-const BACK: &str = "mirror.in";
 /// How many files one folder brings. Past them it is not a folder of notes, and each round looks at every one.
 pub const MOST_FILES: usize = 2_000;
 const MOST_LOOKED: usize = 20_000;
@@ -76,12 +73,12 @@ impl Outside for Found<'_> {
 
     fn takes(&self, whose: &Whose, lands: Lands) -> bool {
         let record = self.ground.record(whose);
-        record.is_some_and(|record| takes(self.state, record, lands))
+        record.is_some_and(|record| StandsNow::of(record).brings_to(self.state, lands))
     }
 
     fn keeps(&self, whose: &Whose, kept: &Kept) -> bool {
         let record = self.ground.record(whose);
-        record.is_some_and(|record| super::keeps(self.state, record, kept))
+        record.is_some_and(|record| StandsNow::of(record).goes_on_with(self.state, kept))
     }
 
     fn bears(&self) -> bool {
@@ -91,24 +88,6 @@ impl Outside for Found<'_> {
     fn seal(&self, about: String) -> Option<Seal> {
         self.key.as_ref().map(|key| key.seal(about))
     }
-}
-
-/// Whether what a mirror of this plugin brings may go to that folder: one that is there, not put away, not of an
-/// assistant, and where the person lets it bring.
-pub fn takes(state: &State, record: &Installed, lands: Lands) -> bool {
-    let open = |at| {
-        state.folders.contains_key(&at)
-            && !agents::holds_folder(state, at)
-            && folder_open(state, at, true).is_ok()
-    };
-    let folders = folders_up(state, lands.folder);
-    let target = Target::Doc {
-        folders: &folders,
-        root: None,
-        held_back: false,
-        kind: Kind::DOC,
-    };
-    lands.folder.is_none_or(open) && reaches(record, BACK, target)
 }
 
 #[derive(Clone, Copy)]

@@ -11,15 +11,16 @@ use tisty_core::State;
 use tisty_core::api::syncing::mirror::{self, Book, KeysSaid, Laid, Place, Ways, Why, unsigned};
 use tisty_core::event::{DeviceId, Whose};
 use tisty_core::model::{FolderId, Kept};
-use tisty_plugin::bridge::{holds, unlocks};
 use tisty_plugin::calls::files::{PlaceKind, PlaceState, PlaceUse};
 use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::placed::{Placed, ends_in};
 use tisty_plugin::record::Installed;
 
+use super::asked;
 use super::found::Found;
 use super::keys::KeysHere;
-use super::{asked, folder_seen, reached_when};
+use crate::plugins::door::mirrors::StandsNow;
+use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::placed::standing::{self, Here as Computer};
 use crate::plugins::kept::stored as store;
 use crate::plugins::kept::synced::whose;
@@ -119,6 +120,10 @@ impl<'a> Ground<'a> {
         one.map(|(_, record)| *record)
     }
 
+    fn judged(&self, by: &Whose) -> Option<StandsNow<'a>> {
+        self.record(by).map(StandsNow::of)
+    }
+
     /// What each mirror has to keep now, and what it cannot even look at.
     pub fn laid(&self, state: &State, computer: &DeviceId, book: &Book) -> Laid {
         let found = Found::of(self, state);
@@ -160,17 +165,14 @@ impl<'a> Ground<'a> {
     }
 
     fn reaches(&self, state: &State, by: &Whose, kept: &Kept, ways: Ways) -> bool {
-        let Some(record) = self.record(by) else {
-            return false;
-        };
-        // What the person put away stays in its mirror, and there it waits.
-        let shut = !unlocks(record) && state.shut(kept.id);
-        asked::needs(ways).all(|one| reached_when(state, record, kept, one, shut))
+        self.judged(by).is_some_and(|judged| {
+            asked::needs(ways).all(|one| judged.still_reaches(state, kept, one))
+        })
     }
 
     fn sees(&self, state: &State, by: &Whose, folder: FolderId, ways: Ways) -> bool {
-        self.record(by).is_some_and(|record| {
-            asked::needs(ways).all(|one| folder_seen(state, record, folder, one))
+        self.judged(by).is_some_and(|judged| {
+            asked::needs(ways).all(|one| judged.still_sees(state, folder, one))
         })
     }
 
@@ -202,8 +204,8 @@ impl<'a> Ground<'a> {
     }
 
     fn place(&self, by: &Whose, place: &str, ways: Ways) -> Result<Place, Why> {
-        let record = self.record(by).ok_or(Why::Off)?;
-        if !asked::needs(ways).all(|one| holds(record, one)) {
+        let judged = self.judged(by).ok_or(Why::Off)?;
+        if !asked::needs(ways).all(|one| judged.holds(one)) {
             return Err(Why::Unagreed);
         }
         let lent = self.lent(by, place)?;
@@ -239,18 +241,18 @@ impl<'a> Ground<'a> {
 
     /// Whether the plugin may know what a file there says, and so anything that depends on it.
     pub fn reads(&self, by: &Whose, place: &str, at: &Path) -> bool {
-        let Some((record, lent)) = self.record(by).zip(self.lent(by, place).ok()) else {
+        let Some((judged, lent)) = self.judged(by).zip(self.lent(by, place).ok()) else {
             return false;
         };
-        let may = |permission, one| holds(record, permission) && lent.uses.contains(&one);
+        let may = |permission, one| judged.holds(permission) && lent.uses.contains(&one);
         brought(lent, at) && (may("mirror.in", PlaceUse::In) || may("files.read", PlaceUse::Read))
     }
 
     /// Whether it may know of the files there that no mirror keeps.
     pub fn reads_all(&self, by: &Whose, place: &str) -> bool {
-        let known = self.record(by).zip(self.lent(by, place).ok());
-        known.is_some_and(|(record, lent)| {
-            holds(record, "files.read") && lent.uses.contains(&PlaceUse::Read)
+        let known = self.judged(by).zip(self.lent(by, place).ok());
+        known.is_some_and(|(judged, lent)| {
+            judged.holds("files.read") && lent.uses.contains(&PlaceUse::Read)
         })
     }
 
@@ -277,16 +279,16 @@ impl<'a> Ground<'a> {
             Some(_) => (OBEYED, PlaceUse::Obeyed),
             None => return Ok(()),
         };
-        let record = self.record(by).ok_or(Why::Off)?;
-        match holds(record, permission) && lent.uses.contains(&takes) {
+        let judged = self.judged(by).ok_or(Why::Off)?;
+        match judged.holds(permission) && lent.uses.contains(&takes) {
             true => Ok(()),
             false => Err(Why::Unagreed),
         }
     }
 
     fn may_call(&self, by: &Whose, place: &str) -> Result<(), Why> {
-        let (record, lent) = (self.record(by).ok_or(Why::Off)?, self.lent(by, place)?);
-        match holds(record, RUNNABLE) && lent.uses.contains(&PlaceUse::Runnable) {
+        let (judged, lent) = (self.judged(by).ok_or(Why::Off)?, self.lent(by, place)?);
+        match judged.holds(RUNNABLE) && lent.uses.contains(&PlaceUse::Runnable) {
             true => Ok(()),
             false => Err(Why::Unagreed),
         }

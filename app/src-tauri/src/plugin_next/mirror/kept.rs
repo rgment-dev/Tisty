@@ -13,7 +13,9 @@ use tisty_plugin::bars::OfMirrors;
 use tisty_plugin::record::Installed;
 
 use super::list::Looked;
-use super::{needs, reached};
+use super::needs;
+use crate::plugins::door::mirrors::StandsNow;
+use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::synced::whose;
 
 pub struct Here<'a> {
@@ -38,7 +40,9 @@ impl Here<'_> {
             let Some(union) = set.union.as_ref().filter(|_| agreed) else {
                 continue;
             };
-            let may = |kept: &Kept, permission| reached(self.state, record, kept, permission);
+            let may = |kept: &Kept, permission| {
+                StandsNow::of(record).reaches(self.state, kept, permission)
+            };
             let sight = Sight {
                 state: self.state,
                 root: self.root,

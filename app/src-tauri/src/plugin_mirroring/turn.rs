@@ -24,8 +24,10 @@ use super::bringing::{May, born, brought, ties};
 use super::telling::{Alone, Did};
 use crate::plugin_next::mirror::forming::{Ask, Forms, Wanted};
 use crate::plugin_next::mirror::here::{Ground as Judge, named};
+use crate::plugin_next::mirror::needs;
 use crate::plugin_next::mirror::shape::Unshaped;
-use crate::plugin_next::mirror::{folder_seen, found, keeps, needs, reached};
+use crate::plugins::door::mirrors::StandsNow;
+use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::placed::standing::Here as Computer;
 use crate::plugins::kept::stored as store;
 use crate::plugins::kept::synced::whose;
@@ -566,7 +568,9 @@ impl Table<'_> {
         });
         stands.unwrap_or(Err(Why::Failed))?;
         let folder = owner.union.of.folder;
-        let sees = |one: &str| folder.is_none_or(|id| folder_seen(seen.state(), &record, id, one));
+        let sees = |one: &str| {
+            folder.is_none_or(|id| StandsNow::of(&record).still_sees(seen.state(), id, one))
+        };
         if !needs(ways).all(sees) {
             return Err(Why::Moving);
         }
@@ -594,17 +598,16 @@ impl Desk for Table<'_> {
         }
         let kept = (doc.parse::<DocId>().ok()).and_then(|id| state.docs.get(&id));
         let still = |kept: &Kept| {
-            let may = |one: &str| reached(&state, &record, kept, one);
+            let may = |one: &str| StandsNow::of(&record).reaches(&state, kept, one);
             !state.held_away(kept) && needs(began.ways).all(may)
         };
         let goes = match kept {
             Some(kept) if self.only_comes(from) => {
-                !state.held_away(kept) && keeps(&state, &record, kept)
+                !state.held_away(kept) && StandsNow::of(&record).goes_on_with(&state, kept)
             }
             Some(kept) => still(kept),
-            None => {
-                (self.lands(from, &began)).is_some_and(|one| found::takes(&state, &record, one))
-            }
+            None => (self.lands(from, &began))
+                .is_some_and(|one| StandsNow::of(&record).brings_to(&state, one)),
         };
         if !goes {
             return Err(Why::Moving);
@@ -638,8 +641,8 @@ impl Desk for Table<'_> {
             return Err(Why::Barred);
         }
         let may: May<'_> = match only_comes {
-            true => &keeps,
-            false => &|state, record, kept| reached(state, record, kept, "mirror.in"),
+            true => &|state, record, kept| StandsNow::of(record).goes_on_with(state, kept),
+            false => &|state, record, kept| StandsNow::of(record).reaches(state, kept, "mirror.in"),
         };
         let stirred = brought(session, &record, id, (&from, may), was, &will)?;
         (self.ground.wrote)(stirred);
