@@ -454,6 +454,7 @@ fn brings(
 }
 
 /// What the person is shown that it brings. Until its passwords may come in they read covered, and are asked about after.
+/// What no mark covers is shown as the person has it.
 fn shown(one: &Thing, comes: Comes<'_>, now: &[u8]) -> Option<String> {
     let covered = || {
         let unsaid = Thing {
@@ -462,8 +463,13 @@ fn shown(one: &Thing, comes: Comes<'_>, now: &[u8]) -> Option<String> {
         };
         brings(&unsaid, comes, now, true)
     };
-    let (words, ..) = brings(one, comes, now, true).or_else(|_| covered()).ok()?;
-    Some(words)
+    match brings(one, comes, now, true).or_else(|_| covered()) {
+        Ok((words, ..)) => Some(words),
+        Err(why) if why.of_keys() && comes.goes_back.is_none() => {
+            words_of(&one.at, now, &Seal::open()).ok()
+        }
+        Err(_) => None,
+    }
 }
 
 /// Both sides, for the person to choose, with the secrets of the file covered as they would come in.
