@@ -508,7 +508,10 @@ pub fn plugins_open(
     sheets.keep(all.iter().map(|(record, one)| (record, one)));
     app.state::<crate::plugins::running::folders::Folders>()
         .keep(all.iter().map(|(record, one)| (record, one)));
-    crate::plugin_trees::forget_all_but(&now.paths.private(), all.iter().map(|(record, _)| record));
+    crate::plugins::running::trees::forget_all_but(
+        &now.paths.private(),
+        all.iter().map(|(record, _)| record),
+    );
     cards.keep(all.iter().map(|(record, one)| (record, one)));
     live.keep(all.iter().map(|(record, one)| {
         let served = Served {

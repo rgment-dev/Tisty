@@ -21,6 +21,7 @@ pub(crate) mod health;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod history_kept;
 pub(crate) mod installing;
+pub(crate) mod items;
 pub(crate) mod keys;
 pub(crate) mod launch;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -43,6 +44,7 @@ pub(crate) mod settings;
 pub(crate) mod setup;
 pub(crate) mod sites;
 pub(crate) mod swap;
+pub(crate) mod trees;
 pub(crate) mod unsaved;
 pub(crate) mod updates;
 pub(crate) mod watch;

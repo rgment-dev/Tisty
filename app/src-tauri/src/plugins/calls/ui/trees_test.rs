@@ -1,14 +1,21 @@
+use std::collections::BTreeMap;
+
 use serde_json::json;
 use tisty_core::agents::Kind;
 use tisty_core::model::Folder;
 use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::package::Package;
 use tisty_plugin::record::{Grant, PACKAGES};
+use tisty_plugin::trees::PERMISSION;
 use tisty_plugin::trust::Provenance;
 
 use super::*;
 use crate::answers::agents_sync::tests::{Room, doc_here, room};
 use crate::plugins::calls::agents::tests::hide_from_plugins;
+use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::trees::{A_SECOND, FILE, Ground, Shelf, forget};
+use crate::plugins::running::trees::{Standing, forget_all_but, standing};
 
 fn grant(id: &str, reach: Reach) -> Grant {
     Grant {
@@ -447,10 +454,12 @@ fn an_action_row_is_kept_and_read_back_and_only_one_the_manifest_declares() {
 mod given {
     use tisty_core::Op;
     use tisty_core::event::DocAdd;
+    use tisty_core::model::FolderId;
     use tisty_plugin::record::RECORDS;
     use ulid::Ulid;
 
     use super::*;
+    use crate::plugins::running::trees::standing_in;
 
     struct Place {
         room: Room,
@@ -787,7 +796,7 @@ mod given {
 
     #[test]
     fn a_tisty_that_knows_nothing_of_them_still_reads_the_rows_of_the_agents() {
-        #[derive(Deserialize)]
+        #[derive(serde::Deserialize)]
         struct Before {
             trees: BTreeMap<String, Value>,
         }
@@ -804,8 +813,8 @@ mod given {
     mod asked {
         use tisty_plugin::calls::trees::MOST_ROWS;
 
-        use super::super::super::asked::Apart;
         use super::*;
+        use crate::plugins::kept::trees::asked::Apart;
 
         fn clients() -> (Place, FolderId) {
             let mut place = place(&[("clients", Some(Reach::Everything))]);

@@ -1,5 +1,5 @@
 use crate::plugins::running::{
-    capture, cards, folders, health, launch, media, open, settings, went, written,
+    capture, cards, folders, health, items, launch, media, open, settings, trees, went, written,
 };
 use crate::recording;
 use crate::{
@@ -7,8 +7,8 @@ use crate::{
     linking, material, news, pieces, quick_keys, rekeying, sealing, spelling, tray, viewing,
 };
 use crate::{
-    plugin_bridge, plugin_copy, plugin_create, plugin_events, plugin_items, plugin_lending,
-    plugin_rounds, plugin_save, plugin_sheets, plugin_trees, plugin_undo,
+    plugin_bridge, plugin_copy, plugin_create, plugin_events, plugin_lending, plugin_rounds,
+    plugin_save, plugin_sheets, plugin_undo,
 };
 
 // Every command the window calls sits in one list: Tauri takes one handler and two cannot be chained.
@@ -221,10 +221,10 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         health::plugin_worked,
         health::plugin_turn_on,
         health::plugin_turn_off,
-        plugin_items::plugin_items,
-        plugin_items::plugin_items_forget,
-        plugin_items::plugin_items_unlabel,
-        plugin_items::plugin_sees,
+        items::plugin_items,
+        items::plugin_items_forget,
+        items::plugin_items_unlabel,
+        items::plugin_sees,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::bars::plugin_bars_met,
         media::plugin_media,
@@ -341,7 +341,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_sheets::plugin_sheet_begun,
         plugin_sheets::plugin_sheet_choose,
         plugin_sheets::plugin_sheet_told,
-        plugin_trees::plugin_trees,
+        trees::plugin_trees,
         crate::plugins::running::window::plugin_block,
         crate::plugins::running::window::plugin_block_order,
         plugin_lending::plugin_blocks_lent,

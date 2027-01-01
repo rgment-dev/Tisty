@@ -556,10 +556,11 @@ pub(crate) fn answered(
         return notices::call(app, pass, args, &stopped).map_err(ended);
     }
     if method == Method::UiSetItems {
-        return crate::plugin_items::call(app, label, record, args, &stopped).map_err(ended);
+        return crate::plugins::calls::ui::items::call(app, label, record, args, &stopped)
+            .map_err(ended);
     }
     if method == Method::TreeShow {
-        return crate::plugin_trees::call(app, record, args, &stopped).map_err(ended);
+        return crate::plugins::calls::ui::trees::call(app, record, args, &stopped).map_err(ended);
     }
     let writes = crate::plugin_docs::answers(method)
         || crate::plugin_tasks::answers(method)
