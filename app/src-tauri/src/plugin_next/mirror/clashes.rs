@@ -10,6 +10,7 @@ use tisty_core::api::syncing::mirror::{
     unsigned, would,
 };
 use tisty_core::model::DocId;
+use tisty_plugin::calls::mirror::MirrorCard;
 use tisty_plugin::calls::reviews::ReviewsOpen;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
@@ -440,16 +441,13 @@ pub fn may_open(
     let review = asked.review.as_str();
     let (cards, torn) = list::known(&Looked::of(session), record)?;
     let torn = torn.into_iter().find(|one| one.review == review);
-    let mut cards = cards.iter();
-    match (torn, &asked.print.0) {
-        (Some(one), Some(saw)) if one.print != *saw => Err(Refused::Changed.into()),
-        (Some(_), _) => Ok(review.to_owned()),
-        // It is told no print of any other, so it cannot have seen one.
-        (None, Some(_)) => Err(Fault::invalid("print")),
-        (None, None) => match cards.any(|one| one.review.as_deref() == Some(review)) {
-            true => Ok(review.to_owned()),
-            false => Err(Refused::Missing.into()),
-        },
+    let waits = |one: &MirrorCard| one.review.as_deref() == Some(review);
+    // Only of a clash is it told a print: with one, what waits there now is another thing.
+    let now = torn.map(|one| one.print);
+    match &asked.print.0 {
+        _ if now.is_none() && !cards.iter().any(waits) => Err(Refused::Missing.into()),
+        Some(saw) if now.as_ref() != Some(saw) => Err(Refused::Changed.into()),
+        _ => Ok(review.to_owned()),
     }
 }
 

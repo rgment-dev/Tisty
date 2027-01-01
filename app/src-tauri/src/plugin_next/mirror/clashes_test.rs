@@ -349,6 +349,23 @@ fn a_clash_opens_by_its_print_until_a_side_says_something_else_and_goes_once_it_
         bed.room.book.answer(one.spot(), told);
     }
     assert_eq!(bed.listed(&record, json!({})), [] as [serde_json::Value; 0]);
+    let asked = json!({ "review": review, "print": saw_it });
+    let asked = serde_json::from_value(asked).unwrap();
+    let opens = may_open(&bed.room.session, &record, &asked);
+    assert_eq!(opens.map_err(|one| one.why), Err(Refused::Missing));
+}
+
+#[test]
+fn a_book_nobody_can_read_hides_only_the_clashes() {
+    let bed = both_ways();
+    let record = listing(EVERY);
+    bed.listed(&record, json!({}));
+    let home = Looked::of(&bed.room.session).home();
+    std::fs::write(home.join("book.json"), "{").unwrap();
+    let asks = |asked| told_to(&bed.room.session, &record, "reviews.list", &asked);
+    assert_eq!(asks(json!({})).unwrap()["items"], json!([]));
+    let alone = asks(json!({ "kinds": ["clash"] }));
+    assert_eq!(alone.map_err(|one| one.why), Err(Refused::Failed));
 }
 
 #[test]

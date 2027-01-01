@@ -690,8 +690,22 @@ impl Desk<'_> {
         let clashes = (kinds.as_ref()).is_none_or(|all| all.contains(&ReviewKind::Clash));
         // The files are looked at with nothing held.
         let torn = match clashes {
-            true => torn(self.session, self.record)?,
-            false => Vec::new(),
+            true => torn(self.session, self.record),
+            false => Ok(Vec::new()),
+        };
+        let only_those = (kinds.as_ref()).is_some_and(|all| *all == [ReviewKind::Clash]);
+        let torn = match torn {
+            // A book of mirrors nobody can read hides nothing else that waits.
+            Err(why) if !only_those => {
+                let why = Fact::Why(format!("{why:?}"));
+                witness::warn(
+                    channel::STORE,
+                    "what clashes in the mirrors of a plugin could not be listed",
+                    &[("why", why)],
+                );
+                Vec::new()
+            }
+            torn => torn?,
         };
         let (cards, next) = {
             let now = held(self.session);

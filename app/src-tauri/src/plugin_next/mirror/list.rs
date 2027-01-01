@@ -710,7 +710,11 @@ impl Teller<'_> {
         else {
             return Vec::new();
         };
-        let wrote = id.and_then(|id| self.looked.state.docs.get(&id)?.wrote);
+        let state = &self.looked.state;
+        let wrote = match id {
+            Some(id) => state.docs.get(&id).and_then(|one| one.wrote),
+            None => Of::key_of(doc).and_then(|key| store::wrote(state, self.record, key)),
+        };
         let of_each = ends.iter().filter_map(|one| {
             let clash = one.clash.as_ref()?;
             let changed = one.at.as_deref().and_then(changed_at);

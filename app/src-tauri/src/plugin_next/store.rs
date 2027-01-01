@@ -228,6 +228,13 @@ pub fn owned(
     }))
 }
 
+/// When what travels under that name was last written. What stays on this computer may have no date.
+pub fn wrote(state: &State, record: &Installed, key: &str) -> Option<Timestamp> {
+    let key = key.to_owned();
+    let drawer = state.plugin_data.drawer(&whose(record), OWN)?;
+    Some(drawer.get(&Slot { of: None, key })?.at)
+}
+
 /// What one plugin keeps, wherever it is: in its names, beside them, or in the log. Each part answers only to its own
 /// permission.
 struct Store<'a> {
