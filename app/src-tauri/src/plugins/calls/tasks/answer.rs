@@ -38,7 +38,7 @@ pub(crate) fn call(
     stopped: &dyn Fn() -> bool,
 ) -> Result<Written, Fault> {
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_bridge::promised::taken(pass.speaks_next(), method, args)?;
+    crate::plugins::kept::promised::taken(pass.speaks_next(), method, args)?;
     caught_up(session)?;
     let at = Instant::now();
     let (state, paths, agent) = {

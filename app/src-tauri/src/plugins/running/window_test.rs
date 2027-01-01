@@ -1,6 +1,7 @@
-use tisty_core::Op;
 use tisty_core::api::documents::policy::{self, Plugins, Policy};
 use tisty_core::event::{DeviceId, DocAdd, Event, FolderAdd, Said};
+use tisty_core::{Op, State};
+use tisty_markdown::diagrams::Unwritten;
 use tisty_plugin::contributes::{Block, Contributes};
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::package::Package;
@@ -9,6 +10,7 @@ use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::*;
+use crate::plugins::kept::blocks::rewritten;
 
 fn plugin(granted: &[&str], window: Option<&str>) -> Opened {
     Opened {
@@ -111,38 +113,32 @@ fn drawing(id: &str) -> Installed {
     }
 }
 
-fn told_of(record: Option<&Installed>, accepted: bool) -> Option<(String, String)> {
-    Hand::of(record, accepted)
-        .told("probe", "Page")
-        .map(|one| (one.via, one.title))
+fn told_of(record: &Installed) -> Option<(String, String)> {
+    let open = Fenced {
+        plugin: "probe".to_owned(),
+        paper: Paper {
+            title: "Page".to_owned(),
+            ..fenced().paper
+        },
+        ..fenced()
+    };
+    BlockWritten::told(record, &open).map(|one| (one.via, one.title))
 }
 
 #[test]
 fn what_an_official_plugin_writes_is_told_to_nobody() {
     let official = installed("diagrams", Provenance::ReviewedToChangeTisty);
-    assert_eq!(told_of(Some(&official), false), None);
-    assert_eq!(told_of(Some(&official), true), None);
+    assert_eq!(told_of(&official), None);
 }
 
 #[test]
 fn what_a_community_plugin_writes_is_told_with_its_name_and_the_page() {
-    let told = Some(("probe".to_owned(), "Page".to_owned()));
-    let community = installed("probe", Provenance::Reviewed);
-    let posing = [Provenance::Loose, Provenance::Listed, Provenance::Reviewed]
-        .map(|provenance| installed("diagrams", provenance));
-    for accepted in [false, true] {
-        assert_eq!(told_of(Some(&community), accepted), told);
-        for one in &posing {
-            assert_eq!(told_of(Some(one), accepted), told);
+    let told = Some(("plugin:probe".to_owned(), "Page".to_owned()));
+    for provenance in [Provenance::Loose, Provenance::Listed, Provenance::Reviewed] {
+        for id in ["probe", "diagrams"] {
+            assert_eq!(told_of(&installed(id, provenance)), told);
         }
-        assert_eq!(told_of(None, accepted), told);
     }
-}
-
-#[test]
-fn a_hand_keeps_whether_the_person_accepted_the_change() {
-    assert!(Hand::of(None, true).accepted);
-    assert!(!Hand::of(None, false).accepted);
 }
 
 fn doc_under(state: &mut State, folder: Option<Ulid>, page_of: Option<Ulid>, diary: bool) -> Ulid {

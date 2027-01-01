@@ -69,7 +69,7 @@ pub(crate) enum ToWindow {
     AgentsTurned,
     Bringing(Bringing),
     Brought(Option<tisty_session::round::Stuck>),
-    BlockWritten(crate::plugins::running::window::BlockWritten),
+    BlockWritten(crate::plugins::kept::blocks::BlockWritten),
     BlockLeaving(u64),
     CaptureFiled(String),
     PluginCapture(crate::plugins::running::capture::Handed),

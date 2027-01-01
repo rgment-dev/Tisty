@@ -5,6 +5,8 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use tisty_core::event::{Layer, Written};
 use tisty_core::model::{DocId, FolderId, Kept, ListId};
 use tisty_core::{State, TaskId};
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::bridge::Method;
 use tisty_plugin::bridge::{PRIVATE, Target, holds, reaches};
 use tisty_plugin::calls::Partly;
 use tisty_plugin::calls::changes::{Became, MOST_CHANGES, TaskChange};
@@ -12,7 +14,9 @@ use tisty_plugin::record::Installed;
 
 use crate::Session;
 use crate::plugin_bridge::Fault;
-use crate::plugin_bridge::cards::folder_reached;
+use crate::plugins::door::folders::folder_reached;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::door::pass::let_in;
 use crate::plugins::door::reach::doc_reached;
 use crate::plugins::door::reach::page_reached;
 use crate::plugins::kept::approved::Approved;
@@ -20,7 +24,7 @@ use crate::plugins::kept::found::caught_up;
 use crate::to_window::{Saved, ToWindow};
 
 #[cfg(tisty_flag = "plugin_api_next")]
-use crate::plugin_bridge::cards::folders;
+use crate::plugins::calls::docs::cards::folders;
 
 const READS: &str = "tasks.read";
 const READS_DOCS: &str = "docs.read";
@@ -312,7 +316,10 @@ fn pages_touched(record: &Installed, written: &Written, was: &State, now: &State
 // A folder may be named to who reads only what stands in it, and that alone does not reach the folder.
 #[cfg(tisty_flag = "plugin_api_next")]
 fn folders_touched(record: &Installed, written: &Written, was: &State, now: &State) -> bool {
-    let told = |state: &State| serde_json::to_value(folders(state, record)).ok();
+    let Ok(pass) = let_in(record.clone(), Method::DocsListFolders) else {
+        return false;
+    };
+    let told = |state: &State| serde_json::to_value(folders(state, &pass)).ok();
     !written.folders.is_empty() && holds(record, PRIVATE) && told(was) != told(now)
 }
 

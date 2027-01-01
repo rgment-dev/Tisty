@@ -795,9 +795,9 @@ mod given {
         let given = Given::read(state, &paths.private(), &paths.plugins());
         let told = |plugin: &str| -> BTreeMap<String, bool> {
             let record = place.approved.record(plugin).unwrap();
-            let all = crate::plugin_bridge::cards::folders_given(
+            let all = crate::plugins::calls::docs::cards::folders_given(
                 state,
-                &record,
+                &passing(&record),
                 &given,
                 &tisty_core::DeviceId("here".into()),
             );

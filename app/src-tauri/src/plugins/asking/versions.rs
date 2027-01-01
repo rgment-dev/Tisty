@@ -16,9 +16,9 @@ use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Fault, Refused};
 
 use crate::answers::papers::still_coming;
-use crate::plugin_bridge::words::kinds as kinds_in;
 use crate::plugins::Pass;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::kinds::kinds as kinds_in;
 use crate::plugins::kept::why::{failed, told};
 use crate::{Session, held};
 

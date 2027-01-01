@@ -11,7 +11,7 @@ use tisty_envelope::pictures;
 
 use crate::drawn;
 use crate::platform::{Current, PluginFrames};
-use crate::plugin_bridge::files::{ends_in_heic, lies_here};
+use crate::plugins::kept::pictures::{ends_in_heic, lies_here};
 use crate::plugins::running::frame::Live;
 use crate::{Session, held};
 

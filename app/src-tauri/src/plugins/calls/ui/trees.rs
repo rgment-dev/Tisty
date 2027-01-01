@@ -12,10 +12,10 @@ use tisty_plugin::calls::trees::{MOST_IN_A_SECOND, TreeShow, fits};
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::stands::Stands;
 
-#[cfg(tisty_flag = "plugin_api_next")]
-use crate::plugin_bridge::promised;
 use crate::plugins::Pass;
 use crate::plugins::kept::folders::Given;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::kept::promised;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::trees::asked;
 use crate::plugins::kept::trees::{Shown, Sight, Spot, Trees, keep};

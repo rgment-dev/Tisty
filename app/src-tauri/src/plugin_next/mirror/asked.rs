@@ -16,7 +16,7 @@ use tisty_plugin::calls::{Fault, Refused, plain};
 
 use serde_json::json;
 
-use super::super::selected::{Finds, said, selection};
+use crate::plugins::kept::selected::{Finds, said, selection};
 
 /// What a plugin may name: a document it reaches, and a key of its own.
 pub struct Names<'a> {

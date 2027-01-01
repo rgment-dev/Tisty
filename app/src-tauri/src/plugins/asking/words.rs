@@ -1,0 +1,189 @@
+use std::cell::OnceCell;
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+
+use tisty_core::api::documents::docs::{self, BODY_AT_MOST};
+use tisty_core::api::documents::entries::{By, Reading};
+use tisty_core::api::documents::history;
+use tisty_core::api::mcp::agent::secret_in;
+use tisty_core::api::syncing::agents;
+use tisty_core::event::Whence;
+use tisty_core::model::Kept;
+use tisty_core::{Paths, State};
+use tisty_plugin::calls::{Cause, Fault, Refused};
+
+use crate::answers::agents_gate::gated_on;
+use crate::answers::agents_ledger;
+use crate::answers::papers::{book_of, named_anew, writable};
+use crate::answers::weaving::ended_as;
+use crate::plugins::Pass;
+use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::kinds::class_kept;
+use crate::plugins::kept::why;
+use crate::wiring::agents::{Homes, Placed, targets};
+use crate::{Session, held, signing};
+
+pub fn read_whole(docs: &Path, file: &str, words: Option<&Words<'_>>) -> Result<String, Fault> {
+    let coming = || words.is_some_and(|words| words.coming(file));
+    tisty_session::reading::doc(docs, file, coming).map_err(why::told)
+}
+
+/// The bytes a document becomes in a file outside Tisty. Tisty works them out: a plugin names the document alone.
+pub struct Words<'a> {
+    session: &'a Mutex<Session>,
+    pass: &'a Pass,
+    here: OnceCell<(Arc<State>, Paths)>,
+    placed: OnceCell<Vec<Placed>>,
+}
+
+impl<'a> Words<'a> {
+    pub fn of(session: &'a Mutex<Session>, pass: &'a Pass) -> Self {
+        Self {
+            session,
+            pass,
+            here: OnceCell::new(),
+            placed: OnceCell::new(),
+        }
+    }
+
+    pub fn pass(&self) -> &Pass {
+        self.pass
+    }
+
+    // Taken only when a call needs a document, so no other keeps the state's snapshot alive.
+    fn here(&self) -> &(Arc<State>, Paths) {
+        self.here.get_or_init(|| {
+            let now = held(self.session);
+            (Arc::clone(&now.state), now.paths.clone())
+        })
+    }
+
+    pub fn drawer(&self) -> Option<String> {
+        held(self.session).config.plugins_mermaid.clone()
+    }
+
+    pub fn paths(&self) -> &Paths {
+        &self.here().1
+    }
+
+    pub fn coming(&self, file: &str) -> bool {
+        crate::answers::papers::still_coming(self.session, file)
+    }
+
+    pub fn entries_named(&self, file: &str, body: &str, by: By) -> Option<Reading> {
+        held(self.session).entries_named(file, body, by)
+    }
+
+    fn kept(&self, doc: &str) -> Result<&Kept, Refused> {
+        let state = &self.here().0;
+        doc_named(state, doc)
+            .filter(|kept| self.pass.reads(state, kept))
+            .ok_or(Refused::Missing)
+    }
+
+    pub fn title(&self, doc: &str) -> Option<String> {
+        self.kept(doc).ok()?.title.clone()
+    }
+
+    pub fn wanted(&self, doc: &str, at: &Path) -> Result<Vec<u8>, Refused> {
+        let kept = self.kept(doc)?;
+        let body = docs::read(&self.paths().docs(), &kept.file).map_err(|_| Refused::Missing)?;
+        let bytes = match agents::claimed(&body) {
+            true => self.agents_own(&kept.file, at)?,
+            false => docs::settled(&body).into_bytes(),
+        };
+        if bytes.len() as u64 > BODY_AT_MOST {
+            return Err(Refused::TooBig);
+        }
+        if String::from_utf8_lossy(&bytes).trim().is_empty() {
+            return Err(Refused::Unfit);
+        }
+        match secret_in(&bytes) {
+            Some(_) => Err(Refused::For(Cause::Secret)),
+            None => Ok(bytes),
+        }
+    }
+
+    /// The document as it reads now, and as it would with what its file says: the whole text, nothing joined. Whatever
+    /// is wrong with the file is told in one word, so the plugin never learns what it holds.
+    pub fn taken(&self, doc: &str, file: &[u8]) -> Result<(Vec<u8>, Vec<u8>), Refused> {
+        let kept = self.kept(doc)?;
+        if !self.pass.doc_within(&self.here().0, kept, "docs.write") {
+            return Err(Refused::Missing);
+        }
+        let was = docs::read(&self.paths().docs(), &kept.file).map_err(|_| Refused::Missing)?;
+        // A locked document and one of Agents change only by the person's own hand, until they say otherwise.
+        if writable(&self.here().0, &kept.file).is_err() || agents::claimed(&was) {
+            return Err(Refused::Unfit);
+        }
+        if file.len() as u64 > BODY_AT_MOST || secret_in(file).is_some() {
+            return Err(Refused::Unfit);
+        }
+        let text = std::str::from_utf8(file).map_err(|_| Refused::Unfit)?;
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+        let will = ended_as(&was, docs::settled(&text.replace("\r\n", "\n")));
+        if will.trim().is_empty() || agents::claimed(&will) || !class_kept(&was, &will, false) {
+            return Err(Refused::Unfit);
+        }
+        Ok((was.into_bytes(), will.into_bytes()))
+    }
+
+    /// Writes it over the words the person saw, which are always kept as a version in the document's history.
+    pub fn take(&self, doc: &str, was: &[u8], body: &[u8]) -> Result<(), Refused> {
+        let file = &self.kept(doc)?.file;
+        let body = std::str::from_utf8(body).map_err(|_| Refused::Unfit)?;
+        let mut now = held(self.session);
+        let read = docs::read(&now.paths.docs(), file).map_err(|_| Refused::Missing)?;
+        if read.as_bytes() != was {
+            return Err(Refused::Changed);
+        }
+        if !class_kept(&read, body, false) {
+            return Err(Refused::Unfit);
+        }
+        if writable(&now.state, file).is_err() {
+            return Err(Refused::Changed);
+        }
+        let root = now.paths.docs();
+        let by = history::Writer::unanswered(now.paths.data());
+        let made = docs::rewrite(&root, &by, file, body, &docs::print_of_text(&read))
+            .map_err(|_| Refused::Failed)?;
+        let docs::Rewrite::Made { whole, .. } = made else {
+            return Err(Refused::Changed);
+        };
+        now.corpus.forget(file);
+        let title = docs::titled(&whole);
+        let book = book_of(&now, file, &title);
+        let hand = signing(&now.state);
+        let from = Whence::default().talking(self.pass.converses());
+        now.words_from(from, |now| now.retell_written(file, &whole, hand));
+        named_anew(&mut now, &root, book, file, &title);
+        Ok(())
+    }
+
+    // A document of Agents goes only where its own card says, with the words a person approved: the gate of
+    // Agents decides both, here as in its own rounds.
+    fn agents_own(&self, file: &str, at: &Path) -> Result<Vec<u8>, Refused> {
+        let placed = self.placed.get_or_init(|| self.places());
+        let one = placed
+            .iter()
+            .find(|one| agents::same_file(&one.target.at, at) && one.files == [file])
+            .filter(|one| !one.target.held())
+            .ok_or(Refused::Unfit)?;
+        let memory = |piece: &agents::Admitted| piece.card().kind == agents::Kind::Memory;
+        if one.target.pieces.iter().any(memory) {
+            return Err(Refused::Unfit);
+        }
+        agents::wanted(&one.target).map_err(|_| Refused::Unfit)
+    }
+
+    fn places(&self) -> Vec<Placed> {
+        let Some(homes) = Homes::here() else {
+            return Vec::new();
+        };
+        let me = held(self.session).store.device().clone();
+        let (state, paths) = self.here();
+        let here = tisty_core::machine::here().unwrap_or_default();
+        let ledger = agents_ledger::open(paths, &here);
+        targets(&homes, &gated_on((state, paths, &me), &ledger), &ledger)
+    }
+}

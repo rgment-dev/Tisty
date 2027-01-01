@@ -178,7 +178,7 @@ pub(crate) fn leave<R: tauri::Runtime>(app: &tauri::AppHandle<R>, anyway: bool) 
         if free {
             crate::awaiting::on_leaving(app, &session, KNOWN_WITHIN);
             #[cfg(tisty_flag = "plugin_api_next")]
-            if let Some(drafts) = app.try_state::<crate::plugin_next::drafts::Drafts>() {
+            if let Some(drafts) = app.try_state::<crate::plugins::kept::drafts::Drafts>() {
                 drafts.all_gone(DRAFTS_WITHIN);
             }
         }

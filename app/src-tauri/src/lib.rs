@@ -844,7 +844,11 @@ pub(crate) fn opened(
     answers::settings::appearance(app, session.config.theme);
     app.manage(answers::drafting::Drafts::of(&session.paths));
     #[cfg(tisty_flag = "plugin_api_next")]
-    app.manage(plugin_next::drafts::Drafts::of(app.clone(), &session.paths));
+    app.manage(plugins::kept::drafts::Drafts::of(
+        app.clone(),
+        &session.paths,
+        plugins::calls::drafts::pages::SAVES_ALONE,
+    ));
     {
         let home = session.paths.plugins();
         plugins::running::bundled::moved_home(session.paths.cache(), &home);
@@ -960,7 +964,7 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
             .state::<plugins::kept::watches::Watches>()
             .forget(window.label());
         #[cfg(tisty_flag = "plugin_api_next")]
-        plugin_next::drafts::window_gone(window.app_handle(), window.label());
+        plugins::calls::drafts::pages::window_gone(window.app_handle(), window.label());
     }
     if window.label() == "quick" {
         if let tauri::WindowEvent::Focused(false) = event {

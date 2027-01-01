@@ -16,10 +16,10 @@ use tisty_plugin::calls::{Fault, Id, Text};
 
 use super::drawn::Drawn;
 use crate::plugin_bridge::Refused;
-use crate::plugin_next::selected::selection;
-use crate::plugin_next::selected_tasks::Wanted;
 use crate::plugins::Pass;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::selected::selection;
+use crate::plugins::kept::selected_tasks::Wanted;
 use crate::plugins::kept::sight::Sight;
 use crate::{Session, held};
 

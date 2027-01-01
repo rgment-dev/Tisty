@@ -5,7 +5,7 @@ use tisty_plugin::record::Installed;
 
 use super::super::tests::{asked, holding};
 use super::*;
-use crate::plugin_bridge::promised;
+use crate::plugins::kept::promised;
 
 const AT: &str = "https://api.example.com/v1";
 
@@ -181,9 +181,13 @@ fn a_plugin_made_for_the_first_minor_is_refused_a_file_and_parts_by_name() {
 fn a_plugin_made_for_the_first_minor_is_answered_without_veiled() {
     let answer = json!({"status": 200, "veiled": 3});
     let first = holding(&["api.example.com"]);
-    let told = promised::to(&first, Method::NetworkFetch, answer.clone());
+    let told = promised::to(first.speaks_next(), Method::NetworkFetch, answer.clone());
     assert_eq!(told, json!({"status": 200}));
-    let told = promised::to(&later_one(), Method::NetworkFetch, answer.clone());
+    let told = promised::to(
+        later_one().speaks_next(),
+        Method::NetworkFetch,
+        answer.clone(),
+    );
     assert_eq!(told, answer);
 }
 

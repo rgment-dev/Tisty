@@ -7,8 +7,8 @@ use tisty_core::api::syncing::agents::Kind as Written;
 use tisty_core::model::Kept as Paper;
 use tisty_markdown::front;
 
-use crate::plugin_bridge::words::kinds as kinds_in;
 use crate::plugins::asking::reviews::{assistants_run, files, reads, sent};
+use crate::plugins::kept::kinds::kinds as kinds_in;
 use crate::{Session, native};
 
 /// What the notes of one that waits are worked out from, taken out of the session.

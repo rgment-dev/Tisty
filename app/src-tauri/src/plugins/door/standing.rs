@@ -7,8 +7,8 @@ use tisty_plugin::targets::{self, Bases};
 
 use super::lacks::{nowhere, person};
 use crate::Session;
-use crate::plugin_bridge::files;
 use crate::plugins::kept::bases::with_bases_here;
+use crate::plugins::kept::os_folders::shared_shut;
 use crate::plugins::kept::os_folders::{Doors, FolderKept, kept, reached};
 
 pub fn named(
@@ -47,7 +47,7 @@ pub fn folders_kept(
     path: Option<&str>,
 ) -> Result<Vec<FolderKept>, Refused> {
     if method.and_then(Method::named) == Some(Method::LinksGetPreview) {
-        let shut = files::shared_shut(private, shared).zip(shared);
+        let shut = shared_shut(private, shared).zip(shared);
         return Ok(shut
             .map(|(lacks, at)| FolderKept {
                 folder: at.to_string_lossy().into_owned(),

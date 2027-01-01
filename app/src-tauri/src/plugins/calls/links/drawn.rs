@@ -16,8 +16,8 @@ use tisty_plugin::calls::links::cards::{
 use tisty_plugin::calls::links::{LinksGetCard, LinksGetNetwork};
 use tisty_plugin::calls::{Fault, Refused, Text, json, read};
 
-use crate::plugin_bridge::cards::priority;
 use crate::plugins::Pass;
+use crate::plugins::kept::cards::priority;
 use crate::plugins::kept::sight::Sight;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::links::{Relation, RelationName, RelationWay};

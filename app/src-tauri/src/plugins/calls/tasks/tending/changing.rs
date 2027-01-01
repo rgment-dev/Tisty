@@ -14,7 +14,8 @@ use super::closing::later;
 use super::undoing::Back;
 use super::{TRIES, Tended, Tending, persons_to_answer, unwritten};
 use crate::Session;
-use crate::plugins::asking::tasks::{priority_of, rings};
+use crate::plugins::asking::tasks::rings;
+use crate::plugins::kept::cards::priority_of;
 use crate::plugins::kept::undo::Did;
 
 impl Tending<'_> {

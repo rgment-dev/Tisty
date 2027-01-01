@@ -11,7 +11,7 @@ use tisty_core::event::Whose;
 use tisty_core::model::Kept;
 use tisty_core::state::State;
 
-use crate::plugin_next::drafts;
+use crate::plugins::kept::drafts;
 use crate::plugins::kept::synced;
 use crate::plugins::running::setup;
 use crate::{Answer, Refusal, Session, held};

@@ -1,6 +1,7 @@
 use super::tests::{A, B, Doc, Room, asking, grant, plugin, removes, room, ticket, writes};
 use super::*;
 use crate::plugins::calls::linked::stands;
+use crate::plugins::door::pass::testing::passing;
 use serde_json::json;
 use tisty_core::Op;
 use tisty_plugin::calls::linked::LinkedState as Said;
@@ -40,7 +41,8 @@ fn body_of(room: &Room, doc: &Doc) -> String {
 }
 
 fn standing(room: &Room, who: &Installed, path: &str) -> Said {
-    let words = Words::of(&room.session, who);
+    let pass = passing(who);
+    let words = Words::of(&room.session, &pass);
     let env = |_: &str| None;
     let bases = room.bases(&env);
     let want = |doc: &str, at: &Path| words.wanted(doc, at).ok();

@@ -3104,8 +3104,8 @@ fn the_settings_are_read_only_with_settings_own_and_only_with_folders_tisty_know
     ));
     let with = holding(vec![grant("settings.own", Reach::Everything)]);
     match plan(&state, &with, Method::SettingsGet, &json!({})) {
-        Ok(Planned::Settings(record, named)) => {
-            assert_eq!(record.id, with.id);
+        Ok(Planned::Settings(id, _, named)) => {
+            assert_eq!(id, with.id);
             assert_eq!(named.folders, vec![home.to_string()]);
             assert!(named.lists.is_empty(), "it reaches no task");
         }
@@ -3388,7 +3388,7 @@ fn a_task_and_its_list_are_told_field_by_field() {
     let told = |method, args| {
         let said = ask(&state, Path::new("."), &everything(), method, args).unwrap();
         #[cfg(tisty_flag = "plugin_api_next")]
-        let said = promised::to(&everything(), method, said);
+        let said = promised::to(everything().speaks_next(), method, said);
         said
     };
 
@@ -3661,7 +3661,11 @@ fn a_mark_points_to_a_task_a_document_or_one_idea_of_a_document() {
             #[cfg(tisty_flag = "plugin_api_next")]
             gone: true,
         };
-        let said_of = super::marks::pointed(&State::default(), &everything(), &said);
+        let said_of = crate::plugins::calls::docs::marks::pointed(
+            &State::default(),
+            &passing(&everything()),
+            &said,
+        );
         assert_eq!(said_of, expected, "{said}");
     }
 }

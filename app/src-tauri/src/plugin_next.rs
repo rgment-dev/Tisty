@@ -14,13 +14,10 @@ pub(crate) use crate::plugins::kept::watches as live;
 
 pub mod assistants;
 pub mod bars;
-pub mod drafts;
 pub mod filing;
 pub mod mirror;
 pub(crate) mod noticed;
 pub mod one_permission;
-pub mod selected;
-pub mod selected_tasks;
 #[cfg(tisty_flag = "plugin_talks")]
 pub mod talks;
 
@@ -58,6 +55,7 @@ pub struct Asked<'a> {
     pub record: &'a Installed,
     pub door: &'static Door,
     pub args: &'a Value,
+    #[cfg_attr(not(tisty_flag = "plugin_talks"), expect(dead_code))]
     pub page: Option<&'a str>,
     pub hand: Option<&'a HandAt>,
     pub stopped: &'a dyn Fn() -> bool,
@@ -90,6 +88,7 @@ fn passed(name: &str) -> Option<AnswersWithAPass> {
         "activity" => activity::answer,
         "clock" => clock::answer,
         "device" => device::answer,
+        "drafts" => calls::drafts::answer,
         "files" | "places" => files::answer,
         "history" => history::answer,
         "live" => calls::live::answer,
@@ -109,7 +108,6 @@ fn answers(name: &str) -> Option<Answers> {
         "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
         "docs.removeEntries" => filing::answer,
         _ => match name.split_once('.')?.0 {
-            "drafts" => drafts::answer,
             "mirror" => mirror::answer,
             #[cfg(tisty_flag = "plugin_talks")]
             "talks" => talks::answer,

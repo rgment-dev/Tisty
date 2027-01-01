@@ -8,7 +8,7 @@ use tisty_plugin::calls::files::FileContent;
 
 use crate::answers::carrying::Room;
 use crate::answers::sharing::turned;
-use crate::plugin_bridge::files::THUMB_LONGEST;
+use crate::plugins::kept::pictures::THUMB_LONGEST;
 
 pub const AT_MOST: u64 = 40 * 1024 * 1024;
 const AVIF_AT_MOST: usize = 8 * 1024 * 1024;
