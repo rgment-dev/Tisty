@@ -25,6 +25,7 @@ use tisty_plugin::record::Installed;
 use super::asked::part_of;
 use super::clashes;
 use super::here::{Ground, named};
+use super::setting;
 use crate::plugin_next::store;
 use crate::plugins::kept::found::{doc_named, folders_up};
 use crate::plugins::kept::placed::standing::on_this_computer;
@@ -342,8 +343,15 @@ pub(super) fn cards_and_torn(
             .held
             .iter()
             .find(|one| one.mirror == set.name() && one.place.is_none() && one.doc.is_none());
-        let again = unagreed(&laid, ground, &mine, (book, &set.name()), union);
-        let again: Vec<End> = (again.into_iter())
+        let lacks = laid.held.iter().any(|one| {
+            let whole = one.doc.is_none() && one.at.is_none();
+            one.mirror == set.name() && whole && one.why == Why::Unagreed
+        });
+        let again = lacks.then(|| {
+            let it = (set.key, &*set.print(), union);
+            setting::unagreed(looked, ground, record, book, it)
+        });
+        let again: Vec<End> = (again.iter().flatten())
             .map(|place| lone(place, stands(Act::Wait(Why::Unagreed))))
             .collect();
         // The person says where its places are before they are asked for its yes.
@@ -400,35 +408,6 @@ fn unplaced(
         true => lacking,
         false => Vec::new(),
     }
-}
-
-/// The places of a mirror with no yes of the person in force on this computer, when mirror.set may ask for it again.
-fn unagreed<'a>(
-    laid: &Laid,
-    ground: &Ground<'_>,
-    mine: &Whose,
-    (book, mirror): (&Book, &str),
-    union: &'a Union,
-) -> BTreeSet<&'a str> {
-    let held = laid.held.iter().filter(|one| {
-        one.mirror == mirror && one.doc.is_none() && one.at.is_none() && one.why == Why::Unagreed
-    });
-    // One of no place is of them all.
-    let lacks: BTreeSet<Option<&str>> = held.map(|one| one.place.as_deref()).collect();
-    let mut places = BTreeSet::new();
-    for one in &union.to {
-        let place = one.place.as_str();
-        match ground.gives(mine, place, union.ways) {
-            Ok(()) if lacks.contains(&None) || lacks.contains(&Some(place)) => {
-                places.insert(place);
-            }
-            Ok(()) => {}
-            Err(why) if book.answered_here(mirror, place, why) == Why::NotHere => {}
-            // It would be refused before the person is asked.
-            Err(_) => return BTreeSet::new(),
-        }
-    }
-    places
 }
 
 /// A place of a mirror that is told of with none of its files.

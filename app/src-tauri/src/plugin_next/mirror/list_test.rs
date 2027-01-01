@@ -93,7 +93,11 @@ fn a_mirror_that_came_from_another_computer_names_the_places_it_lacks_here() {
             [MirrorState::Waiting],
             "its yes is still asked"
         );
-        asks_again(&cards, "notes");
+        match granted.contains(&"docs.read") {
+            true => asks_again(&cards, "notes"),
+            // It chooses by what documents say, so to set it takes reading them.
+            false => assert!(!cards[0].may.contains(&MirrorMay::Set)),
+        }
     }
 }
 
@@ -116,7 +120,7 @@ fn asks_again(cards: &[MirrorCard], place: &str) {
 
 #[test]
 fn a_yes_that_is_not_in_force_here_is_offered_again_where_asking_can_give_it() {
-    for granted in [EVERY, &["mirror.out"]] {
+    for granted in [EVERY, &["mirror.out"][..]] {
         let mut room = Room::new();
         let record = holding(granted);
         let doc = room.doc("Trip");
@@ -141,6 +145,10 @@ fn a_yes_that_is_not_in_force_here_is_offered_again_where_asking_can_give_it() {
         let other = room.folder("other");
         room.gives("notes", &other, &["out"]);
         asks_again(&told(&room, &record), "notes");
+        room.book = Book::fresh(&tisty_core::machine::here().unwrap());
+        room.drops(&doc);
+        let cards = told(&room, &record);
+        assert!(!set(&cards), "what it names is not there: {cards:?}");
     }
 }
 
@@ -1168,4 +1176,23 @@ fn a_place_left_out_hides_nothing_of_the_others() {
         [MirrorState::Waiting],
         "it still waits for its yes"
     );
+}
+
+#[test]
+fn what_its_plugin_reaches_no_more_is_not_offered_as_a_yes_to_ask_for() {
+    let mut room = Room::new();
+    let folder = room.files(None);
+    let other = room.files(None);
+    let every = holding(EVERY);
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out", "in"]);
+    let mut union = to("{title}.md");
+    union["of"] = json!({ "folder": folder });
+    union["ways"] = json!({ "out": true, "back": true });
+    union["comes"] = json!(true);
+    room.keeps(&every, union);
+    let narrowed = holding_in(other, EVERY);
+    let cards = told(&room, &narrowed);
+    assert_eq!(stood(&cards), [MirrorState::Waiting], "{cards:?}");
+    assert!(!cards[0].may.contains(&MirrorMay::Set), "{cards:?}");
 }
