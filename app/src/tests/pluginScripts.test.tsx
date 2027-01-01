@@ -137,7 +137,8 @@ describe("scripts a plugin asks the person to approve", () => {
     act(() => reach?.());
     await userEvent.click(button("pluginScriptsYes"));
     await screen.findByRole("alert");
-    await userEvent.click(button("pluginScriptsNo"));
+    expect(screen.queryByRole("button", { name: t("pluginScriptsNo") })).toBeNull();
+    await userEvent.click(button("close"));
     await refused;
 
     const again = keep();
@@ -145,6 +146,19 @@ describe("scripts a plugin asks the person to approve", () => {
     act(() => reach?.());
     await userEvent.click(button("pluginScriptsYes"));
     expect(await again).toEqual({ answer: "done", items: ITEMS });
+  });
+
+  it("may be approved again when they could not be written", async () => {
+    call.mockResolvedValue(sheet());
+    yes.mockRejectedValueOnce({ code: "unwritable" });
+    render(<PluginAsking />);
+    const asked = keep();
+    await settle();
+    act(() => reach?.());
+    await userEvent.click(button("pluginScriptsYes"));
+    await screen.findByRole("alert");
+    await userEvent.click(button("pluginScriptsYes"));
+    expect(await asked).toEqual({ answer: "done", items: ITEMS });
   });
 
   it("may be approved with no scrolling once all of them is in sight, from the start or on a bigger window", async () => {

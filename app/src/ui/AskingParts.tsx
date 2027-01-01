@@ -35,6 +35,11 @@ export const changeTrouble = (problem: unknown): string =>
 
 const codeOf = (problem: unknown) => (problem as { code?: unknown } | undefined)?.code;
 
+const noLonger = (kind: Question["asked"]["kind"], problem: unknown) =>
+  kind === "scripts"
+    ? codeOf(problem) === "stopped"
+    : ONE_CHANGE.includes(kind) && codeOf(problem) !== "notWritten";
+
 // The person's answer to any question: none counts before they could see it, and a yes that fails says why. `shown` is
 // what it is about, when that may change with the question still up.
 export function useAnswer(question: Question, shown?: unknown) {
@@ -51,7 +56,7 @@ export function useAnswer(question: Question, shown?: unknown) {
       .catch((problem) => {
         if (problem instanceof LeftOut) return setLeft(problem.tickets);
         setTrouble(question.asked.kind === "change" ? changeTrouble(problem) : troubleOf(problem));
-        setSpent(ONE_CHANGE.includes(question.asked.kind) && codeOf(problem) !== "notWritten");
+        setSpent(noLonger(question.asked.kind, problem));
       })
       .finally(() => setBusy(false));
   };
