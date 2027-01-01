@@ -11,7 +11,8 @@ use tisty_core::api::syncing::mirror::{
 use tisty_core::event::Whose;
 use tisty_core::model::DocId;
 
-use super::clashes::{self, Spotted, Table};
+use super::answering::{laid_out, noted_down};
+use super::clashes::{Spotted, Table};
 use super::keys;
 use super::list::Looked;
 use crate::answers::agents_chosen::{as_led, led_to};
@@ -26,12 +27,12 @@ pub(crate) fn document_stays(
     only_gone: bool,
 ) -> Answer<BTreeSet<PathBuf>> {
     let looked = Looked::now(session);
-    let told = clashes::laid_out(&looked, &looked.wanted(), |table| {
+    let told = laid_out(&looked, &looked.wanted(), |table| {
         Ok(said(table, by, files, only_gone))
     })?;
     let its = told.iter().map(|(one, _)| one.at.clone()).collect();
     if !told.is_empty() {
-        clashes::noted_down(&looked, told)?;
+        noted_down(&looked, told)?;
     }
     Ok(its)
 }
@@ -39,7 +40,7 @@ pub(crate) fn document_stays(
 /// Nothing of theirs goes to that folder any more.
 pub(crate) fn folder_left(session: &Session, by: &Whose, folder: &Path) -> Answer<()> {
     let looked = Looked::now(session);
-    let all = clashes::laid_out(&looked, &looked.wanted(), |table| {
+    let all = laid_out(&looked, &looked.wanted(), |table| {
         Ok(going_to(table, by, folder))
     })?;
     match all.is_empty() {
@@ -57,7 +58,7 @@ pub(crate) fn folder_over(
     files: &[&Path],
 ) -> Answer<bool> {
     let looked = Looked::now(session);
-    let told = clashes::laid_out(&looked, &looked.wanted(), |table| {
+    let told = laid_out(&looked, &looked.wanted(), |table| {
         Ok(all_over(table, by, folder, files))
     })?;
     let Some((parts, told)) = told else {
@@ -91,7 +92,7 @@ fn all_over(table: &Table<'_>, by: &Whose, folder: &Path, files: &[&Path]) -> Op
 
 /// Each of those files is for that document, over the others that go to it.
 pub(crate) fn document_over(looked: &Looked, by: &Whose, all: &[(PathBuf, DocId)]) -> Answer<()> {
-    let told = clashes::laid_out(looked, &looked.wanted(), |table| {
+    let told = laid_out(looked, &looked.wanted(), |table| {
         Ok(over_others(table, by, all))
     })?;
     if told.is_empty() {

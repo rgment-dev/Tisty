@@ -15,7 +15,6 @@ use tisty_core::event::Whose;
 use tisty_plugin::calls::files::{PlaceState, PlaceUse};
 use tisty_plugin::calls::mirror::{MirrorPause, MirrorState, MirrorWay};
 use tisty_plugin::calls::things::Outcome;
-use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::placed::Places;
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
@@ -25,16 +24,17 @@ use super::here::{Ground, named};
 use super::keys::{self, KeysHere};
 use super::leeway::{self, Leeway};
 use super::list::{Looked, Stands, says, stands, stands_there, weight};
-use super::pausing::{self, Who};
-use super::setting::{ShownOf, of, way};
-use super::unborn;
+use super::pausing::{self, Who, unkept};
+use super::titled::{ShownOf, of, way};
+use super::unborn::{self, Part};
 use crate::answers::agents_switched::{self, LetGo};
 use crate::plugin_next::live::moved;
 use crate::plugins::door::mirrors::{StandsNow, as_it_stands};
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::from_window::{self, record_of};
 use crate::plugins::kept::placed::standing::{on_this_computer, shown};
 use crate::plugins::kept::synced::whose;
-use crate::{Answer, Refusal, Session, held};
+use crate::{Answer, Refusal, Session};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -458,11 +458,6 @@ impl Files<'_> {
     }
 }
 
-pub(super) fn record_of(session: &Mutex<Session>, id: &str) -> Answer<Installed> {
-    let plugins = held(session).paths.plugins();
-    tisty_plugin::approved::record(&plugins, id).ok_or_else(|| Refusal::of("gone"))
-}
-
 fn told(session: &Mutex<Session>, id: &str) -> Answer<Vec<KeptMirror>> {
     told_of(session, &record_of(session, id)?, Looked::wanted)
 }
@@ -503,16 +498,8 @@ pub fn plugin_mirrors_kept(
     id: String,
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<Vec<KeptMirror>> {
-    crate::plugins::running::setup::main_or_its_own(&window, &id)?;
+    from_window::main_or_its_own(&window, &id)?;
     told(&session, &id)
-}
-
-/// What of a mirror: all of it, or one document or one place alone.
-#[derive(Debug, serde::Deserialize)]
-pub struct Part {
-    pub(super) mirror: String,
-    pub(super) doc: Option<String>,
-    pub(super) place: Option<String>,
 }
 
 /// Whether it is as they said, and no other pause holds it still.
@@ -542,13 +529,6 @@ pub(crate) fn says_so(
         .map_err(|why| unkept(&why))
 }
 
-pub(super) fn unkept(why: &Fault) -> Refusal {
-    Refusal::of(match why.why {
-        Refused::Missing => "gone",
-        _ => "unwritable",
-    })
-}
-
 /// The person pauses it or lets it go on, on this computer alone.
 #[tauri::command(async)]
 pub fn plugin_mirror_pause(
@@ -559,7 +539,7 @@ pub fn plugin_mirror_pause(
     paused: bool,
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<bool> {
-    crate::plugins::running::setup::main_or_its_own(&window, &id)?;
+    from_window::main_or_its_own(&window, &id)?;
     let record = record_of(&session, &id)?;
     crate::session::caught_up(&session).map_err(|_| Refusal::of("unwritable"))?;
     let (mirror, place) = (what.mirror.clone(), what.place.clone());

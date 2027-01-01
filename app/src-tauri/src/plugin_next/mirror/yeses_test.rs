@@ -2,11 +2,14 @@ use serde_json::{Value, json};
 use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::mirror::{MirrorCard, MirrorMay, MirrorState};
 
-use super::super::clashes::{may_open, shown, whose_is};
+use super::super::answering::{let_go, shown, whose_is};
+use super::super::clashes::may_open;
 use super::super::here::tests::{EVERY, RUNS, Room, approves, holding, holding_as, of_docs};
+use super::super::list::Looked;
 use super::super::naming::Yes;
 use super::super::{in_settings, list};
 use super::*;
+use tisty_plugin::record::Installed;
 
 const KEY: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";
 const HERE: &str = "one.example";
@@ -373,7 +376,7 @@ fn a_yes_is_kept_on_the_disk_whole_and_a_late_one_is_not() {
     bed.room.book.keep(&home).unwrap();
     let settles = |print: &str| {
         let wanted = |_: &Looked| vec![bed.record.clone()];
-        settled(&bed.room.session, wanted, (&shown.review, print))
+        let_go(&bed.room.session, wanted, (&shown.review, print))
     };
     let answers = || {
         let book = Looked::of(&bed.room.session).book().unwrap();

@@ -11,9 +11,9 @@ use tisty_core::model::Hand;
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
-use super::in_settings::record_of;
 use super::list::Looked;
 use crate::plugin_next::live::moved;
+use crate::plugins::kept::from_window::{self, record_of};
 use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal, Session};
 
@@ -150,7 +150,7 @@ pub fn plugin_mirror_asks(
     asking: Asking,
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<()> {
-    crate::plugins::running::setup::main_or_its_own(&window, &id)?;
+    from_window::main_or_its_own(&window, &id)?;
     asks(&session, &record_of(&session, &id)?, &mirror, asking)?;
     told(&app, &id);
     Ok(())
@@ -166,7 +166,7 @@ pub fn plugin_mirror_lets(
     on: bool,
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<()> {
-    crate::plugins::running::setup::main_or_its_own(&window, &id)?;
+    from_window::main_or_its_own(&window, &id)?;
     lets(&session, &record_of(&session, &id)?, &mirror, (what, on))?;
     told(&app, &id);
     Ok(())

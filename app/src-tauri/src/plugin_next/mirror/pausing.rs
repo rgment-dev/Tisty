@@ -3,22 +3,14 @@
 use std::sync::Mutex;
 
 use jiff::Timestamp;
-use serde::Serialize;
-use serde_json::json;
 use tisty_core::api::syncing::mirror::{Book, Pause, RELEASED, Released, Set};
 use tisty_plugin::calls::mirror::MirrorPause;
 use tisty_plugin::calls::things::Outcome;
 use tisty_plugin::calls::{Fault, Refused};
-use tisty_plugin::record::Installed;
-use tisty_plugin::watching::MIRROR;
 
 use super::list::Looked;
-use crate::answers::agents_switched::{self, LetGo};
-use crate::plugin_next::live::moved;
-use crate::plugins::door::mirrors::StandsNow;
-use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::mirrors::Mirrored;
-use crate::{Answer, Refusal, Session, held};
+use crate::{Refusal, Session, held};
 
 /// Who asks. What the person paused goes on only when they say it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -144,7 +136,7 @@ fn named(
     let place = asked.place.0.as_ref().map(|one| one.as_str().to_owned());
     let seen = |kept: &_| who == Who::Person || plugin.knows_of(state, kept);
     let of = asked.of.0.as_ref();
-    let of = of.map(|of| super::one_of(looked, plugin, of, &seen));
+    let of = of.map(|of| super::allowed::one_of(looked, plugin, of, &seen));
     let doc = of.transpose()?.map(|of| of.to_string());
     let what: Vec<_> = (state.mirrors())
         .filter(|set| *set.whose == by)
@@ -162,69 +154,11 @@ fn named(
     }
 }
 
-/// All that goes to one place, as the menu of a card offers to pause it.
-#[derive(Debug, PartialEq, Eq, Serialize)]
-pub struct Going {
-    /// What the person knows the place by.
-    title: String,
-    paused: bool,
-}
-
-/// Nothing where no mirror of the plugin goes, or while the person has not chosen where that is.
-fn going(session: &Mutex<Session>, record: &Installed, place: &str) -> Option<Going> {
-    let paused = place_paused(session, &StandsNow::of(record), place)?;
-    let private = Looked::of(session).paths.private();
-    let all = crate::plugins::kept::placed::read(&private, &record.id).ok()?;
-    let title = all.get(place)?.title.clone();
-    Some(Going { title, paused })
-}
-
-fn turned(session: &Mutex<Session>, record: &Installed, place: &str, on: bool) -> Answer<()> {
-    let asked = serde_json::from_value(json!({ "place": place, "paused": on }))
-        .map_err(|_| Refusal::of("invalid"))?;
-    let plugin = StandsNow::of(record);
-    match pause(session, &plugin, &asked, Who::Person).map_err(|why| why.why) {
-        Ok(Outcome::Done) => Ok(()),
-        // It goes on only once what holds more than this place does.
-        Ok(_) => Err(Refusal::of("pluginPlaceHeld")),
-        Err(Refused::Missing) => Err(Refusal::of("gone")),
-        Err(_) => Err(Refusal::of("unwritable")),
-    }
-}
-
-#[tauri::command(async)]
-pub fn plugin_placed_going(
-    session: tauri::State<'_, Mutex<Session>>,
-    approved: tauri::State<'_, Approved>,
-    id: String,
-    place: String,
-) -> Answer<Option<Going>> {
-    let record = approved.record(&id).ok_or_else(|| Refusal::of("stopped"))?;
-    crate::plugins::kept::found::caught_up(&session).map_err(|_| Refusal::of("unreadable"))?;
-    Ok(going(&session, &record, &place))
-}
-
-/// The person's own pause, which the plugin does not take back.
-#[tauri::command(async)]
-pub fn plugin_placed_pause(
-    app: tauri::AppHandle,
-    session: tauri::State<'_, Mutex<Session>>,
-    approved: tauri::State<'_, Approved>,
-    id: String,
-    place: String,
-    paused: bool,
-) -> Answer<()> {
-    let record = approved.record(&id).ok_or_else(|| Refusal::of("stopped"))?;
-    crate::plugins::kept::found::caught_up(&session).map_err(|_| Refusal::of("unreadable"))?;
-    let told = turned(&session, &record, &place, paused);
-    let (mirror, place) = (None, Some(place.as_str()));
-    let switched = match paused {
-        true => Ok(()),
-        false => agents_switched::resumed(&app, &session, &id, &LetGo { mirror, place }),
-    };
-    moved(&app, MIRROR, Some(&id));
-    crate::plugins::kept::mirrors::waking::noted(&app);
-    told.and(switched)
+pub(super) fn unkept(why: &Fault) -> Refusal {
+    Refusal::of(match why.why {
+        Refused::Missing => "gone",
+        _ => "unwritable",
+    })
 }
 
 #[cfg(test)]

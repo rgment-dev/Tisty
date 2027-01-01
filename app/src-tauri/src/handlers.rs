@@ -278,9 +278,9 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugins::running::mirrors::plugin_mirrors_stuck,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::mirror::pausing::plugin_placed_going,
+        crate::plugin_next::mirror::placed_still::plugin_placed_going,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::mirror::pausing::plugin_placed_pause,
+        crate::plugin_next::mirror::placed_still::plugin_placed_pause,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::mirror::in_settings::plugin_mirrors_kept,
         #[cfg(tisty_flag = "plugin_api_next")]
@@ -302,15 +302,15 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::mirror::undoing::plugin_undone_yes,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::mirror::clashes::clash_shown,
+        crate::plugin_next::mirror::answering::clash_shown,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::mirror::clashes::clash_settle,
+        crate::plugin_next::mirror::answering::clash_settle,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::mirror::clashes::clashes_told,
+        crate::plugin_next::mirror::answering::clashes_told,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::mirror::yeses::waiting_let,
+        crate::plugin_next::mirror::answering::waiting_let,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::mirror::keys::mirror_keys_ask,
+        crate::plugin_next::mirror::answering::mirror_keys_ask,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugins::running::placed::plugin_placed,
         #[cfg(tisty_flag = "plugin_api_next")]

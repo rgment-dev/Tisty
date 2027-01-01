@@ -31,7 +31,7 @@ use super::pausing::Who;
 use crate::plugin_next::live::moved;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::doc_named;
-use crate::plugins::kept::mirrors::{AsItAsked, Mirrored};
+use crate::plugins::kept::mirrors::{AsItAsked, DOCS, Mirrored};
 use crate::plugins::kept::placed::standing::{Here as Computer, on_this_computer, shown};
 use crate::{Answer, Refusal, Session};
 
@@ -415,7 +415,7 @@ fn planned(
     });
     let may_read = |one: &Stood| {
         let place = place_in(&roots, &one.at);
-        plugin.holds(super::DOCS) && place.is_some_and(|place| ground.reads(&by, place, &one.at))
+        plugin.holds(DOCS) && place.is_some_and(|place| ground.reads(&by, place, &one.at))
     };
     let reads = stood.iter().filter(|one| keeps(one)).all(may_read);
     let named = |place: &String| {

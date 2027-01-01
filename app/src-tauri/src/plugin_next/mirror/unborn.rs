@@ -11,7 +11,6 @@ use tisty_core::model::DocId;
 
 use super::clashes::Table;
 use super::here::{Ground, named};
-use super::in_settings::Part;
 use super::list::Looked;
 use crate::answers::agent_changes::veiled_text;
 use crate::plugins::kept::mirrors::Mirrored;
@@ -75,6 +74,14 @@ impl Table<'_> {
             },
         })
     }
+}
+
+/// What of a mirror: all of it, or one document or one place alone.
+#[derive(Debug, serde::Deserialize)]
+pub struct Part {
+    pub(super) mirror: String,
+    pub(super) doc: Option<String>,
+    pub(super) place: Option<String>,
 }
 
 /// What to pause, when they name a document that is not here in one place of a mirror of that plugin.

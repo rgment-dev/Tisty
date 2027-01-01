@@ -213,8 +213,10 @@ fn a_plugin_put_back_from_the_installer_lets_no_healthy_window_go() {
 #[test]
 fn every_command_that_keeps_a_plugin_asks_first_which_window_calls_it() {
     for (command, source) in JUDGED {
+        let asks = ["setup::main_or_", "from_window::main_or_"];
+        let body = body_of(command, source);
         assert!(
-            body_of(command, source).contains("setup::main_or_"),
+            asks.iter().any(|one| body.contains(one)),
             "{command} answers any window"
         );
     }

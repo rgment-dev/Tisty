@@ -6,13 +6,16 @@ use tisty_plugin::calls::mirror::{MirrorCard, MirrorState};
 use tisty_plugin::record::Installed;
 use tisty_plugin::trust::Provenance;
 
-use super::super::clashes::{Shown, may_open, shown};
+use super::super::answering::{let_go, shown};
+use super::super::clashes::{Shown, may_open};
 use super::super::here::tests::{EVERY, Room, holding, of_docs};
+use super::super::list::Looked;
 use super::super::{in_settings, list};
 use tisty_plugin::calls::secrets::PASS;
 
 use super::*;
 use crate::plugin_passing::{says, says_going_out};
+use tisty_plugin::calls::Refused;
 
 const KEY: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";
 const OTHER: &str = concat!("ghp_", "zyxwvutsrqponmlkjihgfedcba0987654321");
@@ -278,7 +281,7 @@ fn a_document_that_waits_for_its_first_yes_gets_it_and_then_its_password_is_aske
     let print = said["print"].as_str().unwrap().to_owned();
     bed.room.book.keep(&bed.room.now().1.mirrors()).unwrap();
     let on = |_: &Looked| vec![record.clone()];
-    super::super::yeses::settled(&bed.room.session, on, (&told[0].review, &print)).unwrap();
+    let_go(&bed.room.session, on, (&told[0].review, &print)).unwrap();
     let (_, paths) = bed.room.now();
     bed.room.book = Book::open(&paths.mirrors(), &tisty_core::machine::here().unwrap()).unwrap();
     assert_eq!(bed.rounds(), [ASKED]);

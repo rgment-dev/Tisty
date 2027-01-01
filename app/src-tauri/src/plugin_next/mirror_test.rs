@@ -9,6 +9,8 @@ use super::*;
 use crate::held;
 use crate::housed::Housed;
 use crate::plugins::door::mirrors::StandsNow;
+use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::mirrors::Mirrored;
 
 struct Room {
     session: Housed<Mutex<Session>>,

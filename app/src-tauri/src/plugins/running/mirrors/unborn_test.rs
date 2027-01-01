@@ -5,7 +5,7 @@ use tisty_plugin::calls::mirror::{MirrorCard, MirrorMay, MirrorState};
 
 use super::*;
 use crate::plugin_next::mirror::pausing::{self, Who};
-use crate::plugin_next::mirror::{clashes, in_settings, list, yeses};
+use crate::plugin_next::mirror::{answering, in_settings, list};
 
 const EVERY: &[&str] = &["docs.read", "mirror.out", "mirror.in"];
 
@@ -44,13 +44,13 @@ impl Shore {
 
     fn shown(&self) -> Value {
         let wanted = |_: &list::Looked| vec![every_way(&whose())];
-        json!(clashes::shown(&self.session, wanted, (&self.review(), false)).unwrap())
+        json!(answering::shown(&self.session, wanted, (&self.review(), false)).unwrap())
     }
 
     fn says_yes(&self, shown: &Value) -> Result<Option<String>, &'static str> {
         let said = |key: &str| shown[key].as_str().unwrap();
         let wanted = |_: &list::Looked| vec![every_way(&whose())];
-        yeses::settled(&self.session, wanted, (said("review"), said("print")))
+        answering::let_go(&self.session, wanted, (said("review"), said("print")))
             .map_err(|refusal| refusal.code)
     }
 

@@ -14,22 +14,16 @@ use tisty_plugin::calls::mirror::MirrorCard;
 use tisty_plugin::calls::reviews::ReviewsOpen;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
-use tisty_plugin::watching::MIRROR;
 
-use super::here::{Ground, named};
+use super::here::Ground;
 use super::keys;
 use super::list::{self, Looked};
 use super::naming::{self, ShownScript};
 use super::yeses::YesShown;
 use crate::answers::agent_changes::veiled_text;
-use crate::plugin_next::live;
-use crate::plugins::door::mirrors::as_it_stands;
 use crate::plugins::kept::compared::{Looked as Compared, looked as compared};
-use crate::plugins::kept::from_window::only;
 use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::mirrors::taking::{takes_in, ties};
-use crate::plugins::kept::placed::standing::on_this_computer;
-use crate::plugins::running::setup::main_or_its_own;
 use crate::{Answer, Refusal, Session};
 
 const NAMED: &str = "o-";
@@ -340,7 +334,7 @@ impl<'a> Table<'a> {
         all.map(|(_, why)| self.says(Act::Wait(why))).collect()
     }
 
-    fn shown(&self, review: &str, bared: bool) -> Answer<ClashShown> {
+    pub(super) fn shown(&self, review: &str, bared: bool) -> Answer<ClashShown> {
         let (nth, seen) = self.find(review)?;
         let both = self.sides(nth, seen)?;
         let doc = self.kept(nth, seen, &both, Keep::Doc);
@@ -385,7 +379,7 @@ impl<'a> Table<'a> {
     }
 
     /// What to write down in the book, only while both sides still say what the person saw.
-    fn answered(&self, review: &str, keep: Keep, saw: &Seen) -> Answer<Chosen> {
+    pub(super) fn answered(&self, review: &str, keep: Keep, saw: &Seen) -> Answer<Chosen> {
         let (nth, seen) = self.find(review)?;
         let same = |print: &Option<String>, saw: &str| print.as_deref() == Some(saw);
         if !same(&seen.here, &saw.here) || !same(&seen.there, &saw.there) {
@@ -425,39 +419,6 @@ impl<'a> Table<'a> {
     }
 }
 
-/// `wanted` are all the plugins the person wants on, whoever's the mirror is.
-pub(super) fn on_table<T>(
-    session: &Mutex<Session>,
-    wanted: impl FnOnce(&Looked) -> Vec<Installed>,
-    look: impl FnOnce(&Table<'_>) -> Answer<T>,
-) -> Answer<T> {
-    // A store nobody can read now is no reason to stop: what was read last still tells which two they are.
-    let _ = crate::session::caught_up(session);
-    let looked = Looked::of(session);
-    let records = wanted(&looked);
-    laid_out(&looked, &records, look)
-}
-
-pub(super) fn laid_out<T>(
-    looked: &Looked,
-    records: &[Installed],
-    look: impl FnOnce(&Table<'_>) -> Answer<T>,
-) -> Answer<T> {
-    let failed = || Refusal::of("clashUnread");
-    let book = looked.book().map_err(|_| failed())?;
-    let told = on_this_computer(|on| {
-        let ground = Ground::of(
-            on,
-            &looked.paths,
-            (as_it_stands, records),
-            named(&looked.state),
-        );
-        let laid = ground.laid(&looked.state, &looked.here, &book);
-        look(&Table::of((looked, &ground, &book), records, &laid.due))
-    });
-    told.ok_or_else(failed)?
-}
-
 /// Whether the plugin may have it opened: only what it was told of, in its list of mirrors or in that of what waits.
 pub fn may_open(
     session: &Mutex<Session>,
@@ -481,124 +442,6 @@ pub fn may_open(
         true => Ok(review.to_owned()),
         false => Err(Refused::Changed.into()),
     }
-}
-
-/// Besides the main window, the one Tisty has for a plugin, and there what waits in a mirror of that plugin alone.
-pub(super) fn may_answer(
-    window: &tauri::WebviewWindow,
-    session: &Mutex<Session>,
-    review: &str,
-) -> Answer<()> {
-    only(window, "main")
-        .or_else(|_| main_or_its_own(window, &whose_is(session, Looked::wanted, review)?))
-}
-
-/// The plugin that keeps the mirror it waits in.
-pub(super) fn whose_is(
-    session: &Mutex<Session>,
-    wanted: impl FnOnce(&Looked) -> Vec<Installed>,
-    review: &str,
-) -> Answer<String> {
-    on_table(session, wanted, |table| {
-        let mut all = table.seen.iter().zip(&table.things);
-        all.find(|(seen, one)| name(one.from, seen) == review)
-            .and_then(|(_, one)| unsigned(one.from))
-            .map(|(by, _, _)| by.plugin)
-            .ok_or_else(|| Refusal::of("clashGone"))
-    })
-}
-
-#[tauri::command(async)]
-pub fn clash_shown(
-    window: tauri::WebviewWindow,
-    session: tauri::State<'_, Mutex<Session>>,
-    review: String,
-    bared: bool,
-) -> Answer<Shown> {
-    may_answer(&window, &session, &review)?;
-    shown(&session, Looked::wanted, (&review, bared))
-}
-
-pub(crate) fn shown(
-    session: &Mutex<Session>,
-    wanted: impl FnOnce(&Looked) -> Vec<Installed>,
-    (review, bared): (&str, bool),
-) -> Answer<Shown> {
-    on_table(session, wanted, |table| match table.asks(review) {
-        _ if table.asks_of_keys(review) => Ok(Shown::Keys {
-            review: review.to_owned(),
-            asks: Asks::Keys,
-        }),
-        true => table
-            .yes_shown(review, bared)
-            .map(|one| Shown::Yes(Box::new(one))),
-        false => table
-            .shown(review, bared)
-            .map(|one| Shown::Clash(Box::new(one))),
-    })
-}
-
-#[tauri::command(async)]
-pub fn clash_settle(
-    window: tauri::WebviewWindow,
-    session: tauri::State<'_, Mutex<Session>>,
-    review: String,
-    keep: Keep,
-    seen: Seen,
-) -> Answer<()> {
-    use tauri::Manager;
-    may_answer(&window, &session, &review)?;
-    let tells = settled(&session, Looked::wanted, (&review, keep, &seen))?;
-    heard(window.app_handle(), tells);
-    Ok(())
-}
-
-pub(super) fn heard(app: &tauri::AppHandle, tells: Option<String>) {
-    if let Some(plugin) = tells {
-        live::moved(app, MIRROR, Some(&plugin));
-    }
-    crate::plugins::kept::mirrors::waking::noted(app);
-}
-
-/// Written down alone: the next round looks at both again and does it.
-fn settled(
-    session: &Mutex<Session>,
-    wanted: impl FnOnce(&Looked) -> Vec<Installed>,
-    (review, keep, saw): (&str, Keep, &Seen),
-) -> Answer<Option<String>> {
-    let chosen = on_table(session, wanted, |table| table.answered(review, keep, saw))?;
-    written(session, chosen)
-}
-
-/// All of it or none: what one yes lets go is of one document.
-pub(super) fn written(session: &Mutex<Session>, chosen: Chosen) -> Answer<Option<String>> {
-    noted_down(&Looked::of(session), chosen.told)?;
-    Ok(chosen.tells)
-}
-
-pub(super) fn noted_down(looked: &Looked, all: Vec<(Spotted, Told)>) -> Answer<()> {
-    let failed = || Refusal::of("clashUnread");
-    let machine = looked.machine().ok_or_else(failed)?;
-    Book::change(&looked.home(), machine, |book| {
-        for (one, told) in all {
-            book.answer(one.spot(), told);
-        }
-    })
-    .map_err(|_| failed())
-}
-
-/// What waits so in one document. It costs nothing where no mirror is kept.
-#[tauri::command(async)]
-pub fn clashes_told(
-    window: tauri::WebviewWindow,
-    session: tauri::State<'_, Mutex<Session>>,
-    doc: String,
-) -> Answer<Vec<ClashTold>> {
-    only(&window, "main")?;
-    if crate::held(&session).state.mirrors().next().is_none() {
-        return Ok(Vec::new());
-    }
-    on_table(&session, Looked::wanted, |table| Ok(table.told(&doc)))
 }
 
 #[cfg(test)]
