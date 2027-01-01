@@ -62,7 +62,7 @@ export default function LentCard({
       key: "turn",
       label: fill(paused ? "agentResume" : "agentPause", place.named),
       glyph: paused ? "refresh" : "pause",
-      onPick: () => void agentsTurn(place.assistant, paused).then(changed).catch(failed),
+      onPick: () => void agentsTurn(place.assistant, paused).catch(failed).finally(changed),
     };
   };
   return (

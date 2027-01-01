@@ -13,6 +13,7 @@ use super::agents_homes::{self, Rooms, cannot, subfolders_made};
 #[cfg(test)]
 use super::agents_rest::at_rest;
 use super::agents_rest::{looked_apart, round_apart, uncarded_let_go, untagged};
+use super::agents_switched::{self, Switched};
 use crate::plugin_sheets::folder_kept;
 use crate::session::{Aside, Reads};
 use crate::wiring::agents::{self as places, ASSISTANTS, GLOBAL_FOLDER, Homes, Lead, Placed};
@@ -1096,7 +1097,10 @@ pub fn consented_here(
     let syncs = sync.unwrap_or(ledger.consented() && ledger.syncs(""));
     ledger.consent(true);
     ledger.turn_all(syncs);
-    ledger.keep(session.paths.data()).map_err(refused)?;
+    match sync {
+        Some(on) => agents_switched::kept(session, homes, &ledger, None, on).map(drop)?,
+        None => ledger.keep(session.paths.data()).map_err(refused)?,
+    }
     let gate = gated(session, &ledger);
     let writes = written_now(&ledger, &places::targets(homes, &gate, &ledger));
     Ok((ledger, addresses(&bodies(session), &gate), writes))
@@ -1199,7 +1203,9 @@ pub fn turned(
     if on {
         adopted_as_they_stand(session, homes, &mut ledger);
     }
-    ledger.keep(session.paths.data()).map_err(refused)?;
+    if agents_switched::kept(session, homes, &ledger, assistant, on)? == Switched::Held {
+        return Err(Refusal::of("pluginPlaceHeld"));
+    }
     Ok(match on {
         true => round_now(session, homes, &mut ledger),
         false => Rounded::default(),
@@ -1380,6 +1386,7 @@ pub(crate) fn rescanned(session: &mut Session, homes: &Homes, here: &str) -> Ans
 
 #[tauri::command(async)]
 pub fn agents_bring(
+    app: tauri::AppHandle,
     session: tauri::State<'_, Mutex<Session>>,
     chosen: Vec<String>,
     sync: Option<bool>,
@@ -1387,6 +1394,7 @@ pub fn agents_bring(
     let homes = homes()?;
     joined_here(&mut held(&session))?;
     let (ledger, known, writes) = consented_here(&held(&session), &homes, &here(), sync)?;
+    agents_switched::told(&app);
     let chosen: BTreeSet<String> = chosen.into_iter().collect();
     let bundled = super::tisty_skills::bundled_here();
     let (read, refused) = read_chosen(
@@ -1423,10 +1431,11 @@ pub fn agents_turn(
     let round = {
         let mut session = held(&session);
         joined_here(&mut session)?;
-        turned(&session, &homes, &here(), assistant.as_deref(), on)?
+        turned(&session, &homes, &here(), assistant.as_deref(), on)
     };
     let _ = crate::to_window::ToWindow::AgentsTurned.everywhere(&app);
-    Ok(round)
+    agents_switched::told(&app);
+    round
 }
 
 #[tauri::command]

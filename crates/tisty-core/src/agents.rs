@@ -29,7 +29,7 @@ pub use card::{
     Card, Endings, GLOBAL, KEY, Kind, brought, card_split, claimed, doc_of, hook_doc, invisible,
     leveled, meant_for, new_name, recarded, rendered, script_split,
 };
-pub use carried::{Carried, Links, Old, Room, carried, links};
+pub use carried::{Carried, Links, Old, Room, carried, links, switch};
 pub use draft::{
     COPILOT_ENVELOPE, DRAFT_BYTES_AT_MOST, DRAFT_FILES_AT_MOST, DRAFTS_WAITING_AT_MOST, MEMORY,
     Making, ONE_FILE_AT_MOST, ONE_FILE_MEMORY, SKILL_FILE, Undrafted, Whom, documents, draft_print,
