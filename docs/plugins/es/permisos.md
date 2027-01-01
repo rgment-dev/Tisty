@@ -39,7 +39,7 @@ Declara cada permiso en `permissions`, dentro de `manifest.json`:
 
 Desde la API 1.1, `device.record`, `network.local`, `mirror.obeyed`, `mirror.runnable`, `secrets.pass` y `sends.confirmed` también se pueden pedir solo como opcionales. No se conceden al instalar: la persona activa cada uno en los ajustes del plugin, cuando el plugin lo usa.
 
-Si una versión nueva pide otro permiso, el plugin queda en pausa hasta que la persona responda, aunque el permiso sea opcional.
+Si una versión nueva pide otro permiso, la persona lo ve al presionar **Actualizar**, y la versión que tiene sigue funcionando hasta que responda. Sin aceptar uno obligatorio, la versión nueva no se instala. Uno opcional que deja sin marcar queda apagado, y Tisty lo pide cuando el plugin lo use.
 
 ## Niveles de riesgo
 

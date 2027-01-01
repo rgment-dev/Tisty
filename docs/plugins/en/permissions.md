@@ -39,7 +39,7 @@ Declare each permission in `permissions`, inside `manifest.json`:
 
 Since API 1.1, `device.record`, `network.local`, `mirror.obeyed`, `mirror.runnable`, `secrets.pass` and `sends.confirmed` can also only be asked for as optional. They are not given at installation: the person turns each one on in the plugin's settings, once the plugin uses it.
 
-If a new version asks for another permission, the plugin is paused until the person answers, even if the permission is optional.
+If a new version asks for another permission, the person sees it when they press **Update**, and the version they have keeps working until they answer. Without accepting a required one, the new version is not installed. An optional one they leave unticked stays off, and Tisty asks for it when the plugin uses it.
 
 ## Risk levels
 

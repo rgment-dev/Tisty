@@ -46,7 +46,7 @@ Todo cambio de comportamiento debe estar en esta sección.
 
 ## Permisos nuevos
 
-Si la versión pide un permiso nuevo, un moderador la aprueba antes de publicarla. En los equipos que ya tienen el plugin, este queda en pausa hasta que la persona responde.
+Si la versión pide un permiso nuevo, un moderador la aprueba antes de publicarla. En los equipos que ya tienen el plugin, la versión anterior sigue funcionando hasta que la persona lo actualiza y responde.
 
 ## Cambiar de cuenta o de repositorio
 
