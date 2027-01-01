@@ -8,6 +8,7 @@ use tisty_core::Paths;
 use tisty_core::api::mcp::hook_runs::{self, Outcome, Run};
 use tisty_core::api::programs::scripts::answers::{self, Asked, On, Reply, Row};
 use tisty_core::api::programs::scripts::{self, Approval, Kept, Line, NotRun, Ready, Rest, heard};
+use tisty_core::api::syncing::agents::hook_script;
 use tisty_core::processes::{Ends, Held, Ran};
 use tisty_core::witness::{self, Fact, channel};
 use tisty_platform::{Current, Permissions, Processes, Tether};
@@ -43,7 +44,7 @@ const DRAINED_WITHIN: Duration = Duration::from_secs(1);
 enum Ended {
     By(i32),
     /// By what its author wrote for that end, which the person approved with it.
-    Answered(Reply),
+    Answered(Reply, Option<Unrun>),
     Late,
     /// Something other than Tisty ended it halfway.
     Cut,
@@ -53,6 +54,9 @@ enum Ended {
     Refused(&'static str),
     Failed(Outcome, String),
 }
+
+/// It answered for one that did not run.
+struct Unrun;
 
 struct Said {
     lang: Lang,
@@ -89,10 +93,10 @@ pub fn run(args: &[String]) -> ExitCode {
         said.not_run(&said.why("script-why-home"));
         return ExitCode::from(NOT_RUN);
     };
-    let (ended, seconds) = ended(&paths, &said, called, asked_at);
+    let (ended, seconds) = ended(&paths, &said, called, asked_at, None);
     match ended {
         Ended::By(code) => std::process::exit(code),
-        Ended::Answered(reply) => {
+        Ended::Answered(reply, _) => {
             let code = reply.code.unwrap_or_default();
             given(reply);
             std::process::exit(code)
@@ -117,14 +121,43 @@ pub fn run(args: &[String]) -> ExitCode {
         }
         Ended::Failed(outcome, why) => {
             said.not_run(&why);
-            witness::warn(
-                channel::HOOK,
-                "an approved script did not run",
-                &[("why", Fact::Code(outcome.word()))],
-            );
+            not_run(outcome);
             ExitCode::from(NOT_RUN)
         }
     }
+}
+
+/// Called as the hook it was, with what its assistant sent: it is always told when it did not run, and what it leaves
+/// running goes on. Why, when nothing was told of it.
+pub(crate) fn for_a_hook(paths: &Paths, key: &str, sent: Vec<u8>) -> Option<String> {
+    let called = scripts::called(key)?;
+    let said = Said {
+        lang: crate::spoken(),
+        key: key.to_owned(),
+    };
+    match ended(paths, &said, called, Instant::now(), Some(sent)).0 {
+        Ended::Answered(mut reply, unrun) => {
+            if unrun.is_some() && reply.errors.is_empty() {
+                reply.errors = hook_script::unstarted(called.1).into_bytes();
+            }
+            given(reply);
+            None
+        }
+        Ended::Failed(outcome, why) => {
+            not_run(outcome);
+            Some(why)
+        }
+        // What its rows answer for, or what the person chose.
+        Ended::By(_) | Ended::Late | Ended::Cut | Ended::Quiet | Ended::Refused(_) => None,
+    }
+}
+
+fn not_run(outcome: Outcome) {
+    witness::warn(
+        channel::HOOK,
+        "an approved script did not run",
+        &[("why", Fact::Code(outcome.word()))],
+    );
 }
 
 // What the script wrote may still wait for a caller that reads nothing, and this must not wait behind it.
@@ -142,7 +175,9 @@ fn ended(
     said: &Said,
     (plugin, name, line): (&str, &str, Option<&str>),
     asked_at: Instant,
+    hook: Option<Vec<u8>>,
 ) -> (Ended, u32) {
+    let lets_go = hook.is_some();
     let unread = || {
         let why = said.why("script-why-unread");
         (Ended::Failed(Outcome::Unregistered, why), 0)
@@ -173,7 +208,7 @@ fn ended(
     witness::opens(paths, witness::mark::HOOK);
     witness::catches(channel::HOOK);
     let sending = Instant::now();
-    let (heard, way, about) = match chosen(paths, said, &line) {
+    let (heard, way, about) = match chosen(paths, said, &line, hook) {
         Chosen::Runs(heard, way, about) => (heard, way, about),
         Chosen::Skips => return (Ended::Quiet, approval.seconds),
         Chosen::Unheard => {
@@ -224,14 +259,15 @@ fn ended(
                 input: heard,
                 ..caller()
             };
-            let ran = ready.and_then(|ready| ready.through(begins, held(&stopped), ends));
+            let ran = ready.and_then(|ready| ready.through(begins, held(&stopped, lets_go), ends));
             let code = ran.as_ref().ok().and_then(|ran| ran.code);
             call.foreseen = code.map(|_| false);
             (ran, None)
         }
         Some((asked, rows)) => {
             let asked = asked.with(&present, paths.cache());
-            let done = answers::settled(ready, &rows, &asked, heard, begins, held(&stopped));
+            let done =
+                answers::settled(ready, &rows, &asked, heard, begins, held(&stopped, lets_go));
             answers::swept(paths.cache(), std::time::SystemTime::now());
             let reply = match done.answered {
                 true => Some(done.reply),
@@ -269,7 +305,7 @@ fn ended(
         Err(why) => failed(&why, said),
     };
     call.outcome = match &ended {
-        Ended::By(_) | Ended::Answered(_) => Outcome::Ran,
+        Ended::By(_) | Ended::Answered(..) => Outcome::Ran,
         Ended::Late => Outcome::TimedOut,
         Ended::Cut => Outcome::Failed,
         Ended::Quiet | Ended::Refused(_) => Outcome::TurnedOff,
@@ -280,7 +316,12 @@ fn ended(
     hook_runs::end(&cache, open, &call);
     hook_runs::swept(&cache, jiff::Timestamp::now());
     let reply = reply.filter(|_| !taken.get());
-    (reply.map_or(ended, Ended::Answered), approval.seconds)
+    let unrun = matches!(ended, Ended::Failed(..)).then_some(Unrun);
+    let ended = match reply {
+        Some(reply) => Ended::Answered(reply, unrun),
+        None => ended,
+    };
+    (ended, approval.seconds)
 }
 
 type Heard = Box<dyn Read + Send>;
@@ -317,14 +358,22 @@ enum Chosen {
     Unheard,
 }
 
-fn chosen(paths: &Paths, said: &Said, line: &Line) -> Chosen {
+fn chosen(paths: &Paths, said: &Said, line: &Line, sent: Option<Vec<u8>>) -> Chosen {
     let reads = line.about.is_some() || answers::reads(&line.answers);
     if line.answers.is_empty() && !reads {
         return Chosen::Runs(Box::new(std::io::stdin()), None, None);
     }
     let (heard, fields): (Heard, serde_json::Value) = match reads {
         true => {
-            let Some((whole, fields)) = whole(SENT_WITHIN) else {
+            let came = match sent {
+                // A hook runs whatever its assistant sent, and gets it as it came.
+                Some(sent) => {
+                    let fields = heard::fields(&sent).unwrap_or_default();
+                    Some((sent, fields))
+                }
+                None => whole(SENT_WITHIN),
+            };
+            let Some((whole, fields)) = came else {
                 return Chosen::Unheard;
             };
             (Box::new(Cursor::new(whole)), fields)
@@ -477,11 +526,11 @@ fn taken_back(
     gone || stands(paths, plugin, distro) == Some(false) || shut_to(paths).is_some()
 }
 
-fn held(stopped: &dyn Fn() -> bool) -> Held<'_> {
+fn held(stopped: &dyn Fn() -> bool, lets_go: bool) -> Held<'_> {
     Held {
         stopped,
         tied: &|child| Current.tethered(child),
-        lets_go: false,
+        lets_go,
     }
 }
 

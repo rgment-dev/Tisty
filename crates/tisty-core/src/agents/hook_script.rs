@@ -43,6 +43,15 @@ pub fn down(name: &str, why: Option<&str>) -> String {
     )
 }
 
+/// What the person reads of a call that nothing looked at.
+pub fn unstarted(name: &str) -> String {
+    told(name, "could not start, so it checked nothing")
+}
+
+fn told(name: &str, what: &str) -> String {
+    format!("Tisty: the hook {name} {what}.\n")
+}
+
 // One text for every call: a script's answer is written before anybody knows what the call was.
 fn late(name: &str, seconds: u32) -> String {
     format!(
@@ -155,7 +164,7 @@ fn answers(yes: &HookYes, event: Event, client: Client) -> Vec<Table> {
 
 fn rows(yes: &HookYes, event: Event, client: Client) -> Vec<Row> {
     let (name, seconds) = (yes.name.as_str(), yes.timeout);
-    let told = |what: &str| text(format!("Tisty: the hook {name} {what}.\n"), String::new());
+    let told = |what: &str| text(told(name, what), String::new());
     let said = |words: &str| match event {
         Event::Start => Some(client.started(words)),
         Event::BeforeTool => client.let_through(words),
@@ -198,7 +207,7 @@ fn rows(yes: &HookYes, event: Event, client: Client) -> Vec<Row> {
             ..row(
                 On::NotRun,
                 silent(down),
-                told("could not start, so it checked nothing"),
+                text(unstarted(name), String::new()),
             )
         },
     ]
@@ -249,7 +258,7 @@ fn text(text: String, silent: String) -> Answer {
     Answer::Text {
         text,
         silent,
-        trim: false,
+        trim: true,
     }
 }
 

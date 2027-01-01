@@ -14,6 +14,8 @@ use crate::hook::command;
 use crate::hook::marks::Session;
 use crate::hook::said::{Client, Heard, Hosted};
 
+mod over;
+
 const BEFORE_TOOL: &str = "before-tool";
 const STOP: &str = "stop";
 const CURSOR: &str = "cursor";
@@ -150,6 +152,9 @@ pub fn run(args: &[String]) -> ExitCode {
         return ExitCode::SUCCESS;
     };
     let heard = crate::hook::heard();
+    if let Some(went) = over::over(&asked) {
+        return over::as_a_script(&asked, went, heard);
+    }
     let listened = Heard::read(&heard);
     let mut call = Call {
         born,
@@ -164,9 +169,7 @@ pub fn run(args: &[String]) -> ExitCode {
         call.kept(outcome);
     }
     if let Some(said) = &answer.said {
-        let mut out = std::io::stdout().lock();
-        let _ = out.write_all(said.as_bytes());
-        let _ = out.flush();
+        say(said);
     }
     if let (Some(outcome), Some(failed)) = (answer.outcome, answer.failed) {
         call.told(&asked, outcome, failed);
@@ -613,6 +616,12 @@ fn publishes(event: &str, heard: &[u8]) -> bool {
     ) && ToolCall::read(heard)
         .command()
         .is_some_and(|command| !command::published(command).is_empty())
+}
+
+fn say(said: &str) {
+    let mut out = std::io::stdout().lock();
+    let _ = out.write_all(said.as_bytes());
+    let _ = out.flush();
 }
 
 fn told(name: &str, what: &str) {
