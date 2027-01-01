@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import Ajv from "ajv";
-import { doorsOf, gainedOf, indexOf, numbersOf, pageOf, typeOf, typesOf, waitsOf } from "./plugin-contract.mjs";
+import { doorsOf, gainedOf, indexOf, numbersOf, pageOf, sourcesOf, typeOf, typesOf, waitsOf } from "./plugin-contract.mjs";
 import { straysIn } from "./plugin-contract-standard.mjs";
 import { packageOf } from "./plugin-kit.mjs";
 
@@ -291,7 +291,20 @@ test("each file of the types takes from the others only what it names", () => {
   assert.doesNotMatch(files["shapes.ts"], /^import /m);
   assert.doesNotMatch(files["shapes.ts"], /^export (?:type|interface) \w+Args\b/m);
   assert.match(files["contract.ts"], /^\} from "\.\/args";$/m);
-  for (const [name, code] of Object.entries(files)) assert.ok(code.split("\n").length < 1_500, name);
+  for (const [name, code] of Object.entries(sourcesOf(contract))) assert.ok(code.split("\n").length < 1_500, name);
+});
+
+test("the package keeps each call in the file of its family, once, and the contract puts them together", () => {
+  const files = sourcesOf(contract);
+  const callsIn = (code) => [...code.matchAll(/^ {2}"?([\w.]+)"?: \{/gm)].map(([, name]) => name);
+  const kept = Object.keys(files).filter((name) => name.endsWith("Methods.ts"));
+  assert.deepEqual(kept.flatMap((name) => callsIn(files[name])).sort(), contract.methods.map((one) => one.name).sort());
+  assert.deepEqual(callsIn(files["contract.ts"]), []);
+  for (const name of kept.filter((one) => one !== "pluginMethods.ts")) {
+    const family = files[name].match(/^export interface (\w+) \{$/m)[1];
+    assert.match(files["contract.ts"], new RegExp(`^import type \\{ ${family} \\} from "\\./${name.replace(".ts", "")}";$`, "m"));
+    assert.match(files["contract.ts"], new RegExp(`^(?: {4}| {2}extends )${family}(?:,| \\{\\})$`, "m"));
+  }
 });
 
 test("what only tasks, documents and links use goes apart from what the rest share", () => {
