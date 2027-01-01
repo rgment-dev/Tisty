@@ -65,6 +65,29 @@ fn a_reach_that_changed_meanwhile_ends_it_only_when_it_may_no_longer_be_read() {
 }
 
 #[test]
+fn only_what_one_of_its_reads_asked_for_ends_the_answer() {
+    let given = |all: &[&str]| {
+        let mut record = holding(all);
+        record.api = "1.1.0".to_owned();
+        record
+    };
+    let all = ["history.read", "docs.read", "tasks.read"];
+    let read = || again(&given(&all))(Method::named("history.list").unwrap()).unwrap();
+    let asked = [read(), read()];
+    assert!(asked[1].holds("docs.read"));
+
+    let stands_with = |left: &[&str]| {
+        let approved = Approved::default();
+        assert!(approved.open(given(left)));
+        all_stand(&asked, &approved)
+    };
+    assert!(stands_with(&all));
+    assert!(stands_with(&["history.read", "docs.read"]));
+    assert!(!stands_with(&["history.read", "tasks.read"]));
+    assert!(!stands_with(&["docs.read", "tasks.read"]));
+}
+
+#[test]
 fn what_is_watched_is_never_told_as_pressed_and_always_waits_as_the_read_it_is() {
     let args = json!({ "of": { "doc": "x" } });
     for name in ["tasks.list", "docs.draw", "store.getAll", "history.list"] {
@@ -93,7 +116,7 @@ fn a_plugin_of_the_next_api_holding_nothing_watches_its_places_and_is_told_as_th
     let who = Installed::read(record.to_string().as_bytes()).unwrap();
     for name in ["live.watch", "live.drop"] {
         let door = tisty_plugin::family::door(name).unwrap();
-        assert!(lacks::person(&who, Method::Next(door)).is_none(), "{name}");
+        assert!(again(&who)(Method::Next(door)).is_ok(), "{name}");
     }
 
     let (watch, wakes) = watch_of(&who, "places.list", Value::Null).unwrap();

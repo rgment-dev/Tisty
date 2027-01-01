@@ -1,5 +1,6 @@
 //! A page watches what it may read, and is told again once it moves.
 
+use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
 
 use serde_json::{Map, Value};
@@ -12,8 +13,9 @@ use tisty_plugin::watching::watched;
 use super::gathered::whole;
 use super::news::Told;
 use crate::plugin_bridge::agents::again;
-use crate::plugin_bridge::{Calls, answered, lacks, patience, until_free};
+use crate::plugin_bridge::{Calls, answered, patience, until_free};
 use crate::plugin_docs::HandAt;
+use crate::plugins::Pass;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::watches::{Key, Watch, Watches};
 use crate::{Session, held};
@@ -35,9 +37,7 @@ fn watch_of(
 ) -> Result<(Watch, Vec<&'static str>), Fault> {
     let method = Method::named(method).ok_or(Refused::Unfit)?;
     let how = watched(method).ok_or(Refused::Unfit)?;
-    if let Some(lacks) = lacks::person(record, method) {
-        return Err(Refused::Lacks(lacks).into());
-    }
+    again(record)(method)?;
     let mut args = match args {
         Value::Null => Map::new(),
         Value::Object(args) => args,
@@ -103,10 +103,8 @@ pub fn plugin_watch_judged(
     let key = key_of(&window, id, watch);
     let kept = watches.kept(&key).ok_or(Refused::Stopped)?;
     let record = approved.record(&key.plugin).ok_or(Refused::Stopped)?;
-    match lacks::person(&record, kept.method) {
-        Some(lacks) => Err(Refused::Lacks(lacks).into()),
-        None => Ok(()),
-    }
+    again(&record)(kept.method)?;
+    Ok(())
 }
 
 /// What a page watches as it stands now, or nothing when it is what it heard last. With `afresh`, whatever it heard.
@@ -126,9 +124,7 @@ pub async fn plugin_watched(
         .state::<Approved>()
         .record(&key.plugin)
         .ok_or(Refused::Stopped)?;
-    if let Some(lacks) = lacks::person(&record, kept.method) {
-        return Err(Refused::Lacks(lacks).into());
-    }
+    again(&record)(kept.method)?;
     let record = Arc::new(record);
     // As long as the same read asked for by itself: to watch is neither faster nor slower.
     let wait = patience(kept.method);
@@ -136,9 +132,12 @@ pub async fn plugin_watched(
         let (app, label) = (app.clone(), key.window.clone());
         let (record, kept) = (Arc::clone(&record), Arc::clone(&kept));
         let work = tauri::async_runtime::spawn_blocking(move || {
+            let asked = RefCell::new(vec![again(&record)(kept.method)?]);
             let one = |method: Method, args: &Value| {
                 let pass = again(&record)(method)?;
-                answered(&app, &label, &pass, by_itself(method, args), None, &ticket)
+                let said = answered(&app, &label, &pass, by_itself(method, args), None, &ticket);
+                asked.borrow_mut().push(pass);
+                said
             };
             let session = app.state::<Mutex<Session>>();
             let now = || Arc::clone(&held(&session).state);
@@ -148,7 +147,7 @@ pub async fn plugin_watched(
             if ticket.stopped() {
                 return Err(Refused::Cancelled.into());
             }
-            if !approved.stands(&record, kept.method) {
+            if !all_stand(&asked.borrow(), &approved) {
                 return Err(cut_off(approved.record(&record.id).as_ref(), kept.method).into());
             }
             Ok(kept.news(value?, afresh))
@@ -163,12 +162,17 @@ fn by_itself(method: Method, args: &Value) -> (Method, &Value, Option<&HandAt>) 
     (method, args, None)
 }
 
+/// It is told as one answer, so what any of its reads leaned on holds it.
+fn all_stand(asked: &[Pass], approved: &Approved) -> bool {
+    asked.iter().all(|pass| pass.stands(approved))
+}
+
 /// What it may read changed while it was read: over when it may no longer, and read again when it still may, or may less.
 fn cut_off(now: Option<&Installed>, method: Method) -> Refused {
     let Some(now) = now else {
         return Refused::Stopped;
     };
-    lacks::person(now, method).map_or(Refused::Busy, Refused::Lacks)
+    again(now)(method).err().unwrap_or(Refused::Busy)
 }
 
 #[cfg(test)]

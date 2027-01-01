@@ -97,6 +97,7 @@ fn passed(name: &str) -> Option<AnswersWithAPass> {
         "device" => device::answer,
         "files" | "places" => files::answer,
         "history" => history::answer,
+        "live" => calls::live::answer,
         "network" => network::answer,
         "processes" => scripts::answer,
         "store" => store::answer,
@@ -113,7 +114,6 @@ fn answers(name: &str) -> Option<Answers> {
         "docs.removeEntries" => filing::answer,
         _ => match name.split_once('.')?.0 {
             "drafts" => drafts::answer,
-            "live" => calls::live::answer,
             "mirror" => mirror::answer,
             "reviews" => reviews::answer,
             #[cfg(tisty_flag = "plugin_talks")]
