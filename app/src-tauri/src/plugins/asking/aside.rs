@@ -26,7 +26,7 @@ use tisty_plugin::watching::FILES;
 use ulid::Ulid;
 
 use super::changed::{Looked, asked_in_part};
-use crate::answers::agents_sync::too_long;
+use crate::answers::agents_sync::{Line, too_long};
 use crate::plugin_next::Called;
 use crate::plugin_next::live::moved;
 use crate::plugins::Pass;
@@ -34,7 +34,10 @@ use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::reading::{Unasked, covered_as_read, looking, reached};
 use crate::plugins::kept::placed::standing::{Here, shown as written};
-use crate::plugins::kept::set_aside::{Now, all_of, awake, copies, one_at_a_time, refused, thing};
+use crate::plugins::kept::plain::plain_to_see;
+use crate::plugins::kept::set_aside::{
+    Now, all_of, awake, copies, inside_of, one_at_a_time, one_of, refused, thing,
+};
 use crate::{Answer, Refusal, Session};
 
 pub mod own;
@@ -57,8 +60,17 @@ pub struct Spot {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Wish {
-    Out { piece: Piece, says: String },
-    Back { id: String },
+    Out {
+        piece: Piece,
+        says: String,
+    },
+    Back {
+        id: String,
+    },
+    /// Kept no more, and its file stays as it is.
+    Forget {
+        id: String,
+    },
 }
 
 /// One question to the person, and all that has to come out the same for their yes to count.
@@ -110,7 +122,11 @@ pub fn asks(
         }
     };
     let ticket = Ulid::generate().to_string();
-    let looked = seen(&ticket, does(&wish, &change), &spot.at, &change);
+    let does = does(&wish, &change);
+    let looked = match &wish {
+        Wish::Forget { .. } => asked_to_lose(&ticket, does, &spot.at, &change.said).with_veils(),
+        Wish::Out { .. } | Wish::Back { .. } => seen(&ticket, does, &spot.at, &change),
+    };
     let sheet = Sheet {
         ticket: ticket.clone(),
         pass: Arc::new(asked.pass.also(Method::Next(asked.door))?),
@@ -134,6 +150,9 @@ fn work(
     (place, inside): (&str, &str),
 ) -> Result<Worked, Refused> {
     let private = now.paths.private();
+    if let Wish::Forget { id } = wish {
+        return losing(&now.paths, pass, id).map(Some);
+    }
     let given = placed(pass, &private, place)?;
     let book = now.book()?;
     looking(&private, &given, |here, unasked| {
@@ -159,7 +178,7 @@ fn worked_out(
     let home = paths.asides();
     let one = match wish {
         Wish::Back { id } => Some(aside::one(&home, id, &awake).map_err(refused)?),
-        Wish::Out { .. } => None,
+        Wish::Out { .. } | Wish::Forget { .. } => None,
     };
     let piece = match (wish, &one) {
         (Wish::Out { piece, .. }, _) => piece,
@@ -194,6 +213,32 @@ fn worked_out(
     Ok(Some((spot, change)))
 }
 
+/// Neither its file nor its place is asked for: one that is gone is why there is no giving it back.
+fn losing(paths: &Paths, pass: &Pass, id: &str) -> Result<(Spot, aside::Asked), Refused> {
+    let one = one_of(paths, &pass.whose(), id)?;
+    pass.needs(takes(&one.at, &one.piece).0)?;
+    let inside = inside_of(&one).ok_or(Refused::Missing)?;
+    let key = VeilKey::here(&paths.private()).map_err(|_| Refused::Failed)?;
+    let from = (pass.id(), one.place.as_str(), inside.as_str());
+    let says = one.covered(|text| covered_as_read(&key, from, text));
+    let change = aside::Asked::lost(says.ok_or(Refused::Unfit)?);
+    let spot = Spot {
+        place: one.place,
+        inside,
+        root: one.root,
+        at: one.at,
+    };
+    Ok((spot, change))
+}
+
+/// The permission a piece needs, and what its place has to be given for.
+fn takes(at: &Path, piece: &Piece) -> (&'static str, PlaceUse) {
+    match runs(at, piece) || closed::written(at) == Some(Shut::Runs) {
+        true => ("mirror.runnable", PlaceUse::Runnable),
+        false => ("mirror.obeyed", PlaceUse::Obeyed),
+    }
+}
+
 fn from<'a>(whose: &'a Whose, spot: &'a Spot, piece: &'a Piece) -> aside::From<'a> {
     aside::From {
         whose,
@@ -220,10 +265,7 @@ fn spot(
     let root = PathBuf::from(written(&stood.real.ok_or(Refused::Missing)?));
     // As it is written everywhere else, or the same file would be two for the mirrors.
     let at = PathBuf::from(written(&at));
-    let (permission, takes) = match runs(&at, piece) || closed::written(&at) == Some(Shut::Runs) {
-        true => ("mirror.runnable", PlaceUse::Runnable),
-        false => ("mirror.obeyed", PlaceUse::Obeyed),
-    };
+    let (permission, takes) = takes(&at, piece);
     pass.needs(permission)?;
     match given.kind == PlaceKind::Folder && given.uses.contains(&takes) {
         true => Ok(Spot {
@@ -250,6 +292,7 @@ fn does(wish: &Wish, change: &aside::Asked) -> &'static str {
         Wish::Out { .. } => "asides",
         Wish::Back { .. } if change.there => "gives",
         Wish::Back { .. } => "givesElsewhere",
+        Wish::Forget { .. } => "forgets",
     }
 }
 
@@ -270,6 +313,22 @@ fn seen(ticket: &str, does: &'static str, at: &Path, change: &aside::Asked) -> L
     let mut looked = asked_in_part(ticket, does, at, None, sides).with_veils();
     if let Looked::Ask { print, .. } = &mut looked {
         *print = whole;
+    }
+    looked
+}
+
+/// Words that are lost and nothing takes their place: there is nothing to compare, so all of them are shown.
+fn asked_to_lose(ticket: &str, does: &'static str, at: &Path, words: &str) -> Looked {
+    let words = words.as_bytes();
+    let mut looked = asked_in_part(ticket, does, at, None, (Some(words), None));
+    if let Looked::Ask { lines, cut, .. } = &mut looked {
+        let all = plain_to_see(words);
+        let line = |text: &str| Line {
+            side: "tisty",
+            text: text.to_owned(),
+        };
+        *lines = String::from_utf8_lossy(&all).lines().map(line).collect();
+        *cut = false;
     }
     looked
 }
@@ -372,6 +431,10 @@ fn agreed(
         Wish::Back { id } => {
             let one = aside::one(&home, id, &awake).map_err(not_written)?;
             aside::put_back(&home, &copies, &one, &change).map_err(not_written)?;
+            told_back(&spot.place, &spot.inside).and_then(|told| said(&told))
+        }
+        Wish::Forget { id } => {
+            aside::forget(&home, id).map_err(not_written)?;
             told_back(&spot.place, &spot.inside).and_then(|told| said(&told))
         }
     };

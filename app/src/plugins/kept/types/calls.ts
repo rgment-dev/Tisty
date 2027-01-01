@@ -61,6 +61,7 @@ import type {
   FileRead,
   FileSetAside,
   FilesAddArgs,
+  FilesForgetAsideArgs,
   FilesListArgs,
   FilesListAsideArgs,
   FilesPutBackArgs,
@@ -622,6 +623,15 @@ export interface TistyMethods
    * (critical). Since 1.1.
    */
   "files.putBack": { args: FilesPutBackArgs; value: Settled };
+  /**
+   * Stops keeping a piece that files.setAside took out, without giving it back to its file. The
+   * person is always asked first, over the whole piece with its passwords and keys covered, because
+   * after a yes Tisty cannot put it back. The file is neither read nor written, so it works when
+   * the file or its place is gone. A piece its file says again needs no question: files.putBack
+   * lets it go. It needs the permission setting it aside needed. Permission `mirror.obeyed`
+   * (critical) or `mirror.runnable` (critical). Since 1.1.
+   */
+  "files.forgetAside": { args: FilesForgetAsideArgs; value: Settled };
   /**
    * Lists the pieces the plugin set aside on this computer that are not back yet. Only its own, the
    * oldest first, in pages. What each one says comes only with files.read and in a place the person

@@ -8,7 +8,7 @@ use tisty_core::api::syncing::aside::Aside;
 use tisty_core::api::syncing::pieces::{Kind, Piece};
 use tisty_core::event::Whose;
 use tisty_plugin::calls::mirror::aside::{
-    AsideCard, AsideKind, AsidePart, FilesListAside, FilesPutBack, FilesSetAside,
+    AsideCard, AsideKind, AsidePart, FilesForgetAside, FilesListAside, FilesPutBack, FilesSetAside,
 };
 use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Fault, Listed, Refused, json as said, read};
@@ -17,7 +17,7 @@ use tisty_plugin::watching::FILES;
 use crate::Session;
 use crate::plugin_next::Called;
 use crate::plugin_next::live::moved;
-use crate::plugins::asking::aside::{Wish, asks};
+use crate::plugins::asking::aside::{Shown, Wish, asks};
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::reading::covered_as_read;
 use crate::plugins::kept::set_aside::{Now, all_of, inside_of, one_of, thing};
@@ -41,14 +41,17 @@ pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
         }
         "files.putBack" => {
             let args = read::<FilesPutBack>(asked.args)?;
-            let one = one_of(&now.paths, &asked.pass.whose(), args.aside.as_str())?;
-            let inside = inside_of(&one).ok_or(Refused::Missing)?;
-            let wish = Wish::Back { id: one.id.clone() };
-            let shown = asks(asked, &now, wish, (&one.place, &inside))?;
+            let wish = |id| Wish::Back { id };
+            let shown = of_one(asked, &now, args.aside.as_str(), wish)?;
             if shown.done.is_some() {
                 moved(asked.app, FILES, Some(asked.pass.id()));
             }
             Ok(said(&shown)?)
+        }
+        "files.forgetAside" => {
+            let args = read::<FilesForgetAside>(asked.args)?;
+            let wish = |id| Wish::Forget { id };
+            Ok(said(&of_one(asked, &now, args.aside.as_str(), wish)?)?)
         }
         "files.listAside" => {
             let args = read::<FilesListAside>(asked.args)?;
@@ -67,6 +70,17 @@ pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
         }
         _ => Err(Refused::Unknown.into()),
     }
+}
+
+fn of_one(
+    asked: &Called<'_>,
+    now: &Now,
+    id: &str,
+    wish: impl FnOnce(String) -> Wish,
+) -> Result<Shown, Fault> {
+    let one = one_of(&now.paths, &asked.pass.whose(), id)?;
+    let inside = inside_of(&one).ok_or(Refused::Missing)?;
+    asks(asked, now, wish(one.id), (&one.place, &inside))
 }
 
 fn place_of(of: &Thing) -> Result<(&str, &str), Refused> {

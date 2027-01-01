@@ -39,7 +39,9 @@ pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
         }
         "files.list" => listing::list(asked),
         "files.read" => read_one(asked),
-        "files.setAside" | "files.putBack" | "files.listAside" => aside::answer(asked),
+        "files.setAside" | "files.putBack" | "files.forgetAside" | "files.listAside" => {
+            aside::answer(asked)
+        }
         "files.add" => adding::add(asked),
         _ => Err(Refused::Unknown.into()),
     }

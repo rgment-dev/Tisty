@@ -66,6 +66,7 @@ const ONLY_ASKS: &[&str] = &[
 /// They write once the person says yes, each in the file that counts it.
 const COUNTS_FROM_THE_YES: &[(&str, &str)] = &[
     ("device.record", "plugin_next/device"),
+    ("files.forgetAside", "plugins/asking/aside"),
     ("files.putBack", "plugins/asking/aside"),
     ("files.setAside", "plugins/asking/aside"),
     ("history.restore", "plugin_next/history"),

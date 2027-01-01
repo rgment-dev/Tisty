@@ -729,3 +729,93 @@ fn a_yes_stands_on_the_permission_its_piece_takes_and_on_no_other() {
     assert!(stands_without(&mut record, "mirror.runnable"));
     assert!(!stands_without(&mut record, "mirror.obeyed"));
 }
+
+fn forgets(desk: &Desk, record: &Installed, id: &str) -> Result<Sheet, Refused> {
+    let (spot, change) = losing(&desk.paths(), &passing(record), id)?;
+    Ok(Sheet {
+        ticket: "sheet-1".to_owned(),
+        pass: Arc::new(passing(record)),
+        wish: Wish::Forget { id: id.to_owned() },
+        spot,
+        change,
+    })
+}
+
+fn forgotten(desk: &Desk, sheet: &Sheet, id: &str, still: bool) -> Answer<Value> {
+    let work = || losing(&desk.paths(), &sheet.pass, id).map(Some);
+    agreed(&desk.paths(), sheet, &work, &|| still)
+}
+
+#[test]
+fn a_piece_is_let_go_only_on_a_yes_and_even_when_its_file_and_its_place_are_gone() {
+    let desk = Desk::new();
+    desk.put("a.md", NOTES);
+    let id = desk.takes("a.md", (Kind::Line, "export", "export A=1"));
+    std::fs::remove_dir_all(&desk.at).unwrap();
+    std::fs::remove_dir_all(desk.paths().plugin_places()).unwrap();
+    let sheet = forgets(&desk, &desk.record, &id).unwrap();
+    assert_eq!(does(&sheet.wish, &sheet.change), "forgets");
+    let stopped = forgotten(&desk, &sheet, &id, false).unwrap_err();
+    assert_eq!(stopped.code.to_string(), "stopped");
+    assert_eq!(desk.records(), 1);
+
+    let told = forgotten(&desk, &sheet, &id, true).unwrap();
+    assert_eq!(told["answer"], "done");
+    assert_eq!(told["things"][0]["file"], "a.md");
+    assert_eq!(desk.records(), 0);
+    assert!(!desk.at.exists());
+    assert!(forgotten(&desk, &sheet, &id, true).is_err());
+}
+
+#[test]
+fn letting_a_piece_go_leaves_its_file_as_it_is_and_the_others_kept() {
+    let desk = Desk::new();
+    desk.put("a.md", NOTES);
+    let first = desk.takes("a.md", (Kind::Line, "export", "export A=1"));
+    let second = desk.takes("a.md", (Kind::Line, "export", "export B=2"));
+    let without = desk.file("a.md");
+    let sheet = forgets(&desk, &desk.record, &first).unwrap();
+    forgotten(&desk, &sheet, &first, true).unwrap();
+    assert_eq!(desk.file("a.md"), without);
+    assert_eq!(desk.records(), 1);
+    assert!(aside::one(&desk.paths().asides(), &second, &|_| true).is_ok());
+}
+
+#[test]
+fn only_who_set_a_piece_aside_lets_it_go_and_with_the_permission_it_took() {
+    let desk = Desk::new();
+    desk.put("s.json", LIST);
+    let id = desk.takes("s.json", (Kind::Item, "list", "\"mine\""));
+    let mut other = desk.record.clone();
+    other.id = "two.example".into();
+    assert_eq!(forgets(&desk, &other, &id).err(), Some(Refused::Missing));
+    let less = holding(&["mirror.obeyed"]);
+    assert!(forgets(&desk, &less, &id).is_err());
+    assert!(forgets(&desk, &holding(&["mirror.runnable"]), &id).is_ok());
+}
+
+#[test]
+fn what_is_let_go_is_shown_whole_with_its_secret_covered() {
+    let desk = Desk::new();
+    let was = "env:\n  - name: DB_PASSWORD\n    value: Tr0ub4dor3xK\n";
+    desk.put("a.md", was);
+    let shown = desk.shown("a.md", was);
+    let says = shown.lines().nth(2).unwrap().trim().to_owned();
+    let id = desk.takes("a.md", (Kind::Line, "value", &says));
+    let sheet = forgets(&desk, &desk.record, &id).unwrap();
+    let looked = asked_to_lose("t", "forgets", &sheet.spot.at, &sheet.change.said).with_veils();
+    let told = serde_json::to_value(&looked).unwrap();
+    assert_eq!(told["lines"], json!([{ "side": "tisty", "text": says }]));
+    assert!(!told.to_string().contains("Tr0ub4dor3xK"), "{told}");
+}
+
+#[test]
+fn a_long_piece_let_go_is_shown_to_its_last_line() {
+    let words = "one\n".repeat(5_000) + "last";
+    let looked = asked_to_lose("t", "forgets", Path::new("a.md"), &words);
+    let told = serde_json::to_value(&looked).unwrap();
+    assert_eq!(told["cut"], false);
+    let lines = told["lines"].as_array().unwrap();
+    assert_eq!(lines.len(), 5_001);
+    assert_eq!(lines[5_000]["text"], "last");
+}
