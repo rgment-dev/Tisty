@@ -5,13 +5,14 @@ use tempfile::TempDir;
 
 use super::*;
 use crate::event::{DocAdd, Filed, FolderAdd, Op, OwnKept, Said, Way, Whence, Whose};
-use crate::mirror::keys::tests::Brings;
+use crate::mirror::keys::any_seal;
+use crate::mirror::keys::tests::{Brings, IN_A_LINK, Whole};
 use crate::mirror::{
     Act, Desk, FILED, Grant, KeysSaid, Outside, Owned, Pause, Place, Side, Texts, due as all_due,
     foresee, round,
 };
 use crate::model::Kept;
-use crate::veiled::Seal;
+use crate::veiled::{Hides, Seal, veiled};
 use crate::{Paths, State, Store, docs};
 use jiff::Timestamp;
 
@@ -883,6 +884,41 @@ fn a_folder_that_only_comes_in_asks_of_its_passwords_and_brings_them_as_the_pers
     assert_eq!(says(&mut world, Ok(true)), [Act::Bring]);
     assert_eq!((world.only().1, hid(&world)), (words, 0));
     assert_eq!(world.turn(), [Act::Rest]);
+}
+
+#[test]
+fn a_new_file_that_cannot_come_covered_says_why_and_comes_as_it_is_once_the_person_says_so() {
+    let marked = veiled(
+        concat!("token ghp_", "FAKEsecretTOKEN1234567890abcdefgh\n"),
+        Hides::Known,
+        &any_seal(),
+    );
+    let only_in = |_| {
+        json!({
+            "of": {}, "to": [{ "place": "out", "at": "" }],
+            "ways": { "out": false, "back": true }, "comes": true,
+        })
+    };
+    for (mut world, words, why) in [
+        (World::new(whole), marked.text, Why::Marked),
+        (World::new(whole), IN_A_LINK.to_owned(), Why::Showing),
+        (World::new(only_in), IN_A_LINK.to_owned(), Why::Showing),
+    ] {
+        let says = |world: &mut World, said| {
+            world.keys = KeysSaid(Some(std::rc::Rc::new(Whole(said))));
+            world.turn()
+        };
+        let words = format!("# One\n\n{words}");
+        world.file("One.md", &words);
+        assert_eq!(says(&mut world, None), [Act::Wait(why)]);
+        let left_out = Some(Err(Why::Secret));
+        assert_eq!(says(&mut world, left_out), [Act::Wait(Why::Secret)]);
+        assert_eq!(world.docs(), []);
+        assert_eq!(says(&mut world, Some(Ok(()))), [Act::Bring]);
+        assert_eq!(world.only().1, words);
+        assert_eq!(world.files(), [said("One.md", &words)]);
+        assert_eq!(world.turn(), [Act::Rest]);
+    }
 }
 
 #[test]

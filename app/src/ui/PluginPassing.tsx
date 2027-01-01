@@ -42,39 +42,52 @@ const NEXT: Readonly<Record<Passing["from"], Word>> = {
 const TITLE = {
   read: "pluginPassingTitle",
   in: "pluginPassingInTitle",
+  marked: "pluginPassingMarkedTitle",
+  showing: "pluginPassingShowingTitle",
   out: "pluginPassingOutTitle",
   shaped: "pluginPassingShapedTitle",
 } as const;
 const ONCE = {
   read: "pluginPassingOnce",
   in: "pluginPassingInOnce",
+  marked: "pluginPassingInOnce",
+  showing: "pluginPassingInOnce",
   out: "pluginPassingOnce",
   shaped: "pluginPassingShapedOnce",
 } as const;
-const GO_OUT: Readonly<Record<PassingWord, Word>> = {
+const BRINGS: Readonly<Record<PassingWord, Word>> = {
+  covered: "pluginPassingGoCovered",
+  leftOut: "pluginPassingGoLeftOut",
+  asIs: "pluginPassingGoAsIs",
+};
+const COPIES: Readonly<Record<PassingWord, Word>> = {
   covered: "pluginPassingOutGoLeftOut",
   leftOut: "pluginPassingOutGoLeftOut",
   asIs: "pluginPassingOutGoAsIs",
 };
 const GO: Readonly<Record<PassingToward, Readonly<Record<PassingWord, Word>>>> = {
-  read: {
-    covered: "pluginPassingGoCovered",
-    leftOut: "pluginPassingGoLeftOut",
-    asIs: "pluginPassingGoAsIs",
-  },
-  in: {
-    covered: "pluginPassingGoCovered",
-    leftOut: "pluginPassingGoLeftOut",
-    asIs: "pluginPassingGoAsIs",
-  },
-  out: GO_OUT,
-  shaped: GO_OUT,
+  read: BRINGS,
+  in: BRINGS,
+  marked: BRINGS,
+  showing: BRINGS,
+  out: COPIES,
+  shaped: COPIES,
 };
 /** A file of the person's, whoever makes it. */
 const toFile = (toward: PassingToward): boolean => toward === "out" || toward === "shaped";
 
+/** Why some cannot come covered. */
+const WHOLE: Partial<Readonly<Record<PassingToward, Word>>> = {
+  marked: "pluginPassingMarkedWhy",
+  showing: "pluginPassingShowingWhy",
+};
+
 const keysIn = (things: readonly PassingThing[]): number =>
   things.reduce((all, { keys, more }) => all + Math.max(1, keys.length + more), 0);
+
+/** Those a file with marks has in sight too. */
+const bareIn = (things: readonly PassingThing[]): number =>
+  things.reduce((all, { keys, more }) => all + keys.length + more, 0);
 
 const listed = (all: readonly string[]): string =>
   new Intl.ListFormat(locale(), { type: "conjunction" }).format(all);
@@ -88,7 +101,7 @@ const waysOf = ({ ways, sites }: PassingReader): string =>
     ),
   );
 
-function Thing({ thing }: { thing: PassingThing }) {
+function Thing({ thing, bare }: { thing: PassingThing; bare: Word }) {
   const named = thing.keys.map(({ named, line }) =>
     fill("pluginPassingKey", named ? plainToSee(named) : t("pluginSendKeyBare"), String(line)),
   );
@@ -98,7 +111,7 @@ function Thing({ thing }: { thing: PassingThing }) {
         <bdi>{thing.title ? plainToSee(thing.title) : t("pluginPassingPiece")}</bdi>
       </p>
       <p className="text-[11.5px] text-soft">
-        {named.length > 0 ? named.join(" · ") : t("pluginSendKeyBare")}
+        {named.length > 0 ? named.join(" · ") : t(bare)}
         {thing.more > 0 && ` · ${perCount("pluginSendKeysMore", thing.more)}`}
       </p>
     </li>
@@ -142,11 +155,14 @@ function Readers({ passing, keys, end }: AllReads) {
         <span ref={end} className="block h-px" />
       </p>
     );
+  const here = toward === "read" || toFile(toward);
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the keys scroll a long list, so Tab has to reach it
     <div tabIndex={0} className="mt-1 max-h-[30vh] overflow-auto text-[11.5px] leading-relaxed">
       <p className="text-soft">
-        {perCount(toward === "in" ? "pluginPassingInReaders" : "pluginPassingReaders", keys)}
+        {toward === "marked"
+          ? t("pluginPassingMarkedReaders")
+          : perCount(here ? "pluginPassingReaders" : "pluginPassingInReaders", keys)}
       </p>
       <ul className="mt-0.5 list-disc space-y-0.5 pl-4">
         <Reader name={plainToSee(own.name)} reader={own} keys={keys} />
@@ -156,9 +172,7 @@ function Readers({ passing, keys, end }: AllReads) {
       )}
       {(kept.length > 0 || agents || travels) && (
         <>
-          {toward !== "in" && (
-            <p className="mt-1.5 text-soft">{perCount("pluginPassingKeeps", keys)}</p>
-          )}
+          {here && <p className="mt-1.5 text-soft">{perCount("pluginPassingKeeps", keys)}</p>}
           <ul className="mt-0.5 list-disc space-y-0.5 pl-4">
             {kept.map(([id, one]) => (
               <Reader key={id} name={plainToSee(one.name)} reader={one} keys={keys} />
@@ -210,7 +224,7 @@ function Choice({
 
 const leftOutWhy = (toward: PassingToward, name: string): string => {
   if (toward === "read") return fill("pluginPassingLeftOutWhy", name);
-  return t(toward === "in" ? "pluginPassingInLeftOutWhy" : "pluginPassingOutLeftOutWhy");
+  return t(toFile(toward) ? "pluginPassingOutLeftOutWhy" : "pluginPassingInLeftOutWhy");
 };
 
 const nextOf = (toward: PassingToward, from: Passing["from"]): Word => {
@@ -227,6 +241,9 @@ function Asked({ passing }: { passing: Passing }) {
   const name = plainToSee(plugin.name);
   const once = word === "asIs" && !lasts;
   const keys = keysIn(things) + more;
+  const whole = WHOLE[toward];
+  const bared = toward === "marked" ? bareIn(things) : 0;
+  const bare = toward === "marked" ? "pluginPassingMarkedKeys" : "pluginSendKeyBare";
   const why = useId();
   const end = useRef<HTMLSpanElement>(null);
   const toEnd = useSeenToEnd(end, passing);
@@ -242,7 +259,7 @@ function Asked({ passing }: { passing: Passing }) {
 
   return (
     <Modal
-      title={perCount(TITLE[toward], keys, { name })}
+      title={perCount(TITLE[toward], toward === "marked" ? things.length + more : keys, { name })}
       wide
       uncalled
       onClose={() => answer(null, false)}
@@ -274,13 +291,18 @@ function Asked({ passing }: { passing: Passing }) {
       >
         {things.map((one, n) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: the question is frozen, and two things may share a name
-          <Thing key={n} thing={one} />
+          <Thing key={n} thing={one} bare={bare} />
         ))}
       </ul>
       {more > 0 && (
         <p className="mt-1 text-[11.5px] text-soft">{perCount("pluginSendKeysMore", more)}</p>
       )}
-      <p className="mt-1.5 text-[11.5px] text-soft">{t("pluginSendKeysWhy")}</p>
+      <p className="mt-1.5 text-[11.5px] text-soft">{t(whole ?? "pluginSendKeysWhy")}</p>
+      {bared > 0 && (
+        <p className="mt-1.5 text-[11.5px] text-hue-amber">
+          {perCount("pluginPassingMarkedBare", bared)}
+        </p>
+      )}
       <fieldset className="mt-4 space-y-3">
         <legend className="sr-only">{t("pluginPassingWhat")}</legend>
         {words.includes("covered") && (
@@ -314,6 +336,11 @@ function Asked({ passing }: { passing: Passing }) {
           </Choice>
         )}
       </fieldset>
+      {whole && !words.includes("asIs") && (
+        <p className="mt-3 text-[11.5px] text-soft">
+          {fill("pluginPassingNeeds", name, t("pluginCanSecretsPass"))}
+        </p>
+      )}
       <label
         className={`mt-4 flex items-start gap-2 text-[12.5px] leading-relaxed ${once ? "text-faint" : "text-ink"}`}
       >

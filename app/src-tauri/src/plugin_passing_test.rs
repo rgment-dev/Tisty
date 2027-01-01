@@ -585,8 +585,10 @@ fn only_what_is_offered_can_be_said() {
     };
     refused(Toward::Out, true, Word::Covered);
     refused(Toward::In, false, Word::AsIs);
-    refused(Toward::Shaped, true, Word::Covered);
-    refused(Toward::Shaped, false, Word::AsIs);
+    for toward in [Toward::Marked, Toward::Showing, Toward::Shaped] {
+        refused(toward, true, Word::Covered);
+        refused(toward, false, Word::AsIs);
+    }
 }
 
 #[test]
@@ -940,7 +942,14 @@ fn only_what_was_said_in_that_sense_is_forgotten() {
 
 #[test]
 fn what_is_taken_back_with_its_folder_is_asked_again_in_every_sense() {
-    for toward in [Toward::Read, Toward::In, Toward::Out, Toward::Shaped] {
+    for toward in [
+        Toward::Read,
+        Toward::In,
+        Toward::Marked,
+        Toward::Showing,
+        Toward::Out,
+        Toward::Shaped,
+    ] {
         let lab = Lab::new();
         let from = mirrored(toward);
         let ask = || {

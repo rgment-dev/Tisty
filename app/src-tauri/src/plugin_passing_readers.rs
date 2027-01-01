@@ -89,9 +89,8 @@ pub struct Reader {
 impl Reader {
     fn of(private: &Path, record: &Installed, toward: Toward) -> Self {
         // What a mirror brought in goes out by another only once the person is asked of that too.
-        let asked = |permission: &str| {
-            matches!(toward, Toward::In | Toward::Shaped) && permission.starts_with("mirror.")
-        };
+        let mirrored = toward.into_tisty() || toward == Toward::Shaped;
+        let asked = |permission: &str| mirrored && permission.starts_with("mirror.");
         let mut ways: BTreeSet<Way> = WAYS
             .iter()
             .filter(|(permission, _)| !asked(permission))
@@ -167,7 +166,9 @@ impl Readers {
         match toward {
             // In a folder of the person's anything of theirs reads it, and no plugin more than it already did.
             Toward::Out => Some(Self::default()),
-            Toward::In | Toward::Shaped => Self::in_a_round(&paths, record, (toward, agents)),
+            Toward::In | Toward::Marked | Toward::Showing | Toward::Shaped => {
+                Self::in_a_round(&paths, record, (toward, agents))
+            }
             Toward::Read => {
                 let all = app.state::<Approved>().records();
                 let by = (toward, agents, syncs);
@@ -197,7 +198,7 @@ impl Readers {
         (toward, agents, syncs): (Toward, bool, bool),
     ) -> Self {
         let any = |record: &Installed, of: &[&str]| of.iter().any(|one| holds(record, one));
-        let keeps = toward == Toward::In || any(record, KEEPS);
+        let keeps = toward.into_tisty() || any(record, KEEPS);
         let others = all
             .iter()
             .filter(|one| keeps && one.id != record.id && any(one, READS))

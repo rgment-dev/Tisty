@@ -4,9 +4,12 @@ import type { OpenPlugin } from "./pluginOpened";
 /** What is done with a password found in what a plugin reads. */
 export type PassingWord = "covered" | "leftOut" | "asIs";
 
-/** Where what holds it goes: to the plugin, to a document of Tisty's, or to a file of the person's, which with `shaped`
- *  the plugin makes once it read it. */
-export type PassingToward = "read" | "in" | "out" | "shaped";
+/**
+ * Where what holds it goes: to the plugin, to a document of Tisty's, or to a file of the person's, which with `shaped` the
+ * plugin makes once it read it. `marked` and `showing` go to a document too and cannot be covered: a file with marks
+ * already, and a password a mark would leave in sight.
+ */
+export type PassingToward = "read" | "in" | "marked" | "showing" | "out" | "shaped";
 
 /** How somebody that reads it could take it off this computer. */
 export type PassingWay = "talks" | "sites" | "shares" | "runs" | "writes";

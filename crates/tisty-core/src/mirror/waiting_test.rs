@@ -315,6 +315,22 @@ fn what_only_comes_in_is_shown_as_it_would_and_an_empty_one_takes_a_yes() {
         assert_eq!(both.brings, Some(will));
     }
 
+    holds(keys::IN_A_LINK.as_bytes());
+    for says in [None, Some(Err(Why::Secret))].map(keys::Whole) {
+        let asked = Thing {
+            keys: Some(&says),
+            ..one(BOTH)
+        };
+        let seen = room.seen(&book, &asked);
+        assert_eq!(seen.act, Act::Wait(Why::Asks));
+        let both = sides(&book, &asked, &seen).unwrap();
+        assert_eq!(both.brings.as_deref(), Some(keys::IN_A_LINK));
+        let things = [asked];
+        let then = would(&room.home, &book, &things, (0, &seen), Side::File);
+        let why = says.0.map_or(Why::Showing, |_| Why::Secret);
+        assert_eq!(then, Act::Wait(why), "and then it is asked about");
+    }
+
     let free = [one(Ways::default())];
     for nothing in [&b"\n"[..], &[0xff, 0xfe, b'\n', 0]] {
         holds(nothing);

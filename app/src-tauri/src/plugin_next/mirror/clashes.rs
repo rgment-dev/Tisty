@@ -285,7 +285,7 @@ impl<'a> Table<'a> {
             told => told,
         };
         // Its passwords are asked about once it is chosen.
-        let shut = matches!(told, Act::Wait(why) if why != Why::Keys);
+        let shut = matches!(told, Act::Wait(why) if !why.of_keys());
         Kept {
             may: !shut,
             why: shut.then(|| self.says(told)),
