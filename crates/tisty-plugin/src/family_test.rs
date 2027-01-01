@@ -186,23 +186,52 @@ fn every_call_is_named_once_and_none_was_there_before() {
     assert_eq!(ids.len(), rules().count() + TABLE.len());
 }
 
+/// Whether features.toml leaves it out of what goes to people, whatever this build turned on to test it.
+fn ships_off(flag: &str) -> bool {
+    include_str!("../../../features.toml")
+        .lines()
+        .any(|one| one.replace(' ', "") == format!("{flag}=false"))
+}
+
+/// The family of talking, whose doors nothing answers yet: only while it does not ship.
+fn paused() -> Option<&'static Family> {
+    let talks = FAMILIES.iter().find(|family| {
+        let own = |id: &str| family.permissions.iter().any(|one| one.rule.id == id);
+        own("talks.open")
+    });
+    talks.filter(|_| ships_off("plugin_talks"))
+}
+
 /// What is published answers. A call that is not to go out with the rest is taken out of its family, and with it of the
 /// contract and the kit: there is no list of those left shut.
 ///
-/// To see the count: `TISTY_FLAGS=plugin_api_next cargo test -p tisty-plugin --lib the_next_minor_goes_on -- --nocapture`
+/// To see the count: `cargo test -p tisty-plugin --lib the_next_minor_goes_on -- --nocapture`
 #[test]
 fn the_next_minor_goes_on_only_with_every_call_answered() {
-    let missing: Vec<&str> = doors()
-        .filter(|one| !one.ready)
+    let held: Vec<&str> = paused()
+        .iter()
+        .flat_map(|family| family.doors)
         .map(|one| one.name)
         .collect();
-    let all = doors().count();
+    let missing: Vec<&str> = doors()
+        .filter(|one| !one.ready && !held.contains(&one.name))
+        .map(|one| one.name)
+        .collect();
+    let all = doors().count() - held.len();
     println!("{} of {all} calls are answered", all - missing.len());
     println!("{} are not yet: {}", missing.len(), missing.join(", "));
-    let off = include_str!("../../../features.toml")
-        .lines()
-        .any(|one| one.replace(' ', "") == "plugin_api_next=false");
-    assert!(off || missing.is_empty(), "nothing answers {missing:?}");
+    assert!(missing.is_empty(), "nothing answers {missing:?}");
+
+    let contract = include_str!("../../../packages/tisty-api/contract/openrpc.json");
+    let contract: serde_json::Value = serde_json::from_str(contract).unwrap();
+    let told: Vec<&str> = contract["methods"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["name"].as_str().unwrap())
+        .filter(|name| held.contains(name))
+        .collect();
+    assert!(told.is_empty(), "published and held back: {told:?}");
 }
 
 #[cfg(feature = "contract")]
