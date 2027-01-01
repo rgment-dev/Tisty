@@ -205,7 +205,8 @@ export interface MirrorCard {
   readonly mirror: string;
   /**
    * What it keeps. Null when it is only outside, when the mirror has nothing to keep yet, and when
-   * it chooses by what they say and the plugin has no docs.read. Those two have no ends either.
+   * it chooses by what they say and the plugin has no docs.read. Those two have no ends either, but
+   * for the places that wait for the person.
    */
   readonly of: Thing | null;
   /** Each pause that holds it, or a part of it. Empty when none does. */
@@ -318,6 +319,8 @@ export type MirrorMay =
   | "review"
   /** Ask where it goes here, with places.ask. */
   | "place"
+  /** Ask for the yes it lacks here, with mirror.set and the same it was set with. */
+  | "set"
   /** Undo it, with mirror.drop. */
   | "drop";
 

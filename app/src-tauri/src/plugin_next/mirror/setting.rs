@@ -14,7 +14,7 @@ use tisty_core::api::syncing::mirror::{
     Act, Book, Due, Foreseen, Grant, Laid, Lands, Of, Piece, Spot, Thing as Kept, Union, Unset,
     Ways, Why, foresee, named as mirror_of, signed, unsigned,
 };
-use tisty_core::event::Op;
+use tisty_core::event::{Op, Whose};
 use tisty_core::model::{DocId, FolderId};
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::files::PlaceUse;
@@ -333,10 +333,7 @@ fn tried(
     // Those it goes to no more are named to the person too.
     let both = named(&then).into_iter().chain(named(state)).collect();
     let ground = Ground::of(on, &looked.paths, &records, both);
-    let to = all.iter().flat_map(|(_, union)| &union.to);
-    let roots: BTreeMap<String, PathBuf> = to
-        .filter_map(|one| Some((one.place.clone(), ground.root(&by, &one.place)?)))
-        .collect();
+    let roots = roots(&ground, &by, all);
     // A yes from before is not enough by itself: another computer may have set something else meanwhile, or a place may
     // lead elsewhere now.
     let led = |name: &str, union: &Union, grant: &Grant| {
@@ -473,6 +470,54 @@ fn mirroring(
             Unset::Kept(why) => super::super::store::refused(why, now),
             why => super::asked::unset(&why),
         })
+}
+
+/// Where each of their places leads on this computer, for those that lead somewhere.
+fn roots(ground: &Ground<'_>, by: &Whose, all: &Asked) -> BTreeMap<String, PathBuf> {
+    let to = all.iter().flat_map(|(_, union)| &union.to);
+    to.filter_map(|one| Some((one.place.clone(), ground.root(by, &one.place)?)))
+        .collect()
+}
+
+/// The places of a mirror with no yes of the person in force on this computer, when its plugin setting it again as it is
+/// would have them asked.
+pub fn unagreed(
+    looked: &Looked,
+    ground: &Ground<'_>,
+    record: &Installed,
+    book: &Book,
+    (key, print, union): (&str, &str, &Union),
+) -> BTreeSet<String> {
+    let (state, by) = (&looked.state, whose(record));
+    let name = mirror_of(&by, key);
+    let grant = book.granted(&name, print);
+    let all = vec![(key.to_owned(), union.clone())];
+    let roots = roots(ground, &by, &all);
+    let lands = book.lands_of(&name).filter(|_| union.only_comes());
+    let lands = lands.filter(|one| takes(state, record, *one));
+    let agreed = |(place, root): (&String, &PathBuf)| {
+        let chosen = |one: &Grant| one.lands.is_none() || lands.is_some();
+        grant.is_some_and(|one| one.reaches(place, root) && chosen(one))
+    };
+    let lacks: BTreeSet<String> = (roots.iter().filter(|one| !agreed(*one)))
+        .map(|(place, _)| place.clone())
+        .collect();
+    if lacks.is_empty() || !super::settable(looked, record, union) {
+        return BTreeSet::new();
+    }
+    let prints = BTreeMap::from([(name.clone(), print.to_owned())]);
+    let names = [name.clone()];
+    let then = granted(book.clone(), &prints, &names, (&all, &roots, &vec![lands]));
+    let laid = ground.laid(state, &looked.here, &then);
+    let mine = BTreeMap::from([(name, union)]);
+    let reads = holds(record, super::DOCS);
+    let told = |place: &str| ground.reads_all(&by, place);
+    let gives = |union: &Union, place: &str| ground.gives(&by, place, union.ways);
+    let asks = refused(&laid, &mine, (reads, &told), &gives).is_ok();
+    match asks && !(reads && shares(&laid, &mine)) {
+        true => lacks,
+        false => BTreeSet::new(),
+    }
 }
 
 fn prints(state: &State, names: &[String]) -> BTreeMap<String, String> {
