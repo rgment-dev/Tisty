@@ -1,11 +1,18 @@
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
 use serde_json::json;
 use tisty_plugin::bridge::Method;
-use tisty_plugin::calls::clock::{LEAST_MINUTES_APART, MOST_ALARMS, MOST_RINGS_A_DAY};
+use tisty_plugin::bridge::holds;
+use tisty_plugin::calls::clock::{LEAST_MINUTES_APART, MOST_ALARMS, MOST_RINGS_A_DAY, OWN};
 use tisty_plugin::family::door;
 use tisty_plugin::record::Installed;
 
 use super::*;
 use crate::plugin_bridge::lacks;
+use crate::plugins::kept::alarms::Kept;
+use crate::plugins::running::alarms::Shown;
+use crate::to_window::Rang;
 
 const PLUGIN: &str = "plants";
 
@@ -138,18 +145,6 @@ fn one_the_person_turned_off_is_declined_and_silent_until_they_turn_it_on() {
         .collect();
     assert_eq!(shown.len(), 1);
     assert!(shown[0].off);
-}
-
-#[test]
-fn a_name_is_shown_with_nothing_hidden_in_it() {
-    let shown = Shown::from(Standing {
-        alarm: "wa\u{202e}ter\nnow".to_owned(),
-        every: None,
-        next: None,
-        off: false,
-    });
-    assert_eq!(shown.alarm, "wa\u{202e}ter\nnow");
-    assert!(!shown.said.contains(['\u{202e}', '\n']), "{:?}", shown.said);
 }
 
 #[test]

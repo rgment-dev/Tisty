@@ -524,7 +524,7 @@ pub fn served<R: tauri::Runtime>(building: tauri::Builder<R>, window: &str) -> t
 pub fn hearing(building: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     #[cfg(tisty_flag = "plugin_api_next")]
     let building = building
-        .manage(crate::plugin_next::clock::Clock::default())
+        .manage(crate::plugins::kept::alarms::Clock::default())
         .manage(crate::plugin_next::live::Watches::default())
         .manage(crate::plugin_next::mirror::shape::Shapes::default())
         // A window that loads again left behind every page that watched from it.

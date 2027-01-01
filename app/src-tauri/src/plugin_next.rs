@@ -10,14 +10,13 @@ use tisty_plugin::watching::{CLOCK, DOCS as WORDS, DRAFTS, PROCESSES, TASKS};
 use crate::Session;
 use crate::plugin_docs::HandAt;
 use crate::plugins::Pass;
-use crate::plugins::calls::{files, network, scripts};
+use crate::plugins::calls::{clock, files, network, scripts, texts};
 use crate::plugins::door::reach::{doc_reached, doc_within};
 
 mod activity;
 pub mod aside;
 pub mod assistants;
 pub mod bars;
-pub(crate) mod clock;
 mod device;
 pub mod drafts;
 pub mod filing;
@@ -33,7 +32,6 @@ pub mod store;
 #[cfg(tisty_flag = "plugin_talks")]
 pub mod talks;
 mod tending;
-pub mod texts;
 
 const ASIDE: &[&str] = &["files.setAside", "files.putBack", "files.listAside"];
 const DOCS: &str = "docs.read";
