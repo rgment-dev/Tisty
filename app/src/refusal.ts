@@ -73,6 +73,8 @@ const KNOWN = [
   "agentOff",
   "pluginWentAgents",
   "agentHeld",
+  "agentFileStays",
+  "agentFileNotDeleted",
   "agentDocChanged",
   "agentDocNotForPlugins",
   "agentDocShownFirst",

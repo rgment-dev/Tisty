@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use tisty_core::api::syncing::agents::{Ledger, Target, path_key, same_file};
-use tisty_core::api::syncing::mirror::Stood;
+use tisty_core::api::syncing::mirror::{Act, Stood, Why};
 use tisty_core::model::DocId;
 use tisty_plugin::record::Installed;
 
@@ -211,11 +211,25 @@ pub fn loose_gone(
     };
     let at = as_led(Path::new(at));
     let leaving = kept.foreseen(LOOKS)?.of_file(&at).for_good();
-    kept.gone(&leaving, &|one| same_file(&as_led(&one.at), &at), LOOKS)?;
+    let its = |one: &Stood| same_file(&as_led(&one.at), &at);
+    let stayed = kept.gone(&leaving, &its, LOOKS)?;
     match at.exists() {
-        true => Err(Refusal::of("agentHeld")),
+        true => {
+            let mut before = leaving.changed().map(|(one, _)| one);
+            let why = before.find(|one| its(one));
+            let why = why.or_else(|| stayed.iter().find(|one| its(one)));
+            Err(why_stays(why.map(|one| one.act)))
+        }
         false => Ok(Some(target)),
     }
+}
+
+/// Only one somebody changed is said to have changed.
+pub fn why_stays(act: Option<Act>) -> Refusal {
+    Refusal::of(match act {
+        Some(Act::Wait(Why::Behind)) => "agentFileStays",
+        _ => "agentFileNotDeleted",
+    })
 }
 
 fn loose_now(session: &Session, homes: &Homes, ledger: &Ledger) -> Vec<(Loose, Target)> {
@@ -266,7 +280,7 @@ pub fn taken(
             .extend((stayed.iter().filter(|one| shown(one))).map(|one| {
                 not_taken(
                     one.at.to_string_lossy().into_owned(),
-                    Refusal::of("agentHeld"),
+                    why_stays(Some(one.act)),
                 )
             })),
         Err(why) => done.untaken.extend(

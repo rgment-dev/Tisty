@@ -150,6 +150,8 @@
   "agentProposalRetargeted": "Cette proposition a été faite quand la ligne agent: du document disait autre chose, et l'approuver remettrait cette ligne. Écarte-la et redemande si tu veux toujours ce changement.",
   "agentProposalUnfit": "Cette proposition ne correspond plus au document tel qu'il est maintenant : elle ne peut qu'être écartée.",
   "agentHeld": "Un document de ce fichier a changé sans ton approbation, donc le fichier est laissé tel quel",
+  "agentFileStays": "Le fichier n'est pas tel que Tisty l'a laissé, il n'a donc pas été supprimé",
+  "agentFileNotDeleted": "Tisty n'a pas pu supprimer le fichier, il est donc toujours là",
   "agentOwn": "L'agent écrit ce fichier lui-même, donc Tisty se contente de le lire",
   "agentEmpty": "Il n'y a rien à écrire, et Tisty ne vide jamais le fichier d'un agent",
   "agentLinked": "Le fichier est un lien, et l'écrire remplacerait le lien",
