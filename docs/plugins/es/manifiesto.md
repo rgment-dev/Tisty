@@ -176,6 +176,33 @@ Con `page`, la carpeta aparece en la barra lateral aunque todavía no se haya cr
 
 Ningún plugin puede quitar las opciones para ocultar, archivar o eliminar la carpeta.
 
+## accounts
+
+Desde la API 1.1. El permiso `network.signIn`, dentro de `permissions`, nombra en `accounts` los servicios donde la persona puede iniciar sesión con [`network.signIn`](api.md). Admite de 1 a 5 servicios.
+
+```json
+{
+  "id": "network.signIn",
+  "required": false,
+  "accounts": [
+    {
+      "signInAt": "https://example.com/oauth/authorize",
+      "keyFrom": "https://example.com/oauth/token",
+      "hosts": ["api.example.com"]
+    }
+  ],
+  "why": "Mostrar lo que tienes en tu cuenta."
+}
+```
+
+| Campo | Descripción |
+| :-- | :-- |
+| `signInAt` | Dirección donde la persona inicia sesión. No la comparten dos servicios. |
+| `keyFrom` | Dirección de la que sale la clave. |
+| `hosts` | De 1 a 5 hosts, sin repetir, a los que va la clave. |
+
+Las dos direcciones empiezan con `https://` y no llevan puerto, usuario, `?` ni `#`. Cada host, en las direcciones y en `hosts`, es un nombre de dominio, no una dirección IP ni `localhost`, y en `hosts` va en minúsculas. Un servicio con un nombre de la red de la persona, como uno terminado en `.local`, nunca se le da al plugin.
+
 ## Iconos
 
 `puzzle`, `grid`, `list`, `chart`, `calendar`, `star`, `bolt`, `book`, `layout`, `code`, `table`, `kanban`, `flag`, `tag`, `clock`, `map`, `bell`, `pencil`, `leaf`, `network`, `robot`, `idea`, `book-heart`, `graph`, `wand`, `hook`, `list-check`, `brain`, `shapes`, `pause`, `refresh` y `download`.

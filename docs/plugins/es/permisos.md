@@ -37,7 +37,9 @@ Declara cada permiso en `permissions`, dentro de `manifest.json`:
 
 `docs.locked`, `notices.show` y `agents.sessions` solo se pueden pedir como opcionales.
 
-Si una versión nueva pide otro permiso, el plugin queda en pausa hasta que la persona responda, aunque el permiso sea opcional.
+Desde la API 1.1, `device.record`, `network.local`, `mirror.obeyed`, `mirror.runnable`, `secrets.pass` y `sends.confirmed` también se pueden pedir solo como opcionales. No se conceden al instalar: la persona activa cada uno en los ajustes del plugin, cuando el plugin lo usa.
+
+Si una versión nueva pide otro permiso, la persona lo ve al presionar **Actualizar**, y la versión que tiene sigue funcionando hasta que responda. Sin aceptar uno obligatorio, la versión nueva no se instala. Uno opcional que deja sin marcar queda apagado, y Tisty lo pide cuando el plugin lo use.
 
 ## Niveles de riesgo
 
@@ -59,12 +61,14 @@ Algunos permisos llevan un campo que define su alcance. En unos es opcional y en
 | `list` | Una lista de tareas | `tasks.read`, `tasks.write`, `tasks.journal` | No |
 | `folder` | Una carpeta de documentos | `docs.read`, `docs.write` | No |
 | `hosts` | Los sitios indicados | `network.fetch` | Sí |
-| `event` | Un tipo de cambio: `tasks`, `docs`, `links` o `sync` | `events.hear` | Sí |
+| `event` | Un tipo de cambio: `tasks`, `docs`, `links` o `sync`. Desde la API 1.1, también `mirrors` o `reviews` | `events.hear` | Sí |
 | `kind` | Un tipo de documento | `docs.private`, `ui.sheets`, `ui.sheets-others` | Sí |
 
 En `list` y `folder` se escribe un nombre propuesto, como `"folder": "Recetas"`, y la persona elige la lista o la carpeta real. Un alcance menor da más confianza a quien instala el plugin.
 
 Para usar dos alcances del mismo permiso, declara el permiso dos veces. Por ejemplo, `events.hear` con `"event": "tasks"` y otra vez con `"event": "docs"`.
+
+Desde la API 1.1, `"event": "mirrors"` pide además `mirror.in`, `mirror.out`, `mirror.obeyed` o `mirror.runnable`, y avisa cuando cambia lo que devuelve `mirror.list`. `"event": "reviews"` pide `reviews.propose` o `reviews.read`, y avisa cuando cambia lo que devuelve `reviews.list`.
 
 ## Recomendaciones
 

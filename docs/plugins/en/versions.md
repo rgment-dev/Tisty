@@ -46,7 +46,7 @@ Every change in behaviour must be in this section.
 
 ## New permissions
 
-If the version asks for a new permission, a moderator approves it before it is published. On the computers that already have the plugin, it is paused until the person answers.
+If the version asks for a new permission, a moderator approves it before it is published. On the computers that already have the plugin, the earlier version keeps working until the person updates it and answers.
 
 ## Change account or repository
 
