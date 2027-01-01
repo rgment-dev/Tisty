@@ -179,17 +179,20 @@ it("is refused with no press, and looks at nothing", async () => {
   expect(call).not.toHaveBeenCalled();
 });
 
-it("tells the plugin that something changed while the person looked", async () => {
-  yes.mockRejectedValue({ code: "undoneChanged" });
-  render(<PluginAsking />);
-  const asked = ask();
-  const refused = expect(asked).rejects.toMatchObject({ code: "changed" });
-  await settle();
-  await press(t("pluginUndoYes"));
-  expect((await screen.findByRole("alert")).textContent).toBe(t("undoneChanged"));
-  await press(t("close"));
-  await refused;
-});
+it.each(["undoneChanged", "stopped"] as const)(
+  "tells the plugin that something changed while the person looked: %s",
+  async (code) => {
+    yes.mockRejectedValue({ code });
+    render(<PluginAsking />);
+    const asked = ask();
+    const refused = expect(asked).rejects.toMatchObject({ code: "changed" });
+    await settle();
+    await press(t("pluginUndoYes"));
+    expect((await screen.findByRole("alert")).textContent).toBe(t(code));
+    await press(t("close"));
+    await refused;
+  },
+);
 
 it("says that only a piece of a file goes, and what comes of the file", async () => {
   const at = "C:/away/notes/settings.json";

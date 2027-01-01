@@ -203,6 +203,7 @@ describe("a plugin that asks to take a piece out of a file", () => {
     ["pieceAway", "missing"],
     ["pieceUnfit", "unfit"],
     ["pieceUnwritten", "failed"],
+    ["stopped", "changed"],
   ] as const)("tells the person %s and the plugin %s", async (code, refusal) => {
     ipc.mockRejectedValue({ code });
     render(<PluginAsking />);
@@ -216,15 +217,16 @@ describe("a plugin that asks to take a piece out of a file", () => {
     await refused;
   });
 
-  it("says declined for a yes Tisty no longer honours", async () => {
+  it("says declined when one could not be let go because the plugin changed", async () => {
+    call.mockResolvedValue(shown({ does: "forgets" }));
     ipc.mockRejectedValue({ code: "stopped" });
     render(<PluginAsking />);
-    const asked = ask();
+    const asked = ask(FILES_FORGET_ASIDE);
     await settle();
-    await press(t("pluginWriteYesAsides"));
+    await press(t("pluginWriteYesForgets"));
     await screen.findByRole("alert");
     await press(t("close"));
-    expect(await asked).toEqual(DECLINED);
+    expect(await asked).toMatchObject({ answer: "declined", things: [] });
   });
 
   it("says the date of each piece in the person's language", async () => {

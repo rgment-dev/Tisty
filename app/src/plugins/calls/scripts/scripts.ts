@@ -7,6 +7,7 @@ import type { Family } from "../../kept/family";
 import { type Hand, handless } from "../../kept/gesture";
 import type { Waiting } from "../../kept/method";
 import { saidEnough, saidNo, saidNoTo, saidYes } from "../../kept/noes";
+import { BridgeRefusal, wasStopped } from "../../kept/refusal";
 import type { ScriptCalls, ScriptsKept } from "../../kept/types";
 
 export const SCRIPTS_KEEP = "processes.keep";
@@ -35,14 +36,21 @@ async function askedToKeep(
     from: plugin,
     scripts: sheet.scripts,
   } as const;
+  let changed = false;
   const keep = async () => {
-    items = await pluginScriptsYes(plugin.id, sheet.ticket);
+    try {
+      items = await pluginScriptsYes(plugin.id, sheet.ticket);
+    } catch (problem) {
+      changed = wasStopped(problem);
+      throw problem;
+    }
   };
   if (!(await waiting(askPerson(question, keep, signal)))) {
     if (!signal?.aborted) {
-      saidNo(plugin, sheet.print);
+      saidNo(plugin, sheet.print, changed);
       hand.refused();
     }
+    if (changed) throw new BridgeRefusal("changed");
     return DECLINED;
   }
   saidYes(plugin);
