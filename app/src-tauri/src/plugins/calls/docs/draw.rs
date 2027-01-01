@@ -9,12 +9,11 @@ use tisty_markdown::{Doc, Stretch};
 use tisty_plugin::calls::docs::{
     DocDrawn, DocsDraw, DrawnEntry, MOST_DRAWN, MOST_DRAWN_CHARACTERS,
 };
-use tisty_plugin::calls::{Fault, Mark, Text, json};
-use tisty_plugin::record::Installed;
+use tisty_plugin::calls::{Fault, Mark, Refused, Text, json};
 
 use super::entries::{Names, reached};
-use super::words::read_whole;
-use super::{Refused, Words};
+use crate::plugins::Pass;
+use crate::plugins::asking::words::{Words, read_whole};
 
 // Of the 30 seconds the call may last, what is left is the window's, for what only it can draw.
 const NEW_ENTRIES_WITHIN: Duration = Duration::from_secs(6);
@@ -29,7 +28,7 @@ pub struct Asked {
     lasting: bool,
 }
 
-pub fn asked(state: &State, record: &Installed, args: &Value) -> Result<Asked, Fault> {
+pub fn asked(state: &State, pass: &Pass, args: &Value) -> Result<Asked, Fault> {
     let DocsDraw {
         id,
         print,
@@ -37,10 +36,10 @@ pub fn asked(state: &State, record: &Installed, args: &Value) -> Result<Asked, F
         after,
     } = tisty_plugin::calls::read(args)?;
     #[cfg(tisty_flag = "plugin_api_next")]
-    if print.0.is_none() && !record.speaks_next() {
+    if print.0.is_none() && !pass.speaks_next() {
         return Err(Fault::invalid("print"));
     }
-    let (kept, class) = reached(state, record, id.as_str())?;
+    let (kept, class) = reached(state, pass, id.as_str())?;
     let named = |all: tisty_plugin::calls::Few<Text<_>, _>| {
         all.into_iter().map(Text::into_string).collect()
     };
@@ -53,7 +52,7 @@ pub fn asked(state: &State, record: &Installed, args: &Value) -> Result<Asked, F
         print: Some(print),
         entries: entries.0.map(named),
         from: after.0.map_or(0, |after| after.0),
-        lasting: record.speaks_next(),
+        lasting: pass.speaks_next(),
     })
 }
 
@@ -180,5 +179,5 @@ impl Sheet<'_> {
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_draw_test.rs"]
+#[path = "draw_test.rs"]
 mod tests;

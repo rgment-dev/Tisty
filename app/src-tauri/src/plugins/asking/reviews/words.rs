@@ -11,7 +11,7 @@ use tisty_plugin::calls::{Fault, Refused};
 
 use super::called;
 use super::told::{Place, follows, may_read, place_of, shown, with_agents, would_be};
-use crate::plugin_bridge::fields;
+use crate::plugins::kept::fields;
 use crate::plugins::kept::why::failed;
 use crate::{Session, held};
 

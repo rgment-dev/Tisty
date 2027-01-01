@@ -18,8 +18,6 @@ pub mod filing;
 pub mod mirror;
 pub(crate) mod noticed;
 pub mod one_permission;
-pub mod selected;
-pub mod selected_tasks;
 #[cfg(tisty_flag = "plugin_talks")]
 pub mod talks;
 

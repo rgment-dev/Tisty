@@ -4,7 +4,6 @@ use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::Fault;
 use tisty_plugin::record::Installed;
 
-use super::words::Words;
 use super::{Calls, Refused};
 use crate::Session;
 use crate::plugins::Pass;
@@ -12,6 +11,7 @@ use crate::plugins::asking::agents::trying::{self, Ended};
 use crate::plugins::asking::letting;
 use crate::plugins::asking::linked;
 use crate::plugins::asking::run_once::{Run, held_run};
+use crate::plugins::asking::words::Words;
 use crate::plugins::door::pass;
 use crate::plugins::kept::approved::Approved;
 
@@ -28,8 +28,10 @@ pub async fn plugin_linked_yes(
     ticket: String,
 ) -> crate::Answer<()> {
     said_yes(app, &approved, &id, move |session, record| {
-        let words = Words::of(session, record);
-        linked::write(&record.id, &again(record), &words, &ticket).map(|moved| (moved, ()))
+        let again = again(record);
+        let pass = again(Method::LinkedPropose)?;
+        let words = Words::of(session, &pass);
+        linked::write(&record.id, &again, &words, &ticket).map(|moved| (moved, ()))
     })
     .await
 }

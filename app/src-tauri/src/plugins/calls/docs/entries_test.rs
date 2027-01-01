@@ -5,7 +5,7 @@ use tisty_core::Op;
 use tisty_core::event::{DeviceId, DocAdd, Event, Said};
 use tisty_plugin::bridge::Method;
 use tisty_plugin::manifest::Reach;
-use tisty_plugin::record::Grant;
+use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
@@ -56,7 +56,7 @@ impl Room {
     fn ask(&self, by: &Installed, method: Method, args: Value) -> Result<Value, Refused> {
         let said = answer(&self.state, self.tmp.path(), by, method, &args)?;
         #[cfg(tisty_flag = "plugin_api_next")]
-        let said = crate::plugin_bridge::promised::to(by, method, said);
+        let said = crate::plugins::kept::promised::to(by.speaks_next(), method, said);
         Ok(said)
     }
 

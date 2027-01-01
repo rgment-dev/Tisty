@@ -6,7 +6,7 @@ use tisty_core::Paths;
 use tisty_core::event::{DocAdd, Op};
 use tisty_plugin::bridge::Method;
 use tisty_plugin::manifest::Reach;
-use tisty_plugin::record::Grant;
+use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 

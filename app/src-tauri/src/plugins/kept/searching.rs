@@ -1,3 +1,5 @@
+//! Looks for words among what a plugin may read, for whoever works out what that is.
+
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
@@ -7,20 +9,14 @@ use serde_json::Value;
 use tisty_core::api::documents::docs::{Corpus, SAID_AT_MOST, cut_around};
 use tisty_core::api::links::search::{Asked as Query, Listed, Order, search};
 use tisty_core::api::tasks::view::{Scope, mentioned_where};
-use tisty_core::model::{Kept, Step};
-use tisty_core::{State, Task, TaskId};
+use tisty_core::{State, TaskId};
 use tisty_plugin::bridge::Method;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::docs::DocAbove;
-use tisty_plugin::calls::search::{DocFound, DocsSearch, FOUND, TaskFound, TasksSearch};
-use tisty_plugin::calls::{Fault, Partly, json, read};
-use tisty_plugin::record::Installed;
-
-use super::cards::{doc_card, task_card};
-use super::{DocCard, Refused, TaskCard};
-#[cfg(tisty_flag = "plugin_api_next")]
-use crate::plugin_next::selected_tasks::Wanted;
-use crate::plugins::door::reach::{doc_reached, page_reached, task_reached};
+use tisty_plugin::calls::docs::DocCard;
+use tisty_plugin::calls::search::{DocFound, TaskFound};
+use tisty_plugin::calls::tasks::TaskCard;
+use tisty_plugin::calls::{Partly, Refused, json};
 
 // Enough to search as someone types, far too few to learn anything by timing one call after another.
 const MOST_AT_A_TIME: usize = 20;
@@ -44,173 +40,22 @@ const fn kind(method: Method) -> &'static str {
 
 #[derive(Debug)]
 pub struct Asked {
-    plugin: String,
-    method: Method,
-    query: String,
-    most: usize,
+    pub plugin: String,
+    pub method: Method,
+    pub query: String,
+    pub most: usize,
     // Holds what the plugin may read and nothing else, so what it may not cannot change the answer nor its time.
-    readable: State,
-    cards: Cards,
+    pub readable: State,
+    pub cards: Cards,
     /// The document each is a page of, by its file. Only the next minor is told of it.
     #[cfg(tisty_flag = "plugin_api_next")]
-    above: BTreeMap<String, DocAbove>,
+    pub above: BTreeMap<String, DocAbove>,
 }
 
 #[derive(Debug)]
-enum Cards {
+pub enum Cards {
     Tasks(BTreeMap<TaskId, TaskCard>),
     Docs(BTreeMap<String, DocCard>),
-}
-
-pub fn asked(
-    state: &State,
-    record: &Installed,
-    method: Method,
-    args: &Value,
-    stopped: &dyn Fn() -> bool,
-) -> Result<Asked, Fault> {
-    #[cfg(tisty_flag = "plugin_api_next")]
-    let mut wanted = Wanted::default();
-    let (query, limit) = match method {
-        Method::DocsSearch => {
-            let DocsSearch { query, limit, .. } = read(args)?;
-            (query, limit)
-        }
-        _ => {
-            let TasksSearch {
-                query,
-                limit,
-                #[cfg(tisty_flag = "plugin_api_next")]
-                every,
-            } = read(args)?;
-            #[cfg(tisty_flag = "plugin_api_next")]
-            if let Some(every) = every.0 {
-                wanted = Wanted::of(*every, "every")?;
-            }
-            (query, limit)
-        }
-    };
-    let (readable, cards) = match method {
-        Method::DocsSearch => {
-            let readable = readable_docs(state, record, stopped);
-            let cards = carded(state, record, &readable);
-            (readable, cards)
-        }
-        _ => {
-            #[cfg(not(tisty_flag = "plugin_api_next"))]
-            let meets = |_: &Task| true;
-            #[cfg(tisty_flag = "plugin_api_next")]
-            let meets = |task: &Task| wanted.holds(state, &|up| task_reached(record, up), task);
-            let readable = readable_tasks(state, record, &meets, stopped);
-            let whole = readable.tasks.keys().filter_map(|id| state.tasks.get(id));
-            let cards = whole
-                .map(|task| (task.id, task_card(state, record, task)))
-                .collect();
-            (readable, Cards::Tasks(cards))
-        }
-    };
-    Ok(Asked {
-        plugin: record.id.clone(),
-        method,
-        query: query.into_string(),
-        most: limit.0.map_or(FOUND, |limit| limit.0),
-        readable,
-        cards,
-        #[cfg(tisty_flag = "plugin_api_next")]
-        above: BTreeMap::new(),
-    })
-}
-
-fn carded(state: &State, record: &Installed, readable: &State) -> Cards {
-    let card = |kept: &Kept| (kept.file.clone(), doc_card(state, record, kept));
-    Cards::Docs(readable.docs.values().map(card).collect())
-}
-
-/// A search of documents that looks only among those, or in every one the plugin reads.
-#[cfg(tisty_flag = "plugin_api_next")]
-pub fn asked_among(
-    state: &State,
-    record: &Installed,
-    (query, most): (String, usize),
-    among: Option<&BTreeSet<tisty_core::model::DocId>>,
-    above: &dyn Fn(&Kept) -> Option<DocAbove>,
-    stopped: &dyn Fn() -> bool,
-) -> Asked {
-    let mut readable = readable_docs(state, record, stopped);
-    if let Some(among) = among {
-        readable.docs.retain(|id, _| among.contains(id));
-    }
-    let cards = carded(state, record, &readable);
-    let of = |kept: &Kept| Some((kept.file.clone(), above(kept)?));
-    let above = readable.docs.values().filter_map(of).collect();
-    Asked {
-        plugin: record.id.clone(),
-        method: Method::DocsSearch,
-        query,
-        most,
-        readable,
-        cards,
-        above,
-    }
-}
-
-fn readable_docs(state: &State, record: &Installed, stopped: &dyn Fn() -> bool) -> State {
-    let mut readable = State::default();
-    readable.docs = state
-        .papers()
-        .take_while(|_| !stopped())
-        .filter(|kept| doc_reached(state, record, kept))
-        .map(|kept| (kept.id, kept.clone()))
-        .collect();
-    readable
-}
-
-fn readable_tasks(
-    state: &State,
-    record: &Installed,
-    meets: &dyn Fn(&Task) -> bool,
-    stopped: &dyn Fn() -> bool,
-) -> State {
-    let mut readable = State::default();
-    readable.tasks = state
-        .tasks
-        .values()
-        .take_while(|_| !stopped())
-        .filter(|task| !task.folded() && task_reached(record, task) && meets(task))
-        .map(|task| (task.id, as_told(task)))
-        .collect();
-    // The same page `tasks.get` gives: the first the task has, and none at all when the plugin does not read that one.
-    let mut paged = BTreeSet::new();
-    for kept in state.docs.values() {
-        let Some(task) = kept.task_of.filter(|id| readable.tasks.contains_key(id)) else {
-            continue;
-        };
-        if paged.insert(task) && page_reached(state, record, kept, task) {
-            readable.docs.insert(kept.id, kept.clone());
-        }
-    }
-    readable
-}
-
-// What `tasks.get` tells of it and no more: found by its notes or records, it would give them away word by word.
-fn as_told(task: &Task) -> Task {
-    let mut told = Task::new(task.id, task.title.clone(), String::new());
-    told.status = task.status;
-    told.completed_at = task.completed_at;
-    told.list = task.list;
-    told.description = task.description.clone();
-    told.tags = task.tags.clone();
-    told.steps = task
-        .steps
-        .iter()
-        .map(|step| Step {
-            id: step.id,
-            text: step.text.clone(),
-            done: step.done,
-            ..Step::default()
-        })
-        .collect();
-    told
 }
 
 pub fn found(asked: &Asked, docs: &Path, stopped: &dyn Fn() -> bool) -> Result<Value, Refused> {
@@ -341,5 +186,5 @@ impl Drop for Turn {
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_search_test.rs"]
+#[path = "searching_test.rs"]
 mod tests;

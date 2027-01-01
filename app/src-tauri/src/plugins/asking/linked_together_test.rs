@@ -1,6 +1,7 @@
 use super::tests::{A, B, Doc, Room, grant, plugin, removes, room, ticket, writes};
 use super::*;
 use crate::plugins::door::pass::let_in;
+use crate::plugins::door::pass::testing::passing;
 use serde_json::json;
 use std::cell::Cell;
 use tisty_plugin::record::Installed;
@@ -38,7 +39,8 @@ fn look_all(
     stopped: &dyn Fn() -> bool,
 ) -> Result<Vec<Among>, Refused> {
     let all = super::changes(args, one)?;
-    let words = Words::of(&room.session, who);
+    let pass = passing(who);
+    let words = Words::of(&room.session, &pass);
     let env = |_: &str| None;
     let bases = room.bases(&env);
     look_together_in(

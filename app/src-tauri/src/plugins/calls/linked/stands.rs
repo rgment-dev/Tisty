@@ -7,9 +7,9 @@ use tisty_plugin::calls::linked::{
 };
 use tisty_plugin::targets::{self, Bases};
 
-use crate::plugin_bridge::words::Words;
 use crate::plugins::Pass;
 use crate::plugins::asking::changed::ended_alike;
+use crate::plugins::asking::words::Words;
 use crate::plugins::kept::bases::{linked_on_the_way, with_bases_here};
 use crate::plugins::kept::linked_book::{Book, Led, folder};
 use crate::plugins::kept::os_folders::Doors;

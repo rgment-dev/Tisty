@@ -3,12 +3,15 @@ use std::path::Path;
 use std::time::Instant;
 
 use super::*;
+use crate::plugins::door::pass::let_in;
+use crate::plugins::kept::searching;
 use serde_json::json;
 use tisty_core::Op;
 use tisty_core::event::{DeviceId, DocAdd, Event, FolderAdd, Said};
+use tisty_plugin::bridge::Method;
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::package::Package;
-use tisty_plugin::record::{Grant, PACKAGES, RECORDS};
+use tisty_plugin::record::{Grant, Installed, PACKAGES, RECORDS};
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
@@ -117,6 +120,16 @@ fn room() -> tempfile::TempDir {
 
 fn langs(all: &[&str]) -> Vec<String> {
     all.iter().map(|one| (*one).to_owned()).collect()
+}
+
+fn asked(
+    state: &State,
+    record: &Installed,
+    args: &Value,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Asked, Fault> {
+    let pass = let_in(record.clone(), Method::DocsListBlocks)?;
+    super::asked(state, &pass, args, stopped)
 }
 
 fn read_from(docs: &Path) -> impl Fn(&str) -> String + '_ {
@@ -632,27 +645,27 @@ fn without_an_approved_package_the_call_fails() {
 #[test]
 fn docs_blocks_is_paced_and_keeps_its_own_turns_apart_from_docs_search() {
     let now = Instant::now();
-    assert!(super::super::search::paced(Method::DocsListBlocks));
-    let first = super::super::search::turn("blocks-turns", Method::DocsListBlocks, now).unwrap();
+    assert!(searching::paced(Method::DocsListBlocks));
+    let first = searching::turn("blocks-turns", Method::DocsListBlocks, now).unwrap();
 
-    let again = super::super::search::turn("blocks-turns", Method::DocsListBlocks, now);
-    let search = super::super::search::turn("blocks-turns", Method::DocsSearch, now);
+    let again = searching::turn("blocks-turns", Method::DocsListBlocks, now);
+    let search = searching::turn("blocks-turns", Method::DocsSearch, now);
 
     assert_eq!(again.err(), Some(Refused::Busy));
     assert!(search.is_ok());
     drop(first);
-    assert!(super::super::search::turn("blocks-turns", Method::DocsListBlocks, now).is_ok());
+    assert!(searching::turn("blocks-turns", Method::DocsListBlocks, now).is_ok());
 }
 
 #[test]
 fn the_twenty_first_blocks_call_in_ten_seconds_is_busy() {
     let now = Instant::now();
     for _ in 0..20 {
-        super::super::search::turn("twenty-blocks", Method::DocsListBlocks, now).unwrap();
+        searching::turn("twenty-blocks", Method::DocsListBlocks, now).unwrap();
     }
 
-    let soon = super::super::search::turn("twenty-blocks", Method::DocsListBlocks, now);
-    let search = super::super::search::turn("twenty-blocks", Method::DocsSearch, now);
+    let soon = searching::turn("twenty-blocks", Method::DocsListBlocks, now);
+    let search = searching::turn("twenty-blocks", Method::DocsSearch, now);
 
     assert_eq!(soon.err(), Some(Refused::Busy));
     assert!(search.is_ok());

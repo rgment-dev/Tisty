@@ -13,7 +13,9 @@ use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
 use crate::plugins::asking::tasks::{Planned, let_in, list_for, spec, task_of};
 #[cfg(tisty_flag = "plugin_api_next")]
-use crate::plugins::asking::tasks::{may_ring, priority_of, rings};
+use crate::plugins::asking::tasks::{may_ring, rings};
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::kept::cards::priority_of;
 
 pub(crate) fn steps_of(
     task: TaskId,

@@ -5,8 +5,7 @@ use tisty_core::{State, Status, Task};
 use tisty_plugin::calls::tasks::{DaySpan, Owner, TaskFilter, TaskStatus};
 use tisty_plugin::calls::{Fault, Id};
 
-use crate::plugin_bridge::cards::here;
-use crate::plugins::asking::tasks::priority_of;
+use super::cards::{here, priority_of};
 
 /// What a filter asks of each task. What is left out asks for nothing.
 #[derive(Debug, Default)]

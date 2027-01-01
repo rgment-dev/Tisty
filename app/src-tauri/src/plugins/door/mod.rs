@@ -1,5 +1,8 @@
 pub(crate) mod blocks;
+pub(crate) mod folders;
 pub(crate) mod gone;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod hidden;
 pub(crate) mod lacks;
 pub(crate) mod pass;
 pub(crate) mod prints;

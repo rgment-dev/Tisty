@@ -2,19 +2,39 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
 use serde_json::{Value, json};
 use tisty_core::Paths;
 use tisty_core::event::{DocAdd, Op};
 use tisty_plugin::manifest::Reach;
-use tisty_plugin::record::Grant;
+use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::*;
+use crate::plugins::door::pass::let_in;
 use crate::plugins::kept::os_folders::testing::Shut;
+use crate::plugins::kept::pictures::{AVIF_AT_MOST, SVG_AT_MOST, THUMB_LONGEST};
 
 const PICTURE: &str = "attachments/map-1a2b3c4d.png";
+
+fn call(
+    session: &Mutex<Session>,
+    record: &Installed,
+    method: Method,
+    args: &Value,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Value, Fault> {
+    super::call(
+        session,
+        &let_in(record.clone(), method)?,
+        method,
+        args,
+        stopped,
+    )
+}
 
 fn a_photo(wide: u32, tall: u32) -> Vec<u8> {
     let pixels = RgbImage::from_fn(wide, tall, |x, y| {

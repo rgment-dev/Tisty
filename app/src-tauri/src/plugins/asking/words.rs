@@ -5,23 +5,20 @@ use std::sync::{Arc, Mutex};
 use tisty_core::api::documents::docs::{self, BODY_AT_MOST};
 use tisty_core::api::documents::entries::{By, Reading};
 use tisty_core::api::documents::history;
-use tisty_core::api::links::brainstorm;
 use tisty_core::api::mcp::agent::secret_in;
 use tisty_core::api::syncing::agents;
 use tisty_core::event::Whence;
 use tisty_core::model::Kept;
 use tisty_core::{Paths, State};
-use tisty_markdown::front;
-use tisty_plugin::calls::{Cause, Fault};
-use tisty_plugin::record::Installed;
+use tisty_plugin::calls::{Cause, Fault, Refused};
 
-use super::Refused;
 use crate::answers::agents_gate::gated_on;
 use crate::answers::agents_ledger;
 use crate::answers::papers::{book_of, named_anew, writable};
 use crate::answers::weaving::ended_as;
-use crate::plugins::door::reach::{doc_reached, doc_writable};
+use crate::plugins::Pass;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::kinds::class_kept;
 use crate::plugins::kept::why;
 use crate::wiring::agents::{Homes, Placed, targets};
 use crate::{Session, held, signing};
@@ -34,23 +31,23 @@ pub fn read_whole(docs: &Path, file: &str, words: Option<&Words<'_>>) -> Result<
 /// The bytes a document becomes in a file outside Tisty. Tisty works them out: a plugin names the document alone.
 pub struct Words<'a> {
     session: &'a Mutex<Session>,
-    record: &'a Installed,
+    pass: &'a Pass,
     here: OnceCell<(Arc<State>, Paths)>,
     placed: OnceCell<Vec<Placed>>,
 }
 
 impl<'a> Words<'a> {
-    pub fn of(session: &'a Mutex<Session>, record: &'a Installed) -> Self {
+    pub fn of(session: &'a Mutex<Session>, pass: &'a Pass) -> Self {
         Self {
             session,
-            record,
+            pass,
             here: OnceCell::new(),
             placed: OnceCell::new(),
         }
     }
 
-    pub fn record(&self) -> &Installed {
-        self.record
+    pub fn pass(&self) -> &Pass {
+        self.pass
     }
 
     // Taken only when a call needs a document, so no other keeps the state's snapshot alive.
@@ -80,7 +77,7 @@ impl<'a> Words<'a> {
     fn kept(&self, doc: &str) -> Result<&Kept, Refused> {
         let state = &self.here().0;
         doc_named(state, doc)
-            .filter(|kept| doc_reached(state, self.record, kept))
+            .filter(|kept| self.pass.reads(state, kept))
             .ok_or(Refused::Missing)
     }
 
@@ -111,7 +108,7 @@ impl<'a> Words<'a> {
     /// is wrong with the file is told in one word, so the plugin never learns what it holds.
     pub fn taken(&self, doc: &str, file: &[u8]) -> Result<(Vec<u8>, Vec<u8>), Refused> {
         let kept = self.kept(doc)?;
-        if !doc_writable(&self.here().0, self.record, kept) {
+        if !self.pass.doc_within(&self.here().0, kept, "docs.write") {
             return Err(Refused::Missing);
         }
         let was = docs::read(&self.paths().docs(), &kept.file).map_err(|_| Refused::Missing)?;
@@ -157,7 +154,7 @@ impl<'a> Words<'a> {
         let title = docs::titled(&whole);
         let book = book_of(&now, file, &title);
         let hand = signing(&now.state);
-        let from = Whence::default().talking(crate::plugins::kept::talked::converses(self.record));
+        let from = Whence::default().talking(self.pass.converses());
         now.words_from(from, |now| now.retell_written(file, &whole, hand));
         named_anew(&mut now, &root, book, file, &title);
         Ok(())
@@ -189,35 +186,4 @@ impl<'a> Words<'a> {
         let ledger = agents_ledger::open(paths, &here);
         targets(&homes, &gated_on((state, paths, &me), &ledger), &ledger)
     }
-}
-
-// The lines that say what a document is, and so who reaches it, change only by the person's own hand: the diary's,
-pub fn class_kept(was: &str, will: &str, holds_ideas: bool) -> bool {
-    let marks = |body: &str| {
-        let ideas = !holds_ideas && brainstorm::ideas(body) > 0;
-        (
-            front::diary(body),
-            front::brainstorm(body),
-            ideas,
-            kinds(body),
-        )
-    };
-    marks(was) == marks(will)
-}
-
-pub fn kinds(body: &str) -> Vec<String> {
-    let mut kinds: Vec<String> = front::fields(body)
-        .into_iter()
-        .filter(|one| one.key.eq_ignore_ascii_case(tisty_plugin::documents::FIELD))
-        .flat_map(|one| one.values)
-        .map(|kind| kind.to_ascii_lowercase())
-        .collect();
-    kinds.sort();
-    kinds
-}
-
-pub fn own_kinds(body: &str, plugin: &str) -> bool {
-    let plain = !front::diary(body) && !front::brainstorm(body) && brainstorm::ideas(body) == 0;
-    let own = |kind: &String| kind.split_once('/').is_some_and(|(id, _)| id == plugin);
-    plain && kinds(body).iter().all(own)
 }

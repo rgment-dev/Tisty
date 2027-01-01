@@ -33,12 +33,14 @@ use url::Url;
 
 #[cfg(tisty_flag = "plugin_api_next")]
 use super::blocks::may_change;
+#[cfg(tisty_flag = "plugin_api_next")]
+use super::folders::folder_known;
+use super::folders::folder_reached;
+#[cfg(tisty_flag = "plugin_api_next")]
+use super::hidden::hidden;
 use super::lacks;
 use super::reach::{Place, put_away};
 use super::sight::{sight, sight_of};
-use crate::plugin_bridge::cards::folder_reached;
-#[cfg(tisty_flag = "plugin_api_next")]
-use crate::plugin_bridge::hidden::hidden;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::asking::letting;
 use crate::plugins::asking::letting::{CONFIRMED, Letting};
@@ -134,6 +136,22 @@ pub(crate) fn let_in(record: Installed, method: Method) -> Result<Pass, Refused>
 impl Pass {
     pub(crate) fn reads(&self, state: &State, kept: &Kept) -> bool {
         self.doc_within(state, kept, READ)
+    }
+
+    /// Whether it reads the page of that task, which it does only with the task.
+    pub(crate) fn reads_page(&self, state: &State, kept: &Kept, task: TaskId) -> bool {
+        let shut = state.shut(kept.id);
+        let task = state.tasks.get(&task);
+        let place = || Place::of(state, &self.record, kept, READ, shut);
+        task.is_some_and(|task| self.reads_task(task))
+            && self.asks(Question::Doc(READ.to_owned(), place()))
+    }
+
+    /// Whether what it was granted lets it know of that folder, though it may not reach it.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub(crate) fn knows_folder(&self, state: &State, permission: &str, id: FolderId) -> bool {
+        self.looks();
+        folder_known(state, &self.record, permission, id)
     }
 
     /// Whether it reaches what is in those folders of AGENTS.
@@ -339,6 +357,10 @@ impl Pass {
     }
 
     /// The task of that id, when it reads it.
+    pub(crate) fn reads_task(&self, task: &Task) -> bool {
+        !task.folded() && self.names_task(task)
+    }
+
     pub(crate) fn task_read<'a>(&self, state: &'a State, id: TaskId) -> Result<&'a Task, Refused> {
         self.needs("tasks.read")?;
         let task = state.tasks.get(&id).filter(|task| self.names_task(task));

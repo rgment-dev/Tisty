@@ -2,48 +2,41 @@ use serde_json::Value;
 use tisty_core::api::documents::docs;
 use tisty_core::{Paths, State};
 use tisty_markdown::diagrams::{Seek, sought_in};
-use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::blocks::{BlockFound, DocsListBlocks, MOST_BLOCKS, MOST_CHARACTERS};
-use tisty_plugin::calls::docs::cut;
-use tisty_plugin::calls::{Fault, Partly, Text, json};
-use tisty_plugin::record::Installed;
+use tisty_plugin::calls::docs::{Body, DocCard, cut};
+use tisty_plugin::calls::{Fault, Partly, Refused, Text, json};
 
 use super::cards::doc_card;
-use super::{Body, DocCard, Refused, admitted, lacks};
 use crate::diagramming::section_over;
-use crate::plugins::door::reach::doc_reached;
+use crate::plugins::Pass;
+use crate::plugins::kept::approved::Package;
 
 const DRAWS: &str = "ui.blocks";
 
 #[derive(Debug)]
 pub struct Asked {
-    record: Installed,
+    package: Package,
     language: Option<String>,
     within: Vec<(DocCard, String)>,
 }
 
 pub fn asked(
     state: &State,
-    record: &Installed,
+    pass: &Pass,
     args: &Value,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Asked, Fault> {
-    let reads = |one: &str| holds(record, one);
-    let method = Method::DocsListBlocks;
-    admitted(record, method)?;
-    if !reads(DRAWS) {
-        return Err(lacks::of(record, DRAWS).into());
-    }
+    pass.needs(DRAWS)?;
     let DocsListBlocks { language } = tisty_plugin::calls::read(args)?;
     let language = language.0.map(Text::into_string);
     let within = state
         .papers()
         .take_while(|_| !stopped())
-        .filter(|kept| !state.held_away(kept) && doc_reached(state, record, kept))
-        .map(|kept| (doc_card(state, record, kept), kept.file.clone()))
+        .filter(|kept| !state.held_away(kept) && pass.reads(state, kept))
+        .map(|kept| (doc_card(state, pass, kept), kept.file.clone()))
         .collect();
     Ok(Asked {
-        record: record.clone(),
+        package: pass.package(),
         language,
         within,
     })
@@ -55,13 +48,14 @@ pub fn found(
     drawer: Option<&str>,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Value, Refused> {
-    let mut languages =
-        crate::plugins::running::open::languages_of(&paths.plugins(), &asked.record, drawer)
-            .ok_or(Refused::Failed)?;
+    let mut languages = asked
+        .package
+        .languages(&paths.plugins(), drawer)
+        .ok_or(Refused::Failed)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     {
         let chosen = crate::plugins::kept::drawers::Chosen::read(&paths.private());
-        languages.retain(|one| chosen.leaves(one, &asked.record.id));
+        languages.retain(|one| chosen.leaves(one, asked.package.id()));
     }
     if let Some(wanted) = &asked.language {
         languages.retain(|one| one == wanted);
@@ -134,5 +128,5 @@ fn blocks_in(card: &DocCard, body: &str, languages: &[String]) -> Vec<BlockFound
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_blocks_test.rs"]
+#[path = "blocks_test.rs"]
 mod tests;

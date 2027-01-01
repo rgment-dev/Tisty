@@ -4,6 +4,7 @@ use std::sync::{Mutex, PoisonError, RwLock};
 
 use tisty_plugin::api::SERVED;
 use tisty_plugin::approved;
+use tisty_plugin::fences;
 use tisty_plugin::manifest::Manifest;
 use tisty_plugin::record::{Installed, RECORDS, Standing};
 
@@ -43,9 +44,30 @@ impl Package {
         Self(Box::new(record.clone()))
     }
 
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub fn id(&self) -> &str {
+        &self.0.id
+    }
+
     pub fn manifest(&self, cache: &Path) -> Option<Manifest> {
         approved_manifest(cache, &self.0)
     }
+
+    /// The languages of the blocks it draws, with those of mermaid when it is who draws them.
+    pub fn languages(&self, cache: &Path, drawer: Option<&str>) -> Option<Vec<String>> {
+        let mut manifest = self.manifest(cache)?;
+        match drawer == Some(self.0.id.as_str()) && claims_mermaid(&self.0, &manifest) {
+            true => fences::spelled_out(&mut manifest.contributes),
+            false => fences::withheld(&mut manifest.contributes),
+        }
+        let blocks = manifest.contributes.blocks.into_iter();
+        Some(blocks.map(|one| one.language).collect())
+    }
+}
+
+// Judged again each time it opens, by who reviewed the package approved, whatever let it in.
+pub fn claims_mermaid(record: &Installed, manifest: &Manifest) -> bool {
+    fences::claims(&manifest.contributes) && fences::may_claim(record.provenance, &manifest.api)
 }
 
 #[derive(Default)]

@@ -2,15 +2,18 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use super::*;
-use crate::plugin_bridge::{Planned, Refused, answer, plan, search};
+use crate::plugin_bridge::{Planned, Refused, answer, plan};
+use crate::plugins::calls::tasks::searched::asked as tasks_asked;
+use crate::plugins::door::pass::let_in;
 use crate::plugins::door::sight::sight;
+use crate::plugins::kept::searching as search;
 use serde_json::{Value, json};
 use tisty_core::Op;
 use tisty_core::event::{DeviceId, DeviceKind, DocAdd, Event, FolderAdd, ListAdd, Said, TaskAdd};
-use tisty_core::model::{Flagged, Priority, Tag, TaskId};
+use tisty_core::model::{DateSpec, Flagged, Priority, Tag, TaskId};
 use tisty_plugin::bridge::Method;
-use tisty_plugin::manifest::Reach;
-use tisty_plugin::record::Grant;
+use tisty_plugin::manifest::{Reach, Root};
+use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
@@ -813,7 +816,8 @@ struct Page {
 fn page_in(state: &State, docs: &Path, record: &Installed, task: TaskId, file: &str) -> Page {
     let said = get(state, docs, record, task);
     let args = json!({"query": "zephyr"});
-    let asked = search::asked(state, record, Method::TasksSearch, &args, &|| false).unwrap();
+    let pass = let_in(record.clone(), Method::TasksSearch).unwrap();
+    let asked = tasks_asked(state, &pass, &args, &|| false).unwrap();
     let results = search::found(&asked, docs, &|| false).unwrap();
     Page {
         told: !said["page"].is_null(),
@@ -1078,7 +1082,6 @@ mod next {
     use crate::plugins::door::pass::testing::passing;
     use jiff::civil::date;
     use tisty_core::event::Refer;
-    use tisty_core::model::DateSpec;
     use tisty_plugin::calls::Fault;
 
     fn floating(day: i8, hour: i8) -> DateSpec {

@@ -9,9 +9,10 @@ use tisty_plugin::bridge::{Target, reaches};
 use tisty_plugin::contributes::Bar;
 use tisty_plugin::record::Installed;
 
-use crate::plugin_bridge::cards;
+use crate::plugins::door::folders::folder_reached;
 use crate::plugins::door::reach::{doc_reached, task_within};
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::cards::kind;
 use crate::plugins::kept::found::doc_named;
 use crate::plugins::kept::items::{At, Item, Items};
 use crate::{Session, held};
@@ -68,7 +69,7 @@ fn seen(state: &State, records: &[Installed], at: Bar, id: &str) -> Option<Seen>
                 locked: state.shut(kept.id),
                 archived: state.held_away(kept),
                 by: by(&|one| doc_reached(state, one, kept), &|one| {
-                    Some(cards::kind(state, &one.id, kept))
+                    Some(kind(state, &one.id, kept))
                 }),
             })
         }
@@ -83,9 +84,7 @@ fn seen(state: &State, records: &[Installed], at: Bar, id: &str) -> Option<Seen>
             let folder = state.folders.get(&id.parse().ok()?)?;
             Some(Seen {
                 archived: state.folder_away(folder.id),
-                by: by(&|one| cards::folder_reached(state, one, folder.id), &|_| {
-                    None
-                }),
+                by: by(&|one| folder_reached(state, one, folder.id), &|_| None),
                 ..Seen::default()
             })
         }

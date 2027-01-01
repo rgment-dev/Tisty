@@ -236,6 +236,13 @@ pub fn kept(names: &[String], doors: &Doors, bases: &Bases<'_>) -> Vec<FolderKep
         .collect()
 }
 
+pub fn shared_shut(private: &Path, shared: Option<&Path>) -> Option<Lacks> {
+    let shared = shared?;
+    let why = std::fs::read_dir(shared).err()?;
+    let home = tisty_platform::Folders::home(&tisty_platform::Current);
+    Doors::here(private).refused(home.as_deref(), shared, &why)
+}
+
 #[cfg(test)]
 #[path = "os_folders_testing.rs"]
 pub mod testing;

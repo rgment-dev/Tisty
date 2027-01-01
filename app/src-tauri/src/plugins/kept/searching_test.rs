@@ -1,12 +1,15 @@
 use std::collections::BTreeMap;
 
 use super::*;
+use crate::plugins::calls::{docs, tasks};
+use crate::plugins::door::pass::let_in;
 use serde_json::json;
 use tisty_core::Op;
 use tisty_core::event::{DeviceId, DocAdd, Event, FolderAdd, ListAdd, Said, TaskAdd};
-use tisty_core::model::{Dropped, LogEntry, Record, RecordKind, RecordStage, Tag, TaskId};
+use tisty_core::model::{Dropped, LogEntry, Record, RecordKind, RecordStage, Step, Tag, TaskId};
+use tisty_plugin::calls::Fault;
 use tisty_plugin::manifest::{Reach, Root};
-use tisty_plugin::record::Grant;
+use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
@@ -181,6 +184,20 @@ fn unlocked(who: &str) -> Installed {
 
 fn room() -> tempfile::TempDir {
     tempfile::tempdir().unwrap()
+}
+
+fn asked(
+    state: &State,
+    record: &Installed,
+    method: Method,
+    args: &Value,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Asked, Fault> {
+    let pass = let_in(record.clone(), method)?;
+    match method {
+        Method::TasksSearch => tasks::searched::asked(state, &pass, args, stopped),
+        _ => docs::searched::asked(state, &pass, args, stopped),
+    }
 }
 
 fn ask(

@@ -12,8 +12,8 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::stands::Stands;
 use tisty_plugin::{cards, trees};
 
-use crate::plugin_bridge::cards::folder_reached;
 use crate::plugin_sheets::only_main;
+use crate::plugins::door::folders::folder_reached;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::carried::name_of;
 use crate::plugins::kept::folders::{Given, assignable, choose, folder_of, follow};

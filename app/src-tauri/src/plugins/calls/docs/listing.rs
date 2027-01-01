@@ -15,21 +15,20 @@ use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::docs::{ApartWhy, DocAbove, DocApart, DocListed, DocsList, DocsListed};
 use tisty_plugin::calls::search::{DocFound, DocsSearch, FOUND, SoughtIn};
 use tisty_plugin::calls::things::{FieldsRead, Filter};
-use tisty_plugin::calls::{Fault, json, read};
-use tisty_plugin::record::Installed;
+use tisty_plugin::calls::{Fault, Refused, json, read};
 
 use super::cards::doc_card;
-use super::folders::folder_known;
-use super::{Refused, fields, search};
-use crate::plugin_next::selected::selection;
-use crate::plugins::door::reach::doc_reached;
+use super::searched::asked_among;
+use crate::plugins::Pass;
 use crate::plugins::kept::found::{MOST_ITEMS, doc_named, folders_up};
+use crate::plugins::kept::selected::selection;
+use crate::plugins::kept::{fields, searching as search};
 use crate::{Session, held};
 
 /// The answer to one that asks for what only the next minor gives, or nothing for any other call.
 pub fn answered(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     method: Method,
     args: &Value,
     stopped: &dyn Fn() -> bool,
@@ -37,7 +36,7 @@ pub fn answered(
     if !matches!(method, Method::DocsList | Method::DocsSearch) {
         return None;
     }
-    if !record.speaks_next() {
+    if !pass.speaks_next() {
         return before(method, args);
     }
     let (state, paths, computer) = {
@@ -49,7 +48,7 @@ pub fn answered(
         state: &state,
         paths: &paths,
         computer: &computer,
-        record,
+        pass,
         stopped,
     };
     let planned = match method {
@@ -108,7 +107,7 @@ struct Desk<'a> {
     state: &'a State,
     paths: &'a Paths,
     computer: &'a DeviceId,
-    record: &'a Installed,
+    pass: &'a Pass,
     stopped: &'a dyn Fn() -> bool,
 }
 
@@ -174,7 +173,7 @@ impl<'a> Desk<'a> {
                 continue;
             }
             said.items.push(DocListed {
-                card: doc_card(self.state, self.record, kept),
+                card: doc_card(self.state, self.pass, kept),
                 above: self.above(kept),
                 position: positions.get(&kept.id).copied().unwrap_or_default(),
                 fields: None,
@@ -189,8 +188,7 @@ impl<'a> Desk<'a> {
 
     /// Counted among what the plugin reaches alone: a gap, or the key itself, would tell of what it may not read.
     fn positions(&self) -> HashMap<DocId, usize> {
-        let reached =
-            |kept: &&Kept| !(self.stopped)() && doc_reached(self.state, self.record, kept);
+        let reached = |kept: &&Kept| !(self.stopped)() && self.pass.reads(self.state, kept);
         let mut all: Vec<&Kept> = self.state.papers().filter(reached).collect();
         all.sort_by(|one, other| (&one.order, one.id).cmp(&(&other.order, other.id)));
         let numbered = all.into_iter().enumerate();
@@ -212,20 +210,20 @@ impl<'a> Desk<'a> {
         if r#in.0.unwrap_or_default() == SoughtIn::Titles {
             let found = self.titled(picked(every.0)?, query.as_str());
             let said = search::first(most, found.into_iter(), |kept| DocFound {
-                card: doc_card(self.state, self.record, kept),
+                card: doc_card(self.state, self.pass, kept),
                 above: self.above(kept),
                 line: None,
             });
             return Ok(Planned::Ready(json(&said)?));
         }
-        let turn = search::turn(&self.record.id, Method::DocsSearch, Instant::now())?;
+        let turn = search::turn(self.pass.id(), Method::DocsSearch, Instant::now())?;
         let among: Option<BTreeSet<DocId>> = match every.0.is_some() {
             true => Some(picked(every.0)?.into_iter().map(|one| one.id).collect()),
             false => None,
         };
-        let asked = search::asked_among(
+        let asked = asked_among(
             self.state,
-            self.record,
+            self.pass,
             (query.into_string(), most),
             among.as_ref(),
             &|kept| self.above(kept),
@@ -240,7 +238,7 @@ impl<'a> Desk<'a> {
         every: Option<Box<Filter>>,
         going: &dyn Fn(&Kept) -> bool,
     ) -> Result<Selected<'a>, Fault> {
-        let reached = |kept: &Kept| doc_reached(self.state, self.record, kept);
+        let reached = |kept: &Kept| self.pass.reads(self.state, kept);
         let finds = |id: &str| {
             let kept = doc_named(self.state, id).filter(|kept| reached(kept))?;
             Some(kept.id)
@@ -268,19 +266,20 @@ impl<'a> Desk<'a> {
             root: &self.paths.docs(),
             cache: index.as_ref(),
             computer: self.computer,
-            plugin: &self.record.id,
+            plugin: self.pass.id(),
             reaches: &reaches,
         }))
     }
 
     /// Whether the plugin knows of that folder: one above those it reads is answered as one that is not there.
     fn sees(&self, at: FolderId) -> bool {
-        folder_known(self.state, self.record, tisty_plugin::bridge::READ, at)
+        self.pass
+            .knows_folder(self.state, tisty_plugin::bridge::READ, at)
     }
 
     fn above(&self, kept: &Kept) -> Option<DocAbove> {
         let up = self.state.docs.get(&kept.page_of?)?;
-        doc_reached(self.state, self.record, up).then(|| DocAbove {
+        self.pass.reads(self.state, up).then(|| DocAbove {
             id: up.file.clone(),
             title: up.title.clone(),
             language: up.lang.clone(),
@@ -330,5 +329,5 @@ fn headers(docs: &Path, file: &str) -> (Option<FieldsRead>, Option<FieldsRead>) 
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_listing_test.rs"]
+#[path = "listing_test.rs"]
 mod tests;

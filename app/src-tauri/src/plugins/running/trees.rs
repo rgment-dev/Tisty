@@ -13,8 +13,8 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::stands::Stands;
 use tisty_plugin::trees::PERMISSION;
 
-use crate::plugin_bridge::cards;
 use crate::plugin_sheets::Sheets;
+use crate::plugins::door::folders::folder_reached;
 use crate::plugins::door::reach::doc_reached;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::folders::Given;
@@ -99,7 +99,7 @@ pub(crate) fn standing(
         plugin: &record.id,
         spot: Spot::Agents,
         docs: &|kept| doc_reached(state, &record, kept),
-        folders: &|id| cards::folder_reached(state, &record, id),
+        folders: &|id| folder_reached(state, &record, id),
     };
     said.trees
         .into_iter()
@@ -124,7 +124,7 @@ pub(crate) fn standing_in(
         let Some((record, said)) = whose else {
             continue;
         };
-        if !cards::folder_reached(state, record, folder) {
+        if !folder_reached(state, record, folder) {
             continue;
         }
         let sight = Sight {
@@ -132,7 +132,7 @@ pub(crate) fn standing_in(
             plugin: &record.id,
             spot: Spot::Given(folder, given),
             docs: &|kept| doc_reached(state, record, kept),
-            folders: &|id| cards::folder_reached(state, record, id),
+            folders: &|id| folder_reached(state, record, id),
         };
         let trees = said.folders.remove(&folder).unwrap_or_default();
         all.extend(

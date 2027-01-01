@@ -6,8 +6,8 @@ use tisty_plugin::calls::linked::{LinkedAsk, LinkedCheck, LinkedGet, LinkedListA
 use tisty_plugin::calls::{Fault, Listed, Refused, json, read};
 
 use super::{reading, stands};
-use crate::plugin_bridge::words::Words;
 use crate::plugins::Pass;
+use crate::plugins::asking::words::Words;
 use crate::plugins::asking::{linked, linked_places};
 use crate::{Session, held};
 
@@ -89,7 +89,7 @@ fn told(
     stopped: &dyn Fn() -> bool,
 ) -> Result<Value, Refused> {
     let paths = held(session).paths.clone();
-    let words = Words::of(session, pass.whole());
+    let words = Words::of(session, pass);
     match asked {
         Asked::List => json(&reading::listed_here(
             &pass.linked(),

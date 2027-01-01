@@ -1,6 +1,7 @@
 use serde_json::json;
 use tisty_core::Op;
 use tisty_core::event::{DocAdd, Filed, FolderAdd, Said};
+use tisty_plugin::record::Installed;
 use ulid::Ulid;
 
 use super::*;

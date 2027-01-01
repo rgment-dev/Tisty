@@ -14,10 +14,10 @@ use url::Url;
 
 use crate::plugin_bridge::agents::again;
 use crate::plugin_bridge::calls::Calls;
-use crate::plugin_bridge::words::{Words, read_whole};
 use crate::plugins::Pass;
 use crate::plugins::asking::letting;
 use crate::plugins::asking::opening::{Stands, at_ease, shown_first};
+use crate::plugins::asking::words::{Words, read_whole};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::{caught_up, doc_named};
 use crate::plugins::kept::why;
@@ -120,7 +120,7 @@ pub fn plugin_link(
     let record = approved.record(&id).ok_or(Refused::Stopped)?;
     let (state, docs) = now_of(&session);
     let pass = again(&record)(Method::DocsGet)?;
-    let words = Words::of(&session, pass.whole());
+    let words = Words::of(&session, &pass);
     aimed(&state, &docs, &pass, Some(&words), &args).map_err(why::told_out)
 }
 
@@ -149,7 +149,7 @@ fn followed(
     let session = app.state::<Mutex<Session>>();
     let approved = app.state::<Approved>();
     let (state, docs) = now_of(&session);
-    let words = Words::of(&session, pass.whole());
+    let words = Words::of(&session, pass);
     let read_doc = |file: &str| read_whole(&docs, file, Some(&words));
     let Led { to, kept, whole } = led(&state, pass, args, &read_doc)?;
     let Aimed::To(to) = to else {
@@ -183,7 +183,7 @@ pub fn plugin_cites(
     let record = approved.record(&id).ok_or(Refused::Stopped)?;
     let (state, docs) = now_of(&session);
     let pass = again(&record)(Method::DocsDraw)?;
-    let words = Words::of(&session, pass.whole());
+    let words = Words::of(&session, &pass);
     still_cites(&state, &docs, &pass, Some(&words), (&doc, &to)).map_err(why::told_out)
 }
 

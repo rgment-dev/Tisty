@@ -12,13 +12,14 @@ use tisty_plugin::calls::docs::{
     DocCard, DocEntries, DocEntry, DocPiece, DocRead, DocsGet, DocsListEntries, LONGEST_BODY,
     MOST_ENTRIES, MarkedIdea, PieceKind, cut_at, cut_from,
 };
-use tisty_plugin::calls::{Fault, Mark, json};
-use tisty_plugin::record::Installed;
+use tisty_plugin::calls::{Fault, Mark, Refused, json};
 
 use super::cards::doc_card;
-use super::words::read_whole;
-use super::{Refused, Words};
-use crate::plugins::door::reach::doc_reached;
+use super::marks;
+use crate::plugins::Pass;
+use crate::plugins::asking::words::{Words, read_whole};
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::kept::fields;
 use crate::plugins::kept::found::doc_named;
 
 #[derive(Debug)]
@@ -69,11 +70,11 @@ impl Names {
 /// The document and its type, when the plugin reaches it.
 pub fn reached<'a>(
     state: &'a State,
-    record: &Installed,
+    pass: &Pass,
     id: &str,
 ) -> Result<(&'a Kept, &'static str), Fault> {
     let kept = doc_named(state, id)
-        .filter(|kept| doc_reached(state, record, kept))
+        .filter(|kept| pass.reads(state, kept))
         .ok_or(Refused::Missing)?;
     Ok((kept, policy::class_unread(state, kept)))
 }
@@ -87,14 +88,14 @@ pub struct Whole {
     marks: Vec<MarkedIdea>,
 }
 
-pub fn whole_asked(state: &State, record: &Installed, args: &Value) -> Result<Whole, Fault> {
+pub fn whole_asked(state: &State, pass: &Pass, args: &Value) -> Result<Whole, Fault> {
     let DocsGet { id, after } = tisty_plugin::calls::read(args)?;
-    let (kept, _) = reached(state, record, id.as_str())?;
+    let (kept, _) = reached(state, pass, id.as_str())?;
     Ok(Whole {
-        card: doc_card(state, record, kept),
+        card: doc_card(state, pass, kept),
         file: kept.file.clone(),
         from: after.0.map_or(0, |after| after.0),
-        marks: super::marks::all(state, record, kept),
+        marks: marks::all(state, pass, kept),
     })
 }
 
@@ -122,23 +123,23 @@ pub fn whole_found(asked: Whole, docs: &Path, words: Option<&Words<'_>>) -> Resu
         next,
         ideas_flagged: marks.into_iter().filter(still).collect(),
         #[cfg(tisty_flag = "plugin_api_next")]
-        fields: super::fields::of(&whole),
+        fields: fields::of(&whole),
         #[cfg(tisty_flag = "plugin_api_next")]
-        words_fields: super::fields::in_the_words(&whole),
+        words_fields: fields::in_the_words(&whole),
     })
 }
 
-pub fn asked(state: &State, record: &Installed, args: &Value) -> Result<Asked, Fault> {
+pub fn asked(state: &State, pass: &Pass, args: &Value) -> Result<Asked, Fault> {
     let DocsListEntries { id, after } = tisty_plugin::calls::read(args)?;
-    let (kept, class) = reached(state, record, id.as_str())?;
+    let (kept, class) = reached(state, pass, id.as_str())?;
     Ok(Asked {
         file: kept.file.clone(),
         class,
         month: diary::month_of(state, kept),
         from: after.0.map_or(0, |after| after.0),
-        lasting: record.speaks_next(),
+        lasting: pass.speaks_next(),
         #[cfg(tisty_flag = "plugin_api_next")]
-        marks: super::marks::all(state, record, kept),
+        marks: marks::all(state, pass, kept),
     })
 }
 
@@ -247,5 +248,5 @@ fn hue(said: &str) -> Option<tisty_plugin::calls::docs::NoteHue> {
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_entries_test.rs"]
+#[path = "entries_test.rs"]
 mod tests;

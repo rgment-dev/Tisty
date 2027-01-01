@@ -777,7 +777,7 @@ fn what_always_goes_from_the_end_is_longer_than_any_way_to_write_a_secret() {
 #[cfg(tisty_flag = "plugin_api_next")]
 mod with_files_and_patience {
     use super::*;
-    use crate::plugin_bridge::promised;
+    use crate::plugins::kept::promised;
     use tisty_plugin::calls::files::FileContent;
 
     const AT: &str = "https://api.example.com/v1";
@@ -891,12 +891,16 @@ mod with_files_and_patience {
             "content": null, "next": null,
         });
         let first = holding(&["api.example.com"]);
-        let said = promised::to(&first, Method::NetworkFetch, answer.clone());
+        let said = promised::to(first.speaks_next(), Method::NetworkFetch, answer.clone());
         assert_eq!(
             said,
             json!({"status": 200, "headers": {}, "body": {"text": "x", "cut": false}})
         );
-        let said = promised::to(&later_one(), Method::NetworkFetch, answer.clone());
+        let said = promised::to(
+            later_one().speaks_next(),
+            Method::NetworkFetch,
+            answer.clone(),
+        );
         assert_eq!(said, answer);
     }
 

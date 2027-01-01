@@ -17,7 +17,7 @@ use tisty_plugin::calls::trees::{
 };
 
 use super::{Ground, ROWS, Sight};
-use crate::plugin_next::selected::selection;
+use crate::plugins::kept::selected::selection;
 
 /// Whether every one asks for something Tisty can look for.
 pub fn fits(rows: &[TreeRow]) -> Result<(), Fault> {

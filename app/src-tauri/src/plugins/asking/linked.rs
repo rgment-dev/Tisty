@@ -11,10 +11,10 @@ use tisty_plugin::calls::{Refused, text_arg};
 use tisty_plugin::targets::{self, Bases};
 
 use crate::answers::agents_sync::too_long;
-use crate::plugin_bridge::words::Words;
 use crate::plugins::Pass;
 use crate::plugins::asking::LetIn;
 use crate::plugins::asking::changed::{Looked, asked_for, refused};
+use crate::plugins::asking::words::Words;
 use crate::plugins::kept::bases::{linked_on_the_way, with_bases_here};
 use crate::plugins::kept::linked_book::{self, Book};
 use crate::plugins::kept::os_folders::Doors;

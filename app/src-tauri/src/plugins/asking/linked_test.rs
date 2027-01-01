@@ -3,6 +3,7 @@ use crate::answers::agents_sync::Line;
 use crate::housed::Housed;
 use crate::making_links::link;
 use crate::plugins::door::pass::let_in;
+use crate::plugins::door::pass::testing::passing;
 use crate::plugins::kept::os_folders::testing::{Shut, in_tisty};
 use serde_json::json;
 use tisty_core::event::DocAdd;
@@ -143,19 +144,16 @@ impl Room {
     }
 
     fn seen(&self, who: &Installed, ask: Asked) -> Result<Looked, Refused> {
-        let words = Words::of(&self.session, who);
+        let pass = let_in(who.clone(), ask.wish.method())?;
+        let words = Words::of(&self.session, &pass);
         let env = |_: &str| None;
         let bases = self.bases(&env);
-        look_in(
-            &let_in(who.clone(), ask.wish.method())?,
-            &words,
-            ask,
-            &bases,
-        )
+        look_in(&pass, &words, ask, &bases)
     }
 
     pub(super) fn write(&self, who: &Installed, ticket: &str) -> Result<bool, Refused> {
-        let words = Words::of(&self.session, who);
+        let pass = passing(who);
+        let words = Words::of(&self.session, &pass);
         let env = |_: &str| None;
         let bases = self.bases(&env);
         let let_in = |method| let_in(who.clone(), method);

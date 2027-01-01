@@ -11,12 +11,12 @@ use tisty_plugin::contributes::Contributes;
 use tisty_plugin::fences;
 use tisty_plugin::health::Marks;
 use tisty_plugin::locale::{self, Locales};
-use tisty_plugin::manifest::{Manifest, Reach};
+use tisty_plugin::manifest::Reach;
 use tisty_plugin::permission::{EVENTS, told_by};
 use tisty_plugin::record::{Installed, PACKAGES, RECORDS};
 use tisty_plugin::theme::{Mode, Theme};
 
-use crate::plugins::kept::approved::{Approved, approved_manifest, record, records};
+use crate::plugins::kept::approved::{Approved, claims_mermaid, record, records};
 use crate::plugins::running::frame::{Live, Served};
 use crate::plugins::running::launch::{Launch, Spared};
 use crate::{Session, held};
@@ -227,11 +227,6 @@ pub(crate) fn opened(cache: &Path, record: &Installed, backs: Backs<'_>) -> Opti
     })
 }
 
-// Judged again each time it opens, by who reviewed the package approved, whatever let it in.
-fn claims_mermaid(record: &Installed, manifest: &Manifest) -> bool {
-    fences::claims(&manifest.contributes) && fences::may_claim(record.provenance, &manifest.api)
-}
-
 /// Installed here and able to draw the mermaid fences, whether it is open now or not.
 pub fn may_draw_mermaid(cache: &Path, id: &str, backs: Backs<'_>) -> bool {
     approved::record(cache, id).is_some_and(|record| {
@@ -239,16 +234,6 @@ pub fn may_draw_mermaid(cache: &Path, id: &str, backs: Backs<'_>) -> bool {
             claims_mermaid(&record, &manifest) && backs(&record, &package)
         })
     })
-}
-
-pub fn languages_of(cache: &Path, record: &Installed, drawer: Option<&str>) -> Option<Vec<String>> {
-    let mut manifest = approved_manifest(cache, record)?;
-    match drawer == Some(record.id.as_str()) && claims_mermaid(record, &manifest) {
-        true => fences::spelled_out(&mut manifest.contributes),
-        false => fences::withheld(&mut manifest.contributes),
-    }
-    let blocks = manifest.contributes.blocks.into_iter();
-    Some(blocks.map(|one| one.language).collect())
 }
 
 /// Leaves the mermaid fences to one plugin at most. Tisty's own, the first time it draws them, is told to `keep`, so one

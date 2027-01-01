@@ -5,6 +5,7 @@ pub(crate) mod agents;
 pub(crate) mod clock;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod device;
+pub(crate) mod docs;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod drafts;
 #[cfg(tisty_flag = "plugin_api_next")]

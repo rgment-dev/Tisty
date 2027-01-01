@@ -52,5 +52,5 @@ fn read(put: Put) -> FieldRead {
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_fields_test.rs"]
+#[path = "fields_test.rs"]
 mod tests;

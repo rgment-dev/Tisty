@@ -28,7 +28,7 @@ use tisty_plugin::record::Installed;
 
 use crate::answers::laying::held_alone;
 use crate::answers::papers::{book_of, made_with, named_anew, unwritten, writable};
-use crate::plugin_bridge::{Refused, admitted, class_kept, own_kinds};
+use crate::plugin_bridge::{Refused, admitted};
 use crate::plugin_sheets::Sheets;
 use crate::plugins::asking::agents::header::{heads_a_skill, name_stands};
 use crate::plugins::door::pass::let_in;
@@ -37,6 +37,7 @@ use crate::plugins::door::reach::{doc_judged, doc_within, doc_writable};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::{doc_named, folders_up};
+use crate::plugins::kept::kinds::{class_kept, own_kinds};
 use crate::plugins::kept::linked_book::linked_to;
 use crate::plugins::kept::talked::converses;
 use crate::plugins::kept::why::{because, told, unread};
@@ -146,7 +147,7 @@ pub fn call(
 ) -> Result<Written, Fault> {
     admitted(record, method)?;
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_bridge::promised::taken(record.speaks_next(), method, args)?;
+    crate::plugins::kept::promised::taken(record.speaks_next(), method, args)?;
     caught_up(session)?;
     let said = Asked {
         #[cfg(tisty_flag = "plugin_api_next")]
@@ -179,7 +180,8 @@ pub fn call(
             written.said["answer"] = json(&tisty_plugin::calls::things::Outcome::Done)?;
             written.said["review"] = Value::Null;
         }
-        written.said = crate::plugin_bridge::promised::to(record, method, written.said);
+        written.said =
+            crate::plugins::kept::promised::to(record.speaks_next(), method, written.said);
     }
     let _ = caught_up(session);
     Ok(written)

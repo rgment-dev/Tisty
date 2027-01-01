@@ -1,5 +1,3 @@
-#[cfg(tisty_flag = "plugin_api_next")]
-use tisty_core::model::Priority;
 use tisty_core::model::{DateSpec, ListId};
 use tisty_core::{State, Task};
 use tisty_plugin::calls::{Day, Fault, Id};
@@ -67,17 +65,6 @@ pub(crate) fn rings(all: impl Iterator<Item = Day>) -> Result<Vec<DateSpec>, Fau
     all.sort_by_key(|one| one.at);
     all.dedup_by_key(|one| one.at);
     Ok(all)
-}
-
-#[cfg(tisty_flag = "plugin_api_next")]
-pub(crate) const fn priority_of(one: tisty_plugin::calls::tasks::Priority) -> Priority {
-    use tisty_plugin::calls::tasks::Priority as Asked;
-    match one {
-        Asked::Do => Priority::Do,
-        Asked::Decide => Priority::Decide,
-        Asked::Delegate => Priority::Delegate,
-        Asked::Minor => Priority::Minor,
-    }
 }
 
 /// What it leaves to ring shows as a notice of the system, so it asks for the same yes as one of its own.

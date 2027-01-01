@@ -1,7 +1,6 @@
 use serde_json::Value;
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::Fault;
-use tisty_plugin::record::Installed;
 
 /// A plugin made for 1.0 is refused what 1.0 did not take.
 pub fn taken(speaks_next: bool, method: Method, args: &Value) -> Result<(), Fault> {
@@ -24,8 +23,8 @@ pub fn taken(speaks_next: bool, method: Method, args: &Value) -> Result<(), Faul
 }
 
 /// What a plugin made for 1.0 is told, with nothing that came later.
-pub fn to(record: &Installed, method: Method, mut said: Value) -> Value {
-    if record.speaks_next() {
+pub fn to(speaks_next: bool, method: Method, mut said: Value) -> Value {
+    if speaks_next {
         return said;
     }
     match method {

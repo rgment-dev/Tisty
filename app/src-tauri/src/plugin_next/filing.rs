@@ -165,7 +165,11 @@ pub fn tried_new(
         entry: None,
         review: None,
     })?;
-    Ok(crate::plugin_bridge::promised::to(record, method, said))
+    Ok(crate::plugins::kept::promised::to(
+        record.speaks_next(),
+        method,
+        said,
+    ))
 }
 
 fn told(all: &[Rewritten], print: Option<String>) -> Result<Settled, Fault> {

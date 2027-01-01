@@ -10,6 +10,7 @@ use tisty_plugin::safe::Safe;
 use tisty_plugin::trust::Provenance;
 
 use super::*;
+use crate::plugins::kept::approved::approved_manifest;
 
 const VIEW_MANIFEST: &str = r#"{"id":"ID","name":"Kanban","version":"1.0.0","api":"1.0.0",
     "description":"A board.","author":{"name":"Ana","url":"https://example.com"},"repository":"https://example.com/kanban","license":"MIT","tisty":">=1.0.0","platforms":["windows","macos","linux"],
