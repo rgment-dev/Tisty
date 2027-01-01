@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde_json::json;
 use tisty_plugin::manifest::Reach;
-use tisty_plugin::record::Grant;
+use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
 
 use super::*;
@@ -35,6 +35,14 @@ fn holding(granted: &[&str]) -> Installed {
 
 fn all() -> Installed {
     holding(&["notices.show", "ui.open", "ui.views"])
+}
+
+fn let_in(record: &Installed) -> Result<Pass, Refused> {
+    crate::plugins::door::pass::let_in(record.clone(), Method::NoticesShow)
+}
+
+fn asked(record: &Installed, args: &Value) -> Result<Asked, Fault> {
+    super::asked(&let_in(record)?, args)
 }
 
 fn text_of(said: &str) -> Result<String, Fault> {
@@ -211,17 +219,18 @@ fn a_permission_taken_back_while_the_system_answered_shows_nothing() {
         id: "taken-back".to_owned(),
         ..all()
     };
+    let pass = let_in(&record).unwrap();
     let asked = || asked(&record, &json!({ "text": "Break" })).unwrap();
     let last = || LAST.lock().unwrap().contains_key("taken-back");
 
-    let said = given(&record, "en", asked(), &|| true, |_| {
+    let said = given(&pass, "en", asked(), &|| true, |_| {
         unreachable!("the notice is not shown")
     });
     assert_eq!(said, Err(Refused::Cancelled));
     assert!(!last());
 
     assert_eq!(
-        given(&record, "en", asked(), &|| false, |one| one.text == "Break"),
+        given(&pass, "en", asked(), &|| false, |one| one.text == "Break"),
         Ok(())
     );
     assert!(last());

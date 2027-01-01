@@ -553,7 +553,7 @@ pub(crate) fn answered(
         return Ok(said);
     }
     if notices::answers(method) {
-        return notices::call(app, record, args, &stopped).map_err(ended);
+        return notices::call(app, pass, args, &stopped).map_err(ended);
     }
     if method == Method::UiSetItems {
         return crate::plugin_items::call(app, label, record, args, &stopped).map_err(ended);
