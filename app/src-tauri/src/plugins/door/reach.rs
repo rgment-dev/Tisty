@@ -67,6 +67,18 @@ fn tells_of(method: Method) -> &'static [&'static str] {
     }
 }
 
+// What it could not read by itself is not there for it, and a folder the person narrowed its reading to holds here too.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn doc_reached_by(
+    state: &State,
+    record: &Installed,
+    kept: &Kept,
+    permission: &str,
+) -> bool {
+    doc_within(state, record, kept, permission)
+        && (!tisty_plugin::bridge::holds(record, "docs.read") || doc_reached(state, record, kept))
+}
+
 pub(crate) fn task_reached(record: &Installed, task: &Task) -> bool {
     !task.folded() && task_within(record, task)
 }

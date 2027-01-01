@@ -1,12 +1,16 @@
-use tisty_core::Op;
+use tisty_core::api::sharing::veiled::{holds_a_mark, unnumbered};
 use tisty_core::event::{DocAdd, Filed, FolderAdd, Said};
+use tisty_core::{Op, Paths};
+use tisty_markdown::front;
 use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::record::Grant;
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
+use super::super::returned::returns;
 use super::*;
 use crate::housed::Housed;
+use crate::plugins::running::history_kept::{heard, left};
 
 const WHO: &str = "scribe";
 const UNO: &str = "# Acta\n\nuno\n";
@@ -15,16 +19,16 @@ const TRES: &str = "# Acta\n\ntres\n";
 const DIARY_UNO: &str = "---\ndiary: on\n---\n\nquerido uno\n";
 const TOKEN: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";
 
-pub(super) struct Room {
-    pub(super) session: Housed<Mutex<Session>>,
+pub(in crate::plugins::calls::history) struct Room {
+    pub(in crate::plugins::calls::history) session: Housed<Mutex<Session>>,
 }
 
-pub(super) struct Page {
-    pub(super) id: Ulid,
-    pub(super) file: String,
+pub(in crate::plugins::calls::history) struct Page {
+    pub(in crate::plugins::calls::history) id: Ulid,
+    pub(in crate::plugins::calls::history) file: String,
 }
 
-pub(super) fn room() -> Room {
+pub(in crate::plugins::calls::history) fn room() -> Room {
     let session = Housed::new(|at| {
         let paths = Paths::new(at.join("data"), at.join("config"));
         std::fs::create_dir_all(paths.docs()).unwrap();
@@ -53,7 +57,7 @@ pub(crate) fn told(
     past(session, who).answered(name, &args)
 }
 
-pub(super) fn grant(id: &str, reach: Reach) -> Grant {
+pub(in crate::plugins::calls::history) fn grant(id: &str, reach: Reach) -> Grant {
     Grant {
         id: id.to_owned(),
         required: false,
@@ -62,7 +66,11 @@ pub(super) fn grant(id: &str, reach: Reach) -> Grant {
     }
 }
 
-pub(super) fn record(id: &str, provenance: Provenance, granted: Vec<Grant>) -> Installed {
+pub(in crate::plugins::calls::history) fn record(
+    id: &str,
+    provenance: Provenance,
+    granted: Vec<Grant>,
+) -> Installed {
     Installed {
         id: id.to_owned(),
         name: id.to_owned(),
@@ -79,7 +87,7 @@ pub(super) fn record(id: &str, provenance: Provenance, granted: Vec<Grant>) -> I
     }
 }
 
-pub(super) fn holding(permissions: &[&str]) -> Installed {
+pub(in crate::plugins::calls::history) fn holding(permissions: &[&str]) -> Installed {
     let granted = permissions
         .iter()
         .map(|one| grant(one, Reach::Everything))
@@ -129,11 +137,15 @@ fn prints_in(said: &Value) -> Vec<String> {
 }
 
 impl Room {
-    pub(super) fn paths(&self) -> Paths {
+    pub(in crate::plugins::calls::history) fn paths(&self) -> Paths {
         crate::held(&self.session).paths.clone()
     }
 
-    pub(super) fn page_in(&self, body: &str, folder: Option<Ulid>) -> Page {
+    pub(in crate::plugins::calls::history) fn page_in(
+        &self,
+        body: &str,
+        folder: Option<Ulid>,
+    ) -> Page {
         let mut now = crate::held(&self.session);
         let made =
             tisty_core::docs::create(&now.paths.docs(), &now.config.device_id, body).unwrap();
@@ -153,7 +165,7 @@ impl Room {
         self.page_in(body, None)
     }
 
-    pub(super) fn folder(&self, name: &str) -> Ulid {
+    pub(in crate::plugins::calls::history) fn folder(&self, name: &str) -> Ulid {
         let id = Ulid::generate();
         let d = FolderAdd {
             name: name.into(),
@@ -270,7 +282,7 @@ impl Room {
         self.commit(Op::DocMove { id: page.id, d });
     }
 
-    pub(super) fn hang(&self, page: &Page, from: &Page) {
+    pub(in crate::plugins::calls::history) fn hang(&self, page: &Page, from: &Page) {
         let d = Filed {
             page_of: Some(Some(from.id)),
             ..Filed::default()
@@ -278,11 +290,11 @@ impl Room {
         self.commit(Op::DocMove { id: page.id, d });
     }
 
-    pub(super) fn lock(&self, page: &Page) {
+    pub(in crate::plugins::calls::history) fn lock(&self, page: &Page) {
         self.commit(Op::DocLock { id: page.id });
     }
 
-    pub(super) fn throw_out(&self, page: &Page) {
+    pub(in crate::plugins::calls::history) fn throw_out(&self, page: &Page) {
         self.commit(Op::DocTrash {
             id: page.id,
             with: None,
@@ -293,11 +305,16 @@ impl Room {
         named::read(self.paths().data(), &page.file, &print_of_text(body))
     }
 
-    pub(super) fn past<'a>(&'a self, who: &'a Installed) -> Past<'a> {
+    pub(in crate::plugins::calls::history) fn past<'a>(&'a self, who: &'a Installed) -> Past<'a> {
         past(&self.session, who)
     }
 
-    pub(super) fn call(&self, who: &Installed, name: &str, args: Value) -> Result<Value, Fault> {
+    pub(in crate::plugins::calls::history) fn call(
+        &self,
+        who: &Installed,
+        name: &str,
+        args: Value,
+    ) -> Result<Value, Fault> {
         self.past(who).answered(name, &args)
     }
 
@@ -1740,7 +1757,7 @@ fn robots_folder(room: &Room, name: &str, icon: Option<&str>, parent: Option<Uli
     id
 }
 
-pub(super) fn assistants(room: &Room) -> Ulid {
+pub(in crate::plugins::calls::history) fn assistants(room: &Room) -> Ulid {
     robots_folder(room, "AGENTS", Some("robot"), None)
 }
 

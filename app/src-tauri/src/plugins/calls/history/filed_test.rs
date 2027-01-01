@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use tisty_core::api::sharing::veiled::{Hides, Seal, veiled};
 use tisty_plugin::calls::history::LineChange;
 
-use super::super::{Side, differences};
+use super::super::compared::{Side, differences};
 use super::*;
 
 struct Lab {

@@ -126,7 +126,7 @@ pub(super) fn updated(
     {
         let plugins = held(session).paths.plugins();
         if let Ok(record) = record_of(&plugins, &new.id) {
-            crate::plugin_next::history::heard(session, &record);
+            crate::plugins::running::history_kept::heard(session, &record);
         }
     }
     Ok(())

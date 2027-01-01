@@ -13,8 +13,9 @@ use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::placed::{Placed, Places};
 use tisty_plugin::record::Installed;
 
+use super::compared::Told;
 use super::filed::{Coming, Filed};
-use super::{DOCS, READ, RESTORE, Told};
+use super::{DOCS, READ, RESTORE};
 use crate::plugin_bridge::lacks;
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::standing::same;

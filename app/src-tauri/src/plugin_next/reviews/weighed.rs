@@ -15,9 +15,9 @@ use tisty_plugin::calls::reviews::ReviewSign;
 use tisty_plugin::calls::things::Thing;
 use tisty_plugin::record::Installed;
 
-use super::super::history::named_then;
 use super::readable;
 use crate::answers::hook_signals::added;
+use crate::plugins::calls::history::named_then;
 use crate::{Session, held};
 
 /// The files a mirror writes that are words and not code, unless a block of them says so.

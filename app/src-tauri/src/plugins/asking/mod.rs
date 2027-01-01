@@ -23,6 +23,8 @@ pub(crate) mod sign_in;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod site;
 pub(crate) mod tasks;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod versions;
 
 /// Lets the plugin in to a call as its yes comes, for what it was allowed may be gone by then.
 pub(crate) type LetIn<'a> =

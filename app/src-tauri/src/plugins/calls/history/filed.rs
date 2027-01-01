@@ -8,7 +8,8 @@ use tisty_plugin::calls::history::VersionCard;
 use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Fault, Listed, Refused};
 
-use super::{A_PAGE, Told};
+use super::A_PAGE;
+use super::compared::Told;
 
 /// One file, by where its copies are. Whether they may be asked for is for whoever opens its place to say.
 pub(super) struct Filed<'a> {

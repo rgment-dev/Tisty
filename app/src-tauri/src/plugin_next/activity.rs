@@ -31,7 +31,7 @@ use tisty_plugin::calls::things::{MadeBy, Maker, Thing};
 use tisty_plugin::calls::{Day, Fault, Refused, read};
 use tisty_plugin::record::Installed;
 
-use super::{Asked, history as past};
+use super::Asked;
 use crate::answers::agents_sync::here;
 use crate::answers::papers::still_coming;
 use crate::answers::skill_meter::{self, Skills};
@@ -40,6 +40,7 @@ use crate::answers::tasks::unheld_log;
 use crate::answers::user_hooks::{self, HookMeter};
 use crate::plugin_bridge::lacks;
 use crate::plugin_journal::task_read;
+use crate::plugins::asking::versions as past;
 use crate::plugins::door::reach::{doc_judged, doc_within};
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::{doc_named, list_of};
