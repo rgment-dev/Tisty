@@ -8,6 +8,7 @@ use tisty_plugin::calls::linked::{
 use tisty_plugin::targets::{self, Bases};
 
 use crate::plugin_bridge::words::Words;
+use crate::plugins::Pass;
 use crate::plugins::asking::changed::ended_alike;
 use crate::plugins::kept::bases::{linked_on_the_way, with_bases_here};
 use crate::plugins::kept::linked_book::{Book, Led, folder};
@@ -51,18 +52,18 @@ pub fn status(
 /// The same of the files a plugin wrote from this computer.
 pub fn status_here(
     private: &Path,
-    (plugin, approved): (&str, &[String]),
+    pass: &Pass,
     said: Option<&str>,
-    words: Option<&Words<'_>>,
+    words: &Words<'_>,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Vec<Status>, Refused> {
-    let folder = folder(private, plugin);
+    let folder = folder(private, pass.id());
     let here = tisty_core::machine::here().unwrap_or_default();
     let book = Book::open(&folder, &here);
     let asked = Asked {
-        approved,
+        approved: &pass.linked(),
         said,
-        want: &|doc, at| words?.wanted(doc, at).ok(),
+        want: &|doc, at| words.wanted(doc, at).ok(),
         doors: &Doors::here(private),
     };
     with_bases_here(|bases| status(&folder, &book, &asked, bases, stopped))

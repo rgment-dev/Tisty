@@ -5,6 +5,7 @@ use crate::plugins::kept::linked_approved::{Approval, approved};
 use crate::plugins::kept::os_folders::testing::{in_tisty, letting, missing, open};
 use serde_json::json;
 use tisty_plugin::calls::linked::LinkedAsk;
+use tisty_plugin::record::Installed;
 use tisty_plugin::targets::{Case, MOST};
 use tisty_plugin::trust::Provenance;
 

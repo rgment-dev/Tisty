@@ -4,6 +4,7 @@ use crate::plugins::calls::linked::stands;
 use serde_json::json;
 use tisty_core::Op;
 use tisty_plugin::calls::linked::LinkedState as Said;
+use tisty_plugin::record::Installed;
 
 fn takes(path: &str) -> Value {
     json!({"path": path, "keep": "file"})

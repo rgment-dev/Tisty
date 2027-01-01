@@ -1,7 +1,9 @@
 use super::tests::{A, B, Doc, Room, grant, plugin, removes, room, ticket, writes};
 use super::*;
+use crate::plugins::door::pass::let_in;
 use serde_json::json;
 use std::cell::Cell;
+use tisty_plugin::record::Installed;
 
 const C: &str = "{home}/.claude/skills/c.md";
 
@@ -39,7 +41,13 @@ fn look_all(
     let words = Words::of(&room.session, who);
     let env = |_: &str| None;
     let bases = room.bases(&env);
-    look_together_in(&words, all, &bases, stopped)
+    look_together_in(
+        &let_in(who.clone(), all[0].wish.method())?,
+        &words,
+        all,
+        &bases,
+        stopped,
+    )
 }
 
 fn propose(room: &Room, who: &Installed, args: &Value) -> Result<Vec<Among>, Refused> {
@@ -211,32 +219,6 @@ fn several_resolutions_are_read_as_each_would_be_alone() {
 }
 
 #[test]
-fn one_change_is_planned_the_way_of_a_lone_file_and_two_as_a_group() {
-    use crate::plugin_bridge::{Planned, plan};
-    use tisty_core::State;
-    use tisty_plugin::bridge::Method;
-    let state = State::default();
-    let who = resolver("t-planned");
-    for (method, first, second) in [
-        (Method::LinkedPropose, write_of(A), write_of(B)),
-        (Method::LinkedResolve, takes(A), loose(B)),
-    ] {
-        assert!(matches!(
-            plan(&state, &who, method, &changes(vec![first.clone()])),
-            Ok(Planned::LinkedPropose(one)) if one.path == A
-        ));
-        assert!(matches!(
-            plan(&state, &who, method, &changes(vec![first.clone(), second])),
-            Ok(Planned::LinkedTogether(all)) if all.len() == 2
-        ));
-        assert!(matches!(
-            plan(&state, &who, method, &first),
-            Err(Refused::Invalid)
-        ));
-    }
-}
-
-#[test]
 fn a_file_past_256_kb_asked_alone_is_not_held_to_the_limit_of_a_group() {
     let room = room();
     let who = plugin("t-alone-big");
@@ -246,55 +228,6 @@ fn a_file_past_256_kb_asked_alone_is_not_held_to_the_limit_of_a_group() {
     let looked = room.look(&who, &writes(&doc, A));
 
     assert!(matches!(looked, Ok(Looked::Ask { .. })), "{looked:?}");
-}
-
-#[test]
-fn the_check_opens_to_each_linked_permission_alone_and_to_no_other() {
-    use crate::plugin_bridge::{Planned, plan};
-    use tisty_core::State;
-    use tisty_plugin::bridge::Method;
-    let state = State::default();
-    let mut who = plugin("t-check");
-    for id in [
-        "linked.status",
-        "linked.read",
-        "linked.write",
-        "linked.resolve",
-    ] {
-        who.granted = vec![grant(id)];
-        assert!(
-            matches!(
-                plan(&state, &who, Method::LinkedCheck, &json!({})),
-                Ok(Planned::LinkedCheck(..))
-            ),
-            "{id}"
-        );
-    }
-    for granted in [Vec::new(), vec![grant("docs.read")]] {
-        who.granted = granted;
-        assert!(matches!(
-            plan(&state, &who, Method::LinkedCheck, &json!({})),
-            Err(Refused::Lacks(_))
-        ));
-    }
-}
-
-#[test]
-fn the_check_answers_its_items_with_no_next_page() {
-    let room = room();
-    let who = plugin("t-check-empty");
-    let paths = crate::held(&room.session).paths.clone();
-    let words = Words::of(&room.session, &who);
-
-    let said = crate::plugin_bridge::finish_until(
-        crate::plugin_bridge::Planned::LinkedCheck(who.id.clone(), who.linked.clone(), None),
-        &paths,
-        Some(&words),
-        &|| false,
-    )
-    .unwrap();
-
-    assert_eq!(said, json!({"items": [], "next": null}));
 }
 
 #[test]
@@ -585,35 +518,6 @@ fn a_take_of_a_file_past_256_kb_is_unfit() {
 }
 
 #[test]
-fn the_answer_of_a_call_for_several_files_is_a_together_with_its_files() {
-    let room = room();
-    let who = plugin("t-finished");
-    let made = room.doc("# Made\n\nnew");
-    let args = changes(vec![writes(&made, A), removes(B)]);
-    let all = super::changes(&args, asked).unwrap();
-    let paths = crate::held(&room.session).paths.clone();
-    let words = Words::of(&room.session, &who);
-
-    let said = crate::plugin_bridge::finish_until(
-        crate::plugin_bridge::Planned::LinkedTogether(all),
-        &paths,
-        Some(&words),
-        &|| false,
-    )
-    .unwrap();
-
-    assert_eq!(said["kind"], "together");
-    let files = said["files"].as_array().unwrap();
-    assert_eq!(files.len(), 2);
-    assert_eq!(files[0]["path"], A);
-    assert_eq!(files[0]["kind"], "ask");
-    assert_eq!(
-        files[1],
-        json!({"path": B, "kind": "refused", "why": "unfit"})
-    );
-}
-
-#[test]
 fn a_ticket_writes_only_its_file_and_in_any_order() {
     let room = room();
     let who = plugin("t-order");
@@ -801,7 +705,6 @@ fn two_takes_into_the_same_document_leave_the_second_changed() {
 #[test]
 fn withdrawing_any_linked_grant_ends_a_check_under_way_and_withdrawing_another_does_not() {
     use crate::plugins::kept::approved::Approved;
-    use tisty_plugin::bridge::Method;
     let linked = [
         "linked.status",
         "linked.read",
@@ -891,4 +794,48 @@ fn lacking(permission: &'static str, ask: tisty_plugin::calls::Ask) -> Refused {
         permission,
         ask,
     })
+}
+
+#[test]
+fn the_check_answers_its_items_with_no_next_page() {
+    let room = room();
+    let who = plugin("t-check-empty");
+
+    let said = crate::plugin_bridge::call_until(
+        &room.session,
+        &who,
+        Method::LinkedCheck,
+        &json!({}),
+        &|| false,
+    )
+    .unwrap();
+
+    assert_eq!(said, json!({"items": [], "next": null}));
+}
+
+#[test]
+fn the_answer_of_a_call_for_several_files_is_a_together_with_its_files() {
+    let room = room();
+    let who = plugin("t-finished");
+    let made = room.doc("# Made\n\nnew");
+    let args = changes(vec![writes(&made, A), removes(B)]);
+
+    let said = crate::plugin_bridge::call_until(
+        &room.session,
+        &who,
+        Method::LinkedPropose,
+        &args,
+        &|| false,
+    )
+    .unwrap();
+
+    assert_eq!(said["kind"], "together");
+    let files = said["files"].as_array().unwrap();
+    assert_eq!(files.len(), 2);
+    assert_eq!(files[0]["path"], A);
+    assert_eq!(files[0]["kind"], "ask");
+    assert_eq!(
+        files[1],
+        json!({"path": B, "kind": "refused", "why": "unfit"})
+    );
 }

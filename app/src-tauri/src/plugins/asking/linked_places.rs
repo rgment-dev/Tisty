@@ -1,9 +1,9 @@
 use serde::Serialize;
 use tisty_core::Paths;
 use tisty_plugin::calls::Refused;
-use tisty_plugin::record::Installed;
 use tisty_plugin::targets::{self, Bases};
 
+use crate::plugins::Pass;
 use crate::plugins::kept::bases::with_bases_here;
 use crate::plugins::kept::os_folders::Doors;
 
@@ -58,13 +58,15 @@ pub fn targets(
 /// The same of what its installed package names, on this computer.
 pub fn targets_here(
     paths: &Paths,
-    record: &Installed,
+    pass: &Pass,
     asked: Option<&[String]>,
 ) -> Result<Vec<Target>, Refused> {
-    let manifest = crate::plugins::kept::approved::approved_manifest(&paths.plugins(), record)
+    let manifest = pass
+        .package()
+        .manifest(&paths.plugins())
         .ok_or(Refused::Failed)?;
     let doors = Doors::here(&paths.private());
-    with_bases_here(|bases| targets(&manifest.linked, &record.linked, asked, bases, &doors))
+    with_bases_here(|bases| targets(&manifest.linked, &pass.linked(), asked, bases, &doors))
 }
 
 #[cfg(test)]
