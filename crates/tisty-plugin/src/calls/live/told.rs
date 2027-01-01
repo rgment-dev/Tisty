@@ -15,7 +15,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for LiveWatch {
     const TEXT: Text = Text {
         summary: "Asks for something Tisty holds, and hears of it each time it changes.",
-        description: "Any call marked x-tisty-watch: one that reads what Tisty already knows, with the permission of that call. live.changed brings it the first time and on each change, every page in one, and says nothing when it is as it was. Of what only grows, a change brings only what is new or changed. docs.draw always draws what the document says now, whatever the print. It ends when the page closes, and a page watches up to 16 things. Neither the network nor a program can be watched.",
+        description: "Any call marked x-tisty-watch: one that reads what Tisty already knows, with the permission of that call. live.changed brings it the first time and on each change, every page in one, and says nothing when it is as it was. Of what only grows, a change may bring only what is new or changed, as kind more, for the page to join to what it has. docs.draw always draws what the document says now, whatever the print. It ends when the page closes, and a page watches up to 16 things. Neither the network nor a program can be watched.",
         who: Who::Window,
         result: "watching",
         refusals: &[

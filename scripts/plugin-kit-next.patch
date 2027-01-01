@@ -107,7 +107,7 @@ index 38a9064..2de7e24 100644
  const TAKES = {
    handlers: ["handlers", "api", "core", "words", "sdk"],
 diff --git a/check.mjs b/check.mjs
-index 26eb6b1..e57a383 100644
+index 26eb6b1..4e4c274 100644
 --- a/check.mjs
 +++ b/check.mjs
 @@ -8,9 +8,10 @@ import { untold } from "./changes.mjs";
@@ -261,12 +261,12 @@ index 26eb6b1..e57a383 100644
    warned.push(...besideKinds(folder));
 diff --git a/draft.ts b/draft.ts
 new file mode 100644
-index 0000000..2b9bc67
+index 0000000..0d54484
 --- /dev/null
 +++ b/draft.ts
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,128 @@
 +import { call as ask, Refused } from "./bridge.ts";
-+import type { DraftCard, DraftFor, Settled, TistyCall, WhenClosed } from "./types/1.1.d.ts";
++import type { DraftCard, DraftFor, DraftState, Settled, TistyCall, WhenClosed } from "./types/1.1.d.ts";
 +
 +// A plugin of the API 1.0 has this file too, and the types it checks with lack these calls.
 +const call = ask as TistyCall;
@@ -274,6 +274,8 @@ index 0000000..2b9bc67
 +export interface Draft {
 +  /** What was left without saving the last time, to go on with it, or null. Who may hold nothing there left nothing. */
 +  left(): Promise<string | null>;
++  /** Whether what `left` last gave was written over something that says the `same`, has `changed` or was `lost`. Null when it gave nothing. */
++  leftState(): DraftState | null;
 +  /** Gives Tisty all that is written so far. `print` names what was there when the person began, if anything was. */
 +  hold(text: string, print?: string | null): Promise<void>;
 +  /** Lets go of it. */
@@ -312,6 +314,7 @@ index 0000000..2b9bc67
 +  let latest: { readonly text: string; readonly print?: string } | null = null;
 +  let line: Promise<void> = Promise.resolve();
 +  let isQueued = false;
++  let became: DraftState | null = null;
 +
 +  // One call at a time: what is typed while one waits goes in it.
 +  function send(): Promise<void> {
@@ -351,6 +354,7 @@ index 0000000..2b9bc67
 +
 +  return {
 +    async left() {
++      became = null;
 +      try {
 +        const { items } = await call("drafts.get", to.of === undefined ? {} : { of: to.of });
 +        // Those of a document come with those of its entries, and two windows may have left one each.
@@ -358,13 +362,14 @@ index 0000000..2b9bc67
 +          .filter((one) => placeOf(one.to) === placeOf(to))
 +          .reduce<DraftCard | null>((last, one) => (last && last.at > one.at ? last : one), null);
 +        if (mine === null || latest !== null) return null;
-+        [name, taken] = [mine.draft, mine.print];
++        [name, taken, became] = [mine.draft, mine.print, mine.state];
 +        return mine.text;
 +      } catch (error) {
 +        if (error instanceof Refused && error.why === "denied") return null;
 +        throw error;
 +      }
 +    },
++    leftState: () => became,
 +    hold(text, print = null) {
 +      const from = print ?? taken;
 +      latest = from === null ? { text } : { text, print: from };
@@ -1291,7 +1296,7 @@ index 5316d8d..3d47435 100644
    command(id: string, on?: Omit<PluginMethods["command.run"]["args"], "command">): Promise<boolean>;
  }
 diff --git a/simulated.mjs b/simulated.mjs
-index 1414658..99e7f5c 100644
+index 1414658..93fe6f8 100644
 --- a/simulated.mjs
 +++ b/simulated.mjs
 @@ -28,19 +28,29 @@ export function treeFits(rows) {
@@ -1588,10 +1593,10 @@ index 74352f9..44f9b07 100644
  }
  
 diff --git a/types/1.1.d.ts b/types/1.1.d.ts
-index e2381cf..ba02e08 100644
+index 3dd5acb..c3e2ae7 100644
 --- a/types/1.1.d.ts
 +++ b/types/1.1.d.ts
-@@ -4115,6 +4115,13 @@ export interface BarWhen {
+@@ -5804,6 +5804,13 @@ export interface BarWhen {
    readonly archived?: boolean;
    readonly agents?: "root" | "assistant";
    readonly syncs?: boolean;
@@ -1605,7 +1610,7 @@ index e2381cf..ba02e08 100644
  }
  
  export interface PluginCommand {
-@@ -4295,7 +4302,8 @@ export type PluginFolderOption = "new-doc" | "new-folder" | "import" | "rename"
+@@ -5984,7 +5991,8 @@ export type PluginFolderOption = "new-doc" | "new-folder" | "import" | "rename"
  export interface PluginCreate {
    readonly id: string;
    readonly title: string;
@@ -1615,7 +1620,7 @@ index e2381cf..ba02e08 100644
    // The icon and the hue are Tisty's own; the contract lists them as folderIcons and folderHues.
    readonly folder?: PluginFolder;
    readonly starts: readonly PluginStart[];
-@@ -4308,7 +4316,8 @@ export interface PluginCreate {
+@@ -5997,7 +6005,8 @@ export interface PluginCreate {
  // yours is the plugin the person chose to show the folder.
  export interface PluginTree {
    readonly id: string;
@@ -1625,7 +1630,7 @@ index e2381cf..ba02e08 100644
    // The name, the icon and the hue of the folder, in place of Tisty's own. The contract lists them as folderIcons and
    // folderHues, and what is left out stays as Tisty has it. The hue shows while the folder syncs.
    readonly folder?: PluginFolder;
-@@ -4355,7 +4364,11 @@ export interface PluginCardAhead {
+@@ -6044,7 +6053,11 @@ export interface PluginCardAhead {
  export interface PluginCard extends PluginAround {
    readonly id: string;
    readonly title: string;

@@ -26,7 +26,7 @@ pub struct Watched {
     pub grows: bool,
 }
 
-/// How a call is watched, or nothing when it reaches past Tisty, asks the person, changes something or goes away.
+/// How a call is watched, or nothing when it reaches past Tisty, asks the person or changes something.
 /// One of the next minor is watched for being a read: nobody has to name it here.
 pub fn watched(method: Method) -> Option<Watched> {
     let wakes = match method {

@@ -640,7 +640,7 @@ impl Made {
     }
 }
 
-// One that goes away and does not say what to use instead leaves whoever uses it with no way out.
+// One that is replaced and does not say what to use instead leaves whoever uses it with no way forward.
 fn way_out(at: &str, said: &Value) -> Result<(), String> {
     match said {
         Value::Array(all) => all.iter().try_for_each(|one| way_out(at, one)),
