@@ -316,6 +316,10 @@ impl Bearing<'_> {
         if been.iter().any(|id| self.removed(*id)) {
             return Some(Fresh::Removed);
         }
+        let out = |id: &DocId| self.book.is_released(&self.from, &id.to_string());
+        if been.iter().any(out) {
+            return None;
+        }
         let kept = |id: &DocId| state.docs.get(id);
         let arriving = been.iter().copied().find(|id| kept(id).is_none());
         let shut = |id: &DocId| {
