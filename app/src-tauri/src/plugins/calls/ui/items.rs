@@ -6,17 +6,14 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 use serde_json::Value;
-use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::fault::InvalidData;
 use tisty_plugin::calls::items::{HIGHEST_COUNT, ItemKind, LONGEST_COUNT_LABEL, UiSetItems};
 use tisty_plugin::calls::trees::line;
 use tisty_plugin::calls::{Change, Fault, Refused, read};
 use tisty_plugin::contributes::{Bar, Contributes};
-use tisty_plugin::record::Installed;
-use tisty_plugin::sheets::{may_show, permission_for};
+use tisty_plugin::sheets::permission_for;
 
-use crate::plugin_bridge::lacks;
-use crate::plugins::kept::approved::approved_manifest;
+use crate::plugins::Pass;
 use crate::plugins::kept::items::{At, Changed, Items};
 use crate::to_window::ToWindow;
 use crate::viewing::{Shown, Views, shown_in};
@@ -31,7 +28,7 @@ fn invalid() -> Fault {
 }
 
 fn judged(
-    record: &Installed,
+    pass: &Pass,
     adds: &Contributes,
     asked: UiSetItems,
     at: At,
@@ -49,10 +46,10 @@ fn judged(
             ItemKind::View => &["ui.views"],
             ItemKind::Bar if in_block => &["ui.bars", "ui.blocks"],
             ItemKind::Bar => &["ui.bars", "ui.commands"],
-            ItemKind::Row => &[permission_for(&record.id, &named.1)],
+            ItemKind::Row => &[permission_for(pass.id(), &named.1)],
         };
-        if let Some(lacking) = needs.iter().find(|permission| !holds(record, permission)) {
-            return Err(lacks::of(record, lacking).into());
+        for permission in needs {
+            pass.needs(permission)?;
         }
         let fits = match one.kind {
             ItemKind::View => {
@@ -63,7 +60,7 @@ fn judged(
             ItemKind::Row => {
                 let sheet = adds.sheets.iter().find(|sheet| sheet.kind == named.1);
                 sheet
-                    .filter(|sheet| sheet.row.is_some() && may_show(record, &sheet.kind))
+                    .filter(|sheet| sheet.row.is_some() && pass.shows(&sheet.kind))
                     .ok_or(Refused::Missing)?;
                 !marks
             }
@@ -101,17 +98,17 @@ fn judged(
 fn set(
     items: &Items,
     cache: &Path,
-    record: &Installed,
+    pass: &Pass,
     args: &Value,
     at: At,
     now: Instant,
     stopped: &dyn Fn() -> bool,
 ) -> Result<bool, Fault> {
     let asked = read::<UiSetItems>(args)?;
-    items.paced(&record.id, at, now)?;
-    let manifest = approved_manifest(cache, record).ok_or(Refused::Failed)?;
-    let changes = judged(record, &manifest.contributes, asked, at)?;
-    items.change((&record.id, &record.print), &changes, at, stopped)?;
+    items.paced(pass.id(), at, now)?;
+    let manifest = pass.package().manifest(cache).ok_or(Refused::Failed)?;
+    let changes = judged(pass, &manifest.contributes, asked, at)?;
+    items.change((pass.id(), pass.print()), &changes, at, stopped)?;
     Ok(changes.iter().any(|one| !one.in_block))
 }
 
@@ -124,17 +121,17 @@ fn block_window(app: &tauri::AppHandle, label: &str, plugin: &str) -> bool {
 pub fn call(
     app: &tauri::AppHandle,
     window: &str,
-    record: &Installed,
+    pass: &Pass,
     args: &Value,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Value, Fault> {
     use tauri::Manager;
-    let at = block_window(app, window, &record.id).then_some(window);
+    let at = block_window(app, window, pass.id()).then_some(window);
     let cache = held(&app.state::<Mutex<Session>>()).paths.plugins();
     let in_main = set(
         &app.state::<Items>(),
         &cache,
-        record,
+        pass,
         args,
         at,
         Instant::now(),

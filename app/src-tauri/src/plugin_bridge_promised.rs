@@ -4,7 +4,7 @@ use tisty_plugin::calls::Fault;
 use tisty_plugin::record::Installed;
 
 /// A plugin made for 1.0 is refused what 1.0 did not take.
-pub fn taken(record: &Installed, method: Method, args: &Value) -> Result<(), Fault> {
+pub fn taken(speaks_next: bool, method: Method, args: &Value) -> Result<(), Fault> {
     let newer: &[&str] = match method {
         Method::DocsCreate => &["leaveTaken", "try"],
         Method::TasksCreate => &["priority", "tags", "reminders"],
@@ -17,7 +17,7 @@ pub fn taken(record: &Installed, method: Method, args: &Value) -> Result<(), Fau
         _ => &[],
     };
     let named = newer.iter().find(|one| args.get(one).is_some());
-    match named.filter(|_| !record.speaks_next()) {
+    match named.filter(|_| !speaks_next) {
         Some(named) => Err(Fault::invalid(named)),
         None => Ok(()),
     }

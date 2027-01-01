@@ -5,10 +5,11 @@ use serde_json::json;
 use tisty_plugin::calls::items::{MOST_AT_A_TIME, MOST_ITEMS};
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::package::Package;
-use tisty_plugin::record::{Grant, PACKAGES};
+use tisty_plugin::record::{Grant, Installed, PACKAGES};
 use tisty_plugin::trust::Provenance;
 
 use super::*;
+use crate::plugins::door::pass::testing::passing;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::items::A_WHILE;
 
@@ -137,7 +138,7 @@ impl Room {
         set(
             &self.items,
             self.cache.path(),
-            &self.record,
+            &passing(&self.record),
             &args,
             window,
             now,
@@ -289,7 +290,7 @@ fn a_call_stopped_meanwhile_changes_nothing() {
     let said = set(
         &room.items,
         cache,
-        &room.record,
+        &passing(&room.record),
         &args,
         None,
         Instant::now(),
@@ -312,7 +313,7 @@ fn whether_a_call_still_stands_is_asked_while_nothing_else_can_forget() {
     set(
         &room.items,
         cache,
-        &room.record,
+        &passing(&room.record),
         &args,
         None,
         Instant::now(),

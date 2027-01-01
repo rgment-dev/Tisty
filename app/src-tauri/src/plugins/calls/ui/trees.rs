@@ -10,14 +10,11 @@ use tisty_core::State;
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::trees::{MOST_IN_A_SECOND, TreeShow, fits};
 use tisty_plugin::calls::{Fault, Refused};
-use tisty_plugin::record::Installed;
 use tisty_plugin::stands::Stands;
 
-use crate::plugin_bridge::cards;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugin_bridge::promised;
-use crate::plugins::door::reach::doc_reached;
-use crate::plugins::kept::approved::approved_manifest;
+use crate::plugins::Pass;
 use crate::plugins::kept::folders::Given;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::trees::asked;
@@ -36,19 +33,19 @@ struct Here<'a> {
 fn show(
     trees: &Trees,
     here: &Here<'_>,
-    record: &Installed,
+    pass: &Pass,
     args: &Value,
     now: Instant,
     stopped: &dyn Fn() -> bool,
 ) -> Result<bool, Fault> {
     let given = Given::read(here.state, here.private, here.cache);
     // As many for each folder as for the one of the agents, or a plugin with several could not say them all at once.
-    let places = given.all().filter(|(_, whose)| *whose == record.id).count();
-    trees.paced(&record.id, MOST_IN_A_SECOND * places.max(1), now)?;
+    let places = given.all().filter(|(_, whose)| *whose == pass.id()).count();
+    trees.paced(pass.id(), MOST_IN_A_SECOND * places.max(1), now)?;
     let asked = TreeShow::read(args)?;
     #[cfg(tisty_flag = "plugin_api_next")]
-    promised::taken(record, Method::TreeShow, args)?;
-    let manifest = approved_manifest(here.cache, record).ok_or(Refused::Failed)?;
+    promised::taken(pass.speaks_next(), Method::TreeShow, args)?;
+    let manifest = pass.package().manifest(here.cache).ok_or(Refused::Failed)?;
     let mut all = manifest.contributes.trees.iter();
     let tree = all
         .find(|one| one.id == asked.tree.as_str())
@@ -58,18 +55,18 @@ fn show(
         (Stands::Agents, None) => Spot::Agents,
         // Whether it was given to another, is out of reach or is nowhere is all one to the plugin.
         (Stands::Chosen, Some(folder)) => given
-            .is_of(folder, &record.id)
+            .is_of(folder, pass.id())
             .then_some(Spot::Given(folder, &given))
-            .filter(|_| cards::folder_reached(here.state, record, folder))
+            .filter(|_| pass.sees_folder(here.state, folder))
             .ok_or(Refused::Missing)?,
         _ => return Err(Fault::invalid(FOLDER)),
     };
     let sight = Sight {
         state: here.state,
-        plugin: &record.id,
+        plugin: pass.id(),
         spot,
-        docs: &|kept| doc_reached(here.state, record, kept),
-        folders: &|id| cards::folder_reached(here.state, record, id),
+        docs: &|kept| pass.reads(here.state, kept),
+        folders: &|id| pass.sees_folder(here.state, id),
     };
     #[cfg(tisty_flag = "plugin_api_next")]
     asked::fits(&asked.rows)?;
@@ -87,7 +84,7 @@ fn show(
     let place = (tree.id.as_str(), spot.folder());
     Ok(keep(
         here.private,
-        (&record.id, &record.print),
+        (pass.id(), pass.print()),
         place,
         shown,
         stopped,
@@ -96,7 +93,7 @@ fn show(
 
 pub fn call(
     app: &tauri::AppHandle,
-    record: &Installed,
+    pass: &Pass,
     args: &Value,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Value, Fault> {
@@ -112,7 +109,7 @@ pub fn call(
         state: &state,
     };
     let trees = app.state::<Trees>();
-    if show(&trees, &here, record, args, Instant::now(), stopped)? {
+    if show(&trees, &here, pass, args, Instant::now(), stopped)? {
         let _ = ToWindow::PluginTrees.to(app, "main");
     }
     Ok(Value::Null)
