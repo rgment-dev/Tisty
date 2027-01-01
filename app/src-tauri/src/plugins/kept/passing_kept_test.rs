@@ -321,3 +321,32 @@ fn what_no_longer_holds_is_forgotten_and_not_what_was_said_since() {
     let_go_of(private.path(), ID, |was| *was == read[0]).unwrap();
     assert_eq!(all(private.path(), ID).unwrap(), [new]);
 }
+
+#[test]
+fn a_file_is_left_out_by_the_last_word_said_of_it_or_else_of_its_place() {
+    use Word::{AsIs, Covered, LeftOut};
+    for (of_it, of_all, out) in [
+        (None, None, false),
+        (None, Some(LeftOut), true),
+        (Some(LeftOut), Some(Covered), true),
+        (Some(Covered), Some(LeftOut), false),
+        (Some(AsIs), Some(LeftOut), true),
+        (Some(AsIs), None, false),
+    ] {
+        let private = tempfile::tempdir().unwrap();
+        let (place, nobody) = (from(Toward::In, "notes"), Readers::default());
+        let file = file_of("a");
+        let said = [(Some(&file), of_it), (None, of_all)];
+        let all = said
+            .into_iter()
+            .filter_map(|(one, word)| Some(Kept::of(&place, one, word?, &nobody)));
+        keep(private.path(), ID, all.collect()).unwrap();
+        let left = |from: &Source| left_out(private.path(), ID, from, "a");
+        assert_eq!(left(&place), out, "{of_it:?} {of_all:?}");
+        let moved = Source {
+            mark: "elsewhere".to_owned(),
+            ..place
+        };
+        assert!(!left(&moved));
+    }
+}

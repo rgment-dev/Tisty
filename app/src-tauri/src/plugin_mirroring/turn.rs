@@ -9,7 +9,7 @@ use std::sync::Mutex;
 use jiff::Timestamp;
 use tisty_core::State;
 use tisty_core::api::documents::docs;
-use tisty_core::api::sharing::veiled::VeilKey;
+use tisty_core::api::sharing::veiled::{Seal, VeilKey};
 use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{
     self, Act, Asking, Book, Desk, Due, FILED, Held, Laid, Lands, Line, Of, Shaped, Side, Spot,
@@ -244,6 +244,13 @@ pub fn round(ground: &Ground<'_>) -> Ran {
     let ask: Ask<'_> = &|one, piece| {
         let still = table.borrow_mut().stands(one.from, one.id, &one.at);
         still.map_err(|_| Unshaped::Withdrawn)?;
+        let known = lacking.iter().find(|known| {
+            let thing = known.thing;
+            (thing.from, thing.doc, &thing.at) == (one.from, one.id, &one.at)
+        });
+        if !known.is_some_and(Unformed::stands) {
+            return Err(Unshaped::Withdrawn);
+        }
         (ground.ask)(one, piece)
     };
     let settled: BTreeSet<_> = (laid.due.iter().zip(&stood))
@@ -322,12 +329,16 @@ fn wanted<'a>(
             },
             id: thing.doc,
             words: thing.words,
+            there: one.there.clone(),
             into: match one.from {
                 Side::Doc => ShapeInto::File,
                 Side::File => ShapeInto::Markdown,
             },
             cut: thing.shaped?.cut,
-            seal: key.seal(about),
+            seal: match one.bare {
+                true => Seal::open(),
+                false => key.seal(about),
+            },
         })
     });
     all.collect()

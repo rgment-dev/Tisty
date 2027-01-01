@@ -15,7 +15,7 @@ use super::born;
 use super::form::{blank, fenced};
 use super::keys::about;
 use super::round::{Does, Meant, Round, looked, only_in, reached};
-use super::shaped::on_disk;
+use super::shaped::{on_disk, shows_none};
 use super::union::{Due, Held, Here, Laid, Set, Target, Union, signed, words};
 use super::{Act, Book, Case, Desk, Drift, Finish, Foreseen, Form, Grant, Row, Thing, Ways, Why};
 use super::{Answer, Gives, Shaped, Side, Sides, Waiting, decide, weigh};
@@ -265,6 +265,7 @@ pub(super) fn meant(book: &Book, one: &Thing, comes: Comes<'_>) -> Meant {
         there,
         lost: false,
         against: None,
+        bare: false,
     }
 }
 
@@ -294,9 +295,9 @@ fn formed(book: &Book, one: &Thing, comes: Comes<'_>, shaped: Shaped<'_>) -> Mea
         };
     }
     let here = said(one.words);
+    let base = base(book, one, text.as_deref());
     // A long one says something, whatever it is.
-    let now = text.unwrap_or_else(|| b"-".to_vec());
-    let base = base(book, one, None);
+    let now = text.clone().unwrap_or_else(|| b"-".to_vec());
     let drift = match base.map(|base| (base.said == here, base.file == there)) {
         _ if comes.new => Drift::File { now },
         None => Drift::Stranger { now },
@@ -305,13 +306,21 @@ fn formed(book: &Book, one: &Thing, comes: Comes<'_>, shaped: Shaped<'_>) -> Mea
         Some((true, false)) => Drift::File { now },
         Some((false, false)) => Drift::Both { now },
     };
-    let judged = judged(book, one, &drift, &here, Some(&there));
+    let mut judged = judged(book, one, &drift, &here, Some(&there));
+    let mut bare = false;
+    if judged == Act::Bring {
+        // Before its plugin is asked for a document that may not say so.
+        match one.bares(text.as_deref()) {
+            Ok(so) => bare = so,
+            Err(why) => judged = Act::Wait(why),
+        }
+    }
     let (act, does) = match drift {
         Drift::Same | Drift::Doc => (judged, Does::Nothing),
         _ => {
             let yes = says_yes(book, one, &here, Some(&there));
-            let given = given(one, shaped, &there, yes);
-            let given = given.map(|words| (words, Finish::default(), 0));
+            let given = given(one, shaped, (&there, bare), yes);
+            let given = given.map(|(words, hid)| (words, Finish::default(), hid));
             reads(one, comes, judged, given)
         }
     };
@@ -323,33 +332,36 @@ fn formed(book: &Book, one: &Thing, comes: Comes<'_>, shaped: Shaped<'_>) -> Mea
         there: Some(there),
         lost: false,
         against: None,
+        bare,
     }
 }
 
-/// What its plugin gave for it, while both are as they were then.
-fn given(one: &Thing, shaped: Shaped<'_>, there: &str, yes: bool) -> Result<String, Why> {
+/// What its plugin gave for it, while both are as they were then, and how many passwords of the file it does not say.
+fn given(
+    one: &Thing,
+    shaped: Shaped<'_>,
+    (there, bare): (&str, bool),
+    yes: bool,
+) -> Result<(String, usize), Why> {
     let here = printed(one.words.as_bytes());
-    let formed = shaped
-        .formed
-        .filter(|formed| formed.here == here && formed.there.as_deref() == Some(there));
-    let Gives::Words(words) = formed
-        .ok_or(Why::Moving)?
-        .gives
-        .as_ref()
-        .map_err(|why| *why)?
-    else {
+    let formed = shaped.formed.filter(|formed| {
+        formed.here == here && formed.there.as_deref() == Some(there) && formed.bare == bare
+    });
+    let formed = formed.ok_or(Why::Moving)?;
+    let Gives::Words(words) = formed.gives.as_ref().map_err(|why| *why)? else {
         return Err(Why::Moving);
     };
     let words = settled(words);
     if words.len() as u64 > BODY_AT_MOST {
         return Err(Why::TooBig);
     }
-    if crate::agent::secret_in(words.as_bytes()).is_some() {
+    if formed.hid > 0 && !bare && one.left_out() {
         return Err(Why::Secret);
     }
+    shows_none(&words, bare)?;
     match blank(&words) && !yes {
         true => Err(Why::Emptied),
-        false => Ok(words),
+        false => Ok((words, formed.hid)),
     }
 }
 
@@ -482,9 +494,9 @@ pub(super) fn stood<D: Desk>(
     comes: Comes<'_>,
 ) -> Act {
     let meant = meant(book, one, comes);
-    let there = meant.there.unwrap_or_default();
+    let (there, bare) = (meant.there.unwrap_or_default(), meant.bare);
     match meant.does {
-        Does::Note { hid, .. } => followed(book, one, row(one, one.words, there, hid)),
+        Does::Note { hid, .. } => followed(book, one, row(one, one.words, there, (hid, bare))),
         Does::Bring {
             words, finish, hid, ..
         } => {
@@ -492,14 +504,14 @@ pub(super) fn stood<D: Desk>(
                 .stands(one, &one.at)
                 .and_then(|()| round.bring(one, &words));
             if comes.goes_back.is_some() {
-                let kept =
-                    brought.and_then(|()| round.keeps(book, one, &words, there, (finish, hid)));
+                let kept = brought
+                    .and_then(|()| round.keeps(book, one, &words, there, (finish, hid, bare)));
                 return kept.map_or_else(Act::Wait, |()| meant.act);
             }
             if let Err(why) = brought {
                 return Act::Wait(why);
             }
-            followed(book, one, row(one, &words, there, hid));
+            followed(book, one, row(one, &words, there, (hid, bare)));
         }
         Does::Nothing => {}
         Does::Write { .. } => return Act::Wait(Why::Failed),
@@ -525,7 +537,7 @@ pub(super) fn is_gone(at: &Path) -> bool {
     std::fs::symlink_metadata(at).is_err_and(|why| why.kind() == std::io::ErrorKind::NotFound)
 }
 
-fn row(one: &Thing, words: &str, file: String, hid: usize) -> Row {
+fn row(one: &Thing, words: &str, file: String, (hid, bare): (usize, bool)) -> Row {
     Row {
         at: one.at.clone(),
         doc: one.doc.to_owned(),
@@ -537,6 +549,7 @@ fn row(one: &Thing, words: &str, file: String, hid: usize) -> Row {
         finish: Finish::default(),
         came: true,
         hid,
+        dropped: bare && hid > 0,
         shaped: one.shaped.is_some(),
         part: None,
     }

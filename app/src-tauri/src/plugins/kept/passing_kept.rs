@@ -192,6 +192,21 @@ pub fn said_of_it(private: &Path, id: &str, from: &Source, one: &Holding) -> Opt
     Some((kept.word, one.keys.is_subset(&kept.keys)))
 }
 
+/// Whether the last they said of that very file, or else of all that comes from there, is to leave it out, whatever its
+/// keys are now.
+pub fn left_out(private: &Path, id: &str, from: &Source, about: &str) -> bool {
+    let all = all(private, id).unwrap_or_default();
+    let word = |about: Option<&str>| {
+        let at = (from.toward, from.place.as_str(), about);
+        let kept = all.iter().find(|kept| kept.at() == at);
+        kept.filter(|kept| kept.mark == from.mark)
+            .map(|kept| kept.word)
+    };
+    // «As it is» was said of the keys it had then.
+    let of_it = word(Some(about)).filter(|word| *word != Word::AsIs);
+    of_it.or_else(|| word(None)) == Some(Word::LeftOut)
+}
+
 /// A removed plugin takes it along: another one with its id is asked about anew.
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
     let _one = alone();

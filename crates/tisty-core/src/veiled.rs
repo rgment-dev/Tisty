@@ -211,15 +211,25 @@ pub fn veiled(text: &str, hides: Hides, seal: &Seal) -> Veiled {
 /// Each secret of a text by a name only this computer gives it: the same while it says the same in that very thing, and
 /// nobody learns from it what it says.
 pub fn prints(text: &str, hides: Hides, key: &VeilKey, about: &str) -> BTreeSet<String> {
+    (secrets(text, hides).iter())
+        .map(|one| key.print(about, one.as_bytes()))
+        .collect()
+}
+
+/// How many secrets of a text another one does not say.
+pub fn missing(text: &str, hides: Hides, from: &str) -> usize {
+    let there: BTreeSet<String> = secrets(from, hides).into_iter().collect();
+    let all = secrets(text, hides);
+    all.iter().filter(|one| !there.contains(*one)).count()
+}
+
+fn secrets(text: &str, hides: Hides) -> Vec<String> {
     let mut veiler = Veiler {
         said: Some(Vec::new()),
         ..Veiler::new(hides, Seal::new([0; 32], ""))
     };
     veiler.part(text);
-    let said = veiler.said.unwrap_or_default();
-    said.iter()
-        .map(|one| key.print(about, one.as_bytes()))
-        .collect()
+    veiler.said.unwrap_or_default()
 }
 
 /// Each line that holds some of a secret, with what is shown in its place: how it is called where it begins, and only

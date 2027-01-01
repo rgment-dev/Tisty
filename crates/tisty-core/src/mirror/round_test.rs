@@ -813,6 +813,7 @@ fn a_file_the_disk_has_under_two_names_is_put_back_whichever_it_was() {
         finish: Finish::default(),
         came: false,
         hid: 0,
+        dropped: false,
         shaped: false,
         part: None,
     };
