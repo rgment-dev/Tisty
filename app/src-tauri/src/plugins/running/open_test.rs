@@ -506,6 +506,8 @@ fn plugins_must_never_be_kept_in_the_cache_which_a_restore_empties_whole() {
         .iter()
         // A script that runs once has only the folder of that run there.
         .filter(|path| !path.ends_with("asking/run_once/more.rs"))
+        // The rows of a tree read the headers of the documents in the index, which is there.
+        .filter(|path| !path.ends_with("kept/trees/asked.rs"))
         .filter(|path| std::fs::read_to_string(path).unwrap().contains(".cache()"))
         .collect();
 
