@@ -34,7 +34,7 @@ fn the_same_words_again_after_an_undo_are_written() {
 }
 
 fn held_words(room: &Room, who: &Installed) -> BTreeSet<String> {
-    let all = room.drafts.all(&key_of(who), "looks").unwrap();
+    let all = room.drafts.all(&key_of(who)).unwrap();
     all.iter().flat_map(|one| words(&one.text)).collect()
 }
 
@@ -709,6 +709,131 @@ fn an_older_page_that_types_during_a_save_takes_out_nothing_it_never_read() {
 
     save(&room, &who, PAGE, &draft).unwrap();
     assert_eq!(room.body(&doc), mine.replace("# Book", "# Book, hers"));
+}
+
+#[test]
+fn a_page_that_reads_the_document_after_its_drafts_takes_out_nothing_typed_since() {
+    let room = room();
+    let who = scribe();
+    let doc = room.doc(LINES);
+    let was = room.print(&doc);
+    let other = Page::one("other");
+    let more = LINES.replace("first", "first, more");
+    let draft = hold_of(&room, other, &doc, (&more, &was), None);
+    assert_eq!(room.items(&who, PAGE).len(), 1);
+
+    let saved = LINES.replace("# Book", "# Book, saved");
+    hold_of(&room, other, &doc, (&saved, &was), Some(&draft));
+    let print = save(&room, &who, other, &draft).unwrap()["print"].clone();
+    let print = print.as_str().unwrap();
+    assert_eq!(room.body(&doc), saved);
+    let back = saved.replace("first", "first, more");
+    hold_of(&room, other, &doc, (&back, print), Some(&draft));
+
+    let mine = saved.replace("second", "second, mine");
+    let next = hold_of(&room, PAGE, &doc, (&mine, print), None);
+    save(&room, &who, PAGE, &next).unwrap();
+    assert_eq!(room.body(&doc), back.replace("second", "second, mine"));
+}
+
+#[test]
+fn a_page_that_saves_a_listed_draft_saved_already_goes_on_from_what_it_was_given() {
+    for reads in [false, true] {
+        let room = room();
+        let who = scribe();
+        let doc = room.doc(LINES);
+        let was = room.print(&doc);
+        let mine = LINES.replace("first", "first, mine");
+        let other = Page::one("other");
+        let draft = hold_of(&room, other, &doc, (&mine, &was), None);
+        assert_eq!(room.items(&who, PAGE).len(), 1);
+        let both = mine.replace("second", "second, others");
+        hold_of(&room, other, &doc, (&both, &was), Some(&draft));
+        save(&room, &who, other, &draft).unwrap();
+        let print = room.print(&doc);
+        if reads {
+            for one in [&print, "of one of its entries"] {
+                room.drafts.read_again(&key_of(&who), PAGE.name, one);
+            }
+        }
+        assert_eq!(
+            save(&room, &who, PAGE, &draft).unwrap()["print"],
+            print.as_str()
+        );
+
+        let has = if reads { &both } else { &mine };
+        let more = has.replace("mine", "mine and more");
+        let next = hold_of(&room, PAGE, &doc, (&more, &print), None);
+        save(&room, &who, PAGE, &next).unwrap();
+        assert_eq!(room.body(&doc), both.replace("mine", "mine and more"));
+    }
+}
+
+#[test]
+fn a_draft_given_after_its_document_was_read_is_what_the_page_goes_on_from() {
+    let room = room();
+    let who = scribe();
+    let doc = room.doc(LINES);
+    let was = room.print(&doc);
+    let other = Page::one("other");
+    let mine = LINES.replace("first", "first, mine");
+    let draft = hold_of(&room, other, &doc, (&mine, &was), None);
+    assert_eq!(room.items(&who, PAGE).len(), 1);
+
+    let both = mine.replace("second", "second, others");
+    let print = docs::print_of_text(&both);
+    room.drafts.read_again(&key_of(&who), PAGE.name, &print);
+    assert_eq!(room.items(&who, PAGE).len(), 1);
+    hold_of(&room, other, &doc, (&both, &was), Some(&draft));
+    save(&room, &who, other, &draft).unwrap();
+    assert_eq!(room.print(&doc), print);
+
+    save(&room, &who, PAGE, &draft).unwrap();
+    let more = mine.replace("mine", "mine and more");
+    let next = hold_of(&room, PAGE, &doc, (&more, &print), None);
+    save(&room, &who, PAGE, &next).unwrap();
+    assert_eq!(room.body(&doc), both.replace("mine", "mine and more"));
+}
+
+#[test]
+fn a_page_that_goes_on_with_a_listed_new_entry_it_saved_writes_it_once() {
+    let room = room();
+    let who = scribe();
+    let to = said!({ "kind": "ideas", "title": "Ideas" });
+    let args = said!({ "to": to, "text": "begun" });
+    let draft = held_as(&room, &who, Page::one("other"), args);
+    assert_eq!(room.items(&who, PAGE).len(), 1);
+    let saved = save(&room, &who, PAGE, &draft).unwrap();
+    let doc = saved["things"][0]["doc"].as_str().unwrap().to_owned();
+
+    let args =
+        said!({ "draft": draft, "to": to, "text": "begun and more", "print": saved["print"] });
+    let next = held_as(&room, &who, PAGE, args);
+    let _ = save(&room, &who, PAGE, &next);
+    assert_eq!(room.body(&doc).matches("begun").count(), 1);
+}
+
+#[test]
+fn a_page_goes_on_over_no_draft_it_was_not_given() {
+    let room = room();
+    let who = scribe();
+    let (doc, another) = (room.doc(LINES), room.doc("another\n"));
+    let theirs = LINES.replace("first", "first, theirs");
+    let draft = hold_of(
+        &room,
+        Page::one("other"),
+        &doc,
+        (&theirs, &room.print(&doc)),
+        None,
+    );
+    let asked = said!({ "of": { "doc": another } });
+    let given = room.call(&who, PAGE, "drafts.get", asked).unwrap();
+    assert!(given["items"].as_array().unwrap().is_empty());
+
+    let mine = LINES.replace("second", "second, mine");
+    let args = said!({ "to": of(&doc), "text": mine, "draft": draft });
+    let held = room.call(&who, PAGE, "drafts.hold", args).unwrap();
+    assert_eq!(held["text"], theirs.replace("second", "second, mine"));
 }
 
 #[test]

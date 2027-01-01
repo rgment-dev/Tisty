@@ -1153,7 +1153,7 @@ fn of_two_blocks_that_say_the_same_only_its_own_takes_the_words() {
             }
             let mine = "# Board\n\n```board\none\n```\n\nfirst\n\n```board\nmine\n```\n\nsecond\n";
             assert_eq!(room.body(&doc), if goes { mine } else { now });
-            let kept = room.drafts.all(&key_of(&who), "asks").unwrap();
+            let kept = room.drafts.all(&key_of(&who)).unwrap();
             assert_eq!(kept.len(), usize::from(!goes), "{now}");
         }
     }
@@ -1172,7 +1172,7 @@ fn the_same_words_in_another_block_do_not_pass_for_the_ones_that_never_went_in()
     assert!(room.closes(&who, "page").is_empty());
 
     assert_eq!(room.body(&doc), theirs);
-    let kept = room.drafts.all(&key_of(&who), "asks").unwrap();
+    let kept = room.drafts.all(&key_of(&who)).unwrap();
     assert_eq!(kept[0].text, "two\n");
 }
 

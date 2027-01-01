@@ -131,7 +131,8 @@ fn a_tail_of_nonsense_takes_nothing_with_it() {
     for tail in tails {
         std::fs::write(file_of(room.path(), &id), [&bytes, tail].concat()).unwrap();
         let read = HeldDrafts::of(room.path().to_owned());
-        let draft = read.all(PLUGIN, "page").unwrap().remove(0);
+        let draft = read.all(PLUGIN).unwrap().remove(0);
+        read.given(PLUGIN, "page", &draft.id).unwrap();
         assert_eq!(draft.text, *texts.last().unwrap());
         hold_over(&read, Some(&id), Some(&draft), "from the start on", 60);
         let after = HeldDrafts::of(room.path().to_owned());
@@ -156,7 +157,7 @@ fn a_file_this_release_cannot_read_is_never_written_over() {
         assert_eq!(first.id, next.id);
         assert_eq!(std::fs::read(file_of(room.path(), &id)).unwrap(), said);
         let after = HeldDrafts::of(room.path().to_owned());
-        let left = after.all(PLUGIN, "later").unwrap();
+        let left = after.all(PLUGIN).unwrap();
         assert_eq!((left.len(), left[0].text.as_str()), (1, "new words on"));
         after.drop(PLUGIN, &next.id).unwrap();
     }
@@ -207,7 +208,7 @@ fn what_died_before_getting_its_name_is_swept_and_read_by_nobody() {
     let half = room.path().join(PLUGIN).join(format!("{id}.999.0.tmp"));
     std::fs::write(&half, &bytes[..40]).unwrap();
     let next = HeldDrafts::of(room.path().to_owned());
-    assert_eq!(next.all(PLUGIN, "page").unwrap().len(), 1);
+    assert_eq!(next.all(PLUGIN).unwrap().len(), 1);
     assert_eq!(next.settled(PLUGIN, |_| false).unwrap().len(), 1);
     assert!(!half.exists());
 }
@@ -272,9 +273,7 @@ fn a_process_killed_while_it_writes_keeps_every_word_it_answered_for() {
         page.wait().unwrap();
         let last = last_told(room.path());
         assert!(last >= after, "{last}");
-        let left = HeldDrafts::of(room.path().to_owned())
-            .all(PLUGIN, "next")
-            .unwrap();
+        let left = HeldDrafts::of(room.path().to_owned()).all(PLUGIN).unwrap();
         assert_eq!(left.len(), 1);
         let read: usize = left[0].text.trim_start_matches('ñ').parse().unwrap();
         assert!(read == last || read == last + 1, "{read} {last}");

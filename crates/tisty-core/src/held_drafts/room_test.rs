@@ -125,7 +125,7 @@ fn with_no_room_left_on_the_disk_only_what_takes_more_is_refused() {
     most.set_len(MOST_BYTES - whole.len() as u64).unwrap();
     drop(most);
     let drafts = again(room.path());
-    drafts.all(PLUGIN, "page").unwrap();
+    listed(&drafts, "page");
     let long = "word ".repeat(2000);
     for (draft, text) in [(None, "y"), (Some(ids[0].as_str()), long.as_str())] {
         let held = drafts.hold(PLUGIN, "page", says(draft, &new(), text, None), at(1));
@@ -174,7 +174,7 @@ fn closing_without_saving_lets_go_of_what_was_asked_about_and_of_nothing_else() 
     let left = ["a doc\n", "a kept\n", "a other\n", "a shared\n"];
     assert_eq!(texts(room.path()), left);
     // What was to be saved by itself is not, now nor at the next start.
-    let all = again(room.path()).all(PLUGIN, "later").unwrap();
+    let all = again(room.path()).all(PLUGIN).unwrap();
     let kept = all.iter().find(|one| one.text == "a kept\n").unwrap();
     assert_eq!(kept.closed, WhenClosed::Keep);
     assert!(drafts.unwanted(mine).unwrap().is_empty());
@@ -193,7 +193,7 @@ fn a_page_that_took_no_words_of_a_draft_lets_go_of_none() {
         .hold(PLUGIN, "before", held, at(1))
         .unwrap();
     let drafts = again(room.path());
-    drafts.all(PLUGIN, "page").unwrap();
+    listed(&drafts, "page");
     assert!(drafts.unwanted(|_| true).unwrap().is_empty());
     assert_eq!(texts(room.path()), ["a left\n"]);
 }
