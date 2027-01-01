@@ -258,3 +258,33 @@ fn what_is_not_what_the_person_approved_or_no_script_could_be_stays_a_hook() {
     assert!(changed(|one| one.agents = vec!["windsurf".into(), "codex".into()]).is_none());
     assert!(changed(|one| one.agents.clear()).is_none());
 }
+
+#[test]
+fn a_hook_of_python_that_names_another_encoding_stays_a_hook() {
+    let goes = |name: &str, top: &str| {
+        let script = format!("{top}\nimport sys\nsys.exit(2)\n");
+        let yes = HookYes {
+            name: name.into(),
+            script: crate::attach::printed(script.as_bytes()),
+            ..yes("before-tool", &["claude-code"])
+        };
+        script_of(&yes, script.as_bytes(), doc()).is_some()
+    };
+    for top in [
+        "# -*- coding: latin-1 -*-",
+        "#!/usr/bin/env python3\r\n# -*- coding: latin-1 -*-\r",
+        "#!/usr/bin/env python3\n# vim: set fileencoding=utf8 :",
+        "# encoding=cp1252",
+    ] {
+        assert!(!goes("guard.py", top), "{top}");
+        assert!(goes("guard.sh", top), "{top}");
+    }
+    for top in [
+        "import os",
+        "# -*- coding: utf-8 -*-",
+        "#!/usr/bin/env python3\n# coding: UTF_8",
+        "# one\n# two\n# three\n# four\n# coding: latin-1",
+    ] {
+        assert!(goes("guard.py", top), "{top}");
+    }
+}

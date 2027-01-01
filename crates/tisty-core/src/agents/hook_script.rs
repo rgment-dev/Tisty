@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use super::hook_client::{CLAUDE_DIR, Client, DEVIN_DIR};
-use super::{Event, HookYes, hook_run};
+use super::{Event, HookYes, extension, hook_run};
 use crate::event::Thing;
 use crate::scripts::answers::{Answer, Of, On, Repeat, Row, Table, Times, When};
 use crate::scripts::{self, LOADS_MORE, Line, Manner, Wanted};
@@ -59,7 +59,7 @@ pub fn base(agent: &str) -> &str {
 pub fn script_of(yes: &HookYes, script: &[u8], of: Thing) -> Option<Wanted> {
     let event = Event::read(&yes.event)?;
     let text = std::str::from_utf8(script).ok()?;
-    if crate::attach::printed(script) != yes.script {
+    if crate::attach::printed(script) != yes.script || misreads(&yes.name, text) {
         return None;
     }
     let ids: BTreeSet<&str> = yes.agents.iter().map(|one| base(one)).collect();
@@ -80,6 +80,26 @@ pub fn script_of(yes: &HookYes, script: &[u8], of: Thing) -> Option<Wanted> {
         },
     };
     scripts::fits(&wanted).is_ok().then_some(wanted)
+}
+
+// A script of Python runs with the mark of UTF-8, and Python refuses one whose comment at the top names anything else,
+// `utf8` too: its hook would end with an error at each call and stop nothing.
+fn misreads(name: &str, text: &str) -> bool {
+    let at_the_top = || text.split(['\n', '\r']).take(4).map(str::trim_start);
+    extension(name) == Some("py")
+        && at_the_top()
+            .filter(|line| line.starts_with('#'))
+            .filter_map(encoding)
+            .any(|named| named != "utf-8" && !named.starts_with("utf-8-"))
+}
+
+fn encoding(comment: &str) -> Option<String> {
+    let named = comment.split("coding").skip(1);
+    let mut named = named.filter_map(|rest| rest.strip_prefix([':', '=']));
+    let word = named.next()?.trim_start();
+    let ends = word.find(|one: char| !(one.is_ascii_alphanumeric() || "-_.".contains(one)));
+    let word = &word[..ends.unwrap_or(word.len())];
+    (!word.is_empty()).then(|| word.to_ascii_lowercase().replace('_', "-"))
 }
 
 fn line(yes: &HookYes, event: Event, id: &str) -> Option<Line> {
