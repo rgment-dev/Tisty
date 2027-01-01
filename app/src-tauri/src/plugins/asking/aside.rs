@@ -325,14 +325,14 @@ pub fn plugin_aside_yes(
         .filter(|one| one.ticket == sheet)
         .cloned()
         .ok_or_else(stopped)?;
-    let still = || asked.pass.stands(&approved);
-    if !still() {
-        return Err(stopped());
-    }
-    let now = Now::of(&app.state::<Mutex<Session>>());
+    let session = app.state::<Mutex<Session>>();
+    let pass = asked.pass.anew(&approved, &session);
+    let pass = pass.map_err(|_| stopped())?;
+    let still = || asked.pass.stands(&approved) && pass.stands(&approved);
+    let now = Now::of(&session);
     let _asked = crate::UNFINISHED.after();
     let spot = (asked.spot.place.as_str(), asked.spot.inside.as_str());
-    let work = || work(&now, &asked.pass, &asked.wish, spot);
+    let work = || work(&now, &pass, &asked.wish, spot);
     let told = agreed(&now.paths, &asked, &work, &still)?;
     answered(&asks, &sheet);
     moved(&app, FILES, Some(&id));

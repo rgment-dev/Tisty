@@ -185,6 +185,23 @@ impl Pass {
         let_in(self.record.clone(), method)
     }
 
+    /// The same call let in and out as its plugin is now, for a yes the person gives once it ended.
+    pub(crate) fn anew(
+        &self,
+        approved: &Approved,
+        session: &Mutex<Session>,
+    ) -> Result<Self, Fault> {
+        let now = approved.record(self.id()).ok_or(Refused::Stopped)?;
+        if !self.stands(approved) {
+            return Err(Refused::Stopped.into());
+        }
+        let pass = let_in(now, self.method)?;
+        if let Method::Next(door) = self.method {
+            pass.may_go(session, door.exit)?;
+        }
+        Ok(pass)
+    }
+
     pub(crate) fn speaks_next(&self) -> bool {
         self.record.speaks_next()
     }

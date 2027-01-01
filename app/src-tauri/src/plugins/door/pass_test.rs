@@ -186,3 +186,32 @@ fn nothing_is_let_in_without_what_opens_it() {
     let refused = let_in(holding(&[all(TASKS)]), method).err();
     assert!(matches!(refused, Some(Refused::Lacks(_))));
 }
+
+#[test]
+fn a_yes_given_once_the_call_ended_lets_out_only_what_the_plugin_may_let_out_by_then() {
+    let tmp = tempfile::tempdir().unwrap();
+    let paths = tisty_core::Paths::new(tmp.path().join("data"), tmp.path().join("config"));
+    std::fs::create_dir_all(paths.docs()).unwrap();
+    let session = Mutex::new(Session::at(paths.clone()).unwrap());
+    let approved = Approved::default();
+    let with = |id: &str, also: &[&str]| {
+        let also: Vec<Value> = also.iter().map(|one| all(one)).collect();
+        let mut record = holding(&[&[all("files.watch"), all("mirror.obeyed")], &*also].concat());
+        record.id = id.to_owned();
+        approved.open(record.clone());
+        record
+    };
+    let anew = |asked: &Pass| asked.anew(&approved, &session).map(drop);
+
+    let quiet = pass(&with("never-talked-yet", &[DOCS]), "files.setAside");
+    with("never-talked-yet", &[]);
+    assert_eq!(anew(&quiet), Ok(()));
+    crate::plugins::kept::talked::keep(&paths.private(), "never-talked-yet").unwrap();
+    assert!(anew(&quiet).is_err());
+
+    crate::plugins::kept::talked::keep(&paths.private(), "talked-before").unwrap();
+    let asks = pass(&with("talked-before", &[CONFIRMED]), "files.setAside");
+    assert_eq!(anew(&asks), Ok(()));
+    with("talked-before", &[]);
+    assert!(anew(&asks).is_err());
+}
