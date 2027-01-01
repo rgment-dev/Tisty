@@ -19,6 +19,7 @@ use tisty_plugin::calls::{Fault, Refused, read};
 use super::docs::kept_here;
 use super::facts::{Facts, person};
 use super::laid_out::laid_out;
+use super::scripts;
 use super::strangers::Stranger;
 use super::window::Window;
 use crate::answers::agents_sync::here;
@@ -75,7 +76,7 @@ pub(super) struct Seen {
     /// By from when they count, or `None` for the mark of the person.
     pub(super) meters: RefCell<BTreeMap<Option<Timestamp>, Rc<Vec<HookMeter>>>>,
     pub(super) skills: OnceCell<Skills>,
-    pub(super) scripts: OnceCell<Calls>,
+    pub(super) scripts: OnceCell<scripts::Called>,
     pub(super) strangers: OnceCell<Vec<Stranger>>,
 }
 
