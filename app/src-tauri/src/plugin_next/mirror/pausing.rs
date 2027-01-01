@@ -106,7 +106,7 @@ fn released(
     let (at, by) = (Timestamp::now(), now.config.device_id.clone());
     let ops = now.state.releasing(&by, at, &whose(record), what);
     let ops = ops.map_err(|_| Refused::Failed)?;
-    crate::plugin_next::store::keep(&mut now, record, RELEASED, at, ops)?;
+    crate::plugins::kept::stored::keep(&mut now, record, RELEASED, at, ops)?;
     Ok(now.state.released())
 }
 

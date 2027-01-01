@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use jiff::Timestamp;
 use serde_json::{Map, Value, json};
 use tisty_core::api::documents::policy;
-use tisty_core::event::{DocAdd, Filed, FolderAdd, ListAdd, TaskAdd, TaskMove};
+use tisty_core::event::{self, DocAdd, Filed, FolderAdd, ListAdd, OWN, TaskAdd, TaskMove};
 use tisty_core::pen::Pen;
 use tisty_core::{DeviceId, Event, Op, Paths};
 use tisty_plugin::manifest::Reach;
@@ -14,6 +14,7 @@ use ulid::Ulid;
 
 use super::*;
 use crate::plugin_bridge::call_until;
+use crate::plugins::kept::synced::whose;
 
 const OWN_ONLY: &[&str] = &["store.own", "tasks.read", "docs.read"];
 const SYNCED_ONLY: &[&str] = &["store.synced", "tasks.read", "docs.read"];

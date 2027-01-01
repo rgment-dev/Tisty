@@ -409,8 +409,8 @@ fn called(
         let _ = caught_up(session);
     }
     #[cfg(tisty_flag = "plugin_api_next")]
-    if crate::plugin_next::store::answers(method) {
-        return crate::plugin_next::store::call(session, record, method, args, stopped);
+    if crate::plugins::calls::store::answers(method) {
+        return crate::plugins::calls::store::call(session, record, method, args, stopped);
     }
     if linked::answers(method) {
         let said = linked::answer(session, pass, method, args, stopped)?;

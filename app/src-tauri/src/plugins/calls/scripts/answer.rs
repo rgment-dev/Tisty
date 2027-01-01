@@ -12,8 +12,9 @@ use tisty_plugin::calls::scripts::{
 use tisty_plugin::calls::things::{Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Listed, Refused, json, read};
 
-use crate::plugin_next::{Called, store};
+use crate::plugin_next::Called;
 use crate::plugins::asking::files;
+use crate::plugins::asking::hanging;
 use crate::plugins::asking::scripts::{Near, ask, given};
 use crate::plugins::kept::placed::standing::{self, on_this_computer};
 use crate::plugins::kept::scripts::{WSL, called as run_by, state_of};
@@ -38,7 +39,7 @@ pub fn answer(called: &Called<'_>) -> Result<Value, Fault> {
                 },
                 hung: &|of| {
                     let state = &held(&session).state;
-                    Ok(hanging(state, store::hung(state, pass.whole(), of)?))
+                    Ok(hanging(state, hanging::hung(state, pass.whole(), of)?))
                 },
                 filed: &|of| {
                     let (said, at) = files::script(called, of)?;
@@ -51,7 +52,7 @@ pub fn answer(called: &Called<'_>) -> Result<Value, Fault> {
         "processes.list" => {
             let one = read::<ProcessesList>(called.args)?.script.0;
             let one = one.as_ref().map(|name| name.as_str());
-            let told = |of: &event::Thing| store::told(&held(&session).state, pass.whole(), of);
+            let told = |of: &event::Thing| hanging::told(&held(&session).state, pass.whole(), of);
             Ok(json(&Listed::whole(cards(&home, pass.id(), one, &told)?))?)
         }
         "processes.drop" => {
