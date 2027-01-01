@@ -4,9 +4,7 @@ use serde::de::{Deserializer, Error};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[cfg(tisty_flag = "plugin_api_next")]
 use super::Maybe;
-#[cfg(tisty_flag = "plugin_api_next")]
 use super::things::Thing;
 use super::{Call, Listed};
 use crate::own::key_ok;
@@ -33,7 +31,6 @@ pub struct StoreGet {
         schemars(description = "The name it was kept under.")
     )]
     pub key: Key,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -59,7 +56,6 @@ pub struct StoreSet {
         schemars(description = "Any JSON, up to 64 KB once written.")
     )]
     pub value: Value,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -69,7 +65,6 @@ pub struct StoreSet {
         )
     )]
     pub of: Maybe<Thing>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -90,7 +85,6 @@ pub struct StoreDelete {
         schemars(description = "The name it was kept under.")
     )]
     pub key: Key,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -104,7 +98,6 @@ pub struct StoreDelete {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct StoreList {
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -114,7 +107,6 @@ pub struct StoreList {
         )
     )]
     pub of: Maybe<Thing>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",

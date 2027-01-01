@@ -2,7 +2,6 @@ use std::cmp::Ordering;
 
 use semver::Version;
 
-use crate::api::NEXT;
 use crate::covering::{self, Answered};
 use crate::directory::{Directory, Offer, Release};
 use crate::given;
@@ -23,7 +22,7 @@ pub struct Paused {
 impl Paused {
     /// The version with what it newly asks for off, when it does without all of it: it is asked for once it is used.
     pub(crate) fn left_unasked(self) -> Update {
-        if !NEXT || self.asks.iter().any(|one| one.required) {
+        if self.asks.iter().any(|one| one.required) {
             return Update::Paused(self);
         }
         let mut record = self.record;
@@ -152,10 +151,8 @@ impl Incoming {
         let mut record = self.record;
         record.granted.extend(taken.iter().cloned());
         // One it does without and nobody marked is no refusal: it is asked for once it is used.
-        if NEXT {
-            let left = self.offers.into_iter().filter(|one| !among(taken, one));
-            record.stated.unasked.extend(left);
-        }
+        let left = self.offers.into_iter().filter(|one| !among(taken, one));
+        record.stated.unasked.extend(left);
         Ok(record)
     }
 }
@@ -267,6 +264,6 @@ pub fn allow(
 #[path = "update_test.rs"]
 mod tests;
 
-#[cfg(all(test, tisty_flag = "plugin_api_next"))]
+#[cfg(test)]
 #[path = "update_agents_test.rs"]
 mod agents_tests;

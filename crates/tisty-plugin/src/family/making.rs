@@ -89,7 +89,6 @@ impl Door {
     }
 
     /// Said by whoever writes what answers it.
-    #[allow(dead_code)]
     pub(crate) const fn ready(self) -> Self {
         Self {
             ready: true,
@@ -134,7 +133,6 @@ impl Promised {
     }
 
     /// Said once Tisty has what it opens.
-    #[allow(dead_code)]
     pub(crate) const fn ready(self) -> Self {
         Self {
             ready: true,

@@ -10,24 +10,10 @@ const TASK: &str = "01JH2Z8Q4W3N7RV5KX0M9TCDEF";
 const FILE: &str = "attachments/ticket-1a2b3c4d.pdf";
 const LIST: &str = "01JH2ZB7E5T8QH3MWK6XVN4D0R";
 
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const WRONG_NETWORK: &str = "near is empty, too long or not a text.";
-#[cfg(tisty_flag = "plugin_api_next")]
 const WRONG_NETWORK: &str =
     "near is empty, too long or not a text, or every asks for something Tisty cannot look for.";
 
-macro_rules! beside {
-    () => {
-        "It names only what the plugin reaches. It is null for a tag or a file, and while Tisty has not read the links yet."
-    };
-}
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const BESIDE: &str = beside!();
-#[cfg(tisty_flag = "plugin_api_next")]
-const BESIDE: &str = concat!(
-    beside!(),
-    " relations says in one list what partOf, parts, origin, born, ideasFrom, ideas, pageOf, pages, languages, tags, files, cites, mentions, citedBy and mentionedBy say apart."
-);
+const BESIDE: &str = "It names only what the plugin reaches. It is null for a tag or a file, and while Tisty has not read the links yet. relations says in one list what partOf, parts, origin, born, ideasFrom, ideas, pageOf, pages, languages, tags, files, cites, mentions, citedBy and mentionedBy say apart.";
 
 impl Described for LinksGetNetwork {
     const TEXT: Text = Text {
@@ -80,7 +66,6 @@ impl Described for LinksGetNetwork {
                     name: "Travel".to_owned(),
                     color: Some("green".to_owned()),
                     agents: false,
-                    #[cfg(tisty_flag = "plugin_api_next")]
                     reserved: false,
                 }],
             }),
@@ -125,7 +110,6 @@ impl Described for LinksGetCard {
                     state: Some(NodeState::Open),
                 }],
                 address: Some(format!("tisty://doc/trip-to-valdivia?id={DOC}")),
-                #[cfg(tisty_flag = "plugin_api_next")]
                 relations: vec![
                     Relation {
                         name: RelationName::Uses,

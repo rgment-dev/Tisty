@@ -52,9 +52,6 @@ pub struct Start {
 pub(crate) struct SaidCreate {
     id: String,
     title: String,
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    language: String,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     language: crate::calls::Maybe<String>,
     #[serde(default)]
@@ -83,12 +80,6 @@ struct SaidStart {
 }
 
 impl SaidCreate {
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    fn language(&self) -> Option<&str> {
-        Some(&self.language)
-    }
-
-    #[cfg(tisty_flag = "plugin_api_next")]
     fn language(&self) -> Option<&str> {
         self.language.0.as_deref()
     }

@@ -3,16 +3,13 @@ use serde::{Deserialize, Serialize};
 use super::{Call, Day, Few, Id, Line, Listed, Maybe, Text, WholeDay};
 
 pub mod cards;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub mod filter;
 pub mod journal;
 
 pub use cards::{
     ListCard, NoteWritten, Owner, Priority, StepCard, TaskCard, TaskRead, TaskWritten,
 };
-#[cfg(tisty_flag = "plugin_api_next")]
 pub use filter::{DaySpan, TaskFilter};
-#[cfg(tisty_flag = "plugin_api_next")]
 pub use journal::TaskReference;
 pub use journal::{Author, Hand, RecordKind, RecordStage, TaskNote, TaskRecord};
 
@@ -80,7 +77,6 @@ pub struct TasksList {
             extend("x-tisty-since" = "1.1")
         )
     )]
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub every: Maybe<Box<TaskFilter>>,
     #[serde(default)]
     #[cfg_attr(
@@ -158,7 +154,6 @@ pub struct TasksCreate {
             extend("x-tisty-since" = "1.1")
         )
     )]
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub priority: Maybe<Priority>,
     #[serde(default)]
     #[cfg_attr(
@@ -168,7 +163,6 @@ pub struct TasksCreate {
             extend("x-tisty-since" = "1.1")
         )
     )]
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub tags: Maybe<Few<Line<{ super::things::LONGEST_TAG }>, { super::things::MOST_TAGS }>>,
     #[serde(default)]
     #[cfg_attr(
@@ -178,7 +172,6 @@ pub struct TasksCreate {
             extend("x-tisty-since" = "1.1")
         )
     )]
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub reminders: Maybe<Few<Day, { super::tending::MOST_REMINDERS }>>,
 }
 

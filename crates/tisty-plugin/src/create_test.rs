@@ -119,16 +119,6 @@ fn the_header_of_a_document_is_apart_from_the_rest_of_it() {
     assert_eq!(parted("---\n\nFirst\n"), ("", "---\n\nFirst"));
 }
 
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-#[test]
-fn a_create_names_the_block_it_writes() {
-    let mut said = one_create();
-    said.as_object_mut().unwrap().remove("language");
-
-    assert!(read_creates(&[said]).is_err());
-}
-
-#[cfg(tisty_flag = "plugin_api_next")]
 mod whole {
     use super::*;
 

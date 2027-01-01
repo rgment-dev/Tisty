@@ -1,11 +1,10 @@
 use super::*;
 
-const NEWEST: u64 = if NEXT { 1 } else { 0 };
-
 #[test]
 fn every_minor_of_a_served_major_up_to_the_newest_is_served() {
     assert_eq!(served("1.0.0"), Ok(Version::new(1, 0, 0)));
-    assert_eq!(newest(), Version::new(1, NEWEST, 0));
+    assert_eq!(served("1.1.0"), Ok(Version::new(1, 1, 0)));
+    assert_eq!(newest(), Version::new(1, 1, 0));
 }
 
 #[test]
@@ -46,18 +45,9 @@ fn a_major_newer_than_tisty_knows_is_ahead() {
 #[test]
 fn a_minor_newer_than_tisty_knows_is_ahead() {
     assert_eq!(
-        served(&format!("1.{}.0", NEWEST + 1)),
-        Err(Refusal::ApiAhead(Version::new(1, NEWEST + 1, 0)))
+        served(&format!("1.{}.0", 1 + 1)),
+        Err(Refusal::ApiAhead(Version::new(1, 1 + 1, 0)))
     );
-}
-
-#[test]
-fn the_minor_still_being_built_is_served_only_behind_its_flag() {
-    let asked = served("1.1.0");
-    match NEXT {
-        true => assert_eq!(asked, Ok(Version::new(1, 1, 0))),
-        false => assert_eq!(asked, Err(Refusal::ApiAhead(Version::new(1, 1, 0)))),
-    }
 }
 
 #[test]

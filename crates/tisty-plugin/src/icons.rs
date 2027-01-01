@@ -1,6 +1,5 @@
 //! The icons of what a plugin adds: one of those Tisty draws, or a drawing of its own in the same line.
 
-use crate::api::NEXT;
 use crate::contributes::{Contributes, ICONS};
 
 /// What goes before the line of a drawing: the `d` of one SVG path, on the square of 24 every icon has.
@@ -8,11 +7,11 @@ pub const DRAWN: &str = "path:";
 pub const LONGEST_DRAWN: usize = 1_024;
 const MOST_DIGITS: usize = 4;
 
-#[cfg(all(feature = "contract", tisty_flag = "plugin_api_next"))]
+#[cfg(feature = "contract")]
 pub(crate) const TAKES: &str = "One of the icons Tisty has, or a drawing of its own: path: and the d of one SVG path, on a square of 24 and up to 1024 characters. Tisty draws its line as wide as that of any other icon and in the same colour, with no fill.";
 
 pub(crate) fn fits(icon: &str) -> bool {
-    ICONS.contains(&icon) || (NEXT && of_its_own(icon))
+    ICONS.contains(&icon) || of_its_own(icon)
 }
 
 pub(crate) fn of_its_own(icon: &str) -> bool {
@@ -129,6 +128,6 @@ pub(crate) fn of(adds: &Contributes) -> impl Iterator<Item = &str> {
         .chain(sections.filter_map(|one| one.icon.as_deref()))
 }
 
-#[cfg(all(test, tisty_flag = "plugin_api_next"))]
+#[cfg(test)]
 #[path = "icons_test.rs"]
 mod tests;

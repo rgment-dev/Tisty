@@ -1,7 +1,5 @@
 //! Each place Agents goes over with leads to the very folder the old round writes in, whatever the person moved.
 
-#![cfg(tisty_flag = "plugin_api_next")]
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 

@@ -3,29 +3,21 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::docs::Body;
-#[cfg(tisty_flag = "plugin_api_next")]
 use super::files::{FileContent, LONGEST_BYTES};
-#[cfg(tisty_flag = "plugin_api_next")]
 use super::network::{AnswerForm, LONGEST_NEXT};
-#[cfg(tisty_flag = "plugin_api_next")]
 use super::things::{FileName, Thing};
 use super::{Call, Listed, Maybe, Text};
-#[cfg(tisty_flag = "plugin_api_next")]
 use super::{Few, Line};
 
-#[cfg(tisty_flag = "plugin_api_next")]
 /// All a request brings in files and in the parts of a form.
 pub const LONGEST_BROUGHT: usize = 20 * 1024 * 1024;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub const MOST_PARTS: usize = 50;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub const LONGEST_PART_NAME: usize = 200;
 pub const LONGEST_URL: usize = 4_096;
 pub const LONGEST_SENT: usize = 500_000;
 pub const MOST_HEADERS: usize = 32;
 const LONGEST_SETTING: usize = 40;
 const LONGEST_NAME: usize = 200;
-#[cfg(tisty_flag = "plugin_api_next")]
 const LONGEST_ACCOUNT: usize = 40;
 
 #[derive(Debug, Deserialize)]
@@ -216,7 +208,6 @@ pub enum SecretSent {
     },
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 /// One part of a form, with one of text, bytes and file.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -243,13 +234,7 @@ pub struct SentPart {
 #[serde(deny_unknown_fields)]
 pub struct NetworkFetch {
     #[cfg_attr(
-        all(feature = "contract", not(tisty_flag = "plugin_api_next")),
-        schemars(
-            description = "An https address, on its own port and with no user in it, of a host the person approved."
-        )
-    )]
-    #[cfg_attr(
-        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        feature = "contract",
         schemars(
             description = "An https address, on its own port and with no user in it, of a host the person approved, or any address of a site they gave with network.askSite."
         )
@@ -283,7 +268,6 @@ pub struct NetworkFetch {
         )
     )]
     pub secret: Maybe<SecretSent>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -293,7 +277,6 @@ pub struct NetworkFetch {
         )
     )]
     pub account: Maybe<Text<LONGEST_ACCOUNT>>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -303,7 +286,6 @@ pub struct NetworkFetch {
         )
     )]
     pub bytes: Maybe<Text<LONGEST_BYTES>>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -313,7 +295,6 @@ pub struct NetworkFetch {
         )
     )]
     pub file: Maybe<Thing>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -323,7 +304,6 @@ pub struct NetworkFetch {
         )
     )]
     pub parts: Maybe<Few<SentPart, MOST_PARTS>>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default, rename = "waitSeconds")]
     #[cfg_attr(
         feature = "contract",
@@ -334,7 +314,6 @@ pub struct NetworkFetch {
         )
     )]
     pub wait_seconds: Maybe<u32>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -344,7 +323,6 @@ pub struct NetworkFetch {
         )
     )]
     pub form: Maybe<AnswerForm>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -379,7 +357,6 @@ pub struct Fetched {
     pub headers: BTreeMap<String, String>,
     #[cfg_attr(feature = "contract", schemars(description = "What it said, as text."))]
     pub body: Body,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -388,7 +365,6 @@ pub struct Fetched {
         )
     )]
     pub content: Option<FileContent>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -397,7 +373,6 @@ pub struct Fetched {
         )
     )]
     pub next: Option<String>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(

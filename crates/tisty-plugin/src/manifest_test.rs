@@ -1055,7 +1055,6 @@ fn only_an_https_page_is_told_as_where_a_plugin_is_kept() {
     assert_eq!(repository(b"not json"), None);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn the_accounts_a_plugin_signs_in_to_are_named_one_by_one() {
     let head = HEAD.replace(r#""api":"1.0.0""#, r#""api":"1.1.0""#);

@@ -625,29 +625,21 @@ fn reading_or_adding_to_documents_and_ones_own_entries_open_with_one_of_several(
         [
             Method::DocsList,
             Method::DocsGet,
-            #[cfg(tisty_flag = "plugin_api_next")]
             Method::NetworkFetch,
             Method::DocsListFolders,
             Method::DocsSearch,
             Method::DocsListBlocks,
             Method::DocsListEntries,
             Method::DocsDraw,
-            #[cfg(tisty_flag = "plugin_api_next")]
             Method::DocsAppend,
-            #[cfg(tisty_flag = "plugin_api_next")]
             Method::DocsAddEntry,
-            #[cfg(tisty_flag = "plugin_api_next")]
             Method::DocsCreate,
             Method::UiSetItems
         ]
     );
     assert_eq!(Method::DocsGet.beside(), [PRIVATE]);
-    #[cfg(tisty_flag = "plugin_api_next")]
     assert_eq!(Method::DocsAppend.beside(), [ADD]);
-    let synced: &[&str] = match crate::api::NEXT {
-        true => &["store.synced"],
-        false => &[],
-    };
+    let synced = ["store.synced"];
     for method in [
         Method::StoreGet,
         Method::StoreSet,
@@ -656,7 +648,6 @@ fn reading_or_adding_to_documents_and_ones_own_entries_open_with_one_of_several(
     ] {
         assert_eq!(method.beside(), synced, "{method:?}");
     }
-    #[cfg(tisty_flag = "plugin_api_next")]
     assert_eq!(
         Method::NetworkFetch.beside(),
         ["network.site", "network.local", "network.signIn"]
@@ -1164,9 +1155,8 @@ fn the_sessions_method_is_named_and_asks_for_agents_sessions_which_waits_for_not
 
 #[test]
 fn a_task_is_changed_and_closed_from_the_next_minor_on_and_its_steps_go_with_it() {
-    let next = cfg!(tisty_flag = "plugin_api_next");
     for name in ["tasks.update", "tasks.close"] {
-        assert_eq!(Method::named(name).is_some(), next, "{name}");
+        assert!(Method::named(name).is_some(), "{name}");
     }
     assert_eq!(Method::named("tasks.updateSteps"), None);
 }

@@ -129,9 +129,8 @@ fn a_call_that_needs_a_second_permission_is_told_with_it() {
         ("docs.openLink", "ui.open"),
         ("tasks.listNotes", "tasks.read"),
         ("tasks.listRecords", "tasks.read"),
+        ("places.changed", "files.read"),
     ];
-    let next = api::NEXT.then_some(("places.changed", "files.read"));
-    let expected: Vec<_> = expected.into_iter().chain(next).collect();
     for &(name, id) in &expected {
         assert_eq!(said.also[name], [id], "{name}");
     }
@@ -553,9 +552,8 @@ fn the_rules_tell_which_calls_may_be_watched() {
     let watched = rules().unwrap().watched;
     let takes = |name: &str| watched.iter().any(|one| one == name);
 
-    assert_eq!(watched.is_empty(), !api::NEXT);
     for name in ["tasks.list", "docs.draw", "history.list"] {
-        assert_eq!(takes(name), api::NEXT, "{name}");
+        assert!(takes(name), "{name}");
     }
     for name in ["network.fetch", "files.read", "live.watch", "tasks.create"] {
         assert!(!takes(name), "{name}");
@@ -567,8 +565,8 @@ fn the_rules_tell_which_version_brought_what_the_first_one_lacked() {
     let came = rules().unwrap().came;
 
     assert!(!came.contains_key("tasks.list"));
-    assert_eq!(came.contains_key("live.watch"), api::NEXT);
-    assert_eq!(came.contains_key("live.changed"), api::NEXT);
+    assert!(came.contains_key("live.watch"));
+    assert!(came.contains_key("live.changed"));
     assert!(came.values().all(|since| {
         api::SINCE
             .iter()
@@ -585,23 +583,17 @@ fn the_rules_tell_which_version_brought_each_permission_and_lends_a_library_to_a
     }
     let lent = serde_json::to_value(&said.lent).unwrap();
     let named = SHARED[0].named;
-    match api::NEXT {
-        true => assert_eq!(lent[named]["draws"], "mermaid"),
-        false => assert_eq!(lent, serde_json::json!({})),
-    }
+    assert_eq!(lent[named]["draws"], "mermaid");
 }
 
 #[test]
 fn the_rules_tell_a_program_apart_only_from_the_api_that_refuses_it() {
     let said = serde_json::to_value(rules().unwrap()).unwrap();
     let told = &said["programs"];
-    assert_eq!(told.is_null(), !api::NEXT);
-    if api::NEXT {
-        assert_eq!(told["since"], "1.1");
-        assert_eq!(
-            told["starts"][0],
-            serde_json::json!({ "hex": "4d5a", "zero_within": 64 })
-        );
-        assert_eq!(told["starts"][1], serde_json::json!({ "hex": "7f454c46" }));
-    }
+    assert_eq!(told["since"], "1.1");
+    assert_eq!(
+        told["starts"][0],
+        serde_json::json!({ "hex": "4d5a", "zero_within": 64 })
+    );
+    assert_eq!(told["starts"][1], serde_json::json!({ "hex": "7f454c46" }));
 }

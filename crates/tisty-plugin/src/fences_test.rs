@@ -47,7 +47,7 @@ fn one_tisty_did_not_review_may_claim_it_only_from_the_api_that_lets_it() {
     let (first, next) = (Version::new(1, 0, 0), Version::new(1, 1, 0));
     for provenance in [Provenance::Loose, Provenance::Listed] {
         assert!(!may_claim(provenance, &first), "{provenance:?}");
-        assert_eq!(may_claim(provenance, &next), NEXT, "{provenance:?}");
+        assert!(may_claim(provenance, &next), "{provenance:?}");
         assert!(!reviewed(provenance), "{provenance:?}");
     }
     assert!(may_claim(Provenance::Reviewed, &first));
@@ -154,7 +154,6 @@ fn withheld_takes_what_would_write_either_name_of_the_fence() {
     assert_eq!(left, ["kanban-board", "kanban-board:chart"]);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn what_starts_a_whole_document_stays_whoever_draws_its_blocks() {
     let writes = |language: Option<&str>| crate::create::Create {

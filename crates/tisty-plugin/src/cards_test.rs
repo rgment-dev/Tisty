@@ -306,7 +306,6 @@ fn every_call_a_card_makes_ahead_is_a_read_that_takes_only_its_document() {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_card_of_the_folders_the_person_gives_asks_to_read_none_of_them() {
     let mut given = card("client");
@@ -318,7 +317,6 @@ fn a_card_of_the_folders_the_person_gives_asks_to_read_none_of_them() {
     assert_eq!(both.contributes.cards.len(), 2);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn over(kind: Value) -> Value {
     let mut said = card("recipe");
     said["root"] = json!("type");
@@ -326,7 +324,6 @@ fn over(kind: Value) -> Value {
     said
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_card_over_a_type_of_document_says_which_and_there_is_one_to_each() {
     let permissions = [asking(PERMISSION)];
@@ -356,7 +353,6 @@ fn a_card_over_a_type_of_document_says_which_and_there_is_one_to_each() {
     );
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_card_over_a_type_said_wrong_is_refused() {
     let mut named = card("client");
@@ -378,7 +374,6 @@ fn a_card_over_a_type_said_wrong_is_refused() {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_card_over_a_type_of_document_changes_nothing_around_it() {
     for (field, value) in [
@@ -397,7 +392,6 @@ fn a_card_over_a_type_of_document_changes_nothing_around_it() {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_card_of_a_folder_of_the_persons_changes_nothing_around_it() {
     for (field, value) in [

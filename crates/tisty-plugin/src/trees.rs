@@ -1,7 +1,6 @@
 use serde::{Deserialize, Serialize};
 
 use crate::Refusal;
-use crate::api::NEXT;
 use crate::around::FolderOption;
 use crate::contributes::{Command, bad, entry, keyed, title};
 use crate::create::{Home, SaidHome, homed};
@@ -13,7 +12,7 @@ pub const PERMISSION: &str = "ui.trees";
 pub const SLOT: &str = "{name}";
 
 const KIND: &str = "trees";
-pub(crate) const MOST: usize = if NEXT { 2 } else { 1 };
+pub(crate) const MOST: usize = 2;
 pub(crate) const MOST_SECTIONS: usize = 12;
 pub(crate) const MOST_STATES: usize = 20;
 pub(crate) const MOST_NOTES: usize = 10;
@@ -46,10 +45,7 @@ pub struct Section {
     pub id: String,
     pub title: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(
-        all(feature = "contract", tisty_flag = "plugin_api_next"),
-        schemars(extend("description" = crate::icons::TAKES))
-    )]
+    #[cfg_attr(feature = "contract", schemars(extend("description" = crate::icons::TAKES)))]
     pub icon: Option<String>,
 }
 

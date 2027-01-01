@@ -242,7 +242,6 @@ fn who_does_not_draw_the_blocks_of_a_library_carries_it_and_is_not_lent_it() {
     assert_eq!(read_in(other, drawing()), refused);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn from_the_next_minor_a_library_is_lent_to_whoever_declares_it() {
     let lent = json!({"api": "1.1.0", "uses": ["mermaid@11"]});

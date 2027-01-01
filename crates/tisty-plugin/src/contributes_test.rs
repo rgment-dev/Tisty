@@ -393,7 +393,6 @@ fn a_bar_where_other_than_doc_or_tasks_does_not_parse() {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_language_that_is_nobodys_may_be_offered_with_the_next_minor() {
     let next = |language: &str| {
@@ -408,14 +407,6 @@ fn a_language_that_is_nobodys_may_be_offered_with_the_next_minor() {
         "Python", "3d", "a b", "a`b", "ñ", "-x", "mmd", "math", &long,
     ] {
         bad_one(next(language), "blocks");
-    }
-}
-
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-#[test]
-fn a_language_that_is_nobodys_is_not_a_plugins_to_draw() {
-    for language in ["python", "kanban", "kanban-board", "other-plugin"] {
-        bad_one(read_all(&block(language)), "blocks");
     }
 }
 

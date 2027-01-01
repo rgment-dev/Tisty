@@ -1,9 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(tisty_flag = "plugin_api_next")]
 use super::Sought;
 use super::docs::Body;
-#[cfg(tisty_flag = "plugin_api_next")]
 use super::things::{LONGEST_PLACE, Named};
 use super::{Answer, Call, Maybe, Text};
 
@@ -15,11 +13,8 @@ pub const LONGEST_RUN_MS: u64 = 600_000;
 pub const RUN_MS: u64 = 60_000;
 /// What a script is sent, and as much again of what it writes.
 pub const RUN_CARRIES: usize = 1024 * 1024;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub const MOST_RUN_VARS: usize = 10;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub const LONGEST_RUN_VAR: usize = 500;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub type RunVars = Named<Sought<LONGEST_RUN_VAR>, MOST_RUN_VARS>;
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
@@ -129,7 +124,6 @@ pub struct ProcessesRun {
         )
     )]
     pub timeout_ms: Maybe<u64>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -139,7 +133,6 @@ pub struct ProcessesRun {
         )
     )]
     pub input: Maybe<String>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -149,7 +142,6 @@ pub struct ProcessesRun {
         )
     )]
     pub output: Maybe<bool>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -159,7 +151,6 @@ pub struct ProcessesRun {
         )
     )]
     pub place: Maybe<Text<LONGEST_PLACE>>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -172,7 +163,6 @@ pub struct ProcessesRun {
 }
 
 /// What a script wrote to its standard output, read as UTF-8.
-#[cfg(tisty_flag = "plugin_api_next")]
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct ProcessOutput {
@@ -207,18 +197,9 @@ pub struct ProcessEnded {
     #[cfg_attr(
         feature = "contract",
         schemars(
-            description = "What it wrote to its error output, up to 64 KB, or null when it did not run. Its standard output is not kept."
-        )
-    )]
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    pub error: Option<Body>,
-    #[cfg_attr(
-        feature = "contract",
-        schemars(
             description = "What it wrote to its error output, up to 64 KB, or null when it did not run."
         )
     )]
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub error: Option<Body>,
     #[cfg_attr(
         feature = "contract",
@@ -230,7 +211,6 @@ pub struct ProcessEnded {
         schemars(description = "How long it ran, in milliseconds, or null when it did not.")
     )]
     pub took_ms: Option<u64>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -239,7 +219,6 @@ pub struct ProcessEnded {
         )
     )]
     pub output: Option<ProcessOutput>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(

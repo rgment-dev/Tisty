@@ -322,7 +322,6 @@ fn a_permission_the_manifest_does_not_ask_for_cannot_be_marked() {
     );
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_delicate_one_left_out_is_no_answer_and_any_other_is() {
     let _early = crate::family::testing::early();

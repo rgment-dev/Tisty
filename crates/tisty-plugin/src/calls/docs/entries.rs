@@ -1,12 +1,9 @@
 use serde::Serialize;
 
 use super::Body;
-#[cfg(tisty_flag = "plugin_api_next")]
 use super::IdeaMark;
 
-#[cfg(all(feature = "contract", not(tisty_flag = "plugin_api_next")))]
-const NAMES: &str = "What names it while print stays the same.";
-#[cfg(all(feature = "contract", tisty_flag = "plugin_api_next"))]
+#[cfg(feature = "contract")]
 const NAMES: &str = "What names it. For a plugin made for 1.1 it goes on naming it when it moves, when it is changed and when the rest of the document changes, and never names another. For one made for 1.0, only while print stays the same.";
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -77,7 +74,6 @@ pub struct DocEntry {
         )
     )]
     pub pieces: Vec<DocPiece>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -121,7 +117,6 @@ pub struct DocPiece {
         )
     )]
     pub at: Option<String>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -130,7 +125,6 @@ pub struct DocPiece {
         )
     )]
     pub print: Option<String>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -139,7 +133,6 @@ pub struct DocPiece {
         )
     )]
     pub title: Option<String>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -148,7 +141,6 @@ pub struct DocPiece {
         )
     )]
     pub hue: Option<NoteHue>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -181,7 +173,6 @@ pub enum PieceKind {
 }
 
 /// The colour of the paper of a note.
-#[cfg(tisty_flag = "plugin_api_next")]
 #[derive(Debug, Clone, Copy, serde::Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]

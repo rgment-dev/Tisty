@@ -110,7 +110,7 @@ impl Installed {
 
     /// Whether it was made for 1.1, so what one made for 1.0 is told stays as it was promised.
     pub fn speaks_next(&self) -> bool {
-        api::NEXT && Version::parse(&self.api).is_ok_and(|api| api::is_next(&api))
+        Version::parse(&self.api).is_ok_and(|api| api::is_next(&api))
     }
 
     pub fn is_official(&self) -> bool {

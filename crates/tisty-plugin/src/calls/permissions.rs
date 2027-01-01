@@ -3,7 +3,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::contract::{Described, Example, Text, Who};
-#[cfg(tisty_flag = "plugin_api_next")]
 use super::narrowed::Narrowed;
 use super::{Ask, By, Call, FOLDERS, Lacks, Maybe, Refused};
 
@@ -11,17 +10,13 @@ const LONGEST: usize = 1_000;
 const MOST_QUESTIONS: u64 = 5;
 const HEARD_WITHIN_MS: u64 = 2_000;
 
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const LOOK_AGAIN: &str = "Look again with permissions.check at what it was told it lacked.";
-#[cfg(tisty_flag = "plugin_api_next")]
 const LOOK_AGAIN: &str = "Look again with permissions.check at what it was told it lacked. It comes too when the person lets AI assistants in Tisty or shuts them out, to a plugin that may know it.";
 
-#[cfg(all(tisty_flag = "plugin_api_next", not(tisty_flag = "plugin_talks")))]
+#[cfg(not(tisty_flag = "plugin_talks"))]
 const ASSISTANTS: &str = "Whether the person lets AI assistants in Tisty: never which ones, nor how they are set. Null when the plugin may not know, as it holds none of docs.read, docs.private, activity.read and agents.read.";
-#[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+#[cfg(tisty_flag = "plugin_talks")]
 const ASSISTANTS: &str = "Whether the person lets AI assistants in Tisty: never which ones, nor how they are set. Null when the plugin may not know, as it holds none of docs.read, docs.private, activity.read, agents.read and talks.open.";
 
-#[cfg(tisty_flag = "plugin_api_next")]
 const REACH: &str = "Which of them, when the manifest asks for the same permission more than once, as the manifest narrows it: one type alone is { \"kind\": \"helpers/recipe\" }, and one it does not narrow is {}. Left out, any of them is enough.";
 
 const NOT_WELL_NAMED: (Refused, &str) = (
@@ -46,7 +41,6 @@ pub struct PermissionsCheck {
         length(max = LONGEST)
     )]
     pub path: Maybe<String>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[schemars(description = REACH, extend("x-tisty-since" = "1.1"))]
     pub reach: Maybe<Narrowed>,
@@ -63,7 +57,6 @@ pub struct PermissionsAsk {
         length(max = LONGEST)
     )]
     pub path: Maybe<String>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[schemars(description = REACH, extend("x-tisty-since" = "1.1"))]
     pub reach: Maybe<Narrowed>,
@@ -78,7 +71,6 @@ pub struct PermissionsChanged {}
 pub struct Lacking {
     #[schemars(description = "What the call would lack now, or null when nothing.")]
     pub lacks: Option<Lacks>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[schemars(
         description = ASSISTANTS,
         extend("x-tisty-since" = "1.1")
@@ -123,7 +115,6 @@ impl Described for PermissionsCheck {
                         permission: FOLDERS,
                         ask: Ask::Now,
                     }),
-                    #[cfg(tisty_flag = "plugin_api_next")]
                     assistants: Some(true),
                 },
             },
@@ -132,11 +123,9 @@ impl Described for PermissionsCheck {
                 args: json!({ "method": "tasks.list" }),
                 value: Lacking {
                     lacks: None,
-                    #[cfg(tisty_flag = "plugin_api_next")]
                     assistants: None,
                 },
             },
-            #[cfg(tisty_flag = "plugin_api_next")]
             Example {
                 name: "The diary, not asked for yet",
                 args: json!({ "method": "docs.update", "reach": { "kind": "diary" } }),
@@ -179,7 +168,6 @@ impl Described for PermissionsAsk {
             args: json!({ "method": "tasks.create" }),
             value: Lacking {
                 lacks: None,
-                #[cfg(tisty_flag = "plugin_api_next")]
                 assistants: None,
             },
         }]

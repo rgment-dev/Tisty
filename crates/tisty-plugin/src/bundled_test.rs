@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::*;
-use crate::api::{NEXT, SERVED};
+use crate::api::SERVED;
 use crate::record::Standing;
 
 fn contents(version: &str, code: &str) -> BTreeMap<String, Vec<u8>> {
@@ -84,39 +84,16 @@ fn every_optional_is_approved_the_first_time() {
     );
 }
 
-/// Not given: the version waits for the answer, or in the next minor goes on with it off and says that nobody asked.
+/// Not given: the version goes on with it off and says that nobody asked.
 fn is_left_to_the_person(settled: &Settled, id: &str) -> bool {
     let unasked = |record: &Installed| {
         let mut all = record.declared.iter();
         all.any(|one| one.id == id && record.is_unasked(one))
     };
     match settled {
-        Settled::Paused(paused) => !NEXT && paused.asks.iter().any(|one| one.id == id),
-        Settled::Updated(record) => NEXT && unasked(record),
+        Settled::Updated(record) => unasked(record),
         _ => false,
     }
-}
-
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-#[test]
-fn a_new_optional_pauses_the_update_until_the_person_answers() {
-    let was = installed("1.0.0", "a");
-    let mut all = contents("1.1.0", "b");
-    let manifest = String::from_utf8(all["manifest.json"].clone()).unwrap();
-    let wider = manifest.replace(
-        r#"{"id":"docs.locked""#,
-        r#"{"id":"agents.hooks","why":"It needs it.","required":false},{"id":"docs.locked""#,
-    );
-    assert_ne!(manifest, wider);
-    all.insert("manifest.json".to_owned(), wider.into_bytes());
-
-    let Settled::Paused(paused) = settled(&Package::from_contents(all).unwrap(), Some(&was), false)
-    else {
-        panic!("not paused");
-    };
-    assert_eq!(paused.asks.len(), 1);
-    assert_eq!(paused.asks[0].id, "agents.hooks");
-    assert_eq!(granted(&paused.record), vec!["links.read", "docs.locked"]);
 }
 
 #[test]
@@ -526,7 +503,6 @@ fn even_the_first_time_a_copy_tisty_was_not_built_with_is_refused() {
     );
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn asking(version: &str, api: &str, asked: &[&str]) -> Package {
     let mut all = contents(version, "a");
     let mut manifest: serde_json::Value = serde_json::from_slice(&all["manifest.json"]).unwrap();
@@ -540,7 +516,6 @@ fn asking(version: &str, api: &str, asked: &[&str]) -> Package {
     Package::from_contents(all).unwrap()
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn updated(package: &Package, was: &Installed) -> Installed {
     match settled(package, Some(was), false) {
         Settled::Updated(record) => record,
@@ -548,7 +523,6 @@ fn updated(package: &Package, was: &Installed) -> Installed {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_copy_that_comes_back_after_an_older_tisty_finds_what_was_answered_to_it() {
     let old = asking("1.0.0", "1.0.0", &["docs.read"]);
@@ -578,7 +552,6 @@ fn a_copy_that_comes_back_after_an_older_tisty_finds_what_was_answered_to_it() {
     );
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn what_was_taken_away_in_an_older_tisty_is_not_given_again_under_its_new_name() {
     let old = asking("1.0.0", "1.0.0", &["agents.read"]);
@@ -597,13 +570,11 @@ fn what_was_taken_away_in_an_older_tisty_is_not_given_again_under_its_new_name()
     assert!(granted(&updated(&next, &off)).is_empty());
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn unasked(record: &Installed) -> Vec<&str> {
     let all = record.declared.iter().filter(|one| record.is_unasked(one));
     all.map(|one| one.id.as_str()).collect()
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_new_optional_comes_off_and_unasked_and_stops_nothing() {
     let was = installed("1.0.0", "a");
@@ -630,7 +601,6 @@ fn a_new_optional_comes_off_and_unasked_and_stops_nothing() {
     assert!(unasked(&last).is_empty(), "taken back is a no");
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_no_of_the_person_stays_a_no_beside_what_is_new() {
     let mut was = installed("1.0.0", "a");
@@ -643,7 +613,6 @@ fn a_no_of_the_person_stays_a_no_beside_what_is_new() {
     assert_eq!(unasked(&now), ["processes.run"]);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_new_optional_beside_one_it_needs_waits_with_it() {
     let was = installed("1.0.0", "a");
@@ -656,7 +625,6 @@ fn a_new_optional_beside_one_it_needs_waits_with_it() {
     assert_eq!(asks, ["docs.read", "agents.hooks"]);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn the_first_time_a_new_optional_alone_comes_given() {
     let next = asking("1.1.0", "1.0.0", &["docs.locked", "processes.run"]);
@@ -668,7 +636,6 @@ fn the_first_time_a_new_optional_alone_comes_given() {
     assert!(unasked(&record).is_empty());
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn what_tisty_brings_comes_with_all_it_asks_for_given_the_delicate_too() {
     let _early = crate::family::testing::early();
@@ -692,7 +659,6 @@ fn what_tisty_brings_comes_with_all_it_asks_for_given_the_delicate_too() {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn what_the_person_takes_from_it_never_comes_back_with_an_update() {
     let _early = crate::family::testing::early();
@@ -718,7 +684,6 @@ fn what_the_person_takes_from_it_never_comes_back_with_an_update() {
     );
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn one_of_tisty_s_own_put_back_by_the_person_is_given_only_what_they_marked() {
     let _early = crate::family::testing::early();

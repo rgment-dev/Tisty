@@ -19,7 +19,6 @@ pub struct DocDrawn {
         )
     )]
     pub next: Option<String>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(

@@ -210,14 +210,6 @@ fn a_folder_page_or_look_that_is_not_right_is_refused() {
     }
 }
 
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-#[test]
-fn a_tree_of_the_folders_the_person_gives_is_not_of_this_version() {
-    let got = with(|one| one["root"] = json!("chosen"));
-    assert_eq!(why(got), "its root is not a folder of Tisty's own");
-}
-
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_tree_may_be_of_the_folders_the_person_gives_beside_the_one_of_the_agents() {
     let mut other = tree();
@@ -233,7 +225,6 @@ fn a_tree_may_be_of_the_folders_the_person_gives_beside_the_one_of_the_agents() 
     assert_eq!(why(got), "its folder already has a tree");
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_folder_of_the_persons_keeps_its_look_and_its_menu() {
     for (field, value) in [

@@ -359,21 +359,16 @@ fn page_kind() -> Value {
     json!({ "description": "Which page of the plugin this is.", "oneOf": words })
 }
 
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const NEAR: &str = "The task or the document the person had open, named as links.getCard takes it. Only in a view, and only when the plugin may read it.";
-#[cfg(tisty_flag = "plugin_api_next")]
 const NEAR: &str = "The task or the document the person had open, named as links.getCard takes it. Only in a view, and only when the plugin may read it. One opened beside it hears of the next one with view.changed.";
 
 fn hello() -> Value {
     let mut said = first_hello();
-    if api::NEXT {
-        said["properties"]["beside"] = json!({
-            "description": "That the view stands beside what the person has open, under a bar of Tisty's own with its title and the button that closes it. Only there.",
-            "type": "boolean",
-            "const": true,
-            "x-tisty-since": "1.1",
-        });
-    }
+    said["properties"]["beside"] = json!({
+        "description": "That the view stands beside what the person has open, under a bar of Tisty's own with its title and the button that closes it. Only there.",
+        "type": "boolean",
+        "const": true,
+        "x-tisty-since": "1.1",
+    });
     said
 }
 
@@ -566,7 +561,6 @@ impl Made {
         if door.is_some_and(|one| !one.ready) {
             method["x-tisty-not-yet"] = json!(true);
         }
-        #[cfg(tisty_flag = "plugin_api_next")]
         if crate::watching::may_be_watched(name) {
             method["x-tisty-watch"] = json!(true);
         }
@@ -610,10 +604,8 @@ impl Made {
             .iter()
             .map(|one| (one.word().to_owned(), json!(one.when())))
             .collect::<Map<_, _>>();
-        if api::NEXT {
-            let busy = format!("{} {READS_WAIT}", Refused::Busy.when());
-            any_call.insert(Refused::Busy.word().to_owned(), json!(busy));
-        }
+        let busy = format!("{} {READS_WAIT}", Refused::Busy.when());
+        any_call.insert(Refused::Busy.word().to_owned(), json!(busy));
         schemas.insert(REFUSAL.to_owned(), refusal());
         schemas.insert("PageKind".to_owned(), page_kind());
         schemas.insert("Hello".to_owned(), hello());
@@ -787,12 +779,10 @@ fn made(going: &'static [Going]) -> Result<Value, String> {
     made.method::<UiOpen>()?;
     made.method::<UiSave>()?;
     made.method::<UiSetItems>()?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     next(&mut made)?;
     made.whole()
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn next(made: &mut Made) -> Result<(), String> {
     super::activity::told::all(made)?;
     super::clock::told::all(made)?;
