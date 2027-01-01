@@ -18,6 +18,7 @@ use super::clashes::{
 };
 use super::here;
 use super::list::Looked;
+use super::naming::ShownScript;
 use super::unborn::Becomes;
 use crate::plugin_next::reviews::deciding::{Looked as Compared, lines_seen, looked as compared};
 use crate::{Answer, Refusal, Session};
@@ -61,6 +62,8 @@ pub struct YesShown {
     files: Vec<Named>,
     whys: Vec<&'static str>,
     runs: Vec<Run>,
+    /// Those that what goes out calls.
+    scripts: Vec<ShownScript>,
     /// Which of the lines compared a program would run.
     marks: Vec<usize>,
     /// The print of all they see, which the yes hands back.
@@ -315,6 +318,7 @@ impl Table<'_> {
             whys: group.whys.clone(),
             marks: marks_of(&looked, &waits.will, &waits.runs),
             runs,
+            scripts: self.scripts(*first),
             print: group.print(),
             veiled: looked.veiled() || covered,
             looked,

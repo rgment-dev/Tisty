@@ -33,6 +33,7 @@ export const shownYes = (more: Partial<YesShown> = {}): YesShown => ({
   files: [{ place: "Rules", file: "all/style.md" }],
   whys: ["first"],
   runs: [],
+  scripts: [],
   marks: [],
   print: "print-of-it-all",
   looked: {

@@ -4,6 +4,7 @@ use tisty_core::api::syncing::mirror::Asking;
 use tisty_core::plugin_data::{MOST_A_DAY, day_of};
 
 use super::super::here::tests::{EVERY, RUNS, Room, approves, holding, holding_as, holding_in};
+use super::super::naming::Yes;
 use super::*;
 
 /// Shows a computer to who looks at it.
@@ -1138,7 +1139,15 @@ fn a_piece_that_names_a_script_takes_the_permission_to_run_and_waits_until_it_is
     let paths = desk.room.now().1;
     let record = holding_as(RUNS, &every);
     let name = approves(&paths, "other-example");
-    desk.shows(&record, named(name));
+    let told = |desk: &Desk| {
+        let shown = desk.shows(&record, named(name));
+        let scripts = &shown.mirrors[0].places[0].to[0].scripts;
+        scripts
+            .iter()
+            .map(|one| (one.name.clone(), one.yes))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(told(&desk), [(name.to_owned(), Yes::Missing)]);
     desk.agrees(&record).unwrap();
     assert!(desk.stands(&record), "set, though nothing goes yet");
     desk.room.book = desk.book();

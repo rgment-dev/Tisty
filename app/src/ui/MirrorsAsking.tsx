@@ -7,6 +7,7 @@ import Modal from "./Modal";
 import { MIRROR_WAYS, mirrorLimits, namesEach, ownSaid, partSaid, titled } from "./mirrorWords";
 import PathSaid from "./PathSaid";
 import { placeEndingsSaid } from "./placeWords";
+import ScriptsNamed from "./ScriptsNamed";
 import { plainToSee } from "./unseen";
 
 const DOES = {
@@ -82,7 +83,7 @@ function Place({ one, mirror }: { one: MirrorPlace; mirror: MirrorShown }) {
             : perCount("pluginMirrorFresh", mirror.docs)}
         </span>
       )}
-      {one.to.map(({ path, head, part }) => (
+      {one.to.map(({ path, head, part, scripts }) => (
         <Fragment key={`${path} ${part?.kind} ${part?.at}`}>
           {mirror.lands && path && (
             <span className="block text-[11.5px] text-soft">
@@ -96,6 +97,11 @@ function Place({ one, mirror }: { one: MirrorPlace; mirror: MirrorShown }) {
             </span>
           )}
           {part && <span className="block text-[11.5px] text-ink">{partSaid(part)}</span>}
+          {scripts.length > 0 && (
+            <span className="block text-[11.5px]">
+              <ScriptsNamed scripts={scripts} />
+            </span>
+          )}
           {head && <Head said={head} />}
         </Fragment>
       ))}

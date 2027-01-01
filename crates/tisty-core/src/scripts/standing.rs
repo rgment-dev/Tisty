@@ -87,20 +87,31 @@ fn state(home: &Path, approval: &Approval) -> State {
 }
 
 /// What other programs name one of its lines by, while the yes to it holds as it was given. One the person stopped, alone
-/// or with its plugin, or whose thing is in the trash, still has it: calling it runs nothing meanwhile.
-pub fn approved_key(home: &Path, owner: &str, name: &str, line: Option<&str>) -> Option<String> {
-    let Kept::Here(mut one) = kept(home, owner, name) else {
-        return None;
+/// or with its plugin, or whose thing is in the trash, still has it: calling it runs nothing meanwhile. Otherwise, why it
+/// would not run, or nothing when that line has no yes.
+pub fn approved_key(
+    home: &Path,
+    owner: &str,
+    name: &str,
+    line: Option<&str>,
+) -> Result<String, Option<State>> {
+    let mut one = match kept(home, owner, name) {
+        Kept::Here(one) => one,
+        Kept::Unread => return Err(Some(State::Unread)),
+        Kept::Absent => return Err(None),
     };
     one.away = false;
     one.rest
         .take_if(|rest| matches!(rest, Rest::Paused | Rest::Off));
-    let said = one.line(line)?.name;
+    let said = one.line(line).ok_or(None)?.name;
     let key = match line {
         Some(_) => format!("{}:{said}", one.key()),
         None => one.key(),
     };
-    (state(home, &one) == State::Runs).then_some(key)
+    match state(home, &one) {
+        State::Runs => Ok(key),
+        state => Err(Some(state)),
+    }
 }
 
 /// Every yes of this owner, by name.

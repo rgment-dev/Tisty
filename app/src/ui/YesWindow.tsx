@@ -4,6 +4,7 @@ import { fill, t, type Word } from "../locales";
 import { Trouble } from "./AskingParts";
 import Modal from "./Modal";
 import { mild, strong } from "./Rows";
+import ScriptsNamed from "./ScriptsNamed";
 import { plainToSee } from "./unseen";
 import WholeSeen, { SeenSoFar, useWhole } from "./WholeSeen";
 
@@ -132,6 +133,11 @@ export default function YesWindow(props: Props) {
             </p>
           ))}
         {!shown.yes.may && shown.yes.why && <p className="mt-2 text-hue-amber">{shown.yes.why}</p>}
+        {shown.scripts.length > 0 && (
+          <p className="mt-2">
+            <ScriptsNamed scripts={shown.scripts} />
+          </p>
+        )}
         {shown.runs.length > 0 && <Runs runs={shown.runs} />}
         {shown.same && <p className="mt-3 text-soft">{t("yesSame")}</p>}
         <WholeSeen

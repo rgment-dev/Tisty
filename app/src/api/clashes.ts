@@ -10,6 +10,15 @@ interface Kept {
   readonly why: string | null;
 }
 
+/** A script that a file would call, and whether the person's yes to it holds on this computer. */
+export interface ScriptNamed {
+  readonly name: string;
+  /** Which of its lines, for one that has several. */
+  readonly line: string | null;
+  /** None was given here, it takes another one, or it cannot run now though nothing is to be asked again. */
+  readonly yes: "holds" | "missing" | "lapsed" | "stopped";
+}
+
 /** A document and its file, when neither goes over the other. */
 export interface ClashShown {
   readonly review: string;
@@ -56,6 +65,8 @@ export interface YesShown {
   readonly files: readonly { readonly place: string; readonly file: string }[];
   readonly whys: readonly ("others" | "elsewhere" | "first" | "runs" | "file" | "alike" | "asks")[];
   readonly runs: readonly YesRun[];
+  /** Those that what goes out calls. */
+  readonly scripts: readonly ScriptNamed[];
   /** Which of the lines compared a program would run. */
   readonly marks: readonly number[];
   /** The print of all that is shown, which the yes hands back. */

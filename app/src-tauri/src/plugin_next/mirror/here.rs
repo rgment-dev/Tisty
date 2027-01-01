@@ -27,7 +27,6 @@ use crate::wiring::{self, places::Os};
 
 const OBEYED: &str = "mirror.obeyed";
 pub const RUNNABLE: &str = "mirror.runnable";
-const KEEP: &str = "processes.keep";
 
 /// A folder the person gave a plugin, as it stands now.
 struct Lent {
@@ -300,9 +299,8 @@ impl<'a> Ground<'a> {
 
         self.may_call(by, place)?;
         let (record, lent) = (self.record(by).ok_or(Why::Off)?, self.lent(by, place)?);
-        let home = self.paths.plugins();
-        let key = scripts::approved_key(&home, &record.id, &one.script, one.line.as_deref());
-        let key = key.filter(|_| holds(record, KEEP)).ok_or(Why::Unapproved)?;
+        let key =
+            super::naming::key(&self.paths.plugins(), record, one).map_err(|_| Why::Unapproved)?;
         let there = wiring::hooks_place(lent.distro.as_deref()).map_err(|_| Why::Failed)?;
         if !there.open {
             return Err(Why::Failed);

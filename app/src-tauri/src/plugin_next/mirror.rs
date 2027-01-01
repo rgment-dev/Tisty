@@ -33,6 +33,7 @@ pub mod keys;
 pub mod leaving;
 pub mod leeway;
 pub(crate) mod list;
+mod naming;
 pub mod pausing;
 pub mod placing;
 pub mod removing;
