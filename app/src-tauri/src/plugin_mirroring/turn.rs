@@ -469,7 +469,7 @@ fn heard<'a>(
 }
 
 // Never waited for: whoever has it does all there is to do, and this one looks again later.
-fn turn(home: &Path) -> Result<File, TryLockError> {
+pub(super) fn turn(home: &Path) -> Result<File, TryLockError> {
     std::fs::create_dir_all(home).map_err(TryLockError::Error)?;
     let one = File::options()
         .create(true)

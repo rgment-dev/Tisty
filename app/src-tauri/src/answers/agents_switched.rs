@@ -72,13 +72,7 @@ pub(crate) fn told(app: &tauri::AppHandle) {
 
 fn stopped_by(homes: &Homes, assistant: Option<&str>) -> Vec<Pause> {
     let rooms = places::rooms(homes);
-    let rooms: Vec<Room<'_>> = (rooms.iter())
-        .map(|(place, root, assistant)| Room {
-            place,
-            root,
-            assistant,
-        })
-        .collect();
+    let rooms: Vec<Room<'_>> = rooms.iter().map(places::as_room).collect();
     let all = agents::switch(&rooms, &places::whose(), assistant);
     all.into_iter().collect()
 }

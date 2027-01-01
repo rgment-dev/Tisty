@@ -53,6 +53,9 @@ const DOCS: &str = "docs.read";
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
     let session = asked.app.state::<Mutex<Session>>();
+    if crate::plugin_mirroring::goes_over_first(asked.app, asked.record) {
+        return Err(Refused::Busy.into());
+    }
     match asked.door.name {
         // What the person is shown: the window asks them with it, and the plugin is told only what came of it.
         "mirror.set" => {

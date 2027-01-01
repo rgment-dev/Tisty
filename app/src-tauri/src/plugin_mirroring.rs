@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::AtomicU8;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::{Duration, Instant};
@@ -26,11 +27,13 @@ use crate::plugin_next::mirror::shape;
 use crate::plugin_next::noticed::awake;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::placed::standing::on_this_computer;
-use crate::session::Aside;
+use crate::session::Reads;
 use crate::surviving::survived;
+use crate::wiring::agents::{Homes, whose};
 use crate::{Session, held};
 
 mod bringing;
+mod crossing;
 mod telling;
 mod turn;
 
@@ -39,6 +42,7 @@ pub use telling::Heard;
 pub use bringing::{takes_in, takes_new, ties};
 
 use crate::to_window::{ToWindow, wrote_beyond, wrote_in};
+use crossing::{Crossed, Crossing};
 use telling::{Alone, Telling};
 use turn::{Ground, Ran, Stuck, Told, Waits};
 
@@ -59,6 +63,8 @@ pub struct Mirroring {
     asked: Mutex<Vec<Sender<Vec<Stood>>>>,
     /// When each plugin last asked for one.
     ran: Mutex<BTreeMap<String, Instant>>,
+    /// How many times in a row Agents could not go over to its mirrors.
+    tries: AtomicU8,
 }
 
 /// Between two rounds a plugin asks for. By itself one goes soon after anything changes.
@@ -139,6 +145,20 @@ impl Stands {
 
 fn lock<T>(one: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     one.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Whether what that plugin asks of its mirrors has to wait until they take over from the old round.
+pub fn goes_over_first(app: &tauri::AppHandle, record: &Installed) -> bool {
+    let one = app.try_state::<Mirroring>();
+    let Some((one, machine)) = one.zip(tisty_core::machine::here()) else {
+        return false;
+    };
+    // With no home to write in, the old round never goes, and there is none to wait for.
+    if Homes::here().is_none() {
+        return false;
+    }
+    let paths = held(&app.state::<Mutex<Session>>()).paths.clone();
+    crossing::busy(&one.tries, (paths.data(), &machine), record)
 }
 
 /// Said by whoever changes something. It costs nothing where no mirror is kept.
@@ -376,6 +396,7 @@ pub fn begin(app: &tauri::AppHandle) {
         stands: Mutex::new(None),
         asked: Mutex::default(),
         ran: Mutex::default(),
+        tries: AtomicU8::new(0),
     };
     if !app.manage(mirroring) {
         return;
@@ -393,6 +414,7 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
     let around = Around {
         session: &session,
         pace: &PACE,
+        crosses: &|| crossing(app, &session, |one| one.goes()).unwrap_or_default(),
         round: &|| rounded(app, &session, &forms),
         stands: &|now| stands(app, now),
         noted: &|| noted(app),
@@ -420,6 +442,8 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
 struct Around<'a> {
     session: &'a Mutex<Session>,
     pace: &'a Pace,
+    /// Takes over what the old round of Agents still writes, before anything is looked at.
+    crosses: &'a dyn Fn() -> Crossed,
     round: &'a dyn Fn() -> Ran,
     stands: &'a dyn Fn(Option<Stands>),
     noted: &'a dyn Fn(),
@@ -447,6 +471,7 @@ struct Going {
     follows: bool,
     /// When the person can be told of what waits to be told.
     tells: Option<Instant>,
+    crossed: Crossed,
 }
 
 impl Going {
@@ -459,6 +484,7 @@ impl Going {
             asking: Vec::new(),
             follows: false,
             tells: None,
+            crossed: Crossed::default(),
         }
     }
 
@@ -483,6 +509,14 @@ impl Going {
         }
     }
 
+    /// Those that stand still, with Agents once it could not take over for too long.
+    fn still(&self, mut unready: BTreeSet<String>) -> Option<Stands> {
+        if self.crossed == Crossed::Stuck {
+            unready.insert(whose().plugin);
+        }
+        (!unready.is_empty()).then_some(Stands::Unready(unready))
+    }
+
     fn told(&mut self, around: &Around<'_>, did: Option<Alone>) {
         self.tells = (around.alone)(did).map(|wait| Instant::now() + wait);
     }
@@ -497,6 +531,9 @@ impl Going {
         };
         // A store nobody can read now is no reason to stop: the round goes by what was read last.
         let _ = crate::session::caught_up(around.session);
+        if self.due.goes_whole() {
+            self.crossed = (around.crosses)();
+        }
         let (state, home) = {
             let now = held(around.session);
             (now.state.clone(), now.paths.mirrors())
@@ -509,13 +546,16 @@ impl Going {
                 if let Some(here) = tisty_core::machine::here() {
                     mended(&home, &here);
                 }
-                (around.stands)(None);
+                (around.stands)(self.still(BTreeSet::new()));
                 self.told(around, Some(Alone::new()));
                 self.ears.listen(Folders::new(), Folders::new(), says);
             }
             tell(&[]);
             self.last = now;
             self.rests(around);
+            if self.crossed == Crossed::Again {
+                self.due.put_off(Instant::now(), around.pace);
+            }
             return;
         }
         let mut again = false;
@@ -532,8 +572,7 @@ impl Going {
                 return;
             }
             Some(Ran::Done(told)) => {
-                let still = (!told.unready.is_empty()).then(|| told.unready.clone());
-                (around.stands)(still.map(Stands::Unready));
+                (around.stands)(self.still(told.unready.clone()));
                 logged(&told);
                 again = told.again;
                 // Put off only once: a file somebody writes in without rest would keep them waiting for good.
@@ -559,7 +598,7 @@ impl Going {
             Some(Ran::Stuck(why)) => (around.stands)(Some(why.into())),
             Some(Ran::Nothing) => {
                 tell(&[]);
-                (around.stands)(None);
+                (around.stands)(self.still(BTreeSet::new()));
                 self.told(around, Some(Alone::new()));
             }
             None => {}
@@ -575,7 +614,7 @@ impl Going {
             };
             self.asking = asked;
             self.due.woken(wake, Instant::now(), around.pace);
-        } else if soon {
+        } else if soon || self.crossed == Crossed::Again {
             self.due.put_off(Instant::now(), around.pace);
         }
     }
@@ -616,14 +655,22 @@ fn logged(told: &Told) {
     witness::note(channel::CLOUD, "the mirrors went round", &facts);
 }
 
-/// Gives back the mirrors it could not put in order: they stand still until it can, and no other does.
-type Before = fn(&Aside, &Path) -> BTreeSet<String>;
-
-/// Asked before every round, with no other going on. Each notes for itself what it already did.
-const BEFORE: &[Before] = &[];
-
-fn unready(seen: &Aside, home: &Path) -> BTreeSet<String> {
-    BEFORE.iter().flat_map(|one| one(seen, home)).collect()
+fn crossing<T>(
+    app: &tauri::AppHandle,
+    session: &Mutex<Session>,
+    how: impl FnOnce(&Crossing<'_>) -> T,
+) -> Option<T> {
+    Some(how(&Crossing {
+        session,
+        machine: &tisty_core::machine::here()?,
+        homes: &Homes::here()?,
+        on: &|look| {
+            on_this_computer(|on| look(on));
+        },
+        standing: &|whose| standing(app, session, whose),
+        called: crate::plugins::asking::placed::called(app),
+        tries: &app.try_state::<Mirroring>()?.tries,
+    }))
 }
 
 fn rounded(app: &tauri::AppHandle, session: &Mutex<Session>, forms: &RefCell<Forms>) -> Ran {
@@ -637,11 +684,17 @@ fn rounded(app: &tauri::AppHandle, session: &Mutex<Session>, forms: &RefCell<For
             on_this_computer(|on| look(on));
         },
         standing: &|whose| standing(app, session, whose),
-        before: &unready,
+        before: &|seen, home| {
+            crossing(app, session, |one| one.before(seen, home))
+                .unwrap_or_else(|| crossing::every(seen.state()))
+        },
         wrote: &|stirred| wrote_in(app, stirred),
         forms,
         ask: &|one, piece| shape::ask(app, one.record, piece),
     });
+    if matches!(&ran, Ran::Done(_)) {
+        crossing(app, session, |one| one.after());
+    }
     if matches!(&ran, Ran::Done(told) if told.born) {
         wrote_beyond(app);
     }

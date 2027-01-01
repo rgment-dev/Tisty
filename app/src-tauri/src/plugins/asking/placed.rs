@@ -289,7 +289,7 @@ fn still_there(here: &Here<'_>, old: &Placed) -> bool {
 }
 
 /// The names in the person's language.
-fn called(app: &tauri::AppHandle) -> Called<'static> {
+pub fn called(app: &tauri::AppHandle) -> Called<'static> {
     let session = app.state::<Mutex<Session>>();
     let lang = crate::native::lang(held(&session).locale.as_deref());
     let said = |key| tisty_core::i18n::t(lang, key);
