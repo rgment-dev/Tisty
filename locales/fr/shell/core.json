@@ -182,6 +182,7 @@
     "emptied": "Le dossier est là, mais il n'a plus aucun de ses fichiers. Tisty ne les recrée pas.",
     "away": "Le fichier est dans le cloud et n'est pas téléchargé ici.",
     "unplaced": "Il te reste à choisir son dossier sur cet ordinateur.",
+    "notHere": "Il ne va pas sur cet ordinateur, comme tu l'as dit.",
     "moved": "Son dossier mène maintenant ailleurs. Choisis-le à nouveau.",
     "shut": "Le système ne laisse pas Tisty entrer dans ce dossier.",
     "secret": "Il contient un mot de passe ou une clé, donc Tisty le laisse tel quel.",

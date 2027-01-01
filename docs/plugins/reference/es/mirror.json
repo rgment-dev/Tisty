@@ -351,7 +351,7 @@
       "is": "Cómo está algo en un espejo.",
       "values": {
         "in-step": "Los dos lados dicen lo mismo.",
-        "paused": "Lo pausó la persona o el plugin, o la persona lo archivó.",
+        "paused": "Lo pausó la persona o el plugin, o la persona lo archivó o dijo que no va en este equipo.",
         "to-write": "Tisty todavía tiene que ponerlo al día.",
         "unknown": "El plugin no puede saber cómo está: le falta `docs.read`, o le faltan a la vez `mirror.in` y `files.read` para ese archivo. Se le dice esto haya lo que haya, también cuando Tisty espera a la persona.",
         "waiting": "Espera el sí de la persona.",

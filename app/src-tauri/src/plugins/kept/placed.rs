@@ -94,6 +94,26 @@ pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
     }
 }
 
+/// The person chooses these places on this computer, so a no they said to any of them is no more.
+pub fn chosen_here<'a>(
+    private: &Path,
+    id: &str,
+    places: impl Iterator<Item = &'a str>,
+) -> std::io::Result<()> {
+    let Some(here) = tisty_core::machine::here() else {
+        return Ok(());
+    };
+    Book::take_back(&private.join(MIRRORS), &here, |book| {
+        for place in places {
+            for loose in [false, true] {
+                let plugin = id.to_owned();
+                book.take_in(&Whose { plugin, loose }, place);
+            }
+        }
+    })
+    .map_err(|why| std::io::Error::other(format!("{why:?}")))
+}
+
 /// Takes back the yes to the mirrors of a plugin, or to one place of theirs. By its id alone, whoever vouches for it.
 fn ungranted(private: &Path, id: &str, place: Option<&str>) -> std::io::Result<()> {
     // With no name for this computer no yes was ever kept on it.

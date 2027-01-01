@@ -67,7 +67,13 @@ const one: KeptMirror = {
     comes: false,
     new: false,
     docs: 1,
-    places: [{ place: "notes", chosen: { title: "Notes", at: "D:\\work\\out", endings: [] } }],
+    places: [
+      {
+        place: "notes",
+        chosen: { title: "Notes", at: "D:\\work\\out", endings: [] },
+        notHere: false,
+      },
+    ],
   },
   said: "Both sides say the same.",
   waits: false,
@@ -89,7 +95,7 @@ const words = () => document.body.textContent ?? "";
 
 const opened = async () => {
   const kept = { row: { name: "Acme", provenance: "loose" } } as unknown as Kept;
-  const acts = { working: false, onPause: () => {}, onRemoved: removed };
+  const acts = { working: false, onPause: () => {}, onPlaced: () => {}, onRemoved: removed };
   render(<PluginMirrorsKept id="acme" kept={kept} {...acts} />);
   await act(async () => {});
   await press("Quitar: Notes");

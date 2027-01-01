@@ -74,10 +74,13 @@ pub struct KeptWhat {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct KeptPlace {
     pub place: String,
     /// Nothing until the person chooses it on this computer.
     pub chosen: Option<Chosen>,
+    /// The person said that it does not go on this computer.
+    pub not_here: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -140,10 +143,13 @@ pub(super) fn kept(
             Some(unborn::called(ground, record, place.as_deref()?, at))
         };
         let parts = parts(looked, union, (pauses, &title));
+        let places = union.map(|union| places(union, given, &|place| book.left_out(&name, place)));
+        let nowhere = (places.as_ref()).is_some_and(|all| all.iter().all(|one| one.not_here));
         let stood = match (union, paused.as_slice()) {
             (None, _) => Stood::whole(Act::Wait(Why::Unread)),
             (_, [By::Person, ..]) => Stood::word("paused"),
             (_, [By::Plugin, ..]) => Stood::word("pausedByIt"),
+            _ if nowhere => Stood::whole(Act::Wait(Why::NotHere)),
             _ => files.stood(&name),
         };
         let asked = match paused.is_empty() {
@@ -166,7 +172,7 @@ pub(super) fn kept(
                 comes: union.only_comes(),
                 new: union.bears(),
                 docs: looks(&laid, &name, union).then(|| laid.docs_of(&name, union, state)),
-                places: places(union, given),
+                places: places.unwrap_or_default(),
             }),
             said,
             waits: stood.waits,
@@ -197,11 +203,12 @@ fn looks(laid: &Laid, name: &str, union: &Union) -> bool {
     !shut.contains(&None) && to.any(|one| !shut.contains(&Some(one.place.as_str())))
 }
 
-fn places(union: &Union, given: &Places) -> Vec<KeptPlace> {
+fn places(union: &Union, given: &Places, out: &dyn Fn(&str) -> bool) -> Vec<KeptPlace> {
     let all: BTreeSet<&str> = union.to.iter().map(|one| one.place.as_str()).collect();
     all.into_iter()
         .map(|place| KeptPlace {
             place: place.to_owned(),
+            not_here: given.get(place).is_none() && out(place),
             chosen: given.get(place).map(|one| Chosen {
                 title: one.title.clone(),
                 at: shown(&one.at),

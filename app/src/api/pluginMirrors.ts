@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { FilePart, MirrorsSet, MirrorWay, Settled } from "../plugins/kept/types";
+import type { PlacesShown } from "./pluginPlaces";
 
 /** Why folders that a plugin keeps up to date stand still on this computer: all of them, or those of some plugins. */
 export type MirrorsStuck =
@@ -125,6 +126,8 @@ export interface MirrorKeeps {
     readonly place: string;
     /** Nothing until the person chooses it on this computer. */
     readonly chosen: (MirrorGone & { readonly endings: readonly string[] }) | null;
+    /** The person said that it does not go on this computer. */
+    readonly notHere: boolean;
   }[];
 }
 
@@ -202,6 +205,17 @@ export const pluginMirrorPause = (
   what: MirrorPart,
   paused: boolean,
 ): Promise<boolean> => invoke("plugin_mirror_pause", { id, what, paused });
+
+/** Asks for the folder of one place of a mirror, by the same sheet its plugin would open. */
+export const pluginMirrorPlace = (
+  id: string,
+  mirror: string,
+  place: string,
+): Promise<PlacesShown> => invoke("plugin_mirror_place", { id, mirror, place });
+
+/** The person says that a place of a mirror does not go on this computer. */
+export const pluginMirrorNotHere = (id: string, mirror: string, place: string): Promise<void> =>
+  invoke("plugin_mirror_not_here", { id, mirror, place });
 
 export interface MirrorUndoneFile {
   readonly title: string | null;

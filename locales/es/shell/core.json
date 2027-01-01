@@ -182,6 +182,7 @@
     "emptied": "La carpeta está, pero ya no tiene ninguno de sus archivos. Tisty no los vuelve a crear.",
     "away": "El archivo está en la nube y no está descargado aquí.",
     "unplaced": "Falta que elijas su carpeta en este equipo.",
+    "notHere": "No va en este equipo, como dijiste.",
     "moved": "Su carpeta ahora lleva a otro sitio. Elígela otra vez.",
     "shut": "El sistema no deja que Tisty entre en esa carpeta.",
     "secret": "Contiene una contraseña o una clave, así que Tisty lo deja como está.",

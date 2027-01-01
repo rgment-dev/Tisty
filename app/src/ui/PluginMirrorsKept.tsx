@@ -15,6 +15,7 @@ import { Opened } from "./ClashNotice";
 import { MIRROR_WAYS, mirrorLimits, namesEach, ownSaid, titled } from "./mirrorWords";
 import PlaceSaid from "./PlaceSaid";
 import PluginMirrorAsks from "./PluginMirrorAsks";
+import PluginMirrorPlace from "./PluginMirrorPlace";
 import { useMirrorRemoving } from "./PluginMirrorRemoving";
 import PluginMirrorsStuck from "./PluginMirrorsStuck";
 import { placeEndingsSaid } from "./placeWords";
@@ -51,8 +52,9 @@ function Which({ what: { of, comes, docs, new: takesNew } }: { what: MirrorKeeps
 }
 
 const placeName = (what: MirrorKeeps, place: string): string => {
-  const title = what.places.find((one) => one.place === place)?.chosen?.title;
-  return title ? plainToSee(title) : t("pluginMirrorsUnchosen");
+  const one = what.places.find((one) => one.place === place);
+  if (one?.chosen) return plainToSee(one.chosen.title);
+  return t(one?.notHere ? "pluginMirrorsNotHere" : "pluginMirrorsUnchosen");
 };
 
 const partName = (what: MirrorKeeps, { doc, place }: KeptPart): string =>
@@ -182,16 +184,18 @@ function Stands({ one, names }: Readonly<{ one: KeptMirror; names: string }>) {
 interface Acts {
   readonly working: boolean;
   readonly onPause: (what: MirrorPart, paused: boolean) => void;
+  /** The person said where one goes on this computer, or that it does not. */
+  readonly onPlaced: () => void;
 }
 
 interface Row extends Acts {
   readonly id: string;
-  readonly plugin: string;
+  readonly from: Kept["row"];
   readonly one: KeptMirror;
   readonly onRemove: (mirror: string) => void;
 }
 
-function Mirror({ id, plugin, one, working, onPause, onRemove }: Row) {
+function Mirror({ id, from, one, working, onPause, onPlaced, onRemove }: Row) {
   const { mirror, what, letGo, parts, leeway } = one;
   const paused = one.paused.length > 0;
   if (!what)
@@ -206,12 +210,20 @@ function Mirror({ id, plugin, one, working, onPause, onRemove }: Row) {
     <li className="border-b border-hair py-2 text-[11.5px]">
       <div className="flex items-start gap-3">
         <span className="min-w-0 flex-1">
-          {what.places.map(({ place, chosen }) => (
+          {what.places.map(({ place, chosen, notHere }) => (
             <span key={place} className="block text-ink">
               {chosen ? (
                 <PlaceSaid title={chosen.title} at={chosen.at} />
               ) : (
-                t("pluginMirrorsUnchosen")
+                <PluginMirrorPlace
+                  id={id}
+                  from={from}
+                  mirror={mirror}
+                  place={place}
+                  notHere={notHere}
+                  working={working}
+                  onAnswered={onPlaced}
+                />
               )}
               {chosen && chosen.endings.length > 0 && (
                 <span className="block text-soft">{placeEndingsSaid(chosen.endings)}</span>
@@ -247,7 +259,13 @@ function Mirror({ id, plugin, one, working, onPause, onRemove }: Row) {
         </span>
       </div>
       {leeway && (
-        <PluginMirrorAsks id={id} plugin={plugin} mirror={mirror} names={names} leeway={leeway} />
+        <PluginMirrorAsks
+          id={id}
+          plugin={from.name}
+          mirror={mirror}
+          names={names}
+          leeway={leeway}
+        />
       )}
       {parts.length > 0 && (
         <ul className="mt-1 space-y-1">
@@ -295,7 +313,14 @@ interface Told {
 const none = (of: string): Told => ({ of, all: [], trouble: false });
 
 /** The folders one plugin keeps in step with Tisty, how each stands on this computer, and the person's word over it. */
-export default function PluginMirrorsKept({ id, kept, working, onPause, onRemoved }: Props) {
+export default function PluginMirrorsKept({
+  id,
+  kept,
+  working,
+  onPause,
+  onPlaced,
+  onRemoved,
+}: Props) {
   const removing = useMirrorRemoving(id, kept, onRemoved);
   const [{ of, all, trouble }, setTold] = useState<Told>(() => none(id));
   useEffect(() => {
@@ -337,10 +362,11 @@ export default function PluginMirrorsKept({ id, kept, working, onPause, onRemove
             <Mirror
               key={`${of} ${one.mirror}`}
               id={id}
-              plugin={kept.row.name}
+              from={kept.row}
               one={one}
               working={working || removing.looking}
               onPause={onPause}
+              onPlaced={onPlaced}
               onRemove={removing.ask}
             />
           ))}

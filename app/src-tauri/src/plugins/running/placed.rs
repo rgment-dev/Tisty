@@ -57,6 +57,7 @@ pub fn plugin_placed_yes(
             false => Err(Refused::Cancelled),
         }
     };
+    let ids: Vec<String> = chosen.iter().map(|one| one.id.clone()).collect();
     let chosen = if asked.once {
         // Asked before the lock, which the window's thread takes: the answer may wait for the disk.
         still().and_then(|()| placing.keep_once(&id, &asked, chosen))
@@ -69,6 +70,10 @@ pub fn plugin_placed_yes(
         )
     }
     .map_err(told)?;
+    if !asked.once {
+        // What is chosen wins over an old no, also when that no could not be cleared.
+        let _ = placed::chosen_here(&private, &id, ids.iter().map(String::as_str));
+    }
     // What waited for a folder goes to it now.
     wake(&app, Wake::Look);
     if !asked.once {

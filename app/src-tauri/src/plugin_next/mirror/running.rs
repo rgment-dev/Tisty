@@ -96,7 +96,8 @@ impl Before {
         let hidden = all.iter().any(|(_, one)| one.as_ref().is_some_and(hides));
         let held = self.laid.held.iter().any(|one| {
             let its = one.doc.is_none() || only.is_none() || one.doc == only;
-            its && one.why != Why::Archived && all.iter().any(|(name, _)| *name == one.mirror)
+            its && !matches!(one.why, Why::Archived | Why::NotHere)
+                && all.iter().any(|(name, _)| *name == one.mirror)
         });
         if let Some(id) = only {
             let doc = id.to_string();

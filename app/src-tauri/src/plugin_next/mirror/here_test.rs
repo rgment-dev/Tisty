@@ -14,7 +14,7 @@ use crate::housed::Housed;
 use crate::plugins::kept::placed::standing::Linux;
 use crate::{Session, held};
 
-const HERE: &str = "one.example";
+pub const HERE: &str = "one.example";
 pub(crate) const EVERY: &[&str] = &["mirror.out", "mirror.in", "docs.read", "store.own"];
 
 pub(crate) struct Room {

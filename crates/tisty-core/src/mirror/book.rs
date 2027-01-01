@@ -222,6 +222,9 @@ pub struct Book {
     /// Those a plugin paused, apart: it may let them go on, and never what the person paused.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     aside: BTreeSet<Pause>,
+    /// The places of each mirror that the person said are not for this computer.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    not_here: BTreeSet<(String, String)>,
     #[serde(default)]
     grants: BTreeMap<String, Grant>,
     /// The unions that began here with a yes the person had given before. It is said once, and stays said.
@@ -922,7 +925,35 @@ impl Book {
         for paused in [&mut self.paused, &mut self.aside] {
             paused.retain(|one| !one.mirror.starts_with(&all));
         }
+        self.not_here
+            .retain(|(mirror, _)| !mirror.starts_with(&all));
         self.been.retain(|from, _| !from.starts_with(&all));
+    }
+
+    /// The person's answer to where a mirror goes on this computer. It counts while no place is chosen.
+    pub fn leave_out(&mut self, mirror: &str, place: &str) {
+        self.not_here.insert((mirror.to_owned(), place.to_owned()));
+    }
+
+    /// The person chooses the place here after all, for every mirror of its plugin.
+    pub fn take_in(&mut self, whose: &Whose, place: &str) {
+        let all = named(whose, "");
+        let of_it = |mirror: &str, there: &str| mirror.starts_with(&all) && there == place;
+        self.not_here
+            .retain(|(mirror, there)| !of_it(mirror, there));
+    }
+
+    pub fn left_out(&self, mirror: &str, place: &str) -> bool {
+        let mut all = self.not_here.iter();
+        all.any(|(one, there)| one == mirror && there == place)
+    }
+
+    /// Why a place holds a mirror, once what the person answered is known.
+    pub fn answered_here(&self, mirror: &str, place: &str, why: Why) -> Why {
+        match why {
+            Why::Unchosen if self.left_out(mirror, place) => Why::NotHere,
+            why => why,
+        }
     }
 
     /// Whoever set it keeps it no more, so what they paused of it is paused no more.

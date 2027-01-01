@@ -182,6 +182,7 @@
     "emptied": "The folder is here, but it has none of its files left. Tisty does not make them again.",
     "away": "The file is in the cloud and is not downloaded here.",
     "unplaced": "You have yet to choose its folder on this computer.",
+    "notHere": "It does not go on this computer, as you said.",
     "moved": "Its folder leads somewhere else now. Choose it again.",
     "shut": "The system does not let Tisty into that folder.",
     "secret": "It holds a password or a key, so Tisty leaves it as it is.",

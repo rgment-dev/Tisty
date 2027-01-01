@@ -878,6 +878,11 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
     laid.due = due;
     born::due(here, book, &mut laid);
     came::due(here, book, &mut laid);
+    for one in &mut laid.held {
+        if let Some(place) = &one.place {
+            one.why = book.answered_here(&one.mirror, place, one.why);
+        }
+    }
     let held = laid.held.iter().filter_map(|one| {
         let from = signed(&one.mirror, one.place.as_deref()?);
         Some((from, one.doc.clone()?))
