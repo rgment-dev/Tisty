@@ -2454,6 +2454,21 @@ export const answers: { readonly [M in keyof TistyMethods]?: TistyMethods[M]["va
     await assert.rejects(draft.left(), { why: "failed" });
   });
 
+  await t.test("what was left says what became of what it was written over", async () => {
+    const [{ draftFor }, { bridge }] = await inPage("draft.ts");
+    const held = (state) => ({ items: [{ draft: "d1", to: { kind: "demo/note" }, text: "Mine", at: "2026-01-01T10:00:00Z", print: "p", state }], next: null });
+    const draft = draftFor({ kind: "demo/note" });
+    assert.equal(draft.leftState(), null);
+    for (const state of ["same", "changed", "lost"]) {
+      bridge.answer = async () => held(state);
+      assert.equal(await draft.left(), "Mine");
+      assert.equal(draft.leftState(), state);
+    }
+    bridge.answer = async () => ({ items: [], next: null });
+    assert.equal(await draft.left(), null);
+    assert.equal(draft.leftState(), null);
+  });
+
   const MOVES = `import { dragging } from "./drag.js";
 const told = (window.told = []);
 document.body.style.margin = "0";
