@@ -216,7 +216,7 @@ fn a_cut_after_an_entry_was_written_neither_writes_it_again_nor_keeps_it() {
         let draft = room.holds(&who, PAGE, &doc, &two, "mine");
         let file = paths_of(&room.session)
             .plugin_drafts()
-            .join(key_of(&who))
+            .join(key_of(&whose(&who)))
             .join(format!("{draft}.draft"));
         let whole = PAGES.replacen("same", "mine", 1);
         room.at(&who, PAGE, |desk| {
@@ -528,7 +528,7 @@ fn a_new_entry_cut_right_after_it_went_into_its_document_is_not_written_twice() 
     let draft = held_name(&room, &who, args);
     room.at(&who, Page::gone(), |desk| {
         let (draft, _) = desk.found(&draft).unwrap();
-        let class = desk.class_of(&doc).unwrap();
+        let class = desk.kept.class_of(&doc).unwrap();
         let about = |doc: &str, was: &str| {
             let had = times(was, class, &draft.text);
             desk.sending(&draft, doc, docs::print_of_text(was), had)

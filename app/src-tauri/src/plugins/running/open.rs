@@ -503,7 +503,7 @@ pub fn plugins_open(
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Look);
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_next::drafts::all_begun(&app);
+    crate::plugins::kept::drafts::all_begun(&app);
     crate::quick_keys::follow(&app, &captures);
     crate::plugins::running::setup::tell_open(
         &app,

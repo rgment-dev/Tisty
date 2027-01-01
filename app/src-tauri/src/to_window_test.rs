@@ -223,7 +223,7 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
     ];
     here.extend(others.iter().map(|word| word.name().to_string()));
     here.push(
-        ToWindow::BlockWritten(crate::plugins::running::window::BlockWritten {
+        ToWindow::BlockWritten(crate::plugins::kept::blocks::BlockWritten {
             via: String::new(),
             title: String::new(),
         })

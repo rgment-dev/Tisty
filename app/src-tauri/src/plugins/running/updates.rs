@@ -150,7 +150,7 @@ fn put_in_place(
     }
     swapped.map_err(|why| failed(&why))?;
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_next::drafts::turned(&now.paths, &was, record);
+    crate::plugins::kept::drafts::turned(&now.paths, &was, record);
     Ok(())
 }
 

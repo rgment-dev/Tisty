@@ -49,7 +49,7 @@ pub fn plugin_remove(
     mermaid_forgotten(&session, &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     let (texts, name) = (
-        crate::plugin_next::drafts::held_by(&paths, &record.id).unwrap_or_default(),
+        crate::plugins::kept::drafts::held_by(&paths, &record.id).unwrap_or_default(),
         name_of(&app, &session, &record),
     );
     removed(&paths, &record).map_err(|_| Refusal::of("unwritable"))?;

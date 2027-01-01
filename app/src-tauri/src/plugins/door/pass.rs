@@ -31,11 +31,11 @@ use tisty_plugin::sheets::may_show;
 #[cfg(tisty_flag = "plugin_api_next")]
 use url::Url;
 
+#[cfg(tisty_flag = "plugin_api_next")]
+use super::blocks::may_change;
 use super::lacks;
 use super::reach::{Place, put_away};
 use super::sight::{sight, sight_of};
-#[cfg(tisty_flag = "plugin_api_next")]
-use crate::Session;
 use crate::plugin_bridge::cards::folder_reached;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugin_bridge::hidden::hidden;
@@ -43,6 +43,9 @@ use crate::plugin_bridge::hidden::hidden;
 use crate::plugins::asking::letting;
 use crate::plugins::asking::letting::{CONFIRMED, Letting};
 use crate::plugins::kept::approved::{Approved, Package};
+#[cfg(tisty_flag = "plugin_api_next")]
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::kept::blocks::BlockWritten;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::carried::name_of;
 use crate::plugins::kept::found::list_of;
@@ -53,6 +56,8 @@ use crate::plugins::kept::stored::Store;
 use crate::plugins::kept::synced::whose;
 use crate::plugins::kept::talked::converses;
 use crate::plugins::kept::who::{Who, who};
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::{Answer, Refusal, Session, viewing::Fenced};
 
 const READ: &str = "docs.read";
 const SEES: &[&str] = &["tasks.read", READ, PRIVATE, LOCKED];
@@ -222,6 +227,22 @@ impl Pass {
         self.asks(Question::Root(permission.to_owned(), root))
     }
 
+    /// Whether it may change by itself a block of a document, drawn in that language.
+    pub(crate) fn writes_block(&self, now: &Session, file: &str, language: &str) -> Answer<()> {
+        if !(self.holds("ui.blocks") && self.holds("blocks.write")) {
+            return Err(Refusal::of("blockDenied"));
+        }
+        let drawn = (now.config.plugins_mermaid.as_deref(), language);
+        may_change(
+            &now.paths.docs(),
+            &now.state,
+            file,
+            &self.record,
+            drawn,
+            false,
+        )
+    }
+
     /// What it keeps for itself, in the parts it may use.
     pub(crate) fn store(&self) -> Store<'_> {
         self.holds(PERMISSION);
@@ -298,6 +319,11 @@ impl Pass {
     /// As it is called in the person's language.
     pub(crate) fn name(&self, app: &AppHandle, session: &Mutex<Session>) -> String {
         name_of(app, session, &self.record)
+    }
+
+    /// What the person is told once it wrote in that block.
+    pub(crate) fn told(&self, fenced: &Fenced) -> Option<BlockWritten> {
+        BlockWritten::told(&self.record, fenced)
     }
 
     /// As what it keeps in Tisty is signed.

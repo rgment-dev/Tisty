@@ -108,7 +108,7 @@ fn save(room: &Room, who: &Installed, page: Page<'_>, draft: &str) -> Answer {
 }
 
 fn held_texts(room: &Room, who: &Installed) -> Vec<String> {
-    let all = room.drafts.all(&key_of(who)).unwrap();
+    let all = room.drafts.all(&key_of(&whose(who))).unwrap();
     all.into_iter().map(|one| one.text).collect()
 }
 
@@ -127,7 +127,7 @@ fn entry_written_and_cut(room: &Room, who: &Installed, draft: &str) -> bool {
         };
         let will = desk.docs().entry_would_say((doc, entry), &make);
         let will = will.map(|whole| docs::print_of_text(&whole));
-        let had = usize::from(will.is_none_or(|will| desk.ever_read(doc, &will)));
+        let had = usize::from(will.is_none_or(|will| desk.kept.ever_read(doc, &will)));
         let about =
             |whole: &str, _: &str| desk.sending(&draft, doc, docs::print_of_text(whole), had);
         let hand = desk.hand_of(&draft);
@@ -306,7 +306,8 @@ fn words_put_back_after_somebody_took_them_out_go_in_again() {
             save(&room, &who, PAGE, first["draft"].as_str().unwrap()).unwrap();
             room.else_writes(&doc, PAGES);
             for one in [&room.print(&doc), &two.print] {
-                room.drafts.read_again(&key_of(&who), PAGE.name, one);
+                room.drafts
+                    .read_again(&key_of(&whose(&who)), PAGE.name, one);
             }
             let next = hold();
             let saved = save(&room, &who, PAGE, next["draft"].as_str().unwrap()).unwrap();
@@ -392,7 +393,8 @@ fn a_page_that_saves_an_entry_while_it_closes_writes_it_once() {
     let id = nth(&room, &who, &doc, 0).id;
     for turn in 0..40 {
         let now = read_one(&room, &who, &doc, &id).unwrap();
-        room.drafts.read_again(&key_of(&who), PAGE.name, &now.print);
+        room.drafts
+            .read_again(&key_of(&whose(&who)), PAGE.name, &now.print);
         let word = format!("entry{turn:03}");
         let text = format!("{}\n\n{word}", now.words);
         let draft = holds(&room, &who, PAGE, (&doc, &id), &text, &now.print);
@@ -918,7 +920,7 @@ fn neither_the_year_nor_the_words_of_a_task_take_an_entry() {
         let body = room.body(doc);
         let lines: Vec<&str> = body.lines().collect();
         let ids = room.at(&who, PAGE, |desk| {
-            let now = held(desk.session);
+            let now = held(desk.kept.session);
             let kept = now.state.docs.values().find(|one| one.file == *doc)?;
             let by = Cut::of(policy::class_unread(&now.state, kept), &body);
             let read = now.entries_as_they_are(kept, &body, by);
@@ -1255,7 +1257,7 @@ fn crossed(seed: u64, steps: usize, names: bool) -> Result<usize, String> {
                 let Some(draft) = sheet.draft.clone() else {
                     continue;
                 };
-                let kept = room.drafts.one(&key_of(&all[sheet.who]), &draft);
+                let kept = room.drafts.one(&key_of(&whose(&all[sheet.who])), &draft);
                 let page = Page::one(&sheet.name);
                 let saved = save(&room, &all[sheet.who], page, &draft);
                 story.push(format!("{} saves {draft}: {saved:?}", sheet.name));
@@ -1278,7 +1280,7 @@ fn crossed(seed: u64, steps: usize, names: bool) -> Result<usize, String> {
                     0 => {
                         let now = read_one(&room, &all[sheet.who], &doc, &sheet.entry).unwrap();
                         if words(&sheet.text).is_subset(&words(&now.words)) {
-                            let key = key_of(&all[sheet.who]);
+                            let key = key_of(&whose(&all[sheet.who]));
                             for one in listed(&room, &all[sheet.who], &doc) {
                                 let print = one["print"].as_str().unwrap();
                                 room.drafts.read_again(&key, &sheet.name, print);

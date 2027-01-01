@@ -420,7 +420,7 @@ fn answered<R: Runtime>(app: &AppHandle<R>, label: &str, leaves: bool, silent: b
     crate::UNFINISHED.let_go(label);
     #[cfg(tisty_flag = "plugin_api_next")]
     if !silent {
-        crate::plugin_next::drafts::left_unsaved(app, label);
+        crate::plugins::kept::drafts::left_unsaved(app, label);
     }
     #[cfg(not(tisty_flag = "plugin_api_next"))]
     let _ = silent;

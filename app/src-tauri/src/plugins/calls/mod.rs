@@ -6,6 +6,8 @@ pub(crate) mod clock;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod device;
 #[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod drafts;
+#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod files;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod history;

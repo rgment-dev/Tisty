@@ -240,7 +240,7 @@ fn what_is_typed_once_the_document_is_locked_archived_or_in_the_trash_is_held() 
             "to": of(&doc), "text": more, "print": docs::print_of_text(BODY), "draft": draft,
         });
         let answer = room.call(&who, PAGE, "drafts.hold", args);
-        let kept = room.drafts.all(&key_of(&who)).unwrap();
+        let kept = room.drafts.all(&key_of(&whose(&who))).unwrap();
         if !kept.iter().any(|one| one.text == more) {
             lost.push(format!("{how}: {:?}", answer.err()));
         }
@@ -409,7 +409,7 @@ fn a_block_taken_out_does_not_pass_for_the_next_one_that_says_the_same_words() {
     room.else_writes(&doc, &less);
     room.closes(&who, "page");
     assert_eq!(room.body(&doc), less);
-    let kept = room.drafts.all(&key_of(&who)).unwrap();
+    let kept = room.drafts.all(&key_of(&whose(&who))).unwrap();
     assert_eq!(
         kept.len(),
         1,
@@ -520,7 +520,7 @@ fn a_block_written_before_a_cut_leaves_no_draft_behind() {
         let draft = held_as(&room, &who, page, args);
         let file = paths_of(&room.session)
             .plugin_drafts()
-            .join(key_of(&who))
+            .join(key_of(&whose(&who)))
             .join(format!("{draft}.draft"));
         let whole = BOARD.replace("two", "mine");
         room.at(&who, page, |desk| {
@@ -537,7 +537,7 @@ fn a_block_written_before_a_cut_leaves_no_draft_behind() {
         room.again();
         room.begins(&who);
         assert_eq!(room.body(&doc), after);
-        let kept = room.drafts.all(&key_of(&who)).unwrap();
+        let kept = room.drafts.all(&key_of(&whose(&who))).unwrap();
         assert!(kept.is_empty(), "{text:?} still waits: {:?}", kept[0].text);
     }
 }
@@ -650,7 +650,7 @@ fn crossed(seed: u64, steps: usize) -> Result<(), String> {
                 if let Some(draft) = &sheets[at].draft
                     && room
                         .drafts
-                        .one(&key_of(&all[sheets[at].who]), draft)
+                        .one(&key_of(&whose(&all[sheets[at].who])), draft)
                         .is_ok()
                     && dice.roll(2) == 0
                 {
@@ -669,7 +669,7 @@ fn crossed(seed: u64, steps: usize) -> Result<(), String> {
         let body = room.body(&doc);
         let mut there = words(&body);
         for who in &all {
-            for one in room.drafts.all(&key_of(who)).unwrap() {
+            for one in room.drafts.all(&key_of(&whose(who))).unwrap() {
                 there.extend(words(&one.text));
             }
         }
@@ -892,7 +892,7 @@ fn a_draft_the_plugin_wrote_in_is_never_signed_by_the_person() {
         };
         let left = room.drafts.closed(|_| true);
         assert!(!left.is_empty());
-        for one in room.drafts.all(&key_of(&who)).unwrap() {
+        for one in room.drafts.all(&key_of(&whose(&who))).unwrap() {
             let hand = one.by.hand.is_some();
             assert!(
                 !(hand && one.text.contains("plugin")),
@@ -912,7 +912,8 @@ fn read_again_after_its_save(room: &Room, who: &Installed) -> (String, String, S
     assert_eq!(save(room, who, PAGE, &draft).unwrap()["answer"], "done");
     let (body, print) = (room.body(&doc), room.print(&doc));
     assert!(body.contains("one, theirs") && body.contains("two, mine"));
-    room.drafts.read_again(&key_of(who), PAGE.name, &print);
+    room.drafts
+        .read_again(&key_of(&whose(who)), PAGE.name, &print);
     (doc, body, print)
 }
 
@@ -953,7 +954,8 @@ fn a_document_read_before_the_save_of_a_page_leaves_what_it_saved_in_place() {
     let draft = held_as(&room, &who, PAGE, args);
     room.else_writes(&doc, &BODY.replace("one", "one, theirs"));
     let saved = save(&room, &who, PAGE, &draft).unwrap();
-    room.drafts.read_again(&key_of(&who), PAGE.name, &before);
+    room.drafts
+        .read_again(&key_of(&whose(&who)), PAGE.name, &before);
 
     let more = mine.replace("mine", "mine and more");
     let args = said!({ "to": of(&doc), "text": more, "print": saved["print"] });
@@ -1007,10 +1009,10 @@ fn what_went_in_a_text_with_no_last_line_end_and_was_taken_out_stays_out() {
     let text = format!("{}\n\nmine", BODY.trim_end());
     let args = said!({ "to": of(&doc), "text": text, "print": room.print(&doc) });
     let draft = held_as(&room, &who, PAGE, args);
-    let sent = room.drafts.one(&key_of(&who), &draft).unwrap();
+    let sent = room.drafts.one(&key_of(&whose(&who)), &draft).unwrap();
     let file = paths_of(&room.session)
         .plugin_drafts()
-        .join(key_of(&who))
+        .join(key_of(&whose(&who)))
         .join(format!("{draft}.draft"));
     room.at(&who, PAGE, |desk| {
         let print = docs::print_of_text(&docs::settled(&text));
@@ -1042,11 +1044,11 @@ fn what_is_typed_during_a_save_and_after_it_does_not_take_out_what_another_wrote
     };
     let draft = hold(&mine, &print, None);
     room.else_writes(&doc, &BODY.replace("one", "one, theirs"));
-    let sent = room.drafts.one(&key_of(&who), &draft).unwrap();
+    let sent = room.drafts.one(&key_of(&whose(&who)), &draft).unwrap();
     assert!(doc_written_and_cut(&room, &who, &draft));
     let during = mine.replace("mine", "mine and more");
     hold(&during, &print, Some(&draft));
-    room.at(&who, PAGE, |desk| desk.landed(&sent, None));
+    room.at(&who, PAGE, |desk| desk.kept.landed(&sent, None));
 
     let after = mine.replace("mine", "mine and more yet");
     hold(&after, &room.print(&doc), Some(&draft));

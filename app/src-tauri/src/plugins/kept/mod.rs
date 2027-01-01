@@ -8,8 +8,11 @@ pub(crate) mod approved;
 pub(crate) mod aside;
 pub(crate) mod asked;
 pub(crate) mod bases;
+pub(crate) mod blocks;
 pub(crate) mod carried;
 pub(crate) mod community;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod drafts;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod drawers;
 pub(crate) mod folders;

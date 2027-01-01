@@ -1,13 +1,28 @@
-use tisty_core::api::documents::policy;
+use std::sync::Mutex;
+
+use jiff::Timestamp;
+use tisty_core::api::documents::entries::By as Cut;
+use tisty_core::api::documents::{docs, policy};
+use tisty_core::api::programs::held_drafts::{By, HeldDrafts, Holding, Landing, Sent};
 use tisty_core::event::DocAdd;
+use tisty_core::model::Kept;
 use tisty_core::{Op, Paths};
+use tisty_markdown::diagrams::{Place, Seek, sought_in};
 use tisty_plugin::manifest::Reach;
-use tisty_plugin::record::Grant;
+use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::*;
 use crate::housed::Housed;
+use crate::plugin_docs::drafted::Said;
+use crate::plugin_docs::{self, Hand};
+use crate::plugins::door::pass::testing::passing;
+use crate::plugins::kept::drafts::{key_of, left_behind, purged, times, turned};
+use crate::plugins::kept::synced::whose;
+use crate::plugins::kept::talked;
+use crate::viewing::Paper;
+use crate::{Session, held};
 
 const BODY: &str = "# Notes\n\none\n\n<pre>\na\n\n\n\nb\n</pre>\n\ntwo\n";
 const BOARD: &str = "# Board\n\n```board\none\n```\n\ntext\n\n```board\ntwo\n```\n";
@@ -150,11 +165,13 @@ impl Room {
             doc: page.shown.map(str::to_owned),
         });
         run(&Desk {
-            session: &self.session,
-            drafts: &self.drafts,
-            saves: &self.saves,
-            record: who,
-            key: key_of(who),
+            kept: Keeping {
+                session: &self.session,
+                drafts: &self.drafts,
+                saves: &self.saves,
+                key: key_of(&whose(who)),
+            },
+            pass: &passing(who),
             writer: page.name,
             hand: hand.as_ref(),
             chosen: &|_| true,
@@ -176,7 +193,7 @@ impl Room {
         self.at(who, Page::gone(), |desk| {
             let desk = Desk {
                 blocks: Blocks::Any,
-                key: desk.key.clone(),
+                kept: desk.kept.clone(),
                 ..*desk
             };
             desk.closed(left.iter().map(|(_, id)| id.as_str()))
@@ -187,10 +204,11 @@ impl Room {
         self.at(who, Page::gone(), |desk| {
             let desk = Desk {
                 blocks: Blocks::Any,
-                key: desk.key.clone(),
+                kept: desk.kept.clone(),
                 ..*desk
             };
-            desk.begin().unwrap();
+            let left = desk.kept.left(&who.id).unwrap();
+            desk.closed(left.iter().map(|one| one.id.as_str()));
         });
     }
 
@@ -611,7 +629,7 @@ fn a_new_entry_cut_right_after_it_was_written_is_not_written_twice() {
                 let named = said!({ "draft": one["draft"] });
                 let kept = room
                     .drafts
-                    .one(&key_of(&who), one["draft"].as_str().unwrap());
+                    .one(&key_of(&whose(&who)), one["draft"].as_str().unwrap());
                 assert!(room.call(&who, page, "drafts.save", named).is_ok());
                 room.again();
                 let mut kept = kept.unwrap();
@@ -631,7 +649,7 @@ fn a_new_entry_cut_right_after_it_was_written_is_not_written_twice() {
                 let at = Timestamp::now();
                 let held = room
                     .drafts
-                    .hold(&key_of(&who), "page", holding, at)
+                    .hold(&key_of(&whose(&who)), "page", holding, at)
                     .unwrap();
                 let had = times(&body, kind, &kept.text);
                 let out = |had: usize| Sent {
@@ -644,7 +662,10 @@ fn a_new_entry_cut_right_after_it_was_written_is_not_written_twice() {
                     over: None,
                 };
                 assert!(had >= was, "{kind}");
-                let sending = |out| room.drafts.sending(&key_of(&who), &held.draft.id, out);
+                let sending = |out| {
+                    room.drafts
+                        .sending(&key_of(&whose(&who)), &held.draft.id, out)
+                };
                 sending(out(had - had / was)).unwrap();
                 room.again();
                 room.begins(&who);
@@ -669,7 +690,7 @@ fn words_that_were_there_before_do_not_pass_for_the_ones_that_never_went_in() {
         .call(&who, Page::one("other"), "drafts.hold", args)
         .unwrap();
     let id = two["draft"].as_str().unwrap();
-    let kept = room.drafts.one(&key_of(&who), id).unwrap();
+    let kept = room.drafts.one(&key_of(&whose(&who)), id).unwrap();
     let out = Sent {
         text: kept.text.clone(),
         doc: String::new(),
@@ -679,7 +700,7 @@ fn words_that_were_there_before_do_not_pass_for_the_ones_that_never_went_in() {
         at: None,
         over: None,
     };
-    room.drafts.sending(&key_of(&who), id, out).unwrap();
+    room.drafts.sending(&key_of(&whose(&who)), id, out).unwrap();
     room.again();
     room.begins(&who);
 
@@ -763,7 +784,10 @@ fn what_an_agent_may_have_said_is_marked_even_once_the_plugin_talks_no_more() {
         },
     };
     let at = Timestamp::now();
-    let kept = room.drafts.hold(&key_of(&who), "page", said, at).unwrap();
+    let kept = room
+        .drafts
+        .hold(&key_of(&whose(&who)), "page", said, at)
+        .unwrap();
     let hand = room.at(&who, Page::gone(), |desk| desk.hand_of(&kept.draft));
 
     assert!(!talked::converses(&who));
@@ -953,12 +977,19 @@ fn a_block_goes_in_once_its_window_is_gone_wherever_it_was_moved() {
     assert_eq!(room.body(&doc), moved);
 }
 
+fn open_in<'a>(desk: &'a Desk<'_>) -> &'a Fenced {
+    match &desk.blocks {
+        Blocks::Open(open) => open,
+        _ => panic!("no block open"),
+    }
+}
+
 /// The person says yes to these words for the block of that page.
 fn accepts(room: &Room, who: &Installed, page: Page<'_>, now: &str) {
     let (doc, nth) = page.block.unwrap();
     let was = room.fenced(doc, nth).was;
     let says = room.at(who, page, |desk| {
-        desk.accepting(now, || {
+        desk.kept.accepting(open_in(desk), now, || {
             room.else_writes(
                 doc,
                 &room.body(doc).replacen(was.trim_end(), now.trim_end(), 1),
@@ -1021,10 +1052,14 @@ fn a_change_that_did_not_get_in_leaves_its_words_held() {
     room.call(&drawer(), page, "drafts.hold", args).unwrap();
 
     let theirs = || Ok(Some("theirs\n".to_owned()));
-    let says = room.at(&less, page, |desk| desk.accepting("mine\n", theirs));
+    let says = room.at(&less, page, |desk| {
+        desk.kept.accepting(open_in(desk), "mine\n", theirs)
+    });
     assert_eq!(says.ok().flatten().as_deref(), Some("theirs\n"));
     let shut = || Err(crate::Refusal::of("blockKept"));
-    let says = room.at(&less, page, |desk| desk.accepting("mine\n", shut));
+    let says = room.at(&less, page, |desk| {
+        desk.kept.accepting(open_in(desk), "mine\n", shut)
+    });
     assert!(says.is_err());
     assert_eq!(room.items(&drawer(), page)[0]["text"], "mine\n");
 }
@@ -1160,10 +1195,9 @@ fn of_two_blocks_that_say_the_same_only_its_own_takes_the_words() {
                 let draft = one["draft"].as_str().unwrap();
                 let blocks = Blocks::Open(Box::new(opened));
                 let saved = room.at(&who, Page::one("page"), |desk| {
-                    let key = desk.key.clone();
                     let desk = Desk {
                         blocks,
-                        key,
+                        kept: desk.kept.clone(),
                         ..*desk
                     };
                     desk.save(draft).map(|saved| saved.settled.answer)
@@ -1173,7 +1207,7 @@ fn of_two_blocks_that_say_the_same_only_its_own_takes_the_words() {
             }
             let mine = "# Board\n\n```board\none\n```\n\nfirst\n\n```board\nmine\n```\n\nsecond\n";
             assert_eq!(room.body(&doc), if goes { mine } else { now });
-            let kept = room.drafts.all(&key_of(&who)).unwrap();
+            let kept = room.drafts.all(&key_of(&whose(&who))).unwrap();
             assert_eq!(kept.len(), usize::from(!goes), "{now}");
         }
     }
@@ -1192,7 +1226,7 @@ fn the_same_words_in_another_block_do_not_pass_for_the_ones_that_never_went_in()
     assert!(room.closes(&who, "page").is_empty());
 
     assert_eq!(room.body(&doc), theirs);
-    let kept = room.drafts.all(&key_of(&who)).unwrap();
+    let kept = room.drafts.all(&key_of(&whose(&who))).unwrap();
     assert_eq!(kept[0].text, "two\n");
 }
 
@@ -1206,7 +1240,7 @@ fn what_is_typed_while_a_new_entry_goes_in_does_not_say_it_twice_by_itself() {
         .call(&who, Page::one("one"), "drafts.hold", args)
         .unwrap();
     let id = one["draft"].as_str().unwrap();
-    let going = room.drafts.one(&key_of(&who), id).unwrap();
+    let going = room.drafts.one(&key_of(&whose(&who)), id).unwrap();
     let more = said!({ "to": to, "text": "abc def", "draft": id });
     room.call(&who, Page::one("one"), "drafts.hold", more)
         .unwrap();

@@ -14,7 +14,6 @@ pub(crate) use crate::plugins::kept::watches as live;
 
 pub mod assistants;
 pub mod bars;
-pub mod drafts;
 pub mod filing;
 pub mod mirror;
 pub(crate) mod noticed;
@@ -90,6 +89,7 @@ fn passed(name: &str) -> Option<AnswersWithAPass> {
         "activity" => activity::answer,
         "clock" => clock::answer,
         "device" => device::answer,
+        "drafts" => calls::drafts::answer,
         "files" | "places" => files::answer,
         "history" => history::answer,
         "live" => calls::live::answer,
@@ -109,7 +109,6 @@ fn answers(name: &str) -> Option<Answers> {
         "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
         "docs.removeEntries" => filing::answer,
         _ => match name.split_once('.')?.0 {
-            "drafts" => drafts::answer,
             "mirror" => mirror::answer,
             #[cfg(tisty_flag = "plugin_talks")]
             "talks" => talks::answer,

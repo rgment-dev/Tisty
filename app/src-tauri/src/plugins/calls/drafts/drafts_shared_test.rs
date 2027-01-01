@@ -12,7 +12,8 @@ fn the_same_words_again_after_an_undo_are_written() {
     assert_eq!(save(&room, &who, PAGE, &draft).unwrap()["answer"], "done");
     room.else_writes(&doc, BODY);
     assert_eq!(room.print(&doc), print, "undone");
-    room.drafts.read_again(&key_of(&who), PAGE.name, &print);
+    room.drafts
+        .read_again(&key_of(&whose(&who)), PAGE.name, &print);
     let draft = held_as(&room, &who, PAGE, ask());
     let saved = save(&room, &who, PAGE, &draft).unwrap();
     assert_eq!(saved["answer"], "done");
@@ -24,7 +25,8 @@ fn the_same_words_again_after_an_undo_are_written() {
     let draft = held_as(&room, &who, PAGE, ask());
     save(&room, &who, PAGE, &draft).unwrap();
     room.else_writes(&doc, BODY);
-    room.drafts.read_again(&key_of(&who), PAGE.name, &print);
+    room.drafts
+        .read_again(&key_of(&whose(&who)), PAGE.name, &print);
     let more = gone.replace("one", "one, more");
     let args = said!({ "to": of(&doc), "text": more, "print": print });
     let draft = held_as(&room, &who, PAGE, args);
@@ -34,7 +36,7 @@ fn the_same_words_again_after_an_undo_are_written() {
 }
 
 fn held_words(room: &Room, who: &Installed) -> BTreeSet<String> {
-    let all = room.drafts.all(&key_of(who)).unwrap();
+    let all = room.drafts.all(&key_of(&whose(who))).unwrap();
     all.iter().flat_map(|one| words(&one.text)).collect()
 }
 
@@ -227,7 +229,7 @@ fn away(seed: u64, steps: usize) -> Result<(), String> {
                     sheet.text = flat(&body);
                     sheet.print = docs::print_of_text(&body);
                     sheet.draft = None;
-                    let who = key_of(&all[sheet.who]);
+                    let who = key_of(&whose(&all[sheet.who]));
                     room.drafts.read_again(&who, &sheet.name, &sheet.print);
                 }
             }
@@ -332,7 +334,7 @@ fn in_window<T>(room: &Room, who: &Installed, one: &Window, run: impl FnOnce(&De
     room.at(who, Page::one(&one.name), |desk| {
         run(&Desk {
             blocks: Blocks::Open(Box::new(one.fenced.clone())),
-            key: desk.key.clone(),
+            kept: desk.kept.clone(),
             ..*desk
         })
     })
@@ -656,7 +658,8 @@ fn words_put_back_after_somebody_took_them_out_go_in_again() {
         let without = LINES.replace("second", "second, theirs");
         room.else_writes(&doc, &without);
         let print = room.print(&doc);
-        room.drafts.read_again(&key_of(&who), PAGE.name, &print);
+        room.drafts
+            .read_again(&key_of(&whose(&who)), PAGE.name, &print);
 
         let back = mine.replace("second", "second, theirs");
         let draft = named.then_some(draft.as_str());
@@ -679,13 +682,14 @@ fn a_page_that_types_through_its_save_keeps_what_another_wrote_though_it_is_told
     let mine = LINES.replace("first", "first, mine");
     let draft = hold_of(&room, PAGE, &doc, (&mine, &print), None);
     room.else_writes(&doc, &LINES.replace("second", "second, theirs"));
-    let sent = room.drafts.one(&key_of(&who), &draft).unwrap();
+    let sent = room.drafts.one(&key_of(&whose(&who)), &draft).unwrap();
     assert!(doc_written_and_cut(&room, &who, &draft));
     let during = mine.replace("mine", "mine and more");
     hold_of(&room, PAGE, &doc, (&during, &print), Some(&draft));
-    room.at(&who, PAGE, |desk| desk.landed(&sent, None));
+    room.at(&who, PAGE, |desk| desk.kept.landed(&sent, None));
     let told = room.print(&doc);
-    room.drafts.read_again(&key_of(&who), PAGE.name, &told);
+    room.drafts
+        .read_again(&key_of(&whose(&who)), PAGE.name, &told);
 
     let after = mine.replace("mine", "mine and more yet");
     let next = hold_of(&room, PAGE, &doc, (&after, &told), None);
@@ -703,7 +707,7 @@ fn an_older_page_that_types_during_a_save_takes_out_nothing_it_never_read() {
     room.else_writes(&doc, &theirs);
     let mine = theirs.replace("second", "second, mine");
     let draft = hold_of(&room, PAGE, &doc, (&mine, &room.print(&doc)), None);
-    let out = room.drafts.one(&key_of(&who), &draft).unwrap();
+    let out = room.drafts.one(&key_of(&whose(&who)), &draft).unwrap();
     let older = LINES.replace("# Book", "# Book, hers");
     let held = hold_of(&room, Page::one("older"), &doc, (&older, &was), None);
     assert_eq!(held, draft);
@@ -757,7 +761,8 @@ fn a_page_that_saves_a_listed_draft_saved_already_goes_on_from_what_it_was_given
         let print = room.print(&doc);
         if reads {
             for one in [&print, "of one of its entries"] {
-                room.drafts.read_again(&key_of(&who), PAGE.name, one);
+                room.drafts
+                    .read_again(&key_of(&whose(&who)), PAGE.name, one);
             }
         }
         assert_eq!(
@@ -786,7 +791,8 @@ fn a_draft_given_after_its_document_was_read_is_what_the_page_goes_on_from() {
 
     let both = mine.replace("second", "second, others");
     let print = docs::print_of_text(&both);
-    room.drafts.read_again(&key_of(&who), PAGE.name, &print);
+    room.drafts
+        .read_again(&key_of(&whose(&who)), PAGE.name, &print);
     assert_eq!(room.items(&who, PAGE).len(), 1);
     hold_of(&room, other, &doc, (&both, &was), Some(&draft));
     save(&room, &who, other, &draft).unwrap();
@@ -850,7 +856,8 @@ fn a_save_said_twice_tells_its_print_though_the_page_read_the_document_since() {
     let saved = save(&room, &who, PAGE, &draft).unwrap();
     let print = room.print(&doc);
     assert_eq!(saved["print"], print.as_str());
-    room.drafts.read_again(&key_of(&who), PAGE.name, &print);
+    room.drafts
+        .read_again(&key_of(&whose(&who)), PAGE.name, &print);
     assert_eq!(save(&room, &who, PAGE, &draft).unwrap(), saved);
 }
 
@@ -875,7 +882,7 @@ fn a_first_entry_not_written_is_not_taken_for_one_an_older_document_says() {
         at: Some(at),
         over: None,
     };
-    let reads = |at: Timestamp| room.at(&who, PAGE, |desk| desk.reads(&sent(at)));
+    let reads = |at: Timestamp| room.at(&who, PAGE, |desk| desk.kept.reads(&sent(at)));
     assert!(reads(Timestamp::UNIX_EPOCH));
     assert!(!reads(Timestamp::now()));
 }
@@ -907,7 +914,7 @@ fn a_first_entry_written_right_before_a_cut_is_not_written_again() {
         new_sent_and_cut(&room, &who, &draft, true);
         let sent = room
             .drafts
-            .one(&key_of(&who), &draft)
+            .one(&key_of(&whose(&who)), &draft)
             .unwrap()
             .sent
             .unwrap();

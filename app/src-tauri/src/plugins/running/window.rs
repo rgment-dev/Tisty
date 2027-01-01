@@ -1,29 +1,21 @@
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Manager};
-use tisty_core::State;
-use tisty_core::api::documents::docs;
-use tisty_core::api::documents::history::Writer;
-use tisty_core::api::mcp::agent::through_plugin;
-use tisty_core::api::syncing::agents;
-use tisty_core::event::Whence;
-use tisty_markdown::diagrams::{self, Place, Seek, Unwritten};
+use tisty_markdown::diagrams::{self, Place, Seek};
 use tisty_plugin::backing::Backs;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::fences;
 use tisty_plugin::record::Installed;
 
-use crate::answers::papers::{unwritten, writable};
-use crate::plugin_lending::{Drawn, opens_window};
+use crate::plugins::door::blocks::{asks_first, may_change};
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::blocks::{BlockWritten, Writing, put};
 use crate::plugins::running::bundled::backs_at;
 use crate::plugins::running::open::{Opened, listed, record_now};
 use crate::plugins::running::unsaved;
-use crate::to_window::{ToWindow, wrote_in};
 use crate::viewing::brought;
-use crate::viewing::known_block::{is_doubtful, known_again};
 use crate::viewing::{self, Fenced, Paper, Shown, Views};
-use crate::{Answer, Refusal, Session, UNFINISHED, held, unfinished};
+use crate::{Answer, Refusal, Session, UNFINISHED, held};
 
 pub const WRITE: &str = "blocks.write";
 const BLOCKS: &str = "ui.blocks";
@@ -66,13 +58,6 @@ pub struct BlockShown {
     pub window: String,
     pub plugin: Opened,
     pub asks: bool,
-}
-
-#[derive(Debug, Clone, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BlockWritten {
-    pub via: String,
-    pub title: String,
 }
 
 pub(super) fn open_one(session: &Mutex<Session>, id: &str) -> Answer<Opened> {
@@ -119,60 +104,6 @@ pub(crate) fn may_write(record: Option<Installed>, alone: bool) -> Answer<Instal
     record
         .filter(|one| holds(one, BLOCKS) && (!alone || holds(one, WRITE)))
         .ok_or_else(|| Refusal::of("blockDenied"))
-}
-
-struct Hand {
-    accepted: bool,
-    official: bool,
-}
-
-impl Hand {
-    fn of(record: Option<&Installed>, accepted: bool) -> Self {
-        Self {
-            accepted,
-            official: record.is_some_and(Installed::is_official),
-        }
-    }
-
-    fn told(&self, via: &str, title: &str) -> Option<BlockWritten> {
-        (!self.official).then(|| BlockWritten {
-            via: via.to_owned(),
-            title: title.to_owned(),
-        })
-    }
-}
-
-pub(crate) fn asks_first(
-    root: &std::path::Path,
-    state: &State,
-    file: &str,
-    plugin: &Installed,
-    drawn: Drawn,
-) -> Answer<bool> {
-    writable(state, file)?;
-    let kept = state
-        .docs
-        .values()
-        .find(|one| one.file == file)
-        .ok_or_else(|| Refusal::of("noSuchDoc"))?;
-    if !opens_window(state, plugin, kept, drawn) {
-        return Err(Refusal::of("blockKept"));
-    }
-    Ok(agents::owns(root, state, kept))
-}
-
-pub(crate) fn may_change(
-    root: &std::path::Path,
-    state: &State,
-    file: &str,
-    plugin: &Installed,
-    drawn: Drawn,
-    accepted: bool,
-) -> Answer<()> {
-    match asks_first(root, state, file, plugin, drawn)? && !accepted {
-        true => Err(Refusal::of("blockKept")),
-        false => Ok(()),
-    }
 }
 
 pub(crate) fn window_of(plugin: &Opened, language: &str) -> Answer<String> {
@@ -257,25 +188,23 @@ pub fn plugin_block(
             let _asked = UNFINISHED.after();
             let fenced = fenced_in(&views, &window)?;
             let record = may_write(granted_now(&session, &approved, &fenced), true)?;
-            let hand = Hand::of(Some(&record), false);
             write(
-                &app, &window, &session, &views, &record, fenced, &now, over, &hand,
+                &app, &window, &session, &views, &record, fenced, &now, over, false,
             )
         }),
         BlockAsked::Accept { now, over } => UNFINISHED.of_window(window.label(), || {
             let _asked = UNFINISHED.after();
             let fenced = fenced_in(&views, &window)?;
             let record = may_write(granted_now(&session, &approved, &fenced), false)?;
-            let hand = Hand::of(Some(&record), true);
             let open = fenced.clone();
             let written = || {
                 write(
-                    &app, &window, &session, &views, &record, open, &now, over, &hand,
+                    &app, &window, &session, &views, &record, open, &now, over, true,
                 )
             };
             #[cfg(tisty_flag = "plugin_api_next")]
             let written =
-                || crate::plugin_next::drafts::accepting(&app, &record, fenced, &now, written);
+                || crate::plugins::kept::drafts::accepting(&app, &record, &fenced, &now, written);
             written()
         }),
         BlockAsked::Unsaved { unsaved } => {
@@ -372,21 +301,6 @@ fn known_as(was: &str, said: String) -> String {
     }
 }
 
-fn rewritten(
-    text: &str,
-    seek: Seek,
-    place: Place,
-    was: &str,
-    now: &str,
-) -> Result<(String, Place), Unwritten> {
-    match diagrams::redrawn_sought(text, seek, place, was, now) {
-        Err(Unwritten::Moved) => {
-            diagrams::redrawn_sought(text, seek, place, &diagrams::as_read(was), now)
-        }
-        done => done,
-    }
-}
-
 #[allow(clippy::too_many_arguments)]
 fn write(
     app: &AppHandle,
@@ -397,165 +311,28 @@ fn write(
     fenced: Fenced,
     now: &str,
     over: Option<String>,
-    hand: &Hand,
+    accepted: bool,
 ) -> Answer<Option<String>> {
     let was = over.map_or_else(|| fenced.was.clone(), |said| known_as(&fenced.was, said));
     let talks = crate::plugins::kept::talked::converses(record);
-    let put = put(
-        session,
-        record,
+    let (file, language) = (fenced.paper.file.clone(), fenced.language.clone());
+    let writing = Writing {
+        told: BlockWritten::told(record, &fenced),
         fenced,
         now,
         was,
-        (hand, talks),
-        &|_| Ok(()),
-    )?;
+        talks,
+        may: &|now| {
+            let drawn = (now.config.plugins_mermaid.as_deref(), language.as_str());
+            let root = now.paths.docs();
+            may_change(&root, &now.state, &file, record, drawn, accepted)
+        },
+        about: &|_| Ok(()),
+    };
+    let put = put(session, writing)?;
     let says = put.says.clone();
     put.shown(app, Some(window.label()), views);
     Ok(says)
-}
-
-/// What became of the words of a block on their way to its document.
-pub(crate) struct Put {
-    /// The block as its window knows it from here on.
-    kept: Fenced,
-    /// What it says instead, when somebody else changed it: nothing was written.
-    pub says: Option<String>,
-    stirred: Option<viewing::Stirred>,
-    told: Option<BlockWritten>,
-}
-
-impl Put {
-    pub(crate) fn shown(self, app: &AppHandle, label: Option<&str>, views: &Views) {
-        if let Some(label) = label {
-            viewing::reshow(views, label, Shown::Block(self.kept));
-        }
-        if let Some(stirred) = self.stirred {
-            wrote_in(app, stirred);
-        }
-        if let Some(told) = self.told {
-            let _ = ToWindow::BlockWritten(told).to(app, "main");
-        }
-    }
-}
-
-/// `about` hears how the whole document will read, right before it is written.
-fn put(
-    session: &Mutex<Session>,
-    record: &Installed,
-    fenced: Fenced,
-    now: &str,
-    was: String,
-    (hand, talks): (&Hand, bool),
-    about: &dyn Fn(&str) -> Answer<()>,
-) -> Answer<Put> {
-    let file = fenced.paper.file.clone();
-    let knew = fenced.knew.clone();
-    let via = through_plugin(&fenced.plugin);
-    let seek = Seek::Fence(&fenced.language);
-    {
-        let (mut session, alone) = crate::answers::papers::held_alone(session)?;
-        if unfinished::left() {
-            return Err(Refusal::of("notAllowed"));
-        }
-        may_change(
-            &session.paths.docs(),
-            &session.state,
-            &file,
-            record,
-            (session.config.plugins_mermaid.as_deref(), &fenced.language),
-            hand.accepted,
-        )?;
-        let mut written = Err(Unwritten::Moved);
-        let mut before = String::new();
-        let mut heard = Ok(());
-        let by = Writer::now(session.paths.data(), Some(via.clone()));
-        let body = docs::amend(&alone, &by, &file, |text| {
-            before = text.to_string();
-            if is_doubtful(&knew, fenced.place, text, seek, &was) {
-                return None;
-            }
-            written = rewritten(text, seek, fenced.place, &was, now);
-            let body = written.as_ref().ok().map(|(body, _)| body.clone())?;
-            heard = about(&body);
-            (heard.is_ok() && body != text).then_some(body)
-        })
-        .map_err(unwritten)?;
-        drop(alone);
-        heard?;
-        let place = match written {
-            Ok((_, place)) => place,
-            Err(Unwritten::Unread) => {
-                return Err(Refusal::about("pieceUnread", fenced.paper.title));
-            }
-            Err(Unwritten::Moved) => {
-                let Some((place, says)) = known_again(&knew, fenced.place, &before, seek, &was)
-                else {
-                    return Err(Refusal::about("blockGone", fenced.paper.title));
-                };
-                let kept = Fenced {
-                    place,
-                    knew: before.into(),
-                    ..fenced
-                };
-                return Ok(Put {
-                    kept,
-                    says: Some(says),
-                    stirred: None,
-                    told: None,
-                });
-            }
-        };
-        let told = hand.told(&via, &fenced.paper.title);
-        let kept = Fenced {
-            place,
-            was: diagrams::as_read(now),
-            knew: body.as_deref().unwrap_or(&before).into(),
-            ..fenced
-        };
-        let Some(body) = body else {
-            return Ok(Put {
-                kept,
-                says: None,
-                stirred: None,
-                told: None,
-            });
-        };
-        session.corpus.forget(&file);
-        let from = Whence::default().talking(talks);
-        session.words_from(from, |now| now.retell_by_plugin(&file, &body, via));
-        Ok(Put {
-            kept,
-            says: None,
-            stirred: Some(viewing::Stirred::of(&file, &before, &body)),
-            told,
-        })
-    }
-}
-
-/// The block this window has open, and whose it is.
-#[cfg(tisty_flag = "plugin_api_next")]
-pub(crate) fn fenced_of(views: &Views, label: &str) -> Option<Fenced> {
-    match viewing::shown_in(views, label).ok()? {
-        Shown::Block(fenced) => Some(fenced),
-        _ => None,
-    }
-}
-
-/// The words a plugin holds for a block, written with no window of it needed: `was` is what the block says now.
-#[cfg(tisty_flag = "plugin_api_next")]
-pub(crate) fn put_drafted(
-    session: &Mutex<Session>,
-    record: &Installed,
-    fenced: Fenced,
-    now: &str,
-    talks: bool,
-    about: &dyn Fn(&str) -> Answer<()>,
-) -> Answer<Put> {
-    let record = may_write(Some(record.clone()), true)?;
-    let hand = Hand::of(Some(&record), false);
-    let was = fenced.was.clone();
-    put(session, &record, fenced, now, was, (&hand, talks), about)
 }
 
 #[cfg(test)]
