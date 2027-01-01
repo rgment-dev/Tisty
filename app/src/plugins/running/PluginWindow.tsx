@@ -20,12 +20,13 @@ import {
 import { pluginMirrorPause } from "../../api/pluginMirrors";
 import { pluginPassingForget } from "../../api/pluginPassing";
 import { pluginPlacedForget } from "../../api/pluginPlaces";
-import { pluginScriptForget, pluginScriptPause } from "../../api/pluginScripts";
+import { pluginScriptForget, pluginScriptPause, pluginScriptsGoing } from "../../api/pluginScripts";
 import { pluginsResume } from "../../api/pluginStart";
 import { pluginHistoryLetGo, pluginLinkedWithdraw, pluginSiteWithdraw } from "../../api/plugins";
 import { PLUGIN_API_NEXT } from "../../featureFlags";
-import { fill, t } from "../../locales";
+import { fill, perCount, t } from "../../locales";
 import { leftUnsaved } from "../../saving";
+import { sure } from "../../sure";
 import PluginAccounts from "../../ui/PluginAccounts";
 import PluginAlarms from "../../ui/PluginAlarms";
 import PluginApproved from "../../ui/PluginApproved";
@@ -62,6 +63,8 @@ import {
   withdrawnNow,
 } from "../kept/keeping";
 import { spokenAs } from "../kept/offered";
+
+const SCRIPTS = "processes.keep";
 
 interface Note {
   readonly text: string;
@@ -159,7 +162,15 @@ export default function PluginWindow({ id, permission, mirror }: Props) {
     const leaves = leavingWith(kept?.row.granted ?? [], [asked]).length > 0;
     if (on && (warningFor(kept?.row.official ?? false, asked) || asked.chosen || leaves))
       setAllowing(asked);
+    else if (!on && asked.id === SCRIPTS) void stopping(asked).catch(failed);
     else doing(pluginGrant(id, asked.key, on, false));
+  };
+  const stopping = async (asked: Asked) => {
+    // What cannot be counted never keeps the permission.
+    const going = await pluginScriptsGoing(id).catch(() => 0);
+    const said = perCount("pluginScriptsStopSure", going, { name });
+    const answers = { yes: t("pluginScriptsStop"), no: t("cancel") };
+    if (going === 0 || (await sure(said, answers))) doing(pluginGrant(id, asked.key, false, false));
   };
 
   const answer = () => {

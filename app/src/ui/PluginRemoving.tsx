@@ -1,6 +1,7 @@
 import { type ReactElement, useRef, useState } from "react";
 import { pluginAsides } from "../api/pluginAside";
 import { pluginData, pluginStaying } from "../api/pluginKeeping";
+import { pluginScriptsGoing } from "../api/pluginScripts";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { weigh } from "../format";
 import { fill, perCount, t } from "../locales";
@@ -19,6 +20,8 @@ interface Told {
   /** What it took out of the files of the person and is not back. */
   readonly asides: number;
   readonly calls: number;
+  /** Those of other programs that stop with it. */
+  readonly scripts: number;
 }
 
 interface Asked extends Told {
@@ -41,15 +44,16 @@ interface Whom {
 
 /** Whether all it left could be read, and what it is. */
 const toldOf = async (id: string): Promise<{ read: boolean; told: Told }> => {
-  const [data, staying, asides] = await Promise.allSettled([
+  const [data, staying, asides, scripts] = await Promise.allSettled([
     pluginData(id),
     pluginStaying(id),
     pluginAsides(id),
+    pluginScriptsGoing(id),
   ]);
   const kept = data.status === "fulfilled" ? data.value : null;
   const stays = staying.status === "fulfilled" ? staying.value : null;
   return {
-    read: [data, staying, asides].every((one) => one.status === "fulfilled"),
+    read: [data, staying, asides, scripts].every((one) => one.status === "fulfilled"),
     told: {
       synced: kept?.synced.bytes ?? 0,
       byHand: kept?.byHand.bytes ?? 0,
@@ -58,6 +62,7 @@ const toldOf = async (id: string): Promise<{ read: boolean; told: Told }> => {
       proposed: stays?.proposed ?? 0,
       asides: asides.status === "fulfilled" ? (asides.value ?? []).length : 0,
       calls: stays?.calls ?? 0,
+      scripts: scripts.status === "fulfilled" ? scripts.value : 0,
     },
   };
 };
@@ -92,7 +97,7 @@ export function useRemoving(): {
 }
 
 function Removing({ name, back, answer, ...told }: Asked) {
-  const { synced, byHand, versions, unsaved, proposed, asides, calls } = told;
+  const { synced, byHand, versions, unsaved, proposed, asides, calls, scripts } = told;
   const [everywhere, setEverywhere] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
   return (
@@ -120,6 +125,9 @@ function Removing({ name, back, answer, ...told }: Asked) {
           <Ticked on={everywhere} onTurn={setEverywhere} label={t("pluginRemoveAll")}>
             {fill("pluginRemoveAllWhy", weigh(synced))}
           </Ticked>
+        )}
+        {scripts > 0 && (
+          <p className="leading-relaxed text-soft">{perCount("pluginRemoveScripts", scripts)}</p>
         )}
         {versions > 0 && (
           <p className="leading-relaxed text-soft">{perCount("pluginRemoveVersions", versions)}</p>

@@ -108,6 +108,13 @@ export interface ScriptSeen {
 export const pluginScripts = (id: string): Promise<readonly ScriptSeen[]> =>
   invoke("plugin_scripts", { id });
 
+/** How many other programs can run now or later. One the person paused goes on only when they say so. */
+export const pluginScriptsGoing = async (id: string): Promise<number> => {
+  const all = (await pluginScripts(id)) ?? [];
+  const goes = ({ state }: ScriptSeen) => state !== "paused" && state !== "unreadable";
+  return all.filter((one) => one.allowed && goes(one)).length;
+};
+
 /** Stops with the plugin all that would go on without it, until it is turned on again. */
 export const pluginScriptsOff = (id: string): Promise<void> => invoke("plugin_scripts_off", { id });
 
