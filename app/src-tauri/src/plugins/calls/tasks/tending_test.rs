@@ -128,7 +128,7 @@ fn waits_for_the_person() -> Fault {
 
 fn day(said: &str) -> DateSpec {
     let day = serde_json::from_value(json!(said)).unwrap();
-    crate::plugin_tasks::spec(day)
+    crate::plugins::asking::tasks::spec(day)
 }
 
 impl Room {

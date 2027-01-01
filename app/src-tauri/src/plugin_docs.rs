@@ -197,7 +197,7 @@ pub fn said(app: &tauri::AppHandle, record: &Installed, written: Written) -> Val
     if let Some(Made { id, title }) = written.task {
         wrote_beyond(app);
         if written.told {
-            let told = crate::plugin_tasks::Told {
+            let told = crate::plugins::asking::tasks::Told {
                 plugin: record.id.clone(),
                 task: id.to_string(),
             };
@@ -750,7 +750,7 @@ impl<'a> Asked<'a> {
             _ => {}
         }
         if kind == EntryGoes::Task {
-            crate::plugin_tasks::writes(self.record)?;
+            crate::plugins::asking::tasks::writes(self.record)?;
         }
         let (mut now, alone) = held_alone(self.session).map_err(refused)?;
         let mut entry = None;
@@ -841,7 +841,14 @@ impl<'a> Asked<'a> {
         let persons = whose == Whose::Person;
         let from = self.from(persons.then(|| Way::Sheet(self.record.id.clone())));
         let made = now.words_from(from, |now| {
-            crate::plugin_tasks::from_an_entry(now, self.record, text, file, list, persons)
+            crate::plugins::asking::tasks::from_an_entry(
+                now,
+                self.record,
+                text,
+                file,
+                list,
+                persons,
+            )
         })?;
         Ok(Written {
             said: Value::Null,

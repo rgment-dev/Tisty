@@ -166,7 +166,7 @@ fn a_stirred_is_sent_as_the_stirred_it_holds() {
 
 #[test]
 fn what_can_be_undone_is_sent_with_its_ticket_and_what_was_done() {
-    use crate::plugin_undo::{Did, Done, Offered};
+    use crate::plugins::kept::undo::{Did, Done, Offered};
     let word = ToWindow::PluginUndoable(Offered {
         plugin: "album".into(),
         ticket: "T1".into(),
@@ -246,7 +246,7 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
     here.push(ToWindow::PluginAtMirror(None).name().to_string());
     here.push(ToWindow::PluginTrees.name().to_string());
     here.push(
-        ToWindow::PluginUndoable(crate::plugin_undo::Offered {
+        ToWindow::PluginUndoable(crate::plugins::kept::undo::Offered {
             plugin: String::new(),
             ticket: String::new(),
             done: Vec::new(),
@@ -310,7 +310,7 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
     here.push(ToWindow::PluginRuns(Vec::new()).name().to_string());
     here.push(ToWindow::PluginFell(Vec::new()).name().to_string());
     here.push(
-        ToWindow::PluginTask(crate::plugin_tasks::Told {
+        ToWindow::PluginTask(crate::plugins::asking::tasks::Told {
             plugin: String::new(),
             task: String::new(),
         })

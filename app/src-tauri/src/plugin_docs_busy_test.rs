@@ -149,7 +149,7 @@ fn a_task_that_finds_the_store_taken_is_told_busy_and_makes_nothing() {
     let room = seated();
     let agents = room.paths().store().join("dev_agent").join(".lock");
     let adds = |room: &Room| {
-        crate::plugin_tasks::call(
+        crate::plugins::calls::tasks::call(
             &room.session,
             &shower(),
             Method::TasksCreate,

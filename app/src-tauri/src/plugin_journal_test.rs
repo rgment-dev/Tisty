@@ -1,10 +1,11 @@
 use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
-use tisty_core::Op;
 use tisty_core::agent::through_plugin;
 use tisty_core::event::{DeviceKind, Event, ListAdd, LogAdd, RecordAdd, StepAdd, TaskAdd};
 use tisty_core::model::{ListId, LogId, StepId, TaskId};
+use tisty_core::{DeviceId, Op};
+use tisty_plugin::calls::tasks::Author;
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::Grant;
 use tisty_plugin::trust::Provenance;

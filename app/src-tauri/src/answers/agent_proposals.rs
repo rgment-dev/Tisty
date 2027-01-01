@@ -4,7 +4,7 @@ use tisty_core::event::{Op, Proposal as Settled};
 
 use super::agents_sync::{Line, compared};
 use super::hook_signals;
-use crate::plugin_journal::hand_named;
+use crate::plugins::kept::hands::hand_named;
 use crate::session::Reads;
 use crate::{Answer, Refusal, Session};
 use tisty_core::api::documents::docs;

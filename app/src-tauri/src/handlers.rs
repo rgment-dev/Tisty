@@ -1,3 +1,4 @@
+use crate::plugins::kept::undo;
 use crate::plugins::running::{
     capture, cards, folders, health, items, launch, media, open, settings, trees, went, written,
 };
@@ -8,7 +9,7 @@ use crate::{
 };
 use crate::{
     plugin_bridge, plugin_copy, plugin_create, plugin_events, plugin_lending, plugin_rounds,
-    plugin_save, plugin_sheets, plugin_undo,
+    plugin_save, plugin_sheets,
 };
 
 // Every command the window calls sits in one list: Tauri takes one handler and two cannot be chained.
@@ -198,8 +199,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         crate::plugins::running::looking::plugin_look_own,
         crate::plugins::running::installing::plugins_paused,
         plugin_bridge::plugin_cancel,
-        plugin_undo::plugin_undo,
-        plugin_undo::plugin_undo_forget,
+        undo::plugin_undo,
+        undo::plugin_undo_forget,
         capture::plugin_captures,
         capture::plugin_capture,
         capture::plugin_captured,

@@ -21,7 +21,7 @@ impl Approved {
                         || method.beside().contains(&it.id.as_str())
                         || method.also() == Some(it.id.as_str())
                         || (method == Method::DocsMoveEntry
-                            && it.id == crate::plugin_tasks::PERMISSION)
+                            && it.id == crate::plugins::asking::tasks::PERMISSION)
                 }
             });
             its.cloned().collect::<Vec<_>>()

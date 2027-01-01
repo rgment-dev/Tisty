@@ -10,7 +10,7 @@ use tisty_plugin::calls::Fault;
 use tisty_plugin::calls::activity::{ActivityNote, NoteTone, RunEnd, RunVersion, ScorePart};
 
 use crate::answers::agent_docs;
-use crate::plugin_journal::hand_named;
+use crate::plugins::kept::hands::hand_named;
 
 // One of each so many.
 const OFTEN_AMISS: u32 = 50;

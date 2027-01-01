@@ -206,5 +206,5 @@ pub fn plugin_undo_forget(
 }
 
 #[cfg(test)]
-#[path = "plugin_undo_test.rs"]
+#[path = "undo_test.rs"]
 mod tests;

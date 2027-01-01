@@ -186,7 +186,7 @@ fn shown(
         via: drafted
             .via
             .as_deref()
-            .map(crate::plugin_journal::hand_shown),
+            .map(crate::plugins::kept::hands::hand_shown),
         fits,
         files: made
             .files
@@ -231,7 +231,10 @@ pub(crate) fn told(session: &impl Reads) -> Vec<Told> {
             kind: one.made.kind.clone(),
             name: one.made.name.clone(),
             at: one.at.to_string(),
-            via: one.via.as_deref().map(crate::plugin_journal::hand_named),
+            via: one
+                .via
+                .as_deref()
+                .map(crate::plugins::kept::hands::hand_named),
         })
         .collect()
 }

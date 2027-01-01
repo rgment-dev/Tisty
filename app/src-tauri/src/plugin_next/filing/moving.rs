@@ -15,10 +15,10 @@ use super::super::Asked;
 use super::folders::{takes, within_agents};
 use super::{OPENS, docs_told};
 use crate::plugin_docs::{refused, shown_first};
-use crate::plugin_undo::{Did, Done, offer};
 use crate::plugins::door::reach::doc_within;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::undo::{Did, Done, offer};
 use crate::to_window::wrote_beyond;
 use crate::{Answer, Refusal, Session, doc_out, folder_open, held};
 

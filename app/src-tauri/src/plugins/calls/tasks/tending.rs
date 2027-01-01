@@ -10,8 +10,8 @@ use tisty_plugin::calls::things::{Outcome, Settled, Thing};
 use tisty_plugin::calls::{Cause, Fault, Id, Refused};
 use tisty_plugin::record::Installed;
 
-use super::Asked;
-use crate::plugin_undo::{Did, Done, offer};
+use crate::plugin_next::Asked;
+use crate::plugins::kept::undo::{Did, Done, offer};
 use crate::plugins::kept::why;
 use crate::{Refusal, Session};
 
@@ -50,7 +50,7 @@ struct Tending<'a> {
     stopped: &'a dyn Fn() -> bool,
 }
 
-pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
+pub(crate) fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     let session = asked.app.state::<Mutex<Session>>();
     let tending = Tending {
         session: &session,

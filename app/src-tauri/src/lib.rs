@@ -67,8 +67,6 @@ mod plugin_samples;
 mod plugin_save;
 mod plugin_sessions;
 mod plugin_sheets;
-mod plugin_tasks;
-mod plugin_undo;
 mod plugins;
 mod queued;
 mod quick_keys;

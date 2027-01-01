@@ -1,16 +1,28 @@
 use std::collections::BTreeMap;
+use std::time::Duration;
 
-use tisty_core::event::{DeviceKind, Event, ListAdd};
+use serde_json::json;
+use tisty_core::event::{DeviceKind, Event, ListAdd, TaskAdd};
+use tisty_core::model::{DateSpec, ListId};
+use tisty_core::{DeviceId, Op, Paths, Pen, State, Store, TaskId};
 use tisty_plugin::bridge::METHODS;
-use tisty_plugin::calls::tasks::{LONGEST_NOTE, LONGEST_TITLE, MOST_STEPS};
+use tisty_plugin::calls::items::MOST_AT_A_TIME;
+use tisty_plugin::calls::tasks::{LONGEST_NOTE, LONGEST_STEP, LONGEST_TITLE, MOST_STEPS};
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::Grant;
 use tisty_plugin::trust::Provenance;
+use ulid::Ulid;
 
 use super::*;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugin_bridge::lacks;
+use crate::plugins::asking::tasks::Planned;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::kept::pace::MOST_CHANGED;
+use crate::plugins::kept::pace::{A_WHILE, Pace};
 
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_tasks_here_test.rs"]
+#[path = "answer_here_test.rs"]
 mod here;
 
 fn agent() -> DeviceId {
@@ -798,7 +810,7 @@ fn a_list_that_does_not_exist_and_one_out_of_reach_are_missing_alike() {
 
 fn declared_examples(method: &str) -> Vec<(Value, Value)> {
     let document: Value = serde_json::from_str(include_str!(
-        "../../../packages/tisty-api/contract/openrpc.json"
+        "../../../../../../packages/tisty-api/contract/openrpc.json"
     ))
     .unwrap();
     let declared = document["methods"]

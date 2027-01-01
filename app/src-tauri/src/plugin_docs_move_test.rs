@@ -1110,7 +1110,7 @@ fn moving_an_idea_to_a_task_spends_the_pace_of_the_plugins_writes_to_the_tasks()
     let other = room.sheet(SHEET);
     let who = guest();
     let create = || {
-        crate::plugin_tasks::call(
+        crate::plugins::calls::tasks::call(
             &room.session,
             &who,
             Method::TasksCreate,
@@ -1136,9 +1136,11 @@ fn an_idea_moved_again_while_the_tasks_are_taken_spends_one_turn_of_the_pace() {
     let (sheet, who) = (room.sheet(SHEET), guest());
     let create = || {
         let args = json!({"title": "x"});
-        crate::plugin_tasks::call(&room.session, &who, Method::TasksCreate, &args, &|| false)
-            .map(|_| ())
-            .map_err(|fault| fault.why)
+        crate::plugins::calls::tasks::call(&room.session, &who, Method::TasksCreate, &args, &|| {
+            false
+        })
+        .map(|_| ())
+        .map_err(|fault| fault.why)
     };
     for _ in 1..20 {
         create().unwrap();

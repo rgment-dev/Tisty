@@ -15,8 +15,8 @@ use crate::answers::{
     agent_changes, agent_docs, agent_drafts, agent_rows, agent_skills, agents_readers, user_hooks,
 };
 use crate::plugin_bridge::Refused;
-use crate::plugin_journal::hand_named;
 use crate::plugins::asking::agents::wording::{as_declared, kebab};
+use crate::plugins::kept::hands::hand_named;
 use crate::wiring::shared_skills;
 
 // The window's own answers keep their names: here each takes the ones the API gives the same thing everywhere.
