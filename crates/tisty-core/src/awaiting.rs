@@ -64,12 +64,6 @@ pub struct Card {
     /// Names the words the last yes was about to leave.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agreed: Option<String>,
-    /// The permission it came under, when Tisty laid it here for the plugin; none when the plugin proposed it itself.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub through: Option<String>,
-    /// What another program does with the file its words go to.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub taken: Option<Taken>,
     /// Whoever proposed it was removed: it can only be left, though another comes under that id.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub left: bool,
@@ -79,13 +73,6 @@ impl Card {
     pub fn is_of(&self, by: &Whose) -> bool {
         !self.left && self.by == *by
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Taken {
-    Obeyed,
-    Run,
 }
 
 /// How something that waited ended, for whoever laid it here.
@@ -126,10 +113,6 @@ pub struct Asked<'a> {
     pub read: Option<&'a str>,
     pub why: Option<&'a str>,
     pub at: Timestamp,
-    pub through: Option<&'a str>,
-    pub taken: Option<Taken>,
-    /// One of its own that this comes in place of.
-    pub instead: Option<Ulid>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -205,8 +188,6 @@ impl Shelf {
             // Counted for who may not read it, its length would show in when there is no more room.
             bytes: (asked.text.len() + base.filter(|_| !blind).map_or(0, str::len)) as u64,
             agreed: None,
-            through: asked.through.map(str::to_owned),
-            taken: asked.taken,
             left: false,
         };
         let _turn = turn();
@@ -217,22 +198,17 @@ impl Shelf {
             .collect();
         // To who may not read it, the same name again says nothing of whether it changed meanwhile.
         let again = |one: &&Card| {
-            (&one.of, &one.print, &one.through) == (&card.of, &card.print, &card.through)
-                && (blind || one.base == card.base)
+            (&one.of, &one.print) == (&card.of, &card.print) && (blind || one.base == card.base)
         };
         // One whose words are lost or altered can never be decided, so the same words sent again take its place.
         let (had, broken): (Vec<_>, Vec<_>) = mine
             .iter()
             .filter(again)
             .partition(|one| self.read(one.id).is_some());
-        let instead = mine.iter().find(|one| Some(one.id) == asked.instead);
         if let Some(had) = had.first() {
-            if let Some(old) = instead.filter(|old| old.id != had.id) {
-                self.taken_out(old.id)?;
-            }
             return Ok(Proposed::As(had.id));
         }
-        let goes = |one: &Card| broken.iter().chain(&instead).any(|gone| gone.id == one.id);
+        let goes = |one: &Card| broken.iter().any(|gone| gone.id == one.id);
         let left = mine.iter().filter(|one| !goes(one));
         let calls = self.calls()?;
         let calls = calls.iter().filter(|one| one.by == card.by);
@@ -251,10 +227,6 @@ impl Shelf {
         self.laid(&card, asked.text, base).inspect_err(|_| {
             self.emptied(card.id);
         })?;
-        // Last, so one is always waiting: cut short here, both are.
-        if let Some(old) = instead {
-            self.taken_out(old.id)?;
-        }
         Ok(Proposed::As(card.id))
     }
 
@@ -349,7 +321,7 @@ impl Shelf {
         }
     }
 
-    /// The person decided it. It says how it ended for whoever laid it, until they have heard or nobody asked for long.
+    /// The person decided it. It says how it ended for whoever laid it, until nobody asked for long.
     pub fn settle(&self, id: Ulid, took: bool) -> Result<bool> {
         self.settled(id, took, None)
     }
@@ -394,15 +366,6 @@ impl Shelf {
         let _turn = turn();
         let ended = self.ended(id)?.filter(|one| one.by == *by && one.took);
         Ok(ended.and_then(|one| one.made))
-    }
-
-    /// Whoever laid it knows by now how it ended.
-    pub fn heard(&self, id: Ulid, by: &Whose) -> Result<()> {
-        let _turn = turn();
-        match self.ended(id)?.filter(|one| one.by == *by) {
-            Some(_) => Ok(std::fs::remove_file(self.at(id, ENDED))?),
-            None => Ok(()),
-        }
     }
 
     /// Whose it is, words or a call.

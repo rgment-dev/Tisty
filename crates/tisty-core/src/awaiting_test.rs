@@ -59,9 +59,6 @@ fn changing<'a>(
         read: Some(read),
         why: None,
         at: at(0),
-        through: None,
-        taken: None,
-        instead: None,
     }
 }
 
@@ -74,9 +71,6 @@ fn making<'a>(by: &'a Whose, text: &'a str) -> Asked<'a> {
         read: None,
         why: None,
         at: at(0),
-        through: None,
-        taken: None,
-        instead: None,
     }
 }
 
@@ -99,8 +93,6 @@ fn card(id: Ulid, by: &Whose, of: Option<Thing>, text: &str, bytes: u64) -> Card
         base: None,
         bytes,
         agreed: None,
-        through: None,
-        taken: None,
         left: false,
     }
 }
@@ -1531,26 +1523,13 @@ fn who_may_not_read_it_is_kept_waiting_whatever_it_says_and_waits_once() {
 }
 
 #[test]
-fn how_one_ended_is_kept_until_heard_or_ninety_days_pass() {
+fn how_one_ended_is_kept_until_ninety_days_pass() {
     let (_dir, _paths, shelf) = desk();
     let by = published("notes");
     let doc = some_doc();
     let read = print_of_text("now\n");
-    let laid = |text| Asked {
-        through: Some("mirror.in"),
-        taken: None,
-        ..changing(&by, &doc, "now\n", &read, text)
-    };
-    let (heard, forgotten) = (put(&shelf, &laid("one\n")), put(&shelf, &laid("two\n")));
-    let plain = put(&shelf, &changing(&by, &doc, "now\n", &read, "three\n"));
-    for id in [heard, forgotten, plain] {
-        shelf.settle(id, false).unwrap();
-    }
-    assert_eq!(shelf.became(plain, &by).unwrap(), Became::Left);
-    shelf.heard(heard, &by_hand("notes")).unwrap();
-    assert_eq!(shelf.became(heard, &by).unwrap(), Became::Left);
-    shelf.heard(heard, &by).unwrap();
-    assert_eq!(shelf.became(heard, &by).unwrap(), Became::Gone);
+    let forgotten = put(&shelf, &changing(&by, &doc, "now\n", &read, "one\n"));
+    shelf.settle(forgotten, false).unwrap();
 
     let in_days = |days: i64| Timestamp::now() + SignedDuration::from_hours(24 * days);
     shelf.swept(in_days(80), |_| false).unwrap();
@@ -1565,14 +1544,7 @@ fn an_ending_that_cannot_be_read_now_is_not_told_as_taken_back() {
     let by = published("notes");
     let doc = some_doc();
     let read = print_of_text("now\n");
-    let id = put(
-        &shelf,
-        &Asked {
-            through: Some("mirror.in"),
-            taken: None,
-            ..changing(&by, &doc, "now\n", &read, "one\n")
-        },
-    );
+    let id = put(&shelf, &changing(&by, &doc, "now\n", &read, "one\n"));
     let part = |one: &str| paths.proposals().join(format!("{id}.{one}"));
     let card = std::fs::read(part("json")).unwrap();
 

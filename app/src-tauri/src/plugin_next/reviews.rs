@@ -4,7 +4,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::AppHandle;
 use tisty_core::api::documents::awaiting::{
-    self, After, Asked as Proposing, Became, By, Kind, Name, Proposed, Shelf, Taken, Waits,
+    self, After, Asked as Proposing, Became, By, Kind, Name, Proposed, Shelf, Waits,
 };
 use tisty_core::api::documents::docs::{self, print_of_text};
 use tisty_core::api::documents::places::Making;
@@ -17,7 +17,6 @@ use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Op, Paths, State};
 use tisty_markdown::front;
 use tisty_plugin::bridge::{Kind as Types, Target, holds, holds_root, reaches};
-use tisty_plugin::calls::files::PlaceUse;
 use tisty_plugin::calls::reviews::{
     ReviewCard, ReviewComputer, ReviewKind, ReviewOutcome, ReviewsDrop, ReviewsList, ReviewsOpen,
     ReviewsOutcome, ReviewsPropose,
@@ -296,16 +295,11 @@ fn with_agents(now: &Session, proposed: Vec<awaiting::Card>) -> Vec<Waits> {
 /// What a proposal has to be when it is made, and still be when the person says yes to it.
 fn fits_a_change(
     now: &Session,
-    (record, permission): (&Installed, &str),
+    record: &Installed,
     kept: &Paper,
     (was, will): (&str, &str),
 ) -> Result<(), Fault> {
-    // Not every permission can be given over the folder of assistants; whoever may propose there was let in by the person.
-    let door = match holds_root(record, permission, Root::Agents) {
-        true => permission,
-        false => PROPOSE,
-    };
-    open_to_change(now, Some((record, door)), kept).and_then(|opened| {
+    open_to_change(now, Some((record, PROPOSE)), kept).and_then(|opened| {
         let class = policy::class_held(&now.paths.docs(), &now.state, kept);
         stays_as_it_is(opened, class, (was, will), Ideas::AsTheyAre)
     })?;
@@ -331,103 +325,13 @@ fn fits_something_new(
         .map_err(|_| Refused::Unfit.into())
 }
 
-/// Words Tisty brings for a plugin under another of its permissions, to wait here for the person.
-pub struct Brought<'a> {
-    pub record: &'a Installed,
-    /// The permission they come under. Without it, or out of its reach, neither do they wait nor can they be taken.
-    pub through: &'static str,
-    /// The document they change, with the words both sides last agreed on; or the folder for a new one, and none.
-    pub of: Option<&'a Kept>,
-    pub since: Option<&'a str>,
-    pub text: &'a str,
-    pub why: Option<&'a str>,
-    /// The name of an earlier one of the same plugin that these replace.
-    pub instead: Option<&'a str>,
-    /// What another program does with the file a yes would write them in, for the person to be told.
-    pub taken: Option<PlaceUse>,
-}
-
-/// Leaves them waiting and gives their name; none when both sides say the same. `laid` tells the window.
-#[allow(dead_code)]
-pub fn wait(now: &Session, brought: &Brought<'_>) -> Result<Option<String>, Fault> {
-    let Brought {
-        record, through, ..
-    } = *brought;
-    let text = docs::settled(body(brought.text)?);
-    match (brought.of, brought.since) {
-        (Some(Kept::Doc(id)), Some(_)) => {
-            let there = now.state.docs.get(id);
-            let kept = there
-                .filter(|kept| within(now, record, through, Place::In(kept)))
-                .ok_or(Refused::Missing)?;
-            let was = docs::read(&now.paths.docs(), &kept.file).map_err(unread)?;
-            if was == text {
-                return agreed(now, brought);
-            }
-            fits_a_change(now, (record, through), kept, (&was, &text))?;
-        }
-        (Some(Kept::Folder(_)) | None, None) => {
-            let folder = match brought.of {
-                Some(Kept::Folder(id)) => Some(*id),
-                _ => None,
-            };
-            if !within(now, record, through, Place::Into(folder)) {
-                return Err(Refused::Missing.into());
-            }
-            fits_something_new(now, record, folder, &text)?;
-        }
-        _ => return Err(Refused::Unfit.into()),
-    }
-    let base = brought.since.map(docs::settled);
-    let since = base.as_deref().map(print_of_text);
-    let why = brought.why.map(veiled_text);
-    let asking = Proposing {
-        by: &whose(record),
-        of: brought.of,
-        text: &text,
-        now: base.as_deref(),
-        read: since.as_deref(),
-        why: why.as_deref(),
-        at: jiff::Timestamp::now(),
-        through: Some(through),
-        taken: brought.taken.and_then(taken_as),
-        instead: brought.instead.and_then(proposed_as),
-    };
-    match Shelf::of(&now.paths).propose(&asking).map_err(failed)? {
-        Proposed::As(id) => Ok(Some(Name::Proposed(id).to_string())),
-        Proposed::Same => agreed(now, brought),
-        Proposed::Changed | Proposed::Unfit => Err(Refused::Unfit.into()),
-        Proposed::TooLong => Err(Refused::TooBig.into()),
-        Proposed::Full => Err(Refused::Full.into()),
-    }
-}
-
-// Both sides say the same, so what waited before has nothing left to ask.
-fn agreed(now: &Session, brought: &Brought<'_>) -> Result<Option<String>, Fault> {
-    if let Some(old) = brought.instead {
-        unwait(now, brought.record, old)?;
-    }
-    Ok(None)
-}
-
 /// How what it left waiting ended, even with Tisty closed in between. What cannot be read now is asked again later.
-pub fn became(now: &Session, record: &Installed, name: &str) -> Result<Became, Fault> {
+fn became(now: &Session, record: &Installed, name: &str) -> Result<Became, Fault> {
     match proposed_as(name) {
         Some(id) => Shelf::of(&now.paths)
             .became(id, &whose(record))
             .map_err(failed),
         None => Ok(Became::Gone),
-    }
-}
-
-/// Whoever left it waiting has noted how it ended.
-#[allow(dead_code)]
-pub fn heard(now: &Session, record: &Installed, name: &str) -> Result<(), Fault> {
-    match proposed_as(name) {
-        Some(id) => Shelf::of(&now.paths)
-            .heard(id, &whose(record))
-            .map_err(failed),
-        None => Ok(()),
     }
 }
 
@@ -513,15 +417,6 @@ fn whole(now: &Session, one: &Waits) -> Option<String> {
             words_of(now, &one.name)
         }
         Name::Proposed(_) | Name::Other(_) => words_of(now, &one.name),
-    }
-}
-
-/// It takes back what it left, as when both sides came to say the same.
-#[allow(dead_code)]
-pub fn unwait(now: &Session, record: &Installed, name: &str) -> Result<bool, Fault> {
-    match proposed_as(name) {
-        Some(id) => calls::take_back(&Shelf::of(&now.paths), id, record).map_err(failed),
-        None => Ok(false),
     }
 }
 
@@ -616,9 +511,6 @@ impl Desk<'_> {
             read: read.filter(|_| self.reads()),
             why: why.as_deref(),
             at: jiff::Timestamp::now(),
-            through: None,
-            taken: None,
-            instead: None,
         };
         let (answer, review) = match shelf.propose(&asking).map_err(failed)? {
             Proposed::As(id) => (Outcome::Waiting, Some(Name::Proposed(id).to_string())),
@@ -676,7 +568,7 @@ impl Desk<'_> {
         let print = print_of_text(&was);
         match self.reads() {
             true if print != read => return Err(Fault::changed(print)),
-            true => fits_a_change(now, (self.record, PROPOSE), kept, (&was, text))?,
+            true => fits_a_change(now, self.record, kept, (&was, text))?,
             // Refused for what the document is, it would learn that; the yes judges it again and the window says why.
             false if self.never_fits(text) => return Err(Refused::Unfit.into()),
             false => {}
@@ -1070,7 +962,7 @@ enum Said {
     /// Its own files tell it.
     Kept(ulid::Ulid),
     Known {
-        taken: Option<Taken>,
+        runs: bool,
         base: Option<String>,
     },
     /// Whether the text it sends runs and the type that gives, and every document of it with what each said, only for who
@@ -1082,25 +974,9 @@ enum Said {
     },
 }
 
-fn taken_as(takes: PlaceUse) -> Option<Taken> {
-    match takes {
-        PlaceUse::Obeyed => Some(Taken::Obeyed),
-        PlaceUse::Runnable => Some(Taken::Run),
-        PlaceUse::Read | PlaceUse::In | PlaceUse::Out => None,
-    }
-}
-
 // The folder of assistants has its own round, which writes these in a file that an assistant runs.
-fn assistants_run(text: &str) -> bool {
+pub(super) fn assistants_run(text: &str) -> bool {
     Card::of(text).is_some_and(|card| card.kind == Written::Hook)
-}
-
-/// What another program would do with what a yes leaves.
-pub(super) fn taken_of(card: &awaiting::Card, text: &str) -> Option<Taken> {
-    match assistants_run(text) {
-        true => Some(Taken::Run),
-        false => card.taken,
-    }
 }
 
 impl Words {
@@ -1111,10 +987,7 @@ impl Words {
         read: Option<&Paper>,
         lang: &'static str,
     ) -> Self {
-        let known = |runs: bool, base| Said::Known {
-            taken: runs.then_some(Taken::Run),
-            base,
-        };
+        let known = |runs: bool, base| Said::Known { runs, base };
         let said = match &one.name {
             Name::Proposed(id) => Said::Kept(*id),
             Name::AgentChange(id) => match now.state.proposals.get(id) {
@@ -1154,17 +1027,18 @@ impl Words {
     /// Also of what type they are, by themselves.
     fn told(self, shelf: &Shelf, record: &Installed) -> (Vec<String>, String) {
         let mut moved = false;
+        let runs_it = |runs: bool| runs.then_some("reviewRuns");
         let (taken, base, kind) = match self.said {
             Said::Kept(id) => match shelf.read(id) {
                 Some(one) => (
-                    taken_of(&one.card, &one.text),
+                    runs_it(assistants_run(&one.text)),
                     one.card.base,
                     kind_of(record, &one.text),
                 ),
                 None => (None, None, "doc".to_owned()),
             },
             // The header Tisty writes in what an agent drafts gives it no other type.
-            Said::Known { taken, base } => (taken, base, "doc".to_owned()),
+            Said::Known { runs, base } => (runs_it(runs), base, "doc".to_owned()),
             Said::Called {
                 mut runs,
                 kind,
@@ -1176,17 +1050,12 @@ impl Words {
                         runs |= assistants_run(&says);
                     }
                 }
-                let taken = if runs { Taken::Run } else { Taken::Obeyed };
-                (Some(taken), None, kind)
+                (runs_it(runs).or(Some("reviewObeyed")), None, kind)
             }
         };
         let stale = self.doc.zip(base).is_some_and(|((docs, file), base)| {
             docs::read(&docs, &file).is_ok_and(|says| print_of_text(&says) != base)
         }) || moved;
-        let taken = taken.map(|taken| match taken {
-            Taken::Obeyed => "reviewObeyed",
-            Taken::Run => "reviewRuns",
-        });
         let keys = stale.then_some("reviewStale").into_iter().chain(taken);
         let notes = keys.map(|key| native::text(self.lang, key).to_owned());
         (notes.collect(), kind)

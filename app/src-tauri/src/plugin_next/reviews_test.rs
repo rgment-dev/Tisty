@@ -225,9 +225,6 @@ impl Room {
             read: read.as_deref(),
             why: None,
             at: at(second),
-            through: None,
-            taken: None,
-            instead: None,
         };
         match Shelf::of(&self.paths()).propose(&asked).unwrap() {
             Proposed::As(id) => Name::Proposed(id).to_string(),

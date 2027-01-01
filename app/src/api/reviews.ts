@@ -49,8 +49,8 @@ export interface ReviewShown {
   /** Why it can only be left. */
   readonly shut: Refusal | null;
   readonly veiled: boolean;
-  /** What another program does with the file its words go to. */
-  readonly taken: "obeyed" | "run" | null;
+  /** It is a script an agent can run on this computer. */
+  readonly runs: boolean;
 }
 
 export interface ReviewTold {

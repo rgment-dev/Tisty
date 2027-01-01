@@ -269,14 +269,9 @@ describe("the window of what a plugin proposed", () => {
 
   it("says that a hook is a script, and that the line endings change too", () => {
     const { looked } = leaves();
-    drawn({ taken: "run", leaves: leaves({ looked: { ...looked, endings: true } }) });
+    drawn({ runs: true, leaves: leaves({ looked: { ...looked, endings: true } }) });
     expect(dialog().textContent).toContain(t("reviewRuns"));
     expect(dialog().textContent).toContain(t("reviewEndingsToo"));
-  });
-
-  it("says that another program obeys what it is about to be written in", () => {
-    drawn({ taken: "obeyed" });
-    expect(dialog().textContent).toContain(t("reviewObeyed"));
   });
 
   it("spells out the characters that would reorder a name", () => {

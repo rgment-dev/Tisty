@@ -33,6 +33,6 @@ export const shownReview = (over: Partial<ReviewShown> = {}): ReviewShown => ({
   leaves: leaves(),
   shut: null,
   veiled: false,
-  taken: null,
+  runs: false,
   ...over,
 });
