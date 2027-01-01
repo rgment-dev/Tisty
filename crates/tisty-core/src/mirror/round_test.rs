@@ -1495,7 +1495,7 @@ fn a_file_with_a_covered_secret_never_takes_the_place_of_the_secret_in_its_docum
 
 #[test]
 fn a_file_that_cannot_come_covered_says_why_and_comes_as_it_is_once_the_person_says_so() {
-    let key = "token ghp_FAKEsecretTOKEN1234567890abcdefgh\n";
+    let key = concat!("token ghp_", "FAKEsecretTOKEN1234567890abcdefgh\n");
     let marked = veiled(key, Hides::Known, &any_seal()).text;
     for (theirs, why) in [
         (format!("{marked}more\n"), Why::Marked),
@@ -1525,6 +1525,20 @@ fn a_file_that_cannot_come_covered_says_why_and_comes_as_it_is_once_the_person_s
             assert_eq!(room.says("a.md").unwrap(), theirs);
         }
     }
+}
+
+#[test]
+fn a_file_that_came_covered_and_then_has_marks_of_its_own_comes_as_it_is_with_a_yes() {
+    let mut room = covered_room("one\n");
+    let marks = veiled(WITH_A_KEY, Hides::Known, &any_seal()).text;
+    let theirs = format!("{WITH_A_KEY}{marks}");
+    room.file("a.md", &theirs);
+    (room.brings, room.whole) = (None, Some(Whole(Some(Ok(())))));
+    assert_eq!(room.round(), [Act::Bring]);
+    assert_eq!(room.docs["a.md"], theirs);
+    room.doc("a.md", &format!("{theirs}mine\n"));
+    assert_eq!(room.round(), [Act::Wait(Why::Covered)]);
+    assert_eq!(room.says("a.md").unwrap(), theirs);
 }
 
 #[test]

@@ -416,6 +416,24 @@ fn a_file_a_plugin_makes_is_not_written_over_while_it_holds_a_password_or_is_too
 }
 
 #[test]
+fn a_file_with_what_no_mark_covers_is_written_over_while_its_document_says_it_too() {
+    let two = "password: wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEY\n".repeat(2);
+    for (words, act) in [
+        (format!("# mine\n{two}"), Act::Write),
+        ("# mine\n".to_owned(), Act::Wait(Why::Secret)),
+    ] {
+        let mut room = room(BOTH);
+        room.keys = Some(Ok(()));
+        assert_eq!(room.round(), Act::Write);
+        room.file(&format!("[{two}]"));
+        room.doc = words;
+        assert_eq!(room.round(), Act::Wait(Why::Both));
+        room.answers(Side::Doc);
+        assert_eq!(room.round(), act);
+    }
+}
+
+#[test]
 fn a_long_file_the_person_left_out_stays_out_and_one_with_no_password_comes() {
     for (word, act) in [(KEY, Act::Wait(Why::Secret)), ("two", Act::Bring)] {
         let mut room = room(BOTH);

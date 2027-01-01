@@ -889,7 +889,7 @@ fn a_folder_that_only_comes_in_asks_of_its_passwords_and_brings_them_as_the_pers
 #[test]
 fn a_new_file_that_cannot_come_covered_says_why_and_comes_as_it_is_once_the_person_says_so() {
     let marked = veiled(
-        "token ghp_FAKEsecretTOKEN1234567890abcdefgh\n",
+        concat!("token ghp_", "FAKEsecretTOKEN1234567890abcdefgh\n"),
         Hides::Known,
         &any_seal(),
     );

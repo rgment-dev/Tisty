@@ -300,6 +300,11 @@ describe("a file with a password in it that a mirror would move", () => {
     expect(words()).toContain("Con claves tapadas");
     expect(radios()).toEqual(["No traer lo que tiene claves"]);
     expect(words()).toContain(`Acme necesita el permiso «${t("pluginCanSecretsPass")}»`);
+    expect(words()).not.toContain("sin tapar");
+    cleanup();
+    await shown(asking({ ticket: "one", toward: "marked", words: ["leftOut", "asIs"] }));
+    expect(words()).toContain("También trae 3 claves sin tapar");
+    expect(words()).not.toContain("Si las guarda en Tisty");
     cleanup();
     await shown(asking({ ticket: "two", toward: "showing", words: ["leftOut", "asIs"] }));
     expect(words()).toContain("Acme va a copiar a Tisty claves que no se pueden tapar");

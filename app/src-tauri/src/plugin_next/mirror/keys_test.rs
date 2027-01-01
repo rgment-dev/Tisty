@@ -561,6 +561,68 @@ fn a_file_that_cannot_come_covered_is_asked_about_with_its_own_reason() {
 }
 
 #[test]
+fn the_question_names_what_no_mark_covers_and_asks_again_when_there_is_more_of_it() {
+    const LINK: &str = "https://h.example/?token=-----BEGIN PRIVATE KEY-----&x=1\n";
+    let mut bed = comes(PASSES);
+    bed.outside(&format!("{}{LINK}", with(KEY)));
+    assert_eq!(bed.rounds(), [Act::Wait(Why::Showing)]);
+    let lines = |one: &Holding| one.found.iter().map(|one| one.line).collect::<Vec<_>>();
+    assert_eq!(lines(&bed.asked(0).all[0]), [3, 4]);
+
+    let marked = veiled::veiled(&with(KEY), Hides::Known, &Seal::new([0; 32], "x")).text;
+    bed.outside(&marked);
+    assert_eq!(bed.rounds(), [Act::Wait(Why::Marked)]);
+    let asked = bed.asked(0);
+    bed.says_in(Word::AsIs, (&asked.from, Some(&asked.all[0])));
+    bed.outside(&format!("{marked}{LINK}"));
+    assert_eq!(bed.rounds(), [Act::Wait(Why::Marked)]);
+    assert_eq!(lines(&bed.asked(0).all[0]), [4]);
+}
+
+#[test]
+fn a_marked_file_takes_the_place_of_a_password_only_when_the_person_says_it_of_that_file() {
+    let marked = veiled::veiled(&with(KEY), Hides::Known, &Seal::new([0; 32], "x")).text;
+    let mut bed = comes(PASSES);
+    assert_eq!(bed.rounds(), [ASKED]);
+    let asked = bed.asked(0);
+    bed.says_in(Word::AsIs, (&asked.from, None));
+    assert_eq!(bed.rounds(), [Act::Bring]);
+    bed.outside(&marked);
+    assert_eq!(bed.rounds(), [Act::Wait(Why::Marked)]);
+    let asked = bed.asked(0);
+    bed.says_in(Word::AsIs, (&asked.from, None));
+    assert_eq!(bed.rounds(), [Act::Wait(Why::Marked)]);
+    assert_eq!(bed.doc(), with(KEY));
+    bed.says_in(Word::AsIs, (&asked.from, Some(&asked.all[0])));
+    assert_eq!(bed.rounds(), [Act::Bring]);
+    assert_eq!(bed.doc(), marked);
+    bed.outside(&format!("{marked}more\n"));
+    assert_eq!(bed.rounds(), [Act::Bring], "nothing else is lost");
+}
+
+#[test]
+fn what_was_said_of_those_no_mark_covers_comes_before_what_was_said_of_the_others() {
+    let two = "password: wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEY\n".repeat(2);
+    let mut bed = comes(PASSES);
+    assert_eq!(bed.rounds(), [ASKED]);
+    let (of_all, its) = (bed.asked(0).from, bed.asked(0).all);
+    bed.outside(&format!("# Trip\n\n{two}"));
+    assert_eq!(bed.rounds(), [Act::Wait(Why::Showing)]);
+    let asked = bed.asked(0);
+    bed.says_in(Word::AsIs, (&of_all, None));
+    for (one, act) in [(Some(&asked.all[0]), STAYS), (None, STAYS)] {
+        bed.says_in(Word::LeftOut, (&asked.from, one));
+        assert_eq!(bed.rounds(), [act]);
+        kept::let_go(&bed.private(), HERE, PLACE, Some(Toward::Showing)).unwrap();
+    }
+
+    let marked = veiled::veiled(&with(OTHER), Hides::Known, &Seal::new([0; 32], "x")).text;
+    bed.says_in(Word::LeftOut, (&of_all, Some(&its[0])));
+    bed.outside(&format!("{marked}{KEY}\n"));
+    assert_eq!(bed.rounds(), [STAYS]);
+}
+
+#[test]
 fn what_no_mark_covers_is_asked_about_once_and_again_when_it_changes() {
     let two = "password: wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEY\n".repeat(2);
     let mut bed = comes(PASSES);

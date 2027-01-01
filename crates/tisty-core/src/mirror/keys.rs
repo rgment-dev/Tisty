@@ -6,10 +6,11 @@ use std::path::Path;
 use std::rc::Rc;
 
 use super::book::one_name;
+use super::round::covered;
 use super::{Book, Piece, Row, Thing, Ways, Why};
 use crate::linked::{on_disk, printed};
 use crate::veiled::{
-    Hides, Seal, missing, missing_turned, says_more, text_of, told, unnumbered, veiled,
+    Found, Hides, Seal, missing, missing_turned, says_more, text_of, told, unnumbered, veiled,
 };
 
 /// What would be written outside, and where.
@@ -44,15 +45,34 @@ pub struct Arriving<'a> {
 }
 
 impl Arriving<'_> {
-    /// The lines of those words where a mark leaves a password in sight, or all of them when it may go on in others.
+    /// The lines of those words where a mark leaves a password in sight. All the words when it may go on in others, or when
+    /// that is why it cannot come covered and no line shows it.
     pub fn in_sight(&self, words: &str) -> Vec<String> {
-        let name = self.at.file_name().unwrap_or_default().to_string_lossy();
-        let left = left_in_sight(&veiled(words, Hides::of(&name), &any_seal()).text);
+        let left = left_in_sight(&veiled(words, self.hides, &any_seal()).text);
         let goes_on = |line: &String| crate::agent::opens_a_private_key(line);
-        match left.is_empty() || left.iter().any(goes_on) {
+        let unseen = left.is_empty() && self.whole == Some(Why::Showing);
+        match unseen || left.iter().any(goes_on) {
             true => vec![words.to_owned()],
             false => left,
         }
+    }
+
+    /// Each of those by its name and its line, with what a mark would leave in sight when that is for the person to say.
+    pub fn found(&self) -> Vec<Found> {
+        let text = String::from_utf8_lossy(self.words);
+        let mut found = veiled(&text, self.hides, &any_seal()).found;
+        if self.whole.is_some() {
+            let all = crate::agent::secrets_in(text.as_bytes()).into_iter();
+            let more = all.filter(|one| found.iter().all(|seen| seen.line != one.line));
+            let more: Vec<_> = more
+                .map(|one| Found {
+                    named: one.named,
+                    line: one.line,
+                })
+                .collect();
+            found.extend(more);
+        }
+        found
     }
 
     /// What seals its marks, the same each time it comes.
@@ -218,10 +238,17 @@ impl Thing<'_> {
             None => Some(Why::TooBig),
             Some(now) => {
                 let hides = self.hides();
-                let holds = self.keys_in(now, hides).is_err() || self.lacks(now, hides) > 0;
-                holds.then_some(Why::Secret)
+                let shows = self.keys_in(now, hides).is_err() && !self.says_in_sight(now, hides);
+                (shows || self.lacks(now, hides) > 0).then_some(Why::Secret)
             }
         }
+    }
+
+    /// Whether its document says too what a mark would leave in sight of a file.
+    fn says_in_sight(&self, now: &[u8], hides: Hides) -> bool {
+        let what = self.arriving("", now, (hides, Some(Why::Showing)));
+        let said = what.in_sight(self.words);
+        text_of(now).is_some_and(|text| what.in_sight(&text).iter().all(|one| said.contains(one)))
     }
 
     /// Whether its plugin is to turn the passwords of its file as they are. A long file is not looked through here, and its
@@ -288,11 +315,19 @@ impl Thing<'_> {
         let hides = self.hides();
         match self.keys_in(now, hides) {
             Ok(0) => 0,
-            many => match self.lets_into("", now, hides, many.err()) {
+            many => match self.lets_into("", now, hides, why_whole(now, many)) {
                 Ok(seal) if !seal.hides() => 0,
                 _ => many.unwrap_or(1),
             },
         }
+    }
+}
+
+/// Why a file with so many passwords cannot come covered, or none when it can.
+fn why_whole(now: &[u8], many: Result<usize, Why>) -> Option<Why> {
+    match covered(now) {
+        true => Some(Why::Marked),
+        false => many.err(),
     }
 }
 

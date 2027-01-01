@@ -85,6 +85,10 @@ const WHOLE: Partial<Readonly<Record<PassingToward, Word>>> = {
 const keysIn = (things: readonly PassingThing[]): number =>
   things.reduce((all, { keys, more }) => all + Math.max(1, keys.length + more), 0);
 
+/** Those a file with marks has in sight too. */
+const bareIn = (things: readonly PassingThing[]): number =>
+  things.reduce((all, { keys, more }) => all + keys.length + more, 0);
+
 const listed = (all: readonly string[]): string =>
   new Intl.ListFormat(locale(), { type: "conjunction" }).format(all);
 
@@ -168,9 +172,7 @@ function Readers({ passing, keys, end }: AllReads) {
       )}
       {(kept.length > 0 || agents || travels) && (
         <>
-          {toward !== "in" && (
-            <p className="mt-1.5 text-soft">{perCount("pluginPassingKeeps", keys)}</p>
-          )}
+          {here && <p className="mt-1.5 text-soft">{perCount("pluginPassingKeeps", keys)}</p>}
           <ul className="mt-0.5 list-disc space-y-0.5 pl-4">
             {kept.map(([id, one]) => (
               <Reader key={id} name={plainToSee(one.name)} reader={one} keys={keys} />
@@ -240,6 +242,7 @@ function Asked({ passing }: { passing: Passing }) {
   const once = word === "asIs" && !lasts;
   const keys = keysIn(things) + more;
   const whole = WHOLE[toward];
+  const bared = toward === "marked" ? bareIn(things) : 0;
   const bare = toward === "marked" ? "pluginPassingMarkedKeys" : "pluginSendKeyBare";
   const why = useId();
   const end = useRef<HTMLSpanElement>(null);
@@ -295,6 +298,11 @@ function Asked({ passing }: { passing: Passing }) {
         <p className="mt-1 text-[11.5px] text-soft">{perCount("pluginSendKeysMore", more)}</p>
       )}
       <p className="mt-1.5 text-[11.5px] text-soft">{t(whole ?? "pluginSendKeysWhy")}</p>
+      {bared > 0 && (
+        <p className="mt-1.5 text-[11.5px] text-hue-amber">
+          {perCount("pluginPassingMarkedBare", bared)}
+        </p>
+      )}
       <fieldset className="mt-4 space-y-3">
         <legend className="sr-only">{t("pluginPassingWhat")}</legend>
         {words.includes("covered") && (

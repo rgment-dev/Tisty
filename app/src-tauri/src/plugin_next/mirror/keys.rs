@@ -2,7 +2,7 @@
 //! of them, read each time as they may take it back, and those they are still to be asked about. The plugin learns neither.
 
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -146,7 +146,7 @@ impl KeysHere {
     pub fn told_nothing(&self, name: &str) -> bool {
         let unsaid = self.unsaid.borrow();
         let one = unsaid.get(name);
-        one.is_some_and(|one| one.from.toward != Toward::Out)
+        one.is_some_and(|one| one.from.toward.into_tisty())
     }
 
     fn asks(&self, one: One) {
@@ -187,13 +187,13 @@ impl Keys for KeysHere {
         let text = String::from_utf8_lossy(what.words);
         let prints = |words: &str| {
             let mut all = veiled::prints(words, what.hides, &key, &about);
-            if what.whole == Some(Why::Showing) {
+            if what.whole.is_some() {
                 let left = what.in_sight(words);
                 all.extend(left.iter().map(|one| key.print(&about, one.as_bytes())));
             }
             all
         };
-        let mut keys = prints(&text);
+        let keys = prints(&text);
         if what.whole.is_none() && keys.is_empty() {
             return Ok(seal);
         }
@@ -204,38 +204,47 @@ impl Keys for KeysHere {
         }
         let now = (self.readers(&by, record, Toward::In)).ok_or(Why::Failed)?;
         let private = self.paths.private();
-        let from = self.from((&by, place), what.root, Toward::In);
         let toward = match what.whole {
             None => Toward::In,
-            Some(why) => {
-                let of_all = plugin_passing::said_in_a_round(&private, record, (&from, None), &now);
-                match (why, of_all) {
-                    (_, Some(Word::LeftOut)) if !keys.is_empty() => return Err(Why::Secret),
-                    (Why::Marked, _) => Toward::Marked,
-                    (_, Some(Word::AsIs)) => return Ok(Seal::open()),
-                    _ => Toward::Showing,
-                }
-            }
+            Some(Why::Marked) => Toward::Marked,
+            Some(_) => Toward::Showing,
         };
-        if toward == Toward::Marked {
-            keys.insert(key.print(&about, b"marked"));
-        }
-        let from = Source { toward, ..from };
-        let one = Holding {
+        let from = self.from((&by, place), what.root, toward);
+        let mut one = Holding {
             about,
             title: inside(what.root, what.at),
-            found: veiled::veiled(&text, what.hides, &seal).found,
+            found: what.found(),
             keys,
         };
-        let of_it = kept::said_of_it(&private, &record.id, &from, &one);
+        let said = |from: &Source, one: &Holding| {
+            plugin_passing::said_in_a_round(&private, record, (from, Some(one)), &now)
+        };
+        // What they said of those that can be covered holds while they say nothing of these.
+        let of_others = what.whole.and_then(|_| {
+            let from = self.from((&by, place), what.root, Toward::In);
+            said(&from, &one).filter(|word| match word {
+                Word::LeftOut => !one.keys.is_empty(),
+                Word::AsIs => toward == Toward::Showing,
+                Word::Covered => false,
+            })
+        });
         // Covering them all would take from the document the ones the person has in it, so they say it of that very file.
         let takes = !one.keys.is_disjoint(&had);
+        let mut lost = BTreeSet::new();
+        if toward == Toward::Marked {
+            lost = had.difference(&one.keys).cloned().collect();
+            one.keys.extend(lost.iter().cloned());
+            one.keys.insert(key.print(&one.about, b"marked"));
+        }
+        let of_it = kept::said_of_it(&private, &record.id, &from, &one);
         let left = matches!(of_it, Some((Word::LeftOut, _)));
-        let waits = holds(record, PASS) || takes || left;
-        let said = plugin_passing::said_in_a_round(&private, record, (&from, Some(&one)), &now);
-        let enough =
-            |word: &Word| *word != Word::Covered || !takes || of_it == Some((Word::Covered, true));
-        match said.filter(enough) {
+        let enough = |word: &Word| match word {
+            Word::Covered => !takes || of_it == Some((Word::Covered, true)),
+            Word::AsIs => lost.is_empty() || of_it == Some((Word::AsIs, true)),
+            Word::LeftOut => true,
+        };
+        let word = said(&from, &one).filter(enough);
+        match word.or(of_others.filter(|word| !left || *word == Word::LeftOut)) {
             Some(Word::AsIs) => Ok(Seal::open()),
             Some(Word::Covered) => Ok(seal),
             Some(Word::LeftOut) => Err(Why::Secret),
@@ -245,6 +254,7 @@ impl Keys for KeysHere {
                     from,
                     what: one,
                 });
+                let waits = holds(record, PASS) || takes || left;
                 match (what.whole, waits) {
                     (Some(why), _) => Err(why),
                     (None, true) => Err(Why::Keys),
@@ -259,8 +269,12 @@ impl Keys for KeysHere {
             return false;
         };
         let about = clashes::named_by(what.from, what.doc, what.at, None);
-        let from = self.from((&by, place), what.root, Toward::In);
-        kept::left_out(&self.paths.private(), &by.plugin, &from, &about)
+        [Toward::In, Toward::Marked, Toward::Showing]
+            .into_iter()
+            .any(|toward| {
+                let from = self.from((&by, place), what.root, toward);
+                kept::left_out(&self.paths.private(), &by.plugin, &from, &about)
+            })
     }
 }
 

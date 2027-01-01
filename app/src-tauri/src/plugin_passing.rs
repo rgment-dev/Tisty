@@ -74,7 +74,7 @@ impl Toward {
     ];
 
     /// Whether a document of Tisty's has it in the end.
-    const fn into_tisty(self) -> bool {
+    pub const fn into_tisty(self) -> bool {
         matches!(self, Self::In | Self::Marked | Self::Showing)
     }
 
