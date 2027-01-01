@@ -4,18 +4,15 @@ use std::sync::Mutex;
 use tisty_core::api::documents::{docs, policy};
 use tisty_core::api::syncing::agents;
 use tisty_plugin::calls::Fault;
-use tisty_plugin::record::Installed;
 
 use super::{By, Change, Ideas, Judging, Keeps, Whose, refused};
 use crate::answers::laying::held_alone;
 use crate::answers::papers::writable;
 use crate::answers::{agent_rewrite, earlier};
 use crate::plugin_bridge::Refused;
-use crate::plugins::door::prints::Prints;
-use crate::plugins::door::reach::doc_within;
+use crate::plugins::Pass;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::doc_named;
-use crate::plugins::kept::talked::converses;
 use crate::viewing::Stirred;
 use crate::{Answer, Refusal, Session};
 
@@ -60,7 +57,7 @@ impl Rewritten {
 /// Every one of them is written, or none. With `only_try`, none is, and it tells what each would say.
 pub fn rewritten(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     opens: &'static str,
     wanted: &[Wanted<'_>],
     only_try: bool,
@@ -68,7 +65,7 @@ pub fn rewritten(
 ) -> Result<Vec<Rewritten>, Fault> {
     caught_up(session)?;
     let judging = Judging {
-        record,
+        pass,
         opens,
         stopped,
         shown: false,
@@ -81,8 +78,8 @@ pub fn rewritten(
         return Ok(done);
     }
     let by = By {
-        record,
-        talks: converses(record),
+        pass,
+        talks: pass.converses(),
     };
     let changes = books_first(&now, changes);
     laid(&by, &mut now, alone, changes, &mut done, false)?;
@@ -92,15 +89,15 @@ pub fn rewritten(
 }
 
 /// The print of the one that was written, for whoever wrote it. Several have none.
-pub fn print_of(now: &Session, record: &Installed, done: &[Rewritten]) -> Option<String> {
+pub fn print_of(now: &Session, pass: &Pass, done: &[Rewritten]) -> Option<String> {
     let [one] = done else {
         return None;
     };
-    Some(print_in(now, record, &one.file, &one.whole))
+    Some(print_in(now, pass, &one.file, &one.whole))
 }
 
-pub fn print_in(now: &Session, record: &Installed, file: &str, whole: &str) -> String {
-    Prints::of(now, record, file).told(whole)
+pub fn print_in(now: &Session, pass: &Pass, file: &str, whole: &str) -> String {
+    pass.prints(now, file).told(whole)
 }
 
 fn named_once(wanted: &[Wanted<'_>]) -> Result<(), Fault> {
@@ -119,7 +116,7 @@ fn changes(
     let each = wanted.iter().map(|one| {
         // The header of a task's words is the task's: its day, its list and its tags.
         let tasks = doc_named(&now.state, one.id).is_some_and(|kept| {
-            doc_within(&now.state, judging.record, kept, judging.opens)
+            judging.pass.doc_within(&now.state, kept, judging.opens)
                 && now.state.of_a_task(kept).is_some()
         });
         if tasks {
@@ -127,7 +124,7 @@ fn changes(
         }
         judging.judged(now, one.id, Ideas::AsTheyAre, |was| {
             if let Some(named) = one.print {
-                Prints::of(now, judging.record, one.id).stands(named, was)?;
+                judging.pass.prints(now, one.id).stands(named, was)?;
             }
             (one.make)(was)
         })
@@ -201,13 +198,13 @@ fn laid(
 /// a document may change too.
 pub fn to_show(
     now: &Session,
-    record: &Installed,
+    pass: &Pass,
     opens: &'static str,
     wanted: &[Wanted<'_>],
 ) -> Result<Vec<Rewritten>, Fault> {
     named_once(wanted)?;
     let judging = Judging {
-        record,
+        pass,
         opens,
         stopped: &|| false,
         shown: true,
@@ -216,14 +213,10 @@ pub fn to_show(
 }
 
 /// Those the person was shown and said yes to: every one is written, or none.
-pub fn agreed(
-    now: &mut Session,
-    record: &Installed,
-    all: &[Rewritten],
-) -> Result<Vec<Rewritten>, Fault> {
+pub fn agreed(now: &mut Session, pass: &Pass, all: &[Rewritten]) -> Result<Vec<Rewritten>, Fault> {
     let by = By {
-        record,
-        talks: converses(record),
+        pass,
+        talks: pass.converses(),
     };
     let alone = docs::hold(&now.paths.docs()).ok_or(Refused::Busy)?;
     let change = |one: &Rewritten| Change {

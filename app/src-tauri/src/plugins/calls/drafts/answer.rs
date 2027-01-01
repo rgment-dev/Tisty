@@ -60,7 +60,7 @@ pub(super) fn at_desk<T>(
         pass,
         writer,
         hand,
-        chosen: &|at| writing::handed(app, pass.whole(), Some(at)).chosen,
+        chosen: &|at| writing::handed(app, pass, Some(at)).chosen,
         stopped,
         blocks,
     })
@@ -68,7 +68,7 @@ pub(super) fn at_desk<T>(
 
 pub(super) fn tell(app: &AppHandle, pass: &Pass, label: Option<&str>, did: Did) {
     match did {
-        Did::Written(written) => drop(writing::said(app, pass.whole(), written)),
+        Did::Written(written) => drop(writing::said(app, pass, written)),
         Did::Put(put) => put.shown(app, label, &app.state::<Views>()),
     }
 }

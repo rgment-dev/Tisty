@@ -544,7 +544,7 @@ fn a_document_that_changed_before_the_first_word_is_still_put_together() {
     let append = said!({ "id": doc, "text": "from a plugin" });
     let method = tisty_plugin::bridge::Method::DocsAppend;
     let hand = Hand::default();
-    writing::call(&room.session, &scribe(), method, &append, &hand, &|| false).unwrap();
+    writing::testing::call(&room.session, &scribe(), method, &append, &hand, &|| false).unwrap();
     let args = said!({ "to": of(&doc), "text": BODY.replace("one", "mine"), "print": print });
     let page = Page::one("page");
     let one = room.call(&scribe(), page, "drafts.hold", args).unwrap();

@@ -7,16 +7,9 @@ use tisty_core::api::sharing::veiled::VeilKey;
 use tisty_plugin::calls::Fault;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::docs::EntryNow;
-use tisty_plugin::record::Installed;
 
-use super::reach::doc_reached;
 use crate::Session;
 use crate::plugin_bridge::Refused;
-use crate::plugins::kept::found::doc_named;
-
-pub(crate) fn reads(now: &Session, record: &Installed, doc: &str) -> bool {
-    doc_named(&now.state, doc).is_some_and(|kept| doc_reached(&now.state, record, kept))
-}
 
 /// The prints one plugin knows a document by: those of its words when it reads it, and its own when it only writes there.
 pub(crate) struct Prints<'a> {
@@ -27,11 +20,11 @@ pub(crate) struct Prints<'a> {
 }
 
 impl<'a> Prints<'a> {
-    pub(crate) fn of(now: &Session, record: &'a Installed, doc: &str) -> Self {
+    pub(crate) fn of(now: &Session, plugin: &'a str, doc: &str, reads: bool) -> Self {
         Self {
-            plugin: &record.id,
+            plugin,
             doc: doc.to_owned(),
-            private: (!reads(now, record, doc)).then(|| now.paths.private()),
+            private: (!reads).then(|| now.paths.private()),
         }
     }
 

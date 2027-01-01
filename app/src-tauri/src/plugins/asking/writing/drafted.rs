@@ -4,15 +4,14 @@ use serde_json::json;
 use tisty_core::api::documents::entries::By;
 use tisty_core::api::documents::kinds::{self, Mode};
 use tisty_core::api::documents::policy;
-use tisty_plugin::bridge::{Method, holds};
+use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::docs::DocsAddEntry;
 use tisty_plugin::calls::{Fault, Refused};
-use tisty_plugin::record::Installed;
 
 pub use super::entries::drafted::{Make, Said, Sends, holds_none, said};
-use super::{Asked, Hand, Ideas, PERMISSION, Written, class_reached_by, placed, plain};
+use super::{Asked, Hand, Ideas, PERMISSION, Written, placed, plain};
 use crate::Session;
-use crate::plugins::door::prints::reads;
+use crate::plugins::Pass;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::doc_named;
 
@@ -24,13 +23,13 @@ const READ: &str = "docs.read";
 /// What a plugin holds for the person, on its way to a document: judged as if the plugin wrote it now.
 pub struct Drafted<'a> {
     pub session: &'a Mutex<Session>,
-    pub record: &'a Installed,
+    pub pass: &'a Pass,
     pub stopped: &'a dyn Fn() -> bool,
 }
 
 impl Drafted<'_> {
     fn asked<'a>(&'a self, hand: &'a Hand) -> Asked<'a> {
-        Asked::of(self.session, self.record, hand, self.stopped)
+        Asked::of(self.session, self.pass, hand, self.stopped)
     }
 
     /// What a document says now, when the plugin may write it whole.
@@ -44,7 +43,7 @@ impl Drafted<'_> {
     }
 
     fn opened(&self, id: &str, ideas: Ideas) -> Result<String, Fault> {
-        may(self.record, &[PERMISSION])?;
+        may(self.pass, &[PERMISSION])?;
         caught_up(self.session)?;
         let hand = Hand::default();
         let now = crate::held(self.session);
@@ -52,10 +51,10 @@ impl Drafted<'_> {
         let asked = self.asked(&hand);
         let was = asked.judged(&now, id, ideas, same)?.was;
         // What is held over words that are there is told against them, so it is only for who reads them.
-        match reads(&now, self.record, id) {
+        match doc_named(&now.state, id).is_some_and(|kept| self.pass.reads(&now.state, kept)) {
             true => Ok(was),
-            false if holds(self.record, READ) => Err(Refused::Missing.into()),
-            false => Err(crate::plugin_bridge::lacks::of(self.record, READ).into()),
+            false if self.pass.holds(READ) => Err(Refused::Missing.into()),
+            false => Err(self.pass.lacks(READ).into()),
         }
     }
 
@@ -65,7 +64,7 @@ impl Drafted<'_> {
         hand: &Hand,
         make: impl FnOnce(&str) -> Result<String, Fault>,
     ) -> Result<Written, Fault> {
-        may(self.record, &[PERMISSION])?;
+        may(self.pass, &[PERMISSION])?;
         caught_up(self.session)?;
         let written = self.asked(hand).changed(id, |_, was| make(was))?;
         let _ = caught_up(self.session);
@@ -80,7 +79,7 @@ impl Drafted<'_> {
         make: &Make<'_>,
         about: &Sends<'_>,
     ) -> Result<Written, Fault> {
-        may(self.record, &[PERMISSION])?;
+        may(self.pass, &[PERMISSION])?;
         caught_up(self.session)?;
         let written = self.asked(hand).put_drafted(of, make, about)?;
         let _ = caught_up(self.session);
@@ -93,7 +92,7 @@ impl Drafted<'_> {
 
     /// The permission a type of document would take a new entry by, or why it takes none from this plugin.
     pub fn takes(&self, kind: &str, title: bool, note: bool) -> Result<&'static str, Fault> {
-        may(self.record, &ADDS)?;
+        may(self.pass, &ADDS)?;
         let declared = kinds::declared(kind).ok_or_else(|| Fault::invalid("kind"))?;
         match declared.write.mode {
             Mode::AppendDated => {}
@@ -104,8 +103,10 @@ impl Drafted<'_> {
         }
         let now = crate::held(self.session);
         let opens = |one: &&'static str| {
-            holds(self.record, one)
-                && class_reached_by(&now.state, self.record, declared.kind.as_str(), one)
+            self.pass.holds(one)
+                && self
+                    .pass
+                    .reaches_type(&now.state, declared.kind.as_str(), one)
         };
         ADDS.into_iter()
             .find(opens)
@@ -114,10 +115,10 @@ impl Drafted<'_> {
 
     /// The permission that very document would take a new entry by.
     pub fn takes_into(&self, doc: &str) -> Result<&'static str, Fault> {
-        may(self.record, &ADDS)?;
+        may(self.pass, &ADDS)?;
         caught_up(self.session)?;
         let method = Method::DocsAddEntry;
-        let opens = placed::opens(self.session, self.record, method, &json!({ "doc": doc }));
+        let opens = placed::opens(self.session, self.pass, method, &json!({ "doc": doc }));
         let hand = Hand::default();
         let asked = Asked {
             opens,
@@ -158,10 +159,10 @@ impl Drafted<'_> {
     }
 }
 
-pub fn may(record: &Installed, any: &[&'static str]) -> Result<(), Fault> {
-    match any.iter().any(|one| holds(record, one)) {
+pub fn may(pass: &Pass, any: &[&'static str]) -> Result<(), Fault> {
+    match any.iter().any(|one| pass.holds(one)) {
         true => Ok(()),
-        false => Err(crate::plugin_bridge::lacks::of(record, any[0]).into()),
+        false => Err(pass.lacks(any[0]).into()),
     }
 }
 

@@ -5,7 +5,6 @@ pub(crate) mod gone;
 pub(crate) mod hidden;
 pub(crate) mod lacks;
 pub(crate) mod pass;
-pub(crate) mod prints;
 pub(crate) mod reach;
 pub(crate) mod settings;
 pub(crate) mod sight;

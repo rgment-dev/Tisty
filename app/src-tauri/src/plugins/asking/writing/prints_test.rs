@@ -1,5 +1,5 @@
 use super::*;
-use crate::plugins::door::prints::Prints;
+use crate::plugins::door::pass::testing::passing;
 
 fn without(id: &str, mut who: Installed) -> Installed {
     who.granted.retain(|one| one.id != id);
@@ -148,7 +148,7 @@ fn a_document_goes_by_the_print_docs_get_gives_wherever_it_answers() {
                 &args,
             );
             let whole = docs::read(&now.paths.docs(), &doc.file).unwrap();
-            let print = Prints::of(&now, who, &doc.file).told(&whole);
+            let print = passing(who).prints(&now, &doc.file).told(&whole);
             match got {
                 Ok(got) => {
                     read += 1;
@@ -338,7 +338,7 @@ mod by_id {
             let hand = Hand::default();
             super::super::super::placed::removed(
                 &room.session,
-                &who,
+                &passing(&who),
                 &taking(print),
                 &hand,
                 &|| false,

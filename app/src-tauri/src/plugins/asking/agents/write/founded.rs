@@ -114,7 +114,7 @@ impl Desk<'_> {
             print: None,
             make: Box::new(|was| Ok(docs::appended(was, more))),
         }];
-        let all = many::to_show(self.session, self.pass.whole(), ADD, &wanted)?;
+        let all = many::to_show(self.session, self.pass, ADD, &wanted)?;
         let [one] = all.as_slice() else {
             return Err(Refused::Failed.into());
         };
@@ -282,7 +282,7 @@ pub(super) fn made(
         let _ = ledger.keep(session.paths.data());
     }
     let left: Vec<PathBuf> = foreseeing::caught_up(session, homes, here, shown);
-    let print = many::print_in(session, pass.whole(), &made.id, text);
+    let print = many::print_in(session, pass, &made.id, text);
     Ok(Written {
         id: Some(made.id),
         left: left

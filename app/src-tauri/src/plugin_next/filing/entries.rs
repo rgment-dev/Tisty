@@ -14,9 +14,8 @@ use crate::to_window::wrote_in;
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
     let session = asked.app.state::<Mutex<Session>>();
-    let hand = handed(asked.app, asked.record, asked.hand);
-    let (written, taken) =
-        placed::removed(&session, asked.record, asked.args, &hand, asked.stopped)?;
+    let hand = handed(asked.app, asked.pass, asked.hand);
+    let (written, taken) = placed::removed(&session, asked.pass, asked.args, &hand, asked.stopped)?;
     for stirred in written.stirred {
         wrote_in(asked.app, stirred);
     }

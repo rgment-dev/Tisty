@@ -2083,7 +2083,7 @@ fn docs_update_stays_shut_to_who_writes_in_the_folder_of_assistants() {
     let rule = room.page_in(RULE, Some(robots));
     let args = json!({ "id": rule.file, "print": print_of_text(RULE), "text": OTHER_RULE });
 
-    let fault = crate::plugins::asking::writing::call(
+    let fault = crate::plugins::asking::writing::testing::call(
         &room.session,
         &who,
         tisty_plugin::bridge::Method::DocsUpdate,

@@ -15,6 +15,7 @@ use tisty_plugin::calls::{Fault, Refused, json, read};
 use tisty_plugin::record::Installed;
 
 use super::Asked;
+use crate::plugins::Pass;
 use crate::plugins::asking::agents::header::heads_a_skill;
 use crate::plugins::asking::writing::many::{self, Rewritten, Wanted};
 use crate::plugins::asking::writing::{SHOWN_FIRST, Written, shown_first, told_to_agents};
@@ -75,7 +76,7 @@ fn fields(asked: &Asked<'_>) -> Result<Value, Fault> {
     let items: Vec<FieldsOf> = items.into_iter().collect();
     let only_try = r#try.0 == Some(true);
     let session = asked.app.state::<std::sync::Mutex<crate::Session>>();
-    let all = match fielded(&session, asked.record, &items, only_try, asked.stopped) {
+    let all = match fielded(&session, asked.pass, &items, only_try, asked.stopped) {
         Err(why) if only_try && asks_first(&why) => return tried(asked, &session),
         all => all?,
     };
@@ -98,7 +99,7 @@ fn fields(asked: &Asked<'_>) -> Result<Value, Fault> {
     });
     let print = match only_try {
         true => None,
-        false => many::print_of(&crate::held(&session), asked.record, &all),
+        false => many::print_of(&crate::held(&session), asked.pass, &all),
     };
     Ok(json(&told(&all, print)?)?)
 }
@@ -183,7 +184,7 @@ fn told(all: &[Rewritten], print: Option<String>) -> Result<Settled, Fault> {
 
 fn fielded(
     session: &std::sync::Mutex<crate::Session>,
-    record: &tisty_plugin::record::Installed,
+    pass: &Pass,
     items: &[FieldsOf],
     only_try: bool,
     stopped: &dyn Fn() -> bool,
@@ -199,7 +200,7 @@ fn fielded(
             make: Box::new(move |was| changed_in(was, one)),
         })
         .collect();
-    many::rewritten(session, record, OPENS, &wanted, only_try, stopped)
+    many::rewritten(session, pass, OPENS, &wanted, only_try, stopped)
 }
 
 fn changed_in(was: &str, asked: &FieldsOf) -> Result<String, Fault> {

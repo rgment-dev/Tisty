@@ -1199,7 +1199,7 @@ const MOVED: &str = "2026-01-06 10:30 · teal";
 #[test]
 fn an_idea_moved_to_a_task_by_a_plugin_that_does_not_converse_keeps_the_mark_of_its_sheet_only() {
     for who in [shower(), guest()] {
-        assert!(!converses(&who));
+        assert!(!passing(&who).converses());
         for told in [true, false] {
             let room = seated();
             let sheet = sheet_to_move(&room, told);

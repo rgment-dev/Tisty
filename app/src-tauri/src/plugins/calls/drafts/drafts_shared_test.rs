@@ -521,7 +521,7 @@ fn pages_that_write_at_the_same_time_lose_no_word_they_were_told_of() {
                     let args =
                         said!({ "id": doc, "text": text, "print": docs::print_of_text(&body) });
                     let method = tisty_plugin::bridge::Method::DocsUpdate;
-                    if writing::call(
+                    if writing::testing::call(
                         &room.session,
                         &other,
                         method,

@@ -1,5 +1,6 @@
 use super::super::placed::{Taken, removed, returned};
 use super::*;
+use crate::plugins::door::pass::testing::passing;
 use tisty_plugin::manifest::Root;
 
 const SHEET: &str = "---\nview: notes\n---\n\n# Ideas\n\nLoose.\n\n> [!IDEA] 2026-12-20 09:30 · teal\n> Bread\n\n\n> [!IDEA] Groceries\n>tight  \n\n> [!IDEA] lime\n> Rye\n";
@@ -60,7 +61,7 @@ fn takes(
         .map(|one| json!({"entry": one["entry"], "print": one["print"]}))
         .collect();
     let args = json!({"id": doc.file, "entries": all});
-    removed(&room.session, who, &args, hand, &|| false).map(|(_, taken)| taken)
+    removed(&room.session, &passing(who), &args, hand, &|| false).map(|(_, taken)| taken)
 }
 
 #[test]
@@ -314,7 +315,7 @@ fn going_back_to_what_nobody_approved_approves_nothing() {
     }];
     let done = super::super::many::rewritten(
         &room.session,
-        &who,
+        &passing(&who),
         "docs.organize",
         &wanted,
         false,
@@ -475,7 +476,8 @@ fn a_press_makes_an_entry_the_persons_only_in_the_document_its_sheet_shows() {
 
             let gone = json!([{"entry": one["entry"], "print": one["print"]}]);
             let args = json!({"id": doc.file, "entries": gone});
-            let (written, _) = removed(&room.session, &who, &args, &hand, &|| false).unwrap();
+            let (written, _) =
+                removed(&room.session, &passing(&who), &args, &hand, &|| false).unwrap();
             assert_eq!(written.told, !seen, "{}", who.id);
         }
     }
@@ -741,7 +743,7 @@ fn a_document_out_of_reach_answers_as_one_there_never_was() {
             .collect();
         let args = json!({"id": file, "entries": [{"entry": id, "print": "x"}]});
         let none = Hand::default();
-        told.push(removed(&room.session, &who, &args, &none, &|| false).unwrap_err());
+        told.push(removed(&room.session, &passing(&who), &args, &none, &|| false).unwrap_err());
         told
     };
     let told = asks(&far.file);

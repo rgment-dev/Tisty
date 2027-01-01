@@ -265,7 +265,7 @@ impl Desk<'_> {
                 make: Box::new(|was| changed_with(was, one, Some(&telling))),
             })
             .collect();
-        let all = many::to_show(self.session, self.pass.whole(), OPENS, &wanted)?;
+        let all = many::to_show(self.session, self.pass, OPENS, &wanted)?;
         if !all.iter().any(Rewritten::changed) {
             return Ok(None);
         }
@@ -505,7 +505,7 @@ pub(super) fn written(
     if let Some(Beyond::Founds { text, folder }) = &shown.beyond {
         return founded::made(session, pass, homes, here, (text, *folder), &shown.touched);
     }
-    let done = many::agreed(session, pass.whole(), &shown.docs).map_err(|fault| fault.why)?;
+    let done = many::agreed(session, pass, &shown.docs).map_err(|fault| fault.why)?;
     let goes = match &shown.beyond {
         Some(Beyond::Goes { ops, .. }) => Some(ops),
         _ => None,
@@ -521,7 +521,7 @@ pub(super) fn written(
             .map(|at| at.to_string_lossy().into_owned())
             .collect(),
         print: match goes {
-            None => many::print_of(session, pass.whole(), &done),
+            None => many::print_of(session, pass, &done),
             Some(_) => None,
         },
     })

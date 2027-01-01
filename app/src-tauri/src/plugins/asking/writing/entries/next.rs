@@ -37,7 +37,7 @@ impl Asked<'_> {
         };
         let lifts = asked.mark.0.is_some();
         // One made for 1.0 is refused what 1.0 does not take.
-        if !self.record.speaks_next() {
+        if !self.pass.speaks_next() {
             for (given, field) in [(hue.is_some(), "hue"), (lifts, "mark")] {
                 if given {
                     return Err(Fault::invalid(field));
@@ -51,7 +51,7 @@ impl Asked<'_> {
         let to = Changed {
             text,
             hue: hue.as_ref().map(Option::as_deref),
-            titled: self.record.speaks_next(),
+            titled: self.pass.speaks_next(),
         };
         let (mut now, alone) = held_alone(self.session).map_err(refused)?;
         let mut from = None;

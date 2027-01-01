@@ -53,6 +53,7 @@ pub struct Asked<'a> {
     pub app: &'a AppHandle,
     pub label: &'a str,
     pub record: &'a Installed,
+    pub pass: &'a Pass,
     pub door: &'static Door,
     pub args: &'a Value,
     #[cfg_attr(not(tisty_flag = "plugin_talks"), expect(dead_code))]
@@ -69,6 +70,7 @@ impl<'a> From<&'a Called<'a>> for Asked<'a> {
             app: called.app,
             label: called.label,
             record: called.pass.whole(),
+            pass: called.pass,
             door: called.door,
             args: called.args,
             page: called.page,

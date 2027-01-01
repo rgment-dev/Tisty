@@ -98,7 +98,7 @@ impl Room {
         let method = Method::DocsAddEntry;
         let mut args = args;
         args["kind"] = json!(kind);
-        let said = crate::plugins::asking::writing::call(
+        let said = crate::plugins::asking::writing::testing::call(
             &self.session,
             &who,
             method,

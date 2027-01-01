@@ -67,7 +67,7 @@ impl Desk<'_> {
     fn docs(&self) -> Drafted<'_> {
         Drafted {
             session: self.kept.session,
-            record: self.pass.whole(),
+            pass: self.pass,
             stopped: self.stopped,
         }
     }

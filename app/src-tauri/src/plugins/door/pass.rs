@@ -3,15 +3,16 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use std::path::Path;
 use tauri::AppHandle;
+use tisty_core::api::documents::policy;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::event::Whose;
 use tisty_core::model::{FolderId, Kept, ListId, TaskId};
 use tisty_core::{State, Task};
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::accounts::{self, SIGN_IN, Service};
-use tisty_plugin::bridge::{LOCKED, Method, PRIVATE, Target, holds, reaches, unlocks};
 #[cfg(tisty_flag = "plugin_api_next")]
-use tisty_plugin::bridge::{holds_root, holds_whole};
+use tisty_plugin::bridge::holds_whole;
+use tisty_plugin::bridge::{LOCKED, Method, PRIVATE, Target, holds, holds_root, reaches, unlocks};
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::Fault;
 use tisty_plugin::calls::Refused;
@@ -19,7 +20,7 @@ use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::store::SYNCED;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::family::Exit;
-#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::keeping::Chosen;
 use tisty_plugin::manifest::Root;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::own::PERMISSION;
@@ -41,16 +42,18 @@ use super::hidden::hidden;
 use super::lacks;
 use super::reach::{Place, put_away};
 use super::sight::{sight, sight_of};
+use crate::Session;
+use crate::plugin_sheets::Sheets;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::asking::letting;
 use crate::plugins::asking::letting::{CONFIRMED, Letting};
 use crate::plugins::kept::approved::{Approved, Package};
 #[cfg(tisty_flag = "plugin_api_next")]
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::blocks::BlockWritten;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::carried::name_of;
-use crate::plugins::kept::found::list_of;
+use crate::plugins::kept::found::{doc_named, list_of};
+use crate::plugins::kept::prints::Prints;
 use crate::plugins::kept::sight::Sight;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::stored::Store;
@@ -59,7 +62,7 @@ use crate::plugins::kept::synced::whose;
 use crate::plugins::kept::talked::converses;
 use crate::plugins::kept::who::{Who, who};
 #[cfg(tisty_flag = "plugin_api_next")]
-use crate::{Answer, Refusal, Session, viewing::Fenced};
+use crate::{Answer, Refusal, viewing::Fenced};
 
 const READ: &str = "docs.read";
 const SEES: &[&str] = &["tasks.read", READ, PRIVATE, LOCKED];
@@ -80,7 +83,6 @@ enum Question {
     #[cfg(tisty_flag = "plugin_api_next")]
     Whole(String),
     /// That permission over a folder of Tisty's own.
-    #[cfg(tisty_flag = "plugin_api_next")]
     Root(String, Root),
     #[cfg(tisty_flag = "plugin_api_next")]
     Program(String),
@@ -102,7 +104,6 @@ impl Question {
             Self::Doc(permission, place) => place.is_reached(record, permission),
             #[cfg(tisty_flag = "plugin_api_next")]
             Self::Whole(permission) => holds_whole(record, permission),
-            #[cfg(tisty_flag = "plugin_api_next")]
             Self::Root(permission, root) => holds_root(record, permission, *root),
             #[cfg(tisty_flag = "plugin_api_next")]
             Self::Program(name) => programs_here::given(record).contains(name.as_str()),
@@ -160,6 +161,47 @@ impl Pass {
             permission.to_owned(),
             Place::in_agents(folders),
         ))
+    }
+
+    /// The same, whether or not the document is put away.
+    fn within(&self, state: &State, kept: &Kept, permission: &str) -> bool {
+        let place = Place::of(state, &self.record, kept, permission, false);
+        self.asks(Question::Doc(permission.to_owned(), place))
+    }
+
+    /// Whether that permission reaches every document of a type, or the type while there is none.
+    pub(crate) fn reaches_type(&self, state: &State, class: &str, permission: &str) -> bool {
+        let of_class =
+            |kept: &&Kept| kept.page_of.is_none() && policy::class_unread(state, kept) == class;
+        let mut there = state.papers().filter(of_class).peekable();
+        match there.peek() {
+            Some(_) => there.all(|kept| self.within(state, kept, permission)),
+            None => self.asks(Question::Doc(
+                permission.to_owned(),
+                Place::of_type(state, class),
+            )),
+        }
+    }
+
+    /// Whether that permission reaches what would be new in that folder, though it is put away.
+    pub(crate) fn reaches_into(
+        &self,
+        state: &State,
+        folder: Option<FolderId>,
+        permission: &str,
+    ) -> bool {
+        let place = Place::into(state, folder, false);
+        self.asks(Question::Doc(permission.to_owned(), place))
+    }
+
+    pub(crate) fn holds_root(&self, permission: &str, root: Root) -> bool {
+        self.asks(Question::Root(permission.to_owned(), root))
+    }
+
+    /// What it knows that document by, and each of its entries.
+    pub(crate) fn prints(&self, now: &Session, doc: &str) -> Prints<'_> {
+        let reads = doc_named(&now.state, doc).is_some_and(|kept| self.reads(&now.state, kept));
+        Prints::of(now, self.id(), doc, reads)
     }
 
     pub(crate) fn doc_within(&self, state: &State, kept: &Kept, permission: &str) -> bool {
@@ -233,16 +275,11 @@ impl Pass {
 
     /// Whether that permission reaches a document where it was in the past, though it was put away then.
     pub(crate) fn reached_then(&self, then: &State, was: &Kept, permission: &str) -> bool {
-        let place = Place::of(then, &self.record, was, permission, false);
-        self.asks(Question::Doc(permission.to_owned(), place))
+        self.within(then, was, permission)
     }
 
     pub(crate) fn holds_whole(&self, permission: &str) -> bool {
         self.asks(Question::Whole(permission.to_owned()))
-    }
-
-    pub(crate) fn holds_root(&self, permission: &str, root: Root) -> bool {
-        self.asks(Question::Root(permission.to_owned(), root))
     }
 
     /// Whether it may change by itself a block of a document, drawn in that language.
@@ -307,11 +344,6 @@ impl Pass {
         Ok(())
     }
 
-    /// The same plugin let in to another call, that ends by itself.
-    pub(crate) fn also(&self, method: Method) -> Result<Self, Refused> {
-        let_in(self.record.clone(), method)
-    }
-
     /// The same call let in and out as its plugin is now, for a yes the person gives once it ended.
     pub(crate) fn anew(
         &self,
@@ -371,6 +403,26 @@ impl Pass {
     pub(crate) fn reaches_tasks(&self, permission: &str, list: Option<ListId>) -> bool {
         let list = list.map(|one| one.to_string());
         self.asks(Question::Tasks(permission.to_owned(), list))
+    }
+
+    /// The same plugin let in to another call, that ends by itself.
+    pub(crate) fn also(&self, method: Method) -> Result<Self, Refused> {
+        let_in(self.record.clone(), method)
+    }
+
+    /// Whether it draws that type because the person chose it.
+    pub(crate) fn chosen_for(
+        &self,
+        (sheets, approved): (&Sheets, &Approved),
+        chosen: &Chosen,
+        kind: &str,
+    ) -> bool {
+        sheets.chose(approved, chosen, kind, &self.record)
+    }
+
+    /// The name its package gives it, in no language.
+    pub(crate) fn package_name(&self) -> &str {
+        &self.record.name
     }
 
     pub(crate) fn speaks_next(&self) -> bool {

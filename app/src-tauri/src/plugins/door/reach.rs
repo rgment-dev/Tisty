@@ -1,7 +1,6 @@
 use std::path::Path;
 
 use tisty_core::api::documents::policy::{self, Plugins};
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::model::FolderId;
 use tisty_core::model::Kept;
 use tisty_core::{State, Task};
@@ -201,7 +200,6 @@ impl Place {
     }
 
     /// A folder something new would go in, which has no type of its own to be kept by.
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub(super) fn into(state: &State, folder: Option<FolderId>, held_back: bool) -> Self {
         let of_agents = |at: &FolderId| tisty_core::api::syncing::agents::holds_folder(state, *at);
         Self {
@@ -211,6 +209,24 @@ impl Place {
             ruled: Ruled {
                 seen: Seen::Visible,
                 types: Vec::new(),
+            },
+        }
+    }
+
+    /// A document of that type when there is none yet, by what the person says of the type.
+    pub(super) fn of_type(state: &State, class: &str) -> Self {
+        let seen = match policy::of(state, class).plugins {
+            Plugins::Visible => Seen::Visible,
+            Plugins::Own => Seen::Own,
+            Plugins::Hidden => Seen::Hidden,
+        };
+        Self {
+            folders: Vec::new(),
+            root: None,
+            held_back: false,
+            ruled: Ruled {
+                seen,
+                types: vec![class.to_owned()],
             },
         }
     }
