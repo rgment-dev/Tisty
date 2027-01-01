@@ -760,7 +760,7 @@ fn a_new_hook_waits_for_a_yes_of_its_own() {
 
 #[test]
 fn when_a_hook_runs_is_changed_with_a_yes_and_then_it_waits_for_its_own_again() {
-    use crate::plugin_agents::hooks::tests::lab as hooks;
+    use crate::plugins::asking::agents::hooks::tests::lab as hooks;
     let at = hooks("runs-later");
     at.registered();
     let was = at.agents_file();
@@ -1122,7 +1122,7 @@ fn a_header_too_long_to_be_shown_whole_is_never_asked_about() {
     assert_eq!(lab.body(&file), was);
 }
 
-#[path = "plugin_agents_waiting_test.rs"]
+#[path = "waiting_test.rs"]
 mod waiting_tests;
 
 const VOICE: &str = "---\nagent: global/rule/voice.md\n---\nSpeak softly.\n";

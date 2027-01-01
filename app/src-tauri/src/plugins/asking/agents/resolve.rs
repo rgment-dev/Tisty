@@ -15,18 +15,18 @@ use tisty_plugin::calls::docs::Body;
 use tisty_plugin::calls::{Cause, Fault, Partly, json as said, read};
 use tisty_plugin::record::Installed;
 
-use super::named_places::place_named;
 use super::tickets::Tickets;
-use super::told::as_declared;
+use super::wording::as_declared;
 use crate::answers::agent_docs::{self, Brought, Spot, as_brought};
 use crate::answers::agent_skills;
 use crate::answers::agents_readers::{TheirsForeseen, theirs_chosen, theirs_foreseen};
 use crate::answers::agents_sync::{self, Line, compared, too_long};
 use crate::answers::papers::writable;
+use crate::plugin_bridge::doc_reached;
 use crate::plugin_bridge::lacks;
 use crate::plugin_bridge::{Refused, admitted};
 use crate::plugins::asking::changed::{Looked, asked_for, asked_in_part, asked_whole, refused};
-use crate::plugins::door::reach::doc_reached;
+use crate::plugins::kept::agent_places::place_named;
 use crate::wiring::agents::Homes;
 use crate::{Refusal, Session, held};
 
@@ -394,7 +394,7 @@ fn worked_out(
     here: &str,
     asked: Asked,
 ) -> Result<(Spot, Change), Refused> {
-    super::kept_up(session)?;
+    super::write::kept_up(session)?;
     let tells = match asked.side {
         Side::File => Tells::File,
         Side::Tisty | Side::Copy(_) | Side::Theirs => Tells::Nothing,
@@ -572,5 +572,5 @@ fn drop_waiting(plugin: &str) {
 }
 
 #[cfg(test)]
-#[path = "plugin_agents_resolve_test.rs"]
+#[path = "resolve_test.rs"]
 pub(super) mod tests;

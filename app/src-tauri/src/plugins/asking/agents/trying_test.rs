@@ -6,7 +6,7 @@ use serde_json::json;
 
 use super::*;
 use crate::answers::hooks_original::tests::{body, body_within, set, written};
-use crate::plugin_agents::hooks::tests::{CLAUDE, Lab, lab_of, plugin};
+use crate::plugins::asking::agents::hooks::tests::{CLAUDE, Lab, lab_of, plugin};
 use crate::plugins::kept::runs::Runs;
 
 const NAME: &str = "guard.js";

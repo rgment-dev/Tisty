@@ -2,7 +2,7 @@ use serde_json::json;
 
 use super::*;
 use crate::answers::hooks_original::tests::{SCRIPT, body, set, twofold, written};
-use crate::plugin_agents::hooks::tests::{CLAUDE, GUARD, Lab, lab, lab_of, plugin};
+use crate::plugins::asking::agents::hooks::tests::{CLAUDE, GUARD, Lab, lab, lab_of, plugin};
 
 const OWN: &str = ".claude/hooks/guard.sh";
 
@@ -148,7 +148,7 @@ fn a_ticket_dies_with_its_permission_and_with_the_plugin() {
     let lab = lab_of("entry-ticket", set);
     lab.registered();
     let asked = asks(&lab, "take").unwrap();
-    crate::plugin_agents::hooks::disown(&lab.record.id);
+    crate::plugins::asking::agents::hooks::disown(&lab.record.id);
     assert_eq!(yes(&lab, &asked), Err(Refused::Missing));
 
     let asked = asks(&lab, "take").unwrap();

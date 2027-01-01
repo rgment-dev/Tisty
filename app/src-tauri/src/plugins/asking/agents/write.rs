@@ -20,7 +20,7 @@ use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 
 use super::header::{self, Header};
-use super::level;
+use super::wording::level;
 use crate::answers::agent_docs::{global_folder, rule_for_all, rule_made};
 use crate::answers::agent_rule_copy::{self, copying};
 use crate::answers::agent_skills::{self, Moving};
@@ -31,9 +31,9 @@ use crate::answers::agents_homes::Rooms;
 use crate::answers::agents_readers::Written as Laid;
 use crate::answers::agents_sync::{self, bodies, gated, rewritten_by};
 use crate::answers::papers::writable;
+use crate::plugin_bridge::doc_reached;
 use crate::plugin_bridge::{Refused, admitted};
 use crate::plugins::asking::changed::{Looked, asked_in_part, asked_whole};
-use crate::plugins::door::reach::doc_reached;
 use crate::plugins::kept::found::folders_up;
 use crate::plugins::kept::why::because;
 use crate::wiring::agents::{self as places, Homes, Stance};
@@ -41,21 +41,16 @@ use crate::wiring::skill_readers;
 use crate::{Refusal, Session, held};
 
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_agents_founded.rs"]
 mod founded;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_agents_mirrored.rs"]
 mod mirrored;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_agents_shelved.rs"]
 mod shelved;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_agents_worded.rs"]
 mod worded;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub use worded::{foretold, shown};
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_agents_weighed.rs"]
 mod weighed;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub use weighed::{Weighed, agreed_in, landed, named_as, opens, waits, weighed};
@@ -509,7 +504,7 @@ impl<'a> Desk<'a> {
     }
 
     fn kept_up(&self) -> Result<(), Fault> {
-        super::kept_up(self.session)?;
+        kept_up(self.session)?;
         match self.ledger.consented() {
             true => Ok(()),
             false => Err(Refused::AgentsOff.into()),
@@ -1023,6 +1018,14 @@ impl<'a> Desk<'a> {
 
 /// Whether the plugin may make a document in that folder of AGENTS. The root itself is closed to nobody: what is made
 /// goes to a folder of its own under it.
+// With nobody keeping the folder, what the person approves here would be written once and never brought up to date.
+pub fn kept_up(session: &Session) -> Result<(), Refused> {
+    match agents_sync::agents_write(session) {
+        true => Ok(()),
+        false => Err(Refused::AgentsOff),
+    }
+}
+
 pub(super) fn made_in(state: &State, record: &Installed, at: FolderId) -> Result<(), Refused> {
     made_by(state, record, at, DOCS)
 }
@@ -1273,5 +1276,5 @@ pub fn disown(plugin: &str) {
 }
 
 #[cfg(test)]
-#[path = "plugin_agents_write_test.rs"]
+#[path = "write_test.rs"]
 mod tests;

@@ -8,9 +8,9 @@ use crate::answers::agents_sync::tests::{
     put, room,
 };
 use crate::answers::laying;
-use crate::plugin_agents::named_places::place_named;
-use crate::plugin_agents::tests::hide_from_plugins;
-use crate::plugin_agents::tests::{Lent, grant, holding, lend};
+use crate::plugins::calls::agents::tests::hide_from_plugins;
+use crate::plugins::calls::agents::tests::{Lent, grant, holding, lend};
+use crate::plugins::kept::agent_places::place_named;
 use serde_json::json;
 use tisty_core::Op;
 use tisty_core::agents::{Kind, Ledger};
@@ -1035,7 +1035,7 @@ fn waiting(plugin: &str) -> bool {
         .contains_key(plugin)
 }
 
-pub(in crate::plugin_agents) fn link_folder(from: &std::path::Path, to: &std::path::Path) {
+pub(crate) fn link_folder(from: &std::path::Path, to: &std::path::Path) {
     #[cfg(windows)]
     {
         let made = std::process::Command::new("cmd")

@@ -219,5 +219,5 @@ pub fn disown(plugin: &str) {
 }
 
 #[cfg(test)]
-#[path = "plugin_agents_trying_test.rs"]
+#[path = "trying_test.rs"]
 mod tests;

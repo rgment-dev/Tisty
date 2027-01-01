@@ -20,10 +20,9 @@ use tisty_plugin::calls::agents::{
 use tisty_plugin::calls::{Fault, Listed, Maybe, Text, read};
 use tisty_plugin::record::Installed;
 
-use super::named_places::hook_named;
 use super::tickets::Tickets;
-use super::told::as_declared;
-use super::write::{Written, made_in};
+use super::wording::{as_declared, kebab};
+use super::write::{Written, kept_up, made_in};
 use crate::answers::agent_docs::global_folder;
 use crate::answers::agent_rows;
 use crate::answers::agents_sync::{self, bodies, gated};
@@ -31,10 +30,11 @@ use crate::answers::hooks_foreseen::{self as foreseeing, Coming, writes};
 use crate::answers::hooks_found::{self, Bringing, FoundHook};
 use crate::answers::hooks_original;
 use crate::answers::user_hooks::{self, Came, DistroHook, NewHook};
+use crate::plugin_bridge::doc_reached;
 use crate::plugin_bridge::lacks;
 use crate::plugin_bridge::{Refused, admitted};
 use crate::plugin_journal::hand_named;
-use crate::plugins::door::reach::doc_reached;
+use crate::plugins::kept::agent_places::hook_named;
 use crate::plugins::kept::plain::{ends_a_line_unseen, plain_to_see, read_as_other_words};
 use crate::plugins::kept::why::because;
 use crate::session::{Aside, Reads};
@@ -152,24 +152,7 @@ pub const fn answers(method: Method) -> bool {
     )
 }
 
-pub fn call(
-    session: &Mutex<Session>,
-    record: &Installed,
-    method: Method,
-    args: &Value,
-) -> Result<Value, Fault> {
-    match method {
-        Method::AgentsRunHook => super::trying::answered(session, record, args),
-        Method::AgentsSetHookEntry => super::entry::call(session, record, args),
-        Method::AgentsSetMeterMark => super::marking::call(session, record, args),
-        _ => {
-            let place = wiring::hooks_place(None).map_err(|_| Refused::Failed)?;
-            answered(session, record, &place, method, args)
-        }
-    }
-}
-
-fn answered(
+pub fn answered(
     session: &Mutex<Session>,
     record: &Installed,
     place: &Place,
@@ -556,18 +539,7 @@ fn worded_as<T: DeserializeOwned>(word: &str) -> Result<T, Refused> {
     as_declared(&kebab(word))
 }
 
-pub(super) fn kebab(word: &str) -> String {
-    let mut out = String::with_capacity(word.len() + 2);
-    for one in word.chars() {
-        if one.is_ascii_uppercase() {
-            out.push('-');
-        }
-        out.push(one.to_ascii_lowercase());
-    }
-    out
-}
-
-pub(super) fn reached(session: &impl Reads, record: &Installed, file: &str) -> bool {
+pub fn reached(session: &impl Reads, record: &Installed, file: &str) -> bool {
     let mut all = session.state().docs.values();
     all.any(|kept| kept.file == file && doc_reached(session.state(), record, kept))
 }
@@ -595,7 +567,7 @@ fn worked_out(
 ) -> Result<Option<Change>, Fault> {
     // One that runs can always be taken out.
     if !matches!(wish, Wish::Off { .. }) {
-        super::kept_up(session)?;
+        kept_up(session)?;
     }
     match wish.clone() {
         Wish::New(asked) => Ok(Some(made(session, record, wish, &asked)?)),
@@ -892,5 +864,5 @@ pub fn disown(plugin: &str) {
 }
 
 #[cfg(test)]
-#[path = "plugin_agents_hooks_test.rs"]
+#[path = "hooks_test.rs"]
 pub(crate) mod tests;

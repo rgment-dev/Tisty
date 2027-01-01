@@ -85,5 +85,5 @@ pub fn hook_named(place: &Place, at: &Path) -> String {
 }
 
 #[cfg(test)]
-#[path = "plugin_agents_places_test.rs"]
+#[path = "agent_places_test.rs"]
 mod tests;

@@ -8,7 +8,7 @@ use tisty_plugin::trust::Provenance;
 
 use super::*;
 use crate::answers::agents_sync::tests::{Room, doc_here, room};
-use crate::plugin_agents::tests::hide_from_plugins;
+use crate::plugins::calls::agents::tests::hide_from_plugins;
 
 fn grant(id: &str, reach: Reach) -> Grant {
     Grant {

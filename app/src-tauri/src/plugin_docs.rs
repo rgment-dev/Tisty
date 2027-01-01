@@ -28,9 +28,9 @@ use tisty_plugin::record::Installed;
 
 use crate::answers::laying::held_alone;
 use crate::answers::papers::{book_of, made_with, named_anew, unwritten, writable};
-use crate::plugin_agents::header::{heads_a_skill, name_stands};
 use crate::plugin_bridge::{Refused, admitted, class_kept, own_kinds};
 use crate::plugin_sheets::Sheets;
+use crate::plugins::asking::agents::header::{heads_a_skill, name_stands};
 use crate::plugins::door::reach::{doc_judged, doc_within, doc_writable};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::caught_up;

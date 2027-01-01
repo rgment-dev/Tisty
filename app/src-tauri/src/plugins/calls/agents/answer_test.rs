@@ -11,7 +11,7 @@ use crate::answers::agents_sync::tests::{
     HERE, Room, doc_here, file_brought_from, gemini_only_room, proposed, put, room,
 };
 use crate::answers::user_hooks::HookMeter;
-use crate::plugin_agents::named_places::place_named;
+use crate::plugins::kept::agent_places::place_named;
 use serde_json::json;
 use tisty_core::Op;
 use tisty_core::agents::{Kind, Tools, Trigger, hook_doc};
@@ -35,13 +35,13 @@ const SIX: [Method; 6] = [
 ];
 
 pub(crate) struct Lent {
-    pub(super) session: Arc<Mutex<Session>>,
-    pub(super) homes: Homes,
-    pub(super) home: std::path::PathBuf,
+    pub(crate) session: Arc<Mutex<Session>>,
+    pub(crate) homes: Homes,
+    pub(crate) home: std::path::PathBuf,
     _tmp: tempfile::TempDir,
 }
 
-pub(super) fn lend(room: Room) -> Lent {
+pub(crate) fn lend(room: Room) -> Lent {
     Lent {
         session: Arc::new(Mutex::new(room.session)),
         homes: room.homes,
@@ -51,7 +51,7 @@ pub(super) fn lend(room: Room) -> Lent {
 }
 
 impl Lent {
-    pub(super) fn ask(
+    pub(crate) fn ask(
         &self,
         record: &Installed,
         method: Method,
@@ -61,7 +61,7 @@ impl Lent {
         said.map_err(|fault| fault.why)
     }
 
-    pub(super) fn fault(&self, record: &Installed, method: Method, args: Value) -> Fault {
+    pub(crate) fn fault(&self, record: &Installed, method: Method, args: Value) -> Fault {
         answered(&self.session, record, &self.homes, HERE, method, &args).unwrap_err()
     }
 
@@ -70,7 +70,7 @@ impl Lent {
     }
 }
 
-pub(super) fn grant(id: &str, reach: Reach) -> Grant {
+pub(crate) fn grant(id: &str, reach: Reach) -> Grant {
     Grant {
         id: id.to_owned(),
         required: false,
@@ -79,7 +79,7 @@ pub(super) fn grant(id: &str, reach: Reach) -> Grant {
     }
 }
 
-pub(super) fn holding(granted: Vec<Grant>) -> Installed {
+pub(crate) fn holding(granted: Vec<Grant>) -> Installed {
     Installed {
         id: "agent-board".to_owned(),
         name: "Agent board".to_owned(),
@@ -256,7 +256,7 @@ fn waiting_files_are_null_before_the_yes_and_a_list_from_home_after_it() {
     assert_eq!(said["files"], json!(native));
 }
 
-pub(super) fn room_with_yes() -> Room {
+pub(crate) fn room_with_yes() -> Room {
     let mut room = room();
     room.bring(&[".claude/CLAUDE.md"]);
     room
@@ -1359,8 +1359,8 @@ fn drafts_are_read_with_the_session_free_and_as_another_hand_left_them() {
         .unwrap();
 
     assert_eq!(told(), json!([]));
-    let source = include_str!("plugin_agents.rs").replace("\r\n", "\n");
-    let (_, after) = source.split_once("\nfn answered(").unwrap();
+    let source = include_str!("answer.rs").replace("\r\n", "\n");
+    let (_, after) = source.split_once("\npub(crate) fn answered(").unwrap();
     let body = after.split("\n}\n").next().unwrap();
     assert!(
         !body.contains(".reload()"),

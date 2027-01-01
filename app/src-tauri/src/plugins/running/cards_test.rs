@@ -13,7 +13,7 @@ use ulid::Ulid;
 
 use super::*;
 use crate::answers::agents_sync::tests::{Room, doc_here, room};
-use crate::plugin_agents::named_places::place_named;
+use crate::plugins::kept::agent_places::place_named;
 
 fn grant(id: &str, reach: Reach) -> Grant {
     Grant {

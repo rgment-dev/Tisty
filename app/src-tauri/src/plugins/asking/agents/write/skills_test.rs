@@ -1,6 +1,6 @@
 use super::*;
 use crate::answers::agents_sync::round_here;
-use crate::plugin_agents::resolve::tests::link_folder;
+use crate::plugins::asking::agents::resolve::tests::link_folder;
 use tisty_core::event::DocAdd;
 
 const ABOUT: &str = "Reads PDF files.";

@@ -10,11 +10,11 @@ use tisty_plugin::calls::{Fault, json as said, read};
 use tisty_plugin::record::Installed;
 
 use super::hooks::{called, reached, refused, seen};
-use super::named_places::hook_named;
 use super::tickets::Tickets;
-use super::write::Written;
+use super::write::{Written, kept_up};
 use crate::answers::hooks_original::{self, Original};
 use crate::plugin_bridge::{Refused, admitted};
+use crate::plugins::kept::agent_places::hook_named;
 use crate::wiring;
 use crate::wiring::places::Place;
 use crate::{Session, held};
@@ -108,7 +108,7 @@ fn worked_out(
     place: &Place,
     wish: Wish,
 ) -> Result<Option<Change>, Refused> {
-    super::kept_up(session)?;
+    kept_up(session)?;
     if !reached(session, record, &wish.file) {
         return Err(Refused::Missing);
     }
@@ -215,5 +215,5 @@ pub fn disown(plugin: &str) {
 }
 
 #[cfg(test)]
-#[path = "plugin_agents_entry_test.rs"]
+#[path = "entry_test.rs"]
 mod tests;

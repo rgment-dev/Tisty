@@ -37,7 +37,8 @@ pub async fn plugin_agents_yes(
     ticket: String,
 ) -> crate::Answer<()> {
     said_yes(app, &approved, &id, move |session, record| {
-        crate::plugin_agents::resolve::said_yes(session, record, &ticket).map(|moved| (moved, ()))
+        crate::plugins::asking::agents::resolve::said_yes(session, record, &ticket)
+            .map(|moved| (moved, ()))
     })
     .await
 }
@@ -48,9 +49,10 @@ pub async fn plugin_agents_write(
     approved: tauri::State<'_, Approved>,
     id: String,
     ticket: String,
-) -> crate::Answer<crate::plugin_agents::write::Written> {
+) -> crate::Answer<crate::plugins::asking::agents::write::Written> {
     said_yes(app, &approved, &id, move |session, record| {
-        crate::plugin_agents::write::said_yes(session, record, &ticket).map(|done| (true, done))
+        crate::plugins::asking::agents::write::said_yes(session, record, &ticket)
+            .map(|done| (true, done))
     })
     .await
 }
@@ -73,7 +75,7 @@ pub async fn plugin_docs_shown(
     let looked = tauri::async_runtime::spawn_blocking(move || {
         let _asked = crate::UNFINISHED.after();
         let session = app.state::<Mutex<Session>>();
-        crate::plugin_agents::write::shown(&session, &record, method, &args)
+        crate::plugins::asking::agents::write::shown(&session, &record, method, &args)
     });
     looked
         .await
@@ -97,9 +99,9 @@ pub async fn plugin_agents_hook(
     id: String,
     ticket: String,
     back: bool,
-) -> crate::Answer<crate::plugin_agents::write::Written> {
+) -> crate::Answer<crate::plugins::asking::agents::write::Written> {
     said_yes(app, &approved, &id, move |session, record| {
-        crate::plugin_agents::hooks::said_yes(session, record, &ticket, back)
+        crate::plugins::asking::agents::hooks::said_yes(session, record, &ticket, back)
             .map(|done| (true, done))
     })
     .await
@@ -111,9 +113,10 @@ pub async fn plugin_agents_entry(
     approved: tauri::State<'_, Approved>,
     id: String,
     ticket: String,
-) -> crate::Answer<crate::plugin_agents::write::Written> {
+) -> crate::Answer<crate::plugins::asking::agents::write::Written> {
     said_yes(app, &approved, &id, move |session, record| {
-        crate::plugin_agents::entry::said_yes(session, record, &ticket).map(|done| (true, done))
+        crate::plugins::asking::agents::entry::said_yes(session, record, &ticket)
+            .map(|done| (true, done))
     })
     .await
 }

@@ -8,12 +8,12 @@ use tisty_plugin::calls::agents::rows::{
 };
 use tisty_plugin::calls::json as said;
 
-use super::hooks::kebab;
 use crate::answers::{
     agent_changes, agent_docs, agent_drafts, agent_rows, agent_skills, agents_readers, user_hooks,
 };
 use crate::plugin_bridge::Refused;
 use crate::plugin_journal::hand_named;
+use crate::plugins::asking::agents::wording::{as_declared, kebab};
 use crate::wiring::shared_skills;
 
 // The window's own answers keep their names: here each takes the ones the API gives the same thing everywhere.
@@ -35,10 +35,6 @@ fn dashed(word: &mut Value) {
 }
 
 // Only what the contract declares goes out, whatever else the window's own answer carries.
-pub fn as_declared<T: DeserializeOwned>(one: &impl Serialize) -> Result<T, Refused> {
-    serde_json::from_value(said(one)?).map_err(|_| Refused::Failed)
-}
-
 fn each<T: DeserializeOwned>(
     all: &[impl Serialize],
     told: impl Fn(&mut Value),
@@ -245,5 +241,5 @@ fn signed_by_name(one: &mut Value) {
 }
 
 #[cfg(test)]
-#[path = "plugin_agents_told_test.rs"]
+#[path = "told_test.rs"]
 mod tests;

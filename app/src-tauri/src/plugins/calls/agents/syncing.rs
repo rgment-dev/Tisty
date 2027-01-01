@@ -4,9 +4,10 @@ use tisty_plugin::calls::agents::{AgentsRunSync, AgentsSetSync};
 use tisty_plugin::calls::{Fault, Text, read};
 use tisty_plugin::record::Installed;
 
-use super::{files_told, kept_up, said_yes};
+use super::answer::{files_told, said_yes};
 use crate::Session;
 use crate::plugin_bridge::Refused;
+use crate::plugins::asking::agents::write::kept_up;
 use crate::wiring::agents::Homes;
 
 // The switch of the whole folder, asked for as the assistant with no name.
@@ -54,5 +55,5 @@ pub fn turning(
 }
 
 #[cfg(test)]
-#[path = "plugin_agents_syncing_test.rs"]
+#[path = "syncing_test.rs"]
 mod tests;

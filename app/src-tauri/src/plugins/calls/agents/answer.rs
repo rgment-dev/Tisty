@@ -7,7 +7,7 @@ use tisty_core::api::syncing::agents::{self, Ledger};
 use tisty_plugin::bridge::{Kind, Method, Target, holds, reaches};
 use tisty_plugin::calls::agents::cards::{AgentChanges, AgentDoc};
 use tisty_plugin::calls::agents::meters::AgentsMeters;
-use tisty_plugin::calls::agents::rows::{AgentWhom, AgentsReaders, AgentsWaiting, HookAgent};
+use tisty_plugin::calls::agents::rows::{AgentsReaders, AgentsWaiting, HookAgent};
 use tisty_plugin::calls::agents::{
     AgentWaits, AgentsCheck, AgentsGet, AgentsGetChanges, AgentsGetMeters, AgentsGetReaders,
     AgentsGetWaiting, AgentsList, AgentsListDrafts, AgentsOpenImport, AgentsPlanSkill,
@@ -22,37 +22,18 @@ use crate::answers::{
     agent_docs, agent_drafts, agent_rows, agent_skills, agents_readers, agents_sync,
     agents_takeable, skill_meter, user_hooks,
 };
+use crate::plugin_bridge::doc_reached;
 use crate::plugin_bridge::{Refused, lacks};
-use crate::plugins::door::reach::doc_reached;
+use crate::plugins::asking::agents::wording::level;
+use crate::plugins::asking::agents::write::{self, kept_up};
+use crate::plugins::asking::agents::{entry, hooks, resolve, trying};
+use crate::plugins::kept::agent_places::place_named;
 use crate::session::{Aside, Reads};
 use crate::wiring::agents::Homes;
-use crate::{Session, held};
-use named_places::place_named;
+use crate::{Session, held, wiring};
 
-#[path = "plugin_agents_entry.rs"]
-pub mod entry;
-#[path = "plugin_agents_header.rs"]
-pub(crate) mod header;
-#[path = "plugin_agents_hooks.rs"]
-pub mod hooks;
-#[path = "plugin_agents_marking.rs"]
-mod marking;
-#[path = "plugin_agents_places.rs"]
-pub(crate) mod named_places;
-#[path = "plugin_agents_resolve.rs"]
-pub mod resolve;
-#[path = "plugin_agents_syncing.rs"]
-mod syncing;
-#[path = "plugin_agents_tickets.rs"]
-mod tickets;
-#[path = "plugin_agents_told.rs"]
-mod told;
-#[path = "plugin_agents_trying.rs"]
-pub mod trying;
-#[path = "plugin_agents_write.rs"]
-pub mod write;
-
-pub const fn answers(method: Method) -> bool {
+use super::{marking, syncing, told};
+pub(crate) const fn answers(method: Method) -> bool {
     write::answers(method)
         || hooks::answers(method)
         || matches!(
@@ -107,7 +88,7 @@ fn own_folder(session: &impl Reads) -> Option<String> {
     unmade.is_none().then(|| at.to_string())
 }
 
-pub fn call(
+pub(crate) fn answer(
     session: &Mutex<Session>,
     record: &Installed,
     method: Method,
@@ -115,12 +96,29 @@ pub fn call(
     stopped: &dyn Fn() -> bool,
 ) -> Result<Value, Fault> {
     if hooks::answers(method) {
-        return unless_stopped(stopped, || hooks::call(session, record, method, args));
+        return unless_stopped(stopped, || hooked(session, record, method, args));
     }
     let homes = agents_sync::homes().map_err(|_| Refused::Failed)?;
     unless_stopped(stopped, || {
         answered(session, record, &homes, &agents_sync::here(), method, args)
     })
+}
+
+fn hooked(
+    session: &Mutex<Session>,
+    record: &Installed,
+    method: Method,
+    args: &Value,
+) -> Result<Value, Fault> {
+    match method {
+        Method::AgentsRunHook => trying::answered(session, record, args),
+        Method::AgentsSetHookEntry => entry::call(session, record, args),
+        Method::AgentsSetMeterMark => marking::call(session, record, args),
+        _ => {
+            let place = wiring::hooks_place(None).map_err(|_| Refused::Failed)?;
+            hooks::answered(session, record, &place, method, args)
+        }
+    }
 }
 
 fn unless_stopped(
@@ -137,7 +135,7 @@ fn unless_stopped(
     }
 }
 
-fn answered(
+pub(super) fn answered(
     session: &Mutex<Session>,
     record: &Installed,
     homes: &Homes,
@@ -324,16 +322,8 @@ fn waiting(
     })
 }
 
-const fn level(whom: AgentWhom) -> &'static str {
-    match whom {
-        AgentWhom::Global => agents::GLOBAL,
-        AgentWhom::Claude => "claude",
-        AgentWhom::Shared => "codex",
-    }
-}
-
 // Where the assistants keep their files is let known only to who reads AGENTS.
-fn files_told(session: &impl Reads, record: &Installed) -> Result<(), Refused> {
+pub(super) fn files_told(session: &impl Reads, record: &Installed) -> Result<(), Refused> {
     let folder = agents_sync::root_of(session.state()).map(|at| at.to_string());
     let target = Target::Doc {
         folders: folder.as_slice(),
@@ -366,16 +356,8 @@ fn importing(session: &Session, here: &str, args: &Value) -> Result<Value, Fault
     }
 }
 
-fn said_yes(session: &Session, ledger: &Ledger) -> bool {
+pub(super) fn said_yes(session: &Session, ledger: &Ledger) -> bool {
     agents_sync::root_of(&session.state).is_some() && ledger.consented()
-}
-
-// With nobody keeping the folder, what the person approves here would be written once and never brought up to date.
-fn kept_up(session: &Session) -> Result<(), Refused> {
-    match agents_sync::agents_write(session) {
-        true => Ok(()),
-        false => Err(Refused::AgentsOff),
-    }
 }
 
 fn card(
@@ -459,5 +441,5 @@ fn rows(
 }
 
 #[cfg(test)]
-#[path = "plugin_agents_test.rs"]
+#[path = "answer_test.rs"]
 pub(crate) mod tests;

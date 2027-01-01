@@ -12,7 +12,7 @@ use tisty_plugin::trust::Provenance;
 use super::*;
 use crate::answers::agents_sync::tests::put;
 use crate::answers::hooks_original::tests::{SCRIPT, Set, body, rewritten, set, written};
-use crate::plugin_agents::tests::{
+use crate::plugins::calls::agents::tests::{
     Lent, grant, hide_from_plugins, holding, lend, opens_the_door, ordered,
 };
 use crate::wiring::found_hooks::Unfit;
@@ -816,7 +816,9 @@ fn an_argument_no_hook_method_takes_is_named() {
         assert_eq!(said, Err(Fault::invalid("more")), "{method:?}");
     }
     for method in [Method::AgentsRunHook, Method::AgentsSetHookEntry] {
-        let said = call(&lab.lent.session, &lab.record, method, &args);
+        let session = &lab.lent.session;
+        let said =
+            crate::plugins::calls::agents::answer(session, &lab.record, method, &args, &|| false);
         assert_eq!(said, Err(Fault::invalid("more")), "{method:?}");
     }
 }

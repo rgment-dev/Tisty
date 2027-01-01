@@ -46,7 +46,6 @@ mod pdf;
 mod pieces;
 mod platform;
 mod plugged;
-mod plugin_agents;
 mod plugin_bridge;
 mod plugin_bridge_platform;
 mod plugin_copy;

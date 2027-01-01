@@ -7,9 +7,9 @@ use tisty_plugin::calls::agents::meters::MeterPeriod;
 use tisty_plugin::calls::{Answer, Answered, Fault, json as said, read};
 use tisty_plugin::record::Installed;
 
-use super::hooks::reached;
 use crate::answers::user_hooks;
 use crate::plugin_bridge::Refused;
+use crate::plugins::asking::agents::hooks::reached;
 use crate::{Session, held};
 
 pub fn period(asked: Option<MeterPeriod>) -> Period {
@@ -37,5 +37,5 @@ pub fn call(session: &Mutex<Session>, record: &Installed, args: &Value) -> Resul
 }
 
 #[cfg(test)]
-#[path = "plugin_agents_marking_test.rs"]
+#[path = "marking_test.rs"]
 mod tests;
