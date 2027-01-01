@@ -254,7 +254,8 @@ describe("a file with a password in it that a mirror would move", () => {
 
   it("names the plugin that reads it to make a file, and the folder it stays in", async () => {
     adopt("es");
-    await shown(asking({ toward: "shaped", words: ["leftOut", "asIs"], lasts: false }));
+    const readers = { own: reader(), others: {}, agents: true, travels: false };
+    await shown(asking({ toward: "shaped", words: ["leftOut", "asIs"], lasts: false, readers }));
     expect(words()).toContain(
       "Acme va a leer algo que parece tener claves y copiarlo a tu carpeta",
     );
@@ -262,9 +263,11 @@ describe("a file with a password in it that a mirror would move", () => {
     expect(radios()).toEqual(["No copiar lo que tiene claves", "Copiarlo tal cual"]);
     expect(words()).toContain(perCount("pluginPassingReaders", 3));
     expect(words()).toContain("Podrá leerlas cualquier programa que la abra.");
+    expect(words()).toContain("Si las guarda en Tisty, también las leerán:");
+    expect(words()).toContain("Tus agentes conectados a Tisty");
     await choose("Copiarlo tal cual");
     expect(lasting().disabled).toBe(true);
-    expect(words()).toContain("vale solo para estos archivos: Acme podría sacar las claves");
+    expect(words()).toContain("vale solo para estos archivos: alguien podría sacar las claves");
     await press("Copiar tal cual");
     expect(answered).toHaveBeenCalledExactlyOnceWith("one", "asIs", false);
   });

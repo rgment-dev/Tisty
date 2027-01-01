@@ -641,6 +641,21 @@ fn what_connects_a_program_goes_neither_way_and_is_shown_to_no_plugin() {
 }
 
 #[test]
+fn a_password_let_out_is_written_as_the_format_of_its_file_writes_it_and_no_other_goes_with_it() {
+    let doc = "# password: Zx9\"Kq7vR2mW5tY8\n";
+    let its = r#"{ "password": "Zx9\"Kq7vR2mW5tY8" }"#;
+    let other = format!(r#"{{ "password": "Zx9\"Kq7vR2mW5tY8", "token": "{KEY}" }}"#);
+    for (made, act) in [(its, Act::Write), (&*other, Act::Wait(Why::Secret))] {
+        let mut room = room(OUT);
+        room.doc = doc.into();
+        room.keys = Some(Ok(()));
+        let mut formed = room.forms().unwrap();
+        formed.gives = Ok(Gives::File(made.into()));
+        assert_eq!(room.goes(Some(&formed)), act, "{made}");
+    }
+}
+
+#[test]
 fn what_a_program_would_run_is_never_written_for_a_plugin_that_made_it() {
     for (made, why) in [
         ("---\nhooks: x\n---\n", Why::Unshaped),

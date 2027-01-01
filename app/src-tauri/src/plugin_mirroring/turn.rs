@@ -244,6 +244,11 @@ pub fn round(ground: &Ground<'_>) -> Ran {
     let ask: Ask<'_> = &|one, piece| {
         let still = table.borrow_mut().stands(one.from, one.id, &one.at);
         still.map_err(|_| Unshaped::Withdrawn)?;
+        // What the person said was weighed with the permissions it had then.
+        let now = unsigned(one.from).and_then(|(by, ..)| (ground.standing)(&by));
+        if now.as_ref() != Some(one.record) {
+            return Err(Unshaped::Withdrawn);
+        }
         let known = lacking.iter().find(|known| {
             let thing = known.thing;
             (thing.from, thing.doc, &thing.at) == (one.from, one.id, &one.at)

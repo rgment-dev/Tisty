@@ -48,8 +48,8 @@ pub struct KeysHere {
     titles: BTreeMap<(Whose, String), String>,
     /// Whether the agents of the person read their documents, as they do until it is known.
     agents: Cell<bool>,
-    /// Who reads what each plugin brings, looked for once and only when a password comes.
-    readers: RefCell<BTreeMap<Whose, Option<Readers>>>,
+    /// Who reads what each plugin brings or is given, looked for once and only when there is a password.
+    readers: RefCell<BTreeMap<(Whose, Toward), Option<Readers>>>,
     unsaid: RefCell<BTreeMap<String, One>>,
 }
 
@@ -74,10 +74,10 @@ impl KeysHere {
         self.readers.take();
     }
 
-    fn readers(&self, by: &Whose, record: &Installed) -> Option<Readers> {
+    fn readers(&self, by: &Whose, record: &Installed, toward: Toward) -> Option<Readers> {
         let mut all = self.readers.borrow_mut();
-        let one = all.entry(by.clone());
-        one.or_insert_with(|| Readers::of_documents(&self.paths, record, self.agents.get()))
+        let one = all.entry((by.clone(), toward));
+        one.or_insert_with(|| Readers::in_a_round(&self.paths, record, (toward, self.agents.get())))
             .clone()
     }
 
@@ -133,7 +133,7 @@ impl KeysHere {
         }
         let (by, ..) = unsigned(what.from).ok_or(Why::Unread)?;
         let record = self.plugins.get(&by).ok_or(Why::Off)?;
-        let now = Readers::of_shaper(&private, record);
+        let now = (self.readers(&by, record, from.toward)).ok_or(Why::Failed)?;
         let said = plugin_passing::said_in_a_round(&private, record, (from, &one.what), &now);
         match said.is_none() && !holds(record, PASS) {
             true => Err(Why::Secret),
@@ -200,7 +200,7 @@ impl Keys for KeysHere {
             found: veiled::veiled(&text, what.hides, &seal).found,
             keys,
         };
-        let now = self.readers(&by, record).ok_or(Why::Failed)?;
+        let now = (self.readers(&by, record, from.toward)).ok_or(Why::Failed)?;
         let private = self.paths.private();
         let of_it = kept::said_of_it(&private, &record.id, &from, &one);
         // Covering them all would take from the document the ones the person has in it, so they say it of that very file.

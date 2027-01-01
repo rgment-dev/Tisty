@@ -167,8 +167,7 @@ impl Readers {
         match toward {
             // In a folder of the person's anything of theirs reads it, and no plugin more than it already did.
             Toward::Out => Some(Self::default()),
-            Toward::In => Self::of_documents(&paths, record, agents),
-            Toward::Shaped => Some(Self::of_shaper(&paths.private(), record)),
+            Toward::In | Toward::Shaped => Self::in_a_round(&paths, record, (toward, agents)),
             Toward::Read => {
                 let all = app.state::<Approved>().records();
                 let by = (toward, agents, syncs);
@@ -177,22 +176,18 @@ impl Readers {
         }
     }
 
-    /// Of what a mirror leaves in a document. A round has no window to ask, so whoever asks the person reads it from the
-    /// disk too: told apart, a yes would be forgotten at once.
-    pub fn of_documents(paths: &Paths, record: &Installed, agents: bool) -> Option<Self> {
+    /// Of what a mirror leaves in a document, or its plugin makes a file with. A round has no window to ask, so whoever
+    /// asks the person reads it from the disk too: told apart, a yes would be forgotten at once.
+    pub fn in_a_round(
+        paths: &Paths,
+        record: &Installed,
+        (toward, agents): (Toward, bool),
+    ) -> Option<Self> {
         let config = Config::load(&paths.config_file()).ok()??;
         let community = crate::plugins::kept::community::let_in(&config);
         let all = crate::plugins::running::open::all_wanted(&paths.plugins(), community);
-        let by = (Toward::In, agents, config.sync.is_some());
+        let by = (toward, agents, config.sync.is_some());
         Some(Self::of(&paths.private(), record, &all, by))
-    }
-
-    /// Of a document its plugin makes a file with. Whoever else reads the document has read it there already.
-    pub fn of_shaper(private: &Path, record: &Installed) -> Self {
-        Self {
-            own: Reader::of(private, record, Toward::Shaped),
-            ..Self::default()
-        }
     }
 
     fn of(

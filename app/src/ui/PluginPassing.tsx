@@ -156,7 +156,7 @@ function Readers({ passing, keys, end }: AllReads) {
       )}
       {(kept.length > 0 || agents || travels) && (
         <>
-          {toward === "read" && (
+          {toward !== "in" && (
             <p className="mt-1.5 text-soft">{perCount("pluginPassingKeeps", keys)}</p>
           )}
           <ul className="mt-0.5 list-disc space-y-0.5 pl-4">
@@ -326,9 +326,7 @@ function Asked({ passing }: { passing: Passing }) {
         />
         <span>
           {t(nextOf(toward, from))}
-          {once && (
-            <span className="block text-[11.5px]">{perCount(ONCE[toward], keys, { name })}</span>
-          )}
+          {once && <span className="block text-[11.5px]">{perCount(ONCE[toward], keys)}</span>}
         </span>
       </label>
     </Modal>

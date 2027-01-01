@@ -223,6 +223,35 @@ pub fn missing(text: &str, hides: Hides, from: &str) -> usize {
     all.iter().filter(|one| !there.contains(*one)).count()
 }
 
+/// The same of a text made from the other one: a format may write its quotes and its ends of line in another way.
+pub fn missing_turned(text: &str, from: &str) -> usize {
+    let there: BTreeSet<String> = (secrets(from, Hides::Known).iter())
+        .map(|one| unspaced(one))
+        .collect();
+    let said =
+        |one: &String| there.contains(&unspaced(one)) || there.contains(&unspaced(&unescaped(one)));
+    let all = secrets(text, Hides::Known);
+    all.iter().filter(|one| !said(one)).count()
+}
+
+fn unspaced(text: &str) -> String {
+    text.split_whitespace().collect()
+}
+
+fn unescaped(text: &str) -> String {
+    let mut plain = String::with_capacity(text.len());
+    let mut all = text.chars();
+    while let Some(one) = all.next() {
+        let next = (one == '\\').then(|| all.next()).flatten();
+        plain.push(match next {
+            Some('n' | 'r' | 't') => '\n',
+            Some(other) => other,
+            None => one,
+        });
+    }
+    plain
+}
+
 fn secrets(text: &str, hides: Hides) -> Vec<String> {
     let mut veiler = Veiler {
         said: Some(Vec::new()),

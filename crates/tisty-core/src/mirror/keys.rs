@@ -8,7 +8,7 @@ use std::rc::Rc;
 use super::book::one_name;
 use super::{Book, Piece, Row, Thing, Ways, Why};
 use crate::linked::{on_disk, printed};
-use crate::veiled::{Hides, Seal, missing, says_more, text_of, told, veiled};
+use crate::veiled::{Hides, Seal, missing, missing_turned, says_more, text_of, told, veiled};
 
 /// What would be written outside, and where.
 #[derive(Debug, Clone, Copy)]
@@ -192,7 +192,7 @@ impl Thing<'_> {
 
     /// Whether a file its plugin made says a password that its document does not.
     pub(super) fn adds(&self, file: &[u8]) -> bool {
-        let known = |text: &str| missing(text, Hides::Known, self.words) == 0;
+        let known = |text: &str| missing_turned(text, self.words) == 0;
         !told(file).is_empty() && !text_of(file).is_some_and(|text| known(&text))
     }
 

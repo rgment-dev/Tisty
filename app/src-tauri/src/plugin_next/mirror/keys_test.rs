@@ -110,7 +110,7 @@ impl Bed {
     }
 
     fn readers(&self) -> Readers {
-        Readers::of_documents(&self.room.now().1, &self.record, false).unwrap()
+        Readers::in_a_round(&self.room.now().1, &self.record, (Toward::In, false)).unwrap()
     }
 
     /// Of what comes from the folder, or of one file of it.
@@ -490,7 +490,8 @@ fn a_plugin_that_makes_a_file_reads_a_password_only_with_the_permission_and_a_ye
     says_going_out(&bed.private(), HERE, &folder, None, Word::AsIs);
     assert_eq!(act(&bed), ASKED, "a yes to the folder names no reader");
 
-    let its = Readers::of_shaper(&bed.private(), &bed.record);
+    let its = Readers::in_a_round(&bed.room.now().1, &bed.record, (Toward::Shaped, false));
+    let its = its.unwrap();
     let said = |word| {
         let one = (&asked.from, Some(&asked.all[0]));
         says(&bed.private(), HERE, one, word, &its);
