@@ -288,6 +288,18 @@ fn a_link_to_a_task_out_of_sight_is_masked_in_the_reason() {
 }
 
 #[test]
+fn a_link_out_of_sight_broken_by_a_blank_line_is_masked_before_the_cut() {
+    let mut state = State::default();
+    let secret = dropped_at(&mut state, "secret title", Some(100));
+    state.tasks.get_mut(&secret).unwrap().hidden = true;
+    let id = dropped_at(&mut state, "old plan", Some(100));
+    let body = format!("{} [secret\n\ntitle](tisty:task/{secret})", "a".repeat(270));
+    with_log(&mut state, id, vec![noted(50, &body)]);
+    let why = reason_of(&state, id).unwrap();
+    assert!(!why.contains("secret"), "{why}");
+}
+
+#[test]
 fn a_card_has_id_title_status_day_and_reason() {
     let mut state = State::default();
     let id = dropped_at(&mut state, "old plan", Some(100));

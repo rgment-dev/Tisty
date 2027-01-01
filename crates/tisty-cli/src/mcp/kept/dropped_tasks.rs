@@ -34,8 +34,8 @@ fn reasoned(state: &State, task: &Task) -> Option<(String, bool)> {
         .by
         .as_ref()
         .is_some_and(|by| state.assistants.contains(by));
-    let sighted = masked(state, &entry.body);
-    let plain = kept_on_one_line(sighted.as_deref().unwrap_or(&entry.body));
+    let plain = kept_on_one_line(&entry.body);
+    let plain = masked(state, &plain).unwrap_or(plain);
     if plain.is_empty() {
         return None;
     }
