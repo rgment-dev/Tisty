@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tisty_core::api::mcp::hook_runs;
-use tisty_core::api::syncing::agents::{self, Card, Event, Kind, Ledger, TIMEOUT_AT_MOST, Tools};
+use tisty_core::api::syncing::agents::{self, Card, Event, Kind, TIMEOUT_AT_MOST, Tools};
 use tisty_core::api::syncing::linked as files;
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::agents::hooks::{
@@ -24,6 +24,7 @@ use super::wording::{as_declared, kebab};
 use super::write::{Written, kept_up, made_in};
 use crate::answers::agent_docs::global_folder;
 use crate::answers::agent_rows;
+use crate::answers::agents_ledger;
 use crate::answers::agents_sync::{self, bodies, gated};
 use crate::answers::hooks_foreseen::{self as foreseeing, Coming, writes};
 use crate::answers::hooks_found::{self, Bringing, FoundHook};
@@ -324,7 +325,7 @@ pub(super) fn known_agent(id: &str) -> bool {
 }
 
 fn listed(session: &impl Reads, pass: &Pass) -> Result<Listed<HookListed>, Refused> {
-    let ledger = Ledger::open(session.paths().data(), &agents_sync::here());
+    let ledger = agents_ledger::open(session.paths(), &agents_sync::here());
     let gate = gated(session, &ledger);
     let (_, order) = agent_rows::listed(session);
     let mut bodies: BTreeMap<String, String> = bodies(session).into_iter().collect();

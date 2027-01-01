@@ -7,6 +7,7 @@ use tisty_core::event::DeviceId;
 use tisty_core::model::{DocId, FolderId, Kept};
 
 use super::agents_homes::{approved, earlier_elsewhere, kept_of, read, under};
+use super::agents_ledger;
 use super::agents_sync::{docs_in, gated, here, root_of, tree};
 use crate::session::Reads;
 use crate::wiring::agents::{self as places, Homes};
@@ -67,7 +68,7 @@ pub fn agents_moving(
     let to: Option<FolderId> = to
         .map(|at| at.parse().map_err(|_| Refusal::of("noSuchFolder")))
         .transpose()?;
-    let ledger = Ledger::mine(session.paths.data(), &here());
+    let ledger = agents_ledger::mine(&session.paths, &here());
     let homes = Homes::here();
     let around = Around {
         ledger: ledger.as_ref(),

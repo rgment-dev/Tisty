@@ -9,6 +9,8 @@ const WHY = {
   unread: "pluginMirrorsUnread",
   newer: "pluginMirrorsNewer",
   unready: "pluginMirrorsUnready",
+  denied: "pluginMirrorsDenied",
+  anew: "pluginMirrorsAnew",
 } as const satisfies Record<MirrorsStuck["why"], string>;
 
 interface Props {
@@ -34,7 +36,7 @@ export default function PluginMirrorsStuck({ of }: Props) {
     };
   }, []);
   if (!stuck) return null;
-  const some = stuck.why === "unready" ? stuck.plugins.filter((one) => !of || one === of) : null;
+  const some = "plugins" in stuck ? stuck.plugins.filter((one) => !of || one === of) : null;
   if (some?.length === 0) return null;
   const named = (id: string) => plugins.find((one) => one.id === id)?.name ?? id;
   const title = some

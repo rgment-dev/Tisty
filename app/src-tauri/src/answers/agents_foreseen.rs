@@ -5,6 +5,7 @@ use tisty_core::api::syncing::agents::{self, Gate, Ledger, Seen, Standing};
 
 use super::agents_draft::{Drafts, UNMADE};
 use super::agents_homes;
+use super::agents_ledger;
 use super::agents_sync::{self, gated, marked_led, refused, unled};
 use super::cursor_copies::{self, Written};
 use crate::wiring::agents::{self as places, Homes, Lead, Placed};
@@ -153,7 +154,7 @@ pub fn done(
     mut one: Foreseen,
 ) -> Answer<Vec<PathBuf>> {
     let data = session.paths.data();
-    if Ledger::open(data, machine) != one.seen {
+    if agents_ledger::open(&session.paths, machine) != one.seen {
         return Err(Refusal::of("agentChanged"));
     }
     one.ledger.keep(data).map_err(refused)?;
@@ -172,7 +173,7 @@ pub fn caught_up(
     shown: &[Touched],
 ) -> Vec<PathBuf> {
     let data = session.paths.data();
-    let mut ledger = Ledger::open(data, machine);
+    let mut ledger = agents_ledger::open(&session.paths, machine);
     let gate = gated(session, &ledger);
     let now = outcome(homes, &gate, &mut ledger, false);
     let agreed: BTreeSet<String> = shown

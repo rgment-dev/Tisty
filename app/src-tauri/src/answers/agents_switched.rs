@@ -14,7 +14,8 @@ pub(crate) enum Switched {
     Held,
 }
 
-/// Keeps what a switch said, in the order that never leaves the book of Agents saying off while its mirrors go on.
+/// Keeps what a switch said, in the order that never leaves the book of Agents saying off while its mirrors go on. With
+/// that book unread nobody knows whether it went over, so what is turned off is told to the mirrors alone.
 pub(crate) fn kept(
     session: &Session,
     homes: &Homes,
@@ -26,11 +27,11 @@ pub(crate) fn kept(
     if on {
         keep()?;
     }
-    let told = match ledger.went_over() {
+    let told = match ledger.went_over() || ledger.is_spared() {
         true => in_the_mirrors(session, homes, assistant, on)?,
         false => Switched::Done,
     };
-    if !on {
+    if !on && !ledger.is_spared() {
         keep()?;
     }
     Ok(told)

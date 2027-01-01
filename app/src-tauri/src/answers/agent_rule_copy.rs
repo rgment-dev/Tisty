@@ -1,9 +1,10 @@
 use std::collections::BTreeSet;
 
-use tisty_core::api::syncing::agents::{self, Card, Endings, GLOBAL, Kind, Ledger};
+use tisty_core::api::syncing::agents::{self, Card, Endings, GLOBAL, Kind};
 use tisty_core::witness;
 
 use super::agent_docs::{global_made, rule_for_all};
+use super::agents_ledger;
 use super::agents_sync::{bodies, rewritten_by};
 use crate::wiring::agents::{self as places, Homes};
 use crate::{Answer, Refusal, Session};
@@ -33,7 +34,7 @@ pub(crate) fn global_rule_made(session: &mut Session, here: &str) -> Answer<docs
         .map_err(|e| Refusal::about("cannotWrite", e.to_string()))?;
     let global = global_made(session)?;
     let made = super::papers::made_with(session, Some(global), None, &seed)?;
-    let mut ledger = Ledger::open(session.paths.data(), here);
+    let mut ledger = agents_ledger::open(&session.paths, here);
     ledger.take_rule(&made.id, true);
     // The rule is made by now, so failing here would make whoever tries again make another.
     if let Err(why) = ledger.keep(session.paths.data()) {

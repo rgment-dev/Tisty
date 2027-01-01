@@ -41,7 +41,7 @@ const LIT = {
 const ROUND = { told: [], both: [], loose: [], unled: [] };
 const UNLED = { ...ROUND, unled: ["gemini"] };
 
-let state: typeof LIT;
+let state: typeof LIT & { unread?: boolean };
 let round: unknown;
 let brings: (sync: boolean | null) => unknown;
 beforeEach(() => {
@@ -271,6 +271,18 @@ describe("agents.setSync", () => {
     await expect(turn({ on: false, agent: "claude" })).resolves.toStrictEqual({ answer: "done" });
     expect(tauri.invoke).toHaveBeenCalledWith("agents_turn", { assistant: "claude", on: false });
   });
+
+  it.each([undefined, "claude"])(
+    "turns off %s though what was said cannot be read",
+    async (agent) => {
+      state = { ...LIT, consented: false, unread: true };
+      await expect(turn({ on: false, agent })).resolves.toStrictEqual({ answer: "done" });
+      expect(tauri.invoke).toHaveBeenCalledWith("agents_turn", {
+        assistant: agent ?? null,
+        on: false,
+      });
+    },
+  );
 
   it("opens the first dialog to resume before the first yes, and does nothing to pause", async () => {
     state = { ...LIT, consented: false, allOn: false };

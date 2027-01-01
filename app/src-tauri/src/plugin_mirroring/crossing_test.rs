@@ -15,16 +15,17 @@ use crate::plugin_next::mirror::shape::Unshaped;
 use crate::plugins::asking::placed::testing::CALLED;
 use crate::plugins::kept::placed::{read, standing::Linux};
 
-const ALL: &[&str] = &[
+pub(super) const ALL: &[&str] = &[
     "docs.read",
     "docs.write",
     "mirror.out",
     "mirror.in",
     "mirror.obeyed",
     "mirror.runnable",
+    "ui.cards",
 ];
 
-fn agents_of(api: &str, provenance: &str, permissions: &[&str]) -> Installed {
+pub(super) fn agents_of(api: &str, provenance: &str, permissions: &[&str]) -> Installed {
     let all: Vec<_> = (permissions.iter())
         .map(|id| json!({ "id": id, "required": false, "reach": "everything" }))
         .collect();
@@ -35,16 +36,16 @@ fn agents_of(api: &str, provenance: &str, permissions: &[&str]) -> Installed {
     Installed::read(record.to_string().as_bytes()).unwrap()
 }
 
-fn next() -> Installed {
+pub(super) fn next() -> Installed {
     agents_of("1.1.0", "reviewed-to-change-tisty", ALL)
 }
 
 /// The switches go by the name of this computer, whatever they are told.
-fn machine() -> String {
+pub(super) fn machine() -> String {
     tisty_core::machine::here().unwrap()
 }
 
-type Files = BTreeMap<PathBuf, Vec<u8>>;
+pub(super) type Files = BTreeMap<PathBuf, Vec<u8>>;
 
 fn files_in(under: &Path, all: &mut Files) {
     for entry in std::fs::read_dir(under).into_iter().flatten().flatten() {
@@ -58,18 +59,18 @@ fn files_in(under: &Path, all: &mut Files) {
     }
 }
 
-struct Lab {
-    session: Mutex<Session>,
-    homes: Homes,
-    home: PathBuf,
-    record: RefCell<Option<Installed>>,
-    tries: AtomicU8,
+pub(super) struct Lab {
+    pub(super) session: Mutex<Session>,
+    pub(super) homes: Homes,
+    pub(super) home: PathBuf,
+    pub(super) record: RefCell<Option<Installed>>,
+    pub(super) tries: Tries,
     looks: Cell<usize>,
     _tmp: tempfile::TempDir,
 }
 
 impl Lab {
-    fn of(room: Old61) -> Self {
+    pub(super) fn of(room: Old61) -> Self {
         let at = agents::folder(room.session.paths.data()).join("ledger.json");
         if let Ok(said) = std::fs::read_to_string(&at) {
             std::fs::write(&at, said.replace(HERE, &machine())).unwrap();
@@ -79,17 +80,17 @@ impl Lab {
             homes: room.homes,
             home: room.home,
             record: RefCell::new(Some(next())),
-            tries: AtomicU8::new(0),
+            tries: Tries::default(),
             looks: Cell::new(0),
             _tmp: room._tmp,
         }
     }
 
-    fn paths(&self) -> Paths {
+    pub(super) fn paths(&self) -> Paths {
         held(&self.session).paths.clone()
     }
 
-    fn with<T>(&self, how: impl FnOnce(&Crossing<'_>) -> T) -> T {
+    pub(super) fn with<T>(&self, how: impl FnOnce(&Crossing<'_>) -> T) -> T {
         how(&Crossing {
             session: &self.session,
             machine: &machine(),
@@ -101,7 +102,7 @@ impl Lab {
         })
     }
 
-    fn on(&self, look: Look<'_>) {
+    pub(super) fn on(&self, look: Look<'_>) {
         self.looks.set(self.looks.get() + 1);
         let linux = Linux {
             registered: &Vec::new,
@@ -116,12 +117,12 @@ impl Lab {
         ));
     }
 
-    fn goes(&self) -> Crossed {
+    pub(super) fn goes(&self) -> Crossed {
         self.with(|one| one.goes())
     }
 
     /// A round of the mirrors, as Tisty goes round.
-    fn mirrors(&self) -> Told {
+    pub(super) fn mirrors(&self) -> Told {
         let forms = RefCell::new(Forms::default());
         let ran = round(&Round {
             session: &self.session,
@@ -142,47 +143,55 @@ impl Lab {
         told
     }
 
-    fn old_round(&self) {
+    pub(super) fn old_round(&self) {
         round_here(&mut held(&self.session), &self.homes, &machine()).unwrap();
     }
 
-    fn ledger(&self) -> Ledger {
+    pub(super) fn ledger(&self) -> Ledger {
         Ledger::whole(self.paths().data(), &machine()).unwrap()
     }
 
-    fn over(&self) -> bool {
+    pub(super) fn ledger_at(&self) -> PathBuf {
+        agents::folder(self.paths().data()).join("ledger.json")
+    }
+
+    pub(super) fn waits(&self) -> bool {
+        busy(&self.tries, (self.paths().data(), &machine()), &next())
+    }
+
+    pub(super) fn over(&self) -> bool {
         self.ledger().went_over()
     }
 
-    fn book(&self) -> Book {
+    pub(super) fn book(&self) -> Book {
         Book::open(&self.paths().mirrors(), &machine()).unwrap()
     }
 
-    fn says(&self, name: &str) -> Option<String> {
+    pub(super) fn says(&self, name: &str) -> Option<String> {
         std::fs::read_to_string(self.home.join(name)).ok()
     }
 
     /// Every byte of Tisty and of the folders of the assistants.
-    fn files(&self) -> Files {
+    pub(super) fn files(&self) -> Files {
         let mut all = Files::new();
         files_in(self._tmp.path(), &mut all);
         all
     }
 
     /// What the assistants read.
-    fn theirs(&self) -> Files {
+    pub(super) fn theirs(&self) -> Files {
         let mut all = Files::new();
         files_in(&self.home, &mut all);
         all
     }
 
-    fn places(&self) -> Vec<String> {
+    pub(super) fn places(&self) -> Vec<String> {
         let all = read(&self.paths().private(), "agents").unwrap();
         let known = agents::links().places.into_keys();
         known.filter(|one| all.get(one).is_some()).collect()
     }
 
-    fn types(&self, was: &str, now: &str) {
+    pub(super) fn types(&self, was: &str, now: &str) {
         let mut session = held(&self.session);
         let docs = session.paths.docs();
         let says = |file: &str| tisty_core::docs::read(&docs, file).unwrap();
@@ -194,7 +203,7 @@ impl Lab {
 }
 
 /// What 1.61 left: a yes, and a rule of each assistant written by the old round.
-fn from_1_61() -> Lab {
+pub(super) fn from_1_61() -> Lab {
     let mut room = room();
     room.bring(&[
         ".claude/CLAUDE.md",
@@ -209,16 +218,12 @@ fn from_1_61() -> Lab {
 
 #[test]
 fn off_or_still_1_0_nothing_moves_and_no_byte_changes() {
-    let less: Vec<_> = (ALL.iter().copied())
-        .filter(|one| *one != "mirror.out")
-        .collect();
     let official = "reviewed-to-change-tisty";
     let all = [
         None,
         Some(agents_of("1.0.0", official, ALL)),
         Some(agents_of("1.0.0", official, &["ui.cards"])),
         Some(agents_of("1.1.0", "loose", ALL)),
-        Some(agents_of("1.1.0", official, &less)),
     ];
     let lab = from_1_61();
     let was = lab.files();
@@ -328,14 +333,14 @@ fn an_assistant_turned_off_goes_over_with_its_folder_and_stays_as_it_was() {
 
 /// The last thing it kept before it was cut. The pauses go with the yes of each link, in the same write.
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Cut {
+pub(super) enum Cut {
     Places,
     Links,
     Book,
     Went,
 }
 
-fn cut(lab: &Lab, after: Cut) {
+pub(super) fn cut(lab: &Lab, after: Cut) {
     let (paths, machine) = (lab.paths(), machine());
     let at = |name: &str| agents::folder(paths.data()).join(name);
     let was = std::fs::read(at("ledger.json")).unwrap();
@@ -396,27 +401,28 @@ fn cut_anywhere_it_is_as_before_or_over_and_done_again_it_ends_the_same() {
 }
 
 #[test]
-fn a_book_nobody_can_read_is_tried_a_few_times_then_told_and_goes_once_it_reads() {
+fn a_book_nobody_can_open_now_is_tried_a_few_times_then_told_and_goes_once_it_reads() {
     let lab = from_1_61();
-    let at = agents::folder(lab.paths().data()).join("ledger.json");
-    let said = std::fs::read(&at).unwrap();
-    std::fs::write(&at, "{").unwrap();
+    let at = lab.ledger_at();
+    let away = at.with_file_name("away");
+    std::fs::rename(&at, &away).unwrap();
+    std::fs::create_dir(&at).unwrap();
     let was = lab.theirs();
-    let waits = || busy(&lab.tries, (lab.paths().data(), &machine()), &next());
 
     for _ in 1..TRIES {
         assert_eq!(lab.goes(), Crossed::Again);
-        assert!(waits());
+        assert!(lab.waits());
     }
     for _ in 0..2 {
         assert_eq!(lab.goes(), Crossed::Stuck);
-        assert!(!waits(), "nothing is left waiting for good");
+        assert!(!lab.waits(), "nothing is left waiting for good");
     }
     lab.mirrors();
     assert!(lab.theirs() == was);
-    assert_eq!(std::fs::read(&at).unwrap(), b"{", "left as it was found");
+    assert!(at.is_dir(), "left as it was found");
 
-    std::fs::write(&at, said).unwrap();
+    std::fs::remove_dir(&at).unwrap();
+    std::fs::rename(&away, &at).unwrap();
     assert_eq!(lab.goes(), Crossed::Settled);
     assert!(lab.over());
     assert!(lab.theirs() == was);

@@ -1,9 +1,10 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use tisty_core::api::syncing::agents::{self, Ledger};
+use tisty_core::api::syncing::agents;
 
 use super::agents_chosen::{made_again, taken_away};
+use super::agents_ledger;
 use super::agents_switched::told;
 use super::agents_sync::{Rounded, asked_to_write, gated, here, homes, joined_here, round_now};
 use crate::wiring::agents::{self as places, Homes};
@@ -19,7 +20,7 @@ pub struct Restored {
 
 pub(crate) fn restored_here(session: &Session, homes: &Homes, here: &str) -> Answer<Restored> {
     let data = session.paths.data();
-    let mut ledger = Ledger::open(data, here);
+    let mut ledger = agents_ledger::open(&session.paths, here);
     let placed = places::targets(homes, &gated(session, &ledger), &ledger);
     let mut out = Restored::default();
     let gone = taken_away(&session.paths.mirrors(), &ledger, &placed);

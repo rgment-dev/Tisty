@@ -5,6 +5,7 @@ use tisty_core::Op;
 use tisty_core::api::syncing::agents::{self, Card, Gate, Ledger, Standing};
 
 use super::agents_homes::cannot;
+use super::agents_ledger;
 use super::agents_sync::{
     Look, Rounded, agents_write, docs_in, found_here, gated, gathered, joined_here, looked,
     loose_in, marked_led, paused_said, root_of, round_here, said, tree, unled,
@@ -40,11 +41,11 @@ pub(crate) fn round_apart(session: &Mutex<Session>, homes: &Homes, here: &str) -
         joined_here(&mut session)?;
         Aside::of(&session)
     };
-    let ledger = Ledger::open(seen.paths().data(), here);
+    let ledger = agents_ledger::open(seen.paths(), here);
     if let Some(round) = at_rest(&seen, homes, &ledger) {
         if ledger.hooks().next().is_some() {
             let _alone = held(session);
-            user_hooks::renamed(&Ledger::open(seen.paths().data(), here));
+            user_hooks::renamed(&agents_ledger::open(seen.paths(), here));
         }
         return Ok(round);
     }

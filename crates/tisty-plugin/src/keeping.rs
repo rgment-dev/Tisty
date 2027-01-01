@@ -76,12 +76,15 @@ pub fn may_keep_folder(record: &Installed, card: bool, tree: bool) -> bool {
 /// Who keeps the folder of the agents on this computer, read from disk: installed, turned on and allowed to show it.
 /// One that failed still does, since the person took nothing back.
 pub fn folder_kept_by(cache: &Path, private: &Path, community: bool) -> Option<String> {
+    folder_keeper(cache, private, community).map(|one| one.id)
+}
+
+/// The same one, with all the person approved of it.
+pub fn folder_keeper(cache: &Path, private: &Path, community: bool) -> Option<Installed> {
     // Marks that do not read could hide that the directory withdrew it.
     let marks = Marks::under(cache)?;
-    let mut offered: Vec<Offer> = installed(cache)
-        .iter()
-        .filter(|one| community || one.is_official())
-        .filter(|one| !went(cache, &one.id) && marks.withdrawn(one).is_none())
+    let all = standing(cache, community, &marks);
+    let mut offered: Vec<Offer> = (all.iter())
         .filter(|one| may_keep_folder(one, true, true))
         .map(|one| Offer {
             plugin: one.id.clone(),
@@ -89,7 +92,21 @@ pub fn folder_kept_by(cache: &Path, private: &Path, community: bool) -> Option<S
         })
         .collect();
     offered.sort_by(|one, other| one.plugin.cmp(&other.plugin));
-    holder(FOLDER, &Chosen::read(private), &offered).map(|one| one.plugin.clone())
+    let keeper = holder(FOLDER, &Chosen::read(private), &offered)?;
+    all.iter().find(|one| one.id == keeper.plugin).cloned()
+}
+
+/// Every plugin the person has on, whoever keeps the folder of the agents.
+pub fn all_standing(cache: &Path, community: bool) -> Vec<Installed> {
+    Marks::under(cache).map_or_else(Vec::new, |marks| standing(cache, community, &marks))
+}
+
+fn standing(cache: &Path, community: bool, marks: &Marks) -> Vec<Installed> {
+    let mut all = installed(cache);
+    all.retain(|one| {
+        (community || one.is_official()) && !went(cache, &one.id) && marks.withdrawn(one).is_none()
+    });
+    all
 }
 
 #[cfg(test)]

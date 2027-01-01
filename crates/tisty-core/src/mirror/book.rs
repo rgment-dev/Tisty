@@ -928,7 +928,8 @@ impl Book {
     /// never given again, though all else that said so were lost.
     pub fn began(&mut self, mirror: &str, grant: Grant) -> bool {
         let first = self.began.insert(mirror.to_owned());
-        if first {
+        // What they answered here since is not undone.
+        if first && self.granted(mirror, &grant.said).is_none() {
             self.grants.insert(mirror.to_owned(), grant);
         }
         first
@@ -973,6 +974,37 @@ impl Book {
         self.not_here
             .retain(|(mirror, _)| !mirror.starts_with(&all));
         self.been.retain(|from, _| !from.starts_with(&all));
+    }
+
+    /// Nobody can tell any more what the person had let these do. Each asks again and every file is as one found there.
+    /// What they paused stays so, and a yes they took back is not given again by one from before.
+    pub fn asks_anew(&mut self, whose: &Whose) {
+        let all = named(whose, "");
+        let of_it = |from: &str| from.starts_with(&all);
+        for (mirror, grant) in &self.grants {
+            if of_it(mirror) {
+                self.began.remove(mirror);
+                for place in grant.roots.keys() {
+                    self.began.remove(&signed(mirror, place));
+                }
+            }
+        }
+        self.grants.retain(|mirror, _| !of_it(mirror));
+        self.been.retain(|from, _| !of_it(from));
+        let begun = self.begun.values_mut().filter_map(|one| one.row.as_mut());
+        for row in begun.filter(|row| of_it(&row.from)) {
+            row.said.clear();
+        }
+        self.forgot += 1;
+        for (key, row) in std::mem::take(&mut self.rows) {
+            match of_it(&row.from) {
+                true => {
+                    self.answers.remove(&key);
+                    self.unsaid(key, row);
+                }
+                false => drop(self.rows.insert(key, row)),
+            }
+        }
     }
 
     /// The person's answer to where a mirror goes on this computer. It counts while no place is chosen.

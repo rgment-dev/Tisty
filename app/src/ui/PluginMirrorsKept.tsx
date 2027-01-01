@@ -388,7 +388,7 @@ export default function PluginMirrorsKept({
     row.focus({ preventScroll: true });
   }, [at, all, of, id]);
 
-  if (all.length === 0 && !trouble && !removing.dialog) return null;
+  if (all.length === 0 && !trouble && !removing.dialog) return <PluginMirrorsStuck of={id} />;
   return (
     <>
       <Group as="h4" label={t("pluginMirrorsKept")} />

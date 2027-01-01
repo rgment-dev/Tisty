@@ -146,7 +146,7 @@ fn over(
     reaches(Stage::Went)?;
     went.keep(data).ok()?;
     reaches(Stage::Over)?;
-    let mut ledger = Ledger::open(data, here);
+    let mut ledger = Ledger::whole(data, here)?;
     if ledger != *old.ledger {
         return None;
     }
@@ -247,6 +247,14 @@ impl Went {
         crate::store::write_atomic(&at, &said)?;
         let _ = crate::paths::ours_alone(&at);
         Ok(())
+    }
+
+    /// Nothing went, for whoever asks from now on.
+    pub(super) fn forget(data: &Path) -> std::io::Result<()> {
+        match std::fs::remove_file(super::folder(data).join(NAMED)) {
+            Err(why) if why.kind() != ErrorKind::NotFound => Err(why),
+            _ => Ok(()),
+        }
     }
 
     /// Whether some place that opens now is still to go. One whose links the person took away has nothing to say.

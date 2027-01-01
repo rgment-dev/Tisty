@@ -32,6 +32,7 @@ pub struct Books<'a> {
 
 /// Each folder the yes of before covers and was written in. A distribution has a yes of its own, and one that is stopped
 /// is left for another time.
+#[allow(clippy::disallowed_methods)]
 pub fn worked(here: &Here<'_>, record: &Installed, books: Books<'_>) -> Result<Vec<Used>, Refused> {
     let book = Book::open(books.mirrors, books.machine).map_err(|_| Refused::Failed)?;
     let (links, by) = (agents::links(), whose(record));

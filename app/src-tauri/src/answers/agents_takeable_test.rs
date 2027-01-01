@@ -2,6 +2,7 @@ use super::*;
 use crate::answers::agents_sync::tests::{
     HERE, Room, from_another_computer_for, gemini_only_room, opencode_only_room, put, room, sub_of,
 };
+use tisty_core::api::syncing::agents::Ledger;
 
 fn takeable_now(room: &Room) -> Vec<String> {
     takeable(&room.session, &room.homes, HERE).unwrap_or_default()

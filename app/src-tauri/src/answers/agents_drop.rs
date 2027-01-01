@@ -5,6 +5,7 @@ use std::sync::Mutex;
 use tisty_core::api::syncing::agents::{self, Gate, Ledger, Target};
 use tisty_core::model::DocId;
 
+use super::agents_ledger;
 use super::agents_sync::{
     Loose, gated, gated_without, here, homes, joined_here, loose_in, paused_readers, refused,
     root_of, round_now, unlead,
@@ -164,7 +165,7 @@ fn ids_of(raw: &[String]) -> Vec<DocId> {
 }
 
 pub fn reach(session: &Session, homes: &Homes, here: &str, ids: &[String]) -> Reach {
-    let ledger = Ledger::open(session.paths.data(), here);
+    let ledger = agents_ledger::open(&session.paths, here);
     if !ledger.consented() {
         return Reach::default();
     }
@@ -209,7 +210,7 @@ pub fn dropped(
         }
     }
     let data = session.paths.data().to_path_buf();
-    let mut ledger = Ledger::open(&data, here);
+    let mut ledger = agents_ledger::open(&session.paths, here);
     if !ledger.consented() || answer.at.is_empty() || ledger.went_over() {
         return Ok(out);
     }

@@ -1,10 +1,10 @@
 use serde_json::Value;
-use tisty_core::api::syncing::agents::Ledger;
 use tisty_plugin::calls::agents::{AgentsRunSync, AgentsSetSync};
 use tisty_plugin::calls::{Fault, Text, read};
 
 use super::answer::{files_told, said_yes};
 use crate::Session;
+use crate::answers::agents_ledger;
 use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
 use crate::plugins::asking::agents::write::kept_up;
@@ -18,7 +18,7 @@ pub fn checked(session: &Session, pass: &Pass, here: &str, args: &Value) -> Resu
     let AgentsRunSync {} = read(args)?;
     files_told(session, pass)?;
     kept_up(session)?;
-    let ledger = Ledger::open(session.paths.data(), here);
+    let ledger = agents_ledger::open(&session.paths, here);
     match said_yes(session, &ledger) && !ledger.syncs(WHOLE) {
         true => Err(Refused::AgentsOff.into()),
         false => Ok(Value::Null),
@@ -34,7 +34,7 @@ pub fn turning(
 ) -> Result<Value, Fault> {
     let AgentsSetSync { on, agent } = read(args)?;
     files_told(session, pass)?;
-    let ledger = Ledger::open(session.paths.data(), here);
+    let ledger = agents_ledger::open(&session.paths, here);
     let one = agent.0.as_ref().map(Text::as_str);
     if one.is_some_and(|id| !homes.detected().iter().any(|found| found.id == id)) {
         return Err(Refused::Missing.into());

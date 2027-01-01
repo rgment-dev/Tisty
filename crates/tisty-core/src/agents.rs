@@ -1,4 +1,5 @@
 mod agreeing;
+mod aside;
 mod builtin;
 mod card;
 mod carried;
@@ -23,6 +24,7 @@ mod trigger;
 mod went;
 
 pub use agreeing::{Agreeing, Approved, Hand, agreeing, hand};
+pub use aside::put_aside;
 pub use builtin::{BUILTIN, Bundled, builtin, shipped, shipped_skills, skill_of, taught};
 pub(crate) use card::disguises;
 pub use card::{
@@ -91,6 +93,7 @@ pub enum Refused {
     NoSuchBackup,
     Foreign,
     Fronted,
+    Damaged,
     Io(String),
 }
 
@@ -122,6 +125,9 @@ impl std::fmt::Display for Refused {
             Self::Foreign => "Tisty did not write this file, so its own skill leaves it as it is",
             Self::Fronted => {
                 "the rule starts with its own front matter, which this agent's heading would clash with"
+            }
+            Self::Damaged => {
+                "what was agreed on this computer cannot be read now, so nothing is written over it"
             }
             Self::Io(why) => why,
         };
