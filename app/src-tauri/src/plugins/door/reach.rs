@@ -1,7 +1,9 @@
 use std::path::Path;
 
 use tisty_core::api::documents::policy::{self, Plugins};
-use tisty_core::model::{Kept, TaskId};
+use tisty_core::model::Kept;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_core::model::TaskId;
 use tisty_core::{State, Task};
 use tisty_plugin::bridge::{
     Kind, LINKED, Method, Seen, Target, holds, reaches, reaches_root, unlocks,
@@ -9,12 +11,19 @@ use tisty_plugin::bridge::{
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 
+#[cfg(tisty_flag = "plugin_api_next")]
 use super::lacks;
+#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugin_bridge::Refused;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::{folders_up, list_of};
 
 impl Approved {
+    /// Whether that plugin is open now and holds that permission.
+    pub(crate) fn allows(&self, id: &str, permission: &str) -> bool {
+        self.is_open_as(id, |now| holds(now, permission))
+    }
+
     // Whether a call let in with `record` still may go on: its plugin open, and what `method` needs granted as it was.
     pub fn stands(&self, record: &Installed, method: Method) -> bool {
         let of = |one: &Installed| {
@@ -92,6 +101,7 @@ pub(crate) fn task_within(record: &Installed, task: &Task) -> bool {
     !task.put_away() && in_reach(record, list_of(task).as_deref())
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn task_read<'a>(
     state: &'a State,
     record: &Installed,

@@ -3,7 +3,6 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri_plugin_dialog::DialogExt;
-use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::{Answer as Said, Answered, SaveKind};
 
 use crate::plugins::kept::approved::Approved;
@@ -70,11 +69,10 @@ fn written(at: PathBuf, kind: SaveKind, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 fn may_save(approved: &Approved, id: &str) -> Answer<()> {
-    approved
-        .record(id)
-        .filter(|record| holds(record, PERMISSION))
-        .map(|_| ())
-        .ok_or_else(|| Refusal::of("stopped"))
+    match approved.allows(id, PERMISSION) {
+        true => Ok(()),
+        false => Err(Refusal::of("stopped")),
+    }
 }
 
 #[tauri::command(async)]

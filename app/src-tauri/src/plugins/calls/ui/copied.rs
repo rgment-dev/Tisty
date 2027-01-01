@@ -1,6 +1,5 @@
 use tauri::image::Image;
 use tauri_plugin_clipboard_manager::ClipboardExt;
-use tisty_plugin::bridge::holds;
 
 use crate::plugins::kept::approved::Approved;
 use crate::{Answer, Refusal};
@@ -56,11 +55,10 @@ fn pictured(bytes: &[u8]) -> Answer<Image<'static>> {
 }
 
 fn may_copy(approved: &Approved, id: &str) -> Answer<()> {
-    approved
-        .record(id)
-        .filter(|record| holds(record, PERMISSION))
-        .map(|_| ())
-        .ok_or_else(|| Refusal::of("stopped"))
+    match approved.allows(id, PERMISSION) {
+        true => Ok(()),
+        false => Err(Refusal::of("stopped")),
+    }
 }
 
 #[tauri::command(async)]

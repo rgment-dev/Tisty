@@ -7,12 +7,13 @@ use tisty_core::model::{ListId, LogId, StepId, TaskId};
 use tisty_core::{DeviceId, Op};
 use tisty_plugin::calls::tasks::Author;
 use tisty_plugin::manifest::Reach;
-use tisty_plugin::record::Grant;
+use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::*;
 use crate::plugin_bridge::Refused;
+use crate::plugins::door::pass::testing::passing;
 
 fn answered(
     state: &State,
@@ -20,7 +21,7 @@ fn answered(
     method: Method,
     args: &Value,
 ) -> Result<Value, Refused> {
-    super::answered(state, record, method, args).map_err(|fault| fault.why)
+    super::answered(state, &passing(record), method, args).map_err(|fault| fault.why)
 }
 
 fn agent() -> DeviceId {
@@ -251,7 +252,7 @@ fn without_either_permission_both_methods_are_denied() {
         for method in [Method::TasksListRecords, Method::TasksListNotes] {
             // The method's own permission is asked by the bridge; the second one by the journal itself.
             if record.granted.iter().any(|one| one.id == PERMISSION) {
-                let fault = super::answered(&state, record, method, &args).unwrap_err();
+                let fault = super::answered(&state, &passing(record), method, &args).unwrap_err();
                 assert_eq!(
                     fault,
                     Fault::from(crate::plugin_bridge::lacks::of(record, lacks))
@@ -988,7 +989,7 @@ fn an_after_that_is_no_note_of_the_task_names_after() {
     ] {
         let args = json!({"task": mine.to_string(), "after": after});
         assert_eq!(
-            super::answered(&state, &reader(), Method::TasksListNotes, &args),
+            super::answered(&state, &passing(&reader()), Method::TasksListNotes, &args),
             Err(Fault::invalid("after")),
             "{after}"
         );

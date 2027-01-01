@@ -158,12 +158,11 @@ fn planned(
             Ok(Planned::Task(read, page))
         }
         Method::TasksListRecords | Method::TasksListNotes => {
-            let said =
-                crate::plugins::calls::tasks::journal::answered(state, record, method, args)?;
+            let said = crate::plugins::calls::tasks::journal::answered(state, pass, method, args)?;
             Ok(Planned::Ready(said))
         }
         Method::AgentsListSessions => {
-            let asked = crate::plugins::calls::agents::sessions::asked(state, record, args)?;
+            let asked = crate::plugins::calls::agents::sessions::asked(state, pass, args)?;
             Ok(Planned::Sessions(asked))
         }
         Method::DocsList => {

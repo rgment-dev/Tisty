@@ -1,7 +1,5 @@
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use tisty_plugin::bridge::holds;
-
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::rounds::Rounds;
 
@@ -15,9 +13,9 @@ fn today() -> u64 {
 }
 
 fn may(approved: &Approved, id: &str) -> Result<(), &'static str> {
-    match approved.record(id) {
-        Some(record) if holds(&record, PERMISSION) => Ok(()),
-        _ => Err("stopped"),
+    match approved.allows(id, PERMISSION) {
+        true => Ok(()),
+        false => Err("stopped"),
     }
 }
 
