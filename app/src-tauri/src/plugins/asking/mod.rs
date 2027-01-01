@@ -1,3 +1,9 @@
+#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod placed;
+pub(crate) mod run_once;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod scripts;
+#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod sign_in;
+#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod site;

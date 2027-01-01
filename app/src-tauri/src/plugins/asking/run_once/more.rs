@@ -16,13 +16,14 @@ use tisty_plugin::calls::things::LONGEST_PLACE;
 use tisty_plugin::calls::{Cause, Fault, Maybe, Refused, Text};
 use tisty_plugin::record::Installed;
 
-use super::scripts::{WSL, given, known_secret, leads, runs_with, still_given, told_at};
+use super::{self as process, Asked, Ran, without_the_last_word};
 use crate::platform::{Current, Tether};
 use crate::plugin_bridge::lacks;
-use crate::plugin_bridge::process::{self, Asked, Ran, without_the_last_word};
 use crate::plugin_sends::Works;
+use crate::plugins::asking::scripts::given;
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::standing::on_this_computer;
+use crate::plugins::kept::scripts::{WSL, known_secret, leads, runs_with, still_given, told_at};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct More {
@@ -166,12 +167,20 @@ pub fn placed(mut asked: Asked, record: &Installed, private: &Path) -> Result<As
     let Some(id) = &asked.more.place else {
         return Ok(asked);
     };
-    let found = on_this_computer(|here| given(private, record, here, id));
+    let in_distro = || may_use_a_distro(record);
+    let found = on_this_computer(|here| given(private, &record.id, &in_distro, here, id));
     let (place, distro) = found.ok_or(Refused::Failed)??;
     let wanted = wanted(record, &asked, Some((place, distro)))?;
     let with = runs_with(&wanted)?;
     asked.more.at = Some(At { wanted, with });
     Ok(asked)
+}
+
+fn may_use_a_distro(record: &Installed) -> Result<(), Refused> {
+    match holds(record, WSL) {
+        true => Ok(()),
+        false => Err(lacks::of(record, WSL)),
+    }
 }
 
 fn wanted(
@@ -204,8 +213,8 @@ pub fn run(
         None => wanted(record, &asked, None)?,
     };
     // The person may have taken the folder back, or the leave to work in a distribution, while they were asked.
-    if wanted.distro.is_some() && !holds(record, WSL) {
-        return Err(lacks::of(record, WSL));
+    if wanted.distro.is_some() {
+        may_use_a_distro(record)?;
     }
     if let Some(place) = &wanted.place {
         let all = placed::lasting(&paths.private(), &record.id)?;
@@ -299,5 +308,5 @@ fn told(mut said: String, more: bool) -> (String, u32) {
 }
 
 #[cfg(test)]
-#[path = "running_test.rs"]
+#[path = "more_test.rs"]
 mod tests;

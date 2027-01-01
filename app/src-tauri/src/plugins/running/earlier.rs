@@ -7,10 +7,10 @@ use serde::Serialize;
 use tisty_core::api::programs::scripts;
 use tisty_plugin::calls::scripts::ScriptState;
 
-use super::scripts::state_of;
 use crate::answers::agents_sync;
 use crate::answers::hooks_earlier::{self as hooks, Earlier, Stays, Which};
 use crate::plugins::kept::from_window::only;
+use crate::plugins::kept::scripts::state_of;
 use crate::wiring::hook_calls::Calls;
 use crate::wiring::{self, places::Place};
 use crate::{Answer, Refusal, Session, held};

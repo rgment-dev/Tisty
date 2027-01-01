@@ -180,10 +180,10 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_bridge::agents::plugin_docs_shown,
         plugin_bridge::agents::plugin_agents_hook,
         plugin_bridge::agents::plugin_agents_entry,
-        plugin_bridge::process::plugin_agents_try,
-        plugin_bridge::process::plugin_process_yes,
-        plugin_bridge::process::plugin_runs,
-        plugin_bridge::process::plugin_run_stop,
+        crate::plugins::asking::run_once::plugin_agents_try,
+        crate::plugins::asking::run_once::plugin_process_yes,
+        crate::plugins::running::runs::plugin_runs,
+        crate::plugins::running::runs::plugin_run_stop,
         plugin_sends::plugin_send,
         plugin_sends::plugin_send_answer,
         plugin_sends::plugin_send_find,
@@ -250,21 +250,21 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         #[cfg(tisty_flag = "plugin_api_next")]
         plugin_save::plugin_save_made,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::scripts::plugin_scripts,
+        crate::plugins::running::scripts::plugin_scripts,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::scripts::plugin_scripts_off,
+        crate::plugins::running::scripts::plugin_scripts_off,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::scripts::plugin_scripts_yes,
+        crate::plugins::asking::scripts::plugin_scripts_yes,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::earlier::plugin_earlier,
+        crate::plugins::running::earlier::plugin_earlier,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::earlier::plugin_earlier_look,
+        crate::plugins::running::earlier::plugin_earlier_look,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::earlier::plugin_earlier_yes,
+        crate::plugins::running::earlier::plugin_earlier_yes,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::scripts::plugin_script_forget,
+        crate::plugins::running::scripts::plugin_script_forget,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::scripts::plugin_script_pause,
+        crate::plugins::running::scripts::plugin_script_pause,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::aside::plugin_aside_yes,
         #[cfg(tisty_flag = "plugin_api_next")]

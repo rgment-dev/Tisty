@@ -23,6 +23,10 @@ pub(crate) mod parts;
 pub(crate) mod placed;
 pub(crate) mod plain;
 pub(crate) mod record;
+pub(crate) mod run_rooms;
+pub(crate) mod runs;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod scripts;
 pub(crate) mod secrets;
 pub(crate) mod settings;
 pub(crate) mod sites;

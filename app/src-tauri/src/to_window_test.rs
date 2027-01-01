@@ -387,7 +387,7 @@ fn the_words_for_a_plugin_are_sent_as_plugin_capture_with_their_ticket_mode_and_
 
 #[test]
 fn the_scripts_running_are_sent_as_plugin_runs_with_their_run_plugin_and_script() {
-    let word = ToWindow::PluginRuns(vec![crate::plugin_bridge::process::going::Going {
+    let word = ToWindow::PluginRuns(vec![crate::plugins::kept::runs::Going {
         run: "r".into(),
         plugin: "alpha".into(),
         name: "Alpha".into(),

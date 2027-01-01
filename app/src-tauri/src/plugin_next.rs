@@ -10,7 +10,7 @@ use tisty_plugin::watching::{CLOCK, DOCS as WORDS, DRAFTS, PROCESSES, TASKS};
 use crate::Session;
 use crate::plugin_docs::HandAt;
 use crate::plugins::Pass;
-use crate::plugins::calls::network;
+use crate::plugins::calls::{network, scripts};
 use crate::plugins::door::reach::{doc_reached, doc_within};
 
 mod activity;
@@ -20,7 +20,6 @@ pub mod bars;
 pub(crate) mod clock;
 mod device;
 pub mod drafts;
-pub mod earlier;
 mod files;
 pub mod filing;
 pub mod history;
@@ -29,8 +28,6 @@ pub mod mirror;
 pub(crate) mod noticed;
 pub mod one_permission;
 pub mod reviews;
-pub mod running;
-pub mod scripts;
 pub mod selected;
 pub mod selected_tasks;
 pub mod store;
@@ -112,6 +109,7 @@ fn passed(name: &str) -> Option<AnswersWithAPass> {
     Some(match name.split_once('.')?.0 {
         "clock" => clock::answer,
         "network" => network::answer,
+        "processes" => scripts::answer,
         _ => return None,
     })
 }
@@ -123,7 +121,6 @@ fn answers(name: &str) -> Option<Answers> {
         "docs.removeEntries" => filing::answer,
         "tasks.update" | "tasks.close" => tending::answer,
         "files.setAside" | "files.putBack" | "files.listAside" => aside::answer,
-        "processes.keep" | "processes.list" | "processes.drop" => scripts::answer,
         _ => match name.split_once('.')?.0 {
             "activity" => activity::answer,
             "device" => device::answer,

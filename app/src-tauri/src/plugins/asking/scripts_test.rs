@@ -1,9 +1,17 @@
-use serde_json::json;
+use serde_json::{Value, json};
+use tisty_core::api::mcp::agent::secret_in;
 use tisty_core::api::programs::scripts::manner;
-use tisty_plugin::calls::scripts as told;
+use tisty_core::api::syncing::agents::hook_run;
+use tisty_plugin::calls::read;
+use tisty_plugin::calls::scripts::{self as told, ScriptState};
+use tisty_plugin::placed::{Placed, Places};
 
 use super::*;
-use crate::plugins::kept::placed::standing::Linux;
+use crate::plugins::calls::scripts::cards;
+use crate::plugins::door::pass::testing::pass;
+use crate::plugins::kept::placed::standing::{Linux, on_this_computer};
+use crate::plugins::kept::scripts::{WSL, plain};
+use crate::plugins::running::scripts::{Seen, pause, seen};
 use crate::wiring::places::Registered;
 
 const ID: &str = "kanban-board";
@@ -18,6 +26,10 @@ fn record(granted: &[&str]) -> Installed {
         "print": "abc", "provenance": "reviewed", "declared": held, "granted": held,
     });
     Installed::read(record.to_string().as_bytes()).unwrap()
+}
+
+fn asked_by() -> Pass {
+    pass(&record(&[KEEP]), "processes.keep")
 }
 
 fn nowhere(_: &str) -> Result<(Place, Option<Distro>), Refused> {
@@ -62,7 +74,7 @@ fn named(leaf: &str) -> String {
 }
 
 fn asks(home: &Path, args: Value) -> (Question, Sheet) {
-    question(home, &record(&[KEEP]), "main", taken_of(args).unwrap()).unwrap()
+    question(home, &asked_by(), "main", taken_of(args).unwrap()).unwrap()
 }
 
 // What the person gives is kept apart from what they approve.
@@ -270,7 +282,7 @@ fn what_a_script_hangs_from_is_named_to_the_person_and_told_back_to_the_plugin()
         wanted(ID, read(&args).unwrap(), &near)
     };
     let taken = asked(json!({ "task": id })).unwrap();
-    let (asks, sheet) = question(home.path(), &record(&[KEEP]), "main", taken).unwrap();
+    let (asks, sheet) = question(home.path(), &asked_by(), "main", taken).unwrap();
     assert_eq!(sheet.scripts[0].hangs.as_deref(), Some("Weekly plan"));
     agrees(home.path(), &asks).unwrap();
     let told = |of: &event::Thing| {
@@ -297,7 +309,7 @@ fn a_no_to_a_script_of_one_thing_is_no_no_to_that_of_another_of_the_same_name() 
             let of = json!({ "task": id });
             let args = json!({ "scripts": [{ "name": named("s"), "script": "exit 0", "of": of }] });
             let taken = wanted(ID, read(&args).unwrap(), &near).unwrap();
-            let (_, sheet) = question(home.path(), &record(&[KEEP]), "main", taken).unwrap();
+            let (_, sheet) = question(home.path(), &asked_by(), "main", taken).unwrap();
             sheet.print
         })
     });
@@ -583,7 +595,7 @@ impl Lab {
         std::fs::write(at.join(format!("{ID}.json")), said).unwrap();
     }
 
-    fn given_to(&self, record: &Installed, id: &str) -> Result<(Place, Option<Distro>), Refused> {
+    fn given_to(&self, pass: &Pass, id: &str) -> Result<(Place, Option<Distro>), Refused> {
         let stopped = Registered {
             name: "Quiet".to_owned(),
             uid: 1000,
@@ -596,11 +608,11 @@ impl Lab {
         };
         let own = |at: &Path| at.ends_with("tisty");
         let here = Here::with(self.home.path().to_owned(), &|_| None, &own, linux);
-        given(&self.homes().1, record, &here, id)
+        given(&self.homes().1, ID, &|| pass.needs(WSL), &here, id)
     }
 
     fn given(&self, id: &str) -> Result<(Place, Option<Distro>), Refused> {
-        self.given_to(&record(&[KEEP]), id)
+        self.given_to(&asked_by(), id)
     }
 
     fn asks(&self) -> (Question, Sheet) {
@@ -611,7 +623,7 @@ impl Lab {
         };
         let one = json!({ "name": named("s"), "script": "exit 0", "place": "archive" });
         let taken = wanted(ID, read(&json!({ "scripts": [one] })).unwrap(), &near).unwrap();
-        question(self.home.path(), &record(&[KEEP]), "main", taken).unwrap()
+        question(self.home.path(), &asked_by(), "main", taken).unwrap()
     }
 
     fn stands(&self) -> Seen {
@@ -664,9 +676,19 @@ fn a_script_works_only_in_a_folder_the_person_gave_and_that_is_there_now() {
         assert_eq!(lab.given(id).unwrap_err(), why, "{id}");
     }
     assert_eq!(lab.given("far").unwrap_err().word(), "denied");
-    if holds(&record(&[KEEP, WSL]), WSL) {
-        let stopped = lab.given_to(&record(&[KEEP, WSL]), "far");
+    // Only where Linux runs inside is there a leave to use it.
+    let both = record(&[KEEP, WSL]);
+    if holds(&both, WSL) {
+        let approved = Approved::default();
+        assert!(approved.open(record(&[KEEP])));
+        let near = pass(&both, "processes.keep");
+        lab.given_to(&near, "archive").unwrap();
+        assert!(near.stands(&approved));
+
+        let far = pass(&both, "processes.keep");
+        let stopped = lab.given_to(&far, "far");
         assert_eq!(stopped.unwrap_err(), Refused::NotRunning);
+        assert!(!far.stands(&approved));
     }
 }
 
@@ -769,7 +791,7 @@ fn a_folder_given_in_a_distro_that_runs_is_the_one_it_works_in() {
     };
     let lab = Lab::new();
     let there = Distro::of(&id).unwrap();
-    let may = record(&[KEEP, WSL]);
+    let may = pass(&record(&[KEEP, WSL]), "processes.keep");
     let private = lab.homes().1;
     let (place, distro) = on_this_computer(|here| {
         let named = |(one, _): &&(Registered, bool)| one.name == there.name;
@@ -783,7 +805,7 @@ fn a_folder_given_in_a_distro_that_runs_is_the_one_it_works_in() {
             }),
             ..placed("far", &at)
         }]);
-        given(&private, &may, here, "far")
+        given(&private, ID, &|| may.needs(WSL), here, "far")
     })
     .unwrap()
     .unwrap();
@@ -813,7 +835,7 @@ fn a_script_may_come_from_a_file_which_is_shown_and_is_read_only_when_it_is_aske
     let asked = || {
         let args = json!({ "scripts": [{ "name": name, "from": from }] });
         let taken = wanted(ID, read(&args).unwrap(), &near).unwrap();
-        question(home, &record(&[KEEP]), "main", taken).unwrap()
+        question(home, &asked_by(), "main", taken).unwrap()
     };
 
     let (question, sheet) = asked();
@@ -851,8 +873,10 @@ fn a_script_may_come_from_a_file_which_is_shown_and_is_read_only_when_it_is_aske
 
 #[test]
 fn whatever_the_person_does_to_a_script_is_said_to_the_plugin_that_watches_them() {
-    let at = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/plugin_next/scripts.rs");
-    let whole = std::fs::read_to_string(at).unwrap();
+    let here = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/plugins");
+    let said =
+        |folder: &str| std::fs::read_to_string(here.join(folder).join("scripts.rs")).unwrap();
+    let whole = ["kept", "running", "asking"].map(said).concat();
     for name in [
         "places_changed",
         "plugin_scripts_off",

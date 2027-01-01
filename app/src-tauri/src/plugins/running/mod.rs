@@ -8,6 +8,8 @@ pub(crate) mod community;
 pub(crate) mod data_shown;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod drawers;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod earlier;
 pub(crate) mod folders;
 pub(crate) mod frame;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -32,6 +34,9 @@ pub(crate) mod placed;
 pub(crate) mod places;
 pub(crate) mod refusals;
 pub(crate) mod removing;
+pub(crate) mod runs;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod scripts;
 pub(crate) mod settings;
 pub(crate) mod setup;
 pub(crate) mod sites;

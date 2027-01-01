@@ -20,6 +20,9 @@ struct One {
 #[derive(Default)]
 pub struct Runs(Mutex<Vec<One>>);
 
+/// The window that hears of them.
+pub const TOLD_IN: &str = "main";
+
 pub type Tell<'a> = &'a dyn Fn(Vec<Going>);
 
 impl Runs {
@@ -91,5 +94,5 @@ impl Drop for Place<'_> {
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_going_test.rs"]
+#[path = "runs_test.rs"]
 mod tests;
