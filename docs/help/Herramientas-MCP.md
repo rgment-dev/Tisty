@@ -63,7 +63,8 @@ Cómo las usa un agente en una sesión real está en [[Cómo trabaja un agente|C
 
 - Al traer un archivo Markdown se copia lo que su texto señala, pero solo lo que está en la carpeta de ese archivo o más abajo.
 - Así, lo que se toma lo limita el archivo que nombraste, no lo que su texto pida.
-- Las respuestas vuelven sin las rutas de tu disco.
+- Las notas de una tarea, su historial y el motivo de lo que se descartó vuelven con las rutas de tu disco como `[path]`, salvo que estén escritas como código.
+- El título, la descripción, los pasos y el estado de una tarea, y tus documentos, vuelven como los escribiste, con sus rutas.
 - Un agente nombra lo que tocó por su título y su lista o carpeta, nunca por un identificador.
 
 ## El Diario
