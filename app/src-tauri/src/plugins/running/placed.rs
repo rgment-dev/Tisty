@@ -17,7 +17,7 @@ use crate::plugins::kept::placed::asked::{Placing, asked_now};
 use crate::plugins::kept::placed::seen::led_to;
 use crate::plugins::kept::placed::standing::{self, on_this_computer};
 use crate::plugins::kept::placed::{
-    self, all_of, card, changed, kept, private_of, read, taken_away,
+    self, all_of, card, changed, granted, kept, private_of, read, taken_away,
 };
 use crate::plugins::kept::scripts::places_changed;
 use crate::plugins::kept::watches;
@@ -130,7 +130,8 @@ fn pointed(
     let private = private_of(app);
     let (kept, once) =
         all_of(app, &private, id, window.label()).map_err(|_| Refusal::of("failed"))?;
-    on_this_computer(|here| led_to(here, &record, (&kept, &once), place, file.as_ref()))
+    let needs = |id| granted(&record, id);
+    on_this_computer(|here| led_to(here, &needs, (&kept, &once), place, file.as_ref()))
         .ok_or_else(|| Refusal::of("failed"))
 }
 

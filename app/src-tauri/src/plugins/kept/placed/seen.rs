@@ -5,23 +5,21 @@ use std::path::{Path, PathBuf};
 use tisty_plugin::calls::files::{PlaceKind, PlaceUse};
 use tisty_plugin::calls::things::Inside;
 use tisty_plugin::placed::{Placed, Places};
-use tisty_plugin::record::Installed;
 
 use super::standing::{self, Here, on_this_computer};
-use super::{all_of, granted, may, private_of};
+use super::{Needs, all_of, may, private_of};
 
 /// Where a file of a place is, for the person alone: only in one they gave the plugin to read or to bring in from, and
 /// never through a link that leads out of it.
 fn whereabouts(
     here: &Here<'_>,
-    record: &Installed,
+    needs: Needs<'_>,
     (one, once): (&Placed, bool),
     file: Option<&Inside>,
 ) -> Option<String> {
-    let needs = |id| granted(record, id);
     let sees = [PlaceUse::Read, PlaceUse::In]
         .into_iter()
-        .any(|its| one.uses.contains(&its) && may(&needs, &[its], one.kind, once).is_ok());
+        .any(|its| one.uses.contains(&its) && may(needs, &[its], one.kind, once).is_ok());
     let real = here.stands(one).real.filter(|_| sees)?;
     let Some(file) = file else {
         return Some(standing::shown(&one.at));
@@ -50,7 +48,7 @@ fn whereabouts(
 /// A file as the plugin itself could name it, or nothing when it stands in no place it was given to read.
 fn named_in(
     here: &Here<'_>,
-    record: &Installed,
+    needs: Needs<'_>,
     (one, once): (&Placed, bool),
     at: &Path,
 ) -> Option<Inside> {
@@ -67,8 +65,8 @@ fn named_in(
         .ancestors()
         .find(|up| std::fs::symlink_metadata(up).is_ok())?;
     let seen = match there == one.at {
-        true => whereabouts(here, record, (one, once), None),
-        false => whereabouts(here, record, (one, once), Some(&inside(there)?)),
+        true => whereabouts(here, needs, (one, once), None),
+        false => whereabouts(here, needs, (one, once), Some(&inside(there)?)),
     };
     seen.map(|_| file)
 }
@@ -77,11 +75,11 @@ fn named_in(
 pub(crate) fn seen_among(
     app: &tauri::AppHandle,
     window: &str,
-    record: &Installed,
+    (plugin, needs): (&str, Needs<'_>),
     all: &[PathBuf],
 ) -> Vec<(String, Inside)> {
     let private = private_of(app);
-    let Ok((kept, once)) = all_of(app, &private, &record.id, window) else {
+    let Ok((kept, once)) = all_of(app, &private, plugin, window) else {
         return Vec::new();
     };
     let places = || {
@@ -91,7 +89,7 @@ pub(crate) fn seen_among(
     let seen = on_this_computer(|here| {
         let named = |at: &PathBuf| {
             places().find_map(|(one, once)| {
-                Some((one.id.clone(), named_in(here, record, (one, once), at)?))
+                Some((one.id.clone(), named_in(here, needs, (one, once), at)?))
             })
         };
         all.iter().filter_map(named).collect()
@@ -102,14 +100,14 @@ pub(crate) fn seen_among(
 /// In the place that lasts, or in the one of the same name for once when that one gives none.
 pub fn led_to(
     here: &Here<'_>,
-    record: &Installed,
+    needs: Needs<'_>,
     (kept, once): (&Places, &Places),
     place: &str,
     file: Option<&Inside>,
 ) -> Option<String> {
     [(kept, false), (once, true)]
         .into_iter()
-        .find_map(|(all, once)| whereabouts(here, record, (all.get(place)?, once), file))
+        .find_map(|(all, once)| whereabouts(here, needs, (all.get(place)?, once), file))
 }
 
 #[cfg(test)]

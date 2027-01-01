@@ -213,6 +213,12 @@ impl Place {
         }
     }
 
+    /// The same place, were the folder of assistants one more.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub(super) fn of_any(self) -> Self {
+        Self { root: None, ..self }
+    }
+
     /// A document of that type when there is none yet, by what the person says of the type.
     pub(super) fn of_type(state: &State, class: &str) -> Self {
         let seen = match policy::of(state, class).plugins {

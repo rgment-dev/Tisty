@@ -194,6 +194,27 @@ impl Pass {
         self.asks(Question::Doc(permission.to_owned(), place))
     }
 
+    /// The same by what was given over any folder: leave over that of assistants alone says nothing here.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub(crate) fn reaches_as_any(
+        &self,
+        state: &State,
+        folder: Option<FolderId>,
+        permission: &str,
+    ) -> bool {
+        let place = Place::into(state, folder, false).of_any();
+        self.asks(Question::Doc(permission.to_owned(), place))
+    }
+
+    /// Whether standing there would put a document within a permission that does not reach it where it stands: no plugin
+    /// gives itself what the person kept from it.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub(crate) fn gains(&self, state: &State, is: &Kept, then: &Kept) -> bool {
+        let reached = |kept: &Kept, permission: &str| self.doc_within(state, kept, permission);
+        let mut all = self.record.granted.iter();
+        all.any(|one| reached(then, &one.id) && !reached(is, &one.id))
+    }
+
     pub(crate) fn holds_root(&self, permission: &str, root: Root) -> bool {
         self.asks(Question::Root(permission.to_owned(), root))
     }

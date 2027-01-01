@@ -4,15 +4,12 @@ use tisty_core::api::syncing::agents;
 use tisty_core::event::Filed;
 use tisty_core::model::{DocId, FolderId, Kept};
 use tisty_core::{Op, State};
-use tisty_plugin::bridge::{Kind, Target, reaches};
 use tisty_plugin::calls::filing::DocsMove;
 use tisty_plugin::calls::{Change, Fault, Refused};
-use tisty_plugin::manifest::Root;
-use tisty_plugin::record::Installed;
 
 use super::{refused, shown_first};
-use crate::plugins::door::reach::doc_within;
-use crate::plugins::kept::found::{doc_named, folders_up};
+use crate::plugins::Pass;
+use crate::plugins::kept::found::doc_named;
 use crate::{Session, doc_out, folder_open};
 
 const OPENS: &str = "docs.organize";
@@ -30,32 +27,18 @@ pub struct Route {
 }
 
 /// Whether a document that stood in that folder, or in none, would be in its reach.
-pub(crate) fn within(state: &tisty_core::State, record: &Installed, at: Option<FolderId>) -> bool {
-    let folders = folders_up(state, at);
-    let target = Target::Doc {
-        folders: &folders,
-        root: None,
-        held_back: false,
-        kind: Kind::DOC,
-    };
-    at.is_none_or(|at| state.folders.contains_key(&at)) && reaches(record, OPENS, target)
+fn within(state: &State, pass: &Pass, at: Option<FolderId>) -> bool {
+    at.is_none_or(|at| state.folders.contains_key(&at)) && pass.reaches_as_any(state, at, OPENS)
 }
 
 /// The same of a folder of assistants, which only a permission given over that very place reaches.
-pub(crate) fn within_agents(state: &tisty_core::State, record: &Installed, at: FolderId) -> bool {
-    let folders = folders_up(state, Some(at));
-    let target = Target::Doc {
-        folders: &folders,
-        root: Some(Root::Agents),
-        held_back: false,
-        kind: Kind::DOC,
-    };
-    agents::holds_folder(state, at) && reaches(record, OPENS, target)
+fn within_agents(state: &State, pass: &Pass, at: FolderId) -> bool {
+    agents::holds_folder(state, at) && pass.reaches_into(state, Some(at), OPENS)
 }
 
 /// Whether a plugin may put something in it: never in one of an assistant's, nor in one put away.
-pub(crate) fn takes(now: &Session, record: &Installed, at: Option<FolderId>) -> Result<(), Fault> {
-    if !within(&now.state, record, at) {
+pub(crate) fn takes(now: &Session, pass: &Pass, at: Option<FolderId>) -> Result<(), Fault> {
+    if !within(&now.state, pass, at) {
         return Err(Refused::Missing.into());
     }
     let Some(at) = at else {
@@ -67,15 +50,10 @@ pub(crate) fn takes(now: &Session, record: &Installed, at: Option<FolderId>) -> 
     folder_open(&now.state, at, true).map_err(refused)
 }
 
-fn movable<'a>(
-    now: &'a Session,
-    record: &Installed,
-    id: &str,
-    shown: bool,
-) -> Result<&'a Kept, Fault> {
+fn movable<'a>(now: &'a Session, pass: &Pass, id: &str, shown: bool) -> Result<&'a Kept, Fault> {
     let state = &now.state;
     let kept = doc_named(state, id)
-        .filter(|kept| doc_within(state, record, kept, OPENS))
+        .filter(|kept| pass.doc_within(state, kept, OPENS))
         .ok_or(Refused::Missing)?;
     if kept.page_of.is_some() || state.of_a_task(kept).is_some() {
         return Err(Refused::Unfit.into());
@@ -93,15 +71,15 @@ fn movable<'a>(
 /// Whether they go into a folder of assistants: only what is theirs already does, and not to the computer of another.
 fn goes_in(
     now: &Session,
-    record: &Installed,
+    pass: &Pass,
     docs: &[&Kept],
     into: Option<FolderId>,
 ) -> Result<(), Fault> {
     let state = &now.state;
     let Some(at) = into.filter(|at| agents::holds_folder(state, *at)) else {
-        return takes(now, record, into);
+        return takes(now, pass, into);
     };
-    if !within_agents(state, record, at) {
+    if !within_agents(state, pass, at) {
         return Err(Refused::Missing.into());
     }
     let own = agents::owning(&now.paths.docs(), state)(docs[0]);
@@ -112,27 +90,17 @@ fn goes_in(
     folder_open(state, at, true).map_err(refused)
 }
 
-/// Whether standing there would put it within a permission that does not reach it where it stands: no plugin gives
-/// itself what the person kept from it.
-fn opened(state: &State, record: &Installed, is: &Kept, then: &Kept) -> bool {
-    let reached = |kept: &Kept, permission: &str| doc_within(state, record, kept, permission);
-    record
-        .granted
-        .iter()
-        .any(|one| reached(then, &one.id) && !reached(is, &one.id))
-}
-
 /// With `shown`, those of assistants go too: the person is to read what it does before it is done.
 pub(crate) fn routed(
     now: &Session,
-    record: &Installed,
+    pass: &Pass,
     asked: DocsMove,
     shown: bool,
 ) -> Result<Route, Fault> {
     let ids: Vec<_> = asked.ids.into_iter().collect();
     let mut docs: Vec<&Kept> = Vec::with_capacity(ids.len());
     for id in &ids {
-        let kept = movable(now, record, id.as_str(), shown)?;
+        let kept = movable(now, pass, id.as_str(), shown)?;
         if docs.iter().any(|one| one.id == kept.id) {
             return Err(Fault::invalid("ids"));
         }
@@ -147,11 +115,11 @@ pub(crate) fn routed(
         Change::Set(at) => Some(Some(at.0)),
     };
     if let Some(into) = into {
-        goes_in(now, record, &docs, into)?;
+        goes_in(now, pass, &docs, into)?;
     }
     let before = asked.before.0.as_ref();
     let before = before
-        .map(|id| movable(now, record, id.as_str(), shown))
+        .map(|id| movable(now, pass, id.as_str(), shown))
         .transpose()?;
     let lands = |kept: &Kept| into.unwrap_or(kept.folder);
     if let Some(at) = before
@@ -185,12 +153,12 @@ pub(crate) fn routed(
     for id in &all {
         let kept = now.state.docs.get(id).ok_or(Refused::Missing)?;
         if !named.contains(id) {
-            movable(now, record, &kept.file, shown)?;
+            movable(now, pass, &kept.file, shown)?;
         }
         let mut then = kept.clone();
         then.folder = into.unwrap_or(kept.folder);
         then.archived = asked.archived.0.unwrap_or(kept.archived);
-        if opened(&now.state, record, kept, &then) {
+        if pass.gains(&now.state, kept, &then) {
             return Err(Refused::Unfit.into());
         }
     }

@@ -52,12 +52,10 @@ pub struct Asked<'a> {
     pub app: &'a AppHandle,
     pub label: &'a str,
     pub record: &'a Installed,
-    pub pass: &'a Pass,
     pub door: &'static Door,
     pub args: &'a Value,
     #[cfg_attr(not(tisty_flag = "plugin_talks"), expect(dead_code))]
     pub page: Option<&'a str>,
-    pub hand: Option<&'a HandAt>,
     pub stopped: &'a dyn Fn() -> bool,
     #[cfg_attr(not(tisty_flag = "plugin_talks"), expect(dead_code))]
     pub asking: &'a dyn Fn(bool),
@@ -69,11 +67,9 @@ impl<'a> From<&'a Called<'a>> for Asked<'a> {
             app: called.app,
             label: called.label,
             record: called.pass.whole(),
-            pass: called.pass,
             door: called.door,
             args: called.args,
             page: called.page,
-            hand: called.hand,
             stopped: called.stopped,
             asking: called.asking,
         }
@@ -89,6 +85,7 @@ fn passed(name: &str) -> Option<AnswersWithAPass> {
         "activity" => activity::answer,
         "clock" => clock::answer,
         "device" => device::answer,
+        "docs" => calls::filing::answer,
         "drafts" => calls::drafts::answer,
         "files" | "places" => files::answer,
         "history" => history::answer,
@@ -103,17 +100,13 @@ fn passed(name: &str) -> Option<AnswersWithAPass> {
     })
 }
 
-/// Each piece answers in its own file, by the first word of the call, or by the whole name when it shares that word.
+/// Each piece answers in its own file, by the first word of the call.
 fn answers(name: &str) -> Option<Answers> {
-    Some(match name {
-        "docs.setFields" | "docs.move" | "docs.createFolder" => calls::filing::answer,
-        "docs.removeEntries" => calls::filing::answer,
-        _ => match name.split_once('.')?.0 {
-            "mirror" => mirror::answer,
-            #[cfg(tisty_flag = "plugin_talks")]
-            "talks" => talks::answer,
-            _ => return None,
-        },
+    Some(match name.split_once('.')?.0 {
+        "mirror" => mirror::answer,
+        #[cfg(tisty_flag = "plugin_talks")]
+        "talks" => talks::answer,
+        _ => return None,
     })
 }
 

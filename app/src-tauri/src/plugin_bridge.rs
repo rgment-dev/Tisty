@@ -548,7 +548,7 @@ pub(crate) fn answered(
         let written = writing::call(&session, pass, method, args, &hand, &stopped);
         #[cfg(tisty_flag = "plugin_api_next")]
         if crate::plugins::calls::filing::answer::tries_new(method, args) {
-            let place = (app, label, record);
+            let place = (app, label, pass);
             return crate::plugins::calls::filing::answer::tried_new(place, args, written)
                 .map_err(ended);
         }

@@ -9,10 +9,10 @@ use tisty_core::model::{FolderId, hue, icon};
 use tisty_plugin::calls::filing::DocsCreateFolder;
 use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::calls::{Fault, Refused, read};
-use tisty_plugin::record::Installed;
 
 use super::answer::thing_of;
-use crate::plugin_next::Asked;
+use crate::plugin_next::Called;
+use crate::plugins::Pass;
 use crate::plugins::asking::writing::moving::takes;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::undo::{Did, Done, offer};
@@ -27,15 +27,15 @@ struct Made {
     new: bool,
 }
 
-pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
+pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
     let session = asked.app.state::<Mutex<Session>>();
-    let made = made(&session, asked.record, &read(asked.args)?, asked.stopped)?;
+    let made = made(&session, asked.pass, &read(asked.args)?, asked.stopped)?;
     if made.new {
         wrote_beyond(asked.app);
         let done = vec![Done::new(Did::FolderMade, &made.name)];
         let made = made.clone();
-        offer(asked.app, &asked.record.id, done, move |app| {
+        offer(asked.app, asked.pass.id(), done, move |app| {
             undone(&app.state::<Mutex<Session>>(), &made)?;
             wrote_beyond(app);
             Ok(())
@@ -52,7 +52,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
 
 fn made(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     asked: &DocsCreateFolder,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Made, Fault> {
@@ -70,7 +70,7 @@ fn made(
     caught_up(session)?;
     let mut now = held(session);
     let parent = asked.folder.0.map(|at| at.0);
-    takes(&now, record, parent)?;
+    takes(&now, pass, parent)?;
     let there = now.state.under(parent);
     let agents_own = parent.is_none() && name == agents::FOLDER && known == Some(agents::ICON);
     if agents_own {
@@ -107,7 +107,7 @@ fn made(
             computer: None,
         },
     };
-    now.as_plugin(&record.id, |now| now.commit(op))
+    now.as_plugin(pass.id(), |now| now.commit(op))
         .map_err(|_| Refused::Failed)?;
     Ok(Made {
         id,

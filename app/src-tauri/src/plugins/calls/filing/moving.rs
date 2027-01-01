@@ -7,10 +7,10 @@ use tisty_core::{Op, State};
 use tisty_plugin::calls::filing::DocsMove;
 use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::calls::{Fault, Refused, read};
-use tisty_plugin::record::Installed;
 
 use super::answer::docs_told;
-use crate::plugin_next::Asked;
+use crate::plugin_next::Called;
+use crate::plugins::Pass;
 use crate::plugins::asking::writing::moving::{Route, filed, routed};
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::undo::{Did, Done, offer};
@@ -38,12 +38,12 @@ impl Stood {
 /// Each document moved, as it stood and as it stands.
 type Moved = Vec<(DocId, Stood, Stood)>;
 
-pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
+pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
     let session = asked.app.state::<Mutex<Session>>();
     let went: DocsMove = read(asked.args)?;
     let archived = went.archived.0 == Some(true);
-    let (files, titles, moved) = moved(&session, asked.record, went, asked.stopped)?;
+    let (files, titles, moved) = moved(&session, asked.pass, went, asked.stopped)?;
     if !moved.is_empty() {
         wrote_beyond(asked.app);
         let did = match archived {
@@ -51,7 +51,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
             false => Did::DocMoved,
         };
         let done = titles.iter().map(|title| Done::new(did, title)).collect();
-        offer(asked.app, &asked.record.id, done, move |app| {
+        offer(asked.app, asked.pass.id(), done, move |app| {
             undone(&app.state::<Mutex<Session>>(), &moved)?;
             wrote_beyond(app);
             Ok(())
@@ -70,7 +70,7 @@ type Went = (Vec<String>, Vec<String>, Moved);
 
 fn moved(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     asked: DocsMove,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Went, Fault> {
@@ -78,13 +78,13 @@ fn moved(
     let mut now = held(session);
     let Route {
         files, titles, ops, ..
-    } = routed(&now, record, asked, false)?;
+    } = routed(&now, pass, asked, false)?;
     if stopped() {
         return Err(Refused::Cancelled.into());
     }
     let was = standing(&now.state, &ops);
     if !ops.is_empty() {
-        now.as_plugin(&record.id, |now| now.commit_all(ops))
+        now.as_plugin(pass.id(), |now| now.commit_all(ops))
             .map_err(|_| Refused::Failed)?;
     }
     let moved = was.into_iter().filter_map(|(id, was)| {

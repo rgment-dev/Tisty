@@ -7,22 +7,20 @@ use tisty_plugin::calls::docs::DocAgreed;
 use tisty_plugin::calls::filing::{DocsSetFields, FieldsOf};
 use tisty_plugin::calls::things::{Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Refused, json, read};
-use tisty_plugin::record::Installed;
 
 use super::{entries, folders, moving};
-use crate::plugin_next::Asked;
+use crate::plugin_next::Called;
 use crate::plugins::Pass;
 use crate::plugins::asking::writing::fields::changed_in;
 use crate::plugins::asking::writing::many::{self, Rewritten, Wanted};
 use crate::plugins::asking::writing::{SHOWN_FIRST, Written};
-use crate::plugins::door::pass;
 use crate::plugins::kept::placed::seen::seen_among;
 use crate::plugins::kept::undo::{Did, Done, offer};
 use crate::to_window::wrote_in;
 
 pub(super) const OPENS: &str = "docs.organize";
 
-pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
+pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
     match asked.door.name {
         "docs.setFields" => fields(asked),
         "docs.move" => moving::answer(asked),
@@ -42,7 +40,7 @@ pub(super) fn docs_told(files: impl Iterator<Item = String>) -> Result<Vec<Thing
         .collect()
 }
 
-fn fields(asked: &Asked<'_>) -> Result<Value, Fault> {
+fn fields(asked: &Called<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
     let DocsSetFields { items, r#try, .. } = read(asked.args)?;
     let items: Vec<FieldsOf> = items.into_iter().collect();
@@ -62,7 +60,7 @@ fn fields(asked: &Asked<'_>) -> Result<Value, Fault> {
     let done = changed.iter();
     let done = done.map(|one| Done::new(Did::DocChanged, &docs::titled(&one.whole)));
     let done = done.collect();
-    offer(asked.app, &asked.record.id, done, move |app| {
+    offer(asked.app, asked.pass.id(), done, move |app| {
         let session = app.state::<std::sync::Mutex<crate::Session>>();
         for stirred in many::undone(&session, &changed)? {
             wrote_in(app, stirred);
@@ -77,14 +75,13 @@ fn fields(asked: &Asked<'_>) -> Result<Value, Fault> {
 }
 
 /// What the person would be asked, told to the plugin: the documents, and of the files only those in places it sees.
-fn tried(asked: &Asked<'_>, session: &std::sync::Mutex<crate::Session>) -> Result<Value, Fault> {
+fn tried(asked: &Called<'_>, session: &std::sync::Mutex<crate::Session>) -> Result<Value, Fault> {
     let method = Method::Next(asked.door);
-    let pass = pass::let_in(asked.record.clone(), method)?;
     let foretold =
-        crate::plugins::asking::agents::write::foretold(session, &pass, method, asked.args)?;
+        crate::plugins::asking::agents::write::foretold(session, asked.pass, method, asked.args)?;
     let mut things = docs_told(foretold.docs.into_iter())?;
     things.extend(in_sight(
-        (asked.app, asked.label, asked.record),
+        (asked.app, asked.label, asked.pass),
         &foretold.at,
     )?);
     Ok(json(&Settled {
@@ -100,10 +97,10 @@ fn asks_first(why: &Fault) -> bool {
     reason.is_some_and(|one| one.code == SHOWN_FIRST)
 }
 
-type Place<'a> = (&'a tauri::AppHandle, &'a str, &'a Installed);
+type Place<'a> = (&'a tauri::AppHandle, &'a str, &'a Pass);
 
-fn in_sight((app, label, record): Place<'_>, at: &[PathBuf]) -> Result<Vec<Thing>, Fault> {
-    seen_among(app, label, record, at)
+fn in_sight((app, label, pass): Place<'_>, at: &[PathBuf]) -> Result<Vec<Thing>, Fault> {
+    seen_among(app, label, (pass.id(), &|id| pass.needs(id)), at)
         .into_iter()
         .map(|(place, file)| thing_of(serde_json::json!({ "place": place, "file": file })))
         .collect()
@@ -120,13 +117,12 @@ pub fn tried_new(
     went: Result<Written, Fault>,
 ) -> Result<Value, Fault> {
     use tauri::Manager;
-    let (app, _, record) = place;
+    let (app, _, pass) = place;
     let method = Method::DocsCreate;
     let at = match went {
         Err(why) if asks_first(&why) => {
             let session = app.state::<std::sync::Mutex<crate::Session>>();
-            let pass = pass::let_in(record.clone(), method)?;
-            crate::plugins::asking::agents::write::foretold(&session, &pass, method, args)?.at
+            crate::plugins::asking::agents::write::foretold(&session, pass, method, args)?.at
         }
         went => went.map(|_| Vec::new())?,
     };
@@ -139,7 +135,7 @@ pub fn tried_new(
         review: None,
     })?;
     Ok(crate::plugins::kept::promised::to(
-        record.speaks_next(),
+        pass.speaks_next(),
         method,
         said,
     ))
