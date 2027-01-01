@@ -105,18 +105,35 @@ pub fn list(
     page(&looked.state, record, told(&looked, record)?, asked)
 }
 
-/// All a plugin is told of its mirrors.
-pub fn all(session: &Mutex<Session>, record: &Installed) -> Result<Vec<MirrorCard>, Fault> {
-    told(&Looked::of(session), record)
+/// What waits in the mirrors of a plugin for the person to choose. It costs nothing where it keeps none.
+pub fn torn(session: &Mutex<Session>, record: &Installed) -> Result<Vec<Torn>, Fault> {
+    let looked = Looked::of(session);
+    let mine = whose(record);
+    let mirrors = ["mirror.out", "mirror.in"]
+        .iter()
+        .any(|one| holds(record, one));
+    let any = mirrors && looked.state.mirrors().any(|set| *set.whose == mine);
+    // A computer nobody can tell from another keeps no book, so no file of a mirror is on it.
+    match any && looked.machine().is_some() {
+        true => Ok(known(&looked, record)?.1),
+        false => Ok(Vec::new()),
+    }
 }
 
 fn told(looked: &Looked, record: &Installed) -> Result<Vec<MirrorCard>, Fault> {
+    Ok(known(looked, record)?.0)
+}
+
+pub(super) fn known(
+    looked: &Looked,
+    record: &Installed,
+) -> Result<(Vec<MirrorCard>, Vec<Torn>), Fault> {
     // Its mirrors may have been set on another computer, where it talked with an agent.
     crate::plugins::kept::synced::heard(&looked.paths.private(), record, &looked.state)?;
     let records = looked.records(record);
     let cards = on_this_computer(|on| {
         let ground = Ground::of(on, &looked.paths, &records, named(&looked.state));
-        cards(looked, &ground, record, &looked.book()?)
+        cards_and_torn(looked, &ground, record, &looked.book()?)
     });
     Ok(cards.ok_or(Refused::Failed)??)
 }
@@ -222,16 +239,43 @@ struct Named {
     review: String,
     /// Its file has no document yet.
     new: bool,
+    /// Names what both sides say, when the person is to choose one of them.
+    torn: Option<String>,
+}
+
+/// A file that says something else than what is in Tisty, for the person to choose, as its plugin may be told of it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Torn {
+    pub review: String,
+    pub mirror: String,
+    pub place: String,
+    /// The document, or none for what the plugin keeps itself.
+    pub doc: Option<DocId>,
+    pub of: Thing,
+    pub title: Option<String>,
+    /// When the last of the two changed, as far as this computer knows.
+    pub at: jiff::Timestamp,
+    pub print: String,
 }
 
 pub type Stands = (MirrorState, &'static str);
 
+#[cfg(test)]
 pub fn cards(
     looked: &Looked,
     ground: &Ground<'_>,
     record: &Installed,
     book: &Book,
 ) -> Result<Vec<MirrorCard>, Refused> {
+    cards_and_torn(looked, ground, record, book).map(|(cards, _)| cards)
+}
+
+pub(super) fn cards_and_torn(
+    looked: &Looked,
+    ground: &Ground<'_>,
+    record: &Installed,
+    book: &Book,
+) -> Result<(Vec<MirrorCard>, Vec<Torn>), Refused> {
     let state = &looked.state;
     let laid = ground.laid(state, &looked.here, book);
     let things: Vec<Kept<'_>> = laid.due.iter().map(|one| one.thing()).collect();
@@ -282,7 +326,7 @@ pub fn cards(
         book,
         record,
     };
-    let mut cards = Vec::new();
+    let (mut cards, mut torn) = (Vec::new(), Vec::new());
     for set in state.mirrors().filter(|set| *set.whose == mine) {
         let Some(union) = &set.union else {
             let told = stands(Act::Wait(Why::Unread));
@@ -315,6 +359,7 @@ pub fn cards(
         let before = cards.len();
         for ((_, doc), ends) in of_it {
             cards.extend(teller.card(set.key, doc.as_deref(), (way, union.only_comes()), ends));
+            torn.extend((doc.iter()).flat_map(|doc| teller.torn(set.key, doc, ends)));
         }
         if cards.len() == before {
             let nothing = (MirrorState::InStep, "nothing");
@@ -322,7 +367,7 @@ pub fn cards(
             cards.push(empty(told));
         }
     }
-    Ok(cards)
+    Ok((cards, torn))
 }
 
 /// The places of a mirror that the person has yet to choose on this computer, or to choose again, and those they said do
@@ -530,10 +575,12 @@ fn gathered(
             }
         };
         let new = due.is_new();
-        let asks = mirror::waits(seen) || (!new && clashes::waits(seen));
+        let torn = !new && clashes::waits(seen);
+        let asks = mirror::waits(seen) || torn;
         let clash = (known && asks).then(|| Named {
             review: clashes::name(due.from(), seen),
             new,
+            torn: torn.then(|| clashes::print_of(seen)),
         });
         let against = seen.against.filter(|_| known);
         let (doc, at) = (Some(seen.doc.as_str()), Some(seen.at.as_path()));
@@ -654,6 +701,33 @@ impl Teller<'_> {
         })
     }
 
+    /// Each of its files is one apart, as the person chooses in each.
+    fn torn(&self, mirror: &str, doc: &str, ends: &[End]) -> Vec<Torn> {
+        let id = doc.parse::<DocId>().ok();
+        let Some(of) = Some(doc)
+            .filter(|doc| !self.gone(doc))
+            .and_then(|doc| self.thing(doc))
+        else {
+            return Vec::new();
+        };
+        let wrote = id.and_then(|id| self.looked.state.docs.get(&id)?.wrote);
+        let of_each = ends.iter().filter_map(|one| {
+            let clash = one.clash.as_ref()?;
+            let changed = one.at.as_deref().and_then(changed_at);
+            Some(Torn {
+                review: clash.review.clone(),
+                mirror: mirror.to_owned(),
+                place: one.place.clone(),
+                doc: id,
+                of: of.clone(),
+                title: self.looked.titled(doc),
+                at: wrote.max(changed).unwrap_or_default(),
+                print: clash.torn.clone()?,
+            })
+        });
+        of_each.collect()
+    }
+
     /// Those of the whole mirror, and with a document those of it too.
     fn paused(&self, mirror: &str, doc: Option<&str>) -> Vec<MirrorPaused> {
         let mirror = mirror_of(&whose(self.record), mirror);
@@ -699,10 +773,7 @@ impl Teller<'_> {
             .and_then(|(at, root)| at.strip_prefix(root).ok());
         // A folder the place led to before is not looked at any more.
         let read = at.filter(|_| inside.is_some() && one.reads);
-        let changed = read.and_then(|at| {
-            let told = std::fs::metadata(at).ok()?.modified().ok()?;
-            jiff::Timestamp::try_from(told).ok()
-        });
+        let changed = read.and_then(changed_at);
         let part = one.part.as_ref();
         Some(MirrorEnd {
             to: to(self.record, &one.place, root, at)?,
@@ -733,6 +804,11 @@ impl Teller<'_> {
     fn thing(&self, doc: &str) -> Option<Thing> {
         thing(&self.looked.state, self.record, doc)
     }
+}
+
+fn changed_at(at: &Path) -> Option<jiff::Timestamp> {
+    let told = std::fs::metadata(at).ok()?.modified().ok()?;
+    jiff::Timestamp::try_from(told).ok()
 }
 
 pub fn says(lang: &str, key: &str) -> String {

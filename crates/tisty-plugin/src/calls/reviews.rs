@@ -9,7 +9,7 @@ pub const LONGEST_REVIEW: usize = 64;
 pub const LONGEST_WHY: usize = 200;
 pub const LONGEST_PROPOSED: usize = 200_000;
 pub const LONGEST_AFTER: usize = 200;
-pub const MOST_REVIEW_KINDS: usize = 2;
+pub const MOST_REVIEW_KINDS: usize = 3;
 
 const READ: &str = "reviews.read";
 const PROPOSE: &str = "reviews.propose";
@@ -24,7 +24,7 @@ pub const FAMILY: Family = Family {
             .may(&["docs.read"])
             .ready(),
         reads("reviews.list", &[PROPOSE, READ])
-            .may(&["docs.read"])
+            .may(&["docs.read", "mirror.in", "mirror.out", "files.read"])
             .ready(),
         asks("reviews.open", &[PROPOSE, READ, "mirror.in", "mirror.out"])
             .may(&["docs.read"])
@@ -60,9 +60,7 @@ pub enum ReviewKind {
     Change,
     /// Somebody proposes something new.
     New,
-    /// Both sides of a mirror changed.
-    #[serde(skip_deserializing)]
-    #[cfg_attr(feature = "contract", schemars(skip))]
+    /// What is in Tisty and its file in a mirror of the plugin say something else, and the person chooses.
     Clash,
     /// Something is about to leave Tisty.
     #[serde(skip_deserializing)]
@@ -85,7 +83,7 @@ pub struct ReviewCard {
     pub of: Option<Thing>,
     /// Who it comes from.
     pub by: MadeBy,
-    /// When it came, in UTC.
+    /// When it came, in UTC. For a clash, when the last of the two sides changed.
     pub at: String,
     /// What it is, in the person's language.
     pub said: String,
@@ -99,6 +97,10 @@ pub struct ReviewCard {
     pub notes: Vec<String>,
     /// Whether the plugin itself proposed it, so it may take it back.
     pub mine: bool,
+    /// For a clash, the plugin's own mirror it waits in, by the name the plugin gave it. Null for the others.
+    pub mirror: Option<String>,
+    /// For a clash, the place its file is in, by the name the plugin gave it. Null for the others.
+    pub place: Option<String>,
     /// What docs.get would give as fields of the words that wait. Null when they have none, when it was not asked for, when the plugin may not read those words, or when what waits is not a whole document.
     pub fields: Option<FieldsRead>,
     /// What docs.get would give as wordsFields of the words that wait, or null.

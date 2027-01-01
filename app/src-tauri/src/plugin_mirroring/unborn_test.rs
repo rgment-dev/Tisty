@@ -30,7 +30,9 @@ impl Shore {
     }
 
     fn cards(&self, permissions: &[&str]) -> Vec<MirrorCard> {
-        list::all(&self.session, &holding("one.example", permissions)).unwrap()
+        let (record, asked) = (holding("one.example", permissions), json!({}));
+        let asked = serde_json::from_value(asked).unwrap();
+        list::list(&self.session, &record, asked).unwrap().items
     }
 
     fn review(&self) -> String {

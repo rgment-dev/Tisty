@@ -37,6 +37,9 @@ pub fn watched(method: Method) -> Option<Watched> {
             }
             let mut wakes = vec![area];
             wakes.extend([TASKS, DOCS].into_iter().filter(|one| *one != area));
+            if door.name == "reviews.list" {
+                wakes.push(MIRROR);
+            }
             return Some(Watched {
                 wakes,
                 grows: door.grows,

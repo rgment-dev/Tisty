@@ -4,6 +4,7 @@ use tisty_plugin::calls::mirror::{MirrorCard, MirrorMay, MirrorState};
 use super::super::here::tests::{EVERY, Room, holding, of_docs};
 use super::super::in_settings;
 use super::*;
+use crate::plugin_next::reviews::told_to;
 
 const KEY: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";
 
@@ -266,6 +267,88 @@ fn a_plugin_opens_only_what_its_own_list_told_it_of() {
         assert_eq!(bed.opens(who, &review), Err(Refused::Missing), "{}", who.id);
     }
     assert_eq!(bed.opens(&bed.record, "o-else"), Err(Refused::Missing));
+}
+
+impl Bed {
+    /// What waits for the person, as the plugin is told of it all in one place.
+    fn listed(&self, who: &Installed, asked: serde_json::Value) -> Vec<serde_json::Value> {
+        self.room.book.keep(&self.room.now().1.mirrors()).unwrap();
+        let told = told_to(&self.room.session, who, "reviews.list", &asked).unwrap();
+        told["items"].as_array().unwrap().clone()
+    }
+}
+
+fn listing(more: &[&str]) -> Installed {
+    holding(&[more, &["reviews.propose"]].concat())
+}
+
+#[test]
+fn a_clash_is_listed_with_all_that_waits_and_says_neither_its_path_nor_its_words() {
+    let record = listing(EVERY);
+    let bed = torn(record, &["out", "in"], (true, true), "# Trip\n\ntheirs\n");
+    let [one] = &bed.listed(&bed.record, json!({}))[..] else {
+        panic!()
+    };
+    assert_eq!(one["review"], bed.review());
+    assert_eq!(
+        (&one["kind"], &one["mine"]),
+        (&json!("clash"), &json!(false))
+    );
+    assert_eq!(one["of"], json!({ "doc": bed.doc }));
+    assert_eq!(
+        (&one["mirror"], &one["place"]),
+        (&json!("notes"), &json!("notes"))
+    );
+    assert_eq!(one["title"], "Trip");
+    let said = json!(one).to_string();
+    let root = bed.at.parent().unwrap().to_string_lossy();
+    let root = json!(root).to_string();
+    for hidden in ["Trip.md", "mine\\n", "theirs", root.trim_matches('"')] {
+        assert!(!said.contains(hidden), "{hidden}: {said}");
+    }
+
+    let of = |of: serde_json::Value| bed.listed(&bed.record, json!({ "of": of })).len();
+    assert_eq!(of(json!({ "doc": bed.doc })), 1);
+    let kinds = |kind: &str| bed.listed(&bed.record, json!({ "kinds": [kind] })).len();
+    assert_eq!((kinds("clash"), kinds("change")), (1, 0));
+}
+
+#[test]
+fn a_clash_is_listed_only_to_the_plugin_of_its_mirror_that_may_know_what_both_say() {
+    let bed = both_ways();
+    let mut another = listing(EVERY);
+    another.id = "two.example".into();
+    let no_docs = listing(&["mirror.out", "mirror.in"]);
+    let only_out = listing(&["mirror.out", "docs.read"]);
+    let no_mirrors = listing(&["docs.read", "files.read"]);
+    for who in [&another, &no_docs, &only_out, &no_mirrors] {
+        assert_eq!(bed.listed(who, json!({})), [] as [serde_json::Value; 0]);
+    }
+    assert_eq!(bed.listed(&listing(EVERY), json!({})).len(), 1);
+}
+
+#[test]
+fn a_clash_opens_by_its_print_until_a_side_says_something_else_and_goes_once_it_is_chosen() {
+    let mut bed = both_ways();
+    let record = listing(EVERY);
+    let print = |bed: &Bed| bed.listed(&record, json!({}))[0]["print"].clone();
+    let opens = |bed: &Bed, print: &serde_json::Value| {
+        let asked = json!({ "review": bed.review(), "print": print });
+        let asked = serde_json::from_value(asked).unwrap();
+        may_open(&bed.room.session, &record, &asked).map_err(|one| one.why)
+    };
+    let saw_it = print(&bed);
+    assert_eq!(opens(&bed, &saw_it), Ok(bed.review()));
+    std::fs::write(&bed.at, "# Trip\n\nlater\n").unwrap();
+    assert_eq!(opens(&bed, &saw_it), Err(Refused::Changed));
+    assert_ne!(print(&bed), saw_it);
+
+    let (review, shown) = (bed.review(), bed.shown());
+    let chosen = bed.chooses(&review, Keep::Doc, &saw(&shown)).unwrap();
+    for (one, told) in chosen.told {
+        bed.room.book.answer(one.spot(), told);
+    }
+    assert_eq!(bed.listed(&record, json!({})), [] as [serde_json::Value; 0]);
 }
 
 #[test]

@@ -259,7 +259,8 @@
       "does": "Lists what is waiting for the person to decide.",
       "notes": [
         "With `reviews.read` it lists everything the plugin can read; with `reviews.propose` alone, only what it proposed itself. What is out of its reach is neither told nor counted.",
-        "The newest come first."
+        "The newest come first.",
+        "It also lists the clashes in the plugin's own mirrors. If the plugin lacks `docs.read`, those of a document are not listed; if it lacks both `mirror.in` and `files.read` for the file, neither is any of that file. In both cases `mirror.list` answers `unknown` and says what is missing."
       ],
       "params": {
         "of": "A document, or a folder for everything in it. If omitted, everything.",
@@ -783,7 +784,7 @@
       "since": "1.1.0",
       "is": "Something waiting for the person to decide.",
       "fields": {
-        "at": "When it arrived, in UTC.",
+        "at": "When it arrived, in UTC. For a clash, when the last of the two sides changed.",
         "by": "Who it comes from.",
         "kind": "Type of item waiting.",
         "mine": "`true` if the plugin itself proposed it, so it can withdraw it.",
@@ -796,7 +797,9 @@
         "why": "Why, as whoever proposed it told the person, or `null`.",
         "docKind": "Type the document is or would be, as `docs.list` says it in `kind`. `null` for one the plugin may not read.",
         "fields": "What `docs.get` would give in `fields` for the content that waits. `null` if it has none, if they were not requested, if the plugin may not read that content or if what waits is not a whole document.",
-        "wordsFields": "What `docs.get` would give in `wordsFields` for the content that waits, or `null`."
+        "wordsFields": "What `docs.get` would give in `wordsFields` for the content that waits, or `null`.",
+        "mirror": "Name the plugin gave to its own mirror where the clash is. `null` if it is not a clash.",
+        "place": "Name the plugin gave to the place where the file of the clash is. `null` if it is not a clash."
       }
     },
     "ReviewKind": {
@@ -804,7 +807,8 @@
       "is": "Type of item waiting for the person.",
       "values": {
         "change": "Someone proposes a change.",
-        "new": "Someone proposes something new."
+        "new": "Someone proposes something new.",
+        "clash": "What is in Tisty and its file in one of the plugin's mirrors say different things, and the person chooses."
       }
     },
     "ReviewLeaning": {

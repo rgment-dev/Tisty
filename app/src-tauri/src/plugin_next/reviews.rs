@@ -30,6 +30,7 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::watching::REVIEWS;
 
 use super::mirror::clashes::may_open;
+use super::mirror::list::{Torn, torn};
 use super::{Asked, reached, read_through};
 use crate::answers::agent_changes::veiled_text;
 use crate::plugin_bridge::words::kinds as kinds_in;
@@ -215,14 +216,31 @@ fn may_read(now: &Session, record: &Installed, kept: &Paper) -> bool {
         .any(|permission| read_through(now, record, kept, permission))
 }
 
+/// One of a mirror, as its list tells it: nothing else names one so.
+fn torn_waits(one: &Torn) -> Option<Waits> {
+    Some(Waits {
+        name: one.review.parse().ok()?,
+        kind: Kind::Clash,
+        of: one.doc.map(Kept::Doc),
+        by: By::Outside,
+        at: one.at,
+        print: one.print.clone(),
+        title: one.title.clone().unwrap_or_default(),
+        why: None,
+    })
+}
+
 /// What a plugin is shown of what waits. What it proposed itself says only its own words to who may not read the rest.
 fn shown(now: &Session, record: &Installed, one: &Waits) -> bool {
     if let Name::Called(id) = one.name {
         let call = Shelf::of(&now.paths).call(id);
         return call.is_some_and(|call| calls::shown(now, record, &call));
     }
-    place_of(now, one).is_some_and(|place| {
-        told_of(now, record, one, place) || is_own(record, one) && follows(now, record, place)
+    place_of(now, one).is_some_and(|place| match (&one.name, place) {
+        // Whose it is and whether it may know of it was judged by its mirrors already.
+        (Name::Other(_), Place::In(_)) => follows(now, record, place),
+        (Name::Other(_), Place::Into(_)) => true,
+        _ => told_of(now, record, one, place) || is_own(record, one) && follows(now, record, place),
     })
 }
 
@@ -669,6 +687,12 @@ impl Desk<'_> {
         let kinds: Option<Vec<ReviewKind>> = asked.kinds.0.map(|all| all.into_iter().collect());
         let shelf = Shelf::of(&held(self.session).paths);
         let proposed = shelf.cards().map_err(failed)?;
+        let clashes = (kinds.as_ref()).is_none_or(|all| all.contains(&ReviewKind::Clash));
+        // The files are looked at with nothing held.
+        let torn = match clashes {
+            true => torn(self.session, self.record)?,
+            false => Vec::new(),
+        };
         let (cards, next) = {
             let now = held(self.session);
             let (only, told) = match &asked.of.0 {
@@ -700,6 +724,7 @@ impl Desk<'_> {
                     .iter()
                     .map(|call| calls::waits(&now, self.record, call.clone())),
             );
+            all.extend(torn.iter().filter_map(torn_waits));
             // With no reading, whether that is there is told only of what it proposed something for.
             let unread = only.as_ref().filter(|_| !told);
             let there = |only: &Only, one: &Waits| {
@@ -714,7 +739,12 @@ impl Desk<'_> {
             }
             let page = awaiting::listed(&now.state, all, may_see, after.as_ref(), A_PAGE);
             let cards = page.waits.into_iter().map(|one| {
-                let (card, words) = self.card(&now, &one)?;
+                let (mut card, words) = self.card(&now, &one)?;
+                if let Some(one) = torn.iter().find(|torn| torn.review == card.review) {
+                    card.of = Some(one.of.clone());
+                    card.mirror = Some(one.mirror.clone());
+                    card.place = Some(one.place.clone());
+                }
                 Ok((card, words, one))
             });
             (cards.collect::<Result<Vec<_>, Fault>>()?, page.next)
@@ -779,7 +809,8 @@ impl Desk<'_> {
         let called = called.unwrap_or_else(|| native::text(lang, "reviewUntitled").to_owned());
         let key = match one.kind {
             Kind::New => "reviewNew",
-            Kind::Change | Kind::Clash | Kind::Leaving => "reviewChange",
+            Kind::Clash => "reviewClash",
+            Kind::Change | Kind::Leaving => "reviewChange",
         };
         let card = ReviewCard {
             review: one.name.to_string(),
@@ -794,6 +825,8 @@ impl Desk<'_> {
             why: one.why.as_deref().map(veiled_text),
             notes: Vec::new(),
             mine: is_own(self.record, one),
+            mirror: None,
+            place: None,
             fields: None,
             words_fields: None,
         };

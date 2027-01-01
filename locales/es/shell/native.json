@@ -45,6 +45,7 @@
   "pluginUnsavedQuitYes": "Salir sin guardar",
   "pluginUnsavedStay": "Quedarme",
   "reviewChange": "Un cambio en «{{name}}»",
+  "reviewClash": "«{{name}}» y su archivo dicen cosas distintas",
   "reviewNew": "Un documento nuevo: «{{name}}»",
   "reviewObeyed": "Otro programa obedece lo que dice.",
   "reviewRuns": "Es un script que puede correr en este equipo.",

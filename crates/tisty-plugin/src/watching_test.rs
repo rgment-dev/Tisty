@@ -40,6 +40,13 @@ fn every_read_of_the_next_minor_is_watched_without_being_named() {
 }
 
 #[test]
+fn what_waits_is_read_again_when_a_mirror_moves() {
+    let wakes = |name: &str| watched(Method::Next(crate::family::door(name).unwrap()));
+    assert!(wakes("reviews.list").unwrap().wakes.contains(&MIRROR));
+    assert!(!wakes("reviews.outcome").unwrap().wakes.contains(&MIRROR));
+}
+
+#[test]
 fn no_call_that_goes_away_is_watched() {
     for one in crate::going::CALLS {
         assert!(!may_be_watched(one.name), "{}", one.name);

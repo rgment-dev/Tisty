@@ -259,7 +259,8 @@
       "does": "Lista lo que está esperando una decisión de la persona.",
       "notes": [
         "Con `reviews.read` lista todo lo que el plugin puede leer; solo con `reviews.propose`, lo que propuso el propio plugin. Lo que está fuera de su alcance no se muestra ni se cuenta.",
-        "Lo más reciente va primero."
+        "Lo más reciente va primero.",
+        "También lista los choques de los espejos del propio plugin. Si al plugin le falta `docs.read`, no aparecen los de un documento; si le faltan a la vez `mirror.in` y `files.read` para el archivo, tampoco los de ese archivo. En ambos casos `mirror.list` responde `unknown` e indica qué falta."
       ],
       "params": {
         "of": "Un documento, o una carpeta para todo lo que hay en ella. Si se omite, todo.",
@@ -783,7 +784,7 @@
       "since": "1.1.0",
       "is": "Algo que espera una decisión de la persona.",
       "fields": {
-        "at": "Cuándo llegó, en UTC.",
+        "at": "Cuándo llegó, en UTC. En un choque, cuándo cambió el último de los dos lados.",
         "by": "De quién viene.",
         "kind": "Tipo de pendiente.",
         "mine": "`true` si lo propuso el propio plugin, así que puede retirarlo.",
@@ -796,7 +797,9 @@
         "why": "El motivo, como se lo dijo a la persona quien lo propuso, o `null`.",
         "docKind": "Tipo que tiene o tendría el documento, como lo indica `docs.list` en `kind`. `null` en uno que el plugin no puede leer.",
         "fields": "Lo que `docs.get` daría en `fields` para el contenido que espera. `null` si no tiene ninguno, si no se pidieron, si el plugin no puede leer ese contenido o si lo que espera no es un documento entero.",
-        "wordsFields": "Lo que `docs.get` daría en `wordsFields` para el contenido que espera, o `null`."
+        "wordsFields": "Lo que `docs.get` daría en `wordsFields` para el contenido que espera, o `null`.",
+        "mirror": "Nombre que el plugin dio a su espejo donde está el choque. `null` si no es un choque.",
+        "place": "Nombre que el plugin dio al lugar donde está el archivo del choque. `null` si no es un choque."
       }
     },
     "ReviewKind": {
@@ -804,7 +807,8 @@
       "is": "Tipo de pendiente que espera a la persona.",
       "values": {
         "change": "Alguien propone un cambio.",
-        "new": "Alguien propone algo nuevo."
+        "new": "Alguien propone algo nuevo.",
+        "clash": "Lo que hay en Tisty y su archivo en un espejo del plugin dicen cosas distintas, y la persona elige."
       }
     },
     "ReviewLeaning": {

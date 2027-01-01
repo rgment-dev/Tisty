@@ -45,6 +45,13 @@ pub fn name(from: &str, seen: &Foreseen) -> String {
     named_by(from, &seen.doc, &seen.at, seen.part.as_ref())
 }
 
+/// Names what both sides say now, and tells neither.
+pub fn print_of(seen: &Foreseen) -> String {
+    let side = |print: &Option<String>| print.clone().unwrap_or_default();
+    let said = [side(&seen.here), side(&seen.there)].join("\n");
+    tisty_plugin::package::sha256(said.as_bytes())[..32].to_owned()
+}
+
 pub fn named_by(from: &str, doc: &str, at: &Path, part: Option<&Piece>) -> String {
     let mut said = [from, doc, &at.to_string_lossy()].join("\n");
     if let Some(part) = part {
@@ -424,24 +431,25 @@ pub(super) fn on_table<T>(
     told.ok_or_else(failed)?
 }
 
-/// Whether the plugin may have it opened: only what its own list of mirrors told it of.
+/// Whether the plugin may have it opened: only what it was told of, in its list of mirrors or in that of what waits.
 pub fn may_open(
     session: &Mutex<Session>,
     record: &Installed,
     asked: &ReviewsOpen,
 ) -> Result<String, Fault> {
-    // It is told no print of it, so it cannot have seen one.
-    if asked.print.0.is_some() {
-        return Err(Fault::invalid("print"));
-    }
     let review = asked.review.as_str();
-    let cards = list::all(session, record)?;
-    let told = cards
-        .iter()
-        .any(|one| one.review.as_deref() == Some(review));
-    match told {
-        true => Ok(review.to_owned()),
-        false => Err(Refused::Missing.into()),
+    let (cards, torn) = list::known(&Looked::of(session), record)?;
+    let torn = torn.into_iter().find(|one| one.review == review);
+    let mut cards = cards.iter();
+    match (torn, &asked.print.0) {
+        (Some(one), Some(saw)) if one.print != *saw => Err(Refused::Changed.into()),
+        (Some(_), _) => Ok(review.to_owned()),
+        // It is told no print of any other, so it cannot have seen one.
+        (None, Some(_)) => Err(Fault::invalid("print")),
+        (None, None) => match cards.any(|one| one.review.as_deref() == Some(review)) {
+            true => Ok(review.to_owned()),
+            false => Err(Refused::Missing.into()),
+        },
     }
 }
 
