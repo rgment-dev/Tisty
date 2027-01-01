@@ -116,7 +116,7 @@ impl HooksWent {
         let (file, over) = self.hooks.iter().find(|(_, one)| one.yes.name == name)?;
         // With no old book to read, it could only stop what the person approved.
         let stands = Ledger::told(data, &self.machine)
-            .is_none_or(|ledger| !over.was_answered_since(ledger.hook_yes(file)));
+            .is_none_or(|ledger| !over.was_answered_since(&ledger, file));
         stands.then(|| over.yes.clone())
     }
 
@@ -170,7 +170,7 @@ impl HooksWent {
             return self.marks(on.data, file, yes, Back::Left);
         }
         let ledger = Ledger::whole(on.data, on.here)?;
-        if over.was_answered_since(ledger.hook_yes(file)) {
+        if over.was_answered_since(&ledger, file) {
             scripts::forget(on.home, OWNER, &yes.name).ok()?;
             return self.drops(on.data, file);
         }
@@ -193,8 +193,9 @@ impl HooksWent {
             Plugin::Keeps if goes_on => self.returns(on.data, file, &over),
             Plugin::Earlier if goes_on => {
                 self.returns(on.data, file, &over)?;
-                scripts::forget(on.home, OWNER, &yes.name).ok()?;
-                self.drops(on.data, file)
+                // In this order: a mark with no script reads as one the person removed.
+                self.drops(on.data, file)?;
+                scripts::forget(on.home, OWNER, &yes.name).ok().map(|_| ())
             }
             _ => self.leaves(on.data, file, &over),
         }
@@ -262,8 +263,14 @@ impl HooksWent {
 }
 
 impl Over {
-    /// Whether the old book was told something else of it since, which the person said there and wins.
-    fn was_answered_since(&self, now: Option<&HookYes>) -> bool {
+    /// Whether the old book was told something else of it since, or has its name for another document: the person said so
+    /// there, and it wins.
+    fn was_answered_since(&self, ledger: &Ledger, file: &str) -> bool {
+        let named = ledger.hook_named(&self.yes.name);
+        if named.is_some_and(|(other, _)| other != file) {
+            return true;
+        }
+        let now = ledger.hook_yes(file);
         match self.back {
             Back::Stands => now != Some(&self.yes),
             Back::Moving => now.is_some_and(|now| *now != self.yes),

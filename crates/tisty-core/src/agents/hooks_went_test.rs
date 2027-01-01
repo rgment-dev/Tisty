@@ -311,6 +311,23 @@ fn what_the_person_says_by_the_old_road_since_wins() {
 }
 
 #[test]
+fn one_approved_since_with_its_name_is_the_one_that_runs() {
+    let world = World::gone_over();
+    world.rests(Some(Rest::Paused));
+    world.agrees();
+    let (other, _) = yes_to("exit 3\n");
+    let mut ledger = world.ledger();
+    ledger.register_hook("other.md", other.clone());
+    ledger.keep(world.data()).unwrap();
+    assert!(!world.runs_as_a_script());
+    world.agrees();
+    assert_eq!((world.old(), world.back()), (None, None));
+    assert!(matches!(world.kept(), Kept::Absent));
+    assert_eq!(world.ledger().hook_yes("other.md"), Some(&other));
+    assert_eq!(world.taken_out.get(), 0);
+}
+
+#[test]
 fn back_in_the_earlier_plugin_what_ran_goes_on_by_the_old_road_and_what_rested_does_not() {
     let mut runs = World::gone_over();
     let was = runs.old();

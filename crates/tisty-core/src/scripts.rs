@@ -183,6 +183,15 @@ impl Approval {
         key(&self.owner, &self.name)
     }
 
+    /// For a hook, which was approved for whatever runs that kind of script at each call.
+    pub fn with_what_runs_it_now(&self) -> Self {
+        let now = Runner::of(&self.name, self.distro.as_ref());
+        Self {
+            runner: now.or_else(|| self.runner.clone()),
+            ..self.clone()
+        }
+    }
+
     /// The line of that name, or the only one there is when it has none of its own. None is no line of this yes.
     pub fn line(&self, name: Option<&str>) -> Option<Line> {
         match name {

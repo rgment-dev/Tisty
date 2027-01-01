@@ -50,7 +50,8 @@ pub struct Held<'a> {
     pub stopped: &'a dyn Fn() -> bool,
     /// Ties the child as it starts, so nothing it started outlives it. One that cannot be tied does not run.
     pub tied: &'a dyn Fn(&Child) -> std::io::Result<Tied>,
-    /// Whether what it leaves running goes on when it ends by itself. Cut short, it always takes all with it.
+    /// Whether what it leaves running goes on when it ends by itself. Cut short, it always takes all with it. Nobody stays
+    /// to read that, so what it writes to its output is dropped from the start.
     pub lets_go: bool,
 }
 
@@ -221,6 +222,7 @@ fn ran(started: Started, held: Option<Held<'_>>, flow: Flow) -> Result<(Ran, Out
         .stdin(Stdio::piped())
         .stdout(match &flow {
             Flow::Dropped => Stdio::null(),
+            Flow::Through(_) if held.as_ref().is_some_and(|held| held.lets_go) => Stdio::null(),
             Flow::Read(_) | Flow::Through(_) => Stdio::piped(),
         })
         .stderr(Stdio::piped());

@@ -123,6 +123,49 @@ fn whatever_its_assistant_sends_it_runs_as_it_did() {
 }
 
 #[test]
+fn it_reads_what_its_assistant_sends_whoever_that_is() {
+    let guards = by_shell(
+        "if ([Console]::In.ReadToEnd() -match 'rm -rf') { [Console]::Error.WriteLine('no rm here'); exit 2 }; exit 3\n",
+        "if grep 'rm -rf' >/dev/null; then echo 'no rm here' >&2; exit 2; fi\nexit 3\n",
+    );
+    for event in [Event::BeforeTool, Event::Prompt] {
+        let home = Home::new();
+        home.registers(guards, event, &AGENTS, 30);
+        let all = || AGENTS.map(|one| home.told(one, r#"{"command":"rm -rf x"}"#));
+        let was = all();
+        home.goes_over();
+        assert_eq!(all(), was, "{event:?}");
+        for (said, aside) in was {
+            assert!(!aside.contains("ended with an error"), "{aside}");
+            assert_eq!(said.contains("no rm here"), event == Event::BeforeTool);
+        }
+    }
+}
+
+#[test]
+fn it_runs_with_what_its_kind_of_script_runs_with_at_each_call() {
+    let home = Home::new();
+    home.registers(denying(), Event::BeforeTool, &["claude-code"], 30);
+    home.goes_over();
+    let mut all = Vec::new();
+    files_in(&home.plugins(), &mut all);
+    let mut moved = 0;
+    for at in all {
+        let said = std::fs::read(&at).unwrap();
+        let Ok(mut said) = serde_json::from_slice::<serde_json::Value>(&said) else {
+            continue;
+        };
+        if said.pointer("/runner/program").is_some() {
+            said["runner"]["program"] = json!(home.data().join("gone"));
+            std::fs::write(&at, said.to_string()).unwrap();
+            moved += 1;
+        }
+    }
+    assert_eq!(moved, 1);
+    assert!(home.told("claude-code", "{}").0.contains("no rm here"));
+}
+
+#[test]
 fn one_of_a_distro_with_the_same_name_runs_where_it_did() {
     let home = Home::new();
     home.registers(denying(), Event::BeforeTool, &["claude-code"], 30);
@@ -199,7 +242,7 @@ fn what_it_leaves_running_goes_on_as_it_did() {
              Start-Process -WindowStyle Hidden powershell -ArgumentList '-NoProfile','-Command',$c\nexit 0\n"
         ),
         format!(
-            "( i=0; while [ ! -e '{when}' ] && [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done; echo x > '{to}' ) >/dev/null 2>&1 &\nexit 0\n"
+            "( i=0; while [ ! -e '{when}' ] && [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done; echo alive; echo x > '{to}' ) 2>/dev/null &\nexit 0\n"
         ),
     );
     home.registers(&waits, Event::Start, &["claude-code"], 30);

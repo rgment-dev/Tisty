@@ -1,6 +1,7 @@
 //! A hook that went over to the scripts of Agents, still called by the line its assistant has.
 
 use std::process::ExitCode;
+use std::time::Instant;
 
 use tisty_core::Paths;
 use tisty_core::api::syncing::agents::{HookYes, hook_script, hooks_went::HooksWent};
@@ -21,7 +22,12 @@ pub fn over(asked: &Asked) -> Option<(Paths, HookYes)> {
 }
 
 /// It never fails for its assistant, which would be told of an error at each call, or stop what it was doing.
-pub fn as_a_script(asked: &Asked, (paths, yes): (Paths, HookYes), sent: Vec<u8>) -> ExitCode {
+pub fn as_a_script(
+    asked: &Asked,
+    (paths, yes): (Paths, HookYes),
+    sent: Vec<u8>,
+    starts_by: Instant,
+) -> ExitCode {
     if !Settings::of(&paths).door_open() {
         return ExitCode::SUCCESS;
     }
@@ -32,7 +38,8 @@ pub fn as_a_script(asked: &Asked, (paths, yes): (Paths, HookYes), sent: Vec<u8>)
         asked.name,
         hook_script::base(&asked.agent)
     );
-    let Some(why) = run_script::for_a_hook(&paths, &key, sent) else {
+    let called = run_script::Hook { sent, starts_by };
+    let Some(why) = run_script::for_a_hook(&paths, &key, called) else {
         return ExitCode::SUCCESS;
     };
     if let Some(client) = speaker(&asked.agent, &heard, &yes) {
