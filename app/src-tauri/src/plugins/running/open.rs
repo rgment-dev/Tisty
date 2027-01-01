@@ -3,7 +3,6 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use serde::Serialize;
-use tisty_plugin::api::SERVED;
 use tisty_plugin::approved::{self, keeps_shut};
 use tisty_plugin::backing::Backs;
 use tisty_plugin::bridge::{PRIVATE, holds};
@@ -14,10 +13,10 @@ use tisty_plugin::health::Marks;
 use tisty_plugin::locale::{self, Locales};
 use tisty_plugin::manifest::{Manifest, Reach};
 use tisty_plugin::permission::{EVENTS, told_by};
-use tisty_plugin::record::{Installed, PACKAGES, RECORDS, Standing};
+use tisty_plugin::record::{Installed, PACKAGES, RECORDS};
 use tisty_plugin::theme::{Mode, Theme};
 
-use crate::plugins::kept::approved::{Approved, approved_manifest};
+use crate::plugins::kept::approved::{Approved, approved_manifest, record, records};
 use crate::plugins::running::frame::{Live, Served};
 use crate::plugins::running::launch::{Launch, Spared};
 use crate::{Session, held};
@@ -103,32 +102,10 @@ fn painted(theme: &Theme) -> Painted {
     }
 }
 
-fn record(cache: &Path, id: &str) -> Option<Installed> {
-    approved::record(cache, id).filter(|record| record.standing(SERVED) == Standing::Ready)
-}
-
 // What the person approves at this moment, for a plugin still on and that nothing keeps out.
 pub fn record_now(cache: &Path, id: &str) -> Option<Installed> {
     let marks = crate::plugins::running::health::marks(cache);
     record(cache, id).filter(|record| !keeps_shut(cache, &marks, record))
-}
-
-pub(crate) fn records(cache: &Path) -> Vec<Installed> {
-    let Ok(entries) = std::fs::read_dir(cache.join(RECORDS)) else {
-        return Vec::new();
-    };
-    let mut all: Vec<Installed> = entries
-        .flatten()
-        .filter_map(|entry| {
-            let path = entry.path();
-            if path.extension()? != "json" {
-                return None;
-            }
-            record(cache, path.file_stem()?.to_str()?)
-        })
-        .collect();
-    all.sort_by(|one, other| one.id.cmp(&other.id));
-    all
 }
 
 // Shut by a failure, by a safe start or by an answer it waits for, it is still one the person wants. Turned off, removed or

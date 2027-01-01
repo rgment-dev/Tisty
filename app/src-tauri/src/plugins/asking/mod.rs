@@ -1,4 +1,6 @@
 pub(crate) mod agents;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod aside;
 pub(crate) mod changed;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod files;
@@ -30,4 +32,6 @@ pub(crate) const HEARS_ONE_IS_GONE: &[fn(&std::path::Path, &str)] = &[
     |_, plugin| agents::resolve::disown(plugin),
     |_, plugin| agents::write::disown(plugin),
     |_, plugin| agents::hooks::disown(plugin),
+    #[cfg(tisty_flag = "plugin_api_next")]
+    |_, plugin| aside::disown(plugin),
 ];

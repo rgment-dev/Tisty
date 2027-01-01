@@ -1,6 +1,7 @@
 use tisty_markdown::diagrams::Place;
 
 use super::*;
+use crate::plugins::kept::from_window::judged;
 use crate::viewing::{Fenced, Paper};
 
 const JUDGED: [(&str, &str); 23] = [

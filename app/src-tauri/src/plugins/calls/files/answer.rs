@@ -5,7 +5,7 @@ use tauri::Manager;
 use tisty_plugin::calls::files::{FileRead, FilesRead, PlacesAsk, PlacesList};
 use tisty_plugin::calls::{Fault, Refused, json, read};
 
-use super::{adding, listing};
+use super::{adding, aside, listing};
 use crate::plugin_next::Called;
 use crate::plugin_next::mirror::here::names;
 use crate::plugins::asking;
@@ -39,6 +39,7 @@ pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
         }
         "files.list" => listing::list(asked),
         "files.read" => read_one(asked),
+        "files.setAside" | "files.putBack" | "files.listAside" => aside::answer(asked),
         "files.add" => adding::add(asked),
         _ => Err(Refused::Unknown.into()),
     }

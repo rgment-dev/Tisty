@@ -2,81 +2,53 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use jiff::Timestamp;
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 use tauri::Manager;
 use tisty_core::Paths;
 use tisty_core::api::sharing::veiled::VeilKey;
-use tisty_core::api::syncing::aside::{self, Aside, Why, runs};
-use tisty_core::api::syncing::linked::{Fault as Trouble, printed};
+use tisty_core::api::syncing::aside::{self, Why, runs};
+use tisty_core::api::syncing::linked::printed;
 use tisty_core::api::syncing::mirror::Book;
-use tisty_core::api::syncing::pieces::{Kind, Piece, Refused as Unfit};
+use tisty_core::api::syncing::pieces::Piece;
 use tisty_core::event::Whose;
-use tisty_plugin::bridge::holds;
+use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::files::{PlaceKind, PlaceState, PlaceUse};
-use tisty_plugin::calls::mirror::aside::{
-    AsideCard, AsideKind, AsidePart, FileSetAside, FilesListAside, FilesPutBack, FilesSetAside,
-    MOST_ASIDE,
-};
-use tisty_plugin::calls::things::{Outcome, Settled, Thing};
-use tisty_plugin::calls::{Cause, Fault, Listed, Refused, json as said, read};
+use tisty_plugin::calls::mirror::aside::{FileSetAside, MOST_ASIDE};
+use tisty_plugin::calls::things::{Outcome, Settled};
+use tisty_plugin::calls::{Fault, Refused, json as said};
 use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::placed::Placed;
-use tisty_plugin::record::Installed;
 use tisty_plugin::watching::FILES;
 use ulid::Ulid;
 
-use super::Asked;
-use super::live::moved;
+use super::changed::{Looked, asked_in_part};
 use crate::answers::agents_sync::too_long;
-use crate::plugin_bridge::lacks;
-use crate::plugins::asking::changed::{Looked, asked_in_part};
+use crate::plugin_next::Called;
+use crate::plugin_next::live::moved;
+use crate::plugins::Pass;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::reading::{Unasked, covered_as_read, looking, reached};
-use crate::plugins::kept::placed::standing::{Here, on_this_computer, shown as written};
-use crate::plugins::kept::synced::whose;
-use crate::{Answer, Refusal, Session, held};
+use crate::plugins::kept::placed::standing::{Here, shown as written};
+use crate::plugins::kept::set_aside::{Now, all_of, awake, copies, one_at_a_time, refused, thing};
+use crate::{Answer, Refusal, Session};
 
 pub mod own;
 
-/// How many letters one page of what is set aside says, so that the window can take it.
-const PAGE: usize = 1_000_000;
-const MOST_ON_A_PAGE: usize = 50;
 /// What stays around a change in a file too long to compare whole.
 const AROUND: usize = 40;
 
 /// What each plugin waits for the person to say yes to, in each window that asks.
 static WAITING: Mutex<Waits> = Mutex::new(BTreeMap::new());
-/// Two yeses at once would each find the file as the other had not left it yet.
-static WRITING: Mutex<()> = Mutex::new(());
 
 type Waits = BTreeMap<(String, String), Sheet>;
 
-/// Where the pieces are kept and what the mirrors wrote, let go of the session while a file is looked at.
-struct Now {
-    paths: Paths,
-}
-
-impl Now {
-    fn of(session: &Mutex<Session>) -> Self {
-        Self {
-            paths: held(session).paths.clone(),
-        }
-    }
-
-    fn book(&self) -> Result<Book, Refused> {
-        // By the machine and not by the name in the settings, which goes along when they are copied to another one.
-        let machine = tisty_core::machine::here().ok_or(Refused::Failed)?;
-        Book::open(&self.paths.mirrors(), &machine).map_err(|_| Refused::Failed)
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Spot {
+pub struct Spot {
     place: String,
     inside: String,
     root: PathBuf,
@@ -84,16 +56,16 @@ struct Spot {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Wish {
+pub enum Wish {
     Out { piece: Piece, says: String },
     Back { id: String },
 }
 
 /// One question to the person, and all that has to come out the same for their yes to count.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 struct Sheet {
     ticket: String,
-    record: Installed,
+    pass: Arc<Pass>,
     wish: Wish,
     spot: Spot,
     change: aside::Asked,
@@ -107,44 +79,6 @@ pub struct Shown {
     pub done: Option<Value>,
 }
 
-pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
-    let session = asked.app.state::<Mutex<Session>>();
-    let now = Now::of(&session);
-    match asked.door.name {
-        "files.setAside" => {
-            let args = read::<FilesSetAside>(asked.args)?;
-            let (place, inside) = place_of(&args.of)?;
-            let wish = Wish::Out {
-                piece: piece_of(&args.part),
-                says: args.says.as_str().to_owned(),
-            };
-            Ok(said(&asks(asked, &now, wish, (place, inside))?)?)
-        }
-        "files.putBack" => {
-            let args = read::<FilesPutBack>(asked.args)?;
-            let one = own(&now.paths, asked.record, args.aside.as_str())?;
-            let inside = inside_of(&one).ok_or(Refused::Missing)?;
-            let wish = Wish::Back { id: one.id.clone() };
-            let shown = asks(asked, &now, wish, (&one.place, &inside))?;
-            if shown.done.is_some() {
-                moved(asked.app, FILES, Some(&asked.record.id));
-            }
-            Ok(said(&shown)?)
-        }
-        "files.listAside" => {
-            let args = read::<FilesListAside>(asked.args)?;
-            let after = args.after.0.as_ref().map(|one| one.as_str());
-            let reads = |place: &str| {
-                let needs = |id| placed::granted(asked.record, id);
-                let whose = (asked.record.id.as_str(), &needs as placed::Needs<'_>);
-                placed::to_read(asked.app, asked.label, whose, place).is_ok()
-            };
-            Ok(said(&list(&now.paths, asked.record, after, &reads)?)?)
-        }
-        _ => Err(Refused::Unknown.into()),
-    }
-}
-
 /// What the wish comes to, with nothing written. Nothing when the file says it again, so there is nothing to give back.
 type Worked = Option<(Spot, aside::Asked)>;
 
@@ -154,13 +88,13 @@ struct On<'a> {
     unasked: Unasked<'a>,
 }
 
-fn asks(
-    asked: &Asked<'_>,
+pub fn asks(
+    asked: &Called<'_>,
     now: &Now,
     wish: Wish,
     (place, inside): (&str, &str),
 ) -> Result<Shown, Fault> {
-    let worked = work(now, asked.record, &wish, (place, inside))?;
+    let worked = work(now, asked.pass, &wish, (place, inside))?;
     let (spot, change) = match worked {
         Some(worked) => worked,
         None => {
@@ -179,12 +113,12 @@ fn asks(
     let looked = seen(&ticket, does(&wish, &change), &spot.at, &change);
     let sheet = Sheet {
         ticket: ticket.clone(),
-        record: asked.record.clone(),
+        pass: Arc::new(asked.pass.also(Method::Next(asked.door))?),
         wish,
         spot,
         change,
     };
-    let window = (asked.record.id.clone(), asked.label.to_owned());
+    let window = (asked.pass.id().to_owned(), asked.label.to_owned());
     waiting().insert(window, sheet);
     Ok(Shown {
         sheet: ticket,
@@ -195,33 +129,33 @@ fn asks(
 
 fn work(
     now: &Now,
-    record: &Installed,
+    pass: &Pass,
     wish: &Wish,
     (place, inside): (&str, &str),
 ) -> Result<Worked, Refused> {
     let private = now.paths.private();
-    let given = placed(record, &private, place)?;
+    let given = placed(pass, &private, place)?;
     let book = now.book()?;
     looking(&private, &given, |here, unasked| {
         let on = On { here, unasked };
-        worked_out((&now.paths, &book), record, &on, &given, (wish, inside))
+        worked_out((&now.paths, &book), pass, &on, &given, (wish, inside))
     })
 }
 
 /// One the person gave for good: what is given for one time is only read.
-fn placed(record: &Installed, private: &Path, place: &str) -> Result<Placed, Refused> {
-    let all = placed::read(private, &record.id)?;
+fn placed(pass: &Pass, private: &Path, place: &str) -> Result<Placed, Refused> {
+    let all = placed::read(private, pass.id())?;
     all.get(place).cloned().ok_or(Refused::Missing)
 }
 
 fn worked_out(
     (paths, book): (&Paths, &Book),
-    record: &Installed,
+    pass: &Pass,
     on: &On<'_>,
     given: &Placed,
     (wish, inside): (&Wish, &str),
 ) -> Result<Worked, Refused> {
-    let by = whose(record);
+    let by = pass.whose();
     let home = paths.asides();
     let one = match wish {
         Wish::Back { id } => Some(aside::one(&home, id, &awake).map_err(refused)?),
@@ -232,7 +166,7 @@ fn worked_out(
         (_, Some(one)) if one.whose == by && one.place == given.id => &one.piece,
         _ => return Err(Refused::Missing),
     };
-    let spot = spot(record, on, given, (piece, inside))?;
+    let spot = spot(pass, on, given, (piece, inside))?;
     let change = match (wish, &one) {
         (Wish::Back { .. }, Some(one)) => {
             // The place may lead elsewhere since: what came from one file goes back to no other.
@@ -251,7 +185,7 @@ fn worked_out(
             let key = VeilKey::here(&paths.private()).map_err(|_| Refused::Failed)?;
             let from = from(&by, &spot, piece);
             aside::asked(book, from, says, |text| {
-                covered_as_read(&key, (&record.id, &spot.place, inside), text)
+                covered_as_read(&key, (pass.id(), &spot.place, inside), text)
             })
             .map_err(refused)?
         }
@@ -272,7 +206,7 @@ fn from<'a>(whose: &'a Whose, spot: &'a Spot, piece: &'a Piece) -> aside::From<'
 
 /// Where the file is, once the plugin holds what that piece takes and the person gave the place for it.
 fn spot(
-    record: &Installed,
+    pass: &Pass,
     on: &On<'_>,
     given: &Placed,
     (piece, inside): (&Piece, &str),
@@ -290,9 +224,7 @@ fn spot(
         true => ("mirror.runnable", PlaceUse::Runnable),
         false => ("mirror.obeyed", PlaceUse::Obeyed),
     };
-    if !holds(record, permission) {
-        return Err(lacks::of(record, permission));
-    }
+    pass.needs(permission)?;
     match given.kind == PlaceKind::Folder && given.uses.contains(&takes) {
         true => Ok(Spot {
             place: given.id.clone(),
@@ -304,116 +236,12 @@ fn spot(
     }
 }
 
-/// Whether a look at the file would not start a Linux that is off.
-fn awake(at: &Path) -> bool {
-    on_this_computer(|here| matches!(here.into(at), Ok(None | Some((_, true))))).unwrap_or(false)
-}
-
-fn place_of(of: &Thing) -> Result<(&str, &str), Refused> {
-    match of {
-        Thing::Place {
-            place,
-            file: Some(file),
-            version: None,
-        } => Ok((place.as_str(), file.as_str())),
-        _ => Err(Refused::Unfit),
-    }
-}
-
-fn piece_of(part: &AsidePart) -> Piece {
-    Piece {
-        kind: match part.kind {
-            AsideKind::Line => Kind::Line,
-            AsideKind::Item => Kind::Item,
-        },
-        at: part.at.as_str().to_owned(),
-    }
-}
-
-fn inside_of(one: &Aside) -> Option<String> {
-    let within = one.at.strip_prefix(&one.root).ok()?;
-    let steps: Option<Vec<&str>> = within.iter().map(|step| step.to_str()).collect();
-    Some(steps?.join("/"))
-}
-
-fn thing(place: &str, inside: &str) -> Result<Thing, Refused> {
-    serde_json::from_value(json!({ "place": place, "file": inside })).map_err(|_| Refused::Failed)
-}
-
 fn told_back(place: &str, inside: &str) -> Result<Settled, Refused> {
     Ok(Settled {
         answer: Outcome::Done,
         things: vec![thing(place, inside)?],
         print: None,
         review: None,
-    })
-}
-
-fn own(paths: &Paths, record: &Installed, id: &str) -> Result<Aside, Refused> {
-    let one = aside::one(&paths.asides(), id, &awake).map_err(refused)?;
-    // Another plugin's is not there for this one.
-    match one.whose == whose(record) {
-        true => Ok(one),
-        false => Err(Refused::Missing),
-    }
-}
-
-/// Those a plugin set aside, the oldest first. One that this Tisty cannot read is the person's to look at, not its.
-fn all_of(home: &Path, by: &Whose) -> Result<Vec<Aside>, Refused> {
-    let all = aside::all(home, &awake).map_err(refused)?;
-    let own = all.into_iter().flatten().filter(|one| one.whose == *by);
-    Ok(own.collect())
-}
-
-fn list(
-    paths: &Paths,
-    record: &Installed,
-    after: Option<&str>,
-    reads: &dyn Fn(&str) -> bool,
-) -> Result<Listed<AsideCard>, Refused> {
-    let mut left = all_of(&paths.asides(), &whose(record))?;
-    // By the name and not by the place in the list: some may have gone back meanwhile.
-    left.retain(|one| after.is_none_or(|after| one.id.as_str() > after));
-    let key = VeilKey::here(&paths.private()).map_err(|_| Refused::Failed)?;
-    let (mut items, mut long) = (Vec::new(), 0);
-    let mut last: Option<String> = None;
-    for one in left {
-        let Some(card) = card(&key, record, &one, reads) else {
-            continue;
-        };
-        let more = card.says.as_ref().map_or(0, String::len);
-        if !items.is_empty() && (long + more > PAGE || items.len() >= MOST_ON_A_PAGE) {
-            return Ok(Listed { items, next: last });
-        }
-        long += more;
-        last = Some(one.id);
-        items.push(card);
-    }
-    Ok(Listed { items, next: None })
-}
-
-fn card(
-    key: &VeilKey,
-    record: &Installed,
-    one: &Aside,
-    reads: &dyn Fn(&str) -> bool,
-) -> Option<AsideCard> {
-    let inside = inside_of(one)?;
-    let of = thing(&one.place, &inside).ok()?;
-    let says = reads(&one.place)
-        .then(|| one.covered(|text| covered_as_read(key, (&record.id, &one.place, &inside), text)));
-    let kind = match one.piece.kind {
-        Kind::Line => "line",
-        _ => "item",
-    };
-    Some(AsideCard {
-        aside: one.id.clone(),
-        of,
-        part: serde_json::from_value(json!({ "kind": kind, "at": one.piece.at })).ok()?,
-        says: says.flatten(),
-        aside_at: one.when.to_string(),
-        // The window says it, in the person's language.
-        aside_said: String::new(),
     })
 }
 
@@ -464,17 +292,8 @@ fn around(was: &str, now: &str) -> (String, String) {
     (part(&was), part(&now))
 }
 
-fn locked<T>(one: &'static Mutex<T>) -> MutexGuard<'static, T> {
-    one.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
 fn waiting() -> MutexGuard<'static, Waits> {
-    locked(&WAITING)
-}
-
-/// The files as they were before each piece went out or back.
-fn copies(paths: &Paths) -> PathBuf {
-    paths.asides().join("before")
+    WAITING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 // Another may have been asked for there while this one was written.
@@ -488,19 +307,6 @@ fn answered(asks: &(String, String), ticket: &str) {
 /// What a plugin taken away had waiting for a yes is gone. What it took out stays: it is the person's.
 pub fn disown(plugin: &str) {
     waiting().retain(|(id, _), _| id != plugin);
-}
-
-fn refused(why: Why) -> Refused {
-    match why {
-        Why::Refused(Unfit::Gone) | Why::Fault(Trouble::Changed) => Refused::Changed,
-        Why::Refused(_) | Why::Kept => Refused::Unfit,
-        Why::NotText => Refused::For(Cause::NotText),
-        Why::Away => Refused::Behind,
-        Why::NoPlace | Why::Missing => Refused::Missing,
-        Why::Fault(Trouble::Linked) => Refused::For(Cause::Link),
-        Why::Fault(Trouble::TooBig) => Refused::Unfit,
-        Why::Already | Why::Unread | Why::Fault(_) => Refused::Failed,
-    }
 }
 
 /// The person's yes: to the change that sheet showed them, and to no other.
@@ -519,14 +325,14 @@ pub fn plugin_aside_yes(
         .filter(|one| one.ticket == sheet)
         .cloned()
         .ok_or_else(stopped)?;
-    let still = || approved.record(&id).as_ref() == Some(&asked.record);
-    if !still() {
-        return Err(stopped());
-    }
-    let now = Now::of(&app.state::<Mutex<Session>>());
+    let session = app.state::<Mutex<Session>>();
+    let pass = asked.pass.anew(&approved, &session);
+    let pass = pass.map_err(|_| stopped())?;
+    let still = || asked.pass.stands(&approved) && pass.stands(&approved);
+    let now = Now::of(&session);
     let _asked = crate::UNFINISHED.after();
     let spot = (asked.spot.place.as_str(), asked.spot.inside.as_str());
-    let work = || work(&now, &asked.record, &asked.wish, spot);
+    let work = || work(&now, &pass, &asked.wish, spot);
     let told = agreed(&now.paths, &asked, &work, &still)?;
     answered(&asks, &sheet);
     moved(&app, FILES, Some(&id));
@@ -539,7 +345,7 @@ fn agreed(
     work: &dyn Fn() -> Result<Worked, Refused>,
     still: &dyn Fn() -> bool,
 ) -> Answer<Value> {
-    let _one = locked(&WRITING);
+    let _one = one_at_a_time();
     let changed = || Refusal::of("pieceChanged");
     let change = match work().map_err(|why| not_done(&why))? {
         Some((spot, change)) if spot == asked.spot && change == asked.change => change,
@@ -554,7 +360,7 @@ fn agreed(
     let not_written = |why| not_done(&refused(why));
     let told = match &asked.wish {
         Wish::Out { piece, .. } => {
-            let by = whose(&asked.record);
+            let by = asked.pass.whose();
             let from = from(&by, spot, piece);
             let one = aside::set_aside(&home, &copies, from, change, Timestamp::now())
                 .map_err(not_written)?;
@@ -584,4 +390,4 @@ fn not_done(why: &Refused) -> Refusal {
 
 #[cfg(test)]
 #[path = "aside_test.rs"]
-mod tests;
+pub mod tests;
