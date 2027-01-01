@@ -1,7 +1,7 @@
 import { type ReactElement, useRef, useState } from "react";
 import { pluginAsides } from "../api/pluginAside";
 import { pluginData, pluginStaying } from "../api/pluginKeeping";
-import { pluginScriptsGoing } from "../api/pluginScripts";
+import { pluginScriptsRunning } from "../api/pluginScripts";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { weigh } from "../format";
 import { fill, perCount, t } from "../locales";
@@ -48,7 +48,7 @@ const toldOf = async (id: string): Promise<{ read: boolean; told: Told }> => {
     pluginData(id),
     pluginStaying(id),
     pluginAsides(id),
-    pluginScriptsGoing(id),
+    pluginScriptsRunning(id, "all"),
   ]);
   const kept = data.status === "fulfilled" ? data.value : null;
   const stays = staying.status === "fulfilled" ? staying.value : null;

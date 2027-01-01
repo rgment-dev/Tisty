@@ -150,12 +150,13 @@ it("tells what stays once it is gone, with nothing to tick", async () => {
   await waitFor(() => expect(said).toEqual([{ everywhere: false }]));
 });
 
-it("says how many scripts that other programs run stop with it, and not those already stopped", async () => {
+it("says how many scripts that other programs run stop with it, and not those that do not run now", async () => {
   ipc.data = holding(0, 0);
   const one = { name: "a.sh", at: null, distro: null, taken: false, allowed: true };
   ipc.scripts = [
     { ...one, state: "ready" },
-    { ...one, name: "b.sh", state: "no-program" },
+    { ...one, name: "b.sh", state: "ready", distro: "Ubuntu" },
+    { ...one, name: "e.sh", state: "changed" },
     { ...one, name: "c.sh", state: "paused" },
     { ...one, name: "d.sh", state: "ready", allowed: false },
   ];

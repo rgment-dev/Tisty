@@ -688,6 +688,19 @@ describe("a plugin's own window", () => {
     expect(called("plugin_grant")[0].args).toMatchObject({ on: false });
   });
 
+  it("names only those of a distro before it takes back the one they need there", async () => {
+    const script = { name: "a.sh", state: "ready", at: null, distro: null, taken: false };
+    ipc.scripts = [
+      { ...script, allowed: true },
+      { ...script, name: "b.sh", distro: "Ubuntu", allowed: true },
+    ];
+    await mount(row({ granted: [asking("platform.wsl", { class: "critical" })] }));
+    await userEvent.click(plugin("acme.tidy").getByRole("switch"));
+
+    await waitFor(() => expect(called("plugin_grant")).toHaveLength(1));
+    expect(sure).toEqual([perCount("pluginScriptsStopSure", 1, { name: "Tidy Helper" })]);
+  });
+
   it("takes that permission back when its scripts cannot be counted", async () => {
     ipc.refuse = "plugin_scripts";
     await mount(row({ granted: [asking("processes.keep", { class: "critical" })] }));
