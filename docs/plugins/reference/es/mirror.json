@@ -11,6 +11,8 @@
         "Con `part`, solo cambia ese fragmento del archivo: lo que ya estaba y no es del espejo nunca se sobrescribe y, cuando el fragmento se va, el resto se queda.",
         "Un documento que queda sin texto no vacía ningún archivo, y un archivo que queda sin texto no vacía ningún documento. Cuando un campo o el título cambian la ruta, se escribe el archivo nuevo y se quita el anterior, del que se guarda una copia.",
         "En un espejo con `shaped`, un archivo que ejecuta otro programa no se escribe desde Tisty: queda en `cannot`, y lo que cambia en el archivo sigue entrando.",
+        "Un documento con contraseñas o claves que Tisty reconoce no se escribe en su archivo hasta que la persona responda si sale tal cual o se deja fuera.",
+        "Hacia dentro llegan tapadas y, desde entonces, ese archivo solo entra: no se escribe nada encima mientras las tenga. Con `secrets.pass`, primero se le pregunta a la persona si llegan tapadas, se dejan fuera o llegan tal cual. Un archivo que no puede llegar tapado espera a la persona.",
         "Requiere un clic o una tecla justo antes de la llamada, salvo con `try`."
       ],
       "params": {
@@ -118,6 +120,7 @@
         "Solo para un espejo con `shaped`, con un formato que Tisty no conoce. No guardes nada entre un fragmento y otro: Tisty corta, une y guarda.",
         "Hacia Markdown, los elementos con la misma `key` se juntan. Hacia el archivo, responde exactamente un elemento, con `key: null` y `fields` vacío.",
         "Un fragmento que no tiene nada que traer responde `items` vacío. Si ningún fragmento de un archivo trae algo, o la respuesta falta o no es válida, el archivo queda en espera y los demás siguen.",
+        "Hacia Markdown, las contraseñas y claves que Tisty reconoce llegan al plugin tapadas, salvo que la persona deje que lleguen tal cual, lo que requiere `secrets.pass`. Si el archivo se deja fuera, queda en `cannot`.",
         "Con `secrets.pass`, se le puede preguntar a la persona si un documento con contraseñas o claves llega al plugin tal cual, para que haga su archivo con él, o se deja fuera. Sin él, ese documento queda en `cannot`."
       ],
       "params": {
