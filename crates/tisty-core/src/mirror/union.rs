@@ -872,7 +872,11 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                         .map_or_else(Finish::default, |one| one.finish(body)),
                     plain,
                     others: match &one.by {
-                        By::Doc(kept) => others(here.state, &union.of, kept, body, &sign, grant),
+                        By::Doc(kept) => {
+                            others(here.state, kept, body, &sign, grant)
+                                || (book.came_over(&mirror)
+                                    && unknowing(here.state, &union.of, kept, body))
+                        }
                         By::Plugin { hand, .. } => !grant.hands.contains(hand),
                     },
                     paused: book.paused(&mirror, &doc, place),
@@ -1062,23 +1066,16 @@ fn words_here(kept: &Kept, here: &DeviceId) -> bool {
 
 /// Whether something in it, or its being there, is not the person's nor let out by them. What an earlier Tisty took as
 /// approved still is.
-fn others(
-    state: &State,
-    of: &Selection,
-    kept: &Kept,
-    body: &str,
-    sign: &Hand,
-    grant: &Grant,
-) -> bool {
+fn others(state: &State, kept: &Kept, body: &str, sign: &Hand, grant: &Grant) -> bool {
     let told = kept.print.as_deref() == Some(crate::docs::print_of_text(body).as_str());
     let let_out = |one: &Hand| *one == Hand::Earlier || one == sign || grant.hands.contains(one);
     let lets = |plugin: &str| grant.hands.contains(&Hand::Plugin(plugin.to_owned()));
     let placed = crate::agents::placed_by_person_or(state, kept, &lets);
-    !told || !placed || !kept.hands.iter().all(let_out) || unknowing(state, of, kept, body)
+    !told || !placed || !kept.hands.iter().all(let_out)
 }
 
 /// An earlier Tisty that does not know what is for one computer may have written such words anew before it took them
-/// as approved.
+/// as approved. Asked only of a yes that came over from there: one given since is for the words as they are.
 fn unknowing(state: &State, of: &Selection, kept: &Kept, body: &str) -> bool {
     kept.hands.contains(&Hand::Earlier)
         && !kept.agreed_knowing

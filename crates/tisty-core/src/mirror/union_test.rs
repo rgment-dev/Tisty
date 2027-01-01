@@ -1339,8 +1339,8 @@ fn read_back_as_earlier(world: &World) -> State {
 }
 
 #[test]
-fn words_for_one_computer_wait_when_who_let_them_out_did_not_know_of_computers() {
-    for knows in [false, true] {
+fn words_approved_unaware_of_computers_wait_only_under_a_yes_that_came_over() {
+    for (knows, came_over) in [(false, true), (true, true), (false, false)] {
         let mut world = World::new();
         let folder = ulid::Ulid::generate();
         let d = FolderAdd {
@@ -1366,6 +1366,9 @@ fn words_for_one_computer_wait_when_who_let_them_out_did_not_know_of_computers()
         let says = Pattern::read("on-{computer}").unwrap();
         union.of.marked = Some(ComputerMark::new("Lives".into(), says).unwrap());
         world.with(&union);
+        if came_over {
+            world.book.never_began(&named(&whose(), "m"), None);
+        }
 
         let state = read_back_as_earlier(&world);
         assert!(state.docs[&here].hands.contains(&Hand::Earlier));
@@ -1374,7 +1377,7 @@ fn words_for_one_computer_wait_when_who_let_them_out_did_not_know_of_computers()
             let one = laid.due.iter().find(|one| one.id == id);
             one.map(|one| one.others)
         };
-        assert_eq!(others(here), Some(!knows));
+        assert_eq!(others(here), Some(came_over && !knows));
         assert_eq!(others(bare), Some(false));
         assert_eq!(others(common), None, "its folder is for every computer");
     }
