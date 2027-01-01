@@ -114,7 +114,10 @@ impl Room<'_> {
             draft: None,
             taken_out: Vec::new(),
         };
-        let kept = self.drafts.all(PLUGIN, &window.name).unwrap();
+        let kept = self.drafts.all(PLUGIN).unwrap();
+        for one in &kept {
+            self.drafts.given(PLUGIN, &window.name, one);
+        }
         if !kept.is_empty() && self.dice.roll(2) == 0 {
             let one = &kept[self.dice.roll(kept.len())];
             window.text = flat(&one.text);
@@ -280,7 +283,7 @@ impl Room<'_> {
 
     fn all_there(&self) -> bool {
         let mut all = words(&self.place);
-        let kept = HeldDrafts::of(self.at.to_owned()).all(PLUGIN, "looking");
+        let kept = HeldDrafts::of(self.at.to_owned()).all(PLUGIN);
         let kept = kept.unwrap();
         let whole = kept.iter().all(|one| stays(&one.text));
         if !whole || !stays(&self.place) || self.place != self.ended(&self.place) {
@@ -324,14 +327,16 @@ fn played(seed: u64, to: To, steps: usize) -> Result<(), String> {
 }
 
 fn no_word_is_lost(to: &To) {
-    let many = std::env::var("TISTY_TEST_WINDOWS").map_or(60, |many| many.parse().unwrap());
-    let mut lost: Vec<String> = std::thread::scope(|scope| {
+    let asked = |name: &str, or: u64| std::env::var(name).map_or(or, |said| said.parse().unwrap());
+    let from = asked("TISTY_TEST_WINDOWS_FROM", 1);
+    let many = asked("TISTY_TEST_WINDOWS", 300);
+    let mut lost: Vec<(u64, String)> = std::thread::scope(|scope| {
         let hands: Vec<_> = (0..8)
             .map(|hand| {
                 let to = to.clone();
-                let mine = (1..=many).filter(move |seed| seed % 8 == hand);
+                let mine = (from..from + many).filter(move |seed| seed % 8 == hand);
                 scope.spawn(move || {
-                    mine.filter_map(|seed| played(seed, to.clone(), 60).err())
+                    mine.filter_map(|seed| Some((seed, played(seed, to.clone(), 60).err()?)))
                         .collect::<Vec<_>>()
                 })
             })
@@ -341,12 +346,12 @@ fn no_word_is_lost(to: &To) {
             .flat_map(|hand| hand.join().unwrap())
             .collect()
     });
-    lost.sort_by_key(String::len);
+    lost.sort_by_key(|(_, story)| story.len());
     assert!(
         lost.is_empty(),
-        "{} of {many} lost words; the shortest: {}",
-        lost.len(),
-        lost[0]
+        "{:?} of {many} lost words; the shortest: {}",
+        lost.iter().map(|(seed, _)| seed).collect::<Vec<_>>(),
+        lost[0].1
     );
 }
 
@@ -362,4 +367,9 @@ fn windows_crossing_over_a_block_lose_no_word() {
         language: "board".into(),
         nth: 0,
     });
+}
+
+#[test]
+fn a_window_given_a_draft_and_then_its_document_loses_no_word() {
+    played(1602, To::Doc { doc: "d1".into() }, 60).unwrap();
 }

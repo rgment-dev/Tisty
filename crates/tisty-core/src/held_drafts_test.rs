@@ -73,9 +73,18 @@ fn again(room: &Path) -> HeldDrafts {
     HeldDrafts::of(room.to_owned())
 }
 
+/// What a page that asks for the drafts is given.
+fn listed(drafts: &HeldDrafts, page: &str) -> Vec<Draft> {
+    let all = drafts.all(PLUGIN).unwrap();
+    for one in &all {
+        drafts.given(PLUGIN, page, one);
+    }
+    all
+}
+
 fn texts(room: &Path) -> Vec<String> {
     let mut all: Vec<_> = again(room)
-        .all(PLUGIN, "later")
+        .all(PLUGIN)
         .unwrap()
         .into_iter()
         .map(|one| one.text)
@@ -121,16 +130,13 @@ fn a_plugin_sees_only_its_own() {
     let held = drafts
         .hold(PLUGIN, "page", says(None, &new(), "mine", None), at(1))
         .unwrap();
-    assert!(drafts.all("app.example.other", "page").unwrap().is_empty());
+    assert!(drafts.all("app.example.other").unwrap().is_empty());
     assert!(matches!(
         drafts.one("app.example.other", &held.draft.id),
         Err(Refused::Missing)
     ));
     for name in ["", ".", "..", ".left", "a/b", "../app.example.notes"] {
-        assert!(
-            matches!(drafts.all(name, "page"), Err(Refused::Invalid)),
-            "{name}"
-        );
+        assert!(matches!(drafts.all(name), Err(Refused::Invalid)), "{name}");
     }
     assert!(matches!(drafts.one(PLUGIN, "../x"), Err(Refused::Invalid)));
 }
@@ -314,7 +320,7 @@ fn what_is_said_to_be_kept_can_be_read_again() {
     };
     let held = again(room.path()).hold(PLUGIN, "page", says(None, &to, "x", None), at(1));
     let kept = held.is_ok_and(|one| one.kept);
-    let read = again(room.path()).all(PLUGIN, "later").unwrap().len();
+    let read = again(room.path()).all(PLUGIN).unwrap().len();
     assert_eq!(read, usize::from(kept));
 }
 
@@ -359,7 +365,7 @@ fn a_page_that_names_a_draft_it_was_given_goes_on_from_its_words() {
         )
         .unwrap();
     let drafts = again(room.path());
-    let left = drafts.all(PLUGIN, "after").unwrap().remove(0);
+    let left = listed(&drafts, "after").remove(0);
     let held = drafts
         .hold(
             PLUGIN,
@@ -725,7 +731,7 @@ fn a_removed_plugin_leaves_the_words_to_the_person() {
     std::fs::write(room.path().join(PLUGIN).join("x.1.0.tmp"), "half").unwrap();
     assert_eq!(drafts.left_behind(PLUGIN).unwrap(), 1);
     assert!(!room.path().join(PLUGIN).exists());
-    assert!(again(room.path()).all(PLUGIN, "page").unwrap().is_empty());
+    assert!(again(room.path()).all(PLUGIN).unwrap().is_empty());
     let left = again(room.path()).left().unwrap();
     assert_eq!(left, [held.draft]);
     drafts.left_let_go(&left[0].id).unwrap();
@@ -961,7 +967,7 @@ fn a_document_deleted_for_good_takes_its_words_and_those_a_removed_plugin_left()
     assert_eq!(apart.len(), 2);
     assert!(apart.contains(&other) && apart.contains(&new()));
     assert_eq!(std::fs::read(&garbled).unwrap(), b"nobody reads this");
-    let left = again(room.path()).all(PLUGIN, "later").unwrap();
+    let left = again(room.path()).all(PLUGIN).unwrap();
     assert_eq!(left.len(), 1);
     assert!(left[0].to.is_new());
 }
@@ -1071,7 +1077,7 @@ fn a_page_that_only_listed_the_drafts_does_not_write_over_them() {
     };
     hold("gone", "one, kept\n\ntwo\n\nthree\n");
     drafts.closed(|who| who == "gone");
-    drafts.all(PLUGIN, "page").unwrap();
+    listed(&drafts, "page");
     let both = hold("page", "one\n\ntwo\n\nthree, new\n");
     assert_eq!(both.text, "one, kept\n\ntwo\n\nthree, new\n");
 }
@@ -1237,6 +1243,36 @@ fn what_somebody_else_wrote_stays_in_a_draft_set_apart_after_that_save() {
     assert_eq!(landing(&apart, Some(&mine)), Landing::Takes(all));
 }
 
+#[test]
+fn a_page_given_a_draft_and_then_its_place_takes_out_nothing_of_the_draft() {
+    for given_first in [true, false] {
+        let room = tempfile::tempdir().unwrap();
+        let drafts = again(room.path());
+        let (to, was) = (doc(), base(BASE));
+        let hold = |page: &str, text: &str, over: &Base| {
+            let said = says(None, &to, text, Some(over));
+            drafts.hold(PLUGIN, page, said, at(1)).unwrap().draft
+        };
+        let saved = base(&BASE.replace("one", "one, saved"));
+        let out = hold("page", &saved.text, &was);
+        let more = saved.text.replace("two", "two, more");
+        hold("page", &more, &was);
+        if given_first {
+            listed(&drafts, "reader");
+        }
+        drafts
+            .sending(PLUGIN, &out.id, sent(&saved.text, doc()))
+            .unwrap();
+        if !given_first {
+            listed(&drafts, "reader");
+        }
+        drafts.landed(PLUGIN, &out.id, None).unwrap();
+
+        let held = hold("reader", &saved.text.replace("three", "three, new"), &saved);
+        assert_eq!(held.text, more.replace("three", "three, new"));
+    }
+}
+
 fn held_over(drafts: &HeldDrafts, text: &str) -> String {
     let (to, was) = (doc(), base(BASE));
     let said = says(None, &to, text, Some(&was));
@@ -1319,7 +1355,7 @@ fn words_for_a_document_that_took_none_yet_stay_once_it_is_deleted() {
 
     again(room.path()).purged("d1").unwrap();
 
-    let left = again(room.path()).all(PLUGIN, "later").unwrap();
+    let left = again(room.path()).all(PLUGIN).unwrap();
     let left: Vec<To> = left.into_iter().map(|one| one.to).collect();
     assert_eq!(left.len(), 2);
     assert!(left.contains(&to) && left.contains(&new()));

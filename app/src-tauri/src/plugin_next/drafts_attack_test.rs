@@ -240,7 +240,7 @@ fn what_is_typed_once_the_document_is_locked_archived_or_in_the_trash_is_held() 
             "to": of(&doc), "text": more, "print": docs::print_of_text(BODY), "draft": draft,
         });
         let answer = room.call(&who, PAGE, "drafts.hold", args);
-        let kept = room.drafts.all(&key_of(&who), "looks").unwrap();
+        let kept = room.drafts.all(&key_of(&who)).unwrap();
         if !kept.iter().any(|one| one.text == more) {
             lost.push(format!("{how}: {:?}", answer.err()));
         }
@@ -409,7 +409,7 @@ fn a_block_taken_out_does_not_pass_for_the_next_one_that_says_the_same_words() {
     room.else_writes(&doc, &less);
     room.closes(&who, "page");
     assert_eq!(room.body(&doc), less);
-    let kept = room.drafts.all(&key_of(&who), "looks").unwrap();
+    let kept = room.drafts.all(&key_of(&who)).unwrap();
     assert_eq!(
         kept.len(),
         1,
@@ -537,7 +537,7 @@ fn a_block_written_before_a_cut_leaves_no_draft_behind() {
         room.again();
         room.begins(&who);
         assert_eq!(room.body(&doc), after);
-        let kept = room.drafts.all(&key_of(&who), "looks").unwrap();
+        let kept = room.drafts.all(&key_of(&who)).unwrap();
         assert!(kept.is_empty(), "{text:?} still waits: {:?}", kept[0].text);
     }
 }
@@ -669,7 +669,7 @@ fn crossed(seed: u64, steps: usize) -> Result<(), String> {
         let body = room.body(&doc);
         let mut there = words(&body);
         for who in &all {
-            for one in room.drafts.all(&key_of(who), "looks").unwrap() {
+            for one in room.drafts.all(&key_of(who)).unwrap() {
                 there.extend(words(&one.text));
             }
         }
@@ -892,7 +892,7 @@ fn a_draft_the_plugin_wrote_in_is_never_signed_by_the_person() {
         };
         let left = room.drafts.closed(|_| true);
         assert!(!left.is_empty());
-        for one in room.drafts.all(&key_of(&who), "looks").unwrap() {
+        for one in room.drafts.all(&key_of(&who)).unwrap() {
             let hand = one.by.hand.is_some();
             assert!(
                 !(hand && one.text.contains("plugin")),

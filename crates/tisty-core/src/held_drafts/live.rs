@@ -81,12 +81,18 @@ impl Known {
 struct Page {
     print: Option<String>,
     said: Option<Known>,
+    /// The last texts of the draft it was given to read.
     told: VecDeque<Known>,
     /// The last texts it said itself.
     before: VecDeque<String>,
     closed: WhenClosed,
-    /// How the place read once words of this draft landed there, until the page is given what it says.
+    /// How the place read once words of this draft landed there, until the page is given what it says. Only of a page
+    /// with words in it, or that saved it: for any other, that print is of the place it reads.
     landed: Option<String>,
+    /// What it had been given of the draft it saved with no words of its own, which is under that print.
+    saved_as: Option<Known>,
+    /// The print of the place the last time it was given all that it says.
+    read: Option<String>,
     /// The print this page was told when it saved them, which it may ask for again.
     saved: Option<String>,
 }
@@ -105,8 +111,15 @@ impl Page {
             Some(print) if !self.goes_with(print) => {
                 self.told.iter().rev().find(|one| one.print == print)
             }
-            _ => self.said.as_ref().or_else(|| self.told.back()),
+            Some(_) => self.said.as_ref().or(self.saved_as.as_ref()),
+            None => self.said.as_ref().or_else(|| self.told.back()),
         }
+    }
+
+    /// It hears that its place reads by that print with the words it has.
+    fn hears(&mut self, print: &str) {
+        self.landed = Some(print.to_owned());
+        self.saved_as = self.told.back().filter(|_| self.said.is_none()).cloned();
     }
 
     fn told(&mut self, one: Known) {
@@ -118,7 +131,8 @@ impl Page {
     }
 
     fn every(&mut self) -> impl Iterator<Item = &mut Known> {
-        self.said.iter_mut().chain(self.told.iter_mut())
+        let had = self.said.iter_mut().chain(self.saved_as.iter_mut());
+        had.chain(self.told.iter_mut())
     }
 }
 
@@ -268,8 +282,10 @@ impl Live {
     pub fn landed(&mut self, home: &Path, id: &str, print: &str) {
         let at = named(home, id);
         for page in self.pages.values_mut().filter_map(|page| page.get_mut(&at)) {
-            page.landed = Some(print.to_owned());
-            page.saved = page.landed.clone();
+            page.saved = Some(print.to_owned());
+            if page.said.is_some() {
+                page.hears(print);
+            }
             for one in page.every() {
                 if let Some(out) = one.out.take() {
                     one.base = Some(Base::of(&out));
@@ -296,12 +312,16 @@ impl Live {
     pub fn saved_by(&mut self, home: &Path, id: &str, writer: &str, print: &str) {
         let page = self.pages.entry(writer.to_owned()).or_default();
         let page = page.entry(named(home, id)).or_default();
-        page.landed = Some(print.to_owned());
+        page.hears(print);
         page.saved = page.landed.clone();
     }
 
-    pub fn told_by(&self, home: &Path, id: &str, writer: &str) -> Option<String> {
-        let page = self.page(home, id, writer)?;
+    pub fn told_by(&mut self, home: &Path, id: &str, writer: &str) -> Option<String> {
+        let page = self.pages.get_mut(writer)?.get_mut(&named(home, id))?;
+        let unread = page.said.is_none() && page.read != page.saved;
+        if let Some(print) = page.saved.clone().filter(|_| unread) {
+            page.hears(&print);
+        }
         // With nothing left to hold it never went out: its place stays under the print the page gave.
         page.saved.clone().or_else(|| page.print.clone())
     }
@@ -381,11 +401,15 @@ impl Live {
         }
     }
 
-    /// Only for a draft at rest: a page that typed on through its save has its own words under that print, not the place's.
+    /// Not for words still held: a page that typed on through its save has its own under that print, not the place's.
     pub fn read_again(&mut self, home: &Path, writer: &str, print: &str) {
         let pages = self.pages.get_mut(writer).into_iter().flatten();
         let rests = &self.rests;
-        for (_, page) in pages.filter(|(at, _)| at.starts_with(home) && rests.contains_key(*at)) {
+        for (at, page) in pages.filter(|(at, _)| at.starts_with(home)) {
+            page.read = Some(print.to_owned());
+            if page.said.is_some() && !rests.contains_key(at) {
+                continue;
+            }
             if page.landed.as_deref() == Some(print) {
                 page.landed = None;
                 page.print.take_if(|had| had == print);

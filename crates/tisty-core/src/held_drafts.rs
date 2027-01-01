@@ -528,15 +528,17 @@ impl HeldDrafts {
         Ok(all)
     }
 
-    /// All a plugin holds, the last written first; `writer` may take any of them from here on.
-    pub fn all(&self, plugin: &str, writer: &str) -> Answer<Vec<Draft>> {
+    /// All a plugin holds, the last written first.
+    pub fn all(&self, plugin: &str) -> Answer<Vec<Draft>> {
         let home = self.home(plugin)?;
-        let live = &mut *self.turn();
-        let all = live.every(&home)?;
-        for one in &all {
-            live.told(&home, writer, one);
+        Ok(self.turn().every(&home)?)
+    }
+
+    /// That page was given the words of a draft as they are there, and may go on with them.
+    pub fn given(&self, plugin: &str, writer: &str, draft: &Draft) {
+        if let Ok(home) = self.home(plugin) {
+            self.turn().told(&home, writer, draft);
         }
-        Ok(all)
     }
 
     pub fn one(&self, plugin: &str, id: &str) -> Answer<Draft> {

@@ -130,7 +130,7 @@ pub fn held_by(paths: &tisty_core::Paths, id: &str) -> Result<Vec<String>, held_
     let drafts = HeldDrafts::at(paths);
     let mut all = Vec::new();
     for key in [id.to_owned(), loose(id)] {
-        all.extend(drafts.all(&key, "")?.into_iter().map(|one| one.id));
+        all.extend(drafts.all(&key)?.into_iter().map(|one| one.id));
     }
     Ok(all)
 }
@@ -708,7 +708,7 @@ impl Desk<'_> {
             }) => Some((doc.into_string(), entry.map(|one| one.into_string()))),
             Some(_) => return Err(Fault::invalid("of")),
         };
-        let mut all = self.drafts.all(&self.key, self.writer).map_err(refused)?;
+        let mut all = self.drafts.all(&self.key).map_err(refused)?;
         all.reverse();
         let wanted = |to: &To| match (&of, to) {
             (None, _) => true,
@@ -721,6 +721,7 @@ impl Desk<'_> {
         let mut items = Vec::new();
         for draft in all.into_iter().filter(|one| wanted(&one.to)) {
             if let Ok(now) = self.now_of(&draft) {
+                self.drafts.given(&self.key, self.writer, &draft);
                 items.push(self.card(draft, now.as_deref())?);
             }
         }
@@ -1117,7 +1118,7 @@ impl Desk<'_> {
             at.as_ref().is_some_and(|one| one.sure)
                 && is_of(open, &draft.to, body.as_deref(), at.as_ref())
         };
-        let all = self.drafts.all(&self.key, self.writer).unwrap_or_default();
+        let all = self.drafts.all(&self.key).unwrap_or_default();
         let all = all.into_iter().filter(here);
         all.map(|one| one.id).collect()
     }
