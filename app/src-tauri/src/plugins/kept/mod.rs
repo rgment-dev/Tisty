@@ -41,6 +41,7 @@ pub(crate) mod secrets;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod set_aside;
 pub(crate) mod settings;
+pub(crate) mod sight;
 pub(crate) mod sites;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod stored;

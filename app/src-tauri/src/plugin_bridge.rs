@@ -18,12 +18,12 @@ use crate::plugin_docs::HandAt;
 use crate::plugins::Pass;
 use crate::plugins::asking::letting;
 use crate::plugins::door::pass;
-use crate::plugins::door::sight::Sight;
 use crate::plugins::door::standing;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::hands::hand_named;
 use crate::plugins::kept::os_folders::Doors;
+use crate::plugins::kept::sight::Sight;
 use crate::plugins::kept::why;
 use crate::plugins::running::capture::Captures;
 use crate::{Session, held};
@@ -53,17 +53,12 @@ pub mod folders;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_hidden.rs"]
 pub mod hidden;
-#[path = "plugin_bridge_links.rs"]
-mod links;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_listing.rs"]
 mod listing;
 // What a plugin sends off this computer, kept here so only the bridge can call it.
 #[path = "plugin_bridge_marks.rs"]
 mod marks;
-#[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_bridge_network.rs"]
-mod network;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_promised.rs"]
 pub mod promised;
@@ -76,7 +71,9 @@ use words::Words;
 pub use words::{class_kept, own_kinds};
 
 use crate::plugins::asking::run_once;
-use crate::plugins::calls::{linked, notices};
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::calls::links::network;
+use crate::plugins::calls::{linked, links::drawn as links, notices};
 pub(crate) use crate::plugins::door::lacks;
 pub use crate::plugins::door::standing::{folders_kept, folders_of, knocked};
 use crate::plugins::kept::bases::with_bases_here;

@@ -15,12 +15,13 @@ use tisty_plugin::calls::things::Filter;
 use tisty_plugin::calls::{Fault, Id, Text};
 use tisty_plugin::record::Installed;
 
-use super::links::Drawn;
-use super::{Refused, cards};
+use super::drawn::Drawn;
+use crate::plugin_bridge::{Refused, cards};
 use crate::plugin_next::selected::selection;
 use crate::plugin_next::selected_tasks::Wanted;
-use crate::plugins::door::sight::{Sight, sight};
+use crate::plugins::door::sight::sight;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::sight::Sight;
 use crate::{Session, held};
 
 pub fn answers(method: Method, args: &Value) -> bool {
@@ -171,5 +172,5 @@ pub fn grouped(network: Network, mut groups: HashMap<String, LinkGroup>) -> Netw
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_network_test.rs"]
+#[path = "network_test.rs"]
 mod tests;

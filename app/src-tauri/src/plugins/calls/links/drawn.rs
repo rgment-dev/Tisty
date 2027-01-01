@@ -17,8 +17,9 @@ use tisty_plugin::calls::links::{LinksGetCard, LinksGetNetwork};
 use tisty_plugin::calls::{Fault, Refused, Text, json, read};
 use tisty_plugin::record::Installed;
 
-use super::cards::priority;
-use crate::plugins::door::sight::{Sight, sight, sight_of};
+use crate::plugin_bridge::cards::priority;
+use crate::plugins::door::sight::{sight, sight_of};
+use crate::plugins::kept::sight::Sight;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::links::{Relation, RelationName, RelationWay};
 
@@ -364,5 +365,5 @@ fn of_a_task(card: LinkCard, facts: TaskFacts) -> LinkCard {
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_links_test.rs"]
+#[path = "drawn_test.rs"]
 mod tests;

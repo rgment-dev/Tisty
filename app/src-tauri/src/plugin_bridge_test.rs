@@ -17,8 +17,9 @@ use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use crate::plugins::door::reach::{doc_judged, kept_from_plugins, page_reached, put_away};
-use crate::plugins::door::sight::{Sight, sight, sight_telling};
+use crate::plugins::door::sight::{sight, sight_telling};
 use crate::plugins::kept::found::{MOST_ITEMS, folders_up};
+use crate::plugins::kept::sight::Sight;
 
 fn apply(state: &mut State, op: Op) {
     state.apply(&Event::new(

@@ -6,6 +6,7 @@ pub(crate) mod device;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod files;
 pub(crate) mod linked;
+pub(crate) mod links;
 pub(crate) mod network;
 pub(crate) mod notices;
 #[cfg(tisty_flag = "plugin_api_next")]
