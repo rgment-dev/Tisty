@@ -10,17 +10,15 @@ use tisty_core::api::syncing::linked as files;
 use tisty_core::event::Whence;
 use tisty_core::model::FolderId;
 use tisty_core::{Op, State};
-use tisty_plugin::bridge::{Kind as DocKind, Method, Target, reaches};
+use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::agents::{
     AgentsAddLead, AgentsCopyRule, AgentsCreateRule, AgentsCreateSkill, AgentsMoveSkill,
     AgentsResolveShort, AgentsSetHere, LONGEST_ABOUT, ShortAnswer,
 };
 use tisty_plugin::calls::{Cause, Fault, Text, json as said, read};
-use tisty_plugin::manifest::Root;
-use tisty_plugin::record::Installed;
 
 use super::header::{self, Header};
-use super::level;
+use super::wording::level;
 use crate::answers::agent_docs::{global_folder, rule_for_all, rule_made};
 use crate::answers::agent_rule_copy::{self, copying};
 use crate::answers::agent_skills::{self, Moving};
@@ -31,9 +29,10 @@ use crate::answers::agents_homes::Rooms;
 use crate::answers::agents_readers::Written as Laid;
 use crate::answers::agents_sync::{self, bodies, gated, rewritten_by};
 use crate::answers::papers::writable;
-use crate::plugin_bridge::{Refused, admitted};
+use crate::plugin_bridge::Refused;
+use crate::plugins::Pass;
+use crate::plugins::asking::LetIn;
 use crate::plugins::asking::changed::{Looked, asked_in_part, asked_whole};
-use crate::plugins::door::reach::doc_reached;
 use crate::plugins::kept::found::folders_up;
 use crate::plugins::kept::why::because;
 use crate::wiring::agents::{self as places, Homes, Stance};
@@ -41,21 +40,16 @@ use crate::wiring::skill_readers;
 use crate::{Refusal, Session, held};
 
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_agents_founded.rs"]
 mod founded;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_agents_mirrored.rs"]
 mod mirrored;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_agents_shelved.rs"]
 mod shelved;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_agents_worded.rs"]
 mod worded;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub use worded::{foretold, shown};
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_agents_weighed.rs"]
 mod weighed;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub use weighed::{Weighed, agreed_in, landed, named_as, opens, waits, weighed};
@@ -185,7 +179,7 @@ static WAITING: Mutex<BTreeMap<String, (String, Change)>> = Mutex::new(BTreeMap:
 
 struct Desk<'a> {
     session: &'a Session,
-    record: &'a Installed,
+    pass: &'a Pass,
     homes: &'a Homes,
     ledger: Ledger,
     gate: Gate,
@@ -249,7 +243,7 @@ pub const fn answers(method: Method) -> bool {
 
 pub fn answered(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     homes: &Homes,
     here: &str,
     method: Method,
@@ -258,7 +252,7 @@ pub fn answered(
     let mut session = held(session);
     session.reload().map_err(|_| Refused::Failed)?;
     let wish = wished(method, args)?;
-    let desk = Desk::over(&session, record, homes, here);
+    let desk = Desk::over(&session, pass, homes, here);
     let Some(change) = desk.worked_out(wish)? else {
         return Ok(said(&Looked::Settled)?);
     };
@@ -267,9 +261,9 @@ pub fn answered(
     let mut question = question(&ticket, homes, &change)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     {
-        question.talks = crate::plugins::kept::talked::converses(record);
+        question.talks = pass.converses();
     }
-    waiting().insert(record.id.clone(), (ticket, change));
+    waiting().insert(pass.id().to_owned(), (ticket, change));
     Ok(said(&question)?)
 }
 
@@ -496,12 +490,12 @@ fn called(id: &str) -> String {
 }
 
 impl<'a> Desk<'a> {
-    fn over(session: &'a Session, record: &'a Installed, homes: &'a Homes, here: &str) -> Self {
+    fn over(session: &'a Session, pass: &'a Pass, homes: &'a Homes, here: &str) -> Self {
         let ledger = Ledger::open(session.paths.data(), here);
         let gate = gated(session, &ledger);
         Self {
             session,
-            record,
+            pass,
             homes,
             ledger,
             gate,
@@ -509,7 +503,7 @@ impl<'a> Desk<'a> {
     }
 
     fn kept_up(&self) -> Result<(), Fault> {
-        super::kept_up(self.session)?;
+        kept_up(self.session)?;
         match self.ledger.consented() {
             true => Ok(()),
             false => Err(Refused::AgentsOff.into()),
@@ -748,7 +742,7 @@ impl<'a> Desk<'a> {
         let into = rooms.of_assistant(state, to);
         let there = |at: &FolderId| state.folders.contains_key(at);
         let nearest = [into, rooms.own].into_iter().find(there).unwrap_or(root);
-        made_by(state, self.record, nearest, permission)?;
+        made_by(state, self.pass, nearest, permission)?;
         Ok((into, rooms.ops))
     }
 
@@ -838,7 +832,7 @@ impl<'a> Desk<'a> {
         if docs::print_of_text(&was) != asked.print {
             return Err(Refused::Changed.into());
         }
-        let now = asked.over(self.record, &card, &was)?;
+        let now = asked.over(self.pass, &card, &was)?;
         if now == was {
             return Ok(None);
         }
@@ -964,7 +958,7 @@ impl<'a> Desk<'a> {
 
     fn reached(&self, file: &str) -> bool {
         let mut all = self.session.state.docs.values();
-        all.any(|kept| kept.file == file && doc_reached(&self.session.state, self.record, kept))
+        all.any(|kept| kept.file == file && self.pass.reads(&self.session.state, kept))
     }
 
     fn carried(&self, file: &str) -> Result<Card, Refused> {
@@ -1007,7 +1001,7 @@ impl<'a> Desk<'a> {
         let state = &self.session.state;
         let root = agents_sync::root_of(state).ok_or(Refused::Missing)?;
         let at = global_folder(state, root).unwrap_or(root);
-        made_by(state, self.record, at, permission).map(|()| at)
+        made_by(state, self.pass, at, permission).map(|()| at)
     }
 
     fn print_of(&self, file: &str) -> Result<String, Refused> {
@@ -1023,13 +1017,21 @@ impl<'a> Desk<'a> {
 
 /// Whether the plugin may make a document in that folder of AGENTS. The root itself is closed to nobody: what is made
 /// goes to a folder of its own under it.
-pub(super) fn made_in(state: &State, record: &Installed, at: FolderId) -> Result<(), Refused> {
-    made_by(state, record, at, DOCS)
+// With nobody keeping the folder, what the person approves here would be written once and never brought up to date.
+pub fn kept_up(session: &Session) -> Result<(), Refused> {
+    match agents_sync::agents_write(session) {
+        true => Ok(()),
+        false => Err(Refused::AgentsOff),
+    }
+}
+
+pub(super) fn made_in(state: &State, pass: &Pass, at: FolderId) -> Result<(), Refused> {
+    made_by(state, pass, at, DOCS)
 }
 
 fn made_by(
     state: &State,
-    record: &Installed,
+    pass: &Pass,
     at: FolderId,
     permission: &'static str,
 ) -> Result<(), Refused> {
@@ -1038,13 +1040,7 @@ fn made_by(
         return Err(Refused::Locked);
     }
     let folders = folders_up(state, Some(at));
-    let target = Target::Doc {
-        folders: &folders,
-        root: Some(Root::Agents),
-        held_back: false,
-        kind: DocKind::DOC,
-    };
-    match reaches(record, permission, target) {
+    match pass.in_agents(folders, permission) {
         true => Ok(()),
         false => Err(Refused::Missing),
     }
@@ -1106,37 +1102,40 @@ const fn stands_here(seen: Seen) -> bool {
 
 pub fn said_yes(
     session: &Mutex<Session>,
-    record: &Installed,
+    (plugin, let_in): (&str, LetIn<'_>),
     ticket: &str,
 ) -> Result<Written, Refused> {
     let homes = agents_sync::homes().map_err(|_| Refused::Failed)?;
-    write(session, record, &homes, &agents_sync::here(), ticket)
+    write(
+        session,
+        (plugin, let_in),
+        &homes,
+        &agents_sync::here(),
+        ticket,
+    )
 }
 
 pub(crate) fn write(
     session: &Mutex<Session>,
-    record: &Installed,
+    (plugin, let_in): (&str, LetIn<'_>),
     homes: &Homes,
     here: &str,
     ticket: &str,
 ) -> Result<Written, Refused> {
     let mut session = held(session);
     let shown = waiting()
-        .get(&record.id)
+        .get(plugin)
         .filter(|(one, _)| one == ticket)
         .map(|(_, change)| change.clone())
         .ok_or(Refused::Missing)?;
-    if let Err(why) = admitted(record, shown.wish.method()) {
-        disown(&record.id);
-        return Err(why);
-    }
+    let pass = let_in(shown.wish.method()).inspect_err(|_| disown(plugin))?;
     session.reload().map_err(|_| Refused::Failed)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     let was = Ledger::open(session.paths.data(), here);
-    let from = Whence::default().talking(crate::plugins::kept::talked::converses(record));
-    let done = session.words_from(from, |now| done(now, record, homes, here, &shown));
+    let from = Whence::default().talking(pass.converses());
+    let done = session.words_from(from, |now| done(now, &pass, homes, here, &shown));
     if done != Err(Refused::Failed) {
-        waiting().remove(&record.id);
+        waiting().remove(plugin);
     }
     #[cfg(tisty_flag = "plugin_api_next")]
     if let (Ok(done), Wish::Here { .. }) = (&done, &shown.wish) {
@@ -1149,14 +1148,14 @@ pub(crate) fn write(
 
 fn done(
     session: &mut Session,
-    record: &Installed,
+    pass: &Pass,
     homes: &Homes,
     here: &str,
     shown: &Change,
 ) -> Result<Written, Refused> {
     let failed = |_: Refusal| Refused::Failed;
     agents_sync::joined_here(session).map_err(failed)?;
-    let now = Desk::over(session, record, homes, here)
+    let now = Desk::over(session, pass, homes, here)
         .worked_out(shown.wish.clone())
         .map_err(|fault| fault.why)?;
     if now.as_ref() != Some(shown) {
@@ -1244,7 +1243,7 @@ fn done(
         }
         Wish::Leave { .. } => (None, Vec::new()),
         #[cfg(tisty_flag = "plugin_api_next")]
-        Wish::Words(_) => return worded::written(session, record, homes, here, shown),
+        Wish::Words(_) => return worded::written(session, pass, homes, here, shown),
         Wish::Header(asked) => {
             let rule = shown.rule.as_ref().ok_or(Refused::Failed)?;
             rewritten_by(session, &asked.file, &rule.now, None).map_err(failed)?;
@@ -1273,5 +1272,5 @@ pub fn disown(plugin: &str) {
 }
 
 #[cfg(test)]
-#[path = "plugin_agents_write_test.rs"]
+#[path = "write_test.rs"]
 mod tests;

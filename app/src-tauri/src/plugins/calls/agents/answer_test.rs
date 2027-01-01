@@ -11,7 +11,8 @@ use crate::answers::agents_sync::tests::{
     HERE, Room, doc_here, file_brought_from, gemini_only_room, proposed, put, room,
 };
 use crate::answers::user_hooks::HookMeter;
-use crate::plugin_agents::named_places::place_named;
+use crate::plugins::door::pass::testing::passing;
+use crate::plugins::kept::agent_places::place_named;
 use serde_json::json;
 use tisty_core::Op;
 use tisty_core::agents::{Kind, Tools, Trigger, hook_doc};
@@ -23,6 +24,7 @@ use tisty_core::hook_runs::{Outcome, Run};
 use tisty_plugin::calls::agents::{LONGEST_NAME, MOST_ROWS};
 use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::record::Grant;
+use tisty_plugin::record::Installed;
 use tisty_plugin::trust::Provenance;
 
 const SIX: [Method; 6] = [
@@ -35,13 +37,13 @@ const SIX: [Method; 6] = [
 ];
 
 pub(crate) struct Lent {
-    pub(super) session: Arc<Mutex<Session>>,
-    pub(super) homes: Homes,
-    pub(super) home: std::path::PathBuf,
+    pub(crate) session: Arc<Mutex<Session>>,
+    pub(crate) homes: Homes,
+    pub(crate) home: std::path::PathBuf,
     _tmp: tempfile::TempDir,
 }
 
-pub(super) fn lend(room: Room) -> Lent {
+pub(crate) fn lend(room: Room) -> Lent {
     Lent {
         session: Arc::new(Mutex::new(room.session)),
         homes: room.homes,
@@ -51,18 +53,33 @@ pub(super) fn lend(room: Room) -> Lent {
 }
 
 impl Lent {
-    pub(super) fn ask(
+    pub(crate) fn ask(
         &self,
         record: &Installed,
         method: Method,
         args: Value,
     ) -> Result<Value, Refused> {
-        let said = answered(&self.session, record, &self.homes, HERE, method, &args);
+        let said = answered(
+            &self.session,
+            &passing(record),
+            &self.homes,
+            HERE,
+            method,
+            &args,
+        );
         said.map_err(|fault| fault.why)
     }
 
-    pub(super) fn fault(&self, record: &Installed, method: Method, args: Value) -> Fault {
-        answered(&self.session, record, &self.homes, HERE, method, &args).unwrap_err()
+    pub(crate) fn fault(&self, record: &Installed, method: Method, args: Value) -> Fault {
+        answered(
+            &self.session,
+            &passing(record),
+            &self.homes,
+            HERE,
+            method,
+            &args,
+        )
+        .unwrap_err()
     }
 
     fn said(&self, method: Method, args: Value) -> Value {
@@ -70,7 +87,7 @@ impl Lent {
     }
 }
 
-pub(super) fn grant(id: &str, reach: Reach) -> Grant {
+pub(crate) fn grant(id: &str, reach: Reach) -> Grant {
     Grant {
         id: id.to_owned(),
         required: false,
@@ -79,7 +96,7 @@ pub(super) fn grant(id: &str, reach: Reach) -> Grant {
     }
 }
 
-pub(super) fn holding(granted: Vec<Grant>) -> Installed {
+pub(crate) fn holding(granted: Vec<Grant>) -> Installed {
     Installed {
         id: "agent-board".to_owned(),
         name: "Agent board".to_owned(),
@@ -256,7 +273,7 @@ fn waiting_files_are_null_before_the_yes_and_a_list_from_home_after_it() {
     assert_eq!(said["files"], json!(native));
 }
 
-pub(super) fn room_with_yes() -> Room {
+pub(crate) fn room_with_yes() -> Room {
     let mut room = room();
     room.bring(&[".claude/CLAUDE.md"]);
     room
@@ -638,7 +655,7 @@ fn the_short_skills_name_only_those_whose_document_the_plugin_reads() {
 #[test]
 fn named_holds_the_files_and_skills_of_the_rows_the_plugin_reads() {
     let (lent, [rule, skill, _]) = with_three_documents();
-    let named = |record: &Installed| Named::of(&rows(&lent.session, record, None));
+    let named = |record: &Installed| Named::of(&rows(&lent.session, &passing(record), None));
 
     let all = named(&in_agents());
     assert_eq!(
@@ -698,20 +715,20 @@ fn all_hooks() -> Vec<HookMeter> {
 
 #[test]
 fn hooks_are_told_only_for_the_documents_named_and_never_without_a_file() {
-    let told = hooks_told(all_hooks(), &wsl_told(), &named_files(&["a"]));
+    let told = hooks_told(all_hooks(), &passing(&wsl_told()), &named_files(&["a"]));
     let hooks: Vec<&str> = told.iter().map(|one| one.meter.hook.as_str()).collect();
     assert_eq!(hooks, ["kept"]);
-    assert!(hooks_told(all_hooks(), &wsl_told(), &Named::default()).is_empty());
+    assert!(hooks_told(all_hooks(), &passing(&wsl_told()), &Named::default()).is_empty());
 }
 
 #[test]
 fn the_seats_of_a_hook_are_told_only_with_platform_wsl() {
     let named = named_files(&["a", "b"]);
-    let with = hooks_told(all_hooks(), &wsl_told(), &named);
+    let with = hooks_told(all_hooks(), &passing(&wsl_told()), &named);
     assert_eq!(with.len(), 2);
     assert!(with.iter().all(|one| one.meter.seats.len() == 2));
 
-    let without = hooks_told(all_hooks(), &status(), &named);
+    let without = hooks_told(all_hooks(), &passing(&status()), &named);
     assert_eq!(without.len(), 2);
     assert!(without.iter().all(|one| one.meter.seats.is_empty()));
 }
@@ -901,6 +918,32 @@ fn a_card_of_a_document_the_plugin_may_not_read_is_denied_and_so_is_one_that_doe
     assert_eq!(asked(&in_agents(), "not-a-file"), Err(Refused::Missing));
     assert_eq!(asked(&status(), &rule), Err(Refused::Missing));
     assert_eq!(asked(&elsewhere(), &rule), Err(Refused::Missing));
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_card_leans_on_the_folder_it_read_and_on_nothing_it_never_asked() {
+    use crate::plugins::door::pass::testing::pass;
+    use crate::plugins::kept::approved::Approved;
+    let (lent, rule) = changed_outside();
+    let wsl = || grant("platform.wsl", Reach::Everything);
+    let with = |docs: Vec<Grant>| {
+        let agents = grant("agents.read", Reach::Everything);
+        holding([vec![agents], docs].concat())
+    };
+    let docs = || grant("docs.read", Reach::Root(Root::Agents));
+    let asked = pass(&with(vec![docs(), wsl()]), "agents.get");
+    let args = json!({ "id": rule });
+    let method = Method::AgentsGet;
+    answered(&lent.session, &asked, &lent.homes, HERE, method, &args).unwrap();
+
+    let stands_with = |granted: Vec<Grant>| {
+        let approved = Approved::default();
+        assert!(approved.open(with(granted)));
+        asked.stands(&approved)
+    };
+    assert!(stands_with(vec![docs()]));
+    assert!(!stands_with(vec![wsl()]));
 }
 
 #[test]
@@ -1299,7 +1342,14 @@ fn an_argument_no_method_takes_is_named() {
         Method::AgentsMoveSkill,
         Method::AgentsResolveShort,
     ] {
-        let said = answered(&lent.session, &status(), &lent.homes, HERE, method, &args);
+        let said = answered(
+            &lent.session,
+            &passing(&status()),
+            &lent.homes,
+            HERE,
+            method,
+            &args,
+        );
         assert_eq!(said, Err(Fault::invalid("more")), "{method:?}");
     }
 }
@@ -1359,8 +1409,8 @@ fn drafts_are_read_with_the_session_free_and_as_another_hand_left_them() {
         .unwrap();
 
     assert_eq!(told(), json!([]));
-    let source = include_str!("plugin_agents.rs").replace("\r\n", "\n");
-    let (_, after) = source.split_once("\nfn answered(").unwrap();
+    let source = include_str!("answer.rs").replace("\r\n", "\n");
+    let (_, after) = source.split_once("\npub(super) fn answered(").unwrap();
     let body = after.split("\n}\n").next().unwrap();
     assert!(
         !body.contains(".reload()"),

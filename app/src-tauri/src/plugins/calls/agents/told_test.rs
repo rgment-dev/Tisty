@@ -145,7 +145,7 @@ fn dashed_as<T: DeserializeOwned>(word: impl Serialize) -> T {
 }
 
 fn score_words(name: &str) -> Vec<String> {
-    let source = include_str!("../../../crates/tisty-core/src/hook_meter/score.rs");
+    let source = include_str!("../../../../../../crates/tisty-core/src/hook_meter/score.rs");
     let (_, after) = source.split_once(&format!("pub enum {name} {{")).unwrap();
     let (body, _) = after.split_once('}').unwrap();
     body.lines()

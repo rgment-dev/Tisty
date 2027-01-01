@@ -15,10 +15,11 @@ use tisty_plugin::calls::{Fault, Refused, json, read};
 use tisty_plugin::record::Installed;
 
 use super::Asked;
-use crate::plugin_agents::header::heads_a_skill;
 use crate::plugin_docs::many::{self, Rewritten, Wanted};
 use crate::plugin_docs::{SHOWN_FIRST, Written, shown_first, told_to_agents};
 use crate::plugin_undo::{Did, Done, offer};
+use crate::plugins::asking::agents::header::heads_a_skill;
+use crate::plugins::door::pass;
 use crate::plugins::kept::placed::seen::seen_among;
 use crate::to_window::wrote_in;
 
@@ -101,8 +102,9 @@ fn fields(asked: &Asked<'_>) -> Result<Value, Fault> {
 /// What the person would be asked, told to the plugin: the documents, and of the files only those in places it sees.
 fn tried(asked: &Asked<'_>, session: &std::sync::Mutex<crate::Session>) -> Result<Value, Fault> {
     let method = Method::Next(asked.door);
+    let pass = pass::let_in(asked.record.clone(), method)?;
     let foretold =
-        crate::plugin_agents::write::foretold(session, asked.record, method, asked.args)?;
+        crate::plugins::asking::agents::write::foretold(session, &pass, method, asked.args)?;
     let mut things = docs_told(foretold.docs.into_iter())?;
     things.extend(in_sight(
         (asked.app, asked.label, asked.record),
@@ -146,7 +148,8 @@ pub fn tried_new(
     let at = match went {
         Err(why) if asks_first(&why) => {
             let session = app.state::<std::sync::Mutex<crate::Session>>();
-            crate::plugin_agents::write::foretold(&session, record, method, args)?.at
+            let pass = pass::let_in(record.clone(), method)?;
+            crate::plugins::asking::agents::write::foretold(&session, &pass, method, args)?.at
         }
         went => went.map(|_| Vec::new())?,
     };

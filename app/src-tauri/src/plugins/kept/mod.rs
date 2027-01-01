@@ -1,5 +1,6 @@
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod accounts;
+pub(crate) mod agent_places;
 pub(crate) mod approved;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod aside;

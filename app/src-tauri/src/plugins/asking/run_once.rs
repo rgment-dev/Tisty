@@ -20,7 +20,6 @@ use tisty_plugin::calls::{Cause, Fault, Refused, read};
 use tisty_plugin::record::Installed;
 
 use crate::platform::{Current, Tether};
-use crate::plugin_agents::trying::{self, Ended};
 use crate::plugin_bridge::{Calls, Ticket, admitted};
 use crate::plugin_letting::Letting;
 use crate::plugin_sends::{Item, Leaves, Leaving, To, What, Works};
@@ -404,43 +403,15 @@ pub async fn plugin_process_yes(
     .await
 }
 
-/// The person said yes to trying the hook that ticket showed them: it runs as a script of the plugin does.
-#[tauri::command]
-pub async fn plugin_agents_try(
-    app: tauri::AppHandle,
-    approved: tauri::State<'_, Approved>,
-    calls: tauri::State<'_, Calls>,
-    id: String,
-    ticket: String,
-    call: String,
-    apart: bool,
-) -> Result<Ended, Fault> {
-    let record = approved.record(&id).ok_or(Refused::Stopped)?;
-    let place = calls.begin(&id, &call)?;
-    held_run(app, record, place, Method::AgentsRunHook, move |run| {
-        let what = || trying::leaving(&run.record.id, &ticket);
-        run.letting.unasked(apart).out_unless_asked(what)?;
-        let Run {
-            session,
-            record,
-            shown,
-            stopped,
-            ..
-        } = run;
-        Ok(trying::run(session, record, &ticket, shown, stopped)?)
-    })
-    .await
+pub(crate) struct Run<'a> {
+    pub session: &'a Mutex<Session>,
+    pub record: &'a Installed,
+    pub shown: Shown<'a>,
+    pub stopped: &'a dyn Fn() -> bool,
+    pub letting: Letting<'a>,
 }
 
-struct Run<'a> {
-    session: &'a Mutex<Session>,
-    record: &'a Installed,
-    shown: Shown<'a>,
-    stopped: &'a dyn Fn() -> bool,
-    letting: Letting<'a>,
-}
-
-async fn held_run<T: Send + 'static>(
+pub(crate) async fn held_run<T: Send + 'static>(
     app: tauri::AppHandle,
     record: Installed,
     place: Ticket,

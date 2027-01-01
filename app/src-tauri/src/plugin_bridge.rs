@@ -426,8 +426,8 @@ fn called(
     if files::answers(method) {
         return files::call(session, record, method, args, stopped);
     }
-    if crate::plugin_agents::answers(method) {
-        return crate::plugin_agents::call(session, record, method, args, stopped);
+    if crate::plugins::calls::agents::answers(method) {
+        return crate::plugins::calls::agents::answer(session, pass, method, args, stopped);
     }
     if crate::plugin_tasks::answers(method) {
         return Ok(crate::plugin_tasks::call(session, record, method, args, stopped)?.said);

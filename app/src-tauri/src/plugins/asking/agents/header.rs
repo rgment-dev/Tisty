@@ -3,15 +3,14 @@ use tisty_core::api::mcp::agent::secret_in;
 use tisty_core::api::syncing::agents::{
     self, Card, Kind, SKILL_FILE, TIMEOUT_AT_MOST, Tools, Trigger,
 };
-use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::agents::{AgentsSetHeader, LONGEST_HEADER_ABOUT};
 use tisty_plugin::calls::{Cause, Fault, Text, read};
-use tisty_plugin::record::Installed;
 
 use super::hooks::{event_of, known_agent, tools_of};
 use super::write::own;
 use crate::answers::agent_skills;
-use crate::plugin_bridge::{Refused, lacks};
+use crate::plugin_bridge::Refused;
+use crate::plugins::Pass;
 
 const HOOKS: &str = "agents.hooks";
 
@@ -81,7 +80,7 @@ impl Header {
     }
 
     /// The document with what was asked, or as it was when it already says that.
-    pub fn over(&self, record: &Installed, card: &Card, body: &str) -> Result<String, Fault> {
+    pub fn over(&self, pass: &Pass, card: &Card, body: &str) -> Result<String, Fault> {
         let not_of_it = |field: Option<&'static str>| match field {
             Some(field) => Err(Fault::invalid(field)),
             None => Ok(()),
@@ -92,9 +91,7 @@ impl Header {
                 self.over_a_skill(card, body)
             }
             Kind::Hook => {
-                if !holds(record, HOOKS) {
-                    return Err(lacks::of(record, HOOKS).into());
-                }
+                pass.needs(HOOKS)?;
                 not_of_it(self.of_a_skill())?;
                 self.over_a_hook(card, body)
             }

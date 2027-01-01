@@ -13,7 +13,7 @@ use super::agents_sync::{self, Line, compared, too_long};
 use super::hook_signals;
 use super::hooks_foreseen::registering_proposed;
 use super::papers::writable;
-use crate::plugin_agents::hooks::{Shown as Registers, shown as registers};
+use crate::plugins::asking::agents::hooks::{Shown as Registers, shown as registers};
 use crate::plugins::kept::plain::plain_to_see;
 use crate::wiring::agents::Homes;
 use crate::wiring::places::Place;

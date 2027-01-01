@@ -1,17 +1,22 @@
 use std::sync::Mutex;
 
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::bridge::Method;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::Fault;
 use tisty_plugin::record::Installed;
 
-use super::Refused;
 use super::words::Words;
+use super::{Calls, Refused};
+use crate::plugins::Pass;
+use crate::plugins::asking::agents::trying::{self, Ended};
 use crate::plugins::asking::linked;
+use crate::plugins::asking::run_once::{Run, held_run};
 use crate::plugins::door::pass;
 use crate::plugins::kept::approved::Approved;
 use crate::{Session, plugin_letting};
+
+fn again(record: &Installed) -> impl Fn(Method) -> Result<Pass, Refused> {
+    |method| pass::let_in(record.clone(), method)
+}
 
 /// The person said yes to the proposal that ticket showed them.
 #[tauri::command]
@@ -22,9 +27,8 @@ pub async fn plugin_linked_yes(
     ticket: String,
 ) -> crate::Answer<()> {
     said_yes(app, &approved, &id, move |session, record| {
-        let let_in = |method| pass::let_in(record.clone(), method);
         let words = Words::of(session, record);
-        linked::write(&record.id, &let_in, &words, &ticket).map(|moved| (moved, ()))
+        linked::write(&record.id, &again(record), &words, &ticket).map(|moved| (moved, ()))
     })
     .await
 }
@@ -37,7 +41,12 @@ pub async fn plugin_agents_yes(
     ticket: String,
 ) -> crate::Answer<()> {
     said_yes(app, &approved, &id, move |session, record| {
-        crate::plugin_agents::resolve::said_yes(session, record, &ticket).map(|moved| (moved, ()))
+        crate::plugins::asking::agents::resolve::said_yes(
+            session,
+            (&record.id, &again(record)),
+            &ticket,
+        )
+        .map(|moved| (moved, ()))
     })
     .await
 }
@@ -48,9 +57,14 @@ pub async fn plugin_agents_write(
     approved: tauri::State<'_, Approved>,
     id: String,
     ticket: String,
-) -> crate::Answer<crate::plugin_agents::write::Written> {
+) -> crate::Answer<crate::plugins::asking::agents::write::Written> {
     said_yes(app, &approved, &id, move |session, record| {
-        crate::plugin_agents::write::said_yes(session, record, &ticket).map(|done| (true, done))
+        crate::plugins::asking::agents::write::said_yes(
+            session,
+            (&record.id, &again(record)),
+            &ticket,
+        )
+        .map(|done| (true, done))
     })
     .await
 }
@@ -69,11 +83,11 @@ pub async fn plugin_docs_shown(
     use tauri::Manager;
     let record = approved.record(&id).ok_or(Refused::Stopped)?;
     let method = Method::named(&method).ok_or(Refused::Unknown)?;
-    super::admitted(&record, method)?;
+    let pass = pass::let_in(record, method)?;
     let looked = tauri::async_runtime::spawn_blocking(move || {
         let _asked = crate::UNFINISHED.after();
         let session = app.state::<Mutex<Session>>();
-        crate::plugin_agents::write::shown(&session, &record, method, &args)
+        crate::plugins::asking::agents::write::shown(&session, &pass, method, &args)
     });
     looked
         .await
@@ -97,10 +111,15 @@ pub async fn plugin_agents_hook(
     id: String,
     ticket: String,
     back: bool,
-) -> crate::Answer<crate::plugin_agents::write::Written> {
+) -> crate::Answer<crate::plugins::asking::agents::write::Written> {
     said_yes(app, &approved, &id, move |session, record| {
-        crate::plugin_agents::hooks::said_yes(session, record, &ticket, back)
-            .map(|done| (true, done))
+        crate::plugins::asking::agents::hooks::said_yes(
+            session,
+            (&record.id, &again(record)),
+            &ticket,
+            back,
+        )
+        .map(|done| (true, done))
     })
     .await
 }
@@ -111,9 +130,48 @@ pub async fn plugin_agents_entry(
     approved: tauri::State<'_, Approved>,
     id: String,
     ticket: String,
-) -> crate::Answer<crate::plugin_agents::write::Written> {
+) -> crate::Answer<crate::plugins::asking::agents::write::Written> {
     said_yes(app, &approved, &id, move |session, record| {
-        crate::plugin_agents::entry::said_yes(session, record, &ticket).map(|done| (true, done))
+        crate::plugins::asking::agents::entry::said_yes(
+            session,
+            (&record.id, &again(record)),
+            &ticket,
+        )
+        .map(|done| (true, done))
+    })
+    .await
+}
+
+/// The person said yes to trying the hook that ticket showed them: it runs as a script of the plugin does.
+#[tauri::command]
+pub async fn plugin_agents_try(
+    app: tauri::AppHandle,
+    approved: tauri::State<'_, Approved>,
+    calls: tauri::State<'_, Calls>,
+    id: String,
+    ticket: String,
+    call: String,
+    apart: bool,
+) -> Result<Ended, Fault> {
+    let record = approved.record(&id).ok_or(Refused::Stopped)?;
+    let place = calls.begin(&id, &call)?;
+    held_run(app, record, place, Method::AgentsRunHook, move |run| {
+        let what = || trying::leaving(&run.record.id, &ticket);
+        run.letting.unasked(apart).out_unless_asked(what)?;
+        let Run {
+            session,
+            record,
+            shown,
+            stopped,
+            ..
+        } = run;
+        Ok(trying::run(
+            session,
+            (&record.id, &again(record)),
+            &ticket,
+            shown,
+            stopped,
+        )?)
     })
     .await
 }

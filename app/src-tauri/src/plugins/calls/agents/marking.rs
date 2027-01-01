@@ -5,11 +5,11 @@ use tisty_core::api::mcp::hook_meter::Period;
 use tisty_plugin::calls::agents::AgentsSetMeterMark;
 use tisty_plugin::calls::agents::meters::MeterPeriod;
 use tisty_plugin::calls::{Answer, Answered, Fault, json as said, read};
-use tisty_plugin::record::Installed;
 
-use super::hooks::reached;
 use crate::answers::user_hooks;
 use crate::plugin_bridge::Refused;
+use crate::plugins::Pass;
+use crate::plugins::asking::agents::hooks::reached;
 use crate::{Session, held};
 
 pub fn period(asked: Option<MeterPeriod>) -> Period {
@@ -21,11 +21,11 @@ pub fn period(asked: Option<MeterPeriod>) -> Period {
 }
 
 // It writes in no document and in no file of an assistant, so a locked one can be counted from now on too.
-pub fn call(session: &Mutex<Session>, record: &Installed, args: &Value) -> Result<Value, Fault> {
+pub fn call(session: &Mutex<Session>, pass: &Pass, args: &Value) -> Result<Value, Fault> {
     let AgentsSetMeterMark { id, on } = read(args)?;
     let mut session = held(session);
     session.reload().map_err(|_| Refused::Failed)?;
-    if !reached(&session, record, id.as_str()) {
+    if !reached(&session, pass, id.as_str()) {
         return Err(Refused::Missing.into());
     }
     user_hooks::meter_marked(&*session, id.as_str(), on)
@@ -37,5 +37,5 @@ pub fn call(session: &Mutex<Session>, record: &Installed, args: &Value) -> Resul
 }
 
 #[cfg(test)]
-#[path = "plugin_agents_marking_test.rs"]
+#[path = "marking_test.rs"]
 mod tests;

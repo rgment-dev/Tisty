@@ -6,7 +6,9 @@ use super::*;
 use crate::Answer;
 use crate::plugin_next::reviews::calls::{self, CallShown, Caller};
 use crate::plugin_next::reviews::told_to;
+use crate::plugins::door::pass::testing::passing;
 use crate::plugins::kept::synced::whose;
+use tisty_plugin::record::Installed;
 
 const PROPOSE: &str = "reviews.propose";
 
@@ -35,7 +37,8 @@ impl Lab {
     }
 
     fn leaves(&self, method: Method, args: &Value) -> Result<Settled, Refused> {
-        calls::leave(&self.lent.session, &self.record, method, args).map_err(|fault| fault.why)
+        calls::leave(&self.lent.session, &passing(&self.record), method, args)
+            .map_err(|fault| fault.why)
     }
 
     fn left(&self, method: Method, args: &Value) -> ulid::Ulid {

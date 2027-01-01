@@ -182,6 +182,19 @@ impl Place {
         }
     }
 
+    /// What is in those folders of AGENTS, whichever document it is.
+    pub(super) fn in_agents(folders: Vec<String>) -> Self {
+        Self {
+            folders,
+            root: Some(Root::Agents),
+            held_back: false,
+            ruled: Ruled {
+                seen: Seen::Visible,
+                types: Vec::new(),
+            },
+        }
+    }
+
     pub(super) fn is_reached(&self, record: &Installed, permission: &str) -> bool {
         let place = Target::Doc {
             folders: &self.folders,

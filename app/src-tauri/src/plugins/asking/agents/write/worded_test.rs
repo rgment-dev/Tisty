@@ -1,8 +1,11 @@
 use super::super::worded::{OPENS, sides, told};
 use super::*;
+use crate::plugins::door::pass::let_in;
+use crate::plugins::door::pass::testing::passing;
 use tisty_core::api::documents::docs::print_of_text;
 use tisty_core::event::FolderAdd;
 use tisty_markdown::front;
+use tisty_plugin::record::Installed;
 use ulid::Ulid;
 
 const SKILL: &str = "pdf/SKILL.md";
@@ -316,7 +319,7 @@ fn trying_tells_the_documents_and_their_files_and_leaves_no_question() {
     let before = lab.all();
     let foretold = told(
         &lab.lent.session,
-        &lab.record,
+        &passing(&lab.record),
         &lab.lent.homes,
         HERE,
         method(),
@@ -507,7 +510,15 @@ fn trying_says_nothing_of_a_place_that_is_taken() {
         let said = fields(&file, json!({ "agent": format!("global/rule/{name}") }));
         let args = json!({ "items": [said] });
         let (lent, record) = (&lab.lent, &lab.record);
-        told(&lent.session, record, &lent.homes, HERE, method(), &args).map(|one| one.docs)
+        told(
+            &lent.session,
+            &passing(record),
+            &lent.homes,
+            HERE,
+            method(),
+            &args,
+        )
+        .map(|one| one.docs)
     };
     assert_eq!(tries("theirs.md").unwrap(), std::slice::from_ref(&file));
     assert_eq!(tries("free.md").unwrap(), std::slice::from_ref(&file));
@@ -522,7 +533,7 @@ impl Lab {
         let (lent, record) = (&self.lent, &self.record);
         let all = told(
             &lent.session,
-            record,
+            &passing(record),
             &lent.homes,
             HERE,
             Method::DocsCreate,
@@ -760,7 +771,7 @@ fn a_new_hook_waits_for_a_yes_of_its_own() {
 
 #[test]
 fn when_a_hook_runs_is_changed_with_a_yes_and_then_it_waits_for_its_own_again() {
-    use crate::plugin_agents::hooks::tests::lab as hooks;
+    use crate::plugins::asking::agents::hooks::tests::lab as hooks;
     let at = hooks("runs-later");
     at.registered();
     let was = at.agents_file();
@@ -790,20 +801,27 @@ fn when_a_hook_runs_is_changed_with_a_yes_and_then_it_waits_for_its_own_again() 
     );
     let args = json!({ "items": [changes] });
     let organizer = organizer(Reach::Root(Root::Agents));
-    let refused = answered(session, &organizer, homes, &here, method(), &args);
+    let refused = answered(session, &passing(&organizer), homes, &here, method(), &args);
     assert!(refused.is_err(), "what runs needs its own permission");
     assert_eq!(runs(&lab), before);
 
     let print = print_of_text(&lab.body(&file));
     let args = json!({ "id": file, "print": print, "event": "stop", "timeoutSeconds": 40 });
     let header = Method::AgentsSetHeader;
-    let asked = answered(session, &lab.record, homes, &here, header, &args).unwrap();
+    let asked = answered(session, &passing(&lab.record), homes, &here, header, &args).unwrap();
     assert_eq!(asked["does"], "retimes");
     let shown = asked["rule"].to_string();
     assert!(shown.contains("stop") && shown.contains("40"), "{asked}");
     assert_eq!(runs(&lab), before);
     let ticket = asked["ticket"].as_str().unwrap();
-    write(session, &lab.record, homes, &here, ticket).unwrap();
+    write(
+        session,
+        (&lab.record.id, &|one| let_in(lab.record.clone(), one)),
+        homes,
+        &here,
+        ticket,
+    )
+    .unwrap();
 
     assert_eq!((runs(&lab).event, runs(&lab).timeout), (Event::Stop, 40));
     assert_eq!(seen(), Some(Seen::HookWaiting));
@@ -1122,7 +1140,7 @@ fn a_header_too_long_to_be_shown_whole_is_never_asked_about() {
     assert_eq!(lab.body(&file), was);
 }
 
-#[path = "plugin_agents_waiting_test.rs"]
+#[path = "waiting_test.rs"]
 mod waiting_tests;
 
 const VOICE: &str = "---\nagent: global/rule/voice.md\n---\nSpeak softly.\n";

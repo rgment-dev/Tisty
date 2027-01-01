@@ -111,7 +111,7 @@ impl Desk<'_> {
             print: None,
             make: Box::new(|was| Ok(docs::appended(was, more))),
         }];
-        let all = many::to_show(self.session, self.record, ADD, &wanted)?;
+        let all = many::to_show(self.session, self.pass.whole(), ADD, &wanted)?;
         let [one] = all.as_slice() else {
             return Err(Refused::Failed.into());
         };
@@ -166,7 +166,7 @@ impl Desk<'_> {
             .as_ref()
             .is_none_or(|one| one == self.session.store.device());
         let fits = mine
-            && own_kinds(text, &self.record.id)
+            && own_kinds(text, self.pass.id())
             && card.kind != Kind::Memory
             && agents::new_name(&card.name);
         if !fits {
@@ -218,7 +218,7 @@ impl Desk<'_> {
             return Err(Refused::Unfit.into());
         }
         Header::of_words(named, about)
-            .over(self.record, card, text)
+            .over(self.pass, card, text)
             .map(|_| ())
             .map_err(|fault| match fault.why {
                 Refused::Invalid => Refused::Unfit.into(),
@@ -232,7 +232,7 @@ impl Desk<'_> {
         if !agents::holds_folder(state, at) {
             return Err(Refused::Unfit);
         }
-        made_by(state, self.record, at, ADD)?;
+        made_by(state, self.pass, at, ADD)?;
         let same = agents::computer_of(state, Some(at)) == card.computer;
         match same && !agents::roots(state).contains(&at) {
             true => Ok(()),

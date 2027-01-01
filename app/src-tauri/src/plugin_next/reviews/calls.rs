@@ -24,8 +24,9 @@ use super::deciding::{named_here, refusal};
 use super::{PROPOSE, READ, folder_reached, laid, read_through, reads_once_made, settled, whose};
 use crate::answers::agent_changes::veiled_text;
 use crate::answers::agents_sync;
-use crate::plugin_agents::write::{self, Weighed, Written};
-use crate::plugin_bridge::admitted;
+use crate::plugins::Pass;
+use crate::plugins::asking::agents::write::{self, Weighed, Written};
+use crate::plugins::door::pass;
 use crate::plugins::door::reach::doc_within;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::doc_named;
@@ -39,10 +40,11 @@ use crate::{Answer, Refusal, Session, blamed, held};
 /// Leaves it waiting. Whether it can be done is judged when the person opens it, and never told to who only tries.
 pub(crate) fn leave(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     method: Method,
     args: &Value,
 ) -> Result<Settled, Fault> {
+    let record = pass.whole();
     if !holds(record, PROPOSE) {
         return Err(Refused::Denied.into());
     }
@@ -50,7 +52,7 @@ pub(crate) fn leave(
         docs,
         folder,
         title,
-    } = write::weighed(session, record, method, args)?;
+    } = write::weighed(session, pass, method, args)?;
     let reached = |at| folder_reached(&held(session), record, write::opens(method), Some(at));
     if folder.is_some_and(|at| !reached(at)) {
         return Err(Refused::Missing.into());
@@ -259,17 +261,19 @@ fn provenance_of(record: Option<&Installed>, call: &Called) -> &'static str {
 }
 
 /// What may answer for it now: whoever left it, still here and on, with what the call needs.
-fn answers<'a>(caller: Caller<'a>, call: &Called) -> Answer<(&'a Installed, Method)> {
+fn answers(caller: Caller<'_>, call: &Called) -> Answer<(Pass, Method)> {
     let same = caller.record().filter(|record| whose(record) == call.by);
     let record = same.ok_or_else(|| Refusal::of("reviewByNobody"))?;
     if matches!(caller, Caller::Off(_)) {
         return Err(Refusal::of("reviewByOff"));
     }
     let method = method_of(call).ok_or_else(|| Refusal::of("reviewUnfit"))?;
-    if !holds(record, PROPOSE) || admitted(record, method).is_err() {
-        return Err(Refusal::of("reviewOutOfReach"));
+    let unreached = || Refusal::of("reviewOutOfReach");
+    if !holds(record, PROPOSE) {
+        return Err(unreached());
     }
-    Ok((record, method))
+    let pass = pass::let_in(record.clone(), method).map_err(|_| unreached())?;
+    Ok((pass, method))
 }
 
 pub(crate) fn asked(
@@ -300,9 +304,9 @@ pub(crate) fn asked(
         let reads = (caller.record()).is_some_and(|record| reads(&now, record, &call));
         (shelf, call, stale, reads)
     };
-    let judged = answers(caller, &call).and_then(|(record, method)| {
+    let judged = answers(caller, &call).and_then(|(pass, method)| {
         let args = args_of(&shelf, &call)?;
-        write::answered(session, record, homes, here, method, &args)
+        write::answered(session, &pass, homes, here, method, &args)
             .map_err(|fault| refusal(why::told_out(fault)))
     });
     let (question, shut) = match judged {
@@ -381,15 +385,16 @@ pub(crate) fn taken(
     let _taking = Taking::begins(id).ok_or_else(gone)?;
     let shelf = Shelf::of(&held(session).paths);
     let call = shelf.call(id).ok_or_else(gone)?;
-    let (record, method) = answers(caller, &call)?;
+    let (pass, method) = answers(caller, &call)?;
     let args = args_of(&shelf, &call)?;
-    let leaves = write::agreed_in(record, ticket, method, &args)
+    let leaves = write::agreed_in(pass.id(), ticket, method, &args)
         .ok_or_else(|| Refusal::of("reviewChanged"))?;
     if let Some(leaves) = leaves {
         let agreed = shelf.agree_call(id, &leaves);
         agreed.map_err(|e| blamed(channel::STORE, "a yes could not be kept", e))?;
     }
-    let written = write::write(session, record, homes, here, ticket)
+    let let_in = |method| pass.also(method);
+    let written = write::write(session, (pass.id(), &let_in), homes, here, ticket)
         .map_err(|why| Refusal::of(crate::plugin_bridge::undone(why)))?;
     // Written already: one that could not be taken out is told apart the next time it is opened.
     let made = written.id.as_deref();
@@ -446,8 +451,8 @@ pub fn plugin_call_left(
     let method = Method::named(&method)
         .filter(|one| write::waits(*one))
         .ok_or(Refused::Unknown)?;
-    admitted(&record, method)?;
-    let done = leave(&session, &record, method, &args).map_err(why::told_out)?;
+    let pass = pass::let_in(record, method)?;
+    let done = leave(&session, &pass, method, &args).map_err(why::told_out)?;
     if done.answer == Outcome::Waiting {
         laid(&app);
     }

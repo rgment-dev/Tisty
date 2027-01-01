@@ -13,6 +13,7 @@ use tisty_plugin::targets::{self, Bases};
 use crate::answers::agents_sync::too_long;
 use crate::plugin_bridge::words::Words;
 use crate::plugins::Pass;
+use crate::plugins::asking::LetIn;
 use crate::plugins::asking::changed::{Looked, asked_for, refused};
 use crate::plugins::kept::bases::{linked_on_the_way, with_bases_here};
 use crate::plugins::kept::linked_book::{self, Book};
@@ -292,8 +293,6 @@ pub fn write(
 }
 
 /// The door, that lets the plugin in to the call that made what waits, or not any more.
-pub type LetIn<'a> = &'a dyn Fn(Method) -> Result<Pass, Refused>;
-
 fn write_in(
     (id, let_in): (&str, LetIn<'_>),
     words: &Words<'_>,

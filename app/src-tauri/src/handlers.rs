@@ -180,7 +180,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_bridge::agents::plugin_docs_shown,
         plugin_bridge::agents::plugin_agents_hook,
         plugin_bridge::agents::plugin_agents_entry,
-        crate::plugins::asking::run_once::plugin_agents_try,
+        plugin_bridge::agents::plugin_agents_try,
         crate::plugins::asking::run_once::plugin_process_yes,
         crate::plugins::running::runs::plugin_runs,
         crate::plugins::running::runs::plugin_run_stop,

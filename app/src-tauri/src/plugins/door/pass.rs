@@ -25,6 +25,9 @@ use crate::Session;
 use crate::plugin_letting;
 use crate::plugin_letting::{CONFIRMED, Letting};
 use crate::plugins::kept::approved::{Approved, Package};
+use crate::plugins::kept::talked::converses;
+
+const READ: &str = "docs.read";
 
 /// One call let in, and what it asked of what the person granted. Only the door makes one.
 pub(crate) struct Pass {
@@ -69,11 +72,20 @@ pub(crate) fn let_in(record: Installed, method: Method) -> Result<Pass, Refused>
     }
 }
 
-#[cfg_attr(
-    not(all(test, tisty_flag = "plugin_api_next")),
-    expect(dead_code, reason = "each family begins to ask as it takes the pass")
-)]
+/// What it reaches of the person's documents.
 impl Pass {
+    pub(crate) fn reads(&self, state: &State, kept: &Kept) -> bool {
+        self.doc_within(state, kept, READ)
+    }
+
+    /// Whether it reaches what is in those folders of AGENTS.
+    pub(crate) fn in_agents(&self, folders: Vec<String>, permission: &str) -> bool {
+        self.asks(Question::Doc(
+            permission.to_owned(),
+            Place::in_agents(folders),
+        ))
+    }
+
     pub(crate) fn doc_within(&self, state: &State, kept: &Kept, permission: &str) -> bool {
         // To tell a document is put away may walk every task, so one that may see those leans on that instead.
         let unlocked = unlocks(&self.record);
@@ -137,6 +149,11 @@ impl Pass {
 
     pub(crate) fn package(&self) -> Package {
         Package::of(&self.record)
+    }
+
+    /// Whether what it writes may be what an agent told it.
+    pub(crate) fn converses(&self) -> bool {
+        converses(&self.record)
     }
 
     pub(crate) fn holds(&self, permission: &str) -> bool {
@@ -215,7 +232,7 @@ impl Pass {
     }
 }
 
-#[cfg(all(test, tisty_flag = "plugin_api_next"))]
+#[cfg(test)]
 #[path = "pass_testing.rs"]
 pub mod testing;
 #[cfg(all(test, tisty_flag = "plugin_api_next"))]

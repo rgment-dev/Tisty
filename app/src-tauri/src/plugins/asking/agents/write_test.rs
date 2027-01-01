@@ -11,7 +11,9 @@ use crate::answers::agents_sync::tests::{
     HERE, Room, doc_here, doc_of_file, file_brought_from, from_another_computer_for, gemini_room,
     nobody_shows_the_folder, put, room, shows_the_folder, snapshot,
 };
-use crate::plugin_agents::tests::{Lent, grant, hide_from_plugins, holding, lend};
+use crate::plugins::calls::agents::tests::{Lent, grant, hide_from_plugins, holding, lend};
+use crate::plugins::door::pass::let_in;
+use crate::plugins::door::pass::testing::passing;
 use crate::plugins::running::went::plugins_run_here;
 use tisty_core::Op;
 use tisty_core::agents::{Event, GLOBAL, Tools, Trigger, hook_doc};
@@ -20,12 +22,13 @@ use tisty_core::config::COMMUNITY_PLUGINS;
 use tisty_plugin::health::{Fault, HEALTH, Marks};
 use tisty_plugin::keeping::{CHOSEN, Chosen, FOLDER};
 use tisty_plugin::manifest::{Reach, Root};
+use tisty_plugin::record::Installed;
 use tisty_plugin::trust::Provenance;
 
-#[path = "plugin_agents_header_test.rs"]
+#[path = "write/header_test.rs"]
 mod header_tests;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_agents_worded_test.rs"]
+#[path = "write/worded_test.rs"]
 mod worded_tests;
 
 const CLAUDE: &str = ".claude/CLAUDE.md";
@@ -71,7 +74,7 @@ impl Lab {
     fn asks_as(&self, record: &Installed, method: Method, args: Value) -> Result<Value, Refused> {
         answered(
             &self.lent.session,
-            record,
+            &passing(record),
             &self.lent.homes,
             HERE,
             method,
@@ -86,7 +89,13 @@ impl Lab {
 
     fn yes_as(&self, record: &Installed, asked: &Value) -> Result<Written, Refused> {
         let ticket = asked["ticket"].as_str().unwrap();
-        write(&self.lent.session, record, &self.lent.homes, HERE, ticket)
+        write(
+            &self.lent.session,
+            (&record.id, &|one| let_in(record.clone(), one)),
+            &self.lent.homes,
+            HERE,
+            ticket,
+        )
     }
 
     fn at(&self, name: &str) -> PathBuf {
@@ -1551,7 +1560,7 @@ fn a_yes_waiting_for_its_turn_when_its_plugin_is_taken_away_writes_nothing() {
     assert_eq!(lab.all(), before);
 }
 
-#[path = "plugin_agents_skills_test.rs"]
+#[path = "write/skills_test.rs"]
 mod skills;
 
 fn lacking(permission: &'static str, ask: tisty_plugin::calls::Ask) -> Refused {
