@@ -379,6 +379,9 @@ fn tried(
             let grant = before.granted(&name, &one.print())?;
             Some((one.union?, grant))
         });
+        // What the person tightened before goes on, so it is what they are told.
+        let kept = prints.get(&name).and_then(|one| book.granted(&name, one));
+        let (asks, first) = kept.map_or((union.asks, union.first), |one| one.asks(union));
         let mut some = files(looked, &ground, &laid, &seen, (&book, &name));
         let there = some.iter().filter(|one| one.does != ShownDoes::Removes);
         let many = there.map(|one| &one.at).collect::<BTreeSet<_>>().len();
@@ -386,8 +389,8 @@ fn tried(
         some.truncate(MOST_TOLD);
         mirrors.push(ShownMirror {
             way: way(union.ways),
-            asks: union.asks,
-            first: union.first,
+            asks,
+            first,
             shaped: union.shaped.is_some(),
             of: of(state, union),
             docs: laid.docs_of(&name, union, &then),
@@ -481,8 +484,16 @@ fn granted(
         let Some(print) = prints.get(name) else {
             continue;
         };
-        // One said yes to already keeps whose words the person let out with it.
+        // One said yes to already keeps what the person loosened in it, unless it leads elsewhere now.
         let had = book.granted(name, print).cloned();
+        let had = had.filter(|grant| {
+            let mut to = union.to.iter().map(|one| &one.place);
+            to.all(|one| (roots.get(one)).is_some_and(|root| grant.reaches(one, root)))
+        });
+        let asking = match &had {
+            Some(one) => one.asking,
+            None => book.stricter(name, union),
+        };
         let to = union.to.iter().map(|one| &one.place);
         let grant = Grant {
             said: print.clone(),
@@ -491,6 +502,7 @@ fn granted(
                 .filter_map(|place| Some((place.clone(), roots.get(place)?.clone())))
                 .collect(),
             lands: *lands,
+            asking,
         };
         book.grant(name, Some(grant));
     }

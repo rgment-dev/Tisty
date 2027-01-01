@@ -31,6 +31,7 @@ pub mod in_settings;
 pub mod kept;
 pub mod keys;
 pub mod leaving;
+pub mod leeway;
 pub(crate) mod list;
 pub mod pausing;
 pub mod removing;

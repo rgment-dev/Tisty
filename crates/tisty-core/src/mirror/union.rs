@@ -131,7 +131,7 @@ pub enum Unset {
 
 impl Union {
     // One that says nothing takes every document, so with keys of its own alone nobody looks for any.
-    fn picks(&self) -> bool {
+    pub fn picks(&self) -> bool {
         self.own.is_empty() || self.of != Selection::default()
     }
 
@@ -767,6 +767,12 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                 laid.held.push(held(Some(place), None, Why::Unagreed));
                 continue;
             }
+            let (asks, first) = grant.asks(union);
+            let union = &Union {
+                asks,
+                first,
+                ..union.clone()
+            };
             let from = signed(&mirror, place);
             let sign = Hand::Mirror(from.clone());
             laid.looked.insert(from.clone(), root.clone());

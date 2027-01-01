@@ -11,7 +11,7 @@ use unicode_normalization::UnicodeNormalization;
 
 use super::batch::{held, mended};
 use super::union::{named, signed, unsigned};
-use super::{Answer, Finish, Lands, Why};
+use super::{Answer, Asking, Finish, Lands, Union, Why};
 use crate::event::Whose;
 use crate::linked::{Fault, on_disk, path_key, printed};
 use crate::model::Hand;
@@ -185,6 +185,9 @@ pub struct Grant {
     /// Where in Tisty what comes goes, for a union that brings what is not a document yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lands: Option<Lands>,
+    /// How much of it waits, where the person chose other than what the union asks for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asking: Option<Asking>,
 }
 
 impl Grant {
@@ -951,6 +954,21 @@ impl Book {
     /// The folder the person chose for what a union brings, whatever it said then.
     pub fn lands_of(&self, mirror: &str) -> Option<Lands> {
         self.grants.get(mirror)?.lands
+    }
+
+    /// What the person chose for a union by that name that still holds for this one, whatever it said then: no choice of
+    /// theirs lets more pass than they are asked about now.
+    pub fn stricter(&self, mirror: &str, union: &Union) -> Option<Asking> {
+        self.grants.get(mirror)?.asking?.over(union)
+    }
+
+    /// Whatever the person let go unasked in one is asked about again.
+    pub fn tighten(&mut self, mirror: &str, union: Option<&Union>) {
+        let asking = union.and_then(|union| self.stricter(mirror, union));
+        if let Some(grant) = self.grants.get_mut(mirror) {
+            grant.hands.clear();
+            grant.asking = asking;
+        }
     }
 
     /// The yes to what a union says now: `print` is that of its words.

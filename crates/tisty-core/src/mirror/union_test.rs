@@ -3,7 +3,7 @@ use serde_json::json;
 use super::*;
 use crate::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
 use crate::mirror::{
-    Act, Desk, Lands, Pause, Row, Stood, Texts, foresee, foresee_let_go, let_go, round,
+    Act, Asking, Desk, Lands, Pause, Row, Stood, Texts, foresee, foresee_let_go, let_go, round,
 };
 use crate::model::FolderId;
 use crate::selecting::{Computer, ComputerMark, Pattern};
@@ -136,6 +136,7 @@ impl World {
                 .map(|one| (one.place.clone(), self.out.join(&one.place)))
                 .collect(),
             lands: None,
+            asking: None,
         };
         self.book.grant(&named(&whose(), key), Some(grant));
     }
@@ -200,6 +201,19 @@ impl World {
         let told = round(&home, &mut self.book, &things, &mut Nobody);
         crate::mirror::round::tests::same(&seen, &told);
         told.into_iter().map(|one| one.act).collect()
+    }
+
+    /// The person says how much the one it has asks from now on.
+    fn chooses(&mut self, asking: Asking) {
+        let state = self.state();
+        let set = state.mirrors().next().unwrap();
+        let mut grant = self
+            .book
+            .granted(&set.name(), &set.print())
+            .unwrap()
+            .clone();
+        grant.asking = Some(asking);
+        self.book.grant(&set.name(), Some(grant));
     }
 
     fn files(&self) -> Vec<String> {
@@ -623,6 +637,50 @@ fn a_place_that_is_not_here_holds_only_itself() {
     assert_eq!(laid.due.len(), 1);
     let whys: Vec<_> = laid.held.iter().map(|one| one.why).collect();
     assert_eq!(whys, [Why::NoPlace, Why::Moved]);
+}
+
+#[test]
+fn the_person_is_asked_as_much_as_they_chose_whatever_the_union_asks_for() {
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    let mut union = plain();
+    (union.asks.out, union.asks.back) = (true, true);
+    world.with(&union);
+    assert_eq!(world.turn(), [Act::Wait(Why::Asks)]);
+    world.chooses(Asking::First);
+    assert_eq!(world.turn(), [Act::Wait(Why::First)]);
+    world.chooses(Asking::Free);
+    assert_eq!(world.turn(), [Act::Write]);
+
+    let more = NOTES.replace("# One", "# Two");
+    world.says(id, &more, Way::Typed);
+    world.chooses(Asking::Each);
+    assert_eq!(world.turn(), [Act::Wait(Why::Asks)]);
+    world.chooses(Asking::First);
+    assert_eq!(world.turn(), [Act::Write], "it went out before");
+    world.says(
+        id,
+        &format!("{more}more\n"),
+        Way::Sheet("two.example".into()),
+    );
+    world.chooses(Asking::Free);
+    assert_eq!(
+        world.turn(),
+        [Act::Wait(Why::Others)],
+        "words of others are apart"
+    );
+}
+
+#[test]
+fn asked_nothing_the_person_still_sees_what_another_program_runs() {
+    let mut world = World::new();
+    world.doc(NOTES);
+    let mut union = plain();
+    union.to[0].at = "{who}/run.sh".into();
+    world.with(&union);
+    world.chooses(Asking::Free);
+    let due = world.due().due;
+    assert_eq!((due[0].asks.out, due[0].asks.back), (true, false));
 }
 
 #[test]
