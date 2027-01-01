@@ -5,7 +5,6 @@ use serde_json::Value;
 use tisty_core::api::syncing::agents::{self, hook_run};
 use tisty_core::api::syncing::linked as files;
 use tisty_core::processes::Held;
-use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::agents::AgentsRunHook;
 use tisty_plugin::calls::docs::Body;
 use tisty_plugin::calls::{Fault, json as said, read};
@@ -16,7 +15,6 @@ use crate::answers::user_hooks::{self, Trial, Tried};
 use crate::platform::{Current, Tether};
 use crate::plugin_bridge::Refused;
 use crate::plugins::Pass;
-use crate::plugins::asking::LetIn;
 use crate::plugins::asking::run_once::{Script, Shown as Running};
 use crate::plugins::kept::why::because;
 use crate::{Refusal, Session, held};
@@ -155,15 +153,14 @@ pub fn leaving(plugin: &str, ticket: &str) -> Result<Script, Refused> {
 /// The yes to that ticket: the very script the person read runs, once, held until it ends.
 pub fn run(
     session: &Mutex<Session>,
-    (plugin, let_in): (&str, LetIn<'_>),
+    pass: &Pass,
     ticket: &str,
     shown: Running<'_>,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Ended, Refused> {
-    let pass = let_in(Method::AgentsRunHook)?;
-    let asked = WAITING.of(plugin, ticket)?;
-    WAITING.drop(plugin);
-    let trial = allowed(session, &pass, &asked)?;
+    let asked = WAITING.of(pass.id(), ticket)?;
+    WAITING.drop(pass.id());
+    let trial = allowed(session, pass, &asked)?;
     if stopped() {
         return Err(Refused::Cancelled);
     }

@@ -2,12 +2,14 @@ use std::path::PathBuf;
 
 use serde_json::{Value, json};
 use tisty_core::api::syncing::agents::hook_run;
+use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::files::PlaceKind;
 use tisty_plugin::placed::Placed;
 
 use super::*;
 use crate::plugins::asking::run_once::look;
 use crate::plugins::asking::sends::{Leaves, To, What};
+use crate::plugins::door::pass::let_in;
 use crate::plugins::kept::runs::Runs;
 
 const KEY: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";
@@ -80,7 +82,8 @@ impl Lab {
             runs: &runs,
             tell: &|_| (),
         };
-        run(&self.who, asked, &self.paths, shown, &|| false)
+        let pass = let_in(self.who.clone(), Method::ProcessesRun)?;
+        run(&pass, asked, &self.paths, shown, &|| false)
     }
 
     fn told(&self, args: &Value) -> Value {
@@ -155,6 +158,32 @@ fn it_does_not_run_in_a_folder_taken_back_or_changed_while_the_person_was_asked(
         lab.gives(&now);
         assert_eq!(lab.runs(asked).unwrap_err(), Refused::Changed);
     }
+}
+
+#[test]
+fn taking_the_folder_back_ends_what_runs_there() {
+    let lab = Lab::new("taken-while-it-runs");
+    let archive = lab.folder("archive");
+    lab.gives(&[("archive", &archive)]);
+    let args = asking(
+        "echo ran > began\nsleep 60",
+        "Set-Content began ran\nStart-Sleep -Seconds 60",
+        &json!({ "place": "archive" }),
+    );
+    let asked = lab.asks(&args).unwrap();
+    let began = Instant::now();
+
+    let ran = std::thread::scope(|all| {
+        let running = all.spawn(|| lab.runs(asked));
+        while !archive.join("began").exists() && !running.is_finished() {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        lab.gives(&[]);
+        running.join().unwrap()
+    });
+
+    assert_eq!(ran.unwrap_err(), Refused::Cancelled);
+    assert!(began.elapsed() < Duration::from_secs(50));
 }
 
 #[test]

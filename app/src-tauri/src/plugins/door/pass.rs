@@ -287,14 +287,19 @@ impl Pass {
     /// Whether the call may go on: its plugin open as it was, and a yes still said to all it asked.
     pub(crate) fn stands(&self, approved: &Approved) -> bool {
         if self.whole.load(Ordering::SeqCst) || !matches!(self.method, Method::Next(_)) {
-            return approved.stands(&self.record, self.method);
+            return approved.stands(&self.record, self.method)
+                && approved.is_open_as(&self.record.id, |now| self.still_yes(now));
         }
         approved.is_open_as(&self.record.id, |now| {
             *now == self.record
                 || (now.print == self.record.print
                     && lacks::person(now, self.method).is_none()
-                    && self.used().iter().all(|one| one.is_yes(now)))
+                    && self.still_yes(now))
         })
+    }
+
+    fn still_yes(&self, now: &Installed) -> bool {
+        self.used().iter().all(|one| one.is_yes(now))
     }
 }
 

@@ -3,12 +3,16 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use serde_json::json;
+use tisty_plugin::bridge::Method;
+use tisty_plugin::manifest::Reach;
 
 use super::*;
 use crate::answers::hooks_original::tests::{body, body_within, set, written};
 use crate::plugins::asking::agents::hooks::tests::{CLAUDE, Lab, lab_of, plugin};
+use crate::plugins::calls::agents::tests::grant;
 use crate::plugins::door::pass::let_in;
 use crate::plugins::door::pass::testing::passing;
+use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::runs::Runs;
 
 const NAME: &str = "guard.js";
@@ -49,7 +53,7 @@ fn runs(lab: &Lab, asked: &Value, stopped: &dyn Fn() -> bool) -> (Result<Ended, 
     let ticket = asked["ticket"].as_str().unwrap();
     let ran = run(
         &lab.lent.session,
-        (&lab.record.id, &|one| let_in(lab.record.clone(), one)),
+        &let_in(lab.record.clone(), Method::AgentsRunHook).unwrap(),
         ticket,
         shown,
         stopped,
@@ -252,6 +256,47 @@ fn a_yes_enters_no_distribution_once_its_permission_is_gone() {
         )
     );
     assert!(!marker.exists());
+}
+
+#[test]
+fn a_trial_ends_when_what_it_leans_on_is_taken_back_and_with_nothing_else() {
+    let under_way = "setTimeout(() => process.exit(0), 3000);";
+    let Some((mut lab, marker)) = lab("try-taken-back", under_way) else {
+        return;
+    };
+    lab.record.granted.push(grant(WSL, Reach::Everything));
+    for (distro, taken, ends) in [
+        (Some("Ubuntu"), WSL, true),
+        (None, "agents.hooks", true),
+        (None, WSL, false),
+    ] {
+        let ticket = asks(&lab).unwrap()["ticket"].as_str().unwrap().to_owned();
+        let approved = Approved::default();
+        assert!(approved.open(lab.record.clone()));
+        let pass = let_in(lab.record.clone(), Method::AgentsRunHook).unwrap();
+        // No distribution is on every computer: the trial runs here, let in as one of a distribution is.
+        assert!(enters(&pass, distro));
+        let shown = Running {
+            runs: &Runs::default(),
+            tell: &|_| (),
+        };
+
+        let ran = run(&lab.lent.session, &pass, &ticket, shown, &|| {
+            if marker.exists() {
+                let mut less = lab.record.clone();
+                less.granted.retain(|one| one.id != taken);
+                approved.renew(less);
+            }
+            !pass.stands(&approved)
+        });
+
+        assert!(marker.exists());
+        std::fs::remove_file(&marker).unwrap();
+        match ends {
+            true => assert_eq!(ran, Err(Refused::Cancelled), "{taken}"),
+            false => assert_eq!(ran.unwrap().code, Some(0), "{taken}"),
+        }
+    }
 }
 
 fn lacking(permission: &'static str, ask: tisty_plugin::calls::Ask) -> Refused {

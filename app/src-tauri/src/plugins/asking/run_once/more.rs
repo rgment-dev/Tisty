@@ -1,8 +1,9 @@
 //! What a script run once has beside its own words: what it is sent and given, the folder it works in and what of it comes back.
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tisty_core::api::mcp::agent::veils_in;
@@ -19,11 +20,14 @@ use tisty_plugin::record::Installed;
 use super::{self as process, Asked, Ran, without_the_last_word};
 use crate::platform::{Current, Tether};
 use crate::plugin_bridge::lacks;
+use crate::plugins::Pass;
 use crate::plugins::asking::scripts::given;
 use crate::plugins::asking::sends::Works;
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::standing::on_this_computer;
 use crate::plugins::kept::scripts::{WSL, known_secret, leads, runs_with, still_given, told_at};
+
+const LOOKED_EVERY: Duration = Duration::from_millis(250);
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct More {
@@ -201,7 +205,7 @@ fn wanted(
 }
 
 pub fn run(
-    record: &Installed,
+    pass: &Pass,
     asked: Asked,
     paths: &Paths,
     shown: process::Shown<'_>,
@@ -210,25 +214,33 @@ pub fn run(
     let asked_at = Instant::now();
     let wanted = match &asked.more.at {
         Some(at) => at.wanted.clone(),
-        None => wanted(record, &asked, None)?,
+        None => wanted(pass.whole(), &asked, None)?,
     };
     // The person may have taken the folder back, or the leave to work in a distribution, while they were asked.
     if wanted.distro.is_some() {
-        may_use_a_distro(record)?;
+        pass.needs(WSL)?;
     }
-    if let Some(place) = &wanted.place {
-        let all = placed::lasting(&paths.private(), &record.id)?;
-        if !still_given(&all, place, wanted.distro.as_ref()) {
-            return Err(Refused::Changed);
+    let private = paths.private();
+    if !folder_stays(&private, pass.id(), &wanted)? {
+        return Err(Refused::Changed);
+    }
+    let looked = Cell::new((Instant::now(), true));
+    let stopped = || {
+        let (at, stays) = looked.get();
+        if stays && at.elapsed() >= LOOKED_EVERY {
+            // What cannot be read now is not a no.
+            let stays = folder_stays(&private, pass.id(), &wanted).unwrap_or(true);
+            looked.set((Instant::now(), stays));
         }
-    }
+        !looked.get().1 || stopped()
+    };
     let vars = asked.more.vars.clone().unwrap_or_default();
     let runner = Runner::of(&wanted.name, wanted.distro.as_ref());
     let ready = scripts::once(paths.cache(), &wanted, runner, vars).map_err(|why| not_run(&why))?;
     if stopped() {
         return Err(Refused::Cancelled);
     }
-    let going = shown.runs.begin(record, &asked.name, shown.tell);
+    let going = shown.runs.begin(pass.whole(), &asked.name, shown.tell);
     let held = Held {
         stopped: &|| stopped() || going.stopped(),
         tied: &|child| Current.tethered(child),
@@ -247,6 +259,14 @@ pub fn run(
         return Err(Refused::Cancelled);
     }
     Ok(ended(ran, output.then_some(said)))
+}
+
+fn folder_stays(private: &Path, id: &str, wanted: &Wanted) -> Result<bool, Refused> {
+    let Some(place) = &wanted.place else {
+        return Ok(true);
+    };
+    let all = placed::lasting(private, id)?;
+    Ok(still_given(&all, place, wanted.distro.as_ref()))
 }
 
 fn not_run(why: &NotRun) -> Refused {
