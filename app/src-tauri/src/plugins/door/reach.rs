@@ -1,6 +1,8 @@
 use std::path::Path;
 
 use tisty_core::api::documents::policy::{self, Plugins};
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_core::model::FolderId;
 use tisty_core::model::Kept;
 use tisty_core::{State, Task};
 use tisty_plugin::bridge::{
@@ -195,6 +197,21 @@ impl Place {
                 .flatten(),
             held_back,
             ruled: ruled_for(state, &record.id, kept),
+        }
+    }
+
+    /// A folder something new would go in, which has no type of its own to be kept by.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub(super) fn into(state: &State, folder: Option<FolderId>, held_back: bool) -> Self {
+        let of_agents = |at: &FolderId| tisty_core::api::syncing::agents::holds_folder(state, *at);
+        Self {
+            folders: folders_up(state, folder),
+            root: folder.filter(of_agents).map(|_| Root::Agents),
+            held_back,
+            ruled: Ruled {
+                seen: Seen::Visible,
+                types: Vec::new(),
+            },
         }
     }
 

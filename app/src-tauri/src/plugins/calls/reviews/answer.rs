@@ -1,5 +1,7 @@
 use std::sync::Mutex;
 
+#[cfg(test)]
+use crate::plugins::door::pass::testing::passing;
 use serde::Serialize;
 use serde_json::Value;
 use tisty_core::api::documents::awaiting::{Became, Shelf};
@@ -7,22 +9,24 @@ use tisty_plugin::calls::reviews::{ReviewOutcome, ReviewsDrop, ReviewsOutcome};
 use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::calls::{Fault, Refused, read};
 use tisty_plugin::family::Does;
+#[cfg(test)]
 use tisty_plugin::record::Installed;
 
-use crate::plugin_next::Asked;
+use crate::plugin_next::Called;
+use crate::plugins::Pass;
 use crate::plugins::asking::reviews::{became, made, proposed_as, settled, take_back};
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::waiting::moved;
 use crate::plugins::kept::why::failed;
 use crate::{Session, held};
 
-pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
+pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
     let session = asked.app.state::<Mutex<Session>>();
     caught_up(&session)?;
     let desk = Desk {
         session: &session,
-        record: asked.record,
+        pass: asked.pass,
         stopped: asked.stopped,
     };
     let answer = desk.answered(asked.door.name, asked.args)?;
@@ -41,7 +45,7 @@ pub(crate) fn told_to(
 ) -> Result<Value, Fault> {
     let desk = Desk {
         session,
-        record,
+        pass: &passing(record),
         stopped: &|| false,
     };
     desk.answered(name, args)
@@ -49,7 +53,7 @@ pub(crate) fn told_to(
 
 pub(super) struct Desk<'a> {
     pub(super) session: &'a Mutex<Session>,
-    pub(super) record: &'a Installed,
+    pub(super) pass: &'a Pass,
     pub(super) stopped: &'a dyn Fn() -> bool,
 }
 
@@ -69,14 +73,14 @@ impl Desk<'_> {
     fn ended(&self, asked: &ReviewsOutcome) -> Result<ReviewOutcome, Fault> {
         let name = asked.review.as_str();
         let now = held(self.session);
-        let answer = match became(&now, self.record, name)? {
+        let answer = match became(&now, &self.pass.whose(), name)? {
             Became::Waits => Outcome::Waiting,
             Became::Taken => Outcome::Done,
             Became::Left => Outcome::Declined,
             Became::Gone => return Err(Refused::Missing.into()),
         };
         let things = match answer {
-            Outcome::Done => made(&now, self.record, name)?,
+            Outcome::Done => made(&now, self.pass, name)?,
             _ => Vec::new(),
         };
         Ok(ReviewOutcome { answer, things })
@@ -85,11 +89,18 @@ impl Desk<'_> {
     fn dropped(&self, asked: &ReviewsDrop) -> Result<Settled, Fault> {
         let id = proposed_as(asked.review.as_str()).ok_or(Refused::Missing)?;
         let shelf = Shelf::of(&held(self.session).paths);
-        match take_back(&shelf, id, self.record).map_err(failed)? {
+        match take_back(&shelf, id, &self.pass.whose()).map_err(failed)? {
             true => Ok(settled(Outcome::Done, None)),
             false => Err(Refused::Missing.into()),
         }
     }
+}
+
+/// Whether anything of a mirror can be its own.
+pub(super) fn mirrors(pass: &Pass) -> bool {
+    ["mirror.out", "mirror.in"]
+        .iter()
+        .any(|one| pass.holds(one))
 }
 
 fn said<T: Serialize>(value: &T) -> Result<Value, Fault> {

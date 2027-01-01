@@ -18,19 +18,19 @@ impl Desk<'_> {
             .parse()
             .map_err(|()| Refused::Missing)?;
         if let Name::Other(_) = name {
-            return may_open(self.session, self.record, asked)
+            return may_open(self.session, self.pass.whole(), asked)
                 .map(|review| Opening::Clash { review });
         }
         let now = held(self.session);
         let proposed = Shelf::of(&now.paths).cards().map_err(failed)?;
-        let calls = shown_to(&now, self.record).map_err(failed)?;
-        let calls = calls.into_iter().map(|call| waits(&now, self.record, call));
+        let calls = shown_to(&now, self.pass).map_err(failed)?;
+        let calls = calls.into_iter().map(|call| waits(&now, self.pass, call));
         let one = with_agents(&now, proposed)
             .into_iter()
             .chain(calls)
             .filter(|one| one.of.as_ref().is_none_or(|of| now.state.thing_stands(of)))
             .find(|one| one.name == name)
-            .filter(|one| shown(&now, self.record, one))
+            .filter(|one| shown(&now, self.pass, one))
             .ok_or(Refused::Missing)?;
         if let Some(seen) = &asked.print.0
             && *seen != told_print(&now, &one)?

@@ -363,7 +363,7 @@ impl Past<'_> {
             return Ok(Side::Loose(text.as_str().to_owned()));
         }
         if let Thing::Review { review } = of {
-            let words = reviews::words(&held(self.session), self.pass.whole(), review.as_str())?;
+            let words = reviews::words(&held(self.session), self.pass, review.as_str())?;
             // It may be the plugin's own, so it is told apart from what is kept as a guess would be.
             let shown = veiled(&words, Hides::Known, &Seal::new([0; 32], ""));
             return Ok(Side::File(Told {

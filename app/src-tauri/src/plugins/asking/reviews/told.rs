@@ -1,20 +1,15 @@
 //! What waits that a plugin may be told of.
 
+use crate::plugins::Pass;
 use tisty_core::api::documents::awaiting::{self, By, Name, Shelf, Waits};
 use tisty_core::api::syncing::agents;
 use tisty_core::event::{DocAdd, Event, Said as Told, Thing as Kept};
 use tisty_core::model::{FolderId, Kept as Paper};
 use tisty_core::{Op, State};
-use tisty_plugin::bridge::{Kind as Types, Target, holds, reaches};
 use tisty_plugin::calls::Refused;
-use tisty_plugin::manifest::Root;
-use tisty_plugin::record::Installed;
 
 use super::{DOCS, OF_ITS_OWN, READ, called};
 use crate::Session;
-use crate::plugin_next::{doc_within, reached, read_through};
-use crate::plugins::kept::found::folders_up;
-use crate::plugins::kept::synced::whose;
 use crate::plugins::kept::waiting_prints::print_with_key;
 
 /// Where something waits: in a document, or in the folder something new would go to.
@@ -38,56 +33,51 @@ pub(crate) fn place_of<'a>(now: &'a Session, one: &Waits) -> Option<Place<'a>> {
 }
 
 /// The one judge of what a plugin is told of: out of its folder, or of what it could not read by itself, nothing is there.
-pub(crate) fn within(
-    now: &Session,
-    record: &Installed,
-    permission: &str,
-    place: Place<'_>,
-) -> bool {
+pub(crate) fn within(now: &Session, pass: &Pass, permission: &str, place: Place<'_>) -> bool {
     match place {
-        Place::In(kept) => reached(now, record, kept, permission),
+        Place::In(kept) => pass.reaches_doc(&now.state, kept, permission),
         Place::Into(folder) => {
-            let into = |one: &str| folder_reached(now, record, one, folder);
-            into(permission) && (!holds(record, DOCS) || into(DOCS))
+            let into = |one: &str| pass.makes_in(&now.state, folder, one);
+            into(permission) && (!pass.holds(DOCS) || into(DOCS))
         }
     }
 }
 
 /// Whether it may be told of what waits, which takes what reading it takes, or would take once it was made.
-fn told_of(now: &Session, record: &Installed, one: &Waits, place: Place<'_>) -> bool {
+fn told_of(now: &Session, pass: &Pass, one: &Waits, place: Place<'_>) -> bool {
     let would = match place {
         Place::In(_) => true,
-        Place::Into(folder) => would_read(now, record, one, folder),
+        Place::Into(folder) => would_read(now, pass, one, folder),
     };
-    would && told_there(now, record, place)
+    would && told_there(now, pass, place)
 }
 
-pub(crate) fn told_there(now: &Session, record: &Installed, place: Place<'_>) -> bool {
+pub(crate) fn told_there(now: &Session, pass: &Pass, place: Place<'_>) -> bool {
     match place {
-        Place::In(kept) => read_through(now, record, kept, READ),
+        Place::In(kept) => read_through(now, pass, kept, READ),
         Place::Into(folder) => {
-            let into = |one: &str| folder_reached(now, record, one, folder);
+            let into = |one: &str| pass.makes_in(&now.state, folder, one);
             into(READ) && into(DOCS)
         }
     }
 }
 
 /// A type the person keeps from a plugin is kept from it before there is a document too.
-fn would_read(now: &Session, record: &Installed, one: &Waits, folder: Option<FolderId>) -> bool {
+fn would_read(now: &Session, pass: &Pass, one: &Waits, folder: Option<FolderId>) -> bool {
     let Name::Proposed(id) = one.name else {
         return true;
     };
     let proposal = Shelf::of(&now.paths).read(id);
-    proposal.is_some_and(|one| reads_once_made(now, record, (id, folder), &one.text))
+    proposal.is_some_and(|one| reads_once_made(now, pass, (id, folder), &one.text))
 }
 
 pub(crate) fn reads_once_made(
     now: &Session,
-    record: &Installed,
+    pass: &Pass,
     (id, folder): (ulid::Ulid, Option<FolderId>),
     text: &str,
 ) -> bool {
-    would_be(now, id, folder, text).is_some_and(|made| read_through(now, record, &made, READ))
+    would_be(now, id, folder, text).is_some_and(|made| read_through(now, pass, &made, READ))
 }
 
 pub(crate) fn would_be(
@@ -115,17 +105,22 @@ pub(crate) fn would_be(
 }
 
 /// Whether it may follow there what it proposed itself, with no reading of what is there.
-pub(crate) fn follows(now: &Session, record: &Installed, place: Place<'_>) -> bool {
+pub(crate) fn follows(now: &Session, pass: &Pass, place: Place<'_>) -> bool {
     OF_ITS_OWN.iter().any(|permission| match place {
-        Place::In(kept) => doc_within(&now.state, record, kept, permission),
-        Place::Into(folder) => folder_reached(now, record, permission, folder),
+        Place::In(kept) => pass.doc_within(&now.state, kept, permission),
+        Place::Into(folder) => pass.makes_in(&now.state, folder, permission),
     })
 }
 
-pub(crate) fn may_read(now: &Session, record: &Installed, kept: &Paper) -> bool {
+/// Where it learns what a document says: that opens no more than reading it does.
+pub(super) fn read_through(now: &Session, pass: &Pass, kept: &Paper, permission: &str) -> bool {
+    pass.doc_within(&now.state, kept, permission) && pass.reads(&now.state, kept)
+}
+
+pub(crate) fn may_read(now: &Session, pass: &Pass, kept: &Paper) -> bool {
     OF_ITS_OWN
         .iter()
-        .any(|permission| read_through(now, record, kept, permission))
+        .any(|permission| read_through(now, pass, kept, permission))
 }
 
 /// What a plugin is told its words by. That of a clash comes made.
@@ -137,41 +132,21 @@ pub(crate) fn told_print(now: &Session, one: &Waits) -> Result<String, Refused> 
 }
 
 /// What a plugin is shown of what waits. What it proposed itself says only its own words to who may not read the rest.
-pub(crate) fn shown(now: &Session, record: &Installed, one: &Waits) -> bool {
+pub(crate) fn shown(now: &Session, pass: &Pass, one: &Waits) -> bool {
     if let Name::Called(id) = one.name {
         let call = Shelf::of(&now.paths).call(id);
-        return call.is_some_and(|call| called::shown(now, record, &call));
+        return call.is_some_and(|call| called::shown(now, pass, &call));
     }
     place_of(now, one).is_some_and(|place| match (&one.name, place) {
         // Whose it is and whether it may know of it was judged by its mirrors already.
-        (Name::Other(_), Place::In(_)) => follows(now, record, place),
+        (Name::Other(_), Place::In(_)) => follows(now, pass, place),
         (Name::Other(_), Place::Into(_)) => true,
-        _ => told_of(now, record, one, place) || is_own(record, one) && follows(now, record, place),
+        _ => told_of(now, pass, one, place) || is_own(pass, one) && follows(now, pass, place),
     })
 }
 
-pub(crate) fn is_own(record: &Installed, one: &Waits) -> bool {
-    matches!(&one.by, By::Plugin(by) if *by == whose(record))
-}
-
-pub(crate) fn folder_reached(
-    now: &Session,
-    record: &Installed,
-    permission: &str,
-    folder: Option<FolderId>,
-) -> bool {
-    let state = &now.state;
-    let folders = folders_up(state, folder);
-    let there = folder.is_none_or(|at| state.folders.contains_key(&at));
-    let target = Target::Doc {
-        folders: &folders,
-        root: folder
-            .filter(|at| agents::holds_folder(state, *at))
-            .map(|_| Root::Agents),
-        held_back: folder.is_some_and(|at| state.folder_away(at)),
-        kind: Types::DOC,
-    };
-    there && reaches(record, permission, target)
+pub(crate) fn is_own(pass: &Pass, one: &Waits) -> bool {
+    matches!(&one.by, By::Plugin(by) if *by == pass.whose())
 }
 
 pub(crate) fn with_agents(now: &Session, proposed: Vec<awaiting::Card>) -> Vec<Waits> {

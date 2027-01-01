@@ -68,7 +68,7 @@ fn seen(state: &State, records: &[Installed], at: Bar, id: &str) -> Option<Seen>
                 locked: state.shut(kept.id),
                 archived: state.held_away(kept),
                 by: by(&|one| doc_reached(state, one, kept), &|one| {
-                    Some(cards::kind(state, one, kept))
+                    Some(cards::kind(state, &one.id, kept))
                 }),
             })
         }

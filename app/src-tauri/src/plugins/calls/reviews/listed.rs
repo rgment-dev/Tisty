@@ -7,7 +7,7 @@ use tisty_plugin::calls::reviews::{ReviewCard, ReviewComputer, ReviewKind, Revie
 use tisty_plugin::calls::things::{MadeBy, Maker, Thing};
 use tisty_plugin::calls::{Fault, Listed, Refused};
 
-use super::answer::Desk;
+use super::answer::{Desk, mirrors};
 use super::notes::Words;
 use super::weighed;
 use crate::answers::agent_changes::veiled_text;
@@ -40,8 +40,8 @@ impl Desk<'_> {
         let clashes = (kinds.as_ref()).is_none_or(|all| all.contains(&ReviewKind::Clash));
         // The files are looked at with nothing held.
         let torn = match clashes {
-            true => torn(self.session, self.record),
-            false => Ok(Vec::new()),
+            true if mirrors(self.pass) => torn(self.session, self.pass.whole()),
+            _ => Ok(Vec::new()),
         };
         let only_those = (kinds.as_ref()).is_some_and(|all| *all == [ReviewKind::Clash]);
         let torn = match torn {
@@ -63,7 +63,7 @@ impl Desk<'_> {
                 Some(of) => self.only(&now, of).map(|(only, told)| (Some(only), told))?,
                 None => (None, true),
             };
-            let calls = shown_to(&now, self.record).map_err(failed)?;
+            let calls = shown_to(&now, self.pass).map_err(failed)?;
             let called = |one: &Waits| match one.name {
                 Name::Called(id) => calls.iter().find(|call| call.id == id),
                 _ => None,
@@ -80,13 +80,13 @@ impl Desk<'_> {
                         .as_ref()
                         .is_none_or(|all| all.contains(&kind_said(one.kind)))
                         && only.as_ref().is_none_or(|only| only.holds(&now, place))
-                }) && shown(&now, self.record, one)
+                }) && shown(&now, self.pass, one)
             };
             let mut all = with_agents(&now, proposed);
             all.extend(
                 calls
                     .iter()
-                    .map(|call| waits(&now, self.record, call.clone())),
+                    .map(|call| waits(&now, self.pass, call.clone())),
             );
             all.extend(torn.iter().filter_map(torn_waits));
             // With no reading, whether that is there is told only of what it proposed something for.
@@ -96,7 +96,7 @@ impl Desk<'_> {
                     return only.holds_any(&now, call);
                 }
                 place_of(&now, one).is_some_and(|place| only.holds(&now, place))
-                    && shown(&now, self.record, one)
+                    && shown(&now, self.pass, one)
             };
             if unread.is_some_and(|only| !all.iter().any(|one| there(only, one))) {
                 return Err(Refused::Missing.into());
@@ -119,18 +119,18 @@ impl Desk<'_> {
             if (self.stopped)() {
                 return Err(Refused::Cancelled.into());
             }
-            let (notes, kind) = words.told(&shelf, self.record);
+            let (notes, kind) = words.told(&shelf, self.pass.id());
             card.notes = notes;
             if card.kind == ReviewKind::New {
                 card.doc_kind = Some(kind);
             }
             if with_fields {
-                (card.fields, card.words_fields) = headers_told(self.session, self.record, &one);
+                (card.fields, card.words_fields) = headers_told(self.session, self.pass, &one);
             }
             let file = torn.iter().find(|torn| torn.review == card.review);
             (card.before, card.signs) = match file {
                 Some(torn) => (None, torn.file.as_ref().and_then(weighed::of_a_file)),
-                None => weighed::of_words(self.session, self.record, &one),
+                None => weighed::of_words(self.session, self.pass, &one),
             };
             items.push(card);
         }
@@ -157,8 +157,8 @@ impl Desk<'_> {
             ),
             _ => return Err(Refused::Unfit.into()),
         };
-        let told = told_there(now, self.record, place);
-        match told || follows(now, self.record, place) {
+        let told = told_there(now, self.pass, place);
+        match told || follows(now, self.pass, place) {
             true => Ok((only, told)),
             false => Err(Refused::Missing.into()),
         }
@@ -170,7 +170,7 @@ impl Desk<'_> {
         let place = place_of(now, one);
         let title = Some(veiled_text(&one.title)).filter(|title| !title.trim().is_empty());
         let kept = match place {
-            Some(Place::In(kept)) => Some(kept).filter(|kept| may_read(now, self.record, kept)),
+            Some(Place::In(kept)) => Some(kept).filter(|kept| may_read(now, self.pass, kept)),
             _ => None,
         };
         let called = kept.and_then(|kept| kept.title.as_deref().map(veiled_text));
@@ -184,7 +184,7 @@ impl Desk<'_> {
         let card = ReviewCard {
             review: one.name.to_string(),
             kind: kind_said(one.kind),
-            doc_kind: kept.map(|kept| cards::kind(&now.state, self.record, kept)),
+            doc_kind: kept.map(|kept| cards::kind(&now.state, self.pass.id(), kept)),
             of: place.map(thing).transpose()?.flatten(),
             by: made_by(&one.by),
             computer: computer_of(now, &one.by),
@@ -195,7 +195,7 @@ impl Desk<'_> {
             print: told_print(now, one).unwrap_or_default(),
             why: one.why.as_deref().map(veiled_text),
             notes: Vec::new(),
-            mine: is_own(self.record, one),
+            mine: is_own(self.pass, one),
             mirror: None,
             place: None,
             fields: None,
@@ -203,7 +203,7 @@ impl Desk<'_> {
             before: None,
             signs: None,
         };
-        Ok((card, Words::of(now, self.record, one, kept, lang)))
+        Ok((card, Words::of(now, self.pass, one, kept, lang)))
     }
 }
 

@@ -1,11 +1,11 @@
 //! What a plugin is told beside what waits, worked out with nothing held.
 
+use crate::plugins::Pass;
 use tisty_core::api::documents::awaiting::{Kind, Name, Shelf, Waits};
 use tisty_core::api::documents::docs::{self, print_of_text};
 use tisty_core::api::syncing::agents::Kind as Written;
 use tisty_core::model::Kept as Paper;
 use tisty_markdown::front;
-use tisty_plugin::record::Installed;
 
 use crate::plugin_bridge::words::kinds as kinds_in;
 use crate::plugins::asking::reviews::{assistants_run, files, reads, sent};
@@ -38,7 +38,7 @@ enum Said {
 impl Words {
     pub(super) fn of(
         now: &Session,
-        record: &Installed,
+        pass: &Pass,
         one: &Waits,
         read: Option<&Paper>,
         lang: &'static str,
@@ -57,9 +57,9 @@ impl Words {
                 let sent = sent.unwrap_or_default();
                 Said::Called {
                     runs: assistants_run(&sent),
-                    kind: kind_of(record, &sent),
+                    kind: kind_of(pass.id(), &sent),
                     docs: call
-                        .filter(|call| reads(now, record, call))
+                        .filter(|call| reads(now, pass, call))
                         .map_or_else(Vec::new, |call| files(now, &call)),
                 }
             }
@@ -81,7 +81,7 @@ impl Words {
     }
 
     /// Also of what type they are, by themselves.
-    pub(super) fn told(self, shelf: &Shelf, record: &Installed) -> (Vec<String>, String) {
+    pub(super) fn told(self, shelf: &Shelf, plugin: &str) -> (Vec<String>, String) {
         let mut moved = false;
         let runs_it = |runs: bool| runs.then_some("reviewRuns");
         let (taken, base, kind) = match self.said {
@@ -89,7 +89,7 @@ impl Words {
                 Some(one) => (
                     runs_it(assistants_run(&one.text)),
                     one.card.base,
-                    kind_of(record, &one.text),
+                    kind_of(plugin, &one.text),
                 ),
                 None => (None, None, "doc".to_owned()),
             },
@@ -119,8 +119,8 @@ impl Words {
 }
 
 /// As a list of documents would say it of one that says that.
-fn kind_of(record: &Installed, text: &str) -> String {
-    let mark = format!("{}/", record.id);
+fn kind_of(plugin: &str, text: &str) -> String {
+    let mark = format!("{plugin}/");
     let own = || {
         kinds_in(text)
             .into_iter()

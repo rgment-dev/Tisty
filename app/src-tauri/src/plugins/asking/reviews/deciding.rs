@@ -15,7 +15,7 @@ use ulid::Ulid;
 
 use super::brought::made_of_draft;
 use super::called::waiting_at;
-use super::{calls, made};
+use super::{calls, judging, made};
 use crate::answers::agent_changes::veiled_text;
 use crate::answers::papers::{made_as, written_by_hand};
 use crate::plugins::kept::approved::Approved;
@@ -308,10 +308,13 @@ pub fn plugin_review_made(
 ) -> Answer<Vec<tisty_plugin::calls::things::Thing>> {
     only(&window, "main")?;
     let record = approved.record(&id).ok_or_else(gone)?;
+    let Some(pass) = judging(&record) else {
+        return Ok(Vec::new());
+    };
     let now = held(&session);
     let things = match doc {
-        Some(file) => made_of_draft(&now, &record, &review, &file),
-        None => made(&now, &record, &review),
+        Some(file) => made_of_draft(&now, &pass, &review, &file),
+        None => made(&now, &pass, &review),
     };
     things.map_err(refusal)
 }

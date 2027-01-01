@@ -20,6 +20,8 @@ use crate::plugin_bridge::cards;
 use crate::plugins::asking::reviews::brought::made_of_draft;
 use crate::plugins::asking::reviews::words;
 use crate::plugins::asking::reviews::{DOCS, PROPOSE, READ};
+use crate::plugins::door::pass::testing::pass;
+use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::doc_named;
 use crate::plugins::kept::waiting::swept;
 use crate::plugins::kept::waiting_prints::print_with_key;
@@ -357,7 +359,7 @@ impl Room {
     fn call(&self, who: &Installed, name: &str, args: Value) -> Result<Value, Fault> {
         let desk = Desk {
             session: &self.session,
-            record: who,
+            pass: &passing(who),
             stopped: &|| false,
         };
         desk.answered(name, &args)
@@ -726,7 +728,7 @@ fn a_call_stopped_by_the_person_leaves_nothing_waiting() {
     let who = all_of_it();
     let desk = Desk {
         session: &room.session,
-        record: &who,
+        pass: &passing(&who),
         stopped: &|| true,
     };
 
@@ -1267,7 +1269,7 @@ fn the_headers_of_what_waits_are_told_to_who_may_be_shown_its_words() {
 
     for review in [&change, &new] {
         for who in [all_of_it(), reader.clone(), blind()] {
-            assert!(words(&crate::held(&room.session), &who, review).is_ok());
+            assert!(words(&crate::held(&room.session), &passing(&who), review).is_ok());
             let told = json!([{ "mood": "calm" }, null]);
             assert_eq!(headers_of(&room, &who, review), told);
         }
@@ -1578,14 +1580,15 @@ fn what_came_out_of_the_draft_of_an_agent_is_told_to_who_may_read_it() {
         let card = items.find(|one| one["review"] == review.as_str()).unwrap();
         let mut now = crate::held(&session);
         let doc = approve(&mut now, Some(&homes), &id, &print, &whom).unwrap();
-        let told = |who: &Installed| json!(made_of_draft(&now, who, &review, &doc.id).unwrap());
+        let told =
+            |who: &Installed| json!(made_of_draft(&now, &passing(who), &review, &doc.id).unwrap());
 
         assert_eq!(told(&all), json!([{ "doc": doc.id }]));
         assert_eq!(told(&blind()), json!([]));
         assert_eq!(told(&over(Ulid::generate())), json!([]));
         let kept = doc_named(&now.state, &doc.id).unwrap();
-        assert_eq!(card["docKind"], cards::kind(&now.state, &all, kept));
-        assert!(made_of_draft(&now, &all, "p-1", &doc.id).is_err());
+        assert_eq!(card["docKind"], cards::kind(&now.state, &all.id, kept));
+        assert!(made_of_draft(&now, &passing(&all), "p-1", &doc.id).is_err());
     }
 }
 
@@ -1709,4 +1712,32 @@ fn a_memory_is_never_changed_by_a_proposal() {
         Refused::Unfit
     );
     assert!(room.cards().is_empty());
+}
+
+#[test]
+fn a_look_at_what_waits_ends_with_what_it_told_from_and_not_with_the_rest() {
+    let room = room();
+    let page = room.page(UNO);
+    room.lay_on(&page, UNO, DOS, 1);
+    let everywhere = |all: &[&'static str]| {
+        let all: Vec<_> = all.iter().map(|one| (*one, Reach::Everything)).collect();
+        granted(&all)
+    };
+    let who = everywhere(&[READ, DOCS, PROPOSE, "tasks.read"]);
+    let stands = |left: &[&'static str]| {
+        let pass = pass(&who, "reviews.list");
+        let desk = Desk {
+            session: &room.session,
+            pass: &pass,
+            stopped: &|| false,
+        };
+        let said = desk.answered("reviews.list", &json!({})).unwrap();
+        assert_eq!(said["items"].as_array().unwrap().len(), 1);
+        let approved = Approved::default();
+        assert!(approved.open(everywhere(left)));
+        pass.stands(&approved)
+    };
+    assert!(stands(&[READ, DOCS, PROPOSE]));
+    assert!(!stands(&[READ, PROPOSE, "tasks.read"]));
+    assert!(!stands(&[DOCS, PROPOSE, "tasks.read"]));
 }

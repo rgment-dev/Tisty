@@ -10,7 +10,8 @@ use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 use ulid::Ulid;
 
-use super::super::{PROPOSE, Place, fits_a_change, fits_something_new, within};
+use super::super::{PROPOSE, Place, fits_a_change, fits_something_new, judging, within};
+use crate::plugins::Pass;
 use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal, Session, blamed};
 
@@ -116,24 +117,30 @@ pub(super) fn may_land(
     if will.len() as u64 > BODY_AT_MOST {
         return Err(Refusal::of("documentTooLong"));
     }
-    let fits = |place: Place<'_>, fits: Result<(), Fault>| match within(now, record, PROPOSE, place)
-    {
+    let unreached = || Refusal::of("reviewOutOfReach");
+    let fits = |pass: &Pass, place: Place<'_>, fits: Result<(), Fault>| match within(
+        now, pass, PROPOSE, place,
+    ) {
         true => fits.map_err(refusal),
-        false => Err(Refusal::of("reviewOutOfReach")),
+        false => Err(unreached()),
     };
     let (Some(kept), Some(was)) = (site.kept, site.now.as_deref()) else {
         let folder = site.folder;
         if folder.is_some_and(|at| !now.state.folders.contains_key(&at)) {
             return Err(Refusal::of("noSuchFolder"));
         }
+        let pass = judging(record).ok_or_else(unreached)?;
         return fits(
+            &pass,
             Place::Into(folder),
-            fits_something_new(now, record, folder, will),
+            fits_something_new(now, pass.id(), folder, will),
         );
     };
+    let pass = judging(record).ok_or_else(unreached)?;
     fits(
+        &pass,
         Place::In(kept),
-        fits_a_change(now, record, kept, (was, will)),
+        fits_a_change(now, &pass, kept, (was, will)),
     )?;
     // Words of an assistant nobody approved yet would be taken in with these, unread.
     let unread = agents::owns(&now.paths.docs(), &now.state, kept)

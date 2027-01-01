@@ -2,12 +2,12 @@
 
 use std::sync::Mutex;
 
+use crate::plugins::Pass;
 use tisty_core::api::documents::awaiting::{Name, Shelf, Waits};
 use tisty_core::api::syncing::agents;
 use tisty_core::model::Kept as Paper;
 use tisty_plugin::calls::things::FieldsRead;
 use tisty_plugin::calls::{Fault, Refused};
-use tisty_plugin::record::Installed;
 
 use super::called;
 use super::told::{Place, follows, may_read, place_of, shown, with_agents, would_be};
@@ -16,12 +16,12 @@ use crate::plugins::kept::why::failed;
 use crate::{Session, held};
 
 /// What something that waits says, for who may be shown it. To be covered by whoever hands it on.
-pub(crate) fn words(now: &Session, record: &Installed, name: &str) -> Result<String, Fault> {
+pub(crate) fn words(now: &Session, pass: &Pass, name: &str) -> Result<String, Fault> {
     let name: Name = name.parse().map_err(|()| Refused::Missing)?;
     let shelf = Shelf::of(&now.paths);
     let all = with_agents(now, shelf.cards().map_err(failed)?);
     let mut all = all.iter().filter(|one| one.name == name);
-    if !all.any(|one| shown(now, record, one)) {
+    if !all.any(|one| shown(now, pass, one)) {
         return Err(Refused::Missing.into());
     }
     // It may be several files, and none of them is what waits by itself.
@@ -43,10 +43,10 @@ fn words_of(now: &Session, name: &Name) -> Option<String> {
 /// What the headers of the words that wait say: those of the document, and those its words begin with.
 pub(crate) fn headers_told(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     one: &Waits,
 ) -> (Option<FieldsRead>, Option<FieldsRead>) {
-    let text = readable(&held(session), record, one);
+    let text = readable(&held(session), pass, one);
     let Some(text) = text.as_deref().map(fields::covered) else {
         return (None, None);
     };
@@ -55,8 +55,8 @@ pub(crate) fn headers_told(
 }
 
 /// Whoever may be shown those words may be told their headers, unless a yes would leave a type kept from the plugin.
-pub(crate) fn readable(now: &Session, record: &Installed, one: &Waits) -> Option<String> {
-    if !shown(now, record, one) {
+pub(crate) fn readable(now: &Session, pass: &Pass, one: &Waits) -> Option<String> {
+    if !shown(now, pass, one) {
         return None;
     }
     let (id, folder, page_of) = match place_of(now, one)? {
@@ -70,8 +70,8 @@ pub(crate) fn readable(now: &Session, record: &Installed, one: &Waits) -> Option
     };
     let told = match one.name {
         // No call shows a plugin the words of one that waits, so they are told as those of a document are.
-        Name::Called(_) => may_read(now, record, &made),
-        _ => follows(now, record, Place::In(&made)),
+        Name::Called(_) => may_read(now, pass, &made),
+        _ => follows(now, pass, Place::In(&made)),
     };
     told.then_some(text)
 }

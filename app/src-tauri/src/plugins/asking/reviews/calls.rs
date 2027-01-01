@@ -8,16 +8,16 @@ use tisty_core::api::documents::awaiting::{Called, Name, Shelf};
 use tisty_core::api::documents::docs;
 use tisty_core::model::DocId;
 use tisty_core::witness::channel;
-use tisty_plugin::bridge::{Method, holds};
+use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
-use super::PROPOSE;
 use super::called::{Taking, leave, method_of, reads, taking};
 use super::deciding::{named_here, refusal};
+use super::{PROPOSE, judging};
 use crate::answers::agents_sync;
 use crate::plugin_bridge::agents::again;
 use crate::plugins::Pass;
@@ -101,10 +101,10 @@ fn answers(caller: Caller<'_>, call: &Called) -> Answer<(Pass, Method)> {
     }
     let method = method_of(call).ok_or_else(|| Refusal::of("reviewUnfit"))?;
     let unreached = || Refusal::of("reviewOutOfReach");
-    if !holds(record, PROPOSE) {
+    let pass = again(record)(method).map_err(|_| unreached())?;
+    if !pass.holds(PROPOSE) {
         return Err(unreached());
     }
-    let pass = again(record)(method).map_err(|_| unreached())?;
     Ok((pass, method))
 }
 
@@ -133,7 +133,8 @@ pub(crate) fn asked(
             says.is_none_or(|says| docs::print_of_text(&says) != *print)
         };
         let stale = call.docs.iter().any(moved);
-        let reads = (caller.record()).is_some_and(|record| reads(&now, record, &call));
+        let reads =
+            (caller.record().and_then(judging)).is_some_and(|pass| reads(&now, &pass, &call));
         (shelf, call, stale, reads)
     };
     let judged = answers(caller, &call).and_then(|(pass, method)| {

@@ -1,18 +1,15 @@
 use serde_json::Value;
 use tauri::AppHandle;
-use tisty_core::model::Kept;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::family::{Does, Door};
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::{CLOCK, DOCS as WORDS, DRAFTS, PROCESSES, TASKS};
 
-use crate::Session;
 use crate::plugin_docs::HandAt;
 use crate::plugins::Pass;
 use crate::plugins::calls::{
     self, activity, clock, device, files, history, network, scripts, store, tasks, texts,
 };
-pub(crate) use crate::plugins::door::reach::{doc_reached, doc_reached_by, doc_within};
 pub(crate) use crate::plugins::kept::watches as live;
 
 pub mod assistants;
@@ -83,20 +80,6 @@ impl<'a> From<&'a Called<'a>> for Asked<'a> {
     }
 }
 
-pub(crate) fn reached(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> bool {
-    doc_reached_by(&now.state, record, kept, permission)
-}
-
-// Where it learns what a document says, or said: that opens no more than reading it does.
-pub(crate) fn read_through(
-    now: &Session,
-    record: &Installed,
-    kept: &Kept,
-    permission: &str,
-) -> bool {
-    doc_within(&now.state, record, kept, permission) && doc_reached(&now.state, record, kept)
-}
-
 type Answers = fn(&Asked<'_>) -> Result<Value, Fault>;
 type AnswersWithAPass = fn(&Called<'_>) -> Result<Value, Fault>;
 
@@ -111,6 +94,7 @@ fn passed(name: &str) -> Option<AnswersWithAPass> {
         "live" => calls::live::answer,
         "network" => network::answer,
         "processes" => scripts::answer,
+        "reviews" => calls::reviews::answer,
         "store" => store::answer,
         "tasks" => tasks::tending::answer,
         "texts" => texts::answer,
@@ -126,7 +110,6 @@ fn answers(name: &str) -> Option<Answers> {
         _ => match name.split_once('.')?.0 {
             "drafts" => drafts::answer,
             "mirror" => mirror::answer,
-            "reviews" => calls::reviews::answer,
             #[cfg(tisty_flag = "plugin_talks")]
             "talks" => talks::answer,
             _ => return None,

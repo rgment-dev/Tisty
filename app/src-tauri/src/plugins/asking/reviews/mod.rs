@@ -7,7 +7,11 @@ pub(crate) mod looked;
 mod told;
 mod words;
 
+use crate::plugin_bridge::agents::again;
+use crate::plugins::Pass;
+use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::things::{Outcome, Settled};
+use tisty_plugin::record::Installed;
 
 pub(crate) use brought::{became, made, proposed_as};
 pub(crate) use called::{files, reads, sent, shown_to, take_back, waits};
@@ -22,6 +26,11 @@ pub(crate) const PROPOSE: &str = "reviews.propose";
 pub(crate) const DOCS: &str = "docs.read";
 /// Either of them lets a plugin follow what it proposed itself.
 const OF_ITS_OWN: [&str; 2] = [READ, PROPOSE];
+
+/// What it may reach by what it was granted now, for a yes of the person or what they are told of it.
+fn judging(record: &Installed) -> Option<Pass> {
+    again(record)(Method::named("reviews.open")?).ok()
+}
 
 pub(crate) fn settled(answer: Outcome, review: Option<String>) -> Settled {
     Settled {

@@ -85,7 +85,7 @@ impl Lab {
 
     fn told(&self) -> usize {
         let now = held(&self.lent.session);
-        shown_to(&now, &self.record).unwrap().len()
+        shown_to(&now, &passing(&self.record)).unwrap().len()
     }
 
     fn rewords(&self, file: &str, more: &str) {
