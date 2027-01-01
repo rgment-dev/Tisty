@@ -12,8 +12,8 @@ use tisty_core::api::documents::docs;
 use tisty_core::api::sharing::veiled::VeilKey;
 use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{
-    self, Act, Book, Desk, Due, FILED, Held, Laid, Lands, Line, Of, Shaped, Side, Stood, Thing,
-    Unformed, Union, Unread, Ways, Why, unformed, unsigned,
+    self, Act, Asking, Book, Desk, Due, FILED, Held, Laid, Lands, Line, Of, Shaped, Side, Stood,
+    Thing, Unformed, Union, Unread, Ways, Why, signed, unformed, unsigned,
 };
 use tisty_core::event::Whose;
 use tisty_core::model::{DocId, Kept};
@@ -21,6 +21,7 @@ use tisty_plugin::calls::mirror::ShapeInto;
 use tisty_plugin::record::Installed;
 
 use super::bringing::{May, born, brought, ties};
+use super::telling::{Alone, Did};
 use crate::plugin_next::mirror::forming::{Ask, Forms, Wanted};
 use crate::plugin_next::mirror::here::{Ground as Judge, named};
 use crate::plugin_next::mirror::shape::Unshaped;
@@ -98,6 +99,8 @@ pub struct Told {
     pub waits: Waits,
     /// Those whose mirrors did something.
     pub did: BTreeSet<String>,
+    /// What each mirror did by itself whose person asked to be told of it.
+    pub alone: Alone,
     /// The folders to listen to, and in each the files that count.
     pub files: BTreeMap<PathBuf, Vec<PathBuf>>,
     /// Those where whatever file there is counts, though it is new.
@@ -116,6 +119,8 @@ struct Owner {
     print: String,
     /// Where what it brings goes.
     lands: Option<Lands>,
+    /// The person wants to hear what it does by itself.
+    tells: bool,
 }
 
 type Owners = BTreeMap<String, Owner>;
@@ -125,6 +130,7 @@ fn owners(state: &State, book: &Book) -> Owners {
         let grant = book.granted(&one.name(), &one.print());
         let owner = Owner {
             lands: grant.and_then(|one| one.lands),
+            tells: grant.is_some_and(|one| one.asking == Some(Asking::Tells)),
             whose: one.whose.clone(),
             print: one.print(),
             union: one.union.clone()?,
@@ -162,9 +168,10 @@ pub fn round(ground: &Ground<'_>) -> Ran {
     let records: Vec<Installed> = whose.into_iter().filter_map(ground.standing).collect();
     let laid = ground.looks(|on| {
         let judge = Judge::of(on, seen.paths(), &records, named(seen.state()));
-        judge.laid(seen.state(), seen.device(), &book)
+        let titles = titles(&owners, &judge);
+        (judge.laid(seen.state(), seen.device(), &book), titles)
     });
-    let Some(mut laid) = laid else {
+    let Some((mut laid, titles)) = laid else {
         return Ran::Nothing;
     };
     // A file that one of those goes to is not for another to take while they stand still.
@@ -214,10 +221,14 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         last: None,
         born: false,
     };
+    let was = owners.values().any(|one| one.tells).then(|| book.clone());
     let stood = mirror::round(&home, &mut book, &things, &mut table);
     let born = table.born;
     filed(ground.session, &records, &book, &laid);
     let did = did(&owners, &laid.due, &stood);
+    let told = was.map_or_else(Alone::new, |was| {
+        by_itself(&owners, &titles, &was, (&laid.due, &stood))
+    });
     let soon = laid.due.iter().zip(&stood).any(|(due, one)| {
         due.came() && one.act == Act::Wait(Why::Moving) && mirror::settling(due.at())
     });
@@ -249,6 +260,7 @@ pub fn round(ground: &Ground<'_>) -> Ran {
             .collect(),
         waits: waiting(&owners, &laid, &stood),
         did,
+        alone: told,
         stood,
         held: laid.held,
         files,
@@ -362,6 +374,51 @@ fn did(owners: &Owners, due: &[Due], stood: &[Stood]) -> BTreeSet<String> {
     busy.filter_map(|(one, _)| owners.get(&one.mirror))
         .map(|one| one.whose.plugin.clone())
         .collect()
+}
+
+/// What the person calls the places of those that tell them what they do, by how each is signed.
+fn titles(owners: &Owners, judge: &Judge<'_>) -> BTreeMap<String, String> {
+    let telling = owners.iter().filter(|(_, one)| one.tells);
+    let all = telling.flat_map(|(name, one)| {
+        one.union.to.iter().filter_map(move |to| {
+            let (title, _) = judge.called(&one.whose, &to.place)?;
+            Some((signed(name, &to.place), title))
+        })
+    });
+    all.collect()
+}
+
+/// `was` is the book before the round: what the person had just said yes to is nothing it did by itself, and only there
+/// is it said whose a file left behind was.
+fn by_itself(
+    owners: &Owners,
+    titles: &BTreeMap<String, String>,
+    was: &Book,
+    (due, stood): (&[Due], &[Stood]),
+) -> Alone {
+    let mut all = Alone::new();
+    for (nth, one) in stood.iter().enumerate() {
+        let from = match due.get(nth) {
+            Some(due) if was.answered(due.thing().spot()).is_some() => None,
+            Some(due) => Some(due.from()),
+            None => (was.rows())
+                .find(|row| row.at == one.at && row.doc == one.doc)
+                .map(|row| row.from.as_str()),
+        };
+        let Some((from, (by, key, place))) = from.and_then(|from| Some((from, unsigned(from)?)))
+        else {
+            continue;
+        };
+        if !(owners.get(&mirror::named(&by, key))).is_some_and(|one| one.tells) {
+            continue;
+        }
+        let title = titles.get(from).map_or(place, String::as_str);
+        if let Some(did) = Did::of(one, title) {
+            let its = all.entry((by.plugin, key.to_owned())).or_default();
+            its.more(did);
+        }
+    }
+    all
 }
 
 /// The files to listen to, by their folder. Those in a distribution of Linux are left for the next look: listening goes

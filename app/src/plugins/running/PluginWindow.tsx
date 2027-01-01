@@ -71,9 +71,11 @@ interface Note {
 interface Props {
   readonly id: string;
   readonly permission?: string | null;
+  /** The one of its mirrors to open at. */
+  readonly mirror?: string | null;
 }
 
-export default function PluginWindow({ id, permission }: Props) {
+export default function PluginWindow({ id, permission, mirror }: Props) {
   const [kept, setKept] = useState<Kept | null>(null);
   const [places, setPlaces] = useState<Places | null>(null);
   const [answering, setAnswering] = useState<Card | null>(null);
@@ -81,6 +83,7 @@ export default function PluginWindow({ id, permission }: Props) {
   const [note, setNote] = useState<Note | null>(null);
   const [working, setWorking] = useState(false);
   const [pointed, setPointed] = useState<Pointed | null>(permission ? { permission } : null);
+  const [at, setAt] = useState(mirror ? { mirror } : null);
 
   const [settled, setSettled] = useState(false);
   const ready = useCallback(() => setSettled(true), []);
@@ -123,6 +126,13 @@ export default function PluginWindow({ id, permission }: Props) {
   useEffect(() => {
     const heard = onTold("pluginPermission", ({ payload }) =>
       setPointed(payload ? { permission: payload } : null),
+    );
+    return () => void heard.then((off) => off()).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    const heard = onTold("pluginAtMirror", ({ payload }) =>
+      setAt(payload ? { mirror: payload } : null),
     );
     return () => void heard.then((off) => off()).catch(() => undefined);
   }, []);
@@ -256,6 +266,7 @@ export default function PluginWindow({ id, permission }: Props) {
             <PluginMirrorsKept
               id={id}
               kept={kept}
+              at={settled ? at : null}
               working={working}
               onRemoved={() => {
                 setNote({ text: t("pluginMirrorsRemoved"), bad: false });

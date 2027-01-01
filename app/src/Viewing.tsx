@@ -53,7 +53,8 @@ export default function Viewing() {
 
   if (shown?.kind === "block")
     return <BlockWindow shown={shown} onAgain={look} holdsBlock={holdsBlock} />;
-  if (shown?.kind === "plugin") return <PluginWindow id={shown.id} permission={shown.permission} />;
+  if (shown?.kind === "plugin")
+    return <PluginWindow id={shown.id} permission={shown.permission} mirror={shown.mirror} />;
   return <Piece shown={shown} trouble={trouble} />;
 }
 

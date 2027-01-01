@@ -162,7 +162,6 @@ pub fn closed(app: &AppHandle, plugin: &str) {
 pub fn plugin_configure(
     app: AppHandle,
     window: tauri::WebviewWindow,
-    session: tauri::State<'_, Mutex<Session>>,
     views: tauri::State<'_, Views>,
     id: String,
     permission: Option<String>,
@@ -170,8 +169,30 @@ pub fn plugin_configure(
     if !opens(&views, window.label(), &id) {
         return Err(Refusal::of("notAllowed"));
     }
+    configure(&app, &id, permission, None)
+}
+
+/// The same window, at one of its mirrors. Never on the caller's thread, which may be the one that draws the windows.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub fn at_mirror(app: &AppHandle, plugin: String, mirror: String) {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if configure(&app, &plugin, None, Some(mirror)).is_err() {
+            crate::tray::surface(&app);
+        }
+    });
+}
+
+fn configure(
+    app: &AppHandle,
+    id: &str,
+    permission: Option<String>,
+    mirror: Option<String>,
+) -> Answer<()> {
+    let session = app.state::<Mutex<Session>>();
+    let views = app.state::<Views>();
     let cache = held(&session).paths.plugins();
-    let record = approved::record(&cache, &id).ok_or_else(|| Refusal::of("gone"))?;
+    let record = approved::record(&cache, id).ok_or_else(|| Refusal::of("gone"))?;
     let _one = views
         .setups_opening
         .lock()
@@ -181,17 +202,19 @@ pub fn plugin_configure(
         |one| matches!(one, Shown::Plugin { id: shown, .. } if *shown == id),
     );
     let shown = Shown::Plugin {
-        name: crate::plugins::running::listing::name_of(&app, &session, &record),
+        name: crate::plugins::running::listing::name_of(app, &session, &record),
         id: record.id,
         permission: permission.clone(),
+        mirror: mirror.clone(),
     };
     match open.and_then(|label| app.get_webview_window(&label)) {
         Some(window) => {
             viewing::reshow(&views, window.label(), shown);
-            let _ = ToWindow::PluginPermission(permission).to(&app, window.label());
+            let _ = ToWindow::PluginPermission(permission).to(app, window.label());
+            let _ = ToWindow::PluginAtMirror(mirror).to(app, window.label());
             brought(&window);
         }
-        None => viewing::open(&app, shown),
+        None => viewing::open(app, shown),
     }
     Ok(())
 }

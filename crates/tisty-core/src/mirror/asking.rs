@@ -12,6 +12,8 @@ pub enum Asking {
     /// Once for each document, before it first goes out.
     First,
     Free,
+    /// As free, and the person is told of what it did.
+    Tells,
 }
 
 impl Asking {
@@ -31,8 +33,8 @@ impl Asking {
         match union.ways.out {
             // Its plugin is asked for the words of each side, and it is refused to ask the person each time.
             _ if union.shaped.is_some() => &[],
-            true => &[Self::Each, Self::First, Self::Free],
-            false => &[Self::Each, Self::Free],
+            true => &[Self::Each, Self::First, Self::Tells, Self::Free],
+            false => &[Self::Each, Self::Tells, Self::Free],
         }
     }
 
@@ -45,7 +47,7 @@ impl Asking {
             Self::First if matches!(asks, Some(Self::First | Self::Free)) => Self::First,
             // It asks about what comes in alone, and nothing between the two asks about both.
             Self::First if union.ways.out && !union.asks.out && !union.first => Self::Each,
-            Self::Free if asks == Some(Self::Free) => Self::Free,
+            Self::Free | Self::Tells if asks == Some(Self::Free) => self,
             _ => return None,
         };
         Self::offered(union).contains(&left).then_some(left)
@@ -59,7 +61,7 @@ impl Grant {
             None => (union.asks, union.first),
             Some(Asking::Each) => (union.ways, union.first),
             Some(Asking::First) => (Ways::default(), true),
-            Some(Asking::Free) => (Ways::default(), false),
+            Some(Asking::Free | Asking::Tells) => (Ways::default(), false),
         }
     }
 }

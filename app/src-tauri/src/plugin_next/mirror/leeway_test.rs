@@ -54,7 +54,7 @@ fn union(said: serde_json::Value) -> Union {
 fn the_person_says_how_much_one_asks_and_changes_their_mind() {
     let (room, record) = set(&["notes"]);
     assert_eq!(now(&room).unwrap().asking, Some(Asking::Free));
-    for one in [Asking::Each, Asking::First, Asking::Free] {
+    for one in [Asking::Each, Asking::First, Asking::Tells, Asking::Free] {
         asks(&room.session, &record, "notes", one).unwrap();
         assert_eq!(now(&room).unwrap().asking, Some(one));
     }
@@ -87,11 +87,11 @@ fn only_what_changes_something_is_offered() {
     let to = json!([{ "place": "notes", "at": "{title}.md" }]);
     let docs = json!({ "tags": ["work"] });
     let back = json!({ "of": docs, "to": to, "ways": { "out": false, "back": true } });
-    assert_eq!(offered(back), (2, vec![]));
+    assert_eq!(offered(back), (3, vec![]));
     let out = json!({ "of": docs, "to": to, "ways": { "out": true, "back": false } });
-    assert_eq!(offered(out), (3, vec![Whom::Sheet, Whom::Plugin]));
+    assert_eq!(offered(out), (4, vec![Whom::Sheet, Whom::Plugin]));
     let own = json!({ "of": {}, "own": ["list"], "to": to, "ways": { "out": true, "back": true } });
-    assert_eq!(offered(own), (3, vec![Whom::Plugin]));
+    assert_eq!(offered(own), (4, vec![Whom::Plugin]));
 }
 
 #[test]

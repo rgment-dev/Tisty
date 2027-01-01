@@ -1313,3 +1313,68 @@ fn two_at_once_never_go_and_one_that_ends_halfway_is_picked_up() {
 
 #[path = "comes_test.rs"]
 mod comes;
+
+fn chooses(room: &Room, asking: Asking) {
+    let state = held(&room.session).state.clone();
+    let one = state.mirrors().next().unwrap();
+    room.book(|book| {
+        let mut grant = book.granted(&one.name(), &one.print()).unwrap().clone();
+        grant.asking = Some(asking);
+        book.grant(&one.name(), Some(grant));
+    });
+}
+
+fn told_by(room: &Room) -> Vec<String> {
+    let said = room.round().alone.into_iter();
+    said.map(|((_, mirror), did)| format!("{mirror}: {}", did.said("en")))
+        .collect()
+}
+
+#[test]
+fn a_round_tells_once_what_a_mirror_did_by_itself_and_only_to_whom_asked_for_it() {
+    for (asking, told) in [(Asking::Tells, true), (Asking::Free, false)] {
+        let room = Room::new(BOTH);
+        chooses(&room, asking);
+        let all = ["One", "Two", "Three"].map(|one| room.doc(&format!("# {one}\n\nFirst.\n")));
+        let did = "notes: Brought “Notes” up to date without asking you.";
+        let says = |what: &str| match told {
+            true => vec![format!("{did} {what}")],
+            false => Vec::new(),
+        };
+        assert_eq!(told_by(&room), says("Files changed: 3."));
+        assert!(told_by(&room).is_empty(), "nothing changed");
+        room.writes("One.md", "# One\n\nMine.\n");
+        assert_eq!(told_by(&room), says("Documents changed: 1."));
+        room.types(all[1], "# Other\n\nFirst.\n");
+        assert_eq!(
+            told_by(&room),
+            says("Files changed: 2."),
+            "the one it left behind counts"
+        );
+    }
+}
+
+#[test]
+fn what_the_person_just_said_yes_to_is_nothing_it_did_by_itself() {
+    let room = Room::new(BOTH);
+    room.doc("# One\n\nFirst.\n");
+    room.writes("One.md", "# One\n\nAnother.\n");
+    chooses(&room, Asking::Tells);
+    let waits = room.round().stood.remove(0);
+    assert!(matches!(waits.act, Act::Wait(_)));
+    let (laid, home) = (room.laid(&every_way(&whose())), room.home());
+    let thing = laid.due[0].thing();
+    room.book(|book| {
+        let seen = mirror::foresee(&home, book, std::slice::from_ref(&thing));
+        let yes = Answer {
+            keep: Side::Doc,
+            here: seen[0].here.clone().unwrap(),
+            there: seen[0].there.clone(),
+            anew: false,
+        };
+        book.answer(thing.spot(), yes);
+    });
+    let told = room.round();
+    assert_eq!(told.stood[0].act, Act::Write);
+    assert!(told.alone.is_empty());
+}

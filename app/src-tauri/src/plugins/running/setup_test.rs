@@ -58,6 +58,7 @@ fn setup(id: &str) -> Shown {
         id: id.into(),
         name: id.into(),
         permission: None,
+        mirror: None,
     }
 }
 

@@ -90,6 +90,8 @@ pub use calls::{MOST_EARLY, MOST_RUNNING};
 #[cfg(any(test, tisty_flag = "plugin_api_next"))]
 pub use calls::{patience, until_free};
 use lacks::Lacks;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub use notices::of_a_mirror as notice_of_a_mirror;
 #[allow(unused_imports, reason = "Windows brings a press back by an address")]
 pub use notices::pressed as notice_pressed;
 pub use notices::{Pressed as NoticePressed, gone as notices_gone, told as notices_told};

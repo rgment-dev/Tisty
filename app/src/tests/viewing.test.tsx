@@ -358,7 +358,12 @@ describe("a formula, a table or the properties in their own window", () => {
 
 describe("a plugin's own window", () => {
   it("is drawn for the plugin the core says this window shows", async () => {
-    ipc.shown = { kind: "plugin", id: "acme.tidy", permission: null } satisfies Showing;
+    ipc.shown = {
+      kind: "plugin",
+      id: "acme.tidy",
+      permission: null,
+      mirror: null,
+    } satisfies Showing;
     render(<Viewing />);
 
     expect(await screen.findByText("set up acme.tidy")).toBeTruthy();

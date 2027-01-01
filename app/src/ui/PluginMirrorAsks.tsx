@@ -12,6 +12,7 @@ import { saidPlainly } from "../refusal";
 const ASKINGS = {
   each: "pluginMirrorsAskEach",
   first: "pluginMirrorsAskFirst",
+  tells: "pluginMirrorsAskTells",
   free: "pluginMirrorsAskFree",
 } as const satisfies Record<MirrorAsking, string>;
 

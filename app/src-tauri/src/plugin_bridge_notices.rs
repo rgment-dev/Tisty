@@ -6,6 +6,8 @@ use jiff::civil::Date;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_core::api::syncing::linked::printed;
 use tisty_core::text::{one_line, title_said};
 use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::asks::{LONGEST_NOTICE, NoticeKind, NoticeOpens, NoticesShow};
@@ -16,6 +18,10 @@ use ulid::Ulid;
 use super::lacks::{self, Ask, By, Lacks};
 use super::{Refused, admitted};
 use crate::platform::{Current, Notice, Notices, Shows};
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugin_mirroring::Heard;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::kept::approved::Approved;
 use crate::to_window::ToWindow;
 use crate::{Session, held, native};
 
@@ -39,6 +45,17 @@ pub enum Opens {
 pub struct Pressed {
     pub plugin: String,
     pub open: Option<Opens>,
+}
+
+/// Where a press on the last one leads.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Leads {
+    Plugin(Option<Opens>),
+    #[cfg(tisty_flag = "plugin_api_next")]
+    Mirror {
+        plugin: String,
+        mirror: String,
+    },
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -112,19 +129,20 @@ struct Last {
     at: Instant,
     day: Date,
     times: u32,
-    open: Option<Opens>,
+    leads: Leads,
 }
 
 static LAST: Mutex<BTreeMap<String, Last>> = Mutex::new(BTreeMap::new());
 
+// `key` is the plugin, or one of its mirrors: what Tisty says of those spends none of what the plugin may say.
 fn noted(
-    plugin: &str,
-    open: Option<Opens>,
+    key: &str,
+    leads: Leads,
     now: Instant,
     today: Date,
 ) -> Result<(Ulid, Option<Last>), Refused> {
     let mut all = LAST.lock().unwrap_or_else(PoisonError::into_inner);
-    let times = match all.get(plugin) {
+    let times = match all.get(key) {
         Some(last) if now.saturating_duration_since(last.at) < APART => return Err(Refused::Busy),
         Some(last) if last.day == today => last.times,
         _ => 0,
@@ -138,16 +156,16 @@ fn noted(
         at: now,
         day: today,
         times: times + 1,
-        open,
+        leads,
     };
-    Ok((id, all.insert(plugin.to_owned(), last)))
+    Ok((id, all.insert(key.to_owned(), last)))
 }
 
-fn unnoted(plugin: &str, before: Option<Last>) {
+fn unnoted(key: &str, before: Option<Last>) {
     let mut all = LAST.lock().unwrap_or_else(PoisonError::into_inner);
     match before {
-        Some(before) => all.insert(plugin.to_owned(), before),
-        None => all.remove(plugin),
+        Some(before) => all.insert(key.to_owned(), before),
+        None => all.remove(key),
     };
 }
 
@@ -184,7 +202,12 @@ fn given(
     if stopped() {
         return Err(Refused::Cancelled);
     }
-    let (id, before) = noted(&record.id, asked.open, Instant::now(), crate::today())?;
+    let (id, before) = noted(
+        &record.id,
+        Leads::Plugin(asked.open),
+        Instant::now(),
+        crate::today(),
+    )?;
     let notice = Notice {
         id: id.to_string(),
         plugin: record.id.clone(),
@@ -202,12 +225,87 @@ fn heading(lang: &str, name: &str) -> String {
     native::with(lang, "pluginNotice", &[("name", &title_said(name))])
 }
 
+/// One notice of Tisty's about what a mirror did by itself, held to the same measure as those of a plugin.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub fn of_a_mirror(
+    app: &AppHandle,
+    plugin: &str,
+    mirror: &str,
+    text: impl FnOnce(&str) -> String,
+) -> Heard {
+    if let Some(lacks) = lacking_now(app) {
+        if !unasked(lacks) {
+            return Heard::Done;
+        }
+        Current.ask();
+        return Heard::Later(None);
+    }
+    let Some(record) = app.state::<Approved>().record(plugin) else {
+        return Heard::Done;
+    };
+    let lang = native::lang(
+        held(&app.state::<Mutex<Session>>())
+            .config
+            .locale
+            .as_deref(),
+    );
+    told_of(&record, mirror, Instant::now(), (lang, text), |notice| {
+        Current.show(notice)
+    })
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn told_of(
+    record: &Installed,
+    mirror: &str,
+    now: Instant,
+    (lang, text): (&str, impl FnOnce(&str) -> String),
+    show: impl FnOnce(&Notice) -> bool,
+) -> Heard {
+    let key = key_of(&record.id, mirror);
+    let leads = Leads::Mirror {
+        plugin: record.id.clone(),
+        mirror: mirror.to_owned(),
+    };
+    let (id, before) = match noted(&key, leads, now, crate::today()) {
+        Ok(one) => one,
+        Err(Refused::Busy) => return Heard::Later(Some(APART)),
+        Err(_) => return Heard::Later(None),
+    };
+    let notice = Notice {
+        id: id.to_string(),
+        plugin: key,
+        heading: heading(lang, &record.name),
+        text: text(lang),
+    };
+    if !show(&notice) {
+        unnoted(&notice.plugin, before);
+        return Heard::Later(None);
+    }
+    Heard::Done
+}
+
+// Windows takes no more than 64 characters to tell one notice from another, and no plugin has a colon in its name.
+#[cfg(tisty_flag = "plugin_api_next")]
+fn key_of(plugin: &str, mirror: &str) -> String {
+    let print = printed(format!("{plugin}/{mirror}").as_bytes());
+    format!("mirror:{}", &print[..32])
+}
+
 pub fn pressed(app: &AppHandle, plugin: &str) {
-    let open = LAST
+    let leads = LAST
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .get(plugin)
-        .and_then(|last| last.open.clone());
+        .map(|last| last.leads.clone());
+    let open = match leads {
+        Some(Leads::Plugin(open)) => open,
+        None => None,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        Some(Leads::Mirror { plugin, mirror }) => {
+            return crate::plugins::running::setup::at_mirror(app, plugin, mirror);
+        }
+    };
     crate::tray::surface(app);
     let pressed = Pressed {
         plugin: plugin.to_owned(),

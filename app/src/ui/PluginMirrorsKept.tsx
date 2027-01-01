@@ -215,7 +215,7 @@ function Mirror({ id, from, on, one, working, onPause, onPlaced, onRemove }: Row
   const names = what.places.map(({ place }) => placeName(what, place)).join(", ");
   const goes = t(paused ? "pluginMirrorsGoOn" : "pluginMirrorsPause");
   return (
-    <li className="border-b border-hair py-2 text-[11.5px]">
+    <li data-mirror={mirror} tabIndex={-1} className="border-b border-hair py-2 text-[11.5px]">
       <div className="flex items-start gap-3">
         <span className="min-w-0 flex-1">
           {what.places.map(({ place, chosen, notHere }) => (
@@ -309,6 +309,8 @@ function Mirror({ id, from, on, one, working, onPause, onPlaced, onRemove }: Row
 interface Props extends Acts {
   readonly id: string;
   readonly kept: Kept;
+  /** The one a notice was about, to bring into sight once. */
+  readonly at?: { readonly mirror: string } | null;
   readonly onRemoved: () => void;
 }
 
@@ -325,6 +327,7 @@ const none = (of: string): Told => ({ of, all: [], trouble: false });
 export default function PluginMirrorsKept({
   id,
   kept,
+  at = null,
   working,
   onPause,
   onPlaced,
@@ -355,6 +358,18 @@ export default function PluginMirrorsKept({
     };
   }, [id, kept]);
 
+  const list = useRef<HTMLUListElement>(null);
+  const brought = useRef<typeof at>(null);
+  useEffect(() => {
+    if (!at || brought.current === at || of !== id) return;
+    const rows = [...(list.current?.querySelectorAll<HTMLElement>("[data-mirror]") ?? [])];
+    const row = rows.find((one) => one.dataset.mirror === at.mirror);
+    if (!row) return;
+    brought.current = at;
+    row.scrollIntoView({ block: "center" });
+    row.focus({ preventScroll: true });
+  }, [at, all, of, id]);
+
   if (all.length === 0 && !trouble && !removing.dialog) return null;
   return (
     <>
@@ -366,7 +381,7 @@ export default function PluginMirrorsKept({
         </p>
       )}
       {all.length > 0 && (
-        <ul data-mirrors-kept>
+        <ul ref={list} data-mirrors-kept>
           {all.map((one) => (
             <Mirror
               key={`${of} ${one.mirror}`}
