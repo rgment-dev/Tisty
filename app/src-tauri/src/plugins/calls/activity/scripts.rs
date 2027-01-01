@@ -1,6 +1,7 @@
 use tisty_core::api::mcp::hook_meter;
 use tisty_core::api::mcp::hook_runs::{self, Call as Run};
 use tisty_core::api::programs::scripts;
+use tisty_core::event;
 use tisty_plugin::calls::{Fault, Refused};
 
 use super::READ;
@@ -12,10 +13,6 @@ use crate::held;
 
 impl Looked<'_> {
     pub(super) fn of_a_script(&self, name: &str, window: &Window) -> Result<Facts<'_>, Fault> {
-        // It is in no folder, so one held to a folder does not reach it.
-        if !self.pass.reaches_tasks(READ, None) {
-            return Err(Refused::Missing.into());
-        }
         let paths = held(self.session).paths.clone();
         let id = self.pass.id();
         let approved = match scripts::kept(&paths.plugins(), id, name) {
@@ -23,6 +20,10 @@ impl Looked<'_> {
             scripts::Kept::Unread => None,
             scripts::Kept::Here(approval) => Some(approval),
         };
+        let hangs = approved.as_ref().and_then(|one| one.manner.of.as_ref());
+        if !self.reaches_script(hangs) {
+            return Err(Refused::Missing.into());
+        }
         let version = approved
             .as_ref()
             .and_then(|one| hook_runs::version_of(&one.print));
@@ -62,5 +63,15 @@ impl Looked<'_> {
                 .collect(),
             ..Facts::default()
         })
+    }
+
+    fn reaches_script(&self, hangs: Option<&event::Thing>) -> bool {
+        let Some(event::Thing::Doc(id) | event::Thing::Entry(id, _)) = hangs else {
+            // It is in no folder, so one held to a folder does not reach it.
+            return self.pass.reaches_tasks(READ, None);
+        };
+        let state = &held(self.session).state;
+        let kept = state.papers().find(|kept| kept.id == *id);
+        kept.is_some_and(|kept| self.pass.reaches_doc(state, kept, READ))
     }
 }

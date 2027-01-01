@@ -9,7 +9,7 @@ use tisty_core::api::mcp::skill_runs::{By, SkillRun};
 use tisty_core::api::programs::scripts;
 use tisty_core::api::tasks::seats;
 use tisty_core::event::{
-    DocAdd, Filed, FolderAdd, ListAdd, LogAdd, Said, StepAdd, TaskAdd, TaskMove,
+    self, DocAdd, Filed, FolderAdd, ListAdd, LogAdd, Said, StepAdd, TaskAdd, TaskMove,
 };
 use tisty_core::model::{FolderId, ListId};
 use tisty_plugin::calls::activity::{
@@ -242,8 +242,16 @@ impl Room {
         self.script_with(name, &[]);
     }
 
+    fn script_of(&self, name: &str, of: event::Thing) {
+        self.approved(name, &[], Some(of));
+    }
+
     /// How each of its lines is called, which is by its own name when it has none.
     fn script_with(&self, name: &str, lines: &[&str]) -> Vec<String> {
+        self.approved(name, lines, None)
+    }
+
+    fn approved(&self, name: &str, lines: &[&str], of: Option<event::Thing>) -> Vec<String> {
         let line = |one: &&str| scripts::Line {
             name: (*one).to_owned(),
             vars: BTreeMap::new(),
@@ -259,6 +267,7 @@ impl Room {
             seconds: 30,
             manner: scripts::Manner {
                 lines: lines.iter().map(line).collect(),
+                of,
                 ..scripts::Manner::default()
             },
         };
@@ -369,6 +378,57 @@ fn held_to_a_folder_it_tells_only_of_what_is_there() {
     room.script("save.sh");
     let script = json!({ "of": { "script": "save.sh" } });
     assert!(missing(room.asked(&who, script)));
+}
+
+#[test]
+fn a_script_is_told_to_who_may_know_of_the_document_it_hangs_from() {
+    let room = room();
+    let (mine, other) = (room.folder("Mine"), room.folder("Other"));
+    let near = room.page("# A\n", Some(mine));
+    let far = room.page("# B\n", Some(other));
+    room.script_of("near.sh", event::Thing::Doc(near.id));
+    room.script_of("entry.sh", event::Thing::Entry(near.id, "one".to_owned()));
+    room.script_of("far.sh", event::Thing::Doc(far.id));
+    room.script_of("gone.sh", event::Thing::Doc(Ulid::generate()));
+    room.script_of("task.sh", event::Thing::Task(room.task(None)));
+    for name in ["near.sh", "far.sh", "task.sh"] {
+        room.ran(1, &format!("{WHO}:{name}"), Outcome::Ran, Some(0), 100);
+    }
+    let of = |who: &Installed, name: &str| {
+        let said = room.asked(who, json!({ "of": { "script": name } }));
+        said.map(|said| said.days.iter().filter_map(|day| day.runs).sum::<u32>())
+    };
+    let missing = |said| matches!(said, Err(Refused::Missing));
+    let held = within(mine, &[READ]);
+    assert_eq!(of(&held, "near.sh").unwrap(), 1);
+    assert_eq!(of(&held, "entry.sh").unwrap(), 0);
+    for name in ["far.sh", "gone.sh", "task.sh", "never.sh"] {
+        assert!(missing(of(&held, name)), "{name}");
+    }
+    let all = everywhere(&[READ]);
+    assert_eq!(of(&all, "far.sh").unwrap(), 1);
+    assert_eq!(of(&all, "task.sh").unwrap(), 1);
+    let mut reads_mine = everywhere(&[READ, "docs.read"]);
+    reads_mine.granted[1].within = Some(mine.to_string());
+    assert!(of(&reads_mine, "near.sh").is_ok());
+    assert!(missing(of(&reads_mine, "far.sh")));
+}
+
+#[test]
+fn a_script_of_a_document_moved_out_of_reach_is_not_there_any_more() {
+    let room = room();
+    let (mine, other) = (room.folder("Mine"), room.folder("Other"));
+    let page = room.page("# A\n", Some(mine));
+    room.script_of("save.sh", event::Thing::Doc(page.id));
+    let who = within(mine, &[READ]);
+    let args = || json!({ "of": { "script": "save.sh" } });
+    assert!(room.asked(&who, args()).is_ok());
+    let d = Filed {
+        folder: Some(Some(other)),
+        ..Filed::default()
+    };
+    room.commit(Op::DocMove { id: page.id, d });
+    assert!(matches!(room.asked(&who, args()), Err(Refused::Missing)));
 }
 
 #[test]
