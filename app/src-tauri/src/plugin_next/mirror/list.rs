@@ -254,6 +254,8 @@ struct Named {
     new: bool,
     /// Names what both sides say, when the person is to choose one of them.
     torn: Option<String>,
+    /// The print of what the file says then, when all of it is of the document.
+    there: Option<String>,
 }
 
 /// A file that says something else than what is in Tisty, for the person to choose, as its plugin may be told of it.
@@ -269,6 +271,8 @@ pub struct Torn {
     /// When the last of the two changed, as far as this computer knows.
     pub at: jiff::Timestamp,
     pub print: String,
+    /// Where the file is and the print of what it says, never to be told; none when only a piece of it clashes.
+    pub file: Option<(PathBuf, String)>,
 }
 
 pub type Stands = (MirrorState, &'static str);
@@ -614,6 +618,7 @@ fn gathered(
             review: clashes::name(due.from(), seen),
             new,
             torn: torn.then(|| clashes::print_of(seen)),
+            there: seen.there.clone().filter(|_| seen.part.is_none()),
         });
         let against = seen.against.filter(|_| known);
         let (doc, at) = (Some(seen.doc.as_str()), Some(seen.at.as_path()));
@@ -760,6 +765,7 @@ impl Teller<'_> {
                 title: self.looked.titled(doc),
                 at: wrote.max(changed).unwrap_or_default(),
                 print: clash.torn.clone()?,
+                file: one.at.clone().zip(clash.there.clone()),
             })
         });
         of_each.collect()

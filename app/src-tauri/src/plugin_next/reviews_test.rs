@@ -91,7 +91,7 @@ pub(super) fn all_of_it() -> Installed {
     ])
 }
 
-fn blind() -> Installed {
+pub(super) fn blind() -> Installed {
     granted(&[(READ, Reach::Everything), (PROPOSE, Reach::Everything)])
 }
 
@@ -116,7 +116,7 @@ fn at(second: i64) -> jiff::Timestamp {
     jiff::Timestamp::from_second(1_800_000_000 + second).unwrap()
 }
 
-fn doc(page: &Page) -> Value {
+pub(super) fn doc(page: &Page) -> Value {
     json!({ "doc": page.file })
 }
 
@@ -124,7 +124,7 @@ fn inside(folder: Ulid) -> Value {
     json!({ "folder": folder.to_string() })
 }
 
-fn change(page: &Page, was: &str, text: &str) -> Value {
+pub(super) fn change(page: &Page, was: &str, text: &str) -> Value {
     json!({ "of": doc(page), "text": text, "print": print_of_text(was) })
 }
 
@@ -150,7 +150,7 @@ impl Room {
         crate::held(&self.session).paths.clone()
     }
 
-    fn here(&self) -> DeviceId {
+    pub(super) fn here(&self) -> DeviceId {
         crate::held(&self.session).config.device_id.clone()
     }
 
@@ -260,7 +260,10 @@ impl Room {
     }
 
     fn agent(&self) -> DeviceId {
-        let here = self.here();
+        self.agent_on(self.here())
+    }
+
+    pub(super) fn agent_on(&self, of: DeviceId) -> DeviceId {
         let agent = DeviceId(tisty_core::config::new_device_id());
         tisty_core::Store::open(self.paths().store(), agent.clone())
             .unwrap()
@@ -272,7 +275,7 @@ impl Room {
                 },
                 Op::DeviceHost {
                     d: agent.clone(),
-                    of: here,
+                    of,
                     p: None,
                 },
             ])
@@ -290,7 +293,7 @@ impl Room {
         crate::held(&self.session).reload().unwrap();
     }
 
-    fn agent_changes(&self, page: &Page, body: &str) -> String {
+    pub(super) fn agent_changes(&self, page: &Page, body: &str) -> String {
         let d = Proposal {
             body: Some(body.to_owned()),
             base: None,
@@ -323,7 +326,7 @@ impl Room {
         self.agent_drafts_that(made)
     }
 
-    fn agent_drafts_that(&self, made: DraftMade) -> String {
+    pub(super) fn agent_drafts_that(&self, made: DraftMade) -> String {
         let id = DraftId::generate();
         let d = Draft {
             made: Some(made),
@@ -352,13 +355,13 @@ impl Room {
         self.call(who, name, args).unwrap_err().why
     }
 
-    fn proposes(&self, who: &Installed, args: Value) -> String {
+    pub(super) fn proposes(&self, who: &Installed, args: Value) -> String {
         let said = self.ok(who, "reviews.propose", args);
         assert_eq!(said["answer"], "waiting", "{said}");
         named(&said)
     }
 
-    fn listed(&self, who: &Installed, args: Value) -> Value {
+    pub(super) fn listed(&self, who: &Installed, args: Value) -> Value {
         self.ok(who, "reviews.list", args)
     }
 

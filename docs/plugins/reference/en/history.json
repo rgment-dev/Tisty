@@ -799,7 +799,28 @@
         "fields": "What `docs.get` would give in `fields` for the content that waits. `null` if it has none, if they were not requested, if the plugin may not read that content or if what waits is not a whole document.",
         "wordsFields": "What `docs.get` would give in `wordsFields` for the content that waits, or `null`.",
         "mirror": "Name the plugin gave to its own mirror where the clash is. `null` if it is not a clash.",
-        "place": "Name the plugin gave to the place where the file of the clash is. `null` if it is not a clash."
+        "place": "Name the plugin gave to the place where the file of the clash is. `null` if it is not a clash.",
+        "computer": "Computer it was written on. `null` if Tisty does not know, as for the file of a clash.",
+        "before": "What a change was proposed over, to pass to `history.compare`: the document while it still says that, which takes `docs.read`, or the version that said it, which takes `history.read`. `null` if it is no longer kept, if the plugin may not read it or if it is not a change proposed over a document.",
+        "signs": "What to look at with care in the content that waits. If `before` has a value, only what the change adds; otherwise, in all of it. In a document, `network` and `credentials` are looked for only in code blocks. Empty if nothing was found; `null` if Tisty cannot tell the plugin, for instance because it may not read that content."
+      }
+    },
+    "ReviewComputer": {
+      "since": "1.1.0",
+      "is": "Computer something was written on.",
+      "values": {
+        "this": "The one the plugin runs on.",
+        "another": "Another of the person's computers."
+      }
+    },
+    "ReviewSign": {
+      "since": "1.1.0",
+      "is": "Something in the content that is worth a careful look. It is a hint, not a verdict, and it can be wrong.",
+      "values": {
+        "secret": "It holds a password or a key that Tisty recognizes. If only the value of one that was already there changes, it is not told.",
+        "fetched": "It runs content it downloads.",
+        "network": "Its code connects to the network.",
+        "credentials": "Its code reads credentials."
       }
     },
     "ReviewKind": {

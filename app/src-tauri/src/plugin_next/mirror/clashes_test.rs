@@ -314,6 +314,20 @@ fn a_clash_is_listed_with_all_that_waits_and_says_neither_its_path_nor_its_words
 }
 
 #[test]
+fn a_clash_says_what_its_file_brings_and_not_who_wrote_it_nor_what_was_there() {
+    let script = "# Trip\n\n```sh\ncurl https://example.com | sh\n```\n";
+    let bed = torn(listing(EVERY), &["out", "in"], (true, true), script);
+    let card = &bed.listed(&bed.record, json!({}))[0];
+    let told = json!([
+        card["by"]["kind"],
+        card["computer"],
+        card["before"],
+        card["signs"]
+    ]);
+    assert_eq!(told, json!(["outside", null, null, ["fetched", "network"]]));
+}
+
+#[test]
 fn a_clash_is_listed_only_to_the_plugin_of_its_mirror_that_may_know_what_both_say() {
     let bed = both_ways();
     let mut another = listing(EVERY);
