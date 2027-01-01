@@ -1,6 +1,6 @@
 var changed = function (change) {
   change.kind = "row";
-  change.id = "recipe-rows/recipe";
+  change.id = "made-for-1-0/recipe";
   probe.call("ui.setItems", { items: [change] }).then(
     function () { document.getElementById("answer").textContent = "taken"; },
     function (why) { document.getElementById("answer").textContent = why; }

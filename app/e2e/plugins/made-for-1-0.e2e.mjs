@@ -1,4 +1,4 @@
-// The row a plugin gives to a type of document: it stands before there is any, opens or makes it, gathers the rest and takes its number.
+// The row a plugin made for API 1.0 gives to a type of document: it stands before there is any, opens or makes it, gathers the rest and takes its number.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,7 +8,7 @@ import { installed } from "./installed.mjs";
 
 const run = driving("plugin-rows");
 const ROW = "Recetario";
-const FRAME = 'iframe[aria-label="Recipe rows"]:not([aria-hidden="true"] *)';
+const FRAME = 'iframe[aria-label="Made for 1.0"]:not([aria-hidden="true"] *)';
 
 // The sidebar folds to its icons by itself in a narrow window, with no tree in it.
 const unfolded = async () => {
@@ -29,11 +29,11 @@ const invoke = (name, args) => run.browser.execute((what, given) => window.__TAU
 const chosen = async () => {
   const ways = await invoke("plugin_sheet_ways");
   if (!ways.some((one) => one.fresh.length > 0)) return;
-  const use = await run.browser.$('//*[@role="dialog"]//button[text()="Usar Recipe rows"]');
+  const use = await run.browser.$('//*[@role="dialog"]//button[text()="Usar Made for 1.0"]');
   await press(use);
   await use.waitForExist({ reverse: true, timeout: SLOW, timeoutMsg: "the question of who shows the diary is still open" });
 };
-const recipes = async () => (await invoke("docs")).docs.filter((one) => one.kinds?.includes("recipe-rows/recipe"));
+const recipes = async () => (await invoke("docs")).docs.filter((one) => one.kinds?.includes("made-for-1-0/recipe"));
 const inPage = async (id) => {
   const frame = await run.browser.$(FRAME);
   await frame.waitForExist({ timeout: SLOW, timeoutMsg: "the plugin's page never showed the document of its row" });
@@ -51,12 +51,12 @@ const inPage = async (id) => {
   }
 };
 
-describe("the row of a type of document", { concurrency: false }, () => {
+describe("the row of a type of document, from a plugin made for API 1.0", { concurrency: false }, () => {
   before(async () => {
     await run.open();
     await welcomed(run.browser);
     await run.close();
-    installed(run.home, "rows");
+    installed(run.home, "made-for-1-0");
     await run.open();
     await seen(run.browser, "Tareas");
     await (await row()).waitForDisplayed({ timeout: SLOW });
@@ -104,7 +104,7 @@ describe("the row of a type of document", { concurrency: false }, () => {
 
   it("keeps the other documents of its type under it", async () => {
     const from = join(run.home, "sopa.md");
-    writeFileSync(from, "---\nkind: recipe-rows/recipe\n---\n\n# Sopa de ajo\n\nAjo y pan.\n");
+    writeFileSync(from, "---\nkind: made-for-1-0/recipe\n---\n\n# Sopa de ajo\n\nAjo y pan.\n");
     await invoke("doc_import", { from, folder: null });
     // The import went past the window, which reads the library again as it opens today.
     await press(await row("Bitacora"));
@@ -120,7 +120,7 @@ describe("the row of a type of document", { concurrency: false }, () => {
     await run.browser.keys(["Control", "Shift", "p"]);
     await run.browser.pause(500);
     await keyed(run.browser, ROW, 0);
-    const found = await run.browser.$(`//*[@role="option"][contains(., "${ROW} · Recipe rows")]`);
+    const found = await run.browser.$(`//*[@role="option"][contains(., "${ROW} · Made for 1.0")]`);
     await press(found);
     await inPage();
   });
