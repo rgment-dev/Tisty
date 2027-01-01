@@ -10,9 +10,8 @@ use tisty_plugin::calls::agents::AgentsListSessions;
 use tisty_plugin::calls::agents::rows::{AgentClient, AgentLead, AgentSessions};
 use tisty_plugin::calls::tasks::Author;
 use tisty_plugin::calls::{Fault, read};
-use tisty_plugin::record::Installed;
 
-use crate::plugin_journal::task_read;
+use crate::plugins::Pass;
 use crate::plugins::kept::hands::{author, client};
 
 struct Wrote {
@@ -28,9 +27,9 @@ pub struct Asked {
     clients: Vec<AgentClient>,
 }
 
-pub fn asked(state: &State, record: &Installed, args: &Value) -> Result<Asked, Fault> {
+pub(crate) fn asked(state: &State, pass: &Pass, args: &Value) -> Result<Asked, Fault> {
     let AgentsListSessions { task } = read(args)?;
-    let task = task_read(state, record, task.0)?;
+    let task = pass.task_read(state, task.0)?;
     Ok(Asked {
         task: task.id,
         clients: clients(state, task),
@@ -96,5 +95,5 @@ fn clients(state: &State, task: &Task) -> Vec<AgentClient> {
 }
 
 #[cfg(test)]
-#[path = "plugin_sessions_test.rs"]
+#[path = "sessions_test.rs"]
 mod tests;

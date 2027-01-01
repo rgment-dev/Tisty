@@ -1,21 +1,34 @@
+use jiff::ToSpan;
 use serde_json::json;
 use tisty_core::Op;
-use tisty_core::api::documents::docs;
+use tisty_core::api::documents::docs::{self, print_of_text};
+use tisty_core::api::documents::history::named;
 use tisty_core::api::mcp::hook_meter::{Declared, Score, Signal, SignalKind, Wait};
 use tisty_core::api::mcp::hook_runs::Outcome;
+use tisty_core::api::mcp::skill_runs::{By, SkillRun};
+use tisty_core::api::programs::scripts;
+use tisty_core::api::tasks::seats;
 use tisty_core::event::{
     DocAdd, Filed, FolderAdd, ListAdd, LogAdd, Said, StepAdd, TaskAdd, TaskMove,
 };
 use tisty_core::model::{FolderId, ListId};
-use tisty_plugin::calls::activity::NoteTone;
+use tisty_plugin::calls::activity::{
+    Activity, ActivityDay, ActivityShare, DeedKind, NoteTone, RunEnd,
+};
 use tisty_plugin::manifest::{Reach, Root};
-use tisty_plugin::record::Grant;
+use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
+use super::super::docs::doc_since;
+use super::super::facts::outside;
+use super::super::strangers::strangers;
+use super::super::{DOCS, HISTORY, JOURNAL, READ, TASKS, weighed};
 use super::*;
 use crate::answers::agents_sync::tests::HERE;
 use crate::housed::Housed;
+use crate::plugins::door::pass::testing::{pass, passing};
+use crate::plugins::kept::approved::Approved;
 
 const WHO: &str = "scribe";
 const DAY: i64 = 24 * 60 * 60;
@@ -180,10 +193,10 @@ impl Room {
         id
     }
 
-    fn looked<'a>(&'a self, who: &'a Installed) -> Looked<'a> {
+    fn looked<'a>(&'a self, pass: &'a Pass) -> Looked<'a> {
         Looked {
             session: &self.session,
-            record: who,
+            pass,
             stopped: &|| false,
             here: HERE,
             homes: self.homes.as_ref(),
@@ -195,7 +208,10 @@ impl Room {
 
     fn all(&self, who: &Installed, args: Value) -> Result<Vec<ActivityItem>, Refused> {
         let args = read(&args).map_err(|fault: Fault| fault.why)?;
-        let said = self.looked(who).told(args).map_err(|fault| fault.why)?;
+        let said = self
+            .looked(&passing(who))
+            .told(args)
+            .map_err(|fault| fault.why)?;
         Ok(said.items)
     }
 
@@ -297,6 +313,31 @@ fn each_day_is_told_and_one_with_nothing_is_zero() {
     assert_eq!(said.since, None);
     let whole = room.now.to_zoned_datetime(TimeZone::UTC).date();
     assert_eq!(today.day, whole.to_string());
+}
+
+#[test]
+fn it_ends_with_what_it_told_from_and_not_with_the_rest() {
+    let room = room();
+    let page = room.page("# Trip\n", None);
+    let who = everywhere(&[DOCS, TASKS, HISTORY, READ]);
+    let stands = |of: Value, left: &[&str]| {
+        let pass = pass(&who, "activity.get");
+        let args = read(&json!({ "of": [of] }))
+            .map_err(|fault: Fault| fault.why)
+            .unwrap();
+        let said = room.looked(&pass).told(args);
+        assert!(said.unwrap().items[0].activity.is_some());
+        let approved = Approved::default();
+        assert!(approved.open(everywhere(left)));
+        pass.stands(&approved)
+    };
+    let doc = json!({ "doc": page.file });
+    assert!(stands(doc.clone(), &[DOCS, HISTORY, READ]));
+    assert!(!stands(doc.clone(), &[TASKS, HISTORY, READ]));
+    assert!(!stands(doc, &[DOCS, TASKS, READ]));
+    let task = json!({ "task": room.task(None).to_string() });
+    assert!(stands(task.clone(), &[TASKS, READ]));
+    assert!(!stands(task, &[DOCS, HISTORY, READ]));
 }
 
 #[test]
@@ -617,7 +658,8 @@ fn a_code_its_author_answered_or_nobody_noted_is_no_failure() {
 fn another_plugin_is_never_named() {
     let room = room();
     let who = everywhere(&[READ]);
-    let looked = room.looked(&who);
+    let pass = passing(&who);
+    let looked = room.looked(&pass);
     let state = held(&room.session).state.clone();
     let by = |via| looked.made_by(&state, None, Some(via)).name;
     assert_eq!(by("plugin:scribe").as_deref(), Some("scribe"));
@@ -1375,7 +1417,8 @@ mod of_agents {
             }
             away(false);
             let who = within(mine, &[DOCS, READ]);
-            let looked = desk.room.looked(&who);
+            let pass = passing(&who);
+            let looked = desk.room.looked(&pass);
             let still = || {
                 let (whole, me) = {
                     let now = held(&desk.room.session);
@@ -1386,7 +1429,7 @@ mod of_agents {
                     };
                     (whole, now.config.device_id.clone())
                 };
-                let all = strangers(&whole, &who, &me, looked.month());
+                let all = strangers(&whole, &passing(&who), &me, looked.month());
                 all.into_iter().find(|one| one.id == hidden).unwrap().until
             };
             assert_eq!(still(), None, "{deep}, {born_away}");
@@ -1394,7 +1437,7 @@ mod of_agents {
             // Only what is right above puts a page away, so the page of a page stays, and stays hidden.
             let until = (deep == 1).then_some(last);
             assert_eq!(still(), until, "{deep}, {born_away}");
-            let mut then = desk.room.looked(&who);
+            let mut then = desk.room.looked(&pass);
             then.now = Timestamp::now();
             let args = read(&json!({ "of": [{ "doc": page.file }] }))
                 .map_err(|fault: Fault| fault.why)
@@ -1477,7 +1520,8 @@ mod of_agents {
 
         /// How often it was read each day, from the first.
         fn reads(&self, who: &Installed, page: &Page) -> Vec<Option<u32>> {
-            let mut looked = self.desk.room.looked(who);
+            let pass = passing(who);
+            let mut looked = self.desk.room.looked(&pass);
             looked.now = self.noon(20);
             let whole = {
                 let now = held(&self.desk.room.session);
@@ -1628,10 +1672,10 @@ mod of_agents {
             drop(now);
             let kept = &whole.state.docs[&page.id];
             let month = desk.room.ago(30);
-            let hidden = strangers(&whole, &who, &me, month);
+            let hidden = strangers(&whole, &passing(&who), &me, month);
             let hidden = hidden.into_iter().find(|one| one.id == page.id);
             (
-                doc_since(&whole.log, &who, kept),
+                doc_since(&whole.log, &passing(&who), kept),
                 hidden.map(|one| one.until),
             )
         };

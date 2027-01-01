@@ -6,12 +6,13 @@ use tisty_core::event::{DeviceId, DeviceKind, Event, ListAdd, LogAdd, RecordAdd,
 use tisty_core::model::{ListId, RecordKind, RecordStage};
 use tisty_core::{Paths, State};
 use tisty_plugin::manifest::Reach;
-use tisty_plugin::record::Grant;
+use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::*;
 use crate::plugin_bridge::Refused;
+use crate::plugins::door::pass::testing::passing;
 
 fn agent() -> DeviceId {
     DeviceId("dev_agent".into())
@@ -114,7 +115,7 @@ fn args(task: TaskId) -> Value {
 }
 
 fn clients_of(state: &State, task: TaskId) -> Value {
-    let asked = asked(state, &reader(), &args(task)).unwrap();
+    let asked = asked(state, &passing(&reader()), &args(task)).unwrap();
     serde_json::to_value(told(asked, None)).unwrap()["items"].clone()
 }
 
@@ -145,7 +146,7 @@ fn without_either_permission_the_task_is_denied() {
         assert_eq!(planned.err(), Some(told), "{:?}", record.granted);
         if lacks == "tasks.read" {
             assert_eq!(
-                asked(&state, &record, &args(mine)).err(),
+                asked(&state, &passing(&record), &args(mine)).err(),
                 Some(crate::plugin_bridge::lacks::of(&record, lacks).into())
             );
         }
@@ -165,9 +166,9 @@ fn a_task_outside_the_list_of_tasks_read_is_denied() {
         ])
     };
 
-    assert!(asked(&state, &kept_to(home), &args(inside)).is_ok());
+    assert!(asked(&state, &passing(&kept_to(home)), &args(inside)).is_ok());
     assert_eq!(
-        asked(&state, &kept_to(work), &args(inside)),
+        asked(&state, &passing(&kept_to(work)), &args(inside)),
         Err(Refused::Missing.into())
     );
 }
@@ -182,7 +183,7 @@ fn a_hidden_dropped_or_unknown_task_is_denied() {
 
     for id in [hidden, dropped, Ulid::generate()] {
         assert_eq!(
-            asked(&state, &reader(), &args(id)),
+            asked(&state, &passing(&reader()), &args(id)),
             Err(Refused::Missing.into()),
             "{id}"
         );
@@ -201,7 +202,7 @@ fn a_missing_task_or_one_that_is_no_ulid_is_invalid() {
         (json!({"id": Ulid::generate().to_string()}), "id"),
     ] {
         assert_eq!(
-            asked(&state, &reader(), &said),
+            asked(&state, &passing(&reader()), &said),
             Err(Fault::invalid(field)),
             "{said}"
         );
@@ -354,7 +355,7 @@ fn a_disconnected_assistant_still_counts() {
 }
 
 fn told_lead(state: &State, mine: TaskId, cache: &std::path::Path, now: Timestamp) -> Value {
-    let asked = asked(state, &reader(), &args(mine)).unwrap();
+    let asked = asked(state, &passing(&reader()), &args(mine)).unwrap();
     serde_json::to_value(told(asked, standing(cache, &mine.to_string(), now))).unwrap()["lead"]
         .clone()
 }
@@ -452,7 +453,7 @@ fn no_answer_holds_the_seat_the_process_or_a_device() {
     let cache = tempfile::tempdir().unwrap();
     let seat = Seat::take(cache.path()).unwrap();
     leading(cache.path(), mine, &seat, at(0));
-    let asked = asked(&state, &reader(), &args(mine)).unwrap();
+    let asked = asked(&state, &passing(&reader()), &args(mine)).unwrap();
 
     let said = serde_json::to_value(told(
         asked,
@@ -478,7 +479,7 @@ fn the_bridge_finishes_the_call_with_the_lead_of_this_computer() {
     std::fs::create_dir_all(paths.cache()).unwrap();
     let seat = Seat::take(paths.cache()).unwrap();
     leading(paths.cache(), mine, &seat, Timestamp::now());
-    let asked = asked(&state, &reader(), &args(mine)).unwrap();
+    let asked = asked(&state, &passing(&reader()), &args(mine)).unwrap();
 
     let said = crate::plugin_bridge::finish_until(
         crate::plugin_bridge::Planned::Sessions(asked),

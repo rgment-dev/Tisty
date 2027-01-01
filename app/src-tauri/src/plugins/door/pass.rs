@@ -3,12 +3,10 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use std::path::Path;
 use tauri::AppHandle;
-use tisty_core::State;
-#[cfg(tisty_flag = "plugin_api_next")]
-use tisty_core::Task;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::event::Whose;
-use tisty_core::model::{FolderId, Kept, ListId};
+use tisty_core::model::{FolderId, Kept, ListId, TaskId};
+use tisty_core::{State, Task};
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::accounts::{self, SIGN_IN, Service};
 use tisty_plugin::bridge::{LOCKED, Method, PRIVATE, Target, holds, reaches, unlocks};
@@ -47,7 +45,6 @@ use crate::plugins::asking::letting::{CONFIRMED, Letting};
 use crate::plugins::kept::approved::{Approved, Package};
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::carried::name_of;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::found::list_of;
 use crate::plugins::kept::sight::Sight;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -194,17 +191,18 @@ impl Pass {
         self.doc_within(state, kept, permission) && (!self.holds(READ) || self.reads(state, kept))
     }
 
+    /// Whether that permission reaches a document where it was in the past, though it was put away then.
+    pub(crate) fn reached_then(&self, then: &State, was: &Kept, permission: &str) -> bool {
+        let place = Place::of(then, &self.record, was, permission, false);
+        self.asks(Question::Doc(permission.to_owned(), place))
+    }
+
     pub(crate) fn holds_whole(&self, permission: &str) -> bool {
         self.asks(Question::Whole(permission.to_owned()))
     }
 
     pub(crate) fn holds_root(&self, permission: &str, root: Root) -> bool {
         self.asks(Question::Root(permission.to_owned(), root))
-    }
-
-    /// Whether it reaches that task by its id, though it is folded inside its twin.
-    pub(crate) fn names_task(&self, task: &Task) -> bool {
-        !task.put_away() && self.asks(Question::Tasks("tasks.read".to_owned(), list_of(task)))
     }
 
     /// What it keeps for itself, in the parts it may use.
@@ -292,6 +290,18 @@ impl Pass {
 }
 
 impl Pass {
+    /// Whether it reaches that task by its id, though it is folded inside its twin.
+    pub(crate) fn names_task(&self, task: &Task) -> bool {
+        !task.put_away() && self.asks(Question::Tasks("tasks.read".to_owned(), list_of(task)))
+    }
+
+    /// The task of that id, when it reads it.
+    pub(crate) fn task_read<'a>(&self, state: &'a State, id: TaskId) -> Result<&'a Task, Refused> {
+        self.needs("tasks.read")?;
+        let task = state.tasks.get(&id).filter(|task| self.names_task(task));
+        task.ok_or(Refused::Missing)
+    }
+
     /// Whether that permission reaches the tasks of that list, or those in none.
     pub(crate) fn reaches_tasks(&self, permission: &str, list: Option<ListId>) -> bool {
         let list = list.map(|one| one.to_string());

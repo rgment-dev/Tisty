@@ -43,6 +43,7 @@ pub(crate) mod scripts;
 pub(crate) mod settings;
 pub(crate) mod setup;
 pub(crate) mod sites;
+pub(crate) mod starting;
 pub(crate) mod swap;
 pub(crate) mod trees;
 pub(crate) mod unsaved;

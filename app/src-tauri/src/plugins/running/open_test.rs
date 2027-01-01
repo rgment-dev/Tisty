@@ -508,6 +508,9 @@ fn plugins_must_never_be_kept_in_the_cache_which_a_restore_empties_whole() {
         .filter(|path| !path.ends_with("asking/run_once/more.rs"))
         // The rows of a tree read the headers of the documents in the index, which is there.
         .filter(|path| !path.ends_with("kept/trees/asked.rs"))
+        // What ran is counted there, and no grant is.
+        .filter(|path| !path.ends_with("calls/activity/answer.rs"))
+        .filter(|path| !path.ends_with("calls/activity/scripts.rs"))
         .filter(|path| std::fs::read_to_string(path).unwrap().contains(".cache()"))
         .collect();
 

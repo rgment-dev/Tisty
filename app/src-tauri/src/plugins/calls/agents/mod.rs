@@ -1,5 +1,6 @@
 mod answer;
 mod marking;
+pub(crate) mod sessions;
 mod syncing;
 mod told;
 

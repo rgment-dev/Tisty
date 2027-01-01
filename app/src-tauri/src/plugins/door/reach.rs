@@ -3,7 +3,9 @@ use std::path::Path;
 use tisty_core::api::documents::policy::{self, Plugins};
 use tisty_core::model::Kept;
 use tisty_core::{State, Task};
-use tisty_plugin::bridge::{Kind, LINKED, Method, Seen, Target, reaches, reaches_root, unlocks};
+use tisty_plugin::bridge::{
+    Kind, LINKED, Method, Seen, Target, holds, reaches, reaches_root, unlocks,
+};
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 
@@ -11,6 +13,11 @@ use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::{folders_up, list_of};
 
 impl Approved {
+    /// Whether that plugin is open now and holds that permission.
+    pub(crate) fn allows(&self, id: &str, permission: &str) -> bool {
+        self.is_open_as(id, |now| holds(now, permission))
+    }
+
     // Whether a call let in with `record` still may go on: its plugin open, and what `method` needs granted as it was.
     pub fn stands(&self, record: &Installed, method: Method) -> bool {
         let of = |one: &Installed| {

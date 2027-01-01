@@ -9,10 +9,11 @@ use tisty_plugin::watching::{CLOCK, DOCS as WORDS, DRAFTS, PROCESSES, TASKS};
 use crate::Session;
 use crate::plugin_docs::HandAt;
 use crate::plugins::Pass;
-use crate::plugins::calls::{clock, device, files, history, network, scripts, store, tasks, texts};
+use crate::plugins::calls::{
+    activity, clock, device, files, history, network, scripts, store, tasks, texts,
+};
 use crate::plugins::door::reach::{doc_reached, doc_reached_by, doc_within};
 
-mod activity;
 pub mod assistants;
 pub mod bars;
 pub mod drafts;
@@ -91,6 +92,7 @@ type AnswersWithAPass = fn(&Called<'_>) -> Result<Value, Fault>;
 /// The families that ask the pass for each thing, and never see what was granted.
 fn passed(name: &str) -> Option<AnswersWithAPass> {
     Some(match name.split_once('.')?.0 {
+        "activity" => activity::answer,
         "clock" => clock::answer,
         "device" => device::answer,
         "files" | "places" => files::answer,
@@ -110,7 +112,6 @@ fn answers(name: &str) -> Option<Answers> {
         "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
         "docs.removeEntries" => filing::answer,
         _ => match name.split_once('.')?.0 {
-            "activity" => activity::answer,
             "drafts" => drafts::answer,
             "live" => live::answer,
             "mirror" => mirror::answer,

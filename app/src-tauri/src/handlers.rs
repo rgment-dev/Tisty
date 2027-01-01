@@ -1,16 +1,14 @@
 use crate::plugins::kept::undo;
 use crate::plugins::running::{
-    capture, cards, folders, health, items, launch, media, open, settings, trees, went, written,
+    capture, cards, folders, health, items, launch, media, open, settings, starting, trees, went,
+    written,
 };
 use crate::recording;
 use crate::{
     admitting, answers, command, desktop, diagramming, entering, finishing, identity, light_view,
     linking, material, news, pieces, quick_keys, rekeying, sealing, spelling, tray, viewing,
 };
-use crate::{
-    plugin_bridge, plugin_copy, plugin_create, plugin_events, plugin_lending, plugin_rounds,
-    plugin_save, plugin_sheets,
-};
+use crate::{plugin_bridge, plugin_events, plugin_lending, plugin_sheets};
 
 // Every command the window calls sits in one list: Tauri takes one handler and two cannot be chained.
 #[allow(clippy::too_many_lines)]
@@ -216,7 +214,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::noticed::plugin_places_heard,
         written::plugin_capture_written,
-        plugin_create::plugin_start,
+        starting::plugin_start,
         health::plugin_answered,
         health::plugin_failed,
         health::plugin_stopped_by_tisty,
@@ -237,8 +235,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         crate::plugins::calls::texts::plugin_text_follow,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugins::calls::texts::plugin_text_link,
-        plugin_rounds::plugin_round,
-        plugin_rounds::plugin_round_held,
+        crate::plugins::calls::rounds::plugin_round,
+        crate::plugins::calls::rounds::plugin_round_held,
         launch::plugin_loading,
         launch::plugin_loaded,
         launch::plugins_opened,
@@ -248,9 +246,9 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         went::plugins_run,
         open::plugins_open,
         open::plugins_in_force,
-        plugin_save::plugin_save,
+        crate::plugins::calls::ui::saved::plugin_save,
         #[cfg(tisty_flag = "plugin_api_next")]
-        plugin_save::plugin_save_made,
+        crate::plugins::calls::ui::saved::plugin_save_made,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugins::running::scripts::plugin_scripts,
         #[cfg(tisty_flag = "plugin_api_next")]
@@ -325,7 +323,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         crate::plugins::running::placed::plugin_placed_show,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugins::running::placed::plugin_placed_yes,
-        plugin_copy::plugin_copy,
+        crate::plugins::calls::ui::copied::plugin_copy,
         cards::plugin_card,
         cards::plugin_card_place,
         #[cfg(tisty_flag = "plugin_api_next")]

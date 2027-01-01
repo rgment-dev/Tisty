@@ -8,13 +8,12 @@ use tisty_core::api::syncing::agents::Card;
 use tisty_core::event::DeviceId;
 use tisty_core::model::{DocId, FolderId};
 use tisty_core::{Event, Op, Paths, State};
-use tisty_plugin::bridge::READ as DOCS;
-use tisty_plugin::record::Installed;
 
-use super::{READ, Whole};
+use super::answer::Whole;
+use super::{DOCS, READ};
 use crate::answers::agents_sync::{read_in, tree_of};
 use crate::answers::skill_meter;
-use crate::plugins::door::reach::doc_within;
+use crate::plugins::Pass;
 
 /// A document of Agents that was out of reach at some time of the last month. What ran or was read then under its name may have been it.
 pub(super) struct Stranger {
@@ -33,12 +32,12 @@ pub(super) struct Names {
 
 pub(super) fn strangers(
     whole: &Whole,
-    record: &Installed,
+    pass: &Pass,
     me: &DeviceId,
     month: Timestamp,
 ) -> Vec<Stranger> {
     let Whole { log, state, paths } = whole;
-    let hidden = hidden(log, record);
+    let hidden = hidden(log, pass);
     let lately = hidden
         .into_iter()
         .filter(|(_, (_, until))| until.is_none_or(|until| until >= month));
@@ -53,7 +52,7 @@ pub(super) fn strangers(
 
 type Spans = BTreeMap<DocId, (String, Option<Timestamp>)>;
 
-fn hidden(log: &[Event], record: &Installed) -> Spans {
+fn hidden(log: &[Event], pass: &Pass) -> Spans {
     let docs: BTreeSet<DocId> = log
         .iter()
         .filter_map(|event| match event.op {
@@ -102,7 +101,7 @@ fn hidden(log: &[Event], record: &Installed) -> Spans {
             let reached = |was| {
                 [DOCS, READ]
                     .iter()
-                    .all(|one| doc_within(then, record, was, one))
+                    .all(|one| pass.doc_within(then, was, one))
             };
             match was.filter(|was| !reached(was)) {
                 Some(was) => {
@@ -160,7 +159,7 @@ fn names(
 fn called(texts: &[String], me: &DeviceId) -> Names {
     let mut names = Names::default();
     for text in texts {
-        let Some(card) = Card::of(text).filter(|card| super::kept_here(card, me)) else {
+        let Some(card) = Card::of(text).filter(|card| super::docs::kept_here(card, me)) else {
             continue;
         };
         names.skills.extend(skill_meter::called_in(&card, text));
