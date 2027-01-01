@@ -18,10 +18,11 @@ use tisty_plugin::watching::{
     DOCS, HISTORY, LINKS, REACH, REVIEWS, SETTINGS, STORE, SYNC, TASKS, watched,
 };
 
-use super::{Asked, history, reviews};
+use super::{Asked, reviews};
 use crate::plugin_bridge::{Calls, answered, lacks, patience, until_free};
 use crate::plugin_docs::HandAt;
 use crate::plugin_events::{self, Stands};
+use crate::plugins::calls::history;
 use crate::plugins::door::pass;
 use crate::plugins::door::reach::doc_within;
 use crate::plugins::kept::approved::Approved;

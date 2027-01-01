@@ -5,17 +5,16 @@ use std::path::{Path, PathBuf};
 
 use tisty_core::api::sharing::veiled::{Stopped, VeilKey, unnumbered};
 use tisty_core::api::syncing::linked::{self, Origin};
-use tisty_plugin::bridge::{holds, holds_whole};
 use tisty_plugin::calls::files::PlaceUse;
 use tisty_plugin::calls::things::{Inside, Thing};
 use tisty_plugin::calls::{Cause, Fault, Refused};
 use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::placed::{Placed, Places};
-use tisty_plugin::record::Installed;
 
+use super::compared::Told;
 use super::filed::{Coming, Filed};
-use super::{DOCS, READ, RESTORE, Told};
-use crate::plugin_bridge::lacks;
+use super::{DOCS, READ, RESTORE};
+use crate::plugins::Pass;
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::standing::same;
 use crate::plugins::kept::placed::within;
@@ -71,7 +70,7 @@ struct Found<'a> {
 pub(super) struct Outside<'a> {
     pub private: &'a Path,
     pub mirrors: &'a Path,
-    pub record: &'a Installed,
+    pub pass: &'a Pass,
     pub for_once: &'a dyn Fn() -> Places,
     pub stopped: &'a dyn Fn() -> bool,
     /// Whether that permission reaches a document, or none when it is nowhere any more.
@@ -131,9 +130,7 @@ impl Outside<'_> {
             _ if given(PlaceUse::Obeyed) => ("mirror.obeyed", PlaceUse::Obeyed),
             _ => ("mirror.out", PlaceUse::Out),
         };
-        if !holds(self.record, permission) {
-            return Err(lacks::of(self.record, permission).into());
-        }
+        self.pass.needs(permission)?;
         match given(takes) {
             true => Ok(()),
             false => Err(Refused::Unapproved.into()),
@@ -146,17 +143,19 @@ impl Outside<'_> {
         wants: Wants,
         look: impl FnOnce(&Found<'_>) -> Result<T, Fault>,
     ) -> Result<T, Fault> {
-        let (private, record) = (self.private, self.record);
+        let (private, pass) = (self.private, self.pass);
+        let needs = |id| pass.needs(id);
+        let whose = (pass.id(), &needs as placed::Needs<'_>);
         let permission = match wants {
-            Wants::Copies(permission) if !holds(record, permission) => {
-                return Err(lacks::of(record, permission).into());
+            Wants::Copies(permission) => {
+                pass.needs(permission)?;
+                Some(permission)
             }
-            Wants::Copies(permission) => Some(permission),
             Wants::Now => None,
         };
-        let lasting = |one| placed::chosen_for(private, record, &[one], named.place);
+        let lasting = |one| placed::chosen_for(private, whose, &[one], named.place);
         let given = || match wants {
-            Wants::Copies(_) => match placed::lasting(private, &record.id)?.get(named.place) {
+            Wants::Copies(_) => match placed::lasting(private, pass.id())?.get(named.place) {
                 // The person chose it to be read or written, and the history asks for nothing else.
                 Some(place) if place.uses.iter().any(|one| *one != PlaceUse::In) => {
                     Ok((place.clone(), Which::OfDocs))
@@ -164,7 +163,7 @@ impl Outside<'_> {
                 // A mirror that brings what a file says already shows it.
                 _ => lasting(PlaceUse::In).map(|place| (place, Which::OfItsMirrors)),
             },
-            Wants::Now => placed::to_read_among(private, record, &(self.for_once)(), named.place)
+            Wants::Now => placed::to_read_among(private, whose, &(self.for_once)(), named.place)
                 .map(|place| (place, Which::OfDocs)),
         };
         let as_given = given()?;
@@ -172,7 +171,7 @@ impl Outside<'_> {
         let key = VeilKey::here(self.private).map_err(|_| Refused::Failed)?;
         let of = format!(
             "{}\0{}\0{}",
-            self.record.id,
+            pass.id(),
             named.place,
             named.file.unwrap_or("")
         );
@@ -229,8 +228,8 @@ impl Outside<'_> {
 
     /// Whether nothing holds that permission to a folder, nor the reading of documents that goes with it.
     fn unbound(&self, permission: &str) -> bool {
-        holds_whole(self.record, permission)
-            && (!holds(self.record, DOCS) || holds_whole(self.record, DOCS))
+        let pass = self.pass;
+        pass.holds_whole(permission) && (!pass.holds(DOCS) || pass.holds_whole(DOCS))
     }
 
     /// The path as whoever wrote there said it, which may have other capitals where the system tells none apart.

@@ -924,7 +924,7 @@ fn the_history_gives_who_brings_a_file_what_a_round_wrote_over() {
 
     let past = |permissions: &[&str], name: &str, of: serde_json::Value| {
         let who = holding(&whose().plugin, permissions);
-        crate::plugin_next::history::tests::told(&room.session, &who, name, json!({ "of": of }))
+        crate::plugins::calls::history::tests::told(&room.session, &who, name, json!({ "of": of }))
     };
     let reads = ["history.read", "mirror.in", "docs.read"];
     let of = json!({ "place": "notes", "file": "One.md" });

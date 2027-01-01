@@ -30,12 +30,10 @@ use crate::{Session, held};
 
 #[path = "plugin_bridge_agents.rs"]
 pub mod agents;
-#[path = "plugin_bridge_aimed.rs"]
-pub mod aimed;
 #[path = "plugin_bridge_blocks.rs"]
 mod blocks;
 #[path = "plugin_bridge_calls.rs"]
-mod calls;
+pub(crate) mod calls;
 #[path = "plugin_bridge_cards.rs"]
 pub mod cards;
 #[path = "plugin_bridge_draw.rs"]

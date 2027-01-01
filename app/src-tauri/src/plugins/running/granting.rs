@@ -139,7 +139,7 @@ pub fn plugin_grant(
     crate::plugin_next::live::moved(app, tisty_plugin::watching::REACH, Some(&id));
     drop(now);
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_next::history::heard(&session, &changed);
+    crate::plugins::running::history_kept::heard(&session, &changed);
     setup::tell(app, window.label(), Changed::of(&id));
     Ok(())
 }

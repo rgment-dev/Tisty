@@ -7,8 +7,10 @@ use tisty_plugin::calls::files::PlaceKind;
 use tisty_plugin::family::testing::{Early, early};
 use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::placed::{Placed, Places};
-use tisty_plugin::record::Grant;
+use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
+
+use crate::plugins::door::pass::testing::passing;
 
 use super::super::tests::{Page, Room, assistants, grant, holding, record, room};
 use crate::plugins::kept::placed::standing;
@@ -808,7 +810,8 @@ fn a_file_chosen_for_this_time_is_compared_and_has_no_copies() {
     });
     let who = holding(&["history.read", "files.read", "files.pick"]);
     let for_once = || chosen.clone();
-    let mut past = lab.room.past(&who);
+    let pass = passing(&who);
+    let mut past = lab.room.past(&pass);
     past.for_once = &for_once;
 
     let of = json!({ "place": "picked", "file": FILE });
@@ -837,7 +840,8 @@ fn asks(lab: &Lab, who: &Installed, of: Value) -> Result<Value, Fault> {
 
 fn says_yes(lab: &Lab, who: &Installed, of: Value, over: &str) -> Result<Value, Refused> {
     let asked = tisty_plugin::calls::read(&json!({ "of": of })).unwrap();
-    let past = lab.room.past(who);
+    let pass = passing(who);
+    let past = lab.room.past(&pass);
     let (settled, stirred) = past.restored(&asked, over).map_err(|fault| fault.why)?;
     assert!(stirred.is_none());
     Ok(serde_json::to_value(settled).unwrap())

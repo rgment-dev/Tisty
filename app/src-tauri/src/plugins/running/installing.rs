@@ -346,7 +346,7 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     crate::plugins::kept::drawers::forget(&paths.private(), &record.id)?;
     crate::plugins::door::gone::told(&paths.private(), &record.id);
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_next::history::left(paths, &record.id);
+    crate::plugins::running::history_kept::left(paths, &record.id);
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::parts::forget(&record.id);
     // An official the installer carries would come back at the next start unless its removal is kept.

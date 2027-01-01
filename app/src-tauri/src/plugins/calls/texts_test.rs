@@ -20,6 +20,11 @@ fn holding(granted: &[&str]) -> Installed {
     Installed::read(record.to_string().as_bytes()).unwrap()
 }
 
+fn asked(who: &Installed, args: &Value) -> Result<String, Fault> {
+    opens(who)?;
+    led(args)
+}
+
 #[test]
 fn a_text_is_drawn_whole_with_its_headings_and_no_document_behind() {
     let said = html("# Trip\n\nBuy **stamps**\n\n- one\n- two\n");
@@ -31,12 +36,12 @@ fn a_text_is_drawn_whole_with_its_headings_and_no_document_behind() {
 #[test]
 fn any_plugin_draws_its_own_text_and_only_one_that_opens_things_follows_its_links() {
     let draws = Method::named(TextsDraw::NAME).unwrap();
-    assert!(admitted(&holding(&[]), draws).is_ok());
+    assert!(again(&holding(&[]))(draws).is_ok());
 
     let link = json!({ "text": "[a](https://example.org/a)", "link": 0 });
-    let shut = led(&holding(&["docs.read"]), &link).unwrap_err();
+    let shut = asked(&holding(&["docs.read"]), &link).unwrap_err();
     assert_eq!(shut.why, Refused::Denied);
-    let open = led(&holding(&["ui.open"]), &link).unwrap();
+    let open = asked(&holding(&["ui.open"]), &link).unwrap();
     assert_eq!(open, "https://example.org/a");
 }
 
@@ -50,7 +55,7 @@ fn a_link_is_found_by_the_number_it_was_drawn_with() {
         .map(|one| one.split('"').next().unwrap().parse().unwrap())
         .collect();
     let to = |link: u32| {
-        led(
+        asked(
             &holding(&["ui.open"]),
             &json!({ "text": text, "link": link }),
         )
@@ -68,7 +73,7 @@ fn a_text_whose_lines_end_as_in_windows_is_drawn_and_followed_alike() {
     assert_eq!(said, html(&text.replace("\r\n", "\n")));
     let at = said.split("data-link=\"").nth(1).unwrap();
     let link: u32 = at.split('"').next().unwrap().parse().unwrap();
-    let to = led(
+    let to = asked(
         &holding(&["ui.open"]),
         &json!({ "text": text, "link": link }),
     );

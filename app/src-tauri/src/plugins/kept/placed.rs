@@ -233,15 +233,15 @@ pub fn list(app: &tauri::AppHandle, window: &str, id: &str) -> Result<Listed<Pla
 /// The place of that name the person chose for good, when it may do all of that in it.
 pub fn chosen_for(
     private: &Path,
-    record: &Installed,
+    (id, needs): (&str, Needs<'_>),
     uses: &[PlaceUse],
     place: &str,
 ) -> Result<Placed, Refused> {
-    let one = read(private, &record.id)?
+    let one = read(private, id)?
         .get(place)
         .cloned()
         .ok_or(Refused::Missing)?;
-    may(&|id| granted(record, id), uses, one.kind, false)?;
+    may(needs, uses, one.kind, false)?;
     match uses.iter().all(|all| one.uses.contains(all)) {
         true => Ok(one),
         false => Err(Refused::Unapproved),
@@ -268,12 +268,11 @@ pub fn for_once(app: &tauri::AppHandle, window: &str, id: &str) -> Places {
 /// The same as `to_read`, for whoever has the ones chosen for this time.
 pub fn to_read_among(
     private: &Path,
-    record: &Installed,
+    (id, needs): (&str, Needs<'_>),
     for_once: &Places,
     place: &str,
 ) -> Result<Placed, Refused> {
-    let needs = |id| granted(record, id);
-    readable(&needs, &read(private, &record.id)?, for_once, place)
+    readable(needs, &read(private, id)?, for_once, place)
 }
 
 fn readable(
