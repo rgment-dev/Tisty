@@ -14,6 +14,7 @@ fn row(at: &Path, words: &str) -> Row {
         came: false,
         hid: 0,
         dropped: false,
+        apart: false,
         shaped: false,
         part: None,
     }
@@ -203,6 +204,7 @@ fn a_file_or_a_piece_a_mirror_has_is_said_to_be_kept() {
         came: true,
         hid: 0,
         dropped: false,
+        apart: false,
         ..row(&theirs, text)
     });
     assert!(!book.keeps(&theirs, text, "{}") && !book.made_there(&theirs, text, "{}"));

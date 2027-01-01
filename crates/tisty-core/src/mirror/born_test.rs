@@ -1140,3 +1140,49 @@ fn one_let_back_in_clashes_where_both_sides_differ_and_goes_on_where_they_do_not
     other.says(id, "# Trip\n\nLast\n");
     assert_eq!(other.turn(), [Act::Write]);
 }
+
+#[test]
+fn one_let_back_in_goes_on_as_it_was_and_its_old_file_goes_when_it_has_another_name() {
+    let (mut world, _, id) = two_with_one();
+    world.releases(id, true);
+    world.turn();
+    world.releases(id, false);
+    assert_eq!(world.turn(), [Act::Rest]);
+    world.says(id, "# Trip\n\nMore words\n");
+    assert_eq!(world.turn(), [Act::Write], "nothing of it is left apart");
+
+    world.releases(id, true);
+    world.turn();
+    world.says(id, "# Journey\n\nMore words\n");
+    world.turn();
+    world.releases(id, false);
+    world.turn();
+    let now = [said("Journey.md", "# Journey\n\nMore words\n")];
+    assert_eq!(world.files(), now);
+}
+
+#[test]
+fn a_file_whose_document_was_taken_out_is_still_its_own_by_another_name() {
+    let mut world = World::new(|_| {
+        json!({
+            "of": {},
+            "to": [{ "place": "out", "at": "" }],
+            "ways": { "out": false, "back": true },
+            "comes": true,
+        })
+    });
+    world.file("a.md", WORDS);
+    assert_eq!(world.turn(), [Act::Bring]);
+    let id = *world.state().docs.keys().next().unwrap();
+    world.releases(id, true);
+    world.turn();
+    std::fs::rename(world.out.join("a.md"), world.out.join("b.md")).unwrap();
+    assert_eq!(world.turn(), [Act::Wait(Why::Paused)]);
+    world.releases(id, false);
+    world.turn();
+    world.turn();
+    assert_eq!(world.docs().len(), 1);
+    world.file("b.md", "# One\n\nOther words\n");
+    assert_eq!(world.turn(), [Act::Bring]);
+    assert!(world.only().1.contains("Other words"));
+}

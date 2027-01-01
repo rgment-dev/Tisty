@@ -370,7 +370,17 @@ fn planned(
             still(*doc, place) || book.rows().any(|row| row.doc == id && row.from == from)
         })
     };
-    if !what.remove && !what.docs.iter().all(there) {
+    // Not agreed to here, or with its folder away, no document of it is told of.
+    let untold = laid.held.iter().any(|one| {
+        let here = one.place.as_ref().is_none_or(|one| places.contains(one));
+        one.mirror == name && one.doc.is_none() && one.at.is_none() && here
+    });
+    let taken = match (untold, &set.union) {
+        (true, Some(union)) => super::kept::takes(looked, record, union, &what.docs),
+        _ => BTreeSet::new(),
+    };
+    let in_it = |doc: &DocId| taken.contains(doc) || there(doc);
+    if !what.remove && !what.docs.iter().all(in_it) {
         return Err(Refused::Missing);
     }
     let goes_to = |place: &str| {

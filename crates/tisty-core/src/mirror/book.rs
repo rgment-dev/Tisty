@@ -54,6 +54,9 @@ pub struct Row {
     /// Its plugin turned one into the other, so `said` is the file's and only `words` tells of the document.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub shaped: bool,
+    /// It was out of its mirror since: what moved on either side clashes, until both are seen as they were or alike.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub apart: bool,
     /// Only this piece of the file is the document's, and the rest is somebody else's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<Parted>,
@@ -73,14 +76,10 @@ impl Row {
         self.from == from && self.doc == doc
     }
 
-    /// Nobody knows any more what both sides last said alike, though whose file it is stays known.
-    fn unmet(&mut self) {
-        self.said.clear();
-        // What was left of a piece tells it from all the rest of its file.
-        if self.part.is_none() {
-            self.file.clear();
-            self.before.clear();
-            self.words.clear();
+    fn sets_apart(&mut self) {
+        match self.part {
+            Some(_) => self.said.clear(),
+            None => self.apart = true,
         }
     }
 
@@ -552,6 +551,7 @@ impl Book {
     pub(super) fn kept_by<'a>(&mut self, at: impl Into<Spot<'a>>, from: &str) {
         if let Some(row) = self.rows.get_mut(&at.into().key()) {
             row.from = from.to_owned();
+            row.apart = false;
         }
     }
 
@@ -853,6 +853,7 @@ impl Book {
             came: false,
             hid: 0,
             dropped: false,
+            apart: false,
             shaped: false,
             part: None,
         };
@@ -863,7 +864,7 @@ impl Book {
 
     /// The document as it read when both last said the same, or `None` when that cannot be told for sure.
     pub fn words(&self, home: &Path, at: &Path) -> Option<String> {
-        text_of(home, &self.row(at)?.words)
+        text_of(home, &self.row(at).filter(|row| !row.apart)?.words)
     }
 
     pub fn forget<'a>(&mut self, at: impl Into<Spot<'a>>) {
@@ -1059,8 +1060,8 @@ impl Book {
         self.paused.union(&self.released.out)
     }
 
-    /// What the log says is out of each mirror now. Of what is out, or was since this was last told, nobody knows what
-    /// both sides said: once back, two that differ clash. Whether it moved anything.
+    /// What the log says is out of each mirror now. What is out, or was since this was last told, clashes once it is back
+    /// if either side moved. Whether it moved anything.
     pub fn releases(&mut self, now: Released) -> bool {
         let again = now.back.difference(&self.released.back);
         let apart: Vec<&Pause> = now.out.iter().chain(again.map(|(one, _)| one)).collect();
@@ -1070,7 +1071,7 @@ impl Book {
                 continue;
             }
             let was = row.clone();
-            row.unmet();
+            row.sets_apart();
             moved |= self.answers.remove(key).is_some() || was != *row;
         }
         self.released = now;

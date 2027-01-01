@@ -217,6 +217,7 @@ fn drift(base: Option<&Row>, here: &str, there: Option<&str>, now: Vec<u8>) -> D
     };
     match (base.words == here, base.file == there) {
         (true, true) => Drift::Same,
+        _ if base.apart => Drift::Both { now },
         (false, true) => Drift::Doc,
         _ if base.before.iter().any(|one| one == there) => Drift::Older { now },
         (true, false) => Drift::File { now },

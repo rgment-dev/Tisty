@@ -298,13 +298,16 @@ fn formed(book: &Book, one: &Thing, comes: Comes<'_>, shaped: Shaped<'_>) -> Mea
     let base = base(book, one, text.as_deref());
     // A long one says something, whatever it is.
     let now = text.clone().unwrap_or_else(|| b"-".to_vec());
-    let drift = match base.map(|base| (base.said == here, base.file == there)) {
+    let drift = match &base {
         _ if comes.new => Drift::File { now },
         None => Drift::Stranger { now },
-        Some((true, true)) => Drift::Same,
-        Some((false, true)) => Drift::Doc,
-        Some((true, false)) => Drift::File { now },
-        Some((false, false)) => Drift::Both { now },
+        Some(base) => match (base.said == here, base.file == there) {
+            (true, true) => Drift::Same,
+            _ if base.apart => Drift::Both { now },
+            (false, true) => Drift::Doc,
+            (true, false) => Drift::File { now },
+            (false, false) => Drift::Both { now },
+        },
     };
     let mut judged = judged(book, one, &drift, &here, Some(&there));
     let mut bare = false;
@@ -551,6 +554,7 @@ fn row(one: &Thing, words: &str, file: String, (hid, bare): (usize, bool)) -> Ro
         hid,
         dropped: bare && hid > 0,
         shaped: one.shaped.is_some(),
+        apart: false,
         part: None,
     }
 }

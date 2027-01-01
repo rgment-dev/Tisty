@@ -622,3 +622,28 @@ fn one_thing_leaves_a_mirror_with_its_file_as_it_is_and_the_rest_goes_on() {
     assert_eq!(said("Trip.md"), "mine\n");
     assert_eq!(said("Plan.md"), "# Plan\n\nMore.\n");
 }
+
+#[test]
+fn one_thing_leaves_a_mirror_that_nobody_agreed_to_on_this_computer() {
+    let record = holding(EVERY);
+    let mut desk = Desk::new(&record, &["Trip"]);
+    let other = desk.room.doc("Other");
+    let union = of_docs(&desk.room, &[&desk.docs[0]], "{title}.md", (true, true));
+    let union = serde_json::from_value(union).unwrap();
+    let mut now = held(&desk.room.session);
+    let (by, at) = (now.config.device_id.clone(), jiff::Timestamp::now());
+    let all = vec![("other".to_owned(), Some(union))];
+    let ops = now.state.mirroring(&by, at, &whose(&record), all);
+    now.commit_all(ops.unwrap()).unwrap();
+    drop(now);
+
+    let of = |doc: &str| json!({ "mirror": "other", "of": { "doc": doc } });
+    let missing = format!("{:?}", Fault::from(Refused::Missing));
+    assert_eq!(why(desk.asks(&record, of(&other))), missing);
+    desk.asks(&record, of(&desk.docs[0])).unwrap();
+    desk.agrees(&record).unwrap();
+    assert!(!desk.is_paused(&desk.docs[0]), "the other one goes on");
+    let out = desk.room.now().0.released().out;
+    let of = mirror_of(&whose(&record), "other");
+    assert!(out.len() == 1 && out.iter().all(|one| one.mirror == of));
+}
