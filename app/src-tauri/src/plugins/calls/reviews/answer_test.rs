@@ -15,30 +15,51 @@ use tisty_plugin::trust::Provenance;
 
 use super::*;
 use crate::housed::Housed;
+use crate::native;
+use crate::plugin_bridge::cards;
+use crate::plugins::asking::reviews::brought::made_of_draft;
+use crate::plugins::asking::reviews::words;
+use crate::plugins::asking::reviews::{DOCS, PROPOSE, READ};
+use crate::plugins::door::pass::testing::pass;
+use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::waiting::swept;
+use crate::plugins::kept::waiting_prints::print_with_key;
+use serde_json::json;
+use tisty_core::api::documents::awaiting;
+use tisty_core::api::documents::awaiting::Asked as Proposing;
+use tisty_core::api::documents::awaiting::Name;
+use tisty_core::api::documents::awaiting::Proposed;
+use tisty_core::api::documents::docs::print_of_text;
+use tisty_core::api::syncing::agents::{Card, Kind as Written};
+use tisty_core::event::Event;
+use tisty_core::event::Thing as Kept;
+use tisty_plugin::bridge::holds;
+use tisty_plugin::manifest::Root;
 
-pub(super) const WHO: &str = "scribe";
-pub(super) const UNO: &str = "# Acta\n\nuno\n";
-pub(super) const DOS: &str = "# Acta\n\ndos\n";
-pub(super) const TRES: &str = "# Acta\n\ntres\n";
-pub(super) const RULE: &str = "---\nagent: global/rule/a.md\n---\n\nbe kind\n";
-pub(super) const OTHER_RULE: &str = "---\nagent: global/rule/a.md\n---\n\nbe rude\n";
+pub(crate) const WHO: &str = "scribe";
+pub(crate) const UNO: &str = "# Acta\n\nuno\n";
+pub(crate) const DOS: &str = "# Acta\n\ndos\n";
+pub(crate) const TRES: &str = "# Acta\n\ntres\n";
+pub(crate) const RULE: &str = "---\nagent: global/rule/a.md\n---\n\nbe kind\n";
+pub(crate) const OTHER_RULE: &str = "---\nagent: global/rule/a.md\n---\n\nbe rude\n";
 const MEMORY: &str = "---\nagent: global/memory/a.md\n---\n\nbe kind\n";
 const HOOK: &str = "---\nagent: global/hook/a.sh\nhook-event: before-tool\nhook-tools: shell\nhook-timeout: 10\nhook-agents: claude-code\n---\n```sh\necho hi\n```\n";
 const OTHER_HOOK: &str = "---\nagent: global/hook/a.sh\nhook-event: before-tool\nhook-tools: shell\nhook-timeout: 10\nhook-agents: claude-code\n---\n```sh\necho bye\n```\n";
 const DIARY: &str = "---\ndiary: on\n---\n\nquerido uno\n";
 const SHEET: &str = "---\nbrainstorm: on\n---\n\n- uno\n";
-pub(super) const TOKEN: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";
+pub(crate) const TOKEN: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";
 
-pub(super) struct Room {
-    pub(super) session: Housed<Mutex<Session>>,
+pub(crate) struct Room {
+    pub(crate) session: Housed<Mutex<Session>>,
 }
 
-pub(super) struct Page {
-    pub(super) id: Ulid,
-    pub(super) file: String,
+pub(crate) struct Page {
+    pub(crate) id: Ulid,
+    pub(crate) file: String,
 }
 
-pub(super) fn room() -> Room {
+pub(crate) fn room() -> Room {
     let session = Housed::new(|at| {
         let paths = Paths::new(at.join("data"), at.join("config"));
         std::fs::create_dir_all(paths.docs()).unwrap();
@@ -58,7 +79,7 @@ fn grant(id: &str, reach: Reach) -> Grant {
     }
 }
 
-pub(super) fn record(id: &str, provenance: Provenance, granted: Vec<Grant>) -> Installed {
+pub(crate) fn record(id: &str, provenance: Provenance, granted: Vec<Grant>) -> Installed {
     Installed {
         id: id.to_owned(),
         name: id.to_owned(),
@@ -75,7 +96,7 @@ pub(super) fn record(id: &str, provenance: Provenance, granted: Vec<Grant>) -> I
     }
 }
 
-pub(super) fn granted(all: &[(&str, Reach)]) -> Installed {
+pub(crate) fn granted(all: &[(&str, Reach)]) -> Installed {
     let granted = all
         .iter()
         .map(|(id, reach)| grant(id, reach.clone()))
@@ -83,7 +104,7 @@ pub(super) fn granted(all: &[(&str, Reach)]) -> Installed {
     record(WHO, Provenance::Reviewed, granted)
 }
 
-pub(super) fn all_of_it() -> Installed {
+pub(crate) fn all_of_it() -> Installed {
     granted(&[
         (DOCS, Reach::Everything),
         (READ, Reach::Everything),
@@ -91,16 +112,16 @@ pub(super) fn all_of_it() -> Installed {
     ])
 }
 
-pub(super) fn blind() -> Installed {
+pub(crate) fn blind() -> Installed {
     granted(&[(READ, Reach::Everything), (PROPOSE, Reach::Everything)])
 }
 
-pub(super) fn over(folder: Ulid) -> Installed {
+pub(crate) fn over(folder: Ulid) -> Installed {
     let reach = Reach::Folder(folder.to_string());
     granted(&[DOCS, READ, PROPOSE].map(|id| (id, reach.clone())))
 }
 
-pub(super) fn let_into_assistants() -> Installed {
+pub(crate) fn let_into_assistants() -> Installed {
     let reach = Reach::Root(Root::Agents);
     granted(&[DOCS, READ, PROPOSE].map(|id| (id, reach.clone())))
 }
@@ -116,7 +137,7 @@ fn at(second: i64) -> jiff::Timestamp {
     jiff::Timestamp::from_second(1_800_000_000 + second).unwrap()
 }
 
-pub(super) fn doc(page: &Page) -> Value {
+pub(crate) fn doc(page: &Page) -> Value {
     json!({ "doc": page.file })
 }
 
@@ -124,7 +145,7 @@ fn inside(folder: Ulid) -> Value {
     json!({ "folder": folder.to_string() })
 }
 
-pub(super) fn change(page: &Page, was: &str, text: &str) -> Value {
+pub(crate) fn change(page: &Page, was: &str, text: &str) -> Value {
     json!({ "of": doc(page), "text": text, "print": print_of_text(was) })
 }
 
@@ -141,20 +162,20 @@ fn reviews(said: &Value) -> Vec<String> {
         .collect()
 }
 
-pub(super) fn id_of(review: &str) -> Ulid {
+pub(crate) fn id_of(review: &str) -> Ulid {
     Ulid::from_string(review.strip_prefix("p-").unwrap()).unwrap()
 }
 
 impl Room {
-    pub(super) fn paths(&self) -> Paths {
+    pub(crate) fn paths(&self) -> Paths {
         crate::held(&self.session).paths.clone()
     }
 
-    pub(super) fn here(&self) -> DeviceId {
+    pub(crate) fn here(&self) -> DeviceId {
         crate::held(&self.session).config.device_id.clone()
     }
 
-    pub(super) fn page_in(&self, body: &str, folder: Option<Ulid>) -> Page {
+    pub(crate) fn page_in(&self, body: &str, folder: Option<Ulid>) -> Page {
         let mut now = crate::held(&self.session);
         let made =
             tisty_core::docs::create(&now.paths.docs(), &now.config.device_id, body).unwrap();
@@ -170,11 +191,11 @@ impl Room {
         Page { id, file: made.id }
     }
 
-    pub(super) fn page(&self, body: &str) -> Page {
+    pub(crate) fn page(&self, body: &str) -> Page {
         self.page_in(body, None)
     }
 
-    pub(super) fn commit(&self, op: Op) {
+    pub(crate) fn commit(&self, op: Op) {
         crate::held(&self.session).commit(op).unwrap();
     }
 
@@ -192,23 +213,23 @@ impl Room {
         id
     }
 
-    pub(super) fn folder(&self, name: &str) -> Ulid {
+    pub(crate) fn folder(&self, name: &str) -> Ulid {
         self.folder_under(name, None, None)
     }
 
-    pub(super) fn assistants(&self) -> Ulid {
+    pub(crate) fn assistants(&self) -> Ulid {
         self.folder_under("AGENTS", Some("robot"), None)
     }
 
-    pub(super) fn body(&self, page: &Page) -> String {
+    pub(crate) fn body(&self, page: &Page) -> String {
         tisty_core::docs::read(&self.paths().docs(), &page.file).unwrap()
     }
 
-    pub(super) fn file_says(&self, page: &Page, body: &str) {
+    pub(crate) fn file_says(&self, page: &Page, body: &str) {
         tisty_core::docs::write(&self.paths().docs(), &page.file, body).unwrap();
     }
 
-    pub(super) fn lay(
+    pub(crate) fn lay(
         &self,
         by: &Whose,
         of: Option<Kept>,
@@ -232,7 +253,7 @@ impl Room {
         }
     }
 
-    pub(super) fn lay_on(&self, page: &Page, was: &str, text: &str, second: i64) -> String {
+    pub(crate) fn lay_on(&self, page: &Page, was: &str, text: &str, second: i64) -> String {
         self.lay(
             &published(),
             Some(Kept::Doc(page.id)),
@@ -242,7 +263,7 @@ impl Room {
         )
     }
 
-    pub(super) fn lay_new(&self, folder: Option<Ulid>, text: &str, second: i64) -> String {
+    pub(crate) fn lay_new(&self, folder: Option<Ulid>, text: &str, second: i64) -> String {
         self.lay(&published(), folder.map(Kept::Folder), None, text, second)
     }
 
@@ -260,7 +281,7 @@ impl Room {
         self.agent_on(self.here())
     }
 
-    pub(super) fn agent_on(&self, of: DeviceId) -> DeviceId {
+    pub(crate) fn agent_on(&self, of: DeviceId) -> DeviceId {
         let agent = DeviceId(tisty_core::config::new_device_id());
         tisty_core::Store::open(self.paths().store(), agent.clone())
             .unwrap()
@@ -290,7 +311,7 @@ impl Room {
         crate::held(&self.session).reload().unwrap();
     }
 
-    pub(super) fn agent_changes(&self, page: &Page, body: &str) -> String {
+    pub(crate) fn agent_changes(&self, page: &Page, body: &str) -> String {
         let d = Proposal {
             body: Some(body.to_owned()),
             base: None,
@@ -323,7 +344,7 @@ impl Room {
         self.agent_drafts_that(made)
     }
 
-    pub(super) fn agent_drafts_that(&self, made: DraftMade) -> String {
+    pub(crate) fn agent_drafts_that(&self, made: DraftMade) -> String {
         let id = DraftId::generate();
         let d = Draft {
             made: Some(made),
@@ -338,13 +359,13 @@ impl Room {
     fn call(&self, who: &Installed, name: &str, args: Value) -> Result<Value, Fault> {
         let desk = Desk {
             session: &self.session,
-            record: who,
+            pass: &passing(who),
             stopped: &|| false,
         };
         desk.answered(name, &args)
     }
 
-    pub(super) fn ok(&self, who: &Installed, name: &str, args: Value) -> Value {
+    pub(crate) fn ok(&self, who: &Installed, name: &str, args: Value) -> Value {
         self.call(who, name, args).unwrap()
     }
 
@@ -352,17 +373,17 @@ impl Room {
         self.call(who, name, args).unwrap_err().why
     }
 
-    pub(super) fn proposes(&self, who: &Installed, args: Value) -> String {
+    pub(crate) fn proposes(&self, who: &Installed, args: Value) -> String {
         let said = self.ok(who, "reviews.propose", args);
         assert_eq!(said["answer"], "waiting", "{said}");
         named(&said)
     }
 
-    pub(super) fn listed(&self, who: &Installed, args: Value) -> Value {
+    pub(crate) fn listed(&self, who: &Installed, args: Value) -> Value {
         self.ok(who, "reviews.list", args)
     }
 
-    pub(super) fn card_of(&self, who: &Installed, review: &str) -> Value {
+    pub(crate) fn card_of(&self, who: &Installed, review: &str) -> Value {
         self.listed(who, json!({}))["items"]
             .as_array()
             .unwrap()
@@ -460,7 +481,7 @@ fn who_may_not_read_a_document_hears_the_same_whatever_it_guesses_of_it() {
     assert_eq!(room.body(&page), UNO);
 }
 
-pub(super) fn blind_among_assistants() -> Installed {
+pub(crate) fn blind_among_assistants() -> Installed {
     let reach = Reach::Root(Root::Agents);
     granted(&[(READ, reach.clone()), (PROPOSE, reach)])
 }
@@ -707,7 +728,7 @@ fn a_call_stopped_by_the_person_leaves_nothing_waiting() {
     let who = all_of_it();
     let desk = Desk {
         session: &room.session,
-        record: &who,
+        pass: &passing(&who),
         stopped: &|| true,
     };
 
@@ -1248,7 +1269,7 @@ fn the_headers_of_what_waits_are_told_to_who_may_be_shown_its_words() {
 
     for review in [&change, &new] {
         for who in [all_of_it(), reader.clone(), blind()] {
-            assert!(words(&crate::held(&room.session), &who, review).is_ok());
+            assert!(words(&crate::held(&room.session), &passing(&who), review).is_ok());
             let told = json!([{ "mood": "calm" }, null]);
             assert_eq!(headers_of(&room, &who, review), told);
         }
@@ -1559,14 +1580,15 @@ fn what_came_out_of_the_draft_of_an_agent_is_told_to_who_may_read_it() {
         let card = items.find(|one| one["review"] == review.as_str()).unwrap();
         let mut now = crate::held(&session);
         let doc = approve(&mut now, Some(&homes), &id, &print, &whom).unwrap();
-        let told = |who: &Installed| json!(made_of_draft(&now, who, &review, &doc.id).unwrap());
+        let told =
+            |who: &Installed| json!(made_of_draft(&now, &passing(who), &review, &doc.id).unwrap());
 
         assert_eq!(told(&all), json!([{ "doc": doc.id }]));
         assert_eq!(told(&blind()), json!([]));
         assert_eq!(told(&over(Ulid::generate())), json!([]));
         let kept = doc_named(&now.state, &doc.id).unwrap();
-        assert_eq!(card["docKind"], cards::kind(&now.state, &all, kept));
-        assert!(made_of_draft(&now, &all, "p-1", &doc.id).is_err());
+        assert_eq!(card["docKind"], cards::kind(&now.state, &all.id, kept));
+        assert!(made_of_draft(&now, &passing(&all), "p-1", &doc.id).is_err());
     }
 }
 
@@ -1690,4 +1712,32 @@ fn a_memory_is_never_changed_by_a_proposal() {
         Refused::Unfit
     );
     assert!(room.cards().is_empty());
+}
+
+#[test]
+fn a_look_at_what_waits_ends_with_what_it_told_from_and_not_with_the_rest() {
+    let room = room();
+    let page = room.page(UNO);
+    room.lay_on(&page, UNO, DOS, 1);
+    let everywhere = |all: &[&'static str]| {
+        let all: Vec<_> = all.iter().map(|one| (*one, Reach::Everything)).collect();
+        granted(&all)
+    };
+    let who = everywhere(&[READ, DOCS, PROPOSE, "tasks.read"]);
+    let stands = |left: &[&'static str]| {
+        let pass = pass(&who, "reviews.list");
+        let desk = Desk {
+            session: &room.session,
+            pass: &pass,
+            stopped: &|| false,
+        };
+        let said = desk.answered("reviews.list", &json!({})).unwrap();
+        assert_eq!(said["items"].as_array().unwrap().len(), 1);
+        let approved = Approved::default();
+        assert!(approved.open(everywhere(left)));
+        pass.stands(&approved)
+    };
+    assert!(stands(&[READ, DOCS, PROPOSE]));
+    assert!(!stands(&[READ, PROPOSE, "tasks.read"]));
+    assert!(!stands(&[DOCS, PROPOSE, "tasks.read"]));
 }

@@ -11,7 +11,6 @@ use tisty_plugin::placed::{Placed, Places};
 use tisty_plugin::watching::PLACES;
 
 use crate::plugin_mirroring::{Wake, wake};
-use crate::plugin_next::live;
 use crate::plugin_passing::{Passing, kept as passed};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::placed::asked::{Placing, asked_now};
@@ -21,6 +20,7 @@ use crate::plugins::kept::placed::{
     self, all_of, card, changed, kept, private_of, read, taken_away,
 };
 use crate::plugins::kept::scripts::places_changed;
+use crate::plugins::kept::watches;
 use crate::{Answer, Refusal};
 
 /// The person's yes: only to what this sheet showed them.
@@ -80,7 +80,7 @@ pub fn plugin_placed_yes(
         places_changed(&app, &id)?;
     }
     placing.answered(&id, window.label());
-    live::moved(&app, PLACES, Some(&id));
+    watches::moved(&app, PLACES, Some(&id));
     on_this_computer(|here| {
         chosen
             .iter()
@@ -200,7 +200,7 @@ pub fn plugin_placed_forget(app: tauri::AppHandle, id: String, place: String) ->
     let private = private_of(&app);
     taken_away(&private, &id, &place).map_err(|_| Refusal::of("unwritable"))?;
     wake(&app, Wake::Look);
-    live::moved(&app, PLACES, Some(&id));
+    watches::moved(&app, PLACES, Some(&id));
     let kept = (private.as_path(), &*app.state::<Passing>());
     unsaid_and_stopped(kept, &id, &place, || places_changed(&app, &id))
 }

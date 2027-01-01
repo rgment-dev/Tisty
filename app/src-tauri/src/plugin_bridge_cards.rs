@@ -300,7 +300,7 @@ pub fn doc_card(state: &State, record: &Installed, kept: &Kept) -> DocCard {
         title: kept.title.clone(),
         folder: kept.folder.map(|folder| folder.to_string()),
         page_of: reached.map(|up| up.file.clone()),
-        kind: kind(state, record, kept),
+        kind: kind(state, &record.id, kept),
         tags: kept.tags.iter().map(ToString::to_string).collect(),
         language: kept.lang.clone(),
         created_at: kept.made.map(|at| at.to_string()),
@@ -348,9 +348,9 @@ fn in_diary(state: &State, kept: &Kept) -> bool {
     book.is_some_and(|one| one.diary && one.page_of.is_none())
 }
 
-pub fn kind(state: &State, record: &Installed, kept: &Kept) -> String {
+pub fn kind(state: &State, plugin: &str, kept: &Kept) -> String {
     let own = || {
-        let mark = format!("{}/", record.id);
+        let mark = format!("{plugin}/");
         let kinds = kept.kinds.iter().flatten();
         kinds
             .into_iter()

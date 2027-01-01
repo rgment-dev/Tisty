@@ -73,7 +73,7 @@ pub(crate) fn told(app: &tauri::AppHandle) {
     {
         use tisty_plugin::watching::MIRROR;
         let agents = places::whose().plugin;
-        crate::plugin_next::live::moved(app, MIRROR, Some(&agents));
+        crate::plugins::kept::watches::moved(app, MIRROR, Some(&agents));
         crate::plugin_mirroring::noted(app);
     }
     #[cfg(not(tisty_flag = "plugin_api_next"))]

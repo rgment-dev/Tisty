@@ -525,12 +525,13 @@ pub fn hearing(building: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wr
     #[cfg(tisty_flag = "plugin_api_next")]
     let building = building
         .manage(crate::plugins::kept::alarms::Clock::default())
-        .manage(crate::plugin_next::live::Watches::default())
+        .manage(crate::plugins::kept::watches::Watches::default())
         .manage(crate::plugin_next::mirror::shape::Shapes::default())
         // A window that loads again left behind every page that watched from it.
         .on_page_load(|webview, load| {
             if load.event() == tauri::webview::PageLoadEvent::Started {
-                let watches = tauri::Manager::state::<crate::plugin_next::live::Watches>(webview);
+                let watches =
+                    tauri::Manager::state::<crate::plugins::kept::watches::Watches>(webview);
                 watches.forget(webview.label());
             }
         });

@@ -78,13 +78,13 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_bridge::plugin_call,
         crate::plugin_docs::plugin_entry_yes,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::live::plugin_watch,
+        crate::plugins::calls::live::watching::plugin_watch,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::live::plugin_watched,
+        crate::plugins::calls::live::watching::plugin_watched,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::live::plugin_watch_judged,
+        crate::plugins::calls::live::watching::plugin_watch_judged,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::live::plugin_unwatch,
+        crate::plugins::calls::live::watching::plugin_unwatch,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::drafts::plugin_page_gone,
         #[cfg(tisty_flag = "plugin_api_next")]
@@ -100,21 +100,21 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::one_permission::plugin_said_no,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::reviews::deciding::review_shown,
+        crate::plugins::asking::reviews::deciding::review_shown,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::reviews::deciding::review_take,
+        crate::plugins::asking::reviews::deciding::review_take,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::reviews::deciding::review_leave,
+        crate::plugins::asking::reviews::deciding::review_leave,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::reviews::deciding::reviews_told,
+        crate::plugins::asking::reviews::deciding::reviews_told,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::reviews::calls::plugin_call_left,
+        crate::plugins::asking::reviews::calls::plugin_call_left,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::reviews::calls::call_shown,
+        crate::plugins::asking::reviews::calls::call_shown,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::reviews::calls::call_take,
+        crate::plugins::asking::reviews::calls::call_take,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::reviews::deciding::plugin_review_made,
+        crate::plugins::asking::reviews::deciding::plugin_review_made,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugins::running::history_kept::plugin_history_kept,
         #[cfg(tisty_flag = "plugin_api_next")]

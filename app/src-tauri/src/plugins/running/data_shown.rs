@@ -118,7 +118,7 @@ pub fn plugin_data_clear(
     }
     drop(now);
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_next::live::moved(
+    crate::plugins::kept::watches::moved(
         window.app_handle(),
         tisty_plugin::watching::STORE,
         Some(&id),

@@ -7,11 +7,15 @@ use tisty_core::event::{Thing, Whose};
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::trust::Provenance;
 
-use super::super::tests::{
+use super::super::PROPOSE;
+use super::shown::Stands;
+use super::*;
+use crate::plugins::calls::reviews::tests::{
     DOS, OTHER_RULE, Page, RULE, Room, TOKEN, TRES, UNO, WHO, all_of_it, blind_among_assistants,
     granted, id_of, let_into_assistants, over, record, room,
 };
-use super::*;
+use crate::plugins::door::pass::testing::passing;
+use crate::plugins::kept::synced::whose;
 
 const BASE: &str = "# Acta\n\nalfa\n\nbeta\n\ngama\n";
 const THEIRS: &str = "# Acta\n\nALFA\n\nbeta\n\ngama\n";
@@ -648,7 +652,7 @@ fn what_a_blind_proposal_could_not_be_is_said_to_the_person_and_never_written() 
 }
 
 fn ended(room: &Room, who: &Installed, name: &str) -> Became {
-    became(&crate::held(&room.session), who, name).unwrap()
+    became(&crate::held(&room.session), &whose(who), name).unwrap()
 }
 
 #[test]
@@ -680,7 +684,7 @@ fn who_proposed_a_new_document_is_told_which_one_it_became_if_it_may_read_it() {
 
     let told = outcome(&all_of_it());
     assert_eq!(told["answer"], "done");
-    let is = made(&crate::held(&room.session), &all_of_it(), &name).unwrap();
+    let is = made(&crate::held(&room.session), &passing(&all_of_it()), &name).unwrap();
     assert_eq!(told["things"], json!(is));
     assert_eq!(is.len(), 1);
     let blind = outcome(&granted(&[(PROPOSE, Reach::Everything)]));

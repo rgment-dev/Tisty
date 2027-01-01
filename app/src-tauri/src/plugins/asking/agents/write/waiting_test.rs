@@ -4,10 +4,13 @@ use tisty_plugin::calls::things::{Outcome, Settled};
 
 use super::*;
 use crate::Answer;
-use crate::plugin_next::reviews::calls::{self, CallShown, Caller};
-use crate::plugin_next::reviews::told_to;
+use crate::plugins::asking::reviews::called::leave;
+use crate::plugins::asking::reviews::calls::{self, CallShown, Caller};
+use crate::plugins::asking::reviews::shown_to;
+use crate::plugins::calls::reviews::told_to;
 use crate::plugins::door::pass::testing::passing;
 use crate::plugins::kept::synced::whose;
+use crate::plugins::kept::waiting;
 use tisty_plugin::record::Installed;
 
 const PROPOSE: &str = "reviews.propose";
@@ -37,8 +40,7 @@ impl Lab {
     }
 
     fn leaves(&self, method: Method, args: &Value) -> Result<Settled, Refused> {
-        calls::leave(&self.lent.session, &passing(&self.record), method, args)
-            .map_err(|fault| fault.why)
+        leave(&self.lent.session, &passing(&self.record), method, args).map_err(|fault| fault.why)
     }
 
     fn left(&self, method: Method, args: &Value) -> ulid::Ulid {
@@ -83,7 +85,7 @@ impl Lab {
 
     fn told(&self) -> usize {
         let now = held(&self.lent.session);
-        calls::shown_to(&now, &self.record).unwrap().len()
+        shown_to(&now, &passing(&self.record)).unwrap().len()
     }
 
     fn rewords(&self, file: &str, more: &str) {
@@ -336,9 +338,9 @@ fn what_waits_goes_with_the_plugin_that_asked_for_it() {
     let mut other = lab.record.clone();
     other.id = ulid::Ulid::generate().to_string();
 
-    calls::go_with(&paths, &other).unwrap();
+    waiting::go_with(&paths, &other).unwrap();
     assert_eq!(lab.waits().len(), 1);
-    calls::go_with(&paths, &lab.record).unwrap();
+    waiting::go_with(&paths, &lab.record).unwrap();
     assert_eq!(lab.waits(), []);
 }
 

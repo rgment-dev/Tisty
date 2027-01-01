@@ -363,7 +363,7 @@ pub fn watch(
         rebooked(&app, &mut watching, &paths);
         let mut waiting = Waiting::default();
         #[cfg(tisty_flag = "plugin_api_next")]
-        let mut around = crate::plugin_next::live::Surroundings::default();
+        let mut around = crate::plugins::running::watched::Surroundings::default();
         loop {
             std::thread::sleep(LISTENS);
             #[cfg(tisty_flag = "plugin_api_next")]
@@ -376,7 +376,7 @@ pub fn watch(
             if moved.taken() {
                 let _ = ToWindow::Brain.everywhere(&app);
                 #[cfg(tisty_flag = "plugin_api_next")]
-                crate::plugin_next::live::linked(&app);
+                crate::plugins::kept::watches::linked(&app);
             }
             #[cfg(tisty_flag = "plugin_api_next")]
             around.look(&app);
@@ -388,7 +388,7 @@ pub fn watch(
             }
             let plugins_hear = crate::plugin_events::wanted(&app);
             #[cfg(tisty_flag = "plugin_api_next")]
-            let watched = crate::plugin_next::live::wanted(&app);
+            let watched = crate::plugins::kept::watches::wanted(&app);
             #[cfg(not(tisty_flag = "plugin_api_next"))]
             let watched = false;
             let soon = nudged && (plugins_hear || watched);
@@ -464,7 +464,7 @@ pub fn watch(
             // Last, so nothing of the person's waits for the session to read the store again.
             waiting.ends(&mut watching, |written, stood, states| {
                 #[cfg(tisty_flag = "plugin_api_next")]
-                if !crate::plugin_next::live::tells(&app, written, stood, states) {
+                if !crate::plugins::running::watched::tells(&app, written, stood, states) {
                     return false;
                 }
                 crate::plugin_events::tell(&app, written, stood, states)

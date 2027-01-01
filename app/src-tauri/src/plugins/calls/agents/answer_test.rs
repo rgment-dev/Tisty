@@ -1457,7 +1457,7 @@ fn draft_told(lent: &Lent) -> String {
 
 fn draft_named(lent: &Lent, id: &str, print: &str) -> String {
     let name = Name::AgentDraft(id.parse().unwrap());
-    told::print_with_key(&held(&lent.session).paths, &name, print).unwrap()
+    print_with_key(&held(&lent.session).paths, &name, print).unwrap()
 }
 
 fn change_told(lent: &Lent, record: &Installed, file: &str) -> String {
@@ -1557,7 +1557,7 @@ fn what_waits_is_told_with_its_lines_and_only_to_who_reads_the_document() {
         let now = held(&lent.session);
         let mut docs = now.state.docs.values();
         let id = docs.find(|one| one.file == file).unwrap().id;
-        told::print_with_key(&now.paths, &Name::AgentChange(id), &print).unwrap()
+        print_with_key(&now.paths, &Name::AgentChange(id), &print).unwrap()
     };
     assert_eq!(proposal["print"], named);
     let lines = proposal["lines"].as_array().unwrap();

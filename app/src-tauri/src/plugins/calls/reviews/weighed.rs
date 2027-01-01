@@ -11,15 +11,13 @@ use tisty_core::api::syncing::agents;
 use tisty_core::api::syncing::linked::printed;
 use tisty_core::event::Thing as Kept;
 use tisty_markdown::fences::fenced_spans;
-use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::reviews::ReviewSign;
 use tisty_plugin::calls::things::Thing;
-use tisty_plugin::record::Installed;
 
-use super::readable;
 use crate::answers::hook_signals::added;
-use crate::plugin_bridge::agents::again;
-use crate::plugins::calls::history::named_then;
+use crate::plugins::Pass;
+use crate::plugins::asking::reviews::readable;
+use crate::plugins::asking::versions::Versions;
 use crate::{Session, held};
 
 /// The files a mirror writes that are words and not code, unless a block of them says so.
@@ -27,14 +25,18 @@ const PROSE: [&str; 4] = ["md", "markdown", "mdc", "txt"];
 
 type Weighed = (Option<Thing>, Option<Vec<ReviewSign>>);
 
-pub(super) fn of_words(session: &Mutex<Session>, record: &Installed, one: &Waits) -> Weighed {
+pub(super) fn of_words(session: &Mutex<Session>, pass: &Pass, one: &Waits) -> Weighed {
     let (texts, base) = {
         let now = held(session);
-        (texts(&now, record, one), base(&now, one))
+        (texts(&now, pass, one), base(&now, one))
     };
     let before = base.and_then(|(file, print)| {
-        let pass = again(record)(Method::named("reviews.list")?).ok()?;
-        named_then(session, &pass, (&file, &print))
+        let versions = Versions {
+            session,
+            pass,
+            stopped: &|| false,
+        };
+        versions.named_then(&file, &print)
     });
     let (before, was) = before.unzip();
     let was = was.unwrap_or_default();
@@ -63,8 +65,8 @@ pub(super) fn of_a_file((at, print): &(PathBuf, String)) -> Option<Vec<ReviewSig
 }
 
 /// Those of every document a yes would leave, and nothing when the plugin may not read them.
-fn texts(now: &Session, record: &Installed, one: &Waits) -> Option<Vec<String>> {
-    let text = readable(now, record, one)?;
+fn texts(now: &Session, pass: &Pass, one: &Waits) -> Option<Vec<String>> {
+    let text = readable(now, pass, one)?;
     let Name::AgentDraft(id) = one.name else {
         return Some(vec![text]);
     };

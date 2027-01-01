@@ -28,7 +28,6 @@ use ulid::Ulid;
 use super::changed::{Looked, asked_in_part};
 use crate::answers::agents_sync::{Line, too_long};
 use crate::plugin_next::Called;
-use crate::plugin_next::live::moved;
 use crate::plugins::Pass;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::placed;
@@ -38,6 +37,7 @@ use crate::plugins::kept::plain::plain_to_see;
 use crate::plugins::kept::set_aside::{
     Now, all_of, awake, copies, inside_of, one_at_a_time, one_of, refused, thing,
 };
+use crate::plugins::kept::watches::moved;
 use crate::{Answer, Refusal, Session};
 
 pub mod own;

@@ -191,6 +191,23 @@ impl Pass {
         self.doc_within(state, kept, permission) && (!self.holds(READ) || self.reads(state, kept))
     }
 
+    /// Whether that permission reaches what is made in that folder, or in none.
+    pub(crate) fn makes_in(
+        &self,
+        state: &State,
+        folder: Option<FolderId>,
+        permission: &str,
+    ) -> bool {
+        if folder.is_some_and(|at| !state.folders.contains_key(&at)) {
+            return false;
+        }
+        let away = folder.is_some_and(|at| state.folder_away(at));
+        let unlocked = away && unlocks(&self.record);
+        let place = Place::into(state, folder, away && !unlocked);
+        self.asks(Question::Doc(permission.to_owned(), place))
+            && (!unlocked || self.asks(Question::Holds(LOCKED.to_owned())))
+    }
+
     /// Whether that permission reaches a document where it was in the past, though it was put away then.
     pub(crate) fn reached_then(&self, then: &State, was: &Kept, permission: &str) -> bool {
         let place = Place::of(then, &self.record, was, permission, false);

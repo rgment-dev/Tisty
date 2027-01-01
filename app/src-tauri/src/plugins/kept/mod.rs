@@ -54,5 +54,10 @@ pub(crate) mod trade;
 pub(crate) mod trees;
 pub(crate) mod turns;
 pub(crate) mod undo;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod waiting;
+pub(crate) mod waiting_prints;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod watches;
 pub(crate) mod who;
 pub(crate) mod why;

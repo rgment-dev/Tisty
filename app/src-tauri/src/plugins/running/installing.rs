@@ -330,13 +330,13 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     tisty_core::api::programs::scripts::forget_all(cache, &record.id)?;
     // Before the mark that it talked with an agent: one left behind would be asked about with nothing to tell it.
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_next::reviews::calls::go_with(paths, record)?;
+    crate::plugins::kept::waiting::go_with(paths, record)?;
     crate::plugins::kept::own::forget(&paths.private(), &record.id)?;
     crate::plugins::kept::sites::forget(&paths.private(), &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::running::placed::forget(&paths.private(), &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_next::reviews::left(paths, record)?;
+    crate::plugins::kept::waiting::left(paths, record)?;
     crate::plugins::kept::settings::forget(&paths.private(), &record.id)?;
     #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
     crate::plugin_next::talks::forget(&paths.private(), &record.id)?;
