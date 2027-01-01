@@ -22,7 +22,6 @@ pub mod talks;
 
 /// What the mirrors name of it while they have no folder.
 pub(crate) mod reviews {
-    pub(crate) use crate::plugins::asking::reviews::looked as deciding;
     #[cfg(test)]
     pub(crate) use crate::plugins::calls::reviews::told_to;
 }

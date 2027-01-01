@@ -31,3 +31,10 @@ pub fn own_kinds(body: &str, plugin: &str) -> bool {
     let own = |kind: &String| kind.split_once('/').is_some_and(|(id, _)| id == plugin);
     plain && kinds(body).iter().all(own)
 }
+
+/// The person says yes to these, whoever writes them.
+pub(crate) fn told_to_agents(name: &str) -> bool {
+    [front::AGENT, "name", "description"]
+        .iter()
+        .any(|one| name.eq_ignore_ascii_case(one))
+}

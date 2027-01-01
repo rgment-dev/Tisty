@@ -17,11 +17,11 @@ const LINES_SHOWN: usize = 3 * LINES_AT_MOST;
 pub(crate) struct Looked {
     /// Side by side, line by line, with what stays as it is around them.
     pub(crate) lines: Vec<Line>,
-    pub(super) only_endings: bool,
+    pub(crate) only_endings: bool,
     /// The lines end another way too, beside what changes in them.
     endings: bool,
     /// What goes and what comes, each whole, where they are too many lines to set side by side.
-    pub(super) long: Option<Long>,
+    pub(crate) long: Option<Long>,
     #[serde(skip)]
     veiled: bool,
 }
@@ -53,8 +53,8 @@ impl Looked {
 
 #[derive(Debug, PartialEq, Serialize)]
 pub(crate) struct Long {
-    pub(super) goes: String,
-    pub(super) comes: String,
+    pub(crate) goes: String,
+    pub(crate) comes: String,
 }
 
 /// Compared with nothing covered, so a line whose secret changes is told as one that does.

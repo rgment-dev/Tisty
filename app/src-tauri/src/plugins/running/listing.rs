@@ -201,7 +201,7 @@ pub fn plugins_listed(
     let tongue = crate::native::lang(held(&session).locale.as_deref());
     let launches = crate::plugins::running::launch::read(&cache);
     let safe = launches.safe();
-    let health = crate::plugins::running::health::marks(&cache);
+    let health = crate::plugins::kept::wanted::marks(&cache);
     let backs = backs_at(&cache);
     let all = installed(&cache);
     let directory = crate::answers::directory::for_accounts(&cache, &all);

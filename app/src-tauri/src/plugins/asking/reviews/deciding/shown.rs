@@ -9,11 +9,11 @@ use tisty_core::api::mcp::agent::veils_in;
 use ulid::Ulid;
 
 use super::super::assistants_run;
-use super::super::looked::{Looked, looked, piece_covered, plain};
 use super::landing::{
     Proposer, gone, is_new, made_already, may_land, named_here, not_landed, site,
 };
 use crate::answers::agent_changes::veiled_text;
+use crate::plugins::kept::compared::{Looked, looked, piece_covered, plain};
 use crate::plugins::kept::who::provenance_name;
 use crate::{Answer, Refusal, Session};
 

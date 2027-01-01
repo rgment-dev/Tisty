@@ -50,7 +50,7 @@ use change::{By, Change, Judging, Keeps, Whose};
 pub use entries::leaving;
 pub use hand::{Hand, HandAt, handed};
 pub(crate) use open::Ideas;
-pub(crate) use open::{SHOWN_FIRST, opens_to_change, shown_first, stays_as_it_is, told_to_agents};
+pub(crate) use open::{SHOWN_FIRST, opens_to_change, shown_first, stays_as_it_is};
 
 pub const PERMISSION: &str = "docs.write";
 

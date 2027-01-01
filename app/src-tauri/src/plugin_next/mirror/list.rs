@@ -75,7 +75,7 @@ impl Looked {
     }
 
     pub fn wanted(&self) -> Vec<Installed> {
-        crate::plugins::running::open::all_wanted(&self.paths.plugins(), self.community)
+        crate::plugins::kept::wanted::all_wanted(&self.paths.plugins(), self.community)
     }
 
     /// Every plugin the person wants on, since two of them may name one file. The one that asks counts as it is let in

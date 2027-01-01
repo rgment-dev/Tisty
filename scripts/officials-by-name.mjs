@@ -80,6 +80,7 @@ export const ALLOWED = [
   { file: "app/src-tauri/src/plugin_lending.rs", has: "fences::reviewed(record.provenance)", why: "Trust: what the person closed goes only to one that Tisty reviewed, whoever made it." },
   { file: "app/src-tauri/src/plugins/running/open.rs", has: "together: one.together", why: "One process for the frames of what comes with Tisty; any other gets its own." },
   { file: "app/src-tauri/src/plugins/running/open.rs", has: "community || record.is_official()", why: "Community switch: what comes with Tisty opens without it." },
+  { file: "app/src-tauri/src/plugins/kept/wanted.rs", has: "community || record.is_official()", why: "Community switch: what comes with Tisty is wanted without it." },
   { file: "app/src-tauri/src/plugins/asking/reviews/calls.rs", has: "provenance_name(same.map_or(gone, |record| record.provenance))", why: "Where whoever asked came from, named for the window to say it." },
   { file: "app/src-tauri/src/plugins/asking/reviews/deciding/shown.rs", has: "provenance_name(record.provenance)", why: "Where whoever proposed it came from, named for the window to say it." },
   { file: "app/src/plugins/calls/reviews/reviews.ts", has: "provenance: call.provenance", why: "Identity: where whoever asked came from, handed to the window that says it." },

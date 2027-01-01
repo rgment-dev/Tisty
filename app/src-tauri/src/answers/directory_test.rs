@@ -735,15 +735,15 @@ fn updating_the_directory_pauses_an_installed_one_withdrawn_for_security_once_an
     let installed = || crate::plugins::kept::record::installed(cache.path()).remove(0);
 
     shelf("ready", Some(&directory), true, cache.path(), "en");
-    assert!(!crate::plugins::running::health::marks(cache.path()).keeps_out(&installed()));
+    assert!(!crate::plugins::kept::wanted::marks(cache.path()).keeps_out(&installed()));
 
     assert_eq!(names(), ["Kanban"]);
-    assert!(crate::plugins::running::health::marks(cache.path()).keeps_out(&installed()));
+    assert!(crate::plugins::kept::wanted::marks(cache.path()).keeps_out(&installed()));
     assert!(names().is_empty());
 
     assert!(crate::plugins::running::health::cleared(cache.path(), "kanban-board").unwrap());
     assert!(names().is_empty());
-    assert!(!crate::plugins::running::health::marks(cache.path()).keeps_out(&installed()));
+    assert!(!crate::plugins::kept::wanted::marks(cache.path()).keeps_out(&installed()));
 }
 
 fn laid_here(cache: &Path, version: &str, author: &str) {
@@ -1077,7 +1077,7 @@ fn one_of_tistys_own_withdrawn_from_the_index_waits_for_the_person_and_is_paused
 
     let keeps_out = || {
         let record = crate::plugins::kept::record::installed(cache.path()).remove(0);
-        crate::plugins::running::health::marks(cache.path()).keeps_out(&record)
+        crate::plugins::kept::wanted::marks(cache.path()).keeps_out(&record)
     };
     assert_eq!(withdrawn(cache.path(), &made).unwrap().len(), 1);
     assert!(keeps_out());

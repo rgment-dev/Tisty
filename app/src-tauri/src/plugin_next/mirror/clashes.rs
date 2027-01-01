@@ -23,7 +23,7 @@ use super::naming::{self, ShownScript};
 use super::yeses::YesShown;
 use crate::answers::agent_changes::veiled_text;
 use crate::plugin_next::live;
-use crate::plugin_next::reviews::deciding::{Looked as Compared, looked as compared};
+use crate::plugins::kept::compared::{Looked as Compared, looked as compared};
 use crate::plugins::kept::from_window::only;
 use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::mirrors::taking::{takes_in, ties};

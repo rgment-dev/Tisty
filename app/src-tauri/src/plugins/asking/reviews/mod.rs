@@ -3,7 +3,6 @@ pub(crate) mod called;
 pub(crate) mod calls;
 pub(crate) mod deciding;
 mod fits;
-pub(crate) mod looked;
 mod told;
 mod words;
 

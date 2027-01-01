@@ -17,8 +17,8 @@ use tisty_plugin::record::Installed;
 
 use super::needs;
 use crate::Answer;
-use crate::plugins::asking::writing::fields;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::fields_put::with_fields;
 use crate::plugins::kept::turns::{Turns, Unanswered};
 use crate::to_window::{ToShape, ToWindow};
 
@@ -194,7 +194,7 @@ fn in_markdown(items: &[SaidOne]) -> Result<(), Unshaped> {
     }
     match items
         .iter()
-        .all(|one| fields::with_fields(&one.text, &one.fields).is_some())
+        .all(|one| with_fields(&one.text, &one.fields).is_some())
     {
         true => Ok(()),
         false => Err(Unshaped::Wrong("fields")),

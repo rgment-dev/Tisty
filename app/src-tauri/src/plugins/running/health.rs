@@ -10,6 +10,7 @@ use tisty_plugin::health::{Failed, Fault, HEALTH, Marks, Ward};
 use tisty_plugin::record::{Installed, TURNED_OFF};
 
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::wanted::marks;
 use crate::plugins::running::frame::Live;
 use crate::plugins::running::setup::{self, Changed};
 use crate::{Answer, Refusal, Session, held};
@@ -37,12 +38,6 @@ pub struct Warding(Mutex<Ward>);
 
 // The marks are read, changed and written whole, from more than one thread.
 static MARKING: Mutex<()> = Mutex::new(());
-
-pub fn marks(cache: &Path) -> Marks {
-    std::fs::read(cache.join(HEALTH))
-        .map(|bytes| Marks::read(&bytes))
-        .unwrap_or_default()
-}
 
 fn changed(cache: &Path, change: impl FnOnce(&mut Marks) -> bool) -> std::io::Result<bool> {
     let _alone = MARKING.lock().unwrap_or_else(PoisonError::into_inner);

@@ -16,7 +16,7 @@ use tisty_plugin::calls::things::{Fields, Thing};
 use tisty_plugin::record::Installed;
 
 use super::shape::Unshaped;
-use crate::plugins::asking::writing::fields;
+use crate::plugins::kept::fields_put::with_fields;
 
 /// How much is turned in one go. What is left waits for the next, so thousands of files never stand in memory at once.
 const MOST_HELD: usize = 32 * 1024 * 1024;
@@ -325,7 +325,7 @@ fn words_of(one: &Wanted<'_>, ends: Instant, ask: Ask<'_>) -> Result<(String, us
     let fields = serde_json::to_value(fields)
         .and_then(serde_json::from_value::<Fields>)
         .map_err(|_| Trouble::Read(Why::Bad))?;
-    let words = fields::with_fields(&text, &fields).ok_or(Trouble::Read(Why::Bad))?;
+    let words = with_fields(&text, &fields).ok_or(Trouble::Read(Why::Bad))?;
     let lost = bare.iter().map(|part| missing(part, hides, &words));
     let hid = hid + lost.sum::<usize>();
     match words.len() > most {
