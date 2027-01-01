@@ -10,7 +10,7 @@ use tisty_plugin::manifest::Root;
 
 use super::PROPOSE;
 use crate::Session;
-use crate::plugin_docs::{Ideas, opens_to_change, refused, stays_as_it_is};
+use crate::plugins::asking::writing::{Ideas, opens_to_change, refused, stays_as_it_is};
 use crate::plugins::kept::kinds::own_kinds;
 
 /// What a proposal has to be when it is made, and still be when the person says yes to it.

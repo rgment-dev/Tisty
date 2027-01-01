@@ -300,7 +300,7 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
         .to_string(),
     );
     here.push(
-        ToWindow::PluginDoc(crate::plugin_docs::Told {
+        ToWindow::PluginDoc(crate::plugins::asking::writing::Told {
             plugin: String::new(),
             doc: String::new(),
         })

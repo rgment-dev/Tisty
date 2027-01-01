@@ -8,32 +8,28 @@ use tisty_core::api::documents::policy;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::event::{Flag, Idea, Op};
 use tisty_core::model::Kept;
-use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::docs::{DocsDeleteEntry, DocsUpdateEntry};
 use tisty_plugin::calls::{Fault, Lacks, read};
-use tisty_plugin::record::Installed;
 
 use super::{Asked, Change, Hand, Ideas, Keeps, Refused, Written, body, refused, shown_as};
 use crate::Session;
 use crate::answers::laying::held_alone;
-use crate::plugin_bridge::admitted;
+use crate::plugins::Pass;
 use crate::plugins::asking::changed::{Looked, asked_in_part};
-use crate::plugins::door::prints::Prints;
-use crate::plugins::door::reach::doc_within;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::prints::Prints;
 
 /// The lines of an entry the person is asked to take out: nothing goes until `call` is made with their yes.
 pub fn leaving(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     args: &Value,
     hand: &Hand,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Looked, Fault> {
-    admitted(record, Method::DocsDeleteEntry)?;
     caught_up(session)?;
-    let said = Asked::of(session, record, hand, stopped);
+    let said = Asked::of(session, pass, hand, stopped);
     said.shown(&read(args)?)
 }
 
@@ -116,7 +112,7 @@ impl Asked<'_> {
         of: Of<'_>,
         make: impl FnOnce(&str, By, At) -> Result<String, Unchanged>,
     ) -> Result<Change, Fault> {
-        if self.hand.sheet.is_none() && !self.record.speaks_next() {
+        if self.hand.sheet.is_none() && !self.pass.speaks_next() {
             return Err(Refused::Lacks(Lacks::GESTURE).into());
         }
         if At::read(of.entry).is_none() && !names_by_id(of.entry) {
@@ -136,7 +132,7 @@ impl Asked<'_> {
         make: impl FnOnce(&str, By, Option<&Kept>) -> Result<String, Fault>,
     ) -> Result<Change, Fault> {
         let kept = doc_named(&now.state, id)
-            .filter(|kept| doc_within(&now.state, self.record, kept, self.opens));
+            .filter(|kept| self.pass.doc_within(&now.state, kept, self.opens));
         let class = kept.map_or(policy::DOC, |kept| policy::class_unread(&now.state, kept));
         // The page of a year only holds its months.
         if class == policy::DIARY && kept.is_some_and(|kept| kept.page_of.is_none()) {
@@ -216,10 +212,8 @@ pub(super) fn names_by_id(entry: &str) -> bool {
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_docs_entries_drafted.rs"]
 pub mod drafted;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_docs_entries_next.rs"]
 mod next;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(super) use next::named;

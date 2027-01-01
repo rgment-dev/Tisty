@@ -1,11 +1,15 @@
 use serde_json::json;
 use ulid::Ulid;
 
-use super::super::tests::{Room, organizer, room, within as only};
+use super::super::answer::tests::{Room, organizer, room, within as only};
 use super::*;
+use crate::plugins::door::pass::testing::passing;
+use tisty_plugin::record::Installed;
 
 fn makes(room: &Room, who: &Installed, args: &Value) -> Result<Made, Fault> {
-    made(&room.session, who, &read(args).unwrap(), &|| false)
+    made(&room.session, &passing(who), &read(args).unwrap(), &|| {
+        false
+    })
 }
 
 fn folders(room: &Room) -> usize {
@@ -66,7 +70,7 @@ fn a_name_an_icon_or_a_hue_that_tisty_does_not_have_is_told_and_makes_nothing() 
         let Ok(asked) = read::<DocsCreateFolder>(&args) else {
             continue;
         };
-        let fault = made(&room.session, &organizer(), &asked, &|| false)
+        let fault = made(&room.session, &passing(&organizer()), &asked, &|| false)
             .err()
             .unwrap();
         assert_eq!(fault.data.unwrap()["field"], field);

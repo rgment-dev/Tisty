@@ -12,6 +12,7 @@ use crate::plugins::asking::letting;
 use crate::plugins::asking::linked;
 use crate::plugins::asking::run_once::{Run, held_run};
 use crate::plugins::asking::words::Words;
+use crate::plugins::asking::writing;
 use crate::plugins::door::pass;
 use crate::plugins::kept::approved::Approved;
 
@@ -175,6 +176,34 @@ pub async fn plugin_agents_try(
         Ok(trying::run(session, pass, &ticket, shown, stopped)?)
     })
     .await
+}
+
+/// The person said yes to the entry they were shown: it is judged again, and one that moved refuses.
+#[tauri::command]
+pub async fn plugin_entry_yes(
+    window: tauri::WebviewWindow,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    args: serde_json::Value,
+    hand: writing::HandAt,
+) -> crate::Answer<serde_json::Value> {
+    use tauri::Manager;
+    crate::plugins::kept::from_window::only(&window, "main")?;
+    let app = window.app_handle().clone();
+    let record = approved
+        .record(&id)
+        .ok_or_else(|| crate::Refusal::of("gone"))?;
+    crate::elsewhere(move || {
+        let _asked = crate::UNFINISHED.after();
+        let session = app.state::<Mutex<Session>>();
+        let method = Method::DocsDeleteEntry;
+        let pass = again(&record)(method)?;
+        let hand = writing::handed(&app, &pass, Some(&hand));
+        writing::call(&session, &pass, method, &args, &hand, &|| false)
+            .map(|written| writing::said(&app, &pass, written))
+    })
+    .await?
+    .map_err(|fault| crate::Refusal::of(undone(fault.why)))
 }
 
 async fn said_yes<T: Send + 'static>(

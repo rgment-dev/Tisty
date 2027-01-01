@@ -2,7 +2,6 @@ use super::super::worded::{OPENS, sides, told};
 use super::*;
 use crate::plugins::door::pass::let_in;
 use crate::plugins::door::pass::testing::passing;
-use crate::plugins::door::prints::Prints;
 use tisty_core::api::documents::docs::print_of_text;
 use tisty_core::event::FolderAdd;
 use tisty_markdown::front;
@@ -60,7 +59,9 @@ impl Lab {
     /// The print whoever asks goes by, which is that of its words only when it reads them.
     fn goes_by(&self, file: &str) -> String {
         let body = self.body(file);
-        let print = Prints::of(&held(&self.lent.session), &self.record, file).told(&body);
+        let print = passing(&self.record)
+            .prints(&held(&self.lent.session), file)
+            .told(&body);
         let reads = self.record.granted.iter().any(|one| one.id == "docs.read");
         assert_eq!(print == print_of_text(&body), reads);
         print

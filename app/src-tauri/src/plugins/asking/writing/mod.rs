@@ -2,108 +2,62 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use serde_json::Value;
-use tisty_core::State;
 use tisty_core::api::documents::diary;
 use tisty_core::api::documents::docs::{self, BODY_AT_MOST};
-use tisty_core::api::documents::history;
-use tisty_core::api::documents::kinds::{self, Mode, Rewrite};
+use tisty_core::api::documents::kinds::{self, Mode};
 use tisty_core::api::documents::places::Making;
-use tisty_core::api::documents::policy::{self, Plugins};
+use tisty_core::api::documents::policy;
 use tisty_core::api::links::brainstorm;
-use tisty_core::api::syncing::agents::{self, Card, Renamed};
+use tisty_core::api::syncing::agents;
 use tisty_core::api::tasks::assistant_notes;
 use tisty_core::api::tasks::herald::Happening;
 use tisty_core::event::{Idea, Way, Whence};
-use tisty_core::model::{Kept, TaskId};
+use tisty_core::model::TaskId;
 use tisty_markdown::front;
-use tisty_plugin::bridge::{Kind, Method, Seen, Target, holds_root, reaches};
+use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::docs::{
-    DocWritten, DocsAddEntry, DocsAppend, DocsCreate, DocsMoveEntry, DocsUnflag, DocsUpdate,
-    EntryGoes, EntryMoved,
+    DocsAddEntry, DocsAppend, DocsCreate, DocsMoveEntry, DocsUnflag, DocsUpdate, EntryGoes,
+    EntryMoved,
 };
-use tisty_plugin::calls::{Fault, json, read};
-use tisty_plugin::keeping::Chosen;
+use tisty_plugin::calls::{Fault, Refused, json, read};
+#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::manifest::Root;
-use tisty_plugin::record::Installed;
 
 use crate::answers::laying::held_alone;
-use crate::answers::papers::{book_of, made_with, named_anew, unwritten, writable};
-use crate::plugin_bridge::{Refused, admitted};
-use crate::plugin_sheets::Sheets;
-use crate::plugins::asking::agents::header::{heads_a_skill, name_stands};
-use crate::plugins::door::pass::let_in;
-use crate::plugins::door::prints::Prints;
-use crate::plugins::door::reach::{doc_judged, doc_within, doc_writable};
-use crate::plugins::kept::approved::Approved;
-use crate::plugins::kept::found::caught_up;
-use crate::plugins::kept::found::{doc_named, folders_up};
-use crate::plugins::kept::kinds::{class_kept, own_kinds};
+use crate::answers::papers::{made_with, writable};
+use crate::plugins::Pass;
+use crate::plugins::kept::found::{caught_up, doc_named};
+use crate::plugins::kept::kinds::own_kinds;
 use crate::plugins::kept::linked_book::linked_to;
-use crate::plugins::kept::talked::converses;
+use crate::plugins::kept::prints::Prints;
 use crate::plugins::kept::why::{because, told, unread};
-use crate::plugins::running::capture::Captures;
 use crate::to_window::{ToWindow, wrote_beyond, wrote_in};
 use crate::viewing::Stirred;
 use crate::{Refusal, Session};
 
+mod change;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_docs_drafted.rs"]
 pub mod drafted;
-#[path = "plugin_docs_entries.rs"]
 mod entries;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_docs_many.rs"]
+pub(crate) mod fields;
+mod hand;
+#[cfg(tisty_flag = "plugin_api_next")]
 pub mod many;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_docs_placed.rs"]
+pub(crate) mod moving;
+mod open;
+#[cfg(tisty_flag = "plugin_api_next")]
 pub mod placed;
 
+use change::{By, Change, Judging, Keeps, Whose};
 pub use entries::leaving;
+pub use hand::{Hand, HandAt, handed};
+pub(crate) use open::Ideas;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) use open::{SHOWN_FIRST, opens_to_change, shown_first, stays_as_it_is, told_to_agents};
 
 pub const PERMISSION: &str = "docs.write";
-
-/// Where the person did it, as the window saw it: the type of the sheet, and the document it had in view.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
-pub struct HandAt {
-    pub kind: String,
-    #[serde(default)]
-    pub doc: Option<String>,
-}
-
-/// What the person did right before a write, as the window saw it: it tells whose words they are.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Hand {
-    /// The type of the sheet they pressed or typed in, once for each write.
-    pub sheet: Option<String>,
-    /// The document that sheet had in view: a press there says nothing of any other.
-    pub doc: Option<String>,
-    /// Whether the plugin is the one they chose for that type.
-    pub chosen: bool,
-    /// What they last wrote in the quick capture for this plugin.
-    pub captured: Option<String>,
-    /// Whether an agent might have told the plugin these words before it lost the permission to talk with one.
-    pub talked: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Whose {
-    /// The person's own, through the plugin: nobody has to tell them, and the history says it came through it.
-    Person,
-    Plugin,
-}
-
-impl Hand {
-    /// Whether these are the words of the capture, whatever blanks go around them.
-    pub fn wrote(&self, said: &str) -> bool {
-        self.captured.as_deref().map(str::trim) == Some(said.trim())
-    }
-}
-
-impl Whose {
-    fn told(self) -> bool {
-        self == Self::Plugin
-    }
-}
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Made {
@@ -139,27 +93,26 @@ pub fn answers(method: Method) -> bool {
 
 pub fn call(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     method: Method,
     args: &Value,
     hand: &Hand,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Written, Fault> {
-    admitted(record, method)?;
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugins::kept::promised::taken(record.speaks_next(), method, args)?;
+    crate::plugins::kept::promised::taken(pass.speaks_next(), method, args)?;
     caught_up(session)?;
     let said = Asked {
         #[cfg(tisty_flag = "plugin_api_next")]
-        opens: placed::opens(session, record, method, args),
-        ..Asked::of(session, record, hand, stopped)
+        opens: placed::opens(session, pass, method, args),
+        ..Asked::of(session, pass, hand, stopped)
     };
     #[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_mut))]
     let mut written = match method {
         Method::DocsUpdate => said.rewritten(&read(args)?),
         Method::DocsAppend => said.appended(&read(args)?),
         #[cfg(tisty_flag = "plugin_api_next")]
-        Method::DocsAddEntry => said.added(&placed::entry_asked(record, args)?),
+        Method::DocsAddEntry => said.added(&placed::entry_asked(pass, args)?),
         #[cfg(not(tisty_flag = "plugin_api_next"))]
         Method::DocsAddEntry => said.added(&read(args)?),
         Method::DocsCreate => said.created(&read(args)?),
@@ -180,8 +133,7 @@ pub fn call(
             written.said["answer"] = json(&tisty_plugin::calls::things::Outcome::Done)?;
             written.said["review"] = Value::Null;
         }
-        written.said =
-            crate::plugins::kept::promised::to(record.speaks_next(), method, written.said);
+        written.said = crate::plugins::kept::promised::to(pass.speaks_next(), method, written.said);
     }
     let _ = caught_up(session);
     Ok(written)
@@ -193,7 +145,7 @@ pub struct Told {
     pub doc: String,
 }
 
-pub fn said(app: &tauri::AppHandle, record: &Installed, written: Written) -> Value {
+pub fn said(app: &tauri::AppHandle, pass: &Pass, written: Written) -> Value {
     for stirred in written.stirred {
         wrote_in(app, stirred);
     }
@@ -201,7 +153,7 @@ pub fn said(app: &tauri::AppHandle, record: &Installed, written: Written) -> Val
         wrote_beyond(app);
         if written.told {
             let told = crate::plugins::asking::tasks::Told {
-                plugin: record.id.clone(),
+                plugin: pass.id().to_owned(),
                 task: id.to_string(),
             };
             let _ = ToWindow::PluginTask(told).to(app, "main");
@@ -212,7 +164,7 @@ pub fn said(app: &tauri::AppHandle, record: &Installed, written: Written) -> Val
     }
     if written.told {
         let told = Told {
-            plugin: record.id.clone(),
+            plugin: pass.id().to_owned(),
             doc: written.doc,
         };
         let _ = ToWindow::PluginDoc(told).to(app, "main");
@@ -220,210 +172,9 @@ pub fn said(app: &tauri::AppHandle, record: &Installed, written: Written) -> Val
     written.said
 }
 
-pub fn handed(app: &tauri::AppHandle, record: &Installed, at: Option<&HandAt>) -> Hand {
-    use tauri::Manager;
-    let chosen = at.is_some_and(|at| {
-        let private = crate::held(&app.state::<Mutex<Session>>()).paths.private();
-        let (sheets, approved) = (app.state::<Sheets>(), app.state::<Approved>());
-        sheets.chose(&approved, &Chosen::read(&private), &at.kind, record)
-    });
-    Hand {
-        sheet: at.map(|at| at.kind.clone()),
-        doc: at.and_then(|at| at.doc.clone()),
-        chosen,
-        captured: app.state::<Captures>().last(&record.id),
-        talked: false,
-    }
-}
-
-/// The person said yes to the entry they were shown: it is judged again, and one that moved refuses.
-#[tauri::command]
-pub async fn plugin_entry_yes(
-    window: tauri::WebviewWindow,
-    approved: tauri::State<'_, Approved>,
-    id: String,
-    args: Value,
-    hand: HandAt,
-) -> crate::Answer<Value> {
-    use tauri::Manager;
-    crate::plugins::kept::from_window::only(&window, "main")?;
-    let app = window.app_handle().clone();
-    let record = approved
-        .record(&id)
-        .ok_or_else(|| crate::Refusal::of("gone"))?;
-    crate::elsewhere(move || {
-        let _asked = crate::UNFINISHED.after();
-        let session = app.state::<Mutex<Session>>();
-        let hand = handed(&app, &record, Some(&hand));
-        let method = Method::DocsDeleteEntry;
-        call(&session, &record, method, &args, &hand, &|| false)
-            .map(|written| said(&app, &record, written))
-    })
-    .await?
-    .map_err(|fault| crate::Refusal::of(crate::plugin_bridge::undone(fault.why)))
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Ideas {
-    AsTheyAre,
-    Arriving,
-    /// One entry changes in its place, which a document that is only added to takes from the person's hand.
-    InPlace,
-}
-
-/// How a document is open to a plugin that would change it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Opened {
-    AsAny,
-    /// Written for an assistant, by one the person let into the folder of assistants.
-    ForAgents,
-    /// The same, when the person is to be shown what changes and where it goes before anything is written.
-    #[cfg(tisty_flag = "plugin_api_next")]
-    Shown,
-}
-
-/// Whether a plugin may change what this document says at all, whatever it would say. One written for an assistant opens
-/// only with `through`, a permission given over that very folder; given over all or over another, it stays shut.
-pub(crate) fn open_to_change(
-    now: &Session,
-    through: Option<(&Installed, &str)>,
-    kept: &Kept,
-) -> Result<Opened, Fault> {
-    let lets = || through.is_some_and(|(record, one)| holds_root(record, one, Root::Agents));
-    opens_to_change(now, &lets, kept)
-}
-
-/// The same, for who asks by itself whether the folder of assistants is open to it.
-pub(crate) fn opens_to_change(
-    now: &Session,
-    lets: &dyn Fn() -> bool,
-    kept: &Kept,
-) -> Result<Opened, Fault> {
-    let opened = match agents::owns(&now.paths.docs(), &now.state, kept) {
-        false => Opened::AsAny,
-        true if lets() => Opened::ForAgents,
-        true => {
-            return Err(because(
-                Refused::Unfit,
-                Refusal::of("agentDocNotForPlugins"),
-            ));
-        }
-    };
-    // Only what the plugin looks after outside by itself; what Tisty keeps the same as a file follows on its own.
-    if linked_to(&now.paths, &kept.file) {
-        return Err(Refused::Unfit.into());
-    }
-    if kept.compacted.is_some() {
-        return Err(because(Refused::Unfit, Refusal::of("compactionUnjudged")));
-    }
-    writable(&now.state, &kept.file).map_err(refused)?;
-    Ok(opened)
-}
-
-/// What a document is changes only by the person's own hand, and so does what an assistant takes it for.
-pub(crate) fn stays_as_it_is(
-    opened: Opened,
-    class: &str,
-    (was, will): (&str, &str),
-    ideas: Ideas,
-) -> Result<(), Fault> {
-    let declared = kinds::declared(class);
-    if ideas != Ideas::InPlace && declared.is_some_and(|one| one.write.rewrite == Rewrite::No) {
-        return Err(Refused::Unfit.into());
-    }
-    let as_notes = front::noted(was) && front::noted(will);
-    let holds_ideas = declared.is_some() || as_notes || ideas == Ideas::Arriving;
-    let claimed = [was, will].map(agents::claimed);
-    let as_told = match opened {
-        Opened::AsAny => claimed == [false, false],
-        Opened::ForAgents => {
-            claimed[0] == claimed[1] && taken_alike(was, will) && may_be_called(was, will)
-        }
-        #[cfg(tisty_flag = "plugin_api_next")]
-        Opened::Shown => claimed[0] == claimed[1] && goes_elsewhere(was, will),
-    };
-    match as_told && class_kept(was, will, holds_ideas) {
-        true => Ok(()),
-        false => Err(Refused::Unfit.into()),
-    }
-}
-
-/// Whether an assistant takes both for the same: the kind, the place, how it is written and when it runs. One whose header
-/// gives no card may be a value away from giving another, so then the headers are one.
-fn taken_alike(was: &str, will: &str) -> bool {
-    let header = |body: &str| front::span(body).map(|at| body[at].to_owned());
-    match (Card::of(was), Card::of(will)) {
-        (None, None) => header(was) == header(will),
-        (was, will) => was == will,
-    }
-}
-
-/// Whether a skill keeps its name, or takes one a skill may have and Tisty does not.
-fn may_be_called(was: &str, will: &str) -> bool {
-    let Some(card) = Card::of(will).filter(heads_a_skill) else {
-        return true;
-    };
-    match agents::renamed(was, will) {
-        Renamed::No => true,
-        Renamed::To(name) => name_stands(&card, &name),
-        Renamed::Unsure => false,
-    }
-}
-
-/// Whether all an assistant takes otherwise is where a rule or a skill goes. What runs, and what it remembers, stays put.
-#[cfg(tisty_flag = "plugin_api_next")]
-fn goes_elsewhere(was: &str, will: &str) -> bool {
-    use tisty_core::api::syncing::agents::Kind::{Rule, Skill};
-    let moves = |card: &Card| matches!(card.kind, Rule | Skill);
-    let cards = Card::of(was).zip(Card::of(will));
-    taken_alike(was, will)
-        || cards
-            .is_some_and(|(was, will)| moves(&was) && moves(&will) && was.computer == will.computer)
-}
-
-/// What an assistant is told a document is and when to read it, in whichever of its headers.
-fn told_of_it(body: &str) -> Vec<(String, Vec<String>)> {
-    let inner = front::inner(body).map_or("", |at| &body[at..]);
-    let all = front::fields(body).into_iter().chain(front::fields(inner));
-    all.filter(|one| told_to_agents(&one.key))
-        .map(|one| (one.key.to_ascii_lowercase(), one.values))
-        .collect()
-}
-
-/// Why a plugin is refused what the person is to be shown first. Its page never hears this code: Tisty's window asks them.
-#[cfg(tisty_flag = "plugin_api_next")]
-pub(crate) const SHOWN_FIRST: &str = "agentDocShownFirst";
-
-#[cfg(tisty_flag = "plugin_api_next")]
-pub(crate) fn shown_first() -> Fault {
-    because(Refused::Unfit, Refusal::of(SHOWN_FIRST))
-}
-
-/// The person says yes to these, whoever writes them.
-pub(crate) fn told_to_agents(name: &str) -> bool {
-    [front::AGENT, "name", "description"]
-        .iter()
-        .any(|one| name.eq_ignore_ascii_case(one))
-}
-
-/// What the history does with what the document said before.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Keeps {
-    AsAlways,
-    /// The person was told it stays there, so a second one right after never takes the place of the first.
-    EveryOne,
-}
-
-struct Change {
-    file: String,
-    was: String,
-    will: String,
-    class: &'static str,
-}
-
 struct Asked<'a> {
     session: &'a Mutex<Session>,
-    record: &'a Installed,
+    pass: &'a Pass,
     /// The permission whose reach these documents are judged by.
     opens: &'static str,
     hand: &'a Hand,
@@ -433,175 +184,6 @@ struct Asked<'a> {
 }
 
 type About<'a> = dyn Fn(&str, &str) -> Result<(), Fault> + 'a;
-
-/// How a document is judged before it changes: by whom, through which permission, and whether the person is shown it first.
-struct Judging<'a> {
-    record: &'a Installed,
-    opens: &'static str,
-    stopped: &'a dyn Fn() -> bool,
-    #[cfg(tisty_flag = "plugin_api_next")]
-    shown: bool,
-}
-
-impl Judging<'_> {
-    /// What opens the folder of assistants. The leave to write anywhere never did, and one plugin or another has it already.
-    fn through(&self) -> Option<(&Installed, &str)> {
-        (self.opens != PERMISSION).then_some((self.record, self.opens))
-    }
-
-    fn judged(
-        &self,
-        now: &Session,
-        id: &str,
-        ideas: Ideas,
-        make: impl FnOnce(&str) -> Result<String, Fault>,
-    ) -> Result<Change, Fault> {
-        let root = now.paths.docs();
-        let kept = doc_named(&now.state, id)
-            .filter(|kept| doc_within(&now.state, self.record, kept, self.opens))
-            .ok_or(Refused::Missing)?;
-        let opened = open_to_change(now, self.through(), kept)?;
-        #[cfg(tisty_flag = "plugin_api_next")]
-        let opened = match (opened, self.shown) {
-            (Opened::ForAgents, true) => Opened::Shown,
-            (opened, _) => opened,
-        };
-        // Those of another computer are only read here, by a plugin as by the person.
-        crate::answers::agents_homes::read_here(now, &kept.file)
-            .map_err(|why| because(Refused::Unfit, why))?;
-        let class = policy::class_held(&root, &now.state, kept);
-        let file = kept.file.clone();
-        let was = docs::read(&root, &file).map_err(unread)?;
-        let will = docs::settled(&make(&was)?);
-        if will.len() as u64 > BODY_AT_MOST {
-            return Err(Refused::TooBig.into());
-        }
-        stays_as_it_is(opened, class, (&was, &will), ideas)?;
-        if opened == Opened::ForAgents && told_of_it(&was) != told_of_it(&will) {
-            return Err(Refused::Unfit.into());
-        }
-        let declared = kinds::declared(class);
-        let most = declared.and_then(|one| Some(one.entries.as_ref()?.at_most));
-        if most.is_some_and(|most| longer(&was, &will, most)) {
-            return Err(Fault::invalid("text"));
-        }
-        if (self.stopped)() {
-            return Err(Refused::Cancelled.into());
-        }
-        Ok(Change {
-            file,
-            was,
-            will,
-            class,
-        })
-    }
-}
-
-/// Whose hand writes, and whether an agent may have told it the words.
-struct By<'a> {
-    record: &'a Installed,
-    talks: bool,
-}
-
-impl By<'_> {
-    // What it said before is kept first, as before this plugin, whoever's the words are.
-    fn rewrite(
-        &self,
-        now: &mut Session,
-        alone: &docs::Alone,
-        change: Change,
-        whose: Whose,
-        keeps: Keeps,
-    ) -> Result<Written, Fault> {
-        let Change {
-            file, was, will, ..
-        } = change;
-        let print = docs::print_of_text(&was);
-        let through = tisty_core::api::mcp::agent::through_plugin(&self.record.id);
-        let by = history::Writer::now(now.paths.data(), Some(through));
-        let by = match keeps {
-            Keeps::AsAlways => by,
-            Keeps::EveryOne => by.always(),
-        };
-        let made = docs::rewrite(alone, &by, &file, &will, &print)
-            .map_err(|why| self.fault_of(now, &file, refused(unwritten(why))))?;
-        let docs::Rewrite::Made { whole, .. } = made else {
-            return Err(self.fault_of(now, &file, Refused::Changed.into()));
-        };
-        let hand = match whose {
-            Whose::Plugin => None,
-            Whose::Person => crate::signing(&now.state),
-        };
-        self.signing(now, whose, |now| {
-            now.corpus.forget(&file);
-            let title = docs::titled(&whole);
-            let book = book_of(now, &file, &title);
-            now.retell(&file, &whole, hand);
-            named_anew(now, alone, book, &file, &title);
-        });
-        self.written(now, &file, (&was, &whole), whose.told())
-    }
-
-    /// What it is told of a document that says `whole` by now, where it said `was`.
-    fn written(
-        &self,
-        now: &Session,
-        file: &str,
-        (was, whole): (&str, &str),
-        told: bool,
-    ) -> Result<Written, Fault> {
-        let said = DocWritten {
-            id: file.to_owned(),
-            print: self.prints(now, file).told(whole),
-            #[cfg(tisty_flag = "plugin_api_next")]
-            entry: None,
-        };
-        Ok(Written {
-            said: json(&said)?,
-            doc: file.to_owned(),
-            stirred: vec![Stirred::of(file, was, whole)],
-            told,
-            task: None,
-        })
-    }
-
-    fn fault_of(&self, now: &Session, file: &str, fault: Fault) -> Fault {
-        match (fault.why, docs::read(&now.paths.docs(), file)) {
-            (Refused::Changed, Ok(is)) => Fault {
-                reason: fault.reason,
-                ..Fault::changed(self.prints(now, file).told(&is))
-            },
-            _ => fault,
-        }
-    }
-
-    fn prints(&self, now: &Session, file: &str) -> Prints<'_> {
-        Prints::of(now, self.record, file)
-    }
-
-    fn signing<T>(
-        &self,
-        now: &mut Session,
-        whose: Whose,
-        run: impl FnOnce(&mut Session) -> T,
-    ) -> T {
-        match whose {
-            Whose::Plugin => {
-                now.words_from(self.from(None), |now| now.as_plugin(&self.record.id, run))
-            }
-            Whose::Person => {
-                now.words_from(self.from(Some(Way::Sheet(self.record.id.clone()))), run)
-            }
-        }
-    }
-
-    fn from(&self, way: Option<Way>) -> Whence {
-        Whence {
-            way,
-            talks: self.talks,
-        }
-    }
-}
 
 // What the person writes on a wall of notes is theirs, whether it is the sheet of ideas or a document seen as one.
 fn shown_as<'a>(class: &'a str, body: &str) -> &'a str {
@@ -631,13 +213,13 @@ pub(crate) fn body(said: &str) -> Result<&str, Fault> {
 impl<'a> Asked<'a> {
     fn of(
         session: &'a Mutex<Session>,
-        record: &'a Installed,
+        pass: &'a Pass,
         hand: &'a Hand,
         stopped: &'a dyn Fn() -> bool,
     ) -> Self {
         Self {
             session,
-            record,
+            pass,
             hand,
             stopped,
             opens: PERMISSION,
@@ -685,7 +267,7 @@ impl<'a> Asked<'a> {
         make: impl FnOnce(&str) -> Result<String, Fault>,
     ) -> Result<Change, Fault> {
         let judging = Judging {
-            record: self.record,
+            pass: self.pass,
             opens: self.opens,
             stopped: self.stopped,
             #[cfg(tisty_flag = "plugin_api_next")]
@@ -717,8 +299,8 @@ impl<'a> Asked<'a> {
 
     fn by(&self) -> By<'_> {
         By {
-            record: self.record,
-            talks: self.hand.talked || converses(self.record),
+            pass: self.pass,
+            talks: self.hand.talked || self.pass.converses(),
         }
     }
 
@@ -733,7 +315,7 @@ impl<'a> Asked<'a> {
     }
 
     fn prints(&self, now: &Session, file: &str) -> Prints<'a> {
-        Prints::of(now, self.record, file)
+        self.pass.prints(now, file)
     }
 
     fn moved(&self, asked: &DocsMoveEntry) -> Result<Written, Fault> {
@@ -761,7 +343,7 @@ impl<'a> Asked<'a> {
             _ => {}
         }
         if kind == EntryGoes::Task {
-            let_in(self.record.clone(), Method::TasksCreate)?;
+            self.pass.also(Method::TasksCreate)?;
         }
         let (mut now, alone) = held_alone(self.session).map_err(refused)?;
         let mut entry = None;
@@ -849,9 +431,9 @@ impl<'a> Asked<'a> {
         list: Option<&str>,
         whose: Whose,
     ) -> Result<Written, Fault> {
-        let pass = let_in(self.record.clone(), Method::TasksCreate)?;
+        let pass = self.pass.also(Method::TasksCreate)?;
         let persons = whose == Whose::Person;
-        let from = self.from(persons.then(|| Way::Sheet(self.record.id.clone())));
+        let from = self.from(persons.then(|| Way::Sheet(self.pass.id().to_owned())));
         let made = now.words_from(from, |now| {
             crate::plugins::asking::tasks::from_an_entry(now, &pass, text, file, list, persons)
         })?;
@@ -872,7 +454,10 @@ impl<'a> Asked<'a> {
         day: jiff::civil::Date,
         whose: Whose,
     ) -> Result<Written, Fault> {
-        if !class_reached(&now.state, self.record, policy::DIARY) {
+        if !self
+            .pass
+            .reaches_type(&now.state, policy::DIARY, PERMISSION)
+        {
             return Err(Refused::Missing.into());
         }
         let root = now.paths.docs();
@@ -907,7 +492,7 @@ impl<'a> Asked<'a> {
         };
         let mut now = crate::held(self.session);
         let kept = doc_named(&now.state, id)
-            .filter(|kept| doc_writable(&now.state, self.record, kept))
+            .filter(|kept| self.pass.doc_within(&now.state, kept, PERMISSION))
             .ok_or(Refused::Missing)?;
         writable(&now.state, &kept.file).map_err(refused)?;
         if !kept.ideas_flagged.iter().any(|one| one.idea == idea) {
@@ -962,7 +547,7 @@ impl<'a> Asked<'a> {
             None => "",
         };
         let (mut now, alone) = held_alone(self.session).map_err(refused)?;
-        if !class_reached_by(&now.state, self.record, class, self.opens) {
+        if !self.pass.reaches_type(&now.state, class, self.opens) {
             return Err(Refused::Missing.into());
         }
         if (self.stopped)() {
@@ -974,7 +559,7 @@ impl<'a> Asked<'a> {
         let whose = self.whose_new(class, words);
         // On the page of a day nothing else tells its words from the person's own.
         let signed = (dated && !note && declared.write.signed && whose == Whose::Plugin)
-            .then(|| assistant_notes::signed_by(&self.record.name, &now_here, words));
+            .then(|| assistant_notes::signed_by(self.pass.package_name(), &now_here, words));
         let words = signed.as_deref().unwrap_or(words);
         let make = |now: &mut Session| -> Result<(String, String), Fault> {
             match dated {
@@ -1056,29 +641,18 @@ impl<'a> Asked<'a> {
         let seed = body(&asked.text)?;
         #[cfg(tisty_flag = "plugin_api_next")]
         if agents::claimed(seed)
-            && tisty_plugin::bridge::holds_root(
-                self.record,
-                tisty_plugin::bridge::ADD,
-                Root::Agents,
-            )
+            && self
+                .pass
+                .holds_root(tisty_plugin::bridge::ADD, Root::Agents)
         {
             return Err(shown_first());
         }
-        if agents::claimed(seed) || !own_kinds(seed, &self.record.id) {
+        if agents::claimed(seed) || !own_kinds(seed, self.pass.id()) {
             return Err(Refused::Unfit.into());
         }
         let folder = asked.folder.0.map(|at| at.0);
         let mut now = crate::held(self.session);
-        let folders = folders_up(&now.state, folder);
-        let target = Target::Doc {
-            folders: &folders,
-            root: folder
-                .filter(|at| agents::holds_folder(&now.state, *at))
-                .map(|_| Root::Agents),
-            held_back: false,
-            kind: Kind::DOC,
-        };
-        let reached = |one: &str| reaches(self.record, one, target);
+        let reached = |one: &str| self.pass.reaches_into(&now.state, folder, one);
         #[cfg(tisty_flag = "plugin_api_next")]
         let reached = |one: &str| reached(one) || reached(tisty_plugin::bridge::ADD);
         if !reached(PERMISSION) || folder.is_some_and(|at| !now.state.folders.contains_key(&at)) {
@@ -1186,41 +760,6 @@ fn plain(said: &str) -> bool {
         .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
 }
 
-pub(crate) fn class_reached(state: &State, record: &Installed, class: &str) -> bool {
-    class_reached_by(state, record, class, PERMISSION)
-}
-
-fn class_reached_by(
-    state: &State,
-    record: &Installed,
-    class: &str,
-    permission: &'static str,
-) -> bool {
-    let of_class =
-        |kept: &&Kept| kept.page_of.is_none() && policy::class_unread(state, kept) == class;
-    let mut there = state.papers().filter(of_class).peekable();
-    if there.peek().is_some() {
-        return there.all(|kept| doc_judged(state, record, kept, permission, false));
-    }
-    let seen = match policy::of(state, class).plugins {
-        Plugins::Visible => Seen::Visible,
-        Plugins::Own => Seen::Own,
-        Plugins::Hidden => Seen::Hidden,
-    };
-    let types = [class.to_owned()];
-    let kind = Kind {
-        seen,
-        types: &types,
-    };
-    let target = Target::Doc {
-        folders: &[],
-        root: None,
-        held_back: false,
-        kind,
-    };
-    reaches(record, permission, target)
-}
-
 pub(crate) fn refused(why: Refusal) -> Fault {
     let near = match why.code {
         "documentLocked" | "documentAway" | "folderAwayHolds" => Refused::Locked,
@@ -1236,5 +775,7 @@ pub(crate) fn refused(why: Refusal) -> Fault {
 }
 
 #[cfg(test)]
-#[path = "plugin_docs_test.rs"]
+pub(crate) mod testing;
+#[cfg(test)]
+#[path = "writing_test.rs"]
 mod tests;

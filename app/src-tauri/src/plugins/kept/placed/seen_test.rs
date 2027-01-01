@@ -1,9 +1,11 @@
 use serde_json::json;
 
 use tisty_plugin::bridge::holds;
+use tisty_plugin::record::Installed;
 
 use super::*;
 use crate::plugins::asking::placed::testing::*;
+use crate::plugins::kept::placed::granted;
 
 #[test]
 fn the_whole_path_is_of_what_is_in_a_place_the_plugin_may_look_in() {
@@ -20,7 +22,7 @@ fn the_whole_path_is_of_what_is_in_a_place_the_plugin_may_look_in() {
     let given = lab.say_yes(sheet).remove(0);
     let at = |record: &Installed, one: &Placed, file: Option<&str>| {
         let file = file.map(|one| serde_json::from_value::<Inside>(json!(one)).unwrap());
-        lab.here(|here| whereabouts(here, record, (one, false), file.as_ref()))
+        lab.here(|here| whereabouts(here, &|id| granted(record, id), (one, false), file.as_ref()))
     };
     let whole = |at: &Path| Some(standing::shown(at));
 
@@ -53,7 +55,15 @@ fn the_whole_path_is_of_what_is_in_a_place_the_plugin_may_look_in() {
             all.keep(placed.clone());
             all
         };
-        lab.here(|here| led_to(here, &every, (&one(lasting), &one(once)), &given.id, None))
+        lab.here(|here| {
+            led_to(
+                here,
+                &|id| granted(&every, id),
+                (&one(lasting), &one(once)),
+                &given.id,
+                None,
+            )
+        })
     };
     assert_eq!(both(&written, &given), whole(&folder));
     assert_eq!(both(&given, &written), whole(&folder));

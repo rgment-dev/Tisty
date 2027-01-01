@@ -28,6 +28,7 @@ pub(crate) mod tasks;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod versions;
 pub(crate) mod words;
+pub(crate) mod writing;
 
 /// Lets the plugin in to a call as its yes comes, for what it was allowed may be gone by then.
 pub(crate) type LetIn<'a> =

@@ -1,85 +1,59 @@
-use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Mutex;
+use std::collections::BTreeSet;
 
-use serde_json::Value;
 use tisty_core::api::syncing::agents;
 use tisty_core::event::Filed;
 use tisty_core::model::{DocId, FolderId, Kept};
 use tisty_core::{Op, State};
 use tisty_plugin::calls::filing::DocsMove;
-use tisty_plugin::calls::things::{Outcome, Settled};
-use tisty_plugin::calls::{Change, Fault, Refused, read};
-use tisty_plugin::record::Installed;
+use tisty_plugin::calls::{Change, Fault, Refused};
 
-use super::super::Asked;
-use super::folders::{takes, within_agents};
-use super::{OPENS, docs_told};
-use crate::plugin_docs::{refused, shown_first};
-use crate::plugins::door::reach::doc_within;
-use crate::plugins::kept::found::caught_up;
+use super::{refused, shown_first};
+use crate::plugins::Pass;
 use crate::plugins::kept::found::doc_named;
-use crate::plugins::kept::undo::{Did, Done, offer};
-use crate::to_window::wrote_beyond;
-use crate::{Answer, Refusal, Session, doc_out, folder_open, held};
+use crate::{Session, doc_out, folder_open};
 
-/// Where a document stands, and whether it is put away.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Stood {
-    folder: Option<FolderId>,
-    order: String,
-    archived: bool,
+const OPENS: &str = "docs.organize";
+
+/// What a call would move, worked out before any of it does.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Route {
+    pub files: Vec<String>,
+    pub titles: Vec<String>,
+    pub ops: Vec<Op>,
+    /// Every one that goes, those that only make room for them aside.
+    pub all: BTreeSet<DocId>,
+    pub into: Option<Option<FolderId>>,
+    pub archived: Option<bool>,
 }
 
-impl Stood {
-    fn of(kept: &Kept) -> Self {
-        Self {
-            folder: kept.folder,
-            order: kept.order.clone(),
-            archived: kept.archived,
-        }
-    }
+/// Whether a document that stood in that folder, or in none, would be in its reach.
+fn within(state: &State, pass: &Pass, at: Option<FolderId>) -> bool {
+    at.is_none_or(|at| state.folders.contains_key(&at)) && pass.reaches_as_any(state, at, OPENS)
 }
 
-/// Each document moved, as it stood and as it stands.
-type Moved = Vec<(DocId, Stood, Stood)>;
+/// The same of a folder of assistants, which only a permission given over that very place reaches.
+fn within_agents(state: &State, pass: &Pass, at: FolderId) -> bool {
+    agents::holds_folder(state, at) && pass.reaches_into(state, Some(at), OPENS)
+}
 
-pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
-    use tauri::Manager;
-    let session = asked.app.state::<Mutex<Session>>();
-    let went: DocsMove = read(asked.args)?;
-    let archived = went.archived.0 == Some(true);
-    let (files, titles, moved) = moved(&session, asked.record, went, asked.stopped)?;
-    if !moved.is_empty() {
-        wrote_beyond(asked.app);
-        let did = match archived {
-            true => Did::DocArchived,
-            false => Did::DocMoved,
-        };
-        let done = titles.iter().map(|title| Done::new(did, title)).collect();
-        offer(asked.app, &asked.record.id, done, move |app| {
-            undone(&app.state::<Mutex<Session>>(), &moved)?;
-            wrote_beyond(app);
-            Ok(())
-        });
+/// Whether a plugin may put something in it: never in one of an assistant's, nor in one put away.
+pub(crate) fn takes(now: &Session, pass: &Pass, at: Option<FolderId>) -> Result<(), Fault> {
+    if !within(&now.state, pass, at) {
+        return Err(Refused::Missing.into());
     }
-    let said = Settled {
-        answer: Outcome::Done,
-        things: docs_told(files.into_iter())?,
-        print: None,
-        review: None,
+    let Some(at) = at else {
+        return Ok(());
     };
-    Ok(tisty_plugin::calls::json(&said)?)
+    if agents::holds_folder(&now.state, at) {
+        return Err(Refused::Unfit.into());
+    }
+    folder_open(&now.state, at, true).map_err(refused)
 }
 
-fn movable<'a>(
-    now: &'a Session,
-    record: &Installed,
-    id: &str,
-    shown: bool,
-) -> Result<&'a Kept, Fault> {
+fn movable<'a>(now: &'a Session, pass: &Pass, id: &str, shown: bool) -> Result<&'a Kept, Fault> {
     let state = &now.state;
     let kept = doc_named(state, id)
-        .filter(|kept| doc_within(state, record, kept, OPENS))
+        .filter(|kept| pass.doc_within(state, kept, OPENS))
         .ok_or(Refused::Missing)?;
     if kept.page_of.is_some() || state.of_a_task(kept).is_some() {
         return Err(Refused::Unfit.into());
@@ -97,15 +71,15 @@ fn movable<'a>(
 /// Whether they go into a folder of assistants: only what is theirs already does, and not to the computer of another.
 fn goes_in(
     now: &Session,
-    record: &Installed,
+    pass: &Pass,
     docs: &[&Kept],
     into: Option<FolderId>,
 ) -> Result<(), Fault> {
     let state = &now.state;
     let Some(at) = into.filter(|at| agents::holds_folder(state, *at)) else {
-        return takes(now, record, into);
+        return takes(now, pass, into);
     };
-    if !within_agents(state, record, at) {
+    if !within_agents(state, pass, at) {
         return Err(Refused::Missing.into());
     }
     let own = agents::owning(&now.paths.docs(), state)(docs[0]);
@@ -116,68 +90,17 @@ fn goes_in(
     folder_open(state, at, true).map_err(refused)
 }
 
-/// Whether standing there would put it within a permission that does not reach it where it stands: no plugin gives
-/// itself what the person kept from it.
-fn opened(state: &State, record: &Installed, is: &Kept, then: &Kept) -> bool {
-    let reached = |kept: &Kept, permission: &str| doc_within(state, record, kept, permission);
-    record
-        .granted
-        .iter()
-        .any(|one| reached(then, &one.id) && !reached(is, &one.id))
-}
-
-type Went = (Vec<String>, Vec<String>, Moved);
-
-/// What a call would move, worked out before any of it does.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Route {
-    pub files: Vec<String>,
-    pub titles: Vec<String>,
-    pub ops: Vec<Op>,
-    /// Every one that goes, those that only make room for them aside.
-    pub all: BTreeSet<DocId>,
-    pub into: Option<Option<FolderId>>,
-    pub archived: Option<bool>,
-}
-
-fn moved(
-    session: &Mutex<Session>,
-    record: &Installed,
-    asked: DocsMove,
-    stopped: &dyn Fn() -> bool,
-) -> Result<Went, Fault> {
-    caught_up(session)?;
-    let mut now = held(session);
-    let Route {
-        files, titles, ops, ..
-    } = routed(&now, record, asked, false)?;
-    if stopped() {
-        return Err(Refused::Cancelled.into());
-    }
-    let was = standing(&now.state, &ops);
-    if !ops.is_empty() {
-        now.as_plugin(&record.id, |now| now.commit_all(ops))
-            .map_err(|_| Refused::Failed)?;
-    }
-    let moved = was.into_iter().filter_map(|(id, was)| {
-        let is = Stood::of(now.state.docs.get(&id)?);
-        (is != was).then_some((id, was, is))
-    });
-    let moved = moved.collect();
-    Ok((files, titles, moved))
-}
-
 /// With `shown`, those of assistants go too: the person is to read what it does before it is done.
-pub fn routed(
+pub(crate) fn routed(
     now: &Session,
-    record: &Installed,
+    pass: &Pass,
     asked: DocsMove,
     shown: bool,
 ) -> Result<Route, Fault> {
     let ids: Vec<_> = asked.ids.into_iter().collect();
     let mut docs: Vec<&Kept> = Vec::with_capacity(ids.len());
     for id in &ids {
-        let kept = movable(now, record, id.as_str(), shown)?;
+        let kept = movable(now, pass, id.as_str(), shown)?;
         if docs.iter().any(|one| one.id == kept.id) {
             return Err(Fault::invalid("ids"));
         }
@@ -192,11 +115,11 @@ pub fn routed(
         Change::Set(at) => Some(Some(at.0)),
     };
     if let Some(into) = into {
-        goes_in(now, record, &docs, into)?;
+        goes_in(now, pass, &docs, into)?;
     }
     let before = asked.before.0.as_ref();
     let before = before
-        .map(|id| movable(now, record, id.as_str(), shown))
+        .map(|id| movable(now, pass, id.as_str(), shown))
         .transpose()?;
     let lands = |kept: &Kept| into.unwrap_or(kept.folder);
     if let Some(at) = before
@@ -230,12 +153,12 @@ pub fn routed(
     for id in &all {
         let kept = now.state.docs.get(id).ok_or(Refused::Missing)?;
         if !named.contains(id) {
-            movable(now, record, &kept.file, shown)?;
+            movable(now, pass, &kept.file, shown)?;
         }
         let mut then = kept.clone();
         then.folder = into.unwrap_or(kept.folder);
         then.archived = asked.archived.0.unwrap_or(kept.archived);
-        if opened(&now.state, record, kept, &then) {
+        if pass.gains(&now.state, kept, &then) {
             return Err(Refused::Unfit.into());
         }
     }
@@ -254,16 +177,7 @@ pub fn routed(
     })
 }
 
-fn standing(state: &State, ops: &[Op]) -> BTreeMap<DocId, Stood> {
-    let ids = ops.iter().filter_map(|op| match op {
-        Op::DocMove { id, .. } | Op::DocArchive { id } | Op::DocUnarchive { id } => Some(*id),
-        _ => None,
-    });
-    ids.filter_map(|id| Some((id, Stood::of(state.docs.get(&id)?))))
-        .collect()
-}
-
-fn filed(id: DocId, folder: Option<Option<FolderId>>, order: Option<String>) -> Op {
+pub(crate) fn filed(id: DocId, folder: Option<Option<FolderId>>, order: Option<String>) -> Op {
     Op::DocMove {
         id,
         d: Filed {
@@ -349,37 +263,3 @@ fn seated(
         })
         .collect()
 }
-
-/// Every one goes back, or none when any of them was moved since.
-fn undone(session: &Mutex<Session>, moved: &Moved) -> Answer<()> {
-    let mut now = held(session);
-    now.reload()?;
-    let mut ops = Vec::new();
-    for (id, was, is) in moved {
-        let kept = now.state.docs.get(id);
-        if kept.map(Stood::of).as_ref() != Some(is) {
-            return Err(Refusal::of("undoChanged"));
-        }
-        if let Some(at) = was.folder
-            && (!now.state.folders.contains_key(&at) || now.state.folder_away(at))
-        {
-            return Err(Refusal::of("undoChanged"));
-        }
-        if was.archived != is.archived {
-            ops.push(match was.archived {
-                true => Op::DocArchive { id: *id },
-                false => Op::DocUnarchive { id: *id },
-            });
-        }
-        if (was.folder, &was.order) != (is.folder, &is.order) {
-            let folder = (was.folder != is.folder).then_some(was.folder);
-            ops.push(filed(*id, folder, Some(was.order.clone())));
-        }
-    }
-    now.commit_all(ops)?;
-    Ok(())
-}
-
-#[cfg(test)]
-#[path = "moving_test.rs"]
-mod tests;

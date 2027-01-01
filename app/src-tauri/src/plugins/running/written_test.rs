@@ -103,7 +103,7 @@ impl Room {
 
     fn jotted(&self, who: &Installed, words: &str) -> String {
         let args = json!({"kind": "ideas", "title": "Ideas", "text": words});
-        let written = crate::plugin_docs::call(
+        let written = crate::plugins::asking::writing::testing::call(
             &self.session,
             who,
             Method::DocsAddEntry,

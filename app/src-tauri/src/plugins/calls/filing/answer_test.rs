@@ -1,13 +1,15 @@
 use std::sync::Mutex;
 
 use serde_json::json;
-use tisty_core::event::{DocAdd, FolderAdd};
+use tisty_core::event::{DocAdd, FolderAdd, Said};
 use tisty_core::{Op, Paths};
+use tisty_markdown::front;
 use tisty_plugin::record::Installed;
 use ulid::Ulid;
 
 use super::*;
 use crate::housed::Housed;
+use crate::plugins::door::pass::testing::passing;
 use crate::{Session, held};
 
 pub struct Room {
@@ -69,7 +71,13 @@ impl Room {
     fn sets(&self, who: &Installed, args: Value) -> Result<Vec<Rewritten>, Fault> {
         let DocsSetFields { items, r#try, .. } = read(&args).unwrap();
         let items: Vec<FieldsOf> = items.into_iter().collect();
-        fielded(&self.session, who, &items, r#try.0 == Some(true), &|| false)
+        fielded(
+            &self.session,
+            &passing(who),
+            &items,
+            r#try.0 == Some(true),
+            &|| false,
+        )
     }
 
     fn sets_one(&self, who: &Installed, file: &str, mut item: Value) -> Result<String, Fault> {
@@ -479,7 +487,8 @@ fn what_an_assistant_reads_first_of_a_document_is_not_a_plugins_to_change() {
 
 #[test]
 fn a_plugin_holding_only_the_leave_to_add_makes_a_document_and_adds_to_it() {
-    use crate::plugin_docs::{Hand, call};
+    use crate::plugins::asking::writing::Hand;
+    use crate::plugins::asking::writing::testing::call;
     use tisty_plugin::bridge::Method;
 
     let held = json!([{ "id": "docs.add", "required": false, "reach": "everything" }]);
@@ -514,20 +523,28 @@ fn the_print_of_the_one_that_changed_is_the_one_the_next_write_takes() {
     ] {
         let item = json!({ "id": file, "fields": { "by": who.granted.len() } });
         let all = room.sets(&who, json!({ "items": [item] })).unwrap();
-        let print = many::print_of(&held(&room.session), &who, &all).unwrap();
+        let print = many::print_of(&held(&room.session), &passing(&who), &all).unwrap();
         let reads = who.granted.len() > 2;
         assert_eq!(print == docs::print_of_text(&room.body(&file)), reads);
 
         let args = json!({ "id": file, "print": print, "text": TRIP });
-        let hand = crate::plugin_docs::Hand::default();
+        let hand = crate::plugins::asking::writing::Hand::default();
         let method = tisty_plugin::bridge::Method::DocsUpdate;
-        crate::plugin_docs::call(&room.session, &who, method, &args, &hand, &|| false).unwrap();
+        crate::plugins::asking::writing::testing::call(
+            &room.session,
+            &who,
+            method,
+            &args,
+            &hand,
+            &|| false,
+        )
+        .unwrap();
         assert_eq!(room.body(&file), TRIP);
     }
     let both = [room.doc(TRIP), room.doc(TRIP)].map(|id| json!({ "id": id, "addTags": ["new"] }));
     let all = room.sets(&organizer(), json!({ "items": both })).unwrap();
     assert_eq!(
-        many::print_of(&held(&room.session), &organizer(), &all),
+        many::print_of(&held(&room.session), &passing(&organizer()), &all),
         None
     );
 }

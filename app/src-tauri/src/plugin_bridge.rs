@@ -14,18 +14,18 @@ use tisty_plugin::calls::tasks::{TaskRead, TasksListLists};
 pub use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 
-use crate::plugin_docs::HandAt;
 use crate::plugins::Pass;
 use crate::plugins::asking::letting;
+use crate::plugins::asking::writing::{self, HandAt};
 use crate::plugins::door::pass;
 use crate::plugins::door::standing;
 use crate::plugins::kept::approved::{Approved, Package};
+use crate::plugins::kept::captured::Captured;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::os_folders::Doors;
 use crate::plugins::kept::os_folders::shared_shut;
 use crate::plugins::kept::sight::Sight;
 use crate::plugins::kept::why;
-use crate::plugins::running::capture::Captures;
 use crate::{Session, held};
 
 #[path = "plugin_bridge_agents.rs"]
@@ -50,6 +50,7 @@ pub use crate::plugins::kept::os_folders::FolderKept;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::promised;
 use crate::plugins::kept::searching as search;
+#[cfg(any(test, tisty_flag = "plugin_api_next"))]
 pub(crate) use agents::undone;
 pub use calls::{Calls, Ticket};
 #[cfg(test)]
@@ -533,26 +534,27 @@ pub(crate) fn answered(
     if method == Method::TreeShow {
         return crate::plugins::calls::ui::trees::call(app, pass, args, &stopped).map_err(ended);
     }
-    let writes = crate::plugin_docs::answers(method)
+    let writes = writing::answers(method)
         || crate::plugins::calls::tasks::answers(method)
         || matches!(method, Method::StoreSet | Method::StoreDelete);
     // It reads and writes with the session free too, so it is counted from end to end.
     let _asked = writes.then(|| crate::UNFINISHED.after());
-    if crate::plugin_docs::answers(method) {
-        let hand = crate::plugin_docs::handed(app, record, hand);
+    if writing::answers(method) {
+        let hand = writing::handed(app, pass, hand);
         if method == Method::DocsDeleteEntry {
-            let shown = crate::plugin_docs::leaving(&session, record, args, &hand, &stopped);
+            let shown = writing::leaving(&session, pass, args, &hand, &stopped);
             return Ok(json(&shown.map_err(ended)?)?);
         }
-        let written = crate::plugin_docs::call(&session, record, method, args, &hand, &stopped);
+        let written = writing::call(&session, pass, method, args, &hand, &stopped);
         #[cfg(tisty_flag = "plugin_api_next")]
-        if crate::plugin_next::filing::tries_new(method, args) {
-            let place = (app, label, record);
-            return crate::plugin_next::filing::tried_new(place, args, written).map_err(ended);
+        if crate::plugins::calls::filing::answer::tries_new(method, args) {
+            let place = (app, label, pass);
+            return crate::plugins::calls::filing::answer::tried_new(place, args, written)
+                .map_err(ended);
         }
         let written = written.map_err(ended)?;
-        app.state::<Captures>().written(&record.id, args);
-        return Ok(crate::plugin_docs::said(app, record, written));
+        app.state::<Captured>().written(pass.id(), args);
+        return Ok(writing::said(app, pass, written));
     }
     if crate::plugins::calls::tasks::answers(method) {
         let written = crate::plugins::calls::tasks::call(&session, pass, method, args, &stopped)

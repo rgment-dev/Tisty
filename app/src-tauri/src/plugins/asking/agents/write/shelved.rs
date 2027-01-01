@@ -15,8 +15,8 @@ use crate::answers::agents_sync::bodies;
 use crate::answers::papers::writable;
 use crate::answers::{agents_drop, agents_homes};
 use crate::plugin_bridge::Refused;
-use crate::plugin_docs::many::{self, Rewritten};
-use crate::plugin_next::filing::moving::{Route, routed};
+use crate::plugins::asking::writing::many::{self, Rewritten};
+use crate::plugins::asking::writing::moving::{Route, routed};
 use crate::wiring::agents as places;
 
 const HERE: &str = "goesHere";
@@ -35,7 +35,7 @@ struct Going<'a> {
 impl Desk<'_> {
     /// Its folder says whose computer a document is for, so its header is made to say the same.
     pub(super) fn shelved(&self, wish: Wish, asked: DocsMove) -> Result<Option<Change>, Fault> {
-        let route = routed(self.session, self.pass.whole(), asked, true)?;
+        let route = routed(self.session, self.pass, asked, true)?;
         if route.ops.is_empty() {
             return Ok(None);
         }

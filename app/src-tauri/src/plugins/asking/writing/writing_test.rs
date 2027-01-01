@@ -4,39 +4,42 @@ use std::sync::Arc;
 
 use serde_json::json;
 
+use super::testing::{call, leaving};
 use super::*;
 use tisty_core::api::documents::history;
 use tisty_core::api::documents::policy::{Declared, POLICY_FROM, Word};
 use tisty_core::api::mcp::agent::through_plugin;
 use tisty_core::event::{DocAdd, Event, Flag, FolderAdd, Idea, Signature};
+use tisty_core::model::Kept;
 use tisty_core::{Op, Paths};
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::Grant;
+use tisty_plugin::record::Installed;
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use crate::housed::Housed;
 
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_docs_attack_test.rs"]
+#[path = "attack_test.rs"]
 mod attack;
-#[path = "plugin_docs_busy_test.rs"]
+#[path = "busy_test.rs"]
 mod busy;
-#[path = "plugin_docs_entry_test.rs"]
+#[path = "entry_test.rs"]
 mod entry;
-#[path = "plugin_docs_fields_test.rs"]
+#[path = "fields_test.rs"]
 mod fields;
-#[path = "plugin_docs_hands_test.rs"]
+#[path = "hands_test.rs"]
 mod hands;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_docs_ids_test.rs"]
+#[path = "ids_test.rs"]
 mod ids;
-#[path = "plugin_docs_move_test.rs"]
+#[path = "move_test.rs"]
 mod moves;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_docs_placed_test.rs"]
+#[path = "placed_test.rs"]
 mod placed;
-#[path = "plugin_docs_prints_test.rs"]
+#[path = "prints_test.rs"]
 mod prints;
 
 const WRITER: &str = "scribe";

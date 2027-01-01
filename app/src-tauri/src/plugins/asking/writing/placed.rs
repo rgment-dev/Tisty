@@ -6,18 +6,16 @@ use tisty_core::api::documents::{docs, policy};
 use tisty_core::api::links::brainstorm;
 use tisty_core::event::Idea;
 use tisty_core::model::Kept;
-use tisty_plugin::bridge::{ADD, Method, holds};
+use tisty_plugin::bridge::{ADD, Method};
 use tisty_plugin::calls::docs::{DocsAddEntry, DocsMoveEntry, EntryGoes, EntryMoved, EntryNow};
 use tisty_plugin::calls::filing::{DocsRemoveEntries, EntryRead};
 use tisty_plugin::calls::{Change as Put, Fault, json, read};
-use tisty_plugin::record::Installed;
 
 use super::entries::{Of, named, names_by_id, placed};
 use super::{Asked, Hand, Ideas, Keeps, PERMISSION, Refused, Written, body, refused, shown_as};
 use crate::answers::agent_rewrite;
 use crate::answers::laying::held_alone;
-use crate::plugin_bridge::admitted;
-use crate::plugins::door::reach::doc_within;
+use crate::plugins::Pass;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::doc_named;
 use crate::viewing::Stirred;
@@ -26,12 +24,12 @@ use crate::{Answer, Refusal, Session};
 /// Which permission a call that only adds is judged by: the one to add where it reaches, or the one to write.
 pub(super) fn opens(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     method: Method,
     args: &Value,
 ) -> &'static str {
     let named = |key: &str| args.get(key).and_then(Value::as_str);
-    let adds = matches!(method, Method::DocsAppend | Method::DocsAddEntry) && holds(record, ADD);
+    let adds = matches!(method, Method::DocsAppend | Method::DocsAddEntry) && pass.holds(ADD);
     if !adds {
         return PERMISSION;
     }
@@ -39,10 +37,10 @@ pub(super) fn opens(
     let doc = named("id").or_else(|| named("doc"));
     let reached = match (doc, named("kind")) {
         (Some(doc), _) => {
-            doc_named(&now.state, doc).is_some_and(|kept| doc_within(&now.state, record, kept, ADD))
+            doc_named(&now.state, doc).is_some_and(|kept| pass.doc_within(&now.state, kept, ADD))
         }
         (None, Some(kind)) => {
-            let within = |one: &'static str| super::class_reached_by(&now.state, record, kind, one);
+            let within = |one: &'static str| pass.reaches_type(&now.state, kind, one);
             within(ADD) && !within(PERMISSION)
         }
         _ => false,
@@ -64,11 +62,11 @@ pub(super) enum Way<'a> {
 }
 
 /// One made for 1.0 that leaves out both is told the one it was told of.
-pub(super) fn entry_asked(record: &Installed, args: &Value) -> Result<DocsAddEntry, Fault> {
+pub(super) fn entry_asked(pass: &Pass, args: &Value) -> Result<DocsAddEntry, Fault> {
     let left_out = |key: &str| args.get(key).is_none();
     read(args).map_err(|why| {
         let of_words = why == Fault::invalid("text") && left_out("text");
-        match of_words && left_out("kind") && !record.speaks_next() {
+        match of_words && left_out("kind") && !pass.speaks_next() {
             true => Fault::invalid("kind"),
             false => why,
         }
@@ -197,7 +195,7 @@ impl Asked<'_> {
             (asked.hue.0.is_some(), "hue"),
             (!matches!(asked.before, Put::Keep), "before"),
         ];
-        if !self.record.speaks_next() && doc.is_some() {
+        if !self.pass.speaks_next() && doc.is_some() {
             return Err(Fault::invalid("doc"));
         }
         match (kind, doc) {
@@ -269,7 +267,7 @@ impl Asked<'_> {
         let entry = asked.entry.0.as_ref().map(|one| one.as_str());
         let heading = asked.heading.0.as_deref();
         let before = !matches!(asked.before, Put::Keep);
-        if !self.record.speaks_next() {
+        if !self.pass.speaks_next() {
             self.only_next(&[
                 (entry.is_some(), "entry"),
                 (before, "before"),
@@ -448,14 +446,14 @@ impl Taken {
 
 pub fn removed(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     args: &Value,
     hand: &Hand,
     stopped: &dyn Fn() -> bool,
 ) -> Result<(Written, Taken), Fault> {
-    admitted(record, Method::DocsUpdateEntry)?;
+    pass.needs(PERMISSION)?;
     caught_up(session)?;
-    let asked = Asked::of(session, record, hand, stopped);
+    let asked = Asked::of(session, pass, hand, stopped);
     let done = asked.took(read(args)?)?;
     let _ = caught_up(session);
     Ok(done)

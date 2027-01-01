@@ -5,8 +5,8 @@ use tisty_plugin::family::{Does, Door};
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::{CLOCK, DOCS as WORDS, DRAFTS, PROCESSES, TASKS};
 
-use crate::plugin_docs::HandAt;
 use crate::plugins::Pass;
+use crate::plugins::asking::writing::HandAt;
 use crate::plugins::calls::{
     self, activity, clock, device, files, history, network, scripts, store, tasks, texts,
 };
@@ -14,7 +14,6 @@ pub(crate) use crate::plugins::kept::watches as live;
 
 pub mod assistants;
 pub mod bars;
-pub mod filing;
 pub mod mirror;
 pub(crate) mod noticed;
 pub mod one_permission;
@@ -57,7 +56,6 @@ pub struct Asked<'a> {
     pub args: &'a Value,
     #[cfg_attr(not(tisty_flag = "plugin_talks"), expect(dead_code))]
     pub page: Option<&'a str>,
-    pub hand: Option<&'a HandAt>,
     pub stopped: &'a dyn Fn() -> bool,
     #[cfg_attr(not(tisty_flag = "plugin_talks"), expect(dead_code))]
     pub asking: &'a dyn Fn(bool),
@@ -72,7 +70,6 @@ impl<'a> From<&'a Called<'a>> for Asked<'a> {
             door: called.door,
             args: called.args,
             page: called.page,
-            hand: called.hand,
             stopped: called.stopped,
             asking: called.asking,
         }
@@ -88,6 +85,7 @@ fn passed(name: &str) -> Option<AnswersWithAPass> {
         "activity" => activity::answer,
         "clock" => clock::answer,
         "device" => device::answer,
+        "docs" => calls::filing::answer,
         "drafts" => calls::drafts::answer,
         "files" | "places" => files::answer,
         "history" => history::answer,
@@ -102,17 +100,13 @@ fn passed(name: &str) -> Option<AnswersWithAPass> {
     })
 }
 
-/// Each piece answers in its own file, by the first word of the call, or by the whole name when it shares that word.
+/// Each piece answers in its own file, by the first word of the call.
 fn answers(name: &str) -> Option<Answers> {
-    Some(match name {
-        "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
-        "docs.removeEntries" => filing::answer,
-        _ => match name.split_once('.')?.0 {
-            "mirror" => mirror::answer,
-            #[cfg(tisty_flag = "plugin_talks")]
-            "talks" => talks::answer,
-            _ => return None,
-        },
+    Some(match name.split_once('.')?.0 {
+        "mirror" => mirror::answer,
+        #[cfg(tisty_flag = "plugin_talks")]
+        "talks" => talks::answer,
+        _ => return None,
     })
 }
 

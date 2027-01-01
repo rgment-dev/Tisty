@@ -5,7 +5,7 @@ use tisty_plugin::calls::{Fault, Refused};
 
 use super::{Blocks, Desk, Did, Now, Saved, done, waiting};
 use crate::held;
-use crate::plugin_docs::drafted::kept_shut;
+use crate::plugins::asking::writing::drafted::kept_shut;
 use crate::plugins::kept::blocks::{Writing, put};
 use crate::plugins::kept::found::doc_named;
 use crate::viewing::known_block::is_doubtful;

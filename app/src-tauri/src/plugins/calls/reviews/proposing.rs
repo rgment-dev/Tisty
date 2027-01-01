@@ -10,10 +10,10 @@ use tisty_plugin::manifest::Root;
 
 use super::answer::Desk;
 use crate::answers::agent_changes::veiled_text;
-use crate::plugin_docs::body;
 use crate::plugins::asking::reviews::{
     DOCS, PROPOSE, Place, fits_a_change, fits_something_new, settled, within,
 };
+use crate::plugins::asking::writing::body;
 use crate::plugins::kept::found::doc_named;
 use crate::plugins::kept::why::{failed, unread};
 use crate::{Session, held};

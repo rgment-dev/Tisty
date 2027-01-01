@@ -1,10 +1,14 @@
 use serde_json::json;
 
-use super::super::tests::{Room, holding, organizer, room, within};
+use super::super::answer::tests::{Room, holding, organizer, room, within};
 use super::*;
+use crate::plugins::door::pass::testing::passing;
+use tisty_plugin::record::Installed;
 
 fn moves(room: &Room, who: &Installed, args: Value) -> Result<Went, Fault> {
-    moved(&room.session, who, read(&args).unwrap(), &|| false)
+    moved(&room.session, &passing(who), read(&args).unwrap(), &|| {
+        false
+    })
 }
 
 fn seen(room: &Room, folder: Option<FolderId>) -> Vec<String> {

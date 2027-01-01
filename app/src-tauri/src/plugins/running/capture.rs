@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -10,6 +10,7 @@ use tisty_plugin::locale::SaidCapture;
 use tisty_plugin::record::Installed;
 
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::captured::Captured;
 use crate::plugins::kept::from_window::only;
 use crate::plugins::kept::turns::{Turns, Unanswered};
 use crate::plugins::running::open::Opened;
@@ -91,8 +92,7 @@ pub struct Captures {
     // None until the plugins are read for the first time.
     modes: Mutex<Option<Vec<Modes>>>,
     waiting: Turns<Ended>,
-    // By plugin, the last words handed to it and not seen written yet.
-    last: Mutex<HashMap<String, String>>,
+    last: Captured,
 }
 
 impl Captures {
@@ -185,10 +185,7 @@ impl Captures {
         hand: impl FnOnce(Handed) -> bool,
     ) -> Answer<()> {
         self.admitted(approved, plugin, mode, text)?;
-        self.last
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(plugin.to_owned(), text.to_owned());
+        self.last.handed(plugin, text);
         let said = self.waiting.wait(plugin, within, |ticket| {
             hand(Handed {
                 ticket,
@@ -209,19 +206,9 @@ impl Captures {
         }
     }
 
-    /// What the person last captured for this plugin, until it is written.
-    pub fn last(&self, plugin: &str) -> Option<String> {
-        let last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
-        last.get(plugin).cloned()
-    }
-
-    /// Those words count once: with them written, the same ones again are the plugin's.
-    pub fn written(&self, plugin: &str, args: &serde_json::Value) {
-        let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
-        let said = args.get("text").and_then(serde_json::Value::as_str);
-        if last.get(plugin).map(|one| one.trim()) == said.map(str::trim) {
-            last.remove(plugin);
-        }
+    /// What the person captured and no plugin wrote yet, for who tells whose words are written.
+    pub fn captured(&self) -> Captured {
+        self.last.clone()
     }
 
     pub fn answered(&self, ticket: &str, said: Ended) {

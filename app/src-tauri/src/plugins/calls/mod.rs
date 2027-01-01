@@ -11,6 +11,8 @@ pub(crate) mod drafts;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod files;
 #[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod filing;
+#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod history;
 pub(crate) mod linked;
 pub(crate) mod links;

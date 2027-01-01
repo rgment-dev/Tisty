@@ -6,21 +6,18 @@ use tisty_core::api::documents::places::Making;
 use tisty_core::api::syncing::agents;
 use tisty_core::event::FolderAdd;
 use tisty_core::model::{FolderId, hue, icon};
-use tisty_plugin::bridge::{Kind, Target, reaches};
 use tisty_plugin::calls::filing::DocsCreateFolder;
 use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::calls::{Fault, Refused, read};
-use tisty_plugin::manifest::Root;
-use tisty_plugin::record::Installed;
 
-use super::super::Asked;
-use super::{OPENS, thing_of};
-use crate::plugin_docs::refused;
+use super::answer::thing_of;
+use crate::plugin_next::Called;
+use crate::plugins::Pass;
+use crate::plugins::asking::writing::moving::takes;
 use crate::plugins::kept::found::caught_up;
-use crate::plugins::kept::found::folders_up;
 use crate::plugins::kept::undo::{Did, Done, offer};
 use crate::to_window::wrote_beyond;
-use crate::{Answer, Refusal, Session, folder_open, held};
+use crate::{Answer, Refusal, Session, held};
 
 #[derive(Debug, Clone)]
 struct Made {
@@ -30,15 +27,15 @@ struct Made {
     new: bool,
 }
 
-pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
+pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
     let session = asked.app.state::<Mutex<Session>>();
-    let made = made(&session, asked.record, &read(asked.args)?, asked.stopped)?;
+    let made = made(&session, asked.pass, &read(asked.args)?, asked.stopped)?;
     if made.new {
         wrote_beyond(asked.app);
         let done = vec![Done::new(Did::FolderMade, &made.name)];
         let made = made.clone();
-        offer(asked.app, &asked.record.id, done, move |app| {
+        offer(asked.app, asked.pass.id(), done, move |app| {
             undone(&app.state::<Mutex<Session>>(), &made)?;
             wrote_beyond(app);
             Ok(())
@@ -53,47 +50,9 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     Ok(tisty_plugin::calls::json(&said)?)
 }
 
-/// Whether a document that stood in that folder, or in none, would be in its reach.
-pub fn within(state: &tisty_core::State, record: &Installed, at: Option<FolderId>) -> bool {
-    let folders = folders_up(state, at);
-    let target = Target::Doc {
-        folders: &folders,
-        root: None,
-        held_back: false,
-        kind: Kind::DOC,
-    };
-    at.is_none_or(|at| state.folders.contains_key(&at)) && reaches(record, OPENS, target)
-}
-
-/// The same of a folder of assistants, which only a permission given over that very place reaches.
-pub fn within_agents(state: &tisty_core::State, record: &Installed, at: FolderId) -> bool {
-    let folders = folders_up(state, Some(at));
-    let target = Target::Doc {
-        folders: &folders,
-        root: Some(Root::Agents),
-        held_back: false,
-        kind: Kind::DOC,
-    };
-    agents::holds_folder(state, at) && reaches(record, OPENS, target)
-}
-
-/// Whether a plugin may put something in it: never in one of an assistant's, nor in one put away.
-pub fn takes(now: &Session, record: &Installed, at: Option<FolderId>) -> Result<(), Fault> {
-    if !within(&now.state, record, at) {
-        return Err(Refused::Missing.into());
-    }
-    let Some(at) = at else {
-        return Ok(());
-    };
-    if agents::holds_folder(&now.state, at) {
-        return Err(Refused::Unfit.into());
-    }
-    folder_open(&now.state, at, true).map_err(refused)
-}
-
 fn made(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     asked: &DocsCreateFolder,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Made, Fault> {
@@ -111,7 +70,7 @@ fn made(
     caught_up(session)?;
     let mut now = held(session);
     let parent = asked.folder.0.map(|at| at.0);
-    takes(&now, record, parent)?;
+    takes(&now, pass, parent)?;
     let there = now.state.under(parent);
     let agents_own = parent.is_none() && name == agents::FOLDER && known == Some(agents::ICON);
     if agents_own {
@@ -148,7 +107,7 @@ fn made(
             computer: None,
         },
     };
-    now.as_plugin(&record.id, |now| now.commit(op))
+    now.as_plugin(pass.id(), |now| now.commit(op))
         .map_err(|_| Refused::Failed)?;
     Ok(Made {
         id,

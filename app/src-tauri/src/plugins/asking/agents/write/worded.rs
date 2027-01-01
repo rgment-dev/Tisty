@@ -25,10 +25,10 @@ use crate::answers::agents_drop;
 use crate::answers::agents_foreseen as foreseeing;
 use crate::answers::agents_sync::{self, bodies, too_long};
 use crate::plugin_bridge::Refused;
-use crate::plugin_docs::many::{self, Rewritten, Wanted};
-use crate::plugin_next::filing::{Tells, changed_with};
 use crate::plugins::Pass;
 use crate::plugins::asking::changed::{Looked, asked_in_part, asked_whole};
+use crate::plugins::asking::writing::fields::{Tells, changed_with};
+use crate::plugins::asking::writing::many::{self, Rewritten, Wanted};
 use crate::wiring::agents::{self as places, Homes};
 use crate::{Session, held};
 
@@ -265,7 +265,7 @@ impl Desk<'_> {
                 make: Box::new(|was| changed_with(was, one, Some(&telling))),
             })
             .collect();
-        let all = many::to_show(self.session, self.pass.whole(), OPENS, &wanted)?;
+        let all = many::to_show(self.session, self.pass, OPENS, &wanted)?;
         if !all.iter().any(Rewritten::changed) {
             return Ok(None);
         }
@@ -505,7 +505,7 @@ pub(super) fn written(
     if let Some(Beyond::Founds { text, folder }) = &shown.beyond {
         return founded::made(session, pass, homes, here, (text, *folder), &shown.touched);
     }
-    let done = many::agreed(session, pass.whole(), &shown.docs).map_err(|fault| fault.why)?;
+    let done = many::agreed(session, pass, &shown.docs).map_err(|fault| fault.why)?;
     let goes = match &shown.beyond {
         Some(Beyond::Goes { ops, .. }) => Some(ops),
         _ => None,
@@ -521,7 +521,7 @@ pub(super) fn written(
             .map(|at| at.to_string_lossy().into_owned())
             .collect(),
         print: match goes {
-            None => many::print_of(session, pass.whole(), &done),
+            None => many::print_of(session, pass, &done),
             Some(_) => None,
         },
     })
