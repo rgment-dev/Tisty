@@ -20,7 +20,7 @@
         "missing": "Lo que indica no existe o está fuera del alcance del plugin.",
         "barred": "El sistema no deja que Tisty llegue.",
         "behind": "El archivo está solo en la nube y no se ha descargado en este equipo.",
-        "unfit": "Nada en este equipo ejecuta ese tipo de script, no se podría mostrar tal como se ejecuta, su lugar no es una carpeta, o su archivo no es texto, está detrás de un enlace o guarda contraseñas.",
+        "unfit": "Nada en este equipo ejecuta ese tipo de script, no se podría mostrar tal como se ejecuta, es de Python y nombra una codificación que no es utf-8, su lugar no es una carpeta, o su archivo no es texto, está detrás de un enlace o guarda contraseñas.",
         "changed": "El lugar ahora lleva a otra parte, así que la persona tiene que elegirlo de nuevo, o el archivo cambió mientras se leía.",
         "not-running": "El lugar está en una distribución de Linux que no está en ejecución.",
         "too-big": "Los scripts son más largos de lo que admite una pregunta, o un archivo es más largo de lo que puede ser un script.",
@@ -71,7 +71,7 @@
       "since": "1.1.0",
       "is": "Un script por aprobar, con todo lo que dice cómo se ejecuta.",
       "fields": {
-        "name": "Su nombre. Termina en `.ps1`, `.sh`, `.py` o `.js`, y eso dice qué lo ejecuta.",
+        "name": "Su nombre. Termina en `.ps1`, `.sh`, `.py` o `.js`, y eso dice qué lo ejecuta. Uno de Python nombra utf-8 como su codificación, o ninguna.",
         "script": "El script completo. Envía este o `from`.",
         "from": "Un archivo, en un lugar que tu plugin puede leer, que contiene el script. Tisty lo lee al preguntar y se lo muestra a la persona; tu plugin no se entera de lo que dice. Si el archivo cambia después, el script aprobado sigue como estaba: vuelve a preguntar para traer el cambio.",
         "used": "En qué programas se usará y cuándo, en pocas palabras. La persona las lee como tuyas, porque Tisty no puede comprobarlas. Cambiar solo estas palabras no vuelve a preguntar.",

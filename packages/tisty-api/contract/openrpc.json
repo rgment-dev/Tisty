@@ -14180,7 +14180,7 @@
             "x-tisty-since": "1.1"
           },
           "name": {
-            "description": "The name of the script. It ends in .ps1, .sh, .py or .js, and that says what runs it.",
+            "description": "The name of the script. It ends in .ps1, .sh, .py or .js, and that says what runs it. One of Python names utf-8 as its encoding, or none.",
             "type": "string"
           },
           "output": {
@@ -15233,7 +15233,7 @@
             "type": "array"
           },
           "name": {
-            "description": "Its name, in lowercase letters, digits, dots, dashes and underscores, up to 64. It ends in .ps1, .sh, .py or .js, and that says what runs it.",
+            "description": "Its name, in lowercase letters, digits, dots, dashes and underscores, up to 64. It ends in .ps1, .sh, .py or .js, and that says what runs it. One of Python names utf-8 as its encoding, or none.",
             "maxLength": 200,
             "minLength": 1,
             "type": "string"
@@ -29991,7 +29991,7 @@
       "paramStructure": "by-name",
       "params": [
         {
-          "description": "The name of the script. It ends in .ps1, .sh, .py or .js, and that says what runs it.",
+          "description": "The name of the script. It ends in .ps1, .sh, .py or .js, and that says what runs it. One of Python names utf-8 as its encoding, or none.",
           "name": "name",
           "required": true,
           "schema": {

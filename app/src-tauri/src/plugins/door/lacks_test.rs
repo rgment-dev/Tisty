@@ -181,6 +181,7 @@ fn a_name_that_tells_nothing_new_is_kept_with_its_reason() {
         ("agentSkillTaken", "pdf"),
         ("wslUnread", "Ubuntu"),
         ("wslHome", "Ubuntu"),
+        ("scriptEncoding", "2"),
     ] {
         let fault = told_as(crate::Refusal::about(code, name));
 

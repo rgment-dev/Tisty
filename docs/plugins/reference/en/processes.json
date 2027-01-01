@@ -20,7 +20,7 @@
         "missing": "What it names doesn't exist or is out of the plugin's reach.",
         "barred": "The system does not let Tisty reach it.",
         "behind": "The file is only in the cloud and has not been downloaded to this computer.",
-        "unfit": "Nothing on this computer runs that kind of script, it could not be shown as it runs, its place is not a folder, or its file is not text, is behind a link or keeps passwords.",
+        "unfit": "Nothing on this computer runs that kind of script, it could not be shown as it runs, it is of Python and names an encoding other than utf-8, its place is not a folder, or its file is not text, is behind a link or keeps passwords.",
         "changed": "The place leads somewhere else now, so the person has to choose it again, or the file changed while it was read.",
         "not-running": "The place is in a Linux distribution that is not running.",
         "too-big": "The scripts are longer than one question takes, or a file is longer than a script may be.",
@@ -71,7 +71,7 @@
       "since": "1.1.0",
       "is": "A script to approve, with all that says how it runs.",
       "fields": {
-        "name": "Its name. It ends in `.ps1`, `.sh`, `.py` or `.js`, and that says what runs it.",
+        "name": "Its name. It ends in `.ps1`, `.sh`, `.py` or `.js`, and that says what runs it. One of Python names utf-8 as its encoding, or none.",
         "script": "The whole script. Send this or `from`.",
         "from": "A file, in a place your plugin can read, that holds the script. Tisty reads it when it asks and shows it to the person; your plugin is not told what it says. If the file changes later, the approved script keeps running as it was: ask again to bring in the change.",
         "used": "In which programs it will be used and when, in a few words. The person reads them as yours, since Tisty can't check them. Changing only these words asks nothing.",

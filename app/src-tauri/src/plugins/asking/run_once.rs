@@ -8,6 +8,7 @@ use serde_json::Value;
 use tisty_core::Paths;
 use tisty_core::api::documents::attach::reserved;
 use tisty_core::api::mcp::agent::secret_in;
+use tisty_core::api::programs::scripts;
 use tisty_core::api::syncing::agents::{hook_name, hook_run};
 use tisty_core::api::syncing::linked::printed;
 use tisty_core::processes::{self, Held, Started};
@@ -29,6 +30,7 @@ use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::plain::{ends_a_line_unseen, plain_to_see};
 use crate::plugins::kept::run_rooms::{Away, swept};
 use crate::plugins::kept::runs::{Runs, TOLD_IN, Tell};
+use crate::plugins::kept::why;
 use crate::to_window::ToWindow;
 use crate::{Session, held};
 
@@ -152,6 +154,7 @@ pub fn asked(args: &Value) -> Result<Asked, Fault> {
     if breaks_unseen(&name, &script) {
         return Err(Refused::Unfit.into());
     }
+    scripts::misnamed(&name, &script).map_or(Ok(()), |line| Err(why::encoding(line)))?;
     Ok(Asked {
         name,
         script,
@@ -270,7 +273,8 @@ pub fn run(
     let copy = room.join(&asked.name);
     std::fs::create_dir_all(&room).map_err(|_| Refused::Failed)?;
     let _ = tisty_core::paths::ours_alone(&room);
-    std::fs::write(&copy, spelled(&asked)).map_err(|_| Refused::Failed)?;
+    let script = scripts::spelled(ending(&asked.name)?, asked.script.as_bytes());
+    std::fs::write(&copy, script).map_err(|_| Refused::Failed)?;
     let mut command = std::process::Command::new(program);
     command
         .args(args)
@@ -340,29 +344,16 @@ pub(crate) fn without_the_last_word(said: &mut String) {
     said.truncate(said.rfind(char::is_whitespace).unwrap_or(0));
 }
 
-// Windows PowerShell reads a script with no mark in the system's own code page, where a dash or an accent can close a
-// string, and Python in whichever one a comment of the script names, where a comment can hold code. With the mark both
-// read the very text the person was shown, or refuse to.
-fn spelled(asked: &Asked) -> Vec<u8> {
-    let marked = asked.script.starts_with('\u{feff}');
-    let misread = match tisty_core::api::syncing::agents::extension(&asked.name) {
-        Some("ps1") => !asked.script.is_ascii(),
-        Some("py") => true,
-        _ => false,
-    };
-    match misread && !marked {
-        true => ["\u{feff}", &*asked.script].concat().into_bytes(),
-        false => asked.script.clone().into_bytes(),
-    }
-}
-
 fn waiting() -> std::sync::MutexGuard<'static, BTreeMap<String, (String, Asked)>> {
     WAITING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+fn ending(name: &str) -> Result<&str, Refused> {
+    tisty_core::api::syncing::agents::extension(name).ok_or(Refused::Invalid)
+}
+
 fn interpreter(name: &str) -> Result<(std::path::PathBuf, Vec<String>), Refused> {
-    let ending = tisty_core::api::syncing::agents::extension(name).ok_or(Refused::Invalid)?;
-    hook_run::interpreter(ending).map_err(|_| Refused::Missing)
+    hook_run::interpreter(ending(name)?).map_err(|_| Refused::Missing)
 }
 
 /// The person said yes to the script that ticket showed them: it runs now, and the window may stop it.

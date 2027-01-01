@@ -1272,6 +1272,7 @@
   "pluginSaidMissing": "No está aquí, o este complemento no puede verlo.",
   "pluginSaidTooBig": "Es demasiado grande.",
   "pluginSaidUnfit": "Eso no admite el cambio.",
+  "scriptEncoding": "La línea {{name}} del script nombra una codificación que no es utf-8. Pon utf-8 o quítala.",
   "pluginSaidChanged": "Cambió mientras tanto. Míralo otra vez antes de seguir.",
   "pluginSaidBehind": "Otro de tus equipos tiene algo que a este todavía le falta, u otra versión de Tisty. Inténtalo cuando los dos estén al día.",
   "pluginSaidBarred": "El sistema no deja que Tisty entre ahí.",

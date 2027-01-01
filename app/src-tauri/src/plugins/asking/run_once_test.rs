@@ -665,8 +665,24 @@ fn what_a_dash_or_an_accent_says_is_what_runs() {
 }
 
 #[test]
+fn a_script_of_python_that_names_another_encoding_is_refused_at_its_line() {
+    let said = |name: &str, body: &str| asked(&script(name, body));
+    let latin = "#!/usr/bin/env python3\n# coding: latin-1\n";
+
+    let refused = said("a.py", latin).unwrap_err();
+
+    assert_eq!(refused, why::encoding(2));
+    assert_eq!(refused.why, Refused::Unfit);
+    assert!(said("a.js", latin).is_ok());
+    assert!(said("a.py", &latin.replace("latin-1", "utf-8")).is_ok());
+}
+
+#[test]
 fn python_is_always_marked_powershell_only_with_more_than_ascii_and_the_rest_never() {
-    let spelled_as = |name: &str, body: &str| spelled(&asked(&script(name, body)).unwrap());
+    let spelled_as = |name: &str, body: &str| {
+        let asked = asked(&script(name, body)).unwrap();
+        scripts::spelled(super::ending(&asked.name).unwrap(), asked.script.as_bytes())
+    };
 
     for (name, body, marked) in [
         ("a.ps1", "é", true),
@@ -699,15 +715,15 @@ fn python_reads_the_text_the_person_was_shown_and_not_a_codec_a_comment_names() 
     }
     let who = plugin("p-run-python");
     let scratch = tempfile::tempdir().unwrap();
-    let run_py = |body: &str| quick(&who, "t.py", body, scratch.path()).unwrap();
+    let run_py = |body: &str| quick(&who, "t.py", body, scratch.path()).map(|ran| ran.code);
 
     // Read as UTF-7 the comment would hold a line that exits with 7.
     let sneaky = "# coding: utf_7\nx = 1  # note +AAo-raise SystemExit(7)\n";
-    assert_ne!(run_py(sneaky).code, Some(7));
+    assert_eq!(run_py(sneaky), Err(Refused::Unfit));
 
     assert_eq!(
-        run_py("x = 'caf\u{e9}'\nraise SystemExit(3)\n").code,
-        Some(3)
+        run_py("# coding: utf-8\nx = 'caf\u{e9}'\nraise SystemExit(len(x) - 1)\n"),
+        Ok(Some(3))
     );
 }
 

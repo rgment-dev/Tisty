@@ -430,6 +430,40 @@ fn only_what_the_yes_does_not_cover_is_asked_and_it_all_comes_back_in_its_order(
 }
 
 #[test]
+fn a_new_script_of_python_that_names_another_encoding_is_refused_and_one_approved_before_is_not() {
+    let _alone = alone();
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    let latin = "# coding: latin-1\n";
+    let one = |script: &str| json!({ "scripts": [{ "name": "s.py", "script": script }] });
+    let asked = |script: &str| question(home, &asked_by(), "main", taken_of(one(script)).unwrap());
+
+    assert_eq!(asked(latin).unwrap_err(), super::why::encoding(1));
+    if hook_run::interpreter("py").is_err() {
+        return;
+    }
+    let (question, _) = asked("# coding: utf-8\n").unwrap();
+    agrees(home, &question).unwrap();
+    assert_eq!(asked(latin).unwrap_err(), super::why::encoding(1));
+    approved_before(home, "s.py", latin);
+
+    assert!(asked(latin).unwrap().1.whole);
+}
+
+// As a Tisty that still took any script kept the yes to this one.
+fn approved_before(home: &Path, name: &str, script: &str) {
+    let Kept::Here(now) = scripts::kept(home, ID, name) else {
+        panic!("nothing is kept");
+    };
+    let folder = home.join("addon-scripts").join(ID);
+    let print = tisty_core::api::documents::attach::printed(script.as_bytes());
+    let record = folder.join(format!("{name}.json"));
+    let said = std::fs::read_to_string(&record).unwrap();
+    std::fs::write(&record, said.replace(&now.print, &print)).unwrap();
+    std::fs::write(folder.join(format!("{name}.{}", &print[..12])), script).unwrap();
+}
+
+#[test]
 fn the_permission_approves_no_script_each_is_shown_whole_and_waits_for_a_yes_at_every_change() {
     let _alone = alone();
     let home = tempfile::tempdir().unwrap();

@@ -1169,7 +1169,10 @@ export interface ProcessesListArgs {
 }
 
 export interface ProcessesRunArgs {
-  /** The name of the script. It ends in .ps1, .sh, .py or .js, and that says what runs it. */
+  /**
+   * The name of the script. It ends in .ps1, .sh, .py or .js, and that says what runs it. One of
+   * Python names utf-8 as its encoding, or none.
+   */
   readonly name: string;
   /** The script, whole, up to 64 KB of UTF-8. The person reads all of it before they say yes. */
   readonly script: string;
