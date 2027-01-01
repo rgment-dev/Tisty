@@ -191,6 +191,12 @@ impl Pass {
         self.doc_within(state, kept, permission) && (!self.holds(READ) || self.reads(state, kept))
     }
 
+    /// Whether that permission reaches a document where it was in the past, though it was put away then.
+    pub(crate) fn reached_then(&self, then: &State, was: &Kept, permission: &str) -> bool {
+        let place = Place::of(then, &self.record, was, permission, false);
+        self.asks(Question::Doc(permission.to_owned(), place))
+    }
+
     pub(crate) fn holds_whole(&self, permission: &str) -> bool {
         self.asks(Question::Whole(permission.to_owned()))
     }

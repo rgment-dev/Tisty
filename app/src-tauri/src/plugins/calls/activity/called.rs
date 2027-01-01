@@ -39,7 +39,7 @@ impl Looked<'_> {
         let whole = self.whole()?;
         let strangers = self.seen.strangers.get_or_init(|| {
             let me = held(self.session).config.device_id.clone();
-            strangers(whole, self.record, &me, self.month())
+            strangers(whole, self.pass, &me, self.month())
         });
         let same = strangers
             .iter()

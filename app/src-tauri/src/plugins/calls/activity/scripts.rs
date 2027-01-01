@@ -1,7 +1,6 @@
 use tisty_core::api::mcp::hook_meter;
 use tisty_core::api::mcp::hook_runs::{self, Call as Run};
 use tisty_core::api::programs::scripts;
-use tisty_plugin::bridge::{Target, reaches};
 use tisty_plugin::calls::{Fault, Refused};
 
 use super::READ;
@@ -14,11 +13,11 @@ use crate::held;
 impl Looked<'_> {
     pub(super) fn of_a_script(&self, name: &str, window: &Window) -> Result<Facts<'_>, Fault> {
         // It is in no folder, so one held to a folder does not reach it.
-        if !reaches(self.record, READ, Target::Task { list: None }) {
+        if !self.pass.reaches_tasks(READ, None) {
             return Err(Refused::Missing.into());
         }
         let paths = held(self.session).paths.clone();
-        let id = &self.record.id;
+        let id = self.pass.id();
         let approved = match scripts::kept(&paths.plugins(), id, name) {
             scripts::Kept::Absent => return Err(Refused::Missing.into()),
             scripts::Kept::Unread => None,

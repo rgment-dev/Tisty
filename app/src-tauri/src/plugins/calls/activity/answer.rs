@@ -12,11 +12,9 @@ use tisty_core::api::mcp::hook_runs::{self, Calls};
 use tisty_core::api::syncing::agents::Card;
 use tisty_core::event::DeviceId;
 use tisty_core::{Event, Paths, State};
-use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::activity::{Activities, ActivityGet, ActivityItem, MOST_DAYS_IN_ALL};
 use tisty_plugin::calls::things::{MadeBy, Maker, Thing};
 use tisty_plugin::calls::{Fault, Refused, read};
-use tisty_plugin::record::Installed;
 
 use super::docs::kept_here;
 use super::facts::{Facts, person};
@@ -27,7 +25,8 @@ use crate::answers::agents_sync::here;
 use crate::answers::skill_meter::{self, Skills};
 use crate::answers::tasks::unheld_log;
 use crate::answers::user_hooks::{self, HookMeter};
-use crate::plugin_next::Asked;
+use crate::plugin_next::Called;
+use crate::plugins::Pass;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::hands::hand_named;
 use crate::plugins::kept::why::told;
@@ -37,27 +36,29 @@ use crate::{Session, held};
 
 const DISTROS: &str = "platform.wsl";
 
-pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
+pub fn answer(called: &Called<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
-    let session = asked.app.state::<Mutex<Session>>();
+    let session = called.app.state::<Mutex<Session>>();
     caught_up(&session)?;
     let homes = Homes::here();
     let looked = Looked {
         session: &session,
-        record: asked.record,
-        stopped: asked.stopped,
+        pass: called.pass,
+        stopped: called.stopped,
         here: &here(),
         homes: homes.as_ref(),
         now: Timestamp::now(),
         zone: TimeZone::system(),
         seen: Seen::default(),
     };
-    Ok(tisty_plugin::calls::json(&looked.told(read(asked.args)?)?)?)
+    Ok(tisty_plugin::calls::json(
+        &looked.told(read(called.args)?)?,
+    )?)
 }
 
 pub(super) struct Looked<'a> {
     pub(super) session: &'a Mutex<Session>,
-    pub(super) record: &'a Installed,
+    pub(super) pass: &'a Pass,
     pub(super) stopped: &'a dyn Fn() -> bool,
     pub(super) here: &'a str,
     pub(super) homes: Option<&'a Homes>,
@@ -109,7 +110,7 @@ impl Looked<'_> {
             let activity = match self.of_one(&of, &window) {
                 Ok(facts) => {
                     let mut said = laid_out(facts, &window, self.now);
-                    if !holds(self.record, DISTROS) {
+                    if !self.pass.holds(DISTROS) {
                         said.places.clear();
                     }
                     Some(said)
@@ -202,7 +203,7 @@ impl Looked<'_> {
                 let id = hand_named(via);
                 MadeBy {
                     kind: Maker::Plugin,
-                    name: (id == self.record.id).then_some(id),
+                    name: (id == self.pass.id()).then_some(id),
                 }
             }
             _ if agent => MadeBy {

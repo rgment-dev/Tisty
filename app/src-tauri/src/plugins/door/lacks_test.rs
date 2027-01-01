@@ -271,6 +271,8 @@ fn a_denial_always_comes_with_what_is_lacking() {
             continue;
         };
         read += 1;
+        // Asking whether something was denied denies nothing.
+        let text = text.replace("== Refused::Denied", "");
         assert!(
             !text.contains("Refused::Denied"),
             "{name} denies without naming the permission: answer with lacks::of"

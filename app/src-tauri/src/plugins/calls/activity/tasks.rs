@@ -5,7 +5,6 @@ use tisty_core::api::documents::reached_since::reached_since;
 use tisty_core::api::tasks::seats;
 use tisty_core::api::tasks::story::{Chapter, Page, story};
 use tisty_core::model::{Task, TaskId};
-use tisty_plugin::bridge::{Target, holds, reaches};
 use tisty_plugin::calls::activity::DeedKind;
 use tisty_plugin::calls::things::{MadeBy, Maker};
 use tisty_plugin::calls::{Fault, Refused};
@@ -14,18 +13,13 @@ use super::answer::{Looked, Whole};
 use super::facts::{Fact, Facts, Hand, told_from};
 use super::window::Window;
 use super::{JOURNAL, READ, TASKS};
-use crate::plugin_bridge::lacks;
-use crate::plugins::door::reach::task_read;
-use crate::plugins::kept::found::list_of;
 
 impl Looked<'_> {
     pub(super) fn of_a_task(&self, id: TaskId, window: &Window) -> Result<Facts<'_>, Fault> {
         // What it lacks is said before a log that may be long is read.
-        if !holds(self.record, TASKS) {
-            return Err(lacks::of(self.record, TASKS).into());
-        }
+        self.pass.needs(TASKS)?;
         let Whole { log, state, paths } = self.whole()?;
-        let task = task_read(state, self.record, id)?;
+        let task = self.pass.task_read(state, id)?;
         if !self.reaches_list(READ, task) {
             return Err(Refused::Missing.into());
         }
@@ -40,7 +34,7 @@ impl Looked<'_> {
             .filter(|page| match about(&page.chapter) {
                 About::Task => true,
                 About::Journal => journal,
-                About::Other(other) => task_read(state, self.record, other).is_ok(),
+                About::Other(other) => self.pass.task_read(state, other).is_ok(),
                 About::Unsaid => false,
             })
             .collect();
@@ -58,9 +52,7 @@ impl Looked<'_> {
     }
 
     fn reaches_list(&self, permission: &str, task: &Task) -> bool {
-        let list = list_of(task);
-        let list = list.as_deref();
-        reaches(self.record, permission, Target::Task { list })
+        self.pass.reaches_tasks(permission, task.list)
     }
 
     /// Who leads says only its seat, so it is named when a single agent has written since it took it.

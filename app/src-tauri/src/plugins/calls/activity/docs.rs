@@ -9,10 +9,9 @@ use tisty_core::api::syncing::agents::{self, Card, Kind};
 use tisty_core::event::DeviceId;
 use tisty_core::model::{DocId, Kept};
 use tisty_core::{Event, State};
-use tisty_plugin::bridge::{PRIVATE, holds};
+use tisty_plugin::bridge::PRIVATE;
 use tisty_plugin::calls::activity::DeedKind;
 use tisty_plugin::calls::{Fault, Refused};
-use tisty_plugin::record::Installed;
 
 use super::answer::{Looked, Whole};
 use super::facts::{Fact, Facts, Hand, outside, told_from};
@@ -20,9 +19,8 @@ use super::window::Window;
 use super::{DOCS, HISTORY, READ};
 use crate::answers::papers::still_coming;
 use crate::held;
-use crate::plugin_bridge::lacks;
+use crate::plugins::Pass;
 use crate::plugins::asking::versions as past;
-use crate::plugins::door::reach::{doc_judged, doc_reached_by, doc_within};
 use crate::plugins::kept::found::doc_named;
 use crate::plugins::kept::why::told;
 
@@ -61,14 +59,14 @@ impl Doc<'_> {
 
 impl Looked<'_> {
     pub(super) fn of_a_doc(&self, id: &str, window: &Window) -> Result<Facts<'_>, Fault> {
-        if !holds(self.record, DOCS) && !holds(self.record, PRIVATE) {
-            return Err(lacks::of(self.record, DOCS).into());
+        if !self.pass.holds(DOCS) && !self.pass.holds(PRIVATE) {
+            return Err(self.pass.lacks(DOCS).into());
         }
         let Whole { log, state, paths } = self.whole()?;
         let kept = doc_named(state, id)
             .filter(|kept| self.reaches_doc(state, kept))
             .ok_or(Refused::Missing)?;
-        let since = doc_since(log, self.record, kept);
+        let since = doc_since(log, self.pass, kept);
         let coming = || still_coming(self.session, &kept.file);
         // One not here yet, or that another program holds, still has what the log tells of it.
         let says = match tisty_session::reading::doc(&paths.docs(), &kept.file, coming) {
@@ -86,9 +84,8 @@ impl Looked<'_> {
         let past = match self.reads_history(kept)? {
             true => {
                 let now = held(self.session);
-                let reaches =
-                    |kept: &Kept, one: &str| doc_reached_by(&now.state, self.record, kept, one);
-                past::Doc::of(&now, (&self.record.id, &reaches), kept, HISTORY).ok()
+                let reaches = |kept: &Kept, one: &str| self.pass.reaches_doc(&now.state, kept, one);
+                past::Doc::of(&now, (self.pass.id(), &reaches), kept, HISTORY).ok()
             }
             false => None,
         };
@@ -118,7 +115,7 @@ impl Looked<'_> {
     pub(super) fn reaches_doc(&self, state: &State, kept: &Kept) -> bool {
         [DOCS, READ]
             .iter()
-            .all(|one| doc_within(state, self.record, kept, one))
+            .all(|one| self.pass.doc_within(state, kept, one))
     }
 
     /// What a version said, while its text is kept.
@@ -128,8 +125,8 @@ impl Looked<'_> {
     }
 
     fn reads_history(&self, kept: &Kept) -> Result<bool, Fault> {
-        let held = holds(self.record, HISTORY);
-        Ok(held && doc_within(&self.whole()?.state, self.record, kept, HISTORY))
+        let held = self.pass.holds(HISTORY);
+        Ok(held && self.pass.doc_within(&self.whole()?.state, kept, HISTORY))
     }
 
     fn written(&self, doc: &Doc<'_>, window: &Window) -> Result<Facts<'_>, Fault> {
@@ -214,7 +211,7 @@ fn words_in(text: &str) -> u32 {
     u32::try_from(text[own..].split_whitespace().count()).unwrap_or(u32::MAX)
 }
 
-pub(super) fn doc_since(log: &[Event], record: &Installed, kept: &Kept) -> Option<Timestamp> {
+pub(super) fn doc_since(log: &[Event], pass: &Pass, kept: &Kept) -> Option<Timestamp> {
     let above = kept.hung_from.iter().chain(&kept.page_of);
     let ids: BTreeSet<DocId> = above.copied().chain([kept.id]).collect();
     let mut since = None;
@@ -222,7 +219,7 @@ pub(super) fn doc_since(log: &[Event], record: &Installed, kept: &Kept) -> Optio
         let Some(was) = then.docs.get(&kept.id) else {
             return;
         };
-        let within = |one| doc_judged(then, record, was, one, false);
+        let within = |one| pass.reached_then(then, was, one);
         since = match within(DOCS) && within(READ) {
             true => since.or(Some(event.timestamp)),
             false => None,

@@ -288,3 +288,16 @@ fn a_yes_given_once_the_call_ended_lets_out_only_what_the_plugin_may_let_out_by_
     with("talked-before", &[]);
     assert!(anew(&asks).is_err());
 }
+
+#[test]
+fn where_a_document_was_is_leaned_on_only_when_it_was_within_reach() {
+    let (mine, other) = (FolderId::generate(), FolderId::generate());
+    let granted = [within(DOCS, mine), all(TASKS)];
+    let pass = pass(&opened(&granted), CALL);
+    let then = State::default();
+    assert!(!pass.reached_then(&then, &doc_in(other), DOCS));
+    assert!(stands_with(&pass, &[all(TASKS)]));
+    assert!(pass.reached_then(&then, &doc_in(mine), DOCS));
+    assert!(stands_with(&pass, &[within(DOCS, mine)]));
+    assert!(!stands_with(&pass, &[all(TASKS)]));
+}
