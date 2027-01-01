@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use super::round::{agreed, covered, looked};
+use super::round::{agreed, as_it_comes, covered, looked};
 use super::{Act, Book, Drift, Foreseen, Side, Thing, Why, weigh};
 use super::{came, parted};
 use crate::linked::printed;
@@ -54,9 +54,9 @@ pub fn waiting(book: &Book, one: &Thing, seen: &Foreseen) -> Option<Waiting> {
     if Some(&here) != seen.here.as_ref() || now.as_deref().map(printed) != seen.there {
         return None;
     }
-    if let Drift::File { now } = weigh(base, &here, now.clone()) {
+    if let Drift::File { now } = weigh(base.as_ref(), &here, now.clone()) {
         // What cannot come in is shown as it is, and who asks whether it would says why not.
-        let comes = one.form.brought(one.words, &now);
+        let comes = one.form.brought(one.words, &as_it_comes(book, one, &now));
         let comes = comes.map(|(words, _)| crate::docs::settled(&words).into_bytes());
         return Some(Waiting {
             keep: Side::File,

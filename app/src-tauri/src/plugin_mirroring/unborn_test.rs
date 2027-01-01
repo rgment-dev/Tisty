@@ -144,13 +144,26 @@ fn a_new_file_that_could_be_no_document_takes_no_yes() {
     assert_eq!(shown["yes"]["may"], false);
     assert!(shown["yes"]["why"].is_string());
     assert_eq!(shore.says_yes(&shown), Err("clashNotThat"));
+}
 
+#[test]
+fn a_yes_to_a_new_file_with_a_password_brings_it_covered() {
+    let shore = Shore::asking(BOTH, WHERE);
     let key = format!("{}token = ghp_{}\n", said("One"), "a1B2".repeat(9));
     shore.leaves("ana/One.md", key);
-    let [card] = &shore.cards(EVERY)[..] else {
+    let before = shore.outside();
+    let shown = shore.shown();
+    assert!(!shown.to_string().contains("ghp_"), "{shown}");
+    assert!(shore.says_yes(&shown).is_ok());
+    assert!(shore.round().born);
+    let [body] = &shore.bodies()[..] else {
         panic!()
     };
-    assert_eq!((card.state, &card.review), (MirrorState::Cannot, &None));
+    assert!(
+        body.contains("token = ") && !body.contains("ghp_"),
+        "{body}"
+    );
+    assert_eq!(shore.outside(), before);
 }
 
 #[test]

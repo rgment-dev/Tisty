@@ -989,25 +989,23 @@ fn each_permission_taken_back_stops_its_part_alone() {
 }
 
 #[test]
-fn a_file_with_a_secret_or_for_another_folder_waits_as_it_is() {
+fn a_file_for_another_folder_waits_and_one_with_a_password_comes_with_it_covered() {
     let shore = bears(WHERE);
     shore.leaves("ana/One.md", said("Another"));
     let key = format!("{}token = ghp_{}\n", said("Two"), "a1B2".repeat(9));
     shore.leaves("ana/Two.md", key);
     let before = shore.outside();
     let told = shore.round();
-    assert!(!told.born);
-    let mut all: Vec<Why> = told.held.iter().map(|one| one.why).collect();
-    let stood = told.stood.iter().filter_map(|one| match one.act {
-        Act::Wait(why) => Some(why),
-        _ => None,
-    });
-    all.extend(stood);
+    assert!(told.born);
+    assert!(told.held.iter().any(|one| one.why == Why::Astray));
+    let [body] = &shore.bodies()[..] else {
+        panic!()
+    };
     assert!(
-        all.contains(&Why::Astray) && all.contains(&Why::Secret),
-        "{all:?}"
+        body.contains("token = ") && !body.contains("ghp_"),
+        "{body}"
     );
-    assert_eq!((shore.docs().len(), shore.outside()), (0, before));
+    assert_eq!(shore.outside(), before);
 }
 
 #[path = "unborn_test.rs"]

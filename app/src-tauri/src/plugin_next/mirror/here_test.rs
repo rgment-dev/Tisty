@@ -219,15 +219,25 @@ impl Room {
 
     /// All there is to do, with the places judged again before each file.
     pub fn rounds(&mut self, record: &Installed) -> Vec<Stood> {
-        struct Asks<'a>(&'a Ground<'a>, &'a State);
+        struct Asks<'a> {
+            ground: &'a Ground<'a>,
+            state: &'a State,
+            room: &'a Room,
+            ways: BTreeMap<PathBuf, Ways>,
+        }
         impl Desk for Asks<'_> {
-            fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
-                Err(Why::Failed)
+            fn bring(&mut self, doc: &str, _: &str, words: &str) -> Result<(), Why> {
+                let id: Ulid = doc.parse().map_err(|_| Why::Failed)?;
+                let file = self.state.docs[&id].file.clone();
+                self.room.types(&file, words);
+                Ok(())
             }
 
             fn stands(&mut self, from: &str, _: &str, at: &Path) -> Result<(), Why> {
+                // One that is left behind is of none of them.
                 let (out, back) = (true, false);
-                self.0.stands(self.1, from, at, Ways { out, back })
+                let ways = self.ways.get(at).copied().unwrap_or(Ways { out, back });
+                self.ground.stands(self.state, from, at, ways)
             }
         }
         let laid = self.laid(record);
@@ -236,7 +246,15 @@ impl Room {
         let mut book = self.book.clone();
         book.keep(&paths.mirrors()).unwrap();
         let stood = self.asks(record, |ground| {
-            let mut desk = Asks(ground, &state);
+            let mut desk = Asks {
+                ground,
+                state: &state,
+                room: self,
+                ways: things
+                    .iter()
+                    .map(|one| (one.at.clone(), one.ways))
+                    .collect(),
+            };
             round(&paths.mirrors(), &mut book, &things, &mut desk)
         });
         self.book = book;

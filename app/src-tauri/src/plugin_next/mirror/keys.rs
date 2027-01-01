@@ -7,8 +7,8 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use tauri::Manager;
-use tisty_core::api::sharing::veiled::{self, Hides, VeilKey};
-use tisty_core::api::syncing::mirror::{Act, Foreseen, Keys, Leaving, Why, unsigned};
+use tisty_core::api::sharing::veiled::{self, Hides, Seal, VeilKey};
+use tisty_core::api::syncing::mirror::{Act, Arriving, Foreseen, Keys, Leaving, Why, unsigned};
 use tisty_core::event::Whose;
 use tisty_plugin::calls::Refused;
 
@@ -96,6 +96,21 @@ impl Keys for KeysOut {
                 unsaid.insert(one.what.about.clone(), one);
                 Err(Why::Keys)
             }
+        }
+    }
+
+    fn let_in(&self, what: &Arriving<'_>) -> Result<Seal, Why> {
+        let key = VeilKey::here(&self.private).map_err(|_| Why::Failed)?;
+        let about = what.about();
+        let prints = |text: &str| veiled::prints(text, what.hides, &key, &about);
+        // Whoever reads the document has read those there already.
+        let keys = prints(&String::from_utf8_lossy(what.words));
+        let had = prints(what.had);
+        match keys.is_disjoint(&had) {
+            true => Ok(key.seal(about)),
+            false if keys.is_subset(&had) => Ok(Seal::open()),
+            // Covering them all would take from the document the ones the person has in it.
+            false => Err(Why::Secret),
         }
     }
 }

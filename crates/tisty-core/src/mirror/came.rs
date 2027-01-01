@@ -13,7 +13,8 @@ use ulid::Ulid;
 use super::book::one_name;
 use super::born;
 use super::form::{blank, fenced};
-use super::round::{Does, Meant, Round, looked, reached};
+use super::keys::about;
+use super::round::{Does, Meant, Round, looked, only_in, reached};
 use super::shaped::on_disk;
 use super::union::{Due, Held, Here, Laid, Set, Target, Union, signed, words};
 use super::{Act, Book, Case, Desk, Drift, Finish, Foreseen, Form, Grant, Row, Thing, Ways, Why};
@@ -189,11 +190,11 @@ fn said(words: &str) -> String {
 }
 
 /// What is known of its file the last time. What was agreed under another form is read again.
-fn base(book: &Book, one: &Thing) -> Option<Row> {
+fn base(book: &Book, one: &Thing, now: Option<&[u8]>) -> Option<Row> {
     let row = book.row(&one.at);
     let row = row.filter(|row| row.came && row.doc == one.doc)?.clone();
     Some(match row.shaped == one.shaped.is_some() {
-        true => row,
+        true => one.uncovered(row, now),
         false => Row {
             file: String::new(),
             ..row
@@ -240,17 +241,20 @@ pub(super) fn meant(book: &Book, one: &Thing, comes: Comes<'_>) -> Meant {
         };
     }
     let here = said(one.words);
+    let base = base(book, one, now.as_deref()).filter(|_| !comes.new);
+    let hidden = one.hidden(base.as_ref(), now.as_deref());
     let drift = match (comes.new, now.clone()) {
         (true, None) => return Meant::only(Act::Rest),
         (true, Some(now)) => Drift::File { now },
-        (false, now) => weigh(base(book, one).as_ref(), &here, now),
+        (false, now) => weigh(base.as_ref(), &here, now),
     };
     let judged = judged(book, one, &drift, &here, there.as_deref());
     let (act, does) = match (drift, now) {
         (Drift::Same | Drift::Doc | Drift::Gone, _) | (_, None) => (judged, Does::Nothing),
         (_, Some(now)) => {
             let yes = says_yes(book, one, &here, there.as_deref());
-            reads(one, comes, judged, brings(one, comes, &now, yes))
+            let does = reads(one, comes, judged, brings(one, comes, &now, yes));
+            only_in(does, now, hidden)
         }
     };
     Meant {
@@ -272,7 +276,7 @@ fn formed(book: &Book, one: &Thing, comes: Comes<'_>, shaped: Shaped<'_>) -> Mea
         Err(why) => return Meant::waits(why),
     };
     let Some((there, text)) = now else {
-        let act = match (comes.new, base(book, one)) {
+        let act = match (comes.new, base(book, one, None)) {
             (true, _) => Act::Rest,
             (false, None) => Act::Wait(Why::OnlyBack),
             (false, Some(_)) => Act::Wait(Why::Gone),
@@ -292,7 +296,7 @@ fn formed(book: &Book, one: &Thing, comes: Comes<'_>, shaped: Shaped<'_>) -> Mea
     let here = said(one.words);
     // A long one says something, whatever it is.
     let now = text.unwrap_or_else(|| b"-".to_vec());
-    let base = base(book, one);
+    let base = base(book, one, None);
     let drift = match base.map(|base| (base.said == here, base.file == there)) {
         _ if comes.new => Drift::File { now },
         None => Drift::Stranger { now },
@@ -307,7 +311,7 @@ fn formed(book: &Book, one: &Thing, comes: Comes<'_>, shaped: Shaped<'_>) -> Mea
         _ => {
             let yes = says_yes(book, one, &here, Some(&there));
             let given = given(one, shaped, &there, yes);
-            let given = given.map(|words| (words, Finish::default()));
+            let given = given.map(|words| (words, Finish::default(), 0));
             reads(one, comes, judged, given)
         }
     };
@@ -366,20 +370,23 @@ fn reads(
     one: &Thing,
     comes: Comes<'_>,
     judged: Act,
-    brings: Result<(String, Finish), Why>,
+    brings: Result<(String, Finish, usize), Why>,
 ) -> (Act, Does) {
     let (now, file) = (Vec::new(), Vec::new());
     match brings {
         // Noted each time, or the next change of the file would find nothing to weigh it against.
-        Ok((words, finish)) if !comes.new && (judged == Act::Note || same(&words, one.words)) => {
-            (Act::Note, Does::Note { file, finish })
+        Ok((words, finish, hid))
+            if !comes.new && (judged == Act::Note || same(&words, one.words)) =>
+        {
+            (Act::Note, Does::Note { file, finish, hid })
         }
-        Ok((words, finish)) if judged == Act::Bring => {
+        Ok((words, finish, hid)) if judged == Act::Bring => {
             let does = Does::Bring {
                 words,
                 now,
                 file,
                 finish,
+                hid,
             };
             (judged, does)
         }
@@ -394,21 +401,39 @@ fn reads(
     }
 }
 
-/// What its document is to say. One left with no words empties it only with the person's `yes`.
-fn brings(one: &Thing, comes: Comes<'_>, now: &[u8], yes: bool) -> Result<(String, Finish), Why> {
+/// What its document is to say, and how many passwords it has under a mark. One left with no words empties it only with
+/// the person's `yes`.
+fn brings(
+    one: &Thing,
+    comes: Comes<'_>,
+    now: &[u8],
+    yes: bool,
+) -> Result<(String, Finish, usize), Why> {
     if let Some(goes_back) = comes.goes_back {
-        return born::brings(one, comes.seal, goes_back, now);
+        return born::brings(one, goes_back, now);
     }
-    let words = match words_of(&one.at, now, comes.seal) {
+    let read = |seal: &Seal| match words_of(&one.at, now, seal) {
         Err(Why::Emptied) if yes => Ok(settled("")),
         told => told,
     };
-    words.map(|words| (words, Finish::default()))
+    let words = read(comes.seal)?;
+    let many = one.keys_in(now, one.hides())?;
+    let (words, hid) = match (many, one.keys.is_some()) {
+        (0, _) | (_, false) => (words, many),
+        _ => match one.lets_in(now, one.hides()) {
+            Ok(seal) if seal.hides() => (words, many),
+            Ok(seal) => (read(&seal)?, 0),
+            // Its document came so from another computer, and there is nothing to bring.
+            Err(Why::Keys) if !comes.new && same(&words, one.words) => (words, many),
+            Err(why) => return Err(why),
+        },
+    };
+    Ok((words, Finish::default(), hid))
 }
 
 /// Both sides, for the person to choose, with the secrets of the file covered as they would come in.
 pub(super) fn sides(one: &Thing, comes: Comes<'_>, there: &[u8]) -> Option<Sides> {
-    let (brings, _) = brings(one, comes, there, true).ok()?;
+    let (brings, ..) = brings(one, comes, there, true).ok()?;
     Some(Sides {
         here: settled(one.words).into_bytes(),
         there: brings.clone().into_bytes(),
@@ -425,7 +450,7 @@ pub(super) fn waiting(
     seen: &Foreseen,
 ) -> Option<Waiting> {
     let same = Some(said(one.words)) == seen.here && Some(printed(now)) == seen.there;
-    let (will, _) = brings(one, comes, now, true).ok().filter(|_| same)?;
+    let (will, ..) = brings(one, comes, now, true).ok().filter(|_| same)?;
     // What a new one says before its file has a word is nobody's yet.
     let was = if comes.new { "" } else { one.words };
     Some(Waiting {
@@ -446,19 +471,22 @@ pub(super) fn stood<D: Desk>(
     let meant = meant(book, one, comes);
     let there = meant.there.unwrap_or_default();
     match meant.does {
-        Does::Note { .. } => followed(book, one, row(one, one.words, there)),
-        Does::Bring { words, finish, .. } => {
+        Does::Note { hid, .. } => followed(book, one, row(one, one.words, there, hid)),
+        Does::Bring {
+            words, finish, hid, ..
+        } => {
             let brought = round
                 .stands(one, &one.at)
                 .and_then(|()| round.bring(one, &words));
             if comes.goes_back.is_some() {
-                let kept = brought.and_then(|()| round.keeps(book, one, &words, there, finish));
+                let kept =
+                    brought.and_then(|()| round.keeps(book, one, &words, there, (finish, hid)));
                 return kept.map_or_else(Act::Wait, |()| meant.act);
             }
             if let Err(why) = brought {
                 return Act::Wait(why);
             }
-            followed(book, one, row(one, &words, there));
+            followed(book, one, row(one, &words, there, hid));
         }
         Does::Nothing => {}
         Does::Write { .. } => return Act::Wait(Why::Failed),
@@ -484,7 +512,7 @@ pub(super) fn is_gone(at: &Path) -> bool {
     std::fs::symlink_metadata(at).is_err_and(|why| why.kind() == std::io::ErrorKind::NotFound)
 }
 
-fn row(one: &Thing, words: &str, file: String) -> Row {
+fn row(one: &Thing, words: &str, file: String, hid: usize) -> Row {
     Row {
         at: one.at.clone(),
         doc: one.doc.to_owned(),
@@ -495,6 +523,7 @@ fn row(one: &Thing, words: &str, file: String) -> Row {
         words: String::new(),
         finish: Finish::default(),
         came: true,
+        hid,
         shaped: one.shaped.is_some(),
         part: None,
     }
@@ -702,7 +731,7 @@ impl Bringing<'_> {
             return None;
         }
         let inside = at.strip_prefix(root).ok()?.to_string_lossy();
-        let seal = (self.here.outside).seal(format!("{}\0{}", self.from, one_name(&at)));
+        let seal = (self.here.outside).seal(about(&self.from, &at));
         let Some(seal) = seal else {
             return Some(Err(Held {
                 at: Some(at.clone()),

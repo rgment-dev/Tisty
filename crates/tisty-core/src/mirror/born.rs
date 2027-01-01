@@ -10,7 +10,7 @@ use super::book::one_name;
 use super::came::{Coming, held, is_gone};
 use super::filed;
 use super::form::{blank, fenced};
-use super::round::{covered, said};
+use super::round::{covered, let_in, said};
 use super::union::{Due, Held, Here, ID, Laid, Set, Target, Union, Unset, routed, signed, words};
 use super::{Astray, Book, Endings, Finish, Form, Lands, Of, Part, Row, Taken, Thing, Ways, Why};
 use super::{born_of, settling};
@@ -19,7 +19,6 @@ use crate::event::DeviceId;
 use crate::linked::{escapes, on_disk, printed};
 use crate::model::{DocId, FolderId, Kept};
 use crate::selecting::{Pattern, Selection, Sight};
-use crate::veiled::{Hides, Seal, veiled};
 
 /// Until there is a document nothing can go out.
 const BACK: Ways = Ways {
@@ -490,27 +489,22 @@ fn read(form: &Form, opens: &str, now: &[u8]) -> Result<(String, Finish), Why> {
     }
 }
 
-/// What its document is to say, while the file is still the one that was told to go back as it is. A secret does not come
-/// in under a mark: the mark would take its place in the file.
+/// What its document is to say, while the file is still the one that was told to go back as it is, and how many of its
+/// passwords it has under a mark: with some, the file is not written.
 pub(super) fn brings(
     one: &Thing,
-    seal: &Seal,
     goes_back: &str,
     now: &[u8],
-) -> Result<(String, Finish), Why> {
+) -> Result<(String, Finish, usize), Why> {
     if printed(now) != goes_back {
         return Err(Why::Moving);
     }
     if covered(now) {
         return Err(Why::Covered);
     }
-    let name = one.at.file_name().unwrap_or_default().to_string_lossy();
-    let text = std::str::from_utf8(now).map_err(|_| Why::Unfit)?;
-    let hides = veiled(text, Hides::of(&name), seal).text != text;
-    if hides || crate::agent::secret_in(now).is_some() {
-        return Err(Why::Secret);
-    }
-    read(one.form, one.words, now)
+    let (says, hid) = let_in(one, now, one.hides())?.unwrap_or_else(|| (now.to_vec(), 0));
+    let (words, finish) = read(one.form, one.words, &says)?;
+    Ok((words, finish, hid))
 }
 
 #[cfg(test)]

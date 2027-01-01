@@ -5,10 +5,13 @@ use tempfile::TempDir;
 
 use super::*;
 use crate::event::{DocAdd, Filed, FolderAdd, Op, OwnKept, Said, Way, Whence, Whose};
+use crate::mirror::keys::tests::Brings;
 use crate::mirror::{
-    Act, Desk, FILED, Grant, Outside, Owned, Place, Side, Texts, due as all_due, foresee, round,
+    Act, Desk, FILED, Grant, KeysSaid, Outside, Owned, Place, Side, Texts, due as all_due, foresee,
+    round,
 };
 use crate::model::Kept;
+use crate::veiled::Seal;
 use crate::{Paths, State, Store, docs};
 use jiff::Timestamp;
 
@@ -54,6 +57,7 @@ struct World {
     bears: bool,
     /// One that whoever set the union may not take.
     locked: Option<DocId>,
+    keys: KeysSaid,
 }
 
 impl World {
@@ -97,6 +101,7 @@ impl World {
             folder,
             bears: true,
             locked: None,
+            keys: KeysSaid::default(),
         };
         let d = DeviceId(by.into());
         world.append(Op::DeviceJoin {
@@ -276,7 +281,7 @@ impl World {
                 })
             },
             outside: &Disk(self.bears),
-            keys: Default::default(),
+            keys: self.keys.clone(),
         };
         all_due(&here, &self.book)
     }
@@ -356,7 +361,7 @@ impl Outside for Disk {
     }
 
     fn keeps(&self, _: &Whose, _: &Kept) -> bool {
-        false
+        true
     }
 
     fn bears(&self) -> bool {
@@ -815,6 +820,56 @@ fn once_born_each_side_carries_its_change_and_a_clash_waits() {
     assert_eq!(world.turn(), [Act::Wait(Why::Both)]);
     assert_eq!(world.only().1, words.replace("Words", "Mine"));
     assert_eq!(world.files(), [said("ana/Plan.md", &theirs)]);
+}
+
+#[test]
+fn a_file_with_a_password_is_born_covered_and_stays_as_it_is_though_its_document_goes_by_another_name()
+ {
+    let mut world = World::new(union);
+    let key = format!("ghp_{}", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8");
+    let words = format!("# One\n\ntoken = {key}\n");
+    world.keys = KeysSaid(Some(std::rc::Rc::new(Brings(Ok(false)))));
+    world.file("ana/Plan.md", &words);
+    let files = [said("ana/Plan.md", &words)];
+    assert_eq!(world.turn(), [Act::Bring]);
+    let (id, came) = world.only();
+    assert!(came.contains("token = ") && !came.contains(&key), "{came}");
+    assert_eq!(world.turn(), [Act::Rest]);
+    world.says(id, &plan());
+    assert_eq!(world.turn(), [Act::Wait(Why::OnlyBack)]);
+    world.says(id, &plan().replace("name: Plan", "name: Other"));
+    assert_eq!(world.turn(), [Act::Wait(Why::OnlyBack)]);
+    assert_eq!(world.files(), files);
+    world.file("ana/Plan.md", "# One\n");
+    assert_eq!(world.turn(), [Act::Write], "its password is there no more");
+}
+
+#[test]
+fn a_folder_that_only_comes_in_asks_of_its_passwords_and_brings_them_as_the_person_said() {
+    let mut world = World::new(|_| {
+        json!({
+            "of": {}, "to": [{ "place": "out", "at": "" }],
+            "ways": { "out": false, "back": true }, "comes": true,
+        })
+    });
+    let key = format!("ghp_{}", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8");
+    let words = format!("# One\n\ntoken = {key}\n");
+    let hid = |world: &World| world.book.rows().next().unwrap().hid;
+    let says = |world: &mut World, said| {
+        world.keys = KeysSaid(Some(std::rc::Rc::new(Brings(said))));
+        world.turn()
+    };
+    world.file("One.md", &words);
+    for why in [Why::Keys, Why::Secret] {
+        assert_eq!(says(&mut world, Err(why)), [Act::Wait(why)]);
+        assert_eq!(world.docs(), []);
+    }
+    assert_eq!(says(&mut world, Ok(false)), [Act::Bring]);
+    assert!(!world.only().1.contains(&key));
+    assert_eq!((world.turn(), hid(&world)), (vec![Act::Rest], 1));
+    assert_eq!(says(&mut world, Ok(true)), [Act::Bring]);
+    assert_eq!((world.only().1, hid(&world)), (words, 0));
+    assert_eq!(world.turn(), [Act::Rest]);
 }
 
 #[test]

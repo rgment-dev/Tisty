@@ -44,6 +44,10 @@ pub struct Row {
     /// it held, and `said` that of the words that came of it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub came: bool,
+    /// How many passwords of the file its document has under a mark. While there are some the file only comes in, whatever
+    /// becomes of the marks, or what the document says would go over them.
+    #[serde(default, skip_serializing_if = "none")]
+    pub hid: usize,
     /// Its plugin turned one into the other, so `said` is the file's and only `words` tells of the document.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub shaped: bool,
@@ -52,7 +56,20 @@ pub struct Row {
     pub part: Option<Parted>,
 }
 
+fn none(many: &usize) -> bool {
+    *many == 0
+}
+
 impl Row {
+    /// Whether its file is the person's alone: never for Tisty to write, to take away nor to tell as its own.
+    pub fn only_in(&self) -> bool {
+        self.came || self.hid > 0
+    }
+
+    pub(super) fn of(&self, from: &str, doc: &str) -> bool {
+        self.from == from && self.doc == doc
+    }
+
     pub fn spot(&self) -> Spot<'_> {
         Spot::of(
             &self.at,
@@ -544,7 +561,7 @@ impl Book {
 
     /// Every file Tisty is known to have left, though what it said is forgotten.
     pub(super) fn files(&self) -> impl Iterator<Item = &Path> {
-        let rows = self.rows.values().filter(|row| !row.came);
+        let rows = self.rows.values().filter(|row| !row.only_in());
         let rows = rows.map(|row| row.at.as_path());
         rows.chain(self.were.values().map(PathBuf::as_path))
     }
@@ -571,7 +588,7 @@ impl Book {
     fn holds(&self, at: &Path, was: &str, now: &str, counts: fn(&Left) -> bool) -> bool {
         let file = path_key(at);
         // One that only came in is the person's, to change as they like.
-        let its = |row: &&Row| !row.came && path_key(&row.at) == file;
+        let its = |row: &&Row| !row.only_in() && path_key(&row.at) == file;
         let mut all = self.rows.values().filter(its);
         self.halfway(at)
             || all.any(|row| {
@@ -770,6 +787,14 @@ impl Book {
                 self.rows.insert(key, row);
             }
             None if row.came => {}
+            None if row.hid > 0 => {
+                let row = Row {
+                    said: String::new(),
+                    file: String::new(),
+                    ..row
+                };
+                self.rows.insert(key, row);
+            }
             None => {
                 self.were_of.insert(key.clone(), row.doc);
                 self.were.insert(key, row.at);
@@ -806,6 +831,7 @@ impl Book {
             words: String::new(),
             finish,
             came: false,
+            hid: 0,
             shaped: false,
             part: None,
         };

@@ -95,7 +95,7 @@ pub fn foreseen(
                     .iter()
                     .any(|one| one.mirror == name && one.id == *doc && one.place == *place);
                 let wrote =
-                    (book.rows()).any(|row| !row.came && row.from == from && row.doc == said);
+                    (book.rows()).any(|row| !row.only_in() && row.from == from && row.doc == said);
                 // No document has an empty name, so only a pause of the whole place answers to one.
                 if book.paused(&name, "", place) {
                     if wrote {

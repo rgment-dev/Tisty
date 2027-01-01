@@ -16,6 +16,7 @@ fn row(at: &Path, doc: &str) -> Row {
         words: String::new(),
         finish: Finish::default(),
         came: false,
+        hid: 0,
         shaped: false,
         part: None,
     }

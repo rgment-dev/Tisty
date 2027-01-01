@@ -629,7 +629,7 @@ impl Laid {
         }
         book.rows()
             // What came is not Tisty's to leave: its file is the person's, whatever became of the document.
-            .filter(|row| !row.came)
+            .filter(|row| !row.only_in())
             .filter(|row| {
                 self.looked.get(&row.from).is_some_and(|root| {
                     !known.contains(&(row.from.clone(), row.doc.clone())) || !within(root, &row.at)

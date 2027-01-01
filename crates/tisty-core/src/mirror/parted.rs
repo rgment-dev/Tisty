@@ -360,6 +360,7 @@ fn kept(one: &Thing, look: &Look<'_>, left: Left) -> Row {
         words: String::new(),
         finish: Finish::default(),
         came: false,
+        hid: 0,
         shaped: false,
         part: Some(Parted {
             piece: look.piece.clone(),

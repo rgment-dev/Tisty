@@ -201,6 +201,34 @@ fn a_password_that_only_the_plugin_put_in_the_file_stays_out() {
 }
 
 #[test]
+fn a_file_of_variables_a_plugin_makes_follows_its_document() {
+    let mut room = room(OUT);
+    room.name = "app.env";
+    for doc in ["# PORT=3000\n", "# PORT=4000\n"] {
+        room.doc = doc.into();
+        assert_eq!(room.round(), Act::Write);
+    }
+}
+
+#[test]
+fn a_file_a_plugin_makes_is_not_written_over_while_it_holds_a_password_or_is_too_long_to_look_at() {
+    let long = format!("[{}]", "a".repeat(crate::docs::READ_AT_MOST as usize));
+    for (file, why) in [
+        ("[ghp_FAKEsecretTOKEN1234567890abcdefgh]", Why::Secret),
+        (long.as_str(), Why::TooBig),
+    ] {
+        let mut room = room(BOTH);
+        assert_eq!(room.round(), Act::Write);
+        room.file(file);
+        room.doc = "# mine\n".into();
+        assert_eq!(room.round(), Act::Wait(Why::Both));
+        room.answers(Side::Doc);
+        assert_eq!(room.round(), Act::Wait(why));
+        assert!(room.says() == file);
+    }
+}
+
+#[test]
 fn each_side_becomes_what_the_plugin_made_of_the_other() {
     let mut room = room(BOTH);
     assert_eq!(room.round(), Act::Write);

@@ -137,12 +137,20 @@ pub(super) fn meant(book: &Book, one: &Thing, emptied: usize) -> Meant {
     if away(book, one, emptied, &here) {
         return told(Act::Wait(Why::NoPlace), true);
     }
+    // Written over, it would lose a password that its document does not say.
+    let left = (book.row(&one.at)).filter(|row| there.as_ref() == Some(&row.file));
+    let stays = match &text {
+        Some(text) => one
+            .keys_in(text, one.hides_since(left))
+            .map_or_else(Some, |many| (many > 0).then_some(Why::Secret)),
+        None => there.as_ref().map(|_| Why::TooBig),
+    };
     // A long one says something, whatever it is.
     let text = text.unwrap_or_else(|| b"-".to_vec());
     let base = book
         .row(&one.at)
         .filter(|row| !row.came)
-        .filter(|row| row.doc == one.doc || there.as_ref() == Some(&row.file))
+        .filter(|row| row.doc == one.doc || (!row.only_in() && there.as_ref() == Some(&row.file)))
         .map(|row| anew(row, one, &here));
     let drift = drift(base.as_ref(), &here, there.as_deref(), text);
     let case = Case {
@@ -165,6 +173,7 @@ pub(super) fn meant(book: &Book, one: &Thing, emptied: usize) -> Meant {
         {
             Act::Wait(Why::Unshaped)
         }
+        Act::Write if let Some(why) = stays => Act::Wait(why),
         // Before its plugin is asked for a file that may not be written.
         Act::Write => (one.lets_out(one.words.as_bytes())).map_or_else(Act::Wait, |()| Act::Write),
         act => one.told(act),
