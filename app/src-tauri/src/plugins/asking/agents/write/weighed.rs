@@ -9,14 +9,13 @@ use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::docs::{DocsAppend, DocsCreate};
 use tisty_plugin::calls::filing::{DocsMove, DocsSetFields};
 use tisty_plugin::calls::{Call, Change, Fault, read};
-use tisty_plugin::record::Installed;
 
 use super::worded::{self, Asked, Beyond, named};
 use super::{Wish, waiting};
 use crate::answers::agents_sync::bodies;
 use crate::plugin_bridge::Refused;
-use crate::plugin_bridge::doc_within;
 use crate::plugin_docs::body;
+use crate::plugins::Pass;
 use crate::plugins::kept::found::doc_named;
 use crate::plugins::kept::why::unread;
 use crate::{Session, held};
@@ -51,7 +50,7 @@ pub const fn opens(method: Method) -> &'static str {
 /// What the yes to that ticket leaves in one document, when it shows that very call. A call whose end tells by itself
 /// that it was done leaves nothing to name.
 pub fn agreed_in(
-    record: &Installed,
+    plugin: &str,
     ticket: &str,
     method: Method,
     args: &Value,
@@ -63,7 +62,7 @@ pub fn agreed_in(
     });
     let all = waiting();
     let (_, change) = all
-        .get(&record.id)
+        .get(plugin)
         .filter(|(one, change)| one == ticket && change.wish == call)?;
     let leaves = match (&change.beyond, change.docs.as_slice()) {
         (Some(Beyond::Founds { text, .. }), _) => Some(text),
@@ -93,7 +92,7 @@ pub fn landed(
 /// Only what it names has to be in reach. What else it would take along, or whether it can be done, is for the person.
 pub fn weighed(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     method: Method,
     args: &Value,
 ) -> Result<Weighed, Fault> {
@@ -105,7 +104,7 @@ pub fn weighed(
     let state = &now.state;
     let one = |id: &str| {
         doc_named(state, id)
-            .filter(|kept| doc_within(state, record, kept, opens(method)))
+            .filter(|kept| pass.doc_within(state, kept, opens(method)))
             .ok_or(Refused::Missing)
     };
     let (all, folder): (Vec<&Kept>, Option<FolderId>) = match method {

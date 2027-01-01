@@ -12,6 +12,8 @@ use crate::answers::agents_sync::tests::{
     nobody_shows_the_folder, put, room, shows_the_folder, snapshot,
 };
 use crate::plugins::calls::agents::tests::{Lent, grant, hide_from_plugins, holding, lend};
+use crate::plugins::door::pass::let_in;
+use crate::plugins::door::pass::testing::passing;
 use crate::plugins::running::went::plugins_run_here;
 use tisty_core::Op;
 use tisty_core::agents::{Event, GLOBAL, Tools, Trigger, hook_doc};
@@ -20,6 +22,7 @@ use tisty_core::config::COMMUNITY_PLUGINS;
 use tisty_plugin::health::{Fault, HEALTH, Marks};
 use tisty_plugin::keeping::{CHOSEN, Chosen, FOLDER};
 use tisty_plugin::manifest::{Reach, Root};
+use tisty_plugin::record::Installed;
 use tisty_plugin::trust::Provenance;
 
 #[path = "write/header_test.rs"]
@@ -71,7 +74,7 @@ impl Lab {
     fn asks_as(&self, record: &Installed, method: Method, args: Value) -> Result<Value, Refused> {
         answered(
             &self.lent.session,
-            record,
+            &passing(record),
             &self.lent.homes,
             HERE,
             method,
@@ -86,7 +89,13 @@ impl Lab {
 
     fn yes_as(&self, record: &Installed, asked: &Value) -> Result<Written, Refused> {
         let ticket = asked["ticket"].as_str().unwrap();
-        write(&self.lent.session, record, &self.lent.homes, HERE, ticket)
+        write(
+            &self.lent.session,
+            (&record.id, &|one| let_in(record.clone(), one)),
+            &self.lent.homes,
+            HERE,
+            ticket,
+        )
     }
 
     fn at(&self, name: &str) -> PathBuf {

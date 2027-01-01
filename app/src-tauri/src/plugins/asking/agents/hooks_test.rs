@@ -15,9 +15,12 @@ use crate::answers::hooks_original::tests::{SCRIPT, Set, body, rewritten, set, w
 use crate::plugins::calls::agents::tests::{
     Lent, grant, hide_from_plugins, holding, lend, opens_the_door, ordered,
 };
+use crate::plugins::door::pass::let_in;
+use crate::plugins::door::pass::testing::passing;
 use crate::wiring::found_hooks::Unfit;
 use crate::wiring::hooks::Shadow;
 use crate::wiring::places::Os;
+use tisty_plugin::record::Installed;
 
 pub(crate) const GUARD: &str = "guard.sh";
 pub(crate) const CLAUDE: &str = "claude-code";
@@ -72,7 +75,7 @@ impl Lab {
     }
 
     fn asks_as(&self, by: &Installed, method: Method, args: Value) -> Result<Value, Refused> {
-        let said = answered(&self.lent.session, by, &self.place, method, &args);
+        let said = answered(&self.lent.session, &passing(by), &self.place, method, &args);
         said.map_err(|fault| fault.why)
     }
 
@@ -82,7 +85,13 @@ impl Lab {
 
     pub(crate) fn yes(&self, asked: &Value) -> Result<Written, Refused> {
         let ticket = asked["ticket"].as_str().unwrap();
-        write(&self.lent.session, &self.record, &self.place, ticket, true)
+        write(
+            &self.lent.session,
+            (&self.record.id, &|one| let_in(self.record.clone(), one)),
+            &self.place,
+            ticket,
+            true,
+        )
     }
 
     pub(crate) fn registered(&self) {
@@ -217,7 +226,7 @@ fn an_agent_that_is_not_here_is_told_with_the_command_tisty_looked_for() {
     let args = json!({ "id": lab.file, "on": true });
     let refused = answered(
         &lab.lent.session,
-        &lab.record,
+        &passing(&lab.record),
         &lab.place,
         Method::AgentsSetHook,
         &args,
@@ -279,13 +288,25 @@ fn a_ticket_is_of_the_plugin_that_asked_and_dies_with_its_permission() {
     let ticket = asked["ticket"].as_str().unwrap();
     let other = plugin("hooks-tickets-other");
     assert_eq!(
-        write(&lab.lent.session, &other, &lab.place, ticket, true),
+        write(
+            &lab.lent.session,
+            (&other.id, &|one| let_in(other.clone(), one)),
+            &lab.place,
+            ticket,
+            true
+        ),
         Err(Refused::Missing)
     );
     let mut without = plugin("hooks-tickets");
     without.granted.retain(|one| one.id != "agents.hooks");
     assert_eq!(
-        write(&lab.lent.session, &without, &lab.place, ticket, true),
+        write(
+            &lab.lent.session,
+            (&without.id, &|one| let_in(without.clone(), one)),
+            &lab.place,
+            ticket,
+            true
+        ),
         Err(lacking("agents.hooks", tisty_plugin::calls::Ask::Settings))
     );
     assert_eq!(lab.yes(&asked), Err(Refused::Missing));
@@ -366,7 +387,14 @@ fn taking_it_out_leaves_the_agent_without_its_own_entry_when_the_person_says_so(
 
     let asked = lab.turns(false).unwrap();
     let ticket = asked["ticket"].as_str().unwrap();
-    write(&lab.lent.session, &lab.record, &lab.place, ticket, false).unwrap();
+    write(
+        &lab.lent.session,
+        (&lab.record.id, &|one| let_in(lab.record.clone(), one)),
+        &lab.place,
+        ticket,
+        false,
+    )
+    .unwrap();
 
     assert!(!lab.agents_file().contains(".claude/hooks/guard.sh"));
     assert!(!lab.agents_file().contains("run-hook"));
@@ -695,7 +723,13 @@ fn a_script_with_a_line_end_no_dialog_shows_is_never_registered() {
         let lab = lab_of("hooks-unseen", set);
         let args = json!({ "id": lab.file, "on": true });
         let method = Method::AgentsSetHook;
-        let said = answered(&lab.lent.session, &lab.record, &lab.place, method, &args);
+        let said = answered(
+            &lab.lent.session,
+            &passing(&lab.record),
+            &lab.place,
+            method,
+            &args,
+        );
         let fault = said.unwrap_err();
         assert_eq!(fault.why, Refused::Unfit, "{hidden:?}");
         assert_eq!(fault.reason.unwrap().code, "agentHookUnseen", "{hidden:?}");
@@ -794,7 +828,7 @@ fn a_distribution_is_closed_to_the_yes_once_its_permission_is_gone() {
     };
     for on in [true, false] {
         let session = held(&lab.lent.session);
-        let refused = worked_out(&session, &lab.record, &lab.place, wish(on));
+        let refused = worked_out(&session, &passing(&lab.record), &lab.place, wish(on));
         assert_eq!(
             refused.err(),
             Some(lacking("platform.wsl", tisty_plugin::calls::Ask::Never).into())
@@ -812,13 +846,24 @@ fn an_argument_no_hook_method_takes_is_named() {
         Method::AgentsCreateHook,
         Method::AgentsSetHook,
     ] {
-        let said = answered(&lab.lent.session, &lab.record, &lab.place, method, &args);
+        let said = answered(
+            &lab.lent.session,
+            &passing(&lab.record),
+            &lab.place,
+            method,
+            &args,
+        );
         assert_eq!(said, Err(Fault::invalid("more")), "{method:?}");
     }
     for method in [Method::AgentsRunHook, Method::AgentsSetHookEntry] {
         let session = &lab.lent.session;
-        let said =
-            crate::plugins::calls::agents::answer(session, &lab.record, method, &args, &|| false);
+        let said = crate::plugins::calls::agents::answer(
+            session,
+            &passing(&lab.record),
+            method,
+            &args,
+            &|| false,
+        );
         assert_eq!(said, Err(Fault::invalid("more")), "{method:?}");
     }
 }
@@ -828,7 +873,13 @@ fn what_does_not_go_with_the_source_of_a_hook_is_named() {
     let lab = loose_lab("hooks-mixed");
     let creating = |args: &Value| {
         let method = Method::AgentsCreateHook;
-        answered(&lab.lent.session, &lab.record, &lab.place, method, args)
+        answered(
+            &lab.lent.session,
+            &passing(&lab.record),
+            &lab.place,
+            method,
+            args,
+        )
     };
     let found = json!({ "kind": "found", "key": "x" });
     for (field, value) in [

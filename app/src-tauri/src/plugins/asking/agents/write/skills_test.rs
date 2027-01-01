@@ -1,6 +1,7 @@
 use super::*;
 use crate::answers::agents_sync::round_here;
 use crate::plugins::asking::agents::resolve::tests::link_folder;
+use crate::plugins::door::pass::testing::passing;
 use tisty_core::event::DocAdd;
 
 const ABOUT: &str = "Reads PDF files.";
@@ -263,7 +264,7 @@ fn a_name_already_taken_is_said_with_it_when_a_skill_is_made_or_moved() {
     ] {
         let said = answered(
             &lab.lent.session,
-            &lab.record,
+            &passing(&lab.record),
             &lab.lent.homes,
             HERE,
             method,

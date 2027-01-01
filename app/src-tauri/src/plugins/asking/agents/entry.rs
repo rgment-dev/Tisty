@@ -7,13 +7,14 @@ use tisty_core::api::syncing::linked as files;
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::agents::{AgentsSetHookEntry, HookEntryDo};
 use tisty_plugin::calls::{Fault, json as said, read};
-use tisty_plugin::record::Installed;
 
 use super::hooks::{called, reached, refused, seen};
 use super::tickets::Tickets;
 use super::write::{Written, kept_up};
 use crate::answers::hooks_original::{self, Original};
-use crate::plugin_bridge::{Refused, admitted};
+use crate::plugin_bridge::Refused;
+use crate::plugins::Pass;
+use crate::plugins::asking::LetIn;
 use crate::plugins::kept::agent_places::hook_named;
 use crate::wiring;
 use crate::wiring::places::Place;
@@ -68,14 +69,14 @@ struct Question {
 
 static WAITING: Tickets<Change> = Tickets::new();
 
-pub fn call(session: &Mutex<Session>, record: &Installed, args: &Value) -> Result<Value, Fault> {
+pub fn call(session: &Mutex<Session>, pass: &Pass, args: &Value) -> Result<Value, Fault> {
     let place = wiring::hooks_place(None).map_err(|_| Refused::Failed)?;
-    answered(session, record, &place, args)
+    answered(session, pass, &place, args)
 }
 
 fn answered(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     place: &Place,
     args: &Value,
 ) -> Result<Value, Fault> {
@@ -92,24 +93,24 @@ fn answered(
     };
     let mut session = held(session);
     session.reload().map_err(|_| Refused::Failed)?;
-    let Some(change) = worked_out(&session, record, place, wish)? else {
+    let Some(change) = worked_out(&session, pass, place, wish)? else {
         return Ok(said(&serde_json::json!({ "kind": "settled" }))?);
     };
     Ok(said(&Question {
         print: printed(&change),
         shown: change.shown.clone(),
-        ticket: WAITING.put(&record.id, change),
+        ticket: WAITING.put(pass.id(), change),
     })?)
 }
 
 fn worked_out(
     session: &Session,
-    record: &Installed,
+    pass: &Pass,
     place: &Place,
     wish: Wish,
 ) -> Result<Option<Change>, Refused> {
     kept_up(session)?;
-    if !reached(session, record, &wish.file) {
+    if !reached(session, pass, &wish.file) {
         return Err(Refused::Missing);
     }
     let all = hooks_original::originals_of(session, place, &wish.file).map_err(refused)?;
@@ -157,40 +158,32 @@ fn printed(change: &Change) -> String {
 
 pub fn said_yes(
     session: &Mutex<Session>,
-    record: &Installed,
+    (plugin, let_in): (&str, LetIn<'_>),
     ticket: &str,
 ) -> Result<Written, Refused> {
     let place = wiring::hooks_place(None).map_err(|_| Refused::Failed)?;
-    write(session, record, &place, ticket)
+    write(session, (plugin, let_in), &place, ticket)
 }
 
 fn write(
     session: &Mutex<Session>,
-    record: &Installed,
+    (plugin, let_in): (&str, LetIn<'_>),
     place: &Place,
     ticket: &str,
 ) -> Result<Written, Refused> {
     let mut session = held(session);
-    let shown = WAITING.of(&record.id, ticket)?;
-    if let Err(why) = admitted(record, Method::AgentsSetHookEntry) {
-        disown(&record.id);
-        return Err(why);
-    }
+    let shown = WAITING.of(plugin, ticket)?;
+    let pass = let_in(Method::AgentsSetHookEntry).inspect_err(|_| disown(plugin))?;
     session.reload().map_err(|_| Refused::Failed)?;
-    let done = done(&session, record, place, &shown);
+    let done = done(&session, &pass, place, &shown);
     if done != Err(Refused::Failed) {
-        disown(&record.id);
+        disown(plugin);
     }
     done
 }
 
-fn done(
-    session: &Session,
-    record: &Installed,
-    place: &Place,
-    shown: &Change,
-) -> Result<Written, Refused> {
-    let now = worked_out(session, record, place, shown.wish.clone())?;
+fn done(session: &Session, pass: &Pass, place: &Place, shown: &Change) -> Result<Written, Refused> {
+    let now = worked_out(session, pass, place, shown.wish.clone())?;
     if now.as_ref() != Some(shown) {
         return Err(Refused::Changed);
     }

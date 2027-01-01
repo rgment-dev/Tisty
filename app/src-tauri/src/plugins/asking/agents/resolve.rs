@@ -8,12 +8,11 @@ use tisty_core::api::mcp::agent::secret_in;
 use tisty_core::api::syncing::agents::{self, Standing};
 use tisty_core::api::syncing::linked as files;
 use tisty_core::model::Kept;
-use tisty_plugin::bridge::{LOCKED, Method, unlocks};
+use tisty_plugin::bridge::{LOCKED, Method};
 use tisty_plugin::calls::agents::cards::{AgentCopy, AgentLine};
 use tisty_plugin::calls::agents::{AgentKeep, AgentsGetCopy, AgentsGetDiff, AgentsKeep};
 use tisty_plugin::calls::docs::Body;
 use tisty_plugin::calls::{Cause, Fault, Partly, json as said, read};
-use tisty_plugin::record::Installed;
 
 use super::tickets::Tickets;
 use super::wording::as_declared;
@@ -22,9 +21,9 @@ use crate::answers::agent_skills;
 use crate::answers::agents_readers::{TheirsForeseen, theirs_chosen, theirs_foreseen};
 use crate::answers::agents_sync::{self, Line, compared, too_long};
 use crate::answers::papers::writable;
-use crate::plugin_bridge::doc_reached;
-use crate::plugin_bridge::lacks;
-use crate::plugin_bridge::{Refused, admitted};
+use crate::plugin_bridge::Refused;
+use crate::plugins::Pass;
+use crate::plugins::asking::LetIn;
 use crate::plugins::asking::changed::{Looked, asked_for, asked_in_part, asked_whole, refused};
 use crate::plugins::kept::agent_places::place_named;
 use crate::wiring::agents::Homes;
@@ -81,7 +80,7 @@ static WAITING: Mutex<BTreeMap<String, (String, Change)>> = Mutex::new(BTreeMap:
 
 pub fn answered(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     homes: &Homes,
     here: &str,
     method: Method,
@@ -106,11 +105,11 @@ pub fn answered(
                 side: side(keep, copy.0)?,
             };
             let session = fresh()?;
-            match over_theirs(&session, record, homes, here, &asked)? {
-                Some(change) => ask_theirs(&session, record, change)?,
+            match over_theirs(&session, pass, homes, here, &asked)? {
+                Some(change) => ask_theirs(&session, pass, change)?,
                 None => {
-                    let looked = look(&session, record, homes, here, asked)?;
-                    WAITING_THEIRS.drop(&record.id);
+                    let looked = look(&session, pass, homes, here, asked)?;
+                    WAITING_THEIRS.drop(pass.id());
                     said(&looked)?
                 }
             }
@@ -119,8 +118,8 @@ pub fn answered(
             let AgentsGetDiff { id, path } = read(args)?;
             let place = (id.as_str(), path.as_str());
             let session = fresh()?;
-            let spot = spot(&session, record, homes, here, place, Tells::File)?;
-            let (lines, more) = differs(&session, record, &spot)?;
+            let spot = spot(&session, pass, homes, here, place, Tells::File)?;
+            let (lines, more) = differs(&session, pass, &spot)?;
             let items = as_declared::<Vec<AgentLine>>(&lines)?;
             said(&Partly { items, more })?
         }
@@ -128,8 +127,8 @@ pub fn answered(
             let AgentsGetCopy { id, path, copy: n } = read(args)?;
             let place = (id.as_str(), path.as_str());
             let session = fresh()?;
-            let spot = spot(&session, record, homes, here, place, Tells::File)?;
-            let text = copy(&session, record, &spot, n.0)?;
+            let spot = spot(&session, pass, homes, here, place, Tells::File)?;
+            let text = copy(&session, pass, &spot, n.0)?;
             said(&AgentCopy {
                 body: Body { text, cut: false },
             })?
@@ -157,13 +156,13 @@ enum Tells {
 
 fn spot(
     session: &Session,
-    record: &Installed,
+    pass: &Pass,
     homes: &Homes,
     here: &str,
     (file, at): (&str, &str),
     tells: Tells,
 ) -> Result<Spot, Refused> {
-    let reached = |file: &str| reached(session, record, file);
+    let reached = |file: &str| reached(session, pass, file);
     if !reached(file) {
         return Err(Refused::Missing);
     }
@@ -172,8 +171,8 @@ fn spot(
     })
     .map_err(stuck)?;
     let past = |file: &str| match tells {
-        Tells::File => readable(session, record, file),
-        Tells::Nothing => reached(file) || gone(session, record, file),
+        Tells::File => readable(session, pass, file),
+        Tells::Nothing => reached(file) || gone(session, pass, file),
     };
     let whole =
         spot.target.files().all(reached) && spot.ledger.applied_at(&spot.target.at).all(past);
@@ -183,18 +182,18 @@ fn spot(
     }
 }
 
-fn reached(session: &Session, record: &Installed, file: &str) -> bool {
+fn reached(session: &Session, pass: &Pass, file: &str) -> bool {
     let mut all = session.state.docs.values();
-    all.any(|kept| kept.file == file && doc_reached(&session.state, record, kept))
+    all.any(|kept| kept.file == file && pass.reads(&session.state, kept))
 }
 
 // A document no longer there that the plugin could read before, or, once out of the trash too, that nobody can tell.
-fn gone(session: &Session, record: &Installed, file: &str) -> bool {
+fn gone(session: &Session, pass: &Pass, file: &str) -> bool {
     let state = &session.state;
     let mut trash = state.trash.values().map(|one| &one.kept);
     match trash.find(|kept| kept.file == file) {
-        Some(kept) => (unlocks(record) || !bolted(state, kept)) && doc_reached(state, record, kept),
-        None => unlocks(record) && !state.docs.values().any(|kept| kept.file == file),
+        Some(kept) => (!bolted(state, kept) || pass.holds(LOCKED)) && pass.reads(state, kept),
+        None => pass.holds(LOCKED) && !state.docs.values().any(|kept| kept.file == file),
     }
 }
 
@@ -207,17 +206,16 @@ pub(crate) fn bolted(state: &State, kept: &Kept) -> bool {
     kept.locked || mother.is_some_and(|one| one.locked || state.held_away(one))
 }
 
-fn readable(session: &Session, record: &Installed, file: &str) -> bool {
-    reached(session, record, file) || (unlocks(record) && gone(session, record, file))
+fn readable(session: &Session, pass: &Pass, file: &str) -> bool {
+    reached(session, pass, file) || (pass.holds(LOCKED) && gone(session, pass, file))
 }
 
 // Words are told only to who reads every document they came from, or, when nobody can tell which, to who reads locked ones.
-fn told(session: &Session, record: &Installed, from: &agents::Origin) -> Result<(), Refused> {
+fn told(session: &Session, pass: &Pass, from: &agents::Origin) -> Result<(), Refused> {
     match from {
-        Some(docs) if docs.iter().all(|file| readable(session, record, file)) => Ok(()),
+        Some(docs) if docs.iter().all(|file| readable(session, pass, file)) => Ok(()),
         Some(_) => Err(Refused::Missing),
-        None if unlocks(record) => Ok(()),
-        None => Err(lacks::of(record, LOCKED)),
+        None => pass.needs(LOCKED),
     }
 }
 
@@ -240,16 +238,12 @@ fn unbrought(why: agents::Refused) -> Refused {
 }
 
 // Where they differ, and whether either is longer than the lines compared.
-fn differs(
-    session: &Session,
-    record: &Installed,
-    spot: &Spot,
-) -> Result<(Vec<Line>, bool), Refused> {
+fn differs(session: &Session, pass: &Pass, spot: &Spot) -> Result<(Vec<Line>, bool), Refused> {
     let now = match agents::standing(&spot.ledger, &spot.target) {
         Standing::Outside { now: Some(now), .. } | Standing::Both { now } => now,
         _ => return Ok((Vec::new(), false)),
     };
-    told(session, record, &from_now(spot, &now))?;
+    told(session, pass, &from_now(spot, &now))?;
     let wanted = agents::wanted(&spot.target).map_err(|_| Refused::Unfit)?;
     match secret_in(&now) {
         Some(_) => Err(Refused::For(Cause::Secret)),
@@ -257,12 +251,7 @@ fn differs(
     }
 }
 
-fn copy(
-    session: &Session,
-    record: &Installed,
-    spot: &Spot,
-    copy: Option<u64>,
-) -> Result<String, Refused> {
+fn copy(session: &Session, pass: &Pass, spot: &Spot, copy: Option<u64>) -> Result<String, Refused> {
     if !spot.ledger.consented() {
         return Err(Refused::AgentsOff);
     }
@@ -281,7 +270,7 @@ fn copy(
         Some(n) => agents::kept_from(&spot.data, &spot.target.at, n, &bytes),
         None => from_now(spot, &bytes),
     };
-    told(session, record, &from)?;
+    told(session, pass, &from)?;
     match secret_in(&bytes) {
         Some(_) => Err(Refused::For(Cause::Secret)),
         None => String::from_utf8(bytes).map_err(|_| Refused::Unfit),
@@ -290,12 +279,12 @@ fn copy(
 
 fn look(
     session: &Session,
-    record: &Installed,
+    pass: &Pass,
     homes: &Homes,
     here: &str,
     asked: Asked,
 ) -> Result<Looked, Refused> {
-    let (spot, change) = worked_out(session, record, homes, here, asked)?;
+    let (spot, change) = worked_out(session, pass, homes, here, asked)?;
     // A file that already reads as the document is written by Tisty from the yes on, so the person is asked all the same.
     if change.was == change.will && change.asked.side != Side::Tisty {
         return Ok(Looked::Settled);
@@ -322,13 +311,13 @@ fn look(
     WAITING
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
-        .insert(record.id.clone(), (ticket, change));
+        .insert(pass.id().to_owned(), (ticket, change));
     Ok(looked)
 }
 
 fn over_theirs(
     session: &Session,
-    record: &Installed,
+    pass: &Pass,
     homes: &Homes,
     here: &str,
     asked: &Asked,
@@ -337,14 +326,14 @@ fn over_theirs(
         return Ok(None);
     }
     let place = (asked.file.as_str(), asked.at.as_str());
-    let spot = spot(session, record, homes, here, place, Tells::Nothing)?;
+    let spot = spot(session, pass, homes, here, place, Tells::Nothing)?;
     let keep = asked.side == Side::Theirs;
     let foreseen = theirs_foreseen(session, homes, here, &spot.target.at, keep);
     let Some(foreseen) = foreseen.map_err(|_| Refused::Unfit)? else {
         return Ok(None);
     };
-    let all = |held: fn(&Session, &Installed, &str) -> bool| {
-        foreseen.docs.iter().all(|file| held(session, record, file))
+    let all = |held: fn(&Session, &Pass, &str) -> bool| {
+        foreseen.docs.iter().all(|file| held(session, pass, file))
     };
     if !all(reached) {
         return Err(Refused::Missing);
@@ -360,12 +349,12 @@ fn over_theirs(
     }))
 }
 
-fn ask_theirs(session: &Session, record: &Installed, change: OverTheirs) -> Result<Value, Refused> {
+fn ask_theirs(session: &Session, pass: &Pass, change: OverTheirs) -> Result<Value, Refused> {
     let title = agent_skills::whole_called(session, &change.asked.file);
     let foreseen = change.foreseen.clone();
     let stays = change.asked.side == Side::Theirs;
-    let ticket = WAITING_THEIRS.put(&record.id, change);
-    drop_waiting(&record.id);
+    let ticket = WAITING_THEIRS.put(pass.id(), change);
+    drop_waiting(pass.id());
     match stays {
         true => {
             let none = (Some(&[][..]), Some(&[][..]));
@@ -389,7 +378,7 @@ fn without_card(change: &Change) -> Option<(Vec<u8>, Vec<u8>)> {
 
 fn worked_out(
     session: &Session,
-    record: &Installed,
+    pass: &Pass,
     homes: &Homes,
     here: &str,
     asked: Asked,
@@ -400,7 +389,7 @@ fn worked_out(
         Side::Tisty | Side::Copy(_) | Side::Theirs => Tells::Nothing,
     };
     let place = (asked.file.as_str(), asked.at.as_str());
-    let spot = spot(session, record, homes, here, place, tells)?;
+    let spot = spot(session, pass, homes, here, place, tells)?;
     if writable(&session.state, &asked.file).is_err() {
         return Err(Refused::Unfit);
     }
@@ -418,8 +407,8 @@ fn worked_out(
     let there = disk.clone().unwrap_or_default();
     let (was, will) = match asked.side {
         Side::File if brings => {
-            told(session, record, &from_now(&spot, &there))?;
-            if !spot.twins.iter().all(|one| reached(session, record, one)) {
+            told(session, pass, &from_now(&spot, &there))?;
+            if !spot.twins.iter().all(|one| reached(session, pass, one)) {
                 return Err(Refused::Missing);
             }
             if spot
@@ -463,71 +452,74 @@ fn worked_out(
 
 pub fn said_yes(
     session: &Mutex<Session>,
-    record: &Installed,
+    (plugin, let_in): (&str, LetIn<'_>),
     ticket: &str,
 ) -> Result<bool, Refused> {
     let homes = agents_sync::homes().map_err(|_| Refused::Failed)?;
-    keep(session, record, &homes, &agents_sync::here(), ticket)
+    keep(
+        session,
+        (plugin, let_in),
+        &homes,
+        &agents_sync::here(),
+        ticket,
+    )
 }
 
 fn keep(
     session: &Mutex<Session>,
-    record: &Installed,
+    (plugin, let_in): (&str, LetIn<'_>),
     homes: &Homes,
     here: &str,
     ticket: &str,
 ) -> Result<bool, Refused> {
-    if let Err(why) = admitted(record, Method::AgentsKeep) {
-        disown(&record.id);
-        return Err(why);
-    }
+    let pass = let_in(Method::AgentsKeep).inspect_err(|_| disown(plugin))?;
     let mut session = held(session);
     session.reload().map_err(|_| Refused::Failed)?;
-    if let Ok(shown) = WAITING_THEIRS.of(&record.id, ticket) {
-        let done = done_theirs(&session, record, homes, here, &shown);
+    if let Ok(shown) = WAITING_THEIRS.of(plugin, ticket) {
+        let done = done_theirs(&session, &pass, homes, here, &shown);
         if done != Err(Refused::Failed) {
-            WAITING_THEIRS.drop(&record.id);
+            WAITING_THEIRS.drop(plugin);
         }
         return done.map(|()| false);
     }
     let waiting = || WAITING.lock().unwrap_or_else(PoisonError::into_inner);
     let shown = waiting()
-        .get(&record.id)
+        .get(plugin)
         .filter(|(one, _)| one == ticket)
         .map(|(_, change)| change.clone())
         .ok_or(Refused::Missing)?;
-    let done = done(&mut session, record, homes, here, &shown);
+    let done = done(&mut session, &pass, homes, here, &shown);
     if done != Err(Refused::Failed) {
-        waiting().remove(&record.id);
+        waiting().remove(plugin);
     }
     done
 }
 
 fn done_theirs(
     session: &Session,
-    record: &Installed,
+    pass: &Pass,
     homes: &Homes,
     here: &str,
     shown: &OverTheirs,
 ) -> Result<(), Refused> {
-    let now = over_theirs(session, record, homes, here, &shown.asked)?;
+    let now = over_theirs(session, pass, homes, here, &shown.asked)?;
     let Some(now) = now.filter(|now| now == shown) else {
         return Err(Refused::Changed);
     };
     let place = (now.asked.file.as_str(), now.asked.at.as_str());
-    let at = spot(session, record, homes, here, place, Tells::Nothing)?;
+    let at = spot(session, pass, homes, here, place, Tells::Nothing)?;
     let keep = now.asked.side == Side::Theirs;
     theirs_chosen(session, homes, here, &at.target.at, keep).map_err(|_| Refused::Failed)
 }
 
 fn done(
     session: &mut Session,
-    record: &Installed,
+    pass: &Pass,
     homes: &Homes,
     here: &str,
     shown: &Change,
 ) -> Result<bool, Refused> {
-    let (spot, now) = worked_out(session, record, homes, here, shown.asked.clone())?;
+    let (spot, now) = worked_out(session, pass, homes, here, shown.asked.clone())?;
     if now != *shown {
         return Err(Refused::Changed);
     }

@@ -8,7 +8,7 @@ use serde_json::Value;
 use tisty_core::api::mcp::hook_runs;
 use tisty_core::api::syncing::agents::{self, Card, Event, Kind, Ledger, TIMEOUT_AT_MOST, Tools};
 use tisty_core::api::syncing::linked as files;
-use tisty_plugin::bridge::{Method, holds};
+use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::agents::hooks::{
     HookCame, HookDistro, HookEntry, HookEntryState, HookEvent, HookListed, HookLook, HookOverride,
     HookOverrideWhy, HookPlace, HookTools, HookWarning,
@@ -18,7 +18,6 @@ use tisty_plugin::calls::agents::{
     LONGEST_HOOK_SECONDS, LONGEST_NAME,
 };
 use tisty_plugin::calls::{Fault, Listed, Maybe, Text, read};
-use tisty_plugin::record::Installed;
 
 use super::tickets::Tickets;
 use super::wording::{as_declared, kebab};
@@ -30,10 +29,10 @@ use crate::answers::hooks_foreseen::{self as foreseeing, Coming, writes};
 use crate::answers::hooks_found::{self, Bringing, FoundHook};
 use crate::answers::hooks_original;
 use crate::answers::user_hooks::{self, Came, DistroHook, NewHook};
-use crate::plugin_bridge::doc_reached;
-use crate::plugin_bridge::lacks;
-use crate::plugin_bridge::{Refused, admitted};
+use crate::plugin_bridge::Refused;
 use crate::plugin_journal::hand_named;
+use crate::plugins::Pass;
+use crate::plugins::asking::LetIn;
 use crate::plugins::kept::agent_places::hook_named;
 use crate::plugins::kept::plain::{ends_a_line_unseen, plain_to_see, read_as_other_words};
 use crate::plugins::kept::why::because;
@@ -154,7 +153,7 @@ pub const fn answers(method: Method) -> bool {
 
 pub fn answered(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     place: &Place,
     method: Method,
     args: &Value,
@@ -165,13 +164,13 @@ pub fn answered(
             crate::session::caught_up(session).map_err(|_| Refused::Failed)?;
             let seen = Aside::of(&held(session));
             said(&match kind {
-                HookKind::Tisty => listed(&seen, record)?,
+                HookKind::Tisty => listed(&seen, pass)?,
                 HookKind::Found => loose(&seen, place)?,
             })?
         }
         Method::AgentsGetHook => {
             let AgentsGetHook { id, distro: asked } = read(args)?;
-            let distro = distro(record, asked)?;
+            let distro = distro(pass, asked)?;
             // Reading a distribution starts it, and no reading does that on its own.
             if distro
                 .as_ref()
@@ -183,38 +182,36 @@ pub fn answered(
             session.reload().map_err(|_| Refused::Failed)?;
             said(&whole(
                 &session,
-                record,
+                pass,
                 place,
                 id.as_str(),
                 distro.as_deref(),
             )?)?
         }
         _ => {
-            let wish = wished(record, method, args)?;
+            let wish = wished(pass, method, args)?;
             let mut session = held(session);
             session.reload().map_err(|_| Refused::Failed)?;
-            let Some(change) = worked_out(&session, record, place, wish)? else {
+            let Some(change) = worked_out(&session, pass, place, wish)? else {
                 return Ok(said(&serde_json::json!({ "kind": "settled" }))?);
             };
             said(&Question {
                 print: printed(&change),
                 shown: change.shown.clone(),
-                ticket: WAITING.put(&record.id, change),
+                ticket: WAITING.put(pass.id(), change),
             })?
         }
     })
 }
 
 pub(super) fn distro(
-    record: &Installed,
+    pass: &Pass,
     asked: Maybe<Text<LONGEST_NAME>>,
 ) -> Result<Option<String>, Refused> {
     let Some(id) = asked.0 else {
         return Ok(None);
     };
-    if !holds(record, WSL) {
-        return Err(lacks::of(record, WSL));
-    }
+    pass.needs(WSL)?;
     wiring::distro_named(id.as_str())
         .filter(|name| wiring::distros().contains(name))
         .map(Some)
@@ -222,8 +219,8 @@ pub(super) fn distro(
 }
 
 /// Asked again at the yes, which comes later: the permission may be gone by then.
-pub(super) fn enters(record: &Installed, distro: Option<&str>) -> bool {
-    distro.is_none() || holds(record, WSL)
+pub(super) fn enters(pass: &Pass, distro: Option<&str>) -> bool {
+    distro.is_none() || pass.holds(WSL)
 }
 
 /// Whether what runs would not be what the dialog shows.
@@ -231,7 +228,7 @@ pub(super) fn misread(name: &str, script: &str) -> bool {
     ends_a_line_unseen(script) || read_as_other_words(name, script)
 }
 
-fn wished(record: &Installed, method: Method, args: &Value) -> Result<Wish, Fault> {
+fn wished(pass: &Pass, method: Method, args: &Value) -> Result<Wish, Fault> {
     if method == Method::AgentsSetHook {
         let AgentsSetHook {
             id,
@@ -239,7 +236,7 @@ fn wished(record: &Installed, method: Method, args: &Value) -> Result<Wish, Faul
             distro: asked,
         } = read(args)?;
         let file = id.into_string();
-        let distro = distro(record, asked)?;
+        let distro = distro(pass, asked)?;
         return Ok(match on {
             true => Wish::On { file, distro },
             false => Wish::Off { file, distro },
@@ -326,7 +323,7 @@ pub(super) fn known_agent(id: &str) -> bool {
     Agent::named(id).is_some() || id.strip_prefix(COPILOT).is_some_and(home)
 }
 
-fn listed(session: &impl Reads, record: &Installed) -> Result<Listed<HookListed>, Refused> {
+fn listed(session: &impl Reads, pass: &Pass) -> Result<Listed<HookListed>, Refused> {
     let ledger = Ledger::open(session.paths().data(), &agents_sync::here());
     let gate = gated(session, &ledger);
     let (_, order) = agent_rows::listed(session);
@@ -334,7 +331,7 @@ fn listed(session: &impl Reads, record: &Installed) -> Result<Listed<HookListed>
     let items: Result<_, Refused> = order
         .into_iter()
         .filter_map(|file| bodies.remove(&file).map(|body| (file, body)))
-        .filter(|(file, _)| reached(session, record, file))
+        .filter(|(file, _)| reached(session, pass, file))
         .filter_map(|(file, body)| {
             let card = Card::of(&body).filter(|card| card.kind == Kind::Hook)?;
             let trigger = card.trigger.clone()?;
@@ -403,12 +400,12 @@ fn told(place: &Place, words: &str) -> Option<String> {
 
 fn whole(
     session: &Session,
-    record: &Installed,
+    pass: &Pass,
     place: &Place,
     file: &str,
     distro: Option<&str>,
 ) -> Result<HookLook, Refused> {
-    if !reached(session, record, file) {
+    if !reached(session, pass, file) {
         return Err(Refused::Missing);
     }
     let there = match distro {
@@ -471,7 +468,7 @@ fn whole(
             at: came.at,
         }),
         places: places?,
-        distros: match holds(record, WSL) {
+        distros: match pass.holds(WSL) {
             true => seats(&look.distros)?,
             false => Vec::new(),
         },
@@ -539,9 +536,9 @@ fn worded_as<T: DeserializeOwned>(word: &str) -> Result<T, Refused> {
     as_declared(&kebab(word))
 }
 
-pub fn reached(session: &impl Reads, record: &Installed, file: &str) -> bool {
+pub fn reached(session: &impl Reads, pass: &Pass, file: &str) -> bool {
     let mut all = session.state().docs.values();
-    all.any(|kept| kept.file == file && doc_reached(session.state(), record, kept))
+    all.any(|kept| kept.file == file && pass.reads(session.state(), kept))
 }
 
 pub(super) fn refused(why: Refusal) -> Refused {
@@ -561,7 +558,7 @@ fn reasoned(why: Refusal) -> Fault {
 
 fn worked_out(
     session: &Session,
-    record: &Installed,
+    pass: &Pass,
     place: &Place,
     wish: Wish,
 ) -> Result<Option<Change>, Fault> {
@@ -570,13 +567,13 @@ fn worked_out(
         kept_up(session)?;
     }
     match wish.clone() {
-        Wish::New(asked) => Ok(Some(made(session, record, wish, &asked)?)),
-        Wish::Bring(key) => brought(session, record, place, wish, &key).map(Some),
+        Wish::New(asked) => Ok(Some(made(session, pass, wish, &asked)?)),
+        Wish::Bring(key) => brought(session, pass, place, wish, &key).map(Some),
         Wish::On { file, distro } | Wish::Off { file, distro } => {
-            if !enters(record, distro.as_deref()) {
-                return Err(lacks::of(record, WSL).into());
+            if !enters(pass, distro.as_deref()) {
+                return Err(pass.lacks(WSL).into());
             }
-            if !reached(session, record, &file) {
+            if !reached(session, pass, &file) {
                 return Err(Refused::Missing.into());
             }
             let there = distro.is_none().then_some(place);
@@ -594,17 +591,12 @@ fn worked_out(
     }
 }
 
-fn made(
-    session: &Session,
-    record: &Installed,
-    wish: Wish,
-    asked: &NewHook,
-) -> Result<Change, Refused> {
+fn made(session: &Session, pass: &Pass, wish: Wish, asked: &NewHook) -> Result<Change, Refused> {
     let state = &session.state;
     let root = agents_sync::root_of(state).ok_or(Refused::Missing)?;
     match asked.everyone {
-        true => made_in(state, record, global_folder(state, root).unwrap_or(root))?,
-        false => mine(session, record)?,
+        true => made_in(state, pass, global_folder(state, root).unwrap_or(root))?,
+        false => mine(session, pass)?,
     }
     let body = worded(session, asked)?;
     let script = agents::rendered(&body).map_err(|_| Refused::Failed)?;
@@ -641,12 +633,12 @@ fn worded(session: &Session, asked: &NewHook) -> Result<String, Refused> {
 
 fn brought(
     session: &Session,
-    record: &Installed,
+    pass: &Pass,
     place: &Place,
     wish: Wish,
     key: &str,
 ) -> Result<Change, Fault> {
-    mine(session, record)?;
+    mine(session, pass)?;
     let Bringing {
         one,
         script,
@@ -686,11 +678,11 @@ fn brought(
 }
 
 // This computer's own folder in AGENTS, or the one it will be made in.
-fn mine(session: &Session, record: &Installed) -> Result<(), Refused> {
+fn mine(session: &Session, pass: &Pass) -> Result<(), Refused> {
     let state = &session.state;
     let root = agents_sync::root_of(state).ok_or(Refused::Missing)?;
     let (at, made) = agents::computer_folder(state, root, &session.config.device_id);
-    made_in(state, record, if made.is_some() { root } else { at })
+    made_in(state, pass, if made.is_some() { root } else { at })
 }
 
 fn turned(wish: Wish, on: bool, distro: Option<String>, coming: Coming) -> Change {
@@ -777,44 +769,41 @@ fn printed(change: &Change) -> String {
 
 pub fn said_yes(
     session: &Mutex<Session>,
-    record: &Installed,
+    (plugin, let_in): (&str, LetIn<'_>),
     ticket: &str,
     back: bool,
 ) -> Result<Written, Refused> {
     let place = wiring::hooks_place(None).map_err(|_| Refused::Failed)?;
-    write(session, record, &place, ticket, back)
+    write(session, (plugin, let_in), &place, ticket, back)
 }
 
 fn write(
     session: &Mutex<Session>,
-    record: &Installed,
+    (plugin, let_in): (&str, LetIn<'_>),
     place: &Place,
     ticket: &str,
     back: bool,
 ) -> Result<Written, Refused> {
     let mut session = held(session);
-    let shown = WAITING.of(&record.id, ticket)?;
-    if let Err(why) = admitted(record, shown.wish.method()) {
-        disown(&record.id);
-        return Err(why);
-    }
+    let shown = WAITING.of(plugin, ticket)?;
+    let pass = let_in(shown.wish.method()).inspect_err(|_| disown(plugin))?;
     session.reload().map_err(|_| Refused::Failed)?;
-    let done = done(&mut session, record, place, &shown, back);
+    let done = done(&mut session, &pass, place, &shown, back);
     if done != Err(Refused::Failed) {
-        WAITING.drop(&record.id);
+        WAITING.drop(plugin);
     }
     done
 }
 
 fn done(
     session: &mut Session,
-    record: &Installed,
+    pass: &Pass,
     place: &Place,
     shown: &Change,
     back: bool,
 ) -> Result<Written, Refused> {
     let failed = |_: Refusal| Refused::Failed;
-    let now = worked_out(session, record, place, shown.wish.clone()).map_err(|fault| fault.why)?;
+    let now = worked_out(session, pass, place, shown.wish.clone()).map_err(|fault| fault.why)?;
     if now.as_ref() != Some(shown) {
         return Err(Refused::Changed);
     }

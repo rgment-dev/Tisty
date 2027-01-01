@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use serde::Serialize;
 use serde_json::Value;
 use tisty_core::api::syncing::agents::{self, Ledger};
-use tisty_plugin::bridge::{Kind, Method, Target, holds, reaches};
+use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::agents::cards::{AgentChanges, AgentDoc};
 use tisty_plugin::calls::agents::meters::AgentsMeters;
 use tisty_plugin::calls::agents::rows::{AgentsReaders, AgentsWaiting, HookAgent};
@@ -14,16 +14,14 @@ use tisty_plugin::calls::agents::{
     AgentsResolveChange, AgentsResolveDraft,
 };
 use tisty_plugin::calls::{Fault, Listed, json, read};
-use tisty_plugin::manifest::Root;
-use tisty_plugin::record::Installed;
 
 use crate::answers::agent_changes::{Change, Kind as Waits, change_in};
 use crate::answers::{
     agent_docs, agent_drafts, agent_rows, agent_skills, agents_readers, agents_sync,
     agents_takeable, skill_meter, user_hooks,
 };
-use crate::plugin_bridge::doc_reached;
-use crate::plugin_bridge::{Refused, lacks};
+use crate::plugin_bridge::Refused;
+use crate::plugins::Pass;
 use crate::plugins::asking::agents::wording::level;
 use crate::plugins::asking::agents::write::{self, kept_up};
 use crate::plugins::asking::agents::{entry, hooks, resolve, trying};
@@ -33,6 +31,9 @@ use crate::wiring::agents::Homes;
 use crate::{Session, held, wiring};
 
 use super::{marking, syncing, told};
+
+const READ: &str = "docs.read";
+
 pub(crate) const fn answers(method: Method) -> bool {
     write::answers(method)
         || hooks::answers(method)
@@ -90,33 +91,33 @@ fn own_folder(session: &impl Reads) -> Option<String> {
 
 pub(crate) fn answer(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     method: Method,
     args: &Value,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Value, Fault> {
     if hooks::answers(method) {
-        return unless_stopped(stopped, || hooked(session, record, method, args));
+        return unless_stopped(stopped, || hooked(session, pass, method, args));
     }
     let homes = agents_sync::homes().map_err(|_| Refused::Failed)?;
     unless_stopped(stopped, || {
-        answered(session, record, &homes, &agents_sync::here(), method, args)
+        answered(session, pass, &homes, &agents_sync::here(), method, args)
     })
 }
 
 fn hooked(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     method: Method,
     args: &Value,
 ) -> Result<Value, Fault> {
     match method {
-        Method::AgentsRunHook => trying::answered(session, record, args),
-        Method::AgentsSetHookEntry => entry::call(session, record, args),
-        Method::AgentsSetMeterMark => marking::call(session, record, args),
+        Method::AgentsRunHook => trying::answered(session, pass, args),
+        Method::AgentsSetHookEntry => entry::call(session, pass, args),
+        Method::AgentsSetMeterMark => marking::call(session, pass, args),
         _ => {
             let place = wiring::hooks_place(None).map_err(|_| Refused::Failed)?;
-            hooks::answered(session, record, &place, method, args)
+            hooks::answered(session, pass, &place, method, args)
         }
     }
 }
@@ -137,7 +138,7 @@ fn unless_stopped(
 
 pub(super) fn answered(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     homes: &Homes,
     here: &str,
     method: Method,
@@ -150,7 +151,7 @@ pub(super) fn answered(
                 let session = held(session);
                 (Aside::of(&session), session.config.agent_id.is_some())
             };
-            files_told(&seen, record)?;
+            files_told(&seen, pass)?;
             json(&told::state(&Stands {
                 stance: agents_sync::stance(&seen, homes, here),
                 home: own_folder(&seen),
@@ -161,12 +162,12 @@ pub(super) fn answered(
         Method::AgentsList => {
             let AgentsList { only } = read(args)?;
             let only = only.0.map(|all| all.into_iter().collect());
-            json(&Listed::whole(told::rows(&rows(session, record, only))?))?
+            json(&Listed::whole(told::rows(&rows(session, pass, only))?))?
         }
         Method::AgentsGetWaiting => {
             let AgentsGetWaiting {} = read(args)?;
             let seen = Aside::of(&held(session));
-            files_told(&seen, record)?;
+            files_told(&seen, pass)?;
             json(&AgentsWaiting {
                 files: agents_takeable::takeable(&seen, homes, here)
                     .map(|all| all.iter().map(|at| place_named(homes, at)).collect()),
@@ -180,8 +181,8 @@ pub(super) fn answered(
         Method::AgentsGetReaders => {
             let AgentsGetReaders {} = read(args)?;
             let seen = Aside::of(&held(session));
-            files_told(&seen, record)?;
-            let named = Named::of(&rows(session, record, None));
+            files_told(&seen, pass)?;
+            let named = Named::of(&rows(session, pass, None));
             let mut readers = agents_readers::readers_said(&seen, homes, here);
             for one in &mut readers {
                 one.folder = place_named(homes, &one.folder);
@@ -196,7 +197,7 @@ pub(super) fn answered(
         }
         Method::AgentsPlanSkill => {
             let AgentsPlanSkill { name, from, to } = read(args)?;
-            files_told(&held(session), record)?;
+            files_told(&held(session), pass)?;
             let from = from.0.map(level);
             let plan = agent_skills::planned(session, homes, name.as_str(), from, level(to));
             json(&Listed::whole(told::plan(&plan, |at| {
@@ -205,13 +206,13 @@ pub(super) fn answered(
         }
         Method::AgentsGetMeters => {
             let AgentsGetMeters { period } = read(args)?;
-            let named = Named::of(&rows(session, record, None));
+            let named = Named::of(&rows(session, pass, None));
             let mut skills = skill_meter::skill_meters(session, homes, here);
             skills.retain(|one| named.skills.contains(&one.skill));
             json(&AgentsMeters {
                 hooks: told::hook_meters(&hooks_told(
                     user_hooks::hook_meters(session, marking::period(period.0), None),
-                    record,
+                    pass,
                     &named,
                 ))?,
                 skills: told::skill_meters(&skills)?,
@@ -220,14 +221,14 @@ pub(super) fn answered(
         }
         Method::AgentsGet => {
             let AgentsGet { id } = read(args)?;
-            json(&card(session, record, homes, here, id.as_str())?)?
+            json(&card(session, pass, homes, here, id.as_str())?)?
         }
         Method::AgentsGetDiff | Method::AgentsGetCopy | Method::AgentsKeep => {
-            resolve::answered(session, record, homes, here, method, args)?
+            resolve::answered(session, pass, homes, here, method, args)?
         }
         Method::AgentsListDrafts => {
             let AgentsListDrafts {} = read(args)?;
-            let seen = caught_up_for(session, record)?;
+            let seen = caught_up_for(session, pass)?;
             json(&Listed::whole(told::drafts(&agent_drafts::told(&seen))?))?
         }
         Method::AgentsResolveDraft => {
@@ -236,7 +237,7 @@ pub(super) fn answered(
                 print,
                 leaning: _,
             } = read(args)?;
-            let seen = caught_up_for(session, record)?;
+            let seen = caught_up_for(session, pass)?;
             let draft =
                 agent_drafts::draft_of(&seen, Some(homes), id.as_str()).ok_or(Refused::Missing)?;
             if draft.print != print.as_str() {
@@ -246,7 +247,7 @@ pub(super) fn answered(
         }
         Method::AgentsGetChanges => {
             let AgentsGetChanges { id } = read(args)?;
-            waiting(session, record, homes, here, id.as_str(), |waits| {
+            waiting(session, pass, homes, here, id.as_str(), |waits| {
                 json(&AgentChanges {
                     proposal: told::words(waits.in_it(Waits::Proposal)?)?,
                     unagreed: told::words(waits.in_it(Waits::Unagreed)?)?,
@@ -265,7 +266,7 @@ pub(super) fn answered(
                 AgentWaits::Unagreed => Waits::Unagreed,
                 AgentWaits::Apart => Waits::Apart,
             };
-            waiting(session, record, homes, here, id.as_str(), |waits| {
+            waiting(session, pass, homes, here, id.as_str(), |waits| {
                 let change = waits.in_it(kind)?.ok_or(Refused::Missing)?;
                 if change.print != print.as_str() {
                     return Err(Refused::Changed);
@@ -279,9 +280,9 @@ pub(super) fn answered(
             })?
         }
         Method::AgentsOpenImport => importing(&held(session), here, args)?,
-        Method::AgentsRunSync => syncing::checked(&held(session), record, here, args)?,
-        Method::AgentsSetSync => syncing::turning(&held(session), record, homes, here, args)?,
-        one if write::answers(one) => write::answered(session, record, homes, here, one, args)?,
+        Method::AgentsRunSync => syncing::checked(&held(session), pass, here, args)?,
+        Method::AgentsSetSync => syncing::turning(&held(session), pass, homes, here, args)?,
+        one if write::answers(one) => write::answered(session, pass, homes, here, one, args)?,
         _ => return Err(Refused::Unknown.into()),
     })
 }
@@ -303,7 +304,7 @@ impl Waiting<'_> {
 
 fn waiting(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     homes: &Homes,
     here: &str,
     file: &str,
@@ -311,7 +312,7 @@ fn waiting(
 ) -> Result<Value, Refused> {
     let mut session = held(session);
     session.reload().map_err(|_| Refused::Failed)?;
-    if !hooks::reached(&session, record, file) {
+    if !hooks::reached(&session, pass, file) {
         return Err(Refused::Missing);
     }
     let card = agent_docs::card_of(&session, Some(homes), here, file);
@@ -323,22 +324,16 @@ fn waiting(
 }
 
 // Where the assistants keep their files is let known only to who reads AGENTS.
-pub(super) fn files_told(session: &impl Reads, record: &Installed) -> Result<(), Refused> {
+pub(super) fn files_told(session: &impl Reads, pass: &Pass) -> Result<(), Refused> {
     let folder = agents_sync::root_of(session.state()).map(|at| at.to_string());
-    let target = Target::Doc {
-        folders: folder.as_slice(),
-        root: Some(Root::Agents),
-        held_back: false,
-        kind: Kind::DOC,
-    };
-    match reaches(record, "docs.read", target) {
+    match pass.in_agents(folder.into_iter().collect(), READ) {
         true => Ok(()),
-        false => Err(lacks::of(record, "docs.read")),
+        false => Err(pass.lacks(READ)),
     }
 }
 
-fn caught_up_for(session: &Mutex<Session>, record: &Installed) -> Result<Aside, Refused> {
-    files_told(&held(session), record)?;
+fn caught_up_for(session: &Mutex<Session>, pass: &Pass) -> Result<Aside, Refused> {
+    files_told(&held(session), pass)?;
     crate::session::caught_up(session).map_err(|_| Refused::Failed)?;
     Ok(Aside::of(&held(session)))
 }
@@ -362,7 +357,7 @@ pub(super) fn said_yes(session: &Session, ledger: &Ledger) -> bool {
 
 fn card(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     homes: &Homes,
     here: &str,
     file: &str,
@@ -371,7 +366,7 @@ fn card(
     let seen = Aside::of(&held(session));
     let may = |file: &str| {
         let mut all = seen.state().docs.values();
-        all.any(|kept| kept.file == file && doc_reached(seen.state(), record, kept))
+        all.any(|kept| kept.file == file && pass.reads(seen.state(), kept))
     };
     if !may(file) {
         return Err(Refused::Missing);
@@ -403,7 +398,7 @@ impl Named {
 
 fn hooks_told(
     mut hooks: Vec<user_hooks::HookMeter>,
-    record: &Installed,
+    pass: &Pass,
     named: &Named,
 ) -> Vec<user_hooks::HookMeter> {
     hooks.retain(|one| {
@@ -411,7 +406,7 @@ fn hooks_told(
             .as_ref()
             .is_some_and(|file| named.files.contains(file))
     });
-    if !holds(record, Method::PlatformListWsl.permission()) {
+    if !pass.holds(Method::PlatformListWsl.permission()) {
         for one in &mut hooks {
             one.meter.seats.clear();
         }
@@ -419,18 +414,14 @@ fn hooks_told(
     hooks
 }
 
-fn rows(
-    session: &Mutex<Session>,
-    record: &Installed,
-    only: Option<Vec<String>>,
-) -> Vec<agent_rows::Row> {
+fn rows(session: &Mutex<Session>, pass: &Pass, only: Option<Vec<String>>) -> Vec<agent_rows::Row> {
     let ((docs, files), shared) = {
         let session = held(session);
         let reached: BTreeSet<&str> = session
             .state
             .docs
             .values()
-            .filter(|kept| doc_reached(&session.state, record, kept))
+            .filter(|kept| pass.reads(&session.state, kept))
             .map(|kept| kept.file.as_str())
             .collect();
         let (docs, mut files) = agent_rows::listed(&session);

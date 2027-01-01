@@ -9,14 +9,14 @@ use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::agents::AgentsRunHook;
 use tisty_plugin::calls::docs::Body;
 use tisty_plugin::calls::{Fault, json as said, read};
-use tisty_plugin::record::Installed;
 
 use super::hooks::{WSL, distro, enters, misread, reached, refused, seen};
 use super::tickets::Tickets;
 use crate::answers::user_hooks::{self, Trial, Tried};
 use crate::platform::{Current, Tether};
-use crate::plugin_bridge::lacks;
-use crate::plugin_bridge::{Refused, admitted};
+use crate::plugin_bridge::Refused;
+use crate::plugins::Pass;
+use crate::plugins::asking::LetIn;
 use crate::plugins::asking::run_once::{Script, Shown as Running};
 use crate::plugins::kept::why::because;
 use crate::{Refusal, Session, held};
@@ -63,33 +63,29 @@ pub struct Ended {
 
 static WAITING: Tickets<Asked> = Tickets::new();
 
-pub fn answered(
-    session: &Mutex<Session>,
-    record: &Installed,
-    args: &Value,
-) -> Result<Value, Fault> {
+pub fn answered(session: &Mutex<Session>, pass: &Pass, args: &Value) -> Result<Value, Fault> {
     let asked: AgentsRunHook = read(args)?;
-    let distro = distro(record, asked.distro)?;
+    let distro = distro(pass, asked.distro)?;
     let mut session = held(session);
     session.reload().map_err(|_| Refused::Failed)?;
-    let asked = worked_out(&session, record, asked.id.as_str(), distro)?;
+    let asked = worked_out(&session, pass, asked.id.as_str(), distro)?;
     Ok(said(&Question {
         print: printed(&asked),
         shown: asked.shown.clone(),
-        ticket: WAITING.put(&record.id, asked),
+        ticket: WAITING.put(pass.id(), asked),
     })?)
 }
 
 fn worked_out(
     session: &Session,
-    record: &Installed,
+    pass: &Pass,
     file: &str,
     distro: Option<String>,
 ) -> Result<Asked, Fault> {
-    if !enters(record, distro.as_deref()) {
-        return Err(lacks::of(record, WSL).into());
+    if !enters(pass, distro.as_deref()) {
+        return Err(pass.lacks(WSL).into());
     }
-    if !reached(session, record, file) {
+    if !reached(session, pass, file) {
         return Err(Refused::Missing.into());
     }
     let look = user_hooks::looked_at(session, file, None).map_err(refused)?;
@@ -159,19 +155,21 @@ pub fn leaving(plugin: &str, ticket: &str) -> Result<Script, Refused> {
 /// The yes to that ticket: the very script the person read runs, once, held until it ends.
 pub fn run(
     session: &Mutex<Session>,
-    record: &Installed,
+    (plugin, let_in): (&str, LetIn<'_>),
     ticket: &str,
     shown: Running<'_>,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Ended, Refused> {
-    admitted(record, Method::AgentsRunHook)?;
-    let asked = WAITING.of(&record.id, ticket)?;
-    WAITING.drop(&record.id);
-    let trial = allowed(session, record, &asked)?;
+    let pass = let_in(Method::AgentsRunHook)?;
+    let asked = WAITING.of(plugin, ticket)?;
+    WAITING.drop(plugin);
+    let trial = allowed(session, &pass, &asked)?;
     if stopped() {
         return Err(Refused::Cancelled);
     }
-    let place = shown.runs.begin(record, &asked.shown.name, shown.tell);
+    let place = shown
+        .runs
+        .begin(pass.whole(), &asked.shown.name, shown.tell);
     let held = Held {
         stopped: &|| stopped() || place.stopped(),
         tied: &|child| Current.tethered(child),
@@ -185,14 +183,14 @@ pub fn run(
 }
 
 // The session is let go before the script runs: it may take as long as its hook allows.
-fn allowed(session: &Mutex<Session>, record: &Installed, asked: &Asked) -> Result<Trial, Refused> {
+fn allowed(session: &Mutex<Session>, pass: &Pass, asked: &Asked) -> Result<Trial, Refused> {
     let mut session = held(session);
     session.reload().map_err(|_| Refused::Failed)?;
-    if !enters(record, asked.distro.as_deref()) {
-        return Err(lacks::of(record, WSL));
+    if !enters(pass, asked.distro.as_deref()) {
+        return Err(pass.lacks(WSL));
     }
-    let now = worked_out(&session, record, &asked.file, asked.distro.clone())
-        .map_err(|fault| fault.why)?;
+    let now =
+        worked_out(&session, pass, &asked.file, asked.distro.clone()).map_err(|fault| fault.why)?;
     if now != *asked {
         return Err(Refused::Changed);
     }

@@ -9,6 +9,7 @@ use crate::answers::agents_sync::tests::{
 };
 use crate::answers::agents_sync::turned;
 use crate::held;
+use tisty_plugin::record::Installed;
 use tisty_plugin::trust::Provenance;
 
 fn writer() -> Installed {

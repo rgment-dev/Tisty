@@ -3,6 +3,8 @@ use serde_json::json;
 use super::*;
 use crate::answers::hooks_original::tests::{SCRIPT, body, set, twofold, written};
 use crate::plugins::asking::agents::hooks::tests::{CLAUDE, GUARD, Lab, lab, lab_of, plugin};
+use crate::plugins::door::pass::let_in;
+use crate::plugins::door::pass::testing::passing;
 
 const OWN: &str = ".claude/hooks/guard.sh";
 
@@ -18,13 +20,23 @@ fn args(lab: &Lab, does: &str) -> Value {
 }
 
 fn asks(lab: &Lab, does: &str) -> Result<Value, Refused> {
-    let said = answered(&lab.lent.session, &lab.record, &lab.place, &args(lab, does));
+    let said = answered(
+        &lab.lent.session,
+        &passing(&lab.record),
+        &lab.place,
+        &args(lab, does),
+    );
     said.map_err(|fault| fault.why)
 }
 
 fn yes(lab: &Lab, asked: &Value) -> Result<Written, Refused> {
     let ticket = asked["ticket"].as_str().unwrap();
-    write(&lab.lent.session, &lab.record, &lab.place, ticket)
+    write(
+        &lab.lent.session,
+        (&lab.record.id, &|one| let_in(lab.record.clone(), one)),
+        &lab.place,
+        ticket,
+    )
 }
 
 fn state(lab: &Lab) -> Value {
@@ -117,7 +129,7 @@ fn what_names_no_entry_is_refused() {
     let lab = ready("entry-invalid");
     let good = args(&lab, "take");
     let ask = |args: Value| {
-        let said = answered(&lab.lent.session, &lab.record, &lab.place, &args);
+        let said = answered(&lab.lent.session, &passing(&lab.record), &lab.place, &args);
         said.map_err(|fault| fault.why)
     };
     for (key, value) in [
@@ -136,7 +148,7 @@ fn what_names_no_entry_is_refused() {
     let mut blind = plugin("entry-invalid");
     blind.granted.retain(|one| one.id != "docs.read");
     assert_eq!(
-        answered(&lab.lent.session, &blind, &lab.place, &good),
+        answered(&lab.lent.session, &passing(&blind), &lab.place, &good),
         Err(Refused::Missing.into())
     );
 }
@@ -156,7 +168,12 @@ fn a_ticket_dies_with_its_permission_and_with_the_plugin() {
     without.granted.retain(|one| one.id != "agents.hooks");
     let ticket = asked["ticket"].as_str().unwrap();
     assert_eq!(
-        write(&lab.lent.session, &without, &lab.place, ticket),
+        write(
+            &lab.lent.session,
+            (&without.id, &|one| let_in(without.clone(), one)),
+            &lab.place,
+            ticket
+        ),
         Err(lacking("agents.hooks", tisty_plugin::calls::Ask::Settings))
     );
     assert!(lab.agents_file().contains(OWN));

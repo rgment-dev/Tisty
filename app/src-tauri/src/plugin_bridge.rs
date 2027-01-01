@@ -80,9 +80,6 @@ pub use words::{class_kept, own_kinds};
 use crate::plugins::asking::run_once;
 use crate::plugins::calls::linked;
 pub(crate) use crate::plugins::door::lacks;
-pub(crate) use crate::plugins::door::reach::doc_reached;
-#[cfg(tisty_flag = "plugin_api_next")]
-pub(crate) use crate::plugins::door::reach::doc_within;
 pub use crate::plugins::door::standing::{folders_kept, folders_of, knocked};
 use crate::plugins::kept::bases::with_bases_here;
 pub use crate::plugins::kept::os_folders::FolderKept;
@@ -430,7 +427,7 @@ fn called(
         return files::call(session, record, method, args, stopped);
     }
     if crate::plugins::calls::agents::answers(method) {
-        return crate::plugins::calls::agents::answer(session, record, method, args, stopped);
+        return crate::plugins::calls::agents::answer(session, pass, method, args, stopped);
     }
     if crate::plugin_tasks::answers(method) {
         return Ok(crate::plugin_tasks::call(session, record, method, args, stopped)?.said);

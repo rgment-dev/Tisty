@@ -12,6 +12,12 @@ pub(crate) mod sign_in;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod site;
 
+/// Lets the plugin in to a call as its yes comes, for what it was allowed may be gone by then.
+pub(crate) type LetIn<'a> =
+    &'a dyn Fn(
+        tisty_plugin::bridge::Method,
+    ) -> Result<crate::plugins::Pass, tisty_plugin::calls::Refused>;
+
 /// Who holds something waiting for a yes, with the private folder and the plugin that will not be there to have it.
 pub(crate) const HEARS_ONE_IS_GONE: &[fn(&std::path::Path, &str)] = &[
     linked::disown,

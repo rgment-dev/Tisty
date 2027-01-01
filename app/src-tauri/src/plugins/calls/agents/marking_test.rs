@@ -14,6 +14,8 @@ use crate::answers::hooks_original::tests::{SCRIPT, body, set, written};
 use crate::plugin_bridge::admitted;
 use crate::plugins::asking::agents::hooks::tests::{CLAUDE, GUARD, Lab, lab, lab_of, plugin};
 use crate::plugins::calls::agents::tests::{grant, hide_from_plugins};
+use crate::plugins::door::pass::testing::passing;
+use tisty_plugin::record::Installed;
 
 fn cache(lab: &Lab) -> PathBuf {
     held(&lab.lent.session).paths.cache().to_path_buf()
@@ -38,7 +40,7 @@ fn called_at(lab: &Lab, times: usize, at: jiff::Timestamp) {
 }
 
 fn marking(lab: &Lab, by: &Installed, args: Value) -> Result<Value, Fault> {
-    call(&lab.lent.session, by, &args)
+    call(&lab.lent.session, &passing(by), &args)
 }
 
 fn marked(lab: &Lab, on: bool) {
@@ -51,7 +53,7 @@ fn meters(lab: &Lab, args: Value) -> Result<Value, Fault> {
     let method = Method::AgentsGetMeters;
     crate::plugins::calls::agents::answer::answered(
         &lent.session,
-        &lab.record,
+        &passing(&lab.record),
         &lent.homes,
         HERE,
         method,

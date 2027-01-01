@@ -10,12 +10,15 @@ use crate::answers::agents_sync::tests::{
 use crate::answers::laying;
 use crate::plugins::calls::agents::tests::hide_from_plugins;
 use crate::plugins::calls::agents::tests::{Lent, grant, holding, lend};
+use crate::plugins::door::pass::let_in;
+use crate::plugins::door::pass::testing::passing;
 use crate::plugins::kept::agent_places::place_named;
 use serde_json::json;
 use tisty_core::Op;
 use tisty_core::agents::{Kind, Ledger};
 use tisty_core::model::DocId;
 use tisty_plugin::manifest::{Reach, Root};
+use tisty_plugin::record::Installed;
 use tisty_plugin::trust::Provenance;
 
 const PERMISSION: &str = "agents.resolve";
@@ -146,7 +149,13 @@ impl Desk {
     }
 
     fn yes_as(&self, record: &Installed, ticket: &str) -> Result<bool, Refused> {
-        keep(&self.lent.session, record, &self.lent.homes, HERE, ticket)
+        keep(
+            &self.lent.session,
+            (&record.id, &|one| let_in(record.clone(), one)),
+            &self.lent.homes,
+            HERE,
+            ticket,
+        )
     }
 
     fn file_now(&self) -> String {
@@ -364,7 +373,7 @@ fn a_null_copy_is_named_as_what_does_not_fit() {
         let lent = &desk.lent;
         let said = answered(
             &lent.session,
-            &desk.record,
+            &passing(&desk.record),
             &lent.homes,
             HERE,
             method,

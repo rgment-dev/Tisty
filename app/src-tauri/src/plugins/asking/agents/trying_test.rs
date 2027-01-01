@@ -7,6 +7,8 @@ use serde_json::json;
 use super::*;
 use crate::answers::hooks_original::tests::{body, body_within, set, written};
 use crate::plugins::asking::agents::hooks::tests::{CLAUDE, Lab, lab_of, plugin};
+use crate::plugins::door::pass::let_in;
+use crate::plugins::door::pass::testing::passing;
 use crate::plugins::kept::runs::Runs;
 
 const NAME: &str = "guard.js";
@@ -29,7 +31,11 @@ fn lab(id: &str, rest: &str) -> Option<(Lab, std::path::PathBuf)> {
 }
 
 fn asks(lab: &Lab) -> Result<Value, Refused> {
-    let said = answered(&lab.lent.session, &lab.record, &json!({ "id": lab.file }));
+    let said = answered(
+        &lab.lent.session,
+        &passing(&lab.record),
+        &json!({ "id": lab.file }),
+    );
     said.map_err(|fault| fault.why)
 }
 
@@ -41,7 +47,13 @@ fn runs(lab: &Lab, asked: &Value, stopped: &dyn Fn() -> bool) -> (Result<Ended, 
         tell: &|_| *told.borrow_mut() += 1,
     };
     let ticket = asked["ticket"].as_str().unwrap();
-    let ran = run(&lab.lent.session, &lab.record, ticket, shown, stopped);
+    let ran = run(
+        &lab.lent.session,
+        (&lab.record.id, &|one| let_in(lab.record.clone(), one)),
+        ticket,
+        shown,
+        stopped,
+    );
     let told = *told.borrow();
     (ran, told)
 }
@@ -171,12 +183,12 @@ fn what_may_not_run_is_never_asked_about() {
     assert_eq!(asks(&lab), Err(Refused::Unfit));
 
     let args = json!({ "id": lab.file });
-    let fault = answered(&lab.lent.session, &lab.record, &args).unwrap_err();
+    let fault = answered(&lab.lent.session, &passing(&lab.record), &args).unwrap_err();
     assert_eq!(fault.reason.unwrap().code, "agentHookUnseenTry");
     let mut blind = plugin("try-unseen");
     blind.granted.retain(|one| one.id != "docs.read");
     assert_eq!(
-        answered(&lab.lent.session, &blind, &args),
+        answered(&lab.lent.session, &passing(&blind), &args),
         Err(Refused::Missing.into())
     );
     for (bad, field) in [
@@ -184,12 +196,12 @@ fn what_may_not_run_is_never_asked_about() {
         (json!({ "id": lab.file, "script": "x" }), "script"),
     ] {
         assert_eq!(
-            answered(&lab.lent.session, &lab.record, &bad),
+            answered(&lab.lent.session, &passing(&lab.record), &bad),
             Err(Fault::invalid(field))
         );
     }
     let inside = json!({ "id": lab.file, "distro": "Ubuntu" });
-    let said = answered(&lab.lent.session, &lab.record, &inside);
+    let said = answered(&lab.lent.session, &passing(&lab.record), &inside);
     assert_eq!(
         said,
         Err(lacking("platform.wsl", tisty_plugin::calls::Ask::Never).into())
@@ -222,7 +234,13 @@ fn a_yes_enters_no_distribution_once_its_permission_is_gone() {
     let Some((lab, marker)) = lab("try-wsl-gone", "") else {
         return;
     };
-    let mut asked = worked_out(&held(&lab.lent.session), &lab.record, &lab.file, None).unwrap();
+    let mut asked = worked_out(
+        &held(&lab.lent.session),
+        &passing(&lab.record),
+        &lab.file,
+        None,
+    )
+    .unwrap();
     asked.distro = Some("Ubuntu".into());
     let ticket = WAITING.put(&lab.record.id, asked);
     let (ran, told) = runs(&lab, &json!({ "ticket": ticket }), &|| false);

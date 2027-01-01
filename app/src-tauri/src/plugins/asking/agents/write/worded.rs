@@ -13,7 +13,6 @@ use tisty_plugin::bridge::{ADD, Method};
 use tisty_plugin::calls::filing::{DocsMove, DocsSetFields, FieldsOf, Header as Which};
 use tisty_plugin::calls::things::FieldValue;
 use tisty_plugin::calls::{Call, Cause, Fault, read};
-use tisty_plugin::record::Installed;
 
 use super::super::header::{Header, heads_a_skill};
 use super::{
@@ -26,9 +25,9 @@ use crate::answers::agents_drop;
 use crate::answers::agents_foreseen as foreseeing;
 use crate::answers::agents_sync::{self, bodies, too_long};
 use crate::plugin_bridge::Refused;
-use crate::plugin_bridge::doc_within;
 use crate::plugin_docs::many::{self, Rewritten, Wanted};
 use crate::plugin_next::filing::{Tells, changed_with};
+use crate::plugins::Pass;
 use crate::plugins::asking::changed::{Looked, asked_in_part, asked_whole};
 use crate::wiring::agents::{self as places, Homes};
 use crate::{Session, held};
@@ -113,7 +112,7 @@ pub(super) fn named(method: Method, name: &str) -> bool {
 /// What the person is asked before a call over documents of assistants writes any.
 pub fn shown(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     method: Method,
     args: &Value,
 ) -> Result<Value, Fault> {
@@ -121,7 +120,7 @@ pub fn shown(
         return Err(Refused::Unknown.into());
     }
     let homes = agents_sync::homes().map_err(|_| Refused::Failed)?;
-    super::answered(session, record, &homes, &agents_sync::here(), method, args)
+    super::answered(session, pass, &homes, &agents_sync::here(), method, args)
 }
 
 /// What a call would write, told without asking: the documents, and the files their change reaches.
@@ -132,17 +131,17 @@ pub struct Foretold {
 
 pub fn foretold(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     method: Method,
     args: &Value,
 ) -> Result<Foretold, Fault> {
     let homes = agents_sync::homes().map_err(|_| Refused::Failed)?;
-    told(session, record, &homes, &agents_sync::here(), method, args)
+    told(session, pass, &homes, &agents_sync::here(), method, args)
 }
 
 pub(super) fn told(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     homes: &Homes,
     here: &str,
     method: Method,
@@ -155,7 +154,7 @@ pub(super) fn told(
         args: args.clone(),
         tries: true,
     });
-    let desk = Desk::over(&session, record, homes, here);
+    let desk = Desk::over(&session, pass, homes, here);
     if method == Method::DocsCreate {
         let at = desk.founds_at(&read(args)?)?;
         let docs = Vec::new();
@@ -237,7 +236,7 @@ impl Desk<'_> {
     pub(super) fn opened(&self, file: &str, permission: &'static str) -> bool {
         let state = &self.session.state;
         let mut all = state.docs.values();
-        all.any(|kept| kept.file == file && doc_within(state, self.record, kept, permission))
+        all.any(|kept| kept.file == file && self.pass.doc_within(state, kept, permission))
     }
 
     pub(super) fn worded(&self, wish: Wish, asked: &Asked) -> Result<Option<Change>, Fault> {
@@ -266,7 +265,7 @@ impl Desk<'_> {
                 make: Box::new(|was| changed_with(was, one, Some(&telling))),
             })
             .collect();
-        let all = many::to_show(self.session, self.record, OPENS, &wanted)?;
+        let all = many::to_show(self.session, self.pass.whole(), OPENS, &wanted)?;
         if !all.iter().any(Rewritten::changed) {
             return Ok(None);
         }
@@ -444,7 +443,7 @@ impl Desk<'_> {
         if name.is_none() && about.is_none() {
             return Ok(text);
         }
-        let said = Header::of_words(name, about).over(self.record, &card, &text);
+        let said = Header::of_words(name, about).over(self.pass, &card, &text);
         said.map_err(|why| match why == Fault::invalid("about") {
             true => Fault::invalid("description"),
             false => why,
@@ -498,7 +497,7 @@ impl Desk<'_> {
 
 pub(super) fn written(
     session: &mut Session,
-    record: &Installed,
+    pass: &Pass,
     homes: &Homes,
     here: &str,
     shown: &Change,
@@ -506,7 +505,7 @@ pub(super) fn written(
     if let Some(Beyond::Founds { text, folder }) = &shown.beyond {
         return founded::made(session, homes, here, (text, *folder), &shown.touched);
     }
-    let done = many::agreed(session, record, &shown.docs).map_err(|fault| fault.why)?;
+    let done = many::agreed(session, pass.whole(), &shown.docs).map_err(|fault| fault.why)?;
     let goes = match &shown.beyond {
         Some(Beyond::Goes { ops, .. }) => Some(ops),
         _ => None,
