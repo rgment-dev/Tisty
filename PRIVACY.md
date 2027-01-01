@@ -1400,7 +1400,8 @@ settings.
   synced, with any key written in it. Of each run, Tisty notes for 30 days, on
   this computer, when it was, how it ended and how long it took, and one field
   of what it got if the dialog told you so.
-- **Recording for a plugin.** With `device.record`, a plugin may ask for sound,
+- **The microphone and the camera.** Tisty uses them only when a plugin asks you
+  for a recording or a photo. With `device.record`, a plugin may ask for sound,
   an hour at most, or a photo. Each time, a window of Tisty says which plugin
   asks and shows a sign while it records, and only that window gets the
   microphone or the camera. Close it and nothing is kept. What you accept is
