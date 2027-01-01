@@ -4,7 +4,6 @@ use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::AtomicU8;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::{Duration, Instant};
@@ -34,6 +33,7 @@ use crate::{Session, held};
 
 mod bringing;
 mod crossing;
+mod stopped;
 mod telling;
 mod turn;
 
@@ -64,7 +64,7 @@ pub struct Mirroring {
     /// When each plugin last asked for one.
     ran: Mutex<BTreeMap<String, Instant>>,
     /// How many times in a row Agents could not go over to its mirrors.
-    tries: AtomicU8,
+    tries: crossing::Tries,
 }
 
 /// Between two rounds a plugin asks for. By itself one goes soon after anything changes.
@@ -122,6 +122,10 @@ pub enum Stands {
     Newer,
     /// Only those of these plugins.
     Unready(BTreeSet<String>),
+    /// The person does not let these write.
+    Denied(BTreeSet<String>),
+    /// What the person had let these do cannot be read any more, and is asked again.
+    Anew(BTreeSet<String>),
 }
 
 impl From<Stuck> for Stands {
@@ -139,6 +143,8 @@ impl Stands {
             Self::Unread => "unread",
             Self::Newer => "newer",
             Self::Unready(_) => "unready",
+            Self::Denied(_) => "denied",
+            Self::Anew(_) => "anew",
         }
     }
 }
@@ -396,7 +402,7 @@ pub fn begin(app: &tauri::AppHandle) {
         stands: Mutex::new(None),
         asked: Mutex::default(),
         ran: Mutex::default(),
-        tries: AtomicU8::new(0),
+        tries: crossing::Tries::default(),
     };
     if !app.manage(mirroring) {
         return;
@@ -414,7 +420,18 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
     let around = Around {
         session: &session,
         pace: &PACE,
-        crosses: &|| crossing(app, &session, |one| one.goes()).unwrap_or_default(),
+        crosses: &|| {
+            crossing(app, &session, |one| {
+                let crossed = one.goes();
+                let data = held(&session).paths.data().to_owned();
+                stopped::told((&data, one.machine), crossed, |said| {
+                    let text = |lang: &str| crate::native::with(lang, said, &[]);
+                    crate::plugin_bridge::notice_of_a_mirror(app, &whose().plugin, "", text)
+                });
+                crossed
+            })
+            .unwrap_or_default()
+        },
         round: &|| rounded(app, &session, &forms),
         stands: &|now| stands(app, now),
         noted: &|| noted(app),
@@ -509,12 +526,18 @@ impl Going {
         }
     }
 
-    /// Those that stand still, with Agents once it could not take over for too long.
+    /// Those that stand still, with Agents once it could not take over for too long. Why Agents alone does comes after.
     fn still(&self, mut unready: BTreeSet<String>) -> Option<Stands> {
+        let agents = || BTreeSet::from([whose().plugin]);
         if self.crossed == Crossed::Stuck {
-            unready.insert(whose().plugin);
+            unready.append(&mut agents());
         }
-        (!unready.is_empty()).then_some(Stands::Unready(unready))
+        match self.crossed {
+            _ if !unready.is_empty() => Some(Stands::Unready(unready)),
+            Crossed::Denied => Some(Stands::Denied(agents())),
+            Crossed::Anew => Some(Stands::Anew(agents())),
+            Crossed::Settled | Crossed::Again | Crossed::Stuck => None,
+        }
     }
 
     fn told(&mut self, around: &Around<'_>, did: Option<Alone>) {
@@ -531,7 +554,8 @@ impl Going {
         };
         // A store nobody can read now is no reason to stop: the round goes by what was read last.
         let _ = crate::session::caught_up(around.session);
-        if self.due.goes_whole() {
+        // The yes of the person, which ends that one, only stirs.
+        if self.due.goes_whole() || self.crossed == Crossed::Anew {
             self.crossed = (around.crosses)();
         }
         let (state, home) = {

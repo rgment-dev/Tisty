@@ -5,6 +5,7 @@ use std::sync::Mutex;
 use tisty_core::api::syncing::agents::{self, GLOBAL, Kind, Ledger};
 
 use super::agents_chosen::{left_to_them, of_no_mirror, written_over};
+use super::agents_ledger;
 use super::agents_sync::{asked_to_write, gated, here, homes, joined_here, refused, round_now};
 use crate::session::{Aside, Reads};
 use crate::wiring::agents::{self as places, Homes};
@@ -22,7 +23,7 @@ pub struct ReaderSaid {
 }
 
 pub(crate) fn readers_said(session: &impl Reads, homes: &Homes, here: &str) -> Vec<ReaderSaid> {
-    let ledger = Ledger::open(session.paths().data(), here);
+    let ledger = agents_ledger::open(session.paths(), here);
     if !ledger.consented() {
         return Vec::new();
     }
@@ -65,7 +66,7 @@ pub(crate) fn reader_let(
 ) -> Answer<Vec<ReaderSaid>> {
     let id = skill_readers::dedicated_id(id)
         .ok_or_else(|| Refusal::about("cannotWrite", id.to_string()))?;
-    let mut ledger = Ledger::open(session.paths.data(), here);
+    let mut ledger = agents_ledger::open(&session.paths, here);
     ledger.let_read(id, yes);
     ledger.keep(session.paths.data()).map_err(refused)?;
     if yes {
@@ -185,7 +186,7 @@ pub(crate) fn theirs_foreseen(
     at: &Path,
     keep: bool,
 ) -> Answer<Option<TheirsForeseen>> {
-    let mut ledger = Ledger::open(session.paths.data(), here);
+    let mut ledger = agents_ledger::open(&session.paths, here);
     let Some(theirs) = theirs_at(session, homes, &ledger, at)? else {
         return Ok(None);
     };
@@ -235,7 +236,7 @@ pub(crate) fn theirs_chosen(
         asked_to_write(session)?;
     }
     let data = session.paths.data();
-    let mut ledger = Ledger::open(data, here);
+    let mut ledger = agents_ledger::open(&session.paths, here);
     let theirs = theirs_at(session, homes, &ledger, at)?
         .ok_or_else(|| Refusal::about("cannotWrite", at.to_string_lossy().into_owned()))?;
     if keep {

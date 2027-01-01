@@ -6,6 +6,7 @@ use tisty_core::event::{DeviceId, DocAdd, Filed, Said};
 use tisty_core::model::{Folder, FolderId, Kept};
 use tisty_core::{Op, State};
 
+use super::agents_ledger;
 use super::agents_sync::{docs_in, gated, refused, rewritten, root_of, tree};
 use crate::session::Reads;
 use crate::wiring::agents::{self as places, GLOBAL_FOLDER, Homes};
@@ -264,7 +265,8 @@ pub(crate) fn moved(
 // Sent away by hand on this computer, its file here is asked about rather than kept as this computer's own.
 fn left_as_moved(session: &Session, here: &str, files: &[String]) -> Answer<()> {
     let data = session.paths.data();
-    let Some(mut ledger) = Ledger::mine(data, here).filter(|_| !files.is_empty()) else {
+    let Some(mut ledger) = agents_ledger::mine(&session.paths, here).filter(|_| !files.is_empty())
+    else {
         return Ok(());
     };
     for file in files {
@@ -285,7 +287,8 @@ fn went_to(session: &Session, file: &str) -> Option<Option<DeviceId>> {
 // Moving it where this computer reads is the person's «apply here», unless another would write the same file.
 fn taken_as_moved(session: &Session, homes: &Homes, here: &str, files: &[String]) -> Answer<()> {
     let data = session.paths.data();
-    let Some(mut ledger) = Ledger::mine(data, here).filter(Ledger::consented) else {
+    let Some(mut ledger) = agents_ledger::mine(&session.paths, here).filter(Ledger::consented)
+    else {
         return Ok(());
     };
     let gate = gated(session, &ledger);

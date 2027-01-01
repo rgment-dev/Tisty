@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde_json::json;
-use tisty_core::api::syncing::agents::{HookYes, Seen};
+use tisty_core::api::syncing::agents::{HookYes, Ledger, Seen};
 use tisty_plugin::calls::agents::hooks::{
     HookDistroState, HookEntryState, HookPlaceState, HookState, HookUnfit,
 };

@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use tisty_core::api::documents::docs;
 use tisty_core::api::mcp::agent::secret_in;
-use tisty_core::api::syncing::agents::{self, Card, Kind, Ledger};
+use tisty_core::api::syncing::agents::{self, Card, Kind};
 use tisty_core::model::FolderId;
 use tisty_markdown::front;
 use tisty_plugin::bridge::ADD;
@@ -18,6 +18,7 @@ use crate::answers::agent_docs::global_made;
 use crate::answers::agents_draft::{Drafts, UNMADE};
 use crate::answers::agents_foreseen::{self as foreseeing, Touched};
 use crate::answers::agents_homes::Rooms;
+use crate::answers::agents_ledger;
 use crate::answers::agents_sync::{bodies, root_of};
 use crate::answers::{agent_skills, papers};
 use crate::plugin_bridge::{Refused, own_kinds};
@@ -274,7 +275,7 @@ pub(super) fn made(
     };
     let made = papers::made_with(session, Some(folder), None, text).map_err(|_| Refused::Failed)?;
     if is_global_rule(&card) {
-        let mut ledger = Ledger::open(session.paths.data(), here);
+        let mut ledger = agents_ledger::open(&session.paths, here);
         ledger.take_rule(&made.id, true);
         // It is made by now, so failing here would make whoever tries again make another.
         let _ = ledger.keep(session.paths.data());

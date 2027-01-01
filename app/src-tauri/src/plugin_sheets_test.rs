@@ -1596,7 +1596,7 @@ fn what_is_read_from_disk_names_the_keeper_the_open_ones_do() {
             let (sheets, approved) = kept_in(installed);
 
             assert_eq!(
-                folder_kept_by(&paths.plugins(), &paths.private(), true),
+                folder_keeper(&paths.plugins(), &paths.private(), true).map(|one| one.id),
                 sheets.keeper(&approved, &chosen),
                 "{at} {choice:?}"
             );

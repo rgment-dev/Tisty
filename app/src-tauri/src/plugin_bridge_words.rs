@@ -7,7 +7,7 @@ use tisty_core::api::documents::entries::{By, Reading};
 use tisty_core::api::documents::history;
 use tisty_core::api::links::brainstorm;
 use tisty_core::api::mcp::agent::secret_in;
-use tisty_core::api::syncing::agents::{self, Ledger};
+use tisty_core::api::syncing::agents;
 use tisty_core::event::Whence;
 use tisty_core::model::Kept;
 use tisty_core::{Paths, State};
@@ -17,6 +17,7 @@ use tisty_plugin::record::Installed;
 
 use super::Refused;
 use crate::answers::agents_gate::gated_on;
+use crate::answers::agents_ledger;
 use crate::answers::papers::{book_of, named_anew, writable};
 use crate::answers::weaving::ended_as;
 use crate::plugins::door::reach::{doc_reached, doc_writable};
@@ -185,7 +186,7 @@ impl<'a> Words<'a> {
         let me = held(self.session).store.device().clone();
         let (state, paths) = self.here();
         let here = tisty_core::machine::here().unwrap_or_default();
-        let ledger = Ledger::open(paths.data(), &here);
+        let ledger = agents_ledger::open(paths, &here);
         targets(&homes, &gated_on((state, paths, &me), &ledger), &ledger)
     }
 }

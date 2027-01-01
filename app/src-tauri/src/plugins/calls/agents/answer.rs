@@ -17,6 +17,7 @@ use tisty_plugin::calls::agents::{
 use tisty_plugin::calls::{Fault, Listed, json, read};
 
 use crate::answers::agent_changes::{Change, Kind as Waits, change_in};
+use crate::answers::agents_ledger;
 use crate::answers::{
     agent_docs, agent_drafts, agent_rows, agent_skills, agents_readers, agents_sync,
     agents_takeable, skill_meter, user_hooks,
@@ -72,7 +73,7 @@ struct Stands {
 }
 
 fn hook_agents(session: &impl Reads, here: &str) -> Vec<HookAgent> {
-    let consented = Ledger::open(session.paths().data(), here).consented();
+    let consented = agents_ledger::open(session.paths(), here).consented();
     crate::wiring::hook_agents(consented)
         .into_iter()
         .map(|(id, name, connected)| HookAgent {
@@ -355,7 +356,7 @@ fn caught_up_for(session: &Mutex<Session>, pass: &Pass) -> Result<Aside, Refused
 // The first yes to Agents is Tisty's own to ask for: a plugin only opens the dialog that comes after it.
 fn importing(session: &Session, here: &str, args: &Value) -> Result<Value, Fault> {
     let AgentsOpenImport { again: _ } = read(args)?;
-    let ledger = Ledger::open(session.paths.data(), here);
+    let ledger = agents_ledger::open(&session.paths, here);
     match said_yes(session, &ledger) {
         true => {
             kept_up(session)?;

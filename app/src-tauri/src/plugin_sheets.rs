@@ -9,17 +9,23 @@ use tisty_core::api::documents::docs;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::api::documents::entries::By;
 use tisty_core::api::documents::policy;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_core::api::syncing::agents::Ledger;
 use tisty_core::api::syncing::holes;
 use tisty_core::model::Kept;
 use tisty_core::{Paths, State};
 use tisty_markdown::front;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::bridge::holds;
 use tisty_plugin::bridge::unlocks;
 use tisty_plugin::calls::sheets::SheetChanged as Told;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::sheets::SheetParent;
 use tisty_plugin::cards::may_show as card_let;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::keeping::all_standing;
 use tisty_plugin::keeping::{
-    CHOSEN, Chosen, FOLDER, Offer, folder_kept_by, holder, may_keep_folder,
+    CHOSEN, Chosen, FOLDER, Offer, folder_keeper, holder, may_keep_folder,
 };
 use tisty_plugin::record::Installed;
 use tisty_plugin::sheets::{Sheet, makes, may_show, owner_of};
@@ -28,8 +34,12 @@ use tisty_plugin::stands::Stands;
 use crate::answers::brainstorming::made_anew;
 use crate::plugins::door::reach::{doc_judged, doc_reached, doc_writable};
 use crate::plugins::kept::approved::Approved;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::kept::synced;
 use crate::plugins::running::open::Opened;
 use crate::plugins::running::went::plugins_run_here;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::wiring::agents::whose;
 use crate::{Answer, Refusal, Session, held};
 
 const READS: &str = "docs.read";
@@ -397,7 +407,48 @@ pub fn only_main(window: &tauri::WebviewWindow) -> Answer<()> {
 
 /// Where no plugin runs none can be turned on, so nobody took the folder of the agents away.
 pub fn folder_kept(paths: &Paths, community: bool) -> bool {
-    !plugins_run_here() || folder_kept_by(&paths.plugins(), &paths.private(), community).is_some()
+    !plugins_run_here() || folder_keeper(&paths.plugins(), &paths.private(), community).is_some()
+}
+
+/// Why Tisty writes nothing in the agents' files, when it does not.
+pub fn agents_unwritten(paths: &Paths, community: bool) -> Option<Refusal> {
+    if !plugins_run_here() {
+        return None;
+    }
+    if folder_keeper(&paths.plugins(), &paths.private(), community).is_none() {
+        return Some(Refusal::of("pluginWentAgents"));
+    }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    {
+        // Its mirrors are what writes, or stopped, whoever shows the folder.
+        let all = all_standing(&paths.plugins(), community);
+        let agents = all.iter().find(|one| mirrors_agents(one));
+        agents.and_then(|agents| mirrors_held(paths, agents))
+    }
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    None
+}
+
+// One of 1.0 has no such permission, and Tisty writes for it as it always did.
+#[cfg(tisty_flag = "plugin_api_next")]
+fn mirrors_held(paths: &Paths, agents: &Installed) -> Option<Refusal> {
+    if !lets_mirrors_out(agents) {
+        return Some(Refusal::of("agentsDenied"));
+    }
+    // The old round would begin it again over the one nobody can read, before it is put aside.
+    Ledger::is_damaged(paths.data()).then(|| Refusal::of("agentsBookDamaged"))
+}
+
+/// Whether that is the Agents that works with mirrors.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub fn mirrors_agents(record: &Installed) -> bool {
+    record.speaks_next() && synced::whose(record) == whose()
+}
+
+/// Whether the person lets it write where other programs read and obey.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub fn lets_mirrors_out(record: &Installed) -> bool {
+    holds(record, "mirror.out") && holds(record, "mirror.obeyed")
 }
 
 /// Asked by the window, which offers and runs what writes in the agents' files only while somebody keeps their folder.

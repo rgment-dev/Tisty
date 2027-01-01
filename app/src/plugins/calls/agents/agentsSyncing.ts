@@ -102,11 +102,13 @@ async function turned(
     agent ? state.assistants.find((one) => one.id === agent)?.on : state.allOn;
   const state = await agentsState().catch(failed);
   if (!claim()) throw handless();
-  if (!agreed(state)) {
+  // With what was said unread nobody knows whether it is off, so turning it off is always written down.
+  const unsure = !on && state.unread;
+  if (!agreed(state) && !unsure) {
     if (!on) return DONE;
     const first = await firstTime(plugin, hand, asks(plugin, waiting, signal), signal);
     if (first !== DONE || isOn(await agentsState().catch(failed))) return first;
-  } else if (isOn(state) === on && (state.allOn || !agent)) return DONE;
+  } else if (!unsure && isOn(state) === on && (state.allOn || !agent)) return DONE;
   // With the whole folder paused each assistant reads as off, so the one asked for is written down all the same.
   await agentsTurn(agent ?? null, on).catch(failed);
   if (on) agentsBrought();

@@ -18,6 +18,8 @@
   "mirrorDid": "Brought “{{places}}” up to date without asking you.",
   "mirrorDidFiles": "Files changed: {{n}}.",
   "mirrorDidDocs": "Documents changed: {{n}}.",
+  "agentsStoppedDenied": "You did not let it write in the files your agents read, so they stay as they are. You can allow it in Settings › Plugins.",
+  "agentsStoppedAnew": "The file where Tisty kept what you approved on this computer was damaged, so you are asked again. Your files stay as they are.",
   "pluginSaves": "A file made by {{name}}",
   "recordSound": "Record sound",
   "recordPhoto": "Take a photo",

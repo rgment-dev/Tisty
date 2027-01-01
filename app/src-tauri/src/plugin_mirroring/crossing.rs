@@ -12,18 +12,19 @@ use tisty_core::api::syncing::mirror::{Book, DRAWER, Laid, Pause, signed, unsign
 use tisty_core::event::{DeviceId, Whose};
 use tisty_core::witness::{self, channel};
 use tisty_core::{Paths, State};
-use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 
+use super::stopped::Stopped;
 use super::turn::{self, Look};
 use crate::answers::agents_gate::gated_on;
 use crate::answers::agents_rest;
 use crate::plugin_next::mirror::here::{Ground as Judge, named};
+use crate::plugin_sheets::{lets_mirrors_out, mirrors_agents};
 use crate::plugins::kept::placed::carried::keep_used;
 use crate::plugins::kept::placed::led::Called;
 use crate::plugins::kept::placed::standing::Here as Computer;
-use crate::plugins::kept::{stored, synced};
+use crate::plugins::kept::stored;
 use crate::session::{Aside, Reads};
 use crate::surviving::survived;
 use crate::wiring::agents::{self as places, Homes, whose};
@@ -32,6 +33,15 @@ use crate::{Session, held};
 
 /// How many times in a row it is tried before the person is told. It is tried again after that too, only not so soon.
 const TRIES: u8 = 3;
+
+/// What is counted from one look to the next.
+#[derive(Default)]
+pub(super) struct Tries {
+    /// How many times in a row it could not go.
+    failed: AtomicU8,
+    /// How many looks in a row found the old book damaged. One that is locked or away is no such look.
+    damaged: AtomicU8,
+}
 
 /// How it stands with what has to go over on this computer.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -42,47 +52,46 @@ pub(super) enum Crossed {
     Again,
     /// It could not go for long enough to say so.
     Stuck,
+    /// The person does not let it write, so the old round ended too and every file stays as it is.
+    Denied,
+    /// Nobody could tell what the old book said, so it was put aside and the person is asked again.
+    Anew,
 }
 
 /// What the old book of this computer says about it.
 enum Led {
     /// The old round never wrote here, so there is nothing to wait for.
     Nothing,
-    /// One is kept and nobody can tell what it says.
+    /// One is kept and nobody can tell what it says now.
     Unread,
+    /// The same, and no wait mends it.
+    Damaged,
     Before(Ledger),
     Over(Ledger),
 }
 
 impl Led {
+    #[allow(clippy::disallowed_methods)]
     fn of(data: &Path, machine: &str) -> Self {
         match Ledger::whole(data, machine) {
             Some(one) if !one.consented() => Self::Nothing,
             Some(one) if agents::not_yet(&one) => Self::Before(one),
             Some(one) => Self::Over(one),
             None if !Ledger::is_kept(data) => Self::Nothing,
+            None if Ledger::is_damaged(data) => Self::Damaged,
             None if Ledger::mine(data, machine).is_none() => Self::Nothing,
             None => Self::Unread,
         }
     }
 }
 
-/// Whether that is the Agents that works with mirrors.
-fn mirrors(record: &Installed) -> bool {
-    record.speaks_next() && synced::whose(record) == whose()
-}
-
-/// Whether it may also write with them where the old round did.
-fn goes_over(record: &Installed) -> bool {
-    mirrors(record) && ["mirror.out", "mirror.obeyed"].map(|one| holds(record, one)) == [true, true]
-}
-
 /// Whether what it asks of its mirrors has to wait, as the old round is still the one that writes. Once it was told that
 /// it cannot go over, nothing is waited for.
-pub(super) fn busy(tries: &AtomicU8, (data, machine): (&Path, &str), record: &Installed) -> bool {
-    goes_over(record)
-        && tries.load(Ordering::Relaxed) < TRIES
-        && matches!(Led::of(data, machine), Led::Before(_) | Led::Unread)
+pub(super) fn busy(tries: &Tries, (data, machine): (&Path, &str), record: &Installed) -> bool {
+    mirrors_agents(record)
+        && lets_mirrors_out(record)
+        && tries.failed.load(Ordering::Relaxed) < TRIES
+        && !matches!(Led::of(data, machine), Led::Nothing | Led::Over(_))
 }
 
 pub(super) struct Crossing<'a> {
@@ -94,8 +103,7 @@ pub(super) struct Crossing<'a> {
     /// The plugin as the person has it now, or nothing when it is off, paused, withdrawn or gone.
     pub standing: &'a dyn Fn(&Whose) -> Option<Installed>,
     pub called: Called<'a>,
-    /// How many times in a row it could not go.
-    pub tries: &'a AtomicU8,
+    pub tries: &'a Tries,
 }
 
 /// What the mirrors are weighed with.
@@ -118,13 +126,22 @@ impl Crossing<'_> {
     /// Goes over when it still has to, or takes along a folder that is back since. Each thing it keeps leaves the old
     /// round going until the last one, so cut anywhere it is done again to the same end.
     pub fn goes(&self) -> Crossed {
-        let paths = held(self.session).paths.clone();
-        if matches!(Led::of(paths.data(), self.machine), Led::Nothing) {
-            return self.settled();
-        }
-        let Some(record) = (self.standing)(&whose()).filter(goes_over) else {
+        let Some(record) = (self.standing)(&whose()).filter(mirrors_agents) else {
             return self.settled();
         };
+        let paths = held(self.session).paths.clone();
+        let led = Led::of(paths.data(), self.machine);
+        if !lets_mirrors_out(&record) {
+            let settled = self.settled();
+            let wrote = matches!(led, Led::Before(_));
+            return if wrote { Crossed::Denied } else { settled };
+        }
+        Stopped::let_write(paths.data(), self.machine);
+        match led {
+            Led::Nothing => return self.anew(&paths),
+            Led::Before(_) | Led::Over(_) => Stopped::answered(paths.data(), self.machine),
+            Led::Unread | Led::Damaged => {}
+        }
         let broke = "taking over from the old round broke halfway";
         let tried = survived(|| self.tried(&paths, &record), channel::CLOUD, broke, &[]);
         tried.unwrap_or_else(|| self.failed())
@@ -139,9 +156,16 @@ impl Crossing<'_> {
             Err(TryLockError::Error(_)) => return self.failed(),
         };
         let led = Led::of(paths.data(), self.machine);
+        if matches!(led, Led::Damaged) {
+            return match more(&self.tries.damaged) < TRIES {
+                true => self.failed(),
+                false => self.aside(paths, &home).unwrap_or_else(|| self.failed()),
+            };
+        }
+        self.tries.damaged.store(0, Ordering::Relaxed);
         let done = self.looks(|here| match &led {
             Led::Nothing => Some(()),
-            Led::Unread => None,
+            Led::Unread | Led::Damaged => None,
             Led::Before(ledger) => {
                 self.opens(here, record, ledger).ok()?;
                 self.over(here, record)
@@ -157,15 +181,51 @@ impl Crossing<'_> {
         }
     }
 
+    /// With the session held, so that the old round puts no other in its place meanwhile.
+    fn aside(&self, paths: &Paths, home: &Path) -> Option<Crossed> {
+        let alone = held(self.session);
+        Stopped::asks_anew(paths.data(), self.machine).ok()?;
+        let at = (paths.data(), home, self.machine);
+        if !agents::put_aside(at, &whose()).ok()? {
+            return Some(Crossed::Again);
+        }
+        drop(alone);
+        let what =
+            "the old book of the agents was damaged, so it was put aside and all is asked again";
+        witness::warn(channel::CLOUD, what, &[]);
+        Some(self.anew(paths))
+    }
+
+    /// What was put aside is asked again until the person says yes to one, or takes all of them back.
+    fn anew(&self, paths: &Paths) -> Crossed {
+        let settled = self.settled();
+        if !Stopped::is_asked_anew(paths.data(), self.machine) {
+            return settled;
+        }
+        let Ok(book) = Book::open(&paths.mirrors(), self.machine) else {
+            return Crossed::Anew;
+        };
+        let session = held(self.session);
+        let its = (session.state.mirrors()).filter(|one| *one.whose == whose());
+        let its: Vec<(String, String)> = its.map(|one| (one.name(), one.print())).collect();
+        let yes = (its.iter()).any(|(name, print)| book.granted(name, print).is_some());
+        let none = !its.is_empty() && its.iter().all(|(name, _)| book.is_spent(name));
+        if !yes && !none {
+            return Crossed::Anew;
+        }
+        Stopped::answered(paths.data(), self.machine);
+        settled
+    }
+
     fn settled(&self) -> Crossed {
-        self.tries.store(0, Ordering::Relaxed);
+        for each in [&self.tries.failed, &self.tries.damaged] {
+            each.store(0, Ordering::Relaxed);
+        }
         Crossed::Settled
     }
 
     fn failed(&self) -> Crossed {
-        let tries = self.tries.load(Ordering::Relaxed).saturating_add(1);
-        self.tries.store(tries, Ordering::Relaxed);
-        match tries < TRIES {
+        match more(&self.tries.failed) < TRIES {
             true => Crossed::Again,
             false => Crossed::Stuck,
         }
@@ -233,9 +293,9 @@ impl Crossing<'_> {
         let ledger = match Led::of(data, self.machine) {
             Led::Nothing => return BTreeSet::new(),
             Led::Over(ledger) => ledger,
-            Led::Before(_) | Led::Unread => return every(seen.state()),
+            Led::Before(_) | Led::Unread | Led::Damaged => return every(seen.state()),
         };
-        let Some(record) = (self.standing)(&whose()).filter(mirrors) else {
+        let Some(record) = (self.standing)(&whose()).filter(mirrors_agents) else {
             return every(seen.state());
         };
         let left = self.looks(|here| {
@@ -308,7 +368,7 @@ impl Crossing<'_> {
         if !matches!(Led::of(data, self.machine), Led::Over(_)) {
             return;
         }
-        let Some(record) = (self.standing)(&whose()).filter(mirrors) else {
+        let Some(record) = (self.standing)(&whose()).filter(mirrors_agents) else {
             return;
         };
         let rooms = places::rooms(self.homes);
@@ -373,6 +433,12 @@ impl Crossing<'_> {
     }
 }
 
+fn more(count: &AtomicU8) -> u8 {
+    let now = count.load(Ordering::Relaxed).saturating_add(1);
+    count.store(now, Ordering::Relaxed);
+    now
+}
+
 fn each_room<'r>(rooms: &'r [(&'static str, PathBuf, &'static str)]) -> Vec<Room<'r>> {
     rooms.iter().map(places::as_room).collect()
 }
@@ -391,3 +457,7 @@ pub(super) fn every(state: &State) -> BTreeSet<String> {
 #[cfg(test)]
 #[path = "crossing_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "crossing_stopped_test.rs"]
+mod stopped_tests;

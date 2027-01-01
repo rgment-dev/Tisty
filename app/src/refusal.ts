@@ -72,6 +72,8 @@ const KNOWN = [
   "agentNoConsent",
   "agentOff",
   "pluginWentAgents",
+  "agentsDenied",
+  "agentsBookDamaged",
   "agentHeld",
   "agentDocChanged",
   "agentDocNotForPlugins",

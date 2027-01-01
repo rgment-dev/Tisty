@@ -1,12 +1,13 @@
-use tisty_core::api::syncing::agents::{self, Found, Kind, Ledger};
+use tisty_core::api::syncing::agents::{self, Found, Kind};
 use tisty_core::model::FolderId;
 
+use super::agents_ledger;
 use super::agents_sync::{gathered, memory_waiting_with, root_of, takeable_with};
 use crate::session::Reads;
 use crate::wiring::agents::{self as places, Homes};
 
 pub(crate) fn takeable(session: &impl Reads, homes: &Homes, here: &str) -> Option<Vec<String>> {
-    if !Ledger::open(session.paths().data(), here).consented() {
+    if !agents_ledger::open(session.paths(), here).consented() {
         return None;
     }
     let found = rules_and_skills(homes);
@@ -31,7 +32,7 @@ pub(crate) fn memory_waiting(session: &impl Reads, homes: &Homes, here: &str) ->
     let Some(root) = root_of(state) else {
         return Vec::new();
     };
-    if !Ledger::open(session.paths().data(), here).consented() {
+    if !agents_ledger::open(session.paths(), here).consented() {
         return Vec::new();
     }
     let (own, made) = agents::computer_folder(state, root, session.device());

@@ -148,7 +148,7 @@ pub(crate) fn loosened(
 #[cfg(tisty_flag = "plugin_api_next")]
 fn forgotten(session: &Session, homes: &Homes, here: &str, gone: &Target) -> Answer<Rounded> {
     let data = session.paths.data();
-    let mut ledger = Ledger::open(data, here);
+    let mut ledger = super::agents_ledger::open(&session.paths, here);
     agents_sync::unlead(data, &mut ledger, gone);
     ledger.forget(&gone.at);
     ledger.keep(data).map_err(refused)?;

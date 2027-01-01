@@ -758,3 +758,31 @@ fn a_ledger_written_before_brought_hooks_existed_reads_without_error() {
     let read = Ledger::open(data.path(), "machine-a");
     assert_eq!(read.brought("h").unwrap().from[0].taken, None);
 }
+
+#[test]
+fn one_spared_is_never_written_over_and_any_other_is_kept_as_ever() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    let at = super::super::folder(data).join(NAMED);
+
+    // Absent or read, nobody is asked.
+    let unasked = || -> bool { panic!("it was asked") };
+    let first = Ledger::open_sparing(data, "here", unasked);
+    assert!(!first.is_spared());
+    first.keep(data).unwrap();
+    assert!(!Ledger::open_sparing(data, "here", unasked).is_spared());
+
+    std::fs::write(&at, "{").unwrap();
+    for one in [
+        Ledger::open_sparing(data, "here", || true),
+        Ledger::mine_sparing(data, "here", || true).unwrap(),
+    ] {
+        assert!(one.is_spared());
+        assert!(!one.consented());
+        assert!(matches!(one.keep(data), Err(Refused::Damaged)));
+        assert_eq!(std::fs::read(&at).unwrap(), b"{");
+    }
+
+    Ledger::open(data, "here").keep(data).unwrap();
+    assert!(Ledger::whole(data, "here").is_some());
+}

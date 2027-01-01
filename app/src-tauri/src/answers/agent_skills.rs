@@ -3,13 +3,14 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use tisty_core::Op;
-use tisty_core::api::syncing::agents::{self, Card, Endings, GLOBAL, Kind, Ledger};
+use tisty_core::api::syncing::agents::{self, Card, Endings, GLOBAL, Kind};
 use tisty_core::event::{DeviceId, Filed};
 use tisty_core::model::DocId;
 
 use super::agent_docs::{called, global_made, named};
 use super::agent_rewrite::{approved, put_back};
 use super::agents_homes::Rooms;
+use super::agents_ledger;
 use super::agents_sync::{bodies, here, rewritten, root_of};
 use crate::session::Reads;
 use crate::wiring::agents::{self as places, Homes, Readers};
@@ -96,7 +97,7 @@ pub(crate) fn plan(
 }
 
 fn readers_here(session: &Session) -> Readers {
-    Ledger::open(session.paths.data(), &here()).readers()
+    agents_ledger::open(&session.paths, &here()).readers()
 }
 
 pub(crate) fn planned(
@@ -429,7 +430,7 @@ pub(crate) fn short_of_claude(session: &impl Reads, homes: &Homes) -> Vec<Short>
 }
 
 pub(crate) fn short_here(session: &impl Reads, homes: &Homes, here: &str) -> Vec<Short> {
-    if !Ledger::open(session.paths().data(), here).consented() {
+    if !agents_ledger::open(session.paths(), here).consented() {
         return Vec::new();
     }
     short_of_claude(session, homes)

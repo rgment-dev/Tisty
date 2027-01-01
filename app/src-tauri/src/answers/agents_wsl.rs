@@ -5,6 +5,7 @@ use std::sync::Mutex;
 use tisty_core::api::syncing::agents::{self, Bundled, Gate, Ledger};
 use tisty_core::api::syncing::mirror::Book;
 
+use super::agents_ledger;
 use super::agents_sync::{
     Rounded, agents_write, asked_to_write, here, loose_in, refused, root_of, rounded,
 };
@@ -172,7 +173,7 @@ fn looked_in(
     }
     let session = held(session);
     let mut ledger = ledger_of(session.paths.data(), name)?;
-    let mine = Ledger::open(session.paths.data(), &here());
+    let mine = agents_ledger::open(&session.paths, &here());
     let round = round_in(&session, &homes, &mine, &mut ledger, &bundled_here());
     Ok(counted(out, &round))
 }

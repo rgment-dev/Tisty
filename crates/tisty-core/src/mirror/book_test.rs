@@ -243,6 +243,47 @@ fn a_yes_is_to_each_place_where_it_led_and_to_no_other() {
 }
 
 #[test]
+fn asked_anew_every_yes_and_every_file_of_it_goes_and_what_they_stopped_stays() {
+    let home = tempfile::tempdir().unwrap();
+    let mut book = Book::fresh("dev_here");
+    let (given, back, other) = ("one/given", "one/back", "other/m");
+    for name in [given, back, other] {
+        assert!(book.began(name, led(&["a"])));
+        book.began_at(name, "b", PathBuf::from("out/b"));
+        book.pause(stopped(name, None), true);
+        let at = home.path().join(name.replace('/', "-"));
+        let mut row = row(&at, "one\n");
+        row.from = signed(name, "a");
+        book.agree(home.path(), row, "one\n").unwrap();
+    }
+    book.grant(back, None);
+
+    book.asks_anew(&by(false));
+
+    assert!(book.granted(given, "print").is_none());
+    assert!(book.granted(other, "print").is_some());
+    let left: Vec<_> = book.rows().map(|row| row.from.as_str()).collect();
+    assert_eq!(left, [signed(other, "a")]);
+    for name in [given, back, other] {
+        assert!(book.paused(name, "x", "a"), "{name}");
+    }
+    assert!(!book.began(back, led(&["a"])), "they had taken it back");
+    assert!(book.began(given, led(&["a"])));
+    book.began_at(given, "b", PathBuf::from("out/b"));
+    let given = book.granted(given, "print").unwrap();
+    assert!(given.reaches("b", Path::new("out/b")));
+}
+
+#[test]
+fn a_yes_from_before_is_not_put_over_one_given_since() {
+    let mut book = Book::fresh("dev_here");
+    book.grant("one/m", Some(led(&["a", "c"])));
+    assert!(book.began("one/m", led(&["a"])));
+    let given = book.granted("one/m", "print").unwrap();
+    assert!(given.reaches("c", Path::new("out/c")));
+}
+
+#[test]
 fn whoever_goes_takes_every_yes_along_and_none_of_another() {
     let mut book = Book::fresh("dev_here");
     let names = ["one/m", "loose:one/m", "one-more/m"];

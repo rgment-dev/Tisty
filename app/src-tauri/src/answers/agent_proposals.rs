@@ -1,7 +1,8 @@
 use tisty_core::api::mcp::hook_meter::Signal;
-use tisty_core::api::syncing::agents::{Card, Kind, Ledger, Unfit, proposable};
+use tisty_core::api::syncing::agents::{Card, Kind, Unfit, proposable};
 use tisty_core::event::{Op, Proposal as Settled};
 
+use super::agents_ledger;
 use super::agents_sync::{Line, compared};
 use super::hook_signals;
 use crate::plugin_journal::hand_named;
@@ -92,7 +93,7 @@ fn is_hook(body: &str) -> bool {
 
 // What runs here is the bytes of this computer's yes, so a hook's proposal is read against them when they are kept.
 fn registered_here(session: &impl Reads, file: &str) -> Option<Vec<u8>> {
-    let ledger = Ledger::open(session.paths().data(), &super::agents_sync::here());
+    let ledger = agents_ledger::open(session.paths(), &super::agents_sync::here());
     let yes = ledger.hook_yes(file)?;
     agents::script_kept(&ledger.scripts(session.paths().data()), yes)
 }

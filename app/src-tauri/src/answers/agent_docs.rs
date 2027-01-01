@@ -2,9 +2,11 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use tisty_core::Paths;
 use tisty_core::api::syncing::agents::{self, Card, Ledger, Refused, Seen, Standing, Target};
 
 use super::agent_ground::Ground;
+use super::agents_ledger;
 use super::agents_moving::{Scope, scope};
 use super::agents_sync::{refused, unled};
 use crate::session::{Aside, Reads};
@@ -316,8 +318,8 @@ pub(crate) fn placed_for(file: &str, all: &[Placed]) -> Vec<(Target, usize)> {
         .collect()
 }
 
-fn ledger(data: &Path) -> Ledger {
-    Ledger::open(data, &tisty_core::machine::here().unwrap_or_default())
+fn ledger(paths: &Paths) -> Ledger {
+    agents_ledger::open(paths, &tisty_core::machine::here().unwrap_or_default())
 }
 
 struct Opened {
@@ -369,7 +371,7 @@ fn opened(
     machine: &str,
     file: &str,
 ) -> Option<Opened> {
-    let ledger = Ledger::open(session.paths().data(), machine);
+    let ledger = agents_ledger::open(session.paths(), machine);
     let ground = Ground::under(file, session, homes, &ledger)?;
     opened_on(session, homes, ledger, Arc::new(ground), file)
 }
@@ -597,7 +599,7 @@ fn settled(
         let mut one = held(session);
         then(&mut one)?;
         if let Some(homes) = Homes::here() {
-            let mut ledger = Ledger::open(one.paths.data(), &machine);
+            let mut ledger = agents_ledger::open(&one.paths, &machine);
             super::agents_sync::round_now(&one, &homes, &mut ledger);
         }
     }
@@ -609,7 +611,7 @@ fn taken_here(session: &Mutex<Session>, file: &str, here: bool) -> Answer<Option
     let homes = Homes::here();
     let was = {
         let now = held(session);
-        let was = Ledger::open(now.paths.data(), &machine);
+        let was = agents_ledger::open(&now.paths, &machine);
         take_here(&now, homes.as_ref(), &machine, file, here)?;
         was
     };
@@ -638,7 +640,7 @@ pub(crate) fn take_here(
     here: bool,
 ) -> Answer<()> {
     let data = session.paths.data();
-    let mut ledger = Ledger::open(data, machine);
+    let mut ledger = agents_ledger::open(&session.paths, machine);
     match homes {
         Some(homes) => {
             let gate = super::agents_sync::gated(session, &ledger);
@@ -671,7 +673,7 @@ pub(crate) fn agree(
     let hand = crate::signing(&session.state);
     session.retell_written(file, &body, hand);
     if let Some(homes) = homes {
-        let mut ledger = Ledger::open(session.paths.data(), machine);
+        let mut ledger = agents_ledger::open(&session.paths, machine);
         super::agents_sync::round_now(session, homes, &mut ledger);
     }
     Ok(())
@@ -769,7 +771,7 @@ pub(crate) fn card_naming(
     file: &str,
     may: &dyn Fn(&str) -> bool,
 ) -> Answer<Option<AgentDoc>> {
-    let ledger = Ledger::open(seen.paths().data(), machine);
+    let ledger = agents_ledger::open(seen.paths(), machine);
     let ground = super::agent_ground::shared(session, seen, homes, &ledger, file);
     match opened_on(seen, Some(homes), ledger, ground, file) {
         Some(opened) => carded_naming(seen, Some(homes), opened, file, may).map(Some),
@@ -943,9 +945,10 @@ fn text(bytes: &[u8]) -> String {
 
 fn done_at(session: &Mutex<Session>, file: &str, at: &str, asked: Asked) -> Answer<Option<String>> {
     let (data, target, _) = one_place(&held(session), file, at)?;
+    let paths = held(session).paths.clone();
     // What writes waits for any sync round, which writes the same files under the lock.
     let _writing = matches!(asked, Asked::Restore { .. }).then(|| held(session));
-    done(&data, &ledger(&data), &target, &asked)
+    done(&data, &ledger(&paths), &target, &asked)
 }
 
 // Brought words are written as the assistant whose file they come from, so the history keeps what the
@@ -985,13 +988,13 @@ pub(crate) fn kept_in(
         return Err(Refusal::of("agentBringSame"));
     }
     let twins = crate::wiring::shared_skills::twins_of(
-        &super::agents_sync::gated(session, &ledger(session.paths.data())),
+        &super::agents_sync::gated(session, &ledger(&session.paths)),
         file,
     );
     super::agents_sync::rewritten_by(session, file, &body, Some(by.to_string()))?;
     super::agents_sync::rewritten_twins(session, &twins, file, &body, Some(by.to_string()))?;
     if let Some(homes) = homes {
-        let mut ledger = ledger(session.paths.data());
+        let mut ledger = ledger(&session.paths);
         super::agents_sync::round_now(session, homes, &mut ledger);
     }
     Ok(None)

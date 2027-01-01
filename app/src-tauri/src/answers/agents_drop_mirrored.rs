@@ -10,6 +10,7 @@ use tisty_core::model::DocId;
 use tisty_plugin::record::Installed;
 
 use super::super::agents_chosen::{Said, as_led};
+use super::super::agents_ledger;
 use super::{
     Answered, Dropped, Loose, NotTaken, Reach, gated, going, ids_of, loose_in, named, root_of,
 };
@@ -62,7 +63,7 @@ impl Mirrored {
     }
 
     pub fn of_ids(session: &Session, here: &str, ids: &[String]) -> Option<Self> {
-        let ledger = Ledger::open(session.paths.data(), here);
+        let ledger = agents_ledger::open(&session.paths, here);
         Self::of(session, &ledger, &going(session, &ids_of(ids)))
     }
 
@@ -119,7 +120,7 @@ impl Choice {
         (here, was): (&str, &Ledger),
         (asked, goes): Said<'_>,
     ) -> Self {
-        let now = Ledger::open(session.paths.data(), here);
+        let now = agents_ledger::open(&session.paths, here);
         if !now.went_over() {
             return Self::default();
         }
@@ -199,7 +200,7 @@ pub fn loose_gone(
 ) -> Answer<Option<Target>> {
     let kept = {
         let now = held(session);
-        let ledger = Ledger::open(now.paths.data(), here);
+        let ledger = agents_ledger::open(&now.paths, here);
         let mut loose = loose_now(&now, homes, &ledger).into_iter();
         loose.find(|(one, _)| one.at == at).and_then(|(_, target)| {
             let kept = Mirrored::of_file(&now, &ledger, &target.at)?;

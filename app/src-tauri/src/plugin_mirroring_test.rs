@@ -260,7 +260,12 @@ fn what_cannot_take_over_is_tried_again_soon_and_told_only_once_it_was_too_long(
 
         assert!(turns(Crossed::Stuck) > QUICK.busy);
         let agents = BTreeSet::from(["agents".to_owned()]);
-        assert_eq!(told.take(), Some(Stands::Unready(agents)));
+        assert_eq!(told.take(), Some(Stands::Unready(agents.clone())));
+
+        turns(Crossed::Denied);
+        assert_eq!(told.take(), Some(Stands::Denied(agents.clone())));
+        turns(Crossed::Anew);
+        assert_eq!(told.take(), Some(Stands::Anew(agents)));
 
         turns(Crossed::Settled);
         assert_eq!(told.take(), None);

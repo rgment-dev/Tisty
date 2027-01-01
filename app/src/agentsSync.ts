@@ -72,7 +72,7 @@ export type AgentsStage = "unbrought" | "brought" | "syncs";
 // The count comes from the core alone, so the sidebar and Settings never tell two stages apart.
 export const agentsStage = (root: string | null, state: AgentsState | null): AgentsStage | null => {
   if (!root) return "unbrought";
-  if (!state) return null;
+  if (!state || state.unread) return null;
   if (agentsLit(state)) return "syncs";
   return state.held > 0 || state.consented ? "brought" : "unbrought";
 };

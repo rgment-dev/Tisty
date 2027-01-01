@@ -3,8 +3,9 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use tisty_core::api::mcp::skill_runs::{self, By, SkillRun};
-use tisty_core::api::syncing::agents::{self, Card, Kind, Ledger};
+use tisty_core::api::syncing::agents::{self, Card, Kind};
 
+use super::agents_ledger;
 use super::agents_sync::{bodies, here};
 use crate::session::{Aside, Reads};
 use crate::wiring::agents::{self as places, Homes};
@@ -61,7 +62,7 @@ pub(super) fn installed(session: &impl Reads, homes: &Homes) -> Vec<Installed> {
 /// Each skill of this computer, with the document that holds it.
 fn installed_here(session: &impl Reads, homes: &Homes, here: &str) -> Vec<(String, Installed)> {
     let me = session.device().clone();
-    let readers = Ledger::open(session.paths().data(), here).readers();
+    let readers = agents_ledger::open(session.paths(), here).readers();
     let skills = bodies(session).into_iter().filter_map(|(file, body)| {
         let card = Card::of(&body)?;
         let mine = card.computer.as_ref().is_none_or(|one| *one == me);
@@ -232,7 +233,7 @@ pub(crate) fn skills(
         let session = held(session);
         (Aside::of(&session), session.config.skill_use())
     };
-    let ledger = Ledger::open(seen.paths().data(), here);
+    let ledger = agents_ledger::open(seen.paths(), here);
     let looks = on && homes.is_some() && ledger.consented();
     Skills {
         all: homes.map_or_else(Vec::new, |homes| installed_here(&seen, homes, here)),
@@ -261,7 +262,7 @@ pub(crate) fn skill_meters(session: &Mutex<Session>, homes: &Homes, here: &str) 
         let session = held(session);
         (Aside::of(&session), session.config.skill_use())
     };
-    if !Ledger::open(seen.paths().data(), here).consented() {
+    if !agents_ledger::open(seen.paths(), here).consented() {
         return Vec::new();
     }
     let installed = installed(&seen, homes);

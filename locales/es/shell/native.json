@@ -18,6 +18,8 @@
   "mirrorDid": "Puso al día «{{places}}» sin preguntarte.",
   "mirrorDidFiles": "Archivos cambiados: {{n}}.",
   "mirrorDidDocs": "Documentos cambiados: {{n}}.",
+  "agentsStoppedDenied": "No le diste permiso para escribir en los archivos que leen tus agentes, así que quedan como están. Puedes dárselo en Configuración › Complementos.",
+  "agentsStoppedAnew": "Se dañó el archivo donde Tisty guardaba lo que aprobaste en este equipo, así que te lo vuelve a preguntar. Tus archivos quedan como están.",
   "pluginSaves": "Un archivo hecho por {{name}}",
   "recordSound": "Grabar audio",
   "recordPhoto": "Tomar una foto",

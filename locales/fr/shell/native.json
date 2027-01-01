@@ -18,6 +18,8 @@
   "mirrorDid": "A mis à jour «{{places}}» sans te demander.",
   "mirrorDidFiles": "Fichiers modifiés : {{n}}.",
   "mirrorDidDocs": "Documents modifiés : {{n}}.",
+  "agentsStoppedDenied": "Tu ne l'as pas autorisée à écrire dans les fichiers que lisent tes agents, ils restent donc tels quels. Tu peux l'autoriser dans Réglages › Extensions.",
+  "agentsStoppedAnew": "Le fichier où Tisty gardait ce que tu avais approuvé sur cet ordinateur a été endommagé, Tisty te le redemande donc. Tes fichiers restent tels quels.",
   "pluginSaves": "Un fichier créé par {{name}}",
   "recordSound": "Enregistrer du son",
   "recordPhoto": "Prendre une photo",
