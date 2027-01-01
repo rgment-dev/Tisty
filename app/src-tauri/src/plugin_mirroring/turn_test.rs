@@ -553,61 +553,68 @@ fn a_file_a_plugin_shapes_keeps_the_password_that_came_covered_whatever_is_done_
 }
 
 #[test]
-fn a_password_let_in_is_given_to_the_plugin_only_until_the_person_takes_it_back() {
-    let room = Room::shaped(BOTH);
-    let docs = ["One", "Two"].map(|one| room.doc(&format!("# {one}\n\nFirst.\n")));
-    went(&room);
-    went(&room);
-    let key = "ghp_1234567890abcdefghijklmnopqrstuvwx";
-    for name in ["One", "Two"] {
-        room.writes(
-            &format!("{name}.log"),
-            &in_file(&format!("# {name}\n\n{key}\n")),
+fn a_password_let_in_is_given_to_the_plugin_only_until_the_person_takes_it_back_or_its_permission()
+{
+    for by_word in [true, false] {
+        let room = Room::shaped(BOTH);
+        let docs = ["One", "Two"].map(|one| room.doc(&format!("# {one}\n\nFirst.\n")));
+        went(&room);
+        went(&room);
+        let key = concat!("ghp_", "1234567890abcdefghijklmnopqrstuvwx");
+        for name in ["One", "Two"] {
+            room.writes(
+                &format!("{name}.log"),
+                &in_file(&format!("# {name}\n\n{key}\n")),
+            );
+        }
+        let record = holding(
+            &whose().plugin,
+            &["docs.read", "mirror.out", "mirror.in", "secrets.pass"],
         );
+        let (paths, root) = (held(&room.session).paths.clone(), room.shown());
+        let from = Source {
+            toward: Toward::In,
+            place: kept::source_of("notes"),
+            title: "Notes".into(),
+            mark: root.to_string_lossy().into_owned(),
+            kind: SourceKind::Folder,
+            stays: true,
+        };
+        let says = |word| {
+            let told = Readers::in_a_round(&paths, &record, (Toward::In, true)).unwrap();
+            plugin_passing::says(&paths.private(), &record.id, (&from, None), word, &told);
+        };
+        says(Word::AsIs);
+        let (given, passes) = (RefCell::new(Vec::new()), Cell::new(true));
+        let without = holding(&whose().plugin, &["docs.read", "mirror.out", "mirror.in"]);
+        let goes = |taken: bool| {
+            round(&Ground {
+                session: &room.session,
+                machine: &room.machine,
+                on: &|look| room.on(look),
+                standing: &|_| Some(if passes.get() { &record } else { &without }.clone()),
+                before: &|_, _| BTreeSet::new(),
+                wrote: &|_| (),
+                forms: &room.forms,
+                ask: &|_, piece| {
+                    given.borrow_mut().push(piece.text.contains(key));
+                    if taken {
+                        match by_word {
+                            true => says(Word::Covered),
+                            false => passes.set(false),
+                        }
+                    }
+                    quoted(piece)
+                },
+            })
+        };
+        goes(true);
+        assert_eq!(given.take(), [true], "the other one is not given any more");
+        goes(false);
+        goes(false);
+        assert_eq!(given.take(), [false, false]);
+        assert!(docs.iter().all(|one| !room.body(*one).contains(key)));
     }
-    let record = holding(
-        &whose().plugin,
-        &["docs.read", "mirror.out", "mirror.in", "secrets.pass"],
-    );
-    let (paths, root) = (held(&room.session).paths.clone(), room.shown());
-    let from = Source {
-        toward: Toward::In,
-        place: kept::source_of("notes"),
-        title: "Notes".into(),
-        mark: root.to_string_lossy().into_owned(),
-        kind: SourceKind::Folder,
-        stays: true,
-    };
-    let says = |word| {
-        let told = Readers::of_documents(&paths, &record, true).unwrap();
-        plugin_passing::says(&paths.private(), &record.id, (&from, None), word, &told);
-    };
-    says(Word::AsIs);
-    let given = RefCell::new(Vec::new());
-    let goes = |taken: bool| {
-        round(&Ground {
-            session: &room.session,
-            machine: &room.machine,
-            on: &|look| room.on(look),
-            standing: &|_| Some(record.clone()),
-            before: &|_, _| BTreeSet::new(),
-            wrote: &|_| (),
-            forms: &room.forms,
-            ask: &|_, piece| {
-                given.borrow_mut().push(piece.text.contains(key));
-                if taken {
-                    says(Word::Covered);
-                }
-                quoted(piece)
-            },
-        })
-    };
-    goes(true);
-    assert_eq!(given.take(), [true], "the other one is not given any more");
-    goes(false);
-    goes(false);
-    assert_eq!(given.take(), [false, false]);
-    assert!(docs.iter().all(|one| !room.body(*one).contains(key)));
 }
 
 #[test]

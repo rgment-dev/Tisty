@@ -48,8 +48,8 @@ pub struct KeysHere {
     titles: BTreeMap<(Whose, String), String>,
     /// Whether the agents of the person read their documents, as they do until it is known.
     agents: Cell<bool>,
-    /// Who reads what each plugin brings, looked for once and only when a password comes.
-    readers: RefCell<BTreeMap<Whose, Option<Readers>>>,
+    /// Who reads what each plugin brings or is given, looked for once and only when there is a password.
+    readers: RefCell<BTreeMap<(Whose, Toward), Option<Readers>>>,
     unsaid: RefCell<BTreeMap<String, One>>,
 }
 
@@ -74,10 +74,10 @@ impl KeysHere {
         self.readers.take();
     }
 
-    fn readers(&self, by: &Whose, record: &Installed) -> Option<Readers> {
+    fn readers(&self, by: &Whose, record: &Installed, toward: Toward) -> Option<Readers> {
         let mut all = self.readers.borrow_mut();
-        let one = all.entry(by.clone());
-        one.or_insert_with(|| Readers::of_documents(&self.paths, record, self.agents.get()))
+        let one = all.entry((by.clone(), toward));
+        one.or_insert_with(|| Readers::in_a_round(&self.paths, record, (toward, self.agents.get())))
             .clone()
     }
 
@@ -100,6 +100,10 @@ impl KeysHere {
     fn leaves(&self, what: &Leaving<'_>) -> Result<One, Why> {
         let (by, _, place) = unsigned(what.from).ok_or(Why::Unread)?;
         let about = clashes::named_by(what.from, what.doc, what.at, what.part);
+        let toward = match what.turned {
+            true => Toward::Shaped,
+            false => Toward::Out,
+        };
         // Two readings of the same bytes would not show the same ones.
         let keys = match what.words.contains(&0) {
             true => Default::default(),
@@ -109,7 +113,7 @@ impl KeysHere {
             }
         };
         Ok(One {
-            from: self.from((&by, place), what.root, Toward::Out),
+            from: self.from((&by, place), what.root, toward),
             plugin: by.plugin,
             what: Holding {
                 about,
@@ -118,6 +122,23 @@ impl KeysHere {
                 keys,
             },
         })
+    }
+
+    /// What the person said of it, or that it is not theirs to say.
+    fn said_of(&self, what: &Leaving<'_>, one: &One) -> Result<Option<Word>, Why> {
+        let (private, from) = (self.paths.private(), &one.from);
+        if !what.turned {
+            let said = plugin_passing::said_going_out(&private, &one.plugin, from, &one.what);
+            return Ok(said);
+        }
+        let (by, ..) = unsigned(what.from).ok_or(Why::Unread)?;
+        let record = self.plugins.get(&by).ok_or(Why::Off)?;
+        let now = (self.readers(&by, record, from.toward)).ok_or(Why::Failed)?;
+        let said = plugin_passing::said_in_a_round(&private, record, (from, &one.what), &now);
+        match said.is_none() && !holds(record, PASS) {
+            true => Err(Why::Secret),
+            false => Ok(said),
+        }
     }
 
     /// Whether the person said nothing yet of the passwords that come from there.
@@ -144,8 +165,7 @@ impl Keys for KeysHere {
         if one.what.keys.is_empty() {
             return Err(Why::Secret);
         }
-        let private = self.paths.private();
-        match plugin_passing::said_going_out(&private, &one.plugin, &one.from, &one.what) {
+        match self.said_of(what, &one)? {
             Some(Word::AsIs) => Ok(()),
             Some(_) => Err(Why::Secret),
             None => {
@@ -180,14 +200,14 @@ impl Keys for KeysHere {
             found: veiled::veiled(&text, what.hides, &seal).found,
             keys,
         };
-        let now = self.readers(&by, record).ok_or(Why::Failed)?;
+        let now = (self.readers(&by, record, from.toward)).ok_or(Why::Failed)?;
         let private = self.paths.private();
         let of_it = kept::said_of_it(&private, &record.id, &from, &one);
         // Covering them all would take from the document the ones the person has in it, so they say it of that very file.
         let takes = !one.keys.is_disjoint(&had);
         let left = matches!(of_it, Some((Word::LeftOut, _)));
         let waits = holds(record, PASS) || takes || left;
-        let said = plugin_passing::said_coming_in(&private, record, (&from, &one), &now);
+        let said = plugin_passing::said_in_a_round(&private, record, (&from, &one), &now);
         let enough =
             |word: &Word| *word != Word::Covered || !takes || of_it == Some((Word::Covered, true));
         match said.filter(enough) {

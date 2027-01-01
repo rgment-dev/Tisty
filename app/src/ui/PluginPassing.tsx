@@ -43,12 +43,19 @@ const TITLE = {
   read: "pluginPassingTitle",
   in: "pluginPassingInTitle",
   out: "pluginPassingOutTitle",
+  shaped: "pluginPassingShapedTitle",
 } as const;
 const ONCE = {
   read: "pluginPassingOnce",
   in: "pluginPassingInOnce",
   out: "pluginPassingOnce",
+  shaped: "pluginPassingShapedOnce",
 } as const;
+const GO_OUT: Readonly<Record<PassingWord, Word>> = {
+  covered: "pluginPassingOutGoLeftOut",
+  leftOut: "pluginPassingOutGoLeftOut",
+  asIs: "pluginPassingOutGoAsIs",
+};
 const GO: Readonly<Record<PassingToward, Readonly<Record<PassingWord, Word>>>> = {
   read: {
     covered: "pluginPassingGoCovered",
@@ -60,12 +67,11 @@ const GO: Readonly<Record<PassingToward, Readonly<Record<PassingWord, Word>>>> =
     leftOut: "pluginPassingGoLeftOut",
     asIs: "pluginPassingGoAsIs",
   },
-  out: {
-    covered: "pluginPassingOutGoLeftOut",
-    leftOut: "pluginPassingOutGoLeftOut",
-    asIs: "pluginPassingOutGoAsIs",
-  },
+  out: GO_OUT,
+  shaped: GO_OUT,
 };
+/** A file of the person's, whoever makes it. */
+const toFile = (toward: PassingToward): boolean => toward === "out" || toward === "shaped";
 
 const keysIn = (things: readonly PassingThing[]): number =>
   things.reduce((all, { keys, more }) => all + Math.max(1, keys.length + more), 0);
@@ -145,9 +151,12 @@ function Readers({ passing, keys, end }: AllReads) {
       <ul className="mt-0.5 list-disc space-y-0.5 pl-4">
         <Reader name={plainToSee(own.name)} reader={own} keys={keys} />
       </ul>
+      {toward === "shaped" && (
+        <p className="mt-1.5 text-soft">{perCount("pluginPassingOutReaders", keys)}</p>
+      )}
       {(kept.length > 0 || agents || travels) && (
         <>
-          {toward === "read" && (
+          {toward !== "in" && (
             <p className="mt-1.5 text-soft">{perCount("pluginPassingKeeps", keys)}</p>
           )}
           <ul className="mt-0.5 list-disc space-y-0.5 pl-4">
@@ -204,6 +213,11 @@ const leftOutWhy = (toward: PassingToward, name: string): string => {
   return t(toward === "in" ? "pluginPassingInLeftOutWhy" : "pluginPassingOutLeftOutWhy");
 };
 
+const nextOf = (toward: PassingToward, from: Passing["from"]): Word => {
+  if (toward === "shaped") return "pluginPassingNextShaped";
+  return toward === "out" ? "pluginPassingNextToFolder" : NEXT[from];
+};
+
 function Asked({ passing }: { passing: Passing }) {
   const { ticket, plugin, things, more, toward, words, from, fromTitle, lasts } = passing;
   const settled = useSettled(ticket);
@@ -252,7 +266,7 @@ function Asked({ passing }: { passing: Passing }) {
       <h3 className="text-[11.5px] text-faint [overflow-wrap:anywhere]">
         {from === "attached"
           ? t(FROM[from])
-          : fill(toward === "out" ? "pluginPassingToFolder" : FROM[from], plainToSee(fromTitle))}
+          : fill(toFile(toward) ? "pluginPassingToFolder" : FROM[from], plainToSee(fromTitle))}
       </h3>
       <ul
         data-passing-things
@@ -285,7 +299,7 @@ function Asked({ passing }: { passing: Passing }) {
           word="leftOut"
           chosen={word}
           onChoose={setWord}
-          label={t(toward === "out" ? "pluginPassingOutLeftOut" : "pluginPassingLeftOut")}
+          label={t(toFile(toward) ? "pluginPassingOutLeftOut" : "pluginPassingLeftOut")}
         >
           <p className="text-[11.5px] text-soft">{leftOutWhy(toward, name)}</p>
         </Choice>
@@ -294,7 +308,7 @@ function Asked({ passing }: { passing: Passing }) {
             word="asIs"
             chosen={word}
             onChoose={setWord}
-            label={t(toward === "out" ? "pluginPassingOutAsIs" : "pluginPassingAsIs")}
+            label={t(toFile(toward) ? "pluginPassingOutAsIs" : "pluginPassingAsIs")}
           >
             <Readers passing={passing} keys={keys} end={end} />
           </Choice>
@@ -311,7 +325,7 @@ function Asked({ passing }: { passing: Passing }) {
           onChange={(event) => setLasting(event.target.checked)}
         />
         <span>
-          {t(toward === "out" ? "pluginPassingNextToFolder" : NEXT[from])}
+          {t(nextOf(toward, from))}
           {once && <span className="block text-[11.5px]">{perCount(ONCE[toward], keys)}</span>}
         </span>
       </label>

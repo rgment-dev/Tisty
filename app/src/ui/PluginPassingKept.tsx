@@ -27,7 +27,18 @@ const SAID: Readonly<Record<PassingToward, Readonly<Record<PassingWord, Word>>>>
     leftOut: "pluginPassingOutKeptLeftOut",
     asIs: "pluginPassingOutKeptAsIs",
   },
+  shaped: {
+    covered: "pluginPassingShapedKeptLeftOut",
+    leftOut: "pluginPassingShapedKeptLeftOut",
+    asIs: "pluginPassingShapedKeptAsIs",
+  },
 };
+const FILES = {
+  read: "pluginPassingInFiles",
+  in: "pluginPassingInFiles",
+  out: "pluginPassingOutFiles",
+  shaped: "pluginPassingShapedFiles",
+} as const;
 
 interface Props {
   readonly id: string;
@@ -80,12 +91,7 @@ export default function PluginPassingKept({ id, kept, working, onTake }: Props) 
                   </span>
                 )}
                 {files > 0 && (
-                  <span className="block text-soft">
-                    {perCount(
-                      toward === "out" ? "pluginPassingOutFiles" : "pluginPassingInFiles",
-                      files,
-                    )}
-                  </span>
+                  <span className="block text-soft">{perCount(FILES[toward], files)}</span>
                 )}
               </span>
               <button

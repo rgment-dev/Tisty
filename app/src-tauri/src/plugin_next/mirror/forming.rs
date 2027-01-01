@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 use tisty_core::api::documents::docs::BODY_AT_MOST;
-use tisty_core::api::sharing::veiled::{Hides, Seal, holds_a_mark, missing, veiled};
+use tisty_core::api::sharing::veiled::{Hides, Seal, holds_a_mark, missing};
 use tisty_core::api::syncing::linked::printed;
 use tisty_core::api::syncing::mirror::{self, Formed, Gives};
 use tisty_core::api::syncing::shaping::{self, Cut, Look, One, Why};
@@ -348,8 +348,8 @@ fn as_one(one: tisty_plugin::calls::mirror::ShapedOne) -> Result<One, Trouble> {
 fn file_of(one: &Wanted<'_>, ask: Ask<'_>) -> Result<Vec<u8>, Trouble> {
     let of: Thing =
         serde_json::from_value(json!({ "doc": one.doc })).map_err(|_| Trouble::Read(Why::Bad))?;
-    // A secret of the document would reach the plugin covered, and the file with the mark in its place.
-    if holds_a_mark(one.words) || !veiled(one.words, Hides::Known, &one.seal).found.is_empty() {
+    // The mark would take the place of the real one in the file.
+    if holds_a_mark(one.words) {
         return Err(Trouble::Covered);
     }
     let shaped = ask(one, &piece(one, of, one.words.to_owned())).map_err(Trouble::Shape)?;

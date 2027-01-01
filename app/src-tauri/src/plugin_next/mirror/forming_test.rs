@@ -313,20 +313,28 @@ fn a_secret_the_person_lets_in_reaches_the_plugin_as_it_is_and_one_it_leaves_out
 }
 
 #[test]
-fn a_document_with_a_secret_or_a_mark_never_goes_to_its_file() {
+fn a_document_let_out_with_its_secret_is_turned_as_it_is_and_one_with_a_mark_never() {
     let ground = Ground::new();
     let mark = veiled(
         &format!("token: {TOKEN}"),
         Hides::Known,
         &Seal::new([7; 32], "a"),
     );
-    for words in [format!("token: {TOKEN}"), mark.text] {
-        let a = ground.wanted("a.log", &words, ShapeInto::File);
+    let turned = |words: &str| {
+        let a = ground.wanted("a.log", words, ShapeInto::File);
         let mut forms = Forms::default();
         forms.turn(std::slice::from_ref(&a), &ground.ask(loud));
-        assert_eq!(gave(&forms, &a), Err(Trouble::Covered));
-    }
+        gave(&forms, &a)
+    };
+    assert_eq!(turned(&mark.text), Err(Trouble::Covered));
     assert_eq!(ground.many(), 0);
+    let made = turned(&format!("token: {TOKEN}")).unwrap();
+    let Gives::File(made) = made else { panic!() };
+    assert!(
+        String::from_utf8(made)
+            .unwrap()
+            .contains(&TOKEN.to_uppercase())
+    );
 }
 
 #[test]

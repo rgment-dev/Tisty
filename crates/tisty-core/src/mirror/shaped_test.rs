@@ -38,7 +38,7 @@ struct Room {
     drops: bool,
 }
 
-const KEY: &str = "ghp_FAKEsecretTOKEN1234567890abcdefgh";
+const KEY: &str = concat!("ghp_", "FAKEsecretTOKEN1234567890abcdefgh");
 
 struct Doc<'a>(&'a mut String);
 
@@ -205,14 +205,29 @@ impl Room {
 }
 
 #[test]
-fn a_document_with_a_password_waits_with_no_question_when_a_plugin_makes_its_file() {
+fn a_document_with_a_password_is_turned_into_its_file_once_the_person_says_so() {
     let mut room = room(OUT);
-    room.doc = "# ghp_FAKEsecretTOKEN1234567890abcdefgh\n".into();
-    for says in [None, Some(Err(Why::Keys)), Some(Ok(()))] {
-        room.keys = says;
-        assert_eq!(room.round(), Act::Wait(Why::Secret));
+    room.doc = format!("# {KEY}\n");
+    for why in [Why::Keys, Why::Secret] {
+        room.keys = Some(Err(why));
+        assert_eq!(room.round(), Act::Wait(why));
     }
     assert!(room.asked.is_empty(), "its plugin is asked for nothing");
+    room.keys = Some(Ok(()));
+    assert_eq!(room.round(), Act::Write);
+    assert_eq!(room.says(), format!("[{KEY}]"));
+}
+
+#[test]
+fn a_file_found_there_is_compared_with_no_password_the_person_did_not_let_out() {
+    for (says, asks) in [(Err(Why::Keys), 0), (Err(Why::Secret), 0), (Ok(()), 1)] {
+        let mut room = room(BOTH);
+        room.keys = Some(says);
+        room.doc = format!("# {KEY}\n");
+        room.file("[theirs]");
+        assert_eq!(room.round(), Act::Wait(Why::Stranger));
+        assert_eq!(room.asked.len(), asks);
+    }
 }
 
 type Edits<'a> = &'a dyn Fn(&str) -> String;
@@ -289,8 +304,8 @@ fn a_password_comes_as_it_is_through_a_plugin_once_the_person_says_so() {
     assert_eq!(room.doc, format!("# {KEY}\n"));
     assert_eq!(room.round(), Act::Rest);
     room.doc = format!("# {KEY} and more\n");
-    assert_eq!(room.round(), Act::Wait(Why::Secret));
-    assert_eq!(room.says(), format!("[{KEY}]"));
+    assert_eq!(room.round(), Act::Write);
+    assert_eq!(room.says(), format!("[{KEY} and more]"));
 }
 
 #[test]
@@ -304,6 +319,19 @@ fn a_password_its_plugin_leaves_out_keeps_the_file_though_it_came_as_it_is() {
     room.doc = "# mine\n".into();
     assert_ne!(room.round(), Act::Write);
     assert_eq!(room.says(), format!("[{KEY}]"));
+}
+
+#[test]
+fn a_password_that_went_out_comes_back_as_it_went() {
+    let mut room = room(BOTH);
+    room.keys = Some(Ok(()));
+    room.doc = format!("# {KEY}\n");
+    assert_eq!(room.round(), Act::Write);
+    room.file(&format!("[more {KEY}]"));
+    assert_eq!(room.round(), Act::Bring);
+    assert_eq!(room.doc, format!("# more {KEY}\n"));
+    room.doc = format!("# less {KEY}\n");
+    assert_eq!(room.round(), Act::Write);
 }
 
 #[test]
@@ -325,9 +353,7 @@ fn a_password_that_only_the_plugin_put_in_the_file_stays_out() {
     let mut room = room(OUT);
     room.keys = Some(Ok(()));
     let mut formed = room.forms().unwrap();
-    formed.gives = Ok(Gives::File(
-        b"[ghp_FAKEsecretTOKEN1234567890abcdefgh]".to_vec(),
-    ));
+    formed.gives = Ok(Gives::File(format!("[{KEY}]").into_bytes()));
     assert_eq!(room.goes(Some(&formed)), Act::Wait(Why::Secret));
     assert!(!room.at().exists());
 }
@@ -409,7 +435,7 @@ struct TakesBack(std::cell::Cell<bool>);
 
 impl Keys for TakesBack {
     fn let_out(&self, _: &crate::mirror::Leaving<'_>) -> Result<(), Why> {
-        Ok(())
+        self.0.get().then_some(()).ok_or(Why::Keys)
     }
 
     fn let_in(&self, _: &crate::mirror::Arriving<'_>) -> Result<Seal, Why> {
@@ -448,6 +474,20 @@ fn a_plugin_may_be_given_a_password_only_while_its_file_and_the_word_of_the_pers
             keys.0.set(true);
             std::fs::write(&at, format!("[{KEY}]\nmore")).unwrap();
             assert!(!of(true).stands());
+
+            let words = format!("# {KEY}\n");
+            let thing = Thing {
+                words: &words,
+                ..thing.clone()
+            };
+            let out = Unformed {
+                thing: &thing,
+                from: Side::Doc,
+                ..of(false)
+            };
+            assert!(out.stands());
+            keys.0.set(false);
+            assert!(!out.stands());
         },
         None,
     );
@@ -629,6 +669,21 @@ fn what_connects_a_program_goes_neither_way_and_is_shown_to_no_plugin() {
     formed.gives = Ok(Gives::File(br#"{ "mcpServers": {} }"#.to_vec()));
     assert_eq!(made.goes(Some(&formed)), Act::Wait(Why::Connects));
     assert!(!made.at().exists());
+}
+
+#[test]
+fn a_password_let_out_is_written_as_the_format_of_its_file_writes_it_and_no_other_goes_with_it() {
+    let doc = "# password: Zx9\"Kq7vR2mW5tY8\n";
+    let its = r#"{ "password": "Zx9\"Kq7vR2mW5tY8" }"#;
+    let other = format!(r#"{{ "password": "Zx9\"Kq7vR2mW5tY8", "token": "{KEY}" }}"#);
+    for (made, act) in [(its, Act::Write), (&*other, Act::Wait(Why::Secret))] {
+        let mut room = room(OUT);
+        room.doc = doc.into();
+        room.keys = Some(Ok(()));
+        let mut formed = room.forms().unwrap();
+        formed.gives = Ok(Gives::File(made.into()));
+        assert_eq!(room.goes(Some(&formed)), act, "{made}");
+    }
 }
 
 #[test]

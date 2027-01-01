@@ -53,8 +53,8 @@ pub struct Unformed<'a> {
 }
 
 impl Unformed<'_> {
-    /// Whether its plugin may still be given the passwords of the file, if it was to be: they may be others now, or the
-    /// person may have said another thing.
+    /// Whether its plugin may still be given the passwords of that side, if it was to be: those of the file may be others
+    /// now, or the person may have said another thing.
     pub fn stands(&self) -> bool {
         let same = || match on_disk(self.thing) {
             Ok(Some((print, text))) => {
@@ -62,7 +62,10 @@ impl Unformed<'_> {
             }
             _ => false,
         };
-        !self.bare || same()
+        match self.from {
+            Side::Doc => self.thing.lets_out(self.thing.words.as_bytes()).is_ok(),
+            Side::File => !self.bare || same(),
+        }
     }
 }
 
@@ -93,9 +96,14 @@ pub fn unformed<'a>(book: &Book, things: &'a [Thing<'a>]) -> Vec<Unformed<'a>> {
                     (meant, act)
                 }
             };
+            let from = source(thing, act)?;
+            // Only to compare it with a file that is there already, its plugin would read what nobody let out.
+            if from == Side::Doc && thing.lets_out(thing.words.as_bytes()).is_err() {
+                return None;
+            }
             Some(Unformed {
                 thing,
-                from: source(thing, act)?,
+                from,
                 here: meant.here?,
                 there: meant.there,
                 bare: meant.bare,
@@ -287,7 +295,10 @@ fn does<'a>(book: &Book, one: &Thing<'a>, meant: &Meant) -> Result<(Act, Does<'a
             if covered(file) {
                 return Err(Why::Covered);
             }
-            one.lets_out(file)?;
+            // Of what the document says they were told, and of nothing its plugin put there.
+            if one.adds(file) {
+                return Err(Why::Secret);
+            }
             Ok((Act::Write, Does::Write(file)))
         }
         (Gives::Words(words), Side::File) => {
