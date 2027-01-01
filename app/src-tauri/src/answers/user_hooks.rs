@@ -2,6 +2,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use serde_json::json;
+use tisty_core::api::syncing::agents::hooks_went::HooksWent;
 use tisty_core::api::syncing::agents::{
     self, Card, Event, HookYes, Ledger, Reach, Seen, Tools, Trigger, hook_run,
 };
@@ -685,7 +686,7 @@ pub(crate) fn retired(session: &Session, gate: &agents::Gate, ledger: &mut Ledge
     retired_at(session, gate, ledger, wiring::hooks_place(None).ok())
 }
 
-pub(super) fn retired_at(
+pub(crate) fn retired_at(
     session: &Session,
     gate: &agents::Gate,
     ledger: &mut Ledger,
@@ -716,10 +717,12 @@ pub(super) fn retired_at(
         }
     }
     // What a gone document left: where it came from, and any entry that could not go back before.
+    let went_over = went_over(session.paths.data());
     let gone: Vec<String> = ledger
         .all_brought()
         .map(|(file, _)| file.to_string())
         .filter(|file| ledger.hook_yes(file).is_none() && gone_from(session, gate, file))
+        .filter(|file| !went_over(file))
         .collect();
     for file in gone {
         let back = super::hooks_original::settled(place.as_ref(), ledger, &file, &[]);
@@ -792,17 +795,25 @@ fn hooks_of(ledger: &Ledger) -> Vec<(String, HookYes)> {
         .collect()
 }
 
-fn gone_from(session: &impl Reads, gate: &agents::Gate, file: &str) -> bool {
+pub(crate) fn gone_from(session: &impl Reads, gate: &agents::Gate, file: &str) -> bool {
     let kept = session.state().docs.values().find(|one| one.file == file);
     let gone = kept.is_none_or(|one| one.archived || !agents::holds(session.state(), one));
     gone || matches!(gate.seen(file), Some(Seen::OtherComputer | Seen::Apart))
 }
 
+/// Those that are scripts now leave with what calls them, so until then what the person had stays out. With nobody to
+/// tell which, all wait.
+fn went_over(data: &Path) -> impl Fn(&str) -> bool {
+    let went = HooksWent::open(data, &super::agents_sync::here());
+    move |file| went.as_ref().is_none_or(|one| one.has(file))
+}
+
 /// Whether a round would take no hook out, here or in a distro.
 pub(crate) fn none_retired(session: &impl Reads, gate: &agents::Gate, ledger: &Ledger) -> bool {
     let stays = |file: &str| !gone_from(session, gate, file);
+    let went_over = went_over(session.paths().data());
     ledger.hooks().all(|(file, _)| stays(file))
-        && ledger.all_brought().all(|(file, _)| stays(file))
+        && (ledger.all_brought()).all(|(file, _)| stays(file) || went_over(file))
         && wiring::distros().iter().all(|name| {
             ledger_at(session, Some(name)).map_or(true, |(ledger, _)| {
                 ledger.hooks().all(|(file, _)| stays(file))

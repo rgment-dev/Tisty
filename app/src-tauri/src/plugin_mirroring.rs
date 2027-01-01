@@ -428,7 +428,7 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
                     let text = |lang: &str| crate::native::with(lang, said, &[]);
                     crate::plugin_bridge::notice_of_a_mirror(app, &whose().plugin, "", text)
                 });
-                if one.hooks(&|| crate::wiring::hooks_place(None).ok()) == Some(true) {
+                if one.hooks(&|| crate::wiring::hooks_place(None).ok()) {
                     live::moved(app, PROCESSES, Some(&whose().plugin));
                 }
                 crossed

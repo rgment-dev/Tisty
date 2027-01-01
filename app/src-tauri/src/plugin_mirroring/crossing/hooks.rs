@@ -6,6 +6,7 @@ use std::path::Path;
 use tisty_core::api::syncing::agents::hooks_went::{Ground, HooksWent, Plugin};
 use tisty_core::api::syncing::agents::{HookYes, Ledger, Seen};
 use tisty_core::event::Thing;
+use tisty_core::witness::channel;
 use tisty_plugin::approved;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::health::Marks;
@@ -14,31 +15,42 @@ use super::Crossing;
 use crate::answers::agents_gate::gated_on;
 use crate::answers::agents_sync::agents_write;
 use crate::answers::hooks_earlier::{self, Earlier, Which};
+use crate::answers::user_hooks::gone_from;
 use crate::plugin_sheets::mirrors_agents;
 use crate::plugins::kept::community::community_on;
 use crate::plugins::kept::scripts::KEEP;
+use crate::session::{Aside, Reads};
+use crate::surviving::survived;
 use crate::wiring::agents::whose;
 use crate::wiring::places::Place;
 use crate::{Session, held};
 
 impl Crossing<'_> {
-    /// Whether any went. It comes after the rest of what Agents had, as their book is one, and what cannot go now waits for
-    /// the next look. `place` is where the programs of this computer keep their files.
-    pub fn hooks(&self, place: &dyn Fn() -> Option<Place>) -> Option<bool> {
+    /// Whether the scripts of Agents changed. It comes after the rest of what Agents had, as their book is one, and what
+    /// cannot go now waits for the next look. `place` is where the programs of this computer keep their files.
+    pub fn hooks(&self, place: &dyn Fn() -> Option<Place>) -> bool {
+        let broke = "handing the approved hooks over broke halfway";
+        survived(|| self.hands(place), channel::HOOK, broke, &[]).flatten() == Some(true)
+    }
+
+    fn hands(&self, place: &dyn Fn() -> Option<Place>) -> Option<bool> {
         // It asks for the session too. Off in the window, its scripts go on, so only what goes over waits for it.
         let opens =
             (self.standing)(&whose()).is_some_and(|one| mirrors_agents(&one) && holds(&one, KEEP));
-        let session = held(self.session);
-        let (data, home) = (session.paths.data(), session.paths.plugins());
+        let seen = Aside::of(&held(self.session));
+        let (data, home) = (seen.paths().data(), seen.paths().plugins());
         let mut went = HooksWent::open(data, self.machine)?;
-        let left = |went: &HooksWent| {
-            let ledger = Ledger::whole(data, self.machine)?;
-            let any = ledger.hooks().any(|(file, _)| !went.has(file));
-            any.then_some(ledger)
-        };
-        if went.is_empty() && !(opens && left(&went).is_some()) {
+        let ledger = Ledger::whole(data, self.machine);
+        let left = ledger.as_ref().is_some_and(|ledger| {
+            let mut all = ledger.hooks();
+            all.any(|(file, _)| !went.has(file))
+        });
+        if went.is_empty() && !(opens && left) {
             return Some(false);
         }
+        let by = (seen.state(), seen.paths(), seen.device());
+        let gate = ledger.map(|ledger| gated_on(by, &ledger));
+        let session = held(self.session);
         let out = |yes: &HookYes| taken_out(data, yes, place());
         let on = Ground {
             data,
@@ -47,21 +59,21 @@ impl Crossing<'_> {
             plugin: stands(&session)?,
             out: agents_write(&*session).then_some(&out as &dyn Fn(&HookYes) -> bool),
         };
+        let was = went.clone();
+        if let Some(gate) = &gate {
+            went.end(&on, &|file| gone_from(&*session, gate, file));
+        }
         went.agree(&on);
-        let Some(ledger) = left(&went).filter(|_| opens) else {
-            return Some(false);
-        };
-        let (state, device) = (&session.state, &session.config.device_id);
-        let gate = gated_on((state, &session.paths, device), &ledger);
-        let mut any = false;
-        for (id, doc) in &state.docs {
-            let file = doc.file.as_str();
-            let stands = gate.seen(file) == Some(Seen::HookRegistered);
-            if stands && ledger.hook_yes(file).is_some() && !went.has(file) {
-                any |= went.go(&on, file, Thing::Doc(*id)).is_some();
+        if let Some(gate) = gate.filter(|_| opens) {
+            for (id, doc) in &session.state.docs {
+                let file = doc.file.as_str();
+                let stands = gate.seen(file) == Some(Seen::HookRegistered);
+                if stands && !went.has(file) && !gone_from(&*session, &gate, file) {
+                    let _ = went.go(&on, file, Thing::Doc(*id));
+                }
             }
         }
-        Some(any)
+        Some(went != was)
     }
 }
 
