@@ -3,7 +3,9 @@ use std::path::PathBuf;
 use tisty_core::api::documents::docs;
 use tisty_core::api::mcp::agent::secret_in;
 use tisty_core::api::syncing::agents::{self, Card, Kind};
+use tisty_core::event::DeviceId;
 use tisty_core::model::FolderId;
+use tisty_core::{Op, State};
 use tisty_markdown::front;
 use tisty_plugin::bridge::ADD;
 use tisty_plugin::calls::docs::{DocsAppend, DocsCreate};
@@ -16,8 +18,8 @@ use super::{Change, Desk, Wish, Written, assistant_of, made_by};
 use crate::Session;
 use crate::answers::agent_docs::global_made;
 use crate::answers::agents_draft::{Drafts, UNMADE};
-use crate::answers::agents_foreseen::{self as foreseeing, Touched};
-use crate::answers::agents_homes::Rooms;
+use crate::answers::agents_foreseen as foreseeing;
+use crate::answers::agents_homes::{Rooms, root_made};
 use crate::answers::agents_ledger;
 use crate::answers::agents_sync::{bodies, root_of};
 use crate::answers::{agent_skills, papers};
@@ -26,7 +28,7 @@ use crate::plugins::Pass;
 use crate::plugins::asking::writing::body;
 use crate::plugins::asking::writing::many::{self, Wanted};
 use crate::plugins::kept::kinds::own_kinds;
-use crate::wiring::agents::{Homes, landed};
+use crate::wiring::agents::{GLOBAL_FOLDER, Homes, landed};
 
 fn is_global_rule(card: &Card) -> bool {
     card.level == agents::GLOBAL && card.kind == Kind::Rule
@@ -64,11 +66,10 @@ impl Desk<'_> {
                 self.takes_in(at, &card)?;
                 drafts.made(&text, at)
             }
-            None if card.computer.is_some() => {
-                let (into, ops) = self.room_here(&card.level, ADD)?;
+            None => {
+                let (into, ops) = self.room_for(&card)?;
                 drafts.told(ops).made(&text, into)
             }
-            None => drafts.made(&text, self.globals_by(ADD)?),
         };
         // Their yes to a rule for all of them is also the one to apply it here.
         let mut ledger = self.ledger.clone();
@@ -77,6 +78,7 @@ impl Desk<'_> {
         }
         let one = foreseeing::drafted(self.session, self.homes, &ledger, &drafts);
         self.left_taken(&one, &[UNMADE], asked.leave_taken.0 == Some(true))?;
+        let one = self.promised(one);
         let untouched = self.untouched(&one, &[UNMADE]);
         let title = agents::shown(&text).map(|one| one.label);
         let mut change = self.over_files(wish, title, whom(&card)?, one)?;
@@ -86,14 +88,30 @@ impl Desk<'_> {
         Ok(Some(change))
     }
 
+    /// The folder its header asks for, and what is made on the way there.
+    fn room_for(&self, card: &Card) -> Result<(FolderId, Vec<Op>), Refused> {
+        let state = &self.session.state;
+        if root_of(state).is_none() {
+            return match self.pass.in_agents(Vec::new(), ADD) {
+                true => Ok(first_room(state, self.session.store.device(), card)),
+                false => Err(Refused::Missing),
+            };
+        }
+        match card.computer {
+            Some(_) => self.room_here(&card.level, ADD),
+            None => Ok((self.globals_by(ADD)?, Vec::new())),
+        }
+    }
+
     /// Where a new one would go, with none made. What stands there is not told, nor whether another document has it.
     pub(super) fn founds_at(&self, asked: &DocsCreate) -> Result<Vec<PathBuf>, Fault> {
-        self.kept_up()?;
         let card = self.fits(&self.here_named(&docs::settled(body(&asked.text)?)))?;
         match asked.folder.0.map(|at| at.0) {
             Some(at) => self.takes_in(at, &card)?,
-            None if card.computer.is_some() => drop(self.room_here(&card.level, ADD)?),
-            None => drop(self.globals_by(ADD)?),
+            None => drop(self.room_for(&card)?),
+        }
+        if !self.rounds {
+            return Ok(Vec::new());
         }
         let readers = self.ledger.readers();
         let all = landed(self.homes, &readers, &card);
@@ -130,6 +148,7 @@ impl Desk<'_> {
         }
         agents::rendered(&one.whole).map_err(|_| Refused::Unfit)?;
         let expected = self.expected(&Drafts::over(self.session).rewritten(&one.file, &one.whole));
+        let expected = self.promised(expected);
         let untouched = self.untouched(&expected, &[&one.file]);
         let title = Some(self.called(&one.file));
         let mut change = self.over_files(wish, title, whom(&card)?, expected)?;
@@ -188,10 +207,7 @@ impl Desk<'_> {
                     return Err(Refused::Unfit.into());
                 }
             }
-            _ => {
-                assistant_of(&card.level)?;
-                self.awake(&card.level)?;
-            }
+            _ => drop(assistant_of(&card.level)?),
         }
         Ok(card)
     }
@@ -200,7 +216,6 @@ impl Desk<'_> {
         if !agent_skills::whom_fits(&card.level) {
             return Err(Refused::Unfit.into());
         }
-        self.awake(&card.level)?;
         if !heads(card) {
             return Ok(());
         }
@@ -251,6 +266,18 @@ fn whom(card: &Card) -> Result<Option<String>, Refused> {
     }
 }
 
+/// The folder one goes to where the person has no AGENTS yet, with AGENTS first.
+fn first_room(state: &State, me: &DeviceId, card: &Card) -> (FolderId, Vec<Op>) {
+    let (root, mut ops) = root_made(state);
+    if card.computer.is_none() {
+        return (agents::sub_id(root, GLOBAL_FOLDER), ops);
+    }
+    let mut rooms = Rooms::of(state, root, me);
+    let into = rooms.of_assistant(state, &card.level);
+    ops.extend(rooms.ops);
+    (into, ops)
+}
+
 /// It is the person who makes it, with their yes: made by a plugin, no assistant would read it.
 pub(super) fn made(
     session: &mut Session,
@@ -258,9 +285,13 @@ pub(super) fn made(
     homes: &Homes,
     here: &str,
     (text, folder): (&str, Option<FolderId>),
-    shown: &[Touched],
+    shown: &Change,
 ) -> Result<Written, Refused> {
     let card = Card::of(text).ok_or(Refused::Failed)?;
+    if folder.is_none() && root_of(&session.state).is_none() {
+        let (_, ops) = root_made(&session.state);
+        session.commit_all(ops).map_err(|_| Refused::Failed)?;
+    }
     let folder = match folder {
         Some(at) => at,
         None if card.computer.is_none() => global_made(session).map_err(|_| Refused::Failed)?,
@@ -275,13 +306,16 @@ pub(super) fn made(
         }
     };
     let made = papers::made_with(session, Some(folder), None, text).map_err(|_| Refused::Failed)?;
-    if is_global_rule(&card) {
+    if is_global_rule(&card) && !shown.saves_only {
         let mut ledger = agents_ledger::open(&session.paths, here);
         ledger.take_rule(&made.id, true);
         // It is made by now, so failing here would make whoever tries again make another.
         let _ = ledger.keep(session.paths.data());
     }
-    let left: Vec<PathBuf> = foreseeing::caught_up(session, homes, here, shown);
+    let left: Vec<PathBuf> = match shown.saves_only {
+        true => Vec::new(),
+        false => foreseeing::caught_up(session, homes, here, &shown.touched),
+    };
     let print = many::print_in(session, pass, &made.id, text);
     Ok(Written {
         id: Some(made.id),

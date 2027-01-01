@@ -123,6 +123,8 @@ struct Change {
     loose: Vec<String>,
     untouched: Vec<Untouched>,
     everywhere: bool,
+    /// Tisty writes no file of an assistant after it.
+    saves_only: bool,
     #[cfg(tisty_flag = "plugin_api_next")]
     docs: Vec<crate::plugins::asking::writing::many::Rewritten>,
     /// None of them applies on this computer.
@@ -147,6 +149,9 @@ struct Question {
     loose: Vec<String>,
     untouched: Vec<Untouched>,
     everywhere: bool,
+    /// Tisty writes no file of an assistant after it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    saves_only: bool,
     #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(skip_serializing_if = "Vec::is_empty")]
     docs: Vec<Looked>,
@@ -184,6 +189,8 @@ struct Desk<'a> {
     homes: &'a Homes,
     ledger: Ledger,
     gate: Gate,
+    /// Tisty itself keeps the files of assistants up to date here.
+    rounds: bool,
 }
 
 impl Wish {
@@ -387,6 +394,7 @@ pub(super) fn replacing(
         loose: Vec::new(),
         untouched: Vec::new(),
         everywhere: false,
+        saves_only: false,
         #[cfg(tisty_flag = "plugin_api_next")]
         docs: Vec::new(),
         #[cfg(tisty_flag = "plugin_api_next")]
@@ -453,6 +461,7 @@ fn question(ticket: &str, homes: &Homes, change: &Change) -> Result<Question, Re
         loose: change.loose.clone(),
         untouched: change.untouched.clone(),
         everywhere: change.everywhere,
+        saves_only: change.saves_only,
         #[cfg(tisty_flag = "plugin_api_next")]
         docs: worded::looks(ticket, change),
         #[cfg(tisty_flag = "plugin_api_next")]
@@ -492,27 +501,32 @@ fn called(id: &str) -> String {
 
 impl<'a> Desk<'a> {
     fn over(session: &'a Session, pass: &'a Pass, homes: &'a Homes, here: &str) -> Self {
-        let ledger = agents_ledger::open(&session.paths, here);
+        let mut ledger = agents_ledger::open(&session.paths, here);
         let gate = gated(session, &ledger);
+        let rounds = agents_sync::agents_write(session) && ledger.consented();
+        // Never kept: without it, nobody would be told that other words stand where a document goes.
+        ledger.consent(true);
         Self {
             session,
             pass,
             homes,
             ledger,
             gate,
+            rounds,
         }
     }
 
     fn kept_up(&self) -> Result<(), Fault> {
-        kept_up(self.session)?;
-        match self.ledger.consented() {
+        match self.rounds {
             true => Ok(()),
             false => Err(Refused::AgentsOff.into()),
         }
     }
 
     fn worked_out(&self, wish: Wish) -> Result<Option<Change>, Fault> {
-        self.kept_up()?;
+        if answers(wish.method()) {
+            self.kept_up()?;
+        }
         Ok(match wish.clone() {
             Wish::Here { file, here } => self.choice(wish, &file, here)?,
             Wish::Lead => self.lead(wish)?,
@@ -655,6 +669,7 @@ impl<'a> Desk<'a> {
             loose: Vec::new(),
             untouched: Vec::new(),
             everywhere: false,
+            saves_only: !self.rounds,
             #[cfg(tisty_flag = "plugin_api_next")]
             docs: Vec::new(),
             #[cfg(tisty_flag = "plugin_api_next")]
@@ -942,6 +957,7 @@ impl<'a> Desk<'a> {
             loose: Vec::new(),
             untouched: Vec::new(),
             everywhere: false,
+            saves_only: !self.rounds,
             #[cfg(tisty_flag = "plugin_api_next")]
             docs: Vec::new(),
             #[cfg(tisty_flag = "plugin_api_next")]

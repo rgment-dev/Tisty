@@ -210,6 +210,8 @@ export interface AgentsAsked {
   readonly docs?: readonly Omit<WriteAsked, "kind" | "plugin">[];
   // Whether none of those documents applies on this computer.
   readonly elsewhere?: boolean;
+  // Whether Tisty writes no file of an agent after it.
+  readonly savesOnly?: boolean;
   readonly files: readonly ({ readonly assistant: string } & Omit<WriteAsked, "kind" | "plugin">)[];
   // It talks or talked with an agent, so what it asks may come from one.
   readonly talks?: boolean;

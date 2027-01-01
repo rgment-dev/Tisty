@@ -299,6 +299,7 @@ impl Desk<'_> {
             let moved: Vec<&str> = moved.map(|(file, _)| *file).collect();
             self.left_taken(&one, &moved, leave_taken.0 == Some(true))?;
         }
+        let one = self.promised(one);
         let docs: Vec<&str> = cards.keys().copied().collect();
         let untouched = self.untouched(&one, &docs);
         // Named another way or for another assistant, what it wrote before stays where it was, and is still read.
@@ -386,6 +387,14 @@ impl Desk<'_> {
         match refused || self.parts_a_skill(expected) {
             true => Err(Refused::Unfit),
             false => Ok(()),
+        }
+    }
+
+    /// What of it will happen: with no round of Tisty's here, no file changes.
+    pub(super) fn promised(&self, one: Expected) -> Expected {
+        match self.rounds {
+            true => one,
+            false => Expected::default(),
         }
     }
 
@@ -503,7 +512,7 @@ pub(super) fn written(
     shown: &Change,
 ) -> Result<Written, Refused> {
     if let Some(Beyond::Founds { text, folder }) = &shown.beyond {
-        return founded::made(session, pass, homes, here, (text, *folder), &shown.touched);
+        return founded::made(session, pass, homes, here, (text, *folder), shown);
     }
     let done = many::agreed(session, pass, &shown.docs).map_err(|fault| fault.why)?;
     let goes = match &shown.beyond {
@@ -513,7 +522,10 @@ pub(super) fn written(
     if let Some(ops) = goes {
         shelved::gone(session, ops, &done)?;
     }
-    let left = foreseeing::caught_up(session, homes, here, &shown.touched);
+    let left = match shown.saves_only {
+        true => Vec::new(),
+        false => foreseeing::caught_up(session, homes, here, &shown.touched),
+    };
     Ok(Written {
         id: None,
         left: left

@@ -1020,6 +1020,7 @@
   "pluginAgentsFiles": "Archivos que cambian: {{name}}.",
   "pluginAgentsNoFile": "No cambia ningún archivo.",
   "pluginAgentsNotHere": "No se aplica en este equipo, así que aquí no cambia ningún archivo.",
+  "pluginAgentsSavesOnly": "Esto guarda el documento. Los archivos de tus agentes cambian solo si permitiste que un complemento los mantenga al día.",
   "pluginAgentsFileMakes": "Se crea para {{name}}.",
   "pluginAgentsFileChanges": "Cambia para {{name}}.",
   "pluginAgentsFileRemoves": "Se elimina de {{name}}.",

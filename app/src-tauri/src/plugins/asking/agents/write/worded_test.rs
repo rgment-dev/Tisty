@@ -635,7 +635,7 @@ fn trying_a_new_one_keeps_every_refusal_its_own_words_earn() {
     let mut ledger = lab.ledger();
     ledger.consent(false);
     ledger.keep(held(&lab.lent.session).paths.data()).unwrap();
-    assert_eq!(tries(VOICE, None), Err(Refused::AgentsOff));
+    assert_eq!(tries(VOICE, None), Ok(Vec::new()));
 }
 
 #[test]
@@ -1156,6 +1156,8 @@ fn a_header_too_long_to_be_shown_whole_is_never_asked_about() {
     assert_eq!(lab.body(&file), was);
 }
 
+#[path = "alone_test.rs"]
+mod alone_tests;
 #[path = "waiting_test.rs"]
 mod waiting_tests;
 

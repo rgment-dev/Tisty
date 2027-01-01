@@ -19,6 +19,12 @@ import Modal from "./Modal";
 import PathSaid from "./PathSaid";
 import { plainToSee } from "./unseen";
 
+/** Why no file is listed: nothing applies here, or Tisty keeps no file of an agent here. */
+const unchanged = ({ elsewhere, savesOnly }: AgentsAsked) => {
+  if (elsewhere) return "pluginAgentsNotHere";
+  return savesOnly ? "pluginAgentsSavesOnly" : "pluginAgentsNoFile";
+};
+
 const TITLE = {
   applies: "pluginAgentsAppliesTitle",
   leaves: "pluginAgentsLeavesTitle",
@@ -301,9 +307,7 @@ export default function PluginAgentsAsking({
             </ul>
           </>
         ) : (
-          <p className="mt-2.5 text-[12.5px] text-soft">
-            {t(asked.elsewhere ? "pluginAgentsNotHere" : "pluginAgentsNoFile")}
-          </p>
+          <p className="mt-2.5 text-[12.5px] text-soft">{t(unchanged(asked))}</p>
         )}
       </div>
       {folded.length > 0 && <FoldedSaid why={`${why}-folded`} unlooked={unlooked} />}
