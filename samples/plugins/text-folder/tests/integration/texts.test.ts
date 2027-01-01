@@ -35,6 +35,22 @@ test("on another computer it only asks where the folder is", async (t) => {
   assert.equal(mine.asked("mirror.set").length, 0);
 });
 
+test("one set on another computer is asked for here with the same", async (t) => {
+  const waits = {
+    ...card("a.md", { may: ["set", "drop"], said: "It waits for your yes" }),
+    of: null,
+  };
+  const mine = await tisty(t, { answers: { ...answers, "mirror.list": listed(waits) } });
+  const view = await mine.open("view.html");
+  await view.getByText("It waits for your yes").waitFor();
+  await press(view, "Bring them here too");
+  await eventually(() => mine.asked("mirror.set").length === 1, "it is asked for");
+  assert.equal(mine.asked("places.ask").length, 0);
+  assert.deepEqual(mine.asked("mirror.set")[0]?.args, {
+    mirrors: [{ mirror: "texts", from: { things: [{ place: "notes" }] }, way: "in" }],
+  });
+});
+
 test("without mirror.in, the view says why it reads nothing", async (t) => {
   const mine = await tisty(t, { without: ["mirror.in"], answers });
   await (await mine.open("view.html")).getByRole("alert").getByText(DENIED).waitFor();

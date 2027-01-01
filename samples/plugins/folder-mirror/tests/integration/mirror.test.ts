@@ -177,7 +177,8 @@ test("without docs.read it counts the documents, names no file and does all the 
 
 test("places.ask, settings.get and ui.open denied: the view stays, and says why when there is a why", async (t) => {
   const shut = { "places.ask": refuses("denied"), "settings.get": refuses("denied") };
-  const mine = await tisty(t, { without: ["ui.open"], answers: { ...answers, ...shut } });
+  const without = ["ui.open", "history.restore"];
+  const mine = await tisty(t, { without, answers: { ...answers, ...shut } });
   const view = await mirroring(mine, [target()], []);
   await view.getByText("Choose the folder of Tisty to keep in step.").waitFor();
   await view.getByRole("alert").getByText(DENIED).waitFor();
@@ -224,4 +225,24 @@ test("mirror.run declined: nothing is told as up to date", async (t) => {
   await eventually(() => mine.asked("mirror.run").length === 1, "it is asked for");
   await view.getByText("Trip.md").waitFor();
   assert.equal(await view.getByRole("status").count(), 0);
+});
+
+test("one set on another computer says what it waits for, and is asked for here with its folder", async (t) => {
+  const said = "It waits for your yes on this computer";
+  const waits = { ...unnamed("a.md"), of: null, said, may: ["set", "pause", "drop"] as const };
+  const mine = await tisty(t, { answers });
+  const view = await mirroring(mine, [target(), target({ place: "other" })], [waits]);
+  await view.getByText(said).waitFor();
+  await press(view, "Start");
+  await eventually(() => mine.asked("mirror.set").length === 1, "it is asked for");
+  const args = mine.asked("mirror.set")[0]?.args as { mirrors: { to: unknown }[] } | undefined;
+  assert.deepEqual(args?.mirrors[0]?.to, [{ place: "notes", path: "{title}.md" }]);
+});
+
+test("where its folder of Tisty is not chosen yet, one set on another computer asks for it first", async (t) => {
+  const waits = { ...unnamed("a.md"), of: null, may: ["set", "drop"] as const };
+  const mine = await tisty(t, { answers: { ...answers, "settings.get": { folder: null } } });
+  const view = await mirroring(mine, [target()], [waits]);
+  await view.getByRole("button", { name: "Choose the folder of Tisty" }).waitFor();
+  assert.ok(await view.getByRole("button", { name: "Start" }).isDisabled());
 });

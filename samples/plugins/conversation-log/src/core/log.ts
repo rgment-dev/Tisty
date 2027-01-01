@@ -7,9 +7,12 @@ export const sourceOf = (places: readonly PlaceCard[]): PlaceCard | null =>
 export const may = (cards: readonly MirrorCard[], what: MirrorMay): boolean =>
   cards.some((one) => one.may.includes(what));
 
-/** A mirror with nothing in it yet is told in a card of its own, with no files. */
+/** A mirror with nothing in it yet, or with a place that waits for the person, is told in a card of its own. */
 export const emptyOf = (cards: readonly MirrorCard[]): MirrorCard | undefined =>
-  cards.find(({ of, ends }) => of === null && ends.length === 0);
+  cards.find(
+    ({ of, ends, may }) =>
+      of === null && (ends.length === 0 || may.includes("place") || may.includes("set")),
+  );
 
 /** The name of its file, or null when the plugin may not read documents: it could say what is in one. */
 export const fileOf = ({ ends }: MirrorCard): string | null => ends[0]?.to.file ?? null;
@@ -25,3 +28,7 @@ export const docOf = ({ of }: MirrorCard): string | null =>
 /** The place the person has yet to choose on this computer, or null. */
 export const lostOf = (cards: readonly MirrorCard[]): string | null =>
   cards.find((one) => one.may.includes("place"))?.ends[0]?.to.place ?? null;
+
+/** The place whose yes is missing on this computer, as in one set on another, or null. */
+export const askedOf = (cards: readonly MirrorCard[]): string | null =>
+  cards.find((one) => one.may.includes("set"))?.ends[0]?.to.place ?? null;

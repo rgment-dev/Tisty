@@ -6,6 +6,7 @@ export const es: Words = {
   none: "Elige una carpeta y cada texto que haya en ella será un documento.",
   choose: "Elegir la carpeta",
   here: "Decir dónde está en este equipo",
+  bring: "Traerlos también en este equipo",
   stop: "Detener",
   came: (count) => (count === 1 ? "Llegó un documento." : `Llegaron ${count} documentos.`),
 };

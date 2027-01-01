@@ -15,9 +15,12 @@ export const pausedBy = (cards: readonly MirrorCard[]): PausedBy | null =>
   cards.flatMap(({ paused }) => paused).find(({ of, place }) => of === null && place === null)
     ?.by ?? null;
 
-/** A mirror with nothing in it yet is told in a card of its own, with no files. */
+/** A mirror with nothing in it yet, or with a place that waits for the person, is told in a card of its own. */
 export const emptyOf = (cards: readonly MirrorCard[]): MirrorCard | undefined =>
-  cards.find(({ of, ends }) => of === null && ends.length === 0);
+  cards.find(
+    ({ of, ends, may }) =>
+      of === null && (ends.length === 0 || may.includes("place") || may.includes("set")),
+  );
 
 /** What tells one from another in the list, and the name of its file. */
 export const keyOf = ({ of, ends }: MirrorCard): string => JSON.stringify(of ?? ends[0]?.to);
@@ -32,3 +35,7 @@ export const docOf = ({ of }: MirrorCard): string | null =>
 /** The place the person has yet to choose on this computer, or null. */
 export const lostOf = (cards: readonly MirrorCard[]): string | null =>
   cards.find((one) => one.may.includes("place"))?.ends[0]?.to.place ?? null;
+
+/** The place whose yes is missing on this computer, as in one set on another, or null. */
+export const askedOf = (cards: readonly MirrorCard[]): string | null =>
+  cards.find((one) => one.may.includes("set"))?.ends[0]?.to.place ?? null;

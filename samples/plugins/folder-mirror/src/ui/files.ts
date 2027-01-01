@@ -87,6 +87,8 @@ export function mirrorView(actions: Actions) {
     begin.disabled = !isReady;
     place(buttons, [
       ...(isOn ? [] : [folder, target, begin]),
+      // The yes it lacks here is asked for with the same folder, which this computer may not know yet.
+      ...(may(cards, "set") ? [mirror.folder === null ? folder : null, begin] : []),
       may(cards, "place") ? target : null,
       may(cards, "run") ? run : null,
       may(cards, "pause") && by !== "person" ? pause : null,

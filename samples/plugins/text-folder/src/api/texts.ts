@@ -8,10 +8,14 @@ const FOLDER = { kind: "folder", uses: ["in"] } as const;
 export async function bringFolder(): Promise<Outcome> {
   const { answer, items } = await call("places.ask", FOLDER);
   const chosen = items.at(-1);
-  if (answer !== "done" || !chosen) return answer;
+  return answer === "done" && chosen ? bring(chosen.place) : answer;
+}
+
+/** Asked again with the same, it only gets the yes this computer lacks. */
+export async function bring(place: string): Promise<Outcome> {
   const mirror = {
     mirror: MIRROR,
-    from: { things: [{ place: chosen.place }] },
+    from: { things: [{ place }] },
     way: "in",
   } as const;
   return (await call("mirror.set", { mirrors: [mirror] })).answer;

@@ -13,7 +13,7 @@ import {
   runNow,
   stop,
 } from "./api/mirror.ts";
-import { lostOf, targetOf } from "./core/mirror.ts";
+import { askedOf, lostOf, targetOf } from "./core/mirror.ts";
 import { mirrorView } from "./ui/files.ts";
 import type { Past } from "./ui/versions.ts";
 import { wordsIn } from "./words/index.ts";
@@ -32,7 +32,7 @@ const drawMirror = mirrorView({
   begin: () =>
     tried(async () => {
       if (folder === null || target === null) return;
-      const answer = await begin(folder, target.place);
+      const answer = await begin(folder, askedOf(cards ?? []) ?? target.place);
       if (answer === "done") said.textContent = words().started;
       if (answer === "waiting") said.textContent = words().waiting;
     }),

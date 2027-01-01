@@ -3,7 +3,7 @@ import { hello, onAsked, saidOf } from "../sdk/bridge.ts";
 import { made, place } from "../sdk/draw.ts";
 import { watch } from "../sdk/live.ts";
 import { bring, chooseFolder, openDoc, stop } from "./api/log.ts";
-import { lostOf, sourceOf } from "./core/log.ts";
+import { askedOf, lostOf, sourceOf } from "./core/log.ts";
 import { logView } from "./ui/log.ts";
 import { wordsIn } from "./words/index.ts";
 
@@ -19,7 +19,7 @@ const drawLog = logView({
   bring: () =>
     tried(async () => {
       if (source === null) return;
-      const answer = await bring(source.place);
+      const answer = await bring(askedOf(cards ?? []) ?? source.place);
       if (answer !== "declined") said.textContent = words()[answer];
     }),
   // One that is not on this computer is told where it is. Any other is chosen anew.

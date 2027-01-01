@@ -80,7 +80,8 @@ test("places.ask answered: on another computer the mirror names the folder to sa
   await mine.change(view, "mirror.list", { items, next: null });
   await press(view, "Choose the folder");
   await eventually(() => mine.asked("places.ask").length === 1, "it is asked for");
-  assert.equal((mine.asked("places.ask")[0]?.args as { place?: string }).place, "logs");
+  const args = mine.asked("places.ask")[0]?.args as { place?: string } | undefined;
+  assert.equal(args?.place, "logs");
 });
 
 test("one that came is opened, and one that is only a file cannot be", async (t) => {
@@ -165,4 +166,16 @@ test("allowed to read documents, one with no file yet says why, and asks for not
   const view = await mine.open("view.html");
   await view.getByText(said).waitFor();
   assert.equal(await view.getByText("Let the plugin read").count(), 0);
+});
+
+test("one set on another computer says what it waits for, and is asked for here with the same", async (t) => {
+  const said = "It waits for your yes on this computer";
+  const items = [{ ...unnamed("a.md"), of: null, said, may: ["set", "pause", "drop"] as const }];
+  const mine = await tisty(t, { answers: { ...answers, "mirror.list": { items, next: null } } });
+  const view = await mine.open("view.html");
+  await view.getByText(said).waitFor();
+  await press(view, "Bring them");
+  await eventually(() => mine.asked("mirror.set").length === 1, "it is asked for");
+  const args = mine.asked("mirror.set")[0]?.args as { mirrors: { from: unknown }[] } | undefined;
+  assert.deepEqual(args?.mirrors[0]?.from, { things: [{ place: "logs" }] });
 });

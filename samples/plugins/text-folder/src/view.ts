@@ -2,7 +2,7 @@ import type { MirrorCard } from "tisty-api";
 import { hello, onAsked, saidOf } from "../sdk/bridge.ts";
 import { made, place, say } from "../sdk/draw.ts";
 import { watch } from "../sdk/live.ts";
-import { bringFolder, placeHere, stop } from "./api/texts.ts";
+import { bring, bringFolder, placeHere, stop } from "./api/texts.ts";
 import { textsOf } from "./core/texts.ts";
 import { wordsIn } from "./words/index.ts";
 
@@ -20,6 +20,11 @@ const here = button(async () => {
   const lost = textsOf(cards ?? [])?.lost;
   if (lost) await placeHere(lost);
 });
+const again = button(async () => {
+  const asked = textsOf(cards ?? [])?.asked;
+  if (asked) await bring(asked);
+});
+again.className = "main";
 const end = button(stop);
 
 async function tried(work: () => Promise<unknown>) {
@@ -36,6 +41,7 @@ function draw() {
   const texts = textsOf(cards ?? []);
   say(choose, words().choose);
   say(here, words().here);
+  say(again, words().bring);
   say(end, words().stop);
   if (cards === null) say(summary, words().loading);
   else if (texts === null) say(summary, words().none);
@@ -45,6 +51,7 @@ function draw() {
     why.hasChildNodes() ? why : null,
     cards !== null && texts === null ? choose : null,
     texts?.lost ? here : null,
+    texts?.asked ? again : null,
     texts === null ? null : end,
   ]);
 }

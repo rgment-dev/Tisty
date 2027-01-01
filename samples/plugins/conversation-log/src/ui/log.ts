@@ -62,7 +62,7 @@ export function logView(actions: Actions) {
     else say(summary, words.source[source.state](source.title));
     place(buttons, [
       known.length === 0 || may(known, "place") ? choose : null,
-      known.length === 0 ? bring : null,
+      known.length === 0 || may(known, "set") ? bring : null,
       may(known, "drop") ? stop : null,
     ]);
     const empty = emptyOf(known);
