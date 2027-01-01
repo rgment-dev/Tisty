@@ -803,6 +803,59 @@ fn the_one_chosen_while_off_goes_on_once_turned_back_on() {
 }
 
 #[test]
+fn only_what_the_person_stopped_in_agents_is_for_agents_to_let_go_on() {
+    let mut world = world(&["claude", "codex"]);
+    let no = world.doc(HERE, "claude/rule/rules/no.md", "Taken back.\n");
+    let waits = world.doc(HERE, "claude/rule/rules/waits.md", "Nobody said.\n");
+    world.doc(HERE, "codex/rule/AGENTS.md", "Of Codex.\n");
+    world.ledger.take(&no, false);
+    world.ledger.wait_all([waits.as_str()]);
+    world.ledger.turn("codex", false);
+    world.go_over();
+    let whose_word = |key: &str, doc: Option<&str>, place: Option<&str>| {
+        let doc = doc.map(|file| {
+            let mut all = world.state.docs.values();
+            all.find(|one| one.file == file).unwrap().id.to_string()
+        });
+        let place = place.map(str::to_owned);
+        let mirror = named(&whose(), key);
+        let mut all = world.book.pauses_of(&mirror);
+        let found = all.find(|(one, _)| one.doc == doc && one.place == place);
+        found.map(|(_, person)| person)
+    };
+    assert_eq!(whose_word("claude-rules", Some(&no), None), Some(false));
+    assert_eq!(whose_word("claude-rules", Some(&waits), None), Some(true));
+    assert_eq!(whose_word("codex-main", None, Some("codex")), Some(false));
+}
+
+#[test]
+fn all_off_goes_over_as_one_pause_and_who_was_off_alone_stays_off() {
+    let mut world = one_of_two_off();
+    world.ledger.turn_all(false);
+    world.go_over();
+    world.everything_edited();
+    let before = world.files();
+    world.new_round();
+    assert_eq!(world.files(), before);
+    for key in links().mirrors.keys() {
+        let mirror = named(&whose(), key);
+        let of_all = |one: &Pause| one.doc.is_none() && one.place.is_none();
+        let all: Vec<Pause> = (world.book.pauses_of(&mirror))
+            .map(|(one, _)| one.clone())
+            .collect();
+        assert_eq!(all.iter().filter(|one| of_all(one)).count(), 1, "{key}");
+        for one in all.into_iter().filter(of_all) {
+            world.book.pause_aside(one, false);
+        }
+    }
+    world.new_round();
+    let now = world.files();
+    let skill = |name: &str| format!(".agents/skills/{name}/SKILL.md");
+    assert_eq!(now[&skill("one")], before[&skill("one")], "off by itself");
+    assert_ne!(now[&skill("two")], before[&skill("two")]);
+}
+
+#[test]
 fn what_waits_for_the_line_that_names_it_does_not_go_out() {
     let mut world = world(&["claude", "gemini"]);
     world.doc(HERE, "claude/rule/CLAUDE.md", "Claude.\n");

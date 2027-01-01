@@ -185,10 +185,11 @@ pub fn arrive(
             let new = new.collect();
             let mut all = carried(old, state, &laid)?;
             all.only(&new, &agreed);
-            all.refused.retain(|one| !went.paused.contains(one));
-            all.unsaid.retain(|one| !went.paused.contains(one));
-            went.paused
-                .extend(all.refused.iter().chain(&all.unsaid).cloned());
+            for held in [&mut all.stopped, &mut all.refused, &mut all.unsaid] {
+                held.retain(|one| !went.paused.contains(one));
+            }
+            let held = all.stopped.iter().chain(&all.refused).chain(&all.unsaid);
+            went.paused.extend(held.cloned());
             all.into(book);
             Some(laid)
         });
@@ -351,19 +352,21 @@ impl Went {
         let let_in = |one: &Pause| (one.doc.as_deref()).is_some_and(|doc| known.contains(doc));
         let unsaid = std::mem::take(&mut all.unsaid);
         let held: BTreeSet<Pause> = unsaid.iter().filter(|one| !let_in(one)).cloned().collect();
-        let mut refused = std::mem::take(&mut all.refused);
+        let mut stopped = std::mem::take(&mut all.stopped);
+        let refused = std::mem::take(&mut all.refused);
         for (one, let_out) in &all.for_all {
             match let_out {
                 true => drop(self.let_out.insert(one.clone())),
                 // Taken back in an earlier Tisty, which the new book cannot tell from one let out here since.
-                false if self.let_out.remove(one) => drop(refused.insert(one.clone())),
+                false if self.let_out.remove(one) => drop(stopped.insert(one.clone())),
                 false => {}
             }
         }
-        let now: BTreeSet<Pause> = refused.iter().chain(&unsaid).cloned().collect();
-        all.refused = (refused.into_iter().chain(held))
-            .filter(|one| !self.paused.contains(one))
-            .collect();
+        let now = stopped.iter().chain(&refused).chain(&unsaid);
+        let now: BTreeSet<Pause> = now.cloned().collect();
+        let new = |one: &Pause| !self.paused.contains(one);
+        all.stopped = stopped.into_iter().filter(new).collect();
+        all.refused = refused.into_iter().chain(held).filter(new).collect();
         all.into(book);
         self.paused = now;
     }
@@ -386,6 +389,12 @@ impl Went {
             .collect();
         // A place paused whole is told by its assistant, and what the old book held back first it still does.
         let mut alone = book.clone();
+        // The switch of all of them still says it there, and no assistant was turned off by itself for it.
+        let mut by_place = book.clone();
+        let by_all = |one: &&Pause| one.doc.is_none() && one.place.is_none();
+        for one in (self.paused.iter()).filter(|one| ledger.is_all_off() && by_all(one)) {
+            by_place.pause(one.clone(), false);
+        }
         for one in &self.paused {
             alone.pause(one.clone(), false);
         }
@@ -397,8 +406,8 @@ impl Went {
             let went = self.links.contains(*key);
             let given_up = !agreed && (went || taken_away(state, whose, key));
             // No document has an empty name, so only a pause of the whole place answers to one.
-            if given_up || (self.copied.contains(*place) && taken) || book.paused(mirror, "", place)
-            {
+            let still = by_place.paused(mirror, "", place);
+            if given_up || (self.copied.contains(*place) && taken) || still {
                 shut(ledger, rooms, key, place);
             }
             for place in [None, Some((*place).to_owned())] {
