@@ -46,6 +46,7 @@ impl Room {
             pieces: pieces.iter().map(|body| piece(body)).collect(),
             held: false,
             unproven: false,
+            apart: false,
             distro: false,
             envelope: None,
         }

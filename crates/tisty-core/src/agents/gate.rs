@@ -170,6 +170,7 @@ impl Gate {
         let held = ledger.applied_at(&at).any(|file| self.held.contains(file));
         Target {
             unproven: ledger.unproven(&at) || ledger.mixed(&at),
+            apart: false,
             root,
             at,
             assistant: assistant.to_string(),

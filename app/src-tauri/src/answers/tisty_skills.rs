@@ -263,14 +263,7 @@ pub(crate) fn shipped_round(
         .map(|one| agents::path_key(&one.target.at))
         .collect();
     let out = rounded(session.paths.data(), ledger, &placed);
-    super::cursor_copies::retired(
-        session.paths.data(),
-        homes,
-        &gate,
-        ledger,
-        &placing,
-        &out.told,
-    );
+    super::cursor_copies::retired(&session.paths, homes, &gate, ledger, &placing, &out.told);
     retired(
         session.paths.data(),
         homes,

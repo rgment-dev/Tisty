@@ -559,6 +559,7 @@ pub(crate) fn global_made(session: &mut Session) -> Answer<tisty_core::model::Fo
 /// The card of a document, or, given a file and something to do there, what doing it gives back.
 #[tauri::command(async)]
 pub fn agent_doc(
+    app: tauri::AppHandle,
     session: tauri::State<'_, Mutex<Session>>,
     file: String,
     at: Option<String>,
@@ -566,7 +567,11 @@ pub fn agent_doc(
 ) -> Answer<Told> {
     super::agents_sync::joined_here(&mut held(&session))?;
     match (at, asked) {
-        (_, Some(Asked::Take { here })) => taken_here(&session, &file, here).map(carded),
+        (_, Some(Asked::Take { here })) => {
+            let card = taken_here(&session, &file, here);
+            super::agents_switched::told(&app);
+            card.map(carded)
+        }
         (_, Some(Asked::Agree { print })) => agreed(&session, &file, &print).map(carded),
         (_, Some(Asked::Approve { print, over })) => settled(&session, &file, |one| {
             super::agent_proposals::approve(one, &file, &print, &over)
@@ -601,7 +606,15 @@ fn settled(
 
 fn taken_here(session: &Mutex<Session>, file: &str, here: bool) -> Answer<Option<AgentDoc>> {
     let machine = tisty_core::machine::here().unwrap_or_default();
-    take_here(&held(session), Homes::here().as_ref(), &machine, file, here)?;
+    let homes = Homes::here();
+    let was = {
+        let now = held(session);
+        let was = Ledger::open(now.paths.data(), &machine);
+        take_here(&now, homes.as_ref(), &machine, file, here)?;
+        was
+    };
+    let (at, said) = ((machine.as_str(), &was), (file, here));
+    super::agents_chosen::choice_followed(session, homes.as_ref(), at, said)?;
     card(session, file)
 }
 

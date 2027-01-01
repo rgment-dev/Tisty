@@ -252,3 +252,18 @@ fn a_plugin_that_may_write_no_more_has_none_of_its_files_taken_away() {
     let leaving = desk.foreseen(&holding(&["mirror.in", "docs.read"]), &docs);
     assert_eq!(leaving.goes().count(), 0);
 }
+
+#[test]
+fn taking_one_file_away_by_itself_stops_nothing_else_of_its_document() {
+    let record = holding(EVERY);
+    let desk = Desk::new(&record, &["Trip", "Plan"]);
+    let docs = desk.ids(&[&desk.docs[0], &desk.docs[1]]);
+    let at = as_led(&desk.at.join("Trip.md"));
+    let leaving = desk.foreseen(&record, &docs).of_file(&at).for_good();
+    assert_eq!(named_in(leaving.goes()), in_notes("Trip.md"));
+
+    desk.takes(&record, &leaving, &|_| true);
+
+    assert!(!desk.there("Trip") && desk.there("Plan"));
+    assert_eq!(desk.pauses(&record), 0);
+}

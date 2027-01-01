@@ -39,14 +39,17 @@ impl Bed {
         std::fs::read_to_string(&self.at).unwrap()
     }
 
-    fn told(&self, by: &Installed, only_gone: bool) -> Vec<(Spotted, Told)> {
+    fn seen<T>(&self, look: impl FnOnce(&Table<'_>) -> T) -> T {
         let looked = Looked::of(&self.room.session);
         let (book, records) = (&self.room.book, [self.record.clone()]);
         self.room.asks(&self.record, |ground| {
             let laid = ground.laid(&looked.state, &looked.here, book);
-            let table = Table::of((&looked, ground, book), &records, &laid.due);
-            said(&table, &whose(by), &[&self.at], only_gone)
+            look(&Table::of((&looked, ground, book), &records, &laid.due))
         })
+    }
+
+    fn told(&self, by: &Installed, only_gone: bool) -> Vec<(Spotted, Told)> {
+        self.seen(|table| said(table, &whose(by), &[&self.at], only_gone))
     }
 
     /// How many files it was written down for.
@@ -153,4 +156,82 @@ fn what_was_told_and_not_written_yet_is_told_again_and_not_refused() {
 
     std::fs::remove_file(&bed.at).unwrap();
     assert_eq!((bed.stays(true), bed.stays(true)), (1, 1));
+}
+
+#[test]
+fn a_folder_left_to_what_was_there_is_written_no_more_until_it_may_be_again() {
+    let mut bed = written();
+    let folder = bed.at.parent().unwrap().to_owned();
+    let parts = |bed: &Bed, by: &Installed, folder: &Path| {
+        bed.seen(|table| going_to(table, &whose(by), folder))
+    };
+    assert!(parts(&bed, &bed.record, &folder.with_file_name("other")).is_empty());
+    assert!(parts(&bed, &holding_as("two.example", EVERY), &folder).is_empty());
+
+    let all = parts(&bed, &bed.record, &folder);
+    assert_eq!(all.len(), 1);
+    for (left, says) in [(true, "mine"), (false, "ours")] {
+        paused(&mut bed.room.book, &all, left);
+        let doc = bed.room.now().0.docs.values().next().unwrap().file.clone();
+        bed.room.types(&doc, "# Trip\n\nours\n");
+        bed.rounds();
+        assert_eq!(bed.says(), format!("# Trip\n\n{says}\n"));
+    }
+}
+
+#[test]
+fn a_folder_goes_over_what_was_there_only_when_every_file_of_it_does() {
+    let mut bed = written();
+    let folder = bed.at.parent().unwrap().to_owned();
+    let by = whose(&bed.record);
+    let all = bed.seen(|table| going_to(table, &by, &folder));
+    paused(&mut bed.room.book, &all, true);
+    std::fs::write(&bed.at, "# Trip\n\ntheirs\n").unwrap();
+    bed.rounds();
+    let nobodys = folder.join("Nobodys.md");
+    let over = |bed: &Bed, files: &[&Path]| {
+        let told = bed.seen(|table| all_over(table, &by, &folder, files));
+        told.map(|(parts, told)| (parts.len(), told.len()))
+    };
+
+    assert_eq!(over(&bed, &[&bed.at, &nobodys]), None);
+    assert_eq!(over(&bed, &[&bed.at]), Some((1, 1)));
+
+    let (parts, told) = bed
+        .seen(|table| all_over(table, &by, &folder, &[&bed.at]))
+        .unwrap();
+    paused(&mut bed.room.book, &parts, false);
+    for (one, said) in told {
+        bed.room.book.answer(one.spot(), said);
+    }
+    bed.rounds();
+    assert_eq!(bed.says(), "# Trip\n\nmine\n");
+}
+
+#[test]
+fn the_document_chosen_for_a_file_is_the_one_that_goes_in_it() {
+    let mut bed = written();
+    let other = bed.room.writes("# Boat\n");
+    let record = bed.record.clone();
+    let union = of_docs(&bed.room, &[&other], "Trip.md", (true, true));
+    bed.room.keeps_as("boats", &record, union);
+    bed.rounds();
+    assert_eq!(bed.says(), "# Trip\n\nmine\n");
+    let id = |file: &str| {
+        let (state, _) = bed.room.now();
+        let mut all = state.docs.values();
+        all.find(|one| one.file == file).unwrap().id
+    };
+
+    let all = [(bed.at.clone(), id(&other))];
+    let told = bed.seen(|table| over_others(table, &whose(&record), &all));
+    assert_eq!(told.len(), 1);
+    for (one, over) in told {
+        assert_eq!(over.len(), 1);
+        let over = over.iter().map(String::as_str);
+        bed.room.book.choose(one.spot(), &one.doc, over);
+    }
+
+    bed.rounds();
+    assert_eq!(bed.says(), "# Boat\n");
 }

@@ -868,7 +868,7 @@ fn round_after(
         .into_iter()
         .partition(|one| one.lead_in.as_ref().is_some_and(|lead| unled(ledger, lead)));
     let out = rounded(data, ledger, &going);
-    super::cursor_copies::retired(data, homes, &gate, ledger, &placing, &out.told);
+    super::cursor_copies::retired(&session.paths, homes, &gate, ledger, &placing, &out.told);
     super::tisty_skills::retired(
         data,
         homes,
@@ -1245,6 +1245,7 @@ pub fn loosened(
     };
     match away {
         true => {
+            let target = agents_chosen::of_no_mirror(&session.paths, target);
             agents::removed(data, &mut ledger, &target).map_err(refused)?;
             unlead(data, &mut ledger, &target);
         }
@@ -1466,14 +1467,16 @@ pub(crate) fn round_here(session: &mut Session, homes: &Homes, here: &str) -> An
 
 #[tauri::command(async)]
 pub fn agents_loose(
+    app: tauri::AppHandle,
     session: tauri::State<'_, Mutex<Session>>,
     at: String,
     away: bool,
 ) -> Answer<Rounded> {
     let homes = homes()?;
-    let mut session = held(&session);
-    joined_here(&mut session)?;
-    loosened(&session, &homes, &here(), &at, away)
+    joined_here(&mut held(&session))?;
+    let round = agents_chosen::loosened(&session, &homes, &here(), &at, away)?;
+    agents_switched::told(&app);
+    Ok(round)
 }
 
 #[tauri::command]

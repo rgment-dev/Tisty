@@ -4,6 +4,7 @@ use std::sync::Mutex;
 
 use tisty_core::api::syncing::agents::{self, GLOBAL, Kind, Ledger};
 
+use super::agents_chosen::{left_to_them, of_no_mirror, written_over};
 use super::agents_sync::{asked_to_write, gated, here, homes, joined_here, refused, round_now};
 use crate::session::{Aside, Reads};
 use crate::wiring::agents::{self as places, Homes};
@@ -239,14 +240,23 @@ pub(crate) fn theirs_chosen(
         .ok_or_else(|| Refusal::about("cannotWrite", at.to_string_lossy().into_owned()))?;
     if keep {
         ledger.keep_theirs(&theirs.folder, true);
+        if ledger.went_over() {
+            left_to_them(session, &theirs.folder)?;
+        }
         return ledger.keep(data).map_err(refused);
     }
     let Over { ours, extra } = over(session, homes, &mut ledger, &theirs)?;
-    for target in &ours {
-        agents::overwrite(data, &mut ledger, target).map_err(refused)?;
+    if ledger.went_over() {
+        written_over(session, &theirs.folder, &ours)?;
+        ledger.keep(data).map_err(refused)?;
+    } else {
+        for target in &ours {
+            agents::overwrite(data, &mut ledger, target).map_err(refused)?;
+        }
     }
-    for target in &extra {
-        agents::removed(data, &mut ledger, target).map_err(refused)?;
+    for target in extra {
+        let target = of_no_mirror(&session.paths, target);
+        agents::removed(data, &mut ledger, &target).map_err(refused)?;
     }
     round_now(session, homes, &mut ledger);
     Ok(())

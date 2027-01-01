@@ -222,6 +222,17 @@ impl<'a> Table<'a> {
         }
     }
 
+    /// The same as it would be with another book.
+    pub(super) fn with<T>(&self, book: &Book, look: impl FnOnce(&Table<'_>) -> T) -> T {
+        let looked = self.looked;
+        let laid = self.ground.laid(&looked.state, &looked.here, book);
+        look(&Table::of(
+            (looked, self.ground, book),
+            self.records,
+            &laid.due,
+        ))
+    }
+
     fn waiting(&self) -> impl Iterator<Item = (usize, &Foreseen, String)> {
         let all = self.seen.iter().enumerate();
         all.filter(|(_, seen)| waits(seen)).map(|(nth, seen)| {

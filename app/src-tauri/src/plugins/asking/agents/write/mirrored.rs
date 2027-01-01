@@ -3,13 +3,10 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use super::{Change, Desk, Ledger, Left, Refused, Touched, Written};
-use crate::Session;
-use crate::answers::agents_drop::mirrored::Mirrored;
-use crate::plugin_next::mirror::undoing::{Looks, on_this_one};
+use super::{Change, Desk, Left, Refused, Touched, Written};
+pub(super) use crate::answers::agents_drop::mirrored::Choice;
+use crate::answers::agents_drop::mirrored::{LOOKS, Mirrored};
 use crate::wiring::agents as places;
-
-const LOOKS: Looks<'static> = &on_this_one;
 
 /// What goes with those documents, for the person to be shown it.
 pub(super) fn told(
@@ -39,31 +36,6 @@ pub(super) fn told(
     Ok(())
 }
 
-/// The documents whose choice for this computer is another one now.
-pub(super) struct Choice {
-    out: Option<Mirrored>,
-    back: Option<Mirrored>,
-}
-
-impl Choice {
-    pub fn between(session: &Session, here: &str, was: &Ledger) -> Self {
-        let now = Ledger::open(session.paths.data(), here);
-        let chosen = |out: bool| {
-            let all = session.state.docs.values().map(|one| &one.file);
-            let other =
-                all.filter(|file| was.left(file) != now.left(file) && now.left(file) == out);
-            let docs: BTreeSet<String> = other.cloned().collect();
-            (!docs.is_empty())
-                .then(|| Mirrored::of(session, &now, &docs))
-                .flatten()
-        };
-        Self {
-            out: chosen(true),
-            back: chosen(false),
-        }
-    }
-}
-
 /// Done with the session free, since a round may have to write in it to end. Its documents stopped or went on already in
 /// the older book, so what fails here is told as a file that stayed.
 pub(super) fn followed(
@@ -71,6 +43,7 @@ pub(super) fn followed(
     shown: &Change,
     mut done: Written,
 ) -> Result<Written, Refused> {
+    choice.told_over().map_err(|_| Refused::Failed)?;
     if let Some(kept) = &choice.back {
         kept.back().map_err(|_| Refused::Failed)?;
     }

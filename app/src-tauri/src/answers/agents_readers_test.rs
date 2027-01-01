@@ -490,3 +490,26 @@ fn writing_over_theirs_is_refused_while_agents_is_gone_and_leaves_their_files() 
         untouched_by_hand(&room);
     }
 }
+
+#[test]
+fn once_agents_went_over_nothing_of_theirs_goes_where_no_mirror_writes() {
+    let mut room = kiro_room();
+    the_persons_skill(&mut room);
+    by_hand(&room);
+    reader_let(&room.session, &room.homes, HERE, "kiro", true).unwrap();
+    let data = room.session.paths.data();
+    let mut ledger = Ledger::open(data, HERE);
+    ledger.go_over();
+    ledger.keep(data).unwrap();
+    let at = room.at(".kiro/skills/x/SKILL.md");
+
+    let refused = theirs_chosen(&room.session, &room.homes, HERE, Path::new(&at), false);
+
+    assert_eq!(refused.unwrap_err().code, "agentHeld");
+    assert_eq!(room.read(".kiro/skills/x/SKILL.md"), "By hand.\n");
+    assert_eq!(room.read(".kiro/skills/x/extra.sh"), "echo hand\n");
+    theirs_chosen(&room.session, &room.homes, HERE, Path::new(&at), true).unwrap();
+    let ledger = Ledger::open(data, HERE);
+    let folder = room.home.join(".kiro/skills/x");
+    assert_eq!(ledger.kept_theirs(&folder), Some(true));
+}

@@ -1,8 +1,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use tisty_core::Paths;
 use tisty_core::api::syncing::agents::{self, GLOBAL, Gate, Kind, Ledger};
 
+use super::agents_chosen::of_no_mirror;
 use super::agents_sync::Told;
 use super::tisty_skills::changed_now;
 use crate::wiring::agents::{self as places, Homes};
@@ -44,7 +46,7 @@ pub(crate) struct Written {
 
 // A skill goes whole, and only once its twin in the shared folder stands as Tisty wrote it in this very round.
 pub(crate) fn retired(
-    data: &Path,
+    paths: &Paths,
     homes: &Homes,
     gate: &Gate,
     ledger: &mut Ledger,
@@ -52,7 +54,7 @@ pub(crate) fn retired(
     told: &[Told],
 ) {
     let going = leaving(homes, gate, ledger, placing, &settled_in(told));
-    taken_away(data, homes, ledger, going);
+    taken_away(paths, homes, ledger, going);
 }
 
 fn settled_in(told: &[Told]) -> BTreeSet<String> {
@@ -73,7 +75,8 @@ pub(crate) fn any_leaving(
         && !leaving(homes, gate, ledger, placing, &settled_in(told)).is_empty()
 }
 
-pub(crate) fn taken_away(data: &Path, homes: &Homes, ledger: &mut Ledger, going: Vec<Written>) {
+pub(crate) fn taken_away(paths: &Paths, homes: &Homes, ledger: &mut Ledger, going: Vec<Written>) {
+    let data = paths.data();
     let Some(root) = homes.root("cursor") else {
         return;
     };
@@ -81,7 +84,7 @@ pub(crate) fn taken_away(data: &Path, homes: &Homes, ledger: &mut Ledger, going:
         let target = Gate::default().target(ledger, root.clone(), one.at, "cursor");
         let gone = match one.shipped {
             true => agents::unshipped(data, ledger, &target),
-            false => agents::removed_as_written(data, ledger, &target),
+            false => agents::removed_as_written(data, ledger, &of_no_mirror(paths, target)),
         };
         if let Err(why) = gone {
             tisty_core::witness::warn(
