@@ -222,7 +222,7 @@ function callOf(going) {
     const [args, value] = [refName(one["x-tisty-args"].$ref), typeOf(one.result.schema, one.name)];
     return `${comment("", "  ", one)}  (method: ${JSON.stringify(one.name)}, args: ${args}): Promise<${value}>;\n`;
   });
-  return `/** How a plugin calls Tisty: a call with a newer one to use instead is marked, and keeps working in every Tisty 1. */
+  return `/** How a plugin calls Tisty: what goes away in the next major version is marked, with what to use. */
 export interface TistyCall {
 ${each.join("")}  <M extends keyof TistyMethods>(
     method: M,
