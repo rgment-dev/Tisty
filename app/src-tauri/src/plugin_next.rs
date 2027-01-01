@@ -55,6 +55,7 @@ pub struct Asked<'a> {
     pub record: &'a Installed,
     pub door: &'static Door,
     pub args: &'a Value,
+    #[cfg_attr(not(tisty_flag = "plugin_talks"), expect(dead_code))]
     pub page: Option<&'a str>,
     pub hand: Option<&'a HandAt>,
     pub stopped: &'a dyn Fn() -> bool,
