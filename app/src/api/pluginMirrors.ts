@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { FilePart, MirrorsSet, MirrorWay, Settled } from "../plugins/kept/types";
+import type { FilePart, MirrorsSet, MirrorWay, PlaceState, Settled } from "../plugins/kept/types";
 import type { ScriptNamed } from "./clashes";
 import type { PlacesShown } from "./pluginPlaces";
 
@@ -128,7 +128,9 @@ export interface MirrorKeeps {
   readonly places: readonly {
     readonly place: string;
     /** Nothing until the person chooses it on this computer. */
-    readonly chosen: (MirrorGone & { readonly endings: readonly string[] }) | null;
+    readonly chosen:
+      | (MirrorGone & { readonly state: PlaceState; readonly endings: readonly string[] })
+      | null;
     /** The person said that it does not go on this computer. */
     readonly notHere: boolean;
   }[];

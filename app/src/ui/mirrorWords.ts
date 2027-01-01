@@ -18,6 +18,12 @@ const PARTS = {
 
 export const partSaid = ({ kind, at }: FilePart) => fill(PARTS[kind], plainToSee(at));
 
+const MADE = /^[0-7][0-9a-hjkmnp-tv-z]{25}$/i;
+
+/** What its plugin calls a place nobody chose here, unless Tisty made the name up. */
+export const placeCalled = (place: string): string | null =>
+  MADE.test(place) ? null : plainToSee(place);
+
 /** Whether it says each thing it takes, and not what they meet. */
 export const namesEach = ({ titles, own }: MirrorOf) => titles.length + own.length > 0;
 

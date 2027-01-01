@@ -12,6 +12,7 @@ use tisty_core::api::syncing::mirror::{
     named as mirror_of, unsigned,
 };
 use tisty_core::event::Whose;
+use tisty_plugin::calls::files::PlaceState;
 use tisty_plugin::calls::mirror::{MirrorPause, MirrorState, MirrorWay};
 use tisty_plugin::calls::things::Outcome;
 use tisty_plugin::calls::{Fault, Refused};
@@ -91,6 +92,8 @@ pub struct KeptPlace {
 pub struct Chosen {
     pub title: String,
     pub at: String,
+    /// Whether it is still where the person said, as the round that writes there takes it.
+    pub state: PlaceState,
     /// Of the files that come from it, when it is not of all.
     pub endings: Vec<String>,
 }
@@ -148,7 +151,8 @@ pub(super) fn kept(
             Some(unborn::called(ground, record, place.as_deref()?, at))
         };
         let parts = parts(looked, union, (pauses, &title));
-        let places = union.map(|union| places(union, given, &|place| book.left_out(&name, place)));
+        let places =
+            union.map(|union| places(union, (given, ground), &|place| book.left_out(&name, place)));
         let nowhere = (places.as_ref()).is_some_and(|all| all.iter().all(|one| one.not_here));
         let stood = match (union, paused.as_slice()) {
             (None, _) => Stood::whole(Act::Wait(Why::Unread)),
@@ -211,7 +215,11 @@ fn looks(laid: &Laid, name: &str, union: &Union) -> bool {
     !shut.contains(&None) && to.any(|one| !shut.contains(&Some(one.place.as_str())))
 }
 
-fn places(union: &Union, given: &Places, out: &dyn Fn(&str) -> bool) -> Vec<KeptPlace> {
+fn places(
+    union: &Union,
+    (given, ground): (&Places, &Ground<'_>),
+    out: &dyn Fn(&str) -> bool,
+) -> Vec<KeptPlace> {
     let all: BTreeSet<&str> = union.to.iter().map(|one| one.place.as_str()).collect();
     all.into_iter()
         .map(|place| KeptPlace {
@@ -220,6 +228,7 @@ fn places(union: &Union, given: &Places, out: &dyn Fn(&str) -> bool) -> Vec<Kept
             chosen: given.get(place).map(|one| Chosen {
                 title: one.title.clone(),
                 at: shown(&one.at),
+                state: ground.computer().stands(one).state,
                 endings: match union.ways.back {
                     true => one.endings.clone(),
                     false => Vec::new(),

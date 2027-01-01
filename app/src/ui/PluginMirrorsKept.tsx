@@ -11,9 +11,10 @@ import {
 } from "../api/pluginMirrors";
 import { fill, perCount, t } from "../locales";
 import { isOn } from "../plugins/kept/keeping";
+import type { PlaceState } from "../plugins/kept/types";
 import { saidPlainly } from "../refusal";
 import { Opened } from "./ClashNotice";
-import { MIRROR_WAYS, mirrorLimits, namesEach, ownSaid, titled } from "./mirrorWords";
+import { MIRROR_WAYS, mirrorLimits, namesEach, ownSaid, placeCalled, titled } from "./mirrorWords";
 import PlaceSaid from "./PlaceSaid";
 import PluginMirrorAsks from "./PluginMirrorAsks";
 import PluginMirrorPlace from "./PluginMirrorPlace";
@@ -55,7 +56,8 @@ function Which({ what: { of, comes, docs, new: takesNew } }: { what: MirrorKeeps
 const placeName = (what: MirrorKeeps, place: string): string => {
   const one = what.places.find((one) => one.place === place);
   if (one?.chosen) return plainToSee(one.chosen.title);
-  return t(one?.notHere ? "pluginMirrorsNotHere" : "pluginMirrorsUnchosen");
+  const said = t(one?.notHere ? "pluginMirrorsNotHere" : "pluginMirrorsUnchosen");
+  return [placeCalled(place), said].filter(Boolean).join(" · ");
 };
 
 const partName = (what: MirrorKeeps, { doc, place }: KeptPart): string =>
@@ -197,9 +199,13 @@ interface Row extends Acts {
   readonly onRemove: (mirror: string) => void;
 }
 
-/** Only an open plugin takes the yes, and only it knows which files come in. */
-const insteadOf = (on: boolean, what: MirrorKeeps, name: string): string | null => {
+/** One in a Linux that is off is where it was: it only has to be turned on. */
+const strayed = (state: PlaceState): boolean => state !== "ready" && state !== "stopped";
+
+/** Only an open plugin takes the yes, and only it knows which files come in the first time. */
+const insteadOf = (on: boolean, what: MirrorKeeps, name: string, again: boolean): string | null => {
   if (!on) return fill("pluginMirrorsChooseOn", name);
+  if (again) return null;
   return what.comes || what.new ? fill("pluginMirrorsChooseIts", name) : null;
 };
 
@@ -221,7 +227,7 @@ function Mirror({ id, from, on, one, working, onPause, onPlaced, onRemove }: Row
         <span className="min-w-0 flex-1">
           {what.places.map(({ place, chosen, notHere }) => (
             <span key={place} className="block text-ink">
-              {chosen ? (
+              {chosen && !strayed(chosen.state) ? (
                 <PlaceSaid title={chosen.title} at={chosen.at} />
               ) : (
                 <PluginMirrorPlace
@@ -230,7 +236,8 @@ function Mirror({ id, from, on, one, working, onPause, onPlaced, onRemove }: Row
                   mirror={mirror}
                   place={place}
                   notHere={notHere}
-                  instead={insteadOf(on, what, from.name)}
+                  was={chosen}
+                  instead={insteadOf(on, what, from.name, chosen !== null)}
                   working={working}
                   onAnswered={onPlaced}
                 />

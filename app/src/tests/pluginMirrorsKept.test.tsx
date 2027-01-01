@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Kept } from "../api/pluginKeeping";
 import type { KeptMirror, MirrorKeeps } from "../api/pluginMirrors";
 import { adopt, fill, perCount, t } from "../locales";
+import type { PlaceState } from "../plugins/kept/types";
 import PluginMirrorsKept from "../ui/PluginMirrorsKept";
 import { SETTLES_MS } from "../ui/settled";
 import { shownClash, shownYes } from "./clashShown";
@@ -70,7 +71,7 @@ const keeps = (over: Partial<MirrorKeeps> = {}): MirrorKeeps => ({
   places: [
     {
       place: "notes",
-      chosen: { title: "Notes", at: "D:\\work\\out", endings: [] },
+      chosen: { title: "Notes", at: "D:\\work\\out", state: "ready" as const, endings: [] },
       notHere: false,
     },
   ],
@@ -148,7 +149,7 @@ describe("the folders a plugin keeps up to date, in its settings", () => {
   it("asks where one goes on this computer, and takes a no for an answer", async () => {
     await shown(nowhere(false));
     expect(words()).toContain(t("pluginMirrorsWhere"));
-    await press(t("pluginMirrorsLeaveOut"));
+    await press(`${t("pluginMirrorsLeaveOut")} notes`);
     const asked = { id: "acme", mirror: "one", place: "notes" };
     expect(ipc.placing).toEqual([["plugin_mirror_not_here", asked]]);
     expect(placed).toHaveBeenCalledTimes(1);
@@ -158,17 +159,19 @@ describe("the folders a plugin keeps up to date, in its settings", () => {
     const places = [{ place: "notes", chosen: null, notHere: false }];
     await shown(mirror({ what: keeps({ way: "in", comes: true, places }) }));
     expect(words()).toContain(fill("pluginMirrorsChooseIts", "Acme"));
-    expect(screen.queryByRole("button", { name: t("pluginMirrorsChoose") })).toBeNull();
+    expect(screen.queryByRole("button", { name: `${t("pluginMirrorsChoose")} notes` })).toBeNull();
     cleanup();
 
     row = { ...ready, turnedOff: true };
     await shown(nowhere(false));
     expect(words()).toContain(fill("pluginMirrorsChooseOn", "Acme"));
-    expect(screen.queryByRole("button", { name: t("pluginMirrorsChoose") })).toBeNull();
-    expect(screen.getByRole("button", { name: t("pluginMirrorsLeaveOut") })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: `${t("pluginMirrorsChoose")} notes` })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: `${t("pluginMirrorsLeaveOut")} notes` }),
+    ).toBeTruthy();
   });
 
-  it("lets the person choose the folder of one they left out", async () => {
+  const offers = (over = {}) => {
     const offer = { ticket: "t1", title: "Notes", at: "D:\\notes", leads: null, there: true };
     ipc.shown.places = {
       sheet: "s1",
@@ -183,11 +186,18 @@ describe("the folders a plugin keeps up to date, in its settings", () => {
       held: false,
       whole: false,
       had: [],
+      ...over,
     };
+  };
+
+  it("lets the person choose the folder of one they left out", async () => {
+    offers();
     await shown(nowhere(true));
     expect(words()).toContain(t("pluginMirrorsNotHere"));
-    expect(screen.queryByRole("button", { name: t("pluginMirrorsLeaveOut") })).toBeNull();
-    await press(t("pluginMirrorsChoose"));
+    expect(
+      screen.queryByRole("button", { name: `${t("pluginMirrorsLeaveOut")} notes` }),
+    ).toBeNull();
+    await press(`${t("pluginMirrorsChoose")} notes`);
     await user.click(await screen.findByRole("checkbox"));
     const yes = screen.getByRole("button", { name: fill("pluginTargetsYes", "1") });
     await waitFor(() => expect(yes).toHaveProperty("disabled", false), {
@@ -198,6 +208,48 @@ describe("the folders a plugin keeps up to date, in its settings", () => {
     const said = { id: "acme", sheet: "s1", tickets: ["t1"] };
     expect(ipc.placing[1]).toEqual(["plugin_placed_yes", said]);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  const astray = (state: PlaceState) => {
+    const chosen = { title: "Notes", at: "D:\\work\\out", state, endings: [] };
+    return mirror({ what: keeps({ places: [{ place: "notes", chosen, notHere: false }] }) });
+  };
+  const again = () => `${t("pluginMirrorsChoose")} D:\\work\\out`;
+
+  it("lets the person choose again a folder that is not where they said, and not one in a Linux that is off", async () => {
+    offers({ again: { title: "Notes", at: "D:\\work\\out" } });
+    await shown(astray("moved"));
+    expect(words()).toContain("D:\\work\\out");
+    expect(words()).toContain(t("pluginPlacedMoved"));
+    expect(words()).not.toContain(t("pluginMirrorsWhere"));
+    expect(words()).not.toContain(t("pluginMirrorsLeaveOut"));
+    await press(again());
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    cleanup();
+
+    await shown(astray("stopped"));
+    expect(screen.queryByRole("button", { name: again() })).toBeNull();
+  });
+
+  it("asks nothing when the folder came back meanwhile", async () => {
+    offers({ whole: true });
+    await shown(astray("missing"));
+    await press(again());
+    await waitFor(() => expect(placed).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("tells two that nobody chose apart by what the plugin calls them, and never by a name Tisty made up", async () => {
+    const made = "01jgh2v0q4m3n5p6r7s8t9vwxy";
+    const places = ["drafts", made].map((place) => ({ place, chosen: null, notHere: false }));
+    await shown(mirror({ what: keeps({ places }) }));
+    expect(words()).toContain("drafts");
+    expect(words()).not.toContain(made);
+    const unchosen = t("pluginMirrorsUnchosen");
+    const both = `drafts · ${unchosen}, ${unchosen}`;
+    const pause = `${t("pluginMirrorsPause")}: ${both}`;
+    expect(screen.getByRole("button", { name: pause })).toBeTruthy();
+    expect(screen.getByRole("button", { name: `${t("pluginMirrorsChoose")} drafts` })).toBeTruthy();
   });
 
   it("names a few documents and counts the rest, and says every limit of a filter", async () => {
@@ -245,7 +297,12 @@ describe("the folders a plugin keeps up to date, in its settings", () => {
   });
 
   it("says which files of its folder come in when not all do", async () => {
-    const chosen = { title: "Notes", at: "D:\\work\\out", endings: ["md", "txt"] };
+    const chosen = {
+      title: "Notes",
+      at: "D:\\work\\out",
+      state: "ready" as const,
+      endings: ["md", "txt"],
+    };
     const places = [{ place: "notes", chosen, notHere: false }];
     await shown(mirror({ what: keeps({ way: "in", comes: true, docs: 3, places }) }));
     screen.getByText(fill("pluginPlacesEndings", ".md, .txt"));
