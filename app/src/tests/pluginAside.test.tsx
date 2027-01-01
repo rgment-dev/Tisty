@@ -3,10 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 
-vi.mock("../featureFlags", async (real) => ({
-  ...(await real<typeof import("../featureFlags")>()),
-  PLUGIN_API_NEXT: true,
-}));
 vi.mock("../api/plugins", () => ({
   pluginCall: vi.fn(),
   pluginCancel: vi.fn(async () => undefined),

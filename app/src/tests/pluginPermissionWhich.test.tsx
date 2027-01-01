@@ -3,10 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const configure = vi.hoisted(() => vi.fn(async () => undefined));
-vi.mock("../featureFlags", async (original) => ({
-  ...(await original<typeof import("../featureFlags")>()),
-  PLUGIN_API_NEXT: true,
-}));
 vi.mock("../api/pluginKeeping", () => ({ pluginConfigure: configure }));
 vi.mock("../api/plugins", () => ({
   pluginAssistants: vi.fn(async () => null),

@@ -8,7 +8,6 @@ import {
   pluginCancel,
   pluginProcessYes,
 } from "../../api/plugins";
-import { PLUGIN_API_NEXT } from "../../featureFlags";
 import { called } from "../kept/called";
 import { type Hand, handless } from "../kept/gesture";
 import type { Methods, Waiting } from "../kept/method";
@@ -34,7 +33,7 @@ const DECLINED = {
 const DECLINED_NEXT = { ...DECLINED, output: null, veiled: 0 } as const;
 
 // All it may write, to both, with each character of it escaped.
-const LONGEST_RUN = PLUGIN_API_NEXT ? 7_000_000 : undefined;
+const LONGEST_RUN = 7_000_000;
 
 type Shown = Omit<ProcessAsked, "kind" | "plugin" | "hook">;
 type Looked<T> = {

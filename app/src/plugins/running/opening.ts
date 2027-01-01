@@ -11,7 +11,6 @@ import {
   pluginLink,
   pluginSees,
 } from "../../api/plugins";
-import { PLUGIN_API_NEXT } from "../../featureFlags";
 import { declaresPage, openPage } from "../folders";
 import { argued } from "../kept/argued";
 import { ungranted } from "../kept/bridge";
@@ -61,7 +60,7 @@ export function setViewOpener(next: ViewOpener | null) {
   viewOpener = next;
 }
 
-const SECTIONS: readonly Section[] = ["agents", ...(PLUGIN_API_NEXT ? LATER_SECTIONS : [])];
+const SECTIONS: readonly Section[] = ["agents", ...LATER_SECTIONS];
 
 // A file leaves Tisty for an app of the computer, and earlier versions cover what is in front: only right after a press.
 const PRESSED: readonly string[] = ["file", "history"] satisfies Thing["kind"][];
@@ -83,7 +82,7 @@ const viewAsked = (args: object): Asked | undefined => {
 
 export function askedOf(args: unknown): Asked | undefined {
   if (typeof args !== "object" || args === null || Array.isArray(args)) return undefined;
-  if (PLUGIN_API_NEXT && "kind" in args && args.kind === "view") return viewAsked(args);
+  if ("kind" in args && args.kind === "view") return viewAsked(args);
   const { kind: said, id, inFolder, section: at, ...rest } = args as Record<string, unknown>;
   if (Object.keys(rest).length > 0) return undefined;
   if (said === "settings") {
@@ -184,7 +183,7 @@ export async function withinReach(plugin: string, asked: CommandRunArgs): Promis
   ]);
   const holding = (seenDoc || {}) as Partial<TistyMethods["docs.get"]["value"]>;
   const over = seenFolder ? folder : holding.folder;
-  const next = PLUGIN_API_NEXT && speaksNext(plugin);
+  const next = speaksNext(plugin);
   const under = next && over ? await folderUnder(plugin, over) : undefined;
   return {
     command,
@@ -232,7 +231,6 @@ const lacking = (plugin: string, permission: string): BridgeRefusal => {
 
 // Tisty shows the versions and the person decides, so a plugin that may ask to go back opens them of what it cannot read.
 const returns = async (plugin: string, { kind, id }: Thing): Promise<boolean> =>
-  PLUGIN_API_NEXT &&
   kind === "history" &&
   holds(plugin, RESTORE) &&
   pluginHistoryReturns(plugin, id).catch(() => false);
@@ -260,12 +258,11 @@ export function opens(
   return {
     [OPEN_METHOD]: {
       permission: OPEN_METHOD,
-      ...(PLUGIN_API_NEXT && { beside: [RESTORE] }),
+      beside: [RESTORE],
       run: async (args) => {
         const asked = askedOf(args);
         if (!asked) throw new BridgeRefusal("invalid");
-        const onlyReturns =
-          PLUGIN_API_NEXT && holds(plugin, RESTORE) && !holds(plugin, OPEN_METHOD);
+        const onlyReturns = holds(plugin, RESTORE) && !holds(plugin, OPEN_METHOD);
         if (onlyReturns && asked.kind !== "history") throw lacking(plugin, OPEN_METHOD);
         if (asked.kind === "settings") {
           if (asked.section !== undefined && asked.section !== "agents" && !speaksNext(plugin))

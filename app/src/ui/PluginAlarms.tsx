@@ -6,7 +6,6 @@ import {
   pluginAlarmTurn,
 } from "../api/pluginAlarms";
 import type { Kept } from "../api/pluginKeeping";
-import { PLUGIN_API_NEXT } from "../featureFlags";
 import { everySo, shortStamp } from "../format";
 import { fill, t } from "../locales";
 import { Group, Knob } from "./Rows";
@@ -34,7 +33,7 @@ export default function PluginAlarms({ id, kept, working, onFailed }: Props) {
   const [busy, setBusy] = useState(false);
   const may = kept.row.granted.some((one) => one.id === "clock.own");
   useEffect(() => {
-    if (!PLUGIN_API_NEXT || !may) return;
+    if (!may) return;
     let here = true;
     pluginAlarms(id)
       .then((all) => here && setListed(all))

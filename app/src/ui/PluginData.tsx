@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { type DataKept, type DataPart, type Kept, pluginData } from "../api/pluginKeeping";
-import { PLUGIN_API_NEXT } from "../featureFlags";
 import { weigh } from "../format";
 import { fill, t, told } from "../locales";
 import { sure } from "../sure";
@@ -28,7 +27,6 @@ const farRoom = ({ synced, taken: counts, most }: DataKept) =>
 export default function PluginData({ id, name, kept, working, onClear }: Props) {
   const [data, setData] = useState<DataKept | null>(null);
   useEffect(() => {
-    if (!PLUGIN_API_NEXT) return;
     let here = true;
     pluginData(id)
       .then((now) => here && setData(now))

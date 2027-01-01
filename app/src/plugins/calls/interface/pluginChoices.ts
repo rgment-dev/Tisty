@@ -2,7 +2,6 @@ import type { BarPlace, CommandRunArgs, PluginBarItem } from "tisty-api";
 import type { AgentsAt } from "../../../agentsSync";
 import type { OpenPlugin } from "../../../api/pluginOpened";
 import { type BarsMet, pluginBarsMet, pluginSees, type Seen } from "../../../api/plugins";
-import { PLUGIN_API_NEXT } from "../../../featureFlags";
 import type { Choice } from "../../../ui/Menu";
 import { countSaid, itemOf } from "../../kept/items";
 import { lackingSince } from "../../kept/lacking";
@@ -128,7 +127,7 @@ export const withBars = (
   for (const { plugin } of theirs) wake(plugin.id);
   const looking = theirs.filter(({ item }) => looks(item)).map(({ plugin }) => plugin.id);
   const met =
-    PLUGIN_API_NEXT && looking.length > 0
+    looking.length > 0
       ? soon(pluginBarsMet(where, id, [...new Set(looking)])).catch(() => NONE_MET)
       : NONE_MET;
   void Promise.all([soon(pluginSees(where, id)), met])

@@ -27,7 +27,6 @@ import {
 } from "../../api/pluginScripts";
 import { pluginsResume } from "../../api/pluginStart";
 import { pluginHistoryLetGo, pluginLinkedWithdraw, pluginSiteWithdraw } from "../../api/plugins";
-import { PLUGIN_API_NEXT } from "../../featureFlags";
 import { fill, perCount, t } from "../../locales";
 import { leftUnsaved } from "../../saving";
 import { sure } from "../../sure";
@@ -260,83 +259,71 @@ export default function PluginWindow({ id, permission, mirror }: Props) {
             working={working}
             onTake={(site) => doing(pluginSiteWithdraw(id, site), fill("pluginSitesTaken", site))}
           />
-          {PLUGIN_API_NEXT && (
-            <PluginScripts
-              id={id}
-              kept={kept}
-              working={working}
-              onPause={(script, paused) => doing(pluginScriptPause(id, script, paused))}
-              onTake={(script) =>
-                doing(pluginScriptForget(id, script), fill("pluginScriptTaken", script))
-              }
-            />
-          )}
-          {PLUGIN_API_NEXT && (
-            <PluginPlaced
-              id={id}
-              kept={kept}
-              working={working}
-              onTake={(place) =>
-                doing(pluginPlacedForget(id, place), fill("pluginApprovedTaken", name))
-              }
-            />
-          )}
-          {PLUGIN_API_NEXT && <PluginAsides id={id} from={kept} />}
+          <PluginScripts
+            id={id}
+            kept={kept}
+            working={working}
+            onPause={(script, paused) => doing(pluginScriptPause(id, script, paused))}
+            onTake={(script) =>
+              doing(pluginScriptForget(id, script), fill("pluginScriptTaken", script))
+            }
+          />
+          <PluginPlaced
+            id={id}
+            kept={kept}
+            working={working}
+            onTake={(place) =>
+              doing(pluginPlacedForget(id, place), fill("pluginApprovedTaken", name))
+            }
+          />
+          <PluginAsides id={id} from={kept} />
           <PluginVersions
             id={id}
             kept={kept}
             working={working}
             onLetGo={(doc) => doing(pluginHistoryLetGo(id, doc), t("pluginVersionsGone"))}
           />
-          {PLUGIN_API_NEXT && (
-            <PluginMirrorsKept
-              id={id}
-              kept={kept}
-              at={settled ? at : null}
-              working={working}
-              onRemoved={() => {
-                setNote({ text: t("pluginMirrorsRemoved"), bad: false });
-                look();
-              }}
-              onPlaced={look}
-              onPause={(what, paused) =>
-                doing(pluginMirrorPause(id, what, paused), (goes) => {
-                  if (paused) return t("pluginMirrorsPaused");
-                  return t(goes ? "pluginMirrorsGoing" : "pluginMirrorsStill");
-                })
-              }
-            />
-          )}
-          {PLUGIN_API_NEXT && (
-            <PluginGivenSites
-              id={id}
-              kept={kept}
-              working={working}
-              onTake={(site) =>
-                doing(pluginGivenSiteForget(id, site), fill("pluginGivenSitesTaken", site))
-              }
-            />
-          )}
-          {PLUGIN_API_NEXT && (
-            <PluginPassingKept
-              id={id}
-              kept={kept}
-              working={working}
-              onTake={(toward, place) =>
-                doing(pluginPassingForget(id, toward, place), t("pluginPassingTaken"))
-              }
-            />
-          )}
-          {PLUGIN_API_NEXT && (
-            <PluginAccounts
-              id={id}
-              kept={kept}
-              working={working}
-              onTake={(one) =>
-                doing(pluginAccountForget(id, one.name), fill("pluginAccountsTaken", one.service))
-              }
-            />
-          )}
+          <PluginMirrorsKept
+            id={id}
+            kept={kept}
+            at={settled ? at : null}
+            working={working}
+            onRemoved={() => {
+              setNote({ text: t("pluginMirrorsRemoved"), bad: false });
+              look();
+            }}
+            onPlaced={look}
+            onPause={(what, paused) =>
+              doing(pluginMirrorPause(id, what, paused), (goes) => {
+                if (paused) return t("pluginMirrorsPaused");
+                return t(goes ? "pluginMirrorsGoing" : "pluginMirrorsStill");
+              })
+            }
+          />
+          <PluginGivenSites
+            id={id}
+            kept={kept}
+            working={working}
+            onTake={(site) =>
+              doing(pluginGivenSiteForget(id, site), fill("pluginGivenSitesTaken", site))
+            }
+          />
+          <PluginPassingKept
+            id={id}
+            kept={kept}
+            working={working}
+            onTake={(toward, place) =>
+              doing(pluginPassingForget(id, toward, place), t("pluginPassingTaken"))
+            }
+          />
+          <PluginAccounts
+            id={id}
+            kept={kept}
+            working={working}
+            onTake={(one) =>
+              doing(pluginAccountForget(id, one.name), fill("pluginAccountsTaken", one.service))
+            }
+          />
           <PluginSystem id={id} from={kept} onFailed={failed} />
           <PluginData
             id={id}

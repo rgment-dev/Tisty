@@ -3,7 +3,6 @@ import type { Lacks } from "tisty-api";
 import { onTold } from "../../api/events";
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { pluginAssistants, pluginStanding } from "../../api/plugins";
-import { PLUGIN_API_NEXT } from "../../featureFlags";
 
 export interface Lacking {
   readonly plugin: string;
@@ -155,7 +154,6 @@ async function tellsOfAssistants() {
 
 // Heard only while some page is there to be told.
 function hearsTheDoor() {
-  if (!PLUGIN_API_NEXT) return;
   if (hearing.size > 0) {
     door ??= onTold("agentsDoor", () => void tellsOfAssistants()).catch(() => () => undefined);
     return;

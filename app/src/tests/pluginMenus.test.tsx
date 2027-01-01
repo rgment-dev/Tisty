@@ -25,11 +25,6 @@ const rust = vi.hoisted(() => ({
   met: (_args: unknown): Promise<unknown> => Promise.resolve({}),
 }));
 
-vi.mock("../featureFlags", async (real) => ({
-  ...(await real<typeof import("../featureFlags")>()),
-  PLUGIN_API_NEXT: true,
-}));
-
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string, args?: { at?: string; id?: string }) => {
     if (cmd === "plugin_items") return rust.items();

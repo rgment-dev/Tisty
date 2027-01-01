@@ -11,10 +11,6 @@ const heard = vi.hoisted(() => ({
   told: {} as Record<string, (event: { payload: unknown }) => void>,
 }));
 
-vi.mock("../featureFlags", async (original) => ({
-  ...(await original<typeof import("../featureFlags")>()),
-  PLUGIN_API_NEXT: true,
-}));
 vi.mock("../api/pluginAlarms", () => ({
   pluginRang: vi.fn(async () => undefined),
   pluginAlarms: vi.fn(async () => ({ alarms: [], lost: false })),

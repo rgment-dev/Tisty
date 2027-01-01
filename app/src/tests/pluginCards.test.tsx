@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentDoc, Place } from "../agentDocs";
 import type { MountedCard } from "../api/pluginCards";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { PLUGIN_API_NEXT } from "../featureFlags";
 import { above } from "./above";
 
 interface Made {
@@ -688,73 +687,70 @@ it.each(["card.copyPath", "card.openMenu"])(
   },
 );
 
-describe.runIf(PLUGIN_API_NEXT)(
-  "the path a card copies of what is in a place of its plugin",
-  () => {
-    const whole = "/home/me/notes/review/one.md";
-    const args = { kind: "place", place: "notes", path: "review/one.md" };
-    const copy = (asked: object) => last().methods["card.copyPath"].run(asked);
-    const asks = () => ipc.sent.filter((one) => one.cmd === "plugin_placed_at");
-    beforeEach(async () => {
-      setOpen([
-        plugin({
-          id: "agents",
-          name: "Agents",
-          provenance: "reviewedToChangeTisty",
-          granted: ["ui.cards", "docs.read", "ui.copy"],
-          speaksNext: true,
-        }),
-      ]);
-      ipc.replies = { plugin_placed_at: async () => whole };
-      ipc.copied = [];
-      ipc.sent = [];
-      await opened({ one: doc({ places: [outside] }) });
-    });
-    afterEach(() => {
-      ipc.replies = {};
-    });
+describe("the path a card copies of what is in a place of its plugin", () => {
+  const whole = "/home/me/notes/review/one.md";
+  const args = { kind: "place", place: "notes", path: "review/one.md" };
+  const copy = (asked: object) => last().methods["card.copyPath"].run(asked);
+  const asks = () => ipc.sent.filter((one) => one.cmd === "plugin_placed_at");
+  beforeEach(async () => {
+    setOpen([
+      plugin({
+        id: "agents",
+        name: "Agents",
+        provenance: "reviewedToChangeTisty",
+        granted: ["ui.cards", "docs.read", "ui.copy"],
+        speaksNext: true,
+      }),
+    ]);
+    ipc.replies = { plugin_placed_at: async () => whole };
+    ipc.copied = [];
+    ipc.sent = [];
+    await opened({ one: doc({ places: [outside] }) });
+  });
+  afterEach(() => {
+    ipc.replies = {};
+  });
 
-    it.each([
-      [args, "review/one.md"],
-      [{ ...args, path: "." }, null],
-    ])("is found by Tisty, and the page is told nothing", async (asked, file) => {
-      last().acted();
-      expect(await copy(asked)).toBeNull();
-      expect(asks()).toEqual([
-        { cmd: "plugin_placed_at", args: { id: "agents", place: "notes", file } },
-      ]);
-      expect(ipc.copied).toEqual([{ id: "agents", content: { text: whole } }]);
-    });
+  it.each([
+    [args, "review/one.md"],
+    [{ ...args, path: "." }, null],
+  ])("is found by Tisty, and the page is told nothing", async (asked, file) => {
+    last().acted();
+    expect(await copy(asked)).toBeNull();
+    expect(asks()).toEqual([
+      { cmd: "plugin_placed_at", args: { id: "agents", place: "notes", file } },
+    ]);
+    expect(ipc.copied).toEqual([{ id: "agents", content: { text: whole } }]);
+  });
 
-    it("is looked for only after a click or a key of the person", async () => {
-      await expect(copy(args)).rejects.toMatchObject({ code: "denied" });
-      expect(asks()).toEqual([]);
-    });
+  it("is looked for only after a click or a key of the person", async () => {
+    await expect(copy(args)).rejects.toMatchObject({ code: "denied" });
+    expect(asks()).toEqual([]);
+  });
 
-    it.each([
-      ["missing", async () => null],
-      ["invalid", async () => Promise.reject({ code: "invalid" })],
-      ["failed", async () => Promise.reject({ code: "unwritable" })],
-    ])("is refused as %s when Tisty says so", async (code, reply) => {
-      ipc.replies = { plugin_placed_at: reply };
-      last().acted();
-      await expect(copy(args)).rejects.toMatchObject({ code });
-      expect(ipc.copied).toEqual([]);
-    });
+  it.each([
+    ["missing", async () => null],
+    ["invalid", async () => Promise.reject({ code: "invalid" })],
+    ["failed", async () => Promise.reject({ code: "unwritable" })],
+  ])("is refused as %s when Tisty says so", async (code, reply) => {
+    ipc.replies = { plugin_placed_at: reply };
+    last().acted();
+    await expect(copy(args)).rejects.toMatchObject({ code });
+    expect(ipc.copied).toEqual([]);
+  });
 
-    it.each([
-      { kind: "place", path: "one.md" },
-      { kind: "agent-place", place: "notes", path: "one.md" },
-      { kind: "place", place: "notes" },
-    ])("is refused when it is not said whole: %o", async (asked) => {
-      last().acted();
-      await expect(copy(asked)).rejects.toMatchObject({ code: "invalid" });
-      expect(asks()).toEqual([]);
-    });
-  },
-);
+  it.each([
+    { kind: "place", path: "one.md" },
+    { kind: "agent-place", place: "notes", path: "one.md" },
+    { kind: "place", place: "notes" },
+  ])("is refused when it is not said whole: %o", async (asked) => {
+    last().acted();
+    await expect(copy(asked)).rejects.toMatchObject({ code: "invalid" });
+    expect(asks()).toEqual([]);
+  });
+});
 
-describe.runIf(PLUGIN_API_NEXT)("the menu a card opens of what is in a place of its plugin", () => {
+describe("the menu a card opens of what is in a place of its plugin", () => {
   const whole = "/home/me/notes/review/one.md";
   const args = { kind: "place", place: "notes", path: "review/one.md", x: 0, y: 0 };
   const sentTo = (cmd: string) => ipc.sent.filter((one) => one.cmd === cmd).map((one) => one.args);

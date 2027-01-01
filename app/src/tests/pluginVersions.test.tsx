@@ -11,15 +11,6 @@ import { adopt, fill, perCount, t } from "../locales";
 import PluginWindow from "../plugins/running/PluginWindow";
 import { asksSure } from "../sure";
 
-const flags = vi.hoisted(() => ({ next: true }));
-
-vi.mock("../featureFlags", async (real) => ({
-  ...(await real<typeof import("../featureFlags")>()),
-  get PLUGIN_API_NEXT() {
-    return flags.next;
-  },
-}));
-
 const ipc = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: Record<string, unknown> }[],
   kept: null as unknown,
@@ -105,7 +96,6 @@ let yes = true;
 
 beforeEach(() => {
   adopt("en");
-  flags.next = true;
   ipc.calls = [];
   ipc.versions = holding();
   ipc.refuse = false;
@@ -271,14 +261,5 @@ describe("a plugin's own window, the versions it keeps", () => {
         expect(perCount(key, 1)).not.toContain("{{");
       }
     }
-  });
-
-  it("asks for nothing with the flag off", async () => {
-    flags.next = false;
-    ipc.versions = holding(doc("a"));
-    await mount();
-
-    expect(called("plugin_history_kept")).toHaveLength(0);
-    expect(section()).toBeNull();
   });
 });

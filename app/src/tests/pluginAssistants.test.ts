@@ -1,10 +1,6 @@
 import type { Event } from "@tauri-apps/api/event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-vi.mock("../featureFlags", async (original) => ({
-  ...(await original<typeof import("../featureFlags")>()),
-  PLUGIN_API_NEXT: true,
-}));
 vi.mock("../api/plugins", () => ({
   pluginAssistants: vi.fn(),
   pluginStanding: vi.fn(async () => null),
