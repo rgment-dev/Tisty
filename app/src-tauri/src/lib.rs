@@ -807,7 +807,7 @@ pub(crate) fn opened(
     drawn::swept(session.paths.cache(), &attachments);
     skill_runs::swept(session.paths.cache(), jiff::Timestamp::now());
     #[cfg(tisty_flag = "plugin_api_next")]
-    plugin_next::reviews::swept(&session);
+    plugins::kept::waiting::swept(&session);
     app.asset_protocol_scope()
         .allow_directory(as_asked_for(&drawn_at), true)?;
     let pictured_at = answers::helping::folder(session.paths.cache());

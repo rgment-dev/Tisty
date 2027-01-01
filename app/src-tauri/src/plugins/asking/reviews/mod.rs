@@ -1,0 +1,33 @@
+pub(crate) mod brought;
+pub(crate) mod called;
+pub(crate) mod calls;
+pub(crate) mod deciding;
+mod fits;
+pub(crate) mod looked;
+mod told;
+mod words;
+
+use tisty_plugin::calls::things::{Outcome, Settled};
+
+pub(crate) use brought::{became, made, proposed_as};
+pub(crate) use called::{files, reads, sent, shown_to, take_back, waits};
+pub(crate) use fits::{assistants_run, fits_a_change, fits_something_new};
+pub(crate) use told::{
+    Place, follows, is_own, may_read, place_of, shown, told_print, told_there, with_agents, within,
+};
+pub(crate) use words::{headers_told, readable, words};
+
+pub(crate) const READ: &str = "reviews.read";
+pub(crate) const PROPOSE: &str = "reviews.propose";
+pub(crate) const DOCS: &str = "docs.read";
+/// Either of them lets a plugin follow what it proposed itself.
+const OF_ITS_OWN: [&str; 2] = [READ, PROPOSE];
+
+pub(crate) fn settled(answer: Outcome, review: Option<String>) -> Settled {
+    Settled {
+        answer,
+        things: Vec::new(),
+        print: None,
+        review,
+    }
+}

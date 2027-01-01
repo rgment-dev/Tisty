@@ -43,7 +43,7 @@ fn keeps(room: &Room, page: &Page) -> String {
 fn compared(room: &Room, who: &Installed, review: &str) -> Value {
     let was = room.card_of(who, review)["before"].clone();
     let asked = json!({ "was": was, "now": { "review": review } });
-    let history = super::super::super::history::tests::told;
+    let history = crate::plugins::calls::history::tests::told;
     history(&room.session, who, "history.compare", asked).unwrap()
 }
 

@@ -7,11 +7,13 @@ use tisty_core::event::{Thing, Whose};
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::trust::Provenance;
 
-use super::super::tests::{
+use super::super::PROPOSE;
+use super::shown::Stands;
+use super::*;
+use crate::plugins::calls::reviews::tests::{
     DOS, OTHER_RULE, Page, RULE, Room, TOKEN, TRES, UNO, WHO, all_of_it, blind_among_assistants,
     granted, id_of, let_into_assistants, over, record, room,
 };
-use super::*;
 
 const BASE: &str = "# Acta\n\nalfa\n\nbeta\n\ngama\n";
 const THEIRS: &str = "# Acta\n\nALFA\n\nbeta\n\ngama\n";

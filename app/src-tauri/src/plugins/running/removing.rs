@@ -56,7 +56,7 @@ pub fn plugin_remove(
     #[cfg(tisty_flag = "plugin_api_next")]
     left::called(&paths, texts, &name);
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_next::reviews::laid(&app);
+    crate::plugins::kept::waiting::laid(&app);
     setup::tell(&app, window.label(), Changed::of(&id));
     setup::closed(&app, &id);
     Ok(())

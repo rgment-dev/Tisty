@@ -1159,7 +1159,7 @@ impl Session {
             let _ = crate::answers::drafting::dropped_in(&self.paths.drafts(), file);
         }
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::reviews::swept(self);
+        crate::plugins::kept::waiting::swept(self);
         let _ = said.save(self.paths.data());
     }
 

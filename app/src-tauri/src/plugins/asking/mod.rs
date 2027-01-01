@@ -12,6 +12,8 @@ pub(crate) mod linked_places;
 pub(crate) mod opening;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod placed;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod reviews;
 pub(crate) mod run_once;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod scripts;

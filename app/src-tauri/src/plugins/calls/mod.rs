@@ -15,6 +15,8 @@ pub(crate) mod links;
 pub(crate) mod live;
 pub(crate) mod network;
 pub(crate) mod notices;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod reviews;
 pub(crate) mod rounds;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod scripts;

@@ -28,6 +28,7 @@ use crate::plugins::asking::agents::wording::level;
 use crate::plugins::asking::agents::write::{self, kept_up};
 use crate::plugins::asking::agents::{entry, hooks, resolve, trying};
 use crate::plugins::kept::agent_places::place_named;
+use crate::plugins::kept::waiting_prints::print_with_key;
 use crate::session::{Aside, Reads};
 use crate::wiring::agents::Homes;
 use crate::{Session, held, wiring};
@@ -401,12 +402,12 @@ fn card(
 fn change_print(session: &impl Reads, file: &str, print: &str) -> Result<String, Refused> {
     let mut docs = session.state().docs.values();
     let doc = docs.find(|one| one.file == file).ok_or(Refused::Missing)?;
-    told::print_with_key(session.paths(), &Name::AgentChange(doc.id), print)
+    print_with_key(session.paths(), &Name::AgentChange(doc.id), print)
 }
 
 fn draft_print(session: &impl Reads, id: &str, print: &str) -> Result<String, Refused> {
     let id = id.parse().map_err(|_| Refused::Missing)?;
-    told::print_with_key(session.paths(), &Name::AgentDraft(id), print)
+    print_with_key(session.paths(), &Name::AgentDraft(id), print)
 }
 
 #[derive(Debug, Default)]

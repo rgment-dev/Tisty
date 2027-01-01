@@ -16,9 +16,9 @@ use tisty_plugin::calls::reviews::ReviewSign;
 use tisty_plugin::calls::things::Thing;
 use tisty_plugin::record::Installed;
 
-use super::readable;
 use crate::answers::hook_signals::added;
 use crate::plugin_bridge::agents::again;
+use crate::plugins::asking::reviews::readable;
 use crate::plugins::asking::versions::Versions;
 use crate::{Session, held};
 
