@@ -24,6 +24,7 @@ use crate::answers::agents_sync::agents_write;
 use crate::answers::{agents_leads, agents_rest};
 use crate::plugin_next::mirror::here::{Ground as Judge, named};
 use crate::plugin_sheets::{lets_mirrors_out, mirrors_agents};
+use crate::plugins::door::mirrors::as_it_stands;
 use crate::plugins::kept::mirrors::going_over::{Led, TRIES, Tries};
 use crate::plugins::kept::placed::carried::keep_used;
 use crate::plugins::kept::placed::led::Called;
@@ -73,7 +74,12 @@ struct Ground<'a> {
 
 impl Ground<'_> {
     fn laid(&self, book: &Book) -> Laid {
-        let judge = Judge::of(self.here, self.paths, self.records, named(self.state));
+        let judge = Judge::of(
+            self.here,
+            self.paths,
+            (as_it_stands, self.records),
+            named(self.state),
+        );
         judge.laid(self.state, self.device, book)
     }
 }
@@ -256,7 +262,12 @@ impl Crossing<'_> {
         };
         let left = self.looks(|here| {
             let ground = self.ground(here, &record, seen);
-            let judge = Judge::of(here, ground.paths, ground.records, named(ground.state));
+            let judge = Judge::of(
+                here,
+                ground.paths,
+                (as_it_stands, ground.records),
+                named(ground.state),
+            );
             let named = agents::links().places.into_keys();
             let opened = named.filter(|one| judge.root(&whose(), one).is_some());
             let opened: BTreeSet<String> = opened.collect();
@@ -337,7 +348,12 @@ impl Crossing<'_> {
         self.looks(|here| {
             let ground = self.ground(here, &record, &seen);
             let laid = ground.laid(&Book::open(&home, self.machine).ok()?);
-            let judge = Judge::of(here, ground.paths, ground.records, named(ground.state));
+            let judge = Judge::of(
+                here,
+                ground.paths,
+                (as_it_stands, ground.records),
+                named(ground.state),
+            );
             // Its switches keep this book and that one with the session held.
             let session = held(self.session);
             let book = Book::open(&home, self.machine).ok()?;

@@ -102,7 +102,9 @@ fn a_plugin_is_read_as_it_stands_only_where_there_may_be_no_call() {
     let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src"));
     let mut all = Vec::new();
     saying("StandsNow::of", root, &mut all);
+    saying("as_it_stands", root, &mut all);
     assert!(!all.is_empty());
+    let of_the_window = ["answers/agents_drop_mirrored.rs", "plugin_next/bars.rs"];
     let of_calls = [
         "mirror.rs",
         "dropping.rs",
@@ -113,10 +115,25 @@ fn a_plugin_is_read_as_it_stands_only_where_there_may_be_no_call() {
     for at in all {
         let at = at.strip_prefix(root).unwrap();
         let round = at.starts_with("plugins/running/mirrors");
-        let may = round || at.starts_with("plugin_next/mirror");
+        let door = at == Path::new("plugins/door/mirrors.rs");
+        let window = of_the_window.iter().any(|one| at == Path::new(one));
+        let may = round || door || window || at.starts_with("plugin_next/mirror");
         assert!(
             may && !of_calls.iter().any(|one| at.ends_with(one)),
             "{at:?}"
         );
     }
+}
+
+// What judges the others is handed on, and only who looks at them all takes it.
+#[test]
+fn only_who_looks_at_the_others_takes_what_judges_them() {
+    let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src"));
+    let mut all = Vec::new();
+    saying(".judging()", root, &mut all);
+    let all: Vec<_> = all
+        .iter()
+        .map(|at| at.strip_prefix(root).unwrap())
+        .collect();
+    assert_eq!(all, [Path::new("plugin_next/mirror/here.rs")]);
 }

@@ -23,6 +23,7 @@ use super::naming::{self, ShownScript};
 use super::yeses::YesShown;
 use crate::answers::agent_changes::veiled_text;
 use crate::plugin_next::live;
+use crate::plugins::door::mirrors::as_it_stands;
 use crate::plugins::kept::compared::{Looked as Compared, looked as compared};
 use crate::plugins::kept::from_window::only;
 use crate::plugins::kept::mirrors::Mirrored;
@@ -445,7 +446,12 @@ pub(super) fn laid_out<T>(
     let failed = || Refusal::of("clashUnread");
     let book = looked.book().map_err(|_| failed())?;
     let told = on_this_computer(|on| {
-        let ground = Ground::of(on, &looked.paths, records, named(&looked.state));
+        let ground = Ground::of(
+            on,
+            &looked.paths,
+            (as_it_stands, records),
+            named(&looked.state),
+        );
         let laid = ground.laid(&looked.state, &looked.here, &book);
         look(&Table::of((looked, &ground, &book), records, &laid.due))
     });

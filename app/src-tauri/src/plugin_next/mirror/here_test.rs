@@ -11,6 +11,7 @@ use ulid::Ulid;
 
 use super::*;
 use crate::housed::Housed;
+use crate::plugins::door::mirrors::as_it_stands;
 use crate::plugins::kept::placed::standing::Linux;
 use crate::{Session, held};
 
@@ -203,7 +204,14 @@ impl Room {
     pub fn asks<T>(&self, record: &Installed, look: impl FnOnce(&Ground<'_>) -> T) -> T {
         let records = [record.clone()];
         let (state, paths) = self.now();
-        self.on(|on| look(&Ground::of(on, &paths, &records, named(&state))))
+        self.on(|on| {
+            look(&Ground::of(
+                on,
+                &paths,
+                (as_it_stands, &records),
+                named(&state),
+            ))
+        })
     }
 
     fn laid(&self, record: &Installed) -> Laid {

@@ -10,13 +10,10 @@ use tisty_core::cache::Cache;
 use tisty_core::event::DeviceId;
 use tisty_core::model::{DocId, Kept};
 use tisty_plugin::bars::OfMirrors;
-use tisty_plugin::record::Installed;
 
 use super::list::Looked;
 use super::needs;
-use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::mirrors::Mirrored;
-use crate::plugins::kept::synced::whose;
 
 pub struct Here<'a> {
     pub state: &'a State,
@@ -30,8 +27,8 @@ pub struct Here<'a> {
 
 impl Here<'_> {
     /// How all of those documents stand in the mirrors of the plugin, or nothing when none of them is in one.
-    pub fn stand(&self, record: &Installed, those: &dyn Fn(&Kept) -> bool) -> Option<OfMirrors> {
-        let by = whose(record);
+    pub fn stand(&self, plugin: &dyn Mirrored, those: &dyn Fn(&Kept) -> bool) -> Option<OfMirrors> {
+        let by = plugin.whose();
         let mut stands = None;
         let mut read = Headers::default();
         for set in self.state.mirrors().filter(|set| *set.whose == by) {
@@ -40,15 +37,13 @@ impl Here<'_> {
             let Some(union) = set.union.as_ref().filter(|_| agreed) else {
                 continue;
             };
-            let may = |kept: &Kept, permission| {
-                StandsNow::of(record).reaches(self.state, kept, permission)
-            };
+            let may = |kept: &Kept, permission| plugin.reaches(self.state, kept, permission);
             let sight = Sight {
                 state: self.state,
                 root: self.root,
                 cache: self.cache,
                 computer: self.computer,
-                plugin: &record.id,
+                plugin: plugin.id(),
                 // The document its pages are asked by is not one of them, and without it there would be none.
                 reaches: &|kept| {
                     let asked = those(kept) && !self.state.held_away(kept);

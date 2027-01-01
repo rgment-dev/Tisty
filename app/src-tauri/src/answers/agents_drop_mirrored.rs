@@ -18,6 +18,7 @@ use crate::plugin_next::mirror::leaving::{self, Leaving};
 use crate::plugin_next::mirror::list::Looked;
 use crate::plugin_next::mirror::staying;
 use crate::plugin_next::mirror::undoing::{Looks, on_this_one};
+use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::synced::whose;
 use crate::wiring::agents::{self as places, Homes};
 use crate::{Answer, Refusal, Session, held};
@@ -71,7 +72,7 @@ impl Mirrored {
         let Some(record) = &self.record else {
             return Ok(Leaving::default());
         };
-        leaving::foreseen(&self.looked, record, &self.docs, looks)
+        leaving::foreseen(&self.looked, &StandsNow::of(record), &self.docs, looks)
             .map_err(|_| Refusal::of("unwritable"))
     }
 
@@ -82,7 +83,9 @@ impl Mirrored {
         looks: Looks<'_>,
     ) -> Answer<Vec<Stood>> {
         match &self.record {
-            Some(record) => leaving::gone(&self.looked, record, leaving, shown, looks),
+            Some(record) => {
+                leaving::gone(&self.looked, &StandsNow::of(record), leaving, shown, looks)
+            }
             None => Ok(Vec::new()),
         }
     }
@@ -95,7 +98,7 @@ impl Mirrored {
 
     pub fn back(&self) -> Answer<()> {
         match &self.record {
-            Some(record) => leaving::back(&self.looked, record, &self.docs),
+            Some(record) => leaving::back(&self.looked, &StandsNow::of(record), &self.docs),
             None => Ok(()),
         }
     }

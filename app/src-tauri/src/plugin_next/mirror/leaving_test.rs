@@ -1,8 +1,10 @@
 use serde_json::{Value, json};
 use tisty_core::api::syncing::mirror::named as mirror_of;
+use tisty_plugin::record::Installed;
 
 use super::super::here::tests::{EVERY, Room, holding, of_docs};
 use super::*;
+use crate::plugins::kept::synced::whose;
 
 struct Desk {
     room: Room,

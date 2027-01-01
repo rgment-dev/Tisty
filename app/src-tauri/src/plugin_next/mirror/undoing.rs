@@ -29,12 +29,10 @@ use super::here::{Ground, named};
 use super::list::{Looked, says, standing_of};
 use super::pausing::Who;
 use crate::plugin_next::live::moved;
-use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::doc_named;
 use crate::plugins::kept::mirrors::{AsItAsked, Mirrored};
 use crate::plugins::kept::placed::standing::{Here as Computer, on_this_computer, shown};
-use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal, Session};
 
 pub(super) const OUT: &str = "mirror.out";
@@ -541,20 +539,22 @@ fn undone(
     crate::plugins::kept::found::caught_up(session).map_err(|_| Refusal::of("unwritable"))?;
     let looked = Looked::of(session);
     let what = &asked.what;
+    let stopped = || Refusal::of("stopped");
     let gone = over(looks, |on| {
-        let was = StandsNow::of(asked.plugin.as_it_was());
-        let plan = planned(&looked, on, &was, what);
+        let was = asked.plugin.as_it_was();
+        let plan = planned(&looked, on, &*was, what);
         if !plan.is_ok_and(|plan| plan == asked.plan) {
             return Err(Refusal::of("undoneChanged"));
         }
         // The permissions and the plugin itself may have been taken back while all this was looked at.
-        let record = now().filter(|one| asked.plugin.is(one));
-        let record = record.ok_or_else(|| Refusal::of("stopped"))?;
-        taken(&looked, on, &record, asked)?;
+        let record = now().ok_or_else(stopped)?;
+        let plugin = asked.plugin.goes_on(&record).ok_or_else(stopped)?;
+        taken(&looked, on, &*plugin, asked)?;
+        drop(plugin);
         Ok(record)
     });
     let record = gone.map_err(|_| Refusal::of("unwritable"))??;
-    let plugin = &StandsNow::of(&record);
+    let plugin = &*asked.plugin.goes_on(&record).ok_or_else(stopped)?;
     // The files go first, with the mirror paused: cut in between, nothing writes them again.
     if what.is_whole() {
         super::dropping::drop(session, plugin, &what.key).map_err(|_| Refusal::of("unwritable"))?;
@@ -579,19 +579,19 @@ fn stays_still(looked: &Looked, by: &Whose, asked: &Sheet) -> Answer<()> {
         .map_err(|_| Refusal::of("unwritable"))
 }
 
-fn taken(looked: &Looked, on: &Computer<'_>, record: &Installed, asked: &Sheet) -> Answer<()> {
-    let told = goes(looked, on, record, asked);
+fn taken(looked: &Looked, on: &Computer<'_>, plugin: &dyn Mirrored, asked: &Sheet) -> Answer<()> {
+    let told = goes(looked, on, plugin, asked);
     let half = matches!(&told, Err(why) if why.code == "undoneHalf");
     if half && asked.who == Who::Person {
-        stays_still(looked, &whose(record), asked)?;
+        stays_still(looked, &plugin.whose(), asked)?;
     }
     told
 }
 
-fn goes(looked: &Looked, on: &Computer<'_>, record: &Installed, asked: &Sheet) -> Answer<()> {
+fn goes(looked: &Looked, on: &Computer<'_>, plugin: &dyn Mirrored, asked: &Sheet) -> Answer<()> {
     let plan = &asked.plan;
     let machine = looked.machine().ok_or_else(|| Refusal::of("unwritable"))?;
-    let (home, records, by) = (looked.home(), looked.records(record), whose(record));
+    let (home, others, by) = (looked.home(), looked.others(plugin.id()), plugin.whose());
     let (goes, stays): (Vec<_>, Vec<_>) =
         (plan.stood.iter()).partition(|one| one.act == Act::Leave);
     let goes: BTreeSet<One> = goes.into_iter().map(of_stood).collect();
@@ -603,10 +603,10 @@ fn goes(looked: &Looked, on: &Computer<'_>, record: &Installed, asked: &Sheet) -
             return Err(Why::Moving);
         }
         let (_, _, place) = unsigned(&row.from).ok_or(Why::Unread)?;
-        let ground = Ground::of(
+        let ground = Ground::asked_by(
             on,
             &looked.paths,
-            &records,
+            (plugin, &others),
             [(by.clone(), place.to_owned())].into(),
         );
         ground.stands(&looked.state, &row.from, &row.at, GOES)

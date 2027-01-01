@@ -31,7 +31,6 @@ use super::here::{Ground, named};
 use super::list::{Looked, says, thing, to, word_of};
 use super::naming::{self, ShownScript};
 use crate::plugin_next::live::moved;
-use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::mirrors::{AsItAsked, Mirrored};
 use crate::plugins::kept::placed::standing::{Here as Computer, on_this_computer, shown};
@@ -1028,10 +1027,8 @@ fn agreed(
     let _asked = unfinished.after();
     crate::plugins::kept::found::caught_up(session).map_err(|_| Refusal::of("unwritable"))?;
     let looked = Looked::of(session);
-    if !asked.plugin.is(record) {
-        return Err(Refusal::of("stopped"));
-    }
-    let plugin = &StandsNow::of(record);
+    let plugin = asked.plugin.goes_on(record);
+    let plugin = &*plugin.ok_or_else(|| Refusal::of("stopped"))?;
     let tried = tries(&looked, plugin, &asked.all).map_err(|why| {
         Refusal::of(match why.why {
             // What this computer keeps of them cannot be read: nothing changed, and asking again would not mend it.

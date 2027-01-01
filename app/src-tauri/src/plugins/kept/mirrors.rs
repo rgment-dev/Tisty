@@ -15,6 +15,9 @@ pub(crate) mod waking;
 pub(crate) const DOCS: &str = "docs.read";
 pub(crate) const BACK: &str = "mirror.in";
 
+/// What tells how any plugin stands now. Only the door makes one, and whoever looks at the plugins of others is given it.
+pub(crate) type Judging = for<'a> fn(&'a Installed) -> Box<dyn Mirrored + 'a>;
+
 /// What the mirrors ask of a plugin. They are told yes or no, and never what it was granted.
 pub(crate) trait Mirrored {
     fn id(&self) -> &str;
@@ -61,23 +64,32 @@ pub(crate) trait Mirrored {
     /// Whether what a mirror of it brings may go to that folder: one that is there, not put away, not of an assistant, and
     /// where the person lets it bring.
     fn brings_to(&self, state: &State, lands: Lands) -> bool;
+
+    /// What judges the other plugins it shares this computer with, each as it stands now.
+    fn judging(&self) -> Judging;
 }
 
-/// A plugin and all it could do when it asked. It judges nothing: it only tells whether another one is the same.
+/// A plugin and all it could do when it asked. It goes on only while it is the same, and then as it stands by then.
 #[derive(Debug, Clone)]
-pub(crate) struct AsItAsked(Installed);
+pub(crate) struct AsItAsked {
+    record: Installed,
+    judging: Judging,
+}
 
 impl AsItAsked {
-    pub(crate) fn of(record: &Installed) -> Self {
-        Self(record.clone())
+    pub(crate) fn of(record: &Installed, judging: Judging) -> Self {
+        Self {
+            record: record.clone(),
+            judging,
+        }
     }
 
     /// Only to tell whether what was asked for changed: what may be done now is judged by the plugin as it stands.
-    pub(crate) fn as_it_was(&self) -> &Installed {
-        &self.0
+    pub(crate) fn as_it_was(&self) -> Box<dyn Mirrored + '_> {
+        (self.judging)(&self.record)
     }
 
-    pub(crate) fn is(&self, now: &Installed) -> bool {
-        self.0 == *now
+    pub(crate) fn goes_on<'a>(&self, now: &'a Installed) -> Option<Box<dyn Mirrored + 'a>> {
+        (self.record == *now).then(|| (self.judging)(now))
     }
 }

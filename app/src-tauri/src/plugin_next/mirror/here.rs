@@ -19,8 +19,7 @@ use tisty_plugin::record::Installed;
 use super::asked;
 use super::found::Found;
 use super::keys::KeysHere;
-use crate::plugins::door::mirrors::StandsNow;
-use crate::plugins::kept::mirrors::Mirrored;
+use crate::plugins::kept::mirrors::{Judging, Mirrored};
 use crate::plugins::kept::placed::standing::{self, Here as Computer};
 use crate::plugins::kept::synced::whose;
 use crate::wiring::{self, places::Os};
@@ -46,7 +45,7 @@ pub struct Ground<'a> {
     paths: &'a Paths,
     /// The one a call is of, judged by its pass.
     mine: Option<(Whose, &'a dyn Mirrored)>,
-    others: Vec<(Whose, StandsNow<'a>)>,
+    others: Vec<(Whose, Box<dyn Mirrored + 'a>)>,
     places: BTreeMap<(Whose, String), Result<Lent, Why>>,
     /// Which folders are Tisty's own or keep passwords. A mirror asks it of each of its files.
     barred: RefCell<BTreeMap<PathBuf, bool>>,
@@ -74,10 +73,10 @@ impl<'a> Ground<'a> {
     pub fn of(
         on: &'a Computer<'a>,
         paths: &'a Paths,
-        records: &'a [Installed],
+        (judging, records): (Judging, &'a [Installed]),
         named: BTreeSet<(Whose, String)>,
     ) -> Self {
-        Self::looked(on, paths, (None, records), named)
+        Self::looked(on, paths, None, (judging, records), named)
     }
 
     /// The same for a call, whose plugin goes by its pass and is not among the others.
@@ -87,21 +86,22 @@ impl<'a> Ground<'a> {
         (plugin, others): (&'a dyn Mirrored, &'a [Installed]),
         named: BTreeSet<(Whose, String)>,
     ) -> Self {
-        Self::looked(on, paths, (Some(plugin), others), named)
+        Self::looked(on, paths, Some(plugin), (plugin.judging(), others), named)
     }
 
     fn looked(
         on: &'a Computer<'a>,
         paths: &'a Paths,
-        (mine, others): (Option<&'a dyn Mirrored>, &'a [Installed]),
+        mine: Option<&'a dyn Mirrored>,
+        (judging, others): (Judging, &'a [Installed]),
         named: BTreeSet<(Whose, String)>,
     ) -> Self {
         let mine = mine.map(|one| (one.whose(), one));
         let others: Vec<_> = (others.iter())
-            .map(|one| (whose(one), StandsNow::of(one)))
+            .map(|one| (whose(one), judging(one)))
             .collect();
         let on_here = || {
-            let others = others.iter().map(|(by, one)| (by, one as &dyn Mirrored));
+            let others = others.iter().map(|(by, one)| (by, &**one));
             mine.iter().map(|(by, one)| (by, *one)).chain(others)
         };
         let private = paths.private();
@@ -149,7 +149,7 @@ impl<'a> Ground<'a> {
         let other = || self.others.iter().find(|(one, _)| one == by);
         match mine {
             Some((_, one)) => Some(*one),
-            None => other().map(|(_, one)| one as &dyn Mirrored),
+            None => other().map(|(_, one)| &**one),
         }
     }
 

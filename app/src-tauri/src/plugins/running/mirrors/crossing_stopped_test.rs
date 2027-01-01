@@ -74,7 +74,12 @@ impl Lab {
         self.on(&mut |here| {
             let now = held(&self.session);
             let records = [next()];
-            let judge = Judge::of(here, &now.paths, &records, named(&now.state));
+            let judge = Judge::of(
+                here,
+                &now.paths,
+                (as_it_stands, &records),
+                named(&now.state),
+            );
             let grants: Vec<_> = (now.state.mirrors())
                 .map(|one| {
                     let to = one.union.iter().flat_map(|union| &union.to);

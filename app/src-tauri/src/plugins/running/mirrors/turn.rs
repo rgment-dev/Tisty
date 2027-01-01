@@ -26,7 +26,7 @@ use crate::plugin_next::mirror::forming::{Ask, Forms, Wanted};
 use crate::plugin_next::mirror::here::{Ground as Judge, named};
 use crate::plugin_next::mirror::needs;
 use crate::plugin_next::mirror::shape::Unshaped;
-use crate::plugins::door::mirrors::StandsNow;
+use crate::plugins::door::mirrors::{StandsNow, as_it_stands};
 use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::mirrors::taking::ties;
 use crate::plugins::kept::placed::standing::Here as Computer;
@@ -180,7 +180,12 @@ pub fn round(ground: &Ground<'_>) -> Ran {
     let whose: BTreeSet<&Whose> = owners.values().map(|one| &one.whose).collect();
     let records: Vec<Installed> = whose.into_iter().filter_map(ground.standing).collect();
     let laid = ground.looks(|on| {
-        let judge = Judge::of(on, seen.paths(), &records, named(seen.state()));
+        let judge = Judge::of(
+            on,
+            seen.paths(),
+            (as_it_stands, &records),
+            named(seen.state()),
+        );
         let titles = titles(&owners, &judge);
         (judge.laid(seen.state(), seen.device(), &book), titles)
     });
@@ -555,7 +560,12 @@ impl Table<'_> {
         // Looked at anew for each file: a distribution may have been shut down since, and a folder be another one.
         let stands = self.ground.looks(|on| {
             let places = BTreeSet::from([(by.clone(), place.to_owned())]);
-            let judge = Judge::of(on, seen.paths(), std::slice::from_ref(&record), places);
+            let judge = Judge::of(
+                on,
+                seen.paths(),
+                (as_it_stands, std::slice::from_ref(&record)),
+                places,
+            );
             judge.stands(seen.state(), from, at, ways)?;
             for (one, line) in &began.lines {
                 if judge.line(&by, place, one)? != *line {
