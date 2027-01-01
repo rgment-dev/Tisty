@@ -43,10 +43,10 @@ Choose first where the person will find it. Each one goes in `contributes`, in
 | `cards`, `trees` | Over the documents of the AGENTS folder or of one the person gives you, and in its rows of the sidebar, once the person chooses your plugin to show it. With `"root": "type"` and its `kind`, a card goes over the documents of that type: of yours by itself, of another's once the person chooses it | `hello` and `card.changed`; `tree.show` draws the rows, and with `page` in `trees` the page of the folder is told with `folder.changed` | `ui.cards` and `docs.read`; `ui.trees` |
 
 `PluginManifest`, in `api.d.ts`, names the type of each, with the rest it takes.
-The icons are in `rules.json`, under `manifest`. From the API 1.1 on, an icon can
-also be a drawing of your own: `path:` and the `d` of one SVG path, on a square
-of 24 and up to 1024 characters, as in `path:M3 3h18v18`. Tisty draws its line as
-wide as that of any other icon and in the same colour, with no fill.
+The icons are in `rules.json`, under `manifest`. An icon can also be a drawing
+of your own: `path:` and the `d` of one SVG path, on a square of 24 and up to 1024
+characters, as in `path:M3 3h18v18`. Tisty draws its line as wide as that of any
+other icon and in the same colour, with no fill.
 
 - **Which task or document is open is told only as a view opens or a command
   runs**, and only when your plugin may read it: a view gets it in `near`, and a
@@ -468,13 +468,13 @@ issues](https://github.com/rgment-dev/Tisty/issues).
 
 ## Keep up with Tisty
 
-The API and Tisty share their major version. What you write for `1.0` runs in
+The API and Tisty share their major version. What you write for `1.1` runs in
 every Tisty 1 from then on: nothing is taken out or made narrower before Tisty
 2.
 
 - `api`, in the manifest, is the version you wrote it for.
-- `tisty` is the first Tisty it runs on: `>=1.61.0`, with no upper bound. No older
-  one has the API 1.0, and `npm run check` refuses a plugin that asks for one.
+- `tisty` is the first Tisty it runs on: `>=1.62.0`, with no upper bound. No older
+  one has the API 1.1, and `npm run check` refuses a plugin that asks for one.
 - A call that a newer one takes the place of keeps working in every Tisty 1. Once
   your `api` has the newer one, `npm run check` says which to use instead, and
   fails nothing for it.
@@ -487,10 +487,10 @@ every Tisty 1 from then on: nothing is taken out or made narrower before Tisty
   be lost, and `npm run update -- --anyway` goes over them. A file you added stays
   until you move it.
 - `api.d.ts` leads to the types of the API your manifest asks for, since Tisty
-  gives your plugin that one and nothing later. An update leaves a plugin of 1.0
-  with the types of 1.0, and says that 1.1 is out. To move to it, change `api` and
-  `tisty` and run `npm run update` again: the types of 1.1 arrive, and their errors
-  are the list of what to fill in.
+  gives your plugin that one and nothing later. An update leaves it with them, and
+  says when a later API is out. To move to it, change `api` and `tisty` and run
+  `npm run check`: its types arrive, and their errors are the list of what to
+  fill in.
 - Look at what it changed and run `npm run check` before you commit it.
 
 ## Offer it to others

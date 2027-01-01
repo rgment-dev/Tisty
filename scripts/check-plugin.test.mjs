@@ -1974,7 +1974,7 @@ test("the kit of 1.1", async (t) => {
   });
 
   await t.test("leaves a plugin the types of the API it asks for, and brings those of 1.1 when it asks for it", async () => {
-    const [{ updated: updatedNext }, { misled, offered }, { grown, misledIn, newer }] = await Promise.all(["update.mjs", "kit.mjs", "check.mjs"].map(its));
+    const [{ updated: updatedNext }, { misled, offered }, { grown, led, newer }] = await Promise.all(["update.mjs", "kit.mjs", "check.mjs"].map(its));
     const { kit, publish, from } = publishedKit("with its types", { "rules.json": apiIs("1.1.0") });
     rmSync(kit, { recursive: true });
     cpSync(folder, kit, { recursive: true });
@@ -1984,23 +1984,20 @@ test("the kit of 1.1", async (t) => {
     const asks = (api) => write(plugin, { "manifest.json": JSON.stringify({ ...MANIFEST, api }) });
     const types = () => /types\/(.*)\.d\.ts/.exec(textOf(sdk, "api.d.ts"))[1];
     cpSync(folder, sdk, { recursive: true });
-    // As the kit of 1.0 came: its types in api.d.ts, and no others.
-    writeFileSync(join(sdk, "api.d.ts"), textOf(folder, "types/1.0.d.ts"));
-    rmSync(join(sdk, "types"), { recursive: true });
-    writeFileSync(join(sdk, "kit.json"), JSON.stringify({ api: "1.0.0", files: printsOf(sdk) }));
+    // The update of the kit of 1.0 left each file as it came.
     asks("1.0.0");
     write(plugin, { "src/late.ts": 'call("clock.list", {});' });
 
-    assert.equal(updated(sdk, { from }).is, "brought", "from the kit of 1.0");
-    assert.deepEqual([types(), touched(sdk), misled(sdk)], ["1.0", [], false]);
+    assert.deepEqual([types(), touched(sdk), misled(sdk)], ["1.1", [], true]);
+    assert.match(led(plugin), /types of the API 1\.0\.0/);
+    assert.deepEqual([types(), touched(sdk), led(plugin)], ["1.0", [], undefined]);
     assert.equal(printsOf(sdk)["types/1.0.d.ts"], printsOf(folder)["types/1.0.d.ts"]);
     assert.match(offered(sdk), /1\.1\.0 is out: .*"api": "1\.1\.0" and "tisty": ">=1\.62\.0"/);
     assert.match(newer(plugin, { ...MANIFEST, api: "1.0.0" }).join("\n"), /uses clock\.list, which came with the API 1\.1/);
 
     asks("1.1.0");
-    assert.match(misledIn(plugin).join("\n"), /types of the API 1\.1\.0.*npm run update/);
     assert.deepEqual(updatedNext(sdk, { from }), { is: "brought", ref: "plugin-api-v1.1.0", changed: ["api.d.ts"] });
-    assert.deepEqual([types(), misledIn(plugin), offered(sdk)], ["1.1", [], undefined]);
+    assert.deepEqual([types(), led(plugin), offered(sdk)], ["1.1", undefined, undefined]);
     assert.deepEqual(updatedNext(sdk, { from }), { is: "current", ref: "plugin-api-v1.1.0" });
     assert.match(grown(plugin, { ...MANIFEST, api: "1.1.0" }).join("\n"), /has more fields since then/);
 

@@ -8,7 +8,7 @@ import { untold } from "./changes.mjs";
 import { mapsOf } from "./coverage.mjs";
 import { amissIn, sourcesOf, unsaid } from "./deps.mjs";
 import { dead, formsIn } from "./forms.mjs";
-import { askedBy, misled, offered, touched, typesFor } from "./kit.mjs";
+import { askedBy, lay, misled, offered, touched, typesFor } from "./kit.mjs";
 import { opened } from "./pages.mjs";
 import { partly } from "./parts.mjs";
 import { ADDS, added, behind, carried, filesIn, isOlder, misnamed, read, real, startsWhole, tooEarly, unfiled } from "./reading.mjs";
@@ -186,9 +186,13 @@ export const rewritten = (folder) =>
     ? touched(join(folder, "sdk")).map((one) => `${one}. What is yours goes in src/: take it there, and npm run update -- --anyway brings back the files of Tisty`)
     : [];
 
-/// The way to the types of the API it asks for, where sdk/ has those of another.
-export const misledIn = (folder) =>
-  misled(join(folder, "sdk")) ? [`sdk/api.d.ts does not have the types of the API ${askedBy(join(folder, "sdk"))}, which manifest.json asks for: run npm run update`] : [];
+/// Gives it the types of the API it asks for: the first update that brings those of more than one leaves the last ones.
+export function led(folder) {
+  const sdk = join(folder, "sdk");
+  if (!misled(sdk)) return undefined;
+  lay(sdk);
+  return `sdk/api.d.ts now has the types of the API ${askedBy(sdk)}, which manifest.json asks for: commit it`;
+}
 
 /// What it uses that came after the API it asks for, which the types of that one only call unknown.
 export function newer(folder, manifest) {
@@ -204,7 +208,7 @@ export function newer(folder, manifest) {
 /// Why its types may not hold, which the compiler does not say.
 export function grown(folder, manifest) {
   const late = newer(folder, manifest);
-  if (late.length > 0 || isOlder(manifest.api, "1.1") || misled(join(folder, "sdk"))) return late;
+  if (late.length > 0 || isOlder(manifest.api, "1.1")) return late;
   return [`if this began as manifest.json went to the API ${manifest.api}: what Tisty answers has more fields since then, and an answer you write yourself, as in a test, needs them too. The errors above name them`];
 }
 
@@ -234,7 +238,9 @@ export async function checked(folder, { judge = null, official = false } = {}) {
   step("its licence is whole", lacking(folder, manifest));
   warned.push(...untold(folder, String(manifest.version)), ...endedApart(folder));
   step("each part is in its place, and takes only from where it may", disordered(folder, manifest));
-  step("sdk/ is as Tisty left it", [...rewritten(folder), ...misledIn(folder)]);
+  step("sdk/ is as Tisty left it", rewritten(folder));
+  const types = led(folder);
+  if (types) console.log(`     ${types}`);
   const more = offered(join(folder, "sdk"));
   if (more) console.log(`     ${more}`);
   step("it takes only what package.json names, under licences that fit, and declares what it bundles", [

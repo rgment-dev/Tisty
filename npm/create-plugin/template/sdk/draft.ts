@@ -8,7 +8,7 @@ import type {
   WhenClosed,
 } from "./types/1.1.d.ts";
 
-// A plugin of the API 1.0 has this file too, and the types it checks with lack these calls.
+// A plugin of an older API has this file too, and the types it checks with lack these calls.
 const call = ask as TistyCall;
 
 export interface Draft {

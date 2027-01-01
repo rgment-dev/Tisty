@@ -538,7 +538,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.by_flags == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:

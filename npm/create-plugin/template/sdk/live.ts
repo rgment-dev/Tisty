@@ -3,7 +3,7 @@ import type { LiveChangedArgs, TistyCall, TistyMethods } from "./types/1.1.d.ts"
 
 type Hear = (args: LiveChangedArgs) => void;
 
-// A plugin of the API 1.0 has this file too, and the types it checks with lack these calls.
+// A plugin of an older API has this file too, and the types it checks with lack these calls.
 const call = ask as TistyCall;
 const onChanged = onAsked as (method: "live.changed", run: Hear) => void;
 

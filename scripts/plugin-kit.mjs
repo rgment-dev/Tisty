@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { KIT as LIST, printsOf } from "../npm/create-plugin/template/sdk/kit.mjs";
+import { KIT as LIST, leadTo, printsOf } from "../npm/create-plugin/template/sdk/kit.mjs";
 import { doingOf, doorsOf, gainedOf, indexOf, numbersOf, pageOf, sourcesOf, typesOf, waitsOf } from "./plugin-contract.mjs";
 import { straysIn } from "./plugin-contract-standard.mjs";
 import { compared } from "./plugin-contract-version.mjs";
@@ -108,6 +108,7 @@ function kitOf(contract, rules) {
   const { license } = JSON.parse(readFileSync(join(API, "package.json"), "utf8"));
   const kit = {
     [typesAt(contract)]: typesIn({ ...files, ...typesOf(contract) }, license),
+    "api.d.ts": leadTo(typesAt(contract)),
     "patience.ts": waitsOf(contract),
     "rules.json": rules,
     "seal.js": readFileSync(join(ROOT, "app/src-tauri/src/plugins/running/seal.js"), "utf8").replaceAll("\r\n", "\n"),

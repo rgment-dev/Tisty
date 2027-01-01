@@ -1,6 +1,6 @@
 # Keep the plugin up to date
 
-The API and Tisty share their major version. A plugin created for the API 1.0 works in Tisty 1.61 and in every later version 1.
+The API and Tisty share their major version. A plugin created for the API 1.1 works in Tisty 1.62 and in every later version 1.
 
 ## Compatibility
 
@@ -9,7 +9,7 @@ The manifest states two versions:
 | Field | Meaning |
 | :-- | :-- |
 | `api` | The version of the API the plugin was written for |
-| `tisty` | The first version of Tisty it works in, such as `>=1.61.0` |
+| `tisty` | The first version of Tisty it works in, such as `>=1.62.0` |
 
 Within the same major version, no call is removed or restricted. Anything to be removed in the next one is announced first: `npm run check` points it out and says what to use instead.
 

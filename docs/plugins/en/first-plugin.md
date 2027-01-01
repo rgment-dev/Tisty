@@ -8,7 +8,7 @@ This guide starts from a template that shows your open tasks. By the end, you wi
 
 - Node.js 22.18 or later
 - Git
-- [Tisty 1.61](https://www.tisty.app/) or later
+- [Tisty 1.62](https://www.tisty.app/) or later
 - Edge or Chrome, to run the tests
 - Basic knowledge of TypeScript
 

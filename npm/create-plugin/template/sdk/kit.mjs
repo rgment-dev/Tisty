@@ -49,7 +49,7 @@ const readIn = (path) => {
 
 // What a plugin takes as tisty-api: it leads to the types of the API manifest.json asks for, since Tisty gives the plugin nothing later.
 const LEADS = "api.d.ts";
-const leadTo = (types) => `// The types of the API manifest.json asks for: npm run update leads here to them.
+export const leadTo = (types) => `// The types of the API manifest.json asks for: npm run check and npm run update lead here to them.
 // SPDX-License-Identifier: MIT
 export type * from "./${types}";
 `;
@@ -83,7 +83,7 @@ export function lay(kit, api = askedBy(kit)) {
 export function offered(kit) {
   const [asked, { api, since } = {}] = [askedBy(kit), readIn(join(kit, "rules.json"))];
   if (!asked || !api || !isOlder(asked, api)) return undefined;
-  return `manifest.json asks for the API ${asked}, so the plugin has the calls and the types of that one. ${api} is out: to use it, say "api": "${api}" and "tisty": ">=${since[api.split(".", 2).join(".")]}", and run npm run update`;
+  return `manifest.json asks for the API ${asked}, so the plugin has the calls and the types of that one. ${api} is out: to use it, say "api": "${api}" and "tisty": ">=${since[api.split(".", 2).join(".")]}", and run npm run check`;
 }
 
 /// Whether the author wrote in a file of Tisty.
