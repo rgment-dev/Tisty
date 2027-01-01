@@ -2,49 +2,77 @@
 
 use std::collections::BTreeSet;
 use std::path::Path;
+use std::sync::Mutex;
 
+use tauri::Manager;
+use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::files::{PlaceKind, PlaceUse};
 use tisty_plugin::record::Installed;
 
 use super::led::{Called, Look};
-use super::standing::{self, Here, on_this_computer};
-use super::{changed, granted, kept, may, private_of, read};
+use super::standing::{Here, on_this_computer};
+use super::worked::{Books, WSL, worked};
+use super::{MIRRORS, OF_THE_OLD_ROUND, changed, granted, kept, may, private_of, read};
+use crate::plugins::kept::synced::whose;
+use crate::wiring::places::Registered;
+use crate::{Session, held};
 
 /// A folder the person already let a plugin work in, before places had names.
-pub struct Used<'a> {
-    pub name: &'a str,
+pub struct Used {
+    pub name: String,
     /// What the plugin suggests it by.
-    pub at: &'a str,
-    pub real: &'a Path,
-    pub uses: &'a [PlaceUse],
+    pub at: String,
+    pub uses: Vec<PlaceUse>,
+    pub inside: Option<Registered>,
 }
 
-/// Keeps those as the places they would be had the person been asked, and says the names it kept. It asks nobody, so
-/// it is for what Tisty itself carries over, and no call of a plugin nor of the window leads here.
+/// Keeps each folder Agents worked in before as the place it would be had the person been asked, and says the names it
+/// kept. It asks nobody, so it is for what Tisty itself carries over, and no call of a plugin nor of the window leads
+/// here. Doing it again keeps only what could not be seen before.
 #[expect(dead_code, reason = "what carries over the folders of before calls it")]
 pub fn keep_used(
     app: &tauri::AppHandle,
     record: &Installed,
     called: Called<'_>,
-    used: &[Used<'_>],
 ) -> Result<Vec<String>, Refused> {
+    let machine = tisty_core::machine::here();
+    let Some(machine) = machine.filter(|_| is_agents(record)) else {
+        return Ok(Vec::new());
+    };
     let private = private_of(app);
-    on_this_computer(|here| used_here(here, record, (&private, called), used))
-        .ok_or(Refused::Failed)?
+    let data = held(&app.state::<Mutex<Session>>())
+        .paths
+        .data()
+        .to_path_buf();
+    let books = Books {
+        data: &data,
+        mirrors: &private.join(MIRRORS),
+        machine: &machine,
+    };
+    on_this_computer(|here| {
+        let used = worked(here, record, books)?;
+        used_here(here, record, (&private, called), &used)
+    })
+    .ok_or(Refused::Failed)?
 }
 
-fn used_here(
+/// Another plugin that took its id has none of its yes.
+fn is_agents(record: &Installed) -> bool {
+    record.id == OF_THE_OLD_ROUND && !whose(record).loose
+}
+
+pub(super) fn used_here(
     here: &Here<'_>,
     record: &Installed,
     (private, called): (&Path, Called<'_>),
-    used: &[Used<'_>],
+    used: &[Used],
 ) -> Result<Vec<String>, Refused> {
     let mut new = Vec::new();
     for one in used {
         may(
             &|id| granted(record, id),
-            one.uses,
+            &one.uses,
             PlaceKind::Folder,
             false,
         )?;
@@ -52,16 +80,16 @@ fn used_here(
             here,
             called,
             kind: PlaceKind::Folder,
-            uses: one.uses,
+            uses: &one.uses,
             endings: &[],
         };
-        let Ok(real) = one.real.canonicalize() else {
-            continue;
-        };
+        let named = (one.name.as_str(), one.at.as_str(), None);
+        let found = look.suggested(named, one.inside.as_ref(), &mut BTreeSet::new());
         new.extend(
-            look.suggested((one.name, one.at, None), None, &mut BTreeSet::new())
+            found
                 .into_iter()
-                .find(|led| led.at.is_dir() && standing::same(&led.real, &real)),
+                .filter(|led| led.distro.is_none() || holds(record, WSL))
+                .find(|led| led.at.is_dir()),
         );
     }
     let had = read(private, &record.id)?;
