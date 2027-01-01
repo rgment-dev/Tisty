@@ -95,7 +95,7 @@ pub fn carried(old: &Old<'_>, state: &State, laid: &Laid) -> Option<Carried> {
     let links = links();
     let goes = going(old, &links, state, laid);
     let mut all = Carried {
-        stopped: turned_off(old, &links),
+        stopped: turned_off(old),
         behind: behind(old, &links, state, laid, &goes),
         for_all: for_all(old, state),
         taken: taken(old, &links, state, &goes),
@@ -386,32 +386,40 @@ fn assistant_of<'a>(rooms: &'a [Room<'a>], key: &str, place: &str) -> Option<&'a
     Some(of.assistant)
 }
 
+/// What one switch of Agents stops: that of an assistant, or with none that of all of them. Turned back on, all that is in
+/// the place goes on, so no document in it is named. The two are told apart: an assistant that was off by itself stays off
+/// once all are back on. A link with no folder here is told when it has one, for nobody could let it go on before.
+pub fn switch(rooms: &[Room<'_>], whose: &Whose, assistant: Option<&str>) -> BTreeSet<Pause> {
+    let pause = |key: &str, place: Option<&str>| Pause {
+        mirror: named(whose, key),
+        doc: None,
+        place: place.map(str::to_owned),
+    };
+    let links = links();
+    let all = (links.mirrors.iter())
+        .flat_map(|(key, link)| link.to.iter().map(move |to| (key, to.place.as_str())));
+    match assistant {
+        Some(one) => all
+            .filter(|(key, place)| assistant_of(rooms, key, place) == Some(one))
+            .map(|(key, place)| pause(key, Some(place)))
+            .collect(),
+        None => all
+            .filter(|(_, place)| room(rooms, place).is_some())
+            .map(|(key, _)| pause(key, None))
+            .collect(),
+    }
+}
+
 fn is_off(old: &Old<'_>, key: &str, place: &str) -> bool {
     assistant_of(old.rooms, key, place).is_some_and(|one| old.ledger.is_off(one))
 }
 
-// Turned back on, all that is in the place goes on, so no document in it is paused for this. The switch of all of them is
-// told apart from that of each: an assistant that was off by itself stays off once all are back on. A link with no folder
-// here is told when it has one, for nobody could let it go on before.
-fn turned_off(old: &Old<'_>, links: &Links) -> BTreeSet<Pause> {
-    let here = |link: &Union| (link.to.iter()).any(|to| room(old.rooms, &to.place).is_some());
-    let whole = (links.mirrors.iter()).filter(|(_, link)| old.ledger.is_all_off() && here(link));
-    let whole = whole.map(|(key, _)| Pause {
-        mirror: named(old.whose, key),
-        doc: None,
-        place: None,
-    });
-    let each = links
-        .mirrors
-        .iter()
-        .flat_map(|(key, link)| link.to.iter().map(move |to| (key, &to.place)));
-    each.filter(|(key, place)| is_off(old, key, place))
-        .map(|(key, place)| Pause {
-            mirror: named(old.whose, key),
-            doc: None,
-            place: Some(place.clone()),
-        })
-        .chain(whole)
+fn turned_off(old: &Old<'_>) -> BTreeSet<Pause> {
+    let each: BTreeSet<&str> = old.rooms.iter().map(|one| one.assistant).collect();
+    let each = each.into_iter().filter(|one| old.ledger.is_off(one));
+    let all = old.ledger.is_all_off().then_some(None);
+    (each.map(Some).chain(all))
+        .flat_map(|one| switch(old.rooms, old.whose, one))
         .collect()
 }
 

@@ -1159,6 +1159,26 @@ pub fn readers_of(homes: &Homes, at: &Path, owner: &str) -> Vec<&'static str> {
     ids
 }
 
+/// The places of the mirrors of Agents the old round writes in on this computer, each with its folder and the assistant it
+/// is turned off with.
+pub fn rooms(homes: &Homes) -> Vec<(&'static str, PathBuf, &'static str)> {
+    let detected = homes.detected();
+    let own = (detected.iter()).filter_map(|one| Some((one.id, homes.root(one.id)?, one.id)));
+    let shared = homes.shared_reader(&detected);
+    let shared = shared.map(|one| ("agents", homes.shared(), one));
+    let rules = antigravity_rule(homes, "").map(|(root, _)| ("antigravity", root, "antigravity"));
+    let skills = super::skill_readers::detected_dedicated(homes).into_iter();
+    let skills = skills.map(|(id, root, _)| {
+        let place = match id {
+            "antigravity" if root.ends_with("config") => "antigravity-skills",
+            "antigravity" => "antigravity-own",
+            own => own,
+        };
+        (place, root, id)
+    });
+    own.chain(shared).chain(rules).chain(skills).collect()
+}
+
 /// Who reads what is in a place of the mirrors of Agents.
 #[cfg(tisty_flag = "plugin_api_next")]
 pub fn readers_in(homes: &Homes, place: &str) -> Vec<&'static str> {
