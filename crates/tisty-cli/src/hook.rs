@@ -28,7 +28,7 @@ use asking::{Asked, Writer};
 use call::Call;
 use marks::{Mark, Marks, Session, Verdict, verdict};
 use outside::Here;
-use said::{Client, Heard};
+use said::{Client, Heard, Hosted};
 use tisty_core::api::mcp::agent;
 use tisty_core::api::mcp::hook_ran;
 

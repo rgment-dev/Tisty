@@ -5,14 +5,14 @@ use std::time::{Duration, Instant};
 
 use tisty_core::Paths;
 use tisty_core::api::mcp::hook_runs::{self, Outcome, Run};
-use tisty_core::api::syncing::agents::{self, Event, HookYes, Ledger, hook_run};
+use tisty_core::api::syncing::agents::{self, Event, HookYes, Ledger, hook_run, hook_script};
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::hook::Settings;
 use crate::hook::call::Call as ToolCall;
 use crate::hook::command;
 use crate::hook::marks::Session;
-use crate::hook::said::{Client, Heard};
+use crate::hook::said::{Client, Heard, Hosted};
 
 const BEFORE_TOOL: &str = "before-tool";
 const STOP: &str = "stop";
@@ -384,10 +384,7 @@ fn ended(
             )
         },
         Ok(ran) if ran.blocks() && yes.event == BEFORE_TOOL => Answer {
-            said: Some(client.denied(&reason(
-                &ran.said,
-                &format!("The hook {name} stopped this call."),
-            ))),
+            said: Some(client.denied(&reason(&ran.said, &hook_script::stopped(name)))),
             acted: Some(true),
             spoke: Some(spoken(&ran.said).is_some()),
             ..Answer::quiet(Outcome::Ran)
@@ -485,12 +482,8 @@ fn turn_ended(
     if !ran.blocks() {
         return None;
     }
-    hands_back(paths, heard, name).then(|| {
-        client.handed_back(&reason(
-            &ran.said,
-            &format!("The hook {name} handed this turn back."),
-        ))
-    })
+    hands_back(paths, heard, name)
+        .then(|| client.handed_back(&reason(&ran.said, &hook_script::handed_back(name))))
 }
 
 fn handed_marker(cache: &std::path::Path, heard: &Heard, name: &str) -> Option<(Session, String)> {
@@ -554,9 +547,7 @@ impl Hearer<'_> {
             return None;
         }
         if event == Event::Start {
-            return Some(self.client.started(&format!(
-                "The hook {name} did not finish within {seconds} s and was stopped. Tell the person it is too slow or stuck."
-            )));
+            return Some(self.client.started(&hook_script::late_start(name, seconds)));
         }
         let count = self.counted();
         let said = match (publishes, count) {
@@ -578,13 +569,7 @@ impl Hearer<'_> {
         if !self.first(&format!("down-{}", self.whose())) {
             return None;
         }
-        let name = self.name;
-        self.said(
-            event,
-            &format!(
-                "The person's hook {name} is not running ({why}), so nothing it would check is being checked. Only the person can fix that, in Tisty's settings. Tell them, and leave the hook and its files as they are."
-            ),
-        )
+        self.said(event, &hook_script::down(self.name, Some(why)))
     }
 
     fn said(&self, event: Event, said: &str) -> Option<String> {
