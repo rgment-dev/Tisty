@@ -3,13 +3,12 @@ use std::sync::Mutex;
 
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
-use tisty_plugin::bridge::{Method, holds};
+use tisty_plugin::bridge::{Method, holds, missing};
 use tisty_plugin::calls::{Fault, Lacks, Refused};
 use tisty_plugin::family::Exit;
 use tisty_plugin::record::Installed;
 
-use crate::plugin_bridge::lacks;
-use crate::plugin_sends::{self, Answered, Door, Heard, Leaves, Yes};
+use crate::plugins::asking::sends::{self, Answered, Door, Heard, Leaves, Yes};
 use crate::plugins::kept::approved::Approved;
 use crate::{Session, held};
 
@@ -25,14 +24,14 @@ pub const NO: Refused = Refused::Stopped;
 fn asks(private: &Path, record: &Installed) -> Result<bool, Refused> {
     let talked = crate::plugins::kept::talked::talks(private, record);
     match talked && !holds(record, CONFIRMED) {
-        true => Err(lacks::of(record, CONFIRMED)),
+        true => Err(Refused::Lacks(missing(record, CONFIRMED))),
         false => Ok(talked),
     }
 }
 
 fn let_go(private: &Path, record: &Installed, method: Method) -> Result<bool, Refused> {
     match asks(private, record)? {
-        true if method.exit() == Exit::Unseen => Err(lacks::of(record, CONFIRMED)),
+        true if method.exit() == Exit::Unseen => Err(Refused::Lacks(missing(record, CONFIRMED))),
         asked => Ok(asked),
     }
 }
@@ -69,7 +68,7 @@ pub fn next_allowed(session: &Mutex<Session>, record: &Installed, exit: Exit) ->
 #[cfg(tisty_flag = "plugin_api_next")]
 fn unseen_or_not(record: &Installed, exit: Exit, asks: bool) -> Result<(), Refused> {
     match asks && exit == Exit::Unseen {
-        true => Err(lacks::of(record, CONFIRMED)),
+        true => Err(Refused::Lacks(missing(record, CONFIRMED))),
         false => Ok(()),
     }
 }
@@ -138,7 +137,7 @@ impl<'a> Letting<'a> {
             now.is_some_and(|now| holds(&now, CONFIRMED))
         };
         let heard = Heard {
-            tell: &|| plugin_sends::tell(self.app),
+            tell: &|| sends::tell(self.app),
             stopped: &|| (self.stopped)() || (self.asks && !may_ask()),
         };
         let who = crate::plugins::kept::who::who(self.record);
@@ -156,5 +155,5 @@ pub fn allowed<T>(said: Answered<T>) -> Result<Yes<T>, Fault> {
 }
 
 #[cfg(test)]
-#[path = "plugin_letting_test.rs"]
+#[path = "letting_test.rs"]
 mod tests;

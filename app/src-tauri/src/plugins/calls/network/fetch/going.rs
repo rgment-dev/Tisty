@@ -1,8 +1,8 @@
 use reqwest::header::{CONTENT_ENCODING, CONTENT_LANGUAGE, CONTENT_LOCATION, CONTENT_TYPE};
 
 use super::*;
-use crate::plugin_letting::NO;
-use crate::plugin_sends::{Item, Leaves, Leaving, To, What, Yes};
+use crate::plugins::asking::letting::NO;
+use crate::plugins::asking::sends::{Item, Leaves, Leaving, To, What, Yes};
 
 const OF_THE_BODY: [HeaderName; 4] = [
     CONTENT_TYPE,

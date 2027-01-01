@@ -24,8 +24,8 @@ use zeroize::Zeroizing;
 
 use crate::afar::{self, Ended, GLANCE};
 use crate::plugin_bridge::{LONGEST_BODY, Refused, lacks};
-use crate::plugin_sends::{Item, What};
 use crate::plugins::Pass;
+use crate::plugins::asking::sends::{Item, What};
 use crate::plugins::kept::approved::Package;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::parts;

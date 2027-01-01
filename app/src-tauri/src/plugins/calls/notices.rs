@@ -9,17 +9,17 @@ use tauri::{AppHandle, Manager};
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::api::syncing::linked::printed;
 use tisty_core::text::{one_line, title_said};
-use tisty_plugin::bridge::{Method, holds};
+use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::asks::{LONGEST_NOTICE, NoticeKind, NoticeOpens, NoticesShow};
-use tisty_plugin::calls::{Fault, read};
+use tisty_plugin::calls::{Ask, By, Fault, Lacks, Refused, read};
+#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::record::Installed;
 use ulid::Ulid;
 
-use super::lacks::{self, Ask, By, Lacks};
-use super::{Refused, admitted};
 use crate::platform::{Current, Notice, Notices, Shows};
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugin_mirroring::Heard;
+use crate::plugins::Pass;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::approved::Approved;
 use crate::to_window::ToWindow;
@@ -64,29 +64,26 @@ struct Asked {
     open: Option<Opens>,
 }
 
-fn asked(record: &Installed, args: &Value) -> Result<Asked, Fault> {
-    admitted(record, Method::NoticesShow)?;
+fn asked(pass: &Pass, args: &Value) -> Result<Asked, Fault> {
     let said: NoticesShow = read(args)?;
     let line = one_line(&said.text);
     let text = title_said(&line);
     if text.is_empty() || line.chars().count() > LONGEST_NOTICE {
         return Err(Fault::invalid("text"));
     }
-    let open = said.open.0.map(|open| opens(record, open)).transpose()?;
+    let open = said.open.0.map(|open| opens(pass, open)).transpose()?;
     Ok(Asked { text, open })
 }
 
-fn opens(record: &Installed, said: NoticeOpens) -> Result<Opens, Refused> {
+fn opens(pass: &Pass, said: NoticeOpens) -> Result<Opens, Refused> {
     let id = said.id.into_string();
     let (open, permission) = match said.kind {
         NoticeKind::Task => (Opens::Task(id), "ui.open"),
         NoticeKind::Doc => (Opens::Doc(id), "ui.open"),
         NoticeKind::View => (Opens::View(id), "ui.views"),
     };
-    match holds(record, permission) {
-        true => Ok(open),
-        false => Err(lacks::of(record, permission)),
-    }
+    pass.needs(permission)?;
+    Ok(open)
 }
 
 fn lacking(quiet: bool, shows: impl FnOnce() -> Shows) -> Option<Lacks> {
@@ -171,11 +168,11 @@ fn unnoted(key: &str, before: Option<Last>) {
 
 pub fn call(
     app: &AppHandle,
-    record: &Installed,
+    pass: &Pass,
     args: &Value,
     stopped: &impl Fn() -> bool,
 ) -> Result<Value, Fault> {
-    let asked = asked(record, args)?;
+    let asked = asked(pass, args)?;
     if let Some(lacks) = lacking_now(app) {
         if unasked(lacks) {
             Current.ask();
@@ -188,12 +185,12 @@ pub fn call(
             .locale
             .as_deref(),
     );
-    given(record, lang, asked, stopped, |notice| Current.show(notice))?;
+    given(pass, lang, asked, stopped, |notice| Current.show(notice))?;
     Ok(Value::Null)
 }
 
 fn given(
-    record: &Installed,
+    pass: &Pass,
     lang: &str,
     asked: Asked,
     stopped: &impl Fn() -> bool,
@@ -203,19 +200,19 @@ fn given(
         return Err(Refused::Cancelled);
     }
     let (id, before) = noted(
-        &record.id,
+        pass.id(),
         Leads::Plugin(asked.open),
         Instant::now(),
         crate::today(),
     )?;
     let notice = Notice {
         id: id.to_string(),
-        plugin: record.id.clone(),
-        heading: heading(lang, &record.name),
+        plugin: pass.id().to_owned(),
+        heading: heading(lang, &pass.who().name),
         text: asked.text,
     };
     if !show(&notice) {
-        unnoted(&record.id, before);
+        unnoted(pass.id(), before);
         return Err(Refused::Failed);
     }
     Ok(())
@@ -348,5 +345,5 @@ pub fn gone() {
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_notices_test.rs"]
+#[path = "notices_test.rs"]
 mod tests;

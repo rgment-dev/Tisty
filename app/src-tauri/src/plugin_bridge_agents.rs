@@ -6,13 +6,14 @@ use tisty_plugin::record::Installed;
 
 use super::words::Words;
 use super::{Calls, Refused};
+use crate::Session;
 use crate::plugins::Pass;
 use crate::plugins::asking::agents::trying::{self, Ended};
+use crate::plugins::asking::letting;
 use crate::plugins::asking::linked;
 use crate::plugins::asking::run_once::{Run, held_run};
 use crate::plugins::door::pass;
 use crate::plugins::kept::approved::Approved;
-use crate::{Session, plugin_letting};
 
 fn again(record: &Installed) -> impl Fn(Method) -> Result<Pass, Refused> {
     |method| pass::let_in(record.clone(), method)
@@ -190,7 +191,7 @@ async fn said_yes<T: Send + 'static>(
     let (moved, done) = crate::elsewhere(move || {
         let _asked = crate::UNFINISHED.after();
         let session = app.state::<Mutex<Session>>();
-        plugin_letting::allowed_now(&session, &record)?;
+        letting::allowed_now(&session, &record)?;
         write(&session, &record)
     })
     .await?

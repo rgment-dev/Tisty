@@ -492,7 +492,7 @@ pub fn call_take(
     let found = caller_of(&session, &approved, id);
     let _asked = crate::UNFINISHED.after();
     if let Some((record, true)) = &found {
-        crate::plugin_letting::allowed_now(&session, record)
+        crate::plugins::asking::letting::allowed_now(&session, record)
             .map_err(|why| Refusal::of(crate::plugin_bridge::undone(why)))?;
     }
     let (homes, here) = (agents_sync::homes()?, agents_sync::here());

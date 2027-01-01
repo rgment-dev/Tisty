@@ -15,7 +15,7 @@ use tisty_plugin::trust::Provenance;
 
 use super::*;
 #[cfg(tisty_flag = "plugin_api_next")]
-use crate::plugin_sends::{Leaving, To, Word};
+use crate::plugins::asking::sends::{Leaving, To, Word};
 
 // Which ones talked is known to the whole process, so each test has its own.
 fn board(id: &str) -> Installed {

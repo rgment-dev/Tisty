@@ -36,14 +36,13 @@ use crate::Session;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugin_bridge::{cards::folder_reached, hidden::hidden};
 #[cfg(tisty_flag = "plugin_api_next")]
-use crate::plugin_letting;
-use crate::plugin_letting::{CONFIRMED, Letting};
-#[cfg(tisty_flag = "plugin_api_next")]
-use crate::plugin_sends::Who;
+use crate::plugins::asking::letting;
+use crate::plugins::asking::letting::{CONFIRMED, Letting};
 use crate::plugins::kept::approved::{Approved, Package};
-use crate::plugins::kept::talked::converses;
 #[cfg(tisty_flag = "plugin_api_next")]
-use crate::plugins::kept::{synced::whose, who::who};
+use crate::plugins::kept::synced::whose;
+use crate::plugins::kept::talked::converses;
+use crate::plugins::kept::who::{Who, who};
 
 const READ: &str = "docs.read";
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -178,8 +177,8 @@ impl Pass {
 
     /// Whether what it does may go out now, or why not.
     pub(crate) fn may_go(&self, session: &Mutex<Session>, exit: Exit) -> Result<(), Fault> {
-        plugin_letting::next_allowed(session, &self.record, exit)?;
-        if exit.goes_beyond() && plugin_letting::allowed_now(session, &self.record)? {
+        letting::next_allowed(session, &self.record, exit)?;
+        if exit.goes_beyond() && letting::allowed_now(session, &self.record)? {
             self.holds(CONFIRMED);
         }
         Ok(())
@@ -198,11 +197,6 @@ impl Pass {
         &self.record.print
     }
 
-    /// As the person reads it.
-    pub(crate) fn who(&self) -> Who {
-        who(&self.record)
-    }
-
     /// As what it keeps in Tisty is signed.
     pub(crate) fn whose(&self) -> Whose {
         whose(&self.record)
@@ -212,6 +206,11 @@ impl Pass {
 impl Pass {
     pub(crate) fn id(&self) -> &str {
         &self.record.id
+    }
+
+    /// As the person reads it.
+    pub(crate) fn who(&self) -> Who {
+        who(&self.record)
     }
 
     pub(crate) fn package(&self) -> Package {

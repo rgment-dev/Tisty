@@ -18,9 +18,9 @@ use tisty_plugin::record::Installed;
 use ulid::Ulid;
 use url::Url;
 
-use crate::plugin_letting::Letting;
-use crate::plugin_sends::{Leaves, Leaving, To};
 use crate::plugins::Pass;
+use crate::plugins::asking::letting::Letting;
+use crate::plugins::asking::sends::{Leaves, Leaving, To};
 use crate::plugins::kept::accounts::{self as accounts, Account, Keyless};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::trade;
