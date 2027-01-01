@@ -62,6 +62,7 @@ impl Before {
         for file in files {
             let at = self.at(file);
             std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(&at, "Be brief.").unwrap();
             ledger.applied_to(&at, ["a-document.md".to_owned()]);
         }
         ledger.keep(self.data.path()).unwrap();
@@ -188,10 +189,21 @@ fn a_distribution_that_runs_has_its_own_and_a_stopped_one_waits() {
     assert_eq!(place.uses, [PlaceUse::Out, PlaceUse::Obeyed]);
     assert_eq!(place.distro.unwrap().id, DISTRO);
 
+    let mut debian = before.inside("{0d}");
     before.lab.distros[1].1 = true;
+    debian.turn("claude", false);
+    debian.keep(before.data.path()).unwrap();
+    assert!(before.keep().is_empty(), "turned off inside it");
+    debian.turn("claude", true);
+    debian.keep(before.data.path()).unwrap();
     assert_eq!(before.keep(), ["claude@Debian"]);
     taken_away(before.private.path(), "agents", "claude@Ubuntu").unwrap();
     assert!(before.keep().is_empty(), "the person took it away");
+
+    // Removed and back, what the person lets out again says nothing of a distribution.
+    super::super::forget(before.private.path(), "agents").unwrap();
+    grants(&before, "claude");
+    assert!(before.keep().is_empty());
 
     let fresh = Before {
         record: agents(&ALL[..4]),
@@ -210,6 +222,7 @@ fn a_folder_with_no_yes_or_whose_yes_was_taken_back_gets_no_place() {
     before.wrote(&mut ledger, &skills);
     let own = before.at(".agents/skills/tisty-task/SKILL.md");
     std::fs::create_dir_all(own.parent().unwrap()).unwrap();
+    std::fs::write(&own, "Theirs.").unwrap();
     ledger.applied_to(&own, [format!("{}tisty-task", agents::BUILTIN)]);
     ledger.keep(before.data.path()).unwrap();
     assert!(before.keep().is_empty());
@@ -232,16 +245,39 @@ fn a_folder_with_no_yes_or_whose_yes_was_taken_back_gets_no_place() {
 fn a_yes_that_counts_in_the_new_book_is_not_one_taken_back() {
     let before = Before::new();
     before.wrote(&mut before.ledger(), &[".claude/CLAUDE.md"]);
+    grants(&before, "claude");
+    assert_eq!(before.keep(), ["claude"]);
+}
+
+fn grants(before: &Before, place: &str) {
     let mirrors = before.private.path().join(MIRRORS);
-    let names = mirrors_to(&agents::links(), &whose(&before.record), "claude");
+    let names = mirrors_to(&agents::links(), &whose(&before.record), place);
     assert!(!names.is_empty());
     Book::change(&mirrors, &before.machine, |book| {
         for name in &names {
-            book.began(name, Grant::default());
+            book.never_began(name, None);
+            book.grant(name, Some(Grant::default()));
         }
     })
     .unwrap();
-    assert_eq!(before.keep(), ["claude"]);
+}
+
+#[test]
+fn a_folder_the_person_left_out_or_with_nothing_of_agents_left_gets_no_place() {
+    let before = Before::new();
+    let mut ledger = before.ledger();
+    let files = [".claude/CLAUDE.md", ".codex/AGENTS.md", ".gemini/GEMINI.md"];
+    before.wrote(&mut ledger, &files);
+    ledger.stay(&before.at(files[0]));
+    ledger.keep(before.data.path()).unwrap();
+    std::fs::remove_file(before.at(files[1])).unwrap();
+    let mirrors = before.private.path().join(MIRRORS);
+    let names = mirrors_to(&agents::links(), &whose(&before.record), "gemini");
+    Book::change(&mirrors, &before.machine, |book| {
+        book.leave_out(&names[0], "gemini");
+    })
+    .unwrap();
+    assert!(before.keep().is_empty());
 }
 
 #[test]

@@ -39,7 +39,9 @@ pub fn worked(here: &Here<'_>, record: &Installed, books: Books<'_>) -> Result<V
     let mut look = |ledger: &Ledger, roots: &Roots, inside: Option<&Registered>| {
         for (name, ran) in written_in(ledger, &links, roots) {
             let id = id_of(&name, inside.map(|one| one.name.as_str()), None);
-            if !taken_back(&book, &by, &links, (&name, &id)) {
+            // One turned off here is carried over as a pause. Nothing carries those of a distribution.
+            let waits = inside.is_some() && !ledger.syncs(assistant_of(&name));
+            if !waits && !taken_back(&book, &by, &links, (&name, &id)) {
                 all.push(Used {
                     at: links.places[&name].clone(),
                     uses: uses(record, inside.is_some(), ran),
@@ -102,7 +104,9 @@ fn written_in(ledger: &Ledger, links: &Links, roots: &Roots) -> BTreeMap<String,
     let readers = ledger.readers();
     for (at, files) in ledger.written_files() {
         // The skills Tisty brings have another yes.
-        if files.iter().all(|one| agents::builtin(one)) {
+        let theirs = files.iter().all(|one| agents::builtin(one));
+        // Nor does one the person deleted, or chose to leave with its program.
+        if theirs || ledger.stays(at) || at.symlink_metadata().is_err() {
             continue;
         }
         let runs = written(at) == Some(Shut::Runs);
@@ -141,11 +145,15 @@ fn places_of<'a>(
     let meant: Vec<&str> = named.iter().copied().filter(|one| takes(one)).collect();
     // These get the skills for all by a yes each.
     let let_in = |name: &&str| {
-        let reader = name.split('-').next().and_then(dedicated_id);
+        let reader = dedicated_id(assistant_of(name));
         !inside.starts_with(SKILLS) || reader.is_none_or(|one| readers.contains(one))
     };
     let all = if meant.is_empty() { named } else { meant };
     all.into_iter().filter(let_in).collect()
+}
+
+fn assistant_of(place: &str) -> &str {
+    place.split_once('-').map_or(place, |(one, _)| one)
 }
 
 fn mirrors_to(links: &Links, by: &Whose, place: &str) -> Vec<String> {
@@ -155,21 +163,42 @@ fn mirrors_to(links: &Links, by: &Whose, place: &str) -> Vec<String> {
         .collect()
 }
 
-/// Whether the yes to that place was already counted once, or is no more in any of its mirrors.
-fn taken_back(book: &Book, by: &Whose, links: &Links, (name, id): (&str, &str)) -> bool {
-    let all = mirrors_to(links, by, name);
-    all.iter().any(|one| book.is_spent(&signed(one, id)))
-        || all.iter().all(|one| book.is_spent(one))
+// What stands for a place in every distribution, whichever there are.
+fn in_all(name: &str) -> String {
+    format!("{name}@")
 }
 
-/// The person took away one in a distribution, which no mirror names: it is not kept again on its own.
-pub fn spent(mirrors: &Path, machine: &str, by: &Whose, place: &str) -> Result<(), Unread> {
-    let Some((name, _)) = place.split_once('@') else {
-        return Ok(());
+/// Whether the yes to that place was already counted once, or is no more, or the person left it out on this computer.
+fn taken_back(book: &Book, by: &Whose, links: &Links, (name, id): (&str, &str)) -> bool {
+    let all = mirrors_to(links, by, name);
+    let gone = |one: &String| {
+        book.is_spent(&signed(one, id))
+            || (id != name && book.is_spent(&signed(one, &in_all(name))))
+            || book.left_out(one, id)
     };
+    all.iter().any(gone) || all.iter().all(|one| book.is_spent(one))
+}
+
+/// The person took away one in a distribution, or the whole plugin: no mirror names those, and none is kept again on its
+/// own.
+pub fn spent(mirrors: &Path, machine: &str, by: &Whose, place: Option<&str>) -> Result<(), Unread> {
+    let links = agents::links();
+    let gone: Vec<(&str, String)> = match place {
+        Some(place) => (place.split_once('@').into_iter())
+            .map(|(name, _)| (name, place.to_owned()))
+            .collect(),
+        None => (links.places.keys())
+            .map(|name| (name.as_str(), in_all(name)))
+            .collect(),
+    };
+    if gone.is_empty() {
+        return Ok(());
+    }
     let told = Book::change(mirrors, machine, |book| {
-        for mirror in mirrors_to(&agents::links(), by, name) {
-            book.never_began(&mirror, Some(place));
+        for (name, place) in &gone {
+            for mirror in mirrors_to(&links, by, name) {
+                book.never_began(&mirror, Some(place));
+            }
         }
     });
     match told {

@@ -140,9 +140,7 @@ fn ungranted(private: &Path, id: &str, place: Option<&str>) -> std::io::Result<(
         true => {
             let mirrors = private.join(MIRRORS);
             agents::spent(&mirrors, &here, &of(false), place)?;
-            place.map_or(Ok(()), |place| {
-                worked::spent(&mirrors, &here, &of(false), place)
-            })
+            worked::spent(&mirrors, &here, &of(false), place)
         }
         false => Ok(()),
     })
