@@ -67,6 +67,7 @@ mod paths_without_appdata;
 mod person;
 mod plugged;
 mod run_hook;
+mod run_hook_over;
 mod run_script;
 mod skill_runs;
 mod skill_typed;

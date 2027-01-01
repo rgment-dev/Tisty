@@ -258,6 +258,11 @@ impl Ledger {
         (!here.is_empty() && one.machine == here && all_in(&told, Some(&again))).then_some(one)
     }
 
+    /// What the one kept says of this computer, or none when nothing was read.
+    pub fn told(data: &Path, here: &str) -> Option<Self> {
+        Self::read(data, NAMED).filter(|one| one.machine == here)
+    }
+
     /// Whether one is kept here, though nobody can read it now.
     pub fn is_kept(data: &Path) -> bool {
         let at = Self::kept_at(data);

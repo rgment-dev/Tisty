@@ -8,7 +8,7 @@ use tisty_core::agents::{self, Event, Ledger, Reach, Tools, Trigger, hook_doc, h
 
 use crate::person;
 
-const AGENTS: [&str; 10] = [
+pub(crate) const AGENTS: [&str; 10] = [
     "claude-code",
     "codex",
     "cursor",
@@ -21,25 +21,25 @@ const AGENTS: [&str; 10] = [
     "devin",
 ];
 
-fn by_shell<T>(windows: T, posix: T) -> T {
+pub(crate) fn by_shell<T>(windows: T, posix: T) -> T {
     match cfg!(windows) {
         true => windows,
         false => posix,
     }
 }
 
-fn name() -> &'static str {
+pub(crate) fn name() -> &'static str {
     by_shell("guard.ps1", "guard.sh")
 }
 
-fn denying() -> &'static str {
+pub(crate) fn denying() -> &'static str {
     by_shell(
         "[Console]::Error.WriteLine('no rm here'); exit 2\n",
         "echo 'no rm here' >&2\nexit 2\n",
     )
 }
 
-fn passing() -> &'static str {
+pub(crate) fn passing() -> &'static str {
     "exit 0\n"
 }
 
@@ -66,12 +66,12 @@ fn warm_interpreter(dir: &std::path::Path) {
     );
 }
 
-struct Home {
+pub(crate) struct Home {
     home: TempDir,
 }
 
 impl Home {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let home = Self {
             home: tempfile::tempdir().unwrap(),
         };
@@ -85,11 +85,11 @@ impl Home {
         person::Person::at(self.home.path())
     }
 
-    fn data(&self) -> std::path::PathBuf {
+    pub(crate) fn data(&self) -> std::path::PathBuf {
         self.home.path().join("data")
     }
 
-    fn registers(&self, script: &str, event: Event, agents: &[&str], timeout: u32) {
+    pub(crate) fn registers(&self, script: &str, event: Event, agents: &[&str], timeout: u32) {
         self.registers_as(name(), script, event, agents, timeout);
     }
 
@@ -122,7 +122,7 @@ impl Home {
         }
     }
 
-    fn run(&self, args: &[&str], heard: &str) -> Output {
+    pub(crate) fn run(&self, args: &[&str], heard: &str) -> Output {
         self.run_as(args, heard, false)
     }
 
@@ -159,7 +159,7 @@ impl Home {
         self.hook_named(name(), agent, "{}")
     }
 
-    fn hook_named(&self, hook: &str, agent: &str, heard: &str) -> Output {
+    pub(crate) fn hook_named(&self, hook: &str, agent: &str, heard: &str) -> Output {
         self.run(&["run-hook", "--name", hook, "--agent", agent], heard)
     }
 }

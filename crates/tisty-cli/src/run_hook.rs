@@ -14,6 +14,8 @@ use crate::hook::command;
 use crate::hook::marks::Session;
 use crate::hook::said::{Client, Heard, Hosted};
 
+mod over;
+
 const BEFORE_TOOL: &str = "before-tool";
 const STOP: &str = "stop";
 const CURSOR: &str = "cursor";
@@ -150,6 +152,9 @@ pub fn run(args: &[String]) -> ExitCode {
         return ExitCode::SUCCESS;
     };
     let heard = crate::hook::heard();
+    if let Some(went) = over::over(&asked) {
+        return over::as_a_script(&asked, went, heard, latest_start(born));
+    }
     let listened = Heard::read(&heard);
     let mut call = Call {
         born,
@@ -164,9 +169,7 @@ pub fn run(args: &[String]) -> ExitCode {
         call.kept(outcome);
     }
     if let Some(said) = &answer.said {
-        let mut out = std::io::stdout().lock();
-        let _ = out.write_all(said.as_bytes());
-        let _ = out.flush();
+        say(said);
     }
     if let (Some(outcome), Some(failed)) = (answer.outcome, answer.failed) {
         call.told(&asked, outcome, failed);
@@ -208,11 +211,13 @@ fn ledger_of(paths: &Paths, here: &str, distro: Option<&str>) -> Option<Ledger> 
 // Tisty answers by its own start plus what the agent was told it may take, less a margin; the script gets what is left.
 fn budget(born: Instant, timeout: u32) -> Duration {
     let declared = Duration::from_secs(u64::from(timeout));
-    let done_by = born + declared + hook_run::SLACK - DONE_BEFORE_THE_AGENT;
-    let left = done_by
-        .saturating_duration_since(Instant::now())
-        .saturating_sub(hook_run::AFTER_END);
+    let left = (latest_start(born) + declared).saturating_duration_since(Instant::now());
     declared.min(left)
+}
+
+/// A script that starts later than this has less than its whole time.
+fn latest_start(born: Instant) -> Instant {
+    born + (hook_run::SLACK - DONE_BEFORE_THE_AGENT - hook_run::AFTER_END)
 }
 
 fn answered(asked: &Asked, heard: Vec<u8>, listened: &Heard, call: &mut Call) -> Answer {
@@ -613,6 +618,12 @@ fn publishes(event: &str, heard: &[u8]) -> bool {
     ) && ToolCall::read(heard)
         .command()
         .is_some_and(|command| !command::published(command).is_empty())
+}
+
+fn say(said: &str) {
+    let mut out = std::io::stdout().lock();
+    let _ = out.write_all(said.as_bytes());
+    let _ = out.flush();
 }
 
 fn told(name: &str, what: &str) {

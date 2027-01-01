@@ -13,6 +13,7 @@ pub mod hook_client;
 pub mod hook_run;
 pub mod hook_script;
 mod hook_yes;
+pub mod hooks_went;
 mod joined;
 mod kept;
 mod ledger;

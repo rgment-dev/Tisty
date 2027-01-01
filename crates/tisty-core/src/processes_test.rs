@@ -339,7 +339,10 @@ fn through(command: Command, heard: Vec<u8>, output: &Heard, errors: &Heard) -> 
         command,
         Duration::from_secs(60),
         Instant::now(),
-        keeping(),
+        Held {
+            lets_go: false,
+            ..keeping()
+        },
         ends,
     )
     .unwrap()
