@@ -7,7 +7,7 @@ use serde_json::json;
 use tisty_core::api::syncing::mirror::Book;
 use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::Call;
-use tisty_plugin::calls::files::PlacesAsk;
+use tisty_plugin::calls::files::{PlaceKind, PlaceUse, PlacesAsk};
 use tisty_plugin::closed::{Shut, written};
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
@@ -18,7 +18,7 @@ use crate::plugin_next::live::moved;
 use crate::plugins::asking::placed::{self, Shown};
 use crate::plugins::door::pass::let_in;
 use crate::plugins::kept::approved::Approved;
-use crate::plugins::kept::placed::read;
+use crate::plugins::kept::placed::{granted, may, read};
 use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal, Session};
 
@@ -30,8 +30,11 @@ fn sheet(looked: &Looked, record: &Installed, key: &str, place: &str) -> Answer<
     let union = union.and_then(|one| one.union);
     let goes = union.filter(|union| union.to.iter().any(|one| one.place == place));
     let union = goes.ok_or_else(|| Refusal::of("gone"))?;
-    // Which endings come in is known only to its plugin, which says them when it asks.
-    if union.comes {
+    let given = read(&looked.paths.private(), &record.id).map_err(|_| Refusal::of("unwritable"))?;
+    let was = given.get(place).filter(|one| one.kind == PlaceKind::Folder);
+    let brought = was.filter(|one| one.uses.contains(&PlaceUse::In));
+    // Which endings come in is known only to its plugin, which says them when it asks, and to whom said yes to them.
+    if union.comes && brought.is_none() {
         return Err(Refusal::of("stopped"));
     }
     let to = || union.to.iter().filter(|one| one.place == place);
@@ -39,12 +42,16 @@ fn sheet(looked: &Looked, record: &Installed, key: &str, place: &str) -> Answer<
     let runs = shut(Shut::Runs) || to().any(|one| !one.calls.is_empty());
     let ways = union.ways;
     let uses = [
-        (ways.out, "out", "mirror.out"),
-        (ways.back, "in", "mirror.in"),
-        (ways.out && shut(Shut::Obeys), "obeyed", "mirror.obeyed"),
-        (ways.out && runs, "runnable", "mirror.runnable"),
+        (ways.out, PlaceUse::Out, "mirror.out"),
+        (ways.back, PlaceUse::In, "mirror.in"),
+        (
+            ways.out && shut(Shut::Obeys),
+            PlaceUse::Obeyed,
+            "mirror.obeyed",
+        ),
+        (ways.out && runs, PlaceUse::Runnable, "mirror.runnable"),
     ];
-    let uses: Vec<&str> = uses
+    let mut uses: Vec<PlaceUse> = uses
         .into_iter()
         .filter(|(goes, _, permission)| *goes && holds(record, permission))
         .map(|(_, one, _)| one)
@@ -52,8 +59,18 @@ fn sheet(looked: &Looked, record: &Installed, key: &str, place: &str) -> Answer<
     if uses.is_empty() {
         return Err(Refusal::of("stopped"));
     }
-    serde_json::from_value(json!({ "kind": "folder", "uses": uses, "place": place }))
-        .map_err(|_| Refusal::of("failed"))
+    let needs = |id| granted(record, id);
+    // Another folder starts anew, and whatever else goes by that name would be left without what it does there.
+    for one in was.iter().flat_map(|one| &one.uses) {
+        if !uses.contains(one) && may(&needs, &[*one], PlaceKind::Folder, false).is_ok() {
+            uses.push(*one);
+        }
+    }
+    let mut asked = json!({ "kind": "folder", "uses": uses, "place": place });
+    if let Some(was) = brought.filter(|one| !one.endings.is_empty()) {
+        asked["endings"] = json!(was.endings);
+    }
+    serde_json::from_value(asked).map_err(|_| Refusal::of("failed"))
 }
 
 fn left_out(

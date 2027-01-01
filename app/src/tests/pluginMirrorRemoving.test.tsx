@@ -70,7 +70,7 @@ const one: KeptMirror = {
     places: [
       {
         place: "notes",
-        chosen: { title: "Notes", at: "D:\\work\\out", endings: [] },
+        chosen: { title: "Notes", at: "D:\\work\\out", state: "ready", brings: true, endings: [] },
         notHere: false,
       },
     ],

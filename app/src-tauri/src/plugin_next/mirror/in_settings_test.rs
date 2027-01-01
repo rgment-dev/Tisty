@@ -311,3 +311,29 @@ fn a_file_whose_document_was_taken_away_is_told_and_makes_nothing_wait() {
     assert_eq!(shown.let_go, 1);
     assert!(at.join("Trip.md").exists());
 }
+
+#[test]
+fn a_folder_that_is_gone_is_told_and_another_one_takes_a_yes_of_its_own() {
+    let (mut room, record, _) = set();
+    let name = room.now().0.mirrors().next().unwrap().name();
+    let print = room.now().0.mirrors().next().unwrap().print();
+    let mut grant = room.book.granted(&name, &print).unwrap().clone();
+    grant.asking = Some(mirror::Asking::Free);
+    room.book.grant(&name, Some(grant));
+    let stood = |room: &Room| {
+        let mut shown = shows(room, &record);
+        let chosen = shown.what.take().unwrap().places.remove(0).chosen.unwrap();
+        assert!(chosen.brings);
+        (chosen.state, shown.said)
+    };
+    assert_eq!(stood(&room).0, PlaceState::Ready);
+    let at = room.folder("notes");
+    std::fs::rename(&at, at.with_file_name("away")).unwrap();
+    assert_eq!(stood(&room).0, PlaceState::Missing);
+
+    let other = room.folder("other");
+    room.gives("notes", &other, &["out", "in"]);
+    assert_eq!(stood(&room), (PlaceState::Ready, word(&room, "unagreed")));
+    room.rounds(&record);
+    assert_eq!(std::fs::read_dir(&other).unwrap().count(), 0);
+}

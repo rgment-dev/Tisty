@@ -96,3 +96,47 @@ fn what_another_program_obeys_or_runs_is_asked_for_too_and_what_brings_files_is_
     assert!(asked.uses.iter().copied().eq([PlaceUse::Out]), "it may not");
     assert_eq!(uses("comes").unwrap_err().code, "stopped");
 }
+
+#[test]
+fn a_folder_chosen_again_is_asked_for_all_that_was_done_in_the_one_before() {
+    let mut room = Room::new();
+    let record = holding(&[EVERY, &["mirror.runnable"]].concat());
+    let mut comes = to("");
+    comes["of"] = json!({});
+    comes["ways"] = json!({ "out": false, "back": true });
+    comes["comes"] = json!(true);
+    room.keeps_as("comes", &record, comes);
+    let mut goes = to("{title}.md");
+    goes["ways"] = json!({ "out": true, "back": false });
+    goes["of"] = json!({ "tags": ["none"] });
+    room.keeps_as("goes", &record, goes);
+    let asked = |room: &Room, record: &Installed, key: &str| {
+        let asked = sheet(&Looked::of(&room.session), record, key, "notes")?;
+        let uses: Vec<_> = asked.uses.iter().copied().collect();
+        let endings = asked.endings.0.into_iter().flatten();
+        let endings: Vec<_> = endings.map(|one| one.as_str().to_owned()).collect();
+        Answer::Ok((uses, endings))
+    };
+    assert!(asked(&room, &record, "comes").is_err(), "nobody said which");
+
+    room.brings_only("txt");
+    let (out, back) = (PlaceUse::Out, PlaceUse::In);
+    let only = || vec!["txt".to_owned()];
+    assert_eq!(
+        asked(&room, &record, "goes").unwrap(),
+        (vec![out, back], only())
+    );
+    assert_eq!(
+        asked(&room, &record, "comes").unwrap(),
+        (vec![back, out], only())
+    );
+
+    room.gives("notes", &room.folder("notes"), &["out", "runnable"]);
+    let runs = PlaceUse::Runnable;
+    assert_eq!(
+        asked(&room, &record, "goes").unwrap(),
+        (vec![out, runs], vec![])
+    );
+    let less = holding(EVERY);
+    assert_eq!(asked(&room, &less, "goes").unwrap(), (vec![out], vec![]));
+}
