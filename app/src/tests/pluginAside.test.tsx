@@ -18,7 +18,12 @@ import { invoke } from "@tauri-apps/api/core";
 import type { AsideKept, AsideLooked, AsideShown } from "../api/pluginAside";
 import { pluginCall } from "../api/plugins";
 import { fill, t } from "../locales";
-import { aside, FILES_PUT_BACK, FILES_SET_ASIDE } from "../plugins/calls/files/aside";
+import {
+  aside,
+  FILES_FORGET_ASIDE,
+  FILES_PUT_BACK,
+  FILES_SET_ASIDE,
+} from "../plugins/calls/files/aside";
 import { changedSaid } from "../plugins/calls/files/filesSaid";
 import { callFinished } from "../plugins/door/methods";
 import { handOf } from "../plugins/kept/gesture";
@@ -59,7 +64,10 @@ const shown = (over: Partial<AsideLooked> = {}): AsideShown => ({
 });
 
 const ask = (
-  name: typeof FILES_SET_ASIDE | typeof FILES_PUT_BACK = FILES_SET_ASIDE,
+  name:
+    | typeof FILES_SET_ASIDE
+    | typeof FILES_PUT_BACK
+    | typeof FILES_FORGET_ASIDE = FILES_SET_ASIDE,
   pressed = true,
   signal?: AbortSignal,
 ) =>
@@ -103,7 +111,7 @@ describe("a plugin that asks to take a piece out of a file", () => {
     expect(ipc).toHaveBeenCalledWith("plugin_aside_yes", { id: "acme", sheet: "sheet-1" });
   });
 
-  it.each([FILES_SET_ASIDE, FILES_PUT_BACK] as const)(
+  it.each([FILES_SET_ASIDE, FILES_PUT_BACK, FILES_FORGET_ASIDE] as const)(
     "is refused for %s before anything is looked at when the person pressed nothing",
     async (name) => {
       await expect(ask(name, false)).rejects.toMatchObject({ message: "denied" });
@@ -115,6 +123,7 @@ describe("a plugin that asks to take a piece out of a file", () => {
   it.each([
     [FILES_SET_ASIDE, DECLINED],
     [FILES_PUT_BACK, LEFT],
+    [FILES_FORGET_ASIDE, LEFT],
   ] as const)(
     "answers %s as declined on a no, and stops asking after so many",
     async (name, no) => {
@@ -172,6 +181,22 @@ describe("a plugin that asks to take a piece out of a file", () => {
     expect(screen.queryByText(t("pluginWriteGivesElsewhere")) !== null).toBe(note !== null);
     expect(screen.queryByText(t("pluginWriteAsidesWhy"))).toBeNull();
     await press(t("pluginWriteYesGives"));
+    await asked;
+    expect(ipc).toHaveBeenCalledWith("plugin_aside_yes", { id: "acme", sheet: "sheet-1" });
+  });
+
+  it("asks to keep a piece no more with its words alone, and promises no copy of it", async () => {
+    const lines = [{ side: "tisty", text: "export A=1" }] as const;
+    call.mockResolvedValue(shown({ does: "forgets", lines }));
+    render(<PluginAsking />);
+    const asked = ask(FILES_FORGET_ASIDE);
+    await settle();
+    const dialog = screen.getByRole("dialog", { name: fill("pluginWriteForgetsTitle", "Acme") });
+    expect(dialog.textContent).toContain("export A=1");
+    screen.getByText(t("pluginWriteForgetsWhy"));
+    expect(screen.queryByText(t("pluginWriteKept"))).toBeNull();
+    expect(dialog.textContent).not.toContain(t("pluginWriteAfter"));
+    await press(t("pluginWriteYesForgets"));
     await asked;
     expect(ipc).toHaveBeenCalledWith("plugin_aside_yes", { id: "acme", sheet: "sheet-1" });
   });

@@ -71,6 +71,7 @@ const WRITE_TITLE = {
   asides: "pluginWriteAsidesTitle",
   gives: "pluginWriteGivesTitle",
   givesElsewhere: "pluginWriteGivesTitle",
+  forgets: "pluginWriteForgetsTitle",
 } as const;
 
 const WRITE_YES = {
@@ -87,7 +88,19 @@ const WRITE_YES = {
   asides: "pluginWriteYesAsides",
   gives: "pluginWriteYesGives",
   givesElsewhere: "pluginWriteYesGives",
+  forgets: "pluginWriteYesForgets",
 } as const;
+
+const WRITE_NOTE: Partial<
+  Record<
+    WriteAsked["does"],
+    "pluginWriteAsidesWhy" | "pluginWriteGivesElsewhere" | "pluginWriteForgetsWhy"
+  >
+> = {
+  asides: "pluginWriteAsidesWhy",
+  givesElsewhere: "pluginWriteGivesElsewhere",
+  forgets: "pluginWriteForgetsWhy",
+};
 
 const titled = (one: { readonly title: string | null }) =>
   one.title ? plainToSee(one.title) : t("untitledDoc");
@@ -98,6 +111,7 @@ function Write({ asked, question }: Asking<WriteAsked>) {
   const [seen, setSeen] = useState<WriteAsked | Change>();
   const whole = asked.whole !== undefined;
   const inTisty = IN_TISTY.has(asked.does);
+  const note = WRITE_NOTE[asked.does];
   return (
     <Modal
       title={fill(WRITE_TITLE[asked.does], asked.plugin)}
@@ -115,11 +129,7 @@ function Write({ asked, question }: Asking<WriteAsked>) {
           {fill(inTisty ? "pluginWriteInto" : "pluginWriteFrom", titled(asked))}
         </p>
       )}
-      {(asked.does === "asides" || asked.does === "givesElsewhere") && (
-        <p className="mt-1 text-[12.5px] text-soft">
-          {t(asked.does === "asides" ? "pluginWriteAsidesWhy" : "pluginWriteGivesElsewhere")}
-        </p>
-      )}
+      {note && <p className="mt-1 text-[12.5px] text-soft">{t(note)}</p>}
       {asked.forAssistants && (
         <p className="mt-1 text-[12.5px] text-soft">{t("pluginWriteReturnsAgents")}</p>
       )}

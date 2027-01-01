@@ -34,6 +34,7 @@ fn part() -> AsidePart {
 pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
     made.method::<FilesSetAside>()?;
     made.method::<FilesPutBack>()?;
+    made.method::<FilesForgetAside>()?;
     made.method::<FilesListAside>()?;
     Ok(())
 }
@@ -120,6 +121,38 @@ impl Described for FilesPutBack {
     fn examples() -> Vec<Example<Settled>> {
         vec![Example {
             name: "An item of a list",
+            args: json!({ "aside": ASIDE }),
+            value: Settled {
+                answer: Outcome::Done,
+                things: vec![file()],
+                print: None,
+                review: None,
+            },
+        }]
+    }
+}
+
+impl Described for FilesForgetAside {
+    const TEXT: Text = Text {
+        summary: "Stops keeping a piece that files.setAside took out, without giving it back to its file.",
+        description: "The person is always asked first, over the whole piece with its passwords and keys covered, because after a yes Tisty cannot put it back. The file is neither read nor written, so it works when the file or its place is gone. A piece its file says again needs no question: files.putBack lets it go. It needs the permission setting it aside needed.",
+        result: "forgotten",
+        refusals: &[
+            NO_CLICK,
+            INVALID,
+            MISSING,
+            (
+                Refused::Unfit,
+                "Tisty cannot show the piece with its passwords and keys covered, so it does not ask.",
+            ),
+        ],
+        limits: &[],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<Settled>> {
+        vec![Example {
+            name: "A piece whose file is gone",
             args: json!({ "aside": ASIDE }),
             value: Settled {
                 answer: Outcome::Done,

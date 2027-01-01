@@ -6,7 +6,8 @@ interface Props {
   readonly lines: readonly Line[];
   /** Left out where nothing goes: all of it is new. */
   readonly gone?: string;
-  readonly came: string;
+  /** Left out with the other where nothing replaces them: they are only shown. */
+  readonly came?: string;
   /** Whole has no scroll of its own: the window around it scrolls. */
   readonly tall?: boolean | "whole";
   // Opens at the first line that changes, however far down it is.
@@ -32,10 +33,12 @@ export default function ComparedLines({ lines, gone, came, tall, jumps, marks, e
   const height = tall === "whole" ? "" : `${tall ? "max-h-[55vh]" : "max-h-64"} overflow-auto`;
   return (
     <div className="mt-3 rounded-[10px] border border-hair">
-      <div className="flex gap-4 border-b border-hair px-3 py-1.5 text-[11.5px] text-faint">
-        {gone && <span className="text-hue-red">− {gone}</span>}
-        <span className="text-hue-green">+ {came}</span>
-      </div>
+      {(gone || came) && (
+        <div className="flex gap-4 border-b border-hair px-3 py-1.5 text-[11.5px] text-faint">
+          {gone && <span className="text-hue-red">− {gone}</span>}
+          {came && <span className="text-hue-green">+ {came}</span>}
+        </div>
+      )}
       <pre
         ref={box}
         className={`${height} px-3 py-2 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]`}

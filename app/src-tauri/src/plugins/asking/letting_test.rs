@@ -111,6 +111,7 @@ const NEXT_STAYS: &[&str] = &[
     "drafts.hold",
     "drafts.save",
     "files.add",
+    "files.forgetAside",
     "files.read",
     "history.compare",
     "history.get",

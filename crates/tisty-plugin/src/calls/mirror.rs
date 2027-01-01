@@ -60,6 +60,7 @@ pub const FAMILY: Family = Family {
         asks("files.putBack", BY_PIECES)
             .leaves(Exit::Beyond)
             .ready(),
+        asks("files.forgetAside", BY_PIECES).ready(),
         reads("files.listAside", BY_PIECES)
             .may(&["files.read"])
             .ready(),
