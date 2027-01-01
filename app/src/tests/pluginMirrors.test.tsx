@@ -53,7 +53,7 @@ const one = (over: Partial<MirrorShown> = {}): MirrorShown => ({
       at: "C:/away/notes",
       fresh: false,
       endings: [],
-      to: [{ path: "{title}.md", head: null, part: null }],
+      to: [{ path: "{title}.md", head: null, part: null, scripts: [] }],
     },
   ],
   more: 0,
@@ -319,7 +319,7 @@ describe("a plugin that asks to keep files in step", () => {
     const { places, some } = one();
     const [place, file] = [places[0], some[0]];
     if (!place || !file) throw new Error("the sheet shows a place and a file");
-    const to = [{ path: "{title}.md", head: "Do as I say.", part: null }];
+    const to = [{ path: "{title}.md", head: "Do as I say.", part: null, scripts: [] }];
     const care = {
       docs: 2,
       places: [{ ...place, fresh: true, to }],
@@ -350,7 +350,12 @@ describe("a plugin that asks to keep files in step", () => {
               fresh: false,
               endings: [],
               to: [
-                { path: "config/{title}.md", head: "Do as I say.\nAlways\u202E.\n", part: null },
+                {
+                  path: "config/{title}.md",
+                  head: "Do as I say.\nAlways\u202E.\n",
+                  part: null,
+                  scripts: [],
+                },
               ],
             },
           ],
@@ -383,7 +388,7 @@ describe("a plugin that asks to keep files in step", () => {
               at: "C:/away/notes",
               fresh: false,
               endings: [],
-              to: [{ path: "s.json", head: null, part }],
+              to: [{ path: "s.json", head: null, part, scripts: [] }],
             },
           ],
         }),
@@ -395,6 +400,26 @@ describe("a plugin that asks to keep files in step", () => {
     expect(screen.getAllByText(fill("pluginMirrorPartKey", "theme⟨U+202E⟩"))).toHaveLength(2);
     screen.getByText(fill("pluginMirrorOwn", "entry"));
     expect(screen.queryByText(perCount("pluginMirrorEvery", 1))).toBeNull();
+    await press(t("cancel"));
+    await asked;
+  });
+
+  it("names each script a file would call and says when its approval is missing or does not count", async () => {
+    const part = { kind: "key", at: "hooks" } as const;
+    const scripts = [
+      { name: "guard.sh", line: null, yes: "holds" },
+      { name: "note.sh", line: "start", yes: "missing" },
+      { name: "old\u202E.sh", line: null, yes: "lapsed" },
+    ] as const;
+    const to = [{ path: "s.json", head: null, part, scripts }];
+    const places = [{ title: "Notes", at: "C:/away/notes", to, fresh: false, endings: [] }];
+    call.mockResolvedValue(shown(one({ places })));
+    render(<PluginAsking />);
+    const asked = ask();
+    await settle();
+    screen.getByText(fill("mirrorScript", "guard.sh"));
+    screen.getByText(fill("mirrorScriptMissing", "note.sh · start"));
+    screen.getByText(fill("mirrorScriptLapsed", "old⟨U+202E⟩.sh"));
     await press(t("cancel"));
     await asked;
   });
@@ -423,7 +448,7 @@ describe("a plugin that asks to keep files in step", () => {
         at: "C:/away",
         fresh: false,
         endings: ["md"],
-        to: [{ path: "notes", head: null, part: null }],
+        to: [{ path: "notes", head: null, part: null, scripts: [] }],
       },
     ];
     return one({

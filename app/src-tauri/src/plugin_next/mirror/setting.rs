@@ -31,6 +31,7 @@ use super::asked::part_of;
 use super::found::takes;
 use super::here::{Ground, named};
 use super::list::{Looked, says, thing, to, word_of};
+use super::naming::{self, ShownScript};
 use crate::plugin_next::live::moved;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::placed::standing::{Here as Computer, on_this_computer, shown};
@@ -169,6 +170,8 @@ pub struct ShownTarget {
     pub head: Option<String>,
     /// The only piece of the file it keeps.
     pub part: Option<FilePart>,
+    /// Those that piece may call.
+    pub scripts: Vec<ShownScript>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -394,7 +397,12 @@ fn tried(
             of: of(state, union),
             docs: laid.docs_of(&name, union, &then),
             files: many,
-            places: places(&ground, record, union, was.as_ref()),
+            places: places(
+                (&ground, &looked.paths.plugins()),
+                record,
+                union,
+                was.as_ref(),
+            ),
             some,
             more,
             new: union.bears(),
@@ -692,7 +700,7 @@ pub fn of(state: &State, union: &Union) -> ShownOf {
 }
 
 fn places(
-    ground: &Ground<'_>,
+    (ground, home): (&Ground<'_>, &Path),
     record: &Installed,
     union: &Union,
     was: Option<&(Union, &Grant)>,
@@ -707,7 +715,7 @@ fn places(
         Some(ShownPlace {
             title,
             at: shown(&root),
-            to: targets(union, &one.place),
+            to: targets((home, record), union, &one.place),
             endings: match union.ways.back {
                 true => ground.endings(&whose(record), &one.place),
                 false => Vec::new(),
@@ -718,12 +726,13 @@ fn places(
     .collect()
 }
 
-fn targets(union: &Union, place: &str) -> Vec<ShownTarget> {
+fn targets((home, record): (&Path, &Installed), union: &Union, place: &str) -> Vec<ShownTarget> {
     let all = union.to.iter().filter(|one| one.place == place);
     all.map(|one| ShownTarget {
         path: one.at.clone(),
         head: one.form.head.clone(),
         part: one.part.as_ref().and_then(part_of),
+        scripts: naming::shown(home, record, &one.calls),
     })
     .collect()
 }

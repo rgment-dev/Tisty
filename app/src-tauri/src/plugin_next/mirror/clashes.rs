@@ -17,6 +17,7 @@ use tisty_plugin::watching::MIRROR;
 
 use super::here::{Ground, named};
 use super::list::{self, Looked};
+use super::naming::{self, ShownScript};
 use super::yeses::YesShown;
 use crate::answers::agent_changes::veiled_text;
 use crate::plugin_mirroring::{takes_in, ties};
@@ -180,6 +181,7 @@ pub(super) struct Table<'a> {
     pub(super) ground: &'a Ground<'a>,
     pub(super) book: &'a Book,
     records: &'a [Installed],
+    due: &'a [Due],
     pub(super) things: Vec<Thing<'a>>,
     pub(super) seen: Vec<Foreseen>,
 }
@@ -199,6 +201,7 @@ impl<'a> Table<'a> {
             ground,
             book,
             records,
+            due,
             things,
             seen,
         }
@@ -227,6 +230,15 @@ impl<'a> Table<'a> {
             || id.map(|by| by.plugin).unwrap_or_default(),
             |record| record.name.clone(),
         )
+    }
+
+    /// The scripts that what would go out calls.
+    pub(super) fn scripts(&self, nth: usize) -> Vec<ShownScript> {
+        let due = &self.due[nth];
+        let record = unsigned(due.from()).and_then(|(by, _, _)| self.ground.record(&by));
+        let home = self.looked.paths.plugins();
+        let all = due.lines().iter().map(|(one, _)| one);
+        record.map_or_else(Vec::new, |record| naming::shown(&home, record, all))
     }
 
     /// The folder as the person calls it, and the file in it.

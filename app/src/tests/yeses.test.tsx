@@ -87,6 +87,11 @@ const longOne = () => ({
 });
 
 describe("what waits for a yes", () => {
+  it("names the scripts that what goes out calls", () => {
+    drawn({ scripts: [{ name: "guard.sh", line: "before", yes: "holds" }] });
+    expect(said()).toContain(fill("mirrorScript", "guard.sh · before"));
+  });
+
   it("says what goes out, to each file and its folder, and every reason it waits", async () => {
     const { onYes, shown } = drawn({
       files: [

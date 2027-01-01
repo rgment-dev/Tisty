@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { FilePart, MirrorsSet, MirrorWay, Settled } from "../plugins/kept/types";
+import type { ScriptNamed } from "./clashes";
 import type { PlacesShown } from "./pluginPlaces";
 
 /** Why folders that a plugin keeps up to date stand still on this computer: all of them, or those of some plugins. */
@@ -43,6 +44,8 @@ export interface MirrorTarget {
   readonly head: string | null;
   /** The only piece of the file it keeps. */
   readonly part: FilePart | null;
+  /** Those that piece may call. */
+  readonly scripts: readonly ScriptNamed[];
 }
 
 export interface MirrorPlace {

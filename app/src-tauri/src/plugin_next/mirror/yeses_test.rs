@@ -3,7 +3,8 @@ use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::mirror::{MirrorCard, MirrorMay, MirrorState};
 
 use super::super::clashes::{may_open, shown, whose_is};
-use super::super::here::tests::{EVERY, Room, holding, of_docs};
+use super::super::here::tests::{EVERY, RUNS, Room, approves, holding, holding_as, of_docs};
+use super::super::naming::Yes;
 use super::super::{in_settings, list};
 use super::*;
 
@@ -111,6 +112,27 @@ impl Bed {
         let at = tisty_core::docs::resolve(&paths.docs(), &self.doc).unwrap();
         std::fs::write(at, words).unwrap();
     }
+}
+
+#[test]
+fn a_yes_to_a_piece_that_calls_a_script_names_it() {
+    let record = holding_as(
+        RUNS,
+        &[EVERY, &["mirror.runnable", "processes.keep"]].concat(),
+    );
+    let name = approves(&Room::new().now().1, RUNS);
+    let to = json!([{
+        "place": "notes", "at": "s.json", "part": { "kind": "key", "at": "run" },
+        "calls": [{ "instead": "{check}", "script": name }],
+    }]);
+    let uses = &["out", "runnable"];
+    let bed = bed(record, uses, "\"{check}\"\n", ONE, json!({ "to": to }));
+    bed.room.gives_as_well();
+    approves(&bed.room.now().1, RUNS);
+    let shown = bed.shown();
+    let scripts: Vec<_> = shown.scripts.iter().collect();
+    let [one] = scripts[..] else { panic!() };
+    assert_eq!((one.name.as_str(), one.yes), (name, Yes::Holds));
 }
 
 #[test]
