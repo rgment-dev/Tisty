@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::json;
 use tisty_core::State;
+use tisty_core::api::sharing::veiled::VeilKey;
 use tisty_core::api::syncing::mirror::{
     self, Act, Against, Book, Foreseen, Laid, Of, Pause, Piece, Spot, Union, Ways, Why, foresee,
 };
@@ -116,9 +117,20 @@ pub fn torn(session: &Mutex<Session>, record: &Installed) -> Result<Vec<Torn>, F
     let any = mirrors && looked.state.mirrors().any(|set| *set.whose == mine);
     // A computer nobody can tell from another keeps no book, so no file of a mirror is on it.
     match any && looked.machine().is_some() {
-        true => Ok(known(&looked, record)?.1),
+        true => as_told(&looked, known(&looked, record)?.1),
         false => Ok(Vec::new()),
     }
+}
+
+/// The same ones, each with its print made with the key of this computer.
+pub(super) fn as_told(looked: &Looked, mut torn: Vec<Torn>) -> Result<Vec<Torn>, Fault> {
+    if !torn.is_empty() {
+        let key = VeilKey::here(&looked.paths.private()).map_err(|_| Refused::Failed)?;
+        for one in &mut torn {
+            one.print = key.print(&format!("{}\0clash", one.review), one.print.as_bytes());
+        }
+    }
+    Ok(torn)
 }
 
 fn told(looked: &Looked, record: &Installed) -> Result<Vec<MirrorCard>, Fault> {
