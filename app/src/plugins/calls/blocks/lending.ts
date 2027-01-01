@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { onTold } from "../../../api/events";
 import type { OpenPlugin } from "../../../api/pluginOpened";
 import { pluginBlocksLent } from "../../../api/plugins";
-import { PLUGIN_API_NEXT } from "../../../featureFlags";
 import { blocksOf, isMermaid } from "../../kept/offered";
 import { openPlugins, useHosted } from "../../kept/opened";
 
@@ -17,8 +16,8 @@ const NOBODY: readonly string[] = [];
 const everywhere = (one: OpenPlugin) => one.lentEverywhere === true;
 
 // From 1.1 all it draws goes with its diagrams.
-const others = ({ contributes }: OpenPlugin) =>
-  !PLUGIN_API_NEXT && contributes.blocks.some(({ language }) => !isMermaid(language));
+const others = ({ contributes, speaksNext }: OpenPlugin) =>
+  !speaksNext && contributes.blocks.some(({ language }) => !isMermaid(language));
 
 const alone = new WeakMap<OpenPlugin, OpenPlugin>();
 
@@ -79,7 +78,7 @@ interface Lending {
 
 /** Whether one that draws leaves as code what the person closed. */
 export const leavesCode = (one: OpenPlugin | undefined): boolean =>
-  PLUGIN_API_NEXT && one !== undefined && !everywhere(one);
+  one?.speaksNext === true && !everywhere(one);
 
 /** Asked once for each document shown, and again when something of it or of the plugins changes. */
 export function useLending(file: string | undefined): Lending {

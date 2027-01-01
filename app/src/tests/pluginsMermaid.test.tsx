@@ -2,7 +2,6 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { PLUGIN_API_NEXT } from "../featureFlags";
 import { adopt, fill, t } from "../locales";
 import { refusedAs } from "../plugins/kept/keeping";
 import { setOpen } from "../plugins/kept/opened";
@@ -152,13 +151,18 @@ describe("the mermaid picker in Settings > Plugins", () => {
 
   it("says that a closed document stays as code, and only of one that draws and not everywhere", async () => {
     const said = () => screen.queryByText(t("pluginMermaidClosed")) !== null;
+    await mount([drawing("acme-a", { speaksNext: true }, ["mermaid", "mmd"])]);
+    expect(said()).toBe(true);
+    cleanup();
     await mount([drawing("acme-a", {}, ["mermaid", "mmd"])]);
-    expect(said()).toBe(PLUGIN_API_NEXT);
+    expect(said()).toBe(false);
     cleanup();
     await mount([drawing("acme-a")]);
     expect(said()).toBe(false);
     cleanup();
-    await mount([drawing("acme-a", { lentEverywhere: true }, ["mermaid", "mmd"])]);
+    await mount([
+      drawing("acme-a", { lentEverywhere: true, speaksNext: true }, ["mermaid", "mmd"]),
+    ]);
     expect(said()).toBe(false);
   });
 
@@ -202,7 +206,7 @@ describe("the refusal of a plugin that wants the mermaid fence unreviewed", () =
 describe("who draws the blocks of a language that is nobody's", () => {
   const box = (language: string) =>
     screen.findByRole<HTMLSelectElement>("combobox", { name: fill("pluginBlocksOf", language) });
-  const plain = (id: string) => drawing(id, { drawsMermaid: false });
+  const plain = (id: string) => drawing(id, { drawsMermaid: false, speaksNext: true });
 
   it("is nobody until the person says so, among those that offer it", async () => {
     ipc.drawers = [{ language: "csv", plugin: null, offered: ["acme-a", "acme-b"] }];

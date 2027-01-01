@@ -1,7 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { PLUGIN_API_NEXT } from "../featureFlags";
 
 const rust = vi.hoisted(() => ({
   lent: {} as Record<string, string[]>,
@@ -108,18 +107,21 @@ describe("whom the blocks of a document go to", () => {
     expect(ids(to(undefined))).toEqual(["diagrams"]);
   });
 
-  it("lends one that draws in any document all its blocks, or its diagrams alone before 1.1", async () => {
-    const both = drawer("mmd", "diagrams:own");
-    setOpen([both]);
-    rust.lent = { open: ["diagrams"], hidden: [] };
-    const to = await lentIn(["open", "hidden"]);
-    const languages = (file: string) =>
-      to(file).map((one) => one.contributes.blocks.map(({ language }) => language));
-    expect(rust.asked).toEqual(PLUGIN_API_NEXT ? [] : [["open", "hidden"]]);
-    expect(languages("open")).toEqual([["mmd", "diagrams:own"]]);
-    expect(languages("hidden")).toEqual([PLUGIN_API_NEXT ? ["mmd", "diagrams:own"] : ["mmd"]]);
-    expect(to("hidden")[0]).toBe(lentAnywhere()[0]);
-  });
+  it.each([false, true])(
+    "lends one that draws in any document all its blocks if it asks for 1.1 (%s), or else its diagrams alone",
+    async (speaksNext) => {
+      const both = { ...drawer("mmd", "diagrams:own"), speaksNext };
+      setOpen([both]);
+      rust.lent = { open: ["diagrams"], hidden: [] };
+      const to = await lentIn(["open", "hidden"]);
+      const languages = (file: string) =>
+        to(file).map((one) => one.contributes.blocks.map(({ language }) => language));
+      expect(rust.asked).toEqual(speaksNext ? [] : [["open", "hidden"]]);
+      expect(languages("open")).toEqual([["mmd", "diagrams:own"]]);
+      expect(languages("hidden")).toEqual([speaksNext ? ["mmd", "diagrams:own"] : ["mmd"]]);
+      expect(to("hidden")[0]).toBe(lentAnywhere()[0]);
+    },
+  );
 
   it("is the one of the diagrams alone when the answer fails", async () => {
     rust.fails = true;

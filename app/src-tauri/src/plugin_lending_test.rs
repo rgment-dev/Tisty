@@ -1,6 +1,7 @@
 use tisty_core::Op;
 use tisty_core::api::documents::policy::Policy;
 use tisty_core::event::{DeviceId, DocAdd, Event, FolderAdd, Said, TaskAdd};
+use tisty_plugin::api::NEXT;
 use tisty_plugin::bridge::Method;
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::Grant;
@@ -103,7 +104,7 @@ fn plugin(id: &str, provenance: Provenance, granted: Vec<Grant>) -> Installed {
         id: id.to_owned(),
         name: id.to_owned(),
         version: "1.0.0".into(),
-        api: "1.0.0".into(),
+        api: "1.1.0".into(),
         print: "abc".into(),
         provenance,
         sealed_by: None,
@@ -135,6 +136,13 @@ fn talker_named(id: &str) -> Installed {
 fn official() -> Installed {
     let granted = vec![grant(DRAWS, Reach::Everything)];
     plugin("diagrams", Provenance::ReviewedToChangeTisty, granted)
+}
+
+fn made_for_1_0(record: Installed) -> Installed {
+    Installed {
+        api: "1.0.0".into(),
+        ..record
+    }
 }
 
 fn to(state: &State, record: &Installed, id: Ulid) -> bool {
@@ -208,6 +216,38 @@ fn the_one_that_draws_the_diagrams_draws_them_everywhere_whoever_made_it() {
         assert_eq!(everywhere(&one, Some("another")), NEXT);
         assert_eq!(everywhere(&one, None), NEXT);
     }
+}
+
+#[test]
+fn one_made_for_1_0_draws_wherever_the_person_did_not_hide_from_plugins() {
+    let mut state = State::default();
+    let (book, board) = (diary(&mut state), marked(&mut state));
+    let closed = Policy {
+        agents: Some(Agents::Closed),
+        ..Policy::default()
+    };
+    for kind in [policy::DIARY, BOARD] {
+        state.policies.kinds.insert(kind.to_owned(), closed);
+    }
+    let all = [talker(), community(vec![]), official()].map(made_for_1_0);
+    let opens = |state: &State, one: &Installed, drawer, language| {
+        opens_window(state, one, &state.docs[&board], (drawer, language))
+    };
+    for one in &all {
+        assert!(to(&state, one, book) && to(&state, one, board));
+        assert!(opens(&state, one, None, "csv"));
+    }
+    for kind in [policy::DIARY, BOARD] {
+        ruled(&mut state, kind, Plugins::Hidden);
+    }
+    for one in &all {
+        assert!(!to(&state, one, book) && !to(&state, one, board));
+        assert!(!opens(&state, one, None, "csv"));
+        assert!(!everywhere(one, None) && !everywhere(one, Some("another")));
+    }
+    let [_, mine, _] = &all;
+    assert!(everywhere(mine, Some(&mine.id)));
+    assert!(opens(&state, mine, Some(&mine.id), fences::MERMAID));
 }
 
 #[test]
