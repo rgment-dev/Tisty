@@ -63,7 +63,8 @@ How an agent uses them in a real session is in [[How an agent works|How-an-Agent
 
 - Bringing a Markdown file in copies what its text points at, but only what sits in that file's own folder or below it.
 - So what is taken is bounded by the file you named, not by what its text asks for.
-- Answers come back without the paths of your disk.
+- The notes of a task, its history and the reason something was dropped come back with the paths of your disk as `[path]`, unless they are written as code.
+- A task's title, description, steps and state, and your documents, come back as you wrote them, paths included.
 - An agent names what it touched by its title and its list or folder, never by an id.
 
 ## The Diary

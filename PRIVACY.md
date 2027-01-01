@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Last updated:** December 29, 2026
+**Last updated:** January 1, 2027
 
 ## The short version
 
@@ -1168,8 +1168,15 @@ happens on its own:
   at, and only what sits in that file's own folder or below it, so what leaves
   your disk is bounded by the file you named rather than by what its text asks
   for. To replace a whole document it has to send back the print it read that
-  document at, so what you wrote while it was thinking cannot be taken. What it
-  reads comes back without the paths of your disk.
+  document at, so what you wrote while it was thinking cannot be taken.
+- **The paths of your disk.** A path you wrote reads as `[path]` to an assistant
+  in the notes and the history of a task, in the reason you dropped it or one of
+  its steps, and in the lines of it that a search quotes. It reads as you wrote
+  it in a task's title, description, steps and state, and in your documents,
+  because an assistant rewrites those from the words it read and would save
+  `[path]` over yours. It also reads as you wrote it anywhere you put it between
+  backticks or in a code block, or glued to a sign, as in `folder=/home/you/work`.
+  Leave out of those a path you would rather an assistant did not see.
 - **Tisty's hooks.** Tisty comes with hooks you can turn on and off whenever you
   like, in the agent you choose. Each one helps your agents in its own way,
   like reminding them to finish tasks, update documents or leave in Tisty what
