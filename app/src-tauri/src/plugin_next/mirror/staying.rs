@@ -6,15 +6,16 @@ use std::path::{Path, PathBuf};
 
 use tisty_core::api::syncing::linked::same_file;
 use tisty_core::api::syncing::mirror::{
-    Act, Answer as Told, Foreseen, Side, Why, foresee, unsigned,
+    Act, Answer as Told, Book, Foreseen, Pause, Side, Why, foresee, named, unsigned,
 };
 use tisty_core::event::Whose;
+use tisty_core::model::DocId;
 
 use super::clashes::{self, Spotted, Table};
 use super::keys;
 use super::list::Looked;
-use crate::answers::agents_chosen::as_led;
-use crate::{Answer, Session};
+use crate::answers::agents_chosen::{as_led, led_to};
+use crate::{Answer, Refusal, Session};
 
 /// `only_gone` leaves alone one that says something else. Gives back the files it was written down for: one that no
 /// mirror of theirs would write then is not among them.
@@ -35,11 +36,137 @@ pub(crate) fn document_stays(
     Ok(its)
 }
 
+/// Nothing of theirs goes to that folder any more.
+pub(crate) fn folder_left(session: &Session, by: &Whose, folder: &Path) -> Answer<()> {
+    let looked = Looked::now(session);
+    let all = clashes::laid_out(&looked, &looked.wanted(), |table| {
+        Ok(going_to(table, by, folder))
+    })?;
+    match all.is_empty() {
+        true => Ok(()),
+        false => changed(&looked, |book| paused(book, &all, true)),
+    }
+}
+
+/// What goes to that folder goes again, over those files of it. Gives back whether it will over every one: if not,
+/// nothing is told.
+pub(crate) fn folder_over(
+    session: &Session,
+    by: &Whose,
+    folder: &Path,
+    files: &[&Path],
+) -> Answer<bool> {
+    let looked = Looked::now(session);
+    let told = clashes::laid_out(&looked, &looked.wanted(), |table| {
+        Ok(all_over(table, by, folder, files))
+    })?;
+    let Some((parts, told)) = told else {
+        return Ok(false);
+    };
+    changed(&looked, |book| {
+        paused(book, &parts, false);
+        for (one, said) in told {
+            book.answer(one.spot(), said);
+        }
+    })?;
+    Ok(true)
+}
+
+type Over = (BTreeSet<Pause>, Vec<(Spotted, Told)>);
+
+fn all_over(table: &Table<'_>, by: &Whose, folder: &Path, files: &[&Path]) -> Option<Over> {
+    let parts = going_to(table, by, folder);
+    if parts.is_empty() {
+        return None;
+    }
+    let mut book = table.book.clone();
+    paused(&mut book, &parts, false);
+    let told = table.with(&book, |then| said(then, by, files, false));
+    let every = files.iter().map(|at| as_led(at)).all(|at| {
+        let mut all = told.iter();
+        all.any(|(one, _)| same_file(&as_led(&one.at), &at))
+    });
+    every.then_some((parts, told))
+}
+
+/// Each of those files is for that document, over the others that go to it.
+pub(crate) fn document_over(looked: &Looked, by: &Whose, all: &[(PathBuf, DocId)]) -> Answer<()> {
+    let told = clashes::laid_out(looked, &looked.wanted(), |table| {
+        Ok(over_others(table, by, all))
+    })?;
+    if told.is_empty() {
+        return Ok(());
+    }
+    changed(looked, |book| {
+        for (one, over) in &told {
+            book.choose(one.spot(), &one.doc, over.iter().map(String::as_str));
+        }
+    })
+}
+
+fn over_others(
+    table: &Table<'_>,
+    by: &Whose,
+    all: &[(PathBuf, DocId)],
+) -> Vec<(Spotted, BTreeSet<String>)> {
+    let all: Vec<(PathBuf, String)> = (all.iter())
+        .map(|(at, doc)| (as_led(at), doc.to_string()))
+        .collect();
+    let its = |one: &Foreseen| {
+        let at = as_led(&one.at);
+        let mut all = all.iter();
+        all.any(|(file, doc)| *doc == one.doc && same_file(file, &at))
+    };
+    (table.seen.iter().enumerate())
+        .filter(|(nth, one)| one.part.is_none() && is_of(table, *nth, by) && its(one))
+        .filter_map(|(_, one)| {
+            let others = (table.seen.iter())
+                .filter(|it| it.part.is_none() && it.doc != one.doc && it.at == one.at);
+            let over: BTreeSet<String> = others.map(|it| it.doc.clone()).collect();
+            (!over.is_empty()).then(|| (Spotted::of(one), over))
+        })
+        .collect()
+}
+
+fn changed(looked: &Looked, how: impl FnOnce(&mut Book)) -> Answer<()> {
+    let unread = || Refusal::of("clashUnread");
+    let machine = looked.machine().ok_or_else(unread)?;
+    Book::change(&looked.home(), machine, how).map_err(|_| unread())
+}
+
+fn paused(book: &mut Book, all: &BTreeSet<Pause>, on: bool) {
+    for one in all {
+        book.pause_aside(one.clone(), on);
+    }
+}
+
+fn is_of(table: &Table<'_>, nth: usize, by: &Whose) -> bool {
+    unsigned(table.things[nth].from).is_some_and(|(whose, _, _)| whose == *by)
+}
+
+fn going_to(table: &Table<'_>, by: &Whose, folder: &Path) -> BTreeSet<Pause> {
+    let folder = led_to(folder);
+    let all = table.things.iter().filter_map(|one| {
+        let (whose, key, place) = unsigned(one.from)?;
+        let its = whose == *by && within(&as_led(&one.at), &folder);
+        its.then(|| Pause {
+            mirror: named(by, key),
+            doc: Some(one.doc.to_owned()),
+            place: Some(place.to_owned()),
+        })
+    });
+    all.collect()
+}
+
+fn within(at: &Path, folder: &Path) -> bool {
+    at.ancestors().any(|one| same_file(one, folder))
+}
+
 fn said(table: &Table<'_>, by: &Whose, files: &[&Path], only_gone: bool) -> Vec<(Spotted, Told)> {
     let files: Vec<PathBuf> = files.iter().map(|at| as_led(at)).collect();
     let asked = |nth: usize, at: &Path| {
-        let its = unsigned(table.things[nth].from).is_some_and(|(whose, _, _)| whose == *by);
-        its && files.iter().any(|one| same_file(one, &as_led(at)))
+        let at = as_led(at);
+        is_of(table, nth, by) && files.iter().any(|one| same_file(one, &at))
     };
     let all = (table.seen.iter().enumerate())
         .filter(|(nth, seen)| asked(*nth, &seen.at))

@@ -1138,8 +1138,9 @@ pub(crate) fn write(
         waiting().remove(plugin);
     }
     #[cfg(tisty_flag = "plugin_api_next")]
-    if let (Ok(done), Wish::Here { .. }) = (&done, &shown.wish) {
-        let choice = mirrored::Choice::between(&session, here, &was);
+    if let (Ok(done), Wish::Here { file, here: goes }) = (&done, &shown.wish) {
+        let (at, said) = ((here, &was), (file.as_str(), *goes));
+        let choice = mirrored::Choice::between(&session, Some(homes), at, said);
         drop(session);
         return mirrored::followed(choice, &shown, done.clone());
     }

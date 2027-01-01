@@ -161,7 +161,7 @@ pub fn done(
         agents::lead_in(data, &one.ledger, &lead.target, &lead.line).map_err(refused)?;
     }
     agents_sync::rounded(data, &mut one.ledger, &one.placed);
-    cursor_copies::taken_away(data, homes, &mut one.ledger, one.leaving);
+    cursor_copies::taken_away(&session.paths, homes, &mut one.ledger, one.leaving);
     Ok(left_undone(&one.touched))
 }
 
@@ -187,7 +187,7 @@ pub fn caught_up(
     agents_sync::rounded(data, &mut ledger, &placed);
     let mut leaving = now.leaving;
     leaving.retain(|one| agreed.contains(&agents::path_key(&one.at)));
-    cursor_copies::taken_away(data, homes, &mut ledger, leaving);
+    cursor_copies::taken_away(&session.paths, homes, &mut ledger, leaving);
     left_undone(shown)
 }
 

@@ -289,15 +289,20 @@ fn taken_as_moved(session: &Session, homes: &Homes, here: &str, files: &[String]
         return Ok(());
     };
     let gate = gated(session, &ledger);
+    let mut back = Vec::new();
     for file in files {
         match places::sides(homes, &gate, file).rivals.is_empty() {
-            true => chosen(session, &mut ledger, &gate, homes, file, true),
+            true => {
+                chosen(session, &mut ledger, &gate, homes, file, true);
+                back.push(file.clone());
+            }
             false => {
                 ledger.wait_all([file.as_str()]);
             }
         }
     }
-    ledger.keep(data).map_err(refused)
+    ledger.keep(data).map_err(refused)?;
+    super::agents_chosen::let_back(session, &ledger, &back)
 }
 
 pub(crate) fn under(state: &State, folder: FolderId) -> Vec<String> {

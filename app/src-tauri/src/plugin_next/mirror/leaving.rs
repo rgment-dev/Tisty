@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use tisty_core::api::syncing::linked::same_file;
 use tisty_core::api::syncing::mirror::{
     Act, Book, Halted, LetsGo, Pause, Row, Stood, Why, foresee_let_go, unsigned,
 };
@@ -14,6 +15,7 @@ use tisty_plugin::record::Installed;
 use super::here::{Ground, named};
 use super::list::Looked;
 use super::undoing::{self, GOES, Looks};
+use crate::answers::agents_chosen::as_led;
 use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal};
 
@@ -44,6 +46,20 @@ impl Leaving {
         self.parts
             .retain(|(one, _)| one.doc.as_ref().is_none_or(|doc| !kept.contains(doc)));
         self.files.retain(|(one, _)| !kept.contains(&one.doc));
+        self
+    }
+
+    /// Only what keeps that file.
+    pub fn of_file(mut self, at: &Path) -> Self {
+        self.files
+            .retain(|(one, _)| same_file(&as_led(&one.at), at));
+        let its = |part: &Pause| {
+            let mut all = self.files.iter();
+            all.any(|(one, place)| {
+                part.doc.as_ref() == Some(&one.doc) && part.place.as_ref() == Some(place)
+            })
+        };
+        self.parts.retain(|(part, _)| its(part));
         self
     }
 

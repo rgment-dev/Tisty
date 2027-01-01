@@ -11,6 +11,7 @@ pub struct Target {
     pub pieces: Vec<Admitted>,
     pub(super) held: bool,
     pub(super) unproven: bool,
+    pub(super) apart: bool,
     /// In a WSL distro: written only, with LF and no BOM, which Linux needs to read front matter and shebangs.
     pub distro: bool,
     pub envelope: Option<&'static str>,
@@ -58,6 +59,12 @@ impl Target {
     /// Left as it is until the person chooses: no round writes over it.
     pub fn hold(&mut self) {
         self.held = true;
+    }
+
+    /// No mirror keeps it, so it is still this book's to take away after the rest went over.
+    pub fn apart(mut self) -> Self {
+        self.apart = true;
+        self
     }
 
     /// Its document has no words left, so the file it once wrote is no longer its own.
@@ -227,7 +234,7 @@ fn allowed(ledger: &Ledger, target: &Target) -> Result<(), Refused> {
 /// Whether a mirror is what keeps this file: this book still names it, as it was left, and nothing here may touch it. A
 /// side the person chooses of it is told to the mirror.
 pub fn the_mirrors(ledger: &Ledger, target: &Target) -> bool {
-    ledger.went_over() && !target.shipped() && !shipped_copy(ledger, &target.at)
+    ledger.went_over() && !target.apart && !target.shipped() && !shipped_copy(ledger, &target.at)
 }
 
 /// A file the ledger records as written from Tisty's own skills alone, so it is never anyone's document.
