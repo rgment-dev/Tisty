@@ -503,7 +503,7 @@ fn each_key_points_at_the_item_and_line_that_hold_it() {
 
 #[test]
 fn every_command_first_refuses_any_window_but_the_one_that_asks() {
-    let source = include_str!("plugin_sends.rs").replace("\r\n", "\n");
+    let source = include_str!("mod.rs").replace("\r\n", "\n");
     let commands: Vec<&str> = source.split("\n#[tauri::command").skip(1).collect();
 
     assert_eq!(commands.len(), 5);

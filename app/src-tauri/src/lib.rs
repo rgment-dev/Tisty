@@ -55,7 +55,6 @@ mod plugin_events;
 mod plugin_items;
 mod plugin_journal;
 mod plugin_lending;
-mod plugin_letting;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_mirroring;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -67,9 +66,6 @@ mod plugin_rounds;
 #[path = "plugin_samples_test.rs"]
 mod plugin_samples;
 mod plugin_save;
-// Whole, and only links go through it yet: each other way out does as it is connected.
-#[allow(dead_code)]
-mod plugin_sends;
 mod plugin_sessions;
 mod plugin_sheets;
 mod plugin_tasks;
@@ -1056,7 +1052,7 @@ pub fn run() {
         .on_permission_request(|webview, what| recording::lets(&webview, &what))
         .manage(material::Backing::default())
         .manage(finishing::Finishers::default())
-        .manage(plugin_sends::Door::default())
+        .manage(plugins::asking::sends::Door::default())
         .manage(Packing::default())
         .manage(Erasing::default())
         .manage(Updating::default())

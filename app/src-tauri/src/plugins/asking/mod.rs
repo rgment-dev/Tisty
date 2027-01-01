@@ -2,6 +2,7 @@ pub(crate) mod agents;
 pub(crate) mod changed;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod files;
+pub(crate) mod letting;
 pub(crate) mod linked;
 pub(crate) mod linked_places;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -9,6 +10,9 @@ pub(crate) mod placed;
 pub(crate) mod run_once;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod scripts;
+// Whole, and only links go through it yet: each other way out does as it is connected.
+#[allow(dead_code)]
+pub(crate) mod sends;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod sign_in;
 #[cfg(tisty_flag = "plugin_api_next")]

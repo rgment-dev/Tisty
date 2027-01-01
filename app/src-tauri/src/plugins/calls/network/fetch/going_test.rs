@@ -6,10 +6,11 @@ use tisty_plugin::record::Installed;
 
 use super::super::tests::{asked, holding};
 use super::*;
-use crate::plugin_letting::{NO, allowed};
-use crate::plugin_sends::{Answered, Door, Heard, Who};
+use crate::plugins::asking::letting::{NO, allowed};
+use crate::plugins::asking::sends::{Answered, Door, Heard};
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::door::pass::testing::pass;
+use crate::plugins::kept::who::Who;
 
 const AT: &str = "https://api.example.com/v1?q=hola";
 

@@ -21,8 +21,8 @@ use tisty_plugin::record::Installed;
 
 use crate::platform::{Current, Tether};
 use crate::plugin_bridge::{Calls, Ticket, admitted};
-use crate::plugin_letting::Letting;
-use crate::plugin_sends::{Item, Leaves, Leaving, To, What, Works};
+use crate::plugins::asking::letting::Letting;
+use crate::plugins::asking::sends::{Item, Leaves, Leaving, To, What, Works};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::plain::{ends_a_line_unseen, plain_to_see};
 use crate::plugins::kept::run_rooms::{Away, swept};

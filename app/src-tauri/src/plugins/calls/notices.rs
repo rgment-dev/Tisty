@@ -9,15 +9,14 @@ use tauri::{AppHandle, Manager};
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::api::syncing::linked::printed;
 use tisty_core::text::{one_line, title_said};
-use tisty_plugin::bridge::{Method, holds};
+use tisty_plugin::bridge::{Method, holds, missing};
 use tisty_plugin::calls::asks::{LONGEST_NOTICE, NoticeKind, NoticeOpens, NoticesShow};
-use tisty_plugin::calls::{Fault, read};
+use tisty_plugin::calls::{Ask, By, Fault, Lacks, Refused, read};
 use tisty_plugin::record::Installed;
 use ulid::Ulid;
 
-use super::lacks::{self, Ask, By, Lacks};
-use super::{Refused, admitted};
 use crate::platform::{Current, Notice, Notices, Shows};
+use crate::plugin_bridge::admitted;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugin_mirroring::Heard;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -85,7 +84,7 @@ fn opens(record: &Installed, said: NoticeOpens) -> Result<Opens, Refused> {
     };
     match holds(record, permission) {
         true => Ok(open),
-        false => Err(lacks::of(record, permission)),
+        false => Err(Refused::Lacks(missing(record, permission))),
     }
 }
 
@@ -348,5 +347,5 @@ pub fn gone() {
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_notices_test.rs"]
+#[path = "notices_test.rs"]
 mod tests;

@@ -17,12 +17,13 @@ use super::calls::Calls;
 use super::entries::reached;
 use super::words::{Words, read_whole};
 use super::{admitted, lacks};
-use crate::plugin_sends::{Answered, Door, Heard, Leaves, Leaving, Link, To};
+use crate::plugins::asking::letting;
+use crate::plugins::asking::sends::{self, Answered, Door, Heard, Leaves, Leaving, Link, To};
 use crate::plugins::door::reach::doc_reached;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::{caught_up, doc_named};
 use crate::plugins::kept::{sites, why};
-use crate::{Session, held, plugin_letting, plugin_sends};
+use crate::{Session, held};
 
 const OPENS: &str = "ui.open";
 
@@ -146,7 +147,7 @@ impl Leaves for Opening {
 fn let_through(private: &Path, id: &str, to: &Url, seen: bool) -> bool {
     !seen
         && sites::plain(to).is_some_and(|site| sites::always(private, id).contains(&site))
-        && !plugin_sends::holds_a_key(&To::browser(to))
+        && !sends::holds_a_key(&To::browser(to))
 }
 
 /// What the person is shown before an address opens, or nothing where they let it through.
@@ -257,7 +258,7 @@ fn followed(
     }
     let to = Url::parse(to.trim()).map_err(|_| Refused::Failed)?;
     // One that talked with an agent and may not ask sends nothing, not even an address the person wrote.
-    plugin_letting::allowed_now(&session, record)?;
+    letting::allowed_now(&session, record)?;
     if theirs {
         return crate::linking::sent_out(to.as_str()).map_err(|_| Refused::Failed.into());
     }
@@ -277,12 +278,12 @@ pub fn shown_first(
     use tauri::Manager;
     let session = app.state::<Mutex<Session>>();
     let private = held(&session).paths.private();
-    let talks = plugin_letting::allowed_now(&session, record)?;
+    let talks = letting::allowed_now(&session, record)?;
     if let Some(opening) = to_show(&private, &record.id, (&to, stands), talks) {
         let who = crate::plugins::kept::who::who(record);
         let heard = Heard {
-            tell: &|| plugin_sends::tell(app),
-            stopped: &|| stopped() || plugin_letting::allowed_now(&session, record).is_err(),
+            tell: &|| sends::tell(app),
+            stopped: &|| stopped() || letting::allowed_now(&session, record).is_err(),
         };
         let door = app.state::<Door>();
         let Answered::Let(pass) = door.out(who, true, opening, heard)? else {

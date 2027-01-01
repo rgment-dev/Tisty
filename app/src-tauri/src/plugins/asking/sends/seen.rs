@@ -464,5 +464,5 @@ fn spelled(at: usize, row: &[u8]) -> String {
 }
 
 #[cfg(test)]
-#[path = "plugin_sends_seen_test.rs"]
+#[path = "seen_test.rs"]
 mod tests;

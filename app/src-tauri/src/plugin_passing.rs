@@ -14,9 +14,9 @@ use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::secrets::PASS;
 use tisty_plugin::record::Installed;
 
-use crate::plugin_sends::Who;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::from_window::only;
+use crate::plugins::kept::who::Who;
 use crate::to_window::ToWindow;
 use crate::{Answer, Refusal};
 

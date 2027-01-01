@@ -16,8 +16,8 @@ use tisty_plugin::record::Installed;
 
 use crate::plugin_docs::HandAt;
 use crate::plugin_journal::hand_named;
-use crate::plugin_letting;
 use crate::plugins::Pass;
+use crate::plugins::asking::letting;
 use crate::plugins::door::pass;
 use crate::plugins::door::sight::Sight;
 use crate::plugins::door::standing;
@@ -64,8 +64,6 @@ mod marks;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_network.rs"]
 mod network;
-#[path = "plugin_bridge_notices.rs"]
-mod notices;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_promised.rs"]
 pub mod promised;
@@ -78,7 +76,7 @@ use words::Words;
 pub use words::{class_kept, own_kinds};
 
 use crate::plugins::asking::run_once;
-use crate::plugins::calls::linked;
+use crate::plugins::calls::{linked, notices};
 pub(crate) use crate::plugins::door::lacks;
 pub use crate::plugins::door::standing::{folders_kept, folders_of, knocked};
 use crate::plugins::kept::bases::with_bases_here;
@@ -545,7 +543,7 @@ pub(crate) fn answered(
         return crate::plugin_next::answered(&called).map_err(ended);
     }
     let record = pass.whole();
-    let apart = plugin_letting::asked_apart(&session, record, method);
+    let apart = letting::asked_apart(&session, record, method);
     let apart = apart.map_err(|why| ended(why.into()))?;
     if method == Method::NetworkFetch {
         let said = crate::plugins::calls::network::fetch::call(app, label, pass, args, &stopped)
@@ -595,7 +593,7 @@ pub(crate) fn answered(
         crate::plugin_next::live::moved(app, tisty_plugin::watching::STORE, Some(&record.id));
         crate::plugin_mirroring::owned(app, record);
     }
-    Ok(plugin_letting::marked(said, apart))
+    Ok(letting::marked(said, apart))
 }
 
 #[tauri::command]
@@ -621,7 +619,7 @@ pub async fn plugin_standing(
         Ok::<_, Refused>(said.or_else(|| match method {
             Method::LinksGetPreview => files::shared_shut(&private, shared.as_deref()),
             _ if notices::answers(method) => notices::lacking_now(&app),
-            _ => plugin_letting::lacking(&private, &record, method),
+            _ => letting::lacking(&private, &record, method),
         }))
     });
     Ok(said.await.map_err(|_| Refused::Failed)??)

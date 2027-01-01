@@ -6,12 +6,11 @@ use serde::Serialize;
 use tisty_plugin::calls::Refused;
 
 use crate::plugins::kept::from_window::only;
+use crate::plugins::kept::who::Who;
 use crate::to_window::ToWindow;
 use crate::{Answer, Refusal};
 
-#[path = "plugin_sends_keys.rs"]
 mod keys;
-#[path = "plugin_sends_seen.rs"]
 mod seen;
 
 use seen::{KEYS_NAMED, Kind, Piece, Seen};
@@ -219,14 +218,6 @@ impl<T> Yes<T> {
 pub enum Answered<T> {
     Let(Yes<T>),
     Declined,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Who {
-    pub id: String,
-    pub name: String,
-    /// Where it came from, in the words the window already takes it in.
-    pub provenance: &'static str,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -624,5 +615,5 @@ pub fn plugin_send_picture(
 }
 
 #[cfg(test)]
-#[path = "plugin_sends_test.rs"]
+#[path = "sends_test.rs"]
 mod tests;
