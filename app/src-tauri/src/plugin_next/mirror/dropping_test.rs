@@ -2,6 +2,7 @@ use tisty_core::api::syncing::mirror::Pause;
 
 use super::super::here::tests::{EVERY, Room, holding, of_docs};
 use super::*;
+use crate::plugins::kept::found::doc_named;
 
 #[test]
 fn a_mirror_that_goes_takes_nothing_away_and_its_name_brings_back_no_pause_of_the_person() {
@@ -29,6 +30,14 @@ fn a_mirror_that_goes_takes_nothing_away_and_its_name_brings_back_no_pause_of_th
     })
     .unwrap();
 
+    let out = Pause {
+        mirror: name.clone(),
+        doc: Some(doc_named(&looked.state, &doc).unwrap().id.to_string()),
+        place: None,
+    };
+    super::super::pausing::release(&room.session, &record, std::slice::from_ref(&out)).unwrap();
+    assert!(looked.book().unwrap().stands_still(&out));
+
     let missing = |key: &str| drop(&room.session, &record, key).unwrap_err().why;
     assert_eq!(missing("other"), Refused::Missing);
     drop(&room.session, &record, "notes").unwrap();
@@ -41,4 +50,8 @@ fn a_mirror_that_goes_takes_nothing_away_and_its_name_brings_back_no_pause_of_th
     assert!(state.docs.values().any(|one| one.file == doc));
     let book = looked.book().unwrap();
     assert!(book.stands_still(&one("a")) && !book.stands_still(&one("b")));
+    assert!(!book.stands_still(&out));
+    let union = of_docs(&room, &[&doc], "{title}.md", (true, true));
+    room.keeps(&record, union);
+    assert!(room.now().0.released().out.is_empty());
 }

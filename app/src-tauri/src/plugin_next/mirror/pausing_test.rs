@@ -243,3 +243,26 @@ fn the_person_takes_back_their_own_pause_though_the_plugin_holds_more() {
     );
     assert!(!stands_still(&room, &record), "nothing of theirs is left");
 }
+
+#[test]
+fn only_the_person_lets_back_in_what_they_took_out_of_a_mirror() {
+    let (room, record, doc) = set();
+    let (state, _) = room.now();
+    let what = Pause {
+        mirror: state.mirrors().next().unwrap().name(),
+        doc: Some(doc_named(&state, &doc).unwrap().id.to_string()),
+        place: None,
+    };
+    release(&room.session, &record, std::slice::from_ref(&what)).unwrap();
+    let said = || json!({ "mirror": "notes", "of": { "doc": doc }, "paused": false });
+    let told = says(&room, &record, Who::Plugin, said());
+    assert_eq!(told, Ok(Outcome::Waiting));
+    let all = json!({ "mirror": "notes", "paused": false });
+    assert_eq!(says(&room, &record, Who::Person, all), Ok(Outcome::Done));
+    let out = || room.now().0.released().out.contains(&what);
+    assert!(out(), "the mirror going on does not bring it back");
+
+    assert_eq!(says(&room, &record, Who::Person, said()), Ok(Outcome::Done));
+    let book = Looked::of(&room.session).book().unwrap();
+    assert!(!out() && !book.stands_still(&what));
+}

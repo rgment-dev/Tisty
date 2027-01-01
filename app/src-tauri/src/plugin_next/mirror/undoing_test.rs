@@ -308,12 +308,11 @@ fn what_it_may_not_see_is_answered_as_what_is_not_there() {
 }
 
 #[test]
-fn a_part_alone_is_only_for_taking_files_away_and_never_undoes_it_all() {
+fn a_place_alone_is_only_for_taking_files_away_and_never_undoes_it_all() {
     let record = holding(EVERY);
     let desk = Desk::new(&record, &["Trip"]);
     let invalid = format!("{:?}", Fault::invalid("remove"));
     for part in [
-        json!({ "mirror": "notes", "of": { "doc": desk.docs[0] } }),
         json!({ "mirror": "notes", "place": "notes" }),
         json!({ "mirror": "notes", "place": "notes", "remove": false }),
     ] {
@@ -592,4 +591,34 @@ fn what_a_plugin_keeps_is_called_by_its_name_when_its_file_goes() {
     let shown = shown.unwrap();
     let entry = shown.some.iter().find(|one| one.at.ends_with("entry.txt"));
     assert_eq!(entry.unwrap().title.as_deref(), Some("entry"));
+}
+
+#[test]
+fn one_thing_leaves_a_mirror_with_its_file_as_it_is_and_the_rest_goes_on() {
+    // It takes no file away, so it needs no leave for that.
+    let record = holding(&["mirror.in", "docs.read"]);
+    let mut desk = Desk::new(&holding(EVERY), &["Trip", "Plan"]);
+    let (trip, other) = (desk.docs[0].clone(), desk.room.doc("Other"));
+    let of = |doc: &str| json!({ "mirror": "notes", "of": { "doc": doc } });
+    let missing = format!("{:?}", Fault::from(Refused::Missing));
+    assert_eq!(why(desk.asks(&record, of(&other))), missing);
+
+    let shown = desk.asks(&record, of(&trip)).unwrap();
+    assert!(!shown.whole && !shown.removes && shown.some.is_empty());
+    assert_eq!((shown.of.len(), shown.places.len()), (1, 1));
+    assert!(!desk.is_paused(&trip), "nothing moves before the yes");
+    desk.agrees(&record).unwrap();
+    assert!(desk.is_set() && desk.is_paused(&trip) && !desk.is_paused(&desk.docs[1]));
+    assert_eq!(desk.there(), [true, true]);
+    let (state, _) = desk.room.now();
+    assert_eq!(state.released().out.len(), 1);
+
+    std::fs::write(desk.at.join("Trip.md"), "mine\n").unwrap();
+    desk.room.types(&trip, "# Trip\n\nMore.\n");
+    desk.room.types(&desk.docs[1], "# Plan\n\nMore.\n");
+    desk.room.book = Looked::of(&desk.room.session).book().unwrap();
+    desk.room.rounds(&holding(EVERY));
+    let said = |name: &str| std::fs::read_to_string(desk.at.join(name)).unwrap();
+    assert_eq!(said("Trip.md"), "mine\n");
+    assert_eq!(said("Plan.md"), "# Plan\n\nMore.\n");
 }

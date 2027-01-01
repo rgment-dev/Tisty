@@ -588,15 +588,17 @@ export interface TistyMethods
    */
   "mirror.pause": { args: MirrorPauseArgs; value: Settled };
   /**
-   * Undoes a mirror, or takes away the files of some things or of one place, only if the person
-   * agrees. What it kept in Tisty stays, and so does a file somebody changed since Tisty wrote it.
-   * With of or place, the mirror goes on for all the rest, and mirror.pause brings back what was
-   * let go. Several things are one question and go all or none: one that is missing, or that has a
-   * file that cannot go, refuses them all before the person is asked. A plugin that may not read
-   * those files is not told so: the person sees it, and it answers declined. Of anything else, the
-   * question says which files stay and why, and the answer does not. Permission `mirror.in` (risky)
-   * or `mirror.out` (critical) or `mirror.obeyed` (critical) or `mirror.runnable` (critical). Since
-   * 1.1.
+   * Undoes a mirror, takes some things out of it, or takes away the files of those or of one place,
+   * only if the person agrees. What it kept in Tisty stays, and so does a file somebody changed
+   * since Tisty wrote it. With of or place, the mirror goes on for all the rest. With remove,
+   * mirror.pause brings back what was let go. Without it, only the person does, in Settings: until
+   * then mirror.list shows it as paused by them, and a file that differs from its document by then
+   * clashes and is not written over. Several things are one question and go all or none: one that
+   * is missing, or that has a file that cannot go, refuses them all before the person is asked. A
+   * plugin that may not read those files is not told so: the person sees it, and it answers
+   * declined. Of anything else, the question says which files stay and why, and the answer does
+   * not. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or
+   * `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.drop": { args: MirrorDropArgs; value: Settled };
   /**

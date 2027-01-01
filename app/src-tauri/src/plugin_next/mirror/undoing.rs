@@ -86,6 +86,17 @@ impl What {
     fn is_whole(&self) -> bool {
         self.docs.is_empty() && self.place.is_none()
     }
+
+    /// The things that leave the mirror with their files as they are.
+    fn released(&self, mirror: &str) -> Vec<Pause> {
+        let docs = self.docs.iter().filter(|_| !self.remove);
+        docs.map(|doc| Pause {
+            mirror: mirror.to_owned(),
+            doc: Some(doc.to_string()),
+            place: self.place.clone(),
+        })
+        .collect()
+    }
 }
 
 /// All that would come of it, with nothing done.
@@ -264,7 +275,7 @@ fn found(looked: &Looked, record: &Installed, asked: &MirrorDrop) -> Result<What
         docs,
         place,
     };
-    if !remove && !what.is_whole() {
+    if !remove && what.docs.is_empty() && !what.is_whole() {
         return Err(Fault::invalid("remove"));
     }
     if remove && !holds(record, OUT) {
@@ -352,6 +363,16 @@ fn planned(
                     && one.place.as_deref().is_none_or(|one| one == place)
             })
     };
+    let there = |doc: &DocId| {
+        let id = doc.to_string();
+        places.iter().any(|place| {
+            let from = signed(&name, place);
+            still(*doc, place) || book.rows().any(|row| row.doc == id && row.from == from)
+        })
+    };
+    if !what.remove && !what.docs.iter().all(there) {
+        return Err(Refused::Missing);
+    }
     let goes_to = |place: &str| {
         let union = set.union.as_ref();
         union.is_some_and(|union| union.to.iter().any(|to| to.place == place))
@@ -525,6 +546,11 @@ fn undone(
     // The files go first, with the mirror paused: cut in between, nothing writes them again.
     if what.is_whole() {
         super::dropping::drop(session, record, &what.key).map_err(|_| Refusal::of("unwritable"))?;
+    }
+    let released = what.released(&mirror_of(&whose(record), &what.key));
+    if !released.is_empty() {
+        super::pausing::release(session, record, &released)
+            .map_err(|_| Refusal::of("unwritable"))?;
     }
     Ok(super::settled(Outcome::Done))
 }
