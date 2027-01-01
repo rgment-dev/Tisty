@@ -11,6 +11,8 @@
         "With `part`, only that piece of the file changes: what was there and is not the mirror's is never written over, and when the piece goes the rest stays.",
         "A document left without text empties no file, and a file left without text empties no document. When a field or the title changes the path, the new file is written and the old one is removed, with a copy kept.",
         "In a mirror with `shaped`, a file that another program runs is not written from Tisty: it stays `cannot`, and what changes in the file still comes in.",
+        "A document with passwords or keys that Tisty recognizes is not written to its file until the person answers whether it goes as it is or is left out.",
+        "Inwards they arrive covered, and from then on that file only comes in: nothing is written over it while it has them. With `secrets.pass`, the person is asked first whether they arrive covered, are left out or arrive as they are. A file that cannot arrive covered waits for the person.",
         "It requires a click or a key press right before the call, except with `try`."
       ],
       "params": {
@@ -119,6 +121,7 @@
         "Only for a mirror with `shaped`, for a format Tisty does not know. Keep nothing between two pieces: Tisty cuts, joins and saves.",
         "Into Markdown, items with the same `key` are put together. Into a file, answer exactly one item, with `key: null` and empty `fields`.",
         "A piece with nothing to bring answers an empty `items`. If no piece of a file brings anything, or the answer is missing or not valid, the file waits and the others go on.",
+        "Into Markdown, passwords and keys that Tisty recognizes reach the plugin covered, unless the person lets them arrive as they are, which takes `secrets.pass`. If the file is left out, it waits as `cannot`.",
         "With `secrets.pass`, the person may be asked whether a document with passwords or keys reaches the plugin as it is, to make its file with it, or is left out. Without it, that document waits as `cannot`."
       ],
       "params": {
