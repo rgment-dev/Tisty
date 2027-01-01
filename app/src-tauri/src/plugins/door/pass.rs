@@ -1,7 +1,6 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-#[cfg(tisty_flag = "plugin_api_next")]
 use std::path::Path;
 use tauri::AppHandle;
 use tisty_core::State;
@@ -32,8 +31,7 @@ use url::Url;
 
 use super::lacks;
 use super::reach::{Place, put_away};
-#[cfg(tisty_flag = "plugin_api_next")]
-use super::sight::sight;
+use super::sight::{sight, sight_of};
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::Session;
 use crate::plugin_bridge::cards::folder_reached;
@@ -47,6 +45,7 @@ use crate::plugins::kept::approved::{Approved, Package};
 use crate::plugins::kept::carried::name_of;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::found::list_of;
+use crate::plugins::kept::sight::Sight;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::stored::Store;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -151,6 +150,18 @@ impl Pass {
         folder_reached(state, &self.record, id)
     }
 
+    /// Every task and document it sees, and whether it may be told of a tag or a file beside one.
+    pub(crate) fn sight(&self, state: &State, docs: &Path) -> Sight {
+        self.looks();
+        sight(state, &self.record).in_the_brain(docs, state)
+    }
+
+    /// The same for one it asks for by its id, or nothing when that one is not in sight.
+    pub(crate) fn sight_of(&self, state: &State, docs: &Path, id: &str) -> Option<Sight> {
+        self.looks();
+        sight_of(state, docs, &self.record, id)
+    }
+
     fn looks(&self) {
         self.asks(Question::Sight(seeing(&self.record).cloned().collect()));
     }
@@ -160,8 +171,7 @@ impl Pass {
 impl Pass {
     /// Whether it sees a task or a document, or may be told of a tag or a file beside one.
     pub(crate) fn sees(&self, state: &State, docs: &Path) -> impl Fn(&str) -> bool + use<> {
-        self.looks();
-        let sight = sight(state, &self.record).in_the_brain(docs, state);
+        let sight = self.sight(state, docs);
         move |id| sight.shows(id)
     }
 

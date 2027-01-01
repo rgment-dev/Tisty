@@ -1075,6 +1075,7 @@ fn a_plugin_lists_the_diagrams_folder_only_with_a_document_in_it_and_bare() {
 mod next {
     use super::*;
     use crate::plugin_bridge::plan_until;
+    use crate::plugins::door::pass::testing::passing;
     use jiff::civil::date;
     use tisty_core::event::Refer;
     use tisty_core::model::DateSpec;
@@ -1119,7 +1120,10 @@ mod next {
         let tmp = room();
         let record = reader("narrowed-wrong");
         let method = Method::TasksList;
-        plan_until(state, tmp.path(), &record, method, &args, &|| false).err()
+        plan_until(state, tmp.path(), &passing(&record), method, &args, &|| {
+            false
+        })
+        .err()
     }
 
     #[test]

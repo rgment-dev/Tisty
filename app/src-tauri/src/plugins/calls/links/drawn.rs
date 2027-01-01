@@ -15,10 +15,10 @@ use tisty_plugin::calls::links::cards::{
 
 use tisty_plugin::calls::links::{LinksGetCard, LinksGetNetwork};
 use tisty_plugin::calls::{Fault, Refused, Text, json, read};
-use tisty_plugin::record::Installed;
 
-use super::cards::priority;
-use crate::plugins::door::sight::{Sight, sight, sight_of};
+use crate::plugin_bridge::cards::priority;
+use crate::plugins::Pass;
+use crate::plugins::kept::sight::Sight;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::links::{Relation, RelationName, RelationWay};
 
@@ -94,17 +94,17 @@ pub struct Drawn {
 }
 
 impl Drawn {
-    pub fn of(state: &State, record: &Installed, sight: Sight, near: Option<String>) -> Self {
+    pub fn of(state: &State, pass: &Pass, sight: Sight, near: Option<String>) -> Self {
         // As the person's own view does, it starts beside what was touched last, among what the plugin sees.
         let touched = brainsty::touched_last(state, &sight.unseen());
         #[cfg(not(tisty_flag = "plugin_api_next"))]
-        let _ = record;
+        let _ = pass;
         Self {
             sight,
             near: near.into_iter().chain(touched).collect(),
             dates: brainsty::dates(state),
             #[cfg(tisty_flag = "plugin_api_next")]
-            groups: super::network::groups(state, record),
+            groups: super::network::groups(state, pass.speaks_next()),
         }
     }
 }
@@ -113,17 +113,12 @@ impl Drawn {
 pub fn network_asked(
     state: &State,
     docs: &Path,
-    record: &Installed,
+    pass: &Pass,
     args: &Value,
 ) -> Result<Drawn, Fault> {
     let LinksGetNetwork { near, .. } = read(args)?;
-    let sight = sight(state, record).in_the_brain(docs, state);
-    Ok(Drawn::of(
-        state,
-        record,
-        sight,
-        near.0.map(Text::into_string),
-    ))
+    let sight = pass.sight(state, docs);
+    Ok(Drawn::of(state, pass, sight, near.0.map(Text::into_string)))
 }
 
 // The index is read in one query that cannot be broken off; a stop only cuts the walk over what it found.
@@ -153,12 +148,12 @@ pub fn drawn(
 pub fn card_asked(
     state: &State,
     docs: &Path,
-    record: &Installed,
+    pass: &Pass,
     args: &Value,
 ) -> Result<(Sight, String), Fault> {
     let LinksGetCard { id } = read(args)?;
     let id = id.into_string();
-    let sight = sight_of(state, docs, record, &id).ok_or(Refused::Missing)?;
+    let sight = pass.sight_of(state, docs, &id).ok_or(Refused::Missing)?;
     Ok((sight, id))
 }
 
@@ -364,5 +359,5 @@ fn of_a_task(card: LinkCard, facts: TaskFacts) -> LinkCard {
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_links_test.rs"]
+#[path = "drawn_test.rs"]
 mod tests;

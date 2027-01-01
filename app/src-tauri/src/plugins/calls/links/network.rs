@@ -13,14 +13,14 @@ use tisty_plugin::calls::links::cards::LinkGroup;
 use tisty_plugin::calls::links::{LinksGetNetwork, Network, NodeFilter, NodeKind};
 use tisty_plugin::calls::things::Filter;
 use tisty_plugin::calls::{Fault, Id, Text};
-use tisty_plugin::record::Installed;
 
-use super::links::Drawn;
-use super::{Refused, cards};
+use super::drawn::Drawn;
+use crate::plugin_bridge::Refused;
 use crate::plugin_next::selected::selection;
 use crate::plugin_next::selected_tasks::Wanted;
-use crate::plugins::door::sight::{Sight, sight};
+use crate::plugins::Pass;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::sight::Sight;
 use crate::{Session, held};
 
 pub fn answers(method: Method, args: &Value) -> bool {
@@ -29,7 +29,7 @@ pub fn answers(method: Method, args: &Value) -> bool {
 
 pub fn asked(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     args: &Value,
     stopped: &dyn Fn() -> bool,
 ) -> Result<(Drawn, Paths), Fault> {
@@ -39,18 +39,18 @@ pub fn asked(
         let computer = now.store.device().clone();
         (Arc::clone(&now.state), now.paths.clone(), computer)
     };
-    let mut seen = sight(&state, record).in_the_brain(&paths.docs(), &state);
+    let mut seen = pass.sight(&state, &paths.docs());
     if let Some(every) = every.0 {
         let desk = Desk {
             state: &state,
             paths: &paths,
             computer: &computer,
-            record,
+            pass,
             stopped,
         };
         desk.narrow(&mut seen, *every)?;
     }
-    let drawn = Drawn::of(&state, record, seen, near.0.map(Text::into_string));
+    let drawn = Drawn::of(&state, pass, seen, near.0.map(Text::into_string));
     Ok((drawn, paths))
 }
 
@@ -58,7 +58,7 @@ struct Desk<'a> {
     state: &'a State,
     paths: &'a Paths,
     computer: &'a DeviceId,
-    record: &'a Installed,
+    pass: &'a Pass,
     stopped: &'a dyn Fn() -> bool,
 }
 
@@ -76,9 +76,8 @@ impl Desk<'_> {
             Some(asked) => Some(self.picked(sight, *asked)?),
             None => None,
         };
-        let meets = |task: &Task| {
-            sight.holds_node(&task.id.to_string()) && tasks.holds(state, self.record, task)
-        };
+        let sees = |task: &Task| sight.holds_node(&task.id.to_string());
+        let meets = |task: &Task| sees(task) && tasks.holds(state, &sees, task);
         let of_kind = |kept: &Kept| match kept.page_of {
             Some(_) => NodeKind::Page,
             None => NodeKind::Doc,
@@ -106,7 +105,7 @@ impl Desk<'_> {
     /// Those that meet the filter among what the plugin sees. One that names what it cannot find lets nothing in.
     fn picked(&self, sight: &Sight, asked: Filter) -> Result<BTreeSet<DocId>, Fault> {
         // A folder the plugin is not told of is as one that is not there, whatever it holds that it does see.
-        let hidden = |one: &Id| !cards::folder_reached(self.state, self.record, one.0);
+        let hidden = |one: &Id| !self.pass.sees_folder(self.state, one.0);
         if asked.folder.0.as_ref().is_some_and(hidden) {
             return Ok(BTreeSet::new());
         }
@@ -127,7 +126,7 @@ impl Desk<'_> {
             root: &self.paths.docs(),
             cache: cache.as_ref(),
             computer: self.computer,
-            plugin: &self.record.id,
+            plugin: self.pass.id(),
             reaches: &reaches,
         });
         Ok(selected.picked.iter().map(|one| one.kept.id).collect())
@@ -135,8 +134,8 @@ impl Desk<'_> {
 }
 
 /// Every folder and list by its id. One made for 1.0 is told none here, as always: the window names them.
-pub fn groups(state: &State, record: &Installed) -> HashMap<String, LinkGroup> {
-    if !record.speaks_next() {
+pub fn groups(state: &State, speaks_next: bool) -> HashMap<String, LinkGroup> {
+    if !speaks_next {
         return HashMap::new();
     }
     let kept = agents::trees(state);
@@ -171,5 +170,5 @@ pub fn grouped(network: Network, mut groups: HashMap<String, LinkGroup>) -> Netw
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_network_test.rs"]
+#[path = "network_test.rs"]
 mod tests;

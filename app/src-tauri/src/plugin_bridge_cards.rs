@@ -221,7 +221,7 @@ pub fn tasks_listed(
         .filter(|task| task_reached(record, task) && standing.holds(task, &zone))
         .filter(|task| list.is_none_or(|asked| task.list == Some(asked)));
     #[cfg(tisty_flag = "plugin_api_next")]
-    let found = found.filter(|task| every.holds(state, record, task));
+    let found = found.filter(|task| every.holds(state, &|up| task_reached(record, up), task));
     Ok(listed(
         found,
         |task| task.id.to_string(),

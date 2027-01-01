@@ -6,7 +6,7 @@ use tisty_core::event::{DeviceId, DocAdd, FolderAdd, Held, ListAdd, Refer, Said,
 use tisty_core::model::{FolderId, ListId, Tag, TaskId};
 use tisty_core::{Op, Store};
 use tisty_plugin::manifest::Reach;
-use tisty_plugin::record::Grant;
+use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 

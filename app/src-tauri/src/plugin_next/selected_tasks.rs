@@ -4,11 +4,9 @@ use tisty_core::model::{DateSpec, ListId, Priority, Tag, TaskId};
 use tisty_core::{State, Status, Task};
 use tisty_plugin::calls::tasks::{DaySpan, Owner, TaskFilter, TaskStatus};
 use tisty_plugin::calls::{Fault, Id};
-use tisty_plugin::record::Installed;
 
 use crate::plugin_bridge::cards::here;
 use crate::plugins::asking::tasks::priority_of;
-use crate::plugins::door::reach::task_reached;
 
 /// What a filter asks of each task. What is left out asks for nothing.
 #[derive(Debug, Default)]
@@ -55,16 +53,11 @@ impl Wanted {
         })
     }
 
-    /// Of a task the plugin already reaches.
-    pub fn holds(&self, state: &State, record: &Installed, task: &Task) -> bool {
+    /// Of a task the plugin already reaches, by what it reaches of the others.
+    pub fn holds(&self, state: &State, reaches: &dyn Fn(&Task) -> bool, task: &Task) -> bool {
         // Its card tells no parent out of reach, and nor does this.
-        let part = |up: TaskId| {
-            task.part_of == Some(up)
-                && state
-                    .tasks
-                    .get(&up)
-                    .is_some_and(|up| task_reached(record, up))
-        };
+        let part =
+            |up: TaskId| task.part_of == Some(up) && state.tasks.get(&up).is_some_and(reaches);
         self.status.is_none_or(|asked| task.status == asked)
             && (self.lists.is_empty() || task.list.is_some_and(|one| self.lists.contains(&one)))
             && self.tags.iter().all(|one| task.tags.contains(one))

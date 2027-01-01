@@ -100,7 +100,7 @@ pub fn asked(
             #[cfg(not(tisty_flag = "plugin_api_next"))]
             let meets = |_: &Task| true;
             #[cfg(tisty_flag = "plugin_api_next")]
-            let meets = |task: &Task| wanted.holds(state, record, task);
+            let meets = |task: &Task| wanted.holds(state, &|up| task_reached(record, up), task);
             let readable = readable_tasks(state, record, &meets, stopped);
             let whole = readable.tasks.keys().filter_map(|id| state.tasks.get(id));
             let cards = whole

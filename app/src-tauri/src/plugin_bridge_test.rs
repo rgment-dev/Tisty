@@ -16,9 +16,11 @@ use tisty_plugin::record::Grant;
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
+use crate::plugins::door::pass::testing::passing;
 use crate::plugins::door::reach::{doc_judged, kept_from_plugins, page_reached, put_away};
-use crate::plugins::door::sight::{Sight, sight, sight_telling};
+use crate::plugins::door::sight::{sight, sight_telling};
 use crate::plugins::kept::found::{MOST_ITEMS, folders_up};
+use crate::plugins::kept::sight::Sight;
 
 fn apply(state: &mut State, op: Op) {
     state.apply(&Event::new(
@@ -3426,7 +3428,15 @@ fn no_read_of_the_tasks_area_takes_an_argument_it_does_not_know() {
         );
         args["colour"] = json!("red");
         assert_eq!(
-            plan_until(&state, Path::new(""), &record, method, &args, &|| false).err(),
+            plan_until(
+                &state,
+                Path::new(""),
+                &passing(&record),
+                method,
+                &args,
+                &|| false
+            )
+            .err(),
             Some(Fault::invalid("colour")),
             "{method:?}"
         );
@@ -3506,7 +3516,7 @@ fn a_range_without_the_closed_status_names_from_or_to() {
             plan_until(
                 &state,
                 Path::new(""),
-                &everything(),
+                &passing(&everything()),
                 Method::TasksList,
                 &args,
                 &|| false
