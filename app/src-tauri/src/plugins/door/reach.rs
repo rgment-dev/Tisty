@@ -73,15 +73,12 @@ pub(crate) fn task_reached(record: &Installed, task: &Task) -> bool {
 
 /// Named by its id: a copy shown inside its twin is in no list, and still answers to its own.
 pub(crate) fn task_within(record: &Installed, task: &Task) -> bool {
-    let list = list_of(task);
-    !task.put_away()
-        && reaches(
-            record,
-            "tasks.read",
-            Target::Task {
-                list: list.as_deref(),
-            },
-        )
+    !task.put_away() && in_reach(record, list_of(task).as_deref())
+}
+
+/// Whether it reads the tasks of that list, or those in none.
+pub(crate) fn in_reach(record: &Installed, list: Option<&str>) -> bool {
+    reaches(record, "tasks.read", Target::Task { list })
 }
 
 #[derive(Debug, PartialEq, Eq)]

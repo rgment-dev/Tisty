@@ -39,7 +39,7 @@ pub fn answer(called: &Called<'_>) -> Result<Value, Fault> {
                 },
                 hung: &|of| {
                     let state = &held(&session).state;
-                    Ok(hanging(state, hanging::hung(state, pass.whole(), of)?))
+                    Ok(hanging(state, hanging::hung(state, pass, of)?))
                 },
                 filed: &|of| {
                     let (said, at) = files::script(called, of)?;
@@ -52,7 +52,7 @@ pub fn answer(called: &Called<'_>) -> Result<Value, Fault> {
         "processes.list" => {
             let one = read::<ProcessesList>(called.args)?.script.0;
             let one = one.as_ref().map(|name| name.as_str());
-            let told = |of: &event::Thing| hanging::told(&held(&session).state, pass.whole(), of);
+            let told = |of: &event::Thing| hanging::told(&held(&session).state, pass, of);
             Ok(json(&Listed::whole(cards(&home, pass.id(), one, &told)?))?)
         }
         "processes.drop" => {

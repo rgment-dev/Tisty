@@ -106,6 +106,7 @@ fn passed(name: &str) -> Option<AnswersWithAPass> {
         "files" | "places" => files::answer,
         "network" => network::answer,
         "processes" => scripts::answer,
+        "store" => store::answer,
         "texts" => texts::answer,
         _ => return None,
     })
@@ -125,7 +126,6 @@ fn answers(name: &str) -> Option<Answers> {
             "live" => live::answer,
             "mirror" => mirror::answer,
             "reviews" => reviews::answer,
-            "store" => store::answer,
             #[cfg(tisty_flag = "plugin_talks")]
             "talks" => talks::answer,
             _ => return None,

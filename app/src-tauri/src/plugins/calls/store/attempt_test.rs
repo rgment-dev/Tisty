@@ -14,6 +14,7 @@ use ulid::Ulid;
 
 use super::*;
 use crate::plugin_bridge::call_until;
+use crate::plugins::door::pass::testing::passing;
 use crate::plugins::kept::synced::whose;
 
 const OWN_ONLY: &[&str] = &["store.own", "tasks.read", "docs.read"];
@@ -165,7 +166,7 @@ impl Room {
     }
 
     fn all(&self, record: &Installed, args: Value) -> Value {
-        super::all(&self.session, record, &args).unwrap()
+        super::all(&self.session, &passing(record), &args).unwrap()
     }
 
     fn private(&self) -> std::path::PathBuf {
