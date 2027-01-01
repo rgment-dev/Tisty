@@ -64,7 +64,7 @@ impl Described for ReviewsPropose {
 impl Described for ReviewsList {
     const TEXT: Text = Text {
         summary: "Lists what waits for the person to decide.",
-        description: "The newest first. With reviews.read, of all that the plugin may read; with reviews.propose alone, only what it proposed itself. What is out of its reach is neither told nor counted.",
+        description: "The newest first. With reviews.read, of all that the plugin may read; with reviews.propose alone, only what it proposed itself. What is out of its reach is neither told nor counted. The clashes in the plugin's own mirrors come too. Where it lacks docs.read those of a document are not listed, nor is any where it lacks both mirror.in and files.read for the file: mirror.list then says that how it stands is unknown, and what the plugin lacks.",
         result: "reviews",
         refusals: &[
             DENIED,
@@ -99,6 +99,8 @@ impl Described for ReviewsList {
                 why: Some("The map was missing.".to_owned()),
                 notes: vec!["The document changed after this was proposed.".to_owned()],
                 mine: false,
+                mirror: None,
+                place: None,
                 fields: None,
                 words_fields: None,
             }]),

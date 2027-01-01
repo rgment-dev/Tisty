@@ -10,6 +10,7 @@ use tisty_core::api::syncing::mirror::{
     unsigned, would,
 };
 use tisty_core::model::DocId;
+use tisty_plugin::calls::mirror::MirrorCard;
 use tisty_plugin::calls::reviews::ReviewsOpen;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
@@ -43,6 +44,13 @@ pub fn waits(seen: &Foreseen) -> bool {
 /// What names it, the same while it waits. The id of a document inside Tisty is told to no plugin, so none makes it up.
 pub fn name(from: &str, seen: &Foreseen) -> String {
     named_by(from, &seen.doc, &seen.at, seen.part.as_ref())
+}
+
+/// Names what both sides say now, and tells neither.
+pub fn print_of(seen: &Foreseen) -> String {
+    let side = |print: &Option<String>| print.clone().unwrap_or_default();
+    let said = [side(&seen.here), side(&seen.there)].join("\n");
+    tisty_plugin::package::sha256(said.as_bytes())[..32].to_owned()
 }
 
 pub fn named_by(from: &str, doc: &str, at: &Path, part: Option<&Piece>) -> String {
@@ -424,24 +432,22 @@ pub(super) fn on_table<T>(
     told.ok_or_else(failed)?
 }
 
-/// Whether the plugin may have it opened: only what its own list of mirrors told it of.
+/// Whether the plugin may have it opened: only what it was told of, in its list of mirrors or in that of what waits.
 pub fn may_open(
     session: &Mutex<Session>,
     record: &Installed,
     asked: &ReviewsOpen,
 ) -> Result<String, Fault> {
-    // It is told no print of it, so it cannot have seen one.
-    if asked.print.0.is_some() {
-        return Err(Fault::invalid("print"));
-    }
     let review = asked.review.as_str();
-    let cards = list::all(session, record)?;
-    let told = cards
-        .iter()
-        .any(|one| one.review.as_deref() == Some(review));
-    match told {
-        true => Ok(review.to_owned()),
-        false => Err(Refused::Missing.into()),
+    let (cards, torn) = list::known(&Looked::of(session), record)?;
+    let torn = torn.into_iter().find(|one| one.review == review);
+    let waits = |one: &MirrorCard| one.review.as_deref() == Some(review);
+    // Only of a clash is it told a print: with one, what waits there now is another thing.
+    let now = torn.map(|one| one.print);
+    match &asked.print.0 {
+        _ if now.is_none() && !cards.iter().any(waits) => Err(Refused::Missing.into()),
+        Some(saw) if now.as_ref() != Some(saw) => Err(Refused::Changed.into()),
+        _ => Ok(review.to_owned()),
     }
 }
 

@@ -654,8 +654,12 @@ export interface TistyMethods
   /**
    * Lists what waits for the person to decide. The newest first. With reviews.read, of all that the
    * plugin may read; with reviews.propose alone, only what it proposed itself. What is out of its
-   * reach is neither told nor counted. Permission `reviews.propose` (minimal) or `reviews.read`
-   * (medium). Part of it needs `docs.read` (minimal) too. Since 1.1.
+   * reach is neither told nor counted. The clashes in the plugin's own mirrors come too. Where it
+   * lacks docs.read those of a document are not listed, nor is any where it lacks both mirror.in
+   * and files.read for the file: mirror.list then says that how it stands is unknown, and what the
+   * plugin lacks. Permission `reviews.propose` (minimal) or `reviews.read` (medium). Part of it
+   * needs `docs.read` (minimal) and `mirror.in` (risky) and `mirror.out` (critical) and
+   * `files.read` (risky) too. Since 1.1.
    */
   "reviews.list": { args: ReviewsListArgs; value: ListOfReviewCard };
   /**

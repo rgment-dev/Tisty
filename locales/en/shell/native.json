@@ -45,6 +45,7 @@
   "pluginUnsavedQuitYes": "Quit without saving",
   "pluginUnsavedStay": "Stay",
   "reviewChange": "A change to “{{name}}”",
+  "reviewClash": "“{{name}}” and its file say different things",
   "reviewNew": "A new document: “{{name}}”",
   "reviewObeyed": "Another program obeys what it says.",
   "reviewRuns": "It is a script that can run on this computer.",

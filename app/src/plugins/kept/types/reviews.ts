@@ -69,7 +69,7 @@ export interface ListOfReviewCard {
 
 /** One thing that waits for the person to decide. */
 export interface ReviewCard {
-  /** When it came, in UTC. */
+  /** When it came, in UTC. For a clash, when the last of the two sides changed. */
   readonly at: string;
   /** Who it comes from. */
   readonly by: MadeBy;
@@ -89,12 +89,19 @@ export interface ReviewCard {
   /** Whether the plugin itself proposed it, so it may take it back. */
   readonly mine: boolean;
   /**
+   * For a clash, the plugin's own mirror it waits in, by the name the plugin gave it. Null for the
+   * others.
+   */
+  readonly mirror: string | null;
+  /**
    * What the person should know before they decide, as that the document changed since. One line
    * each, in their language.
    */
   readonly notes: readonly string[];
   /** What it is about, or null when it is not there yet. */
   readonly of: Thing | null;
+  /** For a clash, the place its file is in, by the name the plugin gave it. Null for the others. */
+  readonly place: string | null;
   /** Names the words that wait, for reviews.open to show those very ones. */
   readonly print: string;
   /** Its name for the other calls. */
@@ -114,7 +121,12 @@ export type ReviewKind =
   /** Somebody proposes a change. */
   | "change"
   /** Somebody proposes something new. */
-  | "new";
+  | "new"
+  /**
+   * What is in Tisty and its file in a mirror of the plugin say something else, and the person
+   * chooses.
+   */
+  | "clash";
 
 /** What the window marks for the person to begin with. They decide. */
 export type ReviewLeaning =
