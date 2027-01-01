@@ -56,12 +56,14 @@ pub(in crate::mcp) fn unpathed(line: &str) -> String {
     }
     let mut out = String::with_capacity(line.len());
     let mut rest = line;
+    let mut before = None;
     while let Some((start, end)) = code_span(rest) {
-        out.push_str(&unpathed_prose(&rest[..start]));
+        out.push_str(&unpathed_prose(&rest[..start], before));
         out.push_str(&rest[start..end]);
         rest = &rest[end..];
+        before = Some('`');
     }
-    out.push_str(&unpathed_prose(rest));
+    out.push_str(&unpathed_prose(rest, before));
     out
 }
 
@@ -81,14 +83,16 @@ fn opens_a_path(rest: &str) -> bool {
     drive || rest.starts_with('/') || rest.starts_with(r"\\")
 }
 
-fn unpathed_prose(line: &str) -> String {
+fn unpathed_prose(line: &str, mut before: Option<char>) -> String {
     let mut out = String::with_capacity(line.len());
     let mut rest = line;
-    while let Some(at) = absolute(rest) {
+    while let Some(at) = absolute_after(before, rest) {
         out.push_str(&rest[..at]);
         out.push_str(PATH_MARK);
         let path = &rest[at..];
-        rest = &path[path_end(path, rest[..at].chars().next_back())..];
+        let end = path_end(path, rest[..at].chars().next_back());
+        before = path[..end].chars().next_back();
+        rest = &path[end..];
     }
     out.push_str(rest);
     out
@@ -204,6 +208,11 @@ fn spaces(text: &str) -> usize {
 }
 
 pub(in crate::mcp) fn absolute(line: &str) -> Option<usize> {
+    absolute_after(None, line)
+}
+
+/// Where a path opens in `line`, which starts right after `before`, or is a whole line without it.
+fn absolute_after(before: Option<char>, line: &str) -> Option<usize> {
     let bytes = line.as_bytes();
     (0..bytes.len()).find(|&at| {
         // A drive is one letter: without this, the "s" of "https://" reads as one and the rest
@@ -219,14 +228,15 @@ pub(in crate::mcp) fn absolute(line: &str) -> Option<usize> {
             && line[..at]
                 .chars()
                 .next_back()
-                .is_some_and(|before| matches!(before, ' ' | '"' | '\'' | '(' | '«'))
+                .or(before)
+                .is_none_or(|one| one.is_whitespace() || matches!(one, '"' | '\'' | '(' | '«'))
             && bytes
                 .get(at + 1)
                 .is_some_and(|next| !next.is_ascii_whitespace())
             && line[at + 1..]
                 .split(char::is_whitespace)
                 .next()
-                .is_some_and(|word| word.contains('/'));
+                .is_some_and(|word| word.contains('/') && word.contains(|c| c != '/'));
         drive || rooted
     })
 }

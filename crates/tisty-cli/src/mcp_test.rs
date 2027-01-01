@@ -362,7 +362,8 @@ fn a_path_is_found_by_its_drive_or_by_the_slash_that_opens_it() {
     assert_eq!(absolute("mira C:/"), Some(5));
     assert_eq!(absolute("lee /etc/hosts"), Some(4));
     assert_eq!(absolute("https://ejemplo.com"), None);
-    assert_eq!(absolute("/etc/hosts"), None);
+    assert_eq!(absolute("/etc/hosts"), Some(0));
+    assert_eq!(absolute("\t/etc/hosts"), Some(1));
     assert_eq!(absolute("ver C:"), None);
     assert_eq!(absolute("2 GB / 90 días"), None);
     assert_eq!(absolute("uno / otro"), None);
@@ -435,6 +436,7 @@ const PATH_THEN_PROSE: &str = r##"
 pasa /dev/null y así no recibe las refs; las firmas van en rgdevment/cla-signatures ⇒ pasa [path] y así no recibe las refs; las firmas van en rgdevment/cla-signatures
 en C:\temp pero mucho más tarde quedó otra\cosa ⇒ en [path] pero mucho más tarde quedó otra\cosa
 en C:\temp y luego todo lo que vino\x.txt ⇒ en [path] y luego todo lo que vino\x.txt
+/home/mario/notas lo explica, y /etc/hosts también ⇒ [path] lo explica, y [path] también
 git -C /d/code/github/Tisty push origin main y luego el tag ⇒ git -C [path] push origin main y luego el tag
 (desde C:/a/b, que es donde la persona guarda todo) ⇒ (desde [path], que es donde la persona guarda todo)
 kept at C:/a/b.csv and moved to x/y later ⇒ kept at [path] and moved to x/y later
@@ -448,6 +450,10 @@ un ` suelto y C:/a/b.md ⇒ un ` suelto y [path]
 /// What reads like a path but is a sentence, a command or an example, one a line: it reaches the agent whole.
 const PROSE_THAT_STAYS: &str = r##"
 Corrí /code-review tres veces: encontró huecos reales y los corrigió, sin tocar old/new
+/code-review encontró huecos
+// un comentario suelto
+/// otro
+`src`/app/main.rs se queda entero
 RMDir /r, dos espacios, /REBOOTOK /r y guardar la ruta pasaban en verde
 arrancando en **2 GB / 90 días**. Eso implica más
 uno / otro, y/o lo que sea
