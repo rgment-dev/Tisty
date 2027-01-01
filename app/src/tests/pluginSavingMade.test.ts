@@ -68,8 +68,13 @@ describe("saving for a plugin made for the first minor", () => {
   const first = (args: unknown) => run(args, pressed, () => "Doc", false);
 
   it.each([
-    { kind: "json", text: "{}" },
-    { kind: "zip", bytes: "UEs=" },
+    ...[...ONLY_BYTES, "json", "ics", "opml", "html", "epub", "xlsx"].flatMap((kind) => [
+      { kind, text: "x" },
+      { kind, bytes: "eA==" },
+    ]),
+    { kind: "txt", bytes: "eA==" },
+    { kind: "txt", text: "x", bytes: "eA==" },
+    { kind: "svg", bytes: "eA==" },
     { kind: "png", bytes: "iVBORw==" },
     { kind: "xlsx", table: TABLE },
   ])("refuses what came later: %o", async (args) => {
