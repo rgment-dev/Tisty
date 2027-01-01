@@ -6,6 +6,7 @@ use crate::answers::agents_sync::tests::{HERE, Room, put, room};
 use crate::answers::agents_sync::{Rounded, rounded};
 use crate::wiring::agents::{self as places, Homes};
 use tisty_core::agents::{self, Bundled, Ledger};
+use tisty_core::api::syncing::mirror::{Book, Pause, named};
 
 const DISTRO_ID: &str = "{ABC-12}";
 
@@ -88,7 +89,7 @@ fn distro_ledger(room: &Room) -> Ledger {
 
 fn round(room: &Room, distro: &Distro, ledger: &mut Ledger) -> Rounded {
     let mine = Ledger::open(room.session.paths.data(), HERE);
-    round_in(&room.session, &distro.homes, &mine, ledger, &[])
+    round_in(&room.session, &distro.homes, &mine, ledger, &[]).unwrap()
 }
 
 const SKILLS: [(&str, &str); 2] = [
@@ -147,6 +148,54 @@ fn with_both_yeses_off_nothing_is_written_in_the_distro() {
         standings(&told)
     );
     assert!(!standings(&told).contains(&"wrote"));
+}
+
+#[test]
+fn what_was_paused_since_stays_out_of_wsl() {
+    let room = approved_here();
+    let data = room.session.paths.data();
+    let mut mine = Ledger::open(data, HERE);
+    mine.go_over();
+    mine.keep(data).unwrap();
+    let mut docs = room.session.state.docs.values();
+    let tone = docs.find(|one| {
+        let body = tisty_core::api::documents::docs::read(&room.session.paths.docs(), &one.file);
+        body.unwrap().contains("rules/tone.md")
+    });
+    let stop = Pause {
+        mirror: named(&places::whose(), "claude-rules"),
+        doc: Some(tone.unwrap().id.to_string()),
+        place: None,
+    };
+    let machine = tisty_core::machine::here().unwrap();
+    let home = room.session.paths.mirrors();
+    Book::change(&home, &machine, |book| book.pause(stop, true)).unwrap();
+    let distro = distro();
+    let mut ledger = distro_ledger(&room);
+    ledger.consent(true);
+
+    round(&room, &distro, &mut ledger);
+
+    assert_eq!(distro.files(), ["home/mario/.claude/CLAUDE.md"]);
+}
+
+#[test]
+fn nothing_is_written_in_wsl_while_what_was_paused_cannot_be_read() {
+    let room = approved_here();
+    let mut mine = Ledger::open(room.session.paths.data(), HERE);
+    mine.go_over();
+    let home = room.session.paths.mirrors();
+    let machine = tisty_core::machine::here().unwrap();
+    Book::change(&home, &machine, |_| ()).unwrap();
+    std::fs::write(home.join("book.json"), "{").unwrap();
+    let distro = distro();
+    let mut ledger = distro_ledger(&room);
+    ledger.consent(true);
+
+    let told = round_in(&room.session, &distro.homes, &mine, &mut ledger, &[]);
+
+    assert_eq!(told.err().unwrap().code, "unreadable");
+    assert_eq!(distro.files(), Vec::<String>::new());
 }
 
 #[test]
@@ -216,7 +265,7 @@ fn the_skills_yes_alone_writes_only_the_shipped_skills_with_their_exact_bytes() 
     assert!(!ledger.consented());
     let mine = Ledger::open(room.session.paths.data(), HERE);
 
-    round_in(&room.session, &distro.homes, &mine, &mut ledger, &shipped());
+    round_in(&room.session, &distro.homes, &mine, &mut ledger, &shipped()).unwrap();
 
     assert_eq!(
         distro.files(),
@@ -241,7 +290,7 @@ fn the_shipped_skills_are_not_written_without_their_yes() {
     ledger.consent(true);
     let mine = Ledger::open(room.session.paths.data(), HERE);
 
-    round_in(&room.session, &distro.homes, &mine, &mut ledger, &shipped());
+    round_in(&room.session, &distro.homes, &mine, &mut ledger, &shipped()).unwrap();
 
     assert!(
         distro
@@ -375,7 +424,7 @@ fn skills_written() -> (Room, Distro, Ledger, PathBuf) {
     let mut ledger = distro_ledger(&room);
     ledger.take_tisty_skills(true);
     let mine = Ledger::open(room.session.paths.data(), HERE);
-    round_in(&room.session, &distro.homes, &mine, &mut ledger, &shipped());
+    round_in(&room.session, &distro.homes, &mine, &mut ledger, &shipped()).unwrap();
     let at = distro.at("home/mario/.claude/skills/tisty/SKILL.md");
     assert!(at.exists());
     (room, distro, ledger, at)
@@ -429,13 +478,13 @@ fn a_round_in_a_distro_takes_away_a_skill_an_earlier_release_wrote_there() {
         body: agents::doc_of(agents::GLOBAL, agents::Kind::Skill, name, said.as_bytes()).unwrap(),
     };
     let current: Vec<Bundled> = shipped().into_iter().take(1).collect();
-    let gate = gate_for(&room.session, &mine, &ledger, &[old]);
+    let gate = gate_for(&room.session, &mine, &ledger, &[old]).unwrap();
     let placed = places::targets(&distro.homes, &gate, &ledger);
     rounded(room.session.paths.data(), &mut ledger, &placed);
     let at = distro.at("home/mario/.claude/skills/no-longer-shipped/SKILL.md");
     assert!(at.is_file());
 
-    round_in(&room.session, &distro.homes, &mine, &mut ledger, &current);
+    round_in(&room.session, &distro.homes, &mine, &mut ledger, &current).unwrap();
 
     assert_eq!(distro.files(), ["home/mario/.claude/skills/tisty/SKILL.md"]);
     assert_eq!(
@@ -464,7 +513,7 @@ fn a_distro_keeps_its_rules_as_they_are_and_still_gets_tistys_skills_while_agent
     ledger.take_tisty_skills(true);
     let mine = Ledger::open(room.session.paths.data(), HERE);
 
-    let told = round_in(&room.session, &distro.homes, &mine, &mut ledger, &shipped());
+    let told = round_in(&room.session, &distro.homes, &mine, &mut ledger, &shipped()).unwrap();
 
     let now = distro.files();
     assert!(now.len() > rules.len());

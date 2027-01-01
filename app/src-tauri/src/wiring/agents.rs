@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use tisty_core::api::syncing::agents::{
     self, Card, GLOBAL, Gate, Kind, Ledger, Place as Spot, Target,
 };
+use tisty_core::event::Whose;
 
 use super::shared_skills;
 
@@ -11,6 +12,14 @@ pub const ICON: &str = agents::ICON;
 pub const HUE: &str = "purple";
 pub const FOLDER: &str = agents::FOLDER;
 pub const GLOBAL_FOLDER: &str = "Global";
+
+/// How the log names what sets the mirrors of Agents.
+pub fn whose() -> Whose {
+    Whose {
+        plugin: "agents".to_owned(),
+        loose: false,
+    }
+}
 
 // Cursor comes last: it reads the shared folder too, and the order decides who owns copies already written there.
 const SHARED_SKILLS_READERS: [&str; 5] = ["codex", "copilot", "gemini", "dsh", "cursor"];
