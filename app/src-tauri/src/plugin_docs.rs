@@ -31,6 +31,7 @@ use crate::answers::papers::{book_of, made_with, named_anew, unwritten, writable
 use crate::plugin_bridge::{Refused, admitted, class_kept, own_kinds};
 use crate::plugin_sheets::Sheets;
 use crate::plugins::asking::agents::header::{heads_a_skill, name_stands};
+use crate::plugins::door::pass::let_in;
 use crate::plugins::door::prints::Prints;
 use crate::plugins::door::reach::{doc_judged, doc_within, doc_writable};
 use crate::plugins::kept::approved::Approved;
@@ -750,7 +751,7 @@ impl<'a> Asked<'a> {
             _ => {}
         }
         if kind == EntryGoes::Task {
-            crate::plugins::asking::tasks::writes(self.record)?;
+            let_in(self.record.clone(), Method::TasksCreate)?;
         }
         let (mut now, alone) = held_alone(self.session).map_err(refused)?;
         let mut entry = None;
@@ -838,17 +839,11 @@ impl<'a> Asked<'a> {
         list: Option<&str>,
         whose: Whose,
     ) -> Result<Written, Fault> {
+        let pass = let_in(self.record.clone(), Method::TasksCreate)?;
         let persons = whose == Whose::Person;
         let from = self.from(persons.then(|| Way::Sheet(self.record.id.clone())));
         let made = now.words_from(from, |now| {
-            crate::plugins::asking::tasks::from_an_entry(
-                now,
-                self.record,
-                text,
-                file,
-                list,
-                persons,
-            )
+            crate::plugins::asking::tasks::from_an_entry(now, &pass, text, file, list, persons)
         })?;
         Ok(Written {
             said: Value::Null,

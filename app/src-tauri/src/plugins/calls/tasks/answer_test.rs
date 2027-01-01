@@ -9,7 +9,7 @@ use tisty_plugin::bridge::METHODS;
 use tisty_plugin::calls::items::MOST_AT_A_TIME;
 use tisty_plugin::calls::tasks::{LONGEST_NOTE, LONGEST_STEP, LONGEST_TITLE, MOST_STEPS};
 use tisty_plugin::manifest::Reach;
-use tisty_plugin::record::Grant;
+use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
@@ -17,6 +17,8 @@ use super::*;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugin_bridge::lacks;
 use crate::plugins::asking::tasks::Planned;
+use crate::plugins::door::pass::let_in;
+use crate::plugins::door::pass::testing::passing;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::pace::MOST_CHANGED;
 use crate::plugins::kept::pace::{A_WHILE, Pace};
@@ -136,7 +138,7 @@ fn plan(
     method: Method,
     args: Value,
 ) -> Result<Planned, Refused> {
-    planned(state, record, Some(&agent()), method, &args).map_err(|fault| fault.why)
+    planned(state, &passing(record), Some(&agent()), method, &args).map_err(|fault| fault.why)
 }
 
 fn refused(state: &State, record: &Installed, method: Method, args: Value) -> Option<Refused> {
@@ -248,9 +250,9 @@ fn with_no_agent_seated_a_write_is_closed_but_to_one_made_for_the_next_minor() {
 
     for (method, args) in asks {
         let off = Some(Refused::AgentsOff.into());
-        let said = planned(&state, &writer(), None, method, &args).err();
+        let said = planned(&state, &passing(&writer()), None, method, &args).err();
         assert_eq!(said, off, "{method:?}");
-        let said = planned(&state, &newer(writer()), None, method, &args).err();
+        let said = planned(&state, &passing(&newer(writer())), None, method, &args).err();
         let still = off.filter(|_| cfg!(not(tisty_flag = "plugin_api_next")));
         assert_eq!(said, still, "{method:?}");
     }
@@ -551,8 +553,15 @@ fn a_note_written_through_the_store_carries_the_plugin_and_the_agent_device() {
     let record = writer();
     let args = json!({"task": task.to_string(), "text": "the landlord moved the date"});
 
-    let said = planned(&state, &record, Some(&agent()), Method::TasksAddNote, &args).unwrap();
-    let done = written(&paths, &agent(), &record, said).unwrap();
+    let said = planned(
+        &state,
+        &passing(&record),
+        Some(&agent()),
+        Method::TasksAddNote,
+        &args,
+    )
+    .unwrap();
+    let done = written(&paths, &agent(), &passing(&record), said).unwrap();
     assert_eq!(done.told, Some(task));
     let reply = done.said;
 
@@ -577,13 +586,22 @@ fn a_note_on_a_task_that_went_while_it_was_planned_is_refused_instead_of_lost() 
     let (state, before) = replayed(&paths);
     let args = json!({"task": id.to_string(), "text": "the landlord moved the date"});
     let record = writer();
-    let said = planned(&state, &record, Some(&agent()), Method::TasksAddNote, &args).unwrap();
+    let said = planned(
+        &state,
+        &passing(&record),
+        Some(&agent()),
+        Method::TasksAddNote,
+        &args,
+    )
+    .unwrap();
 
     let person = DeviceId("dev_person".into());
     let mut store = Store::open(paths.store(), person).unwrap();
     store.append(Op::TaskDelete { id }).unwrap();
 
-    let refused = written(&paths, &agent(), &record, said).err().unwrap();
+    let refused = written(&paths, &agent(), &passing(&record), said)
+        .err()
+        .unwrap();
     assert_eq!(refused.why, Refused::Missing);
     assert_eq!(replayed(&paths).1.len(), before.len() + 1);
 }
@@ -597,8 +615,17 @@ fn a_task_created_through_the_store_replays_with_its_steps_in_the_list() {
     let args =
         json!({"title": "plan the trip", "list": home.to_string(), "steps": ["book", "pack"]});
 
-    let said = planned(&state, &record, Some(&agent()), Method::TasksCreate, &args).unwrap();
-    let reply = written(&paths, &agent(), &record, said).unwrap().said;
+    let said = planned(
+        &state,
+        &passing(&record),
+        Some(&agent()),
+        Method::TasksCreate,
+        &args,
+    )
+    .unwrap();
+    let reply = written(&paths, &agent(), &passing(&record), said)
+        .unwrap()
+        .said;
 
     let id: TaskId = reply["id"].as_str().unwrap().parse().unwrap();
     let (state, events) = replayed(&paths);
@@ -722,7 +749,7 @@ fn tasks_create_with_a_bad_day_is_invalid() {
 }
 
 fn fault_of(state: &State, record: &Installed, method: Method, args: Value) -> Fault {
-    planned(state, record, Some(&agent()), method, &args).unwrap_err()
+    planned(state, &passing(record), Some(&agent()), method, &args).unwrap_err()
 }
 
 #[test]
@@ -887,7 +914,8 @@ fn asked_of(
     method: Method,
     args: Value,
 ) -> Result<Value, Refused> {
-    call(session, record, method, &args, &|| false)
+    let pass = let_in(record.clone(), method)?;
+    call(session, &pass, method, &args, &|| false)
         .map(|written| written.said)
         .map_err(|fault| fault.why)
 }
@@ -1010,11 +1038,11 @@ fn a_plugin_may_write_again_once_the_while_is_past() {
     let record = writer();
     let now = Instant::now();
     for _ in 0..MOST_AT_A_TIME {
-        pace.asked(&record, now).unwrap();
+        pace.asked(&record.id, now).unwrap();
     }
 
-    let soon = pace.asked(&record, now + A_WHILE - Duration::from_millis(1));
-    let later = pace.asked(&record, now + A_WHILE);
+    let soon = pace.asked(&record.id, now + A_WHILE - Duration::from_millis(1));
+    let later = pace.asked(&record.id, now + A_WHILE);
 
     assert_eq!(soon, Err(Refused::Busy));
     assert_eq!(later, Ok(()));
@@ -1028,8 +1056,15 @@ fn a_store_someone_else_holds_refuses_as_busy_and_takes_the_same_write_later() {
     let record = writer();
     let args = json!({"task": task.to_string(), "text": "the landlord moved the date"});
     let write = || {
-        let said = planned(&state, &record, Some(&agent()), Method::TasksAddNote, &args).unwrap();
-        written(&paths, &agent(), &record, said)
+        let said = planned(
+            &state,
+            &passing(&record),
+            Some(&agent()),
+            Method::TasksAddNote,
+            &args,
+        )
+        .unwrap();
+        written(&paths, &agent(), &passing(&record), said)
     };
     let theirs = std::fs::OpenOptions::new()
         .write(true)
@@ -1085,7 +1120,8 @@ fn more_writes_than_the_pace_lets_in_all_land_in_the_order_they_were_sent() {
     let work = async {
         for title in &titles {
             let args = json!({ "title": title });
-            let make = |_| std::future::ready(call(&session, &record, method, &args, &|| false));
+            let make =
+                |_| std::future::ready(call(&session, &passing(&record), method, &args, &|| false));
             let said = until_free(&calls, (&record.id, title), patience(method), make).await;
             assert!(said.is_ok(), "{title}: {:?}", said.err());
         }
@@ -1120,7 +1156,14 @@ fn from_page(source: &str, list: Option<ListId>) -> Value {
 
 fn answer(session: &Mutex<Session>, record: &Installed, source: &str) -> Written {
     let args = from_page(source, None);
-    call(session, record, Method::TasksCreate, &args, &|| false).unwrap()
+    call(
+        session,
+        &passing(record),
+        Method::TasksCreate,
+        &args,
+        &|| false,
+    )
+    .unwrap()
 }
 
 fn by_person(session: &Mutex<Session>, op: Op) {
@@ -1194,7 +1237,13 @@ fn a_page_with_a_key_is_refused_and_nothing_is_written() {
         "https://ana:Hunter2pass@example.org/x",
     ] {
         let args = from_page(page, None);
-        let refused = call(&session, &writer(), Method::TasksCreate, &args, &|| false);
+        let refused = call(
+            &session,
+            &passing(&writer()),
+            Method::TasksCreate,
+            &args,
+            &|| false,
+        );
         assert_eq!(refused.err().unwrap().why, Refused::Invalid, "{page}");
     }
     assert_eq!(events(&session), before);
@@ -1240,7 +1289,7 @@ fn one_still_standing_answers_before_a_newer_one_the_person_dropped() {
         },
     );
 
-    let told = already_there(&state, &writer(), PULL)
+    let told = already_there(&state, &passing(&writer()), PULL)
         .unwrap()
         .unwrap()
         .said;
@@ -1281,7 +1330,14 @@ fn a_page_makes_a_task_in_the_list_a_plugin_is_kept_to_whatever_others_made_else
         }
         let asks = || {
             let args = from_page(PULL, Some(mine));
-            call(&session, &only(mine), Method::TasksCreate, &args, &|| false).unwrap()
+            call(
+                &session,
+                &passing(&only(mine)),
+                Method::TasksCreate,
+                &args,
+                &|| false,
+            )
+            .unwrap()
         };
 
         let id = asks().told.unwrap();
@@ -1300,7 +1356,16 @@ fn one_the_plugin_made_is_not_made_again_once_the_person_moved_it_away_or_erased
     let (_kept, session) = opened();
     let (mine, other) = (add_list(&session, "Mine"), add_list(&session, "Other"));
     let args = from_page(PULL, Some(mine));
-    let asks = || call(&session, &only(mine), Method::TasksCreate, &args, &|| false).unwrap();
+    let asks = || {
+        call(
+            &session,
+            &passing(&only(mine)),
+            Method::TasksCreate,
+            &args,
+            &|| false,
+        )
+        .unwrap()
+    };
     let id = asks().told.unwrap();
     let mut hers = TaskAdd::new("Hers", "a0");
     (hers.list, hers.source) = (Some(other), Some(PULL.to_owned()));
@@ -1335,7 +1400,7 @@ fn a_note_is_not_left_on_a_task_moved_away_or_closed_since_it_was_planned() {
         let state = replayed(&paths).0;
         planned(
             &state,
-            &only(list),
+            &passing(&only(list)),
             Some(&agent()),
             Method::TasksAddNote,
             &args,
@@ -1351,18 +1416,18 @@ fn a_note_is_not_left_on_a_task_moved_away_or_closed_since_it_was_planned() {
             filled: false,
         })
         .unwrap();
-    let said = written(&paths, &agent(), &only(list), closed);
+    let said = written(&paths, &agent(), &passing(&only(list)), closed);
     assert_eq!(said.err().map(|fault| fault.why), Some(Refused::Locked));
 
     store.write_one(Op::TaskReopen { id: task }).unwrap();
     let moved = noted();
     store.write_one(to_list(task, other)).unwrap();
-    let said = written(&paths, &agent(), &only(list), moved);
+    let said = written(&paths, &agent(), &passing(&only(list)), moved);
     assert_eq!(said.err().map(|fault| fault.why), Some(Refused::Missing));
     assert_eq!(notes(), 0);
 
     store.write_one(to_list(task, list)).unwrap();
-    written(&paths, &agent(), &only(list), noted()).unwrap();
+    written(&paths, &agent(), &passing(&only(list)), noted()).unwrap();
     assert_eq!(notes(), 1);
 }
 
@@ -1374,14 +1439,15 @@ fn the_store_is_looked_at_again_before_writing_one_planned_with_old_eyes() {
     let two = [(); 2].map(|()| {
         planned(
             &state,
-            &writer(),
+            &passing(&writer()),
             Some(&agent()),
             Method::TasksCreate,
             &from_page(PULL, Some(list)),
         )
         .unwrap()
     });
-    let [first, second] = two.map(|one| written(&paths, &agent(), &writer(), one).unwrap());
+    let [first, second] =
+        two.map(|one| written(&paths, &agent(), &passing(&writer()), one).unwrap());
 
     let id = first.told.unwrap();
     assert_eq!(
@@ -1477,8 +1543,15 @@ fn a_task_with_steps_made_through_the_store_of_two_computers_is_shown_once() {
         let (state, _) = replayed(&paths);
         let mut args = from_page(PULL, None);
         args["steps"] = json!(["read", "answer"]);
-        let said = planned(&state, &writer(), Some(&who), Method::TasksCreate, &args).unwrap();
-        written(&paths, &who, &writer(), said).unwrap();
+        let said = planned(
+            &state,
+            &passing(&writer()),
+            Some(&who),
+            Method::TasksCreate,
+            &args,
+        )
+        .unwrap();
+        written(&paths, &who, &passing(&writer()), said).unwrap();
         all.extend(replayed(&paths).1);
     }
     all.sort_by_key(|one| one.timestamp);
@@ -1493,7 +1566,14 @@ fn a_note_on_the_copy_by_its_id_lands_and_sets_it_apart() {
     let copy = made_elsewhere(&session, &writer(), first);
 
     let args = json!({"task": copy.to_string(), "text": "seen on the other computer"});
-    let said = call(&session, &writer(), Method::TasksAddNote, &args, &|| false).unwrap();
+    let said = call(
+        &session,
+        &passing(&writer()),
+        Method::TasksAddNote,
+        &args,
+        &|| false,
+    )
+    .unwrap();
 
     assert_eq!(said.told, Some(copy));
     held(&session).reload().ok().unwrap();
@@ -1554,7 +1634,14 @@ mod made_with_more {
     }
 
     fn fault(session: &Mutex<Session>, record: &Installed, args: &Value) -> Option<Fault> {
-        call(session, record, Method::TasksCreate, args, &|| false).err()
+        call(
+            session,
+            &passing(record),
+            Method::TasksCreate,
+            args,
+            &|| false,
+        )
+        .err()
     }
 
     #[test]

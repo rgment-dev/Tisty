@@ -106,6 +106,7 @@ fn passed(name: &str) -> Option<AnswersWithAPass> {
         "network" => network::answer,
         "processes" => scripts::answer,
         "store" => store::answer,
+        "tasks" => tasks::tending::answer,
         "texts" => texts::answer,
         _ => return None,
     })
@@ -116,7 +117,6 @@ fn answers(name: &str) -> Option<Answers> {
     Some(match name {
         "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
         "docs.removeEntries" => filing::answer,
-        "tasks.update" | "tasks.close" => tasks::tending::answer,
         _ => match name.split_once('.')?.0 {
             "activity" => activity::answer,
             "drafts" => drafts::answer,

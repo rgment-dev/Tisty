@@ -142,6 +142,18 @@ fn a_list_taken_back_ends_the_call_that_named_a_task_of_it_and_no_other_does() {
 }
 
 #[test]
+fn a_list_it_changes_taken_back_ends_the_call_though_it_still_reads_it() {
+    let list = ulid::Ulid::generate();
+    let writes = || within("tasks.change", list);
+    let record = opened(&[all(TASKS), writes()]);
+    let pass = pass(&record, CALL);
+    assert!(pass.reaches_tasks("tasks.change", Some(list)));
+    assert!(!pass.reaches_tasks("tasks.change", None));
+    assert!(stands_with(&pass, &[writes()]));
+    assert!(!stands_with(&pass, &[all(TASKS)]));
+}
+
+#[test]
 fn a_call_on_what_it_keeps_ends_with_any_part_it_had_and_with_nothing_else() {
     let (own, synced) = (all("store.own"), all("store.synced"));
     let pass = pass(

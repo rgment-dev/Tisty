@@ -7,10 +7,10 @@ use tisty_core::{DeviceId, Op, State, TaskId};
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::tasks::{LONGEST_STEP, TasksAddNote, TasksCreate};
 use tisty_plugin::calls::{Fault, Line};
-use tisty_plugin::record::Installed;
 use ulid::Ulid;
 
 use crate::plugin_bridge::Refused;
+use crate::plugins::Pass;
 use crate::plugins::asking::tasks::{Planned, let_in, list_for, spec, task_of};
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::asking::tasks::{may_ring, priority_of, rings};
@@ -37,7 +37,7 @@ pub(crate) fn steps_of(
         .collect()
 }
 
-pub(crate) fn created(state: &State, record: &Installed, args: &Value) -> Result<Planned, Fault> {
+pub(crate) fn created(state: &State, pass: &Pass, args: &Value) -> Result<Planned, Fault> {
     let TasksCreate {
         title,
         list,
@@ -52,7 +52,7 @@ pub(crate) fn created(state: &State, record: &Installed, args: &Value) -> Result
         #[cfg(tisty_flag = "plugin_api_next")]
         reminders,
     } = tisty_plugin::calls::read(args)?;
-    let list = list_for(state, record, list.0)?;
+    let list = list_for(state, pass, list.0)?;
     let from = source
         .0
         .map(|one| sourced::page(one.as_str()).ok_or_else(|| Fault::invalid("source")))
@@ -61,7 +61,7 @@ pub(crate) fn created(state: &State, record: &Installed, args: &Value) -> Result
     let reminders = rings(reminders.0.into_iter().flatten())?;
     #[cfg(tisty_flag = "plugin_api_next")]
     if !reminders.is_empty() {
-        may_ring(record)?;
+        may_ring(pass)?;
     }
     let task = Ulid::generate();
     let mut ops = vec![Op::TaskAdd {
@@ -103,9 +103,9 @@ pub(crate) fn worn<const N: usize>(
     Ok(tags)
 }
 
-pub(crate) fn noted(state: &State, record: &Installed, args: &Value) -> Result<Planned, Fault> {
+pub(crate) fn noted(state: &State, pass: &Pass, args: &Value) -> Result<Planned, Fault> {
     let TasksAddNote { task, text } = tisty_plugin::calls::read(args)?;
-    let task = task_of(state, record, task)?;
+    let task = task_of(state, pass, task)?;
     let note = Ulid::generate();
     let ops = vec![Op::TaskLog {
         id: task.id,
@@ -119,15 +119,15 @@ pub(crate) fn noted(state: &State, record: &Installed, args: &Value) -> Result<P
 
 pub(crate) fn planned(
     state: &State,
-    record: &Installed,
+    pass: &Pass,
     agent: Option<&DeviceId>,
     method: Method,
     args: &Value,
 ) -> Result<Planned, Fault> {
     let planned = match method {
-        Method::TasksCreate => created(state, record, args)?,
-        Method::TasksAddNote => noted(state, record, args)?,
+        Method::TasksCreate => created(state, pass, args)?,
+        Method::TasksAddNote => noted(state, pass, args)?,
         _ => return Err(Refused::Unknown.into()),
     };
-    let_in(state, record, agent, planned)
+    let_in(state, pass, agent, planned)
 }

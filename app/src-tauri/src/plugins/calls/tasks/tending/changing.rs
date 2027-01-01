@@ -90,7 +90,7 @@ impl Tending<'_> {
             .filter(|all| *all != task.reminders);
         let new = |one| !task.reminders.contains(one);
         if reminders.iter().flatten().any(new) {
-            crate::plugins::asking::tasks::may_ring(self.record)?;
+            crate::plugins::asking::tasks::may_ring(self.pass)?;
         }
         let patch = TaskPatch {
             title: asked

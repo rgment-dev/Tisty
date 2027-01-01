@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use super::moves::{seated, shower};
 use super::*;
 use crate::plugin_bridge::{Calls, patience, until_free};
+use crate::plugins::door::pass::testing::passing;
 
 fn lock_of(at: PathBuf) -> File {
     let file = File::options()
@@ -151,7 +152,7 @@ fn a_task_that_finds_the_store_taken_is_told_busy_and_makes_nothing() {
     let adds = |room: &Room| {
         crate::plugins::calls::tasks::call(
             &room.session,
-            &shower(),
+            &passing(&shower()),
             Method::TasksCreate,
             &json!({"title": "Buy paint"}),
             &|| false,

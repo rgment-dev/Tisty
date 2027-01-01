@@ -5,11 +5,11 @@ use tisty_core::event::{Event, Telling, Whence};
 use tisty_core::{DeviceId, Op, Paths, Pen, State, Store, TaskId};
 use tisty_plugin::calls::tasks::{NoteWritten, TaskWritten};
 use tisty_plugin::calls::{Fault, Id};
-use tisty_plugin::record::Installed;
 use ulid::Ulid;
 
 use super::{reached, task_of};
 use crate::plugin_bridge::Refused;
+use crate::plugins::Pass;
 use crate::plugins::kept::why::{because, told as failed};
 use crate::{Refusal, Session};
 
@@ -61,14 +61,14 @@ pub(crate) struct Told {
 /// What a page answers that made a task already, of those the plugin reaches: its id, or none where the person let it go.
 pub(crate) fn already_there(
     state: &State,
-    record: &Installed,
+    pass: &Pass,
     from: &str,
 ) -> Option<Result<Written, Fault>> {
     let id = sourced::already_among(
         state,
         from,
-        |task| reached(record, task.list),
-        reached(record, None),
+        |task| reached(pass, task.list),
+        reached(pass, None),
     )?;
     let reachable = state
         .tasks
@@ -84,17 +84,17 @@ pub(crate) fn nothing_made(task: Option<TaskId>) -> Result<Written, Fault> {
 /// The same with the store held, whose history also tells what the plugin made itself and the person moved away or erased.
 pub(crate) fn there_by_now(
     events: &[Event],
-    record: &Installed,
+    pass: &Pass,
     from: &str,
 ) -> Option<Result<Written, Fault>> {
-    already_there(&State::replay(events), record, from).or_else(|| {
-        sourced::made_through(events, &through_plugin(&record.id), from).then(|| nothing_made(None))
+    already_there(&State::replay(events), pass, from).or_else(|| {
+        sourced::made_through(events, &through_plugin(pass.id()), from).then(|| nothing_made(None))
     })
 }
 
 /// Why a note no longer goes on that task, which may have been moved, closed or put away since it was planned.
-pub(crate) fn no_note_on(events: &[Event], record: &Installed, task: TaskId) -> Option<Refused> {
-    task_of(&State::replay(events), record, Id(task)).err()
+pub(crate) fn no_note_on(events: &[Event], pass: &Pass, task: TaskId) -> Option<Refused> {
+    task_of(&State::replay(events), pass, Id(task)).err()
 }
 
 pub(crate) fn said_of(task: Option<TaskId>, created: bool) -> Result<Value, Fault> {
@@ -106,7 +106,7 @@ pub(crate) fn said_of(task: Option<TaskId>, created: bool) -> Result<Value, Faul
 // minor signs with the person's computer, which has no door: what a plugin may write here is a task or a note, no more.
 pub(crate) fn let_in(
     state: &State,
-    record: &Installed,
+    pass: &Pass,
     agent: Option<&DeviceId>,
     mut planned: Planned,
 ) -> Result<Planned, Fault> {
@@ -114,7 +114,7 @@ pub(crate) fn let_in(
         Some(agent) if !planned.ops.iter().all(|op| state.door_lets(agent, op)) => {
             return Err(Refused::Unfit.into());
         }
-        None if !record.speaks_next() => return Err(Refused::AgentsOff.into()),
+        None if !pass.speaks_next() => return Err(Refused::AgentsOff.into()),
         _ => {}
     }
     planned.telling = state.telling(&planned.ops);
@@ -130,7 +130,7 @@ pub(crate) fn unwritten(error: tisty_core::Error) -> Fault {
 }
 
 #[cfg(not(tisty_flag = "plugin_api_next"))]
-pub(crate) fn written_here(_: &mut Session, _: &Installed, _: Planned) -> Result<Written, Fault> {
+pub(crate) fn written_here(_: &mut Session, _: &Pass, _: Planned) -> Result<Written, Fault> {
     Err(Refused::AgentsOff.into())
 }
 
@@ -138,7 +138,7 @@ pub(crate) fn written_here(_: &mut Session, _: &Installed, _: Planned) -> Result
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn written_here(
     now: &mut Session,
-    record: &Installed,
+    pass: &Pass,
     planned: Planned,
 ) -> Result<Written, Fault> {
     let said = planned.said()?;
@@ -152,22 +152,22 @@ pub(crate) fn written_here(
     } = planned;
     let whence = Whence {
         way: None,
-        talks: crate::plugins::kept::talked::converses(record),
+        talks: pass.converses(),
     };
     let mut there = None;
     let mut why = None;
     let written = now
         .words_from(whence, |now| {
-            now.as_plugin(&record.id, |now| {
+            now.as_plugin(pass.id(), |now| {
                 now.telling(telling, |now| {
                     now.commit_unless(ops, |events| match &from {
                         None if named != about => {
-                            why = no_note_on(events, record, about);
+                            why = no_note_on(events, pass, about);
                             why.is_some()
                         }
                         None => State::gone_from(events, about),
                         Some(from) => {
-                            there = there_by_now(events, record, from);
+                            there = there_by_now(events, pass, from);
                             there.is_some()
                         }
                     })
@@ -188,7 +188,7 @@ pub(crate) fn written_here(
 pub(crate) fn written(
     paths: &Paths,
     agent: &DeviceId,
-    record: &Installed,
+    pass: &Pass,
     planned: Planned,
 ) -> Result<Written, Fault> {
     let said = planned.said()?;
@@ -196,10 +196,10 @@ pub(crate) fn written(
     let mut store = Store::open(paths.store(), agent.clone())
         .map_err(unwritten)?
         .signing_with(key)
-        .speaking_through(Some(through_plugin(&record.id)));
+        .speaking_through(Some(through_plugin(pass.id())));
     store.words_from(Some(Whence {
         way: None,
-        talks: crate::plugins::kept::talked::converses(record),
+        talks: pass.converses(),
     }));
     store.telling(planned.telling);
     match planned.from {
@@ -207,7 +207,7 @@ pub(crate) fn written(
             let mut why = None;
             store
                 .write_unless(planned.ops, |events| {
-                    why = no_note_on(events, record, planned.about);
+                    why = no_note_on(events, pass, planned.about);
                     why.is_some()
                 })
                 .map_err(unwritten)?;
@@ -227,7 +227,7 @@ pub(crate) fn written(
             // Looked at again with the store held: two calls at once must not both get through.
             store
                 .write_unless(planned.ops, |events| {
-                    there = there_by_now(events, record, &from);
+                    there = there_by_now(events, pass, &from);
                     there.is_some()
                 })
                 .map_err(unwritten)?;

@@ -1,4 +1,5 @@
 use super::*;
+use crate::plugins::door::pass::testing::passing;
 use tisty_core::model::Task;
 
 const SHEET: &str = "---\nview: notes\nbrainstorm: on\n---\n\n# Ideas\n\n> [!IDEA] 2026-01-05 09:00 · pink · left\n> First idea\n\n> [!IDEA] 2026-01-06 10:30 · teal\n> Second idea\n\n> [!IDEA] 2026-01-07 11:00 · blue\n> Third idea\n";
@@ -1112,7 +1113,7 @@ fn moving_an_idea_to_a_task_spends_the_pace_of_the_plugins_writes_to_the_tasks()
     let create = || {
         crate::plugins::calls::tasks::call(
             &room.session,
-            &who,
+            &passing(&who),
             Method::TasksCreate,
             &json!({"title": "x"}),
             &|| false,
@@ -1136,9 +1137,13 @@ fn an_idea_moved_again_while_the_tasks_are_taken_spends_one_turn_of_the_pace() {
     let (sheet, who) = (room.sheet(SHEET), guest());
     let create = || {
         let args = json!({"title": "x"});
-        crate::plugins::calls::tasks::call(&room.session, &who, Method::TasksCreate, &args, &|| {
-            false
-        })
+        crate::plugins::calls::tasks::call(
+            &room.session,
+            &passing(&who),
+            Method::TasksCreate,
+            &args,
+            &|| false,
+        )
         .map(|_| ())
         .map_err(|fault| fault.why)
     };

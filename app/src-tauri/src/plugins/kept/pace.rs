@@ -4,7 +4,6 @@ use std::collections::{BTreeMap, VecDeque};
 use std::time::{Duration, Instant};
 
 use tisty_plugin::calls::items::{A_WHILE_MS, MOST_AT_A_TIME};
-use tisty_plugin::record::Installed;
 
 use crate::plugin_bridge::Refused;
 
@@ -18,8 +17,8 @@ pub const A_WHILE: Duration = Duration::from_millis(A_WHILE_MS);
 pub struct Pace(pub(crate) BTreeMap<String, VecDeque<Instant>>);
 
 impl Pace {
-    pub(crate) fn asked(&mut self, record: &Installed, now: Instant) -> Result<(), Refused> {
-        let begun = self.0.entry(record.id.clone()).or_default();
+    pub(crate) fn asked(&mut self, plugin: &str, now: Instant) -> Result<(), Refused> {
+        let begun = self.0.entry(plugin.to_owned()).or_default();
         begun.retain(|at| now.saturating_duration_since(*at) < A_WHILE);
         if begun.len() >= MOST_AT_A_TIME {
             return Err(Refused::Busy);
@@ -42,8 +41,8 @@ impl Pace {
         None
     }
 
-    pub(crate) fn give_back(&mut self, record: &Installed, at: Instant) {
-        let begun = self.0.get_mut(&record.id);
+    pub(crate) fn give_back(&mut self, plugin: &str, at: Instant) {
+        let begun = self.0.get_mut(plugin);
         if let Some((begun, turn)) = begun.and_then(|all| {
             all.iter()
                 .rposition(|one| *one == at)

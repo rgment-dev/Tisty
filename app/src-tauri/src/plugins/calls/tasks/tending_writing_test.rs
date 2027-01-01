@@ -253,7 +253,7 @@ fn a_task_moved_out_of_reach_while_its_change_is_on_the_way_is_not_changed() {
     let stopped = on_the_second_look(&looks, &moved);
 
     let said = room
-        .tending(&record, CHANGE, &stopped)
+        .tending(&passing(&record), CHANGE, &stopped)
         .changed(&json!({"id": task.to_string(), "title": "Mine"}));
 
     assert_eq!(said.err(), Some(missing()));
@@ -274,7 +274,7 @@ fn a_task_moved_out_of_reach_while_its_close_is_on_the_way_is_not_closed() {
     let stopped = on_the_second_look(&looks, &moved);
 
     let said = room
-        .tending(&record, CLOSE, &stopped)
+        .tending(&passing(&record), CLOSE, &stopped)
         .closed(&json!({"id": task.to_string()}));
 
     assert_eq!(said.err(), Some(missing()));
@@ -299,7 +299,7 @@ fn a_tag_another_program_puts_on_while_a_change_is_on_the_way_stays() {
     let stopped = on_the_second_look(&looks, &tagged);
 
     let said = room
-        .tending(&changer(), CHANGE, &stopped)
+        .tending(&passing(&changer()), CHANGE, &stopped)
         .changed(&json!({"id": task.to_string(), "addTags": ["home"]}));
 
     assert!(said.is_ok());
@@ -329,7 +329,9 @@ fn a_reminder_taken_off_while_a_change_is_on_the_way_does_not_come_back_unasked(
     let stopped = on_the_second_look(&looks, &taken);
 
     let args = json!({"id": task.to_string(), "reminders": ["2031-04-01T08:00"]});
-    let said = room.tending(&quiet(), CHANGE, &stopped).changed(&args);
+    let said = room
+        .tending(&passing(&quiet()), CHANGE, &stopped)
+        .changed(&args);
 
     assert!(said.is_err());
     assert!(room.on_disk(task).reminders.is_empty());
@@ -390,10 +392,12 @@ fn a_call_that_was_stopped_is_cancelled_and_writes_nothing() {
             looks.set(looks.get() + 1);
             looks.get() >= at
         };
-        let changed = room.tending(&changer(), CHANGE, &stopped).changed(&args);
+        let changed = room
+            .tending(&passing(&changer()), CHANGE, &stopped)
+            .changed(&args);
         looks.set(0);
         let closed = room
-            .tending(&closer(), CLOSE, &stopped)
+            .tending(&passing(&closer()), CLOSE, &stopped)
             .closed(&json!({"id": task.to_string()}));
 
         assert_eq!(changed.err(), Some(Refused::Cancelled.into()), "{at}");
@@ -423,7 +427,7 @@ fn a_call_waiting_for_its_turn_can_be_stopped() {
     let before = room.written();
 
     let said = room
-        .tending(&changer(), CHANGE, &stopped)
+        .tending(&passing(&changer()), CHANGE, &stopped)
         .changed(&json!({"id": task.to_string(), "title": "New"}));
 
     assert_eq!(said.err(), Some(Refused::Cancelled.into()));

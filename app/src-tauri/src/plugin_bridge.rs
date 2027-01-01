@@ -430,9 +430,7 @@ fn called(
         return crate::plugins::calls::agents::answer(session, pass, method, args, stopped);
     }
     if crate::plugins::calls::tasks::answers(method) {
-        return Ok(
-            crate::plugins::calls::tasks::call(session, record, method, args, stopped)?.said,
-        );
+        return Ok(crate::plugins::calls::tasks::call(session, pass, method, args, stopped)?.said);
     }
     #[cfg(tisty_flag = "plugin_api_next")]
     if network::answers(method, args) {
@@ -586,9 +584,9 @@ pub(crate) fn answered(
         return Ok(crate::plugin_docs::said(app, record, written));
     }
     if crate::plugins::calls::tasks::answers(method) {
-        let written = crate::plugins::calls::tasks::call(&session, record, method, args, &stopped)
+        let written = crate::plugins::calls::tasks::call(&session, pass, method, args, &stopped)
             .map_err(ended)?;
-        return Ok(crate::plugins::calls::tasks::said(app, record, written));
+        return Ok(crate::plugins::calls::tasks::said(app, pass, written));
     }
     let said = called(&session, pass, method, args, &stopped).map_err(ended)?;
     #[cfg(tisty_flag = "plugin_api_next")]

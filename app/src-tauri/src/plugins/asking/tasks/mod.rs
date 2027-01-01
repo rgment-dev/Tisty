@@ -5,7 +5,7 @@ mod entry;
 mod written;
 
 pub(crate) use asked::*;
-pub(crate) use entry::{from_an_entry, writes};
+pub(crate) use entry::from_an_entry;
 pub(crate) use written::*;
 
 pub(crate) const PERMISSION: &str = "tasks.write";

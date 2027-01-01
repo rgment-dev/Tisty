@@ -77,7 +77,7 @@ pub(crate) fn task_within(record: &Installed, task: &Task) -> bool {
 }
 
 /// Whether it reads the tasks of that list, or those in none.
-pub(crate) fn in_reach(record: &Installed, list: Option<&str>) -> bool {
+fn in_reach(record: &Installed, list: Option<&str>) -> bool {
     reaches(record, "tasks.read", Target::Task { list })
 }
 
