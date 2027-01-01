@@ -123,6 +123,31 @@ fn an_assistant_turned_off_here_says_nothing_of_the_distro() {
 }
 
 #[test]
+fn what_agents_left_alone_in_a_folder_here_says_nothing_of_the_distro() {
+    let mut world = gone_over(&["claude"]);
+    let file = world.doc(HERE, "claude/rule/CLAUDE.md", "One.\n");
+    world.new_round();
+    let id = world.id(&file).to_string();
+    let part = |doc: Option<&str>, place: Option<&str>| Pause {
+        mirror: named(&whose(), "claude-main"),
+        doc: doc.map(str::to_owned),
+        place: place.map(str::to_owned),
+    };
+    for one in [part(None, None), part(Some(&id), Some("claude"))] {
+        world.book.pause_aside(one.clone(), true);
+        assert_eq!(world.reaches(&file), Some(Seen::Admitted));
+        world.book.pause(one.clone(), true);
+        assert_eq!(world.reaches(&file), Some(Seen::WaitingHere));
+        world.book.pause(one, false);
+    }
+    world
+        .book
+        .pause_aside(part(Some(&id), Some("claude")), true);
+    world.ledger.take(&file, false);
+    assert_eq!(world.reaches(&file), Some(Seen::WaitingHere));
+}
+
+#[test]
 fn before_going_over_only_the_old_book_is_asked() {
     let mut world = gone_over(&["claude"]);
     let file = world.doc(HERE, "global/rule/new.md", "One.\n");

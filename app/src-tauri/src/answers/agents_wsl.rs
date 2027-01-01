@@ -48,7 +48,8 @@ fn gate_for(
     mine: &Ledger,
     distro: &Ledger,
     bundled: &[Bundled],
-) -> Answer<Gate> {
+    paused: Option<&Book>,
+) -> Gate {
     let docs = session.paths.docs();
     let asked = agents::Asked {
         state: &session.state,
@@ -57,21 +58,20 @@ fn gate_for(
         ledger: mine,
         me: session.store.device(),
     };
-    let mut gate = match mine.went_over() {
-        true => {
-            let book = paused_here(session).ok_or_else(|| Refusal::of("unreadable"))?;
-            agents::gate_of_distro(&asked, distro, &places::whose(), &book)
-        }
-        false => agents::gate_holding(&asked, distro),
+    let mut gate = match paused {
+        Some(book) => agents::gate_of_distro(&asked, distro, &places::whose(), book),
+        None => agents::gate_holding(&asked, distro),
     };
     if distro.tisty_skills() {
         gate.admit_builtins(distro, bundled);
     }
-    Ok(gate)
+    gate
 }
 
 fn paused_here(session: &Session) -> Option<Book> {
-    Book::open(&session.paths.mirrors(), &tisty_core::machine::here()?).ok()
+    let mut book = Book::open(&session.paths.mirrors(), &tisty_core::machine::here()?).ok()?;
+    book.releases(session.state.released());
+    Some(book)
 }
 
 fn homes_in(name: &str) -> Answer<Homes> {
@@ -86,14 +86,16 @@ pub(crate) fn round_in(
     mine: &Ledger,
     ledger: &mut Ledger,
     bundled: &[Bundled],
-) -> Answer<Rounded> {
+) -> Rounded {
     let data = session.paths.data();
-    let gate = gate_for(session, mine, ledger, bundled)?;
+    let paused = mine.went_over().then(|| paused_here(session));
+    let known = !matches!(paused, Some(None));
+    let gate = gate_for(session, mine, ledger, bundled, paused.flatten().as_ref());
     let placed = places::targets(homes, &gate, ledger);
     if !ledger.tisty_skills() {
         unwritten(session, homes, ledger, &placed);
     }
-    let documents = agents_write(session);
+    let documents = known && agents_write(session);
     let going: Vec<places::Placed> = placed
         .iter()
         .filter(|one| documents || one.target.shipped())
@@ -104,7 +106,7 @@ pub(crate) fn round_in(
     if documents || !ledger.consented() {
         round.loose = taken_away(session, homes, &gate, ledger, &placed);
     }
-    Ok(round)
+    round
 }
 
 // Nothing comes back from a distro, so a file no document places any more goes, unless someone changed it there.
@@ -171,7 +173,7 @@ fn looked_in(
     let session = held(session);
     let mut ledger = ledger_of(session.paths.data(), name)?;
     let mine = Ledger::open(session.paths.data(), &here());
-    let round = round_in(&session, &homes, &mine, &mut ledger, &bundled_here())?;
+    let round = round_in(&session, &homes, &mine, &mut ledger, &bundled_here());
     Ok(counted(out, &round))
 }
 
