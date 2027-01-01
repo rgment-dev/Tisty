@@ -101,6 +101,11 @@ pub(in crate::mcp) fn kept_here(body: &str) -> String {
     unpathed_body(body)
 }
 
+// Paths go before the lines are joined: joined first, a fence that opens the text would take in all of it.
+pub(in crate::mcp) fn kept_on_one_line(body: &str) -> String {
+    tisty_core::text::one_line(&kept_here(body))
+}
+
 pub(in crate::mcp) const UNPATHED: &str = "A path on this machine reads as [path] here, unless it was written in backticks; the person \
      sees it whole in the window.";
 

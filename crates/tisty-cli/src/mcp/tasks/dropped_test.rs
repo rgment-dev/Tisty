@@ -262,6 +262,19 @@ fn a_path_in_the_reason_is_replaced() {
 }
 
 #[test]
+fn a_path_after_a_fence_that_opens_the_reason_is_replaced() {
+    let mut state = State::default();
+    let id = dropped_at(&mut state, "old plan", Some(100));
+    let body =
+        "```\ncd C:/shown\n```\nkept in C:/Users/someone/plan.txt\n/home/someone/notes says so";
+    with_log(&mut state, id, vec![noted(50, body)]);
+    assert_eq!(
+        reason_of(&state, id).as_deref(),
+        Some("``` cd C:/shown ``` kept in [path] [path] says so")
+    );
+}
+
+#[test]
 fn a_link_to_a_task_out_of_sight_is_masked_in_the_reason() {
     let mut state = State::default();
     let secret = dropped_at(&mut state, "secret title", Some(100));
@@ -272,6 +285,18 @@ fn a_link_to_a_task_out_of_sight_is_masked_in_the_reason() {
     let why = reason_of(&state, id).unwrap();
     assert!(!why.contains("secret title"), "{why}");
     assert!(why.contains("a task out of sight"), "{why}");
+}
+
+#[test]
+fn a_link_out_of_sight_broken_by_a_blank_line_is_masked_before_the_cut() {
+    let mut state = State::default();
+    let secret = dropped_at(&mut state, "secret title", Some(100));
+    state.tasks.get_mut(&secret).unwrap().hidden = true;
+    let id = dropped_at(&mut state, "old plan", Some(100));
+    let body = format!("{} [secret\n\ntitle](tisty:task/{secret})", "a".repeat(270));
+    with_log(&mut state, id, vec![noted(50, &body)]);
+    let why = reason_of(&state, id).unwrap();
+    assert!(!why.contains("secret"), "{why}");
 }
 
 #[test]

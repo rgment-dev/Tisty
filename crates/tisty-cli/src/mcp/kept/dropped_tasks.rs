@@ -4,7 +4,7 @@ use tisty_core::api::mcp::agent;
 use tisty_core::model::{LogEntry, Task, TaskId};
 
 use super::masked::masked;
-use super::naming_tasks::kept_here;
+use super::naming_tasks::kept_on_one_line;
 use super::refused::Refused;
 use super::shown::when;
 
@@ -34,9 +34,8 @@ fn reasoned(state: &State, task: &Task) -> Option<(String, bool)> {
         .by
         .as_ref()
         .is_some_and(|by| state.assistants.contains(by));
-    let plain = tisty_core::text::one_line(&entry.body);
+    let plain = kept_on_one_line(&entry.body);
     let plain = masked(state, &plain).unwrap_or(plain);
-    let plain = kept_here(&plain);
     if plain.is_empty() {
         return None;
     }
