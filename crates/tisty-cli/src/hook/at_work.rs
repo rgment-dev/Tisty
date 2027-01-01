@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use tisty_core::api::mcp::local_git::{is_worktree, origin, root_of};
 use tisty_core::api::mcp::session_id::SessionId;
 
-use super::said::{Client, Heard};
+use super::said::{Client, Heard, Hosted};
 use super::unrecorded::branch_of;
 
 /// The session a hook speaks for, as its own agent names it.

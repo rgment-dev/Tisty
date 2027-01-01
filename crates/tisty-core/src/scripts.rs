@@ -40,7 +40,7 @@ const PRINT_CHARS: usize = 12;
 const LONGEST_OWNER: usize = 64;
 const CLEARED_WITHIN: Duration = Duration::from_secs(1);
 // Each makes an interpreter load code before the script's own, and a relative one, from the folder it works in.
-const LOADS_MORE: [&str; 9] = [
+pub(crate) const LOADS_MORE: [&str; 9] = [
     "BASH_ENV",
     "ENV",
     "NODE_OPTIONS",
