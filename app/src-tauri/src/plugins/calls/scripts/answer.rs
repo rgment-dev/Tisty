@@ -13,6 +13,7 @@ use tisty_plugin::calls::things::{Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Listed, Refused, json, read};
 
 use crate::plugin_next::{Called, store};
+use crate::plugins::asking::files;
 use crate::plugins::asking::scripts::{Near, ask, given};
 use crate::plugins::kept::placed::standing::{self, on_this_computer};
 use crate::plugins::kept::scripts::{WSL, called as run_by, state_of};
@@ -40,7 +41,7 @@ pub fn answer(called: &Called<'_>) -> Result<Value, Fault> {
                     Ok(hanging(state, store::hung(state, pass.whole(), of)?))
                 },
                 filed: &|of| {
-                    let (said, at) = crate::plugin_files::script(&called.into(), of)?;
+                    let (said, at) = files::script(called, of)?;
                     Ok((said, standing::shown(&at)))
                 },
             };

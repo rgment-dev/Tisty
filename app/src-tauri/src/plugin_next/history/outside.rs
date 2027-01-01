@@ -16,9 +16,9 @@ use tisty_plugin::record::Installed;
 use super::filed::{Coming, Filed};
 use super::{DOCS, READ, RESTORE, Told};
 use crate::plugin_bridge::lacks;
-use crate::plugin_files;
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::standing::same;
+use crate::plugins::kept::placed::within;
 
 #[derive(Clone, Copy)]
 pub(super) struct Named<'a> {
@@ -176,7 +176,7 @@ impl Outside<'_> {
             named.place,
             named.file.unwrap_or("")
         );
-        plugin_files::within(self.private, place, named.file, |one| {
+        within::within(self.private, place, named.file, |one| {
             one.judged()?;
             let at = self.shelved_as(&one.at(), place);
             let name = at.file_name().unwrap_or_default().to_string_lossy();
@@ -265,7 +265,7 @@ fn told_of(
     (name, bytes): (&str, &[u8]),
     stopped: Stopped<'_>,
 ) -> Result<Told, Refused> {
-    let (covered, many) = plugin_files::covered(name, bytes, &key.seal(of), stopped)?;
+    let (covered, many) = within::covered(name, bytes, &key.seal(of), stopped)?;
     Ok(Told {
         print: match many {
             0 => key.print(of, bytes),

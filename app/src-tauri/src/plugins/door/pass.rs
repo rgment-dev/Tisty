@@ -1,17 +1,27 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+#[cfg(tisty_flag = "plugin_api_next")]
+use std::path::Path;
 use tauri::AppHandle;
 use tisty_core::State;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_core::event::Whose;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_core::model::FolderId;
 use tisty_core::model::Kept;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::accounts::{self, SIGN_IN, Service};
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::bridge::PRIVATE;
 use tisty_plugin::bridge::{LOCKED, Method, holds, unlocks};
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::Fault;
 use tisty_plugin::calls::Refused;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::family::Exit;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::record::Grant;
 use tisty_plugin::record::Installed;
 use tisty_plugin::share;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -20,14 +30,24 @@ use url::Url;
 use super::lacks;
 use super::reach::{Place, put_away};
 #[cfg(tisty_flag = "plugin_api_next")]
+use super::sight::sight;
+#[cfg(tisty_flag = "plugin_api_next")]
 use crate::Session;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugin_bridge::{cards::folder_reached, hidden::hidden};
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugin_letting;
 use crate::plugin_letting::{CONFIRMED, Letting};
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugin_sends::Who;
 use crate::plugins::kept::approved::{Approved, Package};
 use crate::plugins::kept::talked::converses;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::kept::{synced::whose, who::who};
 
 const READ: &str = "docs.read";
+#[cfg(tisty_flag = "plugin_api_next")]
+const SEES: &[&str] = &["tasks.read", READ, PRIVATE, LOCKED];
 
 /// One call let in, and what it asked of what the person granted. Only the door makes one.
 pub(crate) struct Pass {
@@ -43,6 +63,9 @@ enum Question {
     Doc(String, Place),
     Site(String),
     Linked(String),
+    /// What it was granted to see of the person's tasks and documents, for who looks at all of them at once.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    Sight(Vec<Grant>),
     #[cfg(tisty_flag = "plugin_api_next")]
     Service(Box<Service>),
 }
@@ -53,6 +76,8 @@ impl Question {
             Self::Holds(permission) => holds(record, permission),
             Self::Doc(permission, place) => place.is_reached(record, permission),
             Self::Linked(pattern) => record.linked.contains(pattern),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Self::Sight(all) => all.iter().all(|one| seeing(record).any(|now| now == one)),
             Self::Site(host) => share::hosts(record).contains(host),
             #[cfg(tisty_flag = "plugin_api_next")]
             Self::Service(service) => accounts::given(record).contains(service),
@@ -93,6 +118,38 @@ impl Pass {
         let place = Place::of(state, &self.record, kept, permission, held_back);
         let reached = self.asks(Question::Doc(permission.to_owned(), place));
         reached && (!unlocked || self.asks(Question::Holds(LOCKED.to_owned())))
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn seeing(record: &Installed) -> impl Iterator<Item = &Grant> {
+    let all = record.granted.iter();
+    all.filter(|one| SEES.contains(&one.id.as_str()) && record.within_ceiling(one))
+}
+
+/// What it sees of all the person has.
+#[cfg(tisty_flag = "plugin_api_next")]
+impl Pass {
+    /// Whether it sees a task or a document, or may be told of a tag or a file beside one.
+    pub(crate) fn sees(&self, state: &State, docs: &Path) -> impl Fn(&str) -> bool + use<> {
+        self.looks();
+        let sight = sight(state, &self.record).in_the_brain(docs, state);
+        move |id| sight.shows(id)
+    }
+
+    /// Whether the person keeps that document from it, and not only out of its reach.
+    pub(crate) fn kept_from(&self, state: &State, kept: &Kept) -> bool {
+        self.looks();
+        hidden(state, &self.record, kept)
+    }
+
+    pub(crate) fn sees_folder(&self, state: &State, id: FolderId) -> bool {
+        self.looks();
+        folder_reached(state, &self.record, id)
+    }
+
+    fn looks(&self) {
+        self.asks(Question::Sight(seeing(&self.record).cloned().collect()));
     }
 }
 
@@ -139,6 +196,16 @@ impl Pass {
 
     pub(crate) fn print(&self) -> &str {
         &self.record.print
+    }
+
+    /// As the person reads it.
+    pub(crate) fn who(&self) -> Who {
+        who(&self.record)
+    }
+
+    /// As what it keeps in Tisty is signed.
+    pub(crate) fn whose(&self) -> Whose {
+        whose(&self.record)
     }
 }
 

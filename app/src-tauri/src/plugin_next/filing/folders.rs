@@ -38,7 +38,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         wrote_beyond(asked.app);
         let done = vec![Done::new(Did::FolderMade, &made.name)];
         let made = made.clone();
-        offer(asked.app, asked.record, done, move |app| {
+        offer(asked.app, &asked.record.id, done, move |app| {
             undone(&app.state::<Mutex<Session>>(), &made)?;
             wrote_beyond(app);
             Ok(())

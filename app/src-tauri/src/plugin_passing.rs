@@ -14,7 +14,6 @@ use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::secrets::PASS;
 use tisty_plugin::record::Installed;
 
-use crate::plugin_next::Asked;
 use crate::plugin_sends::Who;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::from_window::only;
@@ -478,11 +477,30 @@ fn shown(
     }
 }
 
+/// A call that reads something for a plugin, and who would be asked of it.
+pub struct Reading<'a> {
+    pub app: &'a tauri::AppHandle,
+    pub who: Who,
+    pub print: &'a str,
+    /// Whether it may ask to have one as it is.
+    pub passes: bool,
+    pub page: Option<&'a str>,
+    pub stopped: &'a dyn Fn() -> bool,
+    pub asking: &'a dyn Fn(bool),
+}
+
+impl Reading<'_> {
+    fn standing(&self) -> Option<Installed> {
+        let now = self.app.state::<Approved>().record(&self.who.id);
+        now.filter(|now| now.print == self.print)
+    }
+}
+
 /// What to do with each of those, asking the person for the ones they said nothing of. With no permission, and in what
 /// a page only watches, nobody is asked: it is covered.
-pub fn said_of(asked: &Asked<'_>, all: &[Holding], from: &Source) -> Result<Vec<Word>, Refused> {
+pub fn said_of(asked: Reading<'_>, all: &[Holding], from: &Source) -> Result<Vec<Word>, Refused> {
     let covered = || vec![Word::Covered; all.len()];
-    if all.is_empty() || !holds(asked.record, PASS) {
+    if all.is_empty() || !asked.passes {
         return Ok(covered());
     }
     let passing = asked.app.state::<Passing>();
@@ -490,9 +508,8 @@ pub fn said_of(asked: &Asked<'_>, all: &[Holding], from: &Source) -> Result<Vec<
         let session = asked.app.state::<Mutex<crate::Session>>();
         crate::held(&session).paths.private()
     };
-    let who = crate::plugins::kept::who::who(asked.record);
     let readers = || {
-        let record = standing(asked.app, asked.record).filter(|now| holds(now, PASS));
+        let record = asked.standing().filter(|now| holds(now, PASS));
         record.and_then(|record| Readers::now(asked.app, &record, from.toward))
     };
     let door = Asking {
@@ -506,19 +523,22 @@ pub fn said_of(asked: &Asked<'_>, all: &[Holding], from: &Source) -> Result<Vec<
             asking: asked.asking,
         },
     };
-    door.said_of(who, asked.page, all, from)
+    door.said_of(asked.who.clone(), asked.page, all, from)
 }
 
 /// Whether the person said to leave it out of what the plugin reads, on any of its pages. Nobody is asked.
-pub fn left_out(asked: &Asked<'_>, one: &Holding, from: &Source) -> bool {
-    if !holds(asked.record, PASS) {
+pub fn left_out(asked: &Reading<'_>, one: &Holding, from: &Source) -> bool {
+    if !asked.passes {
         return false;
     }
+    let Some(record) = asked.standing() else {
+        return true;
+    };
     let session = asked.app.state::<Mutex<crate::Session>>();
     let private = crate::held(&session).paths.private();
-    let now = Readers::now(asked.app, asked.record, from.toward);
+    let now = Readers::now(asked.app, &record, from.toward);
     let passing = asked.app.state::<Passing>();
-    now.is_some_and(|now| passing.left_out(&private, &asked.record.id, (one, from), &now))
+    now.is_some_and(|now| passing.left_out(&private, &record.id, (one, from), &now))
 }
 
 fn standing(app: &tauri::AppHandle, record: &Installed) -> Option<Installed> {

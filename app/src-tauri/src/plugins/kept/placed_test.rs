@@ -45,7 +45,7 @@ fn a_permission_to_read_files_reads_none_until_a_place_is_chosen() {
     let none = Places::default();
     for place in ["notes", "a", "/", "C:", "~"] {
         assert_eq!(
-            readable(&record, &none, &none, place),
+            readable(&|id| granted(&record, id), &none, &none, place),
             Err(Refused::Missing)
         );
     }
@@ -73,7 +73,8 @@ fn only_what_was_given_to_be_read_is_read_and_with_the_permission_for_it() {
     let mut once = Places::default();
     once.keep(one("file", PlaceKind::Files, &[PlaceUse::Read]));
     let read = |granted: &[&str], place: &str| {
-        readable(&holding(granted), &lab.kept, &once, place).map(|one| one.id)
+        let record = holding(granted);
+        readable(&|id| super::granted(&record, id), &lab.kept, &once, place).map(|one| one.id)
     };
     assert_eq!(read(&["files.read"], "folder").unwrap(), "folder");
     assert_eq!(read(&["files.pick"], "file").unwrap(), "file");

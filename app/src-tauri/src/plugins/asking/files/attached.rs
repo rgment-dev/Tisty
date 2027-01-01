@@ -8,59 +8,85 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use serde::Serialize;
 use tisty_core::Paths;
 use tisty_core::api::documents::attach;
 use tisty_core::api::links::{brainsty, links};
 use tisty_core::api::sharing::veiled::Hides;
+use tisty_core::api::syncing::holes;
 use tisty_core::model::{DocId, Kept as Doc, Task};
 use tisty_core::state::State;
-use tisty_plugin::bridge::{holds, missing};
-use tisty_plugin::calls::files::FileForm;
+use tisty_plugin::calls::files::{FileForm, MOST_LISTED};
 use tisty_plugin::calls::things::{Inside, Thing};
 use tisty_plugin::calls::{Fault, Listed, Refused};
 use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::media;
-use tisty_plugin::record::Installed;
 
-use super::{Card, MOST_LISTED, Wanted, holes, missed, wants};
 use crate::finding::{changed_at, where_it_lies};
-use crate::plugin_bridge::cards::folder_reached;
 use crate::plugin_bridge::files::shared_shut;
-use crate::plugin_bridge::hidden::hidden;
-use crate::plugins::door::sight::Sight;
-use crate::plugins::door::sight::sight;
+use crate::plugin_next::Called;
+use crate::plugins::Pass;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::folders_up;
-use crate::plugins::kept::synced::whose;
+use crate::plugins::kept::placed::reading::missed;
 use crate::{Session, held};
 
 const ATTACHED: &str = "files.attached";
 const CONTENT: &str = "files.attached-content";
 
+/// The window lets go of a list that takes longer than a few seconds, and it would start again from nothing.
+pub const LISTS_WITHIN: Duration = Duration::from_secs(4);
+
+/// One file of a list. The window says its size, its date and its type in the person's language.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Card {
+    pub of: Thing,
+    pub name: String,
+    pub media: &'static str,
+    pub bytes: u64,
+    pub changed_at: Option<String>,
+}
+
+pub fn wants(endings: Option<&[String]>, name: &str) -> bool {
+    let ending = name.rsplit_once('.').map(|(_, ending)| ending);
+    endings.is_none_or(|all| {
+        ending.is_some_and(|ending| all.iter().any(|one| one.eq_ignore_ascii_case(ending)))
+    })
+}
+
+pub struct Wanted {
+    pub endings: Option<Vec<String>>,
+    pub deep: bool,
+    pub after: Option<String>,
+}
+
 pub struct Kept<'a> {
     pub session: &'a Mutex<Session>,
-    pub record: &'a Installed,
+    pub pass: &'a Pass,
     pub stopped: &'a dyn Fn() -> bool,
     /// How long a list looks before it hands back what it has.
     pub within: Duration,
+}
+
+pub fn kept_in<'a>(asked: &Called<'a>, session: &'a Mutex<crate::Session>) -> Kept<'a> {
+    Kept {
+        session,
+        pass: asked.pass,
+        stopped: asked.stopped,
+        within: LISTS_WITHIN,
+    }
 }
 
 struct Now {
     state: Arc<State>,
     paths: Paths,
     shared: Option<PathBuf>,
-    sight: Sight,
+    sees: Box<dyn Fn(&str) -> bool>,
     hidden: Vec<DocId>,
 }
 
 impl Kept<'_> {
-    fn may(&self, permission: &'static str) -> Result<(), Refused> {
-        match holds(self.record, permission) {
-            true => Ok(()),
-            false => Err(Refused::Lacks(missing(self.record, permission))),
-        }
-    }
-
     fn now(&self) -> Now {
         let (state, paths, shared) = {
             let session = held(self.session);
@@ -70,10 +96,10 @@ impl Kept<'_> {
                 session.shared_now(),
             )
         };
-        let sight = sight(&state, self.record).in_the_brain(&paths.docs(), &state);
+        let sees = Box::new(self.pass.sees(&state, &paths.docs()));
         let docs = state.docs.values();
         let hidden = docs
-            .filter(|one| hidden(&state, self.record, one))
+            .filter(|one| self.pass.kept_from(&state, one))
             .map(|one| one.id)
             .collect();
         Now {
@@ -81,12 +107,12 @@ impl Kept<'_> {
             state,
             paths,
             shared,
-            sight,
+            sees,
         }
     }
 
     pub fn list(&self, of: &Thing, wanted: &Wanted) -> Result<Listed<Card>, Fault> {
-        self.may(ATTACHED)?;
+        self.pass.needs(ATTACHED)?;
         caught_up(self.session)?;
         let now = self.now();
         let all = match of {
@@ -94,7 +120,7 @@ impl Kept<'_> {
                 attached,
                 version: None,
             } => return Ok(Listed::whole(vec![self.one(&now, attached)?])),
-            _ => now.files(self.record, of, wanted.deep)?,
+            _ => now.files(self.pass, of, wanted.deep)?,
         };
         let until = Instant::now() + self.within;
         let after = wanted.after.as_deref();
@@ -137,7 +163,7 @@ impl Kept<'_> {
         let users = now.users_of(id)?;
         let mut using = users.iter().take_while(|_| !(self.stopped)());
         let seen = now.state.kept.contains_key(id)
-            && (now.brought(self.record, id) || using.any(|one| now.uses(one, id)))
+            && (now.brought(self.pass, id) || using.any(|one| now.uses(one, id)))
             && !now.hides(&users, id);
         match seen {
             true => Ok(()),
@@ -149,12 +175,12 @@ impl Kept<'_> {
     /// Whether the plugin sees each file, or brought it, as all stands now.
     pub fn lent(&self) -> impl Fn(&str) -> bool {
         let now = self.now();
-        move |id| now.brought(self.record, id) || self.seen(&now, id).is_ok()
+        move |id| now.brought(self.pass, id) || self.seen(&now, id).is_ok()
     }
 
     /// Whether it is in sight now, and may be read whole.
     pub fn given(&self, file: &Inside) -> Result<(), Fault> {
-        self.may(CONTENT)?;
+        self.pass.needs(CONTENT)?;
         caught_up(self.session)?;
         self.one(&self.now(), file)?;
         Ok(())
@@ -168,7 +194,7 @@ impl Kept<'_> {
         most: u64,
         shape: impl FnOnce(&str, &[u8]) -> Result<T, Refused>,
     ) -> Result<T, Fault> {
-        self.may(match form {
+        self.pass.needs(match form {
             FileForm::Preview => ATTACHED,
             _ => CONTENT,
         })?;
@@ -187,11 +213,11 @@ impl Now {
     /// Whether that document or task is in sight and uses the file by what the plugin may read of it.
     fn uses(&self, user: &str, id: &str) -> bool {
         let task = user.parse().ok().and_then(|id| self.state.tasks.get(&id));
-        self.sight.shows(user) && task.is_none_or(|task| self.of_task(task).contains(id))
+        (self.sees)(user) && task.is_none_or(|task| self.of_task(task).contains(id))
     }
 
-    fn brought(&self, record: &Installed, id: &str) -> bool {
-        self.state.brought.get(id) == Some(&whose(record))
+    fn brought(&self, pass: &Pass, id: &str) -> bool {
+        self.state.brought.get(id) == Some(&pass.whose())
     }
 
     fn users_of(&self, id: &str) -> Result<Vec<String>, Refused> {
@@ -221,7 +247,7 @@ impl Now {
     }
 
     fn of_task(&self, task: &Task) -> BTreeSet<String> {
-        let shown = self.pages(task).filter(|one| self.sight.shows(&one.file));
+        let shown = self.pages(task).filter(|one| (self.sees)(&one.file));
         let mut all = links::files_of(task);
         all.extend(shown.flat_map(|page| self.of_page(page)));
         all
@@ -237,17 +263,9 @@ impl Now {
     }
 
     /// The files of what is in sight of that, by the documents and tasks that use them.
-    fn files(
-        &self,
-        record: &Installed,
-        of: &Thing,
-        deep: bool,
-    ) -> Result<BTreeSet<String>, Refused> {
+    fn files(&self, pass: &Pass, of: &Thing, deep: bool) -> Result<BTreeSet<String>, Refused> {
         let state = &self.state;
-        let docs = state
-            .docs
-            .values()
-            .filter(|one| self.sight.shows(&one.file));
+        let docs = state.docs.values().filter(|one| (self.sees)(&one.file));
         match of {
             Thing::Doc {
                 doc,
@@ -263,7 +281,7 @@ impl Now {
                 }
             }
             Thing::Task { task } => {
-                let shown = |id: &str| self.sight.shows(id);
+                let shown = |id: &str| (self.sees)(id);
                 let task = state
                     .tasks
                     .values()
@@ -274,7 +292,7 @@ impl Now {
             Thing::Folder { folder } => {
                 let id = folder.0.to_string();
                 let known = state.folders.keys().find(|one| one.to_string() == id);
-                if !known.is_some_and(|one| folder_reached(state, record, *one)) {
+                if !known.is_some_and(|one| pass.sees_folder(state, *one)) {
                     return Err(Refused::Missing);
                 }
                 let inside = docs.filter(|kept| match deep {

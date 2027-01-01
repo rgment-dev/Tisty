@@ -8,7 +8,7 @@ use tisty_plugin::calls::files::{PlaceKind, PlaceUse};
 use tisty_plugin::placed::{Placed, Places};
 use tisty_plugin::record::Installed;
 
-use super::{kept, locked, may};
+use super::{granted, kept, locked, may};
 use crate::plugins::kept::approved::Approved;
 use crate::{Answer, Refusal};
 
@@ -111,7 +111,8 @@ pub fn asked_now(
         .filter(|one| one.ticket == ticket && one.print == record.print)
         .cloned()
         .ok_or_else(|| Refusal::of("stopped"))?;
-    may(&record, &sheet.uses, sheet.kind, sheet.once).map_err(|_| Refusal::of("stopped"))?;
+    let needs = |id| granted(&record, id);
+    may(&needs, &sheet.uses, sheet.kind, sheet.once).map_err(|_| Refusal::of("stopped"))?;
     Ok((record, sheet))
 }
 

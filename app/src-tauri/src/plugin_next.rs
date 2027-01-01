@@ -10,7 +10,7 @@ use tisty_plugin::watching::{CLOCK, DOCS as WORDS, DRAFTS, PROCESSES, TASKS};
 use crate::Session;
 use crate::plugin_docs::HandAt;
 use crate::plugins::Pass;
-use crate::plugins::calls::{network, scripts};
+use crate::plugins::calls::{files, network, scripts};
 use crate::plugins::door::reach::{doc_reached, doc_within};
 
 mod activity;
@@ -20,7 +20,6 @@ pub mod bars;
 pub(crate) mod clock;
 mod device;
 pub mod drafts;
-mod files;
 pub mod filing;
 pub mod history;
 pub mod live;
@@ -36,6 +35,7 @@ pub mod talks;
 mod tending;
 pub mod texts;
 
+const ASIDE: &[&str] = &["files.setAside", "files.putBack", "files.listAside"];
 const DOCS: &str = "docs.read";
 
 /// One call of the next minor, let in already: the plugin holds what opens it. What it reaches is for whoever answers to judge.
@@ -107,7 +107,9 @@ type AnswersWithAPass = fn(&Called<'_>) -> Result<Value, Fault>;
 /// The families that ask the pass for each thing, and never see what was granted.
 fn passed(name: &str) -> Option<AnswersWithAPass> {
     Some(match name.split_once('.')?.0 {
+        _ if ASIDE.contains(&name) => return None,
         "clock" => clock::answer,
+        "files" | "places" => files::answer,
         "network" => network::answer,
         "processes" => scripts::answer,
         _ => return None,
@@ -120,12 +122,11 @@ fn answers(name: &str) -> Option<Answers> {
         "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
         "docs.removeEntries" => filing::answer,
         "tasks.update" | "tasks.close" => tending::answer,
-        "files.setAside" | "files.putBack" | "files.listAside" => aside::answer,
+        _ if ASIDE.contains(&name) => aside::answer,
         _ => match name.split_once('.')?.0 {
             "activity" => activity::answer,
             "device" => device::answer,
             "drafts" => drafts::answer,
-            "files" | "places" => files::answer,
             "history" => history::answer,
             "live" => live::answer,
             "mirror" => mirror::answer,

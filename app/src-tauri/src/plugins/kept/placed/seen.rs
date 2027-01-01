@@ -8,7 +8,7 @@ use tisty_plugin::placed::{Placed, Places};
 use tisty_plugin::record::Installed;
 
 use super::standing::{self, Here, on_this_computer};
-use super::{all_of, may, private_of};
+use super::{all_of, granted, may, private_of};
 
 /// Where a file of a place is, for the person alone: only in one they gave the plugin to read or to bring in from, and
 /// never through a link that leads out of it.
@@ -18,9 +18,10 @@ fn whereabouts(
     (one, once): (&Placed, bool),
     file: Option<&Inside>,
 ) -> Option<String> {
+    let needs = |id| granted(record, id);
     let sees = [PlaceUse::Read, PlaceUse::In]
         .into_iter()
-        .any(|its| one.uses.contains(&its) && may(record, &[its], one.kind, once).is_ok());
+        .any(|its| one.uses.contains(&its) && may(&needs, &[its], one.kind, once).is_ok());
     let real = here.stands(one).real.filter(|_| sees)?;
     let Some(file) = file else {
         return Some(standing::shown(&one.at));

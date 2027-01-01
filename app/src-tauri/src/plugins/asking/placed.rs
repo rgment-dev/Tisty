@@ -15,14 +15,14 @@ use tisty_plugin::calls::files::{
 use tisty_plugin::calls::noticed::HEAR;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::placed::{Placed, Places, endings};
-use tisty_plugin::record::Installed;
 use ulid::Ulid;
 
+use crate::plugins::Pass;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::placed::asked::{Placing, Sheet, asked_now};
 use crate::plugins::kept::placed::led::{Called, Look, tied_to};
 use crate::plugins::kept::placed::standing::{self, Here, on_this_computer};
-use crate::plugins::kept::placed::{all_of, card, granted, may, private_of};
+use crate::plugins::kept::placed::{all_of, card, may, private_of};
 use crate::wiring::places::Registered;
 use crate::{Answer, Refusal, Session, held};
 
@@ -100,7 +100,7 @@ pub type Mirrored<'a> = &'a dyn Fn(&str) -> bool;
 /// What the plugin has already goes back as it is; the rest is for the person to look at.
 fn sheet(
     here: &Here<'_>,
-    record: &Installed,
+    pass: &Pass,
     window: &str,
     asked: PlacesAsk,
     (kept, mirrored, called): (&Places, Mirrored<'_>, Called<'_>),
@@ -115,7 +115,7 @@ fn sheet(
     if uses.is_empty() {
         return Err(Refused::Invalid);
     }
-    may(record, &uses, asked.kind, once)?;
+    may(&|id| pass.needs(id), &uses, asked.kind, once)?;
     let said = asked.endings.0.into_iter().flatten().collect::<Vec<_>>();
     let said = said.iter().map(|one| one.as_str());
     // Elsewhere they only filter what the picker shows, which on Linux tells capitals apart.
@@ -131,7 +131,7 @@ fn sheet(
     };
     let distros = asked.distros.0.unwrap_or(false);
     if distros {
-        granted(record, WSL)?;
+        pass.needs(WSL)?;
     }
     let name = asked.place.0.as_ref().map(|one| one.as_str());
     let again = name.and_then(|name| kept.get(name)).cloned();
@@ -237,7 +237,7 @@ fn sheet(
         offers.insert(key, one);
     }
     let heard = !once && asked.kind == PlaceKind::Folder && uses.contains(&PlaceUse::Read);
-    let held = heard && Current::HOLDS_THOSE_ABOVE && granted(record, HEAR).is_ok();
+    let held = heard && Current::HOLDS_THOSE_ABOVE && pass.holds(HEAR);
     let shown = Shown {
         sheet: ticket.clone(),
         kind: asked.kind,
@@ -254,7 +254,7 @@ fn sheet(
     };
     let sheet = Sheet {
         ticket,
-        print: record.print.clone(),
+        print: pass.print().to_owned(),
         window: window.to_owned(),
         kind: asked.kind,
         uses,
@@ -300,18 +300,18 @@ fn called(app: &tauri::AppHandle) -> Called<'static> {
 pub fn ask(
     app: &tauri::AppHandle,
     window: &str,
-    record: &Installed,
+    pass: &Pass,
     asked: PlacesAsk,
     mirrored: Mirrored<'_>,
 ) -> Result<Shown, Fault> {
-    let (kept, for_once) = all_of(app, &private_of(app), &record.id, window)?;
+    let (kept, for_once) = all_of(app, &private_of(app), pass.id(), window)?;
     let called = called(app);
     let once = asked.once.0.unwrap_or(false);
     let before = if once { &for_once } else { &kept };
     let (sheet, shown) =
-        on_this_computer(|here| sheet(here, record, window, asked, (before, mirrored, called)))
+        on_this_computer(|here| sheet(here, pass, window, asked, (before, mirrored, called)))
             .ok_or(Refused::Failed)??;
-    app.state::<Placing>().ask(&record.id, sheet);
+    app.state::<Placing>().ask(pass.id(), sheet);
     Ok(shown)
 }
 

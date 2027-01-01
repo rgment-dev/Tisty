@@ -8,6 +8,7 @@ use tisty_plugin::placed::{Placed, Places};
 use tisty_plugin::record::Installed;
 
 use super::{Mirrored, Shown, WSL, sheet};
+use crate::plugins::door::pass::testing::passing;
 use crate::plugins::kept::placed::asked::Sheet;
 use crate::plugins::kept::placed::kept;
 use crate::plugins::kept::placed::led::Called;
@@ -82,7 +83,7 @@ impl Lab {
     pub fn ask(&self, record: &Installed, args: Value) -> Result<(Sheet, Shown), Refused> {
         let mirrored = |name: &str| self.mirrored.contains(&name);
         let from = (&self.kept, &mirrored as Mirrored<'_>, CALLED);
-        self.here(|here| sheet(here, record, "main", asking(args), from))
+        self.here(|here| sheet(here, &passing(record), "main", asking(args), from))
     }
 
     pub fn has_all(&self, record: &Installed, args: Value) -> bool {

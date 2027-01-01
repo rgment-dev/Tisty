@@ -56,7 +56,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
             false => Did::DocMoved,
         };
         let done = titles.iter().map(|title| Done::new(did, title)).collect();
-        offer(asked.app, asked.record, done, move |app| {
+        offer(asked.app, &asked.record.id, done, move |app| {
             undone(&app.state::<Mutex<Session>>(), &moved)?;
             wrote_beyond(app);
             Ok(())

@@ -28,7 +28,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     };
     let done = Done::new(Did::EntriesGone, &taken.title).several(taken.count());
     let taken = Mutex::new(taken);
-    offer(asked.app, asked.record, vec![done], move |app| {
+    offer(asked.app, &asked.record.id, vec![done], move |app| {
         let session = app.state::<Mutex<Session>>();
         let back = placed::returned(&session, &taken);
         if let Some(stirred) = back.stirred {

@@ -1,5 +1,7 @@
 pub(crate) mod agents;
 pub(crate) mod changed;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod files;
 pub(crate) mod linked;
 pub(crate) mod linked_places;
 #[cfg(tisty_flag = "plugin_api_next")]
