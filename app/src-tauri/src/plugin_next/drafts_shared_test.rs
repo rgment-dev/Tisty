@@ -752,7 +752,9 @@ fn a_page_that_saves_a_listed_draft_saved_already_goes_on_from_what_it_was_given
         save(&room, &who, other, &draft).unwrap();
         let print = room.print(&doc);
         if reads {
-            room.drafts.read_again(&key_of(&who), PAGE.name, &print);
+            for one in [&print, "of one of its entries"] {
+                room.drafts.read_again(&key_of(&who), PAGE.name, one);
+            }
         }
         assert_eq!(
             save(&room, &who, PAGE, &draft).unwrap()["print"],
@@ -765,6 +767,50 @@ fn a_page_that_saves_a_listed_draft_saved_already_goes_on_from_what_it_was_given
         save(&room, &who, PAGE, &next).unwrap();
         assert_eq!(room.body(&doc), both.replace("mine", "mine and more"));
     }
+}
+
+#[test]
+fn a_draft_given_after_its_document_was_read_is_what_the_page_goes_on_from() {
+    let room = room();
+    let who = scribe();
+    let doc = room.doc(LINES);
+    let was = room.print(&doc);
+    let other = Page::one("other");
+    let mine = LINES.replace("first", "first, mine");
+    let draft = hold_of(&room, other, &doc, (&mine, &was), None);
+    assert_eq!(room.items(&who, PAGE).len(), 1);
+
+    let both = mine.replace("second", "second, others");
+    let print = docs::print_of_text(&both);
+    room.drafts.read_again(&key_of(&who), PAGE.name, &print);
+    assert_eq!(room.items(&who, PAGE).len(), 1);
+    hold_of(&room, other, &doc, (&both, &was), Some(&draft));
+    save(&room, &who, other, &draft).unwrap();
+    assert_eq!(room.print(&doc), print);
+
+    save(&room, &who, PAGE, &draft).unwrap();
+    let more = mine.replace("mine", "mine and more");
+    let next = hold_of(&room, PAGE, &doc, (&more, &print), None);
+    save(&room, &who, PAGE, &next).unwrap();
+    assert_eq!(room.body(&doc), both.replace("mine", "mine and more"));
+}
+
+#[test]
+fn a_page_that_goes_on_with_a_listed_new_entry_it_saved_writes_it_once() {
+    let room = room();
+    let who = scribe();
+    let to = said!({ "kind": "ideas", "title": "Ideas" });
+    let args = said!({ "to": to, "text": "begun" });
+    let draft = held_as(&room, &who, Page::one("other"), args);
+    assert_eq!(room.items(&who, PAGE).len(), 1);
+    let saved = save(&room, &who, PAGE, &draft).unwrap();
+    let doc = saved["things"][0]["doc"].as_str().unwrap().to_owned();
+
+    let args =
+        said!({ "draft": draft, "to": to, "text": "begun and more", "print": saved["print"] });
+    let next = held_as(&room, &who, PAGE, args);
+    let _ = save(&room, &who, PAGE, &next);
+    assert_eq!(room.body(&doc).matches("begun").count(), 1);
 }
 
 #[test]

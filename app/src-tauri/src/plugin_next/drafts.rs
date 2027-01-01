@@ -720,8 +720,10 @@ impl Desk<'_> {
         };
         let mut items = Vec::new();
         for draft in all.into_iter().filter(|one| wanted(&one.to)) {
-            if let Ok(now) = self.now_of(&draft) {
-                self.drafts.given(&self.key, self.writer, &draft);
+            // One that another page saved since it was listed is in its place, and no longer here to go on with.
+            if let Ok(now) = self.now_of(&draft)
+                && let Ok(draft) = self.drafts.given(&self.key, self.writer, &draft.id)
+            {
                 items.push(self.card(draft, now.as_deref())?);
             }
         }
@@ -791,7 +793,7 @@ impl Desk<'_> {
             }
             To::Into { doc } => {
                 let class = self.class_of(doc).ok_or(Refused::Missing)?;
-                return self.anew(&draft, class, said!({ "doc": doc }));
+                self.anew(&draft, class, said!({ "doc": doc }))?
             }
             To::New {
                 kind, title, note, ..
@@ -800,7 +802,7 @@ impl Desk<'_> {
                 if let Some(title) = title {
                     asked["title"] = title.as_str().into();
                 }
-                return self.anew(&draft, kind, asked);
+                self.anew(&draft, kind, asked)?
             }
             To::Entry { doc, entry } => {
                 now.ok_or(Refused::Missing)?;

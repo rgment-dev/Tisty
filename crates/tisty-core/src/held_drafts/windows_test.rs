@@ -116,7 +116,7 @@ impl Room<'_> {
         };
         let kept = self.drafts.all(PLUGIN).unwrap();
         for one in &kept {
-            self.drafts.given(PLUGIN, &window.name, one);
+            self.drafts.given(PLUGIN, &window.name, &one.id).unwrap();
         }
         if !kept.is_empty() && self.dice.roll(2) == 0 {
             let one = &kept[self.dice.roll(kept.len())];

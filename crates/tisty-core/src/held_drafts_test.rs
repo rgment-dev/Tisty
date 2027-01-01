@@ -75,11 +75,9 @@ fn again(room: &Path) -> HeldDrafts {
 
 /// What a page that asks for the drafts is given.
 fn listed(drafts: &HeldDrafts, page: &str) -> Vec<Draft> {
-    let all = drafts.all(PLUGIN).unwrap();
-    for one in &all {
-        drafts.given(PLUGIN, page, one);
-    }
-    all
+    let all = drafts.all(PLUGIN).unwrap().into_iter();
+    all.map(|one| drafts.given(PLUGIN, page, &one.id).unwrap())
+        .collect()
 }
 
 fn texts(room: &Path) -> Vec<String> {

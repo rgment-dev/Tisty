@@ -534,11 +534,13 @@ impl HeldDrafts {
         Ok(self.turn().every(&home)?)
     }
 
-    /// That page was given the words of a draft as they are there, and may go on with them.
-    pub fn given(&self, plugin: &str, writer: &str, draft: &Draft) {
-        if let Ok(home) = self.home(plugin) {
-            self.turn().told(&home, writer, draft);
-        }
+    /// A draft as it is now, for that page to read and go on with.
+    pub fn given(&self, plugin: &str, writer: &str, id: &str) -> Answer<Draft> {
+        let home = self.home(plugin)?;
+        let live = &mut *self.turn();
+        let draft = found(live, &home, id)?;
+        live.told(&home, writer, &draft);
+        Ok(draft)
     }
 
     pub fn one(&self, plugin: &str, id: &str) -> Answer<Draft> {

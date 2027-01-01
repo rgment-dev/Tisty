@@ -132,7 +132,7 @@ fn a_tail_of_nonsense_takes_nothing_with_it() {
         std::fs::write(file_of(room.path(), &id), [&bytes, tail].concat()).unwrap();
         let read = HeldDrafts::of(room.path().to_owned());
         let draft = read.all(PLUGIN).unwrap().remove(0);
-        read.given(PLUGIN, "page", &draft);
+        read.given(PLUGIN, "page", &draft.id).unwrap();
         assert_eq!(draft.text, *texts.last().unwrap());
         hold_over(&read, Some(&id), Some(&draft), "from the start on", 60);
         let after = HeldDrafts::of(room.path().to_owned());
