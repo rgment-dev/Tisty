@@ -5,13 +5,12 @@ use std::sync::Mutex;
 use serde::Serialize;
 use tisty_plugin::api::SERVED;
 use tisty_plugin::approved::{self, has_arrived, is_removed};
-use tisty_plugin::archive::LIMITS;
 use tisty_plugin::backing::{self, Backs};
 pub use tisty_plugin::bundled::OFFICIALS;
 use tisty_plugin::bundled::{self, Before, Prints, Settled};
 use tisty_plugin::given::{self, Hold};
 use tisty_plugin::health::HEALTH;
-use tisty_plugin::locale::{self, Locales};
+use tisty_plugin::locale;
 use tisty_plugin::manifest::Manifest;
 use tisty_plugin::package::Package;
 use tisty_plugin::record::{ARRIVED, Installed, PACKAGES, RECORDS, REMOVED, Standing};
@@ -19,8 +18,10 @@ use tisty_plugin::runs::Here;
 use tisty_plugin::safe::LAUNCHES;
 use tisty_plugin::update::Paused;
 
-// The officials the installer carries, each under `plugins/<id>/` among its resources.
-pub const CARRIED: &str = "plugins";
+#[cfg(test)]
+pub use crate::plugins::kept::carried::named;
+use crate::plugins::kept::carried::read;
+pub use crate::plugins::kept::carried::{CARRIED, carried, copy_of};
 
 include!(concat!(env!("OUT_DIR"), "/officials.rs"));
 
@@ -35,28 +36,6 @@ pub fn alone() -> std::sync::MutexGuard<'static, ()> {
     SETTLING
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
-fn read(folder: &Path, under: &str, into: &mut BTreeMap<String, Vec<u8>>) -> Option<()> {
-    for entry in std::fs::read_dir(folder).ok()? {
-        let entry = entry.ok()?;
-        let name = entry.file_name().into_string().ok()?;
-        let path = if under.is_empty() {
-            name
-        } else {
-            format!("{under}/{name}")
-        };
-        let kind = entry.file_type().ok()?;
-        if kind.is_dir() {
-            read(&entry.path(), &path, into)?;
-        } else if kind.is_file() {
-            into.insert(path, std::fs::read(entry.path()).ok()?);
-            if into.len() > LIMITS.files {
-                return None;
-            }
-        }
-    }
-    Some(())
 }
 
 fn record_in(cache: &Path, id: &str) -> Option<Installed> {
@@ -392,14 +371,6 @@ pub fn away(resources: &Path, cache: &Path, tongue: &str) -> Vec<Away> {
         .collect()
 }
 
-/// The files of the copy the installer carries of one of Tisty's own, read with no network.
-pub fn copy_of(resources: &Path, id: &str) -> Option<BTreeMap<String, Vec<u8>>> {
-    let id = OFFICIALS.into_iter().find(|one| *one == id)?;
-    let mut contents = BTreeMap::new();
-    read(&resources.join(CARRIED).join(id), "", &mut contents)?;
-    Some(contents)
-}
-
 #[cfg(not(test))]
 pub fn backed_by() -> Prints<'static> {
     PRINTS
@@ -408,26 +379,6 @@ pub fn backed_by() -> Prints<'static> {
 // What a build carries changes with each version published, so the tests run over samples of their own.
 #[cfg(test)]
 pub use tests::backed_by;
-
-pub fn carried(resources: &Path, id: &str) -> Option<(Manifest, Locales)> {
-    let package = Package::from_contents(copy_of(resources, id)?).ok()?;
-    let manifest = tisty_plugin::manifest::read(package.manifest()).ok()?;
-    let locales = locale::read(&manifest, &package).unwrap_or_default();
-    Some((manifest, locales))
-}
-
-fn carried_name(resources: &Path, id: &str, tongue: &str) -> Option<String> {
-    let (manifest, locales) = carried(resources, id)?;
-    Some(locale::named(&locales, &manifest.name, tongue).to_owned())
-}
-
-/// What a plugin is called in the person's language, open or not: one of Tisty's own goes by what the installer's copy says.
-pub fn named(resources: Option<&Path>, cache: &Path, record: &Installed, tongue: &str) -> String {
-    resources
-        .and_then(|resources| carried_name(resources, &record.id, tongue))
-        .or_else(|| approved::called(cache, record, tongue))
-        .unwrap_or_else(|| record.name.clone())
-}
 
 // Each official the installer carries: installed once, kept up to date, never back after the person removed it.
 pub fn settle_officials(

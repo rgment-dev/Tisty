@@ -12,12 +12,13 @@ use tisty_plugin::trust::Provenance;
 use tisty_plugin::update::Paused;
 
 use crate::plugins::kept::asked::key_of;
+use crate::plugins::kept::carried::name_of;
 use crate::plugins::kept::community::community_on;
 use crate::plugins::kept::record::{in_one, installed, record_of, records_at};
 use crate::plugins::running::bundled::{backed_by, backs_at};
 use crate::plugins::running::granting::narrow;
 use crate::plugins::running::keys::Keyring;
-use crate::plugins::running::listing::{Row, judged_now, name_of, row_of};
+use crate::plugins::running::listing::{Row, judged_now, row_of};
 use crate::plugins::running::looking::{Judged, Looking, Source};
 use crate::plugins::running::open::locales_of;
 use crate::plugins::running::places::{Places, places_in};

@@ -11,6 +11,7 @@ use tisty_plugin::record::{Installed, Standing};
 
 use crate::answers::directory::by_an_account;
 use crate::plugins::kept::asked::{Asked, granted, offered};
+use crate::plugins::kept::carried::name_of;
 use crate::plugins::kept::community::community_on;
 use crate::plugins::kept::record::{installed, record_of};
 use crate::plugins::kept::who::provenance_name;
@@ -258,23 +259,6 @@ pub(crate) fn judged_now(
     let now = record_of(cache, &record.id)?;
     let backed = as_said(cache, &now, backs);
     Ok((now, backed))
-}
-
-pub(crate) fn name_of(
-    app: &tauri::AppHandle,
-    session: &Mutex<Session>,
-    record: &Installed,
-) -> String {
-    use tauri::Manager;
-    let (cache, tongue) = {
-        let now = held(session);
-        (
-            now.paths.plugins(),
-            crate::native::lang(now.locale.as_deref()),
-        )
-    };
-    let resources = app.path().resource_dir().ok();
-    crate::plugins::running::bundled::named(resources.as_deref(), &cache, record, tongue)
 }
 
 pub(crate) fn waits_for_an_answer(app: &tauri::AppHandle, cache: &Path, id: &str) -> bool {
