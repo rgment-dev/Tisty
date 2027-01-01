@@ -144,6 +144,28 @@
         "unfit": "Un espejo puso ahí uno igual, conecta un servidor a un asistente, el archivo no puede recibirlo como está ahora, o se llega a él por un enlace."
       }
     },
+    "files.forgetAside": {
+      "since": "1.1.0",
+      "does": "Deja de guardar un fragmento que sacó `files.setAside`, sin devolverlo a su archivo.",
+      "notes": [
+        "Siempre se le pregunta antes a la persona, que ve el fragmento entero con sus contraseñas y claves tapadas. Si acepta, Tisty ya no puede devolverlo.",
+        "El archivo no se lee ni se escribe. Funciona aunque el archivo o su lugar ya no existan.",
+        "Las copias que Tisty guardó del archivo antes de escribir en él no se borran, y pueden contener el fragmento.",
+        "Si el archivo ya tiene el fragmento, usa `files.putBack`: lo suelta sin preguntar.",
+        "Requiere el mismo permiso que apartarlo.",
+        "Requiere un clic o una tecla justo antes de la llamada.",
+        "Si la persona ya dijo que no a ese mismo fragmento, o dijo que no tres veces seguidas, responde `declined` sin preguntar."
+      ],
+      "params": {
+        "aside": "Lo que dio `files.setAside` o `files.listAside`."
+      },
+      "errors": {
+        "denied": "Falta un permiso, o la persona no hizo clic ni presionó una tecla justo antes.",
+        "invalid": "Falta un parámetro, no existe o no está bien formado.",
+        "missing": "El plugin no tiene apartado ese fragmento.",
+        "unfit": "Tisty no puede mostrar el fragmento con sus contraseñas y claves tapadas, así que no pregunta."
+      }
+    },
     "files.listAside": {
       "since": "1.1.0",
       "does": "Lista los fragmentos que el plugin apartó en este equipo y todavía no ha devuelto.",
@@ -309,6 +331,13 @@
     "FilesPutBackArgs": {
       "since": "1.1.0",
       "is": "Parámetros de `files.putBack`.",
+      "fields": {
+        "aside": "Lo que dio `files.setAside` o `files.listAside`."
+      }
+    },
+    "FilesForgetAsideArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `files.forgetAside`.",
       "fields": {
         "aside": "Lo que dio `files.setAside` o `files.listAside`."
       }

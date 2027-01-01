@@ -799,7 +799,28 @@
         "fields": "Lo que `docs.get` daría en `fields` para el contenido que espera. `null` si no tiene ninguno, si no se pidieron, si el plugin no puede leer ese contenido o si lo que espera no es un documento entero.",
         "wordsFields": "Lo que `docs.get` daría en `wordsFields` para el contenido que espera, o `null`.",
         "mirror": "Nombre que el plugin dio a su espejo donde está el choque. `null` si no es un choque.",
-        "place": "Nombre que el plugin dio al lugar donde está el archivo del choque. `null` si no es un choque."
+        "place": "Nombre que el plugin dio al lugar donde está el archivo del choque. `null` si no es un choque.",
+        "computer": "Equipo en el que se escribió. `null` si Tisty no lo sabe, como con el archivo de un choque.",
+        "before": "Sobre qué se propuso un cambio, para pasarlo a `history.compare`: el documento mientras siga diciendo eso, que requiere `docs.read`, o la versión que lo decía, que requiere `history.read`. `null` si ya no se conserva, si el plugin no puede leerlo o si no es un cambio propuesto sobre un documento.",
+        "signs": "Lo que conviene mirar con cuidado en el contenido que espera. Si `before` tiene valor, solo lo que agrega el cambio; si no, en todo el contenido. En un documento, `network` y `credentials` se buscan solo en los bloques de código. Vacío si no se encontró nada; `null` si Tisty no se lo puede decir al plugin, por ejemplo porque no puede leer ese contenido."
+      }
+    },
+    "ReviewComputer": {
+      "since": "1.1.0",
+      "is": "Equipo en el que se escribió algo.",
+      "values": {
+        "this": "El equipo en el que se ejecuta el plugin.",
+        "another": "Otro equipo de la persona."
+      }
+    },
+    "ReviewSign": {
+      "since": "1.1.0",
+      "is": "Algo del contenido que conviene mirar con cuidado. Es un aviso, no un veredicto, y puede equivocarse.",
+      "values": {
+        "secret": "Contiene una contraseña o una clave que Tisty reconoce. Si solo cambia el valor de una que ya estaba, no se avisa.",
+        "fetched": "Ejecuta contenido que descarga.",
+        "network": "Su código se conecta a la red.",
+        "credentials": "Su código lee credenciales."
       }
     },
     "ReviewKind": {

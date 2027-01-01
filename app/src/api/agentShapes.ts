@@ -59,6 +59,8 @@ export interface AgentsState {
   readonly folder: string | null;
   readonly held: number;
   readonly consented: boolean;
+  /** What was said on this computer cannot be read now, so nobody knows whether there is a yes. */
+  readonly unread?: boolean;
   readonly allOn: boolean;
   readonly assistants: readonly AgentFound[];
 }

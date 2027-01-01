@@ -3,39 +3,35 @@ use serde_json::json;
 use super::*;
 use crate::plugins::asking::placed::testing::*;
 use crate::plugins::kept::placed::file;
+use crate::plugins::kept::placed::standing::same;
 
 #[test]
 fn the_folders_of_before_are_kept_as_if_the_person_had_said_yes_to_them() {
     let mut lab = Lab::new();
     let private = tempfile::tempdir().unwrap();
     let record = holding(&["files.read"]);
-    let notes = lab.folder("notes");
-    let other = lab.folder("other");
+    lab.folder("notes");
     lab.folder(".ssh");
     let helper = lab.folder(".helper-two");
-    lab.folder(".helper-one");
-    let gone = lab.home.path().join("gone");
-    let shut = lab.home.path().join(".ssh");
-    let used = |name, at, real| Used {
-        name,
-        at,
-        real,
-        uses: &[PlaceUse::Read],
+    let used = |name: &str, at: &str| Used {
+        name: name.to_owned(),
+        at: at.to_owned(),
+        uses: vec![PlaceUse::Read],
+        inside: None,
     };
-    let keep = |lab: &Lab, all: &[Used<'_>]| {
+    let keep = |lab: &Lab, all: &[Used]| {
         lab.here(|here| used_here(here, &record, (private.path(), CALLED), all))
     };
     let all = [
-        used("notes", "{home}/notes", notes.as_path()),
-        used("elsewhere", "{home}/notes", other.as_path()),
-        used("gone", "{home}/gone", gone.as_path()),
-        used("helper", "{home}/.helper-*", helper.as_path()),
-        used("shut", "{home}/.ssh", shut.as_path()),
+        used("notes", "{home}/notes"),
+        used("gone", "{home}/gone"),
+        used("helper", "{home}/.helper-two"),
+        used("shut", "{home}/.ssh"),
     ];
     let kept = keep(&lab, &all).unwrap();
     assert_eq!((kept.len(), kept[0].as_str()), (2, "notes"));
     lab.kept = read(private.path(), &record.id).unwrap();
-    assert!(standing::same(&lab.kept.get(&kept[1]).unwrap().at, &helper));
+    assert!(same(&lab.kept.get(&kept[1]).unwrap().at, &helper));
     let args = json!({
         "kind": "folder", "uses": ["read"], "suggest": [{ "place": "notes", "at": "{home}/notes" }],
     });
@@ -54,7 +50,7 @@ fn the_folders_of_before_are_kept_as_if_the_person_had_said_yes_to_them() {
 }
 
 /// Who may keep a place without asking the person. A call of a plugin or of the window is never one of them.
-const KEEP_USED: &[&str] = &["carried.rs"];
+const KEEP_USED: &[&str] = &["carried.rs", "crossing.rs"];
 
 #[test]
 fn no_call_of_a_plugin_nor_of_the_window_keeps_a_place_without_asking() {

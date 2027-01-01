@@ -60,6 +60,7 @@ pub const FAMILY: Family = Family {
         asks("files.putBack", BY_PIECES)
             .leaves(Exit::Beyond)
             .ready(),
+        asks("files.forgetAside", BY_PIECES).ready(),
         reads("files.listAside", BY_PIECES)
             .may(&["files.read"])
             .ready(),
@@ -401,6 +402,8 @@ pub enum MirrorMay {
     Review,
     /// Ask where it goes here, with places.ask.
     Place,
+    /// Ask for the yes it lacks here, with mirror.set and the same it was set with.
+    Set,
     /// Undo it, with mirror.drop.
     Drop,
 }
@@ -457,7 +460,7 @@ pub struct MirrorPaused {
 pub struct MirrorCard {
     /// The name of the mirror.
     pub mirror: String,
-    /// What it keeps. Null when it is only outside, when the mirror has nothing to keep yet, and when it chooses by what they say and the plugin has no docs.read. Those two have no ends either.
+    /// What it keeps. Null when it is only outside, when the mirror has nothing to keep yet, and when it chooses by what they say and the plugin has no docs.read. Those two have no ends either, but for the places that wait for the person.
     pub of: Option<Thing>,
     /// Which way it goes.
     pub way: MirrorWay,
@@ -549,10 +552,10 @@ pub struct MirrorDrop {
     /// Whether to take its files away too, which Tisty asks the person and keeps a copy of. Left out, they stay as they are.
     #[serde(default)]
     pub remove: Maybe<bool>,
-    /// One document alone, or several, fifty at most, with the files they left behind. The mirror stays, and each of them is paused in every place it still goes to. Of several, all the files go or none does. Only with remove.
+    /// One document alone, or several, fifty at most. The mirror stays. With remove, the files they left behind go, all of them or none, and each document is paused on this computer in every place it still goes to. Without it, each leaves the mirror on all the person's computers, with its file and its document as they are, until the person lets it back in.
     #[serde(default)]
     pub of: Maybe<MirrorDropOf>,
-    /// One of its places alone. The mirror stays, and is paused there. Only with remove.
+    /// One of its places alone. The mirror stays, and is paused there. Only with remove, or with of.
     #[serde(default)]
     pub place: Maybe<Text<LONGEST_PLACE>>,
 }

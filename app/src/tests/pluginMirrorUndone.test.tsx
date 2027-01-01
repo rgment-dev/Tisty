@@ -142,6 +142,21 @@ it("asks once for several things, and says how many, which and every file that g
   expect(yes).toHaveBeenCalledTimes(1);
 });
 
+it("says that a document that leaves a mirror keeps its file, and how it comes back", async () => {
+  call.mockResolvedValue(shown({ whole: false, of: [{ title: "Trip" }] }));
+  render(<PluginAsking />);
+  const asked = ask({ mirror: "notes", of: { doc: "a" } });
+  await settle();
+  screen.getByRole("dialog", { name: fill("pluginUndoTitle", "Acme") });
+  screen.getByText(t("pluginUndoStops"));
+  screen.getByText(t("pluginUndoStays"));
+  screen.getByText(fill("pluginUndoOne", "Trip"));
+  screen.getByText(fill("pluginUndoLetBack", t("pluginMirrorsGoOn")));
+  expect(screen.queryByText(t("pluginUndoNone"))).toBeNull();
+  await press(t("pluginUndoYes"));
+  expect(await asked).toEqual(DONE);
+});
+
 it("has no yes when one of several cannot go", async () => {
   const at = "C:/away/notes/Plan.md";
   const one = { title: "Plan", at, part: null, stays: "Somebody changed it.", taken: null };

@@ -26,8 +26,8 @@ use crate::plugin_next::mirror::forming::{Ask, Forms, Wanted};
 use crate::plugin_next::mirror::here::{Ground as Judge, named};
 use crate::plugin_next::mirror::shape::Unshaped;
 use crate::plugin_next::mirror::{folder_seen, found, keeps, needs, reached};
-use crate::plugin_next::store;
 use crate::plugins::kept::placed::standing::Here as Computer;
+use crate::plugins::kept::stored as store;
 use crate::plugins::kept::synced::whose;
 use crate::session::{Aside, Reads};
 use crate::viewing::Stirred;
@@ -165,6 +165,14 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         Err(Unread::Newer) => return Ran::Stuck(Stuck::Newer),
         Err(_) => return Ran::Stuck(Stuck::Unread),
     };
+    // Said on the disk too: each file is asked about there right before it is written.
+    let released = seen.state().released();
+    if book.releases(released.clone()) {
+        let said = Book::change(&home, ground.machine, |book| book.releases(released));
+        if said.is_err() {
+            return Ran::Stuck(Stuck::Unread);
+        }
+    }
     let owners = owners(seen.state(), &book);
     let whose: BTreeSet<&Whose> = owners.values().map(|one| &one.whose).collect();
     let records: Vec<Installed> = whose.into_iter().filter_map(ground.standing).collect();
@@ -244,6 +252,11 @@ pub fn round(ground: &Ground<'_>) -> Ran {
     let ask: Ask<'_> = &|one, piece| {
         let still = table.borrow_mut().stands(one.from, one.id, &one.at);
         still.map_err(|_| Unshaped::Withdrawn)?;
+        // What the person said was weighed with the permissions it had then.
+        let now = unsigned(one.from).and_then(|(by, ..)| (ground.standing)(&by));
+        if now.as_ref() != Some(one.record) {
+            return Err(Unshaped::Withdrawn);
+        }
         let known = lacking.iter().find(|known| {
             let thing = known.thing;
             (thing.from, thing.doc, &thing.at) == (one.from, one.id, &one.at)
@@ -456,7 +469,7 @@ fn heard<'a>(
 }
 
 // Never waited for: whoever has it does all there is to do, and this one looks again later.
-fn turn(home: &Path) -> Result<File, TryLockError> {
+pub(super) fn turn(home: &Path) -> Result<File, TryLockError> {
     std::fs::create_dir_all(home).map_err(TryLockError::Error)?;
     let one = File::options()
         .create(true)

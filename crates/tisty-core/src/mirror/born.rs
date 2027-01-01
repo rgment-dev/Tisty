@@ -316,6 +316,10 @@ impl Bearing<'_> {
         if been.iter().any(|id| self.removed(*id)) {
             return Some(Fresh::Removed);
         }
+        let out = |id: &DocId| self.book.is_released(&self.from, &id.to_string());
+        if been.iter().any(out) {
+            return None;
+        }
         let kept = |id: &DocId| state.docs.get(id);
         let arriving = been.iter().copied().find(|id| kept(id).is_none());
         let shut = |id: &DocId| {
@@ -499,10 +503,13 @@ pub(super) fn brings(
     if printed(now) != goes_back {
         return Err(Why::Moving);
     }
-    if covered(now) {
-        return Err(Why::Covered);
-    }
-    let (says, hid) = let_in(one, now, one.hides())?.unwrap_or_else(|| (now.to_vec(), 0));
+    let says = match covered(now) {
+        true => one
+            .comes_whole(now, one.hides(), Why::Marked)
+            .map(|()| None)?,
+        false => let_in(one, now, one.hides())?,
+    };
+    let (says, hid) = says.unwrap_or_else(|| (now.to_vec(), 0));
     let (words, finish) = read(one.form, one.words, &says)?;
     Ok((words, finish, hid))
 }

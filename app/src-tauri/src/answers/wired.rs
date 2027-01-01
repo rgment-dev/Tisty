@@ -5,6 +5,7 @@ use std::sync::Mutex;
 use tisty_core::api::syncing::agents::Ledger;
 
 use super::agents::{Agent, agent_apart};
+use super::agents_ledger;
 use crate::wiring::Bringer;
 use crate::wiring::agents::Homes;
 use crate::{Answer, Refusal, Session, held, waking, wiring};
@@ -113,14 +114,14 @@ fn records_read(session: &Mutex<Session>, id: &str, allowed: bool) {
     if !wiring::brings(id) {
         return;
     }
-    let data = held(session).paths.data().to_path_buf();
+    let paths = held(session).paths.clone();
     let machine = tisty_core::machine::here().unwrap_or_default();
-    let mut ledger = Ledger::open(&data, &machine);
+    let mut ledger = agents_ledger::open(&paths, &machine);
     if ledger.reads_records(id) == allowed || !ledger.named() {
         return;
     }
     ledger.read_records(id, allowed);
-    let _ = ledger.keep(&data);
+    let _ = ledger.keep(paths.data());
 }
 
 fn skill_use(session: &Mutex<Session>) -> bool {
@@ -128,9 +129,9 @@ fn skill_use(session: &Mutex<Session>) -> bool {
 }
 
 pub(crate) fn ledger_here(session: &Mutex<Session>) -> Ledger {
-    let data = held(session).paths.data().to_path_buf();
+    let paths = held(session).paths.clone();
     let machine = tisty_core::machine::here().unwrap_or_default();
-    Ledger::open(&data, &machine)
+    agents_ledger::open(&paths, &machine)
 }
 
 // The distros the person already looked into, read only while the door is open.

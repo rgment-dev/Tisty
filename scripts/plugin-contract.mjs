@@ -141,6 +141,15 @@ const APART = {
   "agentCards.ts": /^agents\./,
 };
 
+// The first that takes a call has it, so the last takes what is of no other.
+const FAMILIES = {
+  AgentMethods: /^agents\./,
+  WorkspaceMethods: /^(docs|links|tasks)\./,
+  PageMethods: /^(block|card|command|look|sheet|tree|ui)\./,
+  OutsideMethods: /^(linked|network|processes)\./,
+  AppMethods: /./,
+};
+
 const namesIn = (value) => {
   if (value === null || typeof value !== "object") return [];
   return Object.entries(value).flatMap(([at, one]) =>
@@ -159,9 +168,41 @@ function onlyOf(calls, { methods, components: { schemas } }) {
   return new Set([...reached.inside].filter((name) => !reached.outside.has(name)));
 }
 
-/** The types of the contract, in the files the package keeps them in: what is sent, what is told of the workspace, of
- * hooks and of Agents, what the rest share, and the calls. */
+/** The types of the contract: what is sent, what is told of the workspace, of hooks and of Agents, what the rest share,
+ * and the calls in one piece, as the kit carries them. */
 export function typesOf(contract) {
+  const { shapes, file } = typesUnder(contract);
+  const asked = contract.methods.filter((one) => !byPlugin(one));
+  const pieces = [refusalsOf(contract), mapOf("TistyMethods", asked), answersOf(contract), callOf(contract)];
+  return { ...shapes, "contract.ts": file(pieces.filter(Boolean).join("\n")) };
+}
+
+/** The same types in the files the package keeps them in: the calls by family, which contract.ts puts together. */
+export function sourcesOf(contract) {
+  const { shapes, file } = typesUnder(contract);
+  const asked = contract.methods.filter((one) => !byPlugin(one));
+  const familyOf = ({ name }) => Object.keys(FAMILIES).find((family) => FAMILIES[family].test(name));
+  const fileOf = (family) => family.charAt(0).toLowerCase() + family.slice(1);
+  const families = Object.keys(FAMILIES).filter((family) => asked.some((one) => familyOf(one) === family));
+  const parts = families.map((family) => [`${fileOf(family)}.ts`, file(mapOf(family, asked.filter((one) => familyOf(one) === family)))]);
+  const whole = `export type { PluginMethods } from "./pluginMethods";
+export type { RefusalData } from "./refusals";
+
+export interface TistyMethods
+  extends ${families.join(",\n    ")} {}
+
+${callOf(contract)}`;
+  return {
+    ...shapes,
+    ...Object.fromEntries(parts),
+    "pluginMethods.ts": file(answersOf(contract)),
+    "refusals.ts": file(refusalsOf(contract)),
+    "contract.ts": file(whole, Object.fromEntries(families.map((family) => [fileOf(family), [family]]))),
+  };
+}
+
+/** The files of what the calls are made of, and how a file over them is written. */
+function typesUnder(contract) {
   const all = Object.entries(contract.components.schemas).sort(([a], [b]) => (a < b ? -1 : 1));
   const greeting = contract["x-tisty-hello"];
   const isArgs = ([name]) => name.endsWith("Args") || (greeting && name === refName(greeting.$ref));
@@ -181,43 +222,34 @@ export function typesOf(contract) {
     return `${HEAD}\n${imports}${imports && "\n"}${body}`;
   };
   const kept = { "args.ts": sent, ...Object.fromEntries(apart), "shapes.ts": shared };
-  const from = (own) =>
-    Object.fromEntries(
-      Object.entries(kept)
-        .filter(([name]) => name !== own)
-        .sort(([a], [b]) => (a < b ? -1 : 1))
-        .map(([name, some]) => [name.replace(".ts", ""), named(some)]),
-    );
+  const names = Object.entries(kept).map(([name, some]) => [name.replace(".ts", ""), named(some)]);
+  const from = (own, besides = {}) =>
+    Object.fromEntries([...names, ...Object.entries(besides)].filter(([name]) => `${name}.ts` !== own).sort(([a], [b]) => (a < b ? -1 : 1)));
   const files = Object.entries(kept).map(([name, some]) => [name, file(code(some), from(name))]);
-  return { ...Object.fromEntries(files), "contract.ts": file(callsOf(contract), from("contract.ts")) };
+  return { shapes: Object.fromEntries(files), file: (body, besides) => file(body, from("", besides)) };
 }
 
-function callsOf(contract) {
-  const types = [];
-  const mapOf = (name, all) => {
-    if (all.length > 0) types.push(`export interface ${name} {\n${all.map(entryOf).join("")}}\n`);
-  };
-  const entryOf = (one) => {
-    const said = `${one.summary} ${one.description} ${permissionsOf(one)} Since ${one["x-tisty-since"]}.`;
-    const value = typeOf(one.result.schema, one.name);
-    const args = refName(one["x-tisty-args"].$ref);
-    const flat = `  ${key(one.name)}: { args: ${args}; value: ${value} };`;
-    const whole = `  ${key(one.name)}: {\n    args: ${args};\n    value: ${value};\n  };`;
-    return `${comment(said, "  ", one)}${flat.length <= LONGEST_LINE ? flat : whole}\n`;
-  };
+const entryOf = (one) => {
+  const said = `${one.summary} ${one.description} ${permissionsOf(one)} Since ${one["x-tisty-since"]}.`;
+  const value = typeOf(one.result.schema, one.name);
+  const args = refName(one["x-tisty-args"].$ref);
+  const flat = `  ${key(one.name)}: { args: ${args}; value: ${value} };`;
+  const whole = `  ${key(one.name)}: {\n    args: ${args};\n    value: ${value};\n  };`;
+  return `${comment(said, "  ", one)}${flat.length <= LONGEST_LINE ? flat : whole}\n`;
+};
+
+const mapOf = (name, all) => (all.length > 0 ? `export interface ${name} {\n${all.map(entryOf).join("")}}\n` : "");
+
+const answersOf = ({ methods }) => mapOf("PluginMethods", methods.filter(byPlugin));
+
+function refusalsOf(contract) {
   const data = Object.entries(contract["x-tisty-error-data"]).map(([word, schema]) => `  readonly ${/^\w+$/.test(word) ? word : JSON.stringify(word)}: ${typeOf(schema, word)};\n`);
-  if (data.length > 0) types.push(`export interface RefusalData {\n${data.join("")}}\n`);
-  mapOf(
-    "TistyMethods",
-    contract.methods.filter((one) => !byPlugin(one)),
-  );
-  mapOf("PluginMethods", contract.methods.filter(byPlugin));
-  types.push(callOf(contract.methods.filter((one) => one["x-tisty-deprecated"] && !byPlugin(one))));
-  return types.join("\n");
+  return data.length > 0 ? `export interface RefusalData {\n${data.join("")}}\n` : "";
 }
 
 // An editor strikes out a call by its own signature, never by the entry of `TistyMethods` its name picks.
-function callOf(going) {
+function callOf({ methods }) {
+  const going = methods.filter((one) => one["x-tisty-deprecated"] && !byPlugin(one));
   const each = going.map((one) => {
     const [args, value] = [refName(one["x-tisty-args"].$ref), typeOf(one.result.schema, one.name)];
     return `${comment("", "  ", one)}  (method: ${JSON.stringify(one.name)}, args: ${args}): Promise<${value}>;\n`;

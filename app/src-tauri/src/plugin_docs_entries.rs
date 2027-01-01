@@ -2,7 +2,6 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use serde_json::Value;
-use tisty_core::api::documents::docs;
 use tisty_core::api::documents::entries::{self, At, By, Changed, Unchanged};
 use tisty_core::api::documents::kinds::{self, Rewrite};
 use tisty_core::api::documents::policy;
@@ -19,6 +18,7 @@ use crate::Session;
 use crate::answers::laying::held_alone;
 use crate::plugin_bridge::admitted;
 use crate::plugins::asking::changed::{Looked, asked_in_part};
+use crate::plugins::door::prints::Prints;
 use crate::plugins::door::reach::doc_within;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::doc_named;
@@ -123,7 +123,7 @@ impl Asked<'_> {
             return Err(Fault::invalid("entry"));
         }
         self.changing_each(now, of.id, |was, by, kept| {
-            let at = placed(now, kept, (was, by), of)?;
+            let at = placed(now, &self.prints(now, of.id), kept, (was, by), of)?;
             make(was, by, at).map_err(unchanged)
         })
     }
@@ -193,25 +193,20 @@ fn without_words(was: &str, by: By, at: At) -> Result<String, Unchanged> {
 #[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_variables))]
 pub(super) fn placed(
     now: &Session,
+    prints: &Prints<'_>,
     kept: Option<&Kept>,
     (was, by): (&str, By),
     of: Of<'_>,
 ) -> Result<At, Fault> {
-    let print = docs::print_of_text(was);
     if let Some(at) = At::read(of.entry) {
-        return match print == of.print {
-            true => Ok(at),
-            false => Err(Fault::changed(print)),
-        };
+        return prints.stands(of.print, was).map(|()| at);
     }
     #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(kept) = kept.filter(|_| entries::is_id(of.entry)) {
         let read = now.entries_as_they_are(kept, was, by);
         let found = read.found(of.entry).ok_or(Refused::Missing)?;
-        return match of.print == found.print || of.print == print {
-            true => Ok(found.at),
-            false => Err(Fault::changed(found.print.clone())),
-        };
+        prints.entry_stands(of.print, (of.entry, found), was)?;
+        return Ok(found.at);
     }
     Err(Fault::invalid("entry"))
 }

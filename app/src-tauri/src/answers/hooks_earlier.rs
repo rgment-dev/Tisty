@@ -51,6 +51,8 @@ pub(crate) struct Earlier {
     pub yes: HookYes,
 }
 
+// Kept again only by who found in it the hook it takes out.
+#[allow(clippy::disallowed_methods)]
 fn ledger_of(data: &Path, distro: Option<&str>) -> Option<Ledger> {
     let machine = agents_sync::here();
     match distro {

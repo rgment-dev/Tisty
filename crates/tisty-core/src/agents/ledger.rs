@@ -62,6 +62,9 @@ pub struct Ledger {
     /// Where it is kept: this computer's own file, or a WSL distro's beside it.
     #[serde(skip)]
     file: String,
+    /// Begun anew beside one that is kept and nobody could read, which it never takes the place of.
+    #[serde(skip)]
+    spared: bool,
 }
 
 /// The person's yes to one hook on this computer: the exact words, and the script bytes they became.
@@ -137,7 +140,12 @@ impl Ledger {
 
     // A ledger copied from another computer carries that computer's consent, never this one's.
     pub fn open(data: &Path, here: &str) -> Self {
-        Self::open_in(data, here, NAMED)
+        Self::open_sparing(data, here, || false)
+    }
+
+    /// As `open`. One that is kept and cannot be read is never written over when `spares`, which is asked only then.
+    pub fn open_sparing(data: &Path, here: &str, spares: impl FnOnce() -> bool) -> Self {
+        Self::mine_sparing(data, here, spares).unwrap_or_else(|| Self::after_another(here))
     }
 
     /// A WSL distro counts as a computer of its own, kept by its registry id so one made again starts fresh.
@@ -179,21 +187,20 @@ impl Ledger {
     fn open_in(data: &Path, here: &str, file: &str) -> Self {
         let mut ledger = match Self::read(data, file) {
             Some(ledger) if ledger.machine == here => ledger,
-            Some(_) => {
-                witness::warn(
-                    channel::AGENT,
-                    "the agent ledger was written on another computer, so this one starts without its consent",
-                    &[],
-                );
-                Self::fresh(here)
-            }
+            Some(_) => Self::after_another(here),
             None => Self::fresh(here),
         };
-        ledger.file = match file == NAMED {
-            true => String::new(),
-            false => file.to_string(),
-        };
+        ledger.file = file.to_string();
         ledger
+    }
+
+    fn after_another(here: &str) -> Self {
+        witness::warn(
+            channel::AGENT,
+            "the agent ledger was written on another computer, so this one starts without its consent",
+            &[],
+        );
+        Self::fresh(here)
     }
 
     fn of_a_distro(&self) -> bool {
@@ -209,11 +216,23 @@ impl Ledger {
 
     /// This computer's ledger, or none when the one kept here was written on another computer.
     pub fn mine(data: &Path, here: &str) -> Option<Self> {
+        Self::mine_sparing(data, here, || false)
+    }
+
+    /// As `mine`, sparing what `open_sparing` spares.
+    pub fn mine_sparing(data: &Path, here: &str, spares: impl FnOnce() -> bool) -> Option<Self> {
         match Self::read(data, NAMED) {
-            Some(ledger) if ledger.machine != here => None,
-            Some(ledger) => Some(ledger),
-            None => Some(Self::fresh(here)),
+            Some(ledger) => (ledger.machine == here).then_some(ledger),
+            None => Some(Self {
+                spared: Self::is_kept(data) && spares(),
+                ..Self::fresh(here)
+            }),
         }
+    }
+
+    /// Whether it says nothing because the one kept could not be read, and that one stays as it is.
+    pub fn is_spared(&self) -> bool {
+        self.spared
     }
 
     fn read(data: &Path, file: &str) -> Option<Self> {
@@ -239,7 +258,26 @@ impl Ledger {
         (!here.is_empty() && one.machine == here && all_in(&told, Some(&again))).then_some(one)
     }
 
+    /// Whether one is kept here, though nobody can read it now.
+    pub fn is_kept(data: &Path) -> bool {
+        let at = Self::kept_at(data);
+        !matches!(at.symlink_metadata(), Err(why) if why.kind() == std::io::ErrorKind::NotFound)
+    }
+
+    /// Whether it opens and nobody can tell what it says. One that is locked, away or of a newer Tisty is not damaged.
+    pub fn is_damaged(data: &Path) -> bool {
+        let said = std::fs::read(Self::kept_at(data));
+        said.is_ok_and(|said| serde_json::from_slice::<Self>(&said).is_err())
+    }
+
+    pub(super) fn kept_at(data: &Path) -> PathBuf {
+        super::folder(data).join(NAMED)
+    }
+
     pub fn keep(&self, data: &Path) -> Result<(), Refused> {
+        if self.spared {
+            return Err(Refused::Damaged);
+        }
         let folder = super::folder(data);
         std::fs::create_dir_all(&folder)?;
         let _ = crate::paths::ours_alone(&folder);
@@ -295,7 +333,16 @@ impl Ledger {
     }
 
     pub fn syncs(&self, assistant: &str) -> bool {
-        !self.all_off && !self.off.contains(assistant)
+        !self.all_off && !self.is_off(assistant)
+    }
+
+    /// Whether that one was turned off by its own switch, whatever the switch of all of them says.
+    pub(super) fn is_off(&self, assistant: &str) -> bool {
+        self.off.contains(assistant)
+    }
+
+    pub(super) fn is_all_off(&self) -> bool {
+        self.all_off
     }
 
     pub fn written(&self, at: &Path) -> Option<&str> {
@@ -406,6 +453,10 @@ impl Ledger {
 
     pub fn keep_theirs(&mut self, folder: &Path, keep: bool) {
         self.theirs.insert(folded(folder), keep);
+    }
+
+    pub fn keeps_any_theirs(&self) -> bool {
+        self.theirs.values().any(|keep| *keep)
     }
 
     pub fn kept_theirs(&self, folder: &Path) -> Option<bool> {

@@ -26,6 +26,7 @@ use crate::answers::agents_draft::{Drafts, UNMADE};
 use crate::answers::agents_drop;
 use crate::answers::agents_foreseen::{self as foreseeing, Aside, Expected, Left, Touched};
 use crate::answers::agents_homes::Rooms;
+use crate::answers::agents_ledger;
 use crate::answers::agents_readers::Written as Laid;
 use crate::answers::agents_sync::{self, bodies, gated, rewritten_by};
 use crate::answers::papers::writable;
@@ -491,7 +492,7 @@ fn called(id: &str) -> String {
 
 impl<'a> Desk<'a> {
     fn over(session: &'a Session, pass: &'a Pass, homes: &'a Homes, here: &str) -> Self {
-        let ledger = Ledger::open(session.paths.data(), here);
+        let ledger = agents_ledger::open(&session.paths, here);
         let gate = gated(session, &ledger);
         Self {
             session,
@@ -1131,15 +1132,16 @@ pub(crate) fn write(
     let pass = let_in(shown.wish.method()).inspect_err(|_| disown(plugin))?;
     session.reload().map_err(|_| Refused::Failed)?;
     #[cfg(tisty_flag = "plugin_api_next")]
-    let was = Ledger::open(session.paths.data(), here);
+    let was = agents_ledger::open(&session.paths, here);
     let from = Whence::default().talking(pass.converses());
     let done = session.words_from(from, |now| done(now, &pass, homes, here, &shown));
     if done != Err(Refused::Failed) {
         waiting().remove(plugin);
     }
     #[cfg(tisty_flag = "plugin_api_next")]
-    if let (Ok(done), Wish::Here { .. }) = (&done, &shown.wish) {
-        let choice = mirrored::Choice::between(&session, here, &was);
+    if let (Ok(done), Wish::Here { file, here: goes }) = (&done, &shown.wish) {
+        let (at, said) = ((here, &was), (file.as_str(), *goes));
+        let choice = mirrored::Choice::between(&session, Some(homes), at, said);
         drop(session);
         return mirrored::followed(choice, &shown, done.clone());
     }
@@ -1161,13 +1163,13 @@ fn done(
     if now.as_ref() != Some(shown) {
         return Err(Refused::Changed);
     }
-    let ledger = Ledger::open(session.paths.data(), here);
+    let ledger = agents_ledger::open(&session.paths, here);
     let (id, left) = match &shown.wish {
         Wish::Here { .. } if !shown.quits.is_empty() => {
             let one = foreseeing::without(session, homes, &ledger, &shown.quits);
             let mut left = foreseeing::done(session, homes, here, one).map_err(failed)?;
             let data = session.paths.data();
-            let mut ledger = Ledger::open(data, here);
+            let mut ledger = agents_ledger::open(&session.paths, here);
             let going = |at: &Path| {
                 let mut all = shown.touched.iter().filter(|one| one.will.is_none());
                 all.any(|one| agents::same_file(&one.at, at))

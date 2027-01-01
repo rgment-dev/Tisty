@@ -63,6 +63,14 @@ pub struct FilesPutBack {
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
+pub struct FilesForgetAside {
+    /// What files.setAside or files.listAside gave.
+    pub aside: Text<LONGEST_ASIDE>,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct FilesListAside {
     /// What next said, for the page that follows.
     #[serde(default)]
@@ -95,6 +103,11 @@ impl Call for FilesSetAside {
 
 impl Call for FilesPutBack {
     const NAME: &'static str = "files.putBack";
+    type Value = Settled;
+}
+
+impl Call for FilesForgetAside {
+    const NAME: &'static str = "files.forgetAside";
     type Value = Settled;
 }
 

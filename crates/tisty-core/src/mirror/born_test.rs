@@ -5,13 +5,14 @@ use tempfile::TempDir;
 
 use super::*;
 use crate::event::{DocAdd, Filed, FolderAdd, Op, OwnKept, Said, Way, Whence, Whose};
-use crate::mirror::keys::tests::Brings;
+use crate::mirror::keys::any_seal;
+use crate::mirror::keys::tests::{Brings, IN_A_LINK, Whole};
 use crate::mirror::{
-    Act, Desk, FILED, Grant, KeysSaid, Outside, Owned, Place, Side, Texts, due as all_due, foresee,
-    round,
+    Act, Desk, FILED, Grant, KeysSaid, Outside, Owned, Pause, Place, Side, Texts, due as all_due,
+    foresee, round,
 };
 use crate::model::Kept;
-use crate::veiled::Seal;
+use crate::veiled::{Hides, Seal, veiled};
 use crate::{Paths, State, Store, docs};
 use jiff::Timestamp;
 
@@ -242,6 +243,18 @@ impl World {
         self.append(Op::DocSaid { id, d });
     }
 
+    /// Takes one out of the union with its file as it is, or lets it back in.
+    fn releases(&mut self, id: DocId, out: bool) {
+        let what = [Pause {
+            mirror: crate::mirror::named(&whose(), "m"),
+            doc: Some(id.to_string()),
+            place: None,
+        }];
+        let (state, by) = (self.state(), self.store.device());
+        let ops = state.releasing(by, Timestamp::now(), &whose(), (&what, out));
+        self.store.append_batch(ops.unwrap()).unwrap();
+    }
+
     /// The person's, to the first that waits.
     fn yes(&mut self) {
         let laid = self.due();
@@ -292,6 +305,7 @@ impl World {
     }
 
     fn turn_with(&mut self, writes: bool) -> Vec<Act> {
+        self.book.releases(self.state().released());
         let laid = self.due();
         let things: Vec<Thing> = laid.due.iter().map(Due::thing).collect();
         self.book.keep(&self.home).unwrap();
@@ -873,6 +887,41 @@ fn a_folder_that_only_comes_in_asks_of_its_passwords_and_brings_them_as_the_pers
 }
 
 #[test]
+fn a_new_file_that_cannot_come_covered_says_why_and_comes_as_it_is_once_the_person_says_so() {
+    let marked = veiled(
+        concat!("token ghp_", "FAKEsecretTOKEN1234567890abcdefgh\n"),
+        Hides::Known,
+        &any_seal(),
+    );
+    let only_in = |_| {
+        json!({
+            "of": {}, "to": [{ "place": "out", "at": "" }],
+            "ways": { "out": false, "back": true }, "comes": true,
+        })
+    };
+    for (mut world, words, why) in [
+        (World::new(whole), marked.text, Why::Marked),
+        (World::new(whole), IN_A_LINK.to_owned(), Why::Showing),
+        (World::new(only_in), IN_A_LINK.to_owned(), Why::Showing),
+    ] {
+        let says = |world: &mut World, said| {
+            world.keys = KeysSaid(Some(std::rc::Rc::new(Whole(said))));
+            world.turn()
+        };
+        let words = format!("# One\n\n{words}");
+        world.file("One.md", &words);
+        assert_eq!(says(&mut world, None), [Act::Wait(why)]);
+        let left_out = Some(Err(Why::Secret));
+        assert_eq!(says(&mut world, left_out), [Act::Wait(Why::Secret)]);
+        assert_eq!(world.docs(), []);
+        assert_eq!(says(&mut world, Some(Ok(()))), [Act::Bring]);
+        assert_eq!(world.only().1, words);
+        assert_eq!(world.files(), [said("One.md", &words)]);
+        assert_eq!(world.turn(), [Act::Rest]);
+    }
+}
+
+#[test]
 fn what_may_not_come_in_waits_with_nothing_written() {
     let key = format!("ghp_{}", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8");
     let big = "a\n".repeat(BODY_AT_MOST as usize / 2 + 1);
@@ -1069,4 +1118,107 @@ fn only_a_folder_and_what_a_path_can_say_makes_one_that_goes_both_ways() {
     );
     let own = fits(&|one| one["own"] = json!(["mine"]));
     assert_eq!(own, Err(Unset::OnlyOut));
+}
+
+/// Two computers with a folder of their own each, where both wrote the same document.
+fn two_with_one() -> (World, World, DocId) {
+    let mut world = World::new(whole);
+    let id = world.makes("# Trip\n\nWords\n");
+    assert_eq!(world.turn(), [Act::Write]);
+    let mut other = world.other();
+    other.out = other.paths.data().join("out");
+    other.file("Trip.md", "# Trip\n\nWords\n");
+    other.agree();
+    other.turn();
+    other.hears(&world);
+    world.hears(&other);
+    (world, other, id)
+}
+
+#[test]
+fn one_taken_out_on_a_computer_stands_still_on_the_other_and_is_not_born_from_its_file() {
+    let (mut world, mut other, id) = two_with_one();
+    world.releases(id, true);
+    other.hears(&world);
+    other.says(id, "# Trip\n\nMore\n");
+    other.file("Trip.md", "# Trip\n\nMine\n");
+    assert_eq!(other.turn(), [Act::Wait(Why::Paused)]);
+    assert_eq!(other.only().1, "# Trip\n\nMore\n");
+    let mine = [("Trip.md".to_owned(), "# Trip\n\nMine\n".to_owned())];
+    assert_eq!(other.files(), mine);
+
+    other.says(id, "# Journey\n\nMore\n");
+    assert_eq!(other.turn(), [Act::Wait(Why::Paused)]);
+    assert_eq!((other.files(), other.docs().len()), (mine.to_vec(), 1));
+    // One that never wrote it knows by what the other said whose file it is.
+    let mut third = other.other();
+    third.file("Trip.md", "# Trip\n\nMine\n");
+    assert_eq!(third.turn(), [Act::Wait(Why::Paused)]);
+    assert_eq!((third.files(), third.docs().len()), (mine.to_vec(), 1));
+}
+
+#[test]
+fn one_let_back_in_clashes_where_both_sides_differ_and_goes_on_where_they_do_not() {
+    let (mut world, mut other, id) = two_with_one();
+    world.releases(id, true);
+    world.turn();
+    world.says(id, "# Trip\n\nMore words\n");
+    world.file("Trip.md", "# Trip\n\nMore words\n");
+    world.releases(id, false);
+    assert_eq!(world.turn(), [Act::Note]);
+
+    // The other one hears at once that it was out and is back.
+    other.hears(&world);
+    assert_eq!(other.turn(), [Act::Wait(Why::Both)]);
+    assert_eq!(other.files()[0].1, "# Trip\n\nWords\n");
+    other.file("Trip.md", "# Trip\n\nMore words\n");
+    assert_eq!(other.turn(), [Act::Note]);
+    other.says(id, "# Trip\n\nLast\n");
+    assert_eq!(other.turn(), [Act::Write]);
+}
+
+#[test]
+fn one_let_back_in_goes_on_as_it_was_and_its_old_file_goes_when_it_has_another_name() {
+    let (mut world, _, id) = two_with_one();
+    world.releases(id, true);
+    world.turn();
+    world.releases(id, false);
+    assert_eq!(world.turn(), [Act::Rest]);
+    world.says(id, "# Trip\n\nMore words\n");
+    assert_eq!(world.turn(), [Act::Write], "nothing of it is left apart");
+
+    world.releases(id, true);
+    world.turn();
+    world.says(id, "# Journey\n\nMore words\n");
+    world.turn();
+    world.releases(id, false);
+    world.turn();
+    let now = [said("Journey.md", "# Journey\n\nMore words\n")];
+    assert_eq!(world.files(), now);
+}
+
+#[test]
+fn a_file_whose_document_was_taken_out_is_still_its_own_by_another_name() {
+    let mut world = World::new(|_| {
+        json!({
+            "of": {},
+            "to": [{ "place": "out", "at": "" }],
+            "ways": { "out": false, "back": true },
+            "comes": true,
+        })
+    });
+    world.file("a.md", WORDS);
+    assert_eq!(world.turn(), [Act::Bring]);
+    let id = *world.state().docs.keys().next().unwrap();
+    world.releases(id, true);
+    world.turn();
+    std::fs::rename(world.out.join("a.md"), world.out.join("b.md")).unwrap();
+    assert_eq!(world.turn(), [Act::Wait(Why::Paused)]);
+    world.releases(id, false);
+    world.turn();
+    world.turn();
+    assert_eq!(world.docs().len(), 1);
+    world.file("b.md", "# One\n\nOther words\n");
+    assert_eq!(world.turn(), [Act::Bring]);
+    assert!(world.only().1.contains("Other words"));
 }

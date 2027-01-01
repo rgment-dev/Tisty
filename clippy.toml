@@ -11,4 +11,6 @@ disallowed-methods = [
     { path = "tisty_core::store::Store::append_batch_on", reason = "write through tisty_core::Pen" },
     { path = "tisty_core::store::Store::append_batch_last", reason = "write through tisty_core::Pen" },
     { path = "tisty_core::store::Store::append_event", reason = "write through tisty_core::Pen" },
+    { path = "tisty_core::agents::Ledger::open", reason = "open it through answers::agents_ledger, which never writes over one it cannot read", allow-invalid = true },
+    { path = "tisty_core::agents::Ledger::mine", reason = "open it through answers::agents_ledger, which never writes over one it cannot read", allow-invalid = true },
 ]

@@ -12,12 +12,13 @@ use tisty_plugin::trust::Provenance;
 use tisty_plugin::update::Paused;
 
 use crate::plugins::kept::asked::key_of;
+use crate::plugins::kept::carried::name_of;
 use crate::plugins::kept::community::community_on;
 use crate::plugins::kept::record::{in_one, installed, record_of, records_at};
 use crate::plugins::running::bundled::{backed_by, backs_at};
 use crate::plugins::running::granting::narrow;
 use crate::plugins::running::keys::Keyring;
-use crate::plugins::running::listing::{Row, judged_now, name_of, row_of};
+use crate::plugins::running::listing::{Row, judged_now, row_of};
 use crate::plugins::running::looking::{Judged, Looking, Source};
 use crate::plugins::running::open::locales_of;
 use crate::plugins::running::places::{Places, places_in};
@@ -178,7 +179,7 @@ pub async fn plugin_install(
     elsewhere(move || {
         let _alone = crate::plugins::running::bundled::alone();
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::clock::forget(&app, &record.id)?;
+        crate::plugins::kept::alarms::forget(&app, &record.id)?;
         laid_down(&private, &cache, &record, &judged)
     })
     .await?
@@ -339,15 +340,13 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     crate::plugins::kept::settings::forget(&paths.private(), &record.id)?;
     #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
     crate::plugin_next::talks::forget(&paths.private(), &record.id)?;
-    crate::plugin_trees::forget(&paths.private(), &record.id);
+    crate::plugins::kept::trees::forget(&paths.private(), &record.id);
     crate::plugins::kept::folders::forget(&paths.private(), &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::drawers::forget(&paths.private(), &record.id)?;
     crate::plugins::door::gone::told(&paths.private(), &record.id);
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_next::history::left(paths, &record.id);
-    #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_next::aside::disown(&record.id);
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::parts::forget(&record.id);
     // An official the installer carries would come back at the next start unless its removal is kept.

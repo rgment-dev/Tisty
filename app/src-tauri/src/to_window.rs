@@ -90,9 +90,9 @@ pub(crate) enum ToWindow {
     // Said only behind the flag of the next minor, so unused while it is off.
     #[allow(dead_code)]
     PluginMoved(Moved),
-    PluginTask(crate::plugin_tasks::Told),
+    PluginTask(crate::plugins::asking::tasks::Told),
     PluginTrees,
-    PluginUndoable(crate::plugin_undo::Offered),
+    PluginUndoable(crate::plugins::kept::undo::Offered),
     // Said only behind the flag of the next minor, so unused while it is off.
     #[allow(dead_code)]
     PluginPassing,

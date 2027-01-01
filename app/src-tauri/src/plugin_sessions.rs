@@ -12,7 +12,8 @@ use tisty_plugin::calls::tasks::Author;
 use tisty_plugin::calls::{Fault, read};
 use tisty_plugin::record::Installed;
 
-use crate::plugin_journal::{author, client, task_read};
+use crate::plugin_journal::task_read;
+use crate::plugins::kept::hands::{author, client};
 
 struct Wrote {
     first: Timestamp,

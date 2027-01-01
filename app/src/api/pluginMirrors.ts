@@ -6,7 +6,7 @@ import type { PlacesShown } from "./pluginPlaces";
 /** Why folders that a plugin keeps up to date stand still on this computer: all of them, or those of some plugins. */
 export type MirrorsStuck =
   | { readonly why: "unread" | "newer" }
-  | { readonly why: "unready"; readonly plugins: readonly string[] };
+  | { readonly why: "unready" | "denied" | "anew"; readonly plugins: readonly string[] };
 
 export const pluginMirrorsStuck = (): Promise<MirrorsStuck | null> =>
   invoke("plugin_mirrors_stuck");

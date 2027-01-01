@@ -13,13 +13,14 @@ use tisty_plugin::calls::{Fault, Refused, json, read};
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
-use super::{Asked, store};
+use super::Asked;
 use crate::Session;
 use crate::plugin_bridge::folders::{folder_judged, folder_known};
 use crate::plugin_bridge::lacks;
 use crate::plugins::door::reach::{doc_judged, doc_reached, doc_within};
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::stored as store;
 
 mod asked;
 pub mod clashes;
@@ -40,6 +41,7 @@ pub mod removing;
 mod running;
 pub mod setting;
 pub mod shape;
+pub(crate) mod staying;
 pub mod unborn;
 pub mod undoing;
 pub mod yeses;
@@ -51,6 +53,9 @@ const DOCS: &str = "docs.read";
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
     let session = asked.app.state::<Mutex<Session>>();
+    if crate::plugin_mirroring::goes_over_first(asked.app, asked.record) {
+        return Err(Refused::Busy.into());
+    }
     match asked.door.name {
         // What the person is shown: the window asks them with it, and the plugin is told only what came of it.
         "mirror.set" => {
@@ -129,14 +134,20 @@ fn union(looked: &list::Looked, record: &Installed, one: MirrorAsked) -> Result<
         keeps: &|key| store::keeps(state, &looked.paths.private(), record, key),
     };
     let union = asked::union_of(one, &names)?;
+    allowed(state, record, &union)?;
+    Ok(union)
+}
+
+/// What a mirror takes of its plugin besides its ways and each thing it names.
+fn allowed(state: &State, record: &Installed, union: &Union) -> Result<(), Fault> {
     if let Some(folder) = union.of.folder {
         let known = |one: &str| folder_known(state, record, one, folder);
-        let sees = |one: &&str| known(one) && (!holds(record, DOCS) || known(DOCS));
-        if !needs.iter().all(sees) {
+        let sees = |one: &str| known(one) && (!holds(record, DOCS) || known(DOCS));
+        if !asked::needs(union.ways).all(sees) {
             return Err(Refused::Missing.into());
         }
     }
-    if chosen_by_words(&union) && !holds(record, DOCS) {
+    if chosen_by_words(union) && !holds(record, DOCS) {
         return Err(lacks::of(record, DOCS).into());
     }
     // Whatever the file is, another program runs what goes there.
@@ -144,7 +155,19 @@ fn union(looked: &list::Looked, record: &Installed, one: MirrorAsked) -> Result<
     if runs && !holds(record, here::RUNNABLE) {
         return Err(lacks::of(record, here::RUNNABLE).into());
     }
-    Ok(union)
+    Ok(())
+}
+
+/// Whether its plugin could set a mirror again with what it says now, which another computer may have said.
+fn settable(looked: &list::Looked, record: &Installed, union: &Union) -> bool {
+    let state: &State = &looked.state;
+    let may = |kept: &Kept| asked::needs(union.ways).all(|one| reached(state, record, kept, one));
+    let there = |id: &DocId| state.papers().find(|one| one.id == *id).is_some_and(may);
+    let keeps = |key: &String| store::keeps(state, &looked.paths.private(), record, key);
+    asked::needs(union.ways).all(|one| holds(record, one))
+        && (union.of.docs.iter().chain(&union.of.parent)).all(there)
+        && union.own.iter().all(|key| matches!(keeps(key), Ok(true)))
+        && allowed(state, record, union).is_ok()
 }
 
 /// The one thing a call names. What the plugin does not see, or none of its mirrors keeps, is as if it were not there.

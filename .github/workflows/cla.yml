@@ -49,7 +49,7 @@ jobs:
       actions: write
       contents: read
       pull-requests: write
-    uses: rgment-dev/cla-signatures/.github/workflows/cla.yml@3c098894b436e35721ee3106eca84ef59231535c
+    uses: rgment-dev/cla-signatures/.github/workflows/cla.yml@627a5cb58c5113279fd9bc3e71a4c802ccffc22d
     with:
       project: ${{ needs.terms.outputs.asked == 'plugin' && 'tisty-plugins' || needs.terms.outputs.asked == 'cla' && 'tisty' || 'terms-not-read' }}
       document-url: https://github.com/rgment-dev/Tisty/blob/main/${{ needs.terms.outputs.asked == 'plugin' && 'PLUGIN_TERMS.md' || 'CLA.md' }}

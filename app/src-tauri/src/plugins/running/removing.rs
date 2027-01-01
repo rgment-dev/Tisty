@@ -5,9 +5,9 @@ use tauri::Manager;
 use super::installing::removed;
 #[cfg(tisty_flag = "plugin_api_next")]
 use super::{data_shown, left};
-use crate::plugins::kept::record::record_of;
 #[cfg(tisty_flag = "plugin_api_next")]
-use crate::plugins::running::listing::name_of;
+use crate::plugins::kept::carried::name_of;
+use crate::plugins::kept::record::record_of;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::running::mermaid::mermaid_forgotten;
 use crate::plugins::running::setup::{self, Changed};
@@ -43,7 +43,8 @@ pub fn plugin_remove(
     #[cfg(not(tisty_flag = "plugin_api_next"))]
     let _ = everywhere;
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_next::clock::forget(&app, &record.id).map_err(|_| Refusal::of("unwritable"))?;
+    crate::plugins::kept::alarms::forget(&app, &record.id)
+        .map_err(|_| Refusal::of("unwritable"))?;
     #[cfg(tisty_flag = "plugin_api_next")]
     mermaid_forgotten(&session, &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]

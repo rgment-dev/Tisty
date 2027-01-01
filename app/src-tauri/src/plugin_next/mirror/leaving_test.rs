@@ -45,14 +45,13 @@ impl Desk {
         record: &Installed,
         leaving: &Leaving,
         shown: &dyn Fn(&Stood) -> bool,
-    ) -> usize {
+    ) -> Vec<Act> {
         let looks: Looks<'_> = &|look| {
             self.room.on(|on| look(on));
             true
         };
-        gone(&self.looked(), record, leaving, shown, looks)
-            .unwrap()
-            .len()
+        let stayed = gone(&self.looked(), record, leaving, shown, looks).unwrap();
+        stayed.iter().map(|one| one.act).collect()
     }
 
     fn there(&self, title: &str) -> bool {
@@ -91,7 +90,7 @@ fn a_document_deleted_takes_its_file_with_a_copy_and_no_other() {
     assert!(desk.there("Trip"), "nothing goes before the answer");
 
     desk.room.drops(&desk.docs[0]);
-    assert_eq!(desk.takes(&record, &leaving, &|_| true), 0);
+    assert!(desk.takes(&record, &leaving, &|_| true).is_empty());
     assert!(!desk.there("Trip") && desk.there("Plan"));
     let kept = tisty_core::api::syncing::linked::kept(
         &desk.looked().home(),
@@ -160,7 +159,8 @@ fn one_changed_after_the_question_is_not_taken_away() {
     let desk = Desk::new(&record, &["Trip"]);
     let leaving = desk.foreseen(&record, &desk.ids(&[&desk.docs[0]]));
     std::fs::write(desk.at.join("Trip.md"), "mine\n").unwrap();
-    assert_eq!(desk.takes(&record, &leaving, &|_| true), 1);
+    let stayed = desk.takes(&record, &leaving, &|_| true);
+    assert_eq!(stayed, [Act::Wait(Why::Behind)]);
     assert!(desk.there("Trip"));
 }
 
@@ -181,7 +181,11 @@ fn one_that_cannot_go_stops_no_other_and_is_not_written_again() {
     };
     let looked = desk.looked();
     let here = (&*looked.home(), looked.machine().unwrap());
-    assert_eq!(each(here, &leaving, &lets).unwrap().len(), 1);
+    let stayed = each(here, &leaving, &lets).unwrap();
+    let [one] = stayed.as_slice() else {
+        panic!("{stayed:?}");
+    };
+    assert_eq!(one.act, Act::Wait(Why::Failed));
     assert_ne!(desk.there("Trip"), desk.there("Plan"));
     assert_eq!(desk.pauses(&record), 2);
 }
@@ -251,4 +255,19 @@ fn a_plugin_that_may_write_no_more_has_none_of_its_files_taken_away() {
     let docs = desk.ids(&[&desk.docs[0]]);
     let leaving = desk.foreseen(&holding(&["mirror.in", "docs.read"]), &docs);
     assert_eq!(leaving.goes().count(), 0);
+}
+
+#[test]
+fn taking_one_file_away_by_itself_stops_nothing_else_of_its_document() {
+    let record = holding(EVERY);
+    let desk = Desk::new(&record, &["Trip", "Plan"]);
+    let docs = desk.ids(&[&desk.docs[0], &desk.docs[1]]);
+    let at = as_led(&desk.at.join("Trip.md"));
+    let leaving = desk.foreseen(&record, &docs).of_file(&at).for_good();
+    assert_eq!(named_in(leaving.goes()), in_notes("Trip.md"));
+
+    desk.takes(&record, &leaving, &|_| true);
+
+    assert!(!desk.there("Trip") && desk.there("Plan"));
+    assert_eq!(desk.pauses(&record), 0);
 }

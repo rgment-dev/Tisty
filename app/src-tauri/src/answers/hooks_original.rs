@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use tisty_core::api::syncing::agents::{self, BroughtFrom, Event, HookYes, Ledger, Seen, Tools};
 use tisty_core::witness::{self, Fact, channel};
 
+use super::agents_ledger;
 use super::hooks_found::{beside, speaks};
 use crate::wiring::found_hooks::{self, Entry};
 use crate::wiring::hooks::Kind;
@@ -42,7 +43,7 @@ fn entry_of(from: &BroughtFrom) -> Entry {
 
 fn here(session: &Session, place: &Place, file: &str) -> Answer<Here> {
     let data = session.paths.data();
-    let ledger = Ledger::open(data, &super::agents_sync::here());
+    let ledger = agents_ledger::open(&session.paths, &super::agents_sync::here());
     let place = place.clone();
     let yes = ledger.hook_yes(file);
     let seen = super::agents_sync::gated(session, &ledger).seen(file);

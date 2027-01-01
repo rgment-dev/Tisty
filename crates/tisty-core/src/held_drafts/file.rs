@@ -52,6 +52,8 @@ enum Line {
         had: usize,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         at: Option<Timestamp>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        over: Option<Box<Base>>,
     },
 }
 
@@ -207,6 +209,7 @@ fn followed(draft: &mut Draft, line: Line) -> Option<()> {
             text,
             had,
             at,
+            over,
         } => {
             draft.sent = Some(Sent {
                 text: text.unwrap_or_else(|| draft.text.clone()),
@@ -215,6 +218,7 @@ fn followed(draft: &mut Draft, line: Line) -> Option<()> {
                 to: goes,
                 had,
                 at,
+                over: over.map(|over| *over),
             });
         }
     }
@@ -279,6 +283,7 @@ pub(super) fn sent(sent: &Sent, held: &str) -> Result<Vec<u8>> {
         text: (sent.text != held).then(|| sent.text.clone()),
         had: sent.had,
         at: sent.at,
+        over: sent.over.clone().map(Box::new),
     })
 }
 

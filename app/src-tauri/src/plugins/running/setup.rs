@@ -3,12 +3,15 @@ use std::sync::{Mutex, PoisonError};
 use tauri::{AppHandle, Manager};
 use tisty_plugin::approved;
 
+use crate::plugins::kept::from_window::{MAIN, opens};
 use crate::to_window::ToWindow;
 use crate::viewing::brought;
 use crate::viewing::{self, Shown, Views};
 use crate::{Answer, Refusal, Session, held};
 
-const MAIN: &str = "main";
+pub use crate::plugins::kept::from_window::{
+    main_or_any_setup, main_or_its_blocks, main_or_its_own,
+};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
 pub struct Changed {
@@ -42,46 +45,6 @@ impl Changed {
             ..Self::of(plugin)
         }
     }
-}
-
-fn setup_in(views: &Views, label: &str) -> Option<String> {
-    match viewing::shown_in(views, label) {
-        Ok(Shown::Plugin { id, .. }) => Some(id),
-        _ => None,
-    }
-}
-
-fn may(views: &Views, label: &str, plugin: Option<&str>) -> bool {
-    label == MAIN || plugin.is_some_and(|id| setup_in(views, label).as_deref() == Some(id))
-}
-
-fn opens(views: &Views, label: &str, plugin: &str) -> bool {
-    label == MAIN
-        || matches!(
-            viewing::shown_in(views, label),
-            Ok(Shown::Block(fenced)) if fenced.plugin == plugin
-        )
-}
-
-pub fn main_or_its_blocks(window: &tauri::WebviewWindow, plugin: &str) -> Answer<()> {
-    opens(&window.state::<Views>(), window.label(), plugin)
-        .then_some(())
-        .ok_or_else(|| Refusal::of("notAllowed"))
-}
-
-pub fn main_or_its_own(window: &tauri::WebviewWindow, plugin: &str) -> Answer<()> {
-    judged(&window.state::<Views>(), window.label(), Some(plugin))
-}
-
-pub fn main_or_any_setup(window: &tauri::WebviewWindow) -> Answer<()> {
-    let own = setup_in(&window.state::<Views>(), window.label());
-    judged(&window.state::<Views>(), window.label(), own.as_deref())
-}
-
-fn judged(views: &Views, label: &str, plugin: Option<&str>) -> Answer<()> {
-    may(views, label, plugin)
-        .then_some(())
-        .ok_or_else(|| Refusal::of("notAllowed"))
 }
 
 fn told_of(views: &Views, asker: &str) -> Vec<String> {
@@ -202,7 +165,7 @@ fn configure(
         |one| matches!(one, Shown::Plugin { id: shown, .. } if *shown == id),
     );
     let shown = Shown::Plugin {
-        name: crate::plugins::running::listing::name_of(app, &session, &record),
+        name: crate::plugins::kept::carried::name_of(app, &session, &record),
         id: record.id,
         permission: permission.clone(),
         mirror: mirror.clone(),

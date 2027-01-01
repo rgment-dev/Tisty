@@ -540,6 +540,8 @@ fn what_is_said_in_a_review_is_kept_of_each_file_and_of_the_place_only_when_it_l
         (Toward::In, Word::AsIs),
         (Toward::Out, Word::LeftOut),
         (Toward::Out, Word::AsIs),
+        (Toward::Shaped, Word::LeftOut),
+        (Toward::Shaped, Word::AsIs),
     ] {
         for lasts in [false, true] {
             let lab = Lab::new();
@@ -583,6 +585,10 @@ fn only_what_is_offered_can_be_said() {
     };
     refused(Toward::Out, true, Word::Covered);
     refused(Toward::In, false, Word::AsIs);
+    for toward in [Toward::Marked, Toward::Showing, Toward::Shaped] {
+        refused(toward, true, Word::Covered);
+        refused(toward, false, Word::AsIs);
+    }
 }
 
 #[test]
@@ -884,6 +890,12 @@ fn a_folder_is_not_given_when_what_was_said_about_its_passwords_cannot_be_cleare
     assert!(places.get("notes").is_none());
 }
 
+fn forgets_all(lab: &Lab, place: &str) {
+    let of = (who().id, place);
+    let gone = (lab.passing).let_go(lab.private.path(), (&of.0, of.1), None);
+    gone.unwrap();
+}
+
 fn forgets(lab: &Lab, place: &str, toward: Toward) -> std::io::Result<()> {
     let of = (who().id, place);
     (lab.passing).let_go(lab.private.path(), (&of.0, of.1), Some(toward))
@@ -926,6 +938,30 @@ fn only_what_was_said_in_that_sense_is_forgotten() {
     forgets(&lab, "notes", Toward::In).unwrap();
     assert_eq!(lab.kept().len(), 1);
     assert!(!asked_again(&lab, "a", &read));
+}
+
+#[test]
+fn what_is_taken_back_with_its_folder_is_asked_again_in_every_sense() {
+    for toward in [
+        Toward::Read,
+        Toward::In,
+        Toward::Marked,
+        Toward::Showing,
+        Toward::Out,
+        Toward::Shaped,
+    ] {
+        let lab = Lab::new();
+        let from = mirrored(toward);
+        let ask = || {
+            let (_, asked) = lab.review_each(true, &[thing("a")], &from, &|_| {
+                forgets_all(&lab, "notes");
+                (Some(Word::AsIs), true)
+            });
+            asked
+        };
+        assert_eq!(ask(), 1);
+        assert!(lab.kept().is_empty(), "{toward:?}");
+    }
 }
 
 #[test]

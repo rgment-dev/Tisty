@@ -12,11 +12,16 @@ import type { FileSetAside, Settled } from "../../kept/types";
 
 export const FILES_SET_ASIDE = "files.setAside";
 export const FILES_PUT_BACK = "files.putBack";
+export const FILES_FORGET_ASIDE = "files.forgetAside";
 
 const KEPT: FileSetAside = { answer: "declined", aside: null };
 const LEFT: Settled = { answer: "declined", things: [], print: null, review: null };
 
-const DECLINED = { [FILES_SET_ASIDE]: KEPT, [FILES_PUT_BACK]: LEFT } as const;
+const DECLINED = {
+  [FILES_SET_ASIDE]: KEPT,
+  [FILES_PUT_BACK]: LEFT,
+  [FILES_FORGET_ASIDE]: LEFT,
+} as const;
 
 // What stopped a yes, as the plugin hears it.
 const STOPPED = {
@@ -90,5 +95,6 @@ export const aside: Family = (plugin, hand) => {
   return {
     [FILES_SET_ASIDE]: asks(FILES_SET_ASIDE),
     [FILES_PUT_BACK]: asks(FILES_PUT_BACK),
+    [FILES_FORGET_ASIDE]: asks(FILES_FORGET_ASIDE),
   };
 };

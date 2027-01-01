@@ -91,7 +91,7 @@ pub(super) fn all_of_it() -> Installed {
     ])
 }
 
-fn blind() -> Installed {
+pub(super) fn blind() -> Installed {
     granted(&[(READ, Reach::Everything), (PROPOSE, Reach::Everything)])
 }
 
@@ -116,7 +116,7 @@ fn at(second: i64) -> jiff::Timestamp {
     jiff::Timestamp::from_second(1_800_000_000 + second).unwrap()
 }
 
-fn doc(page: &Page) -> Value {
+pub(super) fn doc(page: &Page) -> Value {
     json!({ "doc": page.file })
 }
 
@@ -124,7 +124,7 @@ fn inside(folder: Ulid) -> Value {
     json!({ "folder": folder.to_string() })
 }
 
-fn change(page: &Page, was: &str, text: &str) -> Value {
+pub(super) fn change(page: &Page, was: &str, text: &str) -> Value {
     json!({ "of": doc(page), "text": text, "print": print_of_text(was) })
 }
 
@@ -150,7 +150,7 @@ impl Room {
         crate::held(&self.session).paths.clone()
     }
 
-    fn here(&self) -> DeviceId {
+    pub(super) fn here(&self) -> DeviceId {
         crate::held(&self.session).config.device_id.clone()
     }
 
@@ -260,7 +260,10 @@ impl Room {
     }
 
     fn agent(&self) -> DeviceId {
-        let here = self.here();
+        self.agent_on(self.here())
+    }
+
+    pub(super) fn agent_on(&self, of: DeviceId) -> DeviceId {
         let agent = DeviceId(tisty_core::config::new_device_id());
         tisty_core::Store::open(self.paths().store(), agent.clone())
             .unwrap()
@@ -272,7 +275,7 @@ impl Room {
                 },
                 Op::DeviceHost {
                     d: agent.clone(),
-                    of: here,
+                    of,
                     p: None,
                 },
             ])
@@ -290,7 +293,7 @@ impl Room {
         crate::held(&self.session).reload().unwrap();
     }
 
-    fn agent_changes(&self, page: &Page, body: &str) -> String {
+    pub(super) fn agent_changes(&self, page: &Page, body: &str) -> String {
         let d = Proposal {
             body: Some(body.to_owned()),
             base: None,
@@ -323,7 +326,7 @@ impl Room {
         self.agent_drafts_that(made)
     }
 
-    fn agent_drafts_that(&self, made: DraftMade) -> String {
+    pub(super) fn agent_drafts_that(&self, made: DraftMade) -> String {
         let id = DraftId::generate();
         let d = Draft {
             made: Some(made),
@@ -352,13 +355,13 @@ impl Room {
         self.call(who, name, args).unwrap_err().why
     }
 
-    fn proposes(&self, who: &Installed, args: Value) -> String {
+    pub(super) fn proposes(&self, who: &Installed, args: Value) -> String {
         let said = self.ok(who, "reviews.propose", args);
         assert_eq!(said["answer"], "waiting", "{said}");
         named(&said)
     }
 
-    fn listed(&self, who: &Installed, args: Value) -> Value {
+    pub(super) fn listed(&self, who: &Installed, args: Value) -> Value {
         self.ok(who, "reviews.list", args)
     }
 
@@ -513,7 +516,6 @@ fn who_may_not_read_a_document_hears_nothing_of_what_became_of_another_proposal(
 
     assert_eq!(room.proposes(&who, change(&page, UNO, TRES)), first);
     assert_eq!(room.card_of(&who, &first)["notes"], json!([]));
-    assert_eq!(room.card_of(&who, &first)["print"], print_of_text(TRES));
 }
 
 #[test]
@@ -1055,7 +1057,6 @@ fn a_card_says_what_waits_and_whether_it_is_the_plugins_own() {
     assert_eq!(card["by"]["kind"], "plugin", "{card}");
     assert_eq!(card["why"], "because");
     assert_eq!(card["title"], "Acta");
-    assert_eq!(card["print"], print_of_text(DOS));
     assert_eq!(card["notes"], json!([]));
     assert_eq!(card["mine"], true);
     let new = room.card_of(&who, &theirs);
@@ -1459,16 +1460,40 @@ fn open_is_missing_out_of_reach_unknown_or_badly_formed() {
 }
 
 #[test]
-fn open_with_the_print_of_other_words_is_changed() {
+fn what_waits_opens_by_the_print_made_with_the_key_of_this_computer_and_by_no_other() {
     let room = room();
+    let who = all_of_it();
+    let painter = Whose {
+        plugin: "painter".to_owned(),
+        loose: false,
+    };
     let review = room.lay_new(None, UNO, 1);
-    let args = |print: String| json!({ "review": review, "print": print });
+    let same = room.lay(&painter, None, None, UNO, 2);
+    let print = |review: &str| {
+        let card = room.card_of(&who, review);
+        card["print"].as_str().unwrap().to_owned()
+    };
+    let args = |print: &str| json!({ "review": review, "print": print });
+    let here = print(&review);
 
-    assert_eq!(
-        room.no(&all_of_it(), "reviews.open", args(print_of_text(DOS))),
-        Refused::Changed
-    );
-    room.ok(&all_of_it(), "reviews.open", args(print_of_text(UNO)));
+    for other in [print_of_text(UNO), print_of_text(DOS), print(&same)] {
+        let no = room.no(&who, "reviews.open", args(&other));
+        assert_eq!(no, Refused::Changed);
+    }
+    room.ok(&who, "reviews.open", args(&here));
+
+    let key = room.paths().private().join("veil-key");
+    std::fs::write(&key, [7; 32]).unwrap();
+    let no = room.no(&who, "reviews.open", args(&here));
+    assert_eq!(no, Refused::Changed);
+    room.ok(&who, "reviews.open", args(&print(&review)));
+
+    std::fs::remove_file(&key).unwrap();
+    std::fs::create_dir(&key).unwrap();
+    assert_eq!(print(&review), "", "with no key it is still listed");
+    let no = room.no(&who, "reviews.open", args(""));
+    assert_eq!(no, Refused::Failed);
+    room.ok(&who, "reviews.open", json!({ "review": review }));
 }
 
 #[test]
@@ -1480,7 +1505,22 @@ fn open_hands_the_window_a_proposal_a_change_of_an_agent_or_its_draft() {
     let drafted = room.agent_drafts("rule");
     let who = all_of_it();
     let open = |review: &str| room.ok(&who, "reviews.open", json!({ "review": review }));
-    let print = |review: &str| room.card_of(&who, review)["print"].clone();
+    let print = |review: &str| {
+        let now = held(&room.session);
+        let all = awaiting::of_agents(&now.state, &now.config.device_id);
+        let name: Name = review.parse().unwrap();
+        let print = all.into_iter().find(|one| one.name == name).unwrap().print;
+        let named = print_with_key(&now.paths, &name, &print).unwrap();
+        (print, named)
+    };
+    for review in [&changed, &drafted] {
+        let (plain, named) = print(review);
+        assert_eq!(room.card_of(&who, review)["print"], named);
+        let seen = |print: &str| json!({ "review": review, "print": print });
+        let no = room.no(&who, "reviews.open", seen(&plain));
+        assert_eq!(no, Refused::Changed);
+        room.ok(&who, "reviews.open", seen(&named));
+    }
 
     assert_eq!(
         open(&proposed),
@@ -1488,11 +1528,11 @@ fn open_hands_the_window_a_proposal_a_change_of_an_agent_or_its_draft() {
     );
     assert_eq!(
         open(&changed),
-        json!({ "waits": "change", "file": ruled.file, "print": print(&changed) })
+        json!({ "waits": "change", "file": ruled.file, "print": print(&changed).0 })
     );
     assert_eq!(
         open(&drafted),
-        json!({ "waits": "draft", "id": drafted.trim_start_matches("d-"), "print": print(&drafted) })
+        json!({ "waits": "draft", "id": drafted.trim_start_matches("d-"), "print": print(&drafted).0 })
     );
 }
 

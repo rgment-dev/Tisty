@@ -93,7 +93,62 @@ fn a_mirror_that_came_from_another_computer_names_the_places_it_lacks_here() {
             [MirrorState::Waiting],
             "its yes is still asked"
         );
-        assert!(cards[0].ends.is_empty());
+        match granted.contains(&"docs.read") {
+            true => asks_again(&cards, "notes"),
+            // It chooses by what documents say, so to set it takes reading them.
+            false => assert!(!cards[0].may.contains(&MirrorMay::Set)),
+        }
+    }
+}
+
+/// The one thing to do is to ask the person for the yes of that place.
+fn asks_again(cards: &[MirrorCard], place: &str) {
+    let [card] = cards else {
+        panic!("{cards:?}");
+    };
+    let may = [MirrorMay::Set, MirrorMay::Pause, MirrorMay::Drop];
+    assert_eq!(
+        (card.state, card.may.as_slice()),
+        (MirrorState::Waiting, &may[..])
+    );
+    let [end] = card.ends.as_slice() else {
+        panic!("{cards:?}");
+    };
+    assert_eq!(json!(end.to), json!({ "place": place }));
+    assert_eq!(end.state, MirrorState::Waiting);
+}
+
+#[test]
+fn a_yes_that_is_not_in_force_here_is_offered_again_where_asking_can_give_it() {
+    for granted in [EVERY, &["mirror.out"][..]] {
+        let mut room = Room::new();
+        let record = holding(granted);
+        let doc = room.doc("Trip");
+        let at = room.folder("notes");
+        room.gives("notes", &at, &["out"]);
+        let union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+        room.keeps(&record, union);
+        let set = |cards: &[MirrorCard]| {
+            let mut all = cards.iter();
+            all.any(|one| one.may.contains(&MirrorMay::Set))
+        };
+        assert!(!set(&told(&room, &record)), "{granted:?}: it has it");
+
+        let book = room.book.clone();
+        room.book = Book::fresh(&tisty_core::machine::here().unwrap());
+        asks_again(&told(&room, &record), "notes");
+        let cards = told(&room, &holding(&["docs.read", "mirror.in"]));
+        assert!(!set(&cards), "it may not set it: {cards:?}");
+
+        // The same yes, over a place that leads elsewhere now.
+        room.book = book;
+        let other = room.folder("other");
+        room.gives("notes", &other, &["out"]);
+        asks_again(&told(&room, &record), "notes");
+        room.book = Book::fresh(&tisty_core::machine::here().unwrap());
+        room.drops(&doc);
+        let cards = told(&room, &record);
+        assert!(!set(&cards), "what it names is not there: {cards:?}");
     }
 }
 
@@ -546,6 +601,9 @@ fn each_way_it_may_stand_has_its_words_in_every_language() {
         Why::Away,
         Why::Linked,
         Why::Secret,
+        Why::Keys,
+        Why::Marked,
+        Why::Showing,
         Why::Barred,
         Why::Paused,
         Why::Archived,
@@ -1121,4 +1179,23 @@ fn a_place_left_out_hides_nothing_of_the_others() {
         [MirrorState::Waiting],
         "it still waits for its yes"
     );
+}
+
+#[test]
+fn what_its_plugin_reaches_no_more_is_not_offered_as_a_yes_to_ask_for() {
+    let mut room = Room::new();
+    let folder = room.files(None);
+    let other = room.files(None);
+    let every = holding(EVERY);
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out", "in"]);
+    let mut union = to("{title}.md");
+    union["of"] = json!({ "folder": folder });
+    union["ways"] = json!({ "out": true, "back": true });
+    union["comes"] = json!(true);
+    room.keeps(&every, union);
+    let narrowed = holding_in(other, EVERY);
+    let cards = told(&room, &narrowed);
+    assert_eq!(stood(&cards), [MirrorState::Waiting], "{cards:?}");
+    assert!(!cards[0].may.contains(&MirrorMay::Set), "{cards:?}");
 }

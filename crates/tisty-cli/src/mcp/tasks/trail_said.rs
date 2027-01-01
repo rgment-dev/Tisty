@@ -3,6 +3,7 @@ use tisty_core::api::tasks::story::{Chapter, RecordChange};
 use tisty_core::model::{DateSpec, ListId, RecordKind, RecordStage, Tag};
 
 use super::super::layered_reading::{record_stage, step_stage};
+use crate::mcp::kept::naming_tasks::kept_on_one_line;
 use tisty_core::api::tasks::record_link;
 
 fn day(spec: &Option<DateSpec>) -> String {
@@ -84,14 +85,16 @@ pub(super) fn said(state: &State, chapter: &Chapter) -> String {
         Chapter::Cadenced { .. } => "repeat changed".to_string(),
         Chapter::Described { emptied: true } => "description emptied".to_string(),
         Chapter::Described { emptied: false } => "description written".to_string(),
-        Chapter::Wrote { body } => format!("noted: {body}"),
-        Chapter::Rewrote { body } => format!("reworded a note: {body}"),
+        Chapter::Wrote { body } => format!("noted: {}", kept_on_one_line(body)),
+        Chapter::Rewrote { body } => format!("reworded a note: {}", kept_on_one_line(body)),
         Chapter::Planned { text } => format!("step added {text:?}"),
         Chapter::Ticked { text } => format!("ticked {text:?}"),
         Chapter::Unticked { text } => format!("unticked {text:?}"),
         Chapter::Reworded { from, to } => format!("step reworded {from:?} → {to:?}"),
         Chapter::Unplanned { text } => format!("step removed {text:?}"),
-        Chapter::StepDropped { text, why } => format!("discarded {text:?}: {why}"),
+        Chapter::StepDropped { text, why } => {
+            format!("discarded {text:?}: {}", kept_on_one_line(why))
+        }
         Chapter::StepUndropped { text } => format!("brought back {text:?}"),
         Chapter::Said { text } => format!("said done {text:?}"),
         Chapter::Unsaid { text } => format!("took back done on {text:?}"),
@@ -112,7 +115,7 @@ pub(super) fn said(state: &State, chapter: &Chapter) -> String {
                 said.push_str(&format!(", {}", bare(url)));
             }
             if let Some(why) = why {
-                said.push_str(&format!(": {why}"));
+                said.push_str(&format!(": {}", kept_on_one_line(why)));
             }
             said
         }

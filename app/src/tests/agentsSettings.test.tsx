@@ -387,10 +387,13 @@ describe("the Agents card in Settings", () => {
         {(cards) => <AgentsSettings fail={cards.fail} quietly={cards.quietly} />}
       </LiveRows>,
     );
-    await userEvent.click(await screen.findByRole("button", { name: "Stop syncing" }));
+    const stop = await screen.findByRole("button", { name: "Stop syncing" });
+    ipc.asked = [];
+    await userEvent.click(stop);
     await waitFor(() => expect(ipc.asked.filter((one) => one === "agents_turn")).toHaveLength(1));
     await settle();
     expect(document.body.textContent).toMatch(/fail/i);
+    expect(ipc.asked, "what was kept of it shows").toContain("agents_look");
   });
 
   it("says when no assistant is found while it syncs", async () => {

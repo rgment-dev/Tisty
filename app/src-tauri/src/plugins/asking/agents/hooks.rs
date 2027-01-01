@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tisty_core::api::mcp::hook_runs;
-use tisty_core::api::syncing::agents::{self, Card, Event, Kind, Ledger, TIMEOUT_AT_MOST, Tools};
+use tisty_core::api::syncing::agents::{self, Card, Event, Kind, TIMEOUT_AT_MOST, Tools};
 use tisty_core::api::syncing::linked as files;
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::agents::hooks::{
@@ -24,16 +24,17 @@ use super::wording::{as_declared, kebab};
 use super::write::{Written, kept_up, made_in};
 use crate::answers::agent_docs::global_folder;
 use crate::answers::agent_rows;
+use crate::answers::agents_ledger;
 use crate::answers::agents_sync::{self, bodies, gated};
 use crate::answers::hooks_foreseen::{self as foreseeing, Coming, writes};
 use crate::answers::hooks_found::{self, Bringing, FoundHook};
 use crate::answers::hooks_original;
 use crate::answers::user_hooks::{self, Came, DistroHook, NewHook};
 use crate::plugin_bridge::Refused;
-use crate::plugin_journal::hand_named;
 use crate::plugins::Pass;
 use crate::plugins::asking::LetIn;
 use crate::plugins::kept::agent_places::hook_named;
+use crate::plugins::kept::hands::hand_named;
 use crate::plugins::kept::plain::{ends_a_line_unseen, plain_to_see, read_as_other_words};
 use crate::plugins::kept::why::because;
 use crate::session::{Aside, Reads};
@@ -324,7 +325,7 @@ pub(super) fn known_agent(id: &str) -> bool {
 }
 
 fn listed(session: &impl Reads, pass: &Pass) -> Result<Listed<HookListed>, Refused> {
-    let ledger = Ledger::open(session.paths().data(), &agents_sync::here());
+    let ledger = agents_ledger::open(session.paths(), &agents_sync::here());
     let gate = gated(session, &ledger);
     let (_, order) = agent_rows::listed(session);
     let mut bodies: BTreeMap<String, String> = bodies(session).into_iter().collect();

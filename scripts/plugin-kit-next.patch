@@ -1363,7 +1363,7 @@ index 1414658..93fe6f8 100644
    "agents.check": { doorOpen: true, folder: null, held: 0, consented: false, allOn: false, agents: [], hookAgents: [], home: null, own: null },
    "agents.list": { items: [], next: null },
    "agents.listDrafts": { items: [], next: null },
-@@ -134,19 +144,70 @@ export const ANSWERS = {
+@@ -134,19 +144,71 @@ export const ANSWERS = {
    "card.openMenu": null,
    "card.copyPath": null,
    "card.setEditing": null,
@@ -1384,6 +1384,7 @@ index 1414658..93fe6f8 100644
 +  "files.add": { answer: "done", things: [{ attached: "files/simulated.txt" }], cite: "[simulated.txt](files/simulated.txt)" },
 +  "files.setAside": { answer: "done", aside: "simulated" },
 +  "files.putBack": SETTLED,
++  "files.forgetAside": SETTLED,
 +  "files.listAside": NONE,
 +  "history.keep": changed({ doc: "simulated.md", version: "v1" }),
 +  "history.list": NONE,

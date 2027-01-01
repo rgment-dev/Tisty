@@ -6,24 +6,27 @@ use std::path::Path;
 use tauri::AppHandle;
 use tisty_core::State;
 #[cfg(tisty_flag = "plugin_api_next")]
-use tisty_core::event::Whose;
+use tisty_core::Task;
 #[cfg(tisty_flag = "plugin_api_next")]
-use tisty_core::model::FolderId;
-use tisty_core::model::Kept;
+use tisty_core::event::Whose;
+use tisty_core::model::{FolderId, Kept, ListId};
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::accounts::{self, SIGN_IN, Service};
-#[cfg(tisty_flag = "plugin_api_next")]
-use tisty_plugin::bridge::PRIVATE;
-use tisty_plugin::bridge::{LOCKED, Method, holds, unlocks};
+use tisty_plugin::bridge::{LOCKED, Method, PRIVATE, Target, holds, reaches, unlocks};
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::Fault;
 use tisty_plugin::calls::Refused;
 #[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::calls::store::SYNCED;
+#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::family::Exit;
 #[cfg(tisty_flag = "plugin_api_next")]
-use tisty_plugin::record::Grant;
-use tisty_plugin::record::Installed;
+use tisty_plugin::own::PERMISSION;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::programs_here;
+use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::share;
+use tisty_plugin::sheets::may_show;
 #[cfg(tisty_flag = "plugin_api_next")]
 use url::Url;
 
@@ -33,19 +36,25 @@ use super::reach::{Place, put_away};
 use super::sight::sight;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::Session;
+use crate::plugin_bridge::cards::folder_reached;
 #[cfg(tisty_flag = "plugin_api_next")]
-use crate::plugin_bridge::{cards::folder_reached, hidden::hidden};
+use crate::plugin_bridge::hidden::hidden;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::asking::letting;
 use crate::plugins::asking::letting::{CONFIRMED, Letting};
 use crate::plugins::kept::approved::{Approved, Package};
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::kept::carried::name_of;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::kept::found::list_of;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::kept::stored::Store;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::synced::whose;
 use crate::plugins::kept::talked::converses;
 use crate::plugins::kept::who::{Who, who};
 
 const READ: &str = "docs.read";
-#[cfg(tisty_flag = "plugin_api_next")]
 const SEES: &[&str] = &["tasks.read", READ, PRIVATE, LOCKED];
 
 /// One call let in, and what it asked of what the person granted. Only the door makes one.
@@ -60,10 +69,14 @@ pub(crate) struct Pass {
 enum Question {
     Holds(String),
     Doc(String, Place),
+    #[cfg(tisty_flag = "plugin_api_next")]
+    Program(String),
+    /// The tasks of a list, or those in none.
+    Tasks(String, Option<String>),
     Site(String),
     Linked(String),
+    Sheet(String),
     /// What it was granted to see of the person's tasks and documents, for who looks at all of them at once.
-    #[cfg(tisty_flag = "plugin_api_next")]
     Sight(Vec<Grant>),
     #[cfg(tisty_flag = "plugin_api_next")]
     Service(Box<Service>),
@@ -74,8 +87,14 @@ impl Question {
         match self {
             Self::Holds(permission) => holds(record, permission),
             Self::Doc(permission, place) => place.is_reached(record, permission),
-            Self::Linked(pattern) => record.linked.contains(pattern),
             #[cfg(tisty_flag = "plugin_api_next")]
+            Self::Program(name) => programs_here::given(record).contains(name.as_str()),
+            Self::Tasks(permission, list) => {
+                let list = list.as_deref();
+                reaches(record, permission, Target::Task { list })
+            }
+            Self::Sheet(kind) => may_show(record, kind),
+            Self::Linked(pattern) => record.linked.contains(pattern),
             Self::Sight(all) => all.iter().all(|one| seeing(record).any(|now| now == one)),
             Self::Site(host) => share::hosts(record).contains(host),
             #[cfg(tisty_flag = "plugin_api_next")]
@@ -120,13 +139,23 @@ impl Pass {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn seeing(record: &Installed) -> impl Iterator<Item = &Grant> {
     let all = record.granted.iter();
     all.filter(|one| SEES.contains(&one.id.as_str()) && record.within_ceiling(one))
 }
 
 /// What it sees of all the person has.
+impl Pass {
+    pub(crate) fn sees_folder(&self, state: &State, id: FolderId) -> bool {
+        self.looks();
+        folder_reached(state, &self.record, id)
+    }
+
+    fn looks(&self) {
+        self.asks(Question::Sight(seeing(&self.record).cloned().collect()));
+    }
+}
+
 #[cfg(tisty_flag = "plugin_api_next")]
 impl Pass {
     /// Whether it sees a task or a document, or may be told of a tag or a file beside one.
@@ -136,19 +165,22 @@ impl Pass {
         move |id| sight.shows(id)
     }
 
+    /// Whether it reaches that task by its id, though it is folded inside its twin.
+    pub(crate) fn names_task(&self, task: &Task) -> bool {
+        !task.put_away() && self.asks(Question::Tasks("tasks.read".to_owned(), list_of(task)))
+    }
+
+    /// What it keeps for itself, in the parts it may use.
+    pub(crate) fn store(&self) -> Store<'_> {
+        self.holds(PERMISSION);
+        self.holds(SYNCED);
+        Store::of(&self.record)
+    }
+
     /// Whether the person keeps that document from it, and not only out of its reach.
     pub(crate) fn kept_from(&self, state: &State, kept: &Kept) -> bool {
         self.looks();
         hidden(state, &self.record, kept)
-    }
-
-    pub(crate) fn sees_folder(&self, state: &State, id: FolderId) -> bool {
-        self.looks();
-        folder_reached(state, &self.record, id)
-    }
-
-    fn looks(&self) {
-        self.asks(Question::Sight(seeing(&self.record).cloned().collect()));
     }
 }
 
@@ -189,12 +221,31 @@ impl Pass {
         let_in(self.record.clone(), method)
     }
 
-    pub(crate) fn speaks_next(&self) -> bool {
-        self.record.speaks_next()
+    /// The same call let in and out as its plugin is now, for a yes the person gives once it ended.
+    pub(crate) fn anew(
+        &self,
+        approved: &Approved,
+        session: &Mutex<Session>,
+    ) -> Result<Self, Fault> {
+        let now = approved.record(self.id()).ok_or(Refused::Stopped)?;
+        if !self.stands(approved) {
+            return Err(Refused::Stopped.into());
+        }
+        let pass = let_in(now, self.method)?;
+        if let Method::Next(door) = self.method {
+            pass.may_go(session, door.exit)?;
+        }
+        Ok(pass)
     }
 
-    pub(crate) fn print(&self) -> &str {
-        &self.record.print
+    /// Whether it may ask if that program is on this computer.
+    pub(crate) fn finds(&self, program: &str) -> bool {
+        self.asks(Question::Program(program.to_owned()))
+    }
+
+    /// As it is called in the person's language.
+    pub(crate) fn name(&self, app: &AppHandle, session: &Mutex<Session>) -> String {
+        name_of(app, session, &self.record)
     }
 
     /// As what it keeps in Tisty is signed.
@@ -204,8 +255,22 @@ impl Pass {
 }
 
 impl Pass {
+    /// Whether that permission reaches the tasks of that list, or those in none.
+    pub(crate) fn reaches_tasks(&self, permission: &str, list: Option<ListId>) -> bool {
+        let list = list.map(|one| one.to_string());
+        self.asks(Question::Tasks(permission.to_owned(), list))
+    }
+
+    pub(crate) fn speaks_next(&self) -> bool {
+        self.record.speaks_next()
+    }
+
     pub(crate) fn id(&self) -> &str {
         &self.record.id
+    }
+
+    pub(crate) fn print(&self) -> &str {
+        &self.record.print
     }
 
     /// As the person reads it.
@@ -224,6 +289,11 @@ impl Pass {
 
     pub(crate) fn holds(&self, permission: &str) -> bool {
         self.asks(Question::Holds(permission.to_owned()))
+    }
+
+    /// Whether the person let it show its page for documents of that kind.
+    pub(crate) fn shows(&self, kind: &str) -> bool {
+        self.asks(Question::Sheet(kind.to_owned()))
     }
 
     pub(crate) fn lacks(&self, permission: &'static str) -> Refused {
@@ -287,14 +357,19 @@ impl Pass {
     /// Whether the call may go on: its plugin open as it was, and a yes still said to all it asked.
     pub(crate) fn stands(&self, approved: &Approved) -> bool {
         if self.whole.load(Ordering::SeqCst) || !matches!(self.method, Method::Next(_)) {
-            return approved.stands(&self.record, self.method);
+            return approved.stands(&self.record, self.method)
+                && approved.is_open_as(&self.record.id, |now| self.still_yes(now));
         }
         approved.is_open_as(&self.record.id, |now| {
             *now == self.record
                 || (now.print == self.record.print
                     && lacks::person(now, self.method).is_none()
-                    && self.used().iter().all(|one| one.is_yes(now)))
+                    && self.still_yes(now))
         })
+    }
+
+    fn still_yes(&self, now: &Installed) -> bool {
+        self.used().iter().all(|one| one.is_yes(now))
     }
 }
 

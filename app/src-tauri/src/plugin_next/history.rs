@@ -38,17 +38,17 @@ use crate::answers::papers::still_coming;
 use crate::plugin_bridge::lacks;
 use crate::plugin_bridge::words::kinds as kinds_in;
 use crate::plugin_docs::{Ideas, open_to_change, refused, stays_as_it_is};
-use crate::plugin_journal::hand_named;
-use crate::plugin_undo::as_seen;
 use crate::plugins::asking::agents::resolve::bolted;
 use crate::plugins::asking::changed::{Looked, asked_whole};
 use crate::plugins::door::reach::doc_reached;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::hands::hand_named;
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::standing::{on_this_computer, same};
 use crate::plugins::kept::synced::whose;
+use crate::plugins::kept::undo::as_seen;
 use crate::plugins::kept::why::{failed, told};
 use crate::to_window::wrote_in;
 use crate::viewing::Stirred;
@@ -84,6 +84,35 @@ struct Past<'a> {
     record: &'a Installed,
     stopped: &'a dyn Fn() -> bool,
     for_once: &'a dyn Fn() -> Places,
+}
+
+/// What a document said by that print, as the plugin may ask for it to compare, with what that is: the document while it
+/// still says so, or the version that did.
+pub(super) fn named_then(
+    session: &Mutex<Session>,
+    record: &Installed,
+    (file, print): (&str, &str),
+) -> Option<(Thing, String)> {
+    let past = Past {
+        session,
+        record,
+        stopped: &|| false,
+        for_once: &Places::default,
+    };
+    if let Ok(doc) = past.doc(file, DOCS) {
+        let now = past.says(&doc).ok()?;
+        if print_of_text(&now) == print {
+            return Some((thing(file, None).ok()?, now));
+        }
+    }
+    if !holds(record, READ) {
+        return None;
+    }
+    let doc = past.doc(file, READ).ok()?;
+    let now = past.says(&doc).ok()?;
+    let version = doc.called(print, &now)?.version;
+    let then = past.past(&doc, &version, &now).ok()?;
+    Some((thing(file, Some(&version)).ok()?, then))
 }
 
 /// Its plugin is gone: what it named stays, and the rest it had kept goes with it.

@@ -11,6 +11,8 @@
         "With `part`, only that piece of the file changes: what was there and is not the mirror's is never written over, and when the piece goes the rest stays.",
         "A document left without text empties no file, and a file left without text empties no document. When a field or the title changes the path, the new file is written and the old one is removed, with a copy kept.",
         "In a mirror with `shaped`, a file that another program runs is not written from Tisty: it stays `cannot`, and what changes in the file still comes in.",
+        "A document with passwords or keys that Tisty recognizes is not written to its file until the person answers whether it goes as it is or is left out.",
+        "Inwards they arrive covered, and from then on that file only comes in: nothing is written over it while it has them. With `secrets.pass`, the person is asked first whether they arrive covered, are left out or arrive as they are. A file that cannot arrive covered waits for the person.",
         "It requires a click or a key press right before the call, except with `try`."
       ],
       "params": {
@@ -34,6 +36,7 @@
       "notes": [
         "Each item comes with the worst state of its files, why, and what can be done, in the person's language.",
         "How a file stands and when it changed are told only with `mirror.in` or `files.read`.",
+        "A mirror that lacks the person's yes on this computer, such as one set on another, lists the places that wait for it, and `may` offers `set`.",
         "A mirror with nothing to keep is listed too. When two documents go to one file, neither is written."
       ],
       "params": {
@@ -117,7 +120,9 @@
       "notes": [
         "Only for a mirror with `shaped`, for a format Tisty does not know. Keep nothing between two pieces: Tisty cuts, joins and saves.",
         "Into Markdown, items with the same `key` are put together. Into a file, answer exactly one item, with `key: null` and empty `fields`.",
-        "A piece with nothing to bring answers an empty `items`. If no piece of a file brings anything, or the answer is missing or not valid, the file waits and the others go on."
+        "A piece with nothing to bring answers an empty `items`. If no piece of a file brings anything, or the answer is missing or not valid, the file waits and the others go on.",
+        "Into Markdown, passwords and keys that Tisty recognizes reach the plugin covered, unless the person lets them arrive as they are, which takes `secrets.pass`. If the file is left out, it waits as `cannot`.",
+        "With `secrets.pass`, the person may be asked whether a document with passwords or keys reaches the plugin as it is, to make its file with it, or is left out. Without it, that document waits as `cannot`."
       ],
       "params": {
         "into": "What to turn it into.",
@@ -314,7 +319,7 @@
         "ends": "Each file it is kept in. Without `docs.read`, each place once.",
         "may": "What can be done.",
         "mirror": "Name of the mirror.",
-        "of": "What it keeps. `null` when it is only outside, when the mirror has nothing yet, and when it chooses by what documents say and the plugin lacks `docs.read`; the last two have no `ends` either.",
+        "of": "What it keeps. `null` when it is only outside, when the mirror has nothing yet, and when it chooses by what documents say and the plugin lacks `docs.read`; the last two have no `ends` either, except for the places that wait for the person.",
         "paused": "Each pause that holds it, or a part of it. Empty when none does.",
         "review": "What `reviews.open` takes to show it, or `null` when nothing waits.",
         "said": "How it stands and why, in the person's language.",
@@ -375,6 +380,7 @@
         "pause": "Pause it or go on, with `mirror.pause`.",
         "review": "Let the person decide, with `reviews.open`.",
         "place": "Ask where it goes on this computer, with `places.ask`.",
+        "set": "Ask for the yes it lacks on this computer, with `mirror.set` and the same it was set with.",
         "drop": "Undo it, with `mirror.drop`."
       }
     },
@@ -427,7 +433,7 @@
       "is": "Parameters of `mirror.drop`.",
       "fields": {
         "mirror": "The mirror, by its name.",
-        "of": "One document, or several.",
+        "of": "One document, or several. Without `remove`, each leaves the mirror on every computer and its file stays.",
         "place": "One of its places alone.",
         "remove": "Whether to remove its files too."
       }

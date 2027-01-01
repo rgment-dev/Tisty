@@ -147,6 +147,7 @@ describe("the three stages, as pure answers", () => {
     expect(agentsStage("A", state({ consented: true, allOn: false, held: 0 }))).toBe("brought");
     expect(agentsStage("A", state({ consented: false, held: 0 }))).toBe("unbrought");
     expect(agentsStage("A", null)).toBeNull();
+    expect(agentsStage("A", state({ consented: false, unread: true, held: 5 }))).toBeNull();
   });
 
   it("says aloud what the colour of a kept folder shows, and only the name while it syncs", () => {

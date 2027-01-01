@@ -14,6 +14,7 @@ fn row(at: &Path, words: &str) -> Row {
         came: false,
         hid: 0,
         dropped: false,
+        apart: false,
         shaped: false,
         part: None,
     }
@@ -203,6 +204,7 @@ fn a_file_or_a_piece_a_mirror_has_is_said_to_be_kept() {
         came: true,
         hid: 0,
         dropped: false,
+        apart: false,
         ..row(&theirs, text)
     });
     assert!(!book.keeps(&theirs, text, "{}") && !book.made_there(&theirs, text, "{}"));
@@ -238,6 +240,47 @@ fn a_yes_is_to_each_place_where_it_led_and_to_no_other() {
     assert!(grant.reaches("a", Path::new("out/a")));
     assert!(!grant.reaches("a", Path::new("out/b")));
     assert!(!grant.reaches("b", Path::new("out/b")));
+}
+
+#[test]
+fn asked_anew_every_yes_and_every_file_of_it_goes_and_what_they_stopped_stays() {
+    let home = tempfile::tempdir().unwrap();
+    let mut book = Book::fresh("dev_here");
+    let (given, back, other) = ("one/given", "one/back", "other/m");
+    for name in [given, back, other] {
+        assert!(book.began(name, led(&["a"])));
+        book.began_at(name, "b", PathBuf::from("out/b"));
+        book.pause(stopped(name, None), true);
+        let at = home.path().join(name.replace('/', "-"));
+        let mut row = row(&at, "one\n");
+        row.from = signed(name, "a");
+        book.agree(home.path(), row, "one\n").unwrap();
+    }
+    book.grant(back, None);
+
+    book.asks_anew(&by(false));
+
+    assert!(book.granted(given, "print").is_none());
+    assert!(book.granted(other, "print").is_some());
+    let left: Vec<_> = book.rows().map(|row| row.from.as_str()).collect();
+    assert_eq!(left, [signed(other, "a")]);
+    for name in [given, back, other] {
+        assert!(book.paused(name, "x", "a"), "{name}");
+    }
+    assert!(!book.began(back, led(&["a"])), "they had taken it back");
+    assert!(book.began(given, led(&["a"])));
+    book.began_at(given, "b", PathBuf::from("out/b"));
+    let given = book.granted(given, "print").unwrap();
+    assert!(given.reaches("b", Path::new("out/b")));
+}
+
+#[test]
+fn a_yes_from_before_is_not_put_over_one_given_since() {
+    let mut book = Book::fresh("dev_here");
+    book.grant("one/m", Some(led(&["a", "c"])));
+    assert!(book.began("one/m", led(&["a"])));
+    let given = book.granted("one/m", "print").unwrap();
+    assert!(given.reaches("c", Path::new("out/c")));
 }
 
 #[test]

@@ -60,7 +60,9 @@ struct Known {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Carried {
     known: Vec<Known>,
-    /// What the person stopped, and what may not go out as it is.
+    /// What the person stopped with a switch of Agents, which is also where they let it go on.
+    pub(super) stopped: BTreeSet<Pause>,
+    /// What may not go out as it is.
     pub(super) refused: BTreeSet<Pause>,
     /// What waits for an answer nobody gave yet.
     pub(super) unsaid: BTreeSet<Pause>,
@@ -93,7 +95,7 @@ pub fn carried(old: &Old<'_>, state: &State, laid: &Laid) -> Option<Carried> {
     let links = links();
     let goes = going(old, &links, state, laid);
     let mut all = Carried {
-        refused: turned_off(old, &links),
+        stopped: turned_off(old),
         behind: behind(old, &links, state, laid, &goes),
         for_all: for_all(old, state),
         taken: taken(old, &links, state, &goes),
@@ -207,7 +209,7 @@ impl Carried {
             place: place.map(str::to_owned),
         };
         if old.ledger.left(one.file) {
-            self.refused.insert(pause(None));
+            self.declined(old, one.file).insert(pause(None));
             return;
         }
         if awaits(old.ledger, one.file) {
@@ -218,23 +220,36 @@ impl Carried {
         if one.key == FOR_ALL && waits && !old.ledger.rule_taken(one.file) {
             // Its first time waits by itself. One already written was let in and then taken back.
             if known(old, one).is_some() {
-                self.refused.insert(pause(None));
+                self.stopped.insert(pause(None));
             }
             return;
         }
         let place = one.due.place.as_str();
         let let_in = (old.gate.admitted().iter()).any(|piece| piece.file() == one.file);
         match let_in {
-            true if holds && !is_off(old, one.key, place) => {
-                self.refused.insert(pause(Some(place)));
+            true if holds => {
+                let off = one
+                    .target
+                    .is_some_and(|at| old.ledger.is_off(&at.assistant));
+                if off && !is_off(old, one.key, place) {
+                    self.stopped.insert(pause(Some(place)));
+                }
             }
-            true if !holds && !one.two => {
+            true if !one.two => {
                 self.unsaid.insert(pause(Some(place)));
             }
             false if !(thing.others || thing.elsewhere) => {
                 self.refused.insert(pause(None));
             }
             _ => {}
+        }
+    }
+
+    // With a header this Tisty cannot read whole, it may not go out even if the person says so in Agents.
+    fn declined(&mut self, old: &Old<'_>, file: &str) -> &mut BTreeSet<Pause> {
+        match old.gate.seen(file) == Some(Seen::Plain) {
+            true => &mut self.refused,
+            false => &mut self.stopped,
         }
     }
 
@@ -249,7 +264,7 @@ impl Carried {
         let ours = super::holding(state);
         for kept in (state.docs.values()).filter(|one| !seen.contains(&one.id) && ours(one)) {
             let into = match (old.ledger.left(&kept.file), awaits(old.ledger, &kept.file)) {
-                (true, _) => &mut self.refused,
+                (true, _) => self.declined(old, &kept.file),
                 (false, true) => &mut self.unsaid,
                 (false, false) => continue,
             };
@@ -257,16 +272,17 @@ impl Carried {
         }
     }
 
-    /// Leaves only what is of these places, by their folder. A document stopped whole is so only for the links that get
-    /// their yes now: for the others it was already said, and the person may have resumed it.
+    /// Leaves only what is of these places, by their folder. What is stopped in every place is so only for the links that
+    /// get their yes now: for the others it was already said, and the person may have resumed it.
     pub(super) fn only(&mut self, places: &BTreeMap<&str, &Path>, links: &BTreeSet<String>) {
         let there = |at: &Path| places.values().any(|root| at.starts_with(root));
         self.known.retain(|one| there(&one.at));
         self.chosen.retain(|(at, _, _)| there(at));
-        let is_new = |one: &Pause| match (&one.place, &one.doc) {
-            (Some(place), _) => places.contains_key(place.as_str()),
-            (None, doc) => doc.is_some() && links.contains(&one.mirror),
+        let is_new = |one: &Pause| match &one.place {
+            Some(place) => places.contains_key(place.as_str()),
+            None => links.contains(&one.mirror),
         };
+        self.stopped.retain(is_new);
         self.refused.retain(is_new);
         self.unsaid.retain(is_new);
         self.for_all.clear();
@@ -286,6 +302,10 @@ impl Carried {
                 wrote_last.insert(one.at);
             }
         }
+        for one in self.stopped {
+            book.pause_aside(one, true);
+        }
+        // Agents may not let these go on by itself: the person never said yes to them.
         for one in self.refused.into_iter().chain(self.unsaid) {
             book.pause(one, true);
         }
@@ -359,29 +379,46 @@ fn awaits(ledger: &Ledger, file: &str) -> bool {
     ledger.waits(file) && !ledger.took(file)
 }
 
-// The shared folder is written for whoever reads it, but what is of one assistant alone is turned off with that one.
-fn assistant_of<'a>(rooms: &'a [Room<'a>], key: &str, place: &str) -> Option<&'a str> {
+// The shared folder is written for whoever reads it, but what is of one assistant alone is turned off with that one. A place
+// with no folder here, or a second one of the same assistant, goes by its name.
+fn assistant_of<'a>(rooms: &'a [Room<'a>], key: &str, place: &'a str) -> Option<&'a str> {
     let own = key.split('-').next().and_then(|level| room(rooms, level));
-    let of = own.or_else(|| room(rooms, place))?;
-    Some(of.assistant)
+    (own.or_else(|| room(rooms, place)))
+        .map(|of| of.assistant)
+        .or_else(|| place.split('-').next())
+}
+
+/// What one switch of Agents stops: that of an assistant, or with none that of all of them. Turned back on, all that is in
+/// the place goes on, so no document in it is named. The two are told apart: an assistant that was off by itself stays off
+/// once all are back on. A link with no folder here is told too, for its folder may be away only for a while.
+pub fn switch(rooms: &[Room<'_>], whose: &Whose, assistant: Option<&str>) -> BTreeSet<Pause> {
+    let pause = |key: &str, place: Option<&str>| Pause {
+        mirror: named(whose, key),
+        doc: None,
+        place: place.map(str::to_owned),
+    };
+    let links = links();
+    let all = (links.mirrors.iter())
+        .flat_map(|(key, link)| link.to.iter().map(move |to| (key, to.place.as_str())));
+    match assistant {
+        Some(one) => all
+            .filter(|(key, place)| assistant_of(rooms, key, place) == Some(one))
+            .map(|(key, place)| pause(key, Some(place)))
+            .collect(),
+        None => all.map(|(key, _)| pause(key, None)).collect(),
+    }
 }
 
 fn is_off(old: &Old<'_>, key: &str, place: &str) -> bool {
-    assistant_of(old.rooms, key, place).is_some_and(|one| !old.ledger.syncs(one))
+    assistant_of(old.rooms, key, place).is_some_and(|one| old.ledger.is_off(one))
 }
 
-// Turned back on, all that is in the place goes on, so no document in it is paused for this.
-fn turned_off(old: &Old<'_>, links: &Links) -> BTreeSet<Pause> {
-    let each = links
-        .mirrors
-        .iter()
-        .flat_map(|(key, link)| link.to.iter().map(move |to| (key, &to.place)));
-    each.filter(|(key, place)| is_off(old, key, place))
-        .map(|(key, place)| Pause {
-            mirror: named(old.whose, key),
-            doc: None,
-            place: Some(place.clone()),
-        })
+fn turned_off(old: &Old<'_>) -> BTreeSet<Pause> {
+    let each: BTreeSet<&str> = old.rooms.iter().map(|one| one.assistant).collect();
+    let each = each.into_iter().filter(|one| old.ledger.is_off(one));
+    let all = old.ledger.is_all_off().then_some(None);
+    (each.map(Some).chain(all))
+        .flat_map(|one| switch(old.rooms, old.whose, one))
         .collect()
 }
 

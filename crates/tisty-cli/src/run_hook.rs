@@ -196,6 +196,8 @@ fn asked(args: &[String]) -> Option<Asked> {
     }
 }
 
+// It is only read here.
+#[allow(clippy::disallowed_methods)]
 fn ledger_of(paths: &Paths, here: &str, distro: Option<&str>) -> Option<Ledger> {
     match distro {
         None => Ledger::mine(paths.data(), here),

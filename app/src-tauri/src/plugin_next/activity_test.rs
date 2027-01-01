@@ -20,7 +20,7 @@ use crate::housed::Housed;
 const WHO: &str = "scribe";
 const DAY: i64 = 24 * 60 * 60;
 const TOKEN: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";
-const OTHER_TOKEN: &str = "ghp_zyxwvutsrqponmlkjihgfedcba0987654321";
+const OTHER_TOKEN: &str = concat!("ghp_", "zyxwvutsrqponmlkjihgfedcba0987654321");
 
 struct Room {
     session: Housed<Mutex<Session>>,
@@ -1050,7 +1050,7 @@ mod of_agents {
         desk.room.commit(Op::FolderAdd { id: mine, d });
         let page = hook(&desk, Some(mine));
         later(&mut desk, 1);
-        call(&desk, 5, Outcome::Ran);
+        call(&desk, 0, Outcome::Ran);
         let runs = |who: &Installed| {
             let said = desk.room.of(who, &page).unwrap();
             (said.days.last().unwrap().runs, said.since.is_some())

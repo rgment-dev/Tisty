@@ -109,70 +109,78 @@ fn goes_before<const MOST: usize>(said: &Put<tisty_plugin::calls::Text<MOST>>) -
     }
 }
 
-fn entry_now(now: &Session, file: &str, whole: &str, by: By, at: At) -> Option<EntryNow> {
-    let read = now.entries_as_they_are(doc_named(&now.state, file)?, whole, by);
-    let one = read.of(at).or_else(|| read.of(At { piece: None, ..at }))?;
-    Some(EntryNow {
-        entry: one.id.clone(),
-        print: one.print.clone(),
-    })
-}
-
-/// The entry that is there since those words, or the one that says more when it went into one that was.
-pub(super) fn came(now: &Session, file: &str, was: &str, whole: &str) -> Option<EntryNow> {
-    let kept = doc_named(&now.state, file)?;
-    let by = By::of(policy::class_unread(&now.state, kept), whole);
-    let had = now.entries_as_they_are(kept, was, by);
-    let has = now.entries_as_they_are(kept, whole, by);
-    let fresh = |one: &&entries::Named| had.found(&one.id).is_none();
-    let more = |one: &&entries::Named| {
-        let before = had.found(&one.id);
-        before.is_some_and(|before| before.print != one.print)
-    };
-    let told = has.named.iter().rev();
-    let one = told
-        .clone()
-        .find(fresh)
-        .or_else(|| told.clone().find(more))?;
-    Some(EntryNow {
-        entry: one.id.clone(),
-        print: one.print.clone(),
-    })
-}
-
-/// The note that leaves its document for elsewhere, and what the document says without it.
-pub(super) fn leaving(
-    now: &Session,
-    asked: &DocsMoveEntry,
-    entry: &str,
-    was: &str,
-) -> Result<(Idea, String), Fault> {
-    let id = asked.doc.as_str();
-    let kept = doc_named(&now.state, id).ok_or(Refused::Missing)?;
-    let by = By::of(policy::class_unread(&now.state, kept), was);
-    let of = Of {
-        id,
-        print: &asked.print,
-        entry,
-    };
-    let at = placed(now, Some(kept), (was, by), of)?;
-    let all = entries::entries(was, by);
-    let entry = all.get(at.entry).ok_or(Refused::Missing)?;
-    let piece = match (at.piece, by) {
-        (Some(nth), _) => entry.pieces.get(nth),
-        (None, By::Notes) if entry.heading.is_some() => entry.pieces.first(),
-        _ => None,
-    };
-    let idea = piece.and_then(|one| one.idea.clone());
-    let idea = idea
-        .map(|one| brainstorm::parted(&one))
-        .filter(|one| !one.text.is_empty())
-        .ok_or(Refused::Unfit)?;
-    let left = entries::taken(was, by, &[at]).map_err(|_| Refused::Unfit)?;
-    Ok((idea, left.whole))
-}
-
 impl Asked<'_> {
+    fn entry_now(
+        &self,
+        now: &Session,
+        file: &str,
+        whole: &str,
+        by: By,
+        at: At,
+    ) -> Option<EntryNow> {
+        let read = now.entries_as_they_are(doc_named(&now.state, file)?, whole, by);
+        let one = read.of(at).or_else(|| read.of(At { piece: None, ..at }))?;
+        Some(self.prints(now, file).entry(one))
+    }
+
+    /// The entry that is there since those words, or the one that says more when it went into one that was.
+    pub(super) fn came(
+        &self,
+        now: &Session,
+        file: &str,
+        was: &str,
+        whole: &str,
+    ) -> Option<EntryNow> {
+        let kept = doc_named(&now.state, file)?;
+        let by = By::of(policy::class_unread(&now.state, kept), whole);
+        let had = now.entries_as_they_are(kept, was, by);
+        let has = now.entries_as_they_are(kept, whole, by);
+        let fresh = |one: &&entries::Named| had.found(&one.id).is_none();
+        let more = |one: &&entries::Named| {
+            let before = had.found(&one.id);
+            before.is_some_and(|before| before.print != one.print)
+        };
+        let told = has.named.iter().rev();
+        let one = told
+            .clone()
+            .find(fresh)
+            .or_else(|| told.clone().find(more))?;
+        Some(self.prints(now, file).entry(one))
+    }
+
+    /// The note that leaves its document for elsewhere, and what the document says without it.
+    pub(super) fn leaving(
+        &self,
+        now: &Session,
+        asked: &DocsMoveEntry,
+        entry: &str,
+        was: &str,
+    ) -> Result<(Idea, String), Fault> {
+        let id = asked.doc.as_str();
+        let kept = doc_named(&now.state, id).ok_or(Refused::Missing)?;
+        let by = By::of(policy::class_unread(&now.state, kept), was);
+        let of = Of {
+            id,
+            print: &asked.print,
+            entry,
+        };
+        let at = placed(now, &self.prints(now, id), Some(kept), (was, by), of)?;
+        let all = entries::entries(was, by);
+        let entry = all.get(at.entry).ok_or(Refused::Missing)?;
+        let piece = match (at.piece, by) {
+            (Some(nth), _) => entry.pieces.get(nth),
+            (None, By::Notes) if entry.heading.is_some() => entry.pieces.first(),
+            _ => None,
+        };
+        let idea = piece.and_then(|one| one.idea.clone());
+        let idea = idea
+            .map(|one| brainstorm::parted(&one))
+            .filter(|one| !one.text.is_empty())
+            .ok_or(Refused::Unfit)?;
+        let left = entries::taken(was, by, &[at]).map_err(|_| Refused::Unfit)?;
+        Ok((idea, left.whole))
+    }
+
     // One made for 1.0 is refused what 1.0 does not take.
     fn only_next(&self, given: &[(bool, &str)]) -> Result<(), Fault> {
         match given.iter().find(|(is, _)| *is) {
@@ -249,7 +257,7 @@ impl Asked<'_> {
         self.about.map_or(Ok(()), |tell| tell(&file, &change.was))?;
         let mut written = now.knowing(known, |now| self.put(now, alone, change, whose))?;
         let whole = docs::read(&now.paths.docs(), &file).unwrap_or_default();
-        written.said["entry"] = json(&entry_now(&now, &file, &whole, by, at))?;
+        written.said["entry"] = json(&self.entry_now(&now, &file, &whole, by, at))?;
         Ok(written)
     }
 
@@ -301,7 +309,7 @@ impl Asked<'_> {
         let (mut now, alone) = held_alone(self.session).map_err(refused)?;
         let mut read_by = None;
         let change = self.changing_each(&now, of.id, |was, by, kept| {
-            let at = placed(&now, kept, (was, by), of)?;
+            let at = placed(&now, &self.prints(&now, of.id), kept, (was, by), of)?;
             let id = kept.and_then(|kept| {
                 let read = now.entries_as_they_are(kept, was, by);
                 let one = read.of(at).or_else(|| read.of(At { piece: None, ..at }));
@@ -318,7 +326,7 @@ impl Asked<'_> {
         let whose = self.whose(shown_as(change.class, &change.was), &change.file);
         let (file, will) = (change.file.clone(), change.will.clone());
         let mut written = match change.was == change.will {
-            true => super::written(&file, &change.was, &change.was, whose.told())?,
+            true => self.written(&now, &file, (&change.was, &change.was), whose.told())?,
             false => now.knowing(known, |now| {
                 self.rewrite(now, &alone, change, whose, Keeps::AsAlways)
             })?,
@@ -326,17 +334,13 @@ impl Asked<'_> {
         let whole = docs::read(&now.paths.docs(), &file).unwrap_or(will);
         let entry = doc_named(&now.state, &file).and_then(|kept| {
             let read = now.entries_as_they_are(kept, &whole, by);
-            let one = read.found(&id?)?;
-            Some(EntryNow {
-                entry: one.id.clone(),
-                print: one.print.clone(),
-            })
+            Some(self.prints(&now, &file).entry(read.found(&id?)?))
         });
         written.said = json(&EntryMoved {
+            print: self.prints(&now, &file).told(&whole),
             id: file,
             removed: true,
             title: None,
-            print: docs::print_of_text(&whole),
             entry,
         })?;
         Ok(written)
@@ -347,6 +351,7 @@ impl Asked<'_> {
         let id = asked.id.as_str();
         let named: Vec<EntryRead> = asked.entries.into_iter().collect();
         let mut cut = None;
+        let prints = self.prints(&now, id);
         let change = self.changing_each(&now, id, |was, by, kept| {
             let mut all = Vec::new();
             for one in &named {
@@ -358,7 +363,7 @@ impl Asked<'_> {
                 if At::read(of.entry).is_none() && !names_by_id(of.entry) {
                     return Err(Fault::invalid("entries"));
                 }
-                all.push(placed(&now, kept, (was, by), of)?);
+                all.push(placed(&now, &prints, kept, (was, by), of)?);
             }
             if all.is_empty() {
                 return Err(Fault::invalid("entries"));

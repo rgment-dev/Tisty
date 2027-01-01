@@ -3,7 +3,9 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use tisty_core::api::syncing::agents::{self, Bundled, Gate, Ledger};
+use tisty_core::api::syncing::mirror::Book;
 
+use super::agents_ledger;
 use super::agents_sync::{
     Rounded, agents_write, asked_to_write, here, loose_in, refused, root_of, rounded,
 };
@@ -42,7 +44,13 @@ fn told(name: &str, ledger: &Ledger, running: bool) -> InDistro {
 }
 
 // What reaches a distro is what this computer took; whether it is written there is the distro's own yes.
-fn gate_for(session: &Session, mine: &Ledger, distro: &Ledger, bundled: &[Bundled]) -> Gate {
+fn gate_for(
+    session: &Session,
+    mine: &Ledger,
+    distro: &Ledger,
+    bundled: &[Bundled],
+    paused: Option<&Book>,
+) -> Gate {
     let docs = session.paths.docs();
     let asked = agents::Asked {
         state: &session.state,
@@ -51,11 +59,20 @@ fn gate_for(session: &Session, mine: &Ledger, distro: &Ledger, bundled: &[Bundle
         ledger: mine,
         me: session.store.device(),
     };
-    let mut gate = agents::gate_holding(&asked, distro);
+    let mut gate = match paused {
+        Some(book) => agents::gate_of_distro(&asked, distro, &places::whose(), book),
+        None => agents::gate_holding(&asked, distro),
+    };
     if distro.tisty_skills() {
         gate.admit_builtins(distro, bundled);
     }
     gate
+}
+
+fn paused_here(session: &Session) -> Option<Book> {
+    let mut book = Book::open(&session.paths.mirrors(), &tisty_core::machine::here()?).ok()?;
+    book.releases(session.state.released());
+    Some(book)
 }
 
 fn homes_in(name: &str) -> Answer<Homes> {
@@ -72,12 +89,14 @@ pub(crate) fn round_in(
     bundled: &[Bundled],
 ) -> Rounded {
     let data = session.paths.data();
-    let gate = gate_for(session, mine, ledger, bundled);
+    let paused = mine.went_over().then(|| paused_here(session));
+    let known = !matches!(paused, Some(None));
+    let gate = gate_for(session, mine, ledger, bundled, paused.flatten().as_ref());
     let placed = places::targets(homes, &gate, ledger);
     if !ledger.tisty_skills() {
         unwritten(session, homes, ledger, &placed);
     }
-    let documents = agents_write(session);
+    let documents = known && agents_write(session);
     let going: Vec<places::Placed> = placed
         .iter()
         .filter(|one| documents || one.target.shipped())
@@ -154,7 +173,7 @@ fn looked_in(
     }
     let session = held(session);
     let mut ledger = ledger_of(session.paths.data(), name)?;
-    let mine = Ledger::open(session.paths.data(), &here());
+    let mine = agents_ledger::open(&session.paths, &here());
     let round = round_in(&session, &homes, &mine, &mut ledger, &bundled_here());
     Ok(counted(out, &round))
 }

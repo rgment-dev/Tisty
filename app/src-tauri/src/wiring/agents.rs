@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use tisty_core::api::syncing::agents::{
     self, Card, GLOBAL, Gate, Kind, Ledger, Place as Spot, Target,
 };
+use tisty_core::event::Whose;
 
 use super::shared_skills;
 
@@ -11,6 +12,14 @@ pub const ICON: &str = agents::ICON;
 pub const HUE: &str = "purple";
 pub const FOLDER: &str = agents::FOLDER;
 pub const GLOBAL_FOLDER: &str = "Global";
+
+/// How the log names what sets the mirrors of Agents.
+pub fn whose() -> Whose {
+    Whose {
+        plugin: "agents".to_owned(),
+        loose: false,
+    }
+}
 
 // Cursor comes last: it reads the shared folder too, and the order decides who owns copies already written there.
 const SHARED_SKILLS_READERS: [&str; 5] = ["codex", "copilot", "gemini", "dsh", "cursor"];
@@ -1148,6 +1157,34 @@ pub fn readers_of(homes: &Homes, at: &Path, owner: &str) -> Vec<&'static str> {
         .collect();
     ids.extend(super::skill_readers::detected_shared_all(homes));
     ids
+}
+
+/// The places of the mirrors of Agents the old round writes in on this computer, each with its folder and the assistant it
+/// is turned off with.
+pub fn rooms(homes: &Homes) -> Vec<(&'static str, PathBuf, &'static str)> {
+    let detected = homes.detected();
+    let own = (detected.iter()).filter_map(|one| Some((one.id, homes.root(one.id)?, one.id)));
+    let shared = homes.shared_reader(&detected);
+    let shared = shared.map(|one| ("agents", homes.shared(), one));
+    let rules = antigravity_rule(homes, "").map(|(root, _)| ("antigravity", root, "antigravity"));
+    let skills = super::skill_readers::detected_dedicated(homes).into_iter();
+    let skills = skills.map(|(id, root, _)| {
+        let place = match id {
+            "antigravity" if root.ends_with("config") => "antigravity-skills",
+            "antigravity" => "antigravity-own",
+            own => own,
+        };
+        (place, root, id)
+    });
+    own.chain(shared).chain(rules).chain(skills).collect()
+}
+
+pub fn as_room<'r>(one: &'r (&'static str, PathBuf, &'static str)) -> agents::Room<'r> {
+    agents::Room {
+        place: one.0,
+        root: &one.1,
+        assistant: one.2,
+    }
 }
 
 /// Who reads what is in a place of the mirrors of Agents.

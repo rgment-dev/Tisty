@@ -61,6 +61,7 @@ import type {
   FileRead,
   FileSetAside,
   FilesAddArgs,
+  FilesForgetAsideArgs,
   FilesListArgs,
   FilesListAsideArgs,
   FilesPutBackArgs,
@@ -348,9 +349,9 @@ export interface TistyMethods
    * entry, the block a window has open, or an entry that is not there yet. Tisty shares it among
    * windows: what two of them type is put together where it fits, and is two drafts where it does
    * not. Once the page closes it does what whenClosed says. Each place needs its own permission:
-   * docs.write for a document or an entry, ui.blocks or blocks.write for a block and docs.add for
-   * what is not there yet. Permission `docs.add` (medium) or `docs.write` (medium) or
-   * `blocks.write` (medium) or `ui.blocks` (minimal). Since 1.1.
+   * docs.write for a document or an entry, which the plugin has to read too, ui.blocks or
+   * blocks.write for a block and docs.add for what is not there yet. Permission `docs.add` (medium)
+   * or `docs.write` (medium) or `blocks.write` (medium) or `ui.blocks` (minimal). Since 1.1.
    */
   "drafts.hold": { args: DraftsHoldArgs; value: DraftCard };
   /**
@@ -562,10 +563,12 @@ export interface TistyMethods
    * Lists what the plugin's mirrors keep in step, and how each thing stands. Each comes with the
    * worst of its files, why, and what can be done, in the person's language. How a file stands,
    * when it changed and what was left behind are told only where the plugin has mirror.in or
-   * files.read. A mirror with nothing to keep is told too, on its own. When two documents go to one
-   * file, neither is written. Permission `mirror.in` (risky) or `mirror.out` (critical) or
-   * `mirror.obeyed` (critical) or `mirror.runnable` (critical). Part of it needs `docs.read`
-   * (minimal) and `files.read` (risky) too. Since 1.1.
+   * files.read. A mirror with nothing to keep is told too, on its own. One with no yes of the
+   * person on this computer, as one set on another, names the places that wait for it, and
+   * mirror.set asks for it again. When two documents go to one file, neither is written. Permission
+   * `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or
+   * `mirror.runnable` (critical). Part of it needs `docs.read` (minimal) and `files.read` (risky)
+   * too. Since 1.1.
    */
   "mirror.list": { args: MirrorListArgs; value: ListOfMirrorCard };
   /**
@@ -588,15 +591,17 @@ export interface TistyMethods
    */
   "mirror.pause": { args: MirrorPauseArgs; value: Settled };
   /**
-   * Undoes a mirror, or takes away the files of some things or of one place, only if the person
-   * agrees. What it kept in Tisty stays, and so does a file somebody changed since Tisty wrote it.
-   * With of or place, the mirror goes on for all the rest, and mirror.pause brings back what was
-   * let go. Several things are one question and go all or none: one that is missing, or that has a
-   * file that cannot go, refuses them all before the person is asked. A plugin that may not read
-   * those files is not told so: the person sees it, and it answers declined. Of anything else, the
-   * question says which files stay and why, and the answer does not. Permission `mirror.in` (risky)
-   * or `mirror.out` (critical) or `mirror.obeyed` (critical) or `mirror.runnable` (critical). Since
-   * 1.1.
+   * Undoes a mirror, takes some things out of it, or takes away the files of those or of one place,
+   * only if the person agrees. What it kept in Tisty stays, and so does a file somebody changed
+   * since Tisty wrote it. With of or place, the mirror goes on for all the rest. With remove,
+   * mirror.pause brings back what was let go. Without it, only the person does, in Settings: until
+   * then mirror.list shows it as paused by them, and a file that differs from its document by then
+   * clashes and is not written over. Several things are one question and go all or none: one that
+   * is missing, or that has a file that cannot go, refuses them all before the person is asked. A
+   * plugin that may not read those files is not told so: the person sees it, and it answers
+   * declined. Of anything else, the question says which files stay and why, and the answer does
+   * not. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or
+   * `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.drop": { args: MirrorDropArgs; value: Settled };
   /**
@@ -618,6 +623,15 @@ export interface TistyMethods
    * (critical). Since 1.1.
    */
   "files.putBack": { args: FilesPutBackArgs; value: Settled };
+  /**
+   * Stops keeping a piece that files.setAside took out, without giving it back to its file. The
+   * person is always asked first, over the whole piece with its passwords and keys covered, because
+   * after a yes Tisty cannot put it back. The file is neither read nor written, so it works when
+   * the file or its place is gone. A piece its file says again needs no question: files.putBack
+   * lets it go. It needs the permission setting it aside needed. Permission `mirror.obeyed`
+   * (critical) or `mirror.runnable` (critical). Since 1.1.
+   */
+  "files.forgetAside": { args: FilesForgetAsideArgs; value: Settled };
   /**
    * Lists the pieces the plugin set aside on this computer that are not back yet. Only its own, the
    * oldest first, in pages. What each one says comes only with files.read and in a place the person
@@ -658,8 +672,8 @@ export interface TistyMethods
    * lacks docs.read those of a document are not listed, nor is any where it lacks both mirror.in
    * and files.read for the file: mirror.list then says that how it stands is unknown, and what the
    * plugin lacks. Permission `reviews.propose` (minimal) or `reviews.read` (medium). Part of it
-   * needs `docs.read` (minimal) and `mirror.in` (risky) and `mirror.out` (critical) and
-   * `files.read` (risky) too. Since 1.1.
+   * needs `docs.read` (minimal) and `history.read` (risky) and `mirror.in` (risky) and `mirror.out`
+   * (critical) and `files.read` (risky) too. Since 1.1.
    */
   "reviews.list": { args: ReviewsListArgs; value: ListOfReviewCard };
   /**

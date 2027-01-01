@@ -7,7 +7,7 @@ use tisty_plugin::calls::{Fault, Id};
 use tisty_plugin::record::Installed;
 
 use crate::plugin_bridge::cards::here;
-use crate::plugin_tasks::priority_of;
+use crate::plugins::asking::tasks::priority_of;
 use crate::plugins::door::reach::task_reached;
 
 /// What a filter asks of each task. What is left out asks for nothing.

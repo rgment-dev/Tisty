@@ -252,6 +252,26 @@ describe("a file with a password in it that a mirror would move", () => {
     expect(answered).toHaveBeenLastCalledWith("two", "asIs", true);
   });
 
+  it("names the plugin that reads it to make a file, and the folder it stays in", async () => {
+    adopt("es");
+    const readers = { own: reader(), others: {}, agents: true, travels: false };
+    await shown(asking({ toward: "shaped", words: ["leftOut", "asIs"], lasts: false, readers }));
+    expect(words()).toContain(
+      "Acme va a leer algo que parece tener claves y copiarlo a tu carpeta",
+    );
+    expect(words()).toContain("Para «Notes»");
+    expect(radios()).toEqual(["No copiar lo que tiene claves", "Copiarlo tal cual"]);
+    expect(words()).toContain(perCount("pluginPassingReaders", 3));
+    expect(words()).toContain("Podrá leerlas cualquier programa que la abra.");
+    expect(words()).toContain("Si las guarda en Tisty, también las leerán:");
+    expect(words()).toContain("Tus agentes conectados a Tisty");
+    await choose("Copiarlo tal cual");
+    expect(lasting().disabled).toBe(true);
+    expect(words()).toContain("vale solo para estos archivos: alguien podría sacar las claves");
+    await press("Copiar tal cual");
+    expect(answered).toHaveBeenCalledExactlyOnceWith("one", "asIs", false);
+  });
+
   it("comes to a document covered or not at all when the plugin may have no password", async () => {
     adopt("es");
     await shown(asking({ toward: "in", words: ["covered", "leftOut"] }));
@@ -269,6 +289,30 @@ describe("a file with a password in it that a mirror would move", () => {
     await choose("Traerlo tal cual");
     expect(lasting().disabled).toBe(true);
     expect(words()).toContain("vale solo para estos archivos");
+  });
+
+  it("says why it cannot come covered, and what the plugin needs for it to come as it is", async () => {
+    adopt("es");
+    const things = [{ title: "notes.md", keys: [], more: 0 }];
+    await shown(asking({ toward: "marked", words: ["leftOut"], things }));
+    expect(words()).toContain("Acme va a copiar a Tisty un archivo que ya trae claves tapadas");
+    expect(words()).toContain("no se sabrá cuál es cuál");
+    expect(words()).toContain("Con claves tapadas");
+    expect(radios()).toEqual(["No traer lo que tiene claves"]);
+    expect(words()).toContain(`Acme necesita el permiso «${t("pluginCanSecretsPass")}»`);
+    expect(words()).not.toContain("sin tapar");
+    cleanup();
+    await shown(asking({ ticket: "one", toward: "marked", words: ["leftOut", "asIs"] }));
+    expect(words()).toContain("También trae 3 claves sin tapar");
+    expect(words()).not.toContain("Si las guarda en Tisty");
+    cleanup();
+    await shown(asking({ ticket: "two", toward: "showing", words: ["leftOut", "asIs"] }));
+    expect(words()).toContain("Acme va a copiar a Tisty claves que no se pueden tapar");
+    expect(words()).toContain("una parte seguiría a la vista");
+    expect(words()).not.toContain("necesita el permiso");
+    await choose("Traerlo tal cual");
+    await press("Traer tal cual");
+    expect(answered).toHaveBeenLastCalledWith("two", "asIs", false);
   });
 });
 
@@ -294,15 +338,18 @@ describe("what was said of the passwords of a place", () => {
     kept.mockResolvedValue([
       { toward: "in", place: "place notes", title: "Notes", word: "covered", files: 2 },
       { toward: "out", place: "place notes", title: "Notes", word: null, files: 1 },
+      { toward: "shaped", place: "place notes", title: "Notes", word: "asIs", files: 1 },
     ]);
     const take = vi.fn();
     render(<PluginPassingKept id="acme" kept={{} as Kept} working={false} onTake={take} />);
-    const [inward, outward] = await screen.findAllByRole("listitem");
+    const [inward, outward, shaped] = await screen.findAllByRole("listitem");
     expect(inward?.textContent).toContain("Llegan tapadas a tus documentos");
     expect(inward?.textContent).toContain("elegiste aparte para 2 archivos");
     expect(outward?.textContent).toContain(
       "Al copiar a la carpeta, elegiste aparte para 1 archivo",
     );
+    expect(shaped?.textContent).toContain("Las lee y las copia a la carpeta tal cual");
+    expect(shaped?.textContent).toContain("De los archivos que prepara para la carpeta");
     await user.click(outward?.querySelector("button") as HTMLButtonElement);
     expect(take).toHaveBeenCalledExactlyOnceWith("out", "place notes");
   });

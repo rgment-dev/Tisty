@@ -21,24 +21,18 @@ pub fn gate_of_distro(asked: &Asked<'_>, holds: &Ledger, whose: &Whose, book: &B
         let mirror = named(whose, &key);
         (link.to.into_iter()).map(move |to| (mirror.clone(), to.place))
     });
-    // An assistant turned off here says nothing of the distribution, which has its own.
-    let mut alone = book.clone();
     let places: Vec<(String, String)> = places.collect();
-    for (mirror, place) in &places {
-        for place in [None, Some(place.clone())] {
-            let whole = Pause {
-                mirror: mirror.clone(),
-                doc: None,
-                place,
-            };
-            alone.pause(whole, false);
-        }
-    }
+    let alone = said_of_more_than_here(book, places.iter().map(|(mirror, _)| mirror.as_str()));
     let ours = holding(asked.state);
     for kept in asked.state.docs.values().filter(|one| ours(one)) {
         let doc = kept.id.to_string();
-        let mut each = places.iter();
-        if each.any(|(mirror, place)| alone.paused(mirror, &doc, place)) {
+        let paused = places.iter().any(|(mirror, place)| {
+            let aside =
+                |(one, by_person): (&Pause, bool)| !by_person && one.doc == Some(doc.clone());
+            let taken_out = asked.ledger.left(&kept.file) && book.pauses_of(mirror).any(aside);
+            taken_out || alone.paused(mirror, &doc, place)
+        });
+        if paused {
             lent.lend(&kept.file, false);
             continue;
         }
@@ -62,6 +56,20 @@ pub fn gate_of_distro(asked: &Asked<'_>, holds: &Ledger, whose: &Whose, book: &B
     }
     let ledger = &lent;
     gate_holding(&Asked { ledger, ..*asked }, holds)
+}
+
+/// An assistant turned off here, or whose own file was left alone here, says nothing of the distribution, which has its own.
+fn said_of_more_than_here<'a>(book: &Book, mirrors: impl Iterator<Item = &'a str>) -> Book {
+    let mut left = book.clone();
+    for (one, by_person) in mirrors.flat_map(|one| book.pauses_of(one)) {
+        let of_a_place = one.place.is_some();
+        match by_person {
+            true if of_a_place && one.doc.is_none() => left.pause(one.clone(), false),
+            false if of_a_place || one.doc.is_none() => left.pause_aside(one.clone(), false),
+            _ => {}
+        }
+    }
+    left
 }
 
 #[cfg(test)]

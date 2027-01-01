@@ -26,6 +26,7 @@ use tisty_plugin::record::Installed;
 use super::Asked;
 use crate::plugin_docs::drafted::{self, ADDS, Drafted, Said, may, sayable};
 use crate::plugin_docs::{self, Hand, HandAt, Written};
+use crate::plugins::door::prints::reads;
 use crate::plugins::door::reach::{doc_judged, doc_within};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::doc_named;
@@ -130,7 +131,7 @@ pub fn held_by(paths: &tisty_core::Paths, id: &str) -> Result<Vec<String>, held_
     let drafts = HeldDrafts::at(paths);
     let mut all = Vec::new();
     for key in [id.to_owned(), loose(id)] {
-        all.extend(drafts.all(&key, "")?.into_iter().map(|one| one.id));
+        all.extend(drafts.all(&key)?.into_iter().map(|one| one.id));
     }
     Ok(all)
 }
@@ -174,6 +175,11 @@ fn untold(what: &'static str, why: Option<held_drafts::Refused>) {
             &[("why", Fact::Why(format!("{why:?}")))],
         );
     }
+}
+
+/// Whether it goes over words that are there, told against them: only for who reads them.
+fn is_over(to: &To) -> bool {
+    matches!(to, To::Doc { .. } | To::Entry { .. })
 }
 
 /// What opens the document of a draft: a new entry needs only the permission to add.
@@ -392,13 +398,13 @@ impl Desk<'_> {
         };
         let now = held(self.session);
         let opens = opening(&there.to);
+        let over = is_over(&there.to);
         of.0 == file
             && same
             && may(self.record, opens).is_ok()
             && doc_named(&now.state, file).is_none_or(|kept| {
-                self.opened_by(opens, |one| {
-                    doc_judged(&now.state, self.record, kept, one, false)
-                })
+                let within = |one| doc_judged(&now.state, self.record, kept, one, false);
+                (!over || within("docs.read")) && self.opened_by(opens, within)
             })
     }
 
@@ -537,7 +543,8 @@ impl Desk<'_> {
                     return Ok(None);
                 };
                 let within = |one| doc_within(&now.state, self.record, kept, one);
-                if !self.opened_by(opens, within) {
+                let unread = is_over(&draft.to) && !reads(&now, self.record, doc);
+                if unread || !self.opened_by(opens, within) {
                     return Err(missing());
                 }
                 let root = now.paths.docs();
@@ -708,7 +715,7 @@ impl Desk<'_> {
             }) => Some((doc.into_string(), entry.map(|one| one.into_string()))),
             Some(_) => return Err(Fault::invalid("of")),
         };
-        let mut all = self.drafts.all(&self.key, self.writer).map_err(refused)?;
+        let mut all = self.drafts.all(&self.key).map_err(refused)?;
         all.reverse();
         let wanted = |to: &To| match (&of, to) {
             (None, _) => true,
@@ -720,7 +727,10 @@ impl Desk<'_> {
         };
         let mut items = Vec::new();
         for draft in all.into_iter().filter(|one| wanted(&one.to)) {
-            if let Ok(now) = self.now_of(&draft) {
+            // One that another page saved since it was listed is in its place, and no longer here to go on with.
+            if let Ok(now) = self.now_of(&draft)
+                && let Ok(draft) = self.drafts.given(&self.key, self.writer, &draft.id)
+            {
                 items.push(self.card(draft, now.as_deref())?);
             }
         }
@@ -790,7 +800,7 @@ impl Desk<'_> {
             }
             To::Into { doc } => {
                 let class = self.class_of(doc).ok_or(Refused::Missing)?;
-                return self.anew(&draft, class, said!({ "doc": doc }));
+                self.anew(&draft, class, said!({ "doc": doc }))?
             }
             To::New {
                 kind, title, note, ..
@@ -799,7 +809,7 @@ impl Desk<'_> {
                 if let Some(title) = title {
                     asked["title"] = title.as_str().into();
                 }
-                return self.anew(&draft, kind, asked);
+                self.anew(&draft, kind, asked)?
             }
             To::Entry { doc, entry } => {
                 now.ok_or(Refused::Missing)?;
@@ -837,6 +847,7 @@ impl Desk<'_> {
             to: draft.to.clone(),
             had,
             at: Some(Timestamp::now()),
+            over: draft.base.clone(),
         };
         let sent = self.drafts.sending(&self.key, &draft.id, sent);
         sent.map_err(refused)
@@ -1116,7 +1127,7 @@ impl Desk<'_> {
             at.as_ref().is_some_and(|one| one.sure)
                 && is_of(open, &draft.to, body.as_deref(), at.as_ref())
         };
-        let all = self.drafts.all(&self.key, self.writer).unwrap_or_default();
+        let all = self.drafts.all(&self.key).unwrap_or_default();
         let all = all.into_iter().filter(here);
         all.map(|one| one.id).collect()
     }

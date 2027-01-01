@@ -13,6 +13,7 @@ use tisty_core::api::mcp::hook_runs::{self, Call, Calls};
 use tisty_core::processes::Held;
 use tisty_core::witness::{self, Fact, channel};
 
+use super::agents_ledger;
 use crate::session::{Aside, Reads};
 use crate::wiring::places::Place;
 use crate::wiring::user_hooks::{self, AgentHook, Hook};
@@ -93,7 +94,7 @@ pub(super) fn opened(session: &Session, file: &str) -> Answer<Opened> {
         .clone()
         .ok_or_else(|| Refusal::of("agentHookUnread"))?;
     let machine = super::agents_sync::here();
-    let ledger = Ledger::open(session.paths.data(), &machine);
+    let ledger = agents_ledger::open(&session.paths, &machine);
     let seen = super::agents_sync::gated(session, &ledger)
         .seen(file)
         .unwrap_or(Seen::Away);
@@ -142,7 +143,7 @@ pub(super) fn ledger_at(
     let machine = super::agents_sync::here();
     let data = session.paths().data();
     let Some(name) = distro else {
-        return Ok((Ledger::open(data, &machine), None));
+        return Ok((agents_ledger::open(session.paths(), &machine), None));
     };
     let unread = || Refusal::about("wslUnread", name);
     let id = wiring::distro_id(name)
@@ -878,7 +879,7 @@ pub(crate) fn hook_files_of(
     session: &impl Reads,
     keeps: impl Fn(&Card) -> bool,
 ) -> Vec<(String, String)> {
-    let ledger = Ledger::open(session.paths().data(), &super::agents_sync::here());
+    let ledger = agents_ledger::open(session.paths(), &super::agents_sync::here());
     let mut files: Vec<(String, String)> = super::agents_sync::bodies(session)
         .into_iter()
         .filter_map(|(file, body)| {
@@ -894,7 +895,7 @@ pub(crate) fn hook_files_of(
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn hook_yeses(session: &impl Reads) -> Vec<(String, String)> {
     let data = session.paths().data();
-    let here = Ledger::open(data, &super::agents_sync::here());
+    let here = agents_ledger::open(session.paths(), &super::agents_sync::here());
     let all = distro_ledgers(data).into_iter().chain([here]);
     let yeses = all.flat_map(|ledger| {
         let hooks = ledger.hooks();
@@ -942,7 +943,7 @@ pub(crate) fn hook_meters(
         seen.paths().data().to_path_buf(),
     );
     let files = hook_files(&seen);
-    let ledger = Ledger::open(&data, &super::agents_sync::here());
+    let ledger = agents_ledger::open(seen.paths(), &super::agents_sync::here());
     let distros = distro_ledgers(&data);
     let home = crate::wiring::agents::Homes::here().map(|homes| homes.home().to_path_buf());
     let at = Measured {

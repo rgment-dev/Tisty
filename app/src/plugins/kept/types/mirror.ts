@@ -5,12 +5,15 @@ export interface MirrorDropArgs {
   /** The mirror, by its name. */
   readonly mirror: string;
   /**
-   * One document alone, or several, fifty at most, with the files they left behind. The mirror
-   * stays, and each of them is paused in every place it still goes to. Of several, all the files go
-   * or none does. Only with remove.
+   * One document alone, or several, fifty at most. The mirror stays. With remove, the files they
+   * left behind go, all of them or none, and each document is paused on this computer in every
+   * place it still goes to. Without it, each leaves the mirror on all the person's computers, with
+   * its file and its document as they are, until the person lets it back in.
    */
   readonly of?: Thing | readonly Thing[];
-  /** One of its places alone. The mirror stays, and is paused there. Only with remove. */
+  /**
+   * One of its places alone. The mirror stays, and is paused there. Only with remove, or with of.
+   */
   readonly place?: string;
   /**
    * Whether to take its files away too, which Tisty asks the person and keeps a copy of. Left out,
@@ -202,7 +205,8 @@ export interface MirrorCard {
   readonly mirror: string;
   /**
    * What it keeps. Null when it is only outside, when the mirror has nothing to keep yet, and when
-   * it chooses by what they say and the plugin has no docs.read. Those two have no ends either.
+   * it chooses by what they say and the plugin has no docs.read. Those two have no ends either, but
+   * for the places that wait for the person.
    */
   readonly of: Thing | null;
   /** Each pause that holds it, or a part of it. Empty when none does. */
@@ -315,6 +319,8 @@ export type MirrorMay =
   | "review"
   /** Ask where it goes here, with places.ask. */
   | "place"
+  /** Ask for the yes it lacks here, with mirror.set and the same it was set with. */
+  | "set"
   /** Undo it, with mirror.drop. */
   | "drop";
 

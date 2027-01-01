@@ -52,7 +52,6 @@ mod plugin_copy;
 mod plugin_create;
 mod plugin_docs;
 mod plugin_events;
-mod plugin_items;
 mod plugin_journal;
 mod plugin_lending;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -68,9 +67,6 @@ mod plugin_samples;
 mod plugin_save;
 mod plugin_sessions;
 mod plugin_sheets;
-mod plugin_tasks;
-mod plugin_trees;
-mod plugin_undo;
 mod plugins;
 mod queued;
 mod quick_keys;

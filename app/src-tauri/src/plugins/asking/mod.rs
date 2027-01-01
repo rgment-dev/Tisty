@@ -1,7 +1,11 @@
 pub(crate) mod agents;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod aside;
 pub(crate) mod changed;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod files;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod hanging;
 pub(crate) mod letting;
 pub(crate) mod linked;
 pub(crate) mod linked_places;
@@ -17,6 +21,7 @@ pub(crate) mod sends;
 pub(crate) mod sign_in;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod site;
+pub(crate) mod tasks;
 
 /// Lets the plugin in to a call as its yes comes, for what it was allowed may be gone by then.
 pub(crate) type LetIn<'a> =
@@ -30,4 +35,6 @@ pub(crate) const HEARS_ONE_IS_GONE: &[fn(&std::path::Path, &str)] = &[
     |_, plugin| agents::resolve::disown(plugin),
     |_, plugin| agents::write::disown(plugin),
     |_, plugin| agents::hooks::disown(plugin),
+    #[cfg(tisty_flag = "plugin_api_next")]
+    |_, plugin| aside::disown(plugin),
 ];

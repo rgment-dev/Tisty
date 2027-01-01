@@ -150,9 +150,11 @@ export function Changes({
   if (same) return <p className="mt-3 text-[12.5px] text-soft">{t(same)}</p>;
   if (asked.onlyEndings)
     return <p className="mt-3 text-[12.5px] text-soft">{t("pluginWriteEndings")}</p>;
+  // No file changes, so there is no before and after, nor a copy kept first.
+  const file = asked.does !== "forgets";
   return (
     <>
-      {!brief && !asked.cut && (
+      {file && !brief && !asked.cut && (
         <p className="mt-3 text-[12.5px] text-soft">
           {fill("pluginWriteCount", String(movedIn(asked)))}
           {asked.endings && !IN_TISTY.has(asked.does) && ` ${t("pluginWriteEndingsToo")}`}
@@ -160,8 +162,8 @@ export function Changes({
       )}
       <ComparedLines
         lines={asked.lines}
-        gone={t("pluginWriteNow")}
-        came={t("pluginWriteAfter")}
+        gone={file ? t("pluginWriteNow") : undefined}
+        came={file ? t("pluginWriteAfter") : undefined}
         tall={tall}
         jumps
       />
@@ -170,7 +172,7 @@ export function Changes({
       )}
       {asked.cut && <p className="mt-2 text-[11.5px] text-hue-amber">{t("pluginWriteCut")}</p>}
       {asked.veiled && <p className="mt-2 text-[11.5px] text-faint">{t("linesVeiled")}</p>}
-      {!(brief && asked.does === "makes") && (
+      {file && !(brief && asked.does === "makes") && (
         <p className="mt-2 text-[11.5px] text-faint">
           {t(IN_TISTY.has(asked.does) ? "pluginWriteKeptDoc" : "pluginWriteKept")}
         </p>

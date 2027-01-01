@@ -8,12 +8,15 @@ use tisty_core::model::{FolderId, Kept};
 use tisty_core::{Op, State};
 
 pub(crate) use super::agent_rewrite::{rewritten, rewritten_by};
+use super::agents_chosen;
 use super::agents_gate::gate_of;
 use super::agents_homes::{self, Rooms, cannot, subfolders_made};
+use super::agents_ledger;
 #[cfg(test)]
 use super::agents_rest::at_rest;
 use super::agents_rest::{looked_apart, round_apart, uncarded_let_go, untagged};
-use crate::plugin_sheets::folder_kept;
+use super::agents_switched::{self, Switched};
+use crate::plugin_sheets::agents_unwritten;
 use crate::session::{Aside, Reads};
 use crate::wiring::agents::{self as places, ASSISTANTS, GLOBAL_FOLDER, Homes, Lead, Placed};
 use crate::wiring::shared_skills;
@@ -177,7 +180,7 @@ pub(crate) fn waits_marked(session: &Session, here: &str, file: &str) {
         return;
     }
     let data = session.paths.data();
-    let Some(mut ledger) = Ledger::mine(data, here) else {
+    let Some(mut ledger) = agents_ledger::mine(&session.paths, here) else {
         return;
     };
     if agents::unclaimed(kept, &ledger, session.store.device()) && ledger.wait_all([file]) {
@@ -270,11 +273,12 @@ pub struct Gathered {
     bodies: Vec<(String, String)>,
     ledger: Ledger,
     gate: Gate,
+    mirrors: PathBuf,
 }
 
 pub fn gathered(session: &impl Reads, here: &str) -> Gathered {
     let root = root_of(session.state());
-    let ledger = Ledger::open(session.paths().data(), here);
+    let ledger = agents_ledger::open(session.paths(), here);
     let gate = gated(session, &ledger);
     Gathered {
         root,
@@ -285,6 +289,7 @@ pub fn gathered(session: &impl Reads, here: &str) -> Gathered {
         bodies: bodies(session),
         gate,
         ledger,
+        mirrors: session.paths().mirrors(),
     }
 }
 
@@ -363,10 +368,7 @@ pub(crate) fn looked_with(
         folder: root.map(|at| at.to_string()),
         docs,
         changes: changes + asked + unled.len(),
-        vanished: placed
-            .iter()
-            .filter(|one| agents::vanished(ledger, &one.target))
-            .count(),
+        vanished: agents_chosen::taken_away(&seen.mirrors, ledger, &placed).len(),
         waiting: waiting_here(seen, homes),
         unagreed: seen.gate.unagreed(),
         proposed: seen.proposed,
@@ -768,17 +770,14 @@ fn led_in(
     }
 }
 
-/// With nobody keeping the folder Tisty writes in no agent's file, and what it wrote stays as it is.
+/// With nobody keeping the folder, or not let to, Tisty writes in no agent's file, and what it wrote stays as it is.
 pub(crate) fn agents_write(session: &impl Reads) -> bool {
-    folder_kept(session.paths(), session.community())
+    agents_unwritten(session.paths(), session.community()).is_none()
 }
 
 // Said rather than skipped where the person asks for a write.
 pub(crate) fn asked_to_write(session: &Session) -> Answer<()> {
-    match agents_write(session) {
-        true => Ok(()),
-        false => Err(Refusal::of("pluginWentAgents")),
-    }
+    agents_unwritten(&session.paths, session.community()).map_or(Ok(()), Err)
 }
 
 pub(crate) fn round_now(session: &Session, homes: &Homes, ledger: &mut Ledger) -> Rounded {
@@ -867,7 +866,7 @@ fn round_after(
         .into_iter()
         .partition(|one| one.lead_in.as_ref().is_some_and(|lead| unled(ledger, lead)));
     let out = rounded(data, ledger, &going);
-    super::cursor_copies::retired(data, homes, &gate, ledger, &placing, &out.told);
+    super::cursor_copies::retired(&session.paths, homes, &gate, ledger, &placing, &out.told);
     super::tisty_skills::retired(
         data,
         homes,
@@ -912,6 +911,7 @@ pub(crate) fn refused(why: agents::Refused) -> Refusal {
         R::Empty => Refusal::of("agentEmpty"),
         R::Linked => Refusal::of("agentLinked"),
         R::Changed => Refusal::of("agentChanged"),
+        R::Damaged => Refusal::of("agentsBookDamaged"),
         R::Unattributed => Refusal::of("agentUnattributed"),
         R::NoSuchBackup => Refusal::of("agentNoBackup"),
         R::TooBig => Refusal::of("agentTooBig"),
@@ -1092,10 +1092,13 @@ pub fn consented_here(
     if sync == Some(true) {
         asked_to_write(session)?;
     }
-    let mut ledger = Ledger::open(session.paths.data(), here);
+    let mut ledger = agents_ledger::open(&session.paths, here);
     let syncs = sync.unwrap_or(ledger.consented() && ledger.syncs(""));
     ledger.consent(true);
     ledger.turn_all(syncs);
+    if let Some(on) = sync {
+        agents_switched::kept(session, homes, &ledger, None, on)?;
+    }
     ledger.keep(session.paths.data()).map_err(refused)?;
     let gate = gated(session, &ledger);
     let writes = written_now(&ledger, &places::targets(homes, &gate, &ledger));
@@ -1138,12 +1141,10 @@ pub fn kept_side(
     if tisty {
         asked_to_write(session)?;
     }
-    let mut ledger = Ledger::open(session.paths.data(), here);
+    let mut ledger = agents_ledger::open(&session.paths, here);
     let placed = placed_at(session, homes, &ledger, at)?;
     match tisty {
-        true => {
-            agents::overwrite(session.paths.data(), &mut ledger, &placed.target).map_err(refused)?
-        }
+        true => agents_chosen::document_over(session, &mut ledger, &placed.target)?,
         false => {
             let (true, [file]) = (own_alone(&placed.target), placed.files.as_slice()) else {
                 return Err(refused(agents::Refused::Unattributed));
@@ -1191,7 +1192,7 @@ pub fn turned(
     if on {
         asked_to_write(session)?;
     }
-    let mut ledger = Ledger::open(session.paths.data(), here);
+    let mut ledger = agents_ledger::open(&session.paths, here);
     match assistant {
         Some(id) => ledger.turn(id, on),
         None => ledger.turn_all(on),
@@ -1199,7 +1200,9 @@ pub fn turned(
     if on {
         adopted_as_they_stand(session, homes, &mut ledger);
     }
-    ledger.keep(session.paths.data()).map_err(refused)?;
+    if agents_switched::kept(session, homes, &ledger, assistant, on)? == Switched::Held {
+        return Err(Refusal::of("pluginPlaceHeld"));
+    }
     Ok(match on {
         true => round_now(session, homes, &mut ledger),
         false => Rounded::default(),
@@ -1229,7 +1232,7 @@ pub fn loosened(
     away: bool,
 ) -> Answer<Rounded> {
     let data = session.paths.data();
-    let mut ledger = Ledger::open(data, here);
+    let mut ledger = agents_ledger::open(&session.paths, here);
     let gate = gated(session, &ledger);
     let placed = places::targets(homes, &gate, &ledger);
     let rooted = root_of(&session.state).is_some();
@@ -1241,6 +1244,7 @@ pub fn loosened(
     };
     match away {
         true => {
+            let target = agents_chosen::of_no_mirror(&session.paths, target);
             agents::removed(data, &mut ledger, &target).map_err(refused)?;
             unlead(data, &mut ledger, &target);
         }
@@ -1276,7 +1280,7 @@ pub fn emptied(session: &mut Session, homes: &Homes, here: &str) -> Answer<bool>
     if !docs_in(&session.state, &tree).is_empty() {
         return Ok(false);
     }
-    let ledger = Ledger::open(session.paths.data(), here);
+    let ledger = agents_ledger::open(&session.paths, here);
     let gate = gated(session, &ledger);
     let placed = places::targets(homes, &gate, &ledger);
     let loose = loose_in(homes, &gate, &ledger, &placed, true);
@@ -1294,7 +1298,7 @@ pub fn emptied(session: &mut Session, homes: &Homes, here: &str) -> Answer<bool>
 pub fn led_again(session: &Session, homes: &Homes, here: &str) -> Answer<Rounded> {
     asked_to_write(session)?;
     let data = session.paths.data();
-    let mut ledger = Ledger::open(data, here);
+    let mut ledger = agents_ledger::open(&session.paths, here);
     let placed = places::targets(homes, &gated(session, &ledger), &ledger);
     for lead in placed.iter().filter_map(|one| one.lead_in.as_ref()) {
         if unled(&ledger, lead) {
@@ -1319,23 +1323,23 @@ pub struct Stance {
     /// Documents in the folder, so a folder brought on another computer reads as brought here too.
     pub held: usize,
     pub consented: bool,
+    /// What was said cannot be read now, so nobody knows whether there is a yes.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unread: bool,
     pub all_on: bool,
     pub assistants: Vec<Present>,
 }
 
 /// Whether AGENTS is on and which assistants have a folder here: before the person's yes, nothing inside one is looked at.
 pub fn stance(session: &impl Reads, homes: &Homes, here: &str) -> Stance {
-    let ledger = Ledger::open(session.paths().data(), here);
-    let root = root_of(session.state());
+    let ledger = agents_ledger::open(session.paths(), here);
+    let (state, root) = (session.state(), root_of(session.state()));
+    let docs = root.map(|at| docs_in(state, &tree(state, at)));
     Stance {
         folder: root.map(|at| at.to_string()),
-        held: root.map_or(0, |at| {
-            docs_in(session.state(), &tree(session.state(), at))
-                .into_iter()
-                .filter(|kept| !session.state().held_away(kept))
-                .count()
-        }),
+        held: (docs.iter().flatten().filter(|one| !state.held_away(one))).count(),
         consented: ledger.consented(),
+        unread: ledger.is_spared(),
         all_on: ledger.syncs(""),
         assistants: homes
             .detected()
@@ -1372,7 +1376,7 @@ pub fn agents_rescan(session: tauri::State<'_, Mutex<Session>>) -> Answer<Look> 
 
 pub(crate) fn rescanned(session: &mut Session, homes: &Homes, here: &str) -> Answer<Look> {
     joined_here(session)?;
-    let ledger = Ledger::open(session.paths.data(), here);
+    let ledger = agents_ledger::open(&session.paths, here);
     subfolders_made(session, homes, &ledger)?;
     let found = found_here(homes);
     Ok(looked(&gathered(session, here), homes, &found))
@@ -1380,6 +1384,7 @@ pub(crate) fn rescanned(session: &mut Session, homes: &Homes, here: &str) -> Ans
 
 #[tauri::command(async)]
 pub fn agents_bring(
+    app: tauri::AppHandle,
     session: tauri::State<'_, Mutex<Session>>,
     chosen: Vec<String>,
     sync: Option<bool>,
@@ -1387,6 +1392,7 @@ pub fn agents_bring(
     let homes = homes()?;
     joined_here(&mut held(&session))?;
     let (ledger, known, writes) = consented_here(&held(&session), &homes, &here(), sync)?;
+    agents_switched::told(&app);
     let chosen: BTreeSet<String> = chosen.into_iter().collect();
     let bundled = super::tisty_skills::bundled_here();
     let (read, refused) = read_chosen(
@@ -1402,14 +1408,19 @@ pub fn agents_bring(
 
 #[tauri::command(async)]
 pub fn agents_keep(
+    app: tauri::AppHandle,
     session: tauri::State<'_, Mutex<Session>>,
     at: String,
     tisty: bool,
 ) -> Answer<Rounded> {
     let homes = homes()?;
-    let mut session = held(&session);
-    joined_here(&mut session)?;
-    kept_side(&mut session, &homes, &here(), &at, tisty)
+    let round = {
+        let mut session = held(&session);
+        joined_here(&mut session)?;
+        kept_side(&mut session, &homes, &here(), &at, tisty)?
+    };
+    agents_switched::told(&app);
+    Ok(round)
 }
 
 #[tauri::command(async)]
@@ -1423,10 +1434,11 @@ pub fn agents_turn(
     let round = {
         let mut session = held(&session);
         joined_here(&mut session)?;
-        turned(&session, &homes, &here(), assistant.as_deref(), on)?
+        turned(&session, &homes, &here(), assistant.as_deref(), on)
     };
     let _ = crate::to_window::ToWindow::AgentsTurned.everywhere(&app);
-    Ok(round)
+    agents_switched::told(&app);
+    round
 }
 
 #[tauri::command]
@@ -1440,10 +1452,10 @@ pub(crate) fn round_here(session: &mut Session, homes: &Homes, here: &str) -> An
     }
     joined_here(session)?;
     #[cfg(test)]
-    let foretold = tests::foretold(session, homes, &Ledger::open(session.paths.data(), here));
+    let foretold = tests::foretold(session, homes, &agents_ledger::open(&session.paths, here));
     untagged(session);
     uncarded_let_go(session)?;
-    let mut ledger = Ledger::open(session.paths.data(), here);
+    let mut ledger = agents_ledger::open(&session.paths, here);
     agents_homes::settled_in(session, homes, &mut ledger);
     subfolders_made(session, homes, &ledger)?;
     let round = round_now(session, homes, &mut ledger);
@@ -1454,14 +1466,16 @@ pub(crate) fn round_here(session: &mut Session, homes: &Homes, here: &str) -> An
 
 #[tauri::command(async)]
 pub fn agents_loose(
+    app: tauri::AppHandle,
     session: tauri::State<'_, Mutex<Session>>,
     at: String,
     away: bool,
 ) -> Answer<Rounded> {
     let homes = homes()?;
-    let mut session = held(&session);
-    joined_here(&mut session)?;
-    loosened(&session, &homes, &here(), &at, away)
+    joined_here(&mut held(&session))?;
+    let round = agents_chosen::loosened(&session, &homes, &here(), &at, away)?;
+    agents_switched::told(&app);
+    Ok(round)
 }
 
 #[tauri::command]

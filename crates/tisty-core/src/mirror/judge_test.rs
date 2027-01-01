@@ -44,6 +44,7 @@ fn row(said: &str, file: &str, before: Option<&str>) -> Row {
         came: false,
         hid: 0,
         dropped: false,
+        apart: false,
         shaped: false,
         part: None,
     }

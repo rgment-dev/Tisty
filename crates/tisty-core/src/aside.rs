@@ -64,6 +64,19 @@ pub struct Asked {
     seen: Option<String>,
 }
 
+impl Asked {
+    /// Only its words are lost, and no file is written. They are told as the person may be shown them.
+    pub fn lost(says: String) -> Self {
+        Self {
+            now: String::new(),
+            said: says.clone(),
+            there: false,
+            was: says,
+            seen: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Why {
     Refused(Refused),

@@ -46,7 +46,7 @@ pub fn name(from: &str, seen: &Foreseen) -> String {
     named_by(from, &seen.doc, &seen.at, seen.part.as_ref())
 }
 
-/// Names what both sides say now, and tells neither.
+/// Names what both sides say now, for Tisty alone: a plugin is told it as `list::as_told` makes it.
 pub fn print_of(seen: &Foreseen) -> String {
     let side = |print: &Option<String>| print.clone().unwrap_or_default();
     let said = [side(&seen.here), side(&seen.there)].join("\n");
@@ -222,6 +222,17 @@ impl<'a> Table<'a> {
         }
     }
 
+    /// The same as it would be with another book.
+    pub(super) fn with<T>(&self, book: &Book, look: impl FnOnce(&Table<'_>) -> T) -> T {
+        let looked = self.looked;
+        let laid = self.ground.laid(&looked.state, &looked.here, book);
+        look(&Table::of(
+            (looked, self.ground, book),
+            self.records,
+            &laid.due,
+        ))
+    }
+
     fn waiting(&self) -> impl Iterator<Item = (usize, &Foreseen, String)> {
         let all = self.seen.iter().enumerate();
         all.filter(|(_, seen)| waits(seen)).map(|(nth, seen)| {
@@ -285,7 +296,7 @@ impl<'a> Table<'a> {
             told => told,
         };
         // Its passwords are asked about once it is chosen.
-        let shut = matches!(told, Act::Wait(why) if why != Why::Keys);
+        let shut = matches!(told, Act::Wait(why) if !why.of_keys());
         Kept {
             may: !shut,
             why: shut.then(|| self.says(told)),
@@ -421,13 +432,21 @@ pub(super) fn on_table<T>(
     // A store nobody can read now is no reason to stop: what was read last still tells which two they are.
     let _ = crate::session::caught_up(session);
     let looked = Looked::of(session);
+    let records = wanted(&looked);
+    laid_out(&looked, &records, look)
+}
+
+pub(super) fn laid_out<T>(
+    looked: &Looked,
+    records: &[Installed],
+    look: impl FnOnce(&Table<'_>) -> Answer<T>,
+) -> Answer<T> {
     let failed = || Refusal::of("clashUnread");
     let book = looked.book().map_err(|_| failed())?;
-    let records = wanted(&looked);
     let told = on_this_computer(|on| {
-        let ground = Ground::of(on, &looked.paths, &records, named(&looked.state));
+        let ground = Ground::of(on, &looked.paths, records, named(&looked.state));
         let laid = ground.laid(&looked.state, &looked.here, &book);
-        look(&Table::of((&looked, &ground, &book), &records, &laid.due))
+        look(&Table::of((looked, &ground, &book), records, &laid.due))
     });
     told.ok_or_else(failed)?
 }
@@ -439,15 +458,21 @@ pub fn may_open(
     asked: &ReviewsOpen,
 ) -> Result<String, Fault> {
     let review = asked.review.as_str();
-    let (cards, torn) = list::known(&Looked::of(session), record)?;
+    let looked = Looked::of(session);
+    let (cards, torn) = list::known(&looked, record)?;
     let torn = torn.into_iter().find(|one| one.review == review);
     let waits = |one: &MirrorCard| one.review.as_deref() == Some(review);
+    if torn.is_none() && !cards.iter().any(waits) {
+        return Err(Refused::Missing.into());
+    }
+    let Some(saw) = &asked.print.0 else {
+        return Ok(review.to_owned());
+    };
     // Only of a clash is it told a print: with one, what waits there now is another thing.
-    let now = torn.map(|one| one.print);
-    match &asked.print.0 {
-        _ if now.is_none() && !cards.iter().any(waits) => Err(Refused::Missing.into()),
-        Some(saw) if now.as_ref() != Some(saw) => Err(Refused::Changed.into()),
-        _ => Ok(review.to_owned()),
+    let now = list::as_told(&looked, torn.into_iter().collect())?;
+    match now.iter().any(|one| one.print == *saw) {
+        true => Ok(review.to_owned()),
+        false => Err(Refused::Changed.into()),
     }
 }
 
@@ -540,16 +565,19 @@ fn settled(
 
 /// All of it or none: what one yes lets go is of one document.
 pub(super) fn written(session: &Mutex<Session>, chosen: Chosen) -> Answer<Option<String>> {
-    let looked = Looked::of(session);
+    noted_down(&Looked::of(session), chosen.told)?;
+    Ok(chosen.tells)
+}
+
+pub(super) fn noted_down(looked: &Looked, all: Vec<(Spotted, Told)>) -> Answer<()> {
     let failed = || Refusal::of("clashUnread");
     let machine = looked.machine().ok_or_else(failed)?;
     Book::change(&looked.home(), machine, |book| {
-        for (one, told) in chosen.told {
+        for (one, told) in all {
             book.answer(one.spot(), told);
         }
     })
-    .map_err(|_| failed())?;
-    Ok(chosen.tells)
+    .map_err(|_| failed())
 }
 
 /// What waits so in one document. It costs nothing where no mirror is kept.

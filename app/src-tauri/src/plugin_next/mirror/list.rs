@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::json;
 use tisty_core::State;
+use tisty_core::api::sharing::veiled::VeilKey;
 use tisty_core::api::syncing::mirror::{
     self, Act, Against, Book, Foreseen, Laid, Of, Pause, Piece, Spot, Union, Ways, Why, foresee,
 };
@@ -25,9 +26,10 @@ use tisty_plugin::record::Installed;
 use super::asked::part_of;
 use super::clashes;
 use super::here::{Ground, named};
-use crate::plugin_next::store;
+use super::setting;
 use crate::plugins::kept::found::{doc_named, folders_up};
 use crate::plugins::kept::placed::standing::on_this_computer;
+use crate::plugins::kept::stored as store;
 use crate::plugins::kept::synced::whose;
 use crate::{Session, held};
 
@@ -115,9 +117,20 @@ pub fn torn(session: &Mutex<Session>, record: &Installed) -> Result<Vec<Torn>, F
     let any = mirrors && looked.state.mirrors().any(|set| *set.whose == mine);
     // A computer nobody can tell from another keeps no book, so no file of a mirror is on it.
     match any && looked.machine().is_some() {
-        true => Ok(known(&looked, record)?.1),
+        true => as_told(&looked, known(&looked, record)?.1),
         false => Ok(Vec::new()),
     }
+}
+
+/// The same ones, each with its print made with the key of this computer.
+pub(super) fn as_told(looked: &Looked, mut torn: Vec<Torn>) -> Result<Vec<Torn>, Fault> {
+    if !torn.is_empty() {
+        let key = VeilKey::here(&looked.paths.private()).map_err(|_| Refused::Failed)?;
+        for one in &mut torn {
+            one.print = key.print(&format!("{}\0clash", one.review), one.print.as_bytes());
+        }
+    }
+    Ok(torn)
 }
 
 fn told(looked: &Looked, record: &Installed) -> Result<Vec<MirrorCard>, Fault> {
@@ -241,6 +254,8 @@ struct Named {
     new: bool,
     /// Names what both sides say, when the person is to choose one of them.
     torn: Option<String>,
+    /// The print of what the file says then, when all of it is of the document.
+    there: Option<String>,
 }
 
 /// A file that says something else than what is in Tisty, for the person to choose, as its plugin may be told of it.
@@ -256,6 +271,8 @@ pub struct Torn {
     /// When the last of the two changed, as far as this computer knows.
     pub at: jiff::Timestamp,
     pub print: String,
+    /// Where the file is and the print of what it says, never to be told; none when only a piece of it clashes.
+    pub file: Option<(PathBuf, String)>,
 }
 
 pub type Stands = (MirrorState, &'static str);
@@ -342,11 +359,24 @@ pub(super) fn cards_and_torn(
             .held
             .iter()
             .find(|one| one.mirror == set.name() && one.place.is_none() && one.doc.is_none());
+        let lacks = laid.held.iter().any(|one| {
+            let whole = one.doc.is_none() && one.at.is_none();
+            one.mirror == set.name() && whole && one.why == Why::Unagreed
+        });
+        let again = lacks.then(|| {
+            let it = (set.key, &*set.print(), union);
+            setting::unagreed(looked, ground, record, book, it)
+        });
+        let again: Vec<End> = (again.iter().flatten())
+            .map(|place| lone(place, stands(Act::Wait(Why::Unagreed))))
+            .collect();
         // The person says where its places are before they are asked for its yes.
         let empty = |told: Stands| {
             let asked = whole.is_none_or(|one| matches!(one.why, Why::Unagreed | Why::NotHere));
             let lacking = asked.then(|| unplaced(ground, &mine, (book, &set.name()), union));
-            let card = teller.card(set.key, None, (way, false), &lacking.unwrap_or_default());
+            let lacking = lacking.unwrap_or_default();
+            let ends = if lacking.is_empty() { &again } else { &lacking };
+            let card = teller.card(set.key, None, (way, false, !again.is_empty()), ends);
             card.unwrap_or_else(|| teller.empty(set.key, way, told))
         };
         if !names && super::chosen_by_words(union) {
@@ -358,7 +388,9 @@ pub(super) fn cards_and_torn(
         let of_it: Vec<_> = of_it.take_while(|((key, _), _)| key == set.key).collect();
         let before = cards.len();
         for ((_, doc), ends) in of_it {
-            cards.extend(teller.card(set.key, doc.as_deref(), (way, union.only_comes()), ends));
+            let asks = doc.is_none() && !again.is_empty();
+            let how = (way, union.only_comes(), asks);
+            cards.extend(teller.card(set.key, doc.as_deref(), how, ends));
             torn.extend((doc.iter()).flat_map(|doc| teller.torn(set.key, doc, ends)));
         }
         if cards.len() == before {
@@ -382,18 +414,7 @@ fn unplaced(
     let end = |place: &str| {
         let why = book.answered_here(mirror, place, ground.lacks(mine, place)?);
         let stands = stands(Act::Wait(why));
-        (why == Why::NotHere || stands.0 == MirrorState::Unplaced).then(|| End {
-            place: place.to_owned(),
-            at: None,
-            part: None,
-            root: None,
-            reads: false,
-            stands,
-            short: Ways::default(),
-            against: None,
-            clash: None,
-            rivals: Vec::new(),
-        })
+        (why == Why::NotHere || stands.0 == MirrorState::Unplaced).then(|| lone(place, stands))
     };
     let all = places.len();
     let lacking: Vec<End> = places.into_iter().filter_map(end).collect();
@@ -402,6 +423,22 @@ fn unplaced(
     match lacking.len() == all || lacking.iter().any(waits) {
         true => lacking,
         false => Vec::new(),
+    }
+}
+
+/// A place of a mirror that is told of with none of its files.
+fn lone(place: &str, stands: Stands) -> End {
+    End {
+        place: place.to_owned(),
+        at: None,
+        part: None,
+        root: None,
+        reads: false,
+        stands,
+        short: Ways::default(),
+        against: None,
+        clash: None,
+        rivals: Vec::new(),
     }
 }
 
@@ -581,6 +618,7 @@ fn gathered(
             review: clashes::name(due.from(), seen),
             new,
             torn: torn.then(|| clashes::print_of(seen)),
+            there: seen.there.clone().filter(|_| seen.part.is_none()),
         });
         let against = seen.against.filter(|_| known);
         let (doc, at) = (Some(seen.doc.as_str()), Some(seen.at.as_path()));
@@ -659,7 +697,7 @@ impl Teller<'_> {
             way,
             state,
             said: self.says(key),
-            may: may(state, false),
+            may: may((state, key), false, false),
             paused: self.paused(mirror, None),
             review: None,
             ends: Vec::new(),
@@ -670,7 +708,7 @@ impl Teller<'_> {
         &self,
         mirror: &str,
         doc: Option<&str>,
-        (way, comes): (MirrorWay, bool),
+        (way, comes, asks): (MirrorWay, bool, bool),
         ends: &[End],
     ) -> Option<MirrorCard> {
         let of = match doc {
@@ -694,7 +732,7 @@ impl Teller<'_> {
             way,
             state,
             said: self.says(key),
-            may: may(state, review.is_some()),
+            may: may((state, key), review.is_some(), asks),
             paused: self.paused(mirror, doc),
             review,
             ends,
@@ -727,6 +765,7 @@ impl Teller<'_> {
                 title: self.looked.titled(doc),
                 at: wrote.max(changed).unwrap_or_default(),
                 print: clash.torn.clone()?,
+                file: one.at.clone().zip(clash.there.clone()),
             })
         });
         of_each.collect()
@@ -928,8 +967,11 @@ pub fn stands(act: Act) -> Stands {
         Why::NotHere => (State::Paused, "notHere"),
         Why::Moved => (State::Unplaced, "moved"),
         Why::Shut => (State::Cannot, "shut"),
-        Why::Secret | Why::Covered => (State::Cannot, "secret"),
+        Why::Secret => (State::Cannot, "secret"),
+        Why::Covered => (State::Cannot, "covered"),
         Why::Keys => (State::Waiting, "keys"),
+        Why::Marked => (State::Waiting, "marked"),
+        Why::Showing => (State::Waiting, "showing"),
         Why::Astray => (State::Cannot, "astray"),
         Why::Repeated => (State::Cannot, "repeated"),
         Why::Connects => (State::Cannot, "connects"),
@@ -961,8 +1003,9 @@ pub fn weight(state: MirrorState) -> usize {
     }
 }
 
-fn may(state: MirrorState, chooses: bool) -> Vec<MirrorMay> {
+fn may((state, key): Stands, chooses: bool, asks: bool) -> Vec<MirrorMay> {
     let first = match state {
+        MirrorState::Waiting if asks && key == "unagreed" => Some(MirrorMay::Set),
         MirrorState::ToWrite | MirrorState::Unknown => Some(MirrorMay::Run),
         MirrorState::Unplaced => Some(MirrorMay::Place),
         _ => chooses.then_some(MirrorMay::Review),

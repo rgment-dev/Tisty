@@ -217,7 +217,7 @@ fn the_header_the_words_begin_with_changes_alone_and_is_never_made() {
 #[test]
 fn all_of_them_change_or_none_and_a_try_writes_nothing() {
     let room = room();
-    let who = organizer();
+    let who = holding(&json!("everything"), &["docs.read"]);
     let (one, two) = (room.doc(TRIP), room.doc("Two.\n"));
     let set = |second: Value| json!({ "items": [{ "id": one, "fields": { "a": "1" } }, second] });
     let gone = room.sets(&who, set(json!({ "id": "none-0001" })));
@@ -502,4 +502,32 @@ fn a_plugin_holding_only_the_leave_to_add_makes_a_document_and_adds_to_it() {
 
     does(Method::DocsAppend, json!({ "id": file, "text": "More." }));
     assert!(room.body(file).contains("More."));
+}
+
+#[test]
+fn the_print_of_the_one_that_changed_is_the_one_the_next_write_takes() {
+    let room = room();
+    let file = room.doc(TRIP);
+    for who in [
+        holding(&json!("everything"), &["docs.write"]),
+        holding(&json!("everything"), &["docs.write", "docs.read"]),
+    ] {
+        let item = json!({ "id": file, "fields": { "by": who.granted.len() } });
+        let all = room.sets(&who, json!({ "items": [item] })).unwrap();
+        let print = many::print_of(&held(&room.session), &who, &all).unwrap();
+        let reads = who.granted.len() > 2;
+        assert_eq!(print == docs::print_of_text(&room.body(&file)), reads);
+
+        let args = json!({ "id": file, "print": print, "text": TRIP });
+        let hand = crate::plugin_docs::Hand::default();
+        let method = tisty_plugin::bridge::Method::DocsUpdate;
+        crate::plugin_docs::call(&room.session, &who, method, &args, &hand, &|| false).unwrap();
+        assert_eq!(room.body(&file), TRIP);
+    }
+    let both = [room.doc(TRIP), room.doc(TRIP)].map(|id| json!({ "id": id, "addTags": ["new"] }));
+    let all = room.sets(&organizer(), json!({ "items": both })).unwrap();
+    assert_eq!(
+        many::print_of(&held(&room.session), &organizer(), &all),
+        None
+    );
 }

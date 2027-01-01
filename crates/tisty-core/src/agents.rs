@@ -1,4 +1,5 @@
 mod agreeing;
+mod aside;
 mod builtin;
 mod card;
 mod carried;
@@ -23,13 +24,14 @@ mod trigger;
 mod went;
 
 pub use agreeing::{Agreeing, Approved, Hand, agreeing, hand};
+pub use aside::put_aside;
 pub use builtin::{BUILTIN, Bundled, builtin, shipped, shipped_skills, skill_of, taught};
 pub(crate) use card::disguises;
 pub use card::{
     Card, Endings, GLOBAL, KEY, Kind, brought, card_split, claimed, doc_of, hook_doc, invisible,
     leveled, meant_for, new_name, recarded, rendered, script_split,
 };
-pub use carried::{Carried, Links, Old, Room, carried, links};
+pub use carried::{Carried, Links, Old, Room, carried, links, switch};
 pub use draft::{
     COPILOT_ENVELOPE, DRAFT_BYTES_AT_MOST, DRAFT_FILES_AT_MOST, DRAFTS_WAITING_AT_MOST, MEMORY,
     Making, ONE_FILE_AT_MOST, ONE_FILE_MEMORY, SKILL_FILE, Undrafted, Whom, documents, draft_print,
@@ -64,7 +66,8 @@ pub use shown::{OwnFront, Shown, own_front, own_front_mended, shown};
 pub use standing::{
     Standing, Target, adopted, at_rest, bring, for_linux, lacks, lead_in, lead_out, led_at_rest,
     let_go, overwritable, overwrite, reclaimed, removed, removed_as_written, restorable, restore,
-    restored, round, seen, shipped_copy, standing, unshipped, vanished, wanted, with_line,
+    restored, round, seen, shipped_copy, standing, the_mirrors, unshipped, unwritten, vanished,
+    wanted, with_line,
 };
 pub use subs::{computer_folder, room, sub_folders, sub_id};
 pub use trigger::{EXTENSIONS, Event, TIMEOUT_AT_MOST, Tools, Trigger, extension, hook_name};
@@ -90,6 +93,7 @@ pub enum Refused {
     NoSuchBackup,
     Foreign,
     Fronted,
+    Damaged,
     Io(String),
 }
 
@@ -121,6 +125,9 @@ impl std::fmt::Display for Refused {
             Self::Foreign => "Tisty did not write this file, so its own skill leaves it as it is",
             Self::Fronted => {
                 "the rule starts with its own front matter, which this agent's heading would clash with"
+            }
+            Self::Damaged => {
+                "what was agreed on this computer cannot be read now, so nothing is written over it"
             }
             Self::Io(why) => why,
         };

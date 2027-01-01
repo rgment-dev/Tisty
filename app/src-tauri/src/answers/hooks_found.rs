@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use tisty_core::api::mcp::hook_table::ALL;
 use tisty_core::api::syncing::agents::{self, Card, Event, Tools, Trigger};
 
+use super::agents_ledger;
 use crate::session::Reads;
 use crate::wiring::found_hooks::{self, Entry, UNTIMED, Unfit};
 use crate::wiring::hooks::Kind;
@@ -366,7 +367,7 @@ fn remembered(session: &Session, file: &str, found: &Script, one: &FoundHook) {
         })
         .collect();
     let data = session.paths.data();
-    let mut ledger = agents::Ledger::open(data, &super::agents_sync::here());
+    let mut ledger = agents_ledger::open(&session.paths, &super::agents_sync::here());
     ledger.bring_from(
         file,
         agents::Brought {

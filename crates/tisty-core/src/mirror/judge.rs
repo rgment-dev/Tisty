@@ -48,6 +48,7 @@ pub fn weigh(base: Option<&Row>, here: &str, now: Option<Vec<u8>>) -> Drift {
     match (here == base.said, there == base.file) {
         (true, true) => Drift::Same,
         _ if here == there => Drift::Agreed,
+        _ if base.apart => Drift::Both { now },
         (false, true) => Drift::Doc,
         _ if base.before.contains(&there) => Drift::Older { now },
         (true, false) => Drift::File { now },
@@ -193,6 +194,10 @@ pub enum Why {
     Secret,
     /// It would leave with a password or a key, and the person has not said whether it may.
     Keys,
+    /// The file has marks over passwords already, which would be taken for those of its document.
+    Marked,
+    /// A mark would leave part of a password of the file in sight.
+    Showing,
     TooBig,
     Unfit,
     /// Its plugin gave it no form it could take.
@@ -229,6 +234,13 @@ pub enum Why {
     /// It would touch what connects a program to an agent, or keep a whole file that does, and no yes allows it.
     Connects,
     Failed,
+}
+
+impl Why {
+    /// Whether it waits for the person to say what is done with its passwords.
+    pub const fn of_keys(self) -> bool {
+        matches!(self, Self::Keys | Self::Marked | Self::Showing)
+    }
 }
 
 pub fn decide(drift: &Drift, here: &str, case: &Case<'_>) -> Act {

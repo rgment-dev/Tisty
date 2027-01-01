@@ -20,7 +20,9 @@ use tisty_plugin::calls::{Cause, Fault, Refused, read};
 use tisty_plugin::record::Installed;
 
 use crate::platform::{Current, Tether};
+use crate::plugin_bridge::agents::again;
 use crate::plugin_bridge::{Calls, Ticket, admitted};
+use crate::plugins::Pass;
 use crate::plugins::asking::letting::Letting;
 use crate::plugins::asking::sends::{Item, Leaves, Leaving, To, What, Works};
 use crate::plugins::kept::approved::Approved;
@@ -376,24 +378,19 @@ pub async fn plugin_process_yes(
 ) -> Result<Ran, Fault> {
     let record = approved.record(&id).ok_or(Refused::Stopped)?;
     let place = calls.begin(&id, &call)?;
-    held_run(app, record, place, Method::ProcessesRun, move |run| {
-        let what = || leaving(&run.record.id, &ticket);
+    let pass = again(&record)(Method::ProcessesRun)?;
+    held_run(app, pass, place, move |run| {
+        let what = || leaving(run.pass.id(), &ticket);
         run.letting.unasked(apart).out_unless_asked(what)?;
-        let asked = agreed(run.record, &ticket)?;
+        let asked = agreed(run.pass.whole(), &ticket)?;
         let paths = held(run.session).paths.clone();
         #[cfg(tisty_flag = "plugin_api_next")]
         if asked.more.asks() {
-            return Ok(more::run(
-                run.record,
-                asked,
-                &paths,
-                run.shown,
-                run.stopped,
-            )?);
+            return Ok(more::run(run.pass, asked, &paths, run.shown, run.stopped)?);
         }
         let scratch = paths.plugin_runs();
         Ok(self::run(
-            run.record,
+            run.pass.whole(),
             asked,
             &scratch,
             run.shown,
@@ -405,7 +402,7 @@ pub async fn plugin_process_yes(
 
 pub(crate) struct Run<'a> {
     pub session: &'a Mutex<Session>,
-    pub record: &'a Installed,
+    pub pass: &'a Pass,
     pub shown: Shown<'a>,
     pub stopped: &'a dyn Fn() -> bool,
     pub letting: Letting<'a>,
@@ -413,16 +410,15 @@ pub(crate) struct Run<'a> {
 
 pub(crate) async fn held_run<T: Send + 'static>(
     app: tauri::AppHandle,
-    record: Installed,
+    pass: Pass,
     place: Ticket,
-    method: Method,
     run: impl FnOnce(Run<'_>) -> Result<T, Fault> + Send + 'static,
 ) -> Result<T, Fault> {
     use tauri::Manager;
     tauri::async_runtime::spawn_blocking(move || {
         let open = app.state::<Approved>();
-        // Whatever ends the call ends what it runs: the window stopping it, the plugin gone or its permission taken back.
-        let stopped = || place.stopped() || !open.stands(&record, method);
+        // Whatever ends the call ends what it runs: the window stopping it, the plugin gone or a permission it leans on taken back.
+        let stopped = || place.stopped() || !pass.stands(&open);
         let shown = Shown {
             runs: &app.state::<Runs>(),
             tell: &|going| {
@@ -431,10 +427,10 @@ pub(crate) async fn held_run<T: Send + 'static>(
         };
         run(Run {
             session: &app.state::<Mutex<Session>>(),
-            record: &record,
+            pass: &pass,
             shown,
             stopped: &stopped,
-            letting: Letting::of(&app, &record, &stopped)?,
+            letting: pass.way_out(&app, &stopped)?,
         })
     })
     .await

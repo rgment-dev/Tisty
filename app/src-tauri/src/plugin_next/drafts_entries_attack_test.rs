@@ -108,7 +108,7 @@ fn save(room: &Room, who: &Installed, page: Page<'_>, draft: &str) -> Answer {
 }
 
 fn held_texts(room: &Room, who: &Installed) -> Vec<String> {
-    let all = room.drafts.all(&key_of(who), "looks").unwrap();
+    let all = room.drafts.all(&key_of(who)).unwrap();
     all.into_iter().map(|one| one.text).collect()
 }
 

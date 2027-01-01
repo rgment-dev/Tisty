@@ -213,6 +213,18 @@ pub struct Sent {
     /// When they went out: what the document said later is told by its history.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub at: Option<Timestamp>,
+    /// What the place said under them, once the draft goes on over another text of it that may lack what others wrote.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub over: Option<Base>,
+}
+
+impl Sent {
+    fn going_on(self, was: &Draft, now: Option<&Base>) -> Self {
+        let under = was.base.as_ref();
+        let moved = was.joins_its_place() && under != now;
+        let over = self.over.or_else(|| under.filter(|_| moved).cloned());
+        Self { over, ..self }
+    }
 }
 
 fn none(had: &usize) -> bool {
@@ -238,6 +250,11 @@ impl Draft {
     /// Whether its words may be put together with those of others.
     pub fn weaves(&self) -> bool {
         self.to.weaves() && !self.whole
+    }
+
+    /// Whether it is joined with what somebody else wrote in its place.
+    fn joins_its_place(&self) -> bool {
+        self.weaves() && !self.to.is_new()
     }
 
     /// Whether part of a new entry is in its document already: saved whole by itself, what came after would say it twice.
@@ -404,6 +421,10 @@ impl HeldDrafts {
         let found = |text: &str| said.base.filter(|_| !to.is_new() && alike(text, said.text));
         let draft = match fits.map(|(text, base)| (base.or_else(|| found(&text).cloned()), text)) {
             Some((base, text)) => Draft {
+                sent: was
+                    .sent
+                    .clone()
+                    .map(|sent| sent.going_on(&was, base.as_ref())),
                 by,
                 to,
                 text,
@@ -507,15 +528,19 @@ impl HeldDrafts {
         Ok(all)
     }
 
-    /// All a plugin holds, the last written first; `writer` may take any of them from here on.
-    pub fn all(&self, plugin: &str, writer: &str) -> Answer<Vec<Draft>> {
+    /// All a plugin holds, the last written first.
+    pub fn all(&self, plugin: &str) -> Answer<Vec<Draft>> {
+        let home = self.home(plugin)?;
+        Ok(self.turn().every(&home)?)
+    }
+
+    /// A draft as it is now, for that page to read and go on with.
+    pub fn given(&self, plugin: &str, writer: &str, id: &str) -> Answer<Draft> {
         let home = self.home(plugin)?;
         let live = &mut *self.turn();
-        let all = live.every(&home)?;
-        for one in &all {
-            live.told(&home, writer, one);
-        }
-        Ok(all)
+        let draft = found(live, &home, id)?;
+        live.told(&home, writer, &draft);
+        Ok(draft)
     }
 
     pub fn one(&self, plugin: &str, id: &str) -> Answer<Draft> {
@@ -546,7 +571,9 @@ impl HeldDrafts {
         let home = self.home(plugin)?;
         let live = &mut *self.turn();
         let draft = found(live, &home, id)?;
-        Ok(live.sent(&home, draft, sent)?)
+        let moved = |over: &Base| draft.joins_its_place() && draft.base.as_ref() != Some(over);
+        let over = sent.over.filter(moved);
+        Ok(live.sent(&home, draft, Sent { over, ..sent })?)
     }
 
     /// The words that went out are in the document. Any typed meanwhile stay held, over the ones that landed. `told` is
@@ -696,6 +723,16 @@ fn found(live: &mut Live, home: &Path, id: &str) -> Answer<Draft> {
     }
 }
 
+/// The words that landed, as the place the draft goes on over would read with them.
+fn under_what_is_left(draft: &Draft, sent: &Sent) -> Option<Base> {
+    let Some(over) = sent.over.as_ref().filter(|_| draft.joins_its_place()) else {
+        return Some(Base::of(&sent.text));
+    };
+    let base = draft.base.as_ref()?;
+    let said = joined(&over.text, &sent.text, &base.text);
+    Some(said.map_or_else(|| base.clone(), |said| Base::of(&said)))
+}
+
 fn over_what_landed(
     live: &mut Live,
     home: &Path,
@@ -704,13 +741,18 @@ fn over_what_landed(
     told: Option<&str>,
 ) -> Answer<Option<Draft>> {
     live.landed(home, &draft.id, told.unwrap_or(&sent.print));
+    let base = under_what_is_left(&draft, &sent);
     let left = Draft {
         to: sent.to,
-        base: Some(Base::of(&sent.text)),
+        base,
         sent: None,
         ..draft
     };
-    if left.text == sent.text {
+    if left
+        .base
+        .as_ref()
+        .is_some_and(|base| base.text == left.text)
+    {
         live.taken_away(home, &left.id)?;
         live.rests(home, left, true);
         return Ok(None);

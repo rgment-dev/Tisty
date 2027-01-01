@@ -12,11 +12,14 @@ use tisty_plugin::record::Installed;
 pub use super::entries::drafted::{Make, Said, Sends, holds_none, said};
 use super::{Asked, Hand, Ideas, PERMISSION, Written, class_reached_by, placed, plain};
 use crate::Session;
+use crate::plugins::door::prints::reads;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::doc_named;
 
 /// Those that open what is not there yet, the least first.
 pub const ADDS: [&str; 2] = ["docs.add", PERMISSION];
+
+const READ: &str = "docs.read";
 
 /// What a plugin holds for the person, on its way to a document: judged as if the plugin wrote it now.
 pub struct Drafted<'a> {
@@ -47,7 +50,13 @@ impl Drafted<'_> {
         let now = crate::held(self.session);
         let same = |was: &str| Ok(was.to_owned());
         let asked = self.asked(&hand);
-        Ok(asked.judged(&now, id, ideas, same)?.was)
+        let was = asked.judged(&now, id, ideas, same)?.was;
+        // What is held over words that are there is told against them, so it is only for who reads them.
+        match reads(&now, self.record, id) {
+            true => Ok(was),
+            false if holds(self.record, READ) => Err(Refused::Missing.into()),
+            false => Err(crate::plugin_bridge::lacks::of(self.record, READ).into()),
+        }
     }
 
     pub fn written(
@@ -58,7 +67,7 @@ impl Drafted<'_> {
     ) -> Result<Written, Fault> {
         may(self.record, &[PERMISSION])?;
         caught_up(self.session)?;
-        let written = self.asked(hand).changed(id, make)?;
+        let written = self.asked(hand).changed(id, |_, was| make(was))?;
         let _ = caught_up(self.session);
         Ok(written)
     }

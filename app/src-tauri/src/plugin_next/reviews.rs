@@ -19,8 +19,8 @@ use tisty_markdown::front;
 use tisty_plugin::bridge::{Kind as Types, Target, holds, holds_root, reaches};
 use tisty_plugin::calls::files::PlaceUse;
 use tisty_plugin::calls::reviews::{
-    ReviewCard, ReviewKind, ReviewOutcome, ReviewsDrop, ReviewsList, ReviewsOpen, ReviewsOutcome,
-    ReviewsPropose,
+    ReviewCard, ReviewComputer, ReviewKind, ReviewOutcome, ReviewsDrop, ReviewsList, ReviewsOpen,
+    ReviewsOutcome, ReviewsPropose,
 };
 use tisty_plugin::calls::things::{FieldsRead, MadeBy, Maker, Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Listed, Refused, read};
@@ -36,16 +36,18 @@ use crate::answers::agent_changes::veiled_text;
 use crate::plugin_bridge::words::kinds as kinds_in;
 use crate::plugin_bridge::{cards, fields, own_kinds};
 use crate::plugin_docs::{Ideas, body, open_to_change, refused, stays_as_it_is};
-use crate::plugin_journal::hand_named;
+use crate::plugins::calls::agents::print_with_key;
 use crate::plugins::door::reach::{doc_reached, doc_within};
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::{doc_named, folders_up};
+use crate::plugins::kept::hands::hand_named;
 use crate::plugins::kept::synced::whose;
 use crate::plugins::kept::why::{failed, unread};
 use crate::{Session, held, native};
 
 pub mod calls;
 pub mod deciding;
+mod weighed;
 
 pub(super) const READ: &str = "reviews.read";
 const PROPOSE: &str = "reviews.propose";
@@ -228,6 +230,14 @@ fn torn_waits(one: &Torn) -> Option<Waits> {
         title: one.title.clone().unwrap_or_default(),
         why: None,
     })
+}
+
+/// What a plugin is told its words by. That of a clash comes made.
+fn told_print(now: &Session, one: &Waits) -> Result<String, Refused> {
+    match one.name {
+        Name::Other(_) => Ok(one.print.clone()),
+        _ => print_with_key(&now.paths, &one.name, &one.print),
+    }
 }
 
 /// What a plugin is shown of what waits. What it proposed itself says only its own words to who may not read the rest.
@@ -777,6 +787,11 @@ impl Desk<'_> {
             if with_fields {
                 (card.fields, card.words_fields) = headers_told(self.session, self.record, &one);
             }
+            let file = torn.iter().find(|torn| torn.review == card.review);
+            (card.before, card.signs) = match file {
+                Some(torn) => (None, torn.file.as_ref().and_then(weighed::of_a_file)),
+                None => weighed::of_words(self.session, self.record, &one),
+            };
             items.push(card);
         }
         Ok(Listed {
@@ -832,10 +847,12 @@ impl Desk<'_> {
             doc_kind: kept.map(|kept| cards::kind(&now.state, self.record, kept)),
             of: place.map(thing).transpose()?.flatten(),
             by: made_by(&one.by),
+            computer: computer_of(now, &one.by),
             at: one.at.to_string(),
             said: native::with(lang, key, &[("name", &called)]),
             title,
-            print: one.print.clone(),
+            // With no key it is still told that it waits, with a print that opens nothing.
+            print: told_print(now, one).unwrap_or_default(),
             why: one.why.as_deref().map(veiled_text),
             notes: Vec::new(),
             mine: is_own(self.record, one),
@@ -843,6 +860,8 @@ impl Desk<'_> {
             place: None,
             fields: None,
             words_fields: None,
+            before: None,
+            signs: None,
         };
         Ok((card, Words::of(now, self.record, one, kept, lang)))
     }
@@ -871,11 +890,8 @@ impl Desk<'_> {
             .find(|one| one.name == name)
             .filter(|one| shown(&now, self.record, one))
             .ok_or(Refused::Missing)?;
-        if asked
-            .print
-            .0
-            .as_ref()
-            .is_some_and(|seen| *seen != one.print)
+        if let Some(seen) = &asked.print.0
+            && *seen != told_print(&now, &one)?
         {
             return Err(Refused::Changed.into());
         }
@@ -1027,6 +1043,19 @@ fn made_by(by: &By) -> MadeBy {
         kind,
         name: via.as_deref().map(hand_named),
     }
+}
+
+/// What a plugin proposes waits only where it ran; an assistant says which computer it lives on.
+fn computer_of(now: &Session, by: &By) -> Option<ReviewComputer> {
+    let on = match by {
+        By::Plugin(_) | By::Removed(_) => return Some(ReviewComputer::This),
+        By::Agent { on, .. } => now.state.hosts.get(on)?,
+        By::Outside => return None,
+    };
+    Some(match *on == now.config.device_id {
+        true => ReviewComputer::This,
+        false => ReviewComputer::Another,
+    })
 }
 
 /// What the notes of one that waits are worked out from, taken out of the session.

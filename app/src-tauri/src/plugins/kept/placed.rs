@@ -24,6 +24,7 @@ pub mod reading;
 pub mod seen;
 pub mod standing;
 pub mod within;
+pub mod worked;
 
 use asked::Placing;
 use standing::{Here, on_this_computer};
@@ -136,7 +137,11 @@ fn ungranted(private: &Path, id: &str, place: Option<&str>) -> std::io::Result<(
     })
     .and_then(|()| match id == OF_THE_OLD_ROUND {
         // Theirs may be in the old book alone, from before there were mirrors.
-        true => agents::spent(&private.join(MIRRORS), &here, &of(false), place),
+        true => {
+            let mirrors = private.join(MIRRORS);
+            agents::spent(&mirrors, &here, &of(false), place)?;
+            worked::spent(&mirrors, &here, &of(false), place)
+        }
         false => Ok(()),
     })
     .map_err(|why| std::io::Error::other(format!("{why:?}")))

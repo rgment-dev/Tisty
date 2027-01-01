@@ -2,9 +2,10 @@ use std::collections::BTreeSet;
 use std::sync::Mutex;
 
 use tisty_core::Op;
-use tisty_core::api::syncing::agents::{self, Card, Ledger, Standing};
+use tisty_core::api::syncing::agents::{self, Card, Gate, Ledger, Standing};
 
 use super::agents_homes::cannot;
+use super::agents_ledger;
 use super::agents_sync::{
     Look, Rounded, agents_write, docs_in, found_here, gated, gathered, joined_here, looked,
     loose_in, marked_led, paused_said, root_of, round_here, said, tree, unled,
@@ -40,11 +41,11 @@ pub(crate) fn round_apart(session: &Mutex<Session>, homes: &Homes, here: &str) -
         joined_here(&mut session)?;
         Aside::of(&session)
     };
-    let ledger = Ledger::open(seen.paths().data(), here);
+    let ledger = agents_ledger::open(seen.paths(), here);
     if let Some(round) = at_rest(&seen, homes, &ledger) {
         if ledger.hooks().next().is_some() {
             let _alone = held(session);
-            user_hooks::renamed(&Ledger::open(seen.paths().data(), here));
+            user_hooks::renamed(&agents_ledger::open(seen.paths(), here));
         }
         return Ok(round);
     }
@@ -132,6 +133,25 @@ pub(super) fn standings(
         .collect()
 }
 
+/// What a round notes of the documents before it writes any. Gives back whether anything was new, and where they go.
+pub(crate) fn noted(homes: &Homes, gate: &Gate, ledger: &mut Ledger) -> (bool, Vec<Placed>) {
+    let was = ledger.clone();
+    ledger.taken_all(gate.admitted().iter().map(agents::Admitted::file));
+    agents_homes::let_in(gate, ledger);
+    ledger.wait_all(gate.unclaimed());
+    let placed = places::targets(homes, gate, ledger);
+    let new = marked_led(ledger, &placed) || *ledger != was;
+    (new, placed)
+}
+
+/// Only what a round goes to: a file that waits for the line that names it is left out.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn going_to(homes: &Homes, gate: &Gate, ledger: &Ledger) -> Vec<agents::Target> {
+    let led = |one: &Placed| !one.lead_in.as_ref().is_some_and(|lead| unled(ledger, lead));
+    let all = places::targets(homes, gate, ledger).into_iter().filter(led);
+    all.map(|one| one.target).collect()
+}
+
 /// What a round would say when it would write nothing, or none when it has something to write: most have not, and to
 /// know it every document of Agents and every agent's file is read, so it is asked of a photo of the session.
 pub(super) fn at_rest(session: &impl Reads, homes: &Homes, ledger: &Ledger) -> Option<Rounded> {
@@ -143,12 +163,9 @@ pub(super) fn at_rest(session: &impl Reads, homes: &Homes, ledger: &Ledger) -> O
     if !settled {
         return None;
     }
-    let mut noted = ledger.clone();
-    noted.taken_all(gate.admitted().iter().map(agents::Admitted::file));
-    agents_homes::let_in(&gate, &mut noted);
-    noted.wait_all(gate.unclaimed());
-    let placed = places::targets(homes, &gate, &noted);
-    if marked_led(&mut noted, &placed) || noted != *ledger {
+    let mut now = ledger.clone();
+    let (new, placed) = noted(homes, &gate, &mut now);
+    if new {
         return None;
     }
     let rooted = root_of(session.state()).is_some();

@@ -112,7 +112,7 @@ fn a_page_that_goes_back_to_the_words_it_was_set_apart_from_goes_on_with_them() 
     assert_ne!(first.id, apart.id);
     drafts.drop(PLUGIN, &apart.id).unwrap();
 
-    let left = drafts.all(PLUGIN, "second").unwrap().remove(0);
+    let left = listed(&drafts, "second").remove(0);
     assert_eq!(left.id, first.id);
     let print = left.print();
     let to = doc();
@@ -215,7 +215,7 @@ fn a_word_answered_for_while_its_plugin_is_removed_is_somewhere() {
             held.is_ok()
         });
         let after = again(room.path());
-        let mut all = after.all(PLUGIN, "later").unwrap();
+        let mut all = after.all(PLUGIN).unwrap();
         all.extend(after.left().unwrap());
         if answered && !all.iter().any(|one| one.text == "a last\n") {
             lost.push(turn);
@@ -269,7 +269,7 @@ fn a_hand_never_comes_back_through_joins_landings_or_going_apart() {
             if dice.roll(6) == 0 {
                 drafts = again(room.path());
             }
-            for one in again(room.path()).all(PLUGIN, "looks").unwrap() {
+            for one in again(room.path()).all(PLUGIN).unwrap() {
                 let theirs = others.iter().find(|word| one.text.contains(*word));
                 assert!(
                     one.by.hand.is_none() || theirs.is_none(),
@@ -300,7 +300,7 @@ fn a_page_whose_words_only_hold_the_letters_of_a_draft_does_not_take_its_lines_o
             )
             .unwrap();
         // It was given the draft, and goes on from the document.
-        drafts.all(PLUGIN, "second").unwrap();
+        listed(&drafts, "second");
         let to = doc();
         let said = Holding {
             print: Some(&was.print),
@@ -330,7 +330,7 @@ fn a_page_that_takes_another_draft_by_its_print_goes_on_from_it() {
             drafts.sending(PLUGIN, &mine.id, sent).unwrap();
             drafts.landed(PLUGIN, &mine.id, None).unwrap();
         }
-        drafts.all(PLUGIN, "b").unwrap();
+        listed(&drafts, "b");
         let print = theirs.print();
         let mut said = says(Some(&theirs.id), &to, "one line of a, and on\n", None);
         said.print = Some(&print);

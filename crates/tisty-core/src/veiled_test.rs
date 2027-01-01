@@ -2368,3 +2368,27 @@ fn a_table_taken_up_later_reads_the_same_as_whole() {
         "{said}"
     );
 }
+
+#[test]
+fn a_password_is_the_same_one_however_the_format_of_a_file_writes_it() {
+    let (open, close) = (dashed("BEGIN PRIVATE KEY"), dashed("END PRIVATE KEY"));
+    let key = format!("{open}\n{ROW}\n{ROW}\n{close}\n");
+    let quoted = "password: Zx9\"Kq7vR2mW5tY8\n".to_owned();
+    for doc in [
+        key,
+        quoted,
+        concat!("token: ghp_", "FAKEsecretTOKEN1234567890abcdefgh\n").into(),
+    ] {
+        let whole = serde_json::json!({ "text": doc }).to_string();
+        let found = told(whole.as_bytes()).len();
+        assert!(found > 0, "{whole}");
+        assert_eq!(missing_turned(&whole, &doc), 0, "{whole}");
+        assert_eq!(missing_turned(&whole, "nothing"), found, "{whole}");
+    }
+    let (made, doc) = (
+        "{ \"password\": \"Zx9\\\"Kq7vR2mW5tY8\" }",
+        "password: Zx9\"Kq7vR2mW5tY8\n",
+    );
+    assert!(!told(made.as_bytes()).is_empty());
+    assert_eq!(missing_turned(made, doc), 0);
+}

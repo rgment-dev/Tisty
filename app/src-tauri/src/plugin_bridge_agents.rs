@@ -15,7 +15,7 @@ use crate::plugins::asking::run_once::{Run, held_run};
 use crate::plugins::door::pass;
 use crate::plugins::kept::approved::Approved;
 
-fn again(record: &Installed) -> impl Fn(Method) -> Result<Pass, Refused> {
+pub(crate) fn again(record: &Installed) -> impl Fn(Method) -> Result<Pass, Refused> {
     |method| pass::let_in(record.clone(), method)
 }
 
@@ -41,6 +41,7 @@ pub async fn plugin_agents_yes(
     id: String,
     ticket: String,
 ) -> crate::Answer<()> {
+    let window = app.clone();
     said_yes(app, &approved, &id, move |session, record| {
         crate::plugins::asking::agents::resolve::said_yes(
             session,
@@ -49,7 +50,9 @@ pub async fn plugin_agents_yes(
         )
         .map(|moved| (moved, ()))
     })
-    .await
+    .await?;
+    crate::answers::agents_switched::told(&window);
+    Ok(())
 }
 
 #[tauri::command]
@@ -156,23 +159,18 @@ pub async fn plugin_agents_try(
 ) -> Result<Ended, Fault> {
     let record = approved.record(&id).ok_or(Refused::Stopped)?;
     let place = calls.begin(&id, &call)?;
-    held_run(app, record, place, Method::AgentsRunHook, move |run| {
-        let what = || trying::leaving(&run.record.id, &ticket);
+    let pass = again(&record)(Method::AgentsRunHook)?;
+    held_run(app, pass, place, move |run| {
+        let what = || trying::leaving(run.pass.id(), &ticket);
         run.letting.unasked(apart).out_unless_asked(what)?;
         let Run {
             session,
-            record,
+            pass,
             shown,
             stopped,
             ..
         } = run;
-        Ok(trying::run(
-            session,
-            (&record.id, &again(record)),
-            &ticket,
-            shown,
-            stopped,
-        )?)
+        Ok(trying::run(session, pass, &ticket, shown, stopped)?)
     })
     .await
 }

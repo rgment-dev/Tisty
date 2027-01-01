@@ -17,10 +17,10 @@ use tisty_plugin::record::Installed;
 use super::Asked;
 use crate::plugin_docs::many::{self, Rewritten, Wanted};
 use crate::plugin_docs::{SHOWN_FIRST, Written, shown_first, told_to_agents};
-use crate::plugin_undo::{Did, Done, offer};
 use crate::plugins::asking::agents::header::heads_a_skill;
 use crate::plugins::door::pass;
 use crate::plugins::kept::placed::seen::seen_among;
+use crate::plugins::kept::undo::{Did, Done, offer};
 use crate::to_window::wrote_in;
 
 mod entries;
@@ -96,7 +96,11 @@ fn fields(asked: &Asked<'_>) -> Result<Value, Fault> {
         }
         Ok(())
     });
-    Ok(json(&told(&all, only_try)?)?)
+    let print = match only_try {
+        true => None,
+        false => many::print_of(&crate::held(&session), asked.record, &all),
+    };
+    Ok(json(&told(&all, print)?)?)
 }
 
 /// What the person would be asked, told to the plugin: the documents, and of the files only those in places it sees.
@@ -164,11 +168,7 @@ pub fn tried_new(
     Ok(crate::plugin_bridge::promised::to(record, method, said))
 }
 
-fn told(all: &[Rewritten], only_try: bool) -> Result<Settled, Fault> {
-    let print = match all {
-        [one] if !only_try => Some(docs::print_of_text(&one.whole)),
-        _ => None,
-    };
+fn told(all: &[Rewritten], print: Option<String>) -> Result<Settled, Fault> {
     Ok(Settled {
         answer: Outcome::Done,
         things: docs_told(all.iter().map(|one| one.file.clone()))?,

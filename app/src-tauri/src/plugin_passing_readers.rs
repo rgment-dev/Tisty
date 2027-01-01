@@ -89,7 +89,8 @@ pub struct Reader {
 impl Reader {
     fn of(private: &Path, record: &Installed, toward: Toward) -> Self {
         // What a mirror brought in goes out by another only once the person is asked of that too.
-        let asked = |permission: &str| toward == Toward::In && permission.starts_with("mirror.");
+        let mirrored = toward.into_tisty() || toward == Toward::Shaped;
+        let asked = |permission: &str| mirrored && permission.starts_with("mirror.");
         let mut ways: BTreeSet<Way> = WAYS
             .iter()
             .filter(|(permission, _)| !asked(permission))
@@ -165,7 +166,9 @@ impl Readers {
         match toward {
             // In a folder of the person's anything of theirs reads it, and no plugin more than it already did.
             Toward::Out => Some(Self::default()),
-            Toward::In => Self::of_documents(&paths, record, agents),
+            Toward::In | Toward::Marked | Toward::Showing | Toward::Shaped => {
+                Self::in_a_round(&paths, record, (toward, agents))
+            }
             Toward::Read => {
                 let all = app.state::<Approved>().records();
                 let by = (toward, agents, syncs);
@@ -174,13 +177,17 @@ impl Readers {
         }
     }
 
-    /// Of what a mirror leaves in a document. A round has no window to ask, so whoever asks the person reads it from the
-    /// disk too: told apart, a yes would be forgotten at once.
-    pub fn of_documents(paths: &Paths, record: &Installed, agents: bool) -> Option<Self> {
+    /// Of what a mirror leaves in a document, or its plugin makes a file with. A round has no window to ask, so whoever
+    /// asks the person reads it from the disk too: told apart, a yes would be forgotten at once.
+    pub fn in_a_round(
+        paths: &Paths,
+        record: &Installed,
+        (toward, agents): (Toward, bool),
+    ) -> Option<Self> {
         let config = Config::load(&paths.config_file()).ok()??;
         let community = crate::plugins::kept::community::let_in(&config);
         let all = crate::plugins::running::open::all_wanted(&paths.plugins(), community);
-        let by = (Toward::In, agents, config.sync.is_some());
+        let by = (toward, agents, config.sync.is_some());
         Some(Self::of(&paths.private(), record, &all, by))
     }
 
@@ -191,7 +198,7 @@ impl Readers {
         (toward, agents, syncs): (Toward, bool, bool),
     ) -> Self {
         let any = |record: &Installed, of: &[&str]| of.iter().any(|one| holds(record, one));
-        let keeps = toward == Toward::In || any(record, KEEPS);
+        let keeps = toward.into_tisty() || any(record, KEEPS);
         let others = all
             .iter()
             .filter(|one| keeps && one.id != record.id && any(one, READS))

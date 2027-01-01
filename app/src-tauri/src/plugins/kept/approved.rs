@@ -5,7 +5,30 @@ use std::sync::{Mutex, PoisonError, RwLock};
 use tisty_plugin::api::SERVED;
 use tisty_plugin::approved;
 use tisty_plugin::manifest::Manifest;
-use tisty_plugin::record::{Installed, Standing};
+use tisty_plugin::record::{Installed, RECORDS, Standing};
+
+/// What the person approved of one plugin that this Tisty can open.
+pub fn record(cache: &Path, id: &str) -> Option<Installed> {
+    approved::record(cache, id).filter(|record| record.standing(SERVED) == Standing::Ready)
+}
+
+pub(crate) fn records(cache: &Path) -> Vec<Installed> {
+    let Ok(entries) = std::fs::read_dir(cache.join(RECORDS)) else {
+        return Vec::new();
+    };
+    let mut all: Vec<Installed> = entries
+        .flatten()
+        .filter_map(|entry| {
+            let path = entry.path();
+            if path.extension()? != "json" {
+                return None;
+            }
+            record(cache, path.file_stem()?.to_str()?)
+        })
+        .collect();
+    all.sort_by(|one, other| one.id.cmp(&other.id));
+    all
+}
 
 pub fn approved_manifest(cache: &Path, record: &Installed) -> Option<Manifest> {
     approved::package(cache, record).map(|(manifest, _)| manifest)

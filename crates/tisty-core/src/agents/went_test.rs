@@ -265,11 +265,7 @@ fn the_copies_kept_of_each_file_go_over_with_their_number_and_time_and_the_old_o
     assert!(!world.goes_over_until(Stage::Book));
     assert!(world.goes_over_until(Stage::Over));
     let home = world.data.path().join("mirrors");
-    let now = world
-        .at(".claude")
-        .canonicalize()
-        .unwrap()
-        .join("CLAUDE.md");
+    let now = world.led(".claude").join("CLAUDE.md");
     assert_eq!(kept(&home, &now), before);
     assert_eq!(kept(&agents, &was), before);
     assert_eq!(read_kept(&home, &now, 1).unwrap(), b"One.\n");
@@ -311,7 +307,7 @@ fn the_copies_of_what_is_not_written_here_go_over_too_and_those_of_no_place_stay
     world.sets_the_links();
     assert!(world.goes_over_until(Stage::Over));
     let home = world.data.path().join("mirrors");
-    let root = world.at("").canonicalize().unwrap();
+    let root = world.led("");
     for at in &was {
         let inside: PathBuf = at
             .strip_prefix(world.at(""))
@@ -428,7 +424,7 @@ fn a_folder_that_was_away_ends_going_over_once_it_is_back_and_before_anything_is
     world.old_round();
     world.ledger.keep(world.data.path()).unwrap();
     let home = world.data.path().join("mirrors");
-    let now = world.at(".codex").canonicalize().unwrap().join("AGENTS.md");
+    let now = world.led(".codex").join("AGENTS.md");
 
     world.places.retain(|one| *one != "codex");
     world.sets_the_links();
@@ -519,7 +515,7 @@ fn a_copy_the_old_round_kept_between_two_tries_goes_over_with_the_rest() {
     assert!(world.goes_over_until(Stage::Over));
     let agents = crate::agents::folder(world.data.path());
     let was = kept(&agents, &world.at(".claude/CLAUDE.md"));
-    let now = world.at(".claude").canonicalize().unwrap();
+    let now = world.led(".claude");
     let now = kept(&world.data.path().join("mirrors"), &now.join("CLAUDE.md"));
     assert_eq!((was.len(), now), (2, was));
 }
@@ -935,6 +931,22 @@ fn the_yes_from_before_is_for_the_folders_the_old_round_had_and_asks_nothing_the
 }
 
 #[test]
+fn what_changes_after_going_over_is_written_where_a_round_finds_each_folder() {
+    let mut world = world(&["claude", "codex"]);
+    let one = world.doc(HERE, "claude/rule/CLAUDE.md", "One.\n");
+    let other = world.doc(HERE, "codex/rule/AGENTS.md", "One.\n");
+    world.old_round();
+    world.going_over(&mut went());
+
+    world.now_says(&one, "One.", "Two.");
+    world.now_says(&other, "One.", "Two.");
+    assert_eq!(wrote(world.new_round().into_values()), 2);
+    for at in [".claude/CLAUDE.md", ".codex/AGENTS.md"] {
+        assert_eq!(world.files()[at], "Two.\n", "{at}");
+    }
+}
+
+#[test]
 fn removed_and_installed_again_nothing_goes_until_the_person_says_yes_again() {
     // Removed before it went over, as an earlier Tisty leaves it, and after.
     for over in [false, true] {
@@ -1079,6 +1091,25 @@ fn a_link_agreed_later_and_one_whose_folder_is_away_are_held_back_too() {
     world.takes_away("gemini-main");
     world.held_back(&went);
     assert!(!world.ledger.syncs("gemini"));
+}
+
+#[test]
+fn all_off_from_before_turns_off_no_assistant_by_itself() {
+    let mut world = world(&["claude", "codex"]);
+    world.doc(HERE, "claude/rule/CLAUDE.md", "One.\n");
+    world.ledger.turn_all(false);
+    let mut went = went();
+    world.going_over(&mut went);
+    let before = world.ledger.clone();
+    world.held_back(&went);
+    assert_eq!(world.ledger, before);
+    world
+        .book
+        .pause(pause("codex-main", None, Some("codex")), true);
+    world.book.pause(pause("claude-main", None, None), true);
+    world.held_back(&went);
+    world.ledger.turn_all(true);
+    assert!(!world.ledger.syncs("claude") && !world.ledger.syncs("codex"));
 }
 
 #[test]

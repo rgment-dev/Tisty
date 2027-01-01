@@ -4,7 +4,7 @@ use tisty_core::model::TaskId;
 use tisty_core::{Event, Op, Pen};
 
 use super::Session;
-use crate::plugin_tasks::Pace;
+use crate::plugins::kept::pace::Pace;
 
 type At = Option<jiff::Timestamp>;
 

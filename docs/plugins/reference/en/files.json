@@ -144,6 +144,28 @@
         "unfit": "A mirror put one like it there, it connects a server to an assistant, the file cannot take it as it is now, or it is reached through a link."
       }
     },
+    "files.forgetAside": {
+      "since": "1.1.0",
+      "does": "Stops keeping a piece that `files.setAside` took out, without giving it back to its file.",
+      "notes": [
+        "The person is always asked first, and sees the whole piece with its passwords and keys covered. After a yes, Tisty cannot put it back.",
+        "The file is neither read nor written. It works even if the file or its place is gone.",
+        "The copies Tisty kept of the file before writing in it are not deleted, and may hold the piece.",
+        "If the file already has the piece, use `files.putBack`: it lets it go without asking.",
+        "It needs the same permission as setting it aside.",
+        "It requires a click or a key press right before the call.",
+        "If the person already said no to that same piece, or said no three times in a row, it answers `declined` without asking."
+      ],
+      "params": {
+        "aside": "What `files.setAside` or `files.listAside` gave."
+      },
+      "errors": {
+        "denied": "A permission is missing, or the person did not click or press a key right before.",
+        "invalid": "A parameter is missing, unknown or not well formed.",
+        "missing": "The plugin has no such piece set aside.",
+        "unfit": "Tisty cannot show the piece with its passwords and keys covered, so it does not ask."
+      }
+    },
     "files.listAside": {
       "since": "1.1.0",
       "does": "Lists the pieces the plugin set aside on this computer that are not back yet.",
@@ -309,6 +331,13 @@
     "FilesPutBackArgs": {
       "since": "1.1.0",
       "is": "Parameters of `files.putBack`.",
+      "fields": {
+        "aside": "What `files.setAside` or `files.listAside` gave."
+      }
+    },
+    "FilesForgetAsideArgs": {
+      "since": "1.1.0",
+      "is": "Parameters of `files.forgetAside`.",
       "fields": {
         "aside": "What `files.setAside` or `files.listAside` gave."
       }

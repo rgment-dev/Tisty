@@ -5,13 +5,14 @@ use std::path::Path;
 
 use tisty_core::State;
 use tisty_core::api::documents::selecting::{Headers, Selected, Selection, Sight};
-use tisty_core::api::syncing::mirror::{Book, Ways};
+use tisty_core::api::syncing::mirror::{Book, Union, Ways};
 use tisty_core::cache::Cache;
 use tisty_core::event::DeviceId;
-use tisty_core::model::Kept;
+use tisty_core::model::{DocId, Kept};
 use tisty_plugin::bars::OfMirrors;
 use tisty_plugin::record::Installed;
 
+use super::list::Looked;
 use super::{needs, reached};
 use crate::plugins::kept::synced::whose;
 
@@ -76,6 +77,32 @@ impl Here<'_> {
         }
         stands
     }
+}
+
+/// Which of those a union takes by what it says alone, with no look at a yes nor at its folders.
+pub fn takes(
+    looked: &Looked,
+    record: &Installed,
+    union: &Union,
+    those: &BTreeSet<DocId>,
+) -> BTreeSet<DocId> {
+    // Only its files say what came in by it, and nobody reads them here.
+    if union.only_comes() {
+        return those.clone();
+    }
+    if !union.picks() {
+        return BTreeSet::new();
+    }
+    let sight = Sight {
+        state: &looked.state,
+        root: &looked.paths.docs(),
+        cache: None,
+        computer: &looked.here,
+        plugin: &record.id,
+        reaches: &|kept| those.contains(&kept.id) || union.of.parent == Some(kept.id),
+    };
+    let taken = within(union.of.over(&sight)).map(|kept| kept.id);
+    taken.filter(|id| those.contains(id)).collect()
 }
 
 // One nobody can tell yet did not leave its mirror: it waits there, and the person may still pause it.

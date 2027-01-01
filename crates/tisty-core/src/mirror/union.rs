@@ -1078,10 +1078,10 @@ fn others(
 }
 
 /// An earlier Tisty that does not know what is for one computer may have written such words anew before it took them
-/// as approved.
+/// as approved. A yes to words that never say whether it knew counts as any other.
 fn unknowing(state: &State, of: &Selection, kept: &Kept, body: &str) -> bool {
     kept.hands.contains(&Hand::Earlier)
-        && !kept.agreed_knowing
+        && kept.agreed_unaware(body)
         && of.for_one_computer(state, kept, body)
 }
 

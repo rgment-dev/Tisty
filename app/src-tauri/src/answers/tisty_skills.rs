@@ -4,6 +4,7 @@ use std::sync::Mutex;
 
 use tisty_core::api::syncing::agents::{self, Bundled, Ledger};
 
+use super::agents_ledger;
 use super::agents_sync::{Rounded, gated_with, refused, rounded, said, word};
 use crate::session::{Aside, Reads};
 use crate::wiring::agents::{self as places, Homes, Placed};
@@ -263,14 +264,7 @@ pub(crate) fn shipped_round(
         .map(|one| agents::path_key(&one.target.at))
         .collect();
     let out = rounded(session.paths.data(), ledger, &placed);
-    super::cursor_copies::retired(
-        session.paths.data(),
-        homes,
-        &gate,
-        ledger,
-        &placing,
-        &out.told,
-    );
+    super::cursor_copies::retired(&session.paths, homes, &gate, ledger, &placing, &out.told);
     retired(
         session.paths.data(),
         homes,
@@ -434,7 +428,7 @@ pub(crate) fn taken_from(
     bundled: &[Bundled],
 ) -> Answer<TistySkills> {
     let data = session.paths.data();
-    let mut ledger = Ledger::open(data, here);
+    let mut ledger = agents_ledger::open(&session.paths, here);
     if !ledger.named() {
         return Err(refused(agents::Refused::NoConsent));
     }
@@ -459,7 +453,7 @@ pub fn left_out(
     bundled: &[Bundled],
 ) -> Answer<TistySkills> {
     let data = session.paths.data();
-    let mut ledger = Ledger::open(data, here);
+    let mut ledger = agents_ledger::open(&session.paths, here);
     let gate = shipped_gate(session, &ledger, bundled);
     let placed = places::placed(homes, &gate, &ledger);
     let Some((_, root, assistant)) = leftovers(homes, &ledger, &placed)
@@ -480,7 +474,7 @@ pub fn agents_tisty_skills(session: tauri::State<'_, Mutex<Session>>) -> Answer<
 
 pub(super) fn summed_apart(session: &Mutex<Session>, homes: &Homes, here: &str) -> TistySkills {
     let seen = Aside::of(&held(session));
-    summed(&seen, homes, &Ledger::open(seen.paths().data(), here))
+    summed(&seen, homes, &agents_ledger::open(seen.paths(), here))
 }
 
 #[tauri::command]
@@ -491,10 +485,10 @@ pub fn agents_tisty_round(session: tauri::State<'_, Mutex<Session>>) -> Answer<T
 pub(super) fn shipped_apart(session: &Mutex<Session>, homes: &Homes, here: &str) -> TistySkills {
     let bundled = bundled_here();
     let mut seen = Aside::of(&held(session));
-    let mut ledger = Ledger::open(seen.paths().data(), here);
+    let mut ledger = agents_ledger::open(seen.paths(), here);
     if !shipped_at_rest(&seen, homes, &ledger, &bundled) {
         let session = held(session);
-        ledger = Ledger::open(session.paths.data(), here);
+        ledger = agents_ledger::open(&session.paths, here);
         shipped_round(&session, homes, &mut ledger, &bundled);
         seen = Aside::of(&session);
     }

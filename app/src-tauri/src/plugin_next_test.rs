@@ -37,13 +37,15 @@ fn a_call_said_to_be_answered_is_not_left_to_a_file_with_nothing_in_it() {
     };
     for door in doors().filter(|one| one.ready && one.does != Does::Hears) {
         let file = file_of(door.name).unwrap_or_else(|| panic!("{} goes to no file", door.name));
-        let own = here.join(format!("plugins/calls/{file}/answer.rs"));
-        let at = match own.exists() {
-            true => own,
-            false => here.join(format!("plugin_next/{file}.rs")),
-        };
+        let under = file.replace("::", "/");
+        let own = [format!("{under}/answer.rs"), format!("{under}.rs")];
+        let own = own.map(|one| here.join("plugins/calls").join(one));
+        let at = own
+            .into_iter()
+            .find(|one| one.exists())
+            .unwrap_or_else(|| here.join(format!("plugin_next/{file}.rs")));
         let said = std::fs::read_to_string(at).unwrap();
-        let empty = said.contains("fn answer(_: &Asked<'_>)");
+        let empty = said.contains("fn answer(_: &");
         assert!(
             !empty || IN_THE_WINDOW.contains(&file),
             "{} is said to be answered, and {file}.rs answers nothing",
@@ -64,9 +66,10 @@ const ONLY_ASKS: &[&str] = &[
 
 /// They write once the person says yes, each in the file that counts it.
 const COUNTS_FROM_THE_YES: &[(&str, &str)] = &[
-    ("device.record", "plugin_next/device"),
-    ("files.putBack", "plugin_next/aside"),
-    ("files.setAside", "plugin_next/aside"),
+    ("device.record", "plugins/calls/device/recording"),
+    ("files.forgetAside", "plugins/asking/aside"),
+    ("files.putBack", "plugins/asking/aside"),
+    ("files.setAside", "plugins/asking/aside"),
     ("history.restore", "plugin_next/history"),
     ("mirror.drop", "plugin_next/mirror/undoing"),
     ("mirror.set", "plugin_next/mirror/setting"),

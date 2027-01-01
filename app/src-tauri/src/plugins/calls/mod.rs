@@ -1,5 +1,7 @@
 pub(crate) mod agents;
 #[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod clock;
+#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod device;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod files;
@@ -8,3 +10,9 @@ pub(crate) mod network;
 pub(crate) mod notices;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod scripts;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod store;
+pub(crate) mod tasks;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod texts;
+pub(crate) mod ui;

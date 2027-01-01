@@ -368,7 +368,7 @@ pub fn watch(
             std::thread::sleep(LISTENS);
             #[cfg(tisty_flag = "plugin_api_next")]
             survived(
-                || crate::plugin_next::clock::round(&app),
+                || crate::plugins::running::alarms::round(&app),
                 channel::HERALD,
                 "the watch could not tell the plugins the time",
                 &[],

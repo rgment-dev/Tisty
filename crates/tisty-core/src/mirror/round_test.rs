@@ -2,8 +2,10 @@ use std::collections::BTreeMap;
 
 use super::*;
 use crate::linked::tests::linked_folder;
-use crate::mirror::keys::tests::{Brings, Says};
+use crate::mirror::keys::any_seal;
+use crate::mirror::keys::tests::{Brings, IN_A_LINK, Says, Whole};
 use crate::mirror::{Answer, Endings, Halted, Pause, Side, Unread, let_go};
+use crate::veiled::{Hides, veiled};
 
 const BOTH: Ways = Ways {
     out: true,
@@ -35,6 +37,7 @@ struct Room {
     keys: Option<Says>,
     /// What they said of those that would come.
     brings: Option<Brings>,
+    whole: Option<Whole>,
 }
 
 struct Docs<'a>(&'a mut BTreeMap<String, String>);
@@ -87,6 +90,7 @@ fn room(ways: Ways) -> Room {
         form: Form::default(),
         keys: None,
         brings: None,
+        whole: None,
     }
 }
 
@@ -135,9 +139,10 @@ impl Room {
                 others: self.others || self.waits.contains(doc.as_str()),
                 paused: self.paused.contains(doc.as_str()),
                 partly: false,
-                keys: match &self.brings {
-                    Some(one) => Some(one as &dyn Keys),
-                    None => self.keys.as_ref().map(|one| one as &dyn Keys),
+                keys: match (&self.brings, &self.whole) {
+                    (_, Some(one)) => Some(one as &dyn Keys),
+                    (Some(one), _) => Some(one as &dyn Keys),
+                    _ => self.keys.as_ref().map(|one| one as &dyn Keys),
                 },
                 short: Ways::default(),
                 part: None,
@@ -814,6 +819,7 @@ fn a_file_the_disk_has_under_two_names_is_put_back_whichever_it_was() {
         came: false,
         hid: 0,
         dropped: false,
+        apart: false,
         shaped: false,
         part: None,
     };
@@ -1482,9 +1488,57 @@ fn a_file_with_a_covered_secret_never_takes_the_place_of_the_secret_in_its_docum
         let covered = veiled(&whole, Hides::Known, &Seal::new([0; 32], "x")).text;
         assert!(holds_a_mark(&covered), "{covered}");
         room.file("a.md", &covered);
-        assert_eq!(room.round(), [Act::Wait(Why::Covered)]);
+        assert_eq!(room.round(), [Act::Wait(Why::Marked)]);
         assert_eq!(room.docs["a.md"], whole);
     }
+}
+
+#[test]
+fn a_file_that_cannot_come_covered_says_why_and_comes_as_it_is_once_the_person_says_so() {
+    let key = concat!("token ghp_", "FAKEsecretTOKEN1234567890abcdefgh\n");
+    let marked = veiled(key, Hides::Known, &any_seal()).text;
+    for (theirs, why) in [
+        (format!("{marked}more\n"), Why::Marked),
+        (format!("{key}{IN_A_LINK}"), Why::Showing),
+        (IN_A_LINK.to_owned(), Why::Showing),
+    ] {
+        let mut room = room(BOTH);
+        room.doc("a.md", "one\n");
+        room.round();
+        room.file("a.md", &theirs);
+        for (said, act) in [
+            (None, Act::Wait(why)),
+            (Some(Err(Why::Secret)), Act::Wait(Why::Secret)),
+        ] {
+            room.whole = Some(Whole(said));
+            assert_eq!(room.round(), [act]);
+            assert_eq!(room.docs["a.md"], "one\n");
+        }
+        room.whole = Some(Whole(Some(Ok(()))));
+        assert_eq!(room.round(), [Act::Bring]);
+        assert_eq!(room.docs["a.md"], theirs);
+        assert_eq!(room.says("a.md").unwrap(), theirs);
+        assert_eq!(room.round(), [Act::Rest]);
+        if why == Why::Marked {
+            room.doc("a.md", &format!("{theirs}mine\n"));
+            assert_eq!(room.round(), [Act::Wait(Why::Covered)]);
+            assert_eq!(room.says("a.md").unwrap(), theirs);
+        }
+    }
+}
+
+#[test]
+fn a_file_that_came_covered_and_then_has_marks_of_its_own_comes_as_it_is_with_a_yes() {
+    let mut room = covered_room("one\n");
+    let marks = veiled(WITH_A_KEY, Hides::Known, &any_seal()).text;
+    let theirs = format!("{WITH_A_KEY}{marks}");
+    room.file("a.md", &theirs);
+    (room.brings, room.whole) = (None, Some(Whole(Some(Ok(())))));
+    assert_eq!(room.round(), [Act::Bring]);
+    assert_eq!(room.docs["a.md"], theirs);
+    room.doc("a.md", &format!("{theirs}mine\n"));
+    assert_eq!(room.round(), [Act::Wait(Why::Covered)]);
+    assert_eq!(room.says("a.md").unwrap(), theirs);
 }
 
 #[test]

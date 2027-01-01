@@ -6,6 +6,7 @@ use tisty_core::event::{DeviceId, Draft, DraftId, Op};
 use tisty_core::model::Drafted;
 
 use super::agents_homes::Rooms;
+use super::agents_ledger;
 use super::agents_sync::{bodies, here, joined_here, root_of, round_now};
 use crate::session::{Aside, Reads};
 use crate::wiring::agents::{self as places, Homes};
@@ -149,7 +150,7 @@ fn shown(
     let made = &drafted.made;
     let me = session.device();
     let fits = agents::drafted(made, &agents::shipped_skills()).is_ok();
-    let ledger = Ledger::mine(session.paths().data(), &here());
+    let ledger = agents_ledger::mine(session.paths(), &here());
     let suggested = agents::suggested(made);
     let whoms = agents::making_of(made)
         .filter(|_| fits)
@@ -186,7 +187,7 @@ fn shown(
         via: drafted
             .via
             .as_deref()
-            .map(crate::plugin_journal::hand_shown),
+            .map(crate::plugins::kept::hands::hand_shown),
         fits,
         files: made
             .files
@@ -231,7 +232,10 @@ pub(crate) fn told(session: &impl Reads) -> Vec<Told> {
             kind: one.made.kind.clone(),
             name: one.made.name.clone(),
             at: one.at.to_string(),
-            via: one.via.as_deref().map(crate::plugin_journal::hand_named),
+            via: one
+                .via
+                .as_deref()
+                .map(crate::plugins::kept::hands::hand_named),
         })
         .collect()
 }
@@ -324,7 +328,7 @@ pub(crate) fn approve(
     let making = agents::making_of(&drafted.made).ok_or_else(|| Refusal::of("agentDraftUnfit"))?;
     let made = agents::documents(&drafted.made, whom, &me)
         .map_err(|_| Refusal::of("agentDraftWhomUnfit"))?;
-    let mut ledger = Ledger::mine(session.paths.data(), &here())
+    let mut ledger = agents_ledger::mine(&session.paths, &here())
         .ok_or_else(|| Refusal::of("agentDraftNoYes"))?;
     if let Some(no) = blocked(session, homes, Some(&ledger), &drafted, whom, &made) {
         return Err(Refusal::about(no.code, no.said));
@@ -363,7 +367,7 @@ pub fn agent_draft_approve(
     };
     let made = approve(&mut session, homes.as_ref(), &id, &print, &whom)?;
     if let Some(homes) = homes {
-        let mut ledger = Ledger::open(session.paths.data(), &here());
+        let mut ledger = agents_ledger::open(&session.paths, &here());
         round_now(&session, &homes, &mut ledger);
     }
     Ok(made)

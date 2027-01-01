@@ -644,11 +644,21 @@ pub(crate) fn doc_here(
     name: &str,
     said: &str,
 ) -> String {
+    doc_in(&mut room.session, level, kind, name, said)
+}
+
+pub(crate) fn doc_in(
+    session: &mut Session,
+    level: &str,
+    kind: agents::Kind,
+    name: &str,
+    said: &str,
+) -> String {
     let body = agents::doc_of(level, kind, name, said.as_bytes()).unwrap();
-    let root = root_of(&room.session.state).unwrap();
-    let device = room.session.store.device().clone();
-    let made = tisty_core::docs::create(&room.session.paths.docs(), &device, &body).unwrap();
-    room.session
+    let root = root_of(&session.state).unwrap();
+    let device = session.store.device().clone();
+    let made = tisty_core::docs::create(&session.paths.docs(), &device, &body).unwrap();
+    session
         .commit(Op::DocAdd {
             id: ulid::Ulid::generate(),
             d: tisty_core::event::DocAdd {

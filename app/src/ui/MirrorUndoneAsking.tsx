@@ -44,9 +44,12 @@ interface Props extends Asking<MirrorUndoneAsked> {
 export default function MirrorUndoneAsking({ asked, question, title, waits, children }: Props) {
   const answer = useAnswer(question, asked.shown);
   const { whole, removes, halts, of, docs, places, goes, pieces, stays, some, more } = asked.shown;
+  const leaves = !whole && !removes;
   return (
     <Modal
-      title={title ?? fill(whole ? "pluginUndoTitle" : "pluginUndoFilesTitle", asked.plugin)}
+      title={
+        title ?? fill(whole || leaves ? "pluginUndoTitle" : "pluginUndoFilesTitle", asked.plugin)
+      }
       wide
       uncalled
       onClose={answer.no}
@@ -64,7 +67,7 @@ export default function MirrorUndoneAsking({ asked, question, title, waits, chil
       }
     >
       <div className="text-[12.5px] leading-relaxed text-ink">
-        {whole && <p>{t("pluginUndoStops")}</p>}
+        {(whole || leaves) && <p>{t("pluginUndoStops")}</p>}
         {!removes && <p className="mt-1">{t("pluginUndoStays")}</p>}
         {of.length > 0 && <p>{only(of.map((one) => titled(one.title)))}</p>}
         {places.length > 0 && (
@@ -100,6 +103,11 @@ export default function MirrorUndoneAsking({ asked, question, title, waits, chil
         )}
         {removes && !whole && !halts && (
           <p className="mt-3 text-[11.5px] text-faint">{t("pluginUndoPaused")}</p>
+        )}
+        {leaves && (
+          <p className="mt-3 text-[11.5px] text-faint">
+            {fill("pluginUndoLetBack", t("pluginMirrorsGoOn"))}
+          </p>
         )}
         {children}
       </div>

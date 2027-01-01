@@ -89,6 +89,7 @@ fn a_file_still_being_written_has_another_look_soon() {
         goes(&Around {
             session: &session.session,
             pace: &QUICK,
+            crosses: &Crossed::default,
             round,
             stands: &|_| (),
             noted: &|| (),
@@ -196,6 +197,7 @@ fn goes_both_ways_as(room: &Room, name: &str, says: &dyn Fn(&str) -> String) {
     let around = Around {
         session: &room.session,
         pace: &pace,
+        crosses: &Crossed::default,
         round: &|| room.goes(),
         stands: &|now| assert_eq!(now, None),
         noted: &|| (),
@@ -226,6 +228,51 @@ fn goes_both_ways_as(room: &Room, name: &str, says: &dyn Fn(&str) -> String) {
 }
 
 #[test]
+fn what_cannot_take_over_is_tried_again_soon_and_told_only_once_it_was_too_long() {
+    let whole = Room::new(OUT_ALONE);
+    let none = crate::answers::agents_sync::tests::room();
+    let none = Mutex::new(none.session);
+    for session in [&whole.session, &none] {
+        let crossed = std::cell::Cell::new(Crossed::Again);
+        let told = std::cell::RefCell::new(None);
+        let around = Around {
+            session,
+            pace: &QUICK,
+            crosses: &|| crossed.get(),
+            round: &|| Ran::Done(Told::default()),
+            stands: &|now| drop(told.replace(now)),
+            noted: &|| (),
+            shown: &|| (),
+            asked: &Vec::new,
+            moved: &|_| (),
+            alone: &|_| None,
+        };
+        let (says, _hears) = mpsc::channel();
+        let mut going = Going::began(&QUICK);
+        let mut turns = |now: Crossed| {
+            crossed.set(now);
+            going.due.whole = true;
+            going.turn(&around, &says);
+            going.due.at.saturating_duration_since(Instant::now())
+        };
+        assert!(turns(Crossed::Again) <= QUICK.busy);
+        assert_eq!(told.take(), None);
+
+        assert!(turns(Crossed::Stuck) > QUICK.busy);
+        let agents = BTreeSet::from(["agents".to_owned()]);
+        assert_eq!(told.take(), Some(Stands::Unready(agents.clone())));
+
+        turns(Crossed::Denied);
+        assert_eq!(told.take(), Some(Stands::Denied(agents.clone())));
+        turns(Crossed::Anew);
+        assert_eq!(told.take(), Some(Stands::Anew(agents)));
+
+        turns(Crossed::Settled);
+        assert_eq!(told.take(), None);
+    }
+}
+
+#[test]
 fn a_plugin_is_told_when_a_file_of_its_own_stands_another_way_and_not_each_round() {
     let room = Room::new(OUT_ALONE);
     room.doc("# One\n\nFirst.\n");
@@ -234,6 +281,7 @@ fn a_plugin_is_told_when_a_file_of_its_own_stands_another_way_and_not_each_round
     let around = Around {
         session: &room.session,
         pace: &QUICK,
+        crosses: &Crossed::default,
         round: &|| room.goes(),
         stands: &|now| assert_eq!(now, None),
         noted: &|| (),
@@ -281,6 +329,7 @@ fn who_asks_for_a_round_waits_for_no_calm_and_is_told_what_it_did() {
     let around = Around {
         session: &room.session,
         pace: &QUICK,
+        crosses: &Crossed::default,
         round: &|| match busy.get() {
             true => Ran::Busy,
             false => room.goes(),
@@ -333,6 +382,7 @@ fn asked_for_in_a_loop_it_does_no_more_than_one_and_another_plugin_is_not_kept_w
     let around = Around {
         session: &room.session,
         pace: &QUICK,
+        crosses: &Crossed::default,
         round: &|| {
             rounds.set(rounds.get() + 1);
             room.goes()
@@ -372,6 +422,7 @@ fn who_asks_for_a_round_is_told_of_the_one_that_takes_what_its_plugin_turned() {
     let around = Around {
         session: &room.session,
         pace: &QUICK,
+        crosses: &Crossed::default,
         round: &|| match (restless.get(), room.goes()) {
             (true, Ran::Done(told)) => Ran::Done(Told {
                 again: true,

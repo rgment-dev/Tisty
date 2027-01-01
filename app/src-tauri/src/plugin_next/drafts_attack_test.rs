@@ -156,7 +156,7 @@ fn a_new_entry_that_never_went_in_is_not_taken_for_one_because_a_word_holds_its_
     let args = said!({ "to": new_of("ideas", false), "text": "art" });
     let draft = held_as(&room, &who, PAGE, args);
     new_sent_and_cut(&room, &who, &draft, false);
-    let other = plugin("other", Provenance::Loose, &[DOCS]);
+    let other = plugin("other", Provenance::Loose, &[DOCS, "docs.read"]);
     let theirs = said!({ "to": new_of("ideas", false), "text": "start the party" });
     let theirs = held_as(&room, &other, Page::one("theirs"), theirs);
     save(&room, &other, Page::one("theirs"), &theirs).unwrap();
@@ -240,7 +240,7 @@ fn what_is_typed_once_the_document_is_locked_archived_or_in_the_trash_is_held() 
             "to": of(&doc), "text": more, "print": docs::print_of_text(BODY), "draft": draft,
         });
         let answer = room.call(&who, PAGE, "drafts.hold", args);
-        let kept = room.drafts.all(&key_of(&who), "looks").unwrap();
+        let kept = room.drafts.all(&key_of(&who)).unwrap();
         if !kept.iter().any(|one| one.text == more) {
             lost.push(format!("{how}: {:?}", answer.err()));
         }
@@ -409,7 +409,7 @@ fn a_block_taken_out_does_not_pass_for_the_next_one_that_says_the_same_words() {
     room.else_writes(&doc, &less);
     room.closes(&who, "page");
     assert_eq!(room.body(&doc), less);
-    let kept = room.drafts.all(&key_of(&who), "looks").unwrap();
+    let kept = room.drafts.all(&key_of(&who)).unwrap();
     assert_eq!(
         kept.len(),
         1,
@@ -537,7 +537,7 @@ fn a_block_written_before_a_cut_leaves_no_draft_behind() {
         room.again();
         room.begins(&who);
         assert_eq!(room.body(&doc), after);
-        let kept = room.drafts.all(&key_of(&who), "looks").unwrap();
+        let kept = room.drafts.all(&key_of(&who)).unwrap();
         assert!(kept.is_empty(), "{text:?} still waits: {:?}", kept[0].text);
     }
 }
@@ -584,7 +584,7 @@ fn crossed(seed: u64, steps: usize) -> Result<(), String> {
         false => flat(text),
     };
     let doc = room.doc(&ended(&format!("{START}{STAYS}")));
-    let all = ["scribe", "other"].map(|id| plugin(id, Provenance::Loose, &[DOCS]));
+    let all = ["scribe", "other"].map(|id| plugin(id, Provenance::Loose, &[DOCS, "docs.read"]));
     let mut sheets: Vec<Sheet> = Vec::new();
     let (mut count, mut owed) = (0, BTreeSet::new());
     let mut story = Vec::new();
@@ -669,7 +669,7 @@ fn crossed(seed: u64, steps: usize) -> Result<(), String> {
         let body = room.body(&doc);
         let mut there = words(&body);
         for who in &all {
-            for one in room.drafts.all(&key_of(who), "looks").unwrap() {
+            for one in room.drafts.all(&key_of(who)).unwrap() {
                 there.extend(words(&one.text));
             }
         }
@@ -842,7 +842,7 @@ fn everybody_at_once_never_waits_for_each_other() {
                 let append = said!({ "id": doc, "text": format!("w9{turn:03}") });
                 let method = tisty_plugin::bridge::Method::DocsAppend;
                 let hand = Hand::default();
-                let other = plugin("other", Provenance::Loose, &[DOCS]);
+                let other = plugin("other", Provenance::Loose, &[DOCS, "docs.read"]);
                 let _ = plugin_docs::call(&room.session, &other, method, &append, &hand, &|| false);
                 std::thread::sleep(std::time::Duration::from_millis(dice.roll(5) as u64));
             }
@@ -892,7 +892,7 @@ fn a_draft_the_plugin_wrote_in_is_never_signed_by_the_person() {
         };
         let left = room.drafts.closed(|_| true);
         assert!(!left.is_empty());
-        for one in room.drafts.all(&key_of(&who), "looks").unwrap() {
+        for one in room.drafts.all(&key_of(&who)).unwrap() {
             let hand = one.by.hand.is_some();
             assert!(
                 !(hand && one.text.contains("plugin")),

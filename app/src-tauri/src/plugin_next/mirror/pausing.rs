@@ -2,9 +2,10 @@
 
 use std::sync::Mutex;
 
+use jiff::Timestamp;
 use serde::Serialize;
 use serde_json::json;
-use tisty_core::api::syncing::mirror::{Book, Pause, Set};
+use tisty_core::api::syncing::mirror::{Book, Pause, RELEASED, Released, Set};
 use tisty_plugin::calls::mirror::MirrorPause;
 use tisty_plugin::calls::things::Outcome;
 use tisty_plugin::calls::{Fault, Refused};
@@ -15,7 +16,7 @@ use super::list::Looked;
 use crate::plugin_next::live::moved;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::synced::whose;
-use crate::{Answer, Refusal, Session};
+use crate::{Answer, Refusal, Session, held};
 
 /// Who asks. What the person paused goes on only when they say it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,8 +60,14 @@ pub fn pause(
     let what = named(&looked, record, asked, who)?;
     let machine = looked.machine().ok_or(Refused::Failed)?;
     let on = asked.paused;
+    let back = who == Who::Person && !on;
+    let said = back.then(|| released(session, record, (&what, false)));
+    let said = said.transpose()?;
     let told = Book::change(&looked.home(), machine, |book| {
         let mut then = book.clone();
+        if let Some(said) = said {
+            then.releases(said);
+        }
         for one in &what {
             match who {
                 Who::Person => {
@@ -86,6 +93,34 @@ pub fn pause(
         Ok(told)
     });
     Ok(told.map_err(|_| Refused::Failed)??)
+}
+
+/// Says to every computer that the person takes those out of their mirrors, or lets them back in, and gives back all that
+/// is out by then.
+fn released(
+    session: &Mutex<Session>,
+    record: &Installed,
+    what: (&[Pause], bool),
+) -> Result<Released, Fault> {
+    let mut now = held(session);
+    let (at, by) = (Timestamp::now(), now.config.device_id.clone());
+    let ops = now.state.releasing(&by, at, &whose(record), what);
+    let ops = ops.map_err(|_| Refused::Failed)?;
+    crate::plugins::kept::stored::keep(&mut now, record, RELEASED, at, ops)?;
+    Ok(now.state.released())
+}
+
+/// Takes those out of their mirrors with their files as they are, on every computer, until the person lets them back in.
+pub(super) fn release(
+    session: &Mutex<Session>,
+    record: &Installed,
+    what: &[Pause],
+) -> Result<(), Fault> {
+    let looked = Looked::of(session);
+    let machine = looked.machine().ok_or(Refused::Failed)?;
+    let said = released(session, record, (what, true))?;
+    let told = Book::change(&looked.home(), machine, |book| book.releases(said));
+    told.map(drop).map_err(|_| Refused::Failed.into())
 }
 
 /// All the plugin paused of a mirror goes on with it. What the person paused of it apart does not.

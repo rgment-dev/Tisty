@@ -1491,6 +1491,32 @@ fn a_note_with_new_lines_reads_on_one_line_in_the_trail() {
 }
 
 #[test]
+fn a_trail_masks_the_path_after_a_fence_and_keeps_what_the_fence_holds() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+    let said = "```\ncd C:/shown\n```\nkept in C:/Users/someone/plan.txt";
+    talk.call(
+        "task_note",
+        json!({ "action": "add", "task": task, "body": said }),
+    );
+    talk.call(
+        "task_edit_steps",
+        json!({ "action": "discard", "task": task, "steps": ["one"], "why": said }),
+    );
+
+    let trail = trail_of(&mut talk, &task, json!({}));
+
+    let text = told(&trail);
+    for entry in ["noted: ", "discarded \"one\": "] {
+        let line = format!("{entry}``` cd C:/shown ``` kept in [path]");
+        assert!(text.contains(&line), "{text}");
+    }
+    assert!(!trail.to_string().contains("someone"), "{trail}");
+    assert!(shown(&trail)["unpathed"].is_string(), "{trail}");
+}
+
+#[test]
 fn a_cursor_skips_the_latest_changes_and_pages_back_through_the_trail() {
     let served = Served::new();
     let person = served.person();

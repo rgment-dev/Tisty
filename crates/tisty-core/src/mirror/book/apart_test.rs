@@ -18,6 +18,7 @@ fn row(at: &Path, doc: &str) -> Row {
         came: false,
         hid: 0,
         dropped: false,
+        apart: false,
         shaped: false,
         part: None,
     }
