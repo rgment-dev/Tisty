@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { KIT as LIST, printsOf } from "../npm/create-plugin/template/sdk/kit.mjs";
-import { doingOf, doorsOf, gainedOf, indexOf, numbersOf, pageOf, typesOf, waitsOf } from "./plugin-contract.mjs";
+import { doingOf, doorsOf, gainedOf, indexOf, numbersOf, pageOf, sourcesOf, typesOf, waitsOf } from "./plugin-contract.mjs";
 import { straysIn } from "./plugin-contract-standard.mjs";
 import { judged } from "./plugin-contract-version.mjs";
 import { wordsIn } from "./plugin-words.mjs";
@@ -100,7 +100,9 @@ const listOf = (contract, files) => `${JSON.stringify({ api: contract.info.versi
 /** What the template carries of Tisty, over a contract and the rules that go with it. */
 function kitOf(contract, rules) {
   const src = join(API, "src");
-  const files = Object.fromEntries(readdirSync(src).map((name) => [name, readFileSync(join(src, name), "utf8")]));
+  const written = sourcesOf(contract);
+  const byHand = readdirSync(src).filter((name) => !(name in written));
+  const files = Object.fromEntries(byHand.map((name) => [name, readFileSync(join(src, name), "utf8")]));
   const { license } = JSON.parse(readFileSync(join(API, "package.json"), "utf8"));
   const kit = {
     "api.d.ts": typesIn({ ...files, ...typesOf(contract) }, license),
@@ -126,7 +128,7 @@ function made() {
   const wrong = judged(contract, ahead);
   if (wrong.length > 0) throw new Error(`the next minor does not keep what this one promises:\n${wrong.join("\n")}`);
   const next = nextOf(ahead, contract);
-  const written = typesOf(contract);
+  const written = sourcesOf(contract);
   const kit = kitOf(contract, told("--rules"));
   return {
     [join(API, "contract", "openrpc.json")]: said,

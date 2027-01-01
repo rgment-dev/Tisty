@@ -78,10 +78,16 @@ describe("the public API", () => {
     expect(names.filter((one, at) => names.indexOf(one) !== at)).toEqual([]);
   });
 
-  it("names every file in its index", () => {
+  it("names every file in its index, or in the contract that puts the calls together", () => {
     const index = readFileSync(join(src, "index.ts"), "utf8");
+    const contract = readFileSync(join(src, "contract.ts"), "utf8");
     for (const name of files.filter((one) => one !== "index.ts")) {
-      expect(index).toContain(`export type * from "./${name.replace(/\.ts$/, "")}";`);
+      const path = `"./${name.replace(/\.ts$/, "")}";`;
+      const named = index.includes(`export type * from ${path}`);
+      expect(
+        named || (/(?:Methods|refusals)\.ts$/.test(name) && contract.includes(path)),
+        name,
+      ).toBe(true);
     }
   });
 });
