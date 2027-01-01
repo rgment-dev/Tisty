@@ -277,6 +277,14 @@ pub struct Kept {
     pub talked: bool,
 }
 
+impl Kept {
+    /// Whether whoever approved these words did not know of computers. Only an agent's page is ever said to be approved
+    /// knowing, so of any other this tells nothing.
+    pub(crate) fn agreed_unaware(&self, body: &str) -> bool {
+        !self.agreed_knowing && crate::agents::claimed(body)
+    }
+}
+
 #[cfg(test)]
 #[path = "folder_test.rs"]
 mod tests;

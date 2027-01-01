@@ -1339,8 +1339,8 @@ fn read_back_as_earlier(world: &World) -> State {
 }
 
 #[test]
-fn words_for_one_computer_wait_when_who_let_them_out_did_not_know_of_computers() {
-    for knows in [false, true] {
+fn an_earlier_yes_unaware_of_computers_waits_only_for_words_that_would_say_so() {
+    for (tells, knows) in [(true, false), (true, true), (false, false)] {
         let mut world = World::new();
         let folder = ulid::Ulid::generate();
         let d = FolderAdd {
@@ -1353,7 +1353,11 @@ fn words_for_one_computer_wait_when_who_let_them_out_did_not_know_of_computers()
         };
         world.append(Op::FolderAdd { id: folder, d }, Way::Typed);
         let marked = |name: &str| {
-            format!("---\nkind: note\nwhere: home/{name}\nlives: on-{HERE}\n---\n# One\n")
+            let agent = match tells {
+                true => "agent: claude/rule/rules/one.md\n",
+                false => "",
+            };
+            format!("---\nkind: note\nwhere: home/{name}\nlives: on-{HERE}\n{agent}---\n# One\n")
         };
         let here = world.doc_in(&marked("here"), Some(folder));
         let common = world.doc(&marked("common"));
@@ -1374,7 +1378,7 @@ fn words_for_one_computer_wait_when_who_let_them_out_did_not_know_of_computers()
             let one = laid.due.iter().find(|one| one.id == id);
             one.map(|one| one.others)
         };
-        assert_eq!(others(here), Some(!knows));
+        assert_eq!(others(here), Some(tells && !knows));
         assert_eq!(others(bare), Some(false));
         assert_eq!(others(common), None, "its folder is for every computer");
     }
