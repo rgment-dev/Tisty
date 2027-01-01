@@ -4,7 +4,6 @@ use std::collections::BTreeSet;
 
 use tisty_core::api::syncing::agents::Ledger;
 use tisty_core::api::syncing::mirror::Stood;
-use tisty_core::event::Whose;
 use tisty_core::model::DocId;
 use tisty_plugin::record::Installed;
 
@@ -15,8 +14,6 @@ use crate::plugin_next::mirror::undoing::Looks;
 use crate::plugins::kept::synced::whose;
 use crate::wiring::agents::{self as places, Homes};
 use crate::{Answer, Refusal, Session};
-
-const AGENTS: &str = "agents";
 
 /// What to look at, or nothing while the older book is still what writes here.
 pub struct Mirrored {
@@ -32,10 +29,7 @@ impl Mirrored {
             return None;
         }
         let looked = Looked::now(session);
-        let ours = Whose {
-            plugin: AGENTS.to_owned(),
-            loose: false,
-        };
+        let ours = places::whose();
         let record = looked.wanted().into_iter().find(|one| whose(one) == ours);
         let docs = (session.state.docs.values())
             .filter(|one| files.contains(&one.file))
