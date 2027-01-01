@@ -277,8 +277,8 @@ fn a_new_file_with_the_name_of_an_earlier_document_makes_another_and_leaves_that
     };
     shore.commits(Op::DocMove { id: earlier.id, d });
     shore.round();
-    // Taken out, as the plugin or the person may.
-    let at = shore.out.join("ana/One.md");
+    // Taken out as the plugin may, by where its folder leads as the book has it: the temp folder of a Mac is a link.
+    let at = Room::shown(&shore).join("ana/One.md");
     std::fs::remove_file(&at).unwrap();
     Book::change(&shore.home(), &shore.machine, |book| book.forget(&*at)).unwrap();
 
