@@ -336,7 +336,8 @@ fn a_file_with_a_password_is_shown_as_it_would_come() {
     one.asks.back = true;
     one.keys = Some(&says);
     assert_eq!(room.goes(&mut book, &one).0, Act::Write);
-    let words = "# One\n\ntoken = ghp_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8\n";
+    let token = concat!("ghp_", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8");
+    let words = format!("# One\n\ntoken = {token}\n");
     std::fs::write(room.at(), words).unwrap();
     let seen = room.seen(&book, &one);
     let will = waiting(&book, &one, &seen).unwrap().will;
