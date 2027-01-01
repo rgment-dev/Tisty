@@ -13,13 +13,14 @@ use tisty_plugin::calls::{Fault, Refused, json, read};
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
-use super::{Asked, store};
+use super::Asked;
 use crate::Session;
 use crate::plugin_bridge::folders::{folder_judged, folder_known};
 use crate::plugin_bridge::lacks;
 use crate::plugins::door::reach::{doc_judged, doc_reached, doc_within};
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::stored as store;
 
 mod asked;
 pub mod clashes;

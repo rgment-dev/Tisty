@@ -27,9 +27,9 @@ use super::asked::part_of;
 use super::clashes;
 use super::here::{Ground, named};
 use super::setting;
-use crate::plugin_next::store;
 use crate::plugins::kept::found::{doc_named, folders_up};
 use crate::plugins::kept::placed::standing::on_this_computer;
+use crate::plugins::kept::stored as store;
 use crate::plugins::kept::synced::whose;
 use crate::{Session, held};
 

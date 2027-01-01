@@ -6,6 +6,8 @@ use std::path::Path;
 use tauri::AppHandle;
 use tisty_core::State;
 #[cfg(tisty_flag = "plugin_api_next")]
+use tisty_core::Task;
+#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::event::Whose;
 use tisty_core::model::{FolderId, Kept};
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -15,7 +17,11 @@ use tisty_plugin::bridge::{LOCKED, Method, PRIVATE, holds, unlocks};
 use tisty_plugin::calls::Fault;
 use tisty_plugin::calls::Refused;
 #[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::calls::store::SYNCED;
+#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::family::Exit;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::own::PERMISSION;
 use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::share;
 use tisty_plugin::sheets::may_show;
@@ -23,6 +29,8 @@ use tisty_plugin::sheets::may_show;
 use url::Url;
 
 use super::lacks;
+#[cfg(tisty_flag = "plugin_api_next")]
+use super::reach::in_reach;
 use super::reach::{Place, put_away};
 #[cfg(tisty_flag = "plugin_api_next")]
 use super::sight::sight;
@@ -35,6 +43,10 @@ use crate::plugin_bridge::hidden::hidden;
 use crate::plugins::asking::letting;
 use crate::plugins::asking::letting::{CONFIRMED, Letting};
 use crate::plugins::kept::approved::{Approved, Package};
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::kept::found::list_of;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::kept::stored::Store;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::synced::whose;
 use crate::plugins::kept::talked::converses;
@@ -55,6 +67,9 @@ pub(crate) struct Pass {
 enum Question {
     Holds(String),
     Doc(String, Place),
+    #[cfg(tisty_flag = "plugin_api_next")]
+    /// The tasks of a list, or those in none.
+    Tasks(Option<String>),
     Site(String),
     Linked(String),
     Sheet(String),
@@ -69,6 +84,8 @@ impl Question {
         match self {
             Self::Holds(permission) => holds(record, permission),
             Self::Doc(permission, place) => place.is_reached(record, permission),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Self::Tasks(list) => in_reach(record, list.as_deref()),
             Self::Sheet(kind) => may_show(record, kind),
             Self::Linked(pattern) => record.linked.contains(pattern),
             Self::Sight(all) => all.iter().all(|one| seeing(record).any(|now| now == one)),
@@ -139,6 +156,18 @@ impl Pass {
         self.looks();
         let sight = sight(state, &self.record).in_the_brain(docs, state);
         move |id| sight.shows(id)
+    }
+
+    /// Whether it reaches that task by its id, though it is folded inside its twin.
+    pub(crate) fn names_task(&self, task: &Task) -> bool {
+        !task.put_away() && self.asks(Question::Tasks(list_of(task)))
+    }
+
+    /// What it keeps for itself, in the parts it may use.
+    pub(crate) fn store(&self) -> Store<'_> {
+        self.holds(PERMISSION);
+        self.holds(SYNCED);
+        Store::of(&self.record)
     }
 
     /// Whether the person keeps that document from it, and not only out of its reach.

@@ -11,5 +11,7 @@ pub(crate) mod notices;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod scripts;
 #[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod store;
+#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod texts;
 pub(crate) mod ui;

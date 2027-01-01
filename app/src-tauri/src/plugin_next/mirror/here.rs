@@ -20,8 +20,8 @@ use tisty_plugin::record::Installed;
 use super::found::Found;
 use super::keys::KeysHere;
 use super::{asked, folder_seen, reached_when};
-use crate::plugin_next::store;
 use crate::plugins::kept::placed::standing::{self, Here as Computer};
+use crate::plugins::kept::stored as store;
 use crate::plugins::kept::synced::whose;
 use crate::wiring::{self, places::Os};
 

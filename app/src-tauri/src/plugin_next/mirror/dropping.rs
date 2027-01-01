@@ -28,7 +28,7 @@ pub fn drop(session: &Mutex<Session>, record: &Installed, key: &str) -> Result<(
         let mut ops = ops.map_err(|why| super::asked::unset(&why))?;
         let out = (now.state).releasing_none(&device, at, &by, &mirror_of(&by, key));
         ops.extend(out.map_err(|_| Refused::Failed)?);
-        super::super::store::keep(&mut now, record, DRAWER, at, ops)?;
+        crate::plugins::kept::stored::keep(&mut now, record, DRAWER, at, ops)?;
         (was, now.state.released())
     };
     // Its own pauses go with it, and what the person loosened. What they paused or tightened stays, or to set it again by

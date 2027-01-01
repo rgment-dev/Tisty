@@ -467,7 +467,7 @@ fn mirroring(
     state
         .mirroring(here, now, &whose(record), asked)
         .map_err(|why| match why {
-            Unset::Kept(why) => super::super::store::refused(why, now),
+            Unset::Kept(why) => crate::plugins::kept::stored::refused(why, now),
             why => super::asked::unset(&why),
         })
 }
@@ -1061,7 +1061,9 @@ fn agreed(
         }
         let (at, by) = (Timestamp::now(), session.config.device_id.clone());
         mirroring(&session.state, &by, at, record, &asked.all)
-            .and_then(|ops| super::super::store::keep(&mut session, record, DRAWER, at, ops))
+            .and_then(|ops| {
+                crate::plugins::kept::stored::keep(&mut session, record, DRAWER, at, ops)
+            })
             .map_err(|why| {
                 Refusal::of(match why.why {
                     Refused::Full => "mirrorsFull",

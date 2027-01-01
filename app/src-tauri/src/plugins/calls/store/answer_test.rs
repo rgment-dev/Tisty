@@ -1,10 +1,11 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
+use jiff::Timestamp;
 use serde_json::{Value, json};
 use tisty_core::Op;
 use tisty_core::Paths;
-use tisty_core::event::{DocAdd, FolderAdd, OwnKept, TaskAdd};
+use tisty_core::event::{DocAdd, FolderAdd, OWN, OwnKept, TaskAdd};
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
@@ -12,6 +13,10 @@ use ulid::Ulid;
 
 use super::*;
 use crate::plugin_bridge::{answer_in, call_until};
+use crate::plugins::door::pass::testing::passing;
+use crate::plugins::kept::aside;
+use crate::plugins::kept::stored::wrote;
+use crate::plugins::kept::synced::whose;
 
 const OWN_ONLY: &[&str] = &["store.own", "tasks.read", "docs.read"];
 const SYNCED_ONLY: &[&str] = &["store.synced", "tasks.read", "docs.read"];
@@ -122,7 +127,7 @@ impl Room {
     }
 
     fn all(&self, record: &Installed, args: Value) -> Value {
-        super::all(&self.session, record, &args).unwrap()
+        super::all(&self.session, &passing(record), &args).unwrap()
     }
 
     fn private(&self) -> std::path::PathBuf {
@@ -721,7 +726,7 @@ fn a_script_goes_with_what_the_store_says_was_deleted_for_good_and_with_nothing_
             distro: None,
             seconds: 30,
             manner: Manner {
-                of: Some(hung(&held(&room.session).state, &record, &of).unwrap()),
+                of: Some(hung(&held(&room.session).state, &passing(&record), &of).unwrap()),
                 ..Manner::default()
             },
         };

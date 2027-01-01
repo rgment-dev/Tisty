@@ -40,6 +40,8 @@ pub(crate) mod set_aside;
 pub(crate) mod settings;
 pub(crate) mod sites;
 #[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod stored;
+#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod synced;
 pub(crate) mod talked;
 #[cfg(tisty_flag = "plugin_api_next")]

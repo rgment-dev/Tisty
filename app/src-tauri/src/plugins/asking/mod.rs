@@ -4,6 +4,8 @@ pub(crate) mod aside;
 pub(crate) mod changed;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod files;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod hanging;
 pub(crate) mod letting;
 pub(crate) mod linked;
 pub(crate) mod linked_places;

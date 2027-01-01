@@ -10,7 +10,7 @@ use tisty_plugin::watching::{CLOCK, DOCS as WORDS, DRAFTS, PROCESSES, TASKS};
 use crate::Session;
 use crate::plugin_docs::HandAt;
 use crate::plugins::Pass;
-use crate::plugins::calls::{clock, files, network, scripts, texts};
+use crate::plugins::calls::{clock, files, network, scripts, store, texts};
 use crate::plugins::door::reach::{doc_reached, doc_within};
 
 mod activity;
@@ -27,7 +27,6 @@ pub mod one_permission;
 pub mod reviews;
 pub mod selected;
 pub mod selected_tasks;
-pub mod store;
 #[cfg(tisty_flag = "plugin_talks")]
 pub mod talks;
 mod tending;
@@ -107,6 +106,7 @@ fn passed(name: &str) -> Option<AnswersWithAPass> {
         "files" | "places" => files::answer,
         "network" => network::answer,
         "processes" => scripts::answer,
+        "store" => store::answer,
         "texts" => texts::answer,
         _ => return None,
     })
@@ -126,7 +126,6 @@ fn answers(name: &str) -> Option<Answers> {
             "live" => live::answer,
             "mirror" => mirror::answer,
             "reviews" => reviews::answer,
-            "store" => store::answer,
             #[cfg(tisty_flag = "plugin_talks")]
             "talks" => talks::answer,
             _ => return None,
