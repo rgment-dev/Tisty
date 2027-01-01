@@ -15,8 +15,8 @@ use ulid::Ulid;
 
 use super::*;
 use crate::housed::Housed;
-use crate::plugin_docs::drafted::Said;
-use crate::plugin_docs::{self, Hand};
+use crate::plugins::asking::writing::drafted::Said;
+use crate::plugins::asking::writing::{self, Hand};
 use crate::plugins::door::pass::testing::passing;
 use crate::plugins::kept::drafts::{key_of, left_behind, purged, times, turned};
 use crate::plugins::kept::synced::whose;
@@ -544,7 +544,7 @@ fn a_document_that_changed_before_the_first_word_is_still_put_together() {
     let append = said!({ "id": doc, "text": "from a plugin" });
     let method = tisty_plugin::bridge::Method::DocsAppend;
     let hand = Hand::default();
-    plugin_docs::call(&room.session, &scribe(), method, &append, &hand, &|| false).unwrap();
+    writing::call(&room.session, &scribe(), method, &append, &hand, &|| false).unwrap();
     let args = said!({ "to": of(&doc), "text": BODY.replace("one", "mine"), "print": print });
     let page = Page::one("page");
     let one = room.call(&scribe(), page, "drafts.hold", args).unwrap();

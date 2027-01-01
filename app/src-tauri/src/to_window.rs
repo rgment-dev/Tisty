@@ -80,7 +80,7 @@ pub(crate) enum ToWindow {
     PluginShape(ToShape),
     #[allow(dead_code)]
     PluginPlaces(PlacesTold),
-    PluginDoc(crate::plugin_docs::Told),
+    PluginDoc(crate::plugins::asking::writing::Told),
     /// The process of a frame ended, with the addresses the engine names, or none when it only knows that one is gone.
     PluginFell(Vec<String>),
     PluginItems,

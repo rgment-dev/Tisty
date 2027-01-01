@@ -8,8 +8,8 @@ use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::calls::{Fault, Lacks, Refused, read};
 
 use super::{Desk, Did, Now, Saved, done, nothing, refused, waiting};
-use crate::plugin_docs::drafted::Said;
-use crate::plugin_docs::{Hand, HandAt};
+use crate::plugins::asking::writing::drafted::Said;
+use crate::plugins::asking::writing::{Hand, HandAt};
 use crate::plugins::kept::drafts::times;
 
 impl Desk<'_> {

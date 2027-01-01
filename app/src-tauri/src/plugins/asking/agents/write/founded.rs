@@ -22,9 +22,9 @@ use crate::answers::agents_ledger;
 use crate::answers::agents_sync::{bodies, root_of};
 use crate::answers::{agent_skills, papers};
 use crate::plugin_bridge::Refused;
-use crate::plugin_docs::body;
-use crate::plugin_docs::many::{self, Wanted};
 use crate::plugins::Pass;
+use crate::plugins::asking::writing::body;
+use crate::plugins::asking::writing::many::{self, Wanted};
 use crate::plugins::kept::kinds::own_kinds;
 use crate::wiring::agents::{Homes, landed};
 

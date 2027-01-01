@@ -15,7 +15,7 @@ use tisty_plugin::record::Installed;
 
 use super::super::Asked;
 use super::{OPENS, thing_of};
-use crate::plugin_docs::refused;
+use crate::plugins::asking::writing::refused;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::folders_up;
 use crate::plugins::kept::undo::{Did, Done, offer};

@@ -6,8 +6,8 @@ use tisty_plugin::calls::things::{Outcome, Settled};
 
 use super::docs_told;
 use crate::Session;
-use crate::plugin_docs::{handed, placed};
 use crate::plugin_next::Asked;
+use crate::plugins::asking::writing::{handed, placed};
 use crate::plugins::kept::undo::{Did, Done, offer};
 use crate::to_window::wrote_in;
 

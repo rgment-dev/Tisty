@@ -4,9 +4,9 @@ use tisty_plugin::calls::drafts::{DraftsDrop, DraftsSave, LONGEST_HELD};
 use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::calls::{Fault, Refused, json, read};
 
-use crate::plugin_docs::drafted::{ADDS, Drafted};
-use crate::plugin_docs::{HandAt, Written};
 use crate::plugins::Pass;
+use crate::plugins::asking::writing::drafted::{ADDS, Drafted};
+use crate::plugins::asking::writing::{HandAt, Written};
 use crate::plugins::kept::blocks::Put;
 use crate::plugins::kept::drafts::Keeping;
 use crate::viewing::Fenced;

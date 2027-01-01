@@ -14,9 +14,9 @@ use tisty_plugin::calls::tasks::{TaskRead, TasksListLists};
 pub use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 
-use crate::plugin_docs::HandAt;
 use crate::plugins::Pass;
 use crate::plugins::asking::letting;
+use crate::plugins::asking::writing::HandAt;
 use crate::plugins::door::pass;
 use crate::plugins::door::standing;
 use crate::plugins::kept::approved::{Approved, Package};
@@ -533,18 +533,20 @@ pub(crate) fn answered(
     if method == Method::TreeShow {
         return crate::plugins::calls::ui::trees::call(app, pass, args, &stopped).map_err(ended);
     }
-    let writes = crate::plugin_docs::answers(method)
+    let writes = crate::plugins::asking::writing::answers(method)
         || crate::plugins::calls::tasks::answers(method)
         || matches!(method, Method::StoreSet | Method::StoreDelete);
     // It reads and writes with the session free too, so it is counted from end to end.
     let _asked = writes.then(|| crate::UNFINISHED.after());
-    if crate::plugin_docs::answers(method) {
-        let hand = crate::plugin_docs::handed(app, record, hand);
+    if crate::plugins::asking::writing::answers(method) {
+        let hand = crate::plugins::asking::writing::handed(app, record, hand);
         if method == Method::DocsDeleteEntry {
-            let shown = crate::plugin_docs::leaving(&session, record, args, &hand, &stopped);
+            let shown =
+                crate::plugins::asking::writing::leaving(&session, record, args, &hand, &stopped);
             return Ok(json(&shown.map_err(ended)?)?);
         }
-        let written = crate::plugin_docs::call(&session, record, method, args, &hand, &stopped);
+        let written =
+            crate::plugins::asking::writing::call(&session, record, method, args, &hand, &stopped);
         #[cfg(tisty_flag = "plugin_api_next")]
         if crate::plugin_next::filing::tries_new(method, args) {
             let place = (app, label, record);
@@ -552,7 +554,7 @@ pub(crate) fn answered(
         }
         let written = written.map_err(ended)?;
         app.state::<Captures>().written(&record.id, args);
-        return Ok(crate::plugin_docs::said(app, record, written));
+        return Ok(crate::plugins::asking::writing::said(app, record, written));
     }
     if crate::plugins::calls::tasks::answers(method) {
         let written = crate::plugins::calls::tasks::call(&session, pass, method, args, &stopped)

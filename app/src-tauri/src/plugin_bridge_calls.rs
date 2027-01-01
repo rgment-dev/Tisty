@@ -220,7 +220,7 @@ const READS: &[Method] = &[
 pub fn waits(method: Method) -> bool {
     // Whatever the next minor adds waits for its turn, a read too.
     matches!(method, Method::Next(_))
-        || crate::plugin_docs::answers(method)
+        || crate::plugins::asking::writing::answers(method)
         || crate::plugins::calls::tasks::answers(method)
         || matches!(method, Method::StoreSet | Method::StoreDelete)
 }

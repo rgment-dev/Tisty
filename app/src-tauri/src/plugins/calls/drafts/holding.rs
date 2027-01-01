@@ -8,7 +8,7 @@ use tisty_plugin::calls::{Fault, Refused};
 
 use super::{Blocks, Desk, is_over, opening, refused};
 use crate::held;
-use crate::plugin_docs::drafted::sayable;
+use crate::plugins::asking::writing::drafted::sayable;
 use crate::plugins::kept::found::doc_named;
 
 impl Desk<'_> {

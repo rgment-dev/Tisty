@@ -14,7 +14,7 @@ use tisty_plugin::record::Installed;
 use super::super::Asked;
 use super::folders::{takes, within_agents};
 use super::{OPENS, docs_told};
-use crate::plugin_docs::{refused, shown_first};
+use crate::plugins::asking::writing::{refused, shown_first};
 use crate::plugins::door::reach::doc_within;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::doc_named;

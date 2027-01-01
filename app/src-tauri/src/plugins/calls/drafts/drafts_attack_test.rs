@@ -87,7 +87,7 @@ fn written_by(room: &Room, who: &Installed, doc: &str, body: &str) {
     let args = said!({ "id": doc, "text": body, "print": room.print(doc) });
     let method = tisty_plugin::bridge::Method::DocsUpdate;
     let hand = Hand::default();
-    plugin_docs::call(&room.session, who, method, &args, &hand, &|| false).unwrap();
+    writing::call(&room.session, who, method, &args, &hand, &|| false).unwrap();
 }
 
 #[test]
@@ -843,7 +843,7 @@ fn everybody_at_once_never_waits_for_each_other() {
                 let method = tisty_plugin::bridge::Method::DocsAppend;
                 let hand = Hand::default();
                 let other = plugin("other", Provenance::Loose, &[DOCS, "docs.read"]);
-                let _ = plugin_docs::call(&room.session, &other, method, &append, &hand, &|| false);
+                let _ = writing::call(&room.session, &other, method, &append, &hand, &|| false);
                 std::thread::sleep(std::time::Duration::from_millis(dice.roll(5) as u64));
             }
         });

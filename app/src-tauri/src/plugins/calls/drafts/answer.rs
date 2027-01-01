@@ -6,9 +6,9 @@ use tisty_plugin::calls::Fault;
 
 use super::{Blocks, Desk, Did, pages};
 use crate::Session;
-use crate::plugin_docs::{self, HandAt};
 use crate::plugin_next::Called;
 use crate::plugins::Pass;
+use crate::plugins::asking::writing::{self, HandAt};
 use crate::plugins::kept::blocks::fenced_of;
 use crate::plugins::kept::drafts::{AREA, Drafts, Keeping, key_of, writer};
 use crate::plugins::kept::watches::moved;
@@ -60,7 +60,7 @@ pub(super) fn at_desk<T>(
         pass,
         writer,
         hand,
-        chosen: &|at| plugin_docs::handed(app, pass.whole(), Some(at)).chosen,
+        chosen: &|at| writing::handed(app, pass.whole(), Some(at)).chosen,
         stopped,
         blocks,
     })
@@ -68,7 +68,7 @@ pub(super) fn at_desk<T>(
 
 pub(super) fn tell(app: &AppHandle, pass: &Pass, label: Option<&str>, did: Did) {
     match did {
-        Did::Written(written) => drop(plugin_docs::said(app, pass.whole(), written)),
+        Did::Written(written) => drop(writing::said(app, pass.whole(), written)),
         Did::Put(put) => put.shown(app, label, &app.state::<Views>()),
     }
 }

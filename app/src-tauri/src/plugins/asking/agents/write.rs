@@ -124,7 +124,7 @@ struct Change {
     untouched: Vec<Untouched>,
     everywhere: bool,
     #[cfg(tisty_flag = "plugin_api_next")]
-    docs: Vec<crate::plugin_docs::many::Rewritten>,
+    docs: Vec<crate::plugins::asking::writing::many::Rewritten>,
     /// None of them applies on this computer.
     #[cfg(tisty_flag = "plugin_api_next")]
     elsewhere: bool,

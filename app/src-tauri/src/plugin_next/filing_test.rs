@@ -479,7 +479,7 @@ fn what_an_assistant_reads_first_of_a_document_is_not_a_plugins_to_change() {
 
 #[test]
 fn a_plugin_holding_only_the_leave_to_add_makes_a_document_and_adds_to_it() {
-    use crate::plugin_docs::{Hand, call};
+    use crate::plugins::asking::writing::{Hand, call};
     use tisty_plugin::bridge::Method;
 
     let held = json!([{ "id": "docs.add", "required": false, "reach": "everything" }]);
@@ -519,9 +519,10 @@ fn the_print_of_the_one_that_changed_is_the_one_the_next_write_takes() {
         assert_eq!(print == docs::print_of_text(&room.body(&file)), reads);
 
         let args = json!({ "id": file, "print": print, "text": TRIP });
-        let hand = crate::plugin_docs::Hand::default();
+        let hand = crate::plugins::asking::writing::Hand::default();
         let method = tisty_plugin::bridge::Method::DocsUpdate;
-        crate::plugin_docs::call(&room.session, &who, method, &args, &hand, &|| false).unwrap();
+        crate::plugins::asking::writing::call(&room.session, &who, method, &args, &hand, &|| false)
+            .unwrap();
         assert_eq!(room.body(&file), TRIP);
     }
     let both = [room.doc(TRIP), room.doc(TRIP)].map(|id| json!({ "id": id, "addTags": ["new"] }));

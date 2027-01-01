@@ -216,10 +216,8 @@ pub(super) fn names_by_id(entry: &str) -> bool {
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_docs_entries_drafted.rs"]
 pub mod drafted;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_docs_entries_next.rs"]
 mod next;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(super) use next::named;

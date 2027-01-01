@@ -15,9 +15,9 @@ use tisty_plugin::calls::{Fault, Refused, json, read};
 use tisty_plugin::record::Installed;
 
 use super::Asked;
-use crate::plugin_docs::many::{self, Rewritten, Wanted};
-use crate::plugin_docs::{SHOWN_FIRST, Written, shown_first, told_to_agents};
 use crate::plugins::asking::agents::header::heads_a_skill;
+use crate::plugins::asking::writing::many::{self, Rewritten, Wanted};
+use crate::plugins::asking::writing::{SHOWN_FIRST, Written, shown_first, told_to_agents};
 use crate::plugins::door::pass;
 use crate::plugins::kept::placed::seen::seen_among;
 use crate::plugins::kept::undo::{Did, Done, offer};

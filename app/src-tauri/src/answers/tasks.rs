@@ -229,11 +229,11 @@ pub(crate) fn from_an_idea(
     spoken: &str,
     list: Option<tisty_core::model::ListId>,
     born: String,
-) -> Answer<crate::plugin_docs::Made> {
+) -> Answer<crate::plugins::asking::writing::Made> {
     let plan = planned_from_an_idea(&session.state, text, spoken, list, born, true)?;
     session.commit_all(plan.ops)?;
     let made = session.state.tasks.get(&plan.task);
-    Ok(crate::plugin_docs::Made {
+    Ok(crate::plugins::asking::writing::Made {
         id: plan.task,
         title: made.map(|task| task.title.clone()).unwrap_or_default(),
     })

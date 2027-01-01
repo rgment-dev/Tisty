@@ -8,8 +8,8 @@ use tisty_plugin::calls::{Fault, Id};
 
 use super::{Planned, let_in, list_for, written, written_here};
 use crate::plugin_bridge::Refused;
-use crate::plugin_docs::Made;
 use crate::plugins::Pass;
+use crate::plugins::asking::writing::Made;
 use crate::plugins::kept::why::because;
 use crate::{Refusal, Session};
 

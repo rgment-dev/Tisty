@@ -47,15 +47,11 @@ use crate::viewing::Stirred;
 use crate::{Refusal, Session};
 
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_docs_drafted.rs"]
 pub mod drafted;
-#[path = "plugin_docs_entries.rs"]
 mod entries;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_docs_many.rs"]
 pub mod many;
 #[cfg(tisty_flag = "plugin_api_next")]
-#[path = "plugin_docs_placed.rs"]
 pub mod placed;
 
 pub use entries::leaving;
@@ -1236,5 +1232,5 @@ pub(crate) fn refused(why: Refusal) -> Fault {
 }
 
 #[cfg(test)]
-#[path = "plugin_docs_test.rs"]
+#[path = "writing_test.rs"]
 mod tests;

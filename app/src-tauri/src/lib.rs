@@ -48,7 +48,6 @@ mod platform;
 mod plugged;
 mod plugin_bridge;
 mod plugin_bridge_platform;
-mod plugin_docs;
 mod plugin_events;
 mod plugin_lending;
 #[cfg(tisty_flag = "plugin_api_next")]

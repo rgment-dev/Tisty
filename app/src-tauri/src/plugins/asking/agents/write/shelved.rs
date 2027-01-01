@@ -15,8 +15,8 @@ use crate::answers::agents_sync::bodies;
 use crate::answers::papers::writable;
 use crate::answers::{agents_drop, agents_homes};
 use crate::plugin_bridge::Refused;
-use crate::plugin_docs::many::{self, Rewritten};
 use crate::plugin_next::filing::moving::{Route, routed};
+use crate::plugins::asking::writing::many::{self, Rewritten};
 use crate::wiring::agents as places;
 
 const HERE: &str = "goesHere";
