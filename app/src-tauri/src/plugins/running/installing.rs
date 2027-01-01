@@ -178,7 +178,7 @@ pub async fn plugin_install(
     elsewhere(move || {
         let _alone = crate::plugins::running::bundled::alone();
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::clock::forget(&app, &record.id)?;
+        crate::plugins::kept::alarms::forget(&app, &record.id)?;
         laid_down(&private, &cache, &record, &judged)
     })
     .await?

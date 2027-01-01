@@ -7,13 +7,13 @@ use tisty_plugin::calls::{Call, Fault, Refused, json, read};
 use tisty_plugin::record::Installed;
 use url::Url;
 
-use super::Asked;
 use crate::plugin_bridge::aimed::{Stands, at_ease, shown_first};
 use crate::plugin_bridge::{Calls, admitted};
+use crate::plugin_next::Called;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::why;
 
-pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
+pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
     match asked.door.name {
         TextsDraw::NAME => drawn(asked.args),
         // The window answers it: only it knows what the person pressed.

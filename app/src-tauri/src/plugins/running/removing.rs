@@ -43,7 +43,8 @@ pub fn plugin_remove(
     #[cfg(not(tisty_flag = "plugin_api_next"))]
     let _ = everywhere;
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_next::clock::forget(&app, &record.id).map_err(|_| Refusal::of("unwritable"))?;
+    crate::plugins::kept::alarms::forget(&app, &record.id)
+        .map_err(|_| Refusal::of("unwritable"))?;
     #[cfg(tisty_flag = "plugin_api_next")]
     mermaid_forgotten(&session, &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
