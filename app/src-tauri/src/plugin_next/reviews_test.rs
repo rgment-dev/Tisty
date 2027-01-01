@@ -1505,7 +1505,22 @@ fn open_hands_the_window_a_proposal_a_change_of_an_agent_or_its_draft() {
     let drafted = room.agent_drafts("rule");
     let who = all_of_it();
     let open = |review: &str| room.ok(&who, "reviews.open", json!({ "review": review }));
-    let print = |review: &str| room.card_of(&who, review)["print"].clone();
+    let print = |review: &str| {
+        let now = held(&room.session);
+        let all = awaiting::of_agents(&now.state, &now.config.device_id);
+        let name: Name = review.parse().unwrap();
+        let print = all.into_iter().find(|one| one.name == name).unwrap().print;
+        let named = print_with_key(&now.paths, &name, &print).unwrap();
+        (print, named)
+    };
+    for review in [&changed, &drafted] {
+        let (plain, named) = print(review);
+        assert_eq!(room.card_of(&who, review)["print"], named);
+        let seen = |print: &str| json!({ "review": review, "print": print });
+        let no = room.no(&who, "reviews.open", seen(&plain));
+        assert_eq!(no, Refused::Changed);
+        room.ok(&who, "reviews.open", seen(&named));
+    }
 
     assert_eq!(
         open(&proposed),
@@ -1513,11 +1528,11 @@ fn open_hands_the_window_a_proposal_a_change_of_an_agent_or_its_draft() {
     );
     assert_eq!(
         open(&changed),
-        json!({ "waits": "change", "file": ruled.file, "print": print(&changed) })
+        json!({ "waits": "change", "file": ruled.file, "print": print(&changed).0 })
     );
     assert_eq!(
         open(&drafted),
-        json!({ "waits": "draft", "id": drafted.trim_start_matches("d-"), "print": print(&drafted) })
+        json!({ "waits": "draft", "id": drafted.trim_start_matches("d-"), "print": print(&drafted).0 })
     );
 }
 
