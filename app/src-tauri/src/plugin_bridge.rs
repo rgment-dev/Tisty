@@ -589,7 +589,7 @@ pub(crate) fn answered(
     let said = called(&session, pass, method, args, &stopped).map_err(ended)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     if writes {
-        crate::plugin_next::live::moved(app, tisty_plugin::watching::STORE, Some(&record.id));
+        crate::plugins::kept::watches::moved(app, tisty_plugin::watching::STORE, Some(&record.id));
         crate::plugin_mirroring::owned(app, record);
     }
     Ok(letting::marked(said, apart))

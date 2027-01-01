@@ -16,7 +16,7 @@ use tisty_plugin::watching::PROCESSES;
 
 use super::placed::{self, standing};
 use crate::plugin_mirroring;
-use crate::plugin_next::live;
+use crate::plugins::kept::watches;
 use crate::{Answer, Refusal, Session, held};
 
 pub const KEEP: &str = "processes.keep";
@@ -45,7 +45,7 @@ pub fn changed<T>(tells: &dyn Fn(&str), id: &str, change: impl FnOnce() -> Answe
 
 pub fn tells(app: &tauri::AppHandle) -> impl Fn(&str) + '_ {
     |id| {
-        live::moved(app, PROCESSES, Some(id));
+        watches::moved(app, PROCESSES, Some(id));
         // A mirror may name one, and goes or waits by the yes it has.
         plugin_mirroring::wake(app, plugin_mirroring::Wake::Look);
     }

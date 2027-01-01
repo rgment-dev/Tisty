@@ -16,11 +16,11 @@ use tisty_plugin::watching::FILES;
 
 use crate::Session;
 use crate::plugin_next::Called;
-use crate::plugin_next::live::moved;
 use crate::plugins::asking::aside::{Shown, Wish, asks};
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::reading::covered_as_read;
 use crate::plugins::kept::set_aside::{Now, all_of, inside_of, one_of, thing};
+use crate::plugins::kept::watches::moved;
 
 /// How many letters one page of what is set aside says, so that the window can take it.
 const PAGE: usize = 1_000_000;

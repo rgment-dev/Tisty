@@ -10,15 +10,15 @@ use crate::Session;
 use crate::plugin_docs::HandAt;
 use crate::plugins::Pass;
 use crate::plugins::calls::{
-    activity, clock, device, files, history, network, scripts, store, tasks, texts,
+    self, activity, clock, device, files, history, network, scripts, store, tasks, texts,
 };
 use crate::plugins::door::reach::{doc_reached, doc_reached_by, doc_within};
+pub(crate) use crate::plugins::kept::watches as live;
 
 pub mod assistants;
 pub mod bars;
 pub mod drafts;
 pub mod filing;
-pub mod live;
 pub mod mirror;
 pub(crate) mod noticed;
 pub mod one_permission;
@@ -113,7 +113,7 @@ fn answers(name: &str) -> Option<Answers> {
         "docs.removeEntries" => filing::answer,
         _ => match name.split_once('.')?.0 {
             "drafts" => drafts::answer,
-            "live" => live::answer,
+            "live" => calls::live::answer,
             "mirror" => mirror::answer,
             "reviews" => reviews::answer,
             #[cfg(tisty_flag = "plugin_talks")]

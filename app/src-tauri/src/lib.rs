@@ -957,7 +957,7 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
             .forget(window.label());
         #[cfg(tisty_flag = "plugin_api_next")]
         window
-            .state::<plugin_next::live::Watches>()
+            .state::<plugins::kept::watches::Watches>()
             .forget(window.label());
         #[cfg(tisty_flag = "plugin_api_next")]
         plugin_next::drafts::window_gone(window.app_handle(), window.label());

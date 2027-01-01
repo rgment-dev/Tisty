@@ -49,6 +49,8 @@ pub(crate) mod trees;
 pub(crate) mod unsaved;
 pub(crate) mod updates;
 pub(crate) mod watch;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod watched;
 pub(crate) mod went;
 pub(crate) mod window;
 pub(crate) mod written;

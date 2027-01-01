@@ -136,7 +136,7 @@ pub fn plugin_grant(
     app.state::<crate::plugins::kept::approved::Approved>()
         .renew(record);
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_next::live::moved(app, tisty_plugin::watching::REACH, Some(&id));
+    crate::plugins::kept::watches::moved(app, tisty_plugin::watching::REACH, Some(&id));
     drop(now);
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::running::history_kept::heard(&session, &changed);

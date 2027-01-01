@@ -14,7 +14,6 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::watching::FILES;
 
 use super::{not_done, seen};
-use crate::plugin_next::live::moved;
 use crate::plugins::asking::changed::Looked;
 use crate::plugins::kept::approved::records;
 use crate::plugins::kept::from_window::{main_or_any_setup, main_or_its_own};
@@ -22,6 +21,7 @@ use crate::plugins::kept::placed::reading::covered_as_read;
 use crate::plugins::kept::placed::standing::shown as written;
 use crate::plugins::kept::set_aside::{Now, awake, copies, inside_of, one_at_a_time, refused};
 use crate::plugins::kept::synced::whose;
+use crate::plugins::kept::watches::moved;
 use crate::{Answer, Refusal, Session};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
