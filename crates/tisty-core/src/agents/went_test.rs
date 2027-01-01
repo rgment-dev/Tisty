@@ -1082,6 +1082,25 @@ fn a_link_agreed_later_and_one_whose_folder_is_away_are_held_back_too() {
 }
 
 #[test]
+fn all_off_from_before_turns_off_no_assistant_by_itself() {
+    let mut world = world(&["claude", "codex"]);
+    world.doc(HERE, "claude/rule/CLAUDE.md", "One.\n");
+    world.ledger.turn_all(false);
+    let mut went = went();
+    world.going_over(&mut went);
+    let before = world.ledger.clone();
+    world.held_back(&went);
+    assert_eq!(world.ledger, before);
+    world
+        .book
+        .pause(pause("codex-main", None, Some("codex")), true);
+    world.book.pause(pause("claude-main", None, None), true);
+    world.held_back(&went);
+    world.ledger.turn_all(true);
+    assert!(!world.ledger.syncs("claude") && !world.ledger.syncs("codex"));
+}
+
+#[test]
 fn the_old_round_sees_as_settled_what_the_mirror_wrote_and_takes_no_base() {
     let mut world = world(&["claude", "gemini"]);
     let file = world.doc(HERE, "global/rule/style.md", "One.\n");

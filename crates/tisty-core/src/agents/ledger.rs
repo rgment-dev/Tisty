@@ -295,7 +295,16 @@ impl Ledger {
     }
 
     pub fn syncs(&self, assistant: &str) -> bool {
-        !self.all_off && !self.off.contains(assistant)
+        !self.all_off && !self.is_off(assistant)
+    }
+
+    /// Whether that one was turned off by its own switch, whatever the switch of all of them says.
+    pub(super) fn is_off(&self, assistant: &str) -> bool {
+        self.off.contains(assistant)
+    }
+
+    pub(super) fn is_all_off(&self) -> bool {
+        self.all_off
     }
 
     pub fn written(&self, at: &Path) -> Option<&str> {
