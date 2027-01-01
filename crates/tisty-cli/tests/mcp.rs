@@ -8955,6 +8955,34 @@ Signed copy saved to C:/Users/someone/Desktop/Signed/contract.pdf and then the t
 }
 
 #[test]
+fn a_document_line_reads_without_its_windows_path() {
+    let served = Served::new();
+    served.person().lets_the_agent_in();
+    wrote_paper(
+        &served,
+        r"# Contract
+
+The signed copy waits in C:\Users\someone\.signed\contract.pdf until Monday",
+    );
+
+    for query in ["monday", "contract.pdf"] {
+        let found = served.call("workspace_search", serde_json::json!({ "query": query }));
+        let line = found["result"]["structuredContent"]["docs"][0]["line"]
+            .as_str()
+            .unwrap_or_default();
+
+        assert_eq!(
+            line, "The signed copy waits in [path] until Monday",
+            "{found}"
+        );
+        assert!(
+            text_of(&found).contains("A path on this machine"),
+            "{found}"
+        );
+    }
+}
+
+#[test]
 fn a_word_found_only_in_a_path_is_quoted_where_the_path_was() {
     let served = Served::new();
     served.person().lets_the_agent_in();

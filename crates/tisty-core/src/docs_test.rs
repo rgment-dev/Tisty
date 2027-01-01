@@ -1554,6 +1554,16 @@ fn what_is_shown_is_the_text_and_never_the_markup_around_it() {
 }
 
 #[test]
+fn a_backslash_goes_only_where_it_escapes_a_mark() {
+    assert_eq!(bare(r"un \*literal\* y \[esto\]"), "un *literal* y [esto]");
+    assert_eq!(
+        bare(r"vive en C:\Users\ana\plan.txt siempre"),
+        r"vive en C:\Users\ana\plan.txt siempre"
+    );
+    assert_eq!(bare(r"uno \ dos\"), r"uno \ dos");
+}
+
+#[test]
 fn a_reference_shows_what_it_says_and_never_where_it_points() {
     assert_eq!(
         bare("mira [el informe](tisty:doc/mac0-0001) hoy"),

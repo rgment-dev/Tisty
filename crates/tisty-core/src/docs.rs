@@ -1050,7 +1050,14 @@ pub fn bare(line: &str) -> String {
     let mut chars = said.chars().peekable();
     while let Some(c) = chars.next() {
         match c {
-            '\\' => out.extend(chars.next()),
+            '\\' => {
+                if let Some(next) = chars.next() {
+                    if !next.is_ascii_punctuation() {
+                        out.push(c);
+                    }
+                    out.push(next);
+                }
+            }
             '`' | '*' => {}
             '~' if chars.peek() == Some(&'~') => {
                 chars.next();
