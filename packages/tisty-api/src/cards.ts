@@ -478,6 +478,8 @@ export interface FieldsOf {
   readonly addTags?: readonly string[];
   /** What each field is to say, by its name, or null to take it out. Those left out stay. */
   readonly fields?: Readonly<Record<string, string | number | boolean | readonly string[] | null>>;
+  /** The id of the folder it goes in, or null for none. Left out, it stays where it is. */
+  readonly folder?: string | null;
   /** Which header the fields are in. Left out, that of the document. */
   readonly header?: Header;
   /**

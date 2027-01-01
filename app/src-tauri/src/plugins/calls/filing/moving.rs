@@ -1,9 +1,6 @@
-use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use serde_json::Value;
-use tisty_core::model::{DocId, FolderId, Kept};
-use tisty_core::{Op, State};
 use tisty_plugin::calls::filing::DocsMove;
 use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::calls::{Fault, Refused, read};
@@ -11,32 +8,12 @@ use tisty_plugin::calls::{Fault, Refused, read};
 use super::answer::docs_told;
 use crate::plugin_next::Called;
 use crate::plugins::Pass;
-use crate::plugins::asking::writing::moving::{Route, filed, routed};
+use crate::plugins::asking::writing::moving::{Route, routed};
+use crate::plugins::asking::writing::stood::{self, Moved};
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::undo::{Did, Done, offer};
 use crate::to_window::wrote_beyond;
-use crate::{Answer, Refusal, Session, held};
-
-/// Where a document stands, and whether it is put away.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Stood {
-    folder: Option<FolderId>,
-    order: String,
-    archived: bool,
-}
-
-impl Stood {
-    fn of(kept: &Kept) -> Self {
-        Self {
-            folder: kept.folder,
-            order: kept.order.clone(),
-            archived: kept.archived,
-        }
-    }
-}
-
-/// Each document moved, as it stood and as it stands.
-type Moved = Vec<(DocId, Stood, Stood)>;
+use crate::{Answer, Session, held};
 
 pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
@@ -82,54 +59,15 @@ fn moved(
     if stopped() {
         return Err(Refused::Cancelled.into());
     }
-    let was = standing(&now.state, &ops);
-    if !ops.is_empty() {
-        now.as_plugin(pass.id(), |now| now.commit_all(ops))
-            .map_err(|_| Refused::Failed)?;
-    }
-    let moved = was.into_iter().filter_map(|(id, was)| {
-        let is = Stood::of(now.state.docs.get(&id)?);
-        (is != was).then_some((id, was, is))
-    });
-    let moved = moved.collect();
+    let moved = stood::moved(&mut now, pass.id(), ops)?;
     Ok((files, titles, moved))
-}
-
-fn standing(state: &State, ops: &[Op]) -> BTreeMap<DocId, Stood> {
-    let ids = ops.iter().filter_map(|op| match op {
-        Op::DocMove { id, .. } | Op::DocArchive { id } | Op::DocUnarchive { id } => Some(*id),
-        _ => None,
-    });
-    ids.filter_map(|id| Some((id, Stood::of(state.docs.get(&id)?))))
-        .collect()
 }
 
 /// Every one goes back, or none when any of them was moved since.
 fn undone(session: &Mutex<Session>, moved: &Moved) -> Answer<()> {
     let mut now = held(session);
     now.reload()?;
-    let mut ops = Vec::new();
-    for (id, was, is) in moved {
-        let kept = now.state.docs.get(id);
-        if kept.map(Stood::of).as_ref() != Some(is) {
-            return Err(Refusal::of("undoChanged"));
-        }
-        if let Some(at) = was.folder
-            && (!now.state.folders.contains_key(&at) || now.state.folder_away(at))
-        {
-            return Err(Refusal::of("undoChanged"));
-        }
-        if was.archived != is.archived {
-            ops.push(match was.archived {
-                true => Op::DocArchive { id: *id },
-                false => Op::DocUnarchive { id: *id },
-            });
-        }
-        if (was.folder, &was.order) != (is.folder, &is.order) {
-            let folder = (was.folder != is.folder).then_some(was.folder);
-            ops.push(filed(*id, folder, Some(was.order.clone())));
-        }
-    }
+    let ops = moved.back(&now.state)?;
     now.commit_all(ops)?;
     Ok(())
 }

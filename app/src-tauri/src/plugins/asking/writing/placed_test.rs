@@ -307,13 +307,14 @@ fn going_back_to_what_nobody_approved_approves_nothing() {
     let wanted = [super::super::many::Wanted {
         id: &card.file,
         print: None,
+        into: None,
         make: Box::new(|was: &str| {
             Ok(was
                 .replace("# Rule", "\n# Rule")
                 .replacen("\n---\n", "\nstatus: on\n---\n", 1))
         }),
     }];
-    let done = super::super::many::rewritten(
+    let (done, moved) = super::super::many::rewritten(
         &room.session,
         &passing(&who),
         "docs.organize",
@@ -324,7 +325,7 @@ fn going_back_to_what_nobody_approved_approves_nothing() {
     .unwrap();
     assert!(room.body(&card).contains("status: on"));
 
-    super::super::many::undone(&room.session, &done).unwrap();
+    super::super::many::undone(&room.session, &done, &moved).unwrap();
 
     assert_eq!(room.body(&card), sneaky);
     let now = crate::held(&room.session);

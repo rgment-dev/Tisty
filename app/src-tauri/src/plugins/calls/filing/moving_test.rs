@@ -1,7 +1,10 @@
 use serde_json::json;
+use tisty_core::Op;
+use tisty_core::model::{DocId, FolderId, Kept};
 
 use super::super::answer::tests::{Room, holding, organizer, room, within};
 use super::*;
+use crate::plugins::asking::writing::moving::filed;
 use crate::plugins::door::pass::testing::passing;
 use tisty_plugin::record::Installed;
 

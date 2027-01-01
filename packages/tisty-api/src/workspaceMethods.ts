@@ -307,12 +307,12 @@ export interface WorkspaceMethods {
    */
   "tasks.search": { args: TasksSearchArgs; value: SomeOfTaskFound };
   /**
-   * Changes the fields and the tags of documents, and leaves their words alone. All of them, or
-   * none. The person is told once, with a way to undo it. The fields that say what a document is,
-   * such as kind, are not a plugin's to change, and tags have addTags and removeTags. Any change to
-   * the header of a document written for an assistant, whom it is for among them, is shown to the
-   * person first with every file it reaches, and only for a plugin let into the folder of
-   * assistants itself: then nothing of the call is written before they say yes, and there is no
+   * Changes the fields, the tags and the folder of documents, and leaves their words alone. All of
+   * them, or none. The person is told once, with a way to undo it. The fields that say what a
+   * document is, such as kind, are not a plugin's to change, and tags have addTags and removeTags.
+   * Any change to the header of a document written for an assistant, whom it is for among them, is
+   * shown to the person first with every file it reaches, and only for a plugin let into the folder
+   * of assistants itself: then nothing of the call is written before they say yes, and there is no
    * undo. With no click or key of the person, a plugin with reviews.propose leaves it waiting for
    * them, and the answer names it in review; they read it as it would be when they open it. A try
    * says nothing of a place that is already taken, only the call itself does. Permission

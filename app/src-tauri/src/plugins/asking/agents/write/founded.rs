@@ -112,6 +112,7 @@ impl Desk<'_> {
         let wanted = [Wanted {
             id: asked.id.as_str(),
             print: None,
+            into: None,
             make: Box::new(|was| Ok(docs::appended(was, more))),
         }];
         let all = many::to_show(self.session, self.pass, ADD, &wanted)?;

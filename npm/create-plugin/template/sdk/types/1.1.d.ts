@@ -3112,6 +3112,8 @@ export interface FieldsOf {
   readonly addTags?: readonly string[];
   /** What each field is to say, by its name, or null to take it out. Those left out stay. */
   readonly fields?: Readonly<Record<string, string | number | boolean | readonly string[] | null>>;
+  /** The id of the folder it goes in, or null for none. Left out, it stays where it is. */
+  readonly folder?: string | null;
   /** Which header the fields are in. Left out, that of the document. */
   readonly header?: Header;
   /**
@@ -4972,12 +4974,12 @@ export interface TistyMethods {
    */
   "files.add": { args: FilesAddArgs; value: FileAdded };
   /**
-   * Changes the fields and the tags of documents, and leaves their words alone. All of them, or
-   * none. The person is told once, with a way to undo it. The fields that say what a document is,
-   * such as kind, are not a plugin's to change, and tags have addTags and removeTags. Any change to
-   * the header of a document written for an assistant, whom it is for among them, is shown to the
-   * person first with every file it reaches, and only for a plugin let into the folder of
-   * assistants itself: then nothing of the call is written before they say yes, and there is no
+   * Changes the fields, the tags and the folder of documents, and leaves their words alone. All of
+   * them, or none. The person is told once, with a way to undo it. The fields that say what a
+   * document is, such as kind, are not a plugin's to change, and tags have addTags and removeTags.
+   * Any change to the header of a document written for an assistant, whom it is for among them, is
+   * shown to the person first with every file it reaches, and only for a plugin let into the folder
+   * of assistants itself: then nothing of the call is written before they say yes, and there is no
    * undo. With no click or key of the person, a plugin with reviews.propose leaves it waiting for
    * them, and the answer names it in review; they read it as it would be when they open it. A try
    * says nothing of a place that is already taken, only the call itself does. Permission

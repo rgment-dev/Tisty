@@ -49,6 +49,8 @@ pub(crate) mod moving;
 mod open;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod placed;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod stood;
 
 use change::{By, Change, Judging, Keeps, Whose};
 pub use entries::leaving;

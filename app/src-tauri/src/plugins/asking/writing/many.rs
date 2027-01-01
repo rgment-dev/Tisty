@@ -3,9 +3,11 @@ use std::sync::Mutex;
 
 use tisty_core::api::documents::{docs, policy};
 use tisty_core::api::syncing::agents;
+use tisty_core::model::FolderId;
 use tisty_plugin::calls::Fault;
 
-use super::{By, Change, Ideas, Judging, Keeps, Whose, refused};
+use super::stood::{self, Moved};
+use super::{By, Change, Ideas, Judging, Keeps, Whose, moving, refused};
 use crate::answers::laying::held_alone;
 use crate::answers::papers::writable;
 use crate::answers::{agent_rewrite, earlier};
@@ -22,6 +24,8 @@ type Make<'a> = Box<dyn Fn(&str) -> Result<String, Fault> + 'a>;
 pub struct Wanted<'a> {
     pub id: &'a str,
     pub print: Option<&'a str>,
+    /// The folder it goes in, or none, when it is told where.
+    pub into: Option<Option<FolderId>>,
     pub make: Make<'a>,
 }
 
@@ -54,7 +58,7 @@ impl Rewritten {
     }
 }
 
-/// Every one of them is written, or none. With `only_try`, none is, and it tells what each would say.
+/// Every one of them is written and goes to its folder, or none. With `only_try`, none is, and it tells what each would say.
 pub fn rewritten(
     session: &Mutex<Session>,
     pass: &Pass,
@@ -62,7 +66,7 @@ pub fn rewritten(
     wanted: &[Wanted<'_>],
     only_try: bool,
     stopped: &dyn Fn() -> bool,
-) -> Result<Vec<Rewritten>, Fault> {
+) -> Result<(Vec<Rewritten>, Moved), Fault> {
     caught_up(session)?;
     let judging = Judging {
         pass,
@@ -73,9 +77,14 @@ pub fn rewritten(
     named_once(wanted)?;
     let (mut now, alone) = held_alone(session).map_err(refused)?;
     let changes = changes(&judging, &now, wanted)?;
+    let goes: Vec<_> = wanted
+        .iter()
+        .filter_map(|one| Some((one.id, one.into?)))
+        .collect();
+    let goes = moving::sorted(&now, pass, &goes)?;
     let mut done = foretold(&now, &changes);
     if only_try {
-        return Ok(done);
+        return Ok((done, Moved::default()));
     }
     let by = By {
         pass,
@@ -83,9 +92,12 @@ pub fn rewritten(
     };
     let changes = books_first(&now, changes);
     laid(&by, &mut now, alone, changes, &mut done, false)?;
+    let moved = stood::moved(&mut now, pass.id(), goes).inspect_err(|_| {
+        let _ = back(&mut now, &done);
+    })?;
     drop(now);
     let _ = caught_up(session);
-    Ok(done)
+    Ok((done, moved))
 }
 
 /// The print of the one that was written, for whoever wrote it. Several have none.
@@ -255,12 +267,15 @@ fn read_again(now: &Session, done: &mut [Rewritten], wrote: &[usize]) {
     }
 }
 
-/// Each says again what it said, or none does when any of them changed since. One that says it already is done, so
+/// Each says again what it said and goes back to where it stood, or none does when any of them changed since. One that says it already is done, so
 /// what was cut halfway can be asked again.
-pub fn undone(session: &Mutex<Session>, all: &[Rewritten]) -> Answer<Vec<Stirred>> {
+pub fn undone(session: &Mutex<Session>, all: &[Rewritten], moved: &Moved) -> Answer<Vec<Stirred>> {
     let mut now = crate::held(session);
     now.reload()?;
-    back(&mut now, all)
+    let ops = moved.back(&now.state)?;
+    let stirred = back(&mut now, all)?;
+    now.commit_all(ops)?;
+    Ok(stirred)
 }
 
 pub fn back(now: &mut Session, all: &[Rewritten]) -> Answer<Vec<Stirred>> {

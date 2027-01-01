@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use serde_json::json;
-use tisty_core::event::{DocAdd, FolderAdd, Said};
+use tisty_core::event::{DocAdd, FolderAdd, Said, Tongue};
 use tisty_core::{Op, Paths};
 use tisty_markdown::front;
 use tisty_plugin::record::Installed;
@@ -9,6 +9,7 @@ use ulid::Ulid;
 
 use super::*;
 use crate::housed::Housed;
+use crate::plugins::asking::writing::moving::filed;
 use crate::plugins::door::pass::testing::passing;
 use crate::{Session, held};
 
@@ -69,6 +70,10 @@ impl Room {
     }
 
     fn sets(&self, who: &Installed, args: Value) -> Result<Vec<Rewritten>, Fault> {
+        self.files(who, args).map(|(all, _)| all)
+    }
+
+    fn files(&self, who: &Installed, args: Value) -> Result<(Vec<Rewritten>, Moved), Fault> {
         let DocsSetFields { items, r#try, .. } = read(&args).unwrap();
         let items: Vec<FieldsOf> = items.into_iter().collect();
         fielded(
@@ -269,7 +274,12 @@ fn undoing_brings_back_every_text_and_none_when_one_changed_since() {
         { "id": one, "fields": { "a": "1" } }, { "id": two, "fields": { "a": "1" } },
     ] });
     let done = room.sets(&who, args.clone()).unwrap();
-    assert_eq!(many::undone(&room.session, &done).unwrap().len(), 2);
+    assert_eq!(
+        many::undone(&room.session, &done, &Moved::default())
+            .unwrap()
+            .len(),
+        2
+    );
     assert_eq!(
         (room.body(&one), room.body(&two)),
         (TRIP.into(), "Two.\n".into())
@@ -279,7 +289,7 @@ fn undoing_brings_back_every_text_and_none_when_one_changed_since() {
     let since = room
         .sets_one(&who, &two, json!({ "fields": { "b": "2" } }))
         .unwrap();
-    let why = many::undone(&room.session, &done).unwrap_err();
+    let why = many::undone(&room.session, &done, &Moved::default()).unwrap_err();
     assert_eq!(why.code, "undoChanged");
     assert_eq!(room.body(&two), since);
     assert!(room.body(&one).contains("a: \"1\""));
@@ -367,10 +377,10 @@ fn undoing_leaves_all_as_they_are_when_one_was_locked_since() {
     let done = room.sets(&organizer(), args).unwrap();
     let left = room.body(&first);
     room.does(Op::DocLock { id });
-    assert!(many::undone(&room.session, &done).is_err());
+    assert!(many::undone(&room.session, &done, &Moved::default()).is_err());
     assert_eq!(room.body(&first), left);
     room.does(Op::DocUnlock { id });
-    assert!(many::undone(&room.session, &done).is_ok());
+    assert!(many::undone(&room.session, &done, &Moved::default()).is_ok());
     assert_eq!(room.body(&first), TRIP);
 }
 
@@ -406,7 +416,7 @@ fn a_page_and_its_book_change_together_and_come_back_together() {
             whole.starts_with("---\nstatus: ready\n") && whole.contains("New"),
             "{whole}"
         );
-        many::undone(&room.session, &done).unwrap();
+        many::undone(&room.session, &done, &Moved::default()).unwrap();
         assert_eq!(room.body(&book), was);
         assert!(room.body(&page).contains("title: Old"));
     }
@@ -445,8 +455,13 @@ fn undoing_goes_on_with_the_rest_when_one_is_back_already() {
         { "id": one, "fields": { "a": "1" } }, { "id": two, "fields": { "a": "1" } },
     ] });
     let done = room.sets(&organizer(), args).unwrap();
-    many::undone(&room.session, &done[..1]).unwrap();
-    assert_eq!(many::undone(&room.session, &done).unwrap().len(), 1);
+    many::undone(&room.session, &done[..1], &Moved::default()).unwrap();
+    assert_eq!(
+        many::undone(&room.session, &done, &Moved::default())
+            .unwrap()
+            .len(),
+        1
+    );
     assert_eq!(
         (room.body(&one), room.body(&two)),
         (TRIP.into(), "Two.\n".into())
@@ -546,5 +561,108 @@ fn the_print_of_the_one_that_changed_is_the_one_the_next_write_takes() {
     assert_eq!(
         many::print_of(&held(&room.session), &passing(&organizer()), &all),
         None
+    );
+}
+
+fn folder_of(room: &Room, id: Ulid) -> Option<Ulid> {
+    held(&room.session).state.docs[&id].folder
+}
+
+#[test]
+fn each_goes_to_its_folder_with_its_fields_and_one_undo_takes_all_back() {
+    let room = room();
+    let (trips, done) = (room.folder_in("Trips", None), room.folder_in("Done", None));
+    let (one, a) = room.doc_in(TRIP, None);
+    let (two, b) = room.doc_in("# Two\n", Some(trips));
+    let (three, c) = room.doc_in("# Three\n", Some(trips));
+    let args = json!({ "items": [
+        { "id": a, "fields": { "status": "ready" }, "folder": trips.to_string() },
+        { "id": b, "folder": done.to_string() },
+        { "id": c, "folder": null },
+    ] });
+
+    let (all, moved) = room.files(&organizer(), args.clone()).unwrap();
+
+    assert!(room.body(&a).contains("status: ready"));
+    let at = || [one, two, three].map(|id| folder_of(&room, id));
+    assert_eq!(at(), [Some(trips), Some(done), None]);
+    let told = super::done(&all, &|file| file != c);
+    let told: Vec<(Did, &str)> = told
+        .iter()
+        .map(|one| (one.did, one.title.as_str()))
+        .collect();
+    let wanted = [
+        (Did::DocChanged, "Trip"),
+        (Did::DocMoved, "Trip"),
+        (Did::DocMoved, "Two"),
+    ];
+    assert_eq!(told, wanted);
+
+    many::undone(&room.session, &all, &moved).unwrap();
+    assert_eq!(room.body(&a), TRIP);
+    assert_eq!(at(), [None, Some(trips), Some(trips)]);
+
+    let mut only_try = args;
+    only_try["try"] = json!(true);
+    assert!(room.files(&organizer(), only_try).unwrap().1.is_empty());
+    assert_eq!(at(), [None, Some(trips), Some(trips)]);
+}
+
+#[test]
+fn one_that_cannot_go_keeps_every_field_as_it_was() {
+    let room = room();
+    let (at, mine) = (room.folder_in("Trips", None), room.folder_in("Mine", None));
+    let (a, b) = (
+        room.doc_in(TRIP, Some(at)).1,
+        room.doc_in("# B\n", Some(at)).1,
+    );
+    let item = |file: &str, folder: Value| json!({ "id": file, "fields": { "status": "ready" }, "folder": folder });
+    for (folder, why) in [
+        (json!(mine.to_string()), Refused::Missing),
+        (json!(null), Refused::Missing),
+        (json!(Ulid::generate().to_string()), Refused::Missing),
+    ] {
+        let items = json!({ "items": [item(&a, json!(at.to_string())), item(&b, folder)] });
+        assert_eq!(room.files(&within(at), items).unwrap_err().why, why);
+        assert_eq!(room.body(&a), TRIP);
+    }
+}
+
+#[test]
+fn undoing_both_takes_neither_back_when_one_was_moved_since() {
+    let room = room();
+    let (at, other) = (room.folder_in("Trips", None), room.folder_in("Mine", None));
+    let (id, file) = room.doc_in(TRIP, None);
+    let item = json!({ "id": file, "fields": { "status": "ready" }, "folder": at.to_string() });
+    let (all, moved) = room
+        .files(&organizer(), json!({ "items": [item] }))
+        .unwrap();
+    room.does(filed(id, Some(Some(other)), None));
+
+    let why = many::undone(&room.session, &all, &moved).unwrap_err();
+
+    assert_eq!(why.code, "undoChanged");
+    assert!(room.body(&file).contains("status: ready"));
+}
+
+#[test]
+fn two_languages_of_one_document_never_go_to_two_folders() {
+    let room = room();
+    let (at, other) = (room.folder_in("Trips", None), room.folder_in("Mine", None));
+    let (first, a) = room.doc_in("---\nlang: en\n---\n# Trip\n", None);
+    let (second, b) = room.doc_in("---\nlang: es\n---\n# Viaje\n", None);
+    let d = Tongue { of: Some(first) };
+    room.does(Op::DocTongue { id: second, d });
+    let to = |one: Ulid, two: Ulid| {
+        json!({ "items": [
+        { "id": a, "folder": one.to_string() }, { "id": b, "folder": two.to_string() },
+    ] })
+    };
+    let why = room.files(&organizer(), to(at, other)).unwrap_err().why;
+    assert_eq!(why, Refused::Unfit);
+    room.files(&organizer(), to(at, at)).unwrap();
+    assert_eq!(
+        [first, second].map(|id| folder_of(&room, id)),
+        [Some(at); 2]
     );
 }

@@ -1,18 +1,28 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use tisty_core::api::syncing::agents;
 use tisty_core::event::Filed;
 use tisty_core::model::{DocId, FolderId, Kept};
 use tisty_core::{Op, State};
 use tisty_plugin::calls::filing::DocsMove;
-use tisty_plugin::calls::{Change, Fault, Refused};
+use tisty_plugin::calls::{Change, Fault, Id, Refused};
 
 use super::{refused, shown_first};
+use crate::answers::agents_draft::Drafts;
 use crate::plugins::Pass;
 use crate::plugins::kept::found::doc_named;
 use crate::{Session, doc_out, folder_open};
 
 const OPENS: &str = "docs.organize";
+
+/// Where a call says they go: that folder or none, or nothing when it says neither.
+pub(crate) fn folder_told(folder: Change<Id>) -> Option<Option<FolderId>> {
+    match folder {
+        Change::Keep => None,
+        Change::Clear => Some(None),
+        Change::Set(at) => Some(Some(at.0)),
+    }
+}
 
 /// What a call would move, worked out before any of it does.
 #[derive(Debug, Clone, PartialEq)]
@@ -82,7 +92,8 @@ fn goes_in(
     if !within_agents(state, pass, at) {
         return Err(Refused::Missing.into());
     }
-    let own = agents::owning(&now.paths.docs(), state)(docs[0]);
+    let root = now.paths.docs();
+    let own = docs.iter().copied().all(agents::owning(&root, state));
     let elsewhere = agents::computer_of(state, into).is_some_and(|one| one != *now.store.device());
     if !own || elsewhere || agents::roots(state).contains(&at) {
         return Err(Refused::Unfit.into());
@@ -109,11 +120,7 @@ pub(crate) fn routed(
     if docs.is_empty() {
         return Err(Fault::invalid("ids"));
     }
-    let into = match asked.folder {
-        Change::Keep => None,
-        Change::Clear => Some(None),
-        Change::Set(at) => Some(Some(at.0)),
-    };
+    let into = folder_told(asked.folder);
     if let Some(into) = into {
         goes_in(now, pass, &docs, into)?;
     }
@@ -142,39 +149,88 @@ pub(crate) fn routed(
         before.map(|at| at.id),
         asked.archived.0,
     );
-    // Its other languages go with it, so they have to be in reach as well.
-    let mut named: BTreeSet<DocId> = docs.iter().map(|one| one.id).collect();
+    let all = carried(now, pass, &docs, &ops, shown, |kept| Kept {
+        folder: into.unwrap_or(kept.folder),
+        archived: asked.archived.0.unwrap_or(kept.archived),
+        ..kept.clone()
+    })?;
+    let files = docs.iter().map(|one| one.file.clone()).collect();
+    let titles = docs.iter().map(|one| one.title.clone().unwrap_or_default());
+    let titles = titles.collect();
+    Ok(Route {
+        files,
+        titles,
+        ops,
+        all,
+        into,
+        archived: asked.archived.0,
+    })
+}
+
+/// Every one that goes, as it would stand. Its other languages go with it, so they have to be in reach as well.
+fn carried(
+    now: &Session,
+    pass: &Pass,
+    docs: &[&Kept],
+    ops: &[Op],
+    shown: bool,
+    then: impl Fn(&Kept) -> Kept,
+) -> Result<BTreeSet<DocId>, Fault> {
+    let mut all: BTreeSet<DocId> = docs.iter().map(|one| one.id).collect();
     let going = |op: &Op| match op {
         Op::DocMove { id, d } => d.folder.is_some().then_some(*id),
         Op::DocArchive { id } | Op::DocUnarchive { id } => Some(*id),
         _ => None,
     };
-    let all: BTreeSet<DocId> = ops.iter().filter_map(going).collect();
-    for id in &all {
-        let kept = now.state.docs.get(id).ok_or(Refused::Missing)?;
-        if !named.contains(id) {
+    for id in ops.iter().filter_map(going).collect::<BTreeSet<_>>() {
+        let kept = now.state.docs.get(&id).ok_or(Refused::Missing)?;
+        if all.insert(id) {
             movable(now, pass, &kept.file, shown)?;
         }
-        let mut then = kept.clone();
-        then.folder = into.unwrap_or(kept.folder);
-        then.archived = asked.archived.0.unwrap_or(kept.archived);
-        if pass.gains(&now.state, kept, &then) {
+        if pass.gains(&now.state, kept, &then(kept)) {
             return Err(Refused::Unfit.into());
         }
     }
-    crate::answers::placing::may_carry(now, &ops).map_err(|_| Refused::Unfit)?;
-    let files = docs.iter().map(|one| one.file.clone()).collect();
-    let titles = docs.iter().map(|one| one.title.clone().unwrap_or_default());
-    let titles = titles.collect();
-    named.extend(all);
-    Ok(Route {
-        files,
-        titles,
-        ops,
-        all: named,
-        into,
-        archived: asked.archived.0,
-    })
+    crate::answers::placing::may_carry(now, ops).map_err(|_| Refused::Unfit)?;
+    Ok(all)
+}
+
+/// What puts each of them in its own folder, all or none.
+pub(crate) fn sorted(
+    now: &Session,
+    pass: &Pass,
+    goes: &[(&str, Option<FolderId>)],
+) -> Result<Vec<Op>, Fault> {
+    if goes.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut groups: BTreeMap<Option<FolderId>, Vec<&Kept>> = BTreeMap::new();
+    for (id, into) in goes {
+        let kept = movable(now, pass, id, false)?;
+        crate::answers::placing::may_land(now, kept.id, *into).map_err(|_| Refused::Unfit)?;
+        groups.entry(*into).or_default().push(kept);
+    }
+    // One folder after another, each as the ones before it leave them.
+    let mut drafts = Drafts::over(now);
+    let mut ops = Vec::new();
+    for (into, docs) in &groups {
+        goes_in(now, pass, docs, *into)?;
+        let put = planned(drafts.state(), docs, Some(*into), None, None);
+        drafts = drafts.told(put.clone());
+        ops.extend(put);
+    }
+    let lands = |id: DocId| drafts.state().docs.get(&id).and_then(|one| one.folder);
+    // Two languages of one document go together, so they cannot be told apart.
+    let mut each = groups.iter();
+    if each.any(|(into, docs)| docs.iter().any(|one| lands(one.id) != *into)) {
+        return Err(Refused::Unfit.into());
+    }
+    let docs: Vec<&Kept> = groups.into_values().flatten().collect();
+    carried(now, pass, &docs, &ops, false, |kept| Kept {
+        folder: lands(kept.id),
+        ..kept.clone()
+    })?;
+    Ok(ops)
 }
 
 pub(crate) fn filed(id: DocId, folder: Option<Option<FolderId>>, order: Option<String>) -> Op {

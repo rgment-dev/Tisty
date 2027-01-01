@@ -712,7 +712,7 @@
     },
     "docs.setFields": {
       "since": "1.1.0",
-      "does": "Cambia los campos y las etiquetas de documentos, sin tocar su texto.",
+      "does": "Cambia los campos, las etiquetas y la carpeta de documentos, sin tocar su texto.",
       "notes": [
         "Cambian todos o ninguno. La persona recibe un solo aviso y puede deshacerlo.",
         "No puedes cambiar los campos que dicen qué es un documento, como `kind`. Las etiquetas se cambian con `addTags` y `removeTags`.",
@@ -721,7 +721,7 @@
         "Con `try` solo sabes si se puede hacer. No avisa de un lugar ya ocupado: eso solo lo dice la llamada de verdad."
       ],
       "params": {
-        "items": "Los documentos y lo que cambia en cada uno. Hasta 50.",
+        "items": "Los documentos y lo que cambia en cada uno. Hasta 200.",
         "try": "Si es `true`, no se escribe nada.",
         "leaveTaken": "Si es `true` y un archivo al que llegaría el documento ya dice otra cosa, la llamada sigue: ese archivo no se toca y queda pendiente para que la persona decida. Si se omite, la respuesta es `unfit`. Solo cuenta en documentos para un agente."
       },
@@ -731,12 +731,12 @@
         "missing": "El documento no existe o está fuera del alcance del plugin.",
         "locked": "Un documento está bloqueado o archivado.",
         "changed": "Un documento dice algo distinto de lo que nombra su `print`. No cambió nada.",
-        "unfit": "Un plugin no puede cambiar el encabezado de alguno de los documentos, o un archivo al que llegaría ya dice otra cosa y no enviaste `leaveTaken`.",
+        "unfit": "Un plugin no puede cambiar el encabezado de alguno de los documentos, uno no puede ir a esa carpeta, o un archivo al que llegaría ya dice otra cosa y no enviaste `leaveTaken`.",
         "behind": "Otro equipo puede tener algo más reciente, o todavía no se ha descargado desde él.",
         "busy": "Alguien más escribía ahí, y seguía haciéndolo después de que Tisty esperó.",
         "too-big": "Un documento pasaría de 500 KB.",
         "full": "Ya hay demasiado de tu plugin esperando a la persona.",
-        "failed": "Tisty no pudo escribir los documentos. Puede que alguno haya cambiado: vuelve a leerlos."
+        "failed": "Tisty no pudo escribir o mover los documentos. Puede que alguno haya cambiado: vuelve a leerlos."
       }
     },
     "docs.move": {
@@ -1736,7 +1736,8 @@
         "header": "En qué encabezado están los campos. Si lo omites, en el del documento.",
         "fields": "Lo que dice cada campo desde ahora, por su nombre. `null` lo quita. Los campos que omites se mantienen.",
         "addTags": "Etiquetas que se agregan, sin `#`.",
-        "removeTags": "Etiquetas que se quitan, sin `#`. Una escrita en el texto del documento no se puede quitar."
+        "removeTags": "Etiquetas que se quitan, sin `#`. Una escrita en el texto del documento no se puede quitar.",
+        "folder": "Identificador de la carpeta a la que va, o `null` para ninguna. Si lo omites, se queda donde está."
       }
     },
     "Header": {

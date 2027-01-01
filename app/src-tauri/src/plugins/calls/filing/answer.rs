@@ -13,10 +13,13 @@ use crate::plugin_next::Called;
 use crate::plugins::Pass;
 use crate::plugins::asking::writing::fields::changed_in;
 use crate::plugins::asking::writing::many::{self, Rewritten, Wanted};
+use crate::plugins::asking::writing::moving::folder_told;
+use crate::plugins::asking::writing::stood::Moved;
 use crate::plugins::asking::writing::{SHOWN_FIRST, Written};
+use crate::plugins::kept::found::doc_named;
 use crate::plugins::kept::placed::seen::seen_among;
 use crate::plugins::kept::undo::{Did, Done, offer};
-use crate::to_window::wrote_in;
+use crate::to_window::{wrote_beyond, wrote_in};
 
 pub(super) const OPENS: &str = "docs.organize";
 
@@ -46,32 +49,48 @@ fn fields(asked: &Called<'_>) -> Result<Value, Fault> {
     let items: Vec<FieldsOf> = items.into_iter().collect();
     let only_try = r#try.0 == Some(true);
     let session = asked.app.state::<std::sync::Mutex<crate::Session>>();
-    let all = match fielded(&session, asked.pass, &items, only_try, asked.stopped) {
+    let (all, moved) = match fielded(&session, asked.pass, &items, only_try, asked.stopped) {
         Err(why) if only_try && asks_first(&why) => return tried(asked, &session),
         all => all?,
     };
-    let changed: Vec<Rewritten> = match only_try {
-        true => Vec::new(),
-        false => all.iter().filter(|one| one.changed()).cloned().collect(),
-    };
+    if only_try {
+        return Ok(json(&told(&all, None)?)?);
+    }
+    let changed: Vec<Rewritten> = all.iter().filter(|one| one.changed()).cloned().collect();
     for one in &changed {
         wrote_in(asked.app, one.stirred());
     }
-    let done = changed.iter();
-    let done = done.map(|one| Done::new(Did::DocChanged, &docs::titled(&one.whole)));
-    let done = done.collect();
-    offer(asked.app, asked.pass.id(), done, move |app| {
+    if !moved.is_empty() {
+        wrote_beyond(asked.app);
+    }
+    let went = {
+        let now = crate::held(&session);
+        let named = |file: &str| doc_named(&now.state, file).is_some_and(|one| moved.holds(one.id));
+        done(&all, &named)
+    };
+    offer(asked.app, asked.pass.id(), went, move |app| {
         let session = app.state::<std::sync::Mutex<crate::Session>>();
-        for stirred in many::undone(&session, &changed)? {
+        for stirred in many::undone(&session, &changed, &moved)? {
             wrote_in(app, stirred);
+        }
+        if !moved.is_empty() {
+            wrote_beyond(app);
         }
         Ok(())
     });
-    let print = match only_try {
-        true => None,
-        false => many::print_of(&crate::held(&session), asked.pass, &all),
-    };
+    let print = many::print_of(&crate::held(&session), asked.pass, &all);
     Ok(json(&told(&all, print)?)?)
+}
+
+/// What the notice says: the words that changed, and then what went to another folder.
+fn done(all: &[Rewritten], went: &dyn Fn(&str) -> bool) -> Vec<Done> {
+    let told = |did, one: &Rewritten| Done::new(did, &docs::titled(&one.whole));
+    let changed = all.iter().filter(|one| one.changed());
+    let moved = all.iter().filter(|one| went(&one.file));
+    let changed = changed.map(|one| told(Did::DocChanged, one));
+    changed
+        .chain(moved.map(|one| told(Did::DocMoved, one)))
+        .collect()
 }
 
 /// What the person would be asked, told to the plugin: the documents, and of the files only those in places it sees.
@@ -156,7 +175,7 @@ fn fielded(
     items: &[FieldsOf],
     only_try: bool,
     stopped: &dyn Fn() -> bool,
-) -> Result<Vec<Rewritten>, Fault> {
+) -> Result<(Vec<Rewritten>, Moved), Fault> {
     if items.is_empty() {
         return Err(Fault::invalid("items"));
     }
@@ -165,6 +184,7 @@ fn fielded(
         .map(|one| Wanted {
             id: one.id.as_str(),
             print: one.print.0.as_deref(),
+            into: folder_told(one.folder),
             make: Box::new(move |was| changed_in(was, one)),
         })
         .collect();
