@@ -1153,7 +1153,7 @@ fn a_hook_proposal_read_against_the_registered_script_or_the_approved_text_has_n
         assert_eq!(said["against"], against, "{said}");
         assert!(said.get("lines").is_none(), "{said}");
         assert!(said.get("signals").is_none(), "{said}");
-        assert_eq!(said["print"], native["print"]);
+        assert_eq!(said["print"], change_told(&lent, &resolving(), &file));
         assert_eq!(said["stale"], native["stale"]);
     }
 }
@@ -1207,10 +1207,10 @@ fn the_proposal_of_a_rule_comes_without_its_lines_and_keeps_the_rest() {
     let said = card_of_file(&lent, &file)["proposal"].clone();
     assert!(said.get("lines").is_none(), "{said}");
     assert!(said.get("signals").is_none(), "{said}");
-    for kept in ["print", "via", "at", "stale", "unfit", "against", "retimed"] {
+    for kept in ["via", "at", "stale", "unfit", "against", "retimed"] {
         assert_eq!(said[kept], native[kept], "{kept}");
     }
-    assert!(said["print"].is_string());
+    assert_eq!(said["print"], change_told(&lent, &resolving(), &file));
 }
 
 #[test]
@@ -1370,7 +1370,7 @@ fn drafts_are_told_without_their_words_and_only_those_of_this_computer() {
     let drafts = said["items"].as_array().unwrap();
     assert_eq!(drafts.len(), 1);
     assert_eq!(drafts[0]["id"], id);
-    assert_eq!(drafts[0]["print"], print);
+    assert_eq!(drafts[0]["print"], draft_named(&lent, &id, &print));
     assert_eq!(drafts[0]["kind"], "rule");
     assert_eq!(drafts[0]["name"], "style");
     let mut told: Vec<&str> = drafts[0]
@@ -1429,20 +1429,72 @@ fn a_draft_is_opened_only_as_it_was_told_and_settles_nothing_by_itself() {
         lent.ask(&in_agents(), Method::AgentsResolveDraft, args)
     };
 
-    let said = open(&id, &print).unwrap();
+    let told = draft_told(&lent);
 
+    let said = open(&id, &told).unwrap();
+
+    assert_eq!(said["print"], print);
     assert!(
         said["whoms"][0]["files"][0]["text"]
             .as_str()
             .unwrap()
             .contains("Spanish.")
     );
-    assert_eq!(open(&id, "another"), Err(Refused::Changed));
+    for other in ["another", &print] {
+        assert_eq!(open(&id, other), Err(Refused::Changed), "{other}");
+    }
     assert_eq!(
-        open("01KDDV4Q8ZC7R2M5T9XBWN3HFA", &print),
+        open("01KDDV4Q8ZC7R2M5T9XBWN3HFA", &told),
         Err(Refused::Missing)
     );
     assert_eq!(held(&lent.session).state.drafts.len(), 1);
+}
+
+fn draft_told(lent: &Lent) -> String {
+    let said = lent.said(Method::AgentsListDrafts, json!({}));
+    said["items"][0]["print"].as_str().unwrap().to_owned()
+}
+
+fn draft_named(lent: &Lent, id: &str, print: &str) -> String {
+    let name = Name::AgentDraft(id.parse().unwrap());
+    told::print_with_key(&held(&lent.session).paths, &name, print).unwrap()
+}
+
+fn change_told(lent: &Lent, record: &Installed, file: &str) -> String {
+    let said = lent.ask(record, Method::AgentsGetChanges, json!({ "id": file }));
+    let print = said.unwrap()["proposal"]["print"].clone();
+    print.as_str().unwrap().to_owned()
+}
+
+fn with_no_key(lent: &Lent) {
+    let key = held(&lent.session).paths.private().join("veil-key");
+    let _ = std::fs::remove_file(&key);
+    std::fs::create_dir_all(&key).unwrap();
+}
+
+#[test]
+fn with_no_key_what_waits_is_told_with_no_print_and_opens_by_none() {
+    let (lent, file, plain) = with_a_proposal();
+    with_no_key(&lent);
+    assert_eq!(change_told(&lent, &resolving(), &file), "");
+    assert_eq!(card_of_file(&lent, &file)["proposal"]["print"], "");
+    for (print, why) in [("", Refused::Invalid), (&*plain, Refused::Failed)] {
+        let args = json!({ "id": file, "kind": "proposal", "print": print });
+        let said = lent.ask(&resolving(), Method::AgentsResolveChange, args);
+        assert_eq!(said, Err(why), "{print}");
+    }
+
+    let mut room = opened();
+    let made = rule(&room, "claude", "Spanish.\n");
+    let (id, plain) = drafted(&mut room, &made);
+    let lent = lend(room);
+    with_no_key(&lent);
+    assert_eq!(draft_told(&lent), "");
+    for (print, why) in [("", Refused::Invalid), (&*plain, Refused::Failed)] {
+        let args = json!({ "id": id, "print": print });
+        let said = lent.ask(&in_agents(), Method::AgentsResolveDraft, args);
+        assert_eq!(said, Err(why), "{print}");
+    }
 }
 
 #[test]
@@ -1501,7 +1553,13 @@ fn what_waits_is_told_with_its_lines_and_only_to_who_reads_the_document() {
     let said = ask(&resolving()).unwrap();
     assert_eq!(said["unagreed"], Value::Null);
     let proposal = &said["proposal"];
-    assert_eq!(proposal["print"], print.as_str());
+    let named = {
+        let now = held(&lent.session);
+        let mut docs = now.state.docs.values();
+        let id = docs.find(|one| one.file == file).unwrap().id;
+        told::print_with_key(&now.paths, &Name::AgentChange(id), &print).unwrap()
+    };
+    assert_eq!(proposal["print"], named);
     let lines = proposal["lines"].as_array().unwrap();
     assert!(lines.contains(&json!({ "side": "file", "text": "Tests always." })));
     assert_eq!(proposal["signals"], json!([]));
@@ -1517,18 +1575,21 @@ fn a_change_is_opened_only_as_it_was_told_and_the_button_pressed_answers_nothing
         let args = json!({ "id": file, "kind": kind, "print": print, "leaning": leaning });
         lent.ask(&resolving(), Method::AgentsResolveChange, args)
     };
-    let approve = ask("proposal", &print, "approve").unwrap();
+    let told = change_told(&lent, &resolving(), &file);
+    let approve = ask("proposal", &told, "approve").unwrap();
     assert_eq!(approve["print"], print.as_str());
-    assert_eq!(ask("proposal", &print, "discard").unwrap(), approve);
-    assert_eq!(ask("proposal", "other", "approve"), Err(Refused::Changed));
-    assert_eq!(ask("unagreed", &print, "approve"), Err(Refused::Missing));
-    assert_eq!(ask("proposal", &print, "yes"), Err(Refused::Invalid));
+    assert_eq!(ask("proposal", &told, "discard").unwrap(), approve);
+    for other in ["other", &print] {
+        assert_eq!(ask("proposal", other, "approve"), Err(Refused::Changed));
+    }
+    assert_eq!(ask("unagreed", &told, "approve"), Err(Refused::Missing));
+    assert_eq!(ask("proposal", &told, "yes"), Err(Refused::Invalid));
     assert_eq!(held(&lent.session).state.proposals.len(), 1);
 }
 
 #[test]
 fn a_locked_document_opens_its_proposal_to_discard_it_and_nothing_else() {
-    let (lent, file, print) = with_a_proposal();
+    let (lent, file, _) = with_a_proposal();
     {
         let mut session = held(&lent.session);
         let id = session
@@ -1542,6 +1603,7 @@ fn a_locked_document_opens_its_proposal_to_discard_it_and_nothing_else() {
     }
     let mut record = resolving();
     record.granted.push(grant("docs.locked", Reach::Everything));
+    let print = change_told(&lent, &record, &file);
     let args = json!({ "id": file, "kind": "proposal", "print": print });
     let said = lent
         .ask(&record, Method::AgentsResolveChange, args)

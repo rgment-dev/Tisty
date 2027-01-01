@@ -3,6 +3,7 @@ use std::sync::Mutex;
 
 use serde::Serialize;
 use serde_json::Value;
+use tisty_core::api::documents::awaiting::Name;
 use tisty_core::api::syncing::agents::{self, Ledger};
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::agents::cards::{AgentChanges, AgentDoc};
@@ -229,7 +230,10 @@ pub(super) fn answered(
         Method::AgentsListDrafts => {
             let AgentsListDrafts {} = read(args)?;
             let seen = caught_up_for(session, pass)?;
-            json(&Listed::whole(told::drafts(&agent_drafts::told(&seen))?))?
+            let drafts = told::drafts(&agent_drafts::told(&seen), |id, print| {
+                draft_print(&seen, id, print).unwrap_or_default()
+            });
+            json(&Listed::whole(drafts?))?
         }
         Method::AgentsResolveDraft => {
             let AgentsResolveDraft {
@@ -240,7 +244,7 @@ pub(super) fn answered(
             let seen = caught_up_for(session, pass)?;
             let draft =
                 agent_drafts::draft_of(&seen, Some(homes), id.as_str()).ok_or(Refused::Missing)?;
-            if draft.print != print.as_str() {
+            if draft_print(&seen, id.as_str(), &draft.print)? != print.as_str() {
                 return Err(Refused::Changed.into());
             }
             json(&draft)?
@@ -248,8 +252,13 @@ pub(super) fn answered(
         Method::AgentsGetChanges => {
             let AgentsGetChanges { id } = read(args)?;
             waiting(session, pass, homes, here, id.as_str(), |waits| {
+                let mut proposal = told::words(waits.in_it(Waits::Proposal)?)?;
+                if let Some(one) = &mut proposal {
+                    one.print =
+                        change_print(waits.session, waits.file, &one.print).unwrap_or_default();
+                }
                 json(&AgentChanges {
-                    proposal: told::words(waits.in_it(Waits::Proposal)?)?,
+                    proposal,
                     unagreed: told::words(waits.in_it(Waits::Unagreed)?)?,
                 })
             })?
@@ -268,7 +277,12 @@ pub(super) fn answered(
             };
             waiting(session, pass, homes, here, id.as_str(), |waits| {
                 let change = waits.in_it(kind)?.ok_or(Refused::Missing)?;
-                if change.print != print.as_str() {
+                let now = match kind {
+                    Waits::Proposal => change_print(waits.session, waits.file, &change.print)?,
+                    // These two are the words of the document itself, by the print agents.get gives them.
+                    Waits::Unagreed | Waits::Apart => change.print.clone(),
+                };
+                if now != print.as_str() {
                     return Err(Refused::Changed);
                 }
                 // A proposal on a locked document can still be discarded, and the window offers no more.
@@ -375,7 +389,23 @@ fn card(
     let Some(card) = card.map_err(|_| Refused::Failed)? else {
         return Ok(None);
     };
-    told::card(&card, |at| place_named(homes, at)).map(Some)
+    let mut card = told::card(&card, |at| place_named(homes, at))?;
+    if let Some(one) = &mut card.proposal {
+        one.print = change_print(&seen, file, &one.print).unwrap_or_default();
+    }
+    Ok(Some(card))
+}
+
+// With no key that can be read, each is told with no print, and none opens by one.
+fn change_print(session: &impl Reads, file: &str, print: &str) -> Result<String, Refused> {
+    let mut docs = session.state().docs.values();
+    let doc = docs.find(|one| one.file == file).ok_or(Refused::Missing)?;
+    told::print_with_key(session.paths(), &Name::AgentChange(doc.id), print)
+}
+
+fn draft_print(session: &impl Reads, id: &str, print: &str) -> Result<String, Refused> {
+    let id = id.parse().map_err(|_| Refused::Missing)?;
+    told::print_with_key(session.paths(), &Name::AgentDraft(id), print)
 }
 
 #[derive(Debug, Default)]

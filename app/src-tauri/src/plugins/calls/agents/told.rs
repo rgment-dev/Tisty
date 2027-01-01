@@ -1,6 +1,9 @@
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
+use tisty_core::Paths;
+use tisty_core::api::documents::awaiting::Name;
+use tisty_core::api::sharing::veiled::VeilKey;
 use tisty_plugin::calls::agents::cards::{AgentDoc, AgentWords};
 use tisty_plugin::calls::agents::meters::{HookMeter, SkillMeter};
 use tisty_plugin::calls::agents::rows::{
@@ -55,8 +58,21 @@ pub fn rows(all: &[agent_rows::Row]) -> Result<Vec<AgentRow>, Refused> {
     })
 }
 
-pub fn drafts(all: &[agent_drafts::Told]) -> Result<Vec<AgentDraft>, Refused> {
-    each(all, |_| ())
+/// The print of the words that wait, made with the key of this computer. One that waits has the same in every call.
+pub(crate) fn print_with_key(paths: &Paths, name: &Name, print: &str) -> Result<String, Refused> {
+    let key = VeilKey::here(&paths.private()).map_err(|_| Refused::Failed)?;
+    Ok(key.print(&format!("{name}\0review"), print.as_bytes()))
+}
+
+pub fn drafts(
+    all: &[agent_drafts::Told],
+    print: impl Fn(&str, &str) -> String,
+) -> Result<Vec<AgentDraft>, Refused> {
+    let mut all: Vec<AgentDraft> = each(all, |_| ())?;
+    for one in &mut all {
+        one.print = print(&one.id, &one.print);
+    }
+    Ok(all)
 }
 
 // Every level kept in the folder several assistants read is one to a plugin, whichever the document names.

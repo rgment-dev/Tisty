@@ -10,7 +10,6 @@ use tisty_core::api::documents::docs::{self, print_of_text};
 use tisty_core::api::documents::places::Making;
 use tisty_core::api::documents::policy;
 use tisty_core::api::mcp::agent::through_plugin;
-use tisty_core::api::sharing::veiled::VeilKey;
 use tisty_core::api::syncing::agents::{self, Card, Kind as Written};
 use tisty_core::event::{DocAdd, Event, Said as Told, Thing as Kept};
 use tisty_core::model::{FolderId, Kept as Paper};
@@ -38,6 +37,7 @@ use crate::plugin_bridge::words::kinds as kinds_in;
 use crate::plugin_bridge::{cards, fields, own_kinds};
 use crate::plugin_docs::{Ideas, body, open_to_change, refused, stays_as_it_is};
 use crate::plugin_journal::hand_named;
+use crate::plugins::calls::agents::print_with_key;
 use crate::plugins::door::reach::{doc_reached, doc_within};
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::{doc_named, folders_up};
@@ -232,14 +232,12 @@ fn torn_waits(one: &Torn) -> Option<Waits> {
     })
 }
 
-/// What a plugin is told its words by, made with the key of this computer. That of a clash comes made, and those of an
-/// assistant go by the one `agents.*` tells.
-fn told_print(now: &Session, one: &Waits) -> Result<String, Fault> {
-    if !matches!(one.name, Name::Proposed(_) | Name::Called(_)) {
-        return Ok(one.print.clone());
+/// What a plugin is told its words by. That of a clash comes made.
+fn told_print(now: &Session, one: &Waits) -> Result<String, Refused> {
+    match one.name {
+        Name::Other(_) => Ok(one.print.clone()),
+        _ => print_with_key(&now.paths, &one.name, &one.print),
     }
-    let key = VeilKey::here(&now.paths.private()).map_err(|_| Refused::Failed)?;
-    Ok(key.print(&format!("{}\0review", one.name), one.print.as_bytes()))
 }
 
 /// What a plugin is shown of what waits. What it proposed itself says only its own words to who may not read the rest.
