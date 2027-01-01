@@ -3,11 +3,12 @@ use tisty_core::Op;
 use tisty_core::api::documents::attach::HELD_UP_TO;
 use tisty_core::event::{DocAdd, FolderAdd, Refer, Said, TaskAdd};
 use tisty_plugin::manifest::Reach;
-use tisty_plugin::record::Grant;
+use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::*;
+use crate::plugins::door::pass::testing::passing;
 
 const ALL: &[&str] = &[ATTACHED, CONTENT, "docs.read", "tasks.read"];
 
@@ -180,7 +181,7 @@ impl Room {
         ask(&Kept {
             within,
             session: &self.session,
-            record,
+            pass: &passing(record),
             stopped: &|| false,
         })
     }

@@ -9,7 +9,7 @@ use tisty_plugin::calls::{Fault, Listed, Refused, json as said};
 use tisty_plugin::media;
 use tisty_plugin::placed::Placed;
 
-use crate::plugin_next::Asked;
+use crate::plugin_next::Called;
 use crate::plugins::asking::files::{
     Card, LISTS_WITHIN, Wanted, in_a_place, kept_in, place_of, wants,
 };
@@ -189,7 +189,7 @@ fn way_of(said: &str) -> Vec<String> {
     said.split('/').map(str::to_owned).collect()
 }
 
-pub fn list(asked: &Asked<'_>) -> Result<Value, Fault> {
+pub fn list(asked: &Called<'_>) -> Result<Value, Fault> {
     let args = tisty_plugin::calls::read::<FilesList>(asked.args)?;
     let endings = args.endings.0.map(|all| {
         let bare = |one: &str| one.trim_start_matches('.').to_owned();

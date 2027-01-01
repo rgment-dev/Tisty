@@ -6,14 +6,16 @@ use tisty_plugin::trust::Provenance;
 use super::*;
 use crate::plugins::asking::files::LISTS_WITHIN;
 use crate::plugins::asking::files::attached_testing::{Room, plugin};
+use crate::plugins::door::pass::testing::passing;
 use crate::plugins::kept::synced::whose;
 
 const SEES: &[&str] = &["files.add", "files.attached", "files.attached-content"];
 
 fn brings(room: &Room, record: &Installed, name: &str, words: &str) -> Brought {
+    let pass = passing(record);
     let seen = Kept {
         session: &room.session,
-        record,
+        pass: &pass,
         stopped: &|| false,
         within: LISTS_WITHIN,
     };

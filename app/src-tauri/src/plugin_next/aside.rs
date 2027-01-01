@@ -134,8 +134,11 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         "files.listAside" => {
             let args = read::<FilesListAside>(asked.args)?;
             let after = args.after.0.as_ref().map(|one| one.as_str());
-            let reads =
-                |place: &str| placed::to_read(asked.app, asked.label, asked.record, place).is_ok();
+            let reads = |place: &str| {
+                let needs = |id| placed::granted(asked.record, id);
+                let whose = (asked.record.id.as_str(), &needs as placed::Needs<'_>);
+                placed::to_read(asked.app, asked.label, whose, place).is_ok()
+            };
             Ok(said(&list(&now.paths, asked.record, after, &reads)?)?)
         }
         _ => Err(Refused::Unknown.into()),

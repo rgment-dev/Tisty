@@ -5,7 +5,8 @@ use std::sync::Mutex;
 
 use serde_json::json;
 use tisty_core::api::syncing::mirror::Book;
-use tisty_plugin::bridge::holds;
+use tisty_plugin::bridge::{Method, holds};
+use tisty_plugin::calls::Call;
 use tisty_plugin::calls::files::PlacesAsk;
 use tisty_plugin::closed::{Shut, written};
 use tisty_plugin::record::Installed;
@@ -15,6 +16,7 @@ use super::in_settings::record_of;
 use super::list::Looked;
 use crate::plugin_next::live::moved;
 use crate::plugins::asking::placed::{self, Shown};
+use crate::plugins::door::pass::let_in;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::placed::read;
 use crate::plugins::kept::synced::whose;
@@ -100,8 +102,10 @@ pub fn plugin_mirror_place(
     crate::session::caught_up(&session).map_err(|_| Refusal::of("unwritable"))?;
     let record = record_of(&session, &id)?;
     let asked = sheet(&Looked::of(&session), &record, &mirror, &place)?;
-    placed::ask(&app, window.label(), &record, asked, &|one| one == place)
-        .map_err(|_| Refusal::of("failed"))
+    let failed = || Refusal::of("failed");
+    let method = Method::named(PlacesAsk::NAME).ok_or_else(failed)?;
+    let pass = let_in(record, method).map_err(|_| failed())?;
+    placed::ask(&app, window.label(), &pass, asked, &|one| one == place).map_err(|_| failed())
 }
 
 #[tauri::command(async)]

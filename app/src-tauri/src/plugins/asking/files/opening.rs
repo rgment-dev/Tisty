@@ -9,16 +9,17 @@ use base64::engine::general_purpose::STANDARD;
 use tisty_core::api::sharing::veiled::{Seal, Stopped, VeilKey};
 use tisty_plugin::calls::files::{FileContent, FileForm, FilesRead};
 use tisty_plugin::calls::scripts::SCRIPTS_AT_MOST;
+use tisty_plugin::calls::secrets::PASS;
 use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Fault, Maybe, Refused};
 use tisty_plugin::placed::Placed;
 
 use super::attached::kept_in;
 use super::picture;
-use super::places::{in_a_place, place_of, private_of};
+use super::places::{in_a_place, place_of, private_of, to_read};
 use super::shaping::{BYTES_AT_MOST, Given, given};
-use crate::plugin_next::Asked;
-use crate::plugin_passing::{self, Holding, Source, SourceKind, Toward, Word};
+use crate::plugin_next::Called;
+use crate::plugin_passing::{self, Holding, Reading, Source, SourceKind, Toward, Word};
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::reading::{Unasked, about, taken};
 use crate::plugins::kept::placed::standing::Here;
@@ -37,7 +38,7 @@ pub struct Leaving {
     pub veiled: u32,
 }
 
-pub fn to_send(asked: &Asked<'_>, of: &Thing) -> Result<Leaving, Fault> {
+pub fn to_send(asked: &Called<'_>, of: &Thing) -> Result<Leaving, Fault> {
     let args = FilesRead {
         of: of.clone(),
         form: FileForm::Bytes,
@@ -55,14 +56,14 @@ pub fn to_send(asked: &Asked<'_>, of: &Thing) -> Result<Leaving, Fault> {
 }
 
 /// Whether the plugin would be given that file now. Nothing of it is read.
-pub fn still_given(asked: &Asked<'_>, of: &Thing) -> Result<(), Fault> {
+pub fn still_given(asked: &Called<'_>, of: &Thing) -> Result<(), Fault> {
     let Thing::Attached {
         attached,
         version: None,
     } = of
     else {
         let (named, _) = place_of(of)?;
-        placed::to_read(asked.app, asked.label, asked.record, named)?;
+        to_read(asked, named)?;
         return Ok(());
     };
     let session = tauri::Manager::state::<Mutex<crate::Session>>(asked.app);
@@ -87,7 +88,7 @@ pub enum Goes {
     Away,
 }
 
-pub fn opened(asked: &Asked<'_>, args: &FilesRead, goes: Goes) -> Result<Opened, Fault> {
+pub fn opened(asked: &Called<'_>, args: &FilesRead, goes: Goes) -> Result<Opened, Fault> {
     let most = match args.form {
         FileForm::Bytes => BYTES_AT_MOST,
         FileForm::Preview => picture::AT_MOST,
@@ -101,7 +102,7 @@ pub fn opened(asked: &Asked<'_>, args: &FilesRead, goes: Goes) -> Result<Opened,
             version: None,
         } => {
             let session = tauri::Manager::state::<Mutex<crate::Session>>(asked.app);
-            let about = format!("{}\0\0{}", asked.record.id, attached.as_str());
+            let about = format!("{}\0\0{}", asked.pass.id(), attached.as_str());
             kept_in(asked, &session).read(attached, args.form, most, |name, bytes| {
                 let from = Source {
                     toward: Toward::Read,
@@ -122,7 +123,7 @@ pub fn opened(asked: &Asked<'_>, args: &FilesRead, goes: Goes) -> Result<Opened,
         }
         _ => {
             let (named, inside) = place_of(&args.of)?;
-            let about = about(&asked.record.id, named, inside.unwrap_or(""));
+            let about = about(asked.pass.id(), named, inside.unwrap_or(""));
             Ok(in_a_place(asked, named, |here, place, unasked| {
                 let (at, bytes) = taken(here, place, inside, most, unasked)?;
                 let name = at.file_name().unwrap_or_default().to_string_lossy();
@@ -132,7 +133,7 @@ pub fn opened(asked: &Asked<'_>, args: &FilesRead, goes: Goes) -> Result<Opened,
                     title: place.title.clone(),
                     mark: place.real.to_string_lossy().into_owned(),
                     kind: SourceKind::Folder,
-                    stays: placed::stays(asked.app, &asked.record.id, named),
+                    stays: placed::stays(asked.app, asked.pass.id(), named),
                 };
                 let title = inside.unwrap_or(&name);
                 shown(
@@ -148,7 +149,7 @@ pub fn opened(asked: &Asked<'_>, args: &FilesRead, goes: Goes) -> Result<Opened,
 }
 
 /// A script the plugin names by its file, for the person to read, and where it is. The plugin is told nothing of it.
-pub fn script(asked: &Asked<'_>, of: &Thing) -> Result<(String, PathBuf), Refused> {
+pub fn script(asked: &Called<'_>, of: &Thing) -> Result<(String, PathBuf), Refused> {
     let (named, inside) = place_of(of)?;
     in_a_place(asked, named, |here, place, unasked| {
         script_in(here, place, inside, unasked)
@@ -170,7 +171,7 @@ fn script_in(
 
 /// Each plugin and each file, by `about`, have marks and prints of their own, so neither says what two of them share.
 fn shown(
-    asked: &Asked<'_>,
+    asked: &Called<'_>,
     args: &FilesRead,
     (name, bytes, title): (&str, &[u8], &str),
     (key, about): (&VeilKey, &str),
@@ -202,10 +203,12 @@ fn shown(
             };
             match goes {
                 Goes::ToThePlugin => {
-                    let said = plugin_passing::said_of(asked, &[holding], from)?;
+                    let said = plugin_passing::said_of(reading(asked), &[holding], from)?;
                     said.first().copied().unwrap_or(Word::Covered)
                 }
-                Goes::Away if plugin_passing::left_out(asked, &holding, from) => Word::LeftOut,
+                Goes::Away if plugin_passing::left_out(&reading(asked), &holding, from) => {
+                    Word::LeftOut
+                }
                 Goes::Away => Word::Covered,
             }
         }
@@ -236,13 +239,25 @@ fn shown(
     }
 }
 
+fn reading<'a>(asked: &Called<'a>) -> Reading<'a> {
+    Reading {
+        app: asked.app,
+        who: asked.pass.who(),
+        print: asked.pass.print(),
+        passes: asked.pass.holds(PASS),
+        page: asked.page,
+        stopped: asked.stopped,
+        asking: asked.asking,
+    }
+}
+
 /// At the end of what says where to go on, in one given as it is.
 pub(super) const OPEN: char = '*';
 
 const ATTACHED: &str = "attached";
 
 fn one<T>(
-    asked: &Asked<'_>,
+    asked: &Called<'_>,
     form: FileForm,
     bytes: &[u8],
     make: impl FnOnce() -> Result<T, Refused>,

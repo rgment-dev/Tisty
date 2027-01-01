@@ -89,7 +89,7 @@ fn fields(asked: &Asked<'_>) -> Result<Value, Fault> {
     let done = changed.iter();
     let done = done.map(|one| Done::new(Did::DocChanged, &docs::titled(&one.whole)));
     let done = done.collect();
-    offer(asked.app, asked.record, done, move |app| {
+    offer(asked.app, &asked.record.id, done, move |app| {
         let session = app.state::<std::sync::Mutex<crate::Session>>();
         for stirred in many::undone(&session, &changed)? {
             wrote_in(app, stirred);

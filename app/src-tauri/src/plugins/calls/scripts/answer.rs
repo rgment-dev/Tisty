@@ -41,7 +41,7 @@ pub fn answer(called: &Called<'_>) -> Result<Value, Fault> {
                     Ok(hanging(state, store::hung(state, pass.whole(), of)?))
                 },
                 filed: &|of| {
-                    let (said, at) = files::script(&called.into(), of)?;
+                    let (said, at) = files::script(called, of)?;
                     Ok((said, standing::shown(&at)))
                 },
             };

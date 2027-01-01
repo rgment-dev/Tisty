@@ -2,10 +2,9 @@ use std::sync::Mutex;
 
 use tisty_core::Error;
 use tisty_core::api::documents::attach::{self, Brought, Via};
-use tisty_plugin::record::Installed;
 
 use super::attached::{Kept, LISTS_WITHIN};
-use crate::plugins::kept::synced::whose;
+use crate::plugins::Pass;
 use crate::{Session, held};
 
 /// Keeps what a plugin brings and writes down whose it is. One not written down is set aside, so trying again
@@ -17,11 +16,11 @@ pub fn bring_in(seen: &Kept<'_>, name: &str, bytes: &[u8]) -> tisty_core::Result
     };
     let lent = seen.lent();
     let brought = attach::bring(bytes, name, &root, &state, &lent)?;
-    let told = brought.kept.told(match whose(seen.record).loose {
+    let told = brought.kept.told(match seen.pass.whose().loose {
         true => Via::LoosePlugin,
         false => Via::Plugin,
     });
-    let plugin = seen.record.id.as_str();
+    let plugin = seen.pass.id();
     let wrote = match brought.new {
         true => held(seen.session).as_plugin(plugin, |now| now.commit(told)),
         false => Ok(()),
@@ -40,13 +39,13 @@ pub fn bring_in(seen: &Kept<'_>, name: &str, bytes: &[u8]) -> tisty_core::Result
 /// What a window of Tisty's made for a plugin, kept as what the plugin brings itself.
 pub fn kept_from_window(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     name: &str,
     bytes: &[u8],
 ) -> tisty_core::Result<Brought> {
     let seen = Kept {
         session,
-        record,
+        pass,
         stopped: &|| false,
         within: LISTS_WITHIN,
     };

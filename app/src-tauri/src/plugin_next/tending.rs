@@ -65,7 +65,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     }?;
     if let Some((did, back)) = tended.news(asked.pressed) {
         let done = vec![Done::new(did, back.title())];
-        offer(asked.app, asked.record, done, move |app| {
+        offer(asked.app, &asked.record.id, done, move |app| {
             back.taken(&app.state::<Mutex<Session>>())
         });
     }

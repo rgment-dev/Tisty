@@ -20,7 +20,7 @@ use tisty_plugin::calls::things::{Outcome, Thing};
 use tisty_plugin::calls::{Fault, Refused, json as said};
 
 use crate::answers::attaching::Keeping;
-use crate::plugin_next::Asked;
+use crate::plugin_next::Called;
 use crate::plugin_undo::{Did, Done, offer};
 use crate::plugins::asking::files::{Kept, bring_in, in_a_place, kept_in, place_of};
 use crate::plugins::kept::found::caught_up;
@@ -58,7 +58,7 @@ impl Added {
     }
 }
 
-pub fn add(asked: &Asked<'_>) -> Result<Value, Fault> {
+pub fn add(asked: &Called<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
     let FilesAdd { name, from, bytes } = tisty_plugin::calls::read(asked.args)?;
     let name = name.as_str();
@@ -76,7 +76,7 @@ pub fn add(asked: &Asked<'_>) -> Result<Value, Fault> {
     let bytes_long = bytes.len() as u64;
     let day = asked.app.state::<Added>();
     let began = Instant::now();
-    day.fits(&asked.record.id, bytes_long, began)?;
+    day.fits(asked.pass.id(), bytes_long, began)?;
 
     let brought = {
         let turn = asked.app.state::<Keeping>().turn();
@@ -87,13 +87,13 @@ pub fn add(asked: &Asked<'_>) -> Result<Value, Fault> {
         }
     };
     if !brought.as_ref().is_ok_and(|one| one.new) {
-        day.give_back(&asked.record.id, bytes_long, began);
+        day.give_back(asked.pass.id(), bytes_long, began);
     }
     let brought = brought?;
     if brought.new {
         let done = vec![Done::new(Did::FileKept, name)];
         let at = brought.kept.at.clone();
-        offer(asked.app, asked.record, done, move |app| {
+        offer(asked.app, asked.pass.id(), done, move |app| {
             undone(&app.state::<Mutex<Session>>(), &at)
         });
     }
@@ -106,7 +106,7 @@ pub fn add(asked: &Asked<'_>) -> Result<Value, Fault> {
 }
 
 /// Under the ending it has there: named as another thing, less of what it says would be covered when it is read here.
-fn of_a_place(asked: &Asked<'_>, of: &Thing, name: &str) -> Result<Vec<u8>, Fault> {
+fn of_a_place(asked: &Called<'_>, of: &Thing, name: &str) -> Result<Vec<u8>, Fault> {
     let (named, inside) = place_of(of)?;
     let (at, bytes) = in_a_place(asked, named, |here, place, unasked| {
         taken(here, place, inside, LARGEST_ADDED, unasked)

@@ -9,7 +9,7 @@ use tisty_plugin::record::Installed;
 
 use super::led::{Called, Look};
 use super::standing::{self, Here, on_this_computer};
-use super::{changed, kept, may, private_of, read};
+use super::{changed, granted, kept, may, private_of, read};
 
 /// A folder the person already let a plugin work in, before places had names.
 pub struct Used<'a> {
@@ -42,7 +42,12 @@ fn used_here(
 ) -> Result<Vec<String>, Refused> {
     let mut new = Vec::new();
     for one in used {
-        may(record, one.uses, PlaceKind::Folder, false)?;
+        may(
+            &|id| granted(record, id),
+            one.uses,
+            PlaceKind::Folder,
+            false,
+        )?;
         let look = Look {
             here,
             called,

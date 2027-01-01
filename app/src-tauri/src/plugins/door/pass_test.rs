@@ -97,6 +97,36 @@ fn a_call_that_never_looked_whether_a_document_is_put_away_ends_with_what_spared
 }
 
 #[test]
+fn who_looks_at_everything_in_sight_ends_with_any_of_what_it_saw_by_and_with_nothing_else() {
+    let (read, other) = (ulid::Ulid::generate(), ulid::Ulid::generate());
+    let record = opened(&[
+        within(DOCS, read),
+        within(DOCS, other),
+        all(TASKS),
+        all(NETWORK),
+    ]);
+    let looked = pass(&record, CALL);
+    assert!(!looked.sees(&State::default(), Path::new("docs"))(
+        "dev_a-1"
+    ));
+    assert!(stands_with(
+        &looked,
+        &[within(DOCS, read), within(DOCS, other), all(TASKS)]
+    ));
+    assert!(!stands_with(
+        &looked,
+        &[within(DOCS, read), all(TASKS), all(NETWORK)]
+    ));
+    assert!(!stands_with(
+        &looked,
+        &[within(DOCS, read), within(DOCS, other), all(NETWORK)]
+    ));
+
+    let never_looked = pass(&record, CALL);
+    assert!(stands_with(&never_looked, &[all(NETWORK)]));
+}
+
+#[test]
 fn a_site_taken_back_ends_the_call_told_of_it_though_the_permission_stays() {
     let both = hosts(&["a.example.com", "b.example.com"]);
     let record = opened(&[all(DOCS), both.clone()]);

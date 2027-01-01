@@ -7,7 +7,8 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use tauri::Manager;
-use tisty_plugin::bridge::Method;
+use tisty_plugin::bridge::{Method, holds};
+use tisty_plugin::calls::secrets::PASS;
 use tisty_plugin::calls::talks::{
     AgentReady, AgentTakes, TalkAgent, TalkCard, TalkRead, TalkState, TalksCheck, TalksClose,
     TalksFill, TalksGet, TalksList, TalksSend, TalksStop,
@@ -23,8 +24,9 @@ use tisty_talks::talk::{self, Beside, Errand, State, Why};
 use super::Asked;
 use crate::Session;
 use crate::platform::{Current, Lead};
-use crate::plugin_passing::{self, Holding, Source, SourceKind, Toward, Word};
+use crate::plugin_passing::{self, Holding, Reading, Source, SourceKind, Toward, Word};
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::who::who;
 use crate::wiring::talkers::found;
 
 pub mod added;
@@ -148,7 +150,16 @@ fn passing(asked: &Asked<'_>, one: &Talking, all: &[told::Held]) -> Result<Vec<W
         kind: SourceKind::Talk,
         stays: false,
     };
-    plugin_passing::said_of(asked, &holding, &from)
+    let reading = Reading {
+        app: asked.app,
+        who: who(asked.record),
+        print: &asked.record.print,
+        passes: holds(asked.record, PASS),
+        page: asked.page,
+        stopped: asked.stopped,
+        asking: asked.asking,
+    };
+    plugin_passing::said_of(reading, &holding, &from)
 }
 
 type Says<'a> = &'a dyn Fn(&Talking, &[told::Held]) -> Result<Vec<Word>, Refused>;

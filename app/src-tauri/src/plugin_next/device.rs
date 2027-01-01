@@ -4,15 +4,17 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::{Value, json};
 use tauri::Manager;
+use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::device::{DeviceRecord, LONGEST_SECONDS, Recorded};
 use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::calls::{Fault, Refused, json as said, read};
-use tisty_plugin::record::Installed;
 
 use super::Asked;
 use crate::answers::attaching::Keeping;
+use crate::plugins::Pass;
 use crate::plugins::asking::files::kept_from_window;
 use crate::plugins::calls::device::programs;
+use crate::plugins::door::pass::let_in;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::running::listing::name_of;
 use crate::recording::{self, Ended, Keeps, Kind, Taken};
@@ -39,6 +41,7 @@ fn record(asked: &Asked<'_>) -> Result<Value, Fault> {
     let session = asked.app.state::<Mutex<Session>>();
     // Before the person records anything, or what they accept may have nowhere to go.
     caught_up(&session)?;
+    let pass = let_in(asked.record.clone(), Method::Next(asked.door))?;
     let window = recording::begin(
         asked.app,
         recording::Asked {
@@ -46,7 +49,7 @@ fn record(asked: &Asked<'_>) -> Result<Value, Fault> {
             kind,
             seconds: seconds.0.map_or(LONGEST_SECONDS, |most| most.0) as u32,
         },
-        keeps(asked.app.clone(), asked.record.clone(), kind),
+        keeps(asked.app.clone(), pass, kind),
     )
     .ok_or(Refused::Busy)?;
     let ended = window.ended(asked.stopped);
@@ -57,17 +60,12 @@ fn record(asked: &Asked<'_>) -> Result<Value, Fault> {
 }
 
 /// In the window's own thread, which the person still has in front if it cannot be.
-fn keeps(app: tauri::AppHandle, record: Installed, kind: Kind) -> Keeps {
+fn keeps(app: tauri::AppHandle, pass: Pass, kind: Kind) -> Keeps {
     Arc::new(move |taken| {
         let _asked = crate::UNFINISHED.after();
         let name = crate::native::text(crate::viewing::lang_of(&app), called(kind));
         let turn = app.state::<Keeping>().turn();
-        kept(
-            &app.state::<Mutex<Session>>(),
-            &turn,
-            &record,
-            (name, taken),
-        )
+        kept(&app.state::<Mutex<Session>>(), &turn, &pass, (name, taken))
     })
 }
 
@@ -102,14 +100,14 @@ fn settled(ended: Ended) -> Result<Settled, Refused> {
 fn kept(
     session: &Mutex<Session>,
     turn: &Mutex<()>,
-    record: &Installed,
+    pass: &Pass,
     (name, what): (&str, &Taken),
 ) -> Answer<String> {
     let _alone = turn.lock().unwrap_or_else(PoisonError::into_inner);
     // What it may be told of has changed, perhaps, while the person was recording.
     crate::session::caught_up(session)?;
     let called = format!("{name}.{}", what.form.ending());
-    Ok(kept_from_window(session, record, &called, &what.bytes)?
+    Ok(kept_from_window(session, pass, &called, &what.bytes)?
         .kept
         .at)
 }

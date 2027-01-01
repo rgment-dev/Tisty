@@ -4,7 +4,6 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use serde::Serialize;
 use tisty_core::text::{one_line, plainly};
 use tisty_plugin::manifest::hidden_or_reordering;
-use tisty_plugin::record::Installed;
 use ulid::Ulid;
 
 use crate::to_window::ToWindow;
@@ -164,7 +163,7 @@ impl<B: Clone> Offers<B> {
 )]
 pub fn offer(
     app: &tauri::AppHandle,
-    record: &Installed,
+    plugin: &str,
     done: Vec<Done>,
     back: impl Fn(&tauri::AppHandle) -> Answer<()> + Send + Sync + 'static,
 ) {
@@ -172,7 +171,7 @@ pub fn offer(
     if done.is_empty() {
         return;
     }
-    let offered = app.state::<Undoing>().add(&record.id, done, Arc::new(back));
+    let offered = app.state::<Undoing>().add(plugin, done, Arc::new(back));
     let _ = ToWindow::PluginUndoable(offered).to(app, "main");
 }
 

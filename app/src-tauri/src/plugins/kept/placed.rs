@@ -153,17 +153,20 @@ fn permission(one: PlaceUse, kind: PlaceKind, once: bool) -> &'static [&'static 
     }
 }
 
+/// A yes to one permission of a plugin, or what it is told without it.
+pub type Needs<'a> = &'a dyn Fn(&'static str) -> Result<(), Refused>;
+
 /// Everything it means to do there has to be the plugin's to do already: the sheet gives a place, never a permission.
 pub fn may(
-    record: &Installed,
+    needs: Needs<'_>,
     uses: &[PlaceUse],
     kind: PlaceKind,
     once: bool,
 ) -> Result<(), Refused> {
     for one in uses {
         let any = permission(*one, kind, once);
-        if !any.iter().any(|id| holds(record, id)) {
-            return Err(Refused::Lacks(missing(record, any[0])));
+        if any.iter().all(|id| needs(id).is_err()) {
+            needs(any[0])?;
         }
     }
     Ok(())
@@ -210,13 +213,9 @@ pub fn stays(app: &tauri::AppHandle, id: &str, place: &str) -> bool {
     read(&private, id).is_ok_and(|all| all.get(place).is_some())
 }
 
-pub fn list(
-    app: &tauri::AppHandle,
-    window: &str,
-    record: &Installed,
-) -> Result<Listed<PlaceCard>, Fault> {
+pub fn list(app: &tauri::AppHandle, window: &str, id: &str) -> Result<Listed<PlaceCard>, Fault> {
     let private = private_of(app);
-    let (kept, for_once) = all_of(app, &private, &record.id, window)?;
+    let (kept, for_once) = all_of(app, &private, id, window)?;
     let all = on_this_computer(|here| {
         let lasting = kept.iter().map(|one| card(here, one, false));
         lasting
@@ -237,7 +236,7 @@ pub fn chosen_for(
         .get(place)
         .cloned()
         .ok_or(Refused::Missing)?;
-    may(record, uses, one.kind, false)?;
+    may(&|id| granted(record, id), uses, one.kind, false)?;
     match uses.iter().all(|all| one.uses.contains(all)) {
         true => Ok(one),
         false => Err(Refused::Unapproved),
@@ -248,12 +247,12 @@ pub fn chosen_for(
 pub fn to_read(
     app: &tauri::AppHandle,
     window: &str,
-    record: &Installed,
+    (id, needs): (&str, Needs<'_>),
     place: &str,
 ) -> Result<Placed, Refused> {
     let private = private_of(app);
-    let (kept, for_once) = all_of(app, &private, &record.id, window)?;
-    readable(record, &kept, &for_once, place)
+    let (kept, for_once) = all_of(app, &private, id, window)?;
+    readable(needs, &kept, &for_once, place)
 }
 
 /// The places the person chose for this time on that window.
@@ -268,11 +267,12 @@ pub fn to_read_among(
     for_once: &Places,
     place: &str,
 ) -> Result<Placed, Refused> {
-    readable(record, &read(private, &record.id)?, for_once, place)
+    let needs = |id| granted(record, id);
+    readable(&needs, &read(private, &record.id)?, for_once, place)
 }
 
 fn readable(
-    record: &Installed,
+    needs: Needs<'_>,
     kept: &Places,
     for_once: &Places,
     place: &str,
@@ -286,7 +286,7 @@ fn readable(
             why = Refused::Unapproved;
             continue;
         }
-        match may(record, &[PlaceUse::Read], one.kind, once) {
+        match may(needs, &[PlaceUse::Read], one.kind, once) {
             Ok(()) => return Ok(one.clone()),
             Err(lacks) => why = lacks,
         }

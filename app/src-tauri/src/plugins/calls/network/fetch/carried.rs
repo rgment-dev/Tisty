@@ -265,11 +265,11 @@ impl<'a> Reader<'a> {
         &'b self,
         pass: &'b Pass,
         stopped: &'b dyn Fn() -> bool,
-    ) -> crate::plugin_next::Asked<'b> {
-        crate::plugin_next::Asked {
+    ) -> crate::plugin_next::Called<'b> {
+        crate::plugin_next::Called {
             app: self.app,
             label: self.label,
-            record: pass.whole(),
+            pass,
             door: self.door,
             args: &Value::Null,
             page: None,
