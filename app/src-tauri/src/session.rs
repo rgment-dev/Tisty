@@ -1349,7 +1349,12 @@ impl Session {
         if !matches!(why, tisty_core::Error::AlreadyRunning) {
             return;
         }
-        for file in made.iter().map(AsRef::as_ref) {
+        self.unmade(made.iter().map(AsRef::as_ref));
+    }
+
+    /// Files of documents nothing was told of yet.
+    pub(crate) fn unmade<'a>(&self, files: impl IntoIterator<Item = &'a str>) {
+        for file in files {
             if docs::remove(&self.paths.docs(), file).is_ok() {
                 history::forget(self.paths.data(), file);
             }
