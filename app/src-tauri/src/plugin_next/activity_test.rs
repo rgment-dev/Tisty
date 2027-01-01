@@ -1050,7 +1050,7 @@ mod of_agents {
         desk.room.commit(Op::FolderAdd { id: mine, d });
         let page = hook(&desk, Some(mine));
         later(&mut desk, 1);
-        call(&desk, 5, Outcome::Ran);
+        call(&desk, 0, Outcome::Ran);
         let runs = |who: &Installed| {
             let said = desk.room.of(who, &page).unwrap();
             (said.days.last().unwrap().runs, said.since.is_some())
