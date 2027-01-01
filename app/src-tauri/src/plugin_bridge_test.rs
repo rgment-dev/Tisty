@@ -3128,9 +3128,13 @@ fn each_method_is_denied_without_its_own_permission_whatever_else_was_approved()
         // Any linked permission opens it, which its own test holds.
         if !matches!(*method, Method::LinkedAsk | Method::LinkedCheck) {
             let fault = ask(&all_but(Some(*method)), *method).unwrap_err();
+            let denied = match lacks::nowhere(*method) {
+                Some(_) => Refused::Absent,
+                None => Refused::Denied,
+            };
             assert_eq!(
                 fault.why,
-                Refused::Denied,
+                denied,
                 "{name} answered without {}",
                 method.permission()
             );
