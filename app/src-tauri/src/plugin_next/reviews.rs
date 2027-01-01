@@ -19,8 +19,8 @@ use tisty_markdown::front;
 use tisty_plugin::bridge::{Kind as Types, Target, holds, holds_root, reaches};
 use tisty_plugin::calls::files::PlaceUse;
 use tisty_plugin::calls::reviews::{
-    ReviewCard, ReviewKind, ReviewOutcome, ReviewsDrop, ReviewsList, ReviewsOpen, ReviewsOutcome,
-    ReviewsPropose,
+    ReviewCard, ReviewComputer, ReviewKind, ReviewOutcome, ReviewsDrop, ReviewsList, ReviewsOpen,
+    ReviewsOutcome, ReviewsPropose,
 };
 use tisty_plugin::calls::things::{FieldsRead, MadeBy, Maker, Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Listed, Refused, read};
@@ -46,6 +46,7 @@ use crate::{Session, held, native};
 
 pub mod calls;
 pub mod deciding;
+mod weighed;
 
 pub(super) const READ: &str = "reviews.read";
 const PROPOSE: &str = "reviews.propose";
@@ -777,6 +778,11 @@ impl Desk<'_> {
             if with_fields {
                 (card.fields, card.words_fields) = headers_told(self.session, self.record, &one);
             }
+            let file = torn.iter().find(|torn| torn.review == card.review);
+            (card.before, card.signs) = match file {
+                Some(torn) => (None, torn.file.as_ref().and_then(weighed::of_a_file)),
+                None => weighed::of_words(self.session, self.record, &one),
+            };
             items.push(card);
         }
         Ok(Listed {
@@ -832,6 +838,7 @@ impl Desk<'_> {
             doc_kind: kept.map(|kept| cards::kind(&now.state, self.record, kept)),
             of: place.map(thing).transpose()?.flatten(),
             by: made_by(&one.by),
+            computer: computer_of(now, &one.by),
             at: one.at.to_string(),
             said: native::with(lang, key, &[("name", &called)]),
             title,
@@ -843,6 +850,8 @@ impl Desk<'_> {
             place: None,
             fields: None,
             words_fields: None,
+            before: None,
+            signs: None,
         };
         Ok((card, Words::of(now, self.record, one, kept, lang)))
     }
@@ -1027,6 +1036,19 @@ fn made_by(by: &By) -> MadeBy {
         kind,
         name: via.as_deref().map(hand_named),
     }
+}
+
+/// What a plugin proposes waits only where it ran; an assistant says which computer it lives on.
+fn computer_of(now: &Session, by: &By) -> Option<ReviewComputer> {
+    let on = match by {
+        By::Plugin(_) | By::Removed(_) => return Some(ReviewComputer::This),
+        By::Agent { on, .. } => now.state.hosts.get(on)?,
+        By::Outside => return None,
+    };
+    Some(match *on == now.config.device_id {
+        true => ReviewComputer::This,
+        false => ReviewComputer::Another,
+    })
 }
 
 /// What the notes of one that waits are worked out from, taken out of the session.

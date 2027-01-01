@@ -71,8 +71,18 @@ export interface ListOfReviewCard {
 export interface ReviewCard {
   /** When it came, in UTC. For a clash, when the last of the two sides changed. */
   readonly at: string;
+  /**
+   * For a change, what it was proposed over, for history.compare to take: the document while it
+   * still says that, or the version that said it. Null when that is not kept, when the plugin may
+   * not read it, or for anything else.
+   */
+  readonly before: Thing | null;
   /** Who it comes from. */
   readonly by: MadeBy;
+  /**
+   * Which computer it was written on, or null when Tisty does not know, as for the file of a clash.
+   */
+  readonly computer: ReviewComputer | null;
   /**
    * What the document is or would be, as docs.list says it in kind. Null for one the plugin may not
    * read.
@@ -108,6 +118,13 @@ export interface ReviewCard {
   readonly review: string;
   /** What it is, in the person's language. */
   readonly said: string;
+  /**
+   * What to look at with care in the words that wait: only what the change brings where before says
+   * what there was, and otherwise all. In a document, what reaches the network or reads credentials
+   * is looked for in its blocks of code alone. Empty when nothing was found, and null when Tisty
+   * cannot tell the plugin, as when it may not read those words.
+   */
+  readonly signs: readonly ReviewSign[] | null;
   /** What it would be called, by the words that wait, or null when they give no title. */
   readonly title: string | null;
   /** Why, as who proposed it told the person, or null. */
@@ -115,6 +132,13 @@ export interface ReviewCard {
   /** What docs.get would give as wordsFields of the words that wait, or null. */
   readonly wordsFields: FieldsRead | null;
 }
+
+/** Which computer something was written on. */
+export type ReviewComputer =
+  /** The one the plugin runs on. */
+  | "this"
+  /** Another one of the person. */
+  | "another";
 
 /** What waits for the person. */
 export type ReviewKind =
@@ -155,3 +179,17 @@ export interface ReviewOutcome {
   /** The document made from it, when it proposed a new one and the plugin may read it. */
   readonly things: readonly Thing[];
 }
+
+/**
+ * Something in the words that wait for the person to look at with care. It is no verdict, and a
+ * word in a script may give one by mistake.
+ */
+export type ReviewSign =
+  /** They hold a password or a key that Tisty knows as such. */
+  | "secret"
+  /** They run what they download. */
+  | "fetched"
+  /** Their code reaches the network. */
+  | "network"
+  /** Their code reads credentials. */
+  | "credentials";

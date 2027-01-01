@@ -92,6 +92,7 @@ impl Described for ReviewsList {
                     kind: Maker::Agent,
                     name: Some("Helper".to_owned()),
                 },
+                computer: Some(ReviewComputer::This),
                 at: AT.to_owned(),
                 said: "A change to Trip".to_owned(),
                 title: Some("Trip".to_owned()),
@@ -103,6 +104,8 @@ impl Described for ReviewsList {
                 place: None,
                 fields: None,
                 words_fields: None,
+                before: Some(thing(json!({ "doc": DOC, "version": "77b0" }))),
+                signs: Some(vec![ReviewSign::Network]),
             }]),
         }]
     }

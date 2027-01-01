@@ -86,6 +86,35 @@ struct Past<'a> {
     for_once: &'a dyn Fn() -> Places,
 }
 
+/// What a document said by that print, as the plugin may ask for it to compare, with what that is: the document while it
+/// still says so, or the version that did.
+pub(super) fn named_then(
+    session: &Mutex<Session>,
+    record: &Installed,
+    (file, print): (&str, &str),
+) -> Option<(Thing, String)> {
+    let past = Past {
+        session,
+        record,
+        stopped: &|| false,
+        for_once: &Places::default,
+    };
+    if let Ok(doc) = past.doc(file, DOCS) {
+        let now = past.says(&doc).ok()?;
+        if print_of_text(&now) == print {
+            return Some((thing(file, None).ok()?, now));
+        }
+    }
+    if !holds(record, READ) {
+        return None;
+    }
+    let doc = past.doc(file, READ).ok()?;
+    let now = past.says(&doc).ok()?;
+    let version = doc.called(print, &now)?.version;
+    let then = past.past(&doc, &version, &now).ok()?;
+    Some((thing(file, Some(&version)).ok()?, then))
+}
+
 /// Its plugin is gone: what it named stays, and the rest it had kept goes with it.
 pub fn left(paths: &Paths, id: &str) {
     told_of(named::disowned(&paths.docs(), paths.data(), id));

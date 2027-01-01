@@ -662,8 +662,8 @@ export interface TistyMethods
    * lacks docs.read those of a document are not listed, nor is any where it lacks both mirror.in
    * and files.read for the file: mirror.list then says that how it stands is unknown, and what the
    * plugin lacks. Permission `reviews.propose` (minimal) or `reviews.read` (medium). Part of it
-   * needs `docs.read` (minimal) and `mirror.in` (risky) and `mirror.out` (critical) and
-   * `files.read` (risky) too. Since 1.1.
+   * needs `docs.read` (minimal) and `history.read` (risky) and `mirror.in` (risky) and `mirror.out`
+   * (critical) and `files.read` (risky) too. Since 1.1.
    */
   "reviews.list": { args: ReviewsListArgs; value: ListOfReviewCard };
   /**

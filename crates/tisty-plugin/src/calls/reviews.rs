@@ -24,7 +24,13 @@ pub const FAMILY: Family = Family {
             .may(&["docs.read"])
             .ready(),
         reads("reviews.list", &[PROPOSE, READ])
-            .may(&["docs.read", "mirror.in", "mirror.out", "files.read"])
+            .may(&[
+                "docs.read",
+                "history.read",
+                "mirror.in",
+                "mirror.out",
+                "files.read",
+            ])
             .ready(),
         asks("reviews.open", &[PROPOSE, READ, "mirror.in", "mirror.out"])
             .may(&["docs.read"])
@@ -68,6 +74,32 @@ pub enum ReviewKind {
     Leaving,
 }
 
+/// Which computer something was written on.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum ReviewComputer {
+    /// The one the plugin runs on.
+    This,
+    /// Another one of the person.
+    Another,
+}
+
+/// Something in the words that wait for the person to look at with care. It is no verdict, and a word in a script may give one by mistake.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq, PartialOrd, Ord)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum ReviewSign {
+    /// They hold a password or a key that Tisty knows as such.
+    Secret,
+    /// They run what they download.
+    Fetched,
+    /// Their code reaches the network.
+    Network,
+    /// Their code reads credentials.
+    Credentials,
+}
+
 /// One thing that waits for the person to decide.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -83,6 +115,8 @@ pub struct ReviewCard {
     pub of: Option<Thing>,
     /// Who it comes from.
     pub by: MadeBy,
+    /// Which computer it was written on, or null when Tisty does not know, as for the file of a clash.
+    pub computer: Option<ReviewComputer>,
     /// When it came, in UTC. For a clash, when the last of the two sides changed.
     pub at: String,
     /// What it is, in the person's language.
@@ -105,6 +139,10 @@ pub struct ReviewCard {
     pub fields: Option<FieldsRead>,
     /// What docs.get would give as wordsFields of the words that wait, or null.
     pub words_fields: Option<FieldsRead>,
+    /// For a change, what it was proposed over, for history.compare to take: the document while it still says that, or the version that said it. Null when that is not kept, when the plugin may not read it, or for anything else.
+    pub before: Option<Thing>,
+    /// What to look at with care in the words that wait: only what the change brings where before says what there was, and otherwise all. In a document, what reaches the network or reads credentials is looked for in its blocks of code alone. Empty when nothing was found, and null when Tisty cannot tell the plugin, as when it may not read those words.
+    pub signs: Option<Vec<ReviewSign>>,
 }
 
 #[derive(Debug, Deserialize)]
