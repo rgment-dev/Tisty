@@ -45,8 +45,8 @@ fn a_major_newer_than_tisty_knows_is_ahead() {
 #[test]
 fn a_minor_newer_than_tisty_knows_is_ahead() {
     assert_eq!(
-        served(&format!("1.{}.0", 1 + 1)),
-        Err(Refusal::ApiAhead(Version::new(1, 1 + 1, 0)))
+        served("1.2.0"),
+        Err(Refusal::ApiAhead(Version::new(1, 2, 0)))
     );
 }
 
