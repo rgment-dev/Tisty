@@ -429,8 +429,9 @@ struct Around<'a> {
     asked: &'a dyn Fn() -> Vec<Sender<Vec<Stood>>>,
     /// The files of that plugin no longer stand as they did.
     moved: &'a dyn Fn(&str),
-    /// What they did by themselves. Gives back when to come again with what could not be told yet.
-    alone: &'a dyn Fn(Alone) -> Option<Duration>,
+    /// What they did by themselves, or nothing when it only comes again with what could not be told yet. Gives back when
+    /// to come again.
+    alone: &'a dyn Fn(Option<Alone>) -> Option<Duration>,
 }
 
 struct Going {
@@ -472,14 +473,18 @@ impl Going {
         true
     }
 
-    fn rests(&mut self, pace: &Pace) {
-        let now = Instant::now();
-        self.due.done(now, pace);
-        // One whose time passed with no round done would call for another without rest.
-        self.tells = self.tells.filter(|tells| *tells > now);
+    fn rests(&mut self, around: &Around<'_>) {
+        if self.tells.is_some_and(|tells| tells <= Instant::now()) {
+            self.told(around, None);
+        }
+        self.due.done(Instant::now(), around.pace);
         if let Some(tells) = self.tells {
             self.due.at = self.due.at.min(tells);
         }
+    }
+
+    fn told(&mut self, around: &Around<'_>, did: Option<Alone>) {
+        self.tells = (around.alone)(did).map(|wait| Instant::now() + wait);
     }
 
     fn turn(&mut self, around: &Around<'_>, says: &Sender<Wake>) {
@@ -505,11 +510,12 @@ impl Going {
                     mended(&home, &here);
                 }
                 (around.stands)(None);
+                self.told(around, Some(Alone::new()));
                 self.ears.listen(Folders::new(), Folders::new(), says);
             }
             tell(&[]);
             self.last = now;
-            self.rests(around.pace);
+            self.rests(around);
             return;
         }
         let mut again = false;
@@ -535,7 +541,7 @@ impl Going {
                     true => sent(&waited, &told.stood),
                     false => tell(&told.stood),
                 }
-                self.tells = (around.alone)(told.alone).map(|wait| Instant::now() + wait);
+                self.told(around, Some(told.alone));
                 self.ears.listen(told.files, told.open, says);
                 soon = told.soon;
                 if told.noted {
@@ -554,11 +560,12 @@ impl Going {
             Some(Ran::Nothing) => {
                 tell(&[]);
                 (around.stands)(None);
+                self.told(around, Some(Alone::new()));
             }
             None => {}
         }
         self.last = now;
-        self.rests(around.pace);
+        self.rests(around);
         let followed = std::mem::replace(&mut self.follows, again);
         if again {
             // At once, before anybody writes in the file again. One that is written without rest gets no more than that.

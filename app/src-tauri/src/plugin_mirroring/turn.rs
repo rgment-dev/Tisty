@@ -12,8 +12,8 @@ use tisty_core::api::documents::docs;
 use tisty_core::api::sharing::veiled::VeilKey;
 use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{
-    self, Act, Asking, Book, Desk, Due, FILED, Held, Laid, Lands, Line, Of, Shaped, Side, Stood,
-    Thing, Unformed, Union, Unread, Ways, Why, signed, unformed, unsigned,
+    self, Act, Asking, Book, Desk, Due, FILED, Held, Laid, Lands, Line, Of, Shaped, Side, Spot,
+    Stood, Thing, Unformed, Union, Unread, Ways, Why, signed, unformed, unsigned,
 };
 use tisty_core::event::Whose;
 use tisty_core::model::{DocId, Kept};
@@ -115,6 +115,7 @@ pub type Waits = BTreeMap<String, BTreeSet<String>>;
 
 struct Owner {
     whose: Whose,
+    key: String,
     union: Union,
     print: String,
     /// Where what it brings goes.
@@ -132,6 +133,7 @@ fn owners(state: &State, book: &Book) -> Owners {
             lands: grant.and_then(|one| one.lands),
             tells: grant.is_some_and(|one| one.asking == Some(Asking::Tells)),
             whose: one.whose.clone(),
+            key: one.key.to_owned(),
             print: one.print(),
             union: one.union.clone()?,
         };
@@ -396,14 +398,23 @@ fn by_itself(
     was: &Book,
     (due, stood): (&[Due], &[Stood]),
 ) -> Alone {
-    let mut all = Alone::new();
+    let telling = owners.values().filter(|one| one.tells);
+    let mut all: Alone = telling
+        .map(|one| ((one.whose.plugin.clone(), one.key.clone()), Did::default()))
+        .collect();
+    let answered = |due: &Due| was.answered(due.thing().spot()).is_some();
+    let agreed: BTreeSet<_> = (due.iter().filter(|due| answered(due)))
+        .map(|due| (due.from(), due.thing().doc))
+        .collect();
     for (nth, one) in stood.iter().enumerate() {
         let from = match due.get(nth) {
-            Some(due) if was.answered(due.thing().spot()).is_some() => None,
-            Some(due) => Some(due.from()),
-            None => (was.rows())
-                .find(|row| row.at == one.at && row.doc == one.doc)
-                .map(|row| row.from.as_str()),
+            Some(due) => (!answered(due)).then(|| due.from()),
+            // The file it leaves behind goes with the yes to where it goes now.
+            None => {
+                let spot = Spot::of(&one.at, one.part.as_ref(), &one.doc);
+                let from = was.row(spot).map(|row| row.from.as_str());
+                from.filter(|from| !agreed.contains(&(*from, one.doc.as_str())))
+            }
         };
         let Some((from, (by, key, place))) = from.and_then(|from| Some((from, unsigned(from)?)))
         else {

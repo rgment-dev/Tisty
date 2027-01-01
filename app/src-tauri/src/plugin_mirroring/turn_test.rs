@@ -1326,7 +1326,8 @@ fn chooses(room: &Room, asking: Asking) {
 
 fn told_by(room: &Room) -> Vec<String> {
     let said = room.round().alone.into_iter();
-    said.map(|((_, mirror), did)| format!("{mirror}: {}", did.said("en")))
+    said.filter(|(_, did)| !did.is_empty())
+        .map(|((_, mirror), did)| format!("{mirror}: {}", did.said("en")))
         .collect()
 }
 
@@ -1357,11 +1358,12 @@ fn a_round_tells_once_what_a_mirror_did_by_itself_and_only_to_whom_asked_for_it(
 #[test]
 fn what_the_person_just_said_yes_to_is_nothing_it_did_by_itself() {
     let room = Room::new(BOTH);
-    room.doc("# One\n\nFirst.\n");
-    room.writes("One.md", "# One\n\nAnother.\n");
+    let doc = room.doc("# One\n\nFirst.\n");
     chooses(&room, Asking::Tells);
-    let waits = room.round().stood.remove(0);
-    assert!(matches!(waits.act, Act::Wait(_)));
+    room.round();
+    room.writes("Two.md", "# Two\n\nAnother.\n");
+    room.types(doc, "# Two\n\nFirst.\n");
+    assert!(told_by(&room).is_empty(), "it waits");
     let (laid, home) = (room.laid(&every_way(&whose())), room.home());
     let thing = laid.due[0].thing();
     room.book(|book| {
@@ -1375,6 +1377,7 @@ fn what_the_person_just_said_yes_to_is_nothing_it_did_by_itself() {
         book.answer(thing.spot(), yes);
     });
     let told = room.round();
-    assert_eq!(told.stood[0].act, Act::Write);
-    assert!(told.alone.is_empty());
+    let did: Vec<Act> = told.stood.iter().map(|one| one.act).collect();
+    assert_eq!(did, [Act::Write, Act::Leave]);
+    assert!(told.alone.values().all(Did::is_empty));
 }

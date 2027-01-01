@@ -9,7 +9,8 @@ use tisty_core::text::title_said;
 
 use crate::native;
 
-/// By the plugin that keeps the mirror and the mirror's key.
+/// By the plugin that keeps the mirror and the mirror's key. Each whose person wants to be told is in it, though it did
+/// nothing.
 pub type Alone = BTreeMap<(String, String), Did>;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -33,6 +34,10 @@ impl Did {
             docs: doc.then(|| one.doc.clone()).into_iter().collect(),
             places: [place.to_owned()].into(),
         })
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.files.is_empty() && self.docs.is_empty()
     }
 
     pub fn more(&mut self, other: Self) {
@@ -75,13 +80,17 @@ pub struct Telling(Alone);
 
 impl Telling {
     /// One notice for each mirror, with all it did since the last. Gives back how long until another look is worth it.
+    /// What waits of one the person no longer wants to be told of is let go.
     pub fn go(
         &mut self,
-        new: Alone,
+        new: Option<Alone>,
         mut tells: impl FnMut(&str, &str, &Did) -> Heard,
     ) -> Option<Duration> {
-        for (mirror, did) in new {
-            self.0.entry(mirror).or_default().more(did);
+        if let Some(new) = new {
+            self.0.retain(|mirror, _| new.contains_key(mirror));
+            for (mirror, did) in new.into_iter().filter(|(_, did)| !did.is_empty()) {
+                self.0.entry(mirror).or_default().more(did);
+            }
         }
         let mut soonest: Option<Duration> = None;
         self.0
