@@ -1,4 +1,5 @@
 use crate::i18n::Lang;
+use tisty_markdown::fences::{Fencing, quoted};
 
 const STOPS: &str = "`\"')]>,;»";
 
@@ -33,20 +34,16 @@ pub(in crate::mcp) fn fenced_in(body: &str, line: &str) -> bool {
 
 /// Each line with whether it belongs to a fence, the fence lines themselves included.
 fn fenced_lines(body: &str) -> impl Iterator<Item = (&str, bool)> {
-    let mut open: Option<(char, usize)> = None;
-    body.lines().map(move |line| {
-        let fence = fence_of(line);
-        match (open, fence) {
-            (Some((mark, opened)), Some((this, run, bare)))
-                if this == mark && run >= opened && bare =>
-            {
-                open = None;
-            }
-            (Some(_), _) => {}
-            (None, Some((mark, run, _))) => open = Some((mark, run)),
-            (None, None) => return (line, false),
-        }
-        (line, true)
+    let mut fence = Fencing::default();
+    body.lines()
+        .map(move |line| (line, held_open(&fence, line) || fence.inside(line)))
+}
+
+/// Inside an open fence only its bare mark closes it: one that says more, as "```sh" does, is part of the example.
+fn held_open(fence: &Fencing, line: &str) -> bool {
+    fence.open.is_some_and(|(mark, _, deep, room)| {
+        let (quotes, wide, said) = quoted(line);
+        quotes >= deep && wide >= room && said.chars().any(|one| one != mark)
     })
 }
 
@@ -96,18 +93,6 @@ fn unpathed_prose(line: &str, mut before: Option<char>) -> String {
     }
     out.push_str(rest);
     out
-}
-
-/// The fence's mark, its length, and whether nothing follows it, which only a closing one needs.
-fn fence_of(line: &str) -> Option<(char, usize, bool)> {
-    let lead = line.len() - line.trim_start_matches(' ').len();
-    let mark = line[lead..]
-        .chars()
-        .next()
-        .filter(|c| matches!(c, '`' | '~'))?;
-    let run = line[lead..].chars().take_while(|&c| c == mark).count();
-    let bare = line[lead + run..].trim().is_empty();
-    (lead <= 3 && run >= 3).then_some((mark, run, bare))
 }
 
 /// An unmatched run of backticks is a plain character, as in Markdown.

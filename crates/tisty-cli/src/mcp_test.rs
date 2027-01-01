@@ -519,6 +519,24 @@ fn a_fence_closes_only_on_a_bare_run_of_its_own_mark() {
 }
 
 #[test]
+fn a_path_after_a_fence_written_in_a_list_or_a_quote_is_hidden() {
+    for fence in [
+        "- ```sh\n  cd C:/a/b\n  ```",
+        "- uno\n  - ```sh\n    cd C:/a/b\n    ```",
+        "10. ```\n    cd C:/a/b\n    ```",
+        "1. corre\n\n   ```\n   cd C:/a/b\n   ```",
+        "> ```\n> cd C:/a/b\n> ```",
+        "- ```\n  cd C:/a/b",
+        "```\n- ```\ncd C:/a/b\n```",
+    ] {
+        assert_eq!(
+            unpathed_body(&format!("{fence}\nC:/c/d.txt")),
+            format!("{fence}\n[path]")
+        );
+    }
+}
+
+#[test]
 fn a_quoted_line_knows_whether_it_came_from_inside_a_fence() {
     let body = "fuera C:/a/b\n```sh\ngit -C /d/code/x push origin main\n```";
     assert!(fenced_in(body, "git -C /d/code/x push origin main"));
