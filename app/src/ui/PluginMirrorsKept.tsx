@@ -202,10 +202,10 @@ interface Row extends Acts {
 /** One in a Linux that is off is where it was: it only has to be turned on. */
 const strayed = (state: PlaceState): boolean => state !== "ready" && state !== "stopped";
 
-/** Only an open plugin takes the yes, and only it knows which files come in the first time. */
-const insteadOf = (on: boolean, what: MirrorKeeps, name: string, again: boolean): string | null => {
+/** Only an open plugin takes the yes, and only it knows which files come in until they were let in once. */
+const insteadOf = (on: boolean, what: MirrorKeeps, name: string, known: boolean): string | null => {
   if (!on) return fill("pluginMirrorsChooseOn", name);
-  if (again) return null;
+  if (known) return null;
   return what.comes || what.new ? fill("pluginMirrorsChooseIts", name) : null;
 };
 
@@ -237,7 +237,7 @@ function Mirror({ id, from, on, one, working, onPause, onPlaced, onRemove }: Row
                   place={place}
                   notHere={notHere}
                   was={chosen}
-                  instead={insteadOf(on, what, from.name, chosen !== null)}
+                  instead={insteadOf(on, what, from.name, chosen?.brings === true)}
                   working={working}
                   onAnswered={onPlaced}
                 />

@@ -71,7 +71,13 @@ const keeps = (over: Partial<MirrorKeeps> = {}): MirrorKeeps => ({
   places: [
     {
       place: "notes",
-      chosen: { title: "Notes", at: "D:\\work\\out", state: "ready" as const, endings: [] },
+      chosen: {
+        title: "Notes",
+        at: "D:\\work\\out",
+        state: "ready" as const,
+        brings: true,
+        endings: [],
+      },
       notHere: false,
     },
   ],
@@ -210,9 +216,9 @@ describe("the folders a plugin keeps up to date, in its settings", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  const astray = (state: PlaceState) => {
-    const chosen = { title: "Notes", at: "D:\\work\\out", state, endings: [] };
-    return mirror({ what: keeps({ places: [{ place: "notes", chosen, notHere: false }] }) });
+  const astray = (state: PlaceState, brings = true, comes = false) => {
+    const chosen = { title: "Notes", at: "D:\\work\\out", state, brings, endings: [] };
+    return mirror({ what: keeps({ comes, places: [{ place: "notes", chosen, notHere: false }] }) });
   };
   const again = () => `${t("pluginMirrorsChoose")} D:\\work\\out`;
 
@@ -229,6 +235,16 @@ describe("the folders a plugin keeps up to date, in its settings", () => {
 
     await shown(astray("stopped"));
     expect(screen.queryByRole("button", { name: again() })).toBeNull();
+  });
+
+  it("sends to the plugin only when no files were let in from the lost folder", async () => {
+    await shown(astray("missing", false, true));
+    expect(words()).toContain(fill("pluginMirrorsChooseIts", "Acme"));
+    expect(screen.queryByRole("button", { name: again() })).toBeNull();
+    cleanup();
+
+    await shown(astray("missing", true, true));
+    expect(screen.getByRole("button", { name: again() })).toBeTruthy();
   });
 
   it("asks nothing when the folder came back meanwhile", async () => {
@@ -301,6 +317,7 @@ describe("the folders a plugin keeps up to date, in its settings", () => {
       title: "Notes",
       at: "D:\\work\\out",
       state: "ready" as const,
+      brings: true,
       endings: ["md", "txt"],
     };
     const places = [{ place: "notes", chosen, notHere: false }];

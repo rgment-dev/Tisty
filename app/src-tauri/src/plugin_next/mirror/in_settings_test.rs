@@ -322,8 +322,9 @@ fn a_folder_that_is_gone_is_told_and_another_one_takes_a_yes_of_its_own() {
     room.book.grant(&name, Some(grant));
     let stood = |room: &Room| {
         let mut shown = shows(room, &record);
-        let chosen = shown.what.take().unwrap().places.remove(0).chosen;
-        (chosen.unwrap().state, shown.said)
+        let chosen = shown.what.take().unwrap().places.remove(0).chosen.unwrap();
+        assert!(chosen.brings);
+        (chosen.state, shown.said)
     };
     assert_eq!(stood(&room).0, PlaceState::Ready);
     let at = room.folder("notes");

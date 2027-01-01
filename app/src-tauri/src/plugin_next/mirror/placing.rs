@@ -18,7 +18,7 @@ use crate::plugin_next::live::moved;
 use crate::plugins::asking::placed::{self, Shown};
 use crate::plugins::door::pass::let_in;
 use crate::plugins::kept::approved::Approved;
-use crate::plugins::kept::placed::{may, read};
+use crate::plugins::kept::placed::{granted, may, read};
 use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal, Session};
 
@@ -59,9 +59,10 @@ fn sheet(looked: &Looked, record: &Installed, key: &str, place: &str) -> Answer<
     if uses.is_empty() {
         return Err(Refusal::of("stopped"));
     }
+    let needs = |id| granted(record, id);
     // Another folder starts anew, and whatever else goes by that name would be left without what it does there.
     for one in was.iter().flat_map(|one| &one.uses) {
-        if !uses.contains(one) && may(record, &[*one], PlaceKind::Folder, false).is_ok() {
+        if !uses.contains(one) && may(&needs, &[*one], PlaceKind::Folder, false).is_ok() {
             uses.push(*one);
         }
     }

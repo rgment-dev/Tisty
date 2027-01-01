@@ -12,7 +12,7 @@ use tisty_core::api::syncing::mirror::{
     named as mirror_of, unsigned,
 };
 use tisty_core::event::Whose;
-use tisty_plugin::calls::files::PlaceState;
+use tisty_plugin::calls::files::{PlaceState, PlaceUse};
 use tisty_plugin::calls::mirror::{MirrorPause, MirrorState, MirrorWay};
 use tisty_plugin::calls::things::Outcome;
 use tisty_plugin::calls::{Fault, Refused};
@@ -94,6 +94,8 @@ pub struct Chosen {
     pub at: String,
     /// Whether it is still where the person said, as the round that writes there takes it.
     pub state: PlaceState,
+    /// Whether files were let in from it, so which ones is known without its plugin.
+    pub brings: bool,
     /// Of the files that come from it, when it is not of all.
     pub endings: Vec<String>,
 }
@@ -229,6 +231,7 @@ fn places(
                 title: one.title.clone(),
                 at: shown(&one.at),
                 state: ground.computer().stands(one).state,
+                brings: one.uses.contains(&PlaceUse::In),
                 endings: match union.ways.back {
                     true => one.endings.clone(),
                     false => Vec::new(),

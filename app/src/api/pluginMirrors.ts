@@ -129,7 +129,11 @@ export interface MirrorKeeps {
     readonly place: string;
     /** Nothing until the person chooses it on this computer. */
     readonly chosen:
-      | (MirrorGone & { readonly state: PlaceState; readonly endings: readonly string[] })
+      | (MirrorGone & {
+          readonly state: PlaceState;
+          readonly brings: boolean;
+          readonly endings: readonly string[];
+        })
       | null;
     /** The person said that it does not go on this computer. */
     readonly notHere: boolean;
