@@ -25,6 +25,7 @@ export const card = (said: Partial<DocListed> = {}): DocListed => ({
   flagged: false,
   fields: null,
   wordsFields: null,
+  position: 0,
   ...said,
 });
 
@@ -84,7 +85,14 @@ export const answers = {
   "docs.list": { items: [] as DocListed[], apart: [], next: null },
   "docs.get": recipe(),
   "docs.createFolder": { ...settled, things: [{ folder: FOLDER }] },
-  "docs.create": { answer: "done", id: DOC, entry: null, print: "p1", review: null },
+  "docs.create": {
+    answer: "done",
+    id: DOC,
+    entry: null,
+    print: "p1",
+    review: null,
+    things: [{ doc: DOC }],
+  },
   "docs.setFields": settled,
   "drafts.get": { items: [] as DraftCard[], next: null },
   "drafts.hold": ({ text }: { text: string }) => draft(text),

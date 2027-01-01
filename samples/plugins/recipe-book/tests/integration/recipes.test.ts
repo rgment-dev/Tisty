@@ -6,7 +6,7 @@ import { answers, card, DOC, FOLDER, press, sentBy } from "../recipes.ts";
 const DENIED = "What Tisty says of denied";
 
 test("only the recipes are listed, and one pressed is opened", async (t) => {
-  for (const without of [[], ["ui.open"]]) {
+  for (const without of [[], ["ui.open", "history.restore"]]) {
     const mine = await tisty(t, { without, answers });
     const view = await mine.open("view.html");
     const items = [
