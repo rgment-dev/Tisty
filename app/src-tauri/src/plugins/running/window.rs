@@ -78,7 +78,6 @@ fn open_by(session: &Mutex<Session>, id: &str, backs: Backs<'_>) -> Answer<Opene
     if drawer.as_deref() != Some(id) {
         fences::withheld(&mut open.contributes);
     }
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::drawers::Chosen::read(&held(session).paths.private())
         .kept_to(id, &mut open.contributes);
     Ok(open)
@@ -202,7 +201,6 @@ pub fn plugin_block(
                     &app, &window, &session, &views, &record, open, &now, over, true,
                 )
             };
-            #[cfg(tisty_flag = "plugin_api_next")]
             let written =
                 || crate::plugins::kept::drafts::accepting(&app, &record, &fenced, &now, written);
             written()

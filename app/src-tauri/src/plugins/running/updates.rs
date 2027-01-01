@@ -55,7 +55,6 @@ pub(super) fn answered(
     };
     narrowed(&mut new, &marked.within, state)?;
     record.granted.extend(new.granted.iter().cloned());
-    #[cfg(tisty_flag = "plugin_api_next")]
     let record = tisty_plugin::given::held(&was, record, &|was, now| {
         crate::plugins::door::taken_back::widening_nothing(state, was, now, &new.granted)
     });
@@ -122,34 +121,22 @@ pub(super) fn updated(
     // With the session let go, since the system may stop to ask the person. One left behind is still never sent.
     let _ =
         crate::plugins::kept::secrets::keep_declared(&private, &new.id, &new.contributes.settings);
-    #[cfg(tisty_flag = "plugin_api_next")]
-    {
-        let plugins = held(session).paths.plugins();
-        if let Ok(record) = record_of(&plugins, &new.id) {
-            crate::plugins::running::history_kept::heard(session, &record);
-        }
+    let plugins = held(session).paths.plugins();
+    if let Ok(record) = record_of(&plugins, &new.id) {
+        crate::plugins::running::history_kept::heard(session, &record);
     }
     Ok(())
 }
 
-fn put_in_place(
-    #[cfg_attr(not(tisty_flag = "plugin_api_next"), allow(unused_variables))] now: &Session,
-    cache: &Path,
-    record: &Installed,
-    judged: &Judged,
-) -> Answer<()> {
-    #[cfg(tisty_flag = "plugin_api_next")]
+fn put_in_place(now: &Session, cache: &Path, record: &Installed, judged: &Judged) -> Answer<()> {
     let was = record_of(cache, &record.id)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::synced::turned(now, &was, record)
         .map_err(|_| Refusal::of("unwritable"))?;
     let swapped = swap::swapped(cache, record, judged.backing.as_ref());
-    #[cfg(tisty_flag = "plugin_api_next")]
     if swapped.is_err() {
         let _ = crate::plugins::kept::synced::turned(now, record, &was);
     }
     swapped.map_err(|why| failed(&why))?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::drafts::turned(&now.paths, &was, record);
     Ok(())
 }
@@ -176,7 +163,7 @@ fn replaced(
                     None => "sealTakenBack",
                 }));
             }
-            #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+            #[cfg(tisty_flag = "plugin_talks")]
             let had = crate::plugin_next::talks::replaced(
                 &now.paths.private(),
                 &record_of(&cache, id)?,
@@ -188,7 +175,7 @@ fn replaced(
                 live.close(id);
             }
             let went = put_in_place(&now, &cache, &record, judged);
-            #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+            #[cfg(tisty_flag = "plugin_talks")]
             if went.is_err() {
                 crate::plugin_next::talks::stayed(&now.paths.private(), id, &had);
             }

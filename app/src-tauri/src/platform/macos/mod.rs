@@ -11,9 +11,9 @@ mod frame_guard;
 #[cfg(feature = "isolation-probe")]
 pub mod frame_probe;
 mod global_shortcut;
-#[cfg(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks")))]
+#[cfg(any(test, tisty_flag = "plugin_talks"))]
 mod lead;
-#[cfg(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks")))]
+#[cfg(any(test, tisty_flag = "plugin_talks"))]
 mod lead_as;
 mod lifecycle;
 mod links;

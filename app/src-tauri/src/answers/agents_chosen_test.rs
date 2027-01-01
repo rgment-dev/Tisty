@@ -129,7 +129,6 @@ fn a_file_a_mirror_keeps_is_not_the_older_books_to_take_away() {
     assert!(at.exists());
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_file_its_mirror_cannot_take_away_now_stays_and_is_not_said_to_have_changed() {
     let room = left_behind();
@@ -154,7 +153,6 @@ fn a_file_its_mirror_cannot_take_away_now_stays_and_is_not_said_to_have_changed(
     assert_eq!(std::fs::read(&at).unwrap(), was);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_file_is_said_to_have_changed_only_when_somebody_changed_it() {
     use crate::answers::agents_drop::mirrored::why_stays;
@@ -172,7 +170,6 @@ fn a_file_is_said_to_have_changed_only_when_somebody_changed_it() {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn only_the_document_whose_choice_changed_is_told_to_the_mirrors() {
     use crate::answers::agents_drop::mirrored::{Choice, Mirrored};

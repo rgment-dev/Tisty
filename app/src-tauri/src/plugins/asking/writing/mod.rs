@@ -20,7 +20,6 @@ use tisty_plugin::calls::docs::{
     EntryMoved,
 };
 use tisty_plugin::calls::{Fault, Refused, json, read};
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::manifest::Root;
 
 use crate::answers::laying::held_alone;
@@ -36,25 +35,19 @@ use crate::viewing::Stirred;
 use crate::{Refusal, Session};
 
 mod change;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub mod drafted;
 mod entries;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod fields;
 mod hand;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub mod many;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod moving;
 mod open;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub mod placed;
 
 use change::{By, Change, Judging, Keeps, Whose};
 pub use entries::leaving;
 pub use hand::{Hand, HandAt, handed};
 pub(crate) use open::Ideas;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) use open::{SHOWN_FIRST, opens_to_change, shown_first, stays_as_it_is, told_to_agents};
 
 pub const PERMISSION: &str = "docs.write";
@@ -74,7 +67,6 @@ pub struct Written {
     pub task: Option<Made>,
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 impl Written {
     const fn nothing() -> Self {
         Self {
@@ -99,22 +91,16 @@ pub fn call(
     hand: &Hand,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Written, Fault> {
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::promised::taken(pass.speaks_next(), method, args)?;
     caught_up(session)?;
     let said = Asked {
-        #[cfg(tisty_flag = "plugin_api_next")]
         opens: placed::opens(session, pass, method, args),
         ..Asked::of(session, pass, hand, stopped)
     };
-    #[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_mut))]
     let mut written = match method {
         Method::DocsUpdate => said.rewritten(&read(args)?),
         Method::DocsAppend => said.appended(&read(args)?),
-        #[cfg(tisty_flag = "plugin_api_next")]
         Method::DocsAddEntry => said.added(&placed::entry_asked(pass, args)?),
-        #[cfg(not(tisty_flag = "plugin_api_next"))]
-        Method::DocsAddEntry => said.added(&read(args)?),
         Method::DocsCreate => said.created(&read(args)?),
         Method::DocsUnflag => said.unflagged(read(args)?),
         Method::DocsMoveEntry => said.moved(&read(args)?),
@@ -122,19 +108,16 @@ pub fn call(
         Method::DocsDeleteEntry => said.deleted(&read(args)?),
         _ => Err(Refused::Unknown.into()),
     }?;
-    #[cfg(tisty_flag = "plugin_api_next")]
-    {
-        // Only a try leaves nothing said, and whoever asked for it answers.
-        if written.said.is_null() {
-            return Ok(written);
-        }
-        if matches!(method, Method::DocsAppend | Method::DocsCreate) {
-            written.said["things"] = Value::Array(Vec::new());
-            written.said["answer"] = json(&tisty_plugin::calls::things::Outcome::Done)?;
-            written.said["review"] = Value::Null;
-        }
-        written.said = crate::plugins::kept::promised::to(pass.speaks_next(), method, written.said);
+    // Only a try leaves nothing said, and whoever asked for it answers.
+    if written.said.is_null() {
+        return Ok(written);
     }
+    if matches!(method, Method::DocsAppend | Method::DocsCreate) {
+        written.said["things"] = Value::Array(Vec::new());
+        written.said["answer"] = json(&tisty_plugin::calls::things::Outcome::Done)?;
+        written.said["review"] = Value::Null;
+    }
+    written.said = crate::plugins::kept::promised::to(pass.speaks_next(), method, written.said);
     let _ = caught_up(session);
     Ok(written)
 }
@@ -240,7 +223,6 @@ impl<'a> Asked<'a> {
         let more = body(&asked.text)?;
         self.changed(asked.id.as_str(), |_, was| {
             // Only the permission to add over that very folder opens one that an assistant obeys.
-            #[cfg(tisty_flag = "plugin_api_next")]
             if self.opens == tisty_plugin::bridge::ADD && agents::claimed(was) {
                 return Err(shown_first());
             }
@@ -270,7 +252,6 @@ impl<'a> Asked<'a> {
             pass: self.pass,
             opens: self.opens,
             stopped: self.stopped,
-            #[cfg(tisty_flag = "plugin_api_next")]
             shown: false,
         };
         judging.judged(now, id, ideas, make)
@@ -319,12 +300,9 @@ impl<'a> Asked<'a> {
     }
 
     fn moved(&self, asked: &DocsMoveEntry) -> Result<Written, Fault> {
-        #[cfg(tisty_flag = "plugin_api_next")]
         let Some((kind, named)) = self.way_of(asked)? else {
             return self.reordered(asked);
         };
-        #[cfg(not(tisty_flag = "plugin_api_next"))]
-        let (kind, named) = (asked.kind, asked.heading.as_str());
         let to = asked.to.0.as_ref().map(|to| to.as_str());
         let today = crate::today();
         let day = match (kind, to) {
@@ -348,7 +326,6 @@ impl<'a> Asked<'a> {
         let (mut now, alone) = held_alone(self.session).map_err(refused)?;
         let mut entry = None;
         let leaving = self.judged(&now, asked.doc.as_str(), Ideas::AsTheyAre, |was| {
-            #[cfg(tisty_flag = "plugin_api_next")]
             let named = match named {
                 placed::Way::Heading(named) => named,
                 placed::Way::Entry(one) => {
@@ -393,7 +370,6 @@ impl<'a> Asked<'a> {
             }
         }?;
         let root = now.paths.docs();
-        #[cfg(tisty_flag = "plugin_api_next")]
         let (from, was, will) = (
             leaving.file.clone(),
             leaving.was.clone(),
@@ -405,11 +381,9 @@ impl<'a> Asked<'a> {
             id: arrived.doc.clone(),
             removed: left.is_some(),
             title: arrived.task.as_ref().map(|made| made.title.clone()),
-            #[cfg(tisty_flag = "plugin_api_next")]
             print: self
                 .prints(&now, &from)
                 .told(left.as_ref().map_or(&was, |_| &will)),
-            #[cfg(tisty_flag = "plugin_api_next")]
             entry: None,
         };
         Ok(Written {
@@ -512,9 +486,6 @@ impl<'a> Asked<'a> {
     }
 
     fn added(&self, asked: &DocsAddEntry) -> Result<Written, Fault> {
-        #[cfg(not(tisty_flag = "plugin_api_next"))]
-        let kind = asked.kind.as_str();
-        #[cfg(tisty_flag = "plugin_api_next")]
         let kind = match self.kind_or_doc(asked)? {
             placed::Into::Kind(kind) => kind,
             placed::Into::Doc(doc) => return self.added_to(doc, asked),
@@ -613,14 +584,9 @@ impl<'a> Asked<'a> {
         })?;
         // It is written already: refused for the look back, it would be written again.
         let whole = docs::read(&root, &file).unwrap_or_else(|_| was.clone());
-        #[cfg(tisty_flag = "plugin_api_next")]
-        {
-            let mut written = self.written(&now, &file, (&was, &whole), whose.told())?;
-            written.said["entry"] = json(&self.came(&now, &file, &was, &whole))?;
-            Ok(written)
-        }
-        #[cfg(not(tisty_flag = "plugin_api_next"))]
-        self.written(&now, &file, (&was, &whole), whose.told())
+        let mut written = self.written(&now, &file, (&was, &whole), whose.told())?;
+        written.said["entry"] = json(&self.came(&now, &file, &was, &whole))?;
+        Ok(written)
     }
 
     // One that cannot be read now is still the sheet of ideas: it is waited for, and no second one made.
@@ -639,7 +605,6 @@ impl<'a> Asked<'a> {
 
     fn created(&self, asked: &DocsCreate) -> Result<Written, Fault> {
         let seed = body(&asked.text)?;
-        #[cfg(tisty_flag = "plugin_api_next")]
         if agents::claimed(seed)
             && self
                 .pass
@@ -653,7 +618,6 @@ impl<'a> Asked<'a> {
         let folder = asked.folder.0.map(|at| at.0);
         let mut now = crate::held(self.session);
         let reached = |one: &str| self.pass.reaches_into(&now.state, folder, one);
-        #[cfg(tisty_flag = "plugin_api_next")]
         let reached = |one: &str| reached(one) || reached(tisty_plugin::bridge::ADD);
         if !reached(PERMISSION) || folder.is_some_and(|at| !now.state.folders.contains_key(&at)) {
             return Err(Refused::Missing.into());
@@ -666,7 +630,6 @@ impl<'a> Asked<'a> {
         if (self.stopped)() {
             return Err(Refused::Cancelled.into());
         }
-        #[cfg(tisty_flag = "plugin_api_next")]
         if asked.only_tries() {
             return Ok(Written::nothing());
         }

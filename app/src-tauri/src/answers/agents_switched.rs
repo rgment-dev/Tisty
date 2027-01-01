@@ -4,7 +4,6 @@ use std::collections::BTreeMap;
 
 use tisty_core::api::syncing::agents::{Ledger, Room, Switches, Went};
 use tisty_core::api::syncing::mirror::Book;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::api::syncing::mirror::{Pause, named};
 
 use super::agents_rest::going_to;
@@ -69,15 +68,10 @@ fn in_the_mirrors(
 
 /// What a switch let go on goes now, and whoever shows the mirrors reads them again.
 pub(crate) fn told(app: &tauri::AppHandle) {
-    #[cfg(tisty_flag = "plugin_api_next")]
-    {
-        use tisty_plugin::watching::MIRROR;
-        let agents = places::whose().plugin;
-        crate::plugins::kept::watches::moved(app, MIRROR, Some(&agents));
-        crate::plugin_mirroring::noted(app);
-    }
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    let _ = app;
+    use tisty_plugin::watching::MIRROR;
+    let agents = places::whose().plugin;
+    crate::plugins::kept::watches::moved(app, MIRROR, Some(&agents));
+    crate::plugin_mirroring::noted(app);
 }
 
 fn switches<T>(
@@ -147,13 +141,11 @@ pub fn agents_left_paused(
 }
 
 /// What is let go on in the mirrors themselves: one of them or all, in one place or in all.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) struct LetGo<'a> {
     pub mirror: Option<&'a str>,
     pub place: Option<&'a str>,
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 impl LetGo<'_> {
     fn reaches(&self, one: &Pause) -> bool {
         let named = |key| named(&places::whose(), key) == one.mirror;
@@ -164,7 +156,6 @@ impl LetGo<'_> {
 
 /// The person let that go on in the mirrors: each switch left with nothing stopped goes back on, and every window looks
 /// again at what is left.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn resumed(
     app: &tauri::AppHandle,
     session: &std::sync::Mutex<Session>,
@@ -181,7 +172,6 @@ pub(crate) fn resumed(
     Ok(())
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn resumed_in(
     session: &Session,
     homes: &Homes,
@@ -210,7 +200,6 @@ pub(crate) fn resumed_in(
 }
 
 /// Whether a switch the person turned off is what stops any of that, so the plugin may not let it go on by itself.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn off_by_switch(
     session: &std::sync::Mutex<Session>,
     plugin: &str,
@@ -224,7 +213,6 @@ pub(crate) fn off_by_switch(
     off_by_switch_in(&crate::held(session), &homes, &here, what)
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn off_by_switch_in(
     session: &Session,
     homes: &Homes,

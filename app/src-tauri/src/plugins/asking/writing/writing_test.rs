@@ -20,7 +20,6 @@ use ulid::Ulid;
 
 use crate::housed::Housed;
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[path = "attack_test.rs"]
 mod attack;
 #[path = "busy_test.rs"]
@@ -31,12 +30,10 @@ mod entry;
 mod fields;
 #[path = "hands_test.rs"]
 mod hands;
-#[cfg(tisty_flag = "plugin_api_next")]
 #[path = "ids_test.rs"]
 mod ids;
 #[path = "move_test.rs"]
 mod moves;
-#[cfg(tisty_flag = "plugin_api_next")]
 #[path = "placed_test.rs"]
 mod placed;
 #[path = "prints_test.rs"]

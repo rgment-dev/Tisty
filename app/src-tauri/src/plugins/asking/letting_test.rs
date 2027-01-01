@@ -1,20 +1,15 @@
 use std::collections::BTreeMap;
-#[cfg(tisty_flag = "plugin_api_next")]
 use std::sync::atomic::{AtomicBool, Ordering};
-#[cfg(tisty_flag = "plugin_api_next")]
 use std::time::{Duration, Instant};
 
 use serde_json::json;
 use tisty_plugin::bridge::METHODS;
 use tisty_plugin::calls::{Ask, By, Lacks};
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::manifest::Reach;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::record::Grant;
 use tisty_plugin::trust::Provenance;
 
 use super::*;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::asking::sends::{Leaving, To, Word};
 
 // Which ones talked is known to the whole process, so each test has its own.
@@ -99,7 +94,6 @@ fn every_call_that_does_more_than_read_says_whether_it_leaves_tisty() {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 const NEXT_STAYS: &[&str] = &[
     "clock.set",
     "device.record",
@@ -137,7 +131,6 @@ const NEXT_STAYS: &[&str] = &[
     "texts.openLink",
 ];
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn every_call_of_the_next_minor_says_whether_it_leaves_tisty_too() {
     use tisty_plugin::family::{Does, doors};
@@ -160,7 +153,6 @@ fn only_the_window_is_told_that_it_is_asked_elsewhere() {
     );
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn one_that_talked_makes_no_mirror_write_what_the_person_is_not_shown() {
     let board = board("it-keeps-a-mirror");
@@ -187,7 +179,6 @@ fn what_sends_is_the_network_and_all_that_goes_beyond_tisty() {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_call_of_the_next_minor_sends_when_it_goes_beyond_tisty() {
     let next = |name| Method::Next(tisty_plugin::family::door(name).unwrap());
@@ -233,7 +224,6 @@ fn only_one_that_talked_and_may_not_ask_is_told_what_it_lacks() {
     );
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn confirmed() -> Grant {
     Grant {
         id: CONFIRMED.to_owned(),
@@ -243,7 +233,6 @@ fn confirmed() -> Grant {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn declaring(id: &str) -> Installed {
     Installed {
         api: "1.1.0".to_owned(),
@@ -252,12 +241,10 @@ fn declaring(id: &str) -> Installed {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn let_to_send(id: &str) -> Installed {
     tisty_plugin::update::allow(declaring(id), &confirmed(), true).unwrap()
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn one_that_talked_sends_only_while_the_person_lets_it_ask() {
     let private = tempfile::tempdir().unwrap();
@@ -288,7 +275,6 @@ fn one_that_talked_sends_only_while_the_person_lets_it_ask() {
     held_back();
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn what_writes_outside_unseen_stays_shut_to_one_that_talked() {
     let private = tempfile::tempdir().unwrap();
@@ -309,7 +295,6 @@ fn what_writes_outside_unseen_stays_shut_to_one_that_talked() {
     );
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_mirror_that_would_write_unseen_is_told_what_it_lacks_before_it_is_called() {
     let private = tempfile::tempdir().unwrap();
@@ -330,10 +315,8 @@ fn a_mirror_that_would_write_unseen_is_told_what_it_lacks_before_it_is_called() 
     assert_eq!(lacking(private.path(), &record, set), None);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 struct Note;
 
-#[cfg(tisty_flag = "plugin_api_next")]
 impl Leaves for Note {
     fn leaving(&self) -> Leaving {
         Leaving {
@@ -344,7 +327,6 @@ impl Leaves for Note {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn sent_on(word: Word, id: &str) -> Result<Yes<Note>, Fault> {
     let private = tempfile::tempdir().unwrap();
     crate::plugins::kept::talked::keep(private.path(), id).unwrap();
@@ -381,7 +363,6 @@ fn sent_on(word: Word, id: &str) -> Result<Yes<Note>, Fault> {
     })
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn what_one_that_talked_and_is_let_to_send_leaves_only_on_the_yes() {
     assert!(sent_on(Word::Yes, "it-sends-on-a-yes").is_ok());

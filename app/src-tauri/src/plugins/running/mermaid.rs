@@ -6,7 +6,6 @@ use crate::plugins::running::bundled::backs_at;
 use crate::{Answer, Refusal, Session, held};
 
 /// Or another package that comes later under the same name would draw what the person never gave it.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn mermaid_forgotten(session: &Mutex<Session>, id: &str) -> Answer<()> {
     if held(session).config.plugins_mermaid.as_deref() == Some(id) {
         held(session).keep(|config| config.plugins_mermaid = None)?;

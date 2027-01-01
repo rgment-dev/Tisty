@@ -144,7 +144,6 @@ fn choosing_none_leaves_the_diagrams_to_tisty_again() {
     assert_eq!(kept(&session), None);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn one_taken_away_is_forgotten_and_the_choice_of_another_stays() {
     let (_room, session) = room();

@@ -173,7 +173,6 @@ pub(crate) fn rewritten(
 }
 
 /// The block this window has open, and whose it is.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn fenced_of(views: &Views, label: &str) -> Option<Fenced> {
     match viewing::shown_in(views, label).ok()? {
         Shown::Block(fenced) => Some(fenced),

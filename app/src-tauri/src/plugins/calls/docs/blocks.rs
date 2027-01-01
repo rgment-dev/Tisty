@@ -52,7 +52,6 @@ pub fn found(
         .package
         .languages(&paths.plugins(), drawer)
         .ok_or(Refused::Failed)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     {
         let chosen = crate::plugins::kept::drawers::Chosen::read(&paths.private());
         languages.retain(|one| chosen.leaves(one, asked.package.id()));

@@ -183,7 +183,6 @@ fn meter(one: &Installed, runs: &[&SkillRun], zone: &jiff::tz::TimeZone) -> Skil
 }
 
 /// What a call of the skill of that text may name it by; empty when it is not one.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn called_in(card: &Card, body: &str) -> BTreeSet<String> {
     match card.kind == Kind::Skill && skill_file(card) {
         true => installed_of(card, body, BTreeSet::new()).called,
@@ -192,7 +191,6 @@ pub(crate) fn called_in(card: &Card, body: &str) -> BTreeSet<String> {
 }
 
 /// The skills of this computer and each time one was called.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) struct Skills {
     all: Vec<(String, Installed)>,
     /// `None` while the person does not let Tisty look.
@@ -200,7 +198,6 @@ pub(crate) struct Skills {
 }
 
 /// The documents a call of a skill may have been of, since a line of a call names no document, and those calls.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) struct Called<'a> {
     pub docs: Vec<String>,
     /// Every use of any of them, or `None` while the person does not let Tisty look.
@@ -208,7 +205,6 @@ pub(crate) struct Called<'a> {
     pub unseen: Vec<String>,
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 impl Skills {
     pub(crate) fn of(&self, file: &str) -> Option<Called<'_>> {
         let (_, own) = self.all.iter().find(|(one, _)| one == file)?;
@@ -222,7 +218,6 @@ impl Skills {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn skills(
     session: &Mutex<Session>,
     here: &str,

@@ -160,7 +160,6 @@ fn leaving_tisty_stops_once_at_each_window_with_something_to_lose() {
 }
 
 /// Closing the page stops its call and a permission taken back fails its pass: `device.record` waits on both.
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_page_closed_or_a_permission_taken_back_cuts_the_recording_and_leaves_nothing() {
     use std::sync::atomic::AtomicUsize;

@@ -17,11 +17,9 @@ use tisty_plugin::stands::Stands;
 use super::folders::Given;
 use super::found::doc_named;
 
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod asked;
 
 pub(crate) const FILE: &str = "addon-trees.json";
-#[cfg(tisty_flag = "plugin_api_next")]
 const ROWS: &str = "rows";
 pub(crate) const A_SECOND: Duration = Duration::from_secs(1);
 
@@ -33,7 +31,6 @@ pub(crate) struct Shown {
     pub marks: BTreeMap<String, String>,
     /// The rows with those that ask for documents, when some do. Apart, so a Tisty that knows nothing of them still
     /// reads the rest.
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asked: Option<Vec<TreeRow>>,
 }

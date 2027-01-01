@@ -15,7 +15,6 @@ pub enum Asked {
     Keys,
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 impl Asked {
     pub fn set(key: &str, value: Value) -> Result<Self, Refused> {
         match value_ok(&value) {
@@ -25,7 +24,6 @@ impl Asked {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 pub fn every(
     private: &Path,
     id: &str,

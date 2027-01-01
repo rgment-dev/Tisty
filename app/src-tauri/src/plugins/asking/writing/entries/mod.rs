@@ -5,7 +5,6 @@ use serde_json::Value;
 use tisty_core::api::documents::entries::{self, At, By, Changed, Unchanged};
 use tisty_core::api::documents::kinds::{self, Rewrite};
 use tisty_core::api::documents::policy;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::event::{Flag, Idea, Op};
 use tisty_core::model::Kept;
 use tisty_plugin::calls::docs::{DocsDeleteEntry, DocsUpdateEntry};
@@ -68,17 +67,6 @@ impl Asked<'_> {
             print: &asked.print,
             entry: asked.entry.as_str(),
         };
-        #[cfg(not(tisty_flag = "plugin_api_next"))]
-        {
-            let to = Changed {
-                text: Some(body(&asked.text)?),
-                ..Changed::default()
-            };
-            self.in_place(of, Keeps::AsAlways, |was, by, at| {
-                entries::changed(was, by, at, &to)
-            })
-        }
-        #[cfg(tisty_flag = "plugin_api_next")]
         self.changed_in_place(of, asked)
     }
 
@@ -186,7 +174,6 @@ fn without_words(was: &str, by: By, at: At) -> Result<String, Unchanged> {
 }
 
 /// Where that entry is, while what the plugin read of it still stands.
-#[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_variables))]
 pub(super) fn placed(
     now: &Session,
     prints: &Prints<'_>,
@@ -197,7 +184,6 @@ pub(super) fn placed(
     if let Some(at) = At::read(of.entry) {
         return prints.stands(of.print, was).map(|()| at);
     }
-    #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(kept) = kept.filter(|_| entries::is_id(of.entry)) {
         let read = now.entries_as_they_are(kept, was, by);
         let found = read.found(of.entry).ok_or(Refused::Missing)?;
@@ -208,12 +194,9 @@ pub(super) fn placed(
 }
 
 pub(super) fn names_by_id(entry: &str) -> bool {
-    cfg!(tisty_flag = "plugin_api_next") && entries::is_id(entry)
+    entries::is_id(entry)
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 pub mod drafted;
-#[cfg(tisty_flag = "plugin_api_next")]
 mod next;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(super) use next::named;

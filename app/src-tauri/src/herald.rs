@@ -362,11 +362,9 @@ pub fn watch(
         let mut round = std::time::Instant::now();
         rebooked(&app, &mut watching, &paths);
         let mut waiting = Waiting::default();
-        #[cfg(tisty_flag = "plugin_api_next")]
         let mut around = crate::plugins::running::watched::Surroundings::default();
         loop {
             std::thread::sleep(LISTENS);
-            #[cfg(tisty_flag = "plugin_api_next")]
             survived(
                 || crate::plugins::running::alarms::round(&app),
                 channel::HERALD,
@@ -375,22 +373,16 @@ pub fn watch(
             );
             if moved.taken() {
                 let _ = ToWindow::Brain.everywhere(&app);
-                #[cfg(tisty_flag = "plugin_api_next")]
                 crate::plugins::kept::watches::linked(&app);
             }
-            #[cfg(tisty_flag = "plugin_api_next")]
             around.look(&app);
             let bell = stirring::rung(&paths);
             let nudged = nudge.taken();
-            #[cfg(tisty_flag = "plugin_api_next")]
             if nudged || bell != heard {
                 crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Stirred);
             }
             let plugins_hear = crate::plugin_events::wanted(&app);
-            #[cfg(tisty_flag = "plugin_api_next")]
             let watched = crate::plugins::kept::watches::wanted(&app);
-            #[cfg(not(tisty_flag = "plugin_api_next"))]
-            let watched = false;
             let soon = nudged && (plugins_hear || watched);
             if bell == heard && round.elapsed() < EVERY && !soon {
                 if nudged {
@@ -416,7 +408,6 @@ pub fn watch(
             ) else {
                 continue;
             };
-            #[cfg(tisty_flag = "plugin_api_next")]
             if read && watching.known {
                 survived(
                     || {
@@ -463,7 +454,6 @@ pub fn watch(
             since = if read { onward(now, kept) } else { since };
             // Last, so nothing of the person's waits for the session to read the store again.
             waiting.ends(&mut watching, |written, stood, states| {
-                #[cfg(tisty_flag = "plugin_api_next")]
                 if !crate::plugins::running::watched::tells(&app, written, stood, states) {
                     return false;
                 }

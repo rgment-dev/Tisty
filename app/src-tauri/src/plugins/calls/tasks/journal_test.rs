@@ -419,8 +419,7 @@ fn a_record_is_given_with_every_field() {
     let mut cards = records_of(&state, mine);
 
     let named = cards["items"][0].as_object_mut().unwrap().remove("type");
-    let next = cfg!(tisty_flag = "plugin_api_next").then(|| json!("pr"));
-    assert_eq!(named, next);
+    assert_eq!(named, Some(json!("pr")));
     assert_eq!(
         cards,
         json!({"next": null, "items": [{

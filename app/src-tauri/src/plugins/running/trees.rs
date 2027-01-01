@@ -18,7 +18,6 @@ use crate::plugins::door::folders::folder_reached;
 use crate::plugins::door::reach::doc_reached;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::folders::Given;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::trees::asked;
 use crate::plugins::kept::trees::{Ground, Said, Shelf, Shown, Sight, Spot, only};
 use crate::{Session, held};
@@ -35,25 +34,17 @@ pub struct Standing {
     /// The documents that say something else than when the plugin told how they stood.
     pub unsure: Vec<String>,
     /// Whether some of its rows ask for documents.
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub asks: bool,
     /// The documents its rows ask for that are after them, and why.
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub apart: BTreeMap<String, asked::Apart>,
 }
 
 fn told(sight: &Sight<'_>, ground: Ground<'_>, tree: String, shown: Shown) -> Standing {
-    #[cfg(tisty_flag = "plugin_api_next")]
     let said = shown.asked.unwrap_or(shown.rows);
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    let said = shown.rows;
     let rows = sight.within(said);
     let now = sight.marks(&rows);
-    #[cfg(tisty_flag = "plugin_api_next")]
     let (asks, asked::Answered { rows, apart }) =
         (asked::any(&rows), asked::answered(sight, ground, rows));
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    let _ = ground;
     let unsure = now
         .into_iter()
         .filter(|(id, now)| shown.marks.get(id) != Some(now))
@@ -66,9 +57,7 @@ fn told(sight: &Sight<'_>, ground: Ground<'_>, tree: String, shown: Shown) -> St
         folder: sight.spot.folder().map(|id| id.to_string()),
         rows,
         unsure,
-        #[cfg(tisty_flag = "plugin_api_next")]
         asks,
-        #[cfg(tisty_flag = "plugin_api_next")]
         apart,
     }
 }

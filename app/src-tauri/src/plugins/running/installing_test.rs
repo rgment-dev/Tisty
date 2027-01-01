@@ -14,7 +14,6 @@ use tisty_plugin::{Refusal as Refused, admit};
 use super::*;
 use crate::plugins::kept::asked::{granted, offered};
 use crate::plugins::kept::community::community_waits;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::record::given_again;
 use crate::plugins::kept::record::{let_go_unserved, recorded};
 use crate::plugins::running::bundled::copy_of;
@@ -25,7 +24,6 @@ use crate::plugins::running::looking::{
     read_folder, refused, warning,
 };
 use crate::plugins::running::mermaid::mermaid_chosen;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::running::mermaid::mermaid_forgotten;
 use crate::plugins::running::places::path_of;
 use crate::plugins::running::refusals::code;

@@ -6,7 +6,6 @@ use std::time::Instant;
 
 use serde_json::Value;
 use tisty_core::State;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::trees::{MOST_IN_A_SECOND, TreeShow, fits};
 use tisty_plugin::calls::{Fault, Refused};
@@ -14,9 +13,7 @@ use tisty_plugin::stands::Stands;
 
 use crate::plugins::Pass;
 use crate::plugins::kept::folders::Given;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::promised;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::trees::asked;
 use crate::plugins::kept::trees::{Shown, Sight, Spot, Trees, keep};
 use crate::to_window::ToWindow;
@@ -43,7 +40,6 @@ fn show(
     let places = given.all().filter(|(_, whose)| *whose == pass.id()).count();
     trees.paced(pass.id(), MOST_IN_A_SECOND * places.max(1), now)?;
     let asked = TreeShow::read(args)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     promised::taken(pass.speaks_next(), Method::TreeShow, args)?;
     let manifest = pass.package().manifest(here.cache).ok_or(Refused::Failed)?;
     let mut all = manifest.contributes.trees.iter();
@@ -68,18 +64,13 @@ fn show(
         docs: &|kept| pass.reads(here.state, kept),
         folders: &|id| pass.sees_folder(here.state, id),
     };
-    #[cfg(tisty_flag = "plugin_api_next")]
     asked::fits(&asked.rows)?;
     let rows = sight.within(asked.rows);
     let shown = Shown {
         root: tree.root,
         marks: sight.marks(&rows),
-        #[cfg(tisty_flag = "plugin_api_next")]
         asked: asked::any(&rows).then(|| rows.clone()),
-        #[cfg(tisty_flag = "plugin_api_next")]
         rows: asked::without(rows),
-        #[cfg(not(tisty_flag = "plugin_api_next"))]
-        rows,
     };
     let place = (tree.id.as_str(), spot.folder());
     Ok(keep(

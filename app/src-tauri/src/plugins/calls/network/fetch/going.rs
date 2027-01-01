@@ -51,7 +51,6 @@ impl Leaves for Going {
     }
 }
 
-#[cfg_attr(not(tisty_flag = "plugin_api_next"), allow(unused_variables))]
 pub(crate) fn call(
     app: &tauri::AppHandle,
     label: &str,
@@ -65,40 +64,31 @@ pub(crate) fn call(
             .paths
             .clone()
     };
-    #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(after) = after(args)? {
         let said = more(pass, args, &after, &paths())?;
         return Ok(tisty_plugin::calls::json(&said)?);
     }
     let asked = asked(pass, args)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     let reader = carried::Reader::of(app, label, pass, &asked)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     let stopped = &|| stopped() || !reader.stands();
     let letting = pass.way_out(app, stopped)?;
     // Held while the person reads too: told busy after their yes, they would have read it for nothing.
     let _place = Place::for_as_long(asked.patience, &asked.plugin)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     let (asked, veiled) = carried::brought(asked, &|of| reader.read(of, stopped))?;
     let out = |going| {
         let yes = letting.out(going)?;
-        #[cfg(tisty_flag = "plugin_api_next")]
         reader.still(stopped)?;
         Ok(yes)
     };
-    #[cfg(tisty_flag = "plugin_api_next")]
     let of = whose(&asked);
     let said = let_go(asked, letting.asks(), &paths(), &out, stopped)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     let said = parts::first(of, Fetched { veiled, ..said });
     Ok(tisty_plugin::calls::json(&said)?)
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 const BESIDE_AFTER: [&str; 4] = ["url", "account", "secret", "after"];
 
 /// The part of an answer Tisty kept that a call asks for, which goes with nothing that would send another.
-#[cfg(tisty_flag = "plugin_api_next")]
 fn after(args: &Value) -> Result<Option<String>, Fault> {
     let said: NetworkFetch = read(args)?;
     let Some(after) = said.after.0 else {
@@ -112,7 +102,6 @@ fn after(args: &Value) -> Result<Option<String>, Fault> {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(super) fn whose(asked: &Asked) -> parts::Whose {
     parts::Whose {
         plugin: asked.plugin.clone(),
@@ -123,7 +112,6 @@ pub(super) fn whose(asked: &Asked) -> parts::Whose {
 }
 
 /// Given only while the plugin may still reach where it came from, with what it was asked with.
-#[cfg(tisty_flag = "plugin_api_next")]
 fn more(pass: &Pass, args: &Value, after: &str, paths: &Paths) -> Result<Fetched, Fault> {
     let asked = asked(pass, args)?;
     let _place = Place::for_as_long(asked.patience, &asked.plugin)?;
@@ -133,11 +121,9 @@ fn more(pass: &Pass, args: &Value, after: &str, paths: &Paths) -> Result<Fetched
 
 /// Whether what the person gave for it is still given. No key is read.
 fn stands(asked: &Asked, private: &Path) -> Result<(), Fault> {
-    #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(may) = asked.given {
         given::open_to(private, asked, may)?;
     }
-    #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(name) = &asked.account {
         account::open_to(private, asked, name)?;
     }
@@ -160,18 +146,14 @@ fn let_go(
     out: &dyn Fn(Going) -> Result<Yes<Going>, Fault>,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Fetched, Fault> {
-    #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(may) = asked.given {
         // Told before anyone is asked, and looked at again after the yes.
         given::open_to(&paths.private(), &asked, may)?;
     }
-    #[cfg(tisty_flag = "plugin_api_next")]
     let account = match &asked.account {
         Some(name) => Some(account::open_to(&paths.private(), &asked, name)?.service()),
         None => None,
     };
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    let account = None;
     let key = || keyed(&asked, Some(paths));
     if !asks {
         let first = key()?;
@@ -243,7 +225,6 @@ fn at_last(
 }
 
 /// `follows`: whether it goes on by itself where it is sent, which it does only when nobody is asked.
-#[cfg_attr(not(tisty_flag = "plugin_api_next"), allow(unused_variables))]
 fn reached(
     asked: Asked,
     key: Option<Key>,
@@ -252,9 +233,7 @@ fn reached(
     stopped: &dyn Fn() -> bool,
 ) -> Result<Reached, Refused> {
     // No redirect takes the key of an account anywhere: it is the answer.
-    #[cfg(tisty_flag = "plugin_api_next")]
     let follows = follows && asked.account.is_none();
-    #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(may) = asked.given {
         return given::reached(asked, may, &paths.private(), follows, stopped);
     }
@@ -322,7 +301,6 @@ fn sent_on(asked: &Asked, status: u16, to: &str) -> Option<Asked> {
         307 | 308 => true,
         _ => return None,
     };
-    #[cfg(tisty_flag = "plugin_api_next")]
     if asked.account.is_some() {
         return None;
     }
@@ -333,7 +311,6 @@ fn sent_on(asked: &Asked, status: u16, to: &str) -> Option<Asked> {
         Some(_) => vec![its_own.to_owned()],
         None => asked.hosts.clone(),
     };
-    #[cfg(tisty_flag = "plugin_api_next")]
     let reaches = match asked.given {
         Some(_) => {
             url.origin() == asked.url.origin()
@@ -342,8 +319,6 @@ fn sent_on(asked: &Asked, status: u16, to: &str) -> Option<Asked> {
         }
         None => within(&hosts, &url),
     };
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    let reaches = within(&hosts, &url);
     if !reaches {
         return None;
     }

@@ -54,7 +54,6 @@ pub fn withdraw(private: &Path, id: &str, site: &str) -> tisty_core::Result<()> 
 
 /// With the ones the person gave it to connect to, which go when these do.
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::given_sites::forget(private, id)?;
     let _one = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
     let at = file(private, id);

@@ -7,7 +7,6 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use reqwest::Url;
-#[cfg(tisty_flag = "plugin_api_next")]
 use reqwest::header::CONTENT_TYPE;
 use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderName, HeaderValue, LOCATION};
 use serde_json::Value;
@@ -16,7 +15,6 @@ use tisty_plugin::calls::computer::{
     Fetched, LONGEST_SENT, MOST_HEADERS, NetworkFetch, SecretSent, Verb,
 };
 use tisty_plugin::calls::docs::cut;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::network::{AnswerForm, LONGEST_FETCHED, LONGEST_WAIT_SECONDS};
 use tisty_plugin::calls::{Cause, Fault, Reason, read};
 use tisty_plugin::settings::{Kind, PERMISSION, Setting};
@@ -27,28 +25,20 @@ use crate::plugin_bridge::{LONGEST_BODY, Refused, lacks};
 use crate::plugins::Pass;
 use crate::plugins::asking::sends::{Item, What};
 use crate::plugins::kept::approved::Package;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::parts;
 use crate::plugins::kept::secrets::{LONGEST_HIDDEN, SHORTEST_HIDDEN};
 
 mod going;
 pub(crate) use going::call;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub mod account;
-#[cfg(tisty_flag = "plugin_api_next")]
 mod carried;
-#[cfg(tisty_flag = "plugin_api_next")]
 mod given;
-#[cfg(tisty_flag = "plugin_api_next")]
 mod shaped;
 
 // For the whole call, its answer read included, and under the window's own limit: the plugin hears what happened.
 const PATIENCE: Duration = Duration::from_secs(8);
 // How long it rests before a reading that got no answer goes once more.
-const AGAIN: &[Duration] = match cfg!(tisty_flag = "plugin_api_next") {
-    true => &[Duration::from_millis(250), Duration::from_secs(1)],
-    false => &[],
-};
+const AGAIN: &[Duration] = &[Duration::from_millis(250), Duration::from_secs(1)];
 const LONGEST_HEADER: usize = 4096;
 // A character takes four bytes at most, so this never cuts what the body's own limit would keep.
 const MOST_READ: usize = LONGEST_BODY * 4;
@@ -108,14 +98,10 @@ pub struct Asked {
     /// Which secret goes with it, and how: never the secret.
     pub secret: Option<Sends>,
     /// Set when no approved host has it, so only a site the person gave would.
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub given: Option<given::May>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub account: Option<account::Named>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub form: Option<AnswerForm>,
     /// What Tisty reads for it before it goes, in place of a body.
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub brings: Option<carried::Brings>,
 }
 
@@ -207,7 +193,6 @@ impl Hidden {
     }
 
     /// Whether one is there once the marks that keep a letter from meaning something else are taken away.
-    #[cfg(tisty_flag = "plugin_api_next")]
     fn shows_in(&self, said: &str) -> bool {
         let bare = |said: &str| Zeroizing::new(said.replace('\\', ""));
         let said = bare(said);
@@ -310,7 +295,6 @@ fn sends(pass: &Pass, said: SecretSent, beside: &HeaderMap) -> Result<Sends, Fau
 
 /// Reads the secret a call names, once Tisty's own locks are let go: the system may stop to ask the person.
 fn keyed(asked: &Asked, paths: Option<&Paths>) -> Result<Option<Key>, Fault> {
-    #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(name) = &asked.account {
         let private = paths.ok_or(Refused::Failed)?.private();
         return Ok(Some(account::keyed(&private, asked, name)?));
@@ -415,7 +399,6 @@ fn verb(said: Verb) -> reqwest::Method {
 }
 
 /// What came after the first minor, which one made for that is told it has nothing of.
-#[cfg(tisty_flag = "plugin_api_next")]
 fn later(said: &NetworkFetch) -> Option<&'static str> {
     let all = [
         ("account", said.account.0.is_some()),
@@ -431,33 +414,26 @@ fn later(said: &NetworkFetch) -> Option<&'static str> {
 
 pub(crate) fn asked(pass: &Pass, args: &Value) -> Result<Asked, Fault> {
     let said: NetworkFetch = read(args)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     if !pass.speaks_next()
         && let Some(later) = later(&said)
     {
         return Err(Fault::invalid(later));
     }
     let mut url = Url::parse(said.url.as_str()).map_err(|_| Fault::invalid("url"))?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     let account = said.account.0.map(|name| account::Named {
         name: name.into_string(),
         given: pass.services(),
     });
     // An account opens the hosts of the accounts, and nothing else does with one.
-    #[cfg(tisty_flag = "plugin_api_next")]
     let hosts = match &account {
         Some(account) => account.hosts(pass)?,
         None => pass.sites(),
     };
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    let hosts = pass.sites();
     let listed = within(&hosts, &url);
-    #[cfg(tisty_flag = "plugin_api_next")]
     let given = match listed || account.is_some() {
         true => None,
         false => given::may(pass),
     };
-    #[cfg(tisty_flag = "plugin_api_next")]
     let listed = listed || given.is_some();
     if !listed {
         return Err(Refused::Lacks(lacks::Lacks::host()).into());
@@ -473,7 +449,6 @@ pub(crate) fn asked(pass: &Pass, args: &Value) -> Result<Asked, Fault> {
         return Err(Refused::TooBig.into());
     }
     let body = body.as_deref().map(Load::text);
-    #[cfg(tisty_flag = "plugin_api_next")]
     let carried::Carried { body, brings } = carried::said(carried::Said {
         sends: !bare,
         body,
@@ -481,7 +456,6 @@ pub(crate) fn asked(pass: &Pass, args: &Value) -> Result<Asked, Fault> {
         file: said.file.0,
         parts: said.parts.0,
     })?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     let patience = match said.wait_seconds.0 {
         Some(long) if !(1..=LONGEST_WAIT_SECONDS).contains(&long) => {
             return Err(Fault::invalid("waitSeconds"));
@@ -489,19 +463,14 @@ pub(crate) fn asked(pass: &Pass, args: &Value) -> Result<Asked, Fault> {
         Some(long) => Duration::from_secs(long.into()),
         None => PATIENCE,
     };
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    let patience = PATIENCE;
     let headers = headers(said.headers.0.unwrap_or_default())?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     if matches!(brings, Some(carried::Brings::Parts(_))) && headers.contains_key(CONTENT_TYPE) {
         return Err(Fault::invalid("headers"));
     }
     // A secret is saved for one host of the manifest, on its own port: no site the person gave is that one.
-    #[cfg(tisty_flag = "plugin_api_next")]
     if given.is_some() && said.secret.0.is_some() {
         return Err(Fault::invalid("secret"));
     }
-    #[cfg(tisty_flag = "plugin_api_next")]
     if account.is_some() {
         account::alone(said.secret.0.is_some(), &headers)?;
     }
@@ -519,13 +488,9 @@ pub(crate) fn asked(pass: &Pass, args: &Value) -> Result<Asked, Fault> {
         hosts,
         patience,
         secret,
-        #[cfg(tisty_flag = "plugin_api_next")]
         given,
-        #[cfg(tisty_flag = "plugin_api_next")]
         account,
-        #[cfg(tisty_flag = "plugin_api_next")]
         form: said.form.0,
-        #[cfg(tisty_flag = "plugin_api_next")]
         brings,
     })
 }
@@ -624,13 +589,10 @@ async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result
     if let Some(body) = asked.body {
         request = request.body(body.bytes.to_vec());
     }
-    #[cfg(tisty_flag = "plugin_api_next")]
     let unsent = |why: reqwest::Error| match asked.given.is_some() && given::moved(&why) {
         true => Refused::Unfit,
         false => Refused::Failed,
     };
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    let unsent = |_: reqwest::Error| Refused::Failed;
     let mut answer = request.send().await.map_err(unsent)?;
     let status = answer.status().as_u16();
     let to = answer
@@ -645,10 +607,7 @@ async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result
             Some(((*name).to_owned(), told(value.to_owned())))
         })
         .collect();
-    #[cfg(tisty_flag = "plugin_api_next")]
     let most = asked.form.map_or(MOST_READ, |_| LONGEST_FETCHED);
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    let most = MOST_READ;
     let mut bytes = Vec::new();
     while bytes.len() <= most {
         match answer.chunk().await.map_err(|_| Refused::Failed)? {
@@ -656,7 +615,6 @@ async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result
             None => break,
         }
     }
-    #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(form) = asked.form.filter(|_| bytes.len() <= most) {
         let from = shaped::From {
             url: answer.url(),
@@ -690,11 +648,8 @@ async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result
         status,
         headers,
         body,
-        #[cfg(tisty_flag = "plugin_api_next")]
         content: None,
-        #[cfg(tisty_flag = "plugin_api_next")]
         next: None,
-        #[cfg(tisty_flag = "plugin_api_next")]
         veiled: 0,
     };
     Ok(Reached { said, to })

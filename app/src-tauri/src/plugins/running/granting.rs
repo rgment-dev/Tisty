@@ -70,7 +70,6 @@ fn switched(
     if record.granted.len() == before.granted.len() {
         return Err(Refusal::of("notOffered"));
     }
-    #[cfg(tisty_flag = "plugin_api_next")]
     let record = crate::plugins::door::taken_back::widening_nothing(state, &before, record, &[]);
     Ok(record)
 }
@@ -104,7 +103,6 @@ pub fn plugin_grant(
     if !record.is_as_judged(&judged) {
         return Err(Refusal::of("lookAgain"));
     }
-    #[cfg(tisty_flag = "plugin_api_next")]
     let before = record.clone();
     let changed = switched(
         record,
@@ -114,14 +112,11 @@ pub fn plugin_grant(
         within.as_ref(),
         &now.state,
     )?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::synced::turned(&now, &before, &changed)
         .map_err(|_| Refusal::of("unwritable"))?;
     // What the person turns on or off holds for the very next call, not only once the plugins open again.
-    #[cfg(tisty_flag = "plugin_api_next")]
     let after = changed.clone();
     let record = recorded(&cache, changed);
-    #[cfg(tisty_flag = "plugin_api_next")]
     if record.is_err() {
         let _ = crate::plugins::kept::synced::turned(&now, &after, &before);
     }
@@ -131,14 +126,11 @@ pub fn plugin_grant(
     {
         live.close(&record.id);
     }
-    #[cfg(tisty_flag = "plugin_api_next")]
     let changed = record.clone();
     app.state::<crate::plugins::kept::approved::Approved>()
         .renew(record);
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::watches::moved(app, tisty_plugin::watching::REACH, Some(&id));
     drop(now);
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::running::history_kept::heard(&session, &changed);
     setup::tell(app, window.label(), Changed::of(&id));
     Ok(())

@@ -44,7 +44,6 @@ impl Package {
         Self(Box::new(record.clone()))
     }
 
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub fn id(&self) -> &str {
         &self.0.id
     }

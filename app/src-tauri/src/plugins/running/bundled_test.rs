@@ -1323,7 +1323,6 @@ fn the_first_time_is_not_spent_when_the_copy_cannot_be_put_in_place() {
 }
 
 /// The next version of a package, asking for one permission more that it can do without.
-#[cfg(tisty_flag = "plugin_api_next")]
 fn offering_more(from: &Path, to: &Path, more: &str) -> String {
     changed(from, to, |manifest| {
         manifest["version"] = "99.0.0".into();
@@ -1333,7 +1332,6 @@ fn offering_more(from: &Path, to: &Path, more: &str) -> String {
     })
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn changed(from: &Path, to: &Path, change: impl FnOnce(&mut serde_json::Value)) -> String {
     let mut contents = BTreeMap::new();
     read(from, "", &mut contents).unwrap();
@@ -1352,7 +1350,6 @@ fn changed(from: &Path, to: &Path, change: impl FnOnce(&mut serde_json::Value)) 
     Package::from_contents(contents).unwrap().print()
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn the_five_stay_open_when_a_new_version_offers_one_more_and_it_is_asked_as_it_is_used() {
     use crate::plugin_bridge::lacks::{Ask, person};
@@ -1402,12 +1399,10 @@ fn the_five_stay_open_when_a_new_version_offers_one_more_and_it_is_asked_as_it_i
 }
 
 /// What is on disk once a start that ends right there brings an official of 1.1 that asks for those, needing none.
-#[cfg(tisty_flag = "plugin_api_next")]
 fn brought(cache: &Path, version: &str, asks: &[&str]) -> Installed {
     brought_while(cache, version, asks, &|| ())
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn brought_while(cache: &Path, version: &str, asks: &[&str], meanwhile: &dyn Fn()) -> Installed {
     let carried = tempfile::tempdir().unwrap();
     let to = carried.path().join("ideas");
@@ -1428,7 +1423,6 @@ fn brought_while(cache: &Path, version: &str, asks: &[&str], meanwhile: &dyn Fn(
 }
 
 /// One that reads only the folder told, and mirrors with no folder of its own.
-#[cfg(tisty_flag = "plugin_api_next")]
 fn reading_one_folder(cache: &Path) -> (Installed, Grant) {
     let work = tisty_core::model::FolderId::generate().to_string();
     let mut record = brought(cache, "98.0.0", &["docs.read", "mirror.out"]);
@@ -1441,7 +1435,6 @@ fn reading_one_folder(cache: &Path) -> (Installed, Grant) {
     (record, held)
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_version_brought_without_the_reading_is_first_written_down_held_to_its_folder() {
     let cache = tempfile::tempdir().unwrap();
@@ -1450,7 +1443,6 @@ fn a_version_brought_without_the_reading_is_first_written_down_held_to_its_folde
     assert_eq!((&*now.version, now.granted), ("99.0.0", vec![held]));
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn what_is_taken_back_while_a_version_is_being_brought_stays_taken_back() {
     let cache = tempfile::tempdir().unwrap();
@@ -1464,7 +1456,6 @@ fn what_is_taken_back_while_a_version_is_being_brought_stays_taken_back() {
     assert_eq!((&*now.version, now.granted), ("99.0.0", vec![held]));
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn an_official_whose_reading_was_taken_back_under_an_older_tisty_comes_back_held_to_its_folder() {
     let cache = tempfile::tempdir().unwrap();

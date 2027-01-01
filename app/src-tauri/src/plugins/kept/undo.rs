@@ -47,10 +47,6 @@ pub struct Done {
 }
 
 impl Done {
-    #[cfg_attr(
-        not(any(test, tisty_flag = "plugin_api_next")),
-        expect(dead_code, reason = "only the calls of the next minor use it")
-    )]
     pub fn new(did: Did, title: &str) -> Self {
         Self {
             did,
@@ -59,7 +55,6 @@ impl Done {
         }
     }
 
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub fn several(self, count: usize) -> Self {
         Self {
             count: Some(count),
@@ -69,10 +64,6 @@ impl Done {
 }
 
 /// What a plugin calls something, on one line and with nothing that hides or turns around what the person reads.
-#[cfg_attr(
-    not(any(test, tisty_flag = "plugin_api_next")),
-    expect(dead_code, reason = "only the calls of the next minor use it")
-)]
 pub fn as_seen(said: &str) -> String {
     plainly(&one_line(said))
         .chars()
@@ -157,10 +148,6 @@ impl<B: Clone> Offers<B> {
 }
 
 /// Tells the person what a plugin did, with a way to take it back. `back` judges for itself whether it still can.
-#[cfg_attr(
-    not(tisty_flag = "plugin_api_next"),
-    expect(dead_code, reason = "only the calls of the next minor use it")
-)]
 pub fn offer(
     app: &tauri::AppHandle,
     plugin: &str,

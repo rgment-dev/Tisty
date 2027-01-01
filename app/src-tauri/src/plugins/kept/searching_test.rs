@@ -973,7 +973,6 @@ fn lacking(permission: &'static str, ask: tisty_plugin::calls::Ask) -> Refused {
     })
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 mod next {
     use super::*;
 

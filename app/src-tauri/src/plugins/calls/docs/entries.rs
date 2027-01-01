@@ -18,7 +18,6 @@ use super::cards::doc_card;
 use super::marks;
 use crate::plugins::Pass;
 use crate::plugins::asking::words::{Words, read_whole};
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::fields;
 use crate::plugins::kept::found::doc_named;
 
@@ -29,7 +28,6 @@ pub struct Asked {
     month: Option<(i16, i8)>,
     from: usize,
     lasting: bool,
-    #[cfg(tisty_flag = "plugin_api_next")]
     marks: Vec<MarkedIdea>,
 }
 
@@ -61,7 +59,6 @@ impl Names {
         At::read(id).or_else(led)
     }
 
-    #[cfg(tisty_flag = "plugin_api_next")]
     fn print(&self, at: At) -> Option<String> {
         self.named(at).map(|one| one.print.clone())
     }
@@ -122,9 +119,7 @@ pub fn whole_found(asked: Whole, docs: &Path, words: Option<&Words<'_>>) -> Resu
         body,
         next,
         ideas_flagged: marks.into_iter().filter(still).collect(),
-        #[cfg(tisty_flag = "plugin_api_next")]
         fields: fields::of(&whole),
-        #[cfg(tisty_flag = "plugin_api_next")]
         words_fields: fields::in_the_words(&whole),
     })
 }
@@ -138,7 +133,6 @@ pub fn asked(state: &State, pass: &Pass, args: &Value) -> Result<Asked, Fault> {
         month: diary::month_of(state, kept),
         from: after.0.map_or(0, |after| after.0),
         lasting: pass.speaks_next(),
-        #[cfg(tisty_flag = "plugin_api_next")]
         marks: marks::all(state, pass, kept),
     })
 }
@@ -185,7 +179,6 @@ impl Asked {
                 level: entry.level,
                 day: entry.day.and_then(|day| self.dated(day)),
                 pieces: self.pieces(at, &entry.pieces, names, left),
-                #[cfg(tisty_flag = "plugin_api_next")]
                 print: names.print(at),
             });
             left = left.saturating_sub(long);
@@ -218,20 +211,15 @@ impl Asked {
                     text,
                     via: one.via.clone(),
                     at: one.at.clone(),
-                    #[cfg(tisty_flag = "plugin_api_next")]
                     print: names.print(at),
-                    #[cfg(tisty_flag = "plugin_api_next")]
                     title: one.apart().0.map(str::to_owned),
-                    #[cfg(tisty_flag = "plugin_api_next")]
                     hue: one.hue().and_then(hue),
-                    #[cfg(tisty_flag = "plugin_api_next")]
                     mark: self.mark(one),
                 }
             })
             .collect()
     }
 
-    #[cfg(tisty_flag = "plugin_api_next")]
     fn mark(&self, piece: &Piece) -> Option<tisty_plugin::calls::docs::IdeaMark> {
         let idea = piece.idea.as_ref()?;
         let on = self
@@ -242,7 +230,6 @@ impl Asked {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn hue(said: &str) -> Option<tisty_plugin::calls::docs::NoteHue> {
     serde_json::from_value(Value::from(said)).ok()
 }

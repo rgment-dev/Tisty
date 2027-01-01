@@ -418,12 +418,9 @@ fn answered<R: Runtime>(app: &AppHandle<R>, label: &str, leaves: bool, silent: b
         return;
     }
     crate::UNFINISHED.let_go(label);
-    #[cfg(tisty_flag = "plugin_api_next")]
     if !silent {
         crate::plugins::kept::drafts::left_unsaved(app, label);
     }
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    let _ = silent;
     closed(app, label);
     if leaving == Some(Leaving::Tisty) {
         crate::desktop::parting(app);

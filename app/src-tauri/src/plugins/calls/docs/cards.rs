@@ -1,26 +1,20 @@
 use std::collections::HashSet;
-#[cfg(tisty_flag = "plugin_api_next")]
 use std::sync::Mutex;
 
 use serde_json::Value;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::Paths;
 use tisty_core::State;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::api::syncing::agents;
 use tisty_core::model::{Folder, FolderId, Kept};
 use tisty_plugin::bridge::PRIVATE;
 use tisty_plugin::calls::docs::{DocCard, DocsList, FolderCard};
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::docs::{DocsListFolders, FolderOf};
 use tisty_plugin::calls::{Fault, Listed, read};
 
 use crate::plugins::Pass;
 use crate::plugins::kept::cards::kind;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::folders::Given;
 use crate::plugins::kept::found::{folders_up, listed};
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::{Session, held};
 
 pub fn doc_card(state: &State, pass: &Pass, kept: &Kept) -> DocCard {
@@ -92,15 +86,12 @@ pub fn folders(state: &State, pass: &Pass) -> Listed<FolderCard> {
         parent: one.parent.filter(|up| told(*up)).map(|up| up.to_string()),
         icon: one.icon.clone(),
         color: one.color.clone(),
-        #[cfg(tisty_flag = "plugin_api_next")]
         shown: false,
-        #[cfg(tisty_flag = "plugin_api_next")]
         computer: None,
     });
     Listed::whole(cards.collect())
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 pub fn folders_asked(
     session: &Mutex<Session>,
     (state, paths): (&State, &Paths),
@@ -114,7 +105,6 @@ pub fn folders_asked(
 }
 
 /// The same, each with whether the person has the plugin show it, and whose computer one of assistants is for.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub fn folders_given(
     state: &State,
     pass: &Pass,

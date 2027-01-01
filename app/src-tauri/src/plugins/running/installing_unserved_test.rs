@@ -1,6 +1,5 @@
 use super::*;
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn given_again(cache: &Path) {
     super::given_again(cache, &|_, now| now);
 }
@@ -118,7 +117,6 @@ fn an_untouched_plugin_that_breaks_a_newer_rule_says_which_and_one_that_changed_
     assert_eq!(told(record), ("disabled", Some("unbacked"), None, false));
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn what_a_tisty_without_the_next_minor_took_out_of_a_record_is_there_again_and_goes_with_the_plugin()
  {
@@ -155,7 +153,6 @@ fn what_a_tisty_without_the_next_minor_took_out_of_a_record_is_there_again_and_g
     assert_eq!(granted_ids(&back), ["store.own"]);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn what_was_told_as_not_saved_is_not_given_at_the_next_start() {
     let tmp = tempfile::tempdir().unwrap();
@@ -188,7 +185,6 @@ fn what_was_told_as_not_saved_is_not_given_at_the_next_start() {
     assert_eq!(granted_ids(&back), ["store.own"]);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn what_comes_back_without_its_reading_stays_in_the_folder_reading_had_or_is_asked_again() {
     use crate::plugins::door::taken_back::widening_nothing;

@@ -964,7 +964,6 @@ fn a_task_is_closed_to_a_community_plugin_while_assistants_are_off() {
     assert_eq!(room.body(&sheet), LEFT);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_task_is_made_for_a_community_plugin_of_the_next_minor_while_assistants_are_off() {
     let room = room();

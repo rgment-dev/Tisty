@@ -1,6 +1,5 @@
 use super::*;
 
-#[cfg(tisty_flag = "plugin_api_next")]
 pub fn pass(record: &Installed, call: &str) -> Pass {
     let_in(record.clone(), Method::named(call).unwrap()).unwrap()
 }

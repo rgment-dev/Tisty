@@ -80,31 +80,26 @@ fn one_of_tistys_own_removed_is_installed_again_through_the_card_with_community_
     let own = crate::plugins::kept::own::file(&private, "brainsty");
     std::fs::create_dir_all(own.parent().unwrap()).unwrap();
     std::fs::write(&own, "mine").unwrap();
-    #[cfg(tisty_flag = "plugin_api_next")]
     let calls = || {
         let shelf = tisty_core::api::documents::awaiting::Shelf::of(&here.paths());
         shelf.calls().unwrap().len()
     };
-    #[cfg(tisty_flag = "plugin_api_next")]
-    {
-        use tisty_core::api::documents::awaiting::{Calling, Shelf};
-        let by = crate::plugins::kept::synced::whose(&record_of(&cache, "brainsty").unwrap());
-        let asked = Calling {
-            by: &by,
-            method: "docs.move",
-            args: "{}",
-            docs: &BTreeMap::from([(ulid::Ulid::generate(), String::new())]),
-            folder: None,
-            title: "Style",
-            at: jiff::Timestamp::now(),
-        };
-        Shelf::of(&here.paths()).leave(&asked).unwrap();
-        assert_eq!(calls(), 1);
-    }
+    use tisty_core::api::documents::awaiting::{Calling, Shelf};
+    let by = crate::plugins::kept::synced::whose(&record_of(&cache, "brainsty").unwrap());
+    let asked = Calling {
+        by: &by,
+        method: "docs.move",
+        args: "{}",
+        docs: &BTreeMap::from([(ulid::Ulid::generate(), String::new())]),
+        folder: None,
+        title: "Style",
+        at: jiff::Timestamp::now(),
+    };
+    Shelf::of(&here.paths()).leave(&asked).unwrap();
+    assert_eq!(calls(), 1);
 
     removed(&here.paths(), &record_of(&cache, "brainsty").unwrap()).unwrap();
     assert!(!own.exists());
-    #[cfg(tisty_flag = "plugin_api_next")]
     assert_eq!(calls(), 0);
     assert_eq!(
         here.settle("brainsty"),
@@ -233,7 +228,6 @@ fn a_copy_this_tisty_was_not_built_with_is_not_let_in_as_its_own() {
     assert!(judged.is_none());
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn the_sites_given_to_a_plugin_are_forgotten_when_it_is_removed_and_when_it_is_laid_down_again() {
     let here = here();

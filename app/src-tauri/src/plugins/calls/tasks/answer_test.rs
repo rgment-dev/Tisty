@@ -14,16 +14,13 @@ use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::*;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugin_bridge::lacks;
 use crate::plugins::asking::tasks::Planned;
 use crate::plugins::door::pass::let_in;
 use crate::plugins::door::pass::testing::passing;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::pace::MOST_CHANGED;
 use crate::plugins::kept::pace::{A_WHILE, Pace};
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[path = "answer_here_test.rs"]
 mod here;
 
@@ -114,7 +111,6 @@ fn newer(record: Installed) -> Installed {
 }
 
 /// One for the next minor that may show notices too.
-#[cfg(tisty_flag = "plugin_api_next")]
 fn ringing(record: Installed) -> Installed {
     let mut record = newer(record);
     let shows = Grant {
@@ -253,8 +249,7 @@ fn with_no_agent_seated_a_write_is_closed_but_to_one_made_for_the_next_minor() {
         let said = planned(&state, &passing(&writer()), None, method, &args).err();
         assert_eq!(said, off, "{method:?}");
         let said = planned(&state, &passing(&newer(writer())), None, method, &args).err();
-        let still = off.filter(|_| cfg!(not(tisty_flag = "plugin_api_next")));
-        assert_eq!(said, still, "{method:?}");
+        assert_eq!(said, None, "{method:?}");
     }
 }
 
@@ -1624,7 +1619,6 @@ fn a_page_made_twice_and_then_erased_answers_as_one_made_once() {
     assert_eq!(events(&session), written);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 mod made_with_more {
     use super::*;
     use tisty_core::model::{Priority, Tag};

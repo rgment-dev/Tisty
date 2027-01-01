@@ -151,7 +151,6 @@ fn the_storage_of_the_window_is_tistys_under_the_name_the_app_is_built_with() {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn one_of_them_shared_by_this_same_computer_is_still_one_of_them() {
     let own = tempfile::tempdir().unwrap();

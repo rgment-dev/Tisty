@@ -6,21 +6,17 @@ use jiff::civil::Date;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::api::syncing::linked::printed;
 use tisty_core::text::{one_line, title_said};
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::asks::{LONGEST_NOTICE, NoticeKind, NoticeOpens, NoticesShow};
 use tisty_plugin::calls::{Ask, By, Fault, Lacks, Refused, read};
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::record::Installed;
 use ulid::Ulid;
 
 use crate::platform::{Current, Notice, Notices, Shows};
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugin_mirroring::Heard;
 use crate::plugins::Pass;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::approved::Approved;
 use crate::to_window::ToWindow;
 use crate::{Session, held, native};
@@ -51,11 +47,7 @@ pub struct Pressed {
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Leads {
     Plugin(Option<Opens>),
-    #[cfg(tisty_flag = "plugin_api_next")]
-    Mirror {
-        plugin: String,
-        mirror: String,
-    },
+    Mirror { plugin: String, mirror: String },
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -223,7 +215,6 @@ fn heading(lang: &str, name: &str) -> String {
 }
 
 /// One notice of Tisty's about what a mirror did by itself, held to the same measure as those of a plugin.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub fn of_a_mirror(
     app: &AppHandle,
     plugin: &str,
@@ -251,7 +242,6 @@ pub fn of_a_mirror(
     })
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn told_of(
     record: &Installed,
     mirror: &str,
@@ -283,7 +273,6 @@ fn told_of(
 }
 
 // Windows takes no more than 64 characters to tell one notice from another, and no plugin has a colon in its name.
-#[cfg(tisty_flag = "plugin_api_next")]
 fn key_of(plugin: &str, mirror: &str) -> String {
     let print = printed(format!("{plugin}/{mirror}").as_bytes());
     format!("mirror:{}", &print[..32])
@@ -298,7 +287,6 @@ pub fn pressed(app: &AppHandle, plugin: &str) {
     let open = match leads {
         Some(Leads::Plugin(open)) => open,
         None => None,
-        #[cfg(tisty_flag = "plugin_api_next")]
         Some(Leads::Mirror { plugin, mirror }) => {
             return crate::plugins::running::setup::at_mirror(app, plugin, mirror);
         }

@@ -158,7 +158,6 @@ fn a_whole_document_that_says_it_is_what_the_plugin_may_not_make_is_not_given() 
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_whole_document_starts_with_ui_commands_and_not_with_ui_blocks() {
     let start = |granted: &[&str]| {
@@ -184,7 +183,6 @@ fn mermaid_starts_only_for_the_plugin_that_draws_it() {
     assert_eq!(drawn.unwrap().fence, format!("```mermaid\n{SOURCE}```"));
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_language_that_is_nobodys_starts_only_for_the_plugin_that_draws_it() {
     let cache = tempfile::tempdir().unwrap();

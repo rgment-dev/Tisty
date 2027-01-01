@@ -35,7 +35,6 @@ pub fn asked(state: &State, pass: &Pass, args: &Value) -> Result<Asked, Fault> {
         entries,
         after,
     } = tisty_plugin::calls::read(args)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     if print.0.is_none() && !pass.speaks_next() {
         return Err(Fault::invalid("print"));
     }
@@ -46,10 +45,7 @@ pub fn asked(state: &State, pass: &Pass, args: &Value) -> Result<Asked, Fault> {
     Ok(Asked {
         file: kept.file.clone(),
         class,
-        #[cfg(tisty_flag = "plugin_api_next")]
         print: print.0,
-        #[cfg(not(tisty_flag = "plugin_api_next"))]
-        print: Some(print),
         entries: entries.0.map(named),
         from: after.0.map_or(0, |after| after.0),
         lasting: pass.speaks_next(),
@@ -107,12 +103,7 @@ pub fn found(
         left = room_after(&html, left).unwrap_or(0);
         items.push(DrawnEntry { entry, html });
     }
-    Ok(json(&DocDrawn {
-        items,
-        next,
-        #[cfg(tisty_flag = "plugin_api_next")]
-        print,
-    })?)
+    Ok(json(&DocDrawn { items, next, print })?)
 }
 
 /// What is left of `room` once that HTML is in, counted in characters, or nothing when it does not fit.

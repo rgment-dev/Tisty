@@ -1,11 +1,9 @@
-#[cfg(tisty_flag = "plugin_api_next")]
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 use tisty_core::State;
 use tisty_core::model::Kept;
 use tisty_plugin::bridge::Method;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::docs::DocAbove;
 use tisty_plugin::calls::search::{DocsSearch, FOUND};
 use tisty_plugin::calls::{Fault, read};
@@ -30,13 +28,11 @@ pub fn asked(
         most: limit.0.map_or(FOUND, |limit| limit.0),
         readable,
         cards,
-        #[cfg(tisty_flag = "plugin_api_next")]
         above: BTreeMap::new(),
     })
 }
 
 /// A search of documents that looks only among those, or in every one the plugin reads.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub fn asked_among(
     state: &State,
     pass: &Pass,

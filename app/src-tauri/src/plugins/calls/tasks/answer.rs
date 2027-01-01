@@ -37,7 +37,6 @@ pub(crate) fn call(
     args: &Value,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Written, Fault> {
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::promised::taken(pass.speaks_next(), method, args)?;
     caught_up(session)?;
     let at = Instant::now();

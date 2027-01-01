@@ -27,7 +27,6 @@ pub(crate) enum Opened {
     /// Written for an assistant, by one the person let into the folder of assistants.
     ForAgents,
     /// The same, when the person is to be shown what changes and where it goes before anything is written.
-    #[cfg(tisty_flag = "plugin_api_next")]
     Shown,
 }
 
@@ -78,7 +77,6 @@ pub(crate) fn stays_as_it_is(
         Opened::ForAgents => {
             claimed[0] == claimed[1] && taken_alike(was, will) && may_be_called(was, will)
         }
-        #[cfg(tisty_flag = "plugin_api_next")]
         Opened::Shown => claimed[0] == claimed[1] && goes_elsewhere(was, will),
     };
     match as_told && class_kept(was, will, holds_ideas) {
@@ -110,7 +108,6 @@ fn may_be_called(was: &str, will: &str) -> bool {
 }
 
 /// Whether all an assistant takes otherwise is where a rule or a skill goes. What runs, and what it remembers, stays put.
-#[cfg(tisty_flag = "plugin_api_next")]
 fn goes_elsewhere(was: &str, will: &str) -> bool {
     use tisty_core::api::syncing::agents::Kind::{Rule, Skill};
     let moves = |card: &Card| matches!(card.kind, Rule | Skill);
@@ -130,10 +127,8 @@ pub(super) fn told_of_it(body: &str) -> Vec<(String, Vec<String>)> {
 }
 
 /// Why a plugin is refused what the person is to be shown first. Its page never hears this code: Tisty's window asks them.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) const SHOWN_FIRST: &str = "agentDocShownFirst";
 
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn shown_first() -> Fault {
     because(Refused::Unfit, Refusal::of(SHOWN_FIRST))
 }

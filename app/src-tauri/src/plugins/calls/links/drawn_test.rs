@@ -143,7 +143,6 @@ fn expected(kind: NodeKind) -> LinkCard {
             shared: vec!["boat".to_owned(), "sail".to_owned()],
             method: GuessedBy::Typo,
         }],
-        #[cfg(tisty_flag = "plugin_api_next")]
         relations: next::all_of_them(),
         ..LinkCard::bare("one".to_owned(), kind, "One".to_owned(), NodeState::Open)
     }
@@ -409,7 +408,6 @@ fn a_card_leaves_its_address_for_the_window_to_write() {
     assert_eq!(told.get("address"), Some(&Value::Null));
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 mod next {
     use tisty_plugin::calls::links::{Relation, RelationName, RelationWay};
 

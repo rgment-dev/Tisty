@@ -129,13 +129,7 @@ pub(crate) fn unwritten(error: tisty_core::Error) -> Fault {
     }
 }
 
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-pub(crate) fn written_here(_: &mut Session, _: &Pass, _: Planned) -> Result<Written, Fault> {
-    Err(Refused::AgentsOff.into())
-}
-
 /// Signed by the person's computer in the name of the plugin, with no assistant turned on.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn written_here(
     now: &mut Session,
     pass: &Pass,

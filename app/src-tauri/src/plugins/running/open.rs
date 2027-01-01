@@ -123,7 +123,6 @@ pub(crate) fn wanted(cache: &Path, community: bool, id: &str) -> Option<Installe
 }
 
 /// Every plugin the person wants on, as they approved it.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn all_wanted(cache: &Path, community: bool) -> Vec<Installed> {
     let marks = crate::plugins::running::health::marks(cache);
     let mut all = records(cache);
@@ -375,14 +374,12 @@ pub fn plugins_in_force(
         (now.paths.clone(), now.config.plugins_mermaid.clone())
     };
     let cache = paths.plugins();
-    #[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_mut))]
     let mut all = in_force(
         &cache,
         &approved,
         drawer.as_deref(),
         &crate::plugins::running::bundled::backs_at(&cache),
     );
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::drawers::Chosen::read(&paths.private()).kept_to_all(all.iter_mut());
     all
 }
@@ -408,19 +405,9 @@ pub fn plugins_open(
         let now = held(&session);
         (now.paths.plugins(), now.paths.plugin_runs())
     };
-    #[cfg(tisty_flag = "plugin_api_next")]
     let before = tisty_plugin::approved::installed(&cache);
     let hold = |was: &Installed, now: Installed| {
-        #[cfg(tisty_flag = "plugin_api_next")]
-        let now = crate::plugins::door::taken_back::widening_nothing(
-            &held(&session).state,
-            was,
-            now,
-            &[],
-        );
-        #[cfg(not(tisty_flag = "plugin_api_next"))]
-        let _ = was;
-        now
+        crate::plugins::door::taken_back::widening_nothing(&held(&session).state, was, now, &[])
     };
     // What the person sees of a refused copy is its absence: their own plugins open the same.
     let settled = match app.path().resource_dir() {
@@ -434,11 +421,9 @@ pub fn plugins_open(
     {
         let now = held(&session);
         crate::plugins::kept::record::let_go_unserved(&cache);
-        #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugins::door::taken_back::settled(&now.state, &before, &cache, |held| {
             let _ = crate::plugins::kept::record::recorded(&cache, held);
         });
-        #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugins::kept::synced::settled(&now, &before, &cache);
         drop(now);
     }
@@ -462,7 +447,6 @@ pub fn plugins_open(
         now.keep(|config| config.plugins_mermaid = Some(first.to_owned()))
             .is_ok()
     });
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::drawers::Chosen::read(&now.paths.private())
         .kept_to_all(all.iter_mut().map(|(_, one)| one));
     approved.keep(all.iter().map(|(record, _)| record.clone()));
@@ -485,9 +469,7 @@ pub fn plugins_open(
         (record.id.clone(), served)
     }));
     drop(now);
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Look);
-    #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::drafts::all_begun(&app);
     crate::quick_keys::follow(&app, &captures);
     crate::plugins::running::setup::tell_open(

@@ -11,7 +11,6 @@ use tisty_core::api::links::search::{Asked as Query, Listed, Order, search};
 use tisty_core::api::tasks::view::{Scope, mentioned_where};
 use tisty_core::{State, TaskId};
 use tisty_plugin::bridge::Method;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::docs::DocAbove;
 use tisty_plugin::calls::docs::DocCard;
 use tisty_plugin::calls::search::{DocFound, TaskFound};
@@ -48,7 +47,6 @@ pub struct Asked {
     pub readable: State,
     pub cards: Cards,
     /// The document each is a page of, by its file. Only the next minor is told of it.
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub above: BTreeMap<String, DocAbove>,
 }
 
@@ -103,7 +101,6 @@ pub fn found(asked: &Asked, docs: &Path, stopped: &dyn Fn() -> bool) -> Result<V
     let said = match cards {
         Cards::Docs(cards) => json(&first(*most, sought.papers.into_iter(), |one| DocFound {
             card: cards[&one.id].clone(),
-            #[cfg(tisty_flag = "plugin_api_next")]
             above: asked.above.get(&one.id).cloned(),
             line: told(one.line),
         })),

@@ -31,7 +31,6 @@ impl Sight {
     }
 
     /// Whether it is a task or a document in sight, and never a tag or a file.
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub(crate) fn holds_node(&self, id: &str) -> bool {
         self.shown.contains(id)
     }
@@ -40,7 +39,6 @@ impl Sight {
         self.known.difference(&self.shown).cloned().collect()
     }
 
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub(crate) fn narrow_to(&mut self, shown: HashSet<String>, tags: bool, files: bool) {
         self.shown = shown;
         self.without_tags = !tags;

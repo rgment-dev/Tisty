@@ -14,11 +14,7 @@ use crate::{Session, held};
 
 pub const CONFIRMED: &str = "sends.confirmed";
 
-#[cfg(tisty_flag = "plugin_api_next")]
 pub const NO: Refused = Refused::Declined;
-// Nobody is asked of a plugin of 1.0, which cannot talk with an agent.
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-pub const NO: Refused = Refused::Stopped;
 
 /// Whether the person is asked before anything of this plugin leaves. One that talked with an agent and may not ask sends nothing.
 fn asks(private: &Path, record: &Installed) -> Result<bool, Refused> {
@@ -57,7 +53,6 @@ pub fn asked_apart(
     Ok(let_go(&private, record, method)? && method.exit() == Exit::Runs)
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 pub fn next_allowed(session: &Mutex<Session>, record: &Installed, exit: Exit) -> Result<(), Fault> {
     if !exit.goes_beyond() {
         return Ok(());
@@ -65,7 +60,6 @@ pub fn next_allowed(session: &Mutex<Session>, record: &Installed, exit: Exit) ->
     unseen_or_not(record, exit, allowed_now(session, record)?).map_err(Fault::from)
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn unseen_or_not(record: &Installed, exit: Exit, asks: bool) -> Result<(), Refused> {
     match asks && exit == Exit::Unseen {
         true => Err(Refused::Lacks(missing(record, CONFIRMED))),
