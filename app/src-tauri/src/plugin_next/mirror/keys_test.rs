@@ -442,7 +442,7 @@ fn a_plugin_that_turns_a_file_gets_its_password_as_it_is_only_with_a_yes_and_the
         }
         // The person wrote it in the document too, which the plugin is not shown.
         let words = with(KEY);
-        let root = bed.room.folder("notes");
+        let root = PathBuf::from(&from.from.mark);
         let at = root.join("0.md");
         let as_it_is = bed.on(|table| {
             let one = &table.things[0];
