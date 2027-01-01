@@ -283,6 +283,20 @@ impl Room {
         self.ran_foreseen(days, key, (outcome, code, ms), code.map(|_| false));
     }
 
+    /// A run of a script of its own, hung from that when it was called.
+    fn ran_of(&self, days: i64, name: &str, of: Option<event::Thing>) {
+        let mut run = hook_runs::Run::asked(self.ago(days), &scripts::key(WHO, name), "", "");
+        run.outcome = Outcome::Ran;
+        run.of = of;
+        let cache = held(&self.session).paths.cache().join(scripts::CALLS);
+        assert!(hook_runs::kept(&cache, &run));
+    }
+
+    fn runs(&self, who: &Installed, name: &str) -> Result<u32, Refused> {
+        let said = self.asked(who, json!({ "of": { "script": name } }))?;
+        Ok(said.days.iter().filter_map(|day| day.runs).sum())
+    }
+
     fn ran_foreseen(
         &self,
         days: i64,
@@ -382,53 +396,72 @@ fn held_to_a_folder_it_tells_only_of_what_is_there() {
 
 #[test]
 fn a_script_is_told_to_who_may_know_of_the_document_it_hangs_from() {
-    let room = room();
+    let mut room = room();
     let (mine, other) = (room.folder("Mine"), room.folder("Other"));
-    let near = room.page("# A\n", Some(mine));
-    let far = room.page("# B\n", Some(other));
-    room.script_of("near.sh", event::Thing::Doc(near.id));
-    room.script_of("entry.sh", event::Thing::Entry(near.id, "one".to_owned()));
-    room.script_of("far.sh", event::Thing::Doc(far.id));
+    let near = event::Thing::Doc(room.page("# A\n", Some(mine)).id);
+    let far = event::Thing::Doc(room.page("# B\n", Some(other)).id);
+    let task = event::Thing::Task(room.task(None));
+    room.now = room.ago(-5);
     room.script_of("gone.sh", event::Thing::Doc(Ulid::generate()));
-    room.script_of("task.sh", event::Thing::Task(room.task(None)));
-    for name in ["near.sh", "far.sh", "task.sh"] {
-        room.ran(1, &format!("{WHO}:{name}"), Outcome::Ran, Some(0), 100);
+    for (name, of) in [("near.sh", near), ("far.sh", far), ("task.sh", task)] {
+        room.script_of(name, of.clone());
+        room.ran_of(1, name, Some(of));
     }
-    let of = |who: &Installed, name: &str| {
-        let said = room.asked(who, json!({ "of": { "script": name } }));
-        said.map(|said| said.days.iter().filter_map(|day| day.runs).sum::<u32>())
-    };
+    let of = |who: &Installed, name: &str| room.runs(who, name);
     let missing = |said| matches!(said, Err(Refused::Missing));
     let held = within(mine, &[READ]);
     assert_eq!(of(&held, "near.sh").unwrap(), 1);
-    assert_eq!(of(&held, "entry.sh").unwrap(), 0);
     for name in ["far.sh", "gone.sh", "task.sh", "never.sh"] {
         assert!(missing(of(&held, name)), "{name}");
     }
     let all = everywhere(&[READ]);
     assert_eq!(of(&all, "far.sh").unwrap(), 1);
     assert_eq!(of(&all, "task.sh").unwrap(), 1);
-    let mut reads_mine = everywhere(&[READ, "docs.read"]);
+    let mut reads_mine = everywhere(&[READ, DOCS]);
     reads_mine.granted[1].within = Some(mine.to_string());
-    assert!(of(&reads_mine, "near.sh").is_ok());
+    assert_eq!(of(&reads_mine, "near.sh").unwrap(), 1);
     assert!(missing(of(&reads_mine, "far.sh")));
 }
 
 #[test]
-fn a_script_of_a_document_moved_out_of_reach_is_not_there_any_more() {
-    let room = room();
+fn a_script_of_a_document_is_told_only_while_that_is_in_reach() {
+    let mut room = room();
     let (mine, other) = (room.folder("Mine"), room.folder("Other"));
-    let page = room.page("# A\n", Some(mine));
-    room.script_of("save.sh", event::Thing::Doc(page.id));
-    let who = within(mine, &[READ]);
-    let args = || json!({ "of": { "script": "save.sh" } });
-    assert!(room.asked(&who, args()).is_ok());
-    let d = Filed {
-        folder: Some(Some(other)),
-        ..Filed::default()
+    let page = room.page("# A\n", Some(other));
+    let hangs = event::Thing::Entry(page.id, "one".to_owned());
+    let goes = |room: &Room, to| {
+        let d = Filed {
+            folder: Some(Some(to)),
+            ..Filed::default()
+        };
+        room.commit(Op::DocMove { id: page.id, d });
     };
-    room.commit(Op::DocMove { id: page.id, d });
-    assert!(matches!(room.asked(&who, args()), Err(Refused::Missing)));
+    room.script_of("save.sh", hangs.clone());
+    let who = within(mine, &[READ]);
+    let missing = |said| matches!(said, Err(Refused::Missing));
+    assert!(missing(room.runs(&who, "save.sh")));
+    room.ran_of(1, "save.sh", Some(hangs.clone()));
+    goes(&room, mine);
+    room.now = room.ago(-5);
+    room.ran_of(1, "save.sh", Some(hangs));
+    assert_eq!(room.runs(&who, "save.sh").unwrap(), 1);
+    goes(&room, other);
+    assert!(missing(room.runs(&who, "save.sh")));
+}
+
+#[test]
+fn what_a_script_ran_while_it_hung_from_something_out_of_reach_is_not_told() {
+    let mut room = room();
+    let (mine, other) = (room.folder("Mine"), room.folder("Other"));
+    let near = event::Thing::Doc(room.page("# A\n", Some(mine)).id);
+    let far = event::Thing::Doc(room.page("# B\n", Some(other)).id);
+    room.now = room.ago(-5);
+    room.script_of("save.sh", near.clone());
+    for of in [None, Some(far), Some(near)] {
+        room.ran_of(1, "save.sh", of);
+    }
+    assert_eq!(room.runs(&within(mine, &[READ]), "save.sh").unwrap(), 1);
+    assert_eq!(room.runs(&everywhere(&[READ]), "save.sh").unwrap(), 3);
 }
 
 #[test]
@@ -1735,7 +1768,7 @@ mod of_agents {
             let hidden = strangers(&whole, &passing(&who), &me, month);
             let hidden = hidden.into_iter().find(|one| one.id == page.id);
             (
-                doc_since(&whole.log, &passing(&who), kept),
+                doc_since(&whole.log, &passing(&who), kept, &[DOCS, READ]),
                 hidden.map(|one| one.until),
             )
         };

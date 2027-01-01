@@ -66,7 +66,7 @@ impl Looked<'_> {
         let kept = doc_named(state, id)
             .filter(|kept| self.reaches_doc(state, kept))
             .ok_or(Refused::Missing)?;
-        let since = doc_since(log, self.pass, kept);
+        let since = doc_since(log, self.pass, kept, &[DOCS, READ]);
         let coming = || still_coming(self.session, &kept.file);
         // One not here yet, or that another program holds, still has what the log tells of it.
         let says = match tisty_session::reading::doc(&paths.docs(), &kept.file, coming) {
@@ -211,7 +211,13 @@ fn words_in(text: &str) -> u32 {
     u32::try_from(text[own..].split_whitespace().count()).unwrap_or(u32::MAX)
 }
 
-pub(super) fn doc_since(log: &[Event], pass: &Pass, kept: &Kept) -> Option<Timestamp> {
+/// Since when all of those permissions reach a document, going by where it was.
+pub(super) fn doc_since(
+    log: &[Event],
+    pass: &Pass,
+    kept: &Kept,
+    needs: &[&str],
+) -> Option<Timestamp> {
     let above = kept.hung_from.iter().chain(&kept.page_of);
     let ids: BTreeSet<DocId> = above.copied().chain([kept.id]).collect();
     let mut since = None;
@@ -219,8 +225,7 @@ pub(super) fn doc_since(log: &[Event], pass: &Pass, kept: &Kept) -> Option<Times
         let Some(was) = then.docs.get(&kept.id) else {
             return;
         };
-        let within = |one| pass.reached_then(then, was, one);
-        since = match within(DOCS) && within(READ) {
+        since = match needs.iter().all(|one| pass.reached_then(then, was, one)) {
             true => since.or(Some(event.timestamp)),
             false => None,
         };
