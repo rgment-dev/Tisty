@@ -1,0 +1,25 @@
+{
+  "name": "Espejo en carpeta",
+  "description": "Mantiene iguales una de tus carpetas y una carpeta de este equipo, en archivos Markdown.",
+  "keywords": ["markdown", "archivos", "sincronizar"],
+  "about": "Elige una carpeta de Tisty y una de este equipo. Desde entonces cada documento es también un archivo Markdown ahí, y lo que cambies en un lado cambia en el otro. Un archivo nuevo también se vuelve un documento.\n\nSi en los dos lados cambian las mismas palabras, Tisty te pregunta. Desde su vista lo pones en pausa, lo pones al día o lo detienes. No se conecta a nada. Mostrar el nombre de cada archivo, mostrar sus versiones anteriores y volver a una son tres permisos aparte, y puedes decir que no a cualquiera.",
+  "permissions": {
+    "mirror.in": "Traer lo que cambie en los archivos de la carpeta que elijas.",
+    "mirror.out": "Escribir como archivos los documentos de la carpeta que elijas.",
+    "docs.read": "Mostrar el nombre de cada archivo.",
+    "history.read": "Mostrar las versiones anteriores de un documento.",
+    "history.restore": "Proponerte volver a una de ellas. Tú decides.",
+    "settings.own": "Saber cuál de tus carpetas mantener al día.",
+    "ui.open": "Abrir los ajustes, para elegir la carpeta.",
+    "ui.views": "Mostrar cómo está cada archivo."
+  },
+  "views": {
+    "mirror": "Espejo en carpeta"
+  },
+  "settings": {
+    "folder": {
+      "title": "Carpeta de Tisty",
+      "hint": "Sus documentos se guardan como archivos, y los archivos nuevos se vuelven documentos en ella. Para usar otra, detén el espejo y empieza de nuevo."
+    }
+  }
+}

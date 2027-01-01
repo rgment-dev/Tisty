@@ -1,0 +1,25 @@
+{
+  "name": "Miroir de dossier",
+  "description": "Garde un de vos dossiers et un dossier de cet ordinateur identiques, en fichiers Markdown.",
+  "keywords": ["markdown", "fichiers", "synchroniser"],
+  "about": "Choisissez un dossier de Tisty et un dossier de cet ordinateur. Dès lors, chaque document y est aussi un fichier Markdown, et ce que vous changez d'un côté change de l'autre. Un nouveau fichier y devient aussi un document.\n\nSi les mêmes mots changent des deux côtés, Tisty vous demande. Depuis sa vue, mettez-le en pause, à jour ou arrêtez-le. Il ne se connecte à rien. Montrer le nom de chaque fichier, montrer ses versions précédentes et revenir à l'une d'elles sont trois autorisations à part, et vous pouvez refuser chacune.",
+  "permissions": {
+    "mirror.in": "Apporter ce qui change dans les fichiers du dossier que vous choisissez.",
+    "mirror.out": "Écrire en fichiers les documents du dossier que vous choisissez.",
+    "docs.read": "Montrer le nom de chaque fichier.",
+    "history.read": "Montrer les versions précédentes d'un document.",
+    "history.restore": "Vous proposer de revenir à l'une d'elles. Vous décidez.",
+    "settings.own": "Savoir lequel de vos dossiers garder à jour.",
+    "ui.open": "Ouvrir les réglages, pour choisir le dossier.",
+    "ui.views": "Montrer où en est chaque fichier."
+  },
+  "views": {
+    "mirror": "Miroir de dossier"
+  },
+  "settings": {
+    "folder": {
+      "title": "Dossier de Tisty",
+      "hint": "Ses documents sont gardés en fichiers, et les nouveaux fichiers y deviennent des documents. Pour en garder un autre, arrêtez le miroir et recommencez."
+    }
+  }
+}

@@ -1,0 +1,28 @@
+.recipe {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+.recipe textarea {
+  flex: 1;
+  min-height: 60vh;
+  resize: vertical;
+}
+
+.side {
+  flex: 0 0 240px;
+}
+
+.clash pre {
+  max-height: 40vh;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}

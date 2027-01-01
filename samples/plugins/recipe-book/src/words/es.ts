@@ -1,0 +1,31 @@
+import type { Words } from "./index.ts";
+import { timeIn } from "./time.ts";
+
+export const es: Words = {
+  loading: "Cargando…",
+  none: "Todavía no tienes recetas.",
+  failed: "No se pudo hacer. Inténtalo otra vez.",
+  untitled: "Sin título",
+  folder: "Recetas",
+  make: "Nueva receta",
+  bring: "Traer una de un archivo",
+  fresh: "Nueva receta",
+  blank: "## Ingredientes\n\n- \n\n## Pasos\n\n1. ",
+  recipe: "Receta",
+  save: "Guardar",
+  discard: "Descartar los cambios",
+  addPhoto: "Agregar una foto",
+  cook: "La cociné hoy",
+  cooked: (day) => `Última vez: ${day}`,
+  ingredients: "Ingredientes",
+  buy: "Agregarlos a mis tareas",
+  toBuy: (title) => `Comprar para «${title}»`,
+  bought: "Se agregaron a tus tareas.",
+  keep: "Conservar esta versión",
+  versions: "Versiones",
+  goBack: "Volver a ella",
+  clash: "Alguien más cambió la misma parte. Conserva lo tuyo o descarta tus cambios.",
+  theirs: "Lo que dice ahora la receta",
+  insist: "Conservar lo mío",
+  time: timeIn("es"),
+};

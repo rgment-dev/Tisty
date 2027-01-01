@@ -1,0 +1,21 @@
+{
+  "name": "Recetario",
+  "description": "Guarda tus recetas como documentos, con sus ingredientes a un lado.",
+  "keywords": ["recetas", "cocina", "compras"],
+  "about": "Lista tus recetas y muestra cada una con sus ingredientes a un lado. Trae una desde un archivo de Word, HTML o texto, agrégale una foto, anota el día en que la cocinaste, vuelve a una versión anterior o suma lo que lleva a tus tareas.\n\nCada receta es un documento tuyo: sin el complemento se abre como cualquier otro. No se conecta a nada.",
+  "permissions": {
+    "docs.read": "Listar tus recetas y mostrarlas.",
+    "docs.write": "Crear una receta y guardar lo que cambias.",
+    "docs.organize": "Crear la carpeta de tus recetas y anotar el día en que cocinas una.",
+    "files.pick": "Leer la receta o la foto que elijas.",
+    "files.add": "Guardar la foto de una receta en Tisty.",
+    "history.read": "Listar las versiones de una receta.",
+    "history.keep": "Guardar una versión cuando lo pides.",
+    "history.restore": "Proponerte volver a una versión.",
+    "tasks.write": "Agregar los ingredientes a tus tareas.",
+    "ui.open": "Abrir la receta que presionas.",
+    "ui.sheets": "Mostrar una receta con sus ingredientes a un lado.",
+    "ui.views": "Agregar la vista de tus recetas."
+  },
+  "views": { "recipes": "Recetas" }
+}
