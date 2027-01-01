@@ -121,7 +121,10 @@ export interface ThingRead {
 export interface VersionCard {
   /** When it was kept, in UTC. */
   readonly at: string;
-  /** Who wrote it, or null when Tisty does not know or something of it is covered. */
+  /**
+   * Who wrote it, or null when Tisty does not know or something of it is covered. Always null for a
+   * file.
+   */
   readonly by: MadeBy | null;
   /** How many bytes it holds, with each password and key as short as its mark. */
   readonly bytes: number;
@@ -130,7 +133,7 @@ export interface VersionCard {
    * document.
    */
   readonly first: boolean;
-  /** What it was called, or null. */
+  /** The name this plugin gave it, or null. Always null for a file. */
   readonly name: string | null;
   /** The document or the file with that version, to name it in the other calls. */
   readonly of: Thing;

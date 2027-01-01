@@ -133,8 +133,8 @@ test("what is replaced says so in its card, in its permission and in the list of
   };
   const { pages, marks } = referenceOf({ ...sources, rules: { ...rules, deprecated }, words: wordsFor(), code: "es" });
   const [, card] = pages.get("api-tareas").split("\n## tasks.get\n");
-  assert.match(card, /^\n\*\*Reemplazada desde la API 1\.1\. Usa \[`tasks\.list`\]\(#taskslist\), \[`docs\.get`\]\(api-documentos\.md#docsget\)\.\*\*\n/);
-  assert.match(marks.permissions, /Allows links\.read\. Reemplazado desde la API 1\.1 por `docs\.read`\./);
+  assert.match(card, /^\n\*\*Sigue funcionando en todo Tisty 1, y desde la API 1\.1 puedes usar \[`tasks\.list`\]\(#taskslist\), \[`docs\.get`\]\(api-documentos\.md#docsget\) en su lugar\.\*\*\n/);
+  assert.match(marks.permissions, /Allows links\.read\. Sigue funcionando en todo Tisty 1, y desde la API 1\.1 existe `docs\.read` para usar en su lugar\./);
   assert.ok(marks.replaced.includes("| [`tasks.get`](api-tareas.md#tasksget) | [`tasks.list`](api-tareas.md#taskslist), [`docs.get`](api-documentos.md#docsget) |"));
   assert.ok(marks.replaced.includes("| `links.read` | `docs.read` |"));
   const lost = { calls: { "tasks.get": { since: "1.1", instead: "tasks.burn" } }, permissions: {} };

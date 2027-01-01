@@ -388,8 +388,8 @@ interface LinkGroup {}`,
 test("the page of what goes away says it, with what to use", () => {
   const said = going(contract);
   const page = pageOf(said.methods.find((one) => one.name === "docs.list"), said, words);
-  assert.ok(page.includes("**It goes away in the next major version.** Since 1.1: use docs.search."));
-  assert.ok(page.includes("**It goes away.** Since 1.2: use folders."));
+  assert.ok(page.includes("**It keeps working in every Tisty 1.** Since 1.1: use docs.search."));
+  assert.ok(page.includes("**It keeps working in every Tisty 1.** Since 1.2: use folders."));
 });
 
 const grown = (change = () => {}) =>

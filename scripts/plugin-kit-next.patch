@@ -144,7 +144,7 @@ index 26eb6b1..e57a383 100644
 -/// What the plugin uses that the next major version of Tisty lets go of. It works until then, so it fails nothing.
 -export function leaving(told, calls, { calls: gone = {}, permissions = {} } = RULES.deprecated ?? {}) {
 -  const said = (name, { since, instead }, how) => `${how} ${name}, which goes away in the next major version of Tisty, said since ${since}: use ${instead}`;
-+/// What the plugin uses that something newer takes the place of, only where the version it asks for has it. It works until the next major version, so it fails nothing.
++/// What the plugin uses that something newer takes the place of, only where the version it asks for has it. It keeps working in every Tisty 1, so it fails nothing.
 +export function leaving({ api = RULES.api, permissions: asked }, calls, { calls: gone = {}, permissions = {} } = RULES.deprecated ?? {}) {
 +  const said = (name, { since, instead }, how) => `${how} ${name}, which keeps working in every Tisty 1: from the API ${since} on, use ${instead}`;
 +  const isReplaced = (all, name) => Object.hasOwn(all, name) && !isOlder(api, all[name].since);
