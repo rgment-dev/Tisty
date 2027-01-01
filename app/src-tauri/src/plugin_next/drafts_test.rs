@@ -68,11 +68,23 @@ fn plugin(id: &str, provenance: Provenance, granted: &[&str]) -> Installed {
 }
 
 fn scribe() -> Installed {
-    plugin("scribe", Provenance::Loose, &[DOCS])
+    plugin("scribe", Provenance::Loose, &[DOCS, "docs.read"])
 }
 
 fn official() -> Installed {
-    plugin("diary", Provenance::ReviewedToChangeTisty, &[DOCS])
+    let mut who = plugin(
+        "diary",
+        Provenance::ReviewedToChangeTisty,
+        &[DOCS, "docs.read"],
+    );
+    who.granted.push(Grant {
+        id: "docs.private".to_owned(),
+        required: false,
+        reach: Reach::Type("diary".to_owned()),
+        within: None,
+    });
+    who.declared.clone_from(&who.granted);
+    who
 }
 
 fn drawer() -> Installed {
@@ -389,13 +401,13 @@ fn each_place_needs_its_own_permission_in_all_four_calls() {
     let all = plugin(
         "scribe",
         Provenance::Loose,
-        &["ui.blocks", DOCS, BLOCKS, "docs.add"],
+        &["ui.blocks", DOCS, BLOCKS, "docs.add", "docs.read"],
     );
     for (needs, to, print) in &places {
         let args = holding(to.clone(), print.as_deref());
         let one = room.call(&all, page, "drafts.hold", args.clone()).unwrap();
         for granted in [DOCS, BLOCKS, "docs.add", "ui.blocks"] {
-            let who = plugin("scribe", Provenance::Loose, &[granted]);
+            let who = plugin("scribe", Provenance::Loose, &[granted, "docs.read"]);
             let opens = granted == *needs
                 || (*needs == "docs.add" && granted == DOCS)
                 || (*needs == BLOCKS && granted == "ui.blocks");
@@ -1020,7 +1032,11 @@ fn a_change_that_did_not_get_in_leaves_its_words_held() {
 #[test]
 fn the_last_one_written_goes_last_and_a_document_brings_its_own() {
     let room = room();
-    let who = plugin("scribe", Provenance::Loose, &["ui.blocks", DOCS, BLOCKS]);
+    let who = plugin(
+        "scribe",
+        Provenance::Loose,
+        &["ui.blocks", DOCS, BLOCKS, "docs.read"],
+    );
     let (doc, other) = (room.doc(BOARD), room.doc(BODY));
     let page = Page::over("page", &doc, 0);
     let hold = |to: Value, print: Option<String>| {
@@ -1048,7 +1064,11 @@ fn the_last_one_written_goes_last_and_a_document_brings_its_own() {
 #[test]
 fn one_installed_by_hand_never_reads_what_the_published_one_holds() {
     let room = room();
-    let published = plugin("scribe", Provenance::ReviewedToChangeTisty, &[DOCS]);
+    let published = plugin(
+        "scribe",
+        Provenance::ReviewedToChangeTisty,
+        &[DOCS, "docs.read"],
+    );
     let doc = room.doc(BODY);
     let args = said!({ "to": of(&doc), "text": "mine\n", "print": room.print(&doc) });
     let one = room
@@ -1087,7 +1107,7 @@ fn two_that_save_and_one_that_starts_never_wait_for_each_other() {
     let room = room();
     let doc = room.doc(BODY);
     let all: Vec<Installed> = ["scribe", "other", "third"]
-        .map(|id| plugin(id, Provenance::Loose, &[DOCS]))
+        .map(|id| plugin(id, Provenance::Loose, &[DOCS, "docs.read"]))
         .into();
     std::thread::scope(|scope| {
         for who in &all {

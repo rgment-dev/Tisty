@@ -1,6 +1,6 @@
 use tisty_core::model::FlaggedIdea;
 use tisty_plugin::calls::Change as Put;
-use tisty_plugin::calls::docs::{EntryNow, NoteHue};
+use tisty_plugin::calls::docs::NoteHue;
 use tisty_plugin::calls::json;
 
 use super::*;
@@ -87,7 +87,7 @@ impl Asked<'_> {
         let whose = self.whose(shown_as(change.class, &change.was), &change.file);
         let (file, whole) = (change.file.clone(), change.will.clone());
         let mut written = match change.was == change.will {
-            true => crate::plugin_docs::written(&file, &change.was, &change.was, whose.told())?,
+            true => self.written(&now, &file, (&change.was, &change.was), whose.told())?,
             false => {
                 if let Some(passing) = passing {
                     self.signing(&mut now, whose, |now| now.entries_passing(&file, &passing));
@@ -129,11 +129,8 @@ impl Asked<'_> {
         }
         let entry = doc_named(&now.state, &file).and_then(|kept| {
             let read = now.entries_as_they_are(kept, &whole, by);
-            let now = read.found(of.entry).filter(|_| entries::is_id(of.entry))?;
-            Some(EntryNow {
-                entry: now.id.clone(),
-                print: now.print.clone(),
-            })
+            let one = read.found(of.entry).filter(|_| entries::is_id(of.entry))?;
+            Some(self.prints(&now, &file).entry(one))
         });
         written.said["entry"] = json(&entry)?;
         Ok(written)

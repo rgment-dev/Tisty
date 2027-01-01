@@ -28,7 +28,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for DraftsHold {
     const TEXT: Text = Text {
         summary: "Holds what the person is writing, so nothing is lost before it is saved.",
-        description: "For a document, an entry, the block a window has open, or an entry that is not there yet. Tisty shares it among windows: what two of them type is put together where it fits, and is two drafts where it does not. Once the page closes it does what whenClosed says. Each place needs its own permission: docs.write for a document or an entry, ui.blocks or blocks.write for a block and docs.add for what is not there yet.",
+        description: "For a document, an entry, the block a window has open, or an entry that is not there yet. Tisty shares it among windows: what two of them type is put together where it fits, and is two drafts where it does not. Once the page closes it does what whenClosed says. Each place needs its own permission: docs.write for a document or an entry, which the plugin has to read too, ui.blocks or blocks.write for a block and docs.add for what is not there yet.",
         result: "draft",
         refusals: &[
             DENIED,

@@ -23,6 +23,7 @@ use crate::answers::{agent_skills, papers};
 use crate::plugin_bridge::{Refused, own_kinds};
 use crate::plugin_docs::body;
 use crate::plugin_docs::many::{self, Wanted};
+use crate::plugins::Pass;
 use crate::wiring::agents::{Homes, landed};
 
 fn is_global_rule(card: &Card) -> bool {
@@ -251,6 +252,7 @@ fn whom(card: &Card) -> Result<Option<String>, Refused> {
 /// It is the person who makes it, with their yes: made by a plugin, no assistant would read it.
 pub(super) fn made(
     session: &mut Session,
+    pass: &Pass,
     homes: &Homes,
     here: &str,
     (text, folder): (&str, Option<FolderId>),
@@ -278,12 +280,13 @@ pub(super) fn made(
         let _ = ledger.keep(session.paths.data());
     }
     let left: Vec<PathBuf> = foreseeing::caught_up(session, homes, here, shown);
+    let print = many::print_in(session, pass.whole(), &made.id, text);
     Ok(Written {
         id: Some(made.id),
         left: left
             .iter()
             .map(|at| at.to_string_lossy().into_owned())
             .collect(),
-        print: Some(docs::print_of_text(text)),
+        print: Some(print),
     })
 }

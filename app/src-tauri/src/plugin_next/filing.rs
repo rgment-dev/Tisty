@@ -96,7 +96,11 @@ fn fields(asked: &Asked<'_>) -> Result<Value, Fault> {
         }
         Ok(())
     });
-    Ok(json(&told(&all, only_try)?)?)
+    let print = match only_try {
+        true => None,
+        false => many::print_of(&crate::held(&session), asked.record, &all),
+    };
+    Ok(json(&told(&all, print)?)?)
 }
 
 /// What the person would be asked, told to the plugin: the documents, and of the files only those in places it sees.
@@ -164,11 +168,7 @@ pub fn tried_new(
     Ok(crate::plugin_bridge::promised::to(record, method, said))
 }
 
-fn told(all: &[Rewritten], only_try: bool) -> Result<Settled, Fault> {
-    let print = match all {
-        [one] if !only_try => Some(docs::print_of_text(&one.whole)),
-        _ => None,
-    };
+fn told(all: &[Rewritten], print: Option<String>) -> Result<Settled, Fault> {
     Ok(Settled {
         answer: Outcome::Done,
         things: docs_told(all.iter().map(|one| one.file.clone()))?,

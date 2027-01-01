@@ -26,6 +26,7 @@ use tisty_plugin::record::Installed;
 use super::Asked;
 use crate::plugin_docs::drafted::{self, ADDS, Drafted, Said, may, sayable};
 use crate::plugin_docs::{self, Hand, HandAt, Written};
+use crate::plugins::door::prints::reads;
 use crate::plugins::door::reach::{doc_judged, doc_within};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::doc_named;
@@ -174,6 +175,11 @@ fn untold(what: &'static str, why: Option<held_drafts::Refused>) {
             &[("why", Fact::Why(format!("{why:?}")))],
         );
     }
+}
+
+/// Whether it goes over words that are there, told against them: only for who reads them.
+fn is_over(to: &To) -> bool {
+    matches!(to, To::Doc { .. } | To::Entry { .. })
 }
 
 /// What opens the document of a draft: a new entry needs only the permission to add.
@@ -392,13 +398,13 @@ impl Desk<'_> {
         };
         let now = held(self.session);
         let opens = opening(&there.to);
+        let over = is_over(&there.to);
         of.0 == file
             && same
             && may(self.record, opens).is_ok()
             && doc_named(&now.state, file).is_none_or(|kept| {
-                self.opened_by(opens, |one| {
-                    doc_judged(&now.state, self.record, kept, one, false)
-                })
+                let within = |one| doc_judged(&now.state, self.record, kept, one, false);
+                (!over || within("docs.read")) && self.opened_by(opens, within)
             })
     }
 
@@ -537,7 +543,8 @@ impl Desk<'_> {
                     return Ok(None);
                 };
                 let within = |one| doc_within(&now.state, self.record, kept, one);
-                if !self.opened_by(opens, within) {
+                let unread = is_over(&draft.to) && !reads(&now, self.record, doc);
+                if unread || !self.opened_by(opens, within) {
                     return Err(missing());
                 }
                 let root = now.paths.docs();

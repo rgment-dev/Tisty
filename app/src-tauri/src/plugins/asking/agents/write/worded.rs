@@ -503,7 +503,7 @@ pub(super) fn written(
     shown: &Change,
 ) -> Result<Written, Refused> {
     if let Some(Beyond::Founds { text, folder }) = &shown.beyond {
-        return founded::made(session, homes, here, (text, *folder), &shown.touched);
+        return founded::made(session, pass, homes, here, (text, *folder), &shown.touched);
     }
     let done = many::agreed(session, pass.whole(), &shown.docs).map_err(|fault| fault.why)?;
     let goes = match &shown.beyond {
@@ -520,9 +520,9 @@ pub(super) fn written(
             .iter()
             .map(|at| at.to_string_lossy().into_owned())
             .collect(),
-        print: match done.as_slice() {
-            [one] if goes.is_none() => Some(docs::print_of_text(&one.whole)),
-            _ => None,
+        print: match goes {
+            None => many::print_of(session, pass.whole(), &done),
+            Some(_) => None,
         },
     })
 }

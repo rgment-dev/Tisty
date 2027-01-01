@@ -46,7 +46,7 @@ fn what_is_held_is_still_there_once_its_plugin_is_reviewed() {
     let text = BODY.replace("one", "one, mine");
     let args = said!({ "to": of(&doc), "text": text, "print": room.print(&doc) });
     held_as(&room, &who, PAGE, args);
-    let updated = plugin("scribe", Provenance::Reviewed, &[DOCS]);
+    let updated = plugin("scribe", Provenance::Reviewed, &[DOCS, "docs.read"]);
     room.again();
     turned(&paths_of(&room.session), &who, &updated);
     room.begins(&updated);
@@ -62,7 +62,11 @@ fn what_an_update_cut_halfway_leaves_is_kept_for_the_person() {
     let args = said!({ "to": of(&doc), "text": "mine", "print": room.print(&doc) });
     held_as(&room, &who, PAGE, args);
     room.again();
-    room.begins(&plugin("scribe", Provenance::Reviewed, &[DOCS]));
+    room.begins(&plugin(
+        "scribe",
+        Provenance::Reviewed,
+        &[DOCS, "docs.read"],
+    ));
     assert_eq!(room.body(&doc), BODY);
     assert_eq!(room.drafts.left().unwrap()[0].text, "mine");
 }
@@ -166,7 +170,7 @@ fn a_new_entry_taken_out_before_the_next_start_stays_out() {
         let of = |kept: &&Kept| policy::class_unread(&now.state, kept) == "ideas";
         now.state.papers().find(of).unwrap().file.clone()
     };
-    let other = plugin("other", Provenance::Loose, &[DOCS]);
+    let other = plugin("other", Provenance::Loose, &[DOCS, "docs.read"]);
     let body = room.body(&file).replace("regretted", "");
     written_by(&room, &other, &file, &body);
     room.again();
@@ -180,7 +184,7 @@ fn away(seed: u64, steps: usize) -> Result<(), String> {
     let mut room = room();
     let mut dice = Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
     let doc = room.doc(&format!("{START}{STAYS}"));
-    let all = ["scribe", "other"].map(|id| plugin(id, Provenance::Loose, &[DOCS]));
+    let all = ["scribe", "other"].map(|id| plugin(id, Provenance::Loose, &[DOCS, "docs.read"]));
     let mut sheets: Vec<Sheet> = Vec::new();
     let (mut count, mut owed) = (0, BTreeSet::new());
     let mut gone: Option<Op> = None;
@@ -417,7 +421,7 @@ fn blocks_crossed(seed: u64, steps: usize) -> Result<(), String> {
                 story.push(format!("somebody else writes {new:?}"));
                 written_by(
                     &room,
-                    &plugin("other", Provenance::Loose, &[DOCS]),
+                    &plugin("other", Provenance::Loose, &[DOCS, "docs.read"]),
                     &doc,
                     &new,
                 );
@@ -506,7 +510,7 @@ fn pages_that_write_at_the_same_time_lose_no_word_they_were_told_of() {
             }
             let (room, doc, owed) = (&room, &doc, &owed);
             scope.spawn(move || {
-                let other = plugin("other", Provenance::Loose, &[DOCS]);
+                let other = plugin("other", Provenance::Loose, &[DOCS, "docs.read"]);
                 for turn in 0..20 {
                     let word = format!("w9{turn:03}");
                     let mut dice = Dice(turn + round + 3);

@@ -31,6 +31,7 @@ use crate::answers::papers::{book_of, made_with, named_anew, unwritten, writable
 use crate::plugin_bridge::{Refused, admitted, class_kept, own_kinds};
 use crate::plugin_sheets::Sheets;
 use crate::plugins::asking::agents::header::{heads_a_skill, name_stands};
+use crate::plugins::door::prints::Prints;
 use crate::plugins::door::reach::{doc_judged, doc_within, doc_writable};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::caught_up;
@@ -504,7 +505,6 @@ impl By<'_> {
         let Change {
             file, was, will, ..
         } = change;
-        let root = now.paths.docs();
         let print = docs::print_of_text(&was);
         let through = tisty_core::api::mcp::agent::through_plugin(&self.record.id);
         let by = history::Writer::now(now.paths.data(), Some(through));
@@ -513,9 +513,9 @@ impl By<'_> {
             Keeps::EveryOne => by.always(),
         };
         let made = docs::rewrite(alone, &by, &file, &will, &print)
-            .map_err(|why| fault_of(&root, &file, refused(unwritten(why))))?;
+            .map_err(|why| self.fault_of(now, &file, refused(unwritten(why))))?;
         let docs::Rewrite::Made { whole, .. } = made else {
-            return Err(fault_of(&root, &file, Refused::Changed.into()));
+            return Err(self.fault_of(now, &file, Refused::Changed.into()));
         };
         let hand = match whose {
             Whose::Plugin => None,
@@ -528,7 +528,44 @@ impl By<'_> {
             now.retell(&file, &whole, hand);
             named_anew(now, alone, book, &file, &title);
         });
-        written(&file, &was, &whole, whose.told())
+        self.written(now, &file, (&was, &whole), whose.told())
+    }
+
+    /// What it is told of a document that says `whole` by now, where it said `was`.
+    fn written(
+        &self,
+        now: &Session,
+        file: &str,
+        (was, whole): (&str, &str),
+        told: bool,
+    ) -> Result<Written, Fault> {
+        let said = DocWritten {
+            id: file.to_owned(),
+            print: self.prints(now, file).told(whole),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            entry: None,
+        };
+        Ok(Written {
+            said: json(&said)?,
+            doc: file.to_owned(),
+            stirred: vec![Stirred::of(file, was, whole)],
+            told,
+            task: None,
+        })
+    }
+
+    fn fault_of(&self, now: &Session, file: &str, fault: Fault) -> Fault {
+        match (fault.why, docs::read(&now.paths.docs(), file)) {
+            (Refused::Changed, Ok(is)) => Fault {
+                reason: fault.reason,
+                ..Fault::changed(self.prints(now, file).told(&is))
+            },
+            _ => fault,
+        }
+    }
+
+    fn prints(&self, now: &Session, file: &str) -> Prints<'_> {
+        Prints::of(now, self.record, file)
     }
 
     fn signing<T>(
@@ -599,18 +636,16 @@ impl<'a> Asked<'a> {
 
     fn rewritten(&self, asked: &DocsUpdate) -> Result<Written, Fault> {
         let will = body(&asked.text)?;
-        self.changed(asked.id.as_str(), |was| {
-            let print = docs::print_of_text(was);
-            match print == asked.print {
-                true => Ok(will.to_owned()),
-                false => Err(Fault::changed(print)),
-            }
+        let id = asked.id.as_str();
+        self.changed(id, |now, was| {
+            self.prints(now, id).stands(&asked.print, was)?;
+            Ok(will.to_owned())
         })
     }
 
     fn appended(&self, asked: &DocsAppend) -> Result<Written, Fault> {
         let more = body(&asked.text)?;
-        self.changed(asked.id.as_str(), |was| {
+        self.changed(asked.id.as_str(), |_, was| {
             // Only the permission to add over that very folder opens one that an assistant obeys.
             #[cfg(tisty_flag = "plugin_api_next")]
             if self.opens == tisty_plugin::bridge::ADD && agents::claimed(was) {
@@ -623,10 +658,10 @@ impl<'a> Asked<'a> {
     fn changed(
         &self,
         id: &str,
-        make: impl FnOnce(&str) -> Result<String, Fault>,
+        make: impl FnOnce(&Session, &str) -> Result<String, Fault>,
     ) -> Result<Written, Fault> {
         let (mut now, alone) = held_alone(self.session).map_err(refused)?;
-        let change = self.judged(&now, id, Ideas::AsTheyAre, make)?;
+        let change = self.judged(&now, id, Ideas::AsTheyAre, |was| make(&now, was))?;
         let whose = self.whose(shown_as(change.class, &change.was), &change.file);
         self.put(&mut now, alone, change, whose)
     }
@@ -676,6 +711,20 @@ impl<'a> Asked<'a> {
         }
     }
 
+    fn written(
+        &self,
+        now: &Session,
+        file: &str,
+        says: (&str, &str),
+        told: bool,
+    ) -> Result<Written, Fault> {
+        self.by().written(now, file, says, told)
+    }
+
+    fn prints(&self, now: &Session, file: &str) -> Prints<'a> {
+        Prints::of(now, self.record, file)
+    }
+
     fn moved(&self, asked: &DocsMoveEntry) -> Result<Written, Fault> {
         #[cfg(tisty_flag = "plugin_api_next")]
         let Some((kind, named)) = self.way_of(asked)? else {
@@ -710,15 +759,13 @@ impl<'a> Asked<'a> {
             let named = match named {
                 placed::Way::Heading(named) => named,
                 placed::Way::Entry(one) => {
-                    let (found, left) = placed::leaving(&now, asked, one, was)?;
+                    let (found, left) = self.leaving(&now, asked, one, was)?;
                     entry = Some(found);
                     return Ok(left);
                 }
             };
-            let print = docs::print_of_text(was);
-            if print != asked.print {
-                return Err(Fault::changed(print));
-            }
+            self.prints(&now, asked.doc.as_str())
+                .stands(&asked.print, was)?;
             let found = one_entry(was, named, asked.text.0.as_deref())?;
             let left = brainstorm::without(was, &found).ok_or(Refused::Failed)?;
             entry = Some(found);
@@ -754,7 +801,11 @@ impl<'a> Asked<'a> {
         }?;
         let root = now.paths.docs();
         #[cfg(tisty_flag = "plugin_api_next")]
-        let stayed = (leaving.was.clone(), leaving.will.clone());
+        let (from, was, will) = (
+            leaving.file.clone(),
+            leaving.was.clone(),
+            leaving.will.clone(),
+        );
         let left =
             docs::hold(&root).and_then(|alone| self.put(&mut now, alone, leaving, whose).ok());
         let said = EntryMoved {
@@ -762,7 +813,9 @@ impl<'a> Asked<'a> {
             removed: left.is_some(),
             title: arrived.task.as_ref().map(|made| made.title.clone()),
             #[cfg(tisty_flag = "plugin_api_next")]
-            print: docs::print_of_text(left.as_ref().map_or(&stayed.0, |_| &stayed.1)),
+            print: self
+                .prints(&now, &from)
+                .told(left.as_ref().map_or(&was, |_| &will)),
             #[cfg(tisty_flag = "plugin_api_next")]
             entry: None,
         };
@@ -831,7 +884,7 @@ impl<'a> Asked<'a> {
             Ok((page, was))
         })?;
         let whole = docs::read(&root, &page).unwrap_or_else(|_| was.clone());
-        written(&page, &was, &whole, whose.told())
+        self.written(now, &page, (&was, &whole), whose.told())
     }
 
     fn unflagged(&self, asked: DocsUnflag) -> Result<Written, Fault> {
@@ -858,7 +911,7 @@ impl<'a> Asked<'a> {
         let whose = self.whose(shown_as(class, &whole), &file);
         let lift = |now: &mut Session| crate::answers::brainstorming::unflagging(now, &file, idea);
         self.signing(&mut now, whose, lift).map_err(refused)?;
-        written(&file, &whole, &whole, whose.told())
+        self.written(&now, &file, (&whole, &whole), whose.told())
     }
 
     fn added(&self, asked: &DocsAddEntry) -> Result<Written, Fault> {
@@ -965,12 +1018,12 @@ impl<'a> Asked<'a> {
         let whole = docs::read(&root, &file).unwrap_or_else(|_| was.clone());
         #[cfg(tisty_flag = "plugin_api_next")]
         {
-            let mut written = written(&file, &was, &whole, whose.told())?;
-            written.said["entry"] = json(&placed::came(&now, &file, &was, &whole))?;
+            let mut written = self.written(&now, &file, (&was, &whole), whose.told())?;
+            written.said["entry"] = json(&self.came(&now, &file, &was, &whole))?;
             Ok(written)
         }
         #[cfg(not(tisty_flag = "plugin_api_next"))]
-        written(&file, &was, &whole, whose.told())
+        self.written(&now, &file, (&was, &whole), whose.told())
     }
 
     // One that cannot be read now is still the sheet of ideas: it is waited for, and no second one made.
@@ -1036,7 +1089,7 @@ impl<'a> Asked<'a> {
                 made_with(now, folder, None, seed)
             })
             .map_err(refused)?;
-        written(&made.id, "", &docs::settled(seed), true)
+        self.written(&now, &made.id, ("", &docs::settled(seed)), true)
     }
 
     fn signing<T>(
@@ -1077,22 +1130,6 @@ impl<'a> Asked<'a> {
     }
 }
 
-fn written(file: &str, was: &str, whole: &str, told: bool) -> Result<Written, Fault> {
-    let said = DocWritten {
-        id: file.to_owned(),
-        print: docs::print_of_text(whole),
-        #[cfg(tisty_flag = "plugin_api_next")]
-        entry: None,
-    };
-    Ok(Written {
-        said: json(&said)?,
-        doc: file.to_owned(),
-        stirred: vec![Stirred::of(file, was, whole)],
-        told,
-        task: None,
-    })
-}
-
 fn one_entry(body: &str, heading: &str, text: Option<&str>) -> Result<Idea, Fault> {
     let mut named = brainstorm::ideas_on(body);
     named.retain(|one| one.heading == heading);
@@ -1110,16 +1147,6 @@ fn one_entry(body: &str, heading: &str, text: Option<&str>) -> Result<Idea, Faul
     match one.text.is_empty() {
         true => Err(Refused::Unfit.into()),
         false => Ok(one),
-    }
-}
-
-fn fault_of(root: &Path, file: &str, fault: Fault) -> Fault {
-    match (fault.why, docs::read(root, file)) {
-        (Refused::Changed, Ok(now)) => Fault {
-            reason: fault.reason,
-            ..Fault::changed(docs::print_of_text(&now))
-        },
-        _ => fault,
     }
 }
 

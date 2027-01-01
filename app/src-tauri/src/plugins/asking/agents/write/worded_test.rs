@@ -2,6 +2,7 @@ use super::super::worded::{OPENS, sides, told};
 use super::*;
 use crate::plugins::door::pass::let_in;
 use crate::plugins::door::pass::testing::passing;
+use crate::plugins::door::prints::Prints;
 use tisty_core::api::documents::docs::print_of_text;
 use tisty_core::event::FolderAdd;
 use tisty_markdown::front;
@@ -56,6 +57,15 @@ impl Lab {
         self.asks(method(), json!({ "items": items }))
     }
 
+    /// The print whoever asks goes by, which is that of its words only when it reads them.
+    fn goes_by(&self, file: &str) -> String {
+        let body = self.body(file);
+        let print = Prints::of(&held(&self.lent.session), &self.record, file).told(&body);
+        let reads = self.record.granted.iter().any(|one| one.id == "docs.read");
+        assert_eq!(print == print_of_text(&body), reads);
+        print
+    }
+
     fn plain_doc(&self, body: &str) -> String {
         let mut now = held(&self.lent.session);
         crate::answers::papers::made_with(&mut now, None, None, body)
@@ -108,7 +118,7 @@ fn where_a_rule_goes_is_shown_first_and_the_yes_writes_what_it_said() {
     let written = lab.yes(&asked).unwrap();
     let now = lab.body(&file);
     assert_eq!(now, was.replacen("style.md\n", "voice.md\n", 1));
-    assert_eq!(written.print, Some(print_of_text(&now)));
+    assert_eq!(written.print, Some(lab.goes_by(&file)));
     assert!(written.left.is_empty() && lab.approved(&file));
     for one in files {
         let at = one["at"].as_str().unwrap();
@@ -307,7 +317,11 @@ fn a_document_that_moved_while_the_person_read_is_asked_about_again() {
         "id": file, "print": "old", "fields": { "agent": "global/rule/voice.md" },
     });
     lab.refuses(named, &Refused::Changed);
-    let asked = lab.sets(&moved).unwrap();
+    let mut named = moved[0].clone();
+    named["print"] = json!(print_of_text(&lab.body(&file)));
+    lab.refuses(named.clone(), &Refused::Changed);
+    named["print"] = json!(lab.goes_by(&file));
+    let asked = lab.sets(&[named]).unwrap();
     std::fs::write(lab.at(".claude/rules/voice.md"), "Theirs.\n").unwrap();
     lab.refuses_the_yes(&asked, Refused::Unfit);
 }
@@ -837,7 +851,8 @@ fn a_new_one_that_takes_a_name_or_carries_a_secret_is_not_asked() {
     let asked = lab
         .asks(Method::DocsCreate, json!({ "text": made }))
         .unwrap();
-    lab.yes(&asked).unwrap();
+    let written = lab.yes(&asked).unwrap();
+    assert_eq!(written.print, Some(lab.goes_by(&written.id.unwrap())));
     let before = lab.all();
     for (text, why) in [
         (made.to_owned(), Refused::Unfit),
@@ -894,7 +909,7 @@ fn more_words_are_read_with_the_rest_and_approved_only_over_what_was() {
     let done = lab.yes(&asked).unwrap();
     let now = lab.body(&file);
     assert!(now.starts_with(&was) && now.contains("And kind.") && lab.approved(&file));
-    assert_eq!(done.print, Some(print_of_text(&now)));
+    assert_eq!(done.print, Some(lab.goes_by(&file)));
 
     let late = more("Again.").unwrap();
     held(&lab.lent.session).retell_written(&file, &now, None);
