@@ -13,6 +13,7 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
 use super::list::Looked;
+use crate::answers::agents_switched::{self, LetGo};
 use crate::plugin_next::live::moved;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::synced::whose;
@@ -214,9 +215,14 @@ pub fn plugin_placed_pause(
     let record = approved.record(&id).ok_or_else(|| Refusal::of("stopped"))?;
     crate::plugins::kept::found::caught_up(&session).map_err(|_| Refusal::of("unreadable"))?;
     let told = turned(&session, &record, &place, paused);
+    let (mirror, place) = (None, Some(place.as_str()));
+    let switched = match paused {
+        true => Ok(()),
+        false => agents_switched::resumed(&app, &session, &id, &LetGo { mirror, place }),
+    };
     moved(&app, MIRROR, Some(&id));
     crate::plugin_mirroring::noted(&app);
-    told
+    told.and(switched)
 }
 
 #[cfg(test)]

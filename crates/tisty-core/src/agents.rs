@@ -20,6 +20,7 @@ mod rooted;
 mod shown;
 mod standing;
 mod subs;
+mod switched;
 mod trigger;
 mod went;
 
@@ -70,6 +71,7 @@ pub use standing::{
     wanted, with_line,
 };
 pub use subs::{computer_folder, room, sub_folders, sub_id};
+pub use switched::{Switches, handed_over};
 pub use trigger::{EXTENSIONS, Event, TIMEOUT_AT_MOST, Tools, Trigger, extension, hook_name};
 pub use went::{Went, arrive, go_over, not_yet, spent, unset};
 

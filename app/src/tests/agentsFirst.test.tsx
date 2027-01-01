@@ -92,6 +92,7 @@ const brought = (more: Partial<Brought> = {}): Brought => ({
   refused: [],
   round: { told: [], both: [], loose: [], unled: [] },
   syncs: true,
+  paused: [],
   ...more,
 });
 
@@ -191,6 +192,23 @@ describe("the first time AGENTS opens", () => {
     expect(changed).toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Listo" }));
     expect(closed).toHaveBeenCalled();
+  });
+
+  it("says what the person had paused by hand in the mirrors, which syncing leaves as it was", async () => {
+    ipc.answer = (cmd) => {
+      if (cmd === "agents_look") return Promise.resolve(look);
+      if (cmd === "agents_bring")
+        return Promise.resolve(brought({ paused: ["claude", "antigravity"] }));
+      return Promise.resolve({ told: [], both: [] });
+    };
+    render(<AgentsFirst onClose={vi.fn()} onChanged={vi.fn()} />);
+    await screen.findByText("Claude · 2 reglas");
+    await userEvent.click(screen.getByRole("button", { name: "Traer y sincronizar" }));
+    expect(
+      await screen.findByText(
+        /^Pausaste parte de lo que va a Claude.*, Antigravity, y sigue en pausa/,
+      ),
+    ).toBeTruthy();
   });
 
   it("says «Trayendo…» only on the button that was clicked", async () => {

@@ -341,6 +341,10 @@ impl Ledger {
         self.off.contains(assistant)
     }
 
+    pub(super) fn off(&self) -> impl Iterator<Item = &str> {
+        self.off.iter().map(String::as_str)
+    }
+
     pub(super) fn is_all_off(&self) -> bool {
         self.all_off
     }

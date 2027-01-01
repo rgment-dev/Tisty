@@ -51,7 +51,7 @@ beforeEach(() => {
   round = ROUND;
   brings = (sync) => {
     state = { ...LIT, allOn: sync === true };
-    return { made: 0, syncs: sync, refused: [], round: ROUND };
+    return { made: 0, syncs: sync, refused: [], round: ROUND, paused: [] };
   };
   tauri.invoke.mockReset().mockImplementation(async (command: string, args?: { sync: boolean }) => {
     if (command === "agents_state") return state;
@@ -130,7 +130,7 @@ describe("agents.runSync", () => {
     if (brought)
       brings = () => {
         state = { ...LIT, allOn: false };
-        return { ...brought, syncs: false, refused: [], round: ROUND };
+        return { ...brought, syncs: false, refused: [], round: ROUND, paused: [] };
       };
     render(<PluginAsking />);
     const answered = sync();

@@ -315,6 +315,12 @@ impl Crossing<'_> {
             };
             let at = (data, home, self.machine);
             let left = agents::arrive(&old, ground.state, at, &|book| ground.laid(book), &opened)?;
+            {
+                // Its switches keep this book and that one with the session held.
+                let _session = held(self.session);
+                let ledger = Ledger::whole(data, self.machine).filter(Ledger::went_over)?;
+                agents::handed_over((&ledger, old.rooms, &whose()), at)?;
+            }
             self.left_to_them(&ledger, &ground, old.rooms, home)?;
             Some(left)
         });
@@ -461,3 +467,7 @@ mod tests;
 #[cfg(test)]
 #[path = "crossing_stopped_test.rs"]
 mod stopped_tests;
+
+#[cfg(test)]
+#[path = "crossing_switched_test.rs"]
+mod switched_tests;

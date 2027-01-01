@@ -28,6 +28,7 @@ use super::list::{Looked, Stands, says, stands, stands_there, weight};
 use super::pausing::{self, Who};
 use super::setting::{ShownOf, of, way};
 use super::unborn;
+use crate::answers::agents_switched::{self, LetGo};
 use crate::plugin_next::live::moved;
 use crate::plugins::kept::found::doc_named;
 use crate::plugins::kept::placed::standing::{on_this_computer, shown};
@@ -549,10 +550,16 @@ pub fn plugin_mirror_pause(
     crate::plugins::running::setup::main_or_its_own(&window, &id)?;
     let record = record_of(&session, &id)?;
     crate::session::caught_up(&session).map_err(|_| Refusal::of("unwritable"))?;
+    let (mirror, place) = (what.mirror.clone(), what.place.clone());
     let so = says_so(&session, &record, what, paused)?;
+    let (mirror, place) = (Some(mirror.as_str()), place.as_deref());
+    let switched = match paused {
+        true => Ok(()),
+        false => agents_switched::resumed(&app, &session, &id, &LetGo { mirror, place }),
+    };
     moved(&app, MIRROR, Some(&id));
     crate::plugin_mirroring::noted(&app);
-    Ok(so)
+    switched.map(|()| so)
 }
 
 #[cfg(test)]

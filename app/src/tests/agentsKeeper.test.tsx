@@ -39,10 +39,10 @@ const desk = vi.hoisted(() => ({
 
 vi.mock("../desk", () => ({ useDesk: () => desk, useDeskActs: () => desk }));
 
-const heard = vi.hoisted(() => ({ stirred: null as (() => void) | null }));
+const heard = vi.hoisted((): Record<string, () => void> => ({}));
 vi.mock("@tauri-apps/api/event", () => ({
   listen: (name: string, then: () => void) => {
-    if (name === "stirred") heard.stirred = then;
+    heard[name] = then;
     return Promise.resolve(() => undefined);
   },
 }));
@@ -583,15 +583,18 @@ describe("«Sync» from the folder's line, its menu or Settings", () => {
   });
 });
 
-describe("the log stirring from outside", () => {
-  it("tells the cards and the sidebar to look again", () => {
-    render(<AgentsKeeper />);
-    const told = vi.fn();
-    window.addEventListener(AGENTS_CHANGED, told);
-    heard.stirred?.();
-    window.removeEventListener(AGENTS_CHANGED, told);
-    expect(told).toHaveBeenCalledTimes(1);
-  });
+describe("what changes outside this window", () => {
+  it.each(["stirred", "agentsTurned"])(
+    "tells the cards and the sidebar to look again: %s",
+    (name) => {
+      render(<AgentsKeeper />);
+      const told = vi.fn();
+      window.addEventListener(AGENTS_CHANGED, told);
+      heard[name]?.();
+      window.removeEventListener(AGENTS_CHANGED, told);
+      expect(told).toHaveBeenCalledTimes(1);
+    },
+  );
 });
 
 describe("the distros Tisty has looked into", () => {

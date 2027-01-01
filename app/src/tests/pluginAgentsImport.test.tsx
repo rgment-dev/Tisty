@@ -70,7 +70,8 @@ beforeEach(() => {
   tauri.invoke.mockReset();
   tauri.invoke.mockImplementation(async (command: string) => {
     if (command === "agents_look") return LOOK;
-    if (command === "agents_bring") return { made: 1, syncs: true, refused: [], round: ROUND };
+    if (command === "agents_bring")
+      return { made: 1, syncs: true, refused: [], round: ROUND, paused: [] };
     return null;
   });
 });
@@ -115,6 +116,7 @@ it.each([
       syncs: true,
       refused: [{ at: RULE.at, reason: "secret", why: "" }],
       round: ROUND,
+      paused: [],
     }),
     "agentsDone",
   ],
@@ -150,7 +152,7 @@ it("stays open while it brings, so what came in is always told", async () => {
   await userEvent.keyboard("{Escape}");
   expect(screen.getByRole("dialog")).toBeTruthy();
 
-  await act(async () => done({ made: 2, syncs: true, refused: [], round: ROUND }));
+  await act(async () => done({ made: 2, syncs: true, refused: [], round: ROUND, paused: [] }));
   await userEvent.keyboard("{Escape}");
   await expect(answered).resolves.toStrictEqual({ answer: "done", brought: 2 });
 });
