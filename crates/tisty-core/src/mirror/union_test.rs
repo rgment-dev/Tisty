@@ -663,12 +663,14 @@ fn the_person_is_asked_as_much_as_they_chose_whatever_the_union_asks_for() {
         &format!("{more}more\n"),
         Way::Sheet("two.example".into()),
     );
-    world.chooses(Asking::Free);
-    assert_eq!(
-        world.turn(),
-        [Act::Wait(Why::Others)],
-        "words of others are apart"
-    );
+    for one in [Asking::Tells, Asking::Free] {
+        world.chooses(one);
+        assert_eq!(
+            world.turn(),
+            [Act::Wait(Why::Others)],
+            "words of others are apart"
+        );
+    }
 }
 
 #[test]

@@ -95,6 +95,7 @@ fn a_file_still_being_written_has_another_look_soon() {
             shown: &|| (),
             asked: &Vec::new,
             moved: &|_| (),
+            alone: &|_| None,
         });
     };
     let (says, _hears) = mpsc::channel();
@@ -201,6 +202,7 @@ fn goes_both_ways_as(room: &Room, name: &str, says: &dyn Fn(&str) -> String) {
         shown: &|| (),
         asked: &Vec::new,
         moved: &|_| (),
+        alone: &|_| None,
     };
     let (tells, hears) = mpsc::channel();
     let mut going = Going::began(&pace);
@@ -238,6 +240,7 @@ fn a_plugin_is_told_when_a_file_of_its_own_stands_another_way_and_not_each_round
         shown: &|| shown.set(shown.get() + 1),
         asked: &Vec::new,
         moved: &|plugin| told.borrow_mut().push(plugin.to_owned()),
+        alone: &|_| None,
     };
     let (says, _hears) = mpsc::channel();
     let mut going = Going::began(&QUICK);
@@ -287,6 +290,7 @@ fn who_asks_for_a_round_waits_for_no_calm_and_is_told_what_it_did() {
         shown: &|| (),
         asked: &|| asked.take(),
         moved: &|_| (),
+        alone: &|_| None,
     };
     let (says, _hears) = mpsc::channel();
     let mut going = Going::began(&QUICK);
@@ -338,6 +342,7 @@ fn asked_for_in_a_loop_it_does_no_more_than_one_and_another_plugin_is_not_kept_w
         shown: &|| (),
         asked: &|| asked.take(),
         moved: &|_| (),
+        alone: &|_| None,
     };
     let (says, hears) = mpsc::channel();
     let mut going = Going::began(&QUICK);
@@ -379,6 +384,7 @@ fn who_asks_for_a_round_is_told_of_the_one_that_takes_what_its_plugin_turned() {
         shown: &|| (),
         asked: &|| asked.take(),
         moved: &|_| (),
+        alone: &|_| None,
     };
     let (says, _hears) = mpsc::channel();
     let mut going = Going::began(&QUICK);

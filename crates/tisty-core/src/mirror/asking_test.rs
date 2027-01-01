@@ -38,6 +38,8 @@ fn a_choice_over_another_union_lets_nothing_pass_that_it_would_ask_about() {
     assert_eq!(left(Asking::Each), [each; 5]);
     assert_eq!(left(Asking::First), [None, each, None, first, first]);
     assert_eq!(left(Asking::Free), [None, None, None, None, free]);
+    let tells = Some(Asking::Tells);
+    assert_eq!(left(Asking::Tells), [None, None, None, None, tells]);
     let mut comes = asks(false, false, false);
     comes.ways.out = false;
     assert_eq!(Asking::First.over(&comes), None, "nothing goes out");

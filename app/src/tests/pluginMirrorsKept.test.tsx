@@ -446,3 +446,17 @@ describe("the folders a plugin keeps up to date, in its settings", () => {
     });
   });
 });
+
+it("comes into sight, once, when a notice was about it", async () => {
+  const seen = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+  ipc.all = [mirror(), mirror({ mirror: "two" })];
+  const acts = { working: false, onPause: paused, onPlaced: placed, onRemoved: () => {} };
+  const kept: Kept = { row, paused: null, package: null };
+  const at = { mirror: "two" };
+  const { rerender } = render(<PluginMirrorsKept id="acme" kept={kept} at={at} {...acts} />);
+  await waitFor(() => expect(document.activeElement?.getAttribute("data-mirror")).toBe("two"));
+  rerender(<PluginMirrorsKept id="acme" kept={{ ...kept }} at={at} {...acts} />);
+  await act(async () => {});
+  expect(seen).toHaveBeenCalledTimes(1);
+  seen.mockRestore();
+});

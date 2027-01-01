@@ -31,11 +31,15 @@ use crate::surviving::survived;
 use crate::{Session, held};
 
 mod bringing;
+mod telling;
 mod turn;
+
+pub use telling::Heard;
 
 pub use bringing::{takes_in, takes_new, ties};
 
 use crate::to_window::{ToWindow, wrote_beyond, wrote_in};
+use telling::{Alone, Telling};
 use turn::{Ground, Ran, Stuck, Told, Waits};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -385,6 +389,7 @@ pub fn begin(app: &tauri::AppHandle) {
 fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
     let session = app.state::<Mutex<Session>>();
     let forms = RefCell::new(Forms::default());
+    let telling = RefCell::new(Telling::default());
     let around = Around {
         session: &session,
         pace: &PACE,
@@ -400,6 +405,12 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
             asked.unwrap_or_default()
         },
         moved: &|plugin| live::moved(app, MIRROR, Some(plugin)),
+        alone: &|did| {
+            let mut telling = telling.borrow_mut();
+            telling.go(did, |plugin, mirror, did| {
+                crate::plugin_bridge::notice_of_a_mirror(app, plugin, mirror, |lang| did.said(lang))
+            })
+        },
     };
     let mut going = Going::began(&PACE);
     while going.on(&around, hears, says) {}
@@ -418,6 +429,9 @@ struct Around<'a> {
     asked: &'a dyn Fn() -> Vec<Sender<Vec<Stood>>>,
     /// The files of that plugin no longer stand as they did.
     moved: &'a dyn Fn(&str),
+    /// What they did by themselves, or nothing when it only comes again with what could not be told yet. Gives back when
+    /// to come again.
+    alone: &'a dyn Fn(Option<Alone>) -> Option<Duration>,
 }
 
 struct Going {
@@ -431,6 +445,8 @@ struct Going {
     asking: Vec<Sender<Vec<Stood>>>,
     /// The next round only takes what was turned after the last one.
     follows: bool,
+    /// When the person can be told of what waits to be told.
+    tells: Option<Instant>,
 }
 
 impl Going {
@@ -442,6 +458,7 @@ impl Going {
             waits: None,
             asking: Vec::new(),
             follows: false,
+            tells: None,
         }
     }
 
@@ -454,6 +471,20 @@ impl Going {
             Err(RecvTimeoutError::Disconnected) => return false,
         }
         true
+    }
+
+    fn rests(&mut self, around: &Around<'_>) {
+        if self.tells.is_some_and(|tells| tells <= Instant::now()) {
+            self.told(around, None);
+        }
+        self.due.done(Instant::now(), around.pace);
+        if let Some(tells) = self.tells {
+            self.due.at = self.due.at.min(tells);
+        }
+    }
+
+    fn told(&mut self, around: &Around<'_>, did: Option<Alone>) {
+        self.tells = (around.alone)(did).map(|wait| Instant::now() + wait);
     }
 
     fn turn(&mut self, around: &Around<'_>, says: &Sender<Wake>) {
@@ -479,11 +510,12 @@ impl Going {
                     mended(&home, &here);
                 }
                 (around.stands)(None);
+                self.told(around, Some(Alone::new()));
                 self.ears.listen(Folders::new(), Folders::new(), says);
             }
             tell(&[]);
             self.last = now;
-            self.due.done(Instant::now(), around.pace);
+            self.rests(around);
             return;
         }
         let mut again = false;
@@ -509,6 +541,7 @@ impl Going {
                     true => sent(&waited, &told.stood),
                     false => tell(&told.stood),
                 }
+                self.told(around, Some(told.alone));
                 self.ears.listen(told.files, told.open, says);
                 soon = told.soon;
                 if told.noted {
@@ -527,11 +560,12 @@ impl Going {
             Some(Ran::Nothing) => {
                 tell(&[]);
                 (around.stands)(None);
+                self.told(around, Some(Alone::new()));
             }
             None => {}
         }
         self.last = now;
-        self.due.done(Instant::now(), around.pace);
+        self.rests(around);
         let followed = std::mem::replace(&mut self.follows, again);
         if again {
             // At once, before anybody writes in the file again. One that is written without rest gets no more than that.

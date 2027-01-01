@@ -144,8 +144,8 @@ export interface KeptPart {
   readonly by: readonly MirrorPausedBy[];
 }
 
-/** Before every change, once for each document, or never. */
-export type MirrorAsking = "each" | "first" | "free";
+/** Before every change, once for each document, or never, with or without a notice of what it did. */
+export type MirrorAsking = "each" | "first" | "tells" | "free";
 
 /** What the person types in the plugin, what the plugin does by itself, or what came in from another of its folders. */
 export type MirrorLetOut = "sheet" | "plugin" | "mirror";

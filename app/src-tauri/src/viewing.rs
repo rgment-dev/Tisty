@@ -66,6 +66,7 @@ pub enum Shown {
         id: String,
         name: String,
         permission: Option<String>,
+        mirror: Option<String>,
     },
 }
 
@@ -95,6 +96,7 @@ pub enum Showing {
     Plugin {
         id: String,
         permission: Option<String>,
+        mirror: Option<String>,
     },
 }
 
@@ -911,7 +913,16 @@ pub async fn view_shown(app: AppHandle, window: tauri::WebviewWindow) -> Answer<
             writable: place.is_some(),
         },
         Shown::Block(fenced) => Showing::Block(Box::new(window::showing(&app, fenced)?)),
-        Shown::Plugin { id, permission, .. } => Showing::Plugin { id, permission },
+        Shown::Plugin {
+            id,
+            permission,
+            mirror,
+            ..
+        } => Showing::Plugin {
+            id,
+            permission,
+            mirror,
+        },
     })
 }
 

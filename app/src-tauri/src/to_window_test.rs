@@ -243,6 +243,7 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
     };
     here.push(ToWindow::PluginMoved(moved).name().to_string());
     here.push(ToWindow::PluginPermission(None).name().to_string());
+    here.push(ToWindow::PluginAtMirror(None).name().to_string());
     here.push(ToWindow::PluginTrees.name().to_string());
     here.push(
         ToWindow::PluginUndoable(crate::plugin_undo::Offered {

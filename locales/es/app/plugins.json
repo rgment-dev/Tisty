@@ -1046,6 +1046,7 @@
   "pluginMirrorsAsk": "Cuánto te pregunta",
   "pluginMirrorsAskEach": "Te pregunta en cada cambio",
   "pluginMirrorsAskFirst": "Te pregunta solo la primera vez de cada documento",
+  "pluginMirrorsAskTells": "No te pregunta y te avisa de lo que hizo",
   "pluginMirrorsAskFree": "No te pregunta",
   "pluginMirrorsAskSome": "Te pregunta solo en uno de los dos sentidos",
   "pluginMirrorsLet": "Sacar sin preguntarte",

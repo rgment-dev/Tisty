@@ -158,7 +158,7 @@ fn a_person_who_turned_them_off_in_tisty_keeps_the_system_from_being_asked() {
 }
 
 fn told(plugin: &str, now: Instant, today: Date) -> Result<(), Refused> {
-    noted(plugin, None, now, today).map(|_| ())
+    noted(plugin, Leads::Plugin(None), now, today).map(|_| ())
 }
 
 #[test]
@@ -191,7 +191,7 @@ fn a_plugin_past_its_share_of_the_day_waits_for_the_next() {
 fn a_notice_that_was_not_shown_leaves_the_one_before_as_it_stood() {
     let (now, today) = (Instant::now(), jiff::civil::date(2026, 12, 21));
     let last = || LAST.lock().unwrap().get("not-shown").cloned();
-    let open = |id: &str| Some(Opens::Task(id.to_owned()));
+    let open = |id: &str| Leads::Plugin(Some(Opens::Task(id.to_owned())));
 
     let (_, none) = noted("not-shown", open("a"), now, today).unwrap();
     unnoted("not-shown", none);
@@ -202,7 +202,7 @@ fn a_notice_that_was_not_shown_leaves_the_one_before_as_it_stood() {
     let (_, before) = noted("not-shown", open("b"), now + APART, today).unwrap();
     unnoted("not-shown", before);
     assert_eq!(last(), standing);
-    assert_eq!(standing.unwrap().open, open("a"));
+    assert_eq!(standing.unwrap().leads, open("a"));
 }
 
 #[test]
@@ -263,9 +263,9 @@ fn link(id: &str) -> String {
 fn an_address_names_a_plugin_only_by_the_id_of_the_last_notice_it_showed() {
     let now = Instant::now();
     let today = crate::today();
-    let (first, _) = noted("told-of", None, now, today).unwrap();
+    let (first, _) = noted("told-of", Leads::Plugin(None), now, today).unwrap();
     assert_eq!(whose(&link(&first.to_string())).as_deref(), Some("told-of"));
-    let (second, _) = noted("told-of", None, now + APART, today).unwrap();
+    let (second, _) = noted("told-of", Leads::Plugin(None), now + APART, today).unwrap();
     assert_eq!(whose(&link(&first.to_string())), None);
     assert_eq!(
         whose(&link(&second.to_string())).as_deref(),
@@ -289,4 +289,38 @@ fn unpermitted(permission: &'static str, ask: tisty_plugin::calls::Ask) -> Refus
         permission,
         ask,
     })
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_mirror_tells_once_at_a_time_and_a_press_leads_to_it() {
+    let record = holding(&[]);
+    let now = Instant::now();
+    let shown = std::cell::RefCell::new(Vec::new());
+    let tells = |mirror: &str, now, shows: bool| {
+        told_of(
+            &record,
+            mirror,
+            now,
+            ("en", |_: &str| "did".into()),
+            |one| {
+                shown.borrow_mut().push(one.plugin.clone());
+                shows
+            },
+        )
+    };
+    assert_eq!(tells("told-once", now, true), Heard::Done);
+    assert_eq!(tells("told-once", now, true), Heard::Later(Some(APART)));
+    assert_eq!(tells("told-another", now, true), Heard::Done);
+    assert_eq!(tells("told-once", now + APART, false), Heard::Later(None));
+    assert_eq!(tells("told-once", now + APART, true), Heard::Done);
+    let keys = shown.into_inner();
+    assert_eq!(keys.len(), 4);
+    assert!(keys.iter().all(|one| one.len() <= 64 && *one != record.id));
+    let leads = LAST.lock().unwrap().get(&keys[0]).unwrap().leads.clone();
+    let mirror = Leads::Mirror {
+        plugin: record.id.clone(),
+        mirror: "told-once".into(),
+    };
+    assert_eq!(leads, mirror);
 }
