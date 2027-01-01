@@ -841,16 +841,14 @@ fn all_off_goes_over_as_one_pause_and_who_was_off_alone_stays_off() {
     let before = world.files();
     world.new_round();
     assert_eq!(world.files(), before);
-    for (key, link) in &links().mirrors {
+    for key in links().mirrors.keys() {
         let mirror = named(&whose(), key);
-        let here = |at: &str| world.roots().iter().any(|(place, _, _)| *place == at);
-        let here = link.to.iter().any(|to| here(&to.place));
         let of_all = |one: &Pause| one.doc.is_none() && one.place.is_none();
         let all: Vec<Pause> = (world.book.pauses_of(&mirror))
             .map(|(one, _)| one.clone())
             .collect();
         let whole = all.iter().filter(|one| of_all(one)).count();
-        assert_eq!(whole, usize::from(here), "{key}");
+        assert_eq!(whole, 1, "{key}");
         for one in all.into_iter().filter(of_all) {
             world.book.pause_aside(one, false);
         }

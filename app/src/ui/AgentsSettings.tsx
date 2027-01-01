@@ -65,11 +65,16 @@ export default function AgentsSettings({
     return () => window.removeEventListener(AGENTS_CHANGED, looked);
   }, [looked]);
 
+  // A switch kept in part is refused with its reason, and what was kept shows all the same.
   const answered = (step: Promise<unknown>) =>
-    quietly("wiring", step, () => {
-      looked();
-      window.dispatchEvent(new Event(AGENTS_CHANGED));
-    });
+    quietly(
+      "wiring",
+      step.finally(() => {
+        looked();
+        window.dispatchEvent(new Event(AGENTS_CHANGED));
+      }),
+      () => undefined,
+    );
 
   const hideButton = !hidden && (
     <button

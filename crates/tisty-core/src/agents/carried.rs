@@ -379,16 +379,18 @@ fn awaits(ledger: &Ledger, file: &str) -> bool {
     ledger.waits(file) && !ledger.took(file)
 }
 
-// The shared folder is written for whoever reads it, but what is of one assistant alone is turned off with that one.
-fn assistant_of<'a>(rooms: &'a [Room<'a>], key: &str, place: &str) -> Option<&'a str> {
+// The shared folder is written for whoever reads it, but what is of one assistant alone is turned off with that one. A place
+// with no folder here, or a second one of the same assistant, goes by its name.
+fn assistant_of<'a>(rooms: &'a [Room<'a>], key: &str, place: &'a str) -> Option<&'a str> {
     let own = key.split('-').next().and_then(|level| room(rooms, level));
-    let of = own.or_else(|| room(rooms, place))?;
-    Some(of.assistant)
+    (own.or_else(|| room(rooms, place)))
+        .map(|of| of.assistant)
+        .or_else(|| place.split('-').next())
 }
 
 /// What one switch of Agents stops: that of an assistant, or with none that of all of them. Turned back on, all that is in
 /// the place goes on, so no document in it is named. The two are told apart: an assistant that was off by itself stays off
-/// once all are back on. A link with no folder here is told when it has one, for nobody could let it go on before.
+/// once all are back on. A link with no folder here is told too, for its folder may be away only for a while.
 pub fn switch(rooms: &[Room<'_>], whose: &Whose, assistant: Option<&str>) -> BTreeSet<Pause> {
     let pause = |key: &str, place: Option<&str>| Pause {
         mirror: named(whose, key),
@@ -403,10 +405,7 @@ pub fn switch(rooms: &[Room<'_>], whose: &Whose, assistant: Option<&str>) -> BTr
             .filter(|(key, place)| assistant_of(rooms, key, place) == Some(one))
             .map(|(key, place)| pause(key, Some(place)))
             .collect(),
-        None => all
-            .filter(|(_, place)| room(rooms, place).is_some())
-            .map(|(key, _)| pause(key, None))
-            .collect(),
+        None => all.map(|(key, _)| pause(key, None)).collect(),
     }
 }
 

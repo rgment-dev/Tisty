@@ -149,3 +149,30 @@ fn each_place_goes_by_the_assistant_the_old_round_turns_it_off_with() {
     ];
     assert_eq!(all, told);
 }
+
+#[test]
+fn both_skill_folders_of_antigravity_go_by_its_switch() {
+    let room = went_over();
+    for folder in [".gemini/config", ".gemini/antigravity"] {
+        std::fs::create_dir_all(room.at(folder)).unwrap();
+    }
+
+    turn(&room, Some("antigravity"), false).unwrap();
+
+    let all_skills = named(&places::whose(), "all-skills");
+    for place in ["antigravity-skills", "antigravity-own"] {
+        assert!(book(&room).paused(&all_skills, "any", place), "{place}");
+    }
+}
+
+#[test]
+fn a_link_with_no_folder_here_stands_still_while_all_are_off() {
+    let room = went_over();
+
+    turn(&room, None, false).unwrap();
+
+    let cursor = named(&places::whose(), "cursor-skills");
+    assert!(book(&room).paused(&cursor, "any", "cursor"));
+    turn(&room, None, true).unwrap();
+    assert!(!book(&room).paused(&cursor, "any", "cursor"));
+}
