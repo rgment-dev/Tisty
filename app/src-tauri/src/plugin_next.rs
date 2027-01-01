@@ -52,7 +52,6 @@ pub struct Called<'a> {
 }
 
 /// The same for a family that does not ask the pass yet, with all that was granted.
-#[allow(dead_code)]
 pub struct Asked<'a> {
     pub app: &'a AppHandle,
     pub label: &'a str,
@@ -61,7 +60,6 @@ pub struct Asked<'a> {
     pub args: &'a Value,
     pub page: Option<&'a str>,
     pub hand: Option<&'a HandAt>,
-    pub pressed: bool,
     pub stopped: &'a dyn Fn() -> bool,
     pub asking: &'a dyn Fn(bool),
 }
@@ -76,7 +74,6 @@ impl<'a> From<&'a Called<'a>> for Asked<'a> {
             args: called.args,
             page: called.page,
             hand: called.hand,
-            pressed: called.pressed,
             stopped: called.stopped,
             asking: called.asking,
         }

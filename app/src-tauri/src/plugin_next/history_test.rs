@@ -1383,9 +1383,6 @@ fn proposed(room: &Room, who: &Installed, page: &Page, text: &str) -> Value {
         read: Some(&print_of_text(&now)),
         why: None,
         at: jiff::Timestamp::now(),
-        through: None,
-        taken: None,
-        instead: None,
     });
     let Proposed::As(id) = laid.unwrap() else {
         panic!("it does not wait");

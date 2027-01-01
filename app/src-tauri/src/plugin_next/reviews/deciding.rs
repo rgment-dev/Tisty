@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tisty_core::api::documents::awaiting::{
-    self, Landing, Lands, NotLanded, Proposal, Shelf, Shown, Taken,
+    self, Landing, Lands, NotLanded, Proposal, Shelf, Shown,
 };
 use tisty_core::api::documents::docs::{self, BODY_AT_MOST};
 use tisty_core::api::documents::history::{LINES_AT_MOST, Side, between, by_lines};
@@ -21,8 +21,8 @@ use tisty_plugin::watching::REVIEWS;
 use ulid::Ulid;
 
 use super::{
-    PROPOSE, Place, calls, fits_a_change, fits_something_new, made, made_of_draft, taken_of, whose,
-    within,
+    PROPOSE, Place, assistants_run, calls, fits_a_change, fits_something_new, made, made_of_draft,
+    whose, within,
 };
 use crate::answers::agent_changes::veiled_text;
 use crate::answers::agents_sync::Line;
@@ -215,7 +215,7 @@ pub struct ReviewShown {
     /// A line that carries a secret is covered in what is shown.
     pub(super) veiled: bool,
     /// It is a script an agent can run on this computer.
-    pub(super) taken: Option<Taken>,
+    pub(super) runs: bool,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -331,15 +331,14 @@ fn may_land(
         Proposer::Off(_) => return Err(Refusal::of("reviewByOff")),
         Proposer::Gone => return Err(Refusal::of("reviewByNobody")),
     };
-    let permission = proposal.card.through.as_deref().unwrap_or(PROPOSE);
     if will.len() as u64 > BODY_AT_MOST {
         return Err(Refusal::of("documentTooLong"));
     }
-    let fits =
-        |place: Place<'_>, fits: Result<(), Fault>| match within(now, record, permission, place) {
-            true => fits.map_err(refusal),
-            false => Err(Refusal::of("reviewOutOfReach")),
-        };
+    let fits = |place: Place<'_>, fits: Result<(), Fault>| match within(now, record, PROPOSE, place)
+    {
+        true => fits.map_err(refusal),
+        false => Err(Refusal::of("reviewOutOfReach")),
+    };
     let (Some(kept), Some(was)) = (site.kept, site.now.as_deref()) else {
         let folder = site.folder;
         if folder.is_some_and(|at| !now.state.folders.contains_key(&at)) {
@@ -352,7 +351,7 @@ fn may_land(
     };
     fits(
         Place::In(kept),
-        fits_a_change(now, (record, permission), kept, (was, will)),
+        fits_a_change(now, record, kept, (was, will)),
     )?;
     // Words of an assistant nobody approved yet would be taken in with these, unread.
     let unread = agents::owns(&now.paths.docs(), &now.state, kept)
@@ -488,7 +487,7 @@ fn shown<'a>(
         Stands::There | Stands::Lost => None,
         _ => may_land(now, by, &proposal, &site, will).err(),
     };
-    let taken = taken_of(&proposal.card, will);
+    let runs = assistants_run(will);
     let leaves = lands.map(|lands| {
         let looked = looked(site.now.as_deref().unwrap_or_default(), &lands.text, bared);
         veiled |= looked.veiled;
@@ -518,7 +517,7 @@ fn shown<'a>(
         leaves,
         shut,
         veiled,
-        taken,
+        runs,
     })
 }
 
@@ -611,15 +610,6 @@ fn settled(shelf: &Shelf, id: Ulid, took: bool) -> Answer<()> {
         .map_err(|e| kept_fault(e, "a decided proposal could not be taken out"))
 }
 
-/// Taken out of what waits when the document says it already is no no to it.
-fn says_it(now: &Session, shelf: &Shelf, id: Ulid) -> bool {
-    shelf.read(id).is_some_and(|one| {
-        site(now, &one).is_ok_and(|site| {
-            matches!(awaiting::landing(&one, site.now.as_deref()), Landing::There)
-        })
-    })
-}
-
 /// The person said yes and it was written, though what waits could not be taken out then.
 fn taken_before(now: &Session, shelf: &Shelf, card: &awaiting::Card) -> bool {
     let left = |agreed: &String| {
@@ -639,11 +629,8 @@ fn left(now: &Session, id: Ulid, print: &str) -> Answer<()> {
         .map_err(|e| kept_fault(e, "what waits could not be read"))?;
     let card = cards.iter().find(|one| one.id == id).ok_or_else(gone)?;
     match card.print == print {
-        // To who proposed it by itself a no is a no: any other answer would tell what the document says.
-        true => {
-            let there = card.through.is_some() && says_it(now, &shelf, id);
-            settled(&shelf, id, there || taken_before(now, &shelf, card))
-        }
+        // A no is a no: any other answer would tell whoever proposed it what the document says.
+        true => settled(&shelf, id, taken_before(now, &shelf, card)),
         false => Err(Refusal::of("reviewChanged")),
     }
 }

@@ -462,4 +462,5 @@ fn a_new_one_that_runs_is_told_as_one_that_runs() {
 
     assert_eq!((runs.len(), obeyed.len()), (1, 1));
     assert_ne!(runs, obeyed);
+    assert!(!runs[0].is_empty() && !obeyed[0].is_empty());
 }

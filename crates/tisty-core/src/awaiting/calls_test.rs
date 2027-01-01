@@ -184,9 +184,6 @@ fn words_and_calls_share_the_room_of_a_plugin() {
         read: None,
         why: None,
         at: Timestamp::UNIX_EPOCH,
-        through: None,
-        taken: None,
-        instead: None,
     };
     assert_eq!(shelf.propose(&words).unwrap(), Proposed::Full);
     let other = by("other");

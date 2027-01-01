@@ -1,11 +1,10 @@
-use super::super::{Brought, became, heard, unwait, wait};
+use super::super::became;
 use serde_json::json;
 use tisty_core::Op;
 use tisty_core::api::documents::awaiting::Became;
 use tisty_core::api::documents::docs::print_of_text;
 use tisty_core::event::{Thing, Whose};
-use tisty_plugin::calls::files::PlaceUse;
-use tisty_plugin::manifest::{Reach, Root};
+use tisty_plugin::manifest::Reach;
 use tisty_plugin::trust::Provenance;
 
 use super::super::tests::{
@@ -648,80 +647,8 @@ fn what_a_blind_proposal_could_not_be_is_said_to_the_person_and_never_written() 
     assert_eq!(room.body(&rule), RULE);
 }
 
-const BROUGHT: &str = "history.restore";
-
-fn bringing(reach: Reach) -> Installed {
-    let mut who = record(WHO, Provenance::Reviewed, Vec::new());
-    let grant = tisty_plugin::record::Grant {
-        id: BROUGHT.to_owned(),
-        reach,
-        ..all_of_it().granted[0].clone()
-    };
-    who.declared.push(grant.clone());
-    who.granted.push(grant);
-    who
-}
-
-fn brought(
-    room: &Room,
-    who: &Installed,
-    of: &Thing,
-    since: &str,
-    text: &str,
-    instead: Option<&str>,
-) -> Result<Option<String>, Refused> {
-    let brought = Brought {
-        record: who,
-        through: BROUGHT,
-        of: Some(of),
-        since: Some(since),
-        text,
-        why: Some("notes/minutes.md"),
-        instead,
-        taken: None,
-    };
-    wait(&crate::held(&room.session), &brought).map_err(|fault| fault.why)
-}
-
 fn ended(room: &Room, who: &Installed, name: &str) -> Became {
     became(&crate::held(&room.session), who, name).unwrap()
-}
-
-#[test]
-fn what_tisty_brings_waits_under_its_own_permission_and_says_how_it_ended() {
-    let room = room();
-    let who = bringing(Reach::Everything);
-    let page = room.page(UNO);
-    let of = Thing::Doc(page.id);
-    let name = brought(&room, &who, &of, UNO, DOS, None).unwrap().unwrap();
-    assert_eq!(room.body(&page), UNO);
-    assert_eq!(ended(&room, &who, &name), Became::Waits);
-
-    let seen = saw(&look(&room, Some(&who), id_of(&name)));
-    take(&room, Some(&who), id_of(&name), &[], &seen).unwrap();
-
-    assert_eq!(room.body(&page), DOS);
-    assert_eq!(ended(&room, &who, &name), Became::Taken);
-    let another = record("other.one", Provenance::Reviewed, Vec::new());
-    assert_eq!(ended(&room, &another, &name), Became::Gone);
-    heard(&crate::held(&room.session), &who, &name).unwrap();
-    assert_eq!(ended(&room, &who, &name), Became::Gone);
-}
-
-#[test]
-fn a_no_to_what_tisty_brought_is_told_as_one_and_leaves_the_document() {
-    let room = room();
-    let who = bringing(Reach::Everything);
-    let page = room.page(UNO);
-    let of = Thing::Doc(page.id);
-    let name = brought(&room, &who, &of, UNO, DOS, None).unwrap().unwrap();
-
-    let now = crate::held(&room.session);
-    left(&now, id_of(&name), &print_of_text(DOS)).unwrap();
-    drop(now);
-
-    assert_eq!(room.body(&page), UNO);
-    assert_eq!(ended(&room, &who, &name), Became::Left);
 }
 
 #[test]
@@ -739,37 +666,6 @@ fn a_no_to_a_plugin_is_a_no_whatever_the_document_says_by_then() {
     .unwrap();
 
     assert_eq!(ended(&room, &all_of_it(), &name), Became::Left);
-}
-
-#[test]
-fn what_goes_to_a_file_another_program_obeys_or_runs_says_so() {
-    let room = room();
-    let who = bringing(Reach::Everything);
-    for (takes, taken) in [
-        (None, None),
-        (Some(PlaceUse::Out), None),
-        (Some(PlaceUse::Obeyed), Some(Taken::Obeyed)),
-        (Some(PlaceUse::Runnable), Some(Taken::Run)),
-    ] {
-        let page = room.page(UNO);
-        let of = Thing::Doc(page.id);
-        let brought = Brought {
-            record: &who,
-            through: BROUGHT,
-            of: Some(&of),
-            since: Some(UNO),
-            text: DOS,
-            why: None,
-            instead: None,
-            taken: takes,
-        };
-        let name = wait(&crate::held(&room.session), &brought);
-        let name = name.unwrap().unwrap();
-        assert_eq!(look(&room, Some(&who), id_of(&name)).taken, taken);
-        let card = room.card_of(&all_of_it(), &name);
-        let notes = card["notes"].as_array().unwrap();
-        assert_eq!(notes.len(), usize::from(taken.is_some()), "{card}");
-    }
 }
 
 #[test]
@@ -792,131 +688,4 @@ fn who_proposed_a_new_document_is_told_which_one_it_became_if_it_may_read_it() {
         (&blind["answer"], &blind["things"]),
         (&json!("done"), &json!([]))
     );
-}
-
-#[test]
-fn what_both_sides_changed_since_they_agreed_is_put_together() {
-    let room = room();
-    let who = bringing(Reach::Everything);
-    let page = room.page(MINE_BELOW);
-    let of = Thing::Doc(page.id);
-
-    let name = brought(&room, &who, &of, BASE, THEIRS, None)
-        .unwrap()
-        .unwrap();
-
-    let shown = look(&room, Some(&who), id_of(&name));
-    assert_eq!(shown.stands, Stands::Joins);
-    assert_eq!(shown.leaves.unwrap().text, print_of_text(BOTH));
-}
-
-#[test]
-fn a_newer_one_takes_the_place_of_the_one_it_names() {
-    let room = room();
-    let who = bringing(Reach::Everything);
-    let page = room.page(UNO);
-    let of = Thing::Doc(page.id);
-    let first = brought(&room, &who, &of, UNO, DOS, None).unwrap().unwrap();
-
-    let second = brought(&room, &who, &of, UNO, TRES, Some(&first))
-        .unwrap()
-        .unwrap();
-
-    assert!(!waits(&room, id_of(&first)) && waits(&room, id_of(&second)));
-    assert_eq!(ended(&room, &who, &first), Became::Gone);
-    assert!(unwait(&crate::held(&room.session), &who, &second).unwrap());
-    assert_eq!(brought(&room, &who, &of, UNO, UNO, None), Ok(None));
-    room.file_says(&page, DOS);
-    assert_eq!(brought(&room, &who, &of, UNO, DOS, None), Ok(None));
-}
-
-#[test]
-fn without_the_permission_it_came_under_it_neither_waits_nor_is_taken() {
-    let room = room();
-    let who = bringing(Reach::Everything);
-    let page = room.page(UNO);
-    let of = Thing::Doc(page.id);
-    let name = brought(&room, &who, &of, UNO, DOS, None).unwrap().unwrap();
-    let taken_away = all_of_it();
-
-    assert_eq!(
-        brought(&room, &taken_away, &of, UNO, TRES, None),
-        Err(Refused::Missing)
-    );
-    let shown = look(&room, Some(&taken_away), id_of(&name));
-    assert_eq!(shown.shut.map(|why| why.code), Some("reviewOutOfReach"));
-}
-
-#[test]
-fn a_rule_is_brought_only_by_who_was_let_into_the_folder_of_assistants_and_stays_one() {
-    let room = room();
-    let inside = bringing(Reach::Root(Root::Agents));
-    let rule = room.page_in(RULE, Some(room.assistants()));
-    let of = Thing::Doc(rule.id);
-    let outside = bringing(Reach::Everything);
-
-    assert!(brought(&room, &outside, &of, RULE, OTHER_RULE, None).is_err());
-    assert_eq!(
-        brought(&room, &inside, &of, RULE, UNO, None),
-        Err(Refused::Unfit)
-    );
-    assert!(
-        brought(&room, &inside, &of, RULE, OTHER_RULE, None)
-            .unwrap()
-            .is_some()
-    );
-}
-
-#[test]
-fn a_permission_that_is_never_given_over_a_folder_brings_to_a_rule_of_who_may_propose_there() {
-    let room = room();
-    let mut who = bringing(Reach::Everything);
-    let rule = room.page_in(RULE, Some(room.assistants()));
-    let of = Thing::Doc(rule.id);
-    who.granted.extend(let_into_assistants().granted);
-    who.declared.extend(let_into_assistants().declared);
-    crate::held(&room.session).retell_written(&rule.file, RULE, None);
-
-    let name = brought(&room, &who, &of, RULE, OTHER_RULE, None)
-        .unwrap()
-        .unwrap();
-    let seen = look(&room, Some(&who), id_of(&name));
-    assert_eq!(seen.shut.as_ref().map(|why| why.code), None);
-    take(&room, Some(&who), id_of(&name), &[], &saw(&seen)).unwrap();
-
-    assert_eq!(room.body(&rule), OTHER_RULE);
-}
-
-#[test]
-fn nothing_older_goes_on_waiting_once_both_sides_say_the_same() {
-    let room = room();
-    let who = bringing(Reach::Everything);
-    let page = room.page(UNO);
-    let of = Thing::Doc(page.id);
-
-    // Put back outside, and written here by hand.
-    for (since, text) in [(UNO, UNO), (DOS, UNO)] {
-        let old = brought(&room, &who, &of, UNO, DOS, None).unwrap().unwrap();
-        assert_eq!(brought(&room, &who, &of, since, text, Some(&old)), Ok(None));
-        assert!(!waits(&room, id_of(&old)));
-    }
-}
-
-#[test]
-fn a_last_line_with_no_end_outside_is_no_clash() {
-    let room = room();
-    let who = bringing(Reach::Everything);
-    let page = room.page("uno\ndos\n");
-
-    let name = brought(
-        &room,
-        &who,
-        &Thing::Doc(page.id),
-        "uno\ndos",
-        "uno\ntres",
-        None,
-    );
-
-    let shown = look(&room, Some(&who), id_of(&name.unwrap().unwrap()));
-    assert_eq!(shown.stands, Stands::Takes);
 }
