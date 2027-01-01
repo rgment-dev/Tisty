@@ -8,10 +8,10 @@ use tisty_core::api::syncing::agents::Card;
 use tisty_core::event::DeviceId;
 use tisty_core::model::{DocId, FolderId};
 use tisty_core::{Event, Op, Paths, State};
-use tisty_plugin::bridge::READ as DOCS;
 use tisty_plugin::record::Installed;
 
-use super::{READ, Whole};
+use super::answer::Whole;
+use super::{DOCS, READ};
 use crate::answers::agents_sync::{read_in, tree_of};
 use crate::answers::skill_meter;
 use crate::plugins::door::reach::doc_within;
@@ -160,7 +160,7 @@ fn names(
 fn called(texts: &[String], me: &DeviceId) -> Names {
     let mut names = Names::default();
     for text in texts {
-        let Some(card) = Card::of(text).filter(|card| super::kept_here(card, me)) else {
+        let Some(card) = Card::of(text).filter(|card| super::docs::kept_here(card, me)) else {
             continue;
         };
         names.skills.extend(skill_meter::called_in(&card, text));

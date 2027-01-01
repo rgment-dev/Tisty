@@ -1,18 +1,29 @@
+use jiff::ToSpan;
 use serde_json::json;
 use tisty_core::Op;
-use tisty_core::api::documents::docs;
+use tisty_core::api::documents::docs::{self, print_of_text};
+use tisty_core::api::documents::history::named;
 use tisty_core::api::mcp::hook_meter::{Declared, Score, Signal, SignalKind, Wait};
 use tisty_core::api::mcp::hook_runs::Outcome;
+use tisty_core::api::mcp::skill_runs::{By, SkillRun};
+use tisty_core::api::programs::scripts;
+use tisty_core::api::tasks::seats;
 use tisty_core::event::{
     DocAdd, Filed, FolderAdd, ListAdd, LogAdd, Said, StepAdd, TaskAdd, TaskMove,
 };
 use tisty_core::model::{FolderId, ListId};
-use tisty_plugin::calls::activity::NoteTone;
+use tisty_plugin::calls::activity::{
+    Activity, ActivityDay, ActivityShare, DeedKind, NoteTone, RunEnd,
+};
 use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::record::Grant;
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
+use super::super::docs::doc_since;
+use super::super::facts::outside;
+use super::super::strangers::strangers;
+use super::super::{DOCS, HISTORY, JOURNAL, READ, TASKS, weighed};
 use super::*;
 use crate::answers::agents_sync::tests::HERE;
 use crate::housed::Housed;
