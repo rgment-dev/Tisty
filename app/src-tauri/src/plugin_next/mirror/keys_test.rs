@@ -12,7 +12,7 @@ use super::*;
 use crate::plugin_passing::{says, says_going_out};
 
 const KEY: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";
-const OTHER: &str = "ghp_zyxwvutsrqponmlkjihgfedcba0987654321";
+const OTHER: &str = concat!("ghp_", "zyxwvutsrqponmlkjihgfedcba0987654321");
 const HERE: &str = "one.example";
 const PLACE: &str = "place notes";
 

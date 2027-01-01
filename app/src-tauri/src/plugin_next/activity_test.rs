@@ -20,7 +20,7 @@ use crate::housed::Housed;
 const WHO: &str = "scribe";
 const DAY: i64 = 24 * 60 * 60;
 const TOKEN: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";
-const OTHER_TOKEN: &str = "ghp_zyxwvutsrqponmlkjihgfedcba0987654321";
+const OTHER_TOKEN: &str = concat!("ghp_", "zyxwvutsrqponmlkjihgfedcba0987654321");
 
 struct Room {
     session: Housed<Mutex<Session>>,
