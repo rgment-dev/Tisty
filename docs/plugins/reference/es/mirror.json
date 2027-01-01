@@ -34,6 +34,7 @@
       "notes": [
         "Cada elemento llega con el peor estado de sus archivos, el motivo y lo que se puede hacer, en el idioma de la persona.",
         "Cómo está un archivo y cuándo cambió solo se dicen con `mirror.in` o `files.read`.",
+        "Un espejo sin el sí de la persona en este equipo, como uno puesto en otro, lista los lugares que lo esperan, y `may` ofrece `set`.",
         "Un espejo sin nada que mantener también aparece. Cuando dos documentos van a un mismo archivo, no se escribe ninguno."
       ],
       "params": {
@@ -314,7 +315,7 @@
         "ends": "Cada archivo en el que se mantiene. Sin `docs.read`, cada lugar una vez.",
         "may": "Qué se puede hacer.",
         "mirror": "Nombre del espejo.",
-        "of": "Lo que mantiene. Es `null` cuando solo está fuera, cuando el espejo todavía no tiene nada y cuando elige por lo que dicen los documentos y el plugin no tiene `docs.read`; en los dos últimos casos tampoco hay `ends`.",
+        "of": "Lo que mantiene. Es `null` cuando solo está fuera, cuando el espejo todavía no tiene nada y cuando elige por lo que dicen los documentos y el plugin no tiene `docs.read`; en los dos últimos casos tampoco hay `ends`, salvo los lugares que esperan a la persona.",
         "paused": "Cada pausa que lo detiene, entero o en parte. Vacío si no hay ninguna.",
         "review": "Lo que recibe `reviews.open` para mostrarlo, o `null` cuando no hay nada en espera.",
         "said": "Cómo está y por qué, en el idioma de la persona.",
@@ -375,6 +376,7 @@
         "pause": "Pausarlo o reanudarlo, con `mirror.pause`.",
         "review": "Dejar que decida la persona, con `reviews.open`.",
         "place": "Preguntar dónde va en este equipo, con `places.ask`.",
+        "set": "Pedir el sí que le falta en este equipo, con `mirror.set` y lo mismo con que se puso.",
         "drop": "Deshacerlo, con `mirror.drop`."
       }
     },

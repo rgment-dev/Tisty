@@ -401,6 +401,8 @@ pub enum MirrorMay {
     Review,
     /// Ask where it goes here, with places.ask.
     Place,
+    /// Ask for the yes it lacks here, with mirror.set and the same it was set with.
+    Set,
     /// Undo it, with mirror.drop.
     Drop,
 }
@@ -457,7 +459,7 @@ pub struct MirrorPaused {
 pub struct MirrorCard {
     /// The name of the mirror.
     pub mirror: String,
-    /// What it keeps. Null when it is only outside, when the mirror has nothing to keep yet, and when it chooses by what they say and the plugin has no docs.read. Those two have no ends either.
+    /// What it keeps. Null when it is only outside, when the mirror has nothing to keep yet, and when it chooses by what they say and the plugin has no docs.read. Those two have no ends either, but for the places that wait for the person.
     pub of: Option<Thing>,
     /// Which way it goes.
     pub way: MirrorWay,

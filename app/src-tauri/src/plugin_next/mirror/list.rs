@@ -342,11 +342,17 @@ pub(super) fn cards_and_torn(
             .held
             .iter()
             .find(|one| one.mirror == set.name() && one.place.is_none() && one.doc.is_none());
+        let again = unagreed(&laid, ground, &mine, (book, &set.name()), union);
+        let again: Vec<End> = (again.into_iter())
+            .map(|place| lone(place, stands(Act::Wait(Why::Unagreed))))
+            .collect();
         // The person says where its places are before they are asked for its yes.
         let empty = |told: Stands| {
             let asked = whole.is_none_or(|one| matches!(one.why, Why::Unagreed | Why::NotHere));
             let lacking = asked.then(|| unplaced(ground, &mine, (book, &set.name()), union));
-            let card = teller.card(set.key, None, (way, false), &lacking.unwrap_or_default());
+            let lacking = lacking.unwrap_or_default();
+            let ends = if lacking.is_empty() { &again } else { &lacking };
+            let card = teller.card(set.key, None, (way, false, !again.is_empty()), ends);
             card.unwrap_or_else(|| teller.empty(set.key, way, told))
         };
         if !names && super::chosen_by_words(union) {
@@ -358,7 +364,9 @@ pub(super) fn cards_and_torn(
         let of_it: Vec<_> = of_it.take_while(|((key, _), _)| key == set.key).collect();
         let before = cards.len();
         for ((_, doc), ends) in of_it {
-            cards.extend(teller.card(set.key, doc.as_deref(), (way, union.only_comes()), ends));
+            let asks = doc.is_none() && !again.is_empty();
+            let how = (way, union.only_comes(), asks);
+            cards.extend(teller.card(set.key, doc.as_deref(), how, ends));
             torn.extend((doc.iter()).flat_map(|doc| teller.torn(set.key, doc, ends)));
         }
         if cards.len() == before {
@@ -382,18 +390,7 @@ fn unplaced(
     let end = |place: &str| {
         let why = book.answered_here(mirror, place, ground.lacks(mine, place)?);
         let stands = stands(Act::Wait(why));
-        (why == Why::NotHere || stands.0 == MirrorState::Unplaced).then(|| End {
-            place: place.to_owned(),
-            at: None,
-            part: None,
-            root: None,
-            reads: false,
-            stands,
-            short: Ways::default(),
-            against: None,
-            clash: None,
-            rivals: Vec::new(),
-        })
+        (why == Why::NotHere || stands.0 == MirrorState::Unplaced).then(|| lone(place, stands))
     };
     let all = places.len();
     let lacking: Vec<End> = places.into_iter().filter_map(end).collect();
@@ -402,6 +399,51 @@ fn unplaced(
     match lacking.len() == all || lacking.iter().any(waits) {
         true => lacking,
         false => Vec::new(),
+    }
+}
+
+/// The places of a mirror with no yes of the person in force on this computer, when mirror.set may ask for it again.
+fn unagreed<'a>(
+    laid: &Laid,
+    ground: &Ground<'_>,
+    mine: &Whose,
+    (book, mirror): (&Book, &str),
+    union: &'a Union,
+) -> BTreeSet<&'a str> {
+    let held = laid.held.iter().filter(|one| {
+        one.mirror == mirror && one.doc.is_none() && one.at.is_none() && one.why == Why::Unagreed
+    });
+    // One of no place is of them all.
+    let lacks: BTreeSet<Option<&str>> = held.map(|one| one.place.as_deref()).collect();
+    let mut places = BTreeSet::new();
+    for one in &union.to {
+        let place = one.place.as_str();
+        match ground.gives(mine, place, union.ways) {
+            Ok(()) if lacks.contains(&None) || lacks.contains(&Some(place)) => {
+                places.insert(place);
+            }
+            Ok(()) => {}
+            Err(why) if book.answered_here(mirror, place, why) == Why::NotHere => {}
+            // It would be refused before the person is asked.
+            Err(_) => return BTreeSet::new(),
+        }
+    }
+    places
+}
+
+/// A place of a mirror that is told of with none of its files.
+fn lone(place: &str, stands: Stands) -> End {
+    End {
+        place: place.to_owned(),
+        at: None,
+        part: None,
+        root: None,
+        reads: false,
+        stands,
+        short: Ways::default(),
+        against: None,
+        clash: None,
+        rivals: Vec::new(),
     }
 }
 
@@ -659,7 +701,7 @@ impl Teller<'_> {
             way,
             state,
             said: self.says(key),
-            may: may(state, false),
+            may: may((state, key), false, false),
             paused: self.paused(mirror, None),
             review: None,
             ends: Vec::new(),
@@ -670,7 +712,7 @@ impl Teller<'_> {
         &self,
         mirror: &str,
         doc: Option<&str>,
-        (way, comes): (MirrorWay, bool),
+        (way, comes, asks): (MirrorWay, bool, bool),
         ends: &[End],
     ) -> Option<MirrorCard> {
         let of = match doc {
@@ -694,7 +736,7 @@ impl Teller<'_> {
             way,
             state,
             said: self.says(key),
-            may: may(state, review.is_some()),
+            may: may((state, key), review.is_some(), asks),
             paused: self.paused(mirror, doc),
             review,
             ends,
@@ -961,8 +1003,9 @@ pub fn weight(state: MirrorState) -> usize {
     }
 }
 
-fn may(state: MirrorState, chooses: bool) -> Vec<MirrorMay> {
+fn may((state, key): Stands, chooses: bool, asks: bool) -> Vec<MirrorMay> {
     let first = match state {
+        MirrorState::Waiting if asks && key == "unagreed" => Some(MirrorMay::Set),
         MirrorState::ToWrite | MirrorState::Unknown => Some(MirrorMay::Run),
         MirrorState::Unplaced => Some(MirrorMay::Place),
         _ => chooses.then_some(MirrorMay::Review),

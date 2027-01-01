@@ -34,6 +34,7 @@
       "notes": [
         "Each item comes with the worst state of its files, why, and what can be done, in the person's language.",
         "How a file stands and when it changed are told only with `mirror.in` or `files.read`.",
+        "A mirror that lacks the person's yes on this computer, such as one set on another, lists the places that wait for it, and `may` offers `set`.",
         "A mirror with nothing to keep is listed too. When two documents go to one file, neither is written."
       ],
       "params": {
@@ -314,7 +315,7 @@
         "ends": "Each file it is kept in. Without `docs.read`, each place once.",
         "may": "What can be done.",
         "mirror": "Name of the mirror.",
-        "of": "What it keeps. `null` when it is only outside, when the mirror has nothing yet, and when it chooses by what documents say and the plugin lacks `docs.read`; the last two have no `ends` either.",
+        "of": "What it keeps. `null` when it is only outside, when the mirror has nothing yet, and when it chooses by what documents say and the plugin lacks `docs.read`; the last two have no `ends` either, except for the places that wait for the person.",
         "paused": "Each pause that holds it, or a part of it. Empty when none does.",
         "review": "What `reviews.open` takes to show it, or `null` when nothing waits.",
         "said": "How it stands and why, in the person's language.",
@@ -375,6 +376,7 @@
         "pause": "Pause it or go on, with `mirror.pause`.",
         "review": "Let the person decide, with `reviews.open`.",
         "place": "Ask where it goes on this computer, with `places.ask`.",
+        "set": "Ask for the yes it lacks on this computer, with `mirror.set` and the same it was set with.",
         "drop": "Undo it, with `mirror.drop`."
       }
     },
