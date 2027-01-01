@@ -1,11 +1,11 @@
-import type { LinkGroup } from "tisty-api";
 import { agentsTree, folderShown, isAgentsFolder } from "./agentsSync";
 import type { List } from "./api/tasks";
 import type { Folded } from "./core";
 import { AGENTS_HUE } from "./folders";
+import type { GroupShown } from "./plugins/linksSeen";
 
 // What the brain paints its zones by: each folder as the window names it, then each list.
-export const brainGroups = (folders: readonly Folded[], lists: readonly List[]): LinkGroup[] => {
+export const brainGroups = (folders: readonly Folded[], lists: readonly List[]): GroupShown[] => {
   const agents = agentsTree(folders);
   return [
     ...folders.map((one) => ({

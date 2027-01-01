@@ -16,8 +16,8 @@ import { scripts } from "../calls/scripts/scripts";
 import { talks } from "../calls/talks/talks";
 import { tending } from "../calls/tasks/tending";
 import { doorOf } from "../door/methods";
+import { DOORS } from "../kept/api";
 import type { Family } from "../kept/family";
-import { DOORS } from "../kept/served";
 import { live } from "./live";
 import { texts } from "./texts";
 

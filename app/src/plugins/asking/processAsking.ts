@@ -19,6 +19,10 @@ import { askPerson, oneAtATime, type ProcessAsked } from "./asking";
 export const RUN_METHOD = "processes.run";
 export const TRY_METHOD = "agents.runHook";
 
+/** A plugin of 1.0 is told neither what the script wrote nor how much of it was covered. */
+type Ended = Omit<ProcessEnded, "output" | "veiled"> &
+  Partial<Pick<ProcessEnded, "output" | "veiled">>;
+
 const DECLINED = {
   answer: "declined",
   code: null,
@@ -49,7 +53,7 @@ interface Kind<T extends Shown, R extends ProcessRan, E> {
   ended(ran: R): E;
 }
 
-const SCRIPT: Kind<Shown, ProcessRan, ProcessEnded> = {
+const SCRIPT: Kind<Shown, ProcessRan, Ended> = {
   method: RUN_METHOD,
   declined: ({ speaksNext }) => (speaksNext ? DECLINED_NEXT : DECLINED),
   asked: (shown) => shown,

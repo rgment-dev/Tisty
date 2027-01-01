@@ -18,8 +18,9 @@ import type {
   UiOpenArgs,
   UiSaveArgs,
   UiSetItemsArgs,
-} from "./args";
-import type { Answered, BlockSaid } from "./shapes";
+} from "./pageArgs";
+import type { BlockSaid } from "./pageCards";
+import type { Answered } from "./shapes";
 
 export interface PageMethods {
   /**
@@ -34,6 +35,7 @@ export interface PageMethods {
    * Says the block's window holds words not saved, so Tisty asks before it closes. Tisty asks
    * before the window closes and before it quits. A page that stops holds nothing any more.
    * Permission `ui.blocks` (minimal). Since 1.0.
+   * @deprecated Since 1.1: use drafts.hold, with whenClosed as ask, and drafts.drop.
    */
   "block.hold": { args: BlockHoldArgs; value: null };
   /**
@@ -73,8 +75,9 @@ export interface PageMethods {
    */
   "card.copyPath": { args: CardCopyPathArgs; value: null };
   /**
-   * Opens Tisty's own menu of one place of the document, to pause or resume it. It opens once for a
-   * click or a key in the card, within a second, and never out of the card. Tisty draws it, names
+   * Opens Tisty's own menu of one place: of the document, to pause or resume it, or of the plugin,
+   * to copy its path, show it in its folder or pause what its mirrors take there. It opens once for
+   * a click or a key in the card, within a second, and never out of the card. Tisty draws it, names
    * the place and does what the person chooses. It answers the same whatever they choose, or if
    * there is nothing to choose there. Permission `ui.cards` (minimal). Since 1.0.
    */
@@ -100,16 +103,18 @@ export interface PageMethods {
    * In the diary it is refused: its days are changed one by one, so keep what is not saved yet in
    * the plugin's own store. Permission `ui.sheets` (medium) or `ui.sheets-others` (risky). Since
    * 1.0.
+   * @deprecated Since 1.1: use drafts.hold and drafts.drop.
    */
   "sheet.hold": { args: SheetHoldArgs; value: null };
   /**
-   * Says which rows a folder of Tisty's own shows in the sidebar. Tisty draws them. The words come
-   * from the manifest: only the names of agents and skills are free. A row that names what the
-   * plugin may not read, or what is not under the root, is left out without a word, and a document
-   * of the folder that no row names goes at the end, so none is hidden. Tisty keeps the last tree
-   * on this computer and shows it when it opens, until the plugin is turned off, removed or
-   * updated. One plugin draws a folder at a time: Tisty's own first, and otherwise the first by its
-   * id. Permission `ui.trees` (minimal). Part of it needs `ui.commands` (minimal) too. Since 1.0.
+   * Says which rows a folder shows in the sidebar: one of Tisty's own, or one the person has the
+   * plugin show. Tisty draws them. The words come from the manifest: only the names of its groups
+   * and notes are free. A row that names what the plugin may not read, or what is not under the
+   * root, is left out without a word, and a document of the folder that no row names goes at the
+   * end, so none is hidden. Tisty keeps the last tree on this computer and shows it when it opens,
+   * until the plugin is turned off, removed or updated. One plugin draws a folder at a time:
+   * Tisty's own first, and otherwise the first by its id. Permission `ui.trees` (minimal). Part of
+   * it needs `ui.commands` (minimal) too. Since 1.0.
    */
   "tree.show": { args: TreeShowArgs; value: null };
   /**
@@ -121,22 +126,28 @@ export interface PageMethods {
   "ui.copy": { args: UiCopyArgs; value: null };
   /**
    * Goes back where the person was before the plugin's view. As Escape does in Tisty's own views.
-   * It does nothing out of a view in front. Permission `ui.views` (minimal). Since 1.0.
+   * One that stands beside what the person has open is closed, and what they had open stays. It
+   * does nothing out of a view. Permission `ui.views` (minimal). Since 1.0.
    */
   "ui.leave": { args: UiLeaveArgs; value: null };
   /**
-   * Opens a task, a document, its earlier versions, a tag, a file, the plugin's own settings or the
-   * page of its folder in Tisty. It answers the same whether or not there is such a thing, so a
-   * plugin learns nothing it could not read. A file, the earlier versions of a document and the
-   * plugin's own settings open only right after the person presses something in the page.
-   * Permission `ui.open` (minimal). Since 1.0.
+   * Opens a task, a document, its earlier versions, a tag, a file, the plugin's own settings, the
+   * page of its folder or one of its views in Tisty. It answers the same whether or not there is
+   * such a thing, so a plugin learns nothing it could not read. A file, the earlier versions of a
+   * document, the plugin's own settings and its views open only right after the person presses
+   * something in the page. The earlier versions of a document the plugin does not read open too
+   * where it has history.restore, which is enough by itself for them. Permission `ui.open`
+   * (minimal) or `history.restore` (medium). Part of it needs `ui.views` (minimal) too. Since 1.0.
    */
   "ui.open": { args: UiOpenArgs; value: null };
   /**
    * Saves a file the plugin made where the person says, in Tisty's own dialog. Once for a click or
-   * a key in the frame that asks, within a second. Tisty paints a png or a jpg from the SVG, at
-   * twice its size where that fits and a jpg on white; an svg is saved without what it could run or
-   * fetch. The plugin is never told where it was saved. Permission `ui.save` (medium). Since 1.0.
+   * a key in the frame that asks, within a second. Given text, Tisty paints a png or a jpg from the
+   * SVG, at twice its size where that fits and a jpg on white; an svg is saved without what it
+   * could run or fetch. Given bytes, Tisty checks that the file is of the kind it says and brings
+   * nothing that runs before it asks the person where, and does not answer for what it says. Given
+   * a table, Tisty writes the file, where no words are ever read as a formula. The dialog names the
+   * plugin. The plugin is never told where it was saved. Permission `ui.save` (medium). Since 1.0.
    */
   "ui.save": { args: UiSaveArgs; value: Answered };
   /**

@@ -1,3 +1,4 @@
+import type { DocDrawn } from "tisty-api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const blockPictures = vi.hoisted(() => vi.fn());
@@ -36,7 +37,7 @@ const asked = () => invoked.mock.calls.filter(([cmd]) => cmd === "plugin_media")
 
 const drawn = async (...html: string[]) => {
   const items = html.map((one, nth) => ({ entry: String(nth), html: one }));
-  return entriesDrawn({ items, next: "4" }, "pc-1", "diary");
+  return entriesDrawn({ items, next: "4", print: "p1" }, "pc-1", "diary");
 };
 const only = async (html: string) => (await drawn(html)).items[0].html;
 const boxed = async (html: string) => {
@@ -71,16 +72,14 @@ describe("what Rust drew, finished by the window", () => {
         { entry: "1", html: "<p>Two</p>" },
       ],
       next: "4",
+      print: "p1",
     });
   });
 
-  it("keeps the print the next minor gives, and adds none of its own", async () => {
-    const said = { items: [], next: null, print: "p1" };
+  it("adds no print to what a plugin of the 1.0 is given", async () => {
+    const said = { items: [], next: null } as unknown as DocDrawn;
 
-    expect(await entriesDrawn(said, "pc-1", "diary")).toEqual(said);
-    expect(await entriesDrawn({ items: [], next: null }, "pc-1", "diary")).not.toHaveProperty(
-      "print",
-    );
+    expect(await entriesDrawn(said, "pc-1", "diary")).not.toHaveProperty("print");
   });
 
   it("draws a block with the plugin the document is lent to", async () => {

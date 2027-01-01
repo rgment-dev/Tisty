@@ -1,5 +1,12 @@
 // Written by scripts/plugin-kit.mjs from what crates/tisty-plugin/src/calls declares: do not edit.
-import type { Answer, Body } from "./shapes";
+import type { Answer, Body, FieldsRead, Filter, Outcome, Thing } from "./shapes";
+
+/** Why nobody can tell whether a document meets a filter. */
+export type ApartWhy =
+  /** What it says cannot be read on this computer now. */
+  | "unread"
+  /** It says something beside does not name, or two things that cannot both be. */
+  | "strange";
 
 /** Who wrote something. Never the computer it came from. */
 export type Author =
@@ -26,6 +33,14 @@ export interface BlockFound {
   readonly source: string;
 }
 
+/** Some days in a row. With neither end, any day. */
+export interface DaySpan {
+  /** The first one. */
+  readonly from?: string;
+  /** The last one, that day too. */
+  readonly to?: string;
+}
+
 /** A line that says something was decided. */
 export interface Decision {
   /** The line, from 1. */
@@ -34,6 +49,46 @@ export interface Decision {
   readonly replaced: boolean;
   /** What it says. Past 100 characters it is cut and ends in … */
   readonly said: string;
+}
+
+/** The document another is a page of. */
+export interface DocAbove {
+  /** Its id. */
+  readonly id: string;
+  /** The language it is written in, or null when it says none. */
+  readonly language: string | null;
+  /** Its title, or null when it has none. */
+  readonly title: string | null;
+}
+
+/** What became of a document the person may have to be shown before it is written. */
+export interface DocAgreed {
+  /**
+   * Done once it was written, or once a try told it may be. Only a document for assistants may end
+   * otherwise: waiting when it is left for the person, and declined when they said no.
+   */
+  readonly answer: Outcome;
+  /** Always null in these two calls. */
+  readonly entry: EntryNow | null;
+  /** The id of the document. Empty when none was made. */
+  readonly id: string;
+  /** Names what it says now, to send to docs.update. Empty when nothing was written. */
+  readonly print: string;
+  /** The name of what waits, as reviews.list gives it, or null when nothing does. */
+  readonly review: string | null;
+  /**
+   * With try, each file of its own the document would go to, among those in places the plugin
+   * reads. Empty otherwise.
+   */
+  readonly things: readonly Thing[];
+}
+
+/** A document that may meet the filter, or may not. */
+export interface DocApart {
+  /** Its id. */
+  readonly id: string;
+  /** Why it is not told. */
+  readonly why: ApartWhy;
 }
 
 /** A document, without its words. */
@@ -79,6 +134,8 @@ export interface DocDrawn {
    * is left.
    */
   readonly next: string | null;
+  /** What the whole document says now, in one mark, the same docs.get gives. */
+  readonly print: string;
 }
 
 /** The entries of a document, in the order it has them. */
@@ -105,7 +162,11 @@ export interface DocEntry {
    * day.
    */
   readonly day: string | null;
-  /** What names it while print stays the same. */
+  /**
+   * What names it. For a plugin made for 1.1 it goes on naming it when it moves, when it is changed
+   * and when the rest of the document changes, and never names another. For one made for 1.0, only
+   * while print stays the same.
+   */
   readonly entry: string;
   /**
    * Its heading, or null for what the document says before the first one. The title of the document
@@ -118,10 +179,17 @@ export interface DocEntry {
   readonly level: number | null;
   /** What it holds, in order. An entry with nothing under its heading has none. */
   readonly pieces: readonly DocPiece[];
+  /**
+   * Names what this entry says, heading and all, whatever the rest of the document says. Null for a
+   * plugin made for 1.0.
+   */
+  readonly print: string | null;
 }
 
 /** A document that holds the words. */
 export interface DocFound {
+  /** The document it is a page of, or null: it is none's, or the plugin may not read that one. */
+  readonly above: DocAbove | null;
   /** Whether it is archived, by itself or by what holds it. */
   readonly archived: boolean;
   /** When it was last written, or null when that is not known. */
@@ -159,6 +227,52 @@ export interface DocFound {
   readonly title: string | null;
 }
 
+/** A document of a list, with what its headers say when they are asked for. */
+export interface DocListed {
+  /** The document it is a page of, or null: it is none's, or the plugin may not read that one. */
+  readonly above: DocAbove | null;
+  /** Whether it is archived, by itself or by what holds it. */
+  readonly archived: boolean;
+  /** When it was last written, or null when that is not known. */
+  readonly changedAt: string | null;
+  /** When it was made, or null when that is not known. */
+  readonly createdAt: string | null;
+  /** What docs.get gives as fields, or null when they were not asked for or cannot be read now. */
+  readonly fields: FieldsRead | null;
+  /** Whether an assistant left a mark on it that waits for the person. */
+  readonly flagged: boolean;
+  /** The id of the folder it is in, or null when it is loose. */
+  readonly folder: string | null;
+  /** The id of the document, the same the links and the other calls name it by. */
+  readonly id: string;
+  /**
+   * One of doc, diary and ideas, or the plugin's own type as it declared it. Another plugin's reads
+   * doc.
+   */
+  readonly kind: string;
+  /** The language it is written in, or null when it says none. */
+  readonly language: string | null;
+  /** Whether it is locked, by itself or by what holds it. */
+  readonly locked: boolean;
+  /**
+   * The id of the document it is a page of, or null: it is none's, or the plugin may not read that
+   * one.
+   */
+  readonly pageOf: string | null;
+  /**
+   * Where the person left it, from 0, among all the plugin reaches: of two in one folder, or two
+   * pages of one document, the lower is first in the sidebar. It tells nothing else, and changes as
+   * others move, come or go.
+   */
+  readonly position: number;
+  /** Its tags. */
+  readonly tags: readonly string[];
+  /** Its title, or null when it has none. */
+  readonly title: string | null;
+  /** What docs.get gives as wordsFields, or null. */
+  readonly wordsFields: FieldsRead | null;
+}
+
 /** One piece of an entry. */
 export interface DocPiece {
   /**
@@ -166,15 +280,33 @@ export interface DocPiece {
    * a note that says so, or null.
    */
   readonly at: string | null;
-  /** What names it while print stays the same. */
+  /**
+   * What names it. For a plugin made for 1.1 it goes on naming it when it moves, when it is changed
+   * and when the rest of the document changes, and never names another. For one made for 1.0, only
+   * while print stays the same.
+   */
   readonly entry: string;
+  /** The colour a note names, or null. */
+  readonly hue: NoteHue | null;
   /** What it is. */
   readonly kind: PieceKind;
+  /** The mark an assistant left on a note, waiting for the person, or null. */
+  readonly mark: IdeaMark | null;
+  /**
+   * Names what this piece says, whatever the rest of the document says. Null for a plugin made for
+   * 1.0.
+   */
+  readonly print: string | null;
   /**
    * What it says, in Markdown. A signed piece starts with the line that signs it; a note comes
    * without the marks that make it one.
    */
   readonly text: Body;
+  /**
+   * What the first line of a note says when it names no date, colour or side, or null. For a plugin
+   * made for 1.0 the text begins with it too.
+   */
+  readonly title: string | null;
   /** Who signed it, in a signed piece, or null. */
   readonly via: string | null;
 }
@@ -189,6 +321,11 @@ export interface DocRead {
   readonly changedAt: string | null;
   /** When it was made, or null when that is not known. */
   readonly createdAt: string | null;
+  /**
+   * What the header of the document says, by the name of each field, as docs.setFields takes it. It
+   * is empty when there is no header, and null when Tisty cannot read it.
+   */
+  readonly fields: FieldsRead | null;
   /** Whether an assistant left a mark on it that waits for the person. */
   readonly flagged: boolean;
   /** The id of the folder it is in, or null when it is loose. */
@@ -222,14 +359,31 @@ export interface DocRead {
   readonly tags: readonly string[];
   /** Its title, or null when it has none. */
   readonly title: string | null;
+  /**
+   * What the header its words begin with says, under that of the document, or null when they begin
+   * with none Tisty reads.
+   */
+  readonly wordsFields: FieldsRead | null;
 }
 
 /** A document that was written. */
 export interface DocWritten {
+  /** The entry that was written, or null when the call names none by an id that lasts. */
+  readonly entry: EntryNow | null;
   /** The id of the document. */
   readonly id: string;
   /** Names what it says now, to send to docs.update. */
   readonly print: string;
+}
+
+/** One page of the documents. */
+export interface DocsListed {
+  /** Those of this page nobody can tell yet if every takes in. They have not left it. */
+  readonly apart: readonly DocApart[];
+  /** What this page holds. */
+  readonly items: readonly DocListed[];
+  /** What to send back as after for the page that follows, or null when this is the last. */
+  readonly next: string | null;
 }
 
 /** One entry, or one piece of it, drawn. */
@@ -279,8 +433,12 @@ export type EntryGoes =
 
 /** Where an entry went. */
 export interface EntryMoved {
+  /** The entry in its new place, or null when it went elsewhere. */
+  readonly entry: EntryNow | null;
   /** The id of the task or of the document that has it now. */
   readonly id: string;
+  /** What the document it was on says now, in one mark, for the next call. */
+  readonly print: string;
   /**
    * Whether it was taken off where it was. When false, that document changed or was being written
    * meanwhile, and the entry is in both: do not move it again.
@@ -291,6 +449,47 @@ export interface EntryMoved {
    * it went elsewhere.
    */
   readonly title: string | null;
+}
+
+/** An entry as it is after a write. */
+export interface EntryNow {
+  /** What names it, as docs.listEntries does. */
+  readonly entry: string;
+  /** Names what it says now. */
+  readonly print: string;
+}
+
+/** One entry, as it was when the plugin read it. */
+export interface EntryRead {
+  /** The entry or the piece, as docs.listEntries names it. */
+  readonly entry: string;
+  /**
+   * Its print, or that of the document, as docs.listEntries or the last write gave it: it goes only
+   * while it still names what it says.
+   */
+  readonly print: string;
+}
+
+/** What changes in one document. */
+export interface FieldsOf {
+  /** The id of the document, as docs.list gives it. */
+  readonly id: string;
+  /** The tags to put on it, without #. */
+  readonly addTags?: readonly string[];
+  /** What each field is to say, by its name, or null to take it out. Those left out stay. */
+  readonly fields?: Readonly<Record<string, string | number | boolean | readonly string[] | null>>;
+  /** Which header the fields are in. Left out, that of the document. */
+  readonly header?: Header;
+  /**
+   * The print docs.get or the last write gave: it changes only while it still names what the
+   * document says. Left out, whatever it says now.
+   */
+  readonly print?: string;
+  /**
+   * The tags to take off it, without #. One written in its words cannot be taken off, and naming it
+   * refuses the whole call.
+   */
+  readonly removeTags?: readonly string[];
 }
 
 /** What Tisty knows of a file. */
@@ -305,6 +504,8 @@ export interface FileFacts {
 export interface FolderCard {
   /** The name of its colour, or null. */
   readonly color: string | null;
+  /** Whose computer it is for, or null when it is not one of assistants. */
+  readonly computer: FolderOf | null;
   /** The name of its icon, or null. */
   readonly icon: string | null;
   /** The id of the folder. */
@@ -313,7 +514,18 @@ export interface FolderCard {
   readonly name: string;
   /** The id of the folder it is in, or null: it is in none, or in one out of reach. */
   readonly parent: string | null;
+  /** Whether the person has the plugin show this very folder. What is under it goes with it. */
+  readonly shown: boolean;
 }
+
+/** Whose computer what a folder of assistants holds is for. */
+export type FolderOf =
+  /** This one. */
+  | "this"
+  /** Another of the person's, which is never named. What it holds is only read here. */
+  | "other"
+  /** None in particular. */
+  | "everyone";
 
 /** Two nodes Tisty guesses go together, though nobody linked them. */
 export interface Guess {
@@ -357,14 +569,28 @@ export type GuessedBy =
   /** Words that mean the same. */
   | "dictionary";
 
+/** Which header of a document. */
+export type Header =
+  /** The one of the document, which is made when it has none. */
+  | "document"
+  /**
+   * The one its words begin with, under that of the document. In a document for assistants it is
+   * made when they begin with none that is read, and in any other it is never made.
+   */
+  | "words";
+
 /** What holds now what an idea said. */
 export interface IdeaInstead {
+  /** Whether the plugin cannot find it: it is there no longer, or it is out of its reach. */
+  readonly gone: boolean;
   /** The heading of the idea in that document, or null for all of it. */
   readonly heading: string | null;
   /** Its id, as tasks.get or docs.get takes it. It may be gone, or out of reach. */
   readonly id: string;
   /** What it is. */
   readonly kind: InsteadKind;
+  /** What it is called, or null when it has no title or gone is true. */
+  readonly title: string | null;
 }
 
 /** Why an assistant left a mark, waiting for the person. */
@@ -479,6 +705,11 @@ export interface LinkCard {
   readonly place: string | null;
   /** How much a task asks of the person, or null. */
   readonly priority: Priority | null;
+  /**
+   * All that ties it to something else, each with its name and its way. What Tisty only guesses is
+   * not here.
+   */
+  readonly relations: readonly Relation[];
   /** The headings of a document, in order. */
   readonly sections: readonly Section[];
   /** Where a task came from, or null. */
@@ -510,6 +741,11 @@ export interface LinkGroup {
   readonly id: string;
   /** Its name, as the person sees it. */
   readonly name: string;
+  /**
+   * Whether Tisty keeps it for something of its own, so what is in it is not the person's everyday
+   * notes.
+   */
+  readonly reserved: boolean;
 }
 
 /** A list of tasks. */
@@ -522,18 +758,6 @@ export interface ListCard {
   readonly id: string;
   /** Its name. */
   readonly name: string;
-}
-
-/** One page of a list that can be read to its end. */
-export interface ListOfDocCard {
-  /** What this page holds. */
-  readonly items: readonly DocCard[];
-  /**
-   * What to send back as after for the page that follows, or null when this is the last. A call
-   * that takes no after gives its whole list, and this is null. If one ever comes in pages, it will
-   * be only for a plugin that asks for them.
-   */
-  readonly next: string | null;
 }
 
 /** One page of a list that can be read to its end. */
@@ -661,6 +885,19 @@ export interface Node {
   readonly title: string;
 }
 
+/** Which nodes of the links. What it leaves out is not told, nor counted. */
+export interface NodeFilter {
+  /** Of the documents, only those that meet it. One whose header cannot be read now is left out. */
+  readonly docs?: Filter;
+  /**
+   * Any of these kinds. Left out or empty, all of them. A tag or a file comes only beside a task or
+   * a document that comes.
+   */
+  readonly kinds?: readonly NodeKind[];
+  /** Of the tasks, only those that meet it. */
+  readonly tasks?: TaskFilter;
+}
+
 /** What a node of the links is. */
 export type NodeKind =
   /** A document. */
@@ -688,6 +925,21 @@ export type NodeState =
   | "dropped"
   /** A document that was archived. */
   | "archived";
+
+/** The colour of the paper of a note. */
+export type NoteHue =
+  | "pink"
+  | "coral"
+  | "orange"
+  | "yellow"
+  | "lime"
+  | "green"
+  | "teal"
+  | "cyan"
+  | "blue"
+  | "lavender"
+  | "violet"
+  | "magenta";
 
 /** The note that was written. */
 export interface NoteWritten {
@@ -755,6 +1007,52 @@ export type RecordStage =
   /** It was given up. */
   | "discarded";
 
+/** Something tied to a task or a document. */
+export interface Relation {
+  /** The id of the node at the other end. */
+  readonly id: string;
+  /** What it is. */
+  readonly kind: NodeKind;
+  /** What ties them. */
+  readonly name: RelationName;
+  /** How it stands, or null for a tag, a file or a translation. */
+  readonly state: NodeState | null;
+  /** Its title, or its name for a tag or a file. Null for a translation. */
+  readonly title: string | null;
+  /** Which way it goes. */
+  readonly way: RelationWay;
+}
+
+/** What ties two things. */
+export type RelationName =
+  /** The one it leaves from is a part of the other, both tasks. */
+  | "part-of"
+  /** The one it leaves from is a page of the other, both documents. */
+  | "page-of"
+  /** The one it leaves from is a task made from the other. */
+  | "made-from"
+  /** The one it leaves from came out of a note of the other. */
+  | "taken-from"
+  /** Both are the same document, each in its language. */
+  | "translation"
+  /** The one it leaves from cites the other with a link. */
+  | "cites"
+  /** The one it leaves from says the other's name. */
+  | "mentions"
+  /** The one it leaves from shows or links the other, a file. */
+  | "uses"
+  /** The one it leaves from wears the other, a tag. */
+  | "tagged";
+
+/** Which way a relation goes. */
+export type RelationWay =
+  /** It leaves from what was asked for. */
+  | "out"
+  /** It comes to what was asked for. */
+  | "in"
+  /** Both ways alike. */
+  | "both";
+
 /** A heading and what is under it. */
 export interface Section {
   /** Its first byte, and the one past its last. */
@@ -791,6 +1089,16 @@ export interface SomeOfTaskFound {
   readonly more: boolean;
 }
 
+/** Where words are looked for. */
+export type SoughtIn =
+  /** In their titles and in what they say. */
+  | "all"
+  /**
+   * In their titles and in that of the document each is a page of. It opens no document, so it may
+   * be asked at every key. Blank, it gives those changed last.
+   */
+  | "titles";
+
 /** From one place to another. */
 export interface Span {
   /** Where it begins. */
@@ -807,6 +1115,18 @@ export interface StepCard {
   readonly id: string;
   /** What the step says. */
   readonly text: string;
+}
+
+/** One step to add, change or take out. */
+export interface StepChange {
+  /** Whether it is ticked. */
+  readonly done?: boolean;
+  /** The id of the step, as tasks.get gives it. Left out, it is a new one, and text is needed. */
+  readonly id?: string;
+  /** Whether to take it out. */
+  readonly remove?: boolean;
+  /** What it is to say. */
+  readonly text?: string;
 }
 
 /** How many steps a task has. */
@@ -851,6 +1171,26 @@ export interface TaskCard {
   readonly tags: readonly string[];
   /** What the task says. */
   readonly title: string;
+}
+
+/** Which tasks: those that meet all of what it says. An empty list asks for nothing. */
+export interface TaskFilter {
+  /** The day it is for. One with no day is left out. */
+  readonly day?: DaySpan;
+  /** The day it is due by. One with no deadline is left out. */
+  readonly deadline?: DaySpan;
+  /** The ids of some lists, for the tasks in any of them. */
+  readonly lists?: readonly string[];
+  /** Whose it is. */
+  readonly owner?: Owner;
+  /** The id of a task, for its parts. */
+  readonly partOf?: string;
+  /** Any of these priorities. */
+  readonly priorities?: readonly Priority[];
+  /** Whether they are still to do or done. */
+  readonly status?: TaskStatus;
+  /** The tags it wears, all of them, without #. */
+  readonly tags?: readonly string[];
 }
 
 /** A task that holds the words. */
@@ -947,6 +1287,14 @@ export interface TaskRead {
   readonly partOf: string | null;
   /** Its priority, or null when the person gave it none. */
   readonly priority: Priority | null;
+  /**
+   * What helps to understand it: pages, tickets, commits, and the tasks and documents the plugin
+   * reads. A session of an assistant, a folder or a file of a computer and an address with a key in
+   * it are never told.
+   */
+  readonly references: readonly TaskReference[];
+  /** When it is to ring, soonest first, each written as day is. */
+  readonly reminders: readonly string[];
   /** Its steps, in order. */
   readonly steps: readonly StepCard[];
   /** Its tags, without their #. */
@@ -977,6 +1325,8 @@ export interface TaskRecord {
   readonly step: string | null;
   /** Its title. */
   readonly title: string;
+  /** What it is, in a word: pr, issue or pending today, and others later. */
+  readonly type: string;
   /** Its address, or null. */
   readonly url: string | null;
   /**
@@ -985,6 +1335,28 @@ export interface TaskRecord {
   readonly via: string | null;
   /** Why it stands where it does, or null. */
   readonly why: string | null;
+}
+
+/** Something that helps to understand a task or one of its steps. */
+export interface TaskReference {
+  /** Its id. */
+  readonly id: string;
+  /**
+   * What it points at, such as pr, issue, ticket, commit, branch, page, web, doc or task. A later
+   * version may name others.
+   */
+  readonly kind: string;
+  /** The repository of a commit or a branch, or null. */
+  readonly repo: string | null;
+  /** The id of the step it is about, or null when it is about the whole task. */
+  readonly step: string | null;
+  /**
+   * Its address, the id of a document or a task, the hash of a commit or the name of a branch, or
+   * null.
+   */
+  readonly target: string | null;
+  /** Its title, or null. */
+  readonly title: string | null;
 }
 
 /** Which tasks to list. */

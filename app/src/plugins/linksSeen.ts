@@ -2,7 +2,10 @@ import type { LinkGroup } from "tisty-api";
 import { docAddress } from "../api/documents";
 import { taskAddress } from "../api/tasks";
 
-type Groups = () => readonly LinkGroup[];
+/** A zone as the window names it: only Rust knows which are reserved. */
+export type GroupShown = Omit<LinkGroup, "reserved">;
+
+type Groups = () => readonly GroupShown[];
 
 const NONE: Groups = () => [];
 let groupsNow: Groups = NONE;

@@ -6,9 +6,9 @@ import type { BlockShowing } from "../api/app";
 import { t } from "../locales";
 import Window, { linesBetween } from "../plugins/BlockWindow";
 import { holdsBlock } from "../plugins/calls/drafts/drafts";
+import { NUMBERS } from "../plugins/kept/api";
 import { type Bridge, CALL_TIMEOUT_MS } from "../plugins/kept/bridge";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import { NUMBERS } from "../plugins/kept/served";
 import { pluginBlocks } from "../plugins/running/blocks";
 import { held } from "../plugins/running/health";
 import { letUnlandedGo, useUnlanded } from "../plugins/running/unlanded";
@@ -405,7 +405,10 @@ describe("BlockWindow", () => {
       readFileSync("../packages/tisty-api/contract/openrpc.json", "utf8"),
     );
     render(<BlockWindow shown={shown()} />);
-    const here = contract.methods.filter(({ name }) => name in methods());
+    const here = contract.methods.filter(
+      // From 1.1 on the person may be asked first, so it promises no time.
+      ({ name }) => name in methods() && name !== "network.fetch",
+    );
     const endless = here.filter((one) => !("timeoutMs" in one["x-tisty-limits"]));
     const uncut = here.filter(({ name }) => methods()[name].lasting || methods()[name].patient);
     expect(uncut.map((one) => one.name)).toContain("block.update");

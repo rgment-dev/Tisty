@@ -18,8 +18,8 @@ vi.mock("../api/plugins", async (real) => ({
   pluginPageRead: read,
   pluginCancel: vi.fn(async () => undefined),
 }));
-vi.mock("../plugins/kept/served", async (real) => ({
-  ...(await real<typeof import("../plugins/kept/served")>()),
+vi.mock("../plugins/kept/api", async (real) => ({
+  ...(await real<typeof import("../plugins/kept/api")>()),
   DOORS: doors,
 }));
 

@@ -813,13 +813,6 @@
     }
   },
   "types": {
-    "ListOfDocCard": {
-      "is": "Página de una lista de documentos.",
-      "fields": {
-        "items": "Documentos de esta página.",
-        "next": "Valor que se envía en `after` para obtener la página siguiente. Es `null` en la última."
-      }
-    },
     "DocCard": {
       "is": "Datos de un documento, sin su contenido.",
       "fields": {

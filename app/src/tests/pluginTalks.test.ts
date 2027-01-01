@@ -11,8 +11,8 @@ vi.mock("../api/plugins", () => ({
   pluginCancel: vi.fn(async () => undefined),
   callToken: () => "token",
 }));
-vi.mock("../plugins/kept/served", async (real) => ({
-  ...(await real<typeof import("../plugins/kept/served")>()),
+vi.mock("../plugins/kept/api", async (real) => ({
+  ...(await real<typeof import("../plugins/kept/api")>()),
   DOORS: {
     "talks.get": { any: ["talks.open"], does: "reads" },
     "files.read": { any: ["files.read"], does: "asks" },

@@ -1,5 +1,5 @@
-import type { LookChangedArgs } from "./args";
-import type { Theme } from "./shapes";
+import type { LookChangedArgs } from "./pageArgs";
+import type { Theme } from "./pageCards";
 
 export type ThemeToken = keyof Theme;
 export type Look = LookChangedArgs;

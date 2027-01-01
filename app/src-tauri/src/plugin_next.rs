@@ -61,6 +61,7 @@ pub struct Asked<'a> {
     pub page: Option<&'a str>,
     pub hand: Option<&'a HandAt>,
     pub stopped: &'a dyn Fn() -> bool,
+    #[cfg_attr(not(tisty_flag = "plugin_talks"), expect(dead_code))]
     pub asking: &'a dyn Fn(bool),
 }
 

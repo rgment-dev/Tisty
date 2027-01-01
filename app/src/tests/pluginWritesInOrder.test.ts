@@ -228,7 +228,10 @@ describe("what a plugin writes, one call right after another", () => {
     const endless = contract.methods
       .filter((one) => !("timeoutMs" in one["x-tisty-limits"]))
       .map((one) => one.name);
-    expect(known.filter((name) => endless.includes(name))).toEqual(lasting);
+    // From 1.1 on a site may wait for the person, and no call after it waits for that.
+    expect(known.filter((name) => endless.includes(name) && name !== "network.fetch")).toEqual(
+      lasting,
+    );
     const kit = readFileSync(above("npm/create-plugin/template/sdk/bridge.ts"), "utf8");
     expect(kit).toMatch(/patienceFor\(method\)/);
   });

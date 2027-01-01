@@ -24,10 +24,10 @@ import { ASK_METHOD, asksTargets, forgetDeclined, takenBack } from "../plugins/a
 import { proposes } from "../plugins/asking/linkedProposing";
 import { openBridge } from "../plugins/door/bridge";
 import { reads } from "../plugins/door/methods";
+import { NUMBERS } from "../plugins/kept/api";
 import { handOf } from "../plugins/kept/gesture";
 import { granted } from "../plugins/kept/grants";
 import { CHECK_LINKED } from "../plugins/kept/linkedCheck";
-import { NUMBERS } from "../plugins/kept/served";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";
 

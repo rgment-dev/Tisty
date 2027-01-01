@@ -444,7 +444,6 @@ class ClassifyTest(unittest.TestCase):
             "npm/create-plugin/template/manifest.json",
             "samples/plugins/task-board/src/view.ts",
             "scripts/check-samples.mjs",
-            "scripts/plugin-kit-next.patch",
             "scripts/plugin-contract.mjs",
             "scripts/contract-apart.mjs",
             "scripts/fixtures/openrpc/openrpc-1.3.json",

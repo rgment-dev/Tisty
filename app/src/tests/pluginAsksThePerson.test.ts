@@ -28,7 +28,12 @@ vi.mock("../api/plugins", () => ({
 
 const CONTRACT = JSON.parse(
   readFileSync(above("packages/tisty-api/contract/openrpc.json"), "utf8"),
-) as { methods: { name: string; "x-tisty-asks-the-person"?: boolean }[] };
+) as { methods: { name: string; "x-tisty-since": string; "x-tisty-asks-the-person"?: boolean }[] };
+
+// Those of 1.1 are given by the window apart, and network.fetch asks only from then on.
+const FIRST = CONTRACT.methods.filter(
+  (one) => one["x-tisty-since"] === "1.0" && one.name !== "network.fetch",
+);
 
 const plugin = { id: "acme", name: "Acme", granted: [], hears: [] } as unknown as OpenPlugin;
 const hand = handOf(() => true);
@@ -62,9 +67,9 @@ const patient = tables
 
 describe("the methods that ask the person", () => {
   it("are the ones a plugin never gives up on, beside the ones that write", () => {
-    const lasting = CONTRACT.methods
-      .map(({ name }) => name)
-      .filter((name) => patienceFor(name) === null && !isWrite(name));
+    const lasting = FIRST.map(({ name }) => name).filter(
+      (name) => patienceFor(name) === null && !isWrite(name),
+    );
     expect(lasting.sort()).toEqual(patient);
   });
 
@@ -77,8 +82,8 @@ describe("the methods that ask the person", () => {
   );
 
   it("are the ones the contract marks, among those it declares", () => {
-    const declared = CONTRACT.methods.filter((one) => patient.includes(one.name));
-    const marked = CONTRACT.methods.filter((one) => one["x-tisty-asks-the-person"] === true);
+    const declared = FIRST.filter((one) => patient.includes(one.name));
+    const marked = FIRST.filter((one) => one["x-tisty-asks-the-person"] === true);
     expect(marked.length).toBeGreaterThan(0);
     expect(declared.map((one) => one.name)).toEqual(marked.map((one) => one.name));
   });

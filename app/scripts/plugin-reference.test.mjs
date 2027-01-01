@@ -1,13 +1,11 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import ts from "typescript-api";
 import { laidOut } from "./plugin-guide-site.mjs";
 import { LABELS, LIMITS, TOPICS } from "./plugin-reference-words.mjs";
-import { amissAhead, amissIn, coded, declaredIn, handlersIn, markedWith, referenceOf, sourcesOf, waitsFor, withoutSilentTopics, wordsAsOf, wordsIn } from "./plugin-reference.mjs";
+import { amissIn, coded, declaredIn, handlersIn, markedWith, referenceOf, sourcesOf, waitsFor, withoutSilentTopics, wordsAsOf, wordsIn } from "./plugin-reference.mjs";
 
 const root = resolve(import.meta.dirname, "..", "..");
 const sources = sourcesOf(root);
@@ -168,10 +166,11 @@ test("the guide skips the entry of a topic with no call, and still waits for any
   const stray = { en: "nowhere", es: "ninguna" };
   const mistold = { en: "api-history", es: "api-otra" };
   const guide = { parts: [{ title: {}, pages: [history, stray] }] };
-  assert.deepEqual(withoutSilentTopics(guide, api).parts[0].pages, [stray]);
-  assert.deepEqual(laidOut(withoutSilentTopics(guide, api), { en: [], es: [] }).waiting, ["en/nowhere.md", "es/ninguna.md"]);
+  const silent = { calls: new Map([...api.calls].filter(([call]) => !["history", "drafts", "reviews", "activity"].includes(areaOf(call)))) };
+  assert.deepEqual(withoutSilentTopics(guide, silent).parts[0].pages, [stray]);
+  assert.deepEqual(laidOut(withoutSilentTopics(guide, silent), { en: [], es: [] }).waiting, ["en/nowhere.md", "es/ninguna.md"]);
   assert.deepEqual(withoutSilentTopics({ parts: [{ pages: [mistold] }] }, api).parts[0].pages, [mistold]);
-  const calls = new Map([...api.calls, ["history.list", {}]]);
+  const calls = new Map([...silent.calls, ["history.list", {}]]);
   assert.deepEqual(withoutSilentTopics(guide, { calls }).parts[0].pages, [history, stray]);
 });
 
@@ -219,35 +218,6 @@ test("a call with no wait in the rules is told as its words say, and only that o
   assert.deepEqual(amissIn(api, rules, words), ["docs.get says how long it waits, which rules.json already does"]);
 });
 
-test("what waits for the next API says what that one declares", { skip: !Object.values(written).some((words) => waitsFor(words, rules.api)) && "nothing waits" }, () => {
-  const folder = mkdtempSync(join(tmpdir(), "tisty-reference-next-"));
-  try {
-    const wrote = spawnSync(process.execPath, [join(root, "scripts", "plugin-kit.mjs"), "--next", folder], { cwd: root, encoding: "utf8" });
-    assert.equal(wrote.status, 0, wrote.stderr);
-    const read = (name) => readFileSync(join(folder, name), "utf8");
-    const next = declaredIn(read(`types/${JSON.parse(read("kit.json")).api.split(".", 2).join(".")}.d.ts`));
-    const held = JSON.parse(read("rules.json"));
-    for (const [code, words] of Object.entries(written)) assert.deepEqual(amissAhead(next, held, words), [], code);
-
-    const [call] = Object.keys(written.en.calls).filter((one) => waitsFor(written.en.calls[one], rules.api));
-    const { params, ...rest } = written.en.calls[call];
-    const off = { ...written.en, calls: { [call]: { ...rest, params: { ...params, gone: "Gone." } } }, types: {} };
-    assert.deepEqual(amissAhead(next, held, off), [`${call}, params says gone, which is not there`]);
-
-    const marked = [...next.calls].filter(([one]) => waitsFor(written.en.calls[one] ?? {}, rules.api));
-    const areas = TOPICS.flatMap((one) => one.areas);
-    assert.deepEqual(marked.map(([one]) => areaOf(one)).filter((area) => !areas.includes(area)), []);
-    assert.deepEqual(areas.filter((area) => ![...next.calls.keys()].map(areaOf).includes(area)), []);
-    assert.deepEqual([...limitsIn(marked.map(([one]) => held.calls[one]))].filter((one) => !LIMITS[one]), []);
-    const limits = limitsIn(Object.values(held.calls));
-    assert.deepEqual(Object.keys(LIMITS).filter((one) => !limits.has(one)), []);
-    assert.deepEqual(marked.filter(([one, { by }]) => by === "tisty" && !handlers.has(one)), []);
-    assert.deepEqual([...handlers.keys()].filter((one) => next.calls.get(one)?.by !== "tisty"), []);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
-
 test("each example holds against the types of the SDK", () => {
   const sdk = join(root, "npm", "create-plugin", "template", "sdk").replaceAll("\\", "/");
   const folder = mkdtempSync(join(root, "app", "scripts", ".examples-"));
@@ -271,7 +241,7 @@ test("each example holds against the types of the SDK", () => {
       moduleResolution: ts.ModuleResolutionKind.Bundler,
       lib: ["lib.esnext.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
       types: [],
-      paths: { "tisty-api": [`${sdk}/api.d.ts`] },
+      paths: { "tisty-api": [`${sdk}/types/1.1.d.ts`] },
     });
     const wrong = ts.getPreEmitDiagnostics(program).map(({ file, messageText }) => `${file?.fileName.split("/").at(-1)}: ${ts.flattenDiagnosticMessageText(messageText, " ")}`);
     assert.deepEqual(wrong, []);

@@ -5,7 +5,7 @@ import { type CallShown, callWaiting, isCall, takeCall } from "../callSettling";
 import { useDeskActsIfAny } from "../desk";
 import { fill, perCount, t } from "../locales";
 import type { CallAsked, Question } from "../plugins/asking/asking";
-import { DOORS } from "../plugins/kept/served";
+import { DOORS } from "../plugins/kept/api";
 import { saidPlainly } from "../refusal";
 import {
   REVIEWS_CHANGED,

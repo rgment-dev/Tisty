@@ -1,10 +1,10 @@
 import type { Lacks } from "tisty-api";
 import type { LeftOff } from "../../api/pluginOpened";
+import { LIMITS } from "./api";
 import type { Hand } from "./gesture";
 import type { Grants } from "./grants";
 import type { Methods } from "./method";
 import type { BridgeRefusal } from "./refusal";
-import { LIMITS } from "./served";
 
 export const CALL_TIMEOUT_MS = 10_000;
 export const MOST_PENDING = LIMITS.callsAtOnce;

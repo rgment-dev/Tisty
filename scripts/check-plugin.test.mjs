@@ -195,10 +195,10 @@ test("what goes away is told with what to use instead, and what stays is not", (
     calls: { "tasks.list": { since: "1.1", instead: "tasks.search" } },
     permissions: { "tasks.read": { since: "1.2", instead: "tasks.see" } },
   };
-  const [call, permission, ...rest] = leaving(told(["tasks.read", "linked.read"]), calling("tasks.list", "linked.get"), gone);
+  const [call, permission, ...rest] = leaving({ ...told(["tasks.read", "linked.read"]), api: "1.2.0" }, calling("tasks.list", "linked.get"), gone);
   assert.equal(rest.length, 0);
-  assert.match(call, /^the package calls tasks\.list, .* since 1\.1: use tasks\.search$/);
-  assert.match(permission, /^manifest\.json asks for tasks\.read, .* since 1\.2: use tasks\.see$/);
+  assert.match(call, /^the package calls tasks\.list, .*keeps working in every Tisty 1: from the API 1\.1 on, use tasks\.search$/);
+  assert.match(permission, /^manifest\.json asks for tasks\.read, .*keeps working in every Tisty 1: from the API 1\.2 on, use tasks\.see$/);
   assert.deepEqual(leaving(told(["tasks.read"]), calling("constructor"), {}), []);
 });
 
@@ -551,8 +551,8 @@ for (const [name, one, text] of [
   ["a page that is not there", { without: ["view.html"] }, /has no view\.html, which Tisty opens/],
   ["a permission Tisty does not have", { manifest: { permissions: asks("ui.views", "tasks.burn") } }, /tasks\.burn/],
   ["a permission this Tisty does not offer", { manifest: { permissions: [...asks("ui.views"), { ...asks("share.folio")[0], required: false }] } }, /share\.folio/],
-  ["a block under its bare id", { manifest: { permissions: asks("ui.blocks"), contributes: { blocks: [{ ...BLOCK, language: "demo-plugin" }] } } }, /blocks/],
-  ["a library lent only for its blocks", { manifest: { uses: ["mermaid@13"] } }, /lends mermaid@13 only to a plugin that draws its mermaid blocks/],
+  ["a block under its bare id", { manifest: { api: "1.0.0", permissions: asks("ui.blocks"), contributes: { blocks: [{ ...BLOCK, language: "demo-plugin" }] } } }, /a block of a language that is nobody's, which came with the API 1\.1/],
+  ["a library lent only for its blocks", { manifest: { api: "1.0.0", uses: ["mermaid@13"] } }, /uses mermaid@13 and draws none of its blocks, which came with the API 1\.1/],
   ["a library Tisty does not bring", { manifest: { uses: ["d3@7"] } }, /no library called "d3@7"/],
   ["a last Tisty it runs on", { manifest: { tisty: ">=1.60.0, <2.0.0" } }, /only the first Tisty the plugin runs on/],
   ["a last Tisty it runs on, implied", { manifest: { tisty: "^1.60.0" } }, /only the first Tisty the plugin runs on/],
@@ -681,7 +681,7 @@ test("the API becomes one file of types under its own licence, and nothing it ta
 });
 
 test("the simulated Tisty answers every call a plugin may make", () => {
-  const left = Object.keys(RULES.methods).filter((one) => !Object.hasOwn(ANSWERED, one) && !BY_NAME.includes(one));
+  const left = Object.keys(RULES.methods).filter((one) => !Object.hasOwn(ANSWERED, one) && !BY_NAME.includes(one) && !one.startsWith("live."));
   assert.deepEqual(left, [], "give each an answer in ANSWERS of sdk/simulated.mjs, or name it in BY_NAME when it reads one thing by its id");
   assert.deepEqual([...Object.keys(ANSWERED), ...BY_NAME].filter((one) => !Object.hasOwn(RULES.methods, one)), []);
 });
@@ -895,7 +895,7 @@ test("a plugin that asks for a Tisty older than its API is told the first that h
   assert.deepEqual([early("1.1.0", ">=1.62.0"), early("1.0.7", ">=1.62.0"), early("1.1.2", ">=1.63.0")], [true, false, false]);
   assert.match(tooEarly({ api: "1.0.0", tisty: ">=1.60.0" }).join(), /the first that has the API 1\.0\.0 is 1\.61\.0/);
   const template = JSON.parse(readFileSync(join(ROOT, "npm/create-plugin/template/manifest.json"), "utf8"));
-  assert.equal(template.tisty, `>=${RULES.since[RULES.api.split(".", 2).join(".")]}`);
+  assert.equal(template.tisty, `>=${RULES.since[template.api.split(".", 2).join(".")]}`);
 });
 
 test("the guide names each thing a plugin may add, with a permission Tisty has", () => {
@@ -1381,8 +1381,8 @@ test("a part that takes from where it may not is told, with where it may", () =>
   assert.deepEqual(disordered(folder, OPENS_VIEW), [
     "src/core/sorted.ts takes ../words/index.ts, and src/core/ takes only from core/",
     "src/handlers/add.ts takes ../view.ts, and src/handlers/ takes only from handlers/, api/, core/, words/, sdk/",
-    "src/ui/list.ts takes ../api/tasks.ts, and src/ui/ takes only from ui/, core/, words/, sdk/draw.ts, sdk/keys.ts",
-    "src/ui/list.ts takes ../../sdk/bridge.ts, and src/ui/ takes only from ui/, core/, words/, sdk/draw.ts, sdk/keys.ts",
+    "src/ui/list.ts takes ../api/tasks.ts, and src/ui/ takes only from ui/, core/, words/, sdk/draw.ts, sdk/drag.ts, sdk/keys.ts",
+    "src/ui/list.ts takes ../../sdk/bridge.ts, and src/ui/ takes only from ui/, core/, words/, sdk/draw.ts, sdk/drag.ts, sdk/keys.ts",
   ]);
 });
 
@@ -1898,9 +1898,7 @@ test("run from a hook of git, update asks nothing of the author's repository", (
   assert.equal(sparse.stdout.trim(), "");
 });
 
-const nextKit = (folder) =>
-  spawnSync(process.execPath, [join(ROOT, "scripts", "plugin-kit.mjs"), "--next", folder], { cwd: ROOT, encoding: "utf8" });
-const NEXT = join(ROOT, "node_modules", ".plugin-kit-next");
+const APART = join(ROOT, "node_modules", ".plugin-kit-apart");
 
 const WATCHES = `window.addEventListener("message", (event) => {
   const port = event.ports[0];
@@ -1944,18 +1942,17 @@ export const unminded = (asked) => void asked.catch(() => {});
 export const call = (method, args) => { bridge.calls.push([method, args]); return bridge.answer(method, args); };
 `;
 
-test("the kit of the next minor", async (t) => {
-  const folder = join(NEXT, "sdk");
-  rmSync(NEXT, { recursive: true, force: true });
-  t.after(() => rmSync(NEXT, { recursive: true, force: true }));
-  const wrote = nextKit(folder);
-  assert.equal(wrote.status, 0, wrote.stderr);
+test("the kit of 1.1", async (t) => {
+  const folder = join(APART, "sdk");
+  rmSync(APART, { recursive: true, force: true });
+  t.after(() => rmSync(APART, { recursive: true, force: true }));
+  cpSync(join(ROOT, "npm", "create-plugin", "template", "sdk"), folder, { recursive: true });
   const its = (name) => import(pathToFileURL(join(folder, name)).href);
 
   await t.test("is whole and says its own version", () => {
     assert.deepEqual(touched(folder), []);
     const { api } = JSON.parse(readFileSync(join(folder, "kit.json"), "utf8"));
-    assert.notEqual(api, RULES.api);
+    assert.equal(api, "1.1.0");
     assert.equal(JSON.parse(readFileSync(join(folder, "rules.json"), "utf8")).api, api);
   });
 
@@ -1967,13 +1964,13 @@ test("the kit of the next minor", async (t) => {
     const when = { filter: { fields: { state: "draft" } }, folder: "chosen", mirror: "kept" };
     const bars = [{ id: "send", title: "Send", where: "doc", command: "add", when }];
     const adding = (more, api = "1.1.0") => ({ ...MANIFEST, api, contributes: { ...MANIFEST.contributes, commands: [COMMAND], trees, cards, create, bars, ...more } });
-    assert.deepEqual(untypedNext(NEXT, adding()), []);
+    assert.deepEqual(untypedNext(APART, adding()), []);
     for (const [more, why] of [
       [{ cards: [{ ...CARD, root: "elsewhere" }] }, /elsewhere/],
       [{ bars: [{ ...bars[0], when: { filter: { folder: "f" } } }] }, /folder/],
       [{ bars: [{ ...bars[0], when: { mirror: "gone" } }] }, /gone/],
-    ]) assert.match(untypedNext(NEXT, adding(more)).join("\n"), why);
-    for (const said of [untyped(ROOT, adding()), untypedNext(NEXT, adding({}, "1.0.0"))]) assert.match(said.join("\n"), /chosen/);
+    ]) assert.match(untypedNext(APART, adding(more)).join("\n"), why);
+    for (const said of [untyped(ROOT, adding({}, "1.0.0")), untypedNext(APART, adding({}, "1.0.0"))]) assert.match(said.join("\n"), /chosen/);
   });
 
   await t.test("leaves a plugin the types of the API it asks for, and brings those of 1.1 when it asks for it", async () => {
@@ -1982,18 +1979,21 @@ test("the kit of the next minor", async (t) => {
     rmSync(kit, { recursive: true });
     cpSync(folder, kit, { recursive: true });
     publish("plugin-api-v1.1.0");
-    const plugin = join(NEXT, "stays");
+    const plugin = join(APART, "stays");
     const sdk = join(plugin, "sdk");
     const asks = (api) => write(plugin, { "manifest.json": JSON.stringify({ ...MANIFEST, api }) });
     const types = () => /types\/(.*)\.d\.ts/.exec(textOf(sdk, "api.d.ts"))[1];
-    const template = join(ROOT, "npm/create-plugin/template/sdk");
-    cpSync(template, sdk, { recursive: true });
+    cpSync(folder, sdk, { recursive: true });
+    // As the kit of 1.0 came: its types in api.d.ts, and no others.
+    writeFileSync(join(sdk, "api.d.ts"), textOf(folder, "types/1.0.d.ts"));
+    rmSync(join(sdk, "types"), { recursive: true });
+    writeFileSync(join(sdk, "kit.json"), JSON.stringify({ api: "1.0.0", files: printsOf(sdk) }));
     asks("1.0.0");
     write(plugin, { "src/late.ts": 'call("clock.list", {});' });
 
-    assert.equal(updated(sdk, { from }).is, "brought", "by the update npm carries now");
+    assert.equal(updated(sdk, { from }).is, "brought", "from the kit of 1.0");
     assert.deepEqual([types(), touched(sdk), misled(sdk)], ["1.0", [], false]);
-    assert.equal(printsOf(sdk)["types/1.0.d.ts"], printsOf(template)["api.d.ts"]);
+    assert.equal(printsOf(sdk)["types/1.0.d.ts"], printsOf(folder)["types/1.0.d.ts"]);
     assert.match(offered(sdk), /1\.1\.0 is out: .*"api": "1\.1\.0" and "tisty": ">=1\.62\.0"/);
     assert.match(newer(plugin, { ...MANIFEST, api: "1.0.0" }).join("\n"), /uses clock\.list, which came with the API 1\.1/);
 
@@ -2015,7 +2015,7 @@ test("the kit of the next minor", async (t) => {
 
   await t.test("holds to the types of each API", async () => {
     const { lay } = await its("kit.mjs");
-    const at = write(join(NEXT, "typed"), {});
+    const at = write(join(APART, "typed"), {});
     cpSync(folder, join(at, "sdk"), { recursive: true });
     const { compilerOptions } = JSON.parse(readFileSync(join(ROOT, "npm/create-plugin/template/tsconfig.json"), "utf8"));
     write(at, { "tsconfig.json": JSON.stringify({ compilerOptions: { ...compilerOptions, types: ["node"], skipLibCheck: false }, include: ["sdk/*.ts", "sdk/*.d.mts"] }) });
@@ -2025,18 +2025,6 @@ test("the kit of the next minor", async (t) => {
       const said = spawnSync(process.execPath, [compiler, "-p", at, "--pretty", "false"], { encoding: "utf8" });
       assert.equal(said.status, 0, `${api}: ${said.stdout}${said.stderr}`);
     }
-  });
-
-  await t.test("is written over an older one, and never where npm publishes from nor over what is no kit", () => {
-    assert.equal(nextKit(folder).status, 0);
-    assert.deepEqual(touched(folder), []);
-    const mine = write(join(NEXT, "mine"), { "notes.md": "Mine" });
-    for (const [where, why] of [[join(ROOT, "npm", "create-plugin", "template", "sdk"), /npm publishes/], [mine, /not a kit/]]) {
-      const refused = nextKit(where);
-      assert.equal(refused.status, 1);
-      assert.match(refused.stderr, why);
-    }
-    assert.deepEqual(readdirSync(mine), ["notes.md"]);
   });
 
   await t.test("brings what is watched whole the first time, under the permission of its own call, and counts it as asked", async () => {
@@ -2070,7 +2058,7 @@ test("the kit of the next minor", async (t) => {
   await t.test("answers every call of 1.1 but those of live.watch, each as its types say", async () => {
     const [{ ANSWERS: said, BY_NAME: byName }, { mistyped: against }, { RULES: rules }] = await Promise.all(["simulated.mjs", "check.mjs", "rules.mjs"].map(its));
     const left = Object.keys(rules.methods).filter((one) => !Object.hasOwn(said, one) && !byName.includes(one) && !one.startsWith("live."));
-    assert.deepEqual(left, [], "give each an answer in ANSWERS of simulated.mjs, in scripts/plugin-kit-next.patch");
+    assert.deepEqual(left, [], "give each an answer in ANSWERS of sdk/simulated.mjs");
     const answers = Object.fromEntries(Object.entries(said).map(([name, one]) => [name, typeof one === "function" ? one(null, { language: "x" }) : one]));
     const typed = (all) => against(ROOT, "simulated-next", (types) => `import type { TistyMethods } from ${types};
 export const answers: { readonly [M in keyof TistyMethods]?: TistyMethods[M]["value"] } = ${JSON.stringify(all)};
@@ -2160,7 +2148,7 @@ export const answers: { readonly [M in keyof TistyMethods]?: TistyMethods[M]["va
       assert.ok(["reads", "writes", "asks"].includes(doesOf(name)), name);
       assert.deepEqual([isRead(name), isWrite(name)], [doesOf(name) === "reads", doesOf(name) === "writes"], name);
     }
-    const { DOORS } = await import("../app/src/plugins/kept/apiNext.ts");
+    const { DOORS } = await import("../app/src/plugins/kept/api.ts");
     for (const [name, { does }] of Object.entries(DOORS)) assert.equal(doesOf(name), does, name);
     assert.deepEqual(["store.getAll", "clock.set", "history.get", "tasks.create"].map(doesOf), ["reads", "writes", "asks", null]);
     assert.deepEqual([isRead("tasks.list"), isWrite("tasks.create"), isWrite("store.deleteEntry")], [true, true, false]);

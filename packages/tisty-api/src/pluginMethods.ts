@@ -1,24 +1,33 @@
 // Written by scripts/plugin-kit.mjs from what crates/tisty-plugin/src/calls declares: do not edit.
 import type {
-  BlockChangedArgs,
-  BlockDecidedArgs,
-  BlockDrawArgs,
   CaptureKeepArgs,
-  CardChangedArgs,
-  CommandRunArgs,
+  ClockRangArgs,
   EventsChangedArgs,
-  FolderChangedArgs,
-  LookChangedArgs,
+  LiveChangedArgs,
+  MirrorShapeArgs,
   PermissionsChangedArgs,
   PingArgs,
+  PlacesChangedArgs,
   SettingsChangedArgs,
   ShareCheckArgs,
   ShareCreateArgs,
   ShareDeleteArgs,
   ShareRenewArgs,
-  SheetChangedArgs,
 } from "./args";
-import type { CommandDone, Drawing, ShareMade, ShareRenewed, ShareStanding } from "./shapes";
+import type { Shaped } from "./fileCards";
+import type {
+  BlockChangedArgs,
+  BlockDecidedArgs,
+  BlockDrawArgs,
+  CardChangedArgs,
+  CommandRunArgs,
+  FolderChangedArgs,
+  LookChangedArgs,
+  SheetChangedArgs,
+  ViewChangedArgs,
+} from "./pageArgs";
+import type { CommandDone, Drawing } from "./pageCards";
+import type { ShareMade, ShareRenewed, ShareStanding } from "./shapes";
 
 export interface PluginMethods {
   /**
@@ -69,8 +78,10 @@ export interface PluginMethods {
    * Tells the page of a folder that something it shows may be another now. It comes when the folder
    * is made or goes, when what waits for the person changes, such as a draft, when an assistant is
    * paused or resumed, after each round, when the window gets the focus back, and when the plugin
-   * asks for something to open while the page is there. The page reads again what it shows.
-   * Permission `ui.trees` (minimal). Since 1.0.
+   * asks for something to open while the page is there. The page reads again what it shows. The
+   * page with no window of a plugin with a tree of the folders the person gives it gets it too,
+   * with null in both, when one is given to it or taken from it: docs.listFolders says which it
+   * shows now. Permission `ui.trees` (minimal). Since 1.0.
    */
   "folder.changed": { args: FolderChangedArgs; value: null };
   /**
@@ -89,7 +100,8 @@ export interface PluginMethods {
   "look.changed": { args: LookChangedArgs; value: null };
   /**
    * Tells the plugin that what the system lets through may have changed. Look again with
-   * permissions.check at what it was told it lacked. No permission. Since 1.0.
+   * permissions.check at what it was told it lacked. It comes too when the person lets AI
+   * assistants in Tisty or shuts them out, to a plugin that may know it. No permission. Since 1.0.
    */
   "permissions.changed": { args: PermissionsChangedArgs; value: null };
   /**
@@ -134,4 +146,44 @@ export interface PluginMethods {
    * (risky). Since 1.0.
    */
   "sheet.changed": { args: SheetChangedArgs; value: null };
+  /**
+   * Tells the plugin that a time it asked for has come. With no page open, Tisty opens the one out
+   * of sight. What passed while Tisty was closed comes when it opens. One that no page could hear
+   * is told again within minutes. Permission `clock.own` (minimal). Since 1.1.
+   */
+  "clock.rang": { args: ClockRangArgs; value: null };
+  /**
+   * Brings what the plugin watches, the first time and each time it changes. While the page has not
+   * answered one, the next ones are told together, and nothing is missed for being slow. When the
+   * page answers one with an error, however late, all of it is told again, whole: after one second,
+   * then two, then four, and after that only when something changes. The watch ends when what there
+   * is to tell does not fit in one message. No permission. Since 1.1.
+   */
+  "live.changed": { args: LiveChangedArgs; value: null };
+  /**
+   * Turns a piece of a file into Markdown, or back. Only of a mirror that says shaped, for a format
+   * Tisty does not know. The plugin keeps nothing between two pieces: Tisty cuts, joins and keeps.
+   * Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or
+   * `mirror.runnable` (critical). Since 1.1.
+   */
+  "mirror.shape": { args: MirrorShapeArgs; value: Shaped };
+  /**
+   * Tells the plugin that something may have changed in a folder the person gave it. It never says
+   * what: read the place again. files.hear is not enough: it is for folders given for good to be
+   * read, so without files.read too nothing is ever told. With no page open, Tisty opens the one
+   * out of sight. Many changes come as one, seconds after the last, and a folder that never rests
+   * is told minutes apart. It comes once as well each time Tisty starts to listen, since it may
+   * have changed before. On a network, on another disk or in a Linux distribution it may take half
+   * a minute or more, and one that is not running is left alone. A file where a program keeps
+   * passwords or keys is never told of. On Windows the folders above one it listens to cannot be
+   * renamed meanwhile. Permission `files.hear` (minimal) and `files.read` (risky). Since 1.1.
+   */
+  "places.changed": { args: PlacesChangedArgs; value: null };
+  /**
+   * Tells a view that stands beside what the person has open that they went to another. Only to a
+   * view opened with beside, whose hello brings the first one. It comes once for each change the
+   * plugin may know of, so going between two things it may not read tells nothing. Knowing which
+   * one it is gives no permission to read it. Permission `ui.views` (minimal). Since 1.1.
+   */
+  "view.changed": { args: ViewChangedArgs; value: null };
 }

@@ -52,7 +52,7 @@ const pictured = (at, page) => {
   return `/images/${name}`;
 };
 
-const API = join(root, "npm", "create-plugin", "template", "sdk", "api.d.ts");
+const API = join(root, "npm", "create-plugin", "template", "sdk", "types", "1.1.d.ts");
 const lastChanged = (paths) => (dated && from.startsWith(root) ? git("log", "-1", "--format=%cs", "--", ...paths).trim() || undefined : undefined);
 
 const build = async (language) => {

@@ -39,7 +39,7 @@ const answer = async (word: Parameters<typeof t>[0]) => {
 };
 
 beforeEach(() => {
-  yes.mockReset().mockResolvedValue({ id: "month", print: "after" });
+  yes.mockReset().mockResolvedValue({ id: "month", print: "after", entry: null });
   call.mockReset().mockResolvedValue({
     kind: "ask",
     ticket: "",

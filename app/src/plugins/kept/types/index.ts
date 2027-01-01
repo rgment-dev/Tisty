@@ -1,29 +1,31 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
-export type * from "./activity";
-export type * from "./calls";
-export type * from "./card";
-export type * from "./clock";
-export type * from "./command";
-export type * from "./device";
-export type * from "./docs";
-export type * from "./drafts";
-export type * from "./events";
-export type * from "./files";
-export type * from "./history";
-export type * from "./links";
-export type * from "./live";
-export type * from "./mirror";
-export type * from "./network";
-export type * from "./permissions";
-export type * from "./places";
-export type * from "./processes";
-export type * from "./reviews";
-export type * from "./shared";
-export type * from "./sheet";
-export type * from "./store";
-export type * from "./talks";
-export type * from "./tasks";
-export type * from "./texts";
-export type * from "./tree";
-export type * from "./ui";
-export type * from "./view";
+export type * from "tisty-api";
+export type { TistyMethods } from "./calls";
+export type {
+  AgentReady,
+  AgentTakes,
+  ListOfTalkAgent,
+  ListOfTalkCard,
+  TalkAgent,
+  TalkCard,
+  TalkChoice,
+  TalkDiff,
+  TalkOpened,
+  TalkOption,
+  TalkPiece,
+  TalkPlan,
+  TalkRead,
+  TalkState,
+  TalkStep,
+  TalksCheckArgs,
+  TalksCloseArgs,
+  TalksFillArgs,
+  TalksGetArgs,
+  TalksHandOffArgs,
+  TalksListArgs,
+  TalksOpenArgs,
+  TalksSendArgs,
+  TalksSetArgs,
+  TalksStopArgs,
+  ToolDoes,
+} from "./talks";

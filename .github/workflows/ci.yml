@@ -124,7 +124,7 @@ jobs:
         run: cargo test --manifest-path contracts/dist/rust/Cargo.toml
       - if: matrix.part != 'clippy' && !matrix.flags
         run: cargo nextest run --workspace --no-tests=pass ${{ matrix.part && format('--partition count:{0}', matrix.part) || '' }}
-      # features.toml ships relay, phone, plugin_api_next and plugin_talks off and community_plugins on; TISTY_FLAGS builds the other side of each here, so it does not rot.
+      # features.toml ships relay, phone and plugin_talks off and plugin_api_next and community_plugins on; TISTY_FLAGS builds the other side of each here but plugin_api_next, which goes away next, so it does not rot.
       - name: The build with these flags still builds
         if: matrix.flags
         env:
@@ -532,13 +532,13 @@ jobs:
         run: node scripts/light-viewer.mjs
 
 
-  # The window as no shipped build has it: with the flags that ship off, and without the one that ships on.
+  # The window as no shipped build has it: with the flags that ship off, and without community plugins.
   window-by-flags:
     name: frontend with ${{ matrix.named }}
     needs: changes
     if: needs.changes.outputs.by_flags == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -1209,7 +1209,7 @@ jobs:
       - run: node npm/create-plugin/create.mjs target/pull-requests --example pull-requests --author Ana --github ana
       - run: node scripts/check-plugin.mjs target/pull-requests
 
-  # What the samples show has to work: each one is checked as its author would, over the kit of the next minor.
+  # What the samples show has to work: each one is checked as its author would, over the kit an author gets.
   plugin-samples:
     name: the plugin samples
     needs: changes

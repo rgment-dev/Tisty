@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { type ClashTold, clashesTold, type WaitingShown, waitingShown } from "../api/clashes";
 import { onTold } from "../api/events";
 import { fill, perCount, t, type Word } from "../locales";
-import { DOORS } from "../plugins/kept/served";
+import { DOORS } from "../plugins/kept/api";
 import { saidPlainly } from "../refusal";
 import MirrorDecision from "./MirrorDecision";
 import { BAR } from "./SaveBars";

@@ -12,6 +12,7 @@ import { openBridge } from "./door/bridge";
 import { brought, wordsHeld } from "./door/methods";
 import { kindsOf } from "./events";
 import { theHall } from "./hearing";
+import { API_VERSION } from "./kept/api";
 import type { Bridge, Wiring } from "./kept/bridge";
 import type { PluginFrame } from "./kept/frame";
 import { keysKept, walks } from "./kept/keysKept";
@@ -22,7 +23,6 @@ import { openPlugins } from "./kept/opened";
 import { pageGone } from "./kept/placesOnce";
 import { hasPlayer } from "./kept/players";
 import { wasStopped } from "./kept/refusal";
-import { API_VERSION } from "./kept/served";
 import {
   onSettings,
   SETTINGS_METHOD,

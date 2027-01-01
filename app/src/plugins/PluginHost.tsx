@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { LinkGroup } from "tisty-api";
 import { onFocused, onTold, tellWindows } from "../api/events";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginLoaded, pluginLoading, pluginsOpened } from "../api/pluginStart";
@@ -47,7 +46,7 @@ import { BridgeRefusal } from "./kept/refusal";
 import type { Found, Thing } from "./kept/things";
 import { OPENING_MS } from "./kept/waits";
 import { wake } from "./kept/waking";
-import { groupsDrawn, setGroups } from "./linksSeen";
+import { type GroupShown, groupsDrawn, setGroups } from "./linksSeen";
 import { nextMethods, textLinks } from "./next";
 import { useRinging } from "./next/ringing";
 import { useShaping } from "./next/shaping";
@@ -96,7 +95,7 @@ interface Props {
   readonly onView?: (plugin: string, view: string, beside?: boolean) => void;
   readonly onFolder?: (root: FolderPlace) => void;
   readonly onSettings?: (section: Section) => void;
-  readonly groups?: () => readonly LinkGroup[];
+  readonly groups?: () => readonly GroupShown[];
 }
 
 // A start that could not be written down goes on all the same: what is lost is a hint for the next one.

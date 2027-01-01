@@ -3259,6 +3259,7 @@ fn a_list_goes_on_from_an_id_that_is_gone_and_refuses_what_is_no_id() {
     );
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
 fn declared_examples(method: &str) -> Vec<(Value, Value)> {
     let document: Value = serde_json::from_str(include_str!(
         "../../../packages/tisty-api/contract/openrpc.json"
@@ -3294,6 +3295,7 @@ fn declared_examples(method: &str) -> Vec<(Value, Value)> {
 const EXAMPLE_TASK: &str = "01JH2Z8Q4W3N7RV5KX0M9TCDEF";
 const EXAMPLE_LIST: &str = "01JH2ZB7E5T8QH3MWK6XVN4D0R";
 
+#[cfg(tisty_flag = "plugin_api_next")]
 fn keys(value: &Value) -> Vec<&str> {
     value
         .as_object()
@@ -3319,6 +3321,7 @@ fn example_state() -> State {
     state
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn every_declared_example_of_tasks_list_and_get_is_answered_in_its_declared_shape() {
     let state = example_state();
@@ -3348,8 +3351,6 @@ fn every_declared_example_of_tasks_list_and_get_is_answered_in_its_declared_shap
             args.clone(),
         )
         .unwrap();
-        #[cfg(tisty_flag = "plugin_api_next")]
-        let said = promised::to(&everything(), Method::TasksGet, said);
         assert_eq!(keys(&said), keys(&value), "{args}");
     }
 }
