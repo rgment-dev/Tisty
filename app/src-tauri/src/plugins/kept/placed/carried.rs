@@ -2,21 +2,19 @@
 
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::sync::Mutex;
 
-use tauri::Manager;
+use tisty_core::Paths;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::files::{PlaceKind, PlaceUse};
 use tisty_plugin::record::Installed;
 
 use super::led::{Called, Look};
-use super::standing::{Here, on_this_computer};
+use super::standing::Here;
 use super::worked::{Books, WSL, worked};
-use super::{MIRRORS, OF_THE_OLD_ROUND, changed, granted, kept, may, private_of, read};
+use super::{MIRRORS, OF_THE_OLD_ROUND, changed, granted, kept, may, read};
 use crate::plugins::kept::synced::whose;
 use crate::wiring::places::Registered;
-use crate::{Session, held};
 
 /// A folder the person already let a plugin work in, before places had names.
 pub struct Used {
@@ -30,31 +28,27 @@ pub struct Used {
 /// Keeps each folder Agents worked in before as the place it would be had the person been asked, and says the names it
 /// kept. It asks nobody, so it is for what Tisty itself carries over, and no call of a plugin nor of the window leads
 /// here. Doing it again keeps only what could not be seen before.
-#[expect(dead_code, reason = "what carries over the folders of before calls it")]
+#[cfg_attr(
+    not(tisty_flag = "plugin_api_next"),
+    expect(dead_code, reason = "what carries over the folders of before calls it")
+)]
 pub fn keep_used(
-    app: &tauri::AppHandle,
+    here: &Here<'_>,
     record: &Installed,
+    (paths, machine): (&Paths, &str),
     called: Called<'_>,
 ) -> Result<Vec<String>, Refused> {
-    let machine = tisty_core::machine::here();
-    let Some(machine) = machine.filter(|_| is_agents(record)) else {
+    if !is_agents(record) {
         return Ok(Vec::new());
-    };
-    let private = private_of(app);
-    let data = held(&app.state::<Mutex<Session>>())
-        .paths
-        .data()
-        .to_path_buf();
+    }
+    let private = paths.private();
     let books = Books {
-        data: &data,
+        data: paths.data(),
         mirrors: &private.join(MIRRORS),
-        machine: &machine,
+        machine,
     };
-    on_this_computer(|here| {
-        let used = worked(here, record, books)?;
-        used_here(here, record, (&private, called), &used)
-    })
-    .ok_or(Refused::Failed)?
+    let used = worked(here, record, books)?;
+    used_here(here, record, (&private, called), &used)
 }
 
 /// Another plugin that took its id has none of its yes.

@@ -1179,6 +1179,14 @@ pub fn rooms(homes: &Homes) -> Vec<(&'static str, PathBuf, &'static str)> {
     own.chain(shared).chain(rules).chain(skills).collect()
 }
 
+pub fn as_room<'r>(one: &'r (&'static str, PathBuf, &'static str)) -> agents::Room<'r> {
+    agents::Room {
+        place: one.0,
+        root: &one.1,
+        assistant: one.2,
+    }
+}
+
 /// Who reads what is in a place of the mirrors of Agents.
 #[cfg(tisty_flag = "plugin_api_next")]
 pub fn readers_in(homes: &Homes, place: &str) -> Vec<&'static str> {

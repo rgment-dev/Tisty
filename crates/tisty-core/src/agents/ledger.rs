@@ -239,6 +239,12 @@ impl Ledger {
         (!here.is_empty() && one.machine == here && all_in(&told, Some(&again))).then_some(one)
     }
 
+    /// Whether one is kept here, though nobody can read it now.
+    pub fn is_kept(data: &Path) -> bool {
+        let at = super::folder(data).join(NAMED);
+        !matches!(at.symlink_metadata(), Err(why) if why.kind() == std::io::ErrorKind::NotFound)
+    }
+
     pub fn keep(&self, data: &Path) -> Result<(), Refused> {
         let folder = super::folder(data);
         std::fs::create_dir_all(&folder)?;
@@ -415,6 +421,10 @@ impl Ledger {
 
     pub fn keep_theirs(&mut self, folder: &Path, keep: bool) {
         self.theirs.insert(folded(folder), keep);
+    }
+
+    pub fn keeps_any_theirs(&self) -> bool {
+        self.theirs.values().any(|keep| *keep)
     }
 
     pub fn kept_theirs(&self, folder: &Path) -> Option<bool> {

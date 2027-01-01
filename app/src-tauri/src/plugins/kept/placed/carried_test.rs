@@ -50,7 +50,7 @@ fn the_folders_of_before_are_kept_as_if_the_person_had_said_yes_to_them() {
 }
 
 /// Who may keep a place without asking the person. A call of a plugin or of the window is never one of them.
-const KEEP_USED: &[&str] = &["carried.rs"];
+const KEEP_USED: &[&str] = &["carried.rs", "crossing.rs"];
 
 #[test]
 fn no_call_of_a_plugin_nor_of_the_window_keeps_a_place_without_asking() {
