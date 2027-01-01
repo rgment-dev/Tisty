@@ -1,8 +1,10 @@
 use super::tests::{A, B, Doc, Room, asking, grant, plugin, removes, room, ticket, writes};
 use super::*;
+use crate::plugins::calls::linked::stands;
 use serde_json::json;
 use tisty_core::Op;
 use tisty_plugin::calls::linked::LinkedState as Said;
+use tisty_plugin::record::Installed;
 
 fn takes(path: &str) -> Value {
     json!({"path": path, "keep": "file"})
@@ -42,14 +44,14 @@ fn standing(room: &Room, who: &Installed, path: &str) -> Said {
     let env = |_: &str| None;
     let bases = room.bases(&env);
     let want = |doc: &str, at: &Path| words.wanted(doc, at).ok();
-    let asked = led::Asked {
+    let asked = stands::Asked {
         approved: &who.linked,
         said: Some(path),
         want: &want,
         doors: &crate::plugins::kept::os_folders::testing::open(),
     };
     let book = room.book(who);
-    let told = led::status(&room.folder(who), &book, &asked, &bases, &|| false).unwrap();
+    let told = stands::status(&room.folder(who), &book, &asked, &bases, &|| false).unwrap();
     told.into_iter().next().unwrap().state
 }
 

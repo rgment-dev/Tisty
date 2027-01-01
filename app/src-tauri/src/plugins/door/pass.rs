@@ -39,6 +39,7 @@ enum Question {
     Holds(String),
     Doc(String, Place),
     Site(String),
+    Linked(String),
     #[cfg(tisty_flag = "plugin_api_next")]
     Service(Box<Service>),
 }
@@ -48,6 +49,7 @@ impl Question {
         match self {
             Self::Holds(permission) => holds(record, permission),
             Self::Doc(permission, place) => place.is_reached(record, permission),
+            Self::Linked(pattern) => record.linked.contains(pattern),
             Self::Site(host) => share::hosts(record).contains(host),
             #[cfg(tisty_flag = "plugin_api_next")]
             Self::Service(service) => accounts::given(record).contains(service),
@@ -114,14 +116,6 @@ impl Pass {
         Ok(())
     }
 
-    /// A yes to that permission, or what the plugin is told without it.
-    pub(crate) fn needs(&self, permission: &'static str) -> Result<(), Refused> {
-        match self.holds(permission) {
-            true => Ok(()),
-            false => Err(self.lacks(permission)),
-        }
-    }
-
     /// The same plugin let in to another call, that ends by itself.
     pub(crate) fn also(&self, method: Method) -> Result<Self, Refused> {
         let_in(self.record.clone(), method)
@@ -151,6 +145,21 @@ impl Pass {
 
     pub(crate) fn lacks(&self, permission: &'static str) -> Refused {
         lacks::of(&self.record, permission)
+    }
+
+    /// A yes to that permission, or what the plugin is told without it.
+    pub(crate) fn needs(&self, permission: &'static str) -> Result<(), Refused> {
+        match self.holds(permission) {
+            true => Ok(()),
+            false => Err(self.lacks(permission)),
+        }
+    }
+
+    /// Every pattern of files outside Tisty it may reach now.
+    pub(crate) fn linked(&self) -> Vec<String> {
+        let mut all = self.record.linked.clone();
+        all.retain(|one| self.asks(Question::Linked(one.clone())));
+        all
     }
 
     /// Every site it may send to now.

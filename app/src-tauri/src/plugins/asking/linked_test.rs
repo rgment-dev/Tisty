@@ -1,6 +1,8 @@
 use super::*;
+use crate::answers::agents_sync::Line;
 use crate::housed::Housed;
 use crate::making_links::link;
+use crate::plugins::door::pass::let_in;
 use crate::plugins::kept::os_folders::testing::{Shut, in_tisty};
 use serde_json::json;
 use tisty_core::event::DocAdd;
@@ -8,6 +10,7 @@ use tisty_core::{Op, Paths};
 use tisty_platform::{Current, Facts};
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::Grant;
+use tisty_plugin::record::Installed;
 use tisty_plugin::targets::Case;
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
@@ -143,19 +146,25 @@ impl Room {
         let words = Words::of(&self.session, who);
         let env = |_: &str| None;
         let bases = self.bases(&env);
-        look_in(&words, ask, &bases)
+        look_in(
+            &let_in(who.clone(), ask.wish.method())?,
+            &words,
+            ask,
+            &bases,
+        )
     }
 
     pub(super) fn write(&self, who: &Installed, ticket: &str) -> Result<bool, Refused> {
         let words = Words::of(&self.session, who);
         let env = |_: &str| None;
         let bases = self.bases(&env);
-        write_in(&words, ticket, &bases)
+        let let_in = |method| let_in(who.clone(), method);
+        write_in((&who.id, &let_in), &words, ticket, &bases)
     }
 
     pub(super) fn folder(&self, who: &Installed) -> PathBuf {
         let private = crate::held(&self.session).paths.private();
-        led::folder(&private, &who.id)
+        linked_book::folder(&private, &who.id)
     }
 
     pub(super) fn book(&self, who: &Installed) -> Book {

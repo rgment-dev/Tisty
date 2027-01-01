@@ -20,8 +20,9 @@ use tisty_plugin::record::Installed;
 use crate::Session;
 use crate::answers::laying::held_alone;
 use crate::answers::papers::{book_of, named_anew, writable};
-use crate::plugin_bridge::{linked_to, words::class_kept};
+use crate::plugin_bridge::words::class_kept;
 use crate::plugin_next::mirror::found::takes;
+use crate::plugins::kept::linked_book::linked_to;
 use crate::viewing::Stirred;
 
 /// Whether the plugin whose mirror it is may have words brought into that document.

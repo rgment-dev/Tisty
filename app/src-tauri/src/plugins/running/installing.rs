@@ -343,7 +343,7 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     crate::plugins::kept::folders::forget(&paths.private(), &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::drawers::forget(&paths.private(), &record.id)?;
-    crate::plugin_bridge::proposed::disown(&paths.private(), &record.id);
+    crate::plugins::door::gone::told(&paths.private(), &record.id);
     crate::plugin_agents::resolve::disown(&record.id);
     crate::plugin_agents::write::disown(&record.id);
     crate::plugin_agents::hooks::disown(&record.id);

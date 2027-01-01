@@ -1,3 +1,4 @@
+pub(crate) mod gone;
 pub(crate) mod lacks;
 pub(crate) mod pass;
 pub(crate) mod reach;

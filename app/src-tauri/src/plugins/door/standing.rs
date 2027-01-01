@@ -8,7 +8,7 @@ use tisty_plugin::targets::{self, Bases};
 use super::lacks::{nowhere, person};
 use crate::Session;
 use crate::plugin_bridge::files;
-use crate::plugin_bridge::linked::with_bases_here;
+use crate::plugins::kept::bases::with_bases_here;
 use crate::plugins::kept::os_folders::{Doors, FolderKept, kept, reached};
 
 pub fn named(

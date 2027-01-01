@@ -4,6 +4,7 @@ pub(crate) mod approved;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod aside;
 pub(crate) mod asked;
+pub(crate) mod bases;
 pub(crate) mod community;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod drawers;
@@ -14,6 +15,8 @@ pub(crate) mod from_window;
 pub(crate) mod given_sites;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod history_kept;
+pub(crate) mod linked_approved;
+pub(crate) mod linked_book;
 pub(crate) mod os_folders;
 pub(crate) mod own;
 pub(crate) mod own_folders;

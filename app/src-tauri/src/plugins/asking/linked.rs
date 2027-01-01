@@ -4,22 +4,19 @@ use std::sync::{Mutex, PoisonError};
 
 use serde::Serialize;
 use serde_json::Value;
-use tisty_core::api::syncing::linked::{self as files, Fault};
-use tisty_plugin::bridge::holds;
+use tisty_core::api::syncing::linked as files;
+use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::linked::{MOST_CHANGES, MOST_THERE_BYTES, MOST_TOGETHER_BYTES};
-use tisty_plugin::calls::{Cause, text_arg};
-use tisty_plugin::record::Installed;
+use tisty_plugin::calls::{Refused, text_arg};
 use tisty_plugin::targets::{self, Bases};
 
-use super::Refused;
-use super::lacks;
-use super::led::{self, Book};
-use super::linked::{linked_on_the_way, with_bases_here};
-use super::words::Words;
-use crate::answers::agent_changes;
-use crate::answers::agents_sync::{Line, compared, too_long};
+use crate::answers::agents_sync::too_long;
+use crate::plugin_bridge::words::Words;
+use crate::plugins::Pass;
+use crate::plugins::asking::changed::{Looked, asked_for, refused};
+use crate::plugins::kept::bases::{linked_on_the_way, with_bases_here};
+use crate::plugins::kept::linked_book::{self, Book};
 use crate::plugins::kept::os_folders::Doors;
-use crate::plugins::kept::plain::plain_to_see;
 
 /// What a plugin asks for, of one file. Never the bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,10 +34,10 @@ pub enum Wish {
 }
 
 impl Wish {
-    fn permission(&self) -> &'static str {
+    fn method(&self) -> Method {
         match self {
-            Self::Write { .. } | Self::Remove => "linked.write",
-            Self::Take | Self::Restore { .. } | Self::Loose => "linked.resolve",
+            Self::Write { .. } | Self::Remove => Method::LinkedPropose,
+            Self::Take | Self::Restore { .. } | Self::Loose => Method::LinkedResolve,
         }
     }
 }
@@ -86,57 +83,6 @@ impl Change {
             Wish::Write { .. } => (long(&self.will), there),
             _ => (0, there.max(long(&self.will))),
         }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase",
-    tag = "kind"
-)]
-pub enum Looked {
-    /// Nothing on disk would change, so there is nothing to ask.
-    Settled,
-    Ask {
-        ticket: String,
-        print: String,
-        at: String,
-        title: Option<String>,
-        does: &'static str,
-        lines: Vec<Line>,
-        only_endings: bool,
-        /// The lines end another way too, beside what changes in them.
-        endings: bool,
-        /// A side is longer than the lines shown of it.
-        cut: bool,
-        /// All that would come in, where the comparison could not show it.
-        #[serde(skip_serializing_if = "Option::is_none")]
-        whole: Option<String>,
-        /// A line that carries a secret is shown with a veil over it.
-        #[serde(skip_serializing_if = "std::ops::Not::not")]
-        veiled: bool,
-    },
-}
-
-impl Looked {
-    /// The same question, with a veil over each line that carries a secret.
-    pub fn with_veils(mut self) -> Self {
-        if let Self::Ask {
-            lines,
-            whole,
-            veiled,
-            ..
-        } = &mut self
-        {
-            (*lines, *veiled) = agent_changes::veiled(std::mem::take(lines));
-            if let Some(text) = whole {
-                let shown = agent_changes::veiled_text(text);
-                *veiled |= shown != *text;
-                *text = shown;
-            }
-        }
-        self
     }
 }
 
@@ -217,34 +163,41 @@ pub fn resolving(args: &Value) -> Result<Asked, Refused> {
 }
 
 /// What the window shows the person before anything is written. The plugin is never given this.
-pub fn look(words: &Words<'_>, asked: Asked) -> Result<Looked, Refused> {
-    with_bases_here(|bases| look_in(words, asked, bases))
+pub fn look(pass: &Pass, words: &Words<'_>, asked: Asked) -> Result<Looked, Refused> {
+    with_bases_here(|bases| look_in(pass, words, asked, bases))
 }
 
-fn look_in(words: &Words<'_>, asked: Asked, bases: &Bases<'_>) -> Result<Looked, Refused> {
-    let (looked, waits) = looked_at(words, asked, bases)?;
+fn look_in(
+    pass: &Pass,
+    words: &Words<'_>,
+    asked: Asked,
+    bases: &Bases<'_>,
+) -> Result<Looked, Refused> {
+    let (looked, waits) = looked_at(pass, words, asked, bases)?;
     if let Some(change) = waits {
-        wait(words, vec![change]);
+        wait(pass, vec![change]);
     }
     Ok(looked)
 }
 
 pub fn look_together(
+    pass: &Pass,
     words: &Words<'_>,
     all: Vec<Asked>,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Vec<Among>, Refused> {
-    with_bases_here(|bases| look_together_in(words, all, bases, stopped))
+    with_bases_here(|bases| look_together_in(pass, words, all, bases, stopped))
 }
 
 fn look_together_in(
+    pass: &Pass,
     words: &Words<'_>,
     all: Vec<Asked>,
     bases: &Bases<'_>,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Vec<Among>, Refused> {
     for one in &all {
-        placed(words.record(), one, bases)?;
+        placed(pass, one, bases)?;
     }
     let mut waits = Vec::new();
     let mut own = 0;
@@ -254,7 +207,7 @@ fn look_together_in(
             return Err(Refused::Cancelled);
         }
         let path = one.path.clone();
-        let looked = looked_at(words, one, bases).and_then(|(looked, change)| {
+        let looked = looked_at(pass, words, one, bases).and_then(|(looked, change)| {
             if let Some(change) = change {
                 let (brought, there) = change.1.weight();
                 if there > MOST_THERE_BYTES {
@@ -279,30 +232,31 @@ fn look_together_in(
             },
         });
     }
-    wait(words, waits);
+    wait(pass, waits);
     Ok(told)
 }
 
-fn wait(words: &Words<'_>, changes: Vec<(String, Change)>) {
+fn wait(pass: &Pass, changes: Vec<(String, Change)>) {
     WAITING
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
-        .insert(words.record().id.clone(), changes);
+        .insert(pass.id().to_owned(), changes);
 }
 
 fn looked_at(
+    pass: &Pass,
     words: &Words<'_>,
     asked: Asked,
     bases: &Bases<'_>,
 ) -> Result<(Looked, Option<(String, Change)>), Refused> {
     if asked.wish == Wish::Loose {
-        let_go(words, &asked, bases)?;
+        let_go(pass, words, &asked, bases)?;
         return Ok((Looked::Settled, None));
     }
-    let change = worked_out(words, asked, bases, true)?;
+    let change = worked_out(pass, words, asked, bases, true)?;
     // One that already says so and is not the plugin's is asked for too: to answer at once would tell it what is there.
     if change.was == change.will && change.led {
-        settled(words, &change)?;
+        settled(pass, words, &change)?;
         return Ok((Looked::Settled, None));
     }
     // Too much of the plugin's own words is said so; too much in the file, or in a copy of it, is not.
@@ -326,81 +280,27 @@ fn looked_at(
     Ok((looked, Some((ticket, change))))
 }
 
-pub fn asked_for(
-    ticket: &str,
-    does: &'static str,
-    at: &Path,
-    title: Option<String>,
-    sides: (Option<&[u8]>, Option<&[u8]>),
-) -> Result<Looked, Refused> {
-    match asked_in_part(ticket, does, at, title, sides) {
-        Looked::Ask { cut: true, .. } => Err(Refused::Unfit),
-        looked => Ok(looked),
-    }
-}
-
-/// The same question where Tisty holds or keeps all that is written over: a side too long to show is cut, and says so.
-pub fn asked_in_part(
-    ticket: &str,
-    does: &'static str,
-    at: &Path,
-    title: Option<String>,
-    (was, will): (Option<&[u8]>, Option<&[u8]>),
-) -> Looked {
-    let removed = will.is_none();
-    let at = at.to_string_lossy();
-    let print = printed(does, &at, was, will);
-    let (was, will) = (was.unwrap_or_default(), will.unwrap_or_default());
-    Looked::Ask {
-        ticket: ticket.to_owned(),
-        print,
-        at: at.into_owned(),
-        title,
-        does,
-        only_endings: !removed && was != will && ended_alike(was) == ended_alike(will),
-        endings: ends_of(was)
-            .zip(ends_of(will))
-            .is_some_and(|(was, will)| was != will),
-        lines: compared(&plain_to_see(was), &plain_to_see(will)),
-        cut: too_long(was) || too_long(will),
-        whole: None,
-        veiled: false,
-    }
-}
-
-/// The same question, but what would come in is shown whole, one line after another, when it is too long to compare.
-pub fn asked_whole(
-    ticket: &str,
-    does: &'static str,
-    at: &Path,
-    title: Option<String>,
-    sides: (Option<&[u8]>, Option<&[u8]>),
-) -> Looked {
-    let will = sides.1.unwrap_or_default();
-    let mut looked = asked_in_part(ticket, does, at, title, sides);
-    if let Looked::Ask { lines, whole, .. } = &mut looked
-        && too_long(will)
-    {
-        lines.clear();
-        *whole = Some(String::from_utf8_lossy(&plain_to_see(will)).into_owned());
-    }
-    looked
-}
-
-fn printed(does: &str, at: &str, was: Option<&[u8]>, will: Option<&[u8]>) -> String {
-    let side = |bytes: Option<&[u8]>| bytes.map(files::printed).unwrap_or_default();
-    files::printed([does, at, &side(was), &side(will)].join("\0").as_bytes())
-}
-
 /// The person said yes to what that ticket showed. Everything is judged again, and anything that moved refuses.
 /// Whether a document changed, for the window to read it again.
-pub fn write(words: &Words<'_>, ticket: &str) -> Result<bool, Refused> {
-    with_bases_here(|bases| write_in(words, ticket, bases))
+pub fn write(
+    plugin: &str,
+    let_in: LetIn<'_>,
+    words: &Words<'_>,
+    ticket: &str,
+) -> Result<bool, Refused> {
+    with_bases_here(|bases| write_in((plugin, let_in), words, ticket, bases))
 }
 
-fn write_in(words: &Words<'_>, ticket: &str, bases: &Bases<'_>) -> Result<bool, Refused> {
+/// The door, that lets the plugin in to the call that made what waits, or not any more.
+pub type LetIn<'a> = &'a dyn Fn(Method) -> Result<Pass, Refused>;
+
+fn write_in(
+    (id, let_in): (&str, LetIn<'_>),
+    words: &Words<'_>,
+    ticket: &str,
+    bases: &Bases<'_>,
+) -> Result<bool, Refused> {
     let _one = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
-    let id = &words.record().id;
     let waiting = || WAITING.lock().unwrap_or_else(PoisonError::into_inner);
     let shown = waiting()
         .get(id)
@@ -408,11 +308,12 @@ fn write_in(words: &Words<'_>, ticket: &str, bases: &Bases<'_>) -> Result<bool, 
         .map(|(_, change)| change.clone())
         .ok_or(Refused::Missing)?;
     let takes = shown.asked.wish == Wish::Take;
-    let done = match worked_out(words, shown.asked.clone(), bases, false) {
-        Ok(now) if now == shown => put(words, &shown),
-        Ok(_) => Err(Refused::Changed),
-        Err(why) => Err(why),
-    };
+    let done = let_in(shown.asked.wish.method()).and_then(|pass| {
+        match worked_out(&pass, words, shown.asked.clone(), bases, false)? == shown {
+            true => put(&pass, words, &shown),
+            false => Err(Refused::Changed),
+        }
+    });
     // A file held for a moment by another program: the same yes may be given again.
     if done != Err(Refused::Failed)
         && let Some(all) = waiting().get_mut(id)
@@ -430,18 +331,19 @@ pub fn disown(private: &Path, plugin: &str) {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .remove(plugin);
-    led::disown(private, plugin);
+    linked_book::disown(private, plugin);
 }
 
 // `hushed` for the look, which the plugin hears of: whatever is wrong with the file there is told in one same word.
 fn worked_out(
+    pass: &Pass,
     words: &Words<'_>,
     asked: Asked,
     bases: &Bases<'_>,
     hushed: bool,
 ) -> Result<Change, Refused> {
-    let (folder, book) = book(words)?;
-    let (base, at) = placed(words.record(), &asked, bases)?;
+    let (folder, book) = book(pass, words)?;
+    let (base, at) = placed(pass, &asked, bases)?;
     let within = at.parent().unwrap_or(&at);
     if let Some(lacks) = Doors::here(&words.paths().private()).lacking(bases.home, within) {
         return Err(Refused::Lacks(lacks));
@@ -452,7 +354,7 @@ fn worked_out(
         // Any other file was never the plugin's: it may neither take it away nor learn of it, so the disk is not read.
         _ => Some(book.doc(&at).ok_or(Refused::Unfit)?.to_owned()),
     };
-    let spot = spot(words.record(), (base, at), &book, bases)?;
+    let spot = spot(pass, (base, at), &book, bases)?;
     let disk = files::on_disk(&spot.at).map_err(|why| match hushed {
         true => Refused::Unfit,
         false => refused(why),
@@ -484,10 +386,10 @@ fn worked_out(
 }
 
 // Nothing on disk is read or touched, so it goes even when the file now is a link or too large.
-fn let_go(words: &Words<'_>, asked: &Asked, bases: &Bases<'_>) -> Result<(), Refused> {
-    let (_, at) = placed(words.record(), asked, bases)?;
+fn let_go(pass: &Pass, words: &Words<'_>, asked: &Asked, bases: &Bases<'_>) -> Result<(), Refused> {
+    let (_, at) = placed(pass, asked, bases)?;
     let _one = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
-    let (folder, mut book) = book(words)?;
+    let (folder, mut book) = book(pass, words)?;
     if book.doc(&at).is_none() {
         return Err(Refused::Unfit);
     }
@@ -495,23 +397,17 @@ fn let_go(words: &Words<'_>, asked: &Asked, bases: &Bases<'_>) -> Result<(), Ref
     book.save(&folder).map_err(|_| Refused::Failed)
 }
 
-fn placed(
-    record: &Installed,
-    asked: &Asked,
-    bases: &Bases<'_>,
-) -> Result<(PathBuf, PathBuf), Refused> {
-    if !holds(record, asked.wish.permission()) {
-        return Err(lacks::of(record, asked.wish.permission()));
-    }
+fn placed(pass: &Pass, asked: &Asked, bases: &Bases<'_>) -> Result<(PathBuf, PathBuf), Refused> {
+    pass.needs(asked.wish.method().permission())?;
     let (base, at) = targets::unspelled(&asked.path, bases).ok_or(Refused::Invalid)?;
-    if !targets::allows(&record.linked, &at, bases) {
+    if !targets::allows(&pass.linked(), &at, bases) {
         return Err(Refused::Unapproved);
     }
     Ok((base, at))
 }
 
 fn spot(
-    record: &Installed,
+    pass: &Pass,
     named: (PathBuf, PathBuf),
     book: &Book,
     bases: &Bases<'_>,
@@ -519,7 +415,7 @@ fn spot(
     // A file already written keeps the spelling it was written under: its copies are shelved by it.
     let (base, at) = book
         .spelled(&named.1)
-        .and_then(|old| targets::spelled(&record.linked, old, bases))
+        .and_then(|old| targets::spelled(&pass.linked(), old, bases))
         .and_then(|said| targets::unspelled(&said, bases))
         .unwrap_or(named);
     let root = app_folder(base.clone(), &at, bases);
@@ -542,17 +438,17 @@ fn app_folder(base: PathBuf, at: &Path, bases: &Bases<'_>) -> PathBuf {
     first.filter(|one| one != at).unwrap_or(base)
 }
 
-fn book(words: &Words<'_>) -> Result<(PathBuf, Book), Refused> {
-    let folder = led::folder(&words.paths().private(), &words.record().id);
+fn book(pass: &Pass, words: &Words<'_>) -> Result<(PathBuf, Book), Refused> {
+    let folder = linked_book::folder(&words.paths().private(), pass.id());
     // Without a name for this computer its book could never be told from another's.
     let here = tisty_core::machine::here().ok_or(Refused::Failed)?;
     let book = Book::open(&folder, &here);
     Ok((folder, book))
 }
 
-fn settled(words: &Words<'_>, change: &Change) -> Result<(), Refused> {
+fn settled(pass: &Pass, words: &Words<'_>, change: &Change) -> Result<(), Refused> {
     let _one = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
-    let (folder, mut book) = book(words)?;
+    let (folder, mut book) = book(pass, words)?;
     // One that already said so without the plugin is not its file: nobody said yes to that.
     if book.doc(&change.spot.at).is_none() {
         return Ok(());
@@ -574,8 +470,8 @@ fn noted(book: &mut Book, change: &Change) {
     }
 }
 
-fn put(words: &Words<'_>, change: &Change) -> Result<(), Refused> {
-    let (folder, mut book) = book(words)?;
+fn put(pass: &Pass, words: &Words<'_>, change: &Change) -> Result<(), Refused> {
+    let (folder, mut book) = book(pass, words)?;
     let Spot { root, at } = &change.spot;
     let seen = change.disk.as_deref().map(files::printed);
     match (&change.asked.wish, &change.will) {
@@ -604,52 +500,14 @@ fn put(words: &Words<'_>, change: &Change) -> Result<(), Refused> {
     Ok(())
 }
 
-pub fn refused(why: Fault) -> Refused {
-    match why {
-        Fault::TooBig => Refused::TooBig,
-        Fault::Linked => Refused::For(Cause::Link),
-        Fault::Changed => Refused::Changed,
-        Fault::NoSuchBackup => Refused::Missing,
-        Fault::Io(_) => Refused::Failed,
-    }
-}
-
-// Whether some line ends in CRLF, and some in LF alone; None for one with no line ended.
-fn ends_of(bytes: &[u8]) -> Option<(bool, bool)> {
-    let before = |at: usize| at.checked_sub(1).and_then(|one| bytes.get(one));
-    let mut ends = (false, false);
-    for (at, _) in bytes.iter().enumerate().filter(|(_, byte)| **byte == b'\n') {
-        match before(at) {
-            Some(b'\r') => ends.0 = true,
-            _ => ends.1 = true,
-        }
-    }
-    (ends.0 || ends.1).then_some(ends)
-}
-
-// The same words whatever ends their lines, the last one included.
-pub fn ended_alike(bytes: &[u8]) -> Vec<u8> {
-    let mut out: Vec<u8> = Vec::with_capacity(bytes.len() + 1);
-    for &byte in bytes {
-        if byte == b'\n' && out.last() == Some(&b'\r') {
-            out.pop();
-        }
-        out.push(byte);
-    }
-    if !out.is_empty() && out.last() != Some(&b'\n') {
-        out.push(b'\n');
-    }
-    out
-}
-
 #[cfg(test)]
-#[path = "plugin_bridge_proposed_test.rs"]
+#[path = "linked_test.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "plugin_bridge_resolved_test.rs"]
+#[path = "linked_resolved_test.rs"]
 mod resolving;
 
 #[cfg(test)]
-#[path = "plugin_bridge_together_test.rs"]
+#[path = "linked_together_test.rs"]
 mod several;

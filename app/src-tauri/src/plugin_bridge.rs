@@ -9,7 +9,6 @@ use tisty_plugin::calls::computer::{PlatformListWsl, SyncCheck};
 use tisty_plugin::calls::docs::DocsListFolders;
 pub use tisty_plugin::calls::docs::{Body, DocCard, LONGEST_BODY};
 use tisty_plugin::calls::json;
-use tisty_plugin::calls::linked::{LinkedAsk, LinkedCheck, LinkedGet, LinkedListArgs};
 use tisty_plugin::calls::own::SettingsGet;
 use tisty_plugin::calls::tasks::{TaskCard, TaskRead, TasksListLists};
 pub use tisty_plugin::calls::{Fault, Listed, Refused};
@@ -33,8 +32,6 @@ use crate::{Session, held};
 pub mod agents;
 #[path = "plugin_bridge_aimed.rs"]
 pub mod aimed;
-#[path = "plugin_bridge_asked.rs"]
-mod asked;
 #[path = "plugin_bridge_blocks.rs"]
 mod blocks;
 #[path = "plugin_bridge_calls.rs"]
@@ -56,10 +53,6 @@ pub mod folders;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_hidden.rs"]
 pub mod hidden;
-#[path = "plugin_bridge_led.rs"]
-mod led;
-#[path = "plugin_bridge_linked.rs"]
-pub(crate) mod linked;
 #[path = "plugin_bridge_links.rs"]
 mod links;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -76,8 +69,6 @@ mod notices;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_promised.rs"]
 pub mod promised;
-#[path = "plugin_bridge_proposed.rs"]
-pub mod proposed;
 #[path = "plugin_bridge_search.rs"]
 mod search;
 #[path = "plugin_bridge_words.rs"]
@@ -87,18 +78,18 @@ use words::Words;
 pub use words::{class_kept, own_kinds};
 
 use crate::plugins::asking::run_once;
+use crate::plugins::calls::linked;
 pub(crate) use crate::plugins::door::lacks;
 pub use crate::plugins::door::standing::{folders_kept, folders_of, knocked};
+use crate::plugins::kept::bases::with_bases_here;
 pub use crate::plugins::kept::os_folders::FolderKept;
 pub(crate) use agents::undone;
-pub use asked::{Approval, linked_approved, only_own};
 pub use calls::{Calls, Ticket};
 #[cfg(test)]
 pub use calls::{MOST_EARLY, MOST_RUNNING};
 #[cfg(any(test, tisty_flag = "plugin_api_next"))]
 pub use calls::{patience, until_free};
 use lacks::Lacks;
-pub(crate) use led::linked_to;
 #[allow(unused_imports, reason = "Windows brings a press back by an address")]
 pub use notices::pressed as notice_pressed;
 pub use notices::{Pressed as NoticePressed, gone as notices_gone, told as notices_told};
@@ -118,13 +109,7 @@ pub enum Planned {
     Settings(Box<Installed>, crate::plugins::kept::settings::Named),
     Distros,
     Sessions(crate::plugin_sessions::Asked),
-    LinkedList(Vec<String>),
-    LinkedGet(Vec<String>, String),
-    LinkedCheck(String, Vec<String>, Option<String>),
-    LinkedAsk(Box<Installed>, Option<Vec<String>>),
-    LinkedPropose(proposed::Asked),
     Process(run_once::Asked),
-    LinkedTogether(Vec<proposed::Asked>),
 }
 
 #[cfg(test)]
@@ -157,13 +142,6 @@ pub fn plan_until(
         return Err(Refused::Cancelled.into());
     }
     Ok(planned)
-}
-
-fn proposing(mut all: Vec<proposed::Asked>) -> Planned {
-    match all.len() {
-        1 => Planned::LinkedPropose(all.remove(0)),
-        _ => Planned::LinkedTogether(all),
-    }
 }
 
 fn planned(
@@ -222,32 +200,7 @@ fn planned(
             let (sight, id) = links::card_asked(state, docs, record, args)?;
             Ok(Planned::Card(sight, id))
         }
-        Method::LinkedList => {
-            let LinkedListArgs {} = tisty_plugin::calls::read(args)?;
-            Ok(Planned::LinkedList(record.linked.clone()))
-        }
-        Method::LinkedGet => {
-            let LinkedGet { path } = tisty_plugin::calls::read(args)?;
-            Ok(Planned::LinkedGet(record.linked.clone(), path))
-        }
-        Method::LinkedCheck => {
-            let LinkedCheck { path } = tisty_plugin::calls::read(args)?;
-            Ok(Planned::LinkedCheck(
-                record.id.clone(),
-                record.linked.clone(),
-                path.0,
-            ))
-        }
-        Method::LinkedPropose => Ok(proposing(proposed::changes(args, proposed::asked)?)),
-        Method::LinkedResolve => Ok(proposing(proposed::changes(args, proposed::resolving)?)),
         Method::ProcessesRun => Ok(Planned::Process(run_once::asked(args)?)),
-        Method::LinkedAsk => {
-            let LinkedAsk { patterns } = tisty_plugin::calls::read(args)?;
-            Ok(Planned::LinkedAsk(
-                Box::new(record.clone()),
-                patterns.0.map(|all| all.into_iter().collect()),
-            ))
-        }
         Method::StoreGet | Method::StoreSet | Method::StoreDelete | Method::StoreList => {
             // What only travels opens these calls too, and is never read from here.
             if !holds(record, tisty_plugin::own::PERMISSION) {
@@ -306,6 +259,12 @@ fn planned(
         | Method::AgentsOpenImport
         | Method::AgentsRunSync
         | Method::AgentsSetSync => Err(Refused::Unknown.into()),
+        Method::LinkedList
+        | Method::LinkedGet
+        | Method::LinkedCheck
+        | Method::LinkedAsk
+        | Method::LinkedPropose
+        | Method::LinkedResolve => Err(Refused::Unknown.into()),
         Method::TasksCreate | Method::TasksAddNote => Err(Refused::Unknown.into()),
         Method::DocsUpdate
         | Method::DocsAddEntry
@@ -385,37 +344,9 @@ fn finished(
             json(&crate::plugin_sessions::found(asked, paths))
         }
         Planned::Distros => json(&crate::plugin_bridge_platform::distros()),
-        Planned::LinkedList(approved) => {
-            let private = brain.ok_or(Refused::Failed)?.private();
-            json(&linked::listed_here(&approved, &private, stopped)?)
-        }
-        Planned::LinkedGet(approved, path) => {
-            let private = brain.ok_or(Refused::Failed)?.private();
-            json(&linked::read_here(&approved, &path, &private)?)
-        }
-        // The window alone gets this answer: it shows the places to the person and tells the plugin only the names.
-        Planned::LinkedAsk(record, patterns) => {
-            let paths = brain.ok_or(Refused::Failed)?;
-            json(&asked::targets_here(paths, &record, patterns.as_deref())?)
-        }
-        // The window alone gets this too: the plugin learns how it ended, never what the file held.
-        Planned::LinkedPropose(asked) => {
-            json(&proposed::look(words.ok_or(Refused::Failed)?, asked)?)
-        }
         Planned::Process(asked) => {
             let record = words.ok_or(Refused::Failed)?.record();
             json(&run_once::look_here(record, asked, brain)?)
-        }
-        Planned::LinkedTogether(all) => {
-            let words = words.ok_or(Refused::Failed)?;
-            let files = proposed::look_together(words, all, stopped)?;
-            json(&serde_json::json!({ "kind": "together", "files": files }))
-        }
-        Planned::LinkedCheck(id, approved, path) => {
-            let private = brain.ok_or(Refused::Failed)?.private();
-            let whose = (id.as_str(), approved.as_slice());
-            let items = led::status_here(&private, whose, path.as_deref(), words, stopped)?;
-            json(&Listed::whole(items))
         }
     };
     Ok(said?)
@@ -451,6 +382,7 @@ pub fn answer_in(
 }
 
 // The session lock is held only to take the state's snapshot; the snapshot is dropped before any file or index is read.
+#[cfg(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks")))]
 pub fn call_until(
     session: &Mutex<Session>,
     record: &Installed,
@@ -458,7 +390,18 @@ pub fn call_until(
     args: &Value,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Value, Fault> {
-    admitted(record, method)?;
+    let pass = pass::let_in(record.clone(), method)?;
+    called(session, &pass, method, args, stopped)
+}
+
+fn called(
+    session: &Mutex<Session>,
+    pass: &Pass,
+    method: Method,
+    args: &Value,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Value, Fault> {
+    let record = pass.whole();
     #[cfg(tisty_flag = "plugin_api_next")]
     promised::taken(record, method, args)?;
     // The window may since have taken a reading older than what the plugin heard. A store nobody can read now is no refusal.
@@ -468,6 +411,12 @@ pub fn call_until(
     #[cfg(tisty_flag = "plugin_api_next")]
     if crate::plugin_next::store::answers(method) {
         return crate::plugin_next::store::call(session, record, method, args, stopped);
+    }
+    if linked::answers(method) {
+        let said = linked::answer(session, pass, method, args, stopped)?;
+        #[cfg(tisty_flag = "plugin_api_next")]
+        let said = promised::to(record, method, said);
+        return Ok(said);
     }
     if method == Method::SyncCheck {
         tisty_plugin::calls::read::<SyncCheck>(args)?;
@@ -638,7 +587,7 @@ pub(crate) fn answered(
             crate::plugin_tasks::call(&session, record, method, args, &stopped).map_err(ended)?;
         return Ok(crate::plugin_tasks::said(app, record, written));
     }
-    let said = call_until(&session, record, method, args, &stopped).map_err(ended)?;
+    let said = called(&session, pass, method, args, &stopped).map_err(ended)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     if writes {
         crate::plugin_next::live::moved(app, tisty_plugin::watching::STORE, Some(&record.id));
@@ -664,7 +613,7 @@ pub async fn plugin_standing(
         let _place = ticket;
         let (private, shared) = folders_of(&held(&app.state::<Mutex<Session>>()));
         let doors = Doors::here(&private);
-        let said = linked::with_bases_here(|bases| {
+        let said = with_bases_here(|bases| {
             standing::standing(&record, method, path.as_deref(), &doors, bases)
         })?;
         Ok::<_, Refused>(said.or_else(|| match method {
@@ -685,7 +634,7 @@ pub async fn plugin_knock(
 ) -> Result<(), Fault> {
     use tauri::Manager;
     let record = approved.record(&id).ok_or(Refused::Stopped)?;
-    let names = linked::with_bases_here(|bases| standing::named(&record, path.as_deref(), bases))?;
+    let names = with_bases_here(|bases| standing::named(&record, path.as_deref(), bases))?;
     tauri::async_runtime::spawn_blocking(move || {
         let private = held(&app.state::<Mutex<Session>>()).paths.private();
         knocked(&private, &names);

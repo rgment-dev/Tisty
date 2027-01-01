@@ -18,7 +18,7 @@ use super::{Asked, Change, Hand, Ideas, Keeps, Refused, Written, body, refused, 
 use crate::Session;
 use crate::answers::laying::held_alone;
 use crate::plugin_bridge::admitted;
-use crate::plugin_bridge::proposed::{Looked, asked_in_part};
+use crate::plugins::asking::changed::{Looked, asked_in_part};
 use crate::plugins::door::reach::doc_within;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::doc_named;
