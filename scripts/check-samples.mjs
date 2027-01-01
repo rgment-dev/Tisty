@@ -1,14 +1,13 @@
-import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-// The samples carry only what is theirs: here each one gets the template and the kit of the next minor, as an author's plugin would have them.
+// The samples carry only what is theirs: here each one gets the template and its kit, as an author's plugin would have them.
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SAMPLES = join(ROOT, "samples", "plugins");
 const TEMPLATE = join(ROOT, "npm", "create-plugin", "template");
 const ROOM = join(ROOT, "target", "samples");
-const KIT = join(ROOM, "sdk");
+const KIT = join(TEMPLATE, "sdk");
 const NOT_ITS_OWN = new Set(["CHANGELOG.md", "locales", "manifest.json", "node_modules", "package", "README.md", "sdk", "src", "tests"]);
 
 const named = process.argv.slice(2);
@@ -25,8 +24,6 @@ if (all.length === 0) {
 }
 
 rmSync(ROOM, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
-const wrote = spawnSync(process.execPath, [join(ROOT, "scripts", "plugin-kit.mjs"), "--next", KIT], { cwd: ROOT, stdio: "inherit" });
-if (wrote.status !== 0) process.exit(1);
 
 function laid(id) {
   const folder = join(ROOM, id);
@@ -45,8 +42,6 @@ function laid(id) {
   return folder;
 }
 
-// Tisty reads each package as it will with the next minor on, and not only as an author's own check can.
-process.env.TISTY_FLAGS = "plugin_api_next";
 const { checked, judgedBy } = await import(pathToFileURL(join(KIT, "check.mjs")).href);
 const { lay } = await import(pathToFileURL(join(KIT, "kit.mjs")).href);
 const judge = judgedBy("cargo", ["run", "-q", "-p", "tisty-check-plugin", "--"], ROOT);

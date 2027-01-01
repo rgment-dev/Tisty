@@ -55,7 +55,8 @@ describe("the public API", () => {
   });
 
   it("holds only what a plugin gets to from its calls, its files or its pages", () => {
-    const reached = new Set([...declared.keys()].filter((one) => STARTS.test(one)));
+    const older = [...code("olderNames.ts").matchAll(/^export type (\w+)/gm)].map(([, one]) => one);
+    const reached = new Set([...declared.keys()].filter((one) => STARTS.test(one)).concat(older));
     for (const one of reached) {
       for (const [word] of (declared.get(one) ?? "").matchAll(/\w+/g)) {
         if (declared.has(word)) reached.add(word);

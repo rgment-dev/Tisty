@@ -12,10 +12,6 @@ vi.mock("../api/plugins", () => ({
   pluginHistoryYes: vi.fn(),
   callToken: () => "token",
 }));
-vi.mock("../plugins/kept/served", async (real) => ({
-  ...(await real<typeof import("../plugins/kept/served")>()),
-  DOORS: (await import("../plugins/kept/apiNext")).DOORS,
-}));
 
 import { pluginCall, pluginHistoryYes } from "../api/plugins";
 import { fill, t } from "../locales";

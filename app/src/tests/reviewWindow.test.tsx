@@ -17,19 +17,21 @@ vi.mock("../desk", async (real) => ({
   useDeskActsIfAny: () => desk,
 }));
 const served = vi.hoisted(() => ({ doors: {} as Record<string, unknown> }));
-vi.mock("../plugins/kept/served", async (real) => ({
-  ...(await real<typeof import("../plugins/kept/served")>()),
+vi.mock("../plugins/kept/api", async (real) => ({
+  ...(await real<typeof import("../plugins/kept/api")>()),
   DOORS: served.doors,
 }));
 
 import { fill, perCount, t } from "../locales";
-import { DOORS } from "../plugins/kept/apiNext";
 import { reviewsChanged, settleReview } from "../reviewSettling";
 import ReviewNotice from "../ui/ReviewNotice";
 import ReviewWindow from "../ui/ReviewWindow";
 import { SETTLES_MS } from "../ui/settled";
 import WaitingHere from "../ui/WaitingHere";
 import { leaves, shownReview } from "./reviewShown";
+
+const { DOORS } =
+  await vi.importActual<typeof import("../plugins/kept/api")>("../plugins/kept/api");
 
 vi.mock("../ui/ProposalBar", () => ({ default: () => <p>a proposal of an agent</p> }));
 

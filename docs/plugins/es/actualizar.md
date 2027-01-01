@@ -1,6 +1,6 @@
 # Mantener el plugin al día
 
-La API y Tisty comparten la versión principal. Un plugin creado para la API 1.0 funciona en Tisty 1.61 y en todas las versiones 1 posteriores.
+La API y Tisty comparten la versión principal. Un plugin creado para la API 1.1 funciona en Tisty 1.62 y en todas las versiones 1 posteriores.
 
 ## Compatibilidad
 
@@ -9,7 +9,7 @@ El manifiesto indica dos versiones:
 | Campo | Significado |
 | :-- | :-- |
 | `api` | La versión de la API para la que se escribió el plugin |
-| `tisty` | La primera versión de Tisty en la que funciona, como `>=1.61.0` |
+| `tisty` | La primera versión de Tisty en la que funciona, como `>=1.62.0` |
 
 Dentro de una misma versión principal, no se elimina ni se restringe ninguna llamada. Lo que dejará de existir en la siguiente se anuncia antes: `npm run check` lo indica y dice qué usar en su lugar.
 

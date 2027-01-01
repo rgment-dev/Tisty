@@ -98,6 +98,7 @@ export interface AgentMethods {
    * change, and only their yes does it, for what was shown alone. Once for a click or a key in the
    * view that asks, within a second, or while one of its commands runs; a yes makes room for one
    * more. Permission `agents.write` (critical) and `docs.read` (minimal). Since 1.0.
+   * @deprecated Since 1.1: use docs.create, with the header of the skill in its text.
    */
   "agents.createSkill": { args: AgentsCreateSkillArgs; value: AgentMade };
   /**

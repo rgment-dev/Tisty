@@ -55,7 +55,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   },
 }));
 
-const chart: PluginCreate = {
+const chart: PluginCreate & { readonly language: string } = {
   id: "pie",
   title: "New chart",
   language: "charts",

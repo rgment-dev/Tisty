@@ -13,7 +13,14 @@ export const failing = (
   status: number,
   text = "",
   headers: Readonly<Record<string, string>> = {},
-): Fetched => ({ status, headers, body: { text, cut: false } });
+): Fetched => ({
+  status,
+  headers,
+  body: { text, cut: false },
+  content: null,
+  next: null,
+  veiled: 0,
+});
 
 export const says = (pulls: readonly unknown[]): Fetched =>
   failing(200, JSON.stringify({ data: { repository: { pullRequests: { nodes: pulls } } } }));

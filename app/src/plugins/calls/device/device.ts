@@ -1,11 +1,11 @@
 import type { OpenPlugin } from "../../../api/pluginOpened";
 import { oneAtATime } from "../../asking/asking";
+import { DOORS } from "../../kept/api";
 import { called } from "../../kept/called";
 import type { Family } from "../../kept/family";
 import { type Hand, handless } from "../../kept/gesture";
 import type { Waiting } from "../../kept/method";
 import { saidEnough, saidNo, saidYes } from "../../kept/noes";
-import { DOORS } from "../../kept/served";
 import type { Settled } from "../../kept/types";
 
 export const DEVICE_RECORD = "device.record";

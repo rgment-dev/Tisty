@@ -1,4 +1,5 @@
 import type { ThemeToken } from "./look";
+import type { Filter } from "./shapes";
 // What a plugin adds to the window, as its manifest declares it and Tisty checked it.
 // Where an option goes: the menu of a document, a task, a folder or a list, or that of the plugin's own entry in the
 // sidebar. It goes last there, under the plugin's name, and only where the plugin may read what the menu opened on.
@@ -18,6 +19,13 @@ export interface BarWhen {
   readonly archived?: boolean;
   readonly agents?: "root" | "assistant";
   readonly syncs?: boolean;
+  // Only on a document: what it has to be.
+  readonly filter?: Omit<Filter, "folder" | "parent" | "head">;
+  // Only on a document or a folder: that it is in a folder the person has the plugin show.
+  readonly folder?: "chosen";
+  // Only on a document or a folder, for a plugin that asks for mirror.out or mirror.in: "kept" when some of what it keeps
+  // in step there is not paused, and "paused" when all of it is.
+  readonly mirror?: "kept" | "paused";
 }
 
 export interface PluginCommand {
@@ -198,7 +206,8 @@ export type PluginFolderOption = "new-doc" | "new-folder" | "import" | "rename" 
 export interface PluginCreate {
   readonly id: string;
   readonly title: string;
-  readonly language: string;
+  // Left out, each of its starts is the text of a whole document, under ui.commands.
+  readonly language?: string;
   // The icon and the hue are Tisty's own; the contract lists them as folderIcons and folderHues.
   readonly folder?: PluginFolder;
   readonly starts: readonly PluginStart[];
@@ -211,7 +220,8 @@ export interface PluginCreate {
 // yours is the plugin the person chose to show the folder.
 export interface PluginTree {
   readonly id: string;
-  readonly root: "agents";
+  // With "chosen", each folder the person has the plugin show.
+  readonly root: "agents" | "chosen";
   // The name, the icon and the hue of the folder, in place of Tisty's own. The contract lists them as folderIcons and
   // folderHues, and what is left out stays as Tisty has it. The hue shows while the folder syncs.
   readonly folder?: PluginFolder;
@@ -258,7 +268,11 @@ export interface PluginCardAhead {
 export interface PluginCard extends PluginAround {
   readonly id: string;
   readonly title: string;
-  readonly root: "agents";
+  // With "chosen", over what is in each folder the person has the plugin show. With "type", over each document of `kind`:
+  // of a type of the plugin's own by itself, and of any other once the person chooses it.
+  readonly root: "agents" | "chosen" | "type";
+  // The type it is over, with "type" alone, and then always.
+  readonly kind?: string;
   readonly entry: string;
   // Up to three, each method once.
   readonly ahead?: readonly PluginCardAhead[];

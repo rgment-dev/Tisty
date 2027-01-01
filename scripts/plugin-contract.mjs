@@ -139,6 +139,9 @@ const APART = {
   "cards.ts": /^(docs|links|tasks)\./,
   "hookCards.ts": /^agents\.\w*Hook/,
   "agentCards.ts": /^agents\./,
+  "fileCards.ts": /^(files|mirror|network|places)\./,
+  "historyCards.ts": /^(activity|drafts|history|processes|reviews)\./,
+  "pageCards.ts": /^(block|card|command|look|tree|ui)\./,
 };
 
 // The first that takes a call has it, so the last takes what is of no other.
@@ -146,9 +149,13 @@ const FAMILIES = {
   AgentMethods: /^agents\./,
   WorkspaceMethods: /^(docs|links|tasks)\./,
   PageMethods: /^(block|card|command|look|sheet|tree|ui)\./,
-  OutsideMethods: /^(linked|network|processes)\./,
+  OutsideMethods: /^(files|linked|mirror|network|places|processes)\./,
+  HistoryMethods: /^(activity|drafts|history|reviews)\./,
   AppMethods: /./,
 };
+
+// What the window and a page tell each other, apart from what is asked of the workspace.
+const OF_PAGES = /^(Block|Card|Command|Folder|Look|Sheet|Tree|Ui|View)\w*Args$/;
 
 const namesIn = (value) => {
   if (value === null || typeof value !== "object") return [];
@@ -216,17 +223,22 @@ function typesUnder(contract) {
   });
   const shared = all.filter((one) => !isArgs(one) && !apart.some(([, some]) => some.includes(one)));
   const code = (some) => some.map(([name, schema]) => declared(name, schema)).join("\n");
-  const named = (some) => some.map(([name]) => name);
+  const named = (some) => some.map(([name]) => name).sort(byName);
   const file = (body, from) => {
     const imports = taken(body, from);
     return `${HEAD}\n${imports}${imports && "\n"}${body}`;
   };
-  const kept = { "args.ts": sent, ...Object.fromEntries(apart), "shapes.ts": shared };
+  const kept = {
+    "args.ts": sent.filter(([name]) => !OF_PAGES.test(name)),
+    "pageArgs.ts": sent.filter(([name]) => OF_PAGES.test(name)),
+    ...Object.fromEntries(apart),
+    "shapes.ts": shared,
+  };
   const names = Object.entries(kept).map(([name, some]) => [name.replace(".ts", ""), named(some)]);
   const from = (own, besides = {}) =>
     Object.fromEntries([...names, ...Object.entries(besides)].filter(([name]) => `${name}.ts` !== own).sort(([a], [b]) => (a < b ? -1 : 1)));
   const files = Object.entries(kept).map(([name, some]) => [name, file(code(some), from(name))]);
-  return { shapes: Object.fromEntries(files), file: (body, besides) => file(body, from("", besides)) };
+  return { shapes: Object.fromEntries(files.filter(([, text]) => /^export /m.test(text))), file: (body, besides) => file(body, from("", besides)) };
 }
 
 const entryOf = (one) => {
@@ -254,7 +266,7 @@ function callOf({ methods }) {
     const [args, value] = [refName(one["x-tisty-args"].$ref), typeOf(one.result.schema, one.name)];
     return `${comment("", "  ", one)}  (method: ${JSON.stringify(one.name)}, args: ${args}): Promise<${value}>;\n`;
   });
-  return `/** How a plugin calls Tisty: what goes away in the next major version is marked, with what to use. */
+  return `/** How a plugin calls Tisty: what something newer takes the place of is marked, and keeps working in every Tisty 1. */
 export interface TistyCall {
 ${each.join("")}  <M extends keyof TistyMethods>(
     method: M,
@@ -427,8 +439,11 @@ export function gainedOf(before, contract) {
     const imports = whole + taken(body, { "": old }).replace('"./"', '"tisty-api"') + taken(body, Object.fromEntries(beside.map((one) => [one, files[one].map(([name]) => name).sort(byName)])));
     return [`${file}.ts`, `${CONTRACT_HEAD}\n${imports}${imports && "\n"}${body}`];
   });
-  const index = Object.keys(files).sort().map((file) => `export type * from "./${file}";\n`);
-  return { ...Object.fromEntries(written), "index.ts": `${CONTRACT_HEAD}\n${index.join("")}` };
+  // Each by its name, which goes before the one of the API it takes the place of.
+  const index = Object.keys(files)
+    .sort()
+    .map((file) => taken(files[file].map(([name]) => name).join(" "), { [file]: files[file].map(([name]) => name).sort(byName) }).replace(/^import/gm, "export"));
+  return { ...Object.fromEntries(written), "index.ts": `${CONTRACT_HEAD}\nexport type * from "tisty-api";\n${index.join("")}` };
 }
 
 const doesOf = (one) => (one["x-tisty-asks-the-person"] ? "asks" : one["x-tisty-limits"].timeoutMs === undefined ? "writes" : "reads");
@@ -461,10 +476,9 @@ export const doesOf = (method: string): Does | null => {
 `;
 }
 
-/** The calls of the next minor Tisty already answers, for the window to let through: what opens each, and what it does. */
-export function doorsOf(contract, before) {
-  const known = new Set(before.methods.map(({ name }) => name));
-  const gained = contract.methods.filter((one) => !known.has(one.name));
+/** The calls later than the first version that Tisty already answers, for the window to let through: what opens each, and what it does. */
+export function doorsOf(contract) {
+  const gained = contract.methods.filter((one) => one["x-tisty-since"] !== "1.0");
   const familyOf = ({ name }) => name.split(".")[0];
   const doorOf = (one) => {
     const { of, also } = one["x-tisty-permissions"];

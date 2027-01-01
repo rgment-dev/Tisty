@@ -1,5 +1,5 @@
+import { NUMBERS } from "./api";
 import type { Reason } from "./saying";
-import { NUMBERS } from "./served";
 import type { Refusal } from "./types";
 
 export interface Theirs {

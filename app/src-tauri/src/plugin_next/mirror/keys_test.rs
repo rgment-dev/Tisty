@@ -4,6 +4,7 @@ use serde_json::json;
 use tisty_core::api::syncing::mirror::Book;
 use tisty_plugin::calls::mirror::{MirrorCard, MirrorState};
 use tisty_plugin::record::Installed;
+use tisty_plugin::trust::Provenance;
 
 use super::super::clashes::{Shown, may_open, shown};
 use super::super::here::tests::{EVERY, Room, holding, of_docs};
@@ -125,15 +126,15 @@ impl Bed {
         self.on(one).unwrap()
     }
 
-    /// Another plugin the person has on, with those permissions.
+    /// Another of Tisty's own plugins the person has on, as every build opens those.
     fn joins(&self, id: &str, granted: &[&str]) {
-        let mut session = crate::held(&self.room.session);
-        session.config.plugins_community = Some(true);
+        let session = crate::held(&self.room.session);
         session.config.save(&session.paths).unwrap();
         let records = session.paths.plugins().join(tisty_plugin::record::RECORDS);
         std::fs::create_dir_all(&records).unwrap();
         let mut record = holding(granted);
         record.id = id.to_owned();
+        record.provenance = Provenance::ReviewedToChangeTisty;
         let bytes = serde_json::to_vec(&record).unwrap();
         std::fs::write(records.join(format!("{id}.json")), bytes).unwrap();
     }
@@ -711,18 +712,18 @@ fn what_may_come_as_it_is_is_covered_again_once_the_plugin_loses_the_permission(
 #[test]
 fn as_it_is_ends_once_somebody_new_reads_the_documents_and_of_a_folder_once_they_could_send_it() {
     let mut bed = comes(PASSES);
-    bed.joins("two-example", &["docs.read"]);
+    bed.joins("ideas", &["docs.read"]);
     bed.rounds();
     let asked = bed.asked(0);
     bed.says_in(Word::AsIs, (&asked.from, None));
-    bed.joins("two-example", &["docs.read", "network.fetch"]);
+    bed.joins("ideas", &["docs.read", "network.fetch"]);
     assert_eq!(bed.rounds(), [ASKED], "that one connects now");
 
     let one = (&asked.from, Some(&asked.all[0]));
     bed.says_in(Word::AsIs, (&asked.from, None));
     assert_eq!(bed.rounds(), [ASKED], "never of a folder with somebody so");
     bed.says_in(Word::AsIs, one);
-    bed.joins("three-example", &["docs.read"]);
+    bed.joins("diary", &["docs.read"]);
     assert_eq!(bed.rounds(), [ASKED], "nobody told the person of that one");
     bed.says_in(Word::AsIs, one);
     assert_eq!(bed.rounds(), [Act::Bring]);

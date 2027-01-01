@@ -47,7 +47,7 @@ npm run check    # runs the tests and every check of the directory
 npm run update   # brings the latest sdk/
 ```
 
-To see it in Tisty 1.61 or later, open **Settings › Plugins**, turn on **Allow
+To see it in Tisty 1.62 or later, open **Settings › Plugins**, turn on **Allow
 community plugins**, press **Install it from its folder** and choose `package/`.
 
 ## Learn more

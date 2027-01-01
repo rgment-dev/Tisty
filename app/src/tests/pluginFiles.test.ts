@@ -6,10 +6,6 @@ vi.mock("../api/plugins", () => ({
   pluginCancel: vi.fn(async () => undefined),
   callToken: () => "token",
 }));
-vi.mock("../plugins/kept/served", async (real) => ({
-  ...(await real<typeof import("../plugins/kept/served")>()),
-  DOORS: (await import("../plugins/kept/apiNext")).DOORS,
-}));
 
 import { pluginCall } from "../api/plugins";
 import { adopt } from "../locales";

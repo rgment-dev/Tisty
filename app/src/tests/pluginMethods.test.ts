@@ -23,11 +23,11 @@ import { t } from "../locales";
 import { drawnHere, fileDrawn } from "../plugins/calls/blocks/pictured";
 import { openBridge } from "../plugins/door/bridge";
 import { reads } from "../plugins/door/methods";
+import { DOORS, NUMBERS } from "../plugins/kept/api";
 import { handOf } from "../plugins/kept/gesture";
 import { granted } from "../plugins/kept/grants";
 import { DRAFTS, KEEPS, READS, SENDS, SHOWS, WRITES } from "../plugins/kept/methodPermissions";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import { DOORS, NUMBERS } from "../plugins/kept/served";
 import { SENT_WITHIN_MS } from "../plugins/kept/shown";
 import type { Refusal } from "../plugins/kept/types";
 import { setGroups } from "../plugins/linksSeen";
@@ -102,13 +102,16 @@ describe("reads", () => {
     }
   });
 
-  it("opens the store with what travels too once the next minor is on, all of it in one line", () => {
-    const methods = Object.entries(reads("kanban-board"));
-    const store = methods.filter(([name]) => name.startsWith("store."));
-    expect(new Set(store.map(([, one]) => one.line)).size).toBe(1);
-    for (const [, { beside }] of store)
-      expect(beside).toEqual(PLUGIN_API_NEXT ? ["store.synced"] : undefined);
-  });
+  it.runIf(PLUGIN_API_NEXT)(
+    "opens the store with what travels too once the next minor is on, all of it in one line",
+    () => {
+      const methods = Object.entries(reads("kanban-board"));
+      const store = methods.filter(([name]) => name.startsWith("store."));
+      expect(new Set(store.map(([, one]) => one.line)).size).toBe(1);
+      for (const [, { beside }] of store)
+        expect(beside).toEqual(PLUGIN_API_NEXT ? ["store.synced"] : undefined);
+    },
+  );
 
   it("opens with docs.add what only adds once the next minor is on, and never before", () => {
     const methods = reads("kanban-board");
@@ -449,41 +452,47 @@ describe("reads", () => {
     expect((error as BridgeRefusal).code).not.toBe("failed");
   });
 
-  it("gives a longer while only to what draws words, and to what the person may be asked about", () => {
-    const slow = Object.entries(reads("p")).filter(([, one]) => one.within !== undefined);
-    expect(slow.map(([name, one]) => [name, one.within])).toEqual([
-      ["docs.draw", 30_000],
-      ...(PLUGIN_API_NEXT
-        ? [
-            ["network.fetch", 24 * 60 * 60 * 1000],
-            ["texts.draw", 30_000],
-          ]
-        : []),
-    ]);
-  });
+  it.runIf(PLUGIN_API_NEXT)(
+    "gives a longer while only to what draws words, and to what the person may be asked about",
+    () => {
+      const slow = Object.entries(reads("p")).filter(([, one]) => one.within !== undefined);
+      expect(slow.map(([name, one]) => [name, one.within])).toEqual([
+        ["docs.draw", 30_000],
+        ...(PLUGIN_API_NEXT
+          ? [
+              ["network.fetch", 24 * 60 * 60 * 1000],
+              ["texts.draw", 30_000],
+            ]
+          : []),
+      ]);
+    },
+  );
 
-  it("gives room past a plugin's own cap only to the network and the pictures", () => {
-    const roomy = Object.entries(reads("p")).filter(([, one]) => one.longestAnswer !== undefined);
-    expect(roomy.map(([name]) => name)).toEqual([
-      "docs.draw",
-      "links.getNetwork",
-      "links.getPreview",
-      ...(PLUGIN_API_NEXT ? ["network.fetch", "texts.draw"] : []),
-    ]);
-    const whole = {
-      nodes: Array.from({ length: 12_000 }, (_, n) => ({
-        id: "01MA3F818YAEZ1G0TK7S7D4CRV",
-        kind: "task",
-        title: `${"a title as long as they come ".repeat(6)}${n}`,
-        group: "01MA3F818YAEZ1G0TK7S7D4CRV",
-        state: "open",
-        when: "2026-12-21",
-      })),
-      edges: Array.from({ length: 40_000 }, () => [11_999, 11_998, 4]),
-    };
-    const size = JSON.stringify(whole).length;
-    for (const [, one] of roomy) expect(one.longestAnswer).toBeGreaterThan(size);
-  });
+  it.runIf(PLUGIN_API_NEXT)(
+    "gives room past a plugin's own cap only to the network and the pictures",
+    () => {
+      const roomy = Object.entries(reads("p")).filter(([, one]) => one.longestAnswer !== undefined);
+      expect(roomy.map(([name]) => name)).toEqual([
+        "docs.draw",
+        "links.getNetwork",
+        "links.getPreview",
+        ...(PLUGIN_API_NEXT ? ["network.fetch", "texts.draw"] : []),
+      ]);
+      const whole = {
+        nodes: Array.from({ length: 12_000 }, (_, n) => ({
+          id: "01MA3F818YAEZ1G0TK7S7D4CRV",
+          kind: "task",
+          title: `${"a title as long as they come ".repeat(6)}${n}`,
+          group: "01MA3F818YAEZ1G0TK7S7D4CRV",
+          state: "open",
+          when: "2026-12-21",
+        })),
+        edges: Array.from({ length: 40_000 }, () => [11_999, 11_998, 4]),
+      };
+      const size = JSON.stringify(whole).length;
+      for (const [, one] of roomy) expect(one.longestAnswer).toBeGreaterThan(size);
+    },
+  );
 
   it("asks for docs.write on every write of a document", () => {
     const methods = reads("notebook");

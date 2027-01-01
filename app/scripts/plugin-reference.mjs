@@ -120,18 +120,18 @@ const passedIn = (call, name, text, rules) => {
 };
 
 /** What the words of one language lack, or say of something that is no longer there. */
-export const amissIn = ({ calls, types }, rules, words, partial = false) => {
+export const amissIn = ({ calls, types }, rules, words) => {
   const amiss = [];
-  const matched = (where, wanted, told, some = false) => {
+  const matched = (where, wanted, told) => {
     const names = Object.keys(told ?? {});
-    for (const one of some ? [] : difference(wanted, names)) amiss.push(`${where} says nothing of ${one}`);
+    for (const one of difference(wanted, names)) amiss.push(`${where} says nothing of ${one}`);
     for (const one of difference(names, wanted)) amiss.push(`${where} says ${one}, which is not there`);
     for (const one of names) if (told[one] === "") amiss.push(`${where} leaves ${one} empty`);
   };
-  matched("calls", [...calls.keys()], words.calls, partial);
-  matched("types", [...types.keys()], words.types, partial);
-  matched("errors", Object.keys(rules.refusals), words.errors, partial);
-  matched("permissions", rules.permissions.map(({ id }) => id), words.permissions, partial);
+  matched("calls", [...calls.keys()], words.calls);
+  matched("types", [...types.keys()], words.types);
+  matched("errors", Object.keys(rules.refusals), words.errors);
+  matched("permissions", rules.permissions.map(({ id }) => id), words.permissions);
   for (const [name, { args }] of calls) {
     const told = words.calls[name];
     if (!told) continue;
@@ -151,13 +151,6 @@ export const amissIn = ({ calls, types }, rules, words, partial = false) => {
   }
   for (const [name, told] of Object.entries(words.errors)) if (!told.is || !told.do) amiss.push(`the error ${name} does not say what it is and what to do`);
   return amiss;
-};
-
-/** What the words that carry a mark say that the API they wait for does not. */
-export const amissAhead = (api, rules, words) => {
-  const marked = Object.fromEntries(Object.entries(words).map(([kind, all]) => [kind, Object.fromEntries(Object.entries(all).filter(([, one]) => marksIn(one).length))]));
-  const beyond = Object.entries(marked).flatMap(([kind, all]) => Object.entries(all).flatMap(([name, one]) => marksIn(one).filter((since) => isLater(since, rules.api)).map((since) => `${kind}: ${name} waits for ${since}, later than ${rules.api}`)));
-  return [...beyond, ...amissIn(api, rules, wordsAsOf(marked, rules.api), true)];
 };
 
 /** The words of one language, from every file of its folder, or null while there are none. */
@@ -428,7 +421,7 @@ export const sourcesOf = (root) => {
   const sdk = join(root, "npm", "create-plugin", "template", "sdk");
   const json = (path) => JSON.parse(readFileSync(path, "utf8"));
   return {
-    api: declaredIn(readFileSync(join(sdk, "api.d.ts"), "utf8")),
+    api: declaredIn(readFileSync(join(sdk, "types", "1.1.d.ts"), "utf8")),
     rules: json(join(sdk, "rules.json")),
     contract: json(join(root, "packages", "tisty-api", "contract", "openrpc.json")),
     handlers: handlersIn(readFileSync(join(root, "docs", "plugins", "reference", "handlers.ts"), "utf8").replaceAll("\r\n", "\n")),

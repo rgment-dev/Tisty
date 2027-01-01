@@ -1,5 +1,5 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
-import type { Outcome, Thing } from "./shared";
+import type { Outcome, Thing } from "tisty-api";
 
 export type TalksCheckArgs = Record<string, never>;
 

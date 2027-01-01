@@ -17,9 +17,9 @@ import { PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, t } from "../locales";
 import { PROPOSE_METHOD, proposes } from "../plugins/asking/linkedProposing";
 import { RUN_METHOD, runs } from "../plugins/asking/processAsking";
+import { NUMBERS } from "../plugins/kept/api";
 import { handOf } from "../plugins/kept/gesture";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/kept/noes";
-import { NUMBERS } from "../plugins/kept/served";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";
 

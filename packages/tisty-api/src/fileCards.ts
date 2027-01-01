@@ -1,71 +1,257 @@
-// Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
-import type { Filter, Inside, Outcome, Thing } from "./shared";
+// Written by scripts/plugin-kit.mjs from what crates/tisty-plugin/src/calls declares: do not edit.
+import type { Body, Filter, Inside, Outcome, Thing } from "./shapes";
 
-export interface MirrorDropArgs {
-  /** The mirror, by its name. */
-  readonly mirror: string;
+/** The form network.fetch gives an answer in. */
+export type AnswerForm =
+  /** Its words as they are, however many: a long one comes in parts. */
+  | "text"
+  /** Its bytes, as of an image or any other file. */
+  | "bytes"
   /**
-   * One document alone, or several, fifty at most. The mirror stays. With remove, the files they
-   * left behind go, all of them or none, and each document is paused on this computer in every
-   * place it still goes to. Without it, each leaves the mirror on all the person's computers, with
-   * its file and its document as they are, until the person lets it back in.
+   * Its words as Markdown, also from a page of HTML, when they are up to 8 MB: a long one comes in
+   * parts.
    */
-  readonly of?: Thing | readonly Thing[];
+  | "markdown"
+  /** What a calendar of up to 8 MB holds. */
+  | "events"
   /**
-   * One of its places alone. The mirror stays, and is paused there. Only with remove, or with of.
+   * Its values, from JSON, JSONL, TOML and XML of up to 8 MB: a tag of XML comes with its
+   * attributes and what is inside.
    */
-  readonly place?: string;
-  /**
-   * Whether to take its files away too, which Tisty asks the person and keeps a copy of. Left out,
-   * they stay as they are.
-   */
-  readonly remove?: boolean;
-}
+  | "data";
 
-export interface MirrorListArgs {
-  /** What next said, for the page that follows. */
-  readonly after?: string;
-  /** One mirror, by its name. Left out, all the plugin keeps. */
-  readonly mirror?: string;
-  /** One document, one key of its own data, or a folder of Tisty for all in it. Left out, all. */
-  readonly of?: Thing;
-}
-
-export interface MirrorPauseArgs {
-  /** True to pause, false to go on. On this computer alone. */
-  readonly paused: boolean;
-  /** One mirror, by its name. Left out, all the plugin keeps. */
-  readonly mirror?: string;
-  /** One document or one key of its own data alone. Left out, all. */
-  readonly of?: Thing;
-  /** One of its places alone. Left out, all. */
-  readonly place?: string;
-}
-
-export interface MirrorRunArgs {
-  /** One mirror, by its name. Left out, all the plugin keeps. */
-  readonly mirror?: string;
-  /** One document or one key of its own data alone. Left out, all. */
-  readonly of?: Thing;
-}
-
-export interface MirrorSetArgs {
-  /** The mirrors, in one question to the person. All of them are kept, or none. */
-  readonly mirrors: readonly MirrorAsked[];
-  /** Whether only to tell what would change, with nothing asked and nothing written. */
-  readonly try?: boolean;
-}
-
-export interface MirrorShapeArgs {
-  /** What to turn it into. */
-  readonly into: ShapeInto;
-  /** The name of the mirror. */
-  readonly mirror: string;
-  /** What it is a piece of. */
+/** A piece of a file that is set aside on this computer. */
+export interface AsideCard {
+  /** What files.putBack takes to give it back. */
+  readonly aside: string;
+  /** When it was set aside, in UTC. */
+  readonly asideAt: string;
+  /** When it was set aside, in the person's language. */
+  readonly asideSaid: string;
+  /** The file it came from. */
   readonly of: Thing;
-  /** The piece, never cut but where the mirror said. */
-  readonly text: string;
+  /** Where it was looked for. */
+  readonly part: AsidePart;
+  /**
+   * What it says, with its passwords and keys covered, or null when the plugin may not read that
+   * place.
+   */
+  readonly says: string | null;
 }
+
+/** Which piece of a file can be set aside. */
+export type AsideKind =
+  /** One line of a text. */
+  | "line"
+  /** One item of a list in a JSON file. */
+  | "item";
+
+/** Where the piece is looked for. */
+export interface AsidePart {
+  /** Where it is: the path of the list, with dots, or what the line starts with. */
+  readonly at: string;
+  /** Which piece. */
+  readonly kind: AsideKind;
+}
+
+/** What a server answered. */
+export interface Fetched {
+  /** What it said, as text. */
+  readonly body: Body;
+  /**
+   * What it said, in the form asked for, and then body is empty. Null when no form was asked for,
+   * or when the answer does not come in it, passes answerBytes, or passes the 8 MB that markdown,
+   * events and data take: body tells then what it said.
+   */
+  readonly content: FileContent | null;
+  /** Of its headers, only content-type, etag, last-modified, link, location and retry-after. */
+  readonly headers: Readonly<Record<string, string>>;
+  /**
+   * What to send back as after for the part that follows, within five minutes of the first, or null
+   * when this is the last.
+   */
+  readonly next: string | null;
+  /**
+   * The status it gave. One that says something went wrong there is an answer too, not an error.
+   */
+  readonly status: number;
+  /**
+   * How many passwords or keys went covered in the files it sent. Tisty looks for none in a file
+   * that is no text, so that one counts none.
+   */
+  readonly veiled: number;
+}
+
+/** What came of keeping a file inside Tisty. */
+export interface FileAdded {
+  /** How it ended. */
+  readonly answer: Outcome;
+  /** The Markdown that shows it in a document, or null when it was not kept. */
+  readonly cite: string | null;
+  /**
+   * The file, to name it in the other calls. What the plugin brought it may see with files.attached
+   * though nothing uses it yet.
+   */
+  readonly things: readonly Thing[];
+}
+
+/** One file. */
+export interface FileCard {
+  /** How many bytes it holds. */
+  readonly bytes: number;
+  /** When it last changed, in UTC, or null when nothing on this computer tells. */
+  readonly changedAt: string | null;
+  /** When it last changed, in the person's language, or null. */
+  readonly changedSaid: string | null;
+  /** Its type, as image/png. */
+  readonly media: string;
+  /** Its type in the person's language. */
+  readonly mediaSaid: string;
+  /** What it is called, with its ending. */
+  readonly name: string;
+  /** The file, to name it in the other calls. */
+  readonly of: Thing;
+  /** Its size in the person's language. */
+  readonly sizeSaid: string;
+}
+
+/** What a file holds, in the form that was asked for. */
+export type FileContent =
+  /** Its words as they are. */
+  | {
+      readonly form: "text";
+      /** The words. */
+      readonly text: string;
+      readonly bytes?: never;
+      readonly height?: never;
+      readonly media?: never;
+      readonly width?: never;
+      readonly rows?: never;
+      readonly items?: never;
+      readonly value?: never;
+    }
+  /** Its bytes. */
+  | {
+      /** The bytes, in base64. */
+      readonly bytes: string;
+      readonly form: "bytes";
+      readonly text?: never;
+      readonly height?: never;
+      readonly media?: never;
+      readonly width?: never;
+      readonly rows?: never;
+      readonly items?: never;
+      readonly value?: never;
+    }
+  /** A small image of it. */
+  | {
+      /** The image, in base64. */
+      readonly bytes: string;
+      readonly form: "preview";
+      /** How tall it is, in pixels. */
+      readonly height: number;
+      /** Its type, as image/png. */
+      readonly media: string;
+      /** How wide it is, in pixels: 640 at most, as its height. */
+      readonly width: number;
+      readonly text?: never;
+      readonly rows?: never;
+      readonly items?: never;
+      readonly value?: never;
+    }
+  /** Its words as Markdown. */
+  | {
+      readonly form: "markdown";
+      /** The Markdown. */
+      readonly text: string;
+      readonly bytes?: never;
+      readonly height?: never;
+      readonly media?: never;
+      readonly width?: never;
+      readonly rows?: never;
+      readonly items?: never;
+      readonly value?: never;
+    }
+  /** Its rows. */
+  | {
+      readonly form: "table";
+      /** Each row, with the words of each cell. The first one names them when the file does. */
+      readonly rows: readonly (readonly string[])[];
+      readonly text?: never;
+      readonly bytes?: never;
+      readonly height?: never;
+      readonly media?: never;
+      readonly width?: never;
+      readonly items?: never;
+      readonly value?: never;
+    }
+  /** What a calendar holds. */
+  | {
+      readonly form: "events";
+      /**
+       * Each event. One that repeats comes once for each day it falls on, from a year ago to a year
+       * from now, and one whose repeat Tisty does not follow comes on its first day alone.
+       */
+      readonly items: readonly FileEvent[];
+      readonly text?: never;
+      readonly bytes?: never;
+      readonly height?: never;
+      readonly media?: never;
+      readonly width?: never;
+      readonly rows?: never;
+      readonly value?: never;
+    }
+  /** Its values. */
+  | {
+      readonly form: "data";
+      /** The value, as JSON would write it. */
+      readonly value: unknown;
+      readonly text?: never;
+      readonly bytes?: never;
+      readonly height?: never;
+      readonly media?: never;
+      readonly width?: never;
+      readonly rows?: never;
+      readonly items?: never;
+    };
+
+/** One event of a calendar. */
+export interface FileEvent {
+  /** The last day it takes, or the hour it ends, told the same way, or null. */
+  readonly endsAt: string | null;
+  /** What the calendar calls it, the same each time it is read. */
+  readonly id: string;
+  /** Where it is, or null. */
+  readonly location: string | null;
+  /** When it starts, as 2026-12-21 for a whole day or 2026-12-21T09:30 in the person's own time. */
+  readonly startsAt: string;
+  /** What else it says, or null. */
+  readonly text: string | null;
+  /** What it is. */
+  readonly title: string;
+}
+
+/**
+ * The form a file is given in. Tisty turns it into that form, so no plugin has to know the format.
+ */
+export type FileForm =
+  /** Its words as they are. */
+  | "text"
+  /** Its bytes. */
+  | "bytes"
+  /** A small image of it. An SVG has none and is refused as unfit: it is read as text. */
+  | "preview"
+  /** Its words as Markdown, also from a docx and from HTML. */
+  | "markdown"
+  /** Its rows, from CSV and the like. */
+  | "table"
+  /** What a calendar holds, from an ics. */
+  | "events"
+  /**
+   * Its values, from JSON, JSONL, TOML and XML: a tag of XML comes with its attributes and what is
+   * inside.
+   */
+  | "data";
 
 /** A piece of a file, when the rest of it is not the mirror's. */
 export interface FilePart {
@@ -78,6 +264,30 @@ export interface FilePart {
   readonly kind: PartKind;
 }
 
+/** A file, read. */
+export interface FileRead {
+  /** What it holds. */
+  readonly content: FileContent;
+  /** What to send back as after for the part that follows, or null when this is the last. */
+  readonly next: string | null;
+  /** The file. */
+  readonly of: Thing;
+  /** Names what it holds, whichever the form. */
+  readonly print: string;
+  /** Whether Tisty could not look for passwords or keys in it, because it is no text. */
+  readonly unchecked: boolean;
+  /** How many passwords or keys are covered in it. */
+  readonly veiled: number;
+}
+
+/** What came of setting a piece aside. */
+export interface FileSetAside {
+  /** How it ended. */
+  readonly answer: Outcome;
+  /** What files.putBack takes to give it back, or null when they said no. */
+  readonly aside: string | null;
+}
+
 /** How a program of Windows is given a line to run. */
 export type LineFor =
   /** For cmd. */
@@ -88,9 +298,45 @@ export type LineFor =
   | "sh";
 
 /** One page of a list that can be read to its end. */
+export interface ListOfAsideCard {
+  /** What this page holds. */
+  readonly items: readonly AsideCard[];
+  /**
+   * What to send back as after for the page that follows, or null when this is the last. A call
+   * that takes no after gives its whole list, and this is null. If one ever comes in pages, it will
+   * be only for a plugin that asks for them.
+   */
+  readonly next: string | null;
+}
+
+/** One page of a list that can be read to its end. */
+export interface ListOfFileCard {
+  /** What this page holds. */
+  readonly items: readonly FileCard[];
+  /**
+   * What to send back as after for the page that follows, or null when this is the last. A call
+   * that takes no after gives its whole list, and this is null. If one ever comes in pages, it will
+   * be only for a plugin that asks for them.
+   */
+  readonly next: string | null;
+}
+
+/** One page of a list that can be read to its end. */
 export interface ListOfMirrorCard {
   /** What this page holds. */
   readonly items: readonly MirrorCard[];
+  /**
+   * What to send back as after for the page that follows, or null when this is the last. A call
+   * that takes no after gives its whole list, and this is null. If one ever comes in pages, it will
+   * be only for a plugin that asks for them.
+   */
+  readonly next: string | null;
+}
+
+/** One page of a list that can be read to its end. */
+export interface ListOfPlaceCard {
+  /** What this page holds. */
+  readonly items: readonly PlaceCard[];
   /**
    * What to send back as after for the page that follows, or null when this is the last. A call
    * that takes no after gives its whole list, and this is null. If one ever comes in pages, it will
@@ -500,6 +746,139 @@ export type PausedBy =
   /** The plugin. */
   | "plugin";
 
+/** A place outside Tisty the person chose for the plugin. */
+export interface PlaceCard {
+  /** The Linux distribution it is in, or null. */
+  readonly distro: string | null;
+  /** Whether it is files or a folder. */
+  readonly kind: PlaceKind;
+  /** Whether it is for this time alone. */
+  readonly once: boolean;
+  /** Its name for the other calls. Never where it is. */
+  readonly place: string;
+  /** How it stands on this computer. */
+  readonly state: PlaceState;
+  /** The name the plugin suggested it by, or null when the person looked for it. */
+  readonly suggested: string | null;
+  /** What the person sees it called: of a file, its name with its ending. */
+  readonly title: string;
+  /** What the person lets the plugin do there. */
+  readonly uses: readonly PlaceUse[];
+}
+
+/** Whether the person picks files or a folder. */
+export type PlaceKind =
+  /** Files, each by itself. */
+  | "files"
+  /** A folder, with all that is in it, what comes later too. */
+  | "folder";
+
+/** How a place stands on this computer. */
+export type PlaceState =
+  /** It is there. */
+  | "ready"
+  /** It was chosen, and it is not there now. */
+  | "missing"
+  /** Where it goes on this computer is not known, as when its Linux distribution is gone. */
+  | "unset"
+  /** The system does not let Tisty in. */
+  | "barred"
+  /**
+   * What it was suggested by leads somewhere else now. It is read as before, and nothing is written
+   * there until the person chooses again.
+   */
+  | "moved"
+  /** It is in a Linux distribution that is not running. Tisty does not start it. */
+  | "stopped";
+
+/** What a plugin does in a place. */
+export type PlaceUse =
+  /** Reads what is there. It needs files.read, or files.pick when it is files for once. */
+  | "read"
+  /** Brings what is there into Tisty. It needs mirror.in. */
+  | "in"
+  /** Writes there. It needs mirror.out. */
+  | "out"
+  /** Writes there texts that another program reads and obeys. It needs mirror.obeyed. */
+  | "obeyed"
+  /** Writes there what another program runs, and its settings. It needs mirror.runnable. */
+  | "runnable";
+
+/** What the person chose. */
+export interface PlacesChosen {
+  /** How it ended. */
+  readonly answer: Outcome;
+  /** What they chose. Empty when they said no. */
+  readonly items: readonly PlaceCard[];
+}
+
+/** A header that servers read a key from. In any other, one could tell it back. */
+export type SecretHeader =
+  | "authorization"
+  | "api-key"
+  | "dd-api-key"
+  | "ocp-apim-subscription-key"
+  | "private-token"
+  | "x-access-token"
+  | "x-api-key"
+  | "x-auth-token"
+  | "x-figma-token"
+  | "x-goog-api-key"
+  | "x-rapidapi-key"
+  | "x-redmine-api-key"
+  | "x-shopify-access-token"
+  | "x-subscription-token"
+  | "x-vault-token"
+  | "xi-api-key";
+
+/**
+ * How Tisty sends a secret the person saved, in a header of its own. The plugin names it and never
+ * sees it.
+ */
+export type SecretSent =
+  /** In authorization, after the word Bearer. */
+  | {
+      readonly as: "bearer";
+      /** The id of a secret in the manifest's settings. */
+      readonly setting: string;
+      readonly user?: never;
+      readonly name?: never;
+    }
+  /** In authorization, as the password of a user, after the word Basic. */
+  | {
+      readonly as: "basic";
+      /** The id of a secret in the manifest's settings. */
+      readonly setting: string;
+      /** Whose password it is, with no colon in it. */
+      readonly user: string;
+      readonly name?: never;
+    }
+  /** As the whole of a header. */
+  | {
+      readonly as: "header";
+      readonly name: SecretHeader;
+      /** The id of a secret in the manifest's settings. */
+      readonly setting: string;
+      readonly user?: never;
+    };
+
+/** One part of a form, with one of text, bytes and file. */
+export interface SentPart {
+  /** What the server calls the part. */
+  readonly name: string;
+  /** What it holds, in base64. */
+  readonly bytes?: string;
+  /** The file it holds, as files.list names it. */
+  readonly file?: Thing;
+  /**
+   * What the file is called, with its ending, which also tells its type. Left out, one of file
+   * keeps its own name, and text or bytes go as no file.
+   */
+  readonly fileName?: string;
+  /** What it says, up to 500 KB of text. */
+  readonly text?: string;
+}
+
 /** What a piece is to be turned into. */
 export type ShapeInto =
   /** What a file says, into Markdown. */
@@ -530,3 +909,46 @@ export interface ShapedOne {
   /** What it says. */
   readonly text: string;
 }
+
+/** The account the person signed in to. */
+export interface SignedIn {
+  /** Its name for network.fetch, which puts the key by itself, or null when they said no. */
+  readonly account: string | null;
+  /** How it ended. */
+  readonly answer: Outcome;
+}
+
+/** The site the person gave. */
+export interface SiteGiven {
+  /**
+   * The address, for network.fetch, or null when they said no. Every page of its site is given with
+   * it, on that very port.
+   */
+  readonly address: string | null;
+  /** How it ended. */
+  readonly answer: Outcome;
+  /** Whether it is this computer or the person's own network. */
+  readonly local: boolean;
+}
+
+/** A place a plugin suggests. */
+export interface Suggest {
+  /**
+   * Where it is: {home}/notes, {env:NOTES_HOME|{home}/notes} for a folder a variable may move, or
+   * {home}/notes-* for each whose name starts so.
+   */
+  readonly at: string;
+  /**
+   * What the plugin calls it: lowercase letters, digits and hyphens. It names the place on every
+   * computer.
+   */
+  readonly place: string;
+  /**
+   * What the person sees it called, such as Notes, always with where it is. It takes no slashes.
+   * Left out, or with a * in at, the name of its folder.
+   */
+  readonly title?: string;
+}
+
+/** What a request does. */
+export type Verb = "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE";

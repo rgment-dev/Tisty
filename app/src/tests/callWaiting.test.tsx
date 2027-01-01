@@ -6,10 +6,6 @@ import type { CallShown } from "../api/reviews";
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: tauri.invoke }));
-vi.mock("../plugins/kept/served", async (real) => ({
-  ...(await real<typeof import("../plugins/kept/served")>()),
-  DOORS: (await import("../plugins/kept/apiNext")).DOORS,
-}));
 
 import { fill, t } from "../locales";
 import { handOf } from "../plugins/kept/gesture";

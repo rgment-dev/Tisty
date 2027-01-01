@@ -312,6 +312,15 @@ fn over_ideas_hidden_from_plugins_only_the_one_that_draws_the_diagrams_opens_its
             );
         }
         let own = opens(&chosen, (Some("kanban"), "kanban:own"));
+        assert!(
+            own.is_err(),
+            "one made for 1.0 draws there what it was chosen for"
+        );
+        let next = Installed {
+            api: "1.1.0".into(),
+            ..chosen.clone()
+        };
+        let own = opens(&next, (Some("kanban"), "kanban:own"));
         assert_eq!(own.is_ok(), tisty_plugin::api::NEXT);
         assert!(may_change(root.path(), &state, file, &chosen, drawn, false).is_ok());
     }

@@ -180,7 +180,7 @@ export function layRows(
         own.add(at.id);
         return [{ is: "folder", folder: at, rows: cut(lay(row.rows, at.id), at.id) }];
       }
-      const inside = lay(row.rows, folder);
+      const inside = lay(row.rows ?? [], folder);
       if (row.kind === "group") {
         const skill = skillOver(row.name, noted(row.note), inside, agentRows);
         if (skill && skill.docs.length > 1) return [{ is: "skill", skill }];

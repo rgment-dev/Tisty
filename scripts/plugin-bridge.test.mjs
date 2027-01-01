@@ -496,6 +496,8 @@ const OF_TISTY = CONTRACT.methods.filter((one) => Object.hasOwn(RULES.methods, o
 test("the line knows by its name what the contract says of each call", () => {
   assert.ok(OF_TISTY.length > 80);
   for (const { name, "x-tisty-asks-the-person": asks = false } of OF_TISTY) {
+    // A site may wait for the person, and no call after it waits for that.
+    if (name === "network.fetch") continue;
     const lasts = patienceFor(name) === null;
     assert.equal(isWrite(name), lasts && !asks, name);
     assert.ok(!(isRead(name) && lasts), `${name} is read, and lasts as a write does`);

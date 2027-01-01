@@ -10,10 +10,6 @@ vi.mock("../api/plugins", () => ({
   pluginAgentsWrite: vi.fn(),
   callToken: () => "token",
 }));
-vi.mock("../plugins/kept/served", async (real) => ({
-  ...(await real<typeof import("../plugins/kept/served")>()),
-  DOORS: (await import("../plugins/kept/apiNext")).DOORS,
-}));
 
 import { pluginAgentsWrite, pluginCall, pluginDocsShown } from "../api/plugins";
 import { fill, t } from "../locales";

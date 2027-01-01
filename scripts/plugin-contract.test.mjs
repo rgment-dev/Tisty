@@ -21,6 +21,26 @@ const broken = (change) => {
   return copy;
 };
 
+const undated = (value) => {
+  if (value === null || typeof value !== "object") return;
+  delete value.deprecated;
+  delete value["x-tisty-deprecated"];
+  for (const one of Object.values(value)) undated(one);
+};
+
+// As the first version said what these tests grow.
+const first = broken((it) => {
+  undated(it.methods);
+  undated(it.components.schemas);
+  it.methods = it.methods.filter((one) => one["x-tisty-since"] === "1.0");
+  const { DocsDrawArgs, IdeaInstead, StoreListArgs, StoreSetArgs } = it.components.schemas;
+  DocsDrawArgs.required = ["id", "print"];
+  delete IdeaInstead.properties.gone;
+  IdeaInstead.required = IdeaInstead.required.filter((one) => one !== "gone");
+  delete StoreListArgs.properties;
+  delete StoreSetArgs.properties.of;
+});
+
 test("the contract holds to the official OpenRPC schema", () => {
   assert.deepEqual(straysIn(contract), []);
 });
@@ -72,6 +92,7 @@ const SPOKEN_OF = {
   "files.add": ["files.attached"],
   "history.keep": ["files.hear", "files.read"],
   "history.list": ["docs.read"],
+  "mirror.list": ["processes.keep"],
   "permissions.ask": ["docs.read", "docs.private", "activity.read", "agents.read"],
   "permissions.check": ["docs.read", "docs.private", "activity.read", "agents.read"],
   "places.list": ["files.read", "files.pick", "mirror.in", "mirror.out", "mirror.obeyed", "mirror.runnable"],
@@ -259,7 +280,7 @@ test("arguments with nothing to name are typed as an empty object", () => {
 });
 
 test("the package of the types carries them with the contract, at its version, and nothing to run", () => {
-  const types = readFileSync(at("../npm/create-plugin/template/sdk/api.d.ts"), "utf8");
+  const types = readFileSync(at("../npm/create-plugin/template/sdk/types/1.1.d.ts"), "utf8");
   const files = packageOf(types, JSON.stringify(contract), "MIT");
   const manifest = JSON.parse(files["package.json"]);
 
@@ -286,8 +307,8 @@ test("a plugin waits as long as it takes for what asks the person or writes, and
 
 test("each file of the types takes from the others only what it names", () => {
   const files = typesOf(contract);
-  assert.deepEqual(Object.keys(files), ["args.ts", "cards.ts", "hookCards.ts", "agentCards.ts", "shapes.ts", "contract.ts"]);
-  assert.match(files["args.ts"], /^import type \{[^}]*\bTheme\b[^}]*\} from "\.\/shapes";$/m);
+  assert.deepEqual(Object.keys(files), ["args.ts", "pageArgs.ts", "cards.ts", "hookCards.ts", "agentCards.ts", "fileCards.ts", "historyCards.ts", "pageCards.ts", "shapes.ts", "contract.ts"]);
+  assert.match(files["args.ts"], /^import type \{[^}]*\bFilter\b[^}]*\} from "\.\/shapes";$/m);
   assert.doesNotMatch(files["shapes.ts"], /^import /m);
   assert.doesNotMatch(files["shapes.ts"], /^export (?:type|interface) \w+Args\b/m);
   assert.match(files["contract.ts"], /^\} from "\.\/args";$/m);
@@ -360,19 +381,19 @@ const going = (said) => {
 };
 
 test("what goes away is struck out where it is written: its call and its argument, with what to use", () => {
-  const types = Object.values(typesOf(going(contract))).join("\n");
+  const types = Object.values(typesOf(going(first))).join("\n");
   const call = /export interface TistyCall \{\n([\s\S]*?)\n\}/;
   assert.match(types, /\* @deprecated Since 1\.1: use docs\.search\.\n\s+\*\/\n\s+"docs\.list"/);
   assert.match(types, /\* @deprecated Since 1\.2: use folders\.\n\s+\*\/\n\s+readonly folder/);
   assert.ok(call.exec(types)[1].startsWith('  /** @deprecated Since 1.1: use docs.search. */\n  (method: "docs.list", args: DocsListArgs): Promise<'));
-  assert.doesNotMatch(wholeOf(contract), /@deprecated/);
-  assert.equal(call.exec(wholeOf(contract))[1].match(/method: /g).length, 1);
+  assert.doesNotMatch(wholeOf(first), /@deprecated/);
+  assert.equal(call.exec(wholeOf(first))[1].match(/method: /g).length, 1);
 });
 
 test("an editor marks a call that goes away and no other", async () => {
   const { default: ts } = await import("typescript-api");
   const files = {
-    "api.ts": `${Object.values(typesOf(going(contract))).join("\n").replaceAll(/^import type [^;]*;$/gm, "")}
+    "api.ts": `${Object.values(typesOf(going(first))).join("\n").replaceAll(/^import type [^;]*;$/gm, "")}
 interface Look {}
 interface LinkGroup {}`,
     "plugin.ts": 'import type { TistyCall } from "./api";\ndeclare const call: TistyCall;\ncall("docs.list", {});\ncall("docs.get", { id: "" });\ncall("docs.list", { folder: "x" });\n',
@@ -407,14 +428,15 @@ test("the page of what goes away says it, with what to use", () => {
 
 const grown = (change = () => {}) =>
   broken((it) => {
+    Object.assign(it, structuredClone(first));
     const some = it.methods.find((one) => !one["x-implemented-by"].includes("plugin"));
-    it.methods.push({ ...structuredClone(some), name: "clock.look", "x-tisty-args": { $ref: "#/components/schemas/ClockLookArgs" } });
+    it.methods.push({ ...structuredClone(some), name: "clock.look", "x-tisty-since": "1.1", "x-tisty-args": { $ref: "#/components/schemas/ClockLookArgs" } });
     it.components.schemas.ClockLookArgs = { type: "object", description: "Nothing.", properties: {} };
     change(it);
   });
 
 test("what the next minor gained is told over the one before, and nothing of that one is told twice", () => {
-  const files = gainedOf(contract, grown());
+  const files = gainedOf(first, grown());
   assert.deepEqual(Object.keys(files).sort(), ["calls.ts", "clock.ts", "index.ts"]);
   assert.match(files["clock.ts"], /^export (?:interface|type) ClockLookArgs/m);
   const said = files["calls.ts"];
@@ -431,7 +453,7 @@ test("a call whose arguments grew takes them as they are now, one that took noth
     const of = { type: "string", description: "What it hangs from." };
     for (const name of ["StoreSetArgs", "StoreListArgs"]) it.components.schemas[name].properties = { ...it.components.schemas[name].properties, of };
   });
-  const files = gainedOf(contract, more);
+  const files = gainedOf(first, more);
   assert.match(files["store.ts"], /^export interface StoreSetArgs extends Before\.StoreSetArgs \{$/m);
   assert.match(files["store.ts"], /^export interface StoreListArgs \{$/m);
   const said = files["calls.ts"];
@@ -442,7 +464,7 @@ test("a call whose arguments grew takes them as they are now, one that took noth
 
 test("a call the next minor takes away is an error of the types, not a call less", () => {
   const less = grown((it) => it.methods.splice(it.methods.findIndex((one) => !one["x-implemented-by"].includes("plugin")), 1));
-  assert.throws(() => gainedOf(contract, less), /no longer says what the minor before it does/);
+  assert.throws(() => gainedOf(first, less), /no longer says what the minor before it does/);
 });
 
 test("what the next minor no longer asks for is written anew, with all that holds a shape it changed", () => {
@@ -452,7 +474,7 @@ test("what the next minor no longer asks for is written anew, with all that hold
     schemas.IdeaInstead.properties.gone = { type: "boolean" };
     schemas.IdeaInstead.required.push("gone");
   });
-  const files = gainedOf(contract, next);
+  const files = gainedOf(first, next);
   const said = Object.values(files).join("\n");
   assert.match(said, /^export interface DocsDrawArgs extends Omit<Before\.DocsDrawArgs, "print"> \{$/m);
   assert.match(said, /^ {2}readonly print\?: string;$/m);
@@ -472,7 +494,7 @@ test("a named object of any keys says what each of them holds", () => {
 });
 
 test("only a call that already answers is a door the window lets through", () => {
-  assert.match(doorsOf(grown(), contract), /^ {2}"clock\.look": \{ any: \[.*\], does: "\w+" \},$/m);
+  assert.match(doorsOf(grown()), /^ {2}"clock\.look": \{ any: \[.*\], does: "\w+" \},$/m);
   const waiting = grown((it) => (it.methods.at(-1)["x-tisty-not-yet"] = true));
-  assert.match(doorsOf(waiting, contract), /DOORS: Readonly<Record<string, Door>> = \{\r?\n {2}\/\/ clock\r?\n\};/);
+  assert.match(doorsOf(waiting), /DOORS: Readonly<Record<string, Door>> = \{\r?\n {2}\/\/ clock\r?\n\};/);
 });

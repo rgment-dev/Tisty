@@ -10,11 +10,6 @@ vi.mock("../api/plugins", () => ({
   callToken: () => "token",
 }));
 
-vi.mock("../plugins/kept/served", async (original) => ({
-  ...(await original<typeof import("../plugins/kept/served")>()),
-  DOORS: (await import("../plugins/kept/apiNext")).DOORS,
-}));
-
 import { reads } from "../plugins/door/methods";
 import { oneGesture } from "../plugins/kept/gesture";
 import { triesAgain, typedIn } from "../plugins/kept/hand";

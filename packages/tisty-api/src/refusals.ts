@@ -18,6 +18,7 @@ export interface RefusalData {
   readonly behind: SaidData;
   readonly busy: LaterData | SaidData;
   readonly changed: (ChangedData & SaidData) | SaidData;
+  readonly declined: SaidData;
   readonly denied: LacksData & SaidData;
   readonly failed: SaidData;
   readonly full: FullData | SaidData;
@@ -26,6 +27,7 @@ export interface RefusalData {
   readonly malformed: SaidData;
   readonly missing: SaidData;
   readonly "not-running": SaidData;
+  readonly off: SaidData;
   readonly stopped: SaidData;
   readonly timeout: SaidData;
   readonly "too-big": SaidData;
