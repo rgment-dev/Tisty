@@ -21,7 +21,7 @@ impl Approved {
                         || method.beside().contains(&it.id.as_str())
                         || method.also() == Some(it.id.as_str())
                         || (method == Method::DocsMoveEntry
-                            && it.id == crate::plugin_tasks::PERMISSION)
+                            && it.id == crate::plugins::asking::tasks::PERMISSION)
                 }
             });
             its.cloned().collect::<Vec<_>>()
@@ -77,7 +77,7 @@ pub(crate) fn task_within(record: &Installed, task: &Task) -> bool {
 }
 
 /// Whether it reads the tasks of that list, or those in none.
-pub(crate) fn in_reach(record: &Installed, list: Option<&str>) -> bool {
+fn in_reach(record: &Installed, list: Option<&str>) -> bool {
     reaches(record, "tasks.read", Target::Task { list })
 }
 

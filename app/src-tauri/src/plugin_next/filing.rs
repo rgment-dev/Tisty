@@ -17,10 +17,10 @@ use tisty_plugin::record::Installed;
 use super::Asked;
 use crate::plugin_docs::many::{self, Rewritten, Wanted};
 use crate::plugin_docs::{SHOWN_FIRST, Written, shown_first, told_to_agents};
-use crate::plugin_undo::{Did, Done, offer};
 use crate::plugins::asking::agents::header::heads_a_skill;
 use crate::plugins::door::pass;
 use crate::plugins::kept::placed::seen::seen_among;
+use crate::plugins::kept::undo::{Did, Done, offer};
 use crate::to_window::wrote_in;
 
 mod entries;

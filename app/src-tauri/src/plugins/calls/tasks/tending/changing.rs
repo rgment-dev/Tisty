@@ -14,8 +14,8 @@ use super::closing::later;
 use super::undoing::Back;
 use super::{TRIES, Tended, Tending, persons_to_answer, unwritten};
 use crate::Session;
-use crate::plugin_tasks::{priority_of, rings};
-use crate::plugin_undo::Did;
+use crate::plugins::asking::tasks::{priority_of, rings};
+use crate::plugins::kept::undo::Did;
 
 impl Tending<'_> {
     pub(super) fn changed(&self, args: &Value) -> Result<Tended, Fault> {
@@ -90,7 +90,7 @@ impl Tending<'_> {
             .filter(|all| *all != task.reminders);
         let new = |one| !task.reminders.contains(one);
         if reminders.iter().flatten().any(new) {
-            crate::plugin_tasks::may_ring(self.record)?;
+            crate::plugins::asking::tasks::may_ring(self.pass)?;
         }
         let patch = TaskPatch {
             title: asked
@@ -169,7 +169,7 @@ fn day(to: Change<Day>) -> Option<Option<tisty_core::DateSpec>> {
     match to {
         Change::Keep => None,
         Change::Clear => Some(None),
-        Change::Set(day) => Some(Some(crate::plugin_tasks::spec(day))),
+        Change::Set(day) => Some(Some(crate::plugins::asking::tasks::spec(day))),
     }
 }
 

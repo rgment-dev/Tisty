@@ -37,7 +37,8 @@ fn a_call_said_to_be_answered_is_not_left_to_a_file_with_nothing_in_it() {
     };
     for door in doors().filter(|one| one.ready && one.does != Does::Hears) {
         let file = file_of(door.name).unwrap_or_else(|| panic!("{} goes to no file", door.name));
-        let own = [format!("{file}/answer.rs"), format!("{file}.rs")];
+        let under = file.replace("::", "/");
+        let own = [format!("{under}/answer.rs"), format!("{under}.rs")];
         let own = own.map(|one| here.join("plugins/calls").join(one));
         let at = own
             .into_iter()

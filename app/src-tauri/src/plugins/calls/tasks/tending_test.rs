@@ -17,6 +17,7 @@ use ulid::Ulid;
 use super::*;
 use crate::held;
 use crate::housed::Housed;
+use crate::plugins::door::pass::testing::passing;
 
 const CHANGE: &str = "tasks.change";
 const CLOSE: &str = "tasks.close";
@@ -128,7 +129,7 @@ fn waits_for_the_person() -> Fault {
 
 fn day(said: &str) -> DateSpec {
     let day = serde_json::from_value(json!(said)).unwrap();
-    crate::plugin_tasks::spec(day)
+    crate::plugins::asking::tasks::spec(day)
 }
 
 impl Room {
@@ -237,24 +238,26 @@ impl Room {
 
     fn tending<'a>(
         &'a self,
-        record: &'a Installed,
+        pass: &'a Pass,
         permission: &'a str,
         stopped: &'a dyn Fn() -> bool,
     ) -> Tending<'a> {
         Tending {
             session: &self.session,
-            record,
+            pass,
             permission,
             stopped,
         }
     }
 
     fn change(&self, record: &Installed, args: Value) -> Result<Tended, Fault> {
-        self.tending(record, CHANGE, &|| false).changed(&args)
+        self.tending(&passing(record), CHANGE, &|| false)
+            .changed(&args)
     }
 
     fn close(&self, record: &Installed, args: Value) -> Result<Tended, Fault> {
-        self.tending(record, CLOSE, &|| false).closed(&args)
+        self.tending(&passing(record), CLOSE, &|| false)
+            .closed(&args)
     }
 
     fn changed(&self, task: TaskId, mut args: Value) -> Tended {

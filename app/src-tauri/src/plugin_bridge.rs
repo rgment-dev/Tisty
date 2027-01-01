@@ -15,7 +15,6 @@ pub use tisty_plugin::calls::{Fault, Listed, Refused};
 use tisty_plugin::record::Installed;
 
 use crate::plugin_docs::HandAt;
-use crate::plugin_journal::hand_named;
 use crate::plugins::Pass;
 use crate::plugins::asking::letting;
 use crate::plugins::door::pass;
@@ -23,6 +22,7 @@ use crate::plugins::door::sight::Sight;
 use crate::plugins::door::standing;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::caught_up;
+use crate::plugins::kept::hands::hand_named;
 use crate::plugins::kept::os_folders::Doors;
 use crate::plugins::kept::why;
 use crate::plugins::running::capture::Captures;
@@ -429,8 +429,8 @@ fn called(
     if crate::plugins::calls::agents::answers(method) {
         return crate::plugins::calls::agents::answer(session, pass, method, args, stopped);
     }
-    if crate::plugin_tasks::answers(method) {
-        return Ok(crate::plugin_tasks::call(session, record, method, args, stopped)?.said);
+    if crate::plugins::calls::tasks::answers(method) {
+        return Ok(crate::plugins::calls::tasks::call(session, pass, method, args, stopped)?.said);
     }
     #[cfg(tisty_flag = "plugin_api_next")]
     if network::answers(method, args) {
@@ -563,7 +563,7 @@ pub(crate) fn answered(
         return crate::plugins::calls::ui::trees::call(app, pass, args, &stopped).map_err(ended);
     }
     let writes = crate::plugin_docs::answers(method)
-        || crate::plugin_tasks::answers(method)
+        || crate::plugins::calls::tasks::answers(method)
         || matches!(method, Method::StoreSet | Method::StoreDelete);
     // It reads and writes with the session free too, so it is counted from end to end.
     let _asked = writes.then(|| crate::UNFINISHED.after());
@@ -583,10 +583,10 @@ pub(crate) fn answered(
         app.state::<Captures>().written(&record.id, args);
         return Ok(crate::plugin_docs::said(app, record, written));
     }
-    if crate::plugin_tasks::answers(method) {
-        let written =
-            crate::plugin_tasks::call(&session, record, method, args, &stopped).map_err(ended)?;
-        return Ok(crate::plugin_tasks::said(app, record, written));
+    if crate::plugins::calls::tasks::answers(method) {
+        let written = crate::plugins::calls::tasks::call(&session, pass, method, args, &stopped)
+            .map_err(ended)?;
+        return Ok(crate::plugins::calls::tasks::said(app, pass, written));
     }
     let said = called(&session, pass, method, args, &stopped).map_err(ended)?;
     #[cfg(tisty_flag = "plugin_api_next")]

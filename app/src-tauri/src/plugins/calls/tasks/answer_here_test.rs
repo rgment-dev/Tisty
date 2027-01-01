@@ -149,7 +149,7 @@ fn with_the_agents_off_a_note_is_not_left_on_a_task_moved_out_of_reach_meanwhile
     let args = json!({"task": task.to_string(), "text": "noted"});
     let said = call(
         &session,
-        &newer(only(home)),
+        &passing(&newer(only(home))),
         Method::TasksAddNote,
         &args,
         &stopped,

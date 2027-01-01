@@ -10,7 +10,7 @@ use tisty_plugin::watching::{CLOCK, DOCS as WORDS, DRAFTS, PROCESSES, TASKS};
 use crate::Session;
 use crate::plugin_docs::HandAt;
 use crate::plugins::Pass;
-use crate::plugins::calls::{clock, device, files, network, scripts, store, texts};
+use crate::plugins::calls::{clock, device, files, network, scripts, store, tasks, texts};
 use crate::plugins::door::reach::{doc_reached, doc_within};
 
 mod activity;
@@ -28,7 +28,6 @@ pub mod selected;
 pub mod selected_tasks;
 #[cfg(tisty_flag = "plugin_talks")]
 pub mod talks;
-mod tending;
 
 const DOCS: &str = "docs.read";
 
@@ -107,6 +106,7 @@ fn passed(name: &str) -> Option<AnswersWithAPass> {
         "network" => network::answer,
         "processes" => scripts::answer,
         "store" => store::answer,
+        "tasks" => tasks::tending::answer,
         "texts" => texts::answer,
         _ => return None,
     })
@@ -117,7 +117,6 @@ fn answers(name: &str) -> Option<Answers> {
     Some(match name {
         "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
         "docs.removeEntries" => filing::answer,
-        "tasks.update" | "tasks.close" => tending::answer,
         _ => match name.split_once('.')?.0 {
             "activity" => activity::answer,
             "drafts" => drafts::answer,

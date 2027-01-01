@@ -67,7 +67,7 @@ pub struct Session {
     stepped: std::collections::VecDeque<(u64, std::path::PathBuf, String, String)>,
     brain_nudge: crate::herald::Nudge,
     pub brain_moved: crate::herald::Nudge,
-    pub paced: crate::plugin_tasks::Pace,
+    pub paced: crate::plugins::kept::pace::Pace,
     #[cfg(tisty_flag = "plugin_api_next")]
     pub tended: tended::Tended,
     #[cfg(tisty_flag = "plugin_api_next")]
@@ -188,7 +188,7 @@ impl Session {
             stepped: std::collections::VecDeque::new(),
             brain_nudge: crate::herald::Nudge::default(),
             brain_moved: crate::herald::Nudge::default(),
-            paced: crate::plugin_tasks::Pace::default(),
+            paced: crate::plugins::kept::pace::Pace::default(),
             #[cfg(tisty_flag = "plugin_api_next")]
             tended: tended::Tended::default(),
             #[cfg(tisty_flag = "plugin_api_next")]

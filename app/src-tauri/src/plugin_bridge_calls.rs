@@ -221,7 +221,7 @@ pub fn waits(method: Method) -> bool {
     // Whatever the next minor adds waits for its turn, a read too.
     matches!(method, Method::Next(_))
         || crate::plugin_docs::answers(method)
-        || crate::plugin_tasks::answers(method)
+        || crate::plugins::calls::tasks::answers(method)
         || matches!(method, Method::StoreSet | Method::StoreDelete)
 }
 
@@ -248,8 +248,8 @@ pub fn patience(method: Method) -> Option<Wait> {
             lined: false,
         });
     }
-    let paced = crate::plugin_tasks::answers(method) || method == Method::DocsMoveEntry;
-    let pace = paced.then_some(crate::plugin_tasks::A_WHILE);
+    let paced = crate::plugins::calls::tasks::answers(method) || method == Method::DocsMoveEntry;
+    let pace = paced.then_some(crate::plugins::kept::pace::A_WHILE);
     waits(method).then(|| Wait {
         until: Instant::now() + PATIENCE + pace.unwrap_or_default(),
         lined: true,

@@ -9,10 +9,10 @@ use tisty_core::State;
 use tisty_core::Task;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::event::Whose;
-use tisty_core::model::{FolderId, Kept};
+use tisty_core::model::{FolderId, Kept, ListId};
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::accounts::{self, SIGN_IN, Service};
-use tisty_plugin::bridge::{LOCKED, Method, PRIVATE, holds, unlocks};
+use tisty_plugin::bridge::{LOCKED, Method, PRIVATE, Target, holds, reaches, unlocks};
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::Fault;
 use tisty_plugin::calls::Refused;
@@ -31,8 +31,6 @@ use tisty_plugin::sheets::may_show;
 use url::Url;
 
 use super::lacks;
-#[cfg(tisty_flag = "plugin_api_next")]
-use super::reach::in_reach;
 use super::reach::{Place, put_away};
 #[cfg(tisty_flag = "plugin_api_next")]
 use super::sight::sight;
@@ -73,9 +71,8 @@ enum Question {
     Doc(String, Place),
     #[cfg(tisty_flag = "plugin_api_next")]
     Program(String),
-    #[cfg(tisty_flag = "plugin_api_next")]
     /// The tasks of a list, or those in none.
-    Tasks(Option<String>),
+    Tasks(String, Option<String>),
     Site(String),
     Linked(String),
     Sheet(String),
@@ -92,8 +89,10 @@ impl Question {
             Self::Doc(permission, place) => place.is_reached(record, permission),
             #[cfg(tisty_flag = "plugin_api_next")]
             Self::Program(name) => programs_here::given(record).contains(name.as_str()),
-            #[cfg(tisty_flag = "plugin_api_next")]
-            Self::Tasks(list) => in_reach(record, list.as_deref()),
+            Self::Tasks(permission, list) => {
+                let list = list.as_deref();
+                reaches(record, permission, Target::Task { list })
+            }
             Self::Sheet(kind) => may_show(record, kind),
             Self::Linked(pattern) => record.linked.contains(pattern),
             Self::Sight(all) => all.iter().all(|one| seeing(record).any(|now| now == one)),
@@ -168,7 +167,7 @@ impl Pass {
 
     /// Whether it reaches that task by its id, though it is folded inside its twin.
     pub(crate) fn names_task(&self, task: &Task) -> bool {
-        !task.put_away() && self.asks(Question::Tasks(list_of(task)))
+        !task.put_away() && self.asks(Question::Tasks("tasks.read".to_owned(), list_of(task)))
     }
 
     /// What it keeps for itself, in the parts it may use.
@@ -239,10 +238,6 @@ impl Pass {
         Ok(pass)
     }
 
-    pub(crate) fn speaks_next(&self) -> bool {
-        self.record.speaks_next()
-    }
-
     /// Whether it may ask if that program is on this computer.
     pub(crate) fn finds(&self, program: &str) -> bool {
         self.asks(Question::Program(program.to_owned()))
@@ -260,6 +255,16 @@ impl Pass {
 }
 
 impl Pass {
+    /// Whether that permission reaches the tasks of that list, or those in none.
+    pub(crate) fn reaches_tasks(&self, permission: &str, list: Option<ListId>) -> bool {
+        let list = list.map(|one| one.to_string());
+        self.asks(Question::Tasks(permission.to_owned(), list))
+    }
+
+    pub(crate) fn speaks_next(&self) -> bool {
+        self.record.speaks_next()
+    }
+
     pub(crate) fn id(&self) -> &str {
         &self.record.id
     }
