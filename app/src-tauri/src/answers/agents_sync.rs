@@ -8,6 +8,7 @@ use tisty_core::model::{FolderId, Kept};
 use tisty_core::{Op, State};
 
 pub(crate) use super::agent_rewrite::{rewritten, rewritten_by};
+use super::agents_chosen;
 use super::agents_gate::gate_of;
 use super::agents_homes::{self, Rooms, cannot, subfolders_made};
 #[cfg(test)]
@@ -271,6 +272,7 @@ pub struct Gathered {
     bodies: Vec<(String, String)>,
     ledger: Ledger,
     gate: Gate,
+    mirrors: PathBuf,
 }
 
 pub fn gathered(session: &impl Reads, here: &str) -> Gathered {
@@ -286,6 +288,7 @@ pub fn gathered(session: &impl Reads, here: &str) -> Gathered {
         bodies: bodies(session),
         gate,
         ledger,
+        mirrors: session.paths().mirrors(),
     }
 }
 
@@ -364,10 +367,7 @@ pub(crate) fn looked_with(
         folder: root.map(|at| at.to_string()),
         docs,
         changes: changes + asked + unled.len(),
-        vanished: placed
-            .iter()
-            .filter(|one| agents::vanished(ledger, &one.target))
-            .count(),
+        vanished: agents_chosen::taken_away(&seen.mirrors, ledger, &placed).len(),
         waiting: waiting_here(seen, homes),
         unagreed: seen.gate.unagreed(),
         proposed: seen.proposed,
@@ -1145,9 +1145,7 @@ pub fn kept_side(
     let mut ledger = Ledger::open(session.paths.data(), here);
     let placed = placed_at(session, homes, &ledger, at)?;
     match tisty {
-        true => {
-            agents::overwrite(session.paths.data(), &mut ledger, &placed.target).map_err(refused)?
-        }
+        true => agents_chosen::document_over(session, &mut ledger, &placed.target)?,
         false => {
             let (true, [file]) = (own_alone(&placed.target), placed.files.as_slice()) else {
                 return Err(refused(agents::Refused::Unattributed));
@@ -1410,14 +1408,19 @@ pub fn agents_bring(
 
 #[tauri::command(async)]
 pub fn agents_keep(
+    app: tauri::AppHandle,
     session: tauri::State<'_, Mutex<Session>>,
     at: String,
     tisty: bool,
 ) -> Answer<Rounded> {
     let homes = homes()?;
-    let mut session = held(&session);
-    joined_here(&mut session)?;
-    kept_side(&mut session, &homes, &here(), &at, tisty)
+    let round = {
+        let mut session = held(&session);
+        joined_here(&mut session)?;
+        kept_side(&mut session, &homes, &here(), &at, tisty)?
+    };
+    agents_switched::told(&app);
+    Ok(round)
 }
 
 #[tauri::command(async)]

@@ -41,6 +41,7 @@ pub async fn plugin_agents_yes(
     id: String,
     ticket: String,
 ) -> crate::Answer<()> {
+    let window = app.clone();
     said_yes(app, &approved, &id, move |session, record| {
         crate::plugins::asking::agents::resolve::said_yes(
             session,
@@ -49,7 +50,9 @@ pub async fn plugin_agents_yes(
         )
         .map(|moved| (moved, ()))
     })
-    .await
+    .await?;
+    crate::answers::agents_switched::told(&window);
+    Ok(())
 }
 
 #[tauri::command]

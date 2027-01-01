@@ -8,6 +8,7 @@ pub mod agent_rows;
 pub mod agent_rule_copy;
 pub mod agent_skills;
 pub mod agents;
+pub(crate) mod agents_chosen;
 pub mod agents_draft;
 pub mod agents_drop;
 pub mod agents_foreseen;
