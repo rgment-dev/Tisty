@@ -2,11 +2,13 @@ use serde_json::json;
 use tisty_core::api::syncing::mirror::Why;
 use tisty_core::event::{DocAdd, FolderAdd, Said};
 use tisty_core::{Op, Paths};
+use tisty_plugin::record::Installed;
 use ulid::Ulid;
 
 use super::*;
 use crate::held;
 use crate::housed::Housed;
+use crate::plugins::door::mirrors::StandsNow;
 
 struct Room {
     session: Housed<Mutex<Session>>,
@@ -125,7 +127,7 @@ fn a_key_of_its_own_needs_the_permission_that_keeps_it_and_something_in_it() {
     let set = crate::plugins::kept::own::Asked::set("entry", json!("words")).unwrap();
     crate::plugins::kept::own::answered(&private, &record.id, set).unwrap();
     let state = held(&room.session).state.clone();
-    let keeps = |record: &Installed, key: &str| store::keeps(&state, &private, record, key);
+    let keeps = |record: &Installed, key: &str| record.store().keeps(&state, &private, key);
     assert!(keeps(&record, "entry").unwrap());
     assert!(!keeps(&record, "another").unwrap());
     let without = holding(json!([whole("mirror.out")]));
@@ -134,7 +136,7 @@ fn a_key_of_its_own_needs_the_permission_that_keeps_it_and_something_in_it() {
         matches!(why, Refused::Denied | Refused::Lacks(_)),
         "{why:?}"
     );
-    let owned = |record: &Installed| store::owned(&state, &private, record, "entry");
+    let owned = |record: &Installed| record.store().owned(&state, &private, "entry");
     assert_eq!(owned(&record).unwrap().unwrap().value, json!("words"));
     assert_eq!(owned(&without), Err(Why::Unagreed));
 }

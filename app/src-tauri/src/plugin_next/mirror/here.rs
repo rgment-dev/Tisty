@@ -19,11 +19,9 @@ use tisty_plugin::record::Installed;
 use super::asked;
 use super::found::Found;
 use super::keys::KeysHere;
-use crate::plugin_passing::Outlets;
 use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::placed::standing::{self, Here as Computer};
-use crate::plugins::kept::stored as store;
 use crate::plugins::kept::synced::whose;
 use crate::wiring::{self, places::Os};
 
@@ -46,7 +44,9 @@ struct Lent {
 pub struct Ground<'a> {
     on: &'a Computer<'a>,
     paths: &'a Paths,
-    plugins: Vec<(Whose, &'a Installed)>,
+    /// The one a call is of, judged by its pass.
+    mine: Option<(Whose, &'a dyn Mirrored)>,
+    others: Vec<(Whose, StandsNow<'a>)>,
     places: BTreeMap<(Whose, String), Result<Lent, Why>>,
     /// Which folders are Tisty's own or keep passwords. A mirror asks it of each of its files.
     barred: RefCell<BTreeMap<PathBuf, bool>>,
@@ -65,8 +65,8 @@ pub fn named(state: &State) -> BTreeSet<(Whose, String)> {
 }
 
 /// Whether one of the plugin's own mirrors names that place, whatever those of another say.
-pub fn names(state: &State, record: &Installed, place: &str) -> bool {
-    named(state).contains(&(whose(record), place.to_owned()))
+pub fn names(state: &State, plugin: &dyn Mirrored, place: &str) -> bool {
+    named(state).contains(&(plugin.whose(), place.to_owned()))
 }
 
 impl<'a> Ground<'a> {
@@ -77,10 +77,36 @@ impl<'a> Ground<'a> {
         records: &'a [Installed],
         named: BTreeSet<(Whose, String)>,
     ) -> Self {
-        let plugins: Vec<_> = records.iter().map(|one| (whose(one), one)).collect();
+        Self::looked(on, paths, (None, records), named)
+    }
+
+    /// The same for a call, whose plugin goes by its pass and is not among the others.
+    pub fn asked_by(
+        on: &'a Computer<'a>,
+        paths: &'a Paths,
+        (plugin, others): (&'a dyn Mirrored, &'a [Installed]),
+        named: BTreeSet<(Whose, String)>,
+    ) -> Self {
+        Self::looked(on, paths, (Some(plugin), others), named)
+    }
+
+    fn looked(
+        on: &'a Computer<'a>,
+        paths: &'a Paths,
+        (mine, others): (Option<&'a dyn Mirrored>, &'a [Installed]),
+        named: BTreeSet<(Whose, String)>,
+    ) -> Self {
+        let mine = mine.map(|one| (one.whose(), one));
+        let others: Vec<_> = (others.iter())
+            .map(|one| (whose(one), StandsNow::of(one)))
+            .collect();
+        let on_here = || {
+            let others = others.iter().map(|(by, one)| (by, one as &dyn Mirrored));
+            mine.iter().map(|(by, one)| (by, *one)).chain(others)
+        };
         let private = paths.private();
         let look = |(by, place): (Whose, String)| {
-            let lent = match plugins.iter().any(|(one, _)| *one == by) {
+            let lent = match on_here().any(|(one, _)| *one == by) {
                 true => lent(on, &private, &by.plugin, &place),
                 false => Err(Why::Off),
             };
@@ -92,13 +118,13 @@ impl<'a> Ground<'a> {
             Some((at.clone(), lent.title.clone()))
         };
         let titles = places.iter().filter_map(title).collect();
-        let outlets = plugins.iter();
-        let outlets = outlets.map(|(by, one)| (by.clone(), Outlets::now(one)));
+        let outlets = on_here().map(|(by, one)| (by.clone(), one.outlets()));
         let keys = KeysHere::new(paths.clone(), outlets.collect(), titles);
         Self {
             on,
             paths,
-            plugins,
+            mine,
+            others,
             places,
             barred: RefCell::default(),
             keys: Rc::new(keys),
@@ -117,13 +143,14 @@ impl<'a> Ground<'a> {
         &self.keys
     }
 
-    pub fn record(&self, by: &Whose) -> Option<&'a Installed> {
-        let one = self.plugins.iter().find(|(one, _)| one == by);
-        one.map(|(_, record)| *record)
-    }
-
-    fn judged(&self, by: &Whose) -> Option<StandsNow<'a>> {
-        self.record(by).map(StandsNow::of)
+    /// The plugin of a mirror, or nothing when the person does not want it on.
+    pub fn judged(&self, by: &Whose) -> Option<&dyn Mirrored> {
+        let mine = self.mine.as_ref().filter(|(one, _)| one == by);
+        let other = || self.others.iter().find(|(one, _)| one == by);
+        match mine {
+            Some((_, one)) => Some(*one),
+            None => other().map(|(_, one)| one as &dyn Mirrored),
+        }
     }
 
     /// What each mirror has to keep now, and what it cannot even look at.
@@ -137,8 +164,8 @@ impl<'a> Ground<'a> {
             computer,
             reaches: &|by, kept, ways| self.reaches(state, by, kept, ways),
             owned: &|by, key| {
-                let record = self.record(by).ok_or(Why::Off)?;
-                store::owned(state, &self.paths.private(), record, key)
+                let judged = self.judged(by).ok_or(Why::Off)?;
+                judged.store().owned(state, &self.paths.private(), key)
             },
             sees: &|by, folder, ways| self.sees(state, by, folder, ways),
             places: &|by, place, ways| self.place(by, place, ways),
@@ -302,9 +329,9 @@ impl<'a> Ground<'a> {
         use tisty_core::api::syncing::mirror::Shell;
 
         self.may_call(by, place)?;
-        let (record, lent) = (self.record(by).ok_or(Why::Off)?, self.lent(by, place)?);
+        let (judged, lent) = (self.judged(by).ok_or(Why::Off)?, self.lent(by, place)?);
         let key =
-            super::naming::key(&self.paths.plugins(), record, one).map_err(|_| Why::Unapproved)?;
+            super::naming::key(&self.paths.plugins(), judged, one).map_err(|_| Why::Unapproved)?;
         let there = wiring::hooks_place(lent.distro.as_deref()).map_err(|_| Why::Failed)?;
         if !there.open {
             return Err(Why::Failed);

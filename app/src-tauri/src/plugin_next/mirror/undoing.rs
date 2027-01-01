@@ -17,7 +17,6 @@ use tisty_core::api::syncing::mirror::{
 use tisty_core::api::syncing::pieces::Piece;
 use tisty_core::event::Whose;
 use tisty_core::model::DocId;
-use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::files::PlaceUse;
 use tisty_plugin::calls::mirror::{MirrorDrop, MirrorDropOf};
 use tisty_plugin::calls::things::{Outcome, Settled, Thing};
@@ -29,12 +28,11 @@ use ulid::Ulid;
 use super::here::{Ground, named};
 use super::list::{Looked, says, standing_of};
 use super::pausing::Who;
-use crate::plugin_bridge::lacks;
 use crate::plugin_next::live::moved;
 use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::doc_named;
-use crate::plugins::kept::mirrors::Mirrored;
+use crate::plugins::kept::mirrors::{AsItAsked, Mirrored};
 use crate::plugins::kept::placed::standing::{Here as Computer, on_this_computer, shown};
 use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal, Session};
@@ -63,8 +61,7 @@ impl Undoing {
 #[derive(Debug, Clone)]
 struct Sheet {
     ticket: String,
-    /// The plugin and all it may do when it asked.
-    record: Installed,
+    plugin: AsItAsked,
     window: String,
     who: Who,
     /// When it was asked for, and not when all of it was found.
@@ -206,7 +203,7 @@ pub(super) fn over<T>(
 pub fn ask(
     session: &Mutex<Session>,
     undoing: &Undoing,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     (window, who): (&str, Who),
     asked: &MirrorDrop,
     looks: Looks<'_>,
@@ -214,9 +211,11 @@ pub fn ask(
     let since = Instant::now();
     let looked = Looked::of(session);
     // Its mirrors may have been set on another computer, where it talked with an agent.
-    crate::plugins::kept::synced::heard(&looked.paths.private(), record, &looked.state)?;
-    let what = found(&looked, record, asked)?;
-    let plan = over(looks, |on| planned(&looked, on, record, &what))??;
+    plugin
+        .store()
+        .heard(&looked.paths.private(), &looked.state)?;
+    let what = found(&looked, plugin, asked)?;
+    let plan = over(looks, |on| planned(&looked, on, plugin, &what))??;
     // Several go all or none, so the person is not asked for what cannot be done.
     let halts = what.docs.len() > 1 && plan.stood.iter().any(keeps);
     if halts && plan.reads {
@@ -230,7 +229,7 @@ pub fn ask(
     }
     let sheet = Sheet {
         ticket,
-        record: record.clone(),
+        plugin: plugin.as_it_asked(),
         window: window.to_owned(),
         who,
         since,
@@ -239,24 +238,24 @@ pub fn ask(
     };
     let mut sheets = undoing.sheets();
     // A slower one from before does not take the place of what the person sees now.
-    if (sheets.get(&record.id)).is_none_or(|one| one.since <= since) {
-        sheets.insert(record.id.clone(), sheet);
+    if (sheets.get(plugin.id())).is_none_or(|one| one.since <= since) {
+        sheets.insert(plugin.id().to_owned(), sheet);
     }
     Ok(told)
 }
 
 /// One of another plugin is answered as one that is not there, and so is a thing it does not reach.
-fn found(looked: &Looked, record: &Installed, asked: &MirrorDrop) -> Result<What, Fault> {
-    let (state, by, key) = (&looked.state, whose(record), asked.mirror.as_str());
+fn found(looked: &Looked, plugin: &dyn Mirrored, asked: &MirrorDrop) -> Result<What, Fault> {
+    let (state, by, key) = (&looked.state, plugin.whose(), asked.mirror.as_str());
     let mut all = state.mirrors();
     let set = all.find(|one| *one.whose == by && one.key == key);
     let union = set.and_then(|one| one.union).ok_or(Refused::Missing)?;
     let remove = asked.remove.0 == Some(true);
     let docs = match &asked.of.0 {
         None => BTreeSet::new(),
-        Some(MirrorDropOf::One(one)) => [doc_of(state, record, one)?].into(),
+        Some(MirrorDropOf::One(one)) => [doc_of(state, plugin, one)?].into(),
         Some(MirrorDropOf::Several(all)) => {
-            let docs = all.iter().map(|one| doc_of(state, record, one));
+            let docs = all.iter().map(|one| doc_of(state, plugin, one));
             let docs: BTreeSet<DocId> = docs.collect::<Result<_, _>>()?;
             // Taken for nothing in particular, it would be all of the mirror.
             if docs.is_empty() {
@@ -280,8 +279,8 @@ fn found(looked: &Looked, record: &Installed, asked: &MirrorDrop) -> Result<What
     if !remove && what.docs.is_empty() && !what.is_whole() {
         return Err(Fault::invalid("remove"));
     }
-    if remove && !holds(record, OUT) {
-        return Err(lacks::of(record, OUT).into());
+    if remove && !plugin.holds(OUT) {
+        return Err(plugin.lacks(OUT).into());
     }
     // What it only brings is somebody else's, and Tisty never wrote it.
     match remove && !union.ways.out {
@@ -290,7 +289,7 @@ fn found(looked: &Looked, record: &Installed, asked: &MirrorDrop) -> Result<What
     }
 }
 
-fn doc_of(state: &State, record: &Installed, one: &Thing) -> Result<DocId, Fault> {
+fn doc_of(state: &State, plugin: &dyn Mirrored, one: &Thing) -> Result<DocId, Fault> {
     let Thing::Doc {
         doc,
         entry: None,
@@ -300,7 +299,7 @@ fn doc_of(state: &State, record: &Installed, one: &Thing) -> Result<DocId, Fault
         return Err(Fault::invalid("of"));
     };
     let kept = doc_named(state, doc.as_str());
-    let kept = kept.filter(|kept| StandsNow::of(record).knows_of(state, kept));
+    let kept = kept.filter(|kept| plugin.knows_of(state, kept));
     Ok(kept.ok_or(Refused::Missing)?.id)
 }
 
@@ -326,29 +325,28 @@ fn places(looked: &Looked, by: &Whose, what: &What) -> Result<BTreeSet<String>, 
 fn ground<'a>(
     looked: &'a Looked,
     on: &'a Computer<'a>,
-    records: &'a [Installed],
-    by: &Whose,
+    (plugin, others): (&'a dyn Mirrored, &'a [Installed]),
     places: &BTreeSet<String>,
 ) -> Ground<'a> {
     let mut all = named(&looked.state);
-    all.extend(places.iter().map(|place| (by.clone(), place.clone())));
-    Ground::of(on, &looked.paths, records, all)
+    all.extend(places.iter().map(|place| (plugin.whose(), place.clone())));
+    Ground::asked_by(on, &looked.paths, (plugin, others), all)
 }
 
 fn planned(
     looked: &Looked,
     on: &Computer<'_>,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     what: &What,
 ) -> Result<Plan, Refused> {
-    let (state, by, book) = (&looked.state, whose(record), looked.book()?);
+    let (state, by, book) = (&looked.state, plugin.whose(), looked.book()?);
     let mut sets = state.mirrors();
     let set = sets.find(|one| *one.whose == by && one.key == what.key);
     let set = set.ok_or(Refused::Missing)?;
     let (name, print) = (set.name(), set.print());
     let places = places(looked, &by, what)?;
-    let records = looked.records(record);
-    let ground = ground(looked, on, &records, &by, &places);
+    let others = looked.others(plugin.id());
+    let ground = ground(looked, on, (plugin, &others), &places);
     let laid = ground.laid(state, &looked.here, &book);
     let due = laid.due.iter().filter(|one| one.mirror == name);
     let docs = due
@@ -378,7 +376,7 @@ fn planned(
         one.mirror == name && one.doc.is_none() && one.at.is_none() && here
     });
     let taken = match (untold, &set.union) {
-        (true, Some(union)) => super::kept::takes(looked, record, union, &what.docs),
+        (true, Some(union)) => super::kept::takes(looked, plugin, union, &what.docs),
         _ => BTreeSet::new(),
     };
     let in_it = |doc: &DocId| taken.contains(doc) || there(doc);
@@ -419,7 +417,7 @@ fn planned(
     });
     let may_read = |one: &Stood| {
         let place = place_in(&roots, &one.at);
-        holds(record, super::DOCS) && place.is_some_and(|place| ground.reads(&by, place, &one.at))
+        plugin.holds(super::DOCS) && place.is_some_and(|place| ground.reads(&by, place, &one.at))
     };
     let reads = stood.iter().filter(|one| keeps(one)).all(may_read);
     let named = |place: &String| {
@@ -542,36 +540,38 @@ fn undone(
 ) -> Answer<Settled> {
     crate::plugins::kept::found::caught_up(session).map_err(|_| Refusal::of("unwritable"))?;
     let looked = Looked::of(session);
-    let (record, what) = (&asked.record, &asked.what);
+    let what = &asked.what;
     let gone = over(looks, |on| {
-        let plan = planned(&looked, on, record, what);
+        let was = StandsNow::of(asked.plugin.as_it_was());
+        let plan = planned(&looked, on, &was, what);
         if !plan.is_ok_and(|plan| plan == asked.plan) {
             return Err(Refusal::of("undoneChanged"));
         }
         // The permissions and the plugin itself may have been taken back while all this was looked at.
-        if now().as_ref() != Some(record) {
-            return Err(Refusal::of("stopped"));
-        }
-        taken(&looked, on, asked)
+        let record = now().filter(|one| asked.plugin.is(one));
+        let record = record.ok_or_else(|| Refusal::of("stopped"))?;
+        taken(&looked, on, &record, asked)?;
+        Ok(record)
     });
-    gone.map_err(|_| Refusal::of("unwritable"))??;
+    let record = gone.map_err(|_| Refusal::of("unwritable"))??;
+    let plugin = &StandsNow::of(&record);
     // The files go first, with the mirror paused: cut in between, nothing writes them again.
     if what.is_whole() {
-        super::dropping::drop(session, record, &what.key).map_err(|_| Refusal::of("unwritable"))?;
+        super::dropping::drop(session, plugin, &what.key).map_err(|_| Refusal::of("unwritable"))?;
     }
-    let released = what.released(&mirror_of(&whose(record), &what.key));
+    let released = what.released(&mirror_of(&plugin.whose(), &what.key));
     if !released.is_empty() {
-        super::pausing::release(session, record, &released)
+        super::pausing::release(session, plugin, &released)
             .map_err(|_| Refusal::of("unwritable"))?;
     }
     Ok(super::settled(Outcome::Done))
 }
 
 /// What the person could not take away whole stands still by their word, so its plugin does not let it go on.
-fn stays_still(looked: &Looked, asked: &Sheet) -> Answer<()> {
+fn stays_still(looked: &Looked, by: &Whose, asked: &Sheet) -> Answer<()> {
     let machine = looked.machine().ok_or_else(|| Refusal::of("unwritable"))?;
     let what = Pause {
-        mirror: mirror_of(&whose(&asked.record), &asked.what.key),
+        mirror: mirror_of(by, &asked.what.key),
         doc: None,
         place: None,
     };
@@ -579,17 +579,17 @@ fn stays_still(looked: &Looked, asked: &Sheet) -> Answer<()> {
         .map_err(|_| Refusal::of("unwritable"))
 }
 
-fn taken(looked: &Looked, on: &Computer<'_>, asked: &Sheet) -> Answer<()> {
-    let told = goes(looked, on, asked);
+fn taken(looked: &Looked, on: &Computer<'_>, record: &Installed, asked: &Sheet) -> Answer<()> {
+    let told = goes(looked, on, record, asked);
     let half = matches!(&told, Err(why) if why.code == "undoneHalf");
     if half && asked.who == Who::Person {
-        stays_still(looked, asked)?;
+        stays_still(looked, &whose(record), asked)?;
     }
     told
 }
 
-fn goes(looked: &Looked, on: &Computer<'_>, asked: &Sheet) -> Answer<()> {
-    let (record, plan) = (&asked.record, &asked.plan);
+fn goes(looked: &Looked, on: &Computer<'_>, record: &Installed, asked: &Sheet) -> Answer<()> {
+    let plan = &asked.plan;
     let machine = looked.machine().ok_or_else(|| Refusal::of("unwritable"))?;
     let (home, records, by) = (looked.home(), looked.records(record), whose(record));
     let (goes, stays): (Vec<_>, Vec<_>) =

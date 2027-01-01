@@ -4,25 +4,19 @@ use serde_json::Value;
 use tisty_core::State;
 use tisty_core::api::syncing::mirror::{Of, Union};
 use tisty_core::model::{DocId, Kept};
-use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::mirror::{
     MirrorAsked, MirrorDrop, MirrorList, MirrorPause, MirrorRun, MirrorSet,
 };
 use tisty_plugin::calls::things::{Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Refused, json, read};
-use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
-use super::Asked;
+use super::Called;
 use crate::Session;
 use crate::answers::agents_switched::{self, LetGo};
-use crate::plugin_bridge::lacks;
-use crate::plugins::door::folders::folder_known;
-use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::doc_named;
 use crate::plugins::kept::mirrors::{DOCS, Mirrored};
-use crate::plugins::kept::stored as store;
 
 mod asked;
 pub mod clashes;
@@ -50,10 +44,10 @@ pub mod yeses;
 
 pub(crate) use asked::needs;
 
-pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
+pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
     let session = asked.app.state::<Mutex<Session>>();
-    if crate::plugin_mirroring::goes_over_first(asked.app, asked.record) {
+    if crate::plugin_mirroring::goes_over_first(asked.app, asked.pass) {
         return Err(Refused::Busy.into());
     }
     match asked.door.name {
@@ -62,27 +56,27 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
             let args = read::<MirrorSet>(asked.args)?;
             caught_up(&session)?;
             let setting = asked.app.state::<setting::Setting>();
-            let (record, window) = (asked.record, asked.label);
+            let (plugin, window) = (asked.pass, asked.label);
             let tries = &setting::on_this_one;
-            let shown = setting::ask(&session, &setting, record, window, args, tries)?;
+            let shown = setting::ask(&session, &setting, plugin, window, args, tries)?;
             Ok(json(&shown)?)
         }
         "mirror.list" => {
             let args = read::<MirrorList>(asked.args)?;
             caught_up(&session)?;
-            Ok(json(&list::list(&session, asked.record, args)?)?)
+            Ok(json(&list::list(&session, asked.pass, args)?)?)
         }
         // Shown to the person too, and the plugin hears only how it ended.
         "mirror.drop" => {
             let args = read::<MirrorDrop>(asked.args)?;
             caught_up(&session)?;
             let undoing = asked.app.state::<undoing::Undoing>();
-            let (record, window) = (asked.record, asked.label);
+            let (plugin, window) = (asked.pass, asked.label);
             let looks = &undoing::on_this_one;
             let shown = undoing::ask(
                 &session,
                 &undoing,
-                record,
+                plugin,
                 (window, pausing::Who::Plugin),
                 &args,
                 looks,
@@ -92,22 +86,22 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         "mirror.run" => {
             let args = read::<MirrorRun>(asked.args)?;
             caught_up(&session)?;
-            let goes = || crate::plugin_mirroring::now(asked.app, &asked.record.id, asked.stopped);
-            Ok(json(&running::run(&session, asked.record, &args, &goes)?)?)
+            let goes = || crate::plugin_mirroring::now(asked.app, asked.pass.id(), asked.stopped);
+            Ok(json(&running::run(&session, asked.pass, &args, &goes)?)?)
         }
         "mirror.pause" => {
             let args = read::<MirrorPause>(asked.args)?;
             caught_up(&session)?;
             let mirror = args.mirror.0.as_ref().map(|one| one.as_str());
             let place = args.place.0.as_ref().map(|one| one.as_str());
-            let (id, let_go) = (&asked.record.id, LetGo { mirror, place });
+            let (id, let_go) = (asked.pass.id(), LetGo { mirror, place });
             let off = !args.paused
                 && agents_switched::off_by_switch(&session, id, &let_go)
                     .map_err(|_| Refused::Failed)?;
             if off {
                 return Ok(json(&settled(Outcome::Waiting))?);
             }
-            let answer = pausing::pause(&session, asked.record, &args, pausing::Who::Plugin)?;
+            let answer = pausing::pause(&session, asked.pass, &args, pausing::Who::Plugin)?;
             super::live::moved(asked.app, MIRROR, Some(id));
             crate::plugin_mirroring::noted(asked.app);
             Ok(json(&settled(answer))?)
@@ -126,64 +120,63 @@ fn settled(answer: Outcome) -> Settled {
 }
 
 /// The union one mirror asks for, once the plugin holds what each of its ways takes and reaches what it names.
-fn union(looked: &list::Looked, record: &Installed, one: MirrorAsked) -> Result<Union, Fault> {
+fn union(looked: &list::Looked, plugin: &dyn Mirrored, one: MirrorAsked) -> Result<Union, Fault> {
     let state: &State = &looked.state;
     let needs: Vec<_> = asked::needs(asked::ways(one.way)).collect();
-    if let Some(lacking) = needs.iter().find(|one| !holds(record, one)) {
-        return Err(lacks::of(record, lacking).into());
+    if let Some(lacking) = needs.iter().find(|one| !plugin.holds(one)) {
+        return Err(plugin.lacks(lacking).into());
     }
     let finds = |id: &str| -> Option<DocId> {
         let kept = doc_named(state, id)?;
         (needs.iter())
-            .all(|permission| StandsNow::of(record).reaches(state, kept, permission))
+            .all(|permission| plugin.reaches(state, kept, permission))
             .then_some(kept.id)
     };
     let names = asked::Names {
         docs: &finds,
-        keeps: &|key| store::keeps(state, &looked.paths.private(), record, key),
+        keeps: &|key| plugin.store().keeps(state, &looked.paths.private(), key),
     };
     let union = asked::union_of(one, &names)?;
-    allowed(state, record, &union)?;
+    allowed(state, plugin, &union)?;
     Ok(union)
 }
 
 /// What a mirror takes of its plugin besides its ways and each thing it names.
-fn allowed(state: &State, record: &Installed, union: &Union) -> Result<(), Fault> {
+fn allowed(state: &State, plugin: &dyn Mirrored, union: &Union) -> Result<(), Fault> {
     if let Some(folder) = union.of.folder {
-        let known = |one: &str| folder_known(state, record, one, folder);
-        let sees = |one: &str| known(one) && (!holds(record, DOCS) || known(DOCS));
+        let known = |one: &str| plugin.knows_folder(state, folder, one);
+        let sees = |one: &str| known(one) && (!plugin.holds(DOCS) || known(DOCS));
         if !asked::needs(union.ways).all(sees) {
             return Err(Refused::Missing.into());
         }
     }
-    if chosen_by_words(union) && !holds(record, DOCS) {
-        return Err(lacks::of(record, DOCS).into());
+    if chosen_by_words(union) && !plugin.holds(DOCS) {
+        return Err(plugin.lacks(DOCS).into());
     }
     // Whatever the file is, another program runs what goes there.
     let runs = union.to.iter().any(|one| !one.calls.is_empty());
-    if runs && !holds(record, here::RUNNABLE) {
-        return Err(lacks::of(record, here::RUNNABLE).into());
+    if runs && !plugin.holds(here::RUNNABLE) {
+        return Err(plugin.lacks(here::RUNNABLE).into());
     }
     Ok(())
 }
 
 /// Whether its plugin could set a mirror again with what it says now, which another computer may have said.
-fn settable(looked: &list::Looked, record: &Installed, union: &Union) -> bool {
+fn settable(looked: &list::Looked, plugin: &dyn Mirrored, union: &Union) -> bool {
     let state: &State = &looked.state;
-    let judged = StandsNow::of(record);
-    let may = |kept: &Kept| asked::needs(union.ways).all(|one| judged.reaches(state, kept, one));
+    let may = |kept: &Kept| asked::needs(union.ways).all(|one| plugin.reaches(state, kept, one));
     let there = |id: &DocId| state.papers().find(|one| one.id == *id).is_some_and(may);
-    let keeps = |key: &String| store::keeps(state, &looked.paths.private(), record, key);
-    asked::needs(union.ways).all(|one| holds(record, one))
+    let keeps = |key: &String| plugin.store().keeps(state, &looked.paths.private(), key);
+    asked::needs(union.ways).all(|one| plugin.holds(one))
         && (union.of.docs.iter().chain(&union.of.parent)).all(there)
         && union.own.iter().all(|key| matches!(keeps(key), Ok(true)))
-        && allowed(state, record, union).is_ok()
+        && allowed(state, plugin, union).is_ok()
 }
 
 /// The one thing a call names. What the plugin does not see, or none of its mirrors keeps, is as if it were not there.
 fn one_of(
     looked: &list::Looked,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     of: &Thing,
     seen: &dyn Fn(&Kept) -> bool,
 ) -> Result<Of, Fault> {
@@ -198,7 +191,7 @@ fn one_of(
             Ok(kept.ok_or(Refused::Missing)?.id.into())
         }
         Thing::Own { own, version: None } => {
-            let by = crate::plugins::kept::synced::whose(record);
+            let by = plugin.whose();
             let its = state.mirrors().filter(|set| *set.whose == by);
             let mut its = its.filter_map(|set| set.union);
             match its.any(|union| union.own.contains(own.as_str())) {

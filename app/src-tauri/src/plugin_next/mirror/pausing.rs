@@ -18,7 +18,6 @@ use crate::plugin_next::live::moved;
 use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::mirrors::Mirrored;
-use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal, Session, held};
 
 /// Who asks. What the person paused goes on only when they say it.
@@ -30,9 +29,9 @@ pub enum Who {
 
 /// Whether all that goes to a place stands still, or nothing when nothing goes there. One thing alone paused there is
 /// not all of it.
-pub fn place_paused(session: &Mutex<Session>, plugin: &Installed, place: &str) -> Option<bool> {
+pub fn place_paused(session: &Mutex<Session>, plugin: &dyn Mirrored, place: &str) -> Option<bool> {
     let looked = Looked::of(session);
-    let by = whose(plugin);
+    let by = plugin.whose();
     let goes = |set: &Set<'_>| *set.whose == by && names(set, place);
     let mut all = looked.state.mirrors().filter(goes).peekable();
     all.peek()?;
@@ -55,16 +54,16 @@ fn names(set: &Set<'_>, place: &str) -> bool {
 /// still holds it.
 pub fn pause(
     session: &Mutex<Session>,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     asked: &MirrorPause,
     who: Who,
 ) -> Result<Outcome, Fault> {
     let looked = Looked::of(session);
-    let what = named(&looked, record, asked, who)?;
+    let what = named(&looked, plugin, asked, who)?;
     let machine = looked.machine().ok_or(Refused::Failed)?;
     let on = asked.paused;
     let back = who == Who::Person && !on;
-    let said = back.then(|| released(session, record, (&what, false)));
+    let said = back.then(|| released(session, plugin, (&what, false)));
     let said = said.transpose()?;
     let told = Book::change(&looked.home(), machine, |book| {
         let mut then = book.clone();
@@ -102,26 +101,26 @@ pub fn pause(
 /// is out by then.
 fn released(
     session: &Mutex<Session>,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     what: (&[Pause], bool),
 ) -> Result<Released, Fault> {
     let mut now = held(session);
     let (at, by) = (Timestamp::now(), now.config.device_id.clone());
-    let ops = now.state.releasing(&by, at, &whose(record), what);
+    let ops = now.state.releasing(&by, at, &plugin.whose(), what);
     let ops = ops.map_err(|_| Refused::Failed)?;
-    crate::plugins::kept::stored::keep(&mut now, record, RELEASED, at, ops)?;
+    plugin.store().keep(&mut now, RELEASED, at, ops)?;
     Ok(now.state.released())
 }
 
 /// Takes those out of their mirrors with their files as they are, on every computer, until the person lets them back in.
 pub(super) fn release(
     session: &Mutex<Session>,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     what: &[Pause],
 ) -> Result<(), Fault> {
     let looked = Looked::of(session);
     let machine = looked.machine().ok_or(Refused::Failed)?;
-    let said = released(session, record, (what, true))?;
+    let said = released(session, plugin, (what, true))?;
     let told = Book::change(&looked.home(), machine, |book| book.releases(said));
     told.map(drop).map_err(|_| Refused::Failed.into())
 }
@@ -137,15 +136,15 @@ fn lets_go(book: &mut Book, mirror: &str) {
 
 fn named(
     looked: &Looked,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     asked: &MirrorPause,
     who: Who,
 ) -> Result<Vec<Pause>, Fault> {
-    let (state, by) = (&looked.state, whose(record));
+    let (state, by) = (&looked.state, plugin.whose());
     let place = asked.place.0.as_ref().map(|one| one.as_str().to_owned());
-    let seen = |kept: &_| who == Who::Person || StandsNow::of(record).knows_of(state, kept);
+    let seen = |kept: &_| who == Who::Person || plugin.knows_of(state, kept);
     let of = asked.of.0.as_ref();
-    let of = of.map(|of| super::one_of(looked, record, of, &seen));
+    let of = of.map(|of| super::one_of(looked, plugin, of, &seen));
     let doc = of.transpose()?.map(|of| of.to_string());
     let what: Vec<_> = (state.mirrors())
         .filter(|set| *set.whose == by)
@@ -173,7 +172,7 @@ pub struct Going {
 
 /// Nothing where no mirror of the plugin goes, or while the person has not chosen where that is.
 fn going(session: &Mutex<Session>, record: &Installed, place: &str) -> Option<Going> {
-    let paused = place_paused(session, record, place)?;
+    let paused = place_paused(session, &StandsNow::of(record), place)?;
     let private = Looked::of(session).paths.private();
     let all = crate::plugins::kept::placed::read(&private, &record.id).ok()?;
     let title = all.get(place)?.title.clone();
@@ -183,7 +182,8 @@ fn going(session: &Mutex<Session>, record: &Installed, place: &str) -> Option<Go
 fn turned(session: &Mutex<Session>, record: &Installed, place: &str, on: bool) -> Answer<()> {
     let asked = serde_json::from_value(json!({ "place": place, "paused": on }))
         .map_err(|_| Refusal::of("invalid"))?;
-    match pause(session, record, &asked, Who::Person).map_err(|why| why.why) {
+    let plugin = StandsNow::of(record);
+    match pause(session, &plugin, &asked, Who::Person).map_err(|why| why.why) {
         Ok(Outcome::Done) => Ok(()),
         // It goes on only once what holds more than this place does.
         Ok(_) => Err(Refusal::of("pluginPlaceHeld")),

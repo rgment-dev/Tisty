@@ -2,8 +2,10 @@ use serde_json::{Value, json};
 
 use super::super::here::tests::{EVERY, Room, holding, of_docs};
 use tisty_core::api::syncing::mirror::Pause;
+use tisty_plugin::record::Installed;
 
 use super::*;
+use crate::plugins::kept::synced::whose;
 
 fn asked(said: Value) -> MirrorRun {
     serde_json::from_value(said).unwrap()

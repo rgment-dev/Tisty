@@ -28,44 +28,6 @@ pub struct Found {
     pub by: Option<DeviceId>,
 }
 
-/// Whether the plugin keeps something under that name for itself, wherever it is. It needs the permission of its part.
-pub fn keeps(state: &State, private: &Path, record: &Installed, key: &str) -> Result<bool, Fault> {
-    let store = Store::of(record);
-    if !(store.here || store.synced) {
-        return Err(Refused::Lacks(missing(record, PERMISSION)).into());
-    }
-    let key = key.to_owned();
-    let slot = Slot { of: None, key };
-    Ok(store.found(state, private, &slot)?.is_some())
-}
-
-/// What it keeps under that name, for a mirror of its own to take.
-pub fn owned(
-    state: &State,
-    private: &Path,
-    record: &Installed,
-    key: &str,
-) -> Result<Option<Owned>, Why> {
-    let store = Store::of(record);
-    if !(store.here || store.synced) {
-        return Err(Why::Unagreed);
-    }
-    let key = key.to_owned();
-    let slot = Slot { of: None, key };
-    let found = store.found(state, private, &slot);
-    Ok(found.map_err(|_| Why::Failed)?.map(|one| Owned {
-        value: one.value,
-        by: one.by,
-    }))
-}
-
-/// When what travels under that name was last written. What stays on this computer may have no date.
-pub fn wrote(state: &State, record: &Installed, key: &str) -> Option<Timestamp> {
-    let key = key.to_owned();
-    let drawer = state.plugin_data.drawer(&whose(record), OWN)?;
-    Some(drawer.get(&Slot { of: None, key })?.at)
-}
-
 /// What one plugin keeps, wherever it is: in its names, beside them, or in the log. Each part answers only to its own
 /// permission.
 pub struct Store<'a> {
@@ -81,6 +43,53 @@ impl<'a> Store<'a> {
             here: holds(record, PERMISSION),
             synced: holds(record, SYNCED),
         }
+    }
+
+    /// Whether the plugin keeps something under that name for itself, wherever it is. It needs the permission of its part.
+    pub fn keeps(&self, state: &State, private: &Path, key: &str) -> Result<bool, Fault> {
+        if !(self.here || self.synced) {
+            return Err(Refused::Lacks(missing(self.record, PERMISSION)).into());
+        }
+        let key = key.to_owned();
+        let slot = Slot { of: None, key };
+        Ok(self.found(state, private, &slot)?.is_some())
+    }
+
+    /// What it keeps under that name, for a mirror of its own to take.
+    pub fn owned(&self, state: &State, private: &Path, key: &str) -> Result<Option<Owned>, Why> {
+        if !(self.here || self.synced) {
+            return Err(Why::Unagreed);
+        }
+        let key = key.to_owned();
+        let slot = Slot { of: None, key };
+        let found = self.found(state, private, &slot);
+        Ok(found.map_err(|_| Why::Failed)?.map(|one| Owned {
+            value: one.value,
+            by: one.by,
+        }))
+    }
+
+    /// When what travels under that name was last written. What stays on this computer may have no date.
+    pub fn wrote(&self, state: &State, key: &str) -> Option<Timestamp> {
+        let key = key.to_owned();
+        let drawer = state.plugin_data.drawer(&whose(self.record), OWN)?;
+        Some(drawer.get(&Slot { of: None, key })?.at)
+    }
+
+    /// Before the plugin is told anything of it here, where it may have never talked.
+    pub fn heard(&self, private: &Path, state: &State) -> Result<(), Refused> {
+        heard(private, self.record, state)
+    }
+
+    /// Writes in the log what a mirror of it has every computer keep.
+    pub fn keep(
+        &self,
+        session: &mut Session,
+        drawer: &'static str,
+        now: Timestamp,
+        ops: Vec<Op>,
+    ) -> Result<(), Fault> {
+        keep(session, self.record, drawer, now, ops)
     }
 
     pub fn seen(&self, session: &Mutex<Session>) -> Result<(Arc<State>, PathBuf), Refused> {

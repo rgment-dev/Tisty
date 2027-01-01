@@ -15,7 +15,7 @@ use super::*;
 use crate::plugin_bridge::{answer_in, call_until};
 use crate::plugins::door::pass::testing::passing;
 use crate::plugins::kept::aside;
-use crate::plugins::kept::stored::wrote;
+use crate::plugins::kept::stored::Store;
 use crate::plugins::kept::synced::whose;
 
 const OWN_ONLY: &[&str] = &["store.own", "tasks.read", "docs.read"];
@@ -200,7 +200,7 @@ fn what_is_synced_is_in_the_log_and_keeps_going_until_it_is_told_to_stay() {
 fn what_travels_says_when_it_was_written_and_what_stays_here_does_not() {
     let room = Room::new();
     let one = board(BOTH);
-    let when = || wrote(&held(&room.session).state, &one, "zoom");
+    let when = || Store::of(&one).wrote(&held(&room.session).state, "zoom");
     room.set(&one, json!({"key": "zoom", "value": 1})).unwrap();
     assert_eq!(when(), None);
     let before = Timestamp::now();

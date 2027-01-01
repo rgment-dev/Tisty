@@ -2,7 +2,6 @@ use serde_json::Value;
 use tauri::AppHandle;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::family::{Does, Door};
-use tisty_plugin::record::Installed;
 use tisty_plugin::watching::{CLOCK, DOCS as WORDS, DRAFTS, PROCESSES, TASKS};
 
 use crate::plugins::Pass;
@@ -47,40 +46,10 @@ pub struct Called<'a> {
     pub asking: &'a dyn Fn(bool),
 }
 
-/// The same for a family that does not ask the pass yet, with all that was granted.
-pub struct Asked<'a> {
-    pub app: &'a AppHandle,
-    pub label: &'a str,
-    pub record: &'a Installed,
-    pub door: &'static Door,
-    pub args: &'a Value,
-    #[cfg_attr(not(tisty_flag = "plugin_talks"), expect(dead_code))]
-    pub page: Option<&'a str>,
-    pub stopped: &'a dyn Fn() -> bool,
-    #[cfg_attr(not(tisty_flag = "plugin_talks"), expect(dead_code))]
-    pub asking: &'a dyn Fn(bool),
-}
+type Answers = fn(&Called<'_>) -> Result<Value, Fault>;
 
-impl<'a> From<&'a Called<'a>> for Asked<'a> {
-    fn from(called: &'a Called<'a>) -> Self {
-        Self {
-            app: called.app,
-            label: called.label,
-            record: called.pass.whole(),
-            door: called.door,
-            args: called.args,
-            page: called.page,
-            stopped: called.stopped,
-            asking: called.asking,
-        }
-    }
-}
-
-type Answers = fn(&Asked<'_>) -> Result<Value, Fault>;
-type AnswersWithAPass = fn(&Called<'_>) -> Result<Value, Fault>;
-
-/// The families that ask the pass for each thing, and never see what was granted.
-fn passed(name: &str) -> Option<AnswersWithAPass> {
+/// Each piece answers in its own file, by the first word of the call.
+fn answers(name: &str) -> Option<Answers> {
     Some(match name.split_once('.')?.0 {
         "activity" => activity::answer,
         "clock" => clock::answer,
@@ -90,32 +59,21 @@ fn passed(name: &str) -> Option<AnswersWithAPass> {
         "files" | "places" => files::answer,
         "history" => history::answer,
         "live" => calls::live::answer,
+        "mirror" => mirror::answer,
         "network" => network::answer,
         "processes" => scripts::answer,
         "reviews" => calls::reviews::answer,
         "store" => store::answer,
         "tasks" => tasks::tending::answer,
+        #[cfg(tisty_flag = "plugin_talks")]
+        "talks" => talks::answer,
         "texts" => texts::answer,
         _ => return None,
     })
 }
 
-/// Each piece answers in its own file, by the first word of the call.
-fn answers(name: &str) -> Option<Answers> {
-    Some(match name.split_once('.')?.0 {
-        "mirror" => mirror::answer,
-        #[cfg(tisty_flag = "plugin_talks")]
-        "talks" => talks::answer,
-        _ => return None,
-    })
-}
-
 pub fn answer(called: &Called<'_>) -> Result<Value, Fault> {
-    let name = called.door.name;
-    let said = match passed(name) {
-        Some(answer) => answer(called),
-        None => answers(name).ok_or(Refused::Unknown)?(&called.into()),
-    };
+    let said = answers(called.door.name).ok_or(Refused::Unknown)?(called);
     // Also when it failed, for it may have written a part; and to every plugin, but for what no other may read.
     if let Some(area) = moves(called.door) {
         let only = [CLOCK, PROCESSES]

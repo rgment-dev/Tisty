@@ -5,9 +5,8 @@ use std::path::Path;
 use serde::Serialize;
 use tisty_core::api::programs::scripts::{self, State};
 use tisty_core::api::syncing::mirror::Called;
-use tisty_plugin::bridge::holds;
-use tisty_plugin::record::Installed;
 
+use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::scripts::KEEP;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -31,14 +30,14 @@ pub enum Yes {
 }
 
 /// What its line is written with, or why it has none.
-pub fn key(home: &Path, record: &Installed, one: &Called) -> Result<String, Yes> {
-    let key = scripts::approved_key(home, &record.id, &one.script, one.line.as_deref());
+pub fn key(home: &Path, plugin: &dyn Mirrored, one: &Called) -> Result<String, Yes> {
+    let key = scripts::approved_key(home, plugin.id(), &one.script, one.line.as_deref());
     let key = key.map_err(|why| match why {
         None => Yes::Missing,
         Some(State::Changed | State::Unread | State::PlaceTaken) => Yes::Lapsed,
         Some(_) => Yes::Stopped,
     })?;
-    match holds(record, KEEP) {
+    match plugin.holds(KEEP) {
         true => Ok(key),
         false => Err(Yes::Stopped),
     }
@@ -46,7 +45,7 @@ pub fn key(home: &Path, record: &Installed, one: &Called) -> Result<String, Yes>
 
 pub fn shown<'a>(
     home: &Path,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     all: impl IntoIterator<Item = &'a Called>,
 ) -> Vec<ShownScript> {
     let mut told = Vec::new();
@@ -54,7 +53,7 @@ pub fn shown<'a>(
         let script = ShownScript {
             name: one.script.clone(),
             line: one.line.clone(),
-            yes: key(home, record, one).err().unwrap_or(Yes::Holds),
+            yes: key(home, plugin, one).err().unwrap_or(Yes::Holds),
         };
         if !told.contains(&script) {
             told.push(script);

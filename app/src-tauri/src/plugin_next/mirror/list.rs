@@ -14,7 +14,6 @@ use tisty_core::api::syncing::mirror::{
 use tisty_core::api::syncing::mirror::{Thing as Kept, named as mirror_of, unsigned};
 use tisty_core::event::{DeviceId, Whose};
 use tisty_core::model::{DocId, FolderId};
-use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::mirror::{
     MirrorCard, MirrorEnd, MirrorList, MirrorMay, MirrorPaused, MirrorState, MirrorWay,
     PartAgainst, PausedBy,
@@ -27,12 +26,9 @@ use super::asked::part_of;
 use super::clashes;
 use super::here::{Ground, named};
 use super::setting;
-use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::found::{doc_named, folders_up};
 use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::placed::standing::on_this_computer;
-use crate::plugins::kept::stored as store;
-use crate::plugins::kept::synced::whose;
 use crate::{Session, held};
 
 /// How many go in one page.
@@ -85,9 +81,15 @@ impl Looked {
     /// Every plugin the person wants on, since two of them may name one file. The one that asks counts as it is let in
     /// now.
     pub fn records(&self, record: &Installed) -> Vec<Installed> {
-        let mut all = self.wanted();
-        all.retain(|one| one.id != record.id);
+        let mut all = self.others(&record.id);
         all.push(record.clone());
+        all
+    }
+
+    /// The same without that one, which goes by its pass.
+    pub fn others(&self, id: &str) -> Vec<Installed> {
+        let mut all = self.wanted();
+        all.retain(|one| one.id != id);
         all
     }
 
@@ -102,24 +104,24 @@ impl Looked {
 
 pub fn list(
     session: &Mutex<Session>,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     asked: MirrorList,
 ) -> Result<Listed<MirrorCard>, Fault> {
     let looked = Looked::of(session);
-    page(&looked.state, record, told(&looked, record)?, asked)
+    page(&looked.state, plugin, told(&looked, plugin)?, asked)
 }
 
 /// What waits in the mirrors of a plugin for the person to choose. It costs nothing where it keeps none.
-pub fn torn(session: &Mutex<Session>, record: &Installed) -> Result<Vec<Torn>, Fault> {
+pub fn torn(session: &Mutex<Session>, plugin: &dyn Mirrored) -> Result<Vec<Torn>, Fault> {
     let looked = Looked::of(session);
-    let mine = whose(record);
+    let mine = plugin.whose();
     let mirrors = ["mirror.out", "mirror.in"]
         .iter()
-        .any(|one| holds(record, one));
+        .any(|one| plugin.holds(one));
     let any = mirrors && looked.state.mirrors().any(|set| *set.whose == mine);
     // A computer nobody can tell from another keeps no book, so no file of a mirror is on it.
     match any && looked.machine().is_some() {
-        true => as_told(&looked, known(&looked, record)?.1),
+        true => as_told(&looked, known(&looked, plugin)?.1),
         false => Ok(Vec::new()),
     }
 }
@@ -135,27 +137,29 @@ pub(super) fn as_told(looked: &Looked, mut torn: Vec<Torn>) -> Result<Vec<Torn>,
     Ok(torn)
 }
 
-fn told(looked: &Looked, record: &Installed) -> Result<Vec<MirrorCard>, Fault> {
-    Ok(known(looked, record)?.0)
+fn told(looked: &Looked, plugin: &dyn Mirrored) -> Result<Vec<MirrorCard>, Fault> {
+    Ok(known(looked, plugin)?.0)
 }
 
 pub(super) fn known(
     looked: &Looked,
-    record: &Installed,
+    plugin: &dyn Mirrored,
 ) -> Result<(Vec<MirrorCard>, Vec<Torn>), Fault> {
     // Its mirrors may have been set on another computer, where it talked with an agent.
-    crate::plugins::kept::synced::heard(&looked.paths.private(), record, &looked.state)?;
-    let records = looked.records(record);
+    plugin
+        .store()
+        .heard(&looked.paths.private(), &looked.state)?;
+    let others = looked.others(plugin.id());
     let cards = on_this_computer(|on| {
-        let ground = Ground::of(on, &looked.paths, &records, named(&looked.state));
-        cards_and_torn(looked, &ground, record, &looked.book()?)
+        let ground = Ground::asked_by(on, &looked.paths, (plugin, &others), named(&looked.state));
+        cards_and_torn(looked, &ground, plugin, &looked.book()?)
     });
     Ok(cards.ok_or(Refused::Failed)??)
 }
 
 fn page(
     state: &State,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     mut cards: Vec<MirrorCard>,
     asked: MirrorList,
 ) -> Result<Listed<MirrorCard>, Fault> {
@@ -167,7 +171,7 @@ fn page(
     }
     if let Some(of) = &asked.of.0 {
         if let Thing::Folder { folder } = of
-            && !sees(state, record, folder.0)
+            && !sees(state, plugin, folder.0)
         {
             cards.clear();
         }
@@ -216,10 +220,10 @@ fn print_of(card: &MirrorCard) -> String {
     format!("{}/{}", card.mirror, &print[..16])
 }
 
-fn sees(state: &State, record: &Installed, folder: FolderId) -> bool {
+fn sees(state: &State, plugin: &dyn Mirrored, folder: FolderId) -> bool {
     let any = ["mirror.out", "mirror.in"];
     any.iter()
-        .any(|one| holds(record, one) && StandsNow::of(record).still_sees(state, folder, one))
+        .any(|one| plugin.holds(one) && plugin.still_sees(state, folder, one))
 }
 
 fn inside(state: &State, one: &Thing, of: &Thing) -> bool {
@@ -283,25 +287,25 @@ pub type Stands = (MirrorState, &'static str);
 pub fn cards(
     looked: &Looked,
     ground: &Ground<'_>,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     book: &Book,
 ) -> Result<Vec<MirrorCard>, Refused> {
-    cards_and_torn(looked, ground, record, book).map(|(cards, _)| cards)
+    cards_and_torn(looked, ground, plugin, book).map(|(cards, _)| cards)
 }
 
 pub(super) fn cards_and_torn(
     looked: &Looked,
     ground: &Ground<'_>,
-    record: &Installed,
+    plugin: &dyn Mirrored,
     book: &Book,
 ) -> Result<(Vec<MirrorCard>, Vec<Torn>), Refused> {
     let state = &looked.state;
     let laid = ground.laid(state, &looked.here, book);
     let things: Vec<Kept<'_>> = laid.due.iter().map(|one| one.thing()).collect();
     let seen = foresee(&looked.home(), book, &things);
-    let mine = whose(record);
+    let mine = plugin.whose();
     // What a document says names its files, so how they stand would tell it to who may not read documents.
-    let names = holds(record, super::DOCS);
+    let names = plugin.holds(super::DOCS);
     let rivals = match names {
         true => Rivals::of(&laid),
         false => Rivals::default(),
@@ -343,7 +347,7 @@ pub(super) fn cards_and_torn(
     let teller = Teller {
         looked,
         book,
-        record,
+        plugin,
     };
     let (mut cards, mut torn) = (Vec::new(), Vec::new());
     for set in state.mirrors().filter(|set| *set.whose == mine) {
@@ -367,7 +371,7 @@ pub(super) fn cards_and_torn(
         });
         let again = lacks.then(|| {
             let it = (set.key, &*set.print(), union);
-            setting::unagreed(looked, ground, record, book, it)
+            setting::unagreed(looked, ground, plugin, book, it)
         });
         let again: Vec<End> = (again.iter().flatten())
             .map(|place| lone(place, stands(Act::Wait(Why::Unagreed))))
@@ -684,7 +688,7 @@ fn gathered(
 struct Teller<'a> {
     looked: &'a Looked,
     book: &'a Book,
-    record: &'a Installed,
+    plugin: &'a dyn Mirrored,
 }
 
 impl Teller<'_> {
@@ -753,7 +757,7 @@ impl Teller<'_> {
         let state = &self.looked.state;
         let wrote = match id {
             Some(id) => state.docs.get(&id).and_then(|one| one.wrote),
-            None => Of::key_of(doc).and_then(|key| store::wrote(state, self.record, key)),
+            None => Of::key_of(doc).and_then(|key| self.plugin.store().wrote(state, key)),
         };
         let of_each = ends.iter().filter_map(|one| {
             let clash = one.clash.as_ref()?;
@@ -775,7 +779,7 @@ impl Teller<'_> {
 
     /// Those of the whole mirror, and with a document those of it too.
     fn paused(&self, mirror: &str, doc: Option<&str>) -> Vec<MirrorPaused> {
-        let mirror = mirror_of(&whose(self.record), mirror);
+        let mirror = mirror_of(&self.plugin.whose(), mirror);
         let all = self.book.pauses_of(&mirror);
         let its = all.filter(|(one, _)| one.doc.is_none() || one.doc.as_deref() == doc);
         its.filter_map(|(one, person)| {
@@ -800,10 +804,10 @@ impl Teller<'_> {
         let looked = self.looked;
         match doc.parse::<DocId>() {
             Ok(id) => !looked.state.docs.contains_key(&id),
-            Err(_) => Of::key_in(doc, &whose(self.record)).is_some_and(|key| {
+            Err(_) => Of::key_in(doc, &self.plugin.whose()).is_some_and(|key| {
                 let private = looked.paths.private();
                 matches!(
-                    store::owned(&looked.state, &private, self.record, key),
+                    self.plugin.store().owned(&looked.state, &private, key),
                     Ok(None)
                 )
             }),
@@ -821,7 +825,7 @@ impl Teller<'_> {
         let changed = read.and_then(changed_at);
         let part = one.part.as_ref();
         Some(MirrorEnd {
-            to: to(self.record, &one.place, root, at)?,
+            to: to(self.plugin, &one.place, root, at)?,
             part: part.and_then(part_of),
             state,
             stopped: match (one.short.out, one.short.back) {
@@ -847,7 +851,7 @@ impl Teller<'_> {
     }
 
     fn thing(&self, doc: &str) -> Option<Thing> {
-        thing(&self.looked.state, self.record, doc)
+        thing(&self.looked.state, self.plugin, doc)
     }
 }
 
@@ -870,13 +874,13 @@ fn against(one: Against) -> PartAgainst {
 }
 
 /// A thing as a plugin names it, or nothing when it does not reach it or another one keeps it.
-pub fn thing(state: &State, record: &Installed, doc: &str) -> Option<Thing> {
-    if let Some(key) = Of::key_in(doc, &whose(record)) {
+pub fn thing(state: &State, plugin: &dyn Mirrored, doc: &str) -> Option<Thing> {
+    if let Some(key) = Of::key_in(doc, &plugin.whose()) {
         return serde_json::from_value(json!({ "own": key })).ok();
     }
     let id: DocId = doc.parse().ok()?;
     let kept = state.docs.get(&id)?;
-    StandsNow::of(record)
+    plugin
         .knows_of(state, kept)
         .then(|| serde_json::from_value(json!({ "doc": kept.file })).ok())
         .flatten()
@@ -885,13 +889,13 @@ pub fn thing(state: &State, record: &Installed, doc: &str) -> Option<Thing> {
 /// A file as a plugin names it: by its place, never by where it is. Its name may say a title or any field of the
 /// document, so who may not read documents is told the place alone.
 pub fn to(
-    record: &Installed,
+    plugin: &dyn Mirrored,
     place: &str,
     root: Option<&Path>,
     at: Option<&Path>,
 ) -> Option<Thing> {
     let mut to = json!({ "place": place });
-    let at = at.filter(|_| holds(record, super::DOCS));
+    let at = at.filter(|_| plugin.holds(super::DOCS));
     let inside = at
         .zip(root)
         .and_then(|(at, root)| at.strip_prefix(root).ok());

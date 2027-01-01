@@ -23,6 +23,7 @@ use crate::answers::agents_gate::gated_on;
 use crate::answers::agents_rest;
 use crate::plugin_next::mirror::here::{Ground as Judge, named};
 use crate::plugin_sheets::{lets_mirrors_out, mirrors_agents};
+use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::placed::carried::keep_used;
 use crate::plugins::kept::placed::led::Called;
 use crate::plugins::kept::placed::standing::Here as Computer;
@@ -89,9 +90,11 @@ impl Led {
 
 /// Whether what it asks of its mirrors has to wait, as the old round is still the one that writes. Once it was told that
 /// it cannot go over, nothing is waited for.
-pub(super) fn busy(tries: &Tries, (data, machine): (&Path, &str), record: &Installed) -> bool {
-    mirrors_agents(record)
-        && lets_mirrors_out(record)
+pub(super) fn busy(tries: &Tries, (data, machine): (&Path, &str), plugin: &dyn Mirrored) -> bool {
+    (plugin.speaks_next() && plugin.whose() == whose())
+        && ["mirror.out", "mirror.obeyed"]
+            .iter()
+            .all(|one| plugin.holds(one))
         && tries.failed.load(Ordering::Relaxed) < TRIES
         && !matches!(Led::of(data, machine), Led::Nothing | Led::Over(_))
 }

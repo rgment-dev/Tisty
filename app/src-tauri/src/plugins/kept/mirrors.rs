@@ -1,13 +1,38 @@
 use tisty_core::State;
 use tisty_core::api::syncing::mirror::Lands;
+use tisty_core::event::Whose;
 use tisty_core::model::{FolderId, Kept};
+use tisty_plugin::calls::Refused;
+use tisty_plugin::record::Installed;
+
+use crate::plugin_passing::Outlets;
+use crate::plugins::kept::stored::Store;
 
 pub(crate) const DOCS: &str = "docs.read";
 pub(crate) const BACK: &str = "mirror.in";
 
 /// What the mirrors ask of a plugin. They are told yes or no, and never what it was granted.
 pub(crate) trait Mirrored {
+    fn id(&self) -> &str;
+
+    fn whose(&self) -> Whose;
+
+    /// Whether it is one of 1.1.
+    fn speaks_next(&self) -> bool;
+
     fn holds(&self, permission: &str) -> bool;
+
+    /// What it is told without that permission.
+    fn lacks(&self, permission: &'static str) -> Refused;
+
+    /// What it keeps for itself, in the parts it may use.
+    fn store(&self) -> Store<'_>;
+
+    /// What tells who reads a password it is given.
+    fn outlets(&self) -> Outlets;
+
+    /// For a sheet to tell, once the person answers, whether it is still the one that asked.
+    fn as_it_asked(&self) -> AsItAsked;
 
     /// What the plugin could not read by itself is not there for it, and a folder the person narrowed its reading to
     /// holds here too.
@@ -20,6 +45,9 @@ pub(crate) trait Mirrored {
     /// a folder below it, which it may see, would tell that the one above holds it.
     fn still_sees(&self, state: &State, folder: FolderId, permission: &str) -> bool;
 
+    /// Whether a folder is there for it by that permission, by itself or by a document in it.
+    fn knows_folder(&self, state: &State, folder: FolderId, permission: &str) -> bool;
+
     /// Whether some permission of the mirrors lets the plugin see that a document is there.
     fn knows_of(&self, state: &State, kept: &Kept) -> bool;
 
@@ -29,4 +57,23 @@ pub(crate) trait Mirrored {
     /// Whether what a mirror of it brings may go to that folder: one that is there, not put away, not of an assistant, and
     /// where the person lets it bring.
     fn brings_to(&self, state: &State, lands: Lands) -> bool;
+}
+
+/// A plugin and all it could do when it asked. It judges nothing: it only tells whether another one is the same.
+#[derive(Debug, Clone)]
+pub(crate) struct AsItAsked(Installed);
+
+impl AsItAsked {
+    pub(crate) fn of(record: &Installed) -> Self {
+        Self(record.clone())
+    }
+
+    /// Only to tell whether what was asked for changed: what may be done now is judged by the plugin as it stands.
+    pub(crate) fn as_it_was(&self) -> &Installed {
+        &self.0
+    }
+
+    pub(crate) fn is(&self, now: &Installed) -> bool {
+        self.0 == *now
+    }
 }

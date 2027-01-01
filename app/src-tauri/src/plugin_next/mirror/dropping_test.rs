@@ -3,6 +3,7 @@ use tisty_core::api::syncing::mirror::Pause;
 use super::super::here::tests::{EVERY, Room, holding, of_docs};
 use super::*;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::synced::whose;
 
 #[test]
 fn a_mirror_that_goes_takes_nothing_away_and_its_name_brings_back_no_pause_of_the_person() {
