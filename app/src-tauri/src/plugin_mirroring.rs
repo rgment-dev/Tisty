@@ -17,7 +17,7 @@ use tisty_core::witness::{self, Fact, channel};
 use tisty_platform::watching::{Watch, watch};
 use tisty_plugin::calls::Refused;
 use tisty_plugin::record::Installed;
-use tisty_plugin::watching::MIRROR;
+use tisty_plugin::watching::{MIRROR, PROCESSES};
 
 use crate::plugin_next::live;
 use crate::plugin_next::mirror::forming::Forms;
@@ -428,6 +428,9 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
                     let text = |lang: &str| crate::native::with(lang, said, &[]);
                     crate::plugin_bridge::notice_of_a_mirror(app, &whose().plugin, "", text)
                 });
+                if one.hooks(&|| crate::wiring::hooks_place(None).ok()) == Some(true) {
+                    live::moved(app, PROCESSES, Some(&whose().plugin));
+                }
                 crossed
             })
             .unwrap_or_default()

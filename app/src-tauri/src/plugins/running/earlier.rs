@@ -1,10 +1,11 @@
 //! The scripts approved before each kept which plugin asked for it. They are the person's to take back, in Settings.
 
-use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
+use tisty_core::Paths;
 use tisty_core::api::programs::scripts;
+use tisty_core::api::syncing::agents::hooks_went::HooksWent;
 use tisty_plugin::calls::scripts::ScriptState;
 
 use crate::answers::agents_sync;
@@ -71,9 +72,13 @@ pub struct Sheet {
     script: Shown,
 }
 
-fn every(data: &Path) -> Vec<(Which, scripts::Earlier)> {
-    scripts::earlier(data, &agents_sync::here())
+// One that went over to the scripts of its plugin is told there.
+fn every(paths: &Paths) -> Vec<(Which, scripts::Earlier)> {
+    let (data, here) = (paths.data(), agents_sync::here());
+    let over = HooksWent::told_twice(data, &here, &paths.plugins());
+    scripts::earlier(data, &here)
         .into_iter()
+        .filter(|one| one.distro_id.is_some() || !over.contains(&one.standing.name))
         .map(|one| {
             let which = Which {
                 distro: one.distro_id.clone(),
@@ -89,8 +94,8 @@ fn programs(one: &scripts::Earlier) -> Vec<String> {
     one.callers.iter().map(named).collect()
 }
 
-fn seen(data: &Path) -> Vec<Seen> {
-    every(data)
+fn seen(paths: &Paths) -> Vec<Seen> {
+    every(paths)
         .into_iter()
         .map(|(which, one)| Seen {
             earlier: which.said(),
@@ -102,9 +107,9 @@ fn seen(data: &Path) -> Vec<Seen> {
         .collect()
 }
 
-fn shown(data: &Path, which: &Which, here: Option<&Place>) -> Option<(Earlier, Shown)> {
-    let (_, one) = every(data).into_iter().find(|(known, _)| known == which)?;
-    let earlier = hooks::found(data, which)?;
+fn shown(paths: &Paths, which: &Which, here: Option<&Place>) -> Option<(Earlier, Shown)> {
+    let (_, one) = every(paths).into_iter().find(|(known, _)| known == which)?;
+    let earlier = hooks::found(paths.data(), which)?;
     let files = match which.distro {
         Some(_) => Some(Vec::new()),
         None => here.and_then(|place| hooks::callers(place, &earlier)),
@@ -116,7 +121,7 @@ fn shown(data: &Path, which: &Which, here: Option<&Place>) -> Option<(Earlier, S
         programs: programs(&one),
         unread: files.is_none(),
         files: files.unwrap_or_default(),
-        returns: hooks::returns(data, &earlier)
+        returns: hooks::returns(paths.data(), &earlier)
             .into_iter()
             .map(|(at, raw)| Returned { at, raw })
             .collect(),
@@ -124,8 +129,8 @@ fn shown(data: &Path, which: &Which, here: Option<&Place>) -> Option<(Earlier, S
     Some((earlier, shown))
 }
 
-fn question(data: &Path, which: &Which, here: Option<&Place>) -> Option<Question> {
-    let (one, was) = shown(data, which, here)?;
+fn question(paths: &Paths, which: &Which, here: Option<&Place>) -> Option<Question> {
+    let (one, was) = shown(paths, which, here)?;
     Some(Question {
         ticket: ulid::Ulid::generate().to_string(),
         one,
@@ -139,8 +144,8 @@ pub fn plugin_earlier(
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<Vec<Seen>> {
     only(&window, TOLD_IN)?;
-    let data = held(&session).paths.data().to_path_buf();
-    Ok(seen(&data))
+    let paths = held(&session).paths.clone();
+    Ok(seen(&paths))
 }
 
 #[tauri::command(async)]
@@ -150,9 +155,9 @@ pub fn plugin_earlier_look(
     earlier: String,
 ) -> Answer<Sheet> {
     only(&window, TOLD_IN)?;
-    let data = held(&session).paths.data().to_path_buf();
+    let paths = held(&session).paths.clone();
     let here = wiring::hooks_place(None).ok();
-    let question = question(&data, &Which::read(&earlier), here.as_ref())
+    let question = question(&paths, &Which::read(&earlier), here.as_ref())
         .ok_or_else(|| Refusal::of("earlierChanged"))?;
     let sheet = Sheet {
         ticket: question.ticket.clone(),
@@ -175,7 +180,7 @@ pub fn plugin_earlier_yes(
     // Before the session is held: a distro may take long to start.
     let place = hooks::place_of(&question.one.which);
     let session = held(&session);
-    done(session.paths.data(), &question, place)
+    done(&session.paths, &question, place)
 }
 
 // Answered once, whatever comes of it.
@@ -184,17 +189,17 @@ fn taken(ticket: &str) -> Option<Question> {
 }
 
 fn done(
-    data: &Path,
+    paths: &Paths,
     question: &Question,
     place: Result<Option<Place>, Stays>,
 ) -> Answer<Vec<String>> {
     let Question { one, was, .. } = question;
     let here = place.as_ref().ok().and_then(Option::as_ref);
-    if !shown(data, &one.which, here).is_some_and(|(now, seen)| now == *one && seen == *was) {
+    if !shown(paths, &one.which, here).is_some_and(|(now, seen)| now == *one && seen == *was) {
         return Err(Refusal::of("earlierChanged"));
     }
     Ok(
-        match place.and_then(|place| hooks::withdrawn(data, one, place.as_ref())) {
+        match place.and_then(|place| hooks::withdrawn(paths.data(), one, place.as_ref())) {
             Ok(()) => Vec::new(),
             Err(Stays::Called(files)) => files,
             Err(Stays::Changed | Stays::Unreached) => vec![match &was.distro {

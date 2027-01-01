@@ -15,6 +15,8 @@ use tisty_core::{Paths, State};
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 
+mod hooks;
+
 use super::stopped::Stopped;
 use super::turn::{self, Look};
 use crate::answers::agents_gate::gated_on;
