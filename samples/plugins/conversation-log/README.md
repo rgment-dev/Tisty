@@ -1,7 +1,7 @@
 # Conversation log
 
-A plugin for [Tisty](https://www.tisty.app/) that brings the conversations another
-program saves, each one as a document you can read, search and link.
+A plugin for [Tisty](https://www.tisty.app/) that brings the conversations
+another program saves, each one as a document you can read, search and link.
 
 It reads files that end in `.jsonl`, with one message on each line:
 
@@ -10,15 +10,16 @@ It reads files that end in `.jsonl`, with one message on each line:
 { "role": "assistant", "text": "The tickets." }
 ```
 
-Choose the folder where they are, and where in Tisty they go. A conversation that
-goes on grows in its document too. Nothing is written in that folder, and the
-plugin connects to nothing.
+Choose the folder where they are, and where in Tisty they go. A conversation
+that goes on grows in its document too. Nothing is written in that folder, and
+the plugin connects to nothing.
 
 Only what the person and the assistant say comes. A document holds 500 KB, so a
 conversation longer than that waits and does not come.
 
 The name of a file may say what is in it, so showing the names asks to read
-documents. Without that permission they still come, and the view only counts them.
+documents. Without that permission they still come, and the view only counts
+them.
 
 ## How it works
 
@@ -34,8 +35,8 @@ as Markdown.
 
 ## Develop
 
-Requires [Node.js](https://nodejs.org) 22.18 or later, and Edge or Chrome for the
-tests.
+Requires [Node.js](https://nodejs.org) 22.18 or later, and Edge or Chrome for
+the tests.
 
 ```sh
 npm install

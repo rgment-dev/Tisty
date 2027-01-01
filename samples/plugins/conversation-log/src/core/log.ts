@@ -30,5 +30,14 @@ export const lostOf = (cards: readonly MirrorCard[]): string | null =>
   cards.find((one) => one.may.includes("place"))?.ends[0]?.to.place ?? null;
 
 /** The place whose yes is missing on this computer, as in one set on another, or null. */
-export const askedOf = (cards: readonly MirrorCard[]): string | null =>
+const askedOf = (cards: readonly MirrorCard[]): string | null =>
   cards.find((one) => one.may.includes("set"))?.ends[0]?.to.place ?? null;
+
+/** The folder to bring from: the one whose yes is missing, or else the last one chosen. */
+export const bringsFrom = (
+  places: readonly PlaceCard[],
+  cards: readonly MirrorCard[],
+): PlaceCard | null => {
+  const asked = askedOf(cards);
+  return asked === null ? sourceOf(places) : (places.find((one) => one.place === asked) ?? null);
+};

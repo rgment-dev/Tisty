@@ -15,6 +15,8 @@ test("what the person said is a quote, line by line, and the answer is as it was
 test("line ends of Windows and what a terminal wrote come out clean", () => {
   assert.equal(textOf(line("user", "a\r\nb\rc")), "> a\n> b\n> c\n\n");
   assert.equal(textOf(line("assistant", "\u001b[31mred\u0000\tand")), "[31mred\tand\n\n");
+  assert.equal(textOf('{"role":"assistant","text":"Hi \\ud83d"}'), "Hi\n\n");
+  assert.equal(textOf(line("assistant", "Hi 😀")), "Hi 😀\n\n");
 });
 
 test("a line that holds no message is left out", () => {

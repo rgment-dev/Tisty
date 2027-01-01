@@ -69,7 +69,7 @@ export function mirrorView(actions: Actions) {
 
   return (mirror: Mirror, past: Past, words: Words): HTMLElement[] => {
     const cards = mirror.cards ?? [];
-    const isOn = cards.length > 0;
+    const isOff = cards.length === 0;
     const isReady = mirror.folder !== null && mirror.target?.state === "ready";
     const by = pausedBy(cards);
     isPaused = by !== null;
@@ -86,7 +86,9 @@ export function mirrorView(actions: Actions) {
     else say(summary, words.target[where.state](where.title));
     begin.disabled = !isReady;
     place(buttons, [
-      ...(isOn ? [] : [folder, target, begin]),
+      ...(isOff ? [folder, target] : []),
+      // Until they are read, there may be one already.
+      mirror.cards?.length === 0 ? begin : null,
       // The yes it lacks here is asked for with the same folder, which this computer may not know yet.
       ...(may(cards, "set") ? [mirror.folder === null ? folder : null, begin] : []),
       may(cards, "place") ? target : null,

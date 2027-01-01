@@ -28,5 +28,5 @@ test("a person makes a recipe, writes it, saves it and buys what it takes", asyn
     print: "p1",
   });
   await press(sheet, "Agregarlos a mis tareas");
-  await sheet.getByRole("status").getByText("Se agregaron 3 tareas.").waitFor();
+  await sheet.getByRole("status").getByText("Se agregaron a tus tareas.").waitFor();
 });

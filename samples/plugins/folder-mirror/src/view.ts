@@ -13,17 +13,18 @@ import {
   runNow,
   stop,
 } from "./api/mirror.ts";
-import { askedOf, lostOf, targetOf } from "./core/mirror.ts";
+import { beginsIn, lostOf } from "./core/mirror.ts";
 import { mirrorView } from "./ui/files.ts";
 import type { Past } from "./ui/versions.ts";
 import { wordsIn } from "./words/index.ts";
 
 let folder: string | null = null;
-let target: PlaceCard | null = null;
+let places: readonly PlaceCard[] = [];
 let cards: readonly MirrorCard[] | null = null;
 let mayRead = false;
 let past: Past = { doc: null, versions: [], mayRead: false, mayGoBack: false };
 
+const target = () => beginsIn(places, cards ?? []);
 const words = () => wordsIn(document.documentElement.lang);
 const said = made("p", { role: "status" });
 const why = made("p", { className: "trouble", role: "alert" });
@@ -31,15 +32,17 @@ const why = made("p", { className: "trouble", role: "alert" });
 const drawMirror = mirrorView({
   begin: () =>
     tried(async () => {
-      if (folder === null || target === null) return;
-      const answer = await begin(folder, askedOf(cards ?? []) ?? target.place);
+      const to = target();
+      if (folder === null || to === null) return;
+      const answer = await begin(folder, to.place);
       if (answer === "done") said.textContent = words().started;
       if (answer === "waiting") said.textContent = words().waiting;
     }),
   // One that is not on this computer is told where it goes. Any other is chosen anew.
   choosePlace: () =>
     tried(() => {
-      const away = target && target.state !== "ready" ? target.place : null;
+      const to = target();
+      const away = to && to.state !== "ready" ? to.place : null;
       return choosePlace(lostOf(cards ?? []) ?? away);
     }),
   decide: (review) => tried(() => decide(review)),
@@ -81,7 +84,7 @@ function draw() {
   place(document.body, [
     why.hasChildNodes() ? why : null,
     said.hasChildNodes() ? said : null,
-    ...drawMirror({ folder, target, cards, mayRead }, past, words()),
+    ...drawMirror({ folder, target: target(), cards, mayRead }, past, words()),
   ]);
 }
 
@@ -104,7 +107,7 @@ await tried(() =>
   Promise.all([
     readFolder(),
     watch("places.list", {}, (value) => {
-      if (value) target = targetOf(value.items);
+      if (value) places = value.items;
       draw();
     }),
     watch("mirror.list", {}, (value) => {

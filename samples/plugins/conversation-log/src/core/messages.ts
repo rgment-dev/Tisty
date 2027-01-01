@@ -8,9 +8,9 @@ interface Message {
   readonly text: string;
 }
 
-// A message may hold what a terminal wrote, and Tisty takes no control character but a line break or a tab.
+// A message may hold what a terminal wrote or half an emoji, where it was cut, and Tisty takes neither.
 const plain = (text: string): string =>
-  text.replaceAll(/\r\n?/g, "\n").replaceAll(/[^\P{Cc}\n\t]/gu, "");
+  text.replaceAll(/\r\n?/g, "\n").replaceAll(/[^\P{Cc}\n\t]|\p{Cs}/gu, "");
 
 /** The message a line holds, or null: a program writes there more than what was said. */
 function messageIn(line: string): Message | null {

@@ -3,14 +3,15 @@ import { hello, onAsked, saidOf } from "../sdk/bridge.ts";
 import { made, place } from "../sdk/draw.ts";
 import { watch } from "../sdk/live.ts";
 import { bring, chooseFolder, openDoc, stop } from "./api/log.ts";
-import { askedOf, lostOf, sourceOf } from "./core/log.ts";
+import { bringsFrom, lostOf } from "./core/log.ts";
 import { logView } from "./ui/log.ts";
 import { wordsIn } from "./words/index.ts";
 
-let source: PlaceCard | null = null;
+let places: readonly PlaceCard[] = [];
 let cards: readonly MirrorCard[] | null = null;
 let mayRead = false;
 
+const source = () => bringsFrom(places, cards ?? []);
 const words = () => wordsIn(document.documentElement.lang);
 const said = made("p", { role: "status" });
 const why = made("p", { className: "trouble", role: "alert" });
@@ -18,14 +19,16 @@ const why = made("p", { className: "trouble", role: "alert" });
 const drawLog = logView({
   bring: () =>
     tried(async () => {
-      if (source === null) return;
-      const answer = await bring(askedOf(cards ?? []) ?? source.place);
+      const from = source();
+      if (from === null) return;
+      const answer = await bring(from.place);
       if (answer !== "declined") said.textContent = words()[answer];
     }),
   // One that is not on this computer is told where it is. Any other is chosen anew.
   chooseFolder: () =>
     tried(() => {
-      const away = source && source.state !== "ready" ? source.place : null;
+      const from = source();
+      const away = from && from.state !== "ready" ? from.place : null;
       return chooseFolder(lostOf(cards ?? []) ?? away);
     }),
   open: openDoc,
@@ -47,7 +50,7 @@ function draw() {
   place(document.body, [
     why.hasChildNodes() ? why : null,
     said.hasChildNodes() ? said : null,
-    ...drawLog({ source, cards, mayRead }, words()),
+    ...drawLog({ source: source(), cards, mayRead }, words()),
   ]);
 }
 
@@ -57,7 +60,7 @@ draw();
 await tried(() =>
   Promise.all([
     watch("places.list", {}, (value) => {
-      if (value) source = sourceOf(value.items);
+      if (value) places = value.items;
       draw();
     }),
     watch("mirror.list", {}, (value) => {

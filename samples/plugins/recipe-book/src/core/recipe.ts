@@ -15,12 +15,16 @@ export function recipeOf(title: string, words: string): string {
   return `---\nkind: ${KIND}\n---\n\n${whole.trim()}\n`;
 }
 
-/** The items of its first list, whatever its heading is called. */
+/** The items of its first list, whatever its heading is called. A blank line between two does not end it. */
 export function ingredientsIn(words: string): string[] {
-  const lines = words.split("\n").map((line) => /^[-*] +(?:\[.\] +)?(.+)$/.exec(line.trim())?.[1]);
-  const from = lines.findIndex((one) => one !== undefined);
-  if (from < 0) return [];
-  const rest = lines.slice(from);
-  const end = rest.indexOf(undefined);
-  return rest.slice(0, end < 0 ? undefined : end) as string[];
+  const items: string[] = [];
+  for (const line of words.split("\n")) {
+    const item = /^\s*[-*] +(?:\[.\] +)?(.+)$/.exec(line)?.[1]?.trim();
+    const last = items.at(-1);
+    if (item) items.push(item);
+    else if (last === undefined || /^\s*[-*]?\s*$/.test(line)) continue;
+    else if (/^\s/.test(line)) items[items.length - 1] = `${last} ${line.trim()}`;
+    else break;
+  }
+  return items;
 }

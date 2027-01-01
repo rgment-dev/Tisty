@@ -143,6 +143,7 @@ test("mirror.list denied: it says why, and the folder still shows", async (t) =>
   const view = await mine.open("view.html");
   await view.getByRole("alert").getByText(DENIED).waitFor();
   await view.getByRole("button", { name: "Change the folder" }).waitFor();
+  assert.equal(await view.getByRole("button", { name: "Bring them" }).count(), 0);
 });
 
 test("one with nothing in it yet says so, and can still be stopped", async (t) => {
@@ -171,7 +172,11 @@ test("allowed to read documents, one with no file yet says why, and asks for not
 test("one set on another computer says what it waits for, and is asked for here with the same", async (t) => {
   const said = "It waits for your yes on this computer";
   const items = [{ ...unnamed("a.md"), of: null, said, may: ["set", "pause", "drop"] as const }];
-  const mine = await tisty(t, { answers: { ...answers, "mirror.list": { items, next: null } } });
+  const places = {
+    items: [source(), source({ place: "other", state: "missing" })],
+    next: null,
+  };
+  const mine = await tisty(t, { answers: { ...answers, "places.list": places, "mirror.list": { items, next: null } } });
   const view = await mine.open("view.html");
   await view.getByText(said).waitFor();
   await press(view, "Bring them");

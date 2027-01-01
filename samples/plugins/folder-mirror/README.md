@@ -1,24 +1,24 @@
 # Folder mirror
 
-A plugin for [Tisty](https://www.tisty.app/) that keeps one of your folders and a
-folder of this computer the same, as Markdown files.
+A plugin for [Tisty](https://www.tisty.app/) that keeps one of your folders and
+a folder of this computer the same, as Markdown files.
 
 Choose the folder of Tisty, choose a folder of this computer, and start. Each
-document is a file there from then on, and what changes on either side changes on
-the other. A new file there becomes a document too. When both sides change the
-same words, Tisty asks.
+document is a file there from then on, and what changes on either side changes
+on the other. A new file there becomes a document too. When both sides change
+the same words, Tisty asks.
 
-Its view says how each file stands. From there you pause it, bring it up to date,
-or stop it, and both sides stay as they are.
+Its view says how each file stands. From there you pause it, bring it up to
+date, or stop it, and both sides stay as they are.
 
 Three permissions are apart, and each one lost takes away only what it names:
 
-- `docs.read` shows the name of each file, which may say what is in it. Without it
-  the mirror goes on and its view only counts the documents. With no names there is
-  no row to show versions in.
+- `docs.read` shows the name of each file, which may say what is in it. Without
+  it the mirror goes on and its view only counts the documents. With no names
+  there is no row to show versions in.
 - `history.read` lists the earlier versions of a document.
-- `history.restore` proposes to go back to one. Tisty shows how it differs, and the
-  person decides.
+- `history.restore` proposes to go back to one. Tisty shows how it differs, and
+  the person decides.
 
 ## How it works
 
@@ -33,8 +33,8 @@ Three permissions are apart, and each one lost takes away only what it names:
 
 ## Develop
 
-Requires [Node.js](https://nodejs.org) 22.18 or later, and Edge or Chrome for the
-tests.
+Requires [Node.js](https://nodejs.org) 22.18 or later, and Edge or Chrome for
+the tests.
 
 ```sh
 npm install

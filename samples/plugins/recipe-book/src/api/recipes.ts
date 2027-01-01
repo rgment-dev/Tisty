@@ -24,7 +24,7 @@ export const openRecipe = (id: string): void => unminded(call("ui.open", { kind:
 export const noteCooked = async (id: string, day: string): Promise<Outcome> =>
   (await call("docs.setFields", { items: [{ id, fields: { cooked: day } }] })).answer;
 
-/** Adds a task for each ingredient. */
-export async function buy(ingredients: readonly string[]): Promise<void> {
-  for (const title of ingredients) await call("tasks.create", { title });
+/** Adds one task, with a step for each ingredient: a single call, so it is never left halfway. */
+export async function buy(title: string, ingredients: readonly string[]): Promise<void> {
+  await call("tasks.create", { title, steps: [...ingredients] });
 }

@@ -193,6 +193,7 @@ test("mirror.list denied: it says why, and the folders still show", async (t) =>
   const view = await mine.open("view.html");
   await view.getByRole("alert").getByText(DENIED).waitFor();
   await view.getByRole("button", { name: "Choose the folder of the computer" }).waitFor();
+  assert.equal(await view.getByRole("button", { name: "Start" }).count(), 0);
 });
 
 test("one with nothing in it yet says so, and can still be stopped", async (t) => {
@@ -231,7 +232,7 @@ test("one set on another computer says what it waits for, and is asked for here 
   const said = "It waits for your yes on this computer";
   const waits = { ...unnamed("a.md"), of: null, said, may: ["set", "pause", "drop"] as const };
   const mine = await tisty(t, { answers });
-  const view = await mirroring(mine, [target(), target({ place: "other" })], [waits]);
+  const view = await mirroring(mine, [target(), target({ place: "other", state: "missing" })], [waits]);
   await view.getByText(said).waitFor();
   await press(view, "Start");
   await eventually(() => mine.asked("mirror.set").length === 1, "it is asked for");

@@ -27,8 +27,8 @@ works.
 
 ## Develop
 
-Requires [Node.js](https://nodejs.org) 22.18 or later, and Edge or Chrome for the
-tests.
+Requires [Node.js](https://nodejs.org) 22.18 or later, and Edge or Chrome for
+the tests.
 
 ```sh
 npm install

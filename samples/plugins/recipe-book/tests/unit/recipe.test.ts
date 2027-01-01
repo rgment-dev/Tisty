@@ -18,22 +18,23 @@ test("a new recipe wears its kind, and a title only when it brings none", () => 
 });
 
 test("the ingredients are the first list, up to where it ends", () => {
-  assert.deepEqual(ingredientsIn("# A\n\n- One\n* [ ] Two\n\n- Later"), ["One", "Two"]);
+  assert.deepEqual(ingredientsIn("# A\n\n- One\n* [ ] Two\n\nEnd\n- Later"), ["One", "Two"]);
+  assert.deepEqual(ingredientsIn("- One\n\n- Two,\n  chopped\n- \n\n- Three\n\n## Steps\n- Boil"), [
+    "One",
+    "Two, chopped",
+    "Three",
+  ]);
   assert.deepEqual(ingredientsIn("- Only"), ["Only"]);
   assert.deepEqual(ingredientsIn("No list\n1. Step"), []);
 });
 
 test("it speaks each language of Tisty, and English in one it does not know", () => {
   assert.deepEqual(
-    ["en", "es-CL", "fr", "de"].map((one) => wordsIn(one).bought(1)),
-    ["1 task added.", "Se agregó 1 tarea.", "1 tâche ajoutée.", "1 task added."],
+    ["en", "es-CL", "fr", "de"].map((one) => wordsIn(one).toBuy("A")),
+    ["Buy for “A”", "Comprar para «A»", "Acheter pour « A »", "Buy for “A”"],
   );
   assert.deepEqual(
-    ["en", "es", "fr"].map((one) => [wordsIn(one).bought(2), wordsIn(one).cooked("hoy")]),
-    [
-      ["2 tasks added.", "Last cooked: hoy"],
-      ["Se agregaron 2 tareas.", "Última vez: hoy"],
-      ["2 tâches ajoutées.", "Dernière fois : hoy"],
-    ],
+    ["en", "es", "fr"].map((one) => wordsIn(one).cooked("hoy")),
+    ["Last cooked: hoy", "Última vez: hoy", "Dernière fois : hoy"],
   );
 });

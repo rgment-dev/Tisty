@@ -16,7 +16,9 @@ let text = "";
 // What the document said when the person began to write.
 let from: string | null = null;
 let isUnsaved = false;
-let isSaving = false;
+// What the person wrote does not fit with what somebody else did.
+let isClashing = false;
+let isBusy = false;
 
 const words = () => wordsIn(document.documentElement.lang);
 const said = made("p", { role: "status" });
@@ -24,21 +26,21 @@ const why = made("p", { className: "trouble", role: "alert" });
 
 const drawSheet = recipeSheet({
   addPhoto: () =>
-    tried(async () => {
+    alone(async () => {
       const cite = await choosePhoto();
       if (cite !== null) write(`${text.trimEnd()}\n\n${cite}\n`);
     }),
   buy: () =>
-    tried(async () => {
-      const ingredients = ingredientsIn(text);
-      await buy(ingredients);
-      said.textContent = words().bought(ingredients.length);
+    alone(async () => {
+      await buy(words().toBuy(read?.title ?? words().untitled), ingredientsIn(text));
+      said.textContent = words().bought;
     }),
-  cook: () => tried(() => noteCooked(sheet.doc, sheet.today)),
-  discard: () => tried(discard),
-  goBack: (version) => tried(() => goBackTo(version.of)),
-  keep: () => tried(() => keepVersion(sheet.doc).then(readVersions)),
-  save: () => tried(saveAll),
+  cook: () => alone(() => noteCooked(sheet.doc, sheet.today)),
+  discard: () => alone(discard),
+  goBack: (version) => alone(() => goBackTo(version.of)),
+  insist: () => alone(insist),
+  keep: () => alone(keep),
+  save: () => alone(saveAll),
   write,
 });
 
@@ -53,6 +55,17 @@ async function tried(work: () => Promise<unknown>) {
   draw();
 }
 
+/** Nothing else is done meanwhile: pressed twice, it is done once. */
+function alone(work: () => Promise<unknown>) {
+  isBusy = true;
+  draw();
+  return tried(() =>
+    work().finally(() => {
+      isBusy = false;
+    }),
+  );
+}
+
 function write(now: string) {
   // The browser may tell the same change more than once.
   if (now === text) return;
@@ -60,20 +73,33 @@ function write(now: string) {
   text = now;
   isUnsaved = true;
   draw();
-  void tried(() => draft.hold(parted(read?.body.text ?? "").header + text, from));
+  void tried(hold);
 }
 
+const hold = () => draft.hold(parted(read?.body.text ?? "").header + text, from);
+
 async function saveAll() {
-  isSaving = true;
-  draw();
-  try {
-    const answer = (await saveDraft(draft))?.answer;
-    if (answer === "waiting") said.textContent = words().waiting;
-    if (answer === "done") letGo(text);
-    await readVersions();
-  } finally {
-    isSaving = false;
-  }
+  const answer = (await saveDraft(draft))?.answer;
+  isClashing = answer === "waiting";
+  if (isClashing) said.textContent = words().clash;
+  if (answer === "done") letGo(text);
+  await readVersions();
+}
+
+/** Saves what the person wrote in place of what somebody else did, which they have just seen. */
+async function insist() {
+  from = read?.print ?? null;
+  await draft.drop();
+  await hold();
+  await saveAll();
+}
+
+/** Keeps what is on the page, so what is not saved yet is saved first. */
+async function keep() {
+  if (isUnsaved) await saveAll();
+  if (isUnsaved) return;
+  await keepVersion(sheet.doc);
+  await readVersions();
 }
 
 async function discard() {
@@ -84,6 +110,7 @@ async function discard() {
 /** Nothing is left to save: it shows these words, or else what the document says. */
 function letGo(now: string | null) {
   isUnsaved = false;
+  isClashing = false;
   text = now ?? parted(read?.body.text ?? "").words;
 }
 
@@ -98,8 +125,10 @@ function draw() {
     ingredients: ingredientsIn(text),
     cooked: typeof cooked === "string" ? cooked : null,
     versions,
+    theirs: isClashing ? parted(read?.body.text ?? "").words : null,
     isUnsaved,
-    isOpen: read !== null && sheet.writable && !read.body.cut && !isSaving,
+    isBusy,
+    isOpen: read !== null && sheet.writable && !read.body.cut && !isBusy,
   };
   place(document.body, [
     why.hasChildNodes() ? why : null,

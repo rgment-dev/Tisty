@@ -67,15 +67,29 @@ test("what was left without saving comes back", async (t) => {
   assert.equal(await view.getByRole("textbox", { name: "Recipe" }).inputValue(), "# Left");
 });
 
-test("a save that clashes waits for the person, and what they wrote stays", async (t) => {
-  const waiting = { ...settled, answer: "waiting", review: "r1" } as const;
-  const mine = await tisty(t, { answers: { ...answers, "drafts.save": waiting } });
+test("a save that clashes shows both, and the person keeps theirs or lets go of it", async (t) => {
+  let answer: "done" | "waiting" = "waiting";
+  const save = () => ({ ...settled, answer });
+  const mine = await tisty(t, { answers: { ...answers, "drafts.save": save } });
   const view = await cooking(mine);
-  await view.getByRole("textbox", { name: "Recipe" }).fill("# Mine");
+  const field = view.getByRole("textbox", { name: "Recipe" });
+  await field.fill("# Mine");
+  await mine.change(view, "docs.get", recipe("# Theirs", "p3"));
   await press(view, "Save");
-  await view.getByRole("status").getByText("wait for you to decide").waitFor();
-  assert.equal(await view.getByRole("textbox", { name: "Recipe" }).inputValue(), "# Mine");
-  assert.ok(await view.getByRole("button", { name: "Save", exact: true }).isEnabled());
+  await view.getByRole("status").getByText("Somebody else changed the same part").waitFor();
+  await view.getByText("# Theirs").waitFor();
+  assert.equal(await field.inputValue(), "# Mine");
+  answer = "done";
+  await press(view, "Keep mine");
+  await eventually(() => mine.asked("drafts.save").length === 2, "it is saved");
+  assert.equal(mine.asked("drafts.drop").length, 1);
+  assert.deepEqual(mine.asked("drafts.hold").at(-1)?.args, {
+    to: { of },
+    text: `${HEADER}# Mine`,
+    print: "p3",
+  });
+  await view.getByRole("button", { name: "Keep mine" }).waitFor({ state: "detached" });
+  assert.equal(await field.inputValue(), "# Mine");
 });
 
 for (const method of ["drafts.save", "drafts.drop"] as const) {
@@ -134,13 +148,23 @@ test("the day it was cooked goes in its header, and shows", async (t) => {
   });
 });
 
-test("the ingredients are added to the tasks, one each", async (t) => {
-  const mine = await tisty(t, { answers });
+test("the ingredients are added to the tasks as the steps of one, and once if pressed twice", async (t) => {
+  let release = () => {};
+  const written = new Promise<void>((done) => {
+    release = done;
+  });
+  const slow = () => written.then(() => ({ id: "t1", created: true }));
+  const mine = await tisty(t, { answers: { ...answers, "tasks.create": slow } });
   const view = await cooking(mine);
-  await press(view, "Add them to my tasks");
-  await view.getByRole("status").getByText("2 tasks added.").waitFor();
-  const titles = mine.asked("tasks.create").map(({ args }) => args);
-  assert.deepEqual(titles, [{ title: "Water" }, { title: "Salt" }]);
+  const button = view.getByRole("button", { name: "Add them to my tasks" });
+  await button.dblclick();
+  assert.ok(await button.isDisabled());
+  release();
+  await view.getByRole("status").getByText("Added to your tasks.").waitFor();
+  assert.deepEqual(
+    mine.asked("tasks.create").map(({ args }) => args),
+    [{ title: "Buy for “Soup”", steps: ["Water", "Salt"] }],
+  );
 });
 
 for (const [permission, name] of [
@@ -168,6 +192,22 @@ test("a version is kept, and going back to one is proposed to the person", async
   await press(view, "Go back to it");
   await eventually(() => mine.asked("history.restore").length === 1, "it is proposed");
   assert.deepEqual(mine.asked("history.restore")[0]?.args, { of: VERSION.of });
+});
+
+test("keeping a version saves first what is not saved, and keeps none if it clashes", async (t) => {
+  for (const [answer, kept] of [
+    ["done", 1],
+    ["waiting", 0],
+  ] as const) {
+    const save = { ...settled, answer };
+    const mine = await tisty(t, { answers: { ...answers, "drafts.save": save } });
+    const view = await cooking(mine);
+    await view.getByRole("textbox", { name: "Recipe" }).fill("# Mine");
+    await press(view, "Keep this version");
+    await eventually(() => mine.asked("history.list").length === 2 + kept, "it ends");
+    assert.equal(mine.asked("drafts.save").length, 1);
+    assert.equal(mine.asked("history.keep").length, kept);
+  }
 });
 
 test("without history.read the recipe shows with no versions", async (t) => {
