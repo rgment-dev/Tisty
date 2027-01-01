@@ -35,6 +35,8 @@ pub(crate) mod runs;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod scripts;
 pub(crate) mod secrets;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod set_aside;
 pub(crate) mod settings;
 pub(crate) mod sites;
 #[cfg(tisty_flag = "plugin_api_next")]

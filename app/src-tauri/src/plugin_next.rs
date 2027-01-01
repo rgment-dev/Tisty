@@ -14,7 +14,6 @@ use crate::plugins::calls::{clock, files, network, scripts, texts};
 use crate::plugins::door::reach::{doc_reached, doc_within};
 
 mod activity;
-pub mod aside;
 pub mod assistants;
 pub mod bars;
 mod device;
@@ -121,7 +120,7 @@ fn answers(name: &str) -> Option<Answers> {
         "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
         "docs.removeEntries" => filing::answer,
         "tasks.update" | "tasks.close" => tending::answer,
-        _ if ASIDE.contains(&name) => aside::answer,
+        _ if ASIDE.contains(&name) => files::aside::answer,
         _ => match name.split_once('.')?.0 {
             "activity" => activity::answer,
             "device" => device::answer,

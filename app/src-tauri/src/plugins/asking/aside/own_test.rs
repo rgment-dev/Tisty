@@ -1,9 +1,9 @@
 use serde_json::{Value, json};
 use std::path::Path;
+use tisty_core::api::syncing::pieces::Kind;
 
 use super::super::tests::{Desk, TOKEN};
 use super::*;
-use crate::plugin_next::aside::Kind;
 
 const NOTES: &str = "\u{feff}head\r\nexport A=1\r\nexport B=2\r\ntail";
 const LINE: (Kind, &str, &str) = (Kind::Line, "export", "export A=1");
