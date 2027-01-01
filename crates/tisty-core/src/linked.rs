@@ -67,6 +67,15 @@ pub fn path_key(at: &std::path::Path) -> String {
     }
 }
 
+/// A path as the person writes it, without what Windows puts before one it resolved.
+pub fn shown(at: &std::path::Path) -> String {
+    let said = at.to_string_lossy();
+    match said.strip_prefix(r"\\?\UNC\") {
+        Some(rest) => format!(r"\\{rest}"),
+        None => said.strip_prefix(r"\\?\").unwrap_or(&said).to_owned(),
+    }
+}
+
 pub fn same_file(one: &std::path::Path, other: &std::path::Path) -> bool {
     path_key(one) == path_key(other)
 }

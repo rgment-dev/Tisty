@@ -12,7 +12,7 @@ use super::homes::KNOWN;
 use super::{Ledger, Refused};
 use crate::State;
 use crate::event::Whose;
-use crate::linked::{Fault, shelved, shelved_too};
+use crate::linked::{Fault, shelved, shelved_too, shown};
 use crate::mirror::{Book, DRAWER, Grant, Laid, Pause, Target, Union, Unread, Why, named, signed};
 use crate::plugin_data::Slot;
 
@@ -340,7 +340,8 @@ impl Went {
         for place in to.map(|one| one.place.as_str()) {
             let old = room(rooms, place).filter(|_| !self.copied.contains(place));
             if let Some(root) = old.and_then(|one| one.root.canonicalize().ok()) {
-                book.began_at(mirror, place, root);
+                // As a round spells it, or the yes would be of another folder.
+                book.began_at(mirror, place, shown(&root).into());
             }
         }
     }
