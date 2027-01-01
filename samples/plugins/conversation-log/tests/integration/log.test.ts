@@ -176,7 +176,9 @@ test("one set on another computer says what it waits for, and is asked for here 
     items: [source(), source({ place: "other", state: "missing" })],
     next: null,
   };
-  const mine = await tisty(t, { answers: { ...answers, "places.list": places, "mirror.list": { items, next: null } } });
+  const mine = await tisty(t, {
+    answers: { ...answers, "places.list": places, "mirror.list": { items, next: null } },
+  });
   const view = await mine.open("view.html");
   await view.getByText(said).waitFor();
   await press(view, "Bring them");

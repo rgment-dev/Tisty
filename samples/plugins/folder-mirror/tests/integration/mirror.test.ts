@@ -232,7 +232,11 @@ test("one set on another computer says what it waits for, and is asked for here 
   const said = "It waits for your yes on this computer";
   const waits = { ...unnamed("a.md"), of: null, said, may: ["set", "pause", "drop"] as const };
   const mine = await tisty(t, { answers });
-  const view = await mirroring(mine, [target(), target({ place: "other", state: "missing" })], [waits]);
+  const view = await mirroring(
+    mine,
+    [target(), target({ place: "other", state: "missing" })],
+    [waits],
+  );
   await view.getByText(said).waitFor();
   await press(view, "Start");
   await eventually(() => mine.asked("mirror.set").length === 1, "it is asked for");
