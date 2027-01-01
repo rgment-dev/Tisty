@@ -1165,6 +1165,31 @@ fn a_pause_said_halfway_is_heard() {
 }
 
 #[test]
+fn a_document_taken_out_on_another_computer_stands_still_here_until_it_is_let_back() {
+    let room = Room::new(BOTH);
+    let id = room.doc("# One\n\nFirst.\n");
+    assert_eq!(room.acts(), [Act::Write]);
+    let hears = |out: bool| {
+        let mut now = held(&room.session);
+        let what = Pause {
+            mirror: now.state.mirrors().next().unwrap().name(),
+            doc: Some(id.to_string()),
+            place: None,
+        };
+        let by = now.store.device().clone();
+        let ops = (now.state).releasing(&by, Timestamp::now(), &whose(), (&[what], out));
+        now.commit_all(ops.unwrap()).unwrap();
+    };
+    hears(true);
+    room.types(id, "# One\n\nSecond.\n");
+    assert_eq!(room.acts(), [Act::Wait(Why::Paused)]);
+    assert_eq!(room.says("One.md").unwrap(), "# One\n\nFirst.\n");
+    hears(false);
+    assert_eq!(room.acts(), [Act::Wait(Why::Both)]);
+    assert_eq!(room.says("One.md").unwrap(), "# One\n\nFirst.\n");
+}
+
+#[test]
 fn what_the_person_typed_meanwhile_is_not_written_over() {
     let room = Room::new(BOTH);
     let id = room.doc("# One\n\nFirst.\n");

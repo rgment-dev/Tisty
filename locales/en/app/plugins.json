@@ -553,6 +553,7 @@
   "pluginUndoPieces_other": "{{count}} pieces go from their files, and a copy of each file as it was is kept. A file with nothing else in it goes too.",
   "pluginUndoPiece": "Only “{{name}}” goes from it",
   "pluginUndoPaused": "Tisty will not put them here again until the plugin asks to go on.",
+  "pluginUndoLetBack": "They stay paused until you choose “{{name}}” in the plugin's settings. If one differs from its file by then, Tisty asks you which to keep.",
   "pluginUndoYes": "Stop keeping them",
   "pluginUndoFilesYes": "Take the files away",
   "pluginWriteMakesTitle": "{{name}} wants to make a file outside Tisty",

@@ -475,6 +475,39 @@ fn each_side_becomes_what_the_plugin_made_of_the_other() {
 }
 
 #[test]
+fn one_that_was_out_of_its_mirror_clashes_only_once_a_side_moved() {
+    for (doc, file) in [(None, None), (Some("# two\n"), None), (None, Some("[two]"))] {
+        let mut room = room(BOTH);
+        assert_eq!(room.round(), Act::Write);
+        let mut book = Book::open(&room.home, "dev_here").unwrap();
+        let what = crate::mirror::Pause {
+            mirror: "m".into(),
+            doc: Some("d".into()),
+            place: None,
+        };
+        let out = [what].into();
+        assert!(book.releases(crate::mirror::Released {
+            out,
+            ..Default::default()
+        }));
+        book.releases(Default::default());
+        book.keep(&room.home).unwrap();
+
+        let was = (doc.unwrap_or("# one\n"), file.unwrap_or("[one]"));
+        room.doc = was.0.into();
+        room.file(was.1);
+        if doc.or(file).is_some() {
+            assert_eq!(room.round(), Act::Wait(Why::Both));
+            assert_eq!((&*room.doc, &*room.says()), was);
+            continue;
+        }
+        assert_eq!(room.round(), Act::Rest);
+        room.file("[three]");
+        assert_eq!(room.round(), Act::Bring);
+    }
+}
+
+#[test]
 fn it_waits_for_what_was_not_turned_and_for_what_was_turned_before_it_moved() {
     let mut room = room(BOTH);
     assert_eq!(room.goes(None), Act::Wait(Why::Moving));

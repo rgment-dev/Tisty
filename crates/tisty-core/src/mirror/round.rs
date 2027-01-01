@@ -913,6 +913,7 @@ pub(super) fn row(
         came: false,
         hid: 0,
         dropped: false,
+        apart: false,
         shaped: one.shaped.is_some(),
         part: None,
     }

@@ -427,7 +427,7 @@
       "is": "Parámetros de `mirror.drop`.",
       "fields": {
         "mirror": "El espejo, por su nombre.",
-        "of": "Un documento o varios.",
+        "of": "Un documento o varios. Sin `remove`, cada uno sale del espejo en todos los equipos y su archivo queda.",
         "place": "Solo uno de sus lugares.",
         "remove": "Indica si también se quitan sus archivos."
       }

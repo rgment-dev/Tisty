@@ -165,6 +165,14 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         Err(Unread::Newer) => return Ran::Stuck(Stuck::Newer),
         Err(_) => return Ran::Stuck(Stuck::Unread),
     };
+    // Said on the disk too: each file is asked about there right before it is written.
+    let released = seen.state().released();
+    if book.releases(released.clone()) {
+        let said = Book::change(&home, ground.machine, |book| book.releases(released));
+        if said.is_err() {
+            return Ran::Stuck(Stuck::Unread);
+        }
+    }
     let owners = owners(seen.state(), &book);
     let whose: BTreeSet<&Whose> = owners.values().map(|one| &one.whose).collect();
     let records: Vec<Installed> = whose.into_iter().filter_map(ground.standing).collect();

@@ -553,6 +553,7 @@
   "pluginUndoPieces_other": "{{count}} parties sont retirées de leurs fichiers, et une copie de chaque fichier tel qu'il était est gardée. Un fichier qui ne contient rien d'autre est retiré aussi.",
   "pluginUndoPiece": "Seulement « {{name}} » en est retiré",
   "pluginUndoPaused": "Tisty ne les remettra pas ici tant que l'extension ne demande pas de reprendre.",
+  "pluginUndoLetBack": "Ils restent en pause jusqu'à ce que tu choisisses « {{name}} » dans les réglages de l'extension. Si l'un d'eux diffère alors de son fichier, Tisty te demande lequel garder.",
   "pluginUndoYes": "Arrêter",
   "pluginUndoFilesYes": "Retirer les fichiers",
   "pluginWriteMakesTitle": "{{name}} veut créer un fichier hors de Tisty",

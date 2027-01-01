@@ -427,7 +427,7 @@
       "is": "Parameters of `mirror.drop`.",
       "fields": {
         "mirror": "The mirror, by its name.",
-        "of": "One document, or several.",
+        "of": "One document, or several. Without `remove`, each leaves the mirror on every computer and its file stays.",
         "place": "One of its places alone.",
         "remove": "Whether to remove its files too."
       }

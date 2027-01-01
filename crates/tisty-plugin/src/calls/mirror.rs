@@ -549,10 +549,10 @@ pub struct MirrorDrop {
     /// Whether to take its files away too, which Tisty asks the person and keeps a copy of. Left out, they stay as they are.
     #[serde(default)]
     pub remove: Maybe<bool>,
-    /// One document alone, or several, fifty at most, with the files they left behind. The mirror stays, and each of them is paused in every place it still goes to. Of several, all the files go or none does. Only with remove.
+    /// One document alone, or several, fifty at most. The mirror stays. With remove, the files they left behind go, all of them or none, and each document is paused on this computer in every place it still goes to. Without it, each leaves the mirror on all the person's computers, with its file and its document as they are, until the person lets it back in.
     #[serde(default)]
     pub of: Maybe<MirrorDropOf>,
-    /// One of its places alone. The mirror stays, and is paused there. Only with remove.
+    /// One of its places alone. The mirror stays, and is paused there. Only with remove, or with of.
     #[serde(default)]
     pub place: Maybe<Text<LONGEST_PLACE>>,
 }

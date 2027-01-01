@@ -553,6 +553,7 @@
   "pluginUndoPieces_other": "Se quitan {{count}} partes de sus archivos, y se guarda una copia de cada archivo como estaba. Un archivo que no tenga nada más se quita también.",
   "pluginUndoPiece": "Solo se quita «{{name}}» de él",
   "pluginUndoPaused": "Tisty no volverá a ponerlos aquí hasta que el complemento pida seguir.",
+  "pluginUndoLetBack": "Quedan en pausa hasta que pulses «{{name}}» en los ajustes del complemento. Si para entonces alguno es distinto de su archivo, Tisty te pregunta cuál conservar.",
   "pluginUndoYes": "Dejar de mantenerlos",
   "pluginUndoFilesYes": "Quitar los archivos",
   "pluginWriteMakesTitle": "{{name}} quiere crear un archivo fuera de Tisty",

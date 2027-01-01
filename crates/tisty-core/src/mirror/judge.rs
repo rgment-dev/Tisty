@@ -48,6 +48,7 @@ pub fn weigh(base: Option<&Row>, here: &str, now: Option<Vec<u8>>) -> Drift {
     match (here == base.said, there == base.file) {
         (true, true) => Drift::Same,
         _ if here == there => Drift::Agreed,
+        _ if base.apart => Drift::Both { now },
         (false, true) => Drift::Doc,
         _ if base.before.contains(&there) => Drift::Older { now },
         (true, false) => Drift::File { now },

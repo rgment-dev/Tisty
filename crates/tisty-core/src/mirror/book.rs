@@ -11,7 +11,7 @@ use unicode_normalization::UnicodeNormalization;
 
 use super::batch::{held, mended};
 use super::union::{named, signed, unsigned};
-use super::{Answer, Asking, Finish, Lands, Union, Why};
+use super::{Answer, Asking, Finish, Lands, Released, Union, Why};
 use crate::event::Whose;
 use crate::linked::{Fault, on_disk, path_key, printed};
 use crate::model::Hand;
@@ -54,6 +54,9 @@ pub struct Row {
     /// Its plugin turned one into the other, so `said` is the file's and only `words` tells of the document.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub shaped: bool,
+    /// It was out of its mirror since: what moved on either side clashes, until both are seen as they were or alike.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub apart: bool,
     /// Only this piece of the file is the document's, and the rest is somebody else's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<Parted>,
@@ -71,6 +74,13 @@ impl Row {
 
     pub(super) fn of(&self, from: &str, doc: &str) -> bool {
         self.from == from && self.doc == doc
+    }
+
+    fn sets_apart(&mut self) {
+        match self.part {
+            Some(_) => self.said.clear(),
+            None => self.apart = true,
+        }
     }
 
     pub fn spot(&self) -> Spot<'_> {
@@ -242,6 +252,9 @@ pub struct Book {
     /// Those a plugin paused, apart: it may let them go on, and never what the person paused.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     aside: BTreeSet<Pause>,
+    /// Those the person took out of a mirror on any computer, as the log last said it.
+    #[serde(default, skip_serializing_if = "Released::is_empty")]
+    released: Released,
     /// The places of each mirror that the person said are not for this computer.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     not_here: BTreeSet<(String, String)>,
@@ -538,6 +551,7 @@ impl Book {
     pub(super) fn kept_by<'a>(&mut self, at: impl Into<Spot<'a>>, from: &str) {
         if let Some(row) = self.rows.get_mut(&at.into().key()) {
             row.from = from.to_owned();
+            row.apart = false;
         }
     }
 
@@ -839,6 +853,7 @@ impl Book {
             came: false,
             hid: 0,
             dropped: false,
+            apart: false,
             shaped: false,
             part: None,
         };
@@ -849,7 +864,7 @@ impl Book {
 
     /// The document as it read when both last said the same, or `None` when that cannot be told for sure.
     pub fn words(&self, home: &Path, at: &Path) -> Option<String> {
-        text_of(home, &self.row(at)?.words)
+        text_of(home, &self.row(at).filter(|row| !row.apart)?.words)
     }
 
     pub fn forget<'a>(&mut self, at: impl Into<Spot<'a>>) {
@@ -1038,7 +1053,34 @@ impl Book {
     }
 
     fn pauses(&self) -> impl Iterator<Item = &Pause> {
-        self.paused.iter().chain(&self.aside)
+        self.by_person().chain(&self.aside)
+    }
+
+    fn by_person(&self) -> impl Iterator<Item = &Pause> {
+        self.paused.union(&self.released.out)
+    }
+
+    /// What the log says is out of each mirror now. What is out, or was since this was last told, clashes once it is back
+    /// if either side moved. Whether it moved anything.
+    pub fn releases(&mut self, now: Released) -> bool {
+        let again = now.back.difference(&self.released.back);
+        let apart: Vec<&Pause> = now.out.iter().chain(again.map(|(one, _)| one)).collect();
+        let mut moved = now != self.released;
+        for (key, row) in &mut self.rows {
+            if !apart.iter().any(|one| one.holds(&row.from, &row.doc)) {
+                continue;
+            }
+            let was = row.clone();
+            row.sets_apart();
+            moved |= self.answers.remove(key).is_some() || was != *row;
+        }
+        self.released = now;
+        moved
+    }
+
+    /// Whether the person took that document out of that place of a mirror.
+    pub(super) fn is_released(&self, from: &str, doc: &str) -> bool {
+        self.released.out.iter().any(|one| one.holds(from, doc))
     }
 
     /// The person's word, over what a plugin said of the very same. Any other pause of a part of it, or of more, stays.
@@ -1059,12 +1101,12 @@ impl Book {
 
     /// Whether it stands still because the person said so, of it or of all it is in.
     pub fn paused_by_person(&self, what: &Pause) -> bool {
-        self.paused.iter().any(|one| one.covers(what))
+        self.by_person().any(|one| one.covers(what))
     }
 
     /// Each pause of a mirror, and whether it is the person's.
     pub fn pauses_of(&self, mirror: &str) -> impl Iterator<Item = (&Pause, bool)> {
-        let theirs = self.paused.iter().map(|one| (one, true));
+        let theirs = self.by_person().map(|one| (one, true));
         let its = self.aside.iter().map(|one| (one, false));
         theirs
             .chain(its)

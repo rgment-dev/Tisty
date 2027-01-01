@@ -219,6 +219,18 @@ impl PluginData {
             .get(slot)
     }
 
+    /// Each that was last let go and is not there again.
+    pub(crate) fn all_gone(
+        &self,
+        whose: &Whose,
+        drawer: &str,
+    ) -> impl Iterator<Item = (&Slot, &Gone)> {
+        let now = self.drawer(whose, drawer);
+        let gone = self.gone.get(&(whose.clone(), drawer.to_owned()));
+        (gone.into_iter().flatten())
+            .filter(move |(slot, _)| now.is_none_or(|now| !now.contains_key(slot)))
+    }
+
     /// What hung from something deleted goes with it, whichever delete took it along.
     pub(crate) fn follow(&mut self, erased: impl Fn(Ulid) -> bool) {
         let stays = |slot: &Slot| {
