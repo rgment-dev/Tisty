@@ -7,9 +7,11 @@ use tisty_plugin::calls::{Call, Fault, Refused, json, read};
 use tisty_plugin::record::Installed;
 use url::Url;
 
-use crate::plugin_bridge::aimed::{Stands, at_ease, shown_first};
-use crate::plugin_bridge::{Calls, admitted};
+use crate::plugin_bridge::Calls;
+use crate::plugin_bridge::agents::again;
 use crate::plugin_next::Called;
+use crate::plugins::Pass;
+use crate::plugins::asking::opening::{Stands, at_ease, shown_first};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::why;
 
@@ -35,9 +37,12 @@ fn drawn(args: &Value) -> Result<Value, Fault> {
     Ok(json(&TextDrawn { html })?)
 }
 
-fn led(record: &Installed, args: &Value) -> Result<String, Fault> {
+fn opens(record: &Installed) -> Result<Pass, Refused> {
     let method = Method::named(TextsOpenLink::NAME).ok_or(Refused::Unknown)?;
-    admitted(record, method)?;
+    again(record)(method)
+}
+
+fn led(args: &Value) -> Result<String, Fault> {
     let TextsOpenLink { text, link } = read(args)?;
     usize::try_from(link)
         .ok()
@@ -53,33 +58,35 @@ pub fn plugin_text_link(
     args: Value,
 ) -> Result<String, Fault> {
     let record = approved.record(&id).ok_or(Refused::Stopped)?;
-    led(&record, &args).map_err(why::told_out)
+    opens(&record)?;
+    led(&args).map_err(why::told_out)
 }
 
 /// Opens in the browser a link of a text of the plugin, which the person sees whole first: they never wrote it.
 #[tauri::command]
 pub async fn plugin_text_follow(
     app: tauri::AppHandle,
+    approved: tauri::State<'_, Approved>,
     calls: tauri::State<'_, Calls>,
     id: String,
     call: String,
     args: Value,
 ) -> Result<Opened, Fault> {
-    at_ease(app, &calls, (&id, &call), args, followed).await
+    let record = approved.record(&id).ok_or(Refused::Stopped)?;
+    at_ease(app, &calls, &call, (opens(&record)?, args), followed).await
 }
 
 fn followed(
     app: &tauri::AppHandle,
-    record: &Installed,
+    pass: &Pass,
     args: &Value,
     left: &dyn Fn() -> bool,
 ) -> Result<Opened, Fault> {
     use tauri::Manager;
-    let to = web(&led(record, args)?).ok_or(Refused::Missing)?;
+    let to = web(&led(args)?).ok_or(Refused::Missing)?;
     let approved = app.state::<Approved>();
-    let method = Method::named(TextsOpenLink::NAME).ok_or(Refused::Unknown)?;
-    let gone = || left() || !approved.stands(record, method);
-    let answer = match shown_first(app, record, (to, Stands::InItsText), &gone)? {
+    let gone = || left() || !pass.stands(&approved);
+    let answer = match shown_first(app, pass.whole(), (to, Stands::InItsText), &gone)? {
         true => Outcome::Done,
         false => Outcome::Declined,
     };

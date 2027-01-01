@@ -7,7 +7,7 @@ use tisty_core::event::{DeviceId, DocAdd, Event, Said};
 use tisty_core::model::Hand;
 use tisty_plugin::bridge::{LOCKED, PRIVATE, READ};
 use tisty_plugin::manifest::Reach;
-use tisty_plugin::record::Grant;
+use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
@@ -47,7 +47,7 @@ impl Room {
     }
 
     fn ask(&self, who: &Installed, args: Value) -> Result<String, Refused> {
-        match aimed(&self.state, self.docs.path(), who, None, &args) {
+        match told(self, who, &args) {
             Ok(Aimed::To(to)) => Ok(to),
             Ok(widget) => panic!("{widget:?}"),
             Err(fault) => Err(fault.why),
@@ -97,8 +97,22 @@ fn args(file: &str, link: usize) -> Value {
     json!({"id": file, "print": print_of_text(BODY), "link": link})
 }
 
+fn reads(who: &Installed) -> Pass {
+    again(who)(Method::DocsGet).unwrap()
+}
+
+fn told(room: &Room, who: &Installed, args: &Value) -> Result<Aimed, Fault> {
+    let pass = again(who)(Method::DocsGet)?;
+    aimed(&room.state, room.docs.path(), &pass, None, args)
+}
+
+fn cites(room: &Room, who: &Installed, link: (&str, &str)) -> Result<(), Refused> {
+    let pass = again(who)(Method::DocsDraw).map_err(|why| Fault::from(why).why)?;
+    still_cites(&room.state, room.docs.path(), &pass, None, link).map_err(|fault| fault.why)
+}
+
 fn lacked(room: &Room, who: &Installed, args: &Value) -> Value {
-    let fault = aimed(&room.state, room.docs.path(), who, None, args).unwrap_err();
+    let fault = told(room, who, args).unwrap_err();
     fault.data.unwrap()["lacks"]["permission"].clone()
 }
 
@@ -249,7 +263,7 @@ fn the_card_of_a_widget_is_told_by_the_words_of_its_fence() {
     let from = body.find("```widget").unwrap();
     let asked = |link: usize| {
         let args = json!({"id": file, "print": print_of_text(body), "link": link});
-        aimed(&room.state, room.docs.path(), &reader(), None, &args).map_err(|fault| fault.why)
+        told(&room, &reader(), &args).map_err(|fault| fault.why)
     };
 
     let said = asked(from).unwrap();
@@ -274,10 +288,7 @@ fn what_a_page_was_drawn_is_shown_only_while_the_document_cites_it_and_the_plugi
     const TO: &str = "tisty:doc/dev_a-9";
     let mut room = Room::new();
     let (_, file) = room.doc(None);
-    let shows = |room: &Room, who: &Installed, to: &str| {
-        still_cites(&room.state, room.docs.path(), who, None, (&file, to))
-            .map_err(|fault| fault.why)
-    };
+    let shows = |room: &Room, who: &Installed, to: &str| cites(room, who, (&file, to));
     let who = everything(&[READ]);
 
     assert_eq!(shows(&room, &who, TO), Ok(()));
@@ -306,7 +317,7 @@ fn a_private_type_alone_shows_what_its_documents_cite_and_no_other() {
     let who = holding(vec![grant(PRIVATE, Reach::Type("diary".to_owned()))]);
     let shows = |file: &str| {
         let link = (file, "tisty:doc/dev_a-9");
-        still_cites(&room.state, room.docs.path(), &who, None, link).map_err(|fault| fault.why)
+        cites(&room, &who, link)
     };
 
     assert_eq!(shows(&book), Ok(()));
@@ -327,7 +338,7 @@ fn where_a_link_leads_and_who_wrote_it_are_told_of_one_reading() {
     };
 
     let ask = args(&file, at("[web]"));
-    let said = led(&room.state, &reader(), &ask, &changing).unwrap_or_else(|_| panic!());
+    let said = led(&room.state, &reads(&reader()), &ask, &changing).unwrap_or_else(|_| panic!());
 
     assert_eq!(readings.get(), 1);
     assert!(matches!(said.to, Aimed::To(to) if to == WEB));
@@ -394,40 +405,6 @@ fn a_document_changed_on_the_disk_of_another_or_of_a_task_is_nobodys() {
 }
 
 #[test]
-fn a_site_is_let_through_for_good_only_from_a_document_the_plugin_never_wrote_in() {
-    let room = tempfile::tempdir().unwrap();
-    sites::keep(room.path(), "one", "a.example").unwrap();
-    let to = Url::parse(WEB).unwrap();
-    let shown = |id: &str, stands, talks| {
-        to_show(room.path(), id, (&to, stands), talks).map(|one| one.link().unwrap())
-    };
-    assert!(shown("one", Stands::InADocument, false).is_none());
-    let other = shown("two", Stands::InADocument, false).unwrap();
-    assert_eq!(
-        (other.site.as_deref(), other.own_words),
-        (Some("a.example"), false)
-    );
-
-    for (stands, talks) in [
-        (Stands::InADocument, true),
-        (Stands::ItMayHaveWritten, false),
-        (Stands::ItMayHaveWritten, true),
-        (Stands::InItsText, false),
-        (Stands::InItsText, true),
-    ] {
-        for id in ["one", "two"] {
-            let seen = shown(id, stands, talks).unwrap();
-            let own_words = stands == Stands::InItsText;
-            assert_eq!(
-                (seen.site, seen.own_words),
-                (None, own_words),
-                "{id} {stands:?}"
-            );
-        }
-    }
-}
-
-#[test]
 fn a_document_may_hold_words_of_a_plugin_it_wrote_in_and_so_may_the_page_of_a_task() {
     let mut one = kept();
     assert_eq!(Stands::of(&one, "kanban-board"), Stands::InADocument);
@@ -456,25 +433,4 @@ fn a_document_may_hold_words_of_a_plugin_it_wrote_in_and_so_may_the_page_of_a_ta
         of_a_task(&mut page);
         assert_eq!(Stands::of(&page, "kanban-board"), Stands::ItMayHaveWritten);
     }
-}
-
-#[test]
-fn a_site_let_through_opens_its_plain_pages_and_shows_every_other() {
-    let room = tempfile::tempdir().unwrap();
-    let passes = |id: &str, to: &str| let_through(room.path(), id, &Url::parse(to).unwrap(), false);
-    assert!(!passes("one", WEB));
-    sites::keep(room.path(), "one", "a.example").unwrap();
-
-    assert!(passes("one", WEB));
-    let key = concat!("https://a.example/", "sk_live_", "abc123def456ghi789jkl");
-    for to in [
-        "https://a.example/x?what=read",
-        "https://a.example/x#read",
-        "https://read.a.example/x",
-        "https://a.example.evil.example/x",
-        key,
-    ] {
-        assert!(!passes("one", to), "{to}");
-    }
-    assert!(!passes("two", WEB));
 }

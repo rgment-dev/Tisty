@@ -9,6 +9,7 @@ pub(crate) mod hanging;
 pub(crate) mod letting;
 pub(crate) mod linked;
 pub(crate) mod linked_places;
+pub(crate) mod opening;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod placed;
 pub(crate) mod run_once;

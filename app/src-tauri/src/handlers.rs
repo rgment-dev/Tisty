@@ -230,9 +230,9 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::bars::plugin_bars_met,
         media::plugin_media,
-        plugin_bridge::aimed::plugin_cites,
-        plugin_bridge::aimed::plugin_follow,
-        plugin_bridge::aimed::plugin_link,
+        crate::plugins::calls::links::followed::plugin_cites,
+        crate::plugins::calls::links::followed::plugin_follow,
+        crate::plugins::calls::links::followed::plugin_link,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugins::calls::texts::plugin_text_follow,
         #[cfg(tisty_flag = "plugin_api_next")]
