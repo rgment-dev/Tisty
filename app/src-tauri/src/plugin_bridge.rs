@@ -116,8 +116,8 @@ pub fn plan(
     method: Method,
     args: &Value,
 ) -> Result<Planned, Refused> {
-    admitted(record, method)?;
-    plan_until(state, Path::new(""), record, method, args, &|| false).map_err(|fault| fault.why)
+    let pass = pass::let_in(record.clone(), method)?;
+    plan_until(state, Path::new(""), &pass, method, args, &|| false).map_err(|fault| fault.why)
 }
 
 // The one place a call's permission is asked, before any of it is done, so no method answers for its own.
@@ -129,12 +129,12 @@ pub(crate) fn admitted(record: &Installed, method: Method) -> Result<(), Refused
 pub fn plan_until(
     state: &State,
     docs: &Path,
-    record: &Installed,
+    pass: &Pass,
     method: Method,
     args: &Value,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Planned, Fault> {
-    let planned = planned(state, docs, record, method, args, stopped)?;
+    let planned = planned(state, docs, pass, method, args, stopped)?;
     if stopped() {
         return Err(Refused::Cancelled.into());
     }
@@ -144,11 +144,12 @@ pub fn plan_until(
 fn planned(
     state: &State,
     docs: &Path,
-    record: &Installed,
+    pass: &Pass,
     method: Method,
     args: &Value,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Planned, Fault> {
+    let record = pass.whole();
     match method {
         Method::TasksList => {
             let cards = cards::tasks_listed(state, record, args, stopped)?;
@@ -182,7 +183,7 @@ fn planned(
             Ok(Planned::Blocks(Box::new(asked)))
         }
         Method::LinksGetNetwork => {
-            let asked = links::network_asked(state, docs, record, args)?;
+            let asked = links::network_asked(state, docs, pass, args)?;
             Ok(Planned::Network(asked))
         }
         Method::TasksListLists => {
@@ -194,7 +195,7 @@ fn planned(
             Ok(Planned::Ready(json(&cards::folders(state, record))?))
         }
         Method::LinksGetCard => {
-            let (sight, id) = links::card_asked(state, docs, record, args)?;
+            let (sight, id) = links::card_asked(state, docs, pass, args)?;
             Ok(Planned::Card(sight, id))
         }
         Method::ProcessesRun => Ok(Planned::Process(run_once::asked(args)?)),
@@ -431,7 +432,7 @@ fn called(
     }
     #[cfg(tisty_flag = "plugin_api_next")]
     if network::answers(method, args) {
-        let (asked, paths) = network::asked(session, record, args, stopped)?;
+        let (asked, paths) = network::asked(session, pass, args, stopped)?;
         return finish_until(Planned::Network(asked), &paths, None, stopped);
     }
     #[cfg(tisty_flag = "plugin_api_next")]
@@ -452,7 +453,7 @@ fn called(
         let said = cards::folders_asked(session, (&state, &paths), record, args)?;
         return Ok(promised::to(record, method, json(&said)?));
     }
-    let planned = plan_until(&state, &paths.docs(), record, method, args, stopped);
+    let planned = plan_until(&state, &paths.docs(), pass, method, args, stopped);
     drop(state);
     let words = Words::of(session, record);
     let said = finish_until(planned?, &paths, Some(&words), stopped)?;

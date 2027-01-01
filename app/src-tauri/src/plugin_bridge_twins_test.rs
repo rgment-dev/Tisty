@@ -78,7 +78,7 @@ fn the_links_of_the_copy_answer_to_its_own_id_and_it_is_nobodys_neighbour() {
     let asked = planned(
         &state,
         tmp.path(),
-        &record,
+        &passing(&record),
         Method::LinksGetCard,
         &args,
         &|| false,

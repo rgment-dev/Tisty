@@ -17,7 +17,7 @@ fn a_stopped_plan_gives_up_with_cancelled_instead_of_a_partial_answer() {
     let got = plan_until(
         &state,
         Path::new(""),
-        &everything(),
+        &passing(&everything()),
         Method::TasksList,
         &json!({}),
         &|| true,
@@ -34,7 +34,7 @@ fn a_plan_stopped_halfway_stops_reading_the_rest_of_the_items() {
     let got = plan_until(
         &state,
         Path::new(""),
-        &everything(),
+        &passing(&everything()),
         Method::TasksList,
         &json!({}),
         &|| {
@@ -54,7 +54,7 @@ fn a_plan_that_is_never_stopped_answers_like_the_plain_one() {
     let until = plan_until(
         &state,
         Path::new(""),
-        &everything(),
+        &passing(&everything()),
         Method::TasksList,
         &json!({}),
         &|| false,
