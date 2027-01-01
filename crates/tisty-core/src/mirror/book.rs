@@ -940,11 +940,6 @@ impl Book {
         self.began.contains(mirror) && !self.grants.contains_key(mirror)
     }
 
-    /// Whether the person had said yes to the same before there were unions.
-    pub fn came_over(&self, mirror: &str) -> bool {
-        self.began.contains(mirror)
-    }
-
     pub fn grant(&mut self, mirror: &str, grant: Option<Grant>) {
         match grant {
             Some(grant) => self.grants.insert(mirror.to_owned(), grant),
