@@ -30,7 +30,7 @@ import {
 } from "../api/pluginKeeping";
 import { pluginScriptsGoing, pluginScriptsOff } from "../api/pluginScripts";
 import { pluginsResume } from "../api/pluginStart";
-import { COMMUNITY_PLUGINS, PLUGIN_API_NEXT } from "../featureFlags";
+import { COMMUNITY_PLUGINS } from "../featureFlags";
 import { fill, locale, t } from "../locales";
 import BlockDrawers from "../plugins/calls/blocks/BlockDrawers";
 import MermaidPicker from "../plugins/calls/blocks/MermaidPicker";
@@ -249,7 +249,6 @@ export default function Plugins({ tell, fail }: Props) {
       .then(() => letGo(id))
       .then(reopened);
   const goOn = async ({ id, name }: Row) => {
-    if (!PLUGIN_API_NEXT) return;
     const going = await pluginScriptsGoing(id);
     if (going === 0) return;
     const said = fill(
@@ -374,7 +373,7 @@ export default function Plugins({ tell, fail }: Props) {
           </Note>
         </div>
       )}
-      {PLUGIN_API_NEXT && <PluginMirrorsStuck />}
+      <PluginMirrorsStuck />
       {(COMMUNITY_PLUGINS || theirs.length > 0) && (
         <section aria-label={t("pluginsFromCommunity")}>
           <Band
@@ -447,22 +446,18 @@ export default function Plugins({ tell, fail }: Props) {
         <Heeded row="pluginsOfficial" />
         <Feedback which="plugins" />
       </section>
-      {PLUGIN_API_NEXT && <PluginAsides id={null} from={listed} />}
+      <PluginAsides id={null} from={listed} />
       <MermaidPicker
         plugins={opened}
         working={working}
         onPick={(id) => doing("plugins", pluginDrawsMermaid(id).then(reopened))}
       />
-      {PLUGIN_API_NEXT && (
-        <BlockDrawers
-          plugins={opened}
-          working={working}
-          onPick={(language, id) =>
-            doing("plugins", pluginDrawerChoose(language, id).then(reopened))
-          }
-        />
-      )}
-      {PLUGIN_API_NEXT && <PluginEarlier />}
+      <BlockDrawers
+        plugins={opened}
+        working={working}
+        onPick={(language, id) => doing("plugins", pluginDrawerChoose(language, id).then(reopened))}
+      />
+      <PluginEarlier />
       <PluginsLeft from={listed} />
     </div>
   );

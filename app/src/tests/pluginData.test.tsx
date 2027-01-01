@@ -15,10 +15,6 @@ const ipc = vi.hoisted(() => ({
   broken: false,
 }));
 
-vi.mock("../featureFlags", async (real) => ({
-  ...(await real<typeof import("../featureFlags")>()),
-  PLUGIN_API_NEXT: true,
-}));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string) =>
     ipc.broken

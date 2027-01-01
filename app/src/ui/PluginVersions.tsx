@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Kept } from "../api/pluginKeeping";
 import { pluginHistoryKept, type VersionsKept, type VersionsOf } from "../api/plugins";
-import { PLUGIN_API_NEXT } from "../featureFlags";
 import { weigh } from "../format";
 import { fill, perCount, t } from "../locales";
 import { sure } from "../sure";
@@ -31,7 +30,6 @@ export default function PluginVersions({ id, kept, working, onLetGo }: Props) {
   const [all, setAll] = useState<VersionsKept | null>(null);
   const [whole, setWhole] = useState(false);
   useEffect(() => {
-    if (!PLUGIN_API_NEXT) return;
     let here = true;
     pluginHistoryKept(id)
       .then((now) => here && setAll(now))

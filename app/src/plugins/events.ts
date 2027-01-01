@@ -1,5 +1,4 @@
 import type { Became, EventsChangedArgs } from "tisty-api";
-import { PLUGIN_API_NEXT } from "../featureFlags";
 import type { Bridge, Fault } from "./kept/bridge";
 import type { Grant } from "./kept/grants";
 import { answered, counted, failed, PING_WITHIN_MS, worked } from "./running/health";
@@ -42,7 +41,7 @@ export function merged(was: Changes | undefined, now: Changes): Changes {
 export const isEventKind = (said: unknown): said is EventKind =>
   typeof said === "string" &&
   ((EVENT_KINDS as readonly string[]).includes(said) ||
-    (PLUGIN_API_NEXT && Object.prototype.hasOwnProperty.call(WATCHED_KINDS, said)));
+    Object.prototype.hasOwnProperty.call(WATCHED_KINDS, said));
 
 export function kindsHeard(approved: readonly Grant[]): ReadonlySet<EventKind> {
   const kinds = new Set<EventKind>();

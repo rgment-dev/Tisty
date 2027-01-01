@@ -18,7 +18,6 @@ vi.mock("../api/plugins", () => ({
 import { docAddress } from "../api/documents";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { type PluginSend, pluginCall, pluginCancel, pluginSend } from "../api/plugins";
-import { PLUGIN_API_NEXT } from "../featureFlags";
 import { t } from "../locales";
 import { drawnHere, fileDrawn } from "../plugins/calls/blocks/pictured";
 import { openBridge } from "../plugins/door/bridge";
@@ -102,22 +101,18 @@ describe("reads", () => {
     }
   });
 
-  it.runIf(PLUGIN_API_NEXT)(
-    "opens the store with what travels too once the next minor is on, all of it in one line",
-    () => {
-      const methods = Object.entries(reads("kanban-board"));
-      const store = methods.filter(([name]) => name.startsWith("store."));
-      expect(new Set(store.map(([, one]) => one.line)).size).toBe(1);
-      for (const [, { beside }] of store)
-        expect(beside).toEqual(PLUGIN_API_NEXT ? ["store.synced"] : undefined);
-    },
-  );
+  it("opens the store with what travels too, all of it in one line", () => {
+    const methods = Object.entries(reads("kanban-board"));
+    const store = methods.filter(([name]) => name.startsWith("store."));
+    expect(new Set(store.map(([, one]) => one.line)).size).toBe(1);
+    for (const [, { beside }] of store) expect(beside).toEqual(["store.synced"]);
+  });
 
-  it("opens with docs.add what only adds once the next minor is on, and never before", () => {
+  it("opens with docs.add what only adds", () => {
     const methods = reads("kanban-board");
     for (const name of ["docs.append", "docs.addEntry", "docs.create"]) {
       expect(methods[name].permission).toBe("docs.write");
-      expect(methods[name].beside).toEqual(PLUGIN_API_NEXT ? ["docs.add"] : undefined);
+      expect(methods[name].beside).toEqual(["docs.add"]);
     }
     expect(methods["docs.update"].beside).toBeUndefined();
   });
@@ -130,38 +125,35 @@ describe("reads", () => {
     ]);
   });
 
-  it.runIf(PLUGIN_API_NEXT)(
-    "lets a request wait for the person, and tells who waits on it",
-    async () => {
-      vi.useFakeTimers();
-      try {
-        let answer = (_: unknown) => {};
-        call.mockReturnValue(
-          new Promise((done) => {
-            answer = done;
-          }),
-        );
-        const waited: Promise<unknown>[] = [];
-        const waiting = <T>(asked: Promise<T>) => {
-          waited.push(asked);
-          return asked;
-        };
-        const { run, within } = reads("kanban-board")["network.fetch"];
-        const said = run({}, undefined, waiting);
+  it("lets a request wait for the person, and tells who waits on it", async () => {
+    vi.useFakeTimers();
+    try {
+      let answer = (_: unknown) => {};
+      call.mockReturnValue(
+        new Promise((done) => {
+          answer = done;
+        }),
+      );
+      const waited: Promise<unknown>[] = [];
+      const waiting = <T>(asked: Promise<T>) => {
+        waited.push(asked);
+        return asked;
+      };
+      const { run, within } = reads("kanban-board")["network.fetch"];
+      const said = run({}, undefined, waiting);
 
-        await vi.advanceTimersByTimeAsync(SENT_WITHIN_MS - 1);
-        expect(waited).toHaveLength(0);
-        await vi.advanceTimersByTimeAsync(1);
-        expect(waited).toHaveLength(1);
-        expect(within).toBeGreaterThan(60 * 60 * 1000);
+      await vi.advanceTimersByTimeAsync(SENT_WITHIN_MS - 1);
+      expect(waited).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(waited).toHaveLength(1);
+      expect(within).toBeGreaterThan(60 * 60 * 1000);
 
-        answer({ status: 200 });
-        await expect(said).resolves.toEqual({ status: 200 });
-      } finally {
-        vi.useRealTimers();
-      }
-    },
-  );
+      answer({ status: 200 });
+      await expect(said).resolves.toEqual({ status: 200 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("asks tasks.read to search tasks and docs.read to search documents", () => {
     const methods = reads("kanban-board");
@@ -452,47 +444,38 @@ describe("reads", () => {
     expect((error as BridgeRefusal).code).not.toBe("failed");
   });
 
-  it.runIf(PLUGIN_API_NEXT)(
-    "gives a longer while only to what draws words, and to what the person may be asked about",
-    () => {
-      const slow = Object.entries(reads("p")).filter(([, one]) => one.within !== undefined);
-      expect(slow.map(([name, one]) => [name, one.within])).toEqual([
-        ["docs.draw", 30_000],
-        ...(PLUGIN_API_NEXT
-          ? [
-              ["network.fetch", 24 * 60 * 60 * 1000],
-              ["texts.draw", 30_000],
-            ]
-          : []),
-      ]);
-    },
-  );
+  it("gives a longer while only to what draws words, and to what the person may be asked about", () => {
+    const slow = Object.entries(reads("p")).filter(([, one]) => one.within !== undefined);
+    expect(slow.map(([name, one]) => [name, one.within])).toEqual([
+      ["docs.draw", 30_000],
+      ["network.fetch", 24 * 60 * 60 * 1000],
+      ["texts.draw", 30_000],
+    ]);
+  });
 
-  it.runIf(PLUGIN_API_NEXT)(
-    "gives room past a plugin's own cap only to the network and the pictures",
-    () => {
-      const roomy = Object.entries(reads("p")).filter(([, one]) => one.longestAnswer !== undefined);
-      expect(roomy.map(([name]) => name)).toEqual([
-        "docs.draw",
-        "links.getNetwork",
-        "links.getPreview",
-        ...(PLUGIN_API_NEXT ? ["network.fetch", "texts.draw"] : []),
-      ]);
-      const whole = {
-        nodes: Array.from({ length: 12_000 }, (_, n) => ({
-          id: "01MA3F818YAEZ1G0TK7S7D4CRV",
-          kind: "task",
-          title: `${"a title as long as they come ".repeat(6)}${n}`,
-          group: "01MA3F818YAEZ1G0TK7S7D4CRV",
-          state: "open",
-          when: "2026-12-21",
-        })),
-        edges: Array.from({ length: 40_000 }, () => [11_999, 11_998, 4]),
-      };
-      const size = JSON.stringify(whole).length;
-      for (const [, one] of roomy) expect(one.longestAnswer).toBeGreaterThan(size);
-    },
-  );
+  it("gives room past a plugin's own cap only to the network and the pictures", () => {
+    const roomy = Object.entries(reads("p")).filter(([, one]) => one.longestAnswer !== undefined);
+    expect(roomy.map(([name]) => name)).toEqual([
+      "docs.draw",
+      "links.getNetwork",
+      "links.getPreview",
+      "network.fetch",
+      "texts.draw",
+    ]);
+    const whole = {
+      nodes: Array.from({ length: 12_000 }, (_, n) => ({
+        id: "01MA3F818YAEZ1G0TK7S7D4CRV",
+        kind: "task",
+        title: `${"a title as long as they come ".repeat(6)}${n}`,
+        group: "01MA3F818YAEZ1G0TK7S7D4CRV",
+        state: "open",
+        when: "2026-12-21",
+      })),
+      edges: Array.from({ length: 40_000 }, () => [11_999, 11_998, 4]),
+    };
+    const size = JSON.stringify(whole).length;
+    for (const [, one] of roomy) expect(one.longestAnswer).toBeGreaterThan(size);
+  });
 
   it("asks for docs.write on every write of a document", () => {
     const methods = reads("notebook");
@@ -605,7 +588,7 @@ describe("reads", () => {
   });
 });
 
-describe.runIf(PLUGIN_API_NEXT)("a request that says it waits long", () => {
+describe("a request that says it waits long", () => {
   const asksOf = (plugin: string) => ({ plugin: { id: plugin } }) as unknown as PluginSend;
 
   let answer = (_: unknown) => {};

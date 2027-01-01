@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { PLUGIN_API_NEXT } from "../featureFlags";
 import { reads } from "../plugins/door/methods";
 import { NUMBERS } from "../plugins/kept/api";
 import { CALL_TIMEOUT_MS } from "../plugins/kept/bridge";
@@ -34,7 +33,7 @@ const OPEN = CONTRACT.methods.find((one) => one.name === "ui.open") as Method;
 const ID = "01JH2Z8Q4W3N7RV5KX0M9TCDEF";
 
 describe("the plugin API contract against the window", () => {
-  it.runIf(PLUGIN_API_NEXT)("lets every ui.open example through unchanged", () => {
+  it("lets every ui.open example through unchanged", () => {
     expect(OPEN.examples.length).toBeGreaterThan(0);
     for (const example of OPEN.examples) {
       const args = Object.fromEntries(example.params.map(({ name, value }) => [name, value]));
@@ -57,28 +56,23 @@ describe("the plugin API contract against the window", () => {
     expect(askedOf({ kind: "task", id: ID, colour: "red" })).toBeUndefined();
   });
 
-  it.runIf(PLUGIN_API_NEXT)(
-    "tells the wait the bridge keeps for every method Tisty or the window answers, and none for a write",
-    () => {
-      const answered = CONTRACT.methods.filter(
-        (one) => !one["x-implemented-by"].includes("plugin"),
-      );
-      const asking = answered.filter((one) => one["x-tisty-asks-the-person"] === true);
-      expect(asking.length).toBeGreaterThan(0);
-      expect(answered.length).toBeGreaterThan(asking.length);
-      for (const method of answered) {
-        // From 1.1 on the person may be asked first, so it promises no time.
-        if (method.name === "network.fetch") continue;
-        // What the window watches for a page, apart from what Tisty reads.
-        if (method.name === "live.watch") continue;
-        // The window of a block writes this one itself, apart from the ones Tisty does.
-        const written = writes(method.name) || method.name === "block.update";
-        const within = reads("p")[method.name]?.within ?? CALL_TIMEOUT_MS;
-        const waits = method["x-tisty-asks-the-person"] || written ? undefined : within;
-        expect(method["x-tisty-limits"].timeoutMs, method.name).toBe(waits);
-      }
-    },
-  );
+  it("tells the wait the bridge keeps for every method Tisty or the window answers, and none for a write", () => {
+    const answered = CONTRACT.methods.filter((one) => !one["x-implemented-by"].includes("plugin"));
+    const asking = answered.filter((one) => one["x-tisty-asks-the-person"] === true);
+    expect(asking.length).toBeGreaterThan(0);
+    expect(answered.length).toBeGreaterThan(asking.length);
+    for (const method of answered) {
+      // From 1.1 on the person may be asked first, so it promises no time.
+      if (method.name === "network.fetch") continue;
+      // What the window watches for a page, apart from what Tisty reads.
+      if (method.name === "live.watch") continue;
+      // The window of a block writes this one itself, apart from the ones Tisty does.
+      const written = writes(method.name) || method.name === "block.update";
+      const within = reads("p")[method.name]?.within ?? CALL_TIMEOUT_MS;
+      const waits = method["x-tisty-asks-the-person"] || written ? undefined : within;
+      expect(method["x-tisty-limits"].timeoutMs, method.name).toBe(waits);
+    }
+  });
 });
 
 function thrownBy(error: unknown): unknown {
@@ -94,7 +88,7 @@ describe("the refusals of the contract against the window", () => {
     const published = Object.fromEntries(
       Object.entries(CONTRACT.components.errors).map(([word, { code }]) => [word, code]),
     );
-    expect(NUMBERS).toEqual({ ...published, ...(PLUGIN_API_NEXT && { off: 17, declined: 18 }) });
+    expect(NUMBERS).toEqual({ ...published, off: 17, declined: 18 });
   });
 
   it("tells a call Rust cancelled as a timeout", () => {

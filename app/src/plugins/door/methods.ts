@@ -1,6 +1,5 @@
 import type { DocDrawn } from "tisty-api";
 import type { HandAt } from "../../api/plugins";
-import { PLUGIN_API_NEXT } from "../../featureFlags";
 import { withLeft } from "../asking/leftShort";
 import { withOwn } from "../calls/agents/agentsOwn";
 import { withFresh } from "../calls/agents/agentsSeen";
@@ -36,14 +35,13 @@ import type { FileRead, TextDrawn } from "../kept/types";
 import { seen } from "../linksSeen";
 
 const waits = (name: string) =>
-  PLUGIN_API_NEXT &&
-  (name in READS || name === "store.get" || name === "store.list" || DOORS[name]?.does === "reads");
+  name in READS || name === "store.get" || name === "store.list" || DOORS[name]?.does === "reads";
 
 const LONGEST_ANSWER: Readonly<Record<string, number>> = {
   "links.getNetwork": LONGEST_BOUNDED_IN_RUST,
   "links.getPreview": LONGEST_BOUNDED_IN_RUST,
   "docs.draw": LONGEST_BOUNDED_IN_RUST,
-  ...(PLUGIN_API_NEXT && { "network.fetch": LONGEST_BOUNDED_IN_RUST }),
+  "network.fetch": LONGEST_BOUNDED_IN_RUST,
   [DRAWS_TEXT]: LONGEST_BOUNDED_IN_RUST,
 };
 
@@ -51,7 +49,7 @@ const LONGEST_ANSWER: Readonly<Record<string, number>> = {
 const WITHIN: Readonly<Record<string, number>> = {
   [DRAWS]: 30_000,
   [DRAWS_TEXT]: 30_000,
-  ...(PLUGIN_API_NEXT && { "network.fetch": 86_400_000 }),
+  "network.fetch": 86_400_000,
 };
 
 const BESIDE: Readonly<Record<string, readonly string[]>> = {
@@ -64,16 +62,14 @@ const BESIDE: Readonly<Record<string, readonly string[]>> = {
   "docs.listBlocks": ["docs.private"],
   "ui.setItems": ["ui.views", "ui.sheets", "ui.sheets-others"],
   // `docs.add` touches nothing already written, and with only what travels a plugin still keeps and reads that.
-  ...(PLUGIN_API_NEXT && {
-    "docs.append": ["docs.add"],
-    "docs.addEntry": ["docs.add"],
-    "docs.create": ["docs.add"],
-    "store.get": ["store.synced"],
-    "store.set": ["store.synced"],
-    "store.delete": ["store.synced"],
-    "store.list": ["store.synced"],
-    "network.fetch": ["network.site", "network.local", "network.signIn"],
-  }),
+  "docs.append": ["docs.add"],
+  "docs.addEntry": ["docs.add"],
+  "docs.create": ["docs.add"],
+  "store.get": ["store.synced"],
+  "store.set": ["store.synced"],
+  "store.delete": ["store.synced"],
+  "store.list": ["store.synced"],
+  "network.fetch": ["network.site", "network.local", "network.signIn"],
 };
 
 // Rust answers calls side by side, so two sent together could end with the older one written last.
@@ -132,7 +128,7 @@ export function reads(plugin: string, hand?: Hand): Methods {
       run: (args, signal, waiting, hand) => {
         if (hand) return byHand(plugin, name, args, hand, signal);
         const asked = callFinished(plugin, name, args, signal);
-        if (!PLUGIN_API_NEXT || !(name in SENDS) || !waiting) return asked;
+        if (!(name in SENDS) || !waiting) return asked;
         return waitsLong(args) ? shownMeanwhile(plugin, asked, waiting) : shown(asked, waiting);
       },
     };

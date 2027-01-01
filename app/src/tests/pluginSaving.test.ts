@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api/plugins", () => ({ pluginSave: vi.fn() }));
 
 import { pluginSave } from "../api/plugins";
-import { PLUGIN_API_NEXT } from "../featureFlags";
 import { t } from "../locales";
 import { handOf } from "../plugins/kept/gesture";
 import { inert } from "../plugins/kept/inert";
@@ -125,7 +124,7 @@ describe("saves", () => {
       { name: 1, kind: "txt", text: "x" },
       { name: "a".repeat(201), kind: "txt", text: "x" },
       { name: "a", kind: "exe", text: "x" },
-      ...(PLUGIN_API_NEXT ? [] : [{ name: "a", kind: "html", text: SVG }]),
+      { name: "a", kind: "html", text: SVG },
       { name: "a", kind: 3, text: "x" },
       { name: "a", kind: "csv", svg: SVG },
       { name: "a", kind: "png", svg: SVG },

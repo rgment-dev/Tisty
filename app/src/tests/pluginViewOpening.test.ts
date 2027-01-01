@@ -1,9 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../featureFlags", async (real) => ({
-  ...(await real<typeof import("../featureFlags")>()),
-  PLUGIN_API_NEXT: true,
-}));
 vi.mock("../api/plugins", () => ({
   pluginCall: vi.fn(),
   pluginHistoryReturns: vi.fn(),

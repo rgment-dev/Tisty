@@ -40,7 +40,6 @@ vi.mock("../plugins/frame", async (original) => {
   };
 });
 
-import { PLUGIN_API_NEXT } from "../featureFlags";
 import { runCommand, setOpen } from "../plugins/kept/opened";
 import type { Thing } from "../plugins/kept/things";
 import PluginHost from "../plugins/PluginHost";
@@ -132,28 +131,25 @@ describe("PluginHost ui.open", () => {
     expect(configure).toHaveBeenCalledOnce();
   });
 
-  it.runIf(PLUGIN_API_NEXT)(
-    "opens one link of its own words for each command the person runs",
-    async () => {
-      render(<PluginHost load={() => Promise.resolve([one])} />);
-      await waitFor(() => expect(open()).toBeDefined());
-      const follow = () =>
-        wirings.get("with-commands")?.methods["texts.openLink"]?.run({ text: "x", link: 0 });
-      await expect(follow()).rejects.toMatchObject({ code: "denied" });
+  it("opens one link of its own words for each command the person runs", async () => {
+    render(<PluginHost load={() => Promise.resolve([one])} />);
+    await waitFor(() => expect(open()).toBeDefined());
+    const follow = () =>
+      wirings.get("with-commands")?.methods["texts.openLink"]?.run({ text: "x", link: 0 });
+    await expect(follow()).rejects.toMatchObject({ code: "denied" });
 
-      const told: unknown[] = [];
-      calls.get("with-commands")?.mockImplementation(async () => {
-        for (let time = 0; time < 3; time += 1)
-          told.push(await follow()?.catch((no: { code: string }) => no.code));
-      });
-      await runCommand("with-commands", { command: "run" });
-      expect(told).toEqual([{ answer: "done" }, "denied", "denied"]);
-      expect(followed).toHaveBeenCalledOnce();
+    const told: unknown[] = [];
+    calls.get("with-commands")?.mockImplementation(async () => {
+      for (let time = 0; time < 3; time += 1)
+        told.push(await follow()?.catch((no: { code: string }) => no.code));
+    });
+    await runCommand("with-commands", { command: "run" });
+    expect(told).toEqual([{ answer: "done" }, "denied", "denied"]);
+    expect(followed).toHaveBeenCalledOnce();
 
-      await runCommand("with-commands", { command: "run" });
-      expect(followed).toHaveBeenCalledTimes(2);
-    },
-  );
+    await runCommand("with-commands", { command: "run" });
+    expect(followed).toHaveBeenCalledTimes(2);
+  });
 
   it("does not open when the command ends while reading", async () => {
     const opened = vi.fn();

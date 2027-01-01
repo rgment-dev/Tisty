@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { copied } from "../api/app";
 import { type LeftText, pluginsLeft, pluginsLeftLetGo } from "../api/pluginKeeping";
-import { PLUGIN_API_NEXT } from "../featureFlags";
 import { stamped } from "../format";
 import { fill, perCount, t } from "../locales";
 import { troubleOf } from "../plugins/kept/keeping";
@@ -28,7 +27,6 @@ export default function PluginsLeft({ from }: Props) {
   const [turn, setTurn] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: both only say that it may have changed
   useEffect(() => {
-    if (!PLUGIN_API_NEXT) return;
     let here = true;
     pluginsLeft()
       .then((now) => here && setAll(now ?? []))

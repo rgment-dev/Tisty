@@ -38,15 +38,12 @@ vi.mock("@tauri-apps/api/event", () => ({
   emit: () => Promise.resolve(),
 }));
 
-const flags = vi.hoisted(() => ({ community: true, next: false }));
+const flags = vi.hoisted(() => ({ community: true }));
 vi.mock("../featureFlags", async (real) => ({
   ...(await real<typeof import("../featureFlags")>()),
   PLUGINS: true,
   get COMMUNITY_PLUGINS() {
     return flags.community;
-  },
-  get PLUGIN_API_NEXT() {
-    return flags.next;
   },
 }));
 vi.mock("@tauri-apps/api/core", () => ({
@@ -268,7 +265,6 @@ describe("Settings > Plugins", () => {
   it("asks whether to stop too the scripts of one turned off that other programs still run", async () => {
     const asked = vi.fn(async (_said: string) => true);
     asksSure(asked);
-    flags.next = true;
     const script = (state: string, allowed = true) => ({
       name: `${state}.sh`,
       state,
@@ -291,7 +287,6 @@ describe("Settings > Plugins", () => {
       expect(called("plugin_scripts_off")[0].args).toEqual({ id: "acme.two" });
       expect(asked.mock.calls[0]?.[0]).toBe(fill("pluginScriptsGoOn", "Second", "2"));
     } finally {
-      flags.next = false;
       ipc.scripts = null;
       asksSure(null);
     }

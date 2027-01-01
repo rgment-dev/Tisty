@@ -13,7 +13,6 @@ vi.mock("../api/plugins", () => ({
 }));
 
 import { pluginCall, pluginCancel, pluginProcessYes } from "../api/plugins";
-import { PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, t } from "../locales";
 import { PROPOSE_METHOD, proposes } from "../plugins/asking/linkedProposing";
 import { RUN_METHOD, runs } from "../plugins/asking/processAsking";
@@ -35,7 +34,8 @@ const DECLINED = {
   error: null,
   timedOut: false,
   tookMs: null,
-  ...(PLUGIN_API_NEXT && { output: null, veiled: 0 }),
+  output: null,
+  veiled: 0,
 };
 const WITH = "C:/Program Files/Git/bin/bash.exe";
 
@@ -67,7 +67,7 @@ const plugin = (over: Partial<OpenPlugin> = {}): OpenPlugin =>
     name: "Acme",
     granted: ["processes.run", "linked.write"],
     hears: [],
-    speaksNext: PLUGIN_API_NEXT,
+    speaksNext: true,
     ...over,
   }) as unknown as OpenPlugin;
 
@@ -242,7 +242,7 @@ describe("a plugin asks to run a script", () => {
     await answered;
   });
 
-  it.runIf(PLUGIN_API_NEXT)("has room for all a script may write, each character escaped", () => {
+  it("has room for all a script may write, each character escaped", () => {
     const most = "\u001b".repeat(1024 * 1024 + 64 * 1024);
     const { longestAnswer } = runs(
       plugin(),
@@ -685,7 +685,7 @@ describe("a script of a plugin that talked with an agent", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it.runIf(PLUGIN_API_NEXT)("hears of a no said there as of any other", async () => {
+  it("hears of a no said there as of any other", async () => {
     apart();
     yes.mockRejectedValue({ code: NUMBERS.declined, message: "declined" });
     await expect(run()).resolves.toEqual(DECLINED);

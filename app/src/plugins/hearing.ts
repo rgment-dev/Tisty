@@ -1,7 +1,6 @@
 import { onTold } from "../api/events";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginsHear } from "../api/plugins";
-import { PLUGIN_API_NEXT } from "../featureFlags";
 import { watching } from "./calls/live/quietly";
 import { type EventKind, type Hall, kindsOf, openHall } from "./events";
 import type { Bridge } from "./kept/bridge";
@@ -12,7 +11,7 @@ let shared: Hall | null = null;
 
 // One hall for the window: every plugin frame that hears joins it, and the core is heard once for all of them.
 export function theHall(): Hall {
-  shared ??= PLUGIN_API_NEXT ? watching(hearTheCore()) : hearTheCore();
+  shared ??= watching(hearTheCore());
   return shared;
 }
 

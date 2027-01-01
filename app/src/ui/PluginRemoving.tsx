@@ -2,7 +2,6 @@ import { type ReactElement, useRef, useState } from "react";
 import { pluginAsides } from "../api/pluginAside";
 import { pluginData, pluginStaying } from "../api/pluginKeeping";
 import { pluginScriptsRunning } from "../api/pluginScripts";
-import { PLUGIN_API_NEXT } from "../featureFlags";
 import { weigh } from "../format";
 import { fill, perCount, t } from "../locales";
 import { sure } from "../sure";
@@ -74,7 +73,7 @@ export function useRemoving(): {
 } {
   const [asked, setAsked] = useState<Asked | null>(null);
   const ask = async ({ id, name, back }: Whom) => {
-    const now = PLUGIN_API_NEXT ? await toldOf(id) : null;
+    const now = await toldOf(id);
     if (now && Object.values(now.told).some((some) => some > 0)) {
       return new Promise<Said | null>((done) => {
         const answer = (said: Said | null) => {

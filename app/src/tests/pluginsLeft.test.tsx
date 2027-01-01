@@ -13,10 +13,6 @@ const ipc = vi.hoisted(() => ({
   broken: false,
 }));
 
-vi.mock("../featureFlags", async (real) => ({
-  ...(await real<typeof import("../featureFlags")>()),
-  PLUGIN_API_NEXT: true,
-}));
 vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
   writeText: (text: string) => Promise.resolve(void ipc.copied.push(text)),
   writeHtml: () => Promise.resolve(),
