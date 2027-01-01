@@ -19,6 +19,7 @@ use tisty_plugin::record::Installed;
 use super::asked;
 use super::found::Found;
 use super::keys::KeysHere;
+use crate::plugin_passing::Outlets;
 use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::placed::standing::{self, Here as Computer};
@@ -91,15 +92,16 @@ impl<'a> Ground<'a> {
             Some((at.clone(), lent.title.clone()))
         };
         let titles = places.iter().filter_map(title).collect();
-        let owned = plugins.iter().map(|(by, one)| (by.clone(), (*one).clone()));
-        let owned = owned.collect();
+        let outlets = plugins.iter();
+        let outlets = outlets.map(|(by, one)| (by.clone(), Outlets::now(one)));
+        let keys = KeysHere::new(paths.clone(), outlets.collect(), titles);
         Self {
             on,
             paths,
             plugins,
             places,
             barred: RefCell::default(),
-            keys: Rc::new(KeysHere::new(paths.clone(), owned, titles)),
+            keys: Rc::new(keys),
         }
     }
 

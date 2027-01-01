@@ -33,7 +33,12 @@ fn nowhere() -> tempfile::TempDir {
 }
 
 fn of(private: &Path, record: &Installed, all: &[Installed], so: (bool, bool)) -> Readers {
-    Readers::of(private, record, all, (Toward::Read, so.0, so.1))
+    Readers::of(
+        private,
+        &Outlets::now(record),
+        all,
+        (Toward::Read, so.0, so.1),
+    )
 }
 
 fn alone(record: &Installed) -> Readers {
@@ -267,7 +272,12 @@ fn what_a_mirror_brings_in_is_read_by_all_that_read_documents() {
         granted("in-neither", &["network.fetch"]),
     ];
     let asker = granted("in-asker", &["mirror.in", "mirror.out"]);
-    let read = Readers::of(nowhere().path(), &asker, &all, (Toward::In, true, true));
+    let read = Readers::of(
+        nowhere().path(),
+        &Outlets::now(&asker),
+        &all,
+        (Toward::In, true, true),
+    );
     let named: Vec<&str> = read.others.keys().map(String::as_str).collect();
     assert_eq!(named, ["in-mirrors", "in-reads", "in-sends"]);
     assert!(read.agents && read.travels);
@@ -276,7 +286,12 @@ fn what_a_mirror_brings_in_is_read_by_all_that_read_documents() {
     assert_eq!(read.others["in-sends"].ways, [Way::Sites].into());
 
     let alone = &all[..1];
-    let quiet = Readers::of(nowhere().path(), &asker, alone, (Toward::In, false, false));
+    let quiet = Readers::of(
+        nowhere().path(),
+        &Outlets::now(&asker),
+        alone,
+        (Toward::In, false, false),
+    );
     assert!(!quiet.may_send());
 }
 
@@ -288,7 +303,7 @@ fn what_a_plugin_makes_a_file_with_is_read_by_that_plugin_and_by_whoever_reads_w
     for (record, ways) in [(quiet, BTreeSet::new()), (sends, [Way::Sites].into())] {
         let read = Readers::of(
             nowhere().path(),
-            &record,
+            &Outlets::now(&record),
             &all,
             (Toward::Shaped, true, true),
         );
@@ -298,13 +313,18 @@ fn what_a_plugin_makes_a_file_with_is_read_by_that_plugin_and_by_whoever_reads_w
         assert!(read.others.is_empty() && !read.agents && !read.travels);
     }
     let keeps = granted("shaper", &["mirror.out", "docs.write"]);
-    let read = Readers::of(nowhere().path(), &keeps, &all, (Toward::Shaped, true, true));
+    let read = Readers::of(
+        nowhere().path(),
+        &Outlets::now(&keeps),
+        &all,
+        (Toward::Shaped, true, true),
+    );
     assert!(read.others.contains_key("shaped-reads") && read.agents && read.travels);
     assert!(read.may_send());
     let synced = granted("shaper", &["mirror.out", "store.synced"]);
     let read = Readers::of(
         nowhere().path(),
-        &synced,
+        &Outlets::now(&synced),
         &all,
         (Toward::Shaped, true, true),
     );

@@ -9,6 +9,8 @@ use tisty_plugin::trust::Provenance;
 use super::super::clashes::{Shown, may_open, shown};
 use super::super::here::tests::{EVERY, Room, holding, of_docs};
 use super::super::{in_settings, list};
+use tisty_plugin::calls::secrets::PASS;
+
 use super::*;
 use crate::plugin_passing::{says, says_going_out};
 
@@ -111,7 +113,12 @@ impl Bed {
     }
 
     fn readers(&self) -> Readers {
-        Readers::in_a_round(&self.room.now().1, &self.record, (Toward::In, false)).unwrap()
+        Readers::in_a_round(
+            &self.room.now().1,
+            &Outlets::now(&self.record),
+            (Toward::In, false),
+        )
+        .unwrap()
     }
 
     /// Of what comes from the folder, or of one file of it.
@@ -492,7 +499,11 @@ fn a_plugin_that_makes_a_file_reads_a_password_only_with_the_permission_and_a_ye
     says_going_out(&bed.private(), HERE, &folder, None, Word::AsIs);
     assert_eq!(act(&bed), ASKED, "a yes to the folder names no reader");
 
-    let its = Readers::in_a_round(&bed.room.now().1, &bed.record, (Toward::Shaped, false));
+    let its = Readers::in_a_round(
+        &bed.room.now().1,
+        &Outlets::now(&bed.record),
+        (Toward::Shaped, false),
+    );
     let its = its.unwrap();
     let said = |word| {
         let one = (&asked.from, Some(&asked.all[0]));

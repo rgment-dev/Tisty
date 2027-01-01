@@ -26,7 +26,7 @@ pub mod kept;
 mod readers;
 
 use kept::Kept;
-pub use readers::Readers;
+pub use readers::{Outlets, Readers};
 
 const ASKED_IN: &str = "main";
 const GLANCE: Duration = Duration::from_millis(100);
@@ -586,12 +586,12 @@ pub fn kept_of(
 /// all that comes from there when it is of none. `now` are those that read it there.
 pub fn said_in_a_round(
     private: &Path,
-    record: &Installed,
+    plugin: &Outlets,
     (from, one): (&Source, Option<&Holding>),
     now: &Readers,
 ) -> Option<Word> {
-    let offered = from.toward.offers(holds(record, PASS));
-    kept::said(private, &record.id, from, one, (now, offered))
+    let offered = from.toward.offers(plugin.passes);
+    kept::said(private, &plugin.id, from, one, (now, offered))
 }
 
 /// The same of what goes to a folder of the person's. Anything of theirs reads there, so nobody new ever does.
