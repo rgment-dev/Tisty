@@ -5,6 +5,7 @@ use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Op, Reading, State};
 
 pub(crate) use super::laying::{held_alone, saved, written_by_hand, written_open};
+pub(crate) use super::making::{Making, made_as, made_with};
 use crate::session::chosen;
 use crate::session::{Aside, Reads};
 use crate::to_window::ToWindow;
@@ -475,64 +476,6 @@ pub(crate) fn doc_made(
         super::placing::may_make(session, folder, page_of, places::Making::Doc)?;
     }
     made_with(session, folder, page_of, &seed)
-}
-
-/// A new document holding `seed`, approved as it is written, last in its place.
-pub(crate) fn made_with(
-    session: &mut Session,
-    folder: Option<tisty_core::model::FolderId>,
-    page_of: Option<tisty_core::model::DocId>,
-    seed: &str,
-) -> Answer<tisty_core::api::documents::docs::Doc> {
-    made_as(session, ulid::Ulid::generate(), folder, page_of, seed)
-}
-
-/// The same under an id chosen before, so what asks for it twice makes it once.
-pub(crate) fn made_as(
-    session: &mut Session,
-    id: tisty_core::model::DocId,
-    folder: Option<tisty_core::model::FolderId>,
-    page_of: Option<tisty_core::model::DocId>,
-    seed: &str,
-) -> Answer<tisty_core::api::documents::docs::Doc> {
-    let made = tisty_core::api::documents::docs::create_by(
-        &session.paths.docs(),
-        &session.writer(),
-        &session.config.device_id,
-        seed,
-    )
-    .map_err(|e| blamed(channel::WINDOW, "a document could not be made", e))?;
-
-    let order = tisty_core::order::last_of(
-        session
-            .state
-            .docs
-            .values()
-            .filter(|one| one.page_of == page_of && (page_of.is_some() || one.folder == folder))
-            .map(|one| one.order.as_str()),
-    );
-    let signed_as = signing(&session.state);
-    let added = Op::DocAdd {
-        id,
-        d: tisty_core::event::DocAdd {
-            step_of: None,
-            wrote: None,
-            guest: false,
-            sown: false,
-            made: None,
-            by: signed_as.clone(),
-            file: made.id.clone(),
-            order,
-            said: Some(tisty_core::event::Said::of(seed).agreed()),
-            folder,
-            page_of,
-            task_of: None,
-            edited: None,
-            born_open: false,
-        },
-    };
-    session.commit_new(&made.id, added)?;
-    Ok(made)
 }
 
 #[tauri::command]

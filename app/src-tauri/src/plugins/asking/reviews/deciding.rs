@@ -17,7 +17,7 @@ use super::brought::made_of_draft;
 use super::called::waiting_at;
 use super::{calls, judging, made};
 use crate::answers::agent_changes::veiled_text;
-use crate::answers::papers::{made_as, written_by_hand};
+use crate::answers::papers::{Making, made_as, written_by_hand};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::from_window::only;
 use crate::plugins::kept::talked::converses;
@@ -126,7 +126,14 @@ fn taken<'a>(
             ))
         }
         None => {
-            let made = made_as(now, id, folder, None, &lands.text)?;
+            let seed = &lands.text;
+            let one = Making {
+                id,
+                folder,
+                page_of: None,
+                seed,
+            };
+            let made = made_as(now, one)?;
             Ok(Stirred::of(&made.id, "", &lands.text))
         }
     })?;
