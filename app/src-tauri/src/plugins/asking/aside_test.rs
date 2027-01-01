@@ -6,7 +6,9 @@ use tisty_plugin::record::Installed;
 
 use super::*;
 use crate::making_links::link;
+use crate::plugins::door::pass::testing::{pass, passing};
 use crate::plugins::kept::placed::standing::Linux;
+use crate::plugins::kept::synced::whose;
 use crate::wiring::places::Registered;
 
 #[path = "aside/room_test.rs"]
@@ -59,14 +61,15 @@ impl Desk {
 
     pub fn work(&self, record: &Installed, wish: &Wish, inside: &str) -> Result<Worked, Refused> {
         let paths = self.paths();
-        let given = placed(record, &paths.private(), "notes")?;
+        let given = placed(&passing(record), &paths.private(), "notes")?;
+        let pass = &passing(record);
         self.room.on(|here| {
             let on = On {
                 here,
                 unasked: &|_| None,
             };
             let kept = (&paths, &self.room.book);
-            worked_out(kept, record, &on, &given, (wish, inside))
+            worked_out(kept, pass, &on, &given, (wish, inside))
         })
     }
 
@@ -74,7 +77,7 @@ impl Desk {
         let (spot, change) = self.work(&self.record, &wish, inside)?.expect("asked");
         Ok(Sheet {
             ticket: "sheet-1".to_owned(),
-            record: self.record.clone(),
+            pass: Arc::new(passing(&self.record)),
             wish,
             spot,
             change,
@@ -82,7 +85,7 @@ impl Desk {
     }
 
     fn yes_while(&self, sheet: &Sheet, still: bool) -> Answer<Value> {
-        let work = || self.work(&sheet.record, &sheet.wish, &sheet.spot.inside);
+        let work = || self.work(&self.record, &sheet.wish, &sheet.spot.inside);
         agreed(&self.paths(), sheet, &work, &|| still)
     }
 
@@ -455,7 +458,7 @@ fn a_place_in_a_linux_that_is_off_is_not_looked_at() {
     let real = desk.at.canonicalize().unwrap();
     let distro = json!({ "distro": { "name": "Ubuntu", "id": "{one}" } });
     desk.places(&desk.at, &real, "folder", distro);
-    let given = placed(&desk.record, &desk.paths().private(), "notes").unwrap();
+    let given = placed(&passing(&desk.record), &desk.paths().private(), "notes").unwrap();
     let registered = || {
         vec![Registered {
             name: "Ubuntu".to_owned(),
@@ -478,7 +481,7 @@ fn a_place_in_a_linux_that_is_off_is_not_looked_at() {
         kind: Kind::Line,
         at: "export".to_owned(),
     };
-    let told = spot(&desk.record, &on, &given, (&piece, "a.md"));
+    let told = spot(&passing(&desk.record), &on, &given, (&piece, "a.md"));
     assert_eq!(told, Err(Refused::NotRunning));
 }
 
@@ -698,4 +701,31 @@ fn why_it_was_not_done_is_said_to_the_plugin_and_to_the_person() {
         assert_eq!(not_done(&told).code.to_string(), person, "{why:?}");
     }
     assert_eq!(not_done(&Refused::Full).code.to_string(), "pieceFull");
+}
+
+#[test]
+fn a_yes_stands_on_the_permission_its_piece_takes_and_on_no_other() {
+    let desk = Desk::new();
+    desk.put("a.md", NOTES);
+    let mut record = holding(&["files.watch", "mirror.obeyed", "mirror.runnable"]);
+    let asked = pass(&record, "files.setAside");
+    let given = placed(&asked, &desk.paths().private(), "notes").unwrap();
+    desk.room.on(|here| {
+        let on = On {
+            here,
+            unasked: &|_| None,
+        };
+        let kept = (&desk.paths(), &desk.room.book);
+        let wish = export("export A=1");
+        assert!(worked_out(kept, &asked, &on, &given, (&wish, "a.md")).is_ok());
+    });
+    let approved = Approved::default();
+    let stands_without = |record: &mut Installed, gone: &str| {
+        record.granted.retain(|one| one.id != gone);
+        approved.open(record.clone());
+        asked.stands(&approved)
+    };
+    assert!(stands_without(&mut record, "none"));
+    assert!(stands_without(&mut record, "mirror.runnable"));
+    assert!(!stands_without(&mut record, "mirror.obeyed"));
 }

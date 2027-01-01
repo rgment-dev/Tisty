@@ -4,6 +4,7 @@ use tisty_plugin::calls::mirror::aside::MOST_ASIDE;
 
 use super::*;
 use crate::plugins::asking::aside::tests::{Desk, LIST, NOTES, OTHER_TOKEN, TOKEN, export, give};
+use crate::plugins::kept::synced::whose;
 
 #[test]
 fn another_plugin_or_a_loose_copy_gives_back_nothing_of_this_one() {
@@ -19,7 +20,7 @@ fn another_plugin_or_a_loose_copy_gives_back_nothing_of_this_one() {
             one_of(&desk.paths(), &whose(record), &id),
             Err(Refused::Missing)
         );
-        let all = list(&desk.paths(), record, None, &|_| true).unwrap();
+        let all = list(&desk.paths(), &whose(record), None, &|_| true).unwrap();
         assert_eq!((all.items, all.next), (Vec::new(), None));
     }
     assert!(one_of(&desk.paths(), &whose(&desk.record), &id).is_ok());
@@ -47,7 +48,7 @@ fn what_the_plugin_read_covered_takes_the_real_line_and_the_card_says_it_covered
     );
     desk.takes("a.md", (Kind::Line, "export", &says));
     assert_eq!(desk.file("a.md"), "tail\n");
-    let all = list(&desk.paths(), &desk.record, None, &|_| true).unwrap();
+    let all = list(&desk.paths(), &whose(&desk.record), None, &|_| true).unwrap();
     assert_eq!(all.items[0].says.as_deref(), Some(says.as_str()));
     let told = serde_json::to_string(&all.items).unwrap();
     assert!(
@@ -65,7 +66,7 @@ fn a_secret_told_by_the_line_above_is_never_said_uncovered_once_it_is_out() {
     let says = shown.lines().nth(2).unwrap().trim().to_owned();
     assert!(!says.contains("Tr0ub4dor3xK"), "{says}");
     desk.takes("a.md", (Kind::Line, "value", &says));
-    let all = list(&desk.paths(), &desk.record, None, &|_| true).unwrap();
+    let all = list(&desk.paths(), &whose(&desk.record), None, &|_| true).unwrap();
     assert_eq!(all.items[0].says.as_deref(), Some(says.as_str()));
 }
 
@@ -74,7 +75,10 @@ fn a_card_says_no_words_of_a_place_the_plugin_may_not_read() {
     let desk = Desk::new();
     desk.put("s.json", LIST);
     let id = desk.takes("s.json", (Kind::Item, "list", "\"mine\""));
-    let all = list(&desk.paths(), &desk.record, None, &|place| place != "notes").unwrap();
+    let all = list(&desk.paths(), &whose(&desk.record), None, &|place| {
+        place != "notes"
+    })
+    .unwrap();
     let card = &all.items[0];
     assert_eq!(card.says, None);
     assert_eq!((card.aside.as_str(), card.aside_said.as_str()), (&*id, ""));
@@ -86,7 +90,13 @@ fn a_card_says_no_words_of_a_place_the_plugin_may_not_read() {
 fn pages(desk: &Desk, between: impl Fn(&Listed<AsideCard>)) -> (Vec<String>, Vec<usize>) {
     let (mut ids, mut sizes, mut after) = (Vec::new(), Vec::new(), None::<String>);
     loop {
-        let page = list(&desk.paths(), &desk.record, after.as_deref(), &|_| true).unwrap();
+        let page = list(
+            &desk.paths(),
+            &whose(&desk.record),
+            after.as_deref(),
+            &|_| true,
+        )
+        .unwrap();
         between(&page);
         assert!(page.items.iter().all(|one| one.says.is_some()));
         assert!(

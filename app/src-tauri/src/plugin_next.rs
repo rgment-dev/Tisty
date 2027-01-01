@@ -32,7 +32,6 @@ pub mod store;
 pub mod talks;
 mod tending;
 
-const ASIDE: &[&str] = &["files.setAside", "files.putBack", "files.listAside"];
 const DOCS: &str = "docs.read";
 
 /// One call of the next minor, let in already: the plugin holds what opens it. What it reaches is for whoever answers to judge.
@@ -104,7 +103,6 @@ type AnswersWithAPass = fn(&Called<'_>) -> Result<Value, Fault>;
 /// The families that ask the pass for each thing, and never see what was granted.
 fn passed(name: &str) -> Option<AnswersWithAPass> {
     Some(match name.split_once('.')?.0 {
-        _ if ASIDE.contains(&name) => return None,
         "clock" => clock::answer,
         "files" | "places" => files::answer,
         "network" => network::answer,
@@ -120,7 +118,6 @@ fn answers(name: &str) -> Option<Answers> {
         "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
         "docs.removeEntries" => filing::answer,
         "tasks.update" | "tasks.close" => tending::answer,
-        _ if ASIDE.contains(&name) => files::aside::answer,
         _ => match name.split_once('.')?.0 {
             "activity" => activity::answer,
             "device" => device::answer,

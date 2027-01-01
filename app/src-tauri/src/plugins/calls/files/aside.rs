@@ -6,28 +6,27 @@ use tisty_core::Paths;
 use tisty_core::api::sharing::veiled::VeilKey;
 use tisty_core::api::syncing::aside::Aside;
 use tisty_core::api::syncing::pieces::{Kind, Piece};
+use tisty_core::event::Whose;
 use tisty_plugin::calls::mirror::aside::{
     AsideCard, AsideKind, AsidePart, FilesListAside, FilesPutBack, FilesSetAside,
 };
 use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Fault, Listed, Refused, json as said, read};
-use tisty_plugin::record::Installed;
 use tisty_plugin::watching::FILES;
 
 use crate::Session;
-use crate::plugin_next::Asked;
+use crate::plugin_next::Called;
 use crate::plugin_next::live::moved;
 use crate::plugins::asking::aside::{Wish, asks};
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::reading::covered_as_read;
 use crate::plugins::kept::set_aside::{Now, all_of, inside_of, one_of, thing};
-use crate::plugins::kept::synced::whose;
 
 /// How many letters one page of what is set aside says, so that the window can take it.
 const PAGE: usize = 1_000_000;
 const MOST_ON_A_PAGE: usize = 50;
 
-pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
+pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
     let session = asked.app.state::<Mutex<Session>>();
     let now = Now::of(&session);
     match asked.door.name {
@@ -42,12 +41,12 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         }
         "files.putBack" => {
             let args = read::<FilesPutBack>(asked.args)?;
-            let one = one_of(&now.paths, &whose(asked.record), args.aside.as_str())?;
+            let one = one_of(&now.paths, &asked.pass.whose(), args.aside.as_str())?;
             let inside = inside_of(&one).ok_or(Refused::Missing)?;
             let wish = Wish::Back { id: one.id.clone() };
             let shown = asks(asked, &now, wish, (&one.place, &inside))?;
             if shown.done.is_some() {
-                moved(asked.app, FILES, Some(&asked.record.id));
+                moved(asked.app, FILES, Some(asked.pass.id()));
             }
             Ok(said(&shown)?)
         }
@@ -55,11 +54,16 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
             let args = read::<FilesListAside>(asked.args)?;
             let after = args.after.0.as_ref().map(|one| one.as_str());
             let reads = |place: &str| {
-                let needs = |id| placed::granted(asked.record, id);
-                let whose = (asked.record.id.as_str(), &needs as placed::Needs<'_>);
+                let needs = |id| asked.pass.needs(id);
+                let whose = (asked.pass.id(), &needs as placed::Needs<'_>);
                 placed::to_read(asked.app, asked.label, whose, place).is_ok()
             };
-            Ok(said(&list(&now.paths, asked.record, after, &reads)?)?)
+            Ok(said(&list(
+                &now.paths,
+                &asked.pass.whose(),
+                after,
+                &reads,
+            )?)?)
         }
         _ => Err(Refused::Unknown.into()),
     }
@@ -88,18 +92,18 @@ fn piece_of(part: &AsidePart) -> Piece {
 
 fn list(
     paths: &Paths,
-    record: &Installed,
+    by: &Whose,
     after: Option<&str>,
     reads: &dyn Fn(&str) -> bool,
 ) -> Result<Listed<AsideCard>, Refused> {
-    let mut left = all_of(&paths.asides(), &whose(record))?;
+    let mut left = all_of(&paths.asides(), by)?;
     // By the name and not by the place in the list: some may have gone back meanwhile.
     left.retain(|one| after.is_none_or(|after| one.id.as_str() > after));
     let key = VeilKey::here(&paths.private()).map_err(|_| Refused::Failed)?;
     let (mut items, mut long) = (Vec::new(), 0);
     let mut last: Option<String> = None;
     for one in left {
-        let Some(card) = card(&key, record, &one, reads) else {
+        let Some(card) = card(&key, &one, reads) else {
             continue;
         };
         let more = card.says.as_ref().map_or(0, String::len);
@@ -113,16 +117,12 @@ fn list(
     Ok(Listed { items, next: None })
 }
 
-fn card(
-    key: &VeilKey,
-    record: &Installed,
-    one: &Aside,
-    reads: &dyn Fn(&str) -> bool,
-) -> Option<AsideCard> {
+fn card(key: &VeilKey, one: &Aside, reads: &dyn Fn(&str) -> bool) -> Option<AsideCard> {
     let inside = inside_of(one)?;
     let of = thing(&one.place, &inside).ok()?;
-    let says = reads(&one.place)
-        .then(|| one.covered(|text| covered_as_read(key, (&record.id, &one.place, &inside), text)));
+    let says = reads(&one.place).then(|| {
+        one.covered(|text| covered_as_read(key, (&one.whose.plugin, &one.place, &inside), text))
+    });
     let kind = match one.piece.kind {
         Kind::Line => "line",
         _ => "item",
