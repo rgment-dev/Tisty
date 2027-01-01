@@ -54,22 +54,32 @@ export function Opened({
   );
 }
 
-const TOLD: Record<ClashTold["asks"], Word> = {
+const TOLD: Record<Exclude<ClashTold["asks"], "covered">, Word> = {
   choose: "clashTold",
   out: "yesTold",
   in: "yesToldIn",
   keys: "yesToldKeys",
+  keysIn: "yesToldKeysIn",
+};
+
+/** What came in covered is told once nothing waits, one file after another. */
+const toTell = (told: readonly ClashTold[]): readonly ClashTold[] => {
+  const waits = told.filter((one) => one.asks !== "covered");
+  return waits.length > 0 ? waits : told.slice(0, 1);
 };
 
 const saidOf = (told: readonly ClashTold[], first: ClashTold): string => {
-  if (told.length === 1) return fill(TOLD[first.asks], plainToSee(first.file));
+  const name = plainToSee(first.file);
+  if (first.asks === "covered") return perCount("keysCovered", first.covered, { name });
+  if (told.length === 1) return fill(TOLD[first.asks], name);
   const torn = told.every((one) => one.asks === "choose");
   return perCount(torn ? "clashesTold" : "yesesTold", told.length);
 };
 
 /** What the mirrors of this document wait for: which of two stays, or a yes. */
 export default function ClashNotice({ doc, style, onSettle, onError }: Props) {
-  const { told, again } = useTold(doc);
+  const { told: all, again } = useTold(doc);
+  const told = toTell(all);
   const [open, setOpen] = useState<WaitingShown | null>(null);
   const [first] = told;
   if (!first && !open) return null;

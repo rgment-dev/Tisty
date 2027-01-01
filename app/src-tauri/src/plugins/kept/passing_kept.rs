@@ -183,6 +183,15 @@ pub fn said(
     None
 }
 
+/// What was said of that very file, and whether it was of all the keys it has now.
+pub fn said_of_it(private: &Path, id: &str, from: &Source, one: &Holding) -> Option<(Word, bool)> {
+    let at = (from.toward, from.place.as_str(), Some(one.about.as_str()));
+    let all = all(private, id).ok()?;
+    let kept = all.iter().find(|kept| kept.at() == at);
+    let kept = kept.filter(|kept| kept.mark == from.mark)?;
+    Some((kept.word, one.keys.is_subset(&kept.keys)))
+}
+
 /// A removed plugin takes it along: another one with its id is asked about anew.
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
     let _one = alone();

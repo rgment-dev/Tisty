@@ -172,6 +172,10 @@ export interface KeptMirror {
   readonly decides: boolean;
   /** How many are not brought again, as the person took their document away. */
   readonly letGo: number;
+  /** How many passwords came in covered, whose files only come in since. */
+  readonly covered: number;
+  /** Those files of which the person said nothing, each by the name its window is asked for with. */
+  readonly covers: readonly string[];
   /** Who paused all of it, with nobody when it goes. */
   readonly paused: readonly MirrorPausedBy[];
   readonly parts: readonly KeptPart[];

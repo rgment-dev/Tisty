@@ -82,6 +82,8 @@ const one: KeptMirror = {
   reviews: [],
   decides: false,
   letGo: 0,
+  covered: 0,
+  covers: [],
   paused: [],
   parts: [],
   leeway: null,

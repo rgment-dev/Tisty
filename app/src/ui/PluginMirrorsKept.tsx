@@ -204,7 +204,7 @@ const insteadOf = (on: boolean, what: MirrorKeeps, name: string): string | null 
 };
 
 function Mirror({ id, from, on, one, working, onPause, onPlaced, onRemove }: Row) {
-  const { mirror, what, letGo, parts, leeway } = one;
+  const { mirror, what, letGo, covered, covers, parts, leeway } = one;
   const paused = one.paused.length > 0;
   if (!what)
     return (
@@ -214,6 +214,7 @@ function Mirror({ id, from, on, one, working, onPause, onPlaced, onRemove }: Row
     );
   const names = what.places.map(({ place }) => placeName(what, place)).join(", ");
   const goes = t(paused ? "pluginMirrorsGoOn" : "pluginMirrorsPause");
+  const cameCovered = perCount("pluginMirrorsCovered", covered);
   return (
     <li className="border-b border-hair py-2 text-[11.5px]">
       <div className="flex items-start gap-3">
@@ -244,6 +245,16 @@ function Mirror({ id, from, on, one, working, onPause, onPlaced, onRemove }: Row
           <Stands one={one} names={names} />
           {letGo > 0 && (
             <span className="block text-soft">{perCount("pluginMirrorsLetGo", letGo)}</span>
+          )}
+          {covered > 0 && (
+            <Decide
+              reviews={covers}
+              label={`${cameCovered} ${names}`}
+              className="block text-left text-soft"
+              stands={false}
+            >
+              {cameCovered}
+            </Decide>
           )}
         </span>
         <span className="flex flex-wrap justify-end gap-2">

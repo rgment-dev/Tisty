@@ -72,7 +72,7 @@ export interface YesShown {
   readonly after: boolean;
 }
 
-/** Its passwords wait for the person: they are asked in the main window, whatever window this is. */
+/** Its passwords are for the person to say, whether they go or come: they are asked in the main window, whatever window this is. */
 export interface KeysShown {
   readonly review: string;
   readonly asks: "keys";
@@ -86,7 +86,10 @@ export interface ClashTold {
   readonly review: string;
   readonly by: string;
   readonly file: string;
-  readonly asks: "choose" | YesShown["asks"] | KeysShown["asks"];
+  /** With `covered` nothing waits: its passwords came in so, and the person may say something else. */
+  readonly asks: "choose" | YesShown["asks"] | KeysShown["asks"] | "keysIn" | "covered";
+  /** How many of those there are. */
+  readonly covered: number;
 }
 
 const asksKeys = (shown: WaitingShown | KeysShown): shown is KeysShown =>

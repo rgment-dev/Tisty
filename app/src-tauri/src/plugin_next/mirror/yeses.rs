@@ -362,6 +362,7 @@ impl Table<'_> {
                 by: self.by(*nth),
                 file: self.place(*nth).1,
                 asks: asks_of(group.waits.keep),
+                covered: 0,
             }
         };
         self.groups(doc).into_iter().map(told).collect()

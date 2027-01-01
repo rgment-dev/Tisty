@@ -27,7 +27,7 @@ pub mod kept;
 mod readers;
 
 use kept::Kept;
-use readers::Readers;
+pub use readers::Readers;
 
 const ASKED_IN: &str = "main";
 const GLANCE: Duration = Duration::from_millis(100);
@@ -493,7 +493,7 @@ pub fn said_of(asked: &Asked<'_>, all: &[Holding], from: &Source) -> Result<Vec<
     let who = crate::plugins::kept::who::who(asked.record);
     let readers = || {
         let record = standing(asked.app, asked.record).filter(|now| holds(now, PASS));
-        record.map(|record| Readers::now(asked.app, &record, from.toward))
+        record.and_then(|record| Readers::now(asked.app, &record, from.toward))
     };
     let door = Asking {
         passing: &passing,
@@ -518,7 +518,7 @@ pub fn left_out(asked: &Asked<'_>, one: &Holding, from: &Source) -> bool {
     let private = crate::held(&session).paths.private();
     let now = Readers::now(asked.app, asked.record, from.toward);
     let passing = asked.app.state::<Passing>();
-    passing.left_out(&private, &asked.record.id, (one, from), &now)
+    now.is_some_and(|now| passing.left_out(&private, &asked.record.id, (one, from), &now))
 }
 
 fn standing(app: &tauri::AppHandle, record: &Installed) -> Option<Installed> {
@@ -526,8 +526,7 @@ fn standing(app: &tauri::AppHandle, record: &Installed) -> Option<Installed> {
     now.filter(|now| now.print == record.print)
 }
 
-/// What the person said already of those keys in that file, or of all that comes from there. A round of the mirrors asks nobody.
-#[allow(dead_code)]
+/// What the person said already of those keys in that file, or of all that comes from there.
 pub fn kept_of(
     app: &tauri::AppHandle,
     record: &Installed,
@@ -536,10 +535,21 @@ pub fn kept_of(
 ) -> Option<Word> {
     let session = app.state::<Mutex<crate::Session>>();
     let private = crate::held(&session).paths.private();
-    let now = Readers::now(app, record, from.toward);
+    let now = Readers::now(app, record, from.toward)?;
     let offered = from.toward.offers(holds(record, PASS));
     let passing = app.state::<Passing>();
     passing.on_disk(&private, &record.id, (Some(one), from), (&now, offered))
+}
+
+/// The same of what a mirror brings into a document, for a round, which asks nobody. `now` are those that read it there.
+pub fn said_coming_in(
+    private: &Path,
+    record: &Installed,
+    (from, one): (&Source, &Holding),
+    now: &Readers,
+) -> Option<Word> {
+    let offered = Toward::In.offers(holds(record, PASS));
+    kept::said(private, &record.id, from, Some(one), (now, offered))
 }
 
 /// The same of what goes to a folder of the person's. Anything of theirs reads there, so nobody new ever does.
@@ -550,8 +560,18 @@ pub fn said_going_out(private: &Path, id: &str, from: &Source, one: &Holding) ->
 
 #[cfg(test)]
 pub fn says_going_out(private: &Path, id: &str, from: &Source, one: Option<&Holding>, word: Word) {
-    let said = Kept::of(from, one, word, &Readers::default());
-    kept::keep(private, id, vec![said]).unwrap();
+    says(private, id, (from, one), word, &Readers::default());
+}
+
+#[cfg(test)]
+pub fn says(
+    private: &Path,
+    id: &str,
+    (from, one): (&Source, Option<&Holding>),
+    word: Word,
+    told: &Readers,
+) {
+    kept::keep(private, id, vec![Kept::of(from, one, word, told)]).unwrap();
 }
 
 /// Asked from a window of Tisty's where the person decides, with no call of the plugin. What they say is kept of each of
@@ -570,7 +590,7 @@ pub fn asked_in_a_review(
     let door = Asking {
         passing: &passing,
         private: &private,
-        readers: &|| standing(app, record).map(|now| Readers::now(app, &now, from.toward)),
+        readers: &|| standing(app, record).and_then(|now| Readers::now(app, &now, from.toward)),
         offered: &|| {
             let passes = standing(app, record).is_some_and(|now| holds(&now, PASS));
             from.toward.offers(passes)

@@ -33,7 +33,7 @@ let refusal: { command: string; code: string } | undefined;
 
 beforeEach(() => {
   served.doors["mirror.set"] = {};
-  told = [{ review: "o-1", by: "Agents", file: "all/style.md", asks: "out" }];
+  told = [{ review: "o-1", by: "Agents", file: "all/style.md", asks: "out", covered: 0 }];
   next = shownYes();
   refusal = undefined;
   tauri.invoke.mockReset().mockImplementation(async (command: string) => {
@@ -273,7 +273,7 @@ describe("the notice of a yes in the document", () => {
     ["out", "yesTold"],
     ["in", "yesToldIn"],
   ] as const)("says what waits to go %s", async (asks, word) => {
-    told = [{ review: "o-1", by: "Agents", file: "all/style.md", asks }];
+    told = [{ review: "o-1", by: "Agents", file: "all/style.md", asks, covered: 0 }];
     notice();
     expect(await screen.findByText(fill(word, "all/style.md"))).toBeTruthy();
   });
@@ -283,7 +283,13 @@ describe("the notice of a yes in the document", () => {
     ["two yeses", ["out", "in"], "yesesTold"],
     ["two choices", ["choose", "choose"], "clashesTold"],
   ] as const)("counts %s together", async (_, all, word) => {
-    told = all.map((asks, n) => ({ review: `o-${n}`, by: "Agents", file: `${n}.md`, asks }));
+    told = all.map((asks, n) => ({
+      review: `o-${n}`,
+      by: "Agents",
+      file: `${n}.md`,
+      asks,
+      covered: 0,
+    }));
     notice();
     expect(await screen.findByText(perCount(word, 2))).toBeTruthy();
   });

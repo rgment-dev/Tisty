@@ -296,16 +296,24 @@ fn what_only_comes_in_is_shown_as_it_would_and_an_empty_one_takes_a_yes() {
     assert_eq!(room.goes(&mut book, &one(Ways::default())).0, Act::Note);
 
     holds(format!("# One\n\ntoken = {key}\n").as_bytes());
-    let asked = one(BOTH);
-    let seen = room.seen(&book, &asked);
-    assert_eq!(seen.act, Act::Wait(Why::Asks));
-    let told = waiting(&book, &asked, &seen).unwrap();
-    assert_eq!((told.keep, &told.whys[..]), (Side::File, &[Why::Asks][..]));
-    let will = String::from_utf8(told.will).unwrap();
-    assert!(
-        will.starts_with("# One\n\ntoken = ") && !will.contains(&key),
-        "{will}"
-    );
+    let says = [Why::Keys, Why::Secret].map(|why| keys::Brings(Err(why)));
+    for unsaid in [None, Some(&says[0]), Some(&says[1])] {
+        let asked = Thing {
+            keys: unsaid.map(|one| one as &dyn crate::mirror::Keys),
+            ..one(BOTH)
+        };
+        let seen = room.seen(&book, &asked);
+        assert_eq!(seen.act, Act::Wait(Why::Asks));
+        let told = waiting(&book, &asked, &seen).unwrap();
+        assert_eq!((told.keep, &told.whys[..]), (Side::File, &[Why::Asks][..]));
+        let will = String::from_utf8(told.will).unwrap();
+        assert!(
+            will.starts_with("# One\n\ntoken = ") && !will.contains(&key),
+            "{will}"
+        );
+        let both = sides(&book, &asked, &seen).unwrap();
+        assert_eq!(both.brings, Some(will));
+    }
 
     let free = [one(Ways::default())];
     for nothing in [&b"\n"[..], &[0xff, 0xfe, b'\n', 0]] {

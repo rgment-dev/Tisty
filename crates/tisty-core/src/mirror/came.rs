@@ -431,9 +431,22 @@ fn brings(
     Ok((words, Finish::default(), hid))
 }
 
+/// What the person is shown that it brings. Until its passwords may come in they read covered, and are asked about after.
+fn shown(one: &Thing, comes: Comes<'_>, now: &[u8]) -> Option<String> {
+    let covered = || {
+        let unsaid = Thing {
+            keys: None,
+            ..one.clone()
+        };
+        brings(&unsaid, comes, now, true)
+    };
+    let (words, ..) = brings(one, comes, now, true).or_else(|_| covered()).ok()?;
+    Some(words)
+}
+
 /// Both sides, for the person to choose, with the secrets of the file covered as they would come in.
 pub(super) fn sides(one: &Thing, comes: Comes<'_>, there: &[u8]) -> Option<Sides> {
-    let (brings, ..) = brings(one, comes, there, true).ok()?;
+    let brings = shown(one, comes, there)?;
     Some(Sides {
         here: settled(one.words).into_bytes(),
         there: brings.clone().into_bytes(),
@@ -450,7 +463,7 @@ pub(super) fn waiting(
     seen: &Foreseen,
 ) -> Option<Waiting> {
     let same = Some(said(one.words)) == seen.here && Some(printed(now)) == seen.there;
-    let (will, ..) = brings(one, comes, now, true).ok().filter(|_| same)?;
+    let will = shown(one, comes, now).filter(|_| same)?;
     // What a new one says before its file has a word is nobody's yet.
     let was = if comes.new { "" } else { one.words };
     Some(Waiting {
