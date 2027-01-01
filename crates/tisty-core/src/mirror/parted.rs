@@ -362,6 +362,7 @@ fn kept(one: &Thing, look: &Look<'_>, left: Left) -> Row {
         finish: Finish::default(),
         came: false,
         hid: 0,
+        dropped: false,
         shaped: false,
         part: Some(Parted {
             piece: look.piece.clone(),

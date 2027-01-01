@@ -17,6 +17,7 @@ use super::*;
 use crate::housed::Housed;
 use crate::plugin_next::mirror::here::tests::{RUNS, approves};
 use crate::plugin_next::mirror::setting::tests::{Shows, set_by_the_person};
+use crate::plugin_passing::{self, Readers, Source, SourceKind, Toward, Word, kept};
 use crate::plugins::kept::placed::standing::Linux;
 
 const MACHINE: &str = "dev_here";
@@ -549,6 +550,64 @@ fn a_file_a_plugin_shapes_keeps_the_password_that_came_covered_whatever_is_done_
     room.types(id, "# One\n\nMine.\n");
     assert_eq!(went(&room), (vec![Act::Wait(Why::OnlyBack)], false));
     assert_eq!(room.says("One.log").unwrap(), theirs);
+}
+
+#[test]
+fn a_password_let_in_is_given_to_the_plugin_only_until_the_person_takes_it_back() {
+    let room = Room::shaped(BOTH);
+    let docs = ["One", "Two"].map(|one| room.doc(&format!("# {one}\n\nFirst.\n")));
+    went(&room);
+    went(&room);
+    let key = "ghp_1234567890abcdefghijklmnopqrstuvwx";
+    for name in ["One", "Two"] {
+        room.writes(
+            &format!("{name}.log"),
+            &in_file(&format!("# {name}\n\n{key}\n")),
+        );
+    }
+    let record = holding(
+        &whose().plugin,
+        &["docs.read", "mirror.out", "mirror.in", "secrets.pass"],
+    );
+    let (paths, root) = (held(&room.session).paths.clone(), room.shown());
+    let from = Source {
+        toward: Toward::In,
+        place: kept::source_of("notes"),
+        title: "Notes".into(),
+        mark: root.to_string_lossy().into_owned(),
+        kind: SourceKind::Folder,
+        stays: true,
+    };
+    let says = |word| {
+        let told = Readers::of_documents(&paths, &record, true).unwrap();
+        plugin_passing::says(&paths.private(), &record.id, (&from, None), word, &told);
+    };
+    says(Word::AsIs);
+    let given = RefCell::new(Vec::new());
+    let goes = |taken: bool| {
+        round(&Ground {
+            session: &room.session,
+            machine: &room.machine,
+            on: &|look| room.on(look),
+            standing: &|_| Some(record.clone()),
+            before: &|_, _| BTreeSet::new(),
+            wrote: &|_| (),
+            forms: &room.forms,
+            ask: &|_, piece| {
+                given.borrow_mut().push(piece.text.contains(key));
+                if taken {
+                    says(Word::Covered);
+                }
+                quoted(piece)
+            },
+        })
+    };
+    goes(true);
+    assert_eq!(given.take(), [true], "the other one is not given any more");
+    goes(false);
+    goes(false);
+    assert_eq!(given.take(), [false, false]);
+    assert!(docs.iter().all(|one| !room.body(*one).contains(key)));
 }
 
 #[test]

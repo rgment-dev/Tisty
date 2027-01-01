@@ -17,6 +17,7 @@ fn row(at: &Path, doc: &str) -> Row {
         finish: Finish::default(),
         came: false,
         hid: 0,
+        dropped: false,
         shaped: false,
         part: None,
     }

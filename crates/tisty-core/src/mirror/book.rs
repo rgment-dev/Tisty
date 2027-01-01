@@ -48,6 +48,9 @@ pub struct Row {
     /// becomes of the marks, or what the document says would go over them.
     #[serde(default, skip_serializing_if = "none")]
     pub hid: usize,
+    /// Its plugin was given those as they are and its document says them no more, so it is not asked for them again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dropped: bool,
     /// Its plugin turned one into the other, so `said` is the file's and only `words` tells of the document.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub shaped: bool,
@@ -835,6 +838,7 @@ impl Book {
             finish,
             came: false,
             hid: 0,
+            dropped: false,
             shaped: false,
             part: None,
         };

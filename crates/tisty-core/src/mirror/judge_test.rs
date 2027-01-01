@@ -43,6 +43,7 @@ fn row(said: &str, file: &str, before: Option<&str>) -> Row {
         finish: Finish::default(),
         came: false,
         hid: 0,
+        dropped: false,
         shaped: false,
         part: None,
     }

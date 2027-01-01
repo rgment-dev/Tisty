@@ -8,7 +8,7 @@ use std::rc::Rc;
 use super::book::one_name;
 use super::{Book, Piece, Row, Thing, Ways, Why};
 use crate::linked::{on_disk, printed};
-use crate::veiled::{Hides, Seal, holds_a_mark, missing, says_more, text_of, veiled};
+use crate::veiled::{Hides, Seal, missing, says_more, text_of, veiled};
 
 /// What would be written outside, and where.
 #[derive(Debug, Clone, Copy)]
@@ -55,6 +55,9 @@ pub trait Keys: fmt::Debug {
     /// What they come in under: one that hides nothing when they come as they are. `Why::Keys` while it is for the person
     /// to say, and `Why::Secret` when they are not to come.
     fn let_in(&self, what: &Arriving<'_>) -> Result<Seal, Why>;
+    /// Whether they last said that those of that file are not to come, whichever they are: one too long to be looked through
+    /// says none of its own.
+    fn left_out(&self, what: &Arriving<'_>) -> bool;
 }
 
 /// Who knows what they said, or nobody, and then each one waits.
@@ -137,7 +140,12 @@ impl Thing<'_> {
     }
 
     fn lets_into(&self, had: &str, words: &[u8], hides: Hides) -> Result<Seal, Why> {
-        self.keys.ok_or(Why::Secret)?.let_in(&Arriving {
+        let keys = self.keys.ok_or(Why::Secret)?;
+        keys.let_in(&self.arriving(had, words, hides))
+    }
+
+    fn arriving<'a>(&'a self, had: &'a str, words: &'a [u8], hides: Hides) -> Arriving<'a> {
+        Arriving {
             from: self.from,
             doc: self.doc,
             root: self.root,
@@ -146,7 +154,24 @@ impl Thing<'_> {
             words,
             hides,
             turned: self.shaped.is_some(),
-        })
+        }
+    }
+
+    pub(super) fn left_out(&self) -> bool {
+        let what = self.arriving("", &[], self.hides());
+        self.keys.is_some_and(|keys| keys.left_out(&what))
+    }
+
+    /// Why a file is not to be written over: it has a password that neither its document says nor anybody was told of, or
+    /// nobody could look.
+    pub(super) fn over(&self, book: &Book, there: Option<&str>, now: Option<&[u8]>) -> Option<Why> {
+        let there = there?;
+        let known = |row: &Row| row.hid == 0 && row.file == there;
+        match now {
+            _ if book.row(&self.at).is_some_and(known) => None,
+            None => Some(Why::TooBig),
+            Some(now) => (self.lacks(now, self.hides()) > 0).then_some(Why::Secret),
+        }
     }
 
     /// Whether its plugin is to turn the passwords of its file as they are. A long file is not looked through here, and its
@@ -187,11 +212,8 @@ impl Thing<'_> {
     /// What was agreed of a file whose passwords came in covered, brought again once they may come as they are.
     pub(super) fn uncovered(&self, row: Row, now: Option<&[u8]>) -> Row {
         let bare = |now: &[u8]| printed(now) == row.file && self.hidden(Some(&row), Some(now)) == 0;
-        // Its plugin left them out of the document, and would again.
-        let left_out = self.shaped.is_some()
-            && !holds_a_mark(self.words)
-            && [&row.words, &row.said].contains(&&printed(self.words.as_bytes()));
-        match row.hid > 0 && !left_out && now.is_some_and(bare) {
+        let dropped = row.dropped && self.shaped.is_some();
+        match row.hid > 0 && !dropped && now.is_some_and(bare) {
             true => Row {
                 file: String::new(),
                 ..row
@@ -250,6 +272,10 @@ pub(super) mod tests {
                 false => Seal::new([7; 32], what.from),
             })
         }
+
+        fn left_out(&self, _: &Arriving<'_>) -> bool {
+            self.0 == Err(Why::Secret)
+        }
     }
 
     impl Keys for Says {
@@ -259,6 +285,10 @@ pub(super) mod tests {
 
         fn let_in(&self, _: &Arriving<'_>) -> Result<Seal, Why> {
             self.0.map(|()| any_seal())
+        }
+
+        fn left_out(&self, _: &Arriving<'_>) -> bool {
+            self.0 == Err(Why::Secret)
         }
     }
 }

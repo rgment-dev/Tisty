@@ -387,7 +387,7 @@ impl<D: Desk> Round<'_, D> {
         one: &Thing,
         words: &str,
         file: String,
-        (finish, hid): (Finish, usize),
+        (finish, hid, bare): (Finish, usize, bool),
     ) -> Result<(), Why> {
         let left = match hid {
             0 => file.clone(),
@@ -399,6 +399,7 @@ impl<D: Desk> Round<'_, D> {
         let row = Row {
             said: left,
             hid,
+            dropped: bare && hid > 0,
             ..row(book, one, words, file, finish, None)
         };
         book.agree(self.home, row, words)
@@ -911,6 +912,7 @@ pub(super) fn row(
         finish,
         came: false,
         hid: 0,
+        dropped: false,
         shaped: one.shaped.is_some(),
         part: None,
     }
@@ -923,7 +925,8 @@ fn noted<D: Desk>(
     file: &[u8],
     how: (Finish, usize),
 ) -> Result<(), Why> {
-    round.keeps(book, one, one.words, printed(file), how)
+    let (finish, hid) = how;
+    round.keeps(book, one, one.words, printed(file), (finish, hid, false))
 }
 
 fn write<D: Desk>(
@@ -1146,7 +1149,7 @@ fn bring<D: Desk>(
     round.desk.bring(one.doc, one.words, words)?;
     let there = printed(now);
     if hid > 0 {
-        return round.keeps(book, one, words, there, (finish, hid));
+        return round.keeps(book, one, words, there, (finish, hid, false));
     }
     // The document has it already: cut here, the file is what is behind, and the next round sends it.
     if file != now {

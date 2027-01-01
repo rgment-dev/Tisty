@@ -343,6 +343,117 @@ fn a_file_of_variables_a_plugin_makes_follows_its_document() {
 }
 
 #[test]
+fn a_file_of_variables_that_says_the_same_already_follows_its_document() {
+    let mut room = room(OUT);
+    room.name = "app.env";
+    room.doc = "# PORT 3000 | NAME=theirs\n".into();
+    room.file("[PORT 3000 | NAME=theirs]");
+    assert_eq!(room.round(), Act::Note);
+    room.doc = "# PORT 4000\n".into();
+    assert_eq!(room.round(), Act::Write);
+}
+
+#[test]
+fn a_file_a_plugin_makes_is_not_written_over_while_it_holds_a_password_or_is_too_long_to_look_at() {
+    let long = format!("[{}]", "a".repeat(crate::docs::READ_AT_MOST as usize));
+    for (file, why) in [(format!("[{KEY}]"), Why::Secret), (long, Why::TooBig)] {
+        let mut room = room(BOTH);
+        assert_eq!(room.round(), Act::Write);
+        room.file(&file);
+        room.doc = "# mine\n".into();
+        assert_eq!(room.round(), Act::Wait(Why::Both));
+        room.answers(Side::Doc);
+        assert_eq!(room.round(), Act::Wait(why));
+        assert!(room.says() == file);
+    }
+}
+
+#[test]
+fn a_long_file_the_person_left_out_stays_out_and_one_with_no_password_comes() {
+    for (word, act) in [(KEY, Act::Wait(Why::Secret)), ("two", Act::Bring)] {
+        let mut room = room(BOTH);
+        room.round();
+        room.brings = Some(Err(Why::Secret));
+        room.file(&format!(
+            "[{word}]\n{}\n",
+            "x".repeat(READ_AT_MOST as usize)
+        ));
+        assert_eq!(room.round(), act);
+        assert!(!holds_a_mark(&room.doc));
+    }
+}
+
+#[test]
+fn a_password_left_out_while_covered_is_asked_of_the_plugin_once_more_when_it_may_come() {
+    let mut room = room(BOTH);
+    (room.brings, room.drops) = (Some(Ok(false)), true);
+    room.round();
+    room.file(&format!("[{KEY}]"));
+    assert_eq!(room.round(), Act::Bring);
+    room.asked.clear();
+    assert_eq!(room.round(), Act::Rest);
+    assert!(room.asked.is_empty());
+    room.brings = Some(Ok(true));
+    assert_eq!(room.round(), Act::Note);
+    assert_eq!(room.asked, [Side::File]);
+    assert_eq!(room.round(), Act::Rest);
+    assert_eq!(
+        room.asked.len(),
+        1,
+        "it left them out knowing what they say"
+    );
+}
+
+#[derive(Debug)]
+struct TakesBack(std::cell::Cell<bool>);
+
+impl Keys for TakesBack {
+    fn let_out(&self, _: &crate::mirror::Leaving<'_>) -> Result<(), Why> {
+        Ok(())
+    }
+
+    fn let_in(&self, _: &crate::mirror::Arriving<'_>) -> Result<Seal, Why> {
+        match self.0.get() {
+            true => Ok(Seal::open()),
+            false => Err(Why::Keys),
+        }
+    }
+
+    fn left_out(&self, _: &crate::mirror::Arriving<'_>) -> bool {
+        false
+    }
+}
+
+#[test]
+fn a_plugin_may_be_given_a_password_only_while_its_file_and_the_word_of_the_person_stand() {
+    let mut room = room(BOTH);
+    room.file(&format!("[{KEY}]"));
+    let (at, keys) = (room.at(), TakesBack(true.into()));
+    room.with(
+        |_, _, things| {
+            let thing = Thing {
+                keys: Some(&keys),
+                ..things[0].clone()
+            };
+            let of = |bare| Unformed {
+                thing: &thing,
+                from: Side::File,
+                here: String::new(),
+                there: Some(printed(format!("[{KEY}]").as_bytes())),
+                bare,
+            };
+            assert!(of(true).stands());
+            keys.0.set(false);
+            assert!(!of(true).stands() && of(false).stands());
+            keys.0.set(true);
+            std::fs::write(&at, format!("[{KEY}]\nmore")).unwrap();
+            assert!(!of(true).stands());
+        },
+        None,
+    );
+}
+
+#[test]
 fn each_side_becomes_what_the_plugin_made_of_the_other() {
     let mut room = room(BOTH);
     assert_eq!(room.round(), Act::Write);

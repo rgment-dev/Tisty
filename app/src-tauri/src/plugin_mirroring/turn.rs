@@ -244,6 +244,13 @@ pub fn round(ground: &Ground<'_>) -> Ran {
     let ask: Ask<'_> = &|one, piece| {
         let still = table.borrow_mut().stands(one.from, one.id, &one.at);
         still.map_err(|_| Unshaped::Withdrawn)?;
+        let known = lacking.iter().find(|known| {
+            let thing = known.thing;
+            (thing.from, thing.doc, &thing.at) == (one.from, one.id, &one.at)
+        });
+        if !known.is_some_and(Unformed::stands) {
+            return Err(Unshaped::Withdrawn);
+        }
         (ground.ask)(one, piece)
     };
     let settled: BTreeSet<_> = (laid.due.iter().zip(&stood))

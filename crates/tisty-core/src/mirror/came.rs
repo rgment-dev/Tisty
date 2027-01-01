@@ -355,6 +355,9 @@ fn given(
     if words.len() as u64 > BODY_AT_MOST {
         return Err(Why::TooBig);
     }
+    if formed.hid > 0 && !bare && one.left_out() {
+        return Err(Why::Secret);
+    }
     shows_none(&words, bare)?;
     match blank(&words) && !yes {
         true => Err(Why::Emptied),
@@ -491,9 +494,9 @@ pub(super) fn stood<D: Desk>(
     comes: Comes<'_>,
 ) -> Act {
     let meant = meant(book, one, comes);
-    let there = meant.there.unwrap_or_default();
+    let (there, bare) = (meant.there.unwrap_or_default(), meant.bare);
     match meant.does {
-        Does::Note { hid, .. } => followed(book, one, row(one, one.words, there, hid)),
+        Does::Note { hid, .. } => followed(book, one, row(one, one.words, there, (hid, bare))),
         Does::Bring {
             words, finish, hid, ..
         } => {
@@ -501,14 +504,14 @@ pub(super) fn stood<D: Desk>(
                 .stands(one, &one.at)
                 .and_then(|()| round.bring(one, &words));
             if comes.goes_back.is_some() {
-                let kept =
-                    brought.and_then(|()| round.keeps(book, one, &words, there, (finish, hid)));
+                let kept = brought
+                    .and_then(|()| round.keeps(book, one, &words, there, (finish, hid, bare)));
                 return kept.map_or_else(Act::Wait, |()| meant.act);
             }
             if let Err(why) = brought {
                 return Act::Wait(why);
             }
-            followed(book, one, row(one, &words, there, hid));
+            followed(book, one, row(one, &words, there, (hid, bare)));
         }
         Does::Nothing => {}
         Does::Write { .. } => return Act::Wait(Why::Failed),
@@ -534,7 +537,7 @@ pub(super) fn is_gone(at: &Path) -> bool {
     std::fs::symlink_metadata(at).is_err_and(|why| why.kind() == std::io::ErrorKind::NotFound)
 }
 
-fn row(one: &Thing, words: &str, file: String, hid: usize) -> Row {
+fn row(one: &Thing, words: &str, file: String, (hid, bare): (usize, bool)) -> Row {
     Row {
         at: one.at.clone(),
         doc: one.doc.to_owned(),
@@ -546,6 +549,7 @@ fn row(one: &Thing, words: &str, file: String, hid: usize) -> Row {
         finish: Finish::default(),
         came: true,
         hid,
+        dropped: bare && hid > 0,
         shaped: one.shaped.is_some(),
         part: None,
     }

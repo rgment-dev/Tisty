@@ -10,7 +10,7 @@ use crate::docs::{BODY_AT_MOST, READ_AT_MOST, settled};
 use crate::linked::printed;
 use crate::pieces::{self, connects_by_name, connects_by_words, holds_settings};
 use crate::shaping::{Cut, LARGEST};
-use crate::veiled::unnumbered;
+use crate::veiled::{Hides, unnumbered};
 
 /// What the plugin gave for a document and its file. It holds only while both still have these prints.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,6 +50,20 @@ pub struct Unformed<'a> {
     pub there: Option<String>,
     /// Whether the passwords of the file are to be given as they are.
     pub bare: bool,
+}
+
+impl Unformed<'_> {
+    /// Whether its plugin may still be given the passwords of the file, if it was to be: they may be others now, or the
+    /// person may have said another thing.
+    pub fn stands(&self) -> bool {
+        let same = || match on_disk(self.thing) {
+            Ok(Some((print, text))) => {
+                self.there.as_ref() == Some(&print) && self.thing.bares(text.as_deref()) == Ok(true)
+            }
+            _ => false,
+        };
+        !self.bare || same()
+    }
 }
 
 enum Does<'a> {
@@ -147,6 +161,7 @@ pub(super) fn meant(book: &Book, one: &Thing, emptied: usize) -> Meant {
     if away(book, one, emptied, &here) {
         return told(Act::Wait(Why::NoPlace), true);
     }
+    let stays = one.over(book, there.as_deref(), text.as_deref());
     let base = book
         .row(&one.at)
         .filter(|row| !row.came)
@@ -176,6 +191,7 @@ pub(super) fn meant(book: &Book, one: &Thing, emptied: usize) -> Meant {
         {
             Act::Wait(Why::Unshaped)
         }
+        Act::Write if let Some(why) = stays => Act::Wait(why),
         // Before its plugin is asked for a file that may not be written.
         Act::Write => (one.lets_out(one.words.as_bytes())).map_or_else(Act::Wait, |()| Act::Write),
         Act::Bring => match one.bares(text.as_deref()) {
@@ -252,7 +268,8 @@ fn does<'a>(book: &Book, one: &Thing<'a>, meant: &Meant) -> Result<(Act, Does<'a
     match (gives, from) {
         (Gives::File(file), Side::Doc) if meant.there.as_ref() == Some(&printed(file)) => Ok((
             Act::Note,
-            Does::Note(one.lacks(file, one.hides_since(book.row(&one.at)))),
+            // It came whole from the document, but for a password its plugin put there.
+            Does::Note(one.lacks(file, Hides::Known)),
         )),
         (Gives::Words(words), Side::File) if settled(words) == settled(one.words) => {
             Ok((Act::Note, Does::Note(hid)))
@@ -276,6 +293,9 @@ fn does<'a>(book: &Book, one: &Thing<'a>, meant: &Meant) -> Result<(Act, Does<'a
             let words = settled(words);
             if words.len() as u64 > BODY_AT_MOST {
                 return Err(Why::TooBig);
+            }
+            if hid > 0 && !meant.bare && one.left_out() {
+                return Err(Why::Secret);
             }
             shows_none(&words, meant.bare)?;
             let yes = book.answered(&one.at).is_some_and(|yes| {
@@ -325,7 +345,7 @@ pub(super) fn stood<D: Desk>(
         let there = meant.there.clone().unwrap_or_default();
         match does {
             Does::Nothing => book.kept_by(&one.at, one.from),
-            Does::Note(hid) => noted(round, book, one, (one.words, hid), there, None)?,
+            Does::Note(hid) => noted(round, book, one, (one.words, hid, meant.bare), there, None)?,
             Does::Write(file) => {
                 let here = printed(one.words.as_bytes());
                 round.stands(one, &one.at)?;
@@ -333,12 +353,19 @@ pub(super) fn stood<D: Desk>(
                 let was = book.row(&one.at).filter(|row| row.doc == one.doc);
                 let was = was.map(|row| row.file.clone());
                 let covered = [was, meant.there.clone()].into_iter().flatten();
-                noted(round, book, one, (one.words, 0), printed(file), covered)?;
+                noted(
+                    round,
+                    book,
+                    one,
+                    (one.words, 0, false),
+                    printed(file),
+                    covered,
+                )?;
             }
             Does::Bring(words, hid) => {
                 round.stands(one, &one.at)?;
                 round.desk.bring(one.doc, one.words, &words)?;
-                noted(round, book, one, (&words, hid), there, None)?;
+                noted(round, book, one, (&words, hid, meant.bare), there, None)?;
             }
         }
         went(book, one, meant.act);
@@ -351,12 +378,13 @@ fn noted<D: Desk>(
     round: &Round<'_, D>,
     book: &mut Book,
     one: &Thing,
-    (words, hid): (&str, usize),
+    (words, hid, bare): (&str, usize, bool),
     file: String,
     covered: impl IntoIterator<Item = String>,
 ) -> Result<(), Why> {
     let row = Row {
         hid,
+        dropped: bare && hid > 0,
         ..row(book, one, words, file, Finish::default(), covered)
     };
     let kept = book.agree(round.home, row, words);
