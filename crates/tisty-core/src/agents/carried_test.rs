@@ -325,6 +325,11 @@ impl World {
         round(self.data.path(), &mut self.ledger, &targets)
     }
 
+    /// A folder as a round spells the place that leads to it.
+    pub(crate) fn led(&self, folder: &str) -> PathBuf {
+        crate::linked::shown(&self.at(folder).canonicalize().unwrap()).into()
+    }
+
     pub(crate) fn laid(&self) -> Laid {
         self.laid_by(&self.book)
     }
@@ -334,7 +339,7 @@ impl World {
             let (_, folder, _) = PLACES.iter().find(|one| one.0 == place).unwrap();
             match self.places.contains(&place) {
                 true => Ok(Place {
-                    root: self.at(folder).canonicalize().unwrap(),
+                    root: self.led(folder),
                     plain: false,
                 }),
                 false => Err(Why::Unchosen),
@@ -416,7 +421,7 @@ impl World {
 
     /// The person's yes to what reads so, in every folder of the scene, there or not yet.
     pub(crate) fn yes(&self, said: String) -> Grant {
-        let home = self.at("").canonicalize().unwrap();
+        let home = self.led("");
         let roots =
             (PLACES.iter()).map(|(place, folder, _)| (place.to_string(), home.join(folder)));
         Grant {
@@ -447,7 +452,7 @@ impl World {
         self.book = book;
         told.into_iter()
             .map(|one| {
-                let home = self.home.path().canonicalize().unwrap();
+                let home = self.led("");
                 let named = one.at.strip_prefix(home).unwrap();
                 let named = named.to_string_lossy().replace('\\', "/");
                 (format!("{named} {}", one.doc), one.act)

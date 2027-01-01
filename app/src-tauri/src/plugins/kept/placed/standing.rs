@@ -6,6 +6,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use tisty_core::api::programs::scripts::leads_into;
+pub use tisty_core::api::syncing::linked::shown;
 use tisty_plugin::calls::files::{PlaceKind, PlaceState};
 use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::placed::{Distro, Placed};
@@ -183,15 +184,6 @@ fn opens(real: &Path, kind: PlaceKind) -> std::io::Result<bool> {
         PlaceKind::Folder if told.is_dir() => std::fs::read_dir(real).map(|_| true),
         PlaceKind::Files if told.is_file() => std::fs::File::open(real).map(|_| true),
         _ => Ok(false),
-    }
-}
-
-/// A path as the person writes it, without what Windows puts before one it resolved.
-pub fn shown(at: &Path) -> String {
-    let said = at.to_string_lossy();
-    match said.strip_prefix(r"\\?\UNC\") {
-        Some(rest) => format!(r"\\{rest}"),
-        None => said.strip_prefix(r"\\?\").unwrap_or(&said).to_owned(),
     }
 }
 
