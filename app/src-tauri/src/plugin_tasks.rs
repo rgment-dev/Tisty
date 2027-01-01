@@ -143,7 +143,7 @@ pub fn call(
 ) -> Result<Written, Fault> {
     admitted(record, method)?;
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_bridge::promised::taken(record, method, args)?;
+    crate::plugin_bridge::promised::taken(record.speaks_next(), method, args)?;
     caught_up(session)?;
     let at = Instant::now();
     let (state, paths, agent) = {

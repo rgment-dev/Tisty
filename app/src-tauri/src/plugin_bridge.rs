@@ -403,7 +403,7 @@ fn called(
 ) -> Result<Value, Fault> {
     let record = pass.whole();
     #[cfg(tisty_flag = "plugin_api_next")]
-    promised::taken(record, method, args)?;
+    promised::taken(record.speaks_next(), method, args)?;
     // The window may since have taken a reading older than what the plugin heard. A store nobody can read now is no refusal.
     if held(session).behind() {
         let _ = caught_up(session);
@@ -556,10 +556,11 @@ pub(crate) fn answered(
         return notices::call(app, pass, args, &stopped).map_err(ended);
     }
     if method == Method::UiSetItems {
-        return crate::plugin_items::call(app, label, record, args, &stopped).map_err(ended);
+        return crate::plugins::calls::ui::items::call(app, label, pass, args, &stopped)
+            .map_err(ended);
     }
     if method == Method::TreeShow {
-        return crate::plugin_trees::call(app, record, args, &stopped).map_err(ended);
+        return crate::plugins::calls::ui::trees::call(app, pass, args, &stopped).map_err(ended);
     }
     let writes = crate::plugin_docs::answers(method)
         || crate::plugin_tasks::answers(method)

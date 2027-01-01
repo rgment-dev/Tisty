@@ -82,7 +82,7 @@ pub fn answered(sight: &Sight<'_>, (paths, computer): Ground<'_>, rows: Vec<Tree
         // Without it each header is read from its file.
         cache: Cache::open(paths.cache()).ok().flatten(),
         computer,
-        plugin: &sight.record.id,
+        plugin: sight.plugin,
         taken: named,
         left: MOST_ROWS.saturating_sub(many),
         apart: BTreeMap::new(),

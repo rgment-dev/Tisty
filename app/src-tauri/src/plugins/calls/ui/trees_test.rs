@@ -1,14 +1,22 @@
+use std::collections::BTreeMap;
+
 use serde_json::json;
 use tisty_core::agents::Kind;
 use tisty_core::model::Folder;
 use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::package::Package;
-use tisty_plugin::record::{Grant, PACKAGES};
+use tisty_plugin::record::{Grant, Installed, PACKAGES};
+use tisty_plugin::trees::PERMISSION;
 use tisty_plugin::trust::Provenance;
 
 use super::*;
 use crate::answers::agents_sync::tests::{Room, doc_here, room};
 use crate::plugins::calls::agents::tests::hide_from_plugins;
+use crate::plugins::door::pass::testing::passing;
+use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::trees::{A_SECOND, FILE, Ground, Shelf, forget};
+use crate::plugins::running::trees::{Standing, forget_all_but, standing};
 
 fn grant(id: &str, reach: Reach) -> Grant {
     Grant {
@@ -124,7 +132,7 @@ impl Stage {
             state: &self.room.session.state,
         };
         let args = json!({ "tree": "agents", "rows": rows });
-        show(&self.trees, &here, record, &args, at, &|| false)
+        show(&self.trees, &here, &passing(record), &args, at, &|| false)
     }
 
     fn show(&self, rows: &Value) -> Result<bool, Fault> {
@@ -300,9 +308,14 @@ fn a_tree_the_manifest_does_not_declare_is_missing() {
     };
     let args = json!({ "tree": "other", "rows": [] });
     assert_eq!(
-        show(&stage.trees, &here, &stage.record, &args, stage.at, &|| {
-            false
-        }),
+        show(
+            &stage.trees,
+            &here,
+            &passing(&stage.record),
+            &args,
+            stage.at,
+            &|| { false }
+        ),
         Err(Refused::Missing.into())
     );
 }
@@ -318,9 +331,14 @@ fn a_call_let_go_meanwhile_keeps_nothing() {
     };
     let args = json!({ "tree": "agents", "rows": [] });
     assert_eq!(
-        show(&stage.trees, &here, &stage.record, &args, stage.at, &|| {
-            true
-        }),
+        show(
+            &stage.trees,
+            &here,
+            &passing(&stage.record),
+            &args,
+            stage.at,
+            &|| { true }
+        ),
         Err(Refused::Cancelled.into())
     );
     assert!(stage.now().is_empty());
@@ -447,10 +465,12 @@ fn an_action_row_is_kept_and_read_back_and_only_one_the_manifest_declares() {
 mod given {
     use tisty_core::Op;
     use tisty_core::event::DocAdd;
+    use tisty_core::model::FolderId;
     use tisty_plugin::record::RECORDS;
     use ulid::Ulid;
 
     use super::*;
+    use crate::plugins::running::trees::standing_in;
 
     struct Place {
         room: Room,
@@ -565,7 +585,14 @@ mod given {
                 args["folder"] = json!(folder.to_string());
             }
             let record = self.approved.record(plugin).unwrap();
-            show(&self.trees, &here, &record, &args, self.at.get(), &|| false)
+            show(
+                &self.trees,
+                &here,
+                &passing(&record),
+                &args,
+                self.at.get(),
+                &|| false,
+            )
         }
 
         fn standing(&self) -> Vec<(String, String, Value)> {
@@ -738,7 +765,7 @@ mod given {
         let at = place.at.get();
         let says = |folder: &FolderId| {
             let args = json!({ "tree": "agents", "folder": folder.to_string(), "rows": [] });
-            show(&place.trees, &here, &record, &args, at, &|| false)
+            show(&place.trees, &here, &passing(&record), &args, at, &|| false)
         };
         for folder in &folders {
             assert_eq!(says(folder), Ok(true));
@@ -768,8 +795,12 @@ mod given {
         let given = Given::read(state, &paths.private(), &paths.plugins());
         let told = |plugin: &str| -> BTreeMap<String, bool> {
             let record = place.approved.record(plugin).unwrap();
-            let all =
-                cards::folders_given(state, &record, &given, &tisty_core::DeviceId("here".into()));
+            let all = crate::plugin_bridge::cards::folders_given(
+                state,
+                &record,
+                &given,
+                &tisty_core::DeviceId("here".into()),
+            );
             all.items
                 .into_iter()
                 .map(|one| (one.id, one.shown))
@@ -787,7 +818,7 @@ mod given {
 
     #[test]
     fn a_tisty_that_knows_nothing_of_them_still_reads_the_rows_of_the_agents() {
-        #[derive(Deserialize)]
+        #[derive(serde::Deserialize)]
         struct Before {
             trees: BTreeMap<String, Value>,
         }
@@ -804,8 +835,8 @@ mod given {
     mod asked {
         use tisty_plugin::calls::trees::MOST_ROWS;
 
-        use super::super::super::asked::Apart;
         use super::*;
+        use crate::plugins::kept::trees::asked::Apart;
 
         fn clients() -> (Place, FolderId) {
             let mut place = place(&[("clients", Some(Reach::Everything))]);

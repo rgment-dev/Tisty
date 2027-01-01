@@ -339,7 +339,7 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     crate::plugins::kept::settings::forget(&paths.private(), &record.id)?;
     #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
     crate::plugin_next::talks::forget(&paths.private(), &record.id)?;
-    crate::plugin_trees::forget(&paths.private(), &record.id);
+    crate::plugins::kept::trees::forget(&paths.private(), &record.id);
     crate::plugins::kept::folders::forget(&paths.private(), &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugins::kept::drawers::forget(&paths.private(), &record.id)?;

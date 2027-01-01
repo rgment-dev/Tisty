@@ -18,6 +18,7 @@ pub(crate) mod from_window;
 pub(crate) mod given_sites;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod history_kept;
+pub(crate) mod items;
 pub(crate) mod linked_approved;
 pub(crate) mod linked_book;
 pub(crate) mod os_folders;
@@ -41,6 +42,7 @@ pub(crate) mod synced;
 pub(crate) mod talked;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod trade;
+pub(crate) mod trees;
 pub(crate) mod turns;
 pub(crate) mod who;
 pub(crate) mod why;
