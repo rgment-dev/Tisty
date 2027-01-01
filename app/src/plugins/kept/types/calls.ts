@@ -349,9 +349,9 @@ export interface TistyMethods
    * entry, the block a window has open, or an entry that is not there yet. Tisty shares it among
    * windows: what two of them type is put together where it fits, and is two drafts where it does
    * not. Once the page closes it does what whenClosed says. Each place needs its own permission:
-   * docs.write for a document or an entry, ui.blocks or blocks.write for a block and docs.add for
-   * what is not there yet. Permission `docs.add` (medium) or `docs.write` (medium) or
-   * `blocks.write` (medium) or `ui.blocks` (minimal). Since 1.1.
+   * docs.write for a document or an entry, which the plugin has to read too, ui.blocks or
+   * blocks.write for a block and docs.add for what is not there yet. Permission `docs.add` (medium)
+   * or `docs.write` (medium) or `blocks.write` (medium) or `ui.blocks` (minimal). Since 1.1.
    */
   "drafts.hold": { args: DraftsHoldArgs; value: DraftCard };
   /**

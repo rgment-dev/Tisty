@@ -11,6 +11,7 @@ use crate::answers::laying::held_alone;
 use crate::answers::papers::writable;
 use crate::answers::{agent_rewrite, earlier};
 use crate::plugin_bridge::Refused;
+use crate::plugins::door::prints::Prints;
 use crate::plugins::door::reach::doc_within;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::doc_named;
@@ -90,6 +91,18 @@ pub fn rewritten(
     Ok(done)
 }
 
+/// The print of the one that was written, for whoever wrote it. Several have none.
+pub fn print_of(now: &Session, record: &Installed, done: &[Rewritten]) -> Option<String> {
+    let [one] = done else {
+        return None;
+    };
+    Some(print_in(now, record, &one.file, &one.whole))
+}
+
+pub fn print_in(now: &Session, record: &Installed, file: &str, whole: &str) -> String {
+    Prints::of(now, record, file).told(whole)
+}
+
 fn named_once(wanted: &[Wanted<'_>]) -> Result<(), Fault> {
     let mut once = BTreeSet::new();
     match wanted.iter().all(|one| once.insert(one.id)) {
@@ -113,11 +126,10 @@ fn changes(
             return Err(Refused::Unfit.into());
         }
         judging.judged(now, one.id, Ideas::AsTheyAre, |was| {
-            let print = docs::print_of_text(was);
-            match one.print {
-                Some(named) if named != print => Err(Fault::changed(print)),
-                _ => (one.make)(was),
+            if let Some(named) = one.print {
+                Prints::of(now, judging.record, one.id).stands(named, was)?;
             }
+            (one.make)(was)
         })
     });
     each.collect()

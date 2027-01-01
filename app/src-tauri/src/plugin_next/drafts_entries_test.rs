@@ -569,3 +569,82 @@ fn held_name(room: &Room, who: &Installed, args: Value) -> String {
     let held = room.call(who, PAGE, "drafts.hold", args).unwrap();
     held["draft"].as_str().unwrap().to_owned()
 }
+
+#[test]
+fn a_draft_over_what_is_there_is_held_for_who_reads_it_and_one_to_add_for_any() {
+    let room = room();
+    let doc = room.doc(SHEET);
+    let bread = room.one(&writes(), &doc, 1);
+    let only_writes = Installed {
+        api: "1.1.0".to_owned(),
+        ..plugin("scribe", Provenance::Loose, &[DOCS])
+    };
+    let mut reads_days = writes();
+    for one in &mut reads_days.granted {
+        if one.id == "docs.read" {
+            one.reach = Reach::Diary;
+        }
+    }
+    let holds = |who: &Installed, to: Value, print: Option<&str>| {
+        room.call(who, PAGE, "drafts.hold", holding(to, print))
+    };
+
+    for (to, print) in [
+        (of(&doc), ""),
+        (in_doc(&doc, &bread.id), ""),
+        (in_doc(&doc, "e1"), ""),
+    ] {
+        for print in [print, room.print(&doc).as_str(), bread.print.as_str()] {
+            let args = holding(to.clone(), Some(print));
+            let fault = room
+                .at(&only_writes, PAGE, |desk| {
+                    desk.answered("drafts.hold", &args)
+                })
+                .map(|_| ())
+                .unwrap_err();
+            assert_eq!(fault.why, Refused::Denied);
+            assert_eq!(fault.data.unwrap()["lacks"]["permission"], "docs.read");
+            let held = holds(&reads_days, to.clone(), Some(print));
+            assert!(matches!(held, Err(Refused::Missing)), "{to} {held:?}");
+        }
+    }
+    assert!(room.items(&only_writes, PAGE).is_empty());
+    assert_eq!(room.body(&doc), SHEET);
+
+    let held = holds(&only_writes, into(&doc), None).unwrap();
+    let saved = room.saves(&only_writes, PAGE, held["draft"].as_str().unwrap());
+    assert_eq!(saved.unwrap()["answer"], "done");
+    assert!(room.body(&doc).contains("words"));
+}
+
+#[test]
+fn a_draft_waits_while_its_document_is_not_read_and_goes_on_once_it_is_again() {
+    let room = room();
+    let who = writes();
+    let only_writes = Installed {
+        api: "1.1.0".to_owned(),
+        ..plugin("scribe", Provenance::Loose, &[DOCS])
+    };
+    let doc = room.doc(SHEET);
+    let bread = room.one(&who, &doc, 1);
+    let entry = room.holds(&who, PAGE, &doc, &bread, "Rye");
+    let whole = SHEET.replace("Loose", "Looser");
+    let args = said!({ "to": of(&doc), "text": whole, "print": room.print(&doc) });
+    let over = room.call(&who, PAGE, "drafts.hold", args).unwrap();
+    let all = [entry.as_str(), over["draft"].as_str().unwrap()];
+
+    for (draft, to) in all.into_iter().zip([in_doc(&doc, &bread.id), of(&doc)]) {
+        let more = said!({ "draft": draft, "to": to, "text": "later" });
+        let more = room.call(&only_writes, PAGE, "drafts.hold", more);
+        assert!(matches!(more, Err(Refused::Missing)), "{more:?}");
+        let saved = room.saves(&only_writes, PAGE, draft);
+        assert!(matches!(saved, Err(Refused::Missing)), "{saved:?}");
+    }
+    assert!(room.items(&only_writes, PAGE).is_empty());
+    assert_eq!(room.body(&doc), SHEET);
+
+    assert_eq!(room.items(&who, PAGE).len(), 2);
+    assert_eq!(room.saves(&who, PAGE, all[1]).unwrap()["answer"], "done");
+    assert_eq!(room.saves(&who, PAGE, all[0]).unwrap()["answer"], "done");
+    assert_eq!(room.body(&doc), whole.replace("> Bread", "> Rye"));
+}

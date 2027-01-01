@@ -156,7 +156,7 @@ fn a_new_entry_that_never_went_in_is_not_taken_for_one_because_a_word_holds_its_
     let args = said!({ "to": new_of("ideas", false), "text": "art" });
     let draft = held_as(&room, &who, PAGE, args);
     new_sent_and_cut(&room, &who, &draft, false);
-    let other = plugin("other", Provenance::Loose, &[DOCS]);
+    let other = plugin("other", Provenance::Loose, &[DOCS, "docs.read"]);
     let theirs = said!({ "to": new_of("ideas", false), "text": "start the party" });
     let theirs = held_as(&room, &other, Page::one("theirs"), theirs);
     save(&room, &other, Page::one("theirs"), &theirs).unwrap();
@@ -584,7 +584,7 @@ fn crossed(seed: u64, steps: usize) -> Result<(), String> {
         false => flat(text),
     };
     let doc = room.doc(&ended(&format!("{START}{STAYS}")));
-    let all = ["scribe", "other"].map(|id| plugin(id, Provenance::Loose, &[DOCS]));
+    let all = ["scribe", "other"].map(|id| plugin(id, Provenance::Loose, &[DOCS, "docs.read"]));
     let mut sheets: Vec<Sheet> = Vec::new();
     let (mut count, mut owed) = (0, BTreeSet::new());
     let mut story = Vec::new();
@@ -842,7 +842,7 @@ fn everybody_at_once_never_waits_for_each_other() {
                 let append = said!({ "id": doc, "text": format!("w9{turn:03}") });
                 let method = tisty_plugin::bridge::Method::DocsAppend;
                 let hand = Hand::default();
-                let other = plugin("other", Provenance::Loose, &[DOCS]);
+                let other = plugin("other", Provenance::Loose, &[DOCS, "docs.read"]);
                 let _ = plugin_docs::call(&room.session, &other, method, &append, &hand, &|| false);
                 std::thread::sleep(std::time::Duration::from_millis(dice.roll(5) as u64));
             }

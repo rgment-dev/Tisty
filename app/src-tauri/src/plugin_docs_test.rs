@@ -36,6 +36,8 @@ mod moves;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_docs_placed_test.rs"]
 mod placed;
+#[path = "plugin_docs_prints_test.rs"]
+mod prints;
 
 const WRITER: &str = "scribe";
 const OLD: &str = "# Notes\n\nold\n";

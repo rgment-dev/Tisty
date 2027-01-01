@@ -1,3 +1,5 @@
+use tisty_core::api::documents::docs;
+
 use super::*;
 
 /// What an entry says, by the id it goes by now.
@@ -80,12 +82,8 @@ impl Asked<'_> {
         let change = self.put_in(&now, of, make, about)?;
         let whose = self.whose(shown_as(change.class, &change.was), &change.file);
         if change.was == change.will {
-            return crate::plugin_docs::written(
-                &change.file,
-                &change.was,
-                &change.was,
-                whose.told(),
-            );
+            let says = (change.was.as_str(), change.was.as_str());
+            return self.written(&now, &change.file, says, whose.told());
         }
         self.rewrite(&mut now, &alone, change, whose, Keeps::AsAlways)
     }
