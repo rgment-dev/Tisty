@@ -1082,3 +1082,43 @@ fn what_waits_for_the_person_is_told_though_another_file_of_the_place_changed() 
     assert_eq!(card["ends"].as_array().unwrap().len(), 1);
     assert!(card["review"].is_string(), "{card}");
 }
+
+#[test]
+fn what_the_person_leaves_out_of_this_computer_is_paused_and_asks_for_no_place() {
+    let mut room = Room::new();
+    let record = holding(EVERY);
+    let mut union = to("{title}.md");
+    union["of"] = json!({ "tags": ["none"] });
+    union["ways"] = json!({ "out": true, "back": false });
+    room.keeps(&record, union.clone());
+    let name = mirror_of(&whose(&record), "notes");
+    room.book.leave_out(&name, "notes");
+    let cards = told(&room, &record);
+    assert_eq!(stood(&cards), [MirrorState::Paused]);
+    assert!(!cards[0].may.contains(&MirrorMay::Place), "{cards:?}");
+}
+
+#[test]
+fn a_place_left_out_hides_nothing_of_the_others() {
+    let mut room = Room::new();
+    let record = holding(EVERY);
+    let mut union = to("{title}.md");
+    union["of"] = json!({ "tags": ["none"] });
+    union["ways"] = json!({ "out": true, "back": false });
+    let mut other = union["to"][0].clone();
+    other["place"] = json!("other");
+    union["to"].as_array_mut().unwrap().push(other);
+    room.keeps(&record, union);
+    let name = mirror_of(&whose(&record), "notes");
+    room.book.ungrant_all(&whose(&record));
+    room.book.leave_out(&name, "other");
+    assert_eq!(stood(&told(&room, &record)), [MirrorState::Unplaced]);
+
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out"]);
+    assert_eq!(
+        stood(&told(&room, &record)),
+        [MirrorState::Waiting],
+        "it still waits for its yes"
+    );
+}

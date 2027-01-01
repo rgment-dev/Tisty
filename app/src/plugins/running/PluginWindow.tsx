@@ -261,6 +261,7 @@ export default function PluginWindow({ id, permission }: Props) {
                 setNote({ text: t("pluginMirrorsRemoved"), bad: false });
                 look();
               }}
+              onPlaced={look}
               onPause={(what, paused) =>
                 doing(pluginMirrorPause(id, what, paused), (goes) => {
                   if (paused) return t("pluginMirrorsPaused");

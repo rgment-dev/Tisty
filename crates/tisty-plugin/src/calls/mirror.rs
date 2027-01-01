@@ -343,7 +343,7 @@ pub struct MirrorsSet {
 pub enum MirrorState {
     /// Both sides say the same.
     InStep,
-    /// The person or the plugin paused it, or the person put it away.
+    /// The person or the plugin paused it, or the person put it away or said that it does not go on this computer.
     Paused,
     /// Tisty has yet to bring it up to date.
     ToWrite,

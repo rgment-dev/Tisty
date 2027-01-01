@@ -351,7 +351,7 @@
       "is": "How something stands in a mirror.",
       "values": {
         "in-step": "Both sides say the same.",
-        "paused": "The person or the plugin paused it, or the person archived it.",
+        "paused": "The person or the plugin paused it, or the person archived it or said that it does not go on this computer.",
         "to-write": "Tisty has yet to bring it up to date.",
         "unknown": "The plugin may not know how it stands: it lacks `docs.read`, or both `mirror.in` and `files.read` for that file. It is told this whatever is there, also when Tisty waits for the person.",
         "waiting": "It waits for the person's yes.",

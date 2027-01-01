@@ -3,7 +3,7 @@ use tisty_markdown::diagrams::Place;
 use super::*;
 use crate::viewing::{Fenced, Paper};
 
-const JUDGED: [(&str, &str); 21] = [
+const JUDGED: [(&str, &str); 23] = [
     ("plugin_kept", include_str!("installing.rs")),
     ("plugin_remove", include_str!("removing.rs")),
     ("plugin_staying", include_str!("left.rs")),
@@ -42,6 +42,14 @@ const JUDGED: [(&str, &str); 21] = [
     (
         "plugin_mirror_lets",
         include_str!("../../plugin_next/mirror/leeway.rs"),
+    ),
+    (
+        "plugin_mirror_place",
+        include_str!("../../plugin_next/mirror/placing.rs"),
+    ),
+    (
+        "plugin_mirror_not_here",
+        include_str!("../../plugin_next/mirror/placing.rs"),
     ),
 ];
 

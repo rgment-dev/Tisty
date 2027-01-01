@@ -1148,3 +1148,52 @@ fn a_piece_that_names_a_script_takes_the_permission_to_run_and_waits_until_it_is
     let stood = desk.room.rounds(&record);
     assert_eq!(stood[0].act, Act::Wait(Why::Asks), "it is shown first");
 }
+
+#[test]
+fn a_place_left_out_of_this_computer_keeps_no_other_from_its_yes() {
+    let mut desk = Desk::new(&["out"]);
+    let record = holding(EVERY);
+    let doc = desk.room.doc("Trip");
+    let mut args = of(&[&doc], "out");
+    let other = json!({ "place": "other", "path": "{title}.md" });
+    args["mirrors"][0]["to"].as_array_mut().unwrap().push(other);
+    let leaves_out = |desk: &Desk, place: &str| {
+        let looked = Looked::of(&desk.room.session);
+        let name = mirror_of(&whose(&record), "notes");
+        let machine = looked.machine().unwrap();
+        Book::change(&looked.home(), machine, |book| book.leave_out(&name, place)).unwrap();
+    };
+    let why = desk.asks(&record, args.clone()).unwrap_err();
+    assert_eq!(why.why, Refused::Missing);
+
+    leaves_out(&desk, "other");
+    let shown = desk.shows(&record, args.clone());
+    assert_eq!(shown.mirrors[0].places.len(), 1);
+    desk.agrees(&record).unwrap();
+    assert!(desk.stands(&record));
+    let again = desk.asks(&record, args.clone()).unwrap();
+    assert!(again.done.is_some(), "it was said yes to");
+
+    let at = desk.room.folder("other");
+    let notes = desk.room.folder("notes");
+    (desk.room).gives_all(&[("notes", &notes, &["out"]), ("other", &at, &["out"])]);
+    desk.shows(&record, args);
+}
+
+#[test]
+fn a_mirror_with_every_place_left_out_is_not_asked() {
+    let mut desk = Desk::new(&["out"]);
+    let record = holding(EVERY);
+    let doc = desk.room.doc("Trip");
+    let mut args = of(&[&doc], "out");
+    args["mirrors"][0]["to"][0]["place"] = "other".into();
+    let looked = Looked::of(&desk.room.session);
+    let name = mirror_of(&whose(&record), "notes");
+    let machine = looked.machine().unwrap();
+    Book::change(&looked.home(), machine, |book| {
+        book.leave_out(&name, "other")
+    })
+    .unwrap();
+    let why = desk.asks(&record, args).unwrap_err();
+    assert_eq!(why.why, Refused::Missing);
+}

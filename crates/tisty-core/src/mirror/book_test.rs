@@ -325,3 +325,26 @@ fn what_a_plugin_paused_goes_with_it_and_with_its_place() {
         assert!(!book.paused("one/m", "d", "a"));
     }
 }
+
+#[test]
+fn a_place_left_out_of_this_computer_is_so_until_it_is_chosen_or_all_is_taken_back() {
+    let by = |plugin: &str| Whose {
+        plugin: plugin.into(),
+        loose: false,
+    };
+    let (mine, other) = (by("one.example"), by("two.example"));
+    let (notes, theirs) = (named(&mine, "notes"), named(&other, "notes"));
+    let mut book = Book::default();
+    book.leave_out(&notes, "a");
+    book.leave_out(&theirs, "a");
+    let why = |book: &Book, place: &str, why: Why| book.answered_here(&notes, place, why);
+    assert_eq!(why(&book, "a", Why::Unchosen), Why::NotHere);
+    assert_eq!(why(&book, "b", Why::Unchosen), Why::Unchosen);
+    assert_eq!(why(&book, "a", Why::Moved), Why::Moved, "it was chosen");
+
+    book.take_in(&mine, "a");
+    assert_eq!(why(&book, "a", Why::Unchosen), Why::Unchosen);
+    assert!(book.left_out(&theirs, "a"));
+    book.ungrant_all(&other);
+    assert!(!book.left_out(&theirs, "a"));
+}

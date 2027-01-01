@@ -342,7 +342,10 @@ export interface MirrorRan {
 export type MirrorState =
   /** Both sides say the same. */
   | "in-step"
-  /** The person or the plugin paused it, or the person put it away. */
+  /**
+   * The person or the plugin paused it, or the person put it away or said that it does not go on
+   * this computer.
+   */
   | "paused"
   /** Tisty has yet to bring it up to date. */
   | "to-write"

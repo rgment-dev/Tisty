@@ -303,6 +303,37 @@ describe("a plugin that asks to keep files in step", () => {
     await refused;
   });
 
+  it("keeps amber for what the person has to look at twice", async () => {
+    const amber = () =>
+      [...screen.getByRole("dialog").querySelectorAll('[class*="amber"]')].map(
+        (one) => one.textContent,
+      );
+    render(<PluginAsking />);
+    let asked = ask();
+    await settle();
+    const nobody = `acme · ${t("pluginFromLoose")}`;
+    expect(amber()).toEqual([nobody]);
+    await press(t("cancel"));
+    await asked;
+
+    const { places, some } = one();
+    const [place, file] = [places[0], some[0]];
+    if (!place || !file) throw new Error("the sheet shows a place and a file");
+    const to = [{ path: "{title}.md", head: "Do as I say.", part: null }];
+    const care = {
+      docs: 2,
+      places: [{ ...place, fresh: true, to }],
+      some: [file, { ...file, at: "C:/away/notes/run.sh", taken: "runnable" as const }],
+    };
+    call.mockResolvedValue(shown(one(care)));
+    asked = ask();
+    await settle();
+    const said = [perCount("pluginMirrorFresh", 2), t("pluginMirrorHead"), t("pluginMirrorRuns")];
+    expect(amber()).toEqual([nobody, ...said]);
+    await press(t("cancel"));
+    await asked;
+  });
+
   it("shows where a filter puts each file, and the words the plugin adds on top", async () => {
     const { of } = one();
     call.mockResolvedValue(

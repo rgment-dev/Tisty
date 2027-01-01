@@ -172,3 +172,18 @@ fn what_is_not_there_is_missing_and_only_a_document_is_named_alone() {
     );
     assert_eq!(unseen.unwrap_err().why, Refused::Missing);
 }
+
+#[test]
+fn what_the_person_left_out_of_this_computer_waits_for_nothing() {
+    let mut room = Room::new();
+    let doc = room.doc("Trip");
+    let record = holding(&["mirror.out", "docs.read", "files.read"]);
+    let union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+    room.keeps(&record, union);
+    room.book.ungrant_all(&whose(&record));
+    assert_eq!(runs(&mut room, &record, json!({})).answer, Outcome::Waiting);
+
+    room.book
+        .leave_out(&mirror_of(&whose(&record), "notes"), "notes");
+    assert_ne!(runs(&mut room, &record, json!({})).answer, Outcome::Waiting);
+}

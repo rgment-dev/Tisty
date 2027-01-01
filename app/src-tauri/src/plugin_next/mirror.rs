@@ -34,6 +34,7 @@ pub mod leaving;
 pub mod leeway;
 pub(crate) mod list;
 pub mod pausing;
+pub mod placing;
 pub mod removing;
 mod running;
 pub mod setting;

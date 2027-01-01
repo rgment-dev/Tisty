@@ -300,8 +300,8 @@ pub fn cards(
             .find(|one| one.mirror == set.name() && one.place.is_none() && one.doc.is_none());
         // The person says where its places are before they are asked for its yes.
         let empty = |told: Stands| {
-            let asked = whole.is_none_or(|one| one.why == Why::Unagreed);
-            let lacking = asked.then(|| unplaced(ground, &mine, union));
+            let asked = whole.is_none_or(|one| matches!(one.why, Why::Unagreed | Why::NotHere));
+            let lacking = asked.then(|| unplaced(ground, &mine, (book, &set.name()), union));
             let card = teller.card(set.key, None, (way, false), &lacking.unwrap_or_default());
             card.unwrap_or_else(|| teller.empty(set.key, way, told))
         };
@@ -325,12 +325,19 @@ pub fn cards(
     Ok(cards)
 }
 
-/// The places of a mirror that the person has yet to choose on this computer, or to choose again.
-fn unplaced(ground: &Ground<'_>, mine: &Whose, union: &Union) -> Vec<End> {
+/// The places of a mirror that the person has yet to choose on this computer, or to choose again, and those they said do
+/// not go on it.
+fn unplaced(
+    ground: &Ground<'_>,
+    mine: &Whose,
+    (book, mirror): (&Book, &str),
+    union: &Union,
+) -> Vec<End> {
     let places: BTreeSet<&str> = union.to.iter().map(|one| one.place.as_str()).collect();
     let end = |place: &str| {
-        let stands = stands(Act::Wait(ground.lacks(mine, place)?));
-        (stands.0 == MirrorState::Unplaced).then(|| End {
+        let why = book.answered_here(mirror, place, ground.lacks(mine, place)?);
+        let stands = stands(Act::Wait(why));
+        (why == Why::NotHere || stands.0 == MirrorState::Unplaced).then(|| End {
             place: place.to_owned(),
             at: None,
             part: None,
@@ -343,7 +350,14 @@ fn unplaced(ground: &Ground<'_>, mine: &Whose, union: &Union) -> Vec<End> {
             rivals: Vec::new(),
         })
     };
-    places.into_iter().filter_map(end).collect()
+    let all = places.len();
+    let lacking: Vec<End> = places.into_iter().filter_map(end).collect();
+    // One left out says nothing of a mirror that has where to go.
+    let waits = |one: &End| one.stands.0 == MirrorState::Unplaced;
+    match lacking.len() == all || lacking.iter().any(waits) {
+        true => lacking,
+        false => Vec::new(),
+    }
 }
 
 /// The mirrors of a plugin that keep nothing but what is its own, which it may know with no permission to read documents.
@@ -830,7 +844,8 @@ pub fn stands(act: Act) -> Stands {
         Why::Behind => (State::Behind, "behind"),
         Why::NoPlace => (State::NoPlace, "noPlace"),
         Why::Away => (State::NoPlace, "away"),
-        Why::Unchosen | Why::NotHere => (State::Unplaced, "unplaced"),
+        Why::Unchosen => (State::Unplaced, "unplaced"),
+        Why::NotHere => (State::Paused, "notHere"),
         Why::Moved => (State::Unplaced, "moved"),
         Why::Shut => (State::Cannot, "shut"),
         Why::Secret | Why::Covered => (State::Cannot, "secret"),

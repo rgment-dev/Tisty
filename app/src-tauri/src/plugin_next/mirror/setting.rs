@@ -336,9 +336,8 @@ fn tried(
         .collect();
     // A yes from before is not enough by itself: another computer may have set something else meanwhile, or a place may
     // lead elsewhere now.
-    let led = |union: &Union, grant: &Grant| {
-        let mut to = union.to.iter().map(|one| &one.place);
-        to.all(|place| (roots.get(place)).is_some_and(|root| grant.reaches(place, root)))
+    let led = |name: &str, union: &Union, grant: &Grant| {
+        reaches_all(grant, union, &roots, &|place| before.left_out(name, place))
     };
     let agreed = ops.is_empty()
         && names.iter().zip(all).all(|(name, (_, union))| {
@@ -346,7 +345,7 @@ fn tried(
             let chosen = |grant: &Grant| {
                 !union.only_comes() || grant.lands.is_some_and(|one| takes(&then, record, one))
             };
-            grant.is_some_and(|grant| led(union, grant) && chosen(grant))
+            grant.is_some_and(|grant| led(name, union, grant) && chosen(grant))
         });
     let lands: Landing = (names.iter().zip(all))
         .map(|(name, (_, union))| {
@@ -473,6 +472,19 @@ fn prints(state: &State, names: &[String]) -> BTreeMap<String, String> {
     all.filter(|(name, _)| names.contains(name)).collect()
 }
 
+/// Whether the yes was for where each of its places leads now. One the person left out of this computer leads nowhere.
+fn reaches_all(
+    grant: &Grant,
+    union: &Union,
+    roots: &BTreeMap<String, PathBuf>,
+    left_out: &dyn Fn(&str) -> bool,
+) -> bool {
+    union.to.iter().all(|one| match roots.get(&one.place) {
+        Some(root) => grant.reaches(&one.place, root),
+        None => left_out(&one.place),
+    })
+}
+
 /// The yes to each as it reads now, and to each of its places where it leads now.
 fn granted(
     mut book: Book,
@@ -486,10 +498,8 @@ fn granted(
         };
         // One said yes to already keeps what the person loosened in it, unless it leads elsewhere now.
         let had = book.granted(name, print).cloned();
-        let had = had.filter(|grant| {
-            let mut to = union.to.iter().map(|one| &one.place);
-            to.all(|one| (roots.get(one)).is_some_and(|root| grant.reaches(one, root)))
-        });
+        let had = had
+            .filter(|grant| reaches_all(grant, union, roots, &|place| book.left_out(name, place)));
         let asking = match &had {
             Some(one) => one.asking,
             None => book.stricter(name, union),
@@ -521,7 +531,14 @@ fn refused(
         let mut to = union.to.iter().filter(|one| one.place == place);
         names || to.all(|one| !one.at.contains('{'))
     };
-    for union in mine.values() {
+    for (name, union) in mine {
+        let out = |place: &str| {
+            let mut all = laid.held.iter().filter(|one| one.why == Why::NotHere);
+            all.any(|one| one.mirror == *name && one.place.as_deref() == Some(place))
+        };
+        if !union.to.is_empty() && union.to.iter().all(|one| out(&one.place)) {
+            return Err(Refused::Missing.into());
+        }
         // Going one way alone is for what is taken back later, and never what they are asked for.
         if (union.to.iter()).any(|one| gives(union, &one.place) == Err(Why::Unagreed)) {
             return Err(Refused::Missing.into());
@@ -539,6 +556,9 @@ fn refused(
         let Some((union, place)) = mine.get(&one.mirror).zip(one.place.as_ref()) else {
             continue;
         };
+        if one.why == Why::NotHere {
+            continue;
+        }
         // What there is under a name, or how much, is nobody's to find out by asking: the person sees it, and says.
         let looked = matches!(
             one.why,
