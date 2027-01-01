@@ -15,7 +15,7 @@ use tisty_plugin::placed::{Placed, Places};
 use tisty_plugin::watching::PROCESSES;
 
 use super::placed::{self, standing};
-use crate::plugin_mirroring;
+use crate::plugins::kept::mirrors::waking::{self, Wake};
 use crate::plugins::kept::watches;
 use crate::{Answer, Refusal, Session, held};
 
@@ -47,7 +47,7 @@ pub fn tells(app: &tauri::AppHandle) -> impl Fn(&str) + '_ {
     |id| {
         watches::moved(app, PROCESSES, Some(id));
         // A mirror may name one, and goes or waits by the yes it has.
-        plugin_mirroring::wake(app, plugin_mirroring::Wake::Look);
+        waking::wake(app, Wake::Look);
     }
 }
 

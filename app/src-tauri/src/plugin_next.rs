@@ -9,6 +9,7 @@ use crate::plugins::asking::writing::HandAt;
 use crate::plugins::calls::{
     self, activity, clock, device, files, history, network, scripts, store, tasks, texts,
 };
+use crate::plugins::kept::mirrors::waking;
 pub(crate) use crate::plugins::kept::watches as live;
 
 pub mod assistants;
@@ -82,7 +83,7 @@ pub fn answer(called: &Called<'_>) -> Result<Value, Fault> {
         live::moved(called.app, area, only);
         if area == PROCESSES {
             // A mirror may name one, and a hook that went over leaves with its script.
-            crate::plugin_mirroring::wake(called.app, crate::plugin_mirroring::Wake::Look);
+            waking::wake(called.app, waking::Wake::Look);
         }
     }
     said

@@ -15,7 +15,7 @@ use super::here::{Ground, named};
 use super::in_settings::Part;
 use super::list::Looked;
 use crate::answers::agent_changes::veiled_text;
-use crate::plugin_mirroring::takes_new;
+use crate::plugins::kept::mirrors::taking::takes_new;
 use crate::plugins::kept::placed::standing::on_this_computer;
 use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal, Session};

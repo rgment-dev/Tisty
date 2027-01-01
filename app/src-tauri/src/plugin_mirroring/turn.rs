@@ -20,7 +20,7 @@ use tisty_core::model::{DocId, Kept};
 use tisty_plugin::calls::mirror::ShapeInto;
 use tisty_plugin::record::Installed;
 
-use super::bringing::{May, born, brought, ties};
+use super::bringing::{May, born, brought};
 use super::telling::{Alone, Did};
 use crate::plugin_next::mirror::forming::{Ask, Forms, Wanted};
 use crate::plugin_next::mirror::here::{Ground as Judge, named};
@@ -28,6 +28,7 @@ use crate::plugin_next::mirror::needs;
 use crate::plugin_next::mirror::shape::Unshaped;
 use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::mirrors::Mirrored;
+use crate::plugins::kept::mirrors::taking::ties;
 use crate::plugins::kept::placed::standing::Here as Computer;
 use crate::plugins::kept::stored as store;
 use crate::plugins::kept::synced::whose;

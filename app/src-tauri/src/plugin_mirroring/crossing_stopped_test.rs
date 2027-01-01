@@ -10,8 +10,8 @@ use super::*;
 use crate::answers::agents_sync::tests::put;
 use crate::answers::agents_sync::{consented_here, turned, waits_marked};
 use crate::plugin_mirroring::stopped::told;
-use crate::plugin_mirroring::telling::Heard;
 use crate::plugin_sheets::agents_unwritten;
+use crate::plugins::kept::mirrors::waking::Heard;
 use crate::plugins::running::went::plugins_run_here;
 
 impl Lab {

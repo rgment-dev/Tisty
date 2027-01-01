@@ -22,11 +22,11 @@ use super::list::{self, Looked};
 use super::naming::{self, ShownScript};
 use super::yeses::YesShown;
 use crate::answers::agent_changes::veiled_text;
-use crate::plugin_mirroring::{takes_in, ties};
 use crate::plugin_next::live;
 use crate::plugin_next::reviews::deciding::{Looked as Compared, looked as compared};
 use crate::plugins::kept::from_window::only;
 use crate::plugins::kept::mirrors::Mirrored;
+use crate::plugins::kept::mirrors::taking::{takes_in, ties};
 use crate::plugins::kept::placed::standing::on_this_computer;
 use crate::plugins::running::setup::main_or_its_own;
 use crate::{Answer, Refusal, Session};
@@ -551,7 +551,7 @@ pub(super) fn heard(app: &tauri::AppHandle, tells: Option<String>) {
     if let Some(plugin) = tells {
         live::moved(app, MIRROR, Some(&plugin));
     }
-    crate::plugin_mirroring::noted(app);
+    crate::plugins::kept::mirrors::waking::noted(app);
 }
 
 /// Written down alone: the next round looks at both again and does it.

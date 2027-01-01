@@ -469,7 +469,10 @@ pub fn plugins_open(
         (record.id.clone(), served)
     }));
     drop(now);
-    crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Look);
+    crate::plugins::kept::mirrors::waking::wake(
+        &app,
+        crate::plugins::kept::mirrors::waking::Wake::Look,
+    );
     crate::plugins::kept::drafts::all_begun(&app);
     crate::quick_keys::follow(&app, &captures);
     crate::plugins::running::setup::tell_open(

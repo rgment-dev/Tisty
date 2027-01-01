@@ -3,7 +3,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 
 use serde::Serialize;
 use tauri::Manager;
@@ -20,11 +19,11 @@ use ulid::Ulid;
 use crate::plugins::Pass;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::placed::asked::{Placing, Sheet, asked_now};
-use crate::plugins::kept::placed::led::{Called, Look, tied_to};
+use crate::plugins::kept::placed::led::{Called, Look, called, tied_to};
 use crate::plugins::kept::placed::standing::{self, Here, on_this_computer};
 use crate::plugins::kept::placed::{all_of, card, may, private_of};
 use crate::wiring::places::Registered;
-use crate::{Answer, Refusal, Session, held};
+use crate::{Answer, Refusal};
 
 const WSL: &str = "platform.wsl";
 
@@ -286,14 +285,6 @@ fn brings(kind: PlaceKind, uses: &[PlaceUse]) -> bool {
 fn still_there(here: &Here<'_>, old: &Placed) -> bool {
     let state = here.stands(old).state;
     !matches!(state, PlaceState::Moved | PlaceState::Unset)
-}
-
-/// The names in the person's language.
-pub fn called(app: &tauri::AppHandle) -> Called<'static> {
-    let session = app.state::<Mutex<Session>>();
-    let lang = crate::native::lang(held(&session).locale.as_deref());
-    let said = |key| tisty_core::i18n::t(lang, key);
-    (said("core.homeFolder"), said("core.wholeDrive"))
 }
 
 /// What places.ask looks up before the person is shown anything. The window asks them, and says what they chose.

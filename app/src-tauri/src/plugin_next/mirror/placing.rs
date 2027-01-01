@@ -137,7 +137,7 @@ pub fn plugin_mirror_not_here(
     crate::plugins::running::setup::main_or_its_own(&window, &id)?;
     left_out(&session, &record_of(&session, &id)?, (&mirror, &place))?;
     moved(&app, MIRROR, Some(&id));
-    crate::plugin_mirroring::noted(&app);
+    crate::plugins::kept::mirrors::waking::noted(&app);
     Ok(())
 }
 

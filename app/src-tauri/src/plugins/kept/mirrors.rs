@@ -8,6 +8,10 @@ use tisty_plugin::record::Installed;
 use crate::plugin_passing::Outlets;
 use crate::plugins::kept::stored::Store;
 
+pub(crate) mod going_over;
+pub(crate) mod taking;
+pub(crate) mod waking;
+
 pub(crate) const DOCS: &str = "docs.read";
 pub(crate) const BACK: &str = "mirror.in";
 

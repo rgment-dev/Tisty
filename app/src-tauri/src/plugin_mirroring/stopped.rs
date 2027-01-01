@@ -8,7 +8,7 @@ use tisty_core::api::syncing::agents;
 use tisty_core::witness::{self, channel};
 
 use super::crossing::Crossed;
-use super::telling::Heard;
+use crate::plugins::kept::mirrors::waking::Heard;
 
 const NAMED: &str = "stopped.json";
 

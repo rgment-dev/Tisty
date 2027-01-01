@@ -3,12 +3,15 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
+use tauri::Manager;
 use tisty_plugin::calls::files::{PlaceKind, PlaceUse};
 use tisty_plugin::placed::{Distro, Leads, Placed, Suggested, Told, id_of};
 
 use super::standing::Here;
 use crate::wiring::places::Registered;
+use crate::{Session, held};
 
 /// How many folders one suggestion with a wildcard may offer.
 pub const MOST_FOUND: usize = 50;
@@ -17,6 +20,14 @@ const MOST_LOOKED: usize = 2_000;
 
 /// What the home folder and a whole drive are called.
 pub type Called<'a> = (&'a str, &'a str);
+
+/// The names in the person's language.
+pub fn called(app: &tauri::AppHandle) -> Called<'static> {
+    let session = app.state::<Mutex<Session>>();
+    let lang = crate::native::lang(held(&session).locale.as_deref());
+    let said = |key| tisty_core::i18n::t(lang, key);
+    (said("core.homeFolder"), said("core.wholeDrive"))
+}
 
 // The home folder is called after its owner, which no plugin is to learn.
 fn title_of(at: &Path, home: &Path, (called, whole): Called<'_>) -> String {

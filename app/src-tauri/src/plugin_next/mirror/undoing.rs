@@ -526,7 +526,7 @@ pub(super) fn said_yes(
     let told = undone(&session, &asked, now, &on_this_one);
     // Stopped halfway, some of it moved too.
     moved(app, MIRROR, Some(id));
-    crate::plugin_mirroring::noted(app);
+    crate::plugins::kept::mirrors::waking::noted(app);
     let told = told?;
     undoing.sheets().remove(id);
     Ok(told)

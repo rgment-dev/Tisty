@@ -976,7 +976,10 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
     }
     #[cfg(tisty_flag = "plugin_api_next")]
     if let tauri::WindowEvent::Focused(true) = event {
-        plugin_mirroring::wake(window.app_handle(), plugin_mirroring::Wake::Look);
+        plugins::kept::mirrors::waking::wake(
+            window.app_handle(),
+            plugins::kept::mirrors::waking::Wake::Look,
+        );
         return;
     }
     if let tauri::WindowEvent::ThemeChanged(_) = event {

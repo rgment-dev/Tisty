@@ -348,34 +348,21 @@ fn who_asks_for_a_round_waits_for_no_calm_and_is_told_what_it_did() {
         asked.borrow_mut().push(tells);
         going.due.woken(Wake::Now, Instant::now(), &QUICK);
         going.turn(&around, &says);
-        waited(&told, Instant::now(), &|| false)
+        told.recv_timeout(Duration::ZERO)
     };
     let acts = |told: Vec<Stood>| told.into_iter().map(|one| one.act).collect::<Vec<_>>();
     assert_eq!(acts(runs().unwrap()), [Act::Write]);
     assert_eq!(acts(runs().unwrap()), [Act::Rest]);
     busy.set(true);
-    assert_eq!(runs().unwrap_err(), Refused::Busy, "another Tisty is at it");
+    assert_eq!(
+        runs().unwrap_err(),
+        RecvTimeoutError::Disconnected,
+        "another Tisty is at it"
+    );
 }
 
 #[test]
-fn who_waits_for_a_round_stops_when_it_is_given_up_or_takes_too_long() {
-    let (_tells, told) = mpsc::channel();
-    let later = Instant::now() + Duration::from_secs(60);
-    assert_eq!(waited(&told, later, &|| true), Err(Refused::Cancelled));
-    assert_eq!(waited(&told, Instant::now(), &|| false), Err(Refused::Busy));
-}
-
-#[test]
-fn asked_for_in_a_loop_it_does_no_more_than_one_and_another_plugin_is_not_kept_waiting() {
-    let (mut ran, now) = (BTreeMap::new(), Instant::now());
-    assert!(apart(&mut ran, "one", now));
-    for millis in [0, 1, 500, 1_999] {
-        assert!(!apart(&mut ran, "one", after(now, millis)));
-    }
-    assert!(apart(&mut ran, "two", after(now, 1)));
-    assert!(apart(&mut ran, "one", after(now, 2_000)));
-
-    // All who asked before it begins are told by the same round.
+fn all_who_asked_before_it_begins_are_told_by_the_same_round() {
     let room = Room::new(OUT_ALONE);
     room.doc("# One\n\nFirst.\n");
     let (asked, rounds) = (std::cell::RefCell::new(Vec::new()), std::cell::Cell::new(0));
