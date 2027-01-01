@@ -808,7 +808,10 @@ fn only_what_the_person_stopped_in_agents_is_for_agents_to_let_go_on() {
     let no = world.doc(HERE, "claude/rule/rules/no.md", "Taken back.\n");
     let waits = world.doc(HERE, "claude/rule/rules/waits.md", "Nobody said.\n");
     world.doc(HERE, "codex/rule/AGENTS.md", "Of Codex.\n");
+    let unread = "---\nagent: [claude/rule/rules/odd.md, sideways]\n---\nOdd.\n";
+    let odd = world.doc_as(HERE, unread, true);
     world.ledger.take(&no, false);
+    world.ledger.take(&odd, false);
     world.ledger.wait_all([waits.as_str()]);
     world.ledger.turn("codex", false);
     world.go_over();
@@ -824,6 +827,7 @@ fn only_what_the_person_stopped_in_agents_is_for_agents_to_let_go_on() {
         found.map(|(_, person)| person)
     };
     assert_eq!(whose_word("claude-rules", Some(&no), None), Some(false));
+    assert_eq!(whose_word("claude-rules", Some(&odd), None), Some(true));
     assert_eq!(whose_word("claude-rules", Some(&waits), None), Some(true));
     assert_eq!(whose_word("codex-main", None, Some("codex")), Some(false));
 }
@@ -837,13 +841,16 @@ fn all_off_goes_over_as_one_pause_and_who_was_off_alone_stays_off() {
     let before = world.files();
     world.new_round();
     assert_eq!(world.files(), before);
-    for key in links().mirrors.keys() {
+    for (key, link) in &links().mirrors {
         let mirror = named(&whose(), key);
+        let here = |at: &str| world.roots().iter().any(|(place, _, _)| *place == at);
+        let here = link.to.iter().any(|to| here(&to.place));
         let of_all = |one: &Pause| one.doc.is_none() && one.place.is_none();
         let all: Vec<Pause> = (world.book.pauses_of(&mirror))
             .map(|(one, _)| one.clone())
             .collect();
-        assert_eq!(all.iter().filter(|one| of_all(one)).count(), 1, "{key}");
+        let whole = all.iter().filter(|one| of_all(one)).count();
+        assert_eq!(whole, usize::from(here), "{key}");
         for one in all.into_iter().filter(of_all) {
             world.book.pause_aside(one, false);
         }

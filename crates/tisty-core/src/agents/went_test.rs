@@ -1094,9 +1094,10 @@ fn all_off_from_before_turns_off_no_assistant_by_itself() {
     world
         .book
         .pause(pause("codex-main", None, Some("codex")), true);
+    world.book.pause(pause("claude-main", None, None), true);
     world.held_back(&went);
     world.ledger.turn_all(true);
-    assert!(world.ledger.syncs("claude") && !world.ledger.syncs("codex"));
+    assert!(!world.ledger.syncs("claude") && !world.ledger.syncs("codex"));
 }
 
 #[test]

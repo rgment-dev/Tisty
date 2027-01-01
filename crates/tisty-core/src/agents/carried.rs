@@ -209,7 +209,7 @@ impl Carried {
             place: place.map(str::to_owned),
         };
         if old.ledger.left(one.file) {
-            self.stopped.insert(pause(None));
+            self.declined(old, one.file).insert(pause(None));
             return;
         }
         if awaits(old.ledger, one.file) {
@@ -245,6 +245,14 @@ impl Carried {
         }
     }
 
+    // With a header this Tisty cannot read whole, it may not go out even if the person says so in Agents.
+    fn declined(&mut self, old: &Old<'_>, file: &str) -> &mut BTreeSet<Pause> {
+        match old.gate.seen(file) == Some(Seen::Plain) {
+            true => &mut self.refused,
+            false => &mut self.stopped,
+        }
+    }
+
     // In the cloud, archived or for an assistant that is not here yet, a document goes nowhere today and may tomorrow.
     fn pause_unseen(&mut self, old: &Old<'_>, links: &Links, state: &State, goes: &[Goes<'_>]) {
         let seen: BTreeSet<_> = goes.iter().filter_map(|one| one.due.id.doc()).collect();
@@ -256,7 +264,7 @@ impl Carried {
         let ours = super::holding(state);
         for kept in (state.docs.values()).filter(|one| !seen.contains(&one.id) && ours(one)) {
             let into = match (old.ledger.left(&kept.file), awaits(old.ledger, &kept.file)) {
-                (true, _) => &mut self.stopped,
+                (true, _) => self.declined(old, &kept.file),
                 (false, true) => &mut self.unsaid,
                 (false, false) => continue,
             };
@@ -383,10 +391,12 @@ fn is_off(old: &Old<'_>, key: &str, place: &str) -> bool {
 }
 
 // Turned back on, all that is in the place goes on, so no document in it is paused for this. The switch of all of them is
-// told apart from that of each: an assistant that was off by itself stays off once all are back on.
+// told apart from that of each: an assistant that was off by itself stays off once all are back on. A link with no folder
+// here is told when it has one, for nobody could let it go on before.
 fn turned_off(old: &Old<'_>, links: &Links) -> BTreeSet<Pause> {
-    let whole = (links.mirrors.keys()).filter(|_| old.ledger.is_all_off());
-    let whole = whole.map(|key| Pause {
+    let here = |link: &Union| (link.to.iter()).any(|to| room(old.rooms, &to.place).is_some());
+    let whole = (links.mirrors.iter()).filter(|(_, link)| old.ledger.is_all_off() && here(link));
+    let whole = whole.map(|(key, _)| Pause {
         mirror: named(old.whose, key),
         doc: None,
         place: None,

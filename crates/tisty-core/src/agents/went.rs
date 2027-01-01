@@ -393,7 +393,7 @@ impl Went {
         let mut by_place = book.clone();
         let by_all = |one: &&Pause| one.doc.is_none() && one.place.is_none();
         for one in (self.paused.iter()).filter(|one| ledger.is_all_off() && by_all(one)) {
-            by_place.pause(one.clone(), false);
+            by_place.pause_aside(one.clone(), false);
         }
         for one in &self.paused {
             alone.pause(one.clone(), false);
