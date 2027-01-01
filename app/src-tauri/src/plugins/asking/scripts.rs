@@ -32,6 +32,7 @@ use crate::plugins::kept::plain::{ends_a_line_unseen, plain_to_see};
 use crate::plugins::kept::scripts::{
     KEEP, calls, changed, known_secret, leads, left_without, runs_with, still_given, tells, told_at,
 };
+use crate::plugins::kept::why;
 use crate::{Answer, Refusal, Session, held};
 
 /// What the person is being asked, by plugin. A newer question of its own takes the place of the one before.
@@ -342,7 +343,8 @@ fn judged(one: &Wanted) -> Result<(), Fault> {
         return Err(Fault::invalid(field));
     }
     match scripts::fits(one) {
-        Ok(()) => {}
+        // Said of the new ones alone: one approved before goes on as it was.
+        Ok(()) | Err(Unfit::Encoding(_)) => {}
         Err(Unfit::Name | Unfit::Owner) => return Err(Fault::invalid("name")),
         Err(Unfit::Script) => return Err(Fault::invalid("script")),
         Err(Unfit::Seconds) => return Err(Fault::invalid("seconds")),
@@ -408,6 +410,10 @@ fn question(
         .into_iter()
         .filter(|taken| !covered(&taken.one))
         .collect();
+    let misnamed = |one: &Wanted| scripts::misnamed(&one.name, &one.script);
+    if let Some(line) = new.iter().find_map(|taken| misnamed(&taken.one)) {
+        return Err(why::encoding(line));
+    }
     let known = |name: &str| standing.iter().any(|one| one.name == name);
     let more = new.iter().filter(|taken| !known(&taken.one.name)).count();
     if standing.len() + more > MOST_KEPT {

@@ -498,6 +498,7 @@ const KNOWN = [
   "settingsUnborn",
   "wslShut",
   "wslUnread",
+  "scriptEncoding",
   "wslHome",
   "aliasOff",
   "tableRefused",

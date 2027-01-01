@@ -109,7 +109,7 @@ pub struct ProcessesRun {
     #[cfg_attr(
         feature = "contract",
         schemars(
-            description = "The name of the script. It ends in .ps1, .sh, .py or .js, and that says what runs it."
+            description = "The name of the script. It ends in .ps1, .sh, .py or .js, and that says what runs it. One of Python names utf-8 as its encoding, or none."
         )
     )]
     pub name: String,

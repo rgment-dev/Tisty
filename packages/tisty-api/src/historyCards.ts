@@ -663,7 +663,8 @@ export interface ScriptAnswer {
 export interface ScriptAsked {
   /**
    * Its name, in lowercase letters, digits, dots, dashes and underscores, up to 64. It ends in
-   * .ps1, .sh, .py or .js, and that says what runs it.
+   * .ps1, .sh, .py or .js, and that says what runs it. One of Python names utf-8 as its encoding,
+   * or none.
    */
   readonly name: string;
   /**

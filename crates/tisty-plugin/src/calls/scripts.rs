@@ -191,7 +191,7 @@ pub struct ScriptLine {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ScriptAsked {
-    /// Its name, in lowercase letters, digits, dots, dashes and underscores, up to 64. It ends in .ps1, .sh, .py or .js, and that says what runs it.
+    /// Its name, in lowercase letters, digits, dots, dashes and underscores, up to 64. It ends in .ps1, .sh, .py or .js, and that says what runs it. One of Python names utf-8 as its encoding, or none.
     pub name: FileName,
     /// The script, whole. The person reads all of it before they say yes. Left out, it is the one from says.
     #[serde(default)]

@@ -19,12 +19,14 @@ mod calling;
 mod distro;
 pub mod heard;
 pub mod manner;
+mod python;
 mod shells;
 mod standing;
 
 pub use calling::{MARKS, known_agent, marked_agent};
 pub use distro::{Distro, leads_into};
 pub use manner::{Line, Manner, may_be_given};
+pub use python::misnamed;
 pub use shells::{Written, written as written_for_shells};
 pub use standing::{Earlier, Standing, State, approved_key, earlier, standing};
 
@@ -224,6 +226,8 @@ pub enum Unfit {
     /// A folder of the distro for a script that runs out of it, or the other way round.
     Place,
     Manner,
+    /// The line of a script of Python that names an encoding other than UTF-8.
+    Encoding(usize),
     Io(String),
 }
 
@@ -342,7 +346,8 @@ pub fn fits(wanted: &Wanted) -> Result<(), Unfit> {
     if !wanted.manner.fits() || (wanted.manner.where_called && wanted.place.is_some()) {
         return Err(Unfit::Manner);
     }
-    said(&approved(wanted, jiff::Timestamp::UNIX_EPOCH)).map(|_| ())
+    said(&approved(wanted, jiff::Timestamp::UNIX_EPOCH))?;
+    misnamed(&wanted.name, &wanted.script).map_or(Ok(()), |line| Err(Unfit::Encoding(line)))
 }
 
 fn approved(wanted: &Wanted, at: jiff::Timestamp) -> Approval {
@@ -885,7 +890,7 @@ pub fn changes_line_ends(wanted: &Wanted) -> bool {
 // Windows PowerShell reads a script with no mark in the system's own code page, where a dash or an accent can close a
 // string, and Python in whichever one a comment of the script names, where a comment can hold code. With the mark both
 // read the very text the person was shown, or refuse to. Bash takes the end of a line of Windows for a letter more.
-fn spelled(ending: &str, script: &[u8]) -> Vec<u8> {
+pub fn spelled(ending: &str, script: &[u8]) -> Vec<u8> {
     if ending == "sh" {
         return crate::agents::for_linux(script.to_vec());
     }

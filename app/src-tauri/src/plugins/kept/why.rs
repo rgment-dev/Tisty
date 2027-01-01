@@ -2,9 +2,10 @@ use tisty_plugin::calls::{Fault, Reason, Refused};
 
 use crate::Refusal;
 
-// Their name is what the plugin asked for or read, where an assistant keeps its rule, or how much Tisty takes. Any other
+// Their name is what the plugin asked for or read, where an assistant keeps its rule, how much Tisty takes, or a line
+// of what it sent. Any other
 // may be a path, a computer or a title.
-const NAMING_NOTHING_NEW: [&str; 11] = [
+const NAMING_NOTHING_NEW: [&str; 12] = [
     "docComing",
     "noSuchDoc",
     "documentMoved",
@@ -16,6 +17,7 @@ const NAMING_NOTHING_NEW: [&str; 11] = [
     "agentSkillTaken",
     "wslUnread",
     "wslHome",
+    "scriptEncoding",
 ];
 
 /// The same to every plugin, whoever made it: why it was refused, unless that would name what it does not reach.
@@ -39,6 +41,14 @@ pub fn told(refused: Refusal) -> Fault {
 pub fn because(near: Refused, refused: Refusal) -> Fault {
     let Refusal { code, name, .. } = refused;
     Fault::because(near, Reason { code, name })
+}
+
+/// A script of Python that at that line names an encoding it cannot be run in.
+pub fn encoding(line: usize) -> Fault {
+    because(
+        Refused::Unfit,
+        Refusal::about("scriptEncoding", line.to_string()),
+    )
 }
 
 pub fn failed(error: tisty_core::Error) -> Fault {
