@@ -38,7 +38,12 @@ impl Known {
             print: draft.print(),
             text: draft.text.clone(),
             base: draft.base.clone(),
-            out: draft.sent.as_ref().map(|sent| sent.text.clone()),
+            // Over another text of the place, what went out is not what is under this one.
+            out: draft
+                .sent
+                .as_ref()
+                .filter(|sent| sent.over.is_none())
+                .map(|sent| sent.text.clone()),
         }
     }
 

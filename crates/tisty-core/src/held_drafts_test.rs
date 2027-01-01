@@ -64,6 +64,7 @@ fn sent(text: &str, to: To) -> Sent {
         to,
         had: 0,
         at: None,
+        over: None,
     }
 }
 
@@ -1147,6 +1148,93 @@ fn words_typed_since_a_save_was_decided_are_not_taken_for_landed_when_set_apart(
     assert_ne!(own.id, first.id);
     assert_ne!(own.base, Some(base("one a b\n")));
     assert_eq!(landing(&own, Some("one a\n")), Landing::Waits);
+}
+
+/// A page that read the place before somebody else wrote there, and types once a save of newer words is going out.
+fn saved_as_an_older_page_types(
+    drafts: &HeldDrafts,
+    hers_first: bool,
+    landed: impl Fn(&str) -> Draft,
+) {
+    let (to, old) = (doc(), base(BASE));
+    let now = base(&BASE.replace("one", "one\n\ntheirs"));
+    let hold = |page: &str, text: &str, over: &Base| {
+        let said = says(None, &to, text, Some(over));
+        drafts.hold(PLUGIN, page, said, at(1)).unwrap().draft
+    };
+    let mine = now.text.replace("two", "two, mine");
+    let out = hold("page", &mine, &now);
+    let Landing::Takes(whole) = landing(&out, Some(&now.text)) else {
+        panic!("it fits");
+    };
+    let goes = Sent {
+        print: crate::docs::print_of_text(&whole),
+        over: out.base.clone(),
+        ..sent(&out.text, doc())
+    };
+    let hers = || {
+        let held = hold("older", &BASE.replace("three", "three, hers"), &old);
+        assert_eq!(held.id, out.id);
+    };
+    if hers_first {
+        hers();
+        drafts.sending(PLUGIN, &out.id, goes).unwrap();
+    } else {
+        drafts.sending(PLUGIN, &out.id, goes).unwrap();
+        hers();
+    }
+    let left = landed(&out.id);
+    let all = whole.replace("three", "three, hers");
+    assert_eq!(landing(&left, Some(&whole)), Landing::Takes(all));
+}
+
+#[test]
+fn what_somebody_else_wrote_stays_when_an_older_page_types_during_a_save() {
+    for hers_first in [true, false] {
+        let room = tempfile::tempdir().unwrap();
+        let drafts = again(room.path());
+        saved_as_an_older_page_types(&drafts, hers_first, |id| {
+            drafts.landed(PLUGIN, id, None).unwrap().unwrap()
+        });
+        let room = tempfile::tempdir().unwrap();
+        saved_as_an_older_page_types(&again(room.path()), hers_first, |_| {
+            let left = again(room.path()).settled(PLUGIN, |_| true);
+            left.unwrap().remove(0)
+        });
+    }
+}
+
+#[test]
+fn what_somebody_else_wrote_stays_in_a_draft_set_apart_after_that_save() {
+    let room = tempfile::tempdir().unwrap();
+    let drafts = again(room.path());
+    let (to, old) = (doc(), base("one\n\ntwo\n\nthree\n\nfour\n\nfive\n"));
+    let now = base(&old.text.replace("one", "one\n\ntheirs"));
+    let hold = |page: &str, text: &str, print: &str, over: Option<&Base>| {
+        let said = Holding {
+            print: Some(print),
+            ..says(None, &to, text, over)
+        };
+        drafts.hold(PLUGIN, page, said, at(1)).unwrap().draft
+    };
+    let mine = now.text.replace("three", "three, mine");
+    let out = hold("page", &mine, &now.print, Some(&now));
+    let goes = Sent {
+        over: out.base.clone(),
+        ..sent(&mine, doc())
+    };
+    drafts.sending(PLUGIN, &out.id, goes).unwrap();
+    let hers = old.text.replace("five", "five, hers");
+    let held = hold("older", &hers, &old.print, Some(&old));
+    drafts.landed(PLUGIN, &out.id, None).unwrap();
+
+    let more = held.text.replace("hers", "hers by now");
+    hold("page", &more, &held.print(), None);
+    let other = held.text.replace("hers", "hers at last");
+    let apart = hold("older", &other, &held.print(), None);
+    assert_ne!(apart.id, out.id);
+    let all = mine.replace("five", "five, hers at last");
+    assert_eq!(landing(&apart, Some(&mine)), Landing::Takes(all));
 }
 
 fn held_over(drafts: &HeldDrafts, text: &str) -> String {

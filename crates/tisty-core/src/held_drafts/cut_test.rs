@@ -55,6 +55,7 @@ fn sent(text: &str) -> Sent {
         to: doc(),
         had: 0,
         at: None,
+        over: None,
     }
 }
 

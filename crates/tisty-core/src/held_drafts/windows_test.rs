@@ -34,6 +34,7 @@ struct Window {
 struct Out {
     id: String,
     text: String,
+    over: Option<Base>,
     whole: String,
     sent: bool,
 }
@@ -189,6 +190,7 @@ impl Room<'_> {
         self.out = Some(Out {
             id,
             text: draft.text,
+            over: draft.base,
             whole,
             sent: false,
         });
@@ -206,6 +208,7 @@ impl Room<'_> {
                 to: self.to.clone(),
                 had: 0,
                 at: None,
+                over: out.over.clone(),
             };
             out.sent = self.drafts.sending(PLUGIN, &out.id, sent).is_ok();
             self.story.push(format!("{} sent {}", out.id, out.sent));
