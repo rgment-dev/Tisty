@@ -1376,12 +1376,16 @@ settings.
   files in as documents, or both. A dialog first shows the folder, the files and
   which way they go. From then on it goes on by itself while Tisty is open, and
   what a plugin or an assistant wrote waits for your yes to go out, unless you
-  chose otherwise for that folder. Keys Tisty recognizes in a file come in
-  covered, or the file stays out; a document of yours goes out as it is, with
-  any password you wrote in it. Any program on this computer can read those
-  files, and if a cloud program syncs the folder, so can its provider. Your yes
-  counts for this computer alone. If you pause it or remove the plugin, the
-  files stay where they are.
+  chose otherwise for that folder. A document with a password or key Tisty
+  recognizes is not written to its file until you say whether it goes out as it
+  is or stays. If a plugin makes that file itself, it reads them only with
+  `secrets.pass` and your yes. From a file they come in covered, and Tisty does
+  not write over that file while it has them, unless the plugin has
+  `secrets.pass` and you let them in as they are. One Tisty cannot cover whole
+  waits for you. Any program on this computer can read those files, and if a
+  cloud program syncs the folder, so can its provider. Your yes counts for this
+  computer alone. If you pause it or remove the plugin, the files stay where
+  they are.
 - **Passwords and keys.** Tisty covers the ones it recognizes in the files and
   earlier versions it hands a plugin, and says how many; one written in a way it
   does not know goes through. Only with `secrets.pass` can a plugin have you
