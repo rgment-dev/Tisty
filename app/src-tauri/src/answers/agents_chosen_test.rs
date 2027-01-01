@@ -105,26 +105,71 @@ fn a_file_no_mirror_keeps_still_goes_with_a_copy_once_the_rest_went_over() {
     assert_eq!(room.kept(TONE), 1);
 }
 
+/// As a mirror of Agents left it, and changed since.
+fn kept_by_a_mirror(room: &Room) -> PathBuf {
+    let at = PathBuf::from(room.at(TONE));
+    let real = at.canonicalize().unwrap();
+    let machine = tisty_core::machine::here().unwrap();
+    let doc = tisty_core::model::DocId::generate().to_string();
+    let from = "agents/claude-rules/claude";
+    Book::change(&room.session.paths.mirrors(), &machine, |book| {
+        book.known(&real, &doc, from, "abc", Finish::default());
+    })
+    .unwrap();
+    at
+}
+
 #[test]
 fn a_file_a_mirror_keeps_is_not_the_older_books_to_take_away() {
     let room = left_behind();
-    let at = PathBuf::from(room.at(TONE));
-    let machine = tisty_core::machine::here().unwrap();
-    Book::change(&room.session.paths.mirrors(), &machine, |book| {
-        let real = at.canonicalize().unwrap();
-        book.known(
-            &real,
-            "any",
-            "agents/claude-rules/claude",
-            "abc",
-            Finish::default(),
-        );
-    })
-    .unwrap();
+    let at = kept_by_a_mirror(&room);
 
     assert_eq!(takes_away(&room), Err("agentHeld".to_owned()));
 
     assert!(at.exists());
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_file_its_mirror_cannot_take_away_now_stays_and_is_not_said_to_have_changed() {
+    let room = left_behind();
+    let at = kept_by_a_mirror(&room);
+    let was = std::fs::read(&at).unwrap();
+    let Room {
+        homes,
+        session,
+        home: _home,
+        _tmp,
+    } = room;
+
+    let told = loosened(
+        &Mutex::new(session),
+        &homes,
+        HERE,
+        &at.to_string_lossy(),
+        true,
+    );
+
+    assert_eq!(told.unwrap_err().code, "agentFileNotDeleted");
+    assert_eq!(std::fs::read(&at).unwrap(), was);
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_file_is_said_to_have_changed_only_when_somebody_changed_it() {
+    use crate::answers::agents_drop::mirrored::why_stays;
+    use tisty_core::api::syncing::mirror::{Act, Why};
+
+    let says = |act| why_stays(act).code;
+    assert_eq!(says(Some(Act::Wait(Why::Behind))), "agentFileStays");
+    for act in [
+        None,
+        Some(Act::Wait(Why::Failed)),
+        Some(Act::Wait(Why::Moving)),
+        Some(Act::Wait(Why::Unagreed)),
+    ] {
+        assert_eq!(says(act), "agentFileNotDeleted", "{act:?}");
+    }
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]

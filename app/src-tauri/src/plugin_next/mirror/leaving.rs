@@ -187,7 +187,12 @@ fn each(here: (&Path, &str), leaving: &Leaving, lets: LetsGo<'_>) -> Answer<Vec<
             Ok(told) => stayed.extend(told.into_iter().filter(|one| one.act != Act::Leave)),
             Err(Halted::Stopped(_)) => {
                 stops(here, part)?;
-                stayed.extend(part.iter().flat_map(|(one, _)| leaving.of(one)).cloned());
+                let its = part.iter().flat_map(|(one, _)| leaving.of(one));
+                // Somebody changed it or it may not be taken any more: nothing says which.
+                stayed.extend(its.cloned().map(|one| Stood {
+                    act: Act::Wait(Why::Failed),
+                    ..one
+                }));
             }
             Err(why) => return Err(undoing::refused(why)),
         }

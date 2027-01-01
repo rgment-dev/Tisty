@@ -75,6 +75,8 @@ const KNOWN = [
   "agentsDenied",
   "agentsBookDamaged",
   "agentHeld",
+  "agentFileStays",
+  "agentFileNotDeleted",
   "agentDocChanged",
   "agentDocNotForPlugins",
   "agentDocShownFirst",

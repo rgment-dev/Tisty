@@ -150,6 +150,8 @@
   "agentProposalRetargeted": "This proposal was made while the document's agent: line said something else, and approving it would put that line back. Discard it and ask again if you still want the change.",
   "agentProposalUnfit": "This proposal no longer fits the document as it is now, so it can only be discarded.",
   "agentHeld": "A document in this file changed without your approval, so the file is left as it is",
+  "agentFileStays": "The file is not as Tisty left it, so it was not deleted",
+  "agentFileNotDeleted": "Tisty could not delete the file, so it is still there",
   "agentOwn": "The agent writes this file itself, so Tisty only reads it",
   "agentEmpty": "There is nothing to write, and Tisty never empties an agent's file",
   "agentLinked": "The file is a link, and writing would replace the link",
