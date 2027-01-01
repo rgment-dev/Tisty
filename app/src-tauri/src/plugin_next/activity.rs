@@ -41,7 +41,7 @@ use crate::answers::user_hooks::{self, HookMeter};
 use crate::plugin_bridge::lacks;
 use crate::plugin_journal::task_read;
 use crate::plugins::asking::versions as past;
-use crate::plugins::door::reach::{doc_judged, doc_within};
+use crate::plugins::door::reach::{doc_judged, doc_reached_by, doc_within};
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::{doc_named, list_of};
 use crate::plugins::kept::hands::hand_named;
@@ -407,7 +407,12 @@ impl Looked<'_> {
         writes.retain(|one| told_from(since, one.wrote));
         // Where the names cannot be made, all the rest is told without them.
         let past = match self.reads_history(kept)? {
-            true => past::Doc::of(&held(self.session), self.record, kept, HISTORY).ok(),
+            true => {
+                let now = held(self.session);
+                let reaches =
+                    |kept: &Kept, one: &str| doc_reached_by(&now.state, self.record, kept, one);
+                past::Doc::of(&now, (&self.record.id, &reaches), kept, HISTORY).ok()
+            }
             false => None,
         };
         let doc = Doc {

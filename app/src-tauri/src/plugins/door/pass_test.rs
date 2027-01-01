@@ -89,6 +89,26 @@ fn a_folder_taken_back_ends_the_call_that_read_there_though_the_permission_stays
 }
 
 #[test]
+fn a_permission_narrowed_to_a_folder_ends_the_call_that_leaned_on_all_of_it() {
+    let folder = ulid::Ulid::generate();
+    let record = opened(&[all(DOCS), within(TASKS, folder)]);
+    let asked = pass(&record, CALL);
+    assert!(asked.holds_whole(DOCS));
+    assert!(!asked.holds_whole(TASKS));
+    assert!(stands_with(&asked, &[all(DOCS)]));
+    assert!(!stands_with(&asked, &[within(DOCS, folder)]));
+}
+
+#[test]
+fn the_folder_of_assistants_taken_back_ends_the_call_that_opened_it() {
+    let agents = json!({ "id": DOCS, "required": false, "reach": { "root": "agents" } });
+    let asked = pass(&opened(&[all(DOCS), agents.clone()]), CALL);
+    assert!(asked.holds_root(DOCS, Root::Agents));
+    assert!(stands_with(&asked, &[agents]));
+    assert!(!stands_with(&asked, &[all(DOCS)]));
+}
+
+#[test]
 fn a_call_that_never_looked_whether_a_document_is_put_away_ends_with_what_spared_it() {
     let folder = ulid::Ulid::generate();
     let pass = pass(&opened(&[all(DOCS), all(LOCKED)]), CALL);

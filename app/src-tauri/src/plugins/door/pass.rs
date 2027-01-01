@@ -13,12 +13,16 @@ use tisty_core::model::{FolderId, Kept, ListId};
 use tisty_plugin::accounts::{self, SIGN_IN, Service};
 use tisty_plugin::bridge::{LOCKED, Method, PRIVATE, Target, holds, reaches, unlocks};
 #[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::bridge::{holds_root, holds_whole};
+#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::Fault;
 use tisty_plugin::calls::Refused;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::store::SYNCED;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::family::Exit;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::manifest::Root;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::own::PERMISSION;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -68,6 +72,12 @@ pub(crate) struct Pass {
 enum Question {
     Holds(String),
     Doc(String, Place),
+    /// That permission over all there is, held to no folder.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    Whole(String),
+    /// That permission over a folder of Tisty's own.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    Root(String, Root),
     #[cfg(tisty_flag = "plugin_api_next")]
     Program(String),
     /// The tasks of a list, or those in none.
@@ -86,6 +96,10 @@ impl Question {
         match self {
             Self::Holds(permission) => holds(record, permission),
             Self::Doc(permission, place) => place.is_reached(record, permission),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Self::Whole(permission) => holds_whole(record, permission),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Self::Root(permission, root) => holds_root(record, permission, *root),
             #[cfg(tisty_flag = "plugin_api_next")]
             Self::Program(name) => programs_here::given(record).contains(name.as_str()),
             Self::Tasks(permission, list) => {
@@ -173,6 +187,19 @@ impl Pass {
     pub(crate) fn sees(&self, state: &State, docs: &Path) -> impl Fn(&str) -> bool + use<> {
         let sight = self.sight(state, docs);
         move |id| sight.shows(id)
+    }
+
+    /// Whether that permission reaches a document it may be told of: one its reading is kept out of is not there for it.
+    pub(crate) fn reaches_doc(&self, state: &State, kept: &Kept, permission: &str) -> bool {
+        self.doc_within(state, kept, permission) && (!self.holds(READ) || self.reads(state, kept))
+    }
+
+    pub(crate) fn holds_whole(&self, permission: &str) -> bool {
+        self.asks(Question::Whole(permission.to_owned()))
+    }
+
+    pub(crate) fn holds_root(&self, permission: &str, root: Root) -> bool {
+        self.asks(Question::Root(permission.to_owned(), root))
     }
 
     /// Whether it reaches that task by its id, though it is folded inside its twin.

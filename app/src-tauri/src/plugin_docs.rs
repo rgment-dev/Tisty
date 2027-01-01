@@ -287,11 +287,19 @@ pub(crate) fn open_to_change(
     through: Option<(&Installed, &str)>,
     kept: &Kept,
 ) -> Result<Opened, Fault> {
+    let lets = || through.is_some_and(|(record, one)| holds_root(record, one, Root::Agents));
+    opens_to_change(now, &lets, kept)
+}
+
+/// The same, for who asks by itself whether the folder of assistants is open to it.
+pub(crate) fn opens_to_change(
+    now: &Session,
+    lets: &dyn Fn() -> bool,
+    kept: &Kept,
+) -> Result<Opened, Fault> {
     let opened = match agents::owns(&now.paths.docs(), &now.state, kept) {
         false => Opened::AsAny,
-        true if through.is_some_and(|(record, one)| holds_root(record, one, Root::Agents)) => {
-            Opened::ForAgents
-        }
+        true if lets() => Opened::ForAgents,
         true => {
             return Err(because(
                 Refused::Unfit,

@@ -11,16 +11,18 @@ use tisty_core::api::sharing::veiled::{Hides, VeilKey, unnumbered, veiled};
 use tisty_core::model::Kept;
 use tisty_markdown::front;
 use tisty_plugin::calls::{Fault, Refused};
-use tisty_plugin::record::Installed;
 
 use crate::Session;
 use crate::plugin_bridge::words::kinds as kinds_in;
-use crate::plugins::door::reach::{doc_reached, doc_reached_by};
 
 const READ: &str = "history.read";
+const DOCS: &str = "docs.read";
+
+/// Whether that permission reaches a document its plugin may be told of.
+type Reaches<'a> = &'a dyn Fn(&Kept, &str) -> bool;
 
 /// Whether it hung from something kept apart, or out of the plugin's reach: a version may be from then and not say so.
-fn strayed(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> bool {
+fn strayed(now: &Session, reaches: Reaches<'_>, kept: &Kept, permission: &str) -> bool {
     let state = &now.state;
     kept.hung_from.iter().any(|id| {
         let Some(up) = state.docs.get(id) else {
@@ -28,8 +30,7 @@ fn strayed(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> 
         };
         let was_a_diary =
             state.policies.books.contains(id) && policy::class_unread(state, up) != policy::DIARY;
-        was_a_diary
-            || kept.page_of != Some(*id) && !doc_reached_by(&now.state, record, up, permission)
+        was_a_diary || kept.page_of != Some(*id) && !reaches(up, permission)
     })
 }
 
@@ -63,21 +64,21 @@ pub(crate) struct Called {
 impl Doc {
     pub(crate) fn of(
         now: &Session,
-        record: &Installed,
+        (id, reaches): (&str, Reaches<'_>),
         kept: &Kept,
         permission: &str,
     ) -> Result<Self, Fault> {
-        let reads = doc_reached(&now.state, record, kept);
+        let reads = reaches(kept, DOCS);
         Ok(Self {
             file: kept.file.clone(),
             title: kept.title.clone(),
             paths: now.paths.clone(),
-            strayed: strayed(now, record, kept, permission),
+            strayed: strayed(now, reaches, kept, permission),
             reads,
-            knows: reads || doc_reached_by(&now.state, record, kept, READ),
+            knows: reads || reaches(kept, READ),
             names: Names {
                 key: VeilKey::here(&now.paths.private()).map_err(|_| Refused::Failed)?,
-                of: format!("{}\0{}", record.id, kept.file),
+                of: format!("{id}\0{}", kept.file),
             },
         })
     }

@@ -11,8 +11,8 @@ use tisty_core::api::mcp::agent::from_a_plugin;
 use tisty_core::api::sharing::veiled::{Hides, Seal, veiled};
 use tisty_core::api::syncing::agents;
 use tisty_core::api::syncing::mirror::{Row, unsigned};
-use tisty_core::model::DocId;
-use tisty_plugin::bridge::{holds, holds_whole, unlocks};
+use tisty_core::model::{DocId, Kept};
+use tisty_plugin::bridge::LOCKED;
 use tisty_plugin::calls::docs::LONGEST_BODY;
 use tisty_plugin::calls::history::{
     Compared, HistoryCompare, HistoryGet, HistoryKeep, HistoryList, HistoryRestore, KeepWhen,
@@ -20,6 +20,7 @@ use tisty_plugin::calls::history::{
 };
 use tisty_plugin::calls::things::{MadeBy, Maker, Outcome, Settled, Thing, ThingRead};
 use tisty_plugin::calls::{Fault, Listed, Refused, read};
+use tisty_plugin::manifest::Root;
 use tisty_plugin::placed::Places;
 use tisty_plugin::record::Installed;
 
@@ -30,15 +31,14 @@ use super::{A_PAGE, DOCS, KEEP, PRIVATE, READ, RESTORE};
 use crate::answers::earlier;
 use crate::answers::laying::held_alone;
 use crate::answers::papers::still_coming;
-use crate::plugin_bridge::lacks;
-use crate::plugin_docs::{Ideas, open_to_change, refused, stays_as_it_is};
+use crate::plugin_docs::{Ideas, opens_to_change, refused, stays_as_it_is};
 use crate::plugin_next::mirror::here::{Ground, named as mirror_places};
 use crate::plugin_next::mirror::list::Looked as Mirrors;
-use crate::plugin_next::{Asked, reviews};
+use crate::plugin_next::{Called, reviews};
+use crate::plugins::Pass;
 use crate::plugins::asking::agents::resolve::bolted;
 use crate::plugins::asking::changed::{Looked, asked_whole};
 use crate::plugins::asking::versions::{Doc, said_then, seen};
-use crate::plugins::door::reach::doc_reached_by;
 use crate::plugins::kept::found::{caught_up, doc_named};
 use crate::plugins::kept::hands::hand_named;
 use crate::plugins::kept::placed;
@@ -51,14 +51,14 @@ use crate::{Session, held};
 
 const NAMED_IN_A_MARK: usize = 40;
 
-pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
+pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
     let session = asked.app.state::<Mutex<Session>>();
     let past = Past {
         session: &session,
-        record: asked.record,
+        pass: asked.pass,
         stopped: asked.stopped,
-        for_once: &|| placed::for_once(asked.app, asked.label, &asked.record.id),
+        for_once: &|| placed::for_once(asked.app, asked.label, asked.pass.id()),
     };
     caught_up(&session)?;
     past.answered(asked.door.name, asked.args)
@@ -66,7 +66,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
 
 pub(super) struct Past<'a> {
     pub session: &'a Mutex<Session>,
-    pub record: &'a Installed,
+    pub pass: &'a Pass,
     pub stopped: &'a dyn Fn() -> bool,
     pub for_once: &'a dyn Fn() -> Places,
 }
@@ -75,12 +75,12 @@ pub(super) struct Past<'a> {
 /// still says so, or the version that did.
 pub(crate) fn named_then(
     session: &Mutex<Session>,
-    record: &Installed,
+    pass: &Pass,
     (file, print): (&str, &str),
 ) -> Option<(Thing, String)> {
     let past = Past {
         session,
-        record,
+        pass,
         stopped: &|| false,
         for_once: &Places::default,
     };
@@ -90,7 +90,7 @@ pub(crate) fn named_then(
             return Some((thing(file, None).ok()?, now));
         }
     }
-    if !holds(record, READ) {
+    if !pass.holds(READ) {
         return None;
     }
     let doc = past.doc(file, READ).ok()?;
@@ -146,15 +146,15 @@ impl Past<'_> {
     }
 
     fn doc(&self, id: &str, permission: &str) -> Result<Doc, Fault> {
-        let holds_any = |all: &[&str]| all.iter().any(|one| holds(self.record, one));
-        if permission == DOCS && !holds_any(&[DOCS, PRIVATE]) {
-            return Err(lacks::of(self.record, DOCS).into());
+        if permission == DOCS && !self.pass.holds(PRIVATE) {
+            self.pass.needs(DOCS)?;
         }
         let now = held(self.session);
+        let reaches = |kept: &Kept, one: &str| self.pass.reaches_doc(&now.state, kept, one);
         let kept = doc_named(&now.state, id)
-            .filter(|kept| doc_reached_by(&now.state, self.record, kept, permission))
+            .filter(|kept| reaches(kept, permission))
             .ok_or(Refused::Missing)?;
-        Doc::of(&now, self.record, kept, permission)
+        Doc::of(&now, (self.pass.id(), &reaches), kept, permission)
     }
 
     fn says(&self, doc: &Doc) -> Result<String, Fault> {
@@ -186,8 +186,8 @@ impl Past<'_> {
                 return Err(Refused::Unfit.into());
             }
             let name = asked.name.0.as_ref().map(|name| name.as_str());
-            if !holds_whole(self.record, KEEP) {
-                return Err(lacks::of(self.record, KEEP).into());
+            if !self.pass.holds_whole(KEEP) {
+                return Err(self.pass.lacks(KEEP).into());
             }
             let kept = |file: &Filed<'_>| file.keep(named.version, name);
             return Ok(done(self.outside(&named, Wants::Copies(KEEP), kept)?, None));
@@ -207,14 +207,14 @@ impl Past<'_> {
         let doc = self.doc(id, KEEP)?;
         // Whether a version is there says what the document said, to who guesses it.
         if version.is_some() && !doc.knows {
-            return Err(lacks::of(self.record, READ).into());
+            return Err(self.pass.lacks(READ).into());
         }
         let now = self.says(&doc)?;
         let of = match version {
             Some(version) => Some(self.version(&doc, version, &now)?),
             None => None,
         };
-        let (data, by) = (doc.paths.data(), self.record.id.as_str());
+        let (data, by) = (doc.paths.data(), self.pass.id());
         let (session, alone) = held_alone(self.session).map_err(refused)?;
         self.going()?;
         let made = match each {
@@ -262,7 +262,7 @@ impl Past<'_> {
     fn places<T>(&self, does: impl FnOnce(&Outside<'_>) -> Result<T, Fault>) -> Result<T, Fault> {
         let reaches = |permission: &str, file: &str| {
             let now = held(self.session);
-            let reads = |kept| doc_reached_by(&now.state, self.record, kept, permission);
+            let reads = |kept| self.pass.reaches_doc(&now.state, kept, permission);
             if let Some(kept) = now.state.docs.values().find(|kept| kept.file == file) {
                 return Some(reads(kept));
             }
@@ -273,12 +273,12 @@ impl Past<'_> {
                 let thrown = now.state.trash.get(&id).map(|one| &one.kept);
                 now.state.docs.get(&id).or(thrown).is_some_and(reads)
             };
-            let open = unlocks(self.record) || !bolted(&now.state, kept);
+            let open = self.pass.holds(LOCKED) || !bolted(&now.state, kept);
             Some(open && reads(kept) && kept.page_of.is_none_or(up))
         };
         let keeps = |place: &str, at: &Path| {
             let looked = Mirrors::of(self.session);
-            let docs = mirrored(&looked, self.record, place, at).unwrap_or_default();
+            let docs = mirrored(&looked, self.pass.whole(), place, at).unwrap_or_default();
             let docs = docs.into_iter();
             docs.filter_map(|doc| Some(looked.state.docs.get(&doc)?.file.clone()))
                 .collect()
@@ -290,7 +290,7 @@ impl Past<'_> {
         does(&Outside {
             private: &private,
             mirrors: &mirrors,
-            record: self.record,
+            pass: self.pass,
             for_once: self.for_once,
             stopped: self.stopped,
             reaches: &reaches,
@@ -336,7 +336,7 @@ impl Past<'_> {
         let rows = earlier::listed(&of, &log, &doc.file, jiff::Timestamp::now()).map_err(told)?;
         let rows: BTreeMap<&str, &history::Row> =
             rows.iter().map(|one| (one.print.as_str(), one)).collect();
-        let (me, says) = (&self.record.id, doc.called_now(&now).version);
+        let (me, says) = (self.pass.id(), doc.called_now(&now).version);
         // Those that read the same once covered are told as one, and nothing of it tells how many or which they are.
         let mut all: BTreeMap<String, Grouped> = BTreeMap::new();
         for one in named::all(doc.paths.data(), &doc.file).map_err(failed)? {
@@ -401,7 +401,7 @@ impl Past<'_> {
             return Ok(then);
         }
         let own = |one: &named::Listed| {
-            one.keeps.iter().any(|keep| keep.by == self.record.id)
+            one.keeps.iter().any(|keep| keep.by == self.pass.id())
                 && seen(doc, &one.print, now)
                     .is_some_and(|then| doc.names.call(&then).version == version)
         };
@@ -446,7 +446,7 @@ impl Past<'_> {
             return Ok(Side::Loose(text.as_str().to_owned()));
         }
         if let Thing::Review { review } = of {
-            let words = reviews::words(&held(self.session), self.record, review.as_str())?;
+            let words = reviews::words(&held(self.session), self.pass.whole(), review.as_str())?;
             // It may be the plugin's own, so it is told apart from what is kept as a guess would be.
             let shown = veiled(&words, Hides::Known, &Seal::new([0; 32], ""));
             return Ok(Side::File(Told {
@@ -466,8 +466,8 @@ impl Past<'_> {
         }
         let (id, version) = named_in(of)?;
         let needs = version.map_or(DOCS, |_| READ);
-        if version.is_some() && !holds(self.record, READ) {
-            return Err(lacks::of(self.record, READ).into());
+        if version.is_some() {
+            self.pass.needs(READ)?;
         }
         let doc = self.doc(id, needs)?;
         let now = self.says(&doc)?;
@@ -531,7 +531,8 @@ impl Past<'_> {
         coming: &earlier::Returning,
     ) -> Result<(), Fault> {
         let kept = doc_named(&now.state, file).ok_or(Refused::Missing)?;
-        let opened = open_to_change(now, Some((self.record, RESTORE)), kept)?;
+        let lets = || self.pass.holds_root(RESTORE, Root::Agents);
+        let opened = opens_to_change(now, &lets, kept)?;
         let class = policy::class_held(&now.paths.docs(), &now.state, kept);
         let sides = (coming.now.as_str(), coming.will.as_str());
         stays_as_it_is(opened, class, sides, Ideas::AsTheyAre)
@@ -543,12 +544,11 @@ impl Past<'_> {
             let (_, settled) = self.returning(&named, Some(over))?;
             return Ok((settled, None));
         }
-        if !holds(self.record, RESTORE) {
-            return Err(lacks::of(self.record, RESTORE).into());
-        }
+        self.pass.needs(RESTORE)?;
         let (id, version) = of_a_version(&asked.of)?;
         let doc = self.doc(id, RESTORE)?;
         let (_, then) = self.version(&doc, version, &self.says(&doc)?)?;
+        self.going()?;
         let mut session = held(self.session);
         let coming = earlier::returning(&mut session, &doc.file, &then).map_err(refused)?;
         self.may_change(&session, &doc.file, &coming)?;

@@ -3,14 +3,16 @@
 use std::sync::Mutex;
 
 use serde_json::Value;
-use tisty_plugin::calls::read;
+use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::things::Settled;
+use tisty_plugin::calls::{Refused, read};
 use tisty_plugin::placed::Places;
 use tisty_plugin::record::Installed;
 
 use super::RESTORE;
 use super::answer::Past;
-use crate::plugins::door::reach::doc_reached_by;
+use crate::plugin_bridge::agents::again;
+use crate::plugins::Pass;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::{caught_up, doc_named};
 use crate::to_window::wrote_in;
@@ -18,7 +20,15 @@ use crate::{Session, held};
 
 /// Whether it may ask to go back on that document, so Tisty may show its versions to the person.
 pub(super) fn returns(now: &Session, record: &Installed, doc: &str) -> bool {
-    doc_named(&now.state, doc).is_some_and(|kept| doc_reached_by(&now.state, record, kept, RESTORE))
+    let reached = |pass: Pass| {
+        let kept = doc_named(&now.state, doc);
+        kept.is_some_and(|kept| pass.reaches_doc(&now.state, kept, RESTORE))
+    };
+    asking(record).is_ok_and(reached)
+}
+
+fn asking(record: &Installed) -> Result<Pass, Refused> {
+    again(record)(Method::named(RESTORE).ok_or(Refused::Unknown)?)
 }
 
 /// Told to the window alone, which opens the versions or not and says neither to the plugin.
@@ -48,13 +58,15 @@ pub async fn plugin_history_yes(
     let record = approved
         .record(&id)
         .ok_or_else(|| crate::Refusal::of("gone"))?;
+    let refused = |why| crate::Refusal::of(crate::plugin_bridge::undone(why));
+    let pass = asking(&record).map_err(refused)?;
     crate::elsewhere(move || {
         let _asked = crate::UNFINISHED.after();
         let session = app.state::<Mutex<Session>>();
         let past = Past {
             session: &session,
-            record: &record,
-            stopped: &|| app.state::<Approved>().record(&id).as_ref() != Some(&record),
+            pass: &pass,
+            stopped: &|| !pass.stands(&app.state::<Approved>()),
             for_once: &Places::default,
         };
         let (settled, stirred) = caught_up(&session)
@@ -66,5 +78,5 @@ pub async fn plugin_history_yes(
         Ok(settled)
     })
     .await?
-    .map_err(|why| crate::Refusal::of(crate::plugin_bridge::undone(why)))
+    .map_err(refused)
 }

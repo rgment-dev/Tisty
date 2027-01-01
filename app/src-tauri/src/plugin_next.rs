@@ -94,6 +94,7 @@ fn passed(name: &str) -> Option<AnswersWithAPass> {
         "clock" => clock::answer,
         "device" => device::answer,
         "files" | "places" => files::answer,
+        "history" => history::answer,
         "network" => network::answer,
         "processes" => scripts::answer,
         "store" => store::answer,
@@ -111,7 +112,6 @@ fn answers(name: &str) -> Option<Answers> {
         _ => match name.split_once('.')?.0 {
             "activity" => activity::answer,
             "drafts" => drafts::answer,
-            "history" => history::answer,
             "live" => live::answer,
             "mirror" => mirror::answer,
             "reviews" => reviews::answer,
