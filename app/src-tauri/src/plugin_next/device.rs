@@ -11,7 +11,7 @@ use tisty_plugin::record::Installed;
 
 use super::Asked;
 use crate::answers::attaching::Keeping;
-use crate::plugin_files::kept_from_window;
+use crate::plugins::asking::files::kept_from_window;
 use crate::plugins::calls::device::programs;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::running::listing::name_of;

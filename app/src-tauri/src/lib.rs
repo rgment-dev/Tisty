@@ -52,8 +52,6 @@ mod plugin_copy;
 mod plugin_create;
 mod plugin_docs;
 mod plugin_events;
-#[cfg(tisty_flag = "plugin_api_next")]
-mod plugin_files;
 mod plugin_items;
 mod plugin_journal;
 mod plugin_lending;
@@ -914,7 +912,7 @@ pub(crate) fn opened(
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugins::kept::placed::asked::Placing::default());
     #[cfg(tisty_flag = "plugin_api_next")]
-    app.manage(plugin_files::Added::default());
+    app.manage(plugins::calls::files::Added::default());
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_next::mirror::setting::Setting::default());
     #[cfg(tisty_flag = "plugin_api_next")]

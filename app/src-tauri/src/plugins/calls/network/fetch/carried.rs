@@ -14,7 +14,7 @@ use tisty_plugin::media;
 use ulid::Ulid;
 
 use super::*;
-use crate::plugin_files::{Leaving, still_given, to_send};
+use crate::plugins::asking::files::{Leaving, still_given, to_send};
 use crate::plugins::kept::approved::Approved;
 
 const READS: &str = "files.read";

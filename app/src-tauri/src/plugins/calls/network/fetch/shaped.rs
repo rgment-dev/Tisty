@@ -12,7 +12,7 @@ use tisty_plugin::calls::files::FileContent;
 use tisty_plugin::calls::network::AnswerForm;
 
 use super::*;
-use crate::plugin_files::event;
+use crate::plugins::asking::files::event;
 
 /// One letter in so many that is none, and it is no text.
 const FEW: usize = 100;

@@ -8,34 +8,64 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use serde::Serialize;
 use tisty_core::Paths;
 use tisty_core::api::documents::attach;
 use tisty_core::api::links::{brainsty, links};
 use tisty_core::api::sharing::veiled::Hides;
+use tisty_core::api::syncing::holes;
 use tisty_core::model::{DocId, Kept as Doc, Task};
 use tisty_core::state::State;
 use tisty_plugin::bridge::{holds, missing};
-use tisty_plugin::calls::files::FileForm;
+use tisty_plugin::calls::files::{FileForm, MOST_LISTED};
 use tisty_plugin::calls::things::{Inside, Thing};
 use tisty_plugin::calls::{Fault, Listed, Refused};
 use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::media;
 use tisty_plugin::record::Installed;
 
-use super::{Card, MOST_LISTED, Wanted, holes, missed, wants};
 use crate::finding::{changed_at, where_it_lies};
 use crate::plugin_bridge::cards::folder_reached;
 use crate::plugin_bridge::files::shared_shut;
 use crate::plugin_bridge::hidden::hidden;
+use crate::plugin_next::Asked;
 use crate::plugins::door::sight::Sight;
 use crate::plugins::door::sight::sight;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::found::folders_up;
+use crate::plugins::kept::placed::reading::missed;
 use crate::plugins::kept::synced::whose;
 use crate::{Session, held};
 
 const ATTACHED: &str = "files.attached";
 const CONTENT: &str = "files.attached-content";
+
+/// The window lets go of a list that takes longer than a few seconds, and it would start again from nothing.
+pub const LISTS_WITHIN: Duration = Duration::from_secs(4);
+
+/// One file of a list. The window says its size, its date and its type in the person's language.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Card {
+    pub of: Thing,
+    pub name: String,
+    pub media: &'static str,
+    pub bytes: u64,
+    pub changed_at: Option<String>,
+}
+
+pub fn wants(endings: Option<&[String]>, name: &str) -> bool {
+    let ending = name.rsplit_once('.').map(|(_, ending)| ending);
+    endings.is_none_or(|all| {
+        ending.is_some_and(|ending| all.iter().any(|one| one.eq_ignore_ascii_case(ending)))
+    })
+}
+
+pub struct Wanted {
+    pub endings: Option<Vec<String>>,
+    pub deep: bool,
+    pub after: Option<String>,
+}
 
 pub struct Kept<'a> {
     pub session: &'a Mutex<Session>,
@@ -43,6 +73,15 @@ pub struct Kept<'a> {
     pub stopped: &'a dyn Fn() -> bool,
     /// How long a list looks before it hands back what it has.
     pub within: Duration,
+}
+
+pub fn kept_in<'a>(asked: &Asked<'a>, session: &'a Mutex<crate::Session>) -> Kept<'a> {
+    Kept {
+        session,
+        record: asked.record,
+        stopped: asked.stopped,
+        within: LISTS_WITHIN,
+    }
 }
 
 struct Now {

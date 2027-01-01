@@ -2,13 +2,14 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
 use tauri::Manager;
-use tisty_plugin::calls::files::{PlacesAsk, PlacesList};
+use tisty_plugin::calls::files::{FileRead, FilesRead, PlacesAsk, PlacesList};
 use tisty_plugin::calls::{Fault, Refused, json, read};
 
-use super::Asked;
-use super::mirror::here::names;
-use crate::plugin_files;
+use super::{adding, listing};
+use crate::plugin_next::Asked;
+use crate::plugin_next::mirror::here::names;
 use crate::plugins::asking;
+use crate::plugins::asking::files::{Goes, Opened, count, opened};
 use crate::plugins::kept::placed;
 use crate::{Session, held};
 
@@ -32,9 +33,22 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
             read::<PlacesList>(asked.args)?;
             Ok(json(&placed::list(asked.app, asked.label, asked.record)?)?)
         }
-        "files.list" => plugin_files::list(asked),
-        "files.read" => plugin_files::read(asked),
-        "files.add" => plugin_files::add(asked),
+        "files.list" => listing::list(asked),
+        "files.read" => read_one(asked),
+        "files.add" => adding::add(asked),
         _ => Err(Refused::Unknown.into()),
     }
+}
+
+fn read_one(asked: &Asked<'_>) -> Result<Value, Fault> {
+    let args = read::<FilesRead>(asked.args)?;
+    let Opened { given, print, .. } = opened(asked, &args, Goes::ToThePlugin)?;
+    Ok(json(&FileRead {
+        of: args.of,
+        content: given.content,
+        print,
+        veiled: count(given.veiled),
+        unchecked: given.unchecked,
+        next: given.next,
+    })?)
 }

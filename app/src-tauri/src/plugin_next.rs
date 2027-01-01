@@ -10,7 +10,7 @@ use tisty_plugin::watching::{CLOCK, DOCS as WORDS, DRAFTS, PROCESSES, TASKS};
 use crate::Session;
 use crate::plugin_docs::HandAt;
 use crate::plugins::Pass;
-use crate::plugins::calls::{network, scripts};
+use crate::plugins::calls::{files, network, scripts};
 use crate::plugins::door::reach::{doc_reached, doc_within};
 
 mod activity;
@@ -20,7 +20,6 @@ pub mod bars;
 pub(crate) mod clock;
 mod device;
 pub mod drafts;
-mod files;
 pub mod filing;
 pub mod history;
 pub mod live;

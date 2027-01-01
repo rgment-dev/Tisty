@@ -168,7 +168,7 @@ impl Room {
     }
 
     fn kept<T>(&self, record: &Installed, ask: impl FnOnce(&Kept<'_>) -> T) -> T {
-        self.kept_within(super::super::LISTS_WITHIN, record, ask)
+        self.kept_within(LISTS_WITHIN, record, ask)
     }
 
     fn kept_within<T>(

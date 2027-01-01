@@ -3,8 +3,10 @@ use tisty_plugin::calls::files::FileForm;
 use tisty_plugin::record::Installed;
 use tisty_plugin::trust::Provenance;
 
-use super::super::attached::tests::{Room, plugin};
 use super::*;
+use crate::plugins::asking::files::LISTS_WITHIN;
+use crate::plugins::asking::files::attached_testing::{Room, plugin};
+use crate::plugins::kept::synced::whose;
 
 const SEES: &[&str] = &["files.add", "files.attached", "files.attached-content"];
 
@@ -13,7 +15,7 @@ fn brings(room: &Room, record: &Installed, name: &str, words: &str) -> Brought {
         session: &room.session,
         record,
         stopped: &|| false,
-        within: super::super::LISTS_WITHIN,
+        within: LISTS_WITHIN,
     };
     kept(&seen, name, words.as_bytes()).unwrap()
 }

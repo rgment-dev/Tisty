@@ -20,8 +20,10 @@ use crate::{Session, held};
 pub mod asked;
 pub mod carried;
 pub mod led;
+pub mod reading;
 pub mod seen;
 pub mod standing;
+pub mod within;
 
 use asked::Placing;
 use standing::{Here, on_this_computer};

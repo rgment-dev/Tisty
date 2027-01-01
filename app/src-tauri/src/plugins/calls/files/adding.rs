@@ -11,21 +11,20 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use tisty_core::Error;
-use tisty_core::api::documents::attach::{self, Brought, Retired, Via};
+use tisty_core::api::documents::attach::{Brought, Retired};
 use tisty_core::api::sharing::veiled::Hides;
 use tisty_plugin::calls::files::{
     BYTES_ADDED_A_DAY, FileAdded, FilesAdd, LARGEST_ADDED, MOST_ADDED_A_DAY,
 };
 use tisty_plugin::calls::things::{Outcome, Thing};
-use tisty_plugin::calls::{Fault, Refused};
+use tisty_plugin::calls::{Fault, Refused, json as said};
 
-use super::attached::Kept;
-use super::{in_a_place, kept_in, place_of, said, taken};
 use crate::answers::attaching::Keeping;
 use crate::plugin_next::Asked;
 use crate::plugin_undo::{Did, Done, offer};
+use crate::plugins::asking::files::{Kept, bring_in, in_a_place, kept_in, place_of};
 use crate::plugins::kept::found::caught_up;
-use crate::plugins::kept::synced::whose;
+use crate::plugins::kept::placed::reading::taken;
 use crate::plugins::kept::why::failed;
 use crate::{Answer, Session, held};
 
@@ -130,35 +129,6 @@ fn may_be_brought(at: &Path, name: &str) -> Result<(), Fault> {
 
 fn kept(seen: &Kept<'_>, name: &str, bytes: &[u8]) -> Result<Brought, Fault> {
     bring_in(seen, name, bytes).map_err(unkept)
-}
-
-/// Keeps what a plugin brings and writes down whose it is. One not written down is set aside, so trying again
-/// leaves no second copy of it.
-pub(super) fn bring_in(seen: &Kept<'_>, name: &str, bytes: &[u8]) -> tisty_core::Result<Brought> {
-    let (state, root) = {
-        let now = held(seen.session);
-        (now.state.clone(), now.paths.data().to_path_buf())
-    };
-    let lent = seen.lent();
-    let brought = attach::bring(bytes, name, &root, &state, &lent)?;
-    let told = brought.kept.told(match whose(seen.record).loose {
-        true => Via::LoosePlugin,
-        false => Via::Plugin,
-    });
-    let plugin = seen.record.id.as_str();
-    let wrote = match brought.new {
-        true => held(seen.session).as_plugin(plugin, |now| now.commit(told)),
-        false => Ok(()),
-    };
-    wrote.map_err(|why| {
-        // Any other may come with it written already, and what the log keeps is not taken from under it.
-        if matches!(why, Error::AlreadyRunning) {
-            let now = jiff::Timestamp::now().as_second();
-            let _ = attach::set_aside(&root, &brought.kept.at, now);
-        }
-        why
-    })?;
-    Ok(brought)
 }
 
 fn unkept(why: Error) -> Fault {
