@@ -10,37 +10,35 @@ use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::calls::{Fault, Refused, json as said, read};
 
 use crate::answers::attaching::Keeping;
-use crate::plugin_next::Asked;
+use crate::plugin_next::Called;
 use crate::plugins::Pass;
 use crate::plugins::asking::files::kept_from_window;
-use crate::plugins::door::pass::let_in;
-use crate::plugins::kept::carried::name_of;
 use crate::plugins::kept::found::caught_up;
 use crate::recording::{self, Ended, Keeps, Kind, Taken};
 use crate::{Answer, Session};
 
-pub(super) fn record(asked: &Asked<'_>) -> Result<Value, Fault> {
-    let DeviceRecord { kind, seconds } = read(asked.args)?;
+pub(super) fn record(call: &Called<'_>) -> Result<Value, Fault> {
+    let DeviceRecord { kind, seconds } = read(call.args)?;
     let kind = match kind {
         Recorded::Sound => Kind::Sound,
         Recorded::Photo => Kind::Photo,
     };
-    let session = asked.app.state::<Mutex<Session>>();
+    let session = call.app.state::<Mutex<Session>>();
     // Before the person records anything, or what they accept may have nowhere to go.
     caught_up(&session)?;
-    let pass = let_in(asked.record.clone(), Method::Next(asked.door))?;
+    let pass = call.pass.also(Method::Next(call.door))?;
     let window = recording::begin(
-        asked.app,
+        call.app,
         recording::Asked {
-            who: name_of(asked.app, &session, asked.record),
+            who: call.pass.name(call.app, &session),
             kind,
             seconds: seconds.0.map_or(LONGEST_SECONDS, |most| most.0) as u32,
         },
-        keeps(asked.app.clone(), pass, kind),
+        keeps(call.app.clone(), pass, kind),
     )
     .ok_or(Refused::Busy)?;
-    let ended = window.ended(asked.stopped);
-    if (asked.stopped)() {
+    let ended = window.ended(call.stopped);
+    if (call.stopped)() {
         return Err(Refused::Cancelled.into());
     }
     Ok(said(&settled(ended)?)?)

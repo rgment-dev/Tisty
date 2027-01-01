@@ -9,10 +9,10 @@ use serde_json::Value;
 use tisty_platform::Processes;
 use tisty_plugin::calls::device::{DeviceFindPrograms, DeviceProgram};
 use tisty_plugin::calls::{Fault, Lacks, Listed, Refused, read};
-use tisty_plugin::programs_here::{PROGRAMS, given};
-use tisty_plugin::record::Installed;
+use tisty_plugin::programs_here::PROGRAMS;
 
 use crate::platform::Current;
+use crate::plugins::Pass;
 use crate::wiring::places::Place;
 
 const GLANCE: Duration = Duration::from_millis(50);
@@ -21,12 +21,12 @@ const WITHIN: Duration = Duration::from_secs(3);
 type Looks = dyn Fn(&PathBuf, &str) -> bool + Send + Sync;
 
 pub(crate) fn found(
-    record: &Installed,
+    pass: &Pass,
     args: &Value,
     looking: &Looking,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Listed<DeviceProgram>, Fault> {
-    let names = named(record, args)?;
+    let names = named(pass, args)?;
     let place = Place::here(String::new()).ok_or(Refused::Failed)?;
     let folders = place.bins.clone();
     let looks = move |folder: &PathBuf, name: &str| {
@@ -44,14 +44,13 @@ pub(crate) fn found(
     Ok(Listed::whole(said.collect()))
 }
 
-fn named(record: &Installed, args: &Value) -> Result<Vec<String>, Fault> {
+fn named(pass: &Pass, args: &Value) -> Result<Vec<String>, Fault> {
     let DeviceFindPrograms { names } = read(args)?;
     let names: Vec<String> = names.into_iter().map(|one| one.into_string()).collect();
     if names.is_empty() {
         return Err(Fault::invalid("names"));
     }
-    let agreed = given(record);
-    match names.iter().all(|one| agreed.contains(one.as_str())) {
+    match names.iter().all(|one| pass.finds(one)) {
         true => Ok(names),
         false => Err(Refused::Lacks(Lacks::unnamed(PROGRAMS)).into()),
     }

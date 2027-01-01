@@ -158,6 +158,16 @@ fn a_call_on_what_it_keeps_ends_with_any_part_it_had_and_with_nothing_else() {
 }
 
 #[test]
+fn a_program_taken_back_ends_the_call_that_looked_for_it_and_no_other_does() {
+    let programs = |all: &[&str]| json!({ "id": "device.programs", "required": false, "reach": { "hosts": all } });
+    let pass = pass(&opened(&[all(DOCS), programs(&["git", "node"])]), CALL);
+    assert!(pass.finds("git"));
+    assert!(!pass.finds("python"));
+    assert!(stands_with(&pass, &[all(DOCS), programs(&["git"])]));
+    assert!(!stands_with(&pass, &[all(DOCS), programs(&["node"])]));
+}
+
+#[test]
 fn a_site_taken_back_ends_the_call_told_of_it_though_the_permission_stays() {
     let both = hosts(&["a.example.com", "b.example.com"]);
     let record = opened(&[all(DOCS), both.clone()]);

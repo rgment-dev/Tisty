@@ -22,6 +22,8 @@ use tisty_plugin::calls::store::SYNCED;
 use tisty_plugin::family::Exit;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::own::PERMISSION;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::programs_here;
 use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::share;
 use tisty_plugin::sheets::may_show;
@@ -43,6 +45,8 @@ use crate::plugin_bridge::hidden::hidden;
 use crate::plugins::asking::letting;
 use crate::plugins::asking::letting::{CONFIRMED, Letting};
 use crate::plugins::kept::approved::{Approved, Package};
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugins::kept::carried::name_of;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::found::list_of;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -68,6 +72,8 @@ enum Question {
     Holds(String),
     Doc(String, Place),
     #[cfg(tisty_flag = "plugin_api_next")]
+    Program(String),
+    #[cfg(tisty_flag = "plugin_api_next")]
     /// The tasks of a list, or those in none.
     Tasks(Option<String>),
     Site(String),
@@ -84,6 +90,8 @@ impl Question {
         match self {
             Self::Holds(permission) => holds(record, permission),
             Self::Doc(permission, place) => place.is_reached(record, permission),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Self::Program(name) => programs_here::given(record).contains(name.as_str()),
             #[cfg(tisty_flag = "plugin_api_next")]
             Self::Tasks(list) => in_reach(record, list.as_deref()),
             Self::Sheet(kind) => may_show(record, kind),
@@ -233,6 +241,16 @@ impl Pass {
 
     pub(crate) fn speaks_next(&self) -> bool {
         self.record.speaks_next()
+    }
+
+    /// Whether it may ask if that program is on this computer.
+    pub(crate) fn finds(&self, program: &str) -> bool {
+        self.asks(Question::Program(program.to_owned()))
+    }
+
+    /// As it is called in the person's language.
+    pub(crate) fn name(&self, app: &AppHandle, session: &Mutex<Session>) -> String {
+        name_of(app, session, &self.record)
     }
 
     /// As what it keeps in Tisty is signed.

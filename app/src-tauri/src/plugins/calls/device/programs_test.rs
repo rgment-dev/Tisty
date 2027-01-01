@@ -3,10 +3,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde_json::json;
 use tisty_plugin::manifest::Reach;
-use tisty_plugin::record::Grant;
+use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;
 
 use super::*;
+use crate::plugins::door::pass::testing::passing;
 
 const LONG: Duration = Duration::from_secs(20);
 
@@ -45,9 +46,14 @@ fn folder(name: &str) -> PathBuf {
 fn it_says_only_whether_each_one_is_there() {
     let asked = ["no-such-program-tisty", "cmd", "sh"];
     let args = json!({ "names": asked });
-    let all = found(&record(&asked), &args, &Looking::default(), &|| false)
-        .unwrap()
-        .items;
+    let all = found(
+        &passing(&record(&asked)),
+        &args,
+        &Looking::default(),
+        &|| false,
+    )
+    .unwrap()
+    .items;
     let said: Vec<&str> = all.iter().map(|one| one.name.as_str()).collect();
     assert_eq!(said, asked);
     assert!(!all[0].found);
@@ -57,12 +63,18 @@ fn it_says_only_whether_each_one_is_there() {
 #[test]
 fn one_the_person_did_not_agree_to_is_denied_with_the_rest() {
     let args = json!({ "names": ["ffmpeg", "yt-dlp"] });
-    let refused = found(&record(&["ffmpeg"]), &args, &Looking::default(), &|| false).unwrap_err();
+    let refused = found(
+        &passing(&record(&["ffmpeg"])),
+        &args,
+        &Looking::default(),
+        &|| false,
+    )
+    .unwrap_err();
     assert_eq!(refused, Refused::Lacks(Lacks::unnamed(PROGRAMS)));
 
     let mut without = record(&["ffmpeg", "yt-dlp"]);
     without.granted.clear();
-    assert!(found(&without, &args, &Looking::default(), &|| false).is_err());
+    assert!(found(&passing(&without), &args, &Looking::default(), &|| false).is_err());
 }
 
 #[test]
@@ -70,8 +82,13 @@ fn no_name_or_too_many_is_no_question() {
     let many: Vec<&str> = vec!["ffmpeg"; 21];
     for wrong in [json!([]), json!(many)] {
         let args = json!({ "names": wrong });
-        let refused =
-            found(&record(&["ffmpeg"]), &args, &Looking::default(), &|| false).unwrap_err();
+        let refused = found(
+            &passing(&record(&["ffmpeg"])),
+            &args,
+            &Looking::default(),
+            &|| false,
+        )
+        .unwrap_err();
         assert_eq!(refused, Fault::invalid("names"));
     }
 }

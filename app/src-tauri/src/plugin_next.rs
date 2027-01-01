@@ -102,6 +102,7 @@ type AnswersWithAPass = fn(&Called<'_>) -> Result<Value, Fault>;
 fn passed(name: &str) -> Option<AnswersWithAPass> {
     Some(match name.split_once('.')?.0 {
         "clock" => clock::answer,
+        "device" => device::answer,
         "files" | "places" => files::answer,
         "network" => network::answer,
         "processes" => scripts::answer,
@@ -119,7 +120,6 @@ fn answers(name: &str) -> Option<Answers> {
         "tasks.update" | "tasks.close" => tending::answer,
         _ => match name.split_once('.')?.0 {
             "activity" => activity::answer,
-            "device" => device::answer,
             "drafts" => drafts::answer,
             "history" => history::answer,
             "live" => live::answer,
