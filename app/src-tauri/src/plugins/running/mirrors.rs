@@ -629,5 +629,5 @@ fn standing(app: &tauri::AppHandle, session: &Mutex<Session>, whose: &Whose) -> 
 }
 
 #[cfg(test)]
-#[path = "plugin_mirroring_test.rs"]
+#[path = "mirrors_test.rs"]
 mod tests;

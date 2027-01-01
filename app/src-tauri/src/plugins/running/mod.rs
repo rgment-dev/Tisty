@@ -22,6 +22,7 @@ pub(crate) mod listing;
 pub(crate) mod looking;
 pub(crate) mod media;
 pub(crate) mod mermaid;
+pub(crate) mod mirrors;
 pub(crate) mod news;
 pub(crate) mod open;
 pub(crate) mod placed;

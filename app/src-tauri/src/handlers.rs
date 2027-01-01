@@ -276,7 +276,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugins::asking::aside::own::plugin_aside_back,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_mirroring::plugin_mirrors_stuck,
+        crate::plugins::running::mirrors::plugin_mirrors_stuck,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::mirror::pausing::plugin_placed_going,
         #[cfg(tisty_flag = "plugin_api_next")]

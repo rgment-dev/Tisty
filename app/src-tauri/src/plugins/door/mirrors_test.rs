@@ -112,7 +112,7 @@ fn a_plugin_is_read_as_it_stands_only_where_there_may_be_no_call() {
     ];
     for at in all {
         let at = at.strip_prefix(root).unwrap();
-        let round = at.starts_with("plugin_mirroring");
+        let round = at.starts_with("plugins/running/mirrors");
         let may = round || at.starts_with("plugin_next/mirror");
         assert!(
             may && !of_calls.iter().any(|one| at.ends_with(one)),
