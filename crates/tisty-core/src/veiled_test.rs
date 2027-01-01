@@ -2377,7 +2377,7 @@ fn a_password_is_the_same_one_however_the_format_of_a_file_writes_it() {
     for doc in [
         key,
         quoted,
-        "token: ghp_FAKEsecretTOKEN1234567890abcdefgh\n".into(),
+        concat!("token: ghp_", "FAKEsecretTOKEN1234567890abcdefgh\n").into(),
     ] {
         let whole = serde_json::json!({ "text": doc }).to_string();
         let found = told(whole.as_bytes()).len();

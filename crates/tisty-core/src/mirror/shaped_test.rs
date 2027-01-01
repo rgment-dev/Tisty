@@ -38,7 +38,7 @@ struct Room {
     drops: bool,
 }
 
-const KEY: &str = "ghp_FAKEsecretTOKEN1234567890abcdefgh";
+const KEY: &str = concat!("ghp_", "FAKEsecretTOKEN1234567890abcdefgh");
 
 struct Doc<'a>(&'a mut String);
 
@@ -207,7 +207,7 @@ impl Room {
 #[test]
 fn a_document_with_a_password_is_turned_into_its_file_once_the_person_says_so() {
     let mut room = room(OUT);
-    room.doc = "# ghp_FAKEsecretTOKEN1234567890abcdefgh\n".into();
+    room.doc = format!("# {KEY}\n");
     for why in [Why::Keys, Why::Secret] {
         room.keys = Some(Err(why));
         assert_eq!(room.round(), Act::Wait(why));
@@ -215,7 +215,7 @@ fn a_document_with_a_password_is_turned_into_its_file_once_the_person_says_so() 
     assert!(room.asked.is_empty(), "its plugin is asked for nothing");
     room.keys = Some(Ok(()));
     assert_eq!(room.round(), Act::Write);
-    assert_eq!(room.says(), "[ghp_FAKEsecretTOKEN1234567890abcdefgh]");
+    assert_eq!(room.says(), format!("[{KEY}]"));
 }
 
 #[test]
@@ -223,7 +223,7 @@ fn a_file_found_there_is_compared_with_no_password_the_person_did_not_let_out() 
     for (says, asks) in [(Err(Why::Keys), 0), (Err(Why::Secret), 0), (Ok(()), 1)] {
         let mut room = room(BOTH);
         room.keys = Some(says);
-        room.doc = "# ghp_FAKEsecretTOKEN1234567890abcdefgh\n".into();
+        room.doc = format!("# {KEY}\n");
         room.file("[theirs]");
         assert_eq!(room.round(), Act::Wait(Why::Stranger));
         assert_eq!(room.asked.len(), asks);
@@ -353,9 +353,7 @@ fn a_password_that_only_the_plugin_put_in_the_file_stays_out() {
     let mut room = room(OUT);
     room.keys = Some(Ok(()));
     let mut formed = room.forms().unwrap();
-    formed.gives = Ok(Gives::File(
-        b"[ghp_FAKEsecretTOKEN1234567890abcdefgh]".to_vec(),
-    ));
+    formed.gives = Ok(Gives::File(format!("[{KEY}]").into_bytes()));
     assert_eq!(room.goes(Some(&formed)), Act::Wait(Why::Secret));
     assert!(!room.at().exists());
 }

@@ -560,7 +560,7 @@ fn a_password_let_in_is_given_to_the_plugin_only_until_the_person_takes_it_back_
         let docs = ["One", "Two"].map(|one| room.doc(&format!("# {one}\n\nFirst.\n")));
         went(&room);
         went(&room);
-        let key = "ghp_1234567890abcdefghijklmnopqrstuvwx";
+        let key = concat!("ghp_", "1234567890abcdefghijklmnopqrstuvwx");
         for name in ["One", "Two"] {
             room.writes(
                 &format!("{name}.log"),
