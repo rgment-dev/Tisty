@@ -31,7 +31,6 @@ fn method_of(document: &Value, name: &str) -> Value {
 
 const EITHER: &[(&str, &[&str])] = &[
     ("docs.openLink", &["docs.private"]),
-    #[cfg(tisty_flag = "plugin_api_next")]
     ("ui.open", &["history.restore"]),
     (
         "linked.ask",
@@ -360,9 +359,7 @@ fn every_published_word_keeps_its_number() {
         ("barred", 14),
         ("absent", 15),
         ("not-running", 16),
-        #[cfg(tisty_flag = "plugin_api_next")]
         ("off", 17),
-        #[cfg(tisty_flag = "plugin_api_next")]
         ("declined", 18),
     ]);
     let document = document();
@@ -594,7 +591,7 @@ fn every_param_has_a_description_and_the_required_ones_come_first() {
     for method in document["methods"].as_array().unwrap() {
         let params = method["params"].as_array().unwrap();
         let name = method["name"].as_str().unwrap();
-        let grown = crate::api::NEXT && name == "store.list";
+        let grown = name == "store.list";
         assert_eq!(params.is_empty(), bare.contains(&name) && !grown, "{name}");
         let mut optional_seen = false;
         for param in params {
@@ -636,7 +633,6 @@ fn opening_is_told_with_its_kind_required_and_named_the_same_for_all() {
     assert_eq!(
         params,
         [
-            #[cfg(tisty_flag = "plugin_api_next")]
             told("beside", false),
             told("id", false),
             told("inFolder", false),
@@ -681,24 +677,18 @@ fn saving_a_file_is_told_with_its_kind_required_and_its_name_optional() {
             )
         })
         .collect();
-
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    assert_eq!(params, [("kind", true), ("text", true), ("name", false)]);
-    #[cfg(tisty_flag = "plugin_api_next")]
-    {
-        assert_eq!(
-            BTreeMap::from_iter(params),
-            BTreeMap::from([
-                ("bytes", false),
-                ("kind", true),
-                ("name", false),
-                ("table", false),
-                ("text", false),
-            ])
-        );
-        assert_eq!(save["x-tisty-limits"]["bytesCharacters"], 900_000);
-        assert_eq!(save["x-tisty-limits"]["tableCharacters"], 900_000);
-    }
+    assert_eq!(
+        BTreeMap::from_iter(params),
+        BTreeMap::from([
+            ("bytes", false),
+            ("kind", true),
+            ("name", false),
+            ("table", false),
+            ("text", false),
+        ])
+    );
+    assert_eq!(save["x-tisty-limits"]["bytesCharacters"], 900_000);
+    assert_eq!(save["x-tisty-limits"]["tableCharacters"], 900_000);
     assert_eq!(save["x-tisty-permissions"]["of"][0]["id"], "ui.save");
     assert_eq!(save["x-tisty-permissions"]["of"][0]["risk"], "medium");
     assert_eq!(save["x-tisty-limits"]["textCharacters"], 900_000);
@@ -790,7 +780,6 @@ fn the_limits_name_the_wait_and_the_concurrency_of_a_tisty_method_only() {
         ("docs.get", json!(LONGEST_WAIT_MS)),
         ("tasks.create", json!(null)),
         ("docs.draw", json!(DRAWN_WITHIN_MS)),
-        #[cfg(tisty_flag = "plugin_api_next")]
         ("texts.draw", json!(DRAWN_WITHIN_MS)),
     ] {
         let limits = &method_of(&document, name)["x-tisty-limits"];
@@ -896,7 +885,6 @@ fn asking_for_a_permission_takes_none_and_says_what_still_lacks() {
     assert!(lacks.to_string().contains("null"), "{lacks}");
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn whether_assistants_are_let_in_says_which_permissions_tell_it() {
     use crate::bridge::KNOWS_OF_ASSISTANTS;
@@ -1041,7 +1029,6 @@ fn the_contract_says_the_newest_version_tisty_serves() {
     assert_eq!(crate::api::served(&said), Ok(crate::api::newest()));
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_call_that_only_reads_never_says_it_may_be_busy() {
     use crate::family::{Does, door};
@@ -1067,7 +1054,6 @@ fn a_call_that_only_reads_never_says_it_may_be_busy() {
 }
 
 /// Where one of several is asked for and some of them look like a thing, and why it is not one.
-#[cfg(tisty_flag = "plugin_api_next")]
 const NOT_A_THING: &[(&str, &str)] = &[
     (
         "DraftFor",
@@ -1079,7 +1065,6 @@ const NOT_A_THING: &[(&str, &str)] = &[
     ),
 ];
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn whatever_takes_one_of_several_kinds_of_thing_takes_the_same_type() {
     fn keys(of: &Value) -> BTreeSet<&str> {

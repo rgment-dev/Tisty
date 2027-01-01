@@ -55,27 +55,10 @@ fn hand() -> Hand {
     }
 }
 
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const WRONG_LIST: &str = "A day is not a whole day, or from and to go without status closed.";
-#[cfg(tisty_flag = "plugin_api_next")]
 const WRONG_LIST: &str = "A day is not a whole day, from and to go without status closed, status is said twice, or every asks for something Tisty cannot look for.";
 
-macro_rules! listed {
-    () => {
-        "Up to 500 at a time, oldest first. One that was dropped, or put out of sight, is never told. A list that is not there, or out of its reach, gives none."
-    };
-}
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const LISTED: &str = listed!();
-#[cfg(tisty_flag = "plugin_api_next")]
-const LISTED: &str = concat!(
-    listed!(),
-    " So does a filter that names a task out of its reach."
-);
+const LISTED: &str = "Up to 500 at a time, oldest first. One that was dropped, or put out of sight, is never told. A list that is not there, or out of its reach, gives none. So does a filter that names a task out of its reach.";
 
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const LACKS_NEW: &str = "The plugin lacks the permission.";
-#[cfg(tisty_flag = "plugin_api_next")]
 const LACKS_NEW: &str =
     "The plugin lacks the permission, or notices.show for a reminder. Nothing is written then.";
 
@@ -88,9 +71,6 @@ macro_rules! wrong_new {
         )
     };
 }
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const WRONG_NEW: &str = wrong_new!("");
-#[cfg(tisty_flag = "plugin_api_next")]
 const WRONG_NEW: &str = wrong_new!("a reminder has no hour, a tag is no word, ");
 
 impl Described for TasksList {
@@ -158,9 +138,7 @@ impl Described for TasksGet {
                     text: "# Vaccinate Rina\n".to_owned(),
                     cut: false,
                 }),
-                #[cfg(tisty_flag = "plugin_api_next")]
                 reminders: vec!["2026-12-21T09:00".to_owned()],
-                #[cfg(tisty_flag = "plugin_api_next")]
                 references: vec![TaskReference {
                     id: NOTE.to_owned(),
                     kind: "web".to_owned(),
@@ -200,7 +178,6 @@ impl Described for TasksListLists {
 }
 
 impl Described for TasksCreate {
-    #[cfg(tisty_flag = "plugin_api_next")]
     const MAY: &'static [&'static str] = &[crate::calls::tending::RINGS];
     const TEXT: Text = Text {
         summary: "Creates a task of the person's in a list the plugin reaches.",
@@ -350,7 +327,6 @@ impl Described for TasksListRecords {
                 id: NOTE.to_owned(),
                 kind: RecordKind::Pr,
                 stage: RecordStage::Open,
-                #[cfg(tisty_flag = "plugin_api_next")]
                 r#type: "pr".to_owned(),
                 title: "fix: open the calendar at nine".to_owned(),
                 url: Some("https://github.com/you/calendar/pull/7".to_owned()),

@@ -104,8 +104,7 @@ struct Rules {
     lent: BTreeMap<&'static str, Lent>,
     limits: Limited,
     /// What tells a program apart, which no plugin of the API that is named here may carry.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    programs: Option<Programs>,
+    programs: Programs,
     /// Sent with each file, and what each ending is served as; any other is under the empty one.
     headers: BTreeMap<&'static str, String>,
     kinds: BTreeMap<&'static str, String>,
@@ -266,10 +265,7 @@ fn rules() -> Result<Rules, String> {
         licenses: license::all(),
         reserved: RESERVED_IDS,
         reserved_prefix: RESERVED_PREFIX,
-        libraries: SHARED
-            .iter()
-            .map(|one| (one.named, one.lent_for()))
-            .collect(),
+        libraries: SHARED.iter().map(|one| (one.named, None)).collect(),
         lent: SHARED
             .iter()
             .filter_map(|one| {
@@ -296,7 +292,7 @@ fn rules() -> Result<Rules, String> {
             tree_bytes: trees::MOST_BYTES,
             tree_calls_a_second: trees::MOST_IN_A_SECOND,
         },
-        programs: api::NEXT.then(Programs::told),
+        programs: Programs::told(),
         headers,
         kinds,
     })
@@ -364,7 +360,7 @@ fn methods() -> BTreeMap<&'static str, Vec<&'static str>> {
         sheets::OWN => (*name, vec![sheets::OWN, sheets::OTHERS]),
         READ => (*name, vec![READ, PRIVATE]),
         // For the earlier versions of a document alone.
-        "ui.open" if api::NEXT => (*name, vec!["ui.open", "history.restore"]),
+        "ui.open" => (*name, vec!["ui.open", "history.restore"]),
         own => (*name, vec![own]),
     });
     let free = FREE.iter().map(|name| (*name, vec![]));

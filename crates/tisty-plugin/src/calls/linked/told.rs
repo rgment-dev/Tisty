@@ -193,9 +193,6 @@ macro_rules! proposes {
         )
     };
 }
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const PROPOSES: &str = proposes!(" nothing is until Tisty opens again");
-#[cfg(tisty_flag = "plugin_api_next")]
 const PROPOSES: &str =
     proposes!(" nothing is, until the person runs a command of the plugin or Tisty opens again");
 

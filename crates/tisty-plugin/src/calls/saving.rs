@@ -9,78 +9,64 @@ use serde::Deserialize;
 #[serde(rename_all = "lowercase")]
 pub enum SaveKind {
     #[cfg_attr(
-        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        feature = "contract",
         schemars(description = "An image: painted from an SVG, or as it is in bytes.")
     )]
     Png,
     #[cfg_attr(
-        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        feature = "contract",
         schemars(description = "An image on white: painted from an SVG, or as it is in bytes.")
     )]
     Jpg,
     #[cfg_attr(
-        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        feature = "contract",
         schemars(description = "A drawing, without what it could run or fetch.")
     )]
     Svg,
     #[cfg_attr(
-        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        feature = "contract",
         schemars(description = "A table, with its columns apart by commas.")
     )]
     Csv,
-    #[cfg_attr(
-        all(feature = "contract", tisty_flag = "plugin_api_next"),
-        schemars(description = "Words alone.")
-    )]
+    #[cfg_attr(feature = "contract", schemars(description = "Words alone."))]
     Txt,
-    #[cfg_attr(
-        all(feature = "contract", tisty_flag = "plugin_api_next"),
-        schemars(description = "Words in Markdown.")
-    )]
+    #[cfg_attr(feature = "contract", schemars(description = "Words in Markdown."))]
     Md,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(description = "An image, in bytes.", extend("x-tisty-since" = "1.1"))
     )]
     Gif,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(description = "An image, in bytes.", extend("x-tisty-since" = "1.1"))
     )]
     Webp,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(description = "Data, well formed.", extend("x-tisty-since" = "1.1"))
     )]
     Json,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(description = "A calendar.", extend("x-tisty-since" = "1.1"))
     )]
     Ics,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(description = "An outline, as the readers of feeds share.", extend("x-tisty-since" = "1.1"))
     )]
     Opml,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(description = "A page. One that runs anything or brings anything from outside is refused: its images and fonts go inside it. A link the person follows stays, and a form sends nothing.", extend("x-tisty-since" = "1.1"))
     )]
     Html,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(description = "Several files, in bytes. Tisty looks into each one, and refuses it whole for one that could run or that it does not know, an svg or another zip among them. A page in it is as one alone: each carries its own style and images inside it, and shows no other file of the zip.", extend("x-tisty-since" = "1.1"))
     )]
     Zip,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(description = "A workbook, which Tisty writes from a table.", extend("x-tisty-since" = "1.1"))
@@ -97,21 +83,13 @@ impl SaveKind {
             Self::Csv => "csv",
             Self::Txt => "txt",
             Self::Md => "md",
-            #[cfg(tisty_flag = "plugin_api_next")]
             Self::Gif => "gif",
-            #[cfg(tisty_flag = "plugin_api_next")]
             Self::Webp => "webp",
-            #[cfg(tisty_flag = "plugin_api_next")]
             Self::Json => "json",
-            #[cfg(tisty_flag = "plugin_api_next")]
             Self::Ics => "ics",
-            #[cfg(tisty_flag = "plugin_api_next")]
             Self::Opml => "opml",
-            #[cfg(tisty_flag = "plugin_api_next")]
             Self::Html => "html",
-            #[cfg(tisty_flag = "plugin_api_next")]
             Self::Zip => "zip",
-            #[cfg(tisty_flag = "plugin_api_next")]
             Self::Xlsx => "xlsx",
         }
     }

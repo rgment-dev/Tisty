@@ -49,6 +49,6 @@ pub fn given(record: &Installed) -> BTreeSet<&str> {
         .collect()
 }
 
-#[cfg(all(test, tisty_flag = "plugin_api_next"))]
+#[cfg(test)]
 #[path = "programs_here_test.rs"]
 mod tests;

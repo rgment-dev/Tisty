@@ -70,9 +70,6 @@ mod told {
     use crate::calls::docs::DocCard;
     use crate::calls::{Partly, Refused};
 
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    const ABOUT: &str = "The mermaid and mmd blocks are the plugin's own only while it draws them. An archived document is never looked at, and a locked one only with docs.locked.";
-    #[cfg(tisty_flag = "plugin_api_next")]
     const ABOUT: &str = "The mermaid and mmd blocks are the plugin's own only while it draws them, and so are those of a language that is nobody's, such as csv: the person says who draws each. An archived document is never looked at, and a locked one only with docs.locked.";
 
     impl Described for DocsListBlocks {
@@ -90,11 +87,6 @@ mod told {
                 ),
                 (Refused::Missing, "The language is not the plugin's own."),
                 (Refused::Invalid, "The language is empty or not a text."),
-                #[cfg(not(tisty_flag = "plugin_api_next"))]
-                (
-                    Refused::Busy,
-                    "Another call of this method is under way, or there were 20 in the last 10 seconds.",
-                ),
             ],
             limits: &[
                 ("blocks", MOST_BLOCKS as u64),

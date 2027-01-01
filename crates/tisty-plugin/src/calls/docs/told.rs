@@ -25,12 +25,6 @@ fn card() -> DocCard {
     }
 }
 
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-fn listed(card: DocCard) -> Listed<DocCard> {
-    Listed::whole(vec![card])
-}
-
-#[cfg(tisty_flag = "plugin_api_next")]
 fn listed(card: DocCard) -> DocsListed {
     DocsListed {
         items: vec![DocListed {
@@ -55,17 +49,10 @@ fn written() -> DocWritten {
     DocWritten {
         id: DOC.to_owned(),
         print: PRINT.to_owned(),
-        #[cfg(tisty_flag = "plugin_api_next")]
         entry: None,
     }
 }
 
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-fn agreed() -> DocWritten {
-    written()
-}
-
-#[cfg(tisty_flag = "plugin_api_next")]
 fn agreed() -> DocAgreed {
     DocAgreed {
         answer: crate::calls::things::Outcome::Done,
@@ -77,106 +64,21 @@ fn agreed() -> DocAgreed {
     }
 }
 
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-macro_rules! asks {
-    ($said:literal, $_next:literal) => {
-        $said
-    };
-}
-#[cfg(tisty_flag = "plugin_api_next")]
-macro_rules! asks {
-    ($said:literal, $next:literal) => {
-        concat!($said, $next)
-    };
-}
+const LISTS: &str = "A day in the diary, a note in the sheet of ideas or in a document seen as notes, and in any other what goes from a heading to the next one. The title and the fields at the top are left out. Up to 200 at a time, in the order of the document, and an answer always holds one at least. A locked or archived document is read only with docs.locked. To a plugin made for 1.1 each entry and each piece comes with an id that lasts and a print of its own, and the title of a note comes apart from its words.";
 
-macro_rules! lists {
-    () => {
-        "A day in the diary, a note in the sheet of ideas or in a document seen as notes, and in any other what goes from a heading to the next one. The title and the fields at the top are left out. Up to 200 at a time, in the order of the document, and an answer always holds one at least. A locked or archived document is read only with docs.locked."
-    };
-}
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const LISTS: &str = lists!();
-#[cfg(tisty_flag = "plugin_api_next")]
-const LISTS: &str = concat!(
-    lists!(),
-    " To a plugin made for 1.1 each entry and each piece comes with an id that lasts and a print of its own, and the title of a note comes apart from its words."
-);
+const DRAWS: &str = "HTML ready to put on the page, to be seen with words.css of the sdk: its pictures from an address of the plugin that Tisty serves as the page shows each, its formulas as MathML and its diagrams drawn, in the light or dark Tisty wears now. Up to 20 entries and 8 million characters at a time, and next brings what did not fit or was not ready in time. A task or a document it cites shows the words written in the document. A sound and a film play in place or are a card that opens them, by the computer, and a page never counts on which element brings them. Put it on the page as it comes: with its elements or their attributes taken out or changed, a sound, a film or the preview of a link may stop working. Only loading may be changed, in a picture, to bring it before it is seen. Each address lasts until the plugin closes. A page shows or plays what is there and learns how large and how long it is, but may not read its bytes. A file on a line of its own is a card, and so is a picture only the cloud holds. In a sentence they are links, and so is a picture from the internet: nothing is asked of it. A link to another document also carries data-glance: kept as it is, Tisty shows a preview of that document when the person rests the pointer on the link, and the page is told nothing of it. A widget is a card too. docs.openLink opens what a card stands for. A note among the words of a day keeps its paper, its color, its tilt and its pin or tape. The headings are left out: docs.listEntries says them. Takes no words of the plugin, only entries. Entries go by the ids docs.listEntries gives, and with no print they are drawn as they are now. htmlCharacters counts the characters of the HTML before its diagrams are drawn, so what arrives may be longer, and the first item comes whole even when it alone passes it.";
 
-macro_rules! draws {
-    () => {
-        "HTML ready to put on the page, to be seen with words.css of the sdk: its pictures from an address of the plugin that Tisty serves as the page shows each, its formulas as MathML and its diagrams drawn, in the light or dark Tisty wears now. Up to 20 entries and 8 million characters at a time, and next brings what did not fit or was not ready in time. A task or a document it cites shows the words written in the document. A sound and a film play in place or are a card that opens them, by the computer, and a page never counts on which element brings them. Put it on the page as it comes: with its elements or their attributes taken out or changed, a sound, a film or the preview of a link may stop working. Only loading may be changed, in a picture, to bring it before it is seen. Each address lasts until the plugin closes. A page shows or plays what is there and learns how large and how long it is, but may not read its bytes. A file on a line of its own is a card, and so is a picture only the cloud holds. In a sentence they are links, and so is a picture from the internet: nothing is asked of it. A link to another document also carries data-glance: kept as it is, Tisty shows a preview of that document when the person rests the pointer on the link, and the page is told nothing of it. A widget is a card too. docs.openLink opens what a card stands for. A note among the words of a day keeps its paper, its color, its tilt and its pin or tape. The headings are left out: docs.listEntries says them. Takes no words of the plugin, only entries."
-    };
-}
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const DRAWS: &str = draws!();
-#[cfg(tisty_flag = "plugin_api_next")]
-const DRAWS: &str = concat!(
-    draws!(),
-    " Entries go by the ids docs.listEntries gives, and with no print they are drawn as they are now. htmlCharacters counts the characters of the HTML before its diagrams are drawn, so what arrives may be longer, and the first item comes whole even when it alone passes it."
-);
-
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const ADDS: &str = "Under today for a type written by days, or one more for a type written by entries. It is the person's own word when they pressed or typed in the sheet of the plugin they chose for that type right before, once for each write, or when its words are the ones they wrote in the quick capture; otherwise it is the plugin's, and in the diary its words go under the minute and the plugin's name. An idea or a note holds up to 140 characters.";
-#[cfg(tisty_flag = "plugin_api_next")]
 const ADDS: &str = "Under today for a type written by days, or one more for a type written by entries. It is the person's own word when they pressed or typed in the sheet of the plugin they chose for that type right before, once for each write, or when its words are the ones they wrote in the quick capture. In a document that is there already, it is only while that sheet shows that very document. Otherwise it is the plugin's, and in a type written by days its words go under the minute and the plugin's name. A note under a day holds up to 140 characters, and an entry as many as its type takes. With doc in place of kind, it goes in any document docs.listEntries reads: a note where the document is seen as notes, and a section anywhere else. A document written by days takes its entries by kind. No byte of the others changes, and the answer names the new one by an id that lasts.";
 
-macro_rules! moves {
-    () => {
-        "It is written there first and taken off here next, so it may be in both places, never in none: removed says which. A task also needs tasks.write, and is the person's. It is the person's own word on the terms docs.addEntry says. In a task, its words are read as Tisty reads the ones a person captures: a date, a tag or the name of a list there is becomes the task's."
-    };
-}
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const MOVES: &str = moves!();
-#[cfg(tisty_flag = "plugin_api_next")]
-const MOVES: &str = concat!(
-    moves!(),
-    " With no kind it stays in its document and goes before another, and no byte of the others changes: a section goes with the ones under it, a note goes among the notes or between the entries it can be in, and a day stays by its date."
-);
+const MOVES: &str = "It is written there first and taken off here next, so it may be in both places, never in none: removed says which. A task also needs tasks.write, and is the person's. It is the person's own word on the terms docs.addEntry says. In a task, its words are read as Tisty reads the ones a person captures: a date, a tag or the name of a list there is becomes the task's. With no kind it stays in its document and goes before another, and no byte of the others changes: a section goes with the ones under it, a note goes among the notes or between the entries it can be in, and a day stays by its date.";
 
-macro_rules! updates {
-    () => {
-        "In any document docs.listEntries reads, the diary too. A whole entry keeps its heading and its notes, which go after the words; the words of others in it go with the ones it had. A note keeps its day, its colour and its side. Once for each click or key in the sheet of the plugin, within a second. Tisty keeps what the document said before in its history. It is the person's own word on the terms docs.addEntry says."
-    };
-}
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const UPDATES: &str = updates!();
-#[cfg(tisty_flag = "plugin_api_next")]
-const UPDATES: &str = concat!(
-    updates!(),
-    " Its words, its colour and its mark change apart: what is left out stays, and no other byte of the document changes. In a plugin made for 1.1 a note keeps its title too, and only a type no plugin rewrites whole asks for the click or the key."
-);
+const UPDATES: &str = "In any document docs.listEntries reads, the diary too. A whole entry keeps its heading and its notes, which go after the words; the words of others in it go with the ones it had. A note keeps its day, its colour and its side. Once for each click or key in the sheet of the plugin, within a second. Tisty keeps what the document said before in its history. It is the person's own word on the terms docs.addEntry says. Its words, its colour and its mark change apart: what is left out stays, and no other byte of the document changes. In a plugin made for 1.1 a note keeps its title too, and only a type no plugin rewrites whole asks for the click or the key.";
 
-macro_rules! deletes {
-    () => {
-        "Tisty shows the person the lines that would go, and only their yes takes them out. A whole entry goes with its heading, and a day with the last of its pieces, unless keepNotes leaves its notes. Once for a click or a key in the sheet of the plugin, within a second. Tisty keeps what the document said before in its history."
-    };
-}
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const DELETES: &str = deletes!();
-#[cfg(tisty_flag = "plugin_api_next")]
-const DELETES: &str = concat!(
-    deletes!(),
-    " No other byte of the document changes, but for the blank lines the entry leaves behind."
-);
+const DELETES: &str = "Tisty shows the person the lines that would go, and only their yes takes them out. A whole entry goes with its heading, and a day with the last of its pieces, unless keepNotes leaves its notes. Once for a click or a key in the sheet of the plugin, within a second. Tisty keeps what the document said before in its history. No other byte of the document changes, but for the blank lines the entry leaves behind.";
 
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const WRONG_LIST: &str = "The folder is not an id, or after is not what next said.";
-#[cfg(tisty_flag = "plugin_api_next")]
 const WRONG_LIST: &str = "The folder is not an id, after is not what next said, or every asks for something Tisty cannot look for.";
 
-macro_rules! all {
-    () => {
-        "Up to 500 at a time, oldest first, without their words. A locked or archived one comes only with docs.locked. A folder that is not there, or out of its reach, gives none."
-    };
-}
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const ALL: &str = all!();
-#[cfg(tisty_flag = "plugin_api_next")]
-const ALL: &str = concat!(
-    all!(),
-    " With every, only those that meet it, none when it names a folder or a document out of reach, and apart names the ones nobody can tell yet. They come by age: to show them as the sidebar does, take every page and sort by position."
-);
+const ALL: &str = "Up to 500 at a time, oldest first, without their words. A locked or archived one comes only with docs.locked. A folder that is not there, or out of its reach, gives none. With every, only those that meet it, none when it names a folder or a document out of reach, and apart names the ones nobody can tell yet. They come by age: to show them as the sidebar does, take every page and sort by position.";
 
 impl Described for DocsList {
     const MAY: &'static [&'static str] = &["docs.locked"];
@@ -245,9 +147,7 @@ impl Described for DocsGet {
                 next: None,
                 print: Some(PRINT.to_owned()),
                 ideas_flagged: Vec::new(),
-                #[cfg(tisty_flag = "plugin_api_next")]
                 fields: Some(crate::calls::things::FieldsRead::default()),
-                #[cfg(tisty_flag = "plugin_api_next")]
                 words_fields: None,
             },
         }]
@@ -305,13 +205,9 @@ impl Described for DocsListEntries {
                             text: said("The bus left at nine."),
                             via: None,
                             at: None,
-                            #[cfg(tisty_flag = "plugin_api_next")]
                             print: None,
-                            #[cfg(tisty_flag = "plugin_api_next")]
                             title: None,
-                            #[cfg(tisty_flag = "plugin_api_next")]
                             hue: None,
-                            #[cfg(tisty_flag = "plugin_api_next")]
                             mark: None,
                         },
                         DocPiece {
@@ -320,17 +216,12 @@ impl Described for DocsListEntries {
                             text: said("Buy stamps"),
                             via: None,
                             at: Some("2026-12-21 18:08".to_owned()),
-                            #[cfg(tisty_flag = "plugin_api_next")]
                             print: None,
-                            #[cfg(tisty_flag = "plugin_api_next")]
                             title: None,
-                            #[cfg(tisty_flag = "plugin_api_next")]
                             hue: None,
-                            #[cfg(tisty_flag = "plugin_api_next")]
                             mark: None,
                         },
                     ],
-                    #[cfg(tisty_flag = "plugin_api_next")]
                     print: None,
                 }],
                 next: None,
@@ -386,7 +277,6 @@ impl Described for DocsDraw {
                         .to_owned(),
                 }],
                 next: None,
-#[cfg(tisty_flag = "plugin_api_next")]
 print: PRINT.to_owned(),
             },
         }]
@@ -414,18 +304,13 @@ impl Described for DocsListFolders {
                 parent: None,
                 icon: None,
                 color: Some("green".to_owned()),
-                #[cfg(tisty_flag = "plugin_api_next")]
                 shown: false,
-                #[cfg(tisty_flag = "plugin_api_next")]
                 computer: None,
             }]),
         }]
     }
 }
 
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const OPENS: &str = "Once for a click or a key in the frame that asks, within a second, or once for a command the person ran while it runs. Tisty reads where the link leads from the document, so the plugin never chooses the address. It opens as it does from the page: a document or a task in Tisty, a file in its program, and an address in the browser.";
-#[cfg(tisty_flag = "plugin_api_next")]
 const OPENS: &str = "Once for a click or a key in the frame that asks, within a second, or once for a command the person ran while it runs. Tisty reads where the link leads from the document, so the plugin never chooses the address. It opens as it does from the page: a document or a task in Tisty, a file in its program, and an address in the browser. Tisty shows the person the whole address first, unless they wrote it or said to always open that site, and the answer says nothing of what they decide. In a document the plugin wrote in they see each one, until they approve what it says, as they do in the page of a task, and so they do of a plugin that may talk with an agent, or ever did, when it is not theirs.";
 
 impl Described for DocsOpenLink {
@@ -520,19 +405,13 @@ impl Described for DocsUpdate {
     }
 }
 
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const REVIEWED: &[&str] = &[];
-#[cfg(tisty_flag = "plugin_api_next")]
 const REVIEWED: &[&str] = &["reviews.propose"];
 
 impl Described for DocsAppend {
     const MAY: &'static [&'static str] = REVIEWED;
     const TEXT: Text = Text {
         summary: "Adds a text at the end of a document.",
-        description: asks!(
-            "Tisty keeps what it said before in its history, and tells the person unless the entry is their own.",
-            " In one an assistant obeys, only for a plugin that may add in the folder of assistants itself, and the person reads it whole before it is written. With no click or key of the person, a plugin with reviews.propose leaves it waiting for them, and the answer names it in review; they read it as it would be when they open it."
-        ),
+        description: "Tisty keeps what it said before in its history, and tells the person unless the entry is their own. In one an assistant obeys, only for a plugin that may add in the folder of assistants itself, and the person reads it whole before it is written. With no click or key of the person, a plugin with reviews.propose leaves it waiting for them, and the answer names it in review; they read it as it would be when they open it.",
         who: Who::Tisty,
         since: "1.0",
         result: "written",
@@ -551,7 +430,6 @@ impl Described for DocsAppend {
                 "The document, or what holds it, is locked or archived.",
             ),
             (Refused::TooBig, "The document would pass 500 KB."),
-            #[cfg(tisty_flag = "plugin_api_next")]
             (
                 Refused::Full,
                 "Too much of the plugin waits for the person already.",
@@ -632,10 +510,7 @@ impl Described for DocsCreate {
     const MAY: &'static [&'static str] = REVIEWED;
     const TEXT: Text = Text {
         summary: "Creates a document in a folder the plugin reaches, or loose.",
-        description: asks!(
-            "Loose is only for a plugin that reaches every document: one kept to a folder has to name it. Tisty tells the person.",
-            " One whose header has agent is for an assistant: only a plugin that may add in the folder of assistants itself makes it, once the person read it whole and said yes. Left out, its folder is the one its header asks for, and there on-{computer} stands for this computer. With no click or key of the person, a plugin with reviews.propose leaves it waiting for them, and the answer names it in review; they read it as it would be when they open it."
-        ),
+        description: "Loose is only for a plugin that reaches every document: one kept to a folder has to name it. Tisty tells the person. One whose header has agent is for an assistant: only a plugin that may add in the folder of assistants itself makes it, once the person read it whole and said yes. Left out, its folder is the one its header asks for, and there on-{computer} stands for this computer. With no click or key of the person, a plugin with reviews.propose leaves it waiting for them, and the answer names it in review; they read it as it would be when they open it.",
         who: Who::Tisty,
         since: "1.0",
         result: "written",
@@ -651,17 +526,13 @@ impl Described for DocsCreate {
             ),
             (Refused::Locked, "The folder is locked or archived."),
             (Refused::TooBig, "The document would pass 500 KB."),
-            #[cfg(tisty_flag = "plugin_api_next")]
             (
                 Refused::Full,
                 "Too much of the plugin waits for the person already.",
             ),
             (
                 Refused::Unfit,
-                asks!(
-                    "The text claims a type that is not the plugin's own, or the folder takes no such document.",
-                    " Or a file a document for assistants would reach already says something else, and leaveTaken was not sent."
-                ),
+                "The text claims a type that is not the plugin's own, or the folder takes no such document. Or a file a document for assistants would reach already says something else, and leaveTaken was not sent.",
             ),
             (
                 Refused::Behind,
@@ -770,9 +641,7 @@ impl Described for DocsMoveEntry {
                 id: "01JH2Z8Q4W3N7RV5KX0M9TCDEF".to_owned(),
                 removed: true,
                 title: Some("A map of every bus stop.".to_owned()),
-                #[cfg(tisty_flag = "plugin_api_next")]
                 print: PRINT.to_owned(),
-                #[cfg(tisty_flag = "plugin_api_next")]
                 entry: None,
             },
         }]
@@ -811,20 +680,9 @@ const BY_ENTRIES: &[(Refused, &str)] = &[
     ),
 ];
 
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const WRONG_ENTRY: &str = "There is no such type, the text is empty, title is missing where the type asks for it, or note goes with a type not written by days.";
-#[cfg(tisty_flag = "plugin_api_next")]
 const WRONG_ENTRY: &str = "There is no such type, the text is empty, title is missing where the type asks for it, or note goes with a type not written by days. Or it names both kind and doc or neither, heading is missing over a section, hue goes with one, or before is no entry it can go before.";
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const WRONG_WAY: &str =
-    "kind is none of the three, or to is missing, not the id of a list, or not a day up to today.";
-#[cfg(tisty_flag = "plugin_api_next")]
 const WRONG_WAY: &str = "kind is none of the three, or to is missing, not the id of a list, or not a day up to today. Or it names both entry and heading or neither, or before goes with a kind or is no entry it can go before.";
 
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const WRONG_WORDS: &str =
-    "The text is empty or has control characters, or is too long for an entry of that type.";
-#[cfg(tisty_flag = "plugin_api_next")]
 const WRONG_WORDS: &str = "The text has control characters, is too long for an entry of that type or leaves one that is no note empty, only a note has a colour or a mark, or nothing changes. The entry may also not be named as docs.listEntries names them.";
 
 impl Described for DocsUpdateEntry {

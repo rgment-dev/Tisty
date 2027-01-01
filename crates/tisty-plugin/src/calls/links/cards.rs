@@ -181,7 +181,6 @@ pub struct LinkGroup {
         schemars(description = "Whether it holds what assistants read of themselves.")
     )]
     pub agents: bool,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -638,7 +637,6 @@ pub struct LinkCard {
         schemars(description = "What Tisty guesses goes with it.")
     )]
     pub guessed: Vec<Guessed>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -650,7 +648,6 @@ pub struct LinkCard {
 }
 
 /// What ties two things.
-#[cfg(tisty_flag = "plugin_api_next")]
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case")]
@@ -676,7 +673,6 @@ pub enum RelationName {
 }
 
 /// Which way a relation goes.
-#[cfg(tisty_flag = "plugin_api_next")]
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case")]
@@ -690,7 +686,6 @@ pub enum RelationWay {
 }
 
 /// Something tied to a task or a document.
-#[cfg(tisty_flag = "plugin_api_next")]
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct Relation {
@@ -782,7 +777,6 @@ impl LinkCard {
             cited_by: Vec::new(),
             mentioned_by: Vec::new(),
             guessed: Vec::new(),
-            #[cfg(tisty_flag = "plugin_api_next")]
             relations: Vec::new(),
         }
     }

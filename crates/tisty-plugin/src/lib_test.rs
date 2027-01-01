@@ -552,7 +552,6 @@ fn a_reviewed_plugin_claiming_the_mermaid_fence_is_admitted() {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn from_the_next_api_a_plugin_tisty_did_not_review_may_offer_to_draw_mermaid() {
     let manifest = String::from_utf8(drawing("kanban-board", "mermaid")).unwrap();
@@ -748,7 +747,6 @@ fn a_plugin_of_the_first_api_that_carries_a_program_installs_as_before() {
     assert_eq!(admitted_carrying("1.0.0", "bin/setup.exe", b"MZ"), Ok(()));
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_plugin_of_the_next_api_carries_no_program_under_any_name() {
     for (path, bytes) in [

@@ -140,7 +140,6 @@ pub struct TaskRecord {
             extend("x-tisty-since" = "1.1")
         )
     )]
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub r#type: String,
     #[cfg_attr(feature = "contract", schemars(description = "Its title."))]
     pub title: String,
@@ -168,7 +167,6 @@ pub struct TaskRecord {
 }
 
 /// Something that helps to understand a task or one of its steps.
-#[cfg(tisty_flag = "plugin_api_next")]
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct TaskReference {

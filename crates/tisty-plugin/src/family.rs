@@ -86,14 +86,8 @@ pub struct Family {
     pub doors: &'static [Door],
 }
 
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-pub const FAMILIES: &[Family] = &[];
-
-#[cfg(tisty_flag = "plugin_api_next")]
 mod making;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub use making::FAMILIES;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) use making::{asks, delicate, hears, narrowed, permission, reads, writes};
 
 pub fn doors() -> impl Iterator<Item = &'static Door> {
@@ -148,6 +142,6 @@ pub mod testing {
     }
 }
 
-#[cfg(all(test, tisty_flag = "plugin_api_next"))]
+#[cfg(test)]
 #[path = "family_test.rs"]
 mod tests;

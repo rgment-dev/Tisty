@@ -3,7 +3,6 @@
 use semver::Version;
 
 use crate::Refusal;
-use crate::api::NEXT;
 use crate::brought;
 use crate::contributes::{Block, Contributes};
 use crate::reserved;
@@ -24,12 +23,10 @@ pub fn never_handed(language: &str) -> bool {
     NEVER_HANDED.contains(&language)
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 const LONGEST_LANGUAGE: usize = 32;
 
 /// A language that is nobody's, such as `csv` or `dot`: any plugin may offer to draw its blocks, and one does once the
 /// person says which.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub fn open_to_any(language: &str) -> bool {
     let told = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || "+-#._".contains(c);
     language.len() <= LONGEST_LANGUAGE
@@ -40,7 +37,6 @@ pub fn open_to_any(language: &str) -> bool {
 }
 
 /// Takes out the blocks of the languages that are nobody's, but for those the person has it draw.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub fn left_to_chosen(contributes: &mut Contributes, draws: impl Fn(&str) -> bool) {
     let stays = |language: &str| !open_to_any(language) || draws(language);
     contributes.blocks.retain(|one| stays(&one.language));
@@ -55,7 +51,7 @@ pub fn claims(contributes: &Contributes) -> bool {
 
 /// From 1.1 any plugin may offer, and one Tisty did not review draws only once the person says so.
 pub fn may_claim(provenance: Provenance, api: &Version) -> bool {
-    reviewed(provenance) || (NEXT && *api >= brought::BY)
+    reviewed(provenance) || *api >= brought::BY
 }
 
 /// The words of a document the person closed go to no other.
@@ -65,12 +61,9 @@ pub fn reviewed(provenance: Provenance) -> bool {
 
 /// Why one that may not claim it is turned away.
 pub(crate) fn unclaimed() -> Refusal {
-    match NEXT {
-        true => Refusal::ApiBehind {
-            what: "the mermaid blocks for a plugin Tisty did not review",
-            api: brought::BY,
-        },
-        false => Refusal::ReviewedFence(MERMAID),
+    Refusal::ApiBehind {
+        what: "the mermaid blocks for a plugin Tisty did not review",
+        api: brought::BY,
     }
 }
 

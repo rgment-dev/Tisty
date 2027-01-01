@@ -1,7 +1,6 @@
 use serde::{Deserialize, Serialize};
 
 use crate::calls::Answer;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::calls::things::FieldsRead;
 
 #[cfg(feature = "contract")]
@@ -206,7 +205,6 @@ pub struct IdeaInstead {
         schemars(description = "The heading of the idea in that document, or null for all of it.")
     )]
     pub heading: Option<String>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -215,7 +213,6 @@ pub struct IdeaInstead {
         )
     )]
     pub title: Option<String>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -294,7 +291,6 @@ pub struct DocRead {
         )
     )]
     pub ideas_flagged: Vec<MarkedIdea>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -303,7 +299,6 @@ pub struct DocRead {
         )
     )]
     pub fields: Option<FieldsRead>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -345,7 +340,6 @@ pub struct FolderCard {
         schemars(description = "The name of its colour, or null.")
     )]
     pub color: Option<String>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -354,7 +348,6 @@ pub struct FolderCard {
         )
     )]
     pub shown: bool,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -382,7 +375,6 @@ pub struct DocWritten {
         schemars(description = "Names what it says now, to send to docs.update.")
     )]
     pub print: String,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -394,7 +386,6 @@ pub struct DocWritten {
 }
 
 /// What became of a document the person may have to be shown before it is written.
-#[cfg(tisty_flag = "plugin_api_next")]
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct DocAgreed {
@@ -417,7 +408,6 @@ pub struct DocAgreed {
 }
 
 /// Whose computer what a folder of assistants holds is for.
-#[cfg(tisty_flag = "plugin_api_next")]
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case")]
@@ -431,7 +421,6 @@ pub enum FolderOf {
 }
 
 /// An entry as it is after a write.
-#[cfg(tisty_flag = "plugin_api_next")]
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct EntryNow {
@@ -489,7 +478,6 @@ pub struct EntryMoved {
         )
     )]
     pub title: Option<String>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -498,7 +486,6 @@ pub struct EntryMoved {
         )
     )]
     pub print: String,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(

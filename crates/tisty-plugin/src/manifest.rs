@@ -83,7 +83,7 @@ impl Manifest {
 
     /// Whether it was made for 1.1, as `Installed::speaks_next` says of one installed.
     pub fn speaks_next(&self) -> bool {
-        crate::api::NEXT && crate::api::is_next(&self.api)
+        crate::api::is_next(&self.api)
     }
 
     pub fn asks_once(&self, id: &str) -> bool {
@@ -162,10 +162,7 @@ pub(crate) struct Said {
     #[serde(default)]
     about: Option<String>,
     #[serde(default)]
-    #[cfg_attr(
-        all(feature = "contract", tisty_flag = "plugin_api_next"),
-        schemars(extend("description" = crate::icons::TAKES))
-    )]
+    #[cfg_attr(feature = "contract", schemars(extend("description" = crate::icons::TAKES)))]
     icon: Option<String>,
     #[cfg_attr(feature = "contract", schemars(required))]
     author: Option<SaidAuthor>,
@@ -221,11 +218,9 @@ struct SaidPermission {
     root: Option<String>,
     #[serde(default)]
     hosts: Option<Vec<String>>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
     accounts: Option<Vec<SaidService>>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
     programs: Option<Vec<String>>,
@@ -506,20 +501,14 @@ fn permission(said: SaidPermission) -> Result<Permission, Refusal> {
 }
 
 fn reach(rule: &'static Rule, said: &SaidPermission) -> Result<Reach, Refusal> {
-    #[cfg(tisty_flag = "plugin_api_next")]
     let accounts = (
         said.accounts.is_some(),
         said.accounts.as_deref().unwrap_or(&[]),
     );
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    let accounts: (bool, &[SaidService]) = (false, &[]);
-    #[cfg(tisty_flag = "plugin_api_next")]
     let programs = (
         said.programs.is_some(),
         said.programs.as_deref().unwrap_or(&[]),
     );
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    let programs: (bool, &[String]) = (false, &[]);
     let given = [
         ("list", said.list.is_some()),
         ("folder", said.folder.is_some()),

@@ -159,23 +159,16 @@ pub const LATER_EVENTS: &[(&str, &str)] =
 /// The call a kind of the next minor is told by, or nothing for one the first minor had.
 pub fn told_by(kind: &str) -> Option<&'static str> {
     let of = |one: &&(&str, &str)| one.0 == kind;
-    LATER_EVENTS
-        .iter()
-        .find(of)
-        .map(|one| one.1)
-        .filter(|_| crate::api::NEXT)
+    LATER_EVENTS.iter().find(of).map(|one| one.1)
 }
 
 /// Every kind this build tells of.
 pub fn events() -> Vec<&'static str> {
-    let later = LATER_EVENTS
-        .iter()
-        .map(|one| one.0)
-        .filter(|_| crate::api::NEXT);
+    let later = LATER_EVENTS.iter().map(|one| one.0);
     EVENTS.iter().copied().chain(later).collect()
 }
 
-/// Every permission this build knows: those of the table, and those of the next minor where it is served.
+/// Every permission this build knows: those of the table, and those of 1.1.
 pub fn all() -> impl Iterator<Item = &'static Rule> {
     TABLE.iter().chain(family::rules())
 }

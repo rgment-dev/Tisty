@@ -68,14 +68,12 @@ pub(crate) fn asked_for(
             let mut icons = icons::of(contributes).chain(icon);
             icons.any(icons::of_its_own).then_some("an icon of its own")
         });
-    #[cfg(tisty_flag = "plugin_api_next")]
     let what = what.or_else(|| {
         let mut blocks = contributes.blocks.iter();
         blocks
             .any(|one| crate::fences::open_to_any(&one.language))
             .then_some("a block of a language that is nobody's")
     });
-    #[cfg(tisty_flag = "plugin_api_next")]
     let what = what.or_else(|| {
         let mut waits = contributes.bars.iter().filter_map(|one| one.when.as_ref());
         waits
@@ -105,6 +103,6 @@ pub(crate) fn none_at_home(api: &Version, permissions: &[Permission]) -> Result<
     }
 }
 
-#[cfg(all(test, tisty_flag = "plugin_api_next"))]
+#[cfg(test)]
 #[path = "brought_test.rs"]
 mod tests;

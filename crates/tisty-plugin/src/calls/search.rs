@@ -13,13 +13,7 @@ pub const MOST_FOUND: usize = 50;
 #[serde(deny_unknown_fields)]
 pub struct DocsSearch {
     #[cfg_attr(
-        all(feature = "contract", not(tisty_flag = "plugin_api_next")),
-        schemars(
-            description = "The words to find, every one of them, with a \"quoted phrase\" whole. Blank, it finds nothing."
-        )
-    )]
-    #[cfg_attr(
-        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        feature = "contract",
         schemars(
             description = "The words to find, every one of them, with a \"quoted phrase\" whole. Blank, it finds nothing, except in titles alone, where it gives those changed last."
         )
@@ -39,7 +33,6 @@ pub struct DocsSearch {
             extend("x-tisty-since" = "1.1")
         )
     )]
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub r#in: Maybe<SoughtIn>,
     #[serde(default)]
     #[cfg_attr(
@@ -49,12 +42,10 @@ pub struct DocsSearch {
             extend("x-tisty-since" = "1.1")
         )
     )]
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub every: Maybe<Box<super::things::Filter>>,
 }
 
 /// Where words are looked for.
-#[cfg(tisty_flag = "plugin_api_next")]
 #[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case")]
@@ -91,7 +82,6 @@ pub struct TasksSearch {
             extend("x-tisty-since" = "1.1")
         )
     )]
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub every: Maybe<Box<super::tasks::TaskFilter>>,
 }
 
@@ -104,7 +94,6 @@ pub struct TasksSearch {
 pub struct DocFound {
     #[serde(flatten)]
     pub card: DocCard,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -166,18 +155,7 @@ mod told {
         ("whileMs", 10_000),
     ];
 
-    macro_rules! searches {
-        () => {
-            "It looks in titles and words with Tisty's own search, and never says that something out of reach matched. A locked or archived document is found only with docs.locked."
-        };
-    }
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    const SEARCHES: &str = searches!();
-    #[cfg(tisty_flag = "plugin_api_next")]
-    const SEARCHES: &str = concat!(
-        searches!(),
-        " In titles alone it counts for no limit, and a blank query gives what was changed last."
-    );
+    const SEARCHES: &str = "It looks in titles and words with Tisty's own search, and never says that something out of reach matched. A locked or archived document is found only with docs.locked. In titles alone it counts for no limit, and a blank query gives what was changed last.";
 
     impl Described for DocsSearch {
         const MAY: &'static [&'static str] = &["docs.locked"];
@@ -193,11 +171,6 @@ mod told {
                     Refused::Invalid,
                     "The query is missing or too long, or the limit is not from 1 to 50.",
                 ),
-                #[cfg(not(tisty_flag = "plugin_api_next"))]
-                (
-                    Refused::Busy,
-                    "Another search of documents is under way, or there were 20 in the last 10 seconds.",
-                ),
             ],
             limits: LIMITS,
         };
@@ -209,7 +182,6 @@ mod told {
                 value: Partly {
                     items: vec![DocFound {
                         card: DocCard::example(),
-                        #[cfg(tisty_flag = "plugin_api_next")]
                         above: None,
                         line: Some("The bus leaves at nine.".to_owned()),
                     }],
@@ -232,11 +204,6 @@ mod told {
                 (
                     Refused::Invalid,
                     "The query is missing or too long, or the limit is not from 1 to 50.",
-                ),
-                #[cfg(not(tisty_flag = "plugin_api_next"))]
-                (
-                    Refused::Busy,
-                    "Another search of tasks is under way, or there were 20 in the last 10 seconds.",
                 ),
             ],
             limits: LIMITS,

@@ -1,6 +1,5 @@
 use serde::Serialize;
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(
     feature = "contract",
@@ -49,7 +48,6 @@ pub struct SheetChanged {
         )
     )]
     pub page_of_title: Option<String>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(
         feature = "contract",
@@ -60,7 +58,6 @@ pub struct SheetChanged {
         )
     )]
     pub parent: Option<SheetParent>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(
         feature = "contract",

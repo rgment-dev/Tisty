@@ -141,7 +141,6 @@ pub struct TaskRead {
         )
     )]
     pub page: Option<Body>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -150,7 +149,6 @@ pub struct TaskRead {
         )
     )]
     pub reminders: Vec<String>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(

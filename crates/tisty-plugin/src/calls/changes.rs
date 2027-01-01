@@ -4,13 +4,7 @@ use serde::Serialize;
 
 pub const MOST_CHANGES: usize = 200;
 
-#[cfg(all(feature = "contract", not(tisty_flag = "plugin_api_next")))]
-mod said {
-    pub const WHAT_BECAME: &str = "What became of a task, by how it stood and how it stands.";
-    pub const ONE_CHANGED: &str = "One task that changed.";
-    pub const WHICH_CHANGED: &str = "The id of the task.";
-}
-#[cfg(all(feature = "contract", tisty_flag = "plugin_api_next"))]
+#[cfg(feature = "contract")]
 mod said {
     pub const WHAT_BECAME: &str =
         "What became of a task or a document, by how it stood and how it stands.";
@@ -29,11 +23,7 @@ use said::{ONE_CHANGED, WHAT_BECAME, WHICH_CHANGED};
 #[serde(rename_all = "kebab-case")]
 pub enum Became {
     #[cfg_attr(
-        all(feature = "contract", not(tisty_flag = "plugin_api_next")),
-        schemars(description = "A task the plugin may read is there now.")
-    )]
-    #[cfg_attr(
-        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        feature = "contract",
         schemars(description = "A task or a document the plugin may read is there now.")
     )]
     Created,

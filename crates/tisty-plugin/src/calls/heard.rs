@@ -50,10 +50,7 @@ pub struct Theme {
     pub accent_soft: String,
 }
 
-const CORAL: &str = match crate::api::NEXT {
-    false => "The one Agents keep for their own.",
-    true => "One no folder nor list can be given, and any plugin may draw with, since 1.1.",
-};
+const CORAL: &str = "One no folder nor list can be given, and any plugin may draw with, since 1.1.";
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(description = "The colors a folder or a list can wear, each as CSS writes it.")]
@@ -107,7 +104,6 @@ pub struct LookChanged {
     pub size: Maybe<f64>,
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(description = "What a folder is, for a command run on it or on what it holds.")]
 #[serde(deny_unknown_fields)]
@@ -157,7 +153,6 @@ pub struct CommandRun {
         description = "The id of the folder it was run on. It comes only when the plugin may read it."
     )]
     pub folder: Maybe<String>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[schemars(
         description = "The folder it was run on, or the one that holds the document it was run on, as docs.listFolders tells it now. It comes only when the plugin may read it.",

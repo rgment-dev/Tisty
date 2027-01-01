@@ -72,7 +72,6 @@ pub(crate) struct SaidCard {
     id: String,
     title: String,
     root: String,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
     kind: Option<String>,
@@ -90,12 +89,6 @@ pub(crate) struct SaidCard {
 }
 
 impl SaidCard {
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    fn kind(&self) -> Option<&str> {
-        None
-    }
-
-    #[cfg(tisty_flag = "plugin_api_next")]
     fn kind(&self) -> Option<&str> {
         self.kind.as_deref()
     }

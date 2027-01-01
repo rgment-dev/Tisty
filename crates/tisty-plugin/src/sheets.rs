@@ -21,10 +21,7 @@ pub(crate) const MOST_CHOICES: usize = 3;
 #[serde(deny_unknown_fields)]
 pub struct Row {
     pub title: String,
-    #[cfg_attr(
-        all(feature = "contract", tisty_flag = "plugin_api_next"),
-        schemars(extend("description" = crate::icons::TAKES))
-    )]
+    #[cfg_attr(feature = "contract", schemars(extend("description" = crate::icons::TAKES)))]
     pub icon: String,
 }
 

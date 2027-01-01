@@ -6,7 +6,6 @@ use std::time::UNIX_EPOCH;
 
 use serde::{Deserialize, Serialize};
 
-use crate::api::NEXT;
 use crate::approved::{self, names_a_file};
 use crate::covering;
 use crate::permission::TABLE;
@@ -159,9 +158,6 @@ pub fn beside<E: From<io::Error>>(
 }
 
 fn keep(cache: &Path, record: &Installed) -> io::Result<()> {
-    if !NEXT {
-        return Ok(());
-    }
     let last = answers(record);
     let (went_over, tried) = (last.is_some(), record.stated.tried);
     // What was answered to a version of 1.1 is never given up for what is unasked in one of 1.0 put after it.
@@ -217,9 +213,6 @@ fn held_beside(before: &Installed, now: Installed, hold: Hold<'_>) -> Installed 
 
 /// Puts back in the record what an older Tisty took out of it, reaching no further than it did. Tells whether it changed.
 pub fn put_back(cache: &Path, record: &mut Installed, hold: Hold<'_>) -> bool {
-    if !NEXT {
-        return false;
-    }
     let Some(given) = of_this_package(cache, record) else {
         return false;
     };
@@ -248,7 +241,7 @@ fn last_removal(cache: &Path) -> Option<u64> {
 
 /// The record with what only this file says of it.
 pub(crate) fn told(cache: &Path, mut record: Installed) -> Installed {
-    if NEXT && let Some(given) = read(cache, &record) {
+    if let Some(given) = read(cache, &record) {
         let same = given.answers.print == record.print;
         record.stated.tried = given.tried && same && record.provenance == Provenance::Loose;
         if same {
@@ -263,6 +256,6 @@ pub(crate) fn told(cache: &Path, mut record: Installed) -> Installed {
     record
 }
 
-#[cfg(all(test, tisty_flag = "plugin_api_next"))]
+#[cfg(test)]
 #[path = "given_test.rs"]
 mod tests;

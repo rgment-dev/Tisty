@@ -232,7 +232,6 @@ pub(crate) fn read(
             "its `when` waits for agents and the plugin does not ask for agents.read",
         ));
     }
-    #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(bar) = bars::unmirrored(&bars, permissions) {
         return Err(bad(
             "bars",
@@ -443,9 +442,6 @@ fn starter(said: String, language: &str) -> Result<String, Refusal> {
     }
 }
 
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const NO_LANGUAGE: &str = "its language is not mermaid, nor the plugin's id, a colon and a name";
-#[cfg(tisty_flag = "plugin_api_next")]
 const NO_LANGUAGE: &str = "its language is not the plugin's id, a colon and a name, nor one in lowercase that Tisty does not draw itself";
 
 // Named after the plugin, a block never takes over a language Tisty or another plugin draws; the one Tisty
@@ -458,12 +454,7 @@ fn language_well_formed(language: &str, plugin: &str) -> bool {
         || offered_to_draw(language)
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 use fences::open_to_any as offered_to_draw;
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-fn offered_to_draw(_: &str) -> bool {
-    false
-}
 
 #[cfg(test)]
 #[path = "contributes_test.rs"]

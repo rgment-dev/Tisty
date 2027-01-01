@@ -3,7 +3,6 @@ use std::collections::BTreeSet;
 use semver::Version;
 use serde::Deserialize;
 
-use crate::api::NEXT;
 use crate::brought;
 use crate::contributes::Block;
 use crate::fences;
@@ -45,14 +44,9 @@ impl Library {
             .map_or(self.named, |(package, _)| package)
     }
 
-    /// The fence a plugin has to draw to be lent it now, or none once it goes to anyone.
-    pub fn lent_for(&self) -> Option<&'static str> {
-        self.fence.filter(|_| !NEXT)
-    }
-
     /// The version of the API since which it goes to anyone, once it does.
     pub fn for_anyone(&self) -> Option<Version> {
-        self.fence.filter(|_| NEXT).map(|_| brought::BY)
+        self.fence.map(|_| brought::BY)
     }
 
     // The fence it is lent for, when none of these blocks draws it.
@@ -128,7 +122,7 @@ pub(crate) fn lent(
     for library in shared {
         if let Some(fence) = library.undrawn(blocks) {
             match uses.iter().any(|one| one == library.named) {
-                true if !(NEXT && *api >= brought::BY) => {
+                true if *api < brought::BY => {
                     return Err(Refusal::NotLent {
                         library: library.named,
                         fence,

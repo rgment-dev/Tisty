@@ -153,6 +153,6 @@ pub fn declared(record: &Installed) -> Vec<Service> {
     among(record.declared.iter())
 }
 
-#[cfg(all(test, tisty_flag = "plugin_api_next"))]
+#[cfg(test)]
 #[path = "accounts_test.rs"]
 mod tests;

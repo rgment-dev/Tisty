@@ -4,9 +4,9 @@ use semver::Version;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 
+use crate::Refusal;
 use crate::brought::BY;
 use crate::contributes::{bad, key_well_formed, keyed, title};
-use crate::{Refusal, api};
 
 // The only line a plugin marks a document with, always under its own id: `kind: <id>/<name>`.
 pub const FIELD: &str = "kind";
@@ -139,8 +139,7 @@ const MAP: &str = "map";
 #[cfg(feature = "contract")]
 /// The names a manifest may give them.
 pub(crate) fn said_indices() -> Vec<&'static str> {
-    let map = api::NEXT.then_some(MAP);
-    INDICES.into_iter().chain(map).collect()
+    INDICES.into_iter().chain([MAP]).collect()
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -217,7 +216,7 @@ pub(crate) fn read(
 
 fn mapped(policy: &mut Proposal, asked: &Version) -> Result<(), Refusal> {
     let all = policy.indices.iter_mut().flatten();
-    for one in all.filter(|one| api::NEXT && *one == MAP) {
+    for one in all.filter(|one| *one == MAP) {
         if *asked < BY {
             let what = "the index map";
             return Err(Refusal::ApiBehind { what, api: BY });

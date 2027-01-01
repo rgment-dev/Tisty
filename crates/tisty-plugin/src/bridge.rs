@@ -226,14 +226,12 @@ pub const LINKED: &[&str] = &[
 
 pub const READ: &str = "docs.read";
 const WRITE: &str = "docs.write";
-#[cfg(tisty_flag = "plugin_api_next")]
 pub const ADD: &str = "docs.add";
 const HISTORY: &str = "history.";
 pub const LOCKED: &str = "docs.locked";
 pub const PRIVATE: &str = "docs.private";
 
 /// Any of them lets a plugin know whether the person lets assistants in.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub const KNOWS_OF_ASSISTANTS: &[&str] = &[
     READ,
     PRIVATE,
@@ -524,13 +522,10 @@ impl Method {
             // An entry in the sidebar or an option in a menu: each is judged by its own.
             Self::UiSetItems => &["ui.views", sheets::OWN, sheets::OTHERS],
             // They write what was not there and touch nothing that was.
-            #[cfg(tisty_flag = "plugin_api_next")]
             Self::DocsAppend | Self::DocsAddEntry | Self::DocsCreate => &[ADD],
-            #[cfg(tisty_flag = "plugin_api_next")]
             Self::StoreGet | Self::StoreSet | Self::StoreDelete | Self::StoreList => {
                 &[crate::calls::store::SYNCED]
             }
-            #[cfg(tisty_flag = "plugin_api_next")]
             Self::NetworkFetch => &[
                 crate::calls::network::SITE,
                 crate::calls::network::LOCAL,

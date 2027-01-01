@@ -13,10 +13,8 @@ pub mod bundled;
 pub mod calls;
 pub mod capture;
 pub mod cards;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub mod carries;
 pub mod classified;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub mod closed;
 pub mod compiled;
 pub mod contributes;
@@ -40,13 +38,11 @@ pub mod libraries;
 pub mod license;
 pub mod locale;
 pub mod manifest;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub mod media;
 pub mod names;
 pub mod own;
 pub mod package;
 pub mod permission;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub mod placed;
 pub mod programs;
 pub mod programs_here;
@@ -64,7 +60,6 @@ mod shape;
 pub mod share;
 pub mod sheets;
 pub mod stands;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub mod tables;
 pub mod targets;
 pub mod theme;
@@ -73,7 +68,6 @@ pub mod trust;
 pub mod untouchable;
 pub mod update;
 pub mod views;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub mod watching;
 
 use std::collections::BTreeMap;

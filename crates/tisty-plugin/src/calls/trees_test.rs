@@ -216,7 +216,6 @@ fn a_group_says_a_note_the_manifest_declares() {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn what_a_header_says_becomes_a_name_of_one_line_or_none() {
     assert_eq!(as_a_name(" a\u{202e}b\n c ").as_deref(), Some("a b c"));

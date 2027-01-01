@@ -575,7 +575,7 @@ fn a_new_optional_is_offered_and_one_already_left_off_is_not_asked_again() {
     let read = news.offers[0].clone();
     let left = news.clone().answered(&[], &[]).unwrap();
     assert_eq!(ids(&left.granted), ["store.own"]);
-    assert_eq!(left.is_unasked(&read), NEXT);
+    assert!(left.is_unasked(&read));
     let before = &was.declared[1];
     assert_eq!(before.id, "tasks.write");
     assert!(!left.is_unasked(before), "a no given before");

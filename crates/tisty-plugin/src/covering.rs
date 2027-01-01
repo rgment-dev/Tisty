@@ -9,14 +9,12 @@ use crate::record::{Grant, Installed};
 struct Covering {
     was: &'static str,
     /// Reaching what is of the person's: given only to who asks for it in the folder of the agents, the one it was held to.
-    #[cfg_attr(not(tisty_flag = "plugin_api_next"), allow(dead_code))]
     in_agents: &'static [&'static str],
     /// With no folder to hold it to. Each reaches nothing until the person chooses a place or reads what is to run, or no
     /// more than the older one did.
     whole: &'static [&'static str],
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 const COVERINGS: &[Covering] = &[
     Covering {
         was: "agents.read",
@@ -54,8 +52,6 @@ const COVERINGS: &[Covering] = &[
         whole: &["files.attached"],
     },
 ];
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const COVERINGS: &[Covering] = &[];
 
 /// What the person already answered of a permission the new version names for the first time, by the older ones it comes from.
 /// Only once, as a plugin goes from 1.0 to 1.1: from then on, what it asks for is asked of the person.
@@ -120,6 +116,6 @@ fn covers(was: &Grant, asked: &Grant) -> bool {
     })
 }
 
-#[cfg(all(test, tisty_flag = "plugin_api_next"))]
+#[cfg(test)]
 #[path = "covering_test.rs"]
 mod tests;

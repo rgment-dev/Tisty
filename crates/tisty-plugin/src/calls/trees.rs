@@ -1,4 +1,3 @@
-#[cfg(tisty_flag = "plugin_api_next")]
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
@@ -6,11 +5,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ulid::Ulid;
 
-#[cfg(tisty_flag = "plugin_api_next")]
 use super::Id;
-#[cfg(any(feature = "contract", tisty_flag = "plugin_api_next"))]
 use super::Maybe;
-#[cfg(tisty_flag = "plugin_api_next")]
 use super::things::Filter;
 use super::{Call, Fault, Refused, Text, read};
 use crate::contributes::ICONS;
@@ -27,21 +23,13 @@ const LONGEST_NAME: usize = 100;
 const LONGEST_VALUE: usize = 100;
 const MOST_CHOICES: usize = 30;
 const ROWS: &str = "rows";
-#[cfg(tisty_flag = "plugin_api_next")]
 const MOST_BY: usize = 3;
-#[cfg(tisty_flag = "plugin_api_next")]
 const MOST_NAMED: usize = 100;
-#[cfg(all(feature = "contract", not(tisty_flag = "plugin_api_next")))]
-const GATHERS: &str = "The name of an agent or a skill, on one line. Over the files of one skill it folds, as a skill does.";
-#[cfg(all(feature = "contract", tisty_flag = "plugin_api_next"))]
+#[cfg(feature = "contract")]
 const GATHERS: &str = "What it gathers, in the plugin's own words, on one line. Over the files kept with one document it folds.";
-#[cfg(all(feature = "contract", not(tisty_flag = "plugin_api_next")))]
-const AT_ITS_RIGHT: &str =
-    "The few words at its right, over the files of one skill: without them, how many files it has.";
-#[cfg(all(feature = "contract", tisty_flag = "plugin_api_next"))]
+#[cfg(feature = "contract")]
 const AT_ITS_RIGHT: &str = "The few words at its right, over the files kept with one document: without them, how many there are.";
 /// So many rows of a tree may ask for documents: each is looked for again when one changes.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub const MOST_ASKED: usize = 50;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -116,7 +104,6 @@ pub struct TreeNote {
 }
 
 /// What documents go by, once they meet the filter of a row.
-#[cfg(tisty_flag = "plugin_api_next")]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case")]
@@ -133,7 +120,6 @@ pub enum TreeSort {
 }
 
 /// The few words at the right of each document of a row.
-#[cfg(tisty_flag = "plugin_api_next")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -147,7 +133,6 @@ pub struct TreeNoteOf {
 }
 
 /// The documents that meet a filter, which Tisty looks for again each time one changes, also with every page of the plugin closed. Up to 50 rows of a tree may ask.
-#[cfg(tisty_flag = "plugin_api_next")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -279,7 +264,6 @@ pub enum TreeRow {
         )]
         icon: Option<String>,
     },
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[cfg_attr(
         feature = "contract",
         schemars(extend("x-tisty-since" = "1.1"))
@@ -318,7 +302,6 @@ impl TreeRow {
                 rows
             }
             Self::Doc { .. } | Self::Action { .. } => &[],
-            #[cfg(tisty_flag = "plugin_api_next")]
             Self::Docs(_) => &[],
         }
     }
@@ -355,7 +338,6 @@ pub struct TreeShow {
         schemars(description = "The id of the tree in the manifest.")
     )]
     pub tree: Text<LONGEST_KEY>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -381,14 +363,8 @@ impl Call for TreeShow {
 
 impl TreeShow {
     /// The folder it names, for a tree of the folders the person gives the plugin.
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub fn folder(&self) -> Option<Ulid> {
         self.folder.0.as_ref().map(|id| id.0)
-    }
-
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    pub const fn folder(&self) -> Option<Ulid> {
-        None
     }
 
     /// Weighed before it is read, so what is too large costs nothing more.
@@ -442,7 +418,6 @@ pub fn fits(tree: &Tree, rows: &[TreeRow]) -> Result<(), Fault> {
 struct Seen {
     docs: BTreeSet<String>,
     folders: BTreeSet<String>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     asked: usize,
 }
 
@@ -476,7 +451,6 @@ impl Seen {
                         && note.as_ref().is_none_or(|note| noted(tree, note))
                         && icon.as_deref().is_none_or(|icon| ICONS.contains(&icon))
                 }
-                #[cfg(tisty_flag = "plugin_api_next")]
                 TreeRow::Docs(docs) => {
                     self.asked += 1;
                     self.asked <= MOST_ASKED && docs.fits(tree)
@@ -493,7 +467,6 @@ impl Seen {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 impl TreeDocs {
     fn fits(&self, tree: &Tree) -> bool {
         let said = |one: &String| line(one, LONGEST_NAME);
@@ -523,7 +496,6 @@ impl TreeDocs {
 }
 
 /// What a header says, as a name of a group or a note takes it: one line, with nothing hidden in it.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub fn as_a_name(said: &str) -> Option<String> {
     let shown: String = said
         .chars()
@@ -571,17 +543,8 @@ mod told {
     use crate::calls::Refused;
     use crate::calls::contract::{Described, Example, Text, Who};
 
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    const SUMMARY: &str = "Says which rows a folder of Tisty's own shows in the sidebar.";
-    #[cfg(tisty_flag = "plugin_api_next")]
     const SUMMARY: &str = "Says which rows a folder shows in the sidebar: one of Tisty's own, or one the person has the plugin show.";
 
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    fn given() -> Vec<Example<()>> {
-        Vec::new()
-    }
-
-    #[cfg(tisty_flag = "plugin_api_next")]
     fn given() -> Vec<Example<()>> {
         vec![Example {
             name: "An invoice under the name of its client, in a folder the person has the plugin show",
@@ -597,9 +560,6 @@ mod told {
         }]
     }
 
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    const NOWHERE: &str = "The manifest declares no such tree.";
-    #[cfg(tisty_flag = "plugin_api_next")]
     const NOWHERE: &str = "The manifest declares no such tree, or the folder is not one the person has the plugin show and it may read.";
 
     macro_rules! shows {
@@ -612,52 +572,8 @@ mod told {
         };
     }
 
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    const SHOWS: &str = shows!("the names of agents and skills");
-    #[cfg(tisty_flag = "plugin_api_next")]
     const SHOWS: &str = shows!("the names of its groups and notes");
 
-    #[cfg(not(tisty_flag = "plugin_api_next"))]
-    fn shown() -> Vec<Example<()>> {
-        vec![
-            Example {
-                name: "A section with a skill only Claude reads",
-                args: json!({
-                    "tree": "agents",
-                    "rows": [{
-                        "kind": "section", "id": "skills",
-                        "add": { "action": "new-skill" },
-                        "rows": [{
-                            "kind": "doc", "id": "2026-01-01-review.md",
-                            "state": "synced",
-                            "note": { "id": "only", "name": "Claude" }
-                        }]
-                    }]
-                }),
-                value: (),
-            },
-            Example {
-                name: "A rule under the name of its agent, and a + that asks for whom",
-                args: json!({
-                    "tree": "agents",
-                    "rows": [{
-                        "kind": "section", "id": "rules",
-                        "add": {
-                            "action": "new-rule",
-                            "choices": [
-                                { "name": "All agents", "value": "global" },
-                                { "name": "Claude", "value": "claude" }
-                            ]
-                        },
-                        "rows": [{ "kind": "group", "name": "Claude", "rows": [{ "kind": "doc", "id": "2026-01-02-tests.md" }] }]
-                    }]
-                }),
-                value: (),
-            },
-        ]
-    }
-
-    #[cfg(tisty_flag = "plugin_api_next")]
     fn shown() -> Vec<Example<()>> {
         vec![
             Example {

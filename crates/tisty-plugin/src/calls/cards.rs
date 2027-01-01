@@ -4,13 +4,11 @@ use serde_json::json;
 
 use super::contract::{Described, Example, Text, Who};
 use super::{Call, Refused};
-#[cfg(tisty_flag = "plugin_api_next")]
 use super::{Maybe, files::LONGEST_PLACE as LONGEST_PLACE_NAMED, held};
 use crate::cards::TALLEST;
 
 const TOLD_WITHIN_MS: u64 = 2_000;
 const LONGEST_PLACE: usize = 1_024;
-#[cfg(tisty_flag = "plugin_api_next")]
 const ITS_PLACE: &str = "With the kind place, and only with it: the place, as places.list names it. Then path is the file or the folder in it, by its path from the place, with /, or a dot for the place itself. The plugin has to be allowed to read there, or to bring in from there: one that may not is told the same as when nothing is there.";
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -30,7 +28,6 @@ pub enum CardThing {
         description = "One place of a document of Agents, by the path agents.get tells it in."
     )]
     AgentPlace,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[schemars(description = "What is in a place outside Tisty the person chose for the plugin.")]
     Place,
 }
@@ -51,7 +48,6 @@ pub struct CardOpenMenu {
     pub x: f64,
     #[schemars(description = "How far from the top of the page it opens, in pixels.")]
     pub y: f64,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[schemars(extend("x-tisty-since" = "1.1"), description = ITS_PLACE)]
     pub place: Maybe<held::Text<LONGEST_PLACE_NAMED>>,
@@ -67,7 +63,6 @@ pub struct CardCopyPath {
         length(min = 1, max = LONGEST_PLACE)
     )]
     pub path: String,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
     #[schemars(extend("x-tisty-since" = "1.1"), description = ITS_PLACE)]
     pub place: Maybe<held::Text<LONGEST_PLACE_NAMED>>,
@@ -156,9 +151,6 @@ impl Described for CardResize {
     }
 }
 
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-const MENU: &str = "Opens Tisty's own menu of one place of the document, to pause or resume it.";
-#[cfg(tisty_flag = "plugin_api_next")]
 const MENU: &str = "Opens Tisty's own menu of one place: of the document, to pause or resume it, or of the plugin, to copy its path, show it in its folder or pause what its mirrors take there.";
 
 impl Described for CardOpenMenu {
@@ -178,7 +170,6 @@ impl Described for CardOpenMenu {
                 Refused::Invalid,
                 "The kind is not one of these, path is not a text, or x or y is not a number.",
             ),
-            #[cfg(tisty_flag = "plugin_api_next")]
             (Refused::Failed, "Tisty could not look in that place."),
         ],
         limits: &[],
@@ -211,9 +202,6 @@ impl Described for CardCopyPath {
                 Refused::Invalid,
                 "The kind is not one of these, or path is not a text.",
             ),
-            #[cfg(not(tisty_flag = "plugin_api_next"))]
-            (Refused::Failed, "The clipboard did not take it."),
-            #[cfg(tisty_flag = "plugin_api_next")]
             (
                 Refused::Failed,
                 "The clipboard did not take it, or Tisty could not look in that place.",
