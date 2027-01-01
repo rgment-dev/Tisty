@@ -11,6 +11,7 @@ import { type Said, useRemoving } from "../ui/PluginRemoving";
 const ipc = vi.hoisted(() => ({
   data: null as unknown,
   staying: null as unknown,
+  scripts: [] as unknown,
   broken: false,
 }));
 
@@ -22,7 +23,13 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string) =>
     ipc.broken
       ? Promise.reject(new Error(cmd))
-      : Promise.resolve(cmd === "plugin_staying" ? ipc.staying : ipc.data),
+      : Promise.resolve(
+          cmd === "plugin_staying"
+            ? ipc.staying
+            : cmd === "plugin_scripts"
+              ? ipc.scripts
+              : ipc.data,
+        ),
 }));
 
 const holding = (here: number, synced: number): DataKept => ({
@@ -40,6 +47,7 @@ beforeEach(() => {
   sure = [];
   yes = true;
   ipc.broken = false;
+  ipc.scripts = [];
   ipc.staying = { versions: 0, unsaved: 0, proposed: 0, calls: 0 } satisfies Staying;
   asksSure((said) => {
     sure.push(said);
@@ -140,6 +148,20 @@ it("tells what stays once it is gone, with nothing to tick", async () => {
   expect(screen.getByText(fill("pluginRemoveByHand", weigh(4_096)))).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: t("pluginRemove") }));
   await waitFor(() => expect(said).toEqual([{ everywhere: false }]));
+});
+
+it("says how many scripts that other programs run stop with it, and not those that do not run now", async () => {
+  ipc.data = holding(0, 0);
+  const one = { name: "a.sh", at: null, distro: null, taken: false, allowed: true };
+  ipc.scripts = [
+    { ...one, state: "ready" },
+    { ...one, name: "b.sh", state: "ready", distro: "Ubuntu" },
+    { ...one, name: "e.sh", state: "changed" },
+    { ...one, name: "c.sh", state: "paused" },
+    { ...one, name: "d.sh", state: "ready", allowed: false },
+  ];
+  await asked();
+  expect(await screen.findByText(perCount("pluginRemoveScripts", 2))).toBeTruthy();
 });
 
 it("asks apart for the other computers, unticked, when it saved something for them", async () => {

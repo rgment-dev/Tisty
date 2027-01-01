@@ -333,6 +333,38 @@ fn the_person_sees_as_whom_it_runs_in_a_distribution() {
 }
 
 #[test]
+fn one_in_a_distribution_is_allowed_only_with_the_permission_for_those_too() {
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    let args = json!({ "scripts": [
+        { "name": "here.sh", "script": "true" },
+        { "name": "there.sh", "script": "true" },
+    ] });
+    let mut wanted: Vec<_> = taken_of(args)
+        .unwrap()
+        .into_iter()
+        .map(|one| one.one)
+        .collect();
+    wanted[1].distro = Some(Distro {
+        id: "12345678-1234-1234-1234-123456789abc".into(),
+        name: "Ubuntu".into(),
+        user: "ana".into(),
+    });
+    scripts::approve_all(home, &wanted, jiff::Timestamp::UNIX_EPOCH).unwrap();
+    let allowed = |granted: &[&str]| -> Vec<Value> {
+        let at = home.join(tisty_plugin::record::RECORDS);
+        std::fs::create_dir_all(&at).unwrap();
+        let record = serde_json::to_vec(&record(granted)).unwrap();
+        std::fs::write(at.join(format!("{ID}.json")), record).unwrap();
+        let all = seen(home, ID).into_iter();
+        all.map(|one| json!(one)["allowed"].clone()).collect()
+    };
+    assert_eq!(allowed(&[WSL]), [false, false]);
+    assert_eq!(allowed(&[KEEP]), [true, false]);
+    assert_eq!(allowed(&[KEEP, WSL]), [true, true]);
+}
+
+#[test]
 fn what_the_plugin_says_of_its_use_is_shown_as_its_own_and_asks_nothing_by_itself() {
     let _alone = alone();
     let home = tempfile::tempdir().unwrap();

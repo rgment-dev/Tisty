@@ -101,12 +101,27 @@ export interface ScriptSeen {
   readonly state: ScriptState;
   /** The person took back the folder it works in. */
   readonly taken: boolean;
-  /** Whether the plugin still has the permission. Without it none runs. */
+  /** Whether the plugin still has the permissions it runs with. Without them it does not. */
   readonly allowed: boolean;
 }
 
 export const pluginScripts = (id: string): Promise<readonly ScriptSeen[]> =>
   invoke("plugin_scripts", { id });
+
+const allowed = async (id: string) =>
+  ((await pluginScripts(id)) ?? []).filter((one) => one.allowed);
+
+/** How many other programs can run now or later. One the person paused goes on only when they say so. */
+export const pluginScriptsGoing = async (id: string): Promise<number> => {
+  const goes = ({ state }: ScriptSeen) => state !== "paused" && state !== "unreadable";
+  return (await allowed(id)).filter(goes).length;
+};
+
+/** Those other programs can run now: of all of them, or only of those in a distro. */
+export const pluginScriptsRunning = async (id: string, of: "all" | "distro"): Promise<number> => {
+  const runs = ({ state, distro }: ScriptSeen) => state === "ready" && (of === "all" || distro);
+  return (await allowed(id)).filter(runs).length;
+};
 
 /** Stops with the plugin all that would go on without it, until it is turned on again. */
 export const pluginScriptsOff = (id: string): Promise<void> => invoke("plugin_scripts_off", { id });

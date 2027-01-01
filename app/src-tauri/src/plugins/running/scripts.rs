@@ -10,7 +10,7 @@ use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::scripts::ScriptState;
 
 use super::setup;
-use crate::plugins::kept::scripts::{KEEP, changed, state_of, tells, told_at};
+use crate::plugins::kept::scripts::{KEEP, WSL, changed, state_of, tells, told_at};
 use crate::{Answer, Refusal, Session, held};
 
 /// A script the person approved, as they see it in Settings.
@@ -22,22 +22,23 @@ pub struct Seen {
     pub(crate) state: ScriptState,
     /// The person took back the folder it works in.
     pub(crate) taken: bool,
-    /// Whether the plugin still has the permission. Without it none runs.
+    /// Whether the plugin still has the permissions it runs with. Without them it does not.
     allowed: bool,
 }
 
 pub(crate) fn seen(home: &Path, owner: &str) -> Vec<Seen> {
     let record = tisty_plugin::approved::record(home, owner);
-    let allowed = record.is_some_and(|one| holds(&one, KEEP));
+    let has = |id: &str| record.as_ref().is_some_and(|one| holds(one, id));
+    let (keeps, in_a_distro) = (has(KEEP), has(WSL));
     scripts::standing(home, owner)
         .into_iter()
         .map(|one| Seen {
             taken: one.state == Stands::PlaceTaken,
             state: state_of(one.state),
             at: one.place.as_ref().map(told_at),
+            allowed: keeps && (one.distro.is_none() || in_a_distro),
             distro: one.distro,
             name: one.name,
-            allowed,
         })
         .collect()
 }

@@ -20,12 +20,17 @@ import {
 import { pluginMirrorPause } from "../../api/pluginMirrors";
 import { pluginPassingForget } from "../../api/pluginPassing";
 import { pluginPlacedForget } from "../../api/pluginPlaces";
-import { pluginScriptForget, pluginScriptPause } from "../../api/pluginScripts";
+import {
+  pluginScriptForget,
+  pluginScriptPause,
+  pluginScriptsRunning,
+} from "../../api/pluginScripts";
 import { pluginsResume } from "../../api/pluginStart";
 import { pluginHistoryLetGo, pluginLinkedWithdraw, pluginSiteWithdraw } from "../../api/plugins";
 import { PLUGIN_API_NEXT } from "../../featureFlags";
-import { fill, t } from "../../locales";
+import { fill, perCount, t } from "../../locales";
 import { leftUnsaved } from "../../saving";
+import { sure } from "../../sure";
 import PluginAccounts from "../../ui/PluginAccounts";
 import PluginAlarms from "../../ui/PluginAlarms";
 import PluginApproved from "../../ui/PluginApproved";
@@ -62,6 +67,12 @@ import {
   withdrawnNow,
 } from "../kept/keeping";
 import { spokenAs } from "../kept/offered";
+
+/** The permissions the scripts that other programs run need, and which of them stop without each. */
+const RUN_WITH = new Map<string, "all" | "distro">([
+  ["processes.keep", "all"],
+  ["platform.wsl", "distro"],
+]);
 
 interface Note {
   readonly text: string;
@@ -157,9 +168,24 @@ export default function PluginWindow({ id, permission, mirror }: Props) {
   const turn = (asked: Asked, on: boolean) => {
     if (!on) setPointed(null);
     const leaves = leavingWith(kept?.row.granted ?? [], [asked]).length > 0;
+    const stops = RUN_WITH.get(asked.id);
     if (on && (warningFor(kept?.row.official ?? false, asked) || asked.chosen || leaves))
       setAllowing(asked);
+    else if (!on && stops)
+      void stopping(asked, stops).catch((problem) => {
+        setWorking(false);
+        failed(problem);
+      });
     else doing(pluginGrant(id, asked.key, on, false));
+  };
+  const stopping = async (asked: Asked, which: "all" | "distro") => {
+    setWorking(true);
+    // What cannot be counted never keeps the permission.
+    const going = await pluginScriptsRunning(id, which).catch(() => 0);
+    const said = perCount("pluginScriptsStopSure", going, { name });
+    const answers = { yes: t("pluginScriptsStop"), no: t("cancel") };
+    if (going === 0 || (await sure(said, answers))) doing(pluginGrant(id, asked.key, false, false));
+    else setWorking(false);
   };
 
   const answer = () => {

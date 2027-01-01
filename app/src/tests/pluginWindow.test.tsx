@@ -4,7 +4,7 @@ import type { PluginSetting } from "tisty-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Asked, Card, Kept, Row } from "../api/pluginKeeping";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { adopt, fill, t } from "../locales";
+import { adopt, fill, perCount, t } from "../locales";
 import { refusedAs, riskSaid } from "../plugins/kept/keeping";
 import PluginWindow from "../plugins/running/PluginWindow";
 import { asksSure } from "../sure";
@@ -20,6 +20,7 @@ const ipc = vi.hoisted(() => ({
   told: new Map<string, (said?: unknown) => void>(),
   closing: null as (() => Promise<void> | void) | null,
   slowSetting: null as Promise<unknown> | null,
+  scripts: [] as unknown[],
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -33,6 +34,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     }
     if (cmd === "plugin_kept") return Promise.resolve(structuredClone(ipc.kept));
     if (cmd === "plugin_look_own") return Promise.resolve(ipc.looked);
+    if (cmd === "plugin_scripts") return Promise.resolve(ipc.scripts);
     if (cmd === "plugin_places") return Promise.resolve(ipc.places);
     if (cmd === "plugin_setting_set") return ipc.slowSetting ?? Promise.resolve(ipc.held);
     if (cmd === "plugin_settings") return Promise.resolve(ipc.held);
@@ -143,6 +145,7 @@ beforeEach(() => {
   ipc.told.clear();
   ipc.closing = null;
   ipc.slowSetting = null;
+  ipc.scripts = [];
   sure = [];
   yes = true;
   asksSure((said) => {
@@ -665,6 +668,46 @@ describe("a plugin's own window", () => {
 
     await waitFor(() => expect(called("plugin_grant")).toHaveLength(1));
     expect(called("plugin_grant")[0].args).toMatchObject({ on: false });
+  });
+
+  it("names how many scripts stop before it takes back the permission they run with", async () => {
+    const script = { name: "a.sh", state: "ready", at: null, distro: null, taken: false };
+    ipc.scripts = [{ ...script, allowed: true }];
+    await mount(row({ granted: [asking("processes.keep", { class: "critical" })] }));
+    const press = () => userEvent.click(plugin("acme.tidy").getByRole("switch"));
+
+    yes = false;
+    await press();
+    const asked = perCount("pluginScriptsStopSure", 1, { name: "Tidy Helper" });
+    await waitFor(() => expect(sure).toEqual([asked]));
+    expect(called("plugin_grant")).toEqual([]);
+
+    yes = true;
+    await press();
+    await waitFor(() => expect(called("plugin_grant")).toHaveLength(1));
+    expect(called("plugin_grant")[0].args).toMatchObject({ on: false });
+  });
+
+  it("names only those of a distro before it takes back the one they need there", async () => {
+    const script = { name: "a.sh", state: "ready", at: null, distro: null, taken: false };
+    ipc.scripts = [
+      { ...script, allowed: true },
+      { ...script, name: "b.sh", distro: "Ubuntu", allowed: true },
+    ];
+    await mount(row({ granted: [asking("platform.wsl", { class: "critical" })] }));
+    await userEvent.click(plugin("acme.tidy").getByRole("switch"));
+
+    await waitFor(() => expect(called("plugin_grant")).toHaveLength(1));
+    expect(sure).toEqual([perCount("pluginScriptsStopSure", 1, { name: "Tidy Helper" })]);
+  });
+
+  it("takes that permission back when its scripts cannot be counted", async () => {
+    ipc.refuse = "plugin_scripts";
+    await mount(row({ granted: [asking("processes.keep", { class: "critical" })] }));
+    await userEvent.click(plugin("acme.tidy").getByRole("switch"));
+
+    await waitFor(() => expect(called("plugin_grant")).toHaveLength(1));
+    expect(sure).toEqual([]);
   });
 
   it("says which permission a plugin waits for, and only of those it needs", async () => {
