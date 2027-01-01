@@ -39,9 +39,13 @@ mod change;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod drafted;
 mod entries;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod fields;
 mod hand;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod many;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) mod moving;
 mod open;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod placed;

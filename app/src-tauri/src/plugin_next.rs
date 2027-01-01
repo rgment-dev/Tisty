@@ -14,7 +14,6 @@ pub(crate) use crate::plugins::kept::watches as live;
 
 pub mod assistants;
 pub mod bars;
-pub mod filing;
 pub mod mirror;
 pub(crate) mod noticed;
 pub mod one_permission;
@@ -107,8 +106,8 @@ fn passed(name: &str) -> Option<AnswersWithAPass> {
 /// Each piece answers in its own file, by the first word of the call, or by the whole name when it shares that word.
 fn answers(name: &str) -> Option<Answers> {
     Some(match name {
-        "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
-        "docs.removeEntries" => filing::answer,
+        "docs.setFields" | "docs.move" | "docs.createFolder" => calls::filing::answer,
+        "docs.removeEntries" => calls::filing::answer,
         _ => match name.split_once('.')?.0 {
             "mirror" => mirror::answer,
             #[cfg(tisty_flag = "plugin_talks")]

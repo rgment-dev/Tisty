@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::super::tests::{Room, holding, organizer, room, within};
+use super::super::answer::tests::{Room, holding, organizer, room, within};
 use super::*;
 
 fn moves(room: &Room, who: &Installed, args: Value) -> Result<Went, Fault> {
