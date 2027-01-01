@@ -1561,6 +1561,8 @@ fn a_backslash_goes_only_where_it_escapes_a_mark() {
         r"vive en C:\Users\ana\plan.txt siempre"
     );
     assert_eq!(bare(r"uno \ dos\"), r"uno \ dos");
+    assert_eq!(bare(r"en C:\.work\plan.txt"), r"en C:\.work\plan.txt");
+    assert_eq!(bare(r"nota:\*literal\*"), "nota:*literal*");
 }
 
 #[test]

@@ -1028,6 +1028,13 @@ fn skipped(chars: &mut std::iter::Peekable<std::str::Chars>, opens: char, shuts:
     }
 }
 
+fn ends_in_a_drive(said: &str) -> bool {
+    let mut back = said.chars().rev();
+    back.next() == Some(':')
+        && back.next().is_some_and(|one| one.is_ascii_alphabetic())
+        && !back.next().is_some_and(char::is_alphanumeric)
+}
+
 pub fn bare(line: &str) -> String {
     let line = &unspanned(line);
     let flat = line.trim();
@@ -1052,7 +1059,7 @@ pub fn bare(line: &str) -> String {
         match c {
             '\\' => {
                 if let Some(next) = chars.next() {
-                    if !next.is_ascii_punctuation() {
+                    if !next.is_ascii_punctuation() || ends_in_a_drive(&out) {
                         out.push(c);
                     }
                     out.push(next);

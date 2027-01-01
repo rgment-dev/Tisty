@@ -8962,7 +8962,7 @@ fn a_document_line_reads_without_its_windows_path() {
         &served,
         r"# Contract
 
-The signed copy waits in C:\Users\someone\.signed\contract.pdf until Monday",
+The signed copy waits in C:\.signed\someone\.old\contract.pdf until Monday",
     );
 
     for query in ["monday", "contract.pdf"] {
