@@ -10,6 +10,7 @@ import {
   pluginMirrorsKept,
 } from "../api/pluginMirrors";
 import { fill, perCount, t } from "../locales";
+import { isOn } from "../plugins/kept/keeping";
 import { saidPlainly } from "../refusal";
 import { Opened } from "./ClashNotice";
 import { MIRROR_WAYS, mirrorLimits, namesEach, ownSaid, titled } from "./mirrorWords";
@@ -191,11 +192,18 @@ interface Acts {
 interface Row extends Acts {
   readonly id: string;
   readonly from: Kept["row"];
+  readonly on: boolean;
   readonly one: KeptMirror;
   readonly onRemove: (mirror: string) => void;
 }
 
-function Mirror({ id, from, one, working, onPause, onPlaced, onRemove }: Row) {
+/** Only an open plugin takes the yes, and only it knows which files come in. */
+const insteadOf = (on: boolean, what: MirrorKeeps, name: string): string | null => {
+  if (!on) return fill("pluginMirrorsChooseOn", name);
+  return what.comes || what.new ? fill("pluginMirrorsChooseIts", name) : null;
+};
+
+function Mirror({ id, from, on, one, working, onPause, onPlaced, onRemove }: Row) {
   const { mirror, what, letGo, parts, leeway } = one;
   const paused = one.paused.length > 0;
   if (!what)
@@ -221,6 +229,7 @@ function Mirror({ id, from, one, working, onPause, onPlaced, onRemove }: Row) {
                   mirror={mirror}
                   place={place}
                   notHere={notHere}
+                  instead={insteadOf(on, what, from.name)}
                   working={working}
                   onAnswered={onPlaced}
                 />
@@ -363,6 +372,7 @@ export default function PluginMirrorsKept({
               key={`${of} ${one.mirror}`}
               id={id}
               from={kept.row}
+              on={isOn(kept.row, kept.paused)}
               one={one}
               working={working || removing.looking}
               onPause={onPause}

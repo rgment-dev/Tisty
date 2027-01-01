@@ -648,6 +648,30 @@ fn within(root: &Path, at: &Path) -> bool {
     Path::new(&path_key(at)).starts_with(path_key(root))
 }
 
+/// What the person said does not go on this computer waits for nothing, and neither does a mirror with nowhere else to go.
+fn answered(here: &Here<'_>, book: &Book, laid: &mut Laid) {
+    for one in &mut laid.held {
+        if let Some(place) = &one.place {
+            one.why = book.answered_here(&one.mirror, place, one.why);
+        }
+    }
+    for set in here.state.mirrors() {
+        let (name, Some(union)) = (set.name(), set.union.as_ref()) else {
+            continue;
+        };
+        let nowhere = !union.to.is_empty()
+            && union.to.iter().all(|one| {
+                book.left_out(&name, &one.place)
+                    && (here.places)(set.whose, &one.place, union.ways).err() == Some(Why::Unchosen)
+            });
+        let whole =
+            |one: &&mut Held| one.mirror == name && one.place.is_none() && one.why == Why::Unagreed;
+        for one in laid.held.iter_mut().filter(whole).filter(|_| nowhere) {
+            one.why = Why::NotHere;
+        }
+    }
+}
+
 /// Every union of every plugin at once, in one order everywhere, so that two that name one file are seen together.
 pub fn due(here: &Here<'_>, book: &Book) -> Laid {
     let mut laid = Laid::default();
@@ -878,11 +902,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
     laid.due = due;
     born::due(here, book, &mut laid);
     came::due(here, book, &mut laid);
-    for one in &mut laid.held {
-        if let Some(place) = &one.place {
-            one.why = book.answered_here(&one.mirror, place, one.why);
-        }
-    }
+    answered(here, book, &mut laid);
     let held = laid.held.iter().filter_map(|one| {
         let from = signed(&one.mirror, one.place.as_deref()?);
         Some((from, one.doc.clone()?))

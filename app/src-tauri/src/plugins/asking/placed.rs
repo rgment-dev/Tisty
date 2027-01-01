@@ -360,7 +360,7 @@ pub fn plugin_placed_pick(
             (offer, (ticket, one))
         })
         .unzip();
-    placing.offer(&id, &sheet, joining)?;
+    placing.offer((&id, window.label()), &sheet, joining)?;
     Ok(offers)
 }
 

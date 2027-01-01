@@ -1,4 +1,5 @@
 use serde_json::json;
+use tisty_plugin::calls::files::PlaceUse;
 
 use super::super::here::tests::{EVERY, HERE, Room, holding, to};
 use super::super::in_settings::told_of;
@@ -62,4 +63,36 @@ fn the_folder_is_asked_for_what_the_mirror_does_there_and_the_plugin_may() {
     assert_eq!(none.code, "stopped");
     let gone = sheet(&looked, &record, "notes", "other").unwrap_err();
     assert_eq!(gone.code, "gone");
+}
+
+#[test]
+fn what_another_program_obeys_or_runs_is_asked_for_too_and_what_brings_files_is_left_to_its_plugin()
+{
+    let mut room = Room::new();
+    let record = holding(&[EVERY, &["mirror.obeyed", "mirror.runnable"]].concat());
+    let mut keeps = |key: &str, at: &str, comes: bool| {
+        let mut union = to(at);
+        union["of"] = json!({ "tags": ["none"] });
+        union["ways"] = json!({ "out": !comes, "back": comes });
+        if comes {
+            union["comes"] = json!(true);
+            union["of"] = json!({});
+        }
+        room.keeps_as(key, &record, union);
+    };
+    keeps("plain", "{title}.md", false);
+    keeps("obeyed", "CLAUDE.md", false);
+    keeps("runs", "{title}.ps1", false);
+    keeps("comes", "", true);
+    let looked = Looked::of(&room.session);
+    let uses = |key: &str| {
+        let asked = sheet(&looked, &record, key, "notes");
+        asked.map(|one| one.uses.iter().copied().collect::<Vec<_>>())
+    };
+    assert_eq!(uses("plain").unwrap(), [PlaceUse::Out]);
+    assert_eq!(uses("obeyed").unwrap(), [PlaceUse::Out, PlaceUse::Obeyed]);
+    assert_eq!(uses("runs").unwrap(), [PlaceUse::Out, PlaceUse::Runnable]);
+    let asked = sheet(&looked, &holding(EVERY), "runs", "notes").unwrap();
+    assert!(asked.uses.iter().copied().eq([PlaceUse::Out]), "it may not");
+    assert_eq!(uses("comes").unwrap_err().code, "stopped");
 }

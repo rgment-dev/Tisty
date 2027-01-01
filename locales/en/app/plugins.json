@@ -1028,6 +1028,8 @@
   "pluginMirrorsWhere": "Where does it go on this computer?",
   "pluginMirrorsNotHere": "A folder that does not go on this computer",
   "pluginMirrorsChoose": "Choose a folder…",
+  "pluginMirrorsChooseOn": "Turn on {{name}} to choose the folder.",
+  "pluginMirrorsChooseIts": "Its folder is chosen from {{name}}.",
   "pluginMirrorsLeaveOut": "Not here",
   "pluginMirrorsEvery": "Every document that meets this, also those that appear later.",
   "pluginMirrorsMoreDocs_one": "and {{count}} more",

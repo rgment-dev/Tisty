@@ -79,7 +79,7 @@ pub fn plugin_placed_yes(
     if !asked.once {
         places_changed(&app, &id)?;
     }
-    placing.answered(&id);
+    placing.answered(&id, window.label());
     live::moved(&app, PLACES, Some(&id));
     on_this_computer(|here| {
         chosen

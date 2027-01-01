@@ -300,7 +300,7 @@ pub fn cards(
             .find(|one| one.mirror == set.name() && one.place.is_none() && one.doc.is_none());
         // The person says where its places are before they are asked for its yes.
         let empty = |told: Stands| {
-            let asked = whole.is_none_or(|one| one.why == Why::Unagreed);
+            let asked = whole.is_none_or(|one| matches!(one.why, Why::Unagreed | Why::NotHere));
             let lacking = asked.then(|| unplaced(ground, &mine, (book, &set.name()), union));
             let card = teller.card(set.key, None, (way, false), &lacking.unwrap_or_default());
             card.unwrap_or_else(|| teller.empty(set.key, way, told))

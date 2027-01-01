@@ -96,10 +96,12 @@ const mirror = (over: Partial<KeptMirror> = {}): KeptMirror => ({
 const user = userEvent.setup();
 const paused = vi.fn();
 const placed = vi.fn();
+let row: Kept["row"];
+const ready = { name: "Acme", standing: "ready" } as Kept["row"];
 const shown = async (...all: KeptMirror[]) => {
   ipc.all = all;
   const acts = { working: false, onPause: paused, onPlaced: placed, onRemoved: () => {} };
-  const kept = { row: { name: "Acme" } } as Kept;
+  const kept: Kept = { row, paused: null, package: null };
   render(<PluginMirrorsKept id="acme" kept={kept} {...acts} />);
   await act(async () => {});
 };
@@ -115,6 +117,7 @@ beforeEach(() => {
   ipc.shown = {};
   ipc.let = [];
   ipc.placing = [];
+  row = ready;
   placed.mockClear();
   paused.mockClear();
 });
@@ -147,6 +150,20 @@ describe("the folders a plugin keeps up to date, in its settings", () => {
     const asked = { id: "acme", mirror: "one", place: "notes" };
     expect(ipc.placing).toEqual([["plugin_mirror_not_here", asked]]);
     expect(placed).toHaveBeenCalledTimes(1);
+  });
+
+  it("says what to do instead where the folder cannot be chosen from here", async () => {
+    const places = [{ place: "notes", chosen: null, notHere: false }];
+    await shown(mirror({ what: keeps({ way: "in", comes: true, places }) }));
+    expect(words()).toContain(fill("pluginMirrorsChooseIts", "Acme"));
+    expect(screen.queryByRole("button", { name: t("pluginMirrorsChoose") })).toBeNull();
+    cleanup();
+
+    row = { ...ready, turnedOff: true };
+    await shown(nowhere(false));
+    expect(words()).toContain(fill("pluginMirrorsChooseOn", "Acme"));
+    expect(screen.queryByRole("button", { name: t("pluginMirrorsChoose") })).toBeNull();
+    expect(screen.getByRole("button", { name: t("pluginMirrorsLeaveOut") })).toBeTruthy();
   });
 
   it("lets the person choose the folder of one they left out", async () => {

@@ -12,10 +12,10 @@ use super::{kept, locked, may};
 use crate::plugins::kept::approved::Approved;
 use crate::{Answer, Refusal};
 
-/// What the person is being asked, by plugin, and what they chose for one time alone, by plugin and window.
+/// What the person is being asked and what they chose for one time alone, each by plugin and window.
 #[derive(Default)]
 pub struct Placing {
-    sheets: Mutex<BTreeMap<String, Sheet>>,
+    sheets: Mutex<BTreeMap<(String, String), Sheet>>,
     once: Mutex<BTreeMap<(String, String), Places>>,
 }
 
@@ -23,14 +23,14 @@ impl Placing {
     pub fn closed(&self, window: &str) {
         let mut all = locked(&self.once);
         all.retain(|(_, at), _| at != window);
-        locked(&self.sheets).retain(|_, one| one.window != window);
+        locked(&self.sheets).retain(|(_, at), _| at != window);
     }
 
     // What it asked goes too: a yes on its way would be kept for the next page of the plugin.
     pub fn page_closed(&self, plugin: &str, window: &str) {
         let mut all = locked(&self.once);
         all.remove(&(plugin.to_owned(), window.to_owned()));
-        locked(&self.sheets).retain(|id, one| id != plugin || one.window != window);
+        locked(&self.sheets).remove(&(plugin.to_owned(), window.to_owned()));
     }
 
     pub fn keep_once(
@@ -41,7 +41,7 @@ impl Placing {
     ) -> Result<Vec<Placed>, Refused> {
         let mut all = locked(&self.once);
         let stands = locked(&self.sheets)
-            .get(plugin)
+            .get(&(plugin.to_owned(), asked.window.clone()))
             .is_some_and(|one| one.ticket == asked.ticket);
         if !stands {
             return Err(Refused::Cancelled);
@@ -59,29 +59,29 @@ impl Placing {
             .unwrap_or_default()
     }
 
-    /// What is asked last is all the plugin has the person asked: a yes to what came before is late.
+    /// What is asked last in a window is all the person is asked there for the plugin: a yes to what came before is late.
     pub fn ask(&self, plugin: &str, sheet: Sheet) {
-        locked(&self.sheets).insert(plugin.to_owned(), sheet);
+        locked(&self.sheets).insert((plugin.to_owned(), sheet.window.clone()), sheet);
     }
 
     /// What the person looked for joins what that sheet offers, while it is the one they are asked.
     pub fn offer(
         &self,
-        plugin: &str,
+        (plugin, window): (&str, &str),
         ticket: &str,
         found: impl IntoIterator<Item = (String, Placed)>,
     ) -> Answer<()> {
         let mut sheets = locked(&self.sheets);
         let now = sheets
-            .get_mut(plugin)
+            .get_mut(&(plugin.to_owned(), window.to_owned()))
             .filter(|one| one.ticket == ticket)
             .ok_or_else(|| Refusal::of("stopped"))?;
         now.offers.extend(found);
         Ok(())
     }
 
-    pub fn answered(&self, plugin: &str) {
-        locked(&self.sheets).remove(plugin);
+    pub fn answered(&self, plugin: &str, window: &str) {
+        locked(&self.sheets).remove(&(plugin.to_owned(), window.to_owned()));
     }
 }
 
@@ -107,8 +107,8 @@ pub fn asked_now(
 ) -> Answer<(Installed, Sheet)> {
     let record = approved.record(id).ok_or_else(|| Refusal::of("stopped"))?;
     let sheet = locked(&placing.sheets)
-        .get(id)
-        .filter(|one| one.ticket == ticket && one.window == window && one.print == record.print)
+        .get(&(id.to_owned(), window.to_owned()))
+        .filter(|one| one.ticket == ticket && one.print == record.print)
         .cloned()
         .ok_or_else(|| Refusal::of("stopped"))?;
     may(&record, &sheet.uses, sheet.kind, sheet.once).map_err(|_| Refusal::of("stopped"))?;

@@ -28,7 +28,7 @@ fn a_yes_that_comes_after_its_page_went_is_kept_for_no_other_page() {
     let asked = || {
         let args = json!({ "kind": "files", "uses": ["read"], "once": true });
         let (sheet, _) = lab.ask(&holding(&["files.pick"]), args).unwrap();
-        locked(&placing.sheets).insert("a".to_owned(), sheet.clone());
+        placing.ask("a", sheet.clone());
         sheet
     };
     let at = lab.home.path().join("notes");
@@ -59,4 +59,22 @@ fn a_yes_that_comes_after_its_page_went_is_kept_for_no_other_page() {
 
     placing.closed("main");
     assert!(placing.keep_once("a", &second, chosen()).is_err() && had() == 0);
+}
+
+#[test]
+fn what_is_asked_in_one_window_leaves_what_is_asked_in_another() {
+    let lab = Lab::new();
+    let placing = Placing::default();
+    let args = json!({ "kind": "files", "uses": ["read"], "once": true });
+    let (page, _) = lab.ask(&holding(&["files.pick"]), args).unwrap();
+    let mut settings = page.clone();
+    settings.window = "settings".to_owned();
+    settings.ticket = "other".to_owned();
+    placing.ask("a", page.clone());
+    placing.ask("a", settings.clone());
+    let stands = |one: &Sheet| placing.offer(("a", &one.window), &one.ticket, []).is_ok();
+    assert!(stands(&page) && stands(&settings));
+
+    placing.answered("a", "settings");
+    assert!(stands(&page) && !stands(&settings));
 }
