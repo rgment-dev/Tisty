@@ -118,7 +118,11 @@ fn then(page: &Page, text: &str) -> Value {
 
 /// The same as a plugin names it, which for one that hides something is not its print.
 fn then_as(room: &Room, who: &Installed, page: &Page, text: &str) -> Value {
-    let doc = room.past(&passing(who)).doc(&page.file, READ).unwrap();
+    let doc = room
+        .past(&passing(who))
+        .versions()
+        .doc(&page.file, READ)
+        .unwrap();
     json!({ "doc": page.file, "version": doc.names.call(text).version })
 }
 

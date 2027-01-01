@@ -11,7 +11,7 @@ use tisty_core::api::mcp::agent::from_a_plugin;
 use tisty_core::api::sharing::veiled::{Hides, Seal, veiled};
 use tisty_core::api::syncing::agents;
 use tisty_core::api::syncing::mirror::{Row, unsigned};
-use tisty_core::model::{DocId, Kept};
+use tisty_core::model::DocId;
 use tisty_plugin::bridge::LOCKED;
 use tisty_plugin::calls::docs::LONGEST_BODY;
 use tisty_plugin::calls::history::{
@@ -27,10 +27,9 @@ use tisty_plugin::record::Installed;
 use super::compared::{Side, Told, differences};
 use super::filed::{Coming, Filed};
 use super::outside::{self, Named, Outside, Wants};
-use super::{A_PAGE, DOCS, KEEP, PRIVATE, READ, RESTORE};
+use super::{A_PAGE, DOCS, KEEP, READ, RESTORE};
 use crate::answers::earlier;
 use crate::answers::laying::held_alone;
-use crate::answers::papers::still_coming;
 use crate::plugin_docs::{Ideas, opens_to_change, refused, stays_as_it_is};
 use crate::plugin_next::mirror::here::{Ground, named as mirror_places};
 use crate::plugin_next::mirror::list::Looked as Mirrors;
@@ -38,7 +37,7 @@ use crate::plugin_next::{Called, reviews};
 use crate::plugins::Pass;
 use crate::plugins::asking::agents::resolve::bolted;
 use crate::plugins::asking::changed::{Looked, asked_whole};
-use crate::plugins::asking::versions::{Doc, said_then, seen};
+use crate::plugins::asking::versions::{Versions, said_then, thing};
 use crate::plugins::kept::found::{caught_up, doc_named};
 use crate::plugins::kept::hands::hand_named;
 use crate::plugins::kept::placed;
@@ -71,43 +70,6 @@ pub(super) struct Past<'a> {
     pub for_once: &'a dyn Fn() -> Places,
 }
 
-/// What a document said by that print, as the plugin may ask for it to compare, with what that is: the document while it
-/// still says so, or the version that did.
-pub(crate) fn named_then(
-    session: &Mutex<Session>,
-    pass: &Pass,
-    (file, print): (&str, &str),
-) -> Option<(Thing, String)> {
-    let past = Past {
-        session,
-        pass,
-        stopped: &|| false,
-        for_once: &Places::default,
-    };
-    if let Ok(doc) = past.doc(file, DOCS) {
-        let now = past.says(&doc).ok()?;
-        if print_of_text(&now) == print {
-            return Some((thing(file, None).ok()?, now));
-        }
-    }
-    if !pass.holds(READ) {
-        return None;
-    }
-    let doc = past.doc(file, READ).ok()?;
-    let now = past.says(&doc).ok()?;
-    let version = doc.called(print, &now)?.version;
-    let then = past.past(&doc, &version, &now).ok()?;
-    Some((thing(file, Some(&version)).ok()?, then))
-}
-
-fn thing(file: &str, version: Option<&str>) -> Result<Thing, Fault> {
-    let said = match version {
-        Some(version) => json!({ "doc": file, "version": version }),
-        None => json!({ "doc": file }),
-    };
-    serde_json::from_value(said).map_err(|_| Refused::Failed.into())
-}
-
 fn named_in(of: &Thing) -> Result<(&str, Option<&str>), Fault> {
     match of {
         Thing::Doc {
@@ -138,45 +100,16 @@ impl Past<'_> {
         }
     }
 
+    fn versions(&self) -> Versions<'_> {
+        Versions {
+            session: self.session,
+            pass: self.pass,
+            stopped: self.stopped,
+        }
+    }
+
     fn going(&self) -> Result<(), Fault> {
-        match (self.stopped)() {
-            true => Err(Refused::Cancelled.into()),
-            false => Ok(()),
-        }
-    }
-
-    fn doc(&self, id: &str, permission: &str) -> Result<Doc, Fault> {
-        if permission == DOCS && !self.pass.holds(PRIVATE) {
-            self.pass.needs(DOCS)?;
-        }
-        let now = held(self.session);
-        let reaches = |kept: &Kept, one: &str| self.pass.reaches_doc(&now.state, kept, one);
-        let kept = doc_named(&now.state, id)
-            .filter(|kept| reaches(kept, permission))
-            .ok_or(Refused::Missing)?;
-        Doc::of(&now, (self.pass.id(), &reaches), kept, permission)
-    }
-
-    fn says(&self, doc: &Doc) -> Result<String, Fault> {
-        let coming = || still_coming(self.session, &doc.file);
-        tisty_session::reading::doc(&doc.paths.docs(), &doc.file, coming).map_err(told)
-    }
-
-    /// The print of the version a plugin names so, and what it says.
-    fn version(&self, doc: &Doc, version: &str, now: &str) -> Result<(String, String), Fault> {
-        let is = |then: &String| doc.names.call(then).version == version;
-        if let Some(then) = seen(doc, version, now).filter(is) {
-            return Ok((version.to_owned(), then));
-        }
-        let mut all = named::all(doc.paths.data(), &doc.file).map_err(failed)?;
-        all.sort_by_key(|one| std::cmp::Reverse(one.last()));
-        for one in all {
-            self.going()?;
-            if let Some(then) = seen(doc, &one.print, now).filter(is) {
-                return Ok((one.print, then));
-            }
-        }
-        Err(Refused::Missing.into())
+        self.versions().going()
     }
 
     fn kept(&self, asked: &HistoryKeep) -> Result<Settled, Fault> {
@@ -204,14 +137,14 @@ impl Past<'_> {
             _ if version.is_some() => return Err(Fault::invalid("of")),
             when => Some(when == KeepWhen::Always),
         };
-        let doc = self.doc(id, KEEP)?;
+        let doc = self.versions().doc(id, KEEP)?;
         // Whether a version is there says what the document said, to who guesses it.
         if version.is_some() && !doc.knows {
             return Err(self.pass.lacks(READ).into());
         }
-        let now = self.says(&doc)?;
+        let now = self.versions().says(&doc)?;
         let of = match version {
-            Some(version) => Some(self.version(&doc, version, &now)?),
+            Some(version) => Some(self.versions().version(&doc, version, &now)?),
             None => None,
         };
         let (data, by) = (doc.paths.data(), self.pass.id());
@@ -328,8 +261,8 @@ impl Past<'_> {
             Some(said) => Some(Mark::read(said.as_str()).ok_or_else(|| Fault::invalid("after"))?),
             None => None,
         };
-        let doc = self.doc(id, READ)?;
-        let now = self.says(&doc)?;
+        let doc = self.versions().doc(id, READ)?;
+        let now = self.versions().says(&doc)?;
         let (log, of) =
             crate::answers::tasks::unheld_log(self.session, |now| earlier::asked(now, &doc.file))
                 .map_err(told)?;
@@ -393,25 +326,6 @@ impl Past<'_> {
         })
     }
 
-    /// The same, but for the one that says what the document says now: who may not read that is told of it only if it
-    /// kept it and sees the history, as the list tells it.
-    fn past(&self, doc: &Doc, version: &str, now: &str) -> Result<String, Fault> {
-        let (_, then) = self.version(doc, version, now)?;
-        if doc.reads || doc.names.call(now).version != version {
-            return Ok(then);
-        }
-        let own = |one: &named::Listed| {
-            one.keeps.iter().any(|keep| keep.by == self.pass.id())
-                && seen(doc, &one.print, now)
-                    .is_some_and(|then| doc.names.call(&then).version == version)
-        };
-        let all = named::all(doc.paths.data(), &doc.file).map_err(failed)?;
-        match doc.knows && all.iter().any(own) {
-            true => Ok(then),
-            false => Err(Refused::Missing.into()),
-        }
-    }
-
     fn got(&self, asked: &HistoryGet) -> Result<ThingRead, Fault> {
         if let Some(named) = outside::named(&asked.of) {
             let version = named.version.ok_or_else(|| Fault::invalid("of"))?;
@@ -428,8 +342,10 @@ impl Past<'_> {
         }
         let (id, version) = of_a_version(&asked.of)?;
         let from = from_in(asked.after.0.as_ref().map(|after| after.as_str()))?;
-        let doc = self.doc(id, READ)?;
-        let then = self.past(&doc, version, &self.says(&doc)?)?;
+        let doc = self.versions().doc(id, READ)?;
+        let then = self
+            .versions()
+            .past(&doc, version, &self.versions().says(&doc)?)?;
         let covered = veiled(&then, Hides::Known, &doc.names.key.seal(&doc.names.of));
         let (text, next) = part(&covered.text, from);
         Ok(ThingRead {
@@ -469,10 +385,10 @@ impl Past<'_> {
         if version.is_some() {
             self.pass.needs(READ)?;
         }
-        let doc = self.doc(id, needs)?;
-        let now = self.says(&doc)?;
+        let doc = self.versions().doc(id, needs)?;
+        let now = self.versions().says(&doc)?;
         Ok(Side::Kept(match version {
-            Some(version) => self.past(&doc, version, &now)?,
+            Some(version) => self.versions().past(&doc, version, &now)?,
             None => now,
         }))
     }
@@ -498,9 +414,9 @@ impl Past<'_> {
             });
         }
         let (id, version) = of_a_version(&asked.of)?;
-        let doc = self.doc(id, RESTORE)?;
-        let now = self.says(&doc)?;
-        let then = self.past(&doc, version, &now)?;
+        let doc = self.versions().doc(id, RESTORE)?;
+        let now = self.versions().says(&doc)?;
+        let then = self.versions().past(&doc, version, &now)?;
         let print = doc.reads.then(|| print_of_text(&now));
         let mut session = held(self.session);
         let coming = match earlier::returning(&mut session, &doc.file, &then) {
@@ -546,8 +462,10 @@ impl Past<'_> {
         }
         self.pass.needs(RESTORE)?;
         let (id, version) = of_a_version(&asked.of)?;
-        let doc = self.doc(id, RESTORE)?;
-        let (_, then) = self.version(&doc, version, &self.says(&doc)?)?;
+        let doc = self.versions().doc(id, RESTORE)?;
+        let (_, then) = self
+            .versions()
+            .version(&doc, version, &self.versions().says(&doc)?)?;
         self.going()?;
         let mut session = held(self.session);
         let coming = earlier::returning(&mut session, &doc.file, &then).map_err(refused)?;

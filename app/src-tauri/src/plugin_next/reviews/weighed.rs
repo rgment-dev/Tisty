@@ -19,7 +19,7 @@ use tisty_plugin::record::Installed;
 use super::readable;
 use crate::answers::hook_signals::added;
 use crate::plugin_bridge::agents::again;
-use crate::plugins::calls::history::named_then;
+use crate::plugins::asking::versions::Versions;
 use crate::{Session, held};
 
 /// The files a mirror writes that are words and not code, unless a block of them says so.
@@ -34,7 +34,12 @@ pub(super) fn of_words(session: &Mutex<Session>, record: &Installed, one: &Waits
     };
     let before = base.and_then(|(file, print)| {
         let pass = again(record)(Method::named("reviews.list")?).ok()?;
-        named_then(session, &pass, (&file, &print))
+        let versions = Versions {
+            session,
+            pass: &pass,
+            stopped: &|| false,
+        };
+        versions.named_then(&file, &print)
     });
     let (before, was) = before.unzip();
     let was = was.unwrap_or_default();
