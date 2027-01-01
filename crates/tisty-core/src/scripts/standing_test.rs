@@ -59,12 +59,13 @@ fn a_script_is_named_only_while_its_yes_holds_and_by_its_own_owner() {
     let home = tempfile::tempdir().unwrap();
     let (home, name) = (home.path(), runs_here());
     let key = |owner: &str, line: Option<&str>| approved_key(home, owner, name, line);
-    assert_eq!(key("caller", None), None);
+    let without = |state: State| Err(Some(state));
+    assert_eq!(key("caller", None), Err(None));
     let approval = approved(home, "caller", name, None);
-    let said = Some(format!("caller:{name}"));
+    let said = Ok(format!("caller:{name}"));
     assert_eq!(key("caller", None), said);
-    assert_eq!(key("caller", Some("other")), None);
-    assert_eq!(key("another", None), None);
+    assert_eq!(key("caller", Some("other")), Err(None));
+    assert_eq!(key("another", None), Err(None));
 
     let mut trashed = approval.clone();
     trashed.away = true;
@@ -76,15 +77,19 @@ fn a_script_is_named_only_while_its_yes_holds_and_by_its_own_owner() {
     }
     let copy = crate::scripts::copy(home, &approval);
     std::fs::write(copy, "exit 1\n").unwrap();
-    assert_eq!(key("caller", None), None, "changed while it was paused");
+    assert_eq!(
+        key("caller", None),
+        without(State::Changed),
+        "while it was paused"
+    );
 
     approved(home, "caller", name, None);
     set_rest(home, "caller", name, Some(Rest::PlaceTaken)).unwrap();
-    assert_eq!(key("caller", None), None);
+    assert_eq!(key("caller", None), without(State::PlaceTaken));
     approved(home, "caller", name, None);
     assert_eq!(key("caller", None), said);
     forget(home, "caller", name).unwrap();
-    assert_eq!(key("caller", None), None);
+    assert_eq!(key("caller", None), Err(None));
 }
 
 #[test]

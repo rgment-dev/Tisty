@@ -15,8 +15,8 @@ export interface ScriptNamed {
   readonly name: string;
   /** Which of its lines, for one that has several. */
   readonly line: string | null;
-  /** They never gave one here, or the one they gave does not count now. */
-  readonly yes: "holds" | "missing" | "lapsed";
+  /** None was given here, it takes another one, or it cannot run now though nothing is to be asked again. */
+  readonly yes: "holds" | "missing" | "lapsed" | "stopped";
 }
 
 /** A document and its file, when neither goes over the other. */

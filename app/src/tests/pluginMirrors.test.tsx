@@ -404,12 +404,13 @@ describe("a plugin that asks to keep files in step", () => {
     await asked;
   });
 
-  it("names each script a file would call and says when its approval is missing or does not count", async () => {
+  it("names each script a file would call and says why it would not run yet", async () => {
     const part = { kind: "key", at: "hooks" } as const;
     const scripts = [
       { name: "guard.sh", line: null, yes: "holds" },
       { name: "note.sh", line: "start", yes: "missing" },
       { name: "old\u202E.sh", line: null, yes: "lapsed" },
+      { name: "far.sh", line: null, yes: "stopped" },
     ] as const;
     const to = [{ path: "s.json", head: null, part, scripts }];
     const places = [{ title: "Notes", at: "C:/away/notes", to, fresh: false, endings: [] }];
@@ -420,6 +421,7 @@ describe("a plugin that asks to keep files in step", () => {
     screen.getByText(fill("mirrorScript", "guard.sh"));
     screen.getByText(fill("mirrorScriptMissing", "note.sh · start"));
     screen.getByText(fill("mirrorScriptLapsed", "old⟨U+202E⟩.sh"));
+    screen.getByText(fill("mirrorScriptStopped", "far.sh"));
     await press(t("cancel"));
     await asked;
   });

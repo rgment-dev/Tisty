@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use serde::Serialize;
-use tisty_core::api::programs::scripts::{self, Kept};
+use tisty_core::api::programs::scripts::{self, State};
 use tisty_core::api::syncing::mirror::Called;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::record::Installed;
@@ -24,14 +24,24 @@ pub enum Yes {
     Holds,
     /// The person gave none here to that line of it.
     Missing,
-    /// They gave one, and it does not count as things are now.
+    /// It is no longer as they approved it, and takes another yes.
     Lapsed,
+    /// They approved it and nothing is to be asked again, though it cannot run as things are now.
+    Stopped,
 }
 
-/// What its line is written with, while the yes holds and the plugin may still have scripts kept.
-pub fn key(home: &Path, record: &Installed, one: &Called) -> Option<String> {
+/// What its line is written with, or why it has none.
+pub fn key(home: &Path, record: &Installed, one: &Called) -> Result<String, Yes> {
     let key = scripts::approved_key(home, &record.id, &one.script, one.line.as_deref());
-    key.filter(|_| holds(record, KEEP))
+    let key = key.map_err(|why| match why {
+        None => Yes::Missing,
+        Some(State::Changed | State::Unread | State::PlaceTaken) => Yes::Lapsed,
+        Some(_) => Yes::Stopped,
+    })?;
+    match holds(record, KEEP) {
+        true => Ok(key),
+        false => Err(Yes::Stopped),
+    }
 }
 
 pub fn shown<'a>(
@@ -44,24 +54,13 @@ pub fn shown<'a>(
         let script = ShownScript {
             name: one.script.clone(),
             line: one.line.clone(),
-            yes: yes(home, record, one),
+            yes: key(home, record, one).err().unwrap_or(Yes::Holds),
         };
         if !told.contains(&script) {
             told.push(script);
         }
     }
     told
-}
-
-fn yes(home: &Path, record: &Installed, one: &Called) -> Yes {
-    if key(home, record, one).is_some() {
-        return Yes::Holds;
-    }
-    match scripts::kept(home, &record.id, &one.script) {
-        Kept::Absent => Yes::Missing,
-        Kept::Here(kept) if kept.line(one.line.as_deref()).is_none() => Yes::Missing,
-        Kept::Here(_) | Kept::Unread => Yes::Lapsed,
-    }
 }
 
 #[cfg(test)]

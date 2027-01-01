@@ -4,8 +4,7 @@ use super::super::here::tests::{RUNS, Room, approves, holding_as};
 use super::*;
 
 #[test]
-fn a_script_is_told_as_missing_until_the_person_approves_it_and_as_lapsed_once_that_does_not_count()
-{
+fn a_script_says_whether_it_takes_a_yes_another_one_or_none_and_still_cannot_run() {
     let paths = Room::new().now().1;
     let home = paths.plugins();
     let record = holding_as(RUNS, &[KEEP]);
@@ -28,5 +27,7 @@ fn a_script_is_told_as_missing_until_the_person_approves_it_and_as_lapsed_once_t
     assert_eq!(yeses(&record), [Yes::Missing, Yes::Missing], "of another");
     approves(&paths, RUNS);
     assert_eq!(yeses(&record), [Yes::Holds, Yes::Missing], "not that line");
-    assert_eq!(yeses(&holding_as(RUNS, &[]))[0], Yes::Lapsed);
+    assert_eq!(yeses(&holding_as(RUNS, &[]))[0], Yes::Stopped);
+    scripts::set_rest(&home, RUNS, name, Some(scripts::Rest::PlaceTaken)).unwrap();
+    assert_eq!(yeses(&record)[0], Yes::Lapsed);
 }

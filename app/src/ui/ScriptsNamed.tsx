@@ -6,6 +6,7 @@ const SAID = {
   holds: "mirrorScript",
   missing: "mirrorScriptMissing",
   lapsed: "mirrorScriptLapsed",
+  stopped: "mirrorScriptStopped",
 } as const;
 
 export const scriptSaid = ({ name, line, yes }: ScriptNamed) =>

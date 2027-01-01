@@ -296,7 +296,8 @@ impl<'a> Ground<'a> {
 
         self.may_call(by, place)?;
         let (record, lent) = (self.record(by).ok_or(Why::Off)?, self.lent(by, place)?);
-        let key = super::naming::key(&self.paths.plugins(), record, one).ok_or(Why::Unapproved)?;
+        let key =
+            super::naming::key(&self.paths.plugins(), record, one).map_err(|_| Why::Unapproved)?;
         let there = wiring::hooks_place(lent.distro.as_deref()).map_err(|_| Why::Failed)?;
         if !there.open {
             return Err(Why::Failed);
