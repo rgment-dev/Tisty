@@ -48,11 +48,8 @@ mod platform;
 mod plugged;
 mod plugin_bridge;
 mod plugin_bridge_platform;
-mod plugin_copy;
-mod plugin_create;
 mod plugin_docs;
 mod plugin_events;
-mod plugin_journal;
 mod plugin_lending;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_mirroring;
@@ -60,12 +57,9 @@ mod plugin_mirroring;
 mod plugin_next;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_passing;
-mod plugin_rounds;
 #[cfg(test)]
 #[path = "plugin_samples_test.rs"]
 mod plugin_samples;
-mod plugin_save;
-mod plugin_sessions;
 mod plugin_sheets;
 mod plugins;
 mod queued;

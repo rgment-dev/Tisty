@@ -105,5 +105,5 @@ pub fn plugin_start(
 }
 
 #[cfg(test)]
-#[path = "plugin_create_test.rs"]
+#[path = "starting_test.rs"]
 mod tests;

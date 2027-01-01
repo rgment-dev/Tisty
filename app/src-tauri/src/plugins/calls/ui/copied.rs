@@ -80,5 +80,5 @@ pub fn plugin_copy(
 }
 
 #[cfg(test)]
-#[path = "plugin_copy_test.rs"]
+#[path = "copied_test.rs"]
 mod tests;

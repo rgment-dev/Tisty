@@ -1,9 +1,9 @@
 use serde_json::Value;
 use tisty_core::api::documents::out_of_sight::masked;
 use tisty_core::api::sharing::secrets_out::all_cut;
-use tisty_core::model::{LogEntry, Record, RecordKind, RecordStage, Task, TaskId};
+use tisty_core::model::{LogEntry, Record, RecordKind, RecordStage, Task};
 use tisty_core::state::State;
-use tisty_plugin::bridge::{Method, Target, holds, reaches};
+use tisty_plugin::bridge::{Method, Target, reaches};
 use tisty_plugin::calls::docs::cut_at;
 use tisty_plugin::calls::tasks::journal::{LONGEST_NOTE_SHOWN, NOTES_AT_ONCE};
 use tisty_plugin::calls::tasks::{
@@ -12,13 +12,13 @@ use tisty_plugin::calls::tasks::{
 use tisty_plugin::calls::{Fault, Id, Listed, json};
 use tisty_plugin::record::Installed;
 
-use crate::plugin_bridge::{Refused, lacks};
-use crate::plugins::door::reach::task_within;
+use crate::plugin_bridge::Refused;
+use crate::plugins::door::reach::task_read;
 use crate::plugins::kept::found::list_of;
 use crate::plugins::kept::hands::{author, client};
 
 const PERMISSION: &str = "tasks.journal";
-const READ: &str = "tasks.read";
+
 pub fn answered(
     state: &State,
     record: &Installed,
@@ -49,21 +49,6 @@ fn task_of<'a>(state: &'a State, record: &Installed, id: Id) -> Result<&'a Task,
         true => Ok(task),
         false => Err(Refused::Missing),
     }
-}
-
-pub fn task_read<'a>(
-    state: &'a State,
-    record: &Installed,
-    id: TaskId,
-) -> Result<&'a Task, Refused> {
-    if !holds(record, READ) {
-        return Err(lacks::of(record, READ));
-    }
-    state
-        .tasks
-        .get(&id)
-        .filter(|task| task_within(record, task))
-        .ok_or(Refused::Missing)
 }
 
 fn notes(state: &State, task: &Task, after: Option<Id>) -> Result<Listed<TaskNote>, Fault> {
@@ -150,5 +135,5 @@ fn told(state: &State, text: &str) -> String {
 }
 
 #[cfg(test)]
-#[path = "plugin_journal_test.rs"]
+#[path = "journal_test.rs"]
 mod tests;

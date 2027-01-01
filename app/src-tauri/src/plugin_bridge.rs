@@ -103,7 +103,7 @@ pub enum Planned {
     Own(String, crate::plugins::kept::own::Asked),
     Settings(Box<Installed>, crate::plugins::kept::settings::Named),
     Distros,
-    Sessions(crate::plugin_sessions::Asked),
+    Sessions(crate::plugins::calls::agents::sessions::Asked),
     Process(run_once::Asked),
 }
 
@@ -158,11 +158,12 @@ fn planned(
             Ok(Planned::Task(read, page))
         }
         Method::TasksListRecords | Method::TasksListNotes => {
-            let said = crate::plugin_journal::answered(state, record, method, args)?;
+            let said =
+                crate::plugins::calls::tasks::journal::answered(state, record, method, args)?;
             Ok(Planned::Ready(said))
         }
         Method::AgentsListSessions => {
-            let asked = crate::plugin_sessions::asked(state, record, args)?;
+            let asked = crate::plugins::calls::agents::sessions::asked(state, record, args)?;
             Ok(Planned::Sessions(asked))
         }
         Method::DocsList => {
@@ -337,7 +338,9 @@ fn finished(
         }
         Planned::Sessions(asked) => {
             let paths = brain.ok_or(Refused::Failed)?;
-            json(&crate::plugin_sessions::found(asked, paths))
+            json(&crate::plugins::calls::agents::sessions::found(
+                asked, paths,
+            ))
         }
         Planned::Distros => json(&crate::plugin_bridge_platform::distros()),
         Planned::Process(asked) => {

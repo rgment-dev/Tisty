@@ -12,7 +12,7 @@ use tisty_plugin::calls::tasks::Author;
 use tisty_plugin::calls::{Fault, read};
 use tisty_plugin::record::Installed;
 
-use crate::plugin_journal::task_read;
+use crate::plugins::door::reach::task_read;
 use crate::plugins::kept::hands::{author, client};
 
 struct Wrote {
@@ -96,5 +96,5 @@ fn clients(state: &State, task: &Task) -> Vec<AgentClient> {
 }
 
 #[cfg(test)]
-#[path = "plugin_sessions_test.rs"]
+#[path = "sessions_test.rs"]
 mod tests;

@@ -197,5 +197,5 @@ fn whose(window: &tauri::WebviewWindow, approved: &Approved, id: &str) -> Answer
 }
 
 #[cfg(test)]
-#[path = "plugin_save_test.rs"]
+#[path = "saved_test.rs"]
 mod tests;
