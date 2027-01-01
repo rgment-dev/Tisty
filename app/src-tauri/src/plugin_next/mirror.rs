@@ -41,6 +41,7 @@ pub mod removing;
 mod running;
 pub mod setting;
 pub mod shape;
+pub(crate) mod staying;
 pub mod unborn;
 pub mod undoing;
 pub mod yeses;

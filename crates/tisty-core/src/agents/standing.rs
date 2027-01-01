@@ -224,8 +224,9 @@ fn allowed(ledger: &Ledger, target: &Target) -> Result<(), Refused> {
     Ok(())
 }
 
-/// Whether a mirror is what keeps this file: this book still names it, as it was left, and nothing here may touch it.
-fn the_mirrors(ledger: &Ledger, target: &Target) -> bool {
+/// Whether a mirror is what keeps this file: this book still names it, as it was left, and nothing here may touch it. A
+/// side the person chooses of it is told to the mirror.
+pub fn the_mirrors(ledger: &Ledger, target: &Target) -> bool {
     ledger.went_over() && !target.shipped() && !shipped_copy(ledger, &target.at)
 }
 
@@ -395,7 +396,15 @@ fn skill_folder(target: &Target) -> Option<PathBuf> {
 
 fn writable(ledger: &Ledger, target: &Target) -> Result<Vec<u8>, Refused> {
     allowed(ledger, target)?;
-    if target.held || the_mirrors(ledger, target) {
+    match the_mirrors(ledger, target) {
+        true => Err(Refused::Held),
+        false => words_for(ledger, target),
+    }
+}
+
+fn words_for(ledger: &Ledger, target: &Target) -> Result<Vec<u8>, Refused> {
+    allowed(ledger, target)?;
+    if target.held {
         return Err(Refused::Held);
     }
     if target.agents_own() {
@@ -438,10 +447,11 @@ fn written_over(
     crate::linked::write_over(&super::folder(data), at, bytes, seen).map_err(Refused::from)
 }
 
+/// The words that stay there once the person chooses the document, whoever writes them.
 pub fn overwritable(ledger: &Ledger, target: &Target) -> Result<Vec<u8>, Refused> {
     match target.shipped() {
         true => Err(Refused::Foreign),
-        false => writable(ledger, target),
+        false => words_for(ledger, target),
     }
 }
 
@@ -457,7 +467,7 @@ pub fn vanished(ledger: &Ledger, target: &Target) -> bool {
     let absent = std::fs::symlink_metadata(&target.at)
         .is_err_and(|why| why.kind() == std::io::ErrorKind::NotFound);
     let gone = absent && ledger.written(&target.at).is_some();
-    if !gone || writable(ledger, target).is_err() {
+    if !gone || words_for(ledger, target).is_err() {
         return false;
     }
     match target.shipped() {
@@ -467,6 +477,12 @@ pub fn vanished(ledger: &Ledger, target: &Target) -> bool {
             Standing::Outside { now: None, .. }
         ),
     }
+}
+
+/// A file that is not there and the ledger never told of, as one that a mirror wrote first is once somebody takes it away.
+pub fn unwritten(ledger: &Ledger, target: &Target) -> bool {
+    let untold = the_mirrors(ledger, target) && ledger.written(&target.at).is_none();
+    untold && standing(ledger, target) == Standing::Write
 }
 
 pub fn restored(data: &Path, ledger: &mut Ledger, target: &Target) -> Result<(), Refused> {

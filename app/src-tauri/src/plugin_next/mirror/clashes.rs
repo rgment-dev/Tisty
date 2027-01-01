@@ -421,13 +421,21 @@ pub(super) fn on_table<T>(
     // A store nobody can read now is no reason to stop: what was read last still tells which two they are.
     let _ = crate::session::caught_up(session);
     let looked = Looked::of(session);
+    let records = wanted(&looked);
+    laid_out(&looked, &records, look)
+}
+
+pub(super) fn laid_out<T>(
+    looked: &Looked,
+    records: &[Installed],
+    look: impl FnOnce(&Table<'_>) -> Answer<T>,
+) -> Answer<T> {
     let failed = || Refusal::of("clashUnread");
     let book = looked.book().map_err(|_| failed())?;
-    let records = wanted(&looked);
     let told = on_this_computer(|on| {
-        let ground = Ground::of(on, &looked.paths, &records, named(&looked.state));
+        let ground = Ground::of(on, &looked.paths, records, named(&looked.state));
         let laid = ground.laid(&looked.state, &looked.here, &book);
-        look(&Table::of((&looked, &ground, &book), &records, &laid.due))
+        look(&Table::of((looked, &ground, &book), records, &laid.due))
     });
     told.ok_or_else(failed)?
 }
@@ -546,16 +554,19 @@ fn settled(
 
 /// All of it or none: what one yes lets go is of one document.
 pub(super) fn written(session: &Mutex<Session>, chosen: Chosen) -> Answer<Option<String>> {
-    let looked = Looked::of(session);
+    noted_down(&Looked::of(session), chosen.told)?;
+    Ok(chosen.tells)
+}
+
+pub(super) fn noted_down(looked: &Looked, all: Vec<(Spotted, Told)>) -> Answer<()> {
     let failed = || Refusal::of("clashUnread");
     let machine = looked.machine().ok_or_else(failed)?;
     Book::change(&looked.home(), machine, |book| {
-        for (one, told) in chosen.told {
+        for (one, told) in all {
             book.answer(one.spot(), told);
         }
     })
-    .map_err(|_| failed())?;
-    Ok(chosen.tells)
+    .map_err(|_| failed())
 }
 
 /// What waits so in one document. It costs nothing where no mirror is kept.
