@@ -837,6 +837,7 @@ impl Desk<'_> {
             to: draft.to.clone(),
             had,
             at: Some(Timestamp::now()),
+            over: draft.base.clone(),
         };
         let sent = self.drafts.sending(&self.key, &draft.id, sent);
         sent.map_err(refused)

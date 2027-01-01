@@ -690,6 +690,28 @@ fn a_page_that_types_through_its_save_keeps_what_another_wrote_though_it_is_told
 }
 
 #[test]
+fn an_older_page_that_types_during_a_save_takes_out_nothing_it_never_read() {
+    let room = room();
+    let who = scribe();
+    let doc = room.doc(LINES);
+    let was = room.print(&doc);
+    let theirs = LINES.replace("first", "first, theirs");
+    room.else_writes(&doc, &theirs);
+    let mine = theirs.replace("second", "second, mine");
+    let draft = hold_of(&room, PAGE, &doc, (&mine, &room.print(&doc)), None);
+    let out = room.drafts.one(&key_of(&who), &draft).unwrap();
+    let older = LINES.replace("# Book", "# Book, hers");
+    let held = hold_of(&room, Page::one("older"), &doc, (&older, &was), None);
+    assert_eq!(held, draft);
+    let saved = room.at(&who, PAGE, |desk| desk.in_doc(&out, &doc, Some(theirs)));
+    assert!(saved.is_ok());
+    assert_eq!(room.body(&doc), mine);
+
+    save(&room, &who, PAGE, &draft).unwrap();
+    assert_eq!(room.body(&doc), mine.replace("# Book", "# Book, hers"));
+}
+
+#[test]
 fn a_save_said_twice_tells_its_print_though_the_page_read_the_document_since() {
     let room = room();
     let who = scribe();
@@ -722,6 +744,7 @@ fn a_first_entry_not_written_is_not_taken_for_one_an_older_document_says() {
         },
         had: 0,
         at: Some(at),
+        over: None,
     };
     let reads = |at: Timestamp| room.at(&who, PAGE, |desk| desk.reads(&sent(at)));
     assert!(reads(Timestamp::UNIX_EPOCH));

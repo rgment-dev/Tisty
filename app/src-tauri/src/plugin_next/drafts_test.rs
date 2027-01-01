@@ -629,6 +629,7 @@ fn a_new_entry_cut_right_after_it_was_written_is_not_written_twice() {
                     to: kept.to.clone(),
                     had,
                     at: None,
+                    over: None,
                 };
                 assert!(had >= was, "{kind}");
                 let sending = |out| room.drafts.sending(&key_of(&who), &held.draft.id, out);
@@ -664,6 +665,7 @@ fn words_that_were_there_before_do_not_pass_for_the_ones_that_never_went_in() {
         to: kept.to.clone(),
         had: times(&body, "ideas", &kept.text),
         at: None,
+        over: None,
     };
     room.drafts.sending(&key_of(&who), id, out).unwrap();
     room.again();
