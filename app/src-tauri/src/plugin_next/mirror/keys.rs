@@ -180,11 +180,17 @@ impl Keys for KeysHere {
             found: veiled::veiled(&text, what.hides, &seal).found,
             keys,
         };
-        // Covering them all would take from the document the ones the person has in it, so they say it first.
-        let waits = holds(record, PASS) || !one.keys.is_disjoint(&had);
         let now = self.readers(&by, record).ok_or(Why::Failed)?;
         let private = self.paths.private();
-        match plugin_passing::said_coming_in(&private, record, (&from, &one), &now) {
+        let of_it = kept::said_of_it(&private, &record.id, &from, &one);
+        // Covering them all would take from the document the ones the person has in it, so they say it of that very file.
+        let takes = !one.keys.is_disjoint(&had);
+        let left = matches!(of_it, Some((Word::LeftOut, _)));
+        let waits = holds(record, PASS) || takes || left;
+        let said = plugin_passing::said_coming_in(&private, record, (&from, &one), &now);
+        let enough =
+            |word: &Word| *word != Word::Covered || !takes || of_it == Some((Word::Covered, true));
+        match said.filter(enough) {
             Some(Word::AsIs) => Ok(Seal::open()),
             Some(Word::Covered) => Ok(seal),
             Some(Word::LeftOut) => Err(Why::Secret),
@@ -210,12 +216,14 @@ pub fn waits(seen: &Foreseen) -> bool {
 
 /// How many passwords of its file came in covered, and since then it goes no way but in.
 pub fn covered(book: &Book, one: &Thing<'_>) -> usize {
-    book.row(one.spot()).map_or(0, |row| row.hid)
+    let row = book.row(one.spot()).filter(|row| row.doc == one.doc);
+    row.map_or(0, |row| row.hid)
 }
 
 /// Whether nothing else of it is for the person to say first.
 pub fn stands_covered(book: &Book, one: &Thing<'_>, seen: &Foreseen) -> bool {
-    let still = matches!(seen.act, Act::Rest | Act::Note | Act::Wait(Why::OnlyBack));
+    let stays = Act::Wait(Why::OnlyBack) == seen.act || Act::Wait(Why::NotOut) == seen.act;
+    let still = stays || matches!(seen.act, Act::Rest | Act::Note);
     still && covered(book, one) > 0
 }
 

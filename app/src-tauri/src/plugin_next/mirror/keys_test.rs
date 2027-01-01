@@ -532,6 +532,62 @@ fn a_file_that_comes_with_another_password_since_the_yes_is_asked_about_again() 
 }
 
 #[test]
+fn a_document_that_has_a_password_is_asked_about_though_its_folder_was_said_to_come_covered() {
+    let mut bed = comes(PASSES);
+    bed.rounds();
+    let asked = bed.asked(0);
+    bed.says_in(Word::AsIs, (&asked.from, Some(&asked.all[0])));
+    assert_eq!(bed.rounds(), [Act::Bring]);
+    bed.says_in(Word::Covered, (&asked.from, None));
+    bed.outside(&format!("{}{OTHER}\n", with(KEY)));
+    assert_eq!((bed.rounds(), bed.doc()), (vec![ASKED], with(KEY)));
+    let asked = bed.asked(0);
+    bed.says_in(Word::Covered, (&asked.from, Some(&asked.all[0])));
+    assert_eq!(bed.rounds(), [Act::Bring]);
+    assert!(!bed.doc().contains(KEY));
+}
+
+#[test]
+fn a_file_left_out_waits_for_the_person_when_its_password_changes() {
+    for of_all in [false, true] {
+        let mut bed = comes(EVERY);
+        bed.rounds();
+        let (asked, had) = (bed.one(), bed.doc());
+        bed.says_in(Word::LeftOut, (&asked.from, Some(&asked.what)));
+        if of_all {
+            bed.says_in(Word::Covered, (&asked.from, None));
+        }
+        bed.outside(&format!("{}later\n", with(OTHER)));
+        assert_eq!((bed.rounds(), bed.doc()), (vec![ASKED], had));
+    }
+}
+
+#[test]
+fn what_came_covered_is_told_while_its_plugin_may_not_write_out() {
+    let mut bed = comes(EVERY);
+    bed.rounds();
+    bed.types("# Trip\n\nmine\n");
+    bed.record = holding(&["mirror.in", "docs.read"]);
+    let [told] = &bed.told(0)[..] else { panic!() };
+    assert_eq!((told.asks, told.covered), (Asks::Covered, 1));
+}
+
+#[test]
+fn what_came_covered_to_a_document_is_told_of_that_one_alone() {
+    let mut bed = comes(EVERY);
+    bed.rounds();
+    let told = bed.on(|table| {
+        let one = &table.things[0];
+        let other = Thing {
+            doc: "another",
+            ..one.clone()
+        };
+        [one, &other].map(|one| covered(table.book, one))
+    });
+    assert_eq!(told, [1, 0]);
+}
+
+#[test]
 fn what_is_said_of_what_comes_is_of_one_computer_and_not_of_what_goes() {
     let (mut here, mut there) = (comes(PASSES), comes(PASSES));
     here.rounds();
