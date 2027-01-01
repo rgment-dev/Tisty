@@ -356,6 +356,63 @@ fn a_clash_opens_by_its_print_until_a_side_says_something_else_and_goes_once_it_
 }
 
 #[test]
+fn the_print_of_a_clash_is_made_with_the_key_of_this_computer() {
+    let bed = both_ways();
+    let record = listing(EVERY);
+    let print = || {
+        let all = bed.listed(&record, json!({}));
+        all[0]["print"].as_str().unwrap().to_owned()
+    };
+    let opens = |print: &str| {
+        let asked = json!({ "review": bed.review(), "print": print });
+        let asked = serde_json::from_value(asked).unwrap();
+        may_open(&bed.room.session, &record, &asked).map_err(|one| one.why)
+    };
+    let here = print();
+    assert_eq!(print(), here, "the same while neither side changes");
+
+    // As they were before the key, and as anybody makes them.
+    let plain = |words: &[u8]| tisty_plugin::package::sha256(words);
+    let shown = bed.shown();
+    let both = plain([shown.here, shown.there].join("\n").as_bytes());
+    for told in [&both, &plain(&std::fs::read(&bed.at).unwrap())] {
+        assert_ne!(here[..32], told[..32]);
+        assert_eq!(opens(&told[..32]), Err(Refused::Changed));
+    }
+
+    let private = bed.room.now().1.private();
+    std::fs::write(private.join("veil-key"), [7; 32]).unwrap();
+    assert_ne!(print(), here, "another computer has another key");
+    assert_eq!(opens(&here), Err(Refused::Changed));
+    assert_eq!(opens(&print()), Ok(bed.review()));
+    bed.chooses(&bed.review(), Keep::File, &saw(&bed.shown()))
+        .unwrap();
+}
+
+#[test]
+fn with_no_key_the_mirrors_are_still_told_and_only_the_print_of_a_clash_is_not() {
+    let bed = both_ways();
+    let record = listing(EVERY);
+    let key = bed.room.now().1.private().join("veil-key");
+    let _ = std::fs::remove_file(&key);
+    std::fs::create_dir_all(&key).unwrap();
+    bed.room.book.keep(&bed.room.now().1.mirrors()).unwrap();
+
+    let (cards, torn) = list::known(&Looked::of(&bed.room.session), &record).unwrap();
+    assert_eq!((cards.len(), torn.len()), (1, 1));
+    let no = list::torn(&bed.room.session, &record).unwrap_err();
+    assert_eq!(no.why, Refused::Failed);
+    let opens = |asked: serde_json::Value| {
+        let asked = serde_json::from_value(asked).unwrap();
+        may_open(&bed.room.session, &record, &asked).map_err(|one| one.why)
+    };
+    let review = bed.review();
+    assert_eq!(opens(json!({ "review": review })), Ok(review.clone()));
+    let with = json!({ "review": review, "print": "0" });
+    assert_eq!(opens(with), Err(Refused::Failed));
+}
+
+#[test]
 fn a_book_nobody_can_read_hides_only_the_clashes() {
     let bed = both_ways();
     let record = listing(EVERY);

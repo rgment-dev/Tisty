@@ -513,7 +513,6 @@ fn who_may_not_read_a_document_hears_nothing_of_what_became_of_another_proposal(
 
     assert_eq!(room.proposes(&who, change(&page, UNO, TRES)), first);
     assert_eq!(room.card_of(&who, &first)["notes"], json!([]));
-    assert_eq!(room.card_of(&who, &first)["print"], print_of_text(TRES));
 }
 
 #[test]
@@ -1055,7 +1054,6 @@ fn a_card_says_what_waits_and_whether_it_is_the_plugins_own() {
     assert_eq!(card["by"]["kind"], "plugin", "{card}");
     assert_eq!(card["why"], "because");
     assert_eq!(card["title"], "Acta");
-    assert_eq!(card["print"], print_of_text(DOS));
     assert_eq!(card["notes"], json!([]));
     assert_eq!(card["mine"], true);
     let new = room.card_of(&who, &theirs);
@@ -1459,16 +1457,40 @@ fn open_is_missing_out_of_reach_unknown_or_badly_formed() {
 }
 
 #[test]
-fn open_with_the_print_of_other_words_is_changed() {
+fn what_waits_opens_by_the_print_made_with_the_key_of_this_computer_and_by_no_other() {
     let room = room();
+    let who = all_of_it();
+    let painter = Whose {
+        plugin: "painter".to_owned(),
+        loose: false,
+    };
     let review = room.lay_new(None, UNO, 1);
-    let args = |print: String| json!({ "review": review, "print": print });
+    let same = room.lay(&painter, None, None, UNO, 2);
+    let print = |review: &str| {
+        let card = room.card_of(&who, review);
+        card["print"].as_str().unwrap().to_owned()
+    };
+    let args = |print: &str| json!({ "review": review, "print": print });
+    let here = print(&review);
 
-    assert_eq!(
-        room.no(&all_of_it(), "reviews.open", args(print_of_text(DOS))),
-        Refused::Changed
-    );
-    room.ok(&all_of_it(), "reviews.open", args(print_of_text(UNO)));
+    for other in [print_of_text(UNO), print_of_text(DOS), print(&same)] {
+        let no = room.no(&who, "reviews.open", args(&other));
+        assert_eq!(no, Refused::Changed);
+    }
+    room.ok(&who, "reviews.open", args(&here));
+
+    let key = room.paths().private().join("veil-key");
+    std::fs::write(&key, [7; 32]).unwrap();
+    let no = room.no(&who, "reviews.open", args(&here));
+    assert_eq!(no, Refused::Changed);
+    room.ok(&who, "reviews.open", args(&print(&review)));
+
+    std::fs::remove_file(&key).unwrap();
+    std::fs::create_dir(&key).unwrap();
+    assert_eq!(print(&review), "", "with no key it is still listed");
+    let no = room.no(&who, "reviews.open", args(""));
+    assert_eq!(no, Refused::Failed);
+    room.ok(&who, "reviews.open", json!({ "review": review }));
 }
 
 #[test]

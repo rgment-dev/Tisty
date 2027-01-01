@@ -46,7 +46,7 @@ pub fn name(from: &str, seen: &Foreseen) -> String {
     named_by(from, &seen.doc, &seen.at, seen.part.as_ref())
 }
 
-/// Names what both sides say now, and tells neither.
+/// Names what both sides say now, for Tisty alone: a plugin is told it as `list::as_told` makes it.
 pub fn print_of(seen: &Foreseen) -> String {
     let side = |print: &Option<String>| print.clone().unwrap_or_default();
     let said = [side(&seen.here), side(&seen.there)].join("\n");
@@ -439,15 +439,21 @@ pub fn may_open(
     asked: &ReviewsOpen,
 ) -> Result<String, Fault> {
     let review = asked.review.as_str();
-    let (cards, torn) = list::known(&Looked::of(session), record)?;
+    let looked = Looked::of(session);
+    let (cards, torn) = list::known(&looked, record)?;
     let torn = torn.into_iter().find(|one| one.review == review);
     let waits = |one: &MirrorCard| one.review.as_deref() == Some(review);
+    if torn.is_none() && !cards.iter().any(waits) {
+        return Err(Refused::Missing.into());
+    }
+    let Some(saw) = &asked.print.0 else {
+        return Ok(review.to_owned());
+    };
     // Only of a clash is it told a print: with one, what waits there now is another thing.
-    let now = torn.map(|one| one.print);
-    match &asked.print.0 {
-        _ if now.is_none() && !cards.iter().any(waits) => Err(Refused::Missing.into()),
-        Some(saw) if now.as_ref() != Some(saw) => Err(Refused::Changed.into()),
-        _ => Ok(review.to_owned()),
+    let now = list::as_told(&looked, torn.into_iter().collect())?;
+    match now.iter().any(|one| one.print == *saw) {
+        true => Ok(review.to_owned()),
+        false => Err(Refused::Changed.into()),
     }
 }
 

@@ -10,6 +10,7 @@ use tisty_core::api::documents::docs::{self, print_of_text};
 use tisty_core::api::documents::places::Making;
 use tisty_core::api::documents::policy;
 use tisty_core::api::mcp::agent::through_plugin;
+use tisty_core::api::sharing::veiled::VeilKey;
 use tisty_core::api::syncing::agents::{self, Card, Kind as Written};
 use tisty_core::event::{DocAdd, Event, Said as Told, Thing as Kept};
 use tisty_core::model::{FolderId, Kept as Paper};
@@ -228,6 +229,16 @@ fn torn_waits(one: &Torn) -> Option<Waits> {
         title: one.title.clone().unwrap_or_default(),
         why: None,
     })
+}
+
+/// What a plugin is told its words by, made with the key of this computer. That of a clash comes made, and those of an
+/// assistant go by the one `agents.*` tells.
+fn told_print(now: &Session, one: &Waits) -> Result<String, Fault> {
+    if !matches!(one.name, Name::Proposed(_) | Name::Called(_)) {
+        return Ok(one.print.clone());
+    }
+    let key = VeilKey::here(&now.paths.private()).map_err(|_| Refused::Failed)?;
+    Ok(key.print(&format!("{}\0review", one.name), one.print.as_bytes()))
 }
 
 /// What a plugin is shown of what waits. What it proposed itself says only its own words to who may not read the rest.
@@ -835,7 +846,8 @@ impl Desk<'_> {
             at: one.at.to_string(),
             said: native::with(lang, key, &[("name", &called)]),
             title,
-            print: one.print.clone(),
+            // With no key it is still told that it waits, with a print that opens nothing.
+            print: told_print(now, one).unwrap_or_default(),
             why: one.why.as_deref().map(veiled_text),
             notes: Vec::new(),
             mine: is_own(self.record, one),
@@ -871,11 +883,8 @@ impl Desk<'_> {
             .find(|one| one.name == name)
             .filter(|one| shown(&now, self.record, one))
             .ok_or(Refused::Missing)?;
-        if asked
-            .print
-            .0
-            .as_ref()
-            .is_some_and(|seen| *seen != one.print)
+        if let Some(seen) = &asked.print.0
+            && *seen != told_print(&now, &one)?
         {
             return Err(Refused::Changed.into());
         }
