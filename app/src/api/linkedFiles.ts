@@ -251,6 +251,8 @@ export interface Brought {
   refused: Refused[];
   round: Rounded;
   syncs: boolean;
+  /** The assistants with something the person paused by hand in the mirrors: a yes to syncing leaves it so. */
+  paused: string[];
 }
 
 export const agentsState = (): Promise<AgentsState> => invoke("agents_state");
@@ -271,6 +273,10 @@ export const agentsKeep = (at: string, tisty: boolean): Promise<Rounded> =>
 
 export const agentsTurn = (assistant: string | null, on: boolean): Promise<Rounded> =>
   invoke("agents_turn", { assistant, on });
+
+/// In how many of its folders each switch that is off still has something paused, once the person resumed the rest. The
+/// switch of every agent goes by "".
+export const agentsLeftPaused = (): Promise<Record<string, number>> => invoke("agents_left_paused");
 
 export const agentsRound = oneBehind((): Promise<Rounded> => invoke("agents_round"));
 

@@ -145,7 +145,6 @@ pub(crate) fn noted(homes: &Homes, gate: &Gate, ledger: &mut Ledger) -> (bool, V
 }
 
 /// Only what a round goes to: a file that waits for the line that names it is left out.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn going_to(homes: &Homes, gate: &Gate, ledger: &Ledger) -> Vec<agents::Target> {
     let led = |one: &Placed| !one.lead_in.as_ref().is_some_and(|lead| unled(ledger, lead));
     let all = places::targets(homes, gate, ledger).into_iter().filter(led);

@@ -6,6 +6,7 @@ import {
   type AgentsState,
   type AssistantSeen,
   agentsLead,
+  agentsLeftPaused,
   agentsLook,
   agentsRestore,
   agentsStage,
@@ -31,7 +32,10 @@ const plain =
 const small = `mt-2 self-start ${plain}`;
 const yes = "rounded-md border border-accent px-2.5 py-0.5 text-[12.5px] text-accent";
 
-const whyOf = (look: AgentsLook, one: AssistantSeen): string | undefined => {
+type Left = Record<string, number>;
+
+const whyOf = (look: AgentsLook, left: Left, one: AssistantSeen): string | undefined => {
+  if (!one.on && left[one.id]) return fill("agentsSettingsLeft", String(left[one.id]));
   if (!one.on) return t("agentsSettingsOff");
   if (look.unled.includes(one.id)) return t("agentsSettingsUnled");
   return one.files.length === 0 ? fill("agentsNothingYet", one.name) : undefined;
@@ -44,6 +48,7 @@ export default function AgentsSettings({
 }: Readonly<{ fail: (word?: Word) => void; quietly: Run }>) {
   const [state, setState] = useState<AgentsState>();
   const [look, setLook] = useState<AgentsLook>();
+  const [left, setLeft] = useState<Left>({});
   const setTrouble = fail;
   const hidden = agentsHidden(useHidden(), state?.folder);
   const stage = state ? agentsStage(state.folder, state) : null;
@@ -54,7 +59,12 @@ export default function AgentsSettings({
       .then((now) => {
         setState(now);
         if (!now.consented) return setLook(undefined);
-        return agentsLook().then(setLook);
+        // With the count unread, the switches still show, with what they said before.
+        const count = agentsLeftPaused().catch((): Left => ({}));
+        return Promise.all([agentsLook(), count]).then(([look, left]) => {
+          setLook(look);
+          setLeft(left);
+        });
       })
       .catch((e) => setTrouble({ card: "wiring", text: saidPlainly(e) }));
   }, [setTrouble]);
@@ -111,6 +121,11 @@ export default function AgentsSettings({
       {stage === "brought" && (
         <div className="mt-3">
           <p className="text-[12.5px] text-soft">{t("agentsNotSynced")}</p>
+          {left[""] > 0 && (
+            <p className="mt-0.5 text-[12.5px] text-soft">
+              {fill("agentsSettingsLeft", String(left[""]))}
+            </p>
+          )}
           <div className="flex gap-2">
             <button type="button" onClick={syncAgents} className={small}>
               {t("agentsSync")}
@@ -137,7 +152,7 @@ export default function AgentsSettings({
         </>
       )}
       {stage === "syncs" && look && (
-        <Syncing look={look} answered={answered} hideButton={hideButton} />
+        <Syncing look={look} left={left} answered={answered} hideButton={hideButton} />
       )}
       {stage !== "syncs" && look && <Stayed look={look} />}
       {look && look.vanished > 0 && (
@@ -267,10 +282,12 @@ function Stayed({ look }: Readonly<{ look: AgentsLook }>) {
 
 function Syncing({
   look,
+  left,
   answered,
   hideButton,
 }: Readonly<{
   look: AgentsLook;
+  left: Left;
   answered: (step: Promise<unknown>) => void;
   hideButton: ReactNode;
 }>) {
@@ -321,7 +338,7 @@ function Syncing({
                 {fill("agentsSettingsOne", one.name)}
               </span>
             }
-            why={whyOf(look, one)}
+            why={whyOf(look, left, one)}
             which="wiring"
           >
             <Knob

@@ -21,6 +21,7 @@ const ipc = vi.hoisted(() => ({
   refuses: "",
   state: null as unknown,
   look: null as unknown,
+  left: {} as Record<string, number>,
   restored: null as unknown,
   readers: [] as unknown[],
 }));
@@ -32,6 +33,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (cmd === ipc.refuses) return Promise.reject(new Error("It failed"));
     if (cmd === "agents_state") return Promise.resolve(ipc.state);
     if (cmd === "agents_look") return Promise.resolve(ipc.look);
+    if (cmd === "agents_left_paused") return Promise.resolve(ipc.left);
     if (cmd.startsWith("agents_skill_reader")) return Promise.resolve(ipc.readers);
     if (cmd === "agents_restore" && ipc.restored) return Promise.resolve(ipc.restored);
     return Promise.resolve({ told: [], both: [], loose: [], unled: [] });
@@ -81,6 +83,7 @@ beforeEach(() => {
   ipc.refuses = "";
   ipc.state = state();
   ipc.look = look();
+  ipc.left = {};
   ipc.restored = null;
   ipc.readers = [];
 });
@@ -293,6 +296,31 @@ describe("the Agents card in Settings", () => {
         args: { assistant: "claude", on: true },
       }),
     );
+  });
+
+  const shown = () =>
+    render(
+      <LiveRows>
+        {(cards) => <AgentsSettings fail={cards.fail} quietly={cards.quietly} />}
+      </LiveRows>,
+    );
+
+  it("says what is still paused of an assistant that stays off", async () => {
+    ipc.state = state({ folder: "A", consented: true });
+    ipc.look = look({ assistants: [{ id: "claude", name: "Claude", on: false, files: [] }] });
+    ipc.left = { claude: 2 };
+    shown();
+    expect(await screen.findByText(/still paused in 2 of its folders/)).toBeTruthy();
+    expect(screen.queryByText(/Not synced: its files stay as they are/)).toBeNull();
+  });
+
+  it("says it next to Sync while all of them stay off", async () => {
+    ipc.state = state({ folder: "A", consented: true, allOn: false });
+    ipc.look = look({ allOn: false });
+    ipc.left = { "": 1 };
+    shown();
+    expect(await screen.findByText(/still paused in 1 of its folders/)).toBeTruthy();
+    expect(screen.getByText("Not synced with your agents")).toBeTruthy();
   });
 
   it("asks for a review of what waits while it syncs", async () => {

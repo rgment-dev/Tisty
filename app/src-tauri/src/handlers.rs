@@ -47,6 +47,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::agents_wsl::agents_wsl_set,
         answers::agents_wsl::agents_wsl_round,
         answers::agents_sync::agents_turn,
+        answers::agents_switched::agents_left_paused,
         answers::agents_readers::agents_skill_readers,
         answers::agents_readers::agents_skill_reader_let,
         answers::agents_sync::agents_round,

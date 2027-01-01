@@ -15,6 +15,7 @@ use tisty_plugin::watching::MIRROR;
 
 use super::Asked;
 use crate::Session;
+use crate::answers::agents_switched::{self, LetGo};
 use crate::plugin_bridge::folders::{folder_judged, folder_known};
 use crate::plugin_bridge::lacks;
 use crate::plugins::door::reach::{doc_judged, doc_reached, doc_within};
@@ -98,8 +99,17 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         "mirror.pause" => {
             let args = read::<MirrorPause>(asked.args)?;
             caught_up(&session)?;
+            let mirror = args.mirror.0.as_ref().map(|one| one.as_str());
+            let place = args.place.0.as_ref().map(|one| one.as_str());
+            let (id, let_go) = (&asked.record.id, LetGo { mirror, place });
+            let off = !args.paused
+                && agents_switched::off_by_switch(&session, id, &let_go)
+                    .map_err(|_| Refused::Failed)?;
+            if off {
+                return Ok(json(&settled(Outcome::Waiting))?);
+            }
             let answer = pausing::pause(&session, asked.record, &args, pausing::Who::Plugin)?;
-            super::live::moved(asked.app, MIRROR, Some(&asked.record.id));
+            super::live::moved(asked.app, MIRROR, Some(id));
             crate::plugin_mirroring::noted(asked.app);
             Ok(json(&settled(answer))?)
         }

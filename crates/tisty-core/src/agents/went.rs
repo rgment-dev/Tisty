@@ -1,13 +1,15 @@
 //! What went over from the old book of Agents to its mirrors on this computer, and what goes back so that an earlier
 //! Tisty holds what the person stopped. Nothing here is for a plugin to call.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::carried::{Carried, FOR_ALL, Old, Room, carried, links, room};
+use super::carried::{
+    Carried, FOR_ALL, Old, Room, SHARED, assistant_of, carried, links, room, turned_off,
+};
 use super::homes::KNOWN;
 use super::{Ledger, Refused};
 use crate::State;
@@ -32,6 +34,9 @@ pub struct Went {
     /// The places that went over, with their copies: each once, so what the person throws away later does not come back.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     copied: BTreeSet<String>,
+    /// The assistant each link of the shared folder went by the last time it was looked at.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    shared: BTreeMap<String, String>,
 }
 
 /// The links that are not set yet, of those with a folder on this computer. One the person took away is not set again,
@@ -249,6 +254,21 @@ impl Went {
         Ok(())
     }
 
+    pub(super) fn paused(&self) -> impl Iterator<Item = &Pause> {
+        self.paused.iter()
+    }
+
+    /// Whether the shared folder went by another assistant the last time it was looked at.
+    fn passes(&self, rooms: &[Room<'_>], key: &str, place: &str) -> bool {
+        let was = self.shared.get(key).filter(|_| place == SHARED);
+        was.is_some_and(|was| assistant_of(rooms, key, place) != Some(was))
+    }
+
+    /// Notes who each link of the shared folder goes by now, and gives back what was noted before.
+    pub(super) fn shares(&mut self, now: BTreeMap<String, String>) -> BTreeMap<String, String> {
+        std::mem::replace(&mut self.shared, now)
+    }
+
     /// Nothing went, for whoever asks from now on.
     pub(super) fn forget(data: &Path) -> std::io::Result<()> {
         match std::fs::remove_file(super::folder(data).join(NAMED)) {
@@ -398,11 +418,10 @@ impl Went {
             .collect();
         // A place paused whole is told by its assistant, and what the old book held back first it still does.
         let mut alone = book.clone();
-        // The switch of all of them still says it there, and no assistant was turned off by itself for it.
+        // A switch already says it there, and nobody else who reads that folder was turned off for it.
         let mut by_place = book.clone();
-        let by_all = |one: &&Pause| one.doc.is_none() && one.place.is_none();
-        for one in (self.paused.iter()).filter(|one| ledger.is_all_off() && by_all(one)) {
-            by_place.pause_aside(one.clone(), false);
+        for one in turned_off(ledger, rooms, whose) {
+            by_place.pause_aside(one, false);
         }
         for one in &self.paused {
             alone.pause(one.clone(), false);
@@ -414,8 +433,9 @@ impl Went {
                 .any(|one| one.name() == *mirror && book.granted(mirror, &one.print()).is_some());
             let went = self.links.contains(*key);
             let given_up = !agreed && (went || taken_away(state, whose, key));
-            // No document has an empty name, so only a pause of the whole place answers to one.
-            let still = by_place.paused(mirror, "", place);
+            // No document has an empty name, so only a pause of the whole place answers to one. What stands still there for
+            // whoever read it before says nothing of who reads it now, until the next round hands it over.
+            let still = by_place.paused(mirror, "", place) && !self.passes(rooms, key, place);
             if given_up || (self.copied.contains(*place) && taken) || still {
                 shut(ledger, rooms, key, place);
             }
@@ -462,7 +482,11 @@ fn shut(ledger: &mut Ledger, rooms: &[Room<'_>], key: &str, place: &str) {
 }
 
 /// Whoever a link writes for, also with their folder away: it may be back when an earlier Tisty looks.
-fn assistants<'a>(rooms: &'a [Room<'a>], key: &'a str, place: &'a str) -> BTreeSet<&'a str> {
+pub(super) fn assistants<'a>(
+    rooms: &'a [Room<'a>],
+    key: &'a str,
+    place: &'a str,
+) -> BTreeSet<&'a str> {
     let known = |one: &&str| KNOWN.contains(one);
     let own = key.split('-').next().filter(known);
     let shared = match own.is_some_and(|one| room(rooms, one).is_some()) {

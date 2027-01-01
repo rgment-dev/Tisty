@@ -387,6 +387,11 @@ export default function AgentsFirst({
         <p className="text-[13px] leading-relaxed text-soft">
           {broughtSaid(brought.made, brought.syncs)}
         </p>
+        {brought.paused.length > 0 && (
+          <p className="mt-3 text-[12.5px] text-soft">
+            {fill("agentsBroughtPaused", listed(brought.paused.map(agentNamed)))}
+          </p>
+        )}
         {brought.refused.length > 0 && (
           <>
             <p className="mt-3 text-[12.5px] text-soft">{t("agentsRefused")}</p>

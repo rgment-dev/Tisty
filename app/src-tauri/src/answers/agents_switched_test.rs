@@ -1,8 +1,10 @@
-use tisty_core::api::syncing::mirror::named;
+use tisty_core::api::syncing::agents;
+use tisty_core::api::syncing::mirror::{Pause, named};
+use tisty_core::model::Kept;
 
 use super::*;
 use crate::answers::agents_sync::tests::{HERE, Room as Lab, room};
-use crate::answers::agents_sync::{consented_here, turned};
+use crate::answers::agents_sync::{brought_home, consented_here, turned};
 
 fn went_over() -> Lab {
     let mut room = room();
@@ -175,4 +177,56 @@ fn a_link_with_no_folder_here_stands_still_while_all_are_off() {
     assert!(book(&room).paused(&cursor, "any", "cursor"));
     turn(&room, None, true).unwrap();
     assert!(!book(&room).paused(&cursor, "any", "cursor"));
+}
+
+#[test]
+fn a_yes_to_syncing_names_what_the_person_paused_by_hand_and_leaves_it_so() {
+    let mut room = went_over();
+    turn(&room, None, false).unwrap();
+    let one = Pause {
+        doc: Some("one".into()),
+        ..whole("copilot-main")
+    };
+    says(&room, |book| book.pause(one.clone(), true));
+    let (ledger, _, _) = consented_here(&room.session, &room.homes, HERE, Some(true)).unwrap();
+
+    let told = brought_home(&mut room.session, &room.homes, ledger, &[], Vec::new()).unwrap();
+
+    assert_eq!(told.paused, ["copilot"]);
+    assert!(book(&room).stands_still(&one));
+    assert_eq!(paused(&room), [""; 0]);
+}
+
+#[test]
+fn a_document_stopped_by_itself_on_going_over_goes_on_with_the_switch_of_its_assistant() {
+    let mut room = went_over();
+    room.bring(&[".codex/AGENTS.md"]);
+    let mut docs = room.session.state.docs.values();
+    let held = |one: &&Kept| {
+        let says = tisty_core::docs::read(&room.session.paths.docs(), &one.file).unwrap();
+        says.contains("codex/rule/AGENTS.md")
+    };
+    let alone = Pause {
+        doc: Some(docs.find(held).unwrap().id.to_string()),
+        place: Some("codex".into()),
+        ..whole("codex-override")
+    };
+    let machine = tisty_core::machine::here().unwrap();
+    let went = serde_json::json!({
+        "machine": machine, "links": [], "paused": [alone], "let_out": [],
+    });
+    let at = agents::folder(room.session.paths.data()).join("went.json");
+    std::fs::write(at, went.to_string()).unwrap();
+    says(&room, |book| book.pause_aside(alone.clone(), true));
+
+    turn(&room, Some("claude"), true).unwrap();
+    assert!(book(&room).stands_still(&alone), "it is of another");
+
+    turn(&room, Some("codex"), true).unwrap();
+    assert!(!book(&room).stands_still(&alone));
+
+    says(&room, |book| book.pause(alone.clone(), true));
+    turn(&room, Some("codex"), false).unwrap();
+    turn(&room, Some("codex"), true).unwrap();
+    assert!(book(&room).stands_still(&alone), "the person holds it back");
 }

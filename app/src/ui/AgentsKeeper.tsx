@@ -101,11 +101,13 @@ export default function AgentsKeeper() {
     for (const name of looked()) agentsWslRound(name, false).catch(() => undefined);
   }, []);
 
-  // An assistant's proposal changes no document the sidebar lists, so the log stirring is the only sign of it.
+  // An assistant's proposal changes no document the sidebar lists, so the log stirring is the only sign of it. A switch
+  // may turn in another window, or with what goes on in the mirrors.
   useEffect(() => {
-    const stirred = onTold("stirred", () => window.dispatchEvent(new Event(AGENTS_CHANGED)));
+    const again = () => window.dispatchEvent(new Event(AGENTS_CHANGED));
+    const heard = [onTold("stirred", again), onTold("agentsTurned", again)];
     return () => {
-      stirred.then((off) => off()).catch(() => undefined);
+      for (const one of heard) one.then((off) => off()).catch(() => undefined);
     };
   }, []);
 

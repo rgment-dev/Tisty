@@ -15,6 +15,8 @@ use crate::model::DocId;
 
 /// The link of the rules for every assistant. Each of them waits its first time on each computer.
 pub(super) const FOR_ALL: &str = "all-rules";
+/// Its folder is of whoever reads it, and that one changes as the assistants come and go.
+pub(super) const SHARED: &str = "agents";
 
 /// The mirrors that stand for what Agents does, and where each of their places is suggested. Whoever sets one of them
 /// says it with these very words: said another way, it is another mirror and the person is asked again.
@@ -95,7 +97,7 @@ pub fn carried(old: &Old<'_>, state: &State, laid: &Laid) -> Option<Carried> {
     let links = links();
     let goes = going(old, &links, state, laid);
     let mut all = Carried {
-        stopped: turned_off(old),
+        stopped: turned_off(old.ledger, old.rooms, old.whose),
         behind: behind(old, &links, state, laid, &goes),
         for_all: for_all(old, state),
         taken: taken(old, &links, state, &goes),
@@ -381,7 +383,11 @@ fn awaits(ledger: &Ledger, file: &str) -> bool {
 
 // The shared folder is written for whoever reads it, but what is of one assistant alone is turned off with that one. A place
 // with no folder here, or a second one of the same assistant, goes by its name.
-fn assistant_of<'a>(rooms: &'a [Room<'a>], key: &str, place: &'a str) -> Option<&'a str> {
+pub(super) fn assistant_of<'a>(
+    rooms: &'a [Room<'a>],
+    key: &str,
+    place: &'a str,
+) -> Option<&'a str> {
     let own = key.split('-').next().and_then(|level| room(rooms, level));
     (own.or_else(|| room(rooms, place)))
         .map(|of| of.assistant)
@@ -413,12 +419,13 @@ fn is_off(old: &Old<'_>, key: &str, place: &str) -> bool {
     assistant_of(old.rooms, key, place).is_some_and(|one| old.ledger.is_off(one))
 }
 
-fn turned_off(old: &Old<'_>) -> BTreeSet<Pause> {
-    let each: BTreeSet<&str> = old.rooms.iter().map(|one| one.assistant).collect();
-    let each = each.into_iter().filter(|one| old.ledger.is_off(one));
-    let all = old.ledger.is_all_off().then_some(None);
+/// All that the switches now off stop.
+pub(super) fn turned_off(ledger: &Ledger, rooms: &[Room<'_>], whose: &Whose) -> BTreeSet<Pause> {
+    let each: BTreeSet<&str> = rooms.iter().map(|one| one.assistant).collect();
+    let each = each.into_iter().filter(|one| ledger.is_off(one));
+    let all = ledger.is_all_off().then_some(None);
     (each.map(Some).chain(all))
-        .flat_map(|one| switch(old.rooms, old.whose, one))
+        .flat_map(|one| switch(rooms, whose, one))
         .collect()
 }
 

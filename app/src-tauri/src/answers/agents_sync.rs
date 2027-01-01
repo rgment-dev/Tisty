@@ -950,6 +950,7 @@ pub struct Brought {
     pub round: Rounded,
     /// Whether the folder syncs once brought: «Bring» alone leaves every agent file as it is.
     pub syncs: bool,
+    pub paused: Vec<&'static str>,
 }
 
 pub fn read_chosen(
@@ -1121,6 +1122,7 @@ pub fn brought_home(
         refused,
         round,
         syncs: ledger.syncs(""),
+        paused: agents_switched::paused_by_them(session, homes, &ledger),
     })
 }
 

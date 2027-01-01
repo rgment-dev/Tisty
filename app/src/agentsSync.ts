@@ -19,6 +19,7 @@ export {
   agentsEmpty,
   agentsKeep,
   agentsLead,
+  agentsLeftPaused,
   agentsLook,
   agentsLoose,
   agentsReach,
