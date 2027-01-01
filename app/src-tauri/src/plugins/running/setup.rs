@@ -165,7 +165,7 @@ fn configure(
         |one| matches!(one, Shown::Plugin { id: shown, .. } if *shown == id),
     );
     let shown = Shown::Plugin {
-        name: crate::plugins::running::listing::name_of(app, &session, &record),
+        name: crate::plugins::kept::carried::name_of(app, &session, &record),
         id: record.id,
         permission: permission.clone(),
         mirror: mirror.clone(),

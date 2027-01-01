@@ -9,30 +9,17 @@ use tisty_plugin::calls::device::{DeviceRecord, LONGEST_SECONDS, Recorded};
 use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::calls::{Fault, Refused, json as said, read};
 
-use super::Asked;
 use crate::answers::attaching::Keeping;
+use crate::plugin_next::Asked;
 use crate::plugins::Pass;
 use crate::plugins::asking::files::kept_from_window;
-use crate::plugins::calls::device::programs;
 use crate::plugins::door::pass::let_in;
+use crate::plugins::kept::carried::name_of;
 use crate::plugins::kept::found::caught_up;
-use crate::plugins::running::listing::name_of;
 use crate::recording::{self, Ended, Keeps, Kind, Taken};
 use crate::{Answer, Session};
 
-pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
-    match asked.door.name {
-        "device.findPrograms" => {
-            let looking = asked.app.state::<programs::Looking>();
-            let all = programs::found(asked.record, asked.args, &looking, asked.stopped)?;
-            Ok(said(&all)?)
-        }
-        "device.record" => record(asked),
-        _ => Err(Refused::Unknown.into()),
-    }
-}
-
-fn record(asked: &Asked<'_>) -> Result<Value, Fault> {
+pub(super) fn record(asked: &Asked<'_>) -> Result<Value, Fault> {
     let DeviceRecord { kind, seconds } = read(asked.args)?;
     let kind = match kind {
         Recorded::Sound => Kind::Sound,
@@ -113,9 +100,9 @@ fn kept(
 }
 
 #[cfg(test)]
-#[path = "device_test.rs"]
+#[path = "recording_test.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "device_alone_test.rs"]
+#[path = "recording_alone_test.rs"]
 mod alone;

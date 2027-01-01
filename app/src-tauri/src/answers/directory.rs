@@ -549,7 +549,7 @@ pub async fn directory_refresh(
     }
     let shown = Shelf {
         paused: told_of(&paused, community)
-            .map(|record| crate::plugins::running::listing::name_of(&app, &session, record))
+            .map(|record| crate::plugins::kept::carried::name_of(&app, &session, record))
             .collect(),
         ..shelf("ready", Some(&directory), community, &cache, tongue)
     };

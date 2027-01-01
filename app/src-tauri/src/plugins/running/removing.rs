@@ -5,9 +5,9 @@ use tauri::Manager;
 use super::installing::removed;
 #[cfg(tisty_flag = "plugin_api_next")]
 use super::{data_shown, left};
-use crate::plugins::kept::record::record_of;
 #[cfg(tisty_flag = "plugin_api_next")]
-use crate::plugins::running::listing::name_of;
+use crate::plugins::kept::carried::name_of;
+use crate::plugins::kept::record::record_of;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::running::mermaid::mermaid_forgotten;
 use crate::plugins::running::setup::{self, Changed};
