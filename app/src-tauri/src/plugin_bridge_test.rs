@@ -2387,7 +2387,10 @@ fn wsl_list_without_the_grant_is_denied() {
             Method::PlatformListWsl,
             json!({})
         ),
-        Err(lacking("platform.wsl", tisty_plugin::calls::Ask::Never))
+        Err(lacks::nowhere(Method::PlatformListWsl).map_or_else(
+            || lacking("platform.wsl", tisty_plugin::calls::Ask::Never),
+            Refused::Lacks
+        ))
     );
     assert!(matches!(
         plan(&state, &everything(), Method::PlatformListWsl, &json!({})),
@@ -2400,10 +2403,12 @@ fn wsl_list_with_the_grant_plans_the_distros() {
     let state = State::default();
     let mut record = holding(vec![grant("platform.wsl", Reach::Everything)]);
     record.provenance = Provenance::Reviewed;
-    assert!(matches!(
-        plan(&state, &record, Method::PlatformListWsl, &json!({})),
-        Ok(Planned::Distros)
-    ));
+    let planned = plan(&state, &record, Method::PlatformListWsl, &json!({}));
+    if let Some(absent) = lacks::nowhere(Method::PlatformListWsl) {
+        assert!(matches!(planned, Err(Refused::Lacks(said)) if said == absent));
+        return;
+    }
+    assert!(matches!(planned, Ok(Planned::Distros)));
     assert!(
         ask(
             &state,
