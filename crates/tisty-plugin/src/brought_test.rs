@@ -131,6 +131,11 @@ fn what_a_plugin_adds_with_the_next_minor_asks_for_it_too() {
             of_folders(json!({"when": {"folder": "root"}})),
             "an option for the documents or the folders it is for",
         ),
+        (
+            "ui.bars",
+            of_folders(json!({"when": {"folder": "told"}})),
+            "an option for the documents or the folders it is for",
+        ),
     ] {
         let permissions = [permission, "ui.commands"];
         assert_eq!(behind(read("1.0.0", &permissions, adds.clone())), what);

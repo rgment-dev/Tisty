@@ -22,8 +22,9 @@ export interface BarWhen {
   // Only on a document: what it has to be.
   readonly filter?: Omit<Filter, "folder" | "parent" | "head">;
   // Only on a document or a folder. "chosen": that it is in a folder the person has the plugin show. "root", only on a
-  // folder: that it is in no other.
-  readonly folder?: "chosen" | "root";
+  // folder: that it is in no other. "told", only on a folder: that it is one of those the plugin said for this option in
+  // `folders` of `ui.setItems`, and in none until it says them.
+  readonly folder?: "chosen" | "root" | "told";
   // Only on a document or a folder, for a plugin that asks for mirror.out or mirror.in: "kept" when some of what it keeps
   // in step there is not paused, and "paused" when all of it is.
   readonly mirror?: "kept" | "paused";

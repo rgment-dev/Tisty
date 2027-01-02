@@ -35,9 +35,16 @@ export function inTheBack(plugin: OpenPlugin): boolean {
 
 export const sleeps = (plugin: OpenPlugin): boolean => plugin.sleeps === true && inTheBack(plugin);
 
-/** One that sleeps but hears, or says rows of the sidebar, opens with Tisty all the same: nobody told it what it missed. */
+// Its option shows in no folder until it says which.
+const saysFolders = (plugin: OpenPlugin): boolean =>
+  offered(plugin).bars.some(({ when }) => when?.folder === "told");
+
+/** One that sleeps but hears, or says rows of the sidebar or folders, opens with Tisty all the same: nobody told it what it missed. */
 export const opensFirst = (plugin: OpenPlugin): boolean =>
-  sleeps(plugin) && (kindsOf(plugin.hears).size > 0 || (offered(plugin).trees ?? []).length > 0);
+  sleeps(plugin) &&
+  (kindsOf(plugin.hears).size > 0 ||
+    (offered(plugin).trees ?? []).length > 0 ||
+    saysFolders(plugin));
 
 /** What the page of a plugin is made with: with anything else, it is another page. */
 export const madeOf = (plugin: OpenPlugin): string =>

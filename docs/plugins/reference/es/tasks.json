@@ -860,8 +860,20 @@
       },
       "errors": {
         "denied": "Falta un permiso: `ui.views` para una vista; `ui.sheets` o `ui.sheets-others` para una fila; `ui.bars` y `ui.commands` para una opción de menú; `ui.bars` y `ui.blocks` para la ventana de un bloque.",
-        "invalid": "Un elemento está repetido, el número supera 9999, el cambio no se admite en ese elemento, `countLabel` no cabe en una línea, o el botón de la ventana de un bloque se cambia desde otra página.",
-        "missing": "El manifiesto no declara ese elemento.",
+        "invalid": {
+          "said": "Un elemento está repetido, el número supera 9999, el cambio no se admite en ese elemento, `countLabel` no cabe en una línea, o el botón de la ventana de un bloque se cambia desde otra página.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Un elemento está repetido, el número supera 9999, el cambio no se admite en ese elemento, `countLabel` no cabe en una línea, el botón de la ventana de un bloque se cambia desde otra página, o se envía `folders` en un elemento que no declara `\"folder\": \"told\"`."
+          }
+        },
+        "missing": {
+          "said": "El manifiesto no declara ese elemento.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El manifiesto no declara ese elemento, o una carpeta de `folders` no existe o está fuera del alcance del plugin."
+          }
+        },
         "busy": "El plugin hizo la llamada más de 20 veces en 10 segundos."
       }
     },
@@ -1747,6 +1759,10 @@
         "count": "Número que se muestra junto al elemento. Máximo 9999; desde 1000 se ve como `999+`. Con `0` o `null` no se muestra ninguno.",
         "countLabel": "Qué dice el número, como `3 ideas esperan que las ordenes`: se muestra al dejar el puntero sobre él, y un lector de pantalla lo lee en lugar del número. Una línea de hasta 200 caracteres. Solo con `view` o `row`, y se muestra solo mientras hay un número. Con `null` se quita.",
         "disabled": "Con `true`, la opción sigue visible, pero no se puede usar y muestra el motivo declarado en el manifiesto. Solo con `bar`, y si declara `reason`.",
+        "folders": {
+          "since": "1.1.0",
+          "said": "Carpetas en cuyo menú aparece la opción, por su identificador, hasta 200. Reemplazan a las que se dijeron antes, y no incluyen lo que está debajo de ellas. Con `[]` no aparece en ninguna. Solo con `bar`, y si su `when` dice `\"folder\": \"told\"`. Si el plugin ya no puede leer una carpeta, la opción deja de aparecer en ella."
+        },
         "hidden": "Con `true`, el elemento no se muestra. Si la persona lo ocultó, sigue oculto aunque el plugin envíe `false`.",
         "id": "Identificador del elemento en el manifiesto. Con `row`, el `kind` de su hoja.",
         "kind": "Tipo de elemento: `view`, `row` o `bar`."

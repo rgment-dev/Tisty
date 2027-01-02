@@ -1,11 +1,14 @@
 //! What a plugin changes of its own entries: whether they show, how they look and the number beside them.
 
 use std::collections::BTreeSet;
-use std::path::Path;
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use serde_json::Value;
+use tisty_core::State;
+use tisty_plugin::bars::OfFolders;
+use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::fault::InvalidData;
 use tisty_plugin::calls::items::{HIGHEST_COUNT, ItemKind, LONGEST_COUNT_LABEL, UiSetItems};
 use tisty_plugin::calls::trees::line;
@@ -15,6 +18,7 @@ use tisty_plugin::sheets::permission_for;
 
 use crate::plugins::Pass;
 use crate::plugins::kept::items::{At, Changed, Items};
+use crate::plugins::kept::promised;
 use crate::to_window::ToWindow;
 use crate::viewing::{Shown, Views, shown_in};
 use crate::{Session, held};
@@ -28,6 +32,7 @@ fn invalid() -> Fault {
 }
 
 fn judged(
+    state: &State,
     pass: &Pass,
     adds: &Contributes,
     asked: UiSetItems,
@@ -75,6 +80,7 @@ fn judged(
                     && (!in_block || at.is_some())
             }
         };
+        let told = bar.and_then(|bar| bar.when.as_ref()?.folder) == Some(OfFolders::Told);
         let high = matches!(one.count, Change::Set(count) if count > HIGHEST_COUNT);
         let labelled = match &one.count_label {
             Change::Set(label) => {
@@ -83,8 +89,13 @@ fn judged(
             Change::Clear => one.kind != ItemKind::Bar,
             Change::Keep => true,
         };
-        if !fits || high || !labelled || !seen.insert(named.clone()) {
+        let placed = one.folders.0.is_none() || told;
+        if !fits || high || !labelled || !placed || !seen.insert(named.clone()) {
             return Err(invalid());
+        }
+        let mut folders = one.folders.0.iter().flat_map(|all| all.iter());
+        if !folders.all(|id| state.folders.contains_key(&id.0) && pass.sees_folder(state, id.0)) {
+            return Err(Refused::Missing.into());
         }
         all.push(Changed {
             named,
@@ -97,7 +108,7 @@ fn judged(
 
 fn set(
     items: &Items,
-    cache: &Path,
+    (state, cache): (&State, &Path),
     pass: &Pass,
     args: &Value,
     at: At,
@@ -105,9 +116,10 @@ fn set(
     stopped: &dyn Fn() -> bool,
 ) -> Result<bool, Fault> {
     let asked = read::<UiSetItems>(args)?;
+    promised::taken(pass.speaks_next(), Method::UiSetItems, args)?;
     items.paced(pass.id(), at, now)?;
     let manifest = pass.package().manifest(cache).ok_or(Refused::Failed)?;
-    let changes = judged(pass, &manifest.contributes, asked, at)?;
+    let changes = judged(state, pass, &manifest.contributes, asked, at)?;
     items.change((pass.id(), pass.print()), &changes, at, stopped)?;
     Ok(changes.iter().any(|one| !one.in_block))
 }
@@ -116,6 +128,15 @@ fn block_window(app: &tauri::AppHandle, label: &str, plugin: &str) -> bool {
     use tauri::Manager;
     let views = app.state::<Views>();
     matches!(shown_in(&views, label), Ok(Shown::Block(one)) if one.plugin == plugin)
+}
+
+// A folder the plugin has just heard of may be newer than what the window read.
+fn caught_up_with(session: &Mutex<Session>) -> (Arc<State>, PathBuf) {
+    if held(session).behind() {
+        let _ = crate::session::caught_up(session);
+    }
+    let now = held(session);
+    (Arc::clone(&now.state), now.paths.plugins())
 }
 
 pub fn call(
@@ -127,10 +148,10 @@ pub fn call(
 ) -> Result<Value, Fault> {
     use tauri::Manager;
     let at = block_window(app, window, pass.id()).then_some(window);
-    let cache = held(&app.state::<Mutex<Session>>()).paths.plugins();
+    let (state, cache) = caught_up_with(&app.state::<Mutex<Session>>());
     let in_main = set(
         &app.state::<Items>(),
-        &cache,
+        (&state, &cache),
         pass,
         args,
         at,
@@ -146,3 +167,6 @@ pub fn call(
 #[cfg(test)]
 #[path = "items_test.rs"]
 pub mod tests;
+#[cfg(test)]
+#[path = "items_told_test.rs"]
+mod told_tests;

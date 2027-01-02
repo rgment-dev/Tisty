@@ -13,6 +13,7 @@ pub fn taken(speaks_next: bool, method: Method, args: &Value) -> Result<(), Faul
         Method::StoreList => &["of", "synced"],
         Method::TreeShow if asks_for_docs(args) => &["folder", "rows"],
         Method::TreeShow => &["folder"],
+        Method::UiSetItems if names_folders(args) => &["items"],
         _ => &[],
     };
     let named = newer.iter().find(|one| args.get(one).is_some());
@@ -78,6 +79,12 @@ fn asks_for_docs(holder: &Value) -> bool {
     let rows = holder.get("rows").and_then(Value::as_array);
     let mut rows = rows.into_iter().flatten();
     rows.any(|row| row["kind"] == "docs" || asks_for_docs(row))
+}
+
+fn names_folders(args: &Value) -> bool {
+    let items = args["items"].as_array();
+    let mut items = items.into_iter().flatten();
+    items.any(|one| one.get("folders").is_some())
 }
 
 fn each<'a>(said: &'a mut Value, name: &str) -> impl Iterator<Item = &'a mut Value> {

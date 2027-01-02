@@ -23,6 +23,7 @@ use crate::plugins::door::reach::doc_reached;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::folders::Given;
 use crate::plugins::kept::found::{doc_named, folders_up};
+use crate::plugins::kept::items::Items;
 use crate::plugins::kept::selected::selection;
 use crate::plugins::running::cards::folder_of;
 use crate::plugins::running::items::readers;
@@ -35,9 +36,12 @@ struct Under<'a> {
 }
 
 impl Under<'_> {
+    fn itself(&self) -> Option<FolderId> {
+        self.folder.filter(|_| self.kept.is_none())
+    }
+
     fn is_root(&self, state: &State) -> bool {
-        let folder = self.folder.filter(|_| self.kept.is_none());
-        let folder = folder.and_then(|id| state.folders.get(&id));
+        let folder = self.itself().and_then(|id| state.folders.get(&id));
         folder.is_some_and(|one| one.parent.is_none())
     }
 
@@ -145,7 +149,7 @@ impl<'a> Ground<'a> {
         &self,
         records: &[Installed],
         (at, id): (Bar, &str),
-        given: &Given<'_>,
+        (given, items): (&Given<'_>, &Items),
         bars: impl Fn(&Installed) -> Vec<BarItem>,
     ) -> BTreeMap<String, Vec<String>> {
         let Some(under) = self.under(at, id) else {
@@ -159,10 +163,13 @@ impl<'a> Ground<'a> {
                 let shown = over.is_some_and(|(_, plugin)| plugin == record.id);
                 let stands = OnceCell::new();
                 let stood = || *stands.get_or_init(|| self.stand(record, &under));
-                let holds = |when: &When| {
+                let holds = |bar: &str, when: &When| {
                     let there = when.folder.is_none_or(|asked| match asked {
                         OfFolders::Chosen => shown,
                         OfFolders::Root => under.is_root(self.state),
+                        OfFolders::Told => under
+                            .itself()
+                            .is_some_and(|folder| items.goes_in(record, bar, folder)),
                     });
                     there
                         && self.is_as_asked(record, when, under.kept)
@@ -170,7 +177,7 @@ impl<'a> Ground<'a> {
                 };
                 let here = bars(record).into_iter().filter(|one| {
                     let when = one.when.as_ref().filter(|when| when.looks());
-                    one.at == at && when.is_some_and(holds)
+                    one.at == at && when.is_some_and(|when| holds(&one.id, when))
                 });
                 (record.id.clone(), here.map(|one| one.id).collect())
             })
@@ -183,6 +190,7 @@ impl<'a> Ground<'a> {
 pub fn plugin_bars_met(
     session: tauri::State<'_, Mutex<Session>>,
     approved: tauri::State<'_, Approved>,
+    items: tauri::State<'_, Items>,
     at: Bar,
     id: String,
     plugins: BTreeSet<String>,
@@ -197,7 +205,7 @@ pub fn plugin_bars_met(
     records.retain(|one| plugins.contains(&one.id));
     let given = Given::read(&state, &paths.private(), &cache);
     let ground = Ground::new(&state, &paths, &computer);
-    ground.met(&records, (at, &id), &given, |record| {
+    ground.met(&records, (at, &id), (&given, &items), |record| {
         let manifest = crate::plugins::kept::approved::approved_manifest(&cache, record);
         manifest.map_or_else(Vec::new, |one| one.contributes.bars)
     })

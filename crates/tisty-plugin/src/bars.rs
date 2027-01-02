@@ -48,6 +48,8 @@ pub enum OfFolders {
     Chosen,
     /// Those in no other folder.
     Root,
+    /// Those the plugin last named for the option with ui.setItems, and not what is below them.
+    Told,
 }
 
 /// How what the plugin keeps in step with files stands on this computer: the document, or all that is in the folder and
@@ -264,9 +266,10 @@ fn when(said: &Map<String, Value>, at: Bar, plugin: &str) -> Result<When, &'stat
                 when.folder = Some(match value.as_str() {
                     Some("chosen") => OfFolders::Chosen,
                     Some("root") if at == Bar::Folder => OfFolders::Root,
+                    Some("told") if at == Bar::Folder => OfFolders::Told,
                     _ => {
                         return Err(
-                            "its `when` takes chosen for folder, and root in the menu of one",
+                            "its `when` takes chosen for folder, and root or told in the menu of one",
                         );
                     }
                 });

@@ -5,8 +5,10 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
+use tisty_core::model::FolderId;
 use tisty_plugin::calls::items::{A_WHILE_MS, ItemChange, ItemKind, MOST_AT_A_TIME};
 use tisty_plugin::calls::{Change, Refused};
+use tisty_plugin::record::Installed;
 
 use super::approved::Approved;
 
@@ -25,6 +27,8 @@ pub struct Standing {
     count: u32,
     #[serde(rename = "countLabel", skip_serializing_if = "Option::is_none")]
     count_label: Option<String>,
+    #[serde(skip)]
+    folders: BTreeSet<FolderId>,
 }
 
 #[derive(Default)]
@@ -74,6 +78,10 @@ impl Standing {
                 Change::Clear => None,
                 Change::Set(label) => Some(label.as_str().to_owned()),
             },
+            folders: match &change.folders.0 {
+                Some(said) => said.iter().map(|one| one.0).collect(),
+                None => self.folders,
+            },
         }
     }
 }
@@ -114,6 +122,15 @@ impl Items {
             *now = std::mem::take(now).with(&one.change);
         }
         Ok(())
+    }
+
+    /// Whether the plugin, as it is now, said that option goes in the menu of that folder.
+    pub(crate) fn goes_in(&self, record: &Installed, bar: &str, folder: FolderId) -> bool {
+        let all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let said = all.get(&spot(&record.id, None));
+        said.filter(|said| said.print == record.print)
+            .and_then(|said| said.now.get(&(ItemKind::Bar, bar.to_owned())))
+            .is_some_and(|now| now.folders.contains(&folder))
     }
 
     pub(crate) fn forget(&self, id: &str, at: At) {

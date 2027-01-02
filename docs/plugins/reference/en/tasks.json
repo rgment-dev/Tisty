@@ -860,8 +860,20 @@
       },
       "errors": {
         "denied": "A permission is missing: `ui.views` for a view; `ui.sheets` or `ui.sheets-others` for a row; `ui.bars` and `ui.commands` for a menu option; `ui.bars` and `ui.blocks` for a block's window.",
-        "invalid": "An item is repeated, the number exceeds 9,999, the change is not allowed for that item, `countLabel` does not fit on one line, or the button of a block's window is changed from another page.",
-        "missing": "The manifest does not declare that item.",
+        "invalid": {
+          "said": "An item is repeated, the number exceeds 9,999, the change is not allowed for that item, `countLabel` does not fit on one line, or the button of a block's window is changed from another page.",
+          "later": {
+            "since": "1.1.0",
+            "said": "An item is repeated, the number exceeds 9,999, the change is not allowed for that item, `countLabel` does not fit on one line, the button of a block's window is changed from another page, or `folders` is sent for an item that does not declare `\"folder\": \"told\"`."
+          }
+        },
+        "missing": {
+          "said": "The manifest does not declare that item.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The manifest does not declare that item, or a folder in `folders` does not exist or is out of the plugin's reach."
+          }
+        },
         "busy": "The plugin made the call more than 20 times in 10 seconds."
       }
     },
@@ -1747,6 +1759,10 @@
         "count": "Number shown beside the item. Up to 9,999; from 1,000 it appears as `999+`. With `0` or `null`, none is shown.",
         "countLabel": "What the number says, such as `3 ideas wait to be sorted`: it is shown when the pointer rests on it, and a screen reader reads it instead of the number. One line, up to 200 characters. Only with `view` or `row`, and shown only while there is a number. With `null`, it is removed.",
         "disabled": "With `true`, the option stays visible, but cannot be used and shows the reason declared in the manifest. Only with `bar`, and if it declares `reason`.",
+        "folders": {
+          "since": "1.1.0",
+          "said": "Folders whose menu shows the option, by id, up to 200. They replace those said before, and do not include what is below them. With `[]`, it is shown in none. Only with `bar`, and if its `when` says `\"folder\": \"told\"`. A folder the plugin can no longer read stops showing it."
+        },
         "hidden": "With `true`, the item is not shown. If the person hid it, it stays hidden even if the plugin sends `false`.",
         "id": "Id of the item in the manifest. With `row`, the `kind` of its sheet.",
         "kind": "Type of item: `view`, `row` or `bar`."

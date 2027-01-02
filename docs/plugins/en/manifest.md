@@ -105,7 +105,7 @@ In `folder`, `agents` needs the `agents.read` permission: `"agents": "root"` sho
 
 In `folder`, `{name}` in the title, once, is replaced by the name of the folder, or by the name of the agent with `"agents": "assistant"`. Tisty writes it and your plugin does not receive it. The name of a folder needs API 1.1.
 
-With API 1.1, `"folder": "chosen"` shows an option of `doc` or `folder` only inside the folders the person has your plugin show, and `"folder": "root"` shows an option of `folder` only in folders that are in no other. An option with `folder` appears only where your plugin may read.
+With API 1.1, `"folder": "chosen"` shows an option of `doc` or `folder` only inside the folders the person has your plugin show, and `"folder": "root"` shows an option of `folder` only in folders that are in no other. In `folder`, `"folder": "told"` shows it only in the folders your plugin names in `folders` of `ui.setItems`, not in what is below them, and in none until it names them. An option with `folder` appears only where your plugin may read.
 
 ### blocks
 
