@@ -1259,16 +1259,21 @@ fn source_of_the_grave(state: &State, id: ulid::Ulid) -> Option<String> {
 }
 
 pub fn project(store_root: &Path, cache_dir: &Path) -> Result<State> {
-    projected(store_root, cache_dir, true).map(|(state, _)| state)
+    projected(store_root, cache_dir, true).map(|(state, ..)| state)
 }
 
 /// As `project`, saying too how the cache stood: whoever opens the store for good tells it once.
 pub fn project_telling(store_root: &Path, cache_dir: &Path) -> Result<(State, Read)> {
-    projected(store_root, cache_dir, true)
+    projected(store_root, cache_dir, true).map(|(state, read, _)| (state, read))
 }
 
 pub fn summarised(store_root: &Path, cache_dir: &Path) -> Result<State> {
-    projected(store_root, cache_dir, false).map(|(state, _)| state)
+    summarised_at(store_root, cache_dir).map(|(state, _)| state)
+}
+
+/// As `summarised`, with the fingerprint of what it holds: others may write between one look at the store and the next.
+pub fn summarised_at(store_root: &Path, cache_dir: &Path) -> Result<(State, String)> {
+    projected(store_root, cache_dir, false).map(|(state, _, print)| (state, print))
 }
 
 /// How a projection found the cache, which is all a log can say of its health without a replay.
@@ -1299,17 +1304,17 @@ fn from_the_cache(
     cache: Option<&mut Cache>,
     print: &str,
     bodies: bool,
-) -> std::result::Result<(State, Read), Reread> {
+) -> std::result::Result<(State, Read, String), Reread> {
     let cache = cache.ok_or(Reread::Unread)?;
     if let Some(state) = cache.load(print, bodies) {
-        return Ok((state, Read::Fresh));
+        return Ok((state, Read::Fresh, print.to_owned()));
     }
     let (state, reached) = caught_up(cache, print)?;
     let light = (!bodies).then(|| cache.load(&reached, false)).flatten();
-    Ok((light.unwrap_or(state), Read::CaughtUp))
+    Ok((light.unwrap_or(state), Read::CaughtUp, reached))
 }
 
-fn projected(store_root: &Path, cache_dir: &Path, bodies: bool) -> Result<(State, Read)> {
+fn projected(store_root: &Path, cache_dir: &Path, bodies: bool) -> Result<(State, Read, String)> {
     let print = fingerprint(store_root);
     seam("looked");
     let mut cache = Cache::open(cache_dir)?;
@@ -1342,15 +1347,14 @@ fn projected(store_root: &Path, cache_dir: &Path, bodies: bool) -> Result<(State
             .store_through(&state, &print, highest(&events).as_deref(), None)
             .is_err()
         {
-            return Ok((state, Read::Uncached));
+            return Ok((state, Read::Uncached, print));
         }
         seam("stored");
         if !bodies && let Some(light) = cache.load(&print, false) {
-            return Ok((light, read));
+            return Ok((light, read, print));
         }
-        return Ok((state, read));
     }
-    Ok((state, read))
+    Ok((state, read, print))
 }
 
 #[cfg(not(test))]

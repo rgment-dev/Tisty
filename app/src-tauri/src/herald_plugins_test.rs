@@ -66,7 +66,11 @@ fn listener() -> Installed {
 
 // Another program with the same store, as an agent's server is.
 fn beside(paths: &Paths, op: Op) {
-    let who = DeviceId("dev_someone_else".into());
+    written_by("dev_someone_else", paths, op);
+}
+
+fn written_by(who: &str, paths: &Paths, op: Op) {
+    let who = DeviceId(who.into());
     Store::open(paths.store(), who).unwrap().append(op).unwrap();
 }
 
@@ -162,6 +166,10 @@ impl Desk {
         self.waiting.begins(self.hearing.any(), &mut self.watching);
         let now = jiff::Timestamp::now();
         let (_, _, stirred) = self.watching.owed(&self.paths, now, now);
+        (stirred, self.ended())
+    }
+
+    fn ended(&mut self) -> Option<Saved> {
         let mut told = None;
         self.waiting
             .ends(&mut self.watching, |written, stood, states| {
@@ -174,7 +182,7 @@ impl Desk {
                     Err(_) => false,
                 }
             });
-        (stirred, told)
+        told
     }
 
     fn told(&mut self) -> Option<Saved> {
@@ -638,4 +646,39 @@ fn a_change_in_a_list_that_the_watch_had_already_read_is_told_all_the_same() {
             assert!(saved.tasks[id].more, "{how}: {id}");
         }
     }
+}
+
+#[test]
+fn what_is_deleted_while_the_watch_reads_another_save_is_told_all_the_same() {
+    let mut desk = desk();
+    let (doc, _) = paper(&desk.paths, None);
+    let folder = folder(&desk.paths, "Recipes");
+    desk.told();
+    let gone = [
+        (
+            "tasks",
+            Op::DocUnlock { id: doc },
+            Op::TaskDelete { id: desk.task },
+        ),
+        ("docs", added("Another").1, Op::DocDelete { id: doc }),
+        ("docs", added("One more").1, Op::FolderDelete { id: folder }),
+    ];
+    let mut untold = Vec::new();
+    for (kind, first, op) in gone {
+        desk.waiting.begins(true, &mut desk.watching);
+        written_by("dev_another_one", &desk.paths, first);
+        let seen = tisty_core::cache::fingerprint(&desk.paths.store());
+        let how = format!("{op:?}");
+        beside(&desk.paths, op);
+        desk.watching.follow(&desk.paths, seen);
+        let saved: Vec<_> = desk.ended().into_iter().chain(desk.told()).collect();
+        let heard = saved.iter().any(|one| match kind {
+            "tasks" => one.tasks.contains_key(&desk.record.id),
+            _ => one.docs.contains_key(&desk.record.id),
+        });
+        if !heard {
+            untold.push(how);
+        }
+    }
+    assert_eq!(untold, [""; 0]);
 }

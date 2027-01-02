@@ -490,7 +490,7 @@ struct Untold {
 impl Untold {
     fn since(watching: &Watching) -> Self {
         Self {
-            print: watching.print.clone(),
+            print: watching.read_at.clone(),
             papers: watching.papers.clone(),
             stood: crate::plugins::door::news::stands(&watching.state),
         }
@@ -501,10 +501,10 @@ impl Untold {
         if self.print.is_empty() {
             return tisty_core::event::Written::default();
         }
-        let mut written = if self.print == watching.print {
+        let mut written = if self.print == watching.read_at {
             tisty_core::event::Written::default()
         } else {
-            tisty_core::event::written_between(&self.print, &watching.print)
+            tisty_core::event::written_between(&self.print, &watching.read_at)
         };
         if !self.papers.is_empty() && self.papers != watching.papers {
             written.layers.insert(tisty_core::event::Layer::Docs);
@@ -581,6 +581,8 @@ struct Watching {
     print: String,
     papers: String,
     state: tisty_core::State,
+    /// The print of what `state` holds, which may be further on than `print`, looked at before it was read.
+    read_at: String,
     looked: bool,
     known: bool,
     own: Own,
@@ -608,17 +610,25 @@ impl Watching {
         now: jiff::Timestamp,
     ) -> (Vec<Due>, bool, bool) {
         let print = tisty_core::cache::fingerprint(&paths.store());
+        let (read, stirred) = self.follow(paths, print);
+        let owed = herald::owed(&self.state, since, now, &jiff::tz::TimeZone::system());
+        (owed, read, stirred)
+    }
+
+    /// Reads the store anew when it stands at another `print`: whether it could, and whether the window is to be stirred.
+    fn follow(&mut self, paths: &tisty_core::Paths, print: String) -> (bool, bool) {
         let mut read = true;
         let mut stirred = false;
         self.glanced = false;
         if print != self.print {
             // Reminders need titles and times, not bodies; the window keeps the cache current.
-            match tisty_core::cache::summarised(&paths.store(), paths.cache()) {
-                Ok(state) => {
+            match tisty_core::cache::summarised_at(&paths.store(), paths.cache()) {
+                Ok((state, read_at)) => {
                     if self.hears && self.left.is_none() {
                         self.left = Some(std::mem::take(&mut self.state));
                     }
                     self.state = state;
+                    self.read_at = read_at;
                     self.known = true;
                     let echo = match self.alone {
                         true => self.own.explains(&self.print, &print),
@@ -638,8 +648,7 @@ impl Watching {
             self.papers = papers;
         }
         self.looked = true;
-        let owed = herald::owed(&self.state, since, now, &jiff::tz::TimeZone::system());
-        (owed, read, stirred)
+        (read, stirred)
     }
 
     fn left_docs(&self) -> impl Iterator<Item = &tisty_core::model::Kept> {
@@ -677,10 +686,12 @@ impl Watching {
             true => None,
             false => Some(self.opened(paths)),
         };
-        let Ok(state) = tisty_core::cache::summarised(&paths.store(), paths.cache()) else {
+        let Ok((state, read_at)) = tisty_core::cache::summarised_at(&paths.store(), paths.cache())
+        else {
             return false;
         };
         self.state = state;
+        self.read_at = read_at;
         self.known = true;
         if let Some(print) = opening {
             self.print = print;
