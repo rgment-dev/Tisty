@@ -682,3 +682,13 @@ fn what_is_deleted_while_the_watch_reads_another_save_is_told_all_the_same() {
     }
     assert_eq!(untold, [""; 0]);
 }
+
+#[test]
+fn what_the_watch_read_for_the_reminders_is_told_to_a_plugin_that_then_hears() {
+    let mut desk = desk();
+    beside(&desk.paths, renamed(desk.task, "Buy bread"));
+    assert!(desk.watching.reread(&desk.paths));
+    let saved = desk.told().unwrap();
+    let changed = [(desk.task.to_string(), Became::Changed)];
+    assert_eq!(desk.changes(&saved), changed);
+}

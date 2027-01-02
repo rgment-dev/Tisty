@@ -686,14 +686,14 @@ impl Watching {
             true => None,
             false => Some(self.opened(paths)),
         };
-        let Ok((state, read_at)) = tisty_core::cache::summarised_at(&paths.store(), paths.cache())
-        else {
+        let Ok(state) = tisty_core::cache::summarised(&paths.store(), paths.cache()) else {
             return false;
         };
         self.state = state;
-        self.read_at = read_at;
         self.known = true;
+        // Left where it was: a plugin that began to hear meanwhile is still told of what this reading took in.
         if let Some(print) = opening {
+            self.read_at.clone_from(&print);
             self.print = print;
         }
         true
