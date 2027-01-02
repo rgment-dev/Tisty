@@ -179,6 +179,33 @@ fn a_newcomer_puts_one_away_and_takes_it_out() {
 }
 
 #[test]
+fn with_nobody_keeping_the_files_a_place_with_other_words_is_told_before_a_move() {
+    if !plugins_run_here() {
+        return;
+    }
+    let mut room = rules_room();
+    let file = applied(&mut room, "voice.md", "Speak softly.\n");
+    let mut lab = both(room);
+    let away = lab.moves(&[&file], json!({ "archived": true })).unwrap();
+    lab.yes(&away).unwrap();
+    nobody_shows_the_folder(&held(&lab.lent.session).paths);
+    std::fs::write(lab.at(VOICE_AT), "Theirs.\n").unwrap();
+    let locked = grant("docs.locked", Reach::Everything);
+    lab.record.declared.push(locked.clone());
+    lab.record.granted.push(locked);
+
+    let asked = lab.moves(&[&file], json!({ "archived": false })).unwrap();
+
+    assert_eq!(asked["savesOnly"], true, "{asked}");
+    let untouched = left_as_they_are(&asked);
+    assert!(!untouched.is_empty(), "{asked}");
+    assert!(untouched.iter().all(|(_, why)| *why == "asks"), "{asked}");
+    let home = lab.home();
+    lab.yes(&asked).unwrap();
+    assert_eq!(lab.home(), home);
+}
+
+#[test]
 fn words_nobody_approved_are_not_moved_for_a_newcomer_either() {
     let lab = newcomer();
     let file = lab.makes(VOICE);
