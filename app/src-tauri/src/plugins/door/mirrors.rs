@@ -3,7 +3,7 @@ use tisty_core::api::syncing::agents;
 use tisty_core::api::syncing::mirror::Lands;
 use tisty_core::event::Whose;
 use tisty_core::model::{FolderId, Kept};
-use tisty_plugin::bridge::{LOCKED, unlocks};
+use tisty_plugin::bridge::{LOCKED, holds, unlocks};
 use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::store::SYNCED;
 use tisty_plugin::own::PERMISSION;
@@ -13,8 +13,8 @@ use super::lacks;
 use super::pass::{Pass, Question};
 use super::reach::{Place, held_back, put_away};
 use crate::folder_open;
-use crate::plugin_passing::Outlets;
 use crate::plugins::kept::mirrors::{AsItAsked, BACK, DOCS, Judging, Mirrored};
+use crate::plugins::kept::passing::Outlets;
 use crate::plugins::kept::stored::Store;
 use crate::plugins::kept::synced::whose;
 
@@ -35,6 +35,11 @@ impl<'a> StandsNow<'a> {
 /// The same for who is handed what judges, and never names the door.
 pub(crate) fn as_it_stands(record: &Installed) -> Box<dyn Mirrored + '_> {
     Box::new(StandsNow::of(record))
+}
+
+/// Whether the person lets it write where other programs read and obey.
+pub(crate) fn lets_mirrors_out(record: &Installed) -> bool {
+    holds(record, "mirror.out") && holds(record, "mirror.obeyed")
 }
 
 trait Judged {

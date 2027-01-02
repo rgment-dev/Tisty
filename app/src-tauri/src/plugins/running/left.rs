@@ -151,7 +151,7 @@ pub fn plugins_left(
     window: tauri::WebviewWindow,
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<Vec<LeftText>> {
-    crate::plugin_sheets::only_main(&window)?;
+    crate::plugins::kept::from_window::only_main(&window)?;
     let (paths, state) = {
         let now = held(&session);
         (now.paths.clone(), std::sync::Arc::clone(&now.state))
@@ -166,7 +166,7 @@ pub fn plugins_left_let_go(
     window: tauri::WebviewWindow,
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<()> {
-    crate::plugin_sheets::only_main(&window)?;
+    crate::plugins::kept::from_window::only_main(&window)?;
     let paths = held(&session).paths.clone();
     let_go(&paths, ids)
 }

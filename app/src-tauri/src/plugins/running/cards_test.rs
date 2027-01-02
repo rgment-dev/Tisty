@@ -444,7 +444,10 @@ mod given {
         let private = giving(room, given);
         let (cards, sheets, approved) = (Cards::default(), Sheets::default(), Approved::default());
         cards.keep(all.iter().map(|(record, opened)| (record, opened)));
-        sheets.keep(all.iter().map(|(record, opened)| (record, opened)));
+        sheets.keep(
+            all.iter()
+                .map(|(record, opened)| (record, &opened.contributes)),
+        );
         for record in &installed {
             assert!(approved.open(record.clone()));
         }

@@ -4,10 +4,11 @@ use std::time::Instant;
 use tisty_plugin::calls::files::{PlaceKind, PlaceUse};
 use tisty_plugin::placed::Placed;
 
-use super::readers::{Reader, Way};
 use super::*;
+use crate::plugins::kept::passing::readers::{Reader, Way};
 use crate::plugins::kept::placed::{lasting as lasting_places, taken_away};
 use crate::plugins::running::placed::{given, unsaid_and_stopped};
+use tisty_core::api::sharing::veiled::Found;
 
 const LONG: Duration = Duration::from_secs(10);
 
@@ -620,33 +621,6 @@ fn a_document_somebody_could_send_away_lets_a_file_stay_as_it_is_and_not_its_pla
 }
 
 #[test]
-fn each_place_is_shown_once_in_each_sense_with_how_many_files_were_said_apart() {
-    let nobody = Readers::default();
-    let one = |toward, about: Option<&str>, word| {
-        let file = about.map(thing);
-        Kept::of(&mirrored(toward), file.as_ref(), word, &nobody)
-    };
-    let shown = by_place(vec![
-        one(Toward::Out, Some("a"), Word::AsIs),
-        one(Toward::In, Some("a"), Word::AsIs),
-        one(Toward::In, None, Word::Covered),
-        one(Toward::In, Some("b"), Word::LeftOut),
-    ]);
-    let rows: Vec<_> = shown
-        .iter()
-        .map(|row| (row.toward, row.word, row.files))
-        .collect();
-    assert_eq!(
-        rows,
-        [(Toward::In, Some(Word::Covered), 2), (Toward::Out, None, 1)]
-    );
-    assert_eq!(
-        (shown[0].place.as_str(), shown[0].title.as_str()),
-        ("notes", "notes")
-    );
-}
-
-#[test]
 fn another_key_in_a_file_is_asked_about_though_the_ones_before_may_stay_as_they_are() {
     let lab = Lab::new();
     let from = mirrored(Toward::In);
@@ -716,8 +690,17 @@ fn gives(lab: &Lab, uses: &[PlaceUse], at: &str) -> Result<Vec<Placed>, Refused>
         distro: None,
         endings: Vec::new(),
     };
-    let kept = (lab.private.path(), &lab.passing);
-    given(kept, &who().id, (vec![notes], None), || Ok(()))
+    let id = who().id;
+    let forget = |place: &str| {
+        let private = lab.private.path();
+        lab.passing.let_go(private, (&id, place), None)
+    };
+    given(
+        (lab.private.path(), &forget),
+        &id,
+        (vec![notes], None),
+        || Ok(()),
+    )
 }
 
 fn take_back(lab: &Lab) {
@@ -726,8 +709,11 @@ fn take_back(lab: &Lab) {
 
 fn take_back_whole(lab: &Lab) {
     take_back(lab);
-    let kept = (lab.private.path(), &lab.passing);
-    assert!(unsaid_and_stopped(kept, &who().id, "notes", || Ok(())).is_ok());
+    let forget = |place: &str| {
+        let private = lab.private.path();
+        lab.passing.let_go(private, (&who().id, place), None)
+    };
+    assert!(unsaid_and_stopped(forget, "notes", || Ok(())).is_ok());
 }
 
 fn asked_again(lab: &Lab, about: &str, from: &Source) -> bool {

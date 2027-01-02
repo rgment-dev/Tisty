@@ -889,7 +889,7 @@ fn a_start_leaves_the_newer_one_of_the_index_while_it_opens_and_puts_its_own_bac
 
 // The brainsty 99.0.0 the samples seal, as the index leaves it installed.
 fn from_the_index(cache: &Path, change: impl FnOnce(&mut serde_json::Value)) -> Installed {
-    let samples = crate::plugin_samples::samples();
+    let samples = crate::plugins::running::samples::samples();
     let at = cache.join(PACKAGES).join("brainsty");
     std::fs::create_dir_all(&at).unwrap();
     let manifest = r#"{"id":"brainsty","name":"Kanban","version":"99.0.0","api":"1.0.0","description":"A board.","author":{"name":"Ana","url":"https://example.com"},"repository":"https://example.com/kanban","license":"MIT","tisty":">=1.0.0","platforms":["windows","macos","linux"],"permissions":[],"contributes":{}}"#;
@@ -917,7 +917,7 @@ fn from_the_index(cache: &Path, change: impl FnOnce(&mut serde_json::Value)) -> 
 }
 
 fn started(carried: &Path, cache: &Path, prints: Prints<'_>, keys: &Keys) -> Settled {
-    let samples = crate::plugin_samples::samples();
+    let samples = crate::plugins::running::samples::samples();
     let judge = |record: &Installed, package: &Package| {
         let against = backing::Against {
             roots: Some(&samples.roots),
@@ -934,7 +934,7 @@ fn started(carried: &Path, cache: &Path, prints: Prints<'_>, keys: &Keys) -> Set
 fn a_newer_one_of_the_index_that_holds_outlives_ten_starts_and_another_tisty_installed_over_it() {
     let (carried, cache) = (carried(), tempfile::tempdir().unwrap());
     let was = from_the_index(cache.path(), |_| ());
-    let keys = crate::plugin_samples::samples().list("naming-officials");
+    let keys = crate::plugins::running::samples::samples().list("naming-officials");
     let files = || approved::laid(&cache.path().join(PACKAGES).join("brainsty")).unwrap();
 
     for _ in 0..10 {
@@ -957,7 +957,7 @@ fn a_newer_one_of_the_index_that_holds_outlives_ten_starts_and_another_tisty_ins
 
 #[test]
 fn each_reason_alone_puts_the_copy_of_the_installer_back_and_nothing_else_does() {
-    let samples = crate::plugin_samples::samples();
+    let samples = crate::plugins::running::samples::samples();
     let now = samples.list("naming-officials");
     let goes_back = |keys: &Keys, change: fn(&mut serde_json::Value), after: fn(&Path)| {
         let (carried, cache) = (carried(), tempfile::tempdir().unwrap());
@@ -1016,7 +1016,7 @@ fn each_reason_alone_puts_the_copy_of_the_installer_back_and_nothing_else_does()
 fn one_whose_files_another_program_holds_for_a_moment_stays() {
     let cache = tempfile::tempdir().unwrap();
     let was = from_the_index(cache.path(), |_| ());
-    let now = crate::plugin_samples::samples().list("naming-officials");
+    let now = crate::plugins::running::samples::samples().list("naming-officials");
     let file = cache.path().join(PACKAGES).join("brainsty/app.js");
     let held = std::fs::File::open(&file).unwrap();
     held.lock().unwrap();

@@ -7,10 +7,10 @@ use crate::plugins::kept::watches::testing::holding;
 fn what_a_type_of_document_lets_out_reaches_every_plugin_that_watches() {
     let was = State::default();
     let mut now = State::default();
-    assert!(!plugin_events::types_judged((&was, &now)));
+    assert!(!events::types_judged((&was, &now)));
     let kind = "recipe".to_owned();
     now.policies.kinds.insert(kind, Default::default());
-    assert!(plugin_events::types_judged((&was, &now)));
+    assert!(events::types_judged((&was, &now)));
 }
 
 #[test]

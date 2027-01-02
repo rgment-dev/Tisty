@@ -9,12 +9,12 @@ use tisty_plugin::bridge::holds;
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::{DOCS, HISTORY, REACH, REVIEWS, SETTINGS, STORE, SYNC, TASKS};
 
-use crate::plugin_events::{self, Stands};
 use crate::plugins::door::reach::doc_within;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::synced::whose;
 use crate::plugins::kept::watches::{Watches, moved, wanted};
+use crate::plugins::running::events::{self, Stands};
 use crate::plugins::running::settings;
 use crate::{Session, held};
 
@@ -33,10 +33,10 @@ pub fn tells(
     let Some(watches) = app.try_state::<Watches>().filter(|all| all.any()) else {
         return true;
     };
-    let now = plugin_events::stands(states.1);
+    let now = events::stands(states.1);
     let approved = app.state::<Approved>();
     // What the person lets plugins see of a type of document is of no layer, and reaches them all.
-    let judged = plugin_events::types_judged(states);
+    let judged = events::types_judged(states);
     let waits = waits_moved(states);
     let paths = held(&app.state::<Mutex<Session>>()).paths.clone();
     let told: Vec<(String, Vec<&'static str>)> = watches
@@ -44,7 +44,7 @@ pub fn tells(
         .into_iter()
         .filter_map(|id| {
             let record = approved.record(&id)?;
-            let layers = plugin_events::touched(&record, written, (before, &now), states);
+            let layers = events::touched(&record, written, (before, &now), states);
             let mut areas: Vec<_> = layers.into_iter().map(Layer::name).collect();
             areas.extend(judged.then_some(REACH));
             areas.extend(settings::moved(&paths, states, &record).then_some(SETTINGS));

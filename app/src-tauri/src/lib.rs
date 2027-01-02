@@ -46,13 +46,6 @@ mod pdf;
 mod pieces;
 mod platform;
 mod plugged;
-mod plugin_events;
-mod plugin_lending;
-mod plugin_passing;
-#[cfg(test)]
-#[path = "plugin_samples_test.rs"]
-mod plugin_samples;
-mod plugin_sheets;
 mod plugins;
 mod queued;
 mod quick_keys;
@@ -892,7 +885,7 @@ pub(crate) fn opened(
     app.manage(plugins::asking::mirrors::undoing::Undoing::default());
     app.manage(plugins::door::mirrors::removing::Removing::default());
     app.manage(plugins::asking::site::Giving::default());
-    app.manage(plugin_passing::Passing::default());
+    app.manage(plugins::asking::passing::Passing::default());
     app.manage(plugins::asking::sign_in::Signing::default());
     app.manage(quick_keys::begin(app, session_keys.as_deref(), mode_keys));
     unfiled::shown(app, &private);

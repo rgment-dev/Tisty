@@ -275,5 +275,5 @@ impl Readers {
 }
 
 #[cfg(test)]
-#[path = "plugin_passing_readers_test.rs"]
+#[path = "readers_test.rs"]
 mod tests;

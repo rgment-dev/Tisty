@@ -15,6 +15,10 @@ pub(crate) fn only(window: &tauri::WebviewWindow, label: &str) -> Answer<()> {
     }
 }
 
+pub fn only_main(window: &tauri::WebviewWindow) -> Answer<()> {
+    only(window, MAIN)
+}
+
 fn setup_in(views: &Views, label: &str) -> Option<String> {
     match viewing::shown_in(views, label) {
         Ok(Shown::Plugin { id, .. }) => Some(id),

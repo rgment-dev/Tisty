@@ -15,7 +15,7 @@ use crate::plugins::running::mirrors::in_settings;
 use tisty_plugin::calls::secrets::PASS;
 
 use super::*;
-use crate::plugin_passing::{says, says_going_out};
+use crate::plugins::kept::passing::{says, says_going_out};
 use tisty_plugin::calls::Refused;
 
 const KEY: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";

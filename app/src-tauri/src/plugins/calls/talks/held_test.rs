@@ -196,7 +196,7 @@ fn until(what: &str, ready: impl Fn() -> bool) {
 fn said(one: &Talking) -> Vec<String> {
     let part = one.open.read(|talk| told::Part::since(talk, 0));
     let cover = crate::plugins::calls::talks::covering::Cover::new(ulid::Ulid::nil());
-    let told = part.told(&cover, &|_| crate::plugin_passing::Word::AsIs);
+    let told = part.told(&cover, &|_| crate::plugins::kept::passing::Word::AsIs);
     let texts = told.items.into_iter().filter_map(|one| match one {
         tisty_plugin::calls::talks::TalkPiece::Said { text, .. } => Some(text),
         _ => None,
@@ -439,7 +439,7 @@ fn an_answer_too_long_is_cut_and_one_nobody_goes_on_with_closes() {
 mod answers {
     use super::super::super::{Sending, close, get, list, send, stop};
     use super::*;
-    use crate::plugin_passing::Word;
+    use crate::plugins::kept::passing::Word;
     use tisty_plugin::calls::{Fault, read};
     use tisty_talks::talk::Beside;
 

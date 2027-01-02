@@ -5,22 +5,19 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use tisty_core::event::{Layer, Written};
 use tisty_core::model::{DocId, FolderId, Kept, ListId};
 use tisty_core::{State, TaskId};
-use tisty_plugin::bridge::Method;
 use tisty_plugin::bridge::{PRIVATE, Target, holds, reaches};
 use tisty_plugin::calls::changes::{Became, MOST_CHANGES, TaskChange};
 use tisty_plugin::calls::{Fault, Partly};
 use tisty_plugin::record::Installed;
 
 use crate::Session;
+use crate::plugins::door::bridge::folders_told;
 use crate::plugins::door::folders::folder_reached;
-use crate::plugins::door::pass::let_in;
 use crate::plugins::door::reach::doc_reached;
 use crate::plugins::door::reach::page_reached;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::caught_up;
 use crate::to_window::{Saved, ToWindow};
-
-use crate::plugins::calls::docs::cards::folders;
 
 const READS: &str = "tasks.read";
 const READS_DOCS: &str = "docs.read";
@@ -310,10 +307,7 @@ fn pages_touched(record: &Installed, written: &Written, was: &State, now: &State
 
 // A folder may be named to who reads only what stands in it, and that alone does not reach the folder.
 fn folders_touched(record: &Installed, written: &Written, was: &State, now: &State) -> bool {
-    let Ok(pass) = let_in(record.clone(), Method::DocsListFolders) else {
-        return false;
-    };
-    let told = |state: &State| serde_json::to_value(folders(state, &pass)).ok();
+    let told = |state: &State| folders_told(state, record);
     !written.folders.is_empty() && holds(record, PRIVATE) && told(was) != told(now)
 }
 
@@ -447,5 +441,5 @@ pub fn plugins_hear(kinds: Vec<String>, hearing: tauri::State<'_, Hearing>) {
 }
 
 #[cfg(test)]
-#[path = "plugin_events_test.rs"]
+#[path = "events_test.rs"]
 mod tests;

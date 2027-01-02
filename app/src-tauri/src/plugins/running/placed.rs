@@ -3,16 +3,16 @@
 use std::path::Path;
 
 use serde::Serialize;
-use tauri::Manager;
 use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::files::{PlaceCard, PlaceState, PlaceUse};
 use tisty_plugin::calls::things::Inside;
 use tisty_plugin::placed::{Placed, Places};
 use tisty_plugin::watching::PLACES;
 
-use crate::plugin_passing::{Passing, kept as passed};
+use crate::plugins::door::passing::let_go;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::mirrors::waking::{Wake, wake};
+use crate::plugins::kept::passing::kept as passed;
 use crate::plugins::kept::placed::asked::{Placing, asked_now};
 use crate::plugins::kept::placed::seen::led_to;
 use crate::plugins::kept::placed::standing::{self, on_this_computer};
@@ -63,7 +63,9 @@ pub fn plugin_placed_yes(
         still().and_then(|()| placing.keep_once(&id, &asked, chosen))
     } else {
         given(
-            (&private, &app.state::<Passing>()),
+            (&private, &|place| {
+                let_go(&app, &private, (&id, place), None)
+            }),
             &id,
             (chosen, asked.name.as_deref()),
             still,
@@ -90,9 +92,12 @@ pub fn plugin_placed_yes(
     .ok_or_else(|| Refusal::of("unwritable"))
 }
 
+/// What was said of the passwords of that source goes.
+type Forgets<'a> = &'a dyn Fn(&str) -> std::io::Result<()>;
+
 /// Keeps for good the places the person said yes to, while it still stands.
 pub(crate) fn given(
-    (private, passing): (&Path, &Passing),
+    (private, forget): (&Path, Forgets<'_>),
     id: &str,
     (chosen, named): (Vec<Placed>, Option<&str>),
     still: impl FnOnce() -> Result<(), Refused>,
@@ -103,9 +108,7 @@ pub(crate) fn given(
         let now = kept(all, chosen, named)?;
         for one in now.iter().filter(|one| !had(&before, one)) {
             // What was said when it was given another time does not come back with it.
-            passing
-                .let_go(private, (id, &passed::source_of(&one.id)), None)
-                .map_err(|_| Refused::Failed)?;
+            forget(&passed::source_of(&one.id)).map_err(|_| Refused::Failed)?;
         }
         Ok(now)
     })
@@ -202,20 +205,17 @@ pub fn plugin_placed_forget(app: tauri::AppHandle, id: String, place: String) ->
     taken_away(&private, &id, &place).map_err(|_| Refusal::of("unwritable"))?;
     wake(&app, Wake::Look);
     watches::moved(&app, PLACES, Some(&id));
-    let kept = (private.as_path(), &*app.state::<Passing>());
-    unsaid_and_stopped(kept, &id, &place, || places_changed(&app, &id))
+    let forget = |place: &str| let_go(&app, &private, (&id, place), None);
+    unsaid_and_stopped(forget, &place, || places_changed(&app, &id))
 }
 
 // The folder is already taken back: what runs in it stops even when what was said of its passwords cannot be forgotten.
 pub(crate) fn unsaid_and_stopped(
-    (private, passing): (&Path, &Passing),
-    id: &str,
+    forget: impl FnOnce(&str) -> std::io::Result<()>,
     place: &str,
     stop: impl FnOnce() -> Answer<()>,
 ) -> Answer<()> {
-    let unsaid = passing
-        .let_go(private, (id, &passed::source_of(place)), None)
-        .map_err(|_| Refusal::of("unwritable"));
+    let unsaid = forget(&passed::source_of(place)).map_err(|_| Refusal::of("unwritable"));
     let stopped = stop();
     unsaid.and(stopped)
 }

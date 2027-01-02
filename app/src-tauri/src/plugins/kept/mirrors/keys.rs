@@ -12,10 +12,10 @@ use tisty_core::api::syncing::mirror::{
 use tisty_core::event::Whose;
 use tisty_core::{Paths, State};
 
-use crate::plugin_passing::{
-    self, Holding, Outlets, Readers, Source, SourceKind, Toward, Word, kept,
-};
 use crate::plugins::kept::mirrors::clashes::{self, Asks, ClashTold, Table};
+use crate::plugins::kept::passing::{
+    Holding, Outlets, Readers, Source, SourceKind, Toward, Word, kept,
+};
 use crate::{Answer, Refusal};
 
 /// Some that go to one place, or come from it, for the person to say of all of them at once.
@@ -121,14 +121,19 @@ impl KeysHere {
     fn said_of(&self, what: &Leaving<'_>, one: &One) -> Result<Option<Word>, Why> {
         let (private, from) = (self.paths.private(), &one.from);
         if !what.turned {
-            let said = plugin_passing::said_going_out(&private, &one.plugin, from, &one.what);
+            let said = crate::plugins::kept::passing::said_going_out(
+                &private,
+                &one.plugin,
+                from,
+                &one.what,
+            );
             return Ok(said);
         }
         let (by, ..) = unsigned(what.from).ok_or(Why::Unread)?;
         let plugin = self.plugins.get(&by).ok_or(Why::Off)?;
         let now = (self.readers(&by, plugin, from.toward)).ok_or(Why::Failed)?;
         let its = (from, Some(&one.what));
-        let said = plugin_passing::said_in_a_round(&private, plugin, its, &now);
+        let said = crate::plugins::kept::passing::said_in_a_round(&private, plugin, its, &now);
         match said.is_none() && !plugin.passes {
             true => Err(Why::Secret),
             false => Ok(said),
@@ -210,7 +215,12 @@ impl Keys for KeysHere {
             keys,
         };
         let said = |from: &Source, one: &Holding| {
-            plugin_passing::said_in_a_round(&private, plugin, (from, Some(one)), &now)
+            crate::plugins::kept::passing::said_in_a_round(
+                &private,
+                plugin,
+                (from, Some(one)),
+                &now,
+            )
         };
         // What they said of those that can be covered holds while they say nothing of these.
         let of_others = what.whole.and_then(|_| {

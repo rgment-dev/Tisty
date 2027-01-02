@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use tisty_core::Op;
 use tisty_core::api::documents::policy::Policy;
 use tisty_core::event::{DeviceId, DocAdd, Event, FolderAdd, Said, TaskAdd};
@@ -8,6 +10,7 @@ use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::*;
+use crate::plugins::running::lending::{asked_by_tisty, lent, lent_as_shared};
 
 const BOARD: &str = "acme/board";
 

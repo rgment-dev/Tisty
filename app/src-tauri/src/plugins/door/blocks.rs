@@ -3,7 +3,7 @@ use tisty_core::api::syncing::agents;
 use tisty_plugin::record::Installed;
 
 use crate::answers::papers::writable;
-use crate::plugin_lending::{Drawn, opens_window};
+use crate::plugins::door::lending::{Drawn, opens_window};
 use crate::{Answer, Refusal};
 
 pub(crate) fn asks_first(

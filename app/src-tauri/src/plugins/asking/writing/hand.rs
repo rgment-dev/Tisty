@@ -3,10 +3,10 @@ use std::sync::Mutex;
 use tisty_plugin::keeping::Chosen;
 
 use crate::Session;
-use crate::plugin_sheets::Sheets;
 use crate::plugins::Pass;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::captured::Captured;
+use crate::plugins::kept::sheets::Sheets;
 
 /// Where the person did it, as the window saw it: the type of the sheet, and the document it had in view.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]

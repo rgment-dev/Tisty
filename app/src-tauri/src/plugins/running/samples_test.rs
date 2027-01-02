@@ -4,7 +4,7 @@ use tisty_plugin::directory::Index;
 use tisty_plugin::keys::{self, Keys, Roots};
 use tisty_plugin::sealed::{Key, Sealed};
 
-const KEPT: &str = include_str!("../../../crates/tisty-plugin/src/samples_test.json");
+const KEPT: &str = include_str!("../../../../../crates/tisty-plugin/src/samples_test.json");
 
 #[derive(serde::Deserialize)]
 pub struct Samples {

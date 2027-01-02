@@ -1,14 +1,13 @@
 //! What is done with the passwords and keys Tisty finds in what a plugin reads. The person says it, in a window of
 //! Tisty's that no plugin opens, changes or answers. Whatever nobody said is covered.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use tauri::Manager;
-use tisty_core::api::sharing::veiled::Found;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::secrets::PASS;
@@ -16,17 +15,11 @@ use tisty_plugin::record::Installed;
 
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::from_window::only;
+use crate::plugins::kept::passing::kept::{self, Kept};
+use crate::plugins::kept::passing::{Holding, Readers, Source, SourceKind, Toward, Word};
 use crate::plugins::kept::who::Who;
 use crate::to_window::ToWindow;
 use crate::{Answer, Refusal};
-
-#[path = "plugins/kept/passing_kept.rs"]
-pub mod kept;
-#[path = "plugin_passing_readers.rs"]
-mod readers;
-
-use kept::Kept;
-pub use readers::{Outlets, Readers};
 
 const ASKED_IN: &str = "main";
 const GLANCE: Duration = Duration::from_millis(100);
@@ -36,94 +29,6 @@ const THINGS_SHOWN: usize = 50;
 const KEYS_SHOWN: usize = 20;
 /// With more than these it starts again, and asks again.
 const MOST_SAID: usize = 10_000;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Word {
-    Covered,
-    LeftOut,
-    AsIs,
-}
-
-/// Where what holds them goes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Toward {
-    /// To the plugin, which reads it.
-    Read,
-    /// To a document of Tisty's, which others read.
-    In,
-    /// The same, of a file that has marks already: one more would be taken for another of them.
-    Marked,
-    /// The same, of one with a password that a mark would leave in sight.
-    Showing,
-    /// To a file of the person's. Covered, its mark would be written there in place of the password.
-    Out,
-    /// To the plugin, which reads it and makes a file of the person's with it.
-    Shaped,
-}
-
-impl Toward {
-    const EVERY: [Self; 6] = [
-        Self::Read,
-        Self::In,
-        Self::Marked,
-        Self::Showing,
-        Self::Out,
-        Self::Shaped,
-    ];
-
-    /// Whether a document of Tisty's has it in the end.
-    pub const fn into_tisty(self) -> bool {
-        matches!(self, Self::In | Self::Marked | Self::Showing)
-    }
-
-    /// What can be done with them, and first what is done when nobody says.
-    const fn offers(self, passes: bool) -> &'static [Word] {
-        match (self, passes) {
-            (Self::Out, _) | (Self::Marked | Self::Showing | Self::Shaped, true) => {
-                &[Word::LeftOut, Word::AsIs]
-            }
-            (Self::Marked | Self::Showing | Self::Shaped, false) => &[Word::LeftOut],
-            (Self::In, false) => &[Word::Covered, Word::LeftOut],
-            (Self::Read | Self::In, _) => &[Word::Covered, Word::LeftOut, Word::AsIs],
-        }
-    }
-}
-
-/// One thing with something in it that reads as a password.
-#[derive(Debug, Clone)]
-pub struct Holding {
-    /// That very thing as it stands: once it changes, it is another one.
-    pub about: String,
-    /// What the person knows it by.
-    pub title: String,
-    pub found: Vec<Found>,
-    /// Those very ones, by `veiled::prints`. What is said in a review holds for them alone, so without any it is not kept.
-    pub keys: BTreeSet<String>,
-}
-
-/// Where it comes from, and what else will.
-#[derive(Debug, Clone)]
-pub struct Source {
-    pub toward: Toward,
-    pub place: String,
-    pub title: String,
-    /// Where it leads now.
-    pub mark: String,
-    pub kind: SourceKind,
-    /// Whether it is still there once this is over, so what is said of it may be kept.
-    pub stays: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum SourceKind {
-    Folder,
-    Attached,
-    #[cfg_attr(not(tisty_flag = "plugin_talks"), allow(dead_code))]
-    Talk,
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct KeyShown {
@@ -582,40 +487,6 @@ pub fn kept_of(
     passing.on_disk(&private, &record.id, (Some(one), from), (&now, offered))
 }
 
-/// The same of what a mirror brings into a document or its plugin turns into a file, for a round, which asks nobody, or of
-/// all that comes from there when it is of none. `now` are those that read it there.
-pub fn said_in_a_round(
-    private: &Path,
-    plugin: &Outlets,
-    (from, one): (&Source, Option<&Holding>),
-    now: &Readers,
-) -> Option<Word> {
-    let offered = from.toward.offers(plugin.passes);
-    kept::said(private, &plugin.id, from, one, (now, offered))
-}
-
-/// The same of what goes to a folder of the person's. Anything of theirs reads there, so nobody new ever does.
-pub fn said_going_out(private: &Path, id: &str, from: &Source, one: &Holding) -> Option<Word> {
-    let offered = Toward::Out.offers(false);
-    kept::said(private, id, from, Some(one), (&Readers::default(), offered))
-}
-
-#[cfg(test)]
-pub fn says_going_out(private: &Path, id: &str, from: &Source, one: Option<&Holding>, word: Word) {
-    says(private, id, (from, one), word, &Readers::default());
-}
-
-#[cfg(test)]
-pub fn says(
-    private: &Path,
-    id: &str,
-    (from, one): (&Source, Option<&Holding>),
-    word: Word,
-    told: &Readers,
-) {
-    kept::keep(private, id, vec![Kept::of(from, one, word, told)]).unwrap();
-}
-
 /// Asked from a window of Tisty's where the person decides, with no call of the plugin. What they say is kept of each of
 /// those, for the rounds that come after Tisty opens again. Past the ones listed, the rest is left out until the next
 /// review lists it, unless they said it of the whole place.
@@ -835,71 +706,6 @@ pub fn plugin_passing_answer(
     counted.then_some(()).ok_or_else(|| Refusal::of("gone"))
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize)]
-pub struct KeptShown {
-    toward: Toward,
-    place: String,
-    title: String,
-    /// Of whatever comes from there, when they said so.
-    word: Option<Word>,
-    /// How many files of it they said something of apart.
-    files: usize,
-}
-
-fn by_place(all: Vec<Kept>) -> Vec<KeptShown> {
-    let mut shown: BTreeMap<(Toward, String), KeptShown> = BTreeMap::new();
-    for one in all {
-        let row = shown
-            .entry((one.toward, one.place.clone()))
-            .or_insert_with(|| KeptShown {
-                toward: one.toward,
-                place: one.place,
-                title: String::new(),
-                word: None,
-                files: 0,
-            });
-        row.title = one.title;
-        match one.about {
-            Some(_) => row.files += 1,
-            None => row.word = Some(one.word),
-        }
-    }
-    shown.into_values().collect()
-}
-
-/// What was said of each place, on this computer.
-#[tauri::command(async)]
-pub fn plugin_passing_kept(
-    id: String,
-    session: tauri::State<'_, Mutex<crate::Session>>,
-) -> Answer<Vec<KeptShown>> {
-    let private = crate::plugins::kept::given_sites::private_of(&session, &id)?;
-    let all = kept::all(&private, &id).map_err(|_| Refusal::of("unwritable"))?;
-    Ok(by_place(all))
-}
-
-/// Asked again from the next time on.
-#[tauri::command(async)]
-pub fn plugin_passing_forget(
-    window: tauri::WebviewWindow,
-    passing: tauri::State<'_, Passing>,
-    id: String,
-    toward: Toward,
-    place: String,
-    session: tauri::State<'_, Mutex<crate::Session>>,
-) -> Answer<()> {
-    use crate::plugins::kept::mirrors::waking::{Wake, noted, wake};
-    crate::plugins::running::setup::main_or_its_own(&window, &id)?;
-    let private = crate::plugins::kept::given_sites::private_of(&session, &id)?;
-    passing
-        .let_go(&private, (&id, &place), Some(toward))
-        .map_err(|_| Refusal::of("unwritable"))?;
-    // What was to stay in for it waits to be asked again.
-    noted(window.app_handle());
-    wake(window.app_handle(), Wake::Look);
-    Ok(())
-}
-
 #[cfg(test)]
-#[path = "plugin_passing_test.rs"]
+#[path = "passing_test.rs"]
 mod tests;

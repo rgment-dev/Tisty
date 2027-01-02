@@ -15,6 +15,10 @@ use tisty_plugin::{cards, trees};
 use ulid::Ulid;
 
 use super::*;
+use crate::plugins::running::open::Opened;
+use tisty_plugin::keeping::{FOLDER, folder_keeper};
+use tisty_plugin::record::Installed;
+use tisty_plugin::sheets::Sheet;
 
 const OWN_KIND: &str = "notebook/page";
 
@@ -278,7 +282,10 @@ fn community_diary(id: &str) -> (Installed, Opened) {
 fn kept_in(all: &[(Installed, Opened)]) -> (Sheets, Approved) {
     let sheets = Sheets::default();
     let approved = Approved::default();
-    sheets.keep(all.iter().map(|(record, opened)| (record, opened)));
+    sheets.keep(
+        all.iter()
+            .map(|(record, opened)| (record, &opened.contributes)),
+    );
     for (record, _) in all {
         assert!(approved.open(record.clone()));
     }

@@ -1,5 +1,5 @@
 use super::*;
-use crate::plugin_samples::{Samples, samples};
+use crate::plugins::running::samples::{Samples, samples};
 use tisty_plugin::directory::Shown as Asking;
 use tisty_plugin::package::sha256;
 use tisty_plugin::runs::Platform;
