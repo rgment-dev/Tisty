@@ -455,6 +455,7 @@ fn a_yes_that_opens_the_folders_of_one_mirror_says_so_though_another_asks_each_t
         whys: whys.to_vec(),
         after,
         becomes: None,
+        leaves: None,
         act: Act::Write,
         files: Vec::new(),
     };
@@ -468,3 +469,6 @@ fn a_yes_that_opens_the_folders_of_one_mirror_says_so_though_another_asks_each_t
         );
     }
 }
+
+#[path = "yeses_gone_test.rs"]
+mod gone;

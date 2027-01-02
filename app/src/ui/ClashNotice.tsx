@@ -57,6 +57,7 @@ export function Opened({
 const TOLD: Record<Exclude<ClashTold["asks"], "covered">, Word> = {
   choose: "clashTold",
   out: "yesTold",
+  again: "yesToldAgain",
   in: "yesToldIn",
   keys: "yesToldKeys",
   keysIn: "yesToldKeysIn",

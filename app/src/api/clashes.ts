@@ -48,13 +48,15 @@ export interface YesRun {
   readonly lines: readonly string[];
 }
 
-/** What names a new file, for the person to leave it out of its mirror. */
+/** What names a document in one place of a mirror, for the person to leave it out there. */
 export interface LeftOut {
   readonly plugin: string;
   readonly mirror: string;
   readonly doc: string;
   readonly place: string;
 }
+
+export type YesWhy = "gone" | "others" | "elsewhere" | "first" | "runs" | "file" | "alike" | "asks";
 
 /** What a mirror keeps waiting for a yes: one question for every file of a document that would say the same. */
 export interface YesShown {
@@ -63,7 +65,7 @@ export interface YesShown {
   readonly title: string;
   readonly asks: "out" | "in";
   readonly files: readonly { readonly place: string; readonly file: string }[];
-  readonly whys: readonly ("others" | "elsewhere" | "first" | "runs" | "file" | "alike" | "asks")[];
+  readonly whys: readonly YesWhy[];
   readonly runs: readonly YesRun[];
   /** Those that what goes out calls. */
   readonly scripts: readonly ScriptNamed[];
@@ -76,6 +78,8 @@ export interface YesShown {
   readonly new: boolean;
   /** Where the document will be, when the file has none yet. */
   readonly becomes: { readonly folder: string | null; readonly leaves: LeftOut } | null;
+  /** What is paused if a file that is not there any more is left so. */
+  readonly leaves: LeftOut | null;
   /** The file says so already. */
   readonly same: boolean;
   readonly yes: Kept;
@@ -98,7 +102,7 @@ export interface ClashTold {
   readonly by: string;
   readonly file: string;
   /** With `covered` nothing waits: its passwords came in so, and the person may say something else. */
-  readonly asks: "choose" | YesShown["asks"] | KeysShown["asks"] | "keysIn" | "covered";
+  readonly asks: "choose" | YesShown["asks"] | KeysShown["asks"] | "again" | "keysIn" | "covered";
   /** How many of those there are. */
   readonly covered: number;
 }
@@ -124,8 +128,8 @@ export const clashSettle = ({ review, here, there }: ClashShown, keep: ClashSide
 export const waitingLet = ({ review, print }: YesShown): Promise<void> =>
   invoke("waiting_let", { review, print });
 
-/** The person's own pause of that file, which Settings lists and takes back. */
-export const newFileLeave = async ({ plugin, ...what }: LeftOut): Promise<void> => {
+/** The person's own pause of it in that place, which Settings lists and takes back. */
+export const leaveOut = async ({ plugin, ...what }: LeftOut): Promise<void> => {
   await pluginMirrorPause(plugin, what, true);
 };
 

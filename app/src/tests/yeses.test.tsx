@@ -155,6 +155,26 @@ describe("what waits for a yes", () => {
     expect(said()).toContain(t("yesNewLoose"));
   });
 
+  it("asks to write again what was deleted outside, or to leave it deleted in that folder", async () => {
+    const leaves = { plugin: "agents", mirror: "rules", doc: "01A", place: "rules" };
+    const { onYes, onLeave, shown } = drawn({ whys: ["gone", "others"], leaves });
+    for (const words of [
+      t("yesAgainTitle"),
+      t("yesWhyGone"),
+      t("yesWhyOthers"),
+      fill("yesLeaveGoneSaid", "Agents"),
+    ])
+      expect(said()).toContain(words);
+    expect(button("yesLet")).toBeNull();
+    await press("yesAgain");
+    expect(onYes).toHaveBeenCalledExactlyOnceWith(shown);
+    await press("yesLeaveGone");
+    expect(onLeave).toHaveBeenCalledExactlyOnceWith(leaves);
+    cleanup();
+    drawn({ whys: ["gone"], leaves, new: false });
+    expect(said()).toContain(t("yesWhyGonePiece"));
+  });
+
   it("shows each line another program would run and marks them in the comparison", () => {
     drawn({
       whys: ["runs"],
@@ -277,6 +297,7 @@ describe("the notice of a yes in the document", () => {
   it.each([
     ["out", "yesTold"],
     ["in", "yesToldIn"],
+    ["again", "yesToldAgain"],
   ] as const)("says what waits to go %s", async (asks, word) => {
     told = [{ review: "o-1", by: "Agents", file: "all/style.md", asks, covered: 0 }];
     notice();
@@ -324,6 +345,18 @@ describe("the notice of a yes in the document", () => {
     ]);
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("pauses it in that folder when it is left deleted", async () => {
+    const what = { mirror: "rules", doc: "01A", place: "rules" };
+    next = shownYes({ whys: ["gone"], leaves: { plugin: "agents", ...what } });
+    await opened();
+    told = [];
+    await press("yesLeaveGone");
+    expect(sent("plugin_mirror_pause")).toStrictEqual([
+      ["plugin_mirror_pause", { id: "agents", what, paused: true }],
+    ]);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("answers nothing when it is left for later", async () => {

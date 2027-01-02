@@ -45,6 +45,7 @@ export const shownYes = (more: Partial<YesShown> = {}): YesShown => ({
   veiled: false,
   new: true,
   becomes: null,
+  leaves: null,
   same: false,
   yes: { may: true, why: null },
   after: true,
