@@ -149,6 +149,21 @@ describe("a plugin that asks for a place", () => {
     await refused;
   });
 
+  it("says why a yes failed, and not what went wrong with a look before it", async () => {
+    pick.mockRejectedValueOnce({ code: "placeShut" });
+    yes.mockRejectedValueOnce({ code: "stopped" });
+    render(<PluginAsking />);
+    const refused = expect(ask()).rejects.toMatchObject({ code: "changed" });
+    await settle();
+    await user.click(screen.getByRole("button", { name: t("pluginPlacesLookFolder") }));
+    expect((await screen.findByRole("alert")).textContent).toBe(t("placeShut"));
+    await user.click(box("notes"));
+    await user.click(allow(1));
+    expect((await screen.findByRole("alert")).textContent).toBe(t("stopped"));
+    await user.click(screen.getByRole("button", { name: t("close") }));
+    await refused;
+  });
+
   it("asks nothing when it has all it asks for", async () => {
     call.mockResolvedValue(shown({ offers: [], whole: true, had: [card("notes")] }));
     render(<PluginAsking />);

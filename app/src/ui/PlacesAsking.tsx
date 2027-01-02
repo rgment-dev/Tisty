@@ -83,6 +83,10 @@ export default function PlacesAsking({ asked, question }: Asking<PlacesAsked>) {
       setPicking(false);
     }
   };
+  const yes = (tickets: readonly string[]) => {
+    setUnfit(undefined);
+    answer.yes(tickets);
+  };
   const rows = (some: readonly PlaceOffer[]) =>
     some.map((one) => (
       <Offer
@@ -149,7 +153,7 @@ export default function PlacesAsking({ asked, question }: Asking<PlacesAsked>) {
       )}
       <Trouble said={unfit ?? trouble} />
       <Answers
-        answer={answer}
+        answer={{ ...answer, yes }}
         yes={fill("pluginTargetsYes", String(marked.size))}
         no={t("pluginTargetsNo")}
         unread={picking || marked.size === 0}
