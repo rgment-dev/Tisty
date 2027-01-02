@@ -244,6 +244,8 @@ struct End {
     against: Option<Against>,
     /// What names it to the person, when it waits for them to choose or to say yes.
     clash: Option<Named>,
+    /// Whether that names another file of the same place, which is told of in this one.
+    of_another: bool,
     /// The way it goes with their yes.
     asks: Option<MirrorWay>,
     /// What else goes to the same file.
@@ -337,6 +339,7 @@ pub(super) fn cards_and_torn(
                 let same = (&gone.place, &gone.part) == (&stays.place, &stays.part);
                 if same && stays.clash.is_none() {
                     stays.clash = gone.clash.take();
+                    stays.of_another = stays.clash.is_some();
                 }
                 same
             });
@@ -456,6 +459,7 @@ fn lone(place: &str, stands: Stands) -> End {
         short: Ways::default(),
         against: None,
         clash: None,
+        of_another: false,
         asks: None,
         rivals: Vec::new(),
     }
@@ -599,6 +603,7 @@ fn gathered(
             short,
             against: held.0,
             clash: held.1,
+            of_another: false,
             asks: held.2,
             rivals: (at.into_iter())
                 .flat_map(|at| rivals.at(at, part, doc.unwrap_or_default()))
@@ -857,7 +862,7 @@ impl Teller<'_> {
             part: part.and_then(part_of),
             state,
             why,
-            review: one.review(of_known),
+            review: one.review(of_known).filter(|_| !one.of_another),
             asks: one.asks,
             stopped: match (one.short.out, one.short.back) {
                 (true, _) => Some(MirrorWay::Out),

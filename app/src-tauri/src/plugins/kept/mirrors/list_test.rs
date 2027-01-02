@@ -1157,6 +1157,7 @@ fn what_waits_for_the_person_is_told_though_another_file_of_the_place_changed() 
     let card = &of_entry(&room, &record)[0];
     assert_eq!(card["ends"].as_array().unwrap().len(), 1);
     assert!(card["review"].is_string(), "{card}");
+    assert!(card["ends"][0]["review"].is_null(), "{card}");
 }
 
 #[test]
