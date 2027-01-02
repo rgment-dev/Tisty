@@ -66,7 +66,7 @@ pub struct FieldsOf {
     /// The tags to take off it, without #. One written in its words cannot be taken off, and naming it refuses the whole call.
     #[serde(default)]
     pub remove_tags: Maybe<Few<Line<LONGEST_TAG>, MOST_TAGS>>,
-    /// The id of the folder it goes in, or null for none. Left out, it stays where it is.
+    /// The id of the folder it goes in, or null for none. Left out, it stays where it is, save a document for an assistant that stands in the folder of that assistant on this computer: when its header names another one, it goes to the folder of that other one, unless another document for an assistant that the call does not name would go along. A document for assistants goes only in a folder of theirs for the computer its header says, or for all of them.
     #[serde(default)]
     #[cfg_attr(feature = "contract", schemars(with = "Option<Id>"))]
     pub folder: Change<Id>,

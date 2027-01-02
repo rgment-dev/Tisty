@@ -297,6 +297,26 @@ fn a_move_nobody_pressed_for_tells_nothing_of_what_the_plugin_cannot_see() {
 }
 
 #[test]
+fn what_waits_goes_to_one_folder_and_only_to_one_it_reaches() {
+    let (lab, file) = waiting_rule();
+    let other = lab.plain_doc("# Plain\n");
+    let mine = lab.mine();
+    let to = |file: &str, at: &str| json!({ "id": file, "folder": at });
+    let mine = mine.to_string();
+    let id = lab.left(method(), &json!({ "items": [to(&file, &mine)] }));
+    assert_eq!(lab.waits()[0].folder.unwrap().to_string(), mine);
+    assert!(lab.shelf().take_back(id, &lab.whose()).unwrap());
+
+    let nowhere = Ulid::generate().to_string();
+    let lost = json!({ "items": [to(&file, &nowhere)] });
+    assert_eq!(lab.leaves(method(), &lost), Err(Refused::Missing));
+    let mut lab = lab;
+    lab.record.granted.push(grant(OPENS, Reach::Everything));
+    let two = json!({ "items": [to(&file, &mine), to(&other, &nowhere)] });
+    assert_eq!(lab.leaves(method(), &two), Err(Refused::Unfit));
+}
+
+#[test]
 fn words_written_with_a_yes_are_never_offered_twice_though_their_call_stayed() {
     let mut room = rules_room();
     let file = applied(&mut room, "style.md", "Spanish.\n");

@@ -254,6 +254,39 @@ describe("the other calls that touch what an assistant obeys", () => {
   });
 
   it.each([
+    ["sorts", "pluginAgentsSorts", "pluginAgentsGoesYes"],
+    ["words", "pluginAgentsWordsToo", "pluginAgentsWordsYes"],
+  ] as const)("says with %s the folder that one goes to", async (does, says, yes) => {
+    render(<PluginAsking />);
+    shown.mockResolvedValue(looked({ does, goes: [{ title: "Voice", to: "Codex" }] }));
+    void asks("docs.setFields", { items: [{ id: "rule-1", folder: "folder-1" }] });
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain(fill("pluginAgentsGoesTo", "Codex"));
+    expect(dialog.textContent).toContain(t(says));
+    await answer(yes);
+  });
+
+  it("names those that go to each folder, and those that go to none", async () => {
+    render(<PluginAsking />);
+    const goes = [
+      { title: "Voice", to: "Codex" },
+      { title: "Trip", to: null },
+      { title: "", to: "Codex" },
+    ];
+    shown.mockResolvedValue(looked({ does: "sorts", title: null, goes, docs: [] }));
+    void asks("docs.setFields", { items: [{ id: "rule-1" }, { id: "trip-1" }, { id: "rule-2" }] });
+
+    const dialog = await screen.findByRole("dialog", {
+      name: fill("pluginAgentsGoesTitleSeveral", "Acme"),
+    });
+    const into = `${fill("pluginAgentsGoesInto", "Codex")}Voice${t("untitledDoc")}`;
+    expect(dialog.textContent).toContain(into);
+    expect(dialog.textContent).toContain(`${t("pluginAgentsGoesNone")}Trip`);
+    await answer("pluginAgentsGoesYes");
+  });
+
+  it.each([
     ["docs.create", { text: "New." }, "founds", ""],
     ["docs.append", { id: "rule-1", text: "More." }, "adds", "rule-1"],
   ] as const)(

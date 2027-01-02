@@ -7,7 +7,7 @@ use tisty_core::api::syncing::agents;
 use tisty_core::model::{DocId, FolderId, Kept};
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::docs::{DocsAppend, DocsCreate};
-use tisty_plugin::calls::filing::{DocsMove, DocsSetFields};
+use tisty_plugin::calls::filing::{DocsMove, DocsSetFields, FieldsOf};
 use tisty_plugin::calls::{Call, Change, Fault, read};
 
 use super::worded::{self, Asked, Beyond, named};
@@ -89,6 +89,19 @@ pub fn landed(
     leaves(&body).then_some(None)
 }
 
+/// What waits is kept with one folder, which says who may be told of it, so it can name no other.
+fn one_folder(items: &[FieldsOf]) -> Result<Option<FolderId>, Refused> {
+    let mut named = items.iter().filter_map(|item| match &item.folder {
+        Change::Set(at) => Some(at.0),
+        Change::Keep | Change::Clear => None,
+    });
+    let first = named.next();
+    match named.all(|at| Some(at) == first) {
+        true => Ok(first),
+        false => Err(Refused::Unfit),
+    }
+}
+
 /// Only what it names has to be in reach. What else it would take along, or whether it can be done, is for the person.
 pub fn weighed(
     session: &Mutex<Session>,
@@ -139,8 +152,9 @@ pub fn weighed(
         }
         _ => {
             let DocsSetFields { items, .. } = read(args)?;
-            let all = items.into_iter().map(|item| one(item.id.as_str()));
-            (all.collect::<Result<_, Refused>>()?, None)
+            let items: Vec<FieldsOf> = items.into_iter().collect();
+            let all = items.iter().map(|item| one(item.id.as_str()));
+            (all.collect::<Result<_, Refused>>()?, one_folder(&items)?)
         }
     };
     let mut over = BTreeMap::new();

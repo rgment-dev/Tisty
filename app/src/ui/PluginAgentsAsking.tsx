@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useId, useState } from "react";
 import { fill, t } from "../locales";
-import type { AgentsAsked } from "../plugins/asking/asking";
+import type { AgentsAsked, Goes } from "../plugins/asking/asking";
 import {
   Answers,
   type Asking,
@@ -26,8 +26,10 @@ const unchanged = ({ does, elsewhere, savesOnly }: AgentsAsked) => {
   return GOES.has(does) ? "pluginAgentsMovesOnly" : "pluginAgentsSavesOnly";
 };
 
-const means = ({ does, savesOnly }: AgentsAsked) =>
-  does === "goesOut" && savesOnly ? "pluginAgentsGoesOutOnly" : MEANS[does];
+const means = ({ does, savesOnly, goes }: AgentsAsked) => {
+  if (does === "goesOut" && savesOnly) return "pluginAgentsGoesOutOnly";
+  return does === "words" && goes ? "pluginAgentsWordsToo" : MEANS[does];
+};
 
 const TITLE = {
   applies: "pluginAgentsAppliesTitle",
@@ -46,6 +48,7 @@ const TITLE = {
   goesHere: "pluginAgentsGoesTitle",
   goesAll: "pluginAgentsGoesTitle",
   goesOut: "pluginAgentsGoesTitle",
+  sorts: "pluginAgentsGoesTitle",
   founds: "pluginAgentsFoundsTitle",
   foundsHook: "pluginAgentsFoundsTitle",
   adds: "pluginAgentsAddsTitle",
@@ -68,6 +71,7 @@ const MEANS = {
   goesHere: "pluginAgentsGoesHere",
   goesAll: "pluginAgentsGoesAll",
   goesOut: "pluginAgentsGoesOut",
+  sorts: "pluginAgentsSorts",
   founds: "pluginAgentsFounds",
   foundsHook: "pluginAgentsFoundsHook",
   adds: "pluginAgentsAdds",
@@ -90,12 +94,13 @@ const YES = {
   goesHere: "pluginAgentsGoesYes",
   goesAll: "pluginAgentsGoesYes",
   goesOut: "pluginAgentsGoesYes",
+  sorts: "pluginAgentsGoesYes",
   founds: "pluginAgentsFoundsYes",
   foundsHook: "pluginAgentsFoundsYes",
   adds: "pluginAgentsAddsYes",
 } as const;
 
-const GOES: ReadonlySet<AgentsAsked["does"]> = new Set(["goesHere", "goesAll", "goesOut"]);
+const GOES: ReadonlySet<AgentsAsked["does"]> = new Set(["goesHere", "goesAll", "goesOut", "sorts"]);
 
 const ODD = {
   memory: "pluginAgentsOddMemory",
@@ -196,6 +201,21 @@ function Named({ why, all, paths }: { why: string; all: readonly string[]; paths
   );
 }
 
+/** Where each goes, those of one folder together. */
+function GoneTo({ all }: { all: readonly Goes[] }) {
+  const folders = new Map<string | null, string[]>();
+  for (const { title, to } of all) {
+    folders.set(to, [...(folders.get(to) ?? []), title || t("untitledDoc")]);
+  }
+  return [...folders].map(([to, titles]) => (
+    <Named
+      key={JSON.stringify(to)}
+      why={to === null ? t("pluginAgentsGoesNone") : fill("pluginAgentsGoesInto", plainToSee(to))}
+      all={titles}
+    />
+  ));
+}
+
 interface More {
   /** Said above what changes. */
   readonly note?: string;
@@ -225,6 +245,8 @@ export default function PluginAgentsAsking({
   const docs = asked.docs ?? [];
   const compares = asked.rule !== null || asked.files.length > 0 || docs.length > 0;
   const goes = GOES.has(asked.does);
+  const sorted = asked.goes ?? [];
+  const to = asked.title !== null && sorted.length === 1 ? sorted[0].to : goes && asked.to;
   const several = (asked.does === "words" || goes) && asked.title === null;
   // A file that says what the rule above it says is read there.
   const asAbove = (one: OneFile) => asked.rule !== null && saysOf(asked.rule) === saysOf(one);
@@ -254,7 +276,7 @@ export default function PluginAgentsAsking({
       onClose={no}
     >
       <p className="text-[13px] leading-relaxed text-soft">
-        {goes && asked.to && `${fill("pluginAgentsGoesTo", plainToSee(asked.to))} `}
+        {to && `${fill("pluginAgentsGoesTo", plainToSee(to))} `}
         {fill(means(asked), whom)}
         {asked.everywhere && ` ${t("pluginAgentsEverywhere")}`}
         {MADE.has(asked.does) && !asked.everywhere && ` ${t("skillNewHere")}`}
@@ -276,6 +298,7 @@ export default function PluginAgentsAsking({
           why={t(goes ? "pluginAgentsGoesThese" : "pluginAgentsGivesThese")}
           all={asked.titles.map((one) => one || t("untitledDoc"))}
         />
+        {!to && <GoneTo all={sorted} />}
         <Named why={t("pluginAgentsLoses")} all={asked.loses} />
         {LEFT_FOR.map(([why, word]) => (
           <Named

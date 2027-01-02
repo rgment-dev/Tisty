@@ -48,6 +48,7 @@ mod mirrored;
 mod odd;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod shelved;
+mod sorting;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod worded;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -161,6 +162,9 @@ struct Question {
     #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(skip_serializing_if = "Vec::is_empty")]
     docs: Vec<Looked>,
+    /// The folder each goes to, when it goes to another.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    goes: Vec<sorting::Goes>,
     /// None of them applies on this computer.
     #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -402,6 +406,7 @@ pub(super) fn replacing(
         everywhere: false,
         saves_only: false,
         odd: Vec::new(),
+        goes: Vec::new(),
         #[cfg(tisty_flag = "plugin_api_next")]
         docs: Vec::new(),
         #[cfg(tisty_flag = "plugin_api_next")]
@@ -472,6 +477,7 @@ fn question(ticket: &str, homes: &Homes, change: &Change) -> Result<Question, Re
         odd: change.odd.clone(),
         #[cfg(tisty_flag = "plugin_api_next")]
         docs: worded::looks(ticket, change),
+        goes: sorting::told(change).to_vec(),
         #[cfg(tisty_flag = "plugin_api_next")]
         elsewhere: change.elsewhere,
         #[cfg(tisty_flag = "plugin_api_next")]
@@ -496,6 +502,7 @@ fn printed(homes: &Homes, change: &Change) -> String {
     for one in &change.docs {
         all.push(docs::print_of_text(&one.whole));
     }
+    all.extend(sorting::told(change).iter().map(|one| format!("{one:?}")));
     files::printed(all.join("\0").as_bytes())
 }
 
@@ -1186,9 +1193,11 @@ fn done(
     let now = Desk::over(session, pass, homes, here)
         .worked_out(shown.wish.clone())
         .map_err(|fault| fault.why)?;
-    if now.as_ref() != Some(shown) {
-        return Err(Refused::Changed);
-    }
+    // What was worked out now is what is written: a folder still to be made has another id each time.
+    let shown = now
+        .as_ref()
+        .filter(|now| *now == shown)
+        .ok_or(Refused::Changed)?;
     let ledger = agents_ledger::open(&session.paths, here);
     let (id, left) = match &shown.wish {
         Wish::Here { .. } if !shown.quits.is_empty() => {

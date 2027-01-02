@@ -3118,7 +3118,13 @@ export interface FieldsOf {
   readonly addTags?: readonly string[];
   /** What each field is to say, by its name, or null to take it out. Those left out stay. */
   readonly fields?: Readonly<Record<string, string | number | boolean | readonly string[] | null>>;
-  /** The id of the folder it goes in, or null for none. Left out, it stays where it is. */
+  /**
+   * The id of the folder it goes in, or null for none. Left out, it stays where it is, save a
+   * document for an assistant that stands in the folder of that assistant on this computer: when
+   * its header names another one, it goes to the folder of that other one, unless another document
+   * for an assistant that the call does not name would go along. A document for assistants goes
+   * only in a folder of theirs for the computer its header says, or for all of them.
+   */
   readonly folder?: string | null;
   /** Which header the fields are in. Left out, that of the document. */
   readonly header?: Header;
