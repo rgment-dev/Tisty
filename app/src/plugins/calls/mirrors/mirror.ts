@@ -32,6 +32,7 @@ const STOPPED = {
   undoneHalf: "failed",
   mirrorsFull: "full",
   mirrorsHalf: "failed",
+  stopped: "changed",
   unwritable: "failed",
 } as const;
 

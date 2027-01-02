@@ -166,6 +166,18 @@ describe("a plugin that asks to keep files in step", () => {
     expect(call).not.toHaveBeenCalled();
   });
 
+  it("tells the plugin that it changed, and not that the person said no", async () => {
+    yes.mockRejectedValue({ code: "stopped" });
+    render(<PluginAsking />);
+    const asked = ask();
+    const refused = expect(asked).rejects.toMatchObject({ code: "changed" });
+    await settle();
+    await press(t("pluginMirrorsYes"));
+    await screen.findByRole("alert");
+    await press(t("close"));
+    await refused;
+  });
+
   it("says what changed under a yes, and tells the plugin so once it is closed", async () => {
     yes.mockRejectedValue({ code: "mirrorsChanged" });
     render(<PluginAsking />);

@@ -127,6 +127,40 @@ describe("scripts a plugin asks the person to approve", () => {
     expect(await asked).toEqual({ answer: "done", items: ITEMS });
   });
 
+  it("tell the plugin that something changed under a yes, and may then be asked for again", async () => {
+    call.mockResolvedValue(sheet());
+    yes.mockRejectedValueOnce({ code: "stopped" });
+    render(<PluginAsking />);
+    const asked = keep();
+    const refused = expect(asked).rejects.toMatchObject({ code: "changed" });
+    await settle();
+    act(() => reach?.());
+    await userEvent.click(button("pluginScriptsYes"));
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("button", { name: t("pluginScriptsNo") })).toBeNull();
+    await userEvent.click(button("close"));
+    await refused;
+
+    const again = keep();
+    await settle();
+    act(() => reach?.());
+    await userEvent.click(button("pluginScriptsYes"));
+    expect(await again).toEqual({ answer: "done", items: ITEMS });
+  });
+
+  it("may be approved again when they could not be written", async () => {
+    call.mockResolvedValue(sheet());
+    yes.mockRejectedValueOnce({ code: "unwritable" });
+    render(<PluginAsking />);
+    const asked = keep();
+    await settle();
+    act(() => reach?.());
+    await userEvent.click(button("pluginScriptsYes"));
+    await screen.findByRole("alert");
+    await userEvent.click(button("pluginScriptsYes"));
+    expect(await asked).toEqual({ answer: "done", items: ITEMS });
+  });
+
   it("may be approved with no scrolling once all of them is in sight, from the start or on a bigger window", async () => {
     for (const before of [[], [0], [0.5]]) {
       forgetNoes();
