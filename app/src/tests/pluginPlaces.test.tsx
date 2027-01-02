@@ -135,6 +135,20 @@ describe("a plugin that asks for a place", () => {
     expect(JSON.stringify(said)).not.toContain("Users");
   });
 
+  it("is told that it changed under a yes, and the person can only close", async () => {
+    yes.mockRejectedValueOnce({ code: "stopped" });
+    render(<PluginAsking />);
+    const refused = expect(ask()).rejects.toMatchObject({ code: "changed" });
+    await settle();
+    await user.click(box("notes"));
+    await user.click(allow(1));
+    expect((await screen.findByRole("alert")).textContent).toBe(t("stopped"));
+    expect(screen.queryByRole("button", { name: fill("pluginTargetsYes", "1") })).toBeNull();
+    expect(box("notes").disabled).toBe(true);
+    await user.click(screen.getByRole("button", { name: t("close") }));
+    await refused;
+  });
+
   it("asks nothing when it has all it asks for", async () => {
     call.mockResolvedValue(shown({ offers: [], whole: true, had: [card("notes")] }));
     render(<PluginAsking />);

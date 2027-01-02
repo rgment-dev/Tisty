@@ -152,5 +152,34 @@ fn giving_up_here_ends_the_wait() {
         times.set(times.get() + 1);
         Err(Ended::NoAnswer)
     });
-    assert_eq!((said, times.get()), (Back::Declined, 2));
+    assert_eq!((said, times.get()), (Back::Left, 2));
+}
+
+fn sheet() -> Sheet {
+    Sheet {
+        ticket: "one".to_owned(),
+        print: "abc".to_owned(),
+        window: "main".to_owned(),
+        wanted: wanted(&holding(), "https://www.example.com/authorize").unwrap(),
+        left: Arc::default(),
+    }
+}
+
+#[test]
+fn what_stopped_here_is_a_no_only_when_the_person_gave_it_up() {
+    let one = sheet();
+    assert_eq!(one.stopped().unwrap_err().code, "stopped");
+    one.left.store(true, Ordering::SeqCst);
+    assert_eq!(one.stopped().unwrap(), DECLINED);
+}
+
+#[test]
+fn a_page_that_was_not_let_out_is_a_no_only_when_the_person_said_it() {
+    let one = sheet();
+    let code = |why| one.unsent(&why).map_err(|said| said.code);
+    assert_eq!(code(Refused::Declined).unwrap(), DECLINED);
+    assert_eq!(code(Refused::Cancelled).unwrap_err(), "stopped");
+    let lacks = tisty_plugin::bridge::missing(&holding(), "sends.confirmed");
+    assert_eq!(code(Refused::Lacks(lacks)).unwrap_err(), "stopped");
+    assert_eq!(code(Refused::Busy).unwrap_err(), "accountFailed");
 }

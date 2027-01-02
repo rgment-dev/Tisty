@@ -249,6 +249,25 @@ describe("a plugin that asks to sign in to an account", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("tells the plugin that it changed before the person finished, and leaves only to close", async () => {
+    open.mockRejectedValueOnce({ code: "stopped" });
+    const { asked } = await asking();
+    const refused = expect(asked).rejects.toMatchObject({ code: "changed" });
+    await press(t("pluginAccountYes"));
+    expect(screen.getByRole("alert").textContent).toBe(t("stopped"));
+    expect(screen.queryByRole("button", { name: t("pluginAccountYes") })).toBeNull();
+    await press(t("close"));
+    await refused;
+  });
+
+  it("says declined when signing in failed and the person leaves it there", async () => {
+    open.mockRejectedValueOnce({ code: "accountFailed" });
+    const { asked } = await asking();
+    await press(t("pluginAccountYes"));
+    await press(t("pluginTargetsNo"));
+    expect(await asked).toEqual(declined);
+  });
+
   it("keeps the question when signing in fails, and it can be tried again", async () => {
     open.mockRejectedValueOnce({ code: "accountFailed" });
     const { asked } = await asking();

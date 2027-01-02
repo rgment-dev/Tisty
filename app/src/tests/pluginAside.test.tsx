@@ -227,16 +227,16 @@ describe("a plugin that asks to take a piece out of a file", () => {
     await refused;
   });
 
-  it("says declined when one could not be let go because the plugin changed", async () => {
+  it("says changed when one could not be let go because the plugin changed", async () => {
     call.mockResolvedValue(shown({ does: "forgets" }));
     ipc.mockRejectedValue({ code: "stopped" });
     render(<PluginAsking />);
-    const asked = ask(FILES_FORGET_ASIDE);
+    const refused = expect(ask(FILES_FORGET_ASIDE)).rejects.toMatchObject({ code: "changed" });
     await settle();
     await press(t("pluginWriteYesForgets"));
     await screen.findByRole("alert");
     await press(t("close"));
-    expect(await asked).toMatchObject({ answer: "declined", things: [] });
+    await refused;
   });
 
   it("says the date of each piece in the person's language", async () => {

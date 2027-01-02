@@ -16,6 +16,7 @@
         "address": "Address to propose. If omitted, the person types it."
       },
       "errors": {
+        "changed": "The plugin, or what it may do, changed while the person looked, or it asked again from another window. No address was given.",
         "denied": "The permission is missing, or the person did not click or press a key right before.",
         "invalid": "A parameter is missing, unknown or not well formed.",
         "unfit": "It is not an address Tisty connects to."
@@ -38,6 +39,7 @@
         "scopes": "What to ask the service for, in the service's own words."
       },
       "errors": {
+        "changed": "The plugin, or what it may do, changed before the person finished, or it asked again from another window. No account was kept.",
         "denied": "The permission is missing, the person has not approved that account, or they did not click or press a key right before.",
         "full": "The plugin reached the limit of what it can keep or do in a while.",
         "invalid": "A parameter is missing, unknown or not well formed, or `signInAt` is none of those the manifest names."

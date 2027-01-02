@@ -33,11 +33,8 @@ const STOPPED = {
   stopped: "changed",
 } as const;
 
-// The contract of letting one go has no `changed` to say that the plugin is no longer what it was.
-const stops = (name: keyof typeof DECLINED, code: unknown): code is keyof typeof STOPPED =>
-  typeof code === "string" &&
-  code in STOPPED &&
-  !(name === FILES_FORGET_ASIDE && code === "stopped");
+const stops = (code: unknown): code is keyof typeof STOPPED =>
+  typeof code === "string" && code in STOPPED;
 
 async function askedOnce(
   plugin: OpenPlugin,
@@ -65,7 +62,7 @@ async function askedOnce(
           done = await pluginAsideYes(plugin.id, shown.sheet);
         } catch (problem) {
           const { code } = (problem ?? {}) as { code?: unknown };
-          if (stops(name, code)) stopped = code;
+          if (stops(code)) stopped = code;
           throw problem;
         }
       },

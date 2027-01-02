@@ -16,6 +16,7 @@
         "address": "Dirección que se propone. Si se omite, la escribe la persona."
       },
       "errors": {
+        "changed": "El plugin, o lo que puede hacer, cambió mientras la persona miraba, o volvió a preguntar desde otra ventana. No se dio ninguna dirección.",
         "denied": "Falta el permiso, o la persona no hizo clic ni presionó una tecla justo antes.",
         "invalid": "Falta un parámetro, no existe o está mal formado.",
         "unfit": "No es una dirección a la que Tisty se conecte."
@@ -38,6 +39,7 @@
         "scopes": "Qué se le pide al servicio, con las palabras del servicio."
       },
       "errors": {
+        "changed": "El plugin, o lo que puede hacer, cambió antes de que la persona terminara, o volvió a preguntar desde otra ventana. No se guardó ninguna cuenta.",
         "denied": "Falta el permiso, la persona no aprobó esa cuenta, o no hizo clic ni presionó una tecla justo antes.",
         "full": "El plugin llegó al límite de lo que puede guardar o hacer en un rato.",
         "invalid": "Falta un parámetro, no existe o está mal formado, o `signInAt` no es ninguno de los que nombra el manifiesto."

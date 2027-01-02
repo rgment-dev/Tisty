@@ -23,6 +23,10 @@ impl Described for NetworkAskSite {
                 Refused::Unfit,
                 "The address proposed is not one Tisty connects to.",
             ),
+            (
+                Refused::Changed,
+                "The plugin, or what it may do, changed while the person looked, or it asked again from another window, so no address was given.",
+            ),
         ],
         limits: &[],
         ..NEXT
@@ -53,6 +57,10 @@ impl Described for NetworkSignIn {
                 "An argument is missing, unknown or not well formed, or signInAt is none of those the manifest names.",
             ),
             FULL,
+            (
+                Refused::Changed,
+                "The plugin, or what it may do, changed before the person finished, or it asked again from another window, so no account was kept.",
+            ),
         ],
         limits: &[],
         ..NEXT

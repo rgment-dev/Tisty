@@ -2920,6 +2920,7 @@
         }
       },
       "refusals": [
+        "changed",
         "denied",
         "invalid",
         "missing",
@@ -4014,6 +4015,7 @@
         }
       },
       "refusals": [
+        "changed",
         "denied",
         "invalid",
         "unfit"
@@ -4144,6 +4146,7 @@
         }
       },
       "refusals": [
+        "changed",
         "denied",
         "full",
         "invalid"
@@ -4306,6 +4309,7 @@
         }
       },
       "refusals": [
+        "changed",
         "denied",
         "invalid",
         "missing"
