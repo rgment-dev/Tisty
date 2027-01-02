@@ -76,7 +76,6 @@ fn tells_of(method: Method) -> &'static [&'static str] {
 }
 
 // What it could not read by itself is not there for it, and a folder the person narrowed its reading to holds here too.
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) fn doc_reached_by(
     state: &State,
     record: &Installed,
@@ -214,7 +213,6 @@ impl Place {
     }
 
     /// The same place, were the folder of assistants one more.
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub(super) fn of_any(self) -> Self {
         Self { root: None, ..self }
     }
@@ -238,7 +236,6 @@ impl Place {
     }
 
     /// The folder itself, which may be one the person put away.
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub(super) fn of_folder(
         state: &State,
         record: &Installed,

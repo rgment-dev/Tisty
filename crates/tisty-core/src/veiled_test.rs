@@ -1495,7 +1495,7 @@ fn a_text_cut_anywhere_is_still_read() {
 fn a_day_a_setting_or_a_test_under_a_name_is_none_of_its_own() {
     for text in [
         "Password:\n2026-12-30",
-        "## Token\n\n```\nTISTY_FLAGS=plugin_api_next2\n```",
+        "## Token\n\n```\nTISTY_FLAGS=plugin_talks2\n```",
         "tests that pass:\ntest_login2",
         "The tests that pass:\n- test_login2\n- test_logout3",
         "## Checks that must pass\n\nbuild_x64",

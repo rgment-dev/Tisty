@@ -73,28 +73,18 @@ pub(crate) enum ToWindow {
     BlockLeaving(u64),
     CaptureFiled(String),
     PluginCapture(crate::plugins::running::capture::Handed),
-    // Said only behind the flag of the next plugin API.
-    #[allow(dead_code)]
     PluginRang(Rang),
-    #[allow(dead_code)]
     PluginShape(ToShape),
-    #[allow(dead_code)]
     PluginPlaces(PlacesTold),
     PluginDoc(crate::plugins::asking::writing::Told),
     /// The process of a frame ended, with the addresses the engine names, or none when it only knows that one is gone.
     PluginFell(Vec<String>),
     PluginItems,
-    // Said only behind the flag of the next minor, so unused while it is off.
-    #[allow(dead_code)]
     PluginMirrors,
-    // Said only behind the flag of the next minor, so unused while it is off.
-    #[allow(dead_code)]
     PluginMoved(Moved),
     PluginTask(crate::plugins::asking::tasks::Told),
     PluginTrees,
     PluginUndoable(crate::plugins::kept::undo::Offered),
-    // Said only behind the flag of the next minor, so unused while it is off.
-    #[allow(dead_code)]
     PluginPassing,
     /// Something waits for the person that did not, or no longer does.
     #[allow(dead_code)]

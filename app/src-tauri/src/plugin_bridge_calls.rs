@@ -3,7 +3,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use tisty_plugin::api::NEXT;
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::{Fault, MOST_RUNNING_EACH, Refused};
 use tisty_plugin::family::Does;
@@ -145,7 +144,6 @@ impl Ticket {
     }
 
     /// While it waits on the person it leaves its place to others, and takes it again after, even if one more is running.
-    #[cfg_attr(not(tisty_flag = "plugin_api_next"), allow(dead_code))]
     pub fn waits_on_the_person(&self, now: bool) {
         let mut places = open(&self.places);
         match now {
@@ -228,7 +226,7 @@ pub fn waits(method: Method) -> bool {
 fn reads(method: Method) -> bool {
     match method {
         Method::Next(door) => door.does == Does::Reads,
-        _ => NEXT && READS.contains(&method),
+        _ => READS.contains(&method),
     }
 }
 

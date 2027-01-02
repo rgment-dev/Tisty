@@ -50,9 +50,7 @@ mod plugin_bridge;
 mod plugin_bridge_platform;
 mod plugin_events;
 mod plugin_lending;
-#[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_next;
-#[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_passing;
 #[cfg(test)]
 #[path = "plugin_samples_test.rs"]
@@ -586,14 +584,14 @@ const ROUND_WAITED_OUT: std::time::Duration = std::time::Duration::from_secs(120
 pub use leaving::{asked_to_unreach, unreach};
 
 // With the flag off nothing opens an agent, and cargo would ask for the crate to go.
-#[cfg(not(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))))]
+#[cfg(not(any(test, tisty_flag = "plugin_talks")))]
 use tisty_talks as _;
 
 /// Whether this Tisty was started by another only to hold an agent, which it has done by now.
 pub fn held_for_another() -> bool {
-    #[cfg(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks")))]
+    #[cfg(any(test, tisty_flag = "plugin_talks"))]
     return platform::Lead::held_for_another(&platform::Current);
-    #[cfg(not(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))))]
+    #[cfg(not(any(test, tisty_flag = "plugin_talks")))]
     false
 }
 
@@ -803,7 +801,6 @@ pub(crate) fn opened(
     let _ = std::fs::create_dir_all(&drawn_at);
     drawn::swept(session.paths.cache(), &attachments);
     skill_runs::swept(session.paths.cache(), jiff::Timestamp::now());
-    #[cfg(tisty_flag = "plugin_api_next")]
     plugins::kept::waiting::swept(&session);
     app.asset_protocol_scope()
         .allow_directory(as_asked_for(&drawn_at), true)?;
@@ -840,7 +837,6 @@ pub(crate) fn opened(
         .store(came_back, std::sync::atomic::Ordering::SeqCst);
     answers::settings::appearance(app, session.config.theme);
     app.manage(answers::drafting::Drafts::of(&session.paths));
-    #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugins::kept::drafts::Drafts::of(
         app.clone(),
         &session.paths,
@@ -850,7 +846,6 @@ pub(crate) fn opened(
         let home = session.paths.plugins();
         plugins::running::bundled::moved_home(session.paths.cache(), &home);
         plugins::running::swap::mended(&home);
-        #[cfg(tisty_flag = "plugin_api_next")]
         plugins::kept::record::given_again(&home, &|was, now| {
             plugins::door::taken_back::widening_nothing(&session.state, was, now, &[])
         });
@@ -880,9 +875,7 @@ pub(crate) fn opened(
         nudge.clone(),
     ));
     herald::watch(app.clone(), watched, nudge, moved, own);
-    #[cfg(tisty_flag = "plugin_api_next")]
     plugin_next::noticed::listen(app.clone());
-    #[cfg(tisty_flag = "plugin_api_next")]
     plugins::running::mirrors::begin(app);
     hearing::listen(app.clone());
     leaving::keep_telling(app.clone());
@@ -896,21 +889,13 @@ pub(crate) fn opened(
     Current.follow_bar(app.clone());
     let perched = tray::raise(app, &words).is_some();
     app.manage(Perched(perched));
-    #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugins::kept::placed::asked::Placing::default());
-    #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugins::calls::files::Added::default());
-    #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_next::mirror::setting::Setting::default());
-    #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_next::mirror::undoing::Undoing::default());
-    #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_next::mirror::removing::Removing::default());
-    #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugins::asking::site::Giving::default());
-    #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_passing::Passing::default());
-    #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugins::asking::sign_in::Signing::default());
     app.manage(quick_keys::begin(app, session_keys.as_deref(), mode_keys));
     unfiled::shown(app, &private);
@@ -956,11 +941,9 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         window
             .state::<answers::paging::Placing>()
             .forget(window.label());
-        #[cfg(tisty_flag = "plugin_api_next")]
         window
             .state::<plugins::kept::watches::Watches>()
             .forget(window.label());
-        #[cfg(tisty_flag = "plugin_api_next")]
         plugins::calls::drafts::pages::window_gone(window.app_handle(), window.label());
     }
     if window.label() == "quick" {
@@ -972,7 +955,6 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
     if window.label() != "main" {
         return;
     }
-    #[cfg(tisty_flag = "plugin_api_next")]
     if let tauri::WindowEvent::Focused(true) = event {
         plugins::kept::mirrors::waking::wake(
             window.app_handle(),
@@ -1025,11 +1007,10 @@ pub fn run() {
     let window = engine::origin(context.config());
     plugins::running::frame::hearing(plugins::running::frame::served(plugged::plugged(), &window))
         .setup(|app| {
-            #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+            #[cfg(tisty_flag = "plugin_talks")]
             app.manage(plugin_next::talks::Talks::default());
-            #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+            #[cfg(tisty_flag = "plugin_talks")]
             app.manage(plugin_next::talks::settling::Tries::default());
-            #[cfg(tisty_flag = "plugin_api_next")]
             app.manage(plugins::calls::device::programs::Looking::default());
             settled(app)
         })

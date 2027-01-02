@@ -294,7 +294,6 @@ fn a_critical_permission_turns_on_only_once_its_warning_was_read() {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_plugin_is_let_to_send_on_the_yes_of_the_person_only_when_it_asks_for_it() {
     let (state, _, _) = world();
@@ -318,7 +317,6 @@ fn a_plugin_is_let_to_send_on_the_yes_of_the_person_only_when_it_asks_for_it() {
     assert_eq!(off, before);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn taking_reading_back_lets_no_other_permission_reach_further() {
     use crate::plugins::door::mirrors::StandsNow;

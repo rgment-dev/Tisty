@@ -41,21 +41,14 @@ use crate::wiring::skill_readers;
 use crate::{Refusal, Session, held};
 use odd::Odd;
 
-#[cfg(tisty_flag = "plugin_api_next")]
 mod founded;
-#[cfg(tisty_flag = "plugin_api_next")]
 mod mirrored;
 mod odd;
-#[cfg(tisty_flag = "plugin_api_next")]
 mod shelved;
 mod sorting;
-#[cfg(tisty_flag = "plugin_api_next")]
 mod worded;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub use worded::{foretold, shown};
-#[cfg(tisty_flag = "plugin_api_next")]
 mod weighed;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub use weighed::{Weighed, agreed_in, landed, named_as, opens, waits, weighed};
 
 const DOCS: &str = "docs.read";
@@ -93,7 +86,6 @@ enum Wish {
     },
     Header(Header),
     /// What a call over documents would write in those of assistants.
-    #[cfg(tisty_flag = "plugin_api_next")]
     Words(worded::Asked),
 }
 
@@ -129,12 +121,9 @@ struct Change {
     /// Tisty writes no file of an assistant after it.
     saves_only: bool,
     odd: Vec<Odd>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     docs: Vec<crate::plugins::asking::writing::many::Rewritten>,
     /// None of them applies on this computer.
-    #[cfg(tisty_flag = "plugin_api_next")]
     elsewhere: bool,
-    #[cfg(tisty_flag = "plugin_api_next")]
     beyond: Option<worded::Beyond>,
 }
 
@@ -159,18 +148,15 @@ struct Question {
     /// What a new one says that Tisty would not write by itself.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     odd: Vec<Odd>,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(skip_serializing_if = "Vec::is_empty")]
     docs: Vec<Looked>,
     /// The folder each goes to, when it goes to another.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     goes: Vec<sorting::Goes>,
     /// None of them applies on this computer.
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     elsewhere: bool,
     /// It talks or talked with an agent, so what it asks may come from one.
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     talks: bool,
 }
@@ -215,13 +201,11 @@ impl Wish {
             Self::Move { .. } => "moves",
             Self::Give { .. } | Self::Leave { .. } => "gives",
             Self::Header(_) => "heads",
-            #[cfg(tisty_flag = "plugin_api_next")]
             Self::Words(_) => "words",
         }
     }
 
     /// What opens those documents to it beside being let read them.
-    #[cfg(tisty_flag = "plugin_api_next")]
     const fn opens(&self) -> Option<&'static str> {
         match self {
             Self::Words(asked) => Some(asked.opens()),
@@ -239,7 +223,6 @@ impl Wish {
             Self::Move { .. } => Method::AgentsMoveSkill,
             Self::Give { .. } | Self::Leave { .. } => Method::AgentsResolveShort,
             Self::Header(_) => Method::AgentsSetHeader,
-            #[cfg(tisty_flag = "plugin_api_next")]
             Self::Words(asked) => asked.method,
         }
     }
@@ -275,9 +258,7 @@ pub fn answered(
         return Ok(said(&Looked::Settled)?);
     };
     let ticket = ulid::Ulid::generate().to_string();
-    #[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_mut))]
     let mut question = question(&ticket, homes, &change)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     {
         question.talks = pass.converses();
     }
@@ -349,7 +330,6 @@ fn wished(method: Method, args: &Value) -> Result<Wish, Fault> {
             }
         }
         Method::AgentsSetHeader => Wish::Header(Header::asked(args)?),
-        #[cfg(tisty_flag = "plugin_api_next")]
         method if worded::answers(method) => Wish::Words(worded::Asked {
             tries: false,
             method,
@@ -407,11 +387,8 @@ pub(super) fn replacing(
         saves_only: false,
         odd: Vec::new(),
         goes: Vec::new(),
-        #[cfg(tisty_flag = "plugin_api_next")]
         docs: Vec::new(),
-        #[cfg(tisty_flag = "plugin_api_next")]
         elsewhere: false,
-        #[cfg(tisty_flag = "plugin_api_next")]
         talks: false,
     }
 }
@@ -446,10 +423,7 @@ fn question(ticket: &str, homes: &Homes, change: &Change) -> Result<Question, Re
                 _ => whole,
             })
         }
-        #[cfg(tisty_flag = "plugin_api_next")]
         None => worded::whole(ticket, change),
-        #[cfg(not(tisty_flag = "plugin_api_next"))]
-        None => None,
     };
     let print = printed(homes, change);
     Ok(Question {
@@ -458,7 +432,6 @@ fn question(ticket: &str, homes: &Homes, change: &Change) -> Result<Question, Re
         does: match (&change.rule, change.quits.is_empty()) {
             (_, false) => "quits",
             (Some(rule), _) if is_hook(&rule.now) => "retimes",
-            #[cfg(tisty_flag = "plugin_api_next")]
             _ if change.beyond.is_some() => {
                 change.beyond.as_ref().map_or("words", worded::Beyond::does)
             }
@@ -475,12 +448,9 @@ fn question(ticket: &str, homes: &Homes, change: &Change) -> Result<Question, Re
         everywhere: change.everywhere,
         saves_only: change.saves_only,
         odd: change.odd.clone(),
-        #[cfg(tisty_flag = "plugin_api_next")]
         docs: worded::looks(ticket, change),
         goes: sorting::told(change).to_vec(),
-        #[cfg(tisty_flag = "plugin_api_next")]
         elsewhere: change.elsewhere,
-        #[cfg(tisty_flag = "plugin_api_next")]
         talks: false,
     })
 }
@@ -498,7 +468,6 @@ fn printed(homes: &Homes, change: &Change) -> String {
     if let Some(rule) = &change.rule {
         all.push(docs::print_of_text(&rule.now));
     }
-    #[cfg(tisty_flag = "plugin_api_next")]
     for one in &change.docs {
         all.push(docs::print_of_text(&one.whole));
     }
@@ -563,7 +532,6 @@ impl<'a> Desk<'a> {
                 None
             }
             Wish::Header(asked) => self.headed(wish, &asked)?,
-            #[cfg(tisty_flag = "plugin_api_next")]
             Wish::Words(asked) => self.worded(wish, &asked)?,
         })
     }
@@ -638,7 +606,6 @@ impl<'a> Desk<'a> {
                 at: target.at,
             });
         }
-        #[cfg(tisty_flag = "plugin_api_next")]
         mirrored::told(self, &mine, &mut change)?;
         for (at, paused) in stays {
             match paused {
@@ -686,11 +653,8 @@ impl<'a> Desk<'a> {
             everywhere: false,
             saves_only: !self.rounds,
             odd: Vec::new(),
-            #[cfg(tisty_flag = "plugin_api_next")]
             docs: Vec::new(),
-            #[cfg(tisty_flag = "plugin_api_next")]
             elsewhere: false,
-            #[cfg(tisty_flag = "plugin_api_next")]
             beyond: None,
         })
     }
@@ -941,10 +905,7 @@ impl<'a> Desk<'a> {
             )
             .filter(|file| !agents::builtin(file) && self.kept(file))
             .collect();
-        #[cfg(tisty_flag = "plugin_api_next")]
         let opens = |file: &str| wish.opens().is_some_and(|one| self.opened(file, one));
-        #[cfg(not(tisty_flag = "plugin_api_next"))]
-        let opens = |_: &str| false;
         if !told.iter().all(|file| self.reached(file) || opens(file)) {
             return Err(Refused::Missing);
         }
@@ -975,11 +936,8 @@ impl<'a> Desk<'a> {
             everywhere: false,
             saves_only: !self.rounds,
             odd: Vec::new(),
-            #[cfg(tisty_flag = "plugin_api_next")]
             docs: Vec::new(),
-            #[cfg(tisty_flag = "plugin_api_next")]
             elsewhere: false,
-            #[cfg(tisty_flag = "plugin_api_next")]
             beyond: None,
         })
     }
@@ -1164,14 +1122,12 @@ pub(crate) fn write(
         .ok_or(Refused::Missing)?;
     let pass = let_in(shown.wish.method()).inspect_err(|_| disown(plugin))?;
     session.reload().map_err(|_| Refused::Failed)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     let was = agents_ledger::open(&session.paths, here);
     let from = Whence::default().talking(pass.converses());
     let done = session.words_from(from, |now| done(now, &pass, homes, here, &shown));
     if done != Err(Refused::Failed) {
         waiting().remove(plugin);
     }
-    #[cfg(tisty_flag = "plugin_api_next")]
     if let (Ok(done), Wish::Here { file, here: goes }) = (&done, &shown.wish) {
         let (at, said) = ((here, &was), (file.as_str(), *goes));
         let choice = mirrored::Choice::between(&session, Some(homes), at, said);
@@ -1279,7 +1235,6 @@ fn done(
             (None, left)
         }
         Wish::Leave { .. } => (None, Vec::new()),
-        #[cfg(tisty_flag = "plugin_api_next")]
         Wish::Words(_) => return worded::written(session, pass, homes, here, shown),
         Wish::Header(asked) => {
             let rule = shown.rule.as_ref().ok_or(Refused::Failed)?;

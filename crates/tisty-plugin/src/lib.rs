@@ -162,8 +162,6 @@ pub enum Refusal {
     ReservedId(String),
     #[error("the name {0:?} could pass for Tisty or for one of its own plugins")]
     TistysName(String),
-    #[error("the fence {0} is drawn only by a plugin Tisty reviewed")]
-    ReviewedFence(&'static str),
     #[error("{0} can only be asked for as optional")]
     MustBeOptional(String),
     #[error("{id} does not take or is missing {field}")]

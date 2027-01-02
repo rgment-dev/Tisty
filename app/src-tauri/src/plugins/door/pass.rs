@@ -4,64 +4,46 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::path::Path;
 use tauri::AppHandle;
 use tisty_core::api::documents::policy;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::event::Whose;
 use tisty_core::model::{FolderId, Kept, ListId, TaskId};
 use tisty_core::{State, Task};
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::accounts::{self, SIGN_IN, Service};
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::bridge::holds_whole;
 use tisty_plugin::bridge::{LOCKED, Method, PRIVATE, Target, holds, holds_root, reaches, unlocks};
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::Fault;
 use tisty_plugin::calls::Refused;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::calls::store::SYNCED;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::family::Exit;
 use tisty_plugin::keeping::Chosen;
 use tisty_plugin::manifest::Root;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::own::PERMISSION;
-#[cfg(tisty_flag = "plugin_api_next")]
 use tisty_plugin::programs_here;
 use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::share;
 use tisty_plugin::sheets::may_show;
-#[cfg(tisty_flag = "plugin_api_next")]
 use url::Url;
 
-#[cfg(tisty_flag = "plugin_api_next")]
 use super::blocks::may_change;
-#[cfg(tisty_flag = "plugin_api_next")]
 use super::folders::folder_known;
 use super::folders::folder_reached;
-#[cfg(tisty_flag = "plugin_api_next")]
 use super::hidden::hidden;
 use super::lacks;
 use super::reach::{Place, put_away};
 use super::sight::{sight, sight_of};
 use crate::Session;
 use crate::plugin_sheets::Sheets;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::asking::letting;
 use crate::plugins::asking::letting::{CONFIRMED, Letting};
 use crate::plugins::kept::approved::{Approved, Package};
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::blocks::BlockWritten;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::carried::name_of;
 use crate::plugins::kept::found::{doc_named, list_of};
 use crate::plugins::kept::prints::Prints;
 use crate::plugins::kept::sight::Sight;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::stored::Store;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::synced::whose;
 use crate::plugins::kept::talked::converses;
 use crate::plugins::kept::who::{Who, who};
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::{Answer, Refusal, viewing::Fenced};
 
 const READ: &str = "docs.read";
@@ -80,11 +62,9 @@ pub(super) enum Question {
     Holds(String),
     Doc(String, Place),
     /// That permission over all there is, held to no folder.
-    #[cfg(tisty_flag = "plugin_api_next")]
     Whole(String),
     /// That permission over a folder of Tisty's own.
     Root(String, Root),
-    #[cfg(tisty_flag = "plugin_api_next")]
     Program(String),
     /// The tasks of a list, or those in none.
     Tasks(String, Option<String>),
@@ -93,7 +73,6 @@ pub(super) enum Question {
     Sheet(String),
     /// What it was granted to see of the person's tasks and documents, for who looks at all of them at once.
     Sight(Vec<Grant>),
-    #[cfg(tisty_flag = "plugin_api_next")]
     Service(Box<Service>),
 }
 
@@ -102,10 +81,8 @@ impl Question {
         match self {
             Self::Holds(permission) => holds(record, permission),
             Self::Doc(permission, place) => place.is_reached(record, permission),
-            #[cfg(tisty_flag = "plugin_api_next")]
             Self::Whole(permission) => holds_whole(record, permission),
             Self::Root(permission, root) => holds_root(record, permission, *root),
-            #[cfg(tisty_flag = "plugin_api_next")]
             Self::Program(name) => programs_here::given(record).contains(name.as_str()),
             Self::Tasks(permission, list) => {
                 let list = list.as_deref();
@@ -115,7 +92,6 @@ impl Question {
             Self::Linked(pattern) => record.linked.contains(pattern),
             Self::Sight(all) => all.iter().all(|one| seeing(record).any(|now| now == one)),
             Self::Site(host) => share::hosts(record).contains(host),
-            #[cfg(tisty_flag = "plugin_api_next")]
             Self::Service(service) => accounts::given(record).contains(service),
         }
     }
@@ -149,7 +125,6 @@ impl Pass {
     }
 
     /// Whether what it was granted lets it know of that folder, though it may not reach it.
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub(crate) fn knows_folder(&self, state: &State, permission: &str, id: FolderId) -> bool {
         self.looks();
         folder_known(state, &self.record, permission, id)
@@ -195,7 +170,6 @@ impl Pass {
     }
 
     /// The same by what was given over any folder: leave over that of assistants alone says nothing here.
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub(crate) fn reaches_as_any(
         &self,
         state: &State,
@@ -208,7 +182,6 @@ impl Pass {
 
     /// Whether standing there would put a document within a permission that does not reach it where it stands: no plugin
     /// gives itself what the person kept from it.
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub(crate) fn gains(&self, state: &State, is: &Kept, then: &Kept) -> bool {
         let reached = |kept: &Kept, permission: &str| self.doc_within(state, kept, permission);
         let mut all = self.record.granted.iter();
@@ -264,7 +237,6 @@ impl Pass {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 impl Pass {
     /// Whether it sees a task or a document, or may be told of a tag or a file beside one.
     pub(crate) fn sees(&self, state: &State, docs: &Path) -> impl Fn(&str) -> bool + use<> {
@@ -334,7 +306,6 @@ impl Pass {
 }
 
 /// What the person lets it go out to, and how.
-#[cfg(tisty_flag = "plugin_api_next")]
 impl Pass {
     /// Every service it may sign in to now.
     pub(crate) fn services(&self) -> Vec<Service> {
@@ -526,7 +497,6 @@ impl Pass {
     }
 
     /// For what is judged beside it in the door.
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub(super) fn judged(&self) -> &Installed {
         &self.record
     }
@@ -567,6 +537,6 @@ impl Pass {
 #[cfg(test)]
 #[path = "pass_testing.rs"]
 pub mod testing;
-#[cfg(all(test, tisty_flag = "plugin_api_next"))]
+#[cfg(test)]
 #[path = "pass_test.rs"]
 mod tests;

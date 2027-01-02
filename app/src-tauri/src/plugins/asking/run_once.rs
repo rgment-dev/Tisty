@@ -34,7 +34,6 @@ use crate::plugins::kept::why;
 use crate::to_window::ToWindow;
 use crate::{Session, held};
 
-#[cfg(tisty_flag = "plugin_api_next")]
 mod more;
 
 const NAME_VAR: &str = "TISTY_PLUGIN";
@@ -45,7 +44,6 @@ pub struct Asked {
     pub(crate) name: String,
     pub(crate) script: String,
     pub(crate) seconds: u64,
-    #[cfg(tisty_flag = "plugin_api_next")]
     pub(crate) more: more::More,
 }
 
@@ -61,7 +59,6 @@ pub struct Looked {
     script: String,
     lines: usize,
     seconds: u64,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(flatten)]
     more: more::Shown,
 }
@@ -73,7 +70,6 @@ pub struct Script {
     pub said: String,
     pub seconds: u64,
     pub works: Works,
-    #[cfg_attr(not(tisty_flag = "plugin_api_next"), allow(dead_code))]
     pub input: Option<String>,
 }
 
@@ -84,14 +80,11 @@ impl Leaves for Script {
             name: self.name.clone(),
             bytes: self.said.as_bytes().into(),
         };
-        #[cfg(tisty_flag = "plugin_api_next")]
         let input = self.input.as_ref().map(|input| Item {
             what: What::Input,
             name: String::new(),
             bytes: input.as_bytes().into(),
         });
-        #[cfg(not(tisty_flag = "plugin_api_next"))]
-        let input = None;
         Leaving {
             to: To::Script {
                 name: self.name.clone(),
@@ -112,7 +105,6 @@ pub struct Ran {
     pub(crate) error: Body,
     pub(crate) timed_out: bool,
     pub(crate) took_ms: u64,
-    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(flatten)]
     pub(crate) wrote: Option<more::Wrote>,
 }
@@ -125,13 +117,9 @@ pub fn asked(args: &Value) -> Result<Asked, Fault> {
         name,
         script,
         timeout_ms,
-        #[cfg(tisty_flag = "plugin_api_next")]
         input,
-        #[cfg(tisty_flag = "plugin_api_next")]
         output,
-        #[cfg(tisty_flag = "plugin_api_next")]
         place,
-        #[cfg(tisty_flag = "plugin_api_next")]
         vars,
     } = read(args)?;
     let within = timeout_ms.0.unwrap_or(RUN_MS);
@@ -159,7 +147,6 @@ pub fn asked(args: &Value) -> Result<Asked, Fault> {
         name,
         script,
         seconds: within.div_ceil(1_000),
-        #[cfg(tisty_flag = "plugin_api_next")]
         more: more::More::of(input, output, place, vars)?,
     })
 }
@@ -181,7 +168,6 @@ pub fn look(record: &Installed, asked: Asked) -> Result<Looked, Refused> {
         script: String::from_utf8_lossy(&plain_to_see(asked.script.as_bytes())).into_owned(),
         lines: asked.script.lines().count(),
         seconds: asked.seconds,
-        #[cfg(tisty_flag = "plugin_api_next")]
         more: asked.more.shown(),
     };
     waiting().insert(record.id.clone(), (looked.ticket.clone(), asked));
@@ -189,9 +175,7 @@ pub fn look(record: &Installed, asked: Asked) -> Result<Looked, Refused> {
 }
 
 /// The same once what it names of this computer is found.
-#[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_variables))]
 pub fn look_here(record: &Installed, asked: Asked, paths: Option<&Paths>) -> Result<Looked, Fault> {
-    #[cfg(tisty_flag = "plugin_api_next")]
     let asked = {
         let paths = paths.ok_or(Refused::Failed)?;
         more::placed(asked, record, &paths.private())?
@@ -200,7 +184,6 @@ pub fn look_here(record: &Installed, asked: Asked, paths: Option<&Paths>) -> Res
 }
 
 fn runs_with(asked: &Asked) -> Result<String, Refused> {
-    #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(with) = asked.more.runs_with() {
         return Ok(with);
     }
@@ -211,7 +194,6 @@ fn runs_with(asked: &Asked) -> Result<String, Refused> {
 
 fn print_of(asked: &Asked) -> String {
     let said = [&*asked.name, &*asked.script];
-    #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(more) = asked.more.told_apart() {
         return printed([said[0], said[1], &more].join("\0").as_bytes());
     }
@@ -232,14 +214,8 @@ pub(crate) fn leaving(plugin: &str, ticket: &str) -> Result<Script, Refused> {
         .ok_or(Refused::Missing)?;
     Ok(Script {
         with: runs_with(&asked)?,
-        #[cfg(tisty_flag = "plugin_api_next")]
         works: asked.more.works(),
-        #[cfg(not(tisty_flag = "plugin_api_next"))]
-        works: Works::default(),
-        #[cfg(tisty_flag = "plugin_api_next")]
         input: asked.more.input,
-        #[cfg(not(tisty_flag = "plugin_api_next"))]
-        input: None,
         name: asked.name,
         said: asked.script,
         seconds: asked.seconds,
@@ -304,7 +280,6 @@ pub fn run(
     if stopped() {
         return Err(Refused::Cancelled);
     }
-    #[cfg(tisty_flag = "plugin_api_next")]
     if record.speaks_next() {
         return Ok(more::ended(ran, None));
     }
@@ -313,7 +288,6 @@ pub fn run(
         error: told(ran.said, ran.said_more),
         timed_out: ran.timed_out,
         took_ms: millis(ran.took),
-        #[cfg(tisty_flag = "plugin_api_next")]
         wrote: None,
     })
 }
@@ -375,7 +349,6 @@ pub async fn plugin_process_yes(
         run.letting.unasked(apart).out_unless_asked(what)?;
         let asked = agreed(run.pass.whole(), &ticket)?;
         let paths = held(run.session).paths.clone();
-        #[cfg(tisty_flag = "plugin_api_next")]
         if asked.more.asks() {
             return Ok(more::run(run.pass, asked, &paths, run.shown, run.stopped)?);
         }

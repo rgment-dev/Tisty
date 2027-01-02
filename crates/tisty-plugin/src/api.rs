@@ -5,8 +5,6 @@ use crate::Refusal;
 // The major Tisty shares with its API and the newest minor it knows: every 1.x serves all of 1.x, and 2 promises nothing to 1.
 pub const SERVED: &[(u64, u64)] = &[(1, 1)];
 
-pub const NEXT: bool = true;
-
 // Goes up when only words or what a plugin carries of Tisty change, and back to 0 with the next minor.
 const PATCH: u64 = 0;
 

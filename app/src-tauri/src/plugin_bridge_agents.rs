@@ -78,7 +78,6 @@ pub async fn plugin_agents_write(
 
 /// What the person is shown of a call over documents before it writes: the window alone gets it, and the plugin that
 /// made the call was only refused.
-#[cfg(tisty_flag = "plugin_api_next")]
 #[tauri::command]
 pub async fn plugin_docs_shown(
     app: tauri::AppHandle,
