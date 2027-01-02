@@ -83,7 +83,10 @@ pub(crate) fn news(
     if saved.kinds.contains(&Layer::Tasks.name()) {
         saved.tasks = hearing_of(approved, Layer::Tasks.name())
             .iter()
-            .filter_map(|record| Some((record.id.clone(), told(record, written, before, &now)?)))
+            .filter_map(|record| {
+                let told = told(record, written, (before, &now), (was, state))?;
+                Some((record.id.clone(), told))
+            })
             .collect();
     }
     if saved.kinds.contains(&Layer::Docs.name()) {

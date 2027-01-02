@@ -81,14 +81,14 @@ pub(crate) fn with_twins(written: &Written, before: &Stands, now: &Stands) -> Wr
 pub fn told(
     record: &Installed,
     written: &Written,
-    before: &Stands,
-    now: &Stands,
+    (before, now): (&Stands, &Stands),
+    (was, state): (&State, &State),
 ) -> Option<Partly<TaskChange>> {
     let unsaid = Partly {
         items: Vec::new(),
         more: true,
     };
-    if !holds(record, READS) || written.unnamed {
+    if !holds(record, READS) || lists_touched(record, written, was, state) {
         return Some(unsaid);
     }
     let within =

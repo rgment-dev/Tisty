@@ -97,24 +97,33 @@ fn unsaid() -> Option<Partly<TaskChange>> {
     })
 }
 
+fn tells(
+    record: &Installed,
+    written: &Written,
+    was: &State,
+    now: &State,
+) -> Option<Partly<TaskChange>> {
+    told(record, written, (&stands(was), &stands(now)), (was, now))
+}
+
 fn after(
     record: &Installed,
     state: &mut State,
     id: TaskId,
     write: impl FnOnce(&mut State),
 ) -> Option<Partly<TaskChange>> {
-    let before = stands(state);
+    let was = state.clone();
     write(state);
-    told(record, &naming(&[id]), &before, &stands(state))
+    tells(record, &naming(&[id]), &was, state)
 }
 
 #[test]
 fn a_task_that_was_not_there_is_told_as_created() {
     let mut state = State::default();
-    let before = stands(&state);
+    let was = state.clone();
     let id = task(&mut state, None);
     assert_eq!(
-        told(&reader(), &naming(&[id]), &before, &stands(&state)),
+        tells(&reader(), &naming(&[id]), &was, &state),
         one(id, Became::Created)
     );
 }
@@ -214,16 +223,107 @@ fn a_plugin_without_tasks_read_is_told_only_that_there_is_more() {
     );
 }
 
-#[test]
-fn an_unnamed_write_tells_only_that_there_is_more() {
-    let mut state = State::default();
-    let id = task(&mut state, None);
-    let written = Written {
+fn of_lists(tasks: &[TaskId]) -> Written {
+    Written {
         unnamed: true,
-        ..naming(&[id])
+        ..naming(tasks)
+    }
+}
+
+fn of_each_version(reach: Reach) -> [Installed; 2] {
+    ["1.0.0", "1.1.0"].map(|api| Installed {
+        api: api.to_owned(),
+        ..reading(reach.clone())
+    })
+}
+
+/// How all stands after a new list is made, renamed, given an icon, archived, brought back and deleted.
+fn through_its_life(state: &State) -> Vec<(&'static str, State)> {
+    use tisty_core::event::{Look, Name};
+    let mut now = state.clone();
+    let id = list(&mut now);
+    let mut all = vec![("added", now.clone())];
+    let name = "Otra".to_owned();
+    let look = Look {
+        icon: Some(Some("home".to_owned())),
+        color: None,
     };
-    let stood = stands(&state);
-    assert_eq!(told(&reader(), &written, &stood, &stood), unsaid());
+    let ops = [
+        (
+            "renamed",
+            Op::ListRename {
+                id,
+                d: Name { name },
+            },
+        ),
+        ("given an icon", Op::ListLook { id, d: look }),
+        ("archived", Op::ListArchive { id }),
+        ("brought back", Op::ListUnarchive { id }),
+        ("deleted", Op::ListDelete { id }),
+    ];
+    for (how, op) in ops {
+        apply(&mut now, 3, op);
+        all.push((how, now.clone()));
+    }
+    all
+}
+
+#[test]
+fn a_change_in_a_list_is_told_to_a_plugin_that_reads_every_list() {
+    let mut was = State::default();
+    for (how, now) in through_its_life(&was.clone()) {
+        for record in of_each_version(Reach::Everything) {
+            let said = tells(&record, &of_lists(&[]), &was, &now);
+            assert_eq!(said, unsaid(), "{how}, {}", record.api);
+        }
+        was = now;
+    }
+}
+
+#[test]
+fn a_change_in_a_list_is_not_told_to_a_plugin_that_reads_only_another() {
+    let mut was = State::default();
+    let mine = list(&mut was);
+    let near = task(&mut was, Some(mine));
+    let each = of_each_version(Reach::List(mine.to_string()));
+    for (how, now) in through_its_life(&was.clone()) {
+        for record in &each {
+            let alone = tells(record, &of_lists(&[]), &was, &now);
+            assert_eq!(alone, None, "{how}, {}", record.api);
+            let beside = tells(record, &of_lists(&[near]), &was, &now);
+            assert_eq!(beside, one(near, Became::Changed), "{how}, {}", record.api);
+        }
+        was = now;
+    }
+}
+
+#[test]
+fn a_change_in_the_one_list_a_plugin_reads_is_told_to_it() {
+    let before = State::default();
+    let all = through_its_life(&before);
+    let mine = *all[0].1.lists.keys().next().unwrap();
+    let each = of_each_version(Reach::List(mine.to_string()));
+    let mut was = before;
+    for (how, now) in all {
+        for record in &each {
+            let said = tells(record, &of_lists(&[]), &was, &now);
+            assert_eq!(said, unsaid(), "{how}, {}", record.api);
+        }
+        was = now;
+    }
+}
+
+#[test]
+fn a_save_that_could_not_be_read_is_told_to_every_plugin_that_reads_tasks() {
+    let mut state = State::default();
+    let mine = list(&mut state);
+    let written = Written {
+        unread: true,
+        ..of_lists(&[])
+    };
+    for reach in [Reach::Everything, Reach::List(mine.to_string())] {
+        assert_eq!(tells(&reading(reach), &written, &state, &state), unsaid());
+    }
 }
 
 #[test]
@@ -236,12 +336,14 @@ fn as_many_changes_as_fit_are_named_and_one_more_names_none() {
     let ids: Vec<TaskId> = (0..=MOST_CHANGES).map(|_| Ulid::generate()).collect();
     let now: Stands = ids.iter().map(|id| (*id, stood)).collect();
     let none = Stands::new();
+    let state = State::default();
+    let of = |ids: &[TaskId]| told(&reader(), &naming(ids), (&none, &now), (&state, &state));
 
-    let full = told(&reader(), &naming(&ids[..MOST_CHANGES]), &none, &now).unwrap();
+    let full = of(&ids[..MOST_CHANGES]).unwrap();
     assert_eq!(MOST_CHANGES, 200);
     assert_eq!(full.items.len(), 200);
     assert!(!full.more);
-    assert_eq!(told(&reader(), &naming(&ids), &none, &now), unsaid());
+    assert_eq!(of(&ids), unsaid());
 }
 
 mod watched {
