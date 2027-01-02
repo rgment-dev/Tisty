@@ -274,7 +274,7 @@
         },
         {
           "since": "1.1.0",
-          "said": "With `items` you create up to 50 documents in one call, each in its own folder: either all of them are created or none is. None can be a document for an agent, which still goes one at a time."
+          "said": "With `items` you create up to 50 documents in one call, each in its own folder: either all of them are created or none is. Either all of them are for an agent, and the person reads them and approves them together, or none is. The `SKILL.md` of a skill goes before its other files. Several for an agent are not left waiting: without a click or key press just before, the call is refused."
         }
       ],
       "params": {

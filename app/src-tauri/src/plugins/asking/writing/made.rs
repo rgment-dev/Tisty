@@ -16,9 +16,7 @@ use crate::viewing::Stirred;
 impl Asked<'_> {
     pub(super) fn created(&self, asked: &DocsCreate) -> Result<Written, Fault> {
         let all = asked.all()?;
-        for (text, _) in &all {
-            self.may_say(body(text)?, asked.several())?;
-        }
+        self.may_say(&all)?;
         let mut now = crate::held(self.session);
         for one in &all {
             self.may_go(&now, one)?;
@@ -42,16 +40,24 @@ impl Asked<'_> {
         }
     }
 
-    /// Whether the plugin may write these words as a document of its own. One of several is never for an assistant.
-    fn may_say(&self, seed: &str, several: bool) -> Result<(), Fault> {
-        let claimed = agents::claimed(seed);
+    /// Whether the plugin may write these words as documents of its own. Those for assistants go in a call with no other.
+    fn may_say(&self, all: &[New<'_>]) -> Result<(), Fault> {
+        let mut claimed = 0;
+        let mut apart = false;
+        for (text, _) in all {
+            let seed = body(text)?;
+            match agents::claimed(seed) {
+                true => claimed += 1,
+                false => apart |= !own_kinds(seed, self.pass.id()),
+            }
+        }
         let adds = self
             .pass
             .holds_root(tisty_plugin::bridge::ADD, Root::Agents);
-        match claimed || !own_kinds(seed, self.pass.id()) {
-            true if claimed && adds && !several => Err(shown_first()),
-            true => Err(Refused::Unfit.into()),
-            false => Ok(()),
+        match claimed {
+            0 if !apart => Ok(()),
+            _ if claimed == all.len() && adds => Err(shown_first()),
+            _ => Err(Refused::Unfit.into()),
         }
     }
 

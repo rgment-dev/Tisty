@@ -18,6 +18,9 @@ pub struct Drafts<'a> {
     state: State,
     words: BTreeMap<String, String>,
     rewritten: Vec<String>,
+    /// Those of `made`, by the name each goes by here.
+    unmade: Vec<String>,
+    ids: ulid::Generator,
 }
 
 impl<'a> Drafts<'a> {
@@ -27,6 +30,8 @@ impl<'a> Drafts<'a> {
             state: (*session.state).clone(),
             words: BTreeMap::new(),
             rewritten: Vec::new(),
+            unmade: Vec::new(),
+            ids: ulid::Generator::new(),
         }
     }
 
@@ -59,10 +64,24 @@ impl<'a> Drafts<'a> {
         self.told(ops)
     }
 
+    /// The names those made here go by, in the order they were.
+    pub fn unmade(&self) -> Vec<&str> {
+        self.unmade.iter().map(String::as_str).collect()
+    }
+
     pub fn made(mut self, body: &str, folder: FolderId) -> Self {
         let body = docs::settled(body);
+        let file = match self.unmade.len() {
+            0 => UNMADE.to_owned(),
+            nth => format!("{UNMADE}-{nth}"),
+        };
+        // What one file takes of several goes by their ids.
+        let id = self
+            .ids
+            .generate()
+            .unwrap_or_else(|_| ulid::Ulid::generate());
         self.tell(Op::DocAdd {
-            id: ulid::Ulid::generate(),
+            id,
             d: DocAdd {
                 step_of: None,
                 wrote: None,
@@ -70,7 +89,7 @@ impl<'a> Drafts<'a> {
                 sown: false,
                 made: None,
                 by: None,
-                file: UNMADE.to_string(),
+                file: file.clone(),
                 order: String::new(),
                 said: Some(Said::of(&body).agreed()),
                 folder: Some(folder),
@@ -80,7 +99,8 @@ impl<'a> Drafts<'a> {
                 born_open: false,
             },
         });
-        self.words.insert(UNMADE.to_string(), body);
+        self.words.insert(file.clone(), body);
+        self.unmade.push(file);
         self
     }
 

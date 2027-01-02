@@ -2,12 +2,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use serde::Serialize;
 use serde_json::Value;
 use tisty_core::Op;
 use tisty_core::api::documents::docs;
 use tisty_core::api::mcp::agent::veils_in;
 use tisty_core::api::syncing::agents::{self, Card, Kind, Seen};
-use tisty_core::model::FolderId;
 use tisty_markdown::front::{self, Put};
 use tisty_plugin::bridge::{ADD, Method};
 use tisty_plugin::calls::filing::{DocsMove, DocsSetFields, FieldsOf, Header as Which};
@@ -15,6 +15,8 @@ use tisty_plugin::calls::things::FieldValue;
 use tisty_plugin::calls::{Call, Cause, Change as Filing, Fault, Refused, read};
 
 use super::super::header::{Header, heads_a_skill};
+use super::founded::Founding;
+use super::odd::Odd;
 use super::sorting::Sorts;
 use super::{
     Aside, Change, Desk, Expected, Left, Wish, Written, assistant_of, founded, is_hook, own,
@@ -65,11 +67,8 @@ impl Asked {
 pub(super) enum Beyond {
     /// Where they go, and who reads them from there on.
     Goes { does: &'static str, ops: Vec<Op> },
-    /// A new one, in that folder or in the one its header asks for.
-    Founds {
-        text: String,
-        folder: Option<FolderId>,
-    },
+    /// New ones, in the order they are made.
+    Founds(Vec<Founding>),
     /// More words at the end of the one it writes.
     Adds,
     /// The folder each goes to along with what its header says.
@@ -80,8 +79,8 @@ impl Beyond {
     pub fn does(&self) -> &'static str {
         match self {
             Self::Goes { does, .. } => does,
-            Self::Founds { text, .. } if is_hook(text) => "foundsHook",
-            Self::Founds { .. } => "founds",
+            Self::Founds(all) if all.iter().any(|one| is_hook(&one.text)) => "foundsHook",
+            Self::Founds(_) => "founds",
             Self::Adds => "adds",
             Self::Sorts(one) if one.alone => "sorts",
             Self::Sorts(_) => "words",
@@ -89,16 +88,46 @@ impl Beyond {
     }
 }
 
-/// All that a new document says, or one that takes more words, for the person to read it whole.
+/// One of the documents of a change, as the person reads it.
+#[derive(Debug, Serialize)]
+pub(super) struct Shown {
+    #[serde(flatten)]
+    looked: Looked,
+    /// What it says that Tisty would not write by itself, being one of several new ones.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    odd: Vec<Odd>,
+}
+
+fn read_whole(
+    (ticket, does): (&str, &'static str),
+    title: Option<String>,
+    (was, will): (Option<&str>, &str),
+) -> Looked {
+    let sides = (was.map(str::as_bytes), Some(will.as_bytes()));
+    asked_whole(ticket, does, Path::new(""), title, sides).with_veils()
+}
+
+/// All that the only new document says, or one that takes more words, for the person to read it whole.
 pub(super) fn whole(ticket: &str, change: &Change) -> Option<Looked> {
-    let shown = |was: Option<&str>, will: &str| {
-        let sides = (was.map(str::as_bytes), Some(will.as_bytes()));
-        asked_whole(ticket, "takes", Path::new(""), None, sides).with_veils()
-    };
     match (change.beyond.as_ref()?, change.docs.as_slice()) {
-        (Beyond::Founds { text, .. }, _) => Some(shown(None, text)),
-        (Beyond::Adds, [one]) => Some(shown(Some(&one.was), &one.whole)),
+        (Beyond::Founds(all), _) => match all.as_slice() {
+            [one] => Some(read_whole((ticket, "makes"), None, (None, &one.text))),
+            _ => None,
+        },
+        (Beyond::Adds, [one]) => Some(read_whole(
+            (ticket, "takes"),
+            None,
+            (Some(&one.was), &one.whole),
+        )),
         _ => None,
+    }
+}
+
+/// What is odd of the only new document. Of several, each says its own.
+pub(super) fn odd(change: &Change) -> Vec<Odd> {
+    match &change.beyond {
+        Some(Beyond::Founds(all)) if all.len() == 1 => all[0].odd.clone(),
+        _ => Vec::new(),
     }
 }
 
@@ -208,16 +237,27 @@ pub(super) fn hides(was: &str, whole: &str) -> bool {
 }
 
 /// The change of each document as the person reads it, save one that `whole` already shows.
-pub(super) fn looks(ticket: &str, change: &Change) -> Vec<Looked> {
-    if change.beyond == Some(Beyond::Adds) {
-        return Vec::new();
+pub(super) fn looks(ticket: &str, change: &Change) -> Vec<Shown> {
+    match &change.beyond {
+        Some(Beyond::Adds) => return Vec::new(),
+        Some(Beyond::Founds(all)) if all.len() > 1 => {
+            let each = all.iter().map(|one| Shown {
+                looked: read_whole((ticket, "makes"), one.title(), (None, &one.text)),
+                odd: one.odd.clone(),
+            });
+            return each.collect();
+        }
+        _ => {}
     }
     let changed = change.docs.iter().filter(|one| one.changed());
     let looked = changed.map(|one| {
         let sides = sides(&one.was, &one.whole);
         let sides = (Some(sides.0.as_bytes()), Some(sides.1.as_bytes()));
         let title = Some(docs::titled(&one.was));
-        asked_in_part(ticket, "changes", Path::new(""), title, sides).with_veils()
+        Shown {
+            looked: asked_in_part(ticket, "changes", Path::new(""), title, sides).with_veils(),
+            odd: Vec::new(),
+        }
     });
     looked.collect()
 }
@@ -410,12 +450,13 @@ impl Desk<'_> {
         }
     }
 
-    /// Whether what holds that place is another document of the person's, and not a file or a folder with other words.
+    /// Whether what holds that place is another document, of the person's or of this same call, and not a file or a
+    /// folder with other words.
     fn of_another(&self, expected: &Expected, one: &Aside, docs: &[&str]) -> bool {
         let held = one.files.iter().any(|file| expected.held.contains(file));
         let wrote = self.ledger.applied_at(&one.at);
         let mut all = one.files.iter().map(String::as_str).chain(wrote);
-        held && all.any(|file| !docs.contains(&file))
+        held && (one.files.len() > 1 || all.any(|file| !docs.contains(&file)))
     }
 
     /// Whether files of a skill would go in the folder of one with that name that Tisty never wrote.
@@ -523,8 +564,8 @@ pub(super) fn written(
     here: &str,
     shown: &Change,
 ) -> Result<Written, Refused> {
-    if let Some(Beyond::Founds { text, folder }) = &shown.beyond {
-        return founded::made(session, pass, homes, here, (text, *folder), shown);
+    if let Some(Beyond::Founds(all)) = &shown.beyond {
+        return founded::made(session, pass, homes, here, all, shown);
     }
     let done = many::agreed(session, pass, &shown.docs).map_err(|fault| fault.why)?;
     let goes = match &shown.beyond {
@@ -552,5 +593,6 @@ pub(super) fn written(
             None => many::print_of(session, pass, &done),
             Some(_) => None,
         },
+        docs: Vec::new(),
     })
 }

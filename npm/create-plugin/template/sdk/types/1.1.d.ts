@@ -4526,9 +4526,11 @@ export interface TistyMethods {
    * folder is the one its header asks for, and there on-{computer} stands for this computer. With
    * no click or key of the person, a plugin with reviews.propose leaves it waiting for them, and
    * the answer names it in review; they read it as it would be when they open it. With items it
-   * creates up to 50 in one call, all of them or none, each in the folder it names: none of them
-   * may be for an assistant, and things names each one. Permission `docs.write` (medium) or
-   * `docs.add` (medium). Part of it needs `reviews.propose` (minimal) too. Since 1.0.
+   * creates up to 50 in one call, all of them or none, each in the folder it names, and things
+   * names each one: either every one is for an assistant, and the person reads them all before one
+   * yes, or none is. The SKILL.md of a skill goes before its other files. Several for an assistant
+   * are never left waiting for the person. Permission `docs.write` (medium) or `docs.add` (medium).
+   * Part of it needs `reviews.propose` (minimal) too. Since 1.0.
    */
   "docs.create": { args: DocsCreateArgs; value: DocAgreed };
   /**

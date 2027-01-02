@@ -274,7 +274,7 @@
         },
         {
           "since": "1.1.0",
-          "said": "Con `items` creas hasta 50 documentos en una sola llamada, cada uno en su carpeta: se crean todos o no se crea ninguno. Ninguno puede ser un documento para un agente, que todavía va de a uno."
+          "said": "Con `items` creas hasta 50 documentos en una sola llamada, cada uno en su carpeta: se crean todos o no se crea ninguno. O todos son para un agente, y la persona los lee y los aprueba juntos, o no lo es ninguno. El `SKILL.md` de una skill va antes que sus otros archivos. Varios para un agente no quedan esperando: sin un clic ni una tecla justo antes, la llamada se rechaza."
         }
       ],
       "params": {

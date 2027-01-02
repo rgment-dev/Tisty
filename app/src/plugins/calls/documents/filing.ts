@@ -7,10 +7,20 @@ import { type Claim, handless } from "../../kept/gesture";
 import type { Method, Methods, Waiting } from "../../kept/method";
 import { saidEnough, saidNo, saidNoTo, saidYes } from "../../kept/noes";
 import { BridgeRefusal, refused } from "../../kept/refusal";
-import type { DocAgreed, DocsMoveArgs, DocsSetFieldsArgs, Settled } from "../../kept/types";
+import type {
+  DocAgreed,
+  DocsCreateArgs,
+  DocsMoveArgs,
+  DocsSetFieldsArgs,
+  Settled,
+} from "../../kept/types";
 
 type Answer = "done" | "declined";
-type Wrote = { readonly id?: string | null; readonly print?: string | null };
+type Wrote = {
+  readonly id?: string | null;
+  readonly print?: string | null;
+  readonly docs?: readonly string[];
+};
 
 // Of a list of documents Tisty names each one, and the print of what the only one says now.
 const settled =
@@ -33,11 +43,17 @@ const agreed =
     review: null,
   });
 
+// Of a list of new ones Tisty names each, and none of them apart.
+const made = (args: unknown, answer: Answer, wrote?: Wrote): DocAgreed => ({
+  ...agreed(() => "")(args, answer, (args as DocsCreateArgs).items ? undefined : wrote),
+  things: (args as DocsCreateArgs).items ? (wrote?.docs ?? []).map((doc) => ({ doc })) : [],
+});
+
 // The calls that may touch a document an assistant obeys, and how each one says how it ended.
 const ASKS = {
   "docs.setFields": settled((args) => (args as DocsSetFieldsArgs).items.map(({ id }) => id)),
   "docs.move": settled((args) => (args as DocsMoveArgs).ids),
-  "docs.create": agreed(() => ""),
+  "docs.create": made,
   "docs.append": agreed((args) => (args as { readonly id: string }).id),
 } as const;
 type Asks = keyof typeof ASKS;

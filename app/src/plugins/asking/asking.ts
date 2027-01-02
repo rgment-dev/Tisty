@@ -212,8 +212,9 @@ export interface AgentsAsked {
   // Whether the other computers take the change too.
   readonly everywhere: boolean;
   readonly rule: Omit<WriteAsked, "kind" | "plugin"> | null;
-  // The headers of each document a call would change, as they are and as they would be.
-  readonly docs?: readonly Omit<WriteAsked, "kind" | "plugin">[];
+  // The headers of each document a call would change, as they are and as they would be, or all that each of several
+  // new ones says, with what is odd of it.
+  readonly docs?: readonly (Pick<AgentsAsked, "odd"> & Omit<WriteAsked, "kind" | "plugin">)[];
   // Those that change folder as well, and the folder each goes to; null for none.
   readonly goes?: readonly Goes[];
   // Whether none of those documents applies on this computer.

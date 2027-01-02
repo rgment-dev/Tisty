@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use tisty_core::api::syncing::agents::{self, Gate, Ledger, Seen, Standing};
 
-use super::agents_draft::{Drafts, UNMADE};
+use super::agents_draft::Drafts;
 use super::agents_homes;
 use super::agents_ledger;
 use super::agents_sync::{self, gated, marked_led, refused, unled};
@@ -131,8 +131,10 @@ pub fn drafted(session: &Session, homes: &Homes, now: &Ledger, drafts: &Drafts) 
         |_, ledger| drafts.marked(ledger),
         |ledger| drafts.gate(ledger),
     );
-    one.files.remove(UNMADE);
-    one.loses.remove(UNMADE);
+    for file in drafts.unmade() {
+        one.files.remove(file);
+        one.loses.remove(file);
+    }
     one.into()
 }
 

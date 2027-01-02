@@ -1158,6 +1158,8 @@ fn a_header_too_long_to_be_shown_whole_is_never_asked_about() {
 
 #[path = "alone_test.rs"]
 mod alone_tests;
+#[path = "several_test.rs"]
+mod several_tests;
 #[path = "waiting_test.rs"]
 mod waiting_tests;
 

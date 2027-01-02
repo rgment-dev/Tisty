@@ -119,7 +119,6 @@ struct Change {
     everywhere: bool,
     /// Tisty writes no file of an assistant after it.
     saves_only: bool,
-    odd: Vec<Odd>,
     docs: Vec<crate::plugins::asking::writing::many::Rewritten>,
     /// None of them applies on this computer.
     elsewhere: bool,
@@ -148,7 +147,7 @@ struct Question {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     odd: Vec<Odd>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    docs: Vec<Looked>,
+    docs: Vec<worded::Shown>,
     /// The folder each goes to, when it goes to another.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     goes: Vec<sorting::Goes>,
@@ -174,6 +173,9 @@ pub struct Written {
     /// Names what the one document it changed says now.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub print: Option<String>,
+    /// Every document a call over documents made, in the order it asked for them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub docs: Vec<String>,
 }
 
 static WAITING: Mutex<BTreeMap<String, (String, Change)>> = Mutex::new(BTreeMap::new());
@@ -446,7 +448,7 @@ fn question(ticket: &str, homes: &Homes, change: &Change) -> Result<Question, Re
         untouched: change.untouched.clone(),
         everywhere: change.everywhere,
         saves_only: change.saves_only,
-        odd: change.odd.clone(),
+        odd: worded::odd(change),
         docs: worded::looks(ticket, change),
         goes: sorting::told(change).to_vec(),
         elsewhere: change.elsewhere,
@@ -651,7 +653,6 @@ impl<'a> Desk<'a> {
             untouched: Vec::new(),
             everywhere: false,
             saves_only: !self.rounds,
-            odd: Vec::new(),
             docs: Vec::new(),
             elsewhere: false,
             beyond: None,
@@ -707,7 +708,7 @@ impl<'a> Desk<'a> {
         let drafts = match everyone {
             true => drafts.made(&seed, self.globals_reached()?),
             false => {
-                let (into, ops) = self.room_here(to, DOCS)?;
+                let (into, ops) = self.room_here(&self.session.state, to, DOCS)?;
                 drafts.told(ops).made(&seed, into)
             }
         };
@@ -728,10 +729,10 @@ impl<'a> Desk<'a> {
     // Where a skill for this computer alone goes, and what is made on the way there.
     fn room_here(
         &self,
+        state: &State,
         to: &str,
         permission: &'static str,
     ) -> Result<(FolderId, Vec<Op>), Refused> {
-        let state = &self.session.state;
         let root = agents_sync::root_of(state).ok_or(Refused::Missing)?;
         let mut rooms = Rooms::of(state, root, self.session.store.device());
         let into = rooms.of_assistant(state, to);
@@ -934,7 +935,6 @@ impl<'a> Desk<'a> {
             untouched: Vec::new(),
             everywhere: false,
             saves_only: !self.rounds,
-            odd: Vec::new(),
             docs: Vec::new(),
             elsewhere: false,
             beyond: None,
@@ -985,11 +985,10 @@ impl<'a> Desk<'a> {
 
     // The folder shared by all, or the one it will be made in.
     fn globals_reached(&self) -> Result<FolderId, Refused> {
-        self.globals_by(DOCS)
+        self.globals_by(&self.session.state, DOCS)
     }
 
-    fn globals_by(&self, permission: &'static str) -> Result<FolderId, Refused> {
-        let state = &self.session.state;
+    fn globals_by(&self, state: &State, permission: &'static str) -> Result<FolderId, Refused> {
         let root = agents_sync::root_of(state).ok_or(Refused::Missing)?;
         let at = global_folder(state, root).unwrap_or(root);
         made_by(state, self.pass, at, permission).map(|()| at)
@@ -1250,7 +1249,7 @@ fn done(
             .iter()
             .map(|at| at.to_string_lossy().into_owned())
             .collect(),
-        print: None,
+        ..Written::default()
     })
 }
 
