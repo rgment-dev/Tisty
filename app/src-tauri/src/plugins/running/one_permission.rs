@@ -3,11 +3,9 @@ use std::sync::Mutex;
 
 use serde::Serialize;
 use serde_json::Value;
-use tisty_plugin::bridge::{Method, missing_of};
 use tisty_plugin::calls::narrowed::Narrowed;
 use tisty_plugin::calls::{Fault, Lacks, Refused};
 use tisty_plugin::manifest::Reach;
-use tisty_plugin::permission::rule_of;
 use tisty_plugin::record::{Grant, Installed};
 
 use crate::plugins::door::lacks;
@@ -66,13 +64,7 @@ fn lacking(
         .filter(|one| one.is_one() && record.speaks_next())
         .ok_or_else(|| Fault::invalid("reach"))?;
     let fits = |grant: &Grant| one.fits(&grant.reach);
-    let lacks = match Method::named(method) {
-        Some(method) => lacks::person_of(record, method, &fits),
-        None => {
-            let rule = permission.and_then(rule_of).ok_or(Refused::Unknown)?;
-            (!lacks::gives(record, rule.id, &fits)).then(|| missing_of(record, rule.id, &fits))
-        }
-    };
+    let lacks = lacks::of_one(record, method, permission, &fits)?;
     Ok(lacks.map(|lacks| Lacking {
         lacks,
         which: record

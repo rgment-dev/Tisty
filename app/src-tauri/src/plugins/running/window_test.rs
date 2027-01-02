@@ -10,6 +10,7 @@ use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::*;
+use crate::plugins::door::blocks::WRITE;
 use crate::plugins::kept::blocks::rewritten;
 
 fn plugin(granted: &[&str], window: Option<&str>) -> Opened {

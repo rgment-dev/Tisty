@@ -2,7 +2,7 @@ use std::path::Path;
 
 use tisty_core::api::documents::policy::{self, Plugins};
 use tisty_core::model::FolderId;
-use tisty_core::model::Kept;
+use tisty_core::model::{Kept, ListId};
 use tisty_core::{State, Task};
 use tisty_plugin::bridge::{
     Kind, LINKED, Method, Seen, Target, holds, reaches, reaches_root, unlocks,
@@ -11,7 +11,7 @@ use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 
 use crate::plugins::kept::approved::Approved;
-use crate::plugins::kept::found::{folders_up, list_of};
+use crate::plugins::kept::found::folders_up;
 
 impl Approved {
     /// Whether that plugin is open now and holds that permission.
@@ -88,11 +88,13 @@ pub(crate) fn task_reached(record: &Installed, task: &Task) -> bool {
 
 /// Named by its id: a copy shown inside its twin is in no list, and still answers to its own.
 pub(crate) fn task_within(record: &Installed, task: &Task) -> bool {
-    !task.put_away() && in_reach(record, list_of(task).as_deref())
+    !task.put_away() && list_reached(record, task.list)
 }
 
 /// Whether it reads the tasks of that list, or those in none.
-fn in_reach(record: &Installed, list: Option<&str>) -> bool {
+pub(crate) fn list_reached(record: &Installed, list: Option<ListId>) -> bool {
+    let list = list.map(|one| one.to_string());
+    let list = list.as_deref();
     reaches(record, "tasks.read", Target::Task { list })
 }
 
