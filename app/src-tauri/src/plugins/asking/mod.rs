@@ -27,6 +27,12 @@ pub(crate) type LetIn<'a> =
         tisty_plugin::bridge::Method,
     ) -> Result<crate::plugins::Pass, tisty_plugin::calls::Refused>;
 
+/// The same for whoever left something waiting, who is looked up as the person decides.
+pub(crate) type LetsIn = fn(
+    &tisty_plugin::record::Installed,
+    tisty_plugin::bridge::Method,
+) -> Result<crate::plugins::Pass, tisty_plugin::calls::Refused>;
+
 /// Who holds something waiting for a yes, with the private folder and the plugin that will not be there to have it.
 pub(crate) const HEARS_ONE_IS_GONE: &[fn(&std::path::Path, &str)] = &[
     linked::disown,

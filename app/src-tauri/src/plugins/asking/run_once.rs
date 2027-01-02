@@ -20,12 +20,11 @@ use tisty_plugin::calls::docs::Body;
 use tisty_plugin::calls::{Cause, Fault, Refused, read};
 
 use crate::platform::{Current, Tether};
-use crate::plugin_bridge::agents::again;
 use crate::plugins::Pass;
 use crate::plugins::asking::letting::Letting;
 use crate::plugins::asking::sends::{Item, Leaves, Leaving, To, What, Works};
 use crate::plugins::kept::approved::Approved;
-use crate::plugins::kept::calls::{Calls, Ticket};
+use crate::plugins::kept::calls::Ticket;
 use crate::plugins::kept::plain::{ends_a_line_unseen, plain_to_see};
 use crate::plugins::kept::run_rooms::{Away, swept};
 use crate::plugins::kept::runs::{Runs, TOLD_IN, Tell};
@@ -329,46 +328,31 @@ fn interpreter(name: &str) -> Result<(std::path::PathBuf, Vec<String>), Refused>
     hook_run::interpreter(ending(name)?).map_err(|_| Refused::Missing)
 }
 
-/// The person said yes to the script that ticket showed them: it runs now, and the window may stop it.
-#[tauri::command]
-pub async fn plugin_process_yes(
-    app: tauri::AppHandle,
-    approved: tauri::State<'_, Approved>,
-    calls: tauri::State<'_, Calls>,
-    id: String,
-    ticket: String,
-    call: String,
-    apart: bool,
-) -> Result<Ran, Fault> {
-    let record = approved.record(&id).ok_or(Refused::Stopped)?;
-    let place = calls.begin(&id, &call)?;
-    let pass = again(&record)(Method::ProcessesRun)?;
-    held_run(app, pass, place, move |run| {
-        let what = || leaving(run.pass.id(), &ticket);
-        run.letting.unasked(apart).out_unless_asked(what)?;
-        let asked = agreed(run.pass, &ticket)?;
-        let paths = held(run.session).paths.clone();
-        if asked.more.asks() {
-            return Ok(more::run(run.pass, asked, &paths, run.shown, run.stopped)?);
-        }
-        let scratch = paths.plugin_runs();
-        Ok(self::run(
-            run.pass,
-            asked,
-            &scratch,
-            run.shown,
-            run.stopped,
-        )?)
-    })
-    .await
-}
-
 pub(crate) struct Run<'a> {
     pub session: &'a Mutex<Session>,
     pub pass: &'a Pass,
     pub shown: Shown<'a>,
     pub stopped: &'a dyn Fn() -> bool,
     pub letting: Letting<'a>,
+}
+
+/// The script that ticket showed, once the person said yes to it.
+pub(crate) fn said_yes(run: Run<'_>, ticket: &str, apart: bool) -> Result<Ran, Fault> {
+    let what = || leaving(run.pass.id(), ticket);
+    run.letting.unasked(apart).out_unless_asked(what)?;
+    let asked = agreed(run.pass, ticket)?;
+    let paths = held(run.session).paths.clone();
+    if asked.more.asks() {
+        return Ok(more::run(run.pass, asked, &paths, run.shown, run.stopped)?);
+    }
+    let scratch = paths.plugin_runs();
+    Ok(self::run(
+        run.pass,
+        asked,
+        &scratch,
+        run.shown,
+        run.stopped,
+    )?)
 }
 
 pub(crate) async fn held_run<T: Send + 'static>(

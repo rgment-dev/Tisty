@@ -6,7 +6,7 @@ import { amissBreaks, amissCount, breaksIn, placeOf, tell } from "./plugin-folde
 
 // These counts only go down: whoever moves a file into its folder lowers them here.
 const LOOSE_FILES = 19;
-const ASK_PERMISSION_OUTSIDE_DOOR = 36;
+const ASK_PERMISSION_OUTSIDE_DOOR = 35;
 const BREAKS_LEFT = {};
 
 const src = fileURLToPath(new URL("../src-tauri/src/", import.meta.url));

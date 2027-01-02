@@ -13,6 +13,7 @@ use super::landing::{
     Proposer, gone, is_new, made_already, may_land, named_here, not_landed, site,
 };
 use crate::answers::agent_changes::veiled_text;
+use crate::plugins::asking::LetsIn;
 use crate::plugins::kept::compared::{Looked, looked, piece_covered, plain};
 use crate::plugins::kept::who::provenance_name;
 use crate::{Answer, Refusal, Session};
@@ -82,9 +83,9 @@ pub(super) struct Origin {
     pub(super) provenance: &'static str,
 }
 
-pub(super) fn shown<'a>(
+pub(crate) fn shown<'a>(
     now: &Session,
-    by: impl Into<Proposer<'a>>,
+    (lets_in, by): (LetsIn, impl Into<Proposer<'a>>),
     id: Ulid,
     picks: &[Pick],
     bared: bool,
@@ -154,7 +155,7 @@ pub(super) fn shown<'a>(
         .map_or(proposal.text.as_str(), |one| &one.text);
     let shut = match stands {
         Stands::There | Stands::Lost => None,
-        _ => may_land(now, by, &proposal, &site, will).err(),
+        _ => may_land(now, (lets_in, by), &proposal, &site, will).err(),
     };
     let runs = assistants_run(will);
     let leaves = lands.map(|lands| {

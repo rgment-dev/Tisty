@@ -839,7 +839,7 @@ pub(crate) fn opened(
     app.manage(plugins::kept::drafts::Drafts::of(
         app.clone(),
         &session.paths,
-        plugins::calls::drafts::pages::SAVES_ALONE,
+        plugins::door::pages::SAVES_ALONE,
     ));
     {
         let home = session.paths.plugins();
@@ -943,7 +943,9 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         window
             .state::<plugins::kept::watches::Watches>()
             .forget(window.label());
-        plugins::calls::drafts::pages::window_gone(window.app_handle(), window.label());
+        window
+            .state::<plugins::kept::drafts::Drafts>()
+            .window_gone(window.label());
     }
     if window.label() == "quick" {
         if let tauri::WindowEvent::Focused(false) = event {

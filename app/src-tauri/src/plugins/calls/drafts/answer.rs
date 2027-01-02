@@ -36,7 +36,7 @@ pub fn answer(called: &Called<'_>) -> Result<Value, Fault> {
     }
     // A window that went meanwhile was told gone before this was held.
     if app.get_webview_window(called.label).is_none() {
-        pages::window_gone(app, called.label);
+        app.state::<Drafts>().window_gone(called.label);
     }
     Ok(value)
 }
