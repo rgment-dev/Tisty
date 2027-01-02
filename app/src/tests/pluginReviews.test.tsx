@@ -20,9 +20,9 @@ vi.mock("../api/plugins", () => ({
 
 import { pluginCall } from "../api/plugins";
 import { t } from "../locales";
+import { nextMethods } from "../plugins/door/families";
 import { handOf } from "../plugins/kept/gesture";
 import { forgetNoes, NOES_IN_A_ROW, pressedAnew } from "../plugins/kept/noes";
-import { nextMethods } from "../plugins/next";
 import { REVIEWS_CHANGED } from "../reviewSettling";
 import PluginAsking from "../ui/PluginAsking";
 import { mild, strong } from "../ui/Rows";

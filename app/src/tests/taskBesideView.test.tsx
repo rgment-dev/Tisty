@@ -5,7 +5,7 @@ import App from "../App";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { dragTo, sideWidth, unwiden, WIDEST } from "../breadth";
 import type { Snapshot, Task } from "../core";
-import { opens } from "../plugins/running/opening";
+import { opens } from "../plugins/door/opening";
 
 /// Yesterday, not a date written down: a day owed has to stay owed whenever this is run.
 const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);

@@ -36,7 +36,7 @@ const SYSTEMS = {
 };
 
 const fakeFrames = async (original: <T>() => Promise<T>) => {
-  const real = await original<typeof import("../plugins/frame")>();
+  const real = await original<typeof import("../plugins/running/frame")>();
   const { openBridge } = await import("../plugins/door/bridge");
   return {
     ...real,
@@ -71,7 +71,7 @@ const sheetAsMounted = async () => {
 // The system is read and the homes are kept as the modules load, so each test loads its own.
 const on = async (system: keyof typeof SYSTEMS) => {
   vi.resetModules();
-  vi.doMock("../plugins/frame", fakeFrames);
+  vi.doMock("../plugins/running/frame", fakeFrames);
   const told = vi.spyOn(navigator, "userAgent", "get").mockReturnValue(SYSTEMS[system]);
   try {
     return {
@@ -79,7 +79,7 @@ const on = async (system: keyof typeof SYSTEMS) => {
       health: await import("../plugins/running/health"),
       onDemand: await import("../plugins/running/onDemand"),
       waking: await import("../plugins/kept/waking"),
-      frame: await import("../plugins/frame"),
+      frame: await import("../plugins/running/frame"),
       blocks: await import("../plugins/running/blocks"),
       saving: await import("../saving"),
       PluginSheet: await sheetAsMounted(),

@@ -3,8 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Papers } from "../core";
 import { t } from "../locales";
-import { setRows } from "../plugins/calls/interface/rows";
 import { setOpen } from "../plugins/kept/opened";
+import { setRows } from "../plugins/kept/rows";
 import Tree from "../ui/Tree";
 import { openCarriers } from "./carriedOpen";
 

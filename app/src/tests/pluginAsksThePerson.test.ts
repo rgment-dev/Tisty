@@ -13,11 +13,11 @@ import { runs } from "../plugins/asking/processAsking";
 import { importsAgents } from "../plugins/calls/agents/agentsImporting";
 import { marksHooks } from "../plugins/calls/agents/agentsMarking";
 import { syncsAgents } from "../plugins/calls/agents/agentsSyncing";
+import { asksPermissions } from "../plugins/door/permissions";
 import type { Wiring } from "../plugins/kept/bridge";
 import { handOf } from "../plugins/kept/gesture";
 import type { Methods } from "../plugins/kept/method";
-import { asksPermissions } from "../plugins/permissions";
-import { saves } from "../plugins/saving";
+import { saves } from "../plugins/kept/saving";
 import { above } from "./above";
 
 vi.mock("../api/plugins", () => ({

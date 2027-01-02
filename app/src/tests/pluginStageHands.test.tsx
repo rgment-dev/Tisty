@@ -12,8 +12,8 @@ const mounts: {
   frame: HTMLIFrameElement;
 }[] = [];
 
-vi.mock("../plugins/frame", async (original) => {
-  const real = await original<typeof import("../plugins/frame")>();
+vi.mock("../plugins/running/frame", async (original) => {
+  const real = await original<typeof import("../plugins/running/frame")>();
   return {
     ...real,
     mountPlugin: vi.fn(

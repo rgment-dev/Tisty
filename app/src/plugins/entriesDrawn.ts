@@ -5,7 +5,7 @@ import { locale, t } from "../locales";
 import { pictureFigure } from "../ui/pictureFigure";
 import { darkNow } from "../ui/theming";
 import { lentAnywhere, lentIn } from "./calls/blocks/lending";
-import { entriesCarded } from "./entriesCarded";
+import { entriesCarded } from "./calls/documents/entriesCarded";
 import { languageOf } from "./kept/block";
 import { glanceTicket } from "./kept/glanceTickets";
 import { openPlugins } from "./kept/opened";

@@ -11,8 +11,6 @@ vi.mock("../api/pluginKeeping", () => ({ pluginConfigure: vi.fn() }));
 
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginCall, pluginHistoryReturns, pluginSees } from "../api/plugins";
-import { type Hand, handOf, oneGesture } from "../plugins/kept/gesture";
-import { setOpen } from "../plugins/kept/opened";
 import {
   askedOf,
   OPEN_METHOD,
@@ -21,7 +19,9 @@ import {
   setSectionOpener,
   setViewOpener,
   withinReach,
-} from "../plugins/running/opening";
+} from "../plugins/door/opening";
+import { type Hand, handOf, oneGesture } from "../plugins/kept/gesture";
+import { setOpen } from "../plugins/kept/opened";
 
 const view = (id: string) => ({ id, title: id, icon: "puzzle", entry: "ui/view.html" });
 

@@ -1,13 +1,13 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { mountPlugin, PLUGIN_ORIGIN, pluginAddress } from "../plugins/frame";
 import { API_VERSION } from "../plugins/kept/api";
 import { handless } from "../plugins/kept/gesture";
 import { granted } from "../plugins/kept/grants";
 import { forgetLacking, useLacking } from "../plugins/kept/lacking";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import { onSettings, SETTINGS_METHOD, SETTINGS_PERMISSION } from "../plugins/kept/settingsTold";
+import { mountPlugin, PLUGIN_ORIGIN, pluginAddress } from "../plugins/running/frame";
 import { answersKeys, KEYS_SAID } from "../plugins/running/keyed";
 
 vi.mock("../plugins/kept/settingsTold", async (original) => ({
@@ -33,7 +33,7 @@ describe("pluginAddress", () => {
       .spyOn(navigator, "userAgent", "get")
       .mockReturnValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)");
     try {
-      const onMac = await import("../plugins/frame");
+      const onMac = await import("../plugins/running/frame");
       expect(onMac.pluginAddress("my-plugin")).toBe(
         "tisty-plugin://localhost/my-plugin/index.html",
       );

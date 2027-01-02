@@ -1,5 +1,5 @@
 import { SVG, svgOf } from "./blockPicture";
-import { type Box, placesOf, type Span } from "./calls/blocks/wordPlaces";
+import { type Box, placesOf, type Span } from "./wordPlaces";
 
 /** A word found in a drawing: which of its labels says it, and from where to where. */
 export interface Spot extends Span {

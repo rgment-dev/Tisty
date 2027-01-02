@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Folded, Papers } from "../core";
 import { BRAINSTORM, DIARY, hide, isHidden, pluginViewKey, show, showAll } from "../hiding";
-import { rowsOf } from "../plugins/calls/interface/rows";
 import SidePluginViews from "../plugins/calls/interface/SidePluginViews";
 import { setOpen } from "../plugins/kept/opened";
+import { rowsOf } from "../plugins/kept/rows";
 import HiddenFolders, { hiddenRows } from "../ui/HiddenFolders";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: () => Promise.resolve([]) }));

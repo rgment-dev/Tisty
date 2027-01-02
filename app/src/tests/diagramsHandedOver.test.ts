@@ -5,7 +5,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 const mounts = vi.hoisted(
   () => [] as { methods: Record<string, { run: (args?: unknown) => unknown }> }[],
 );
-vi.mock("../plugins/frame", () => ({
+vi.mock("../plugins/running/frame", () => ({
   mountPlugin: (into: HTMLElement, _: unknown, wiring: (typeof mounts)[number]) => {
     const frame = into.ownerDocument.createElement("iframe");
     into.append(frame);

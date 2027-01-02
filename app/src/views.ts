@@ -3,7 +3,7 @@ import type { Axis } from "./archive";
 import type { List, Reading, View } from "./core";
 import { ahead, every, repeating, turnOf, unlisted } from "./examples";
 import { fill, t } from "./locales";
-import type { FolderPlace } from "./plugins/folders";
+import type { FolderPlace } from "./plugins/kept/folders";
 import { viewOf } from "./plugins/kept/offered";
 import { openPlugins } from "./plugins/kept/opened";
 import type { RowId, Shelf } from "./settingsRows";

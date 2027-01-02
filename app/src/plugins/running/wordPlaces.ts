@@ -1,6 +1,6 @@
-import { addressOf, labelsIn, SVG, svgOf } from "../../blockPicture";
-import { inert } from "../../kept/inert";
-import { pixelsOf } from "../../kept/painting";
+import { inert } from "../kept/inert";
+import { pixelsOf } from "../kept/painting";
+import { addressOf, labelsIn, SVG, svgOf } from "./blockPicture";
 
 export interface Span {
   readonly label: number;

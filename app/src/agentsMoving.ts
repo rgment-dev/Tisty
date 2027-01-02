@@ -1,6 +1,6 @@
 import { agentsMoving, type Moving, type Scope } from "./api/linkedFiles";
 import { fill, t } from "./locales";
-import { agentsWork } from "./plugins/calls/agents/agentsWork";
+import { agentsWork } from "./plugins/kept/agentsWork";
 import { sure } from "./sure";
 
 export { agentsMoving, type Moving } from "./api/linkedFiles";

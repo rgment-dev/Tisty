@@ -23,10 +23,10 @@ vi.mock("../plugins/kept/api", async (real) => ({
 
 import { t } from "../locales";
 import { openBridge } from "../plugins/door/bridge";
+import { nextMethods } from "../plugins/door/families";
 import { reads } from "../plugins/door/methods";
 import { handOf } from "../plugins/kept/gesture";
 import { granted as grantsOf } from "../plugins/kept/grants";
-import { nextMethods } from "../plugins/next";
 
 const plugin = { id: "acme", name: "Acme", granted: [] } as unknown as OpenPlugin;
 // As the host puts them together, so what goes straight to Rust would show if it won.

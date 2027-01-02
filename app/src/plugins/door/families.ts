@@ -15,11 +15,11 @@ import { reviews } from "../calls/reviews/reviews";
 import { scripts } from "../calls/scripts/scripts";
 import { talks } from "../calls/talks/talks";
 import { tending } from "../calls/tasks/tending";
-import { doorOf } from "../door/methods";
 import { DOORS } from "../kept/api";
 import type { Family } from "../kept/family";
-import { live } from "./live";
-import { texts } from "./texts";
+import { live } from "../next/live";
+import { texts } from "../next/texts";
+import { doorOf } from "./methods";
 
 const FAMILIES: readonly Family[] = [
   activity,

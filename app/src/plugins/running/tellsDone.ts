@@ -1,9 +1,9 @@
 import type { Answered } from "tisty-api";
 import { t } from "../../locales";
+import { COPY_METHOD } from "../door/opening";
 import type { Method, Methods } from "../kept/method";
+import { SAVE_METHOD } from "../kept/saving";
 import type { UiSaveArgs } from "../kept/types";
-import { SAVE_METHOD } from "../saving";
-import { COPY_METHOD } from "./opening";
 
 const PICTURES: readonly string[] = ["png", "jpg", "svg", "gif", "webp"];
 

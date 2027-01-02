@@ -26,9 +26,9 @@ vi.mock("../api/plugins", () => ({
 import { departing } from "../departing";
 import { adopt, fill } from "../locales";
 import { reads } from "../plugins/door/methods";
-import { mountPlugin } from "../plugins/frame";
 import { MOST_PENDING } from "../plugins/kept/bridge";
 import { setOpen } from "../plugins/kept/opened";
+import { mountPlugin } from "../plugins/running/frame";
 import { MOST_WRITING, writesIn } from "../plugins/running/writing";
 import { PATIENCE } from "../saving";
 import { asksSure } from "../sure";

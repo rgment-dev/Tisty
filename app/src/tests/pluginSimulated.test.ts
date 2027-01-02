@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import rules from "../../../npm/create-plugin/template/sdk/rules.json";
 import * as template from "../../../npm/create-plugin/template/sdk/simulated.mjs";
 import { openBridge } from "../plugins/door/bridge";
-import { mountPlugin, pluginAddress } from "../plugins/frame";
 import { API_VERSION as OUT } from "../plugins/kept/api";
 import type { Methods } from "../plugins/kept/method";
 import { BridgeRefusal } from "../plugins/kept/refusal";
+import { mountPlugin, pluginAddress } from "../plugins/running/frame";
 
 // What it is made of is no part of what its types offer to who writes a plugin.
 interface Inner {

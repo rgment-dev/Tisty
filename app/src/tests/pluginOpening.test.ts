@@ -18,10 +18,6 @@ import { copied } from "../api/app";
 import { viewPiece } from "../api/documents";
 import { pluginConfigure } from "../api/pluginKeeping";
 import { pluginCall, pluginFollow, pluginLink, pluginSees } from "../api/plugins";
-import { handOf, oneGesture } from "../plugins/kept/gesture";
-import type { Method } from "../plugins/kept/method";
-import { BridgeRefusal } from "../plugins/kept/refusal";
-import type { Found, Thing } from "../plugins/kept/things";
 import {
   askedOf,
   COPY_METHOD,
@@ -36,7 +32,11 @@ import {
   setSectionOpener,
   wentBy,
   withinReach,
-} from "../plugins/running/opening";
+} from "../plugins/door/opening";
+import { handOf, oneGesture } from "../plugins/kept/gesture";
+import type { Method } from "../plugins/kept/method";
+import { BridgeRefusal } from "../plugins/kept/refusal";
+import type { Found, Thing } from "../plugins/kept/things";
 
 const call = vi.mocked(pluginCall);
 const copy = vi.mocked(copied);

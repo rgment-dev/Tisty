@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BlockShowing } from "../api/app";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { fill, t } from "../locales";
-import Window from "../plugins/BlockWindow";
 import { holdsBlock } from "../plugins/calls/drafts/drafts";
-import { mountPlugin } from "../plugins/frame";
 import { COMMAND_METHOD } from "../plugins/kept/opened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
+import Window from "../plugins/running/BlockWindow";
+import { mountPlugin } from "../plugins/running/frame";
 import {
   mounts,
   plugin,
@@ -31,7 +31,7 @@ vi.mock("../api/events", async (original) =>
   (await import("./blockWindowStubs")).apiEvents(await original()),
 );
 vi.mock("@tauri-apps/api/window", async () => (await import("./blockWindowStubs")).tauriWindow);
-vi.mock("../plugins/frame", async (original) =>
+vi.mock("../plugins/running/frame", async (original) =>
   (await import("./blockWindowStubs")).pluginFrame(await original()),
 );
 

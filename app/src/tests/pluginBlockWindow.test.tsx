@@ -4,11 +4,11 @@ import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BlockShowing } from "../api/app";
 import { t } from "../locales";
-import Window, { linesBetween } from "../plugins/BlockWindow";
 import { holdsBlock } from "../plugins/calls/drafts/drafts";
 import { NUMBERS } from "../plugins/kept/api";
 import { type Bridge, CALL_TIMEOUT_MS } from "../plugins/kept/bridge";
 import { BridgeRefusal } from "../plugins/kept/refusal";
+import Window, { linesBetween } from "../plugins/running/BlockWindow";
 import { pluginBlocks } from "../plugins/running/blocks";
 import { held } from "../plugins/running/health";
 import { letUnlandedGo, useUnlanded } from "../plugins/running/unlanded";
@@ -33,7 +33,7 @@ vi.mock("../api/events", async (original) =>
   (await import("./blockWindowStubs")).apiEvents(await original()),
 );
 vi.mock("@tauri-apps/api/window", async () => (await import("./blockWindowStubs")).tauriWindow);
-vi.mock("../plugins/frame", async (original) =>
+vi.mock("../plugins/running/frame", async (original) =>
   (await import("./blockWindowStubs")).pluginFrame(await original()),
 );
 

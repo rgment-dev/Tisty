@@ -1,12 +1,12 @@
 import type { NoticeOpens } from "tisty-api";
 import { onTold } from "../api/events";
 import { focused } from "../focusing";
+import { OPEN_METHOD, opens } from "./door/opening";
 import { called } from "./kept/called";
 import { handOf } from "./kept/gesture";
 import type { Methods } from "./kept/method";
 import { viewOf } from "./kept/offered";
 import { openPlugins } from "./kept/opened";
-import { OPEN_METHOD, opens } from "./running/opening";
 
 export const NOTICE_METHOD = "notices.show";
 

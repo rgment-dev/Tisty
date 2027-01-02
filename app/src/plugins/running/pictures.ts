@@ -2,7 +2,6 @@ import type { BlockDrawArgs } from "tisty-api";
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { lit } from "../../ui/lit";
 import { reads } from "../door/methods";
-import { mountPlugin } from "../frame";
 import { grantsOf } from "../kept/grants";
 import { checks } from "../kept/linkedCheck";
 import { DRAWS, DRAWS_TEXT } from "../kept/methodPermissions";
@@ -14,6 +13,7 @@ import {
   pictured,
   pictureKey,
 } from "../kept/picture";
+import { mountPlugin } from "./frame";
 
 export const BLOCK_DRAW = "block.draw";
 export const PICTURE_WITHIN_MS = 8_000;

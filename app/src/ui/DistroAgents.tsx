@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AGENTS_CHANGED } from "../agentsSync";
 import { agentsWsl, agentsWslRound, agentsWslSet, type InDistro } from "../agentsWsl";
 import { fill, t } from "../locales";
-import { useAgentsWork } from "../plugins/calls/agents/agentsWork";
+import { useAgentsWork } from "../plugins/kept/agentsWork";
 import { saidPlainly } from "../refusal";
 import type { Word } from "./Card";
 import { Knob, Line } from "./Rows";

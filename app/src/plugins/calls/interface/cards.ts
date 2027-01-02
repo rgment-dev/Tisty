@@ -5,8 +5,8 @@ import { stored } from "../../../stored";
 import { useFolderWays } from "../../folderWays";
 import { offered } from "../../kept/offered";
 import { official, useHosted } from "../../kept/opened";
+import { CHOSEN, isOf, OF_TYPE, type Stands } from "../../kept/stands";
 import { FOLDER, useSheetWays, useWaysRead } from "../../sheets";
-import { CHOSEN, isOf, OF_TYPE, type Stands } from "../../stands";
 import { cardFell } from "./around";
 
 const MOST_HEIGHTS = 200;

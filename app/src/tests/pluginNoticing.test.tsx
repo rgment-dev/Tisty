@@ -1,8 +1,8 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { useNoticing } from "../plugins/calls/live/noticing";
 import { BridgeRefusal } from "../plugins/kept/refusal";
+import { useNoticing } from "../plugins/running/noticing";
 import { opensWhenAsked } from "../plugins/running/onDemand";
 
 const heard = vi.hoisted(() => ({ told: {} as Record<string, (event: unknown) => void> }));

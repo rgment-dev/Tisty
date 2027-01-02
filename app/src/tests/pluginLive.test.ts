@@ -29,9 +29,9 @@ vi.mock("../api/events", () => ({
 }));
 
 import { brought } from "../plugins/door/methods";
+import { groupsDrawn, setGroups } from "../plugins/kept/linksSeen";
 import type { Methods } from "../plugins/kept/method";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import { groupsDrawn, setGroups } from "../plugins/linksSeen";
 import { MOST_WATCHED, watches } from "../plugins/next/live";
 import { unsettled } from "../saving";
 

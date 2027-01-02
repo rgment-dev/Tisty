@@ -13,11 +13,11 @@ import type { LeftOff } from "../api/pluginOpened";
 import { pluginCall, pluginStanding } from "../api/plugins";
 import { openBridge } from "../plugins/door/bridge";
 import { reads } from "../plugins/door/methods";
+import { asksPermissions, CHECK_METHOD } from "../plugins/door/permissions";
 import type { Wiring } from "../plugins/kept/bridge";
 import type { Methods } from "../plugins/kept/method";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import { wordsOf } from "../plugins/kept/saying";
-import { asksPermissions, CHECK_METHOD } from "../plugins/permissions";
 
 const call = vi.mocked(pluginCall);
 const standing = vi.mocked(pluginStanding);

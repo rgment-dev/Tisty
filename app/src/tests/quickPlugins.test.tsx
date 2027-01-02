@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fill, t } from "../locales";
-import { unkept } from "../plugins/captures";
+import { unkept } from "../plugins/kept/captures";
 import Quick from "../Quick";
 import { said } from "../quadrants";
 

@@ -5,8 +5,8 @@ import { type Mounted, pluginSheet, type SheetWay } from "../../../api/pluginShe
 import { offered } from "../../kept/offered";
 import { openPlugins } from "../../kept/opened";
 import { soon } from "../../kept/soon";
+import { AGENTS_AT, isOf } from "../../kept/stands";
 import { FOLDER, keepersOf, seenPlain } from "../../sheets";
-import { AGENTS_AT, isOf } from "../../stands";
 
 /** What stands around a document while a plugin draws it: what the manifest leaves out stays as Tisty has it. */
 export interface Around {

@@ -1,6 +1,6 @@
 import { agentsIcon, isAgentsFolder } from "../agentsSync";
 import type { Folded } from "../core";
-import { useFolderKept, useFolderLook } from "../plugins/folders";
+import { useFolderKept, useFolderLook } from "../plugins/kept/folders";
 import Glyph from "./Glyph";
 
 // Plain glyphs that tell the assistants apart without borrowing any of their logos.

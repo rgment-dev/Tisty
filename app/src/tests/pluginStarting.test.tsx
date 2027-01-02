@@ -29,8 +29,8 @@ vi.mock("@tauri-apps/api/core", () => ({
     return ipc.refuse ? Promise.reject({ code: "unwritable" }) : Promise.resolve(null);
   },
 }));
-vi.mock("../plugins/frame", async (original) => ({
-  ...(await original<typeof import("../plugins/frame")>()),
+vi.mock("../plugins/running/frame", async (original) => ({
+  ...(await original<typeof import("../plugins/running/frame")>()),
   mountPlugin: vi.fn((_into: HTMLElement, plugin: { id: string }) => {
     ipc.calls.push(`mounted ${plugin.id}`);
     const bridge = {

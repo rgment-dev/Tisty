@@ -17,8 +17,8 @@ vi.mock("@tauri-apps/api/core", () => ({
   },
 }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => {}) }));
-vi.mock("../plugins/frame", async (real) => ({
-  ...(await real<typeof import("../plugins/frame")>()),
+vi.mock("../plugins/running/frame", async (real) => ({
+  ...(await real<typeof import("../plugins/running/frame")>()),
   mountPlugin: (into: HTMLElement) => {
     const frame = document.createElement("iframe");
     into.append(frame);

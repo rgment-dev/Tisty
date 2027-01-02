@@ -29,12 +29,12 @@ import {
   viewChoices,
   withBars,
 } from "./plugins/calls/interface/pluginChoices";
-import { rowsNow, type TypeRow } from "./plugins/calls/interface/rows";
 import { mainsOf } from "./plugins/calls/interface/typed";
-import type { FolderPlace } from "./plugins/folders";
 import { withFolderHere } from "./plugins/folderWays";
+import type { FolderPlace } from "./plugins/kept/folders";
 import { type Shown, viewNames } from "./plugins/kept/offered";
-import { AGENTS_AT } from "./plugins/stands";
+import { rowsNow, type TypeRow } from "./plugins/kept/rows";
+import { AGENTS_AT } from "./plugins/kept/stands";
 import { saidPlainly } from "./refusal";
 import { taskChoices } from "./taskMenus";
 import type { Choice } from "./ui/Menu";

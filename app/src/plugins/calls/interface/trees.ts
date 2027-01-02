@@ -4,7 +4,7 @@ import type { OpenPlugin } from "../../../api/pluginOpened";
 import { type Apart, pluginTrees, type TreeStanding } from "../../../api/pluginTrees";
 import { offered } from "../../kept/offered";
 import { useHosted } from "../../kept/opened";
-import { AGENTS_AT, type FolderPlace } from "../../stands";
+import { AGENTS_AT, type FolderPlace } from "../../kept/stands";
 import { commandSaid } from "./pluginChoices";
 
 const NONE: readonly TreeStanding[] = [];

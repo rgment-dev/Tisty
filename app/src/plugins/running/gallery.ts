@@ -1,11 +1,11 @@
 import { zoomOf } from "tisty-editor/read";
-import type { OpenPlugin } from "../api/pluginOpened";
-import { inert } from "./kept/inert";
-import { onChange } from "./kept/lacking";
-import { lookNow, onLook } from "./kept/look";
-import type { BlockSource, Picture, Pictured } from "./kept/picture";
-import { onSettings } from "./kept/settingsTold";
-import { type Drawer, drawer, PICTURE_WITHIN_MS } from "./running/pictures";
+import type { OpenPlugin } from "../../api/pluginOpened";
+import { inert } from "../kept/inert";
+import { onChange } from "../kept/lacking";
+import { lookNow, onLook } from "../kept/look";
+import type { BlockSource, Picture, Pictured } from "../kept/picture";
+import { onSettings } from "../kept/settingsTold";
+import { type Drawer, drawer, PICTURE_WITHIN_MS } from "./pictures";
 
 // The next words of a block being written come soon after, and starting the page again costs more than waiting.
 export const LINGERS_MS = 3_000;

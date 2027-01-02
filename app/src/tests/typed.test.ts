@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Filed } from "../core";
-import { rowsOf } from "../plugins/calls/interface/rows";
 import { gatheredIn, mainsOf } from "../plugins/calls/interface/typed";
 import { spokenAs } from "../plugins/kept/offered";
+import { rowsOf } from "../plugins/kept/rows";
 
 const shows = (id: string, ...sheets: [kind: string, title?: string][]): OpenPlugin => ({
   id,

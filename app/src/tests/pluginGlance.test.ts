@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Glance } from "../citing";
-import { glancesOver } from "../plugins/calls/links/frameGlance";
-import { mountPlugin } from "../plugins/frame";
 import { aimOf, glanceTicket, ticketsKept } from "../plugins/kept/glanceTickets";
+import { mountPlugin } from "../plugins/running/frame";
+import { glancesOver } from "../plugins/running/frameGlance";
 import { KEYS_SAID } from "../plugins/running/keyed";
 import { glanceDrawn, type Place } from "../ui/glanceDrawn";
 

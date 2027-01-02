@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { fill, t } from "../locales";
-import type { TypeRow } from "../plugins/calls/interface/rows";
+import type { TypeRow } from "../plugins/kept/rows";
 import Glyph from "./Glyph";
 import Grip from "./TreeGrip";
 

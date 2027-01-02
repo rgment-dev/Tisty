@@ -11,6 +11,7 @@ import type { Wiring } from "../kept/bridge";
 import { called } from "../kept/called";
 import type { Hand } from "../kept/gesture";
 import { handAt, PRESSED, triesAgain } from "../kept/hand";
+import { seen } from "../kept/linksSeen";
 import {
   type Finishes,
   LONGEST_BOUNDED_IN_RUST,
@@ -32,7 +33,6 @@ import {
 } from "../kept/methodPermissions";
 import { shown, shownMeanwhile, waitsLong } from "../kept/shown";
 import type { FileRead, SettingsCheckArgs, TextDrawn } from "../kept/types";
-import { seen } from "../linksSeen";
 
 const waits = (name: string) =>
   name in READS || name === "store.get" || name === "store.list" || DOORS[name]?.does === "reads";
@@ -138,7 +138,7 @@ export function reads(plugin: string, hand?: Hand): Methods {
   return { ...methods, ...next, ...(hand && pressed(next, hand)) };
 }
 
-// What the next minor adds goes to Rust as it comes, but for what asks the person: only its family, in `next/`, answers that.
+// What the next minor adds goes to Rust as it comes, but for what asks the person: only its family answers that.
 const opened = (plugin: string): Methods =>
   Object.fromEntries(
     Object.entries(DOORS)

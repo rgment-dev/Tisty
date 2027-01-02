@@ -7,7 +7,7 @@ import {
 } from "./api/linkedFiles";
 import type { Filed, Folded } from "./core";
 import { fill, t } from "./locales";
-import { folderLook } from "./plugins/folders";
+import { folderLook } from "./plugins/kept/folders";
 
 export {
   type AgentRow,

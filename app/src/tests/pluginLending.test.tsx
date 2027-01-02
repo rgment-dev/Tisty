@@ -23,8 +23,8 @@ vi.mock("../api/plugins", () => ({
 
 const mounted: string[] = [];
 const got: unknown[] = [];
-vi.mock("../plugins/frame", async (original) => ({
-  ...(await original<typeof import("../plugins/frame")>()),
+vi.mock("../plugins/running/frame", async (original) => ({
+  ...(await original<typeof import("../plugins/running/frame")>()),
   mountPlugin: (
     into: HTMLElement,
     plugin: { id: string },

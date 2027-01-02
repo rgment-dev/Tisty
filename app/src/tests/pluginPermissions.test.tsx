@@ -20,10 +20,6 @@ vi.mock("../api/events", () => ({ onTold: async () => () => undefined }));
 
 import { openFilesSettings, pluginFoldersKept, pluginKnock, pluginStanding } from "../api/plugins";
 import { fill, t } from "../locales";
-import { handOf } from "../plugins/kept/gesture";
-import { canOf } from "../plugins/kept/keeping";
-import { follows, forgetLacking, lookAgain, onChange, tellsLacking } from "../plugins/kept/lacking";
-import { setOpen } from "../plugins/kept/opened";
 import {
   asksPermissions,
   CHECK_METHOD,
@@ -31,7 +27,11 @@ import {
   MOST_NOES,
   REQUEST_METHOD,
   requests,
-} from "../plugins/permissions";
+} from "../plugins/door/permissions";
+import { handOf } from "../plugins/kept/gesture";
+import { canOf } from "../plugins/kept/keeping";
+import { follows, forgetLacking, lookAgain, onChange, tellsLacking } from "../plugins/kept/lacking";
+import { setOpen } from "../plugins/kept/opened";
 import PluginWrote from "../plugins/running/PluginWrote";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";

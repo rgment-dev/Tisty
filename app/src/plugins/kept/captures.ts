@@ -1,10 +1,10 @@
 import type { PluginCapture, PluginCaptureWords } from "tisty-api";
-import type { OpenPlugin } from "../api/pluginOpened";
-import { pluginCaptureWritten } from "../api/plugins";
-import { chainOf } from "../locales";
-import { stored } from "../stored";
-import { offered } from "./kept/offered";
-import { BridgeRefusal } from "./kept/refusal";
+import type { OpenPlugin } from "../../api/pluginOpened";
+import { pluginCaptureWritten } from "../../api/plugins";
+import { chainOf } from "../../locales";
+import { stored } from "../../stored";
+import { offered } from "./offered";
+import { BridgeRefusal } from "./refusal";
 
 export const CAPTURE_METHOD = "capture.keep";
 

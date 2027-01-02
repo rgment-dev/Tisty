@@ -1,13 +1,13 @@
 import { useMemo, useSyncExternalStore } from "react";
 import type { PluginFolder, PluginFolderOption, PluginTree } from "tisty-api";
-import type { FolderWay } from "../api/pluginFolders";
-import type { OpenPlugin } from "../api/pluginOpened";
-import type { SheetWay } from "../api/pluginSheets";
-import type { Papers } from "../core";
-import { folderWays, useFolderWays } from "./folderWays";
-import { offered } from "./kept/offered";
-import { openPlugins, useHosted } from "./kept/opened";
-import { keepersOf, useSheetWays } from "./sheets";
+import type { FolderWay } from "../../api/pluginFolders";
+import type { OpenPlugin } from "../../api/pluginOpened";
+import type { SheetWay } from "../../api/pluginSheets";
+import type { Papers } from "../../core";
+import { folderWays, useFolderWays } from "../folderWays";
+import { keepersOf, useSheetWays } from "../sheets";
+import { offered } from "./offered";
+import { openPlugins, useHosted } from "./opened";
 import { AGENTS_AT, type FolderPlace, isOf, standsOf } from "./stands";
 
 export type { FolderPlace };

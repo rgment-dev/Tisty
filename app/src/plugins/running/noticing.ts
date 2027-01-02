@@ -1,8 +1,8 @@
 import { useEffect } from "react";
-import { onTold } from "../../../api/events";
-import { pluginPlacesHeard } from "../../../api/pluginPlaces";
-import type { PlacesChangedArgs } from "../../kept/types";
-import { type Pages, tells } from "../../next/telling";
+import { onTold } from "../../api/events";
+import { pluginPlacesHeard } from "../../api/pluginPlaces";
+import type { PlacesChangedArgs } from "../kept/types";
+import { type Pages, tells } from "./telling";
 
 export const CHANGED_METHOD = "places.changed";
 

@@ -79,8 +79,8 @@ vi.mock("../desk", async (real) => ({
 }));
 
 // A card says how tall it is as soon as it stands, which is what lets the next document be shown.
-vi.mock("../plugins/frame", async (original) => {
-  const real = await original<typeof import("../plugins/frame")>();
+vi.mock("../plugins/running/frame", async (original) => {
+  const real = await original<typeof import("../plugins/running/frame")>();
   return {
     ...real,
     mountPlugin: (...[into, plugin, wiring]: Parameters<typeof real.mountPlugin>) => {

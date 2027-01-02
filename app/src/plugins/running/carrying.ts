@@ -1,6 +1,6 @@
 import type { ListOfKey } from "tisty-api";
-import type { OpenPlugin } from "../api/pluginOpened";
-import { pluginCall } from "../api/plugins";
+import type { OpenPlugin } from "../../api/pluginOpened";
+import { pluginCall } from "../../api/plugins";
 
 const BRAIN_PLUGIN = "brainsty";
 const LEFT: Readonly<Record<string, string>> = {

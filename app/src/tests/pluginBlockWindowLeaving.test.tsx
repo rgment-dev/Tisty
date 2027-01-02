@@ -3,9 +3,9 @@ import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BlockShowing } from "../api/app";
 import { t } from "../locales";
-import Window from "../plugins/BlockWindow";
 import { holdsBlock } from "../plugins/calls/drafts/drafts";
 import { BridgeRefusal } from "../plugins/kept/refusal";
+import Window from "../plugins/running/BlockWindow";
 import {
   answers,
   framing,
@@ -26,7 +26,7 @@ vi.mock("../api/events", async (original) =>
   (await import("./blockWindowStubs")).apiEvents(await original()),
 );
 vi.mock("@tauri-apps/api/window", async () => (await import("./blockWindowStubs")).tauriWindow);
-vi.mock("../plugins/frame", async (original) =>
+vi.mock("../plugins/running/frame", async (original) =>
   (await import("./blockWindowStubs")).pluginFrame(await original()),
 );
 

@@ -1,7 +1,7 @@
 import { AGENTS_CHANGED, type AgentsStage, agentsTurn } from "./agentsSync";
 import { hide, hideChoice, isHidden } from "./hiding";
 import { t } from "./locales";
-import { agentsWork } from "./plugins/calls/agents/agentsWork";
+import { agentsWork } from "./plugins/kept/agentsWork";
 import { sure } from "./sure";
 import type { Choice } from "./ui/Menu";
 

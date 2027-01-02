@@ -25,8 +25,8 @@ vi.mock("../api/events", async (real) => ({
   ...(await real<typeof import("../api/events")>()),
   onFocused: async () => () => undefined,
 }));
-vi.mock("../plugins/frame", async (original) => ({
-  ...(await original<typeof import("../plugins/frame")>()),
+vi.mock("../plugins/running/frame", async (original) => ({
+  ...(await original<typeof import("../plugins/running/frame")>()),
   mountPlugin: vi.fn((into: HTMLElement, plugin: Made["plugin"]) => {
     const frame = document.createElement("iframe");
     into.append(frame);
@@ -36,7 +36,7 @@ vi.mock("../plugins/frame", async (original) => ({
   }),
 }));
 
-import FolderPage from "../plugins/FolderPage";
+import { seeFolderWays } from "../plugins/folderWays";
 import {
   folderKept,
   openAsked,
@@ -45,9 +45,9 @@ import {
   takeOpen,
   toldAs,
   useGivenPage,
-} from "../plugins/folders";
-import { seeFolderWays } from "../plugins/folderWays";
+} from "../plugins/kept/folders";
 import { setOpen } from "../plugins/kept/opened";
+import FolderPage from "../plugins/running/FolderPage";
 
 const plugin = (id: string, root = "chosen"): OpenPlugin =>
   ({

@@ -28,8 +28,8 @@ vi.mock("../api/events", async (real) => ({
     return () => void focused.delete(then);
   },
 }));
-vi.mock("../plugins/frame", async (original) => ({
-  ...(await original<typeof import("../plugins/frame")>()),
+vi.mock("../plugins/running/frame", async (original) => ({
+  ...(await original<typeof import("../plugins/running/frame")>()),
   mountPlugin: vi.fn((into: HTMLElement, plugin: Made["plugin"], wiring) => {
     const frame = document.createElement("iframe");
     into.append(frame);
@@ -62,7 +62,7 @@ vi.mock("../plugins/frame", async (original) => ({
 }));
 
 import { AGENTS_CHANGED, AGENTS_ICON, agentsIcon, folderShown } from "../agentsSync";
-import FolderPage from "../plugins/FolderPage";
+import { askedOf, opens } from "../plugins/door/opening";
 import {
   declaresPage,
   folderHides,
@@ -72,11 +72,11 @@ import {
   setPageOpener,
   takeOpen,
   usePapersKept,
-} from "../plugins/folders";
+} from "../plugins/kept/folders";
 import { spokenAs } from "../plugins/kept/offered";
 import { setOpen } from "../plugins/kept/opened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import { askedOf, opens } from "../plugins/running/opening";
+import FolderPage from "../plugins/running/FolderPage";
 import { seeWays } from "../plugins/sheets";
 
 const TREE = {

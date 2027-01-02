@@ -1,9 +1,9 @@
-import { pluginCites } from "../../../api/plugins";
-import { docGlance } from "../../../citing";
-import { covered } from "../../../ui/finding";
-import type { Place } from "../../../ui/glanceDrawn";
-import { GLANCE_AFTER, GLANCE_STAYS } from "../../../ui/restTime";
-import { aimOf } from "../../kept/glanceTickets";
+import { pluginCites } from "../../api/plugins";
+import { docGlance } from "../../citing";
+import { covered } from "../../ui/finding";
+import type { Place } from "../../ui/glanceDrawn";
+import { GLANCE_AFTER, GLANCE_STAYS } from "../../ui/restTime";
+import { aimOf } from "../kept/glanceTickets";
 
 const placed = (said: readonly unknown[]): Place | null => {
   const [left, top, bottom] = said.map((one) =>
@@ -80,7 +80,7 @@ export const glancesOver = (frame: HTMLIFrameElement, plugin: string, look = doc
       pluginCites(plugin, aimed.from, aimed.to)
         .then(() => look(aimed.file, aimed.heading))
         .then(async (told) => {
-          const { glanceDrawn } = await import("../../../ui/glanceDrawn");
+          const { glanceDrawn } = await import("../../ui/glanceDrawn");
           if (mine === asked && frame.isConnected && !covered())
             shown = glanceDrawn(frame, told, at);
         })

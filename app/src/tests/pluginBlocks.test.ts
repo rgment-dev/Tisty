@@ -26,8 +26,8 @@ const mounts: {
   bridge: { stopped: boolean };
 }[] = [];
 
-vi.mock("../plugins/frame", async (original) => {
-  const real = await original<typeof import("../plugins/frame")>();
+vi.mock("../plugins/running/frame", async (original) => {
+  const real = await original<typeof import("../plugins/running/frame")>();
   return {
     ...real,
     mountPlugin: vi.fn(
@@ -52,7 +52,7 @@ vi.mock("../plugins/frame", async (original) => {
 import { pluginCopy, pluginSave } from "../api/plugins";
 import { fill } from "../locales";
 import { openBridge } from "../plugins/door/bridge";
-import { mountPlugin } from "../plugins/frame";
+import { setOpener } from "../plugins/door/opening";
 import { languageOf } from "../plugins/kept/block";
 import { GESTURE_MS } from "../plugins/kept/gesture";
 import type { Grants } from "../plugins/kept/grants";
@@ -72,7 +72,7 @@ import {
   pluginBlocks,
   pluginBlocksAgain,
 } from "../plugins/running/blocks";
-import { setOpener } from "../plugins/running/opening";
+import { mountPlugin } from "../plugins/running/frame";
 import { DOUBLE_MS, wired } from "../ui/dressing";
 
 const plugin = (id: string, granted: string[], language = "chart"): OpenPlugin => ({
@@ -1125,7 +1125,9 @@ describe("a block's frame telling what is lacking", () => {
   });
 
   it("brings up the notice of a ui.save turned off right after a press, and not without one", async () => {
-    const real = await vi.importActual<typeof import("../plugins/frame")>("../plugins/frame");
+    const real = await vi.importActual<typeof import("../plugins/running/frame")>(
+      "../plugins/running/frame",
+    );
     vi.mocked(mountPlugin).mockImplementationOnce(real.mountPlugin);
     const ports: MessagePort[] = [];
     const Channel = MessageChannel;

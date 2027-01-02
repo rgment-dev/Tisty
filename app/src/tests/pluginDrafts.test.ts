@@ -26,11 +26,11 @@ vi.mock("../plugins/kept/api", async (real) => ({
 import { holdsBlock, holdsWords } from "../plugins/calls/drafts/drafts";
 import { openBridge } from "../plugins/door/bridge";
 import { reads } from "../plugins/door/methods";
-import { mountPlugin } from "../plugins/frame";
 import { oneGesture } from "../plugins/kept/gesture";
 import { typedIn } from "../plugins/kept/hand";
 import type { Method } from "../plugins/kept/method";
 import { BridgeRefusal } from "../plugins/kept/refusal";
+import { mountPlugin } from "../plugins/running/frame";
 
 const TO = { of: { doc: "d1" } };
 const card = (draft: string, text: string, more = {}) => ({

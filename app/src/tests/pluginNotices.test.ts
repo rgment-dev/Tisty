@@ -9,9 +9,9 @@ vi.mock("../api/plugins", () => ({
 
 import { pluginCall } from "../api/plugins";
 import { focusTo } from "../focusing";
+import { setOpener } from "../plugins/door/opening";
 import { setOpen } from "../plugins/kept/opened";
 import { NOTICE_METHOD, notices, openPressed } from "../plugins/noticing";
-import { setOpener } from "../plugins/running/opening";
 
 const call = vi.mocked(pluginCall);
 const show = vi.fn();

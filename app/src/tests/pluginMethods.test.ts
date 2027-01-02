@@ -21,16 +21,16 @@ import { type PluginSend, pluginCall, pluginCancel, pluginSend } from "../api/pl
 import { t } from "../locales";
 import { drawnHere, fileDrawn } from "../plugins/calls/blocks/pictured";
 import { openBridge } from "../plugins/door/bridge";
+import { nextMethods } from "../plugins/door/families";
 import { reads } from "../plugins/door/methods";
 import { DOORS, NUMBERS } from "../plugins/kept/api";
 import { handOf } from "../plugins/kept/gesture";
 import { granted } from "../plugins/kept/grants";
+import { setGroups } from "../plugins/kept/linksSeen";
 import { DRAFTS, KEEPS, READS, SENDS, SHOWS, WRITES } from "../plugins/kept/methodPermissions";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import { SENT_WITHIN_MS } from "../plugins/kept/shown";
 import type { Refusal } from "../plugins/kept/types";
-import { setGroups } from "../plugins/linksSeen";
-import { nextMethods } from "../plugins/next";
 import { dismissed, useWrote, type Wrote } from "../plugins/running/wrote";
 import { above } from "./above";
 

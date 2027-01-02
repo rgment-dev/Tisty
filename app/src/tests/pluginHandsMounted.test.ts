@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 
 const MOUNTS = [
-  "BlockWindow.tsx",
   "PluginCard.tsx",
+  "running/BlockWindow.tsx",
   "running/PluginFolder.tsx",
   "PluginHost.tsx",
   "running/PluginSheet.tsx",

@@ -3,11 +3,11 @@ import { copied } from "../../api/app";
 import { fill, perCount, t } from "../../locales";
 import { sure } from "../../sure";
 import { CornerNote, noteTitle, noteWhy } from "../../ui/CornerStack";
+import { requests } from "../door/permissions";
 import { canOf } from "../kept/keeping";
 import { dismissLacking, keepsLacking, type Lacking, useLacking } from "../kept/lacking";
 import { useHosted } from "../kept/opened";
 import type { Found, Thing } from "../kept/things";
-import { requests } from "../permissions";
 import { letUnlandedGo, type Unlanded, useUnlanded } from "./unlanded";
 import { dismissed, useWrote, type Wrote } from "./wrote";
 
