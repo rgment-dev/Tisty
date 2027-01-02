@@ -541,7 +541,7 @@ pub(crate) fn unregistered(
 }
 
 // What the agents' files hold is what the last yes wrote there, whatever the words say since.
-pub(super) fn running<'a>(
+pub(crate) fn running<'a>(
     yes: Option<&'a HookYes>,
     wsl: Option<&'a str>,
 ) -> Option<(Hook<'a>, &'a [String])> {

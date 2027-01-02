@@ -145,17 +145,54 @@ pub fn with(kind: Kind, text: &str, place: &Place, hook: &Hook) -> Option<String
 
 // Codex trusts an entry by its place in the list too, so one already written as it would be stays put.
 fn already(kind: Kind, text: &str, marked: &Marked, event: &str, entry: &Value) -> bool {
-    let ours = hooks::runs_of(kind, text, marked);
-    let listed = json::value(text)
+    hooks::runs_of(kind, text, marked).len() == 1
+        && listed(text, marked.root, event).contains(entry)
+}
+
+fn listed(text: &str, root: Option<&str>, event: &str) -> Vec<Value> {
+    json::value(text)
         .and_then(|doc| {
-            let holder = match marked.root {
+            let holder = match root {
                 Some(root) => doc.get(root)?.clone(),
                 None => doc,
             };
             holder.get(event)?.as_array().cloned()
         })
-        .unwrap_or_default();
-    ours.len() == 1 && listed.contains(entry)
+        .unwrap_or_default()
+}
+
+/// Whether the one entry of a hook is as Tisty put it, wherever Tisty was then.
+pub fn as_put(kind: Kind, text: &str, place: &Place, hook: &Hook) -> bool {
+    let Some(at) = placed(kind, hook.event, hook.tools) else {
+        return false;
+    };
+    let (mark, root) = (mark(hook.name), root(kind, hook.name));
+    let marked = marked(kind, &mark, root.as_deref());
+    let old = retired_tools_of(kind, hook.tools).map(Some);
+    let put: Vec<Value> = std::iter::once(at.matcher)
+        .chain(old)
+        .map(|matcher| wherever(entry(kind, place, hook, matcher)))
+        .collect();
+    let mut listed = listed(text, root.as_deref(), at.event).into_iter();
+    hooks::runs_of(kind, text, &marked).len() == 1 && listed.any(|one| put.contains(&wherever(one)))
+}
+
+// The same entry with no path of Tisty in it.
+fn wherever(entry: Value) -> Value {
+    match entry {
+        Value::Array(all) => all.into_iter().map(wherever).collect(),
+        Value::Object(all) => all
+            .into_iter()
+            .map(|(key, said)| match (key.as_str(), said.as_str()) {
+                ("command" | "exec" | "bash" | "powershell", Some(said)) => {
+                    let run = said.find("run-hook").map(|at| said[at..].to_owned());
+                    (key, run.into())
+                }
+                _ => (key, wherever(said)),
+            })
+            .collect(),
+        other => other,
+    }
 }
 
 #[cfg(test)]

@@ -6,7 +6,7 @@ use tisty_core::api::syncing::mirror::{Shell, signed};
 
 use super::*;
 use crate::answers::hooks_original::tests::{Set, registered, set};
-use crate::wiring::user_hooks::{Hook, with};
+use crate::wiring::user_hooks::with;
 
 const NAME: &str = "guard.sh";
 const THEIRS: &str = "bash ~/.claude/hooks/guard.sh";
@@ -27,24 +27,32 @@ impl Old {
         registered(&mut set);
         let session = &set.room.session;
         let places = BTreeMap::from([("home".to_owned(), None)]);
-        let earlier = HooksBefore::of(&session.paths, &session.state, places);
+        let earlier = HooksBefore::of(&session.paths, &session.state, places.clone());
         assert!(format!("{earlier:?}").contains(NAME));
         HOME.set(Some(set.place.clone()));
+        let yes = crate::answers::agents_ledger::open(&session.paths, &agents_sync::here())
+            .hook_yes(&set.file)
+            .unwrap()
+            .clone();
         let before = HooksBefore {
             scripts: session.paths.plugins(),
-            places: BTreeMap::from([("home".to_owned(), None)]),
+            places,
             approved: vec![Approved {
                 distro: None,
-                name: NAME.to_owned(),
-                agents: vec!["claude-code".to_owned()],
-                doc: doc_of(&set),
+                yes,
+                doc: Some(doc_of(&set)),
             }],
+            unsure: BTreeSet::new(),
             home: |_| HOME.with_borrow(Clone::clone),
         };
         Self { set, before }
     }
 
     fn script(&self, name: &str, of: DocId) {
+        self.script_of(name, Some(Thing::Doc(of)));
+    }
+
+    fn script_of(&self, name: &str, of: Option<Thing>) {
         let wanted = Wanted {
             owner: OWNER.to_owned(),
             name: name.to_owned(),
@@ -53,7 +61,7 @@ impl Old {
             distro: None,
             seconds: 30,
             manner: Manner {
-                of: Some(Thing::Doc(of)),
+                of,
                 ..Manner::default()
             },
         };
@@ -94,14 +102,20 @@ fn from() -> String {
     signed("agents/claude-hook", "home")
 }
 
-fn line(kind: hooks::Kind, place: &Place, name: &str) -> String {
-    let hook = Hook {
-        name,
-        event: Event::BeforeTool,
-        tools: Tools::Any,
+fn yes_of(agent: &str) -> HookYes {
+    HookYes {
+        print: String::new(),
+        name: NAME.to_owned(),
+        script: String::new(),
+        event: Event::BeforeTool.word().to_owned(),
+        tools: Tools::Shell.word().to_owned(),
         timeout: 20,
-        wsl: None,
-    };
+        agents: vec![agent.to_owned()],
+    }
+}
+
+fn line(kind: hooks::Kind, place: &Place, yes: &HookYes) -> String {
+    let (hook, _) = running(Some(yes), None).unwrap();
     with(kind, "", place, &hook).unwrap()
 }
 
@@ -165,9 +179,9 @@ fn one_the_person_changed_turned_off_or_that_is_nowhere_to_be_found_stays_and_th
 fn one_turned_off_by_hand_is_never_turned_on_by_a_piece() {
     let mut old = Old::new();
     old.script(NAME, doc_of(&old.set));
-    old.before.approved[0].agents = vec!["antigravity".to_owned()];
+    old.before.approved[0].yes = yes_of("antigravity");
     let place = old.set.place.clone();
-    let text = line(hooks::Kind::Antigravity, &place, NAME);
+    let text = line(hooks::Kind::Antigravity, &place, &yes_of("antigravity"));
     let at = place.home.join(".gemini/config/hooks.json");
     let goes = |text: &str| old.goes_from(&from(), &at, (NAME, "antigravity"), text);
     assert!(goes(&text).unwrap().is_some());
@@ -193,5 +207,79 @@ fn inside_a_linux_the_script_says_which_one_it_is_of() {
     assert_eq!(
         old.goes("wsl.debian.guard.sh", "claude-code", &was),
         Ok(None)
+    );
+}
+
+#[test]
+fn what_the_person_made_of_it_stays_and_where_tisty_was_then_does_not_matter() {
+    let mut old = Old::new();
+    old.script(NAME, doc_of(&old.set));
+    for (agent, kind, at) in [
+        ("claude-code", hooks::Kind::Claude, ".claude/settings.json"),
+        ("cursor", hooks::Kind::Cursor, ".cursor/hooks.json"),
+        ("copilot", hooks::Kind::Copilot, ".copilot/hooks/tisty.json"),
+        (
+            "antigravity",
+            hooks::Kind::Antigravity,
+            ".gemini/config/hooks.json",
+        ),
+    ] {
+        old.before.approved[0].yes = yes_of(agent);
+        let here = old.set.place.clone();
+        let at = here.home.join(at);
+        let goes = |text: &str| old.goes_from(&from(), &at, (NAME, agent), text);
+        let moved = Place {
+            command: "/elsewhere/tisty".to_owned(),
+            ..here.clone()
+        };
+        assert!(goes(&line(kind, &moved, &yes_of(agent))).unwrap().is_some());
+        for made in [
+            HookYes {
+                timeout: 90,
+                ..yes_of(agent)
+            },
+            HookYes {
+                tools: Tools::Any.word().to_owned(),
+                ..yes_of(agent)
+            },
+            HookYes {
+                event: Event::AfterTool.word().to_owned(),
+                ..yes_of(agent)
+            },
+        ] {
+            let text = line(kind, &here, &made);
+            assert_eq!(goes(&text), Err(Why::Repeated), "{agent} {made:?}");
+        }
+    }
+}
+
+#[test]
+fn while_nobody_can_tell_what_was_approved_the_piece_waits() {
+    let mut old = Old::new();
+    old.script(NAME, doc_of(&old.set));
+    let was = old.says();
+    let (paths, state) = (&old.set.room.session.paths, &old.set.room.session.state);
+    let places = BTreeMap::from([("home".to_owned(), None)]);
+    let book = tisty_core::api::syncing::agents::folder(paths.data()).join("ledger.json");
+    std::fs::write(&book, "{ half").unwrap();
+    let EarlierHere(Some(read)) = HooksBefore::of(paths, state, places) else {
+        panic!("nobody knows of the old ones");
+    };
+    let line = Called {
+        instead: "{run}".to_owned(),
+        script: NAME.to_owned(),
+        line: Some("claude-code".to_owned()),
+        windows: Shell::default(),
+    };
+    let at = &old.set.settings;
+    let goes = |text: &str| read.without(&from(), at, text, &[(line.clone(), String::new())]);
+    assert_eq!(goes(&was), Err(Why::Unread));
+    assert_eq!(goes("{}"), Ok(None));
+    old.script_of("unclear.sh", None);
+    old.before.approved[0].yes.name = "unclear.sh".to_owned();
+    let unclear = was.replace(NAME, "unclear.sh");
+    assert_eq!(
+        old.goes("unclear.sh", "claude-code", &unclear),
+        Err(Why::Repeated)
     );
 }

@@ -206,12 +206,13 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<J
         seen: there.as_deref(),
         answer: book.answered(one.spot()),
     };
-    let act = match (decide(&drift, &look.yes, &case), &look.earlier) {
+    let act = decide(&drift, &look.yes, &case);
+    let act = match (act, &look.earlier) {
         // The person said yes to it already, and what it takes the place of calls the same script.
         (Act::Rest | Act::Note, Ok(Some(_))) if one.ways.out && one.free() => Act::Write,
-        (act @ (Act::Rest | Act::Note), _) => act,
+        (Act::Rest | Act::Note, Err(_)) if !(one.ways.out && one.free()) => act,
         (_, Err(why)) => return Err(*why),
-        (act, Ok(_)) => act,
+        (_, Ok(_)) => act,
     };
     let heir = row.filter(|_| act == Act::Write && found.says == Says::AsLeft);
     let heir = heir.and_then(|row| heir_of(book, row));

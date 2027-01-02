@@ -54,6 +54,19 @@ fn a_piece_that_stood_beside_it_is_left_alone_there() {
 }
 
 #[test]
+fn a_piece_beside_one_that_cannot_go_says_so() {
+    let mut room = calling(Err(Why::Repeated));
+    let old = room.earlier.take();
+    assert_eq!(room.round(), [Act::Write]);
+    room.earlier = old;
+    let both = room.read("s.json");
+    assert_eq!(room.round(), [Act::Wait(Why::Repeated)]);
+    assert_eq!(room.read("s.json"), both);
+    room.ways.out = false;
+    assert_eq!(room.round(), [Act::Rest]);
+}
+
+#[test]
 fn taking_the_piece_away_never_brings_back_what_it_took_the_place_of() {
     let mut room = calling(Ok(()));
     room.part(
