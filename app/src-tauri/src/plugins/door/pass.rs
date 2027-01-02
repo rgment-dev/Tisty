@@ -110,6 +110,11 @@ pub(crate) fn let_in(record: Installed, method: Method) -> Result<Pass, Refused>
     }
 }
 
+/// Lets it in to a call once more, as the record it was let in with stands.
+pub(crate) fn again(record: &Installed) -> impl Fn(Method) -> Result<Pass, Refused> {
+    |method| let_in(record.clone(), method)
+}
+
 /// What it reaches of the person's documents.
 impl Pass {
     pub(crate) fn reads(&self, state: &State, kept: &Kept) -> bool {

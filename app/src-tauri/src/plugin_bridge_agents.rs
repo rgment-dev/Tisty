@@ -5,7 +5,6 @@ use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 
 use crate::Session;
-use crate::plugins::Pass;
 use crate::plugins::asking::agents::trying::{self, Ended};
 use crate::plugins::asking::letting;
 use crate::plugins::asking::linked;
@@ -13,13 +12,10 @@ use crate::plugins::asking::run_once::{Run, held_run};
 use crate::plugins::asking::words::Words;
 use crate::plugins::asking::writing;
 use crate::plugins::door::pass;
+pub(crate) use crate::plugins::door::pass::again;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::calls::Calls;
 use crate::plugins::kept::why::undone;
-
-pub(crate) fn again(record: &Installed) -> impl Fn(Method) -> Result<Pass, Refused> {
-    |method| pass::let_in(record.clone(), method)
-}
 
 /// The person said yes to the proposal that ticket showed them.
 #[tauri::command]

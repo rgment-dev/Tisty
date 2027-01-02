@@ -2,6 +2,7 @@ use tisty_core::api::sharing::veiled::{holds_a_mark, unnumbered};
 use tisty_core::event::{DocAdd, Filed, FolderAdd, Said};
 use tisty_core::{Op, Paths};
 use tisty_markdown::front;
+use tisty_plugin::bridge::Method;
 use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::record::Grant;
 use tisty_plugin::trust::Provenance;
@@ -12,6 +13,7 @@ use tisty_plugin::record::Installed;
 
 use super::*;
 use crate::housed::Housed;
+use crate::plugins::door::pass::again;
 use crate::plugins::door::pass::testing::passing;
 use crate::plugins::running::history_kept::{heard, left};
 
@@ -21,6 +23,10 @@ const DOS: &str = "# Acta\n\ndos\n";
 const TRES: &str = "# Acta\n\ntres\n";
 const DIARY_UNO: &str = "---\ndiary: on\n---\n\nquerido uno\n";
 const TOKEN: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";
+
+fn may_return(now: &Session, who: &Installed, doc: &str) -> bool {
+    again(who)(Method::named(RESTORE).unwrap()).is_ok_and(|pass| returns(now, &pass, doc))
+}
 
 pub(in crate::plugins::calls::history) struct Room {
     pub(in crate::plugins::calls::history) session: Housed<Mutex<Session>>,
@@ -491,7 +497,7 @@ fn the_versions_open_where_it_may_ask_to_go_back_and_nowhere_else() {
     let diary = room.page(DIARY_UNO);
     let opens = |who: &Installed, page: &Page| {
         let now = crate::held(&room.session);
-        returns(&now, who, &page.file)
+        may_return(&now, who, &page.file)
     };
 
     let back = holding(&[RESTORE]);
@@ -507,7 +513,7 @@ fn the_versions_open_where_it_may_ask_to_go_back_and_nowhere_else() {
     assert!(!opens(&back, &inside));
     room.throw_out(&outside);
     assert!(!opens(&back, &outside));
-    assert!(!returns(&crate::held(&room.session), &back, "nowhere"));
+    assert!(!may_return(&crate::held(&room.session), &back, "nowhere"));
 }
 
 #[test]

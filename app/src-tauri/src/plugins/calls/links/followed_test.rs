@@ -2,12 +2,13 @@ use std::collections::BTreeMap;
 
 use super::*;
 use crate::plugins::asking::letting::CONFIRMED;
+use crate::plugins::door::pass::again;
 use crate::plugins::door::pass::testing::{stands_without, talked};
 use serde_json::json;
 use tisty_core::Op;
 use tisty_core::event::{DeviceId, DocAdd, Event, Said};
 use tisty_core::model::Hand;
-use tisty_plugin::bridge::{LOCKED, PRIVATE, READ};
+use tisty_plugin::bridge::{LOCKED, Method, PRIVATE, READ};
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::trust::Provenance;

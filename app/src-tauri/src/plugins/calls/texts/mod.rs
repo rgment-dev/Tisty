@@ -1,19 +1,14 @@
 use serde_json::Value;
 use tisty_markdown::Stretch;
-use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::texts::{MOST_DRAWN_CHARACTERS, TextDrawn, TextsDraw, TextsOpenLink};
 use tisty_plugin::calls::things::{Opened, Outcome};
 use tisty_plugin::calls::{Call, Fault, Refused, json, read};
-use tisty_plugin::record::Installed;
 use url::Url;
 
-use crate::plugin_bridge::agents::again;
 use crate::plugins::Pass;
 use crate::plugins::asking::called::Called;
-use crate::plugins::asking::opening::{Stands, at_ease, shown_first};
+use crate::plugins::asking::opening::{Stands, shown_first};
 use crate::plugins::kept::approved::Approved;
-use crate::plugins::kept::calls::Calls;
-use crate::plugins::kept::why;
 
 pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
     match asked.door.name {
@@ -37,12 +32,8 @@ fn drawn(args: &Value) -> Result<Value, Fault> {
     Ok(json(&TextDrawn { html })?)
 }
 
-fn opens(record: &Installed) -> Result<Pass, Refused> {
-    let method = Method::named(TextsOpenLink::NAME).ok_or(Refused::Unknown)?;
-    again(record)(method)
-}
-
-fn led(args: &Value) -> Result<String, Fault> {
+/// Where a link of a text of the plugin leads, for the window alone.
+pub fn led(args: &Value) -> Result<String, Fault> {
     let TextsOpenLink { text, link } = read(args)?;
     usize::try_from(link)
         .ok()
@@ -50,33 +41,8 @@ fn led(args: &Value) -> Result<String, Fault> {
         .ok_or_else(|| Refused::Missing.into())
 }
 
-/// Where a link of a text of the plugin leads, told to the window alone.
-#[tauri::command(async)]
-pub fn plugin_text_link(
-    approved: tauri::State<'_, Approved>,
-    id: String,
-    args: Value,
-) -> Result<String, Fault> {
-    let record = approved.record(&id).ok_or(Refused::Stopped)?;
-    opens(&record)?;
-    led(&args).map_err(why::told_out)
-}
-
-/// Opens in the browser a link of a text of the plugin, which the person sees whole first: they never wrote it.
-#[tauri::command]
-pub async fn plugin_text_follow(
-    app: tauri::AppHandle,
-    approved: tauri::State<'_, Approved>,
-    calls: tauri::State<'_, Calls>,
-    id: String,
-    call: String,
-    args: Value,
-) -> Result<Opened, Fault> {
-    let record = approved.record(&id).ok_or(Refused::Stopped)?;
-    at_ease(app, &calls, &call, (opens(&record)?, args), followed).await
-}
-
-fn followed(
+/// Opens it in the browser once the person saw it whole: they never wrote it.
+pub fn followed(
     app: &tauri::AppHandle,
     pass: &Pass,
     args: &Value,

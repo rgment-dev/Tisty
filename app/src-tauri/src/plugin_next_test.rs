@@ -73,7 +73,7 @@ const COUNTS_FROM_THE_YES: &[(&str, &str)] = &[
     ("files.forgetAside", "plugins/asking/aside"),
     ("files.putBack", "plugins/asking/aside"),
     ("files.setAside", "plugins/asking/aside"),
-    ("history.restore", "plugins/calls/history/returned"),
+    ("history.restore", "plugins/door/returning"),
     ("mirror.drop", "plugins/asking/mirrors/undoing"),
     ("mirror.set", "plugins/asking/mirrors/setting"),
     ("network.askSite", "plugins/asking/site"),

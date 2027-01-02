@@ -1,6 +1,7 @@
 pub(crate) mod blocks;
 pub(crate) mod computer;
 pub(crate) mod folders;
+pub(crate) mod following;
 pub(crate) mod gone;
 pub(crate) mod hidden;
 pub(crate) mod lacks;
@@ -8,7 +9,9 @@ pub(crate) mod mirrors;
 pub(crate) mod pass;
 pub(crate) mod patience;
 pub(crate) mod reach;
+pub(crate) mod returning;
 pub(crate) mod settings;
 pub(crate) mod sight;
 pub(crate) mod standing;
 pub(crate) mod taken_back;
+pub(crate) mod watching;

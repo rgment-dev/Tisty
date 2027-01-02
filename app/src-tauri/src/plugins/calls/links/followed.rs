@@ -6,20 +6,16 @@ use tisty_core::State;
 use tisty_core::api::documents::address;
 use tisty_core::api::documents::docs::print_of_text;
 use tisty_core::model::Kept;
-use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::docs::DocsOpenLink;
 use tisty_plugin::calls::fault::Fault;
 use tisty_plugin::calls::{Refused, read};
 use url::Url;
 
-use crate::plugin_bridge::agents::again;
 use crate::plugins::Pass;
-use crate::plugins::asking::opening::{Stands, at_ease, shown_first};
+use crate::plugins::asking::opening::{Stands, shown_first};
 use crate::plugins::asking::words::{Words, read_whole};
 use crate::plugins::kept::approved::Approved;
-use crate::plugins::kept::calls::Calls;
 use crate::plugins::kept::found::{caught_up, doc_named};
-use crate::plugins::kept::why;
 use crate::{Session, held};
 
 const OPENS: &str = "ui.open";
@@ -33,7 +29,7 @@ pub enum Aimed {
 }
 
 // Told to the window alone: the plugin says which link of a document it reads, and never sees or picks the address.
-fn aimed(
+pub fn aimed(
     state: &State,
     docs: &Path,
     pass: &Pass,
@@ -85,7 +81,7 @@ fn by_the_person(kept: &Kept, whole: &str) -> bool {
 }
 
 // The page keeps what it was drawn as long as it likes, so what it may show is looked at again each time.
-fn still_cites(
+pub fn still_cites(
     state: &State,
     docs: &Path,
     pass: &Pass,
@@ -101,7 +97,7 @@ fn still_cites(
         .ok_or_else(|| Refused::Missing.into())
 }
 
-fn now_of(session: &Mutex<Session>) -> (Arc<State>, PathBuf) {
+pub fn now_of(session: &Mutex<Session>) -> (Arc<State>, PathBuf) {
     if held(session).behind() {
         let _ = caught_up(session);
     }
@@ -109,36 +105,8 @@ fn now_of(session: &Mutex<Session>) -> (Arc<State>, PathBuf) {
     (Arc::clone(&now.state), now.paths.docs())
 }
 
-#[tauri::command(async)]
-pub fn plugin_link(
-    session: tauri::State<'_, Mutex<Session>>,
-    approved: tauri::State<'_, Approved>,
-    id: String,
-    args: Value,
-) -> Result<Aimed, Fault> {
-    let record = approved.record(&id).ok_or(Refused::Stopped)?;
-    let (state, docs) = now_of(&session);
-    let pass = again(&record)(Method::DocsGet)?;
-    let words = Words::of(&session, &pass);
-    aimed(&state, &docs, &pass, Some(&words), &args).map_err(why::told_out)
-}
-
-/// Opens in the browser the link a plugin named. The person sees the whole address first, unless they wrote it.
-#[tauri::command]
-pub async fn plugin_follow(
-    app: tauri::AppHandle,
-    approved: tauri::State<'_, Approved>,
-    calls: tauri::State<'_, Calls>,
-    id: String,
-    call: String,
-    args: Value,
-) -> Result<(), Fault> {
-    let record = approved.record(&id).ok_or(Refused::Stopped)?;
-    let pass = again(&record)(Method::DocsGet)?;
-    at_ease(app, &calls, &call, (pass, args), followed).await
-}
-
-fn followed(
+/// The person sees the whole address first, unless they wrote it.
+pub fn followed(
     app: &tauri::AppHandle,
     pass: &Pass,
     args: &Value,
@@ -168,22 +136,6 @@ fn followed(
     let gone = || left() || !pass.stands(&approved);
     let stands = Stands::of(kept, pass.id());
     shown_first(app, pass, (to, stands), &gone).map(drop)
-}
-
-/// Whether that plugin still reads a document, and the document still links to that address.
-#[tauri::command(async)]
-pub fn plugin_cites(
-    session: tauri::State<'_, Mutex<Session>>,
-    approved: tauri::State<'_, Approved>,
-    id: String,
-    doc: String,
-    to: String,
-) -> Result<(), Fault> {
-    let record = approved.record(&id).ok_or(Refused::Stopped)?;
-    let (state, docs) = now_of(&session);
-    let pass = again(&record)(Method::DocsDraw)?;
-    let words = Words::of(&session, &pass);
-    still_cites(&state, &docs, &pass, Some(&words), (&doc, &to)).map_err(why::told_out)
 }
 
 #[cfg(test)]

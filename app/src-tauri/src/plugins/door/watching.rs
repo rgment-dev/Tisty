@@ -10,12 +10,12 @@ use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::watched;
 
-use super::gathered::whole;
-use super::news::Told;
-use crate::plugin_bridge::agents::again;
-use crate::plugin_bridge::{answered, patience};
+use super::pass::again;
+use super::patience::patience;
+use crate::plugin_bridge::answered;
 use crate::plugins::Pass;
 use crate::plugins::asking::writing::HandAt;
+use crate::plugins::calls::live::{Told, whole};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::calls::{Calls, until_free};
 use crate::plugins::kept::watches::{Key, Watch, Watches};
