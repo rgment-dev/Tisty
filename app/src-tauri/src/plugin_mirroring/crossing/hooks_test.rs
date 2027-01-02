@@ -50,6 +50,11 @@ impl Hooked {
         self.lab.with(|one| one.hooks(&place))
     }
 
+    fn registers(&self, print: &str) {
+        let session = held(&self.lab.session);
+        register(&session, &self.file, print, None, Some(&self.place)).unwrap();
+    }
+
     fn archives(&self) {
         let mut session = held(&self.lab.session);
         let mut all = session.state.docs.iter();
@@ -210,17 +215,45 @@ fn registering_one_they_paused_says_that_it_resumes_and_their_yes_does_it() {
         "asking lifts nothing"
     );
 
-    let print = coming.look.print;
-    register(
-        &held(&one.lab.session),
-        &one.file,
-        &print,
-        None,
-        Some(&one.place),
-    )
-    .unwrap();
+    one.registers(&coming.look.print);
     one.hooks();
     assert!(one.as_a_script() && one.told_in_the_old_book());
     assert!(!scripts::was_paused(&home, "agents", NAME));
     assert!(!asked().paused);
+}
+
+#[test]
+fn a_pause_the_old_book_was_not_told_yet_ends_with_their_yes_too() {
+    let one = Hooked::new();
+    one.keeps();
+    one.hooks();
+    let home = one.lab.paths().plugins();
+    scripts::pause(&home, "agents", NAME, true).unwrap();
+    assert!(one.told_in_the_old_book());
+    let look = registering(&held(&one.lab.session), &one.file, None, Some(&one.place)).unwrap();
+    one.registers(&look.look.print);
+    one.hooks();
+    assert!(one.as_a_script() && one.told_in_the_old_book());
+    assert!(!scripts::was_paused(&home, "agents", NAME));
+}
+
+#[test]
+fn one_they_paused_says_so_too_once_its_script_was_dropped_and_their_yes_ends_it() {
+    let one = Hooked::new();
+    one.keeps();
+    one.hooks();
+    let home = one.lab.paths().plugins();
+    scripts::pause(&home, "agents", NAME, true).unwrap();
+    one.hooks();
+    assert!(scripts::dropped(&home, "agents", NAME).unwrap());
+    one.hooks();
+    one.hooks();
+    let asked = || registering(&held(&one.lab.session), &one.file, None, Some(&one.place)).unwrap();
+    let coming = asked();
+    assert!(coming.paused);
+
+    one.registers(&coming.look.print);
+    assert!(!scripts::was_paused(&home, "agents", NAME));
+    one.hooks();
+    assert!(one.as_a_script() && one.told_in_the_old_book());
 }
