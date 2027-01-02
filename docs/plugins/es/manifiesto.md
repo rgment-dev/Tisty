@@ -101,7 +101,11 @@ Solo tiene `id` y `title`. El código que lo ejecuta se registra con `onCommands
 | `menu` | En `block`, indica que el botón abre un menú. |
 | `reason` | Texto que explica por qué está desactivada. |
 
-En `folder`, `agents` requiere el permiso `agents.read`: `"agents": "root"` muestra la opción solo en la carpeta **Agentes**, y `"agents": "assistant"`, solo en las carpetas de un agente de este equipo. En ese caso, `{name}` en el título se reemplaza por el nombre del agente. `syncs` solo se puede usar junto a `agents`: con `true`, la opción aparece mientras la carpeta, o ese agente, sincroniza; con `false`, mientras está en pausa. Si toda la carpeta está en pausa, no aparece ninguna opción de un agente con `syncs`.
+En `folder`, `agents` requiere el permiso `agents.read`: `"agents": "root"` muestra la opción solo en la carpeta **Agentes**, y `"agents": "assistant"`, solo en las carpetas de un agente de este equipo. `syncs` solo se puede usar junto a `agents`: con `true`, la opción aparece mientras la carpeta, o ese agente, sincroniza; con `false`, mientras está en pausa. Si toda la carpeta está en pausa, no aparece ninguna opción de un agente con `syncs`.
+
+En `folder`, `{name}` en el título, una sola vez, se reemplaza por el nombre de la carpeta, o por el del agente con `"agents": "assistant"`. Lo escribe Tisty y tu complemento no lo recibe. El nombre de una carpeta requiere la API 1.1.
+
+Con la API 1.1, `"folder": "chosen"` muestra una opción de `doc` o `folder` solo dentro de las carpetas que la persona le pide a tu complemento que muestre, y `"folder": "root"` muestra una opción de `folder` solo en las carpetas que no están dentro de otra. Una opción con `folder` aparece solo donde tu complemento puede leer.
 
 ### blocks
 
@@ -161,7 +165,7 @@ Ningún plugin puede ocultar las opciones que conservan lo escrito: copiar, expo
 
 ### cards y trees
 
-Muestran la carpeta de agentes. `root` es siempre `agents`. Una tarjeta tiene además `entry`, su archivo HTML, y puede indicar en `shows` qué dibuja por su cuenta: `proposal`, el cambio de un agente que espera a la persona, que requiere `agents.resolve`. Sin eso, Tisty avisa de ese cambio debajo del documento. Con `"reading": true`, el documento se abre para leer, y la tarjeta lo abre para escribir con [`card.setEditing`](api.md). Sin eso, el documento se abre para escribir. Las filas se declaran con `sections`, `states`, `notes` y `actions`, y se envían con [`tree.show`](api.md). Una sección y un documento pueden llevar un [icono](#iconos) (`icon`), que es opcional. Una tarjeta admite también `panel` y `hides`, como una [hoja](#sheets).
+Muestran la carpeta de agentes. `root` es siempre `agents`. Una tarjeta tiene además `entry`, su archivo HTML, y puede indicar en `shows` qué dibuja por su cuenta: `proposal`, el cambio de un agente que espera a la persona, que requiere `agents.resolve`. Sin eso, Tisty avisa de ese cambio debajo del documento. Con `"reading": true`, el documento se abre para leer, y la tarjeta lo abre para escribir con [`card.setEditing`](api.md). Sin eso, el documento se abre para escribir. Las filas se declaran con `sections`, `states`, `notes` y `actions`, y se envían con [`tree.show`](api.md). Una sección y un documento pueden llevar un [icono](#iconos) (`icon`), que es opcional. Una tarjeta admite también `panel` y `hides`, como una [hoja](#sheets), y `ahead`, hasta 3 llamadas de lectura que Tisty hace por adelantado sobre el documento de la tarjeta. Con la API 1.1, `ahead` admite también `mirror.list` y `reviews.list`: la tarjeta recibe esa respuesta cuando pide exactamente `{ of: { doc: id } }`.
 
 Un árbol define además cómo se ve la carpeta y qué se abre con ella. Todo es opcional.
 

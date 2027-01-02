@@ -78,6 +78,7 @@ export const barChoices = (
   failWith: FailWith,
   agents: AgentsAt | null = null,
   met = NONE_MET,
+  folder = "",
 ): Choice[] =>
   barOf(openPlugins(), where)
     .filter(({ plugin, item }) => holds(item, plugin.id, seen, agents, met))
@@ -87,7 +88,8 @@ export const barChoices = (
       const reason = now?.disabled ? item.reason : undefined;
       const whose = item.when?.agents === "assistant" && agents?.at === "assistant" ? agents : null;
       const asked = { ...context, command: item.command, ...(whose && { agent: whose.id }) };
-      const title = whose ? item.title.replace("{name}", () => whose.name) : item.title;
+      const title =
+        where === "folder" ? item.title.replace("{name}", () => whose?.name ?? folder) : item.title;
       const plain = choice(plugin, item.id, title, asked, failWith);
       return [
         {
@@ -111,7 +113,7 @@ export const dropWaiting = (): (() => boolean) => {
   return () => mine === latest;
 };
 
-/** Opens a menu with what plugins add to it at its end; with nothing to add, at once. */
+/** Opens a menu with what plugins add to it at its end; with nothing to add, at once. `folder` is the name of the one it opens on, which goes in a title and to no plugin. */
 export const withBars = (
   where: Exclude<BarPlace, "view" | "block">,
   id: string,
@@ -119,6 +121,7 @@ export const withBars = (
   failWith: FailWith,
   open: (theirs: Choice[]) => void,
   agents: AgentsAt | null = null,
+  folder?: string,
 ) => {
   latest += 1;
   const mine = latest;
@@ -131,7 +134,7 @@ export const withBars = (
       ? soon(pluginBarsMet(where, id, [...new Set(looking)])).catch(() => NONE_MET)
       : NONE_MET;
   void Promise.all([soon(pluginSees(where, id)), met])
-    .then(([seen, met]) => barChoices(where, seen, context, failWith, agents, met))
+    .then(([seen, met]) => barChoices(where, seen, context, failWith, agents, met, folder))
     .catch((): Choice[] => [])
     .then((choices) => {
       if (mine === latest) open(choices);

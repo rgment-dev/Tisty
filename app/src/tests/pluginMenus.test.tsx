@@ -439,6 +439,35 @@ describe("the options of a plugin in a folder of Agents", () => {
   });
 });
 
+describe("the options of a plugin that name a folder or wait for a root one", () => {
+  const KEEP = bar("keep", { where: "folder", title: "Keep {name}" });
+  const ROOT = bar("root", { where: "folder", title: "Share {name}", when: { folder: "root" } });
+  const named = async (name: string, bars = [KEEP]) => {
+    rust.sees = () => Promise.resolve(seen({ alpha: null }));
+    setOpen([plugin("alpha", { bars })]);
+    const open = vi.fn();
+    withBars("folder", "F1", { folder: "F1" }, failWith, open, null, name);
+    await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+    return open.mock.calls[0][0] as Choice[];
+  };
+
+  it("say its name as it is and tell it to no plugin", async () => {
+    const [keep] = await named("Work $& {name}");
+    expect(keep.label).toBe("Keep Work $& {name}");
+    keep.onPick?.();
+    expect(runner).toHaveBeenCalledOnce();
+    expect(JSON.stringify(runner.mock.calls)).not.toContain("Work");
+  });
+
+  it("show on a root folder only when Rust says it is one", async () => {
+    rust.met = () => Promise.resolve({ alpha: [] });
+    expect(await named("Work", [KEEP, ROOT])).toHaveLength(1);
+    rust.met = () => Promise.resolve({ alpha: ["root"] });
+    const labels = (await named("Work", [KEEP, ROOT])).map((one) => one.label);
+    expect(labels).toEqual(["Keep Work", "Share Work"]);
+  });
+});
+
 describe("where in Agents a folder stands", () => {
   const folder = (id: string, name: string, parent: string | null, more: Partial<Folded> = {}) =>
     ({ id, name, parent, icon: null, ...more }) as Folded;

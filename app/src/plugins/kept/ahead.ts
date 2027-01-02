@@ -1,3 +1,4 @@
+import type { CardAheadMethod } from "tisty-api";
 import type { Grants } from "./grants";
 import type { Method, Methods } from "./method";
 import { BridgeRefusal } from "./refusal";
@@ -21,6 +22,15 @@ export const allowedOf = <T extends { readonly method: string }>(
       .map((one) => [one.method, argsOf(one)]),
   );
 };
+
+const OF_A_THING: ReadonlySet<CardAheadMethod> = new Set<CardAheadMethod>([
+  "mirror.list",
+  "reviews.list",
+]);
+
+/** How each read a card has made ahead names its document. */
+export const ofItsDocument = (method: CardAheadMethod, id: string): unknown =>
+  OF_A_THING.has(method) ? { of: { doc: id } } : { id };
 
 export interface Ahead {
   readonly methods: Methods;

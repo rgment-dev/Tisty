@@ -116,7 +116,7 @@ pub(crate) fn read(said: Vec<SaidView>, permissions: &[Permission]) -> Result<Ve
             .ok_or_else(|| wrong("its header is not one Tisty knows"))?;
         let opening = named(&OPENINGS, one.opening.as_deref())
             .ok_or_else(|| wrong("its opening is not one Tisty knows"))?;
-        let ahead = ahead::read(one.ahead, AHEAD, &Map::new(), permissions).map_err(wrong)?;
+        let ahead = ahead::read(one.ahead, AHEAD, |_| Map::new(), permissions).map_err(wrong)?;
         if opening == Opening::UntilAsked && ahead.is_empty() {
             return Err(wrong("it waits for calls it does not ask ahead"));
         }

@@ -2,6 +2,7 @@ use semver::Version;
 
 use crate::Refusal;
 use crate::accounts::{self, SIGN_IN};
+use crate::bars;
 use crate::contributes::Contributes;
 use crate::icons;
 use crate::manifest::{Permission, Reach, at_home};
@@ -77,8 +78,13 @@ pub(crate) fn asked_for(
     let what = what.or_else(|| {
         let mut waits = contributes.bars.iter().filter_map(|one| one.when.as_ref());
         waits
-            .any(crate::bars::When::looks)
+            .any(bars::When::looks)
             .then_some("an option for the documents or the folders it is for")
+    });
+    let what = what.or_else(|| {
+        let mut bars = contributes.bars.iter();
+        bars.any(|one| bars::names_its_folder(&one.title, one.at, one.when.as_ref()))
+            .then_some("an option that names its folder")
     });
     match what {
         Some(what) => Err(Refusal::ApiBehind { what, api: BY }),

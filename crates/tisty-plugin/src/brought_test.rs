@@ -67,6 +67,13 @@ fn what_a_plugin_adds_with_the_next_minor_asks_for_it_too() {
             "bars": [{"id": "send", "title": "Send", "where": "doc", "command": "send", "when": when}],
         })
     };
+    let of_folders = |more: Value| {
+        let mut bar = json!({"id": "send", "title": "Send", "where": "folder", "command": "send"});
+        bar.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        json!({"commands": [{"id": "send", "title": "Send"}], "bars": [bar]})
+    };
     let card = json!({"id": "client", "title": "Client", "entry": "card.html", "root": "chosen"});
     for (permission, adds, what) in [
         (
@@ -112,6 +119,16 @@ fn what_a_plugin_adds_with_the_next_minor_asks_for_it_too() {
         (
             "ui.bars",
             option(json!({"folder": "chosen"})),
+            "an option for the documents or the folders it is for",
+        ),
+        (
+            "ui.bars",
+            of_folders(json!({"title": "Keep {name}"})),
+            "an option that names its folder",
+        ),
+        (
+            "ui.bars",
+            of_folders(json!({"when": {"folder": "root"}})),
             "an option for the documents or the folders it is for",
         ),
     ] {

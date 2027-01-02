@@ -1,6 +1,6 @@
 import { createContext, use, useContext, useLayoutEffect, useRef, useState } from "react";
 import type { PluginDocOption, PluginView } from "tisty-api";
-import { agentsNamed, agentsRoot, inAgents } from "./agentsSync";
+import { agentsNamed, agentsRoot, folderShown, inAgents } from "./agentsSync";
 import { pluginConfigure } from "./api/pluginKeeping";
 import { pluginSheetBegun } from "./api/pluginSheets";
 import { brainstormBegun } from "./brainstorm";
@@ -208,6 +208,7 @@ export function deskOf(state: State, data: Snapshot) {
               choices: [...folderChoices(folder, hands, stage, shown), ...theirs],
             }),
           agents,
+          folderShown(folder, papers.folders),
         ),
       ),
     );

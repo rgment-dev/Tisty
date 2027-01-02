@@ -354,7 +354,7 @@ fn a_sync_is_asked_only_beside_agents_and_agents_takes_two_words() {
 }
 
 #[test]
-fn only_a_title_of_an_assistant_folder_names_the_assistant_once() {
+fn a_title_of_a_folder_says_one_name_and_no_other_braces() {
     let said = |title: &str, agents: &str| {
         let bar = format!(
             r#"{{"id":"send","title":"{title}","where":"folder","command":"go","when":{{"agents":"{agents}"}}}}"#
@@ -363,19 +363,17 @@ fn only_a_title_of_an_assistant_folder_names_the_assistant_once() {
     };
     assert!(said("Pause {name}", "assistant").is_ok());
     for (title, agents) in [
-        ("Pause {name}", "root"),
         ("{name} and {name}", "assistant"),
         ("Send {document}", "assistant"),
     ] {
         assert_eq!(why(said(title, agents)), BRACES, "{title} {agents}");
     }
-    assert_eq!(
-        why(read_with_bar(&titled("Pause {name}", "folder"))),
-        BRACES
-    );
+    for (title, at) in [("{name}, {name}", "folder"), ("Open {name}", "list")] {
+        assert_eq!(why(read_with_bar(&titled(title, at))), BRACES, "{title}");
+    }
 }
 
-const BRACES: &str = "its title takes {document} once in a block's window, {name} once in the menu of an assistant's folder, and no other braces";
+const BRACES: &str = "its title takes {document} once in a block's window, {name} once in the menu of a folder, and no other braces";
 
 fn read_with_bar(bar: &str) -> Result<BarItem, Refusal> {
     read_asking(&["ui.commands", "ui.bars", "agents.read"], bar)
@@ -477,8 +475,14 @@ fn a_filter_of_an_option_names_nothing_of_the_person_and_says_something() {
             "{filter}"
         );
     }
-    let said = read_bar(r#""where":"doc","when":{"folder":"all"}"#);
-    assert_eq!(why(said), "its `when` takes chosen for folder");
+    for (at, folder) in [("doc", "all"), ("doc", "root"), ("folder", "all")] {
+        let said = read_bar(&format!(r#""where":"{at}","when":{{"folder":"{folder}"}}"#));
+        assert_eq!(
+            why(said),
+            "its `when` takes chosen for folder, and root in the menu of one",
+            "{at} {folder}"
+        );
+    }
 }
 
 #[test]
