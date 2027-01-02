@@ -1,6 +1,5 @@
+import { watchesQuietly } from "../door/watching";
 import type { Bridge } from "../kept/bridge";
-import type { Finishes, Methods } from "../kept/method";
-import { WATCH_METHOD, watches } from "../next/live";
 import { type Hall, UNSAID, WATCHED_KINDS, type WatchedKind } from "./events";
 
 const AGAIN_MS = 5_000;
@@ -64,9 +63,6 @@ const PASSING: ReadonlySet<unknown> = new Set([
   "stopped",
 ]);
 
-// Only whether it moved matters here, and nothing in the lists it reads is left for this window to finish.
-const asSaid: Finishes = async (_plugin, _name, value) => value;
-
 function follows(hall: Hall, plugin: string, kind: WatchedKind): () => void {
   const method = WATCHED_KINDS[kind];
   const since = performance.now();
@@ -95,14 +91,9 @@ function follows(hall: Hall, plugin: string, kind: WatchedKind): () => void {
       else hears(JSON.stringify(said.value));
     },
   } as unknown as Pick<Bridge, "call" | "stopped">;
-  const { methods, stop } = watches(
-    plugin,
-    { methods: { [method]: {} } as unknown as Methods },
-    () => page,
-    asSaid,
-  );
+  const watch = watchesQuietly(plugin, method, page);
   const begin = () => {
-    methods[WATCH_METHOD].run({ method }).catch((error: { code?: string }) => {
+    watch.begin().catch((error: { code?: string }) => {
       if (PASSING.has(error.code)) again();
     });
   };
@@ -110,6 +101,6 @@ function follows(hall: Hall, plugin: string, kind: WatchedKind): () => void {
   return () => {
     gone = true;
     clearTimeout(late);
-    stop();
+    watch.stop();
   };
 }

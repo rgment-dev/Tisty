@@ -1,4 +1,4 @@
-import { onToldHere } from "../../api/events";
+import { onToldHere } from "../../../api/events";
 import {
   callToken,
   pluginCancel,
@@ -6,15 +6,15 @@ import {
   pluginWatch,
   pluginWatched,
   pluginWatchJudged,
-} from "../../api/plugins";
-import { argued } from "../kept/argued";
-import type { Bridge, Wiring } from "../kept/bridge";
-import type { Family } from "../kept/family";
-import { onGroups } from "../kept/linksSeen";
-import { onLook } from "../kept/look";
-import type { Finishes, Methods } from "../kept/method";
-import { BridgeRefusal, refusalOf } from "../kept/refusal";
-import type { Refusal } from "../kept/types";
+} from "../../../api/plugins";
+import { argued } from "../../kept/argued";
+import type { Bridge, Wiring } from "../../kept/bridge";
+import type { Family } from "../../kept/family";
+import { onGroups } from "../../kept/linksSeen";
+import { onLook } from "../../kept/look";
+import type { Finishes, Methods } from "../../kept/method";
+import { BridgeRefusal, refusalOf } from "../../kept/refusal";
+import type { Refusal } from "../../kept/types";
 
 export const WATCH_METHOD = "live.watch";
 export const DROP_METHOD = "live.drop";

@@ -8,8 +8,9 @@ import type {
 import { platform } from "tisty-platform";
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { openBridge } from "../door/bridge";
-import { brought, wordsHeld } from "../door/methods";
+import { wordsHeld } from "../door/methods";
 import { asksPermissions } from "../door/permissions";
+import { watchesHeld } from "../door/watching";
 import { API_VERSION } from "../kept/api";
 import type { Bridge, Wiring } from "../kept/bridge";
 import type { PluginFrame } from "../kept/frame";
@@ -28,7 +29,6 @@ import {
   SETTINGS_TIMEOUT_MS,
 } from "../kept/settingsTold";
 import type { Hello as NextHello } from "../kept/types";
-import { WATCH_METHOD, watches } from "../next/live";
 import { kindsOf } from "./events";
 import { glancesOver } from "./frameGlance";
 import { failed, held, watched } from "./health";
@@ -104,10 +104,7 @@ export function mountPlugin(
   const from = plugin.from ?? openPlugins().find((one) => one.id === plugin.id);
   const who = { id: plugin.id, name: from?.name ?? plugin.id };
   const words = wordsHeld(plugin.id, wiring);
-  const live =
-    WATCH_METHOD in wiring.methods
-      ? watches(plugin.id, wiring, () => words?.hearing(bridge) ?? bridge, brought)
-      : undefined;
+  const live = watchesHeld(plugin.id, wiring, () => words?.hearing(bridge) ?? bridge);
   const bridge: Bridge = openBridge(channel.port1, {
     ...wiring,
     methods: {

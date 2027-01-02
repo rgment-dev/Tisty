@@ -28,11 +28,11 @@ vi.mock("../api/events", () => ({
   },
 }));
 
+import { MOST_WATCHED, watches } from "../plugins/calls/live/live";
 import { brought } from "../plugins/door/methods";
 import { groupsDrawn, setGroups } from "../plugins/kept/linksSeen";
 import type { Methods } from "../plugins/kept/method";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import { MOST_WATCHED, watches } from "../plugins/next/live";
 import { unsettled } from "../saving";
 
 const move = (area = "tasks", plugin: string | null = null) => {
