@@ -12,7 +12,7 @@ use tisty_markdown::front::{self, Put};
 use tisty_plugin::bridge::{ADD, Method};
 use tisty_plugin::calls::filing::{DocsMove, DocsSetFields, FieldsOf, Header as Which};
 use tisty_plugin::calls::things::FieldValue;
-use tisty_plugin::calls::{Call, Cause, Fault, read};
+use tisty_plugin::calls::{Call, Cause, Change as Filing, Fault, read};
 
 use super::super::header::{Header, heads_a_skill};
 use super::{
@@ -255,6 +255,9 @@ impl Desk<'_> {
         if items.is_empty() {
             return Err(Fault::invalid("items"));
         }
+        if items.iter().any(|one| one.folder != Filing::Keep) {
+            return Err(Refused::Unfit.into());
+        }
         let telling =
             |text: &str, which: Which, tells: &[Tells<'_>]| self.telling(text, which, tells);
         let wanted: Vec<Wanted<'_>> = items
@@ -262,6 +265,7 @@ impl Desk<'_> {
             .map(|one| Wanted {
                 id: one.id.as_str(),
                 print: one.print.0.as_deref(),
+                into: None,
                 make: Box::new(|was| changed_with(was, one, Some(&telling))),
             })
             .collect();

@@ -8,6 +8,7 @@ use crate::family::{Family, narrowed, writes};
 use crate::permission::{Class, Narrowing};
 
 pub const MOST_MOVED: usize = 50;
+pub const MOST_FIELDED: usize = 200;
 pub const LONGEST_FOLDER: usize = 200;
 pub const LONGEST_HUE: usize = 40;
 
@@ -65,6 +66,10 @@ pub struct FieldsOf {
     /// The tags to take off it, without #. One written in its words cannot be taken off, and naming it refuses the whole call.
     #[serde(default)]
     pub remove_tags: Maybe<Few<Line<LONGEST_TAG>, MOST_TAGS>>,
+    /// The id of the folder it goes in, or null for none. Left out, it stays where it is.
+    #[serde(default)]
+    #[cfg_attr(feature = "contract", schemars(with = "Option<Id>"))]
+    pub folder: Change<Id>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -72,7 +77,7 @@ pub struct FieldsOf {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DocsSetFields {
     /// The documents and what changes in each. All of them change, or none.
-    pub items: Few<FieldsOf, MOST_MOVED>,
+    pub items: Few<FieldsOf, MOST_FIELDED>,
     /// Whether only to tell if it can be done, with nothing written.
     #[serde(default)]
     pub r#try: Maybe<bool>,

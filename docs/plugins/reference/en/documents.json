@@ -712,7 +712,7 @@
     },
     "docs.setFields": {
       "since": "1.1.0",
-      "does": "Changes the fields and tags of documents, without touching their text.",
+      "does": "Changes the fields, tags and folder of documents, without touching their text.",
       "notes": [
         "All of them change, or none. The person gets one notice and can undo it.",
         "You can't change the fields that say what a document is, such as `kind`. Tags are changed with `addTags` and `removeTags`.",
@@ -721,7 +721,7 @@
         "With `try`, you only learn whether it can be done. It doesn't tell you that a place is already taken: only the real call does."
       ],
       "params": {
-        "items": "The documents and what changes in each one. Up to 50.",
+        "items": "The documents and what changes in each one. Up to 200.",
         "try": "If it is `true`, nothing is written.",
         "leaveTaken": "If it is `true` and a file the document would reach already says something else, the call goes on: that file is not touched and waits for the person to decide. If omitted, the response is `unfit`. It only counts in documents for an agent."
       },
@@ -731,12 +731,12 @@
         "missing": "The document doesn't exist or is out of the plugin's reach.",
         "locked": "A document is locked or archived.",
         "changed": "A document says something different from what its `print` names. Nothing changed.",
-        "unfit": "A plugin can't change the header of one of the documents, or a file it would reach already says something else and you did not send `leaveTaken`.",
+        "unfit": "A plugin can't change the header of one of the documents, one can't go in that folder, or a file it would reach already says something else and you did not send `leaveTaken`.",
         "behind": "Another computer may have something newer, or it has not been downloaded from it yet.",
         "busy": "Someone else was writing there, and still was after Tisty waited.",
         "too-big": "A document would pass 500 KB.",
         "full": "Too much of your plugin already waits for the person.",
-        "failed": "Tisty could not write the documents. Some may have changed: read them again."
+        "failed": "Tisty could not write or move the documents. Some may have changed: read them again."
       }
     },
     "docs.move": {
@@ -1736,7 +1736,8 @@
         "header": "Which header holds the fields. If you leave it out, the one of the document.",
         "fields": "What each field says from now on, by name. `null` removes it. The fields you leave out stay.",
         "addTags": "Tags to add, without `#`.",
-        "removeTags": "Tags to remove, without `#`. One written in the text of the document can't be removed."
+        "removeTags": "Tags to remove, without `#`. One written in the text of the document can't be removed.",
+        "folder": "Id of the folder it goes in, or `null` for none. If you leave it out, it stays where it is."
       }
     },
     "Header": {

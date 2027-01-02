@@ -2597,12 +2597,12 @@
     },
     "docs.setFields": {
       "limits": {
-        "itemsAtOnce": 50,
+        "itemsAtOnce": 200,
         "runningAtOnce": 4
       },
       "arguments": {
         "items": {
-          "maxItems": 50
+          "maxItems": 200
         },
         "items[].addTags": {
           "maxItems": 50

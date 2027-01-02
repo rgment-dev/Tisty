@@ -5511,7 +5511,7 @@
             "items": {
               "$ref": "#/components/schemas/FieldsOf"
             },
-            "maxItems": 50,
+            "maxItems": 200,
             "type": "array"
           },
           "leaveTaken": {
@@ -6270,6 +6270,14 @@
               "minLength": 1
             },
             "type": "object"
+          },
+          "folder": {
+            "description": "The id of the folder it goes in, or null for none. Left out, it stays where it is.",
+            "pattern": "^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "header": {
             "allOf": [
@@ -35953,7 +35961,7 @@
             "items": {
               "$ref": "#/components/schemas/FieldsOf"
             },
-            "maxItems": 50,
+            "maxItems": 200,
             "type": "array"
           }
         },
@@ -35980,7 +35988,7 @@
           "$ref": "#/components/schemas/Settled"
         }
       },
-      "summary": "Changes the fields and the tags of documents, and leaves their words alone.",
+      "summary": "Changes the fields, the tags and the folder of documents, and leaves their words alone.",
       "tags": [
         {
           "name": "docs"
@@ -35997,16 +36005,16 @@
         "busy": "Someone else is writing there right now, and still was after Tisty waited.",
         "changed": "A document says something else than its print names. None changed.",
         "denied": "The plugin lacks the permission.",
-        "failed": "Tisty could not write them. If it could not put back those it had written either, some did change: read them again.",
+        "failed": "Tisty could not write or move them. If it could not put back those it had written either, some did change: read them again.",
         "full": "Too much of the plugin waits for the person already.",
         "invalid": "A field is not one a plugin may change, or does not take that, or removeTags names a tag written in the words. data.field names it.",
         "locked": "It is locked, put away or closed.",
         "missing": "What it names is not there, or is out of the reach of the plugin.",
         "too-big": "A document would pass 500 KB.",
-        "unfit": "A document is not one whose header a plugin may change, or a file it would reach already says something else and leaveTaken was not sent."
+        "unfit": "A document is not one whose header a plugin may change, or does not go in that folder, or a file it would reach already says something else and leaveTaken was not sent."
       },
       "x-tisty-limits": {
-        "itemsAtOnce": 50,
+        "itemsAtOnce": 200,
         "runningAtOnce": 4
       },
       "x-tisty-permissions": {
