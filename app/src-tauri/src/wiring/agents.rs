@@ -1349,6 +1349,18 @@ pub fn lead_of(rules: &Target) -> Option<Lead> {
     })
 }
 
+/// Gemini's folder and the file in it that takes those lines.
+pub fn gemini_memory(homes: &Homes) -> Option<(PathBuf, PathBuf)> {
+    let root = homes.root("gemini")?;
+    let memory = root.join(GEMINI_MEMORY);
+    Some((root, memory))
+}
+
+/// The file a line noted as put there names. The first one of all was noted with no words.
+pub fn led_file(line: Option<&str>) -> Option<&str> {
+    line.map_or(Some(GEMINI_RULES), |line| line.strip_prefix('@'))
+}
+
 #[cfg(test)]
 pub fn lead_in_line() -> String {
     format!("@{GEMINI_RULES}")

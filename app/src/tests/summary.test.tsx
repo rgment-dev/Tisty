@@ -33,6 +33,8 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (ipc.held.has(cmd)) return new Promise(() => {});
     if (ipc.failing.has(cmd)) return Promise.reject(new Error(cmd));
     switch (cmd) {
+      case "agents_leads":
+        return Promise.resolve([]);
       case "sync_state":
         return Promise.resolve({ ...ipc.state });
       case "signed":

@@ -14,6 +14,7 @@ pub mod agents_drop;
 pub mod agents_foreseen;
 pub mod agents_gate;
 pub(crate) mod agents_homes;
+pub mod agents_leads;
 pub(crate) mod agents_ledger;
 pub mod agents_moving;
 pub mod agents_readers;

@@ -415,6 +415,19 @@ fn what_was_there_already_is_only_noted_and_never_changed_or_taken() {
 }
 
 #[test]
+fn a_line_only_noted_that_the_person_takes_out_is_not_put_back() {
+    let mut room = room();
+    room.file("n.md", "- mine\nexport A=1\n");
+    room.part("line", "n.md", RULE, "export A=1");
+    assert_eq!(room.round(), [Act::Note]);
+    room.file("n.md", "- mine\n");
+    for _ in 0..2 {
+        assert_eq!(room.round(), [Act::Wait(Why::Gone)]);
+        assert_eq!(room.read("n.md"), "- mine\n");
+    }
+}
+
+#[test]
 fn a_value_of_somebody_else_is_never_written_over_even_with_a_yes() {
     let settings = "{\n  \"theme\": \"mine\"\n}\n";
     let notes = "export A=mine\n";

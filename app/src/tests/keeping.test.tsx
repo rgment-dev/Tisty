@@ -115,6 +115,7 @@ const bus = vi.hoisted(() => ({
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string, args?: Record<string, unknown>) => {
     ipc.calls.push({ cmd, args: args ?? {} });
+    if (cmd === "agents_leads") return Promise.resolve([]);
     return ipc.answer(cmd, args ?? {});
   },
 }));
