@@ -99,8 +99,9 @@ vi.mock("../plugins/asking/linkedProposing", () => ({
   }),
 }));
 vi.mock("../plugins/asking/processAsking", () => ({
+  RUN_METHOD: "processes.run",
   TRY_METHOD: "agents.runHook",
-  runs: (_: unknown, hand: { claimToAsk(): Promise<unknown> }) => ({
+  runs: (_: unknown, hand: { claimToAsk(): Promise<(() => boolean) | undefined> }) => ({
     "agents.runHook": {
       permission: "agents.hooks",
       run: async () => {
@@ -109,7 +110,15 @@ vi.mock("../plugins/asking/processAsking", () => ({
         return { answer: "done" };
       },
     },
-    "processes.run": { permission: "processes.run", run: async () => null },
+    "processes.run": {
+      permission: "processes.run",
+      run: async () => {
+        const claim = await hand.claimToAsk();
+        if (!claim?.()) throw new Error("denied");
+        asks.order.push("ran");
+        return { answer: "done" };
+      },
+    },
   }),
 }));
 vi.mock("../plugins/frame", async (original) => ({
@@ -238,9 +247,10 @@ function Shown({
   locked = false,
   editing = false,
   onFailed = undefined as ((name: string) => void) | undefined,
+  asleep = false,
 }) {
   const card = { doc: one, file, id: "01R", editing, locked, ...hands };
-  return <LentCard card={card} writing={editing} onFailed={onFailed} />;
+  return <LentCard card={card} writing={editing} onFailed={onFailed} asleep={asleep} />;
 }
 
 const last = () => made[made.length - 1];
@@ -881,6 +891,45 @@ describe("what a card asks to write", () => {
     expect(desk.papersChanged).not.toHaveBeenCalled();
   });
 
+  it("runs a script with the words saved, once for each press in the card, and leaves the person writing", async () => {
+    setOpen([
+      plugin({
+        id: "agents",
+        name: "Agents",
+        provenance: "reviewedToChangeTisty",
+        speaksNext: true,
+      }),
+    ]);
+    await opened({ editing: true });
+    const script = last().methods["processes.run"];
+    expect(script.permission).toBe("processes.run");
+    await expect(script.run({})).rejects.toThrow("denied");
+    await act(async () => {
+      last().acted();
+      await script.run({});
+    });
+    await expect(script.run({})).rejects.toThrow("denied");
+
+    expect(asks.order).toEqual(["saved", "ran"]);
+    expect(hands.onEdit).not.toHaveBeenCalled();
+    expect(desk.papersChanged).not.toHaveBeenCalled();
+  });
+
+  it("asks nothing once its document was left, though the person had just pressed in it", async () => {
+    setOpen([plugin({ id: "agents", provenance: "reviewedToChangeTisty", speaksNext: true })]);
+    const view = await opened();
+    const { methods, acted } = last();
+    view.rerender(<Shown asleep />);
+    acted();
+
+    await expect(methods["processes.run"].run({})).rejects.toThrow("denied");
+    await expect(methods["agents.runHook"].run({})).rejects.toThrow("denied");
+    view.rerender(<Shown />);
+    await act(async () => void (await methods["processes.run"].run({})));
+
+    expect(asks.order).toEqual(["saved", "ran"]);
+  });
+
   it("counts a hook from now on and leaves the person writing", async () => {
     ipc.held = ["agents.setMeterMark"];
     await opened({ editing: true });
@@ -897,7 +946,7 @@ describe("what a card asks to write", () => {
     expect(desk.papersChanged).not.toHaveBeenCalled();
   });
 
-  it("takes the hooks of the agents, and no script of its own", async () => {
+  it("takes the hooks of the agents, and no script of its own before the API 1.1", async () => {
     await opened();
 
     for (const name of [

@@ -9,7 +9,7 @@ import { settlesDrafts } from "../plugins/asking/draftsAsking";
 import { deletesEntries } from "../plugins/asking/entryDeleting";
 import { asksTargets } from "../plugins/asking/linkedAsking";
 import { proposes } from "../plugins/asking/linkedProposing";
-import { runs, TRY_METHOD } from "../plugins/asking/processAsking";
+import { runs } from "../plugins/asking/processAsking";
 import { importsAgents } from "../plugins/calls/agents/agentsImporting";
 import { marksHooks } from "../plugins/calls/agents/agentsMarking";
 import { syncsAgents } from "../plugins/calls/agents/agentsSyncing";
@@ -82,10 +82,9 @@ const constants = new Map(
 );
 
 const givenBy = (code: string): string[] => {
-  const built = Object.entries(GIVEN).flatMap(([name, methods]) => {
-    if (code.includes(`${name}(owner, asking)[TRY_METHOD]`)) return [TRY_METHOD];
-    return new RegExp(`\\b${name}\\(`).test(code) ? Object.keys(methods) : [];
-  });
+  const built = Object.entries(GIVEN).flatMap(([name, methods]) =>
+    new RegExp(`\\b${name}\\(`).test(code) ? Object.keys(methods) : [],
+  );
   const own = [...code.matchAll(/(?:methods)?\[([A-Z_]+)\](?:: \{| = \{)/g)].flatMap(
     ([, name]) => constants.get(name) ?? [],
   );

@@ -1973,6 +1973,21 @@ test("the kit of 1.1", async (t) => {
     for (const said of [untyped(ROOT, adding({}, "1.0.0")), untypedNext(APART, adding({}, "1.0.0"))]) assert.match(said.join("\n"), /chosen/);
   });
 
+  await t.test("takes what a permission of 1.1 is narrowed to, and only from a plugin of 1.1", async () => {
+    const { untyped: untypedNext } = await its("check.mjs");
+    const account = { signInAt: "https://example.com/authorize", keyFrom: "https://example.com/token", hosts: ["api.example.com"] };
+    const why = "To know.";
+    for (const [field, narrowed] of Object.entries({
+      programs: { id: "device.programs", programs: ["git"] },
+      accounts: { id: "network.signIn", accounts: [account] },
+      mirrors: { id: "events.hear", event: "mirrors" },
+    })) {
+      const asking = (api) => ({ ...MANIFEST, api, permissions: [{ ...narrowed, required: false, why }] });
+      assert.deepEqual(untypedNext(APART, asking("1.1.0")), []);
+      assert.match(untypedNext(APART, asking("1.0.0")).join("\n"), new RegExp(field));
+    }
+  });
+
   await t.test("leaves a plugin the types of the API it asks for, and brings those of 1.1 when it asks for it", async () => {
     const [{ updated: updatedNext }, { misled, offered }, { grown, led, newer }] = await Promise.all(["update.mjs", "kit.mjs", "check.mjs"].map(its));
     const { kit, publish, from } = publishedKit("with its types", { "rules.json": apiIs("1.1.0") });
@@ -2703,6 +2718,17 @@ document.body.append(old, well);`;
     for (const kind of ["bars", "trees", "sheets"]) assert.deepEqual(said(["ui.views", "ui.commands"], { [kind]: [{ id: "add", kind: "demo-plugin/one", command: "add" }] }), [], `${kind} run commands`);
     assert.equal(said(["ui.views", "ui.blocks"]).length, 1);
     assert.deepEqual(said(["ui.views", "ui.blocks"], { calls: '<script>call("docs.listBlocks")</script>' }), [], "another page needs it for a call");
+  });
+
+  await t.test("lets a card run a script only in a plugin of 1.1, and any other page in both", async () => {
+    const { answering: asked } = await its("simulated.mjs");
+    const run = async (api, page) => {
+      const told = { ...FULL, methods: { "processes.run": ["processes.run"] }, permissions: [{ id: "processes.run" }] };
+      const said = await asked({ told, api, granted: new Set(["processes.run"]) })("index.html", "processes.run", {}, () => {}, page);
+      return said.error ?? said.value.answer;
+    };
+    assert.equal(await run("1.0.0", "card"), "unknown");
+    for (const [api, page] of [["1.1.0", "card"], ["1.0.0", "view"], ["1.1.0", "view"]]) assert.equal(await run(api, page), "declined");
   });
 
   await t.test("takes a reminder for a notice, and any other change of a task for none", async () => {

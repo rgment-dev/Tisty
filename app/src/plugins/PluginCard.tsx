@@ -20,7 +20,7 @@ import { writesAgents, writesHooks } from "./asking/agentsProposing";
 import { settlesChanges } from "./asking/changesAsking";
 import { settlesDrafts } from "./asking/draftsAsking";
 import { proposes } from "./asking/linkedProposing";
-import { runs, TRY_METHOD } from "./asking/processAsking";
+import { RUN_METHOD, runs, TRY_METHOD } from "./asking/processAsking";
 import { marksHooks } from "./calls/agents/agentsMarking";
 import { syncsAgents } from "./calls/agents/agentsSyncing";
 import { heightOf, keepHeight } from "./calls/interface/cards";
@@ -173,10 +173,12 @@ export default function PluginCard(props: Props) {
         throw new BridgeRefusal("failed");
       });
     };
+    // Out of sight it asks nothing, not even with the yes the person gave before leaving.
+    const seen = handWhile(() => here && !now.current.asleep, gesture);
     const asking: Hand = {
       ...hand,
       claimToAsk: async () => {
-        const claim = await hand.claimToAsk();
+        const claim = await seen.claimToAsk();
         if (claim) await kept();
         return claim;
       },
@@ -199,8 +201,9 @@ export default function PluginCard(props: Props) {
       ...settlesDrafts(owner, asking),
       ...syncsAgents(owner, asking),
     };
-    // Neither a try nor a mark writes in the document, so whoever is writing in it goes on.
-    methods[TRY_METHOD] = runs(owner, asking)[TRY_METHOD];
+    // Neither a run nor a mark writes in the document, so whoever is writing in it goes on.
+    const { [RUN_METHOD]: script, [TRY_METHOD]: hook } = runs(owner, asking);
+    Object.assign(methods, { [TRY_METHOD]: hook }, owner.speaksNext && { [RUN_METHOD]: script });
     Object.assign(methods, marksHooks(owner, hand));
     for (const [name, method] of Object.entries(asks))
       methods[name] = {

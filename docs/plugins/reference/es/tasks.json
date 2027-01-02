@@ -216,6 +216,10 @@
       "notes": [
         "La persona ve el script completo y decide cada vez. Tisty no guarda la autorización para la siguiente ejecución.",
         "Requiere un clic o una tecla en la página que llama, en el último segundo, o un comando del plugin en ejecución.",
+        {
+          "since": "1.1.0",
+          "said": "También la puede llamar una tarjeta, mientras su documento es el que se ve. Si la persona sale del documento, el script sigue, pero se detiene si Tisty cierra esa tarjeta, lo que ocurre después de abrir varios más."
+        },
         "Si la persona rechaza un script, Tisty no vuelve a preguntar por ese mismo. Tras tres rechazos seguidos, no pregunta por ninguno. Las dos cosas duran hasta que la persona ejecute un comando del plugin o Tisty se vuelva a abrir. En ambos casos la respuesta es `declined`.",
         {
           "said": "El script se ejecuta en una carpeta propia y vacía, sin datos de entrada. La salida estándar no se conserva: para devolver un texto, escríbelo en la salida de error.",
