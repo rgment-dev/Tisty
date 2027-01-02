@@ -1,5 +1,5 @@
 import { useId } from "react";
-import type { LeftOut, YesRun, YesShown } from "../api/clashes";
+import type { LeftOut, YesRun, YesShown, YesWhy } from "../api/clashes";
 import { fill, t, type Word } from "../locales";
 import { Trouble } from "./AskingParts";
 import Modal from "./Modal";
@@ -18,19 +18,49 @@ interface Props {
   readonly onClose: () => void;
 }
 
-const WHY: Record<YesShown["whys"][number], Word> = {
+const WHY: Record<Exclude<YesWhy, "gone" | "asks">, Word> = {
   others: "yesWhyOthers",
   elsewhere: "yesWhyElsewhere",
   first: "yesWhyFirst",
   runs: "yesRuns",
   file: "yesWhyFile",
   alike: "yesWhyAlike",
-  asks: "yesWhyAsks",
 };
 
 const asksWord = ({ asks, becomes }: YesShown): Word => {
   if (asks === "out") return "yesWhyAsks";
   return becomes ? "yesWhyAsksNew" : "yesWhyAsksIn";
+};
+
+const whyWord = (why: YesWhy, shown: YesShown): Word => {
+  if (why === "asks") return asksWord(shown);
+  if (why === "gone") return shown.new ? "yesWhyGone" : "yesWhyGonePiece";
+  return WHY[why];
+};
+
+interface Asked {
+  readonly title: Word;
+  readonly yes: Word;
+  /** What the person leaves as it is instead, and what that does. */
+  readonly leaves?: { readonly file: LeftOut; readonly word: Word; readonly said: Word };
+}
+
+const askedOf = ({ asks, becomes, leaves }: YesShown): Asked => {
+  if (leaves)
+    return {
+      title: "yesAgainTitle",
+      yes: "yesAgain",
+      leaves: { file: leaves, word: "yesLeaveGone", said: "yesLeaveGoneSaid" },
+    };
+  if (becomes)
+    return {
+      title: "yesNewTitle",
+      yes: "yesBring",
+      leaves: { file: becomes.leaves, word: "yesLeaveOut", said: "yesLeaveOutSaid" },
+    };
+  return asks === "out"
+    ? { title: "yesOutTitle", yes: "yesLet" }
+    : { title: "yesInTitle", yes: "yesBring" };
 };
 
 const landing = (folder: string | null): string =>
@@ -63,8 +93,8 @@ export default function YesWindow(props: Props) {
   const { ready, busy, trouble, onYes, onLeave, onClose } = props;
   const whole = useWhole(props.shown);
   const { shown } = whole;
-  const out = shown.asks === "out";
   const { becomes } = shown;
+  const { title, yes, leaves } = askedOf(shown);
   const leaving = useId();
   const by = plainToSee(shown.by);
   const said = trouble ?? whole.unread;
@@ -80,15 +110,15 @@ export default function YesWindow(props: Props) {
         <button type="button" className={mild} disabled={busy} onClick={onClose}>
           {t("agentHookNotNow")}
         </button>
-        {becomes && (
+        {leaves && (
           <button
             type="button"
             className={mild}
             disabled={!ready}
             aria-describedby={leaving}
-            onClick={() => onLeave(becomes.leaves)}
+            onClick={() => onLeave(leaves.file)}
           >
-            {t("yesLeaveOut")}
+            {t(leaves.word)}
           </button>
         )}
         {shown.yes.may && (
@@ -99,7 +129,7 @@ export default function YesWindow(props: Props) {
             aria-describedby={whole.tells}
             onClick={() => onYes(shown)}
           >
-            {t(out ? "yesLet" : "yesBring")}
+            {t(yes)}
           </button>
         )}
       </div>
@@ -107,7 +137,7 @@ export default function YesWindow(props: Props) {
   );
   return (
     <Modal
-      title={t(out ? "yesOutTitle" : becomes ? "yesNewTitle" : "yesInTitle")}
+      title={t(title)}
       wide="page"
       uncalled
       closable
@@ -129,7 +159,7 @@ export default function YesWindow(props: Props) {
           .filter((why) => why !== "runs")
           .map((why) => (
             <p key={why} className={`mt-2 ${why === "file" ? "text-hue-amber" : "text-soft"}`}>
-              {fill(why === "asks" ? asksWord(shown) : WHY[why], by)}
+              {fill(whyWord(why, shown), by)}
             </p>
           ))}
         {!shown.yes.may && shown.yes.why && <p className="mt-2 text-hue-amber">{shown.yes.why}</p>}
@@ -153,9 +183,9 @@ export default function YesWindow(props: Props) {
             {shown.after ? fill("yesAfter", by) : t("yesOnly")}
           </p>
         )}
-        {becomes && (
+        {leaves && (
           <p id={leaving} className="mt-1 text-[11.5px] text-faint">
-            {fill("yesLeaveOutSaid", by)}
+            {fill(leaves.said, by)}
           </p>
         )}
       </div>

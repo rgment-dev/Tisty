@@ -15,11 +15,12 @@ use crate::plugins::kept::compared::{Looked as Compared, lines_seen, looked as c
 use crate::plugins::kept::mirrors::clashes::{Asks, Chosen, ClashTold, Kept, Spotted, Table, name};
 use crate::plugins::kept::mirrors::here;
 use crate::plugins::kept::mirrors::naming::ShownScript;
-use crate::plugins::kept::mirrors::unborn::Becomes;
+use crate::plugins::kept::mirrors::unborn::{Becomes, Leaves};
 use crate::{Answer, Refusal};
 
 /// Every reason, in the order they are told.
-const WHYS: [&str; 7] = [
+const WHYS: [&str; 8] = [
+    "gone",
     "others",
     "elsewhere",
     "first",
@@ -70,6 +71,8 @@ pub struct YesShown {
     new: bool,
     /// Where its document will be, when there is none yet.
     becomes: Option<Becomes>,
+    /// What stands still if the person leaves deleted a file that is not there any more.
+    leaves: Option<Leaves>,
     /// The file says so already.
     same: bool,
     yes: Kept,
@@ -87,6 +90,8 @@ struct Group<'a> {
     /// Of any of its files: the yes opens every folder of that mirror for the document.
     after: bool,
     becomes: Option<Becomes>,
+    /// Only of a file that is gone, which is asked about in each place apart.
+    leaves: Option<Leaves>,
     act: Act,
     files: Vec<(usize, &'a Foreseen, String)>,
 }
@@ -97,6 +102,7 @@ impl Group<'_> {
         self.whose == other.whose
             && self.waits.keep == other.waits.keep
             && self.waits.runs == other.waits.runs
+            && self.leaves == other.leaves
             && (self.file, held(self.act)) == (other.file, held(other.act))
             && words(&self.waits.was) == words(&other.waits.was)
             && plainly(&self.waits.will) == plainly(&other.waits.will)
@@ -152,6 +158,7 @@ fn plainly(words: &[u8]) -> String {
 
 fn why_of(why: Why, file: bool) -> &'static str {
     match why {
+        Why::Gone => "gone",
         Why::Others => "others",
         Why::Elsewhere => "elsewhere",
         Why::First => "first",
@@ -270,6 +277,10 @@ impl Table<'_> {
                 && !whys.contains(&"asks"),
             whys,
             becomes: self.becomes(one, &waits.will),
+            leaves: match waits.whys.contains(&Why::Gone) {
+                true => self.leaves(one),
+                false => None,
+            },
             waits,
             act,
             files: vec![(nth, seen, name(one.from, seen))],
@@ -319,6 +330,7 @@ impl Table<'_> {
             looked,
             new: waits.was.is_none(),
             becomes: group.becomes.clone(),
+            leaves: group.leaves.clone(),
             same: waits.was.as_ref() == Some(&waits.will),
             yes: Kept {
                 may: held(group.act).is_none(),
@@ -360,7 +372,10 @@ impl Table<'_> {
                 review: review.clone(),
                 by: self.by(*nth),
                 file: self.place(*nth).1,
-                asks: asks_of(group.waits.keep),
+                asks: match group.leaves {
+                    Some(_) => Asks::Again,
+                    None => asks_of(group.waits.keep),
+                },
                 covered: 0,
             }
         };

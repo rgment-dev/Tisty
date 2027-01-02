@@ -3,7 +3,7 @@
 use std::ops::Range;
 
 use super::round::{agreed, as_it_comes, covered, looked};
-use super::{Book, Drift, Foreseen, Side, Thing, Why, weigh};
+use super::{Act, Book, Drift, Foreseen, Side, Thing, Why, weigh};
 use super::{came, parted};
 use crate::linked::printed;
 use crate::pieces;
@@ -38,7 +38,7 @@ pub fn waiting(book: &Book, one: &Thing, seen: &Foreseen) -> Option<Waiting> {
             was: whole.was.map(String::into_bytes),
             will: whole.will.into_bytes(),
             runs: whole.runs,
-            whys: whys(one, runs),
+            whys: whys(one, seen, runs),
         });
     }
     if let Some(comes) = one.comes {
@@ -69,14 +69,15 @@ pub fn waiting(book: &Book, one: &Thing, seen: &Foreseen) -> Option<Waiting> {
     Some(Waiting {
         keep: Side::Doc,
         was: now,
-        whys: whys(one, !runs.is_empty()),
+        whys: whys(one, seen, !runs.is_empty()),
         will,
         runs,
     })
 }
 
-fn whys(one: &Thing, runs: bool) -> Vec<Why> {
+fn whys(one: &Thing, seen: &Foreseen, runs: bool) -> Vec<Why> {
     let all = [
+        (seen.act == Act::Wait(Why::Gone), Why::Gone),
         (one.others, Why::Others),
         (one.elsewhere, Why::Elsewhere),
         (one.first, Why::First),

@@ -29,8 +29,9 @@ pub(super) struct Becomes {
     leaves: Leaves,
 }
 
+/// What the person pauses of one document: all its files in one place of a mirror.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-struct Leaves {
+pub(super) struct Leaves {
     plugin: String,
     mirror: String,
     doc: String,
@@ -62,16 +63,22 @@ impl Table<'_> {
         let folder = lands
             .folder
             .and_then(|id| self.looked.state.folders.get(&id));
-        let (by, key, place) = unsigned(one.from)?;
         Some(Becomes {
             title: veiled_text(&docs::titled(&String::from_utf8_lossy(will))),
             folder: folder.map(|one| one.name.clone()),
-            leaves: Leaves {
-                plugin: by.plugin,
-                mirror: key.to_owned(),
-                doc: one.doc.to_owned(),
-                place: place.to_owned(),
-            },
+            leaves: self.leaves(one)?,
+        })
+    }
+
+    pub(super) fn leaves(&self, one: &Thing<'_>) -> Option<Leaves> {
+        let (by, key, place) = unsigned(one.from)?;
+        let kept = one.doc.parse().ok();
+        let kept = kept.and_then(|id| self.looked.state.docs.get(&id));
+        Some(Leaves {
+            plugin: by.plugin,
+            mirror: key.to_owned(),
+            doc: kept.map_or_else(|| one.doc.to_owned(), |kept| kept.file.clone()),
+            place: place.to_owned(),
         })
     }
 }

@@ -14,7 +14,7 @@ use super::{
 };
 use super::{Calling, Comes, Keys, came, parted, shaped};
 use crate::linked::{self, Fault, Origin, escapes, on_disk, path_key, printed, write_over};
-use crate::pieces::{self, Against, Piece, connects_by_name, connects_by_words};
+use crate::pieces::{self, Against, Kind, Piece, connects_by_name, connects_by_words};
 use crate::veiled::{Hides, Seal, unnumbered, veiled};
 
 /// One document with the file it goes to.
@@ -208,7 +208,7 @@ pub fn foresee(home: &Path, book: &Book, things: &[Thing]) -> Vec<Foreseen> {
                 there: meant.there,
                 lost: meant.lost,
                 against: meant.against,
-                keeps: keeps(meant.act, meant.moved),
+                keeps: keeps(one, meant.act, meant.moved),
             }
         })
         .collect();
@@ -495,8 +495,13 @@ impl Meant {
     }
 }
 
-fn keeps(act: Act, moved: Side) -> Option<Side> {
+fn keeps(one: &Thing, act: Act, moved: Side) -> Option<Side> {
+    // What a form of its plugin would leave there cannot be shown, and nothing that only comes is written back.
+    // One of a list is known by what it says, so a changed one looks gone too.
+    let item = one.part.is_some_and(|part| part.kind == Kind::Item);
+    let back = one.ways.out && one.shaped.is_none() && one.comes.is_none() && !item;
     match act {
+        Act::Wait(Why::Gone) if back => Some(Side::Doc),
         Act::Wait(Why::Others | Why::Elsewhere | Why::First | Why::Runs) => Some(Side::Doc),
         Act::Wait(Why::Alike) => Some(Side::File),
         Act::Wait(Why::Asks) => Some(moved),

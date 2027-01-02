@@ -128,6 +128,8 @@ pub enum Asks {
     Choose,
     /// To let the document go out.
     Out,
+    /// To write again a file that is not there any more.
+    Again,
     /// To bring in what the file says.
     In,
     /// Whether its passwords may leave with it.

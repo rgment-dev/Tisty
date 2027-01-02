@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { asksYes, clashSettle, newFileLeave, type WaitingShown, waitingLet } from "../api/clashes";
+import { asksYes, clashSettle, leaveOut, type WaitingShown, waitingLet } from "../api/clashes";
 import type { ReviewLeaning } from "../plugins/kept/types";
 import { saidPlainly } from "../refusal";
 import ClashWindow from "./ClashWindow";
@@ -35,7 +35,7 @@ export default function MirrorDecision({
       {...common}
       shown={shown}
       onYes={(seen) => settle(waitingLet(seen))}
-      onLeave={(file) => settle(newFileLeave(file))}
+      onLeave={(file) => settle(leaveOut(file))}
     />
   ) : (
     <ClashWindow

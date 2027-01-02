@@ -149,6 +149,34 @@ fn each_reason_is_told_and_one_yes_lets_all_of_them_go() {
 }
 
 #[test]
+fn a_file_taken_away_is_written_again_with_a_yes_that_tells_all_else_it_lets_go() {
+    let (room, mut book) = room();
+    let one = room.thing(RUNS);
+    assert_eq!(room.agrees(&mut book, &one, Side::Doc).0, Act::Write);
+    std::fs::remove_file(room.at()).unwrap();
+    let mut one = room.thing(RUNS);
+    one.others = true;
+    let seen = room.seen(&book, &one);
+    assert_eq!((seen.act, waits(&seen)), (Act::Wait(Why::Gone), true));
+    let told = waiting(&book, &one, &seen).unwrap();
+    assert_eq!((told.keep, &told.was), (Side::Doc, &None));
+    assert_eq!(told.whys, [Why::Gone, Why::Others, Why::Runs]);
+    assert_eq!(room.agrees(&mut book, &one, Side::Doc).0, Act::Write);
+    assert_eq!(room.says(), RUNS);
+}
+
+#[test]
+fn a_file_taken_away_from_what_goes_out_no_more_asks_nothing() {
+    let (room, mut book) = room();
+    assert_eq!(room.goes(&mut book, &room.thing(WORDS)).0, Act::Write);
+    std::fs::remove_file(room.at()).unwrap();
+    let mut one = room.thing(WORDS);
+    one.ways.out = false;
+    let seen = room.seen(&book, &one);
+    assert_eq!((seen.act, waits(&seen)), (Act::Wait(Why::Gone), false));
+}
+
+#[test]
 fn a_first_time_over_a_file_that_says_the_same_only_takes_note_of_it() {
     let (room, mut book) = room();
     std::fs::write(room.at(), WORDS).unwrap();
