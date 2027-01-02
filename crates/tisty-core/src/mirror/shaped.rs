@@ -157,6 +157,8 @@ pub(super) fn meant(book: &Book, one: &Thing, emptied: usize) -> Meant {
         here: Some(here.clone()),
         there: there.clone(),
         lost,
+        // Only what comes in waits for a yes each time: what goes out cannot be shown.
+        moved: Side::File,
         ..Meant::only(act)
     };
     let connects = |text: &[u8]| {

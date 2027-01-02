@@ -1,0 +1,56 @@
+//! The words for why something stands as it does in a mirror.
+
+use tisty_plugin::calls::mirror::MirrorWhy;
+
+/// What names them among the words of each language.
+pub fn key_of(why: MirrorWhy) -> &'static str {
+    use MirrorWhy as Why;
+    match why {
+        Why::InStep => "inStep",
+        Why::ToWrite => "toWrite",
+        Why::Arriving => "arriving",
+        Why::Paused => "paused",
+        Why::PausedByIt => "pausedByIt",
+        Why::Archived => "archived",
+        Why::NotHere => "notHere",
+        Why::NoDocs => "noDocs",
+        Why::NoFiles => "noFiles",
+        Why::Off => "off",
+        Why::Others => "others",
+        Why::Elsewhere => "elsewhere",
+        Why::First => "first",
+        Why::Asks => "asks",
+        Why::Alike => "alike",
+        Why::Runs => "runs",
+        Why::Keys => "keys",
+        Why::Marked => "marked",
+        Why::Showing => "showing",
+        Why::Unagreed => "unagreed",
+        Why::Unapproved => "unapproved",
+        Why::OnlyBack => "onlyBack",
+        Why::NotOut => "notOut",
+        Why::NotBack => "notBack",
+        Why::Outside => "outside",
+        Why::Older => "older",
+        Why::Stranger => "stranger",
+        Why::StrangerPiece => "strangerPiece",
+        Why::Both => "both",
+        Why::Gone => "gone",
+        Why::Emptied => "emptied",
+        Why::Blank => "blank",
+        Why::Two => "two",
+        Why::Behind => "behind",
+        Why::NoPlace => "noPlace",
+        Why::Away => "away",
+        Why::Unplaced => "unplaced",
+        Why::Moved => "moved",
+        Why::Shut => "shut",
+        Why::Secret => "secret",
+        Why::Covered => "covered",
+        Why::Astray => "astray",
+        Why::Repeated => "repeated",
+        Why::Connects => "connects",
+        Why::Barred => "barred",
+        Why::Cannot => "cannot",
+    }
+}

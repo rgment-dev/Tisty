@@ -510,11 +510,21 @@ export interface MirrorEnd {
   /** What else holds that piece, or null. */
   readonly against: PartAgainst | null;
   /**
+   * The way it goes with the person's yes, or null when it lacks anything else, when they have to
+   * choose a side, and when the plugin may not know.
+   */
+  readonly asks: MirrorWay | null;
+  /**
    * When the file last changed, in UTC. Null when there is none, or when the plugin may not know.
    */
   readonly changedAt: string | null;
   /** The piece of it, or null when it is all of it. */
   readonly part: FilePart | null;
+  /**
+   * What waits for the person in this file, for reviews.open, or null. One about a password or a
+   * key has none, as it is answered in Tisty alone.
+   */
+  readonly review: string | null;
   /**
    * The other documents that go to the same file. Empty when it goes alone, and without docs.read.
    */
@@ -530,6 +540,8 @@ export interface MirrorEnd {
   readonly stopped: MirrorWay | null;
   /** The file. Without docs.read only its place, as the name may say what is in the document. */
   readonly to: Thing;
+  /** Why it stands so. */
+  readonly why: MirrorWhy;
 }
 
 /**
@@ -695,6 +707,104 @@ export type MirrorWay =
   | "in"
   /** Each side takes what changes in the other. It needs both. */
   | "both";
+
+/**
+ * Why something stands as it does in a mirror. A later Tisty may tell others: one a plugin does not
+ * know goes by its state.
+ */
+export type MirrorWhy =
+  /** Both sides say the same. */
+  | "in-step"
+  /** Tisty has yet to bring it up to date. */
+  | "to-write"
+  /** Its document is on another computer of the person and has yet to arrive. */
+  | "arriving"
+  /** The person paused it on this computer. */
+  | "paused"
+  /** The plugin paused it on this computer. */
+  | "paused-by-it"
+  /** Its document is archived. */
+  | "archived"
+  /** The person said that it does not go on this computer. */
+  | "not-here"
+  /** The plugin lacks docs.read. */
+  | "no-docs"
+  /** The plugin lacks both mirror.in and files.read for that file. */
+  | "no-files"
+  /** The plugin is off on this computer. */
+  | "off"
+  /** Some of its words are not the person's own. */
+  | "others"
+  /** It was changed on another computer of the person. */
+  | "elsewhere"
+  /** It has not gone out yet. */
+  | "first"
+  /** The person is asked each time. */
+  | "asks"
+  /** The file has the name of an earlier document, and would be a new one. */
+  | "alike"
+  /** Another program would run part of it as it reads it. */
+  | "runs"
+  /** It holds a password or a key. */
+  | "keys"
+  /** The file already has covered keys. */
+  | "marked"
+  /** The file holds a key that cannot be covered whole. */
+  | "showing"
+  /** The mirror lacks the person's yes on this computer. */
+  | "unagreed"
+  /** It names a script that is not approved on this computer. */
+  | "unapproved"
+  /** It changed in Tisty, and the mirror only brings what is in the file. */
+  | "only-back"
+  /** It changed in Tisty, and the plugin may not write in that place. */
+  | "not-out"
+  /** The file changed, and the plugin may not bring it. */
+  | "not-back"
+  /** The file changed, and the mirror only writes it. */
+  | "outside"
+  /** The file went back to something it said before. */
+  | "older"
+  /** The file was already there with other words. */
+  | "stranger"
+  /** That piece of the file was already there with other words. */
+  | "stranger-piece"
+  /** Both sides changed. */
+  | "both"
+  /** The file is not there any more. */
+  | "gone"
+  /** Its folder is there and lost all it had. */
+  | "emptied"
+  /** One side was left with no words. */
+  | "blank"
+  /** Another document goes to the same file. */
+  | "two"
+  /** Its document does not go to this file any more. */
+  | "behind"
+  /** Its folder is not here now. */
+  | "no-place"
+  /** The file is in the cloud and is not downloaded here. */
+  | "away"
+  /** The person has yet to choose its folder on this computer. */
+  | "unplaced"
+  /** Its folder leads somewhere else now, and the person has to choose it again. */
+  | "moved"
+  /** The system does not let Tisty into its folder. */
+  | "shut"
+  /** It holds a password or a key, and stays as it is. */
+  | "secret"
+  /** Its document has a covered key, whose mark would replace the real one. */
+  | "covered"
+  /** Its title or its fields make no name for a file. */
+  | "astray"
+  /** The same thing is in the file more than once. */
+  | "repeated"
+  /** It connects another program to a service. */
+  | "connects"
+  /** Tisty does not let it be kept in that file. */
+  | "barred"
+  /** It cannot be kept in that file for another reason. */
+  | "cannot";
 
 /** What came of asking for some mirrors. */
 export interface MirrorsSet {

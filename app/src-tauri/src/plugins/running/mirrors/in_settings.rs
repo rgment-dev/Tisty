@@ -13,7 +13,7 @@ use tisty_core::api::syncing::mirror::{
 };
 use tisty_core::event::Whose;
 use tisty_plugin::calls::files::{PlaceState, PlaceUse};
-use tisty_plugin::calls::mirror::{MirrorPause, MirrorState, MirrorWay};
+use tisty_plugin::calls::mirror::{MirrorPause, MirrorState, MirrorWay, MirrorWhy};
 use tisty_plugin::calls::things::Outcome;
 use tisty_plugin::placed::Places;
 use tisty_plugin::record::Installed;
@@ -30,6 +30,7 @@ use crate::plugins::kept::mirrors::list::{Looked, Stands, says, stands, stands_t
 use crate::plugins::kept::mirrors::pausing::{self, Who, unkept};
 use crate::plugins::kept::mirrors::titled::{ShownOf, of, way};
 use crate::plugins::kept::mirrors::unborn::{self, Part};
+use crate::plugins::kept::mirrors::whys::key_of;
 use crate::plugins::kept::placed::standing::{on_this_computer, shown};
 use crate::plugins::kept::synced::whose;
 use crate::plugins::kept::watches::moved;
@@ -345,10 +346,10 @@ impl Stood {
     }
 
     fn whole(act: Act) -> Self {
-        let (state, word) = stands(act);
+        let (state, why) = stands(act);
         Self {
             waits: waits(state),
-            ..Self::word(word)
+            ..Self::word(key_of(why))
         }
     }
 }
@@ -374,20 +375,20 @@ impl Files<'_> {
             MirrorState::Paused => None,
             state => Some(weight(*state)),
         };
-        let Some(&((state, word), file)) = told.iter().max_by_key(first) else {
+        let Some(&((state, why), file)) = told.iter().max_by_key(first) else {
             return Stood::word("nothing");
         };
         let files = || told.iter().filter(|(_, file)| *file);
         let (like, all) = match file {
             true => (
-                files().filter(|((_, one), _)| *one == word).count(),
+                files().filter(|((_, one), _)| *one == why).count(),
                 files().count(),
             ),
             // It is of a whole folder, whatever its files are.
             false => (0, 0),
         };
         Stood {
-            word,
+            word: key_of(why),
             waits: waits(state),
             like,
             files: all,
@@ -401,7 +402,12 @@ impl Files<'_> {
             .filter(|(due, seen)| {
                 mirror::waits(seen) || keys::waits(seen) || (!due.is_new() && clashes::waits(seen))
             })
-            .map(|(due, seen)| (clashes::name(due.from(), seen), stands_there(seen).1))
+            .map(|(due, seen)| {
+                (
+                    clashes::name(due.from(), seen),
+                    key_of(stands_there(seen).1),
+                )
+            })
             .collect()
     }
 
@@ -433,15 +439,15 @@ impl Files<'_> {
             let of = unsigned(&row.from).map(|(by, key, _)| mirror_of(&by, key));
             of.as_deref() == Some(name) && once.insert(row.spot().key())
         });
-        let whose = |(told, word): Stands, doc: Option<String>, place: Option<&str>| {
+        let whose = |(told, why): Stands, doc: Option<String>, place: Option<&str>| {
             let one = Pause {
                 mirror: name.to_owned(),
                 doc,
                 place: place.map(str::to_owned),
             };
-            match word {
-                "paused" if !book.paused_by_person(&one) => (told, "pausedByIt"),
-                _ => (told, word),
+            match why {
+                MirrorWhy::Paused if !book.paused_by_person(&one) => (told, MirrorWhy::PausedByIt),
+                _ => (told, why),
             }
         };
         let due = due.map(|(due, seen)| {

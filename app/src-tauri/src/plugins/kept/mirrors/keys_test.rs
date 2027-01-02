@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use serde_json::json;
 use tisty_core::api::syncing::mirror::Book;
-use tisty_plugin::calls::mirror::{MirrorCard, MirrorState};
+use tisty_plugin::calls::mirror::{MirrorCard, MirrorState, MirrorWay, MirrorWhy};
 use tisty_plugin::record::Installed;
 use tisty_plugin::trust::Provenance;
 
@@ -303,6 +303,9 @@ fn the_plugin_reads_that_it_waits_and_cannot_open_the_question() {
     let looked = Looked::of(&bed.room.session);
     assert_eq!(card.said, list::says(looked.lang, "keys"));
     assert_eq!(card.review, None);
+    let end = &card.ends[0];
+    assert_eq!((end.why, &end.review), (MirrorWhy::Keys, &None));
+    assert_eq!(end.asks, Some(MirrorWay::Out));
     let review = bed.told(0)[0].review.clone();
     let asked = serde_json::from_value(json!({ "review": review })).unwrap();
     let opened = may_open(&bed.room.session, &bed.record, &asked);
@@ -703,6 +706,8 @@ fn with_the_permission_it_waits_and_comes_as_the_person_says() {
         assert_eq!(bed.rounds(), [ASKED]);
         let asked = bed.asked(0);
         assert_eq!(asked.all[0].title, "0.md");
+        let end = &bed.cards()[0].ends[0];
+        assert_eq!((end.why, end.asks), (MirrorWhy::Keys, Some(MirrorWay::In)));
         bed.says_in(word, (&asked.from, Some(&asked.all[0])));
         assert_eq!(bed.rounds(), [act], "{word:?}");
         assert_eq!(bed.doc() == with(KEY), word == Word::AsIs, "{word:?}");

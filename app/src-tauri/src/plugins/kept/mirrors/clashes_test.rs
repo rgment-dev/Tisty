@@ -1,5 +1,5 @@
 use serde_json::json;
-use tisty_plugin::calls::mirror::{MirrorCard, MirrorMay, MirrorState};
+use tisty_plugin::calls::mirror::{MirrorCard, MirrorMay, MirrorState, MirrorWhy};
 
 use super::*;
 use crate::plugins::calls::reviews::told_to;
@@ -368,6 +368,29 @@ fn a_clash_opens_by_its_print_until_a_side_says_something_else_and_goes_once_it_
     let asked = serde_json::from_value(asked).unwrap();
     let opens = may_open(&bed.room.session, &record, &asked);
     assert_eq!(opens.map_err(|one| one.why), Err(Refused::Missing));
+}
+
+#[test]
+fn each_file_names_its_own_review_and_each_one_opens() {
+    let mut bed = both_ways();
+    std::fs::write(bed.at.with_file_name("Copy.md"), "# Trip\n\nanother\n").unwrap();
+    let mut union = of_docs(&bed.room, &[&bed.doc], "Trip.md", (true, true));
+    union["to"] = json!([
+        { "place": "notes", "at": "Trip.md" },
+        { "place": "notes", "at": "Copy.md" },
+    ]);
+    bed.room.keeps(&bed.record, union);
+    let [card] = &bed.cards()[..] else { panic!() };
+    let [one, other] = &card.ends[..] else {
+        panic!("{card:?}");
+    };
+    assert_ne!(one.review, other.review);
+    assert_eq!(card.review, one.review);
+    for end in [one, other] {
+        assert_eq!((end.why, end.asks), (MirrorWhy::Stranger, None));
+        let review = end.review.clone().unwrap();
+        assert_eq!(bed.opens(&bed.record, &review), Ok(review));
+    }
 }
 
 #[test]

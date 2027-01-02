@@ -3,7 +3,7 @@
 use std::ops::Range;
 
 use super::round::{agreed, as_it_comes, covered, looked};
-use super::{Act, Book, Drift, Foreseen, Side, Thing, Why, weigh};
+use super::{Book, Drift, Foreseen, Side, Thing, Why, weigh};
 use super::{came, parted};
 use crate::linked::printed;
 use crate::pieces;
@@ -23,11 +23,7 @@ pub struct Waiting {
 
 /// Whether a yes to what it says is all it lacks.
 pub fn waits(seen: &Foreseen) -> bool {
-    let for_a_yes = matches!(
-        seen.act,
-        Act::Wait(Why::Others | Why::Elsewhere | Why::First | Why::Runs | Why::Asks | Why::Alike)
-    );
-    for_a_yes && seen.here.is_some()
+    seen.keeps.is_some() && seen.here.is_some()
 }
 
 /// All of it, or nothing when either side is no longer as it was `seen`.

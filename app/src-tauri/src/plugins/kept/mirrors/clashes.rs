@@ -429,7 +429,11 @@ pub fn may_open(
     let looked = Looked::of(session);
     let (cards, torn) = list::known(&looked, plugin)?;
     let torn = torn.into_iter().find(|one| one.review == review);
-    let waits = |one: &MirrorCard| one.review.as_deref() == Some(review);
+    let waits = |one: &MirrorCard| {
+        let of_its_files = one.ends.iter().map(|end| &end.review);
+        let mut all = of_its_files.chain([&one.review]);
+        all.any(|one| one.as_deref() == Some(review))
+    };
     if torn.is_none() && !cards.iter().any(waits) {
         return Err(Refused::Missing.into());
     }

@@ -580,6 +580,12 @@ fn cards_that_say_the_same_are_all_told_once_page_by_page() {
 #[test]
 fn each_way_it_may_stand_has_its_words_in_every_language() {
     let whys = [
+        Why::Alike,
+        Why::Arriving,
+        Why::NotHere,
+        Why::Unapproved,
+        Why::Repeated,
+        Why::Connects,
         Why::OnlyBack,
         Why::OnlyOut,
         Why::NotOut,
@@ -623,7 +629,15 @@ fn each_way_it_may_stand_has_its_words_in_every_language() {
         .chain([Act::Rest, Act::Write]);
     let keys: BTreeSet<&str> = acts
         .map(|act| stands(act).1)
-        .chain(["noDocs", "noFiles", "nothing", "emptied"])
+        .chain([
+            MirrorWhy::NoDocs,
+            MirrorWhy::NoFiles,
+            MirrorWhy::Emptied,
+            MirrorWhy::PausedByIt,
+            MirrorWhy::StrangerPiece,
+        ])
+        .map(key_of)
+        .chain(["nothing"])
         .collect();
     for lang in ["en", "es", "fr"] {
         for key in &keys {
@@ -1041,7 +1055,10 @@ fn a_document_that_goes_to_the_same_file_as_what_a_plugin_keeps_is_not_told_of()
             assert!(card[0]["ends"][0]["changedAt"].take().is_string());
         }
         // It names the file by where it is, which is another folder each time.
-        card[0]["review"] = card[0]["review"].take().is_string().into();
+        for review in ["/0/review", "/0/ends/0/review"] {
+            let review = card.pointer_mut(review).unwrap();
+            *review = review.is_string().into();
+        }
         (known[0]["state"].clone(), card)
     };
     for (found, state) in [
@@ -1140,6 +1157,7 @@ fn what_waits_for_the_person_is_told_though_another_file_of_the_place_changed() 
     let card = &of_entry(&room, &record)[0];
     assert_eq!(card["ends"].as_array().unwrap().len(), 1);
     assert!(card["review"].is_string(), "{card}");
+    assert!(card["ends"][0]["review"].is_null(), "{card}");
 }
 
 #[test]
