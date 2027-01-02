@@ -104,7 +104,7 @@ fn a_plugin_is_read_as_it_stands_only_where_there_may_be_no_call() {
     saying("StandsNow::of", root, &mut all);
     saying("as_it_stands", root, &mut all);
     assert!(!all.is_empty());
-    let of_the_window = ["answers/agents_drop_mirrored.rs", "plugin_next/bars.rs"];
+    let of_the_window = ["answers/agents_drop_mirrored.rs", "plugins/running/bars.rs"];
     let of_mirrors = ["kept", "asking", "door"].map(|one| format!("plugins/{one}/mirrors"));
     let of_calls = ["dropping.rs", "list.rs", "naming.rs"];
     for at in all {

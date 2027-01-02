@@ -19,12 +19,12 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::watching::{MIRROR, PROCESSES};
 
 use crate::plugin_next::live;
-use crate::plugin_next::noticed::awake;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::mirrors::found;
 use crate::plugins::kept::mirrors::waking::{Mirroring, Wake, noted};
 use crate::plugins::kept::placed::led::called;
 use crate::plugins::kept::placed::standing::on_this_computer;
+use crate::plugins::running::noticed::awake;
 use crate::session::Reads;
 use crate::surviving::survived;
 use crate::wiring::agents::{Homes, whose};

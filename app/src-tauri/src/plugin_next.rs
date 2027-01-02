@@ -12,18 +12,8 @@ use crate::plugins::calls::{
 use crate::plugins::kept::mirrors::waking;
 pub(crate) use crate::plugins::kept::watches as live;
 
-pub mod assistants;
-pub mod bars;
-pub(crate) mod noticed;
-pub mod one_permission;
 #[cfg(tisty_flag = "plugin_talks")]
 pub mod talks;
-
-/// What the mirrors name of it while they have no folder.
-pub(crate) mod reviews {
-    #[cfg(test)]
-    pub(crate) use crate::plugins::calls::reviews::told_to;
-}
 
 /// One call of the next minor, let in already: the plugin holds what opens it. What it reaches is for whoever answers to judge.
 pub struct Called<'a> {
