@@ -16,6 +16,19 @@ pub fn parts_of(state: &State, whole: TaskId) -> Vec<&Task> {
     parts
 }
 
+/// Open and in sight, the agents' to do, with no word on it yet.
+pub fn left_to_agents(task: &Task) -> bool {
+    task.is_open() && !task.folded() && task.resolved.is_none() && !task.for_person
+}
+
+/// The parts that keep a whole from being said done. The person's never do.
+pub fn holding_back(state: &State, whole: TaskId) -> usize {
+    state
+        .parts_of(whole)
+        .filter(|part| left_to_agents(part))
+        .count()
+}
+
 fn written(part: &Task) -> bool {
     part.steps
         .iter()

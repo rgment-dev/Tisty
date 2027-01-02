@@ -932,3 +932,14 @@ fn a_part_made_on_two_computers_is_one_part_of_its_whole() {
 
     assert_eq!(parts, [shown]);
 }
+
+#[test]
+fn only_a_part_the_agents_still_have_to_do_holds_back_its_whole() {
+    let (mut state, whole, parts) = whole_with_parts(4);
+    assert_eq!(holding_back(&state, whole), 4);
+
+    state.tasks.get_mut(&parts[0]).unwrap().status = Status::Done;
+    state.tasks.get_mut(&parts[1]).unwrap().for_person = true;
+    state.tasks.get_mut(&parts[2]).unwrap().hidden = true;
+    assert_eq!(holding_back(&state, whole), 1);
+}

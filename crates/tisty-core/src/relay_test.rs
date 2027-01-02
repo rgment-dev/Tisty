@@ -1,6 +1,7 @@
 use super::*;
 use crate::applying::Named;
 use crate::event::{DeviceId, Event, Op, TaskPatch};
+use crate::model::Task;
 #[cfg(tisty_flag = "relay")]
 use crate::model::{LogEntry, Step};
 

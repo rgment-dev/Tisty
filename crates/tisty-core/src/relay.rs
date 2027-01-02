@@ -7,8 +7,10 @@ use ulid::Ulid;
 #[cfg(tisty_flag = "relay")]
 use crate::Paths;
 use crate::event::Event;
-use crate::model::{Task, TaskId};
-use crate::{DeviceId, State};
+#[cfg(tisty_flag = "relay")]
+use crate::model::Task;
+use crate::model::TaskId;
+use crate::{DeviceId, State, mother};
 
 #[cfg(tisty_flag = "relay")]
 mod handing;
@@ -132,7 +134,7 @@ pub fn open_tasks_left<E: std::borrow::Borrow<Event>>(
         else {
             continue;
         };
-        let open = state.tasks.get(&task).is_some_and(still_left);
+        let open = state.tasks.get(&task).is_some_and(mother::left_to_agents);
         if open && found.iter().all(|was| was.task != task) {
             found.push(Left {
                 task,
@@ -196,8 +198,7 @@ fn worth(
     let Some(task) = state.tasks.get(&left.task) else {
         return false;
     };
-    let open_parts = state.parts_of(left.task).any(still_left);
-    if open_parts {
+    if mother::holding_back(state, left.task) > 0 {
         return false;
     }
     let count = task.step_count();
@@ -222,10 +223,6 @@ fn stated_lately(task: &Task, now: jiff::Timestamp) -> bool {
     task.stated_at.is_some_and(|at| {
         now.duration_since(at) <= jiff::SignedDuration::from_hours(STATED_LATELY_HOURS)
     })
-}
-
-fn still_left(task: &Task) -> bool {
-    task.is_open() && !task.folded() && task.resolved.is_none() && !task.for_person
 }
 
 fn touched_task(
