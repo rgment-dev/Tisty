@@ -6,6 +6,7 @@ use crate::mirror::{Answer, Called, EarlierHere, Given, Half, MOST_CALLS, Shell,
 
 const FILE: &str = "s.json";
 const LINE: &str = r#""C:\Tisty\tisty.exe" run-script --name one.example:check.sh"#;
+const AMONG: &str = r#"@"C:\Tisty\tisty.exe" run-script --name one.example:check.sh"#;
 const OTHER: &str = "'/opt/tisty' run-script --name one.example:check.sh";
 
 fn call(instead: &str, script: &str) -> serde_json::Value {
@@ -222,6 +223,7 @@ fn puts_in(piece: serde_json::Value, calls: serde_json::Value) -> Result<String,
         (_, Some(Half::Program)) => Ok(Given::Text("/opt/tisty".into())),
         (_, Some(Half::Args)) => Ok(Given::List(vec!["run".into(), "a \"b\"".into()])),
         ("odd.sh", None) => Ok(Given::Text("{line} {li}".into())),
+        (_, None) if one.within => Ok(Given::Text(AMONG.into())),
         (_, None) => Ok(Given::Text(LINE.into())),
     };
     filled(&piece.to_string(), &calls, &line).map(|(words, _)| words)
@@ -250,7 +252,7 @@ fn a_line_goes_among_other_words_only_where_the_call_says_it_may() {
         |mark: &str, script: &str| json!({ "instead": mark, "script": script, "within": true });
     let piece = json!({ "run": "ñ {line} || {line}; \"true\"", "whole": "{line}", "{line}": 1 });
     let one = json!([within("{line}", "a.sh")]);
-    let run = format!("ñ {LINE} || {LINE}; \"true\"");
+    let run = format!("ñ {AMONG} || {AMONG}; \"true\"");
     assert_eq!(
         read_back(puts_in(piece.clone(), one)),
         json!({ "run": run, "whole": LINE, "{line}": 1 })
@@ -269,13 +271,13 @@ fn what_a_line_says_is_never_taken_for_another_call_and_the_longest_mark_wins() 
     ]);
     assert_eq!(
         read_back(puts_in(json!("x {line} {li"), calls)),
-        json!(format!("x {{line}} {{li}} {LINE}"))
+        json!(format!("x {{line}} {{li}} {AMONG}"))
     );
 }
 
 #[test]
 fn a_piece_that_its_lines_make_too_long_is_not_made() {
     let calls = json!([{ "instead": "x", "script": "a.sh", "within": true }]);
-    let long = "x".repeat(BODY_AT_MOST as usize / LINE.len() + 1);
+    let long = "x".repeat(BODY_AT_MOST as usize / AMONG.len() + 1);
     assert_eq!(puts_in(json!(long), calls), Err(Why::TooBig));
 }

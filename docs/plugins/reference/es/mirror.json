@@ -227,7 +227,7 @@
         "line": "Cuál de sus líneas. Solo se puede omitir con un script cuyas líneas no tienen nombre.",
         "windows": "Qué intérprete de comandos lee la línea en una carpeta de Windows. Si se omite, `sh`. En cualquier otra carpeta siempre es `sh`.",
         "gives": "Qué mitad de la línea va ahí, para un archivo que guarda por separado el programa y sus argumentos. No puede ir con `windows` ni con `within`. Si se omite, la línea entera, como un solo texto.",
-        "within": "`true` si el texto puede tener algo más alrededor en su valor, como en `{line} || true`. Así una línea de PowerShell no cierra el intérprete: deja el código del script en `$LASTEXITCODE` para lo que venga después. Si se omite, el valor tiene que ser ese texto y nada más."
+        "within": "`true` si el texto puede tener algo más alrededor en su valor, como en `{line} || true`. Con algo alrededor, una línea de PowerShell no cierra el intérprete, que por su cuenta da 1 con cualquier código que no sea 0: para dar el del script, termina el valor con `; exit $LASTEXITCODE`. Si se omite, el valor tiene que ser ese texto y nada más."
       }
     },
     "LineHalf": {

@@ -353,11 +353,13 @@ impl<'a> Ground<'a> {
             Some(Half::Args) => return Ok(Given::List(scripts::args(&key))),
             None => (),
         }
-        let written = scripts::written_for_shells(&there.command, &key);
+        let written = match one.within {
+            true => scripts::written_within(&there.command, &key),
+            false => scripts::written_for_shells(&there.command, &key),
+        };
         let line = match one.windows {
             _ if there.os != Os::Windows => written.sh,
             Shell::Cmd => written.cmd.ok_or(Why::Unfit)?,
-            Shell::Powershell if one.within => scripts::within_powershell(&there.command, &key),
             Shell::Powershell => written.powershell,
             Shell::Sh => written.sh,
         };

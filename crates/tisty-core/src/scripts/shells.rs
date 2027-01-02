@@ -23,15 +23,22 @@ pub fn written(program: &str, key: &str) -> Written {
     let rest = format!("{RUNS} --name {key}");
     Written {
         cmd: in_cmd(program).map(|program| format!("{program} {rest}")),
-        powershell: format!("{}; {ENDS}", within_powershell(program, key)),
+        powershell: format!("{BEGINS}; & {} {rest}; {ENDS}", in_powershell(program)),
         sh: format!("'{}' {rest}", program.replace('\'', r"'\''")),
     }
 }
 
-/// The call for PowerShell inside more words. It leaves its code for them, where the whole line ends with it and nothing
-/// after it would run.
-pub fn within_powershell(program: &str, key: &str) -> String {
-    format!("{BEGINS}; & {} {RUNS} --name {key}", in_powershell(program))
+/// The same call for going among other words: one command that they may pipe into, chain or assign, and that leaves its
+/// code to them.
+pub fn written_within(program: &str, key: &str) -> Written {
+    let whole = written(program, key);
+    let program = in_powershell(program);
+    Written {
+        // What comes after may have quotes of its own.
+        cmd: (whole.cmd).map(|line| format!("@{}", line.trim_start_matches('@'))),
+        powershell: format!("& $({BEGINS}; {program}) {RUNS} --name {key}"),
+        sh: whole.sh,
+    }
 }
 
 // Handed one line, cmd may take off its first and last quote, unless the line starts with something else.

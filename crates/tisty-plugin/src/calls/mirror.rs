@@ -166,7 +166,7 @@ pub struct MirrorCall {
     /// Which half of the line goes there, for a file that keeps the program and its arguments apart. It goes with neither windows nor within. Left out, the whole line as one text.
     #[serde(default)]
     pub gives: Maybe<LineHalf>,
-    /// Whether the text may have more around it in its value, as in {line} || true. A PowerShell line then does not end the shell: it leaves the script's code in $LASTEXITCODE for what comes after it. Left out, the value is that text and nothing else.
+    /// Whether the text may have more around it in its value, as in {line} || true. With words around it, a PowerShell line does not end the shell, which by itself gives 1 for any code but 0: to give the script's own, end the value with ; exit $LASTEXITCODE. Left out, the value is that text and nothing else.
     #[serde(default)]
     pub within: Maybe<bool>,
 }

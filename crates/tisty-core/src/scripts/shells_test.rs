@@ -29,10 +29,15 @@ fn each_shell_reads_the_program_as_one_word() {
 }
 
 #[test]
-fn inside_more_words_powershell_goes_on_after_the_script() {
-    let program = r"C:\Program Files\Tisty\tisty.exe";
-    let within = within_powershell(program, "notes:s.sh:a");
-    assert_eq!(within, format!("{BEGINS}; & '{program}' {REST}"));
+fn among_other_words_the_call_is_one_command_that_leaves_its_code() {
+    for program in [r"C:\Program Files\Tisty\tisty.exe", r"C:\a,b\tisty.exe"] {
+        let within = written_within(program, "notes:s.sh:a");
+        assert_eq!(within.cmd, Some(format!("@\"{program}\" {REST}")));
+        let powershell = format!("& $({BEGINS}; '{program}') {REST}");
+        assert_eq!(within.powershell, powershell);
+        assert_eq!(within.sh, all(program).sh);
+    }
+    assert_eq!(written_within(r"C:\100%\t.exe", "a:b").cmd, None);
 }
 
 #[test]

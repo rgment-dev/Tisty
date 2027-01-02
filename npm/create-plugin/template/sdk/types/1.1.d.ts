@@ -6356,9 +6356,10 @@ export interface MirrorCall {
    */
   readonly windows?: LineFor;
   /**
-   * Whether the text may have more around it in its value, as in {line} || true. A PowerShell line
-   * then does not end the shell: it leaves the script's code in $LASTEXITCODE for what comes after
-   * it. Left out, the value is that text and nothing else.
+   * Whether the text may have more around it in its value, as in {line} || true. With words around
+   * it, a PowerShell line does not end the shell, which by itself gives 1 for any code but 0: to
+   * give the script's own, end the value with ; exit $LASTEXITCODE. Left out, the value is that
+   * text and nothing else.
    */
   readonly within?: boolean;
 }

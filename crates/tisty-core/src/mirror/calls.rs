@@ -95,7 +95,14 @@ pub(super) fn filled(
     for (span, text) in texts(words).into_iter().rev() {
         let alone = all.iter().find(|one| one.instead == text);
         let its = match alone {
-            Some(one) => Some(given(one, &mut lines, line)?),
+            Some(one) => {
+                // With nothing around it, it is the whole line.
+                let one = Called {
+                    within: false,
+                    ..one.clone()
+                };
+                Some(given(&one, &mut lines, line)?)
+            }
             None => around(&text, all, &mut lines, line)?,
         };
         let Some(its) = its else { continue };

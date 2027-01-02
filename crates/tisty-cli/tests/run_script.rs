@@ -8,7 +8,7 @@ use tisty_core::hook_runs::{self, Outcome};
 use tisty_core::scripts::answers::{Answer, Of, On, Repeat, Row, Table, Times, When};
 use tisty_core::scripts::{
     Distro, Line, Manner, Place, Rest, Runner, Wanted, approve, forget, set_rest,
-    within_powershell, written_for_shells,
+    written_for_shells, written_within,
 };
 use tisty_core::{Config, Paths};
 use tisty_platform::{Current, Facts};
@@ -872,13 +872,16 @@ fn the_line_written_for_each_shell_runs_the_script_from_any_folder_and_gives_its
         let program = at.join(Path::new(env!("CARGO_BIN_EXE_tisty")).file_name().unwrap());
         std::fs::copy(env!("CARGO_BIN_EXE_tisty"), &program).unwrap();
         let written = written_for_shells(program.to_str().unwrap(), KEY);
+        let within = written_within(program.to_str().unwrap(), KEY);
         let mut calls = vec![(bash.clone(), vec!["-c"], written.sh, None)];
         // Where programs end so, cmd and its PowerShell are there.
         if Current::EXE_SUFFIX == ".exe" {
             let shell = || PathBuf::from("powershell");
             let bare = vec!["-NoProfile", "-NonInteractive", "-Command"];
             let cmd = written.cmd.unwrap();
-            for handed in [format!("/d /c {cmd}"), format!("/d /s /c \"{cmd}\"")] {
+            let among = within.cmd.unwrap();
+            let among = format!("/d /c {among} || if 1==1 {among} && echo \"x\"");
+            for handed in [format!("/d /c {cmd}"), format!("/d /s /c \"{cmd}\""), among] {
                 calls.push((shell(), bare.clone(), HANDS_CMD.to_string(), Some(handed)));
             }
             // The newer PowerShell is not on every computer.
@@ -889,12 +892,18 @@ fn the_line_written_for_each_shell_runs_the_script_from_any_folder_and_gives_its
                 let Ok(out) = tried else { continue };
                 assert_eq!(out.status.code(), Some(1), "{shell}, {gone}: {out:?}");
                 calls.push((shell.into(), bare.clone(), written.powershell.clone(), None));
-                let within = within_powershell(program.to_str().unwrap(), KEY);
-                let never = format!("{}; exit 0", within.replace("tisty.exe", "gone.exe"));
-                let out = Command::new(shell).args(&bare).arg(&never).output();
-                assert_eq!(out.unwrap().status.code(), Some(0), "{shell}, {never}");
-                let after = format!("{within}; exit $LASTEXITCODE");
-                calls.push((shell.into(), bare.clone(), after, None));
+                let within = &within.powershell;
+                let gone = within.replace("tisty.exe", "gone.exe");
+                for (ends, code) in [("exit 0", 0), ("exit $LASTEXITCODE", 1)] {
+                    let line = format!("cmd /c exit 0; {gone}; {ends}");
+                    let out = Command::new(shell).args(&bare).arg(&line).output();
+                    assert_eq!(out.unwrap().status.code(), Some(code), "{shell}, {line}");
+                }
+                for around in ["{}", "if ($true) { {} }", "$out = {}; $out"] {
+                    let line = around.replace("{}", within);
+                    let line = format!("{line}; exit $LASTEXITCODE");
+                    calls.push((shell.into(), bare.clone(), line, None));
+                }
             }
         }
         for (shell, args, line, handed) in calls {
@@ -913,7 +922,9 @@ fn the_line_written_for_each_shell_runs_the_script_from_any_folder_and_gives_its
             drop(into);
             let out = child.wait_with_output().unwrap();
             assert_eq!(out.status.code(), Some(7), "{line}: {out:?}");
-            assert_eq!(text(&out.stdout), sent, "{line}");
+            // PowerShell ends the lines it was holding in its own way.
+            let said = text(&out.stdout).replace("\r\n", "\n");
+            assert_eq!(said, sent, "{line}");
             assert!(home.ran(), "{line}");
         }
     }

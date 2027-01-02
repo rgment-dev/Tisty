@@ -743,16 +743,22 @@ fn a_piece_gets_the_line_of_a_script_only_while_the_person_lets_this_plugin_run_
         (shells(Shell::Cmd), shells(Shell::Powershell)),
         (cmd.as_deref().map(text), Some(text(&powershell)))
     );
-    let among = puts(Called {
-        windows: Shell::Powershell,
-        within: true,
-        ..one.clone()
-    });
-    let wanted = match there.os {
-        Os::Windows => scripts::within_powershell(&crate::command::calling(), &key),
-        _ => powershell,
+    let among = |windows| {
+        puts(Called {
+            windows,
+            within: true,
+            ..one.clone()
+        })
     };
-    assert_eq!(among, Some(text(&wanted)));
+    let within = scripts::written_within(&crate::command::calling(), &key);
+    let (cmd, powershell) = match there.os {
+        Os::Windows => (within.cmd, within.powershell),
+        _ => (Some(within.sh.clone()), within.sh),
+    };
+    assert_eq!(
+        (among(Shell::Cmd), among(Shell::Powershell)),
+        (cmd.as_deref().map(text), Some(text(&powershell)))
+    );
     let words: String = serde_json::from_str(laid.due[0].thing().words).unwrap();
     assert_eq!(text(&words), *line);
 
