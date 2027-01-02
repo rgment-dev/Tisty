@@ -187,21 +187,6 @@ describe("the refusal of a plugin that wants Tisty's mermaid and does not draw i
   });
 });
 
-describe("the refusal of a plugin that wants the mermaid fence unreviewed", () => {
-  it("says only a plugin Tisty reviewed may draw those blocks, in each language", () => {
-    expect(refusedAs("reviewedFence", "mermaid")).toBe(fill("pluginNoReviewedFence", "mermaid"));
-    expect(refusedAs("reviewedFence", "mermaid")).toBe(
-      "It wants to draw the mermaid blocks, and only a plugin Tisty reviewed may. It does not install.",
-    );
-    adopt("es");
-    expect(refusedAs("reviewedFence", "mermaid")).toContain("mermaid");
-    expect(refusedAs("reviewedFence", "mermaid")).not.toContain("pluginNo");
-    adopt("fr");
-    expect(refusedAs("reviewedFence", "mermaid")).toContain("mermaid");
-    expect(refusedAs("reviewedFence", "mermaid")).not.toContain("pluginNo");
-  });
-});
-
 describe("who draws the blocks of a language that is nobody's", () => {
   const box = (language: string) =>
     screen.findByRole<HTMLSelectElement>("combobox", { name: fill("pluginBlocksOf", language) });

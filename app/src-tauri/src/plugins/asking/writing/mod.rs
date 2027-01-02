@@ -43,7 +43,6 @@ pub mod many;
 pub(crate) mod moving;
 mod open;
 pub mod placed;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod stood;
 
 use change::{By, Change, Judging, Keeps, Whose};

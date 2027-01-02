@@ -3264,7 +3264,6 @@ fn a_list_goes_on_from_an_id_that_is_gone_and_refuses_what_is_no_id() {
     );
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn declared_examples(method: &str) -> Vec<(Value, Value)> {
     let document: Value = serde_json::from_str(include_str!(
         "../../../packages/tisty-api/contract/openrpc.json"
@@ -3300,7 +3299,6 @@ fn declared_examples(method: &str) -> Vec<(Value, Value)> {
 const EXAMPLE_TASK: &str = "01JH2Z8Q4W3N7RV5KX0M9TCDEF";
 const EXAMPLE_LIST: &str = "01JH2ZB7E5T8QH3MWK6XVN4D0R";
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn keys(value: &Value) -> Vec<&str> {
     value
         .as_object()
@@ -3326,7 +3324,6 @@ fn example_state() -> State {
     state
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn every_declared_example_of_tasks_list_and_get_is_answered_in_its_declared_shape() {
     let state = example_state();
@@ -3387,9 +3384,7 @@ fn a_task_and_its_list_are_told_field_by_field() {
     });
     let told = |method, args| {
         let said = ask(&state, Path::new("."), &everything(), method, args).unwrap();
-        #[cfg(tisty_flag = "plugin_api_next")]
-        let said = promised::to(everything().speaks_next(), method, said);
-        said
+        promised::to(everything().speaks_next(), method, said)
     };
 
     assert_eq!(
@@ -3656,9 +3651,7 @@ fn a_mark_points_to_a_task_a_document_or_one_idea_of_a_document() {
             kind,
             id: id.to_owned(),
             heading: heading.map(str::to_owned),
-            #[cfg(tisty_flag = "plugin_api_next")]
             title: None,
-            #[cfg(tisty_flag = "plugin_api_next")]
             gone: true,
         };
         let said_of = crate::plugins::calls::docs::marks::pointed(

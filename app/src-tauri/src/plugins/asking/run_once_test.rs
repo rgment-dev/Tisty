@@ -131,7 +131,6 @@ fn a_script_with_a_name_comes_with_seconds_that_default_to_sixty() {
             name: "a.sh".to_owned(),
             script: "echo hi\n".to_owned(),
             seconds: 60,
-            #[cfg(tisty_flag = "plugin_api_next")]
             more: Default::default(),
         })
     );
@@ -384,7 +383,6 @@ fn what_the_window_is_told_has_exactly_these_fields() {
     let mut expected = vec![
         "lines", "name", "print", "script", "seconds", "ticket", "with",
     ];
-    #[cfg(tisty_flag = "plugin_api_next")]
     expected.extend([
         "at",
         "distro",
@@ -404,7 +402,6 @@ fn what_the_window_is_told_has_exactly_these_fields() {
         },
         timed_out: false,
         took_ms: 1,
-        #[cfg(tisty_flag = "plugin_api_next")]
         wrote: None,
     };
     assert_eq!(

@@ -16,11 +16,8 @@ test("CI runs every test there is behind a flag that ships off", () => {
   assert.deepEqual(untested({ workflow, flags, crates, probes }), []);
 });
 
-// What a plugin of 1.0 keeps has tests of its own, and this one goes away as soon as it has shipped on.
-const GOES_AWAY = "plugin_api_next";
-
 test("CI runs every test there is without each flag that ships on", () => {
-  for (const one of shippedOn(features).filter((one) => one !== GOES_AWAY))
+  for (const one of shippedOn(features))
     assert.deepEqual(untested({ workflow, flags: [`-${one}`], crates, probes: [] }), [], one);
 });
 

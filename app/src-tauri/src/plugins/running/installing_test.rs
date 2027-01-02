@@ -1077,10 +1077,6 @@ fn refusals_with_a_name_carry_it_as_what_they_are_about() {
         ("reserved", Some("Diario".to_owned()))
     );
     assert_eq!(
-        code(&Refused::ReviewedFence("mermaid")),
-        ("reviewedFence", Some("mermaid".to_owned()))
-    );
-    assert_eq!(
         code(&Refused::WarningUnread("network.fetch".to_owned())),
         ("warningUnread", Some("network.fetch".to_owned()))
     );

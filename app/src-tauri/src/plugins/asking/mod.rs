@@ -1,31 +1,22 @@
 pub(crate) mod agents;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod aside;
 pub(crate) mod changed;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod files;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod hanging;
 pub(crate) mod letting;
 pub(crate) mod linked;
 pub(crate) mod linked_places;
 pub(crate) mod opening;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod placed;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod reviews;
 pub(crate) mod run_once;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod scripts;
 // Whole, and only links go through it yet: each other way out does as it is connected.
 #[allow(dead_code)]
 pub(crate) mod sends;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod sign_in;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod site;
 pub(crate) mod tasks;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod versions;
 pub(crate) mod words;
 pub(crate) mod writing;
@@ -42,6 +33,5 @@ pub(crate) const HEARS_ONE_IS_GONE: &[fn(&std::path::Path, &str)] = &[
     |_, plugin| agents::resolve::disown(plugin),
     |_, plugin| agents::write::disown(plugin),
     |_, plugin| agents::hooks::disown(plugin),
-    #[cfg(tisty_flag = "plugin_api_next")]
     |_, plugin| aside::disown(plugin),
 ];

@@ -258,10 +258,10 @@ fn a_read_waits_for_what_is_left_over_and_never_gets_ahead_of_a_write() {
 }
 
 #[test]
-fn what_only_reads_waits_longer_than_the_window_once_the_next_minor_is_served() {
+fn what_only_reads_waits_longer_than_the_window() {
     for method in READS {
         assert!(!waits(*method), "{method:?}");
-        assert_eq!(patience(*method).is_some(), NEXT, "{method:?}");
+        assert!(patience(*method).is_some(), "{method:?}");
     }
     for door in tisty_plugin::family::doors() {
         let wait = patience(Method::Next(door)).unwrap();

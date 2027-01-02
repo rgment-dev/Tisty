@@ -35,11 +35,9 @@ pub(crate) mod calls;
 
 use crate::plugins::asking::run_once;
 use crate::plugins::asking::words::Words;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::calls::docs::listing;
 use crate::plugins::calls::docs::{blocks, cards, draw, entries, searched as docs_searched};
 use crate::plugins::calls::links::file;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::calls::links::network;
 use crate::plugins::calls::tasks::{cards as task_cards, searched as tasks_searched};
 use crate::plugins::calls::{linked, links::drawn as links, notices};
@@ -47,18 +45,14 @@ pub(crate) use crate::plugins::door::lacks;
 pub use crate::plugins::door::standing::{folders_kept, folders_of, knocked};
 use crate::plugins::kept::bases::with_bases_here;
 pub use crate::plugins::kept::os_folders::FolderKept;
-#[cfg(tisty_flag = "plugin_api_next")]
 use crate::plugins::kept::promised;
 use crate::plugins::kept::searching as search;
-#[cfg(any(test, tisty_flag = "plugin_api_next"))]
 pub(crate) use agents::undone;
 pub use calls::{Calls, Ticket};
 #[cfg(test)]
 pub use calls::{MOST_EARLY, MOST_RUNNING};
-#[cfg(any(test, tisty_flag = "plugin_api_next"))]
 pub use calls::{patience, until_free};
 use lacks::Lacks;
-#[cfg(tisty_flag = "plugin_api_next")]
 pub use notices::of_a_mirror as notice_of_a_mirror;
 #[allow(unused_imports, reason = "Windows brings a press back by an address")]
 pub use notices::pressed as notice_pressed;
@@ -355,7 +349,7 @@ pub fn answer_in(
 }
 
 // The session lock is held only to take the state's snapshot; the snapshot is dropped before any file or index is read.
-#[cfg(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks")))]
+#[cfg(any(test, tisty_flag = "plugin_talks"))]
 pub fn call_until(
     session: &Mutex<Session>,
     record: &Installed,
@@ -374,19 +368,16 @@ fn called(
     args: &Value,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Value, Fault> {
-    #[cfg(tisty_flag = "plugin_api_next")]
     promised::taken(pass.speaks_next(), method, args)?;
     // The window may since have taken a reading older than what the plugin heard. A store nobody can read now is no refusal.
     if held(session).behind() {
         let _ = caught_up(session);
     }
-    #[cfg(tisty_flag = "plugin_api_next")]
     if crate::plugins::calls::store::answers(method) {
         return crate::plugins::calls::store::call(session, pass, method, args, stopped);
     }
     if linked::answers(method) {
         let said = linked::answer(session, pass, method, args, stopped)?;
-        #[cfg(tisty_flag = "plugin_api_next")]
         let said = promised::to(pass.speaks_next(), method, said);
         return Ok(said);
     }
@@ -404,12 +395,10 @@ fn called(
     if crate::plugins::calls::tasks::answers(method) {
         return Ok(crate::plugins::calls::tasks::call(session, pass, method, args, stopped)?.said);
     }
-    #[cfg(tisty_flag = "plugin_api_next")]
     if network::answers(method, args) {
         let (asked, paths) = network::asked(session, pass, args, stopped)?;
         return finish_until(Planned::Network(asked), &paths, None, stopped);
     }
-    #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(said) = listing::answered(session, pass, method, args, stopped) {
         return said;
     }
@@ -422,7 +411,6 @@ fn called(
         let session = held(session);
         (Arc::clone(&session.state), session.paths.clone())
     };
-    #[cfg(tisty_flag = "plugin_api_next")]
     if method == Method::DocsListFolders {
         let said = cards::folders_asked(session, (&state, &paths), pass, args)?;
         return Ok(promised::to(pass.speaks_next(), method, json(&said)?));
@@ -431,7 +419,6 @@ fn called(
     drop(state);
     let words = Words::of(session, pass);
     let said = finish_until(planned?, &paths, Some(&words), stopped)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     let said = promised::to(pass.speaks_next(), method, said);
     Ok(said)
 }
@@ -497,7 +484,6 @@ pub(crate) fn answered(
         }
         _ => why::told_out(fault),
     };
-    #[cfg(tisty_flag = "plugin_api_next")]
     if let Method::Next(door) = method {
         pass.may_go(&session, door.exit).map_err(ended)?;
         let called = crate::plugin_next::Called {
@@ -520,7 +506,6 @@ pub(crate) fn answered(
     if method == Method::NetworkFetch {
         let said = crate::plugins::calls::network::fetch::call(app, label, pass, args, &stopped)
             .map_err(ended)?;
-        #[cfg(tisty_flag = "plugin_api_next")]
         let said = promised::to(pass.speaks_next(), method, said);
         return Ok(said);
     }
@@ -546,7 +531,6 @@ pub(crate) fn answered(
             return Ok(json(&shown.map_err(ended)?)?);
         }
         let written = writing::call(&session, pass, method, args, &hand, &stopped);
-        #[cfg(tisty_flag = "plugin_api_next")]
         if crate::plugins::calls::filing::answer::tries_new(method, args) {
             let place = (app, label, pass);
             return crate::plugins::calls::filing::answer::tried_new(place, args, written)
@@ -562,7 +546,6 @@ pub(crate) fn answered(
         return Ok(crate::plugins::calls::tasks::said(app, pass, written));
     }
     let said = called(&session, pass, method, args, &stopped).map_err(ended)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
     if writes {
         crate::plugins::kept::watches::moved(app, tisty_plugin::watching::STORE, Some(&record.id));
         crate::plugins::kept::mirrors::waking::owned(app, record);

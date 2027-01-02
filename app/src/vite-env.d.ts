@@ -4,5 +4,4 @@
 declare const __TISTY_FLAG_RELAY__: boolean;
 declare const __TISTY_FLAG_PHONE__: boolean;
 declare const __TISTY_FLAG_COMMUNITY_PLUGINS__: boolean;
-declare const __TISTY_FLAG_PLUGIN_API_NEXT__: boolean;
 declare const __TISTY_FLAG_PLUGIN_TALKS__: boolean;

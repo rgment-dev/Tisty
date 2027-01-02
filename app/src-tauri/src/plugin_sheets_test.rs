@@ -781,14 +781,12 @@ fn a_plugin_showing_the_type_of_another_needs_to_write_in_it_too() {
     assert!(room.mounted(&sheets, &approved, id).is_none());
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn next_reader(writes: bool) -> (Installed, Opened) {
     let (mut record, opened) = reader(true, writes);
     record.api = "1.1.0".to_owned();
     (record, opened)
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn mounted_with(room: &Room, all: &[(Installed, Opened)], chosen: &Chosen) -> Option<Mounted> {
     let (sheets, approved) = kept_in(all);
     let id = room.of_kind(OWN_KIND);
@@ -799,7 +797,6 @@ fn mounted_with(room: &Room, all: &[(Installed, Opened)], chosen: &Chosen) -> Op
     sheets.for_doc(&approved, chosen, &root, &now.state, kept, today)
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn named(plugin: Option<&str>) -> Chosen {
     Chosen {
         kinds: [(OWN_KIND.to_owned(), plugin.map(str::to_owned))].into(),
@@ -808,7 +805,6 @@ fn named(plugin: Option<&str>) -> Chosen {
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn one_that_only_reads_shows_the_type_of_another_once_chosen_and_says_it_cannot_write() {
     let room = room();
@@ -819,7 +815,6 @@ fn one_that_only_reads_shows_the_type_of_another_once_chosen_and_says_it_cannot_
     assert!(!got.sheet.writable);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn one_that_only_reads_takes_the_type_of_another_from_nobody_unasked() {
     let room = room();
@@ -837,7 +832,6 @@ fn one_that_only_reads_takes_the_type_of_another_from_nobody_unasked() {
     assert!(mounted_with(&room, &all, &named(Some("gone"))).is_none());
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn without_write(mut one: (Installed, Opened)) -> (Installed, Opened) {
     one.0.granted.retain(|grant| grant.id != "docs.write");
     // Taken back while required, the plugin would not open at all.
@@ -849,7 +843,6 @@ fn without_write(mut one: (Installed, Opened)) -> (Installed, Opened) {
     one
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn one_whose_write_is_taken_back_still_shows_the_type_it_was_chosen_for_and_only_reads() {
     let room = room();
@@ -861,7 +854,6 @@ fn one_whose_write_is_taken_back_still_shows_the_type_it_was_chosen_for_and_only
     assert!(!got.sheet.writable);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn one_nobody_chose_loses_the_type_of_another_when_its_write_is_taken_back() {
     let room = room();
@@ -874,7 +866,6 @@ fn one_nobody_chose_loses_the_type_of_another_when_its_write_is_taken_back() {
     assert!(got.is_none());
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn being_written_down_as_who_shows_a_type_is_not_being_chosen_for_it() {
     let room = room();
@@ -929,7 +920,6 @@ fn a_type_left_as_markdown_can_go_back_to_the_one_that_makes_it() {
     assert!(ways.is_ok());
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn one_let_write_only_in_another_folder_leaves_the_document_as_markdown_though_chosen() {
     let room = room();
@@ -946,7 +936,6 @@ fn one_let_write_only_in_another_folder_leaves_the_document_as_markdown_though_c
     assert!(got.is_none());
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn the_official_diary_whose_write_is_taken_back_still_opens_the_diary_unasked_and_only_reads() {
     let room = room();
@@ -962,7 +951,6 @@ fn the_official_diary_whose_write_is_taken_back_still_opens_the_diary_unasked_an
     assert!(!got.sheet.writable);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn another_official_that_only_reads_does_not_take_the_diary_unasked() {
     let room = room();
@@ -991,7 +979,6 @@ fn another_official_that_only_reads_does_not_take_the_diary_unasked() {
     assert!(!asked.unwrap().sheet.writable);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn one_made_for_the_first_api_still_needs_to_write_in_the_type_of_another() {
     let room = room();
@@ -999,7 +986,6 @@ fn one_made_for_the_first_api_still_needs_to_write_in_the_type_of_another() {
     assert!(mounted_with(&room, &[reader(true, false)], &named(Some("reader"))).is_none());
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn carding(id: &str, kind: &str) -> (Installed, Opened) {
     let (mut who, mut one) = match owner_of(kind) == Some(id) {
         true => notebook(true, true),
@@ -1016,7 +1002,6 @@ fn carding(id: &str, kind: &str) -> (Installed, Opened) {
     (who, one)
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_card_over_the_type_of_another_is_told_as_new_and_leaving_it_out_leaves_the_sheet() {
     let room = room();
@@ -1049,7 +1034,6 @@ fn a_card_over_the_type_of_another_is_told_as_new_and_leaving_it_out_leaves_the_
     );
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn leaving_out_the_card_of_another_does_not_leave_out_the_one_of_its_maker() {
     let room = room();
@@ -1319,7 +1303,6 @@ fn the_title_of_a_sheet_of_ideas_closed_to_plugins_is_not_told_from_a_page_under
     assert_eq!(got.sheet.page_of_title, None);
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_page_names_what_it_is_of_and_its_day_to_a_plugin_of_the_next_minor_alone() {
     let room = room();

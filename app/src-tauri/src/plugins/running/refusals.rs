@@ -56,7 +56,6 @@ pub fn code(refused: &Refused) -> (&'static str, Option<String>) {
         Refused::ApiAhead(version) => ("apiAhead", Some(version.to_string())),
         Refused::UnknownPermission(id) => ("unknownPermission", Some(id.clone())),
         Refused::ReservedId(name) | Refused::TistysName(name) => ("reserved", Some(name.clone())),
-        Refused::ReviewedFence(language) => ("reviewedFence", Some((*language).to_owned())),
         Refused::WarningUnread(id) => ("warningUnread", Some(id.clone())),
         Refused::AlreadyInstalled(id) => ("alreadyInstalled", Some(id.clone())),
         Refused::NotOffered(id) => ("notOffered", Some(id.clone())),
