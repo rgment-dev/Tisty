@@ -5276,8 +5276,9 @@ export interface TistyMethods {
   /**
    * Tells whether a page of the settings of Tisty is on, off or waiting for the person. Only that,
    * and never why nor what is in it. Of agents it is what Tisty itself adds to the agents of this
-   * computer, and of notices, whether they show on the screen. The other pages have nothing to turn
-   * on or off, so they have no state. Permission `settings.state` (medium). Since 1.1.
+   * computer, and of notices, whether the person lets Tisty show them on the screen, whatever the
+   * system says. The other pages have nothing to turn on or off, so they have no state. Permission
+   * `settings.state` (medium). Since 1.1.
    */
   "settings.check": { args: SettingsCheckArgs; value: SectionChecked };
   /**

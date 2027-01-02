@@ -11,7 +11,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for SettingsCheck {
     const TEXT: Text = Text {
         summary: "Tells whether a page of the settings of Tisty is on, off or waiting for the person.",
-        description: "Only that, and never why nor what is in it. Of agents it is what Tisty itself adds to the agents of this computer, and of notices, whether they show on the screen. The other pages have nothing to turn on or off, so they have no state.",
+        description: "Only that, and never why nor what is in it. Of agents it is what Tisty itself adds to the agents of this computer, and of notices, whether the person lets Tisty show them on the screen, whatever the system says. The other pages have nothing to turn on or off, so they have no state.",
         result: "checked",
         refusals: &[DENIED, INVALID],
         ..NEXT

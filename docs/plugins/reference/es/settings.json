@@ -5,7 +5,7 @@
       "does": "Indica si una sección de Configuración de Tisty está activada, desactivada o espera a la persona.",
       "notes": [
         "Nunca dice por qué, ni qué hay en la sección.",
-        "`agents` abarca las skills y los hooks que el propio Tisty agrega a los agentes de este equipo. `notices` abarca si los avisos se muestran en la pantalla, y nunca es `asks`.",
+        "`agents` abarca las skills y los hooks que el propio Tisty agrega a los agentes de este equipo. `notices` abarca si la persona deja que Tisty muestre avisos en la pantalla, sin contar lo que permita el sistema, y nunca es `asks`.",
         "`window`, `writing` y `storage` no tienen nada que activar o desactivar, así que su estado es `null`."
       ],
       "params": {
