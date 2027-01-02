@@ -265,8 +265,8 @@ impl<'a> Reader<'a> {
         &'b self,
         pass: &'b Pass,
         stopped: &'b dyn Fn() -> bool,
-    ) -> crate::plugin_next::Called<'b> {
-        crate::plugin_next::Called {
+    ) -> crate::plugins::asking::called::Called<'b> {
+        crate::plugins::asking::called::Called {
             app: self.app,
             label: self.label,
             pass,

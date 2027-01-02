@@ -1105,7 +1105,8 @@ fn a_write_tried_again_while_the_store_is_busy_spends_one_turn_of_the_pace() {
 
 #[test]
 fn more_writes_than_the_pace_lets_in_all_land_in_the_order_they_were_sent() {
-    use crate::plugin_bridge::{Calls, patience, until_free};
+    use crate::plugins::door::patience::patience;
+    use crate::plugins::kept::calls::{Calls, until_free};
     let (_tmp, session) = opened();
     let (calls, record, method) = (Calls::default(), writer(), Method::TasksCreate);
     let titles: Vec<String> = (0..MOST_AT_A_TIME + 3)

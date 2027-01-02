@@ -207,7 +207,7 @@ pub(crate) fn taken(
     }
     let let_in = |method| pass.also(method);
     let written = write::write(session, (pass.id(), &let_in), homes, here, ticket)
-        .map_err(|why| Refusal::of(crate::plugin_bridge::undone(why)))?;
+        .map_err(|why| Refusal::of(crate::plugins::kept::why::undone(why)))?;
     // Written already: one that could not be taken out is told apart the next time it is opened.
     let made = written.id.as_deref();
     let made = made.and_then(|file| doc_named(&held(session).state, file).map(|kept| kept.id));
@@ -305,7 +305,7 @@ pub fn call_take(
     let _asked = crate::UNFINISHED.after();
     if let Some((record, true)) = &found {
         crate::plugins::asking::letting::allowed_now(&session, record)
-            .map_err(|why| Refusal::of(crate::plugin_bridge::undone(why)))?;
+            .map_err(|why| Refusal::of(crate::plugins::kept::why::undone(why)))?;
     }
     let (homes, here) = (agents_sync::homes()?, agents_sync::here());
     let written = taken(

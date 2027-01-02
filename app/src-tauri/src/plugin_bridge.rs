@@ -15,11 +15,14 @@ use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 
 use crate::plugins::Pass;
+use crate::plugins::asking::called::Called;
 use crate::plugins::asking::letting;
 use crate::plugins::asking::writing::{self, HandAt};
 use crate::plugins::door::pass;
+pub(crate) use crate::plugins::door::patience::patience;
 use crate::plugins::door::standing;
 use crate::plugins::kept::approved::{Approved, Package};
+use crate::plugins::kept::calls::{Calls, Ticket, until_free};
 use crate::plugins::kept::captured::Captured;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::os_folders::Doors;
@@ -30,8 +33,6 @@ use crate::{Session, held};
 
 #[path = "plugin_bridge_agents.rs"]
 pub mod agents;
-#[path = "plugin_bridge_calls.rs"]
-pub(crate) mod calls;
 
 use crate::plugins::asking::run_once;
 use crate::plugins::asking::words::Words;
@@ -46,11 +47,6 @@ use crate::plugins::door::standing::{folders_of, knocked};
 use crate::plugins::kept::bases::with_bases_here;
 use crate::plugins::kept::promised;
 use crate::plugins::kept::searching as search;
-pub(crate) use agents::undone;
-pub use calls::{Calls, Ticket};
-#[cfg(test)]
-pub use calls::{MOST_EARLY, MOST_RUNNING};
-pub use calls::{patience, until_free};
 pub use notices::of_a_mirror as notice_of_a_mirror;
 #[allow(unused_imports, reason = "Windows brings a press back by an address")]
 pub use notices::pressed as notice_pressed;
@@ -432,10 +428,10 @@ pub async fn plugin_call(
         .ok_or(Refused::Stopped)?;
     let method = Method::named(&method).ok_or(Refused::Unknown)?;
     let pass = pass::let_in(record, method)?;
-    let until = calls::patience(method);
+    let until = patience(method);
     let (app, calls) = (window.app_handle(), window.state::<Calls>());
     let (pass, asked) = (Arc::new(pass), Arc::new((args, hand, page)));
-    calls::until_free(&calls, (&id, &call), until, |ticket| {
+    until_free(&calls, (&id, &call), until, |ticket| {
         let (app, label) = (app.clone(), window.label().to_owned());
         let (pass, asked) = (Arc::clone(&pass), Arc::clone(&asked));
         // Off the async runtime: a plugin keeping its calls busy never holds a thread the window needs.
@@ -478,7 +474,7 @@ pub(crate) fn answered(
     };
     if let Method::Next(door) = method {
         pass.may_go(&session, door.exit).map_err(ended)?;
-        let called = crate::plugin_next::Called {
+        let called = Called {
             app,
             label,
             pass,

@@ -3,8 +3,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::moves::{seated, shower};
 use super::*;
-use crate::plugin_bridge::{Calls, patience, until_free};
 use crate::plugins::door::pass::testing::passing;
+use crate::plugins::door::patience::patience;
+use crate::plugins::kept::calls::{Calls, until_free};
 
 fn lock_of(at: PathBuf) -> File {
     let file = File::options()

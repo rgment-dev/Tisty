@@ -167,9 +167,9 @@ fn a_page_closed_or_a_permission_taken_back_cuts_the_recording_and_leaves_nothin
     use serde_json::json;
     use tisty_plugin::record::Installed;
 
-    use crate::plugin_bridge::Calls;
     use crate::plugins::door::pass::testing::pass;
     use crate::plugins::kept::approved::Approved;
+    use crate::plugins::kept::calls::Calls;
 
     let record = |granted: bool| {
         let asked = json!({ "id": "device.record", "required": false, "reach": "everything" });

@@ -58,7 +58,7 @@ pub async fn plugin_history_yes(
     let record = approved
         .record(&id)
         .ok_or_else(|| crate::Refusal::of("gone"))?;
-    let refused = |why| crate::Refusal::of(crate::plugin_bridge::undone(why));
+    let refused = |why| crate::Refusal::of(crate::plugins::kept::why::undone(why));
     let pass = asking(&record).map_err(refused)?;
     crate::elsewhere(move || {
         let _asked = crate::UNFINISHED.after();

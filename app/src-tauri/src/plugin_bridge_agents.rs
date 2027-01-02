@@ -4,7 +4,6 @@ use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 
-use super::Calls;
 use crate::Session;
 use crate::plugins::Pass;
 use crate::plugins::asking::agents::trying::{self, Ended};
@@ -15,6 +14,8 @@ use crate::plugins::asking::words::Words;
 use crate::plugins::asking::writing;
 use crate::plugins::door::pass;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::calls::Calls;
+use crate::plugins::kept::why::undone;
 
 pub(crate) fn again(record: &Installed) -> impl Fn(Method) -> Result<Pass, Refused> {
     |method| pass::let_in(record.clone(), method)
@@ -99,14 +100,6 @@ pub async fn plugin_docs_shown(
         .await
         .map_err(|_| Refused::Failed)?
         .map_err(crate::plugins::kept::why::told_out)
-}
-
-pub(crate) fn undone(why: Refused) -> &'static str {
-    match why {
-        Refused::Failed => "notWritten",
-        Refused::Changed | Refused::Missing | Refused::Behind => "changed",
-        _ => "notDone",
-    }
 }
 
 /// `back`: whether an agent gets again its own entry, which Tisty had taken out, once the hook leaves.
