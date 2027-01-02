@@ -2014,7 +2014,14 @@ test("the kit of 1.1", async (t) => {
     assert.deepEqual(updatedNext(sdk, { from }), { is: "brought", ref: "plugin-api-v1.1.0", changed: ["api.d.ts"] });
     assert.deepEqual([types(), led(plugin), offered(sdk)], ["1.1", undefined, undefined]);
     assert.deepEqual(updatedNext(sdk, { from }), { is: "current", ref: "plugin-api-v1.1.0" });
-    assert.match(grown(plugin, { ...MANIFEST, api: "1.1.0" }).join("\n"), /has more fields since then/);
+    const grew = (said) => grown(plugin, { ...MANIFEST, api: "1.1.0" }, said).join("\n");
+    for (const said of [
+      "error TS2741: Property 'b' is missing in type 'A' but required in type 'B'.",
+      "error TS2739: Type 'A' is missing the following properties from type 'B': b, c",
+      "error TS2740: Type 'A' is missing the following properties from type 'B': b, c, d, e, and 2 more.",
+      "error TS2345: Argument of type 'A' is not assignable to parameter of type 'B'.\n      Property 'b' is missing in type 'A' but required in type 'B'.",
+    ]) assert.match(grew(said), /has more fields since then/, said);
+    assert.equal(grew("error TS2339: Property 'titel' does not exist on type 'TaskCard'."), "");
 
     asks("1.0.0");
     const { publish: publishOlder, from: older } = publishedKit("before its types", { "rules.json": apiIs("1.0.0") });
