@@ -87,6 +87,8 @@ export interface ScriptsSheet {
   readonly scripts: readonly ScriptShown[];
   /** All of it was approved before. */
   readonly whole: boolean;
+  /** All it asks is to resume what the person paused, with nothing new. */
+  readonly resumes: boolean;
   readonly items: readonly ScriptCalls[];
 }
 

@@ -526,7 +526,7 @@ fn one_the_person_paused_is_asked_for_with_the_same_words_and_only_their_yes_res
 
     pause(home, (ID, &name), true).unwrap();
     let (question, sheet) = asks(home, both());
-    assert!(!sheet.whole && sheet.items.is_empty());
+    assert!(!sheet.whole && sheet.resumes && sheet.items.is_empty());
     let told: Vec<_> = sheet
         .scripts
         .iter()
@@ -538,6 +538,16 @@ fn one_the_person_paused_is_asked_for_with_the_same_words_and_only_their_yes_res
         "nothing is asked of the one that runs"
     );
     assert!(scripts::was_paused(home, ID, &name), "asking lifts nothing");
+    let other_words = json!({ "name": name, "script": "exit 1" });
+    for more in [
+        json!({ "name": named("new"), "script": "exit 0" }),
+        other_words,
+    ] {
+        let beside = json!({ "scripts": [one(&other), more] });
+        assert!(!asks(home, beside).1.resumes);
+    }
+    let mixed = json!({ "scripts": [one(&name), { "name": named("new"), "script": "exit 0" }] });
+    assert!(!asks(home, mixed).1.resumes);
 
     let items = agrees(home, &question).unwrap();
     assert_eq!(items.len(), 2);

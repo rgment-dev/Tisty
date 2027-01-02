@@ -111,6 +111,8 @@ pub struct Sheet {
     scripts: Vec<Shown>,
     /// All of it was approved before, so there is nothing to ask.
     whole: bool,
+    /// All it asks is to resume what the person paused, with nothing new.
+    resumes: bool,
     items: Vec<ScriptCalls>,
 }
 
@@ -399,18 +401,19 @@ fn question(
     };
     let names: Vec<String> = wanted.iter().map(|taken| taken.one.name.clone()).collect();
     let misnamed = |one: &Wanted| scripts::misnamed(&one.name, &one.script);
-    let covered = |one: &Wanted| match scripts::kept(home, owner, &one.name) {
+    let approved = |one: &Wanted| match scripts::kept(home, owner, &one.name) {
         Kept::Here(before) => {
-            let asks = match before.rest {
-                Some(scripts::Rest::PlaceTaken) => true,
-                // No yes could be kept to one that would be refused as new.
-                Some(scripts::Rest::Paused) => misnamed(one).is_none(),
-                Some(_) | None => false,
-            };
-            before.covers(one) && !changed(&one.name) && !asks
+            let same = before.covers(one)
+                && !changed(&one.name)
+                && before.rest != Some(scripts::Rest::PlaceTaken);
+            same.then_some(before.rest)
         }
-        Kept::Absent | Kept::Unread => false,
+        Kept::Absent | Kept::Unread => None,
     };
+    let paused = |one: &Wanted| approved(one) == Some(Some(scripts::Rest::Paused));
+    // No yes could be kept to one that would be refused as new.
+    let covered =
+        |one: &Wanted| approved(one).is_some() && !(paused(one) && misnamed(one).is_none());
     let new: Vec<Taken> = wanted
         .into_iter()
         .filter(|taken| !covered(&taken.one))
@@ -449,6 +452,7 @@ fn question(
         print: printed(json(&bare)?.to_string().as_bytes()),
         scripts,
         whole,
+        resumes: !whole && new.iter().all(|taken| paused(&taken.one)),
         items: match whole {
             true => calls(home, owner, &names),
             false => Vec::new(),
