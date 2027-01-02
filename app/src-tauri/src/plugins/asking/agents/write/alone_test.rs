@@ -34,13 +34,22 @@ fn folders(lab: &Lab) -> Vec<String> {
 impl Lab {
     /// The question promises no file, and its yes writes none.
     fn only_saves(&self, method: Method, args: Value) -> Written {
-        let asked = self.asks(method, args).unwrap();
+        self.only_says_yes(&self.asks(method, args).unwrap())
+    }
+
+    fn only_moves(&self, file: &str, more: Value, does: &str) {
+        let asked = self.moves(&[file], more).unwrap();
+        assert_eq!(asked["does"], does, "{asked}");
+        self.only_says_yes(&asked);
+    }
+
+    fn only_says_yes(&self, asked: &Value) -> Written {
         for none in ["files", "untouched", "loses", "loose"] {
             assert_eq!(asked[none], json!([]), "{none}: {asked}");
         }
         assert_eq!(asked["savesOnly"], true, "{asked}");
         let (home, book) = (self.home(), self.ledger());
-        let done = self.yes(&asked).unwrap();
+        let done = self.yes(asked).unwrap();
         assert_eq!((self.home(), self.ledger()), (home, book));
         assert!(done.left.is_empty());
         done
@@ -146,9 +155,64 @@ fn for_an_assistant_turned_off_the_document_is_made_and_its_file_waits() {
 }
 
 #[test]
-fn moving_one_still_needs_the_sync_that_writes_its_files() {
+fn a_newcomer_moves_one_to_this_computer_and_its_header_says_so() {
     let lab = newcomer();
     let file = lab.makes(VOICE);
+    let mine = lab.mine();
+    lab.only_moves(&file, json!({ "folder": mine.to_string() }), "goesHere");
+    assert_eq!(lab.folder_of(&file), Some(mine));
+    let me = held(&lab.lent.session).store.device().0.clone();
+    assert!(lab.body(&file).contains(&format!("on-{me}")));
+    assert!(lab.approved(&file));
+}
+
+#[test]
+fn a_newcomer_puts_one_away_and_takes_it_out() {
+    let mut lab = newcomer();
+    let file = lab.makes(VOICE);
+    lab.only_moves(&file, json!({ "archived": true }), "goesOut");
+    let locked = grant("docs.locked", Reach::Everything);
+    lab.record.declared.push(locked.clone());
+    lab.record.granted.push(locked);
+    lab.only_moves(&file, json!({ "archived": false }), "goesAll");
+    assert!(lab.approved(&file));
+}
+
+#[test]
+fn with_nobody_keeping_the_files_a_place_with_other_words_is_told_before_a_move() {
+    if !plugins_run_here() {
+        return;
+    }
+    let mut room = rules_room();
+    let file = applied(&mut room, "voice.md", "Speak softly.\n");
+    let mut lab = both(room);
+    let away = lab.moves(&[&file], json!({ "archived": true })).unwrap();
+    lab.yes(&away).unwrap();
+    nobody_shows_the_folder(&held(&lab.lent.session).paths);
+    std::fs::write(lab.at(VOICE_AT), "Theirs.\n").unwrap();
+    let locked = grant("docs.locked", Reach::Everything);
+    lab.record.declared.push(locked.clone());
+    lab.record.granted.push(locked);
+
+    let asked = lab.moves(&[&file], json!({ "archived": false })).unwrap();
+
+    assert_eq!(asked["savesOnly"], true, "{asked}");
+    let untouched = left_as_they_are(&asked);
+    assert!(!untouched.is_empty(), "{asked}");
+    assert!(untouched.iter().all(|(_, why)| *why == "asks"), "{asked}");
+    let home = lab.home();
+    lab.yes(&asked).unwrap();
+    assert_eq!(lab.home(), home);
+}
+
+#[test]
+fn words_nobody_approved_are_not_moved_for_a_newcomer_either() {
+    let lab = newcomer();
+    let file = lab.makes(VOICE);
+    let now = held(&lab.lent.session);
+    let at = now.paths.docs().join(format!("{file}.md"));
+    drop(now);
+    std::fs::write(at, VOICE.replace("voice.md", "other.md")).unwrap();
     let moved = lab.moves(&[&file], json!({ "archived": true }));
-    assert_eq!(moved, Err(Refused::AgentsOff));
+    assert_eq!(moved, Err(Refused::Unfit));
 }

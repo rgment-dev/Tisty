@@ -20,10 +20,14 @@ import PathSaid from "./PathSaid";
 import { plainToSee } from "./unseen";
 
 /** Why no file is listed: nothing applies here, or Tisty keeps no file of an agent here. */
-const unchanged = ({ elsewhere, savesOnly }: AgentsAsked) => {
+const unchanged = ({ does, elsewhere, savesOnly }: AgentsAsked) => {
   if (elsewhere) return "pluginAgentsNotHere";
-  return savesOnly ? "pluginAgentsSavesOnly" : "pluginAgentsNoFile";
+  if (!savesOnly) return "pluginAgentsNoFile";
+  return GOES.has(does) ? "pluginAgentsMovesOnly" : "pluginAgentsSavesOnly";
 };
+
+const means = ({ does, savesOnly }: AgentsAsked) =>
+  does === "goesOut" && savesOnly ? "pluginAgentsGoesOutOnly" : MEANS[does];
 
 const TITLE = {
   applies: "pluginAgentsAppliesTitle",
@@ -245,7 +249,7 @@ export default function PluginAgentsAsking({
     >
       <p className="text-[13px] leading-relaxed text-soft">
         {goes && asked.to && `${fill("pluginAgentsGoesTo", plainToSee(asked.to))} `}
-        {fill(MEANS[asked.does], whom)}
+        {fill(means(asked), whom)}
         {asked.everywhere && ` ${t("pluginAgentsEverywhere")}`}
         {MADE.has(asked.does) && !asked.everywhere && ` ${t("skillNewHere")}`}
       </p>

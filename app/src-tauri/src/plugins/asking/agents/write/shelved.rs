@@ -8,7 +8,7 @@ use tisty_plugin::calls::Fault;
 use tisty_plugin::calls::filing::DocsMove;
 
 use super::worded::{Beyond, same_skill};
-use super::{Change, Desk, Wish};
+use super::{Change, Desk, Left, Wish};
 use crate::Session;
 use crate::answers::agents_draft::Drafts;
 use crate::answers::agents_sync::bodies;
@@ -35,7 +35,6 @@ struct Going<'a> {
 impl Desk<'_> {
     /// Its folder says whose computer a document is for, so its header is made to say the same.
     pub(super) fn shelved(&self, wish: Wish, asked: DocsMove) -> Result<Option<Change>, Fault> {
-        self.kept_up()?;
         let route = routed(self.session, self.pass, asked, true)?;
         if route.ops.is_empty() {
             return Ok(None);
@@ -66,7 +65,10 @@ impl Desk<'_> {
             .fold(drafts, |all, one| all.rewritten(&one.file, &one.whole));
         let expected = self.expected(&drafts);
         let named: Vec<&str> = all.iter().map(|one| one.was.file.as_str()).collect();
-        let untouched = self.untouched(&expected, &named);
+        let mut untouched = self.untouched(&expected, &named);
+        // A place with other words is told even when nobody here keeps the files.
+        untouched.retain(|one| self.rounds || one.why == Left::Asks);
+        let expected = self.promised(expected);
         let leaves: BTreeSet<String> = all
             .iter()
             .filter(|one| !one.stays)
