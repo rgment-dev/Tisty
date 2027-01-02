@@ -454,7 +454,7 @@ export interface ReviewCard {
    * not read it, or for anything else.
    */
   readonly before: Thing | null;
-  /** Who it comes from. */
+  /** Who it comes from. Another plugin is told of without its name. */
   readonly by: MadeBy;
   /**
    * Which computer it was written on, or null when Tisty does not know, as for the file of a clash.

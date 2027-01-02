@@ -14914,7 +14914,7 @@
                 "$ref": "#/components/schemas/MadeBy"
               }
             ],
-            "description": "Who it comes from."
+            "description": "Who it comes from. Another plugin is told of without its name."
           },
           "computer": {
             "anyOf": [

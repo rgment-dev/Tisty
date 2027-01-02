@@ -1048,6 +1048,28 @@ fn kinds_tell_changes_from_what_is_new() {
 }
 
 #[test]
+fn a_card_names_no_plugin_but_the_one_that_asks() {
+    let room = room();
+    let who = all_of_it();
+    let painter = Whose {
+        plugin: "painter".to_owned(),
+        loose: false,
+    };
+    let removed = room.lay(&published(), None, None, UNO, 1);
+    Shelf::of(&room.paths()).left_by(&published()).unwrap();
+    let mine = room.lay(&published(), None, None, DOS, 2);
+    let theirs = room.lay(&painter, None, None, TRES, 3);
+
+    let by = |review: &str| room.card_of(&who, review)["by"].clone();
+    assert_eq!(by(&mine), json!({ "kind": "plugin", "name": WHO }));
+    for another in [&theirs, &removed] {
+        assert_eq!(by(another), json!({ "kind": "plugin", "name": null }));
+    }
+    let listed = room.listed(&who, json!({})).to_string();
+    assert!(!listed.contains("painter"), "{listed}");
+}
+
+#[test]
 fn a_card_says_what_waits_and_whether_it_is_the_plugins_own() {
     let room = room();
     let page = room.page(UNO);

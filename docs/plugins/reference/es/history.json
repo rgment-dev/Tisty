@@ -785,7 +785,7 @@
       "is": "Algo que espera una decisión de la persona.",
       "fields": {
         "at": "Cuándo llegó, en UTC. En un choque, cuándo cambió el último de los dos lados.",
-        "by": "De quién viene.",
+        "by": "De quién viene. Otro plugin aparece sin su nombre: `name` es `null`.",
         "kind": "Tipo de pendiente.",
         "mine": "`true` si lo propuso el propio plugin, así que puede retirarlo.",
         "of": "Sobre qué es, o `null` si todavía no existe.",
