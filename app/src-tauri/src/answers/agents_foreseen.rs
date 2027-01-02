@@ -55,7 +55,7 @@ pub struct Foreseen {
 }
 
 /// What drafts would do. It holds no ledger nor round, so nothing worked out over words not yet said can be written.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Expected {
     pub touched: Vec<Touched>,
     pub files: BTreeSet<String>,

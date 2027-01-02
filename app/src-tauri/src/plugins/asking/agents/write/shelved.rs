@@ -35,6 +35,7 @@ struct Going<'a> {
 impl Desk<'_> {
     /// Its folder says whose computer a document is for, so its header is made to say the same.
     pub(super) fn shelved(&self, wish: Wish, asked: DocsMove) -> Result<Option<Change>, Fault> {
+        self.kept_up()?;
         let route = routed(self.session, self.pass, asked, true)?;
         if route.ops.is_empty() {
             return Ok(None);

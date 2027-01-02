@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use tisty_core::api::syncing::agents::{self, Card, GLOBAL, Gate, Kind, Ledger, Seen};
-use tisty_core::event::{DeviceId, DocAdd, Filed, Said};
+use tisty_core::event::{DeviceId, DocAdd, Filed, FolderAdd, Said};
 use tisty_core::model::{Folder, FolderId, Kept};
 use tisty_core::{Op, State};
 
@@ -105,6 +105,26 @@ impl Rooms {
         let name = places::room_of(level).unwrap_or(GLOBAL_FOLDER);
         self.room(state, self.own, name)
     }
+}
+
+/// AGENTS for a person who has none, with the folder all of them share.
+pub(crate) fn root_made(state: &State) -> (FolderId, Vec<Op>) {
+    let root = ulid::Ulid::generate();
+    let orders = state.under(None).into_iter().map(|one| one.order.as_str());
+    let made = Op::FolderAdd {
+        id: root,
+        d: FolderAdd {
+            name: places::FOLDER.to_owned(),
+            order: tisty_core::order::last_of(orders),
+            parent: None,
+            icon: Some(places::ICON.to_owned()),
+            color: Some(places::HUE.to_owned()),
+            computer: None,
+        },
+    };
+    let mut ops = vec![made];
+    agents::room(state, &mut ops, root, GLOBAL_FOLDER);
+    (root, ops)
 }
 
 pub(crate) fn subfolders_made(session: &mut Session, homes: &Homes, ledger: &Ledger) -> Answer<()> {

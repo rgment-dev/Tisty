@@ -437,6 +437,16 @@ describe("the dialog of a change to Agents", () => {
     expect(dialog.textContent).toContain(t("pluginAgentsNotHere"));
   });
 
+  it("says only the document is saved where Tisty keeps no file of an agent", async () => {
+    render(<PluginAsking />);
+    call.mockResolvedValue(looked({ does: "founds", savesOnly: true, files: [] }));
+    void ask();
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain(t("pluginAgentsSavesOnly"));
+    expect(dialog.textContent).not.toContain(t("pluginAgentsNoFile"));
+  });
+
   it("names the folders a moved skill leaves behind", async () => {
     render(<PluginAsking />);
     const left = ["~/.agents/skills/x", "~/.claude/skills/x"];
@@ -821,6 +831,7 @@ const WORDS = [
   "pluginAgentsFiles",
   "pluginAgentsNoFile",
   "pluginAgentsNotHere",
+  "pluginAgentsSavesOnly",
   "pluginAgentsFileMakes",
   "pluginAgentsFileChanges",
   "pluginAgentsFileRemoves",

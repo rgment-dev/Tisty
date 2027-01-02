@@ -18,7 +18,7 @@ use super::agents_rest::{looked_apart, round_apart, uncarded_let_go, untagged};
 use super::agents_switched::{self, Switched};
 use crate::plugin_sheets::agents_unwritten;
 use crate::session::{Aside, Reads};
-use crate::wiring::agents::{self as places, ASSISTANTS, GLOBAL_FOLDER, Homes, Lead, Placed};
+use crate::wiring::agents::{self as places, ASSISTANTS, Homes, Lead, Placed};
 use crate::wiring::shared_skills;
 use crate::{Answer, Refusal, Session, held, signing};
 
@@ -1011,26 +1011,11 @@ pub fn filed(session: &mut Session, bodies: &[(Found, String)]) -> Answer<Vec<(S
         taken.push(order.clone());
         order
     };
-    let folder = |ops: &mut Vec<Op>, name: &str, parent: Option<FolderId>, mark: bool| {
-        let id = parent.map_or_else(ulid::Ulid::generate, |root| agents::sub_id(root, name));
-        ops.push(Op::FolderAdd {
-            id,
-            d: tisty_core::event::FolderAdd {
-                name: name.to_string(),
-                order: String::new(),
-                parent,
-                icon: mark.then(|| places::ICON.to_string()),
-                color: mark.then(|| places::HUE.to_string()),
-                computer: None,
-            },
-        });
-        id
-    };
     let root = match root_of(&session.state) {
         Some(root) => root,
         None => {
-            let root = folder(&mut ops, places::FOLDER, None, true);
-            folder(&mut ops, GLOBAL_FOLDER, Some(root), false);
+            let (root, made) = agents_homes::root_made(&session.state);
+            ops.extend(made);
             root
         }
     };
