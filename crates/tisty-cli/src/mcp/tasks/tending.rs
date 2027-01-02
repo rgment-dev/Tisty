@@ -102,10 +102,10 @@ pub(in crate::mcp) fn task_update(
     }
     if !asked.is_empty() {
         let (state, _) = opened(paths)?;
-        let (id, task) = reaching(&state, &said)?;
+        let (_, task) = reaching(&state, &said)?;
         let patch = asked.patched(&state, task)?;
         let was = before.clone().unwrap_or_else(|| Before::of(task));
-        answers.push(asked.write(paths, id, &task.title, patch, &was)?);
+        answers.push(asked.write(paths, task, patch, &was)?);
     }
     if adds_bells
         && asked.remove_reminders.is_empty()
@@ -356,11 +356,11 @@ impl Asked {
     fn write(
         &self,
         paths: &Paths,
-        id: TaskId,
-        title: &str,
+        task: &Task,
         patch: TaskPatch,
         before: &Before,
     ) -> Result<Value, Refused> {
+        let (id, title) = (task.id, &task.title);
         let mut said = Vec::new();
         let mut kept = json!({ "id": id.to_string(), "title": title });
         let mut was = Map::new();
@@ -398,7 +398,7 @@ impl Asked {
             if !was.is_empty() {
                 kept["was"] = Value::Object(was);
             }
-            naming_tasks::landing(&mut store, id, vec![Op::TaskUpdate { id, d: patch }])?;
+            naming_tasks::landing_as_read(&mut store, task, patch)?;
         }
         if let Some(lead) = self.lead {
             said.push(super::leading::handed(paths, id, lead)?);
