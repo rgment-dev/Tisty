@@ -31,6 +31,7 @@ const ipc = vi.hoisted(() => ({
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string, args: Record<string, unknown> = {}) => {
     ipc.calls.push({ cmd, args });
+    if (cmd === "agents_leads") return Promise.resolve([]);
     if (cmd === "urgent_offered") return Promise.resolve(ipc.urgent);
     if (cmd === "shortcuts_offered") return Promise.resolve(["Ctrl+Alt+T"]);
     if (cmd === "sealing_shown")

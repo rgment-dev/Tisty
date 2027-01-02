@@ -1281,6 +1281,53 @@ fn only_tistys_import_line_leaves_the_agents_own_file() {
     );
 }
 
+#[test]
+fn a_line_the_person_takes_out_leaves_alone_and_stays_noted_as_put() {
+    let mut room = room();
+    let data = room.data.path().to_path_buf();
+    let target = gemini(&room);
+    let (line, other) = ("@shared-a.md", "@shared-b.md");
+    std::fs::create_dir_all(target.at.parent().unwrap()).unwrap();
+    let was = "- likes tea\r\n@shared-a.md\r\n@shared-b.md\r\n```\r\n@shared-a.md\r\n```\r\n";
+    std::fs::write(&target.at, was).unwrap();
+    for one in [line, other] {
+        room.ledger.lead(&target.at, Some(one));
+    }
+    room.ledger.lead(&target.at, None);
+    let noted: Vec<Option<&str>> = room.ledger.leads(&target.at).collect();
+    assert_eq!(noted, [None, Some(line), Some(other)]);
+    assert_eq!(room.ledger.leads(&target.root).count(), 0);
+
+    room.ledger.settle(&target.at, was.as_bytes());
+    assert_eq!(
+        lead_withdrawn(&data, &mut room.ledger, &target, line),
+        Ok(true)
+    );
+    let now = "- likes tea\r\n@shared-b.md\r\n```\r\n@shared-a.md\r\n```\r\n";
+    assert_eq!(read(&target), now);
+    assert!(room.ledger.led(&target.at, Some(line)));
+    let printed_now = printed(now.as_bytes());
+    assert_eq!(
+        room.ledger.written(&target.at),
+        Some(printed_now.as_str()),
+        "what Tisty knew of that file it still knows"
+    );
+    assert_eq!(
+        lead_withdrawn(&data, &mut room.ledger, &target, line),
+        Ok(false)
+    );
+
+    std::fs::write(&target.at, "- of Gemini\n@shared-b.md\n").unwrap();
+    let mut stranger = Ledger::fresh("machine-a");
+    assert_eq!(
+        lead_withdrawn(&data, &mut stranger, &target, other),
+        Ok(true),
+        "it asks for no yes to write in the rest"
+    );
+    assert_eq!(read(&target), "- of Gemini\n");
+    assert_eq!(stranger.written(&target.at), None);
+}
+
 fn gemini(room: &Room) -> Target {
     let mut target = room.target(".gemini/GEMINI.md", Vec::new());
     target.assistant = "gemini".into();

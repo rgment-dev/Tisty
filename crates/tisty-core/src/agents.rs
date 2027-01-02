@@ -68,10 +68,10 @@ pub use rooted::{
 };
 pub use shown::{OwnFront, Shown, own_front, own_front_mended, shown};
 pub use standing::{
-    Standing, Target, adopted, at_rest, bring, for_linux, lacks, lead_in, lead_out, led_at_rest,
-    let_go, overwritable, overwrite, reclaimed, removed, removed_as_written, restorable, restore,
-    restored, round, seen, shipped_copy, standing, the_mirrors, unshipped, unwritten, vanished,
-    wanted, with_line,
+    Standing, Target, adopted, at_rest, bring, for_linux, lacks, lead_in, lead_out, lead_withdrawn,
+    led_at_rest, let_go, overwritable, overwrite, reclaimed, removed, removed_as_written,
+    restorable, restore, restored, round, seen, shipped_copy, standing, the_mirrors, unshipped,
+    unwritten, vanished, wanted, with_line,
 };
 pub use subs::{computer_folder, room, sub_folders, sub_id};
 pub use switched::{Switches, handed_over};

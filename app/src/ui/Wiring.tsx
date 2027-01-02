@@ -24,6 +24,7 @@ import { trustedByHand } from "../wiredHooks";
 import { looked, remember } from "../wslLooked";
 import type { Run, Word } from "./Card";
 import DistroAgents from "./DistroAgents";
+import GeminiLines from "./GeminiLines";
 import type { OnHook } from "./Hooking";
 import { JoinAsk, type JoinWith } from "./MendAsk";
 import { searchField } from "./searchField";
@@ -412,6 +413,8 @@ export default function Wiring({
           {inside[name] && <DistroAgents name={name} held={held} fail={fail} />}
         </section>
       ))}
+
+      <GeminiLines held={held} fail={fail} />
 
       <section className="mt-4">
         <label

@@ -58,6 +58,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::tisty_skills::agents_tisty_skills_leftover,
         answers::tisty_skills::agents_tisty_round,
         answers::agents_sync::agents_lead,
+        answers::agents_leads::agents_leads,
+        answers::agents_leads::agents_lead_out,
         answers::agent_changes::agent_change,
         answers::agent_docs::agent_doc,
         answers::agent_drafts::agents_drafts,

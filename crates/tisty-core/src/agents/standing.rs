@@ -929,13 +929,32 @@ pub fn lead_out(
     if !ledger.consented() {
         return Err(Refused::NoConsent);
     }
-    if linked(target) {
-        return Err(Refused::Linked);
+    match seen(target)? {
+        Some(was) => unled_over(data, ledger, target, line, was),
+        None => Ok(false),
     }
-    let Some(was) = on_disk(&target.at)? else {
+}
+
+/// The same by the word of the person, who needs Tisty to write in no other file for it. The line stays noted as put, so
+/// no round puts it back.
+pub fn lead_withdrawn(
+    data: &Path,
+    ledger: &mut Ledger,
+    target: &Target,
+    line: &str,
+) -> Result<bool, Refused> {
+    let Some(was) = seen(target)? else {
         return Ok(false);
     };
-    unled_over(data, ledger, target, line, was)
+    let settled = ledger.written(&target.at) == Some(printed(&was).as_str());
+    if !unled_over(data, ledger, target, line, was)? {
+        return Ok(false);
+    }
+    if settled && let Some(now) = on_disk(&target.at)? {
+        ledger.settle(&target.at, &now);
+        kept_ledger(data, ledger);
+    }
+    Ok(true)
 }
 
 fn unled_over(

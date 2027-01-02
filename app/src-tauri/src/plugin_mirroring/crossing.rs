@@ -20,7 +20,8 @@ mod hooks;
 use super::stopped::Stopped;
 use super::turn::{self, Look};
 use crate::answers::agents_gate::gated_on;
-use crate::answers::agents_rest;
+use crate::answers::agents_sync::agents_write;
+use crate::answers::{agents_leads, agents_rest};
 use crate::plugin_next::mirror::here::{Ground as Judge, named};
 use crate::plugin_sheets::{lets_mirrors_out, mirrors_agents};
 use crate::plugins::kept::mirrors::Mirrored;
@@ -402,6 +403,11 @@ impl Crossing<'_> {
             }
             (now == was).then_some(()).or_else(|| now.keep(data).ok())
         });
+        let session = held(self.session);
+        let ledger = Ledger::whole(data, self.machine).filter(Ledger::went_over);
+        if let Some(mut ledger) = ledger.filter(|_| agents_write(&*session)) {
+            agents_leads::followed(&session, self.homes, &mut ledger);
+        }
     }
 
     fn ground<'g>(
@@ -476,3 +482,7 @@ mod stopped_tests;
 #[cfg(test)]
 #[path = "crossing_switched_test.rs"]
 mod switched_tests;
+
+#[cfg(test)]
+#[path = "crossing_leads_test.rs"]
+mod leads_tests;

@@ -632,21 +632,42 @@ impl Ledger {
         self.led.insert(led_key(at, line));
     }
 
-    pub fn unlead(&mut self, at: &Path, line: &str) {
-        self.led.remove(&led_key(at, Some(line)));
+    /// The old mark goes with what was known of the whole file; the other lines keep their own.
+    pub fn unlead(&mut self, at: &Path, line: Option<&str>) {
+        self.led.remove(&led_key(at, line));
+        if line.is_none() {
+            self.forget_words(at);
+        }
     }
 
     pub fn led(&self, at: &Path, line: Option<&str>) -> bool {
         self.led.contains(&led_key(at, line))
     }
 
+    /// Every line put in that file, `None` for the one from before each kept its own words.
+    pub fn leads(&self, at: &Path) -> impl Iterator<Item = Option<&str>> {
+        let key = keyed(at);
+        self.led.iter().filter_map(move |one| {
+            let rest = one.strip_prefix(&key)?;
+            match rest.strip_prefix('\n') {
+                Some(line) => Some(Some(line)),
+                None => rest.is_empty().then_some(None),
+            }
+        })
+    }
+
     pub fn forget(&mut self, at: &Path) {
         let key = keyed(at);
-        self.wrote.remove(&key);
-        self.applied.remove(&key);
         let lines = format!("{key}\n");
         self.led
             .retain(|one| *one != key && !one.starts_with(&lines));
+        self.forget_words(at);
+    }
+
+    fn forget_words(&mut self, at: &Path) {
+        let key = keyed(at);
+        self.wrote.remove(&key);
+        self.applied.remove(&key);
         self.stayed.remove(&folded(at));
     }
 

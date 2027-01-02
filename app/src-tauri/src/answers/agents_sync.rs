@@ -1249,10 +1249,7 @@ pub(crate) fn unlead(data: &Path, ledger: &mut Ledger, gone: &Target) {
     };
     // Only a line Tisty took out frees GEMINI.md; one the person took out keeps Gemini paused.
     if agents::lead_out(data, ledger, &lead.target, &lead.line) == Ok(true) {
-        match lead.key() {
-            Some(line) => ledger.unlead(&lead.target.at, line),
-            None => ledger.forget(&lead.target.at),
-        }
+        ledger.unlead(&lead.target.at, lead.key());
         let _ = ledger.keep(data);
     }
 }
