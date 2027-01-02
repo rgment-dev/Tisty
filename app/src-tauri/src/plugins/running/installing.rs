@@ -102,7 +102,7 @@ fn laid_down(
     crate::plugins::kept::settings::forget(private, &record.id)?;
     crate::plugins::kept::drafts::left_behind(private, &record.id);
     #[cfg(tisty_flag = "plugin_talks")]
-    crate::plugin_next::talks::forget(private, &record.id)?;
+    crate::plugins::kept::talks::forget(private, &record.id)?;
     written(cache, record, judged)?;
     // A yes to the one before, given while this one came in, is not this one's.
     let _ = crate::plugins::kept::given_sites::forget(private, &record.id);
@@ -332,7 +332,7 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     crate::plugins::kept::waiting::left(paths, record)?;
     crate::plugins::kept::settings::forget(&paths.private(), &record.id)?;
     #[cfg(tisty_flag = "plugin_talks")]
-    crate::plugin_next::talks::forget(&paths.private(), &record.id)?;
+    crate::plugins::kept::talks::forget(&paths.private(), &record.id)?;
     crate::plugins::kept::trees::forget(&paths.private(), &record.id);
     crate::plugins::kept::folders::forget(&paths.private(), &record.id)?;
     crate::plugins::kept::drawers::forget(&paths.private(), &record.id)?;

@@ -6,12 +6,12 @@ use std::time::Instant;
 use serde_json::{Value, json};
 use tisty_talks::agents::Asks;
 
-use super::super::added;
 use super::*;
 use crate::platform::{Current, Lead as _};
-use crate::plugin_next::talks::told;
+use crate::plugins::calls::talks::told;
+use crate::plugins::kept::talks::added;
 
-const PLAYING: &str = "plugin_next::talks::held::tests::playing_an_agent";
+const PLAYING: &str = "plugins::calls::talks::held::tests::playing_an_agent";
 const PART: &str = "TISTY_TALKS_AGENT";
 const ALIVE: &str = "TISTY_TALKS_ALIVE";
 const LONG: Duration = Duration::from_secs(40);
@@ -195,7 +195,7 @@ fn until(what: &str, ready: impl Fn() -> bool) {
 
 fn said(one: &Talking) -> Vec<String> {
     let part = one.open.read(|talk| told::Part::since(talk, 0));
-    let cover = crate::plugin_next::talks::covering::Cover::new(ulid::Ulid::nil());
+    let cover = crate::plugins::calls::talks::covering::Cover::new(ulid::Ulid::nil());
     let told = part.told(&cover, &|_| crate::plugin_passing::Word::AsIs);
     let texts = told.items.into_iter().filter_map(|one| match one {
         tisty_plugin::calls::talks::TalkPiece::Said { text, .. } => Some(text),
@@ -301,7 +301,7 @@ fn the_ones_that_stay_to_be_read_are_those_that_ended_last() {
 fn one_ended_is_gone_on_with_by_its_name_and_what_the_agent_calls_it_stays_here() {
     let trial = Trial::new();
     let one = trial.at_rest();
-    let earlier = || kept::earlier(&trial.places.private, "one");
+    let earlier = || earlier::earlier(&trial.places.private, "one");
     until("it is kept", || !earlier().is_empty());
     let still = trial.begin("one", Some(earlier().remove(0)));
     assert_eq!(still.err(), Some(Refused::Busy));
@@ -331,7 +331,7 @@ fn sending_is_nothing_without_the_leave_to_open() {
 fn it_begins_where_nothing_was_left_though_it_is_gone_on_with() {
     let trial = Trial::new();
     let one = trial.at_rest();
-    let earlier = || kept::earlier(&trial.places.private, "one");
+    let earlier = || earlier::earlier(&trial.places.private, "one");
     until("it is kept", || !earlier().is_empty());
     std::fs::write(one.start.join("node.cmd"), "@echo left by the agent").unwrap();
     one.open.close();
@@ -346,7 +346,7 @@ fn it_begins_where_nothing_was_left_though_it_is_gone_on_with() {
 fn an_agent_the_person_removes_ends_what_is_open_and_leaves_the_earlier_ones_told() {
     let trial = Trial::new();
     let one = trial.at_rest();
-    let earlier = || kept::earlier(&trial.places.private, "one");
+    let earlier = || earlier::earlier(&trial.places.private, "one");
     until("it is kept", || !earlier().is_empty());
     added::change(&trial.places.private, |all| all.agents.clear()).unwrap();
     goes(&one);
@@ -433,7 +433,7 @@ fn an_answer_too_long_is_cut_and_one_nobody_goes_on_with_closes() {
     assert!(one.open.is_running());
     trial.person(|one| one.limits.rests = 0);
     goes(&one);
-    assert_eq!(kept::earlier(&trial.places.private, "one").len(), 1);
+    assert_eq!(earlier::earlier(&trial.places.private, "one").len(), 1);
 }
 
 mod answers {
@@ -648,7 +648,9 @@ mod answers {
         let trial = Trial::new();
         let one = trial.at_rest();
         let private = &trial.places.private;
-        until("it is kept", || !kept::earlier(private, "one").is_empty());
+        until("it is kept", || {
+            !earlier::earlier(private, "one").is_empty()
+        });
         let its = json!({ "talk": one.id });
 
         let mut heard = get(&trial.talks, "one", &read(&its).unwrap(), &covered)

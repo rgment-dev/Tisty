@@ -18,6 +18,8 @@ pub(crate) mod rounds;
 pub(crate) mod scripts;
 pub(crate) mod settings;
 pub(crate) mod store;
+#[cfg(tisty_flag = "plugin_talks")]
+pub(crate) mod talks;
 pub(crate) mod tasks;
 pub(crate) mod texts;
 pub(crate) mod ui;

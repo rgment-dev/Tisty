@@ -164,7 +164,7 @@ fn replaced(
                 }));
             }
             #[cfg(tisty_flag = "plugin_talks")]
-            let had = crate::plugin_next::talks::replaced(
+            let had = crate::plugins::kept::talks::replaced(
                 &now.paths.private(),
                 &record_of(&cache, id)?,
                 &record,
@@ -177,7 +177,7 @@ fn replaced(
             let went = put_in_place(&now, &cache, &record, judged);
             #[cfg(tisty_flag = "plugin_talks")]
             if went.is_err() {
-                crate::plugin_next::talks::stayed(&now.paths.private(), id, &had);
+                crate::plugins::kept::talks::stayed(&now.paths.private(), id, &had);
             }
             went?;
             let _ = crate::plugins::running::health::paused(&cache, id, false);

@@ -14,8 +14,8 @@ use tisty_talks::open::{Held, Open, Opening, Patience, Tell};
 use tisty_talks::pieces::By;
 use tisty_talks::talk::{Errand, State, Talk};
 
-use super::added::{Added, Limits};
-use super::kept::{self, Earlier};
+use crate::plugins::kept::talks::added::{Added, Limits};
+use crate::plugins::kept::talks::earlier::{self, Earlier};
 
 pub const OPEN: &str = "talks.open";
 pub const SEND: &str = "talks.send";
@@ -225,7 +225,7 @@ impl Talking {
             of: self.of.clone(),
             at: self.at(),
         };
-        if kept::keep(private, &self.plugin, one).is_ok() {
+        if earlier::keep(private, &self.plugin, one).is_ok() {
             *kept = now;
         }
     }

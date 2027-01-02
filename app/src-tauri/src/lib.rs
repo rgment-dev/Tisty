@@ -1008,9 +1008,9 @@ pub fn run() {
     plugins::running::frame::hearing(plugins::running::frame::served(plugged::plugged(), &window))
         .setup(|app| {
             #[cfg(tisty_flag = "plugin_talks")]
-            app.manage(plugin_next::talks::Talks::default());
+            app.manage(plugins::calls::talks::Talks::default());
             #[cfg(tisty_flag = "plugin_talks")]
-            app.manage(plugin_next::talks::settling::Tries::default());
+            app.manage(plugins::calls::talks::settling::Tries::default());
             app.manage(plugins::calls::device::programs::Looking::default());
             settled(app)
         })
