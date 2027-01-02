@@ -347,7 +347,7 @@ pub fn agents_reach(session: tauri::State<'_, Mutex<Session>>, ids: Vec<String>)
     joined_here(&mut session)?;
     if let Some(kept) = mirrored::Mirrored::of_ids(&session, &here(), &ids) {
         drop(session);
-        let leaving = kept.foreseen(&crate::plugin_next::mirror::undoing::on_this_one)?;
+        let leaving = kept.foreseen(&crate::plugins::asking::mirrors::undoing::on_this_one)?;
         return Ok(mirrored::reach(&homes, &leaving));
     }
     Ok(reach(&session, &homes, &here(), &ids))
@@ -369,8 +369,8 @@ pub fn agents_drop(
         session.reload()?;
         mirrored::Mirrored::of_ids(&session, &here(), &ids)
     };
-    let looks: crate::plugin_next::mirror::undoing::Looks<'_> =
-        &crate::plugin_next::mirror::undoing::on_this_one;
+    let looks: crate::plugins::asking::mirrors::undoing::Looks<'_> =
+        &crate::plugins::asking::mirrors::undoing::on_this_one;
     let leaving = match &kept {
         Some(kept) if answer.away => kept.foreseen(looks)?,
         _ => Default::default(),

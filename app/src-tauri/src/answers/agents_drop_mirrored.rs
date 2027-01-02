@@ -14,12 +14,12 @@ use super::super::agents_ledger;
 use super::{
     Answered, Dropped, Loose, NotTaken, Reach, gated, going, ids_of, loose_in, named, root_of,
 };
-use crate::plugin_next::mirror::leaving::{self, Leaving};
-use crate::plugin_next::mirror::list::Looked;
-use crate::plugin_next::mirror::staying;
-use crate::plugin_next::mirror::undoing::{Looks, on_this_one};
+use crate::plugins::asking::mirrors::leaving::{self, Leaving};
+use crate::plugins::asking::mirrors::undoing::{Looks, on_this_one};
 use crate::plugins::door::mirrors::StandsNow;
+use crate::plugins::kept::mirrors::list::Looked;
 use crate::plugins::kept::synced::whose;
+use crate::plugins::running::mirrors::staying;
 use crate::wiring::agents::{self as places, Homes};
 use crate::{Answer, Refusal, Session, held};
 

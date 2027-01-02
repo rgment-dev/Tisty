@@ -22,35 +22,29 @@ const JUDGED: [(&str, &str); 23] = [
     ("plugin_secret_set", include_str!("settings.rs")),
     (
         "plugin_mirrors_kept",
-        include_str!("../../plugin_next/mirror/in_settings.rs"),
+        include_str!("mirrors/in_settings.rs"),
     ),
     (
         "plugin_mirror_pause",
-        include_str!("../../plugin_next/mirror/in_settings.rs"),
+        include_str!("mirrors/in_settings.rs"),
     ),
     (
         "plugin_mirror_removal",
-        include_str!("../../plugin_next/mirror/removing.rs"),
+        include_str!("../door/mirrors/removing.rs"),
     ),
     (
         "plugin_mirror_remove",
-        include_str!("../../plugin_next/mirror/removing.rs"),
+        include_str!("../door/mirrors/removing.rs"),
     ),
-    (
-        "plugin_mirror_asks",
-        include_str!("../../plugin_next/mirror/leeway.rs"),
-    ),
-    (
-        "plugin_mirror_lets",
-        include_str!("../../plugin_next/mirror/leeway.rs"),
-    ),
+    ("plugin_mirror_asks", include_str!("mirrors/leeway.rs")),
+    ("plugin_mirror_lets", include_str!("mirrors/leeway.rs")),
     (
         "plugin_mirror_place",
-        include_str!("../../plugin_next/mirror/placing.rs"),
+        include_str!("../door/mirrors/placing.rs"),
     ),
     (
         "plugin_mirror_not_here",
-        include_str!("../../plugin_next/mirror/placing.rs"),
+        include_str!("../door/mirrors/placing.rs"),
     ),
 ];
 

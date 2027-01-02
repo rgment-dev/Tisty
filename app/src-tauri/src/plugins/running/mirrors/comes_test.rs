@@ -8,7 +8,7 @@ use tisty_core::model::Hand;
 
 use super::*;
 use crate::making_links::link;
-use crate::plugin_next::mirror::found::MOST_FILES;
+use crate::plugins::kept::mirrors::found::MOST_FILES;
 
 const IN_ALONE: Ways = Ways {
     out: false,

@@ -1,0 +1,86 @@
+use std::sync::Mutex;
+
+use serde_json::Value;
+use tisty_plugin::calls::mirror::{MirrorDrop, MirrorList, MirrorPause, MirrorRun, MirrorSet};
+use tisty_plugin::calls::things::Outcome;
+use tisty_plugin::calls::{Fault, Refused, json, read};
+use tisty_plugin::watching::MIRROR;
+
+use crate::Session;
+use crate::answers::agents_switched::{self, LetGo};
+use crate::plugin_next::{Called, live};
+use crate::plugins::asking::mirrors::{setting, undoing};
+use crate::plugins::kept::found::caught_up;
+use crate::plugins::kept::mirrors::{list, pausing, settled, waking};
+
+mod run;
+
+pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
+    use tauri::Manager;
+    let session = asked.app.state::<Mutex<Session>>();
+    if waking::goes_over_first(asked.app, asked.pass) {
+        return Err(Refused::Busy.into());
+    }
+    match asked.door.name {
+        // What the person is shown: the window asks them with it, and the plugin is told only what came of it.
+        "mirror.set" => {
+            let args = read::<MirrorSet>(asked.args)?;
+            caught_up(&session)?;
+            let setting = asked.app.state::<setting::Setting>();
+            let (plugin, window) = (asked.pass, asked.label);
+            let tries = &setting::on_this_one;
+            let shown = setting::ask(&session, &setting, plugin, window, args, tries)?;
+            Ok(json(&shown)?)
+        }
+        "mirror.list" => {
+            let args = read::<MirrorList>(asked.args)?;
+            caught_up(&session)?;
+            Ok(json(&list::list(&session, asked.pass, args)?)?)
+        }
+        // Shown to the person too, and the plugin hears only how it ended.
+        "mirror.drop" => {
+            let args = read::<MirrorDrop>(asked.args)?;
+            caught_up(&session)?;
+            let undoing = asked.app.state::<undoing::Undoing>();
+            let (plugin, window) = (asked.pass, asked.label);
+            let looks = &undoing::on_this_one;
+            let shown = undoing::ask(
+                &session,
+                &undoing,
+                plugin,
+                (window, pausing::Who::Plugin),
+                &args,
+                looks,
+            )?;
+            Ok(json(&shown)?)
+        }
+        "mirror.run" => {
+            let args = read::<MirrorRun>(asked.args)?;
+            caught_up(&session)?;
+            let goes = || waking::now(asked.app, asked.pass.id(), asked.stopped);
+            Ok(json(&run::run(&session, asked.pass, &args, &goes)?)?)
+        }
+        "mirror.pause" => {
+            let args = read::<MirrorPause>(asked.args)?;
+            caught_up(&session)?;
+            let mirror = args.mirror.0.as_ref().map(|one| one.as_str());
+            let place = args.place.0.as_ref().map(|one| one.as_str());
+            let (id, let_go) = (asked.pass.id(), LetGo { mirror, place });
+            let off = !args.paused
+                && agents_switched::off_by_switch(&session, id, &let_go)
+                    .map_err(|_| Refused::Failed)?;
+            if off {
+                return Ok(json(&settled(Outcome::Waiting))?);
+            }
+            let answer = pausing::pause(&session, asked.pass, &args, pausing::Who::Plugin)?;
+            live::moved(asked.app, MIRROR, Some(id));
+            waking::noted(asked.app);
+            Ok(json(&settled(answer))?)
+        }
+        _ => Err(Refused::Unknown.into()),
+    }
+}
+
+#[cfg(test)]
+#[path = "mirrors_test.rs"]
+mod tests;

@@ -6,6 +6,7 @@ pub(crate) mod hanging;
 pub(crate) mod letting;
 pub(crate) mod linked;
 pub(crate) mod linked_places;
+pub(crate) mod mirrors;
 pub(crate) mod opening;
 pub(crate) mod placed;
 pub(crate) mod reviews;

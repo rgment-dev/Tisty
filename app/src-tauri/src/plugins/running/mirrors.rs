@@ -19,11 +19,9 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::watching::{MIRROR, PROCESSES};
 
 use crate::plugin_next::live;
-use crate::plugin_next::mirror::forming::Forms;
-use crate::plugin_next::mirror::found;
-use crate::plugin_next::mirror::shape;
 use crate::plugin_next::noticed::awake;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::mirrors::found;
 use crate::plugins::kept::mirrors::waking::{Mirroring, Wake, noted};
 use crate::plugins::kept::placed::led::called;
 use crate::plugins::kept::placed::standing::on_this_computer;
@@ -32,14 +30,22 @@ use crate::surviving::survived;
 use crate::wiring::agents::{Homes, whose};
 use crate::{Session, held};
 
+pub(crate) mod answering;
 mod bringing;
 mod crossing;
+pub(crate) mod forming;
+pub(crate) mod in_settings;
+pub(crate) mod leeway;
+pub(crate) mod placed_still;
+pub(crate) mod shape;
+pub(crate) mod staying;
 mod stopped;
 mod telling;
 mod turn;
 
 use crate::to_window::{ToWindow, wrote_beyond, wrote_in};
 use crossing::{Crossed, Crossing};
+use forming::Forms;
 use telling::{Alone, Telling};
 use turn::{Ground, Ran, Stuck, Told, Waits};
 

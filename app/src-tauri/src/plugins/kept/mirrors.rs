@@ -3,14 +3,30 @@ use tisty_core::api::syncing::mirror::Lands;
 use tisty_core::event::Whose;
 use tisty_core::model::{FolderId, Kept};
 use tisty_plugin::calls::Refused;
+use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::record::Installed;
 
 use crate::plugin_passing::Outlets;
 use crate::plugins::kept::stored::Store;
 
+pub(crate) mod allowed;
+pub(crate) mod asked;
+pub(crate) mod clashes;
+pub(crate) mod dropping;
+pub(crate) mod foreseen;
+pub(crate) mod found;
 pub(crate) mod going_over;
+pub(crate) mod here;
+pub(crate) mod kept;
+pub(crate) mod keys;
+pub(crate) mod list;
+pub(crate) mod naming;
+pub(crate) mod pausing;
 pub(crate) mod taking;
+pub(crate) mod titled;
+pub(crate) mod unborn;
 pub(crate) mod waking;
+pub(crate) mod yeses;
 
 pub(crate) const DOCS: &str = "docs.read";
 pub(crate) const BACK: &str = "mirror.in";
@@ -91,5 +107,14 @@ impl AsItAsked {
 
     pub(crate) fn goes_on<'a>(&self, now: &'a Installed) -> Option<Box<dyn Mirrored + 'a>> {
         (self.record == *now).then(|| (self.judging)(now))
+    }
+}
+
+pub(crate) fn settled(answer: Outcome) -> Settled {
+    Settled {
+        answer,
+        things: Vec::new(),
+        print: None,
+        review: None,
     }
 }

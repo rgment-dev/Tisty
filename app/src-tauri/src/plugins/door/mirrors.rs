@@ -18,6 +18,9 @@ use crate::plugins::kept::mirrors::{AsItAsked, BACK, DOCS, Judging, Mirrored};
 use crate::plugins::kept::stored::Store;
 use crate::plugins::kept::synced::whose;
 
+pub(crate) mod placing;
+pub(crate) mod removing;
+
 /// A plugin as it stands now, for who judges it with no call of its own. It is a reading of the moment: whoever kept one
 /// past its turn would miss what the person takes back.
 #[derive(Clone, Copy)]
