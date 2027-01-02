@@ -2061,7 +2061,7 @@ fn a_cache_another_process_left_further_on_costs_no_whole_reading() {
         });
         rereads();
 
-        let (seen, _) = projected(&f.store_root, &f.cache_dir, !light).unwrap();
+        let (seen, _, _) = projected(&f.store_root, &f.cache_dir, !light).unwrap();
 
         assert_eq!(rereads(), []);
         let whole = State::replay(&store::read_all(&f.store_root).unwrap());
