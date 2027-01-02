@@ -258,6 +258,12 @@ const rows = {
   trees: [{ id: "t" }],
 };
 
+const waiting = (folder: "told" | "root") => ({
+  ...rows,
+  bars: [{ id: "open", title: "Open", where: "folder", command: "run", when: { folder } }],
+  trees: [],
+});
+
 describe("who opens with Tisty although it sleeps", () => {
   it.each([
     ["one that sleeps and hears a kind", { hears: ["docs"] }, true],
@@ -270,6 +276,16 @@ describe("who opens with Tisty although it sleeps", () => {
       true,
     ],
     ["one with rows in the sidebar it was not let show", { contributes: rows }, false],
+    [
+      "one whose option waits for the folders it says",
+      { contributes: waiting("told"), granted: ["ui.commands", "ui.bars"] },
+      true,
+    ],
+    [
+      "one whose option waits for a folder Tisty knows",
+      { contributes: waiting("root"), granted: ["ui.commands", "ui.bars"] },
+      false,
+    ],
   ] as const)("%s", (_who, over, yes) => {
     expect(opensFirst(plugin("one", over as Partial<OpenPlugin>))).toBe(yes);
   });

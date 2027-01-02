@@ -108,3 +108,16 @@ fn a_plugin_made_for_1_0_names_no_folders() {
     assert_eq!(said(false), Err(invalid()));
     assert_eq!(said(true), Ok(()));
 }
+
+#[test]
+fn a_folder_made_beside_a_window_left_behind_is_there_for_the_plugin() {
+    let mut room = room();
+    let paths = room.session.paths.clone();
+    let mut left = Session::at(paths).unwrap();
+    let made = room.folder();
+    left.fell_behind();
+    assert!(!left.state.folders.contains_key(&made));
+
+    let (state, _) = caught_up_with(&Mutex::new(left));
+    assert!(state.folders.contains_key(&made));
+}

@@ -1,7 +1,7 @@
 //! What a plugin changes of its own entries: whether they show, how they look and the number beside them.
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -130,6 +130,15 @@ fn block_window(app: &tauri::AppHandle, label: &str, plugin: &str) -> bool {
     matches!(shown_in(&views, label), Ok(Shown::Block(one)) if one.plugin == plugin)
 }
 
+// A folder the plugin has just heard of may be newer than what the window read.
+fn caught_up_with(session: &Mutex<Session>) -> (Arc<State>, PathBuf) {
+    if held(session).behind() {
+        let _ = crate::session::caught_up(session);
+    }
+    let now = held(session);
+    (Arc::clone(&now.state), now.paths.plugins())
+}
+
 pub fn call(
     app: &tauri::AppHandle,
     window: &str,
@@ -139,11 +148,7 @@ pub fn call(
 ) -> Result<Value, Fault> {
     use tauri::Manager;
     let at = block_window(app, window, pass.id()).then_some(window);
-    let (state, cache) = {
-        let session = app.state::<Mutex<Session>>();
-        let now = held(&session);
-        (Arc::clone(&now.state), now.paths.plugins())
-    };
+    let (state, cache) = caught_up_with(&app.state::<Mutex<Session>>());
     let in_main = set(
         &app.state::<Items>(),
         (&state, &cache),
