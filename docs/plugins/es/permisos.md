@@ -45,10 +45,10 @@ Si una versión nueva pide otro permiso, la persona lo ve al presionar **Actuali
 
 | Nivel | Qué permite | Ejemplos |
 | :-- | :-- | :-- |
-| **Mínimo** | Leer tareas y documentos, o agregar partes a la interfaz | `tasks.read`, `docs.read`, `ui.views` |
-| **Medio** | Crear o modificar contenido, o copiar y guardar archivos | `tasks.write`, `docs.write`, `ui.save` |
-| **Riesgoso** | Conectarse a internet, leer documentos reservados o recibir la captura rápida | `network.fetch`, `docs.private`, `ui.capture` |
-| **Crítico** | Acceder a archivos fuera de Tisty, modificar los agentes o ejecutar programas | `linked.read`, `agents.write`, `processes.run` |
+| **Mínimo** | Leer tareas y documentos, agregar partes a la interfaz o guardar versiones | `tasks.read`, `ui.views`, `history.keep` |
+| **Medio** | Crear o modificar contenido, o abrir y guardar archivos que la persona elige | `docs.write`, `tasks.change`, `files.pick` |
+| **Riesgoso** | Conectarse a internet, leer documentos reservados o leer una carpeta del equipo | `network.fetch`, `docs.private`, `files.read` |
+| **Crítico** | Escribir archivos fuera de Tisty, modificar los agentes o ejecutar programas | `mirror.out`, `agents.write`, `processes.run` |
 
 Para publicar en el directorio, un moderador aprueba la primera versión que pide un permiso riesgoso y todas las que piden uno crítico. Las [reglas](reglas.md#revisión) indican los demás casos. Si el plugin se instala desde una carpeta o un `.zip`, la persona los acepta uno por uno.
 
@@ -58,13 +58,15 @@ Algunos permisos llevan un campo que define su alcance. En unos es opcional y en
 
 | Campo | Limita el permiso a… | Permisos | Obligatorio |
 | :-- | :-- | :-- | :-- |
-| `list` | Una lista de tareas | `tasks.read`, `tasks.write`, `tasks.journal` | No |
-| `folder` | Una carpeta de documentos | `docs.read`, `docs.write` | No |
+| `list` | Una lista de tareas | `tasks.read`, `tasks.write`, `tasks.journal`, `tasks.change`, `tasks.close` | No |
+| `folder` | Una carpeta de documentos | `docs.read`, `docs.write`, `docs.add`, `docs.organize`, `mirror.in`, `mirror.out`, `activity.read` y los de `history` y `reviews` | No |
 | `hosts` | Los sitios indicados | `network.fetch` | Sí |
 | `event` | Un tipo de cambio: `tasks`, `docs`, `links` o `sync`. Desde la API 1.1, también `mirrors` o `reviews` | `events.hear` | Sí |
 | `kind` | Un tipo de documento | `docs.private`, `ui.sheets`, `ui.sheets-others` | Sí |
+| `accounts` | Los [servicios](manifiesto.md#accounts) indicados | `network.signIn` | Sí |
+| `programs` | Los programas indicados | `device.programs` | Sí |
 
-En `list` y `folder` se escribe un nombre propuesto, como `"folder": "Recetas"`, y la persona elige la lista o la carpeta real. Un alcance menor da más confianza a quien instala el plugin.
+En `list` y `folder` se escribe un nombre propuesto, como `"folder": "Recetas"`, y la persona elige la lista o la carpeta real. Pide una sola lista o carpeta si el plugin no necesita las demás.
 
 Para usar dos alcances del mismo permiso, declara el permiso dos veces. Por ejemplo, `events.hear` con `"event": "tasks"` y otra vez con `"event": "docs"`.
 
@@ -75,4 +77,4 @@ Desde la API 1.1, `"event": "mirrors"` pide además `mirror.in`, `mirror.out`, `
 - **Pide solo lo necesario.** `npm run check` rechaza un permiso que el plugin no usa.
 - **Escribe un motivo concreto.** «Obtener el clima de hoy desde api.example.com», y no «Necesario para funcionar».
 - **Usa permisos opcionales** para las funciones secundarias.
-- **Contempla el rechazo.** Explica a la persona qué función no está disponible y por qué.
+- **Si falta un permiso,** muestra qué función no está disponible y qué permiso la activa.

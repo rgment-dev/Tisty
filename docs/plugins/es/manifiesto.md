@@ -55,7 +55,7 @@
 | `awake` | `boolean` | Mantiene siempre activo `index`, el [código en segundo plano](como-funciona.md). |
 | `bundles` | `object[]` | [Librerías](librerias.md) incluidas en el plugin. |
 | `uses` | `string[]` | Librerías que presta Tisty. Hoy es `mermaid@13`, solo para un plugin que dibuja los bloques `mermaid`. |
-| `linked` | `string[]` | Archivos fuera de Tisty que el plugin puede pedir, como `{home}/.claude/skills/**`. |
+| `linked` | `string[]` | Archivos que puede pedir un plugin con `linked.ask`, de la API 1.0. Desde la 1.1, usa [`places.ask`](api.md), que no necesita este campo. |
 | `documents` | `object[]` | Tipos de documento propios del plugin. |
 | `theme` | `object` | Colores para los modos claro (`light`) y oscuro (`dark`). |
 

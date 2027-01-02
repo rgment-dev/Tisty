@@ -6,7 +6,7 @@ If you do not know which one you need, start with [What you want to do](what-you
 
 <!-- reference:groups -->
 
-The table of topics is shown in the [web guide](https://plugins.tisty.app/api), and is generated from [`openrpc.json`](https://github.com/rgment-dev/Tisty/blob/main/packages/tisty-api/contract/openrpc.json). In the repository, the texts of each call are in [`reference/en`](https://github.com/rgment-dev/Tisty/tree/main/docs/plugins/reference/en).
+This file does not include the table of topics or the entries: they are in the [web guide](https://plugins.tisty.app/api). To read the parameters and the answer of each call without the web, open `sdk/types/1.1.d.ts` in your plugin; `sdk/api.d.ts` leads to that file. In the repository, what each call does is in [`reference/en`](https://github.com/rgment-dev/Tisty/tree/main/docs/plugins/reference/en).
 
 ## How to read an entry
 

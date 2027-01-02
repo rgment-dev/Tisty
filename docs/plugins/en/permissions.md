@@ -45,10 +45,10 @@ If a new version asks for another permission, the person sees it when they press
 
 | Level | What it allows | Examples |
 | :-- | :-- | :-- |
-| **Minimal** | Reading tasks and documents, or adding parts to the interface | `tasks.read`, `docs.read`, `ui.views` |
-| **Medium** | Creating or changing content, or copying and saving files | `tasks.write`, `docs.write`, `ui.save` |
-| **Risky** | Connecting to the internet, reading private documents or receiving the quick capture | `network.fetch`, `docs.private`, `ui.capture` |
-| **Critical** | Accessing files outside Tisty, changing the agents or running programs | `linked.read`, `agents.write`, `processes.run` |
+| **Minimal** | Reading tasks and documents, adding parts to the interface or keeping versions | `tasks.read`, `ui.views`, `history.keep` |
+| **Medium** | Creating or changing content, or opening and saving files the person chooses | `docs.write`, `tasks.change`, `files.pick` |
+| **Risky** | Connecting to the internet, reading reserved documents or reading a folder of the computer | `network.fetch`, `docs.private`, `files.read` |
+| **Critical** | Writing files outside Tisty, changing the agents or running programs | `mirror.out`, `agents.write`, `processes.run` |
 
 To publish in the directory, a moderator approves the first version that asks for a risky permission and every version that asks for a critical one. The [rules](rules.md#review) give the other cases. If the plugin is installed from a folder or a `.zip`, the person accepts them one by one.
 
@@ -58,13 +58,15 @@ Some permissions carry a field that sets their scope. In some it is optional and
 
 | Field | Limits the permission to… | Permissions | Mandatory |
 | :-- | :-- | :-- | :-- |
-| `list` | One task list | `tasks.read`, `tasks.write`, `tasks.journal` | No |
-| `folder` | One folder of documents | `docs.read`, `docs.write` | No |
+| `list` | One task list | `tasks.read`, `tasks.write`, `tasks.journal`, `tasks.change`, `tasks.close` | No |
+| `folder` | One folder of documents | `docs.read`, `docs.write`, `docs.add`, `docs.organize`, `mirror.in`, `mirror.out`, `activity.read` and those of `history` and `reviews` | No |
 | `hosts` | The sites listed | `network.fetch` | Yes |
 | `event` | One kind of change: `tasks`, `docs`, `links` or `sync`. Since API 1.1, also `mirrors` or `reviews` | `events.hear` | Yes |
 | `kind` | One type of document | `docs.private`, `ui.sheets`, `ui.sheets-others` | Yes |
+| `accounts` | The [services](manifest.md#accounts) listed | `network.signIn` | Yes |
+| `programs` | The programs listed | `device.programs` | Yes |
 
-In `list` and `folder` you write a suggested name, such as `"folder": "Recipes"`, and the person chooses the real list or folder. A smaller scope gives more confidence to whoever installs the plugin.
+In `list` and `folder` you write a suggested name, such as `"folder": "Recipes"`, and the person chooses the real list or folder. Ask for a single list or folder if the plugin does not need the others.
 
 To use two scopes of the same permission, declare the permission twice. For example, `events.hear` with `"event": "tasks"` and again with `"event": "docs"`.
 
@@ -75,4 +77,4 @@ Since API 1.1, `"event": "mirrors"` also needs `mirror.in`, `mirror.out`, `mirro
 - **Ask only for what is necessary.** `npm run check` rejects a permission the plugin does not use.
 - **Write a specific reason.** “Get today's weather from api.example.com”, and not “Needed to work”.
 - **Use optional permissions** for secondary features.
-- **Handle the refusal.** Tell the person which feature is not available and why.
+- **If a permission is missing,** show which feature is not available and which permission turns it on.

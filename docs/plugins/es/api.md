@@ -6,7 +6,7 @@ Si no sabes cuál necesitas, empieza por [Qué quieres hacer](que-quieres-hacer.
 
 <!-- reference:groups -->
 
-La tabla de temas se muestra en la [guía web](https://plugins.tisty.app/es/api), y se genera a partir de [`openrpc.json`](https://github.com/rgment-dev/Tisty/blob/main/packages/tisty-api/contract/openrpc.json). En el repositorio, los textos de cada llamada están en [`reference/es`](https://github.com/rgment-dev/Tisty/tree/main/docs/plugins/reference/es).
+Este archivo no incluye la tabla de temas ni las fichas: están en la [guía web](https://plugins.tisty.app/es/api). Para leer los parámetros y la respuesta de cada llamada sin la web, abre `sdk/types/1.1.d.ts` en tu plugin; `sdk/api.d.ts` lleva a ese archivo. En el repositorio, qué hace cada llamada está en [`reference/es`](https://github.com/rgment-dev/Tisty/tree/main/docs/plugins/reference/es).
 
 ## Cómo leer una ficha
 
