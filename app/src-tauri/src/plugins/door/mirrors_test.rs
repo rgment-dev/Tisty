@@ -105,19 +105,14 @@ fn a_plugin_is_read_as_it_stands_only_where_there_may_be_no_call() {
     saying("as_it_stands", root, &mut all);
     assert!(!all.is_empty());
     let of_the_window = ["answers/agents_drop_mirrored.rs", "plugin_next/bars.rs"];
-    let of_calls = [
-        "mirror.rs",
-        "dropping.rs",
-        "list.rs",
-        "naming.rs",
-        "running.rs",
-    ];
+    let of_mirrors = ["kept", "asking", "door"].map(|one| format!("plugins/{one}/mirrors"));
+    let of_calls = ["dropping.rs", "list.rs", "naming.rs"];
     for at in all {
         let at = at.strip_prefix(root).unwrap();
         let round = at.starts_with("plugins/running/mirrors");
         let door = at == Path::new("plugins/door/mirrors.rs");
         let window = of_the_window.iter().any(|one| at == Path::new(one));
-        let may = round || door || window || at.starts_with("plugin_next/mirror");
+        let may = round || door || window || of_mirrors.iter().any(|one| at.starts_with(one));
         assert!(
             may && !of_calls.iter().any(|one| at.ends_with(one)),
             "{at:?}"

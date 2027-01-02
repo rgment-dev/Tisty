@@ -10,6 +10,7 @@ pub(crate) mod history;
 pub(crate) mod linked;
 pub(crate) mod links;
 pub(crate) mod live;
+pub(crate) mod mirrors;
 pub(crate) mod network;
 pub(crate) mod notices;
 pub(crate) mod reviews;

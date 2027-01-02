@@ -35,7 +35,7 @@ use crate::plugins::kept::mirrors::{AsItAsked, DOCS, Mirrored};
 use crate::plugins::kept::placed::standing::{Here as Computer, on_this_computer, shown};
 use crate::{Answer, Refusal, Session};
 
-pub(super) const OUT: &str = "mirror.out";
+pub(crate) const OUT: &str = "mirror.out";
 pub(super) const GOES: Ways = Ways {
     out: true,
     back: false,
@@ -508,7 +508,7 @@ pub fn plugin_undone_yes(
 }
 
 /// `now` is the plugin as it is by then, or nothing when it may not go on.
-pub(super) fn said_yes(
+pub(crate) fn said_yes(
     app: &tauri::AppHandle,
     undoing: &Undoing,
     (id, sheet, window): (&str, &str, &str),

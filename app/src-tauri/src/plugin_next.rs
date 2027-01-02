@@ -14,7 +14,6 @@ pub(crate) use crate::plugins::kept::watches as live;
 
 pub mod assistants;
 pub mod bars;
-pub mod mirror;
 pub(crate) mod noticed;
 pub mod one_permission;
 #[cfg(tisty_flag = "plugin_talks")]
@@ -59,7 +58,7 @@ fn answers(name: &str) -> Option<Answers> {
         "files" | "places" => files::answer,
         "history" => history::answer,
         "live" => calls::live::answer,
-        "mirror" => mirror::answer,
+        "mirror" => calls::mirrors::answer,
         "network" => network::answer,
         "processes" => scripts::answer,
         "reviews" => calls::reviews::answer,

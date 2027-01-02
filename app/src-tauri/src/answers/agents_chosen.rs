@@ -90,7 +90,7 @@ pub(crate) fn of_no_mirror(paths: &Paths, target: Target) -> Target {
 
 /// The documents whose files go in that folder of an assistant stay out of it.
 pub(crate) fn left_to_them(session: &Session, folder: &Path) -> Answer<()> {
-    use crate::plugin_next::mirror::staying::folder_left;
+    use crate::plugins::running::mirrors::staying::folder_left;
     folder_left(session, &crate::wiring::agents::whose(), folder)
 }
 
@@ -105,7 +105,7 @@ pub(crate) fn written_over(session: &Session, folder: &Path, ours: &[Target]) ->
         .map(|one| one.at.as_path())
         .collect();
     let told = {
-        use crate::plugin_next::mirror::staying::folder_over;
+        use crate::plugins::running::mirrors::staying::folder_over;
         folder_over(session, &crate::wiring::agents::whose(), folder, &over)?
     };
     match told {
@@ -168,7 +168,7 @@ fn in_the_mirrors(
     only_gone: bool,
 ) -> Answer<BTreeSet<PathBuf>> {
     let agents = crate::wiring::agents::whose();
-    crate::plugin_next::mirror::staying::document_stays(session, &agents, files, only_gone)
+    crate::plugins::running::mirrors::staying::document_stays(session, &agents, files, only_gone)
 }
 
 #[cfg(test)]

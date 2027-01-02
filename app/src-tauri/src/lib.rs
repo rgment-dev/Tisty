@@ -891,9 +891,9 @@ pub(crate) fn opened(
     app.manage(Perched(perched));
     app.manage(plugins::kept::placed::asked::Placing::default());
     app.manage(plugins::calls::files::Added::default());
-    app.manage(plugin_next::mirror::setting::Setting::default());
-    app.manage(plugin_next::mirror::undoing::Undoing::default());
-    app.manage(plugin_next::mirror::removing::Removing::default());
+    app.manage(plugins::asking::mirrors::setting::Setting::default());
+    app.manage(plugins::asking::mirrors::undoing::Undoing::default());
+    app.manage(plugins::door::mirrors::removing::Removing::default());
     app.manage(plugins::asking::site::Giving::default());
     app.manage(plugin_passing::Passing::default());
     app.manage(plugins::asking::sign_in::Signing::default());

@@ -6,30 +6,19 @@ use tisty_plugin::calls::things::Outcome;
 use tisty_plugin::calls::{Fault, Refused, json, read};
 use tisty_plugin::watching::MIRROR;
 
-use super::Called;
 use crate::Session;
 use crate::answers::agents_switched::{self, LetGo};
+use crate::plugin_next::{Called, live};
+use crate::plugins::asking::mirrors::{setting, undoing};
 use crate::plugins::kept::found::caught_up;
-use crate::plugins::kept::mirrors::{list, pausing, settled};
+use crate::plugins::kept::mirrors::{list, pausing, settled, waking};
 
-pub mod answering;
-pub mod forming;
-pub mod in_settings;
-pub mod leaving;
-pub mod leeway;
-pub mod placed_still;
-pub mod placing;
-pub mod removing;
-mod running;
-pub mod setting;
-pub mod shape;
-pub(crate) mod staying;
-pub mod undoing;
+mod run;
 
 pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
     let session = asked.app.state::<Mutex<Session>>();
-    if crate::plugins::kept::mirrors::waking::goes_over_first(asked.app, asked.pass) {
+    if waking::goes_over_first(asked.app, asked.pass) {
         return Err(Refused::Busy.into());
     }
     match asked.door.name {
@@ -68,14 +57,8 @@ pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
         "mirror.run" => {
             let args = read::<MirrorRun>(asked.args)?;
             caught_up(&session)?;
-            let goes = || {
-                crate::plugins::kept::mirrors::waking::now(
-                    asked.app,
-                    asked.pass.id(),
-                    asked.stopped,
-                )
-            };
-            Ok(json(&running::run(&session, asked.pass, &args, &goes)?)?)
+            let goes = || waking::now(asked.app, asked.pass.id(), asked.stopped);
+            Ok(json(&run::run(&session, asked.pass, &args, &goes)?)?)
         }
         "mirror.pause" => {
             let args = read::<MirrorPause>(asked.args)?;
@@ -90,8 +73,8 @@ pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
                 return Ok(json(&settled(Outcome::Waiting))?);
             }
             let answer = pausing::pause(&session, asked.pass, &args, pausing::Who::Plugin)?;
-            super::live::moved(asked.app, MIRROR, Some(id));
-            crate::plugins::kept::mirrors::waking::noted(asked.app);
+            live::moved(asked.app, MIRROR, Some(id));
+            waking::noted(asked.app);
             Ok(json(&settled(answer))?)
         }
         _ => Err(Refused::Unknown.into()),
@@ -99,5 +82,5 @@ pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
 }
 
 #[cfg(test)]
-#[path = "mirror_test.rs"]
+#[path = "mirrors_test.rs"]
 mod tests;

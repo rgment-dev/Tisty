@@ -1,8 +1,8 @@
 use serde_json::{Value, json};
 use tisty_plugin::calls::things::Outcome;
 
-use super::super::undoing::tests::Desk;
 use super::*;
+use crate::plugins::asking::mirrors::undoing::tests::Desk;
 use crate::plugins::kept::mirrors::here::tests::{EVERY, holding};
 
 fn asks(desk: &Desk, removing: &Removing, record: &Installed, asked: Value) -> Answer<Removal> {

@@ -8,7 +8,7 @@ use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::mirror::MirrorDrop;
 use tisty_plugin::record::Installed;
 
-use super::undoing::{self, Looks, OUT, Shown, Undoing, on_this_one};
+use crate::plugins::asking::mirrors::undoing::{self, Looks, OUT, Shown, Undoing, on_this_one};
 use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::from_window::{self, record_of};
 use crate::plugins::kept::mirrors::list::Looked;

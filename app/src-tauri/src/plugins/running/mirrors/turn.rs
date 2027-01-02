@@ -22,8 +22,6 @@ use tisty_plugin::record::Installed;
 
 use super::bringing::{May, born, brought};
 use super::telling::{Alone, Did};
-use crate::plugin_next::mirror::forming::{Ask, Forms, Wanted};
-use crate::plugin_next::mirror::shape::Unshaped;
 use crate::plugins::door::mirrors::{StandsNow, as_it_stands};
 use crate::plugins::kept::mirrors::Mirrored;
 use crate::plugins::kept::mirrors::asked::needs;
@@ -32,6 +30,8 @@ use crate::plugins::kept::mirrors::taking::ties;
 use crate::plugins::kept::placed::standing::Here as Computer;
 use crate::plugins::kept::stored as store;
 use crate::plugins::kept::synced::whose;
+use crate::plugins::running::mirrors::forming::{Ask, Forms, Wanted};
+use crate::plugins::running::mirrors::shape::Unshaped;
 use crate::session::{Aside, Reads};
 use crate::viewing::Stirred;
 use crate::{Session, held};

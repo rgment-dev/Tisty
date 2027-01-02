@@ -145,5 +145,5 @@ impl Before {
 }
 
 #[cfg(test)]
-#[path = "running_test.rs"]
+#[path = "run_test.rs"]
 mod tests;

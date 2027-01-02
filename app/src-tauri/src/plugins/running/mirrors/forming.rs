@@ -15,8 +15,8 @@ use tisty_plugin::calls::mirror::{MirrorShape, ShapeInto, Shaped};
 use tisty_plugin::calls::things::{Fields, Thing};
 use tisty_plugin::record::Installed;
 
-use super::shape::Unshaped;
 use crate::plugins::kept::fields_put::with_fields;
+use crate::plugins::running::mirrors::shape::Unshaped;
 
 /// How much is turned in one go. What is left waits for the next, so thousands of files never stand in memory at once.
 const MOST_HELD: usize = 32 * 1024 * 1024;

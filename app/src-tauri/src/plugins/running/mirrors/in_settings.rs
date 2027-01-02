@@ -19,7 +19,6 @@ use tisty_plugin::placed::Places;
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
-use super::leeway::{self, Leeway};
 use crate::answers::agents_switched::{self, LetGo};
 use crate::plugin_next::live::moved;
 use crate::plugins::door::mirrors::{StandsNow, as_it_stands};
@@ -34,6 +33,7 @@ use crate::plugins::kept::mirrors::titled::{ShownOf, of, way};
 use crate::plugins::kept::mirrors::unborn::{self, Part};
 use crate::plugins::kept::placed::standing::{on_this_computer, shown};
 use crate::plugins::kept::synced::whose;
+use crate::plugins::running::mirrors::leeway::{self, Leeway};
 use crate::{Answer, Refusal, Session};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

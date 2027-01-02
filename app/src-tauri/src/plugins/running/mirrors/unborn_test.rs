@@ -4,9 +4,10 @@ use serde_json::Value;
 use tisty_plugin::calls::mirror::{MirrorCard, MirrorMay, MirrorState};
 
 use super::*;
-use crate::plugin_next::mirror::{answering, in_settings};
 use crate::plugins::kept::mirrors::list;
 use crate::plugins::kept::mirrors::pausing::{self, Who};
+use crate::plugins::running::mirrors::answering;
+use crate::plugins::running::mirrors::in_settings;
 
 const EVERY: &[&str] = &["docs.read", "mirror.out", "mirror.in"];
 

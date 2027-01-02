@@ -3,8 +3,6 @@ use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::mirror::{MirrorCard, MirrorMay, MirrorState};
 
 use super::*;
-use crate::plugin_next::mirror::answering::{let_go, shown, whose_is};
-use crate::plugin_next::mirror::in_settings;
 use crate::plugins::kept::mirrors::clashes::may_open;
 use crate::plugins::kept::mirrors::here::tests::{
     EVERY, RUNS, Room, approves, holding, holding_as, of_docs,
@@ -12,6 +10,8 @@ use crate::plugins::kept::mirrors::here::tests::{
 use crate::plugins::kept::mirrors::list;
 use crate::plugins::kept::mirrors::list::Looked;
 use crate::plugins::kept::mirrors::naming::Yes;
+use crate::plugins::running::mirrors::answering::{let_go, shown, whose_is};
+use crate::plugins::running::mirrors::in_settings;
 use tisty_plugin::record::Installed;
 
 const KEY: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";
