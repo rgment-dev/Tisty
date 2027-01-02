@@ -27,6 +27,7 @@ pub(crate) mod kinds;
 pub(crate) mod linked_approved;
 pub(crate) mod linked_book;
 pub(crate) mod mirrors;
+pub(crate) mod notices;
 pub(crate) mod os_folders;
 pub(crate) mod own;
 pub(crate) mod own_folders;

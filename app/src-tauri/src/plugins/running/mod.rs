@@ -27,6 +27,7 @@ pub(crate) mod mermaid;
 pub(crate) mod mirrors;
 pub(crate) mod news;
 pub(crate) mod noticed;
+pub(crate) mod notices;
 pub(crate) mod one_permission;
 pub(crate) mod open;
 pub(crate) mod placed;

@@ -318,7 +318,7 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
         .to_string(),
     );
     here.push(
-        ToWindow::PluginNotice(crate::plugin_bridge::NoticePressed {
+        ToWindow::PluginNotice(crate::plugins::running::notices::Pressed {
             plugin: String::new(),
             open: None,
         })

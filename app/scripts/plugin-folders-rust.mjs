@@ -5,7 +5,7 @@ import { declaredAt, filesOf, testFiles } from "./core-layers.mjs";
 import { amissBreaks, amissCount, breaksIn, placeOf, tell } from "./plugin-folders.mjs";
 
 // These counts only go down: whoever moves a file into its folder lowers them here.
-const LOOSE_FILES = 23;
+const LOOSE_FILES = 19;
 const ASK_PERMISSION_OUTSIDE_DOOR = 36;
 const BREAKS_LEFT = {};
 

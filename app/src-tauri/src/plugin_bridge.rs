@@ -47,10 +47,6 @@ use crate::plugins::door::standing::{folders_of, knocked};
 use crate::plugins::kept::bases::with_bases_here;
 use crate::plugins::kept::promised;
 use crate::plugins::kept::searching as search;
-pub use notices::of_a_mirror as notice_of_a_mirror;
-#[allow(unused_imports, reason = "Windows brings a press back by an address")]
-pub use notices::pressed as notice_pressed;
-pub use notices::{Pressed as NoticePressed, gone as notices_gone, told as notices_told};
 
 #[derive(Debug)]
 pub enum Planned {
@@ -562,7 +558,7 @@ pub async fn plugin_standing(
         })?;
         Ok::<_, Refused>(said.or_else(|| match method {
             Method::LinksGetPreview => shared_shut(&private, shared.as_deref()),
-            _ if notices::answers(method) => notices::lacking_now(&app),
+            _ if notices::answers(method) => crate::plugins::kept::notices::lacking_now(&app),
             _ => letting::lacking(&private, &record, method),
         }))
     });

@@ -319,7 +319,7 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
                 let data = held(&session).paths.data().to_owned();
                 stopped::told((&data, one.machine), crossed, |said| {
                     let text = |lang: &str| crate::native::with(lang, said, &[]);
-                    crate::plugin_bridge::notice_of_a_mirror(app, &whose().plugin, "", text)
+                    crate::plugins::running::notices::of_a_mirror(app, &whose().plugin, "", text)
                 });
                 if one.hooks(&|| crate::wiring::hooks_place(None).ok()) {
                     watches::moved(app, PROCESSES, Some(&whose().plugin));
@@ -342,7 +342,9 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
         alone: &|did| {
             let mut telling = telling.borrow_mut();
             telling.go(did, |plugin, mirror, did| {
-                crate::plugin_bridge::notice_of_a_mirror(app, plugin, mirror, |lang| did.said(lang))
+                crate::plugins::running::notices::of_a_mirror(app, plugin, mirror, |lang| {
+                    did.said(lang)
+                })
             })
         },
     };
