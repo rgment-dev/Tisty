@@ -361,7 +361,8 @@ fn one_in_a_distribution_is_allowed_only_with_the_permission_for_those_too() {
     };
     assert_eq!(allowed(&[WSL]), [false, false]);
     assert_eq!(allowed(&[KEEP]), [true, false]);
-    assert_eq!(allowed(&[KEEP, WSL]), [true, true]);
+    let there = tisty_plugin::runs::Here::now().means(WSL);
+    assert_eq!(allowed(&[KEEP, WSL]), [true, there]);
 }
 
 #[test]

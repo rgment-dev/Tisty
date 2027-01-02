@@ -1,12 +1,13 @@
 //! What stops for good: writing that the person did not allow, and an old book nobody can tell what it says.
 
 use serde_json::json;
-use tisty_core::api::syncing::mirror::{Act, Grant, Why};
+use tisty_core::api::syncing::mirror::{Act, Grant, Stood, Why};
 use tisty_plugin::keeping::{CHOSEN, FOLDER, folder_keeper};
 use tisty_plugin::record::RECORDS;
 
 use super::tests::{ALL, Cut, Lab, agents_of, cut, from_1_61, machine, next};
 use super::*;
+use crate::answers::agents_chosen::as_led;
 use crate::answers::agents_sync::tests::put;
 use crate::answers::agents_sync::{consented_here, turned, waits_marked};
 use crate::plugin_sheets::agents_unwritten;
@@ -180,9 +181,9 @@ fn a_damaged_book_is_put_aside_and_nothing_is_written_before_a_new_yes() {
         "one that differs is never written over"
     );
     let act = |name: &str| {
-        let at = lab.home.join(name);
-        let mut all = told.stood.iter();
-        all.find(|one| agents::same_file(&one.at, &at)).unwrap().act
+        let at = as_led(&lab.home.join(name));
+        let its = |one: &&Stood| agents::same_file(&as_led(&one.at), &at);
+        told.stood.iter().find(its).unwrap().act
     };
     assert_eq!(act(CODEX), Act::Wait(Why::Stranger));
 
