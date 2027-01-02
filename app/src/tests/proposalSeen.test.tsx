@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Filed } from "../core";
 import { t } from "../locales";
-import { tellAgentsWork } from "../plugins/calls/agents/agentsWork";
+import { tellAgentsWork } from "../plugins/kept/agentsWork";
 import { setOpen } from "../plugins/kept/opened";
 import { tellWent } from "../plugins/running/went";
 import Docs from "../ui/Docs";
@@ -34,8 +34,8 @@ vi.mock("../featureFlags", async (real) => ({
   PLUGINS: true,
 }));
 
-vi.mock("../plugins/frame", async (original) => ({
-  ...(await original<typeof import("../plugins/frame")>()),
+vi.mock("../plugins/running/frame", async (original) => ({
+  ...(await original<typeof import("../plugins/running/frame")>()),
   mountPlugin: (into: HTMLElement) => {
     const frame = document.createElement("iframe");
     into.append(frame);

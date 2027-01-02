@@ -1,9 +1,9 @@
 import { ending, fileCard, glyph, KINDS, kept, piece, playedAs, weighed } from "tisty-editor/read";
-import { type Lent, pluginMedia } from "../api/plugins";
-import { weighs } from "../core";
-import { t, type Word } from "../locales";
-import { playable, type Size } from "./calls/files/playable";
-import { lendsPlayer } from "./kept/players";
+import { type Lent, pluginMedia } from "../../../api/plugins";
+import { weighs } from "../../../core";
+import { t, type Word } from "../../../locales";
+import { lendsPlayer } from "../../kept/players";
+import { playable, type Size } from "./playable";
 
 const alone = (link: Element): boolean => {
   const held = link.parentElement;

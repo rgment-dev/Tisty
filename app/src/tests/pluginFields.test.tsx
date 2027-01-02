@@ -13,10 +13,10 @@ vi.mock("../api/plugins", () => ({
 
 import { pluginAgentsWrite, pluginCall, pluginDocsShown } from "../api/plugins";
 import { fill, t } from "../locales";
+import { nextMethods } from "../plugins/door/families";
 import { reads } from "../plugins/door/methods";
 import { handOf, oneGesture } from "../plugins/kept/gesture";
 import { forgetNoes } from "../plugins/kept/noes";
-import { nextMethods } from "../plugins/next";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";
 

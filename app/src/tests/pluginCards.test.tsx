@@ -121,8 +121,8 @@ vi.mock("../plugins/asking/processAsking", () => ({
     },
   }),
 }));
-vi.mock("../plugins/frame", async (original) => ({
-  ...(await original<typeof import("../plugins/frame")>()),
+vi.mock("../plugins/running/frame", async (original) => ({
+  ...(await original<typeof import("../plugins/running/frame")>()),
   mountPlugin: vi.fn(
     (
       into: HTMLElement,

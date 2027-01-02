@@ -8,9 +8,9 @@ const tauri = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: tauri.invoke }));
 
 import { fill, t } from "../locales";
+import { nextMethods } from "../plugins/door/families";
 import { handOf } from "../plugins/kept/gesture";
 import { forgetNoes } from "../plugins/kept/noes";
-import { nextMethods } from "../plugins/next";
 import PluginAsking from "../ui/PluginAsking";
 import ReviewNotice from "../ui/ReviewNotice";
 import { SETTLES_MS } from "../ui/settled";

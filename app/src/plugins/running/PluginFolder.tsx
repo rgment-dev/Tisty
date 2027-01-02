@@ -4,6 +4,9 @@ import { AGENTS_CHANGED } from "../../agentsSync";
 import { onFocused } from "../../api/events";
 import { fill } from "../../locales";
 import { reads } from "../door/methods";
+import { pageMethods } from "../door/pageMethods";
+import { useFolderWays } from "../folderWays";
+import type { Bridge } from "../kept/bridge";
 import {
   type FolderKept,
   type FolderPlace,
@@ -13,20 +16,17 @@ import {
   takeOpen,
   toldAs,
   useOpenAsked,
-} from "../folders";
-import { useFolderWays } from "../folderWays";
-import { mountPlugin } from "../frame";
-import type { Bridge } from "../kept/bridge";
+} from "../kept/folders";
 import type { PluginFrame } from "../kept/frame";
 import { handWhile, oneGesture } from "../kept/gesture";
 import { official } from "../kept/opened";
 import { BridgeRefusal } from "../kept/refusal";
-import { pageMethods } from "../pageMethods";
-import { picturesBrought } from "../picturesBrought";
-import { AGENTS_AT } from "../stands";
+import { AGENTS_AT } from "../kept/stands";
+import { mountPlugin } from "./frame";
 import { PING_METHOD } from "./health";
 import { OPENS_WITHIN_MS } from "./PluginStage";
 import { usePageHeld } from "./pageHeld";
+import { picturesBrought } from "./picturesBrought";
 import { settling } from "./settling";
 import ViewLoading from "./ViewLoading";
 import WhoseView from "./WhoseView";

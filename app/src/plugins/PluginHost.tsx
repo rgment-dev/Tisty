@@ -20,40 +20,48 @@ import { marksHooks } from "./calls/agents/agentsMarking";
 import { syncsAgents } from "./calls/agents/agentsSyncing";
 import { useThemeChosen, wearTheme } from "./calls/interface/theming";
 import { readTrees } from "./calls/interface/trees";
-import { useNoticing } from "./calls/live/noticing";
 import PluginRunning from "./calls/scripts/PluginRunning";
 import { rounds } from "./calls/syncing/rounds";
+import { nextMethods, textLinks } from "./door/families";
+import { reads } from "./door/methods";
+import {
+  opens,
+  type Section,
+  setOpener,
+  setSectionOpener,
+  setViewOpener,
+  withinReach,
+} from "./door/opening";
+import { seeFolderWays, setFoldersTeller } from "./folderWays";
+import { CALL_TIMEOUT_MS } from "./kept/bridge";
 import {
   CAPTURE_METHOD,
   type CaptureEnded,
   type CaptureHanded,
   endedAs,
   notKept,
-} from "./captures";
-import { openedWith } from "./carrying";
-import { reads } from "./door/methods";
-import { type FolderPlace, setPageOpener } from "./folders";
-import { seeFolderWays, setFoldersTeller } from "./folderWays";
-import { mountPlugin } from "./frame";
-import { CALL_TIMEOUT_MS } from "./kept/bridge";
+} from "./kept/captures";
+import { type FolderPlace, setPageOpener } from "./kept/folders";
 import type { PluginFrame } from "./kept/frame";
 import { type Gesture, handOf, oneGesture } from "./kept/gesture";
 import { forgetItems, readItems } from "./kept/items";
 import { lookAgain, tellsChange } from "./kept/lacking";
+import { type GroupShown, groupsDrawn, setGroups } from "./kept/linksSeen";
 import { COMMAND_METHOD, openPlugins, setOpen, setRunner, useHosted } from "./kept/opened";
 import { BridgeRefusal } from "./kept/refusal";
+import { seeAgentsWork } from "./kept/seeingAgentsWork";
+import { CHOSEN, isOf } from "./kept/stands";
 import type { Found, Thing } from "./kept/things";
 import { OPENING_MS } from "./kept/waits";
 import { wake } from "./kept/waking";
-import { type GroupShown, groupsDrawn, setGroups } from "./linksSeen";
-import { nextMethods, textLinks } from "./next";
-import { useRinging } from "./next/ringing";
-import { useShaping } from "./next/shaping";
 import { notices, onPressed, openPressed } from "./noticing";
 import { setProviders } from "./providing";
+import { openedWith } from "./running/carrying";
+import { mountPlugin } from "./running/frame";
 import { hearsFalls, reopened, stopAll } from "./running/health";
 import { ownPlace } from "./running/homes";
 import { answersKeys } from "./running/keyed";
+import { useNoticing } from "./running/noticing";
 import {
   inTheBack,
   madeOf,
@@ -63,28 +71,20 @@ import {
   usedAtOf,
   useOnDemand,
 } from "./running/onDemand";
-import {
-  opens,
-  type Section,
-  setOpener,
-  setSectionOpener,
-  setViewOpener,
-  withinReach,
-} from "./running/opening";
 import { FOLDER_CHANGED } from "./running/PluginFolder";
 import PluginShut from "./running/PluginShut";
 import PluginsHeld from "./running/PluginsHeld";
 import PluginWrote from "./running/PluginWrote";
 import { type PageHeld, pageHeld } from "./running/pageHeld";
+import { useRinging } from "./running/ringing";
+import { useShaping } from "./running/shaping";
 import { started } from "./running/starting";
 import { tended } from "./running/tended";
 import { useSleepers } from "./running/useSleepers";
 import { wentSeen } from "./running/went";
 import { backAgain } from "./running/whereabouts";
 import { told, toldDoc } from "./running/wrote";
-import { seeAgentsWork } from "./seeingAgentsWork";
 import { seeWays } from "./sheets";
-import { CHOSEN, isOf } from "./stands";
 
 const FOLDER_TOLD_TIMEOUT_MS = 2_000;
 

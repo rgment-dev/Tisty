@@ -8,7 +8,7 @@ import { handOf } from "../plugins/kept/gesture";
 import { inert } from "../plugins/kept/inert";
 import { painted } from "../plugins/kept/painting";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import { namedAfter, SAVE_METHOD, saves } from "../plugins/saving";
+import { namedAfter, SAVE_METHOD, saves } from "../plugins/kept/saving";
 
 const save = vi.mocked(pluginSave);
 

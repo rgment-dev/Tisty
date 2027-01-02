@@ -9,11 +9,11 @@ import {
   type SheetWay,
 } from "../api/pluginSheets";
 import { t, type Word } from "../locales";
-import { readRows } from "./calls/interface/rows";
 import { readTrees } from "./calls/interface/trees";
 import { offered } from "./kept/offered";
 import { official, openPlugins, useHosted } from "./kept/opened";
-import { seeAgentsWork } from "./seeingAgentsWork";
+import { readRows } from "./kept/rows";
+import { seeAgentsWork } from "./kept/seeingAgentsWork";
 
 /** The folder of the agents, chosen for as a type of document is. Rust names it so too. */
 export const FOLDER = "folder:agents";

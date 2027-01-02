@@ -5,8 +5,8 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import type { Wiring } from "../plugins/kept/bridge";
 
 const mounts = vi.hoisted(() => [] as Wiring[]);
-vi.mock("../plugins/frame", async (original) => ({
-  ...(await original<typeof import("../plugins/frame")>()),
+vi.mock("../plugins/running/frame", async (original) => ({
+  ...(await original<typeof import("../plugins/running/frame")>()),
   mountPlugin: vi.fn((into: HTMLElement, _plugin: unknown, wiring: Wiring) => {
     mounts.push(wiring);
     const frame = document.createElement("iframe");
@@ -27,11 +27,11 @@ vi.mock("../api/events", async (original) => ({
 import { fill, t } from "../locales";
 import { forgetDeclined } from "../plugins/asking/linkedAsking";
 import PluginRunning from "../plugins/calls/scripts/PluginRunning";
+import { setOpener } from "../plugins/door/opening";
+import { asksPermissions, forgetRequests } from "../plugins/door/permissions";
 import { GESTURE_MS } from "../plugins/kept/gesture";
 import { forgetNoes } from "../plugins/kept/noes";
 import { setOpen } from "../plugins/kept/opened";
-import { asksPermissions, forgetRequests } from "../plugins/permissions";
-import { setOpener } from "../plugins/running/opening";
 import PluginStage from "../plugins/running/PluginStage";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";

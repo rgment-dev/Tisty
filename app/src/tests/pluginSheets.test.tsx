@@ -36,8 +36,8 @@ vi.mock("../api/plugins", () => ({
   pluginCall: vi.fn().mockResolvedValue({}),
   pluginCancel: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("../plugins/frame", async (original) => {
-  const real = await original<typeof import("../plugins/frame")>();
+vi.mock("../plugins/running/frame", async (original) => {
+  const real = await original<typeof import("../plugins/running/frame")>();
   return {
     ...real,
     mountPlugin: vi.fn(

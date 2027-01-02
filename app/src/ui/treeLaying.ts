@@ -5,7 +5,7 @@ import type { Apart } from "../api/pluginTrees";
 import { below } from "../folders";
 import { t, type Word } from "../locales";
 import { mayAdd, type TreeShown } from "../plugins/calls/interface/trees";
-import { AGENTS_AT, type FolderPlace } from "../plugins/stands";
+import { AGENTS_AT, type FolderPlace } from "../plugins/kept/stands";
 import type { SkillGroup } from "./agentRows";
 
 export interface LaidAdd {

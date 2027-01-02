@@ -1,11 +1,11 @@
 import { useEffect } from "react";
 import { onTold } from "../../api/events";
 import { type PluginShape, pluginShaped, type ShapeEnded } from "../../api/pluginShapes";
-import { notKept } from "../captures";
+import { notKept } from "../kept/captures";
 import { BridgeRefusal } from "../kept/refusal";
 import { STARTS_WITHIN_MS } from "../kept/waits";
-import { tended } from "../running/tended";
 import { onPage, type Pages } from "./telling";
+import { tended } from "./tended";
 
 export const SHAPE_METHOD = "mirror.shape";
 

@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { onTongue, tongueNow } from "../../locales";
-import { hearsFor } from "../hearing";
 import type { Bridge } from "../kept/bridge";
 import { unlabel } from "../kept/items";
 import { onChange } from "../kept/lacking";
@@ -10,6 +9,7 @@ import { BridgeRefusal } from "../kept/refusal";
 import { onSettings, SETTINGS_PERMISSION } from "../kept/settingsTold";
 import { OPENING_MS } from "../kept/waits";
 import { setWaker } from "../kept/waking";
+import { hearsFor } from "./hearing";
 import { madeOf, opensFirst, sleeps } from "./onDemand";
 
 interface Pages {

@@ -25,7 +25,7 @@ import { onTold } from "../api/events";
 import { useDesk } from "../desk";
 import { agentsKeys, show, useHidden } from "../hiding";
 import { asksNow } from "../plugins/asking/asking";
-import { useAgentsWork } from "../plugins/calls/agents/agentsWork";
+import { useAgentsWork } from "../plugins/kept/agentsWork";
 import { saidPlainly } from "../refusal";
 import { looked } from "../wslLooked";
 import AgentsFirst from "./AgentsFirst";

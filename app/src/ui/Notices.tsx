@@ -4,7 +4,7 @@ import { pluginCaptures } from "../api/plugins";
 import { type CalendarChoice, keepCalendar, offered } from "../calendaring";
 import { type Settings, shortcut } from "../core";
 import { fill, t } from "../locales";
-import { type CaptureMode, type ModeKey, modesOf, pickedAs } from "../plugins/captures";
+import { type CaptureMode, type ModeKey, modesOf, pickedAs } from "../plugins/kept/captures";
 import { useHosted } from "../plugins/kept/opened";
 import { tipsAgain } from "../tipCalls";
 import { QUIET } from "../tipOffer";

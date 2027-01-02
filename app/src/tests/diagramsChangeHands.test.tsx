@@ -6,7 +6,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: async () => null,
   convertFileSrc: (path: string) => path,
 }));
-vi.mock("../plugins/frame", () => ({
+vi.mock("../plugins/running/frame", () => ({
   mountPlugin: (into: HTMLElement) => {
     const frame = into.ownerDocument.createElement("iframe");
     into.append(frame);

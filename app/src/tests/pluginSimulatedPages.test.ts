@@ -15,15 +15,15 @@ import { marksHooks } from "../plugins/calls/agents/agentsMarking";
 import { syncsAgents } from "../plugins/calls/agents/agentsSyncing";
 import { rounds } from "../plugins/calls/syncing/rounds";
 import { reads } from "../plugins/door/methods";
+import { copies, leaves, opens } from "../plugins/door/opening";
+import { pageMethods } from "../plugins/door/pageMethods";
 import { DOORS } from "../plugins/kept/api";
 import type { Hand } from "../plugins/kept/gesture";
 import { checks } from "../plugins/kept/linkedCheck";
 import type { Methods } from "../plugins/kept/method";
+import { saves } from "../plugins/kept/saving";
 import { notices } from "../plugins/noticing";
-import { pageMethods } from "../plugins/pageMethods";
-import { copies, leaves, opens } from "../plugins/running/opening";
 import { readsToDraw } from "../plugins/running/pictures";
-import { saves } from "../plugins/saving";
 
 const { PAGES } = template as unknown as { PAGES: Record<string, readonly string[]> };
 
@@ -59,7 +59,7 @@ const FILES: Record<string, string> = {
   main: "PluginHost.tsx",
   view: "running/PluginStage.tsx",
   block: "running/blocks.ts",
-  "block-window": "BlockWindow.tsx",
+  "block-window": "running/BlockWindow.tsx",
   "block-picture": "running/pictures.ts",
   sheet: "running/PluginSheet.tsx",
   card: "PluginCard.tsx",

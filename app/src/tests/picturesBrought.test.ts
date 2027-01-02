@@ -4,7 +4,7 @@ const served = vi.hoisted(() => vi.fn());
 
 vi.mock("../core", async (real) => ({ ...(await real<typeof import("../core")>()), served }));
 
-const { picturesBrought } = await import("../plugins/picturesBrought");
+const { picturesBrought } = await import("../plugins/running/picturesBrought");
 
 const run = vi.fn();
 const when = vi.fn();

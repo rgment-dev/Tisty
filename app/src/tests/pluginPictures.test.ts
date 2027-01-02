@@ -16,7 +16,7 @@ const mounts: {
 }[] = [];
 const answers: Record<string, Answer> = {};
 
-vi.mock("../plugins/frame", () => ({
+vi.mock("../plugins/running/frame", () => ({
   mountPlugin: (
     into: HTMLElement,
     plugin: { id: string; entry?: string },

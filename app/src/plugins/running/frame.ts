@@ -6,38 +6,38 @@ import type {
   SheetChangedArgs,
 } from "tisty-api";
 import { platform } from "tisty-platform";
-import type { OpenPlugin } from "../api/pluginOpened";
-import { glancesOver } from "./calls/links/frameGlance";
-import { openBridge } from "./door/bridge";
-import { brought, wordsHeld } from "./door/methods";
-import { kindsOf } from "./events";
-import { theHall } from "./hearing";
-import { API_VERSION } from "./kept/api";
-import type { Bridge, Wiring } from "./kept/bridge";
-import type { PluginFrame } from "./kept/frame";
-import { keysKept, walks } from "./kept/keysKept";
-import { follows, GESTURE, onChange, tellsLacking } from "./kept/lacking";
-import { LOOK_METHOD, LOOK_TIMEOUT_MS, lookNow, onLook } from "./kept/look";
-import { HOLD_METHOD, writes } from "./kept/methodPermissions";
-import { openPlugins } from "./kept/opened";
-import { pageGone } from "./kept/placesOnce";
-import { hasPlayer } from "./kept/players";
-import { wasStopped } from "./kept/refusal";
+import type { OpenPlugin } from "../../api/pluginOpened";
+import { openBridge } from "../door/bridge";
+import { brought, wordsHeld } from "../door/methods";
+import { asksPermissions } from "../door/permissions";
+import { API_VERSION } from "../kept/api";
+import type { Bridge, Wiring } from "../kept/bridge";
+import type { PluginFrame } from "../kept/frame";
+import { keysKept, walks } from "../kept/keysKept";
+import { follows, GESTURE, onChange, tellsLacking } from "../kept/lacking";
+import { LOOK_METHOD, LOOK_TIMEOUT_MS, lookNow, onLook } from "../kept/look";
+import { HOLD_METHOD, writes } from "../kept/methodPermissions";
+import { openPlugins } from "../kept/opened";
+import { pageGone } from "../kept/placesOnce";
+import { hasPlayer } from "../kept/players";
+import { wasStopped } from "../kept/refusal";
 import {
   onSettings,
   SETTINGS_METHOD,
   SETTINGS_PERMISSION,
   SETTINGS_TIMEOUT_MS,
-} from "./kept/settingsTold";
-import type { Hello as NextHello } from "./kept/types";
-import { WATCH_METHOD, watches } from "./next/live";
-import { asksPermissions } from "./permissions";
-import { failed, held, watched } from "./running/health";
-import { holdsClicks } from "./running/heldClick";
-import { isTistys, ownPlace } from "./running/homes";
-import { hearsKeys } from "./running/keyed";
-import { landed, unlanded } from "./running/unlanded";
-import { fullOf, writing } from "./running/writing";
+} from "../kept/settingsTold";
+import type { Hello as NextHello } from "../kept/types";
+import { WATCH_METHOD, watches } from "../next/live";
+import { kindsOf } from "./events";
+import { glancesOver } from "./frameGlance";
+import { failed, held, watched } from "./health";
+import { theHall } from "./hearing";
+import { holdsClicks } from "./heldClick";
+import { isTistys, ownPlace } from "./homes";
+import { hearsKeys } from "./keyed";
+import { landed, unlanded } from "./unlanded";
+import { fullOf, writing } from "./writing";
 
 const originAt = (place?: string) => platform.abilities.schemeOrigin("tisty-plugin", place);
 export const PLUGIN_ORIGIN = originAt();

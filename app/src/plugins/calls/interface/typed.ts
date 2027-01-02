@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { Filed } from "../../../core";
-import { type TypeRow, useRows } from "./rows";
+import { type TypeRow, useRows } from "../../kept/rows";
 
 export interface Gathered {
   readonly row: TypeRow;

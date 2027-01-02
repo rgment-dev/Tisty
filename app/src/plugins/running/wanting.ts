@@ -1,6 +1,6 @@
 import { onTold, tellWindows } from "../../api/events";
 import { pluginCaptures } from "../../api/plugins";
-import { type CaptureMode, modesOf } from "../captures";
+import { type CaptureMode, modesOf } from "../kept/captures";
 
 // Past what the main window takes to open the plugins anew.
 export const OPENS_WITHIN_MS = 10_000;

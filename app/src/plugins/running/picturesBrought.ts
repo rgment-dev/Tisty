@@ -1,7 +1,7 @@
-import { serve } from "../inUse";
-import { pictured } from "../previews";
-import type { Gesture } from "./kept/gesture";
-import type { Methods } from "./kept/method";
+import { serve } from "../../inUse";
+import { pictured } from "../../previews";
+import type { Gesture } from "../kept/gesture";
+import type { Methods } from "../kept/method";
 
 const PREVIEW = "links.getPreview";
 

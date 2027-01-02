@@ -7,7 +7,7 @@ import { capped } from "../format";
 import { AGENTS, agentsHidden, useHidden } from "../hiding";
 import { fill, t } from "../locales";
 import SidePluginViews from "../plugins/calls/interface/SidePluginViews";
-import { type FolderPlace, folderLook, useFolderKept } from "../plugins/folders";
+import { type FolderPlace, folderLook, useFolderKept } from "../plugins/kept/folders";
 import { type Chosen, datedOf, type Named } from "../views";
 import { agentsPaint, folderPaint, useAgentsStage } from "./AgentsMark";
 import Glyph from "./Glyph";

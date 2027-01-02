@@ -6,8 +6,8 @@ vi.mock("../api/plugins", () => ({ pluginCall: vi.fn().mockResolvedValue({}) }))
 let markedBox = "0 0 40 20";
 let measured = false;
 let finding: Promise<void> | undefined;
-vi.mock("../plugins/drawnWords", async (original) => {
-  const real = await original<typeof import("../plugins/drawnWords")>();
+vi.mock("../plugins/running/drawnWords", async (original) => {
+  const real = await original<typeof import("../plugins/running/drawnWords")>();
   return {
     ...real,
     marksOn: async (...asked: Parameters<typeof real.marksOn>) => {
@@ -44,7 +44,7 @@ vi.mock("../plugins/running/keyed", async (whole) => ({
   ...(await whole<typeof import("../plugins/running/keyed")>()),
   pointsAt: vi.fn(),
 }));
-vi.mock("../plugins/frame", () => ({
+vi.mock("../plugins/running/frame", () => ({
   mountPlugin: (into: HTMLElement, plugin: { page: string }, wiring: Mount["wiring"]) => {
     if (refusesLive && plugin.page === "block") throw new Error("cannot mount");
     const frame = into.ownerDocument.createElement("iframe");
@@ -70,10 +70,8 @@ vi.mock("../plugins/frame", () => ({
   },
 }));
 
-import { forgetPictures, LINGERS_MS } from "../plugins/gallery";
 import { tellsChange } from "../plugins/kept/lacking";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import { DWELLS_MS, RESTS_MS, STAYS_MS } from "../plugins/pictureBlock";
 import {
   BLOCK_DRAWN,
   blockChanged,
@@ -84,7 +82,9 @@ import {
   pluginBlocks,
   pluginBlocksAgain,
 } from "../plugins/running/blocks";
+import { forgetPictures, LINGERS_MS } from "../plugins/running/gallery";
 import { pointsAt } from "../plugins/running/keyed";
+import { DWELLS_MS, RESTS_MS, STAYS_MS } from "../plugins/running/pictureBlock";
 import { pageSeeker } from "../ui/pageSeeking";
 import type { Lending } from "../ui/widgeting";
 

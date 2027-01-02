@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api/documents", () => ({ docAddress: vi.fn() }));
 
 import { docAddress } from "../api/documents";
-import { seen, setGroups, withAddress, withGroups, withNames } from "../plugins/linksSeen";
+import { seen, setGroups, withAddress, withGroups, withNames } from "../plugins/kept/linksSeen";
 
 const address = vi.mocked(docAddress);
 

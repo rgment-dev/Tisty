@@ -40,7 +40,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   },
 }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => {}) }));
-vi.mock("../plugins/frame", () => ({
+vi.mock("../plugins/running/frame", () => ({
   mountPlugin: (into: HTMLElement, plugin: { page: string }) => {
     mounted.push(plugin.page);
     const frame = into.ownerDocument.createElement("iframe");
@@ -52,9 +52,9 @@ vi.mock("../plugins/frame", () => ({
   },
 }));
 
-import { forgetPictures } from "../plugins/gallery";
 import { setOpen } from "../plugins/kept/opened";
-import { DWELLS_MS } from "../plugins/pictureBlock";
+import { forgetPictures } from "../plugins/running/gallery";
+import { DWELLS_MS } from "../plugins/running/pictureBlock";
 import Earlier from "../ui/Earlier";
 import EarlierCompared from "../ui/EarlierCompared";
 import HelpArticle from "../ui/HelpArticle";

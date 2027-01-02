@@ -47,8 +47,8 @@ vi.mock("../plugins/calls/scripts/PluginRunning", async () => {
     },
   };
 });
-vi.mock("../plugins/frame", async (original) => {
-  const real = await original<typeof import("../plugins/frame")>();
+vi.mock("../plugins/running/frame", async (original) => {
+  const real = await original<typeof import("../plugins/running/frame")>();
   const { BridgeRefusal } = await import("../plugins/kept/refusal");
   return {
     ...real,
@@ -74,14 +74,14 @@ vi.mock("../plugins/frame", async (original) => {
 
 import { pluginsHear } from "../api/plugins";
 import { adopt, tongueNow } from "../locales";
-import { EVENT_TIMEOUT_MS } from "../plugins/events";
-import { mountPlugin } from "../plugins/frame";
-import { theHall } from "../plugins/hearing";
 import { CALL_TIMEOUT_MS } from "../plugins/kept/bridge";
 import { tellsChange } from "../plugins/kept/lacking";
 import { runCommand, setOpen } from "../plugins/kept/opened";
 import { OPENING_MS } from "../plugins/kept/waits";
 import PluginHost from "../plugins/PluginHost";
+import { EVENT_TIMEOUT_MS } from "../plugins/running/events";
+import { mountPlugin } from "../plugins/running/frame";
+import { theHall } from "../plugins/running/hearing";
 import { IDLE_MS } from "../plugins/running/onDemand";
 
 const plugin = (id: string, over: Partial<OpenPlugin> = {}): OpenPlugin => ({

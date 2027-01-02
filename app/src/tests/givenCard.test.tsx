@@ -24,8 +24,8 @@ vi.mock("../desk", async (real) => ({
   useDesk: () => ({ papersChanged: () => {} }),
   useDeskActs: () => ({ papersChanged: () => {} }),
 }));
-vi.mock("../plugins/frame", async (original) => ({
-  ...(await original<typeof import("../plugins/frame")>()),
+vi.mock("../plugins/running/frame", async (original) => ({
+  ...(await original<typeof import("../plugins/running/frame")>()),
   mountPlugin: (
     into: HTMLElement,
     plugin: { card?: { doc: string } },

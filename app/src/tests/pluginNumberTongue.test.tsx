@@ -32,8 +32,8 @@ vi.mock("../api/plugins", () => ({
   pluginFailed: vi.fn(async () => "again"),
   pluginSees: vi.fn(async () => ({ locked: false, archived: false, by: {} })),
 }));
-vi.mock("../plugins/frame", async (original) => {
-  const real = await original<typeof import("../plugins/frame")>();
+vi.mock("../plugins/running/frame", async (original) => {
+  const real = await original<typeof import("../plugins/running/frame")>();
   return {
     ...real,
     mountPlugin: vi.fn((into: HTMLElement, plugin: { id: string }) => {

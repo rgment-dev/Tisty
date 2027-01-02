@@ -6,7 +6,7 @@ import { PICK_UP_AND_RELAY, PLUGIN_TALKS } from "../featureFlags";
 import { stamped } from "../format";
 import type { KnownAgents } from "../knownAgents";
 import { fill, t } from "../locales";
-import { useAgentsWork } from "../plugins/calls/agents/agentsWork";
+import { useAgentsWork } from "../plugins/kept/agentsWork";
 import { saidPlainly } from "../refusal";
 import { offered, type Shelf, settingAt, shelfOffered } from "../settingsRows";
 import AgentsDiary from "./AgentsDiary";

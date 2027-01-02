@@ -25,7 +25,7 @@ vi.mock("../api/plugins", () => ({
   pluginsInForce: async () => held.inForce,
   officialsWent: async () => held.went,
 }));
-vi.mock("../plugins/frame", () => ({
+vi.mock("../plugins/running/frame", () => ({
   mountPlugin: (into: HTMLElement) => {
     const frame = into.ownerDocument.createElement("iframe");
     into.append(frame);

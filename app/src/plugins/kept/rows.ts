@@ -1,9 +1,9 @@
 import { useMemo, useSyncExternalStore } from "react";
-import type { OpenPlugin } from "../../../api/pluginOpened";
-import { pluginSheetRows, type Rowed } from "../../../api/pluginSheets";
-import { countSaid, type Items, itemOf, useItems } from "../../kept/items";
-import { offered } from "../../kept/offered";
-import { openPlugins, useHosted } from "../../kept/opened";
+import type { OpenPlugin } from "../../api/pluginOpened";
+import { pluginSheetRows, type Rowed } from "../../api/pluginSheets";
+import { countSaid, type Items, itemOf, useItems } from "./items";
+import { offered } from "./offered";
+import { openPlugins, useHosted } from "./opened";
 
 export interface TypeRow {
   readonly kind: string;

@@ -21,8 +21,8 @@ vi.mock("../api/plugins", () => ({
 }));
 
 import { pluginFailed, pluginsHear, pluginWorked } from "../api/plugins";
-import { mountPlugin } from "../plugins/frame";
 import type { PluginFrame } from "../plugins/kept/frame";
+import { mountPlugin } from "../plugins/running/frame";
 
 const nap = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const mounted: PluginFrame[] = [];

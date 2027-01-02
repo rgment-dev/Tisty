@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { TreeRow } from "tisty-api";
-import type { Stands } from "../plugins/stands";
+import type { Stands } from "../plugins/kept/stands";
 
 export type Apart = "unread" | "strange" | "full";
 

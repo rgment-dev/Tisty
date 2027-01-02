@@ -27,14 +27,15 @@ const families = [
   "documents",
   "files",
   "interface",
-  "links",
   "live",
   "scripts",
   "sharing",
   "syncing",
 ].map((family) => resolve(FOLDER, "calls", family));
 
-const sources = [FOLDER, resolve(FOLDER, "running"), ...families].flatMap((folder) =>
+const holders = ["door", "kept", "running"].map((folder) => resolve(FOLDER, folder));
+
+const sources = [FOLDER, ...holders, ...families].flatMap((folder) =>
   readdirSync(folder)
     .filter((name) => /\.tsx?$/.test(name))
     .map((name) => readFileSync(resolve(folder, name), "utf8")),

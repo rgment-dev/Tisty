@@ -40,7 +40,7 @@ const ONLY_A_PLUGIN = "brainsty";
 
 export const ALLOWED = [
   { file: "crates/tisty-plugin/src/bundled.rs", has: "OFFICIALS", why: "The installer's package: which copies it carries, and none left out unseen." },
-  { file: "app/src/plugins/carrying.ts", has: "BRAIN_PLUGIN", why: "Update: copies once what the person chose in the brain view of 1.60 and before." },
+  { file: "app/src/plugins/running/carrying.ts", has: "BRAIN_PLUGIN", why: "Update: copies once what the person chose in the brain view of 1.60 and before." },
   { file: "app/src/officialWords.ts", has: "OFFICIAL_ICONS", why: "Welcome: a line for each official that has an icon." },
   { file: "app/src/ui/WelcomePlugins.tsx", has: "OFFICIAL_ICONS[id]", why: "Welcome: the officials it introduces, each with its own icon." },
   { file: "app/src/ui/PluginCards.tsx", has: "OFFICIAL_ICONS", why: "Settings: the icon of an official on its card, also of one removed, whose package says nothing." },
@@ -97,7 +97,7 @@ export const ALLOWED = [
   { file: "app/src/plugins/running/PluginWindow.tsx", has: "back: kept?.row.official", why: "Removed, the installer's copy can be brought back." },
   { file: "app/src/plugins/running/PluginWindow.tsx", has: 'row.why === "unbacked" && !row.official', why: "Identity: says whether it is Tisty's own or where it came from." },
   { file: "app/src/plugins/running/PluginWindow.tsx", has: "FROM_WORD[row.provenance]", why: "Identity: says whether it is Tisty's own or where it came from." },
-  { file: "app/src/plugins/captures.ts", has: "typeof mode.official", why: "Whether a kept capture reads whole." },
+  { file: "app/src/plugins/kept/captures.ts", has: "typeof mode.official", why: "Whether a kept capture reads whole." },
   { file: "app/src/plugins/running/homes.ts", has: "one?.together === true", why: "One process for the frames of what comes with Tisty; any other gets its own." },
   { file: "app/src/plugins/kept/opened.ts", has: 'provenance === "reviewedToChangeTisty"', why: "Trust: who Tisty answers for, told by where it came from." },
   { file: "app/src/plugins/kept/keeping.ts", has: "if (official) return", why: "Identity: who made it, for what comes with Tisty by its account." },

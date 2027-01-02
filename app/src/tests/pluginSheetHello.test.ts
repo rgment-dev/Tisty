@@ -1,6 +1,6 @@
 import type { SheetChangedArgs } from "tisty-api";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mountPlugin } from "../plugins/frame";
+import { mountPlugin } from "../plugins/running/frame";
 
 const wiring = () => ({ methods: {}, grants: new Map() });
 

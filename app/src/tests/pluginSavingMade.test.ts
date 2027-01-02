@@ -5,7 +5,7 @@ vi.mock("../api/plugins", () => ({ pluginSave: vi.fn(), pluginSaveMade: vi.fn() 
 import { pluginSave, pluginSaveMade } from "../api/plugins";
 import { handOf } from "../plugins/kept/gesture";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import { SAVE_METHOD, saves } from "../plugins/saving";
+import { SAVE_METHOD, saves } from "../plugins/kept/saving";
 
 const window = vi.mocked(pluginSave);
 const judged = vi.mocked(pluginSaveMade);

@@ -1,13 +1,13 @@
 import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from "react";
 import type { PluginBarItem } from "tisty-api";
-import type { BlockShowing } from "../api/app";
-import type { OpenPlugin } from "../api/pluginOpened";
-import { t } from "../locales";
-import { letterOf, modKey } from "../ui/macKeys";
-import { button, tinted } from "../ui/viewer/Glyphs";
-import TitleBar from "../ui/viewer/TitleBar";
-import { countSaid, itemOf, useItems } from "./kept/items";
-import { barOf } from "./kept/offered";
+import type { BlockShowing } from "../../api/app";
+import type { OpenPlugin } from "../../api/pluginOpened";
+import { t } from "../../locales";
+import { letterOf, modKey } from "../../ui/macKeys";
+import { button, tinted } from "../../ui/viewer/Glyphs";
+import TitleBar from "../../ui/viewer/TitleBar";
+import { countSaid, itemOf, useItems } from "../kept/items";
+import { barOf } from "../kept/offered";
 
 const DOCUMENT = "{document}";
 

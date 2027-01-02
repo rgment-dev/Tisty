@@ -18,10 +18,10 @@ vi.mock("../api/plugins", () => ({
 }));
 
 import { pluginFailed, pluginsHear, pluginWorked } from "../api/plugins";
-import { EVENT_TIMEOUT_MS } from "../plugins/events";
-import { hearsFor, theHall } from "../plugins/hearing";
 import type { Bridge } from "../plugins/kept/bridge";
 import { BridgeRefusal } from "../plugins/kept/refusal";
+import { EVENT_TIMEOUT_MS } from "../plugins/running/events";
+import { hearsFor, theHall } from "../plugins/running/hearing";
 
 const stops: (() => void)[] = [];
 const settled = () => new Promise((done) => setTimeout(done, 0));

@@ -1,10 +1,10 @@
 import { zoomOf } from "tisty-editor/read";
+import { givesTheKeys } from "../kept/keysKept";
+import type { Picture, Pictured } from "../kept/picture";
 import { type Layer, layerOver, shownIn } from "./blockPicture";
 import type { Marks } from "./drawnWords";
 import { galleryOf } from "./gallery";
-import { givesTheKeys } from "./kept/keysKept";
-import type { Picture, Pictured } from "./kept/picture";
-import { pointsAt } from "./running/keyed";
+import { pointsAt } from "./keyed";
 
 /** The block's own frame, opened inside it. */
 export interface Live {

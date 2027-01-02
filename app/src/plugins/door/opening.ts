@@ -11,9 +11,9 @@ import {
   pluginLink,
   pluginSees,
 } from "../../api/plugins";
-import { declaresPage, openPage } from "../folders";
 import { argued } from "../kept/argued";
 import { ungranted } from "../kept/bridge";
+import { declaresPage, openPage } from "../kept/folders";
 import { type Hand, handless } from "../kept/gesture";
 import { ledTo } from "../kept/leading";
 import type { Method, Methods } from "../kept/method";

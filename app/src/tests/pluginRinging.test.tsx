@@ -33,8 +33,8 @@ vi.mock("../api/events", async (original) => ({
     return Promise.resolve(() => {});
   },
 }));
-vi.mock("../plugins/frame", async (original) => ({
-  ...(await original<typeof import("../plugins/frame")>()),
+vi.mock("../plugins/running/frame", async (original) => ({
+  ...(await original<typeof import("../plugins/running/frame")>()),
   mountPlugin: vi.fn((_into: HTMLElement, plugin: { id: string }) => {
     made.push(plugin.id);
     const call = calls.get(plugin.id) ?? vi.fn().mockResolvedValue(null);

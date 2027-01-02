@@ -6,7 +6,7 @@ import type { Filed, Folded, Papers } from "../core";
 import { folderChoices, type Hands, hereChoices } from "../docMenus";
 import { showAll } from "../hiding";
 import { adopt, t } from "../locales";
-import { tellAgentsWork } from "../plugins/calls/agents/agentsWork";
+import { tellAgentsWork } from "../plugins/kept/agentsWork";
 import { found, offered } from "../settingsRows";
 import Agents from "../ui/Agents";
 import Folder from "../ui/Folder";

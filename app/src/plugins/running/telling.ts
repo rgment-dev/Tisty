@@ -3,8 +3,8 @@ import type { PluginFrame } from "../kept/frame";
 import { openPlugins } from "../kept/opened";
 import { BridgeRefusal } from "../kept/refusal";
 import { OPENING_MS } from "../kept/waits";
-import { faultOf, reopened } from "../running/health";
-import { tended } from "../running/tended";
+import { faultOf, reopened } from "./health";
+import { tended } from "./tended";
 
 export interface Pages {
   readonly hold: (plugin: string) => () => void;

@@ -1,5 +1,6 @@
 import type { Editing } from "tisty-editor/edit";
 import { folded, foldWith } from "../folding";
+import { blockMarked, blockRevealed, blockWords } from "../plugins/running/blocks";
 import {
   FOUND as FOUND_COLOUR,
   FOUND_OVER,
@@ -8,8 +9,7 @@ import {
   HERE_INK,
   HERE_OVER,
   type Spot,
-} from "../plugins/drawnWords";
-import { blockMarked, blockRevealed, blockWords } from "../plugins/running/blocks";
+} from "../plugins/running/drawnWords";
 
 export type Sought = { readonly at: number; readonly of: number };
 

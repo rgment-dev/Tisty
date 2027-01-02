@@ -1,10 +1,10 @@
 import { onTold } from "../../api/events";
 import { pluginAnswered, pluginFailed, pluginsOpen, pluginWorked } from "../../api/plugins";
-import { openedWith } from "../carrying";
 import type { Bridge, Fault as Broke } from "../kept/bridge";
 import { openPlugins, setOpen } from "../kept/opened";
 import { closesPlayers } from "../kept/players";
-import { seeAgentsWork } from "../seeingAgentsWork";
+import { seeAgentsWork } from "../kept/seeingAgentsWork";
+import { openedWith } from "./carrying";
 import { movesOut, parts, partsOnSilence } from "./homes";
 import { askWent, tellWent } from "./went";
 

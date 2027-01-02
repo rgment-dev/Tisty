@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { reads } from "../plugins/door/methods";
+import { askedOf } from "../plugins/door/opening";
 import { NUMBERS } from "../plugins/kept/api";
 import { CALL_TIMEOUT_MS } from "../plugins/kept/bridge";
 import { writes } from "../plugins/kept/methodPermissions";
 import { BridgeRefusal, refused } from "../plugins/kept/refusal";
-import { askedOf } from "../plugins/running/opening";
 import { above } from "./above";
 
 vi.mock("../api/plugins", () => ({

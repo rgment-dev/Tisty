@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { OpenPlugin } from "../../api/pluginOpened";
-import { kindsOf } from "../events";
 import type { Bridge } from "../kept/bridge";
 import { offered } from "../kept/offered";
 import { mayShare } from "../providing";
+import { kindsOf } from "./events";
 import { writesOf } from "./writing";
 
 export const IDLE_MS = 60_000;

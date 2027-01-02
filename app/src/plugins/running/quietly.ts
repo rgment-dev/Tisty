@@ -1,7 +1,7 @@
-import { type Hall, UNSAID, WATCHED_KINDS, type WatchedKind } from "../../events";
-import type { Bridge } from "../../kept/bridge";
-import type { Finishes, Methods } from "../../kept/method";
-import { WATCH_METHOD, watches } from "../../next/live";
+import type { Bridge } from "../kept/bridge";
+import type { Finishes, Methods } from "../kept/method";
+import { WATCH_METHOD, watches } from "../next/live";
+import { type Hall, UNSAID, WATCHED_KINDS, type WatchedKind } from "./events";
 
 const AGAIN_MS = 5_000;
 const MOST_APART_MS = 5 * 60_000;

@@ -28,11 +28,11 @@ import {
   pluginTextFollow,
   pluginTextLink,
 } from "../api/plugins";
+import { textLinks } from "../plugins/door/families";
 import { reads as readsOf } from "../plugins/door/methods";
+import { setOpener } from "../plugins/door/opening";
 import { oneGesture } from "../plugins/kept/gesture";
 import type { Found, Thing } from "../plugins/kept/things";
-import { textLinks } from "../plugins/next";
-import { setOpener } from "../plugins/running/opening";
 import { readsToDraw } from "../plugins/running/pictures";
 
 const led = vi.mocked(pluginTextLink);
@@ -131,7 +131,7 @@ describe("where a text of the plugin is drawn", () => {
     const folder = resolve(process.cwd(), "src/plugins");
     const calls = resolve(folder, "calls");
     const families = readdirSync(calls).map((family) => resolve(calls, family));
-    const opening = [folder, resolve(folder, "running"), ...families]
+    const opening = [folder, resolve(folder, "door"), resolve(folder, "running"), ...families]
       .flatMap((at) =>
         readdirSync(at)
           .filter((name) => /\.tsx?$/.test(name) && name !== "opening.ts")

@@ -12,7 +12,7 @@ import {
   pickedAs,
   unkept,
   withUnkept,
-} from "../plugins/captures";
+} from "../plugins/kept/captures";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 
 const found = vi.hoisted(() => ({

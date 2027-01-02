@@ -18,7 +18,7 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => un
 import { AGENTS_FIRST } from "../agentsSync";
 import { folderChoices, type Hands, hereChoices, newDocAt } from "../docMenus";
 import { adopt } from "../locales";
-import { pageStands } from "../plugins/folders";
+import { pageStands } from "../plugins/kept/folders";
 import { setOpen } from "../plugins/kept/opened";
 import { tellWent } from "../plugins/running/went";
 import { seeWays } from "../plugins/sheets";

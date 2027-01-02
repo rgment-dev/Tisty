@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Filed } from "../core";
 import { fill, t } from "../locales";
-import { tellAgentsWork } from "../plugins/calls/agents/agentsWork";
 import { cardFell } from "../plugins/calls/interface/around";
+import { tellAgentsWork } from "../plugins/kept/agentsWork";
 import { setOpen } from "../plugins/kept/opened";
 import { tellWent } from "../plugins/running/went";
 import Docs from "../ui/Docs";
@@ -38,8 +38,8 @@ const card = vi.hoisted(() => ({
   told: vi.fn(),
 }));
 
-vi.mock("../plugins/frame", async (original) => ({
-  ...(await original<typeof import("../plugins/frame")>()),
+vi.mock("../plugins/running/frame", async (original) => ({
+  ...(await original<typeof import("../plugins/running/frame")>()),
   mountPlugin: (
     into: HTMLElement,
     whose: { card?: { editing: boolean } },

@@ -1,5 +1,5 @@
 import type { Lacks } from "tisty-api";
-import { pluginConfigure } from "../api/pluginKeeping";
+import { pluginConfigure } from "../../api/pluginKeeping";
 import {
   type FolderKept,
   openFilesSettings,
@@ -10,21 +10,21 @@ import {
   pluginSaidNo,
   pluginStanding,
   type WhichPermission,
-} from "../api/plugins";
+} from "../../api/plugins";
 import {
   type AskedBy,
   askPerson,
   isAsked,
   oneAtATime,
   type PermissionAsked,
-} from "./asking/asking";
-import { argued } from "./kept/argued";
-import { ungranted, type Wiring } from "./kept/bridge";
-import { handless } from "./kept/gesture";
-import { answeredLacking, dropsLacking, follows, lookAgain, silenced } from "./kept/lacking";
-import type { Methods, Waiting } from "./kept/method";
-import { openPlugins } from "./kept/opened";
-import { BridgeRefusal, refusalOf } from "./kept/refusal";
+} from "../asking/asking";
+import { argued } from "../kept/argued";
+import { ungranted, type Wiring } from "../kept/bridge";
+import { handless } from "../kept/gesture";
+import { answeredLacking, dropsLacking, follows, lookAgain, silenced } from "../kept/lacking";
+import type { Methods, Waiting } from "../kept/method";
+import { openPlugins } from "../kept/opened";
+import { BridgeRefusal, refusalOf } from "../kept/refusal";
 
 export const CHECK_METHOD = "permissions.check";
 export const REQUEST_METHOD = "permissions.ask";

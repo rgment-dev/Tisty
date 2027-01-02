@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Listener } from "../plugins/events";
+import type { Listener } from "../plugins/running/events";
 
 type Page = { call: (method: string, said: unknown) => Promise<void> };
 const { watches, runs, stops } = vi.hoisted(() => ({
@@ -9,8 +9,8 @@ const { watches, runs, stops } = vi.hoisted(() => ({
 }));
 vi.mock("../plugins/next/live", () => ({ WATCH_METHOD: "live.watch", watches }));
 
-import { watching } from "../plugins/calls/live/quietly";
-import { type EventKind, openHall } from "../plugins/events";
+import { type EventKind, openHall } from "../plugins/running/events";
+import { watching } from "../plugins/running/quietly";
 
 const pages: Page[] = [];
 const heard: unknown[] = [];

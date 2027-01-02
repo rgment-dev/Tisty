@@ -4,7 +4,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 const pluginCall = vi.hoisted(() => vi.fn());
 vi.mock("../api/plugins", () => ({ pluginCall }));
 
-import { openedWith } from "../plugins/carrying";
+import { openedWith } from "../plugins/running/carrying";
 
 const brain = (granted: readonly string[] = ["store.own"]): readonly OpenPlugin[] => [
   {

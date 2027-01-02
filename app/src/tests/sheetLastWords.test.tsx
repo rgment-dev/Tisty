@@ -17,8 +17,8 @@ vi.mock("../api/plugins", () => ({
   pluginCall: ipc.call,
   pluginCancel: ipc.cancel,
 }));
-vi.mock("../plugins/frame", async (original) => {
-  const real = await original<typeof import("../plugins/frame")>();
+vi.mock("../plugins/running/frame", async (original) => {
+  const real = await original<typeof import("../plugins/running/frame")>();
   const { openBridge } = await import("../plugins/door/bridge");
   return {
     ...real,
@@ -43,9 +43,9 @@ vi.mock("../plugins/frame", async (original) => {
 
 import { asideWords, letAsideGo, setAside } from "../keptAside";
 import { deletesEntries } from "../plugins/asking/entryDeleting";
+import { setOpener } from "../plugins/door/opening";
 import { ON_ITS_WAY_MS } from "../plugins/kept/gesture";
 import { setOpen } from "../plugins/kept/opened";
-import { setOpener } from "../plugins/running/opening";
 import Sheet from "../plugins/running/PluginSheet";
 import { queued, settled } from "../saving";
 
