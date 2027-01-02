@@ -94,8 +94,8 @@ written once with the crates that carry it.
 | `dequal` | 2.0.3 | MIT |
 | `devlop` | 1.1.0 | MIT |
 | `highlight.js` | 11.11.2 | BSD-3-Clause |
-| `i18next` | 27.2.16 | MIT |
-| `katex` | 0.19.1 | MIT |
+| `i18next` | 27.2.17 | MIT |
+| `katex` | 0.19.2 | MIT |
 | `lowlight` | 3.3.0 | MIT |
 | `mermaid` | 13.0.0 | MIT |
 | `react` | 19.3.1 | MIT |

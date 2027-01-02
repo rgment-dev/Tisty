@@ -8,7 +8,7 @@ overrides:
   "@stryker-mutator/core>minimatch": "^11.0.25"
   "@wdio/config>glob": "^15.0.16"
   markdown-it: "^15.0.3"
-  mermaid>katex: "^0.19.1"
+  mermaid>katex: "^0.19.2"
   micromark-extension-math>katex: "^0.18.9"
   re2js: "^2.8.7"
   readdir-glob>minimatch: "^11.0.25"
