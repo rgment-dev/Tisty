@@ -398,14 +398,16 @@ fn question(
         one.is_some_and(|one| matches!(one.state, Stands::Changed | Stands::NoInterpreter))
     };
     let names: Vec<String> = wanted.iter().map(|taken| taken.one.name.clone()).collect();
+    let misnamed = |one: &Wanted| scripts::misnamed(&one.name, &one.script);
     let covered = |one: &Wanted| match scripts::kept(home, owner, &one.name) {
         Kept::Here(before) => {
-            before.covers(one)
-                && !changed(&one.name)
-                && !matches!(
-                    before.rest,
-                    Some(scripts::Rest::PlaceTaken | scripts::Rest::Paused)
-                )
+            let asks = match before.rest {
+                Some(scripts::Rest::PlaceTaken) => true,
+                // No yes could be kept to one that would be refused as new.
+                Some(scripts::Rest::Paused) => misnamed(one).is_none(),
+                Some(_) | None => false,
+            };
+            before.covers(one) && !changed(&one.name) && !asks
         }
         Kept::Absent | Kept::Unread => false,
     };
@@ -413,7 +415,6 @@ fn question(
         .into_iter()
         .filter(|taken| !covered(&taken.one))
         .collect();
-    let misnamed = |one: &Wanted| scripts::misnamed(&one.name, &one.script);
     if let Some(line) = new.iter().find_map(|taken| misnamed(&taken.one)) {
         return Err(why::encoding(line));
     }

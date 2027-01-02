@@ -448,6 +448,8 @@ fn a_new_script_of_python_that_names_another_encoding_is_refused_and_one_approve
     approved_before(home, "s.py", latin);
 
     assert!(asked(latin).unwrap().1.whole);
+    pause(home, (ID, "s.py"), true).unwrap();
+    assert!(asked(latin).unwrap().1.whole);
 }
 
 // As a Tisty that still took any script kept the yes to this one.
