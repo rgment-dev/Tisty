@@ -5,6 +5,7 @@ use tisty_plugin::record::{Installed, RECORDS};
 use super::super::Crossed;
 use super::super::tests::{ALL, Lab, agents_of, machine};
 use super::*;
+use crate::answers::hooks_foreseen::{register, registering};
 use crate::answers::hooks_original::tests::{Set, registered, set, take};
 use crate::answers::user_hooks::{none_retired, retired_at};
 
@@ -188,4 +189,38 @@ fn paused_and_its_document_gone_it_leaves_whole_and_what_they_had_comes_back_onl
     assert!(!now.contains("run-hook") && now.contains("bash ~/.claude/hooks/guard.sh"));
     assert!(!one.as_a_script() && !one.told_in_the_old_book());
     assert!(!one.hooks());
+}
+
+#[test]
+fn registering_one_they_paused_says_that_it_resumes_and_their_yes_does_it() {
+    let one = Hooked::new();
+    one.keeps();
+    one.hooks();
+    let home = one.lab.paths().plugins();
+    let asked = || registering(&held(&one.lab.session), &one.file, None, Some(&one.place)).unwrap();
+    assert!(!asked().paused, "it runs");
+
+    scripts::pause(&home, "agents", NAME, true).unwrap();
+    one.hooks();
+    let coming = asked();
+    assert!(coming.paused && !coming.settled);
+    one.hooks();
+    assert!(
+        scripts::was_paused(&home, "agents", NAME),
+        "asking lifts nothing"
+    );
+
+    let print = coming.look.print;
+    register(
+        &held(&one.lab.session),
+        &one.file,
+        &print,
+        None,
+        Some(&one.place),
+    )
+    .unwrap();
+    one.hooks();
+    assert!(one.as_a_script() && one.told_in_the_old_book());
+    assert!(!scripts::was_paused(&home, "agents", NAME));
+    assert!(!asked().paused);
 }

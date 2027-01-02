@@ -153,6 +153,14 @@ impl HooksWent {
         self.hooks.contains_key(file)
     }
 
+    /// Whether a new yes in the old book to that document, by that name, would lift a pause of the person.
+    pub fn is_paused(&self, home: &Path, file: &str, name: &str) -> bool {
+        let mut touched = (self.hooks.iter())
+            .filter(|(its, one)| *its == file || one.yes.name == name)
+            .map(|(_, one)| one.yes.name.as_str());
+        touched.any(|name| scripts::was_paused(home, OWNER, name))
+    }
+
     /// Has the old book say of each what the person says of its script now, for an earlier Tisty to go by. One that cannot
     /// be settled stays as it was until the next time.
     pub fn agree(&mut self, on: &Ground<'_>) {

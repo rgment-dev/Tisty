@@ -184,7 +184,7 @@ export default function ChangeWindow(props: Props) {
             aria-describedby={why}
             onClick={() => onSaid("register")}
           >
-            {t("agentApproveRegister")}
+            {t(change.registers?.paused ? "agentApproveResume" : "agentApproveRegister")}
           </button>
         )}
         {approves && (

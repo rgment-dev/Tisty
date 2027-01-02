@@ -204,6 +204,7 @@ describe("a plugin opens what waits", () => {
         warns: [],
         everywhere: false,
         door: true,
+        paused: false,
         files: [],
         idle: [],
       },

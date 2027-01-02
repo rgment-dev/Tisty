@@ -1,5 +1,7 @@
+use tisty_core::api::syncing::agents::hooks_went::HooksWent;
 use tisty_core::api::syncing::agents::{HookYes, Seen};
 
+use super::agents_sync::here;
 use super::hooks_original::sitting;
 use super::user_hooks::{
     HookLook, Opened, agents_left, hook_of, ledger_at, looked_at, looked_over, none_here,
@@ -28,6 +30,8 @@ pub struct Coming {
     pub leaves: Vec<AgentHook>,
     pub returns: Vec<Returned>,
     pub settled: bool,
+    /// The person has it paused, and registering it here resumes it.
+    pub paused: bool,
 }
 
 /// How a hook stands on this computer, or in one of its distros.
@@ -95,14 +99,22 @@ pub fn registering(
     let now = standing(session, file, distro, at)?;
     let open = opened(session, file)?;
     let laid = laid(session, file, &open, distro, at)?;
+    let settled = now.state == "registered" && now.kept && now.rows.iter().all(sound);
     Ok(Coming {
-        settled: now.state == "registered" && now.kept && now.rows.iter().all(sound),
+        settled,
         state: now.state,
         look: now.look,
         rows: laid.rows,
         leaves: laid.leaves,
         returns: laid.returns,
+        paused: !settled && distro.is_none() && paused(session, file, &open.card.name),
     })
+}
+
+fn paused(session: &Session, file: &str, name: &str) -> bool {
+    let paths = &session.paths;
+    HooksWent::open(paths.data(), &here())
+        .is_some_and(|went| went.is_paused(&paths.plugins(), file, name))
 }
 
 /// What registering a hook here would do once the proposal over it, `body`, is approved.
@@ -122,6 +134,7 @@ pub fn registering_proposed(
         rows: laid.rows,
         leaves: laid.leaves,
         returns: laid.returns,
+        paused: paused(session, file, &open.card.name),
     })
 }
 
@@ -202,6 +215,7 @@ pub fn unregistering(
             (Some(_), None) => returned(&open, file, &[]),
             _ => Vec::new(),
         },
+        paused: false,
     })
 }
 

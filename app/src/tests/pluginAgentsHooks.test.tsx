@@ -42,6 +42,7 @@ const looked = (over: Record<string, unknown> = {}) => ({
   warns: [],
   everywhere: false,
   door: true,
+  paused: false,
   files: [
     { agent: "Claude Code", at: "/home/me/.claude/settings.json", does: "writes", raw: null },
   ],
@@ -110,6 +111,13 @@ describe("a plugin asks to register a hook", () => {
     const script = screen.getByRole("region", { name: t("pluginRunScript") });
     expect(script.className).not.toContain("overflow");
     expect(script.closest(".overflow-auto")).not.toBeNull();
+  });
+
+  it("says that one the person paused resumes with their yes", async () => {
+    await up({ paused: true });
+    expect(screen.getByText(t("agentHookWasPaused"))).toBeTruthy();
+    expect(screen.queryByRole("button", { name: t("agentHookAskYes") })).toBeNull();
+    expect(button("agentHookAskResume")).toBeTruthy();
   });
 
   it("lets the yes be given only once the script was seen to its end", async () => {
