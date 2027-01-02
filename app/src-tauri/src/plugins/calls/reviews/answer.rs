@@ -12,8 +12,8 @@ use tisty_plugin::family::Does;
 #[cfg(test)]
 use tisty_plugin::record::Installed;
 
-use crate::plugin_next::Called;
 use crate::plugins::Pass;
+use crate::plugins::asking::called::Called;
 use crate::plugins::asking::reviews::{became, made, proposed_as, settled, take_back};
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::waiting::moved;

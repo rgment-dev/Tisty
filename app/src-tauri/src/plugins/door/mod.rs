@@ -6,6 +6,7 @@ pub(crate) mod hidden;
 pub(crate) mod lacks;
 pub(crate) mod mirrors;
 pub(crate) mod pass;
+pub(crate) mod patience;
 pub(crate) mod reach;
 pub(crate) mod settings;
 pub(crate) mod sight;

@@ -8,7 +8,7 @@ use tisty_plugin::watching::MIRROR;
 
 use crate::Session;
 use crate::answers::agents_switched::{self, LetGo};
-use crate::plugin_next::Called;
+use crate::plugins::asking::called::Called;
 use crate::plugins::asking::mirrors::{setting, undoing};
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::kept::mirrors::{list, pausing, settled, waking};

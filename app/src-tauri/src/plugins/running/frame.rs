@@ -540,7 +540,7 @@ pub fn hearing(building: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wr
         .manage(captures)
         .manage(crate::plugin_events::Hearing::default())
         .manage(crate::plugins::kept::approved::Approved::default())
-        .manage(crate::plugin_bridge::Calls::default())
+        .manage(crate::plugins::kept::calls::Calls::default())
         .manage(crate::plugins::kept::runs::Runs::default())
         .manage(crate::plugin_sheets::Sheets::default())
         .manage(crate::plugins::running::folders::Folders::default())

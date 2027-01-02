@@ -382,7 +382,7 @@ fn only_so_many_requests_are_in_flight_and_one_plugin_never_takes_them_all() {
     drop(held);
     assert!(taken("one").is_ok());
     assert!(ROOM.lock().unwrap().is_empty());
-    const { assert!(MOST_SENDING * 2 <= crate::plugin_bridge::MOST_RUNNING) };
+    const { assert!(MOST_SENDING * 2 <= crate::plugins::kept::calls::MOST_RUNNING) };
     const { assert!(MOST_SENDING_EACH < MOST_SENDING) };
 }
 

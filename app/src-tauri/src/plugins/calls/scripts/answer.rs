@@ -12,7 +12,7 @@ use tisty_plugin::calls::scripts::{
 use tisty_plugin::calls::things::{Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Listed, Refused, json, read};
 
-use crate::plugin_next::Called;
+use crate::plugins::asking::called::Called;
 use crate::plugins::asking::files;
 use crate::plugins::asking::hanging;
 use crate::plugins::asking::scripts::{Near, ask, given};

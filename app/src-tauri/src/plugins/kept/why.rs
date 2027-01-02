@@ -62,3 +62,12 @@ pub fn unread(error: tisty_core::Error) -> Fault {
         false => failed(error),
     }
 }
+
+/// What the person is told of a yes of theirs that wrote nothing.
+pub(crate) fn undone(why: Refused) -> &'static str {
+    match why {
+        Refused::Failed => "notWritten",
+        Refused::Changed | Refused::Missing | Refused::Behind => "changed",
+        _ => "notDone",
+    }
+}

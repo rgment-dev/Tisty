@@ -4,7 +4,7 @@ use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::things::{Inside, Thing};
 use tisty_plugin::placed::Placed;
 
-use crate::plugin_next::Called;
+use crate::plugins::asking::called::Called;
 use crate::plugins::kept::placed;
 use crate::plugins::kept::placed::reading::{Unasked, looking};
 use crate::plugins::kept::placed::standing::Here;

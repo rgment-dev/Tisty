@@ -6,6 +6,7 @@ pub(crate) mod aside;
 pub(crate) mod asked;
 pub(crate) mod bases;
 pub(crate) mod blocks;
+pub(crate) mod calls;
 pub(crate) mod captured;
 pub(crate) mod cards;
 pub(crate) mod carried;

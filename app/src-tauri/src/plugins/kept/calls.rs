@@ -3,9 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::{Fault, MOST_RUNNING_EACH, Refused};
-use tisty_plugin::family::Does;
 
 // Calls running at once, for one plugin and for all: past them a write waits, and so does a read once the next minor is
 // served. Until then a read is refused as busy.
@@ -14,12 +12,8 @@ pub const MOST_RUNNING: usize = 16;
 const LONGEST_CALL: usize = 64;
 pub const MOST_EARLY: usize = 64;
 
-// Over what any save of Tisty's takes. With the while of the tasks added, still under the 30 seconds closing Tisty waits.
-const PATIENCE: Duration = Duration::from_secs(10);
 const AGAIN: Duration = Duration::from_millis(100);
 const AGAIN_AT_MOST: Duration = Duration::from_secs(1);
-// Past the longest the window gives a read, which tells the plugin so and stops it here before this is over.
-const READING: Duration = Duration::from_secs(40);
 const READ_AGAIN: Duration = Duration::from_millis(25);
 
 type Key = (String, String);
@@ -172,86 +166,11 @@ impl Drop for InLine {
     }
 }
 
-// Those of 1.0 that change nothing, which wait as those of the next minor do once it is served.
-const READS: &[Method] = &[
-    Method::TasksList,
-    Method::TasksGet,
-    Method::TasksListLists,
-    Method::TasksSearch,
-    Method::TasksListRecords,
-    Method::TasksListNotes,
-    Method::DocsList,
-    Method::DocsListFolders,
-    Method::DocsGet,
-    Method::DocsListEntries,
-    Method::DocsDraw,
-    Method::DocsSearch,
-    Method::DocsListBlocks,
-    Method::LinksGetNetwork,
-    Method::LinksGetCard,
-    Method::LinksGetFile,
-    Method::LinksGetPreview,
-    Method::StoreGet,
-    Method::StoreList,
-    Method::SettingsGet,
-    Method::SyncCheck,
-    Method::PlatformListWsl,
-    Method::LinkedList,
-    Method::LinkedGet,
-    Method::AgentsCheck,
-    Method::AgentsList,
-    Method::AgentsGet,
-    Method::AgentsGetWaiting,
-    Method::AgentsGetReaders,
-    Method::AgentsPlanSkill,
-    Method::AgentsGetMeters,
-    Method::AgentsGetDiff,
-    Method::AgentsGetChanges,
-    Method::AgentsGetCopy,
-    Method::AgentsListDrafts,
-    Method::AgentsListHooks,
-    Method::AgentsGetHook,
-    Method::AgentsListSessions,
-];
-
-/// What a person may lose by leaving the page that asked for it.
-pub fn waits(method: Method) -> bool {
-    // Whatever the next minor adds waits for its turn, a read too.
-    matches!(method, Method::Next(_))
-        || crate::plugins::asking::writing::answers(method)
-        || crate::plugins::calls::tasks::answers(method)
-        || matches!(method, Method::StoreSet | Method::StoreDelete)
-}
-
-fn reads(method: Method) -> bool {
-    match method {
-        Method::Next(door) => door.does == Does::Reads,
-        _ => READS.contains(&method),
-    }
-}
-
 /// How long a call waits while Tisty is busy, and whether it is next in line for a place or takes one that is left over.
 #[derive(Debug, Clone, Copy)]
 pub struct Wait {
     pub until: Instant,
     pub lined: bool,
-}
-
-// One past the pace of the tasks waits that while out too: given up sooner, those sent after it would land without it.
-pub fn patience(method: Method) -> Option<Wait> {
-    if reads(method) {
-        let until = Instant::now() + READING;
-        return Some(Wait {
-            until,
-            lined: false,
-        });
-    }
-    let paced = crate::plugins::calls::tasks::answers(method) || method == Method::DocsMoveEntry;
-    let pace = paced.then_some(crate::plugins::kept::pace::A_WHILE);
-    waits(method).then(|| Wait {
-        until: Instant::now() + PATIENCE + pace.unwrap_or_default(),
-        lined: true,
-    })
 }
 
 /// Makes it again while Tisty is busy, since a write told so wrote nothing. Between two tries it holds no place.
@@ -295,5 +214,5 @@ where
 }
 
 #[cfg(test)]
-#[path = "plugin_bridge_calls_test.rs"]
+#[path = "calls_test.rs"]
 mod tests;
