@@ -122,13 +122,14 @@ pub fn weighed(
     let (all, folder): (Vec<&Kept>, Option<FolderId>) = match method {
         Method::DocsCreate => {
             let asked: DocsCreate = read(args)?;
-            let text = body(&asked.text)?;
+            let (said, folder) = asked.one()?;
+            let text = body(said)?;
             if !agents::claimed(text) {
                 return Err(Refused::Unfit.into());
             }
             return Ok(Weighed {
                 docs: BTreeMap::new(),
-                folder: asked.folder.0.map(|at| at.0),
+                folder,
                 title: docs::titled(text),
             });
         }

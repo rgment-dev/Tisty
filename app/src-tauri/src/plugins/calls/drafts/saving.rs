@@ -271,7 +271,7 @@ impl Desk<'_> {
         self.kept.landed(draft, None);
         let print = written.said["print"].as_str().map(str::to_owned);
         Ok(Saved {
-            settled: done(&written.doc, print)?,
+            settled: done(&written.docs.concat(), print)?,
             did: Some(Did::Written(written)),
         })
     }

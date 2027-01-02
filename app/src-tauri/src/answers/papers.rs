@@ -5,7 +5,7 @@ use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Op, Reading, State};
 
 pub(crate) use super::laying::{held_alone, saved, written_by_hand, written_open};
-pub(crate) use super::making::{Making, made_as, made_with};
+pub(crate) use super::making::{Making, made_all, made_as, made_with};
 use crate::session::chosen;
 use crate::session::{Aside, Reads};
 use crate::to_window::ToWindow;

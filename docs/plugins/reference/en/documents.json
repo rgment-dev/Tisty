@@ -271,11 +271,25 @@
         {
           "since": "1.1.0",
           "said": "A document for an agent, with `agent` in its header, needs `docs.add` over the Agents folder, and the person reads it whole before it is created. If the plugin holds `reviews.propose` and there was no click or key press just before, it is left waiting for them and `answer` is `waiting`. With neither, the call is refused as `denied`."
+        },
+        {
+          "since": "1.1.0",
+          "said": "With `items` you create up to 50 documents in one call, each in its own folder: either all of them are created or none is. None can be a document for an agent, which still goes one at a time."
         }
       ],
       "params": {
-        "text": "Content of the document, in Markdown. Its first heading is the title of the document.",
+        "text": {
+          "said": "Content of the document, in Markdown. Its first heading is the title of the document.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Content of the document, in Markdown. Its first heading is the title of the document. You only leave it out if you send `items`."
+          }
+        },
         "folder": "Id of the folder to create it in. If omitted, the document is not placed in any folder.",
+        "items": {
+          "since": "1.1.0",
+          "said": "Several documents, in place of `text` and `folder`. All of them are created, or none. The whole call must fit in one message of up to 1,000,000 characters."
+        },
         "leaveTaken": {
           "since": "1.1.0",
           "said": "If it is `true` and a file the document would reach already says something else, the call goes on: that file is not touched and waits for the person to decide. If omitted, the response is `unfit`. It only counts in documents for an agent."
@@ -288,9 +302,21 @@
       "errors": {
         "denied": "The plugin does not have `docs.write`.",
         "missing": "The folder does not exist or is outside the plugin's reach. This also happens if `folder` is omitted and the permission is limited to one folder.",
-        "invalid": "The text is empty or contains control characters, or `folder` is not an id.",
+        "invalid": {
+          "said": "The text is empty or contains control characters, or `folder` is not an id.",
+          "later": {
+            "since": "1.1.0",
+            "said": "The text is empty or contains control characters, `folder` is not an id, or `items` is empty, has more than 50, or comes with `text` or `folder`."
+          }
+        },
         "locked": "The folder is locked or archived.",
-        "too-big": "The document would exceed 500 KB.",
+        "too-big": {
+          "said": "The document would exceed 500 KB.",
+          "later": {
+            "since": "1.1.0",
+            "said": "A document would exceed 500 KB, or the whole call would exceed 1,000,000 characters."
+          }
+        },
         "unfit": "The text declares a document type that does not belong to the plugin, the folder does not accept this document, or a file it would reach already says something else and you did not send `leaveTaken`.",
         "behind": "The person's computers run different versions of Tisty. Nothing is saved until they all run the same one.",
         "full": { "since": "1.1.0", "said": "Too much of your plugin already waits for the person." }
@@ -1025,7 +1051,17 @@
       "is": "Parameters of `docs.create`.",
       "fields": {
         "folder": "Id of the folder to create it in. If omitted, the document is not placed in any folder.",
-        "text": "Content of the document, in Markdown. Its first heading is the title of the document.",
+        "items": {
+          "since": "1.1.0",
+          "said": "Several documents, in place of `text` and `folder`. All of them are created, or none. The whole call must fit in one message of up to 1,000,000 characters."
+        },
+        "text": {
+          "said": "Content of the document, in Markdown. Its first heading is the title of the document.",
+          "later": {
+            "since": "1.1.0",
+            "said": "Content of the document, in Markdown. Its first heading is the title of the document. You only leave it out if you send `items`."
+          }
+        },
         "leaveTaken": {
           "since": "1.1.0",
           "said": "Whether the call goes on when a file the document would reach already says something else."
@@ -1034,6 +1070,14 @@
           "since": "1.1.0",
           "said": "Whether it is only checked, with nothing created."
         }
+      }
+    },
+    "DocNew": {
+      "since": "1.1.0",
+      "is": "One of several documents created at once.",
+      "fields": {
+        "text": "Content of the document, in Markdown. Its first heading is the title of the document.",
+        "folder": "Id of the folder to create it in. If you leave it out, it is not placed in any folder."
       }
     },
     "DocsUnflagArgs": {
@@ -1790,9 +1834,9 @@
       "is": "Result of creating a document or adding to one.",
       "fields": {
         "answer": "How it ended. With `try`, `done` says it can be created. `waiting` and `declined` only come with a document for assistants.",
-        "id": "Id of the document. It is empty if none was created.",
-        "print": "Fingerprint of the current content, for `docs.update`. It is empty if nothing was written.",
-        "things": "With `try`, the files of its own the document would go to, only those in places your plugin reads. Empty otherwise.",
+        "id": "Id of the document. It is empty if none was created, or if you sent `items`.",
+        "print": "Fingerprint of the current content, for `docs.update`. It is empty if nothing was written, or if you sent `items`.",
+        "things": "With `items`, each document created, in the order you asked for them. With `try`, the files of its own the document would go to, only those in places your plugin reads. Empty otherwise.",
         "entry": "In these two calls it is always `null`.",
         "review": "Name of what was left waiting for the person, or `null` if nothing was."
       }

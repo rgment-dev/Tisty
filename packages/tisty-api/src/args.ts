@@ -10,6 +10,7 @@ import type {
   ShortAnswer,
 } from "./agentCards";
 import type {
+  DocNew,
   EntryGoes,
   EntryRead,
   FieldsOf,
@@ -431,16 +432,24 @@ export interface DocsAppendArgs {
 }
 
 export interface DocsCreateArgs {
-  /** What the document says, in Markdown. Its first heading is its title. */
-  readonly text: string;
   /** The id of the folder it goes in. Left out, it is loose. */
   readonly folder?: string;
+  /**
+   * Up to 50 documents in place of text and folder, as many as fit in one message of 1,000,000
+   * characters. All of them are made, or none.
+   */
+  readonly items?: readonly DocNew[];
   /**
    * For a document for assistants, whether to go on where a file it would reach already says
    * something else. That file is left as it is and waits for the person. Left out, the call answers
    * unfit.
    */
   readonly leaveTaken?: boolean;
+  /**
+   * What the document says, in Markdown. Its first heading is its title. Left out only when items
+   * is sent.
+   */
+  readonly text?: string;
   /**
    * Whether only to tell if these words may be made a document and where they would go, with
    * nothing made and nobody asked. It never tells of a file or a document already there, so the

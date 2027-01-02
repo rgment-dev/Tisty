@@ -70,15 +70,18 @@ export interface DocAgreed {
   readonly answer: Outcome;
   /** Always null in these two calls. */
   readonly entry: EntryNow | null;
-  /** The id of the document. Empty when none was made. */
+  /** The id of the document. Empty when none was made, and when items was sent. */
   readonly id: string;
-  /** Names what it says now, to send to docs.update. Empty when nothing was written. */
+  /**
+   * Names what it says now, to send to docs.update. Empty when nothing was written, and when items
+   * was sent.
+   */
   readonly print: string;
   /** The name of what waits, as reviews.list gives it, or null when nothing does. */
   readonly review: string | null;
   /**
-   * With try, each file of its own the document would go to, among those in places the plugin
-   * reads. Empty otherwise.
+   * With items, each document made, in the order they were asked for. With try, each file of its
+   * own the document would go to, among those in places the plugin reads. Empty otherwise.
    */
   readonly things: readonly Thing[];
 }
@@ -271,6 +274,14 @@ export interface DocListed {
   readonly title: string | null;
   /** What docs.get gives as wordsFields, or null. */
   readonly wordsFields: FieldsRead | null;
+}
+
+/** One of several documents to make at once. */
+export interface DocNew {
+  /** What the document says, in Markdown. Its first heading is its title. */
+  readonly text: string;
+  /** The id of the folder it goes in. Left out, it is loose. */
+  readonly folder?: string;
 }
 
 /** One piece of an entry. */

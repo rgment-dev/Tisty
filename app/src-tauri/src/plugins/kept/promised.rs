@@ -5,7 +5,7 @@ use tisty_plugin::calls::Fault;
 /// A plugin made for 1.0 is refused what 1.0 did not take.
 pub fn taken(speaks_next: bool, method: Method, args: &Value) -> Result<(), Fault> {
     let newer: &[&str] = match method {
-        Method::DocsCreate => &["leaveTaken", "try"],
+        Method::DocsCreate => &["items", "leaveTaken", "try"],
         Method::TasksCreate => &["priority", "tags", "reminders"],
         Method::TasksList | Method::TasksSearch | Method::LinksGetNetwork => &["every"],
         Method::StoreGet | Method::StoreDelete => &["of"],

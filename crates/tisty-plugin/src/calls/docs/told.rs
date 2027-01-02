@@ -53,6 +53,10 @@ fn written() -> DocWritten {
     }
 }
 
+fn made(doc: &str) -> crate::calls::things::Thing {
+    serde_json::from_value(json!({ "doc": doc })).expect("the example is a thing")
+}
+
 fn agreed() -> DocAgreed {
     DocAgreed {
         answer: crate::calls::things::Outcome::Done,
@@ -509,8 +513,8 @@ impl Described for DocsAddEntry {
 impl Described for DocsCreate {
     const MAY: &'static [&'static str] = REVIEWED;
     const TEXT: Text = Text {
-        summary: "Creates a document in a folder the plugin reaches, or loose.",
-        description: "Loose is only for a plugin that reaches every document: one kept to a folder has to name it. Tisty tells the person. One whose header has agent is for an assistant: only a plugin that may add in the folder of assistants itself makes it, once the person read it whole and said yes. Left out, its folder is the one its header asks for, and there on-{computer} stands for this computer. With no click or key of the person, a plugin with reviews.propose leaves it waiting for them, and the answer names it in review; they read it as it would be when they open it.",
+        summary: "Creates a document in a folder the plugin reaches, or loose, or several at once.",
+        description: "Loose is only for a plugin that reaches every document: one kept to a folder has to name it. Tisty tells the person. One whose header has agent is for an assistant: only a plugin that may add in the folder of assistants itself makes it, once the person read it whole and said yes. Left out, its folder is the one its header asks for, and there on-{computer} stands for this computer. With no click or key of the person, a plugin with reviews.propose leaves it waiting for them, and the answer names it in review; they read it as it would be when they open it. With items it creates up to 50 in one call, all of them or none, each in the folder it names: none of them may be for an assistant, and things names each one.",
         who: Who::Tisty,
         since: "1.0",
         result: "written",
@@ -522,10 +526,13 @@ impl Described for DocsCreate {
             ),
             (
                 Refused::Invalid,
-                "The text is empty or has control characters, or the folder is not an id.",
+                "The text is empty or has control characters, the folder is not an id, or items is empty, has too many, or comes beside text or folder.",
             ),
             (Refused::Locked, "The folder is locked or archived."),
-            (Refused::TooBig, "The document would pass 500 KB."),
+            (
+                Refused::TooBig,
+                "A document would pass 500 KB, or the whole call 1,000,000 characters.",
+            ),
             (
                 Refused::Full,
                 "Too much of the plugin waits for the person already.",
@@ -543,11 +550,26 @@ impl Described for DocsCreate {
     };
 
     fn examples() -> Vec<Example<<Self as Call>::Value>> {
-        vec![Example {
-            name: "A loose document",
-            args: json!({ "text": "# Trip to Valdivia\n" }),
-            value: agreed(),
-        }]
+        vec![
+            Example {
+                name: "A loose document",
+                args: json!({ "text": "# Trip to Valdivia\n" }),
+                value: agreed(),
+            },
+            Example {
+                name: "Two at once, one of them in a folder",
+                args: json!({ "items": [
+                    { "text": "# Trip to Valdivia\n", "folder": FOLDER },
+                    { "text": "# What to pack\n" },
+                ] }),
+                value: DocAgreed {
+                    id: String::new(),
+                    print: String::new(),
+                    things: vec![made(DOC), made("4nnctnme-0355")],
+                    ..agreed()
+                },
+            },
+        ]
     }
 }
 

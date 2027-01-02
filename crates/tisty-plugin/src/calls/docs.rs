@@ -1,6 +1,7 @@
 use serde::Deserialize;
+use ulid::Ulid;
 
-use super::{Call, Few, Id, Listed, Mark, Maybe, Text};
+use super::{Call, Fault, Few, Id, Listed, Mark, Maybe, Text};
 use super::{Change, Line};
 
 pub mod cards;
@@ -22,6 +23,8 @@ pub use listed::{ApartWhy, DocAbove, DocApart, DocListed, DocsListed};
 
 pub const LONGEST_BODY: usize = 200_000;
 pub const MOST_BYTES: u64 = 500 * 1024;
+/// The most documents one call makes.
+pub const MOST_MADE: usize = 50;
 pub const LONGEST_DOC_ID: usize = 200;
 pub const LONGEST_NAME: usize = 200;
 pub const MOST_ENTRIES: usize = 200;
@@ -286,20 +289,31 @@ pub struct DocsAddEntry {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DocsCreate {
+    #[serde(default)]
     #[cfg_attr(
         feature = "contract",
         schemars(
-            description = "What the document says, in Markdown. Its first heading is its title.",
+            description = "What the document says, in Markdown. Its first heading is its title. Left out only when items is sent.",
             length(min = 1)
         )
     )]
-    pub text: String,
+    pub text: Maybe<String>,
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
         schemars(description = "The id of the folder it goes in. Left out, it is loose.")
     )]
     pub folder: Maybe<Id>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Up to 50 documents in place of text and folder, as many as fit in one message of 1,000,000 characters. All of them are made, or none.",
+            length(min = 1),
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub items: Maybe<Few<DocNew, MOST_MADE>>,
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -320,9 +334,59 @@ pub struct DocsCreate {
     pub r#try: Maybe<bool>,
 }
 
+/// One of several documents to make at once.
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DocNew {
+    /// What the document says, in Markdown. Its first heading is its title.
+    #[cfg_attr(feature = "contract", schemars(length(min = 1)))]
+    pub text: String,
+    /// The id of the folder it goes in. Left out, it is loose.
+    #[serde(default)]
+    pub folder: Maybe<Id>,
+}
+
+/// What one of them says and the folder it names.
+pub type New<'a> = (&'a str, Option<Ulid>);
+
 impl DocsCreate {
     pub fn only_tries(&self) -> bool {
         self.r#try.0 == Some(true)
+    }
+
+    pub fn several(&self) -> bool {
+        self.items.0.is_some()
+    }
+
+    /// The one it asks for, when it names no list.
+    pub fn one(&self) -> Result<New<'_>, Fault> {
+        match (&self.text.0, &self.items.0) {
+            (_, Some(_)) => Err(Fault::invalid("items")),
+            (None, None) => Err(Fault::invalid("text")),
+            (Some(text), None) => Ok((text, self.folder.0.map(|at| at.0))),
+        }
+    }
+
+    /// All it asks for, in its order, whichever way it named them.
+    pub fn all(&self) -> Result<Vec<New<'_>>, Fault> {
+        let Some(items) = &self.items.0 else {
+            return Ok(vec![self.one()?]);
+        };
+        if self.text.0.is_some() {
+            return Err(Fault::invalid("text"));
+        }
+        if self.folder.0.is_some() {
+            return Err(Fault::invalid("folder"));
+        }
+        let all: Vec<New<'_>> = items
+            .iter()
+            .map(|one| (one.text.as_str(), one.folder.0.map(|at| at.0)))
+            .collect();
+        match all.is_empty() {
+            true => Err(Fault::invalid("items")),
+            false => Ok(all),
+        }
     }
 }
 

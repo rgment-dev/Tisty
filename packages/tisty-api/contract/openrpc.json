@@ -4236,11 +4236,11 @@
             "x-tisty-since": "1.1"
           },
           "id": {
-            "description": "The id of the document. Empty when none was made.",
+            "description": "The id of the document. Empty when none was made, and when items was sent.",
             "type": "string"
           },
           "print": {
-            "description": "Names what it says now, to send to docs.update. Empty when nothing was written.",
+            "description": "Names what it says now, to send to docs.update. Empty when nothing was written, and when items was sent.",
             "type": "string"
           },
           "review": {
@@ -4252,7 +4252,7 @@
             "x-tisty-since": "1.1"
           },
           "things": {
-            "description": "With try, each file of its own the document would go to, among those in places the plugin reads. Empty otherwise.",
+            "description": "With items, each document made, in the order they were asked for. With try, each file of its own the document would go to, among those in places the plugin reads. Empty otherwise.",
             "items": {
               "$ref": "#/components/schemas/Thing"
             },
@@ -4743,6 +4743,26 @@
         ],
         "type": "object"
       },
+      "DocNew": {
+        "additionalProperties": false,
+        "description": "One of several documents to make at once.",
+        "properties": {
+          "folder": {
+            "description": "The id of the folder it goes in. Left out, it is loose.",
+            "pattern": "^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$",
+            "type": "string"
+          },
+          "text": {
+            "description": "What the document says, in Markdown. Its first heading is its title.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
       "DocPiece": {
         "description": "One piece of an entry.",
         "properties": {
@@ -5101,13 +5121,23 @@
             "pattern": "^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$",
             "type": "string"
           },
+          "items": {
+            "description": "Up to 50 documents in place of text and folder, as many as fit in one message of 1,000,000 characters. All of them are made, or none.",
+            "items": {
+              "$ref": "#/components/schemas/DocNew"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array",
+            "x-tisty-since": "1.1"
+          },
           "leaveTaken": {
             "description": "For a document for assistants, whether to go on where a file it would reach already says something else. That file is left as it is and waits for the person. Left out, the call answers unfit.",
             "type": "boolean",
             "x-tisty-since": "1.1"
           },
           "text": {
-            "description": "What the document says, in Markdown. Its first heading is its title.",
+            "description": "What the document says, in Markdown. Its first heading is its title. Left out only when items is sent.",
             "minLength": 1,
             "type": "string"
           },
@@ -5117,9 +5147,6 @@
             "x-tisty-since": "1.1"
           }
         },
-        "required": [
-          "text"
-        ],
         "type": "object"
       },
       "DocsCreateFolderArgs": {
@@ -25689,7 +25716,7 @@
       "x-tisty-since": "1.0"
     },
     {
-      "description": "Loose is only for a plugin that reaches every document: one kept to a folder has to name it. Tisty tells the person. One whose header has agent is for an assistant: only a plugin that may add in the folder of assistants itself makes it, once the person read it whole and said yes. Left out, its folder is the one its header asks for, and there on-{computer} stands for this computer. With no click or key of the person, a plugin with reviews.propose leaves it waiting for them, and the answer names it in review; they read it as it would be when they open it.",
+      "description": "Loose is only for a plugin that reaches every document: one kept to a folder has to name it. Tisty tells the person. One whose header has agent is for an assistant: only a plugin that may add in the folder of assistants itself makes it, once the person read it whole and said yes. Left out, its folder is the one its header asks for, and there on-{computer} stands for this computer. With no click or key of the person, a plugin with reviews.propose leaves it waiting for them, and the answer names it in review; they read it as it would be when they open it. With items it creates up to 50 in one call, all of them or none, each in the folder it names: none of them may be for an assistant, and things names each one.",
       "errors": [
         {
           "$ref": "#/components/errors/denied"
@@ -25736,20 +25763,46 @@
               "things": []
             }
           }
+        },
+        {
+          "name": "Two at once, one of them in a folder",
+          "params": [
+            {
+              "name": "items",
+              "value": [
+                {
+                  "folder": "01JH2ZB7E5T8QH3MWK6XVN4D0R",
+                  "text": "# Trip to Valdivia\n"
+                },
+                {
+                  "text": "# What to pack\n"
+                }
+              ]
+            }
+          ],
+          "result": {
+            "name": "written",
+            "value": {
+              "answer": "done",
+              "entry": null,
+              "id": "",
+              "print": "",
+              "review": null,
+              "things": [
+                {
+                  "doc": "4nnctnme-0354"
+                },
+                {
+                  "doc": "4nnctnme-0355"
+                }
+              ]
+            }
+          }
         }
       ],
       "name": "docs.create",
       "paramStructure": "by-name",
       "params": [
-        {
-          "description": "What the document says, in Markdown. Its first heading is its title.",
-          "name": "text",
-          "required": true,
-          "schema": {
-            "minLength": 1,
-            "type": "string"
-          }
-        },
         {
           "description": "The id of the folder it goes in. Left out, it is loose.",
           "name": "folder",
@@ -25760,12 +25813,35 @@
           }
         },
         {
+          "description": "Up to 50 documents in place of text and folder, as many as fit in one message of 1,000,000 characters. All of them are made, or none.",
+          "name": "items",
+          "required": false,
+          "schema": {
+            "items": {
+              "$ref": "#/components/schemas/DocNew"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array",
+            "x-tisty-since": "1.1"
+          }
+        },
+        {
           "description": "For a document for assistants, whether to go on where a file it would reach already says something else. That file is left as it is and waits for the person. Left out, the call answers unfit.",
           "name": "leaveTaken",
           "required": false,
           "schema": {
             "type": "boolean",
             "x-tisty-since": "1.1"
+          }
+        },
+        {
+          "description": "What the document says, in Markdown. Its first heading is its title. Left out only when items is sent.",
+          "name": "text",
+          "required": false,
+          "schema": {
+            "minLength": 1,
+            "type": "string"
           }
         },
         {
@@ -25784,7 +25860,7 @@
           "$ref": "#/components/schemas/DocAgreed"
         }
       },
-      "summary": "Creates a document in a folder the plugin reaches, or loose.",
+      "summary": "Creates a document in a folder the plugin reaches, or loose, or several at once.",
       "tags": [
         {
           "name": "docs"
@@ -25800,10 +25876,10 @@
         "behind": "The person's computers do not run the same Tisty, and nothing is written until they do.",
         "denied": "The plugin lacks the permission.",
         "full": "Too much of the plugin waits for the person already.",
-        "invalid": "The text is empty or has control characters, or the folder is not an id.",
+        "invalid": "The text is empty or has control characters, the folder is not an id, or items is empty, has too many, or comes beside text or folder.",
         "locked": "The folder is locked or archived.",
         "missing": "There is no such folder, or it is out of the reach of the plugin.",
-        "too-big": "The document would pass 500 KB.",
+        "too-big": "A document would pass 500 KB, or the whole call 1,000,000 characters.",
         "unfit": "The text claims a type that is not the plugin's own, or the folder takes no such document. Or a file a document for assistants would reach already says something else, and leaveTaken was not sent."
       },
       "x-tisty-limits": {

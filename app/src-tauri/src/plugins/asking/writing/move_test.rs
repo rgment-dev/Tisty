@@ -305,7 +305,7 @@ fn an_idea_moved_to_a_document_arrives_at_its_end_with_its_day_and_colour() {
         );
         assert_eq!(room.body(&there), format!("{was}\n{ARRIVED}"));
         assert_eq!(room.body(&sheet), LEFT);
-        assert_eq!(written.doc, there.file);
+        assert_eq!(written.docs, [there.file.as_str()]);
         assert_eq!(written.stirred.len(), 2);
         assert_eq!(room.tasks(), 0);
     }
@@ -377,7 +377,7 @@ fn an_idea_moved_to_the_diary_arrives_today_with_its_day_and_colour() {
                 .is_some()
         );
         assert_eq!(room.body(&sheet), LEFT);
-        assert_eq!(written.doc, page.file);
+        assert_eq!(written.docs, [page.file.as_str()]);
         assert_eq!(written.stirred.len(), 2);
     }
 }

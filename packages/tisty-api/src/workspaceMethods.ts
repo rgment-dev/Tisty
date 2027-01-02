@@ -164,13 +164,15 @@ export interface WorkspaceMethods {
    */
   "docs.addEntry": { args: DocsAddEntryArgs; value: DocWritten };
   /**
-   * Creates a document in a folder the plugin reaches, or loose. Loose is only for a plugin that
-   * reaches every document: one kept to a folder has to name it. Tisty tells the person. One whose
-   * header has agent is for an assistant: only a plugin that may add in the folder of assistants
-   * itself makes it, once the person read it whole and said yes. Left out, its folder is the one
-   * its header asks for, and there on-{computer} stands for this computer. With no click or key of
-   * the person, a plugin with reviews.propose leaves it waiting for them, and the answer names it
-   * in review; they read it as it would be when they open it. Permission `docs.write` (medium) or
+   * Creates a document in a folder the plugin reaches, or loose, or several at once. Loose is only
+   * for a plugin that reaches every document: one kept to a folder has to name it. Tisty tells the
+   * person. One whose header has agent is for an assistant: only a plugin that may add in the
+   * folder of assistants itself makes it, once the person read it whole and said yes. Left out, its
+   * folder is the one its header asks for, and there on-{computer} stands for this computer. With
+   * no click or key of the person, a plugin with reviews.propose leaves it waiting for them, and
+   * the answer names it in review; they read it as it would be when they open it. With items it
+   * creates up to 50 in one call, all of them or none, each in the folder it names: none of them
+   * may be for an assistant, and things names each one. Permission `docs.write` (medium) or
    * `docs.add` (medium). Part of it needs `reviews.propose` (minimal) too. Since 1.0.
    */
   "docs.create": { args: DocsCreateArgs; value: DocAgreed };

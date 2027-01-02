@@ -857,12 +857,13 @@ fn every_argument_of_documents_and_links_that_is_null_or_of_another_type_is_name
 
 #[test]
 fn a_call_of_documents_and_links_missing_what_it_needs_names_it() {
+    let creates = json!({ "text": "a" });
     for (refused, good, _) in calls_of_documents_and_links() {
         for field in good.as_object().unwrap().keys() {
             let mut args = good.clone();
             args.as_object_mut().unwrap().remove(field);
-            // A document may take its place, which whoever answers tells.
-            if field == "kind" {
+            // A document, or several of them, may take its place, which whoever answers tells.
+            if field == "kind" || good == creates {
                 assert_eq!(refused(args.clone()), None, "{args}");
                 continue;
             }
@@ -883,7 +884,7 @@ fn the_text_of_a_write_keeps_its_leading_spaces_and_line_endings() {
         update.text,
         append.text,
         entry.text,
-        create.text,
+        create.text.0.unwrap(),
         unflag.text,
     ] {
         assert_eq!(text, said);

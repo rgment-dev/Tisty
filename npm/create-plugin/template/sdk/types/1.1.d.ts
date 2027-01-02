@@ -1591,16 +1591,24 @@ export interface DocsAppendArgs {
 }
 
 export interface DocsCreateArgs {
-  /** What the document says, in Markdown. Its first heading is its title. */
-  readonly text: string;
   /** The id of the folder it goes in. Left out, it is loose. */
   readonly folder?: string;
+  /**
+   * Up to 50 documents in place of text and folder, as many as fit in one message of 1,000,000
+   * characters. All of them are made, or none.
+   */
+  readonly items?: readonly DocNew[];
   /**
    * For a document for assistants, whether to go on where a file it would reach already says
    * something else. That file is left as it is and waits for the person. Left out, the call answers
    * unfit.
    */
   readonly leaveTaken?: boolean;
+  /**
+   * What the document says, in Markdown. Its first heading is its title. Left out only when items
+   * is sent.
+   */
+  readonly text?: string;
   /**
    * Whether only to tell if these words may be made a document and where they would go, with
    * nothing made and nobody asked. It never tells of a file or a document already there, so the
@@ -2710,15 +2718,18 @@ export interface DocAgreed {
   readonly answer: Outcome;
   /** Always null in these two calls. */
   readonly entry: EntryNow | null;
-  /** The id of the document. Empty when none was made. */
+  /** The id of the document. Empty when none was made, and when items was sent. */
   readonly id: string;
-  /** Names what it says now, to send to docs.update. Empty when nothing was written. */
+  /**
+   * Names what it says now, to send to docs.update. Empty when nothing was written, and when items
+   * was sent.
+   */
   readonly print: string;
   /** The name of what waits, as reviews.list gives it, or null when nothing does. */
   readonly review: string | null;
   /**
-   * With try, each file of its own the document would go to, among those in places the plugin
-   * reads. Empty otherwise.
+   * With items, each document made, in the order they were asked for. With try, each file of its
+   * own the document would go to, among those in places the plugin reads. Empty otherwise.
    */
   readonly things: readonly Thing[];
 }
@@ -2911,6 +2922,14 @@ export interface DocListed {
   readonly title: string | null;
   /** What docs.get gives as wordsFields, or null. */
   readonly wordsFields: FieldsRead | null;
+}
+
+/** One of several documents to make at once. */
+export interface DocNew {
+  /** What the document says, in Markdown. Its first heading is its title. */
+  readonly text: string;
+  /** The id of the folder it goes in. Left out, it is loose. */
+  readonly folder?: string;
 }
 
 /** One piece of an entry. */
@@ -4480,13 +4499,15 @@ export interface TistyMethods {
    */
   "docs.addEntry": { args: DocsAddEntryArgs; value: DocWritten };
   /**
-   * Creates a document in a folder the plugin reaches, or loose. Loose is only for a plugin that
-   * reaches every document: one kept to a folder has to name it. Tisty tells the person. One whose
-   * header has agent is for an assistant: only a plugin that may add in the folder of assistants
-   * itself makes it, once the person read it whole and said yes. Left out, its folder is the one
-   * its header asks for, and there on-{computer} stands for this computer. With no click or key of
-   * the person, a plugin with reviews.propose leaves it waiting for them, and the answer names it
-   * in review; they read it as it would be when they open it. Permission `docs.write` (medium) or
+   * Creates a document in a folder the plugin reaches, or loose, or several at once. Loose is only
+   * for a plugin that reaches every document: one kept to a folder has to name it. Tisty tells the
+   * person. One whose header has agent is for an assistant: only a plugin that may add in the
+   * folder of assistants itself makes it, once the person read it whole and said yes. Left out, its
+   * folder is the one its header asks for, and there on-{computer} stands for this computer. With
+   * no click or key of the person, a plugin with reviews.propose leaves it waiting for them, and
+   * the answer names it in review; they read it as it would be when they open it. With items it
+   * creates up to 50 in one call, all of them or none, each in the folder it names: none of them
+   * may be for an assistant, and things names each one. Permission `docs.write` (medium) or
    * `docs.add` (medium). Part of it needs `reviews.propose` (minimal) too. Since 1.0.
    */
   "docs.create": { args: DocsCreateArgs; value: DocAgreed };
