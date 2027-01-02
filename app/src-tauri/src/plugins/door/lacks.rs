@@ -1,6 +1,7 @@
-use tisty_plugin::bridge::{Fits, LINKED, Method, holds, missing, still};
+use tisty_plugin::bridge::{Fits, LINKED, Method, holds, missing, missing_of, still};
 use tisty_plugin::calls::Refused;
 pub use tisty_plugin::calls::{Ask, By, Lacks};
+use tisty_plugin::permission::rule_of;
 use tisty_plugin::record::Installed;
 
 use crate::platform::{Current, Distros};
@@ -39,6 +40,20 @@ pub fn person_of(record: &Installed, method: Method, fits: Fits<'_>) -> Option<L
             false => Ask::Never,
         },
     })
+}
+
+/// The same by the name of a method. `permission` is the one the window knows of a method that Rust never sees.
+pub fn of_one(
+    record: &Installed,
+    method: &str,
+    permission: Option<&str>,
+    fits: Fits<'_>,
+) -> Result<Option<Lacks>, Refused> {
+    if let Some(method) = Method::named(method) {
+        return Ok(person_of(record, method, fits));
+    }
+    let rule = permission.and_then(rule_of).ok_or(Refused::Unknown)?;
+    Ok((!gives(record, rule.id, fits)).then(|| missing_of(record, rule.id, fits)))
 }
 
 /// What a call that needs one more permission than its own says when that one is missing.

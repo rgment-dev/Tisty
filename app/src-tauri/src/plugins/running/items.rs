@@ -5,12 +5,11 @@ use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 use tisty_core::State;
-use tisty_plugin::bridge::{Target, reaches};
 use tisty_plugin::contributes::Bar;
 use tisty_plugin::record::Installed;
 
 use crate::plugins::door::folders::folder_reached;
-use crate::plugins::door::reach::{doc_reached, task_within};
+use crate::plugins::door::reach::{doc_reached, list_reached, task_within};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::cards::kind;
 use crate::plugins::kept::found::doc_named;
@@ -90,11 +89,9 @@ fn seen(state: &State, records: &[Installed], at: Bar, id: &str) -> Option<Seen>
         }
         Bar::List => {
             let list = state.lists.get(&id.parse().ok()?)?;
-            let named = list.id.to_string();
-            let target = Target::Task { list: Some(&named) };
             Some(Seen {
                 archived: list.archived,
-                by: by(&|one| reaches(one, "tasks.read", target), &|_| None),
+                by: by(&|one| list_reached(one, Some(list.id)), &|_| None),
                 ..Seen::default()
             })
         }

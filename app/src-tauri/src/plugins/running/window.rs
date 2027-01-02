@@ -3,11 +3,10 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 use tisty_markdown::diagrams::{self, Place, Seek};
 use tisty_plugin::backing::Backs;
-use tisty_plugin::bridge::holds;
 use tisty_plugin::fences;
 use tisty_plugin::record::Installed;
 
-use crate::plugins::door::blocks::{asks_first, may_change};
+use crate::plugins::door::blocks::{asks_first, draws_blocks, may_change, may_write};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::blocks::{BlockWritten, Writing, put};
 use crate::plugins::running::bundled::backs_at;
@@ -16,9 +15,6 @@ use crate::plugins::running::unsaved;
 use crate::viewing::brought;
 use crate::viewing::{self, Fenced, Paper, Shown, Views};
 use crate::{Answer, Refusal, Session, UNFINISHED, held};
-
-pub const WRITE: &str = "blocks.write";
-const BLOCKS: &str = "ui.blocks";
 
 // Sent by Tisty's own page in the window, never by the plugin's frame.
 #[derive(Debug, serde::Deserialize)]
@@ -99,14 +95,8 @@ fn granted(session: &Mutex<Session>, approved: &Approved, fenced: &Fenced) -> An
     granted_now(session, approved, fenced).ok_or_else(|| Refusal::of("notAllowed"))
 }
 
-pub(crate) fn may_write(record: Option<Installed>, alone: bool) -> Answer<Installed> {
-    record
-        .filter(|one| holds(one, BLOCKS) && (!alone || holds(one, WRITE)))
-        .ok_or_else(|| Refusal::of("blockDenied"))
-}
-
 pub(crate) fn window_of(plugin: &Opened, language: &str) -> Answer<String> {
-    if !plugin.granted.iter().any(|one| one == BLOCKS) {
+    if !draws_blocks(&plugin.granted) {
         return Err(Refusal::of("notAllowed"));
     }
     plugin
