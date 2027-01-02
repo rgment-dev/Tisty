@@ -13,6 +13,7 @@ import { runs } from "../plugins/asking/processAsking";
 import { importsAgents } from "../plugins/calls/agents/agentsImporting";
 import { marksHooks } from "../plugins/calls/agents/agentsMarking";
 import { syncsAgents } from "../plugins/calls/agents/agentsSyncing";
+import { notices } from "../plugins/calls/notices/notices";
 import { rounds } from "../plugins/calls/syncing/rounds";
 import { reads } from "../plugins/door/methods";
 import { copies, leaves, opens } from "../plugins/door/opening";
@@ -22,7 +23,6 @@ import type { Hand } from "../plugins/kept/gesture";
 import { checks } from "../plugins/kept/linkedCheck";
 import type { Methods } from "../plugins/kept/method";
 import { saves } from "../plugins/kept/saving";
-import { notices } from "../plugins/noticing";
 import { readsToDraw } from "../plugins/running/pictures";
 
 const { PAGES } = template as unknown as { PAGES: Record<string, readonly string[]> };

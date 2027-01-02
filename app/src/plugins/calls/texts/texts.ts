@@ -1,13 +1,16 @@
-import type { OpenPlugin } from "../../api/pluginOpened";
-import { callToken, pluginCancel, pluginTextFollow, pluginTextLink } from "../../api/plugins";
-import { addressedDoc } from "../../markdown";
-import { OPEN_METHOD, openWithin } from "../door/opening";
-import type { Family } from "../kept/family";
-import { type Hand, handless } from "../kept/gesture";
-import { type Led, ledTo } from "../kept/leading";
-import type { Waiting } from "../kept/method";
-import { BridgeRefusal, refused } from "../kept/refusal";
-import type { Opened } from "../kept/types";
+import type { OpenPlugin } from "../../../api/pluginOpened";
+import { callToken, pluginCancel, pluginTextFollow, pluginTextLink } from "../../../api/plugins";
+import { addressedDoc } from "../../../markdown";
+import type { Family } from "../../kept/family";
+import { type Hand, handless } from "../../kept/gesture";
+import { type Led, ledTo } from "../../kept/leading";
+import type { Waiting } from "../../kept/method";
+import { BridgeRefusal, refused } from "../../kept/refusal";
+import type { Thing } from "../../kept/things";
+import type { Opened } from "../../kept/types";
+
+/** Opens something of Tisty only when the plugin already reaches it. */
+type OpensWithin = (plugin: string, asked: Thing, allowed: () => boolean) => Promise<void>;
 
 // An address of Tisty is one more way to name a document, never one to hand to the browser.
 const leadsTo = (link: string): Led | undefined => {
@@ -20,6 +23,7 @@ const leadsTo = (link: string): Led | undefined => {
  * reaches it, and an address, which can carry out whatever it was written with, only as Tisty's own window says.
  */
 async function followed(
+  openWithin: OpensWithin,
   plugin: OpenPlugin,
   hand: Hand,
   here: () => boolean,
@@ -44,10 +48,13 @@ async function followed(
   );
 }
 
-export const texts: Family = (plugin, hand, here) => ({
-  "texts.openLink": {
-    permission: OPEN_METHOD,
-    patient: true,
-    run: (args, signal, waiting) => followed(plugin, hand, here, args, signal, waiting),
-  },
-});
+export const texts =
+  (openWithin: OpensWithin): Family =>
+  (plugin, hand, here) => ({
+    "texts.openLink": {
+      permission: "ui.open",
+      patient: true,
+      run: (args, signal, waiting) =>
+        followed(openWithin, plugin, hand, here, args, signal, waiting),
+    },
+  });
