@@ -4,8 +4,8 @@ import { AGENTS_ICON, AGENTS_NAME, type AgentRow } from "../agentsSync";
 import type { Filed, Folded, Papers } from "../core";
 import { showAll } from "../hiding";
 import { adopt } from "../locales";
-import { readTrees } from "../plugins/calls/interface/trees";
 import { setOpen } from "../plugins/kept/opened";
+import { readTrees } from "../plugins/kept/trees";
 import Tree, { useFolds } from "../ui/Tree";
 import { keeperPlugin, standingOf } from "./agentsHosted";
 

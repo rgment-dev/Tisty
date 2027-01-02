@@ -10,7 +10,7 @@ import {
   plainNamed,
   settleSheet,
   useSheetWays,
-} from "../plugins/sheets";
+} from "../plugins/kept/sheets";
 import { saidPlainly } from "../refusal";
 import type { Word as Heard } from "./Card";
 import Modal from "./Modal";

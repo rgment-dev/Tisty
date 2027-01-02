@@ -4,9 +4,12 @@ import { fileURLToPath } from "node:url";
 import { amissBreaks, amissCount, breaksIn, placeOf, tell } from "./plugin-folders.mjs";
 
 // These counts only go down: whoever moves a file into its folder lowers them here.
-const LOOSE_FILES = 79;
+const LOOSE_FILES = 0;
 const ASK_THE_PERSON_OUTSIDE_ASKING = 11;
 const BREAKS_LEFT = {};
+
+// Each of these puts together pieces of several folders, so no folder could hold it without breaking an arrow.
+const STAY_OUTSIDE = ["plugins/PluginCard.tsx", "plugins/PluginHost.tsx", "plugins/entriesDrawn.ts"];
 
 const src = fileURLToPath(new URL("../src/", import.meta.url));
 
@@ -14,7 +17,10 @@ const isTest = (path) => /^tests\//.test(path) || /\.test\.tsx?$/.test(path);
 
 const placed = (path) => (path.startsWith("plugins/") ? placeOf(path.slice("plugins/".length)) : null);
 
-export const looseIn = (paths) => paths.filter((path) => path.startsWith("plugins/") && placed(path) === null);
+export const looseIn = (paths) =>
+  paths.filter((path) => path.startsWith("plugins/") && placed(path) === null && !STAY_OUTSIDE.includes(path));
+
+export const goneFrom = (paths) => STAY_OUTSIDE.filter((path) => !paths.includes(path));
 
 const withoutComments = (code) => code.replace(/^\s*\/\*[\s\S]*?\*\/|(?<!:)\/\/[^\n]*/gm, "");
 
@@ -48,10 +54,12 @@ const filesOf = (root) =>
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const files = filesOf(src);
-  const loose = looseIn(Object.keys(files)).length;
+  const paths = Object.keys(files);
+  const loose = looseIn(paths).length;
   const asking = askingOutside(files).length;
   tell(
     [
+      ...goneFrom(paths).map((path) => ({ says: `${path} is not there: take it off STAY_OUTSIDE`, fails: true })),
       ...amissCount(loose, LOOSE_FILES, "window files of the plugin API are outside its five folders", "LOOSE_FILES"),
       ...amissCount(
         asking,

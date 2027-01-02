@@ -6,7 +6,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import type { Filed } from "../core";
 import { fill } from "../locales";
 import { useGivenCard } from "../plugins/calls/interface/cards";
-import { seeFolderWays } from "../plugins/folderWays";
+import { seeFolderWays } from "../plugins/kept/folderWays";
 import { setOpen } from "../plugins/kept/opened";
 import Docs from "../ui/Docs";
 

@@ -12,7 +12,7 @@ const loaded = async (community = true) => {
   }));
   const pages = await import("../settingsPages");
   const rows = await import("../settingsRows");
-  const { seeWays } = await import("../plugins/sheets");
+  const { seeWays } = await import("../plugins/kept/sheets");
   return { ...pages, ...rows, seeWays };
 };
 

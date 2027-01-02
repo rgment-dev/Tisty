@@ -20,8 +20,8 @@ import { folderChoices, type Hands, hereChoices, newDocAt } from "../docMenus";
 import { adopt } from "../locales";
 import { pageStands } from "../plugins/kept/folders";
 import { setOpen } from "../plugins/kept/opened";
+import { seeWays } from "../plugins/kept/sheets";
 import { tellWent } from "../plugins/running/went";
-import { seeWays } from "../plugins/sheets";
 import SideRail from "../ui/SideRail";
 import Tree from "../ui/Tree";
 

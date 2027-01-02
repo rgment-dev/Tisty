@@ -36,7 +36,6 @@ vi.mock("../plugins/running/frame", async (original) => ({
   }),
 }));
 
-import { seeFolderWays } from "../plugins/folderWays";
 import {
   folderKept,
   openAsked,
@@ -46,6 +45,7 @@ import {
   toldAs,
   useGivenPage,
 } from "../plugins/kept/folders";
+import { seeFolderWays } from "../plugins/kept/folderWays";
 import { setOpen } from "../plugins/kept/opened";
 import FolderPage from "../plugins/running/FolderPage";
 
@@ -176,7 +176,7 @@ describe("the page of a folder the person gave", () => {
 });
 
 describe("telling the plugins that their folders are others", () => {
-  let fresh: typeof import("../plugins/folderWays");
+  let fresh: typeof import("../plugins/kept/folderWays");
   const teller = vi.fn();
   const seen = async (...chosen: FolderWay[]) => {
     ipc.folders = ways(...chosen);
@@ -189,7 +189,7 @@ describe("telling the plugins that their folders are others", () => {
 
   beforeEach(async () => {
     vi.resetModules();
-    fresh = await import("../plugins/folderWays");
+    fresh = await import("../plugins/kept/folderWays");
     fresh.setFoldersTeller(teller);
   });
   afterEach(() => fresh.setFoldersTeller(null));

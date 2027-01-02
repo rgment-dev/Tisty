@@ -30,8 +30,8 @@ import {
   withBars,
 } from "./plugins/calls/interface/pluginChoices";
 import { mainsOf } from "./plugins/calls/interface/typed";
-import { withFolderHere } from "./plugins/folderWays";
 import type { FolderPlace } from "./plugins/kept/folders";
+import { withFolderHere } from "./plugins/kept/folderWays";
 import { type Shown, viewNames } from "./plugins/kept/offered";
 import { rowsNow, type TypeRow } from "./plugins/kept/rows";
 import { AGENTS_AT } from "./plugins/kept/stands";

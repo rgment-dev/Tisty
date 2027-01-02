@@ -147,7 +147,7 @@ export const ALLOWED = [
   { file: "app/src-tauri/src/plugins/kept/who.rs", has: "match provenance", why: "Where it came from, named for the window to say it." },
   { file: "crates/tisty-plugin/src/fences.rs", has: "provenance >= Provenance::Reviewed", why: "Trust: only a reviewed one may claim a block Tisty names." },
   { file: "app/src/commanding.ts", has: "official(plugin) ? title", why: "Identity: a command of any other says its plugin beside it." },
-  { file: "app/src/plugins/sheets.ts", has: "official(one)", why: "Choice: until it is known who keeps a folder, Tisty's own stand in." },
+  { file: "app/src/plugins/kept/sheets.ts", has: "official(one)", why: "Choice: until it is known who keeps a folder, Tisty's own stand in." },
   { file: "crates/tisty-plugin/src/lib.rs", has: "came_with_tisty(", why: "Trust: who comes with Tisty, by its id and by who reviewed it." },
   { file: "crates/tisty-plugin/src/record.rs", has: "came_with_tisty(", why: "Trust: the same, of the one installed." },
   { file: "crates/tisty-plugin/src/bundled.rs", has: "came_with_tisty(", why: "The installer's package: lets in its own copy and no other." },

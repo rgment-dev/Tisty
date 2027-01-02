@@ -19,7 +19,6 @@ import { importsAgents } from "./calls/agents/agentsImporting";
 import { marksHooks } from "./calls/agents/agentsMarking";
 import { syncsAgents } from "./calls/agents/agentsSyncing";
 import { useThemeChosen, wearTheme } from "./calls/interface/theming";
-import { readTrees } from "./calls/interface/trees";
 import { notices } from "./calls/notices/notices";
 import PluginRunning from "./calls/scripts/PluginRunning";
 import { rounds } from "./calls/syncing/rounds";
@@ -33,7 +32,6 @@ import {
   setViewOpener,
   withinReach,
 } from "./door/opening";
-import { seeFolderWays, setFoldersTeller } from "./folderWays";
 import { CALL_TIMEOUT_MS } from "./kept/bridge";
 import {
   CAPTURE_METHOD,
@@ -43,19 +41,22 @@ import {
   notKept,
 } from "./kept/captures";
 import { type FolderPlace, setPageOpener } from "./kept/folders";
+import { seeFolderWays, setFoldersTeller } from "./kept/folderWays";
 import type { PluginFrame } from "./kept/frame";
 import { type Gesture, handOf, oneGesture } from "./kept/gesture";
 import { forgetItems, readItems } from "./kept/items";
 import { lookAgain, tellsChange } from "./kept/lacking";
 import { type GroupShown, groupsDrawn, setGroups } from "./kept/linksSeen";
 import { COMMAND_METHOD, openPlugins, setOpen, setRunner, useHosted } from "./kept/opened";
+import { setProviders } from "./kept/providing";
 import { BridgeRefusal } from "./kept/refusal";
 import { seeAgentsWork } from "./kept/seeingAgentsWork";
+import { seeWays } from "./kept/sheets";
 import { CHOSEN, isOf } from "./kept/stands";
 import type { Found, Thing } from "./kept/things";
+import { readTrees } from "./kept/trees";
 import { OPENING_MS } from "./kept/waits";
 import { wake } from "./kept/waking";
-import { setProviders } from "./providing";
 import { openedWith } from "./running/carrying";
 import { mountPlugin } from "./running/frame";
 import { hearsFalls, reopened, stopAll } from "./running/health";
@@ -85,7 +86,6 @@ import { useSleepers } from "./running/useSleepers";
 import { wentSeen } from "./running/went";
 import { backAgain } from "./running/whereabouts";
 import { told, toldDoc } from "./running/wrote";
-import { seeWays } from "./sheets";
 
 const FOLDER_TOLD_TIMEOUT_MS = 2_000;
 

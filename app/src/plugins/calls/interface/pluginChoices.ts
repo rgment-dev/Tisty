@@ -9,9 +9,9 @@ import { barOf, commandsOf, offered } from "../../kept/offered";
 import { openPlugins, runCommand } from "../../kept/opened";
 import { rowOf } from "../../kept/rows";
 import { notDone } from "../../kept/saying";
+import { holderOf } from "../../kept/sheets";
 import { soon } from "../../kept/soon";
 import { wake } from "../../kept/waking";
-import { holderOf } from "../../sheets";
 
 type Context = Omit<CommandRunArgs, "command">;
 type FailWith = (text: string) => void;

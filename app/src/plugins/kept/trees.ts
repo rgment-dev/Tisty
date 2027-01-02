@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { PluginTree } from "tisty-api";
-import type { OpenPlugin } from "../../../api/pluginOpened";
-import { type Apart, pluginTrees, type TreeStanding } from "../../../api/pluginTrees";
-import { offered } from "../../kept/offered";
-import { useHosted } from "../../kept/opened";
-import { AGENTS_AT, type FolderPlace } from "../../kept/stands";
-import { commandSaid } from "./pluginChoices";
+import type { OpenPlugin } from "../../api/pluginOpened";
+import { type Apart, pluginTrees, type TreeStanding } from "../../api/pluginTrees";
+import { offered } from "./offered";
+import { useHosted } from "./opened";
+import { AGENTS_AT, type FolderPlace } from "./stands";
 
 const NONE: readonly TreeStanding[] = [];
 const ANSWERS_WITHIN_MS = 15_000;
@@ -103,12 +102,3 @@ export function useTrees(papers: unknown): ReadonlyMap<FolderPlace, TreeShown> {
     return shown.length > 0 ? new Map(shown) : NO_TREES;
   }, [all, plugins]);
 }
-
-export const mayAdd = ({ plugin }: TreeShown): boolean => plugin.granted.includes("ui.commands");
-
-export const runAdd = (
-  { plugin }: TreeShown,
-  command: string,
-  choice: string | undefined,
-  failWith: (text: string) => void,
-): void => commandSaid(plugin, choice === undefined ? { command } : { command, choice }, failWith);

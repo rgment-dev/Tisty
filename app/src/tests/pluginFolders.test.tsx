@@ -16,7 +16,12 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 import { adopt, fill, t } from "../locales";
-import { anyFolderWay, seeFolderWays, useFolderWays, withFolderHere } from "../plugins/folderWays";
+import {
+  anyFolderWay,
+  seeFolderWays,
+  useFolderWays,
+  withFolderHere,
+} from "../plugins/kept/folderWays";
 import { offered } from "../settingsRows";
 import PluginFolders from "../ui/PluginFolders";
 

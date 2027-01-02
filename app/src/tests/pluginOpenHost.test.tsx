@@ -41,9 +41,9 @@ vi.mock("../plugins/running/frame", async (original) => {
 });
 
 import { runCommand, setOpen } from "../plugins/kept/opened";
+import { providerOf } from "../plugins/kept/providing";
 import type { Thing } from "../plugins/kept/things";
 import PluginHost from "../plugins/PluginHost";
-import { providerOf } from "../plugins/providing";
 
 const NONE = { commands: [], views: [], bars: [], blocks: [] };
 

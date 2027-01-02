@@ -32,10 +32,10 @@ vi.mock("@tauri-apps/api/core", async () => ({
 vi.mock("../ui/Sheet", () => ({
   default: ({ value }: { value: string }) => <output aria-label="editor">{value}</output>,
 }));
-vi.mock("../plugins/sheets", async (real) => {
+vi.mock("../plugins/kept/sheets", async (real) => {
   const { useState } = await import("react");
   return {
-    ...(await real<typeof import("../plugins/sheets")>()),
+    ...(await real<typeof import("../plugins/kept/sheets")>()),
     useSheetHere: () => {
       const [plain, turn] = useState(false);
       const mounted = sheet.waits ? null : { plugin: "scribe", kind: "scribe/note" };

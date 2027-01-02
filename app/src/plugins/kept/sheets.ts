@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import type { OpenPlugin } from "../api/pluginOpened";
+import type { OpenPlugin } from "../../api/pluginOpened";
 import {
   type Mounted,
   pluginSheet,
@@ -7,13 +7,13 @@ import {
   pluginSheetTold,
   pluginSheetWays,
   type SheetWay,
-} from "../api/pluginSheets";
-import { t, type Word } from "../locales";
-import { readTrees } from "./calls/interface/trees";
-import { offered } from "./kept/offered";
-import { official, openPlugins, useHosted } from "./kept/opened";
-import { readRows } from "./kept/rows";
-import { seeAgentsWork } from "./kept/seeingAgentsWork";
+} from "../../api/pluginSheets";
+import { t, type Word } from "../../locales";
+import { offered } from "./offered";
+import { official, openPlugins, useHosted } from "./opened";
+import { readRows } from "./rows";
+import { seeAgentsWork } from "./seeingAgentsWork";
+import { readTrees } from "./trees";
 
 /** The folder of the agents, chosen for as a type of document is. Rust names it so too. */
 export const FOLDER = "folder:agents";

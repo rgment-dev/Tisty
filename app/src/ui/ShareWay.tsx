@@ -18,7 +18,7 @@ import {
   shareThrough,
 } from "../plugins/calls/sharing/sharing";
 import { openPlugins } from "../plugins/kept/opened";
-import { providerOf } from "../plugins/providing";
+import { providerOf } from "../plugins/kept/providing";
 import Modal from "./Modal";
 import SecretsFound from "./SecretsFound";
 import Sharing from "./Sharing";
