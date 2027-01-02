@@ -1,7 +1,9 @@
 use std::sync::Mutex;
 
 use serde_json::json;
-use tisty_core::event::{DocAdd, Event, Filed, FolderAdd, SCHEMA_VERSION, TaskAdd, TaskPatch};
+use tisty_core::event::{
+    DocAdd, Event, Filed, FolderAdd, ListAdd, Look, Name, SCHEMA_VERSION, TaskAdd, TaskPatch,
+};
 use tisty_core::{DateSpec, DeviceId, Op, Paths, Pen, Store, TaskId};
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::Fault;
@@ -556,4 +558,84 @@ fn a_plugin_that_hears_only_tasks_is_told_when_a_page_of_the_copy_sets_it_apart(
             (second.to_string(), Became::Created),
         ]
     );
+}
+
+fn life_of(id: Ulid) -> Vec<(&'static str, Op)> {
+    let d = ListAdd {
+        name: "Casa".to_owned(),
+        order: "a0".to_owned(),
+        color: None,
+    };
+    let name = Name {
+        name: "Hogar".to_owned(),
+    };
+    let look = Look {
+        icon: Some(Some("home".to_owned())),
+        color: None,
+    };
+    vec![
+        ("added", Op::ListAdd { id, d }),
+        ("renamed", Op::ListRename { id, d: name }),
+        ("given an icon", Op::ListLook { id, d: look }),
+        ("archived", Op::ListArchive { id }),
+        ("brought back", Op::ListUnarchive { id }),
+        ("deleted", Op::ListDelete { id }),
+    ]
+}
+
+impl Desk {
+    /// One plugin of each version for that reach, and the names they go by.
+    fn hears_of_tasks_in(&self, name: &str, reach: &Reach) -> Vec<String> {
+        let each = [("old", "1.0.0"), ("new", "1.1.0")].map(|(age, api)| Installed {
+            id: format!("{name}-{age}"),
+            api: api.to_owned(),
+            granted: vec![
+                grant("tasks.read", reach.clone()),
+                grant("events.hear", Reach::Event("tasks".to_owned())),
+            ],
+            ..listener()
+        });
+        each.map(|record| {
+            let id = record.id.clone();
+            assert!(self.approved.open(record));
+            id
+        })
+        .to_vec()
+    }
+}
+
+#[test]
+fn all_that_happens_to_a_list_is_told_only_to_the_plugins_that_may_read_it() {
+    let mut desk = desk();
+    let (one, other) = (Ulid::generate(), Ulid::generate());
+    let mut may = desk.hears_of_tasks_in("all", &Reach::Everything);
+    may.extend(desk.hears_of_tasks_in("one", &Reach::List(one.to_string())));
+    let may_not = desk.hears_of_tasks_in("other", &Reach::List(other.to_string()));
+    for (how, op) in life_of(one) {
+        beside(&desk.paths, op);
+        let saved = desk.told().unwrap();
+        for id in &may {
+            assert!(saved.tasks[id].more, "{how}: {id}");
+        }
+        for id in &may_not {
+            assert!(!saved.tasks.contains_key(id), "{how}: {id}");
+        }
+    }
+}
+
+#[test]
+fn a_change_in_a_list_that_the_watch_had_already_read_is_told_all_the_same() {
+    let mut desk = desk();
+    let one = Ulid::generate();
+    let mut may = desk.hears_of_tasks_in("all", &Reach::Everything);
+    may.extend(desk.hears_of_tasks_in("one", &Reach::List(one.to_string())));
+    for (how, op) in life_of(one) {
+        beside(&desk.paths, op);
+        let read = tisty_core::cache::summarised(&desk.paths.store(), desk.paths.cache());
+        desk.watching.state = read.unwrap();
+        let saved = desk.told().unwrap();
+        for id in &may {
+            assert!(saved.tasks[id].more, "{how}: {id}");
+        }
+    }
 }

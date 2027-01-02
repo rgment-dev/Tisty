@@ -88,7 +88,7 @@ pub fn told(
         items: Vec::new(),
         more: true,
     };
-    if !holds(record, READS) || written.unnamed {
+    if !holds(record, READS) || lists_touched(record, written) {
         return Some(unsaid);
     }
     let within =
@@ -273,13 +273,9 @@ fn folders_touched(record: &Installed, written: &Written, was: &State, now: &Sta
 }
 
 // Of a list written on, only who reaches it hears.
-fn lists_touched(record: &Installed, written: &Written, was: &State, now: &State) -> bool {
-    let seen = |state: &State| -> Vec<_> {
-        let all = state.lists.iter();
-        let all = all.filter(|(id, _)| list_reached(record, Some(**id)));
-        all.map(|(_, list)| list.clone()).collect()
-    };
-    written.unnamed && (written.unread || seen(was) != seen(now))
+fn lists_touched(record: &Installed, written: &Written) -> bool {
+    let mut lists = written.lists.iter();
+    (written.unnamed && written.unread) || lists.any(|id| list_reached(record, Some(*id)))
 }
 
 /// The layers of a save that a plugin can tell from how all was, by its reach before or after it. None says that
@@ -301,8 +297,7 @@ pub(crate) fn touched(
     };
     let mut its = written.tasks.iter();
     let tasks = holds(record, READS)
-        && (lists_touched(record, written, was, state)
-            || its.any(|id| within(before, id) || within(now, id)));
+        && (lists_touched(record, written) || its.any(|id| within(before, id) || within(now, id)));
     let docs = docs_told(record, written, was, state).is_some()
         || pages_touched(record, written, was, state)
         || folders_touched(record, written, was, state);

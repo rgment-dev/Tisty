@@ -234,17 +234,15 @@ fn a_line_arriving_in_another_devices_segment_names_its_task() {
 }
 
 #[test]
-fn a_list_operation_leaves_the_change_unnamed() {
+fn a_list_operation_names_its_list_and_no_task() {
     let mut fx = fixture();
+    let id = Ulid::generate();
     let before = fingerprint(&fx.root);
-    fx.store
-        .append(Op::ListDelete {
-            id: Ulid::generate(),
-        })
-        .unwrap();
+    fx.store.append(Op::ListDelete { id }).unwrap();
     let now = fingerprint(&fx.root);
     let written = written_between(&before, &now);
     assert_eq!(written.layers, layers(&[Layer::Tasks]));
+    assert_eq!(written.lists, [id].into());
     assert!(written.tasks.is_empty());
     assert!(written.unnamed);
 }

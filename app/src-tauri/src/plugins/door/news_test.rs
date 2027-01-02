@@ -214,16 +214,40 @@ fn a_plugin_without_tasks_read_is_told_only_that_there_is_more() {
     );
 }
 
+fn of_a_list(list: ListId, tasks: &[TaskId]) -> Written {
+    Written {
+        lists: [list].into(),
+        unnamed: true,
+        ..naming(tasks)
+    }
+}
+
 #[test]
-fn an_unnamed_write_tells_only_that_there_is_more() {
+fn a_change_in_lists_is_told_only_to_a_plugin_that_may_read_one_of_them() {
     let mut state = State::default();
-    let id = task(&mut state, None);
+    let (mine, other) = (list(&mut state), list(&mut state));
+    let near = task(&mut state, Some(mine));
+    let stood = stands(&state);
+    let record = reading(Reach::List(mine.to_string()));
+    let said = |record, written| told(record, &written, &stood, &stood);
+    assert_eq!(said(&record, of_a_list(mine, &[near])), unsaid());
+    assert_eq!(said(&record, of_a_list(other, &[])), None);
+    let beside = said(&record, of_a_list(other, &[near]));
+    assert_eq!(beside, one(near, Became::Changed));
+    assert_eq!(said(&reader(), of_a_list(other, &[])), unsaid());
+}
+
+#[test]
+fn a_save_that_could_not_be_read_is_told_to_every_plugin_that_reads_tasks() {
+    let none = Stands::new();
     let written = Written {
         unnamed: true,
-        ..naming(&[id])
+        unread: true,
+        ..naming(&[])
     };
-    let stood = stands(&state);
-    assert_eq!(told(&reader(), &written, &stood, &stood), unsaid());
+    for reach in [Reach::Everything, Reach::List(Ulid::generate().to_string())] {
+        assert_eq!(told(&reading(reach), &written, &none, &none), unsaid());
+    }
 }
 
 #[test]
@@ -322,23 +346,9 @@ mod watched {
         let mut state = State::default();
         let (mine, other) = (list(&mut state), list(&mut state));
         let record = reading(Reach::List(mine.to_string()));
-        let written = Written {
-            unnamed: true,
-            ..naming(&[])
-        };
-        let renamed = |id: ListId| {
-            let mut now = state.clone();
-            let d = tisty_core::event::Name {
-                name: "Otra".into(),
-            };
-            apply(&mut now, 3, Op::ListRename { id, d });
-            now
-        };
-        assert!(of(&record, &written, &state, &renamed(other)).is_empty());
-        assert_eq!(
-            of(&record, &written, &state, &renamed(mine)),
-            [Layer::Tasks]
-        );
+        let said = |id| of(&record, &of_a_list(id, &[]), &state, &state);
+        assert!(said(other).is_empty());
+        assert_eq!(said(mine), [Layer::Tasks]);
     }
 
     #[test]
