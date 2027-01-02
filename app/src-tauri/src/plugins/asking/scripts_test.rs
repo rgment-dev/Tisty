@@ -511,6 +511,53 @@ fn one_the_person_paused_says_so_when_it_is_asked_for_again_even_after_its_plugi
 }
 
 #[test]
+fn one_the_person_paused_is_asked_for_with_the_same_words_and_only_their_yes_resumes_it() {
+    let _alone = alone();
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    let (name, other) = (named("s"), named("t"));
+    let one = |name: &str| json!({ "name": name, "script": "exit 0" });
+    let both = || json!({ "scripts": [one(&name), one(&other)] });
+    let (question, _) = asks(home, both());
+    agrees(home, &question).unwrap();
+    assert!(asks(home, both()).1.whole);
+
+    pause(home, (ID, &name), true).unwrap();
+    let (question, sheet) = asks(home, both());
+    assert!(!sheet.whole && sheet.items.is_empty());
+    let told: Vec<_> = sheet
+        .scripts
+        .iter()
+        .map(|one| (&one.name, one.paused))
+        .collect();
+    assert_eq!(
+        told,
+        [(&name, true)],
+        "nothing is asked of the one that runs"
+    );
+    assert!(scripts::was_paused(home, ID, &name), "asking lifts nothing");
+
+    let items = agrees(home, &question).unwrap();
+    assert_eq!(items.len(), 2);
+    assert!(!scripts::was_paused(home, ID, &name));
+    assert!(asks(home, both()).1.whole);
+}
+
+#[test]
+fn one_a_switch_stopped_is_still_approved_and_nothing_is_asked() {
+    let _alone = alone();
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    let name = named("s");
+    let one = || json!({ "scripts": [{ "name": name, "script": "exit 0" }] });
+    let (question, _) = asks(home, one());
+    agrees(home, &question).unwrap();
+    scripts::off_all(home, ID, true).unwrap();
+    let (_, sheet) = asks(home, one());
+    assert!(sheet.whole && sheet.scripts.is_empty());
+}
+
+#[test]
 fn what_runs_it_is_part_of_the_yes_and_one_that_is_gone_asks_again() {
     let _alone = alone();
     let home = tempfile::tempdir().unwrap();

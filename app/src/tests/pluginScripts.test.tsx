@@ -291,6 +291,19 @@ describe("scripts a plugin asks the person to approve", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("say that one the person paused runs again with their yes, and a no leaves it alone", async () => {
+    call.mockResolvedValue(sheet({ scripts: [script({ again: true, paused: true })] }));
+    render(<PluginAsking />);
+    const asked = keep();
+    await settle();
+
+    expect(screen.getByText(t("pluginScriptWasPaused"))).toBeTruthy();
+    expect(screen.queryByText(t("pluginScriptAgain"))).toBeNull();
+    await userEvent.click(button("pluginScriptsNo"));
+    expect(await asked).toEqual({ answer: "declined", items: [] });
+    expect(yes).not.toHaveBeenCalled();
+  });
+
   it("say the folder they work in, and where it leads when it is a link", async () => {
     const [at, leads] = ["/home/ana/archive", "/mnt/disk/archive"];
     const scripts = [script({ name: "a.sh", at }), script({ name: "b.sh", at, leads })];

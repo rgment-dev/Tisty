@@ -402,7 +402,10 @@ fn question(
         Kept::Here(before) => {
             before.covers(one)
                 && !changed(&one.name)
-                && before.rest != Some(scripts::Rest::PlaceTaken)
+                && !matches!(
+                    before.rest,
+                    Some(scripts::Rest::PlaceTaken | scripts::Rest::Paused)
+                )
         }
         Kept::Absent | Kept::Unread => false,
     };
