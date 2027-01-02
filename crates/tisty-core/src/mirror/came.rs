@@ -266,6 +266,7 @@ pub(super) fn meant(book: &Book, one: &Thing, comes: Comes<'_>) -> Meant {
         lost: false,
         against: None,
         bare: false,
+        moved: Side::File,
     }
 }
 
@@ -336,6 +337,7 @@ fn formed(book: &Book, one: &Thing, comes: Comes<'_>, shaped: Shaped<'_>) -> Mea
         lost: false,
         against: None,
         bare,
+        moved: Side::File,
     }
 }
 

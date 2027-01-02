@@ -374,6 +374,105 @@ pub enum MirrorState {
     Cannot,
 }
 
+/// Why something stands as it does in a mirror. A later Tisty may tell others: one a plugin does not know goes by its state.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum MirrorWhy {
+    /// Both sides say the same.
+    InStep,
+    /// Tisty has yet to bring it up to date.
+    ToWrite,
+    /// Its document is on another computer of the person and has yet to arrive.
+    Arriving,
+    /// The person paused it on this computer.
+    Paused,
+    /// The plugin paused it on this computer.
+    PausedByIt,
+    /// Its document is archived.
+    Archived,
+    /// The person said that it does not go on this computer.
+    NotHere,
+    /// The plugin lacks docs.read.
+    NoDocs,
+    /// The plugin lacks both mirror.in and files.read for that file.
+    NoFiles,
+    /// The plugin is off on this computer.
+    Off,
+    /// Some of its words are not the person's own.
+    Others,
+    /// It was changed on another computer of the person.
+    Elsewhere,
+    /// It has not gone out yet.
+    First,
+    /// The person is asked each time.
+    Asks,
+    /// The file has the name of an earlier document, and would be a new one.
+    Alike,
+    /// Another program would run part of it as it reads it.
+    Runs,
+    /// It holds a password or a key.
+    Keys,
+    /// The file already has covered keys.
+    Marked,
+    /// The file holds a key that cannot be covered whole.
+    Showing,
+    /// The mirror lacks the person's yes on this computer.
+    Unagreed,
+    /// It names a script that is not approved on this computer.
+    Unapproved,
+    /// It changed in Tisty, and the mirror only brings what is in the file.
+    OnlyBack,
+    /// It changed in Tisty, and the plugin may not write in that place.
+    NotOut,
+    /// The file changed, and the plugin may not bring it.
+    NotBack,
+    /// The file changed, and the mirror only writes it.
+    Outside,
+    /// The file went back to something it said before.
+    Older,
+    /// The file was already there with other words.
+    Stranger,
+    /// That piece of the file was already there with other words.
+    StrangerPiece,
+    /// Both sides changed.
+    Both,
+    /// The file is not there any more.
+    Gone,
+    /// Its folder is there and lost all it had.
+    Emptied,
+    /// One side was left with no words.
+    Blank,
+    /// Another document goes to the same file.
+    Two,
+    /// Its document does not go to this file any more.
+    Behind,
+    /// Its folder is not here now.
+    NoPlace,
+    /// The file is in the cloud and is not downloaded here.
+    Away,
+    /// The person has yet to choose its folder on this computer.
+    Unplaced,
+    /// Its folder leads somewhere else now, and the person has to choose it again.
+    Moved,
+    /// The system does not let Tisty into its folder.
+    Shut,
+    /// It holds a password or a key, and stays as it is.
+    Secret,
+    /// Its document has a covered key, whose mark would replace the real one.
+    Covered,
+    /// Its title or its fields make no name for a file.
+    Astray,
+    /// The same thing is in the file more than once.
+    Repeated,
+    /// It connects another program to a service.
+    Connects,
+    /// Tisty does not let it be kept in that file.
+    Barred,
+    /// It cannot be kept in that file for another reason.
+    Cannot,
+}
+
 /// What else holds a piece of a file.
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -419,6 +518,12 @@ pub struct MirrorEnd {
     pub part: Option<FilePart>,
     /// How it stands.
     pub state: MirrorState,
+    /// Why it stands so.
+    pub why: MirrorWhy,
+    /// What waits for the person in this file, for reviews.open, or null. One about a password or a key has none, as it is answered in Tisty alone.
+    pub review: Option<String>,
+    /// The way it goes with the person's yes, or null when it lacks anything else, when they have to choose a side, and when the plugin may not know.
+    pub asks: Option<MirrorWay>,
     /// The way that is stopped while the other goes on, as the person took back what it needs: a permission, or what the plugin may do in that place. Null when none is.
     pub stopped: Option<MirrorWay>,
     /// What else holds that piece, or null.

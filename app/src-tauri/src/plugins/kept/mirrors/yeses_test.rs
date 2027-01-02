@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 use tisty_plugin::calls::Refused;
-use tisty_plugin::calls::mirror::{MirrorCard, MirrorMay, MirrorState};
+use tisty_plugin::calls::mirror::{MirrorCard, MirrorMay, MirrorState, MirrorWay, MirrorWhy};
 
 use super::*;
 use crate::plugins::kept::mirrors::clashes::may_open;
@@ -69,6 +69,13 @@ impl Bed {
         self.room.asks(&self.record, |ground| {
             list::cards(&looked, ground, &self.record, &self.room.book).unwrap()
         })
+    }
+
+    /// Why its only file stands so, which way it goes with a yes, and whether it names what to open.
+    fn waits(&self) -> (MirrorWhy, Option<MirrorWay>, bool) {
+        let cards = self.cards();
+        let [end] = &cards[0].ends[..] else { panic!() };
+        (end.why, end.asks, end.review.is_some())
     }
 
     fn told(&self) -> Vec<ClashTold> {
@@ -314,6 +321,24 @@ fn a_key_is_covered_in_all_that_is_shown_until_the_person_asks_to_see_it() {
 }
 
 #[test]
+fn what_waits_says_which_way_it_would_go() {
+    let out = (MirrorWhy::First, Some(MirrorWay::Out), true);
+    assert_eq!(first(ONE).waits(), out);
+
+    let always =
+        json!({ "ways": { "out": true, "back": true }, "asks": { "out": true, "back": true } });
+    let mut bed = bed(holding(EVERY), READS, TRIP, ONE, always);
+    let asks = |way| (MirrorWhy::Asks, Some(way), true);
+    assert_eq!(bed.waits(), asks(MirrorWay::Out));
+    bed.agrees();
+    assert_eq!(bed.waits(), (MirrorWhy::InStep, None, false));
+    std::fs::write(bed.file("notes/Trip.md"), "# Trip\n\ntheirs\n").unwrap();
+    assert_eq!(bed.waits(), asks(MirrorWay::In));
+    bed.writes_over("# Trip\n\nof who knows\n");
+    assert_eq!(bed.waits(), (MirrorWhy::Both, None, true));
+}
+
+#[test]
 fn who_may_know_what_the_file_says_is_told_that_it_waits_and_nobody_else() {
     let bed = first(ONE);
     let [card] = &bed.cards()[..] else { panic!() };
@@ -332,6 +357,7 @@ fn who_may_know_what_the_file_says_is_told_that_it_waits_and_nobody_else() {
     );
     let [card] = &blind.cards()[..] else { panic!() };
     assert_eq!((card.state, &card.review), (MirrorState::Unknown, &None));
+    assert_eq!(blind.waits(), (MirrorWhy::NoFiles, None, false));
     assert!(!card.may.contains(&MirrorMay::Review));
     let shown = blind.shown();
     assert_eq!(blind.says_yes(&shown).unwrap().tells, None);

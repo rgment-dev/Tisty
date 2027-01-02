@@ -3,7 +3,8 @@ use std::path::PathBuf;
 use super::*;
 use crate::mirror::keys::tests as keys;
 use crate::mirror::{
-    Answer, Desk, Finish, Form, Kind, Piece, Side, Ways, foresee, round, sides, would, would_all,
+    Act, Answer, Desk, Finish, Form, Kind, Piece, Side, Ways, foresee, round, sides, would,
+    would_all,
 };
 
 const WORDS: &str = "# One\n\nmine\n";
@@ -135,6 +136,7 @@ fn each_reason_is_told_and_one_yes_lets_all_of_them_go() {
         assert!(waits(&seen));
         let told = waiting(&book, &one, &seen).unwrap();
         assert_eq!((told.keep, told.was.as_deref()), (Side::Doc, None));
+        assert_eq!(seen.keeps, Some(Side::Doc));
         assert_eq!(told.will, words.as_bytes());
         assert_eq!(told.whys, whys);
         assert_eq!(told.runs.is_empty(), !whys.contains(&Why::Runs));
@@ -178,6 +180,7 @@ fn what_comes_in_is_the_yes_of_the_file_and_never_goes_over_it() {
     assert_eq!(seen.act, Act::Wait(Why::Asks));
     let told = waiting(&book, &one, &seen).unwrap();
     assert_eq!((told.keep, &told.whys[..]), (Side::File, &[Why::Asks][..]));
+    assert_eq!(seen.keeps, Some(Side::File));
     assert_eq!(told.was.as_deref(), Some(WORDS.as_bytes()));
     assert_eq!(told.will, b"# One\n\ntheirs\n");
 

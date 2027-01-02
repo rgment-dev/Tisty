@@ -9,13 +9,14 @@ use serde_json::json;
 use tisty_core::State;
 use tisty_core::api::sharing::veiled::VeilKey;
 use tisty_core::api::syncing::mirror::{
-    self, Act, Against, Book, Foreseen, Laid, Of, Pause, Piece, Spot, Union, Ways, Why, foresee,
+    self, Act, Against, Book, Foreseen, Laid, Of, Pause, Piece, Side, Spot, Union, Ways, Why,
+    foresee,
 };
 use tisty_core::api::syncing::mirror::{Thing as Kept, named as mirror_of, unsigned};
 use tisty_core::event::{DeviceId, Whose};
 use tisty_core::model::{DocId, FolderId};
 use tisty_plugin::calls::mirror::{
-    MirrorCard, MirrorEnd, MirrorList, MirrorMay, MirrorPaused, MirrorState, MirrorWay,
+    MirrorCard, MirrorEnd, MirrorList, MirrorMay, MirrorPaused, MirrorState, MirrorWay, MirrorWhy,
     PartAgainst, PausedBy,
 };
 use tisty_plugin::calls::things::Thing;
@@ -27,6 +28,8 @@ use crate::plugins::kept::mirrors::asked::part_of;
 use crate::plugins::kept::mirrors::clashes;
 use crate::plugins::kept::mirrors::foreseen;
 use crate::plugins::kept::mirrors::here::{Ground, named};
+use crate::plugins::kept::mirrors::keys;
+use crate::plugins::kept::mirrors::whys::key_of;
 use crate::plugins::kept::mirrors::{DOCS, Mirrored};
 use crate::plugins::kept::placed::standing::on_this_computer;
 use crate::{Session, held};
@@ -241,8 +244,18 @@ struct End {
     against: Option<Against>,
     /// What names it to the person, when it waits for them to choose or to say yes.
     clash: Option<Named>,
+    /// The way it goes with their yes.
+    asks: Option<MirrorWay>,
     /// What else goes to the same file.
     rivals: Vec<String>,
+}
+
+impl End {
+    /// What names it to the plugin: a file of something it may not know of is not told, unless it is new.
+    fn review(&self, known: bool) -> Option<String> {
+        let clash = self.clash.as_ref().filter(|one| one.new || known)?;
+        Some(clash.review.clone())
+    }
 }
 
 /// What waits for the person, by what names it to them.
@@ -273,7 +286,14 @@ pub struct Torn {
     pub file: Option<(PathBuf, String)>,
 }
 
-pub type Stands = (MirrorState, &'static str);
+pub type Stands = (MirrorState, MirrorWhy);
+
+/// The same, by the key of its words.
+type Worded = (MirrorState, &'static str);
+
+fn worded((state, why): Stands) -> Worded {
+    (state, key_of(why))
+}
 
 #[cfg(test)]
 pub fn cards(
@@ -344,7 +364,7 @@ pub(super) fn cards_and_torn(
     let (mut cards, mut torn) = (Vec::new(), Vec::new());
     for set in state.mirrors().filter(|set| *set.whose == mine) {
         let Some(union) = &set.union else {
-            let told = stands(Act::Wait(Why::Unread));
+            let told = worded(stands(Act::Wait(Why::Unread)));
             cards.push(teller.empty(set.key, MirrorWay::Both, told));
             continue;
         };
@@ -369,7 +389,7 @@ pub(super) fn cards_and_torn(
             .map(|place| lone(place, stands(Act::Wait(Why::Unagreed))))
             .collect();
         // The person says where its places are before they are asked for its yes.
-        let empty = |told: Stands| {
+        let empty = |told: Worded| {
             let asked = whole.is_none_or(|one| matches!(one.why, Why::Unagreed | Why::NotHere));
             let lacking = asked.then(|| unplaced(ground, &mine, (book, &set.name()), union));
             let lacking = lacking.unwrap_or_default();
@@ -379,7 +399,7 @@ pub(super) fn cards_and_torn(
         };
         if !names && crate::plugins::kept::mirrors::allowed::chosen_by_words(union) {
             let told = whole.map_or(unknown(names), |one| stands(Act::Wait(one.why)));
-            cards.push(empty(told));
+            cards.push(empty(worded(told)));
             continue;
         }
         let of_it = all.range((set.key.to_owned(), None)..);
@@ -393,7 +413,7 @@ pub(super) fn cards_and_torn(
         }
         if cards.len() == before {
             let nothing = (MirrorState::InStep, "nothing");
-            let told = whole.map_or(nothing, |one| stands(Act::Wait(one.why)));
+            let told = whole.map_or(nothing, |one| worded(stands(Act::Wait(one.why))));
             cards.push(empty(told));
         }
     }
@@ -436,6 +456,7 @@ fn lone(place: &str, stands: Stands) -> End {
         short: Ways::default(),
         against: None,
         clash: None,
+        asks: None,
         rivals: Vec::new(),
     }
 }
@@ -558,7 +579,7 @@ fn gathered(
         Option<&'a Path>,
         Option<&'a Piece>,
     );
-    type Held = (Option<Against>, Option<Named>);
+    type Held = (Option<Against>, Option<Named>, Option<MirrorWay>);
     let mut put = |(from, doc, at, part): What<'_>, told: Stands, short: Ways, held: Held| {
         let Some((by, key, place)) = unsigned(from).filter(|(by, _, _)| by == mine) else {
             return;
@@ -570,14 +591,15 @@ fn gathered(
             root: ground.root(&by, place),
             reads: at.is_some_and(|at| may_read(&by, place, at)),
             stands: match told {
-                (MirrorState::Paused, "paused") if !by_person(from, doc) => {
-                    (MirrorState::Paused, "pausedByIt")
+                (state, MirrorWhy::Paused) if !by_person(from, doc) => {
+                    (state, MirrorWhy::PausedByIt)
                 }
                 told => told,
             },
             short,
             against: held.0,
             clash: held.1,
+            asks: held.2,
             rivals: (at.into_iter())
                 .flat_map(|at| rivals.at(at, part, doc.unwrap_or_default()))
                 .filter(|other| Some(*other) != doc)
@@ -622,10 +644,11 @@ fn gathered(
             torn: torn.then(|| clashes::print_of(seen)),
             there: seen.there.clone().filter(|_| seen.part.is_none()),
         });
+        let way = known.then(|| asked_way(ground, due.from(), seen)).flatten();
         let against = seen.against.filter(|_| known);
         let (doc, at) = (Some(seen.doc.as_str()), Some(seen.at.as_path()));
         let of = (due.from(), doc, at, seen.part.as_ref());
-        put(of, told, due.short(), (against, clash));
+        put(of, told, due.short(), (against, clash, way));
     }
     let mut told = BTreeSet::new();
     let left = left.iter().filter_map(|one| book.row(one.spot()));
@@ -639,7 +662,7 @@ fn gathered(
                 Some(row.at.as_path()),
                 row.part.as_ref().map(|part| &part.piece),
             );
-            put(of, behind, Ways::default(), (None, None));
+            put(of, behind, Ways::default(), (None, None, None));
         }
     }
     // Only of a document whose file Tisty left is it known that it was put away.
@@ -665,7 +688,7 @@ fn gathered(
             };
             let (doc, at) = (doc.as_deref(), one.at.as_deref());
             let of = (from.as_str(), doc, at, one.part.as_ref());
-            put(of, told, Ways::default(), (None, None));
+            put(of, told, Ways::default(), (None, None, None));
         } else if doc.is_some() {
             // It is of all its places at once.
             let from = format!("{}/", one.mirror);
@@ -674,11 +697,20 @@ fn gathered(
                 of,
                 stands(Act::Wait(one.why)),
                 Ways::default(),
-                (None, None),
+                (None, None, None),
             );
         }
     }
     all
+}
+
+/// Which way it goes with a yes, when that is all it lacks: that of a password is asked for apart from any other.
+fn asked_way(ground: &Ground<'_>, from: &str, seen: &Foreseen) -> Option<MirrorWay> {
+    let comes = match keys::waits(seen) {
+        true => ground.keys().told_nothing(&clashes::name(from, seen)),
+        false => seen.keeps? == Side::File,
+    };
+    Some(if comes { MirrorWay::In } else { MirrorWay::Out })
 }
 
 struct Teller<'a> {
@@ -692,7 +724,7 @@ impl Teller<'_> {
         says(self.looked.lang, key)
     }
 
-    fn empty(&self, mirror: &str, way: MirrorWay, (state, key): Stands) -> MirrorCard {
+    fn empty(&self, mirror: &str, way: MirrorWay, (state, key): Worded) -> MirrorCard {
         MirrorCard {
             mirror: mirror.to_owned(),
             of: None,
@@ -722,12 +754,11 @@ impl Teller<'_> {
             _ => None,
         };
         // One at a time: once the person chose in one of its files, the next one is named.
-        let mut clashes = ends.iter().filter_map(|one| one.clash.as_ref());
-        let clash = clashes.find(|one| one.new || of.is_some());
-        let review = clash.map(|one| one.review.clone());
+        let review = ends.iter().find_map(|one| one.review(of.is_some()));
         let stands = ends.iter().map(|one| one.stands);
-        let (state, key) = stands.max_by_key(|(state, _)| weight(*state))?;
-        let ends = ends.iter().filter_map(|one| self.end(one)).collect();
+        let (state, key) = worded(stands.max_by_key(|(state, _)| weight(*state))?);
+        let ends = ends.iter();
+        let ends = ends.filter_map(|one| self.end(one, of.is_some())).collect();
         Some(MirrorCard {
             mirror: mirror.to_owned(),
             of,
@@ -810,8 +841,9 @@ impl Teller<'_> {
         }
     }
 
-    fn end(&self, one: &End) -> Option<MirrorEnd> {
-        let (state, key) = one.stands;
+    fn end(&self, one: &End, of_known: bool) -> Option<MirrorEnd> {
+        let (state, why) = one.stands;
+        let key = key_of(why);
         let (at, root) = (one.at.as_deref(), one.root.as_deref());
         let inside = at
             .zip(root)
@@ -824,6 +856,9 @@ impl Teller<'_> {
             to: to(self.plugin, &one.place, root, at)?,
             part: part.and_then(part_of),
             state,
+            why,
+            review: one.review(of_known),
+            asks: one.asks,
             stopped: match (one.short.out, one.short.back) {
                 (true, _) => Some(MirrorWay::Out),
                 (_, true) => Some(MirrorWay::In),
@@ -903,14 +938,18 @@ pub fn to(
 
 /// The word for how a file stands.
 pub fn standing_of(act: Act) -> &'static str {
-    stands(act).1
+    key_of(stands(act).1)
 }
 
 /// The same for what may be only a piece of it: over the words of somebody else the person is not asked to choose.
 pub fn word_of(act: Act, part: Option<&Piece>) -> &'static str {
+    key_of(why_of(act, part))
+}
+
+fn why_of(act: Act, part: Option<&Piece>) -> MirrorWhy {
     match (act, part) {
-        (Act::Wait(Why::Stranger), Some(_)) => "strangerPiece",
-        _ => standing_of(act),
+        (Act::Wait(Why::Stranger), Some(_)) => MirrorWhy::StrangerPiece,
+        _ => stands(act).1,
     }
 }
 
@@ -918,8 +957,8 @@ pub fn word_of(act: Act, part: Option<&Piece>) -> &'static str {
 /// later, a plugin that only writes there could guess at it. It is told what it lacks, which it knows of itself.
 fn unknown(docs: bool) -> Stands {
     let lacks = match docs {
-        true => "noFiles",
-        false => "noDocs",
+        true => MirrorWhy::NoFiles,
+        false => MirrorWhy::NoDocs,
     };
     (MirrorState::Unknown, lacks)
 }
@@ -927,60 +966,62 @@ fn unknown(docs: bool) -> Stands {
 /// A folder that is there and lost all it had is not one that is away.
 pub fn stands_there(seen: &Foreseen) -> Stands {
     match seen.act {
-        Act::Wait(Why::NoPlace) if seen.lost => (MirrorState::Missing, "emptied"),
-        act => (stands(act).0, word_of(act, seen.part.as_ref())),
+        Act::Wait(Why::NoPlace) if seen.lost => (MirrorState::Missing, MirrorWhy::Emptied),
+        act => (stands(act).0, why_of(act, seen.part.as_ref())),
     }
 }
 
 pub fn stands(act: Act) -> Stands {
-    use MirrorState as State;
+    use {MirrorState as State, MirrorWhy as Said};
     let why = match act {
-        Act::Rest | Act::Note => return (State::InStep, "inStep"),
-        Act::Write | Act::Bring | Act::Weave | Act::Leave => return (State::ToWrite, "toWrite"),
+        Act::Rest | Act::Note => return (State::InStep, Said::InStep),
+        Act::Write | Act::Bring | Act::Weave | Act::Leave => {
+            return (State::ToWrite, Said::ToWrite);
+        }
         Act::Wait(why) => why,
     };
     match why {
-        Why::Moving => (State::ToWrite, "toWrite"),
-        Why::Paused => (State::Paused, "paused"),
-        Why::Archived => (State::Paused, "archived"),
-        Why::Others => (State::Waiting, "others"),
-        Why::Elsewhere => (State::Waiting, "elsewhere"),
-        Why::First => (State::Waiting, "first"),
-        Why::Asks => (State::Waiting, "asks"),
-        Why::Alike => (State::Waiting, "alike"),
-        Why::Arriving => (State::ToWrite, "arriving"),
-        Why::Runs => (State::Waiting, "runs"),
-        Why::Unagreed => (State::Waiting, "unagreed"),
-        Why::Unapproved => (State::Unapproved, "unapproved"),
-        Why::Off => (State::Waiting, "off"),
-        Why::OnlyBack => (State::Waiting, "onlyBack"),
-        Why::OnlyOut => (State::ChangedOutside, "outside"),
-        Why::NotOut => (State::Waiting, "notOut"),
-        Why::NotBack => (State::ChangedOutside, "notBack"),
-        Why::Older => (State::ChangedOutside, "older"),
-        Why::Stranger => (State::ChangedOutside, "stranger"),
-        Why::Both => (State::ChangedBoth, "both"),
-        Why::Gone => (State::Missing, "gone"),
-        Why::Blank | Why::Emptied => (State::Blank, "blank"),
-        Why::Two => (State::Shared, "two"),
-        Why::Behind => (State::Behind, "behind"),
-        Why::NoPlace => (State::NoPlace, "noPlace"),
-        Why::Away => (State::NoPlace, "away"),
-        Why::Unchosen => (State::Unplaced, "unplaced"),
-        Why::NotHere => (State::Paused, "notHere"),
-        Why::Moved => (State::Unplaced, "moved"),
-        Why::Shut => (State::Cannot, "shut"),
-        Why::Secret => (State::Cannot, "secret"),
-        Why::Covered => (State::Cannot, "covered"),
-        Why::Keys => (State::Waiting, "keys"),
-        Why::Marked => (State::Waiting, "marked"),
-        Why::Showing => (State::Waiting, "showing"),
-        Why::Astray => (State::Cannot, "astray"),
-        Why::Repeated => (State::Cannot, "repeated"),
-        Why::Connects => (State::Cannot, "connects"),
-        Why::Barred => (State::Cannot, "barred"),
+        Why::Moving => (State::ToWrite, Said::ToWrite),
+        Why::Paused => (State::Paused, Said::Paused),
+        Why::Archived => (State::Paused, Said::Archived),
+        Why::Others => (State::Waiting, Said::Others),
+        Why::Elsewhere => (State::Waiting, Said::Elsewhere),
+        Why::First => (State::Waiting, Said::First),
+        Why::Asks => (State::Waiting, Said::Asks),
+        Why::Alike => (State::Waiting, Said::Alike),
+        Why::Arriving => (State::ToWrite, Said::Arriving),
+        Why::Runs => (State::Waiting, Said::Runs),
+        Why::Unagreed => (State::Waiting, Said::Unagreed),
+        Why::Unapproved => (State::Unapproved, Said::Unapproved),
+        Why::Off => (State::Waiting, Said::Off),
+        Why::OnlyBack => (State::Waiting, Said::OnlyBack),
+        Why::OnlyOut => (State::ChangedOutside, Said::Outside),
+        Why::NotOut => (State::Waiting, Said::NotOut),
+        Why::NotBack => (State::ChangedOutside, Said::NotBack),
+        Why::Older => (State::ChangedOutside, Said::Older),
+        Why::Stranger => (State::ChangedOutside, Said::Stranger),
+        Why::Both => (State::ChangedBoth, Said::Both),
+        Why::Gone => (State::Missing, Said::Gone),
+        Why::Blank | Why::Emptied => (State::Blank, Said::Blank),
+        Why::Two => (State::Shared, Said::Two),
+        Why::Behind => (State::Behind, Said::Behind),
+        Why::NoPlace => (State::NoPlace, Said::NoPlace),
+        Why::Away => (State::NoPlace, Said::Away),
+        Why::Unchosen => (State::Unplaced, Said::Unplaced),
+        Why::NotHere => (State::Paused, Said::NotHere),
+        Why::Moved => (State::Unplaced, Said::Moved),
+        Why::Shut => (State::Cannot, Said::Shut),
+        Why::Secret => (State::Cannot, Said::Secret),
+        Why::Covered => (State::Cannot, Said::Covered),
+        Why::Keys => (State::Waiting, Said::Keys),
+        Why::Marked => (State::Waiting, Said::Marked),
+        Why::Showing => (State::Waiting, Said::Showing),
+        Why::Astray => (State::Cannot, Said::Astray),
+        Why::Repeated => (State::Cannot, Said::Repeated),
+        Why::Connects => (State::Cannot, Said::Connects),
+        Why::Barred => (State::Cannot, Said::Barred),
         Why::Linked | Why::TooBig | Why::Unfit | Why::Unshaped | Why::Unread | Why::Failed => {
-            (State::Cannot, "cannot")
+            (State::Cannot, Said::Cannot)
         }
     }
 }
@@ -1006,7 +1047,7 @@ pub fn weight(state: MirrorState) -> usize {
     }
 }
 
-fn may((state, key): Stands, chooses: bool, asks: bool) -> Vec<MirrorMay> {
+fn may((state, key): Worded, chooses: bool, asks: bool) -> Vec<MirrorMay> {
     let first = match state {
         MirrorState::Waiting if asks && key == "unagreed" => Some(MirrorMay::Set),
         MirrorState::ToWrite | MirrorState::Unknown => Some(MirrorMay::Run),

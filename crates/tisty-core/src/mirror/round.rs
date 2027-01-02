@@ -9,8 +9,8 @@ use super::book::{going, one_name};
 use super::form::{blank, found, markdown};
 use super::keys::any_seal;
 use super::{
-    Act, Answer, Book, Case, Drift, Endings, Finish, Form, Row, Shaped, Spot, Ways, Why, decide,
-    weigh,
+    Act, Answer, Book, Case, Drift, Endings, Finish, Form, Row, Shaped, Side, Spot, Ways, Why,
+    decide, weigh,
 };
 use super::{Calling, Comes, Keys, came, parted, shaped};
 use crate::linked::{self, Fault, Origin, escapes, on_disk, path_key, printed, write_over};
@@ -164,6 +164,8 @@ pub struct Foreseen {
     pub lost: bool,
     /// What else holds the piece.
     pub against: Option<Against>,
+    /// Which side a yes to it keeps, when a yes is all it lacks.
+    pub keeps: Option<Side>,
 }
 
 impl Foreseen {
@@ -206,6 +208,7 @@ pub fn foresee(home: &Path, book: &Book, things: &[Thing]) -> Vec<Foreseen> {
                 there: meant.there,
                 lost: meant.lost,
                 against: meant.against,
+                keeps: keeps(meant.act, meant.moved),
             }
         })
         .collect();
@@ -231,6 +234,7 @@ pub fn foresee(home: &Path, book: &Book, things: &[Thing]) -> Vec<Foreseen> {
             there: there.ok().flatten(),
             lost: false,
             against: None,
+            keeps: None,
         })
     }));
     seen
@@ -443,6 +447,8 @@ pub(super) struct Meant {
     pub(super) against: Option<Against>,
     /// Whether its plugin is to turn the passwords of the file as they are.
     pub(super) bare: bool,
+    /// Which side says something new.
+    pub(super) moved: Side,
 }
 
 pub(super) enum Does {
@@ -484,7 +490,17 @@ impl Meant {
             lost: false,
             against: None,
             bare: false,
+            moved: Side::Doc,
         }
+    }
+}
+
+fn keeps(act: Act, moved: Side) -> Option<Side> {
+    match act {
+        Act::Wait(Why::Others | Why::Elsewhere | Why::First | Why::Runs) => Some(Side::Doc),
+        Act::Wait(Why::Alike) => Some(Side::File),
+        Act::Wait(Why::Asks) => Some(moved),
+        _ => None,
     }
 }
 
@@ -571,6 +587,10 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
     let hidden = one.hidden(base.as_ref(), now.as_deref());
     let left = now.clone().filter(|_| hidden > 0);
     let drift = weigh(base.as_ref(), &print, now);
+    let moved = match drift {
+        Drift::File { .. } => Side::File,
+        _ => Side::Doc,
+    };
     // Whoever wrote each part of it, nobody saw what they are together: one that has something run waits each time.
     let runs = does(&here) == Some(pieces::Does::Runs);
     let case = Case {
@@ -623,6 +643,7 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
         lost: false,
         against: None,
         bare: false,
+        moved,
     }
 }
 

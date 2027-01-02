@@ -27,6 +27,7 @@ pub(crate) mod taking;
 pub(crate) mod titled;
 pub(crate) mod unborn;
 pub(crate) mod waking;
+pub(crate) mod whys;
 pub(crate) mod yeses;
 
 pub(crate) const DOCS: &str = "docs.read";
