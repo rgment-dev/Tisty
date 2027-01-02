@@ -3,9 +3,11 @@ use tisty_core::Op;
 use tisty_core::api::syncing::mirror::Asking;
 use tisty_core::plugin_data::{MOST_A_DAY, day_of};
 
-use super::super::here::tests::{EVERY, RUNS, Room, approves, holding, holding_as, holding_in};
-use super::super::naming::Yes;
 use super::*;
+use crate::plugins::kept::mirrors::here::tests::{
+    EVERY, RUNS, Room, approves, holding, holding_as, holding_in,
+};
+use crate::plugins::kept::mirrors::naming::Yes;
 use crate::plugins::kept::synced::whose;
 use tisty_plugin::calls::mirror::{MirrorChange, MirrorDoes};
 
@@ -396,7 +398,12 @@ fn a_yes_to_something_that_changed_keeps_nothing() {
     let mut desk = Desk::new(&["out"]);
     asked(&mut desk);
     let second = desk.room.doc("Other");
-    let union = super::super::here::tests::of_docs(&desk.room, &[&second], "x.md", (true, false));
+    let union = crate::plugins::kept::mirrors::here::tests::of_docs(
+        &desk.room,
+        &[&second],
+        "x.md",
+        (true, false),
+    );
     desk.room.keeps(&record, union);
     assert_eq!(
         desk.agrees(&record).unwrap_err(),
@@ -597,7 +604,12 @@ fn a_yes_from_before_does_not_count_when_the_mirror_says_something_else_now() {
     desk.shows(&record, of(&[&doc], "out"));
     desk.agrees(&record).unwrap();
     // As another computer would leave it: the yes is only in the book of the room, not in the one of this computer.
-    let union = super::super::here::tests::of_docs(&desk.room, &[&other], "x.md", (true, false));
+    let union = crate::plugins::kept::mirrors::here::tests::of_docs(
+        &desk.room,
+        &[&other],
+        "x.md",
+        (true, false),
+    );
     desk.room.keeps(&record, union);
     assert!(!desk.stands(&record));
     desk.shows(&record, of(&[&doc], "out"));

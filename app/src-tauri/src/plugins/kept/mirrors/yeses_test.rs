@@ -2,13 +2,16 @@ use serde_json::{Value, json};
 use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::mirror::{MirrorCard, MirrorMay, MirrorState};
 
-use super::super::answering::{let_go, shown, whose_is};
-use super::super::clashes::may_open;
-use super::super::here::tests::{EVERY, RUNS, Room, approves, holding, holding_as, of_docs};
-use super::super::list::Looked;
-use super::super::naming::Yes;
-use super::super::{in_settings, list};
 use super::*;
+use crate::plugin_next::mirror::answering::{let_go, shown, whose_is};
+use crate::plugin_next::mirror::in_settings;
+use crate::plugins::kept::mirrors::clashes::may_open;
+use crate::plugins::kept::mirrors::here::tests::{
+    EVERY, RUNS, Room, approves, holding, holding_as, of_docs,
+};
+use crate::plugins::kept::mirrors::list;
+use crate::plugins::kept::mirrors::list::Looked;
+use crate::plugins::kept::mirrors::naming::Yes;
 use tisty_plugin::record::Installed;
 
 const KEY: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";

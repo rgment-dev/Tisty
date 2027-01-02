@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::super::here::tests::{RUNS, Room, approves, holding_as};
+use crate::plugins::kept::mirrors::here::tests::{RUNS, Room, approves, holding_as};
 use tisty_plugin::record::Installed;
 
 use super::*;

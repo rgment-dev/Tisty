@@ -8,15 +8,17 @@ use tisty_plugin::calls::Refused;
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
-use super::clashes::{Asks, Chosen, ClashTold, Keep, Seen, Shown, Spotted, Table, name};
-use super::here::{Ground, named};
-use super::keys::Unsaid;
-use super::list::Looked;
 use crate::plugin_next::live;
 use crate::plugin_passing;
 use crate::plugins::door::mirrors::as_it_stands;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::from_window::{main_or_its_own, only};
+use crate::plugins::kept::mirrors::clashes::{
+    Asks, Chosen, ClashTold, Keep, Seen, Shown, Spotted, Table, name,
+};
+use crate::plugins::kept::mirrors::here::{Ground, named};
+use crate::plugins::kept::mirrors::keys::Unsaid;
+use crate::plugins::kept::mirrors::list::Looked;
 use crate::plugins::kept::mirrors::waking::{Wake, noted, wake};
 use crate::plugins::kept::placed::standing::on_this_computer;
 use crate::{Answer, Refusal, Session};
@@ -65,7 +67,7 @@ pub(super) fn may_answer(
 }
 
 /// The plugin that keeps the mirror it waits in.
-pub(super) fn whose_is(
+pub(crate) fn whose_is(
     session: &Mutex<Session>,
     wanted: impl FnOnce(&Looked) -> Vec<Installed>,
     review: &str,
@@ -131,7 +133,7 @@ pub(super) fn heard(app: &tauri::AppHandle, tells: Option<String>) {
 }
 
 /// Written down alone: the next round looks at both again and does it.
-pub(super) fn settled(
+pub(crate) fn settled(
     session: &Mutex<Session>,
     wanted: impl FnOnce(&Looked) -> Vec<Installed>,
     (review, keep, saw): (&str, Keep, &Seen),

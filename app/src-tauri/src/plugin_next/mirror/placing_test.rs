@@ -1,9 +1,9 @@
 use serde_json::json;
 use tisty_plugin::calls::files::PlaceUse;
 
-use super::super::here::tests::{EVERY, HERE, Room, holding, to};
 use super::super::in_settings::told_of;
 use super::*;
+use crate::plugins::kept::mirrors::here::tests::{EVERY, HERE, Room, holding, to};
 use crate::plugins::kept::placed::chosen_here;
 
 /// A mirror called `notes` that came from another computer: nobody chose its folder nor said yes to it here.

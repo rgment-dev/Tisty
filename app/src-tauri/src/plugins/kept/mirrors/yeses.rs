@@ -11,11 +11,11 @@ use tisty_core::api::syncing::mirror::{
 use tisty_core::event::Whose;
 use tisty_plugin::package::sha256;
 
-use super::clashes::{Asks, Chosen, ClashTold, Kept, Spotted, Table, name};
-use super::here;
-use super::naming::ShownScript;
-use super::unborn::Becomes;
 use crate::plugins::kept::compared::{Looked as Compared, lines_seen, looked as compared};
+use crate::plugins::kept::mirrors::clashes::{Asks, Chosen, ClashTold, Kept, Spotted, Table, name};
+use crate::plugins::kept::mirrors::here;
+use crate::plugins::kept::mirrors::naming::ShownScript;
+use crate::plugins::kept::mirrors::unborn::Becomes;
 use crate::{Answer, Refusal};
 
 /// Every reason, in the order they are told.
@@ -213,7 +213,7 @@ fn marks_of(looked: &Compared, will: &[u8], runs: &[Range<usize>]) -> Vec<usize>
 
 impl Table<'_> {
     /// Whether what it names waits for a yes, and not for a choice.
-    pub(super) fn asks(&self, review: &str) -> bool {
+    pub(crate) fn asks(&self, review: &str) -> bool {
         self.asked(review).is_some()
     }
 
@@ -284,7 +284,7 @@ impl Table<'_> {
             .ok_or_else(|| Refusal::of("reviewChanged"))
     }
 
-    pub(super) fn yes_shown(&self, review: &str, bared: bool) -> Answer<YesShown> {
+    pub(crate) fn yes_shown(&self, review: &str, bared: bool) -> Answer<YesShown> {
         let group = self.group_of(review)?;
         let (first, seen, _) = &group.files[0];
         let waits = &group.waits;
@@ -329,7 +329,7 @@ impl Table<'_> {
     }
 
     /// What to write down of a yes, only while all of it is as the person saw it.
-    pub(super) fn let_go(&self, review: &str, print: &str) -> Answer<Chosen> {
+    pub(crate) fn let_go(&self, review: &str, print: &str) -> Answer<Chosen> {
         let group = self.group_of(review)?;
         if group.print() != print {
             return Err(Refusal::of("reviewChanged"));

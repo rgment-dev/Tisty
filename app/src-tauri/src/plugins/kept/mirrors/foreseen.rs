@@ -12,15 +12,15 @@ use tisty_core::event::Whose;
 use tisty_plugin::calls::mirror::{MirrorChange, MirrorDoes};
 use tisty_plugin::calls::{Fault, Refused};
 
-use super::allowed::settable;
-use super::here::Ground;
-use super::list::{Looked, thing, to};
+use crate::plugins::kept::mirrors::allowed::settable;
+use crate::plugins::kept::mirrors::here::Ground;
+use crate::plugins::kept::mirrors::list::{Looked, thing, to};
 use crate::plugins::kept::mirrors::{DOCS, Mirrored};
 
 /// How many changes one answer tells, and how many files the person is shown by name.
-pub(super) const MOST_TOLD: usize = 200;
+pub(crate) const MOST_TOLD: usize = 200;
 
-pub(super) type Landing = Vec<Option<Lands>>;
+pub(crate) type Landing = Vec<Option<Lands>>;
 
 pub type Asked = Vec<(String, Union)>;
 
@@ -28,11 +28,11 @@ pub type Asked = Vec<(String, Union)>;
 /// told only once the person said yes.
 pub struct Told {
     pub change: MirrorChange,
-    pub(super) hushed: bool,
+    pub(crate) hushed: bool,
 }
 
 /// Where each of their places leads on this computer, for those that lead somewhere.
-pub(super) fn roots(ground: &Ground<'_>, by: &Whose, all: &Asked) -> BTreeMap<String, PathBuf> {
+pub(crate) fn roots(ground: &Ground<'_>, by: &Whose, all: &Asked) -> BTreeMap<String, PathBuf> {
     let to = all.iter().flat_map(|(_, union)| &union.to);
     to.filter_map(|one| Some((one.place.clone(), ground.root(by, &one.place)?)))
         .collect()
@@ -79,13 +79,13 @@ pub fn unagreed(
     }
 }
 
-pub(super) fn prints(state: &State, names: &[String]) -> BTreeMap<String, String> {
+pub(crate) fn prints(state: &State, names: &[String]) -> BTreeMap<String, String> {
     let all = state.mirrors().map(|one| (one.name(), one.print()));
     all.filter(|(name, _)| names.contains(name)).collect()
 }
 
 /// Whether the yes was for where each of its places leads now. One the person left out of this computer leads nowhere.
-pub(super) fn reaches_all(
+pub(crate) fn reaches_all(
     grant: &Grant,
     union: &Union,
     roots: &BTreeMap<String, PathBuf>,
@@ -98,7 +98,7 @@ pub(super) fn reaches_all(
 }
 
 /// The yes to each as it reads now, and to each of its places where it leads now.
-pub(super) fn granted(
+pub(crate) fn granted(
     mut book: Book,
     prints: &BTreeMap<String, String>,
     names: &[String],
@@ -132,7 +132,7 @@ pub(super) fn granted(
 }
 
 /// What keeps the whole of it from being set. Of a filter, one document that cannot go only waits: its title may be any.
-pub(super) fn refused(
+pub(crate) fn refused(
     laid: &Laid,
     mine: &BTreeMap<String, &Union>,
     (names, reads): (bool, &dyn Fn(&str) -> bool),
@@ -202,7 +202,7 @@ pub(super) fn names_each(union: &Union) -> bool {
 
 /// Whether some other mirror already takes a document to one of its files, or to the same piece of it. By the names
 /// alone, whatever is there.
-pub(super) fn shares(laid: &Laid, mine: &BTreeMap<String, &Union>) -> bool {
+pub(crate) fn shares(laid: &Laid, mine: &BTreeMap<String, &Union>) -> bool {
     let (its, others): (Vec<&Due>, Vec<&Due>) =
         (laid.due.iter()).partition(|one| mine.contains_key(&one.mirror));
     let file = |one: &Due| Spot::from(one.at()).name();

@@ -6,8 +6,8 @@ use jiff::Timestamp;
 use tisty_core::api::syncing::mirror::{Book, DRAWER, named as mirror_of};
 use tisty_plugin::calls::{Fault, Refused};
 
-use super::list::Looked;
 use crate::plugins::kept::mirrors::Mirrored;
+use crate::plugins::kept::mirrors::list::Looked;
 use crate::{Session, held};
 
 pub fn drop(session: &Mutex<Session>, plugin: &dyn Mirrored, key: &str) -> Result<(), Fault> {
@@ -24,7 +24,7 @@ pub fn drop(session: &Mutex<Session>, plugin: &dyn Mirrored, key: &str) -> Resul
         let (at, device) = (Timestamp::now(), now.config.device_id.clone());
         let gone = vec![(key.to_owned(), None)];
         let ops = now.state.mirroring(&device, at, &by, gone);
-        let mut ops = ops.map_err(|why| super::asked::unset(&why))?;
+        let mut ops = ops.map_err(|why| crate::plugins::kept::mirrors::asked::unset(&why))?;
         let out = (now.state).releasing_none(&device, at, &by, &mirror_of(&by, key));
         ops.extend(out.map_err(|_| Refused::Failed)?);
         plugin.store().keep(&mut now, DRAWER, at, ops)?;

@@ -1,7 +1,7 @@
 use serde_json::Value;
 
-use super::super::here::tests::{EVERY, Room, holding, holding_in, of_docs, to};
 use super::*;
+use crate::plugins::kept::mirrors::here::tests::{EVERY, Room, holding, holding_in, of_docs, to};
 use crate::plugins::kept::synced::whose;
 
 fn told(room: &Room, record: &Installed) -> Vec<MirrorCard> {

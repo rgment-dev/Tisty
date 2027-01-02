@@ -12,10 +12,10 @@ use tisty_core::event::Whose;
 use tisty_core::model::DocId;
 
 use super::answering::{laid_out, noted_down};
-use super::clashes::{Spotted, Table};
-use super::keys;
-use super::list::Looked;
 use crate::answers::agents_chosen::{as_led, led_to};
+use crate::plugins::kept::mirrors::clashes::{Spotted, Table};
+use crate::plugins::kept::mirrors::keys;
+use crate::plugins::kept::mirrors::list::Looked;
 use crate::{Answer, Refusal, Session};
 
 /// `only_gone` leaves alone one that says something else. Gives back the files it was written down for: one that no

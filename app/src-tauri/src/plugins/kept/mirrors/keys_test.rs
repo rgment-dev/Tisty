@@ -6,11 +6,12 @@ use tisty_plugin::calls::mirror::{MirrorCard, MirrorState};
 use tisty_plugin::record::Installed;
 use tisty_plugin::trust::Provenance;
 
-use super::super::answering::{let_go, shown};
-use super::super::clashes::{Shown, may_open};
-use super::super::here::tests::{EVERY, Room, holding, of_docs};
-use super::super::list::Looked;
-use super::super::{in_settings, list};
+use crate::plugin_next::mirror::answering::{let_go, shown};
+use crate::plugin_next::mirror::in_settings;
+use crate::plugins::kept::mirrors::clashes::{Shown, may_open};
+use crate::plugins::kept::mirrors::here::tests::{EVERY, Room, holding, of_docs};
+use crate::plugins::kept::mirrors::list;
+use crate::plugins::kept::mirrors::list::Looked;
 use tisty_plugin::calls::secrets::PASS;
 
 use super::*;

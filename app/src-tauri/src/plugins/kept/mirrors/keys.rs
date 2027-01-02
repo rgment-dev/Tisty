@@ -12,10 +12,10 @@ use tisty_core::api::syncing::mirror::{
 use tisty_core::event::Whose;
 use tisty_core::{Paths, State};
 
-use super::clashes::{self, Asks, ClashTold, Table};
 use crate::plugin_passing::{
     self, Holding, Outlets, Readers, Source, SourceKind, Toward, Word, kept,
 };
+use crate::plugins::kept::mirrors::clashes::{self, Asks, ClashTold, Table};
 use crate::{Answer, Refusal};
 
 /// Some that go to one place, or come from it, for the person to say of all of them at once.
@@ -315,12 +315,12 @@ impl Table<'_> {
         .collect()
     }
 
-    pub(super) fn asks_of_keys(&self, review: &str) -> bool {
+    pub(crate) fn asks_of_keys(&self, review: &str) -> bool {
         self.with_keys().any(|(_, _, name)| name == review)
     }
 
     /// The one that is named, and after it all the others that are to go to that very place, or to come from it.
-    pub(super) fn unsaid(&self, review: &str) -> Answer<Unsaid> {
+    pub(crate) fn unsaid(&self, review: &str) -> Answer<Unsaid> {
         let gone = || Refusal::of("clashGone");
         let mut waiting: Vec<_> = self.with_keys().collect();
         waiting.sort_by_key(|(_, _, name)| name != review);

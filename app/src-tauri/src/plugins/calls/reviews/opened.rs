@@ -5,8 +5,8 @@ use tisty_plugin::calls::{Fault, Refused};
 
 use super::answer::Desk;
 use crate::held;
-use crate::plugin_next::mirror::clashes::may_open;
 use crate::plugins::asking::reviews::{shown, shown_to, told_print, waits, with_agents};
+use crate::plugins::kept::mirrors::clashes::may_open;
 use crate::plugins::kept::why::failed;
 
 impl Desk<'_> {

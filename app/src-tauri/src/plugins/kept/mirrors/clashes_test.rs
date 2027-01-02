@@ -1,11 +1,11 @@
 use serde_json::json;
 use tisty_plugin::calls::mirror::{MirrorCard, MirrorMay, MirrorState};
 
-use super::super::answering::{settled, shown, whose_is};
-use super::super::here::tests::{EVERY, Room, holding, of_docs};
-use super::super::in_settings;
 use super::*;
+use crate::plugin_next::mirror::answering::{settled, shown, whose_is};
+use crate::plugin_next::mirror::in_settings;
 use crate::plugin_next::reviews::told_to;
+use crate::plugins::kept::mirrors::here::tests::{EVERY, Room, holding, of_docs};
 
 const KEY: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";
 

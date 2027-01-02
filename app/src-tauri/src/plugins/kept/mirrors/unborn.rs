@@ -9,11 +9,11 @@ use tisty_core::api::documents::docs;
 use tisty_core::api::syncing::mirror::{Book, Due, Laid, Lands, Of, Pause, Thing, Why, unsigned};
 use tisty_core::model::DocId;
 
-use super::clashes::Table;
-use super::here::{Ground, named};
-use super::list::Looked;
 use crate::answers::agent_changes::veiled_text;
 use crate::plugins::kept::mirrors::Mirrored;
+use crate::plugins::kept::mirrors::clashes::Table;
+use crate::plugins::kept::mirrors::here::{Ground, named};
+use crate::plugins::kept::mirrors::list::Looked;
 use crate::plugins::kept::mirrors::taking::takes_new;
 use crate::plugins::kept::placed::standing::on_this_computer;
 use crate::{Answer, Refusal, Session};
@@ -22,7 +22,7 @@ use crate::{Answer, Refusal, Session};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub(super) struct Becomes {
     #[serde(skip)]
-    pub(super) title: String,
+    pub(crate) title: String,
     /// The folder of Tisty it goes to, or nothing when it goes to none.
     folder: Option<String>,
     /// What names its file, for the person to leave it out.
@@ -79,13 +79,13 @@ impl Table<'_> {
 /// What of a mirror: all of it, or one document or one place alone.
 #[derive(Debug, serde::Deserialize)]
 pub struct Part {
-    pub(super) mirror: String,
-    pub(super) doc: Option<String>,
-    pub(super) place: Option<String>,
+    pub(crate) mirror: String,
+    pub(crate) doc: Option<String>,
+    pub(crate) place: Option<String>,
 }
 
 /// What to pause, when they name a document that is not here in one place of a mirror of that plugin.
-pub(super) fn left(looked: &Looked, plugin: &dyn Mirrored, what: &Part) -> Option<Pause> {
+pub(crate) fn left(looked: &Looked, plugin: &dyn Mirrored, what: &Part) -> Option<Pause> {
     let doc = what.doc.as_deref()?.parse::<DocId>().ok()?;
     let by = plugin.whose();
     let mut sets = looked.state.mirrors();
@@ -99,7 +99,7 @@ pub(super) fn left(looked: &Looked, plugin: &dyn Mirrored, what: &Part) -> Optio
 }
 
 /// The file it is of, while it is there and has no document. One that stopped being fit for a document is held instead.
-pub(super) fn found<'a>(laid: &'a Laid, one: &Pause) -> Option<&'a Path> {
+pub(crate) fn found<'a>(laid: &'a Laid, one: &Pause) -> Option<&'a Path> {
     let is = |mirror: &str, doc: &str, place: Option<&str>| {
         one.mirror == mirror && one.doc.as_deref() == Some(doc) && one.place.as_deref() == place
     };
@@ -115,7 +115,7 @@ pub(super) fn found<'a>(laid: &'a Laid, one: &Pause) -> Option<&'a Path> {
 }
 
 /// The file in its folder, as the person knows it by.
-pub(super) fn called(ground: &Ground<'_>, plugin: &dyn Mirrored, place: &str, at: &Path) -> String {
+pub(crate) fn called(ground: &Ground<'_>, plugin: &dyn Mirrored, place: &str, at: &Path) -> String {
     let root = ground.root(&plugin.whose(), place);
     let file = root.and_then(|root| at.strip_prefix(root).ok());
     file.unwrap_or(Path::new(at.file_name().unwrap_or_default()))
@@ -124,7 +124,7 @@ pub(super) fn called(ground: &Ground<'_>, plugin: &dyn Mirrored, place: &str, at
 }
 
 /// Leaves it out, or lets it be asked again. Whether no other pause holds it still.
-pub(super) fn leave(
+pub(crate) fn leave(
     session: &Mutex<Session>,
     plugin: &dyn Mirrored,
     (one, paused): (Pause, bool),

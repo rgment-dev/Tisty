@@ -22,11 +22,11 @@ use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Fault, Listed, Refused};
 use tisty_plugin::record::Installed;
 
-use super::asked::part_of;
-use super::clashes;
-use super::foreseen;
-use super::here::{Ground, named};
 use crate::plugins::kept::found::{doc_named, folders_up};
+use crate::plugins::kept::mirrors::asked::part_of;
+use crate::plugins::kept::mirrors::clashes;
+use crate::plugins::kept::mirrors::foreseen;
+use crate::plugins::kept::mirrors::here::{Ground, named};
 use crate::plugins::kept::mirrors::{DOCS, Mirrored};
 use crate::plugins::kept::placed::standing::on_this_computer;
 use crate::{Session, held};
@@ -377,7 +377,7 @@ pub(super) fn cards_and_torn(
             let card = teller.card(set.key, None, (way, false, !again.is_empty()), ends);
             card.unwrap_or_else(|| teller.empty(set.key, way, told))
         };
-        if !names && super::allowed::chosen_by_words(union) {
+        if !names && crate::plugins::kept::mirrors::allowed::chosen_by_words(union) {
             let told = whole.map_or(unknown(names), |one| stands(Act::Wait(one.why)));
             cards.push(empty(told));
             continue;
@@ -443,9 +443,13 @@ fn lone(place: &str, stands: Stands) -> End {
 /// The mirrors of a plugin that keep nothing but what is its own, which it may know with no permission to read documents.
 fn own_alone(state: &State, mine: &Whose) -> BTreeSet<String> {
     let its = state.mirrors().filter(|set| set.whose == mine);
-    its.filter(|set| set.union.as_ref().is_some_and(super::allowed::only_own))
-        .map(|set| set.key.to_owned())
-        .collect()
+    its.filter(|set| {
+        set.union
+            .as_ref()
+            .is_some_and(crate::plugins::kept::mirrors::allowed::only_own)
+    })
+    .map(|set| set.key.to_owned())
+    .collect()
 }
 
 /// How those stand by what is in their files alone, as if no document went there: told of one in any way, also by a

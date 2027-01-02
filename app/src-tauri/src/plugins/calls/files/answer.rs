@@ -7,9 +7,9 @@ use tisty_plugin::calls::{Fault, Refused, json, read};
 
 use super::{adding, aside, listing};
 use crate::plugin_next::Called;
-use crate::plugin_next::mirror::here::names;
 use crate::plugins::asking;
 use crate::plugins::asking::files::{Goes, Opened, count, opened};
+use crate::plugins::kept::mirrors::here::names;
 use crate::plugins::kept::placed;
 use crate::{Session, held};
 

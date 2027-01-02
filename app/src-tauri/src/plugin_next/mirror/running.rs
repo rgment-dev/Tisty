@@ -10,10 +10,10 @@ use tisty_plugin::calls::mirror::{MirrorDoes, MirrorRan, MirrorRun};
 use tisty_plugin::calls::things::Outcome;
 use tisty_plugin::calls::{Fault, Refused};
 
-use super::foreseen;
-use super::here::{Ground, named};
-use super::list::Looked;
 use crate::Session;
+use crate::plugins::kept::mirrors::foreseen;
+use crate::plugins::kept::mirrors::here::{Ground, named};
+use crate::plugins::kept::mirrors::list::Looked;
 use crate::plugins::kept::mirrors::{DOCS, Mirrored};
 use crate::plugins::kept::placed::standing::{Here as Computer, on_this_computer};
 
@@ -55,7 +55,7 @@ fn names(looked: &Looked, plugin: &dyn Mirrored, asked: &MirrorRun) -> Result<Op
     }
     let seen = |kept: &_| plugin.knows_of(state, kept);
     let of = asked.of.0.as_ref();
-    of.map(|of| super::allowed::one_of(looked, plugin, of, &seen))
+    of.map(|of| crate::plugins::kept::mirrors::allowed::one_of(looked, plugin, of, &seen))
         .transpose()
 }
 
@@ -92,7 +92,8 @@ impl Before {
             .map(|one| (mirror_of(&by, one.key), one.union))
             .collect();
         // Which documents those take says what is in them, so to who may not read any it is only told that they wait.
-        let hides = |one: &Union| !reads && super::allowed::chosen_by_words(one);
+        let hides =
+            |one: &Union| !reads && crate::plugins::kept::mirrors::allowed::chosen_by_words(one);
         let hidden = all.iter().any(|(_, one)| one.as_ref().is_some_and(hides));
         let held = self.laid.held.iter().any(|one| {
             let its = one.doc.is_none() || only.is_none() || one.doc == only;

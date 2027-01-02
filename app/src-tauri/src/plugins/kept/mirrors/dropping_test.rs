@@ -1,8 +1,8 @@
 use tisty_core::api::syncing::mirror::Pause;
 
-use super::super::here::tests::{EVERY, Room, holding, of_docs};
 use super::*;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::mirrors::here::tests::{EVERY, Room, holding, of_docs};
 use crate::plugins::kept::synced::whose;
 
 #[test]
@@ -36,7 +36,12 @@ fn a_mirror_that_goes_takes_nothing_away_and_its_name_brings_back_no_pause_of_th
         doc: Some(doc_named(&looked.state, &doc).unwrap().id.to_string()),
         place: None,
     };
-    super::super::pausing::release(&room.session, &record, std::slice::from_ref(&out)).unwrap();
+    crate::plugins::kept::mirrors::pausing::release(
+        &room.session,
+        &record,
+        std::slice::from_ref(&out),
+    )
+    .unwrap();
     assert!(looked.book().unwrap().stands_still(&out));
 
     let missing = |key: &str| drop(&room.session, &record, key).unwrap_err().why;

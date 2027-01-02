@@ -15,15 +15,15 @@ use tisty_plugin::calls::reviews::ReviewsOpen;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 
-use super::here::Ground;
-use super::keys;
-use super::list::{self, Looked};
-use super::naming::{self, ShownScript};
-use super::yeses::YesShown;
 use crate::answers::agent_changes::veiled_text;
 use crate::plugins::kept::compared::{Looked as Compared, looked as compared};
 use crate::plugins::kept::mirrors::Mirrored;
+use crate::plugins::kept::mirrors::here::Ground;
+use crate::plugins::kept::mirrors::keys;
+use crate::plugins::kept::mirrors::list::{self, Looked};
+use crate::plugins::kept::mirrors::naming::{self, ShownScript};
 use crate::plugins::kept::mirrors::taking::{takes_in, ties};
+use crate::plugins::kept::mirrors::yeses::YesShown;
 use crate::{Answer, Refusal, Session};
 
 const NAMED: &str = "o-";
@@ -116,7 +116,7 @@ pub struct ClashTold {
     pub(super) by: String,
     pub(super) file: String,
     /// What the person is asked there.
-    pub(super) asks: Asks,
+    pub(crate) asks: Asks,
     /// Of the passwords that came in covered, how many.
     pub(super) covered: usize,
 }
@@ -159,21 +159,21 @@ pub struct Seen {
 }
 
 /// What to write down of a choice.
-pub(super) struct Chosen {
-    pub(super) told: Vec<(Spotted, Told)>,
+pub(crate) struct Chosen {
+    pub(crate) told: Vec<(Spotted, Told)>,
     /// The plugin whose mirror it is, when it knew that there was something to choose.
-    pub(super) tells: Option<String>,
+    pub(crate) tells: Option<String>,
 }
 
 /// A file, or the piece of it, that an answer is for.
-pub(super) struct Spotted {
-    pub(super) at: PathBuf,
+pub(crate) struct Spotted {
+    pub(crate) at: PathBuf,
     pub(super) part: Option<Piece>,
-    pub(super) doc: String,
+    pub(crate) doc: String,
 }
 
 impl Spotted {
-    pub(super) fn of(seen: &Foreseen) -> Self {
+    pub(crate) fn of(seen: &Foreseen) -> Self {
         Self {
             at: seen.at.clone(),
             part: seen.part.clone(),
@@ -181,24 +181,24 @@ impl Spotted {
         }
     }
 
-    pub(super) fn spot(&self) -> Spot<'_> {
+    pub(crate) fn spot(&self) -> Spot<'_> {
         Spot::of(&self.at, self.part.as_ref(), &self.doc)
     }
 }
 
 /// All that every mirror would do now, looked at once.
-pub(super) struct Table<'a> {
-    pub(super) looked: &'a Looked,
+pub(crate) struct Table<'a> {
+    pub(crate) looked: &'a Looked,
     pub(super) ground: &'a Ground<'a>,
-    pub(super) book: &'a Book,
+    pub(crate) book: &'a Book,
     records: &'a [Installed],
     due: &'a [Due],
-    pub(super) things: Vec<Thing<'a>>,
-    pub(super) seen: Vec<Foreseen>,
+    pub(crate) things: Vec<Thing<'a>>,
+    pub(crate) seen: Vec<Foreseen>,
 }
 
 impl<'a> Table<'a> {
-    pub(super) fn of(
+    pub(crate) fn of(
         (looked, ground, book): (&'a Looked, &'a Ground<'a>, &'a Book),
         records: &'a [Installed],
         due: &'a [Due],
@@ -219,7 +219,7 @@ impl<'a> Table<'a> {
     }
 
     /// The same as it would be with another book.
-    pub(super) fn with<T>(&self, book: &Book, look: impl FnOnce(&Table<'_>) -> T) -> T {
+    pub(crate) fn with<T>(&self, book: &Book, look: impl FnOnce(&Table<'_>) -> T) -> T {
         let looked = self.looked;
         let laid = self.ground.laid(&looked.state, &looked.here, book);
         look(&Table::of(
@@ -264,7 +264,7 @@ impl<'a> Table<'a> {
     }
 
     /// The folder as the person calls it, and the file in it.
-    pub(super) fn place(&self, nth: usize) -> (String, String) {
+    pub(crate) fn place(&self, nth: usize) -> (String, String) {
         let one = &self.things[nth];
         let called = unsigned(one.from).and_then(|(by, _, place)| self.ground.called(&by, place));
         let (title, root) = called.unwrap_or_default();
@@ -334,7 +334,7 @@ impl<'a> Table<'a> {
         all.map(|(_, why)| self.says(Act::Wait(why))).collect()
     }
 
-    pub(super) fn shown(&self, review: &str, bared: bool) -> Answer<ClashShown> {
+    pub(crate) fn shown(&self, review: &str, bared: bool) -> Answer<ClashShown> {
         let (nth, seen) = self.find(review)?;
         let both = self.sides(nth, seen)?;
         let doc = self.kept(nth, seen, &both, Keep::Doc);
@@ -366,12 +366,12 @@ impl<'a> Table<'a> {
         })
     }
 
-    pub(super) fn title(&self, doc: &str) -> String {
+    pub(crate) fn title(&self, doc: &str) -> String {
         veiled_text(&self.looked.titled(doc).unwrap_or_default())
     }
 
     /// Who hears that it was decided: nobody who was not told that it waited.
-    pub(super) fn tells(&self, nth: usize) -> Option<String> {
+    pub(crate) fn tells(&self, nth: usize) -> Option<String> {
         let thing = &self.things[nth];
         let of = unsigned(thing.from);
         let knows = of.filter(|(by, _, place)| self.ground.reads(by, place, &thing.at));
@@ -379,7 +379,7 @@ impl<'a> Table<'a> {
     }
 
     /// What to write down in the book, only while both sides still say what the person saw.
-    pub(super) fn answered(&self, review: &str, keep: Keep, saw: &Seen) -> Answer<Chosen> {
+    pub(crate) fn answered(&self, review: &str, keep: Keep, saw: &Seen) -> Answer<Chosen> {
         let (nth, seen) = self.find(review)?;
         let same = |print: &Option<String>, saw: &str| print.as_deref() == Some(saw);
         if !same(&seen.here, &saw.here) || !same(&seen.there, &saw.there) {
@@ -400,7 +400,7 @@ impl<'a> Table<'a> {
         })
     }
 
-    pub(super) fn told(&self, doc: &str) -> Vec<ClashTold> {
+    pub(crate) fn told(&self, doc: &str) -> Vec<ClashTold> {
         let docs = &self.looked.state.docs;
         let Some(id) = docs.values().find(|one| one.file == doc) else {
             return Vec::new();

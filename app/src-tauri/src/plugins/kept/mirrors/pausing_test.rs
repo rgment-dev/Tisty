@@ -1,9 +1,9 @@
 use serde_json::{Value, json};
 
-use super::super::here::tests::{EVERY, Room, holding, of_docs};
-use super::super::placed_still::{going, turned};
 use super::*;
+use crate::plugin_next::mirror::placed_still::{going, turned};
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::mirrors::here::tests::{EVERY, Room, holding, of_docs};
 use tisty_plugin::record::Installed;
 
 fn asked(said: Value) -> MirrorPause {

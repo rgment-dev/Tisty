@@ -20,10 +20,10 @@ use tisty_plugin::watching::{MIRROR, PROCESSES};
 
 use crate::plugin_next::live;
 use crate::plugin_next::mirror::forming::Forms;
-use crate::plugin_next::mirror::found;
 use crate::plugin_next::mirror::shape;
 use crate::plugin_next::noticed::awake;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::mirrors::found;
 use crate::plugins::kept::mirrors::waking::{Mirroring, Wake, noted};
 use crate::plugins::kept::placed::led::called;
 use crate::plugins::kept::placed::standing::on_this_computer;

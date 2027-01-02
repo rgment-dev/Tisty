@@ -11,9 +11,9 @@ use tisty_core::event::DeviceId;
 use tisty_core::model::{DocId, Kept};
 use tisty_plugin::bars::OfMirrors;
 
-use super::list::Looked;
-use super::needs;
 use crate::plugins::kept::mirrors::Mirrored;
+use crate::plugins::kept::mirrors::asked::needs;
+use crate::plugins::kept::mirrors::list::Looked;
 
 pub struct Here<'a> {
     pub state: &'a State,

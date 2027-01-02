@@ -2,8 +2,8 @@ use std::path::PathBuf;
 
 use serde_json::json;
 
-use super::super::here::tests::{EVERY, Room, holding, of_docs};
 use super::*;
+use crate::plugins::kept::mirrors::here::tests::{EVERY, Room, holding, of_docs};
 
 /// A mirror called `notes`, of one document both ways to each folder, with the yes of the person on the disk.
 fn set(places: &[&str]) -> (Room, Installed) {
@@ -121,7 +121,7 @@ fn what_was_loosened_goes_with_the_mirror_and_what_was_tightened_stays() {
             out: true,
             back: true,
         };
-        super::super::dropping::drop(&room.session, &record, "notes").unwrap();
+        crate::plugins::kept::mirrors::dropping::drop(&room.session, &record, "notes").unwrap();
         let book = looked.book().unwrap();
         assert_eq!(book.stricter(&name, &asked), left, "{chosen:?}");
     }

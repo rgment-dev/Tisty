@@ -9,24 +9,24 @@ use tisty_plugin::calls::things::Outcome;
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
-use super::list::Looked;
-use super::pausing::{Who, pause, place_paused};
 use crate::answers::agents_switched::{self, LetGo};
 use crate::plugin_next::live::moved;
 use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::mirrors::list::Looked;
+use crate::plugins::kept::mirrors::pausing::{Who, pause, place_paused};
 use crate::{Answer, Refusal, Session};
 
 /// All that goes to one place, as the menu of a card offers to pause it.
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct Going {
     /// What the person knows the place by.
-    pub(super) title: String,
-    pub(super) paused: bool,
+    pub(crate) title: String,
+    pub(crate) paused: bool,
 }
 
 /// Nothing where no mirror of the plugin goes, or while the person has not chosen where that is.
-pub(super) fn going(session: &Mutex<Session>, record: &Installed, place: &str) -> Option<Going> {
+pub(crate) fn going(session: &Mutex<Session>, record: &Installed, place: &str) -> Option<Going> {
     let paused = place_paused(session, &StandsNow::of(record), place)?;
     let private = Looked::of(session).paths.private();
     let all = crate::plugins::kept::placed::read(&private, &record.id).ok()?;
@@ -34,7 +34,7 @@ pub(super) fn going(session: &Mutex<Session>, record: &Installed, place: &str) -
     Some(Going { title, paused })
 }
 
-pub(super) fn turned(
+pub(crate) fn turned(
     session: &Mutex<Session>,
     record: &Installed,
     place: &str,

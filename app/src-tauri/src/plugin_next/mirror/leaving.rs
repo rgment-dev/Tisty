@@ -11,11 +11,11 @@ use tisty_core::api::syncing::mirror::{
 use tisty_core::model::DocId;
 use tisty_plugin::calls::Refused;
 
-use super::here::{Ground, named};
-use super::list::Looked;
 use super::undoing::{self, GOES, Looks};
 use crate::answers::agents_chosen::as_led;
 use crate::plugins::kept::mirrors::Mirrored;
+use crate::plugins::kept::mirrors::here::{Ground, named};
+use crate::plugins::kept::mirrors::list::Looked;
 use crate::{Answer, Refusal};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

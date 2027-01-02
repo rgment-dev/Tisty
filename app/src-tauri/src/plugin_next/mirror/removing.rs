@@ -8,11 +8,11 @@ use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::mirror::MirrorDrop;
 use tisty_plugin::record::Installed;
 
-use super::list::Looked;
-use super::pausing::{Who, unkept};
 use super::undoing::{self, Looks, OUT, Shown, Undoing, on_this_one};
 use crate::plugins::door::mirrors::StandsNow;
 use crate::plugins::kept::from_window::{self, record_of};
+use crate::plugins::kept::mirrors::list::Looked;
+use crate::plugins::kept::mirrors::pausing::{Who, unkept};
 use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal, Session};
 

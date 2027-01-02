@@ -15,9 +15,9 @@ use ulid::Ulid;
 
 use super::*;
 use crate::housed::Housed;
-use crate::plugin_next::mirror::here::tests::{RUNS, approves};
 use crate::plugin_next::mirror::setting::tests::{Shows, set_by_the_person};
 use crate::plugin_passing::{self, Outlets, Readers, Source, SourceKind, Toward, Word, kept};
+use crate::plugins::kept::mirrors::here::tests::{RUNS, approves};
 use crate::plugins::kept::placed::standing::Linux;
 
 const MACHINE: &str = "dev_here";

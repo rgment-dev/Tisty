@@ -8,8 +8,8 @@ use tisty_plugin::calls::mirror::MirrorPause;
 use tisty_plugin::calls::things::Outcome;
 use tisty_plugin::calls::{Fault, Refused};
 
-use super::list::Looked;
 use crate::plugins::kept::mirrors::Mirrored;
+use crate::plugins::kept::mirrors::list::Looked;
 use crate::{Refusal, Session, held};
 
 /// Who asks. What the person paused goes on only when they say it.
@@ -105,7 +105,7 @@ fn released(
 }
 
 /// Takes those out of their mirrors with their files as they are, on every computer, until the person lets them back in.
-pub(super) fn release(
+pub(crate) fn release(
     session: &Mutex<Session>,
     plugin: &dyn Mirrored,
     what: &[Pause],
@@ -136,7 +136,7 @@ fn named(
     let place = asked.place.0.as_ref().map(|one| one.as_str().to_owned());
     let seen = |kept: &_| who == Who::Person || plugin.knows_of(state, kept);
     let of = asked.of.0.as_ref();
-    let of = of.map(|of| super::allowed::one_of(looked, plugin, of, &seen));
+    let of = of.map(|of| crate::plugins::kept::mirrors::allowed::one_of(looked, plugin, of, &seen));
     let doc = of.transpose()?.map(|of| of.to_string());
     let what: Vec<_> = (state.mirrors())
         .filter(|set| *set.whose == by)
@@ -154,7 +154,7 @@ fn named(
     }
 }
 
-pub(super) fn unkept(why: &Fault) -> Refusal {
+pub(crate) fn unkept(why: &Fault) -> Refusal {
     Refusal::of(match why.why {
         Refused::Missing => "gone",
         _ => "unwritable",

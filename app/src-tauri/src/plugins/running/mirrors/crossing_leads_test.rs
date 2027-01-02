@@ -4,7 +4,7 @@ use super::tests::{Lab, next};
 use super::*;
 use crate::answers::agents_sync::tests::{doc_of_file, shared_rules_tests};
 use crate::plugin_next::mirror::leaving::{foreseen, gone};
-use crate::plugin_next::mirror::list::Looked;
+use crate::plugins::kept::mirrors::list::Looked;
 
 const MEMORY: &str = ".gemini/GEMINI.md";
 

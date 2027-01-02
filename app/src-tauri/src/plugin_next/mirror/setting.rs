@@ -23,17 +23,17 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 use ulid::Ulid;
 
-use super::asked::part_of;
-use super::foreseen::{
+use crate::plugin_next::live::moved;
+use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::mirrors::asked::part_of;
+use crate::plugins::kept::mirrors::foreseen::{
     Asked, Landing, MOST_TOLD, Told, changes, granted, prints, reaches_all, refused, roots, shares,
     unnamed,
 };
-use super::here::{Ground, named};
-use super::list::{Looked, says, word_of};
-use super::naming::{self, ShownScript};
-use super::titled::{ShownOf, of, way};
-use crate::plugin_next::live::moved;
-use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::mirrors::here::{Ground, named};
+use crate::plugins::kept::mirrors::list::{Looked, says, word_of};
+use crate::plugins::kept::mirrors::naming::{self, ShownScript};
+use crate::plugins::kept::mirrors::titled::{ShownOf, of, way};
 use crate::plugins::kept::mirrors::{AsItAsked, DOCS, Mirrored};
 use crate::plugins::kept::placed::standing::{Here as Computer, on_this_computer, shown};
 use crate::unfinished::Unfinished;
@@ -221,7 +221,10 @@ pub fn ask(
         .map(|one| {
             let given = one.mirror.0.as_ref().map(|key| key.as_str().to_owned());
             let key = given.unwrap_or_else(|| Ulid::generate().to_string().to_lowercase());
-            Ok((key, super::allowed::union(&looked, plugin, one)?))
+            Ok((
+                key,
+                crate::plugins::kept::mirrors::allowed::union(&looked, plugin, one)?,
+            ))
         })
         .collect::<Result<_, Fault>>()?;
     let tried = tries(&looked, plugin, &all)?;
@@ -431,7 +434,7 @@ fn mirroring(
         .mirroring(here, now, &plugin.whose(), asked)
         .map_err(|why| match why {
             Unset::Kept(why) => crate::plugins::kept::stored::refused(why, now),
-            why => super::asked::unset(&why),
+            why => crate::plugins::kept::mirrors::asked::unset(&why),
         })
 }
 

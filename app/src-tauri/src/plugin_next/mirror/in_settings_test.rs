@@ -1,7 +1,7 @@
 use serde_json::Value;
 
-use super::super::here::tests::{EVERY, Room, holding, of_docs, to};
 use super::*;
+use crate::plugins::kept::mirrors::here::tests::{EVERY, Room, holding, of_docs, to};
 
 /// A mirror called `notes`, of one document both ways, to a folder given for them.
 fn set() -> (Room, Installed, String) {

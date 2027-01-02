@@ -7,14 +7,14 @@ use tisty_plugin::calls::mirror::MirrorAsked;
 use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Fault, Refused};
 
-use super::asked::{self, needs, ways};
-use super::here;
-use super::list::Looked;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::mirrors::asked::{self, needs, ways};
+use crate::plugins::kept::mirrors::here;
+use crate::plugins::kept::mirrors::list::Looked;
 use crate::plugins::kept::mirrors::{DOCS, Mirrored};
 
 /// The union one mirror asks for, once the plugin holds what each of its ways takes and reaches what it names.
-pub(super) fn union(
+pub(crate) fn union(
     looked: &Looked,
     plugin: &dyn Mirrored,
     one: MirrorAsked,
@@ -72,7 +72,7 @@ pub(super) fn settable(looked: &Looked, plugin: &dyn Mirrored, union: &Union) ->
 }
 
 /// The one thing a call names. What the plugin does not see, or none of its mirrors keeps, is as if it were not there.
-pub(super) fn one_of(
+pub(crate) fn one_of(
     looked: &Looked,
     plugin: &dyn Mirrored,
     of: &Thing,
@@ -102,7 +102,7 @@ pub(super) fn one_of(
 }
 
 /// Whether which documents it takes, or where each goes, says what is in them.
-pub(super) fn chosen_by_words(union: &Union) -> bool {
+pub(crate) fn chosen_by_words(union: &Union) -> bool {
     let of = &union.of;
     let kind = !of.kinds.is_empty();
     let header = kind || !of.fields.is_empty() || !of.beside.is_empty() || of.marked.is_some();

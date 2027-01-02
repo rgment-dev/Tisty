@@ -2,7 +2,7 @@ use std::sync::Mutex;
 
 use serde_json::Value;
 use tisty_plugin::calls::mirror::{MirrorDrop, MirrorList, MirrorPause, MirrorRun, MirrorSet};
-use tisty_plugin::calls::things::{Outcome, Settled};
+use tisty_plugin::calls::things::Outcome;
 use tisty_plugin::calls::{Fault, Refused, json, read};
 use tisty_plugin::watching::MIRROR;
 
@@ -10,24 +10,13 @@ use super::Called;
 use crate::Session;
 use crate::answers::agents_switched::{self, LetGo};
 use crate::plugins::kept::found::caught_up;
+use crate::plugins::kept::mirrors::{list, pausing, settled};
 
-pub(crate) mod allowed;
 pub mod answering;
-mod asked;
-pub mod clashes;
-mod dropping;
-pub(crate) mod foreseen;
 pub mod forming;
-pub mod found;
-pub mod here;
 pub mod in_settings;
-pub mod kept;
-pub mod keys;
 pub mod leaving;
 pub mod leeway;
-pub(crate) mod list;
-mod naming;
-pub mod pausing;
 pub mod placed_still;
 pub mod placing;
 pub mod removing;
@@ -35,12 +24,7 @@ mod running;
 pub mod setting;
 pub mod shape;
 pub(crate) mod staying;
-pub(crate) mod titled;
-pub mod unborn;
 pub mod undoing;
-pub mod yeses;
-
-pub(crate) use asked::needs;
 
 pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
@@ -111,15 +95,6 @@ pub fn answer(asked: &Called<'_>) -> Result<Value, Fault> {
             Ok(json(&settled(answer))?)
         }
         _ => Err(Refused::Unknown.into()),
-    }
-}
-
-fn settled(answer: Outcome) -> Settled {
-    Settled {
-        answer,
-        things: Vec::new(),
-        print: None,
-        review: None,
     }
 }
 

@@ -16,9 +16,9 @@ use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::placed::{Placed, ends_in};
 use tisty_plugin::record::Installed;
 
-use super::asked;
-use super::found::Found;
-use super::keys::KeysHere;
+use crate::plugins::kept::mirrors::asked;
+use crate::plugins::kept::mirrors::found::Found;
+use crate::plugins::kept::mirrors::keys::KeysHere;
 use crate::plugins::kept::mirrors::{Judging, Mirrored};
 use crate::plugins::kept::placed::standing::{self, Here as Computer};
 use crate::plugins::kept::synced::whose;
@@ -330,8 +330,8 @@ impl<'a> Ground<'a> {
 
         self.may_call(by, place)?;
         let (judged, lent) = (self.judged(by).ok_or(Why::Off)?, self.lent(by, place)?);
-        let key =
-            super::naming::key(&self.paths.plugins(), judged, one).map_err(|_| Why::Unapproved)?;
+        let key = crate::plugins::kept::mirrors::naming::key(&self.paths.plugins(), judged, one)
+            .map_err(|_| Why::Unapproved)?;
         let there = wiring::hooks_place(lent.distro.as_deref()).map_err(|_| Why::Failed)?;
         if !there.open {
             return Err(Why::Failed);

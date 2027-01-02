@@ -19,19 +19,19 @@ use tisty_plugin::placed::Places;
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
-use super::clashes;
-use super::here::{Ground, named};
-use super::keys::{self, KeysHere};
 use super::leeway::{self, Leeway};
-use super::list::{Looked, Stands, says, stands, stands_there, weight};
-use super::pausing::{self, Who, unkept};
-use super::titled::{ShownOf, of, way};
-use super::unborn::{self, Part};
 use crate::answers::agents_switched::{self, LetGo};
 use crate::plugin_next::live::moved;
 use crate::plugins::door::mirrors::{StandsNow, as_it_stands};
 use crate::plugins::kept::found::doc_named;
 use crate::plugins::kept::from_window::{self, record_of};
+use crate::plugins::kept::mirrors::clashes;
+use crate::plugins::kept::mirrors::here::{Ground, named};
+use crate::plugins::kept::mirrors::keys::{self, KeysHere};
+use crate::plugins::kept::mirrors::list::{Looked, Stands, says, stands, stands_there, weight};
+use crate::plugins::kept::mirrors::pausing::{self, Who, unkept};
+use crate::plugins::kept::mirrors::titled::{ShownOf, of, way};
+use crate::plugins::kept::mirrors::unborn::{self, Part};
 use crate::plugins::kept::placed::standing::{on_this_computer, shown};
 use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal, Session};
@@ -122,7 +122,7 @@ pub struct KeptDoc {
     pub title: Option<String>,
 }
 
-pub(super) fn kept(
+pub(crate) fn kept(
     looked: &Looked,
     ground: &Ground<'_>,
     record: &Installed,

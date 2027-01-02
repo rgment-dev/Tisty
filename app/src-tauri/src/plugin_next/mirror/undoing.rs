@@ -25,12 +25,12 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 use ulid::Ulid;
 
-use super::here::{Ground, named};
-use super::list::{Looked, says, standing_of};
-use super::pausing::Who;
 use crate::plugin_next::live::moved;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::mirrors::here::{Ground, named};
+use crate::plugins::kept::mirrors::list::{Looked, says, standing_of};
+use crate::plugins::kept::mirrors::pausing::Who;
 use crate::plugins::kept::mirrors::{AsItAsked, DOCS, Mirrored};
 use crate::plugins::kept::placed::standing::{Here as Computer, on_this_computer, shown};
 use crate::{Answer, Refusal, Session};
@@ -374,7 +374,9 @@ fn planned(
         one.mirror == name && one.doc.is_none() && one.at.is_none() && here
     });
     let taken = match (untold, &set.union) {
-        (true, Some(union)) => super::kept::takes(looked, plugin, union, &what.docs),
+        (true, Some(union)) => {
+            crate::plugins::kept::mirrors::kept::takes(looked, plugin, union, &what.docs)
+        }
         _ => BTreeSet::new(),
     };
     let in_it = |doc: &DocId| taken.contains(doc) || there(doc);
@@ -557,14 +559,15 @@ fn undone(
     let plugin = &*asked.plugin.goes_on(&record).ok_or_else(stopped)?;
     // The files go first, with the mirror paused: cut in between, nothing writes them again.
     if what.is_whole() {
-        super::dropping::drop(session, plugin, &what.key).map_err(|_| Refusal::of("unwritable"))?;
+        crate::plugins::kept::mirrors::dropping::drop(session, plugin, &what.key)
+            .map_err(|_| Refusal::of("unwritable"))?;
     }
     let released = what.released(&mirror_of(&plugin.whose(), &what.key));
     if !released.is_empty() {
-        super::pausing::release(session, plugin, &released)
+        crate::plugins::kept::mirrors::pausing::release(session, plugin, &released)
             .map_err(|_| Refusal::of("unwritable"))?;
     }
-    Ok(super::settled(Outcome::Done))
+    Ok(crate::plugins::kept::mirrors::settled(Outcome::Done))
 }
 
 /// What the person could not take away whole stands still by their word, so its plugin does not let it go on.

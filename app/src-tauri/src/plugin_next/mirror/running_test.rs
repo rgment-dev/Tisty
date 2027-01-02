@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::super::here::tests::{EVERY, Room, holding, of_docs};
+use crate::plugins::kept::mirrors::here::tests::{EVERY, Room, holding, of_docs};
 use tisty_core::api::syncing::mirror::Pause;
 use tisty_plugin::record::Installed;
 

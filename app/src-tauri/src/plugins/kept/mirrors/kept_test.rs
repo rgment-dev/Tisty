@@ -4,9 +4,9 @@ use tisty_core::api::syncing::mirror::{Pause, named as mirror_of};
 use tisty_core::event::Filed;
 use tisty_plugin::record::Installed;
 
-use super::super::here::tests::{EVERY, Room, holding, of_docs, to};
 use super::*;
 use crate::held;
+use crate::plugins::kept::mirrors::here::tests::{EVERY, Room, holding, of_docs, to};
 use crate::plugins::kept::synced::whose;
 
 fn stand(room: &Room, record: &Installed, files: &[&str]) -> Option<OfMirrors> {

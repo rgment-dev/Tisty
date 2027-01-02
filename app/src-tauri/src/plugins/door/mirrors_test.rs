@@ -135,5 +135,5 @@ fn only_who_looks_at_the_others_takes_what_judges_them() {
         .iter()
         .map(|at| at.strip_prefix(root).unwrap())
         .collect();
-    assert_eq!(all, [Path::new("plugin_next/mirror/here.rs")]);
+    assert_eq!(all, [Path::new("plugins/kept/mirrors/here.rs")]);
 }

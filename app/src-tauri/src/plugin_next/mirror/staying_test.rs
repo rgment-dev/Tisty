@@ -1,8 +1,8 @@
 use tisty_core::api::sharing::veiled::{self, Hides, Seal};
 use tisty_plugin::record::Installed;
 
-use super::super::here::tests::{EVERY, Room, holding, holding_as, of_docs};
 use super::*;
+use crate::plugins::kept::mirrors::here::tests::{EVERY, Room, holding, holding_as, of_docs};
 use crate::plugins::kept::synced::whose;
 
 struct Bed {

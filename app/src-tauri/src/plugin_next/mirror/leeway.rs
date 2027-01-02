@@ -11,9 +11,9 @@ use tisty_core::model::Hand;
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
-use super::list::Looked;
 use crate::plugin_next::live::moved;
 use crate::plugins::kept::from_window::{self, record_of};
+use crate::plugins::kept::mirrors::list::Looked;
 use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal, Session};
 

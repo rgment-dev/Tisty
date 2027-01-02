@@ -5,7 +5,7 @@ use super::*;
 use crate::answers::agents_switched::{LetGo, left, off_by_switch_in, resumed_in};
 use crate::answers::agents_sync::tests::{doc_here, room};
 use crate::answers::agents_sync::turned;
-use crate::plugin_next::mirror::pausing::{Who, pause};
+use crate::plugins::kept::mirrors::pausing::{Who, pause};
 
 const SKILL: &str = ".agents/skills/x/SKILL.md";
 
