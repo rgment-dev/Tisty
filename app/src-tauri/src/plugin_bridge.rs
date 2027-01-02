@@ -293,12 +293,11 @@ fn finished(
         Planned::Settings(id, package, named) => {
             let paths = brain.ok_or(Refused::Failed)?;
             let manifest = package.manifest(&paths.plugins()).ok_or(Refused::Failed)?;
-            json(&crate::plugins::kept::settings::held_for(
-                &paths.private(),
-                &id,
-                &manifest.contributes.settings,
-                &named,
-            ))
+            let settings = &manifest.contributes.settings;
+            let said =
+                crate::plugins::kept::settings::held_for(&paths.private(), &id, settings, &named);
+            let pass = words.ok_or(Refused::Failed)?.pass();
+            json(&crate::plugins::door::settings::told(pass, settings, said))
         }
         Planned::Sessions(asked) => {
             let paths = brain.ok_or(Refused::Failed)?;

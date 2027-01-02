@@ -87,36 +87,34 @@ fn a_list_is_one_the_plugin_reads_or_writes_tasks_in_while_it_is_there() {
 
 #[test]
 fn reading_its_settings_ends_with_what_told_it_of_a_list_and_with_nothing_else() {
-    use tisty_core::Op;
-    use tisty_core::event::{DeviceId, Event, ListAdd};
-
-    let list = ulid::Ulid::generate();
-    let mut state = State::default();
-    let d = ListAdd {
-        name: "Una".into(),
-        order: "a0".into(),
-        color: None,
+    let setting = |id: &str, kind: Kind| Setting {
+        id: id.to_owned(),
+        title: "Make the tasks in".to_owned(),
+        hint: None,
+        kind,
     };
-    let happens = jiff::Timestamp::from_millisecond(1).unwrap();
-    let op = Op::ListAdd { id: list, d };
-    state.apply(&Event::new(DeviceId("dev_a".into()), happens, op));
+    let settings = [setting("into", Kind::List), setting("at", Kind::Folder)];
     let (reads, writes, docs) = ("tasks.read", "tasks.write", "docs.read");
-    let told = |permissions: &[&str]| {
+    let one = ulid::Ulid::generate().to_string();
+    let told_with = |permissions: &[&str], into: Value| {
         let all: Vec<_> = permissions.iter().map(|one| (*one, None)).collect();
         let pass = pass(&granted(&all), "settings.get");
-        let named = named_to(&state, &pass);
-        (pass, named.lists)
+        let said = json!({ "into": into, "at": one })
+            .as_object()
+            .unwrap()
+            .clone();
+        assert_eq!(told(&pass, &settings, said.clone()), said);
+        pass
     };
 
-    let (one, lists) = told(&[PERMISSION, reads, docs]);
-    assert_eq!(lists, [list.to_string()]);
-    assert!(!stands_without(&one, PERMISSION));
-    assert!(!stands_without(&one, reads));
-    assert!(stands_without(&one, docs));
+    let named = told_with(&[PERMISSION, reads, docs], json!(one));
+    assert!(!stands_without(&named, PERMISSION));
+    assert!(!stands_without(&named, reads));
+    assert!(stands_without(&named, docs));
 
-    let (both, _) = told(&[PERMISSION, reads, writes]);
+    let both = told_with(&[PERMISSION, reads, writes], json!(one));
     assert!(stands_without(&both, reads) && stands_without(&both, writes));
 
-    let (none, lists) = told(&[PERMISSION, docs]);
-    assert!(lists.is_empty() && stands_without(&none, docs));
+    let none = told_with(&[PERMISSION, reads], Value::Null);
+    assert!(stands_without(&none, reads));
 }
