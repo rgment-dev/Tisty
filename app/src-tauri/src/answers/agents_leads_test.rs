@@ -4,7 +4,9 @@ use tisty_core::agents::{GLOBAL, Kind, Ledger};
 
 use super::{Led, followed, taken_out, told};
 use crate::answers::agents_sync::tests::shared_rules_tests::{applied, round, rules_room};
-use crate::answers::agents_sync::tests::{HERE, Room, answered, doc_here, doc_of_file, put};
+use crate::answers::agents_sync::tests::{
+    HERE, Room, answered, doc_here, doc_of_file, file_brought_from, put,
+};
 
 const MEMORY: &str = ".gemini/GEMINI.md";
 const A: &str = ".gemini/shared-a.md";
@@ -126,4 +128,31 @@ fn a_rule_that_left_while_its_file_waits_for_an_answer_keeps_its_line() {
     doc_here(&mut room, GLOBAL, Kind::Rule, "c.md", "C.\n");
     follow(&room);
     assert_eq!(room.read(MEMORY), "- remembered\n@shared-b.md\n");
+}
+
+#[test]
+fn the_first_line_of_all_leaves_without_the_marks_of_the_others() {
+    let mut room = rules_room();
+    doc_here(&mut room, "gemini", Kind::Rule, "tisty-rules.md", "Old.\n");
+    round(&room);
+    applied(&mut room, "a.md", "A.\n");
+    applied(&mut room, "b.md", "B.\n");
+    taken_out(&room.session, &room.homes, HERE, "@shared-a.md").unwrap();
+    assert_eq!(
+        room.read(MEMORY),
+        "- remembered\n@tisty-rules.md\n@shared-b.md\n"
+    );
+
+    let old = file_brought_from(&room, "tisty-rules.md");
+    let doc = doc_of_file(&room, &old).to_string();
+    room.session.drop_doc(&doc).unwrap();
+    std::fs::remove_file(room.at(".gemini/tisty-rules.md")).unwrap();
+    follow(&room);
+
+    let left = "- remembered\n@shared-b.md\n";
+    assert_eq!(room.read(MEMORY), left);
+    assert_eq!(seen(&room), lines(&[("@shared-b.md", false)]));
+    let again = round(&room);
+    assert_eq!(again.unled, ["gemini"], "it was the person");
+    assert_eq!(room.read(MEMORY), left);
 }

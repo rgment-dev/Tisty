@@ -26,10 +26,16 @@ fn unleading_takes_out_only_that_line() {
     ledger.lead(at, Some("@shared-a.md"));
     ledger.lead(at, Some("@shared-b.md"));
 
-    ledger.unlead(at, "@shared-a.md");
+    ledger.unlead(at, Some("@shared-a.md"));
     assert!(!ledger.led(at, Some("@shared-a.md")));
     assert!(ledger.led(at, Some("@shared-b.md")));
     assert!(ledger.led(at, None));
+
+    ledger.settle(at, b"@shared-b.md\n");
+    ledger.unlead(at, None);
+    assert!(!ledger.led(at, None));
+    assert!(ledger.led(at, Some("@shared-b.md")));
+    assert!(ledger.written(at).is_none());
 }
 
 #[test]
