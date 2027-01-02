@@ -7,7 +7,7 @@ const { watches, runs, stops } = vi.hoisted(() => ({
   runs: vi.fn(),
   stops: vi.fn(),
 }));
-vi.mock("../plugins/next/live", () => ({ WATCH_METHOD: "live.watch", watches }));
+vi.mock("../plugins/calls/live/live", () => ({ WATCH_METHOD: "live.watch", watches }));
 
 import { type EventKind, openHall } from "../plugins/running/events";
 import { watching } from "../plugins/running/quietly";

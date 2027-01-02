@@ -8,6 +8,7 @@ import { drafts } from "../calls/drafts/drafts";
 import { aside } from "../calls/files/aside";
 import { files } from "../calls/files/files";
 import { history } from "../calls/history/history";
+import { live } from "../calls/live/live";
 import { noticed } from "../calls/live/noticed";
 import { mirror } from "../calls/mirrors/mirror";
 import { network } from "../calls/network/network";
@@ -17,7 +18,6 @@ import { talks } from "../calls/talks/talks";
 import { tending } from "../calls/tasks/tending";
 import { DOORS } from "../kept/api";
 import type { Family } from "../kept/family";
-import { live } from "../next/live";
 import { texts } from "../next/texts";
 import { doorOf } from "./methods";
 
